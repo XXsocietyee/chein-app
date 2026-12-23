@@ -576,13 +576,14 @@ struct DiscordNotifyPage: View {
 
     private func serverFill(_ id: String) -> Color {
         switch id {
+        // The club's fixed letter colour: the white mark read on none of the white status fills.
         case "n1", "n2", "n3":
-            CheinColor.strong
+            DiscordPalette.green
         case "n4":
-            CheinColor.strong
+            DiscordPalette.navy
         default:
-            // 圣诞颂歌 (c3) is a muted brick red (#7A3A3A), not the bright seal red.
-            CheinColor.strong
+            // 圣诞颂歌 (c3): the muted brick letter colour (#7A3A3A), not the error red.
+            DiscordPalette.maroon
         }
     }
 

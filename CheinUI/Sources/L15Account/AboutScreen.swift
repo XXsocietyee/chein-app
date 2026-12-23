@@ -313,6 +313,9 @@ struct AboutScreen: View {
                 items.append(LaneItem(title: C("拨打 \(phone)", "Call \(phone)")) { callPhone(phone) })
                 items.append(LaneItem(title: C("复制客服电话", "Copy support number")) { copyText(phone) })
             }
+            if let email = live?.contactEmail {
+                items.append(LaneItem(title: C("邮箱支持", "Email support")) { CheinSupportMail.open(email) })
+            }
             deck.menu(phone == nil ? C("联系我们", "Contact us") : C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), items)
             return
         }

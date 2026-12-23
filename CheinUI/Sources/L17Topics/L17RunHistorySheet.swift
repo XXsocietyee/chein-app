@@ -18,6 +18,7 @@ extension EnvironmentValues {
 struct L17RunHistorySheet: View {
     @Binding var session: L17Session
     @Environment(\.l17Runs) private var store
+    @Environment(\.cheinLang) private var lang
 
     #if DEBUG
     private static let samples = [
@@ -26,11 +27,12 @@ struct L17RunHistorySheet: View {
     ]
     #endif
 
+    /// As high as its rows, up to the large height; past that it scrolls (the kit's `cheinSheetBody` reports the height to
+    /// the medium presentation of `L17StageLevel`). × leading and the title centred, as the other kit sheets.
+    /// The rows stay lazy, so the paging row at the end only asks for the next page while it is on screen.
     var body: some View {
-        ScrollView {
+        CheinSheetRoot {
             LazyVStack(alignment: .leading, spacing: CheinRadius.s - 2) {
-                L17SheetHeader(title: L17Copy("游玩记录", "Run history"), onClose: { session.dismissSheet() })
-                    .padding(.bottom, 4)
                 if let store {
                     L17LiveRunRows(store: store, open: open)
                 } else {
@@ -42,7 +44,10 @@ struct L17RunHistorySheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, CheinRadius.s - 2)
             }
-            .padding(L17Metric.inset)
+            .padding(.horizontal, L17Metric.inset)
+            .padding(.bottom, L17Metric.inset)
+            .cheinSheetBody()
+            .cheinSheetBar(L17Copy("游玩记录", "Run history").text(lang)) { session.dismissSheet() }
         }
     }
 

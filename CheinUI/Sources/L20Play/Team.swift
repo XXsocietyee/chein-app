@@ -108,7 +108,7 @@ struct PlayLeadPage: View {
                         Spacer(minLength: CheinSpace.side)
                         FidBTag(zh: "第三章进行中", tone: .success)
                     }
-                    Txt("黄线是全队的足迹，绿线是你的。林野离站 240 m。", style: .subhead, role: .secondary)
+                    Txt("实线是全队的足迹，虚线是你的。林野离站 240 m。", style: .subhead, role: .secondary)
                         .lineSpacing(4)
                         .padding(.top, 6)
                     PButton("开始导航", kind: .secondary) { navigate() }
@@ -390,12 +390,14 @@ private struct SquadMap: View {
                 path.addCurve(to: pt(46, 58, w, h), control1: pt(42, 70, w, h), control2: pt(44, 60, w, h))
                 path.addCurve(to: pt(58, 44, w, h), control1: pt(48, 56, w, h), control2: pt(54, 48, w, h))
             }
-            .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [6, 4]))
+            // Team trail: solid. Both lines are white in the neutral palette, so the dash tells them apart.
+            .stroke(CheinColor.warning, style: StrokeStyle(lineWidth: 2, lineCap: .round))
             Path { path in
                 path.move(to: pt(20, 90, w, h))
                 path.addCurve(to: pt(52, 52, w, h), control1: pt(30, 80, w, h), control2: pt(40, 66, w, h))
             }
-            .stroke(CheinColor.success, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            // Own trail: dashed.
+            .stroke(CheinColor.success, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [6, 4]))
         }
         .allowsHitTesting(false)
     }

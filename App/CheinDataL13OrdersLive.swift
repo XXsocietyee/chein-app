@@ -378,7 +378,14 @@ enum L13LiveMap {
             canRefund: row.refundable,
             facts: facts,
             paymentLabel: row.paymentTypeLabel.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 },
-            coverURL: row.coverURL ?? "")
+            coverURL: row.coverURL ?? "",
+            play: playParams(row))
+    }
+
+    /// QA-385: the play 查看记录 opens, by the same rule as the old order detail (`ProfileOrderRecordSection.scope(for:)`,
+    /// MP scene-member-order-detail `startPlay`): registered, paid, `purchaseKind` 3, completed, with an owner. Else none.
+    static func playParams(_ row: ProfileOrder) -> [String: String] {
+        ProfileOrderRecordSection.scope(for: row)?.fields ?? [:]
     }
 
     @MainActor static func ticket(_ row: TicketWalletTicket) -> L13Ticket {

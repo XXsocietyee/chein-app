@@ -121,7 +121,7 @@ struct MyDataCopyScreen: View {
             // Switch off or no proof this phone can give: the entry is hidden; a deep link lands here. Not an error.
             AccountStatus(systemImage: "arrow.down.doc", title: C("暂不支持申请资料副本", "Data copies aren't available right now"))
         case .failed:
-            AccountStatus(systemImage: "wifi.exclamationmark", title: C("暂未加载", "Couldn't load"),
+            AccountStatus(systemImage: "wifi.exclamationmark", title: C("加载失败", "Couldn't load"),
                           actionTitle: C("重试", "Retry")) { Task { await load() } }
         case .apply:
             fan(done: false)

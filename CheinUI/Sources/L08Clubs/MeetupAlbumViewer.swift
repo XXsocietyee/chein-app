@@ -267,7 +267,7 @@ struct MeetupAlbumRemoveSheet: View {
                 }
                 if let failure {
                     Label(failure == .notOpen ? CheinCopy(zh: "这个功能还没开放", en: "This isn't open yet").text(lang)
-                                              : CheinCopy(zh: "没成功，再试一次", en: "That didn't work. Try again").text(lang),
+                                              : CheinCopy(zh: "未成功，请重试", en: "Didn't go through. Try again.").text(lang),
                           systemImage: "exclamationmark.triangle")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)

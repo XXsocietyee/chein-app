@@ -31,6 +31,10 @@ import VisionKit
     var hasPrior = false
     var locked = false
     var recordOnly = false
+    /// QA-412: at a checked stop the photo agreement is asked before the photo leaves the phone. Nil elsewhere.
+    var beforeUpload: PlayPhotoUploadGate? = nil
+    /// The agreement is being read or saved: 提交这张 is disabled and the progress row shows.
+    var consentWorking = false
     let onDirty: () -> Void
     let onURL: (String) -> Void
     @State private var capturedIdentity: String?
@@ -51,6 +55,12 @@ import VisionKit
         return url
     }
     private var denied: Bool { model.issue == .disabled }
+    /// The upload confirm opens only after the photo agreement allows it (checked stops); otherwise at once.
+    private func openUploadReview() {
+        guard let beforeUpload else { uploadReview = true; return }
+        let expected = identity
+        beforeUpload { if mounted && capturedIdentity == expected && identity == expected { uploadReview = true } }
+    }
 
     var body: some View {
         // One row carries the dialogs and lifecycle: modifiers on a multi-row Section or Group
@@ -142,7 +152,7 @@ import VisionKit
                     .padding(.vertical, CYDS.Space.x2)
                     if !model.supports(.photo) { Label("playkit.camera.gated", systemImage: "camera") }
                 }
-                if model.busy { ProgressView("playkit.photo.working") }
+                if model.busy || consentWorking { ProgressView("playkit.photo.working") }
                 if judging { ProgressView(LocalizedStringKey(recordOnly ? "playkit.photo.saving" : "playkit.photo.judging")) }
                 if let bytes = capturedBytes {
                     if let url = uploadedURL {
@@ -158,12 +168,12 @@ import VisionKit
                         .accessibilityIdentifier("playkit.photo.use")
                     } else {
                         Button {
-                            uploadReview = true
+                            openUploadReview()
                         } label: {
                             Label("nativeR2.gamesB.camera.uploadSubmit", systemImage: "icloud.and.arrow.up")
                         }
                         .buttonStyle(.cy())
-                        .disabled(!enabled || !model.canUpload || bytes.isEmpty || bytes.count > 10 * 1024 * 1024)
+                        .disabled(!enabled || consentWorking || !model.canUpload || bytes.isEmpty || bytes.count > 10 * 1024 * 1024)
                         .accessibilityIdentifier("playkit.photo.upload")
                     }
                     Button {
@@ -939,6 +949,12 @@ extension PlayKitScreen {
                 Text("playkit.photo.triesLeft \(triesLeft)").font(.footnote).modifier(CameraSkinSub()).monospacedDigit()
             }
         }
+        // QA-412: a checked stop offers going on without a photo after 拒绝, and only that where there is no AI check.
+        if !recordOnly { photoConsentRow(passed: passed) }
+        if recordOnly || photoModelCheckAllowed { cameraCaptureFlow(recordOnly: recordOnly, passed: passed) }
+    }
+    /// The capture flow; a checked stop's photo goes through `prepare` (the photo agreement question).
+    @ViewBuilder private func cameraCaptureFlow(recordOnly: Bool, passed: Bool) -> some View {
         cameraPhotoInput(frame: cameraPhotoFrame,
                          continueWithout: recordOnly && !passed ? {
                              prepare(PlayKitInputContract.recordAction, PlayKitInputContract.recordBody(.textConfirmed))
@@ -973,7 +989,9 @@ extension PlayKitScreen {
         if raw["degraded"].bool == true {
             return (passed ? "playkit.photo.verdict.degradedPass" : "playkit.photo.verdict.degradedRetry", false, false)
         }
-        if passed, cameraPhotoRecordOnly {
+        // MP `passed && (recordOnly || textConfirmed)`: a checked stop the player went on without a photo (QA-412 C).
+        // The server recorded it without a model check (agreementRequired false): never shown as checked.
+        if passed, cameraPhotoRecordOnly || raw["textConfirmed"].bool == true || PhotoCheckPolicy.recordedWithoutCheck(segment: raw) {
             return (raw["textConfirmed"].bool == true ? "playkit.photo.verdict.textConfirmed" : "playkit.photo.verdict.recorded", true, false)
         }
         if passed, raw["flagged"].bool == true { return ("playkit.photo.verdict.fallback", true, false) }
@@ -1093,6 +1111,8 @@ extension PlayKitScreen {
                 hasPrior: !(raw["lastUrl"].text ?? "").isEmpty,
                 locked: kind == .photoCheck && raw["passed"].bool == true,
                 recordOnly: kind == .photoCheck && (raw["mode"].text ?? "").uppercased() == "RECORD",
+                beforeUpload: photoUploadGate,
+                consentWorking: photoConsent.working,
                 onDirty: { dirty = true },
                 onURL: onURL
             )

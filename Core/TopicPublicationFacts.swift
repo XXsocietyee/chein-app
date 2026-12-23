@@ -259,8 +259,12 @@ public struct TopicPublicationStatus: Equatable, Codable, Sendable {
         public var lifecycleSaleOpen: Bool?
         public var awaitingReview: Bool?
         public var nextStep: String?
+        /// ui2 1222: the machine-readable next step (`PROJECT_REVIEW`, `SALE_REVIEW`, `PRICING_NEEDED`, `RECRUITING`, …).
+        public var nextStepCode: String?
         public var blockReason: String?
-        public init(onSale: Bool? = nil, lifecycleSaleOpen: Bool? = nil, awaitingReview: Bool? = nil, nextStep: String? = nil, blockReason: String? = nil) {
+        public init(onSale: Bool? = nil, lifecycleSaleOpen: Bool? = nil, awaitingReview: Bool? = nil, nextStep: String? = nil, blockReason: String? = nil,
+                    nextStepCode: String? = nil) {
+            self.nextStepCode = nextStepCode
             self.onSale = onSale; self.lifecycleSaleOpen = lifecycleSaleOpen; self.awaitingReview = awaitingReview
             self.nextStep = nextStep; self.blockReason = blockReason
         }

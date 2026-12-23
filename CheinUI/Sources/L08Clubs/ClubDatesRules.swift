@@ -18,14 +18,15 @@ struct ClubDatesItem: Identifiable, Equatable {
     var cancelled: Bool = false
     /// Past events only: true when the server says I was there, false when it says I was not, nil when it does not say.
     var attended: Bool?
-    /// The event's own zone from the server (`timeZone`, not sent yet). Nil: Asia/Shanghai, as `L08MeetDate` reads
-    /// the wall-clock text today. Month heading, day, weekday, time and the .ics all use this one zone, never the phone's.
+    /// The zone the event is shown in: the event's own zone from the server when it sends a valid one, else the
+    /// phone's (`ClubDatesSessions.item` always sets it). Nil: the phone's zone. Month heading, day, weekday and time
+    /// all use this one zone; the moment itself never depends on it.
     var timeZone: TimeZone?
     /// The server says the session is not published yet (`UNPUBLISHED`, sent only to people who run the club).
     var unpublished: Bool = false
 
     var id: String { event.id }
-    var zone: TimeZone { timeZone ?? ClubDatesRules.legacyZone }
+    var zone: TimeZone { timeZone ?? .current }
 
     var answer: Answer {
         event.reply == .going ? .going : .none
@@ -40,6 +41,7 @@ struct ClubDatesSection: Identifiable, Equatable {
 }
 
 enum ClubDatesRules {
+    /// China time (GMT+8): only the zone the server's date text is written in, never a zone to show.
     static let legacyZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
 
     static func calendar(_ zone: TimeZone) -> Calendar {

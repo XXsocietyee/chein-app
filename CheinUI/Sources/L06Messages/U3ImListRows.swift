@@ -316,7 +316,7 @@ struct U3ImListNoteRow: View {
     }
 }
 
-/// The grey status line above the rows (没有网络 / 没刷新成功 + 重试 / 邀请没读到 + 重试). Red stays for delete only.
+/// The grey status line above the rows (没有网络 / 没刷新成功 + 重试 / 邀请暂时没读到 + 重试). Red stays for delete only.
 struct U3ImListBanner: View {
     let text: CheinCopy
     var retry: (() -> Void)?

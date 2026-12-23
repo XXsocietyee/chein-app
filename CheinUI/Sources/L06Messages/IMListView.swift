@@ -154,7 +154,7 @@ struct IMListView: View {
         if conversation.kind == .system {
             face = .symbol("bell", CheinColor.secondaryFill)
         } else {
-            face = .letter(String(title.zh.prefix(1)), CheinColor.accent)
+            face = .letter(String(title.zh.prefix(1)), L06Lists.groupColors[Int(conversation.id.magnitude % UInt(L06Lists.groupColors.count))])
         }
         let peer: String = conversation.peerID.map { "u\($0)" } ?? ""
         var context: [String: String] = ["peer": peer, "conversation": String(conversation.id)]

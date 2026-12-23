@@ -35,7 +35,12 @@ enum ProfilePhoneLink {
             // The form's sheet has to be gone before the menu can open.
             try? await Task.sleep(for: .milliseconds(450))
             var number = sampleNumber
-            if let settings = L15SettingsSource.data { number = await settings.settingsAbout().contactPhone }
+            var email: String?
+            if let settings = L15SettingsSource.data {
+                let about = await settings.settingsAbout()
+                number = about.contactPhone
+                email = about.contactEmail
+            }
             var items = [AccountAction(title: CheinPhoneLinkText.feedback) { hub.go(CheinLink.to("complaint")) }]
             if let number {
                 items.append(AccountAction(title: CheinPhoneLinkText.call(number)) { call(number) })
@@ -45,6 +50,9 @@ enum ProfilePhoneLink {
                     #endif
                     hub.say(CheinPhoneLinkText.copied)
                 })
+            }
+            if let email {
+                items.append(AccountAction(title: C("邮箱支持", "Email support")) { CheinSupportMail.open(email) })
             }
             hub.choose(number == nil ? C("联系我们", "Contact us") : CheinPhoneLinkText.supportHours, items)
         }

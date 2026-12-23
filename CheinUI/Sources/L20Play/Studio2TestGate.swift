@@ -3,12 +3,13 @@ import CheinRoute
 import MapKit
 import SwiftUI
 
-/// Before a chapter with a place: the system map, the distance, 走到<place> and 模拟到达.
+/// Before a chapter with a place: the system map, the distance, 前往<place>, 回到编辑 and 模拟到达.
 /// 模拟到达 walks the avatar along the dotted line to the place. Nothing on screen says the position opens the
 /// chapter: in the studio engine it never does.
 /// The start is the last place visited (or a simulated start for chapter 1): the real location is never read.
 struct Studio2TestGate: View {
     @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var session: L20Session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var engine: Studio2TestEngine
     /// 0…1 along the line.
@@ -43,11 +44,10 @@ struct Studio2TestGate: View {
                 Spacer(minLength: 0)
             }
             .safeAreaInset(edge: .bottom) {
-                PButton(Studio2TestCopy.simulate.zh, en: Studio2TestCopy.simulate.en, enabled: engine.phase == .gate) {
-                    guard engine.phase == .gate else { return }
-                    engine.startWalk()
-                    announce(Studio2TestCopy.distanceLeft(engine.distance))
-                    walkRun += 1
+                // HTML: 回到编辑 (secondary) beside 模拟到达; stacked when the type is too large for one row.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: CheinRadius.xs) { buttons }
+                    VStack(spacing: CheinRadius.xs) { buttons }
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, CheinRadius.xs)
@@ -58,6 +58,16 @@ struct Studio2TestGate: View {
                 if engine.phase == .walking, walkRun == 0 { walkRun = 1 }
             }
             .cheinHaptic(.success, trigger: walkTick)
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        PButton(Studio2TestCopy.backToEdit.zh, en: Studio2TestCopy.backToEdit.en, kind: .secondary, haptic: .light) { session.back() }
+        PButton(Studio2TestCopy.simulate.zh, en: Studio2TestCopy.simulate.en, enabled: engine.phase == .gate) {
+            guard engine.phase == .gate else { return }
+            engine.startWalk()
+            announce(Studio2TestCopy.distanceLeft(engine.distance))
+            walkRun += 1
         }
     }
 
@@ -134,7 +144,7 @@ struct Studio2TestGate: View {
     }
 }
 
-/// The end of a run: how many chapters can be completed, route length and minutes, then 要补的 and 走通的.
+/// The end of a run: how many chapters can be completed, route length and minutes, then 待完善 and 已通过.
 struct Studio2TestReportView: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session

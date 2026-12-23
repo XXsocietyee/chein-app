@@ -117,7 +117,46 @@ final class L01Session: ObservableObject {
     private var feedOffset: CGFloat = 0
     @Published var posts = CheinPostSession()
     @Published var stack: [String] = [] {
-        didSet { CheinRoute.exit = stack.isEmpty ? nil : { [weak self] in self?.back() } }
+        didSet { syncExit() }
+    }
+
+    /// QA-349: a frame page a lane opened (`L01FrameShell(page:hosted:)`, the route resolver's `.frame` case) is a page
+    /// of that lane's stack, not a second app: leaving its first page pops the page around it (`hostedLeave`) and it
+    /// never falls through to its own root tabs.
+    var hosted = false
+    /// A hosted frame that a lane opened on a root page on purpose (`me`, `channel`, `roam`, ...) shows that root.
+    var hostsRoot = false
+    /// Pops the page around a hosted frame (set by `L01FrameShell` from its environment).
+    var hostedLeave: (() -> Void)?
+    /// The app's tab switch (`cheinRootTab` of the frame below, set by `L01FrameShell`): a hosted frame's jump to a
+    /// root tab switches the app's tab instead of leaving.
+    var hostedRootTab: ((String) -> Void)?
+
+    /// The frame's exit is registered while it has pushed pages (`CheinRoute.setExit(_:for:)`), so a lane page at
+    /// its own root pops this frame's top page. A frame that is gone never counts (owners are weak, reads prune).
+    func syncExit() {
+        if stack.isEmpty {
+            CheinRoute.removeExit(for: self)
+        } else {
+            CheinRoute.setExit({ [weak self] in self?.back() }, for: self)
+        }
+    }
+
+    /// A hosted frame's first page leaves by popping the page around it.
+    private var leavesHostedPage: Bool {
+        hosted && (stack.isEmpty || (stack.count == 1 && !hostsRoot))
+    }
+
+    /// A popped page can live on for a moment (`NavigationStack` may keep the view): a hosted frame drops its exit
+    /// before it leaves, and while it is off screen (`L01FrameShell` onDisappear / onAppear), so the frame below is in force.
+    func leaveHosted() {
+        dropHostedExit()
+        hostedLeave?()
+    }
+
+    func dropHostedExit() {
+        guard hosted else { return }
+        CheinRoute.removeExit(for: self)
     }
     /// `data-params` of the last push of each page (e.g. `topic-detail` → `["id": "t1"]`), handed to the owning lane.
     @Published var params: [String: [String: String]] = [:]
@@ -334,6 +373,14 @@ final class L01Session: ObservableObject {
         let linked = CheinLink.to(id)
         let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
+        // QA-349: a hosted frame never shows a root tab the person did not open; it leaves the page around it.
+        // With the app's tab switch below, the jump switches the app's tab; without one, it leaves the page around it.
+        if hosted, (L01Frame.rootIDs.contains(dest) || dest == "im-list" || (preview && dest == "notifications")),
+           !(hostsRoot && dest == rootID) {
+            let tab = L01Frame.rootIDs.contains(dest) ? dest : "channel"
+            if let hostedRootTab { hostedRootTab(tab) } else { leaveHosted() }
+            return
+        }
         if (preview && dest == "notifications") || dest == "im-list" {
             cardOrigin = false
             channelFromClub = false
@@ -384,6 +431,10 @@ final class L01Session: ObservableObject {
     }
 
     func back() {
+        if leavesHostedPage {
+            leaveHosted()
+            return
+        }
         guard !stack.isEmpty else { return }
         stack.removeLast()
         cardOrigin = false
@@ -569,6 +620,11 @@ final class L01Session: ObservableObject {
             } else {
                 toast(CheinCopy(zh: "已登录，继续「\(title.zh)」", en: "Signed in, continuing “\(title.en)”"))
             }
+            return
+        }
+        // QA-349: signed in from a page a lane opened (♡ on a post): back to that page, never a second 我的.
+        if hosted {
+            back()
             return
         }
         open("me")

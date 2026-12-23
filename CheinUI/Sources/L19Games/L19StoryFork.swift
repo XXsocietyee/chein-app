@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
@@ -35,9 +36,11 @@ public struct L19StoryForkRead: Sendable, Equatable {
     /// The station has other playkit parts besides the branch: the card links to the full station page so they stay
     /// reachable while the branch is open.
     public let otherKits: Bool
+    /// The option the unsettled command sent (its frozen `CHOOSE` payload), when the read knows it; nil otherwise.
+    public let sentOptionID: String?
 
     public init(stationID: Int, title: String, body: String, options: [L19StoryForkOption], ended: Bool = false, unsettled: Bool = false,
-                otherKits: Bool = false) {
+                otherKits: Bool = false, sentOptionID: String? = nil) {
         self.stationID = stationID
         self.title = title
         self.body = body
@@ -45,6 +48,7 @@ public struct L19StoryForkRead: Sendable, Equatable {
         self.ended = ended
         self.unsettled = unsettled
         self.otherKits = otherKits
+        self.sentOptionID = sentOptionID
     }
 }
 
@@ -98,7 +102,7 @@ public struct L19StoryDecision: Sendable, Equatable {
     }
 }
 
-/// The fork as a system sheet: Close leading, the step title in the middle, the server's text, the options and 走这边.
+/// The fork as a system sheet: Close leading, the step title in the middle, the server's text, the options and 确认选择.
 struct L19StoryForkSheet: View {
     let stationID: Int
     /// CheinHost / previews only (`L19StoryHostPage`): a fixed read instead of the live one; nothing is sent.
@@ -126,29 +130,26 @@ struct L19StoryForkSheet: View {
         }
     }
 
+    /// proto play-story.js `.ps1` A1: the title is a normal centred title in the bar (`CheinSheetRoot`, inline), and
+    /// the sheet is as tall as its text, options and button (`cheinSheetBody` + `cheinPresentation(.medium)`): 16 pt
+    /// from the text to the options, 10 pt between options, 14 pt to the button, 16 pt under it. Twelve options or
+    /// large text outgrow the sheet: it then opens large and scrolls, the button last.
     private var card: some View {
-        CheinNavigationRoot {
-            ScrollView {
+        CheinSheetRoot {
+            VStack(alignment: .leading, spacing: 14) {
                 content
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.side)
+                if case .loaded = load { footer }
             }
-            // 12 options scroll; the note and the one button stay reachable at every text size.
-            .safeAreaInset(edge: .bottom) {
-                if case .loaded = load {
-                    footer
-                        .padding(.horizontal, CheinSpace.side)
-                        .padding(.vertical, 10)
-                        .background(CheinColor.sheet)
-                }
-            }
-            .background(CheinColor.sheet)
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+            .cheinSheetBody()
+            .background(CheinColor.sheet.ignoresSafeArea())
             .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { close }
             }
         }
-        .cheinOwnsNavigation()
+        .cheinPresentation(.medium)
         .task { await reload() }
         .sensoryFeedback(.success, trigger: moved)
     }
@@ -184,7 +185,7 @@ struct L19StoryForkSheet: View {
     }
 
     private func fork(_ read: L19StoryForkRead) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
             if !read.body.isEmpty {
                 L19Text(text: read.body)
             }
@@ -274,19 +275,27 @@ struct L19StoryForkSheet: View {
                 if let page = model.liveStationPage(stationID) { stationPage = page } else { dismiss() }
                 return
             case .card(locked: true):
-                // An earlier choice is unsettled: show why, keep the options locked, offer only the exact retry.
+                // An earlier choice is unsettled: show why, keep the options locked, offer only the exact retry. The
+                // option that command sent shows selected when the read knows it; otherwise none is.
                 if note == nil { note = .unknown }
+                pick = Self.preselected(read)
             case .card(locked: false):
                 if let pick, !read.options.contains(where: { $0.id == pick }) { self.pick = nil }
-                // One option is already selected: the player only taps 走这边 (as the mini-program).
+                // One option is already selected: the player only taps 确认选择 (as the mini-program).
                 if let only = Self.preselected(read) { pick = only }
             }
         }
         load = next
     }
 
+    /// The option shown selected when the card opens. Unsettled: the one the earlier command sent, if the read knows
+    /// it and it is still among the options (never a guess). Otherwise a single option is selected for the player.
     static func preselected(_ read: L19StoryForkRead) -> String? {
-        read.options.count == 1 ? read.options[0].id : nil
+        if read.unsettled {
+            guard let sent = read.sentOptionID, read.options.contains(where: { $0.id == sent }) else { return nil }
+            return sent
+        }
+        return read.options.count == 1 ? read.options[0].id : nil
     }
 
     private func choose() {
@@ -432,17 +441,26 @@ struct L19StoryHostPage: View {
     #if DEBUG
     @ViewBuilder private var sample: some View {
         if model.pageID == "play-story", model.state.hasPrefix("fork") {
-            CheinColor.ground.ignoresSafeArea()
-                .sheet(isPresented: $forkShown) {
-                    L19StoryForkSheet(stationID: L19StorySamples.fork.stationID,
-                                      sample: model.state == "fork-one" ? L19StorySamples.forkOne : L19StorySamples.fork)
-                        .environmentObject(model)
-                        .presentationDetents([.medium, .large])
-                        .presentationDragIndicator(.visible)
-                }
+            // proto `.ps1-bg` + `.ps1-shd`: the story's photo, shaded, behind the fork. The app shows the story page
+            // there; the sample uses the chapter sample's picture (CheinAssets), never a black ground.
+            ZStack {
+                CheinColor.ground
+                CheinPicture(L19StorySamples.chapterPicture)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .accessibilityHidden(true)
+                CheinColor.ground.opacity(0.6)
+            }
+            .ignoresSafeArea()
+            .sheet(isPresented: $forkShown) {
+                L19StoryForkSheet(stationID: L19StorySamples.fork.stationID,
+                                  sample: model.state == "fork-one" ? L19StorySamples.forkOne : L19StorySamples.fork)
+                    .environmentObject(model)
+            }
         } else {
             L19ChapterPage(chapter: model.state == "no-audio" || model.state == "chapter-no-audio"
-                           ? L19StorySamples.chapterNoAudio : L19StorySamples.chapter)
+                           ? L19StorySamples.chapterNoAudio : L19StorySamples.chapter,
+                           samplePicture: L19StorySamples.chapterPicture)
                 .environmentObject(model)
         }
     }
@@ -463,12 +481,16 @@ enum L19StorySamples {
     黑猫先到，后面还跟着两只。它们不急，等碗放稳了才过来。
     碗换过好几只，坐的位置一直没变。
     """
+    /// The cover the sample shows: a lane picture already in CheinAssets (the sample has no picture URL that loads).
+    static let chapterPicture = "shanghai-slice.jpg"
+    /// The design's recording is 2:40 long (proto `CH.dur` 160); its URL never loads, so the length comes with it.
     static let chapter = L19PlayChapter(
-        id: 2, number: 2, title: "树下喂猫的人", text: text, pictureURL: "https://example.invalid/chapter/2.jpg",
-        narration: L19ChapterNarration(id: 2, title: "树下喂猫的人", rawURL: "https://example.invalid/chapter/2.m4a"), open: true
+        id: 2, number: 2, title: "树下喂猫的人", text: text, pictureURL: nil,
+        narration: L19ChapterNarration(id: 2, title: "树下喂猫的人", rawURL: "https://example.invalid/chapter/2.m4a", seconds: 160),
+        open: true
     )
     static let chapterNoAudio = L19PlayChapter(
-        id: 2, number: 2, title: "树下喂猫的人", text: text, pictureURL: "https://example.invalid/chapter/2.jpg", narration: nil, open: true
+        id: 2, number: 2, title: "树下喂猫的人", text: text, pictureURL: nil, narration: nil, open: true
     )
 }
 #endif

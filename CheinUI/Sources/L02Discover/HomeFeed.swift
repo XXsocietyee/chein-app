@@ -87,6 +87,8 @@ struct L02HomeFeed: View {
                 ToolbarItem(placement: .l02Lead) { CheinBackButton { session.pop() } }
             }
             ToolbarItem(placement: .l02Trail) { navTrailing }
+                // The bell badge sits past the bell's corner: the shared iOS 26 glass capsule clipped it.
+                .l02OwnGlass()
         }
         .modifier(L02HFCover(isPresented: coverBinding("splash")) { splash })
         .modifier(L02HFCover(isPresented: coverBinding("promo")) { promo })
@@ -219,8 +221,10 @@ struct L02HomeFeed: View {
             ) { session.open(CheinLink.to("notifications")) }
             .overlay(alignment: .topTrailing) {
                 if session.unread > 0 {
-                    Text("\(session.unread)")
+                    Text(verbatim: session.unread > 99 ? "99+" : "\(session.unread)")
                         .font(.chein(.caption, weight: .bold))
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundStyle(CheinSealTone.onSeal)
                         .padding(.horizontal, 5)
                         .frame(minWidth: L02HFMetric.badge, minHeight: L02HFMetric.badge)

@@ -811,6 +811,7 @@ struct L04ShareSheet: View {
             }
         }
         .padding(CheinSpace.side)
+        .cheinSheetBody()
         .onAppear { withAnimation(CheinMotion.glass) { glass = true } }
     }
 

@@ -1,3 +1,4 @@
+import CheinDesign
 import XCTest
 @testable import Questify
 
@@ -27,5 +28,23 @@ final class UserMarketMemoryTests: XCTestCase {
         XCTAssertEqual(UserMarketMemory.resolve(buildDefault: .unitedStates, defaults: defaults, deviceRegion: "CN"), .china)
         // Never touches the language preference.
         XCTAssertNil(defaults.string(forKey: AppLanguage.storageKey))
+    }
+
+    /// QA-414: the support sheets follow the player's market. China: the phone, no chat. US: no phone; the e-mail
+    /// only when an address is set.
+    @MainActor func testSupportSheetsOfferOnlyWhatThePlayerCanUse() {
+        XCTAssertEqual(CheinDataLiveRegistry.supportContact(market: .china),
+                       CheinSupportContact(phone: true, email: nil, chat: false))
+        XCTAssertEqual(CheinDataLiveRegistry.supportContact(market: .china, address: "support@example.com"),
+                       CheinSupportContact(phone: true, email: nil, chat: false))
+        XCTAssertEqual(CheinDataLiveRegistry.supportContact(market: .unitedStates, address: ""),
+                       CheinSupportContact(phone: false, email: nil, chat: false))
+        XCTAssertEqual(CheinDataLiveRegistry.supportContact(market: .unitedStates, address: "support@example.com"),
+                       CheinSupportContact(phone: false, email: "support@example.com", chat: false))
+        XCTAssertEqual(CheinDataLiveRegistry.supportContact(market: .unitedStates, address: "support@example.com").rows,
+                       [.email("support@example.com"), .complaint])
+        XCTAssertEqual(CheinDataLiveRegistry.supportContact(market: .china).rows, [.phone, .complaint])
+        XCTAssertFalse(CheinDataLiveRegistry.supportContact(market: .unitedStates).phone)
+        XCTAssertFalse(CheinDataLiveRegistry.supportContact(market: .unitedStates).chat)
     }
 }

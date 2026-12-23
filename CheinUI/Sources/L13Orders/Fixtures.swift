@@ -121,17 +121,22 @@ public struct L13Order: Identifiable, Sendable {
     var coverURL: String?
     /// Live only: the server's invoice status for this order. Nil derives it from the order status.
     var invoice: L13InvoiceStatus?
+    /// QA-385: `activityId` or `topicId` of the play 查看记录 opens (as `L13Ticket.play`); empty when it opens none.
+    /// Live it is set only for a registered, paid, completed explore order with an owner (`ProfileOrderRecordSection`).
+    var play: [String: String]
 
     public init(id: String, title: CheinCopy, mode: CheinCopy, modeTone: L13Tone, when: CheinCopy, address: CheinCopy?,
                 status: L13OrderStatus, price: Double, qty: Int, points: Int, pointYuan: Double, number: String,
                 ticket: CheinCopy, org: CheinCopy, team: Bool, free: Bool, reason: CheinCopy?,
                 transactionID: String? = nil, canRefund: Bool? = nil, facts: L13OrderFacts? = nil,
-                paymentLabel: String? = nil, coverURL: String? = nil, invoice: L13InvoiceStatus? = nil) {
+                paymentLabel: String? = nil, coverURL: String? = nil, invoice: L13InvoiceStatus? = nil,
+                play: [String: String] = [:]) {
         self.id = id; self.title = title; self.mode = mode; self.modeTone = modeTone; self.when = when
         self.address = address; self.status = status; self.price = price; self.qty = qty; self.points = points
         self.pointYuan = pointYuan; self.number = number; self.ticket = ticket; self.org = org; self.team = team
         self.free = free; self.reason = reason; self.transactionID = transactionID; self.canRefund = canRefund
         self.facts = facts; self.paymentLabel = paymentLabel; self.coverURL = coverURL; self.invoice = invoice
+        self.play = play
     }
 
     var gross: Double { price * Double(qty) }
@@ -286,7 +291,7 @@ enum L13Fixtures {
     ]
 
     static let coupons: [L13Coupon] = [
-        L13Coupon(id: "q1", name: CheinCopy(zh: "到店立减10元", en: "10 off when you visit"), status: .ready, notStarted: false, detail: CheinCopy(zh: "限堂食，不与其他优惠同享", en: "Dine-in only, can’t be combined with other offers"), shop: CheinCopy(zh: "老码头咖啡 · 中山东二路 579 号", en: "Old Dock Coffee · 579 Zhongshan East 2nd Road"), date: CheinCopy(zh: "有效期至 12月31日", en: "Valid until Dec 31"), merchant: CheinCopy(zh: "老码头咖啡", en: "Old Dock Coffee"), used: nil, number: "CQ-Q1-0921"),
+        L13Coupon(id: "q1", name: CheinCopy(zh: "到店立减10元", en: "10 off when you visit"), status: .ready, notStarted: false, detail: CheinCopy(zh: "满 50 元可用 · 限堂食，不与其他优惠同享", en: "Min. spend ¥50 · Dine-in only, can’t be combined with other offers"), shop: CheinCopy(zh: "老码头咖啡 · 中山东二路 579 号", en: "Old Dock Coffee · 579 Zhongshan East 2nd Road"), date: CheinCopy(zh: "有效期至 12月31日", en: "Valid until Dec 31"), merchant: CheinCopy(zh: "老码头咖啡", en: "Old Dock Coffee"), used: nil, number: "CQ-Q1-0921"),
         L13Coupon(id: "q2", name: CheinCopy(zh: "第二杯半价", en: "Second cup half price"), status: .ready, notStarted: true, detail: CheinCopy(zh: "任意饮品第二杯半价", en: "Second drink of any kind half price"), shop: CheinCopy(zh: "苏州河胶片咖啡 · 光复路 1 号", en: "Suzhou Creek Film Cafe · 1 Guangfu Road"), date: CheinCopy(zh: "12月15日 10:00 · 有效期至 1月15日", en: "Dec 15, 10:00 · valid until Jan 15"), merchant: CheinCopy(zh: "苏州河胶片咖啡", en: "Suzhou Creek Film Cafe"), used: nil),
         L13Coupon(id: "q3", name: CheinCopy(zh: "免费观景票", en: "Free viewing ticket"), status: .used, notStarted: false, detail: CheinCopy(zh: "外白渡桥观景台单人票一张", en: "One solo ticket to Waibaidu Bridge viewing deck"), shop: CheinCopy(zh: "外白渡桥观景台 · 黄浦路 2 号", en: "Waibaidu Bridge viewing deck · 2 Huangpu Road"), date: CheinCopy(zh: "有效期至 12月20日", en: "Valid until Dec 20"), merchant: CheinCopy(zh: "外白渡桥观景台", en: "Waibaidu Bridge viewing deck"), used: CheinCopy(zh: "12月9日 20:41 已核销", en: "Redeemed Dec 9, 20:41")),
         L13Coupon(id: "q4", name: CheinCopy(zh: "外滩夜行 8 折券", en: "Bund Night Walk 20% off coupon"), status: .expired, notStarted: false, detail: CheinCopy(zh: "报名外滩夜行任意场次可用", en: "Sign up for any Bund Night Walk session"), shop: nil, date: CheinCopy(zh: "有效期至 12月1日", en: "Valid until Dec 1"), merchant: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), used: nil),

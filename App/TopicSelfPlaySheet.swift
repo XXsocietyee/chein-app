@@ -159,7 +159,7 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
             .cyTransparentEdgeNav()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { model.flow.leave(); dismiss() } } }
             .task { await openFlow() }
-            .onDisappear { if phoneLink?.showsForm != true { model.flow.leave() } }
+            .onDisappear { if phoneLink?.coversCheckout != true { model.flow.leave() } }
             .modifier(TopicCheckoutLinkPush(model: phoneLink))
             .onChange(of: model.flow.reviewPhoneRefused) { _, refused in
                 guard refused else { return }

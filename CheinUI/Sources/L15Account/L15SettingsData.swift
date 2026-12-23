@@ -43,13 +43,17 @@ public struct L15SettingsAbout: Sendable, Equatable {
     public let contactPhone: String?
     /// ICP 备案号 from the build config; nil hides the row.
     public let icpFiling: String?
+    /// US support e-mail; nil in China and while the owner has not set one. Nil hides the row.
+    public let contactEmail: String?
 
-    public init(version: String?, build: String?, filingNumber: String?, contactPhone: String?, icpFiling: String? = nil) {
+    public init(version: String?, build: String?, filingNumber: String?, contactPhone: String?, icpFiling: String? = nil,
+                contactEmail: String? = nil) {
         self.version = version
         self.build = build
         self.filingNumber = filingNumber
         self.contactPhone = contactPhone
         self.icpFiling = icpFiling
+        self.contactEmail = contactEmail
     }
 }
 

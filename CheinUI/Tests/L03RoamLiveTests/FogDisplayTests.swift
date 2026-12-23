@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import L03RoamLive
 
-// ui-1 fog-memory: the 地图显示 switches are stored on this phone and default to on.
+// ui-1 fog-memory: the 地图图层 switches are stored on this phone and default to on.
 
 @Test func fogDisplaySwitchesDefaultOn() throws {
     let defaults = try #require(UserDefaults(suiteName: "l03.fogDisplay.test.default"))

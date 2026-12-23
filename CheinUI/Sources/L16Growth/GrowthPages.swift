@@ -353,7 +353,7 @@ struct GrowthCenterPage: View {
             sheet = nil
             if isBadge { bus.push(CheinLink.to("badges"), lang: lang) }
         }
-        return L16Sheet(title: copy.0, onConfirm: finish) {
+        return L16Sheet(title: copy.0, fits: true, onConfirm: finish) {
             Text(copy.1.text(lang))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -680,11 +680,11 @@ struct LeaderboardPage: View {
             VStack(spacing: CheinRadius.xs * 3 / 4) {
                 Text(row.mark)
                     .font(rank == 1 ? Font.chein(.largeTitle, weight: .bold) : Font.chein(.title2, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
+                    .foregroundStyle(L16Ink.avatarInk)
                     .frame(width: side, height: side)
-                    .background(row.tone.color, in: Circle())
+                    .background(L16Ink.avatarWell, in: Circle())
                     .overlay(alignment: .bottomTrailing) {
-                        L16SealTile(glyph: "\(rank)", kind: rank == 1 ? .gold : .seal, size: CheinSpace.titleToContent)
+                        L16SealTile(glyph: "\(rank)", kind: .medal(rank), size: CheinSpace.titleToContent)
                             .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
                     }
                     .padding(.bottom, CheinRadius.xs / 2)
@@ -714,7 +714,7 @@ struct LeaderboardPage: View {
         Button {
             if liveBoard == nil { bus.push(CheinLink.to("user-profile"), param: "u5", lang: lang) }
         } label: {
-            rankLine(place: place, name: row.name.text(lang), mark: row.mark, tone: row.tone.color, points: score(row.points), mine: false)
+            rankLine(place: place, name: row.name.text(lang), mark: row.mark, points: score(row.points), mine: false)
                 .padding(.horizontal, L16Metric.rowInset)
                 .padding(.vertical, CheinRadius.s)
                 .frame(minHeight: L16Metric.rowHeight)
@@ -728,7 +728,7 @@ struct LeaderboardPage: View {
         Button {
             bus.push(CheinLink.to("growth"), lang: lang)
         } label: {
-            rankLine(place: me.rank, name: CheinCopy(zh: "我", en: "Me").text(lang), mark: CheinCopy(zh: "我", en: "Me").text(lang), tone: CheinColor.sealInk.opacity(0.8), points: score(me.points), mine: true)
+            rankLine(place: me.rank, name: CheinCopy(zh: "我", en: "Me").text(lang), mark: CheinCopy(zh: "我", en: "Me").text(lang), points: score(me.points), mine: true)
                 .padding(.horizontal, L16Metric.rowInset)
                 .padding(.vertical, CheinRadius.s)
                 .frame(minHeight: L16Metric.rowHeight)
@@ -744,7 +744,7 @@ struct LeaderboardPage: View {
     }
 
     /// `.r5-item` rank row: 26 pt place, 44 pt mark avatar, name, score, chevron.
-    private func rankLine(place: Int, name: String, mark: String, tone: Color, points: Int, mine: Bool) -> some View {
+    private func rankLine(place: Int, name: String, mark: String, points: Int, mine: Bool) -> some View {
         HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Text("\(place)")
                 .font(.chein(.body, weight: .bold).monospacedDigit())
@@ -753,9 +753,9 @@ struct LeaderboardPage: View {
                 .contentTransition(.numericText())
             Text(mark)
                 .font(.chein(mine && lang == .en ? .caption : .body, weight: .bold))
-                .foregroundStyle(CheinColor.textPrimary)
+                .foregroundStyle(L16Ink.avatarInk)
                 .frame(width: L16Metric.tile, height: L16Metric.tile)
-                .background(tone, in: Circle())
+                .background(L16Ink.avatarWell, in: Circle())
                 .accessibilityHidden(true)
             Text(name)
                 .font(.chein(.body, weight: .semibold))

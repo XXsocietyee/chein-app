@@ -325,11 +325,11 @@ struct L04PlateHelpSheet: View {
                 report()
             }
             .padding(.top, 6)
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 28)
         .padding(.bottom, 14)
+        .cheinSheetBody()
         .background(CheinColor.sheet.ignoresSafeArea())
     }
 

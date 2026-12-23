@@ -1004,6 +1004,8 @@ struct L16Sheet<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     let title: CheinCopy
+    /// A short sheet: header and content are one kit `cheinSheetBody`, so the medium sheet is as tall as its content.
+    var fits = false
     var ready: Bool?
     var missing: String?
     var onConfirm: (() -> Void)?
@@ -1026,7 +1028,7 @@ struct L16Sheet<Content: View>: View {
             }
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinSpace.side)
-            ScrollView {
+            L16SheetScroll(fits: fits) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     content()
                 }
@@ -1037,6 +1039,36 @@ struct L16Sheet<Content: View>: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .padding(.horizontal, CheinSpace.side)
+        .l16FitsContent(fits)
+    }
+}
+
+/// The body scroll of an L16 sheet. A short sheet (`fits`) has none of its own: the whole sheet is one kit
+/// `cheinSheetBody` (`l16FitsContent`), never a scroll view inside another.
+struct L16SheetScroll<Content: View>: View {
+    var fits: Bool
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        if fits {
+            content()
+        } else {
+            ScrollView { content() }
+        }
+    }
+}
+
+extension View {
+    /// A short L16 sheet as tall as its content: the kit's `cheinSheetBody`, which scrolls only when the content
+    /// outgrows the sheet (largest text, keyboard up). Other sheets stay as they are.
+    @ViewBuilder
+    func l16FitsContent(_ fits: Bool) -> some View {
+        if fits {
+            cheinSheetBody()
+                .scrollDismissesKeyboard(.interactively)
+        } else {
+            self
+        }
     }
 }
 
@@ -1053,7 +1085,7 @@ struct L16ShareSheet: View {
     ]
 
     var body: some View {
-        L16Sheet(title: CheinCopy(zh: "分享", en: "Share")) {
+        L16Sheet(title: CheinCopy(zh: "分享", en: "Share"), fits: true) {
             if L16Live.data != nil {
                 // Live: the system share sheet and a real copy, not the prototype targets' banner-only success.
                 let text = CheinCopy(zh: "城瘾 · 我的徽章", en: "Chein · My badges").text(lang)

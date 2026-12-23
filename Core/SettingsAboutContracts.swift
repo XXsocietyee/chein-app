@@ -61,6 +61,17 @@ public struct SettingsPlainCreditLine: Identifiable, Equatable {
 public enum SettingsSourceContact {
     /// CN source only. Do not silently advertise this contact as a US support service.
     public static func phone(market: RegionalMarket?) -> String? { market == .china ? "15229020419" : nil }
+
+    /// US support e-mail, set by the owner. Empty = the e-mail row is hidden on every page.
+    public static let usSupportEmail = ""
+
+    /// QA-414: US players get this address next to the in-app support page; China keeps the phone and gets none.
+    /// Nil for China, for an unknown market and while the address is empty or blank.
+    public static func email(market: RegionalMarket?, address: String = usSupportEmail) -> String? {
+        guard market == .unitedStates else { return nil }
+        let clean = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        return clean.isEmpty ? nil : clean
+    }
 }
 
 /// AccountApi.playerCode source response contract. Not a local/generated QR. No service is

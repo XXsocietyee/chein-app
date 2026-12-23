@@ -34,6 +34,17 @@ enum L16Ink {
     static let gold = CheinColor.warning.opacity(0.55)
     /// `.r5-seal.jade` (#1F6E5A).
     static let jade = CheinColor.success.opacity(0.55)
+    /// Leaderboard avatars: one dark grey well with a white letter (status tones turned white in the neutral palette).
+    static let avatarWell = CheinColor.strong
+    static let avatarInk = CheinColor.textPrimary
+    /// Podium medals 1, 2, 3 in three greys (no gold or bronze); the number keeps at least 4.5:1 on each.
+    static func medal(_ rank: Int) -> (fill: Color, ink: Color) {
+        switch rank {
+        case 1: (CheinPalette.player.warning, CheinPalette.player.primaryText)
+        case 2: (CheinPalette.player.switchOn, CheinPalette.player.primaryText)
+        default: (CheinColor.swipePin, CheinPalette.player.textPrimary)
+        }
+    }
 }
 
 /// `.r5a .seg`: full-width segmented control; the raised thumb slides between equal columns.
@@ -355,7 +366,7 @@ struct L16TintTile: View {
 
 /// `.r5-seal`: a square seal with an inner rule and one serif glyph. `.gold` for rare badges, `.off` dashed outline.
 struct L16SealTile: View {
-    enum Kind { case seal, gold, jade, off }
+    enum Kind: Equatable { case seal, gold, jade, off, medal(Int) }
     let glyph: String
     var kind: Kind = .seal
     var size: CGFloat = 72
@@ -367,11 +378,13 @@ struct L16SealTile: View {
         case .gold: L16Ink.gold
         case .jade: L16Ink.jade
         case .off: Color.clear
+        case .medal(let rank): L16Ink.medal(rank).fill
         }
     }
 
     private var ink: Color {
-        kind == .off ? CheinColor.textTertiary : CheinColor.textPrimary
+        if case .medal(let rank) = kind { return L16Ink.medal(rank).ink }
+        return kind == .off ? CheinColor.textTertiary : CheinColor.textPrimary
     }
 
     var body: some View {
@@ -417,10 +430,8 @@ struct L16DockPair: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinRadius.xs)
-        .background {
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground.opacity(0.92)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.34))
-                .ignoresSafeArea(edges: .bottom)
-        }
+        // `L16Page` stacks the footer under its scroll view (which ends in 30 pt of padding): the fade lies over it.
+        .cheinBottomFade(overlapping: CheinSpace.side, overlaysContent: true)
     }
 }
 

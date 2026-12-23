@@ -10,9 +10,7 @@ enum L06ChatInk {
     static let raised = CheinColor.raised
     static let secondary = Color(white: 199 / 255)
     static let muted = Color(white: 168 / 255)
-    static let admin = Color(red: 100 / 255, green: 168 / 255, blue: 1)
     static let mention = Color(red: 156 / 255, green: 200 / 255, blue: 1)
-    static let highlight = Color(red: 1, green: 214 / 255, blue: 10 / 255)
 }
 
 /// Shared pieces of the chat engine (proto/pages/channel/_shared.js from l.501 + discord.js chat CSS):

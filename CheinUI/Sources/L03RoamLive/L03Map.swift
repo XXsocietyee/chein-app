@@ -291,19 +291,26 @@ struct L03Map: View {
         }
         .overlay(alignment: .top) {
             if pinLabels {
-                // `.§pinl`: 600 12 in map units, so it grows with the map scale (≈ 13–14 pt on the city map).
-                Text(poi.name.text(lang))
-                    .font(.chein(.subhead, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .l03Fit()
-                    .shadow(color: CheinColor.primaryText, radius: 0, x: 0, y: 1)
-                    .shadow(color: CheinColor.primaryText, radius: 1.5)
-                    .frame(maxWidth: CheinSpace.rowHeight * 2.5)
-                    .fixedSize()
-                    // Clear of the white ring, as the R4 map labels.
-                    .padding(.bottom, 2)
-                    .alignmentGuide(.top) { $0[.bottom] }
+                // `.§pinl` (y -18, halo r 17): the name stands above the pin, its bottom on the halo's top edge and 2 pt
+                // clear of it, so it never lies over the ring. A zero-size anchor at the halo's top carries the name
+                // upwards from its bottom edge (with an alignment guide on the name alone, the 12-22 picture
+                // run showed the name over the pin).
+                Color.clear
+                    .frame(width: 0, height: 0)
+                    .overlay(alignment: .bottom) {
+                        // 600 12 in map units, so it grows with the map scale (≈ 13–14 pt on the city map).
+                        Text(poi.name.text(lang))
+                            .font(.chein(.subhead, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .multilineTextAlignment(.center)
+                            .l03Fit()
+                            .shadow(color: CheinColor.primaryText, radius: 0, x: 0, y: 1)
+                            .shadow(color: CheinColor.primaryText, radius: 1.5)
+                            .frame(maxWidth: CheinSpace.rowHeight * 2.5)
+                            .fixedSize()
+                            .padding(.bottom, 2)
+                    }
+                    .allowsHitTesting(false)
             }
         }
     }

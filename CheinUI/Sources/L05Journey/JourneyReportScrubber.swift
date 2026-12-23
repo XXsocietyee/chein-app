@@ -133,6 +133,14 @@ enum JourneyReportScrubberCopy {
         return stop.time.map { "第 \(n) 站，\(name)，\($0)" } ?? "第 \(n) 站，\(name)"
     }
 
+    /// The labels under the ruler's stop ticks: the stops' times when every stop has one, else the stop numbers for
+    /// all of them, so one ruler never mixes times and numbers (20:40, 5, 6).
+    static func rulerLabels(_ stops: [JourneyReportStop]) -> [String] {
+        let times = stops.compactMap(\.time)
+        if !stops.isEmpty, times.count == stops.count { return times }
+        return stops.indices.map { "\($0 + 1)" }
+    }
+
     static let rulerLabel = CheinCopy(zh: "站点刻度", en: "Stop ruler")
     static let previous = CheinCopy(zh: "上一站", en: "Previous stop")
     static let next = CheinCopy(zh: "下一站", en: "Next stop")
@@ -366,8 +374,8 @@ struct JourneyReportMap: View {
 
 // MARK: - Ruler
 
-/// One major tick per stop, five minor ticks between stops, the stop's time (or number) under its tick, a fixed
-/// white needle in the middle and faded edges. Each label is also a button that settles on its stop.
+/// One major tick per stop, five minor ticks between stops, under the ticks the stops' times (or the stop numbers for
+/// all, when one stop has no time), a fixed white needle in the middle and faded edges. Each label is also a button that settles on its stop.
 struct JourneyReportRuler: View {
     let stops: [JourneyReportStop]
     @ObservedObject var model: JourneyReportRulerModel
@@ -473,12 +481,13 @@ struct JourneyReportRuler: View {
 
     private var labels: some View {
         let current = model.stop
+        let texts = JourneyReportScrubberCopy.rulerLabels(stops)
         return HStack(spacing: 0) {
-            ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
+            ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
                 Button {
                     model.settle(to: index, velocity: 0, reduceMotion: reduceMotion)
                 } label: {
-                    Text(stop.time ?? "\(index + 1)")
+                    Text(text)
                         .font(.chein(.caption, weight: index == current ? .semibold : .regular))
                         .monospacedDigit()
                         .foregroundStyle(index == current ? JourneyReportPalette.ink : JourneyReportPalette.tickMajor)

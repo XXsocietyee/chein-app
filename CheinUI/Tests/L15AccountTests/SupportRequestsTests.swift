@@ -1,3 +1,4 @@
+import CheinDesign
 import Foundation
 import Testing
 @testable import L15Account
@@ -90,4 +91,10 @@ import Testing
     #expect(kind(list404) == "off")
     #expect(kind(listDenied) == "off")
     #expect(kind(listOther) == "failed")
+}
+
+@Test func supportTextsFollowTheirHTML() {
+    #expect(SupportRequestsCopy.loadFailed == CheinCopy(zh: "加载失败", en: "Couldn't load"))
+    #expect(SupportRequestsCopy.loadFailedDetail == CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."))
+    #expect(SupportRequestsCopy.newRequest == CheinCopy(zh: "提交反馈", en: "Send feedback"))
 }

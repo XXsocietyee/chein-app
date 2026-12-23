@@ -13,6 +13,8 @@ import SwiftUI
 
 struct L19ChapterPage: View {
     let chapter: L19PlayChapter
+    /// CheinHost / previews only: a picture already in CheinAssets in place of the server's (the sample has no URL).
+    var samplePicture: String? = nil
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     /// The paragraph at the top of the page; `-1` is the heading. Restored from and saved to the run's marks.
@@ -28,15 +30,24 @@ struct L19ChapterPage: View {
     @ScaledMetric(relativeTo: .title3) private var leading: CGFloat = 13
     /// Phone A2 `.ctx`: 20 pt sides.
     private let sides: CGFloat = 20
+    /// Phone A2 `.ctx p` margin 18.5 px plus the line box's leading above and below: the clear gap between two
+    /// paragraphs (about twice the gap between two lines). Grows with Dynamic Type.
+    @ScaledMetric(relativeTo: .title3) private var paragraphGap: CGFloat = 24
+    /// Phone A2 `.ctx h4` to the first paragraph: 18.5 px margin and half a line of leading.
+    @ScaledMetric(relativeTo: .title3) private var headingGap: CGFloat = 20
+
+    private var hasPicture: Bool { chapter.pictureURL != nil || samplePicture != nil }
 
     var body: some View {
         CheinNavigationRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let url = chapter.pictureURL {
+                    if let samplePicture {
+                        pictureFrame(CheinPicture(samplePicture))
+                    } else if let url = chapter.pictureURL {
                         picture(url)
                     }
-                    LazyVStack(alignment: .leading, spacing: 14) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         heading.id(-1)
                         ForEach(Array(chapter.paragraphs.enumerated()), id: \.offset) { index, paragraph in
                             Text(paragraph)
@@ -45,19 +56,20 @@ struct L19ChapterPage: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, index == 0 ? headingGap : paragraphGap)
                                 .id(index)
                         }
                     }
                     .scrollTargetLayout()
                     .frame(maxWidth: measure, alignment: .leading)
                     .padding(.horizontal, sides)
-                    .padding(.top, chapter.pictureURL == nil ? 8 : -overlap)
+                    .padding(.top, hasPicture ? -overlap : 8)
                     .padding(.bottom, CheinSpace.sectionTop)
                     .frame(maxWidth: .infinity, alignment: .center)
                 }
             }
             .scrollPosition(id: $anchor, anchor: .top)
-            .modifier(L19ChapterPictureEdge(underBar: chapter.pictureURL != nil))
+            .modifier(L19ChapterPictureEdge(underBar: hasPicture))
             .background(CheinColor.ground)
             .safeAreaInset(edge: .bottom) {
                 if let narration = chapter.narration {
@@ -102,24 +114,28 @@ struct L19ChapterPage: View {
     }
 
     private func picture(_ url: URL) -> some View {
-        CheinAsyncImage(url: url) { image in
+        pictureFrame(CheinAsyncImage(url: url) { image in
             image.resizable().scaledToFill()
         } placeholder: {
             CheinColor.raised
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: pictureHeight)
-        .clipped()
-        .overlay {
-            // Phone A2 `.chp:after`: darker under the bar, clear in the middle, the ground at the bottom.
-            LinearGradient(stops: [
-                .init(color: CheinColor.ground.opacity(0.5), location: 0),
-                .init(color: CheinColor.ground.opacity(0), location: 0.35),
-                .init(color: CheinColor.ground.opacity(0), location: 0.5),
-                .init(color: CheinColor.ground, location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-        }
-        .accessibilityHidden(true)
+        })
+    }
+
+    private func pictureFrame(_ image: some View) -> some View {
+        image
+            .frame(maxWidth: .infinity)
+            .frame(height: pictureHeight)
+            .clipped()
+            .overlay {
+                // Phone A2 `.chp:after`: darker under the bar, clear in the middle, the ground at the bottom.
+                LinearGradient(stops: [
+                    .init(color: CheinColor.ground.opacity(0.5), location: 0),
+                    .init(color: CheinColor.ground.opacity(0), location: 0.35),
+                    .init(color: CheinColor.ground.opacity(0), location: 0.5),
+                    .init(color: CheinColor.ground, location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+            }
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder private var close: some View {

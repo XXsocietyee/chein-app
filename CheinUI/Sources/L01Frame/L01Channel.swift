@@ -85,7 +85,7 @@ struct ChannelRoot: View {
         } else {
             // zz-bg.js hookChannel: the page's blurred photo backdrop follows the selected server's banner.
             ZStack {
-                L01TplAmbient(tint: L01ChanLook.tint(selection), picture: L01Pictures.cServerBanner(selection))
+                L01TplAmbient(tint: L01ChanLook.ambient, picture: L01Pictures.cServerBanner(selection))
                     .id(selection)
                     .transition(.opacity)
             }
@@ -321,7 +321,7 @@ struct ChannelRoot: View {
             HStack(spacing: CheinRadius.xs) {
                 Image(systemName: "bolt.fill")
                     .font(.chein(.caption, weight: .bold))
-                    .foregroundStyle(L01ChanLook.boostPink)
+                    .foregroundStyle(CheinColor.textPrimary)
                 L01Text(boost)
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
@@ -331,7 +331,7 @@ struct ChannelRoot: View {
             .padding(.horizontal, CheinRadius.s)
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .background(
-                LinearGradient(colors: [L01ChanLook.boostPink.opacity(0.16), CheinColor.accent.opacity(0.14)], startPoint: .leading, endPoint: .trailing),
+                LinearGradient(colors: [CheinColor.textPrimary.opacity(0.16), CheinColor.accent.opacity(0.10)], startPoint: .leading, endPoint: .trailing),
                 in: CheinRadius.continuous(CheinRadius.s)
             )
             .contentShape(Rectangle())
@@ -646,7 +646,7 @@ struct ChannelRoot: View {
     // MARK: message actions
 
     private func swipeActs(_ item: L01ChanItem) -> [L01ChanAct] {
-        let readAct = L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.swipeMute) { markRead(item) }
+        let readAct = L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.swipePin) { markRead(item) }
         let deleteAct = L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive) { delete(item) }
         switch item.kind {
         case .conv:
@@ -654,7 +654,7 @@ struct ChannelRoot: View {
             let muteAct = L01ChanAct(
                 title: muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "免打扰", en: "Do not disturb"),
                 symbol: muted ? "bell.fill" : "bell.slash.fill",
-                fill: CheinColor.swipePin
+                fill: CheinColor.swipeMute
             ) { toggleMute(item) }
             return [readAct, muteAct, deleteAct]
         case .note:
@@ -663,7 +663,7 @@ struct ChannelRoot: View {
             if status(item) == .wait {
                 return [
                     L01ChanAct(title: CheinCopy(zh: "拒绝", en: "Decline"), symbol: "xmark", fill: CheinColor.secondaryFill) { answer(item, ok: false) },
-                    L01ChanAct(title: CheinCopy(zh: "接受", en: "Accept"), symbol: "checkmark", fill: CheinColor.swipeMute) { answer(item, ok: true) }
+                    L01ChanAct(title: CheinCopy(zh: "接受", en: "Accept"), symbol: "checkmark", fill: CheinColor.swipePin) { answer(item, ok: true) }
                 ]
             }
             return [deleteAct]
@@ -672,10 +672,10 @@ struct ChannelRoot: View {
         case .sent:
             var acts: [L01ChanAct] = []
             if status(item) == .pending {
-                acts.append(L01ChanAct(title: CheinCopy(zh: "撤回", en: "Withdraw"), symbol: "arrow.uturn.backward", fill: CheinColor.swipePin) { recall(item) })
+                acts.append(L01ChanAct(title: CheinCopy(zh: "撤回", en: "Withdraw"), symbol: "arrow.uturn.backward", fill: CheinColor.swipeMute) { recall(item) })
             }
             if status(item) == .failed {
-                acts.append(L01ChanAct(title: CheinCopy(zh: "重发", en: "Resend"), symbol: "arrow.clockwise", fill: CheinColor.swipeMute) { resend(item) })
+                acts.append(L01ChanAct(title: CheinCopy(zh: "重发", en: "Resend"), symbol: "arrow.clockwise", fill: CheinColor.swipePin) { resend(item) })
             }
             acts.append(deleteAct)
             return acts
@@ -941,16 +941,30 @@ struct L01ChanItem: Identifiable {
 
 /// Server and person looks. The prototype uses photos and hex tints; here every tint is a CheinColor token.
 enum L01ChanLook {
-    /// `.dc-boost` pink (#FF73FA). Not in CheinDesign (frozen); kept lane-local and only used by the boost bar.
-    static let boostPink = Color(red: 174 / 255, green: 174 / 255, blue: 178 / 255)
+    /// Fixed letter-circle fills, the same values as `L06Lists.groupColors` (L01Frame cannot import L06Messages).
+    /// A white letter reads on each at 3:1 or more (`test_letter_circle_contrast.py`). Owner 12-22: the interface is
+    /// black, white and grey, but the letter circles of people and clubs keep their own colours, like icons.
+    static let letters: [Color] = [
+        Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
+        Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
+        Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
+        Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
+        Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255),
+        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
+        Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+    ]
 
+    /// The page wash behind a server without a photo: white, as for a guest server, never a letter colour.
+    static let ambient = CheinColor.accent
+
+    /// A server's letter circle on the rail and the fill under its banner photo.
     static func tint(_ server: String) -> Color {
         switch server {
-        case "c1": CheinColor.strong
-        case "c2": CheinColor.swipeMute
-        case "c3": CheinColor.swipePin // prototype `color: '#7A3A3A'` (muted seal red on the dark rail)
-        case "c4": CheinColor.raised
-        default: CheinColor.strong
+        case "c1": letters[0]
+        case "c2": letters[1]
+        case "c3": letters[2] // prototype `color: '#7A3A3A'`
+        case "c4": letters[3]
+        default: letters[6]
         }
     }
 
@@ -967,10 +981,12 @@ enum L01ChanLook {
 
     static func personTint(_ who: CheinCopy) -> Color {
         switch who.zh {
-        case "群主·老陈": CheinColor.swipePin
-        case "林野": CheinColor.swipeMute
-        case "阿柚": CheinPaper.seal
-        default: CheinColor.strong
+        case "群主·老陈": letters[3]
+        case "林野": letters[0]
+        case "阿柚": letters[5]
+        case "小北": letters[1]
+        case "墨墨": letters[4]
+        default: letters[6]
         }
     }
 }
@@ -980,31 +996,31 @@ fileprivate enum L01ChanFeed {
     static let items: [L01ChanItem] = {
         let system = CheinCopy(zh: "系统", en: "System")
         let sent = CheinCopy(zh: "已发送", en: "Sent")
-        let you = (glyph: "柚", tint: CheinColor.swipePin)
-        let lin = (glyph: "野", tint: CheinColor.swipeMute)
-        let bei = (glyph: "北", tint: CheinPaper.seal)
-        let host = (glyph: "陈", tint: CheinColor.strong)
+        let you = (glyph: "柚", tint: L01ChanLook.letters[5])
+        let lin = (glyph: "野", tint: L01ChanLook.letters[0])
+        let bei = (glyph: "北", tint: L01ChanLook.letters[1])
+        let host = (glyph: "陈", tint: L01ChanLook.letters[3])
         return [
-            L01ChanItem(id: "n1", kind: .note, title: CheinCopy(zh: "阿柚 赞了你的帖文", en: "A-You liked your post"), body: CheinCopy(zh: "外滩夜行：第三个线索在老码头", en: "Bund Night Walk: the third clue is at Old Dock"), time: CheinCopy(zh: "2 分钟前", en: "2 min ago"), glyph: you.glyph, tint: you.tint, badge: "heart.fill", badgeTint: CheinColor.secondaryFill, unread: 1, page: "square"),
-            L01ChanItem(id: "n2", kind: .note, title: CheinCopy(zh: "林野 评论了你的帖文", en: "Lin Ye commented on your post"), body: CheinCopy(zh: "「第三个线索我也找到了！老码头那家咖啡店门口。」", en: "“I found the third clue too! In front of the coffee shop at Old Dock.”"), time: CheinCopy(zh: "18 分钟前", en: "18 min ago"), glyph: lin.glyph, tint: lin.tint, badge: "bubble.left.fill", badgeTint: CheinColor.secondaryFill, unread: 1, page: "square"),
+            L01ChanItem(id: "n1", kind: .note, title: CheinCopy(zh: "阿柚 赞了你的帖文", en: "A-You liked your post"), body: CheinCopy(zh: "外滩夜行：第三个线索在老码头", en: "Bund Night Walk: the third clue is at Old Dock"), time: CheinCopy(zh: "2 分钟前", en: "2 min ago"), glyph: you.glyph, tint: you.tint, badge: "heart.fill", badgeTint: CheinColor.strong, unread: 1, page: "square"),
+            L01ChanItem(id: "n2", kind: .note, title: CheinCopy(zh: "林野 评论了你的帖文", en: "Lin Ye commented on your post"), body: CheinCopy(zh: "「第三个线索我也找到了！老码头那家咖啡店门口。」", en: "“I found the third clue too! In front of the coffee shop at Old Dock.”"), time: CheinCopy(zh: "18 分钟前", en: "18 min ago"), glyph: lin.glyph, tint: lin.tint, badge: "bubble.left.fill", badgeTint: CheinColor.strong, unread: 1, page: "square"),
             L01ChanItem(id: "you", kind: .conv, title: CheinCopy(zh: "阿柚", en: "A-You"), body: CheinCopy(zh: "[位置] 四行仓库", en: "[Location] Sihang Warehouse"), time: CheinCopy(zh: "26 分钟前", en: "26 min ago"), glyph: you.glyph, tint: you.tint, unread: 2),
-            L01ChanItem(id: "n9", kind: .note, title: CheinCopy(zh: "群主 在 #闲聊 提到了你", en: "The owner mentioned you in #chat"), body: CheinCopy(zh: "今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Meet at Old Dock at 19:30 tonight @Explorer — bring last time's clear card"), time: CheinCopy(zh: "27 分钟前", en: "27 min ago"), glyph: host.glyph, tint: host.tint, badge: "at", badgeTint: CheinColor.secondaryFill, unread: 1, page: "channel-chat"),
+            L01ChanItem(id: "n9", kind: .note, title: CheinCopy(zh: "群主 在 #闲聊 提到了你", en: "The owner mentioned you in #chat"), body: CheinCopy(zh: "今晚 19:30 老码头集合 @探索者 记得带上次的通关卡", en: "Meet at Old Dock at 19:30 tonight @Explorer — bring last time's clear card"), time: CheinCopy(zh: "27 分钟前", en: "27 min ago"), glyph: host.glyph, tint: host.tint, badge: "at", badgeTint: CheinColor.strong, unread: 1, page: "channel-chat"),
             L01ChanItem(id: "s1", kind: .sent, title: CheinCopy(zh: "阿柚", en: "A-You"), body: CheinCopy(zh: "组队邀请 · 苏州河胶片计划 · 周六 14:00", en: "Team invite · Suzhou Creek Film Project · Sat 14:00"), time: CheinCopy(zh: "42 分钟前", en: "42 min ago"), glyph: you.glyph, tint: you.tint, badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "im-chat", status: .read),
             L01ChanItem(id: "n3", kind: .note, title: CheinCopy(zh: "外滩夜行 明晚 19:30 开始", en: "Bund Night Walk starts tomorrow at 19:30"), body: CheinCopy(zh: "请提前 15 分钟到老码头集合，电子票已在票夹里。", en: "Meet at Old Dock 15 minutes early. Your e-ticket is in your wallet."), time: CheinCopy(zh: "20:28", en: "20:28"), tint: CheinColor.secondaryFill, symbol: "ticket.fill", tag: system, unread: 1, page: "ticket-detail"),
             L01ChanItem(id: "s2", kind: .sent, title: CheinCopy(zh: "林野", en: "Lin Ye"), body: CheinCopy(zh: "服务器邀请 · 外滩夜行俱乐部 · 48 小时内有效", en: "Server invite · Bund Night Walk Club · valid for 48 hours"), time: CheinCopy(zh: "15:10", en: "15:10"), glyph: lin.glyph, tint: lin.tint, badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "im-chat", status: .pending),
-            L01ChanItem(id: "iv1", kind: .invite, title: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), body: CheinCopy(zh: "邀请你合作 · 外滩夜行", en: "invited you to collaborate · Bund Night Walk"), time: CheinCopy(zh: "14:30", en: "14:30"), glyph: "外", tint: CheinColor.swipeMute, badge: "person.2.fill", badgeTint: CheinColor.secondaryFill, tag: CheinCopy(zh: "邀请", en: "Invite"), page: "invite", status: .wait),
+            L01ChanItem(id: "iv1", kind: .invite, title: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"), body: CheinCopy(zh: "邀请你合作 · 外滩夜行", en: "invited you to collaborate · Bund Night Walk"), time: CheinCopy(zh: "14:30", en: "14:30"), glyph: "外", tint: L01ChanLook.letters[0], badge: "person.2.fill", badgeTint: CheinColor.strong, tag: CheinCopy(zh: "邀请", en: "Invite"), page: "invite", status: .wait),
             L01ChanItem(id: "sys", kind: .conv, title: CheinCopy(zh: "城瘾小助手", en: "Chein Assistant"), body: CheinCopy(zh: "[系统卡片] 报名成功", en: "[System card] You're in"), time: CheinCopy(zh: "10:02", en: "10:02"), tint: CheinColor.secondaryFill, symbol: "bell.fill", unread: 2),
             L01ChanItem(id: "lin", kind: .conv, title: CheinCopy(zh: "林野", en: "Lin Ye"), body: CheinCopy(zh: "这个角度绝了", en: "This angle is perfect"), time: CheinCopy(zh: "昨天", en: "Yesterday"), glyph: lin.glyph, tint: lin.tint),
             L01ChanItem(id: "n10", kind: .note, title: CheinCopy(zh: "退款已到账 ¥68", en: "Refund of ¥68 received"), body: CheinCopy(zh: "苏州河胶片计划 · 已原路退回微信支付", en: "Suzhou Creek Film Project · Refunded to WeChat Pay"), time: CheinCopy(zh: "昨天", en: "Yesterday"), tint: CheinColor.secondaryFill, symbol: "bag.fill", tag: system, page: "order-list"),
-            L01ChanItem(id: "n4", kind: .note, title: CheinCopy(zh: "小北 关注了你", en: "Xiao Bei followed you"), body: CheinCopy(zh: "来自 苏州河摄影社", en: "From Suzhou Creek Photo Club"), time: CheinCopy(zh: "昨天", en: "Yesterday"), glyph: bei.glyph, tint: bei.tint, badge: "person.badge.plus", badgeTint: CheinColor.secondaryFill, page: "friend-profile"),
+            L01ChanItem(id: "n4", kind: .note, title: CheinCopy(zh: "小北 关注了你", en: "Xiao Bei followed you"), body: CheinCopy(zh: "来自 苏州河摄影社", en: "From Suzhou Creek Photo Club"), time: CheinCopy(zh: "昨天", en: "Yesterday"), glyph: bei.glyph, tint: bei.tint, badge: "person.badge.plus", badgeTint: CheinColor.strong, page: "friend-profile"),
             L01ChanItem(id: "n5", kind: .note, title: CheinCopy(zh: "外滩夜行俱乐部 通过了你的加入申请", en: "Bund Night Walk Club approved your join request"), body: CheinCopy(zh: "现在可以在频道里和成员聊天、报名近期团了。", en: "You can now chat with members and sign up for upcoming groups in the channel."), time: CheinCopy(zh: "昨天", en: "Yesterday"), tint: CheinColor.secondaryFill, symbol: "person.2.fill", tag: system, page: "club-detail"),
             L01ChanItem(id: "s3", kind: .sent, title: CheinCopy(zh: "小北", en: "Xiao Bei"), body: CheinCopy(zh: "杭州的路线我整理好了，发你看看", en: "I've put together the Hangzhou route, sending it over"), time: CheinCopy(zh: "周三", en: "Wed"), glyph: bei.glyph, tint: bei.tint, badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "im-chat", status: .failed),
             L01ChanItem(id: "n7", kind: .note, title: CheinCopy(zh: "商家入驻申请 审核中", en: "Merchant application under review"), body: CheinCopy(zh: "河畔咖啡 · 资料初审预计 1–3 个工作日。", en: "Riverside Cafe · Initial review takes 1–3 business days."), time: CheinCopy(zh: "周二", en: "Tue"), tint: CheinColor.secondaryFill, symbol: "storefront.fill", tag: system, page: "merchant-intro"),
             L01ChanItem(id: "bei", kind: .conv, title: CheinCopy(zh: "小北", en: "Xiao Bei"), body: CheinCopy(zh: "[语音]", en: "[Voice]"), time: CheinCopy(zh: "周二", en: "Tue"), glyph: bei.glyph, tint: bei.tint, unread: 4, startsMuted: true),
             L01ChanItem(id: "n6", kind: .note, title: CheinCopy(zh: "圣诞颂歌 · 城市夜游 即将开放报名", en: "Christmas Carol · City night walk opens for sign-up soon"), body: CheinCopy(zh: "12月15日 10:00 开放报名，先收藏不错过。", en: "Sign-up opens Dec 15 at 10:00. Save it so you don't miss it."), time: CheinCopy(zh: "周一", en: "Mon"), tint: CheinColor.secondaryFill, symbol: "calendar", tag: system, page: "activity-list"),
-            L01ChanItem(id: "hubdm", kind: .conv, title: CheinCopy(zh: "城瘾官方", en: "Chein Official"), body: CheinCopy(zh: "[路线] 高温末日逃生", en: "[Route] Heatwave Escape"), time: CheinCopy(zh: "周一", en: "Mon"), glyph: "印", tint: CheinColor.swipeMute, tag: CheinCopy(zh: "官方", en: "Official"), unread: 1, picture: L01Pictures.cHub),
-            L01ChanItem(id: "iv2", kind: .outvite, title: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), body: CheinCopy(zh: "合作邀请 · 苏州河胶片计划", en: "Collaboration invite · Suzhou Creek Film Project"), time: CheinCopy(zh: "周日", en: "Sun"), glyph: "苏", tint: CheinColor.swipeMute, badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "invite", status: .accepted),
-            L01ChanItem(id: "iv3", kind: .outvite, title: CheinCopy(zh: "寻味城市小队", en: "Taste the City squad"), body: CheinCopy(zh: "合作邀请 · 街头寻味猎人", en: "Collaboration invite · Street Food Hunter"), time: CheinCopy(zh: "11月30日", en: "Nov 30"), glyph: "寻", tint: CheinColor.swipeMute, badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "invite", status: .declined)
+            L01ChanItem(id: "hubdm", kind: .conv, title: CheinCopy(zh: "城瘾官方", en: "Chein Official"), body: CheinCopy(zh: "[路线] 高温末日逃生", en: "[Route] Heatwave Escape"), time: CheinCopy(zh: "周一", en: "Mon"), glyph: "印", tint: L01ChanLook.letters[6], tag: CheinCopy(zh: "官方", en: "Official"), unread: 1, picture: L01Pictures.cHub),
+            L01ChanItem(id: "iv2", kind: .outvite, title: CheinCopy(zh: "苏州河摄影社", en: "Suzhou Creek Photo Club"), body: CheinCopy(zh: "合作邀请 · 苏州河胶片计划", en: "Collaboration invite · Suzhou Creek Film Project"), time: CheinCopy(zh: "周日", en: "Sun"), glyph: "苏", tint: L01ChanLook.letters[1], badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "invite", status: .accepted),
+            L01ChanItem(id: "iv3", kind: .outvite, title: CheinCopy(zh: "寻味城市小队", en: "Taste the City squad"), body: CheinCopy(zh: "合作邀请 · 街头寻味猎人", en: "Collaboration invite · Street Food Hunter"), time: CheinCopy(zh: "11月30日", en: "Nov 30"), glyph: "寻", tint: L01ChanLook.letters[2], badge: "paperplane.fill", badgeTint: CheinColor.secondaryFill, tag: sent, page: "invite", status: .declined)
         ]
     }()
 }
@@ -1243,7 +1259,7 @@ struct L01ChanProgress: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(CheinColor.secondaryFill)
                 Capsule()
-                    .fill(LinearGradient(colors: [L01ChanLook.boostPink, CheinColor.accent], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [CheinColor.textSecondary, CheinColor.accent], startPoint: .leading, endPoint: .trailing))
                     .frame(width: geo.size.width * (shown ? fraction : 0))
             }
         }

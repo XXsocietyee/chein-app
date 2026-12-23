@@ -81,6 +81,9 @@ struct DeregisterScreen: View {
                     content
                 }
             }
+            // The bar is the scroll view's bottom inset with the kit fade: the content (and a focused code field) ends
+            // above it instead of being cut by a straight edge.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsConfirm {
                 // proto `.btn.danger` docked under the agreement row; the kit capsule shows the spinner while submitting.
                 VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
@@ -129,6 +132,8 @@ struct DeregisterScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinFormMetrics.buttonGap)
                 .padding(.bottom, CheinFormMetrics.dockBottom)
+                .cheinBottomFade(overlapping: CheinFormMetrics.buttonGap)
+            }
             }
         }
         .modifier(LaneChrome())
@@ -755,7 +760,7 @@ extension DeregisterScreen {
             next = "no-permission"
         case .verificationUnavailable:
             // st-account-delete: no offered method works on this phone. Say where the account can be deleted instead.
-            liveError = hub.text(C("这台手机无法完成此账号的身份验证。请在微信小程序中申请注销，或联系客服。", "This phone can’t verify this account. Request deletion in the WeChat mini-program, or contact support."))
+            liveError = hub.text(C("本机无法完成此账号的身份验证。请在微信小程序中申请注销，或联系客服。", "This phone can’t verify this account. Request deletion in the WeChat mini-program, or contact support."))
             next = "error"
         case .failed(let message):
             liveError = message

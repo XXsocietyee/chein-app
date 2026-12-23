@@ -165,6 +165,18 @@ extension View {
     }
 }
 
+extension ToolbarContent {
+    /// Drops the shared iOS 26 glass capsule behind a toolbar item, so a badge past a button's corner is not clipped.
+    @ToolbarContentBuilder
+    func l02OwnGlass() -> some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
 extension ToolbarItemPlacement {
     static var l02Lead: ToolbarItemPlacement {
         #if os(iOS)

@@ -6994,6 +6994,11 @@ final class AppSession: ObservableObject {
             readsEnabled: true, writesEnabled: true,
             legalApproved: { [weak self] subject, session in
                 guard let self, self.composition.isAccountComplianceEnabled, self.complianceSession == session else { return false }
+                // QA-412: the photo agreement only where the AI photo check runs, by the PLAYER's market
+                // (`PlayPhotoCheckMarket.player`, the same property the gate uses), never the deployment's.
+                if subject == .photoModelProcessing {
+                    return PhotoCheckPolicy.asksForModelAgreement(market: PlayPhotoCheckMarket.player)
+                }
                 return subject == .cancellation || subject == .roamLocation || subject == .homeCityLocation
             }, authoritativeMerchantID: { nil },
             marketingOriginal: { [weak self] in self?.merchantMarketingConsentOriginalClient() },
@@ -7122,7 +7127,7 @@ final class AppSession: ObservableObject {
         self.merchantContentWriteApproval = merchantContentWriteApproval
         let coopSlot = CoopFlowExecutionSlot()
         self.coopFlowExecutionSlot = coopSlot
-        self.publisherIdentityRegistrationApproval = publisherIdentityRegistrationApproval
+        self.publisherIdentityRegistrationApproval = MPFirstPublishApprovals.publisherIdentity(publisherIdentityRegistrationApproval, composition.deployment)
         self.registrationApproval = registrationApproval; self.registrationStorefront = registrationStorefront
         self.roamLiveDependencies = roamLiveDependencies ?? .dormant
         self.composition = composition

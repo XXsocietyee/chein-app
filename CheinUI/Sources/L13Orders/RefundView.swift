@@ -2,7 +2,82 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
+/// `refund` for exactly the pushed order (QA-384). Samples always find one; with live data an order not read yet shows
+/// the loading state and one that is not found the 订单不存在 block, so no refund is ever asked for another order.
 struct L13RefundView: View {
+    let state: String
+    /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
+    let ref: String?
+    @EnvironmentObject private var session: L13Session
+    @State private var phase = "loading"
+
+    init(state: String, ref: String? = nil) {
+        self.state = state
+        self.ref = ref
+    }
+
+    private var wanted: String? {
+        let value = ref ?? session.orderID
+        return value.isEmpty ? nil : value
+    }
+
+    private var found: L13Order? {
+        guard session.data != nil else { return session.order(id: ref) }
+        guard let wanted else { return nil }
+        return session.order(id: wanted)
+    }
+
+    var body: some View {
+        if let order = found {
+            // Live, the picture states never stand in for the server's order: the form opens on it.
+            L13RefundPage(state: session.data == nil ? state : "normal", order: order)
+        } else {
+            absent
+                .padding(.top, -12)
+                .background { CheinAmbientGround() }
+                .modifier(L13Chrome(title: L13Copy.refundTitle, showsHeading: false, clear: true, trailing: nil, inline: false))
+                .task { await load() }
+        }
+    }
+
+    @ViewBuilder
+    private var absent: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L13LargeTitle(copy: L13Copy.refundTitle)
+            switch phase {
+            case "error":
+                L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13Copy.refundErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+                    Task { await load() }
+                }
+            case "signed-out":
+                L13StatusBlock(title: L13Copy.refundSignedOutTitle, detail: L13Copy.refundSignedOutDetail, symbol: "person", actionTitle: L13Copy.logIn) {
+                    session.go(CheinLink.to("login"))
+                }
+            case "missing-param":
+                L13StatusBlock(title: L13Copy.orderMissingTitle, detail: L13Copy.orderMissingDetail, symbol: "info.circle", actionTitle: L13Copy.viewMyOrders) {
+                    session.go(CheinLink.to("order-list"))
+                }
+            default:
+                L13Skeleton(rows: 5, thumbs: true)
+            }
+        }
+    }
+
+    /// Live: reads the pushed order (deep link); once it is in the session the form above shows it.
+    private func load() async {
+        guard let data = session.data else { return }
+        guard let wanted else {
+            phase = "missing-param"
+            return
+        }
+        phase = "loading"
+        let next = await session.l13LoadOrder(data, id: wanted)
+        phase = next == "normal" ? "missing-param" : next
+    }
+}
+
+/// The refund form and its results for one order the session holds.
+struct L13RefundPage: View {
     let state: String
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
@@ -18,16 +93,14 @@ struct L13RefundView: View {
     @State private var refreshing = false
     @State private var settle: CGFloat = 1
 
-    /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
-    let ref: String?
+    /// The order refunded: exactly the pushed one (live) or the sample.
+    let order: L13Order
 
-    init(state: String, ref: String? = nil) {
+    init(state: String, order: L13Order) {
         self.state = state
-        self.ref = ref
+        self.order = order
         _live = State(initialValue: state)
     }
-
-    private var order: L13Order { session.order(id: ref) }
     private var calc: (gross: Double, points: Int, cash: Double) { L13Fixtures.refund(order: order, qty: qty) }
 
     var body: some View {
@@ -41,8 +114,13 @@ struct L13RefundView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     L13LargeTitle(copy: L13Copy.refundTitle)
                     L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13Copy.refundErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
-                        if session.data != nil {
-                            Task { await reloadLive() }
+                        if let data = session.data {
+                            Task {
+                                let next = await session.l13LoadOrder(data, id: order.id)
+                                // A read that fails is 退款信息加载失败 (`error`), not the submit failure (`failed`).
+                                live = next == "normal" || next == "signed-out" ? next : "error"
+                                await reloadLive()
+                            }
                             return
                         }
                         live = "normal"
@@ -124,18 +202,10 @@ struct L13RefundView: View {
         }
     }
 
-    /// Live: make sure this order is read (deep link), and show 不可退款 when the server says it can't be refunded.
+    /// Live: show 不可退款 when the server says it can't be refunded. The order is read before this page opens
+    /// (`L13RefundView`), so a deep link never shows another order.
     private func reloadLive() async {
-        guard state == "normal", let data = session.data else { return }
-        let id = ref ?? session.orderID
-        if !session.orders.contains(where: { $0.id == id }) {
-            live = "loading"
-            let next = await session.l13LoadOrder(data, id: id)
-            // A read that fails is 退款信息加载失败 (`error`), not the submit failure (`failed`).
-            live = next == "normal" || next == "signed-out" ? next : "error"
-            primed = false
-            prime()
-        }
+        guard session.data != nil else { return }
         if live == "normal", order.canRefund == false { live = "closed" }
     }
 

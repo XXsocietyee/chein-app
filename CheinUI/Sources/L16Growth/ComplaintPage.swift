@@ -489,7 +489,7 @@ struct ComplaintPage: View {
     }
 
     private func picker(_ title: CheinCopy, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
-        L16Sheet(title: title) {
+        L16Sheet(title: title, fits: true) {
             VStack(spacing: 0) {
                 ForEach(options.indices, id: \.self) { i in
                     Button {

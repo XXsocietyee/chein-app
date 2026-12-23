@@ -698,6 +698,12 @@ final class L14Session: ObservableObject {
         }
     }
 
+    /// Support sheet e-mail row: a mailto link with the address only.
+    func mailSupport(_ address: String) {
+        dismissSheets()
+        CheinSupportMail.open(address)
+    }
+
     func copyText(_ text: String, outcome: CheinCopy) {
         #if canImport(UIKit)
         UIPasteboard.general.string = text

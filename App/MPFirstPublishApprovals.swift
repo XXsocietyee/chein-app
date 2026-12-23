@@ -9,6 +9,7 @@ import QuestifyCore
 /// - Topic-editor media (MP `uploadOSS`: story image, story audio, node photo) and the owned-cover author sheet
 ///   (`api/topic/cover/*`, ApiAppGapsTopicController), the same origins the working cover / gallery field accepts.
 /// - The 我的项目 → 模板 shelf read (MP `pages/publishkit` my-list).
+/// - publish-topic (ui2 1222): the professional cover / gallery upload and the 发布者实名 status read and registration.
 /// Built only for a reviewed China deployment with player writes on. The server still checks the account and role.
 /// No pay, refund, payout or pricing route is admitted here.
 @MainActor enum MPFirstPublishApprovals {
@@ -24,6 +25,8 @@ import QuestifyCore
     static let shelfLeaseDuration: TimeInterval = 12 * 60 * 60
 
     private static var nodeImageApprovals: [String: ProjectNodeImageUploadApproval] = [:]
+    private static var topicImageApprovals: [String: ProjectTopicImageUploadApproval] = [:]
+    private static var identityGrants: [String: PublisherIdentityRegistrationGrants] = [:]
     private static var shelfApprovals: [String: TemplateShelfReadApproval] = [:]
 
     /// Reviewed China deployment with player writes on (same switch as the MP-first club writes).
@@ -81,6 +84,55 @@ import QuestifyCore
         else { return nil }
         nodeImageApprovals[key] = approval
         return approval
+    }
+
+    /// The professional topic's 竖版封面 (3:4) and 横版封面 gallery (16:9) through `api/common/uploadOSS`, the MP
+    /// `uploadOSS` with `bizType` image_3_4 / image_16_9. One JPEG per upload within the retained-image limits. The
+    /// policy carries an id, so one approval per session identity keeps the client's `currentApproval() == approval`
+    /// check true for the whole editor session.
+    static func topicImage(_ context: RuntimeDependencyContext) -> ProjectTopicImageUploadApproval? {
+        guard isSignedInChina(context) else { return nil }
+        let key = identityKey(context)
+        if let cached = topicImageApprovals[key] { return cached }
+        let side = UInt64(RetainedSelectedImage.maximumDimension), bytes = UInt64(RetainedSelectedImage.maximumBytes)
+        guard let limit = try? ProjectTopicMediaPolicy.KindLimit(kind: .image, mimeTypes: ["image/jpeg"], maximumBytes: bytes,
+                                                                maximumWidth: side, maximumHeight: side, maximumPixels: side * side,
+                                                                maximumDurationMilliseconds: nil),
+              let policy = try? ProjectTopicMediaPolicy(id: UUID(), revision: 1, maximumItems: 1, maximumTotalBytes: bytes,
+                                                         mixing: .singleKind, kinds: [limit]),
+              let approval = try? ProjectTopicImageUploadApproval(baseURL: context.baseURL, namespace: context.session.namespace,
+                  accountID: context.session.accountID, fields: [.cover, .gallery], approvedOrigins: uploadOrigins(context),
+                  policy: policy, nativePicker: true)
+        else { return nil }
+        topicImageApprovals[key] = approval
+        return approval
+    }
+
+    /// 发布者实名登记 for a priced topic (MP fabu step3 `publisherIdentity`): read the status, then register with name,
+    /// ID number and consent. Same switch as the topic media above. An injected grant always wins. One stable grant
+    /// value per session identity: the gate and the transport compare `current == grants` (the grant carries an id).
+    /// The server still checks the account and its role; this build's gate opens it for China accounts only.
+    static func publisherIdentity(_ injected: @escaping (RuntimeDependencyContext) -> PublisherIdentityRegistrationGrants,
+                                  _ deployment: AppCompositionRoot.DeploymentState) -> (RuntimeDependencyContext) -> PublisherIdentityRegistrationGrants {
+        let on = enabled(deployment)
+        return { context in
+            let given = injected(context)
+            guard given.revision == nil, on else { return given }
+            return publisherIdentityGrants(context)
+        }
+    }
+
+    static func publisherIdentityGrants(_ context: RuntimeDependencyContext) -> PublisherIdentityRegistrationGrants {
+        guard isSignedInChina(context) else { return .init() }
+        let key = identityKey(context)
+        if let cached = identityGrants[key] { return cached }
+        guard let read = try? OperationEndpointApproval(baseURL: context.baseURL, namespace: context.session.namespace,
+                  accountID: context.session.accountID, paths: [PublisherIdentityRegistrationWire.statusPath]),
+              let register = try? OperationEndpointApproval(baseURL: context.baseURL, namespace: context.session.namespace,
+                  accountID: context.session.accountID, paths: [PublisherIdentityRegistrationWire.registerPath]) else { return .init() }
+        let grants = PublisherIdentityRegistrationGrants(read: read, register: register)
+        identityGrants[key] = grants
+        return grants
     }
 
     static func ownedCover(_ context: RuntimeDependencyContext) -> OwnedTopicCoverApproval? {

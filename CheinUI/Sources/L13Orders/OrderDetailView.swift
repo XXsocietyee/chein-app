@@ -12,48 +12,88 @@ struct L13TimelineStep: Identifiable {
     enum Phase { case done, current, todo }
 }
 
+/// `order-detail`: the page of exactly the pushed order (QA-384). Samples always find one (the state's sample, as the
+/// review pictures show it). With live data an order not read yet shows the loading state and one that is not found
+/// the 订单不存在 block; nothing falls back to a sample or to another order.
 struct L13OrderDetailView: View {
     let state: String
-    @EnvironmentObject private var session: L13Session
-    @Environment(\.cheinLang) private var lang
-    @State private var live: String
-    @State private var retrying = false
-    /// `cancelling`: the cancel request is running (取消报名 confirmed).
-    @State private var cancelling = false
-    /// `paying`: back from paying in the mini-program, the order is re-read until the server confirms it.
-    @State private var confirmingPay = false
-    @Environment(\.scenePhase) private var scenePhase
-
     /// The pushed item (`ctx.params.id`); nil falls back to the session's current one.
     let ref: String?
+    @EnvironmentObject private var session: L13Session
+    /// Live, no order in the session yet: the read's outcome (`loading` until it is back).
+    @State private var phase = "loading"
+    /// Live: this page has read the order itself, so the page below does not read it again.
+    @State private var read = false
 
     init(state: String, ref: String? = nil) {
         self.state = state
         self.ref = ref
-        _live = State(initialValue: state)
     }
 
-    private var order: L13Order {
-        session.order(id: ref ?? (session.data == nil ? L13Fixtures.sampleOrderID(for: state) : nil))
+    /// Live: the pushed id, else the session's current one; nil when there is none.
+    private var wanted: String? {
+        let value = ref ?? session.orderID
+        return value.isEmpty ? nil : value
     }
-    private var status: L13OrderStatus { L13Fixtures.status(for: live, order: order) }
-    private var paid: Bool { status != .pendingPayment && status != .cancelled }
-    private var showsOrder: Bool { !["loading", "error", "signed-out", "missing-param", "denied", "failed"].contains(live) }
-    /// `paying`: an unpaid order whose payment result is being confirmed.
-    private var isPaying: Bool { status == .pendingPayment && (live == "paying" || confirmingPay) }
-    private var isCancelling: Bool { live == "cancelling" || cancelling }
-    /// `wallet-expired`: a finished order whose ticket the wallet no longer holds (`已过期，票夹不再显示`).
-    private var walletExpired: Bool {
-        guard status == .completed else { return false }
-        if live == "wallet-expired" { return true }
-        guard session.data != nil, session.liveTickets != nil else { return false }
-        return entryTicket == nil
+
+    private var found: L13Order? {
+        guard session.data != nil else {
+            return session.order(id: ref ?? L13Fixtures.sampleOrderID(for: state))
+        }
+        guard let wanted else { return nil }
+        return session.order(id: wanted)
+    }
+
+    var body: some View {
+        if let order = found {
+            // Live, the picture state never stands in for the server's status: the page reads the order first
+            // (`loading`), or shows the read this page has just made (`normal`).
+            L13OrderDetailPage(state: Self.pageState(state, live: session.data != nil, read: read), order: order, preloaded: read)
+        } else {
+            L13OrderDetailStates(live: read ? phase : "loading") {
+                Task { await load() }
+            }
+            .modifier(L13Chrome(title: L13Copy.orderDetail, trailing: nil, inline: true))
+            .task { await load() }
+        }
+    }
+
+    /// The state the page opens in. Samples: the picture state. Live, whatever state it was pushed with (`done`,
+    /// `refunding`, …): `loading`, so the page reads the order, or `normal` after this page's own read.
+    static func pageState(_ state: String, live: Bool, read: Bool) -> String {
+        guard live else { return state }
+        return read ? "normal" : "loading"
+    }
+
+    /// Live: reads the pushed order (`info`); once it is in the session the page above shows it.
+    private func load() async {
+        guard let data = session.data else { return }
+        guard let wanted else {
+            phase = "missing-param"
+            read = true
+            return
+        }
+        phase = "loading"
+        let next = await session.l13LoadOrder(data, id: wanted)
+        // `normal` puts the order into the session; should it still be missing, it is 订单不存在.
+        phase = next == "normal" ? "missing-param" : next
+        read = true
+    }
+}
+
+/// The order detail's state blocks (`zzz-r2-1219f.js` order-detail: skeleton('detail') under the inline bar, then the
+/// R2 state blocks, top-aligned like the scrolling pages).
+struct L13OrderDetailStates: View {
+    let live: String
+    let recover: () -> Void
+    @EnvironmentObject private var session: L13Session
+
+    static func covers(_ live: String) -> Bool {
+        ["loading", "error", "signed-out", "denied", "failed", "missing-param"].contains(live)
     }
 
     var body: some View {
         Group {
-            // `zzz-r2-1219f.js` order-detail: skeleton('detail') under the inline bar, then the R2 state blocks,
-            // top-aligned like the scrolling pages.
             if live == "loading" {
                 L13Skeleton(detail: true)
             } else if live == "error" {
@@ -76,11 +116,68 @@ struct L13OrderDetailView: View {
                     recover()
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
-            } else if live == "missing-param" {
+            } else {
                 L13StatusBlock(title: L13Copy.orderMissingTitle, detail: L13Copy.orderMissingDetail, symbol: "info.circle", actionTitle: L13Copy.viewMyOrders) {
                     session.go(CheinLink.to("order-list"))
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+    }
+}
+
+/// The order detail for one order the session holds.
+struct L13OrderDetailPage: View {
+    let state: String
+    @EnvironmentObject private var session: L13Session
+    @Environment(\.cheinLang) private var lang
+    @State private var live: String
+    @State private var retrying = false
+    /// `cancelling`: the cancel request is running (取消报名 confirmed).
+    @State private var cancelling = false
+    /// `paying`: back from paying in the mini-program, the order is re-read until the server confirms it.
+    @State private var confirmingPay = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// The order shown: exactly the pushed one (live) or the state's sample.
+    let order: L13Order
+    /// Live: `L13OrderDetailView` has just read this order, so the page's first appearance does not read it again.
+    let preloaded: Bool
+    /// Set from `preloaded` and cleared by the first `.task`; every later appearance (back from refund, payment,
+    /// 取消) reads the order again.
+    @State private var skipsFirstRead: Bool
+
+    init(state: String, order: L13Order, preloaded: Bool = false) {
+        self.state = state
+        self.order = order
+        self.preloaded = preloaded
+        _live = State(initialValue: state)
+        _skipsFirstRead = State(initialValue: preloaded)
+    }
+
+    private var status: L13OrderStatus { Self.shownStatus(live, order: order, hasData: session.data != nil) }
+
+    /// The picture states seed a status for the samples only; live, the server's status always shows (QA-384).
+    static func shownStatus(_ live: String, order: L13Order, hasData: Bool) -> L13OrderStatus {
+        hasData ? order.status : L13Fixtures.status(for: live, order: order)
+    }
+    private var paid: Bool { status != .pendingPayment && status != .cancelled }
+    private var showsOrder: Bool { !["loading", "error", "signed-out", "missing-param", "denied", "failed"].contains(live) }
+    /// `paying`: an unpaid order whose payment result is being confirmed.
+    private var isPaying: Bool { status == .pendingPayment && (live == "paying" || confirmingPay) }
+    private var isCancelling: Bool { live == "cancelling" || cancelling }
+    /// `wallet-expired`: a finished order whose ticket the wallet no longer holds (`已过期，票夹不再显示`).
+    private var walletExpired: Bool {
+        guard status == .completed else { return false }
+        if live == "wallet-expired" { return true }
+        guard session.data != nil, session.liveTickets != nil else { return false }
+        return entryTicket == nil
+    }
+
+    var body: some View {
+        Group {
+            if L13OrderDetailStates.covers(live) {
+                L13OrderDetailStates(live: live) { recover() }
             } else {
                 detail
             }
@@ -91,7 +188,13 @@ struct L13OrderDetailView: View {
             trailing: showsOrder ? .orderDetailMenu : nil,
             inline: true
         ))
-        .task { await reloadLive() }
+        .task {
+            if skipsFirstRead {
+                skipsFirstRead = false
+                return
+            }
+            await reloadLive()
+        }
         .onAppear {
             // `consent-failed` seeds the failed save (CheinHost / previews); live it comes from the save result.
             if state == "consent-failed" { session.consent = .failed }
@@ -113,7 +216,7 @@ struct L13OrderDetailView: View {
             confirmingPay = false
             if next == "signed-out" || next == "missing-param" {
                 live = next
-            } else if next == "normal", session.order(id: id).status != .pendingPayment {
+            } else if next == "normal", let fresh = session.order(id: id), fresh.status != .pendingPayment {
                 session.toast(L13Copy.paymentReceived, haptic: .success)
             }
         }
@@ -134,15 +237,12 @@ struct L13OrderDetailView: View {
         return value
     }
 
-    /// Live: a fresh read of this order (`info`), so deep links and post-write states are the server's.
+    /// Live: a fresh read of this order (`info`) in every state (QA-384: `done`, `refunding` and the other picture
+    /// states read it too), so deep links and post-write states are the server's.
     private func reloadLive() async {
-        guard state == "normal", let data = session.data else { return }
-        guard let id = ref ?? (session.orderID.isEmpty ? nil : session.orderID) else {
-            live = "missing-param"
-            return
-        }
+        guard let data = session.data else { return }
         live = "loading"
-        live = await session.l13LoadOrder(data, id: id)
+        live = await session.l13LoadOrder(data, id: order.id)
     }
 
     private func recover() {
@@ -763,8 +863,8 @@ struct L13OrderDetailView: View {
         case .inProgress, .nonRefundable:
             bar { entryButton }
         case .completed:
-            if !walletExpired {
-                bar { CheinButton(L13Copy.viewRecord.text(lang)) { session.go("roam-history", params: ["order": order.id]) } }
+            if let record = recordParams {
+                bar { CheinButton(L13Copy.viewRecord.text(lang)) { openRecord(record) } }
             }
         case .manualRefund:
             bar { CheinButton(L13Copy.contact.text(lang)) { session.sheet = .customerService } }
@@ -780,15 +880,24 @@ struct L13OrderDetailView: View {
     private var hasFooter: Bool {
         switch status {
         case .notStarted, .inProgress, .nonRefundable, .manualRefund: true
-        case .completed: !walletExpired
+        case .completed: recordParams != nil
         default: false
         }
+    }
+
+    /// QA-385: 查看记录 opens this order's play (`play-session`, as 票夹 starts it; MP scene-member-order-detail
+    /// `startPlay`); `L13Session.recordParams(for:walletExpired:)` decides when there is one.
+    private var recordParams: [String: String]? { session.recordParams(for: order, walletExpired: walletExpired) }
+
+    private func openRecord(_ params: [String: String]) {
+        session.orderID = order.id
+        session.go(CheinLink.to("play-session"), params: params)
     }
 
     private func bar<V: View>(@ViewBuilder _ content: () -> V) -> some View {
         content()
             .padding(CheinSpace.side)
-            .background(CheinColor.ground)
+            .cheinBottomFade(overlapping: CheinSpace.side)
     }
 
     /// Live: only the moments the order read carries (created, paid / signed up, first scan); the read has no

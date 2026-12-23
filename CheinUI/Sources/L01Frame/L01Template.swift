@@ -117,14 +117,13 @@ struct TemplateRoot: View {
     }
 
     /// `pubSheet`: 发布主题 / 发布玩法模板 / 导入游戏 (sample-gated in Session) / 导入 AR 模型.
+    /// 导入 AR 模型 only where the ar-import page is open (samples), as on 我的模板: a real build would reach a closed page.
     private var publishMenu: L01Menu {
         let base = session.publishMenu()
-        return L01Menu(
-            title: CheinCopy(zh: "发布", en: "Publish"),
-            items: base.items + [
-                L01MenuItem(title: CheinCopy(zh: "导入 AR 模型", en: "Import AR model")) { session.open("station-reveal") }
-            ]
-        )
+        let ar: [L01MenuItem] = CheinData.showsSample("ar-import")
+            ? [L01MenuItem(title: CheinCopy(zh: "导入 AR 模型", en: "Import AR model")) { session.open("station-reveal") }]
+            : []
+        return L01Menu(title: CheinCopy(zh: "发布", en: "Publish"), items: base.items + ar)
     }
 
     /// One `.a1-list` row per merchant note (merchant-error / publish-error / merchant-locked).
