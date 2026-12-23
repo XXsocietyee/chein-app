@@ -110,6 +110,7 @@
         "ClubMemberCountLocalizationTests",
         "ClubMerchantProfileDismissalLifetimeTests",
         "ClubMerchantProfileReadTests",
+        "ClubNotifyCheckResultTests",
         "ClubOpsCustomerPagerDepthTests",
         "ClubOwnerFundsFlowTests",
         "ClubPostDiscussionReadTests",
