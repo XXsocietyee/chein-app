@@ -3,7 +3,7 @@ import CheinRoute
 import MapKit
 import SwiftUI
 
-/// Before a chapter with a place: the system map, the distance, 走到<place>, 回到编辑 and 模拟到达.
+/// Before a chapter with a place: the system map, the distance, 前往<place>, 回到编辑 and 模拟到达.
 /// 模拟到达 walks the avatar along the dotted line to the place. Nothing on screen says the position opens the
 /// chapter: in the studio engine it never does.
 /// The start is the last place visited (or a simulated start for chapter 1): the real location is never read.
@@ -144,7 +144,7 @@ struct Studio2TestGate: View {
     }
 }
 
-/// The end of a run: how many chapters can be completed, route length and minutes, then 要补的 and 走通的.
+/// The end of a run: how many chapters can be completed, route length and minutes, then 待完善 and 已通过.
 struct Studio2TestReportView: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var session: L20Session
