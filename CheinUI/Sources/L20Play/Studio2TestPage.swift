@@ -11,7 +11,8 @@ import SwiftUI
 // Two things are added:
 // - the test bar (试玩 · 不计分 and the chapter stepper) as the navigation bar's principal item, so it never sits in
 //   the Dynamic Island or takes content space;
-// - 回到编辑, which is the system back while a run is in progress (a test has nothing to lose: no confirmation).
+// - 回到编辑, beside 模拟到达 under the map as in the HTML and as the system back while a run is in progress (a test
+//   has nothing to lose: no confirmation).
 // Everything happens in `Studio2TestEngine` on the device: nothing is sent and the real location is never read.
 
 enum Studio2TestCopy {
@@ -19,7 +20,7 @@ enum Studio2TestCopy {
     static let notScored = CheinCopy(zh: "不计分", en: "Not scored")
     static let ended = CheinCopy(zh: "已结束", en: "Ended")
     static let clueBook = CheinCopy(zh: "线索册", en: "Clue book")
-    static let noClues = CheinCopy(zh: "还没有线索", en: "No clues yet")
+    static let noClues = CheinCopy(zh: "暂无线索", en: "No clues")
     static let close = CheinCopy(zh: "关闭", en: "Close")
     static let simulate = CheinCopy(zh: "模拟到达", en: "Simulate arrival")
     static let metres = CheinCopy(zh: "米", en: "m")
@@ -29,47 +30,45 @@ enum Studio2TestCopy {
     static let completed = CheinCopy(zh: "已完成", en: "Completed")
     static let skippedWord = CheinCopy(zh: "已跳过", en: "Skipped")
     static let gameplay = CheinCopy(zh: "玩法", en: "Gameplay")
-    static let read = CheinCopy(zh: "读完了", en: "Chapter read")
+    static let read = CheinCopy(zh: "已读完", en: "Finished")
     static let nextChapter = CheinCopy(zh: "下一章", en: "Next chapter")
-    static let seeResult = CheinCopy(zh: "看结果", en: "See result")
+    static let seeResult = CheinCopy(zh: "查看结果", en: "View result")
     static let photo = CheinCopy(zh: "图片", en: "Picture")
-    static let playAgain = CheinCopy(zh: "再玩一遍", en: "Play again")
+    static let playAgain = CheinCopy(zh: "重新试玩", en: "Test again")
     static let backToEdit = CheinCopy(zh: "回到编辑", en: "Back to editing")
-    static let publish = CheinCopy(zh: "去发布", en: "Publish")
-    static let toFix = CheinCopy(zh: "要补的", en: "To fix")
-    static let passed = CheinCopy(zh: "走通的", en: "Played through")
-    static let fix = CheinCopy(zh: "去补", en: "Fix")
-    static let chaptersPassed = CheinCopy(zh: "章节走通", en: "chapters")
+    static let publish = CheinCopy(zh: "发布", en: "Publish")
+    static let toFix = CheinCopy(zh: "待完善", en: "To fix")
+    static let passed = CheinCopy(zh: "已通过", en: "Passed")
+    static let fix = CheinCopy(zh: "编辑", en: "Edit")
+    static let chaptersPassed = CheinCopy(zh: "章节通过", en: "chapters passed")
     static let routeKm = CheinCopy(zh: "公里路线", en: "km route")
     static let minutes = CheinCopy(zh: "分钟", en: "min")
-    static let allClear = CheinCopy(zh: "都走通了\n可以提交", en: "All clear\nReady to submit")
-    static let noChapters = CheinCopy(zh: "还没有章节", en: "No chapters yet")
-    static let unreadable = CheinCopy(zh: "读不出这份草稿", en: "Can't read this draft")
+    static let allClear = CheinCopy(zh: "全部通过\n可以提交", en: "All passed\nReady to submit")
+    static let noChapters = CheinCopy(zh: "暂无章节", en: "No chapters")
+    static let unreadable = CheinCopy(zh: "加载失败", en: "Couldn't load")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
     static let signedOut = CheinCopy(zh: "登录后试玩", en: "Sign in to test")
     static let signIn = CheinCopy(zh: "登录", en: "Sign in")
-    static let missingDraft = CheinCopy(zh: "找不到这份草稿", en: "Draft not found")
+    static let missingDraft = CheinCopy(zh: "未找到草稿", en: "Draft not found")
     static let chapters = CheinCopy(zh: "章节", en: "Chapters")
 
     static func issue(_ issue: Studio2TestIssue) -> CheinCopy {
         switch issue {
-        case .noPlace: CheinCopy(zh: "没有选地点", en: "No place")
-        case .noText: CheinCopy(zh: "正文没写完", en: "Text unfinished")
-        case .forkNowhere: CheinCopy(zh: "分支没有去处", en: "A choice leads nowhere")
-        case .unreachable: CheinCopy(zh: "没有路走到这一章", en: "No way to reach it")
+        case .noPlace: CheinCopy(zh: "未选地点", en: "No place")
+        case .noText: CheinCopy(zh: "正文未完成", en: "Text unfinished")
+        case .forkNowhere: CheinCopy(zh: "分支未连接", en: "Choice not linked")
+        case .unreachable: CheinCopy(zh: "章节无法到达", en: "Chapter can't be reached")
         }
     }
 
     static func chapter(_ n: Int) -> CheinCopy { CheinCopy(zh: "第 \(n) 章", en: "Chapter \(n)") }
-    static func walkTo(_ place: String) -> CheinCopy { CheinCopy(zh: "走到\(place)", en: "Walk to \(place)") }
-    static func distanceLeft(_ m: Int) -> CheinCopy { CheinCopy(zh: "还有 \(m) 米", en: "\(m) m to go") }
+    static func walkTo(_ place: String) -> CheinCopy { CheinCopy(zh: "前往\(place)", en: "Go to \(place)") }
+    static func distanceLeft(_ m: Int) -> CheinCopy { CheinCopy(zh: "剩余 \(m) 米", en: "\(m) m left") }
     static func arrived(_ place: String) -> CheinCopy { CheinCopy(zh: "已到达\(place)", en: "Arrived at \(place)") }
     static let noGame = CheinCopy(zh: "无玩法", en: "No gameplay")
     static func minutesValue(_ n: Int) -> CheinCopy { CheinCopy(zh: "\(n) 分钟", en: "\(n) min") }
     static func stillToFix(_ n: Int) -> CheinCopy {
-        let zh = ["", "一", "两", "三", "四", "五", "六", "七", "八", "九", "十"]
-        let count = n < zh.count ? zh[n] : " \(n) "
-        return CheinCopy(zh: "还差\(count)章\n就能提交", en: "\(n) chapter\(n == 1 ? "" : "s") to go\nbefore submitting")
+        CheinCopy(zh: "剩余 \(n) 章\n待完善", en: "\(n) chapter\(n == 1 ? "" : "s")\nto fix")
     }
     static func stepper(_ current: Int, _ total: Int) -> CheinCopy {
         CheinCopy(zh: "第 \(current) 章，共 \(total) 章", en: "Chapter \(current) of \(total)")

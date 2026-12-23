@@ -42,6 +42,7 @@ struct Studio2PlaceScreen: View {
             .cheinRoleBoundary(fixed: .light)
             .preferredColorScheme(.light)
             .task { await model.load(english: en) }
+            .l18CloseWhenFirst { leave() }
             .accessibilityIdentifier("studio2-place")
     }
 
@@ -59,7 +60,7 @@ struct Studio2PlaceScreen: View {
             unavailable(title: t("找不到这一章", "Chapter not found"), symbol: "doc.questionmark", detail: nil,
                         action: t("返回", "Back")) { leave() }
         case .unreadable:
-            unavailable(title: t("读不到这一章", "Unable to load chapter"), symbol: "exclamationmark.triangle",
+            unavailable(title: t("加载失败", "Couldn't load"), symbol: "exclamationmark.triangle",
                         detail: t("草稿文件还在本机", "The draft file is still on this device"),
                         action: t("重试", "Try again")) { Task { await model.load(english: en) } }
         }
@@ -229,7 +230,7 @@ private struct Studio2PlaceMapPage: View {
                     .padding(.bottom, 8)
             }
             if model.saveFailed {
-                Label(t("没能保存，再试一次", "Unable to save. Try again."), systemImage: "exclamationmark.triangle")
+                Label(t("未成功，请重试", "Didn't go through. Try again."), systemImage: "exclamationmark.triangle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 8)
