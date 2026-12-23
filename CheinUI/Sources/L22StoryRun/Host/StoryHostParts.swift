@@ -29,11 +29,12 @@ struct StoryHostBack: View {
     let skin: Skin, act: () -> Void
     var body: some View {
         Button(action: act) {
-            Image(systemName: "chevron.backward").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color(skin.ink))
-                .frame(width: 44, height: 44).modifier(StoryBarGlass(shape: Circle(), touch: true)).contentShape(Circle())
+            StoryBackMark(face: StoryBackFace(look: skin.look, palette: skin.palette), ink: Color(skin.ink))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.leading, 12)
+        .padding(.leading, StoryBackFace.left - 1)
+        .padding(.top, StoryBackFace.top - 1)
         .accessibilityLabel("返回")
         .accessibilityIdentifier("nav.back")
     }

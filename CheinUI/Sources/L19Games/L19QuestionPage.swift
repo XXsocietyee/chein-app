@@ -402,37 +402,8 @@ enum L19QuestionLook {
     }
 }
 
-/// 返回钮的样子，数是网页上量的（`.cb`）：42 见方，离左边 16、离安全区 6；城市是右上、左下各切掉 8 的方块。
-struct L19QuestionBack {
-    static let size: CGFloat = 42, left: CGFloat = 16, top: CGFloat = 6
-    let look: Look, palette: Palette
-
-    var tint: RGBA {
-        let skin = Skin.of(look, palette)
-        switch look {
-        case .paper: return skin.isLight ? RGBA(0xFFFCF4, 0.7) : RGBA(0x3E3933, 0.82)
-        case .cyber: return RGBA(0x19F0FF, 0.1)
-        case .stardust, .survival: return skin.glass
-        }
-    }
-    var fill: Color { Color(.sRGB, red: tint.r, green: tint.g, blue: tint.b, opacity: tint.a) }
-    var shape: AnyShape { look == .cyber ? AnyShape(L19CutSquare()) : AnyShape(Circle()) }
-}
-
-private struct L19CutSquare: Shape {
-    func path(in rect: CGRect) -> Path {
-        let cut: CGFloat = 8
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + cut))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX + cut, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - cut))
-        path.closeSubpath()
-        return path
-    }
-}
+/// 返回钮和故事页顶栏同一个画法。
+typealias L19QuestionBack = StoryBackFace
 
 /// 铺满全屏的一道题。
 struct L19QuestionPage: View {
@@ -491,11 +462,7 @@ struct L19QuestionPage: View {
     private func back(_ skin: StorySkin) -> some View {
         let face = L19QuestionBack(look: look, palette: palette)
         return Button { model.leaveQuestion() } label: {
-            Image(systemName: "chevron.backward")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(bar.map { Color($0.ink) } ?? skin.ink)
-                .frame(width: L19QuestionBack.size, height: L19QuestionBack.size)
-                .background { face.shape.fill(.ultraThinMaterial).overlay { face.shape.fill(face.fill) } }
+            StoryBackMark(face: face, ink: bar.map { Color($0.ink) } ?? skin.ink, bare: bar != nil)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }

@@ -96,7 +96,7 @@ public struct StoryPageView: View {
                 if let cover = page.cover {
                     cover.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onBack: page.onBack, onEvent: onEvent)
+                StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onBack: page.onBack, asked: page.onBack != nil, bare: page.barSkin != nil, onEvent: onEvent)
                     .environment(\.storySkin, page.barSkin ?? skin)
                     .modifier(StoryPageAround(raised: raised))
                     .accessibilityElement(children: .contain)

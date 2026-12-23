@@ -20,18 +20,20 @@ public struct StoryLeaveCopy: Sendable {
 /// 故事页的顶栏：左边返回，中间标题（点开是游玩菜单），右边三个数。没有掷骰时右边什么都没有。
 /// 页面用 `.safeAreaInset(edge: .top, spacing: 0) { StoryBarView(…) }` 放它：它在安全区里面，不进灵动岛。
 public struct StoryBarView: View {
-    private let title: String, snapshot: StoryRunSnapshot, dragging: Bool, copy: StoryLeaveCopy, onBack: (() -> Void)?
+    private let title: String, snapshot: StoryRunSnapshot, dragging: Bool, copy: StoryLeaveCopy, onBack: (() -> Void)?, asked: Bool, bare: Bool
     private let onEvent: (StoryEvent) -> Void
 
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
     @Environment(\.storyBagLanded) private var landed
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var asking = false
     @State private var left = false
 
-    public init(title: String, snapshot: StoryRunSnapshot, dragging: Bool, leave: StoryLeaveCopy = .standard, onBack: (() -> Void)? = nil, onEvent: @escaping (StoryEvent) -> Void) {
-        self.title = title; self.snapshot = snapshot; self.dragging = dragging; self.copy = leave; self.onBack = onBack; self.onEvent = onEvent
+    /// `asked`：题开着。标题和菜单入口收掉，那一行让给题的「提示」。`bare`：返回钮不要底。
+    public init(title: String, snapshot: StoryRunSnapshot, dragging: Bool, leave: StoryLeaveCopy = .standard, onBack: (() -> Void)? = nil, asked: Bool = false, bare: Bool = false, onEvent: @escaping (StoryEvent) -> Void) {
+        self.title = title; self.snapshot = snapshot; self.dragging = dragging; self.copy = leave; self.onBack = onBack; self.asked = asked; self.bare = bare; self.onEvent = onEvent
     }
 
     /// 震动表（SRCore 的 FeelCue）里的名字。
@@ -42,7 +44,11 @@ public struct StoryBarView: View {
     public var body: some View {
         HStack(spacing: StoryBarLayout.gap) {
             back
-            menu.frame(maxWidth: .infinity, alignment: .leading)
+            if asked {
+                Spacer(minLength: 0)
+            } else {
+                menu.frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+            }
             if let vitals = snapshot.vitals {
                 StoryVitalsView(vitals: vitals, layout: layout).layoutPriority(1)
             }
@@ -50,6 +56,7 @@ public struct StoryBarView: View {
         .padding(.horizontal, StoryBarLayout.side)
         .padding(.top, StoryBarLayout.above)
         .padding(.bottom, StoryBarLayout.below)
+        .animation(still ? nil : .easeOut(duration: 0.25), value: asked)
         .alert(copy.title.text(lang), isPresented: $asking) {
             Button(copy.leave.text(lang), role: .destructive) { go() }
             Button(copy.stay.text(lang), role: .cancel) {}
@@ -62,12 +69,9 @@ public struct StoryBarView: View {
 
     private var back: some View {
         Button { tryLeave() } label: {
-            Image(systemName: "chevron.backward")
-                .font(.system(size: layout.fontSize * 1.13, weight: .semibold))
-                .foregroundStyle(skin.ink)
+            StoryBackMark(face: StoryBackFace(look: skin.look, palette: skin.pal), ink: skin.ink, bare: bare)
                 .frame(width: StoryBarLayout.hit, height: StoryBarLayout.hit)
-                .modifier(StoryBarGlass(shape: Circle(), touch: true))
-                .contentShape(Circle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(StoryBarPress())
         .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
