@@ -243,7 +243,8 @@ public struct StoryRunView: View {
         guard let payload = request.payload.check(for: one.ask.question.body) else { return .refused(retryAt: 0) }
         func judged() -> QZSubmitResult? {
             guard let j = run?.judges["\(one.stop)"], j.seq > seq else { return nil }
-            return QZJudge(j).verdict(for: one.ask.question.body).map(QZSubmitResult.verdict)
+            let word = run?.words.first { $0.stop == one.stop }?.text
+            return QZJudge(j).verdict(for: one.ask.question.body, word: word).map(QZSubmitResult.verdict)
         }
         // 上一次的回应丢在路上：已经判过了，不再交
         if let result = judged() { return result }
