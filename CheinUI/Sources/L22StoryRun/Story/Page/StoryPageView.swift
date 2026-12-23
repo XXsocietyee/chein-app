@@ -22,6 +22,8 @@ public struct StoryPageView: View {
     @State private var away: Int?
     /// 点开的那一站，做完了要回到它那里。
     @State private var doing: Int?
+    /// 刚做完、页面正要停到它那里的那一站。
+    @State private var landed: Int?
     @State private var knownDone: Set<Int>
     @State private var returning: Task<Void, Never>?
     /// 已经走上去的那一章；不是现在这一章，就还停在屏幕正中。
@@ -291,7 +293,7 @@ public struct StoryPageView: View {
 
     /// 从题里回来：这一站的记号停在离顶 276 的地方。上面补了字、图才下来，也一直对着它，手一碰就不管了，最多 2.6 秒。
     private func comeBack(to id: Int, _ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
-        doing = nil; away = nil
+        doing = nil; away = nil; landed = id
         guard let block = chapter.blocks.first(where: { if case .stop(let stop) = $0.kind { stop.id == id } else { false } }) else { return }
         let model = model
         returning?.cancel()
@@ -317,6 +319,12 @@ public struct StoryPageView: View {
                 model.frame(block.id).map { CGRect(x: layout.margin, y: $0.top - model.offset, width: layout.column, height: $0.height) }
             }
             guard let now = here() else { return nil }
+            // 刚做完：先停到该停的地方再答，东西才飞得准。
+            if landed == id, let f = model.frame(block.id) {
+                slide(to: model.reachable(f.top - StoryPageLayout.backTop, height: layout.height), proxy, nil)
+                try? await Task.sleep(for: .milliseconds(80))
+                return here()
+            }
             if now.minY > layout.line, now.maxY < layout.height - layout.fadeBottom { return now }
             go(to: block.id, proxy, layout)
             try? await Task.sleep(for: .milliseconds(reduced ? 60 : 560))
@@ -339,7 +347,7 @@ public struct StoryPageView: View {
     // MARK: 到站
 
     private func openStop(_ stop: StoryStop) {
-        asked = stop.id; doing = stop.id
+        asked = stop.id; doing = stop.id; landed = nil
         returning?.cancel()
         onEvent(.openStop(stop.id))
     }
@@ -434,8 +442,8 @@ public struct StoryPageView: View {
 
     @ViewBuilder private var route: some View {
         StoryPageRoute(stops: page.stops.isEmpty ? stopsHere : page.stops, firstStopNumber: page.firstStop, minutes: page.minutes)
-        .padding(.top, -8)
-        .padding(.bottom, 30)
+            .padding(.top, -8)
+            .padding(.bottom, 30)
     }
 
     /// 主机没给这一章的全部站时，用正文里有的。
