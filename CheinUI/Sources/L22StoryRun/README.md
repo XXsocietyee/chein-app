@@ -29,7 +29,7 @@ cd CheinUI/Sources/L22StoryRun/StoryRunLogic
 swift test --filter SRDiceTests     # 只跑自己的
 swift test                          # 全部
 ```
-Linux 上没有 Swift 就从 swift.org 装 6.x 工具链。
+云端没有 Swift，也不要去装：照写 XCTest，规则用 node 按同一份考题验，标「Swift 未跑」，由组长在本机编译并跑。
 
 ## 约定
 - 点数、输赢、结局只认服务器。没开掷骰（`.off`）走现在的 `L19LivePlay`，一点不变。
