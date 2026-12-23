@@ -451,6 +451,8 @@ struct PostComposeView: View {
 
     /// The trash button: only its own row goes.
     private func removeDraft(_ id: String) {
+        // A draft that is just opening gets its pictures first, so its text never stays without them.
+        settlePictures()
         if let owner, !(samples && draftEntries.first(where: { $0.id == id })?.sample == true) {
             desk.remove(id, account: owner)
         }

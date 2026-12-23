@@ -16,6 +16,8 @@ enum L06PostComposeDraftStore {
     static let mediaSuffix = "-media"
     /// The single draft of the builds before 12-23.
     static let oldFile = "draft.json"
+    /// A damaged `draft.json` becomes `draft.damaged`: kept, never read again.
+    static let damagedSuffix = ".damaged"
     /// The name the old single draft gets in the list (or `earlier-2`, … when that is taken).
     static let oldID = "earlier"
     /// The file of earlier builds held one draft for the whole phone and does not say whose it is. It is removed, never read.
@@ -187,7 +189,11 @@ enum L06PostComposeDraftStore {
     }
 
     private static func adoptOld(_ old: URL, into list: URL) {
-        guard let data = try? Data(contentsOf: old), let stored = try? JSONDecoder().decode(OldStored.self, from: data) else { return }
+        guard let data = try? Data(contentsOf: old) else { return }
+        guard let stored = try? JSONDecoder().decode(OldStored.self, from: data) else {
+            setAside(old)
+            return
+        }
         let images = stored.images.prefix(L06PostComposeRules.maxPhotos).map { L06PostComposeImage(data: $0.data, mimeType: $0.mimeType) }
         guard !stored.text.isEmpty || !images.isEmpty else {
             try? FileManager.default.removeItem(at: old)
@@ -208,6 +214,17 @@ enum L06PostComposeDraftStore {
         guard write(id: id, text: stored.text, images: Array(images), savedAt: savedAt, in: list),
               let copy = draft(id, in: list), copy.holds(text: stored.text, images: Array(images)) else { return }
         try? FileManager.default.removeItem(at: old)
+    }
+
+    /// A damaged file of earlier builds keeps its bytes on the phone under a name that is not read again.
+    private static func setAside(_ old: URL) {
+        let folder = old.deletingLastPathComponent(), stem = old.deletingPathExtension().lastPathComponent
+        var name = stem + damagedSuffix, round = 1
+        while FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path) {
+            round += 1
+            name = stem + damagedSuffix + "-\(round)"
+        }
+        try? FileManager.default.moveItem(at: old, to: folder.appendingPathComponent(name))
     }
 
     private static func draft(_ id: String, in list: URL) -> Draft? {
