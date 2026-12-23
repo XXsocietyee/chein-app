@@ -36,6 +36,8 @@ public struct QZChoiceDotDesk: Equatable, Sendable {
     }
 
     public var isOver: Bool { ring.stage == .hit || ring.stage == .seal || ring.stage == .settled }
+    /// 没做对就结束了，或者收尾演完了：画面停住。
+    public var isStopped: Bool { ring.isStopped }
     /// 没拖着、没在等、没在演：这时候重新排版不会丢东西。
     public var isCalm: Bool { pending == nil && !ring.isDragging && (ring.stage == .enter || ring.stage == .play) }
 
@@ -62,6 +64,7 @@ public struct QZChoiceDotDesk: Equatable, Sendable {
     public mutating func sync(phase: QZSession.Phase, refusals count: Int) -> [QZEvent] {
         let before = last
         last = phase
+        if QZChoiceAgain.clears(from: before, to: phase) { startOver() }
         if count != refusals {
             refusals = count
             if pending != nil { letGo() }
@@ -77,10 +80,16 @@ public struct QZChoiceDotDesk: Equatable, Sendable {
         }
         return drain()
     }
+    /// 「重新来过」：坏掉的都复原，从开场再来。
+    private mutating func startOver() {
+        ring = QZChoiceDotRing(options: ids.count, layout: layout, look: context.look, reduced: context.reduced)
+        labels = ring.ring.labels; misses = []; pending = nil; isUnsent = false; poster = nil; seal = nil
+        shake = 0; still = 0; isQuiet = false; wasDragging = false; sawSending = false; hint = ""; hintAsked = false; verdictReply = ""
+    }
     private static func isWrong(_ phase: QZSession.Phase?) -> Bool { if case .wrong? = phase { return true }; return false }
     private mutating func answer(_ v: QZVerdict) {
         var said = v
-        if said.outcome == .wrong, said.reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { said.reply = Self.plainReply }
+        if said.outcome == .wrong || said.outcome == .ended, said.reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { said.reply = Self.plainReply }
         verdictReply = said.reply; isUnsent = false; still = 0; isQuiet = false; ring.setUnsent(false); ring.receive(said)
     }
     /// 没收：放气，不算错。

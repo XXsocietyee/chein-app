@@ -24,7 +24,12 @@ enum QZChoiceDotFont {
             let plain = QZChoiceDotPlatformFont.systemFont(ofSize: CGFloat(size), weight: .bold)
             guard let serif = plain.fontDescriptor.withDesign(.serif) else { return plain as CTFont }
             return CTFontCreateWithFontDescriptor(serif as CTFontDescriptor, CGFloat(size), nil)
-        case .stardust, .cyber:
+        case .stardust:
+            // 原型的字体表是 Helvetica Neue、苹方（kit/play.js:14），600 粗：英文、数字、引号落到它的粗体，汉字是苹方中粗
+            let next = CTFontDescriptorCreateWithNameAndSize("PingFangSC-Semibold" as CFString, CGFloat(size))
+            let names: [CFString: Any] = [kCTFontNameAttribute: "HelveticaNeue-Bold", kCTFontCascadeListAttribute: [next]]
+            return CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes(names as CFDictionary), CGFloat(size), nil)
+        case .cyber:
             return QZChoiceDotPlatformFont.systemFont(ofSize: CGFloat(size), weight: .semibold) as CTFont
         }
     }
@@ -143,7 +148,7 @@ struct QZChoiceDotInk {
     /// 收尾：句号，和写在它前面的答案。
     func seal(_ c: GraphicsContext, _ s: QZChoiceDotLayout.Seal, _ skin: Skin, _ k: Double) {
         disc(c, s.stop, QZChoiceDotPage.stop(skin))
-        rise(c, s.text, k, skin.ink)
+        rise(c, s.text, k, skin.deep)
     }
 }
 
@@ -165,7 +170,7 @@ struct QZChoiceDotPainter {
         let t = ring.stageTime
         switch ring.stage {
         case .enter: opening(c, ring.time)
-        case .play, .swell, .bad: spread(c); worn(c, page(0))
+        case .play, .swell, .bad, .over: spread(c); worn(c, page(0))
         case .hit: spread(c); burst(c, t); worn(c, page(t > 0.3 ? 1 : 0))
         case .seal: closing(c, t)
         case .settled: closing(c, 9)

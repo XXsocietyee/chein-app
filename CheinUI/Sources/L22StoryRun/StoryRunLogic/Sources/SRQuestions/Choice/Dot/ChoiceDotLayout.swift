@@ -38,29 +38,128 @@ public struct QZChoiceDotLayout: Equatable, Sendable {
 
     // MARK: 排字
 
+    // 照 kit/play.js:23 的 T.fit 和 7-dot.js:14-24。原型到最小号还放不下就硬放；这里接着缩，不出界、不切字。
+
     static func hang(_ s: String) -> Double { guard let c = s.first else { return 0 }; return "「『（《【".contains(c) ? 0.5 : "“‘".contains(c) ? 0.1 : 0 }
-    private func set(_ t: String, _ w: Double, _ z: Double) -> Block { let l = QZText.wrap(t, w) { measure($0, z) }.map { $0.trimmingCharacters(in: .whitespaces) }; return Block(lines: l, widths: l.map { measure($0, z) }, size: z, x: 24, y: 0) }
-    /// 从大到小试，放得下就停；最后一行不只剩一个字。到最小还放不下就接着缩，不切字。
-    private func fit(_ t: String, _ w: Double, _ h: Double, _ most: Double, _ least: Double) -> Block {
+    private struct Row { var text: String, width: Double }
+    private static let noHead = Set("，。、；：？！）」』》”’…—,.;:?!)"), openers = Set("（「『“‘《〈【("), closers = Set("」』）"), tails = Set("）」』。，？！")
+    /// 缩到这么小还放不下，就不再缩。
+    private static let tiny = 7.0
+
+    /// 英文、数字整段不断，空白并成一段，别的一个字一段。
+    static func tokens(_ text: String) -> [String] {
+        func group(_ c: Character) -> Int {
+            if c.isWhitespace { return 2 }
+            guard c.unicodeScalars.count == 1, let v = c.unicodeScalars.first?.value else { return 0 }
+            let isWord = (48...57).contains(v) || (65...90).contains(v) || (97...122).contains(v) || (0xC0...0x24F).contains(v)
+            return isWord || "’'.%-".contains(c) ? 1 : 0
+        }
+        var out: [String] = [], last = 0
+        for c in text {
+            let g = group(c)
+            if g != 0, g == last { out[out.count - 1].append(c) } else { out.append(String(c)) }
+            last = g
+        }
+        return out
+    }
+    private func row(_ text: String, _ z: Double) -> Row { Row(text: text, width: measure(text, z)) }
+    /// 一行放满再换行；句读不落行首，行首的空白丢掉。
+    private func flow(_ parts: [String], _ w: Double, _ z: Double) -> [Row] {
+        var rows: [Row] = [], s = "", q = 0.0
+        for k in parts {
+            let a = measure(k, z), isHeadless = k.count == 1 && Self.noHead.contains(k.first ?? " ")
+            if !s.isEmpty, q + a > w, !isHeadless {
+                rows.append(Row(text: s, width: q)); s = ""; q = 0
+                if k.allSatisfy({ $0.isWhitespace }) { continue }
+            }
+            s += k; q += a
+        }
+        if !s.isEmpty || rows.isEmpty { rows.append(Row(text: s, width: q)) }
+        return rows
+    }
+    /// 从大到小试；行数定了以后把各行匀成差不多长。
+    private func even(_ parts: [String], _ w: Double, _ h: Double, _ most: Double, _ least: Double) -> (rows: [Row], size: Double) {
+        var z = most, rows = flow(parts, w, z)
+        while z > least, Double(rows.count) * z * 1.26 > h || rows.contains(where: { $0.width > w + z * 0.6 }) {
+            z = max(least, z - 1); rows = flow(parts, w, z)
+        }
+        let n = rows.count
+        guard n > 1 else { return (rows, z) }
+        let all = rows.reduce(0.0) { $0 + $1.width }
+        var narrow = min(w, max(all / Double(n) * 1.08 + z * 0.5, z * 3)), best = rows
+        while narrow <= w + 1 { best = flow(parts, narrow, z); if best.count <= n { break }; narrow += z * 0.5 }
+        return (best.count == n ? best : rows, z)
+    }
+    /// 左括号不留在行尾，间隔号不排在行首。摆不下返回 false。
+    private func tidy(_ rows: inout [Row], _ w: Double, _ z: Double) -> Bool {
+        for i in rows.indices.dropLast() {
+            let text = rows[i].text, bare = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard bare.count > 1, let c = bare.last, Self.openers.contains(c), let k = text.lastIndex(of: c) else { continue }
+            let next = row(String(c) + rows[i + 1].text, z)
+            if next.width > w + z * 0.3 { return false }
+            rows[i + 1] = next; rows[i] = row(String(text[..<k]), z)
+        }
+        for i in rows.indices.dropFirst() where rows[i].text.first == "·" && rows[i].text.count > 1 {
+            rows[i - 1] = row(rows[i - 1].text + "·", z)
+            rows[i] = row(String(rows[i].text.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines), z)
+        }
+        return true
+    }
+    private func block(_ rows: [Row], _ z: Double) -> Block { Block(lines: rows.map { $0.text }, widths: rows.map { $0.width }, size: z, x: 24, y: 0) }
+    /// 最后一行不只剩一个字。`shrinks`：到最小还放不下就接着缩。
+    private func fit(_ t: String, _ w: Double, _ h: Double, _ most: Double, _ least: Double, shrinks: Bool = true) -> Block {
+        let parts = Self.tokens(t)
         var z = most
         while true {
-            let b = set(t, w, z), tail = b.lines.count > 1 && b.lines.last!.filter { !"）」』。，？！".contains($0) }.count < 2 && z > max(least, most * 0.72)
-            if b.height <= h, b.width <= w + z * 0.35, !tail { return b }
-            if z <= least, b.height <= h && b.width <= w + z || z <= 7 { return b }
-            z -= z <= least ? 0.5 : 1
+            let e = even(parts, w, h, z, least)
+            var rows = e.rows
+            z = e.size
+            var isGood = tidy(&rows, w, z)
+            if rows.count > 1, z > most * 0.72 {
+                var end = rows[rows.count - 1].text
+                while let c = end.last, c.isWhitespace || Self.tails.contains(c) { end.removeLast() }
+                if end.count < 2 { isGood = false }
+            }
+            let b = block(rows, z)
+            if isGood, b.width <= w + z * 0.35, b.height <= h || !shrinks { return b }
+            if z <= least {
+                guard shrinks, z > Self.tiny, b.height > h || b.width > w + z * 0.35 else { return b }
+                break
+            }
+            z = max(least, z - 1)
+        }
+        while true {
+            z = max(Self.tiny, z - 0.5)
+            var rows = flow(parts, w, z)
+            _ = tidy(&rows, w, z)
+            let b = block(rows, z)
+            if z <= Self.tiny || (b.height <= h && b.width <= w + z * 0.35) { return b }
         }
     }
-    /// 选项常写成「谁（什么身份）」：括号前先断行。
+    /// 选项常写成「谁（什么身份）」：括号前先断行，不从名字和身份中间拆开。
     private func option(_ t: String, _ w: Double, _ h: Double, _ most: Double, _ least: Double) -> Block {
         let f = fit(t, w, h, most, least)
         guard f.lines.count > 1, t.last == "）", let i = t.firstIndex(of: "（"), i > t.startIndex else { return f }
         var z = f.size
         while z >= max(least, f.size * 0.8) {
-            let a = set(String(t[..<i]), w, z), b = set(String(t[i...]), w, z)
+            let a = fit(String(t[..<i]), w, 1e4, z, z, shrinks: false), b = fit(String(t[i...]), w, 1e4, z, z, shrinks: false)
             let all = Block(lines: a.lines + b.lines, widths: a.widths + b.widths, size: z, x: 24, y: 0)
-            if all.height <= h, all.width <= w + z * 0.35, b.lines.last!.count > 2 { return all }
+            if all.height <= h, all.width <= w + z * 0.5, b.lines[b.lines.count - 1].count > 2 { return all }
             z -= 1
         }
+        return f
+    }
+    /// 大字：挂掉括号以后，每一行都不出版心。
+    private func big(_ t: String, _ h: Double, _ most: Double, _ least: Double) -> Block {
+        func isInside(_ b: Block) -> Bool {
+            b.lines.indices.allSatisfy { i in
+                let out = Self.hang(b.lines[i]) * b.size * (Self.closers.contains(b.lines[i].last ?? " ") ? 2 : 1)
+                return b.widths[i] - out <= inner
+            }
+        }
+        var f = option(t, inner + 12, h, most, least)
+        while f.size > least, !isInside(f) { f = option(t, inner + 12, h, max(least, f.size - 2), least) }
+        while f.size > Self.tiny, !isInside(f) { let z = max(Self.tiny, f.size - 0.5); f = option(t, inner, h, z, z) }
         return f
     }
 
@@ -78,22 +177,31 @@ public struct QZChoiceDotLayout: Equatable, Sendable {
     }
     public func head(_ ring: Ring, note: String = "", stop: Bool = false) -> Head {
         let h = ring.headBottom - top
-        guard !note.isEmpty else { var t = fit(title, inner, h, 84, 13); t.y = top; return Head(title: t, note: nil, dot: nil) }
-        var t = fit(title, inner, min(110, h * 0.4), 22, 11); t.y = top
-        let period = stop && note.last == "。", text = period && note.count > 1 ? String(note.dropLast()) : note
-        var m = fit(text, inner - (stop ? 16 : 0), h - t.height - 18, 40, 11); m.y = top + t.height + 18
-        var dot: Disc?
-        if stop { let i = m.lines.count - 1; dot = Disc(x: 24 - m.hang(i) + m.widths[i] + m.size * 0.5, y: m.y + m.height - m.lineHeight / 2 + m.size * 0.3, r: period ? m.size * 0.24 : 0) }
+        guard !note.isEmpty else { var t = big(title, h, 84, 16); t.y = top; return Head(title: t, note: nil, dot: nil) }
+        var t = fit(title, inner, min(110, h * 0.4), 22, 13); t.y = top
+        let isPeriod = stop && note.last == "。", text = isPeriod && note.count > 1 ? String(note.dropLast()) : note
+        let y = top + t.height + 18, room = h - t.height - 18
+        var m = big(text, room, 40, 13), dot: Disc?
+        m.y = y
+        if stop {
+            func period(after m: Block) -> Disc {
+                let i = m.lines.count - 1
+                return Disc(x: 24 - m.hang(i) + m.widths[i] + m.size * 0.5, y: m.y + m.height - m.lineHeight / 2 + m.size * 0.3, r: isPeriod ? m.size * 0.24 : 0)
+            }
+            // 最后一行刚好排满时，句号会顶出屏幕：字再小一点
+            while m.size > Self.tiny, period(after: m).x + period(after: m).r > width - 4 { let z = max(Self.tiny, m.size - 1); m = big(text, room, z, min(z, 13)); m.y = y }
+            dot = period(after: m)
+        }
         return Head(title: t, note: m, dot: dot)
     }
     public func poster(_ i: Int) -> Poster {
-        var q = fit(title, inner, 78, 19, 11); q.y = top; let y = top + q.height + 26
-        var a = option(options[i], inner, max(60, bottom - 164 - y - 2), 150, 16); a.y = y
+        var q = fit(title, inner, 78, 19, 13); q.y = top; let y = top + q.height + 26
+        var a = big(options[i], max(60, bottom - 164 - y - 2), 150, 24); a.y = y
         return Poster(title: q, answer: a, stop: Disc(x: width - 98, y: min(bottom - 56, max(y + a.height + 104, bottom - 164)), r: 74))
     }
     public func seal(_ i: Int) -> Seal {
-        let r = 50.0, x = width - 26 - r, w = x - r - 24 - 18, one = fit(options[i], w, 58, 46, 32), cy = top + 238
-        var f = one.lines.count == 1 && one.width <= w ? one : option(options[i], w, 132, 46, 11)
+        let r = 50.0, x = width - 26 - r, w = x - r - 24 - 18, one = fit(options[i], w, 58, 46, 32, shrinks: false), cy = top + 238
+        var f = one.lines.count == 1 && one.width <= w ? one : option(options[i], w, 132, 46, 14)
         f.y = cy - f.height / 2; let h = max(r * 2 + 8, f.height)
         return Seal(text: f, stop: Disc(x: x, y: cy, r: r), top: cy - h / 2 - 6, height: h + 12)
     }

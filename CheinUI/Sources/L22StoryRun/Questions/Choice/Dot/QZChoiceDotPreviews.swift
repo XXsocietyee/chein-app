@@ -6,7 +6,7 @@ import SwiftUI
 #if DEBUG
 /// 假外壳：真的 `QZSession`，不联网，照设定回话。
 private struct QZChoiceDotDemo: View {
-    enum Way { case open, waiting, right, wrong, unsent, free }
+    enum Way { case open, waiting, right, wrong, unsent, ended }
     var look: Look = .stardust, palette: Palette = .standard, way: Way = .right, long = false, reduced = false, width = 393.0, hint = ""
     @State private var session: QZSession?
 
@@ -50,7 +50,7 @@ private struct QZChoiceDotDemo: View {
                 case .unsent: session?.offline(request.id)
                 case .wrong: session?.receive(QZVerdict(.wrong, reply: "他那天根本不在楼里。"), for: request.id, now: 0)
                 case .right: session?.receive(QZVerdict(.right), for: request.id, now: 0)
-                case .free: session?.receive(QZVerdict(.ended), for: request.id, now: 0)
+                case .ended: session?.receive(QZVerdict(.ended, reply: "他早走了。"), for: request.id, now: 0)
                 }
             }
         default: break
@@ -69,7 +69,8 @@ private struct QZChoiceDotDemo: View {
 #Preview("末世 等回执") { QZChoiceDotDemo(look: .survival, palette: .blue, way: .waiting) }
 #Preview("星尘 没送到") { QZChoiceDotDemo(look: .stardust, way: .unsent) }
 #Preview("末世 没送到") { QZChoiceDotDemo(look: .survival, way: .unsent) }
-#Preview("没有对错") { QZChoiceDotDemo(look: .stardust, palette: .red, way: .free) }
+#Preview("星尘 没做对就结束") { QZChoiceDotDemo(look: .stardust, palette: .red, way: .ended) }
+#Preview("末世 没做对就结束") { QZChoiceDotDemo(look: .survival, way: .ended) }
 #Preview("有提示") { QZChoiceDotDemo(look: .survival, palette: .white, hint: "看看灯下面。") }
 #Preview("最长 375") { QZChoiceDotDemo(look: .stardust, palette: .white, way: .wrong, long: true, width: 375) }
 #Preview("最长 440") { QZChoiceDotDemo(look: .survival, palette: .yellow, way: .wrong, long: true, width: 440) }

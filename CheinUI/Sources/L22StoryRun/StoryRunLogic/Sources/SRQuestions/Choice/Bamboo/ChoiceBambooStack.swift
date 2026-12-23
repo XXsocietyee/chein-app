@@ -5,7 +5,10 @@ import SRCore
 /// 手势、弹簧、揭晓的时间表照 kinds/choice/kind.js；原来在手机上比答案的那一步换成等服务器：
 /// `hold` 一直绷着，回执到了才撑住（win）或者塌掉（crush）。
 public struct QZChoiceBambooStack: Equatable, Sendable {
-    public enum Stage: Equatable, Sendable { case intro, free, fall, hold, crush, open, win, done }
+    public enum Stage: Equatable, Sendable { case intro, free, fall, hold, crush, open, win, done
+        /// 没做对就结束了：选的那句坏在原地，停住。
+        case over
+    }
     /// 给界面的动静：震动、落点、交答案。界面每帧取走。
     public enum Cue: Equatable, Sendable { case notch(Bool), landed, submit(Int), crushed, won, settled }
 
@@ -32,7 +35,9 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     public private(set) var textScale = 1.0
     public private(set) var progress = 0.0, time = 0.0, glow = 0.0
     var above = Jaw(), below = Jaw()
-    private var fingers: [Int: Finger] = [:], stageTime = 0.0, verdict: QZVerdict?, unsent = false
+    private var fingers: [Int: Finger] = [:], stageTime = 0.0, verdict: QZVerdict?, unsent = false, isLast = false
+    /// 停住了，不用再画。
+    public private(set) var isStopped = false
     private var hintAt: Double?, hintBoth = true, hintSide = (true, true), idle = 0.0
     let look: Look, reduced: Bool, layout: QZChoiceBambooLayout
 
@@ -138,7 +143,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     // MARK: 每一帧
 
     @discardableResult public mutating func step(_ dt: Double) -> Bool {
-        guard stage != .done else { return false }
+        guard !isStopped else { return false }
         time += dt; stageTime += dt; glow *= exp(-dt * 3.4); if glow < 0.01 { glow = 0 }
         if stage == .intro, time < 0.25 { place(); return true }
         stepHint(dt)
@@ -152,6 +157,11 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     private mutating func finishIntro() { above = Jaw(); below = Jaw(); enter(.free) }
 
     private mutating func reveal() {
+        if stage == .over {
+            // 回应的字还要慢慢显出来，等它写完再停
+            if stageTime > (reduced ? 0 : 0.5) { isStopped = true; glow = 0; cues.append(.settled) }
+            return
+        }
         guard let i = chosen else { return }
         let t = stageTime
         switch stage {
@@ -164,7 +174,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
             slats[i].scale = 1 - 0.13 * e * e + tremble
             guard t > (reduced ? 0.15 : 0.62), let v = verdict else { return }
             verdict = nil
-            if v.outcome == .wrong { slats[i].reply = v.reply; glow = 1; enter(.crush); cues.append(.crushed) }
+            if v.outcome == .wrong || v.outcome == .ended { isLast = v.outcome == .ended; slats[i].reply = v.reply; glow = 1.6; enter(.crush); cues.append(.crushed) }
             else { enter(.win); cues.append(.won) }
         case .crush:
             let c = reduced ? 1 : min(1, t / 0.17), low = Self.flat / slats[i].extent * 0.8
@@ -174,15 +184,15 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
             let u = reduced ? 1 : min(1, t / 0.5), z = 1 - pow(1 - u, 3)
             slats[i].scale = mix(Self.flat / slats[i].extent * 0.8, 1, z)
             slats[i].fail = 0.5 + 0.5 * min(1, t / (reduced ? 0.01 : 1))
-            if slats[i].fail >= 1, above.x + below.x < 0.05 { slats[i].fail = 1; slats[i].scale = 1; chosen = nil; enter(.free) }
+            if slats[i].fail >= 1, above.x + below.x < 0.05 { slats[i].fail = 1; slats[i].scale = 1; chosen = nil; enter(isLast ? .over : .free) }
         case .win:
             let end = reduced ? 0.02 : look == .cyber ? 1.0 : 1.35, l = layout.slats[i]
             let grow = max(1, min(1.3, (layout.centered ? 300 : 302) / max(1, l.width))), tall = max(1.1, min(1.3, (l.height * grow + 46) / l.extent))
             let ease = reduced ? 1 : 1 - exp(-t * 6.5) * cos(t * 13)
             slats[i].scale = mix(0.87, tall, ease); textScale = mix(1, grow, ease)
             slats[i].win = smooth(0, 0.8, t / end)
-            if t > end + 0.45 { slats[i].scale = tall; textScale = grow; slats[i].win = 1; enter(.done); cues.append(.settled) }
-        case .intro, .free, .done: break
+            if t > end + 0.45 { slats[i].scale = tall; textScale = grow; slats[i].win = 1; enter(.done); isStopped = true; cues.append(.settled) }
+        case .intro, .free, .done, .over: break
         }
     }
 
