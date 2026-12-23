@@ -16,24 +16,9 @@
     if (P.pages[id]) Object.assign(P.pages[id], base, extra || {}); else P.page(Object.assign(base, extra || {}));
   }
   function isNav(st) { return st === 'nav' || (st && String(st).indexOf('nav-') === 0); }
-  // The finished game stays the default screen. Nav states keep the stand-in turn-by-turn map.
-  function pinStart(root, tn) {
-    if (!root || root.querySelector('[data-gp="tn-open"]')) return;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn primary';
-    b.dataset.gp = 'tn-open';
-    b.dataset.tn = tn;
-    b.textContent = '开始导航';
-    b.style.cssText = 'position:absolute;top:108px;right:16px;z-index:6;height:44px;width:auto;padding:0 16px;border-radius:22px';
-    (root.querySelector('.gm-wrap') || root).appendChild(b);
-  }
-  function withEntry(id, tn) {
-    const d = P.pages[id];
-    if (!d) return;
-    const bind0 = d.bind;
-    d.bind = (root, ctx) => { if (bind0) bind0(root, ctx); pinStart(root, tn); };
-  }
+  /* The finished game stays the default screen, and nothing is pinned over it (owner 12-23, city game: the story fills the
+     screen). The 开始导航 button that used to sit top right is gone; the nav states keep the stand-in turn-by-turn map and
+     stay reachable through the state picker. */
   function withNav(id, key, extra, tn) {
     const prev = P.pages[id];
     const saved = prev ? { states: (prev.states || []).slice() } : null;
@@ -52,7 +37,6 @@
     d.bind = (root, ctx) => {
       if (iframeBind) iframeBind(root, ctx);
       if (ctx && isNav(ctx.state) && P.gp && P.gp.turnNav) P.gp.turnNav.mount(root, navKey, ctx.state);
-      else pinStart(root, tn);
     };
     d.nav = () => false;
   }
@@ -78,7 +62,6 @@
     withMonoNav();
     def('city-fog', 'mist', { title: '城市迷雾' });
     def('orient-world', 'orient');
-    withEntry('orient-world', 'story');
     // owner 12-12: the play screen IS the finished theme-world game, except the nav states (2026-12-17)
     withNav('play-session', 'orient', { title: '城市定向' }, 'story');
     withNav('orienteering', 'orient', { title: '城市定向' }, 'orient');
