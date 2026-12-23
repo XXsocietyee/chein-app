@@ -25,7 +25,7 @@ class TeamCreatedPageTests(unittest.TestCase):
 
     def test_both_pages_use_the_one_created_view(self):
         self.assertIn("L10TeamCreated(size: size, inviteOnly: inviteOnly, code: sampleCode)", self.create)
-        self.assertIn("L10TeamCreated(size: size, inviteOnly: inviteOnly, code: code)", self.live)
+        self.assertIn("L10TeamCreated(size: createdSize, inviteOnly: createdInviteOnly, code: inviteCode)", self.live)
         self.assertEqual(self.create.count("L10TeamCreatedFooter {"), 1)
         self.assertEqual(self.live.count("L10TeamCreatedFooter {"), 1)
         self.assertIn('router.to(CheinLink.to("team-detail"), params: ["teamId": String(teamID)])', self.live)
@@ -46,7 +46,7 @@ class TeamCreatedPageTests(unittest.TestCase):
         both = self.create + self.live
         self.assertEqual(len(re.findall(r"加入我的队伍", both)), 2)  # named and untitled, both in L10TeamShare
         self.assertIn('"加入我的队伍「\\(name)」，加入码 \\(code)"', self.create)
-        self.assertIn("L10TeamShareButton(title: title, code: code)", self.live)
+        self.assertIn("L10TeamShareButton(title: title, code: shown)", self.live)
         self.assertIn("L10TeamShareButton(title: team.title, code: code)", self.live)
         self.assertNotIn("ShareLink(", self.live)
 
@@ -58,6 +58,35 @@ class TeamCreatedPageTests(unittest.TestCase):
     def test_live_create_returns_the_team_title(self):
         data = code(ROOT / "App/CheinDataL10TeamsLive.swift")
         self.assertIn("return .created(teamID: teamID, inviteCode: code, title: title)", data)
+
+
+class TeamCreateFormTests(unittest.TestCase):
+    def setUp(self):
+        self.create = code(L10 / "TeamCreateView.swift")
+        self.live = code(L10 / "TeamLiveViews.swift")
+
+    def test_form_copy_as_approved(self):
+        for text in ('"选择场次", en: "Choose a session"', '"关闭后，附近持票玩家可申请"', '"场次已开始"', '"已锁定"', '"组队规则"'):
+            self.assertIn(text, self.create)
+        for gone in ("为哪一场组队", "只能用邀请码加入", "场次已开始，只能建仅邀请队伍", "游戏结束自动解散"):
+            self.assertNotIn(gone, self.create + self.live)
+
+    def test_both_pages_use_the_kit_session_sheet_with_start_time(self):
+        self.assertEqual(self.create.count("L10TeamCreateFields.sessionOption("), 1)
+        self.assertIn("L10TeamCreateFields.sessionOption(id: String(row.id), title: row.title, start: row.start)", self.live)
+        self.assertIn("when: pickedStart,", self.live)
+        data = code(ROOT / "App/CheinDataL10TeamsLive.swift")
+        self.assertIn("started: row.teamStartedNow, start: start)", data)
+
+    def test_both_empty_cases_are_no_ticket(self):
+        self.assertIn('L10TeamCreateNoTicket { router.to(CheinLink.to("activity-list")) }', self.live)
+        self.assertIn('L10TeamCreateNoTicket { router.to(CheinLink.to("activity-list")) }', self.create)
+        self.assertNotIn("暂无可以组队的报名", self.live)
+        empty = self.live.split("case .empty:", 1)[1].split("case .failed:", 1)[0]
+        self.assertNotIn("backPrevious", empty)
+
+    def test_help_uses_server_sizes_on_the_live_page(self):
+        self.assertIn("L10TeamCreateFields.help(sizes: formSizes)", self.live)
 
 
 if __name__ == "__main__":

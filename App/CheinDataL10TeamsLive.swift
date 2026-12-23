@@ -285,7 +285,7 @@ final class L10TeamsLive: L10TeamsData {
                 let ticket: String = row.ticketName ?? ""
                 let subtitle: String = [start, ticket].filter { !$0.isEmpty }.joined(separator: " · ")
                 return L10TeamRegistrationData(id: row.id, activityID: activityID, title: row.title ?? "",
-                                               subtitle: subtitle, started: row.teamStartedNow)
+                                               subtitle: subtitle, started: row.teamStartedNow, start: start)
             }
             return picked.isEmpty ? .empty : .loaded(picked)
         } catch {

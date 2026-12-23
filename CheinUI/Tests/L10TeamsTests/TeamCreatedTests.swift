@@ -38,3 +38,26 @@ import CheinDesign
     let page = L10Teams.pages.first { $0.id == "team-create" }
     #expect(page?.states.contains("success") == true)
 }
+
+@Test func createFormMatchesTheApprovedCopy() {
+    #expect(L10TeamCreateFields.sessionSheetTitle.zh == "选择场次")
+    #expect(L10TeamCreateFields.sessionSheetTitle.en == "Choose a session")
+    #expect(L10TeamCreateFields.toggleDetail.zh == "关闭后，附近持票玩家可申请")
+    #expect(L10TeamCreateFields.startedDetail.zh == "场次已开始")
+    #expect(L10TeamCreateFields.lockedValue.zh == "已锁定")
+    #expect(L10TeamCreateFields.helpTitle.zh == "组队规则")
+}
+
+@Test func helpTakesTheServerSizes() {
+    #expect(L10TeamCreateFields.help(sizes: [2, 3, 4]).zh == "一支队伍 2–4 人；队员各自持票，退款互不影响。")
+    #expect(L10TeamCreateFields.help(sizes: [3]).zh == "一支队伍 3 人；队员各自持票，退款互不影响。")
+    #expect(L10TeamCreateFields.help(sizes: [2, 3]).en == "A team has 2–3 people. Each member holds their own ticket; one refund doesn't affect the others.")
+    #expect(L10TeamCreateFields.help(sizes: []).zh == L10TeamCreateFields.help(sizes: L10TeamLimits.sizes).zh)
+}
+
+@Test func sessionRowsShowTheStartTimeOnlyWhenSent() {
+    #expect(L10TeamCreateFields.sessionOption(id: "1", title: "夜行", start: "12/13 19:30").code == "12/13 19:30")
+    #expect(L10TeamCreateFields.sessionOption(id: "1", title: "夜行", start: "").code == nil)
+    #expect(L10TeamCreateFields.sessionOption(id: "1", title: "夜行", start: nil).code == nil)
+    #expect(L10TeamRegistrationData(id: 1, activityID: 2, title: "夜行", subtitle: "", started: false).start == "")
+}

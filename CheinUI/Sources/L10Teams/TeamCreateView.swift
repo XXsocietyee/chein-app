@@ -14,6 +14,7 @@ struct TeamCreateView: View {
     /// 队名 (zzzzz-forms-1219g `team-create`): the `error` state is the kit's field error, 「老」 under 2 characters.
     @State private var name: String
     @State private var sheet: CreateSheet?
+    @State private var picking = false
     @State private var showsPoster = false
     @State private var showsHelp = false
     @State private var showsPosterShare = false
@@ -26,13 +27,11 @@ struct TeamCreateView: View {
     private let tickets: [Ticket] = [
         Ticket(
             title: L10Word.topicName,
-            subtitle: CheinCopy(zh: "12月13日 周六 19:30 · 标准单人票", en: "Sat, Dec 13 19:30 · Standard single ticket"),
             when: CheinCopy(zh: "12月13日 19:30", en: "Dec 13 19:30"),
             started: false
         ),
         Ticket(
             title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"),
-            subtitle: CheinCopy(zh: "12月14日 10:00 · 已开场", en: "Dec 14 10:00 · started"),
             when: CheinCopy(zh: "12月14日 10:00", en: "Dec 14 10:00"),
             started: true
         )
@@ -98,8 +97,8 @@ struct TeamCreateView: View {
         .l10CreateDock(showsForm) { createAction }
         .cheinInfoSheet(
             isPresented: $showsHelp,
-            title: CheinCopy(zh: "发起组队", en: "Start a team").text(lang),
-            message: L10TeamCreateFields.helpCopy.text(lang),
+            title: L10TeamCreateFields.helpTitle.text(lang),
+            message: L10TeamCreateFields.help(sizes: L10TeamLimits.sizes).text(lang),
             button: CheinCopy(zh: "知道了", en: "Got it").text(lang)
         )
         .overlay {
@@ -115,6 +114,23 @@ struct TeamCreateView: View {
                 }
             } else {
                 posterLayers
+            }
+        }
+        .sheet(isPresented: $picking) {
+            CheinSearchSheet(
+                title: L10TeamCreateFields.sessionSheetTitle.text(lang),
+                options: tickets.enumerated().map { index, ticket in
+                    L10TeamCreateFields.sessionOption(id: String(index), title: ticket.title.text(lang), start: ticket.when.text(lang))
+                },
+                selectedID: String(activity),
+                searchable: false
+            ) { option in
+                guard let index = Int(option.id), tickets.indices.contains(index) else { return }
+                withAnimation(CheinMotion.push) {
+                    activity = index
+                    phase = tickets[index].started ? "started" : "normal"
+                    if tickets[index].started { inviteOnly = true }
+                }
             }
         }
         .task(id: phase) { await advanceIfNeeded() }
@@ -185,7 +201,7 @@ struct TeamCreateView: View {
                 nameError: phase == "error" ? L10TeamCreateFields.nameRule.error(for: name)?.text(lang) : nil,
                 nameFocus: $nameFocused
             ) {
-                sheet = .activity
+                picking = true
             }
         }
         .onChange(of: name) { _, _ in
@@ -224,32 +240,12 @@ struct TeamCreateView: View {
     }
 
     private var noTicket: some View {
-        L10Status(
-            title: CheinCopy(zh: "还没有可以组队的场次", en: "No sessions to team up for yet"),
-            detail: CheinCopy(zh: "买好一场活动的票，再叫上队友", en: "Buy tickets to an event first, then invite your teammates"),
-            systemImage: "ticket.fill",
-            primary: CheinCopy(zh: "去看看活动", en: "See events"),
-            onPrimary: { router.to(CheinLink.to("activity-list")) }
-        )
+        L10TeamCreateNoTicket { router.to(CheinLink.to("activity-list")) }
     }
 
     @ViewBuilder
     private func sheetView(_ item: CreateSheet) -> some View {
         switch item {
-        case .activity:
-            L10PickSheet(
-                title: CheinCopy(zh: "为哪一场组队", en: "Which session to team up for"),
-                rows: tickets.enumerated().map { index, ticket in
-                    L10Pick(id: index, title: ticket.title, subtitle: ticket.subtitle)
-                },
-                selected: activity
-            ) { index in
-                withAnimation(CheinMotion.push) {
-                    activity = index
-                    phase = tickets[index].started ? "started" : "normal"
-                    if tickets[index].started { inviteOnly = true }
-                }
-            }
         case .invite:
             L10InviteSheet(code: CheinData.samplesAllowed ? L10Word.teamCode : "", onCopy: {}, onLeave: {
                 sheet = nil
@@ -270,14 +266,13 @@ struct TeamCreateView: View {
 
 private struct Ticket {
     let title: CheinCopy
-    let subtitle: CheinCopy
     /// Start time shown trailing in the 场次 field.
     let when: CheinCopy
     let started: Bool
 }
 
 private enum CreateSheet: String, Identifiable {
-    case activity, invite
+    case invite
     var id: String { rawValue }
 }
 
@@ -440,10 +435,28 @@ struct L10TeamCreateSignedOut: View {
 
 struct L10TeamCreateFields: View {
     static let createCopy = CheinCopy(zh: "创建队伍", en: "Create team")
-    static let helpCopy = CheinCopy(
-        zh: "组队与否不影响活动举行，也不改变订单与退款规则。建队这一刻选的公开 / 仅邀请，之后队长可以在队伍详情里随时切换。",
-        en: "Teaming up doesn't affect the event, your order or refunds. Open or invite-only can be switched later in the team details."
-    )
+    static let helpTitle = CheinCopy(zh: "组队规则", en: "Team rules")
+    static let sessionSheetTitle = CheinCopy(zh: "选择场次", en: "Choose a session")
+
+    /// forms 1219g help, kept to what the server does: sizes from the server, each member on their own ticket, and
+    /// refunds never touch the team (the team ending when the game ends is left out: the server ends it at other times).
+    static func help(sizes: [Int]) -> CheinCopy {
+        let allowed: [Int] = sizes.isEmpty ? L10TeamLimits.sizes : sizes
+        let low: Int = allowed.min() ?? 2
+        let high: Int = allowed.max() ?? low
+        let rangeZH: String = low == high ? "\(low)" : "\(low)–\(high)"
+        let rangeEN: String = low == high ? "\(low) people" : "\(low)–\(high) people"
+        return CheinCopy(
+            zh: "一支队伍 \(rangeZH) 人；队员各自持票，退款互不影响。",
+            en: "A team has \(rangeEN). Each member holds their own ticket; one refund doesn't affect the others."
+        )
+    }
+
+    /// The session picker's rows: the title, and the start time at the trailing edge when there is one.
+    static func sessionOption(id: String, title: String, start: String?) -> CheinPickerOption {
+        let time: String = (start ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return CheinPickerOption(id: id, title: title, code: time.isEmpty ? nil : time)
+    }
 
     let session: String?
     var when: String?
@@ -503,15 +516,28 @@ struct L10TeamCreateFields: View {
                     .disabled(busy)
             }
 
-            CheinToggleField(
-                CheinCopy(zh: "仅邀请可加入", en: "Join by invite only").text(lang),
-                subtitle: toggleDetail.text(lang),
-                isOn: $inviteOnly
-            )
-            .disabled(busy || started)
+            if started {
+                L10TeamLockedField(
+                    title: Self.inviteTitle.text(lang),
+                    subtitle: Self.startedDetail.text(lang),
+                    value: Self.lockedValue.text(lang)
+                )
+            } else {
+                CheinToggleField(
+                    Self.inviteTitle.text(lang),
+                    subtitle: Self.toggleDetail.text(lang),
+                    isOn: $inviteOnly
+                )
+                .disabled(busy)
+            }
         }
         .padding(.horizontal, CheinSpace.side)
     }
+
+    static let inviteTitle = CheinCopy(zh: "仅邀请可加入", en: "Join by invite only")
+    static let toggleDetail = CheinCopy(zh: "关闭后，附近持票玩家可申请", en: "When off, nearby ticket holders can apply")
+    static let startedDetail = CheinCopy(zh: "场次已开始", en: "Session has started")
+    static let lockedValue = CheinCopy(zh: "已锁定", en: "Locked")
 
     private var sizeTitle: String {
         CheinCopy(zh: "队伍人数", en: "Team size").text(lang)
@@ -523,13 +549,49 @@ struct L10TeamCreateFields: View {
         }
     }
 
-    private var toggleDetail: CheinCopy {
-        if started {
-            return CheinCopy(zh: "场次已开始，只能建仅邀请队伍", en: "Session has started: invite-only teams only")
+}
+
+/// team.js `started`: 仅邀请可加入 as a static row, 场次已开始 under it and 已锁定 at the trailing edge (no switch).
+struct L10TeamLockedField: View {
+    let title: String
+    let subtitle: String
+    let value: String
+
+    @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinSheetDepth) private var depth
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.chein(.body)).foregroundStyle(palette.textPrimary)
+                Text(subtitle).font(.chein(.footnote)).foregroundStyle(palette.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(value)
+                .font(.chein(.subhead))
+                .foregroundStyle(palette.textSecondary)
         }
-        return inviteOnly
-            ? CheinCopy(zh: "只能用邀请码加入", en: "Join with an invite code only")
-            : CheinCopy(zh: "关闭后，附近持票玩家可申请", en: "When off, nearby ticket holders can apply")
+        .padding(.leading, CheinFormMetrics.fieldInset)
+        .padding(.trailing, CheinFormMetrics.fieldInset)
+        .padding(.vertical, 8)
+        .frame(minHeight: CheinFormMetrics.fieldHeight)
+        .background(palette.fieldRest(inSheet: depth > 0), in: Capsule(style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// team.js `no-ticket`: the preview and both empty cases of the live page.
+struct L10TeamCreateNoTicket: View {
+    let onEvents: () -> Void
+
+    var body: some View {
+        L10Status(
+            title: CheinCopy(zh: "还没有可以组队的场次", en: "No sessions to team up for yet"),
+            detail: CheinCopy(zh: "买好一场活动的票，再叫上队友", en: "Buy a ticket to an event, then bring your teammates"),
+            systemImage: "ticket.fill",
+            primary: CheinCopy(zh: "去看看活动", en: "See events"),
+            onPrimary: onEvents
+        )
     }
 }
 

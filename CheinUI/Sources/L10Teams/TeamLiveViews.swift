@@ -36,8 +36,8 @@ struct TeamCreateLiveView: View {
             trailing: trailing
         ) {
             VStack(alignment: .leading, spacing: 0) {
-                if phase == .signedOut || isCreated {
-                    // Same as the `team-create` signed-out and success previews: the large title alone above the content.
+                if phase == .signedOut || phase == .empty || isCreated {
+                    // Same as the `team-create` signed-out, no-ticket and success previews: the large title alone.
                     L10Text(copy: CheinCopy(zh: "发起组队", en: "Start a team"), style: .largeTitle, weight: .bold)
                         .padding(.horizontal, CheinSpace.side)
                         .padding(.bottom, CheinSpace.side + CheinRadius.xs)
@@ -55,15 +55,15 @@ struct TeamCreateLiveView: View {
         .l10CreateDock(showsForm) { createBar }
         .cheinInfoSheet(
             isPresented: $showsHelp,
-            title: CheinCopy(zh: "发起组队", en: "Start a team").text(lang),
-            message: L10TeamCreateFields.helpCopy.text(lang),
+            title: L10TeamCreateFields.helpTitle.text(lang),
+            message: L10TeamCreateFields.help(sizes: formSizes).text(lang),
             button: CheinCopy(zh: "知道了", en: "Got it").text(lang)
         )
         .sheet(isPresented: $picking) {
             CheinSearchSheet(
-                title: CheinCopy(zh: "为哪一场组队", en: "Which session to team up for").text(lang),
+                title: L10TeamCreateFields.sessionSheetTitle.text(lang),
                 options: registrations.map { row in
-                    CheinPickerOption(id: String(row.id), title: row.title, code: row.subtitle.isEmpty ? nil : row.subtitle)
+                    L10TeamCreateFields.sessionOption(id: String(row.id), title: row.title, start: row.start)
                 },
                 selectedID: picked.map { String($0.id) },
                 searchable: false
@@ -86,8 +86,8 @@ struct TeamCreateLiveView: View {
 
     private var trailing: AnyView? {
         if showsForm { return AnyView(helpButton) }
-        if case .created(_, let code, let title, _, _) = phase, let code = L10TeamCreated.shownCode(code) {
-            return AnyView(L10TeamShareButton(title: title, code: code))
+        if case .created(_, let inviteCode, let title, _, _) = phase, let shown = L10TeamCreated.shownCode(inviteCode) {
+            return AnyView(L10TeamShareButton(title: title, code: shown))
         }
         return nil
     }
@@ -97,6 +97,20 @@ struct TeamCreateLiveView: View {
         return AnyView(L10TeamCreatedFooter {
             router.to(CheinLink.to("team-detail"), params: ["teamId": String(teamID)])
         })
+    }
+
+    /// The server's sizes for the picked registration, for the help text.
+    private var formSizes: [Int] {
+        switch phase {
+        case .ready(let sizes), .submitting(let sizes): sizes
+        default: []
+        }
+    }
+
+    /// The start time of the picked session; nil when the server sent none.
+    private var pickedStart: String? {
+        guard let start = picked?.start, !start.isEmpty else { return nil }
+        return start
     }
 
     /// The form (and its docked primary) shows once the server has sizes for the picked registration.
@@ -121,14 +135,7 @@ struct TeamCreateLiveView: View {
         case .signedOut:
             L10TeamCreateSignedOut { router.to(CheinLink.to("login")) }
         case .empty:
-            L10Status(
-                title: CheinCopy(zh: "暂无可以组队的报名", en: "No registrations open for teams"),
-                detail: CheinCopy(zh: "报名支持组队的活动后，可以在这里发起组队", en: "Register for an activity that allows teams, then start one here"),
-                systemImage: "person.3.fill",
-                primary: L10Word.backPrevious,
-                primaryKind: .secondary,
-                onPrimary: { router.back() }
-            )
+            L10TeamCreateNoTicket { router.to(CheinLink.to("activity-list")) }
         case .failed:
             L10Status(
                 title: CheinCopy(zh: "网络没连上", en: "Not connected to the network"),
@@ -140,7 +147,8 @@ struct TeamCreateLiveView: View {
         case .ineligible:
             CheinPickerField(
                 CheinCopy(zh: "场次", en: "Session").text(lang),
-                value: picked?.title
+                value: picked?.title,
+                code: pickedStart
             ) {
                 picking = true
             }
@@ -154,6 +162,7 @@ struct TeamCreateLiveView: View {
         case .ready(let sizes), .submitting(let sizes):
             L10TeamCreateFields(
                 session: picked?.title,
+                when: pickedStart,
                 sizes: sizes,
                 size: $size,
                 inviteOnly: $inviteOnly,
@@ -167,8 +176,8 @@ struct TeamCreateLiveView: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, CheinSpace.cardGap)
             }
-        case .created(_, let code, _, let size, let inviteOnly):
-            L10TeamCreated(size: size, inviteOnly: inviteOnly, code: code)
+        case .created(_, let inviteCode, _, let createdSize, let createdInviteOnly):
+            L10TeamCreated(size: createdSize, inviteOnly: createdInviteOnly, code: inviteCode)
         }
     }
 

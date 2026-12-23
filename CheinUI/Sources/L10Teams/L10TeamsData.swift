@@ -176,13 +176,16 @@ public struct L10TeamRegistrationData: Sendable, Equatable, Identifiable {
     public let subtitle: String
     /// The session has started: only an invite-only team can be created.
     public let started: Bool
+    /// Start time alone, shown at the trailing edge of 场次. Empty when the server sent none.
+    public let start: String
 
-    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool) {
+    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool, start: String = "") {
         self.id = id
         self.activityID = activityID
         self.title = title
         self.subtitle = subtitle
         self.started = started
+        self.start = start
     }
 }
 
