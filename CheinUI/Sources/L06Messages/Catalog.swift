@@ -18,7 +18,7 @@ public enum L06Messages {
         CheinPageSpec(id: "channel-info", title: "频道信息", states: ["normal", "owner", "loading", "error", "no-permission", "signed-out"]),
         CheinPageSpec(id: "chat-photos", title: "照片", states: ["normal", "one", "viewer", "saving", "saved", "save-denied", "empty", "loading", "error", "offline", "local"]),
         CheinPageSpec(id: "post-detail", title: "帖文", states: ["normal", "no-media", "long-value", "loading", "error", "gone", "missing", "closed", "empty", "comments-empty", "comments-error", "signed-out"]),
-        CheinPageSpec(id: "post-compose", title: "新建帖文", states: ["normal", "draft", "edit", "submitting", "success", "review", "failed", "signed-out", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"])
+        CheinPageSpec(id: "post-compose", title: "新建帖文", states: ["normal", "draft", "edit", "submitting", "success", "review", "failed", "signed-out", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "drafts"])
     ]
 }
 
@@ -284,3 +284,6 @@ private struct L06RouteStack: View {
 #Preview("新建帖文 · f-filled") { L06MessagesScreen(pageID: "post-compose", state: "f-filled").cheinMessagesPreview(true) }
 #Preview("新建帖文 · f-error") { L06MessagesScreen(pageID: "post-compose", state: "f-error").cheinMessagesPreview(true) }
 #Preview("新建帖文 · f-loading") { L06MessagesScreen(pageID: "post-compose", state: "f-loading").cheinMessagesPreview(true) }
+#Preview("新建帖文 · failed") { L06MessagesScreen(pageID: "post-compose", state: "failed").cheinMessagesPreview(true) }
+#Preview("新建帖文 · edit") { L06MessagesScreen(pageID: "post-compose", state: "edit").cheinMessagesPreview(true) }
+#Preview("新建帖文 · 草稿箱") { L06MessagesScreen(pageID: "post-compose", state: "drafts").cheinMessagesPreview(true) }
