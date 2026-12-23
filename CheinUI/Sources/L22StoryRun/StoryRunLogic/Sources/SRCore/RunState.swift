@@ -75,9 +75,11 @@ public struct RunState: Codable, Equatable, Sendable {
     public struct Heals: Codable, Equatable, Sendable { public var hp: Int, sta: Int }
     public struct HealTo: Codable, Equatable, Sendable { public var hp: Int, sta: Int, hits: Int }
     public struct Need: Codable, Equatable, Sendable { public var start: Int, mid: Int, end: Int }
-    public struct Place: Codable, Equatable, Sendable { public var afterStop: Int, afterLine: Int, quiet: [Int], noBall: [Int] }
+    /// afterKey 是正文段落的 key，有就用它，空着才用第几段。
+    public struct Place: Codable, Equatable, Sendable { public var afterStop: Int, afterLine: Int, afterKey: String, quiet: [Int], noBall: [Int] }
     public struct Say: Codable, Equatable, Sendable { public var lead: String, start: String, mid: String, end: String }
-    public struct Echo: Codable, Equatable, Sendable { public var stop: Int, text: String }
+    /// after：选完以后已经给他看过的那几段。支线的 stop 是 0。
+    public struct Echo: Codable, Equatable, Sendable { public var stop: Int, text: String, after: [String] }
     public struct Card: Codable, Equatable, Sendable { public var serial: String, completedAt: String }
     public struct Side: Codable, Equatable, Sendable {
         public var title: String, lines: [String], tries: Int, done: Bool
@@ -89,6 +91,51 @@ public struct RunState: Codable, Equatable, Sendable {
         public var version: Version, endingId: String?, replace: Bool, lines: [String]
     }
 
+    /// 该去第几站。over：走到终点站了，这时 now 是 0。
+    public struct Road: Codable, Equatable, Sendable {
+        public var now: Int, over: Bool
+        public init(now: Int, over: Bool = false) { self.now = now; self.over = over }
+    }
+    /// 一次答对送的。wait：背包满了，先放着。stat 是 nil 的是纪念品，不能用。
+    public struct Item: Codable, Equatable, Sendable {
+        public enum Spot: String, Codable, Sendable { case bag, wait }
+        public var stop: Int, id: String, `in`: Spot, name: String, stat: StatKind?, d: Int
+        public init(stop: Int, id: String, in spot: Spot, name: String, stat: StatKind?, d: Int) {
+            self.stop = stop; self.id = id; self.in = spot; self.name = name; self.stat = stat; self.d = d
+        }
+    }
+    /// 逐项判到哪了，见合同第 9 节。
+    public struct Judge: Codable, Equatable, Sendable {
+        public enum Mark: String, Codable, Sendable { case step, solved, wrong }
+        /// 已经判对的，哪种题就有哪一项。
+        public struct Done: Codable, Equatable, Sendable {
+            public var pairs: [[String]]?, placement: [String: String]?, order: [String]?, text: String?
+            public init(pairs: [[String]]? = nil, placement: [String: String]? = nil, order: [String]? = nil, text: String? = nil) {
+                self.pairs = pairs; self.placement = placement; self.order = order; self.text = text
+            }
+        }
+        public var stop: Int, kind: QuestionKind, seq: Int, result: Mark
+        /// 选字是第几个字（数字），别的题是那一项的 id。
+        public var bad: [JSONValue]
+        public var done: Done
+        public init(stop: Int, kind: QuestionKind, seq: Int, result: Mark, bad: [JSONValue], done: Done) {
+            self.stop = stop; self.kind = kind; self.seq = seq; self.result = result; self.bad = bad; self.done = done
+        }
+    }
+    public struct Word: Codable, Equatable, Sendable {
+        public var stop: Int, text: String
+        public init(stop: Int, text: String) { self.stop = stop; self.text = text }
+    }
+    public struct Log: Codable, Equatable, Sendable {
+        public enum Why: String, Codable, Sendable { case wrong, stop, clean, pet, reroll, heal, use, swap }
+        public var k: StatKind, n: Int, why: Why, stop: Int?, id: String?, text: String
+        public init(k: StatKind, n: Int, why: Why, stop: Int?, id: String?, text: String) {
+            self.k = k; self.n = n; self.why = why; self.stop = stop; self.id = id; self.text = text
+        }
+    }
+    /// 一次答对几题、答错几次、走过几站。
+    public struct Tally: Codable, Equatable, Sendable { public var first: Int, wrong: Int, act: Int }
+
     public var v: Int
     public var pet: Pet?
     public var sessionId: String?
@@ -96,6 +143,7 @@ public struct RunState: Codable, Equatable, Sendable {
     public var phase: RunPhase
     /// "" | "mid" | "end"
     public var canRoll: String
+    public var road: Road
     public var stat: RunStats?
     public var caps: RunStats
     public var zero: [StatKind]
@@ -109,6 +157,16 @@ public struct RunState: Codable, Equatable, Sendable {
     public var end: DieResult?
     public var deeds: [Int]
     public var gifts: [RunGift]
+    public var items: [Item]
+    /// 哪一站还有几条免费提示没看。
+    public var passes: [Int: Int]
+    /// 用幸运换过几次提示，也是下一次的 seq。
+    public var swaps: Int
+    public var judge: Judge?
+    public var words: [Word]
+    /// 最近 12 次变化，新的在前。
+    public var log: [Log]
+    public var tally: Tally
     public var say: Say
     public var clue: String?
     public var miss: String?

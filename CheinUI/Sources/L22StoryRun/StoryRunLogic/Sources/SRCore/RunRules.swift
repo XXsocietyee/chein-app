@@ -32,6 +32,8 @@ public enum RunRules {
         bonus(at, hp: run.stat?.hp ?? 0, deeds: run.deeds, startOk: run.start?.ok ?? false, sideDone: run.side?.done ?? false)
     }
 
+    public static func sum(_ list: [RunBonus]) -> Int { list.reduce(0) { $0 + $1.n } }
+
     public struct Verdict: Equatable, Sendable { public var total: Int, ok: Bool, crit: Bool, lucky: Bool }
     /// 先看 20，再看幸运面，再看加起来够不够。
     public static func judge(n: Int, need: Int, plus: Int, luck: Int) -> Verdict {

@@ -11,4 +11,16 @@ public enum Samples {
         guard let run = all[name]?.run else { fatalError("samples.json 里没有「\(name)」") }
         return run
     }
+    /// 同一个状态换一只宠物：样例里写的是阿蓬，编号和名字一起换。
+    public static func run(_ name: String, pet: Pet) -> RunState {
+        guard let run = byPet[pet]?[name]?.run else { fatalError("samples.json 里没有「\(name)」") }
+        return run
+    }
+    private static let byPet: [Pet: [String: RunSnapshot]] = {
+        let text = String(decoding: raw, as: UTF8.self)
+        return Dictionary(uniqueKeysWithValues: Pet.allCases.map { pet -> (Pet, [String: RunSnapshot]) in
+            let mine = text.replacingOccurrences(of: Pet.peng.name, with: pet.name).replacingOccurrences(of: "\"\(Pet.peng.rawValue)\"", with: "\"\(pet.rawValue)\"")
+            return (pet, try! JSONDecoder().decode([String: RunSnapshot].self, from: Data(mine.utf8)))
+        })
+    }()
 }
