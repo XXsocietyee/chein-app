@@ -75,7 +75,7 @@ struct Studio2InviteScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         case .failed:
             L18Cuv.error(
-                CheinCopy(zh: "无法载入邀请", en: "Unable to load invite"),
+                CheinCopy(zh: "加载失败", en: "Couldn't load"),
                 icon: "exclamationmark.triangle",
                 detail: nil,
                 button: CheinCopy(zh: "重试", en: "Try again")

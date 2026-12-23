@@ -72,7 +72,7 @@ struct Studio2InviteJoinScreen: View {
                                    en: "Try again in \(Studio2InviteRules.blockMinutes) minutes"))
         case .failed:
             L18Cuv.error(
-                CheinCopy(zh: "无法载入邀请", en: "Unable to load invitation"),
+                CheinCopy(zh: "加载失败", en: "Couldn't load"),
                 icon: "exclamationmark.triangle",
                 detail: nil,
                 button: CheinCopy(zh: "重试", en: "Try again")
