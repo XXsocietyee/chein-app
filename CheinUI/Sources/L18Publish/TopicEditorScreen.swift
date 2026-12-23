@@ -259,21 +259,15 @@ struct TopicEditorScreen: View {
                 kind: { $0.sheet == nil ? .medium : .tall },
                 onDismiss: dismissCover
             ) { layer in
-                if let kind = layer.sheet {
-                    sheetBody(kind)
-                } else if let message = layer.share {
-                    L18ShareSheet(message: message)
+                Group {
+                    if let kind = layer.sheet {
+                        sheetBody(kind)
+                    } else if let message = layer.share {
+                        L18ShareSheet(message: message)
+                    }
                 }
-            }
-            if let menu {
-                menuSheet(menu)
-                    .id(menu)
-                    .zIndex(4)
-            }
-            if let ask {
-                dialog(ask)
-                    .id(ask.title.zh + ask.message.zh)
-                    .zIndex(5)
+                // A sheet opened from a sheet is hosted inside it: the top layer holds the menus, dialogs and pickers.
+                .modifier(topLayer(active: isTopLayer(layer), toastBottom: CheinSpace.sectionTop))
             }
             L18TopicAuditLayer(mode: mode, state: live, openProjects: { openPage("my-projects") }, settle: { live = "normal" })
                 .zIndex(8)
@@ -310,17 +304,9 @@ struct TopicEditorScreen: View {
         .animation(CheinMotion.pop, value: undo)
         .animation(CheinMotion.push, value: opened)
         .l18SwipeGuard(pushed == nil && sheet == nil && share == nil && ask == nil && menu == nil && drag == nil)
-        .overlay(alignment: .bottom) {
-            if let toast {
-                L18Toast(copy: toast)
-                    .padding(.bottom, showsBar ? CheinSpace.cta + CheinSpace.sectionTop + CheinSpace.side : CheinSpace.sectionTop)
-                    .transition(.l18TopicFloat)
-                    .id(toastToken)
-                    .allowsHitTesting(false)
-                    .zIndex(7)
-            }
-        }
-        .animation(CheinMotion.pop, value: toastToken)
+        // No sheet open: the page is the top layer.
+        .modifier(topLayer(active: coverLayers.isEmpty,
+                           toastBottom: showsBar ? CheinSpace.cta + CheinSpace.sectionTop + CheinSpace.side : CheinSpace.sectionTop))
         .l18TopicBuzz(buzz)
         .onChange(of: drag?.id) { old, new in
             if new != nil, old == nil {
@@ -374,27 +360,20 @@ struct TopicEditorScreen: View {
         .task { await loadLive() }
         .task(id: L18TopicTemplates.chosenIDs(form.chapters)) { await checkTemplates() }
         .task(id: passRoute) { applyPassDefaults() }
-        .photosPicker(isPresented: $mediaPicking, selection: $mediaItem, matching: .images)
         .onChange(of: mediaItem) { _, item in
             guard let item else { return }
             mediaItem = nil
             Task { @MainActor in await uploadLiveMedia(item) }
         }
-        .photosPicker(isPresented: $stopPicking, selection: $stopPickItem, matching: .images)
         .onChange(of: stopPickItem) { _, item in
             guard let item else { return }
             stopPickItem = nil
             Task { @MainActor in await uploadStopPhoto(item) }
         }
-        .photosPicker(isPresented: $storyPicking, selection: $storyPickItem, matching: .images)
         .onChange(of: storyPickItem) { _, item in
             guard let item else { return }
             storyPickItem = nil
             Task { @MainActor in await addStoryPicture(item) }
-        }
-        .fileImporter(isPresented: $audioPicking, allowedContentTypes: Self.audioTypes) { result in
-            guard case .success(let url) = result else { return }
-            Task { @MainActor in await addStoryAudio(url) }
         }
         .task(id: live) {
             guard live == "submitting" else { return }
@@ -5297,6 +5276,48 @@ struct TopicEditorScreen: View {
 
     // MARK: sheet layering
 
+    /// True for the last open layer (the one a new menu, dialog or picker must be presented from).
+    private func isTopLayer(_ layer: (sheet: Sheet?, share: CheinCopy?)) -> Bool {
+        guard let top = coverLayers.last else { return false }
+        return top.sheet == layer.sheet && top.share == layer.share
+    }
+
+    /// The menus, dialogs, the toast and the pickers, on one layer only: the page when no sheet is open, otherwise the
+    /// last sheet layer (`CheinSheetHost` is a system sheet, which presents only from inside itself).
+    private func topLayer(active: Bool, toastBottom: CGFloat) -> some ViewModifier {
+        L18TopLayer(
+            active: active,
+            toastToken: toastToken,
+            mediaPicking: $mediaPicking, mediaItem: $mediaItem,
+            stopPicking: $stopPicking, stopPickItem: $stopPickItem,
+            storyPicking: $storyPicking, storyPickItem: $storyPickItem,
+            audioPicking: $audioPicking, audioTypes: Self.audioTypes,
+            onAudio: { url in Task { @MainActor in await addStoryAudio(url) } }
+        ) {
+            ZStack {
+                if let menu {
+                    menuSheet(menu)
+                        .id(menu)
+                        .zIndex(4)
+                }
+                if let ask {
+                    dialog(ask)
+                        .id(ask.title.zh + ask.message.zh)
+                        .zIndex(5)
+                }
+            }
+        } toast: {
+            if let toast {
+                L18Toast(copy: toast)
+                    .padding(.bottom, toastBottom)
+                    .transition(.l18TopicFloat)
+                    .id(toastToken)
+                    .allowsHitTesting(false)
+                    .zIndex(7)
+            }
+        }
+    }
+
     private var coverLayers: [(sheet: Sheet?, share: CheinCopy?)] {
         var layers: [(sheet: Sheet?, share: CheinCopy?)] = []
         if share == nil, let sheetBehind, sheet != nil { layers.append((sheetBehind, nil)) }
@@ -6334,6 +6355,42 @@ struct L18PushCover<Content: View>: View {
 }
 
 /// Native sheets (D, or C for `kind`), each presented from inside the one below.
+/// Hosts the page's menus, dialogs, toast and pickers on one layer: active only on the top one, so nothing is
+/// presented from a view that already presents a sheet.
+struct L18TopLayer<Popups: View, Toast: View>: ViewModifier {
+    var active: Bool
+    var toastToken: Int
+    @Binding var mediaPicking: Bool
+    @Binding var mediaItem: PhotosPickerItem?
+    @Binding var stopPicking: Bool
+    @Binding var stopPickItem: PhotosPickerItem?
+    @Binding var storyPicking: Bool
+    @Binding var storyPickItem: PhotosPickerItem?
+    @Binding var audioPicking: Bool
+    var audioTypes: [UTType]
+    var onAudio: (URL) -> Void
+    @ViewBuilder var popups: () -> Popups
+    @ViewBuilder var toast: () -> Toast
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if active { popups() }
+            }
+            .overlay(alignment: .bottom) {
+                if active { toast() }
+            }
+            .animation(CheinMotion.pop, value: toastToken)
+            .photosPicker(isPresented: active ? $mediaPicking : .constant(false), selection: $mediaItem, matching: .images)
+            .photosPicker(isPresented: active ? $stopPicking : .constant(false), selection: $stopPickItem, matching: .images)
+            .photosPicker(isPresented: active ? $storyPicking : .constant(false), selection: $storyPickItem, matching: .images)
+            .fileImporter(isPresented: active ? $audioPicking : .constant(false), allowedContentTypes: audioTypes) { result in
+                guard case .success(let url) = result else { return }
+                onAudio(url)
+            }
+    }
+}
+
 struct L18MotionSheet<Layer, Front: View>: View {
     let layers: [Layer]
     var depth = 0
