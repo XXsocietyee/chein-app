@@ -44,8 +44,15 @@ public struct QZStoryLayout: Equatable, Sendable {
     static let neverFirst = Set("，。、；：！？）」』》】…—·,.;:!?)%”’"), neverLast = Set("（「『《【(“‘")
 
     /// `measure`：一个字在某个字号下多宽（印刷体）。
-    public init(context: QZContext, measure: @escaping Measure) { width = context.width; top = context.top; bottom = context.bottom; self.measure = measure }
+    /// `question`：题面由外壳画在上面时（这一段自己没有小标题），正文往下让到网页的位置。
+    public init(context: QZContext, question: QZQuestion? = nil, measure: @escaping Measure) { width = context.width; top = context.top + Self.drop(question); bottom = context.bottom; self.measure = measure }
     public static func == (a: Self, b: Self) -> Bool { a.width == b.width && a.top == b.top && a.bottom == b.bottom }
+
+    /// 网页的小标题是 20 × 1.5 的一行，再空 6（kind.js:104 的 make、:108 的 lay），正文从 36 点起；外壳的题面一行是 20 × 1.62，进成 33 点。差的 3 点补在这里。
+    static func drop(_ question: QZQuestion?) -> Double {
+        guard let q = question, case let .story(step) = q.body, step.title.allSatisfy(\.isWhitespace), !q.title.allSatisfy(\.isWhitespace) else { return 0 }
+        return 3
+    }
 
     public static func sizes(_ k: Double) -> Sizes { let q = min(1, k); return Sizes(option: (20.5 * k * 2).rounded() / 2, body: max(k < 0.74 ? 11 : 13.5, (16 * q * 2).rounded() / 2), title: (20 * q * 2).rounded() / 2, gap: 24 * q, scale: k) }
     public func option(_ t: String, _ i: Int, _ z: Sizes) -> QZStoryRun { run(.option(i), t, z.option, 1.42, even: true) }
@@ -56,7 +63,7 @@ public struct QZStoryLayout: Equatable, Sendable {
     public func fit(_ step: QZStoryStep, previous: String?, atMost: Double = 1.36) -> Sizes {
         var k = atMost
         while k > 0.5 {
-            let z = Self.sizes(k), g = max(12, z.gap - 6), all = (title(step.title, z).map { $0.height + 6 } ?? 0) + (body(step.text, z)?.height ?? 0) + step.options.enumerated().reduce(0) { $0 + option($1.element.text, $1.offset, z).height + g } + (previous.map { option($0, 0, z).height + 26 } ?? 0)
+            let z = Self.sizes(k), g = max(k < 0.74 ? 12 : 18, z.gap - 6), all = (title(step.title, z).map { $0.height + 6 } ?? 0) + (body(step.text, z)?.height ?? 0) + step.options.enumerated().reduce(0) { $0 + option($1.element.text, $1.offset, z).height + g } + (previous.map { option($0, 0, z).height + 26 } ?? 0)
             if all <= bottom - top { return z }
             k -= 0.04
         }
@@ -102,13 +109,16 @@ public struct QZStoryLayout: Equatable, Sendable {
             return out
         }
         var starts = Set<Int>(); text.enumerateSubstrings(in: text.startIndex..., options: [.byWords, .localized]) { _, r, _, _ in starts.insert(text.distance(from: text.startIndex, to: r.lowerBound)) }
+        // 网页的分词把标点也各算一段，系统的不算：标点自己和标点后面都补上
+        func isWord(_ q: Character) -> Bool { q.isLetter || q.isNumber || q == "_" }
+        if !starts.isEmpty { for i in 0..<n where !isWord(c[i]) || (i > 0 && !isWord(c[i - 1])) { starts.insert(i) } }
         var best = [0.0], from = [0]
         for i in 1...max(1, n) {
             var low = 1e9, at = i - 1, j = i - 1
             while j >= 0 {
                 let wide = sum[i] - sum[j]; if wide > inner + 0.5, i - j > 1 { break }
                 let r = (inner - wide) / inner; var cost = best[j] + 1.1 + r * r * (i == n ? 0.35 : 0.9)
-                if i < n { if !starts.isEmpty, !starts.contains(i), !"，。：；！？—、".contains(c[i - 1]) { cost += 0.55 }; if "，。：；！？—、".contains(c[i - 1]) { cost -= 0.95 } }
+                if i < n { if !starts.isEmpty, !starts.contains(i) { cost += 0.55 }; if "，。：；！？—、".contains(c[i - 1]) { cost -= 0.95 } }
                 if !ok(i) { cost += 6 }; if cost < low { low = cost; at = j }
                 j -= 1
             }
