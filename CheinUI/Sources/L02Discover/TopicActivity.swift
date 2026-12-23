@@ -531,6 +531,12 @@ struct L02ActivityList: View {
         .l02PaperScreen()
         .onAppear { if (state == "signed-out" || state == "denied") && L02Live.data == nil { tab = 3 } }
         .task { await loadLive() }
+        // Back from 登录 (or after logging out elsewhere): `.task` does not run again, so read the list again
+        // when the page shows and the sign-in state is no longer the one the list was read with.
+        .onAppear {
+            guard let data = L02Live.data, liveEvents != nil, data.l02SignedIn != liveSignedIn else { return }
+            Task { @MainActor in await loadLive() }
+        }
         .refreshable { await refreshLive() }
         .onChange(of: state) { _, next in
             tab = (next == "signed-out" || next == "denied") ? 3 : 0

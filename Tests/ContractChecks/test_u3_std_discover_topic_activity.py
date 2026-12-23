@@ -55,5 +55,14 @@ class TopicListFailureTests(unittest.TestCase):
         self.assertIn('return "offline"', adapter)
 
 
+class ActivityListSignInTests(unittest.TestCase):
+    def test_reloads_when_it_appears_with_another_sign_in_state(self):
+        body = activity_list()
+        self.assertIn('guard let data = L02Live.data, liveEvents != nil, data.l02SignedIn != liveSignedIn else { return }', body)
+        guard = between(body, 'data.l02SignedIn != liveSignedIn else { return }', '}')
+        self.assertIn('await loadLive()', guard)
+        self.assertIn('var l02SignedIn: Bool { get }', read('CheinUI/Sources/L02Discover/L02DiscoverData.swift'))
+
+
 if __name__ == '__main__':
     unittest.main()
