@@ -23,6 +23,12 @@ public struct QZSpellView: View {
         return QZSpellPet.petSpot(layout, width: context.width, height: height)
     }
 
+    /// 收尾时成品的上沿停在哪（外壳坐标），外壳从这里接过去。
+    public nonisolated static func keepsakeTop(question: QZQuestion, context: QZContext) -> Double? {
+        guard let desk = QZSpellDesk(question: question, context: context) else { return nil }
+        return desk.layout.canvas.y + desk.crop.y
+    }
+
     public var body: some View {
         ZStack(alignment: .topLeading) {
             if let layout = model.layout {
