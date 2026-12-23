@@ -33,9 +33,9 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
 
     private var session: SRPetModeDeed, talk = SRPetModeTalk(), work: Task<Void, Never>?
 
-    /// deeds：服务器记着的、已经和它一起做成的站。
+    /// tone 是故事页那块地，只拿来认主题和配色；这一面走的是主题自己的路。deeds：服务器记着的、已经和它一起做成的站。
     init(stop: SRPetModeStop, pet: DGPet, tone: SRGroundTone, palette: DGPalette? = nil, level: Int = 0, deeds: [Int] = [], isStowed: Bool = false) {
-        self.stop = stop; self.pet = pet; look = tone.look; self.tone = tone; colors = SRPetModeColors(tone); self.level = level
+        self.stop = stop; self.pet = pet; look = tone.look; self.tone = .road(tone.look); colors = SRPetModeColors(self.tone); self.level = level
         // 二十面骰的颜色要知道是哪一格配色；没说就照脚下那块地认。
         self.palette = palette ?? DGPalette.allCases.first { SRGroundTone.make(look: tone.look, palette: $0).ground == tone.ground } ?? .standard
         let done = deeds.contains(stop.number)
@@ -170,7 +170,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         self.stage = stage; look = stage.look; level = stage.level; machine = stage.machine; stop = stage.stop
         skin = .make(look: stage.look, palette: stage.palette); rig = stage.stop.thing.map { SRPetPlayRig($0) }
         let body = SRPetController(pet: stage.pet, camera: DGCamera(width: 393, height: 852))
-        body.wet = stage.tone.wet; body.dust = stage.colors.ground.mixed(.white, 0.4).hex
+        body.wet = stage.tone.wet; body.dust = SRGroundRoad.of(stage.look).near
         art = SRPetArtStore(look: stage.look)
         pet = body; hands = SRPetTouchStage(controller: body, home: body.spot, look: stage.look)
         world = SRPetModeWorld(light: SRGroundLight(die: nil, pet: body.spot, air: true))
