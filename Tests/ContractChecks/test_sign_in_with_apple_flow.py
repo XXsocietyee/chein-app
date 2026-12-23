@@ -24,6 +24,7 @@ class SignInWithAppleFlowContract(unittest.TestCase):
         # Components r1 (C7, 4882db52f): plus push (aps-environment) for Live Activity push tokens.
         # 1.0 review notes: no in-app payment, so the Apple Pay merchant entitlement is absent.
         self.assertEqual(plist, {"aps-environment": "development", "com.apple.developer.applesignin": ["Default"],
+                                 "com.apple.developer.declared-age-range": True,
                                  "com.apple.security.application-groups": ["group.com.chengyinhub.chengyinApp"]})
         flow = read("Core/SignInWithAppleFlow.swift")
         self.assertIn('static let key = "com.apple.developer.applesignin"', flow)

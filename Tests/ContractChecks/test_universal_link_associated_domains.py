@@ -17,6 +17,7 @@ class UniversalLinkAssociatedDomains(unittest.TestCase):
         # Components r1 (C7, 4882db52f): plus push (aps-environment) for Live Activity push tokens.
         # 1.0 review notes: no in-app payment, so the Apple Pay merchant entitlement is absent.
         self.assertEqual(plist, {"aps-environment": "development", "com.apple.developer.applesignin": ["Default"],
+                                 "com.apple.developer.declared-age-range": True,
                                  "com.apple.security.application-groups": ["group.com.chengyinhub.chengyinApp"]})
         self.assertNotIn("associated-domains", (ROOT / "Config/Questify.entitlements").read_text())
         # P1-1 (audit 11-28): applinks live only in the opt-in file, picked by QUESTIFY_ASSOCIATED_DOMAINS (default NO).

@@ -206,17 +206,18 @@ def check_apple_entitlement(failures):
     base = {
         "aps-environment": "development",  # the App Store profile sets production at signing
         "com.apple.developer.applesignin": ["Default"],
+        "com.apple.developer.declared-age-range": True,
         **group,
     }
     expected = {"NO": base, "YES": {**base, "com.apple.developer.associated-domains": ["applinks:www.chengyinhub.com"]}}
     for key, relative in files.items():
         if plistlib.loads((ROOT / relative).read_bytes()) != expected[key]:
-            failures.append(relative + " is not push + Sign in with Apple + App Group" + (" + applinks" if key == "YES" else ""))
+            failures.append(relative + " is not push + Sign in with Apple + Declared Age Range + App Group" + (" + applinks" if key == "YES" else ""))
             return
     if plistlib.loads((ROOT / "Config/QuestifyLiveActivity.entitlements").read_bytes()) != group:
         failures.append("widget entitlement file is not the App Group only")
         return
-    print("Push, Sign in with Apple and widget App Group entitlements: kept. Apple Pay is not requested. No other entitlement added.")
+    print("Push, Sign in with Apple, Declared Age Range and widget App Group entitlements: kept. Apple Pay is not requested. No other entitlement added.")
 
 
 def xcconfig_version_assignments(text):

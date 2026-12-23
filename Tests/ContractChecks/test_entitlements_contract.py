@@ -14,6 +14,7 @@ class EntitlementsContract(unittest.TestCase):
         # 1.0 review notes: no in-app payment, so the Apple Pay merchant entitlement is not requested.
         # Components r1 (C7): plus push for Live Activity tokens.
         self.assertEqual(plist, {'aps-environment': 'development', 'com.apple.developer.applesignin': ['Default'],
+                                 'com.apple.developer.declared-age-range': True,
                                  **self.GROUP})
 
     def test_widget_extension_has_only_the_app_group(self):
