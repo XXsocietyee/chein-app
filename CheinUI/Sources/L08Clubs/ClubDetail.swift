@@ -215,6 +215,14 @@ struct ClubDetailPage: View {
     private var logoPath: String { club.logo.isEmpty ? "clubs-a/d_logo.png" : club.logo }
 
     private func profile(_ name: CheinCopy) {
+        // Live: friend-profile by name finds nobody (没有找到这位玩家); open the member's own page when the roster has them.
+        if live != nil {
+            if let person = peopleRows.first(where: { (row: L08Person) -> Bool in row.name.zh == name.zh && Int(row.id).map({ $0 > 0 }) == true }) {
+                pushToken += 1
+                pushed = L08DtPush(page: "member-profile", state: "normal", params: ["id": person.id], token: pushToken)
+            }
+            return
+        }
         go("friend-profile", params: ["name": name.zh])
     }
 
@@ -301,6 +309,8 @@ struct ClubDetailPage: View {
     private let club: L08Club
     /// Live mode (`L08ClubsData` registered): real members / events and writes through the provider. Nil = fixtures.
     private let live: L08DetailLive?
+    /// Live `error`: reads the club again (加载失败 + 重试). Nil in the review host, which keeps its 返回.
+    private var onRetry: (() -> Void)?
     private var liveData: L08ClubsData? { live == nil ? nil : CheinData.resolve(L08ClubsData.self) }
     @ObservedObject private var blocked = CheinBlocked.shared
 
@@ -318,7 +328,8 @@ struct ClubDetailPage: View {
         _sortIndex = State(initialValue: 0)
     }
 
-    init(state: String, clubID: String? = nil) {
+    init(state: String, clubID: String? = nil, onRetry: (() -> Void)? = nil) {
+        self.onRetry = onRetry
         let selected = L08Data.club(id: clubID, state: state)
         self.state = selected == nil ? "gone" : state
         club = selected ?? L08Data.bund  // The terminal "gone" screen never displays club data.
@@ -360,13 +371,22 @@ struct ClubDetailPage: View {
             case "loading":
                 loading
             case "error":
-                L08DtStateBox(
-                    symbol: "exclamationmark.triangle.fill",
-                    title: CheinCopy(zh: "俱乐部没能打开", en: "Couldn't open the club"),
-                    detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
-                    primary: L08Strings.back,
-                    onPrimary: { session.back() }
-                )
+                if let onRetry {
+                    L08DtStateBox(
+                        symbol: "exclamationmark.triangle.fill",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        primary: L08Strings.retry,
+                        onPrimary: onRetry
+                    )
+                } else {
+                    L08DtStateBox(
+                        symbol: "exclamationmark.triangle.fill",
+                        title: CheinCopy(zh: "俱乐部没能打开", en: "Couldn't open the club"),
+                        detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                        primary: L08Strings.back,
+                        onPrimary: { session.back() }
+                    )
+                }
             case "signed-out":
                 signInCard
             case "gone":
@@ -704,7 +724,8 @@ struct ClubDetailPage: View {
             if state == "admin-removed" && !removedAcked {
                 adminRemovedNotice
             }
-            if state == "rejected" {
+            // The reason is the prototype's sample; a live rejection carries none here.
+            if state == "rejected" && live == nil {
                 L08Text(
                     copy: CheinCopy(
                         zh: "申请未通过：本月名额已满，下月初再来吧",
@@ -801,8 +822,8 @@ struct ClubDetailPage: View {
                         symbol: "calendar",
                         title: CheinCopy(zh: "下一场聚会 · \(event.name.zh)", en: "Next meetup · \(event.name.en)"),
                         subtitle: CheinCopy(
-                            zh: "\(event.whenLabel.zh) · \(event.address.zh) · 签到、找队友",
-                            en: "\(event.whenLabel.en) · \(event.address.en) · check in, find teammates"
+                            zh: "\(event.whenLabel.zh) · \(event.address.zh)",
+                            en: "\(event.whenLabel.en) · \(event.address.en)"
                         )
                     ) {
                         go("topic-detail", state: "club-session", params: ["id": event.id, "via": "session", "clubId": club.id])
@@ -812,17 +833,20 @@ struct ClubDetailPage: View {
                 hubRow(
                     symbol: "calendar",
                     title: CheinCopy(zh: "俱乐部日历", en: "Club calendar"),
-                    subtitle: CheinCopy(zh: "订阅到 iOS 日历", en: "Subscribe in iOS Calendar")
+                    subtitle: CheinCopy(zh: "添加到 iOS 日历", en: "Add to iOS Calendar")
                 ) {
                     go("club-calendar", params: clubParams)
                 }
-                hubDivider
-                hubRow(
-                    symbol: "square.and.arrow.up",
-                    title: CheinCopy(zh: "分享出去的邀请页", en: "Shared invite page"),
-                    subtitle: CheinCopy(zh: "朋友点链接看到的一屏邀请", en: "What a friend sees when opening the link")
-                ) {
-                    inviteShown = true
+                // Only with a next meetup: without one the card could only say 活动不存在 (E).
+                if let event = nextMeetup {
+                    hubDivider
+                    hubRow(
+                        symbol: "square.and.arrow.up",
+                        title: CheinCopy(zh: "活动邀请页", en: "Event invite"),
+                        subtitle: event.name
+                    ) {
+                        inviteShown = true
+                    }
                 }
             }
             .padding(.horizontal, CheinSpace.side)
@@ -960,10 +984,10 @@ struct ClubDetailPage: View {
 
     @ViewBuilder private var postsPane: some View {
         if postsRetrying {
-            if role.canPost { composerRow }
+            if composerShown { composerRow }
             postSkeleton
         } else if postsFailed {
-            if role.canPost { composerRow }
+            if composerShown { composerRow }
             L08DtStateBox(
                 symbol: "exclamationmark.triangle.fill",
                 title: CheinCopy(zh: "帖文加载失败", en: "Couldn't load post"),
@@ -974,7 +998,7 @@ struct ClubDetailPage: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(CheinPaper.ground)
         } else if state == "posts-empty" || state == "manage-empty" || club.id == L08Data.taste.id || (live != nil && posts.isEmpty) {
-            if role.canPost { composerRow }
+            if composerShown { composerRow }
             L08DtStateBox(
                 symbol: "bubble.left.fill",
                 title: CheinCopy(zh: "暂无帖文", en: "No posts yet"),
@@ -986,7 +1010,7 @@ struct ClubDetailPage: View {
             if let notice = posts.first(where: { $0.notice }), !noticeHidden {
                 noticeRow(notice)
             }
-            if role.canPost { composerRow }
+            if composerShown { composerRow }
             ForEach(Array(posts.filter { !blocked.contains($0.authorID) }.enumerated()), id: \.element.id) { index, post in
                 postCard(post, index: index)
                     .id(post.id)
@@ -1057,6 +1081,9 @@ struct ClubDetailPage: View {
             }
         }
     }
+
+    /// Live: the post composer has no club-post write (it ignores `clubId`), so a post would not reach this club (E).
+    private var composerShown: Bool { role.canPost && live == nil }
 
     private var composerRow: some View {
         Button {
@@ -1418,7 +1445,16 @@ struct ClubDetailPage: View {
             .listRowBackground(CheinPaper.ground)
             .listRowSeparator(.hidden)
         }
-        if eventsHidden || club.topics == 0 {
+        if let live, live.eventsFailed {
+            L08DtStateBox(
+                symbol: "exclamationmark.triangle.fill",
+                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                primary: L08Strings.retry,
+                onPrimary: live.reload
+            )
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(CheinPaper.ground)
+        } else if eventsHidden || club.topics == 0 {
             L08DtStateBox(
                 symbol: "calendar",
                 title: CheinCopy(zh: "暂时俱乐部还没有活动", en: "This club has no events yet"),
@@ -1664,7 +1700,8 @@ struct ClubDetailPage: View {
                             }
                             .buttonStyle(L08PressStyle())
                             .foregroundStyle(CheinPaper.ink)
-                            .accessibilityLabel(Text(CheinCopy(zh: "打开成员主页", en: "Open member profile").text(lang)))
+                            .accessibilityLabel(Text(person.name.text(lang)))
+                            .accessibilityHint(Text(CheinCopy(zh: "打开成员主页", en: "Open member profile").text(lang)))
                         }
                         Button { go("club-members", state: role.manage ? "manage" : "normal", params: ["id": club.id]) } label: {
                             VStack(spacing: 4) {
@@ -1785,7 +1822,14 @@ struct ClubDetailPage: View {
                 L08Group {
                     CheinRow(CheinCopy(zh: "封禁申诉", en: "Ban appeal").text(lang)) { go("appeal", params: ["kind": "club"]) }
                     if !role.owner {
-                        Button { go("report", params: ["kind": "club", "id": club.id]) } label: {
+                        Button {
+                            // Live: the report page needs a target it can confirm; the club page sends its own report.
+                            if let live {
+                                askReport(title: CheinCopy(zh: "举报俱乐部", en: "Report club"), target: Int(live.clubID).map { CheinReportTarget.club(id: $0) })
+                            } else {
+                                go("report", params: ["kind": "club", "id": club.id])
+                            }
+                        } label: {
                             HStack {
                                 L08Text(copy: CheinCopy(zh: "举报俱乐部", en: "Report club"), style: .body, color: CheinColor.destructive)
                                 Spacer(minLength: CheinRadius.xs)
@@ -3332,9 +3376,11 @@ struct ClubDetailPage: View {
                     .buttonStyle(L08PressStyle())
                 }
                 #endif
-                posterAction("pencil", CheinCopy(zh: "发到帖文", en: "Post to Posts"), busy: false) {
-                    sheet = nil
-                    go("post-compose", params: ["poster": club.name.zh])
+                if live == nil {
+                    posterAction("pencil", CheinCopy(zh: "发到帖文", en: "Post to Posts"), busy: false) {
+                        sheet = nil
+                        go("post-compose", params: ["poster": club.name.zh])
+                    }
                 }
             }
         }
@@ -3481,24 +3527,27 @@ struct ClubDetailPage: View {
                     .padding(.horizontal, CheinSpace.side)
             }
             .buttonStyle(L08PressStyle())
-            Button {
-                popSheet()
-                session.say(CheinCopy(zh: "未识别到二维码", en: "No QR code detected"))
-            } label: {
-                L08Text(copy: CheinCopy(zh: "识别图中二维码", en: "Scan QR code in image"), style: .body, weight: .semibold)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
+            // Live: nothing scans the picture, and the report page has no photo target: samples only (E).
+            if live == nil {
+                Button {
+                    popSheet()
+                    session.say(CheinCopy(zh: "未识别到二维码", en: "No QR code detected"))
+                } label: {
+                    L08Text(copy: CheinCopy(zh: "识别图中二维码", en: "Scan QR code in image"), style: .body, weight: .semibold)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+                .buttonStyle(L08PressStyle())
+                Button {
+                    sheet = nil
+                    go("report", params: ["kind": "photo"])
+                } label: {
+                    L08Text(copy: CheinCopy(zh: "举报", en: "Report"), style: .body, weight: .semibold, color: CheinColor.destructive)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                        .padding(.horizontal, CheinSpace.side)
+                }
+                .buttonStyle(L08PressStyle())
             }
-            .buttonStyle(L08PressStyle())
-            Button {
-                sheet = nil
-                go("report", params: ["kind": "photo"])
-            } label: {
-                L08Text(copy: CheinCopy(zh: "举报", en: "Report"), style: .body, weight: .semibold, color: CheinColor.destructive)
-                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                    .padding(.horizontal, CheinSpace.side)
-            }
-            .buttonStyle(L08PressStyle())
         }
     }
 
@@ -3617,7 +3666,8 @@ struct ClubDetailPage: View {
                     if live == nil {
                         go("report", params: ["kind": "activity", "id": id])
                     } else {
-                        askReport(title: CheinCopy(zh: "举报活动", en: "Report event"), target: Int(id).map { CheinReportTarget.activity(id: $0) })
+                        // A live 活动 row is a club theme (QA-372): `api/topic/report`.
+                        askReport(title: CheinCopy(zh: "举报活动", en: "Report event"), target: Int(id).map { CheinReportTarget.topic(id: $0) })
                     }
                 }
             ],

@@ -131,6 +131,10 @@ struct L08DetailLive {
     /// Club-loop facts for this club (RSVP per event, calendar subscription), read only while their server switches
     /// are on. Nothing on the page renders them yet: the 新增 · Bet 3 blocks wait for the owner's HTML review.
     var loop: L08ClubLoopFacts = .off
+    /// The club's events read failed: 活动 shows 加载失败 + 重试, not the empty state.
+    var eventsFailed = false
+    /// Reads the whole club again (the 活动 tab's 重试).
+    var reload: (() -> Void)?
 }
 
 /// What the club-loop switches let `club-detail` know about this club. `.off` when no provider is registered or
@@ -174,6 +178,7 @@ struct L08LiveClubDetail: View {
     @State private var postsFailed = false
     @State private var live: L08DetailLive?
     @State private var revision = 0
+    @State private var attempt = 0
 
     var body: some View {
         Group {
@@ -187,17 +192,17 @@ struct L08LiveClubDetail: View {
                 )
                 .id("\(club.id)-\(revision)")
             } else {
-                ClubDetailPage(state: phase == "ready" ? "error" : phase, clubID: nil)
+                ClubDetailPage(state: phase == "ready" ? "error" : phase, clubID: nil, onRetry: { attempt += 1 })
             }
         }
-        .task(id: clubID) { await load() }
+        .task(id: "\(clubID ?? "")#\(attempt)") { await load() }
     }
 
     /// The viewer's role state; an owner whose club has nothing yet (no events, no posts, only the owner) gets the
     /// prototype's first-use 管理 tab (`manage-empty`) instead of an empty dashboard.
     private func liveState(_ club: L08LiveClub, live: L08DetailLive) -> String {
         let role: String = L08LiveMap.roleState(club)
-        if role == "owner" && live.events.isEmpty && posts.isEmpty && !postsFailed && club.members <= 1 {
+        if role == "owner" && live.events.isEmpty && !live.eventsFailed && posts.isEmpty && !postsFailed && club.members <= 1 {
             return "manage-empty"
         }
         return role
@@ -239,7 +244,10 @@ struct L08LiveClubDetail: View {
                 events = rows.map { (row: L08LiveEvent) -> L08Event in L08LiveMap.event(row) }
             }
             club = value
-            live = L08DetailLive(clubID: value.id, people: people, events: events)
+            var next = L08DetailLive(clubID: value.id, people: people, events: events)
+            if case .failed = eventLoad { next.eventsFailed = true }
+            next.reload = { attempt += 1 }
+            live = next
             revision += 1
             phase = "ready"
             // Club-loop facts are not shown yet; read them after the page is ready so they never delay it.
