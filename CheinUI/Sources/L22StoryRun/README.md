@@ -24,7 +24,8 @@
 - `RunStore`：一局的状态，界面只读它。`await store.send(act)` 发一件事：连点只发一次，还没轮到的不发；断网后先 `reload()` 再决定。答完题、到站以后也 `reload()`。
 - `RunRules`：分点上下限、建议分法、加成清单、幸运面，只拿来显示；输赢看服务器的 `DieResult`。
 - `LocalRunServer(dice: [14, 12, 16])`（`SRSamples`）：假服务器，指定点数，从开局走到结局；`fail(.dropped/.lost/.conflict)` 模拟断网、回应丢了、同时改。
-- `Samples.run("路上险胜")`（`SRSamples`）：合同里 21 个状态的完整回应，预览和测试都用它。
+- `PetAct.frame(at:)`、`PetSheet`、`Pet.current(run:picked:)`：该画第几格、图在哪、这一局是谁。界面用 `Core/PetSheets/` 的 `PetSheetStore`（下载、解码、限内存）和 `PetFrame`（画一格）。
+- `Samples.run("路上险胜")`（`SRSamples`）：合同里每个状态的完整回应，预览和测试都用它。
 
 ## 怎么测
 ```sh

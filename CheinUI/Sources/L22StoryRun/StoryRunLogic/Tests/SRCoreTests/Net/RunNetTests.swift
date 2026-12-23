@@ -11,6 +11,8 @@ final class RunRequestTests: XCTestCase {
             (.roll(.mid), "roll", ["at": "mid"]), (.reroll(.end), "reroll", ["at": "end"]), (.accept(.mid), "accept", ["at": "mid"]),
             (.heal(what: "all", seq: 2), "heal", ["what": "all", "seq": "2"]), (.deed(stop: 5), "deed", ["stop": "5"]),
             (.side(seq: 1, payload: .object(["path": .array([.string("a/b"), .number(2)])])), "side", ["seq": "1", "payload": #"{"path":["a/b",2]}"#]),
+            (.check(stop: 5, seq: 1, payload: .object(["pair": .array([.string("a"), .string("1")])])), "check", ["stop": "5", "seq": "1", "payload": #"{"pair":["a","1"]}"#]),
+            (.hint(stop: 2, seq: 0), "hint", ["stop": "2", "seq": "0"]), (.item(stop: 3, .take), "item", ["stop": "3", "do": "take"]),
         ]
         for (act, name, extra) in want {
             XCTAssertEqual(RunRequest.send(act, scope), RunRequest(method: .post, path: "/api/play/check/run/" + name, form: common.merging(extra) { $1 }))
@@ -52,7 +54,7 @@ final class RunRequestTests: XCTestCase {
 final class SampleRoundTripTests: XCTestCase {
     func testNothingIsLostOrInvented() throws {
         let raw = try JSONDecoder().decode([String: JSONValue].self, from: Samples.raw)
-        XCTAssertEqual(raw.count, 21)
+        XCTAssertEqual(raw.count, Samples.all.count)
         for (name, value) in raw where name != "没开掷骰" {
             var want = value.object; want["enabled"] = nil
             XCTAssertEqual(Samples.run(name).json.droppingNulls, JSONValue.object(want).droppingNulls, name)

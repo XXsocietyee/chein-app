@@ -38,6 +38,9 @@ extension RunRequest {
         case .heal(let what, let seq): make(.post, "heal", ["what": what, "seq": "\(seq)"], scope)
         case .deed(let stop): make(.post, "deed", ["stop": "\(stop)"], scope)
         case .side(let seq, let payload): make(.post, "side", ["seq": "\(seq)", "payload": payload.text], scope)
+        case .check(let stop, let seq, let payload): make(.post, "check", ["stop": "\(stop)", "seq": "\(seq)", "payload": payload.text], scope)
+        case .hint(let stop, let seq): make(.post, "hint", ["stop": "\(stop)", "seq": "\(seq)"], scope)
+        case .item(let stop, let what): make(.post, "item", ["stop": "\(stop)", "do": what.rawValue], scope)
         }
     }
 
