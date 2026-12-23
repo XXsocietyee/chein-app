@@ -1092,12 +1092,12 @@ public enum PlayQuestionKit {
         return (name, part)
     }
 
-    static func segment(_ name: String, _ state: PlayAdvancedState) -> PlayWireValue {
+    public static func segment(_ name: String, _ state: PlayAdvancedState) -> PlayWireValue {
         if let kind = PlayKitScreenKind(rawValue: name) { return ChapterInlineKitSelection.segment(kind, in: state) }
         return state.playKit[name]
     }
 
-    static func complete(_ name: String, _ state: PlayAdvancedState) -> Bool {
+    public static func complete(_ name: String, _ state: PlayAdvancedState) -> Bool {
         if name == "hangman" { return state.playKit[name]["solved"].bool == true }
         return PlayKitScreenKind(rawValue: name).map { ChapterInlineKitSelection.complete($0, in: state) } ?? false
     }
