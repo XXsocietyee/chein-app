@@ -87,7 +87,7 @@ public struct StoryRunView: View {
             // 开局和故事里的掷骰是同一个位置：开局按返回时故事在底下换上来，这一场接着演完
             if let spot = rolling { duel(spot).id(spot) }
             // 掷骰那一场自己画输赢和加减
-            if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink)).ignoresSafeArea() }
+            if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink), hasStrip: isAsking).ignoresSafeArea() }
         }
         .background { GeometryReader { g in Color.clear.onAppear { screen = g.size }.onChange(of: g.size) { _, new in screen = new } }.ignoresSafeArea() }
         .environment(\.storySkin, StorySkin(look, palette))
@@ -102,6 +102,7 @@ public struct StoryRunView: View {
         .onDisappear { feel.stop(); buddy?.stage.shutdown() }
     }
 
+    private var isAsking: Bool { switch host.cover { case .stop, .side: true; default: false } }
     private var rolling: RollSpot? { if case .roll(let spot) = host.cover { spot } else { host.stage == .opening ? .start : nil } }
     private var isRolling: Bool { rolling != nil }
 
