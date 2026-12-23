@@ -10,7 +10,6 @@ const src = k => path.join(logic, SRC[k]), print = k => { const s = read(src(k))
 
 // ---- 每种毛病改哪、怎么改
 const FIX = {
-  'dot 字小': ['dot', 't.size * k, 9.5', '网页的下限就是 9.5（7-dot.js），六个圆、四十二字才到；App 已经不越过它。要更大只能限字数'],
   'match 字小': ['match', 'pick.0 > 8', '只在 SE 上，八条 26 字：10 号字一个不切。能接受就记着，不接受就把右边的条做成可以往上推着看'],
   'sorting 字小': ['sorting', 'size <= 8 { break }', '只在 SE 上，四类八句三十八字。类名已经缩到 12 了，再大就要允许这一题上下推着看'],
   'sorting 点按': [path.join(logic, 'Sorting/SortingBoard.swift'), 'let reach = max(8', '句子挨得近，两句之间对半分，实得就是一句加一个空。划线不受影响，只是点一句翻面难点。要够就得允许上下推着看'],
