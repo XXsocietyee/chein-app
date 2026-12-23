@@ -3283,7 +3283,6 @@ struct TopicEditorScreen: View {
         }
     }
 
-    /// The picked photo goes into the flow at once, then uploads (`l18UploadImage(.storyPicture)`).
     /// Live stop photo: one real picture (stored or uploaded), never a sample. Same tiles as the prototype row.
     @ViewBuilder
     private func liveStopPhoto(_ node: Stop) -> some View {
@@ -3291,8 +3290,6 @@ struct TopicEditorScreen: View {
             if let url = node.photoURL {
                 ZStack(alignment: .topTrailing) {
                     L18LivePicture(path: url)
-                        .resizable()
-                        .scaledToFill()
                         .frame(width: 72, height: 72)
                         .background(CheinColor.secondaryFill)
                         .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -3358,6 +3355,7 @@ struct TopicEditorScreen: View {
         }
     }
 
+    /// The picked photo goes into the flow at once, then uploads (`l18UploadImage(.storyPicture)`).
     private func addStoryPicture(_ item: PhotosPickerItem) async {
         let raw: Data? = try? await item.loadTransferable(type: Data.self)
         let replace: String? = storyReplaceID
