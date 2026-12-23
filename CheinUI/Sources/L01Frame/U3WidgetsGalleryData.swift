@@ -374,11 +374,17 @@ enum U3WidgetFace {
 enum U3WidgetsGallerySource {
     /// The page's values: the live provider's, else (Debug previews only) the picture state's samples, else none.
     static func values(state: String, now: Date) -> U3WidgetValues {
-        if let live = CheinData.resolve(U3WidgetsGalleryData.self) {
+        values(live: CheinData.resolve(U3WidgetsGalleryData.self), samplesAllowed: CheinData.samplesAllowed,
+               state: state, now: now)
+    }
+
+    /// The same choice without the registry (tests).
+    static func values(live: U3WidgetsGalleryData?, samplesAllowed: Bool, state: String, now: Date) -> U3WidgetValues {
+        if let live {
             return live.u3WidgetValues(now: now) ?? .empty
         }
         #if DEBUG
-        if CheinData.samplesAllowed, state != "empty" { return U3WidgetsGallerySample.values(now: now) }
+        if samplesAllowed, state != "empty" { return U3WidgetsGallerySample.values(now: now) }
         #endif
         return .empty
     }
