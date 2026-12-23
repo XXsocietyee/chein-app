@@ -177,7 +177,7 @@ import XCTest
     }
 
     func testOtherOperationsKeepTheirLockAfterARefusal() async throws {
-        for operation in [ClubGovernanceMutation.cancelOccurrence, .ban] {
+        for operation in [ClubGovernanceMutation.cancelOccurrence, .transferOwner] {
             let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(operation)
             let coordinator = coordinator(access, url)
             access.writeFailure = .rejected(code: 400, message: nil)

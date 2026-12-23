@@ -154,6 +154,34 @@ import XCTest
         XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
     }
 
+    // MARK: ban
+
+    func testBanTwoBansOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.ban) }
+    func testBanRefusalCorrectedAndSent() async throws {
+        try await assertRefusalCorrectedAndSent(.ban, .conflict(message: "该成员已在有效封禁期内"))
+    }
+    func testBanUnclearIsReleasedByTheBanList() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.ban)
+        let identity = try XCTUnwrap(access.identity)
+        access.inner.readFailure = .unknown(message: nil)
+        let unread = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(unread, .unknown)
+        XCTAssertTrue(restarted.isLocked(command, identity: identity))
+        access.inner.readFailure = nil
+        // The fixture list holds an active ban for member 704: the ban arrived.
+        let settlement = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .applied)
+        XCTAssertFalse(restarted.isLocked(command, identity: identity))
+        XCTAssertEqual(access.sent.count, 1)
+    }
+    func testBanUnclearWithoutAnActiveBanIsReleasedToo() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.ban)
+        access.inner.overrideValue[.bans] = .array([])
+        let settlement = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .current(changed: false))
+        XCTAssertFalse(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+
     // MARK: saveCustomer
 
     func testCustomerTwoSavesOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.saveCustomer) }

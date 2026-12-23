@@ -77,6 +77,8 @@ public enum ClubGovernanceSettlement: Equatable {
         .issueGroupCode,
         // ClubServiceImpl.saveLeaderProfileWithinIdentityMutex overwrites the profile. No read shows an unclear one.
         .hostApply,
+        // ClubGovernanceServiceImpl.ban: one transaction; a second ban while one is active is refused with 409.
+        .ban,
     ]
     /// Writes whose server can answer 409 after it already acted: `sendNotification` creates the campaign before
     /// `dispatch` and its read-back can still answer 409. Such a 409 keeps the lock, so nobody is notified twice.
@@ -243,6 +245,13 @@ public enum ClubGovernanceSettlement: Equatable {
             guard let snapshot = try? await access.read(.notificationStatus, scope: command.scope, options: [:]),
                   snapshot.value["id"].int == command.scope.campaignID else { return .unknown }
             outcome = .current(changed: false)
+        case .ban:
+            // The ban list: an active ban for that member is applied. None: a late first request is refused with 409
+            // (该成员已在有效封禁期内) once another ban is active, so the member can't be banned twice.
+            guard let target = command.fields["targetMemberId"]?.int,
+                  let snapshot = try? await access.read(.bans, scope: command.scope, options: [:]),
+                  let rows = snapshot.value.array else { return .unknown }
+            outcome = rows.contains { $0["targetMemberId"].int == target && $0["status"].string == "ACTIVE" } ? .applied : .current(changed: false)
         default:
             return .unknown
         }
