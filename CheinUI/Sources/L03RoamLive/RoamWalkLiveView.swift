@@ -296,8 +296,8 @@ struct L03WalkLivePage: View {
                 .foregroundStyle(CheinColor.textPrimary)
             Text(label)
                 .font(.chein(.caption))
-                // Labels under the numbers on the glass card: white at 70 % (approved roam HTML, `.xcx-stats3 span`).
-                .foregroundStyle(CheinColor.textPrimary.opacity(0.7))
+                // Labels under the numbers on the glass card: full white, 70 % was too weak over the light map (review 12-22).
+                .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
