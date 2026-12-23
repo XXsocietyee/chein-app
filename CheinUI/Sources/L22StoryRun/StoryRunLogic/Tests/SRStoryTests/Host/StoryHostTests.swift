@@ -1,0 +1,161 @@
+import SRCore
+import SRSamples
+import XCTest
+@testable import SRStory
+
+final class StoryHostTests: XCTestCase {
+    /// 三章八站，做完的站画成做完。
+    private func chapters(_ run: RunState?) -> [StoryChapter] {
+        let now = run?.road.over == true ? 9 : run?.road.now ?? 1
+        let base = StorySample.chapters(pet: .peng, road: .hidden) { $0 < now ? .done(.none) : $0 == now ? .open : .locked("") }
+        return StoryWeave.chapters(base, run: run)
+    }
+    private func begin(_ host: inout StoryHost, _ local: LocalRun) {
+        host.loaded(.on(local.run)); XCTAssertEqual(host.stage, .front)
+        host.begin(.on(local.run), chapters: chapters(local.run), finished: false)
+    }
+    private func opened(_ dice: Int, _ stats: RunStats) throws -> LocalRun {
+        var local = LocalRun()
+        try local.step(.start(pet: .peng)) { dice }
+        try local.step(.points(stats)) { 0 }
+        return local
+    }
+
+    /// 从出发一直走到纪念卡，每一步都只靠服务器的状态。
+    func testWalksFromFrontToCard() throws {
+        for won in [true, false] {
+            var local = LocalRun(), host = StoryHost(), turned = 0
+            begin(&host, local); XCTAssertEqual(host.stage, .opening)
+            try local.step(.start(pet: .peng)) { won ? 14 : 3 }
+            var left = host; left.opened(local.run); XCTAssertEqual(left.stage, .front, "没分点就走，回出发页")
+            try local.step(.points(local.run.suggest!)) { 0 }
+            host.opened(local.run); XCTAssertEqual(host.stage, .gate)
+            host.gateOpened()
+            for stop in 1...8 {
+                let all = chapters(local.run)
+                while !all[host.chapter].blocks.contains(where: { $0.stop?.id == stop }) { XCTAssertTrue(host.next(local.run, chapters: all, finished: false)); turned += 1 }
+                host.openStop(stop); XCTAssertEqual(host.cover, .stop(stop))
+                try local.arrive(stop: stop, kind: "choice", clean: true)
+                host.closed(local.run)
+                while host.cover == .heal { try local.step(.heal(what: "all", seq: local.run.heals.sta)) { 0 }; host.closed(local.run) }
+                XCTAssertNil(host.cover)
+                guard stop == 3 else { continue }
+                host.openRoll(local.run); XCTAssertEqual(host.cover, .roll(.mid))
+                let low = 1 + local.run.stat!.luck
+                try local.step(.roll(.mid)) { won ? 19 : low }
+                if local.run.phase == .ask { try local.step(.accept(.mid)) { 0 } }
+                host.closed(local.run); XCTAssertNil(host.cover)
+                let blocks = chapters(local.run)[0].blocks
+                XCTAssertEqual(Array(blocks.map(\.id).suffix(2)), [StoryWeave.rollID, local.run.mid!.ok ? StoryWeave.sideID : StoryWeave.missID])
+                if local.run.mid!.ok { host.openSide(local.run); XCTAssertEqual(host.cover, .side); host.closed(local.run) }
+            }
+            XCTAssertEqual(turned, 2)
+            XCTAssertTrue(host.next(local.run, chapters: chapters(local.run), finished: false)); XCTAssertEqual(host.cover, .roll(.end))
+            host.closed(local.run); XCTAssertEqual(host.stage, .story, "没掷就关掉，还在故事里")
+            host.next(local.run, chapters: chapters(local.run), finished: false)
+            let low = 1 + local.run.stat!.luck
+            try local.step(.roll(.end)) { won ? 20 : low }
+            if local.run.phase == .ask { try local.step(.accept(.end)) { 0 } }
+            host.closed(local.run); XCTAssertEqual(host.stage, .ending)
+            let ending = StoryWeave.ending(StorySample.plainEnding(), run: local.run)
+            XCTAssertEqual(ending.perfect, local.run.end!.ok)
+            host.openCard(); XCTAssertEqual(host.stage, .card)
+        }
+    }
+
+    /// 每一种状态杀掉重进，都落在该在的地方，而且一定有路往下走。
+    func testReopensWhereItWasLeft() {
+        let expected: [String: (StoryHost.Stage, StoryHost.Cover?)] = [
+            "还没掷开局": (.opening, nil), "开局赢，等分点": (.opening, nil), "没心了": (.story, .heal), "没体力了": (.story, .heal),
+            "路上没过，问要不要重掷": (.story, .roll(.mid)), "走故事": (.story, nil), "圆满": (.ending, nil), "遗憾": (.ending, nil),
+        ]
+        for (name, want) in expected {
+            let run = Samples.run(name); var host = StoryHost()
+            host.loaded(.on(run)); host.begin(.on(run), chapters: chapters(run), finished: false)
+            XCTAssertEqual(host.stage, want.0, name); XCTAssertEqual(host.cover, want.1, name)
+        }
+    }
+
+    func testBallWaitsWhereTheAuthorSaysSo() {
+        var run = Samples.run("没心了"), host = StoryHost()
+        run.place.noBall = [run.road.now]
+        host.loaded(.on(run)); host.begin(.on(run), chapters: chapters(run), finished: false)
+        XCTAssertNil(host.cover)
+        run.road.now += 1; host.changed(run); XCTAssertEqual(host.cover, .heal)
+        host.openStop(4); XCTAssertEqual(host.cover, .heal, "一次只盖一层")
+        run.zero = []; host.changed(run); XCTAssertNil(host.cover)
+    }
+
+    /// 路上那颗没掷，走到头进不了结局，带回它那一章。
+    func testGoesBackForTheRollLeftBehind() throws {
+        var local = try opened(14, RunStats(hp: 4, sta: 6, luck: 4))
+        for stop in 1...8 { try local.arrive(stop: stop, kind: "story", clean: false); if !local.run.zero.isEmpty { try local.step(.heal(what: "all", seq: local.run.heals.sta)) { 0 } } }
+        XCTAssertEqual(local.run.rollable, .mid)
+        var host = StoryHost()
+        begin(&host, local); XCTAssertEqual(host.chapter, 2)
+        XCTAssertTrue(host.next(local.run, chapters: chapters(local.run), finished: false))
+        XCTAssertEqual(host.chapter, 0); XCTAssertEqual(host.stage, .story)
+    }
+
+    /// 没开掷骰：没有骰子那几步，照样走到结局。
+    func testWithoutDice() {
+        var host = StoryHost()
+        let fresh = StorySample.chapters()
+        host.loaded(.off); host.begin(.off, chapters: fresh, finished: false); XCTAssertEqual(host.stage, .gate)
+        host.gateOpened(); host.changed(nil)
+        host.next(nil, chapters: fresh, finished: false); host.next(nil, chapters: fresh, finished: false)
+        XCTAssertFalse(host.next(nil, chapters: fresh, finished: false)); XCTAssertEqual(host.stage, .story)
+        XCTAssertTrue(host.next(nil, chapters: fresh, finished: true)); XCTAssertEqual(host.stage, .ending)
+        XCTAssertEqual(StoryWeave.chapters(fresh, run: nil), fresh)
+        var again = StoryHost()
+        let half = StorySample.chapters(pet: .peng, road: .hidden) { $0 < 5 ? .done(.none) : $0 == 5 ? .open : .locked("") }
+        again.loaded(.off); again.begin(.off, chapters: half, finished: false)
+        XCTAssertEqual(again.stage, .story); XCTAssertEqual(again.chapter, 1)
+    }
+
+    func testOfflineStaysPut() {
+        var host = StoryHost()
+        host.loaded(nil); XCTAssertEqual(host.stage, .loading)
+        host.begin(nil, chapters: [], finished: false); XCTAssertEqual(host.stage, .loading)
+    }
+
+    // MARK: 骰子长在哪
+
+    func testRollGrowsWhereTheAuthorPutIt() {
+        var run = Samples.run("路上可以掷"); let base = StorySample.chapters()
+        func after(_ edit: (inout RunState.Place) -> Void) -> String? {
+            var r = run; edit(&r.place)
+            for c in StoryWeave.chapters(base, run: r) { if let i = c.blocks.firstIndex(where: { $0.id == StoryWeave.rollID }) { return c.blocks[i - 1].id } }
+            return nil
+        }
+        XCTAssertEqual(after { _ in }, "1-f")
+        XCTAssertEqual(after { $0.afterStop = 4; $0.afterLine = 9 }, "2-d", "段数不够就放最后一段，不越过下一站")
+        XCTAssertEqual(after { $0.afterStop = 6 }, "stop-6", "后面没有正文就跟着那一站")
+        XCTAssertEqual(after { $0.afterChapter = "c2"; $0.afterKey = "2-b" }, "2-b")
+        XCTAssertEqual(after { $0.afterKey = "2-b" }, "1-f", "没写章，不到别的章去找")
+        XCTAssertNil(after { $0.afterStop = 99 }, "那一站被分支绕过去了")
+        run.place.afterStop = 3; run.pet = .gudu; run.say.mid = "{pet}看见了"
+        XCTAssertEqual(StoryWeave.chapters(base, run: run)[0].blocks.last?.kind, .rollEntry(label: "咕嘟看见了"))
+    }
+
+    func testSideKeepsWhatWasWritten() {
+        let run = Samples.run("支线做完"), base = StorySample.chapters()
+        func side(_ said: StoryAnswer) -> StorySide? {
+            for case .side(let s) in StoryWeave.chapters(base, run: run).flatMap(\.blocks).map(\.kind) where said == .none { return s }
+            for case .side(let s) in StoryWeave.chapters(base, run: run, sideAnswer: said).flatMap(\.blocks).map(\.kind) { return s }
+            return nil
+        }
+        XCTAssertEqual(side(.none)?.done, true)
+        if case .said(let words)? = side(.none)?.answer { XCTAssertEqual(words.first?.text, run.echo.first { $0.stop == 0 }?.text) } else { XCTFail("服务器记着的话没用上") }
+        XCTAssertEqual(side(.said([StorySample.said]))?.answer, .said([StorySample.said]))
+    }
+
+    func testEndingListensToTheServer() {
+        let base = StorySample.plainEnding(); var run = Samples.run("圆满")
+        XCTAssertEqual(StoryWeave.ending(base, run: run).perfect, true)
+        XCTAssertEqual(StoryWeave.ending(base, run: run).blocks.count, base.blocks.count + run.ending!.lines.count)
+        run.ending!.replace = true; XCTAssertEqual(StoryWeave.ending(base, run: run).blocks.count, run.ending!.lines.count)
+        run.ending!.version = .plain; XCTAssertNil(StoryWeave.ending(base, run: run).perfect)
+        XCTAssertEqual(StoryWeave.ending(base, run: nil), base)
+    }
+}
