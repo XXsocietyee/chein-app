@@ -934,6 +934,12 @@ struct ClubNotifyPage: View {
     @State private var deliveryStatus: CheinCopy?
     @State private var sending = false
     @State private var retrying = false
+    /// The last 只重试失败项 had no clear answer: 查看结果 reads the campaign before anything else.
+    @State private var retryUnconfirmed = false
+    /// The last 发送 had no clear answer: 查看结果 sends the first notice again (the server answers with it).
+    @State private var sendUnconfirmed = false
+    /// 查看结果 had no answer yet.
+    @State private var checkNote: CheinCopy?
     @State private var token = UUID()
     @State private var localized = false
     @State private var successes = 0
@@ -1085,7 +1091,8 @@ struct ClubNotifyPage: View {
         case .rejected(let message):
             sending = false
             if !retry { phase = "normal" }
-            session.say(L08MembersCopy.writeFailed(.rejected(message: message)))
+            session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not sent") }
+                ?? L08MembersCopy.writeFailed(.rejected(message: nil)))
         case .notSent(let message):
             sending = false
             if !retry {
@@ -1098,7 +1105,15 @@ struct ClubNotifyPage: View {
             // Never offer a blind resend: the coordinator keeps this notice locked until its outcome is known.
             sending = false
             sent = true
-            deliveryStatus = CheinCopy(zh: "结果未确认", en: "Result not confirmed")
+            if retry {
+                deliveryStatus = CheinCopy(zh: "未确认", en: "Not confirmed")
+                retryUnconfirmed = true
+            } else {
+                // No notice to show: the card stays out until 查看结果 has an answer.
+                deliveryStatus = nil
+                checkNote = nil
+                sendUnconfirmed = true
+            }
             session.say(L08MembersCopy.writeFailed(.unknown(message: nil)))
         }
     }
@@ -1241,7 +1256,11 @@ struct ClubNotifyPage: View {
                 .padding(.horizontal, CheinSpace.side)
                 .transition(.opacity)
         }
-        if let previewNote {
+        if sendUnconfirmed {
+            L08OpInlineErr(title: CheinCopy(zh: "未确认", en: "Not confirmed"), detail: checkNote,
+                           action: CheinCopy(zh: "查看结果", en: "Check result"), busy: retrying, onAction: checkRetry)
+                .transition(.l08OpRow)
+        } else if let previewNote {
             L08OpInlineErr(title: CheinCopy(zh: "受众预览失败", en: "Audience preview failed"), detail: previewNote, action: L08Strings.retry, busy: previewing, onAction: preview)
                 .transition(.l08OpRow)
         }
@@ -1338,7 +1357,11 @@ struct ClubNotifyPage: View {
                 stat(failedCount, CheinCopy(zh: "失败", en: "Failed"), failedCount > 0 ? CheinColor.destructive : CheinPaper.ink)
             }
             .padding(.horizontal, CheinSpace.side)
-            if failedCount > 0 {
+            if retryUnconfirmed {
+                L08OpPill(title: CheinCopy(zh: "查看结果", en: "Check result"), busy: retrying) { checkRetry() }
+                    .padding(.horizontal, CheinSpace.side)
+                    .transition(.opacity)
+            } else if failedCount > 0 {
                 L08OpPill(title: CheinCopy(zh: "只重试失败项", en: "Retry failed items only"), busy: retrying) { retryFailed() }
                     .padding(.horizontal, CheinSpace.side)
                     .transition(.opacity)
@@ -1446,6 +1469,9 @@ struct ClubNotifyPage: View {
                 case .failed(let message):
                     previewNote = message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
                         ?? CheinCopy(zh: "受众预览不可用", en: "Audience preview unavailable")
+                case .unconfirmed:
+                    checkNote = nil
+                    sendUnconfirmed = true
                 }
             }
             return
@@ -1568,6 +1594,54 @@ struct ClubNotifyPage: View {
                 successes += 1
                 if announce { session.say(CheinCopy(zh: "已送达 \(total) 人", en: "Delivered to \(total) people")) }
             }
+        }
+    }
+
+    /// 查看结果 after an unconfirmed retry: reads the campaign status and shows it; nothing is sent.
+    private func checkRetry() {
+        guard !retrying, let data, let board = liveBoard else { return }
+        if sendUnconfirmed {
+            retrying = true
+            let audienceID = ClubNotifyPage.audienceIDs[audience]
+            let title = titleText
+            let content = bodyText
+            Task { @MainActor in
+                let check: L08NotifyCheck = await data.notifyCheckSend(clubID: board.clubID, activityID: board.activityID,
+                                                                       audience: audienceID, title: title, content: content)
+                retrying = false
+                checkNote = check == .noResult ? L08NotifyCheckCopy.line(check) : nil
+                switch check {
+                case .sent(let result):
+                    sendUnconfirmed = false
+                    liveSendResult(result, retry: false)
+                case .earlierSent:
+                    // Title, text and audience stay as typed; 发送 is ready again after a fresh preview (a new request).
+                    sendUnconfirmed = false
+                    sending = false
+                    deliveryStatus = nil
+                    invalidatePreview()
+                    phase = "normal"
+                    if let line = L08NotifyCheckCopy.line(check) { session.say(line) }
+                    preview()
+                case .noResult:
+                    return
+                }
+            }
+            return
+        }
+        guard let campaign = liveCampaign else { return }
+        retrying = true
+        Task { @MainActor in
+            let settled: Bool = await data.notifyCheckRetry(clubID: board.clubID, activityID: board.activityID, campaignID: campaign)
+            guard settled else {
+                retrying = false
+                session.say(L08NotifyCheckCopy.noResult)
+                return
+            }
+            let status: CheinLoad<L08NotifyCampaign> = await data.notifyStatus(clubID: board.clubID, activityID: board.activityID, campaignID: campaign)
+            retrying = false
+            retryUnconfirmed = false
+            if case .loaded(let row) = status { applyCampaign(row, announce: false) }
         }
     }
 

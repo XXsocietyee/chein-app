@@ -99,6 +99,19 @@ extension L09ClubOfficeLive: L09CustomersData {
         }
     }
 
+    func l09CheckCustomer(clubID: Int, memberID: Int, tags: [String], remark: String) async -> L09CustomerCheck {
+        guard let session else { return .unknown }
+        var draft: ClubGovernanceFormDraft = ClubGovernanceFormDraft(operation: .saveCustomer, scope: ClubGovernanceScope(clubID: clubID, memberID: memberID))
+        draft.text["tags"] = tags.joined(separator: ",")
+        draft.text["remark"] = remark
+        guard let command: ClubGovernanceCommand = try? draft.command() else { return .unknown }
+        switch await session.clubGovernanceCoordinator.settleUnconfirmed(command) {
+        case .applied: return .saved
+        case .unknown: return .unknown
+        default: return .notSaved
+        }
+    }
+
     // MARK: mapping
 
     private static func l09Customer(_ row: ClubOpsCustomerRow) -> L09LiveCustomer {

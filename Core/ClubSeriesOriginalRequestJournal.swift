@@ -2,6 +2,7 @@ import Foundation
 import CryptoKit
 
 /// Future-only original wire input. This is neither authority nor a server fingerprint/receipt.
+/// Kept for a series create and, in the same store, for a notification (`operation`).
 public struct ClubSeriesOriginalRequest: Codable, Equatable {
     public let version: Int
     public let realm: String
@@ -10,25 +11,52 @@ public struct ClubSeriesOriginalRequest: Codable, Equatable {
     public let fields: [String: ClubGovernanceValue]
     /// When this request was reserved, just before it was sent (epoch ms). nil for originals kept before it was stored.
     public let sentAtEpochMs: Int?
+    /// nil for a series create (every original kept before notifications were); else the operation's raw value.
+    public let operation: String?
+    /// The operations whose original is kept.
+    public static let operations: Set<ClubGovernanceMutation> = [.createSeries, .sendNotification]
     public init(realm: String, accountID: Int, lockKey: String, command: ClubGovernanceCommand, sentAt: Date? = nil) throws {
-        guard command.operation == .createSeries, !realm.isEmpty, accountID > 0, !lockKey.isEmpty else {
+        guard Self.operations.contains(command.operation), !realm.isEmpty, accountID > 0, !lockKey.isEmpty else {
             throw ClubGovernanceFailure.invalidRequest
         }
         version = 1; self.realm = realm; self.accountID = accountID
         self.lockKey = lockKey; fields = command.fields
         sentAtEpochMs = sentAt.map { Int(($0.timeIntervalSince1970 * 1000).rounded()) }
+        operation = command.operation == .createSeries ? nil : command.operation.rawValue
     }
-    fileprivate func validate(key: String, realm: String, accountID: Int) throws {
-        guard version == 1, self.realm == realm, self.accountID == accountID, lockKey == key,
-              let club = fields["clubId"]?.int, let topic = fields["topicId"]?.int else {
+    /// The kept request's operation; nil when the stored value is not one of `operations`.
+    public var mutation: ClubGovernanceMutation? {
+        guard let operation else { return .createSeries }
+        guard let value = ClubGovernanceMutation(rawValue: operation), Self.operations.contains(value) else { return nil }
+        return value
+    }
+    /// The kept request as a command again, exactly as first sent. Throws when its shape doesn't check.
+    public func command() throws -> ClubGovernanceCommand {
+        guard let club = fields["clubId"]?.int else { throw ClubGovernanceFailure.outcomeLocked }
+        var values = fields
+        let checked: ClubGovernanceCommand
+        switch mutation {
+        case .createSeries?:
+            guard let topic = fields["topicId"]?.int else { throw ClubGovernanceFailure.outcomeLocked }
+            values.removeValue(forKey: "clubId"); values.removeValue(forKey: "topicId")
+            checked = try ClubGovernanceCommand(operation: .createSeries, scope: .init(clubID: club, topicID: topic), values: values)
+        case .sendNotification?:
+            for key in ["clubId", "activityId", "channel"] { values.removeValue(forKey: key) }
+            checked = try ClubGovernanceCommand(operation: .sendNotification,
+                scope: .init(clubID: club, activityID: fields["activityId"]?.int), values: values)
+        default:
             throw ClubGovernanceFailure.outcomeLocked
         }
-        var values = fields; values.removeValue(forKey: "clubId"); values.removeValue(forKey: "topicId")
+        guard checked.fields == fields else { throw ClubGovernanceFailure.outcomeLocked }
+        return checked
+    }
+    fileprivate func validate(key: String, realm: String, accountID: Int) throws {
+        guard version == 1, self.realm == realm, self.accountID == accountID, lockKey == key else {
+            throw ClubGovernanceFailure.outcomeLocked
+        }
         // Revalidate only the original wire shape. Do not resolve a default lead, materialize
         // dates, issue authority or turn this historical input into a dispatch command.
-        let checked = try ClubGovernanceCommand(operation: .createSeries,
-            scope: .init(clubID: club, topicID: topic), values: values)
-        guard checked.fields == fields else { throw ClubGovernanceFailure.outcomeLocked }
+        _ = try command()
     }
 }
 

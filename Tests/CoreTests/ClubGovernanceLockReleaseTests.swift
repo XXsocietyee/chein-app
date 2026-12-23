@@ -89,7 +89,7 @@ import XCTest
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: nil)))
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: nil, message: nil)))
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.unknown(message: nil)))
-        XCTAssertEqual(ClubGovernanceCoordinator.releasableOperations, [.createSeries, .updateSeries, .correctAttendance])
+        XCTAssertEqual(ClubGovernanceCoordinator.releasableOperations, [.createSeries, .updateSeries, .correctAttendance, .sendNotification, .saveCustomer, .retryNotification, .issueGroupCode, .hostApply, .ban, .unban, .appeal])
     }
 
     // MARK: the server's in-transaction refusals (ClubSessionServiceImpl.open)
@@ -117,7 +117,7 @@ import XCTest
         // A technical message without Chinese leaves the outcome unknown (the commit may have happened).
         XCTAssertNil(ClubGovernanceService.transactionalRefusal(data: envelope(code: 500, msg: "Could not commit JDBC transaction"), status: 200))
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: "Could not commit JDBC transaction"), operation: .createSeries))
-        XCTAssertEqual(ClubGovernanceCoordinator.transactionRefusalOperations, [.createSeries, .updateSeries, .correctAttendance])
+        XCTAssertEqual(ClubGovernanceCoordinator.transactionRefusalOperations, [.createSeries, .updateSeries, .correctAttendance, .ban, .unban, .appeal, .hostApply])
         // Definite only for the releasable operations.
         XCTAssertTrue(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: taken), operation: .createSeries))
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: taken), operation: .cancelOccurrence))
@@ -287,7 +287,7 @@ import XCTest
     }
 
     func testOtherOperationsKeepTheirLockAfterARefusal() async throws {
-        for operation in [ClubGovernanceMutation.cancelOccurrence, .saveCustomer, .ban, .sendNotification] {
+        for operation in [ClubGovernanceMutation.cancelOccurrence, .transferOwner] {
             let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(operation)
             let coordinator = coordinator(access, url)
             access.writeFailure = .rejected(code: 400, message: nil)

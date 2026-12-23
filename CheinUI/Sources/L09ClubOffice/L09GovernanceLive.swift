@@ -131,11 +131,19 @@ public enum L09GovernanceWriteResult: Sendable, Equatable {
     case unavailable
     /// Refused or failed; the server's sentence when it gave one (else empty).
     case failed(message: String)
+    /// Ban, unban or appeal without a clear answer: locked until 查看结果 reads the result.
+    case unconfirmed
 }
 
 @MainActor public protocol L09GovernanceData: AnyObject {
     func l09Governance(clubID: Int) async -> CheinLoad<L09GovernanceSnapshot>
     func l09GovernanceSend(_ write: L09GovernanceWrite, clubID: Int) async -> L09GovernanceWriteResult
+    /// 查看结果 after an unconfirmed ban, unban or appeal: true once a read shows the result. Never sends.
+    func l09GovernanceCheck(_ write: L09GovernanceWrite, clubID: Int) async -> Bool
+}
+
+public extension L09GovernanceData {
+    func l09GovernanceCheck(_ write: L09GovernanceWrite, clubID: Int) async -> Bool { false }
 }
 
 enum L09GovernanceLiveMap {

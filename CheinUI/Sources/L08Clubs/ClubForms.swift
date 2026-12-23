@@ -755,6 +755,8 @@ struct L08FmInlineErr: View {
     let title: CheinCopy
     var detail: CheinCopy?
     var action: CheinCopy?
+    /// The action is reading: shown dimmed and not tappable.
+    var busy: Bool = false
     var onAction: (() -> Void)?
 
     var body: some View {
@@ -785,6 +787,8 @@ struct L08FmInlineErr: View {
                 }
                 .buttonStyle(L08ClubFormsPressStyle())
                 .padding(.vertical, -7)
+                .disabled(busy)
+                .opacity(busy ? 0.4 : 1)
             }
         }
         .padding(.vertical, CheinRadius.s)
@@ -1134,6 +1138,9 @@ struct ClubApplyPage: View {
     @State private var allowance: Int?
     /// Live: the last submit's result is unconfirmed (`.unknown`), so the inline error offers 重新检查, never a resend.
     @State private var submitUnknown = false
+    /// 查看结果 is reading the status; `submitNoResult` when the last read still had no result.
+    @State private var submitChecking = false
+    @State private var submitNoResult = false
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
     private var shown: String { live ?? state }
@@ -1327,21 +1334,28 @@ struct ClubApplyPage: View {
                             .id("body-\(step)")
                             if let submitError {
                                 L08FmInlineErr(
-                                    title: CheinCopy(zh: "提交没有完成", en: "Submission didn't go through"),
-                                    detail: submitError,
-                                    action: submitUnknown ? CheinCopy(zh: "重新检查", en: "Recheck") : L08Strings.retry
+                                    title: submitUnknown ? CheinCopy(zh: "未确认", en: "Not confirmed") : CheinCopy(zh: "提交没有完成", en: "Submission didn't go through"),
+                                    detail: submitUnknown
+                                        ? (submitNoResult ? CheinCopy(zh: "暂未收到结果，请稍后再查看", en: "No result yet. Check again later.") : nil)
+                                        : submitError,
+                                    action: submitUnknown ? CheinCopy(zh: "查看结果", en: "Check result") : L08Strings.retry,
+                                    busy: submitUnknown && submitChecking
                                 ) {
                                     if submitUnknown {
-                                        // The result is unconfirmed: re-read the host status instead of sending again.
+                                        // The result is unconfirmed: the status is read, nothing is sent again.
+                                        guard !submitChecking, let data else { return }
+                                        submitChecking = true
                                         Task { @MainActor in
-                                            await loadStatus(first: false)
-                                            if mode == "done" {
-                                                submitUnknown = false
-                                                self.submitError = nil
-                                            } else if live == "normal" {
-                                                // Still not a host: the application did not land, so 重试 is safe again.
-                                                submitUnknown = false
+                                            let settled: Bool = await data.checkHostApply(hostApplication)
+                                            submitChecking = false
+                                            guard settled else {
+                                                withAnimation(CheinMotion.pop) { submitNoResult = true }
+                                                return
                                             }
+                                            submitUnknown = false
+                                            submitNoResult = false
+                                            self.submitError = nil
+                                            await loadStatus(first: false)
                                         }
                                     } else {
                                         advance()
@@ -1697,20 +1711,25 @@ struct ClubApplyPage: View {
         finishSubmit()
     }
 
+    /// What the form holds, as sent to `api/club/become-leader`.
+    private var hostApplication: L08HostApplication {
+        L08HostApplication(
+            leaderName: leaderName.trimmingCharacters(in: .whitespacesAndNewlines),
+            phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
+            identity: identity.trimmingCharacters(in: .whitespacesAndNewlines),
+            coFounders: coFounders.trimmingCharacters(in: .whitespacesAndNewlines),
+            experience: experience,
+            maxEventSize: maxSize.trimmingCharacters(in: .whitespacesAndNewlines),
+            avgEventSize: avgSize.trimmingCharacters(in: .whitespacesAndNewlines),
+            capabilities: L08ClubCopy.capabilities.map { $0.0 }.filter { caps.contains($0) },
+            hasGuideCert: hasCert
+        )
+    }
+
     private func finishSubmit() {
         let ticket = token
         if let data {
-            let application = L08HostApplication(
-                leaderName: leaderName.trimmingCharacters(in: .whitespacesAndNewlines),
-                phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
-                identity: identity.trimmingCharacters(in: .whitespacesAndNewlines),
-                coFounders: coFounders.trimmingCharacters(in: .whitespacesAndNewlines),
-                experience: experience,
-                maxEventSize: maxSize.trimmingCharacters(in: .whitespacesAndNewlines),
-                avgEventSize: avgSize.trimmingCharacters(in: .whitespacesAndNewlines),
-                capabilities: L08ClubCopy.capabilities.map { $0.0 }.filter { caps.contains($0) },
-                hasGuideCert: hasCert
-            )
+            let application = hostApplication
             Task { @MainActor in
                 let result = await data.applyHost(application)
                 guard ticket == token else { return }
@@ -1778,6 +1797,7 @@ struct ClubApplyPage: View {
 
     private func applyResult(_ result: L08HostApplyResult) {
         submitUnknown = false
+        submitNoResult = false
         switch result {
         case .accepted(let granted):
             if let granted { allowance = granted }
@@ -1791,7 +1811,7 @@ struct ClubApplyPage: View {
         case .rejected(let message), .notSent(let message):
             failTicks += 1
             withAnimation(CheinMotion.pop) {
-                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                submitError = message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not submitted") }
                     ?? CheinCopy(zh: "网络异常，请检查连接后重试", en: "Network error. Check your connection and try again")
             }
         case .unknown(let message):
