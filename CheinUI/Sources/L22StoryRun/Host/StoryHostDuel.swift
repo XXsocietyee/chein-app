@@ -35,9 +35,9 @@ struct StoryHostDuel: View {
         let say = switch spot { case .start: run.say.start; case .mid: run.say.mid; case .end: run.say.end }
         // 有没有线索掷完才知道；没过时照有线索演（它把纸条收起来）
         return SRRunScene(pet: who, look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!, kind: kind, need: need,
-                          bonuses: (known?.bonus ?? RunRules.bonus(spot, in: run)).pieces, stats: run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0), clue: run.clue ?? "?",
+                          bonuses: (known?.bonus ?? RunRules.bonus(spot, in: run)).pieces(run.made ?? []), stats: run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0), clue: run.clue ?? "?",
                           lines: .make(kind: kind, pet: who, need: need, lead: run.say.lead.isEmpty ? nil : run.say.lead, say: say), server: at.server, origin: origin, known: at.known,
-                          isHolding: $isHolding, shake: shake, hapticsEnabled: haptics, onFinish: { _ in onFinish() }, onGone: onGone)
+                          isHolding: $isHolding, shake: shake, hapticsEnabled: haptics, picture: StoryHostKeepsake.image, onFinish: { _ in onFinish() }, onGone: onGone)
     }
 }
 
@@ -83,16 +83,42 @@ extension RunState.Need { subscript(spot: RollSpot) -> Int { switch spot { case 
 
 private extension [RunBonus] {
     /// 一颗心飞一次，其余一样飞一次。
-    var pieces: [DGBonus] {
-        flatMap { b -> [(DGBonus.Kind, Int, String)] in
+    func pieces(_ made: [RunMade]) -> [DGBonus] {
+        flatMap { b -> [(DGBonus.Kind, Int, String, String?)] in
             switch b.k {
-            case .hp: Array<(DGBonus.Kind, Int, String)>(repeating: (.hp, 1, "一颗心，加 1"), count: b.n)
-            case .deed: [(.deed, b.n, "一起做成的事，加 \(b.n)")]
-            case .clue: [(.clue, b.n, "开局赢来的线索，加 \(b.n)")]
-            case .side: [(.side, b.n, "支线，加 \(b.n)")]
+            case .hp: Array<(DGBonus.Kind, Int, String, String?)>(repeating: (.hp, 1, "一颗心，加 1", nil), count: b.n)
+            case .deed:
+                made.first { $0.stop == b.stop }.map { m in [(.deed, b.n, "\(StoryHostKeepsake.name(m) ?? "一起做成的事")，加 \(b.n)", StoryHostKeepsake.key(m))] } ?? [(.deed, b.n, "一起做成的事，加 \(b.n)", nil)]
+            case .clue: [(.clue, b.n, "开局赢来的线索，加 \(b.n)", nil)]
+            case .side: [(.side, b.n, "支线，加 \(b.n)", nil)]
             }
         }
-        .enumerated().map { DGBonus(id: $0.offset, kind: $0.element.0, value: $0.element.1, spoken: $0.element.2) }
+        .enumerated().map { DGBonus(id: $0.offset, kind: $0.element.0, value: $0.element.1, spoken: $0.element.2, art: $0.element.3) }
+    }
+}
+
+/// 做成的事留下的那件东西，缩成一小张放在骰子底下那一排。画法和宠物模式里是同一份。
+@MainActor enum StoryHostKeepsake {
+    nonisolated static func name(_ m: RunMade) -> String? { m.thing.flatMap(SRPetModeThing.init(rawValue:))?.name ?? m.word ?? m.part.map { SRPetModePart(rawValue: $0)?.name ?? $0 } }
+    nonisolated static func key(_ m: RunMade) -> String? {
+        if let t = m.thing, SRPetModeThing(rawValue: t) != nil { return "o:" + t }
+        if let w = m.word { return "w:" + w }
+        return m.part.map { (SRPetModePart(rawValue: $0) == nil ? "w:" : "p:") + $0 }
+    }
+    static func image(_ key: String) -> Image? {
+        let what = String(key.dropFirst(2)), edge = 44.0
+        return Image(size: CGSize(width: edge, height: edge)) { c in
+            var d = c
+            if key.hasPrefix("o:"), let thing = SRPetModeThing(rawValue: what) {
+                let k = edge / max(thing.size.height, thing.size.width)
+                d.translateBy(x: edge / 2, y: edge); d.scaleBy(x: k, y: -k)
+                SRPetModeSketch.of(thing).draw(d, spin: 0, glow: 0, time: 0, turnsFlat: false)
+            } else {
+                d.translateBy(x: edge / 2, y: edge / 2)
+                if key.hasPrefix("p:"), let part = SRPetModePart(rawValue: what) { d.scaleBy(x: 15, y: -15); SRPetModeSketch.of(part).draw(d, spin: 0, glow: 0, time: 0, turnsFlat: false) }
+                else { SRPetModePaint.tag(what, d, edge / 9.6) }
+            }
+        }
     }
 }
 #endif
