@@ -192,9 +192,9 @@ private struct StoryInkPainter {
 
     // MARK: 字
 
-    private var printed: Font { skin.bodyFont.map { .custom($0, fixedSize: size) } ?? .system(size: size) }
+    private var printed: Font { skin.bodyFont.map { .custom($0, fixedSize: size) } ?? .system(size: size) }  // 验收放行 S10：字号由 StoryInkLayout 按写字区和系统字号算好
     private func hand(_ scale: Double) -> Font {
-        skin.handFont.map { .custom($0, fixedSize: size * scale) } ?? .system(size: size * scale, design: .serif)
+        skin.handFont.map { .custom($0, fixedSize: size * scale) } ?? .system(size: size * scale, design: .serif)  // 验收放行 S10：字号由 StoryInkLayout 按写字区和系统字号算好
     }
     private func point(_ glyph: StoryInkLayout.Glyph, _ top: Double, dy: Double) -> CGPoint {
         CGPoint(x: origin.x + glyph.center, y: top + layout.lineHeight / 2 + dy)

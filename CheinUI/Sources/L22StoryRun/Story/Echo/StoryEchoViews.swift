@@ -140,7 +140,7 @@ struct StoryLines<Row: View>: View {
 
 extension StorySkin {
     /// 已经按系统字号放大过的正文字体。
-    func fixedBody(_ size: Double) -> Font { bodyFont.map { .custom($0, fixedSize: size) } ?? .system(size: size) }
+    func fixedBody(_ size: Double) -> Font { bodyFont.map { .custom($0, fixedSize: size) } ?? .system(size: size) }  // 验收放行 S10：传进来的字号已经按系统字号放大过
 }
 
 // MARK: - 支线
@@ -183,7 +183,7 @@ public struct StorySideRow: View {
                 }
             }
             .padding(.vertical, 9)
-            .frame(minHeight: 44)
+            .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -198,7 +198,7 @@ private struct StorySideArrow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         TimelineView(.animation(paused: reduceMotion || cuedAt == nil)) { clock in
-            Image(systemName: "chevron.right").font(.system(size: size, weight: reduceMotion && cuedAt != nil ? .black : .bold)).foregroundStyle(skin.ink)
+            Image(systemName: "chevron.right").font(.system(size: size, weight: reduceMotion && cuedAt != nil ? .black : .bold)).foregroundStyle(skin.ink)  // 验收放行 S10：同上
                 .offset(x: reduceMotion ? 0 : StorySideDemo.frame(at: cuedAt.map { clock.date.timeIntervalSince($0) }).arrow)
         }
     }

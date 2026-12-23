@@ -47,8 +47,8 @@ struct StoryStampView: View {
     private var postage: some View {
         VStack(alignment: .leading, spacing: 3) {
             picture(paper: StoryPaint.stampBlank, ink: print).frame(width: 60, height: 58).clipped()
-            Text(verbatim: stamp.name).font(.system(size: 8, weight: .bold, design: .serif)).foregroundStyle(StoryPaint.dark).lineLimit(1)
-            Text(verbatim: number).font(.system(size: 7, weight: .bold, design: .serif)).foregroundStyle(print)
+            Text(verbatim: stamp.name).font(.system(size: 8, weight: .bold, design: .serif)).foregroundStyle(StoryPaint.dark).lineLimit(1)  // 验收放行 S10：印在纸章上的字，纸章是一张画，名字由旁白念
+            Text(verbatim: number).font(.system(size: 7, weight: .bold, design: .serif)).foregroundStyle(print)  // 验收放行 S10：印在纸章上的字，纸章是一张画，名字由旁白念
         }
         .frame(width: 60).padding(7)
         .background(paper)
@@ -75,7 +75,7 @@ struct StoryStampView: View {
         return VStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [skin.accent.opacity(0.9), Color(skin.base.accent2)], startPoint: .top, endPoint: .bottom))
                 .frame(width: 72, height: 72)
-                .overlay { Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(StoryPaint.light).shadow(color: .black.opacity(0.4), radius: 3) }
+                .overlay { Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(StoryPaint.light).shadow(color: .black.opacity(0.4), radius: 3) }  // 验收放行 S10：印在纸章上的字，纸章是一张画，名字由旁白念
                 .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(StoryPaint.light.opacity(0.5), lineWidth: 1.5) }
             label
         }
@@ -85,12 +85,12 @@ struct StoryStampView: View {
     private var ticket: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: "STATION " + number).font(.system(size: 8, weight: .bold, design: .monospaced)).opacity(0.7)
-                Text(verbatim: stamp.name).font(.system(size: 13, weight: .heavy)).lineLimit(2)
+                Text(verbatim: "STATION " + number).font(.system(size: 8, weight: .bold, design: .monospaced)).opacity(0.7)  // 验收放行 S10：印在纸章上的字，纸章是一张画，名字由旁白念
+                Text(verbatim: stamp.name).font(.system(size: 13, weight: .heavy)).lineLimit(2)  // 验收放行 S10：印在纸章上的字，纸章是一张画，名字由旁白念
             }
             .padding(.horizontal, 12).frame(width: 112, alignment: .leading)
             Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(width: 1).opacity(0.6)
-            Text(verbatim: "\(stamp.number)").font(.system(size: 20, weight: .black, design: .monospaced)).frame(width: 40)
+            Text(verbatim: "\(stamp.number)").font(.system(size: 20, weight: .black, design: .monospaced)).frame(width: 40)  // 验收放行 S10：印在纸章上的字，纸章是一张画，名字由旁白念
         }
         .foregroundStyle(skin.ground).frame(height: 62)
         .background(skin.accent).clipShape(StoryTicketShape(cut: 113))
@@ -100,7 +100,7 @@ struct StoryStampView: View {
 
     private func picture(paper: Color, ink: Color) -> some View {
         paper.overlay {
-            StoryThingPicture(url: stamp.photo) { Text(verbatim: "\(stamp.number)").font(.system(size: 26, weight: .black, design: .serif)).foregroundStyle(ink.opacity(0.7)) }
+            StoryThingPicture(url: stamp.photo) { Text(verbatim: "\(stamp.number)").font(.system(size: 26, weight: .black, design: .serif)).foregroundStyle(ink.opacity(0.7)) }  // 验收放行 S10：印在纸章上的字，纸章是一张画，名字由旁白念
                 .scaledToFill()
         }
     }

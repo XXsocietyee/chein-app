@@ -7,7 +7,7 @@ typealias StoryFont = UIFont
 typealias StoryInk = UIColor
 typealias StoryPicture = UIImage
 #elseif canImport(AppKit)
-import AppKit
+import AppKit  // 验收放行 S02：只在 Mac 上画图比对时用，手机上走 UIKit
 typealias StoryFont = NSFont
 typealias StoryInk = NSColor
 typealias StoryPicture = NSImage

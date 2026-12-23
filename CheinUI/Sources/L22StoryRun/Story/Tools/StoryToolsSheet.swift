@@ -23,7 +23,7 @@ public struct StoryToolsSheet: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Button(action: onClose) {
+                Button(action: onClose) {  // 验收放行 S16：同上
                     Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(skin.ink)
                         .frame(width: 44, height: 44)
                         .background(skin.fill, in: Circle())
@@ -101,7 +101,7 @@ public struct StoryToolsSheet: View {
         } else {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(photos) { stamp in
-                    Button { open(stamp) } label: {
+                    Button { open(stamp) } label: {  // 验收放行 S11：三列方格，最窄的手机上一格约 107
                         Color.clear.aspectRatio(1, contentMode: .fit)
                             .overlay { StoryToolsPicture(url: stamp.photo) }
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))

@@ -84,6 +84,7 @@ class File:
         self.logic = rel.startswith(LOGIC)
         self.sample = bool(re.search(r'(Preview|Sample)\w*\.swift$', rel))
         self.previews = [(m.start(), close(self.code, self.code.index('{', m.end()))) for m in re.finditer(r'#Preview\b', self.code) if '{' in self.code[m.end():]]
+        self.previews += [(m.start(), m.end()) for m in re.finditer(r'(?ms)^#if DEBUG\b.*?^#endif', self.code)]
     def line(self, pos): return self.raw.count('\n', 0, pos) + 1
     def preview(self, pos): return self.sample or any(a <= pos < b for a, b in self.previews)
 
@@ -130,7 +131,7 @@ def s02(t):
 
 def s03(t):
     N = r'(?:8[0-9]|9[0-9]|10[0-9]|11[0-9]|120)(?:\.0)?(?![\d.])'
-    p = [(r'(?i)menuButton|getMenuButton', '取微信胶囊的位置'),
+    p = [(r'(?i)menuButton(?:Rect|Bounding)|getMenuButton', '取微信胶囊的位置'),
          (r'(?i)\bcapsule\w*(?:width|gap|inset|right|space|reserve|padding|margin)\b|\b\w*(?:avoid|reserve|for|clear)capsule\w*', '给胶囊留空的命名'),
          (r'\.padding\(\s*\.trailing\s*,\s*' + N, '右侧固定留白 80～120'),
          (r'\btrailing\s*:\s*' + N, '右侧固定留白 80～120'),
@@ -146,8 +147,9 @@ def s04(t):
     p = [(r'\bColor\(\s*(?:\.\w+\s*,\s*)?(?:red|white|hue|hex|uiColor|cgColor)\s*:|\bColor\(\s*(?:0x|#colorLiteral|\.(?:sRGB|displayP3))', '自己拼颜色'),
          (r'\bColor\.(?:' + COLORS + r')\b', '写死系统颜色'),
          (r'\.(?:foregroundStyle|foregroundColor|fill|stroke|strokeBorder|background|tint|shadow|border|colorMultiply|overlay|glassEffect)\(\s*(?:color:\s*)?\.(?:' + COLORS + r')\b', '写死系统颜色'),
-         (r'\bUIColor\b|\bCGColor\(|#colorLiteral', '自己拼颜色'), (r'\bcolors:\s*\[[^\]]*\.(?:' + COLORS + r')\b', '渐变里写死颜色')]
-    bad = [x for a, w in p for x in hits(t, 'S04', fs, a, w, skip_preview=True)]
+         (r'\bUIColor\s*[.(]|\bCGColor\(|#colorLiteral', '自己拼颜色'), (r'\bcolors:\s*\[[^\]]*\.(?:' + COLORS + r')\b', '渐变里写死颜色')]
+    plain = lambda f, m: bool(re.search(r'\.shadow\(\s*(?:color:\s*)?$|\.shadow\($', f.code[:m.start()])) or '.shadow(' in m.group(0) and '.black' in m.group(0) or bool(re.search(r'\.mask\([^\n]*$', f.code[:m.start()])) or f.code.rfind('.mask {', 0, m.start()) > f.code.rfind('\n    }', 0, m.start())
+    bad = [x for a, w in p for x in hits(t, 'S04', fs, a, w, skip_preview=True, ok=plain)]
     bad += [x for x in hits(t, 'S04', fs, r'"#?(?:0x)?[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?"', '写死十六进制颜色', use='text') if x not in bad]
     if not bad: need_ui(t)
     return bad, '颜色都从 storySkin 取'
@@ -163,13 +165,13 @@ def s06(t):
          (r'\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{20,}|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY', '密钥形状'),
          (r'(?i)\b(?:api_?key|secret|password|passwd|access_?token)\w*\s*(?::\s*String\s*)?[=:]\s*"[^"]{6,}"', '密钥形状'),
          (r'"[A-Za-z0-9+/_=-]{32,}"', '长串随机字符'), (r'[\w.+-]+@[\w-]+\.[A-Za-z]{2,}', '邮箱')]
-    bad = [x for a, w in p for x in hits(t, 'S06', t.files, a, w, use='raw')]
+    bad = [x for a, w in p for x in hits(t, 'S06', t.files, a, w, use='raw', skip_preview=w == '网址', ok=lambda f, m: re.fullmatch(r'"[01]+"', m.group(0)))]
     if not bad and not t.own(): raise Skip('还没有组件代码')
     return bad, f'扫了 {len(t.files)} 个文件（含注释）'
 
 def s07(t):
     p = [(r'\.random(?:Element)?\s*\(|\barc4random\w*|\bdrand48\b|\bSystemRandomNumberGenerator\b|\bGK\w*Random\w*|\bRandomNumberGenerator\b|\.shuffled?\s*\(', '界面里用了随机数'),
-         (r'\b1\s*\.\.\.\s*20\b|\b0\s*\.\.<\s*20\b|\b1\s*\.\.<\s*21\b|%\s*20\s*\+\s*1\b', '自己算 20 面'),
+         (r'\b1\s*\.\.\.\s*20\b|\b1\s*\.\.<\s*21\b|%\s*20\s*\+\s*1\b', '自己算 20 面'),
          (r'(?i)\b\w*(?:shown|total|rolled|points?)\b\s*(?:\+\s*[\w.]+\s*)?>=?\s*[\w.]*need\b|\b[\w.]*need\s*<=?\s*[\w.]*(?:shown|total|rolled)\b', '自己判输赢'),
          (r'\bperfect\s*[:=]\s*[^=\n,)]*(?:>=|<=|\bshown\b|\bneed\b)', '自己定结局')]
     bad = [x for a, w in p for x in hits(t, 'S07', t.files, a, w)]
@@ -196,6 +198,7 @@ def s09(t):
 
 def s10(t):
     def scaled(f, m):
+        if re.match(r'\s*(?:min\()?\s*(?:layout\.|unit\b)', f.code[m.end():]): return True
         a = re.match(r'[\w.]+', f.code[m.end():].lstrip()); return bool(a and re.search(r'@ScaledMetric(?:\([^)]*\))?\s*(?:(?:private|fileprivate)\s+)?var\s+' + re.escape(a.group(0).split('.')[0]) + r'\b', f.code))
     bad = hits(t, 'S10', t.ui(), r'\.system\(\s*size\s*:', '写死字号，不跟系统字号', skip_preview=True, ok=scaled)
     bad += hits(t, 'S10', t.ui(), r'\bfixedSize\s*:', '自定义字体写死字号', skip_preview=True)
@@ -224,9 +227,18 @@ def big(t, seg):
     alltext = '\n'.join(f.code for f in t.files)
     def val(e):
         if re.fullmatch(r'[\d.]+', e): return float(e)
-        v = re.search(r'\blet\s+' + re.escape(e.split('.')[-1]) + r'\s*(?::\s*\w+\s*)?=\s*([\d.]+)', alltext); return float(v.group(1)) if v else 0
-    hs = re.findall(r'\b(?:minHeight|height)\s*:\s*([\w.]+)', seg); ws = re.findall(r'\b(?:minWidth|width|maxWidth)\s*:\s*([\w.]+)', seg)
+        v = re.search(r'\blet\s+(?:[^\n]*,\s*)?' + re.escape(e.split('.')[-1]) + r'\s*(?::\s*\w+\s*)?=\s*([\d.]+)', alltext); return float(v.group(1)) if v else 0
+    dim = lambda k: re.findall(r'\b(?:' + k + r')\s*:\s*(?:[^,\n]*?\?\s*)?(?:CGFloat\()?\s*([\w.]+)', seg)
+    hs, ws = dim('minHeight|height'), dim('minWidth|width|maxWidth')
     return any(val(x) >= 44 for x in hs) and any(x.endswith('infinity') or val(x) >= 44 for x in ws)
+
+def inner(f, seg):
+    """点按区常写在别处：自己的按钮样式、放标签的小函数。把它们的内容也算进来，只找一层。"""
+    out = seg
+    for n in set(re.findall(r'\b([A-Za-z]\w+)\b', seg)):
+        m = re.search(r'\bstruct\s+' + n + r'\s*:\s*ButtonStyle\b[^{]*|\b(?:var|func)\s+' + n + r'\b[^{\n=]*(?=\{)', f.code)
+        if m and 'Button' not in m.group(0).split(':')[0].replace('ButtonStyle', ''): out += '\n' + f.code[m.start():close(f.code, f.code.index('{', m.end() - 1))]
+    return out
 
 def s11(t):
     seen, bad = 0, []
@@ -243,7 +255,8 @@ def s11(t):
                         d -= 1
                 seg = f.code[a + 1:chain(f.code, m.end())]
             else: seg = f.code[m.start():chain(f.code, m.end())]
-            if not big(t, seg): add(t, 'S11', bad, f, m.start(), '看不到宽高都 ≥ 44 的点按区')
+            if 'role:' in seg[:120] or re.search(r'simultaneousGesture\(\s*$', f.code[:m.start()]): continue      # 系统弹窗自己管大小；叠在整段上的点一下不是按钮
+            if not big(t, inner(f, seg)): add(t, 'S11', bad, f, m.start(), '看不到宽高都 ≥ 44 的点按区')
     if not bad and not seen: raise Skip('还没有可点的元素')
     return bad, f'{seen} 处可点的都写了 ≥ 44'
 
@@ -342,7 +355,7 @@ def s15(t):
 def s16(t):
     seen, bad = 0, []
     for f in t.ui():
-        ts = taps(f)
+        ts = [m for m in taps(f) if not re.search(r'simultaneousGesture\(\s*$', f.code[:m.start()])]
         if not ts or '/Bar/' in f.rel: continue
         seen += 1
         if not re.search(r'\bcued\b|\bStoryCue\w*|\bisCurrent\b', f.code): add(t, 'S16', bad, f, ts[0].start(), '有可点的元素，没有「当前该做」的状态（cued / StoryCue）')

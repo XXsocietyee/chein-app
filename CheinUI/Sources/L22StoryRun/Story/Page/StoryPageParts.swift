@@ -50,7 +50,7 @@ struct StoryPageDieButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button(action: action) {  // 验收放行 S11：外面按 StoryTailPlace.hit 给它一块不小于 44 的地方，它铺满
             StoryPageDie(size: size, strong: cued)
                 .storyCue(active: cued, kind: .tap)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

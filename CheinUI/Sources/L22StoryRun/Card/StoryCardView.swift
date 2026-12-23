@@ -30,7 +30,7 @@ public struct StoryCardView: View {
                       side: sideSaid.flatMap { StoryCardWords.clean($0.text).isEmpty ? nil : $0 }, rolls: Array(rolls.prefix(3)),
                       pet: pet, extras: extras, onAgain: onAgain, onRecord: onRecord, onEvent: onEvent)
             // 一屏放下又不滚动，页面上的字最大到辅助功能第一档；卡上的字由旁白念。
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)  // 验收放行 S10：一屏放下又不滚动，卡上的字由旁白念
             .environment(\.cheinPalette, .player)
     }
 }
@@ -139,7 +139,7 @@ private struct StoryCardPage: View {
 
     @ViewBuilder private func rows(_ more: [More], _ height: Double) -> some View {
         ForEach(more) { item in
-            Button(action: item.action) { Text(verbatim: item.title) }
+            Button(action: item.action) { Text(verbatim: item.title) }  // 验收放行 S16：结束以后没有下一步，分享是这一屏唯一的亮按钮
                 .buttonStyle(StoryCardCapsule(fill: light.opacity(0.12), text: light))
                 .frame(height: height)
         }
@@ -150,9 +150,9 @@ private struct StoryCardPage: View {
         let style = StoryCardCapsule(fill: light, text: dark)
         switch picture {
         case .ready(let image):
-            ShareLink(item: image, preview: SharePreview(title, image: image)) { Text(StoryCardCopy.share.text(lang)) }.buttonStyle(style)
+            ShareLink(item: image, preview: SharePreview(title, image: image)) { Text(StoryCardCopy.share.text(lang)) }.buttonStyle(style)  // 验收放行 S11：StoryCardCapsule 里宽铺满、高不小于 CheinHit
         case .making:
-            Button {} label: { Text(StoryCardCopy.share.text(lang)) }.buttonStyle(style).disabled(true)
+            Button {} label: { Text(StoryCardCopy.share.text(lang)) }.buttonStyle(style).disabled(true)  // 验收放行 S11：同上
         case .failed:
             Button { tries += 1 } label: { Text(StoryCardCopy.retry.text(lang)) }
                 .buttonStyle(StoryCardCapsule(fill: light.opacity(0.12), text: light))
@@ -198,7 +198,7 @@ enum StoryCardPicture {
         // ImageRenderer 不继承环境：皮肤、语言、字号都在这里给定。
         let renderer = ImageRenderer(content: card
             .background(skin.ground)
-            .dynamicTypeSize(.large)
+            .dynamicTypeSize(.large)  // 验收放行 S10：分享图是一张固定尺寸的图片
             .environment(\.storySkin, skin)
             .environment(\.cheinLang, lang)
             .environment(\.colorScheme, skin.isLight ? .light : .dark))

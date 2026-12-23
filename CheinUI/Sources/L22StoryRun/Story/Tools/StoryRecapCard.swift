@@ -70,7 +70,7 @@ struct StoryRecapCard: View {
     private func score(_ score: StoryRecapView.Score) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(verbatim: "\(score.total)").font(.system(size: min(big, 92), weight: .heavy).monospacedDigit()).foregroundStyle(skin.ink)
+                Text(verbatim: "\(score.total)").font(.system(size: min(big, 92), weight: .heavy).monospacedDigit()).foregroundStyle(skin.ink)  // 验收放行 S10：big 跟系统字号走，只设了上限
                 Text(StoryToolsCopy.outOf(score.full).text(lang)).font(.subheadline.weight(.semibold)).foregroundStyle(skin.inkSoft)
             }
             Capsule().fill(skin.ink.opacity(0.14)).frame(height: 6)

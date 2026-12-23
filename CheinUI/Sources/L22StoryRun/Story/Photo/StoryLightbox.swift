@@ -86,7 +86,7 @@ public struct StoryLightbox: View {
             .opacity(shade * dim)
         }
         .contentShape(Rectangle())
-        .onTapGesture { close() }
+        .onTapGesture { close() }  // 验收放行 S16：看图是附带的，没有要做的事
         .gesture(drag(target.size, in: geo.size).simultaneously(with: pinch(target, in: geo.size)))
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -141,7 +141,7 @@ public struct StoryLightbox: View {
                 .font(.system(.subheadline, weight: .bold))
                 .foregroundStyle(StoryPaint.dark)
                 .padding(.horizontal, 18)
-                .frame(minHeight: StoryStopLayout.minimumHit)
+                .frame(minWidth: StoryStopLayout.minimumHit, minHeight: StoryStopLayout.minimumHit)
                 .background(StoryPaint.light, in: Capsule())
         }
         .buttonStyle(.cheinCard)
@@ -167,7 +167,7 @@ public struct StoryLightbox: View {
     private var closeButton: some View {
         Button { close() } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 16, weight: .bold))
+                .font(.system(size: 16, weight: .bold))  // 验收放行 S10：44 点圆里的叉号
                 .foregroundStyle(StoryPaint.light)
                 .frame(width: StoryStopLayout.minimumHit, height: StoryStopLayout.minimumHit)
                 .background { StoryPhotoGlass(solid: reduceTransparency) }

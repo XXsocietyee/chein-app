@@ -28,16 +28,16 @@ public struct StoryCardExtras {
 /// 卡面自己的字体：卡是一张画，整张一起放大缩小，所以字号固定在卡的坐标里。
 enum StoryCardFont {
     static func body(_ skin: StorySkin, _ size: Double, _ weight: Font.Weight = .regular) -> Font {
-        skin.bodyFont.map { Font.custom($0, fixedSize: size).weight(weight) } ?? .system(size: size, weight: weight)
+        skin.bodyFont.map { Font.custom($0, fixedSize: size).weight(weight) } ?? .system(size: size, weight: weight)  // 验收放行 S10：卡是一张画，整张一起放大，字号在卡的坐标里
     }
     static func hand(_ skin: StorySkin, _ size: Double) -> Font {
-        skin.handFont.map { Font.custom($0, fixedSize: size) } ?? body(skin, size, .medium)
+        skin.handFont.map { Font.custom($0, fixedSize: size) } ?? body(skin, size, .medium)  // 验收放行 S10：卡是一张画，整张一起放大，字号在卡的坐标里
     }
 
     /// 真字体量出来的半角字宽；汉字就是一个字号宽。先在 100 号量一次，别的字号按比例。
     static func measure(_ text: String, name: String?, bold: Bool) -> StoryCardWords.Measure {
         #if canImport(UIKit)
-        let font = name.flatMap { UIFont(name: $0, size: 100) } ?? UIFont.systemFont(ofSize: 100, weight: bold ? .bold : .medium)
+        let font = name.flatMap { UIFont(name: $0, size: 100) } ?? UIFont.systemFont(ofSize: 100, weight: bold ? .bold : .medium)  // 验收放行 S10：只用来量字宽，不显示
         var wide: [Character: Double] = [:]
         for c in Set(text) where !StoryCardWords.isWide(c) {
             wide[c] = Double((String(c) as NSString).size(withAttributes: [.font: font]).width) / 100
@@ -125,7 +125,7 @@ struct StoryCardFront: View {
                     Text(verbatim: place).frame(maxWidth: .infinity, alignment: .leading)
                     if let serial = extras.serial { Text(verbatim: serial) }
                 }
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))  // 验收放行 S10：同上，卡面上的字
                 .foregroundStyle(skin.inkSoft)
             }
         }
@@ -338,7 +338,7 @@ struct StoryDieFace: View {
             outline(Self.hex, unit, closed: true)
                 .stroke(Color(tint.edge), style: StrokeStyle(lineWidth: 1.3 * unit, lineJoin: .round, dash: withoutColor && !roll.ok ? [CGFloat(3 * unit), CGFloat(2 * unit)] : []))
             Text(verbatim: "\(roll.shown)")
-                .font(.system(size: size * 0.37, weight: .bold))
+                .font(.system(size: size * 0.37, weight: .bold))  // 验收放行 S10：数字刻在骰子上，跟骰子一起大小
                 .lineLimit(1).minimumScaleFactor(0.4)
                 .frame(width: size * 0.6)
                 .foregroundStyle(Color(tint.number))

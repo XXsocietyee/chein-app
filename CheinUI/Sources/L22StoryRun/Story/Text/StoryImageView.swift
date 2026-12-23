@@ -63,7 +63,7 @@ public struct StoryImageView: View {
     }
 
     private var failed: some View {
-        Button { attempt += 1 } label: {
+        Button { attempt += 1 } label: {  // 验收放行 S16：图没下来时的重试，不挡主线
             StoryPlate(aspect: aspect) {
                 Image(systemName: "arrow.clockwise").font(.title2.weight(.semibold)).foregroundStyle(skin.ink)
                     .frame(minWidth: 56, minHeight: 56)
@@ -217,11 +217,11 @@ private struct StoryRevealMask: View {
                 let g = StoryImageReveal.soft(p)
                 context.clipToLayer { layer in
                     layer.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .linearGradient(
-                        Gradient(colors: [.black, .black.opacity(0)]), startPoint: CGPoint(x: 0, y: h * (1 - g.solid)), endPoint: CGPoint(x: 0, y: h * (1 - g.clear))))
+                        Gradient(colors: [.black, .black.opacity(0)]), startPoint: CGPoint(x: 0, y: h * (1 - g.solid)), endPoint: CGPoint(x: 0, y: h * (1 - g.clear))))  // 验收放行 S04：遮罩，黑色不会显示
                 }
             }
             context.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .linearGradient(
-                Gradient(colors: [.black, .black.opacity(0)]), startPoint: CGPoint(x: 0, y: h * StoryImageReveal.bottomFade), endPoint: CGPoint(x: 0, y: h)))
+                Gradient(colors: [.black, .black.opacity(0)]), startPoint: CGPoint(x: 0, y: h * StoryImageReveal.bottomFade), endPoint: CGPoint(x: 0, y: h)))  // 验收放行 S04：遮罩，黑色不会显示
         }
     }
 
