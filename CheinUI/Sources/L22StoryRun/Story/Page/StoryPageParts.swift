@@ -1,0 +1,111 @@
+import CheinDesign
+import SRCore
+import SRStory
+import SwiftUI
+
+/// 一章的标题，和从底下升起来的下一章用同一个样子，所以走过去时看不出换了人。
+struct StoryChapterName: View {
+    let kicker: String, name: String
+    @Environment(\.storySkin) private var skin
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
+
+    var body: some View {
+        // 纸本这两行也是楷体，和正文同一种字。
+        VStack(alignment: .leading, spacing: 10) {
+            Text(kicker).font(skin.fixedBody(12 * unit)).fontWeight(.bold).tracking(2.88 * unit).foregroundStyle(skin.accent)
+            Text(name).font(skin.fixedBody(24 * unit)).fontWeight(.bold).foregroundStyle(skin.ink)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.leading)
+    }
+}
+
+/// 出场一次：从 `y` 那么远的地方走到位。起点在第一次创建时定下，之后不再变。
+struct StoryArrive: ViewModifier {
+    let motion: Animation
+    @State private var y: Double
+    @State private var opacity: Double
+
+    init(y: Double, opacity: Double, motion: Animation) {
+        self.motion = motion
+        _y = State(initialValue: y); _opacity = State(initialValue: opacity)
+    }
+
+    func body(content: Content) -> some View {
+        content.offset(y: y).opacity(opacity).onAppear {
+            guard y != 0 || opacity != 1 else { return }
+            withAnimation(motion) { y = 0; opacity = 1 }
+        }
+    }
+}
+
+extension Animation {
+    static var storyCarry: Animation {
+        let c = StoryCarry.curve
+        return .timingCurve(c.0, c.1, c.2, c.3, duration: StoryCarry.duration)
+    }
+}
+
+struct StoryPageDieButton: View {
+    let label: String, size: Double, cued: Bool
+    let action: (CGRect) -> Void
+    @State private var spot = CGRect.zero
+
+    var body: some View {
+        Button { action(spot) } label: {  // 验收放行 S11：外面按 StoryTailPlace.hit 给它一块不小于 44 的地方，它铺满
+            StoryDie(roll: nil, size: size)
+                .modifier(StoryDieSpot { spot = $0 })
+                .storyCue(active: cued, kind: .tap)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(CheinPressStyle(.card, haptic: false))
+        .accessibilityLabel(Text(label))
+    }
+}
+
+/// 一章的尽头：下一章的名字，或者滚过来的骰子。
+struct StoryNextRow: View {
+    let model: StoryPageModel, next: StoryPageContext.Next, theme: String
+    let hold: StoryHold?, hasDice: Bool, layout: StoryPageLayout, cued: Bool
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.storySkin) private var skin
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
+
+    private var isDie: Bool { next == .ending && hasDice }
+
+    var body: some View {
+        let look = StoryNextLook(progress: model.progress, isDie: isDie, reduced: reduced)
+        Button(action: action) {
+            label
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: isDie ? .center : .top)
+                .contentShape(Rectangle())
+                .rotationEffect(.degrees(look.turn))
+                .offset(x: look.x, y: look.y)
+        }
+        .buttonStyle(.cheinRow)
+        .opacity(look.opacity)
+        .storyCue(active: cued, kind: .scroll)
+        .accessibilityLabel(Text(spoken.text(lang)))
+    }
+
+    @ViewBuilder private var label: some View {
+        switch next {
+        case .chapter(let number, let name):
+            StoryChapterName(kicker: StoryPageCopy.kicker(number: number, theme: theme).text(lang), name: name)
+        case .ending where hasDice:
+            StoryDie(roll: nil, size: max(46, layout.die)).modifier(StoryDieSpot { model.dieSpot = $0 })
+        case .ending:
+            Text(StoryPageCopy.ending.text(lang)).font(StorySkin.ui(24 * unit, .bold)).foregroundStyle(skin.ink).frame(maxWidth: .infinity)
+        }
+    }
+
+    private var spoken: CheinCopy {
+        if let hold { return StoryPageCopy.held(hold) }
+        if case .chapter(_, let name) = next { return StoryPageCopy.enter(name) }
+        return StoryPageCopy.enterEnding
+    }
+}
