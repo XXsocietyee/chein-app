@@ -1120,6 +1120,9 @@ struct ClubDetailPage: View {
                         .accessibilityAddTraits(followed.contains(post.id) ? .isSelected : [])
                     }
                 }
+                // The badge sits on the avatar's edge and its 44 pt target reaches past the avatar by the same offset:
+                // the post text starts beside it, not under it.
+                .padding(.trailing, L08PostAuthor.showsFollowBadge(post, live: live != nil) ? CheinRadius.xs : 0)
                 VStack(alignment: .leading, spacing: CheinRadius.xs) {
                     HStack(alignment: .center, spacing: CheinRadius.s) {
                         Button {
