@@ -44,6 +44,8 @@ public struct PetSheet: Hashable, Sendable {
 
     public var path: String { "\(pet.rawValue)/\(act.rawValue)@\(size.rawValue).webp" }
     public var url: URL { Self.base.appendingPathComponent(path) }
+    /// 静止的一张（idle 第 12 帧），一格大小。选宠物、纪念卡这种不动的地方用。
+    public static func still(_ pet: Pet, _ size: Size) -> URL { base.appendingPathComponent("\(pet.rawValue)/still@\(size.rawValue).webp") }
     public var pixels: (width: Int, height: Int) {
         let rows = (act.clip.frames + Self.columns - 1) / Self.columns
         return (size.cell.width * Self.columns, size.cell.height * rows)

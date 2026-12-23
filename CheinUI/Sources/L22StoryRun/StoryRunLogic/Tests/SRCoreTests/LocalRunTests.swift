@@ -84,4 +84,35 @@ final class LocalRunTests: XCTestCase {
         XCTAssertFalse(RunRules.allows(.check(stop: 2, seq: 1, payload: .null), in: run))
         XCTAssertTrue(RunRules.allows(.check(stop: 0, seq: 1, payload: .null), in: run))
     }
+
+    /// 没配过、配过但这一站没有、有：三种要分得开，编出去再解回来也不变。
+    func testLegTellsUnsetFromEmpty() throws {
+        var config = LocalRun.Config(); XCTAssertEqual(LocalRun(config).run.leg, .unset)
+        config.petStops = [2: .object(["thing": .string("gate"), "play": .string("d20")])]
+        XCTAssertEqual(LocalRun(config).run.leg, .empty)
+        config.petStops![1] = .object(["word": .string("剪刀"), "play": .string("hop")])
+        XCTAssertEqual(LocalRun(config).run.leg.leg?.word, "剪刀")
+        for slot in [RunLegSlot.unset, .empty, LocalRun(config).run.leg] {
+            var run = Samples.run("走故事"); run.leg = slot
+            XCTAssertEqual(try JSONDecoder().decode(RunState.self, from: JSONEncoder().encode(run)).leg, slot)
+        }
+        var run = LocalRun(config); try run.step(.start(pet: .peng)) { 14 }; try run.step(.points(RunStats(hp: 4, sta: 6, luck: 4))) { 0 }
+        XCTAssertTrue(RunRules.allows(.deed(stop: 1), in: run.run))
+        try run.arrive(stop: 1, kind: "image", clean: false)
+        XCTAssertFalse(RunRules.allows(.deed(stop: 2), in: run.run), "掷骰子的那种没有奖励")
+    }
+
+    func testSideHintsAreGivenOneByOne() async throws {
+        var config = LocalRun.Config(); config.afterStop = 1
+        let server = try await opened([14, 20], config: config)
+        try await server.stop(kind: "image"); _ = try await server.send(.roll(.mid))
+        for seq in 0...1 {
+            let before = try await server.state().run!
+            XCTAssertTrue(RunRules.allows(.hint(stop: 0, seq: seq), in: before))
+            _ = try await server.send(.hint(stop: 0, seq: seq))
+        }
+        let run = try await server.state().run!
+        XCTAssertEqual(run.side?.hints, config.sideHints); XCTAssertEqual(run.stat?.luck, 4, "支线的提示不扣幸运")
+        XCTAssertFalse(RunRules.allows(.hint(stop: 0, seq: 2), in: run))
+    }
 }

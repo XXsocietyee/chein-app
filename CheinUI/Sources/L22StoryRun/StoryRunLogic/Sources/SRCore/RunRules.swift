@@ -55,10 +55,10 @@ public enum RunRules {
         case .roll(let spot): run.rollable == spot
         case .reroll(let spot), .accept(let spot): run.die(spot)?.canReroll == true
         case .heal: !run.zero.isEmpty
-        case .deed(let stop): run.stat != nil && !run.deeds.contains(stop)
+        case .deed(let stop): run.stat != nil && !run.deeds.contains(stop) && !(run.leg.leg?.stop == stop && run.leg.leg?.rewards == false)
         case .check(let stop, _, _): run.stat != nil && (stop == 0 ? run.side?.done == false : stop == run.road.now) && run.judges["\(stop)"]?.result != .solved
-        case .hint(let stop, _): stop == run.road.now && (run.stat?.luck ?? 0) > 0 && run.passes["\(stop)"] == nil
-        case .item(let stop, let what): run.items.first { $0.stop == stop }.map { item in
+        case .hint(let stop, _): stop == 0 ? run.side.map { !$0.done && $0.hintLeft > 0 } ?? false : stop == run.road.now && (run.stat?.luck ?? 0) > 0 && run.passes["\(stop)"] == nil
+        case .item(let stop, let what): run.items.first { $0.stop == stop && $0.from == nil }.map { item in
             switch what {
             case .use: item.in == .bag && item.stat.map { run.stat![$0] < caps[$0] } ?? false
             case .drop: true

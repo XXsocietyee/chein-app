@@ -1,0 +1,620 @@
+{
+ "from": "contract/dice-run/dice-run-cases.json",
+ "suggest": [
+  {
+   "n": 1,
+   "base": 6,
+   "suggest": {
+    "hp": 2,
+    "sta": 2,
+    "luck": 2
+   }
+  },
+  {
+   "n": 5,
+   "base": 6,
+   "suggest": {
+    "hp": 2,
+    "sta": 2,
+    "luck": 2
+   }
+  },
+  {
+   "n": 6,
+   "base": 6,
+   "suggest": {
+    "hp": 2,
+    "sta": 2,
+    "luck": 2
+   }
+  },
+  {
+   "n": 7,
+   "base": 7,
+   "suggest": {
+    "hp": 2,
+    "sta": 3,
+    "luck": 2
+   }
+  },
+  {
+   "n": 9,
+   "base": 9,
+   "suggest": {
+    "hp": 2,
+    "sta": 5,
+    "luck": 2
+   }
+  },
+  {
+   "n": 10,
+   "base": 10,
+   "suggest": {
+    "hp": 3,
+    "sta": 4,
+    "luck": 3
+   }
+  },
+  {
+   "n": 11,
+   "base": 11,
+   "suggest": {
+    "hp": 3,
+    "sta": 5,
+    "luck": 3
+   }
+  },
+  {
+   "n": 14,
+   "base": 14,
+   "suggest": {
+    "hp": 4,
+    "sta": 6,
+    "luck": 4
+   }
+  },
+  {
+   "n": 17,
+   "base": 17,
+   "suggest": {
+    "hp": 4,
+    "sta": 9,
+    "luck": 4
+   }
+  },
+  {
+   "n": 18,
+   "base": 18,
+   "suggest": {
+    "hp": 5,
+    "sta": 8,
+    "luck": 5
+   }
+  },
+  {
+   "n": 19,
+   "base": 19,
+   "suggest": {
+    "hp": 5,
+    "sta": 9,
+    "luck": 5
+   }
+  },
+  {
+   "n": 20,
+   "base": 20,
+   "suggest": {
+    "hp": 5,
+    "sta": 10,
+    "luck": 5
+   }
+  }
+ ],
+ "points": [
+  {
+   "id": "刚好分完",
+   "base": 14,
+   "points": {
+    "hp": 5,
+    "sta": 8,
+    "luck": 1
+   },
+   "ok": true
+  },
+  {
+   "id": "三样都到上限",
+   "base": 20,
+   "points": {
+    "hp": 5,
+    "sta": 10,
+    "luck": 5
+   },
+   "ok": true
+  },
+  {
+   "id": "幸运可以是 0",
+   "base": 6,
+   "points": {
+    "hp": 1,
+    "sta": 5,
+    "luck": 0
+   },
+   "ok": true
+  },
+  {
+   "id": "生命不能是 0",
+   "base": 6,
+   "points": {
+    "hp": 0,
+    "sta": 6,
+    "luck": 0
+   },
+   "ok": false
+  },
+  {
+   "id": "体力不能是 0",
+   "base": 10,
+   "points": {
+    "hp": 5,
+    "sta": 0,
+    "luck": 5
+   },
+   "ok": false
+  },
+  {
+   "id": "少分一点",
+   "base": 14,
+   "points": {
+    "hp": 5,
+    "sta": 7,
+    "luck": 1
+   },
+   "ok": false
+  },
+  {
+   "id": "多分一点",
+   "base": 14,
+   "points": {
+    "hp": 5,
+    "sta": 9,
+    "luck": 1
+   },
+   "ok": false
+  },
+  {
+   "id": "生命超过 5",
+   "base": 14,
+   "points": {
+    "hp": 6,
+    "sta": 7,
+    "luck": 1
+   },
+   "ok": false
+  },
+  {
+   "id": "体力超过 10",
+   "base": 14,
+   "points": {
+    "hp": 2,
+    "sta": 11,
+    "luck": 1
+   },
+   "ok": false
+  },
+  {
+   "id": "幸运超过 5",
+   "base": 14,
+   "points": {
+    "hp": 2,
+    "sta": 6,
+    "luck": 6
+   },
+   "ok": false
+  },
+  {
+   "id": "负数",
+   "base": 6,
+   "points": {
+    "hp": -1,
+    "sta": 5,
+    "luck": 2
+   },
+   "ok": false
+  },
+  {
+   "id": "小数",
+   "base": 6,
+   "points": {
+    "hp": 1.5,
+    "sta": 3.5,
+    "luck": 1
+   },
+   "ok": false
+  }
+ ],
+ "bonus": [
+  {
+   "id": "路上，什么都没有",
+   "at": "mid",
+   "hp": 0,
+   "deeds": [],
+   "startOk": false,
+   "sideDone": false,
+   "list": [],
+   "sum": 0
+  },
+  {
+   "id": "路上，三颗心加线索",
+   "at": "mid",
+   "hp": 3,
+   "deeds": [],
+   "startOk": true,
+   "sideDone": false,
+   "list": [
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "clue",
+     "n": 2
+    }
+   ],
+   "sum": 5
+  },
+  {
+   "id": "路上，做成两件事",
+   "at": "mid",
+   "hp": 1,
+   "deeds": [
+    2,
+    1
+   ],
+   "startOk": false,
+   "sideDone": false,
+   "list": [
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "deed",
+     "n": 1,
+     "stop": 1
+    },
+    {
+     "k": "deed",
+     "n": 1,
+     "stop": 2
+    }
+   ],
+   "sum": 3
+  },
+  {
+   "id": "做成五件事只算最后三件",
+   "at": "end",
+   "hp": 1,
+   "deeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "startOk": false,
+   "sideDone": false,
+   "list": [
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "deed",
+     "n": 1,
+     "stop": 3
+    },
+    {
+     "k": "deed",
+     "n": 1,
+     "stop": 4
+    },
+    {
+     "k": "deed",
+     "n": 1,
+     "stop": 5
+    }
+   ],
+   "sum": 4
+  },
+  {
+   "id": "结尾，线索不再加",
+   "at": "end",
+   "hp": 2,
+   "deeds": [],
+   "startOk": true,
+   "sideDone": false,
+   "list": [
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "hp",
+     "n": 1
+    }
+   ],
+   "sum": 2
+  },
+  {
+   "id": "结尾，支线加 2",
+   "at": "end",
+   "hp": 2,
+   "deeds": [],
+   "startOk": true,
+   "sideDone": true,
+   "list": [
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "side",
+     "n": 2
+    }
+   ],
+   "sum": 4
+  },
+  {
+   "id": "路上，支线还不算",
+   "at": "mid",
+   "hp": 1,
+   "deeds": [],
+   "startOk": false,
+   "sideDone": true,
+   "list": [
+    {
+     "k": "hp",
+     "n": 1
+    }
+   ],
+   "sum": 1
+  },
+  {
+   "id": "结尾，全满",
+   "at": "end",
+   "hp": 5,
+   "deeds": [
+    6,
+    7,
+    8
+   ],
+   "startOk": true,
+   "sideDone": true,
+   "list": [
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "hp",
+     "n": 1
+    },
+    {
+     "k": "deed",
+     "n": 1,
+     "stop": 6
+    },
+    {
+     "k": "deed",
+     "n": 1,
+     "stop": 7
+    },
+    {
+     "k": "deed",
+     "n": 1,
+     "stop": 8
+    },
+    {
+     "k": "side",
+     "n": 2
+    }
+   ],
+   "sum": 10
+  }
+ ],
+ "judge": [
+  {
+   "id": "刚好够",
+   "n": 9,
+   "need": 16,
+   "plus": 7,
+   "luck": 4,
+   "want": {
+    "total": 16,
+    "ok": true,
+    "crit": false,
+    "lucky": false
+   }
+  },
+  {
+   "id": "差一点",
+   "n": 8,
+   "need": 16,
+   "plus": 7,
+   "luck": 4,
+   "want": {
+    "total": 15,
+    "ok": false,
+    "crit": false,
+    "lucky": false
+   }
+  },
+  {
+   "id": "光骰子就够",
+   "n": 18,
+   "need": 16,
+   "plus": 3,
+   "luck": 0,
+   "want": {
+    "total": 21,
+    "ok": true,
+    "crit": false,
+    "lucky": false
+   }
+  },
+  {
+   "id": "掷出 20 不看门槛也不加加成",
+   "n": 20,
+   "need": 30,
+   "plus": 7,
+   "luck": 0,
+   "want": {
+    "total": 20,
+    "ok": true,
+    "crit": true,
+    "lucky": false
+   }
+  },
+  {
+   "id": "没有幸运，1 就是 1",
+   "n": 1,
+   "need": 16,
+   "plus": 0,
+   "luck": 0,
+   "want": {
+    "total": 1,
+    "ok": false,
+    "crit": false,
+    "lucky": false
+   }
+  },
+  {
+   "id": "1 颗幸运，1 是幸运面",
+   "n": 1,
+   "need": 22,
+   "plus": 5,
+   "luck": 1,
+   "want": {
+    "total": 1,
+    "ok": true,
+    "crit": false,
+    "lucky": true
+   }
+  },
+  {
+   "id": "1 颗幸运，2 不是",
+   "n": 2,
+   "need": 22,
+   "plus": 5,
+   "luck": 1,
+   "want": {
+    "total": 7,
+    "ok": false,
+    "crit": false,
+    "lucky": false
+   }
+  },
+  {
+   "id": "2 颗幸运，2 是",
+   "n": 2,
+   "need": 22,
+   "plus": 0,
+   "luck": 2,
+   "want": {
+    "total": 2,
+    "ok": true,
+    "crit": false,
+    "lucky": true
+   }
+  },
+  {
+   "id": "3 颗幸运，3 是",
+   "n": 3,
+   "need": 22,
+   "plus": 0,
+   "luck": 3,
+   "want": {
+    "total": 3,
+    "ok": true,
+    "crit": false,
+    "lucky": true
+   }
+  },
+  {
+   "id": "4 颗幸运，4 是",
+   "n": 4,
+   "need": 22,
+   "plus": 0,
+   "luck": 4,
+   "want": {
+    "total": 4,
+    "ok": true,
+    "crit": false,
+    "lucky": true
+   }
+  },
+  {
+   "id": "5 颗幸运，5 是",
+   "n": 5,
+   "need": 22,
+   "plus": 9,
+   "luck": 5,
+   "want": {
+    "total": 5,
+    "ok": true,
+    "crit": false,
+    "lucky": true
+   }
+  },
+  {
+   "id": "5 颗幸运，6 不是",
+   "n": 6,
+   "need": 22,
+   "plus": 9,
+   "luck": 5,
+   "want": {
+    "total": 15,
+    "ok": false,
+    "crit": false,
+    "lucky": false
+   }
+  },
+  {
+   "id": "满幸运掷出 20 还是 20",
+   "n": 20,
+   "need": 22,
+   "plus": 0,
+   "luck": 5,
+   "want": {
+    "total": 20,
+    "ok": true,
+    "crit": true,
+    "lucky": false
+   }
+  }
+ ]
+}

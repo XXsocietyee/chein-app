@@ -1,3 +1,4 @@
+import CheinAssets
 import ImageIO
 import SRCore
 import SwiftUI
@@ -21,10 +22,18 @@ final class PetSheetStore {
         guard cache.get(sheet) == nil else { return }
         let url = sheet.url
         loading[sheet] = Task { [weak self] in
-            let image = await Self.fetch(url)
-            guard let self else { return }
-            self.loading[sheet] = nil
-            if let image, !Task.isCancelled { self.cache.put(image, for: sheet) }
+            var wait = 2.0
+            while !Task.isCancelled {
+                if let image = await Self.fetch(url) {
+                    guard let self, !Task.isCancelled else { return }
+                    self.cache.put(image, for: sheet)
+                    self.loading[sheet] = nil
+                    return
+                }
+                // 没网：隔一会儿再试，有网了自己换回来
+                try? await Task.sleep(for: .seconds(wait))
+                wait = min(30, wait * 2)
+            }
         }
     }
 
@@ -56,5 +65,29 @@ struct PetFrame: View {
         }
         .aspectRatio(CGFloat(cell.width) / CGFloat(cell.height), contentMode: .fit)
         .accessibilityHidden(true)
+    }
+}
+
+/// 画这只宠物：图到了画动作，没到先画它的 idle，一张都没有（没网）先画包里那张阿蓬。
+/// 只是先顶着，玩家选的是谁、名字叫什么都不变。
+struct PetPicture: View {
+    var store: PetSheetStore
+    var sheet: PetSheet
+    /// 从这个动作开始算过了几秒。
+    var seconds: Double
+    var reduced = false
+
+    var body: some View {
+        Group {
+            if let ready = store.image(sheet) {
+                PetFrame(sheet: ready.sheet, image: ready.image, frame: ready.sheet.act.frame(at: seconds, reduced: reduced))
+            } else {
+                CheinPicture("story-run/peng-still.webp", mode: .fit)
+                    .aspectRatio(360.0 / 381.0, contentMode: .fit)
+                    .accessibilityHidden(true)
+            }
+        }
+        .onAppear { store.load(sheet) }
+        .onChange(of: sheet) { _, next in store.load(next) }
     }
 }
