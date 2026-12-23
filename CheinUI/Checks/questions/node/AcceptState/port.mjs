@@ -33,13 +33,28 @@ export function confirmedOf(j, body) {
   }
   return null;
 }
-export function judgeVerdict(j, body) {
+/** 分类做完了几轮：服务器只给 placement，认下的条目里排得最后的那一类 */
+function roundsOf(j, body) {
+  const c = body.kind === 'sorting' ? confirmedOf(j, body) : null; if (!c) return null;
+  const n = body.bins.map(b => Object.values(c.map).includes(b.id)).lastIndexOf(true); return n < 0 ? null : n + 1;
+}
+export function slips(j, body) {
+  if (j.kind !== body.kind) return 0; const solved = j.result === 'solved';
+  return Math.max(0, j.seq - (body.kind === 'match' ? j.done?.pairs?.length ?? 0 : body.kind === 'sorting' ? (solved ? body.bins.length - 1 : roundsOf(j, body) ?? 0) : solved ? 1 : 0));
+}
+function shown(j, body, tried) {
+  const t = txt(j.peek?.text); if (body.kind !== 'order' || t == null) return null;
+  const ids = body.items.map(x => x.id), at = {}; for (const id of ids) { const n = whole(j.peek.at?.[id]); if (n != null) at[id] = n; }
+  if (tried && tried.length === ids.length && same([...tried].sort(), [...ids].sort())) { let n = null; for (const id of tried) { n = at[id] ?? (n == null ? null : n + 1); if (n != null) at[id] = n; } }
+  return t.trim() && ids.every(id => at[id] >= 0 && at[id] < ids.length) && uniq(Object.values(at)) ? { text: t, at } : null;
+}
+export function judgeVerdict(j, body, { word = null, tried = null } = {}) {
   if (j.kind !== body.kind) return null;
   const ids = body.kind === 'spell' ? j.bad.filter(n => Number.isInteger(n) && body.slots[n]).map(n => String(body.slots[n].index)) : j.bad.filter(x => typeof x === 'string');
-  const base = { reply: '', cooldown: 0, seq: j.seq, confirmed: confirmedOf(j, body), rounds: j.done?.cats ? Object.keys(j.done.cats).length : null };
-  return j.result === 'step' ? { o: 'step', ...base } : j.result === 'solved' ? { o: 'right', ...base } : j.result === 'wrong' ? { o: 'wrong', wrongIDs: ids, ...base } : null;
+  const base = { reply: '', cooldown: 0, seq: j.seq, confirmed: confirmedOf(j, body), rounds: roundsOf(j, body), peek: null, word: null };
+  return j.result === 'step' ? { o: 'step', ...base } : j.result === 'solved' ? { o: 'right', ...base, word } : j.result === 'wrong' ? { o: 'wrong', wrongIDs: ids, ...base, reply: saidOf(j.text), peek: shown(j, body, tried) } : null;
 }
-export const V = (o, x = {}) => ({ o, reply: '', wrongIDs: null, cooldown: 0, seq: null, confirmed: null, rounds: null, ...x });
+export const V = (o, x = {}) => ({ o, reply: '', wrongIDs: null, cooldown: 0, seq: null, confirmed: null, rounds: null, peek: null, word: null, ...x });
 
 // ---------- QuestionSession.swift ----------
 export function fits(p, b) {
@@ -70,8 +85,10 @@ export class Session {
   get firstTry() { return this.misses === 0 && !this.missedBefore; }
   go(p, v = null) { this.phase = p; this.verdict = v; }
   restore(j, id = 'restored') {
-    const v = this.phase === 'entering' ? judgeVerdict(j, this.body) : null; if (!v) return;
-    this.seq = j.seq; this.question.confirmed = v.confirmed; this.question.rounds = v.rounds ?? 0;
+    if (this.phase !== 'entering' || j.kind !== this.body.kind) return;
+    this.seq = j.seq; if (slips(j, this.body) > 0) this.missedBefore = true;
+    const v = judgeVerdict(j, this.body); if (!v) return;
+    this.question.confirmed = v.confirmed; this.question.rounds = v.rounds ?? 0; this.keep(v);
     if (v.o === 'wrong') this.missedBefore = true;
     if (v.o === 'right') this.finish(v, id);
   }
@@ -89,15 +106,22 @@ export class Session {
     const sent = r.payload; this.pending = null;
     if (v.seq != null) this.seq = v.seq;
     if (v.confirmed) this.question.confirmed = v.confirmed;
-    if (v.rounds != null) this.question.rounds = v.rounds; else if (sent.t === 'round' && v.o !== 'wrong') this.question.rounds += 1;
+    if (sent.t === 'round' && v.o !== 'wrong') this.question.rounds = Math.max(this.question.rounds + 1, v.rounds ?? 0); else if (v.rounds != null) this.question.rounds = Math.max(this.question.rounds, v.rounds);
+    this.keep(v);
     if (v.o === 'right') { if (!v.confirmed) this.confirm(sent); if (r.seq == null) this.go('right', v); else this.finish(v, id + '-all'); }
     else if (v.o === 'step') { if (!v.confirmed) this.confirm(sent); this.go('playing'); }
-    else if (v.o === 'ended') this.go('ended', v);
+    else if (v.o === 'ended') { if (this.body.kind !== 'story') this.misses += 1; this.go('ended', v); }
     else if (v.o === 'wrong') { this.misses += 1; this.readyAt = now + Math.max(0, v.cooldown); this.go('wrong', v); }
+    else if (v.o === 'next' && this.body.kind !== 'story') this.go('playing');
     else if (v.o === 'next') { this.question.body = { kind: 'story', step: v.step }; if (v.step.terminal) this.go('ended', v); else this.go('playing'); }
     return true;
   }
-  finalAccepted(id, reply = '') { if (this.final?.id !== id) return; this.final = null; if (this.phase === 'right' && reply) this.verdict = { ...this.verdict, reply }; }
+  finalAccepted(id, reply = '', word = null) { if (this.final?.id !== id) return; this.final = null; if (this.phase !== 'right') return; this.verdict = { ...this.verdict, reply: reply || this.verdict.reply, word: word ?? this.verdict.word }; this.keep(this.verdict); }
+  finalRejected(id, v, now) {
+    if (this.final?.id !== id || !['wrong', 'ended'].includes(v.o)) return;
+    this.final = null; this.question.confirmed = null; this.question.rounds = 0; this.misses += 1; this.readyAt = now + Math.max(0, v.cooldown); this.go(v.o, v);
+  }
+  keep(v) { if (this.body.kind !== 'order') return; if (v.peek) this.question.peek = v.peek; if (v.o === 'right' && v.word?.trim()) this.body.word = v.word; }
   finish(v, id) { this.go('right', v); this.final = this.question.confirmed ? { id, questionID: this.question.id, payload: this.question.confirmed, seq: null } : null; }
   overlaps(p) {
     const c = this.question.confirmed; if (!c) return false;
@@ -129,9 +153,9 @@ export function standing(saved, question, scope, passed = false, seq = 0) {
 export class Shell {
   constructor(question, { scope = '局', missedBefore = false, passed = null, answer = null, judge = null, saved = null } = {}) {
     this.scope = scope; const s = this.s = new Session(question, { missedBefore, passed }); if (judge) s.restore(judge);
-    this.answered = clone(s.question); this.answer = answer ?? s.question.confirmed; this.stage = s.isOver ? 'reading' : 'entering'; this.message = null; this.refusals = 0; this.finalState = 'none'; this.isRestored = false; this.path = []; this.box = saved;
+    this.answered = clone(s.question); this.answer = answer ?? s.question.confirmed; this.stage = s.isOver ? 'reading' : 'entering'; this.message = null; this.refusals = 0; this.finalState = 'none'; this.isRestored = false; this.lastPick = null; this.path = []; this.box = saved;
     if (s.isOver || !saved || standing(saved, s.question, scope, false, s.seq) !== 'waiting') return;
-    s.entered(); if (s.submit(saved.payload, 0, saved.requestID)) { s.offline(saved.requestID); this.answer = added(saved.payload, s.question.confirmed); this.isRestored = true; this.stage = 'live'; }
+    s.entered(); if (s.submit(saved.payload, 0, saved.requestID)) { s.offline(saved.requestID); this.answer = added(saved.payload, s.question.confirmed); this.isRestored = true; if (saved.payload.t === 'pick') this.lastPick = saved.payload.index; this.stage = 'live'; }
   }
   get canContinue() { return this.stage === 'reading' && this.s.canContinue; }
   opened() { return this.sendFinal(); }
@@ -142,7 +166,7 @@ export class Shell {
     if (this.stage !== 'live') return [];
     const asked = clone(this.s.question), r = this.s.submit(p, now, id);
     if (!r) { if (this.s.canTouch) this.refusals += 1; return this.s.canTouch && now < this.s.readyAt ? [['announce', '还要等']] : []; }
-    this.answered = asked; this.answer = p; this.message = null; this.isRestored = false;
+    this.answered = asked; this.answer = p; this.message = null; this.isRestored = false; this.lastPick = null;
     this.box = { scope: this.scope, questionID: r.questionID, requestID: r.id, payload: clone(p), seq: r.seq, stepID: asked.body.kind === 'story' ? asked.body.step.id : null };
     return [['save', this.box], ['send', r]];
   }
@@ -156,7 +180,7 @@ export class Shell {
     }
     if (s.pending?.id !== id) return [];
     if (res.offline) { if (s.phase !== 'sending') return []; s.offline(id); return [['announce', '没送到']]; }
-    if (res.refused) { s.refused(id, res.retryAt ?? 0); this.isRestored = false; this.refusals += 1; this.box = null; return [['erase', id]]; }
+    if (res.refused) { s.refused(id, res.retryAt ?? 0); this.isRestored = false; this.lastPick = null; this.refusals += 1; this.box = null; return [['erase', id]]; }
     const v = res.verdict, sent = s.pending.payload; if (!s.receive(v, id, now)) return [];
     const fx = [['erase', id]], restored = this.isRestored; this.box = null; this.isRestored = false;
     if (sent.t === 'branch' && v.o !== 'wrong' && this.answered.body.kind === 'story') this.path.push({ stepID: this.answered.body.step.id, option: this.answered.body.step.options[sent.index].id });
@@ -164,7 +188,7 @@ export class Shell {
     else if (v.o === 'step') { this.answer = s.question.confirmed; this.message = v.reply || null; }
     else if (s.isOver) {
       this.message = null; if (this.answered.body.kind !== 'story') { this.answered = clone(s.question); this.answer = s.question.confirmed ?? this.answer; }
-      fx.push(...this.sendFinal(), ...(restored ? this.settle() : [['watchSettle']]));
+      fx.push(...this.sendFinal(), ...(restored && this.answered.body.kind !== 'choice' ? this.settle() : [['watchSettle']]));
     } else this.message = v.reply || null;
     return fx;
   }
@@ -180,14 +204,16 @@ const txt = v => (typeof v === 'string' ? v : typeof v === 'number' && Number.is
 const filled = v => !(v == null || v === '' || v === false || (typeof v === 'object' && !Object.keys(v).length));
 const rows = l => list(l).map(x => ({ id: txt(x?.id) ?? '', text: txt(x?.label) ?? txt(x?.t) ?? '' })), sound = (l, n) => l.length >= n && l.every(x => x.id) && uniq(l.map(x => x.id));
 const stepOf = s => ({ id: txt(s?.id) ?? '', title: txt(s?.title) ?? '', text: txt(s?.body) ?? '', options: rows(s?.options), terminal: s?.terminal === true });
+const saidOf = v => { const s = (txt(v) ?? '').trim(); return s.startsWith('[手写]') ? s.slice(4).trim() : s; };
 export function verdictOf(c) {
-  const right = c.passed === true || c.solved === true, said = (txt(c.lastFeedback) ?? txt(c.feedback) ?? '').trim(), reply = said.startsWith('[手写]') ? said.slice(4).trim() : said;
+  const right = c.passed === true || c.solved === true, reply = saidOf(c.solved === true ? c.feedback : txt(c.lastFeedback) ?? c.feedback);
   if (right) return V('right', { reply }); if (c.finished === true) return V('ended', { reply }); if (!((whole(c.attempts) ?? 0) > 0)) return null;
   return V('wrong', { reply, cooldown: Math.min(30, Math.max(0, whole(c.mistakeCooldownSec) ?? 0)) });
 }
 export function nextOf(c) { const s = stepOf(c.currentStep); return !s.id ? null : s.terminal ? V('ended', { reply: s.text }) : V('next', { step: s }); }
-export function kitOf(kit, c, { id = 'q', title = '' } = {}) {
-  let typed = false, asked = txt(c.prompt) ?? txt(c.title) ?? '', body = null; const https = u => (u && u.startsWith('https://') ? u : null);
+export function kitOf(kit, c, { id = 'q', title = '', fallbackTitle = '' } = {}) {
+  const first = keys => keys.map(k => txt(c[k])).find(t => t?.trim()) ?? '';
+  let typed = false, asked = first(['prompt', 'title']), body = null; const https = u => (u && u.startsWith('https://') ? u : null);
   if (kit === 'qa') {
     const mode = (txt(c.mode) ?? '').toUpperCase();
     if (mode === 'TYPE') { const pool = texts(c.letterPool?.chars), n = whole(c.letterPool?.answerLength) ?? 0; if (!pool.length || n < 1 || n > pool.length) return null; typed = true; body = { kind: 'spell', slots: Array.from({ length: n }, (_, i) => ({ index: i, kind: 'BLANK', char: '' })), pool }; }
@@ -199,12 +225,13 @@ export function kitOf(kit, c, { id = 'q', title = '' } = {}) {
     }
   } else if (kit === 'hangman') {
     const pool = texts(c.pool), slots = list(c.slots).map((s, i) => { const k = ['BLANK', 'FILLED', 'PREFILLED', 'SEPARATOR'].includes(s.kind) ? s.kind : 'BLANK'; return { index: whole(s.i) ?? i, kind: k, char: k === 'BLANK' ? '' : txt(s.ch) ?? '' }; });
-    if (c.inputMode !== 'pool' || !pool.length || !slots.some(fillable) || !uniq(slots.map(s => s.index))) return null; body = { kind: 'spell', slots, pool }; if (!asked) asked = title;
+    if (c.inputMode !== 'pool' || !pool.length || !slots.some(fillable) || !uniq(slots.map(s => s.index))) return null; body = { kind: 'spell', slots, pool };
   } else if (kit === 'sort') { const items = rows(c.items); if (!sound(items, 2) || items.length > 8 || list(c.items).some(x => filled(x.img))) return null; body = { kind: 'order', items, word: null }; }
   else if (kit === 'match') { const left = rows(c.left), right = rows(c.right); if (!sound(left, 2) || !sound(right, left.length) || right.length > 8) return null; body = { kind: 'match', left, right }; }
   else if (kit === 'classify') { const bins = rows(c.bins), items = rows(c.items); if (!sound(bins, 2) || !sound(items, 1)) return null; body = { kind: 'sorting', bins, items }; }
-  else if (kit === 'branch') { const s = stepOf(filled(c.currentStep) ? c.currentStep : list(c.steps)[0]); if (!s.id || !(s.terminal || sound(s.options, 2))) return null; asked = ''; body = { kind: 'story', step: s }; }
+  else if (kit === 'branch') { const s = stepOf(filled(c.currentStep) ? c.currentStep : list(c.steps)[0]); if (!s.id || !(s.terminal || sound(s.options, 1))) return null; asked = ''; body = { kind: 'story', step: s }; }
   else return null;
+  if (body.kind === 'spell') asked = first(['prompt', 'title', 'question']) || (fallbackTitle.trim() ? fallbackTitle : title);
   const out = { question: { id, title: asked.trim(), body, confirmed: null, rounds: 0 }, passed: null, typed, missedBefore: kit !== 'branch' && (whole(c.attempts) ?? 0) > 0 && c.passed !== true };
   if (body.kind === 'story') out.passed = body.step.terminal ? V('ended', { reply: body.step.text }) : null; else { const v = verdictOf(c); if (v && v.o !== 'wrong') out.passed = v; }
   return out;
