@@ -195,11 +195,10 @@ struct SRDuelMachine: Sendable {
     private mutating func judged(_ receipt: DGReceipt) -> [SRDuelEffect] {
         if receipt.canReroll, !receipt.rerolled, !isReroll { return ask(receipt) }
         guard input.kind == .first else { phase = .done; return [.finish(receipt)] }
-        let clue = receipt.clue ?? input.clue
-        if receipt.passed, !clue.isEmpty { phase = .clue; return [.showClue(clue)] }
+        if receipt.passed, !input.clue.isEmpty { phase = .clue; return [.showClue(input.clue)] }
         if receipt.extra > 0 { return [.shareLight(receipt.extra)] + openDeal(receipt) }
         if receipt.passed { return openDeal(receipt) }
-        return [clue.isEmpty ? .consoleNoClue : .tuckClue] + openDeal(receipt)
+        return [input.clue.isEmpty ? .consoleNoClue : .tuckClue] + openDeal(receipt)
     }
 
     private mutating func ask(_ receipt: DGReceipt) -> [SRDuelEffect] {

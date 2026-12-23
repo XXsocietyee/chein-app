@@ -50,13 +50,11 @@ public struct DGReceipt: Equatable, Codable, Sendable {
     public var natural: Int, total: Int, passed: Bool, lucky: Bool, critical: Bool, rerolled: Bool
     public var canReroll: Bool, settled: Bool, base: Int, extra: Int, after: DGStats
     public var previous: DGFirstRoll?
-    /// 开局赢来的线索。掷完服务器才给，所以跟着回执来：空字是这个主题没有线索，nil 是没说（照进场时给的那句）。
-    public var clue: String?
     public init(natural: Int, total: Int, passed: Bool, lucky: Bool, critical: Bool, rerolled: Bool, after: DGStats,
-                canReroll: Bool = false, settled: Bool = true, base: Int = 0, extra: Int = 0, previous: DGFirstRoll? = nil, clue: String? = nil) {
+                canReroll: Bool = false, settled: Bool = true, base: Int = 0, extra: Int = 0, previous: DGFirstRoll? = nil) {
         self.natural = natural; self.total = total; self.passed = passed; self.lucky = lucky
         self.critical = critical; self.rerolled = rerolled; self.after = after
-        self.canReroll = canReroll; self.settled = settled; self.base = base; self.extra = extra; self.previous = previous; self.clue = clue
+        self.canReroll = canReroll; self.settled = settled; self.base = base; self.extra = extra; self.previous = previous
     }
 }
 
