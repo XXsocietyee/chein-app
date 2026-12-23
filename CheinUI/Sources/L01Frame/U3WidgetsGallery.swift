@@ -7,7 +7,8 @@ import SwiftUI
 // Arrangement: proto/pages/widgets/widgets-gallery.js (branch proto/studio-1221): 主屏幕, 锁定屏幕, 控制中心, at the
 // 402 pt phone geometry (small 170 × 170, medium 364 × 170, circle 72, rectangle 160 × 72, corner 22), smaller on
 // narrow phones. Each preview draws the widget that ships (LiveActivityWidget/QuestBoardWidgets.swift,
-// QuestNextStopWidget.swift, QuestControlWidgets.swift): its dark surface, its one accent symbol, its layout, its texts.
+// QuestNextStopWidget.swift, QuestControlWidgets.swift): its dark surface, its layout, its texts, in black, white and
+// grey with the icons alone in colour (ui-3 12-23, as the widgets).
 // Under each widget the name iOS shows in its own gallery. One capsule at the bottom opens 添加小组件
 // (`u3WidgetHowtoSheet`, CheinRoute/U3WidgetHowto.swift).
 // Left out on purpose: sky and appearance switches, notes, StandBy, the large passport widget, app icons, dock,
@@ -225,14 +226,14 @@ struct U3WidgetSurface: View {
     }
 }
 
-/// Each widget's one accent, as the widget extension draws it. The extension sets no accent colour of its own, so its
-/// `accentColor` and `.tint` (城市进度, 城市护照) are the system blue.
-enum U3WidgetAccent {
+/// The icons' colours, as the widget extension draws them, and for icons only (ui-3 12-23): numbers, rings, the grid,
+/// times and buttons are black, white and grey. The extension sets no accent colour of its own, so its `accentColor`
+/// and `.tint` (城市进度, 城市护照) are the system blue.
+enum U3WidgetIconTint {
     static let system = Color.blue // default-ok: the widget extension's own tint (no accent colour set), QuestBoardWidgets
     static let event = Color.orange
     static let streak = Color.green
     static let community = Color.blue // default-ok: QuestCommunityWidget's accent is `.blue`
-    static let play = Color.white
 }
 
 enum U3WidgetFont {
@@ -243,7 +244,7 @@ enum U3WidgetFont {
     static let headline = Font.chein(.body, weight: .semibold)
 }
 
-/// `QuestBoardHeading`: caption heading with the accent glyph.
+/// `QuestBoardHeading`: caption heading; its glyph is the only part in `tint`.
 struct U3WidgetHeading: View {
     let title: String
     let symbol: String
@@ -261,25 +262,24 @@ struct U3WidgetHeading: View {
     }
 }
 
-/// `QuestBoardCounter`, without the rolling transition (the page does not move).
+/// `QuestBoardCounter`, without the rolling transition (the page does not move): primary, grey at 0.
 struct U3WidgetCounter: View {
     let value: Int
-    let tint: Color
 
     var body: some View {
         Text(verbatim: U3WidgetRules.count(value))
             .font(U3WidgetFont.counter)
             .monospacedDigit()
-            .foregroundStyle(value > 0 ? tint : Color.secondary)
+            .foregroundStyle(value > 0 ? Color.primary : Color.secondary)
             .minimumScaleFactor(0.6)
             .lineLimit(1)
     }
 }
 
-/// `Gauge` in `.accessoryCircularCapacity`: a ring with the value inside.
+/// `Gauge` in `.accessoryCircularCapacity` / `QuestCityFlexRing`: a ring with the value inside, the lit share in the
+/// primary colour on a track of the primary colour at 0.2.
 struct U3WidgetRing: View {
     let value: Double
-    let tint: Color
     /// Nil: as large as the space allows (square), up to `maxDiameter`.
     let diameter: CGFloat?
     let line: CGFloat
@@ -295,10 +295,10 @@ struct U3WidgetRing: View {
 
     private var ring: some View {
         ZStack {
-            Circle().stroke(tint.opacity(0.3), lineWidth: line)
+            Circle().stroke(Color.primary.opacity(0.2), lineWidth: line)
             Circle()
                 .trim(from: 0, to: max(0, min(1, value)))
-                .stroke(tint, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .stroke(Color.primary, style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text(verbatim: U3WidgetRules.percent(value))
                 .font(.chein(.caption, weight: .semibold))
@@ -318,7 +318,7 @@ struct U3PassportEntryFace: View {
         VStack(alignment: .leading, spacing: 4) {
             Image(systemName: "book.closed")
                 .font(.chein(.title2))
-                .foregroundStyle(U3WidgetAccent.system)
+                .foregroundStyle(U3WidgetIconTint.system)
             Spacer(minLength: 0)
             Text(U3WidgetCopy.passportTitle.text(lang)).font(U3WidgetFont.headline).lineLimit(2)
             Text(U3WidgetCopy.passportSubtitle.text(lang)).font(.chein(.caption)).foregroundStyle(.secondary)
@@ -359,19 +359,19 @@ struct U3CitySmallFace: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let name = city?.cityName, !name.isEmpty {
-                U3WidgetHeading(title: name, symbol: "building.2", tint: U3WidgetAccent.system)
+                U3WidgetHeading(title: name, symbol: "building.2", tint: U3WidgetIconTint.system)
             } else {
-                U3WidgetHeading(title: U3WidgetCopy.cityHeading.text(lang), symbol: "building.2", tint: U3WidgetAccent.system)
+                U3WidgetHeading(title: U3WidgetCopy.cityHeading.text(lang), symbol: "building.2", tint: U3WidgetIconTint.system)
             }
             if let revealed = city?.revealed {
                 // ui-3 12-23: the ring takes the height that is left (76 pt at most), so it fits every small size.
-                U3WidgetRing(value: revealed, tint: U3WidgetAccent.system, diameter: nil, line: 7)
+                U3WidgetRing(value: revealed, diameter: nil, line: 7)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Text(U3WidgetCopy.cityRevealed.text(lang)).font(.chein(.caption)).foregroundStyle(.secondary)
             } else if let stamps = city?.stamps {
                 Spacer(minLength: 0)
                 VStack(alignment: .leading, spacing: 0) {
-                    U3WidgetCounter(value: stamps, tint: U3WidgetAccent.system)
+                    U3WidgetCounter(value: stamps)
                     Text(U3WidgetCopy.cityStamps.text(lang)).font(.chein(.caption)).foregroundStyle(.secondary)
                 }
             } else {
@@ -395,12 +395,12 @@ struct U3StreakSmallFace: View {
     var body: some View {
         let streak = U3WidgetRules.streak(days, now: now)
         VStack(alignment: .leading, spacing: U3StreakSmallMetrics.spacing) {
-            U3WidgetHeading(title: U3WidgetCopy.streakHeading.text(lang), symbol: "figure.walk", tint: U3WidgetAccent.streak)
+            U3WidgetHeading(title: U3WidgetCopy.streakHeading.text(lang), symbol: "figure.walk", tint: U3WidgetIconTint.streak)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(verbatim: String(streak))
                     .font(U3WidgetFont.counter)
                     .monospacedDigit()
-                    .foregroundStyle(streak > 0 ? U3WidgetAccent.streak : Color.secondary)
+                    .foregroundStyle(streak > 0 ? Color.primary : Color.secondary)
                 Text(U3WidgetCopy.streakDays.text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(.secondary)
@@ -416,6 +416,7 @@ struct U3StreakSmallFace: View {
 }
 
 /// The small grid: `U3WidgetRules.streakRows` (oldest week on top, Monday on the left), today outlined, future empty.
+/// `QuestStreakCellStyle`: walked in the primary colour, not walked at 0.14, today's fill 2 pt inside its outline.
 struct U3StreakGrid: View {
     let days: [String]
     let now: Date
@@ -467,18 +468,22 @@ struct U3StreakCell: View {
     let isToday: Bool
     let isFuture: Bool
 
+    static let notWalkedOpacity = 0.14
+    static let todayInset: CGFloat = 2
+
     private var fill: Color {
         if isFuture { return Color.clear }
-        return walked ? U3WidgetAccent.streak : Color.white.opacity(0.12)
+        return walked ? Color.primary : Color.primary.opacity(Self.notWalkedOpacity)
     }
 
     var body: some View {
         RoundedRectangle(cornerRadius: 2.5, style: .continuous)
             .fill(fill)
+            .padding(isToday ? Self.todayInset : 0)
             .overlay {
                 if isToday {
                     RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.8), lineWidth: 1)
+                        .strokeBorder(Color.primary, lineWidth: 1)
                 }
             }
     }
@@ -496,7 +501,7 @@ struct U3EventMediumFace: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     U3WidgetHeading(title: U3WidgetCopy.eventHeading.text(lang), symbol: "calendar.badge.clock",
-                                    tint: U3WidgetAccent.event)
+                                    tint: U3WidgetIconTint.event)
                     Text(verbatim: event.title).font(U3WidgetFont.headline).lineLimit(2)
                     if let place = event.place, !place.isEmpty {
                         Label {
@@ -517,16 +522,17 @@ struct U3EventMediumFace: View {
                         .minimumScaleFactor(0.6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // `QuestBoardAction` in full colour: the primary (white) capsule, the label and its icon in black.
                 Label(U3WidgetCopy.eventJoin.text(lang), systemImage: "arrow.right.circle.fill")
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(Color.black)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(U3WidgetAccent.event, in: Capsule())
+                    .background(Color.primary, in: Capsule())
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                U3WidgetHeading(title: U3WidgetCopy.eventHeading.text(lang), symbol: "calendar", tint: U3WidgetAccent.event)
+                U3WidgetHeading(title: U3WidgetCopy.eventHeading.text(lang), symbol: "calendar", tint: U3WidgetIconTint.event)
                 Spacer(minLength: 0)
                 Text(U3WidgetCopy.eventEmpty.text(lang)).font(U3WidgetFont.headline).lineLimit(2)
                 Text(U3WidgetCopy.eventBrowse.text(lang)).font(.chein(.caption)).foregroundStyle(.secondary).lineLimit(2)
@@ -536,8 +542,8 @@ struct U3EventMediumFace: View {
     }
 }
 
-/// `QuestEventWhen`: 进行中, the countdown inside 24 hours, the start date further out. Under Reduce Motion the countdown
-/// is a still number.
+/// `QuestEventWhen`: 进行中, the countdown inside 24 hours, the start date further out, primary and bold. Under Reduce
+/// Motion the countdown is a still number.
 struct U3EventWhen: View {
     let event: U3WidgetValues.Event
     let now: Date
@@ -548,23 +554,23 @@ struct U3EventWhen: View {
     var body: some View {
         switch U3WidgetRules.when(event, now: now) {
         case .started:
-            Text(U3WidgetCopy.eventStarted.text(lang)).font(font).foregroundStyle(U3WidgetAccent.event)
+            Text(U3WidgetCopy.eventStarted.text(lang)).font(font).foregroundStyle(Color.primary)
         case .countdown:
             if reduceMotion {
                 Text(verbatim: U3WidgetRules.countdown(from: now, to: event.startsAt))
                     .font(font)
                     .monospacedDigit()
-                    .foregroundStyle(U3WidgetAccent.event)
+                    .foregroundStyle(Color.primary)
             } else {
                 Text(timerInterval: now...event.startsAt, countsDown: true)
                     .font(font)
                     .monospacedDigit()
-                    .foregroundStyle(U3WidgetAccent.event)
+                    .foregroundStyle(Color.primary)
             }
         case .date:
             Text(event.startsAt, format: .dateTime.month().day().hour().minute())
-                .font(U3WidgetFont.headline)
-                .foregroundStyle(U3WidgetAccent.event)
+                .font(U3WidgetFont.headline.weight(.bold))
+                .foregroundStyle(Color.primary)
         }
     }
 }
@@ -607,7 +613,7 @@ struct U3NextStopSmallFace: View {
                     Text(U3WidgetCopy.playTitle(stop.mode).text(lang))
                 }
             } icon: {
-                Image(systemName: U3NextStopStyle.symbol(stop.mode)).foregroundStyle(U3WidgetAccent.play)
+                Image(systemName: U3NextStopStyle.symbol(stop.mode)).foregroundStyle(Color.primary)
             }
             .font(.chein(.caption))
             .foregroundStyle(.secondary)
@@ -624,7 +630,7 @@ struct U3NextStopSmallFace: View {
     }
 }
 
-/// `QuestNextStopProgress`: the stop position with its `2/5`.
+/// `QuestNextStopProgress`: the stop position with its `2/5`, the bar in the primary colour.
 struct U3StopProgress: View {
     let stop: U3WidgetValues.NextStop
 
@@ -636,7 +642,7 @@ struct U3StopProgress: View {
                 Text(verbatim: U3WidgetRules.fraction(stop.stopIndex, stop.stopCount)).monospacedDigit()
             }
             .font(.chein(.caption))
-            .tint(U3WidgetAccent.play)
+            .tint(Color.primary)
         }
     }
 }
@@ -653,7 +659,7 @@ struct U3CommunitySmallFace: View {
         ViewThatFits(in: .vertical) {
             VStack(alignment: .leading, spacing: 8) {
                 U3WidgetHeading(title: U3WidgetCopy.communityHeading.text(lang), symbol: "bubble.left.and.bubble.right.fill",
-                                tint: U3WidgetAccent.community)
+                                tint: U3WidgetIconTint.community)
                 tiles
             }
             tiles
@@ -671,7 +677,7 @@ struct U3CommunitySmallFace: View {
     }
 }
 
-/// `QuestCommunityTile`: glyph, number, caption.
+/// `QuestCommunityTile`: glyph (the only part in colour), number, caption.
 struct U3CommunityTile: View {
     let title: String
     let symbol: String
@@ -679,9 +685,9 @@ struct U3CommunityTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: symbol).font(.chein(.title3)).foregroundStyle(U3WidgetAccent.community)
+            Image(systemName: symbol).font(.chein(.title3)).foregroundStyle(U3WidgetIconTint.community)
             Spacer(minLength: 0)
-            U3WidgetCounter(value: value, tint: U3WidgetAccent.community)
+            U3WidgetCounter(value: value)
             Text(verbatim: title).font(.chein(.caption)).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -789,7 +795,7 @@ struct U3CityCircleFace: View {
 
     var body: some View {
         if let revealed = city?.revealed {
-            U3WidgetRing(value: revealed, tint: Color.white, diameter: 60, line: 6)
+            U3WidgetRing(value: revealed, diameter: 60, line: 6)
         } else {
             ZStack {
                 U3AccessoryBackground()
