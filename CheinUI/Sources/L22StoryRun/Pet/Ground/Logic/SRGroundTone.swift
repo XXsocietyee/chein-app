@@ -141,7 +141,7 @@ public struct SRGroundTone: Equatable, Sendable {
     /// 顶上那一条字压在亮天上看不清：往反方向压一点，正好压到看得清为止。
     public func topShade() -> (color: SRGroundRGB, alpha: Double) {
         let top = SRGroundRGB(hex: sky), word = SRGroundRGB(hex: ink), light = word.luminance
-        let target: SRGroundRGB = light > 0.4 ? .black : .white
+        let target: SRGroundRGB = light > top.luminance ? .black : .white
         var step = 0
         while step < 30, SRGroundRGB.contrast(light, top.mixed(target, Double(step) * 0.02).luminance) < 4.8 { step += 1 }
         return (target, Double(step) * 0.02)
