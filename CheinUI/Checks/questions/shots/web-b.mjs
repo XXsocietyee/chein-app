@@ -107,7 +107,8 @@ function director() {
       verdict: G => G.ph === 'win' ? {ok: true} : G.ph === 'bad' ? {ok: false} : null, open: .528,
       cv: G => G.cv,
       async *play(G, ok) { const a = G.x.data.a, P = JN.kinds.image._.path(G, ok ? a : (a + 1) % G.n, 60).map(p => [p[0], p[1]]); await drag(G.cv, P, 1.3, {to: .5}); if (ok) yield 'mid'; const g = this, N = 1.3; for (let u = .5; u < 1 && !vd; u += .0125) await drag(G.cv, P, N, {from: u, to: Math.min(.9999, u + .0125)}); if (!vd) await drag(G.cv, P, N, {from: .9999}); else { fire(G.cv, 'up', last); held = null; } if (ok) yield 'sent'; },
-      wrong: {stardust: .75, paper: 1, survival: .6, cyber: .62}
+      read: 2.95, /* 阿蓬先原地转一圈，等它转回正脸 */
+      wrong: {stardust: .42, paper: .9, survival: .7, cyber: .7}
     },
     choice: {
       at: 6, G: () => JN.test.choice.G(), ready: G => !!G && !!G.pad && G.pad.isConnected,
@@ -122,10 +123,10 @@ function director() {
     'choice-dot': {
       at: 7, G: () => JN.play.G(), ready: G => !!G && G.ph === 'play',
       nums() { const G = this.G(), M = JN.play.G().M, S = G.S; return {note: '圆的顺序是原型按题目字数洗过的，source 是题面里的第几项', phase: G.ph, phaseTime: G.t(), ring: {x: 195, y: G.C, radius: G.RH, dot: G.r, turn: G.rot.x}, dots: G.o.map(q => ({text: q.t, source: q.src, angle: q.a0, home: q.a0 + G.rot.x, now: M.pos(G, q), font: q.f.z, lineHeight: q.f.lh, lines: q.f.L, scale: q.s.x, swell: q.sw, dead: !!q.dead})), title: {y: 112, x: 24, w: 342, ...G.lay.q}, reply: G.lay.m ? {y: G.lay.my, ...G.lay.m, dot: G.lay.dot} : null, stage: {titleScaleY: G.hs.x, titleTilt: G.ht.x}, stop: {x: 195, y: 852, r: 30 + (G.held ? 10 : 0)}, held: G.held ? G.held.i : null, atEnd: !!G.at, picked: G.pk ? G.pk.i : null, poster: G.pq ? {title: G.pq, answer: G.pa} : null, outro: G.fe ? {answer: G.fe, y: G.py, h: G.ch} : null, ground: [M.gr(G, 0), M.gr(G, 1), M.gr(G, 2)], fontFamily: S.ff, fontWeight: S.w}; },
-      verdict: G => G.ph === 'hit' || G.ph === 'good' ? {ok: true} : G.ph === 'bad' ? {ok: false} : null, open: .1,
+      verdict: G => G.ph === 'hit' || G.ph === 'good' ? {ok: true} : G.ph === 'bad' ? {ok: false} : null, open: .55,
       cv: G => G.v,
       async *play(G, ok) { const q = G.o.find(o => o.ok === ok), P = G.M.hand(G, q)[0].map(p => [p[1], p[2]]), s = .4 + Math.abs(G.M.need(q)) * .3; await drag(G.v, P, s, {to: .5}); if (ok) yield 'mid'; await drag(G.v, P, s, {from: .5}); await until(() => G.ph === 'judge'); await wait(G.tt + .5); if (ok) yield 'sent'; },
-      wrong: {stardust: .3, survival: .3}
+      wrong: {stardust: .8, survival: .8}
     }
   };
 
@@ -148,7 +149,7 @@ function director() {
     await until(() => vd); const since = () => t - vd.t;
     if (probes) { for (const p of probes) { await until(() => since() >= p - 1e-6 || done && p > since() + 9); yield {...info('probe'), at: p}; } return; }
     if (!ok) { await until(() => since() >= K.wrong[look] - 1e-6); return yield info('wrong'); }
-    await until(() => done); yield info('right'); done(); const tw = t; await until(() => t - tw >= 2.4 - 1e-6); const i = info('read'); i.clock.sinceContinueScreen = R2(t - tw); yield i;
+    await until(() => done); yield info('right'); done(); const tw = t; await until(() => t - tw >= (K.read || 2.4) - 1e-6); const i = info('read'); i.clock.sinceContinueScreen = R2(t - tw); yield i;
   };
   S9.next = async () => { const r = await S9.it.next(); CLK.flush(); await new Promise(q => CLK.native.raf(() => CLK.native.raf(q))); return r; };
 }

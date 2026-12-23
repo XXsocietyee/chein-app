@@ -1,0 +1,333 @@
+{
+ "image": "choice/cyber-open.jpg",
+ "size": [
+  780,
+  1688
+ ],
+ "jpegQuality": 95,
+ "fonts": {
+  "PingFang SC": "Noto Sans CJK SC",
+  "Songti SC": "Noto Serif CJK SC",
+  "STSong": "Noto Serif CJK SC",
+  "Helvetica Neue": "Liberation Sans",
+  "Helvetica": "Liberation Sans",
+  "Georgia": "Liberation Serif",
+  "Times New Roman": "Liberation Serif",
+  "sans-serif": "Noto Sans CJK SC",
+  "serif": "Noto Serif CJK SC"
+ },
+ "kind": "choice",
+ "theme": "cyber",
+ "palette": "default",
+ "moment": "open",
+ "question": {
+  "id": "99000016",
+  "title": "她就住在对岸，为什么一直没来拿？",
+  "data": {
+   "k": "choice",
+   "q": "她就住在对岸，为什么一直没来拿？",
+   "o": [
+    [
+     "她早就忘了这件事",
+     0,
+     ""
+    ],
+    [
+     "她找不到这间屋子",
+     0,
+     ""
+    ],
+    [
+     "她以为带子没送到",
+     1,
+     ""
+    ],
+    [
+     "她已经不住那儿了",
+     0,
+     ""
+    ]
+   ],
+   "ok": "那天她早来了一个钟头。后来再也没有人告诉她，带子到了。",
+   "no": "对岸的灯还亮着。",
+   "h": [
+    "她来问过一次，那天带子还没到。",
+    "没有人告诉过她后来的事。"
+   ],
+   "n": "十一年"
+  }
+ },
+ "clock": {
+  "t": 0.792,
+  "step": 0.017,
+  "zero": "t=0 是这道题能动的那一帧，进场动画不算"
+ },
+ "pointers": [],
+ "verdict": null,
+ "now": {
+  "held": false,
+  "finger": null,
+  "shell": {
+   "phase": "play",
+   "colors": {
+    "mat": "cyber",
+    "bg": "#0b0b0f",
+    "ink": "#ecebe4",
+    "acc": "#f3e600",
+    "lt": false,
+    "k": "#f1f0eb",
+    "gold": "#EDBB5C",
+    "face": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "veil": "#0b0b0fe0"
+   },
+   "y0": 155,
+   "question": {
+    "x": 28,
+    "y": 122,
+    "w": 334,
+    "h": 32.391,
+    "text": "她就住在对岸，为什么一直没来拿？",
+    "fontSize": 20,
+    "lineHeight": 32.4,
+    "fontWeight": "500",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(236, 235, 228)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 1,
+    "visible": true,
+    "lines": [
+     {
+      "text": "她就住在对岸，为什么一直没来拿？",
+      "x": 28,
+      "y": 126,
+      "w": 320,
+      "h": 24
+     }
+    ]
+   },
+   "message": {
+    "x": 28,
+    "y": 165,
+    "w": 334,
+    "h": 0,
+    "text": "",
+    "fontSize": 14.5,
+    "lineHeight": 21.75,
+    "fontWeight": "400",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(236, 235, 228)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 0.86,
+    "visible": true,
+    "lines": []
+   },
+   "hint": {
+    "x": 62,
+    "y": 50,
+    "w": 48,
+    "h": 44,
+    "text": "提示",
+    "fontSize": 14,
+    "lineHeight": 14,
+    "fontWeight": "500",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(236, 235, 228)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 1,
+    "visible": true,
+    "lines": [
+     {
+      "text": "提示",
+      "x": 72,
+      "y": 63,
+      "w": 28,
+      "h": 17
+     }
+    ]
+   },
+   "keepsake": null,
+   "reply": [],
+   "goOn": {
+    "x": 28,
+    "y": 748,
+    "w": 334,
+    "h": 52,
+    "text": "继续",
+    "fontSize": 16,
+    "lineHeight": 16,
+    "fontWeight": "600",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(11, 11, 15)",
+    "background": "rgb(241, 240, 235)",
+    "radius": "26px",
+    "opacity": 0,
+    "visible": false,
+    "lines": [
+     {
+      "text": "继续",
+      "x": 178.984,
+      "y": 764,
+      "w": 32.016,
+      "h": 20
+     }
+    ]
+   }
+  },
+  "stage": {
+   "note": "slips 的 top height 是现在画在哪；y0 H 是没压时的位置；squash 0 摊开 1 压扁",
+   "phase": "play",
+   "intro": false,
+   "canvas": {
+    "y": 242,
+    "h": 602
+   },
+   "stack": {
+    "top": 268.179,
+    "bottom": 751.399,
+    "x": 12,
+    "w": 366
+   },
+   "slips": [
+    {
+     "text": "她早就忘了这件事",
+     "y0": 284.179,
+     "H": 112.805,
+     "top": 284.179,
+     "height": 112.805,
+     "squash": 0,
+     "press": 1,
+     "failed": 0,
+     "won": 0,
+     "textWidth": 271.999,
+     "textHeight": 39.44,
+     "lines": [
+      {
+       "text": "她早就忘了这件事",
+       "size": 34,
+       "brush": true,
+       "width": 271.999,
+       "height": 39.44
+      }
+     ],
+     "reply": null
+    },
+    {
+     "text": "她找不到这间屋子",
+     "y0": 396.984,
+     "H": 112.805,
+     "top": 396.984,
+     "height": 112.805,
+     "squash": 0,
+     "press": 1,
+     "failed": 0,
+     "won": 0,
+     "textWidth": 271.999,
+     "textHeight": 39.44,
+     "lines": [
+      {
+       "text": "她找不到这间屋子",
+       "size": 34,
+       "brush": true,
+       "width": 271.999,
+       "height": 39.44
+      }
+     ],
+     "reply": null
+    },
+    {
+     "text": "她以为带子没送到",
+     "y0": 509.789,
+     "H": 112.805,
+     "top": 509.789,
+     "height": 112.805,
+     "squash": 0,
+     "press": 1,
+     "failed": 0,
+     "won": 0,
+     "textWidth": 271.999,
+     "textHeight": 39.44,
+     "lines": [
+      {
+       "text": "她以为带子没送到",
+       "size": 34,
+       "brush": true,
+       "width": 271.999,
+       "height": 39.44
+      }
+     ],
+     "reply": null
+    },
+    {
+     "text": "她已经不住那儿了",
+     "y0": 622.594,
+     "H": 112.805,
+     "top": 622.594,
+     "height": 112.805,
+     "squash": 0,
+     "press": 1,
+     "failed": 0,
+     "won": 0,
+     "textWidth": 271.999,
+     "textHeight": 39.44,
+     "lines": [
+      {
+       "text": "她已经不住那儿了",
+       "size": 34,
+       "brush": true,
+       "width": 271.999,
+       "height": 39.44
+      }
+     ],
+     "reply": null
+    }
+   ],
+   "centered": false,
+   "textX": 44,
+   "top": {
+    "t": 0,
+    "d": 0,
+    "v": 0,
+    "x": 0,
+    "n": 0
+   },
+   "bottomSide": {
+    "t": 0,
+    "d": 0,
+    "v": 0,
+    "x": 0,
+    "n": 0
+   },
+   "jaws": [
+    284.179,
+    735.399
+   ],
+   "pressure": 0,
+   "one": null,
+   "textScale": 1,
+   "sweep": 0,
+   "appear": 0.99,
+   "shock": 0,
+   "crush": 0,
+   "colors": {
+    "cp": "#0f1016",
+    "ca": "#ff4a63",
+    "cz": "#7fd4ff"
+   }
+  },
+  "pet": {
+   "classes": [],
+   "rect": {
+    "x": 259.2,
+    "y": 690.9,
+    "w": 135,
+    "h": 143.1
+   },
+   "scale": "0.9",
+   "bubble": null,
+   "kind": "choice"
+  }
+ }
+}
