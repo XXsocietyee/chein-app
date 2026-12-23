@@ -726,7 +726,8 @@ struct TopicEditorScreen: View {
                 ) {
                     topicRowIcon("ticket.fill")
                 } action: { go("step3") }
-                if form.playMode == 1 {
+                // 角色 and 角色露面 have no field the page sends: not offered in a live build.
+                if form.playMode == 1, !livePublish {
                     topicSeparator
                     topicRow(
                         title: c("角色", "Characters"),
@@ -1062,13 +1063,15 @@ struct TopicEditorScreen: View {
                         dateRow("start", c("开始日期", "Start date"), icon: "calendar")
                         L18TopicEdSeparator()
                         dateRow("end", c("结束日期", "End date"), icon: "calendar")
-                        if form.merchantOpen {
+                        if form.merchantOpen, !livePublish {
                             L18TopicEdSeparator()
                             dateRow("recruit", c("招商截止日期", "Recruitment deadline"), icon: "clock")
                                 .transition(.l18TopicInsert)
                         }
                     }
                     .l18TopicRise(1)
+                    // 商家招商, 俱乐部承接 and 玩家组队 have no field the page sends: not offered in a live build.
+                    if !livePublish {
                     sectionHead(c("商家招商", "Merchant recruitment"), missing: 0, target: "")
                     group {
                         toggleRow("storefront", c("开放给商家承接", "Open to merchants"), isOn: merchantBinding)
@@ -1108,6 +1111,7 @@ struct TopicEditorScreen: View {
                     }
                     .animation(CheinMotion.pop, value: form.teamOn)
                     .l18TopicRise(4)
+                    }
                     sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty && !passRoute ? 4 : 0, target: "fabu-tickets")
                         .id("fabu-tickets")
                     if passRoute {
@@ -2151,13 +2155,18 @@ struct TopicEditorScreen: View {
                 group {
                     navRow(icon: "music.note", title: c("主题配乐", "Theme soundtrack"), value: show(form.audio.isEmpty ? "未上传" : form.audio), valueSet: !form.audio.isEmpty) { toggleAudio() }
                     L18TopicEdSeparator()
-                    navRow(icon: "sparkles", title: c("画面风格", "Visual style"), value: styleName(form.lookStyle), valueSet: true) { openSheet(.look) }
-                    L18TopicEdSeparator()
+                    if !livePublish {
+                        navRow(icon: "sparkles", title: c("画面风格", "Visual style"), value: styleName(form.lookStyle), valueSet: true) { openSheet(.look) }
+                        L18TopicEdSeparator()
+                    }
                     navRow(icon: "star", title: c("伏笔", "Foreshadowing"), value: show(form.foreshadow.isEmpty ? "添加" : form.foreshadow), valueSet: !form.foreshadow.isEmpty) { toggleForeshadow() }
                     L18TopicEdSeparator()
                     navRow(icon: "clock", title: c("可玩时段", "Play window"), value: Self.hours[form.hours].0) { menu = .hours }
                 }
                 .padding(.bottom, CheinSpace.titleToContent - 2)
+                // 剧情详情 and 通关条件 have no field the page sends (no plain-text theme story; 完成大部分节点 has no count
+                // for completeRuleJson): not offered in a live build.
+                if !livePublish {
                 labeled(c("剧情详情", "Story details")) {
                     areaField(c("写下这个主题的故事…", "Write the story of this theme…"), text: plotBinding)
                 }
@@ -2167,9 +2176,12 @@ struct TopicEditorScreen: View {
                         markDirty()
                     }
                 }
+                }
                 group {
-                    toggleRow("square.and.arrow.up", c("发布到创意广场", "Publish to Creative Plaza"), isOn: squareBinding)
-                    L18TopicEdSeparator()
+                    if !livePublish {
+                        toggleRow("square.and.arrow.up", c("发布到创意广场", "Publish to Creative Plaza"), isOn: squareBinding)
+                        L18TopicEdSeparator()
+                    }
                     navRow(icon: "person.2", title: c("归属俱乐部", "Owning club"), value: liveSend != nil ? liveClubValue : show(form.club.isEmpty ? "未选择" : form.club), valueSet: !form.club.isEmpty) {
                         if liveSend != nil { liveTapClubRow() } else { menu = .clubs }
                     }
@@ -2778,6 +2790,8 @@ struct TopicEditorScreen: View {
                 labeled(c("章节剧情", "Chapter story"), trailing: c("选填", "Optional")) {
                     areaField(c("这一章讲什么？（选填）", "What is this chapter about? (optional)"), text: editStory)
                 }
+                // 完成要求 and 由工作人员开幕 have no chapter field the page sends: not offered in a live build.
+                if !livePublish {
                 labeled(c("完成要求", "Completion requirements")) {
                     segment([c("全部完成", "All complete"), c("至少完成几站", "Minimum stops to complete")], selected: chapter.need == "all" ? 0 : 1) { pick in
                         withAnimation(CheinMotion.pop) { chapterEdit?.need = pick == 0 ? "all" : "min" }
@@ -2792,14 +2806,17 @@ struct TopicEditorScreen: View {
                         .transition(.l18TopicInsert)
                     }
                 }
+                }
                 group {
-                    toggleRow(
-                        "person",
-                        c("由工作人员开幕", "Opened by staff"),
-                        sub: chapter.hostUnlock ? c("工作人员确认后，队伍才能开始本章", "The team can start this chapter once staff confirm") : c("本章开始即可进行", "Available from the start of this chapter"),
-                        isOn: editFlag(\.hostUnlock)
-                    )
-                    L18TopicEdSeparator()
+                    if !livePublish {
+                        toggleRow(
+                            "person",
+                            c("由工作人员开幕", "Opened by staff"),
+                            sub: chapter.hostUnlock ? c("工作人员确认后，队伍才能开始本章", "The team can start this chapter once staff confirm") : c("本章开始即可进行", "Available from the start of this chapter"),
+                            isOn: editFlag(\.hostUnlock)
+                        )
+                        L18TopicEdSeparator()
+                    }
                     toggleRow("flag", c("设为结局", "Set as ending"), isOn: editFlag(\.ending))
                     L18TopicEdSeparator()
                     navRow(icon: "music.note", title: c("章节音频", "Chapter audio"), value: chapter.audio ? c("章节音频 · 48″", "Chapter audio · 48″") : c("添加音频", "Add audio"), valueSet: chapter.audio) {
@@ -2902,7 +2919,8 @@ struct TopicEditorScreen: View {
                 labeled(c("文字说明", "Text description")) {
                     areaField(c("玩家到这里要观察、寻找或完成什么？", "What should players observe, find, or complete here?"), text: nodeDescBinding)
                 }
-                if form.playMode == 2 {
+                // 到访方式 and 范围 have no field the page sends: not offered in a live build.
+                if form.playMode == 2, !livePublish {
                     labeled(c("到访方式", "Visit method")) {
                         segment([c("GPS（默认）", "GPS (default)"), c("扫码", "Scan"), c("仅线上", "Online only")], selected: node.visit, label: { c("到访方式选\($0.zh)", "Visit method: \($0.en)") }) { pick in
                             withAnimation(CheinMotion.pop) { nodeEdit?.visit = pick }
@@ -3840,7 +3858,7 @@ struct TopicEditorScreen: View {
                             modePick = form.playMode
                             openSheet(.mode)
                         }
-                        if form.playMode == 1 {
+                        if form.playMode == 1, !livePublish {
                             L18TopicEdSeparator()
                             navRow(icon: "person", title: c("角色", "Role"), value: form.castOn ? c("\(form.cast.count) 位", "\(form.cast.count) \(form.cast.count == 1 ? "person" : "people")") : c("已隐藏", "Hidden")) { openSheet(.cast) }
                         }
@@ -3848,15 +3866,18 @@ struct TopicEditorScreen: View {
                     .l18TopicRise(3)
                     previewHead(c("发布后的合作", "Collaboration after publishing"))
                     group {
-                        toggleRow("storefront", c("开放给商家承接", "Open to merchants"), isOn: merchantBinding)
-                        L18TopicEdSeparator()
-                        toggleRow("person.2", c("邀请俱乐部带队", "Invite a club to lead"), isOn: clubInviteBinding)
-                        L18TopicEdSeparator()
+                        if !livePublish {
+                            toggleRow("storefront", c("开放给商家承接", "Open to merchants"), isOn: merchantBinding)
+                            L18TopicEdSeparator()
+                            toggleRow("person.2", c("邀请俱乐部带队", "Invite a club to lead"), isOn: clubInviteBinding)
+                            L18TopicEdSeparator()
+                        }
                         staticRow(icon: "lock", title: c("内容安全检查", "Content safety check"), sub: c("发布时自动进行", "Done automatically on publish")) {
                             L18Label(copy: c("必须", "Required"), style: .footnote, color: CheinColor.textTertiary)
                         }
                     }
                     .l18TopicRise(4)
+                    if !livePublish {
                     previewHead(c("画面风格", "Visual style"))
                     Button { openSheet(.look) } label: {
                         ZStack(alignment: .bottomLeading) {
@@ -3877,6 +3898,7 @@ struct TopicEditorScreen: View {
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityLabel(c("画面风格，去修改", "Visual style, edit").text(lang))
                     .l18TopicRise(5)
+                    }
                     if !form.chapters.isEmpty {
                         previewHead(c("剧情", "Story"))
                         group {
@@ -3901,7 +3923,7 @@ struct TopicEditorScreen: View {
                         navRow(
                             icon: "medal",
                             title: c("\(form.name.isEmpty ? "未命名主题" : form.name) · 通关", "\(Self.english[form.name] ?? (form.name.isEmpty ? "Untitled theme" : form.name)) · Cleared"),
-                            sub: form.passRule == "all" ? c("完成全部节点即通关", "Complete all nodes to clear") : c("完成大部分节点即通关", "Complete most nodes to clear")
+                            sub: livePublish ? nil : (form.passRule == "all" ? c("完成全部节点即通关", "Complete all nodes to clear") : c("完成大部分节点即通关", "Complete most nodes to clear"))
                         ) { openSheet(.detail) }
                     }
                     .l18TopicRise(7)
