@@ -85,6 +85,28 @@ public enum L09EventOpsZone {
         return phone
     }
 
+    /// A listed session's moment: 「12月13日 周六 19:30」 and 「Sat, Dec 13 19:30」 in `zone`, with the zone's short name
+    /// when it is not the phone's.
+    public static func sessionText(_ instant: Date, zone: TimeZone, phone: TimeZone) -> (zh: String, en: String) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let c = calendar.dateComponents([.month, .day, .weekday, .hour, .minute], from: instant)
+        let month: Int = c.month ?? 1
+        let day: Int = c.day ?? 1
+        let weekday: Int = min(max((c.weekday ?? 1) - 1, 0), 6)
+        let clock: String = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+        let zhWeek: [String] = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+        let enWeek: [String] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+        let enMonth: [String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        var zh: String = "\(month)月\(day)日 \(zhWeek[weekday]) \(clock)"
+        var en: String = "\(enWeek[weekday]), \(enMonth[min(max(month - 1, 0), 11)]) \(day) \(clock)"
+        if zone.identifier != phone.identifier, let short = zone.abbreviation(for: instant) {
+            zh += " \(short)"
+            en += " \(short)"
+        }
+        return (zh, en)
+    }
+
     // MARK: parts
 
     static func instant(date: String, time: String, zone: TimeZone) -> Date? {
