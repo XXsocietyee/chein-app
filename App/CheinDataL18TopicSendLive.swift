@@ -318,7 +318,7 @@ extension L18PublishLive {
             }
         }
         // b. The country (one for the whole route).
-        if TopicPlaceCountry.shouldSend(countryCode, newRoute: loaded == nil), let code = countryCode {
+        if Self.l18SendsCountry(countryCode, justCreated: justCreated), let code = countryCode {
             switch await l18SendCountry(code, topicID: topicID, session: session) {
             case .saved: break
             case .unauthorized: return .signedOut
@@ -975,6 +975,12 @@ extension L18PublishLive {
     }
 
     /// `api/template/topic-template/place-country` through the project editor's write grant (`.projectWrite`).
+    /// Only a topic created by this very send skips CN (the server has no country yet). Every topic that already
+    /// existed gets its code, so a route sent once with US places can go back to China.
+    static func l18SendsCountry(_ code: String?, justCreated: Bool) -> Bool {
+        TopicPlaceCountry.shouldSend(code, newRoute: justCreated)
+    }
+
     func l18SendCountry(_ code: String, topicID: Int, session: AppSession) async -> L18CountryOutcome {
         guard let api = session.regionalConfiguration?.apiConfiguration, let context = session.currentRuntimeDependencyContext,
               let configuration = session.composition.sessionDependencies(context).businessConfiguration, configuration.matches(context),

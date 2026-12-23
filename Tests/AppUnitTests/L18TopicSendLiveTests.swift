@@ -720,3 +720,13 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(!"\(form)".contains("测试姓名"))
     #expect(Mirror(reflecting: form).children.isEmpty)
 }
+
+@Test func aStoredDraftSentWithUSPlacesCanGoBackToChina() {
+    // Created by this send: CN (and nothing) is skipped.
+    #expect(!L18PublishLive.l18SendsCountry("CN", justCreated: true))
+    #expect(!L18PublishLive.l18SendsCountry(nil, justCreated: true))
+    #expect(L18PublishLive.l18SendsCountry("US", justCreated: true))
+    // A topic that already existed (also a new route sent before): CN goes out and replaces US.
+    #expect(L18PublishLive.l18SendsCountry("CN", justCreated: false))
+    #expect(L18PublishLive.l18SendsCountry("US", justCreated: false))
+}
