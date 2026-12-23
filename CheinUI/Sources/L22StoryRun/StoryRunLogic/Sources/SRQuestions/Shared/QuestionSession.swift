@@ -149,7 +149,8 @@ public struct QZSession: Equatable, Sendable {
             return ids.count == items.count && Set(ids) == Set(items.map(\.id))
         case let (.round(bin, rows, inside), .sorting(bins, items)):
             let all = Set(items.map(\.id)), r = Set(rows)
-            return bins.contains { $0.id == bin } && !rows.isEmpty && r.count == rows.count && r.isSubset(of: all)
+            // 前面几类已经把句子分完了：剩下这一轮是空的，也要交，服务器才往下走
+            return bins.contains { $0.id == bin } && r.count == rows.count && r.isSubset(of: all)
                 && Set(inside).count == inside.count && Set(inside).isSubset(of: r)
         case let (.pairs(list), .match(left, right)):
             let l = Set(left.map(\.id)), r = Set(right.map(\.id))

@@ -124,11 +124,11 @@ final class QuestionSharedTests: XCTestCase {
     func testSpellSendsTheWholeWordAndGetsSlotNumbersBack() throws {
         let slots = [QZSlot(index: 0, kind: .prefilled, char: "振"), QZSlot(index: 1, kind: .separator, char: "·"), QZSlot(index: 2, kind: .blank), QZSlot(index: 3, kind: .blank)]
         let q = QZQuestion(id: "q", title: "", body: .spell(slots: slots, pool: ["将", "军", "奖"])); var s = QZSession(question: q); s.entered()
-        let r = s.submit(.slots([2: "奖", 3: "军"]), now: 0, id: "a"); XCTAssertEqual(r?.payload.check(for: q.body), .object(["text": .string("振奖军")]))
-        let v = try XCTUnwrap(judge(#"{"stop":1,"kind":"spell","seq":1,"result":"wrong","bad":[1],"done":{"text":""}}"#).verdict(for: q.body))
+        let r = s.submit(.slots([2: "奖", 3: "军"]), now: 0, id: "a"); XCTAssertEqual(r?.payload.check(for: q.body), .object(["text": .string("振·奖军")]))
+        let v = try XCTUnwrap(judge(#"{"stop":1,"kind":"spell","seq":1,"result":"wrong","bad":[2],"done":{"text":""}}"#).verdict(for: q.body))
         XCTAssertEqual(v.wrongIDs, ["2"]); XCTAssertNil(v.confirmed)
         s.receive(v, for: "a", now: 0); s.touched(); _ = s.submit(.slots([2: "将", 3: "军"]), now: 0, id: "b")
-        s.receive(try XCTUnwrap(judge(#"{"stop":1,"kind":"spell","seq":2,"result":"solved","bad":[],"done":{"text":"振将军"}}"#).verdict(for: q.body)), for: "b", now: 0)
+        s.receive(try XCTUnwrap(judge(#"{"stop":1,"kind":"spell","seq":2,"result":"solved","bad":[],"done":{"text":"振·将军"}}"#).verdict(for: q.body)), for: "b", now: 0)
         XCTAssertEqual(s.final?.payload, .slots([2: "将", 3: "军"]))
     }
 

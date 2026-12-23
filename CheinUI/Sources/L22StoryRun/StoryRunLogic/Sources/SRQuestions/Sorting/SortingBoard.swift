@@ -207,6 +207,8 @@ public struct QZSortingBoard: Sendable {
             if raw.y <= backTo { stage = .draw; idle = 0 }
         }
         if owed > 0, stage == .pull, !isWaiting { let d = reduced ? owed : min(owed, dt * 700); owed -= d; pull(d) }
+        // 前面几类已经把句子分完了，这一轮没有东西可划：自己分开
+        if rows.isEmpty, stage == .draw, intro >= 1 { full = true; stage = .pull; pullApart() }
         demonstrate(dt)
         var goal = (x: raw.x, y: raw.y); if full { goal = (raw.x + (layout.middle - raw.x) * 0.3, layout.bottom + 12) }
         for i in rows.indices {

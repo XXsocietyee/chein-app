@@ -34,11 +34,14 @@ public struct QZKeepsake: View {
     }
 
     /// 题里收尾时成品停在哪，外壳就从哪接过去。没说就摆在正中。
-    static func top(question: QZQuestion, context: QZContext) -> Double? {
+    static func top(question: QZQuestion, answer: QZPayload?, context: QZContext) -> Double? {
         switch question.body.kind {
         case .order: QZOrderView.keepsakeTop(question: question, context: context)
         case .match: QZMatchView.keepsakeTop(question: question, context: context)
         case .spell: QZSpellView.keepsakeTop(question: question, context: context)
+        case .sorting: QZSortingView.keepsakeTop(question: question, context: context)
+        case .choice where context.look.choiceStyle == .bamboo:
+            answer.flatMap { QZChoiceBambooView.keepsakeTop(question: question, answer: $0, context: context) }
         default: nil
         }
     }
@@ -73,6 +76,7 @@ enum QZQuestionPet {
         case .match: return (QZMatchView.petSpot(question, context, height: height), false)
         case .image: return (QZImageView.petSpot(question, context), false)
         case .spell: return (QZSpellView.petSpot(question, context, height: height), false)
+        case .sorting: return (QZSortingView.petSpot(question: question, context: context, screen: height), false)
         default: return (QZShellPet.wrongSpot(question.body.kind, context.look.choiceStyle), false)
         }
     }
