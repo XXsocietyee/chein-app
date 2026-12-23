@@ -45,11 +45,11 @@ enum Studio2TestCopy {
     static let minutes = CheinCopy(zh: "分钟", en: "min")
     static let allClear = CheinCopy(zh: "都走通了\n可以提交", en: "All clear\nReady to submit")
     static let noChapters = CheinCopy(zh: "还没有章节", en: "No chapters yet")
-    static let unreadable = CheinCopy(zh: "读不出这份草稿", en: "Can't read this draft")
+    static let unreadable = CheinCopy(zh: "加载失败", en: "Couldn't load")
     static let retry = CheinCopy(zh: "重试", en: "Retry")
     static let signedOut = CheinCopy(zh: "登录后试玩", en: "Sign in to test")
     static let signIn = CheinCopy(zh: "登录", en: "Sign in")
-    static let missingDraft = CheinCopy(zh: "找不到这份草稿", en: "Draft not found")
+    static let missingDraft = CheinCopy(zh: "未找到", en: "Not found")
     static let chapters = CheinCopy(zh: "章节", en: "Chapters")
 
     static func issue(_ issue: Studio2TestIssue) -> CheinCopy {
