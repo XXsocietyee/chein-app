@@ -195,6 +195,26 @@ final class StoryHostTests: XCTestCase {
         XCTAssertEqual(StoryWeave.chapters(base, run: run)[0].blocks.last?.kind, .rollEntry(label: "咕嘟看见了"))
     }
 
+    /// 作者选了那一块里的第几段：骰子前后各是一块；骰子还没出来也一样分，不然读过的字会重来。
+    func testRollGrowsInsideABlock() throws {
+        var run = Samples.run("路上可以掷"); let base = StorySample.chapters()
+        run.place.afterChapter = "c2"; run.place.afterKey = "2-b"
+        func ids(_ para: Int?) -> [String] { run.place.afterPara = para; return Array(StoryWeave.chapters(base, run: run)[1].blocks.map(\.id).prefix(4)) }
+        XCTAssertEqual(ids(1), ["2-a", "2-b", StoryWeave.rollID, "2-b#2"])
+        XCTAssertEqual(ids(nil), ["2-a", "2-b", StoryWeave.rollID, "2-c"])
+        XCTAssertEqual(ids(2), ids(nil), "最后一段"); XCTAssertEqual(ids(9), ids(nil), "段数不够")
+        run.place.afterPara = 1
+        let split = StoryWeave.split(base, run.place)[1].blocks
+        XCTAssertEqual(split.map(\.id).prefix(3), ["2-a", "2-b", "2-b#2"])
+        XCTAssertEqual(split[1].kind, .text("登记簿里夹着一张明信片，寄给「失物招领处」。")); XCTAssertEqual(split[2].kind, .text("「我丢了一盘带子。不急，等我回来拿。」"))
+    }
+
+    /// 作者没写结尾那句，服务器就不给这个字段，不能整份读不出来。
+    func testSayWithoutAnEnd() throws {
+        let say = try JSONDecoder().decode(RunState.Say.self, from: Data(#"{"lead":"a","start":"b","mid":"c"}"#.utf8))
+        XCTAssertEqual(say.end, ""); XCTAssertEqual(say.mid, "c")
+    }
+
     func testSideKeepsWhatWasWritten() {
         let run = Samples.run("支线做完"), base = StorySample.chapters()
         func side(_ said: StoryAnswer) -> StorySide? {
