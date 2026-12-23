@@ -177,6 +177,72 @@ import FoundationNetworking
         XCTAssertFalse(GroupPollCoordinator.isDefiniteRefusal(MessagingReadFailure(code: 500, message: "投票已结束"), mutation: .close(pollID: 31, expectedVersion: 1)))
         XCTAssertTrue(GroupPollCoordinator.isDefiniteRefusal(MessagingReadFailure(code: 403), mutation: .vote(pollID: 31, optionID: 51)))
     }
+    /// A refusal of the first send releases at once; a refusal of a resend keeps the lock (the first send may have
+    /// arrived) and only gives the form the server's sentence. 「clientPollKey 已被不同投票占用」 creates nothing.
+    func testRefusalOfTheFirstSendReleasesButARefusedResendKeepsTheLock() async throws {
+        let refused = MessagingReadFailure(code: 500, message: "内容包含不当信息，请修改后重试")
+        do {
+            let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+            let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
+            client.failure = refused
+            await original.reviewCreate(question: "Original", options: ["River", "Park"], deadline: nil)
+            await original.confirm()
+            XCTAssertEqual(original.visiblePhase, .rejected); XCTAssertEqual(original.refusal, "内容包含不当信息，请修改后重试")
+            XCTAssertTrue(journal.records.isEmpty); XCTAssertNil(try payload.restore()); XCTAssertTrue(original.canCreate)
+        }
+        for failure in [refused, MessagingReadFailure(code: 409, message: "投票创建失败"),
+                        MessagingReadFailure(code: 409, message: "clientPollKey 已被不同投票占用")] {
+            let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+            let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
+            let draft = try await unknown(original, client: client), locks = journal.records
+            client.failSend = false; client.failure = failure
+            await original.retryCreationUnchanged()
+            let label = "\(failure)"
+            XCTAssertEqual(original.visiblePhase, .unknown, label)
+            XCTAssertEqual(journal.records, locks, label); XCTAssertEqual(try payload.restore(), draft, label)
+            XCTAssertFalse(original.canCreate, label); XCTAssertTrue(original.canRetryCreation, label)
+            XCTAssertEqual(client.mutations, [.create(draft), .create(draft)], label)
+            // The key-taken answer is no refusal: nothing to show, the chat is read.
+            XCTAssertEqual(original.refusal == nil, failure.message == "clientPollKey 已被不同投票占用", label)
+        }
+    }
+    /// The stale release waits while a poll of this person among the newest messages is not read yet (keys nil) or
+    /// has the create's key: that poll settles it instead.
+    func testStaleCreateWaitsForMyPollsOnScreen() async throws {
+        let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+        let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
+        let draft = try await unknown(original, client: client)
+        let late = try XCTUnwrap(try payload.sentAt()).addingTimeInterval(25 * 3600)
+        XCTAssertFalse(original.releaseStaleCreation(messagesRead: true, keysOnScreen: nil, now: late))
+        XCTAssertFalse(original.releaseStaleCreation(messagesRead: true, keysOnScreen: [draft.clientPollKey], now: late))
+        XCTAssertFalse(journal.records.isEmpty)
+        XCTAssertTrue(original.releaseStaleCreation(messagesRead: true, keysOnScreen: ["another-key"], now: late))
+        XCTAssertTrue(journal.records.isEmpty); XCTAssertNil(try payload.restore())
+    }
+    /// A draft stored by an older build has no time: it counts from the first time this build sees it, and a resend
+    /// does not renew the time.
+    func testDraftWithoutATimeCountsFromWhenItIsFirstSeen() async throws {
+        let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
+        let payload = try sidecar(storage), original = try owner(client, reader, journal, sidecar: payload)
+        let draft = try await unknown(original, client: client)
+        // As an older build wrote it: the same record without `sentAt`.
+        let key = try XCTUnwrap(storage.values.keys.first)
+        var row = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(storage.values[key])) as? [String: Any])
+        row["sentAt"] = nil
+        storage.values[key] = try JSONSerialization.data(withJSONObject: row)
+        XCTAssertNil(try payload.sentAt()); XCTAssertEqual(try payload.restore(), draft)
+        let seen = Date().addingTimeInterval(3600)
+        // First seen now: not stale yet, but the time is kept from here on.
+        XCTAssertFalse(original.releaseStaleCreation(messagesRead: true, now: seen))
+        XCTAssertEqual(try XCTUnwrap(try payload.sentAt()).timeIntervalSince1970, seen.timeIntervalSince1970, accuracy: 0.01)
+        // A resend keeps the first time.
+        client.failSend = true
+        await original.retryCreationUnchanged()
+        XCTAssertEqual(try XCTUnwrap(try payload.sentAt()).timeIntervalSince1970, seen.timeIntervalSince1970, accuracy: 0.01)
+        XCTAssertFalse(original.releaseStaleCreation(messagesRead: true, now: seen.addingTimeInterval(23 * 3600)))
+        XCTAssertTrue(original.releaseStaleCreation(messagesRead: true, now: seen.addingTimeInterval(25 * 3600)))
+        XCTAssertTrue(journal.records.isEmpty)
+    }
     func testLegacyKeyOnlyRecoveryNeverInventsDraftOrGrantsRetry() async throws {
         let client = OptionalPollClient(), reader = OptionalPollReader(), journal = OptionalPollJournal(), storage = OptionalPollStorage()
         _ = try await unknown(owner(client, reader, journal), client: client)

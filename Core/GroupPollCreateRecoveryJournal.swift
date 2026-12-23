@@ -32,11 +32,20 @@ import CryptoKit
         else { throw APIError.malformedResponse }
         return draft // An expired original remains readable; never renew or replace it.
     }
-    /// When the stored original was first saved; nil for a record from before this field, or none stored.
+    /// When the stored original was first saved; nil for none stored or a record from before this field.
     public func sentAt() throws -> Date? {
         guard try restore() != nil, let bytes=try storage.read(key) else { return nil }
         let row=try JSONDecoder().decode(Record.self,from:bytes)
         return row.sentAt.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+    }
+    /// The time of the first send. A record from an older build has none: it gets `now`, once, and keeps it.
+    public func firstSent(now: Date) throws -> Date? {
+        if let sent=try sentAt() { return sent }
+        guard let draft=try restore() else { return nil }
+        let stamp=Int64((now.timeIntervalSince1970*1000).rounded(.down))
+        try storage.write(JSONEncoder().encode(Record(schema:1,owner:owner,draft:draft,sentAt:stamp)),key:key)
+        guard try restore() == draft else { throw APIError.malformedResponse }
+        return Date(timeIntervalSince1970: Double(stamp) / 1000)
     }
     public func save(_ draft: GroupPollDraft) throws {
         if let existing=try restore() { guard existing == draft else { throw APIError.invalidRequest };return }

@@ -442,6 +442,8 @@ public protocol U3ChatLiveData: AnyObject {
     func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll?
     /// Sends that poll again, identical (the same key, so the server answers with the same poll, never a second one).
     func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome
+    /// The server's sentence for the last refused poll of this chat, to show once; nil = none, or not one to show.
+    func pollRefusal(conversationID: Int) -> String?
 
     func picture(messageID: Int, conversationID: Int) async -> Data?
 
@@ -466,6 +468,7 @@ public protocol U3ChatLiveData: AnyObject {
 public extension U3ChatLiveData {
     func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { nil }
     func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
+    func pollRefusal(conversationID: Int) -> String? { nil }
 }
 
 @MainActor
@@ -673,6 +676,8 @@ final class U3ChatLiveStore: ObservableObject {
     @Published private(set) var polls: [Int: U3ChatLivePoll] = [:]
     /// A poll whose create got no answer: 投票 in ＋ sends it again, identical.
     @Published private(set) var pendingPoll: U3ChatLivePendingPoll?
+    /// The server's sentence for the last refused poll, for the form to show once.
+    private(set) var pollRefusal: String?
     @Published private(set) var blocked: Bool?
     @Published private(set) var blockedByMe: Bool?
     @Published private(set) var muted = false
@@ -1307,9 +1312,7 @@ final class U3ChatLiveStore: ObservableObject {
         let outcome = await data.createPoll(question: question, options: options, deadline: deadline, conversationID: conversationID)
         busy = false
         guard current() else { return outcome }
-        offerPolls()
-        // Done: the new poll's line. No answer: the chat is read, so a poll that arrived settles by its key.
-        await refreshLatest()
+        settlePollSend(outcome)
         return outcome
     }
 
@@ -1320,9 +1323,15 @@ final class U3ChatLiveStore: ObservableObject {
         let outcome = await data.resendPoll(conversationID: conversationID)
         busy = false
         guard current() else { return outcome }
-        offerPolls()
-        await refreshLatest()
+        settlePollSend(outcome)
         return outcome
+    }
+
+    /// After a create or a resend: what ＋ offers is read again, and a refusal keeps the server's sentence. The page
+    /// closes its form first and then reads the chat (`refreshLatest`), so a poll that arrived shows and settles.
+    private func settlePollSend(_ outcome: U3ChatLiveOutcome) {
+        offerPolls()
+        pollRefusal = outcome == .done || outcome == .notConfirmed ? nil : data?.pollRefusal(conversationID: conversationID)
     }
 
     /// What ＋ offers for polls, read again: a create may have settled (by its answer, its key on screen, or its age).

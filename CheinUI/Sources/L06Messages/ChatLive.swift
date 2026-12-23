@@ -28,14 +28,18 @@ extension L06ChatView {
                 guard livePollKey != nil else { return }
                 await live.pollWhileVisible()
             }
-            .sheet(isPresented: $pollForm) {
-                // A create that got no answer comes back as it was sent, to be sent again identical.
-                if let pending = live.pendingPoll {
-                    L06ChatPollForm(draft: U3ChannelChatPollDraft(pending: pending), resend: true, close: { pollForm = false },
+            .sheet(item: $pollForm) { form in
+                // Taken at the tap: a re-read while it is open never turns one form into the other.
+                if let pending = form.pending {
+                    L06ChatPollForm(draft: U3ChannelChatPollDraft(pending: pending), resend: true, close: { pollForm = nil },
                                     send: { _, _, _ in await resendLivePoll() })
                 } else {
-                    L06ChatPollForm(close: { pollForm = false }, send: createLivePoll)
+                    L06ChatPollForm(close: { pollForm = nil }, send: createLivePoll)
                 }
+            }
+            // The chat settled the waiting create (its poll is on screen): the form for it goes.
+            .onChange(of: live.pendingPoll) { _, waiting in
+                if waiting == nil, pollForm?.pending != nil { pollForm = nil }
             }
             .onAppear { live.setOnScreen(true) }
             .onDisappear { live.setOnScreen(false) }
@@ -144,7 +148,7 @@ extension L06ChatView {
             items.append(L06MenuItem("路线", "Route") { sheet = .routes })
         }
         if kind == .room, live.allowed.poll, live.votesHere {
-            items.append(L06MenuItem("投票", "Poll") { pollForm = true })
+            items.append(L06MenuItem("投票", "Poll") { pollForm = L06ChatPollSheet(pending: live.pendingPoll) })
         }
         return items
     }
@@ -270,27 +274,28 @@ extension L06ChatView {
         }
     }
 
-    /// True once the form can close. No answer counts too: the form goes, and 投票 in ＋ then brings this same poll back
-    /// to be sent again identical (same key), never a second one.
-    func createLivePoll(question: String, options: [String], deadline: Date?) async -> Bool {
+    /// The form goes when the poll is up or its answer is still open; then the chat is read, after the form closed,
+    /// so a poll that arrived shows. No answer: 投票 in ＋ brings this same poll back to be sent again identical.
+    func createLivePoll(question: String, options: [String], deadline: Date?) async -> L06ChatPollSent {
         return livePollSent(await live.createPoll(question: question, options: options, deadline: deadline))
     }
 
-    func resendLivePoll() async -> Bool {
+    func resendLivePoll() async -> L06ChatPollSent {
         return livePollSent(await live.resendPoll())
     }
 
-    private func livePollSent(_ outcome: U3ChatLiveOutcome) -> Bool {
+    private func livePollSent(_ outcome: U3ChatLiveOutcome) -> L06ChatPollSent {
         switch outcome {
         case .done:
             if live.onScreen { session.bump(.success) }
-            return true
         case .notConfirmed:
             if live.onScreen { session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning) }
-            return true
         case .notApplied, .failed, .unavailable:
-            return false
+            return .stays(live.pollRefusal)
         }
+        pollForm = nil
+        Task { @MainActor in await live.refreshLatest() }
+        return .gone
     }
 
     // MARK: - Sending

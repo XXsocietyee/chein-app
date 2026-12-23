@@ -405,9 +405,18 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             if fresh || histories[id] == nil { try history.replace(with: page) } else { try history.mergeLatest(page) }
             histories[id] = history
             settleSentPicture(conversationID: id, page: page)
-            // The messages were read: a create without an answer past its closing time, or a day old, is let go.
+            // The newest messages were read: a create without an answer past its closing time, or a day old, is let go
+            // when none of this person's polls among them has its key (nil while one of them is not read yet).
             if rows[id]?.supportsGroupPolls == true {
-                session.groupPollCoordinator(conversationID: id, reference: nil)?.releaseStaleCreation(messagesRead: true)
+                var keys: Set<String>? = []
+                for reference in page.messages.compactMap(\.pollReference) where reference.creatorID == accountID {
+                    guard let key = session.groupPollCoordinator(conversationID: id, reference: reference)?.visiblePoll?.clientPollKey else {
+                        keys = nil
+                        break
+                    }
+                    keys?.insert(key)
+                }
+                session.groupPollCoordinator(conversationID: id, reference: nil)?.releaseStaleCreation(messagesRead: true, keysOnScreen: keys)
             }
             return .loaded(U3ChatLivePage(messages: page.messages.map { Self.message($0, accountID: accountID) },
                                           hasMore: history.hasMore, blocked: page.blocked, blockedByMe: page.blockedByMe))
@@ -693,9 +702,17 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .acknowledged:
             owner.startAnother()
             return .done
-        case .unknown: return .notConfirmed
+        // A refused resend keeps the lock (it can't prove the first send failed), but the form shows the sentence.
+        case .unknown: return owner.refusal == nil ? .notConfirmed : .failed
         default: return .failed
         }
+    }
+
+    /// The server's sentence for the last refused create of this chat, to show once in the form.
+    func pollRefusal(conversationID id: Int) -> String? {
+        sync()
+        guard let session, rows[id]?.supportsGroupPolls == true else { return nil }
+        return session.groupPollCoordinator(conversationID: id, reference: nil)?.refusal
     }
 
     // MARK: Pictures

@@ -20,7 +20,7 @@ final class U3ChatLiveSample: U3ChatLiveData {
                            route: L06Route(pageID: route.pageID, state: "normal", params: ["conversation": "7"]),
                            liveKind: room ? .group : .direct, data: U3ChatLiveSample(room: room, state: route.state))
             .sheet(isPresented: .constant(["poll-new", "poll-filled"].contains(route.state))) {
-                L06ChatPollForm(draft: route.state == "poll-filled" ? draft : U3ChannelChatPollDraft(), close: {}, send: { _, _, _ in false })
+                L06ChatPollForm(draft: route.state == "poll-filled" ? draft : U3ChannelChatPollDraft(), close: {}, send: { _, _, _ in .stays(nil) })
             }
     }
 

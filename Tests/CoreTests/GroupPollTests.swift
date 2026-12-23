@@ -231,15 +231,41 @@ final class GroupPollTests: XCTestCase {
         XCTAssertEqual(owner.visiblePoll?.myOptionId, 51); XCTAssertFalse(owner.canVote); XCTAssertTrue(journal.values.isEmpty)
         owner.reviewVote(optionID: 52); await owner.confirm(); XCTAssertEqual(client.mutations.count, 1)
     }
-    @MainActor func testUnknownVoteLocksAcrossOwnerRecreationAndOpenReadCannotClearIt() async throws {
+    /// A vote without an answer that the server did not keep: the app starts again, a read after the request ended
+    /// shows the poll open without this person's vote, the lock goes and the person may vote again. The server keeps
+    /// one vote per person and refuses a second, so sending again cannot count twice.
+    @MainActor func testUnknownVoteNotKeptIsReleasedByAReadAfterTheRequestEndedAcrossARestart() async throws {
         let client = PollClient(), reader = PollReader(), journal = PollJournal(), first = try owner(client, reader, journal)
         await first.refresh(); client.failure = URLError(.timedOut); first.reviewVote(optionID: 51); await first.confirm()
-        XCTAssertEqual(first.visiblePhase, .unknown); first.suspend()
+        XCTAssertEqual(first.visiblePhase, .unknown); XCTAssertFalse(journal.values.isEmpty); first.suspend()
         let second = try owner(client, reader, journal); await second.refresh()
-        XCTAssertFalse(second.canVote); XCTAssertEqual(second.visiblePhase, .unknown)
-        second.reviewVote(optionID: 52); await second.confirm(); XCTAssertEqual(client.mutations.count, 1)
-        client.current = try poll(["status": "CLOSED", "version": 2]); await second.refresh()
-        XCTAssertTrue(journal.values.isEmpty); XCTAssertEqual(second.visiblePhase, .idle); XCTAssertFalse(second.canVote)
+        XCTAssertTrue(journal.values.isEmpty); XCTAssertEqual(second.visiblePhase, .idle); XCTAssertTrue(second.canVote)
+        client.failure = nil
+        second.reviewVote(optionID: 52); await second.confirm()
+        XCTAssertEqual(client.mutations, [.vote(pollID: 31, optionID: 51), .vote(pollID: 31, optionID: 52)])
+        XCTAssertEqual(second.visiblePoll?.myOptionId, 52); XCTAssertFalse(second.canVote)
+    }
+    /// The same vote, but the server kept it: the read after the restart shows it, the lock goes and the card shows the
+    /// server's vote; no second vote is offered.
+    @MainActor func testUnknownVoteKeptByTheServerShowsItsVoteAfterARestart() async throws {
+        let client = PollClient(), reader = PollReader(), journal = PollJournal(), first = try owner(client, reader, journal)
+        await first.refresh(); client.failure = URLError(.timedOut); first.reviewVote(optionID: 51); await first.confirm()
+        first.suspend()
+        client.current = try poll(["myOptionId": 51, "totalVoters": 1, "options": [["id":51,"pollId":31,"position":1,"content":"River","voteCount":1],["id":52,"pollId":31,"position":2,"content":"Park","voteCount":0]]])
+        let second = try owner(client, reader, journal); await second.refresh()
+        XCTAssertTrue(journal.values.isEmpty); XCTAssertEqual(second.visiblePoll?.myOptionId, 51); XCTAssertFalse(second.canVote)
+        XCTAssertEqual(client.mutations.count, 1)
+    }
+    /// 结束投票 without an answer: a read after the request ended that shows the poll still open lets it be sent again;
+    /// one that shows it closed settles it.
+    @MainActor func testUnknownCloseIsReleasedByALaterOpenRead() async throws {
+        let client = PollClient(), reader = PollReader(), journal = PollJournal(), owner = try owner(client, reader, journal)
+        await owner.refresh(); client.failure = URLError(.timedOut); owner.reviewClose(); await owner.confirm()
+        XCTAssertEqual(owner.visiblePhase, .unknown); XCTAssertFalse(owner.canClose)
+        await owner.refresh()
+        XCTAssertTrue(journal.values.isEmpty); XCTAssertEqual(owner.visiblePhase, .idle); XCTAssertTrue(owner.canClose)
+        client.failure = nil; owner.reviewClose(); await owner.confirm()
+        XCTAssertEqual(owner.visiblePhase, .acknowledged); XCTAssertEqual(client.mutations.count, 2)
     }
     @MainActor func testUnknownVoteReadbackUsesServerChoiceWithoutInventingAcknowledgment() async throws {
         let client = PollClient(), reader = PollReader(), journal = PollJournal(), owner = try owner(client, reader, journal)

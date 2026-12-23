@@ -56,8 +56,8 @@ struct L06ChatView: View {
     @StateObject var model: L06ChatBox
     /// The real conversation behind the page (`params["conversation"]`); off for the prototype's samples. ChatLive.swift.
     @StateObject var live: U3ChatLiveStore
-    /// The poll form (a real group only).
-    @State var pollForm = false
+    /// The poll form (a real group only), with the poll it opened for, taken once at the tap.
+    @State var pollForm: L06ChatPollSheet?
     @State var sheet: L06ChatSheet?
     @State var sheetQuery = ""
     @State var jump: String?

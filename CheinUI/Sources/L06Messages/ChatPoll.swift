@@ -303,18 +303,30 @@ private struct L06ChatPollActions: ViewModifier {
     }
 }
 
+/// What a send from the poll form came to: the form goes (the poll is up, or its answer is still open), or it stays
+/// with what was typed and the server's sentence, if it gave one.
+enum L06ChatPollSent: Equatable {
+    case gone
+    case stays(String?)
+}
+
+/// Which poll form ＋ › 投票 opened, taken once at the tap: a new poll, or the one whose create got no answer.
+struct L06ChatPollSheet: Identifiable {
+    let id = UUID()
+    let pending: U3ChatLivePendingPoll?
+}
+
 /// 投票: a question, 2 to 10 options and when it closes. The sheet stays open until the server has the poll, so nothing
 /// typed is lost when it could not be sent; closing it with text in it asks first.
 struct L06ChatPollForm: View {
     let close: () -> Void
-    /// True once the form can go: the poll is up, or the answer is still open.
-    let send: (_ question: String, _ options: [String], _ deadline: Date?) async -> Bool
+    let send: (_ question: String, _ options: [String], _ deadline: Date?) async -> L06ChatPollSent
     /// The poll whose create got no answer: shown as it was sent, nothing can change, 重新发送 sends it identical.
     let resend: Bool
     @State private var draft: U3ChannelChatPollDraft
 
     init(draft: U3ChannelChatPollDraft = U3ChannelChatPollDraft(), resend: Bool = false, close: @escaping () -> Void,
-         send: @escaping (_ question: String, _ options: [String], _ deadline: Date?) async -> Bool) {
+         send: @escaping (_ question: String, _ options: [String], _ deadline: Date?) async -> L06ChatPollSent) {
         self.close = close
         self.send = send
         self.resend = resend
@@ -385,10 +397,12 @@ private struct L06ChatPollFields: View {
     @Binding var draft: U3ChannelChatPollDraft
     let resend: Bool
     let close: () -> Void
-    let send: (_ question: String, _ options: [String], _ deadline: Date?) async -> Bool
+    let send: (_ question: String, _ options: [String], _ deadline: Date?) async -> L06ChatPollSent
 
     @State private var sending = false
     @State private var failed = false
+    /// The server's sentence for the refusal, shown once instead of the general line.
+    @State private var refusal: String?
     /// The option just added takes the keyboard.
     @State private var added: UUID?
 
@@ -414,7 +428,9 @@ private struct L06ChatPollFields: View {
             closing
                 .disabled(resend)
             if failed {
-                CheinFieldFooter(error: t("投票没有发起，请重试", "The poll wasn't started. Try again."))
+                CheinFieldFooter(error: refusal ?? t("投票没有发起，请重试", "The poll wasn't started. Try again."))
+            } else if resend {
+                CheinFieldFooter(helper: t("上次未确认，可重新发送", "Not confirmed. Send again."))
             }
             CheinCapsuleButton(resend ? t("重新发送", "Send again") : t("发送", "Send"), isLoading: sending, action: submit)
                 .disabled(!draft.isReady())
@@ -423,7 +439,7 @@ private struct L06ChatPollFields: View {
         .disabled(sending)
         .animation(CheinMotion.sheet, value: draft.options.map(\.id))
         .animation(CheinMotion.sheet, value: draft.deadline)
-        .onChange(of: draft) { draft.clip(); failed = false }
+        .onChange(of: draft) { draft.clip(); failed = false; refusal = nil }
         .cheinSheetBody()
         // While the poll is on its way ✕ waits: its answer decides whether the text is still needed.
         .cheinSheetBar(t("投票", "Poll"), close: { if !sending { (requestDismiss ?? close)() } })
@@ -491,10 +507,16 @@ private struct L06ChatPollFields: View {
         guard draft.isReady(), !sending else { return }
         sending = true
         failed = false
+        refusal = nil
         Task { @MainActor in
-            let gone = await send(draft.sentQuestion, draft.filled, draft.deadline.date(custom: draft.customDate))
+            let sent = await send(draft.sentQuestion, draft.filled, draft.deadline.date(custom: draft.customDate))
             sending = false
-            if gone { close() } else { failed = true }
+            switch sent {
+            case .gone: close()
+            case .stays(let sentence):
+                refusal = sentence
+                failed = true
+            }
         }
     }
 }

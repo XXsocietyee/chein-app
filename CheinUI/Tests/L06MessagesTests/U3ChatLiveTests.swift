@@ -118,6 +118,9 @@ private final class FakeChatData: U3ChatLiveData {
         return resendAnswer
     }
 
+    var refusal: String?
+    func pollRefusal(conversationID: Int) -> String? { refusal }
+
     var createAnswer: U3ChatLiveOutcome = .failed
     private(set) var createCalls = 0
     /// What ＋ may offer after a create (the server's own rule decides it).
@@ -575,6 +578,25 @@ private func openPollStore(_ data: FakeChatData, poll: U3ChatLivePoll) async -> 
     // Nothing waiting: nothing is sent again.
     #expect(await store.resendPoll() == .unavailable)
     #expect(data.resendCalls == 2)
+}
+
+@MainActor
+@Test func aRefusedPollKeepsTheServersSentenceForTheForm() async {
+    let data = FakeChatData()
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "2 队", peerID: nil, muted: false)
+    data.permissions = U3ChatLiveAllowed(send: true, poll: true, mute: true, report: true, block: false, hide: false)
+    data.latestPages = [page([])]
+    let (store, _) = await openStore(data, kind: .group)
+    data.createAnswer = .failed
+    data.refusal = "内容包含不当信息，请修改后重试"
+    #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .failed)
+    #expect(store.pollRefusal == "内容包含不当信息，请修改后重试")
+    // Nothing waits after a refusal of the first send: 投票 opens an empty form.
+    #expect(store.pendingPoll == nil)
+    data.createAnswer = .done
+    data.refusal = nil
+    #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .done)
+    #expect(store.pollRefusal == nil)
 }
 
 @MainActor
