@@ -1792,7 +1792,7 @@ struct ClubApplyPage: View {
         case .rejected(let message), .notSent(let message):
             failTicks += 1
             withAnimation(CheinMotion.pop) {
-                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                submitError = message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not submitted") }
                     ?? CheinCopy(zh: "网络异常，请检查连接后重试", en: "Network error. Check your connection and try again")
             }
         case .unknown(let message):

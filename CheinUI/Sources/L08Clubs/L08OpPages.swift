@@ -1087,7 +1087,8 @@ struct ClubNotifyPage: View {
         case .rejected(let message):
             sending = false
             if !retry { phase = "normal" }
-            session.say(L08MembersCopy.writeFailed(.rejected(message: message)))
+            session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not sent") }
+                ?? L08MembersCopy.writeFailed(.rejected(message: nil)))
         case .notSent(let message):
             sending = false
             if !retry {

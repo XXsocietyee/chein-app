@@ -1,6 +1,7 @@
 #if DEBUG
 import Testing
 import Foundation
+import CheinDesign
 import CheinRoute
 @testable import L08Clubs
 
@@ -232,5 +233,13 @@ fileprivate extension CheinLoad {
         if case .loaded(let v) = self { return v }
         return nil
     }
+}
+
+/// Server sentences: Chinese as sent; English only when the text has no Chinese characters.
+@Test func l08ServerSentencesInEnglishOnlyWithoutChinese() {
+    #expect(L08LiveMap.server("目标账号不是本俱乐部正常成员", english: "Not submitted").en == "Not submitted")
+    #expect(L08LiveMap.server("目标账号不是本俱乐部正常成员", english: "Not submitted").zh == "目标账号不是本俱乐部正常成员")
+    #expect(L08LiveMap.server("Capacity must be 1-10000", english: "Not submitted").en == "Capacity must be 1-10000")
+    #expect(!L08LiveMap.hasChinese(""))
 }
 #endif

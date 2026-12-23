@@ -790,8 +790,10 @@ struct GovernanceScreen: View {
         case .unavailable:
             office.report(CheinCopy(zh: "此功能暂不可用", en: "This feature is currently unavailable"), .warning)
         case .failed(let message):
+            // A server sentence in English only when it has no Chinese characters.
+            let refusal: CheinCopy = CheinCopy(zh: message, en: L09EventOpsText.hasChinese(message) ? "That didn't go through" : message)
             office.report(
-                message.isEmpty ? CheinCopy(zh: "没有完成，请稍后重试", en: "That didn't go through. Try again later") : L09Live.server(message),
+                message.isEmpty ? CheinCopy(zh: "没有完成，请稍后重试", en: "That didn't go through. Try again later") : refusal,
                 .warning
             )
             // A refused ban, unban or appeal: the form opens again with what was typed.

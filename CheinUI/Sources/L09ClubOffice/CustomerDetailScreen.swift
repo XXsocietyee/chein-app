@@ -505,7 +505,7 @@ struct CustomerDetailScreen: View {
         if saveUnconfirmed {
             return CheinCopy(zh: "网络异常，标签与备注可能没保存成功，请重新打开确认", en: "Network error. Tags and the note may not have saved. Reopen to check.")
         }
-        if let text = saveFailureText, !text.isEmpty { return CheinCopy(zh: text, en: text) }
+        if let text = saveFailureText, !text.isEmpty { return CheinCopy(zh: text, en: L09EventOpsText.hasChinese(text) ? "Not saved" : text) }
         return CheinCopy(zh: "标签与备注没保存成功，请重试", en: "Couldn't save tags and notes. Try again.")
     }
 
