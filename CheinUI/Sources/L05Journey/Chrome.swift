@@ -38,6 +38,13 @@ struct L05Bridge {
     var pushed = false
     var canGoBack: Bool { !isRoot || CheinRoute.hasExit }
 
+    /// QA-416: the bar already shows the system back when this lane pushed the frame (`pushed`) or another lane pushed
+    /// the lane (`cheinPushedPage`, set by a hosted lane root); the lane's own back is then not drawn.
+    static func hasSystemBack(pushed: Bool, cheinPushedPage: Bool) -> Bool { pushed || cheinPushedPage }
+
+    /// The lane's own back in the bar: only where it can go back and no system back shows beside it.
+    static func drawsOwnBack(canGoBack: Bool, systemBack: Bool) -> Bool { canGoBack && !systemBack }
+
     static let inactive = L05Bridge(
         open: { _ in },
         back: {},
@@ -108,9 +115,10 @@ struct L05Back: View {
     var overImage: Bool = false
     var action: () -> Void
     @Environment(\.l05) private var l05
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
 
     var body: some View {
-        if !l05.pushed {
+        if !L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage) {
             CheinBackButton(action: action)
                 .background {
                     if overImage {
@@ -137,8 +145,16 @@ struct L05Screen<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPushedPage) private var cheinPushedPage
 
     private var showsTitle: Bool { !hidesNav && (showsLargeTitle || !overImage) }
+    /// No toolbar item at all where the system back shows: an empty item can still draw a glass plate.
+    private var drawsBack: Bool {
+        !hidesNav && L05Bridge.drawsOwnBack(
+            canGoBack: l05.canGoBack,
+            systemBack: L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage)
+        )
+    }
 
     var body: some View {
         content()
@@ -147,7 +163,7 @@ struct L05Screen<Content: View>: View {
             .navigationTitle(showsTitle ? title.text(lang) : "")
             .l05TitleMode(large: showsLargeTitle)
             .toolbar {
-                if !hidesNav && l05.canGoBack {
+                if drawsBack {
                     ToolbarItem(placement: .l05Lead) {
                         L05Back(overImage: overImage) { l05.back() }
                     }
