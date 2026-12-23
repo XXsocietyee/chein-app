@@ -31,15 +31,6 @@ public struct QZImageKeepsake: View {
     public var body: some View { Color.clear.frame(height: 1) }
 }
 
-public struct QZSpellView: View {
-    public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {}
-    public var body: some View { Color.clear }
-}
-public struct QZSpellKeepsake: View {
-    public init(question: QZQuestion, answer: QZPayload, context: QZContext) {}
-    public var body: some View { Color.clear.frame(height: 1) }
-}
-
 public struct QZOrderView: View {
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {}
     public var body: some View { Color.clear }
