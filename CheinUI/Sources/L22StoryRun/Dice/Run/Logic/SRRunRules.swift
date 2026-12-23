@@ -16,10 +16,10 @@ enum SRRunSetup {
     /// 骰子上哪几面是暖的。开局还没有幸运。
     static func luck(kind: DGRollKind, stats: DGStats) -> Int { kind == .first ? 0 : min(DGStat.luck.cap, max(0, stats.luck)) }
 
-    /// 加成、线索按场次收：线索只有开局给看；开局没有加成。
+    /// 开局没有加成。线索开局赢了给看，路上变成加成那一排里的小纸条，两场都要带上原文。
     static func input(pet: DGPet, kind: DGRollKind, need: Int, bonuses: [DGBonus], stats: DGStats, clue: String, lines: SRDuelLines?, reduced: Bool) -> SRDuelInput {
         SRDuelInput(pet: pet, kind: kind, need: need, bonuses: kind == .first ? [] : bonuses, stats: stats,
-                    clue: kind == .first ? clue.trimmingCharacters(in: .whitespacesAndNewlines) : "",
+                    clue: clue.trimmingCharacters(in: .whitespacesAndNewlines),
                     lines: lines ?? .make(kind: kind, pet: pet, need: need), reduced: reduced)
     }
 
@@ -58,6 +58,8 @@ enum SRRunLedger {
         let settle: Double = switch kind { case .first: 0.78; case .mid: 0.09; case .end: 0.14 }
         return fromStory ? sit + flyIn + settle : settle
     }
+    /// 从能扔到把幸运那几面转给你看：骰子放下来还要弹一下，弹完才转得动。
+    static let luckShown = 0.3
     /// 从骰子落定到能往下走：算加成，再比出高下。
     static func untilVerdict(receipt: DGReceipt, bonuses: [DGBonus], need: Int, kind: DGRollKind, reduced: Bool) -> Double {
         let line = SRDuelTimeline.make(receipt: receipt, bonuses: bonuses, need: need, kind: kind, reduced: reduced)
@@ -69,9 +71,4 @@ enum SRRunLedger {
     }
     /// 从结果交出去到这一场全收干净。故事那页同时立起来，要 SRGroundFold.riseDuration。
     static func untilGone(_ kind: DGRollKind) -> Double { kind == .first ? farewell + fade : fade }
-}
-
-/// 给输赢那一层的话：还能不能重掷，只有没掷过第二次才算。
-extension SRDuelVerdictInput {
-    var asksAgain: Bool { receipt.canReroll && !receipt.rerolled }
 }

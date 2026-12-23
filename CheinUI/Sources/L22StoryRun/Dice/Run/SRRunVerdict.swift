@@ -1,6 +1,11 @@
 #if canImport(UIKit)
 import SwiftUI
 
+private extension SRDuelVerdictInput {
+    /// 这一下演完还能不能重掷。
+    var asksAgain: Bool { receipt.canReroll && !receipt.rerolled }
+}
+
 /// 把输赢那一层（SRWinStage）接到较量要的口子（SRDuelVerdict）上，两边都不用改。
 @MainActor final class SRRunVerdict: SRDuelVerdict {
     let win: SRWinStage

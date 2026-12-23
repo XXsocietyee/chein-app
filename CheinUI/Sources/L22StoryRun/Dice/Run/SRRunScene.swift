@@ -38,6 +38,8 @@ struct SRRunScene: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onAppear { build(g) }
                 .onChange(of: g.size) { _, _ in build(g) }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("掷骰，\(pet.name)掷了 \(need)")
                 .onDisappear { kit?.close(); isFinished = isFinished || kit?.isFinished == true; kit = nil }
         }
     }

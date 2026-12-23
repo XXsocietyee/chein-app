@@ -125,7 +125,7 @@ final class SRRunTests: XCTestCase {
 
     /// 断网、超时、回执丢了、两边同时改：出在哪一次请求、连着出几次，都走得到头，也不多掷。
     func testTroubleAnywhere() {
-        let next: [SRRunTestServer.Trouble?] = [nil] + SRRunTestServer.Trouble.allCases
+        let next: [SRRunTestServer.Trouble?] = [nil, .offline, .slow, .lostReply, .conflict]
         for kind in DGRollKind.allCases { for story in stories { for at in 0..<6 { for a in SRRunTestServer.Trouble.allCases { for b in next {
             let quiet = [SRRunTestServer.Trouble?](repeating: nil, count: at), server = SRRunTestServer(kind, luck: story.luck, faces: story.faces, troubles: quiet + [a, b])
             assertOver(SRRunWalk(server, again: story.again), server, "\(kind) \(story.name) 第 \(at) 次 \(a)")
@@ -194,7 +194,7 @@ final class SRRunTests: XCTestCase {
         for kind in DGRollKind.allCases {
             let input = SRRunSetup.input(pet: .mian, kind: kind, need: 13, bonuses: gifts, stats: stats, clue: " 半张船票\n", lines: nil, reduced: false)
             XCTAssertEqual(input.bonuses.isEmpty, kind == .first)
-            XCTAssertEqual(input.clue, kind == .first ? "半张船票" : "")
+            XCTAssertEqual(input.clue, "半张船票", "路上那张小纸条也要写着它")
         }
         let camera = DGCamera(width: 390, height: 844)
         XCTAssertEqual(SRRunSetup.petTall(kind: .mid, camera: camera), 12.049, accuracy: 0.001)

@@ -47,6 +47,17 @@ import SwiftUI
         }
         feel.prepare()
         if scene.kind == .end, scene.known == nil, !reduced { sitDown() }
+        if scene.kind != .first, scene.known == nil {
+            let luck = input.stats.luck
+            if luck > 0 { director.clock.after(SRRunLedger.untilReady(scene.kind, fromStory: origin != nil) + SRRunLedger.luckShown, exact: true) { [weak self] in self?.showLuck(luck, tries: 10) } }
+        }
+    }
+
+    /// 幸运是哪几面，先转过来给你看。导演在「能扔」那一刻就转过一次，可骰子还在弹，那一次没转成，这里等它停稳再转。
+    private func showLuck(_ luck: Int, tries: Int) {
+        guard tries > 0, director.phase == .waiting, !director.isHeld else { return }
+        guard dice.player.motion.canGrab else { return director.clock.after(0.05, exact: true) { [weak self] in self?.showLuck(luck, tries: tries - 1) } }
+        Task { [dice] in await dice.player.turn(toLuck: luck, duration: 0.46) }
     }
 
     /// 结尾它从高处落下来坐好；着地那一下的震动、扬灰、压扁由导演在同一刻做。
