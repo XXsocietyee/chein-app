@@ -102,12 +102,17 @@ public struct QZMatchMap: Equatable, Sendable {
         width = max(1030, coverWidth); height = glowY + glowHeight
         let pad: Double = switch look { case .paper: 25; case .cyber: 20; default: 16 }, size = l.fontSize
         func place(_ cells: [QZMatchLayout.Cell], _ x: Double) -> [Line] {
-            cells.enumerated().flatMap { i, cell in cell.lines.enumerated().map { k, text in
-                // 行首是左引号，往外让半个字
-                let hang = text.first.map { "「『（《“‘".contains($0) } ?? false ? size * 0.46 : 0
-                let middle = (Double(i) + 0.5) * l.row + (Double(k) - Double(cell.lines.count - 1) / 2) * l.lineHeight + size * 0.05
-                return Line(text: text, x: x - hang, baseline: middle + size * 0.36)
-            } }
+            var out: [Line] = []
+            for (i, cell) in cells.enumerated() {
+                let middle = (Double(i) + 0.5) * l.row - Double(cell.lines.count - 1) / 2 * l.lineHeight + size * 0.05
+                for (k, text) in cell.lines.enumerated() {
+                    // 行首是左引号，往外让半个字
+                    var from = x
+                    if let first = text.first, "「『（《“‘".contains(first) { from -= size * 0.46 }
+                    out.append(Line(text: text, x: from, baseline: middle + Double(k) * l.lineHeight + size * 0.36))
+                }
+            }
+            return out
         }
         lines = place(l.leftCells, pad) + place(l.rightCells, half + 19)
         leftSlide = l.leftCells.map { max(0, (half - 17 - $0.width - pad) * 2) }
@@ -122,34 +127,48 @@ public struct QZMatchPiece: Identifiable, Equatable, Sendable {
 
     /// 从下到上。
     public static func all(_ desk: QZMatchDesk, map: QZMatchMap, skin: Skin, screen: Double) -> [QZMatchPiece] {
-        let b = desk.board, l = b.layout, H = l.row * 2, marks = b.rows.indices.map(b.mark), done = b.isSettled
-        var base = [Float](repeating: 0, count: count)
+        let b = desk.board, l = b.layout, H = l.row * 2, marks = b.rows.indices.map { b.mark($0) }, done = b.isSettled
+        let left = l.left * 2, seam = l.seam * 2, right = (l.left + l.sheet) * 2, shift = b.shift * 2, rows = Double(b.rows.count)
         func put(_ v: inout [Float], _ at: Int, _ list: [Double]) { for (i, x) in list.enumerated() { v[at + i] = Float(x) } }
-        put(&base, 0, [H, Double(b.rows.count), l.left * 2, l.seam * 2, (l.left + l.sheet) * 2, (l.seam - l.left) * 2, b.time, skin.isLight ? 1 : 0,
-                       b.sweep, l.seam * 2, (Double(b.finaleRow ?? 0) + 0.5) * H])
-        let flicker = b.reduced || sin(b.time * 61) + sin(b.time * 37) > -0.5 ? 0.85 : 0.2
-        put(&base, 24, [screen * 2, 0, 0, Double(map.width), Double(map.height), Double(map.coverY), QZMatchMap.coverScale / 2, Double(map.glowY), QZMatchMap.glowScale / 2])
-        for (i, r) in desk.ripples.suffix(8).enumerated() { put(&base, 88 + i * 4, [r.x, r.y, r.at, r.weight]) }
-        func row(_ m: QZMatchBoard.Mark, slide: Double, contact: Double) -> [Double] { [m.grow, m.near, m.bad, m.bulge, m.wet, m.text * slide, contact * 2, m.lamp] }
+        func row(_ m: QZMatchBoard.Mark, slide: Double, contact: Double) -> [Double] {
+            let text = m.text * slide, y = contact * 2
+            return [m.grow, m.near, m.bad, m.bulge, m.wet, text, y, m.lamp]
+        }
 
+        var base = [Float](repeating: 0, count: count)
+        let column = seam - left, light: Double = skin.isLight ? 1 : 0, bloom = (Double(b.finaleRow ?? 0) + 0.5) * H, wideScreen = screen * 2
+        put(&base, 0, [H, rows, left, seam, right, column, b.time, light, b.sweep, seam, bloom])
+        put(&base, 24, [wideScreen, 0, 0, Double(map.width), Double(map.height)])
+        put(&base, 29, [Double(map.coverY), QZMatchMap.coverScale / 2, Double(map.glowY), QZMatchMap.glowScale / 2])
+        for (i, r) in desk.ripples.suffix(8).enumerated() { put(&base, 88 + i * 4, [r.x, r.y, r.at, r.weight]) }
+        let wave = sin(b.time * 61) + sin(b.time * 37), flicker: Double = b.reduced || wave > -0.5 ? 0.85 : 0.2
+
+        // 11 透明度、12 哪一边、13 第几行、14 字在第几行、15 缝多宽、16 闪、17 对还是错、18 19 挪到哪、20 转多少、21 拿起多少、22 23 这一块的左上角
         var sheet = base
-        let x = (l.left - 22) * 2, y = -44.0
-        // 11 透明度、12 哪一边、13 第几行、14 字在第几行、15 缝多宽、16 闪、17 对还是错、18 挪到哪、20 转多少、21 拿起多少、22 这一块的左上角
-        put(&sheet, 11, [done ? 1 : b.alpha, 0, 0, 0, 0, flicker, 0, (b.shift + b.sheetX) * 2, 0, 0, 0, x, y])
-        for k in b.rows.indices.prefix(6) { put(&sheet, 40 + k * 8, row(marks[k], slide: k < map.leftSlide.count ? map.leftSlide[k] : 0, contact: b.rows[k].contactY)) }
-        var out = [QZMatchPiece(id: -1, frame: QZRect(x: x / 2, y: y / 2, width: l.seam - l.left + 60, height: (Double(b.rows.count) * H + 100) / 2), values: sheet, lift: -1)]
+        let x = left - 44, y = -44.0, slid = shift + b.sheetX * 2, shown: Double = done ? 1 : b.alpha
+        put(&sheet, 11, [shown, 0, 0, 0, 0, flicker, 0, slid, 0, 0, 0, x, y])
+        for k in b.rows.indices.prefix(6) {
+            let slide = k < map.leftSlide.count ? map.leftSlide[k] : 0
+            put(&sheet, 40 + k * 8, row(marks[k], slide: slide, contact: b.rows[k].contactY))
+        }
+        let sheetFrame = QZRect(x: x / 2, y: y / 2, width: l.seam - l.left + 60, height: rows * l.row + 50)
+        var out = [QZMatchPiece(id: -1, frame: sheetFrame, values: sheet, lift: -1)]
 
         let hint = desk.hintStrip
         for (i, s) in b.strips.enumerated() {
-            let alpha = done ? (s.done ? 1 : 0) : s.alpha; if alpha < 0.01 { continue }
-            let k = b.rows.firstIndex { $0.strip == i }, m = k.map { marks[$0] } ?? QZMatchBoard.Mark(), at = Double(s.slot)
-            let sx = s.x + (k.map(desk.strain) ?? 0), wide = m.near > 0 ? 132.0 : 60, lift = hint == i ? max(s.lift, 0.6) : s.lift
-            let fx = (l.seam + b.shift + sx) * 2 - wide, fy = s.y * 2 - 60
+            let alpha: Double = done ? (s.done ? 1 : 0) : s.alpha
+            if alpha < 0.01 { continue }
+            let k = b.rows.firstIndex { $0.strip == i }
+            var m = QZMatchBoard.Mark(), contact = l.row / 2, gap = s.x
+            if let k { m = marks[k]; contact = b.rows[k].contactY; gap += desk.strain(k) }
+            let reach: Double = m.near > 0 ? 132 : 60, lift = hint == i ? max(s.lift, 0.6) : s.lift, place = Double(s.slot)
+            let ox = shift + gap * 2, oy = (s.y - place * l.row) * 2, fx = seam + ox - reach, fy = s.y * 2 - 60, open = max(0, gap) * 2, own = Double(i)
             var v = base
-            put(&v, 11, [alpha, 1, at, Double(i), max(0, sx) * 2, flicker, m.mode, (b.shift + sx) * 2, (s.y - at * l.row) * 2, s.turn, lift, fx, fy])
-            put(&v, 25, [l.seam + l.left + l.sheet, (at + 0.5) * H])
-            put(&v, 40, row(m, slide: QZMatchMap.rightSlide, contact: k.map { b.rows[$0].contactY } ?? l.row / 2))
-            out.append(QZMatchPiece(id: i, frame: QZRect(x: fx / 2, y: fy / 2, width: l.left + l.sheet - l.seam + (wide + 60) / 2, height: (H + 136) / 2), values: v, lift: s.lift))
+            put(&v, 11, [alpha, 1, place, own, open, flicker, m.mode, ox, oy, s.turn, lift, fx, fy])
+            put(&v, 25, [(seam + right) / 2, (place + 0.5) * H])
+            put(&v, 40, row(m, slide: QZMatchMap.rightSlide, contact: contact))
+            let frame = QZRect(x: fx / 2, y: fy / 2, width: (right - seam + reach + 60) / 2, height: l.row + 68)
+            out.append(QZMatchPiece(id: i, frame: frame, values: v, lift: s.lift))
         }
         return out.enumerated().sorted { ($0.element.lift, $0.offset) < ($1.element.lift, $1.offset) }.map(\.element)
     }

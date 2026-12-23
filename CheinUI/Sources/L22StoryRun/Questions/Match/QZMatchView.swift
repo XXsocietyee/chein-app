@@ -26,7 +26,7 @@ public struct QZMatchView: View {
     public var body: some View {
         ZStack(alignment: .topLeading) {
             if let layout = model.layout, model.isReady {
-                TimelineView(.animation(minimumInterval: model.isQuiet ? 0.1 : nil, paused: model.isSettled)) { timeline in
+                TimelineView(.animation(minimumInterval: model.isQuiet ? 0.1 : 1.0 / 60, paused: model.isSettled)) { timeline in
                     QZMatchLive(model: model, skin: context.skin)
                         .onChange(of: timeline.date) { _, now in send(model.tick(now)) }
                 }
@@ -201,9 +201,10 @@ final class QZMatchModel {
         refresh()
         if let waiting, !isTouching, next.isCalm {
             self.waiting = nil
-            var question = waiting.question
-            question.confirmed = joined(next)
-            Task { await prepare(question, waiting.context) }
+            var newer = waiting.question
+            newer.confirmed = joined(next)
+            let asked = newer, room = waiting.context
+            Task { await self.prepare(asked, room) }
         }
         return events
     }

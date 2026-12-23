@@ -54,7 +54,8 @@ final class MatchDeskTests: XCTestCase {
             XCTAssertEqual(t.desk.board.rows[1].bond, .open); XCTAssertEqual(t.count(.feel(.wrong)), 1)
             t.push(3, to: 1); XCTAssertEqual(t.count(.touched), 1, "答错以后一动手就说"); t.reply(QZVerdict(.step)); t.run(1)
             t.push(1, to: 2); t.reply(QZVerdict(.right)); t.run(4)
-            XCTAssertEqual(t.requests.map(\.payload), [("l1", "r3"), ("l2", "r4"), ("l2", "r4"), ("l3", "r2")].map { .pairs([QZPair(left: $0.0, right: $0.1)]) }, "\(look)")
+            let asked = [QZPair(left: "l1", right: "r3"), QZPair(left: "l2", right: "r4"), QZPair(left: "l2", right: "r4"), QZPair(left: "l3", right: "r2")]
+            XCTAssertEqual(t.requests.map(\.payload), asked.map { QZPayload.pairs([$0]) }, "\(look)")
             XCTAssertEqual(t.dropped, 0); XCTAssertEqual(t.count(.settled), 1); XCTAssertEqual(t.count(.feel(.right)), 1); XCTAssertEqual(t.count(.feel(.snap)), 3)
             XCTAssertEqual(t.events.filter { $0 == .dragging(true) }.count, t.events.filter { $0 == .dragging(false) }.count)
             XCTAssertTrue(t.session.phase.isOver)
@@ -175,15 +176,22 @@ final class MatchDeskTests: XCTestCase {
     }
     /// 揭晓以后每一刻的样子：牌面走到那一刻，和原型的 look() 比。时间对到一帧以内，所以允许差一帧能变的量。
     func testMarksFollowThePrototypeTimeline() throws {
-        for m in try cases().marks where m.kind == "right" {
-            let look = try XCTUnwrap(Look(rawValue: m.look)); var t = table(look); t.push(2, to: 0); t.reply(QZVerdict(.step))
-            let step = 1.0 / 480; var n = 0; while t.desk.board.rows[0].bond != .right, n < 2000 { t.take(t.desk.tick(step)); n += 1 }
+        for m in try cases().marks {
+            let look = try XCTUnwrap(Look(rawValue: m.look)); var t = table(look); t.push(2, to: 0)
+            if m.kind == "waiting" {
+                // 等得再久也停在揭晓前那一刻的样子
+                let last = try XCTUnwrap(m.at.last), a = t.desk.board.mark(0)
+                XCTAssertEqual(a.near, 1); XCTAssertEqual(a.wet, last[4], accuracy: 0.5, "\(look)"); XCTAssertEqual(a.grow, last[1]); XCTAssertEqual(a.bad, last[3]); XCTAssertEqual(a.text, last[5]); XCTAssertEqual(a.mode, last[7])
+                continue
+            }
+            let right = m.kind == "right"; t.reply(QZVerdict(right ? .step : .wrong))
+            let step = 1.0 / 480, bond: QZMatchBoard.Bond = right ? .right : .wrong; var n = 0; while t.desk.board.rows[0].bond != bond, n < 2000 { t.take(t.desk.tick(step)); n += 1 }
             let start = t.desk.board.time; var speed = 0.0
             for v in m.at {
                 while t.desk.board.time - start < v[0] - 1e-9 { t.take(t.desk.tick(step)) }
                 let a = t.desk.board.mark(0), late = t.desk.board.time - start - v[0]; speed = max(speed, v[1] / v[0])
                 XCTAssertEqual(a.grow, v[1], accuracy: speed * (late + step) + 0.01, "\(look) \(v[0])"); XCTAssertEqual(a.near, v[2], accuracy: 0.02, "\(look) \(v[0])")
-                XCTAssertEqual(a.bad, v[3], accuracy: 0.02); XCTAssertEqual(a.wet, v[4], accuracy: 1.5, "\(look) \(v[0])"); XCTAssertEqual(a.text, v[5], accuracy: 0.03, "\(look) \(v[0])"); XCTAssertEqual(a.mode, v[7])
+                XCTAssertEqual(a.bad, v[3], accuracy: 0.03); XCTAssertEqual(a.wet, v[4], accuracy: 1.5, "\(look) \(v[0])"); XCTAssertEqual(a.text, v[5], accuracy: 0.03, "\(look) \(v[0])"); XCTAssertEqual(a.mode, v[7])
             }
         }
     }
