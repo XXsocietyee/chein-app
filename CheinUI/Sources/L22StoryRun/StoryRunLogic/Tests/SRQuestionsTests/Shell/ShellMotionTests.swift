@@ -161,9 +161,21 @@ final class QuestionShellMotionTests: XCTestCase {
 
     // MARK: 宠物
 
+    static func cue(_ kind: QZKind) -> QZPetCue {
+        switch kind {
+        case .choice: QZChoiceBambooPet.cue
+        case .image: QZImagePet.cue
+        case .spell: QZSpellPet.cue
+        case .order: QZOrderPet.cue
+        case .match: QZMatchPet.cue
+        case .sorting: QZSortingPet.cue
+        case .story: QZStoryPet.cue
+        }
+    }
+
     func testPetLinesAndWaitsMatchPrototype() throws {
         for (name, want) in cases.cues {
-            let kind = try XCTUnwrap(QZKind(rawValue: name)), cue = QZShellPet.cue(kind)
+            let kind = try XCTUnwrap(QZKind(rawValue: name)), cue = QuestionShellMotionTests.cue(kind)
             XCTAssertEqual(cue.right, want.ok, name); XCTAssertEqual(cue.rightAfterMiss, want.ok2, name); XCTAssertEqual(cue.wrong, want.bad, name)
             near(cue.waitWrong, want.waitBad, name)
             near(QZShellPet.right(kind, cue, pet: .peng, first: true, replyBottom: nil, layout: .init(), turn: 0).sayAt, want.waitOK, name)
@@ -173,13 +185,13 @@ final class QuestionShellMotionTests: XCTestCase {
 
     func testPetStandsAsideWhenTheReplyIsLong() {
         for want in cases.pet {
-            let v = QZShellPet.right(.order, QZShellPet.cue(.order), pet: .gudu, first: true, replyBottom: want.reply, layout: .init(), turn: 0)
+            let v = QZShellPet.right(.order, QZOrderPet.cue, pet: .gudu, first: true, replyBottom: want.reply, layout: .init(), turn: 0)
             near(v.spot.scale, want.scale, "\(String(describing: want.reply))"); XCTAssertEqual(v.asideButton, want.aside)
         }
     }
 
     func testWrongVisit() throws {
-        let cue = QZShellPet.cue(.match), spot = QZPetSpot()
+        let cue = QZMatchPet.cue, spot = QZPetSpot()
         XCTAssertNil(QZShellPet.wrong(cue, spot: spot, pet: .peng, hearts: 0, misses: 1, canHint: true, turn: 0), "一颗都不剩：恢复球那一场里见")
         XCTAssertEqual(QZShellPet.wrong(cue, spot: spot, pet: .peng, hearts: 1, misses: 1, canHint: true, turn: 0)?.line, QZShellPet.lastHeartLine)
         let again = try XCTUnwrap(QZShellPet.wrong(cue, spot: spot, pet: .peng, hearts: 1, misses: 2, canHint: true, turn: 0))

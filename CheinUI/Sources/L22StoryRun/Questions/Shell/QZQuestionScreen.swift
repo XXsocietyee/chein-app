@@ -75,6 +75,9 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     let petSlot: (QZPetVisit, Bool) -> PetSlot, feelSlot: (QZShellFeel) -> FeelSlot
     @Environment(\.accessibilityReduceMotion) private var systemReduced
 
+    /// 系统字号放大了多少，乘 100。
+    @ScaledMetric(relativeTo: .body) private var hundred: Double = 100
+    /// 题面整块多高，上下补的都算。
     @State private var titleHeight: Double = 0
     @State private var titleShown = false
     @State private var veiled = false
@@ -90,10 +93,11 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var reduced: Bool { reducedMotion ?? systemReduced }
     private var context: QZContext {
         var c = QZContext(look: look, palette: palette, pet: pet, reduced: reduced, width: layout.width,
-                          top: layout.questionTop + (isCovered ? 0 : titleHeight), bottom: layout.bodyBottom)
+                          top: isCovered ? layout.questionTop : layout.questionBottom(box: titleHeight, scale: textScale), bottom: layout.bodyBottom)
         c.refusals = shell.refusals; c.lastPick = shell.lastPick
         return c
     }
+    private var textScale: Double { hundred / 100 }
     private var ink: Color { Color(context.skin.ink) }
     /// 圆形句号：整屏归它画，题面、回应、提示的字都不在外壳这里。
     private var isCovered: Bool { QZShell.isCovered(shell.question, look) }
@@ -146,6 +150,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .onChange(of: context) { _, value in model.context = value }
         .onChange(of: layout) { _, value in model.layout = value }
         .onChange(of: bar) { _, value in host.barColors(value) }
+        .onChange(of: shell.isRestored) { model.watchReady() }
+        .onChange(of: storyLines, initial: true) { _, value in model.storyLines = value }
         .onDisappear {
             model.leave(); host.hideStory(false)
             if bar != nil { host.barColors(nil) }
@@ -225,6 +231,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                     } else {
                         QZQuestionBody(question: shell.question, phase: shell.phase, context: context) { model.handle($0) }
                             .environment(\.qzChoiceDotStory, dotStory)
+                            .environment(\.qzStoryHint, shell.storyHint(model.now))
                             .environment(\.qzQuestionReady, readied)
                             .frame(width: layout.width, height: layout.height, alignment: .topLeading)
                     }
@@ -247,9 +254,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     }
 
     private var title: some View {
-        Text(shell.question.title)
-            .font(font(20, .medium))
-            .lineSpacing(20 * 0.42)
+        // 网页写的是 500，画出来是细的；App 的 .medium 比它粗，用 .regular 才一样（组长并排量的）
+        QZShellText(text: shell.question.title, type: .title, scale: textScale, font: font(QZShellType.title.size, .regular))
             .minimumScaleFactor(0.6)
             .foregroundStyle(ink)
             .background(GeometryReader { g in Color.clear.preference(key: QZTitleHeight.self, value: g.size.height) })
@@ -275,7 +281,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var feedback: some View {
         let y = isCovered ? layout.coverRetryY : context.top + QZShellLayout.messageGap, wide = layout.width - QZShellLayout.side * 2
         let lineY = isCovered ? layout.coverLineY - y : -6
-        let text = shell.messageText(model.now), tone = shell.message?.tone ?? .plain, wrong = tone == .wrong
+        let text = shell.feedback(model.now), tone = shell.message?.tone ?? .plain
         return ZStack(alignment: .topLeading) {
             if shell.phase == .unsent {
                 Button { model.resend() } label: {
@@ -293,8 +299,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                 // 句号的题面占满了，这个放到「提示」那一行的右边
                 .frame(width: wide, alignment: isCovered ? .trailing : .leading)
             } else if !text.isEmpty, !isCovered {
-                Text(text)
-                    .font(font(14.5, wrong ? .medium : .regular))
+                // 答错那句网页也写 500，和题面同一条规则
+                QZShellText(text: text, type: .message, scale: textScale, font: font(QZShellType.message.size, .regular))
                     .minimumScaleFactor(0.7)
                     .lineLimit(2)
                     .foregroundStyle(wording(tone))
@@ -318,7 +324,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     private var hintButton: some View {
         Button { model.handle(.hint) } label: {
-            Text("提示").font(font(14, .medium)).foregroundStyle(topInk).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
+            QZShellText(text: "提示", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .regular)).foregroundStyle(topInk).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain)
         .disabled(!shell.canHint)
@@ -332,7 +338,15 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var item: QZRect {
         QZRect(x: 0, y: QZKeepsake.top(question: shell.answered, answer: shell.answer, context: context) ?? context.top + max(0, (layout.bodyBottom - context.top - itemHeight) / 2), width: layout.width, height: itemHeight)
     }
-    private var rest: QZShellLayout.Reading { layout.reading(item: item, replyHeight: replies.isEmpty ? 0 : replyHeight) }
+    private var rest: QZShellLayout.Reading { layout.reading(item: item, replyHeight: replies.isEmpty ? 0 : replyHeight + QZShellType.replyGap) }
+    /// 剧情选择停好以后每一行字在哪，宠物据此找地方坐。
+    private var storyLines: [QZRect] {
+        guard shell.stage == .reading, shell.question.body.kind == .story else { return [] }
+        let written = QZStoryEnd.keep(shell.answered, shell.answer, context).map { QZShellPet.written($0, place: rest) } ?? []
+        return written + QZShellPet.replies(replies, top: replyTop, room: replyRoom, layout: layout, scale: textScale)
+    }
+    private var replyTop: Double { shell.answer == nil ? layout.replyTopAlone : rest.replyTop }
+    private var replyRoom: Double { max(0, layout.height - layout.replyBottomInset - replyTop) }
     private var place: QZShellLayout.Reading {
         flight ?? (lifted ? rest : QZShellLayout.Reading(x: item.x, y: item.y, scale: 1, replyTop: 0))
     }
@@ -365,14 +379,11 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     }
 
     private var replyColumn: some View {
-        let top = shell.answer == nil ? layout.replyTopAlone : rest.replyTop
-        let room = max(0, layout.height - layout.replyBottomInset - top)
+        let top = replyTop, room = replyRoom
         return ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: QZShellType.replyGap) {
                 ForEach(Array(replies.enumerated()), id: \.offset) { index, line in
-                    Text(line)
-                        .font(font(16.5, .regular))
-                        .lineSpacing(16.5 * 0.45)
+                    QZShellText(text: line, type: .reply, scale: textScale, font: font(QZShellType.reply.size, .regular))
                         .foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .opacity(replyShown && !ending ? 1 : 0)
@@ -453,6 +464,27 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         if let feel = model.feelNow {
             feelSlot(feel).frame(width: layout.width, height: layout.height).allowsHitTesting(false)
         }
+    }
+}
+
+/// 照网页的行高和字距排的一段字：先量这个字体自己一行多高、一个字多宽，再把差的补上。
+private struct QZShellText: View {
+    let text: String, type: QZShellType, scale: Double, font: Font
+    @State private var probe = CGSize.zero
+
+    var body: some View {
+        let gap = type.gap(natural: Double(probe.height), scale: scale)
+        Text(text)
+            .font(font)
+            .kerning(type.kerning(width: Double(probe.width), scale: scale))
+            .lineSpacing(gap)
+            .padding(.vertical, gap / 2)
+            .background {
+                Text(QZShellType.probe).font(font).kerning(1).lineLimit(1).minimumScaleFactor(1).fixedSize()
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { probe = $0 }
+            }
     }
 }
 

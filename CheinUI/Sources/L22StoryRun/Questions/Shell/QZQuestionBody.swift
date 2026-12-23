@@ -17,17 +17,16 @@ extension EnvironmentValues {
 struct QZQuestionBody: View {
     let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
 
-    /// 到点了，这种题准备好没有。`told` 是它自己报过；nil 是从外面看不出来，不能当作坏了。
-    @MainActor static func isReady(_ question: QZQuestion, _ context: QZContext, told: Bool) -> Bool? {
+    /// 到点了，这种题准备好没有。`told` 是它自己报过。
+    @MainActor static func isReady(_ question: QZQuestion, _ context: QZContext, told: Bool) -> Bool {
         if told { return true }
         guard QZShell.canStart(question, look: context.look) else { return false }
         switch question.body.kind {
-        case .choice: return false
+        // 这几种摆好了自己会报
+        case .choice, .image, .spell, .story: return false
         // 这两种一出现就摆好了，没有要等的
         case .order, .sorting: return true
         case .match: return QZMatchModel.layout(question, context).flatMap { QZMatchArt.cached($0, context.look, screen: context.width) } != nil
-        // 这三种摆好以后还没有报 `qzQuestionReady`；加上那一行，就改成和选择题一样
-        case .image, .spell, .story: return nil
         }
     }
 
@@ -89,11 +88,40 @@ public struct QZKeepsake: View {
     }
 }
 
-/// 各题自己的宠物台词和站位。还没合进来的题用外壳按 pet.js 抄的那份。
+/// 剧情选择留下来的那几句，外壳要知道每一行在哪、最后一段写没写在里面。和 `QZStoryKeepsake` 用的是同一份。
+@MainActor
+enum QZStoryEnd {
+    static func keep(_ question: QZQuestion, _ answer: QZPayload?, _ context: QZContext) -> QZStoryKeep? {
+        guard question.body.kind == .story, let answer else { return nil }
+        let record = QZStoryMemory.record(question.id)
+        if record?.isDone == true, let done = QZStoryMemory.finished(question.id, context.look, width: context.width) { return done.keep }
+        return QZStoryKeep(question: question, answer: answer, record: record, context: context, measure: QZStoryFace.measure(context.look))
+    }
+    /// 打开时就做完了：成品里是不是带着最后一段的字（那次没有回应，画面自己写的）。
+    static func isWritten(_ question: QZQuestion, _ answer: QZPayload?) -> Bool {
+        guard case let .story(step) = question.body, case let .branch(i, _)? = answer,
+              let record = QZStoryMemory.record(question.id), record.isDone, !(record.title + record.text).isEmpty, let last = record.said.last else { return false }
+        return !step.options.indices.contains(i) || step.options[i].text == last.text
+    }
+    /// 从头到尾写过的每一句。
+    static func written(_ question: QZQuestion) -> [String] {
+        guard question.body.kind == .story, let record = QZStoryMemory.record(question.id) else { return [] }
+        return (record.said + (record.pending.map { [$0] } ?? [])).map(\.text)
+    }
+}
+
+/// 各题自己的宠物台词和站位。
 enum QZQuestionPet {
     @MainActor static func cue(_ question: QZQuestion, _ context: QZContext) -> QZPetCue {
-        guard question.body.kind == .choice else { return QZShellPet.cue(question.body.kind) }
-        return context.look.choiceStyle == .dot ? QZChoiceDotView.petCue : QZChoiceBambooView.petCue
+        switch question.body.kind {
+        case .choice: context.look.choiceStyle == .dot ? QZChoiceDotView.petCue : QZChoiceBambooView.petCue
+        case .image: QZImageView.petCue
+        case .spell: QZSpellView.petCue
+        case .order: QZOrderView.petCue
+        case .match: QZMatchView.petCue
+        case .sorting: QZSortingView.petCue
+        case .story: QZStoryView.petCue
+        }
     }
     /// `isTight` 是底下没地方：只探头，不说话。
     @MainActor static func wrongSpot(_ question: QZQuestion, _ context: QZContext, height: Double) -> (spot: QZPetSpot, isTight: Bool) {
@@ -105,10 +133,10 @@ enum QZQuestionPet {
         case .image: return (QZImageView.petSpot(question, context), false)
         case .spell: return (QZSpellView.petSpot(question, context, height: height), false)
         case .sorting: return (QZSortingView.petSpot(question: question, context: context, screen: height), false)
-        case .choice:
-            return (context.look.choiceStyle == .dot ? QZChoiceDotView.petSpot(question: question, context: context)
-                : QZChoiceBambooView.petSpot(question: question, context: context), false)
-        case .story: return (QZShellPet.wrongSpot(question.body.kind, context.look.choiceStyle), false)
+        case .choice where context.look.choiceStyle == .dot:
+            return (QZShellPet.lowered(QZChoiceDotView.petSpot(question: question, context: context), screen: height, bottom: context.bottom), false)
+        case .choice: return (QZChoiceBambooView.petSpot(question: question, context: context), false)
+        case .story: return (QZStoryView.petSpot(question, context, height: height), false)
         }
     }
 }
