@@ -76,7 +76,7 @@ public struct SRPetModeMachine: Equatable, Sendable {
         case (.story, _), (.stowed, _): return []
 
         case (_, .close): return goOut()
-        case (_, .tapPet): return visit.dug && !hasPart ? pick() : [.touched]
+        case (_, .tapPet): return visit.dug && !hasPart ? take() : [.touched]
 
         case (.pet, .distance(let m)), (.carrying, .distance(let m)): return walk(to: max(0, m))
         // 到了就是到了，定位再抖也不退回去。
@@ -137,6 +137,13 @@ public struct SRPetModeMachine: Equatable, Sendable {
         if let m = leg.metersLeft, !visit.isHere, Double(m) > Double(leg.metersTotal ?? m) * 0.55 { return [] }
         visit.dug = true
         return [.dig]
+    }
+
+    /// 点它、拎它：只把顶着的那块收下。到了也一样，装上去要另点一下，和网页一样。
+    private mutating func take() -> [SRPetModeEffect] {
+        hasPart = true
+        if phase == .pet { phase = .carrying }
+        return [.takePart]
     }
 
     private mutating func pick() -> [SRPetModeEffect] {
