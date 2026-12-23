@@ -71,12 +71,14 @@ struct QZSpellArt {
     }
 
     /// 第一次要算噪点、写每个字，放到后台。同时把灯管接好。
-    static func make(_ desk: QZSpellDesk) async -> (QZSpellDesk, QZSpellArt)? {
+    static func make(_ start: QZSpellDesk) async -> (QZSpellDesk, QZSpellArt)? {
         await Task.detached(priority: .userInitiated) { () -> (QZSpellDesk, QZSpellArt)? in
-            var desk = desk, plate = QZSpellPlate(layout: desk.layout, look: desk.look)
+            var desk = start
+            var plate = QZSpellPlate(layout: start.layout, look: start.look)
             let fresh = plate.write(desk.letters, QZSpellFace())
             desk.rewire(fresh, plate: plate)
-            return picture(plate).map { (desk, QZSpellArt(plate: plate, image: $0)) }
+            guard let image = picture(plate) else { return nil }
+            return (desk, QZSpellArt(plate: plate, image: image))
         }.value
     }
 }
@@ -103,10 +105,18 @@ struct QZSpellBoardFace: View {
 /// 一块字。
 struct QZSpellTile: View {
     let char: String, side: Double, tint: QZSpellTint, look: Look
+    /// 每一帧都要用，做一次就留着。
+    @MainActor private static var fonts: [Double: Font] = [:]
+    @MainActor private static func font(_ size: Double) -> Font {
+        if let old = fonts[size] { return old }
+        let made = Font(QZSpellFace.font(size))
+        fonts[size] = made
+        return made
+    }
 
     var body: some View {
         Text(char)
-            .font(Font(QZSpellFace.font(side * 0.64)))
+            .font(Self.font(side * 0.64))
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .foregroundStyle(Color(tint.letter))

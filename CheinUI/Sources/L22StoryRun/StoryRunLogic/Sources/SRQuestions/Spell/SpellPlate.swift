@@ -69,7 +69,7 @@ public struct QZSpellPlate: Sendable {
     /// 字那一块：左上角和大小；一格多大。都是两倍像素。
     let inX: Int, inY: Int, inW: Int, inH: Int, cell: Int
     let bloomY: Int, bloomW: Int, bloomH: Int
-    private var ink: [Float]
+    private var cover: [Float]
 
     public init(layout: QZSpellLayout, look: Look) {
         self.layout = layout; self.look = look
@@ -80,7 +80,7 @@ public struct QZSpellPlate: Sendable {
         bloomY = Self.inkY + inH + 2; bloomW = inW / 4 + Self.bloomPad * 2; bloomH = look == .stardust ? inH / 4 + Self.bloomPad * 2 : 0
         width = max(1030, inW + 2, bloomW + 2); height = bloomY + bloomH + 2
         gray = [UInt8](repeating: 0, count: width * height)
-        ink = [Float](repeating: 0, count: inW * inH)
+        cover = [Float](repeating: 0, count: inW * inH)
         letters = [String?](repeating: nil, count: layout.cells.count)
         // 噪点两块，四边各多一圈，头尾才接得上
         let grain = QZSpellGrain.shared, n = QZSpellGrain.side
@@ -104,7 +104,7 @@ public struct QZSpellPlate: Sendable {
         let (x0, y0) = origin(i)
         var a: [Float] = []
         a.reserveCapacity(cell * cell)
-        for y in 0..<cell { a.append(contentsOf: ink[((y0 + y) * inW + x0)..<((y0 + y) * inW + x0 + cell)]) }
+        for y in 0..<cell { a.append(contentsOf: cover[((y0 + y) * inW + x0)..<((y0 + y) * inW + x0 + cell)]) }
         return a
     }
 
@@ -123,7 +123,7 @@ public struct QZSpellPlate: Sendable {
             for y in 0..<cell {
                 for x in 0..<cell {
                     let v = a[y * cell + x]
-                    ink[(y0 + y) * inW + x0 + x] = v
+                    cover[(y0 + y) * inW + x0 + x] = v
                     gray[(Self.inkY + y0 + y) * width + x0 + x] = UInt8(min(1, max(0, v)) * 255)
                 }
             }
@@ -136,7 +136,7 @@ public struct QZSpellPlate: Sendable {
     /// 相纸上字的晕：四分之一大，糊三遍。
     private mutating func bloom() {
         var q = [Float](repeating: 0, count: bloomW * bloomH)
-        for y in 0..<inH / 4 { for x in 0..<inW / 4 { q[(y + Self.bloomPad) * bloomW + x + Self.bloomPad] = ink[y * 4 * inW + min(inW - 1, x * 4 + 1)] } }
+        for y in 0..<inH / 4 { for x in 0..<inW / 4 { q[(y + Self.bloomPad) * bloomW + x + Self.bloomPad] = cover[y * 4 * inW + min(inW - 1, x * 4 + 1)] } }
         q = Self.blur(q, bloomW, bloomH, radius: 4, times: 3)
         for y in 0..<bloomH { for x in 0..<bloomW { gray[(bloomY + y) * width + x] = UInt8(min(1, max(0, q[y * bloomW + x])) * 255) } }
     }
