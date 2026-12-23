@@ -104,8 +104,12 @@ public struct QZSession: Equatable, Sendable {
         return true
     }
 
-    /// 整份交成了（或者服务器说这一站早就过了）。
-    public mutating func finalAccepted(_ id: String) { if final?.id == id { final = nil } }
+    /// 整份交成了（或者服务器说这一站早就过了）。逐项判不带回应，回应在这一份的回执里。
+    public mutating func finalAccepted(_ id: String, reply: String = "") {
+        guard final?.id == id else { return }
+        final = nil
+        if case var .right(v) = phase, !reply.isEmpty { v.reply = reply; phase = .right(v) }
+    }
 
     private mutating func finish(_ verdict: QZVerdict, id: String) {
         phase = .right(verdict)
@@ -127,9 +131,7 @@ public struct QZSession: Equatable, Sendable {
         case let (.pairs(new), .pairs(old)?): question.confirmed = .pairs(old + new)
         case let (.placement(new), .placement(old)?): question.confirmed = .placement(old.merging(new) { _, n in n })
         case let (.round(bin, _, inside), old):
-            var map = Dictionary(uniqueKeysWithValues: inside.map { ($0, bin) })
-            if case let .placement(done)? = old { map.merge(done) { n, _ in n } }
-            question.confirmed = .placement(map)
+            question.confirmed = QZPayload.round(bin: bin, rows: [], inside: inside).added(to: old)
         case (.pairs, _), (.placement, _), (.order, _), (.slots, _): question.confirmed = payload
         default: break
         }
