@@ -45,7 +45,7 @@ struct AcceptServer {
         case .slots: done = .object(["text": .string(bad.isEmpty ? "振威将军第" : "")])
         case let .order(ids): done = .object(["order": .array(bad.isEmpty ? ids.map(JSONValue.string) : [])])
         case .pairs: done = .object(["pairs": .array(pairs.map { .array($0.map(JSONValue.string)) })])
-        default: done = .object(["placement": .object(placement.mapValues(JSONValue.string)), "cats": .object(Dictionary(uniqueKeysWithValues: bins.map { ($0, JSONValue.number(1)) }))])
+        default: done = .object(["placement": .object(placement.mapValues(JSONValue.string))])
         }
         let judge = QZJudge(stop: 1, kind: body.kind, seq: seq, result: bad.isEmpty ? (isSolved ? "solved" : "step") : "wrong", bad: bad, done: done)
         guard var v = judge.verdict(for: body) else { return nil }
