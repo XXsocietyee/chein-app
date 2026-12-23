@@ -32,8 +32,19 @@ public struct QZChoiceBambooLayout: Equatable, Sendable {
         (50, true, false), (46, true, false), (42, true, false), (38, true, false), (34, true, false), (31, true, false), (28, true, false), (25, true, false),
         (20, false, false), (18.5, false, false), (17, false, false), (16, false, false), (15, false, false), (14, false, false), (14, false, true), (13, false, true)]
 
-    public init(texts: [String], context: QZContext, measure: Measure) {
-        let column = context.width - 92, room = context.bottom - context.top - Self.cap * 2
+    /// 整叠从题面底下多远开始（kind.js:82）：没有提示 28；有提示就让出那几行，22 + 22 × 行数。
+    public static func gap(hintLines: Int) -> Double { hintLines > 0 ? 22 + 22 * Double(hintLines) : 28 }
+    /// 到屏底上 36 点止（kind.js:82）。`context.bottom` 在屏底上 44，再往下 8 点。
+    static let below = 8.0
+    /// 提示要占几行：14.5 号字，左右各留 28。
+    public static func hintLines(_ text: String, width: Double, measure: Measure) -> Int {
+        let font = QZChoiceBambooFont(size: 14.5, big: false)
+        return QZText.wrap(text, width - 56) { measure($0, font) }.count
+    }
+
+    public init(texts: [String], context: QZContext, hintLines: Int = 0, measure: Measure) {
+        let start = context.top + Self.gap(hintLines: hintLines), end = context.bottom + Self.below
+        let column = context.width - 92, room = max(1, end - start - Self.cap * 2)
         var chosen: [(lines: [QZChoiceBambooLine], w: Double, h: Double, need: Double)] = [], isTight = false
         for (step, s) in Self.sizes.enumerated() {
             // 回应由服务器给，提前不知道多长：先留两行的地方。
@@ -61,7 +72,7 @@ public struct QZChoiceBambooLayout: Equatable, Sendable {
         }
         let sum = chosen.reduce(0) { $0 + $1.need }, squeeze = min(1, room / max(1, sum))
         let extra = max(0, min(room - sum, sum * 0.42)), height = sum * squeeze + extra
-        var y = context.top + Self.cap + (room - height) * 0.55
+        var y = start + Self.cap + (room - height) * 0.55
         tight = isTight
         centered = chosen.allSatisfy { $0.lines.count < 3 && $0.w < 220 && ($0.lines.first?.font.big ?? false) }
         slats = chosen.map { c in

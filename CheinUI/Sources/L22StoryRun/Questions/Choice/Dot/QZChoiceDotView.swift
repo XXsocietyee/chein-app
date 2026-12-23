@@ -61,6 +61,12 @@ public struct QZChoiceDotView: View {
             if model.isOpen { ready?() }
         }
         .task(id: context.look) { await model.wear(context.look) }
+        .onChange(of: question) { old, new in
+            // 换了一道题：从头来，坏掉的不带过去
+            guard QZChoiceAgain.isAnother(old, new) else { return }
+            model.reset(); send(model.open(new, phase, context)); model.say(story.hint)
+            if model.isOpen { ready?() }
+        }
         .onChange(of: phase) { sync() }
         .onChange(of: context) { model.fit(question, context); sync() }
         .onChange(of: story.hint) { _, text in model.say(text) }
@@ -150,6 +156,8 @@ final class QZChoiceDotModel {
         return QZChoiceDotLayout(title: question.title, options: items.map(\.text), context: context, measure: QZChoiceDotFont.measure(context.look))
     }
 
+    func reset() { desk = nil; isOpen = false; isTouching = false; last = nil; waiting = nil; options = []; voices = [] }
+
     func open(_ question: QZQuestion, _ phase: QZSession.Phase, _ context: QZContext) -> [QZEvent] {
         guard desk == nil, case let .choice(items) = question.body, let layout = Self.layout(question, context) else { return [] }
         options = items; self.phase = phase
@@ -227,7 +235,7 @@ final class QZChoiceDotModel {
     private func refresh() {
         guard let desk else { return }
         if isQuiet != desk.isQuiet { isQuiet = desk.isQuiet }
-        let over = desk.ring.stage == .settled
+        let over = desk.isStopped
         if isSettled != over { isSettled = over }
         let top = max(0, desk.ring.ring.headBottom - 20)
         if handTop != top, !isTouching { handTop = top }
