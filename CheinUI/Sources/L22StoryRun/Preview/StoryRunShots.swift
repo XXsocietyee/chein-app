@@ -73,38 +73,38 @@ struct StoryRunShot: Identifiable {
     story-walk|story|边走边听|走故事|||
     story-cue|story|五秒没动再示范|路上可以掷|StoryPageView||
     story-off|story|没开掷骰的主题|没开掷骰|StoryBarView||
-    dice-lead|dice|开局第一句|还没掷开局|||
-    dice-ready|dice|等你拎|还没掷开局|SRDieLayer||
-    dice-held|dice|拎在手里|还没掷开局|SRDieLayer||
-    dice-rolling|dice|在滚|还没掷开局|SRDieLayer||
-    dice-start-big|dice|开局大胜（18 对 11）|开局赢，等分点|||
-    dice-start-edge|dice|开局险胜（11 对 11）|开局赢，等分点|||
-    dice-start-crit|dice|开局掷出 20|开局掷出 20|||
-    dice-start-lost|dice|开局没过（9 对 11）|开局输，补到 6|||
-    dice-clue|dice|宠物递来线索|开局赢，等分点|||
-    dice-tuck|dice|把线索塞回去|开局输，补到 6|||
-    dice-share|dice|宠物分你几点|开局输，补到 6|||
-    dice-points|dice|分点数|开局输，补到 6|||
-    dice-points-gold|dice|分点数：幸运拖满|开局赢，等分点|||
-    dice-mid-fly|dice|骰子从字后面飞过来|路上可以掷|||
-    dice-mid-ready|dice|路上：加成排好|路上可以掷|||
-    dice-mid-bonus|dice|路上：加成飞进骰子|路上险胜|||
-    dice-mid-leap|dice|路上：越过门槛的那一颗|路上险胜|||
-    dice-mid-edge|dice|路上险胜|路上险胜|||
-    dice-mid-crit|dice|路上掷出 20|路上掷出 20|||
-    dice-mid-lucky|dice|路上落在幸运面|路上落在幸运面|||
-    dice-mid-ask|dice|没过，问要不要重掷|路上没过，问要不要重掷|||
-    dice-burn|dice|幸运一次烧光|路上没过，问要不要重掷|||
-    dice-reroll-won|dice|重掷翻盘|重掷翻盘|||
-    dice-reroll-lost|dice|重掷还是没过|重掷还是没过|||
-    dice-no-luck|dice|没有幸运，没过就定了|没有幸运，没过就定了|||
-    dice-back|dice|骰子飞回那个字后面|路上险胜|||
-    dice-end-ready|dice|结尾：等你拎|结尾可以掷|||
-    dice-end-whole|dice|结尾过了|圆满|||
-    dice-end-regret|dice|结尾没过|遗憾|||
-    dice-end-direct|dice|结尾：没有支线的加成|绕过骰子那一站，直接掷结尾|||
-    dice-still|dice|减弱动态|路上没过，问要不要重掷|||still
-    dice-offline|dice|点数没回来|还没掷开局|SRDieLayer||
+    dice-lead|dice|开局第一句|还没掷开局|SRRunScene||
+    dice-ready|dice|等你拎|还没掷开局|SRRunScene||
+    dice-held|dice|拎在手里|还没掷开局|SRRunScene||
+    dice-rolling|dice|在滚|还没掷开局|SRRunScene||
+    dice-start-big|dice|开局大胜（18 对 11）|开局赢，等分点|SRRunScene||
+    dice-start-edge|dice|开局险胜（11 对 11）|开局赢，等分点|SRRunScene||
+    dice-start-crit|dice|开局掷出 20|开局掷出 20|SRRunScene||
+    dice-start-lost|dice|开局没过（9 对 11）|开局输，补到 6|SRRunScene||
+    dice-clue|dice|宠物递来线索|开局赢，等分点|SRRunScene||
+    dice-tuck|dice|把线索塞回去|开局输，补到 6|SRRunScene||
+    dice-share|dice|宠物分你几点|开局输，补到 6|SRRunScene||
+    dice-points|dice|分点数|开局输，补到 6|SRRunScene||
+    dice-points-gold|dice|分点数：幸运拖满|开局赢，等分点|SRRunScene||
+    dice-mid-fly|dice|骰子从字后面飞过来|路上可以掷|SRRunScene||
+    dice-mid-ready|dice|路上：加成排好|路上可以掷|SRRunScene||
+    dice-mid-bonus|dice|路上：加成飞进骰子|路上险胜|SRRunScene||
+    dice-mid-leap|dice|路上：越过门槛的那一颗|路上险胜|SRRunScene||
+    dice-mid-edge|dice|路上险胜|路上险胜|SRRunScene||
+    dice-mid-crit|dice|路上掷出 20|路上掷出 20|SRRunScene||
+    dice-mid-lucky|dice|路上落在幸运面|路上落在幸运面|SRRunScene||
+    dice-mid-ask|dice|没过，问要不要重掷|路上没过，问要不要重掷|SRRunScene||
+    dice-burn|dice|幸运一次烧光|路上没过，问要不要重掷|SRRunScene||
+    dice-reroll-won|dice|重掷翻盘|重掷翻盘|SRRunScene||
+    dice-reroll-lost|dice|重掷还是没过|重掷还是没过|SRRunScene||
+    dice-no-luck|dice|没有幸运，没过就定了|没有幸运，没过就定了|SRRunScene||
+    dice-back|dice|骰子飞回那个字后面|路上险胜|SRRunScene||
+    dice-end-ready|dice|结尾：等你拎|结尾可以掷|SRRunScene||
+    dice-end-whole|dice|结尾过了|圆满|SRRunScene||
+    dice-end-regret|dice|结尾没过|遗憾|SRRunScene||
+    dice-end-direct|dice|结尾：没有支线的加成|绕过骰子那一站，直接掷结尾|SRRunScene||
+    dice-still|dice|减弱动态|路上没过，问要不要重掷|SRRunScene||still
+    dice-offline|dice|点数没回来|还没掷开局|SRRunScene||
     feel-lose|dice|掉一颗心|走故事|SRFeelOverlay||
     feel-last|dice|只剩一颗|没体力了|SRFeelOverlay||
     feel-luck|dice|一次答对得一颗|走故事|SRFeelOverlay||
