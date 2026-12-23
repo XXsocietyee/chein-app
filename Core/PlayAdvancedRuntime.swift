@@ -1191,12 +1191,20 @@ public enum PlayQuestionCheck: Equatable {
         guard (200..<300).contains(status), let code else { return .unknown }
         if code == 200 {
             let judge = envelope["data"]["judges"][String(nodeID)]
-            return judge.object == nil ? .unknown : .judge(judge)
+            return judge.object == nil ? .unknown : .judge(withWord(judge, envelope["data"], nodeID: nodeID))
         }
         return (400..<500).contains(code) ? .refused(message) : .unknown
     }
 
     private static func seconds(_ value: PlayWireValue) -> Double? { value.double ?? value.text.flatMap(Double.init) }
+
+    /// 排序排对以后的大词在外面的 `words` 里（合同第 9 节），放进这一份的 `word` 一起带走；没有就没有。
+    static func withWord(_ judge: PlayWireValue, _ data: PlayWireValue, nodeID: Int) -> PlayWireValue {
+        guard var fields = judge.object,
+              let word = (data["words"].array ?? []).first(where: { $0["nodeId"].text == String(nodeID) || $0["nodeId"].tolerantInteger == nodeID })?["text"].text else { return judge }
+        fields["word"] = .string(word)
+        return .object(fields)
+    }
 }
 
 /// 逐项判能不能用、判到哪了：读一次 `GET state` 就知道，不拿玩家的答案去试。
@@ -1211,7 +1219,7 @@ public struct PlayQuestionCheckState: Equatable {
               // 有掷骰的局按站号判，不走这里。
               envelope["data"]["enabled"].bool == false else { return .off }
         let judge = envelope["data"]["judges"][String(nodeID)]
-        return .init(available: true, judge: judge.object == nil ? nil : judge)
+        return .init(available: true, judge: judge.object == nil ? nil : PlayQuestionCheck.withWord(judge, envelope["data"], nodeID: nodeID))
     }
 }
 
