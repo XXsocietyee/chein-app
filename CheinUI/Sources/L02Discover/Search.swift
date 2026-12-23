@@ -1097,7 +1097,7 @@ struct L02SearchResults: View {
             }
             return
         }
-        query = kw.isEmpty ? (state == "empty" ? "zzz" : "路线") : kw
+        query = kw.isEmpty ? (state == "empty" ? L02SearchSample.noMatch : "路线") : kw
         moreFailed = state == "load-more-error"
         // Pushed from search (auto) → resolve after 900 ms; the catalog's own `loading` preview stays put.
         if state == "loading", session.stack.count > 1 { runSearch() }
@@ -1122,7 +1122,7 @@ struct L02SearchResults: View {
         if isLive || (next == "loading" && session.stack.count > 1) { runSearch() }
     }
 
-    /// `P.nav.setState('loading')` + 900 ms → `empty` for zzz / xyz / 无…, otherwise `normal`.
+    /// `P.nav.setState('loading')` + 900 ms → `empty` for 冰雕 / zzz / xyz / 无…, otherwise `normal`.
     /// `submitted`: the person sent a new search; a retry or a filter change of the same one is not counted again.
     private func runSearch(submitted: Bool = false) {
         query = session.keyword
@@ -1269,8 +1269,13 @@ struct L02SearchResults: View {
 
     private func blank(_ word: String) -> Bool {
         let v = word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return v.hasPrefix("zzz") || v.hasPrefix("xyz") || v.hasPrefix("无")
+        return v.hasPrefix(L02SearchSample.noMatch) || v.hasPrefix("zzz") || v.hasPrefix("xyz") || v.hasPrefix("无")
     }
+}
+
+/// Samples only: the plausible word `search-results@empty` shows (no sample result mentions it).
+enum L02SearchSample {
+    static let noMatch = "冰雕"
 }
 
 // MARK: - hs-filter / hs-filter-map sheet (00-shared.js H.filterSheet, hs-date, hs-mcat)
