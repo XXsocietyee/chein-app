@@ -5,8 +5,9 @@ import Foundation
 //
 // The app's `L09ClubOfficeLive` conforms in App/CheinDataL09ClubOfficeEventOpsLive.swift, ordering the same governance
 // reads the old `ClubOpsEventView` hub made: `access/me` (who may manage / check in), `event-ops/topics`,
-// `event-ops/series/list`, and for one session `occurrence/status` and `event-ops/roster`. Reads only: creating or
-// editing series, cancelling a session and marking arrivals stay with their review/confirm flows (not wired here).
+// `event-ops/series/list`, the club's members (leaders), and for one session `occurrence/status` and `event-ops/roster`.
+// Writes (`series/create`, `series/update-future`, `cancel`, `attendance/correct`) go through the same governance
+// prepare + confirm the old page used; `L09EventOpsWrites` says which of them this build may send.
 // When nothing is registered the page keeps the prototype sample data.
 
 /// One topic a session can be opened for (`event-ops/topics`).
@@ -51,14 +52,154 @@ public struct L09EventSeries: Sendable, Equatable, Identifiable {
     /// `ONCE`, `WEEKLY` or `CUSTOM_DATES`.
     public let recurrence: String
     public let waitlistEnabled: Bool?
+    /// The series' `version`, sent back as `expectedVersion` by `series/update-future`.
+    public let version: Int?
+    /// What `series/update-future` resends unchanged (read only while editing).
+    public let leadMemberID: Int?
+    public let capacity: Int?
+    public let offerMinutes: Int?
 
-    public init(id: Int, topicID: Int, topicName: String?, recurrence: String, waitlistEnabled: Bool?) {
+    public init(id: Int, topicID: Int, topicName: String?, recurrence: String, waitlistEnabled: Bool?,
+                version: Int? = nil, leadMemberID: Int? = nil, capacity: Int? = nil, offerMinutes: Int? = nil) {
         self.id = id
         self.topicID = topicID
         self.topicName = topicName
         self.recurrence = recurrence
         self.waitlistEnabled = waitlistEnabled
+        self.version = version
+        self.leadMemberID = leadMemberID
+        self.capacity = capacity
+        self.offerMinutes = offerMinutes
     }
+}
+
+/// One club member who can lead a session (`club/governance/members`).
+public struct L09EventLead: Sendable, Equatable, Identifiable {
+    public let id: Int
+    /// nil when the member has no nickname.
+    public let name: String?
+
+    public init(id: Int, name: String?) {
+        self.id = id
+        self.name = name
+    }
+}
+
+/// One dated session of a series (`event-ops/series/occurrences`).
+public struct L09EventOccurrence: Sendable, Equatable, Identifiable {
+    public let id: Int
+    public let activityID: Int?
+    /// The session's moment; nil when the server's value did not parse.
+    public let at: Date?
+    /// The server's own text when `at` is nil.
+    public let rawText: String?
+    /// The IANA zone the server names for this session, if any.
+    public let timeZoneID: String?
+    public let cancelled: Bool
+    public let editable: Bool?
+    public let signupCount: Int?
+    public let refundedCount: Int?
+
+    public init(id: Int, activityID: Int?, at: Date?, rawText: String?, timeZoneID: String?, cancelled: Bool,
+                editable: Bool?, signupCount: Int?, refundedCount: Int?) {
+        self.id = id
+        self.activityID = activityID
+        self.at = at
+        self.rawText = rawText
+        self.timeZoneID = timeZoneID
+        self.cancelled = cancelled
+        self.editable = editable
+        self.signupCount = signupCount
+        self.refundedCount = refundedCount
+    }
+}
+
+/// Which writes this build may send for this club (the coordinator's `canDispatch`). A closed write is said before
+/// the form is filled in, never after.
+public struct L09EventOpsWrites: Sendable, Equatable {
+    public let create: Bool
+    public let update: Bool
+    public let cancel: Bool
+    public let mark: Bool
+
+    public init(create: Bool, update: Bool, cancel: Bool, mark: Bool) {
+        self.create = create
+        self.update = update
+        self.cancel = cancel
+        self.mark = mark
+    }
+
+    public static let closed = L09EventOpsWrites(create: false, update: false, cancel: false, mark: false)
+}
+
+/// The series fields the form sends, already in the server's wire form (date and time as the server must read them).
+public struct L09EventSeriesBody: Sendable, Equatable {
+    public let topicID: Int
+    /// `ONCE`, `WEEKLY` or `CUSTOM_DATES`.
+    public let recurrence: String
+    /// `yyyy-MM-dd`.
+    public let startDate: String
+    /// `HH:mm`.
+    public let startTime: String
+    public let occurrenceCount: Int
+    /// Only for `CUSTOM_DATES`.
+    public let customDates: [String]?
+    public let capacity: Int?
+    /// nil: the club's owner.
+    public let leadMemberID: Int?
+    public let waitlistEnabled: Bool
+    public let offerMinutes: Int
+    /// IANA name; only while the server's `clubEventTimezone` switch is on.
+    public let timeZoneID: String?
+
+    public init(topicID: Int, recurrence: String, startDate: String, startTime: String, occurrenceCount: Int,
+                customDates: [String]?, capacity: Int?, leadMemberID: Int?, waitlistEnabled: Bool, offerMinutes: Int,
+                timeZoneID: String?) {
+        self.topicID = topicID
+        self.recurrence = recurrence
+        self.startDate = startDate
+        self.startTime = startTime
+        self.occurrenceCount = occurrenceCount
+        self.customDates = customDates
+        self.capacity = capacity
+        self.leadMemberID = leadMemberID
+        self.waitlistEnabled = waitlistEnabled
+        self.offerMinutes = offerMinutes
+        self.timeZoneID = timeZoneID
+    }
+}
+
+public enum L09EventOpsWrite: Sendable, Equatable {
+    case create(L09EventSeriesBody)
+    case update(seriesID: Int, expectedVersion: Int, body: L09EventSeriesBody)
+    case cancel(activityID: Int, reason: String)
+    /// `arrived` true for 到场, false for 未到场; `expectedVersion` is the roster row's `correctionVersion`.
+    case mark(activityID: Int, memberID: Int, arrived: Bool, expectedVersion: Int)
+}
+
+public enum L09EventOpsWriteResult: Sendable, Equatable {
+    /// The server applied it; `id` is the new series when the answer names it.
+    case done(id: Int?)
+    /// The server said no, with its own text (empty when it sent none).
+    case refused(message: String)
+    /// `series/update-future`: the series changed elsewhere.
+    case conflict
+    /// Sent, but no answer that says whether it was applied.
+    case notConfirmed
+    /// Not sent: no connection.
+    case network
+    case signedOut
+    /// This build may not send it.
+    case unavailable
+}
+
+/// 查看结果 after a create that was not confirmed.
+public enum L09EventOpsCheck: Sendable, Equatable {
+    case created(id: Int?)
+    /// No original result to read here: the page reads the list again.
+    case readList
+    /// Still no answer.
+    case unknown
 }
 
 /// One roster member (`event-ops/roster`).
@@ -69,12 +210,15 @@ public struct L09RosterPerson: Sendable, Equatable, Identifiable {
     public let phone: String?
     /// The waitlist row's server state (waitlist bucket only).
     public let waitState: String?
+    /// The row's `correctionVersion` (`attendance/correct` sends it back); nil when the server sent none.
+    public let correctionVersion: Int?
 
-    public init(id: Int, name: String?, phone: String?, waitState: String?) {
+    public init(id: Int, name: String?, phone: String?, waitState: String?, correctionVersion: Int? = nil) {
         self.id = id
         self.name = name
         self.phone = phone
         self.waitState = waitState
+        self.correctionVersion = correctionVersion
     }
 }
 
@@ -83,11 +227,14 @@ public struct L09EventRoster: Sendable, Equatable {
     public let buckets: [String: [L09RosterPerson]]
     public let correctionStart: String?
     public let correctionEnd: String?
+    /// The window's `operable` as the server sent it; nil when it sent none.
+    public let correctionOpen: Bool?
 
-    public init(buckets: [String: [L09RosterPerson]], correctionStart: String?, correctionEnd: String?) {
+    public init(buckets: [String: [L09RosterPerson]], correctionStart: String?, correctionEnd: String?, correctionOpen: Bool? = nil) {
         self.buckets = buckets
         self.correctionStart = correctionStart
         self.correctionEnd = correctionEnd
+        self.correctionOpen = correctionOpen
     }
 }
 
@@ -104,9 +251,16 @@ public struct L09EventOpsHub: Sendable, Equatable {
     /// The session's cancellation (`occurrence/status`): nil while active or unknown.
     public let cancelled: Bool
     public let cancelReason: String?
+    /// Who can lead a session (the club's members); empty when the read failed (the owner default stays).
+    public let leads: [L09EventLead]
+    /// The writes this build may send.
+    public let writes: L09EventOpsWrites
+    /// The server's `clubEventTimezone` switch; false when missing.
+    public let zoneSwitch: Bool
 
     public init(canManage: Bool, canCheckin: Bool, topics: [L09EventTopic]?, series: [L09EventSeries]?, roster: L09EventRoster?,
-                rosterFailed: Bool, cancelled: Bool, cancelReason: String?) {
+                rosterFailed: Bool, cancelled: Bool, cancelReason: String?, leads: [L09EventLead] = [],
+                writes: L09EventOpsWrites = .closed, zoneSwitch: Bool = false) {
         self.canManage = canManage
         self.canCheckin = canCheckin
         self.topics = topics
@@ -115,12 +269,27 @@ public struct L09EventOpsHub: Sendable, Equatable {
         self.rosterFailed = rosterFailed
         self.cancelled = cancelled
         self.cancelReason = cancelReason
+        self.leads = leads
+        self.writes = writes
+        self.zoneSwitch = zoneSwitch
     }
 }
 
 @MainActor public protocol L09EventOpsData: AnyObject {
     /// `activityID` is the one session the link names (`activityId`), nil for the club hub.
     func l09EventOpsHub(clubID: Int, activityID: Int?) async -> CheinLoad<L09EventOpsHub>
+    /// One write. `requestID` is kept by the page until the server has answered.
+    func l09EventOpsSend(_ write: L09EventOpsWrite, clubID: Int, requestID: String) async -> L09EventOpsWriteResult
+    /// 查看结果 for a create that was not confirmed; never sends the create again.
+    func l09EventOpsCheck(clubID: Int, topicID: Int) async -> L09EventOpsCheck
+    /// The dated sessions of one series.
+    func l09EventOpsOccurrences(clubID: Int, topicID: Int, seriesID: Int) async -> CheinLoad<[L09EventOccurrence]>
+}
+
+public extension L09EventOpsData {
+    func l09EventOpsSend(_ write: L09EventOpsWrite, clubID: Int, requestID: String) async -> L09EventOpsWriteResult { .unavailable }
+    func l09EventOpsCheck(clubID: Int, topicID: Int) async -> L09EventOpsCheck { .readList }
+    func l09EventOpsOccurrences(clubID: Int, topicID: Int, seriesID: Int) async -> CheinLoad<[L09EventOccurrence]> { .empty }
 }
 
 enum L09EventOpsLive {

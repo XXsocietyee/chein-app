@@ -1,0 +1,125 @@
+import Foundation
+
+/// `club-event-ops` dates and times. The server reads `startDate` / `startTime` (and custom dates) as China time,
+/// whatever the phone's zone is, until its `clubEventTimezone` switch is on; then it reads them in the sent `timezone`.
+public enum L09EventOpsZone {
+    /// The zone the server reads dates in.
+    public static let china: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600) ?? .current
+
+    /// The zone the form's dates and times are typed in.
+    public enum Input: String, Sendable, Equatable, CaseIterable {
+        /// The phone's own zone (the default).
+        case phone
+        /// 北京时间.
+        case china
+    }
+
+    /// The date, time and optional zone name the request carries.
+    public struct Wire: Sendable, Equatable {
+        public let date: String
+        public let time: String
+        public let timeZoneID: String?
+    }
+
+    /// True when `zone` keeps China's offset on that day (the phone is in China time).
+    public static func isChinaTime(_ zone: TimeZone, at instant: Date) -> Bool {
+        zone.secondsFromGMT(for: instant) == china.secondsFromGMT(for: instant)
+    }
+
+    /// The zone the picked values are in.
+    public static func zone(_ input: Input, phone: TimeZone) -> TimeZone {
+        input == .china ? china : phone
+    }
+
+    /// Whether the form offers the zone row: only when the phone is not in China time.
+    public static func showsZoneRow(phone: TimeZone, now: Date) -> Bool {
+        !isChinaTime(phone, at: now)
+    }
+
+    /// Every pattern in China time or with the server switch on; otherwise only 单次.
+    public static func offersAllPatterns(phone: TimeZone, zoneSwitch: Bool, now: Date) -> Bool {
+        zoneSwitch || isChinaTime(phone, at: now)
+    }
+
+    /// The request's date and time for a picked `date` (`yyyy-MM-dd`) and `time` (`HH:mm`) in `zone`.
+    /// Switch on: sent as picked with the zone's IANA name. Switch off: moved to China time, no zone name.
+    /// nil when the values do not form a moment (a bad string, or a local time skipped by a clock change).
+    public static func wire(date: String, time: String, zone: TimeZone, zoneSwitch: Bool) -> Wire? {
+        guard let instant = instant(date: date, time: time, zone: zone) else { return nil }
+        if zoneSwitch {
+            return Wire(date: date, time: time, timeZoneID: zone.identifier)
+        }
+        let parts = civil(instant, in: china)
+        return Wire(date: parts.date, time: parts.time, timeZoneID: nil)
+    }
+
+    /// A custom date in the request: the picked day at `time`, moved to China time when the switch is off.
+    public static func wireDate(_ date: String, time: String, zone: TimeZone, zoneSwitch: Bool) -> String? {
+        wire(date: date, time: time, zone: zone, zoneSwitch: zoneSwitch)?.date
+    }
+
+    /// `yyyy-MM-dd` of `now` in `zone`.
+    public static func today(in zone: TimeZone, now: Date) -> String {
+        civil(now, in: zone).date
+    }
+
+    /// `count` days from `start` (`yyyy-MM-dd`), start included. Empty when `start` does not parse.
+    public static func days(from start: String, count: Int) -> [String] {
+        guard count > 0, let parts = dayParts(start) else { return [] }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? china
+        guard let origin = calendar.date(from: DateComponents(year: parts.0, month: parts.1, day: parts.2)) else { return [] }
+        var out: [String] = []
+        for offset in 0..<count {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: origin) else { continue }
+            let c = calendar.dateComponents([.year, .month, .day], from: day)
+            out.append(String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0))
+        }
+        return out
+    }
+
+    /// The zone a listed session is shown in: the session's own when the server names one other than China time,
+    /// else the phone's.
+    public static func displayZone(sessionZone: String?, phone: TimeZone) -> TimeZone {
+        if let sessionZone, sessionZone != china.identifier, let zone = TimeZone(identifier: sessionZone) { return zone }
+        return phone
+    }
+
+    // MARK: parts
+
+    static func instant(date: String, time: String, zone: TimeZone) -> Date? {
+        guard let day = dayParts(date) else { return nil }
+        let clock = time.split(separator: ":")
+        guard clock.count == 2, clock[0].count == 2, clock[1].count == 2,
+              let hour = Int(clock[0]), let minute = Int(clock[1]), (0...23).contains(hour), (0...59).contains(minute) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let components = DateComponents(year: day.0, month: day.1, day: day.2, hour: hour, minute: minute)
+        guard let instant = calendar.date(from: components) else { return nil }
+        // A time skipped by a clock change does not exist on that day.
+        let back = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: instant)
+        guard back.year == day.0, back.month == day.1, back.day == day.2, back.hour == hour, back.minute == minute else { return nil }
+        return instant
+    }
+
+    static func civil(_ instant: Date, in zone: TimeZone) -> (date: String, time: String) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: instant)
+        return (String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0),
+                String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0))
+    }
+
+    static func dayParts(_ key: String) -> (Int, Int, Int)? {
+        let parts = key.split(separator: "-")
+        guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
+              (1...12).contains(month), (1...31).contains(day) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? china
+        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
+        let back = calendar.dateComponents([.year, .month, .day], from: date)
+        guard back.year == year, back.month == month, back.day == day else { return nil }
+        return (year, month, day)
+    }
+}
