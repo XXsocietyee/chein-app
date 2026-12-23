@@ -264,16 +264,18 @@ private func flow() -> L09EventOpsSubmit {
     #expect(!L09EventOpsText.hasChinese(""))
 }
 
-@Test func eventOpsAnEarlierEventKeepsTheFormForItsOwnSend() {
-    // 查看结果 found an older stored request created: the form, never sent, may be sent with its own request.
+@Test func eventOpsAnEarlierEventKeepsTheFormWithANewRequest() {
+    // 查看结果 found an older stored request created (or released it after 24 hours): the form goes out anew.
     var state = flow()
-    let own = state.begin()
+    let first = state.begin()
     state.finish(.notConfirmed)
     let checking = state.beginCheck()
     #expect(checking == true)
     state.checkFoundNothing()
+    state.reset()
     let next = state.begin()
-    #expect(next == own)
+    #expect(next != nil)
+    #expect(next != first)
 }
 
 @Test func eventOpsSubmitKeepsTheRequestAfterANetworkFailure() {
