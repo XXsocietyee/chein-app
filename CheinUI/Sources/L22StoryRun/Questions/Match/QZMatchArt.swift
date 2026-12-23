@@ -9,15 +9,18 @@ import SwiftUI
 /// 连线用的字。纸本是文楷，只有一种粗细；另外三套是系统字。
 enum QZMatchFont {
     static func font(_ size: Double, _ look: Look) -> CTFont {
-        // 网页写的是 500，画出来比系统的 .medium 粗（组长并排看的），上一档才接近
+        // 网页写的是 500，画出来比系统的 .medium 粗；这一档再描一圈细边，墨量才一样（见 `line`）
         QZStoryFace.printed(look, size, .semibold)
     }
-    static func line(_ text: String, _ font: CTFont) -> CTLine {
+    static func line(_ text: String, _ font: CTFont, isInked: Bool = false) -> CTLine {
         let attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
             // 不说是简体，逗号句号会落到格子正中
             NSAttributedString.Key(kCTLanguageAttributeName as String): "zh-Hans",
+            // 量过：网页「屋里太安静了」的墨比 .semibold 多三成，描边是字号的 2.5%
+            NSAttributedString.Key(kCTStrokeWidthAttributeName as String): isInked ? -2.5 : 0,
+            NSAttributedString.Key(kCTStrokeColorAttributeName as String): CGColor(gray: 1, alpha: 1),
         ]
         return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
     }
@@ -106,7 +109,7 @@ struct QZMatchArt {
             for line in map.lines {
                 for run in QZMatchType.runs(line.text, size, natural: natural) {
                     context.textPosition = CGPoint(x: line.x + run.x, y: tall - line.baseline)
-                    CTLineDraw(QZMatchFont.line(run.text, font), context)
+                    CTLineDraw(QZMatchFont.line(run.text, font, isInked: look != .paper), context)
                 }
             }
             return true

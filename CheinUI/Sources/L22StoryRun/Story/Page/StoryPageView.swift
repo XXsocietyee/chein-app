@@ -117,8 +117,8 @@ public struct StoryPageView: View {
                 if skin.look == .paper, let count = page.stopsDone, count > 0 {
                     StorySeals(count: count)
                         .modifier(StoryPageAround(raised: raised))
-                        .padding(.leading, bar.sealLeft(label: label) + 1)
-                        .padding(.top, layout.hudTop - Double(safe.top) + StoryHudLayout.sealTop + 1)
+                        .padding(.leading, bar.sealLeft(label: label))
+                        .padding(.top, layout.hudTop - Double(safe.top) + StoryHudLayout.sealTop)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .opacity(isBarAway ? 0 : 1)
                         .animation(reduced ? nil : .easeOut(duration: 0.22), value: isBarAway)
@@ -577,7 +577,7 @@ public struct StoryPageView: View {
                 .padding(.bottom, StoryImageView.below)
         case .stop(let stop):
             if case .done = stop.state {
-                if let kept = page.stop(stop).keepsake { kept.padding(.bottom, 24) } else { StoryStopMark(stop: answered(stop)).padding(.bottom, 24) }
+                if let kept = page.stop(stop).keepsake { kept.padding(.bottom, 24) } else { StoryStopMark(stop: stop).padding(.bottom, 24) }
             } else {
                 stopRow(stop, target)
             }
@@ -586,14 +586,6 @@ public struct StoryPageView: View {
         case .roll, .rollEntry:
             EmptyView() // `StoryPageFlow.rows` 已经把骰子并到句尾
         }
-    }
-
-    /// 服务器没说答了什么，就写主机记着的那份。
-    private func answered(_ stop: StoryStop) -> StoryStop {
-        guard case .done(.none) = stop.state, let answer = page.stop(stop).answer else { return stop }
-        var stop = stop
-        stop.state = .done(answer)
-        return stop
     }
 
     /// 还没做完的一站：先是它自己的话（说过才有），再是卡。说话和做题的时候卡收着。

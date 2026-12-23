@@ -107,7 +107,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var reduced: Bool { reducedMotion ?? systemReduced }
     private var context: QZContext {
         var c = QZContext(look: look, palette: palette, pet: pet, reduced: reduced, width: layout.width,
-                          top: isCovered ? layout.questionTop : layout.questionBottom(box: titleHeight, scale: textScale, type: titleType), bottom: layout.bodyBottom)
+                          top: isCovered ? layout.questionTop : layout.questionBottom(box: titleHeight, scale: textScale, type: titleType), bottom: layout.bodyBottom + QZShellLayout.slack(shell.question.body.kind, isDot: isCovered))
         c.refusals = shell.refusals; c.lastPick = shell.lastPick
         return c
     }
@@ -362,7 +362,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     private var title: some View {
         // 网页写的是 500，画出来是细的；App 的 .medium 比它粗，用 .regular 才一样（组长并排量的）
-        QZShellText(text: shell.question.title, type: titleType, scale: textScale, font: font(titleType.size, .regular))
+        QZShellText(text: titleType.rows(shell.question.title, width: layout.width - QZShellLayout.side * 2, scale: textScale).joined(separator: "\n"), type: titleType, scale: textScale, font: font(titleType.size, .regular))
             .minimumScaleFactor(0.6)
             .foregroundStyle(ink)
             .background(GeometryReader { g in Color.clear.preference(key: QZTitleHeight.self, value: g.size.height) })
@@ -536,7 +536,12 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private func land() {
         Task { @MainActor in
             // 故事先停稳、量准，再在同一帧放它出来、退掉外壳、让成品起飞
-            let mark = shell.answer == nil ? nil : await host.slot()
+            var mark: CGRect?
+            if let answer = shell.answer {
+                host.kept(answer)
+                try? await Task.sleep(for: .milliseconds(30))
+                mark = await host.slot()
+            }
             host.hideStory(.none)
             ending = true
             if let mark, mark.width > 0 {

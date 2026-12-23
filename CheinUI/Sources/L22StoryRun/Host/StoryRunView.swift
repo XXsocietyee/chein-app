@@ -59,7 +59,7 @@ public struct StoryRunView: View {
         var judge: QZJudge?
         var end: CGPoint? { glyphs.last.map { CGPoint(x: $0.x + $0.width, y: $0.top + $0.height / 2) } }
     }
-    private struct Kept { var question: QZQuestion, answer: QZPayload, word: String? }
+    private struct Kept { var question: QZQuestion, answer: QZPayload, word: String? = nil }
     @ScaledMetric(relativeTo: .body) private var em = 17.0
 
     /// - picked: 玩家在「我的伙伴」里选的。这一局已经开始就用开始时那只。
@@ -266,7 +266,8 @@ public struct StoryRunView: View {
                          shown: isShown, returning: isShown && isReturning, hearts: run?.stat?.hp, missedBefore: one.ask.missedBefore, passed: one.ask.passed, answer: one.ask.answer,
                          judge: run?.judges["\(one.stop)"].map(QZJudge.init) ?? one.judge, glyphs: one.glyphs, sentenceEnd: one.end, reducedMotion: reduced, outbox: outbox,
                          host: QZQuestionHost(submit: { await answered(one, $0) }, hint: { await hint(one.stop) }, feel: feel.play,
-                                              lockBack: { isDragging = $0 }, hideStory: { veil = $0 }, slot: { await landing(one.stop) }, returned: { returned() }, finished: { done(one, $0) },
+                                              lockBack: { isDragging = $0 }, hideStory: { veil = $0 }, kept: { keep(one, $0) },
+                                              slot: { await reach.markFrame(stop: one.stop) }, returned: { returned() }, finished: { done(one, $0) },
                                               barColors: { bar = $0 }, failed: { giveUp(one.stop) }),
                          petVisit: { visit, speaks in StoryHostPetVisit(visit: visit, speaks: speaks, pet: pet, pets: pets, reduced: reduced) },
                          // 掉心、得星在外面那一层画，听服务器的数，不听题自己说的
@@ -313,13 +314,9 @@ public struct StoryRunView: View {
         return result
     }
 
-    /// 按了「继续」：故事在底下先换成做完的样子，再量那颗小记号在哪，成品往那儿缩。
-    private func landing(_ stop: Int) async -> CGRect? {
-        if let passed, passed.stop == stop, kept[stop] == nil {
-            kept[stop] = passed.one
-            try? await Task.sleep(for: .milliseconds(30))
-        }
-        return await reach.markFrame(stop: stop)
+    /// 按了「继续」：故事在底下先换成做完的样子，题那边等它排好再来量小记号在哪。
+    private func keep(_ one: Opened, _ answer: QZPayload) {
+        kept[one.stop] = passed.flatMap { $0.stop == one.stop ? $0.one : nil } ?? Kept(question: one.ask.question, answer: answer)
     }
 
     /// 逐项判的先问掷骰接口，全对以后整份走现有接口；支线整份走支线接口。

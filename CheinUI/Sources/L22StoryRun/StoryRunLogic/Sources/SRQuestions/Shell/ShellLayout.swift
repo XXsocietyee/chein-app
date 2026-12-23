@@ -20,8 +20,18 @@ public struct QZShellLayout: Equatable, Sendable {
     public var hintY: Double { safeTop + 3 }
     public var buttonBottom: Double { max(20, safeBottom + 10) }
     public var buttonTop: Double { height - buttonBottom - QZShellLayout.buttonHeight }
-    /// 题能画到哪：做题时「继续」还没出来，画到它的下沿（原型 804，`QZContext` 默认 800）。
+    /// 题能画到哪：做题时「继续」还没出来，画到它的下沿。
     public var bodyBottom: Double { height - buttonBottom }
+    /// 每种题的底线比「继续」的下沿再低多少，照各自 kind.js 里的那个数：连线 812，分类 806，排序 804，选字的盘离底 40，句号 804，其余 800。
+    public static func slack(_ kind: QZKind, isDot: Bool) -> Double {
+        switch kind {
+        case .match: 12
+        case .sorting: 6
+        case .order, .spell: 4
+        case .choice: isDot ? 4 : 0
+        case .image, .story: 0
+        }
+    }
     /// 题面底边往下：10 点开始放反馈，一两行，44 点高。
     public static let messageGap: Double = 10
     public static let messageHeight: Double = 44

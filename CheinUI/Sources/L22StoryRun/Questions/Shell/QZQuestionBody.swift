@@ -163,7 +163,7 @@ enum QZQuestionPet {
         case .spell: return (QZSpellView.petSpot(question, context, height: height), false)
         case .sorting: return (QZSortingView.petSpot(question: question, context: context, screen: height), false)
         case .choice where context.look.choiceStyle == .dot:
-            return (QZShellPet.lowered(QZChoiceDotView.petSpot(question: question, context: context), screen: height, bottom: context.bottom), false)
+            return (QZShellPet.lowered(QZChoiceDotView.petSpot(question: question, context: context), screen: height, bottom: context.bottom - QZShellLayout.slack(.choice, isDot: true)), false)
         case .choice: return (QZChoiceBambooView.petSpot(question: question, context: context), false)
         case .story: return (QZStoryView.petSpot(question, context, height: height), false)
         }

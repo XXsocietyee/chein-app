@@ -64,7 +64,7 @@ public struct QZMatchLayout: Equatable, Sendable {
 public enum QZMatchType {
     public struct Run: Equatable, Sendable { public var text: String, x: Double, isWide: Bool }
 
-    static func isWide(_ c: Character) -> Bool {
+    public static func isWide(_ c: Character) -> Bool {
         guard let v = c.unicodeScalars.first?.value else { return false }
         return (0x2E80...0x9FFF).contains(v) || (0xAC00...0xD7A3).contains(v) || (0xF900...0xFAFF).contains(v)
             || (0xFF01...0xFF60).contains(v) || (0xFFE0...0xFFE6).contains(v) || (0x20000...0x3FFFF).contains(v)
