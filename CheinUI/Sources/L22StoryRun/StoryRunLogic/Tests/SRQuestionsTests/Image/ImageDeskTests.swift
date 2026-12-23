@@ -73,6 +73,7 @@ final class ImageDeskTests: XCTestCase {
         func rgba(_ s: String) -> RGBA { RGBA(UInt32(s.dropFirst(), radix: 16) ?? 0) }
         for p in c.pens {
             var skin = Skin.of(try XCTUnwrap(Look(rawValue: p[0])), .standard); skin.ground = rgba(p[1]); skin.accent = rgba(p[2])
+            skin.isLight = skin.ground.r > 0.5
             XCTAssertEqual(QZImageScene.pen(skin), rgba(p[3]), p.joined(separator: " "))
         }
         XCTAssertEqual(QZImageScene.pen(.of(.cyber, .blue)), Skin.of(.cyber, .blue).neon)
