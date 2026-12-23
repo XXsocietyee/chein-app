@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import CheinDesign
 import CheinAssets
+import CheinRoute
 
 // 本局战报 · two small modules under 节点 (ui-1 play-modules, design/ui1-1222 section C).
 // C1 你走过的路: the server's decision log (`PlayBranchHistoryLog`), the player's own choices only, with time.
@@ -20,25 +21,26 @@ struct JourneyReportChoice: Equatable, Identifiable {
 
     /// Rows from the decision log, in server order. The caller passes only the signed-in player's own route-state log
     /// (`PlayRouteState.decisionLog` of their own run), never a teammate's. A row whose target stop has no name is
-    /// dropped rather than shown as a bare id.
-    static func rows(_ entries: [(fromNodeID: Int, toNodeID: Int, at: String?)], names: [Int: CheinCopy]) -> [JourneyReportChoice] {
+    /// dropped rather than shown as a bare id. Every row's time is shown in `zone`: the phone's (a choice is something
+    /// that happened to the player, `CheinZone` rule 1); samples pass their pinned Shanghai.
+    static func rows(_ entries: [(fromNodeID: Int, toNodeID: Int, at: String?)], names: [Int: CheinCopy],
+                     zone: TimeZone = CheinZone.player) -> [JourneyReportChoice] {
         entries.enumerated().compactMap { index, entry in
             guard let name = names[entry.toNodeID], !name.zh.isEmpty || !name.en.isEmpty else { return nil }
-            return JourneyReportChoice(id: index, name: name, time: entry.at.flatMap { clock($0) })
+            return JourneyReportChoice(id: index, name: name, time: entry.at.flatMap { clock($0, timeZone: zone) })
         }
     }
 
-    /// `PlayBranchHistoryTime.displayText` → "HH:mm".
-    /// Zone-less server text ("yyyy-MM-dd HH:mm:ss") keeps its own wall clock and is never re-zoned.
-    /// Text that names its zone (ISO with Z / an offset, or the millisecond form "… UTC") is an instant, so it is
-    /// shown in the phone's time zone.
-    static func clock(_ text: String, timeZone: TimeZone = .current) -> String? {
+    /// `PlayBranchHistoryTime.displayText` → "HH:mm", always in `timeZone` (by default the phone's), so one list never
+    /// mixes two zones. Zone-less server text ("yyyy-MM-dd HH:mm:ss") is Beijing time, as the server writes it
+    /// (`CheinZone` rule 4). Text that names its zone (ISO with Z / an offset, or the form "… UTC") is read as such.
+    static func clock(_ text: String, timeZone: TimeZone = CheinZone.player) -> String? {
         let chars = Array(text)
         guard chars.count >= 16 else { return nil }
         let out = DateFormatter()
         out.calendar = Calendar(identifier: .gregorian)
         out.locale = Locale(identifier: "en_US_POSIX")
-        out.timeZone = timeZone
+        out.timeZone = CheinZone.fixed(timeZone)
         out.dateFormat = "HH:mm"
         if text.hasSuffix(" UTC") {
             let formatter = DateFormatter()
@@ -51,11 +53,23 @@ struct JourneyReportChoice: Equatable, Identifiable {
         if chars[10] == "T" {
             let iso = ISO8601DateFormatter()
             iso.formatOptions = text.contains(".") ? [.withInternetDateTime, .withFractionalSeconds] : [.withInternetDateTime]
-            return iso.date(from: text).map { out.string(from: $0) }
+            if let date = iso.date(from: text) { return out.string(from: date) }
+            // Only a text without any zone is the server's wall clock (below); an unreadable zone shows no time.
+            if text.dropFirst(16).contains(where: { $0 == "Z" || $0 == "+" || $0 == "-" }) { return nil }
         }
         let hhmm = String(chars[11..<16])
         guard hhmm.range(of: #"^\d{2}:\d{2}$"#, options: .regularExpression) != nil else { return nil }
-        return hhmm
+        // Zone-less: the server's Beijing wall clock, re-read as an instant and written in the shown zone.
+        var wall = Array(chars[0..<16])
+        wall[10] = " "
+        let wallText = String(wall).replacingOccurrences(of: "/", with: "-")
+        let read = DateFormatter()
+        read.calendar = Calendar(identifier: .gregorian)
+        read.locale = Locale(identifier: "en_US_POSIX")
+        read.timeZone = CheinZone.beijing
+        read.dateFormat = "yyyy-MM-dd HH:mm"
+        guard let date = read.date(from: wallText) else { return nil }
+        return out.string(from: date)
     }
 }
 
@@ -299,7 +313,8 @@ extension JourneyReportExtras {
             [(fromNodeID: 1, toNodeID: 2, at: "2026-12-10 14:02:10"),
              (fromNodeID: 2, toNodeID: 4, at: "2026-12-10T14:26:00+08:00"),
              (fromNodeID: 4, toNodeID: 5, at: nil)],
-            names: names
+            names: names,
+            zone: CheinZone.beijing // samples keep their pinned Shanghai zone, so their pictures do not change
         )
         let nearby = JourneyReportNearby(
             activityID: 9_914_612, title: "外滩夜行", cover: L05ReportData.nodes.last?.picture,

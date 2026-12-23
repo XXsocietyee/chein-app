@@ -60,6 +60,35 @@ extension EnvironmentValues {
     }
 }
 
+extension View {
+    /// A page that can be the first page of its stack (opened from a link or a notification) has no system back
+    /// there: it gets the system Close at the leading edge, which runs the page's own `leave`. Pushed, it keeps the
+    /// system back and shows nothing extra.
+    func l18CloseWhenFirst(_ leave: @escaping @MainActor () -> Void) -> some View {
+        modifier(L18CloseWhenFirst(leave: leave))
+    }
+}
+
+private struct L18CloseWhenFirst: ViewModifier {
+    var leave: @MainActor () -> Void
+    @Environment(\.l18HasSystemBack) private var hasSystemBack
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            if !hasSystemBack {
+                ToolbarItem(placement: .cancellationAction) {
+                    if #available(iOS 26.0, macOS 26.0, *) {
+                        Button(role: .close) { leave() }
+                    } else {
+                        Button(L18Copy.close.text(lang)) { leave() }
+                    }
+                }
+            }
+        }
+    }
+}
+
 extension L18Publish {
     /// Editing tasks: presented modally, with Cancel (which asks before dropping edits) instead of a back.
     /// Topic and template editors and the activity editor: full-screen covers with Cancel

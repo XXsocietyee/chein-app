@@ -63,6 +63,25 @@ import Testing
     #expect(PlaceCardText.meeting(date, .en, timeZone: shanghai) == "Dec 27, 14:00")
 }
 
+/// CheinZone rule 2: 集合 is an event time, shown in the zone of its place (Beijing when the server sent none).
+/// A phone in New York shows the same 14:00 as a phone in Shanghai, not the phone's 01:00.
+@Test func placeCardMeetingKeepsThePlaceZoneOnAPhoneInNewYork() throws {
+    let newYork = try #require(TimeZone(identifier: "America/New_York"))
+    let date = try #require(PlaceCardPlace.date("2026-12-27T06:00:00Z"))
+    let place = try #require(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4", "meet": "2026-12-27T06:00:00Z"]))
+    #expect(place.zoneID == nil)
+    #expect(place.meetingZone.identifier == "Asia/Shanghai")
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: place.meetingZone) == "12 月 27 日 14:00")
+    // What the card showed before on that phone: the phone's zone.
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: newYork) == "12 月 27 日 01:00")
+    // The default is Beijing too, whatever the phone's zone is.
+    #expect(PlaceCardText.meeting(date, .zh) == "12 月 27 日 14:00")
+    // A place the server puts in New York shows New York time.
+    let away = try #require(PlaceCardPlace(params: ["name": "A", "lat": "40.7", "lng": "-74", "tz": "America/New_York"]))
+    #expect(PlaceCardText.meeting(date, .en, timeZone: away.meetingZone) == "Dec 27, 01:00")
+    #expect(away.params["tz"] == "America/New_York")
+}
+
 @Test func placeCardAmapIsWalkingToTheGivenCoordinate() throws {
     let place = PlaceCardPlace(name: "A", latitude: 31.2, longitude: 121.4)
     let url = try #require(place.amapURL)
@@ -71,4 +90,25 @@ import Testing
     #expect(items.first { $0.name == "t" }?.value == "2")
     #expect(items.first { $0.name == "dev" }?.value == "0")
     #expect(items.first { $0.name == "dlat" }?.value == "31.2")
+}
+
+/// The sample's marks over the map: the middle stands in for the pin only before the first camera tick; after that a
+/// missing position means no pin, and one missing point means no walking line (never a line through the rest).
+@Test func placeCardSampleMarksNeverGuessAPosition() {
+    let size = CGSize(width: 300, height: 160)
+    let a = CGPoint(x: 10, y: 20), b = CGPoint(x: 40, y: 60), c = CGPoint(x: 90, y: 30)
+
+    let first = PlaceCardMarks.layout(pin: nil, line: [a, b, c], cameraTick: 0, size: size)
+    #expect(first.pin == CGPoint(x: 150, y: 80))
+    #expect(first.line == [a, b, c])
+
+    let moved = PlaceCardMarks.layout(pin: nil, line: [a, b, c], cameraTick: 3, size: size)
+    #expect(moved.pin == nil)
+    #expect(moved.line == [a, b, c])
+
+    let projected = PlaceCardMarks.layout(pin: c, line: [a, nil, c], cameraTick: 3, size: size)
+    #expect(projected.pin == c)
+    #expect(projected.line.isEmpty)
+
+    #expect(PlaceCardMarks.layout(pin: c, line: [], cameraTick: 0, size: size).line.isEmpty)
 }

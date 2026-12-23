@@ -15,7 +15,8 @@ import AppKit
 /// visit at the door (photo, then one question at a time); a checked door opens its opening hours.
 /// The page never reads the phone's position and never uploads a photo.
 ///
-/// Route params: `draftID`. The HTML's bottom 回到故事 is the system back here (NATIVE-RULES R1).
+/// Route params: `draftID`. The HTML's bottom 回到故事 is the system back here (NATIVE-RULES R1); opened as the first
+/// page (a link), the system Close stands for it.
 struct Studio2SiteScreen: View {
     var state: String
     @StateObject private var model: Studio2SiteModel
@@ -84,6 +85,7 @@ struct Studio2SiteScreen: View {
                 }
             }
             .l18Push($route)
+            .l18CloseWhenFirst { leave() }
             .accessibilityIdentifier("studio2-site")
     }
 

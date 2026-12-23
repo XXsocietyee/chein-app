@@ -88,6 +88,7 @@ struct Studio2PublicScreen: View {
             .sheet(item: $sheet) { which in
                 Studio2PublicSheetView(which: which, store: store, english: en, title: title, open: { sheet = $0 })
             }
+            .l18CloseWhenFirst { leave() }
             .accessibilityIdentifier("studio2-public")
     }
 
@@ -129,7 +130,7 @@ struct Studio2PublicScreen: View {
                 .buttonStyle(.cheinPrimary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background.secondary)
+        .background(studio2PublicGround)
     }
 
     // MARK: the page
@@ -157,7 +158,7 @@ struct Studio2PublicScreen: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(.background.secondary)
+        .background(studio2PublicGround)
         .safeAreaInset(edge: .bottom, spacing: 0) { bottom(s, step: step) }
     }
 
@@ -459,7 +460,7 @@ struct Studio2PublicScreen: View {
         .frame(maxWidth: .infinity)
         .background {
             Rectangle()
-                .fill(.background.secondary)
+                .fill(studio2PublicGround)
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.28)],
                                      startPoint: .top, endPoint: .bottom))
                 .ignoresSafeArea(edges: .bottom)
@@ -778,8 +779,18 @@ private struct Studio2PublicLoading: View {
         .redacted(reason: .placeholder)
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(.background.secondary)
+        .background(studio2PublicGround)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(english ? "Loading" : "加载中")
     }
+}
+
+/// The page ground studio2-results and the editor use: the system grouped background, so the `.background` cards read
+/// white on it (on the hierarchical `.background.secondary` ground they came out the same grey).
+private var studio2PublicGround: Color {
+    #if canImport(UIKit)
+    Color(uiColor: .systemGroupedBackground)
+    #else
+    Color(nsColor: .windowBackgroundColor)
+    #endif
 }

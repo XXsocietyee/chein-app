@@ -22,7 +22,7 @@ enum U3PostAudience: Int, CaseIterable, Identifiable, Sendable {
     var title: CheinCopy {
         switch self {
         case .everyone: return CheinCopy(zh: "公开", en: "Public")
-        case .followers: return CheinCopy(zh: "仅关注的人", en: "People you follow")
+        case .followers: return CheinCopy(zh: "仅关注者", en: "Followers only")
         case .clubMembers: return CheinCopy(zh: "仅俱乐部成员", en: "Club members only")
         case .onlyMe: return CheinCopy(zh: "仅自己可见", en: "Only me")
         }

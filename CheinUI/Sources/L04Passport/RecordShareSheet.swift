@@ -100,7 +100,7 @@ enum RecordShareText {
     static let revokePending = c("旧链接尚未停用，暂不能生成新链接。", "Old links aren't stopped yet, so no new link can be made.")
     static let failed = c("链接生成失败，请重试。", "Couldn't create the link. Try again.")
     static let retry = c("重试", "Retry")
-    static let map = c("路线地图，藏起的部分不会上传", "Route map. The hidden parts are not uploaded")
+    static let map = c("路线地图，隐藏的部分不会上传", "Route map. The hidden parts are not uploaded")
 
     static func label(_ audience: RecordShareAudience) -> CheinCopy {
         switch audience { case .withLink: withLink; case .onlyMe: onlyMe }

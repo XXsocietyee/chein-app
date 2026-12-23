@@ -686,7 +686,7 @@ struct PostComposeView: View {
             case .loading:
                 break
             case .empty, .failed:
-                status = CheinCopy(zh: "没能读取这条帖文", en: "Couldn't load this post").text(lang)
+                status = CheinCopy(zh: "帖文加载失败", en: "Couldn't load this post").text(lang)
                 closeComposer()
             }
         }
