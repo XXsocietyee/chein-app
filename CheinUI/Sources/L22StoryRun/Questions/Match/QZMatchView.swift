@@ -23,6 +23,11 @@ public struct QZMatchView: View {
         return QZMatchPet.petSpot(layout, height: height)
     }
 
+    /// 合好以后那一整张的上沿：外壳从这里接过成品，不跳。
+    static func keepsakeTop(question: QZQuestion, context: QZContext) -> Double? {
+        QZMatchModel.layout(question, context).map { $0.top - QZMatchPiece.margin(context.look) }
+    }
+
     public var body: some View {
         ZStack(alignment: .topLeading) {
             if let layout = model.layout, model.isReady {

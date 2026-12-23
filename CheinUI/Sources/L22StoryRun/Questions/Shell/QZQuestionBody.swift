@@ -37,6 +37,7 @@ public struct QZKeepsake: View {
     static func top(question: QZQuestion, context: QZContext) -> Double? {
         switch question.body.kind {
         case .order: QZOrderView.keepsakeTop(question: question, context: context)
+        case .match: QZMatchView.keepsakeTop(question: question, context: context)
         default: nil
         }
     }
