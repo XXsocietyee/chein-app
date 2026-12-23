@@ -97,7 +97,7 @@ public enum StoryFrontAction: Equatable, Sendable {
 
     public func words(_ pet: Pet) -> StoryFrontWords {
         switch self {
-        case .start: StoryFrontWords(zh: "出发", en: "Start")
+        case .start: StoryFrontWords(zh: "看路线，出发", en: "See the route and start")
         case .resume: StoryFrontWords(zh: "接着上次", en: "Continue")
         case .greet: StoryFrontText.greet(pet)
         }
@@ -173,6 +173,11 @@ public enum StoryFrontNudge {
 public enum StoryFrontLayout {
     /// .brief__c 左右 28，按钮左右 24、高 50。
     public static let side = 28.0, actionSide = 24.0, actionHeight = 50.0, hit = 44.0
+
+    /// 安全区顶到第一行字：网页在 140，安全区顶是 47。最大几档字号时收紧，只让开返回按钮。
+    public static func top(largeType: Bool) -> Double { largeType ? 56 : 93 }
+    /// 整屏淡入。
+    public static let enter = 0.6
 
     /// 标题字号：46，末世和城市 44（.brief__t）。之后再跟系统字号走。
     public static func titleSize(_ look: Look) -> Double { look == .survival || look == .cyber ? 44 : 46 }
