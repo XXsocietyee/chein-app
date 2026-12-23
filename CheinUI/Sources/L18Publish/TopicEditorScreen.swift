@@ -1112,7 +1112,7 @@ struct TopicEditorScreen: View {
                     .animation(CheinMotion.pop, value: form.teamOn)
                     .l18TopicRise(4)
                     }
-                    sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty && !passRoute ? 4 : 0, target: "fabu-tickets")
+                    sectionHead(c("票务", "Tickets"), missing: form.tickets.isEmpty && !passRoute ? 1 : 0, target: "fabu-tickets")
                         .id("fabu-tickets")
                     if passRoute {
                         // Players outside mainland China enter with the pass Apple sells: no ticket, no amount, no switch.
@@ -4285,7 +4285,9 @@ struct TopicEditorScreen: View {
     }
 
     private var ticketGapTotal: Int {
-        dateGaps + (form.tickets.isEmpty ? 4 : 0) + identityGaps
+        // r2 publish-topic (zzz-r2-1219f-b.js `ticketMissing`): no ticket type is one open item, not four.
+        // A pass route sells no ticket types, as in `issues`.
+        dateGaps + (form.tickets.isEmpty && !passRoute ? 1 : 0) + identityGaps
     }
 
     private var issues: [Issue] {
