@@ -2,6 +2,12 @@ import Foundation
 
 /// 各题共用的断行：英文、数字、破折号、省略号整段不断；标点不落在行首，左引号不落在行尾。字宽由外面量。
 public enum QZText {
+    /// 一个字在自己那一格里从哪画起。字体把全角标点收窄时，收尾的标点靠左、左引号靠右，和网页的全角字形一样；别的字居中。
+    public static func inset(_ char: String, natural: Double, cell: Double) -> Double {
+        guard let c = char.first, natural < cell - 0.01 else { return (cell - natural) / 2 }
+        return neverLast.contains(c) ? cell - natural : neverFirst.contains(c) ? 0 : (cell - natural) / 2
+    }
+
     static let neverFirst = Set("，。、：；！？」』）》”’…→·%,.;:!?)"), neverLast = Set("「『（《“‘(")
 
     static func tokens(_ text: String) -> [String] {

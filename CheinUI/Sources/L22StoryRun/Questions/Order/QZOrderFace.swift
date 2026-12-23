@@ -40,7 +40,8 @@ enum QZOrderFace {
             var sum = 0.0
             for c in string {
                 if let w = widths[look]?[c] { sum += w; continue }
-                let w = Double(CTLineGetTypographicBounds(typeset(String(c), font), nil, nil, nil))
+                // 新系统的字体把标点挤成半格，网页里它占满一格
+                let w = QZMatchType.isWide(c) ? 100 : Double(CTLineGetTypographicBounds(typeset(String(c), font), nil, nil, nil))
                 widths[look, default: [:]][c] = w
                 sum += w
             }

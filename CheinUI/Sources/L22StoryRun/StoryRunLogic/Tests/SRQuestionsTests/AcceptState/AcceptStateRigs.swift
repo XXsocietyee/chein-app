@@ -94,11 +94,11 @@ struct AcceptBambooRig: AcceptRig {
     mutating func sync(_ next: QZSession.Phase, _ question: QZQuestion, _ count: Int) -> [QZEvent] {
         let was = phase; phase = next
         switch next {
-        case let .right(v), let .wrong(v): stack.setUnsent(false); stack.receive(v)
+        case let .right(v), let .wrong(v), let .ended(v): stack.setUnsent(false); stack.receive(v)
         case .unsent: stack.setUnsent(true)
         case .sending: stack.setUnsent(false)
         case .playing: if AcceptText.wasSent(was) { stack.setUnsent(false); stack.release() }
-        case .entering, .ended: break
+        case .entering: break
         }
         if count != refusals { refusals = count; stack.setUnsent(false); stack.release() }
         return drain()
@@ -200,7 +200,8 @@ struct AcceptOrderRig: AcceptRig {
         case .unsent: board.setUnsent(true)
         case .sending: board.setUnsent(false)
         case .playing: if AcceptText.wasSent(was) { board.release(); isAnswering = false }
-        case .entering, .ended: break
+        case let .ended(v): if board.isWaiting { board.receive(v) } else { board.end() }
+        case .entering: break
         }
         if count != refusals { refusals = count; board.release(); isAnswering = false }
         return drain()
@@ -236,22 +237,23 @@ struct AcceptMatchRig: AcceptRig {
 
 /// 照 `QZSortingModel`（两类的题：最后一轮就是第一轮）。
 struct AcceptSortingRig: AcceptRig {
-    var board: QZSortingBoard, phase = QZSession.Phase.playing, question: QZQuestion, refusals = 0
+    var board: QZSortingBoard, phase = QZSession.Phase.playing, question: QZQuestion, refusals = 0, isAnswering = false
     init(_ q: QZQuestion, _ c: QZContext) {
         var b: [QZItem] = [], i: [QZItem] = []
         if case let .sorting(x, y) = q.body { b = x; i = y }
         question = q
         board = QZSortingBoard(bins: b, items: i, context: c, measure: { text, size, _ in AcceptText.width(text, size) })
     }
-    var canAct: Bool { !board.isWaiting && (board.stage == .draw || board.stage == .pull) }
+    /// 回执到了、还在往下裂的时候不收手，和真画面一样。
+    var canAct: Bool { !isAnswering && (board.stage == .draw || board.stage == .pull) }
     var isWaiting: Bool { board.isWaiting }
     mutating func drain() -> [QZEvent] {
         var out: [QZEvent] = []
         for cue in board.takeCues() {
             switch cue {
-            case let .submit(p): out.append(.submit(p))
-            case .stuck: out.append(.feel(.wrong))
-            case .parted: out.append(.feel(.right))
+            case let .submit(p): isAnswering = true; out.append(.submit(p))
+            case .stuck: isAnswering = false; out.append(.feel(.wrong))
+            case .parted: isAnswering = false; out.append(.feel(.right))
             case .settled: out.append(.settled)
             case .turned, .passed, .nextRound: break
             }
@@ -259,6 +261,7 @@ struct AcceptSortingRig: AcceptRig {
         return out
     }
     mutating func tick(_ dt: Double) -> [QZEvent] { board.step(dt); return drain() }
+    private mutating func letGo() { board.setUnsent(false); board.release(); isAnswering = false }
     private mutating func accept(_ v: QZVerdict) { guard board.isWaiting else { return }; board.setUnsent(false); board.receive(v); board.pullApart() }
     mutating func sync(_ next: QZSession.Phase, _ q: QZQuestion, _ count: Int) -> [QZEvent] {
         let was = phase, before = question; phase = next; question = q
@@ -269,11 +272,12 @@ struct AcceptSortingRig: AcceptRig {
         case .sending: board.setUnsent(false)
         case .playing:
             if AcceptText.wasSent(was) {
-                if q.rounds > before.rounds || q.confirmed != before.confirmed { accept(QZVerdict(.step)) } else { board.setUnsent(false); board.release() }
+                if q.rounds > before.rounds || q.confirmed != before.confirmed { accept(QZVerdict(.step)) } else { letGo() }
             }
-        case .entering, .ended: break
+        case let .ended(v): board.setUnsent(false); if board.isWaiting { board.receive(v) } else { board.end() }
+        case .entering: break
         }
-        if count != refusals { refusals = count; board.setUnsent(false); board.release() }
+        if count != refusals { refusals = count; letGo() }
         return drain()
     }
     mutating func act(right: Bool, _ phase: QZSession.Phase) -> [QZEvent] {

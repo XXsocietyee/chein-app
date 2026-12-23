@@ -24,6 +24,22 @@ public struct QZShellType: Equatable, Sendable {
 
     /// `scale`：系统字号放大了多少。
     public func line(_ scale: Double = 1) -> Double { size * leading * scale }
+    /// 题面怎么断行，照网页的 text-wrap: pretty：先一行放满，最后一行不到三个字就从上一行借。
+    /// 不交给系统断：它会为了不拆词提前换行，和网页差一个字。
+    public func rows(_ text: String, width: Double, scale: Double = 1) -> [String] {
+        let em = size * scale
+        func measure(_ s: String) -> Double { s.reduce(0) { $0 + (QZMatchType.isWide($1) || !$1.isASCII ? em : em * 0.62) } }
+        var rows = text.components(separatedBy: "\n").flatMap { QZText.wrap($0, width, measure) }
+        guard rows.count > 1, !text.contains("\n") else { return rows }
+        while rows[rows.count - 1].count < 3, rows[rows.count - 2].count > 4 {
+            var take = 1
+            // 借过来的头一个字不能是标点，留下的末一个字不能是左引号
+            while take < rows[rows.count - 2].count - 1, QZText.neverFirst.contains(rows[rows.count - 2].suffix(take).first!) || QZText.neverLast.contains(rows[rows.count - 2].dropLast(take).last!) { take += 1 }
+            let moved = rows[rows.count - 2].suffix(take); rows[rows.count - 1] = moved + rows[rows.count - 1]; rows[rows.count - 2].removeLast(take)
+        }
+        return rows
+    }
+
     /// 行和行之间补多少；第一行上面、最后一行下面各补一半。`natural` 是这个字体自己一行多高，0 是还没量到。
     public func gap(natural: Double, scale: Double = 1) -> Double {
         max(0, line(scale) - (natural > 0 ? natural : size * scale * 1.2))

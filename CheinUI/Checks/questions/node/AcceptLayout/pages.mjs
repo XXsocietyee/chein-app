@@ -19,7 +19,7 @@ const heads = b => [b[0], b.slice(1).join('\n')];
 export function page(kind, size, look, width, height) {
   const q = SAMPLES[size][KINDS[kind][1]], [st, sb] = HEIGHTS[height], sh = L.shell(width, height, st, sb), tops = t => L.title(q.title, sh, t); let title = tops(L.TITLE);
   // 句号自己画题面，外壳不该再让出题面的高度（任务书 a5-9 第 1 条），所以按题面上沿算
-  const c = { look, width, top: kind === 'dot' ? sh.questionTop : title.bottom, bottom: sh.bodyBottom }, m = L.measure;
+  const c = { look, width, top: kind === 'dot' ? sh.questionTop : title.bottom, bottom: sh.bodyBottom + ({ match: 12, sorting: 6, order: 4, spell: 4, dot: 4 }[kind] || 0) }, m = L.measure;
   // 分类太满：题面缩成 16.5，题跟着上来
   if (kind === 'sorting' && L.tooFull(L.sorting(heads(q.b), q.o, { ...c, top: c.top + 43.5 }))) { title = tops(L.TIGHT); c.top = title.bottom; }
   const P = { kind, size, look, sh, c, title, taps: [], texts: [], cut: [], limit: c.bottom, top: c.top, font: 0, key: [], pet: null, say: false, box: null, hints: null };

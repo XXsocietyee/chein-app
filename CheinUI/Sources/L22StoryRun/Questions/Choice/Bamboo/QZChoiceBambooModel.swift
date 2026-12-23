@@ -43,6 +43,7 @@ final class QZChoiceBambooModel {
     @ObservationIgnored private var waiting: QZContext?
     @ObservationIgnored private var last: Date?
     @ObservationIgnored private var fingers: [Int: Double] = [:]
+    @ObservationIgnored private var edged: Set<Int> = []
     @ObservationIgnored private var isDragging = false
     @ObservationIgnored private var hasTouched = false
     @ObservationIgnored private var askedAt: Double?
@@ -118,7 +119,7 @@ final class QZChoiceBambooModel {
     private func startOver() {
         guard let old = bench else { return }
         let stack = QZChoiceBambooStack(layout: old.layout, look: old.art.look, reduced: old.reduced)
-        fingers = [:]; isDragging = false; hasTouched = false; isPutBack = false; toldSettled = false; askedAt = nil; last = nil
+        fingers = [:]; edged = []; isDragging = false; hasTouched = false; isPutBack = false; toldSettled = false; askedAt = nil; last = nil
         isUnsent = false; isStill = false; isQuiet = false
         bench = Bench(stack: stack, frame: QZChoiceBambooFrame(stack: stack), layout: old.layout, art: old.art, reduced: old.reduced)
     }
@@ -148,6 +149,8 @@ final class QZChoiceBambooModel {
         guard canTouch, fingers.count < 2, fingers[id] == nil else { return }
         announceTouch()
         fingers[id] = y
+        // 左边缘 24 以内是「返回」：句子不跟着动，点一下照样算
+        if x < 24 { edged.insert(id) }
         isQuiet = false
         bench?.frame.touched()
         bench?.frame.ripple(x: x, y: y, strength: 0.5)
@@ -155,7 +158,7 @@ final class QZChoiceBambooModel {
     }
 
     func move(_ id: Int, y: Double) {
-        guard let start = fingers[id] else { return }
+        guard let start = fingers[id], !edged.contains(id) else { return }
         bench?.stack.move(id, y: y)
         if abs(y - start) >= 5, !isDragging { isDragging = true; send(.dragging(true)) }
         drain()
@@ -164,6 +167,7 @@ final class QZChoiceBambooModel {
     /// `cancelled`：系统把手势收走了，不算选。
     func up(_ id: Int, cancelled: Bool) {
         guard fingers.removeValue(forKey: id) != nil else { return }
+        edged.remove(id)
         bench?.stack.up(id, cancelled: cancelled)
         if fingers.isEmpty, isDragging { isDragging = false; send(.dragging(false)) }
         drain()
