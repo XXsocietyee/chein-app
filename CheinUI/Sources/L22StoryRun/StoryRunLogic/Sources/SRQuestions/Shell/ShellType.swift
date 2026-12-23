@@ -6,6 +6,13 @@ import Foundation
 public struct QZShellType: Equatable, Sendable {
     public let size: Double, leading: Double
     public static let title = QZShellType(size: 20, leading: 1.62)
+    /// 分类题太满时的题面（kinds/sorting/pet.css 的 .so-q、kind.js:163）。
+    public static let tightTitle = QZShellType(size: 16.5, leading: 1.45)
+    /// 句子和句子之间不到 16 点就算太满。
+    public static func isTooFull(_ l: QZSortingLayout) -> Bool {
+        guard let first = l.rows.first else { return false }
+        return (first.top - l.start) / 0.35 < 16 - 1e-6
+    }
     public static let message = QZShellType(size: 14.5, leading: 1.5)
     public static let reply = QZShellType(size: 16.5, leading: 1.72)
     public static let hint = QZShellType(size: 14, leading: 1)
@@ -33,9 +40,9 @@ public struct QZShellType: Equatable, Sendable {
 public extension QZShellLayout {
     /// 题面底边，题从这里起。照 core.js 的 y0 = ceil(题面上沿 + 高)。`box` 是题面整块的高，没有题面就是 0。
     /// 量出来的高会按像素取整，差一点点就当成整行，免得多进一位。
-    func questionBottom(box: Double, scale: Double = 1) -> Double {
+    func questionBottom(box: Double, scale: Double = 1, type: QZShellType = .title) -> Double {
         guard box > 0 else { return questionTop }
-        let line = QZShellType.title.line(scale), rows = (box / line).rounded()
+        let line = type.line(scale), rows = (box / line).rounded()
         let height = rows >= 1 && abs(box - rows * line) < 1 ? rows * line : box
         return (questionTop + min(questionMaxHeight, height) - 0.05).rounded(.up)
     }

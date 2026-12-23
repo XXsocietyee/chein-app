@@ -6,20 +6,24 @@ import SwiftUI
 /// 字变成题的那一秒。位置全部由 `QZEnter` 算，这里只画。
 struct QZShellEnterView: View {
     let enter: QZEnter, start: Date, context: QZContext, font: (Double, Font.Weight) -> Font
+    /// 倒着放：字从题里收回原处。
+    var isReturning = false
 
     var body: some View {
         TimelineView(.animation) { line in
             Canvas { canvas, size in
-                draw(canvas, size, at: QZGait.time(max(0, line.date.timeIntervalSince(start)), context.look))
+                draw(canvas, size, after: max(0, line.date.timeIntervalSince(start)))
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func draw(_ canvas: GraphicsContext, _ size: CGSize, at t: Double) {
-        let frame = enter.frame(at: t), look = context.look
-        guard frame.stage != .done else { return }
+    private func draw(_ canvas: GraphicsContext, _ size: CGSize, after seconds: Double) {
+        let look = context.look, t = QZGait.time(isReturning ? QZReturn.moment(seconds, enter.kind) : seconds, look)
+        // 倒放时最后一帧一直留着，等故事里的字回来再一起收，中间不空
+        let frame = isReturning ? QZReturn.frame(enter, at: min(seconds, QZReturn.seconds)) { QZGait.time($0, look) } : enter.frame(at: t)
+        guard isReturning || frame.stage != .done else { return }
         var ctx = canvas
         ctx.opacity = QZGait.alpha(t, look)
         let shake = QZGait.shake(t, look)

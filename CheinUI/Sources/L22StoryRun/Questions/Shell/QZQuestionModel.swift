@@ -11,10 +11,12 @@ public struct QZQuestionHost {
     public var feel: (FeelCue) -> Void
     /// true：正在拖，锁住左边缘返回。
     public var lockBack: (Bool) -> Void
-    /// true：故事里那几行字先藏起来，它们正在外壳里变成题。
-    public var hideStory: (Bool) -> Void
-    /// 成品要飞回去的那一处（屏幕坐标）。先把故事滚到位再返回；没有就原地淡出。
-    public var slot: () -> CGRect?
+    /// 故事里的字先藏哪些：它们正在外壳里变成题，或者正收回去。
+    public var hideStory: (QZStoryVeil) -> Void
+    /// 点了「继续」才问：做完的那颗记号在屏幕哪里。故事先停稳再答；没有就原地淡出。
+    public var slot: () async -> CGRect?
+    /// 按了返回，字都收回去了。
+    public var returned: () -> Void
     public var finished: (QZFinished) -> Void
     /// 整屏的底换了颜色：返回按钮用 `ink`，状态栏看 `flipsStatusBar`。nil 是换回主题自己的。
     public var barColors: (QZBarColors?) -> Void
@@ -23,11 +25,11 @@ public struct QZQuestionHost {
 
     public init(submit: @escaping (QZSession.Request) async -> QZSubmitResult, hint: @escaping () async -> String? = { nil },
                 feel: @escaping (FeelCue) -> Void = { _ in }, lockBack: @escaping (Bool) -> Void = { _ in },
-                hideStory: @escaping (Bool) -> Void = { _ in }, slot: @escaping () -> CGRect? = { nil },
+                hideStory: @escaping (QZStoryVeil) -> Void = { _ in }, slot: @escaping () async -> CGRect? = { nil }, returned: @escaping () -> Void = {},
                 finished: @escaping (QZFinished) -> Void = { _ in },
                 barColors: @escaping (QZBarColors?) -> Void = { _ in }, failed: @escaping () -> Void = {}) {
         self.submit = submit; self.hint = hint; self.feel = feel; self.lockBack = lockBack
-        self.hideStory = hideStory; self.slot = slot; self.finished = finished
+        self.hideStory = hideStory; self.slot = slot; self.returned = returned; self.finished = finished
         self.barColors = barColors; self.failed = failed
     }
 }
@@ -62,10 +64,15 @@ final class QZQuestionModel {
     @ObservationIgnored var replyBottom: Double?
     /// 剧情选择停好以后，屏幕上要读的每一行字在哪。
     @ObservationIgnored var storyLines: [QZRect] = []
+    /// 题面底下那句话要题让到哪，宠物跟着躲。
+    @ObservationIgnored private var yieldGoal = QZShellYield()
+    /// 题这一块没让之前在哪。
+    @ObservationIgnored private var yieldBox: QZShellYield.Box?
     @ObservationIgnored private let outbox: any QZOutbox
     @ObservationIgnored let scope: String
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var petTask: Task<Void, Never>?
+    @ObservationIgnored private var beatTask: Task<Void, Never>?
     @ObservationIgnored private var begun = false
     @ObservationIgnored private var isReady = false
     @ObservationIgnored private var isWatching = false
@@ -95,6 +102,15 @@ final class QZQuestionModel {
         after(times.done + 0.05) { $0.entranceStart = nil }
     }
 
+    /// 收起来过，又点开：字再变一次题。做到一半的东西都还在，所以不动 `shell`。
+    func replay(_ open: @escaping @MainActor () -> Void) {
+        let times = QZEnter.times(shell.question.body.kind), start = Date()
+        entranceStart = start
+        after(times.open) { if $0.entranceStart == start { open() } }
+        after(times.done + 0.05) { if $0.entranceStart == start { $0.entranceStart = nil } }
+    }
+    func stopEntrance() { entranceStart = nil }
+
     /// 整屏归题的画面管时，打开就开始跟它的颜色。
     func cover(skips: Bool) {
         guard shell.stage == .live else { return }
@@ -122,6 +138,7 @@ final class QZQuestionModel {
         if shell.stage == .live, QZShell.isCovered(shell.question, context.look) { later(tint.heard(event)) }
         run(shell.handle(event, now: now, id: UUID().uuidString))
         if case .submit = event, shell.phase == .sending { petLeaves() }
+        if event == .touched { petLooksUp() }
     }
     func resend() { run(shell.resend()) }
     func proceed() { petLeaves(); run(shell.proceed()) }
@@ -143,7 +160,7 @@ final class QZQuestionModel {
             case let .petRight(first): petRight(first)
             case .star: after(context.reduced ? 0 : QZShellTime.star) { $0.feelNow = .star }
             case .watchSettle: after(QZShellTime.settleLimit) { $0.run($0.shell.overdue()) }
-            case .land: host.hideStory(false)
+            case .land: break // 落点量好了才放故事出来，在画面那边
             case var .finished(value):
                 value.path = QZStoryChoice.whole(value.path, written: QZStoryEnd.written(shell.question, scope))
                 host.finished(value)
@@ -190,7 +207,9 @@ final class QZQuestionModel {
         come(after: context.reduced ? 0 : cue.waitWrong) { me in
             guard case .wrong = me.shell.phase else { return nil }
             let place = QZQuestionPet.wrongSpot(question, me.context, height: me.layout.height)
-            var visit = QZShellPet.wrong(cue, spot: place.spot, pet: me.context.pet, hearts: me.hearts, misses: misses, canHint: me.shell.canHint, turn: me.turn)
+            let spot = me.placed(place.spot)
+            var visit = QZShellPet.wrong(cue, spot: spot, pet: me.context.pet, hearts: me.hearts, misses: misses, canHint: me.shell.canHint, turn: me.turn,
+                                         canLookUp: question.body.kind == .order && !place.isTight)
             // 带提示的那句不能省，点它才有线索
             if place.isTight, visit?.offersHint == false { visit?.line = "" }
             me.turn += 1
@@ -198,20 +217,31 @@ final class QZQuestionModel {
         }
     }
 
+    private func placed(_ spot: QZPetSpot) -> QZPetSpot {
+        QZShellPet.placed(spot, shell.question.body.kind, box: yieldBox, shift: yieldGoal, screen: layout.height)
+    }
+    /// 题要让到哪。宠物比那句话先到的（减弱动态），话出来以后也挪开；话没了不挪回去，它自己会走。
+    func yields(to goal: QZShellYield, box: QZShellYield.Box?) {
+        let grew = goal.y > yieldGoal.y
+        yieldGoal = goal; yieldBox = box
+        guard grew, petIsIn, case .wrong = shell.phase else { return }
+        visit?.spot = placed(QZQuestionPet.wrongSpot(shell.question, context, height: layout.height).spot)
+    }
+
     private func petRight(_ first: Bool) {
         let kind = shell.question.body.kind, cue = QZQuestionPet.cue(shell.question, context)
         let lines = QZShellTime.replyLines(shell.closing).count
         come(after: QZShellPet.rightDelay(kind, replyLines: lines, reduced: context.reduced)) { me in
             guard me.shell.stage == .reading else { return nil }
-            if kind == .story { return QZShellPet.story(cue, lines: me.storyLines, layout: me.layout) }
-            let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn)
+            if kind == .story { return QZShellPet.story(cue, lines: me.storyLines, layout: me.layout, reduced: me.context.reduced) }
+            let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn, reduced: me.context.reduced)
             me.turn += 1
             return visit
         }
     }
 
     private func come(after delay: Double, _ make: @escaping @MainActor (QZQuestionModel) -> QZPetVisit?) {
-        petTask?.cancel()
+        petTask?.cancel(); beatTask?.cancel()
         petIsIn = false; petSpeaks = false
         petTask = Task { [weak self] in
             // 至少等一拍，让回应先量好高度
@@ -221,6 +251,7 @@ final class QZQuestionModel {
             try? await Task.sleep(for: .seconds(0.03))
             guard !Task.isCancelled else { return }
             self.petIsIn = true
+            self.play(next.beats)
             try? await Task.sleep(for: .seconds(next.sayAt))
             guard !Task.isCancelled else { return }
             self.petSpeaks = !next.line.isEmpty
@@ -234,13 +265,38 @@ final class QZQuestionModel {
         }
     }
 
-    private func petLeaves() { petTask?.cancel(); petIsIn = false; petSpeaks = false }
+    /// 到点换动作：改的是 `visit.act`，插槽照着画。
+    private func play(_ beats: [QZPetVisit.Beat]) {
+        beatTask?.cancel()
+        guard !beats.isEmpty else { return }
+        beatTask = Task { [weak self] in
+            var time = 0.0
+            for beat in beats {
+                try? await Task.sleep(for: .seconds(max(0, beat.at - time)))
+                guard !Task.isCancelled, let self else { return }
+                self.visit?.act = beat.act
+                time = beat.at
+            }
+        }
+    }
+
+    /// 答错以后又动手了：垂着头的那只抬起头来。
+    private func petLooksUp() {
+        guard petIsIn, visit?.canLookUp == true else { return }
+        after(QZShellPet.lookUpDelay) { me in
+            guard me.petIsIn, var visit = me.visit, visit.lookUp() else { return }
+            me.visit = visit
+        }
+    }
+
+    func petLeaves() { petTask?.cancel(); beatTask?.cancel(); petIsIn = false; petSpeaks = false }
 
     /// 点了它：给提示，它低头闻一下就走。
     func petTapped() {
         guard visit?.offersHint == true, petIsIn else { return }
         handle(.hint)
-        petTask?.cancel(); petSpeaks = false
+        petTask?.cancel(); beatTask?.cancel(); petSpeaks = false
+        visit?.act = .sniff; visit?.canLookUp = false
         petTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.3))
             guard !Task.isCancelled else { return }

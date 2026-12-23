@@ -47,6 +47,12 @@ public struct StoryArrival: Equatable, Sendable {
         phase = .entered(stop)
         return .enter(stop)
     }
+    /// 收起来又点开的那一站：话已经说过，马上进。
+    public mutating func enter() -> Outcome {
+        guard case .telling(let stop) = phase else { return .ignored }
+        phase = .entered(stop)
+        return .enter(stop)
+    }
     public mutating func tick(at now: TimeInterval) -> Outcome {
         guard case .telling(let stop) = phase, let dueAt, now >= dueAt else { return .ignored }
         phase = .entered(stop)

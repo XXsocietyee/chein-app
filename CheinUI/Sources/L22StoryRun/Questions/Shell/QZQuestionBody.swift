@@ -110,6 +110,35 @@ enum QZStoryEnd {
     }
 }
 
+/// 题这一块排在哪。外壳据此让位、缩题面。
+@MainActor
+enum QZQuestionPlace {
+    /// 分类现在这一轮排成什么样。
+    static func sorting(_ question: QZQuestion, _ context: QZContext) -> QZSortingLayout? {
+        guard case let .sorting(bins, items) = question.body, bins.count > 1 else { return nil }
+        var done: [String: String] = [:]
+        if case let .placement(map)? = question.confirmed { done = map }
+        return QZSortingBoard(bins: bins, items: items, confirmed: done, rounds: question.rounds, context: context.sortingDesk, measure: QZSortingFace.measure(context.look)).layout
+    }
+
+    /// 要让位的那几种题。选择和剧情选择不用：竹简给提示自己留着地方，答错写在竹片里；句号、剧情选择的话由画面自己写。
+    /// `message` 是题面底下那句话多高，`isWrong` 是不是答错的回应（连线只为这句自己让）。
+    static func box(_ question: QZQuestion, _ context: QZContext, screen: Double, message: Double, isWrong: Bool) -> QZShellYield.Box? {
+        switch question.body {
+        case .choice, .story: return nil
+        case let .order(items, _):
+            return QZShellYield.Box(QZOrderFace.layout(items.map(\.text), context), sag: 7 * Double(max(0, items.count - 1)))
+        case .sorting: return sorting(question, context).map { QZShellYield.Box($0) }
+        case let .image(items): return QZShellYield.Box(QZImageLayout(ratios: items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }, context: context))
+        case .spell: return QZSpellDesk.layout(question, context).map { QZShellYield.Box($0) }
+        case .match:
+            guard let l = QZMatchModel.layout(question, context) else { return nil }
+            let own = isWrong ? QZMatchYield.target(l, message: min(QZShellLayout.messageHeight, message.rounded()), screen: screen) : QZMatchYield()
+            return QZShellYield.Box(l, own: own)
+        }
+    }
+}
+
 /// 各题自己的宠物台词和站位。
 enum QZQuestionPet {
     @MainActor static func cue(_ question: QZQuestion, _ context: QZContext) -> QZPetCue {
