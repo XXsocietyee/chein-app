@@ -1,5 +1,4 @@
 import CheinDesign
-import Observation
 import SRCore
 import SRStory
 import SwiftUI
@@ -10,8 +9,10 @@ public struct StoryStopExtra {
     public var distance: String?, map: AnyView?, detail: StoryStopDetail
     /// 到了以后这一站自己的话。做完以后正文里由服务器给，不再从这里拿。
     public var lines: [String]
-    public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = []) {
-        self.distance = distance; self.map = map; self.detail = detail; self.lines = lines
+    /// 做完的题留在故事里的那件（题目组的 `QZKeepsake`）。没有就写答案。
+    public var keepsake: AnyView?
+    public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = [], keepsake: AnyView? = nil) {
+        self.distance = distance; self.map = map; self.detail = detail; self.lines = lines; self.keepsake = keepsake
     }
 }
 
@@ -25,6 +26,13 @@ public struct StoryPageContext {
     public var next: Next
     /// 主题名，写在「第几章」后面；空着就只写第几章。
     public var theme: String
+    /// 这一章的全部站，按顺序，服务器给的；正文只讲到现在这一站，后面几站要靠它。没给就用正文里有的。
+    public var stops: [StoryStop]
+    /// 「边走边听」。没有旁白就是 nil，不画。
+    public var onListen: (() -> Void)?
+    /// 站在右下角的宠物，整块画面由宠物组给；`petBubble` 是它那句话的气泡有多高。
+    public var pet: AnyView?
+    public var petBubble: Double
     /// 这一章第一站是全程的第几站；这一章约几分钟（不知道就不写）。
     public var firstStop: Int
     public var minutes: Int?
@@ -33,6 +41,8 @@ public struct StoryPageContext {
     /// 谁的哪一局。没有就不记位置。
     public var scope: StoryPlaceScope?
     public var store: any StoryPlaceStore
+    /// 主机要问字、站、骰子在屏幕哪里时给一个。
+    public var reach: StoryPageReach?
     /// 有一件事发出去还没回来：不催玩家做别的。
     public var busy: Bool
     public var stop: (StoryStop) -> StoryStopExtra
@@ -52,29 +62,19 @@ public struct StoryPageContext {
     public var isTextHidden: Bool
     /// 有一层可以收起来时，返回先收它，不问要不要离开。
     public var onBack: (() -> Void)?
-    /// 读到哪了，每滚一下写一次。放在单独一个对象里，只有看它的那层重画。
-    public var scroll: StoryPageScroll?
     /// 句尾那颗没掷的骰子整个进到屏幕当中，每章每颗只报一次。宠物这时开口。
     public var onSeen: (String) -> Void
     /// 还有站没到就想进下一章：主机用现有的提示条说这一句。
     public var onNotice: (CheinCopy) -> Void
 
-    public init(next: Next = .ending, theme: String = "", firstStop: Int = 1, minutes: Int? = nil, stopsDone: Int? = nil, scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
-                busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
+    public init(next: Next = .ending, theme: String = "", firstStop: Int = 1, minutes: Int? = nil, stopsDone: Int? = nil, stops: [StoryStop] = [], onListen: (() -> Void)? = nil, pet: AnyView? = nil, petBubble: Double = 0, scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
+                reach: StoryPageReach? = nil, busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
                 dragging: Bool = false, paused: Bool = false, overlay: AnyView? = nil,
-                cover: AnyView? = nil, isCovered: Bool = false, isTextHidden: Bool = false, onBack: (() -> Void)? = nil, scroll: StoryPageScroll? = nil,
+                cover: AnyView? = nil, isCovered: Bool = false, isTextHidden: Bool = false, onBack: (() -> Void)? = nil,
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in }) {
-        self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.scope = scope; self.store = store; self.busy = busy; self.stop = stop; self.onMap = onMap
-        self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.cover = cover; self.isCovered = isCovered; self.isTextHidden = isTextHidden; self.onBack = onBack; self.scroll = scroll; self.onSeen = onSeen; self.onNotice = onNotice
+        self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.stops = stops; self.onListen = onListen; self.pet = pet; self.petBubble = petBubble; self.scope = scope; self.store = store; self.reach = reach; self.busy = busy; self.stop = stop; self.onMap = onMap
+        self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.cover = cover; self.isCovered = isCovered; self.isTextHidden = isTextHidden; self.onBack = onBack; self.onSeen = onSeen; self.onNotice = onNotice
     }
-}
-
-@MainActor @Observable public final class StoryPageScroll {
-    /// 往下读了多少点；这一章读到几成。
-    public private(set) var offset = 0.0
-    public private(set) var read = 0.0
-    public nonisolated init() {}
-    func moved(_ offset: Double, of length: Double) { self.offset = max(0, offset); read = min(1, max(0, offset / max(1, length))) }
 }
 
 private struct StoryPageContextKey: EnvironmentKey { static var defaultValue: StoryPageContext { StoryPageContext() } }

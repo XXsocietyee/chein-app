@@ -45,7 +45,7 @@ private struct StoryFonts {
     static let shared = StoryFonts()
     let kai: String?, hand: String?
     init() {
-        _ = SkinFont.title(17)
+        _ = (SkinFont.title(17), SkinFont.body(.paper)) // 两种字体各自登记
         func have(_ name: String) -> String? { CTFontCopyPostScriptName(CTFontCreateWithName(name as CFString, 12, nil)) as String == name ? name : nil }
         kai = have("CYWenKai-Regular") ?? have("NotoSerifSC-Regular")
         hand = have("MaShanZheng-Regular") ?? kai

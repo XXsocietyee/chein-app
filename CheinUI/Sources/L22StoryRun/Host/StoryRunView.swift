@@ -14,7 +14,11 @@ public struct StoryRunView: View {
     private let actions: StoryRunActions, haptics: Bool, outbox: any QZOutbox
 
     @State private var host = StoryHost()
-    @State private var scroll = StoryPageScroll()
+    @State private var reach = StoryPageReach()
+    /// 做完的题的记号在屏幕哪里，成品往那里飞。
+    @State private var mark: CGRect?
+    /// 这一次进来做完的。重进以后从主机给的答案画。
+    @State private var kept: [Int: Kept] = [:]
     /// 打开过的题。返回时只藏起来，摆好的东西还在。
     @State private var opened: Opened?
     @State private var isTextHidden = false
@@ -29,7 +33,14 @@ public struct StoryRunView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
 
-    private struct Opened { var stop: Int, ask: StoryRunQuestion }
+    private struct Opened {
+        var stop: Int, ask: StoryRunQuestion
+        /// 打开那一刻正在读的字，题从它们里面长出来。
+        var glyphs: [QZGlyph] = []
+        var end: CGPoint? { glyphs.last.map { CGPoint(x: $0.x + $0.width, y: $0.top + $0.height / 2) } }
+    }
+    private struct Kept { var question: QZQuestion, answer: QZPayload }
+    @ScaledMetric(relativeTo: .body) private var em = 17.0
 
     /// - picked: 玩家在「我的伙伴」里选的。这一局已经开始就用开始时那只。
     /// - haptics: 设置里的震动开关。
@@ -104,9 +115,9 @@ public struct StoryRunView: View {
                 .storyPage(StoryPageContext(
                     next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
-                    scope: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run), busy: store.busy != nil || isWorking,
-                    stop: source.stopExtra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered,
-                    isTextHidden: isTextHidden || host.cover == .heal, onBack: onBack, scroll: scroll, onNotice: actions.notice))
+                    stops: all[at].stops, scope: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run), reach: reach, busy: store.busy != nil || isWorking,
+                    stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered,
+                    isTextHidden: isTextHidden || host.cover == .heal, onBack: onBack, onNotice: actions.notice))
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: camera)
             if case .roll(let spot) = host.cover { duel(spot).id(spot) }
@@ -122,7 +133,7 @@ public struct StoryRunView: View {
     }
 
     private func duel(_ spot: RollSpot) -> some View {
-        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, feel: feel.haptics, isHolding: $isDragging, onCamera: { camera = $0 },
+        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, feel: feel.haptics, origin: spot == .start ? nil : reach.dieFrame(), isHolding: $isDragging, onCamera: { camera = $0 },
                       onFinish: { isStanding = true }) { isStanding = false; if spot == .start { host.opened(run) } else { host.closed(run) } }
     }
 
@@ -137,6 +148,17 @@ public struct StoryRunView: View {
     private var isCovered: Bool { switch host.cover { case .stop, .side, .heal: true; default: false } }
 
     // MARK: 题
+
+    /// 做完的题留在故事里的那件。
+    private func extra(_ stop: StoryStop) -> StoryStopExtra {
+        var extra = source.stopExtra(stop)
+        guard extra.keepsake == nil, case .done = stop.state else { return extra }
+        let one = kept[stop.id] ?? source.question(stop.id).flatMap { q in q.answer.map { Kept(question: q.question, answer: $0) } }
+        if let one { extra.keepsake = AnyView(QZKeepsake(question: one.question, answer: one.answer, context: QZContext(look: look, palette: palette, pet: pet, reduced: reduced))) }
+        return extra
+    }
+
+    private func readingGlyphs() -> [QZGlyph] { reach.glyphs(look: look, scale: em / 17, top: 110, bottom: camera.height - 60) }
 
     @ViewBuilder private func question(_ one: Opened, _ isShown: Bool) -> some View {
         #if DEBUG
@@ -158,8 +180,8 @@ public struct StoryRunView: View {
     private func screen(_ one: Opened, _ isShown: Bool) -> some View {
         QZQuestionScreen(question: one.ask.question, scope: "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")", look: look, palette: palette, pet: pet,
                          shown: isShown, hearts: run?.stat?.hp, missedBefore: one.ask.missedBefore, passed: one.ask.passed, answer: one.ask.answer,
-                         judge: run?.judges["\(one.stop)"].map(QZJudge.init), reducedMotion: reduced, outbox: outbox,
-                         host: QZQuestionHost(submit: { await submit(one, $0) }, hint: { await hint(one.stop) }, feel: feel.play,
+                         judge: run?.judges["\(one.stop)"].map(QZJudge.init), glyphs: one.glyphs, sentenceEnd: one.end, reducedMotion: reduced, outbox: outbox,
+                         host: QZQuestionHost(submit: { await submit(one, $0) }, hint: { await hint(one.stop) }, slot: { mark }, feel: feel.play,
                                               lockBack: { isDragging = $0 }, hideStory: { isTextHidden = $0 }, finished: { done(one, $0) }),
                          petVisit: { visit, speaks in StoryHostPetVisit(visit: visit, speaks: speaks, pet: pet, pets: pets, reduced: reduced) },
                          // 掉心、得星在外面那一层画，听服务器的数，不听题自己说的
@@ -185,6 +207,8 @@ public struct StoryRunView: View {
 
     private func done(_ one: Opened, _ result: QZFinished) {
         source.finished(one.stop, result)
+        if let answer = result.answer { kept[one.stop] = Kept(question: one.ask.question, answer: answer) }
+        mark = nil
         isTextHidden = false; isDragging = false; opened = nil
         host.closed(run)
         Task { await reload(); host.changed(run) }
@@ -195,6 +219,7 @@ public struct StoryRunView: View {
         if let seq = request.seq { return await check(one, request, seq) }
         if one.stop == 0 { return await side(one, request) }
         let result = await source.submit(one.stop, request)
+        if case .verdict(let verdict) = result, verdict.outcome == .right || verdict.outcome == .ended { mark = await reach.markFrame(stop: one.stop) }
         await reload()
         return result
     }
@@ -260,7 +285,7 @@ public struct StoryRunView: View {
         }
         if opened?.stop != id {
             guard let ask = source.question(id) else { source.openOther(id); return }
-            opened = Opened(stop: id, ask: ask)
+            opened = Opened(stop: id, ask: ask, glyphs: readingGlyphs())
         }
         host.openStop(id)
     }
@@ -270,7 +295,7 @@ public struct StoryRunView: View {
         if opened?.stop != 0 {
             guard var question = QZQuestion(side: config, id: "side") ?? source.sideQuestion(config) else { return }
             question.canHint = side.hintLeft > 0 || !side.hints.isEmpty
-            opened = Opened(stop: 0, ask: StoryRunQuestion(question, missedBefore: side.tries > 0 && config.kind != .story))
+            opened = Opened(stop: 0, ask: StoryRunQuestion(question, missedBefore: side.tries > 0 && config.kind != .story), glyphs: readingGlyphs())
         }
         host.openSide(run)
     }
