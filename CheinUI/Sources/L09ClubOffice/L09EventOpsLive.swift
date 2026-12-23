@@ -119,17 +119,18 @@ public struct L09EventOccurrence: Sendable, Equatable, Identifiable {
 public struct L09EventOpsWrites: Sendable, Equatable {
     public let create: Bool
     public let update: Bool
-    public let cancel: Bool
+    /// 取消本场: the build may send it and the user's market is not the US (refunds for US events aren't decided).
+    public let canCancel: Bool
     public let mark: Bool
 
-    public init(create: Bool, update: Bool, cancel: Bool, mark: Bool) {
+    public init(create: Bool, update: Bool, canCancel: Bool, mark: Bool) {
         self.create = create
         self.update = update
-        self.cancel = cancel
+        self.canCancel = canCancel
         self.mark = mark
     }
 
-    public static let closed = L09EventOpsWrites(create: false, update: false, cancel: false, mark: false)
+    public static let closed = L09EventOpsWrites(create: false, update: false, canCancel: false, mark: false)
 }
 
 /// The series fields the form sends, already in the server's wire form (date and time as the server must read them).
@@ -149,7 +150,7 @@ public struct L09EventSeriesBody: Sendable, Equatable {
     public let leadMemberID: Int?
     public let waitlistEnabled: Bool
     public let offerMinutes: Int
-    /// IANA name; only while the server's `clubEventTimezone` switch is on.
+    /// IANA name; only while the server's `clubEventTimezone` switch is on (update-future: the series' own zone).
     public let timeZoneID: String?
 
     public init(topicID: Int, recurrence: String, startDate: String, startTime: String, occurrenceCount: Int,
@@ -284,12 +285,15 @@ public struct L09EventOpsHub: Sendable, Equatable {
     func l09EventOpsCheck(clubID: Int, topicID: Int) async -> L09EventOpsCheck
     /// The dated sessions of one series.
     func l09EventOpsOccurrences(clubID: Int, topicID: Int, seriesID: Int) async -> CheinLoad<[L09EventOccurrence]>
+    /// The series' own zone (`series/detail` `timezone`); `.empty` when the series has none.
+    func l09EventOpsSeriesZone(clubID: Int, topicID: Int, seriesID: Int) async -> CheinLoad<String>
 }
 
 public extension L09EventOpsData {
     func l09EventOpsSend(_ write: L09EventOpsWrite, clubID: Int, requestID: String) async -> L09EventOpsWriteResult { .unavailable }
     func l09EventOpsCheck(clubID: Int, topicID: Int) async -> L09EventOpsCheck { .readList }
     func l09EventOpsOccurrences(clubID: Int, topicID: Int, seriesID: Int) async -> CheinLoad<[L09EventOccurrence]> { .empty }
+    func l09EventOpsSeriesZone(clubID: Int, topicID: Int, seriesID: Int) async -> CheinLoad<String> { .empty }
 }
 
 enum L09EventOpsLive {

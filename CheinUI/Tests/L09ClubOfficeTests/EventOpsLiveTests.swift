@@ -9,145 +9,135 @@ private func zone(_ id: String) -> TimeZone { TimeZone(identifier: id)! }
 
 private func moment(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
 
-private func once(date: String, time: String, phone: String, input: L09EventOpsZone.Input = .phone,
-                  zoneSwitch: Bool = false) -> L09EventSeriesBody? {
-    L09EventOpsBody.series(topicID: 11, recurrence: "ONCE", startDate: date, time: time, count: "1", customDates: [date],
-                           capacity: "", leadMemberID: nil, waitlist: true, offer: "30", input: input,
-                           phone: zone(phone), zoneSwitch: zoneSwitch)
+private let winter = moment("2026-12-23T00:06:20Z")
+private let july = moment("2026-07-15T12:00:00Z")
+
+/// What the page sends for a 单次 picked at `date` `time`, as `EventOpsScreen.seriesBody` builds it.
+private func once(date: String, time: String, phone: String, input: L09EventOpsZone.Input = .phone, zoneSwitch: Bool,
+                  editing: Bool = false, seriesZone: String? = nil) -> L09EventSeriesBody? {
+    let zoneName = L09EventOpsZone.sentZone(zoneSwitch: zoneSwitch, input: input, phone: zone(phone),
+                                            editing: editing, seriesZone: seriesZone)
+    return L09EventOpsBody.series(topicID: 11, recurrence: "ONCE", startDate: date, time: time, count: "1", customDates: [date],
+                                  capacity: "", leadMemberID: nil, waitlist: true, offer: "30", zoneName: zoneName)
 }
 
-// MARK: time zone
+// MARK: the four cells (phone zone × server switch)
 
-@Test func eventOpsZoneMovesLosAngelesWinterToChinaTime() {
-    let wire = L09EventOpsZone.wire(date: "2026-11-30", time: "19:00", zone: zone("America/Los_Angeles"), zoneSwitch: false)
-    #expect(wire == L09EventOpsZone.Wire(date: "2026-12-01", time: "11:00", timeZoneID: nil))
+@Test func eventOpsZoneChinaPhoneSwitchOffAsToday() {
+    #expect(L09EventOpsZone.seriesWritesOpen(phone: zone("Asia/Shanghai"), zoneSwitch: false, now: winter))
+    #expect(!L09EventOpsZone.showsZoneRow(zoneSwitch: false))
+    let body = once(date: "2026-12-13", time: "19:30", phone: "Asia/Shanghai", zoneSwitch: false)
+    #expect(body?.startDate == "2026-12-13")
+    #expect(body?.startTime == "19:30")
+    #expect(body?.timeZoneID == nil)
 }
 
-@Test func eventOpsZoneMovesLosAngelesSummerToChinaTime() {
-    // July: Pacific daylight time, one hour less between the two.
-    let wire = L09EventOpsZone.wire(date: "2026-07-15", time: "19:00", zone: zone("America/Los_Angeles"), zoneSwitch: false)
-    #expect(wire == L09EventOpsZone.Wire(date: "2026-07-16", time: "10:00", timeZoneID: nil))
+@Test func eventOpsZoneOtherPhoneSwitchOffIsNotOffered() {
+    for id in ["America/Los_Angeles", "America/New_York", "Europe/London"] {
+        #expect(!L09EventOpsZone.seriesWritesOpen(phone: zone(id), zoneSwitch: false, now: winter))
+        #expect(!L09EventOpsZone.seriesWritesOpen(phone: zone(id), zoneSwitch: false, now: july))
+    }
 }
 
-@Test func eventOpsZoneMovesNewYorkToChinaTime() {
-    let wire = L09EventOpsZone.wire(date: "2026-12-05", time: "09:30", zone: zone("America/New_York"), zoneSwitch: false)
-    #expect(wire == L09EventOpsZone.Wire(date: "2026-12-05", time: "22:30", timeZoneID: nil))
+@Test func eventOpsZoneChinaPhoneSwitchOnSendsTheZone() {
+    #expect(L09EventOpsZone.seriesWritesOpen(phone: zone("Asia/Shanghai"), zoneSwitch: true, now: winter))
+    #expect(L09EventOpsZone.showsZoneRow(zoneSwitch: true))
+    #expect(L09EventOpsZone.choices(phone: zone("Asia/Shanghai"), now: winter) == [.phone])
+    let body = once(date: "2026-12-13", time: "19:30", phone: "Asia/Shanghai", zoneSwitch: true)
+    #expect(body?.startDate == "2026-12-13")
+    #expect(body?.startTime == "19:30")
+    #expect(body?.timeZoneID == "Asia/Shanghai")
 }
 
-@Test func eventOpsZoneKeepsShanghaiAsPicked() {
-    let wire = L09EventOpsZone.wire(date: "2026-12-13", time: "19:30", zone: zone("Asia/Shanghai"), zoneSwitch: false)
-    #expect(wire == L09EventOpsZone.Wire(date: "2026-12-13", time: "19:30", timeZoneID: nil))
-}
-
-@Test func eventOpsZoneWithTheSwitchSendsAsPickedWithTheZone() {
-    let wire = L09EventOpsZone.wire(date: "2026-11-30", time: "19:00", zone: zone("America/Los_Angeles"), zoneSwitch: true)
-    #expect(wire == L09EventOpsZone.Wire(date: "2026-11-30", time: "19:00", timeZoneID: "America/Los_Angeles"))
-}
-
-@Test func eventOpsZoneRefusesATimeSkippedByTheClockChange() {
-    #expect(L09EventOpsZone.wire(date: "2027-03-14", time: "02:30", zone: zone("America/New_York"), zoneSwitch: false) == nil)
-    #expect(L09EventOpsZone.wire(date: "2026-02-30", time: "10:00", zone: zone("Asia/Shanghai"), zoneSwitch: false) == nil)
-    #expect(L09EventOpsZone.wire(date: "2026-12-01", time: "24:00", zone: zone("Asia/Shanghai"), zoneSwitch: false) == nil)
+@Test func eventOpsZoneOtherPhoneSwitchOnSendsAsPickedWithTheZone() {
+    #expect(L09EventOpsZone.seriesWritesOpen(phone: zone("America/Los_Angeles"), zoneSwitch: true, now: winter))
+    #expect(L09EventOpsZone.choices(phone: zone("America/Los_Angeles"), now: winter) == [.phone, .china])
+    // Nothing is converted: 19:00 on 30 November stays 19:00 on 30 November.
+    let body = once(date: "2026-11-30", time: "19:00", phone: "America/Los_Angeles", zoneSwitch: true)
+    #expect(body?.startDate == "2026-11-30")
+    #expect(body?.startTime == "19:00")
+    #expect(body?.timeZoneID == "America/Los_Angeles")
+    let china = once(date: "2026-12-13", time: "19:30", phone: "America/Los_Angeles", input: .china, zoneSwitch: true)
+    #expect(china?.startTime == "19:30")
+    #expect(china?.timeZoneID == "Asia/Shanghai")
 }
 
 @Test func eventOpsZoneChinaTimeIsTheOffsetOnThatDay() {
-    let now = moment("2026-12-23T00:06:20Z")
-    #expect(L09EventOpsZone.isChinaTime(zone("Asia/Shanghai"), at: now))
-    #expect(L09EventOpsZone.isChinaTime(zone("Asia/Singapore"), at: now))
-    #expect(!L09EventOpsZone.isChinaTime(zone("America/Los_Angeles"), at: now))
-    #expect(!L09EventOpsZone.showsZoneRow(phone: zone("Asia/Shanghai"), now: now))
-    #expect(L09EventOpsZone.showsZoneRow(phone: zone("America/New_York"), now: now))
+    #expect(L09EventOpsZone.isChinaTime(zone("Asia/Shanghai"), at: winter))
+    #expect(L09EventOpsZone.isChinaTime(zone("Asia/Singapore"), at: winter))
+    #expect(!L09EventOpsZone.isChinaTime(zone("America/Los_Angeles"), at: winter))
 }
 
-@Test func eventOpsZoneOffersEveryPatternOnlyInChinaTimeOrWithTheSwitch() {
-    let now = moment("2026-12-23T00:06:20Z")
-    #expect(L09EventOpsZone.offersAllPatterns(phone: zone("Asia/Shanghai"), zoneSwitch: false, now: now))
-    #expect(!L09EventOpsZone.offersAllPatterns(phone: zone("America/Los_Angeles"), zoneSwitch: false, now: now))
-    #expect(L09EventOpsZone.offersAllPatterns(phone: zone("America/Los_Angeles"), zoneSwitch: true, now: now))
+// MARK: the sent body
+
+@Test func eventOpsBodyWithoutTheSwitchHasNoZone() {
+    let body = once(date: "2026-12-13", time: "19:30", phone: "Asia/Shanghai", zoneSwitch: false)
+    #expect(body == L09EventSeriesBody(topicID: 11, recurrence: "ONCE", startDate: "2026-12-13", startTime: "19:30",
+                                       occurrenceCount: 1, customDates: nil, capacity: nil, leadMemberID: nil,
+                                       waitlistEnabled: true, offerMinutes: 30, timeZoneID: nil))
 }
 
-@Test func eventOpsZoneTodayIsInTheGivenZone() {
-    let now = moment("2026-12-23T00:06:20Z")
-    #expect(L09EventOpsZone.today(in: zone("America/Los_Angeles"), now: now) == "2026-12-22")
-    #expect(L09EventOpsZone.today(in: zone("Asia/Shanghai"), now: now) == "2026-12-23")
-    #expect(L09EventOpsZone.days(from: "2026-12-30", count: 3) == ["2026-12-30", "2026-12-31", "2027-01-01"])
-    #expect(L09EventOpsZone.days(from: "bad", count: 3).isEmpty)
+@Test func eventOpsBodyWithTheSwitchCarriesThePickedZone() {
+    let body = once(date: "2026-07-20", time: "18:00", phone: "America/New_York", zoneSwitch: true)
+    #expect(body == L09EventSeriesBody(topicID: 11, recurrence: "ONCE", startDate: "2026-07-20", startTime: "18:00",
+                                       occurrenceCount: 1, customDates: nil, capacity: nil, leadMemberID: nil,
+                                       waitlistEnabled: true, offerMinutes: 30, timeZoneID: "America/New_York"))
 }
 
-@Test func eventOpsZoneListsASessionInItsOwnZoneOnlyWhenItIsNotChinaTime() {
-    let phone = zone("America/Los_Angeles")
-    #expect(L09EventOpsZone.displayZone(sessionZone: nil, phone: phone).identifier == phone.identifier)
-    #expect(L09EventOpsZone.displayZone(sessionZone: "Asia/Shanghai", phone: phone).identifier == phone.identifier)
-    #expect(L09EventOpsZone.displayZone(sessionZone: "Europe/Paris", phone: phone).identifier == "Europe/Paris")
-    #expect(L09EventOpsZone.displayZone(sessionZone: "Nowhere/Zone", phone: phone).identifier == phone.identifier)
-    // 2026-12-13 19:30 China time.
-    let text = L09EventOpsZone.sessionText(moment("2026-12-13T11:30:00Z"), zone: zone("Asia/Shanghai"), phone: zone("Asia/Shanghai"))
-    #expect(text.zh == "12月13日 周日 19:30")
-    #expect(text.en == "Sun, Dec 13 19:30")
-}
-
-// MARK: series body (单次)
-
-@Test func eventOpsBodyOnceFromLosAngelesInWinter() {
-    let body = once(date: "2026-11-30", time: "19:00", phone: "America/Los_Angeles")
-    #expect(body?.startDate == "2026-12-01")
-    #expect(body?.startTime == "11:00")
-    #expect(body?.recurrence == "ONCE")
-    #expect(body?.occurrenceCount == 1)
-    #expect(body?.customDates == nil)
-    #expect(body?.capacity == nil)
-    #expect(body?.leadMemberID == nil)
-    #expect(body?.timeZoneID == nil)
-}
-
-@Test func eventOpsBodyOnceFromLosAngelesInJuly() {
-    let body = once(date: "2026-07-15", time: "19:00", phone: "America/Los_Angeles")
-    #expect(body?.startDate == "2026-07-16")
-    #expect(body?.startTime == "10:00")
-    #expect(body?.timeZoneID == nil)
-}
-
-@Test func eventOpsBodyOnceFromNewYork() {
-    let body = once(date: "2026-12-05", time: "09:30", phone: "America/New_York")
-    #expect(body?.startDate == "2026-12-05")
-    #expect(body?.startTime == "22:30")
-}
-
-@Test func eventOpsBodyOnceFromShanghai() {
-    let body = once(date: "2026-12-13", time: "19:30", phone: "Asia/Shanghai")
-    #expect(body?.startDate == "2026-12-13")
-    #expect(body?.startTime == "19:30")
-    #expect(body?.timeZoneID == nil)
-}
-
-@Test func eventOpsBodyChinaTimeChosenOnAnAmericanPhoneIsSentAsPicked() {
-    let body = once(date: "2026-12-13", time: "19:30", phone: "America/Los_Angeles", input: .china)
-    #expect(body?.startDate == "2026-12-13")
-    #expect(body?.startTime == "19:30")
-    #expect(body?.timeZoneID == nil)
-}
-
-@Test func eventOpsBodySwitchOnAndOff() {
-    let on = once(date: "2026-11-30", time: "19:00", phone: "America/Los_Angeles", zoneSwitch: true)
-    #expect(on?.startDate == "2026-11-30")
-    #expect(on?.startTime == "19:00")
-    #expect(on?.timeZoneID == "America/Los_Angeles")
-    let chinaOn = once(date: "2026-12-13", time: "19:30", phone: "America/Los_Angeles", input: .china, zoneSwitch: true)
-    #expect(chinaOn?.timeZoneID == "Asia/Shanghai")
-    let off = once(date: "2026-11-30", time: "19:00", phone: "America/Los_Angeles", zoneSwitch: false)
+@Test func eventOpsBodyEditingANewYorkSeriesFromLosAngelesSendsNewYork() {
+    let body = once(date: "2026-12-28", time: "19:00", phone: "America/Los_Angeles", zoneSwitch: true,
+                    editing: true, seriesZone: "America/New_York")
+    #expect(body?.timeZoneID == "America/New_York")
+    #expect(body?.startDate == "2026-12-28")
+    #expect(body?.startTime == "19:00")
+    // The dates are picked in the series' zone, not the phone's.
+    let pick = L09EventOpsZone.pickZone(input: .phone, phone: zone("America/Los_Angeles"), editing: true, seriesZone: "America/New_York")
+    #expect(pick.identifier == "America/New_York")
+    // A series without a zone sends none; the server answers TIMEZONE_REQUIRED and the series is read again.
+    let bare = once(date: "2026-12-28", time: "19:00", phone: "America/Los_Angeles", zoneSwitch: true, editing: true, seriesZone: nil)
+    #expect(bare?.timeZoneID == nil)
+    // Without the switch an edit carries no zone.
+    let off = once(date: "2026-12-28", time: "19:00", phone: "Asia/Shanghai", zoneSwitch: false, editing: true, seriesZone: "Asia/Shanghai")
     #expect(off?.timeZoneID == nil)
+}
+
+@Test func eventOpsBodyRefusesBadValues() {
+    #expect(once(date: "2026-02-30", time: "10:00", phone: "Asia/Shanghai", zoneSwitch: false) == nil)
+    #expect(once(date: "2026-12-01", time: "24:00", phone: "Asia/Shanghai", zoneSwitch: false) == nil)
 }
 
 @Test func eventOpsBodyCustomDatesAreUniqueAndCounted() {
     let body = L09EventOpsBody.series(topicID: 11, recurrence: "CUSTOM_DATES", startDate: "2026-12-13", time: "19:30", count: "4",
                                       customDates: ["2026-12-20", "2026-12-13", "2026-12-20"], capacity: "12", leadMemberID: 5,
-                                      waitlist: false, offer: "", input: .phone, phone: zone("Asia/Shanghai"), zoneSwitch: false)
+                                      waitlist: false, offer: "", zoneName: nil)
     #expect(body?.startDate == "2026-12-13")
     #expect(body?.customDates == ["2026-12-20", "2026-12-13"])
     #expect(body?.occurrenceCount == 2)
     #expect(body?.capacity == 12)
     #expect(body?.leadMemberID == 5)
     #expect(body?.offerMinutes == 30)
+}
+
+// MARK: dates
+
+@Test func eventOpsZoneTodayIsInTheGivenZone() {
+    #expect(L09EventOpsZone.today(in: zone("America/Los_Angeles"), now: winter) == "2026-12-22")
+    #expect(L09EventOpsZone.today(in: zone("Asia/Shanghai"), now: winter) == "2026-12-23")
+    #expect(L09EventOpsZone.days(from: "2026-12-30", count: 3) == ["2026-12-30", "2026-12-31", "2027-01-01"])
+    #expect(L09EventOpsZone.days(from: "bad", count: 3).isEmpty)
+    #expect(L09EventOpsZone.instant(date: "2027-03-14", time: "02:30", zone: zone("America/New_York")) == nil)
+}
+
+@Test func eventOpsZoneListsASessionInItsOwnZone() {
+    let phone = zone("America/Los_Angeles")
+    #expect(L09EventOpsZone.displayZone(sessionZone: nil, phone: phone).identifier == phone.identifier)
+    #expect(L09EventOpsZone.displayZone(sessionZone: "Asia/Shanghai", phone: phone).identifier == "Asia/Shanghai")
+    #expect(L09EventOpsZone.displayZone(sessionZone: "Europe/Paris", phone: phone).identifier == "Europe/Paris")
+    #expect(L09EventOpsZone.displayZone(sessionZone: "Nowhere/Zone", phone: phone).identifier == phone.identifier)
+    // 2026-12-13 19:30 China time.
+    let text = L09EventOpsZone.sessionText(moment("2026-12-13T11:30:00Z"), zone: zone("Asia/Shanghai"), phone: zone("Asia/Shanghai"))
+    #expect(text.zh == "12月13日 周日 19:30")
+    #expect(text.en == "Sun, Dec 13 19:30")
 }
 
 // MARK: the state of a write
@@ -245,16 +235,13 @@ private func flow() -> L09EventOpsSubmit {
 
 @Test func eventOpsLiveSeedHasNoSampleValues() {
     let now = moment("2027-03-02T02:00:00Z")
-    let seed = L09EventOpsSeed.live(now: now, zone: zone("America/Los_Angeles"), allPatterns: false)
+    let seed = L09EventOpsSeed.live(now: now, zone: zone("America/Los_Angeles"))
     #expect(seed.startDate == "2027-03-01")
     #expect(seed.customDates == ["2027-03-01"])
-    #expect(seed.recurrence == "ONCE")
-    #expect(seed.count == "1")
     #expect(seed != L09EventOpsSeed.prototype)
     #expect(!seed.customDates.contains("2026-12-13"))
-    let china = L09EventOpsSeed.live(now: now, zone: zone("Asia/Shanghai"), allPatterns: true)
+    let china = L09EventOpsSeed.live(now: now, zone: zone("Asia/Shanghai"))
     #expect(china.startDate == "2027-03-02")
-    #expect(china.recurrence == "WEEKLY")
 }
 
 @MainActor @Test func eventOpsDataWithoutWritesSendsNothing() async {

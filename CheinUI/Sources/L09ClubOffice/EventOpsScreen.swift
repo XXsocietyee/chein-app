@@ -104,6 +104,8 @@ struct EventOpsScreen: View {
     @State private var zoneInput: L09EventOpsZone.Input = .phone
     /// The server's `clubEventTimezone` switch.
     @State private var zoneSwitch = false
+    /// Editing with the switch on: the series' own zone from `series/detail` (update-future sends it back).
+    @State private var editingZone: String?
     /// Which writes this build may send (live); the prototype lane simulates every one.
     @State private var writes: L09EventOpsWrites = .closed
     @State private var clubID: Int?
@@ -156,11 +158,7 @@ struct EventOpsScreen: View {
         // Live (a provider registered) and Release: every block starts empty and is filled only by `applyLive`.
         let emptyRoster: [String: [Person]] = ["registered": [], "waitlist": [], "arrived": [], "noShow": []]
         let defaultLeads: [CheinCopy] = [Self.ownerLead]
-        let liveSeed: L09EventOpsSeed = L09EventOpsSeed.live(
-            now: Date(),
-            zone: TimeZone.current,
-            allPatterns: L09EventOpsZone.offersAllPatterns(phone: TimeZone.current, zoneSwitch: false, now: Date())
-        )
+        let liveSeed: L09EventOpsSeed = L09EventOpsSeed.live(now: Date(), zone: TimeZone.current)
         #if DEBUG
         // Preview / CheinHost prototype lane only (no provider registered): the approved prototype's sample seed.
         let prototype: Bool = L09EventOpsLive.data == nil && L09Live.data == nil
@@ -273,23 +271,21 @@ struct EventOpsScreen: View {
     /// The phone's zone (the zone the page shows).
     private var phoneZone: TimeZone { TimeZone.current }
 
-    /// The zone the form's dates and times are typed in.
-    private var inputZone: TimeZone { L09EventOpsZone.zone(zoneInput, phone: phoneZone) }
+    /// The zone the form's dates and times are picked in (an edited series keeps its own).
+    private var inputZone: TimeZone {
+        L09EventOpsZone.pickZone(input: zoneInput, phone: phoneZone, editing: mode == "editing", seriesZone: editingZone)
+    }
 
-    /// Live and off China time: the 时区 row.
+    /// Live with the server's switch on: the 时区 row.
     private var showsZoneRow: Bool {
-        live != nil && L09EventOpsZone.showsZoneRow(phone: phoneZone, now: Date())
+        live != nil && L09EventOpsZone.showsZoneRow(zoneSwitch: zoneSwitch)
     }
 
-    /// 单次 only off China time until the server reads a zone; every pattern otherwise.
-    private var offeredRecurs: [Recur] {
-        guard live != nil else { return Recur.allCases }
-        return L09EventOpsZone.offersAllPatterns(phone: phoneZone, zoneSwitch: zoneSwitch, now: Date()) ? Recur.allCases : [.once]
-    }
-
-    /// Live: the write the visible form would send may not leave this build.
+    /// Live: the write the visible form would send may not leave this build, or the phone is off China time while
+    /// the server still reads China time (暂未开放 before the form).
     private var formWriteClosed: Bool {
         guard live != nil, liveLoaded else { return false }
+        if !L09EventOpsZone.seriesWritesOpen(phone: phoneZone, zoneSwitch: zoneSwitch, now: Date()) { return true }
         return mode == "editing" ? !writes.update : !writes.create
     }
 
@@ -761,12 +757,12 @@ struct EventOpsScreen: View {
                             detail: cancelFailure ?? CheinCopy(zh: "取消失败，请稍后重试", en: "Couldn't cancel. Try again shortly."),
                             inset: false
                         )
-                        if live == nil || writes.cancel {
+                        if live == nil || writes.canCancel {
                             OfficeDangerButton(title: CheinCopy(zh: "重试取消本场", en: "Retry canceling this session").text(lang)) { openCancel() }
                         }
                     }
                     .padding(CheinSpace.side)
-                } else if live == nil || writes.cancel {
+                } else if live == nil || writes.canCancel {
                     OfficeLine(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang), showsChevron: true, titleColor: CheinColor.destructive) {
                         openCancel()
                     }
@@ -1050,8 +1046,15 @@ struct EventOpsScreen: View {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 OfficeFieldLabel(title: CheinCopy(zh: "时区", en: "Time zone"), required: true)
                     .padding(.horizontal, CheinSpace.side)
-                Button { sheet = .zone } label: { pickerLabel(zoneCopy(zoneInput).text(lang)) }
-                    .buttonStyle(ClubPressStyle())
+                if mode == "editing" {
+                    // update-future keeps the series' own zone.
+                    pickerLabel(seriesZoneCopy.text(lang))
+                        .opacity(0.7)
+                        .accessibilityElement(children: .combine)
+                } else {
+                    Button { sheet = .zone } label: { pickerLabel(zoneCopy(zoneInput).text(lang)) }
+                        .buttonStyle(ClubPressStyle())
+                }
             }
             .transition(L09EventOpsMotion.appear)
         }
@@ -1216,7 +1219,7 @@ struct EventOpsScreen: View {
     /// `.seg` with its sliding white thumb (`left/width .34s var(--spring)`).
     private var recurSegment: some View {
         HStack(spacing: 0) {
-            ForEach(offeredRecurs, id: \.rawValue) { item in
+            ForEach(Recur.allCases, id: \.rawValue) { item in
                 let on = recur == item
                 Button {
                     guard !on else { return }
@@ -1313,6 +1316,15 @@ struct EventOpsScreen: View {
             let en: String = phoneZone.localizedName(for: .generic, locale: Locale(identifier: "en_US")) ?? phoneZone.identifier
             return CheinCopy(zh: "本机时区 · \(zh)", en: "This phone · \(en)")
         }
+    }
+
+    /// The edited series' zone, by name.
+    private var seriesZoneCopy: CheinCopy {
+        guard let editingZone, let zone = TimeZone(identifier: editingZone) else { return CheinCopy(zh: "—", en: "—") }
+        if zone.identifier == L09EventOpsZone.china.identifier { return CheinCopy(zh: "北京时间", en: "China time") }
+        let zh: String = zone.localizedName(for: .generic, locale: Locale(identifier: "zh_CN")) ?? zone.identifier
+        let en: String = zone.localizedName(for: .generic, locale: Locale(identifier: "en_US")) ?? zone.identifier
+        return CheinCopy(zh: zh, en: en)
     }
 
     private var offerHint: CheinCopy {
@@ -1463,7 +1475,6 @@ struct EventOpsScreen: View {
         }
         // An edit re-read after a conflict stays open on the same series with its new version.
         let keepEditing: String? = mode == "editing" ? editingID : nil
-        let firstLoad: Bool = !liveLoaded
         withAnimation(CheinMotion.push) {
             topics = liveTopics
             if !topics.indices.contains(topicIndex) { topicIndex = 0 }
@@ -1472,8 +1483,6 @@ struct EventOpsScreen: View {
             leads = liveLeads
             leadIDs = liveLeadIDs
             lead = liveLeadIDs.firstIndex(of: chosenLead) ?? 0
-            if !offeredRecurs.contains(recur) { recur = .once }
-            if firstLoad && offeredRecurs.count > 1 && recur == .once { recur = .weekly; count = "4" }
             expanded = nil
             liveLoaded = true
             let next: String = liveMode(hub, withSession: withSession)
@@ -1602,19 +1611,20 @@ struct EventOpsScreen: View {
             withAnimation(CheinMotion.push) {
                 editingID = item.id
                 topicIndex = topics.firstIndex(where: { (choice: TopicChoice) -> Bool in choice.id == topicID }) ?? topicIndex
-                var next: Recur
+                let next: Recur
                 switch item.recurrence {
                 case "ONCE": next = .once
                 case "CUSTOM_DATES": next = .custom
                 default: next = .weekly
                 }
-                if !offeredRecurs.contains(next) { next = .once }
                 recur = next
                 // update-future moves dates from tomorrow on.
                 if pool.count > 1, startDate <= pool[0] { startDate = pool[1] }
                 if let offerMinutes = item.source?.offerMinutes { offer = String(offerMinutes) }
+                editingZone = nil
                 mode = "editing"
             }
+            loadSeriesZone(item)
             return
         }
         withAnimation(CheinMotion.push) {
@@ -1638,7 +1648,7 @@ struct EventOpsScreen: View {
         let pool = dates
         flow.reset()
         withAnimation(CheinMotion.push) {
-            recur = offeredRecurs.contains(.custom) ? .custom : .once
+            recur = .custom
             if pool.count > 1 { customDates = [L09EventOpsDay(pool[1])] }
             if mode == "editing" {
                 mode = "hub"
@@ -1780,7 +1790,7 @@ struct EventOpsScreen: View {
     }
 
     /// The fields the visible form sends, in the server's China time unless the server reads a zone.
-    private func seriesBody(topicID: Int, editing: L09EventSeries?) -> L09EventSeriesBody? {
+    private func seriesBody(topicID: Int, editing: L09EventSeries?, seriesZone: String?) -> L09EventSeriesBody? {
         L09EventOpsBody.series(
             topicID: topicID,
             recurrence: recur.rawValue,
@@ -1792,10 +1802,20 @@ struct EventOpsScreen: View {
             leadMemberID: editing.map { (row: L09EventSeries) -> Int? in row.leadMemberID } ?? (leadIDs.indices.contains(lead) ? leadIDs[lead] : nil),
             waitlist: editing.map { (row: L09EventSeries) -> Bool in row.waitlistEnabled == true } ?? waitlist,
             offer: editing.map { (row: L09EventSeries) -> String in row.offerMinutes.map { (n: Int) -> String in String(n) } ?? offer } ?? offer,
-            input: zoneInput,
-            phone: phoneZone,
-            zoneSwitch: zoneSwitch
+            zoneName: L09EventOpsZone.sentZone(zoneSwitch: zoneSwitch, input: zoneInput, phone: phoneZone,
+                                               editing: editing != nil, seriesZone: seriesZone)
         )
+    }
+
+    /// Editing with the switch on: the series' zone from `series/detail`, for the read-only row.
+    private func loadSeriesZone(_ item: Series) {
+        guard let live, let clubID, let source = item.source, zoneSwitch else { return }
+        let id: String = item.id
+        Task { @MainActor in
+            let result: CheinLoad<String> = await live.l09EventOpsSeriesZone(clubID: clubID, topicID: source.topicID, seriesID: source.id)
+            guard editingID == id, case .loaded(let zone) = result else { return }
+            editingZone = zone
+        }
     }
 
     /// Live create / update-future: one send at a time; the typed values stay whatever the answer.
@@ -1821,27 +1841,44 @@ struct EventOpsScreen: View {
             return
         }
         let topicID: Int = editing?.topicID ?? currentTopic.id
-        guard let body = seriesBody(topicID: topicID, editing: editing) else {
+        guard seriesBody(topicID: topicID, editing: editing, seriesZone: nil) != nil else {
             office.report(CheinCopy(zh: "日期或时间无效", en: "That date or time doesn't exist"), .warning)
             return
         }
-        let write: L09EventOpsWrite
-        if let editing {
-            guard let version = editing.version, editing.leadMemberID != nil else {
-                office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), .warning)
-                liveRun += 1
-                return
-            }
-            write = .update(seriesID: editing.id, expectedVersion: version, body: body)
-        } else {
-            write = .create(body)
+        if let editing, editing.version == nil || editing.leadMemberID == nil {
+            office.report(CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again."), .warning)
+            liveRun += 1
+            return
         }
         guard let requestID = flow.begin() else { return }
         pendingTopicID = topicID
         pendingEdit = editing
         seriesBefore = Set(series.compactMap { (item: Series) -> Int? in item.source?.id })
         withAnimation(CheinMotion.push) { undo = nil }
+        let readsZone: Bool = editing != nil && zoneSwitch
         Task { @MainActor in
+            // update-future with the switch on sends the zone `series/detail` holds now, never the phone's.
+            var seriesZone: String? = nil
+            if readsZone, let editing {
+                switch await live.l09EventOpsSeriesZone(clubID: clubID, topicID: editing.topicID, seriesID: editing.id) {
+                case .loaded(let zone): seriesZone = zone
+                case .empty: seriesZone = nil
+                case .loading, .failed:
+                    withAnimation(CheinMotion.push) { flow.finish(.network) }
+                    return
+                }
+                editingZone = seriesZone
+            }
+            guard let body = seriesBody(topicID: topicID, editing: editing, seriesZone: seriesZone) else {
+                withAnimation(CheinMotion.push) { flow.finish(.refused(message: "")) }
+                return
+            }
+            let write: L09EventOpsWrite
+            if let editing, let version = editing.version {
+                write = .update(seriesID: editing.id, expectedVersion: version, body: body)
+            } else {
+                write = .create(body)
+            }
             let result: L09EventOpsWriteResult = await live.l09EventOpsSend(write, clubID: clubID, requestID: requestID)
             withAnimation(CheinMotion.push) { flow.finish(result) }
             switch result {
@@ -1926,9 +1963,7 @@ struct EventOpsScreen: View {
             return CheinCopy(zh: "日期或时间无效", en: "That date or time doesn't exist")
         }
         if editing != nil {
-            let chinaToday: String = L09EventOpsZone.today(in: L09EventOpsZone.china, now: Date())
-            let chinaDay: String = L09EventOpsZone.civil(moment, in: L09EventOpsZone.china).date
-            if chinaDay <= chinaToday {
+            if first <= L09EventOpsZone.today(in: inputZone, now: Date()) {
                 return CheinCopy(zh: "只能修改明天及以后的场次", en: "Only sessions from tomorrow on can be changed")
             }
         } else if moment <= Date() {
@@ -2098,7 +2133,7 @@ struct EventOpsScreen: View {
             }
         case .zone:
             OfficeSheet(title: CheinCopy(zh: "时区", en: "Time zone"), onClose: { sheet = nil }) {
-                ForEach(L09EventOpsZone.Input.allCases, id: \.rawValue) { (choice: L09EventOpsZone.Input) in
+                ForEach(L09EventOpsZone.choices(phone: phoneZone, now: Date()), id: \.rawValue) { (choice: L09EventOpsZone.Input) in
                     choiceRow(title: zoneCopy(choice).text(lang), selected: choice == zoneInput) {
                         zoneInput = choice
                         sheet = nil
@@ -2164,7 +2199,7 @@ struct EventOpsScreen: View {
 
     private func openCancel() {
         if live != nil {
-            guard writes.cancel else {
+            guard writes.canCancel else {
                 reportLiveWriteClosed()
                 return
             }
@@ -2193,7 +2228,7 @@ struct EventOpsScreen: View {
     /// Live `event-ops/cancel` (refunds the session's orders).
     private func sendCancel() {
         guard let live, let clubID, let activityID = L09Params.int(params, "activityId") else { return }
-        guard writes.cancel else {
+        guard writes.canCancel else {
             reportLiveWriteClosed()
             return
         }

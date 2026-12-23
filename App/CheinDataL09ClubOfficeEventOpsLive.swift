@@ -163,6 +163,17 @@ extension L09ClubOfficeLive: L09EventOpsData {
         }
     }
 
+    func l09EventOpsSeriesZone(clubID: Int, topicID: Int, seriesID: Int) async -> CheinLoad<String> {
+        let scope: ClubGovernanceScope = ClubGovernanceScope(clubID: clubID, topicID: topicID, seriesID: seriesID)
+        do {
+            let snapshot: ClubGovernanceSnapshot = try await l09GovernanceRead(.seriesDetail, scope: scope)
+            guard let zone = Self.l09Nonempty(snapshot.value["timezone"]) else { return .empty }
+            return .loaded(zone)
+        } catch {
+            return Self.l09GovernanceFailure(error)
+        }
+    }
+
     /// Which writes this build may send here, asked of the coordinator with the command each would send.
     private func l09EventWrites(clubID: Int, activityID: Int?, model: ClubOpsEventAccess, topicID: Int?,
                                 series: L09EventSeries?) -> L09EventOpsWrites {
@@ -180,7 +191,7 @@ extension L09ClubOfficeLive: L09EventOpsData {
         }
         var create: Bool = false
         var update: Bool = false
-        var cancel: Bool = false
+        var canCancel: Bool = false
         var mark: Bool = false
         if model.canManage, let topicID {
             create = canSend(.create(body(topicID, lead: nil)))
@@ -190,10 +201,14 @@ extension L09ClubOfficeLive: L09EventOpsData {
                                   body: body(series.topicID, lead: series.leadMemberID ?? 1)))
         }
         if let activityID {
-            if model.canManage { cancel = canSend(.cancel(activityID: activityID, reason: Self.l09ProbeReason)) }
+            // A US-market user doesn't get 取消本场: refunds for US events aren't decided. The Core gate can't see
+            // this (one build serves both markets and its deployment is always China), so the user's own market decides.
+            if model.canManage, RegionalLaunchConfiguration.storefrontMarket != .unitedStates {
+                canCancel = canSend(.cancel(activityID: activityID, reason: Self.l09ProbeReason))
+            }
             if model.canCheckin { mark = canSend(.mark(activityID: activityID, memberID: 1, arrived: true, expectedVersion: 0)) }
         }
-        return L09EventOpsWrites(create: create, update: update, cancel: cancel, mark: mark)
+        return L09EventOpsWrites(create: create, update: update, canCancel: canCancel, mark: mark)
     }
 
     /// Only for asking whether a cancel may be sent; never sent.

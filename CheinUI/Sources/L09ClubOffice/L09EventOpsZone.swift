@@ -1,24 +1,18 @@
 import Foundation
 
-/// `club-event-ops` dates and times. The server reads `startDate` / `startTime` (and custom dates) as China time,
-/// whatever the phone's zone is, until its `clubEventTimezone` switch is on; then it reads them in the sent `timezone`.
+/// `club-event-ops` dates and times. The app converts nothing: date and time go out exactly as picked. Without the
+/// server's `clubEventTimezone` switch the server reads them as China time, so only a phone in China time may create
+/// or edit dates; with the switch they carry `timezone` (IANA) and the server reads them in that zone.
 public enum L09EventOpsZone {
-    /// The zone the server reads dates in.
+    /// China time (the server's zone without the switch).
     public static let china: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone(secondsFromGMT: 8 * 3600) ?? .current
 
-    /// The zone the form's dates and times are typed in.
+    /// The zone the form's dates and times are picked in.
     public enum Input: String, Sendable, Equatable, CaseIterable {
         /// The phone's own zone (the default).
         case phone
-        /// 北京时间.
+        /// 北京时间 (offered when the phone is elsewhere).
         case china
-    }
-
-    /// The date, time and optional zone name the request carries.
-    public struct Wire: Sendable, Equatable {
-        public let date: String
-        public let time: String
-        public let timeZoneID: String?
     }
 
     /// True when `zone` keeps China's offset on that day (the phone is in China time).
@@ -31,31 +25,32 @@ public enum L09EventOpsZone {
         input == .china ? china : phone
     }
 
-    /// Whether the form offers the zone row: only when the phone is not in China time.
-    public static func showsZoneRow(phone: TimeZone, now: Date) -> Bool {
-        !isChinaTime(phone, at: now)
-    }
-
-    /// Every pattern in China time or with the server switch on; otherwise only 单次.
-    public static func offersAllPatterns(phone: TimeZone, zoneSwitch: Bool, now: Date) -> Bool {
+    /// Creating and editing dates (every pattern): in China time as today, anywhere with the switch on.
+    /// Switch off and the phone elsewhere: 暂未开放 before the form.
+    public static func seriesWritesOpen(phone: TimeZone, zoneSwitch: Bool, now: Date) -> Bool {
         zoneSwitch || isChinaTime(phone, at: now)
     }
 
-    /// The request's date and time for a picked `date` (`yyyy-MM-dd`) and `time` (`HH:mm`) in `zone`.
-    /// Switch on: sent as picked with the zone's IANA name. Switch off: moved to China time, no zone name.
-    /// nil when the values do not form a moment (a bad string, or a local time skipped by a clock change).
-    public static func wire(date: String, time: String, zone: TimeZone, zoneSwitch: Bool) -> Wire? {
-        guard let instant = instant(date: date, time: time, zone: zone) else { return nil }
-        if zoneSwitch {
-            return Wire(date: date, time: time, timeZoneID: zone.identifier)
-        }
-        let parts = civil(instant, in: china)
-        return Wire(date: parts.date, time: parts.time, timeZoneID: nil)
+    /// The 时区 row: only with the switch on.
+    public static func showsZoneRow(zoneSwitch: Bool) -> Bool { zoneSwitch }
+
+    /// The row's choices: the phone's zone, and 北京时间 when the phone is elsewhere.
+    public static func choices(phone: TimeZone, now: Date) -> [Input] {
+        isChinaTime(phone, at: now) ? [.phone] : [.phone, .china]
     }
 
-    /// A custom date in the request: the picked day at `time`, moved to China time when the switch is off.
-    public static func wireDate(_ date: String, time: String, zone: TimeZone, zoneSwitch: Bool) -> String? {
-        wire(date: date, time: time, zone: zone, zoneSwitch: zoneSwitch)?.date
+    /// The `timezone` a series write carries: none without the switch; for update-future the series' own zone
+    /// (from `series/detail`); for a create the picked zone's IANA name.
+    public static func sentZone(zoneSwitch: Bool, input: Input, phone: TimeZone, editing: Bool, seriesZone: String?) -> String? {
+        guard zoneSwitch else { return nil }
+        if editing { return seriesZone }
+        return zone(input, phone: phone).identifier
+    }
+
+    /// The zone the dates of the visible form are picked in: an edited series' own zone when it has one.
+    public static func pickZone(input: Input, phone: TimeZone, editing: Bool, seriesZone: String?) -> TimeZone {
+        if editing, let seriesZone, let zone = TimeZone(identifier: seriesZone) { return zone }
+        return zone(input, phone: phone)
     }
 
     /// `yyyy-MM-dd` of `now` in `zone`.
@@ -78,10 +73,10 @@ public enum L09EventOpsZone {
         return out
     }
 
-    /// The zone a listed session is shown in: the session's own when the server names one other than China time,
+    /// The zone a listed session is shown in: the session's own when the server sends one (Asia/Shanghai too),
     /// else the phone's.
     public static func displayZone(sessionZone: String?, phone: TimeZone) -> TimeZone {
-        if let sessionZone, sessionZone != china.identifier, let zone = TimeZone(identifier: sessionZone) { return zone }
+        if let sessionZone, let zone = TimeZone(identifier: sessionZone) { return zone }
         return phone
     }
 

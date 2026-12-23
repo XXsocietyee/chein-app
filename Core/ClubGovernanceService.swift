@@ -182,6 +182,10 @@ public struct ClubGovernanceService {
         if status == 401 || code == 401 { throw mutation ? ClubGovernanceFailure.rejected(code: 401, message: message) : .signedOut }
         if status == 403 || code == 403 || code == 2 { throw mutation ? ClubGovernanceFailure.rejected(code: code ?? status, message: message) : .forbidden }
         if status == 409 || code == 409 { throw ClubGovernanceFailure.conflict(message: message) }
+        // series/update-future refuses a changed date or time without the series' zone: the series must be read again.
+        if envelope?["errorCode"].string == "TIMEZONE_REQUIRED" || envelope?["data"]["errorCode"].string == "TIMEZONE_REQUIRED" {
+            throw ClubGovernanceFailure.conflict(message: message)
+        }
         if (400..<500).contains(status) || (code.map { (400..<500).contains($0) } ?? false) { throw ClubGovernanceFailure.rejected(code: code ?? status, message: message) }
         guard (200..<300).contains(status), code == 200, let envelope else {
             if mutation { throw ClubGovernanceFailure.unknown(message: message) }

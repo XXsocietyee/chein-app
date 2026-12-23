@@ -18,7 +18,6 @@ final class ClubSeriesTimezoneCommandTests: XCTestCase {
     }
 
     func testCreateWithoutTimezoneSendsNoZone() throws {
-        // 19:00 on 30 November in Los Angeles, already moved to China time by the page.
         let command = try ClubGovernanceCommand(operation: .createSeries, scope: scope, values: values())
         XCTAssertNil(command.fields["timezone"])
         XCTAssertEqual(command.fields["startDate"], .string("2026-12-01"))
@@ -56,6 +55,17 @@ final class ClubSeriesTimezoneCommandTests: XCTestCase {
             operation: .cancelOccurrence, scope: ClubGovernanceScope(clubID: 7, activityID: 9),
             values: ["reason": .string("讲解员临时生病"), "requestId": .string("r"), "timezone": .string("Asia/Shanghai")]
         ))
+    }
+
+    func testTimezoneRequiredIsAConflictSoTheSeriesIsReadAgain() {
+        let body = Data(#"{"code":400,"msg":"请选择时区","errorCode":"TIMEZONE_REQUIRED","data":null}"#.utf8)
+        XCTAssertThrowsError(try ClubGovernanceService.decodeEnvelope(data: body, status: 200, mutation: true)) { error in
+            XCTAssertEqual(error as? ClubGovernanceFailure, .conflict(message: "请选择时区"))
+        }
+        let other = Data(#"{"code":400,"msg":"日期无效","errorCode":"DATE_INVALID","data":null}"#.utf8)
+        XCTAssertThrowsError(try ClubGovernanceService.decodeEnvelope(data: other, status: 200, mutation: true)) { error in
+            XCTAssertEqual(error as? ClubGovernanceFailure, .rejected(code: 400, message: "日期无效"))
+        }
     }
 
     func testSwitchIsKnownAndOffUnlessExactlyTrue() throws {
