@@ -548,7 +548,6 @@ struct L10TeamCreateFields: View {
             (count, CheinCopy(zh: "\(count) 人", en: "\(count)").text(lang))
         }
     }
-
 }
 
 /// team.js `started`: 仅邀请可加入 as a static row, 场次已开始 under it and 已锁定 at the trailing edge (no switch).
