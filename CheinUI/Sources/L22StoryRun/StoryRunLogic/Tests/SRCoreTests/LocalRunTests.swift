@@ -99,7 +99,7 @@ final class LocalRunTests: XCTestCase {
         var run = LocalRun(config); try run.step(.start(pet: .peng)) { 14 }; try run.step(.points(RunStats(hp: 4, sta: 6, luck: 4))) { 0 }
         XCTAssertTrue(RunRules.allows(.deed(stop: 1), in: run.run))
         try run.arrive(stop: 1, kind: "image", clean: false)
-        XCTAssertFalse(RunRules.allows(.deed(stop: 2), in: run.run), "掷骰子的那种没有奖励")
+        XCTAssertTrue(RunRules.allows(.deed(stop: 2), in: run.run), "掷骰子的那种赢了一样给")
     }
 
     func testSideHintsAreGivenOneByOne() async throws {
