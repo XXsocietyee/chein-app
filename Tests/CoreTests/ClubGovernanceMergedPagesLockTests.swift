@@ -140,6 +140,20 @@ import XCTest
         XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
     }
 
+    // MARK: hostApply
+
+    func testHostApplyTwoSendsOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.hostApply) }
+    func testHostApplyRefusalCorrectedAndSent() async throws {
+        try await assertRefusalCorrectedAndSent(.hostApply, .rejected(code: 403, message: "资质图片不属于当前账号，请重新上传"))
+    }
+    /// The status read only says whether the identity is registered, not whether this profile arrived: it stays locked.
+    func testHostApplyUnclearStaysLocked() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.hostApply)
+        let settlement = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .unknown)
+        XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+
     // MARK: saveCustomer
 
     func testCustomerTwoSavesOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.saveCustomer) }

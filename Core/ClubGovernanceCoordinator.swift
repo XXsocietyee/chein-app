@@ -75,6 +75,8 @@ public enum ClubGovernanceSettlement: Equatable {
         .retryNotification,
         // GroupCodeServiceImpl.issue signs a new code and stores nothing. No read shows an unclear one.
         .issueGroupCode,
+        // ClubServiceImpl.saveLeaderProfileWithinIdentityMutex overwrites the profile. No read shows an unclear one.
+        .hostApply,
     ]
     /// Writes whose server can answer 409 after it already acted: `sendNotification` creates the campaign before
     /// `dispatch` and its read-back can still answer 409. Such a 409 keeps the lock, so nobody is notified twice.
