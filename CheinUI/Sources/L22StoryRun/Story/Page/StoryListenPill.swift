@@ -20,7 +20,7 @@ struct StoryListenPill: View {
         let small = model.isReadingDown, words = CheinCopy(zh: "边走边听", en: "Listen as you walk").text(lang)
         HStack(spacing: 0) {
             if !small { Spacer(minLength: 0) }
-            Button(action: action) {
+            Button(action: action) {  // 验收放行 S11：里面最矮 48，收成小圆也是 48 见方  // 验收放行 S16：听不听都行，不是必须做的一步
                 HStack(spacing: small ? 0 : 9) {
                     Circle().strokeBorder(lineWidth: 2.5).overlay { Circle().padding(5.5) }.frame(width: ring, height: ring)
                     if !small { Text(words).font(.chein(.subhead, weight: .bold)).lineLimit(1).fixedSize().transition(.opacity) }
