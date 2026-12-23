@@ -405,6 +405,19 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
             if fresh || histories[id] == nil { try history.replace(with: page) } else { try history.mergeLatest(page) }
             histories[id] = history
             settleSentPicture(conversationID: id, page: page)
+            // The newest messages were read: a create without an answer past its closing time, or a day old, is let go
+            // when none of this person's polls among them has its key (nil while one of them is not read yet).
+            if rows[id]?.supportsGroupPolls == true {
+                var keys: Set<String>? = []
+                for reference in page.messages.compactMap(\.pollReference) where reference.creatorID == accountID {
+                    guard let key = session.groupPollCoordinator(conversationID: id, reference: reference)?.visiblePoll?.clientPollKey else {
+                        keys = nil
+                        break
+                    }
+                    keys?.insert(key)
+                }
+                session.groupPollCoordinator(conversationID: id, reference: nil)?.releaseStaleCreation(messagesRead: true, keysOnScreen: keys)
+            }
             return .loaded(U3ChatLivePage(messages: page.messages.map { Self.message($0, accountID: accountID) },
                                           hasMore: history.hasMore, blocked: page.blocked, blockedByMe: page.blockedByMe))
         } catch {
@@ -439,7 +452,9 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         let send = policy.permitsReply && kind != .system && session.messageSender(for: id) != nil
         var poll = false
         if kind == .group || kind == .team, row?.supportsGroupPolls == true {
-            poll = session.groupPollCoordinator(conversationID: id, reference: nil)?.canCreate == true
+            // A create still waiting for its answer keeps 投票: it can be sent again, identical (`pendingPoll`).
+            let owner = session.groupPollCoordinator(conversationID: id, reference: nil)
+            poll = owner?.canCreate == true || owner?.canRetryCreation == true
         }
         let mute = session.imExpandedCoordinator(for: id)?.writer.isConfigured == true
         var report = false, block = false, hide = false
@@ -630,9 +645,12 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         owner.reviewVote(optionID: optionID, sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard case .reviewing = owner.visiblePhase else { return nil }
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
-        guard still(captured), owner.visiblePhase == .acknowledged else { return nil }
+        guard still(captured) else { return nil }
+        let acknowledged = owner.visiblePhase == .acknowledged
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
-        return Self.poll(owner, messageID: messageID, accountID: accountID)
+        // Refused because an earlier vote of this person did arrive: the card shows the vote the server has.
+        guard let poll = Self.poll(owner, messageID: messageID, accountID: accountID), acknowledged || poll.myOptionID != nil else { return nil }
+        return poll
     }
 
     func closePoll(messageID: Int, conversationID id: Int) async -> U3ChatLivePoll? {
@@ -642,9 +660,12 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         owner.reviewClose(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
         guard case .reviewing = owner.visiblePhase else { return nil }
         await owner.confirm(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
-        guard still(captured), owner.visiblePhase == .acknowledged else { return nil }
+        guard still(captured) else { return nil }
+        let acknowledged = owner.visiblePhase == .acknowledged
         await owner.refresh(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
-        return Self.poll(owner, messageID: messageID, accountID: accountID)
+        // Refused because an earlier end did arrive: the card shows the poll ended.
+        guard let poll = Self.poll(owner, messageID: messageID, accountID: accountID), acknowledged || !poll.open else { return nil }
+        return poll
     }
 
     func createPoll(question: String, options: [String], deadline: Date?, conversationID id: Int) async -> U3ChatLiveOutcome {
@@ -664,6 +685,40 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
         case .unknown: return .notConfirmed
         default: return .failed
         }
+    }
+
+    /// The poll whose create got no answer, as it was sent; nil when there is none or it can't be sent again.
+    func pendingPoll(conversationID id: Int) -> U3ChatLivePendingPoll? {
+        sync()
+        guard let session, rows[id]?.supportsGroupPolls == true,
+              let owner = session.groupPollCoordinator(conversationID: id, reference: nil), owner.canRetryCreation,
+              let draft = owner.originalCreationDraft else { return nil }
+        return U3ChatLivePendingPoll(question: draft.question, options: draft.options, deadline: draft.deadline)
+    }
+
+    /// Sends that poll again, identical (the same key): the server answers the same key with the same poll.
+    func resendPoll(conversationID id: Int) async -> U3ChatLiveOutcome {
+        sync()
+        guard let session, rows[id]?.supportsGroupPolls == true,
+              let owner = session.groupPollCoordinator(conversationID: id, reference: nil), owner.canRetryCreation else { return .unavailable }
+        let captured = accountKey
+        await owner.retryCreationUnchanged(sourceIsCurrent: { [weak self] in self?.still(captured) ?? false })
+        guard still(captured) else { return .failed }
+        switch owner.visiblePhase {
+        case .acknowledged:
+            owner.startAnother()
+            return .done
+        // A refused resend keeps the lock (it can't prove the first send failed), but the form shows the sentence.
+        case .unknown: return owner.refusal == nil ? .notConfirmed : .failed
+        default: return .failed
+        }
+    }
+
+    /// The server's sentence for the last refused create of this chat, to show once in the form.
+    func pollRefusal(conversationID id: Int) -> String? {
+        sync()
+        guard let session, rows[id]?.supportsGroupPolls == true else { return nil }
+        return session.groupPollCoordinator(conversationID: id, reference: nil)?.refusal
     }
 
     // MARK: Pictures

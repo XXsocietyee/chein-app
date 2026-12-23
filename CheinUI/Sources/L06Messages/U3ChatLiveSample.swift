@@ -5,21 +5,38 @@ import SwiftUI
 
 /// `im-chat@live` and `channel-chat@live` in CheinHost: the pages as a real conversation draws them, with the approved
 /// pages' own messages. It answers what the server answers, so nothing shows here that a real chat cannot show.
+/// `channel-chat@poll`, `@poll-voted`, `@poll-own`, `@poll-closed`, `@poll-new` and `@poll-filled`: the same channel with a poll.
 @MainActor
 final class U3ChatLiveSample: U3ChatLiveData {
     static func shows(_ route: L06Route) -> Bool {
-        route.state == "live" && ["im-chat", "channel-chat"].contains(route.pageID) && CheinData.samplesAllowed
+        guard CheinData.samplesAllowed else { return false }
+        return route.state == "live" && route.pageID == "im-chat"
+            || route.pageID == "channel-chat" && (route.state == "live" || route.state.hasPrefix("poll"))
     }
 
     static func page(_ route: L06Route) -> some View {
         let room = route.pageID == "channel-chat"
         return L06ChatView(kind: room ? .room : .direct,
                            route: L06Route(pageID: route.pageID, state: "normal", params: ["conversation": "7"]),
-                           liveKind: room ? .group : .direct, data: U3ChatLiveSample(room: room))
+                           liveKind: room ? .group : .direct, data: U3ChatLiveSample(room: room, state: route.state))
+            .sheet(isPresented: .constant(["poll-new", "poll-filled"].contains(route.state))) {
+                L06ChatPollForm(draft: route.state == "poll-filled" ? draft : U3ChannelChatPollDraft(), close: {}, send: { _, _, _ in .stays(nil) })
+            }
     }
 
+    private static var draft: U3ChannelChatPollDraft {
+        U3ChannelChatPollDraft(question: question, options: choices.map { .init(title: $0) }, deadline: .tonight)
+    }
+
+    private static let question = "走完去哪吃？"
+    private static let choices = ["生煎", "面馆", "江边咖啡馆"]
+
     private let room: Bool
-    init(room: Bool) { self.room = room }
+    private let state: String
+    init(room: Bool, state: String = "live") {
+        self.room = room
+        self.state = state
+    }
 
     let isSignedIn = true
     let sessionKey = "sample"
@@ -44,6 +61,14 @@ final class U3ChatLiveSample: U3ChatLiveData {
     private var messages: [U3ChatLiveMessage] {
         func say(_ id: Int, _ who: U3ChatLiveSender, _ body: U3ChatLiveBody, _ at: Date) -> U3ChatLiveMessage {
             U3ChatLiveMessage(id: id, sender: who, body: body, sentAt: at)
+        }
+        if state.hasPrefix("poll") {
+            let talk = [
+                say(1, Self.host, .text("各位今晚的外滩夜行照常，天气不错 🌙"), Self.at(18, 2)),
+                say(2, Self.lin, .text("收到，我带两位朋友"), Self.at(18, 2))
+            ]
+            guard !["poll-new", "poll-filled"].contains(state) else { return talk }
+            return talk + [say(3, state == "poll-own" ? Self.me : Self.lin, .poll(question: Self.question), Self.at(18, 20))]
         }
         if room {
             return [
@@ -78,12 +103,19 @@ final class U3ChatLiveSample: U3ChatLiveData {
     }
 
     func allowed(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAllowed {
-        U3ChatLiveAllowed(send: true, poll: false, mute: true, report: true, block: !room, hide: !room)
+        U3ChatLiveAllowed(send: true, poll: room, mute: true, report: true, block: !room, hide: !room)
     }
 
     func attach(conversationID: Int, kind: U3ChatLiveKind) -> U3ChatLiveAttach { U3ChatLiveAttach(picture: true, route: true) }
 
-    func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
+    func poll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
+        let votes = state == "poll" ? [6, 3, 2] : [6, 4, 2]
+        let open = state != "poll-closed"
+        return U3ChatLivePoll(messageID: messageID, creatorIsMe: state == "poll-own", question: Self.question,
+                              options: Self.choices.indices.map { .init(id: $0 + 1, title: Self.choices[$0], votes: votes[$0]) },
+                              myOptionID: state == "poll" ? nil : 2, open: open, deadline: Self.at(22, 0), canVote: open && state == "poll",
+                              canClose: open && state == "poll-own")
+    }
 
     func picture(messageID: Int, conversationID: Int) async -> Data? {
         #if canImport(UIKit)
@@ -114,4 +146,6 @@ final class U3ChatLiveSample: U3ChatLiveData {
 
 #Preview("聊天 · 真实会话") { L06MessagesScreen(pageID: "im-chat", state: "live").cheinMessagesPreview(true) }
 #Preview("频道 · 真实会话") { L06MessagesScreen(pageID: "channel-chat", state: "live").cheinMessagesPreview(true) }
+#Preview("频道 · 投票") { L06MessagesScreen(pageID: "channel-chat", state: "poll-voted").cheinMessagesPreview(true) }
+#Preview("频道 · 发起投票") { L06MessagesScreen(pageID: "channel-chat", state: "poll-filled").cheinMessagesPreview(true) }
 #endif

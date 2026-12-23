@@ -203,6 +203,19 @@ public enum U3ChatLiveOutcome: Sendable, Equatable {
     case unavailable
 }
 
+/// A poll whose create got no answer, exactly as it was sent.
+public struct U3ChatLivePendingPoll: Sendable, Equatable {
+    public let question: String
+    public let options: [String]
+    public let deadline: Date?
+
+    public init(question: String, options: [String], deadline: Date?) {
+        self.question = question
+        self.options = options
+        self.deadline = deadline
+    }
+}
+
 /// A group poll as the server reads it. `votes == nil` = the results are not visible.
 public struct U3ChatLivePoll: Sendable, Equatable {
     public struct Option: Sendable, Equatable {
@@ -425,6 +438,12 @@ public protocol U3ChatLiveData: AnyObject {
     func vote(optionID: Int, messageID: Int, conversationID: Int) async -> U3ChatLivePoll?
     func closePoll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll?
     func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome
+    /// The poll whose create got no answer, as it was sent; nil when there is none or it can't be sent again.
+    func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll?
+    /// Sends that poll again, identical (the same key, so the server answers with the same poll, never a second one).
+    func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome
+    /// The server's sentence for the last refused poll of this chat, to show once; nil = none, or not one to show.
+    func pollRefusal(conversationID: Int) -> String?
 
     func picture(messageID: Int, conversationID: Int) async -> Data?
 
@@ -444,6 +463,12 @@ public protocol U3ChatLiveData: AnyObject {
     /// when the server did not get it. `refused`: the row failed. The engine's state counts only for this client id
     /// (`U3ChatLiveRetryDecision`); a refused route the engine no longer holds goes out as new (`attachment`).
     func retryAttachment(clientID: String, attachment: U3ChatLiveAttachment, refused: Bool, conversationID: Int) async -> U3ChatLiveSend
+}
+
+public extension U3ChatLiveData {
+    func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { nil }
+    func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
+    func pollRefusal(conversationID: Int) -> String? { nil }
 }
 
 @MainActor
@@ -649,6 +674,10 @@ final class U3ChatLiveStore: ObservableObject {
     /// What ＋ can send (pictures, places, routes); polls are `allowed.poll`.
     @Published private(set) var attach = U3ChatLiveAttach.none
     @Published private(set) var polls: [Int: U3ChatLivePoll] = [:]
+    /// A poll whose create got no answer: 投票 in ＋ sends it again, identical.
+    @Published private(set) var pendingPoll: U3ChatLivePendingPoll?
+    /// The server's sentence for the last refused poll, for the form to show once.
+    private(set) var pollRefusal: String?
     @Published private(set) var blocked: Bool?
     @Published private(set) var blockedByMe: Bool?
     @Published private(set) var muted = false
@@ -682,20 +711,16 @@ final class U3ChatLiveStore: ObservableObject {
     private var inFlight: Set<String> = []
     private weak var box: L06ChatBox?
 
-    /// Whether options and counts of polls are read. The page shows a poll as its line only, so it asks for none.
-    private let readsPolls: Bool
-
-    init(conversationID: Int, data: (any U3ChatLiveData)?, kind: U3ChatLiveKind? = nil, readsPolls: Bool = true) {
+    init(conversationID: Int, data: (any U3ChatLiveData)?, kind: U3ChatLiveKind? = nil) {
         self.conversationID = conversationID
         self.data = data
-        self.readsPolls = readsPolls
         hint = kind
     }
 
     /// From the page's route: `conversation` (a server id) and, for a team's chat, `team`. `kind`: what the list said.
     convenience init(route: L06Route, kind: U3ChatLiveKind? = nil, data: (any U3ChatLiveData)? = nil) {
         let hint: U3ChatLiveKind? = route.params["team"] != nil ? .team : (kind ?? (route.pageID == "channel-chat" ? .group : nil))
-        self.init(conversationID: Self.conversationID(route), data: Self.source(route, data), kind: hint, readsPolls: false)
+        self.init(conversationID: Self.conversationID(route), data: Self.source(route, data), kind: hint)
     }
 
     static func conversationID(_ route: L06Route) -> Int { route.params["conversation"].flatMap { Int($0) } ?? 0 }
@@ -763,6 +788,7 @@ final class U3ChatLiveStore: ObservableObject {
         if let row { conversation = row }
         if let value = conversation?.muted { muted = value }
         allowed = data.allowed(conversationID: conversationID, kind: kind)
+        pendingPoll = data.pendingPoll(conversationID: conversationID)
         var offers = allowed.send ? data.attach(conversationID: conversationID, kind: kind) : .none
         // A team's chat sits beside the game: nothing about places or routes goes out from here.
         if kind == .team { offers.route = false }
@@ -776,6 +802,7 @@ final class U3ChatLiveStore: ObservableObject {
             phase = .ready
             restoreHeld()
             push()
+            offerPollAgainIfWaiting()
             readPolls()
             await markRead(afterNewMessages: false)
         case .failed(let failure):
@@ -841,6 +868,7 @@ final class U3ChatLiveStore: ObservableObject {
             apply(page, mode: .latest)
             push()
             rereads += 1
+            offerPollAgainIfWaiting()
             // Other people's votes: open polls are read again with every fourth re-read.
             readPolls(refreshOpen: rereads % Self.pollRefreshEvery == 0)
             // Someone else's new message is on screen: mark read again, once for this re-read.
@@ -977,6 +1005,7 @@ final class U3ChatLiveStore: ObservableObject {
         messages = []
         pending = []
         polls = [:]
+        pendingPoll = nil
         pollReads = []
         pollRefreshes = []
         rereads = 0
@@ -1221,7 +1250,7 @@ final class U3ChatLiveStore: ObservableObject {
     // MARK: Polls
 
     private func readPolls(refreshOpen: Bool = false) {
-        guard readsPolls, let data, allowed.poll || kind == .group || kind == .team else { return }
+        guard let data, allowed.poll || kind == .group || kind == .team else { return }
         for message in messages {
             guard case .poll = message.body else { continue }
             let id = message.id
@@ -1236,6 +1265,8 @@ final class U3ChatLiveStore: ObservableObject {
                 guard self.current() else { return }
                 if let poll {
                     self.polls[id] = poll
+                    // My own poll on screen may be the create that got no answer: what ＋ offers is read again.
+                    if poll.creatorIsMe, self.pendingPoll != nil { self.offerPolls() }
                 } else if first {
                     // The first read failed: try again with the next re-read. A failed refresh keeps the last read.
                     self.pollReads.remove(id)
@@ -1244,37 +1275,126 @@ final class U3ChatLiveStore: ObservableObject {
         }
     }
 
-    /// Vote for option `index` of a poll item. True only when the server's read shows the vote.
-    func vote(pollItemID: String, index: Int) async -> Bool {
+    /// Vote for option `index` of a poll item. The server takes one vote per person and no change, so a poll that
+    /// already has this person's vote sends nothing. nil = nothing was sent (a second tap, a write still running, not
+    /// allowed, or the page ended); false = sent, and the server's read shows no vote of this person; true = it shows
+    /// one (the card then draws the server's vote, even an earlier one).
+    func vote(pollItemID: String, index: Int) async -> Bool? {
         guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), let poll = polls[messageID], poll.canVote,
-              poll.options.indices.contains(index), !busy, current() else { return false }
+              poll.open, poll.myOptionID == nil, poll.options.indices.contains(index), votesHere, !busy, current() else { return nil }
         let option = poll.options[index].id
         busy = true
         let fresh = await data.vote(optionID: option, messageID: messageID, conversationID: conversationID)
         busy = false
-        guard current(), let fresh else { return false }
+        guard current() else { return nil }
+        guard let fresh else { return false }
         polls[messageID] = fresh
-        return fresh.myOptionID == option
+        // The server's vote, also when it is an earlier one that arrived (a second vote is refused): no error then.
+        return fresh.myOptionID != nil
     }
 
-    func closePoll(pollItemID: String) async -> Bool {
+    /// Ends a poll this person started. nil = nothing was sent; otherwise whether the server's read shows it ended.
+    func closePoll(pollItemID: String) async -> Bool? {
         guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), let poll = polls[messageID], poll.canClose,
-              !busy, current() else { return false }
+              poll.open, votesHere, !busy, current() else { return nil }
         busy = true
         let fresh = await data.closePoll(messageID: messageID, conversationID: conversationID)
         busy = false
-        guard current(), let fresh else { return false }
+        guard current() else { return nil }
+        guard let fresh else { return false }
         polls[messageID] = fresh
         return !fresh.open
     }
 
+    /// A new poll. No answer (`notConfirmed`) is never sent again from here: the server may already have it. What ＋
+    /// offers is read again either way, so a poll still waiting for its answer cannot be started a second time.
     func createPoll(question: String, options: [String], deadline: Date?) async -> U3ChatLiveOutcome {
         guard let data, allowed.poll, !busy, current() else { return .unavailable }
         busy = true
         let outcome = await data.createPoll(question: question, options: options, deadline: deadline, conversationID: conversationID)
         busy = false
-        if outcome == .done { await refreshLatest() }
+        guard current() else { return outcome }
+        settlePollSend(outcome)
         return outcome
+    }
+
+    /// Sends the poll whose create got no answer again, identical. The same outcomes as `createPoll`.
+    func resendPoll() async -> U3ChatLiveOutcome {
+        guard let data, pendingPoll != nil, allowed.poll, !busy, current() else { return .unavailable }
+        busy = true
+        let outcome = await data.resendPoll(conversationID: conversationID)
+        busy = false
+        guard current() else { return outcome }
+        settlePollSend(outcome)
+        return outcome
+    }
+
+    /// After a create or a resend: what ＋ offers is read again, and a refusal keeps the server's sentence. The page
+    /// closes its form first and then reads the chat (`refreshLatest`), so a poll that arrived shows and settles.
+    private func settlePollSend(_ outcome: U3ChatLiveOutcome) {
+        offerPolls()
+        pollRefusal = outcome == .done || outcome == .notConfirmed ? nil : data?.pollRefusal(conversationID: conversationID)
+    }
+
+    /// What ＋ offers for polls, read again: a create may have settled (by its answer, its key on screen, or its age).
+    private func offerPolls() {
+        guard let data else { return }
+        allowed = data.allowed(conversationID: conversationID, kind: kind)
+        pendingPoll = data.pendingPoll(conversationID: conversationID)
+    }
+
+    /// After a read: while a create waits ask again every time; when 投票 is missing in a group, with the first read and
+    /// every fourth re-read (the read may have let an old create go).
+    private func offerPollAgainIfWaiting() {
+        guard kind == .group || kind == .team, allowed.send else { return }
+        guard pendingPoll != nil || (!allowed.poll && rereads % Self.pollRefreshEvery == 0) else { return }
+        offerPolls()
+    }
+
+    /// One poll read again now, for a closing time that passed while the page is open: the final counts.
+    func refreshPoll(pollItemID: String) {
+        guard let data, let messageID = U3ChatLive.pollMessageID(pollItemID), polls[messageID] != nil,
+              !pollRefreshes.contains(messageID), current() else { return }
+        pollRefreshes.insert(messageID)
+        Task { @MainActor [weak self] in
+            let poll = await data.poll(messageID: messageID, conversationID: self?.conversationID ?? 0)
+            guard let self else { return }
+            self.pollRefreshes.remove(messageID)
+            guard self.current(), let poll else { return }
+            self.polls[messageID] = poll
+        }
+    }
+
+    /// Votes and 结束投票 need a chat this person can still write in: not read only, banned, left or ended.
+    var votesHere: Bool { phase == .ready && allowed.send && !ended }
+
+    /// Whether the page is the one on screen. A write that answers after the page went away changes the store, but
+    /// the page says nothing about it (no notice, no sound).
+    private(set) var onScreen = true
+
+    func setOnScreen(_ value: Bool) { onScreen = value }
+
+    /// Whether a bubble is the line that announces a poll.
+    func isPoll(_ bubbleID: String) -> Bool {
+        guard let id = U3ChatLive.serverID(bubbleID), case .poll? = messages.first(where: { $0.id == id })?.body else { return false }
+        return true
+    }
+
+    /// The card's picture of a server read. `canVote` comes from the server's own rule (open, a member, no vote yet).
+    static func pollItem(_ poll: U3ChatLivePoll) -> U3ChannelChatPoll {
+        let options = poll.options.enumerated().map { index, option in
+            U3ChannelChatPoll.Option(id: index, title: CheinCopy(zh: option.title, en: option.title), votes: max(0, option.votes ?? 0))
+        }
+        return U3ChannelChatPoll(
+            id: U3ChatLive.pollItemID(poll.messageID),
+            question: CheinCopy(zh: poll.question, en: poll.question),
+            options: options,
+            mine: poll.myOptionID.flatMap { mine in poll.options.firstIndex { $0.id == mine } },
+            deadline: poll.deadline,
+            closed: !poll.open,
+            canVote: poll.open && poll.canVote && poll.myOptionID == nil,
+            hasCounts: !poll.options.isEmpty && poll.options.allSatisfy { $0.votes != nil }
+        )
     }
 
     // MARK: Mapping into the page's model
@@ -1382,13 +1502,13 @@ final class U3ChatLiveStore: ObservableObject {
         }
     }
 
-    static func clock(_ date: Date) -> String {
+    nonisolated static func clock(_ date: Date) -> String {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
         return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 
     /// 今天 19:24 · 昨天 22:10 · 12月1日 10:20 (the labels the page already reads).
-    static func timeLabel(_ date: Date, now: Date) -> CheinCopy {
+    nonisolated static func timeLabel(_ date: Date, now: Date) -> CheinCopy {
         let calendar = Calendar.current
         let time = clock(date)
         if calendar.isDate(date, inSameDayAs: now) { return CheinCopy(zh: "今天 \(time)", en: "Today \(time)") }
