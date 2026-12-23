@@ -14,16 +14,38 @@ extension PlaceCardPlace.Key {
 }
 
 /// What the module draws: https faces (at most five; iOS blocks plain http) and the server's total.
+/// A disc without a picture shows the first letter of the visitor's name (proto `zz-visitors.js` `.plc-fcs i`),
+/// when a name is known; the live read sends pictures only.
 public struct PlaceCardVisitors: Equatable, Sendable {
     public static let faceMax = 5
     public let faces: [URL]
+    /// Visitors' names, in the same order as the discs; empty when the server sent none.
+    public let names: [String]
     public let total: Int
 
     /// Nil for 0 people (or a negative total): no module.
-    public init?(faces: [URL], total: Int) {
+    public init?(faces: [URL], total: Int, names: [String] = []) {
         guard total > 0 else { return nil }
         self.faces = Array(faces.filter { $0.scheme == "https" }.prefix(Self.faceMax))
+        self.names = Array(names.compactMap { PlaceCardPlace.clean($0) }.prefix(Self.faceMax))
         self.total = total
+    }
+
+    /// One disc: its picture, else the first letter of the name; neither → a plain disc.
+    struct Disc: Equatable {
+        let picture: URL?
+        let letter: String?
+    }
+
+    /// The discs to draw, at most five.
+    var discs: [Disc] {
+        let count = min(Self.faceMax, max(faces.count, names.count))
+        return (0..<count).map { i in
+            Disc(
+                picture: i < faces.count ? faces[i] : nil,
+                letter: i < names.count ? names[i].first.map { String($0).uppercased() } : nil
+            )
+        }
     }
 
     var label: CheinCopy { CheinCopy(zh: "\(total) 人来过", en: total == 1 ? "1 person was here" : "\(total) people were here") }
@@ -63,17 +85,10 @@ struct PlaceCardVisitorsRow: View {
         Group {
             if let shown {
                 HStack(spacing: CheinSpace.side + 2) {
-                    if !shown.faces.isEmpty {
+                    if !shown.discs.isEmpty {
                         HStack(spacing: -8) {
-                            ForEach(Array(shown.faces.enumerated()), id: \.offset) { _, url in
-                                AsyncImage(url: url) { image in
-                                    image.resizable().aspectRatio(contentMode: .fill)
-                                } placeholder: {
-                                    PlaceCardInk.fill
-                                }
-                                .frame(width: face, height: face)
-                                .clipShape(Circle())
-                                .overlay(Circle().stroke(PlaceCardInk.sheet, lineWidth: 2))
+                            ForEach(Array(shown.discs.enumerated()), id: \.offset) { _, disc in
+                                discView(disc)
                             }
                         }
                         .accessibilityHidden(true)
@@ -91,6 +106,30 @@ struct PlaceCardVisitorsRow: View {
             }
         }
         .task(id: roamID) { await load() }
+    }
+
+    /// The letter sits under the picture, so it shows while the picture loads and when it fails.
+    private func discView(_ disc: PlaceCardVisitors.Disc) -> some View {
+        ZStack {
+            PlaceCardInk.fill
+            if let letter = disc.letter {
+                Text(letter)
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(PlaceCardInk.ink)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+            }
+            if let url = disc.picture {
+                AsyncImage(url: url) { image in
+                    image.resizable().aspectRatio(contentMode: .fill)
+                } placeholder: {
+                    Color.clear
+                }
+            }
+        }
+        .frame(width: face, height: face)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(PlaceCardInk.sheet, lineWidth: 2))
     }
 
     private func load() async {
@@ -111,11 +150,10 @@ extension PlaceCardPlace {
 }
 
 #if DEBUG
-/// Preview / CheinHost sample only (never in a release build): four faces of twelve, as on the phone.
+/// Preview / CheinHost sample only (never in a release build): four letter discs of twelve, as the HTML draws them
+/// (proto `zz-visitors.js` SAMPLE: no pictures of real people).
 enum PlaceCardVisitorsSamples {
-    static let twelve = PlaceCardVisitors(
-        faces: (1...4).compactMap { URL(string: "https://example.invalid/face/\($0).jpg") }, total: 12
-    )
+    static let twelve = PlaceCardVisitors(faces: [], total: 12, names: ["柚", "周", "南", "陈"])
 }
 
 #Preview("谁来过") {

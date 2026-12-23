@@ -527,7 +527,7 @@ struct L03FogMemoryLayers {
 
 /// The walk map's fog with earlier walks: two `FogViewportLayer`s (`L03FogMemoryLayers`), each one Canvas over a merged
 /// mask of the visible window (`FogMaskCache`), however many tiles there are. 迷雾 off draws no fog at all (recording
-/// goes on); 以前走亮的地方 off, still loading, read failed or another account: today's fog exactly as before.
+/// goes on); 已点亮的区域 off, still loading, read failed or another account: today's fog exactly as before.
 struct L03FogMemoryOverlay: View {
     let today: FogPresentation?
     let proxy: MapProxy

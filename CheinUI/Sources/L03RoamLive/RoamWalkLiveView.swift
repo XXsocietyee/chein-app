@@ -274,7 +274,7 @@ struct L03WalkLivePage: View {
                 }
                 .buttonStyle(L03PressStyle())
             }
-            if L03WalkWire.map != nil { L03FogLayersButton() } // ui-1 fog-memory: 地图显示 (L03FogMemory.swift)
+            if L03WalkWire.map != nil { L03FogLayersButton() } // ui-1 fog-memory: 地图图层 (L03FogMemory.swift)
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -472,7 +472,7 @@ struct L03WalkLivePage: View {
     // MARK: places sheet
 
     /// 附近据点: the approved prototype has no sheet of its own for this list, so it takes the walk's card rows
-    /// (`L03CardGroup` / `L03CardRow`, as 地图显示): one card, a hairline between places. Empty and failed are one
+    /// (`L03CardGroup` / `L03CardRow`): one card, a hairline between places. Empty and failed are one
     /// grey line in that card; the list follows `snap` (the walk model's refresh), as before.
     private var placesSheet: some View {
         L03SheetNav {
