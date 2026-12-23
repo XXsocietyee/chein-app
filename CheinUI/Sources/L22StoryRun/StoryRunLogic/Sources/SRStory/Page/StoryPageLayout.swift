@@ -13,8 +13,10 @@ public struct StoryPageLayout: Equatable, Sendable {
     /// 系统正文字号 ÷ 17。最大的辅助字号约 3.12。
     public var type: Double
 
-    /// 纸本的红印占着顶栏下面那一条。
+    /// 纸本的红印在罗盘右边，比距离那行字低一点。
     public var sealed: Bool
+    /// 顶栏第二排（罗盘和它下面的字）有多高。
+    public var hud: Double
     /// 底下的控件从屏幕底往上占多高；没有就是 0。
     public var dock: Double
     /// 「边走边听」：离底 26，高 48。宠物站着时，它的头顶大约在 150。
@@ -24,8 +26,8 @@ public struct StoryPageLayout: Equatable, Sendable {
     /// 字碰到控件以前收住：离开 3，再用 34 淡完（stage.css）。
     public static let clear = 3.0, melt = 34.0
 
-    public init(width: Double, height: Double, safeTop: Double, safeBottom: Double, type: Double = 1, sealed: Bool = false, dock: Double = 0) {
-        self.sealed = sealed; self.dock = dock
+    public init(width: Double, height: Double, safeTop: Double, safeBottom: Double, type: Double = 1, sealed: Bool = false, dock: Double = 0, hud: Double = StoryHudLayout(scale: 1).height(hasLabel: true)) {
+        self.sealed = sealed; self.dock = dock; self.hud = hud
         self.width = width; self.height = height; self.safeTop = safeTop; self.safeBottom = safeBottom
         self.type = type.isFinite && type > 0 ? type : 1
     }
@@ -45,8 +47,10 @@ public struct StoryPageLayout: Equatable, Sendable {
     public func endSpace(after: Double) -> Double { max(0, max(dock + 44, fadeBottom) - after) }
 
     /// 顶栏占到哪里；上下的字在这几条线之间淡掉。
-    public var barBottom: Double { safeTop + 52 }
-    public var fadeStart: Double { barBottom + (sealed ? 26 : 0) + Self.clear }
+    public var barBottom: Double { hudTop + max(hud, sealed ? StoryHudLayout.sealBottom : 0) }
+    /// 第二排的上沿：返回钮离安全区 6，再往下 47。
+    public var hudTop: Double { safeTop + 6 + StoryHudLayout.below }
+    public var fadeStart: Double { barBottom + Self.clear }
     public var fadeTop: Double { fadeStart + Self.melt }
     /// 底下从 `fadeEnd` 开始有字，到 `fadeBottom` 完全看清；没有控件时一直淡到屏幕底。
     public var fadeEnd: Double { dock > 0 ? dock + Self.clear : 0 }

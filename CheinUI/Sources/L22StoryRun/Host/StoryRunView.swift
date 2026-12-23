@@ -147,13 +147,33 @@ public struct StoryRunView: View {
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
                     stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage)) }, scope: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run), reach: reach, busy: store.busy != nil || isWorking,
                     stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, barSkin: barSkin,
-                    isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice))
+                    isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice,
+                    stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: nextStop(all), meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
+                    bag: bagCount, onBag: { actions.bag?() }, petFace: petFace, onPet: visitPet))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen))
             if let buddy { StoryHostPetFace(stage: buddy.stage, isOpen: $isWithPet) }
         }
+    }
+
+    /// 该去的那一站。服务器说了到第几站，就不往回找。
+    private func nextStop(_ all: [StoryChapter]) -> Int? {
+        let from = run?.road.now ?? 0
+        return all.flatMap(\.stops).first { !$0.isDone && $0.id >= from }?.id
+    }
+    private var bagCount: Int? { actions.bag == nil ? nil : page.tools.flatMap { StoryHudBag.count($0) } }
+    /// 右下角那只不出来的站，头像也不画。
+    private var petFace: Pet? {
+        guard buddy != nil, let run, !run.road.over, !run.place.quiet.contains(run.road.now) else { return nil }
+        return pet
+    }
+    /// 收在边上的先叫出来，再进宠物那一面。
+    private func visitPet() {
+        guard let stage = buddy?.stage else { return }
+        if stage.corner.isTucked { stage.send(.unstow) }
+        stage.send(.open)
     }
 
     /// 开局那只定下来以后才有它；没开掷骰的主题没有。

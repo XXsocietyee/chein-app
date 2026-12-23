@@ -1,5 +1,6 @@
 import CheinDesign
 import SRCore
+import SRSkins
 import SRStory
 import SwiftUI
 
@@ -17,23 +18,24 @@ public struct StoryLeaveCopy: Sendable {
         stay: CheinCopy(zh: "取消", en: "Cancel"))
 }
 
-/// 故事页的顶栏：左边返回，中间标题（点开是游玩菜单），右边三个数。没有掷骰时右边什么都没有。
+/// 故事页的顶栏：上面一行返回和标题，下面一排罗盘、进度、背包、宠物、「…」。菜单由「…」打开。
+/// 生命、体力、幸运不在这里：网页的故事页平时不画，变的那一刻由主机那层 `SRFeelOverlay` 画一排再收走。
 /// 页面用 `.safeAreaInset(edge: .top, spacing: 0) { StoryBarView(…) }` 放它：它在安全区里面，不进灵动岛。
 public struct StoryBarView: View {
-    private let title: String, snapshot: StoryRunSnapshot, dragging: Bool, copy: StoryLeaveCopy, onBack: (() -> Void)?, asked: Bool, bare: Bool
+    private let title: String, snapshot: StoryRunSnapshot, dragging: Bool, copy: StoryLeaveCopy, onBack: (() -> Void)?, asked: Bool, bare: Bool, hud: StoryHud
     private let onEvent: (StoryEvent) -> Void
 
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @ScaledMetric(relativeTo: .subheadline) private var scale: CGFloat = 1
-    @Environment(\.storyBagLanded) private var landed
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var asking = false
     @State private var left = false
 
-    /// `asked`：题开着。标题和菜单入口收掉，那一行让给题的「提示」。`bare`：返回钮不要底。
-    public init(title: String, snapshot: StoryRunSnapshot, dragging: Bool, leave: StoryLeaveCopy = .standard, onBack: (() -> Void)? = nil, asked: Bool = false, bare: Bool = false, onEvent: @escaping (StoryEvent) -> Void) {
-        self.title = title; self.snapshot = snapshot; self.dragging = dragging; self.copy = leave; self.onBack = onBack; self.asked = asked; self.bare = bare; self.onEvent = onEvent
+    /// `asked`：题开着、宠物那一面开着、整屏盖着。标题和下面一排收掉，也不接手指，只剩返回。`bare`：返回钮不要底。
+    /// `hud`：下面一排画什么；不给就只有「…」。
+    public init(title: String, snapshot: StoryRunSnapshot, dragging: Bool, leave: StoryLeaveCopy = .standard, onBack: (() -> Void)? = nil, asked: Bool = false, bare: Bool = false, hud: StoryHud = StoryHud(), onEvent: @escaping (StoryEvent) -> Void) {
+        self.title = title; self.snapshot = snapshot; self.dragging = dragging; self.copy = leave; self.onBack = onBack; self.asked = asked; self.bare = bare; self.hud = hud; self.onEvent = onEvent
     }
 
     /// 震动表（SRCore 的 FeelCue）里的名字。
@@ -42,21 +44,20 @@ public struct StoryBarView: View {
     private var layout: StoryBarLayout { StoryBarLayout(scale: scale) }
 
     public var body: some View {
-        HStack(spacing: StoryBarLayout.gap) {
-            back
-            if asked {
-                Spacer(minLength: 0)
-            } else {
-                menu.frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+        VStack(alignment: .leading, spacing: StoryHudLayout.below - StoryBarLayout.hit + 1) {
+            HStack(spacing: 0) {
+                back
+                name.modifier(StoryBarAway(isAway: asked))
             }
-            if let vitals = snapshot.vitals {
-                StoryVitalsView(vitals: vitals, layout: layout).layoutPriority(1)
-            }
+            // 看得见的返回钮是 42，点得到的是 44，两边各多 1
+            .padding(.leading, StoryBackFace.left - 1)
+            .padding(.trailing, StoryBarLayout.side)
+            StoryHudRow(hud: hud, layout: StoryHudLayout(scale: scale), onEvent: onEvent)
+                .modifier(StoryBarAway(isAway: asked))
         }
-        .padding(.horizontal, StoryBarLayout.side)
-        .padding(.top, StoryBarLayout.above)
-        .padding(.bottom, StoryBarLayout.below)
-        .animation(still ? nil : .easeOut(duration: 0.25), value: asked)
+        .padding(.top, StoryBackFace.top - 1)
+        .background(alignment: .top) { if let shade = StoryBarShade(skin) { shade } }
+        .animation(still ? nil : .easeOut(duration: 0.22), value: asked)
         .alert(copy.title.text(lang), isPresented: $asking) {
             Button(copy.leave.text(lang), role: .destructive) { go() }
             Button(copy.stay.text(lang), role: .cancel) {}
@@ -81,46 +82,22 @@ public struct StoryBarView: View {
         .accessibilityIdentifier("nav.back")
     }
 
-    /// 标题就是菜单的入口。太窄时只留图标，入口不会没有。
-    private var menu: some View {
-        ViewThatFits(in: .horizontal) {
-            if !title.isEmpty {
-                menuButton(plain: true) {
-                    HStack(spacing: 4) {
-                        Text(title).font(.system(size: layout.titleSize, weight: .bold)).lineLimit(1).truncationMode(.tail)
-                        Image(systemName: "chevron.down").font(.system(size: layout.titleSize * 0.7, weight: .bold)).foregroundStyle(skin.inkSoft)
-                    }
-                }
-                .frame(minWidth: StoryBarLayout.titleLeast, idealWidth: StoryBarLayout.titleLeast, maxWidth: .infinity, alignment: .leading)
-            }
-            menuButton { Image(systemName: "ellipsis").font(.system(size: layout.fontSize, weight: .bold)) }
-        }
+    /// 「主题 · 章名」，只是一行字。
+    private var name: some View {
+        Text(title)
+            .font(.system(size: layout.titleSize, weight: .bold))
+            .foregroundStyle(skin.ink)
+            .modifier(StoryBarTitleShadow(isOn: StoryBarShade.shows(skin)))
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .padding(.leading, StoryBarLayout.titleGap)
+            .frame(maxWidth: .infinity, minHeight: StoryBarLayout.hit, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHidden(title.isEmpty)
+            #if os(iOS)
+            .accessibilityShowsLargeContentViewer()
+            #endif
     }
-
-    /// `plain`：网页的标题就是一行字，后面不垫东西。
-    private func menuButton<Label: View>(plain: Bool = false, @ViewBuilder _ label: () -> Label) -> some View {
-        let face = label()
-        return Button {
-            onEvent(.feel(Self.tap))
-            onEvent(.openMenu)
-        } label: {
-            face
-                .foregroundStyle(skin.ink)
-                .frame(minWidth: StoryBarLayout.hit, minHeight: StoryBarLayout.hit)
-                .background { if !plain { Color.clear.modifier(StoryBarGlass(shape: Capsule(), touch: true)) } }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(StoryBarPress())
-        .accessibilityLabel(Text(title.isEmpty ? menuName : title + (lang == .en ? ", " : "，") + menuName))
-        #if os(iOS)
-        .accessibilityShowsLargeContentViewer { SwiftUI.Label(title.isEmpty ? menuName : title, systemImage: "ellipsis") }
-        #endif
-        .accessibilityIdentifier("story.bar.menu")
-        .background { GeometryReader { Color.clear.preference(key: StoryBagSpotKey.self, value: $0.frame(in: .global)) } }
-        .storyBagBump(landed)
-    }
-
-    private var menuName: String { CheinCopy(zh: "菜单", en: "Menu").text(lang) }
 
     private func tryLeave() {
         guard !asking, !left else { return }
@@ -141,6 +118,37 @@ public struct StoryBarView: View {
         guard !left else { return }
         left = true
         onEvent(.leave)
+    }
+}
+
+/// 收起来：看不见、点不到、旁白也不念。
+private struct StoryBarAway: ViewModifier {
+    let isAway: Bool
+    func body(content: Content) -> some View {
+        content.opacity(isAway ? 0 : 1).allowsHitTesting(!isAway).accessibilityHidden(isAway)
+    }
+}
+
+/// 末世的天亮，网页在顶上压一条：屏幕顶到返回钮下面 15，深色 .55 淡到没有。白的那种配色不压。
+private struct StoryBarShade: View {
+    init?(_ skin: StorySkin) { guard Self.shows(skin) else { return nil } }
+    static func shows(_ skin: StorySkin) -> Bool { skin.look == .survival && skin.pal != .white }
+    var body: some View {
+        LinearGradient(colors: [Color(RGBA(0x080E18, 0.55)), Color(RGBA(0x080E18, 0))], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea(edges: .top)
+            .frame(height: StoryBackFace.top + StoryBackFace.size + 15)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct StoryBarTitleShadow: ViewModifier {
+    let isOn: Bool
+    func body(content: Content) -> some View {
+        content
+            .shadow(color: Color(RGBA(0x060C16, isOn ? 0.85 : 0)), radius: 1, y: 1)
+            .shadow(color: Color(RGBA(0x060C16, isOn ? 0.75 : 0)), radius: 5)
+            .shadow(color: Color(RGBA(0x060C16, isOn ? 0.5 : 0)), radius: 12)
     }
 }
 
@@ -186,7 +194,7 @@ struct StoryBarGlass<S: InsettableShape>: ViewModifier {
     }
 }
 
-private struct StoryBarPress: ButtonStyle {
+struct StoryBarPress: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var still
 
     func makeBody(configuration: Configuration) -> some View {
@@ -199,41 +207,28 @@ private struct StoryBarPress: ButtonStyle {
 
 #if DEBUG
 private struct StoryBarSample: View {
-    @State var run: StoryRunSnapshot
+    var asked = false
     @GestureState private var held = false
     @StateObject private var edge = StoryEdgeGuard()
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
-                Button("生命 −1") { run.vitals?.hp = max(0, (run.vitals?.hp ?? 0) - 1) }
-                Button("生命 +2") { run.vitals?.hp = min(5, (run.vitals?.hp ?? 0) + 2) }
-                Button("体力 −1") { run.vitals?.sta = max(0, (run.vitals?.sta ?? 0) - 1) }
-                Button("幸运 +1") { run.vitals?.luck = min(5, (run.vitals?.luck ?? 0) + 1) }
-                Button("幸运烧光") { run.vitals?.luck = 0 }
-                Circle().fill(held ? .orange : .gray).frame(width: 72, height: 72)
-                    .gesture(DragGesture(minimumDistance: 0).updating($held) { _, now, _ in now = true })
-                    .storyHoldsEdge(held)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 80)
+            Circle().fill(held ? .orange : .gray).frame(width: 72, height: 72)
+                .gesture(DragGesture(minimumDistance: 0).updating($held) { _, now, _ in now = true })
+                .storyHoldsEdge(held)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 80)
         }
         .background(Color.black)
         .safeAreaInset(edge: .top, spacing: 0) {
-            StoryBarView(title: "最后一件失物", snapshot: run, dragging: edge.isLocked) { print($0) }
+            StoryBarView(title: "最后一件失物 · 失物柜台", snapshot: StoryRunSnapshot(vitals: RunStats(hp: 3, sta: 8, luck: 2)), dragging: edge.isLocked, asked: asked) { print($0) }
         }
         .environment(\.storyEdgeGuard, edge)
         .onDisappear { edge.releaseAll() }
     }
 }
 
-private let storyBarRoll = DieResult(shown: 15, need: 11, ok: true, lucky: false)
-
-#Preview("进行中") { StoryBarSample(run: StoryRunSnapshot(vitals: RunStats(hp: 3, sta: 8, luck: 2), start: storyBarRoll)) }
-#Preview("只剩一颗心") { StoryBarSample(run: StoryRunSnapshot(vitals: RunStats(hp: 1, sta: 2, luck: 0), start: storyBarRoll)) }
-#Preview("幸运满 5，最大字号") {
-    StoryBarSample(run: StoryRunSnapshot(vitals: RunStats(hp: 5, sta: 10, luck: 5), start: storyBarRoll))
-        .environment(\.dynamicTypeSize, .accessibility5)
-}
-#Preview("没有掷骰") { StoryBarSample(run: StoryRunSnapshot(vitals: nil)) }
+#Preview("只有菜单") { StoryBarSample() }
+#Preview("题开着") { StoryBarSample(asked: true) }
+#Preview("最大字号") { StoryBarSample().environment(\.dynamicTypeSize, .accessibility5) }
 #endif

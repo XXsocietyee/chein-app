@@ -151,35 +151,17 @@ final class BarVitalsTests: XCTestCase {
 }
 
 final class BarLayoutTests: XCTestCase {
-    /// 1.0 是默认字号；3.1 相当于辅助功能最大一档，栏里封顶在 1.4。
-    func testNothingOverlapsAtAnyWidthOrTextSize() {
-        for width in 375...440 {
-            for scale in [0.8, 1, 1.2, 1.4, 2.0, 3.1] {
-                for vitals in [v(5, 10, 5), v(0, 0, 0), v(3, 8, 2)] {
-                    let plan = StoryBarLayout(scale: scale).plan(width: Double(width), vitals: vitals), numbers = plan.vitals!
-                    XCTAssertGreaterThanOrEqual(plan.menu.x, plan.back.end + StoryBarLayout.gap)
-                    XCTAssertLessThanOrEqual(plan.menu.end + StoryBarLayout.gap, numbers.x + 0.001, "\(width) \(scale)")
-                    XCTAssertEqual(numbers.end, Double(width) - StoryBarLayout.side, accuracy: 0.001, "贴右边")
-                    XCTAssertTrue(plan.showsTitle)
-                    for span in [plan.back, plan.menu] { XCTAssertGreaterThanOrEqual(span.width, 44) }
-                    XCTAssertGreaterThanOrEqual(plan.height, 44)
-                }
-            }
+    /// 网页：返回 16 到 58，标题从 64 起。返回点得到的那一格两边各多 1。
+    func testFirstRow() {
+        let plan = StoryBarLayout(scale: 1).plan(width: 390)
+        XCTAssertEqual(plan.back.x + 1, 16); XCTAssertEqual(plan.back.end - 1, 58)
+        XCTAssertEqual(plan.title.x, 64); XCTAssertEqual(plan.title.end, 374)
+        for width in [320.0, 375, 402, 440] {
+            let plan = StoryBarLayout(scale: 3.1).plan(width: width)
+            XCTAssertGreaterThanOrEqual(plan.title.x, plan.back.end); XCTAssertEqual(plan.title.end, width - 16)
+            XCTAssertGreaterThanOrEqual(plan.back.width, 44)
         }
-    }
-
-    func testNoDiceLeavesNoHole() {
-        let plan = StoryBarLayout(scale: 1).plan(width: 393, vitals: nil)
-        XCTAssertNil(plan.vitals)
-        XCTAssertEqual(plan.menu.end, 393 - StoryBarLayout.side)
-    }
-
-    /// 比最窄的手机还窄（分屏）时标题让开，菜单入口还在。
-    func testNarrowKeepsTheMenu() {
-        let plan = StoryBarLayout(scale: 1.4).plan(width: 320, vitals: v(5, 10, 5))
-        XCTAssertFalse(plan.showsTitle)
-        XCTAssertEqual(plan.menu.width, 44)
-        XCTAssertLessThanOrEqual(plan.menu.end, plan.vitals!.x)
+        XCTAssertEqual(StoryBarLayout(scale: 3.1).titleSize, 14.5 * 1.4, accuracy: 1e-9)
     }
 }
 
