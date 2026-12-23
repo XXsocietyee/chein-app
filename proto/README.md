@@ -7,6 +7,7 @@ Covered: pages, channels and messaging, ticketing, design themes, templates, the
 city orienteering, and animations.
 
 Open `index.html` (serve the folder with `python3 -m http.server`). Run `python3 build_manifest.py` after adding page files.
+`python3 build_account_link.py [out.html]` writes the phone-linking journey as one self-contained file (review panel: 手机号绑定 / Phone linking). Do not commit the result.
 
 ## Non-negotiables
 1. **Layout = the mini-program.** For each page, read `chengyinhub-xcx/<route>.wxml/.wxss/.js` on XXsocietyee/chengyin
