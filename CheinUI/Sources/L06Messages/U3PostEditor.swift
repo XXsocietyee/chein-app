@@ -87,6 +87,13 @@ struct U3PostEditorLayout: Equatable, Sendable {
         "\(min(max(0, count), limit))/\(limit)"
     }
 
+    /// One failed line: 发布失败：<the lane's reason>, or 发布失败：网络开小差了 when it gave none.
+    static func failedText(reason: String?) -> CheinCopy {
+        let reason = L06PostComposeRules.trimmed(reason)
+        guard !reason.isEmpty else { return CheinCopy(zh: "发布失败：网络开小差了", en: "Couldn't post: the network dropped") }
+        return CheinCopy(zh: "发布失败：\(reason)", en: "Couldn't post: \(reason)")
+    }
+
     /// The bar title (新建帖文 / 编辑帖文).
     static func title(editing: Bool) -> CheinCopy {
         editing ? CheinCopy(zh: "编辑帖文", en: "Edit post") : CheinCopy(zh: "新建帖文", en: "New post")
@@ -144,6 +151,25 @@ enum U3PostExtraKind: String, CaseIterable, Identifiable, Sendable {
         case .club: return "person.2"
         }
     }
+}
+
+/// Whether the account's stored draft is the text in this editor. Only then may 不保存 or a published post remove it;
+/// otherwise the stored draft is another text (kept after a swap in 草稿箱) and stays.
+struct U3PostDraftLink: Equatable, Sendable {
+    private(set) var storedIsEditor = false
+
+    /// `restoreDraft()`: the stored draft came into the editor; the file stays.
+    mutating func restored() { storedIsEditor = true }
+    /// 草稿箱 pick. `swapped`: the editor's text went into the store and the stored draft came out, so the store now
+    /// holds the other text. Into an empty editor nothing is swapped and the file stays.
+    mutating func picked(swapped: Bool) { storedIsEditor = !swapped }
+    /// 保存草稿 wrote the editor's text.
+    mutating func kept() { storedIsEditor = true }
+    /// 再发一条, another account, or the draft removed in 草稿箱.
+    mutating func detached() { storedIsEditor = false }
+
+    /// 不保存 and a published post clear the stored draft only when it is this editor's text.
+    var clearsOnLeave: Bool { storedIsEditor }
 }
 
 /// The editor's sheets (post.js `sheets`).
@@ -244,6 +270,8 @@ struct U3PostEditorFace: View {
 
 /// threads.js `.banner.err`: 发布失败：网络开小差了 with 重试 on the right.
 struct U3PostFailedLine: View {
+    /// The lane's reason (e.g. which picture failed); nil = the network line of the HTML.
+    var reason: String?
     let retry: () -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -253,7 +281,7 @@ struct U3PostFailedLine: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.destructive)
                 .accessibilityHidden(true)
-            Text(CheinCopy(zh: "发布失败：网络开小差了", en: "Couldn't post: the network dropped").text(lang))
+            Text(U3PostEditorLayout.failedText(reason: reason).text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -360,7 +388,9 @@ struct U3PostIconRow: View {
     let canAddPhoto: Bool
     let showsMore: Bool
     let addPhoto: () -> Void
-    let more: () -> Void
+    /// 添加地点 opens at its button (also when ⋯ or the place chip asks for it).
+    @Binding var placeShown: Bool
+    let placeActions: [CheinPopupAction]
 
     var body: some View {
         HStack(spacing: 0) {
@@ -369,8 +399,9 @@ struct U3PostIconRow: View {
                 .opacity(canAddPhoto ? 1 : 0.35)
                 .accessibilityIdentifier("post-compose.photos")
             if showsMore {
-                tool("ellipsis", CheinCopy(zh: "更多", en: "More"), action: more)
+                tool("ellipsis", CheinCopy(zh: "更多", en: "More")) { placeShown = true }
                     .accessibilityIdentifier("post-compose.tools-more")
+                    .cheinActions(CheinCopy(zh: "添加地点", en: "Add a place").text(lang), isPresented: $placeShown, actions: placeActions)
             }
         }
         // The first icon lines up with the text above it (threads.js margin-left: -6px on a 34 pt button).
@@ -402,22 +433,31 @@ struct U3PostFoot: View {
     let count: Int
     let canPublish: Bool
     let busy: Bool
-    let options: () -> Void
+    /// 谁可以看 opens at the group 帖子选项 + who-can-see pill.
+    @Binding var audienceShown: Bool
+    let audienceActions: [CheinPopupAction]
     let publish: () -> Void
     @Environment(\.cheinLang) private var lang
     @State var taps = 0
 
+    private func options() { audienceShown = true }
+
+    private var anchoredLeading: some View {
+        HStack(spacing: 10) { leading }
+            .cheinActions(CheinCopy(zh: "谁可以看", en: "Who can see").text(lang), isPresented: $audienceShown, actions: audienceActions)
+    }
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
-                leading
+                anchoredLeading
                 Spacer(minLength: 0)
                 counter
                 publishButton
             }
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 if layout.options || layout.audience {
-                    HStack(spacing: 10) { leading }
+                    anchoredLeading
                 }
                 HStack(spacing: 10) {
                     counter

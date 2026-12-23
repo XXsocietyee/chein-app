@@ -102,3 +102,53 @@ import Testing
     let draft = try #require(L06PostComposeDraftStore.load(account: 3, root: root))
     #expect(draft.savedAt != nil)
 }
+
+// MARK: Review 12-23: the stored draft is removed only when it is the editor's own text
+
+@Test func restoreThenPublishClearsTheDraft() {
+    var link = U3PostDraftLink()
+    link.restored()
+    #expect(link.clearsOnLeave)
+}
+
+@Test func swapThenPublishKeepsTheOtherText() {
+    var link = U3PostDraftLink()
+    link.restored()
+    link.picked(swapped: true)
+    #expect(!link.clearsOnLeave)
+}
+
+@Test func swapThenDontSaveKeepsTheOtherText() {
+    var link = U3PostDraftLink()
+    link.picked(swapped: true)
+    #expect(!link.clearsOnLeave)
+}
+
+@Test func pickIntoAnEmptyEditorKeepsTheFileUntilTheEditorLeaves() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("drafts-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(L06PostComposeDraftStore.save(text: "夜跑", images: [], account: 5, root: root))
+    var link = U3PostDraftLink()
+    // Picking into an empty editor writes nothing and removes nothing.
+    link.picked(swapped: false)
+    #expect(L06PostComposeDraftStore.load(account: 5, root: root)?.text == "夜跑")
+    // The stored draft is now the editor's text, so 不保存 or a published post may remove it.
+    #expect(link.clearsOnLeave)
+}
+
+@Test func savingAndStartingAgainMoveTheLink() {
+    var link = U3PostDraftLink()
+    #expect(!link.clearsOnLeave)
+    link.kept()
+    #expect(link.clearsOnLeave)
+    link.detached()
+    #expect(!link.clearsOnLeave)
+}
+
+@Test func theFailedLineSaysOneReason() {
+    #expect(U3PostEditorLayout.failedText(reason: nil).zh == "发布失败：网络开小差了")
+    #expect(U3PostEditorLayout.failedText(reason: "  ").zh == "发布失败：网络开小差了")
+    #expect(U3PostEditorLayout.failedText(reason: "第 2 张图片上传失败").zh == "发布失败：第 2 张图片上传失败")
+    #expect(U3PostEditorLayout.failedText(reason: "Photo 2 didn't upload").en == "Couldn't post: Photo 2 didn't upload")
+}
