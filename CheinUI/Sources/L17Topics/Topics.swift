@@ -875,20 +875,19 @@ struct L17TopicDetail: View {
             if hasPublisher || topic.rating > 0 {
             HStack(spacing: 16) {
                 if hasPublisher {
+                if liveMode {
+                    // A live publisher is a club or 城瘾官方, read by name only: friend-profile needs a member id, so
+                    // it would only say 没有找到这位玩家. The name stays, without a way in.
+                    publisherLabel
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(L17Copy("发布者 \(topic.author.zh)", "Published by \(topic.author.en)").text(lang)))
+                } else {
                 Button(action: { session.go(CheinLink.to("friend-profile"), params: ["name": topic.author.zh]) }) {
-                    HStack(spacing: 8) {
-                        L17Mark(symbol: "person.fill", picture: L17Pic.avatar)
-                            .frame(width: 24, height: 24)
-                            .clipShape(Circle())
-                        Text(topic.author.text(lang))
-                            .font(.chein(.subhead, weight: .medium))
-                            .foregroundStyle(CheinPaper.ink)
-                    }
-                    .frame(minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
+                    publisherLabel
                 }
                 .buttonStyle(L17PressStyle())
                 .accessibilityLabel(Text(L17Copy("发布者 \(topic.author.zh)", "Published by \(topic.author.en)").text(lang)))
+                }
                 }
                 if topic.rating > 0 {
                     HStack(spacing: 6) {
@@ -912,6 +911,21 @@ struct L17TopicDetail: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// `.r2a-by`: 24 pt avatar and the publisher's name. The read sends no publisher picture, so a live topic shows
+    /// the person glyph instead of the sample face.
+    private var publisherLabel: some View {
+        HStack(spacing: 8) {
+            L17Mark(symbol: "person.fill", picture: liveMode ? nil : L17Pic.avatar)
+                .frame(width: 24, height: 24)
+                .clipShape(Circle())
+            Text(topic.author.text(lang))
+                .font(.chein(.subhead, weight: .medium))
+                .foregroundStyle(CheinPaper.ink)
+        }
+        .frame(minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
     }
 
     /// The publisher name (avatar + name) shows only with a name; the rating only with a score.
