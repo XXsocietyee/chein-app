@@ -467,3 +467,22 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     // The page sends the photo back as it is.
     #expect(L18TopicWire.stops(form.chapters[0]).map { $0.photoURL } == ["https://media.example/stop.jpg", nil])
 }
+
+@Test func anOpenedStopShowsItsTemplateTitleAndAVisitMethod() {
+    var draft = topicSendDraft()
+    draft.chapters[0].stops = [
+        L18TopicStop(name: "钟楼", address: "一号路", about: "", minutes: 45, id: "s1000", templateID: 77),
+        L18TopicStop(name: "鼓楼", address: "二号路", about: "", minutes: 30, id: "s1001")
+    ]
+    let form = L18TopicForm.seeded(draft)
+    // 到访方式 is an index: GPS, never the minutes.
+    #expect(form.chapters[0].nodes.map { $0.visit } == [0, 0])
+    #expect(form.chapters[0].nodes.map { $0.game } == ["", ""])
+    let rows = [Studio2GameRef(templateID: 77, title: "细节观察")]
+    let filled = L18TopicForm.templateTitles(form.chapters, rows: rows)
+    #expect(filled[0].nodes.map { $0.game } == ["细节观察", ""])
+    // A title already shown is never replaced.
+    var named = form.chapters
+    named[0].nodes[0].game = "我的玩法"
+    #expect(L18TopicForm.templateTitles(named, rows: rows)[0].nodes[0].game == "我的玩法")
+}

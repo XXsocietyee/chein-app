@@ -1,4 +1,5 @@
 import Foundation
+import CheinRoute
 
 /// publish-topic's form as it is kept in a saved draft: everything the page shows, except the publisher's real name and
 /// ID number (never saved: they are typed again or read from the registration status).
@@ -64,7 +65,7 @@ enum L18TopicForm {
             var stops: [TopicEditorScreen.Stop] = []
             for (stopIndex, stop) in row.stops.enumerated() {
                 stops.append(TopicEditorScreen.Stop(id: stop.id.isEmpty ? "\(id)n\(stopIndex)" : stop.id, name: stop.name, addr: stop.address, game: "",
-                                                    desc: stop.about, visit: stop.minutes, radius: 300, photos: 0,
+                                                    desc: stop.about, visit: 0, radius: 300, photos: 0,
                                                     latitude: stop.latitude, longitude: stop.longitude, countryCode: stop.countryCode,
                                                     templateID: stop.templateID, templateMinutes: stop.templateID == nil ? nil : stop.minutes,
                                                     photoURL: stop.photoURL))
@@ -139,6 +140,20 @@ enum L18TopicForm {
     /// A restored cloud draft: its rows get the stored keys back. A row that already has a stored key keeps it. Any
     /// other row takes the key at its own place only when that stored row is not taken and holds the same content
     /// (chapter: title; stop: name and address; ticket: name and price). Everything else stays a new row.
+    /// An opened route's stops carry only their template id: the title comes from the template list. Only stops
+    /// without a title are filled, so a title the author sees is never replaced.
+    static func templateTitles(_ chapters: [TopicEditorScreen.Chapter], rows: [Studio2GameRef]) -> [TopicEditorScreen.Chapter] {
+        var titles: [Int: String] = [:]
+        for row in rows where titles[row.templateID] == nil { titles[row.templateID] = row.title }
+        var out = chapters
+        for c in out.indices {
+            for s in out[c].nodes.indices where out[c].nodes[s].game.isEmpty {
+                if let id = out[c].nodes[s].templateID, let title = titles[id], !title.isEmpty { out[c].nodes[s].game = title }
+            }
+        }
+        return out
+    }
+
     static func rekey(_ form: inout TopicEditorScreen.Draft, to stored: L18TopicDraft) {
         let chapterKeys: Set<String> = Set(stored.chapters.map(\.id).filter { !$0.isEmpty })
         var takenChapters: Set<String> = Set(form.chapters.map(\.id)).intersection(chapterKeys)

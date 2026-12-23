@@ -3093,6 +3093,14 @@ struct TopicEditorScreen: View {
 
     /// Each chosen id against the whole list, by id. A pick made while the read ran stays ready.
     private func applyTemplateAnswer(_ answer: CheinLoad<[Studio2GameRef]>) {
+        if case .loaded(let rows) = answer {
+            // Titles of an opened route's templates: filled by the page, not an edit of the author's.
+            let filled = L18TopicForm.templateTitles(form.chapters, rows: rows)
+            if filled != form.chapters {
+                form.chapters = filled
+                baseline.chapters = L18TopicForm.templateTitles(baseline.chapters, rows: rows)
+            }
+        }
         let ids = L18TopicTemplates.chosenIDs(form.chapters)
         for (id, state) in L18TopicTemplates.verify(ids: ids, answer: answer, current: templateChecks) where templateChecks[id] != .ready || state == .missing {
             templateChecks[id] = state
