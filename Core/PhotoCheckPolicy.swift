@@ -1,0 +1,174 @@
+import Foundation
+
+/// QA-412. The server refuses a photo at a checked photo stop until the member has a current separate agreement
+/// `photo_model_processing` / `object_photo` (ConsentGuard.requireCurrentAgreement, called by PhotoCheckIntentService
+/// and PhotoCheckVisionService; refusal code 400 with `data.reason` PHOTO_MODEL_CONSENT_REQUIRED). It is needed
+/// before the photo is submitted for checking (SUBMIT_PHOTO_CHECK), not for the upload itself.
+public enum PhotoCheckPolicy {
+    public static let checkAction = "SUBMIT_PHOTO_CHECK"
+    public static let consentRequiredReason = "PHOTO_MODEL_CONSENT_REQUIRED"
+
+    /// The one rule for the AI photo check (owner decision, QA-412 B): in 1.0 only the China market sends a stop
+    /// photo to a model. The US market and an unknown market never do. If the owner later decides "no AI in 1.0"
+    /// for China too, changing this line is enough: nothing asks, uploads or submits a photo for checking then.
+    public static func allowsModelCheck(market: RegionalMarket?) -> Bool { market == .china }
+    /// The separate agreement is asked exactly where the model check runs.
+    public static func asksForModelAgreement(market: RegionalMarket?) -> Bool { allowsModelCheck(market: market) }
+
+    /// Only a checked stop sends the photo to a model. A record-only stop (mode RECORD) writes SUBMIT_PHOTO_RECORD
+    /// and no model sees it, so it is never asked (QA-412 D).
+    public static func sendsPhotoToModel(action: String, mode: String?) -> Bool {
+        action == checkAction && !isRecordOnly(mode: mode)
+    }
+    public static func isRecordOnly(mode: String?) -> Bool { (mode ?? "").uppercased() == "RECORD" }
+}
+
+/// `api/play/advanced/action` answered PHOTO_MODEL_CONSENT_REQUIRED. The coordinator turns it back into the ordinary
+/// rejection after noting which photo it was for.
+public struct PlayPhotoModelConsentRefusal: Error, Equatable {
+    public let code: Int
+    public let message: String?
+    public init(code: Int, message: String?) { self.code = code; self.message = message }
+}
+
+/// The photo the server refused for a missing agreement, at the stop state it was sent for.
+public struct PlayPhotoModelConsentRefused: Equatable {
+    public let sessionID: Int
+    public let version: Int
+    /// Idempotency key of the refused request (the durable path keeps that exact request for an exact replay).
+    public let key: String
+    public let imageURL: String?
+    /// Once per stop state: a second refusal at the same state never leads to a further automatic resubmit.
+    public var stateKey: String { "\(sessionID):\(version)" }
+    public init(sessionID: Int, version: Int, key: String, imageURL: String?) {
+        self.sessionID = sessionID; self.version = version; self.key = key; self.imageURL = imageURL
+    }
+}
+
+/// Reads and saves the photo agreement for the signed-in account. The app's implementation is
+/// `AccountCompliancePhotoModelConsent` (the existing `AccountComplianceService`); tests inject a fake.
+@MainActor public protocol PhotoModelConsentRecording: AnyObject {
+    /// The account the next read or write is for; nil when signed out.
+    var accountID: Int? { get }
+    /// True only when the server's latest row is AGREE. Throws when it cannot be read.
+    func hasAgreement() async throws -> Bool
+    /// Saves AGREE and returns only after the server confirmed it. An earlier answer that was lost is reconciled,
+    /// never sent as a second agreement.
+    func recordAgreement() async throws
+}
+
+/// Mini-program `requestSeparateConsent('photo', current)` plus `pages/play/index.js` `_ensurePhotoConsent`, without
+/// any view. One instance per app session; it remembers an agreement for one account only.
+@MainActor public final class PhotoModelConsentGate {
+    public struct Ticket: Equatable {
+        let id: UUID
+        public let accountID: Int
+    }
+    public enum Start: Equatable {
+        /// The server already has the agreement for this account (or this session saved it): submit.
+        case proceed
+        /// Show the question; answer it with `finish`.
+        case ask(Ticket)
+        /// No AI photo check in this market: never ask, never submit a photo for checking.
+        case noModelCheck
+        case signedOut
+    }
+    public enum Finish: Equatable {
+        /// AGREE is confirmed by the server and the page is still the same: submit now.
+        case proceed
+        /// 拒绝: nothing is recorded and nothing is sent.
+        case declined
+        /// Account or page changed while asking (or after saving): nothing is submitted.
+        case reconfirm
+        /// The save failed or was not confirmed: nothing is submitted.
+        case failed
+    }
+
+    private let market: () -> RegionalMarket?
+    private let recorder: () -> (any PhotoModelConsentRecording)?
+    private var agreedAccountID: Int?
+    private var openTicket: Ticket?
+    private var retriedStates: Set<String> = []
+
+    public init(market: @escaping () -> RegionalMarket?, recorder: @escaping () -> (any PhotoModelConsentRecording)?) {
+        self.market = market; self.recorder = recorder
+    }
+
+    public var allowsModelCheck: Bool { PhotoCheckPolicy.allowsModelCheck(market: market()) }
+
+    /// Called when the player taps send on a checked photo stop, never when a page opens.
+    public func begin() async -> Start {
+        guard PhotoCheckPolicy.asksForModelAgreement(market: market()) else { return .noModelCheck }
+        guard let recorder = recorder(), let account = recorder.accountID, account > 0 else { return .signedOut }
+        if agreedAccountID == account { return .proceed }
+        // Another account is always asked again.
+        agreedAccountID = nil
+        // A failed read asks rather than skips.
+        let agreed = (try? await recorder.hasAgreement()) == true
+        guard let now = self.recorder(), now.accountID == account else { return .signedOut }
+        if agreed { agreedAccountID = account; return .proceed }
+        let ticket = Ticket(id: UUID(), accountID: account)
+        openTicket = ticket
+        return .ask(ticket)
+    }
+
+    /// The player's answer. `pageStillCurrent` is read before the save and again after it.
+    public func finish(_ ticket: Ticket, answer: SeparateConsentFeature.Answer, pageStillCurrent: () -> Bool) async -> Finish {
+        guard openTicket == ticket else { return .reconfirm }
+        openTicket = nil
+        let recorder = recorder()
+        let owner = recorder?.accountID == ticket.accountID && pageStillCurrent()
+        switch SeparateConsentFeature.decide(accountID: recorder?.accountID, ownerStillCurrent: owner, answer: answer) {
+        case .declined: return .declined
+        case .reconfirm: return .reconfirm
+        case .notCompleted: return .failed
+        case .record:
+            guard let recorder else { return .reconfirm }
+            do { try await recorder.recordAgreement() } catch { return .failed }
+            guard self.recorder()?.accountID == ticket.accountID else { return .reconfirm }
+            agreedAccountID = ticket.accountID
+            return pageStillCurrent() ? .proceed : .reconfirm
+        }
+    }
+
+    /// The question went away without an answer (page closed): nothing is recorded.
+    public func abandon(_ ticket: Ticket) { if openTicket == ticket { openTicket = nil } }
+
+    /// The server still answered PHOTO_MODEL_CONSENT_REQUIRED: what was remembered no longer counts.
+    public func forget() { agreedAccountID = nil }
+
+    /// One automatic resubmit per stop state after a new 单独同意. False for any later refusal at the same state.
+    public func claimResubmit(_ refused: PlayPhotoModelConsentRefused) -> Bool {
+        retriedStates.insert(refused.stateKey).inserted
+    }
+}
+
+/// `PhotoModelConsentRecording` on the existing compliance client: `latest`, `consent` and `reconcileConsent` on
+/// `api/compliance/consents(/latest)`. No second consent client.
+@MainActor public final class AccountCompliancePhotoModelConsent: PhotoModelConsentRecording {
+    private let context: () -> (AccountComplianceService, ComplianceSession)?
+    private static let subject = ComplianceSubject.photoModelProcessing
+    public init(context: @escaping () -> (AccountComplianceService, ComplianceSession)?) { self.context = context }
+
+    public var accountID: Int? {
+        guard let current = context(), current.1.valid else { return nil }
+        return current.1.accountID
+    }
+    public func hasAgreement() async throws -> Bool {
+        guard let current = context() else { throw ComplianceFailure.staleSession }
+        // An unsettled earlier write is settled by the save, not counted as an agreement here.
+        if try current.0.unresolved(Self.subject.operation, session: current.1) != nil { return false }
+        let latest = try await current.0.latest(Self.subject, session: current.1)
+        return latest?.matches(Self.subject, event: .agree) == true
+    }
+    public func recordAgreement() async throws {
+        guard let current = context() else { throw ComplianceFailure.staleSession }
+        let service = current.0, session = current.1
+        if try service.unresolved(Self.subject.operation, session: session) != nil {
+            // A lost answer: read the server first. Only when it shows no AGREE is the same request sent again
+            // (same request id, which the server keeps once).
+            if (try? await service.reconcileConsent(Self.subject, event: .agree, session: session)) != nil { return }
+        }
+        _ = try await service.consent(Self.subject, event: .agree, requestID: UUID().uuidString.lowercased(), session: session)
+    }
+}

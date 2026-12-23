@@ -412,8 +412,11 @@ public enum PlayKitInputContract {
                     try require(keys == ["imageUrl"])
                     guard case .success = PlayPhotoRecordSubmission.validate(mode: "RECORD", imageURL: payload["imageUrl"]?.text, textConfirmed: false, submitPhotoCheck: false) else { throw PlayExperienceError.invalidAction }
                 }
+            } else if action == recordAction {
+                // QA-412 C: a checked stop goes on without a photo only as `textConfirmed` true, never with an image.
+                try require(keys == ["textConfirmed"] && payload["textConfirmed"]?.bool == true)
+                guard case .success(.textConfirmed) = PlayPhotoRecordSubmission.validateCheckedStopWithoutPhoto(mode: segment["mode"].text, imageURL: nil, textConfirmed: true) else { throw PlayExperienceError.invalidAction }
             } else {
-                try require(action != recordAction)
                 try require(keys == ["imageUrl"] && PlayExperienceService.validHTTPS(payload["imageUrl"]?.text ?? ""))
             }
         case .profile:

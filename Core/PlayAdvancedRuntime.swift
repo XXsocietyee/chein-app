@@ -536,6 +536,28 @@ extension PlayExperienceService {
         do { _ = await submit(try review(kind: kind, action: action, detail: detail)) }
         catch { issue = error as? PlayExperienceError ?? .invalidAction }
     }
+    /// QA-412: the server answered PHOTO_MODEL_CONSENT_REQUIRED for this photo. Nil until then; a resubmit clears it.
+    public private(set) var photoModelConsentRefusal: PlayPhotoModelConsentRefused?
+    /// After a new 单独同意 only: the same photo once more. The durable path still holds the refused request, so it is
+    /// settled and replayed exactly (same key); otherwise the same image address is sent as a new review.
+    /// Returns false when nothing was sent.
+    @discardableResult public func resubmitPhotoAfterConsent(_ refused: PlayPhotoModelConsentRefused) async -> Bool {
+        guard photoModelConsentRefusal == refused, let session = owner, currentSession() == session else { return false }
+        photoModelConsentRefusal = nil
+        if let held = pending {
+            guard held.key == refused.key, held.action == PhotoCheckPolicy.checkAction else { return false }
+            if phase == "unknown" { await recover() }
+            guard phase == "retryable", self.pending?.key == refused.key else { return false }
+            await retryExact()
+            return true
+        }
+        // A plain rejection leaves the kit read-only until the state is read again (no write, same version expected).
+        if phase == "rejected" { await refreshAuthoritative() }
+        guard let url = refused.imageURL, phase == "ready", let state, state.sessionID == refused.sessionID,
+              state.version == refused.version else { return false }
+        await submit(kind: "photoCheck", action: PhotoCheckPolicy.checkAction, detail: ["imageUrl": .string(url)])
+        return true
+    }
     /// MP terminal panel retry gate (`advanced-game` `retry()` + page `retry` case).
     public var canRetryTerminal: Bool {
         guard isCurrent, phase == "ready", pending == nil, !modInstallationRecoveryRequired, !modProofRequired,
@@ -962,9 +984,16 @@ extension PlayExperienceService {
         // Step submission itself is separately unsupported until its proof contract is approved.
         phase = "ready"
     }
-    private func failure(_ error: Error, session: PlayExperienceSession, generation: UInt64, preservePending: Bool = false) {
+    private func failure(_ received: Error, session: PlayExperienceSession, generation: UInt64, preservePending: Bool = false) {
+        // QA-412: the photo-agreement refusal is the ordinary rejection; only the note below is extra.
+        let consentRefusal = received as? PlayPhotoModelConsentRefusal
+        let error: Error = consentRefusal.map { PlayExperienceError.rejected($0.code, $0.message) as Error } ?? received
         guard self.generation == generation else { return }
         guard currentSession() == session else { clearAdvancedLeaderboard(); self.state = nil; clearObjectCardReceipt(); phase = "stale"; return }
+        if consentRefusal != nil, let refused = pending, refused.action == PhotoCheckPolicy.checkAction {
+            photoModelConsentRefusal = PlayPhotoModelConsentRefused(sessionID: refused.sessionID, version: refused.version,
+                key: refused.key, imageURL: refused.payload["imageUrl"]?.text)
+        }
         // r17 #8: the server rolled the whole action back (4xx inside its transaction) and retrying cannot pass.
         if let refused = error as? PlayCommandRefusal,
            let shown = PlayBusinessRefusal.state(errorCode: refused.errorCode, message: refused.message, selfPlay: (state?.activityID ?? 0) == 0) {
