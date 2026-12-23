@@ -566,6 +566,8 @@ struct LeadGroupRollView: View {
 // MARK: - Loading
 
 struct LeadGroupSkeleton: View {
+    @Environment(\.cheinLang) private var lang
+
     var body: some View {
         VStack(spacing: 20) {
             RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)
@@ -581,7 +583,7 @@ struct LeadGroupSkeleton: View {
         .padding(.top, CheinSpace.sectionTop)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("…"))
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
         .accessibilityAddTraits(.updatesFrequently)
     }
 }
