@@ -7122,7 +7122,7 @@ final class AppSession: ObservableObject {
         self.merchantContentWriteApproval = merchantContentWriteApproval
         let coopSlot = CoopFlowExecutionSlot()
         self.coopFlowExecutionSlot = coopSlot
-        self.publisherIdentityRegistrationApproval = publisherIdentityRegistrationApproval
+        self.publisherIdentityRegistrationApproval = MPFirstPublishApprovals.publisherIdentity(publisherIdentityRegistrationApproval, composition.deployment)
         self.registrationApproval = registrationApproval; self.registrationStorefront = registrationStorefront
         self.roamLiveDependencies = roamLiveDependencies ?? .dormant
         self.composition = composition
