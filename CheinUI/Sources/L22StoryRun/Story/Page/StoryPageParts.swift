@@ -78,7 +78,7 @@ struct StoryNextRow: View {
     private var isDie: Bool { next == .ending && hasDice }
 
     var body: some View {
-        let look = StoryNextLook(progress: model.progress, isDie: isDie, blocked: hold != nil, reduced: reduced)
+        let look = StoryNextLook(progress: model.progress, isDie: isDie, reduced: reduced)
         Button(action: action) {
             label
                 .frame(maxWidth: .infinity, minHeight: 64, alignment: isDie ? .center : .top)

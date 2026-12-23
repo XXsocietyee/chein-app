@@ -249,11 +249,10 @@ final class PageLayoutTests: XCTestCase {
         XCTAssertEqual(last, 1); XCTAssertEqual(l.progress(nextTop: 850, rest: 850), 1)
     }
     func testNextLook() {
-        XCTAssertEqual(StoryNextLook(progress: 1, isDie: false, blocked: false, reduced: false).opacity, 1)
-        XCTAssertEqual(StoryNextLook(progress: 0, isDie: false, blocked: false, reduced: false).y, 46)
-        XCTAssertEqual(StoryNextLook(progress: 0, isDie: true, blocked: false, reduced: false).turn, -480)
-        XCTAssertLessThan(StoryNextLook(progress: 1, isDie: false, blocked: true, reduced: false).opacity, 0.5)
-        for die in [true, false] { let r = StoryNextLook(progress: 0, isDie: die, blocked: false, reduced: true); XCTAssertEqual([r.x, r.y, r.turn], [0, 0, 0]) }
+        XCTAssertEqual(StoryNextLook(progress: 1, isDie: false, reduced: false).opacity, 1)
+        XCTAssertEqual(StoryNextLook(progress: 0, isDie: false, reduced: false).y, 46)
+        XCTAssertEqual(StoryNextLook(progress: 0, isDie: true, reduced: false).turn, -480)
+        for die in [true, false] { let r = StoryNextLook(progress: 0, isDie: die, reduced: true); XCTAssertEqual([r.x, r.y, r.turn], [0, 0, 0]) }
     }
     func testTitleCarry() {
         XCTAssertEqual(StoryCarry.start(from: 390, to: 256, height: 852, reduced: false), 134)
