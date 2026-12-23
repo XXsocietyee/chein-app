@@ -21,6 +21,25 @@ public enum StoryPhotoGeometry {
         return CGRect(x: (container.width - size.width) / 2, y: max(0, top) + (h - size.height) / 2, width: size.width, height: size.height)
     }
 
+    /// 图和下面那句话合成一块，在屏幕里居中（网页 `.lbx`：上 70、下 40、左右 18、中间 18，图最高 560）。
+    public struct Rest: Equatable, Sendable { public var picture: CGRect, captionTop: CGFloat }
+    public static let gap: CGFloat = 18, tallest: CGFloat = 560
+
+    public static func rest(aspect: CGFloat, caption: CGFloat, in container: CGSize, safeTop: CGFloat, safeBottom: CGFloat) -> Rest {
+        let words = caption > 0 ? caption + gap : 0
+        let top = max(70, safeTop + 11), bottom = max(40, safeBottom + 6)
+        // 手机竖着才有 560 的上限；横过来、平板上放得下多大就多大。
+        let free = container.height - top - bottom - words, spare = container.width < 500 ? max(0, free - tallest) : 0
+        let picture = target(aspect: aspect, in: container, top: top + spare / 2, bottom: bottom + words + spare / 2)
+        return Rest(picture: picture, captionTop: picture.maxY + gap)
+    }
+
+    /// 正文里那张图没裁以前的框：比看得见的高，还跟着页面走了一点。从这里长出来，画面接得上。
+    public static func picture(in frame: CGRect, drift: Double) -> CGRect {
+        let h = frame.height * CGFloat(StoryImageReveal.pictureScale)
+        return CGRect(x: frame.minX, y: frame.midY + frame.height * CGFloat(drift) - h / 2, width: frame.width, height: h)
+    }
+
     public struct Flight: Equatable, Sendable {
         public var scale: CGFloat, dx: CGFloat, dy: CGFloat
         public init(scale: CGFloat, dx: CGFloat, dy: CGFloat) { self.scale = scale; self.dx = dx; self.dy = dy }
