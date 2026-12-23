@@ -39,6 +39,8 @@ struct TemplateEditorScreen: View {
     @State private var catPick: [String] = []
     /// Live: the server's categories.
     @State private var serverCats: [EditorCat] = []
+    /// Live read of the categories: "loading", "loaded", "empty" or "failed".
+    @State private var catsRead: String = "loading"
     @State private var scrollTarget: String?
     @State private var preview = PreviewPlay()
     @State private var toastSeq = 0
@@ -765,6 +767,8 @@ struct TemplateEditorScreen: View {
                         .l18Card()
                     }
                     if draft.modules.contains("reward") { rewardSection.transition(.l18TplInsert) }
+                    // From a story with live data no audio is sent (语音讲解 has no upload here): no tool section.
+                    if !storyLive {
                     sectionHead(CheinCopy(zh: "互动工具", en: "Interactive tools")).id("voice")
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(draft.tools, id: \.self) { key in
@@ -802,6 +806,7 @@ struct TemplateEditorScreen: View {
                         if let message = errors["voice"] { L18ErrorLine(copy: zh(message)) }
                     }
                     .l18Card(bad: errors["voice"] != nil)
+                    }
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                         L18Label(copy: CheinCopy(zh: "所需材料", en: "Materials needed"), style: .footnote, color: CheinColor.textSecondary)
                         EditorLine(text: text(\.materials), placeholder: CheinCopy(zh: "如：手机、笔", en: "e.g. Phone, pen"), label: CheinCopy(zh: "所需材料", en: "Materials needed"))
@@ -872,7 +877,7 @@ struct TemplateEditorScreen: View {
 
     @ViewBuilder
     private var addModuleButton: some View {
-        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) }
+        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) && !(storyLive && $0.key == "voice") }
         if draft.modules.isEmpty {
             VStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: "tray").font(.chein(.title2)).foregroundStyle(CheinColor.textSecondary).frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -1340,8 +1345,14 @@ struct TemplateEditorScreen: View {
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
-                if liveBuild, catChoices.isEmpty {
-                    L18Label(copy: CheinCopy(zh: "类别未加载", en: "Categories not loaded"), style: .footnote, color: CheinColor.textTertiary, align: .center)
+                if liveBuild, catChoices.isEmpty, catsRead == "loading" {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                } else if liveBuild, catChoices.isEmpty, catsRead == "empty" {
+                    L18Label(copy: CheinCopy(zh: "暂无类别", en: "No categories"), style: .footnote, color: CheinColor.textTertiary, align: .center)
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                } else if liveBuild, catChoices.isEmpty {
+                    L18Label(copy: CheinCopy(zh: "加载失败", en: "Couldn’t load"), style: .footnote, color: CheinColor.textTertiary, align: .center)
                         .frame(maxWidth: .infinity)
                     Button { Task { @MainActor in await loadCategories() } } label: {
                         L18Label(copy: L18Copy.retry, style: .footnote, weight: .semibold, color: CheinColor.accent, align: .center)
@@ -1360,15 +1371,23 @@ struct TemplateEditorScreen: View {
     /// Live: `l18Options(.topicCategories)` (`/api/category/list`). Without it 完成 from a story still saves.
     private func loadCategories() async {
         guard let data = CheinData.resolve(L18PublishData.self) else { return }
-        if case .loaded(let rows) = await data.l18Options(.topicCategories) {
+        if serverCats.isEmpty { catsRead = "loading" }
+        let answer: CheinLoad<[L18PublishOption]> = await data.l18Options(.topicCategories)
+        switch answer {
+        case .loaded(let rows):
             let cats = rows.filter { $0.id > 0 }.map { EditorGames.serverCat(id: $0.id, name: $0.name) }
             serverCats = cats
             EditorGames.serverCats = cats
+            catsRead = cats.isEmpty ? "empty" : "loaded"
+        case .empty:
+            catsRead = serverCats.isEmpty ? "empty" : "loaded"
+        case .failed, .loading:
+            catsRead = serverCats.isEmpty ? "failed" : "loaded"
         }
     }
 
     private var addSheet: some View {
-        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) }
+        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) && !(storyLive && $0.key == "voice") }
         return pickerSheet(L18SheetHeader(title: CheinCopy(zh: "添加模块", en: "Add module"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 if left.isEmpty {
