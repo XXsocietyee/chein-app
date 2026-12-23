@@ -273,7 +273,8 @@ struct QuestCertHoldButton: View {
                 .padding(.horizontal, 16)
         }
         .compositingGroup()
-        .frame(maxWidth: .infinity, minHeight: max(height, CheinSpace.hit))
+        // A fixed height: the capsules take every height they are offered, and the bottom inset offers the whole page.
+        .frame(maxWidth: .infinity, minHeight: max(height, CheinSpace.hit), maxHeight: max(height, CheinSpace.hit))
         .contentShape(Capsule(style: .continuous))
         .opacity(disabled ? 0.6 : 1)
         .onAppear { if hold.progress == 0 && !hold.held { hold = QuestCertHold(seed: seed) } }
@@ -345,7 +346,8 @@ struct QuestCertFinish: View {
     private var plainButton: Bool { reduceMotion || voiceOver || switchControl }
 
     var body: some View {
-        L05Screen(title: QuestCertCopy.title, showsLargeTitle: false) {
+        // proto `nav: false`: only the round back button over the ticket, no title in the bar.
+        L05Screen(title: QuestCertCopy.title, showsLargeTitle: false, overImage: true) {
             switch phase {
             case .loading:
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
