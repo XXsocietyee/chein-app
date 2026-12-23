@@ -53,6 +53,7 @@ public extension EnvironmentValues {
 public struct L01FrameShell: View {
     @Environment(\.cheinLoginHost) private var loginHost
     @Environment(\.cheinLanePop) private var lanePop
+    @Environment(\.cheinInPlacePage) private var inPlace
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
@@ -104,29 +105,48 @@ public struct L01FrameShell: View {
             // QA-349 / QA-314: a lane that shows this page in place (`L20Router`) pops one of its own pages and asks the
             // page to draw its own back; the system back of the push around the lane would leave the whole lane, so
             // it is hidden here. One back control, one step.
-            .modifier(L01HidesOuterBack(hidden: hosted && lanePop != nil && !pushed))
+            .modifier(L01HidesOuterBack(hidden: hosted && inPlace?.id == bootPage && !pushed))
     }
 
-    /// The pop of the page around a hosted frame: the hosting lane's pop, the presented page itself (the push or sheet
-    /// that shows this frame page), the lane's local back, then the exit of the frame below (never this frame's own).
+    /// The pop of the page around a hosted frame, in `L01HostedLeave.run`'s order.
     private func installHostedLeave() {
         guard hosted else { return }
         let lanePop = lanePop, localBack = localBack, dismiss = dismiss, isPresented = isPresented
+        let inPlace = inPlace, bootPage = bootPage
         if let outerRootTab {
             session.hostedRootTab = { id in outerRootTab(id, nil, nil) }
         } else {
             session.hostedRootTab = nil
         }
         session.hostedLeave = { [weak session] in
-            if let lanePop {
-                lanePop()
-            } else if isPresented {
-                dismiss()
-            } else if let localBack {
-                localBack()
-            } else if let session {
-                CheinRoute.exitRoute(skipping: session)
+            L01HostedLeave.run(page: bootPage, inPlace: inPlace, isPresented: isPresented, dismiss: { dismiss() },
+                               lanePop: lanePop, localBack: localBack) {
+                if let session { CheinRoute.exitRoute(skipping: session) }
             }
+        }
+    }
+}
+
+/// QA-349: how a hosted frame leaves the page around it, first that applies:
+/// 1. the lane's in-place back (`cheinInPlacePage`), only when it names this frame's own page;
+/// 2. `dismiss` when presented: it always closes exactly the page (push or sheet) that shows this frame;
+/// 3. `cheinLanePop`, 4. `cheinLocalBack`, 5. the exit of the frame below.
+/// `cheinLanePop` is not first: plain pushes inherit it from the hosted lane root around them, and it would close the lane.
+enum L01HostedLeave {
+    @MainActor
+    static func run(page: String, inPlace: CheinInPlacePage?, isPresented: Bool, dismiss: () -> Void,
+                    lanePop: (@MainActor @Sendable () -> Void)?, localBack: (@MainActor @Sendable () -> Void)?,
+                    exitBelow: () -> Void) {
+        if let inPlace, inPlace.id == page {
+            inPlace.back()
+        } else if isPresented {
+            dismiss()
+        } else if let lanePop {
+            lanePop()
+        } else if let localBack {
+            localBack()
+        } else {
+            exitBelow()
         }
     }
 }

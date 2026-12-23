@@ -291,6 +291,41 @@ import CheinRoute
         #expect(!CheinRoute.hasExit)
     }
 
+    /// Counts each way out (the in-place, lane and local backs are `@Sendable`, so no captured `var`).
+    private final class LeaveCounts {
+        var laneBacks = 0, dismissed = 0, lanePops = 0, localBacks = 0, exits = 0
+    }
+
+    @Test func aHostedFrameLeavesInPlaceOnlyForItsOwnPage() {
+        let n = LeaveCounts()
+        func leave(_ inPlace: CheinInPlacePage?, presented: Bool, lanePop: Bool = true, localBack: Bool = true) {
+            L01HostedLeave.run(page: "login", inPlace: inPlace, isPresented: presented, dismiss: { n.dismissed += 1 },
+                               lanePop: lanePop ? { n.lanePops += 1 } : nil,
+                               localBack: localBack ? { n.localBacks += 1 } : nil) { n.exits += 1 }
+        }
+
+        // In place with the same id: the lane's one-step back, once; `dismiss` does not run.
+        leave(CheinInPlacePage(id: "login") { n.laneBacks += 1 }, presented: true)
+        #expect(n.laneBacks == 1)
+        #expect(n.dismissed == 0 && n.lanePops == 0 && n.localBacks == 0 && n.exits == 0)
+
+        // In place with another id (a page a lane inside it pushed later): ignored, `dismiss` closes this page,
+        // not the inherited lane pop.
+        leave(CheinInPlacePage(id: "post-detail") { n.laneBacks += 1 }, presented: true)
+        #expect(n.laneBacks == 1)
+        #expect(n.dismissed == 1)
+        #expect(n.lanePops == 0)
+
+        // Not presented: the inherited lane pop, then the local back, then the exit below.
+        leave(nil, presented: false)
+        #expect(n.lanePops == 1)
+        leave(nil, presented: false, lanePop: false)
+        #expect(n.localBacks == 1)
+        leave(nil, presented: false, lanePop: false, localBack: false)
+        #expect(n.exits == 1)
+        #expect(n.dismissed == 1 && n.laneBacks == 1 && n.lanePops == 1 && n.localBacks == 1)
+    }
+
     @Test func theAppsOwnFrameKeepsItsRootsAfterSignIn() {
         let session = L01Session()
         session.boot(page: "home", state: "normal")

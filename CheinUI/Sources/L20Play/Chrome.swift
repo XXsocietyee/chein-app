@@ -1508,7 +1508,7 @@ struct L20Router: View {
                 .environment(\.cheinLocalBack, codeBack.map { back in { @MainActor @Sendable in back() } })
                 // QA-349: another lane's page shown in place (登录 from a play page) pops one play page, not the whole lane;
                 // the system swipe is off here, so it draws its own back (`cheinPushedPage` false).
-                .environment(\.cheinLanePop, inPlaceBack)
+                .environment(\.cheinInPlacePage, inPlaceBack.map { CheinInPlacePage(id: session.pageID, back: $0) })
                 .environment(\.cheinPushedPage, inPlaceBack == nil ? pushed : false)
         }
     }

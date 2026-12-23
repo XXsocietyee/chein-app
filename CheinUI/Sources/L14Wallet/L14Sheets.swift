@@ -688,10 +688,11 @@ struct L14PageSwitch: View {
         case "withdraw-apply":
             L14WithdrawApply(session: session).id(session.route.token)
         default:
-            // QA-349: another lane's page shown in place (登录 from the wallet) pops one wallet page, not the wallet. With
-            // the wallet's own nav row its back is the only one (`cheinPushedPage` true); under the system bar it stays.
+            // QA-349: in the wallet's own host (nav row, no system bar) another lane's page is swapped in place (登录 from
+            // the wallet): it pops one wallet page, and the row's back is the only one (`cheinPushedPage` true). Under the
+            // system bar (`L14SystemStack`) every wallet page is a real push, so `dismiss` already pops one page there.
             CheinRoutedPage(id: session.route.pageID, state: session.route.state, params: session.route.params).id(session.route.token)
-                .environment(\.cheinLanePop, inPlaceBack)
+                .environment(\.cheinInPlacePage, rowBack ? inPlaceBack.map { CheinInPlacePage(id: session.route.pageID, back: $0) } : nil)
                 .environment(\.cheinPushedPage, rowBack || pushed)
         }
     }
