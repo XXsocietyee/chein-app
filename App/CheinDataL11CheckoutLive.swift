@@ -728,7 +728,7 @@ private struct L11OfficialSignupButton: View {
             }
             .buttonStyle(CheinDockButtonStyle(.primary))
             .disabled(step == .busy || step == .signedUp)
-            .opacity(step == .signedUp ? 0.4 : 1)
+            .opacity(step == .signedUp ? CheinButton.disabledOpacity : 1)
             .cheinHaptic(.medium, trigger: taps)
             .accessibilityIdentifier(identifier(step))
         }

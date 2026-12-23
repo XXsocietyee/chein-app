@@ -47,5 +47,16 @@ class L11LiveCtaWordsTests(unittest.TestCase):
         self.assertIn('case .ready: return words("报名", "Sign up")', app)
 
 
+class L11DisabledButtonTests(unittest.TestCase):
+    def test_disabled_is_kit_38_percent_and_disabled(self):
+        chrome = (ROOT / 'CheinUI/Sources/L11Checkout/Chrome.swift').read_text(encoding='utf-8')
+        dock = chrome.split('struct L11DockButton: View {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('.disabled(!enabled)', dock)
+        self.assertIn('.opacity(enabled ? 1 : CheinButton.disabledOpacity)', dock)
+        app = (ROOT / 'App/CheinDataL11CheckoutLive.swift').read_text(encoding='utf-8')
+        self.assertIn('.opacity(step == .signedUp ? CheinButton.disabledOpacity : 1)', app)
+        self.assertNotIn('? 0.4 : 1)', app)
+
+
 if __name__ == '__main__':
     unittest.main()
