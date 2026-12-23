@@ -26,7 +26,7 @@ public struct StoryRunView: View {
     @State private var isWorking = false
     /// 掷完了，倒下去的那一页正在立起来。
     @State private var isStanding = false
-    @State private var camera = DGCamera(width: 402, height: 874)
+    @State private var screen = CGSize(width: 402, height: 874)
     @State private var sideTries: [String: Int] = [:]
     @State private var pets = PetSheetStore()
     @StateObject private var feel: StoryHostFeel
@@ -66,6 +66,7 @@ public struct StoryRunView: View {
             // 掷骰那一场自己画输赢和加减
             if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink)).ignoresSafeArea() }
         }
+        .background { GeometryReader { g in Color.clear.onAppear { screen = g.size }.onChange(of: g.size) { _, new in screen = new } }.ignoresSafeArea() }
         .environment(\.storySkin, StorySkin(look, palette))
         .task { await reload(); host.loaded(store.snapshot) }
         .onChange(of: phase) { _, now in if now == .active, host.stage != .loading { Task { await reload(); host.changed(run) } } }
@@ -119,7 +120,7 @@ public struct StoryRunView: View {
                     stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered,
                     isTextHidden: isTextHidden || host.cover == .heal, onBack: onBack, onNotice: actions.notice))
                 // 掷骰时这一页往后倒，成了场地
-                .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: camera)
+                .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen))
             if case .roll(let spot) = host.cover { duel(spot).id(spot) }
         }
     }
@@ -133,7 +134,7 @@ public struct StoryRunView: View {
     }
 
     private func duel(_ spot: RollSpot) -> some View {
-        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, feel: feel.haptics, origin: spot == .start ? nil : reach.dieFrame(), isHolding: $isDragging, onCamera: { camera = $0 },
+        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: spot == .start ? nil : reach.dieFrame(), isHolding: $isDragging,
                       onFinish: { isStanding = true }) { isStanding = false; if spot == .start { host.opened(run) } else { host.closed(run) } }
     }
 
@@ -158,26 +159,9 @@ public struct StoryRunView: View {
         return extra
     }
 
-    private func readingGlyphs() -> [QZGlyph] { reach.glyphs(look: look, scale: em / 17, top: 110, bottom: camera.height - 60) }
+    private func readingGlyphs() -> [QZGlyph] { reach.glyphs(look: look, scale: em / 17, top: 110, bottom: screen.height - 60) }
 
-    @ViewBuilder private func question(_ one: Opened, _ isShown: Bool) -> some View {
-        #if DEBUG
-        if StoryHostBlank.kinds.contains(one.ask.question.body.kind) {
-            if isShown {
-                StoryHostBlank(kind: one.ask.question.body.kind, skin: skin) {
-                    let answer = QZSamples.answer(one.ask.question.body)
-                    let request = QZSession.Request(id: UUID().uuidString, questionID: one.ask.question.id, payload: answer)
-                    guard case .verdict(let verdict) = await submit(one, request) else { return }
-                    done(one, QZFinished(questionID: one.ask.question.id, verdict: verdict, answer: answer, firstTry: true, hints: 0, path: []))
-                }
-            }
-        } else { screen(one, isShown) }
-        #else
-        screen(one, isShown)
-        #endif
-    }
-
-    private func screen(_ one: Opened, _ isShown: Bool) -> some View {
+    private func question(_ one: Opened, _ isShown: Bool) -> some View {
         QZQuestionScreen(question: one.ask.question, scope: "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")", look: look, palette: palette, pet: pet,
                          shown: isShown, hearts: run?.stat?.hp, missedBefore: one.ask.missedBefore, passed: one.ask.passed, answer: one.ask.answer,
                          judge: run?.judges["\(one.stop)"].map(QZJudge.init), glyphs: one.glyphs, sentenceEnd: one.end, reducedMotion: reduced, outbox: outbox,

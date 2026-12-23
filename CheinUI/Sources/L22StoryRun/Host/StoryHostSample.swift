@@ -1,30 +1,10 @@
 #if DEBUG && canImport(UIKit)
-import CheinDesign
 import SRCore
 import SRQuestions
 import SRSamples
 import SRSkins
 import SRStory
 import SwiftUI
-
-/// 还没有画面的题：空着，只有一个「继续」，按下去就照服务器的规矩交一份对的。只在调试包里有。
-/// 哪种题的画面合进来，就从 `kinds` 里拿掉；拿空了删这个。
-struct StoryHostBlank: View {
-    static let kinds: Set<QZKind> = [.choice, .sorting, .story]
-    let kind: QZKind, skin: Skin, pass: () async -> Void
-    @State private var isBusy = false
-    var body: some View {
-        VStack(spacing: 24) {
-            Text(kind.rawValue).font(.footnote.monospaced()).foregroundStyle(Color(skin.dim))
-            Button { isBusy = true; Task { await pass(); isBusy = false } } label: {
-                Text("继续").font(.body.weight(.semibold)).foregroundStyle(Color(skin.proceed.ink)).frame(maxWidth: 240, minHeight: 50).background(Color(skin.proceed.fill), in: Capsule())
-            }
-            .buttonStyle(.plain).disabled(isBusy)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-    }
-}
 
 /// 《最后一件失物》八站，配假服务器。正文、题、答案都是样例。
 @MainActor @Observable final class StoryHostSample: StoryRunSource {
