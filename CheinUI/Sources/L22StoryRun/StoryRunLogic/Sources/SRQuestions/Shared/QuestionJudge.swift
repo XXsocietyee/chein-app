@@ -21,9 +21,9 @@ public extension QZPayload {
         }
     }
 
-    /// 匾上从左到右的字，隔断不算。
+    /// 匾上从左到右的字，本来就写好的字和隔断都算，一格一个。服务器也这么数。
     static func text(_ map: [Int: String], _ slots: [QZSlot]) -> String {
-        slots.filter { $0.kind != .separator }.map { map[$0.index] ?? $0.char }.joined()
+        slots.map { map[$0.index] ?? $0.char }.joined()
     }
 }
 
@@ -39,8 +39,7 @@ public struct QZJudge: Codable, Equatable, Sendable {
         guard kind == body.kind else { return nil }
         let ids: [String]
         if case let .spell(slots, _) = body {
-            let cells = slots.filter { $0.kind != .separator }
-            ids = bad.compactMap { if case let .number(n) = $0, cells.indices.contains(Int(n)) { String(cells[Int(n)].index) } else { nil } }
+            ids = bad.compactMap { if let n = $0.whole, slots.indices.contains(n) { String(slots[n].index) } else { nil } }
         } else { ids = bad.compactMap(\.string) }
         switch result {
         case "step": return QZVerdict(.step, seq: seq, confirmed: confirmed(for: body), rounds: rounds)
@@ -70,9 +69,9 @@ public struct QZJudge: Codable, Equatable, Sendable {
             return .order(list.compactMap(\.string))
         case let .spell(slots, _):
             guard let text = o["text"]?.string, !text.isEmpty else { return nil }
-            let cells = slots.filter { $0.kind != .separator }, chars = text.map(String.init)
-            guard cells.count == chars.count else { return nil }
-            return .slots(Dictionary(uniqueKeysWithValues: zip(cells, chars).filter { $0.0.isFillable }.map { ($0.0.index, $0.1) }))
+            let chars = text.map(String.init)
+            guard slots.count == chars.count else { return nil }
+            return .slots(Dictionary(uniqueKeysWithValues: zip(slots, chars).filter { $0.0.isFillable }.map { ($0.0.index, $0.1) }))
         default: return nil
         }
     }
