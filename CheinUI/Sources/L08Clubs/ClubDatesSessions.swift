@@ -74,8 +74,7 @@ struct ClubDatesSession: Equatable {
 enum ClubDatesSessions {
     /// The row as a calendar item, or nil when its start cannot be read. `phone`: the phone's zone (tests pass one).
     static func item(_ row: ClubDatesSession, now: Date, phone: TimeZone = .current) -> ClubDatesItem? {
-        let named = clean(row.timeZone).flatMap(TimeZone.init(identifier:))
-        let zone = named ?? phone
+        let zone = CheinZone.place(row.timeZone, phone: phone)
         guard let start = moment(utc: row.startAt, china: row.startDate) else { return nil }
         let end = moment(utc: row.endAt, china: row.endDate)
         let ended = (end ?? start.addingTimeInterval(2 * 3600)) < now

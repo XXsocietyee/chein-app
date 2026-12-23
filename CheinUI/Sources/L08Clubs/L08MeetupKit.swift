@@ -237,10 +237,9 @@ enum L08MeetDate {
     /// when the server sends one, else in the phone's (club-calendar rule 4: one event, one time on every page).
     private static let zone = TimeZone(identifier: "Asia/Shanghai") ?? .current
 
-    /// A valid IANA name from the server, or nil (then the phone's zone is used).
-    static func shownZone(named name: String?) -> TimeZone? {
-        guard let text = name?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-        return TimeZone(identifier: text)
+    /// The event's zone from a valid IANA name, else the phone's (`CheinZone.place`, rule 2).
+    static func shownZone(named name: String?, phone: TimeZone = CheinZone.player) -> TimeZone {
+        CheinZone.place(name, phone: phone)
     }
 
     static func parse(_ raw: String) -> Date? {
