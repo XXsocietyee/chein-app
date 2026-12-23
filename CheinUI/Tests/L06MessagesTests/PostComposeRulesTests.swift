@@ -91,3 +91,15 @@ private func draftRoot() throws -> URL {
     try Data().write(to: root.appendingPathComponent(L06PostComposeDraftStore.folder))
     #expect(L06PostComposeDraftStore.save(text: "夜跑", images: [], account: 7, root: root) == .failed)
 }
+
+@Test func theDonePageHasNoCancel() {
+    #expect(!L06PostComposeRules.showsCancel(phase: "success"))
+    #expect(!L06PostComposeRules.showsCancel(phase: "review"))
+    #expect(L06PostComposeRules.showsCancel(phase: "normal"))
+    #expect(L06PostComposeRules.showsCancel(phase: "submitting"))
+}
+
+@Test func onlyAPublishedPostArrivesAsPublished() {
+    #expect(L06PostComposeRules.feedArrival(phase: "success") == CheinCopy(zh: "已发布到 帖文", en: "Published to Posts"))
+    #expect(L06PostComposeRules.feedArrival(phase: "review") == nil)
+}

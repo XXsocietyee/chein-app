@@ -74,6 +74,14 @@ enum L06PostComposeRules {
                        detail: CheinCopy(zh: "已出现在帖文最上面", en: "Now at the top of Posts"))
     }
 
+    /// The done page (post.js `success` / `review`: bar `[empty] 已发布 完成`) has no 取消: the post is sent, nothing to keep.
+    static func showsCancel(phase: String) -> Bool { phase != "success" && phase != "review" }
+
+    /// What the feed says on arrival from 去广场看看: 已发布 only for a post that is out; one in review says nothing.
+    static func feedArrival(phase: String) -> CheinCopy? {
+        phase == "success" ? CheinCopy(zh: "已发布到 帖文", en: "Published to Posts") : nil
+    }
+
     /// 去广场看看 and 再发一条 (proto `gotoFeed` / `cmpAgain`).
     static let visitFeed = CheinCopy(zh: "去广场看看", en: "Visit the Plaza")
     static let postAgain = CheinCopy(zh: "再发一条", en: "Post another")

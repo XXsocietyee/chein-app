@@ -90,6 +90,7 @@ struct PostComposeView: View {
                 .navigationTitle(title.text(lang))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    if L06PostComposeRules.showsCancel(phase: phase) {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) { requestCancel() }
                             .tint(CheinPaper.ink)
@@ -115,6 +116,7 @@ struct PostComposeView: View {
                                 }
                                 Button(CheinCopy(zh: "继续编辑", en: "Keep editing").text(lang), role: .cancel) {}
                             }
+                    }
                     }
                     // threads.js `.th2-cbar .r`: 草稿箱 (not while editing) and ⋯ (only where it has entries).
                     // 发布 / 保存 is the capsule of the foot, standing on the keyboard.
@@ -904,7 +906,13 @@ struct PostComposeView: View {
             submission = nil
             switch result {
             case .published, .underReview:
-                if !wasEditing { dropDraft() }
+                if !wasEditing {
+                    dropDraft()
+                    // The post is out: nothing is left to keep, so the done page neither asks to save it as a draft
+                    // nor blocks the swipe down.
+                    text = ""
+                    photos = []
+                }
                 if wasEditing {
                     closeComposer()
                     return
@@ -931,7 +939,7 @@ struct PostComposeView: View {
     }
 
     private func goFeed() {
-        let message = CheinCopy(zh: "已发布到 帖文", en: "Published to Posts")
+        let message = L06PostComposeRules.feedArrival(phase: phase)
         closeComposer()
         if let rootTab {
             rootTab("post-feed", nil, message)
