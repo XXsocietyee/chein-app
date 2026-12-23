@@ -7,9 +7,9 @@
 做掷骰这一场的流程：开场白「跟我摇骰子 / 决定你的点数」→ 扔 → 赢了阿蓬推来线索（或收着、或分你几点）→ 横杠分点；路上和结尾：阿蓬那颗先亮在脚边 → 你扔 → 加成一颗颗飞进骰子 → 交给输赢 → 可以重掷就问「认了 / 再掷」→ 回到故事。
 
 **Logic/（名字照抄）**
-- `enum SRDeal`：`static func initial(points: Int) -> DGStats`（同 `open.js` 的 `deal`）、`static func move(handle: Int, to: Int, stats: DGStats, points: Int) -> DGStats`（同 `mv`：两个把手，三项之和不变，不超上限）、`static func top(up natural: Int) -> Int`（不到 6 补到 6，返回补了几点）。1～20 每个点数、每个把手位置都要合法。
+- `enum SRDeal`：`static func initial(points: Int) -> DGStats`（同 `open.js` 的 `deal`）、`static func move(handle: Int, to: Int, stats: DGStats, points: Int) -> DGStats`（同 `mv`：两个把手，三项之和不变，不超上限）、`static func top(up natural: Int) -> Int`（不到 6 补到 6，返回补了几点）。合同的分法：总数是服务器给的 `base`（6～20），生命、体力至少 1，幸运可以 0（`DGStat.floor`），原型允许 0，**以合同为准**。每个 `base`、每个把手位置都要合法；`initial` 和合同的建议分法逐个一致。
 - `struct SRDuelInput { pet: DGPet, kind: DGRollKind, need: Int, bonuses: [DGBonus], stats: DGStats, clue: String, lines: SRDuelLines, reduced: Bool }`
-- `struct SRDuelMachine`：`private(set) var phase`（`enter waiting rolling summing judging asking spent dealing clue done`）；`mutating func send(_ event: SRDuelEvent) -> [SRDuelEffect]`。事件：`ready, grab, release(vx,vy), receipt(DGReceipt), rollTimedOut, networkFailed, landed, bonusesDone, verdictDone, accept, reroll, clueTaken, dealt(DGStats), tap, leave`。效果里要问服务器的只有 `requestRoll(requestId)`、`requestReroll(requestId)`、`submitDeal(DGStats, requestId)`、`acceptResult`。同一次扔、重发，`requestId` 不变；重复点、重复回执不产生第二次请求；断网回到能再扔；没有幸运不出现「再掷」；重掷只能一次；掷出 20 不加加成直接过；落在幸运面加成不动。
+- `struct SRDuelMachine`：`private(set) var phase`（`enter waiting rolling summing judging asking spent dealing clue done`）；`mutating func send(_ event: SRDuelEvent) -> [SRDuelEffect]`。事件：`ready, grab, release(vx,vy), receipt(DGReceipt), rollTimedOut, networkFailed, landed, bonusesDone, verdictDone, accept, reroll, clueTaken, dealt(DGStats), tap, leave`。效果里要问服务器的只有 `requestRoll`、`requestReroll`、`submitDeal(DGStats)`、`acceptResult`、`refetchState`（合同没有请求号，服务器自己认得重复）。断网、超时、409 `DR_CONFLICT`：先 `refetchState`，有结果就演那个结果，没有才让玩家再扔，不自动重发；重复点、重复回执不产生第二次请求；断网回到能再扔；只有 `canReroll` 为真才出现「再掷」；重掷只能一次；掷出 20 不加加成直接过；落在幸运面加成不动。
 - `struct SRDuelTimeline`：`static func make(receipt: DGReceipt, bonuses: [DGBonus], need: Int, kind: DGRollKind, reduced: Bool) -> SRDuelTimeline`，`beats: [(at: Double, beat: SRDuelBeat)]`（秒，从落定算起）、`handoffAt`（交给输赢的时刻）。数照 `BEAT`。会越过门槛的那一颗单独一拍。
 - `struct SRDuelLines`：阿蓬的短句，发布者填的优先，没填用 `dice.js`、`open.js` 里的草稿句。不含剧情、地点。
 
@@ -22,3 +22,5 @@
 每一步该做什么要一眼看得出：该扔时箭头和骰子示范，分点时把手自己动一下，问重掷时「再掷」最显眼，等服务器时骰子一直滚。
 
 **测试至少有**：五个宠物的台词里名字都对、没有写死的「阿蓬」；上面每条规则；点数 1～20 × 三场 × 有无幸运全走一遍不卡死；断网、超时、重复回执、中途离开；`handoffAt` 上限；减弱动态下步骤一步不少。
+
+事件再加 `stateFetched(DGReceipt?)`。重掷过的回执带第一次的点数，先演「幸运烧光」再滚。考题里的 roll、deal、reroll 每条都过一遍。

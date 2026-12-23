@@ -14,6 +14,8 @@ App 里现有的震动：`Core/HapticsService.swift`、`App/DesignSystem/CYHapti
 - `struct SRFeelStrip`：顶上那一排什么时候出来、什么时候走；只剩一颗时留着跳，直到这题做完。
 - 声音这一版不做：留一个空的 `protocol SRFeelSoundSink`，名字和 `DGFeel` 一一对应，默认什么都不做。
 
+- `gifts` 里的幸运和答对得星用同一种得到；满了（`n=0`）只跳一下，不假装加了。
+
 **界面**
 - `final class SRFeelHaptics: DGFeelSink`：Core Haptics 引擎，按需启动、闲 5 秒停、被打断能重启、机器不支持就退到 `UIImpactFeedbackGenerator`，系统或 App 里关了就完全不震。开关从外面传进来，不自己读偏好。
 - `SRFeelOverlay`：一层 `Canvas`，接 `SRFeelScene`；没有动画时不重画、不挡手指。四主题 × 四反馈每格预览，能停在给定时刻（`freeze: Double?`）。
