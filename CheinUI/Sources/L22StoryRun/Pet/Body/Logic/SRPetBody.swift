@@ -17,8 +17,8 @@ struct SRPetShape: Equatable, Sendable {
         case .mian: SRPetShape(tall: 0.82, half: 0.41, fur: "#f4efe6")
         }
     }
-    /// v 是离脚多高。网页写的是 0.74 以上算头，那是按阿蓬的个子；别的按自己的个子折算。
-    func part(at v: Double) -> Part { v > 0.755 * tall ? .head : v < 0.2 * tall ? .foot : .belly }
+    /// v 是离脚多高。网页的 0.74、0.2 本来就是按它自己从脚到头顶算的，不是按一格图。
+    func part(at v: Double) -> Part { v > 0.74 * tall ? .head : v < 0.2 * tall ? .foot : .belly }
 }
 
 /// 软身子：压扁、拉高、弯、跳、晃，和被手指带歪的那一块毛，都是弹簧。里面按固定小步走，和帧率无关。
