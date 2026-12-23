@@ -11,7 +11,7 @@ import FoundationNetworking
     var readFails = false
     var saveFails = false
     var log: [String] = []
-    var onSave: (() -> Void)?
+    var onSave: (@MainActor () -> Void)?
     func hasAgreement() async throws -> Bool {
         log.append("read")
         if readFails { throw ComplianceFailure.malformed }
@@ -132,13 +132,13 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
 
     func testAgreeSavesFirstAndOnlyThenLetsThePhotoGoOn() async throws {
         let recorder = FakePhotoConsent(); let gate = makeGate(.china, recorder)
-        var events: [String] = []
-        recorder.onSave = { events.append("save") }
+        let events = EventLog()
+        recorder.onSave = { events.items.append("save") }
         let start2 = await gate.begin()
         let open = try ticket(start2)
         let result = await gate.finish(open, answer: .agree, pageStillCurrent: { true })
-        if result == .proceed { events.append("submit") }
-        XCTAssertEqual(events, ["save", "submit"])
+        if result == .proceed { events.items.append("submit") }
+        XCTAssertEqual(events.items, ["save", "submit"])
         let again = await gate.begin()
         XCTAssertEqual(again, .proceed, "a second photo at this account is not asked again")
     }
@@ -538,9 +538,9 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
 
         let recorder = FakePhotoConsent(); recorder.agreed = true
         let gate = makeGate(.china, recorder)
-        var actionsAtSave = -1
+        let atSave = EventLog()
         let actions = { wire.requests.filter { $0.url?.path == "/api/play/advanced/action" } }
-        recorder.onSave = { actionsAtSave = actions().count }
+        recorder.onSave = { atSave.items.append(String(wire.requests.filter { $0.url?.path == "/api/play/advanced/action" }.count)) }
         gate.forget()
         XCTAssertTrue(gate.claimResubmit(refused))
         let start10 = await gate.begin(askAgain: true)
@@ -549,7 +549,7 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
         XCTAssertEqual(answer, .proceed)
         let sent = await player.resubmitPhotoAfterConsent(refused)
         XCTAssertTrue(sent)
-        XCTAssertEqual(actionsAtSave, 1, "the agreement was saved before the photo went again")
+        XCTAssertEqual(atSave.items, ["1"], "the agreement was saved before the photo went again")
         XCTAssertEqual(actions().count, 2)
         let body = (try? JSONSerialization.jsonObject(with: actions()[1].httpBody ?? Data())) as? [String: Any] ?? [:]
         XCTAssertEqual(body["action"] as? String, "SUBMIT_PHOTO_CHECK")

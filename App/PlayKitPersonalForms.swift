@@ -265,7 +265,11 @@ extension PlayKitScreen {
     private func openUploadReview() {
         guard let beforeUpload else { uploadReview = true; return }
         let expected = identity
-        beforeUpload { if mounted && capturedIdentity == expected && identity == expected { uploadReview = true } }
+        beforeUpload {
+            guard mounted && capturedIdentity == expected && identity == expected else { return }
+            // A card iOS dropped leaves `uploadReview` true: show it again rather than leave the button without effect.
+            if uploadReview { uploadReview = false; Task { @MainActor in uploadReview = true } } else { uploadReview = true }
+        }
     }
     private var uploadTitle: LocalizedStringKey {
         if model.busy && model.uploadedPhoto == nil { return "playkit.photo.uploading" }

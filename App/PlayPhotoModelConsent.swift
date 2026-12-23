@@ -185,6 +185,7 @@ extension PlayKitScreen {
         content
             .modifier(PlayPhotoConsentAlert(prompt: prompt))
             .onChange(of: refusal) { _, next in onRefusal(next) }
-            .onChange(of: identity) { _, _ in if !prompt.working { prompt.reset() } }
+            .onChange(of: identity) { _, _ in prompt.reset() }
+            .onDisappear { prompt.reset() }   // leaving the page during the gap: no question, no card, no upload
     }
 }

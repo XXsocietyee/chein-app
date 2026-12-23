@@ -48,10 +48,12 @@ class PhotoCheckPlayerMarketContracts(unittest.TestCase):
             text = read(path)
             start = text.index(struct)
             body = text[start:text.index('\n}\n', start)]
-            helper = re.search(r'private func openUploadReview\(\) \{(.*?)\n    \}', body, re.S)
+            helper = re.search(r'private func openUploadReview\(\) \{(.*?)\n    \}\n', body, re.S)
             self.assertIsNotNone(helper, path)
             self.assertIn('beforeUpload {', helper.group(1))
-            self.assertEqual(body.count('uploadReview = true'), 2, path + ': only inside openUploadReview')
+            self.assertEqual(body.count('uploadReview = true'), helper.group(1).count('uploadReview = true'),
+                             path + ': the upload card opens only inside openUploadReview')
+            self.assertIn('if uploadReview { uploadReview = false', helper.group(1), path + ': a dropped card is shown again')
             self.assertIn('openUploadReview()', body)
             self.assertIn('beforeUpload: photoUploadGate,', text, path + ': the checked-stop gate is passed in')
         gate = read('App/PlayPhotoModelConsent.swift')
