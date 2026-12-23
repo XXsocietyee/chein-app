@@ -18,13 +18,15 @@ public struct StoryCardExtras {
     public var map: Image?, chapters: [String], photos: [Image]
     /// 背面最下面那一行印刷的话：支线里没写过话、也没拍过照片时才用。
     public var note: String?
+    /// 背面：没有 `map` 时按这几站自己画路线图；坐标能用的不到两站就没有这一块。坐标照服务器给的，不换算。
+    public var route: [StoryCardStop]
     /// 宠物的图；nil 时用公用的静止图，没下来之前写名字。
     public var petPicture: Image?
 
     public init(heading: String? = nil, cover: Image? = nil, place: String? = nil, date: String? = nil, serial: String? = nil,
-                map: Image? = nil, chapters: [String] = [], photos: [Image] = [], petPicture: Image? = nil, note: String? = nil) {
+                map: Image? = nil, chapters: [String] = [], photos: [Image] = [], petPicture: Image? = nil, note: String? = nil, route: [StoryCardStop] = []) {
         self.heading = heading; self.cover = cover; self.place = place; self.date = date; self.serial = serial
-        self.map = map; self.chapters = chapters; self.photos = photos; self.petPicture = petPicture; self.note = note
+        self.map = map; self.chapters = chapters; self.photos = photos; self.petPicture = petPicture; self.note = note; self.route = route
     }
 }
 
@@ -164,10 +166,11 @@ struct StoryCardBack: View {
     @Environment(\.cheinLang) private var lang
 
     private var look: StoryCardLook { StoryCardLook(skin.base) }
-    private var bare: Bool { extras.map == nil && extras.chapters.isEmpty }
+    private var route: StoryCardRoute? { extras.map == nil ? StoryCardRoute(extras.route) : nil }
     private var showsPhotos: Bool { side == nil && !extras.photos.isEmpty }
 
     var body: some View {
+        let route = self.route, mapped = extras.map != nil || route != nil, bare = !mapped && extras.chapters.isEmpty
         ZStack {
             StoryCardGround()
             VStack(alignment: .leading, spacing: 14) {
@@ -175,8 +178,10 @@ struct StoryCardBack: View {
                     map.resizable().aspectRatio(contentMode: .fill)
                         .frame(width: 268, height: 190)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                } else if let route {
+                    StoryCardMap(route: route)
                 }
-                if !extras.chapters.isEmpty { chapters.padding(.horizontal, 2).padding(.vertical, -3) }
+                if !extras.chapters.isEmpty { chapters(mapped: mapped).padding(.horizontal, 2).padding(.vertical, -3) }
                 if bare {
                     Text(verbatim: title).font(StoryCardFont.body(skin, 22, .bold)).lineLimit(3).minimumScaleFactor(0.6)
                 }
@@ -204,9 +209,9 @@ struct StoryCardBack: View {
     }
 
     /// 章再多也排得下：一列不够排两列，再不够就压行高。
-    private var chapters: some View {
+    private func chapters(mapped: Bool) -> some View {
         let all = Array(extras.chapters.enumerated())
-        let room = 388.0 - (extras.map == nil ? 0 : 204) - (side != nil || showsPhotos ? 78 : 0)
+        let room = 388.0 - (mapped ? 204 : 0) - (side != nil || showsPhotos ? 78 : 0)
         let columns = Double(all.count) * 26 > room ? 2 : 1
         let rows = (all.count + columns - 1) / columns
         let height = min(26, room / Double(max(1, rows)))
