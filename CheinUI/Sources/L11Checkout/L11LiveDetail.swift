@@ -116,7 +116,7 @@ struct L11LiveDetailPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !hidesTools { dock }
         }
-        .l11Nav(title: hidesTools ? t("活动", "Event") : "", showsTitle: hidesTools, back: back) {
+        .l11Nav(title: hidesTools ? (isOfficial ? t("官方活动", "Official event") : t("活动", "Event")) : "", showsTitle: hidesTools, back: back) {
             if !hidesTools, shareRequest != nil { L11LiveToolButton(official: isOfficial, tool: $tool) }
         }
         .modifier(L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener))
@@ -181,6 +181,11 @@ struct L11LiveDetailPage: View {
         return data.officialSignup(eventID: id) { await refreshOfficial() }
     }
 
+    private var browseTitle: String { t("看看其他活动", "Browse events") }
+
+    /// 看看其他活动: the 官方活动 list (`activity-list`), as the HTML pushes it.
+    private func browse() { go(L11Dest("activity-list")) }
+
     private func retry() {
         guard !reloading else { return }
         reloading = true
@@ -203,17 +208,37 @@ struct L11LiveDetailPage: View {
                 busy: reloading,
                 action: retry
             )
+        // HTML zzz-r2-1219f.js :85-86 (activity) and :185-186 (official): one title, one line, 看看其他活动.
+        case "empty" where isOfficial:
+            L11Status(
+                systemImage: "tray",
+                title: t("活动内容不可用", "Event unavailable"),
+                detail: t("活动可能已下线", "It may have been taken down"),
+                actionTitle: browseTitle,
+                action: browse
+            )
+        case "missing-param" where isOfficial:
+            L11Status(
+                systemImage: "link",
+                title: t("链接已失效", "This link has expired"),
+                actionTitle: browseTitle,
+                action: browse
+            )
         case "empty":
             L11Status(
                 systemImage: "calendar",
                 title: t("活动不存在", "Event not found"),
-                detail: t("可能已被主办方删除", "The host may have removed it")
+                detail: t("可能已被主办方删除", "The host may have removed it"),
+                actionTitle: browseTitle,
+                action: browse
             )
         case "missing-param":
             L11Status(
                 systemImage: "link",
                 title: t("链接不完整", "Incomplete link"),
-                detail: t("换个入口再试", "Try opening it another way")
+                detail: t("换个入口再试", "Try opening it another way"),
+                actionTitle: browseTitle,
+                action: browse
             )
         case "cancelled":
             L11Status(

@@ -1,0 +1,41 @@
+"""ui-3 standard (12-23): the live activity-detail / official-detail empty states follow the HTML.
+
+proto/pages/ticketing-a/zzz-r2-1219f.js :85-86 (activity) and :185-186 (official): one title, at most one line and
+one action, 看看其他活动 → activity-list. The official page has its own words (活动内容不可用 · 活动可能已下线,
+链接已失效) and its nav title 官方活动 (:285).
+"""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+LIVE = ROOT / 'CheinUI/Sources/L11Checkout/L11LiveDetail.swift'
+
+
+class L11LiveEmptyStatesTests(unittest.TestCase):
+    def setUp(self):
+        self.src = LIVE.read_text(encoding='utf-8')
+
+    def case(self, head):
+        return re.search(re.escape(head) + r'\n(.*?)\n            \)', self.src, re.S).group(1)
+
+    def test_every_empty_state_offers_browse(self):
+        for head in ('case "empty" where isOfficial:', 'case "missing-param" where isOfficial:',
+                     'case "empty":', 'case "missing-param":'):
+            body = self.case(head)
+            self.assertIn('actionTitle: browseTitle', body, head)
+            self.assertIn('action: browse', body, head)
+        self.assertIn('t("看看其他活动", "Browse events")', self.src)
+        self.assertIn('private func browse() { go(L11Dest("activity-list")) }', self.src)
+
+    def test_official_words(self):
+        self.assertIn('t("活动内容不可用", "Event unavailable")', self.case('case "empty" where isOfficial:'))
+        self.assertIn('t("活动可能已下线", "It may have been taken down")', self.case('case "empty" where isOfficial:'))
+        missing = self.case('case "missing-param" where isOfficial:')
+        self.assertIn('t("链接已失效", "This link has expired")', missing)
+        self.assertNotIn('detail:', missing)
+        self.assertIn('isOfficial ? t("官方活动", "Official event")', self.src)
+
+
+if __name__ == '__main__':
+    unittest.main()
