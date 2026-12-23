@@ -386,6 +386,14 @@
 .u1-tile{min-width:0;font:600 12.5px var(--sys);color:#fff;background:none;border:0;padding:0;text-align:left;cursor:pointer}
 .u1-tile img{width:100%;height:auto;aspect-ratio:1;border-radius:14px;display:block;margin-bottom:6px;background:#fff;object-fit:cover}
 .u1-tile:active{transform:scale(.96)}
+/* review 12-23 (map states): the main button was orange / green; grey read as switched off, so it is a black disc with a
+   white symbol and a black label. The labels under the fog numbers are white at 70 %. Warnings were orange: white,
+   semibold, with a warning symbol. */
+.screen[data-page="roam"] .xcx-pact.main i,.screen[data-page="roam"] .xcx-pact.main.go i{background:#000!important;color:#fff!important}
+.screen[data-page="roam"] .xcx-pact.main b,.screen[data-page="roam"] .xcx-pact.main.go b{color:#000!important;font-weight:700}
+.screen[data-page="roam"] .xcx-pcard.fog .xcx-stats3 span{color:rgba(255,255,255,.7)!important}
+.screen[data-page="roam"] .xcx-risk{display:flex;align-items:flex-start;gap:6px;color:#fff!important;font-weight:600}
+.screen[data-page="roam"] .xcx-risk svg{flex:none;margin-top:2px}
 `;
   if (!document.getElementById('u1-roam-css')) {
     const s = document.createElement('style'); s.id = 'u1-roam-css'; s.textContent = u1css; document.head.appendChild(s);
@@ -535,7 +543,7 @@
     const acts = done
       ? '<div class="xcx-pri" style="opacity:.7">已到达</div>'
       : `<div class="xcx-pace-acts">${btn('确认到点', { state: 'pace-done' })}${btn('导航', { toast: '已打开地图导航' }, 'xcx-pri nav')}</div>`;
-    return `<div class="xcx-host" style="background:none"><div class="xcx-sheet"><div class="xcx-grab"></div><button class="xcx-x x" data-state="map" aria-label="关闭地点提示">${I('xmark', 16)}</button><h3>山阴路</h3><p>街道 · 120米</p><p>上海市虹口区山阴路</p><p>鲁迅曾经住过的马路。</p><span class="xcx-quote"><i></i>文学散步的起点。</span>${sources}${far && !done && !err ? '<p class="xcx-hint">靠近后可确认地点</p>' : ''}${acts}${err ? `<p class="xcx-risk">先移动一小段，建立本次漫游记录后再确认地点。</p>${btn('重试', { state: 'pace' })}` : ''}</div></div>`;
+    return `<div class="xcx-host" style="background:none"><div class="xcx-sheet"><div class="xcx-grab"></div><button class="xcx-x x" data-state="map" aria-label="关闭地点提示">${I('xmark', 16)}</button><h3>山阴路</h3><p>街道 · 120米</p><p>上海市虹口区山阴路</p><p>鲁迅曾经住过的马路。</p><span class="xcx-quote"><i></i>文学散步的起点。</span>${sources}${far && !done && !err ? '<p class="xcx-hint">靠近后可确认地点</p>' : ''}${acts}${err ? `<p class="xcx-risk">${I('warn', 14)}<span>先移动一小段，建立本次漫游记录后再确认地点。</span></p>${btn('重试', { state: 'pace' })}` : ''}</div></div>`;
   }
 
   function topCard(state) {
@@ -543,7 +551,7 @@
       return `<div class="xcx-top"><div class="xcx-card"><div class="xcx-row2"><b>内山书店</b><button class="xcx-x" data-state="map" aria-label="还差 180 米才能打卡，走近后再试">${I('chev', 16)}</button></div><div style="color:#a8a8a8;font-size:13px;margin-top:6px">书店 · 260米<span style="margin-left:8px">还差 180 米才能打卡</span><span style="margin-left:8px">未集 · 附近已集 1/4</span><button class="xcx-x" data-state="map" aria-label="关闭附近商家提示" style="margin-left:auto">${I('xmark', 12)}</button></div><div class="xcx-team" style="margin-top:8px"><span style="width:48px;height:48px;border-radius:10px;background:#2c2c2e;flex:none"></span><b style="flex:1">内山书店</b></div><div style="display:flex;gap:6px;align-items:center;color:#a8a8a8;font-size:13px"><i style="width:6px;height:6px;border-radius:50%;background:#fff"></i>1927·鲁迅与内山纪念书局</div></div></div>`;
     }
     if (state === 'event' || state === 'event-paused') {
-      return `<div class="xcx-top"><div class="xcx-card"><div class="xcx-row2"><div><span class="k">官方活动 · 到达验证</span><span class="tt">圣诞颂歌</span></div><button class="xcx-x" data-state="map" aria-label="关闭官方活动提示">${I('xmark', 14)}</button></div>${state === 'event-paused' ? '<span class="xcx-risk">活动暂停：等待运营处理</span>' : '<span class="xcx-hint">报名后的到达才计入活动</span>'}<div class="xcx-task"><div><b>走到山阴路</b></div><button class="go" data-toast="先移动建立会话">先移动建立会话</button></div><div class="xcx-task"><div><b>到达指定路口</b><div style="color:#a8a8a8;font-size:12px">集一枚城市签</div></div><span class="done">自动同步</span></div></div></div>`;
+      return `<div class="xcx-top"><div class="xcx-card"><div class="xcx-row2"><div><span class="k">官方活动 · 到达验证</span><span class="tt">圣诞颂歌</span></div><button class="xcx-x" data-state="map" aria-label="关闭官方活动提示">${I('xmark', 14)}</button></div>${state === 'event-paused' ? `<span class="xcx-risk">${I('warn', 14)}<span>活动暂停：等待运营处理</span></span>` : '<span class="xcx-hint">报名后的到达才计入活动</span>'}<div class="xcx-task"><div><b>走到山阴路</b></div><button class="go" data-toast="先移动建立会话">先移动建立会话</button></div><div class="xcx-task"><div><b>到达指定路口</b><div style="color:#a8a8a8;font-size:12px">集一枚城市签</div></div><span class="done">自动同步</span></div></div></div>`;
     }
     if (state === 'footprint') return `<div class="xcx-top"><div class="xcx-card"><div class="xcx-row2"><span class="k">足迹边缘</span><button class="xcx-x" data-state="map" aria-label="关闭足迹提示">${I('xmark', 14)}</button></div><div style="margin-top:6px">这附近有你走过的路</div></div></div>`;
     if (state === 'prompt') return `<div class="xcx-top"><div class="xcx-card"><span class="k">漫游提示</span><div style="margin-top:6px">沿马路慢慢走，雾会自己散开</div></div></div>`;
