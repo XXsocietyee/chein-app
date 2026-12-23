@@ -26,7 +26,7 @@
 - `LocalRunServer(dice: [14, 12, 16])`（`SRSamples`）：假服务器，指定点数，从开局走到结局；`fail(.dropped/.lost/.conflict)` 模拟断网、回应丢了、同时改。
 - `run.road.now` 是该去第几站，`run.road.over` 是走到终点了，`run.unfinished` 是有没有一局没走完。站号是固定序号，别自己数；能不能掷只看 `run.rollable`。
 - `run.judge`、`.check`、`.hint`、`.item`：逐项判题、幸运换提示、道具，见合同第 2、9 节。
-- `PetAct.frame(at:)`、`PetSheet`、`Pet.current(run:picked:)`：该画第几格、图在哪、这一局是谁。界面用 `Core/PetSheets/` 的 `PetSheetStore`（下载、解码、限内存）和 `PetFrame`（画一格）。
+- `PetAct.frame(at:)`、`PetSheet`、`Pet.current(run:picked:)`：该画第几格、图在哪、这一局是谁。界面用 `Core/PetSheets/` 的 `PetSheetStore`（下载、解码、限内存，没网会自己再试）和 `PetPicture`（画宠物，没网先画包里的阿蓬）。
 - `Samples.run("路上险胜")`（`SRSamples`）：合同里每个状态的完整回应，预览和测试都用它。
 
 ## 怎么测

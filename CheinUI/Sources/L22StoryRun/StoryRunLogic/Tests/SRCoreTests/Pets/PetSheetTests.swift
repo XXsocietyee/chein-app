@@ -57,4 +57,14 @@ final class PetSheetTests: XCTestCase {
         cache.trim()
         XCTAssertEqual(cache.get(idle), 1); XCTAssertNil(cache.get(walk))
     }
+
+    func testSamplesCanBeAnyPet() {
+        for pet in Pet.allCases {
+            let run = Samples.run("支线做完", pet: pet)
+            XCTAssertEqual(run.pet, pet)
+            XCTAssertTrue(run.side!.gift!.contains(pet.name), pet.name)
+        }
+        XCTAssertNil(Samples.run("还没掷开局", pet: .mian).pet)
+        XCTAssertEqual(PetSheet.still(.gudu, .stage).lastPathComponent, "still@stage.webp")
+    }
 }
