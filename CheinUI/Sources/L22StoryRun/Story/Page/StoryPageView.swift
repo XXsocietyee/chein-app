@@ -41,7 +41,7 @@ public struct StoryPageView: View {
 
     private var hold: StoryHold? { StoryPageFlow.hold(chapter.blocks, in: snapshot, last: page.next == .ending) }
     private var dragging: Bool { page.dragging || edge.isLocked }
-    private var covered: Bool { page.paused || page.overlay != nil || isPhotoOpen }
+    private var covered: Bool { page.paused || page.overlay != nil || page.isCovered || isPhotoOpen }
     private var auto: Bool { !voiceOver && !switchControl && !dragging && !covered && pacer.telling == nil && scene == .active }
     /// 此刻唯一一件该做的事。
     private var target: StoryCue.Target? {
@@ -60,15 +60,24 @@ public struct StoryPageView: View {
             let layout = StoryPageLayout(width: geo.size.width, height: geo.size.height + safe.top + safe.bottom,
                                          safeTop: safe.top, safeBottom: safe.bottom, type: em / 17)
             ZStack(alignment: .top) {
-                skin.ground.ignoresSafeArea()
+                if let backdrop = page.backdrop {
+                    backdrop.ignoresSafeArea()
+                } else {
+                    skin.ground.ignoresSafeArea()
+                }
                 scroll(layout)
                     .ignoresSafeArea(edges: .vertical)
                     .storyTapFinishesText()
                     .storyArrivalSkips(pacer)
                     .accessibilityElement(children: .contain)
                     .accessibilitySortPriority(StoryPageOrder.body.priority)
-                    .accessibilityHidden(page.overlay != nil)
-                StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onEvent: onEvent)
+                    .accessibilityHidden(page.overlay != nil || page.isCovered)
+                    .opacity(page.isTextHidden ? 0 : 1)
+                    .animation(reduced ? nil : .easeOut(duration: 0.25), value: page.isTextHidden)
+                if let cover = page.cover {
+                    cover.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onBack: page.onBack, onEvent: onEvent)
                     .accessibilityElement(children: .contain)
                     .accessibilitySortPriority(StoryPageOrder.bar.priority)
                     .accessibilityHidden(page.overlay != nil)
@@ -113,12 +122,13 @@ public struct StoryPageView: View {
                     } action: { m in
                         guard chapterID == model.chapterID else { return }
                         model.scrolled(m, rows: rows, layout: layout, signature: sign)
+                        page.scroll?.moved(m.offset, of: m.content - layout.height)
                         model.newlySeen(rows, layout: layout).forEach(page.onSeen)
                     }
             }
             .coordinateSpace(.named(Self.space))
             .scrollIndicators(.hidden)
-            .scrollDisabled(dragging || page.overlay != nil)
+            .scrollDisabled(dragging || page.overlay != nil || page.isCovered)
             .mask { fade(layout) }
             .storyCueHost(covered: covered) { seek(proxy, layout) }
             .opacity(placed ? 1 : 0)

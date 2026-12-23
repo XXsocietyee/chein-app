@@ -83,7 +83,8 @@ final class StoryHostTests: XCTestCase {
         XCTAssertNil(host.cover)
         run.road.now += 1; host.changed(run); XCTAssertEqual(host.cover, .heal)
         host.openStop(4); XCTAssertEqual(host.cover, .heal, "一次只盖一层")
-        run.zero = []; host.changed(run); XCTAssertNil(host.cover)
+        run.zero = []; host.changed(run); XCTAssertEqual(host.cover, .heal, "补满了也等它自己收")
+        host.closed(run); XCTAssertNil(host.cover)
     }
 
     /// 路上那颗没掷，走到头进不了结局，带回它那一章。

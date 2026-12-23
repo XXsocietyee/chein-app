@@ -71,12 +71,18 @@ public struct RunItem: Codable, Equatable, Sendable {
     /// nil：纪念品，不能用
     public var stat: StatKind?
     public var d: Int
-    public init(stop: Int, id: String, in place: Place, name: String, stat: StatKind?, d: Int) { self.stop = stop; self.id = id; self.in = place; self.name = name; self.stat = stat; self.d = d }
+    /// "ask"：宠物模式里问话送的，名字和图是作者写的，和答对送的那件分开认。答对送的没有这一项。
+    public var from: String?
+    public var img: String?
+    public var isAsked: Bool { from == "ask" }
+    public init(stop: Int, id: String, in place: Place, name: String, stat: StatKind?, d: Int, from: String? = nil, img: String? = nil) {
+        self.stop = stop; self.id = id; self.in = place; self.name = name; self.stat = stat; self.d = d; self.from = from; self.img = img
+    }
 }
 
 public struct RunLog: Codable, Equatable, Sendable {
-    public var k: StatKind, n: Int, why: String, stop: Int?, id: String?, text: String?
-    public init(k: StatKind, n: Int, why: String, stop: Int? = nil, id: String? = nil, text: String? = nil) { self.k = k; self.n = n; self.why = why; self.stop = stop; self.id = id; self.text = text }
+    public var k: StatKind, n: Int, why: String, stop: Int?, id: String?, name: String?, text: String?
+    public init(k: StatKind, n: Int, why: String, stop: Int? = nil, id: String? = nil, name: String? = nil, text: String? = nil) { self.k = k; self.n = n; self.why = why; self.stop = stop; self.id = id; self.name = name; self.text = text }
 }
 
 /// 逐项判题判到哪了（连线、分类、排序、选字）。重进、换手机照 `done` 摆回来。
@@ -124,6 +130,29 @@ public struct RunState: Codable, Equatable, Sendable {
         public var title: String, lines: [String], tries: Int, done: Bool
         public var question: SideQuestion?
         public var reply: String?, gift: String?
+        /// 看过的提示、还有几条没看。作者没写就是空的和 0，不出「提示」。
+        public var hints: [String], hintLeft: Int
+    }
+    /// 宠物模式：现在该去的那一站立着什么、玩什么。主题没配过、安静的站、走完了都没有。代号见合同第 6 节。
+    public struct Leg: Codable, Equatable, Sendable {
+        public struct Ask: Codable, Equatable, Sendable {
+            public struct Back: Codable, Equatable, Sendable { public var t: String, say: String }
+            public struct Item: Codable, Equatable, Sendable { public var q: String, say: String, back: [Back]? }
+            /// items 写在前面：这个编译器遇到「一行里可空的在前、不可空的在最后」会误报没有初始化。
+            public var items: [Item], open: String?, more: String?
+        }
+        public var stop: Int
+        /// 有东西是 thing，没有东西就写几个字，两样只有一样。
+        public var thing: String?
+        public var word: String?
+        public var part: String?
+        public var play: String?
+        public var count: Int?
+        public var item: String?
+        public var cover: String?
+        public var dc: Int?
+        public var paper: String?
+        public var ask: Ask?
     }
     public struct Ending: Codable, Equatable, Sendable {
         public enum Version: String, Codable, Sendable { case whole, regret, plain }
@@ -164,7 +193,10 @@ public struct RunState: Codable, Equatable, Sendable {
     public var words: [Word]
     /// 最近 12 次变化，新的在前。
     public var log: [RunLog]
+    /// 每一站答错过几次，键是站号，支线是 "0"。加起来等于 tally.wrong。
+    public var misses: [String: Int]
     public var tally: Tally
+    public var leg: Leg?
     public var say: Say
     public var clue: String?
     public var miss: String?
@@ -185,6 +217,7 @@ public struct RunState: Codable, Equatable, Sendable {
 /// 支线的题：和现有玩法的下发格式一样，答案已经去掉。
 public struct SideQuestion: Codable, Equatable, Sendable {
     public var kind: QuestionKind, kit: String, config: JSONValue
+    public init(kind: QuestionKind, kit: String, config: JSONValue) { self.kind = kind; self.kit = kit; self.config = config }
 }
 
 public enum QuestionKind: String, Codable, CaseIterable, Sendable {

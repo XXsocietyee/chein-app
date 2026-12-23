@@ -80,12 +80,8 @@ public struct StoryHost: Equatable, Sendable {
         if was == .roll(.end), run?.end?.final == true { stage = .ending } else { heal(run) }
     }
 
-    /// 状态变了（答完题、到站、回到前台）。没有东西盖着时，该出恢复球就出；归零的已经在别处补回来了，就收掉。
-    public mutating func changed(_ run: RunState?) {
-        guard stage == .story else { return }
-        if cover == .heal, run?.zero.isEmpty != false { cover = nil }
-        heal(run)
-    }
+    /// 状态变了（答完题、到站、回到前台）。没有东西盖着时，该出恢复球就出。盖着的那层自己收，不在这里打断它的收尾。
+    public mutating func changed(_ run: RunState?) { if stage == .story { heal(run) } }
 
     public mutating func openCard() { if stage == .ending { stage = .card } }
     /// 再走一次、换了账号：从头读。

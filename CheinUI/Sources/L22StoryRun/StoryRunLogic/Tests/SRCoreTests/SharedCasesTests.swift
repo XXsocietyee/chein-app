@@ -48,6 +48,8 @@ final class SharedCasesTests: XCTestCase {
                 XCTAssertEqual(code, s["error"]?.string, tag)
                 if s["same"] == .bool(true) || code != nil { XCTAssertEqual(local.run, before, tag) }
                 var got = local.run.json.object
+                // 考题只数看过几条
+                if let side = local.run.side, case .object(var o)? = got["side"] { o["hints"] = .number(Double(side.hints.count)); got["side"] = .object(o) }
                 got["good"] = local.run.end.flatMap { $0.final ? .bool($0.ok) : nil }
                 for (key, want) in s["want"]?.object ?? [:] { XCTAssertTrue((got[key] ?? .null).covers(want), "\(tag)：\(key) 应是 \(want)，得到 \(got[key] ?? .null)") }
             }
@@ -75,7 +77,8 @@ final class SharedCasesTests: XCTestCase {
         case "look": try local.look(stop: stop)
         case "item":
             guard let what = RunAct.ItemDo(rawValue: s["do"]!.string) else { throw RunFailure.refused(code: "DR_BAD_REQUEST", message: "") }
-            try local.step(.item(stop: stop, what), dice: dice)
+            try local.step(.item(stop: stop, what, asked: s["from"]?.string == "ask"), dice: dice)
+        case "ask": try local.step(.ask(stop: stop, i: s["i"]!.int), dice: dice)
         default: XCTFail("不认识的一步 \(s)")
         }
     }
@@ -96,6 +99,18 @@ final class SharedCasesTests: XCTestCase {
             case "luckStops": c.luckStops = v.array.map(\.int)
             case "itemStops": c.itemStops = v.array.map(\.int)
             case "safeStops": c.safeStops = v.array.map(\.int)
+            case "sideHints": c.sideHints = (0..<v.int).map { "提示\($0 + 1)" }
+            case "quietStops": c.quietStops = v.array.map(\.int)
+            case "petPaper": c.petPaper = v.string
+            case "petStops": c.pets = Dictionary(uniqueKeysWithValues: v.object.map { key, one in
+                var leg = one.object, gives: [Int: RunItem] = [:]
+                leg["stop"] = .number(Double(key)!)
+                for (i, line) in (one.object["ask"]?.object["items"]?.array ?? []).enumerated() {
+                    guard let give = line.object["give"]?.object else { continue }
+                    gives[i] = RunItem(stop: 0, id: give["id"]!.string, in: .bag, name: give["name"]!.string, stat: give["stat"].flatMap { StatKind(rawValue: $0.string) }, d: give["d"]?.int ?? 0)
+                }
+                return (Int(key)!, (leg: try! JSONDecoder().decode(RunState.Leg.self, from: JSONEncoder().encode(JSONValue.object(leg))), gives: gives))
+            })
             default: XCTFail("考题多了一项配置 \(key)")
             }
         }

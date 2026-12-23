@@ -13,9 +13,12 @@ public enum RunAct: Equatable, Sendable {
     case side(seq: Int, payload: JSONValue)
     /// 逐项判题：连线一对、分类一轮、排序和选字整份。payload 见合同第 9 节；支线的题 stop=0。
     case check(stop: Int, seq: Int, payload: JSONValue)
-    /// 用 1 点幸运换这一站下一条提示。
+    /// 用 1 点幸运换这一站下一条提示，seq 传 `swaps`。支线 stop=0：点了就给，不扣东西，seq 传 `side.hints.count`。
     case hint(stop: Int, seq: Int)
-    case item(stop: Int, ItemDo)
+    /// asked：问话送的那件；不写就是答对送的那件。
+    case item(stop: Int, ItemDo, asked: Bool = false)
+    /// 宠物模式里问了第几句，从 0 数。带着东西就给，一站只给一次。
+    case ask(stop: Int, i: Int)
 
     public enum ItemDo: String, Sendable { case use, drop, take }
 }

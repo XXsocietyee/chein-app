@@ -12,6 +12,11 @@ public struct LocalRun: Sendable {
         public var safeStops: [Int] = []
         /// 逐项判题用的答案：站号 → 题型和答案（格式见 contract 的考题）。没填的站不能逐项判。
         public var answers: [Int: (kind: QuestionKind, answer: JSONValue)] = [:]
+        /// 支线的提示，按先后给。
+        public var sideHints: [String] = []
+        /// 宠物模式每站的配置；nil 是主题没配过。gives：第几句带着什么。
+        public var pets: [Int: (leg: RunState.Leg, gives: [Int: RunItem])]?
+        public var petPaper: String?, quietStops: [Int] = []
         public init() {}
     }
 
@@ -25,7 +30,7 @@ public struct LocalRun: Sendable {
     /// 这一站错过、看过提示：不算一次答对。
     private var missed: Set<Int> = [], hinted: Set<Int> = []
     /// 用掉、丢掉的道具，按送的那一站记。
-    private var gone: Set<Int> = []
+    private var gone: Set<Int> = [], askGone: Set<Int> = [], asked: Set<Int> = []
     /// 分类判完了几轮，按站记。
     private var rounds: [Int: Int] = [:]
     private var sideMiss = false
@@ -35,7 +40,7 @@ public struct LocalRun: Sendable {
         run = Samples.run("还没掷开局")
         run.need.start = config.startNeed; run.need.mid = config.midNeed; run.need.end = config.endNeed
         run.healTo.hp = config.healHp; run.healTo.sta = config.healSta
-        run.place.afterStop = config.afterStop
+        run.place.afterStop = config.afterStop; run.place.quiet = config.quietStops
         run.answers = []; move(nil, false)
     }
 
@@ -58,7 +63,8 @@ public struct LocalRun: Sendable {
             guard let a = config.answers[stop] else { throw refuse("DR_BAD_REQUEST") }
             try check(stop: stop, seq: seq, kind: a.kind.rawValue, answer: a.answer, payload: payload)
         case .hint(let stop, let seq): try hint(stop: stop, seq: seq, left: true)
-        case .item(let stop, let what): try walk("item", stop) { try $0.item(stop, what) }
+        case .item(let stop, let what, let asked): try walk("item", stop, asked ? "ask" : "") { try $0.item(stop, what, asked) }
+        case .ask(let stop, let i): try walk("ask", stop) { try $0.ask(stop, i) }
         }
     }
 
@@ -68,7 +74,7 @@ public struct LocalRun: Sendable {
             guard $0.points != nil else { throw refuse("DR_ORDER") }
             guard Self.graded.contains(kind) else { return }
             if !$0.config.safeStops.contains(stop) { $0.loseHeart() }
-            $0.run.tally.wrong += 1; $0.missed.insert(stop)
+            $0.miss(stop); $0.missed.insert(stop)
         }
     }
 
@@ -99,6 +105,7 @@ public struct LocalRun: Sendable {
     public mutating func hint(stop: Int, seq: Int, left: Bool) throws {
         try walk("hint", stop) {
             guard $0.points != nil else { throw refuse("DR_ORDER") }
+            if stop == 0 { try $0.sideHint(seq); return }
             guard seq >= $0.run.swaps else { return }
             guard seq == $0.run.swaps else { throw refuse("DR_BAD_REQUEST") }
             guard stop == $0.run.road.now, left, $0.run.passes["\(stop)"] == nil else { throw refuse("DR_ORDER") }
@@ -135,7 +142,7 @@ public struct LocalRun: Sendable {
             j.result = !v.bad.isEmpty ? .wrong : v.solved ? .solved : .step
             $0.run.judge = j; $0.run.judges["\(stop)"] = j
             if v.bad.isEmpty { $0.rounds[stop, default: 0] += 1; return }
-            $0.run.tally.wrong += 1; $0.missed.insert(stop)
+            $0.miss(stop); $0.missed.insert(stop)
             if !$0.config.safeStops.contains(stop) { $0.loseHeart() }
         }
     }
@@ -144,13 +151,13 @@ public struct LocalRun: Sendable {
     private mutating func walk(_ op: String, _ stop: Int? = nil, _ kind: String = "", _ core: (inout LocalRun) throws -> Void) throws {
         var next = self
         try core(&next)
-        if op == "side", let a = run.side, let b = next.run.side, a.tries != b.tries, next.sideMiss { next.run.tally.wrong += 1 }
+        if op == "side", let a = run.side, let b = next.run.side, a.tries != b.tries, next.sideMiss { next.miss(0) }
         if let was = run.stat, let now = next.run.stat {
             for k in StatKind.allCases where now[k] != was[k] {
                 let why = ["wrong": "wrong", "check": "wrong", "deed": "pet", "reroll": "reroll", "heal": "heal", "item": "use", "hint": "swap"][op] ?? (k == .sta ? "stop" : k == .hp ? "wrong" : "clean")
-                let item = op == "item" ? Self.goods(stop!) : nil, n = now[k] - was[k]
+                let item: (id: String, name: String, asked: Bool)? = op != "item" ? nil : kind == "ask" ? run.items.first { $0.stop == stop && $0.isAsked }.map { ($0.id, $0.name, true) } : (Self.goods(stop!).id, Self.goods(stop!).name, false), n = now[k] - was[k]
                 let words = ["wrong": "答错", "clean": "一次答对", "reroll": "重掷", "heal": "撞回来的", "swap": "换提示", "stop": "走到第\(stop ?? 0)站", "pet": "和\((run.pet ?? .peng).name)一起", "use": "使用\(item?.name ?? "")"]
-                next.run.log.insert(RunLog(k: k, n: n, why: why, stop: item == nil ? stop : nil, id: item?.id, text: "\(words[why]!) \(n > 0 ? "+" : "")\(n)"), at: 0)
+                next.run.log.insert(RunLog(k: k, n: n, why: why, stop: item == nil ? stop : nil, id: item?.id, name: item?.asked == true ? item?.name : nil, text: "\(words[why]!) \(n > 0 ? "+" : "")\(n)"), at: 0)
             }
             next.run.log = Array(next.run.log.prefix(12))
         }
@@ -218,6 +225,7 @@ public struct LocalRun: Sendable {
     private mutating func deed(_ stop: Int, _ hint: Bool) throws {
         guard points != nil else { throw refuse("DR_ORDER") }
         guard 1...config.stops ~= stop else { throw refuse("DR_BAD_REQUEST") }
+        if let pets = config.pets, [nil, "dice", "d20"].contains(pets[stop]?.leg.play) { throw refuse("DR_BAD_REQUEST") }
         guard stop == run.road.now || done.contains(stop) else { throw refuse("DR_ORDER") }
         guard !run.deeds.contains(stop) else { return }
         run.deeds = (run.deeds + [stop]).sorted()
@@ -237,10 +245,31 @@ public struct LocalRun: Sendable {
         } else if graded { loseHeart() }
     }
 
-    private mutating func item(_ stop: Int, _ what: RunAct.ItemDo) throws {
+    private mutating func miss(_ stop: Int) { run.tally.wrong += 1; run.misses["\(stop)", default: 0] += 1 }
+
+    /// 支线的提示：点了就给下一条，不扣东西，不算换过。
+    private mutating func sideHint(_ seq: Int) throws {
+        guard let side = run.side else { throw refuse("DR_ORDER") }
+        guard seq >= side.hints.count else { return }
+        guard seq == side.hints.count else { throw refuse("DR_BAD_REQUEST") }
+        guard !side.done, side.hintLeft > 0 else { throw refuse("DR_ORDER") }
+        run.side!.hints.append(config.sideHints[side.hints.count]); run.side!.hintLeft -= 1
+    }
+
+    /// 宠物模式里问了第 i 句。这一句带着东西就给，一站只给一次；没带就什么都不变。
+    private mutating func ask(_ stop: Int, _ i: Int) throws {
         guard points != nil else { throw refuse("DR_ORDER") }
-        guard !gone.contains(stop) else { return }
-        guard let i = run.items.firstIndex(where: { $0.stop == stop }) else { throw refuse("DR_ORDER") }
+        guard let pet = config.pets?[stop], pet.leg.play == "ask", pet.leg.ask?.items.indices.contains(i) == true else { throw refuse("DR_BAD_REQUEST") }
+        guard stop == run.road.now || done.contains(stop) else { throw refuse("DR_ORDER") }
+        guard var gift = pet.gives[i], !asked.contains(stop) else { return }
+        asked.insert(stop); gift.stop = stop; gift.from = "ask"; gift.in = bagCount < RunRules.bag ? .bag : .wait
+        run.items.append(gift)
+    }
+
+    private mutating func item(_ stop: Int, _ what: RunAct.ItemDo, _ isAsked: Bool) throws {
+        guard points != nil else { throw refuse("DR_ORDER") }
+        guard !(isAsked ? askGone : gone).contains(stop) else { return }
+        guard let i = run.items.firstIndex(where: { $0.stop == stop && $0.isAsked == isAsked }) else { throw refuse("DR_ORDER") }
         let it = run.items[i]
         if what == .take {
             guard it.in == .wait else { return }
@@ -253,7 +282,8 @@ public struct LocalRun: Sendable {
             guard run.stat![stat] < RunRules.caps[stat] else { throw refuse("DR_FULL") }
             run.stat![stat] = min(RunRules.caps[stat], run.stat![stat] + it.d)
         }
-        run.items.remove(at: i); gone.insert(stop)
+        run.items.remove(at: i)
+        if isAsked { askGone.insert(stop) } else { gone.insert(stop) }
     }
 
     // MARK: 公用
@@ -289,7 +319,7 @@ public struct LocalRun: Sendable {
         put(d, at)
         if at == .mid, d.ok, config.hasSide {
             var side = Samples.run("支线做完").side!
-            side.tries = 0; side.done = !config.hasSideQuestion; side.reply = nil
+            side.tries = 0; side.done = !config.hasSideQuestion; side.reply = nil; side.hints = []; side.hintLeft = config.sideHints.count
             if config.hasSideQuestion { side.gift = nil } else { side.question = nil }
             run.side = side
         }
@@ -319,6 +349,7 @@ public struct LocalRun: Sendable {
         run.suggest = run.phase == .points ? RunRules.suggest(run.start!.base!) : nil
         run.clue = config.hasClue && (run.start?.ok == true || run.mid.map { $0.ok && $0.final } == true) ? Samples.run("走故事").clue : nil
         run.miss = run.mid.map { !$0.ok && $0.final } == true ? Samples.run("没有幸运，没过就定了").miss : nil
+        run.leg = run.start == nil || run.road.over || config.quietStops.contains(run.road.now) ? nil : config.pets?[run.road.now].map { var leg = $0.leg; leg.stop = run.road.now; leg.paper = config.petPaper; return leg }
         if run != before { run.stateVersion += 1 }
     }
 
