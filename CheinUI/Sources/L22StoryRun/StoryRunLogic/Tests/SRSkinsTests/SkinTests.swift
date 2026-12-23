@@ -27,6 +27,18 @@ final class SkinTests: XCTestCase {
         }
     }
 
+    /// 对、错、提示写成字：浅底六套加深，纸本蓝按故事页真正的底算；其余十四套和发光用的一样。
+    func testRightWrongHintWordsRead() {
+        let light = all.filter(\.isLight)
+        XCTAssertEqual(Set(light.map(name)), ["stardust/white", "paper/red", "paper/yellow", "paper/blue", "paper/white", "survival/white"])
+        for s in light {
+            let ground = s.look == .paper && s.palette == .blue ? RGBA(0xb08c62) : s.ground
+            for c in [s.textRight, s.textWrong, s.textHint] { XCTAssertGreaterThanOrEqual(contrast(c, ground), 4.5, name(s)) }
+            XCTAssertEqual(s.right, RGBA(0x34c759)); XCTAssertEqual(s.wrong, RGBA(0xff453a)); XCTAssertEqual(s.hint, RGBA(0xb8842b))
+        }
+        for s in all where !s.isLight { XCTAssertEqual([s.textRight, s.textWrong, s.textHint], [s.right, s.wrong, s.hint], name(s)) }
+    }
+
     /// 网页自己就不到 3:1 的三处，等业主定，先照网页。改好一处就要从这里删掉一处，多出一处也会失败。
     func testDieNumbersReadOnTheDie() {
         let known: Set = ["stardust/default 掷之前", "paper/blue 没过", "survival/blue 没过"]
