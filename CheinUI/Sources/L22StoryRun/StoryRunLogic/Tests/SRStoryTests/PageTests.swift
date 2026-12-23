@@ -21,6 +21,15 @@ final class PageFlowTests: XCTestCase {
         let rows = StoryPageFlow.rows([StoryBlock(id: "d", kind: .rollEntry(label: "掷"))])
         XCTAssertEqual(rows.map(\.id), ["d"]); XCTAssertEqual(rows[0].tails.count, 1)
     }
+    /// 一个换行一段；骰子跟最后一段；块的 id 还找得到。
+    func testEachLineIsItsOwnParagraph() {
+        let rows = StoryPageFlow.rows([StoryBlock(id: "t", kind: .text("一\n\n 二 \n三")), StoryBlock(id: "d", kind: .rollEntry(label: "掷")), StoryBlock(id: "空", kind: .text(" \n"))])
+        XCTAssertEqual(rows.map(\.id), ["t/0", "t/1", "t"])
+        XCTAssertEqual(rows.map(\.kind), [.text("一"), .text("二"), .text("三")])
+        XCTAssertEqual(rows.map(\.tails.count), [0, 0, 1])
+        XCTAssertEqual(StoryPageFlow.rowID(of: "d", in: rows), "t")
+    }
+
     func testPendingStop() {
         XCTAssertNil(StoryPageFlow.pendingStop([text("a", "一"), stop(1, .done(.none))], in: none))
         for state in [StoryStop.State.locked("先去柜台"), .open, .arrived, .checking] {

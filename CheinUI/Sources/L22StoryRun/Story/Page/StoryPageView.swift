@@ -36,7 +36,7 @@ public struct StoryPageView: View {
 
     public init(chapter: StoryChapter, snapshot: StoryRunSnapshot, onEvent: @escaping (StoryEvent) -> Void) {
         self.chapter = chapter; self.snapshot = snapshot; self.onEvent = onEvent
-        _known = State(initialValue: Set(chapter.blocks.map(\.id)))
+        _known = State(initialValue: Set(StoryPageFlow.rows(chapter.blocks).map(\.id)))
     }
 
     private var hold: StoryHold? { StoryPageFlow.hold(chapter.blocks, in: snapshot, last: page.next == .ending) }
@@ -60,7 +60,7 @@ public struct StoryPageView: View {
             let layout = StoryPageLayout(width: geo.size.width, height: geo.size.height + safe.top + safe.bottom,
                                          safeTop: safe.top, safeBottom: safe.bottom, type: em / 17)
             ZStack(alignment: .top) {
-                skin.ground.ignoresSafeArea()
+                StoryPageBackdrop(model: model, chapter: chapter.number, still: reduced, paused: covered || scene != .active)
                 scroll(layout)
                     .ignoresSafeArea(edges: .vertical)
                     .storyTapFinishesText()
@@ -72,6 +72,12 @@ public struct StoryPageView: View {
                     .accessibilityElement(children: .contain)
                     .accessibilitySortPriority(StoryPageOrder.bar.priority)
                     .accessibilityHidden(page.overlay != nil)
+                if skin.look == .paper, let count = page.stopsDone, count > 0 {
+                    StorySeals(count: count)
+                        .padding(.leading, 16)
+                        .padding(.top, 58)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if let overlay = page.overlay {
                     overlay.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
                 }
@@ -130,9 +136,9 @@ public struct StoryPageView: View {
             .onChange(of: opened, initial: true) { old, now in
                 if old != now { save() } // 先把老位置存给原来那个人、那一局
                 model.open(chapter, hold: hold?.id, scope: scope, layout: sign, saved: page.store.load)
-                known = Set(chapter.blocks.map(\.id))
+                known = Set(rows.map(\.id))
             }
-            .onChange(of: chapter.blocks.map(\.id)) { _, ids in known = Set(ids) }
+            .onChange(of: rows.map(\.id)) { _, ids in known = Set(ids) }
             .onChange(of: hold?.id) { _, id in model.setPending(id) }
             .onChange(of: arrived) { _, id in if let id, id == asked { tell(id, proxy) } }
             .task(id: "\(opened)|\(sign)") { await restore(proxy, rows: rows, layout: layout, sign: sign) }
@@ -256,6 +262,10 @@ public struct StoryPageView: View {
                 .accessibilitySortPriority(StoryPageOrder.title.priority)
                 .modifier(StoryArrive(y: carry, opacity: 1, motion: .storyCarry))
                 .padding(.bottom, 34)
+            StoryChapterRoute(chapter: chapter, firstStopNumber: page.firstStop, minutes: page.minutes)
+                .padding(.top, -8)
+                .padding(.bottom, 30)
+                .accessibilitySortPriority(StoryPageOrder.title.priority)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(rows) { row in
                     let delay = fresh[row.id]

@@ -24,6 +24,11 @@ public struct StoryPageContext {
     public var next: Next
     /// 主题名，写在「第几章」后面；空着就只写第几章。
     public var theme: String
+    /// 这一章第一站是全程的第几站；这一章约几分钟（不知道就不写）。
+    public var firstStop: Int
+    public var minutes: Int?
+    /// 全程走完了几站，服务器说的。纸本的红印照它数；不知道就不画。
+    public var stopsDone: Int?
     /// 谁的哪一局。没有就不记位置。
     public var scope: StoryPlaceScope?
     public var store: any StoryPlaceStore
@@ -43,11 +48,11 @@ public struct StoryPageContext {
     /// 还有站没到就想进下一章：主机用现有的提示条说这一句。
     public var onNotice: (CheinCopy) -> Void
 
-    public init(next: Next = .ending, theme: String = "", scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
+    public init(next: Next = .ending, theme: String = "", firstStop: Int = 1, minutes: Int? = nil, stopsDone: Int? = nil, scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
                 busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
                 dragging: Bool = false, paused: Bool = false, overlay: AnyView? = nil,
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in }) {
-        self.next = next; self.theme = theme; self.scope = scope; self.store = store; self.busy = busy; self.stop = stop; self.onMap = onMap
+        self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.scope = scope; self.store = store; self.busy = busy; self.stop = stop; self.onMap = onMap
         self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.onSeen = onSeen; self.onNotice = onNotice
     }
 }
