@@ -273,14 +273,15 @@ public enum ClubGovernanceSettlement: Equatable {
             guard let target = command.fields["targetMemberId"]?.int,
                   let snapshot = try? await access.read(.bans, scope: command.scope, options: [:]),
                   let rows = snapshot.value.array else { return .unknown }
-            outcome = rows.contains { $0["targetMemberId"].int == target && $0["status"].string == "ACTIVE" } ? .applied : .current(changed: false)
+            let banned: Bool = rows.contains(where: { $0["targetMemberId"].int == target && $0["status"].string == "ACTIVE" })
+            outcome = banned ? .applied : .current(changed: false)
         case .unban:
             // The ban list: that ban no longer active with the sent version is applied. Still the same: a late first
             // request and a new one compare the same version, so only one can apply.
             guard let banID = command.fields["banId"]?.int, let version = command.fields["version"]?.int,
                   let snapshot = try? await access.read(.bans, scope: command.scope, options: [:]),
                   let rows = snapshot.value.array else { return .unknown }
-            let row = rows.first { $0["id"].int == banID }
+            let row: ClubGovernanceValue? = rows.first(where: { $0["id"].int == banID })
             let unchanged = row?["status"].string == "ACTIVE" && row?["version"].int == version
             outcome = unchanged ? .current(changed: false) : .applied
         case .appeal:
@@ -288,7 +289,8 @@ public enum ClubGovernanceSettlement: Equatable {
             // (该封禁已有待处理申诉).
             guard let snapshot = try? await access.read(.cases, scope: command.scope, options: [:]),
                   let rows = snapshot.value.array ?? snapshot.value["data"].array else { return .unknown }
-            outcome = rows.contains { $0["caseType"].string == "APPEAL" && $0["status"].string == "PENDING" } ? .applied : .current(changed: false)
+            let pending: Bool = rows.contains(where: { $0["caseType"].string == "APPEAL" && $0["status"].string == "PENDING" })
+            outcome = pending ? .applied : .current(changed: false)
         case .hostApply:
             // The status read carries the account's current role: "club" once the application arrived.
             let snapshot = try? await access.read(.hostStatus, scope: ClubGovernanceScope(), options: [:])
