@@ -41,33 +41,33 @@ struct StoryRunShot: Identifiable {
     story-next|story|一章的尽头|走故事|StoryPageView||
     story-next-blocked|story|还有一站没到|走故事|StoryPageView||
     story-end-die|story|结局前那颗骰子|结尾可以掷|StoryPageView||
-    story-end-blocked|story|路上没掷，先回去掷|绕过骰子那一站，直接掷结尾|StoryPageView||
+    story-end-blocked|story|路上没掷，先回去掷|路上可以掷|StoryPageView||
     story-whole-line|story|圆满：那句话占一屏|圆满|StoryEndingView||
     story-whole-end|story|圆满：最后几行|圆满|StoryEndingView||
     story-regret-line|story|遗憾：没写成的一句|遗憾|StoryEndingView||
     story-regret-end|story|遗憾：最后几行|遗憾|StoryEndingView||
-    story-finish|story|收下纪念那一行|圆满|StoryPageView||
+    story-finish|story|收下纪念那一行|圆满|StoryEndingView||
     story-card-front|story|纪念卡正面|圆满|StoryCardView||
     story-card-back|story|纪念卡背面|圆满|StoryCardView||
     story-card-regret|story|纪念卡：遗憾那版|遗憾|StoryCardView||
     story-card-share|story|分享出去的那张|圆满|StoryCardView||
-    story-recap|story|这一趟的记录|圆满|||
+    story-recap|story|这一趟的记录|圆满|StoryToolsSheet||
     story-bar|story|顶栏|走故事|StoryBarView||
     story-bar-low|story|顶栏：只剩一颗心|没体力了|StoryBarView||
     story-bar-gold|story|顶栏：幸运满五|满幸运|StoryBarView||
     story-leave|story|离开前问一句|走故事|StoryBarView||
     story-tools|story|游玩工具|走故事|||
-    story-bag-items|story|背包：物品|背包里有东西|||
-    story-bag-empty|story|背包：空的|走故事|||
-    story-bag-wait|story|背包：待领取|背包里有东西|||
+    story-bag-items|story|背包：物品|背包里有东西|StoryToolsSheet||
+    story-bag-empty|story|背包：空的|走故事|StoryToolsSheet||
+    story-bag-wait|story|背包：待领取|背包里有东西|StoryToolsSheet||
     story-bag-detail|story|背包：一件东西|背包里有东西|||
-    story-bag-clues|story|背包：线索|开局赢，等分点|||
+    story-bag-clues|story|背包：线索|开局赢，等分点|StoryToolsSheet||
     story-bag-tasks|story|背包：任务|走故事|||
     story-status|story|我的状态|背包里有东西|||
-    story-item-got|story|获得道具的小卡|背包里有东西|||
+    story-item-got|story|获得道具的小卡|背包里有东西|StoryItemNotice||
     story-stamp|story|盖印飞进背包|走故事|||
-    story-hint|story|要提示|用幸运换了提示|||
-    story-hints-list|story|提示、线索、证据卡、奖励、记录、人物表|用幸运换了提示|||
+    story-hint|story|要提示|用幸运换了提示|StoryToolsSheet||
+    story-hints-list|story|提示、线索、证据卡、奖励、记录、人物表|用幸运换了提示|StoryToolsSheet||
     story-settings|story|设置|走故事|||
     story-map|story|导航|走故事|||
     story-walk|story|边走边听|走故事|||
@@ -105,16 +105,16 @@ struct StoryRunShot: Identifiable {
     dice-end-direct|dice|结尾：没有支线的加成|绕过骰子那一站，直接掷结尾|||
     dice-still|dice|减弱动态|路上没过，问要不要重掷|||still
     dice-offline|dice|点数没回来|还没掷开局|SRDieLayer||
-    feel-lose|dice|掉一颗心|走故事|||
-    feel-last|dice|只剩一颗|没体力了|||
-    feel-luck|dice|一次答对得一颗|走故事|||
-    heal-hp|dice|没心了|没心了|||
-    heal-sta|dice|没体力了|没体力了|||
-    heal-fill|dice|撞满一格|没心了|||
-    heal-hand|dice|不会摇也能过|没心了|||
-    heal-done|dice|活过来了|没心了|||
-    pet-corner|dice|故事页角上的宠物|走故事|PetPicture||
-    pet-corner-say|dice|宠物说一句|路上可以掷|||
+    feel-lose|dice|掉一颗心|走故事|SRFeelOverlay||
+    feel-last|dice|只剩一颗|没体力了|SRFeelOverlay||
+    feel-luck|dice|一次答对得一颗|走故事|SRFeelOverlay||
+    heal-hp|dice|没心了|没心了|SRHealView||
+    heal-sta|dice|没体力了|没体力了|SRHealView||
+    heal-fill|dice|撞满一格|没心了|SRHealView||
+    heal-hand|dice|不会摇也能过|没心了|SRHealView||
+    heal-done|dice|活过来了|没心了|SRHealView||
+    pet-corner|dice|故事页角上的宠物|走故事|SRPetView||
+    pet-corner-say|dice|宠物说一句|路上可以掷|SRPetView||
     pet-tuck|dice|收起来|走故事|||
     pet-mode|dice|宠物模式|走故事|||
     pet-talk|dice|宠物模式：打字聊|走故事|||
@@ -164,7 +164,7 @@ struct StoryRunShot: Identifiable {
     q-sending|questions|交了，等结果|走故事|QZQuestionScreen||
     q-offline|questions|断网|走故事|QZQuestionScreen||
     base-pets|base|五只宠物|走故事|PetPicture||
-    base-petpick|base|我的伙伴|走故事||stardust|
+    base-petpick|base|我的伙伴|走故事|PetPickPanel|stardust|
     base-skins|base|四主题 × 五配色|走故事|SkinBackdrop||
     """
 }
