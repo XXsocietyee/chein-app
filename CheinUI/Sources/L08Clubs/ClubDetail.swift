@@ -3286,14 +3286,19 @@ struct ClubDetailPage: View {
             posterCard
                 .id("poster-\(posterStyle)")
                 .l08DtStagger(0, step: 0)
-            HStack(spacing: CheinSpace.side) {
-                ForEach(Array(styles.enumerated()), id: \.offset) { index, style in
-                    CheinChip(style.text(lang), isOn: posterStyle == index) {
-                        posterStyle = index
-                        if index == 2 { sealTaps += 1 }
+            // Point 7: at large text the style chips scroll sideways instead of breaking inside a word.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CheinSpace.side) {
+                    ForEach(Array(styles.enumerated()), id: \.offset) { index, style in
+                        CheinChip(style.text(lang), isOn: posterStyle == index) {
+                            posterStyle = index
+                            if index == 2 { sealTaps += 1 }
+                        }
+                        .fixedSize()
                     }
                 }
             }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             HStack(alignment: .top, spacing: CheinRadius.s) {
                 posterAction("arrow.down.to.line", CheinCopy(zh: "保存到相册", en: "Save to Photos"), busy: posterSaving) {
                     guard !posterSaving else { return }
@@ -3406,6 +3411,8 @@ struct ClubDetailPage: View {
         .background(ground, in: CheinRadius.continuous(CheinRadius.card))
         .padding(posterStyle == 2 ? CheinRadius.xs : CheinSpace.side)
         .background(posterStyle == 2 ? CheinColor.sealInk : ground, in: CheinRadius.continuous(CheinRadius.card))
+        // Point 7: the poster is a picture to export with a fixed layout; its own text does not follow the text size.
+        .dynamicTypeSize(.large)
     }
 
     #if canImport(UIKit)
