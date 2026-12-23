@@ -203,6 +203,24 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
         XCTAssertTrue(gate.claimResubmit(PlayPhotoModelConsentRefused(sessionID: 601, version: 3, key: "k2", imageURL: nil)))
     }
 
+    func testAfterTheServerReasonALaterTapStillAsksUntilANewAgreement() async throws {
+        let recorder = FakePhotoConsent(); recorder.agreed = true   // latest still shows an older AGREE
+        let gate = makeGate(.china, recorder)
+        gate.forget()
+        let declinedStart = await gate.begin()
+        let declinedOpen = try ticket(declinedStart)
+        let declined = await gate.finish(declinedOpen, answer: .decline, pageStillCurrent: { true })
+        XCTAssertEqual(declined, .declined)
+        let retapStart = await gate.begin()
+        let retap = try ticket(retapStart)
+        XCTAssertEqual(recorder.log, [], "the old latest row is not read again")
+        let agreed = await gate.finish(retap, answer: .agree, pageStillCurrent: { true })
+        XCTAssertEqual(agreed, .proceed)
+        let afterAgree = await gate.begin()
+        XCTAssertEqual(afterAgree, .proceed)
+        XCTAssertEqual(recorder.log, ["save"])
+    }
+
     // MARK: the existing compliance client
 
     private func compliance(_ fake: PhotoConsentHTTPFake, session: ComplianceSession) throws -> (AccountCompliancePhotoModelConsent, ComplianceFileJournal) {

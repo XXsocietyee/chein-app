@@ -89,6 +89,9 @@ public struct PlayPhotoModelConsentRefused: Equatable, Sendable {
     private var agreedAccountID: Int?
     private var openTicket: Ticket?
     private var retriedStates: Set<String> = []
+    /// Set by `forget` (the server refused a photo for a missing agreement): the latest row is not trusted again
+    /// until a new 单独同意 is saved, so a later tap still asks instead of skipping on an old AGREE row.
+    private var latestDistrusted = false
 
     public init(market: @escaping () -> RegionalMarket?, recorder: @escaping () -> (any PhotoModelConsentRecording)?) {
         self.market = market; currentRecorder = recorder
@@ -101,7 +104,7 @@ public struct PlayPhotoModelConsentRefused: Equatable, Sendable {
     public func begin(askAgain: Bool = false) async -> Start {
         guard PhotoCheckPolicy.asksForModelAgreement(market: market()) else { return .noModelCheck }
         guard let recorder = currentRecorder(), let account = recorder.accountID, account > 0 else { return .signedOut }
-        if askAgain {
+        if askAgain || latestDistrusted {
             agreedAccountID = nil
             let ticket = Ticket(id: UUID(), accountID: account)
             openTicket = ticket
@@ -133,7 +136,7 @@ public struct PlayPhotoModelConsentRefused: Equatable, Sendable {
             guard let recorder else { return .reconfirm }
             do { try await recorder.recordAgreement() } catch { return .failed }
             guard currentRecorder()?.accountID == ticket.accountID else { return .reconfirm }
-            agreedAccountID = ticket.accountID
+            agreedAccountID = ticket.accountID; latestDistrusted = false
             return pageStillCurrent() ? .proceed : .reconfirm
         }
     }
@@ -142,7 +145,7 @@ public struct PlayPhotoModelConsentRefused: Equatable, Sendable {
     public func abandon(_ ticket: Ticket) { if openTicket == ticket { openTicket = nil } }
 
     /// The server still answered PHOTO_MODEL_CONSENT_REQUIRED: what was remembered no longer counts.
-    public func forget() { agreedAccountID = nil }
+    public func forget() { agreedAccountID = nil; latestDistrusted = true }
 
     /// One automatic resubmit per stop state after a new 单独同意. False for any later refusal at the same state.
     public func claimResubmit(_ refused: PlayPhotoModelConsentRefused) -> Bool {
