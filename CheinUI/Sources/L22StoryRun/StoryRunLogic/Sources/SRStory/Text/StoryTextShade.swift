@@ -1,4 +1,5 @@
 import Foundation
+import SRCore
 import SRSkins
 
 /// 正文后面的影子，数从网页 `.rd .ln` 的计算样式读来，二十种配色都量过。
