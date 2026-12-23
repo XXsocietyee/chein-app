@@ -15,10 +15,24 @@ import UIKit
     /// 快要用了先开好，第一下不迟到。
     func prepare() { if isEnabled() { hasEngine ? start() : plain.prepare() } }
 
+    /// 骰子停在几。掷出 20 落定那一下不一样，可是骰子报名字时不带点数，由输赢那一层把骰子接过来看。
+    var landedFace: () -> Int? = { nil }
+
     func feel(_ name: DGFeel, strength: Double) {
+        if name == .dieSettle, landedFace() == 20 { return buzz(.settleTwenty) }
         sound?.sound(name, strength: strength)
         guard gate.allow(name, at: ProcessInfo.processInfo.systemUptime, enabled: isEnabled()) else { return }
-        let pattern = SRFeelTable.pattern(name, strength: strength)
+        send(SRFeelTable.pattern(name, strength: strength))
+    }
+
+    /// 网页里的某一处，毫秒照抄。
+    func buzz(_ buzz: SRFeelBuzz) {
+        sound?.sound(buzz.nearest, strength: 1)
+        guard gate.allow(buzz, at: ProcessInfo.processInfo.systemUptime, enabled: isEnabled()) else { return }
+        send(buzz.pattern)
+    }
+
+    private func send(_ pattern: SRFeelPattern) {
         guard hasEngine else { plain.impactOccurred(intensity: CGFloat(pattern.beats.map(\.intensity).max() ?? 0.5)); return }
         start()
         // 被电话打断过，引擎可能已经停了：重开一次再试，还不行就算了，下一下再说。
@@ -60,5 +74,12 @@ import UIKit
     }
     /// 离开这一页。
     func stop() { resting?.cancel(); isRunning = false; engine?.stop(completionHandler: nil); engine = nil }
+}
+
+extension DGFeelSink {
+    /// 报网页里的某一处。认得的照毫秒震，不认得的（替身、预览）收最近的那个名字。
+    @MainActor func buzz(_ buzz: SRFeelBuzz) {
+        if let haptics = self as? SRFeelHaptics { haptics.buzz(buzz) } else { feel(buzz.nearest, strength: 1) }
+    }
 }
 #endif

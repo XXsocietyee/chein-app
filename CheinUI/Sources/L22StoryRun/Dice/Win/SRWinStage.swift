@@ -1,4 +1,5 @@
 #if canImport(UIKit)
+import Metal
 import QuartzCore
 import SwiftUI
 import UIKit
@@ -14,8 +15,21 @@ import UIKit
 extension SRDieRivalController: SRWinRival {}
 
 /// 能直接站到一处的宠物：被光推开半步、让出自己那颗骰子。只会走不会站过去的，这两样就省掉。
-@MainActor protocol SRWinPetSpot: DGPetHandle { func put(at spot: DGGround) }
-extension SRPetController: SRWinPetSpot {}
+@MainActor protocol SRWinPetSpot: DGPetHandle {
+    func put(at spot: DGGround)
+    /// 自己跳一下，手上没有感觉：网页里它跳是不震的。
+    func bounce(_ height: Double)
+    /// 此刻立成什么样、画的是哪几张图；影子和身上的光跟着它。
+    var pose: SRWinPetPose { get }
+    var picture: [SRPetPlayer.Layer] { get }
+    /// 现在能不能为了朝着自己那颗整个翻过来：走着、说着话的时候不翻。
+    var canTurn: Bool { get }
+}
+extension SRPetController: SRWinPetSpot {
+    var pose: SRWinPetPose { .make(place: place, tall: tall, scale: camera.scale(at: spot.distance), flipped: walk.isWalking && walk.isFlipped) }
+    var picture: [SRPetPlayer.Layer] { player.layers }
+    var canTurn: Bool { bubble == nil && !walk.isWalking }
+}
 
 /// 输赢那一下的总指挥：一个钟，两层画面、两颗骰子、宠物、震动都跟着它走。
 @MainActor final class SRWinStage: ObservableObject {
@@ -25,6 +39,8 @@ extension SRPetController: SRWinPetSpot {}
         var zoom = 1.0, focus = UnitPoint.center, shake = 0.0
         /// 宠物身上：被照亮多少、暗下去多少、这一刻该不该翻过来朝着自己那颗。
         var petLight = 0.0, petDim = 0.0, petFlip = false
+        /// 宠物身上的光由画布照着它的轮廓画；不然只能整个提亮一点。
+        var isPetPainted = false
     }
     @Published private(set) var outside = Outside()
     /// 正在演，还没到能往下走的时候；这时点一下交给 tap()。
@@ -39,10 +55,13 @@ extension SRPetController: SRWinPetSpot {}
     let look: DGLook, tone: SRGroundTone
     var camera: DGCamera
     var reduced = false
-    weak var die: (any DGDieHandle)?
+    weak var die: (any DGDieHandle)? { didSet { listen() } }
     weak var rival: (any SRWinRival)?
     weak var pet: (any DGPetHandle)?
-    weak var feel: (any DGFeelSink)?
+    weak var feel: (any DGFeelSink)? { didSet { listen() } }
+    /// 外面有没有照 petFlip 把宠物翻过来；预览里没翻，画布也就不翻。
+    var turnsPet = true
+    private var picture: SRWinPetPicture?, isFrozen = false
 
     /// 此刻画什么；nil 是没在演。
     private(set) var light: SRWinLight?
@@ -73,6 +92,15 @@ extension SRPetController: SRWinPetSpot {}
         func color(_ c: SRGroundRGB) -> SIMD4<Float> { SIMD4(Float(c.r / 255), Float(c.g / 255), Float(c.b / 255), 0) }
         self.look = look; self.tone = tone; self.camera = camera; self.pale = pale; gain = 0.62 - 0.57 * pale
         self.ink = Paint(bright: color(ink.bright), base: color(ink.base), goldBright: color(SRWinInk.gold.bright), goldBase: color(SRWinInk.gold.base), rival: color(SRWinInk.rival), ground: color(SRWinInk.ground(tone)))
+    }
+
+    /// 掷出 20 落定那一下是三下，别的点数一下。骰子报震动时不带点数，这里让震动那头自己来看骰子停在几。
+    private func listen() {
+        guard let haptics = feel as? SRFeelHaptics else { return }
+        haptics.landedFace = { [weak die = die as? SRDieController] in
+            guard let die, die.motion.mode == .resting else { return nil }
+            return die.motion.face
+        }
     }
 
     // MARK: 外面叫的
@@ -128,6 +156,7 @@ extension SRPetController: SRWinPetSpot {}
         begin(receipt: receipt, need: need, kind: kind, elapsed: elapsed, canReroll: canReroll, luck: luck)
         guard var run else { return }
         if run.plan.reduced { settle(); return }
+        isFrozen = true
         run.time = max(0, time)
         lens.step(from: 0, to: run.time, plan: run.plan, kind: kind, full: run.full)
         let now = SRWinLight.at(run.time, plan: run.plan, kind: kind, full: run.full, distance: run.distance, look: look, pale: pale)
@@ -145,6 +174,7 @@ extension SRPetController: SRWinPetSpot {}
         if now.isRivalOut { rival?.dim() } else { rival?.setHeat(now.rivalHeat) }
         publish(now)
         redraw()
+        keepUp()
     }
 
     // MARK: 开头和结尾
@@ -152,7 +182,7 @@ extension SRPetController: SRWinPetSpot {}
     private func begin(receipt: DGReceipt, need: Int, kind: DGRollKind, elapsed: Double, canReroll: Bool, luck: Int?) {
         finish(turn)
         clear()
-        turn += 1
+        turn += 1; isFrozen = false
         let tier = SRWinTier.of(receipt: receipt, need: need)
         // 最后那颗加成刚刚越过门槛：已经悬过一次了，光不再慢慢走。
         let leaped = receipt.passed && tier != .lucky && tier != .crit && receipt.natural < need && receipt.total > receipt.natural
@@ -170,7 +200,7 @@ extension SRPetController: SRWinPetSpot {}
         let gap = cells.count > 1 ? length / Double(cells.count - 1) : 8
         let dx = home.x - mine.ground.x, dz = home.distance - mine.ground.distance, away = max(hypot(dx, dz), 0.001)
         run = Run(plan: plan, kind: kind, full: tier == .lucky && (luck ?? receipt.after.luck) >= 5, distance: away,
-                  cues: SRWinPetCue.make(plan: plan, kind: kind, distance: away), home: home, away: (dx / away, dz / away),
+                  cues: SRWinPetCue.make(plan: plan, kind: kind, distance: away, full: tier == .lucky && (luck ?? receipt.after.luck) >= 5), home: home, away: (dx / away, dz / away),
                   dieIsRight: his.ground.x > home.x, hasRival: rival != nil, stone: min(11, max(4.6, gap * 0.82)))
         lens.reset()
         light = SRWinLight.at(0, plan: plan, kind: kind, full: run?.full ?? false, distance: away, look: look, pale: pale)
@@ -193,9 +223,22 @@ extension SRPetController: SRWinPetSpot {}
         die?.light(outcome(plan.tier)); die?.setHeat(now.dieHeat)
         if now.isRivalOut { rival?.dim() } else { rival?.setHeat(now.rivalHeat) }
         pet?.play(plan.tier.passed ? .sad : .cheer, duration: nil)
-        feel?.feel(name(plan.tier), strength: 1)
+        feel?.buzz(plan.tier.passed ? .reducedWin : .reducedLose)
         publish(now)
         redraw()
+        keepUp()
+    }
+
+    /// 停在一刻不走钟的时候，宠物那张图可能过一会儿才到：到了影子才换成真的轮廓。
+    private func keepUp() {
+        let mine = turn
+        Task { [weak self] in
+            for _ in 0..<12 {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, self.turn == mine, self.link == nil, let now = self.light else { return }
+                self.publish(now); self.redraw()
+            }
+        }
     }
 
     private func finish(_ which: Int) {
@@ -221,8 +264,8 @@ extension SRPetController: SRWinPetSpot {}
     private func outcome(_ tier: SRWinTier) -> DGDieLight {
         switch tier { case .crit: .critical; case .lucky: .lucky; case .near, .far: .failed; case .edge, .win, .big: .passed }
     }
-    private func name(_ tier: SRWinTier) -> DGFeel {
-        switch tier { case .crit: .crit; case .lucky: .winLucky; case .near, .far: .lose; case .edge, .win, .big: .win }
+    private func buzz(_ tier: SRWinTier) -> SRFeelBuzz {
+        switch tier { case .crit: .winTwenty; case .lucky: .winLucky; case .near, .far: .lose; case .edge: .winEdge; case .win, .big: .winPlain }
     }
 
     // MARK: 每一帧
@@ -265,7 +308,7 @@ extension SRPetController: SRWinPetSpot {}
         if isPlaying, t >= plan.duration { finish(turn) }
         // 往下走了光还留着：慢一点画；再久就停住不动。还能重掷的那点光一直一明一暗。
         if !isPlaying {
-            if !plan.keepsGlow, t > plan.duration + 6 { stopClock() } else { link?.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30) }
+            if !plan.keepsGlow, t > plan.duration + 6 { stopClock(); publish(now); redraw() } else { link?.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30) }
         }
     }
 
@@ -274,22 +317,22 @@ extension SRPetController: SRWinPetSpot {}
         let plan = run.plan, tier = plan.tier, go = plan.release + plan.stop
         func at(_ moment: Double) -> Bool { a < moment && b >= moment }
         let flip = plan.touch + plan.lose
-        if tier == .lucky, at(flip) { die?.light(.lucky); feel?.feel(.tap, strength: 1) }
-        if tier == .lucky, at(flip + plan.pull) { pet?.squash(-1.4); feel?.feel(.tap, strength: 1) }
-        if tier.passed, tier != .lucky, at(plan.touch) { pet?.squash(-0.7); feel?.feel(.tap, strength: 0.6) }
+        if tier == .lucky, at(flip) { die?.light(.lucky); feel?.buzz(.flip) }
+        if tier == .lucky, at(flip + plan.pull) { pet?.squash(-1.4); feel?.buzz(.pulled) }
+        if tier.passed, tier != .lucky, at(plan.touch) { pet?.squash(-0.7); feel?.buzz(.snuff) }
         if at(plan.release) {
             if tier != .lucky { die?.light(outcome(tier)) }
-            feel?.feel(name(tier), strength: 1)
+            feel?.buzz(buzz(tier))
         }
-        if tier == .crit, at(go + 0.62) { pet?.squash(-3); feel?.feel(.tap, strength: 1) }
-        if run.full, at(go + 0.5) { pet?.squash(-2.4); feel?.feel(.tap, strength: 1) }
-        // 每亮一格轻轻一下；最后两格慢，也重一点。太密的不震。
-        let lit = b < plan.release ? Int(max(now.head, now.back).rounded(.down)) : run.step
-        if tier == .lucky, a < flip, b >= flip { run.step = 0 }
+        if tier == .crit, at(go + 0.62) { pet?.squash(-3); feel?.buzz(.secondTwenty) }
+        if run.full, at(go + 0.5) { pet?.squash(-2.4); feel?.buzz(.secondLucky) }
+        // 每亮一格轻轻一下；最后两格慢，也重一点。太密的不震。幸运先输掉那一段不震，光倒着流回来才一格一格震。
+        if tier == .lucky, b < flip { return }
+        let lit = b < plan.release ? Int(max(tier == .lucky ? 0 : now.head, now.back).rounded(.down)) : run.step
         if lit > run.step {
             let last = plan.last > 0 && plan.reached - lit < 2
             run.step = lit
-            if last || b - run.lastTick > 0.055 { run.lastTick = b; feel?.feel(.dieShake, strength: last ? 1 : 0.2) }
+            if last || b - run.lastTick > (tier == .lucky ? 0.04 : 0.055) { run.lastTick = b; feel?.buzz(tier == .lucky ? .pull : last ? .stepLast : .step) }
         }
     }
 
@@ -304,9 +347,9 @@ extension SRPetController: SRWinPetSpot {}
         let toward = run.dieIsRight ? 1.0 : -1.0
         if cue.squash != 0 { pet?.squash(cue.squash) }
         if cue.lean != 0 { pet?.lean(cue.lean * toward) }
-        if cue.hop > 0 { pet?.hop(cue.hop) }
+        if cue.hop > 0 { if let pet = pet as? any SRWinPetSpot { pet.bounce(cue.hop) } else { pet?.hop(cue.hop) } }
         if cue.dieHop > 0 { rival?.hop(cue.dieHop) }
-        if cue.dieHop >= 6 || cue.towardDie && cue.squash < -1.5 && !run.plan.tier.passed { feel?.feel(.tap, strength: 0.6) }
+        if let one = cue.buzz { feel?.buzz(one) }
     }
 
     /// 被光推开半步；顺便保证不挡住自己那颗。
@@ -328,10 +371,24 @@ extension SRPetController: SRWinPetSpot {}
             if cue.clip == .sniff { next.petFlip = cue.towardDie == run.dieIsRight }
             if cue.clip == .poke { next.petFlip = !run.dieIsRight }
         }
+        next.isPetPainted = paintsPet(now)
         if next != outside { outside = next }
     }
 
     // MARK: 画面
+
+    /// 身上的光只在钟走着的时候画：停了钟宠物还在动，轮廓就对不上了。
+    func paintsPet(_ now: SRWinLight) -> Bool {
+        guard !surfaces.isEmpty, link != nil || isFrozen, let pet = pet as? any SRWinPetSpot else { return false }
+        return !pet.picture.isEmpty && now.petLight + now.petWarm + now.dim > 0.004
+    }
+    /// 宠物这一格的图，画之前叫一次。
+    func petTexture(_ device: MTLDevice, _ buffer: MTLCommandBuffer) -> MTLTexture? {
+        if picture == nil { picture = SRWinPetPicture(device: device, shape: .of(pet?.pet ?? .peng)) }
+        picture?.update((pet as? any SRWinPetSpot)?.picture ?? [])
+        picture?.prepare(buffer)
+        return picture?.texture
+    }
 
     func redraw() {
         for surface in surfaces { surface.show(light != nil) }
@@ -343,7 +400,7 @@ extension SRPetController: SRWinPetSpot {}
     /// 离开这一场：等着的人放走，钟停掉。
     func disappear() {
         onScreen = max(0, onScreen - 1)
-        if onScreen == 0 { finish(turn); clear() }
+        if onScreen == 0 { finish(turn); clear(); picture = nil }
     }
 
     /// 把这一刻的数排成着色器要的样子。顺序见 SRWinShader。
@@ -362,7 +419,20 @@ extension SRPetController: SRWinPetSpot {}
         slots[12] = f(camera.horizon, pixelsPerPoint, camera.focal, SRWinSurface.bleed); slots[13] = f(l.head, l.back, l.missingFrom, l.ember)
         slots[14] = f(l.steps, l.bright, Double(cells.count), run.stone); slots[15] = f(l.few, l.dust, DGCamera.eye, SRGroundTexture.melt)
         slots[16] = f(l.rivalPuff, l.petPuff, 0, 0); slots[17] = ink.ground
+        let handle = pet as? any SRWinPetSpot, pose = handle?.pose ?? Self.plain(pet, tall: tall)
+        let isTurned = turnsPet && outside.petFlip && handle?.canTurn == true
+        // 从宠物身子中间往你那颗看过去的方向，屏幕上量，y 朝上。
+        let middle = foot.y - pose.tall * 0.5 * pose.scaleY * foot.scale, dx = mine.x - foot.x, dy = middle - mine.y, far = max(1, hypot(dx, dy)), other = rival?.onScreen ?? (x: his.x, y: his.y, radius: his.radius)
+        slots[19] = f(pose.width, pose.height, pose.tall, pose.lift); slots[20] = f(pose.scaleX, pose.scaleY, pose.tilt, pose.flipped != isTurned ? -1 : 1)
+        slots[21] = f(foot.x, foot.y, foot.scale, l.petDim); slots[22] = f(dx / far, dy / far, l.petLight, l.petWarm)
+        slots[23] = f(other.x, other.y, other.radius, SRPetPlace.foot)
         slots[18] = look == .survival && !l.isGold ? SIMD4(1, 1, 1, 0) : slots[8]
+    }
+
+    /// 不是真宠物（替身）：照身材立一个。
+    private static func plain(_ pet: (any DGPetHandle)?, tall: Double) -> SRWinPetPose {
+        let whole = tall / max(0.1, SRPetShape.of(pet?.pet ?? .peng).tall), height = whole * SRPetPlace.cellHeight
+        return SRWinPetPose(width: height * SRPetPlace.cellAspect, height: height, tall: whole)
     }
 
     private func startClock() {
