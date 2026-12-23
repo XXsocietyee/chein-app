@@ -525,6 +525,8 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(L18PublishLive.l18KeptRequestStep(draft, keptHash: "h1", pageHash: "h1") == .resend)
     #expect(L18PublishLive.l18KeptRequestStep(draft, keptHash: nil, pageHash: "h1") == .resend)
     #expect(L18PublishLive.l18KeptRequestStep(nil, keptHash: "h1", pageHash: "h1") == .resend)
+    // Changed and no status: the first request may have arrived, so nothing is written.
+    #expect(L18PublishLive.l18KeptRequestStep(nil, keptHash: "h1", pageHash: "h2") == .unconfirmed)
     #expect(L18PublishLive.l18KeptRequestStep(TopicPublicationStatus(review: .init(state: "DRAFT")), keptHash: "h1", pageHash: "h1") == .resend)
     // Changed, still a draft: update first, then publish-draft with the kept id.
     #expect(L18PublishLive.l18KeptRequestStep(draft, keptHash: "h1", pageHash: "h2") == .update)

@@ -268,6 +268,9 @@ extension L18PublishLive {
             case .update:
                 // Changed and still a draft: update, country, check, then publish-draft with the kept id.
                 break
+            case .unconfirmed:
+                // Changed, and the status can't be read: the first request may have arrived. Nothing is written.
+                return .unconfirmed(step: .publish, topicID: topicID)
             case .sent(let keepLocal):
                 _ = l18Keep(nil, topicID: topicID, session: session)
                 // Changed after the send: the newer text exists only on this phone, so it stays there.
@@ -385,11 +388,14 @@ extension L18PublishLive {
     /// - still a draft (or no status to read), unchanged → the same request again, nothing else;
     /// - still a draft, changed → update, country, check, then publish-draft with the same id;
     /// - no longer a draft → it arrived; a changed page keeps its device copy.
-    enum L18KeptRequestStep: Equatable { case resend, update, sent(keepLocal: Bool) }
+    enum L18KeptRequestStep: Equatable { case resend, update, sent(keepLocal: Bool), unconfirmed }
 
+    /// No status and an unchanged page: the same request again (the server answers one id once). No status and a
+    /// changed page: the first request may have arrived, so nothing is written until the status can be read.
     static func l18KeptRequestStep(_ status: TopicPublicationStatus?, keptHash: String?, pageHash: String) -> L18KeptRequestStep {
         let unchanged: Bool = keptHash == nil || keptHash == pageHash
-        let draft: Bool = status == nil || status?.draft?.isDraft == true || status?.review?.state == "DRAFT"
+        guard let status else { return unchanged ? .resend : .unconfirmed }
+        let draft: Bool = status.draft?.isDraft == true || status.review?.state == "DRAFT"
         if draft { return unchanged ? .resend : .update }
         return .sent(keepLocal: !unchanged)
     }
