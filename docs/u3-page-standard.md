@@ -1,0 +1,41 @@
+# Every page to the standard: working brief for the area agents of ui-3
+
+The owner's top priority: **every page a player can reach in the released app meets the standard.** You own the pages named in your task. Find what fails, fix it, and write down one row per page.
+
+## The standard
+- **A. Approved HTML.** A page that exists in the approved HTML looks like it: same layout, structure, order, components and texts. The HTML is final and is never changed. Colour: black, white and grey; icons and the letter circles of people and clubs may be coloured; theme looks and the owner's games keep their colours. Warm brown, red or gold in the HTML is not a fault of the app. Red only for errors and for ending or deleting something.
+- **B. Pages that are not in the HTML** have a real reference and are built from our components in the look of the approved pages. You cannot search for references: write "needs a reference row" in the table when none is named in the code or its PR.
+- **C. Texts.** Short, professional product terms. No helper notes, no captions that explain the obvious, no developer words, no jokes. An empty or failed state has one title, at most one line and one action. Texts of the approved HTML stay. Chinese and English both.
+- **D. Native.** System navigation, back swipe, sheets with the kit's sheet frame, context menus, haptics on real actions, Dynamic Type without cut or overlapping text, 44 pt targets, VoiceOver labels, Reduce Motion. Built from `CheinDesign`, the same solution for the same thing on every page of the tab. `docs`/`NATIVE-RULES.md` in the repository applies.
+- **E. Honest in Release.** Every button does what it says or is not there. No message that claims something which did not happen. No sample data. No way into a page that only says 暂未开放 or 暂不可用: then the way in goes. Loading, empty, failed (with 重试), signed out and offline each have a proper state.
+
+## Not in 1.0: no way in, nothing visible
+Friends, channel management in the Discord style (roles, categories, webhooks), moderation and appeals of channels, sign-up lists, voice, video and file messages, read marks, group extras (edit, recall, pin, search, slow mode), `crew-diary`, `channel-info`, `chat-photos`, buying passes on iOS, all AI functions, StandBy and passport widgets. If the server answers a switch, the function shows only when the switch is true; missing means false.
+
+## How
+1. Work from the branch named in your task. `CheinUI/Sources/<module>/pages.txt` and `Catalog.swift` list pages and states; `App/CheinData*Live.swift` is what Release uses; samples are only allowed where `CheinData.samplesAllowed` is true (never in Release).
+2. **Which pages can a player reach?** Follow the links (`session.open`, `CheinRoute`, `CheinLink`, `CheinRoutedPage`, notifications, universal links) from the tabs. A page without a way in gets the row "not reachable in 1.0" and no work.
+3. **Compare with the pictures.** Left half HTML, right half app:
+   `git fetch origin parity-pairs/ui/batch-1222-b20 parity-pairs/ui/batch-1222-b22`, then write each picture out of the repository tree, for example `git show origin/parity-pairs/ui/batch-1222-b22:<page>@<state>.jpg > /tmp/pairs/<page>@<state>.jpg`, and open it with Read. Take the picture of 22 where there is one, else 20. Look at every picture of your pages at full size. The code may be newer than the picture: check in the source whether a difference is still there. `lanes` results of the earlier check: the faults A1 to A15 and B1 to B8 are repaired or in work.
+   For pages or states without a picture compare the HTML source with the Swift source: `git show origin/proto/studio-1221:proto/pages/...`. A later file replaces an earlier one (`zz…`, `zzz…` files load last), so search all files for the page id before you say what the HTML shows. You may render the HTML in a headless browser when that is quicker (`proto/all.html#/<id>?state=<state>`).
+4. **Follow every button, row, menu item, swipe and link** of the live page to its end in the live adapter. Dead, wrong page, fake success, or a page that is closed in 1.0: repair it or take it out.
+5. Fix what fails, in small commits with one subject each. Change a layout only when picture or HTML source prove the difference; quote the HTML file and line in the commit text. When the fix would be a redesign, or the HTML and the live data cannot agree, do not guess: write it under "Open".
+6. Do not touch what runs elsewhere: colours of the app (#900), the failure texts 没有加载出来 / 网络开小差了 (`ui/load-error-texts-1223`), share boards that claim a send or a save (`ui/no-false-share-1223`), polls (#909: `ChatView`, `ChatDiscord`, `ChatLive`, `ChatPoll`, `U3ChatLive*`), Home Screen widgets and gallery (#928). If you find a fault there, list it.
+
+## Rules
+- Push only the branch named in your task, early and after every step; merges, never rebase or force push. Draft PR early. You may edit the text of your own PR and comment on it.
+- Never edit `CheinUI/Sources/CheinDesign`, `proto/`, `project.pbxproj`, strings tables, `CheinHostApp`, or shared registries, or another module than yours. List what you need there under "Shared entries" with file, find text and replacement.
+- Linux only: SwiftUI cannot be compiled here. Read the source of every type and signature you call; a function or property with more than one statement needs `return`; both sides of a ternary have the same type; tests that call a static function of a view are `@MainActor`. Say in the PR that it was not compiled.
+- No Mac CI, no `ci-mac` label, `[skip ci]` in every commit message. No `@name` in PR texts or comments (put states like `im-list@empty` in backticks).
+- Public repository: no secrets, no personal data, no server addresses, no third-party screenshots.
+- Tests for every behaviour you change. Checks before the end, each compared with the same run on the base: in `Tests/ContractChecks` `check_native_rules.py`, `check_default_styling.py`, `check_english_copy.py`, `check_plain_async_image.py CheinUI/Sources`, `check_missing_return.py`, `check_expect_traps.py`, `check_duplicate_members.py`; `python3 tools/check_release_sample_data.py`; then the contract suite the way `.github/workflows/contract-ratchet.yml` runs it (split it into parts and run them at the same time), and compare the lists of failing tests.
+- Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. The PR body ends with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+
+## The PR text
+1. **The table**, one row per page and reachable state:
+   `| page@state | way in | HTML (file) | picture (batch) | A | B | C | D | E | fixed here |` with pass, fail or n/a. "pass" for A only when you looked at a picture or compared the source line by line; write which. After your fixes a repaired cell says "fixed, needs a new picture".
+2. Counts: rows passed, fixed, open, not reachable.
+3. "Open": what needs a decision, a server change or a reference, one line each.
+4. Shared entries. Checks with results against the base. Not compiled.
+
+When everything is done, comment "Ready for ui-3" with the head commit and the counts. Do not remove `[WIP]`. ui-3 answers with comments on the PR.
