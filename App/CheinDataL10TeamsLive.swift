@@ -120,7 +120,8 @@ final class L10TeamsLive: L10TeamsData {
                 maxMembers: team.reportedMaxMembers,
                 distanceMeters: team.distance,
                 applied: team.viewerStatus == .pending,
-                canApply: team.viewerStatus == NearbyViewerStatus.none && team.viewerHasTicket
+                canApply: team.viewerStatus == NearbyViewerStatus.none && team.viewerHasTicket,
+                needsTicket: !team.viewerHasTicket
             )
         }
         return rows.isEmpty ? .empty : .loaded(rows)

@@ -288,20 +288,23 @@ struct L10ExternalPage: View {
     let pageID: String
     var state: String = "normal"
     var params: [String: String] = [:]
+    @Environment(\.l10Router) private var router
 
     var body: some View {
         CheinRoutedPage(id: pageID, state: state, params: params) { laneFallback }
     }
 
+    /// No lane owns the link: one plain line and a way back, never the page id or how the app is built.
     @ViewBuilder private var laneFallback: some View {
-        L10Scaffold(title: CheinCopy(zh: pageID, en: pageID)) {
+        L10Scaffold(title: nil) {
             L10Status(
-                title: CheinCopy(zh: "已打开 \(pageID)", en: "Opened \(pageID)"),
-                detail: CheinCopy(zh: "这一页在别的车道里", en: "This page lives in another lane"),
-                systemImage: "arrow.right.circle.fill"
+                title: CheinCopy(zh: "页面无法打开", en: "Page can’t be opened"),
+                systemImage: "exclamationmark.triangle.fill",
+                primary: CheinCopy(zh: "返回", en: "Back"),
+                primaryKind: .secondary,
+                onPrimary: { router.back() }
             )
         }
-        .accessibilityLabel(Text(CheinLink.to(pageID)))
     }
 }
 

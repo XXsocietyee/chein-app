@@ -138,10 +138,9 @@ struct TeamCreateLiveView: View {
             L10TeamCreateNoTicket { router.to(CheinLink.to("activity-list")) }
         case .failed:
             L10Status(
-                title: CheinCopy(zh: "网络没连上", en: "Not connected to the network"),
-                detail: CheinCopy(zh: "检查网络连接后重试", en: "Check your network connection and retry"),
+                title: CheinCopy(zh: "加载失败", en: "Couldn’t load"),
                 systemImage: "exclamationmark.triangle.fill",
-                primary: L10Word.reload,
+                primary: L10Word.retry,
                 onPrimary: { Task { @MainActor in await load() } }
             )
         case .ineligible:

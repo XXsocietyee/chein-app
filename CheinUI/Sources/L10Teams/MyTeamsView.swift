@@ -286,7 +286,8 @@ struct MyTeamsView: View {
         openInvite = nil
         session.feel(.light)
         withAnimation(CheinMotion.push) { invites.removeAll { $0.id == invite.id } }
-        session.say(CheinCopy(zh: "已婉拒", en: "Declined"), lang)
+        // Live: an invitation is a link; nothing is sent to the inviter, so no 已婉拒 message.
+        if live == nil { session.say(CheinCopy(zh: "已婉拒", en: "Declined"), lang) }
     }
 
     private func join(_ invite: L10ReceivedInvite) {
@@ -701,7 +702,9 @@ struct MyTeamsView: View {
             L10Skeleton()
         case "nearby-error":
             Button {
-                if nearbyFailed {
+                if nearbyFailed || live != nil {
+                    // Live: 轻点重试 reads again (the area comes from the session's location); no in-app 允许 dialog
+                    // that looks like the system's and changes nothing.
                     Task { @MainActor in await liveLoadNearby() }
                 } else {
                     dialog = .location
@@ -934,7 +937,10 @@ struct MyTeamsView: View {
             session.say(CheinCopy(zh: "申请审核中", en: "Application under review"), lang)
         } else if !team.canApply {
             session.feel(.warning)
-            session.say(CheinCopy(zh: "需要先买这一场的票", en: "Buy a ticket for this session first"), lang)
+            // Live: only a missing ticket is told as such; any other status (joined, refused) can't apply again.
+            session.say(team.needsTicket
+                ? CheinCopy(zh: "需要先买这一场的票", en: "Buy a ticket for this session first")
+                : CheinCopy(zh: "无法申请这支队伍", en: "You can't apply to this team"), lang)
         } else {
             session.feel(.light)
             dialog = .apply(team.id)
@@ -1018,7 +1024,8 @@ struct MyTeamsView: View {
         case .nearby:
             router.to(CheinLink.to("roam-map"))
         case .withdraw:
-            router.to(CheinLink.to("team-detail"), state: "visitor")
+            // Live: the team page needs membership, so a pending application offers 撤回申请 here instead.
+            if live != nil { dialog = .withdraw(row.id) } else { router.to(CheinLink.to("team-detail"), state: "visitor") }
         case .enter:
             enter(row, state: group == "lead" ? "normal" : "member")
         }
@@ -1274,6 +1281,8 @@ private struct NearbyTeam: Identifiable {
     let members: CheinCopy
     var applied = false
     var canApply = true
+    /// Why the viewer can't apply: no ticket for the session (else: already in a relationship with the team).
+    var needsTicket = true
     var faceCount = 2
 
     init(id: Int, name: CheinCopy, subtitle: CheinCopy, members: CheinCopy, applied: Bool = false) {
@@ -1298,6 +1307,7 @@ private struct NearbyTeam: Identifiable {
         }
         applied = row.applied
         canApply = row.canApply
+        needsTicket = row.needsTicket
         faceCount = max(1, row.joinedCount ?? 2)
     }
 

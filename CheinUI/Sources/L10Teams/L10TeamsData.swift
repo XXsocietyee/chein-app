@@ -64,6 +64,8 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
     public let applied: Bool
     /// The viewer may apply now (holds a ticket, no open relationship).
     public let canApply: Bool
+    /// The viewer holds no ticket for the team's session (the reason `canApply` is false, when it is).
+    public let needsTicket: Bool
 
     public init(
         id: Int,
@@ -73,7 +75,8 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         maxMembers: Int?,
         distanceMeters: Double?,
         applied: Bool,
-        canApply: Bool
+        canApply: Bool,
+        needsTicket: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -83,6 +86,7 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         self.distanceMeters = distanceMeters
         self.applied = applied
         self.canApply = canApply
+        self.needsTicket = needsTicket
     }
 }
 
