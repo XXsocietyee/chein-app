@@ -290,7 +290,7 @@ private struct StoryRunPetMode: View {
 
 /// 十三种小游戏，每种一件东西、缺的一块。
 private struct StoryRunPetGame {
-    var game: String?, object: String, part: String?, carry = SRPetModePaper.note, person: SRPetPlayPerson?
+    var game: String?, object: String, part: String?, carry = SRPetModePaper.note, person: SRPetPlayPerson? = nil
 
     static func of(_ id: String) -> StoryRunPetGame? {
         switch id {

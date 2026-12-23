@@ -10,8 +10,8 @@ import UIKit
 
 /// 这一场：球、一格格、宠物、和服务器的来回。外面只要建一个，放进 SRHealView，完了叫 onClose。
 @MainActor final class SRHealGame: ObservableObject {
-    struct Slot { var stat: DGStat, full: Bool, landedAt: Double? }
-    struct Mark { var filled = 0.0, shaken = 0.0, age = 0.0, fullAt: Double?, fly = 0.0, landed = false, slot = 0 }
+    struct Slot { var stat: DGStat, full: Bool, landedAt: Double? = nil }
+    struct Mark { var filled = 0.0, shaken = 0.0, age = 0.0, fullAt: Double? = nil, fly = 0.0, landed = false, slot = 0 }
     struct Ring { var x: Double, y: Double, age: Double, force: Double }
 
     @Published private(set) var frame = 0
