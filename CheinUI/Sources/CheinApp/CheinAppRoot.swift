@@ -67,13 +67,13 @@ public enum CheinLane: String, CaseIterable, Sendable {
         switch self {
         case .frame: AnyView(L01FrameShell(page: id, state: state, hosted: true))
         case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
-        case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))
+        case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state, params: L03RootParams.filter(id, params)))
         case .journey where id == "journey-report": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
         case .passport:
             AnyView(L04PassportScreen(
                 pageID: id,
                 state: state,
-                params: id == "citynode-code" ? params.filter { $0.key == "poiId" } : [:]
+                params: L04RootParams.filter(id, params)
             ))
         case .journey: AnyView(L05JourneyFlow(pageID: id, state: state, cityID: params["city"] ?? "sh"))
         case .messages: AnyView(L06MessagesScreen(pageID: id, state: state, params: params))
@@ -124,6 +124,30 @@ public enum CheinLane: String, CaseIterable, Sendable {
             // 收藏品: only the collectible id crosses lanes (sc-item / sc-find).
             AnyView(L21CollectScreen(pageID: id, state: state, params: params.filter { $0.key == "id" }))
         }
+    }
+}
+
+/// Which push params reach an L03 page from the root router (std-roam-1223): only poi-detail's node id (`id`, or the
+/// mini-program's `poiId`), which the live page reads from the server (`L03PlaceDetailData`); without it every place
+/// opened from search, the passport or a topic ended on 找不到这个节点.
+enum L03RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        guard id == "poi-detail" else { return [:] }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in ["id", "poiId"].contains(entry.key) }
+    }
+}
+
+/// Which push params reach an L04 page from the root router: citynode-code's `poiId` (as before) and roam-record's
+/// `ts` (std-roam-1223: 查看本次记录 at the end of a walk names the record; the live page reads it, `L04RecordData`).
+enum L04RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let keys: [String]
+        switch id {
+        case "citynode-code": keys = ["poiId"]
+        case "roam-record": keys = ["ts"]
+        default: return [:]
+        }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
     }
 }
 
