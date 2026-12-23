@@ -146,6 +146,8 @@ private struct StoryInkPainter {
     let skin: StorySkin, layout: StoryInkLayout, timeline: StoryInkTimeline
     let elapsed: Double?, cut: Bool, origin: CGPoint
 
+    private var tones: StoryInkPaint { StoryInkPaint(skin.base) }
+    private var ink: Color { Color(tones.ink) }
     private var size: Double { layout.fontSize }
     private var front: Double { elapsed.map(timeline.front) ?? timeline.end }
     private var soft: Double { StoryInkLook.soft(skin.look) }
@@ -219,15 +221,15 @@ private struct StoryInkPainter {
     private func stardust(_ layer: GraphicsContext, _ line: StoryInkLayout.Line, _ glyphs: [StoryInkLayout.Glyph], _ top: Double) {
         for glyph in glyphs {
             let look = look(glyph, line)
-            write(glyph, layer, top, skin.ink, opacity: look.wet * 0.34, blur: size * 0.3)  // 水光
-            write(glyph, layer, top, skin.ink, opacity: look.halo * 0.6, blur: size * 0.16) // 过曝
-            write(glyph, layer, top, skin.ink, opacity: look.body, blur: look.blur)
+            write(glyph, layer, top, ink, opacity: look.wet * 0.34, blur: size * 0.3)  // 水光
+            write(glyph, layer, top, ink, opacity: look.halo * 0.6, blur: size * 0.16) // 过曝
+            write(glyph, layer, top, ink, opacity: look.body, blur: look.blur)
         }
         var holes = layer
         holes.blendMode = .destinationOut
         holes.opacity = 0.55
         holes.fill(specks(line, top, count: line.width * 0.9, 0.35...0.95, seed: 3), with: .color(skin.ink))
-        layer.fill(specks(line, top, count: line.width * 0.12, 0.4...1.0, seed: 41), with: .color(skin.ink.opacity(0.5)))
+        layer.fill(specks(line, top, count: line.width * 0.12, 0.4...1.0, seed: 41), with: .color(ink.opacity(0.5)))
     }
 
     // MARK: 洇墨
@@ -235,10 +237,10 @@ private struct StoryInkPainter {
     private func paper(_ layer: GraphicsContext, _ line: StoryInkLayout.Line, _ glyphs: [StoryInkLayout.Glyph], _ top: Double) {
         for glyph in glyphs {
             let look = look(glyph, line)
-            write(glyph, layer, top, skin.ink, opacity: look.wet * 0.28, blur: size * 0.2)
-            write(glyph, layer, top, skin.ink, opacity: look.halo * 0.22, blur: size * 0.24)
-            write(glyph, layer, top, skin.ink, opacity: look.halo * 0.5, blur: size * 0.07)
-            write(glyph, layer, top, skin.ink, opacity: look.body)
+            write(glyph, layer, top, ink, opacity: look.wet * 0.28, blur: size * 0.2)
+            write(glyph, layer, top, ink, opacity: look.halo * 0.22, blur: size * 0.24)
+            write(glyph, layer, top, ink, opacity: look.halo * 0.5, blur: size * 0.07)
+            write(glyph, layer, top, ink, opacity: look.body)
         }
         var dry = layer // 飞白：横着几道没沾上墨
         dry.blendMode = .destinationOut
@@ -259,7 +261,7 @@ private struct StoryInkPainter {
         for glyph in glyphs {
             let first = glyph.x == 0, last = glyph.x + glyph.width >= line.width - 0.01
             let box = CGRect(x: origin.x + glyph.x - (first ? 6 : 0.3), y: y, width: glyph.width + (first ? 6 : 0.3) + (last ? 6 : 0.3), height: height)
-            layer.fill(Path(box), with: .color(skin.ink.opacity(look(glyph, line).halo)))
+            layer.fill(Path(box), with: .color(ink.opacity(look(glyph, line).halo)))
         }
         var chisel = layer
         chisel.blendMode = .destinationOut
@@ -273,16 +275,17 @@ private struct StoryInkPainter {
         }
         var vein = layer
         vein.blendMode = .sourceAtop // 只填在墨上，不压字
-        vein.stroke(crack, with: .color(skin.accent), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
+        vein.stroke(crack, with: .color(Color(tones.vein)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
     }
 
     // MARK: 灯管：电跟着手跑，照亮后面的砖
 
     private func tube(_ layer: GraphicsContext, _ line: StoryInkLayout.Line, _ glyphs: [StoryInkLayout.Glyph], _ top: Double) {
+        let neon = Color(tones.neon)
         layer.drawLayer { wall in
             for glyph in glyphs {
                 let look = look(glyph, line)
-                write(glyph, wall, top, skin.accent, opacity: 0.8 * look.body * look.halo, blur: size * 0.42)
+                write(glyph, wall, top, neon, opacity: 0.8 * look.body * look.halo, blur: size * 0.42)
             }
             wall.blendMode = .destinationOut
             wall.opacity = 0.5
@@ -290,10 +293,10 @@ private struct StoryInkPainter {
         }
         for glyph in glyphs {
             let look = look(glyph, line)
-            write(glyph, layer, top, skin.inkSoft, opacity: 0.5)
-            write(glyph, layer, top, skin.accent, opacity: look.body, blur: size * 0.09)
-            write(glyph, layer, top, skin.accent, opacity: look.body)
-            write(glyph, layer, top, skin.ink, opacity: look.body * (0.45 + 0.45 * look.halo), blur: 0.5)
+            write(glyph, layer, top, Color(tones.tube), opacity: 0.75 * (1 - look.body))
+            write(glyph, layer, top, neon, opacity: look.body, blur: size * 0.09)
+            write(glyph, layer, top, neon, opacity: look.body)
+            write(glyph, layer, top, StoryPaint.light, opacity: look.body * (0.45 + 0.45 * look.halo), blur: 0.5)
         }
     }
 

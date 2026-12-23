@@ -7,11 +7,13 @@ import SwiftUI
 struct StoryChapterName: View {
     let kicker: String, name: String
     @Environment(\.storySkin) private var skin
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
     var body: some View {
+        // 纸本这两行也是楷体，和正文同一种字。
         VStack(alignment: .leading, spacing: 10) {
-            Text(kicker).font(.caption.weight(.bold)).tracking(2.9).foregroundStyle(skin.accent)
-            Text(name).font(.title.weight(.bold)).foregroundStyle(skin.ink)
+            Text(kicker).font(skin.fixedBody(12 * unit)).fontWeight(.bold).tracking(2.88 * unit).foregroundStyle(skin.accent)
+            Text(name).font(skin.fixedBody(24 * unit)).fontWeight(.bold).foregroundStyle(skin.ink)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -71,11 +73,12 @@ struct StoryNextRow: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.storySkin) private var skin
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
     private var isDie: Bool { next == .ending && hasDice }
 
     var body: some View {
-        let look = StoryNextLook(progress: model.progress, isDie: isDie, blocked: hold != nil, reduced: reduced)
+        let look = StoryNextLook(progress: model.progress, isDie: isDie, reduced: reduced)
         Button(action: action) {
             label
                 .frame(maxWidth: .infinity, minHeight: 64, alignment: isDie ? .center : .top)
@@ -84,7 +87,7 @@ struct StoryNextRow: View {
                 .offset(x: look.x, y: look.y)
         }
         .buttonStyle(.cheinRow)
-        .opacity(cued && hold == nil ? max(0.6, look.opacity) : look.opacity)
+        .opacity(look.opacity)
         .storyCue(active: cued, kind: .scroll)
         .accessibilityLabel(Text(spoken.text(lang)))
     }
@@ -96,7 +99,7 @@ struct StoryNextRow: View {
         case .ending where hasDice:
             StoryDie(roll: nil, size: max(46, layout.die)).modifier(StoryDieSpot { model.dieSpot = $0 })
         case .ending:
-            Text(StoryPageCopy.ending.text(lang)).font(.title2.weight(.bold)).foregroundStyle(skin.ink)
+            Text(StoryPageCopy.ending.text(lang)).font(StorySkin.ui(24 * unit, .bold)).foregroundStyle(skin.ink).frame(maxWidth: .infinity)
         }
     }
 

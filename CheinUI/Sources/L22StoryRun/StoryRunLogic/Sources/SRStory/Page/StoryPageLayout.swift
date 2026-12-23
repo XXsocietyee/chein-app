@@ -71,10 +71,9 @@ public struct StoryPageLayout: Equatable, Sendable {
 /// 名字随手升起的样子。拦住时最多亮到一半不到，看得出还不能进。
 public struct StoryNextLook: Equatable, Sendable {
     public var opacity: Double, x: Double, y: Double, turn: Double
-    public init(progress p: Double, isDie: Bool, blocked: Bool, reduced: Bool) {
+    public init(progress p: Double, isDie: Bool, reduced: Bool) {
         let q = 1 - min(1, max(0, p))
-        let lit = isDie ? 0.25 + (1 - q) * 0.75 : 0.1 + (1 - q) * 0.9
-        opacity = blocked ? min(0.45, lit) : lit
+        opacity = isDie ? 0.25 + (1 - q) * 0.75 : 0.1 + (1 - q) * 0.9
         x = isDie && !reduced ? -StoryPageLayout.dieRoll * q : 0
         y = isDie || reduced ? 0 : StoryPageLayout.nextRise * q
         turn = isDie && !reduced ? -StoryPageLayout.dieTurn * q : 0
