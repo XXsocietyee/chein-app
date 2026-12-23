@@ -24,6 +24,8 @@ public struct QZSpellGrain: Sendable {
     public static let side = 512
     public static let shared = QZSpellGrain()
     public let cloud: [Float], speck: [Float]
+    /// 原型的 U.fb：取整，不插值。
+    func cloud(_ x: Double, _ y: Double) -> Float { cloud[(Int(y) & 511) * Self.side + (Int(x) & 511)] }
     init() {
         let n = Self.side
         var seed = 7
@@ -56,9 +58,7 @@ public struct QZSpellGrain: Sendable {
 /// 着色器要的那张灰图，和匾在两倍像素里的位置。换一个字只重写那一格。
 public struct QZSpellPlate: Sendable {
     /// 缺口最多画几个；`uniforms` 一共几格。
-    public static let gapLimit = 12, uniformCount = 160
-    /// 缺口偏在格子哪边：原型看答案的笔画挑，这里按第几格轮，不看字。
-    static let offsets: [(Double, Double)] = [(-0.1, 0.1), (0.1, 0.1), (0.08, -0.08), (-0.08, -0.1), (0, 0.12), (0.12, 0), (-0.12, 0), (0, -0.1)]
+    public static let gapLimit = 12, uniformCount = 172
     static let inkY = 516, bloomPad = 12
 
     public let width: Int, height: Int, layout: QZSpellLayout, look: Look
@@ -67,21 +67,45 @@ public struct QZSpellPlate: Sendable {
     /// 每一格现在写的是什么；nil 是空着的缺口。
     public private(set) var letters: [String?]
     /// 字那一块：左上角和大小；一格多大。都是两倍像素。
-    let inX: Int, inY: Int, inW: Int, inH: Int, cell: Int
+    let inX: Int, inY: Int, inW: Int, inH: Int, cellW: Int, cellH: Int
+    /// 残字另放一块，和字那一块一样大；没有残字就没有这一块。
+    let stubY: Int
     let bloomY: Int, bloomW: Int, bloomH: Int
+    /// 匾上看得见的墨：缺口里是放上去的字，外面是残字。
     private var cover: [Float]
+    /// 每一格的残字（灯管字已经是管子）、缺口里外、服务器切掉的那一块。没有残字的格子不在里面。
+    private struct Rest: Sendable { var ink: [Float], inside: [Bool], cut: [Bool] }
+    /// 判对以后：残字和放上去的字是同一个字了，整格换成完整的字，灯管的断口才收得干净。
+    public private(set) var isJoined = false
+    private var rests: [Int: Rest] = [:], unwritten: Set<Int> = []
 
     public init(layout: QZSpellLayout, look: Look) {
         self.layout = layout; self.look = look
         let frames = layout.cells.map(\.frame), c = layout.canvas
         let x0 = frames.map(\.x).min() ?? 0, y0 = frames.map(\.y).min() ?? 0, x1 = frames.map { $0.x + $0.width }.max() ?? 1, y1 = frames.map { $0.y + $0.height }.max() ?? 1
         inX = Int(((x0 - c.x) * 2).rounded()); inY = Int(((y0 - c.y) * 2).rounded())
-        inW = max(2, Int(((x1 - x0) * 2).rounded())); inH = max(2, Int(((y1 - y0) * 2).rounded())); cell = Int(((frames.first?.width ?? 1) * 2).rounded())
-        bloomY = Self.inkY + inH + 2; bloomW = inW / 4 + Self.bloomPad * 2; bloomH = look == .stardust ? inH / 4 + Self.bloomPad * 2 : 0
+        inW = max(2, Int(((x1 - x0) * 2).rounded())); inH = max(2, Int(((y1 - y0) * 2).rounded())); cellW = Int(((frames.first?.width ?? 1) * 2).rounded()); cellH = Int(((frames.first?.height ?? 1) * 2).rounded())
+        let hasStub = layout.cells.contains { $0.stub != nil }
+        stubY = Self.inkY + inH + 2
+        bloomY = stubY + (hasStub ? inH + 2 : 0); bloomW = inW / 4 + Self.bloomPad * 2; bloomH = look == .stardust ? inH / 4 + Self.bloomPad * 2 : 0
         width = max(1030, inW + 2, bloomW + 2); height = bloomY + bloomH + 2
         gray = [UInt8](repeating: 0, count: width * height)
         cover = [Float](repeating: 0, count: inW * inH)
         letters = [String?](repeating: nil, count: layout.cells.count)
+        let across = cellW, down = cellH, neon = look == .cyber
+        for (i, c) in layout.cells.enumerated() {
+            guard let stub = c.stub else { continue }
+            var ink = stub.ink(width: across, height: down, stretch: neon)
+            if neon { ink = QZSpellTubes.tube(ink, width: across, height: down) }
+            let gap = QZSpellGap(layout, i)
+            var inside = [Bool](repeating: false, count: across * down), cut = inside
+            for y in 0..<down { for x in 0..<across {
+                inside[y * across + x] = gap.far(gap.x + x, gap.y + y) < 1
+                cut[y * across + x] = stub.isCut(x, y, width: across, height: down, stretch: neon)
+            } }
+            rests[i] = Rest(ink: ink, inside: inside, cut: cut)
+            unwritten.insert(i)
+        }
         // 噪点两块，四边各多一圈，头尾才接得上
         let grain = QZSpellGrain.shared, n = QZSpellGrain.side
         for y in 0..<n + 2 {
@@ -103,28 +127,38 @@ public struct QZSpellPlate: Sendable {
     public func ink(of i: Int) -> [Float] {
         let (x0, y0) = origin(i)
         var a: [Float] = []
-        a.reserveCapacity(cell * cell)
-        for y in 0..<cell { a.append(contentsOf: cover[((y0 + y) * inW + x0)..<((y0 + y) * inW + x0 + cell)]) }
+        a.reserveCapacity(cellW * cellH)
+        for y in 0..<cellH { a.append(contentsOf: cover[((y0 + y) * inW + x0)..<((y0 + y) * inW + x0 + cellW)]) }
         return a
     }
+    /// 这一格哪些像素在缺口里；没有残字的格子是 nil，整格都归放上去的字。
+    func inside(_ i: Int) -> [Bool]? { rests[i]?.inside }
 
     /// 把字写进去。返回变了的那几格和它们的墨形（灯管字已经收成管子）。
-    public mutating func write(_ next: [String?], _ maker: some QZSpellInk) -> [Int: [Float]] {
+    public mutating func write(_ next: [String?], _ maker: some QZSpellInk, joined: Bool = false) -> [Int: [Float]] {
+        if joined != isJoined { isJoined = joined; unwritten.formUnion(rests.keys) }
         var out: [Int: [Float]] = [:]
-        for i in letters.indices where i < next.count && next[i] != letters[i] {
-            letters[i] = next[i]
-            var a = [Float](repeating: 0, count: cell * cell)
+        for i in letters.indices where i < next.count && (next[i] != letters[i] || unwritten.contains(i)) {
+            letters[i] = next[i]; unwritten.remove(i)
+            var a = [Float](repeating: 0, count: cellW * cellH)
             if let char = next[i], !char.isEmpty {
-                let got = maker.ink(char, width: cell, height: cell, stretch: look == .cyber)
+                let got = maker.ink(char, width: cellW, height: cellH, stretch: look == .cyber)
                 if got.count == a.count { a = got }
-                if look == .cyber { a = QZSpellTubes.tube(a, side: cell) }
+                if look == .cyber { a = QZSpellTubes.tube(a, width: cellW, height: cellH) }
             }
             let (x0, y0) = origin(i)
-            for y in 0..<cell {
-                for x in 0..<cell {
-                    let v = a[y * cell + x]
-                    cover[(y0 + y) * inW + x0 + x] = v
+            let rest = rests[i], whole = joined && next[i] != nil
+            for y in 0..<cellH {
+                for x in 0..<cellW {
+                    let p = y * cellW + x, v = a[p]
                     gray[(Self.inkY + y0 + y) * width + x0 + x] = UInt8(min(1, max(0, v)) * 255)
+                    if let rest {
+                        // 毛边往里缩的地方，残字已经被切掉了，拿放上去的字补，笔画才接得上
+                        let out = whole ? v : rest.cut[p] ? max(rest.ink[p], v) : rest.ink[p]
+                        gray[(stubY + y0 + y) * width + x0 + x] = UInt8(min(1, max(0, out)) * 255)
+                        if !rest.inside[p] { a[p] = out }
+                    }
+                    cover[(y0 + y) * inW + x0 + x] = a[p]
                 }
             }
             out[i] = a
@@ -162,8 +196,8 @@ public struct QZSpellPlate: Sendable {
     // MARK: 给着色器的数
 
     /// 每一格：0 画面大小 · 2 从哪长合 · 4 匾 · 8 衬纸 · 12 时间 · 13 长合几成 · 14 摊开几成 · 15 浅底 · 16 等回执的明暗 · 17 几个缺口 · 18 图的大小
-    /// · 20 字那一块 · 24 字从图的第几行起 · 25 晕从第几行起 · 26 一格多大 · 28 痕迹（光晕）几列几行 · 30 空缺口的边多亮
-    /// · 32 起八圈水纹（x、y、时刻、多重）· 64 起每个缺口八格（x、y、偏、偏、第几格、补上没有、错开 x、错开 y）。
+    /// · 20 字那一块 · 24 字从图的第几行起 · 25 晕从第几行起 · 26 一格多大 · 28 痕迹（光晕）几列几行 · 30 没有残字的空缺口，城市里边多亮 · 31 残字从第几行起
+    /// · 32 起八圈水纹（x、y、时刻、多重）· 64 起每个缺口八格（x、y、偏、偏、第几格、补上没有、错开 x、错开 y）· 160 起每个缺口有没有残字。
     public func uniforms(_ desk: QZSpellDesk, isLight: Bool) -> [Float] {
         var u = [Double](repeating: 0, count: Self.uniformCount)
         let c = layout.canvas, board = desk.board
@@ -172,12 +206,13 @@ public struct QZSpellPlate: Sendable {
         let size = QZSpellDesk.frameSize(layout, look)
         put(0, [c.width * 2, c.height * 2, (board.healFrom.x - c.x) * 2, (board.healFrom.y - c.y) * 2]); put(4, box(layout.board)); put(8, box(layout.sheet))
         put(12, [board.time, board.heal, desk.unfold, isLight ? 1 : 0, desk.pulse])
-        put(18, [Double(width), Double(height), Double(inX), Double(inY), Double(inW), Double(inH), Double(Self.inkY), Double(bloomY), Double(cell), Double(cell), Double(size.columns), Double(size.rows), 0.5])
+        put(18, [Double(width), Double(height), Double(inX), Double(inY), Double(inW), Double(inH), Double(Self.inkY), Double(bloomY), Double(cellW), Double(cellH), Double(size.columns), Double(size.rows), 0.5, Double(stubY)])
         for (i, r) in desk.ripples.suffix(8).enumerated() { put(32 + i * 4, [r.x, r.y, r.at, r.weight]) }
         var n = 0
         for (i, cell) in layout.cells.enumerated() where cell.isGap && n < Self.gapLimit {
-            let f = cell.frame, o = Self.offsets[i % Self.offsets.count], bad = desk.bad(i)
-            put(64 + n * 8, [(f.x - c.x) * 2, (f.y - c.y) * 2, o.0, o.1, Double(i), board.filled[i] == nil ? 0 : 1, bad * f.width * 0.14, bad * f.width * -0.1])
+            let f = cell.frame, o = QZSpellGap.offset(cell, i), bad = desk.bad(i)
+            put(64 + n * 8, [(f.x - c.x) * 2, (f.y - c.y) * 2, o.0, o.1, Double(i), board.filled[i] == nil ? 0 : 1, bad * f.width * 0.14, bad * f.height * -0.1])
+            u[160 + n] = cell.stub == nil ? 0 : 1
             n += 1
         }
         u[17] = Double(n)
