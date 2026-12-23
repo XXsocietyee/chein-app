@@ -193,7 +193,8 @@ import L02Discover
         let reader: MessagingSessionReader = session.messagingReader
         guard reader.isConfigured else { return .failed(message: "") }
         do {
-            let rows: [MessagingConversation] = try await reader.messagingConversations()
+            // A conversation of a kind the app does not know has no chat that can open it: it is not listed.
+            let rows: [MessagingConversation] = try await reader.messagingConversations().filter { $0.kind != .unknown }
             var byID: [Int: MessagingConversation] = [:]
             for row in rows { byID[row.id] = row }
             noticeRows = byID
@@ -232,14 +233,24 @@ import L02Discover
         case .merchant: preview = ("商家消息", "Merchant message")
         case .system, .unknown: preview = ("系统通知", "System notice")
         }
+        // A conversation without a name is titled by its kind, as im-list does (U3ImListView.liveConv).
+        let fallback: (zh: String, en: String)
+        switch row.kind {
+        case .system: fallback = ("城瘾小助手", "Chein Helper")
+        case .merchant: fallback = ("商家", "Merchant")
+        case .group: fallback = ("队伍", "Team")
+        case .direct, .unknown: fallback = ("城瘾玩家", "Chein player")
+        }
+        let nickname = row.counterparty?.nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let text = row.lastMessageText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let moment = L02NoticeTime.parse(row.lastMessageAt)
         return L02LiveNotice(id: "im-\(row.id)", kind: kind, unread: (row.unread ?? 0) > 0, symbol: symbol,
-                             title: name(row.counterparty?.nickname), body: text.isEmpty ? preview.zh : text,
+                             title: nickname.isEmpty ? fallback.zh : nickname, body: text.isEmpty ? preview.zh : text,
                              when: moment.map { L02NoticeTime.text($0, english: false) } ?? "",
                              page: "im-chat", param: String(row.id),
                              whenEN: moment.map { L02NoticeTime.text($0, english: true) },
-                             bodyEN: text.isEmpty ? preview.en : text)
+                             bodyEN: text.isEmpty ? preview.en : text,
+                             titleEN: nickname.isEmpty ? fallback.en : nickname)
     }
 
     // MARK: notifications · row writes (MessagingHomeView.rowSwipeActions: IMConversationRowActions + IMSafetyCoordinator)

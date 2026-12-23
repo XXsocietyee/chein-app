@@ -572,11 +572,24 @@ struct L02Notifications: View {
     @State private var inviteSeeded = false
 
     private var live: String { phase.isEmpty ? state : phase }
+    /// Live data registered: rows come from the app's inbox and only real writes are offered.
+    private var isLive: Bool { L02SocialLive.data != nil }
+    /// The notice kind each segment shows (0 = all). Live: the inbox read has no 活动 rows (the community
+    /// notifications read is not wired into this page), so the 活动 segment is not offered.
+    private var tabKinds: [Int] { isLive ? [0, 1, 3] : [0, 1, 2, 3] }
     private var tabs: [String] {
-        [L02Copy.all.text(lang), CheinCopy(zh: "互动", en: "Social").text(lang), L02Copy.events.text(lang), CheinCopy(zh: "系统", en: "System").text(lang)]
+        tabKinds.map { kind in
+            switch kind {
+            case 1: return CheinCopy(zh: "互动", en: "Social").text(lang)
+            case 2: return L02Copy.events.text(lang)
+            case 3: return CheinCopy(zh: "系统", en: "System").text(lang)
+            default: return L02Copy.all.text(lang)
+            }
+        }
     }
     private var rows: [L02Notice] {
-        session.notices.filter { merchantAccess.showsNotice(page: $0.page) && (tab == 0 || $0.kind == tab) }
+        let kind: Int = tab < tabKinds.count ? tabKinds[tab] : 0
+        return session.notices.filter { merchantAccess.showsNotice(page: $0.page) && (kind == 0 || $0.kind == kind) }
     }
     /// zz-discover.js: the card shows on `normal` until 打开 is tapped once (`pushOn = true` whatever the answer).
     /// `invite` renders the `normal` list underneath the invitation card.
@@ -684,7 +697,8 @@ struct L02Notifications: View {
                     ForEach(rows) { item in
                         L02SNSwipe(
                             onRead: { markRead(item.id, toast: true) },
-                            onPin: { pin(item.id) },
+                            // 置顶 is stored nowhere for a live conversation, so live rows offer no pin.
+                            onPin: isLive ? nil : { pin(item.id) },
                             onMute: { mute(item.id) },
                             onDelete: { delete(item.id) }
                         ) {
@@ -997,7 +1011,7 @@ struct L02Notifications: View {
         case .loaded(let rows):
             session.notices = rows.map { row in
                 L02Notice(id: row.id, kind: row.kind, unread: row.unread, symbol: row.symbol,
-                          title: CheinCopy(zh: row.title, en: row.title), body: CheinCopy(zh: row.body, en: row.bodyEN ?? row.body),
+                          title: CheinCopy(zh: row.title, en: row.titleEN ?? row.title), body: CheinCopy(zh: row.body, en: row.bodyEN ?? row.body),
                           when: CheinCopy(zh: row.when, en: row.whenEN ?? row.when), page: row.page, param: row.param)
             }
             withAnimation(CheinMotion.push) { phase = "normal" }

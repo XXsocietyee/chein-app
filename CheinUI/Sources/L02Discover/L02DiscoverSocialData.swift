@@ -137,11 +137,14 @@ public struct L02LiveNotice: Sendable {
     public let whenEN: String?
     /// English preview line; nil uses `body`.
     public let bodyEN: String?
+    /// English title; nil uses `title`.
+    public let titleEN: String?
     public let page: String
     public let param: String
 
     public init(id: String, kind: Int, unread: Bool, symbol: String, title: String, body: String, when: String, page: String, param: String,
-                whenEN: String? = nil, bodyEN: String? = nil) {
+                whenEN: String? = nil, bodyEN: String? = nil, titleEN: String? = nil) {
+        self.titleEN = titleEN
         self.id = id
         self.kind = kind
         self.unread = unread
