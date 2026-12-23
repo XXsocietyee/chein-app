@@ -356,7 +356,7 @@ public struct PlaceCardSheet: View {
     @ViewBuilder private var rows: some View {
         let items: [(CheinCopy, String)] = [
             place.address.map { (PlaceCardText.address, $0) },
-            place.meeting.map { (PlaceCardText.meet, PlaceCardText.meeting($0, lang, timeZone: place.meetingZone)) }
+            place.meeting.map { (PlaceCardText.meet, PlaceCardText.meeting($0, lang, timeZone: place.meetingZone())) }
         ].compactMap { $0 }
         if !items.isEmpty {
             VStack(spacing: 0) {

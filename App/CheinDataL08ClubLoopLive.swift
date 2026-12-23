@@ -140,7 +140,7 @@ enum ClubLoopMapping {
             let rows = list.items.map { item in
                 L08CalendarRow(id: item.activityId, title: item.title ?? "", clubName: item.clubName ?? "",
                                start: ClubLoopMapping.date(item.startAt), end: ClubLoopMapping.date(item.endAt),
-                               timeZoneID: item.timezone ?? "Asia/Shanghai", placeName: item.placeName ?? "",
+                               timeZoneID: item.timezone, placeName: item.placeName ?? "",
                                mine: ClubLoopMapping.choice(item.myResponse), cancelled: item.cancelled == true,
                                photoCount: item.photoCount)
             }

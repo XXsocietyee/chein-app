@@ -356,3 +356,53 @@ private func sessionsJSON(_ rows: String, clubID: String = "7", month: String = 
                                              kilometres: nil, timeZone: "Asia/Shanghai", startAt: "2026-12-20T11:30:00Z"))
     #expect(utc.day == "20" && utc.timeLine.zh == "19:30")
 }
+
+// MARK: An event without a zone of its own (batch 26)
+
+private let newYork = TimeZone(identifier: "America/New_York")!
+
+private func page(_ id: String, zone: String?, phone: TimeZone) -> L08MeetEvent {
+    L08MeetLive.event(L08LiveEvent(id: id, name: "外滩夜行", address: "", coverURL: "", start: "2026-12-21 08:30:00",
+                                   status: "recruiting", orienteering: true, signups: nil, stations: nil, kilometres: nil,
+                                   timeZone: zone), phone: phone)
+}
+
+/// Phone in New York, no zone: the calendar and the event page both read 19:30 on the 20th.
+@Test func clubDatesNoZoneOnAPhoneInNewYorkIsThePhonesTime() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-12-01 09:00:00", zone: shanghai))
+    let calendar = try #require(ClubDatesSessions.item(row(71, "2026-12-21 08:30:00"), now: now, phone: newYork))
+    let event = page("71", zone: nil, phone: newYork)
+    #expect(ClubDatesRules.day(calendar) == "20" && ClubDatesRules.when(calendar).zh == "周日 19:30")
+    #expect(event.day == "20" && event.timeLine.zh == "19:30")
+    #expect(event.zone?.identifier == "America/New_York")
+    #expect(L08MeetDate.shownZone(named: "Nowhere/City", phone: newYork).identifier == "America/New_York")
+}
+
+/// Phone in New York, zone Asia/Shanghai: both read China time, 08:30 on the 21st.
+@Test func clubDatesShanghaiZoneOnAPhoneInNewYorkIsChinaTime() throws {
+    let now = try #require(ClubDatesSessions.parse("2026-12-01 09:00:00", zone: shanghai))
+    let calendar = try #require(ClubDatesSessions.item(row(72, "2026-12-21 08:30:00", zone: "Asia/Shanghai"), now: now, phone: newYork))
+    let event = page("72", zone: "Asia/Shanghai", phone: newYork)
+    #expect(ClubDatesRules.day(calendar) == "21" && ClubDatesRules.when(calendar).zh == "周一 08:30")
+    #expect(event.day == "21" && event.timeLine.zh == "08:30")
+}
+
+/// Phone in Shanghai: as before, with a zone and without.
+@Test func clubDatesEventPageUnchangedOnAPhoneInShanghai() {
+    for zone in ["Asia/Shanghai", nil] as [String?] {
+        let event = page("73", zone: zone, phone: shanghai)
+        #expect(event.day == "21" && event.timeLine.zh == "08:30")
+    }
+}
+
+/// The club calendar row keeps what the server sent; without a zone it is shown in the phone's.
+@Test func clubCalendarRowZoneIsTheServersElseThePhones() {
+    func calRow(_ zone: String?) -> L08CalendarRow {
+        L08CalendarRow(id: 1, title: "", clubName: "", start: nil, end: nil, timeZoneID: zone, placeName: "",
+                       mine: nil, cancelled: false, photoCount: nil)
+    }
+    #expect(calRow(nil).timeZoneID == nil)
+    #expect(calRow(nil).zone(phone: newYork).identifier == "America/New_York")
+    #expect(calRow("Asia/Shanghai").zone(phone: newYork).identifier == "Asia/Shanghai")
+    #expect(calRow(nil).zone(phone: shanghai).identifier == "Asia/Shanghai")
+}
