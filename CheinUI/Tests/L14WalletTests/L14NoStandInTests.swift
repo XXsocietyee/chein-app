@@ -73,10 +73,10 @@ import Testing
         #expect(session.sheet == nil)
     }
 }
-#endif
 
 /// withdraw-apply / withdraw-history: the WeChat glyph uses the text colour, not the near-card grey `strong`.
 @MainActor @Test func weChatTileGlyphIsTheTextColour() {
     #expect(L14Lead.weChat.tint == CheinColor.textPrimary)
     #expect(L14Lead.weChat.tint != CheinPaper.discGreen)
 }
+#endif
