@@ -36,6 +36,14 @@ enum L19StoryToolsPlan {
         }
     }
 
+    /// 举报里写的主题：名字加编号，客服能找到。
+    static func reported(_ play: L19PlayRead) -> String {
+        switch play.scope {
+        case .activity(let id): "\(play.title.prefix(40)) (activity \(id))"
+        case .topic(let id): "\(play.title.prefix(40)) (topic \(id))"
+        }
+    }
+
     /// 主机没有给的时候，用这一局读到的拼一份。照片、提示、分数、用时这里都没有，留空。
     static func read(_ play: L19PlayRead, key: String) -> StoryToolsRead {
         let stops = play.stations.enumerated().map { index, station in
@@ -320,7 +328,7 @@ private struct L19StoryMenu: View {
                 L19StoryToolsCard(kind: kind, play: play, skin: skin) { opened = nil }
                     .environmentObject(model)
             case .report:
-                L19GameReportSheet(pageID: model.pageID, lang: lang)
+                L19GameReportSheet(pageID: model.pageID, topic: L19StoryToolsPlan.reported(play), lang: lang)
             }
         }
         .alert(L19Copy.leaveRunTitle.text(lang), isPresented: $leaving) {
