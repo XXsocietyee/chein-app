@@ -141,14 +141,18 @@ struct L13OrderDetailPage: View {
 
     /// The order shown: exactly the pushed one (live) or the state's sample.
     let order: L13Order
-    /// Live: `L13OrderDetailView` has just read this order, so the page does not read it again.
+    /// Live: `L13OrderDetailView` has just read this order, so the page's first appearance does not read it again.
     let preloaded: Bool
+    /// Set from `preloaded` and cleared by the first `.task`; every later appearance (back from refund, payment,
+    /// 取消) reads the order again.
+    @State private var skipsFirstRead: Bool
 
     init(state: String, order: L13Order, preloaded: Bool = false) {
         self.state = state
         self.order = order
         self.preloaded = preloaded
         _live = State(initialValue: state)
+        _skipsFirstRead = State(initialValue: preloaded)
     }
 
     private var status: L13OrderStatus { Self.shownStatus(live, order: order, hasData: session.data != nil) }
@@ -185,7 +189,11 @@ struct L13OrderDetailPage: View {
             inline: true
         ))
         .task {
-            if !preloaded { await reloadLive() }
+            if skipsFirstRead {
+                skipsFirstRead = false
+                return
+            }
+            await reloadLive()
         }
         .onAppear {
             // `consent-failed` seeds the failed save (CheinHost / previews); live it comes from the save result.

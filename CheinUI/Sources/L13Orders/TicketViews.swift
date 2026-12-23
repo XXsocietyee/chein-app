@@ -1031,7 +1031,6 @@ struct L13TicketWalletView: View {
         launching = true
     }
 
-
     private func resolveCode() async {
         if let data = session.data {
             await resolveLiveCode(data)

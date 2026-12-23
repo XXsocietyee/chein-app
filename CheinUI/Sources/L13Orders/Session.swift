@@ -307,8 +307,6 @@ final class L13Session: ObservableObject {
     }
     var currentCoupon: L13Coupon? { coupon(couponID) }
 
-    /// The order with this id (default `orderID`). QA-384: with live data only that very order, nil while it is
-    /// not read yet or not found. Samples keep their fallback for the review pictures.
     /// QA-384 / QA-385: 查看记录 and 开始游戏 open the play of this registration (`play-session`): its play
     /// (`activityId` / `topicId`) with its id and title.
     func openPlay(_ ticket: L13Ticket) {
@@ -333,6 +331,8 @@ final class L13Session: ObservableObject {
         return order.play.merging(["id": order.id, "title": order.title.zh]) { kept, _ in kept }
     }
 
+    /// The order with this id (default `orderID`). QA-384: with live data only that very order, nil while it is
+    /// not read yet or not found. Samples keep their fallback for the review pictures.
     func order(id: String? = nil) -> L13Order? {
         let wanted = id ?? orderID
         if let found = orders.first(where: { $0.id == wanted }) { return found }
