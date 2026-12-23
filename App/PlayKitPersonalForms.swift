@@ -181,14 +181,14 @@ extension PlayKitScreen {
     }
     @ViewBuilder var ordinaryPhotoCheckForm: some View {
         if let note = raw["shotNote"].text, !note.isEmpty { Text(verbatim: note).cyText(.sectionTitle) }
-        if let frame = raw["frameUrl"].text, !frame.isEmpty { artwork(frame) }
+        if !photoCheckOffHere, let frame = raw["frameUrl"].text, !frame.isEmpty { artwork(frame) }
         if let prior = raw["lastUrl"].text, !prior.isEmpty { artwork(prior) }
-        if raw["degraded"].bool != true, raw["passed"].bool != true, raw["flagged"].bool != true, (raw["tries"].integer ?? 0) > 0 {
+        if !photoCheckOffHere, raw["degraded"].bool != true, raw["passed"].bool != true, raw["flagged"].bool != true, (raw["tries"].integer ?? 0) > 0 {
             // Mini-program retry state: a short headline, then the reviewer's reason.
             Text("playkit.photo.retryTitle").cyText(.cardTitle).frame(maxWidth: .infinity)
             if let reason = raw["lastReason"].text, !reason.isEmpty { Text(verbatim: PlayKitTerminalProjection.tidy(reason)).cyText(.meta).foregroundStyle(.secondary).frame(maxWidth: .infinity) }
         }
-        if let used = raw["tries"].integer, let cap = raw["maxTries"].integer, cap > 0 {
+        if !photoCheckOffHere, let used = raw["tries"].integer, let cap = raw["maxTries"].integer, cap > 0 {
             LabeledContent("playkit.photo.remaining") { Text(verbatim: String(max(0, cap - used))) }
         }
         if raw["flagged"].bool == true { Text("playkit.photo.fallbackRecorded") }
@@ -265,7 +265,11 @@ extension PlayKitScreen {
     private func openUploadReview() {
         guard let beforeUpload else { uploadReview = true; return }
         let expected = identity
-        beforeUpload { if mounted && capturedIdentity == expected && identity == expected { uploadReview = true } }
+        beforeUpload {
+            guard mounted && capturedIdentity == expected && identity == expected else { return }
+            // A card iOS dropped leaves `uploadReview` true: show it again rather than leave the button without effect.
+            if uploadReview { uploadReview = false; Task { @MainActor in uploadReview = true } } else { uploadReview = true }
+        }
     }
     private var uploadTitle: LocalizedStringKey {
         if model.busy && model.uploadedPhoto == nil { return "playkit.photo.uploading" }
