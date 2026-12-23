@@ -150,8 +150,11 @@ final class L10TeamsLive: L10TeamsData {
         }
         await nearby.confirm(review)
         switch nearby.messageKey {
-        case "nearby.acknowledged", "nearby.simulated":
+        case "nearby.acknowledged":
             return .done
+        case "nearby.simulated":
+            // A simulated write comes only from the DEBUG fixture transports; Release never shows it as done.
+            return L10LiveSimulated.countsAsDone ? .done : .unknown
         case "nearby.dormant":
             return .notSent
         case "nearby.unknown":
@@ -242,8 +245,11 @@ final class L10TeamsLive: L10TeamsData {
         }
         await coordinator.confirm(review)
         switch coordinator.writeState {
-        case .acknowledged, .simulated:
+        case .acknowledged:
             return .joined(teamID: teamID)
+        case .simulated:
+            // DEBUG fixture transports only; Release never shows it as joined.
+            return L10LiveSimulated.countsAsDone ? .joined(teamID: teamID) : .unknown
         case .notSent:
             return .notSent
         case .unknown:
@@ -462,4 +468,16 @@ enum L10TeamsLiveRegistration {
 extension Notification.Name {
     /// O5: posted once the server acknowledged leaving a team; every team location uploader stops.
     static let cheinTeamLeft = Notification.Name("chein.team.left")
+}
+
+/// A "simulated" write is made only by the DEBUG fixture transports (NearbyTeamSyntheticFixtures,
+/// TeamSyntheticFixtures, RoamR3NearbyFixture). In Release it is never a success.
+enum L10LiveSimulated {
+    static var countsAsDone: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
 }

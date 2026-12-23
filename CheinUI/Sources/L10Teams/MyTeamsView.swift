@@ -150,7 +150,11 @@ struct MyTeamsView: View {
                 onReport: live == nil ? {
                     openInvite = nil
                     router.to(CheinLink.to("report"))
-                } : nil
+                } : nil,
+                onTeam: { openTeam(of: invite) },
+                onTicket: invite.activityID.map { (id: Int) -> () -> Void in
+                    { openInvite = nil; router.to(CheinLink.to("activity-detail"), params: ["id": String(id)]) }
+                }
             )
         }
         .overlay {
@@ -280,6 +284,16 @@ struct MyTeamsView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 18)
+    }
+
+    /// 查看队伍 from the invitation of a team the player is already on.
+    private func openTeam(of invite: L10ReceivedInvite) {
+        openInvite = nil
+        if live != nil {
+            router.to(CheinLink.to("team-detail"), state: "member", params: ["teamId": String(invite.teamID)])
+        } else {
+            router.to(CheinLink.to("team-detail"), state: "member")
+        }
     }
 
     private func decline(_ invite: L10ReceivedInvite) {
