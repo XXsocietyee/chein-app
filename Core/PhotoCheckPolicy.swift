@@ -25,14 +25,14 @@ public enum PhotoCheckPolicy {
 
 /// `api/play/advanced/action` answered PHOTO_MODEL_CONSENT_REQUIRED. The coordinator turns it back into the ordinary
 /// rejection after noting which photo it was for.
-public struct PlayPhotoModelConsentRefusal: Error, Equatable {
+public struct PlayPhotoModelConsentRefusal: Error, Equatable, Sendable {
     public let code: Int
     public let message: String?
     public init(code: Int, message: String?) { self.code = code; self.message = message }
 }
 
 /// The photo the server refused for a missing agreement, at the stop state it was sent for.
-public struct PlayPhotoModelConsentRefused: Equatable {
+public struct PlayPhotoModelConsentRefused: Equatable, Sendable {
     public let sessionID: Int
     public let version: Int
     /// Idempotency key of the refused request (the durable path keeps that exact request for an exact replay).
@@ -60,11 +60,11 @@ public struct PlayPhotoModelConsentRefused: Equatable {
 /// Mini-program `requestSeparateConsent('photo', current)` plus `pages/play/index.js` `_ensurePhotoConsent`, without
 /// any view. One instance per app session; it remembers an agreement for one account only.
 @MainActor public final class PhotoModelConsentGate {
-    public struct Ticket: Equatable {
+    public struct Ticket: Equatable, Sendable {
         let id: UUID
         public let accountID: Int
     }
-    public enum Start: Equatable {
+    public enum Start: Equatable, Sendable {
         /// The server already has the agreement for this account (or this session saved it): submit.
         case proceed
         /// Show the question; answer it with `finish`.
@@ -73,7 +73,7 @@ public struct PlayPhotoModelConsentRefused: Equatable {
         case noModelCheck
         case signedOut
     }
-    public enum Finish: Equatable {
+    public enum Finish: Equatable, Sendable {
         /// AGREE is confirmed by the server and the page is still the same: submit now.
         case proceed
         /// 拒绝: nothing is recorded and nothing is sent.
@@ -85,27 +85,34 @@ public struct PlayPhotoModelConsentRefused: Equatable {
     }
 
     private let market: () -> RegionalMarket?
-    private let recorder: () -> (any PhotoModelConsentRecording)?
+    private let currentRecorder: () -> (any PhotoModelConsentRecording)?
     private var agreedAccountID: Int?
     private var openTicket: Ticket?
     private var retriedStates: Set<String> = []
 
     public init(market: @escaping () -> RegionalMarket?, recorder: @escaping () -> (any PhotoModelConsentRecording)?) {
-        self.market = market; self.recorder = recorder
+        self.market = market; currentRecorder = recorder
     }
 
     public var allowsModelCheck: Bool { PhotoCheckPolicy.allowsModelCheck(market: market()) }
 
-    /// Called when the player taps send on a checked photo stop, never when a page opens.
-    public func begin() async -> Start {
+    /// Called when the player taps send on a checked photo stop, never when a page opens. `askAgain` (after the
+    /// server's PHOTO_MODEL_CONSENT_REQUIRED) skips the memory and the latest read: the server already said no.
+    public func begin(askAgain: Bool = false) async -> Start {
         guard PhotoCheckPolicy.asksForModelAgreement(market: market()) else { return .noModelCheck }
-        guard let recorder = recorder(), let account = recorder.accountID, account > 0 else { return .signedOut }
+        guard let recorder = currentRecorder(), let account = recorder.accountID, account > 0 else { return .signedOut }
+        if askAgain {
+            agreedAccountID = nil
+            let ticket = Ticket(id: UUID(), accountID: account)
+            openTicket = ticket
+            return .ask(ticket)
+        }
         if agreedAccountID == account { return .proceed }
         // Another account is always asked again.
         agreedAccountID = nil
         // A failed read asks rather than skips.
         let agreed = (try? await recorder.hasAgreement()) == true
-        guard let now = self.recorder(), now.accountID == account else { return .signedOut }
+        guard currentRecorder()?.accountID == account else { return .signedOut }
         if agreed { agreedAccountID = account; return .proceed }
         let ticket = Ticket(id: UUID(), accountID: account)
         openTicket = ticket
@@ -113,10 +120,10 @@ public struct PlayPhotoModelConsentRefused: Equatable {
     }
 
     /// The player's answer. `pageStillCurrent` is read before the save and again after it.
-    public func finish(_ ticket: Ticket, answer: SeparateConsentFeature.Answer, pageStillCurrent: () -> Bool) async -> Finish {
+    public func finish(_ ticket: Ticket, answer: SeparateConsentFeature.Answer, pageStillCurrent: @MainActor () -> Bool) async -> Finish {
         guard openTicket == ticket else { return .reconfirm }
         openTicket = nil
-        let recorder = recorder()
+        let recorder = currentRecorder()
         let owner = recorder?.accountID == ticket.accountID && pageStillCurrent()
         switch SeparateConsentFeature.decide(accountID: recorder?.accountID, ownerStillCurrent: owner, answer: answer) {
         case .declined: return .declined
@@ -125,7 +132,7 @@ public struct PlayPhotoModelConsentRefused: Equatable {
         case .record:
             guard let recorder else { return .reconfirm }
             do { try await recorder.recordAgreement() } catch { return .failed }
-            guard self.recorder()?.accountID == ticket.accountID else { return .reconfirm }
+            guard currentRecorder()?.accountID == ticket.accountID else { return .reconfirm }
             agreedAccountID = ticket.accountID
             return pageStillCurrent() ? .proceed : .reconfirm
         }

@@ -192,6 +192,13 @@ extension PlayKitScreen {
             LabeledContent("playkit.photo.remaining") { Text(verbatim: String(max(0, cap - used))) }
         }
         if raw["flagged"].bool == true { Text("playkit.photo.fallbackRecorded") }
+        // QA-412: going on without a photo after 拒绝, and only that where the market has no AI photo check.
+        let recordOnly = PhotoCheckPolicy.isRecordOnly(mode: raw["mode"].text)
+        if !recordOnly { photoConsentRow(passed: raw["passed"].bool == true) }
+        if recordOnly || photoModelCheckAllowed { ordinaryPhotoCheckInput }
+    }
+    /// The checked stop's photo goes through `prepare` (the photo agreement question first).
+    @ViewBuilder private var ordinaryPhotoCheckInput: some View {
         photoInput(frame: PlayKitPhotoFrame(source: raw["frameUrl"].text, opacityPercent: raw["frameOpacity"].double, approvedHosts: approvedArtworkHosts)) { url in prepare("SUBMIT_PHOTO_CHECK", ["imageUrl": .string(url)]) }
     }
     @ViewBuilder var scanForm: some View {

@@ -1,0 +1,325 @@
+import XCTest
+@testable import QuestifyCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// QA-412: the separate photo agreement before a checked stop photo is sent for checking.
+@MainActor private final class FakePhotoConsent: PhotoModelConsentRecording {
+    var accountID: Int? = 7
+    var agreed = false
+    var readFails = false
+    var saveFails = false
+    var log: [String] = []
+    var onSave: (() -> Void)?
+    func hasAgreement() async throws -> Bool {
+        log.append("read")
+        if readFails { throw ComplianceFailure.malformed }
+        return agreed
+    }
+    func recordAgreement() async throws {
+        log.append("save"); onSave?()
+        if saveFails { throw ComplianceFailure.readbackMismatch }
+        agreed = true
+    }
+}
+
+private final class PhotoConsentHTTPFake: HTTPTransport {
+    var requests: [URLRequest] = []
+    var responses: [String]
+    init(_ responses: [String]) { self.responses = responses }
+    func send(_ request: URLRequest) async throws -> (Data, Int) {
+        requests.append(request)
+        guard !responses.isEmpty else { throw URLError(.timedOut) }
+        return (Data(responses.removeFirst().utf8), 200)
+    }
+    func body(_ index: Int) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: requests[index].httpBody ?? Data())) as? [String: Any] ?? [:]
+    }
+}
+
+@MainActor final class PhotoCheckAgreementTests: XCTestCase {
+    private func makeGate(_ market: RegionalMarket?, _ recorder: FakePhotoConsent) -> PhotoModelConsentGate {
+        PhotoModelConsentGate(market: { market }, recorder: { recorder })
+    }
+    private func ticket(_ start: PhotoModelConsentGate.Start, file: StaticString = #filePath, line: UInt = #line) throws -> PhotoModelConsentGate.Ticket {
+        guard case .ask(let open) = start else { XCTFail("expected a question, got \(start)", file: file, line: line); throw ComplianceFailure.unavailable }
+        return open
+    }
+
+    // MARK: the one market rule
+
+    func testOnlyChinaHasTheModelCheck() {
+        XCTAssertTrue(PhotoCheckPolicy.allowsModelCheck(market: .china))
+        XCTAssertFalse(PhotoCheckPolicy.allowsModelCheck(market: .unitedStates))
+        XCTAssertFalse(PhotoCheckPolicy.allowsModelCheck(market: nil))
+        for market in [RegionalMarket.china, .unitedStates, nil] {
+            XCTAssertEqual(PhotoCheckPolicy.asksForModelAgreement(market: market), PhotoCheckPolicy.allowsModelCheck(market: market))
+        }
+    }
+
+    func testUSAndUnknownMarketNeverAskNorReadNorAllowAPhotoForChecking() async {
+        for market in [RegionalMarket.unitedStates, nil] {
+            let recorder = FakePhotoConsent()
+            let gate = makeGate(market, recorder)
+            let start = await gate.begin()
+            XCTAssertEqual(start, .noModelCheck)
+            XCTAssertFalse(gate.allowsModelCheck)
+            XCTAssertEqual(recorder.log, [], "nothing read or saved")
+        }
+    }
+
+    func testRecordOnlyStopNeverAsks() {
+        XCTAssertFalse(PhotoCheckPolicy.sendsPhotoToModel(action: "SUBMIT_PHOTO_CHECK", mode: "RECORD"))
+        XCTAssertFalse(PhotoCheckPolicy.sendsPhotoToModel(action: "SUBMIT_PHOTO_CHECK", mode: "record"))
+        XCTAssertFalse(PhotoCheckPolicy.sendsPhotoToModel(action: PlayKitInputContract.recordAction, mode: "PHOTO"))
+        XCTAssertTrue(PhotoCheckPolicy.sendsPhotoToModel(action: "SUBMIT_PHOTO_CHECK", mode: nil))
+        XCTAssertTrue(PhotoCheckPolicy.sendsPhotoToModel(action: "SUBMIT_PHOTO_CHECK", mode: "CARD"))
+    }
+
+    // MARK: asking
+
+    func testAsksWhenTheServerHasNoAgreement() async throws {
+        let recorder = FakePhotoConsent()
+        let start = await makeGate(.china, recorder).begin()
+        _ = try ticket(start)
+        XCTAssertEqual(recorder.log, ["read"])
+    }
+
+    func testDoesNotAskWhenTheServerAlreadyHasOne() async {
+        let recorder = FakePhotoConsent(); recorder.agreed = true
+        let gate = makeGate(.china, recorder)
+        let first = await gate.begin(); XCTAssertEqual(first, .proceed)
+        let second = await gate.begin(); XCTAssertEqual(second, .proceed)
+        XCTAssertEqual(recorder.log, ["read"], "remembered for this account; never saved again")
+    }
+
+    func testAFailedReadAsksRatherThanSkips() async throws {
+        let recorder = FakePhotoConsent(); recorder.agreed = true; recorder.readFails = true
+        let start = await makeGate(.china, recorder).begin()
+        _ = try ticket(start)
+    }
+
+    func testSignedOutIsNeverAsked() async {
+        let recorder = FakePhotoConsent(); recorder.accountID = nil
+        let start = await makeGate(.china, recorder).begin()
+        XCTAssertEqual(start, .signedOut); XCTAssertEqual(recorder.log, [])
+    }
+
+    // MARK: answers
+
+    func testDeclineRecordsAndSendsNothingAndOffersGoingOnWithoutAPhoto() async throws {
+        let recorder = FakePhotoConsent(); let gate = makeGate(.china, recorder)
+        let start1 = await gate.begin()
+        let open = try ticket(start1)
+        let result = await gate.finish(open, answer: .decline, pageStillCurrent: { true })
+        XCTAssertEqual(result, .declined)
+        XCTAssertFalse(recorder.log.contains("save"))
+        // Going on without a photo at a checked stop: SUBMIT_PHOTO_RECORD {textConfirmed: true}, never an image.
+        XCTAssertEqual(PlayPhotoRecordSubmission.validateCheckedStopWithoutPhoto(mode: "PHOTO", imageURL: nil, textConfirmed: true), .success(.textConfirmed))
+        XCTAssertEqual(PlayPhotoRecordSubmission.validateCheckedStopWithoutPhoto(mode: "PHOTO", imageURL: "https://a.example/p.jpg", textConfirmed: true), .failure(.imageURL))
+        XCTAssertEqual(PlayPhotoRecordSubmission.validateCheckedStopWithoutPhoto(mode: "CARD", imageURL: nil, textConfirmed: false), .failure(.missing))
+        let segment: PlayWireValue = .object(["title": .string("Synthetic photo"), "mode": .string("PHOTO")])
+        XCTAssertNoThrow(try PlayKitInputContract.validate(kind: "photoCheck", action: PlayKitInputContract.recordAction,
+            payload: PlayKitInputContract.recordBody(.textConfirmed), segment: segment))
+        XCTAssertThrowsError(try PlayKitInputContract.validate(kind: "photoCheck", action: PlayKitInputContract.recordAction,
+            payload: ["imageUrl": .string("https://a.example/p.jpg")], segment: segment))
+        XCTAssertThrowsError(try PlayKitInputContract.validate(kind: "photoCheck", action: PlayKitInputContract.recordAction,
+            payload: ["textConfirmed": .bool(false)], segment: segment))
+        // The old rule for a record-only stop is unchanged.
+        XCTAssertEqual(PlayPhotoRecordSubmission.validate(mode: "PHOTO", imageURL: nil, textConfirmed: true, submitPhotoCheck: false), .failure(.textConfirmedOnOrdinary))
+    }
+
+    func testAgreeSavesFirstAndOnlyThenLetsThePhotoGoOn() async throws {
+        let recorder = FakePhotoConsent(); let gate = makeGate(.china, recorder)
+        var events: [String] = []
+        recorder.onSave = { events.append("save") }
+        let start2 = await gate.begin()
+        let open = try ticket(start2)
+        let result = await gate.finish(open, answer: .agree, pageStillCurrent: { true })
+        if result == .proceed { events.append("submit") }
+        XCTAssertEqual(events, ["save", "submit"])
+        let again = await gate.begin()
+        XCTAssertEqual(again, .proceed, "a second photo at this account is not asked again")
+    }
+
+    func testAFailedSaveSubmitsNothing() async throws {
+        let recorder = FakePhotoConsent(); recorder.saveFails = true; let gate = makeGate(.china, recorder)
+        let start3 = await gate.begin()
+        let open = try ticket(start3)
+        let result = await gate.finish(open, answer: .agree, pageStillCurrent: { true })
+        XCTAssertEqual(result, .failed)
+        let start4 = await gate.begin()
+        let again = try ticket(start4)
+        _ = again
+        XCTAssertEqual(recorder.log, ["read", "save", "read"], "not remembered: the next tap asks again")
+    }
+
+    func testAccountChangeWhileTheQuestionIsOpenRecordsNothing() async throws {
+        let recorder = FakePhotoConsent(); let gate = makeGate(.china, recorder)
+        let start5 = await gate.begin()
+        let open = try ticket(start5)
+        recorder.accountID = 8
+        let result = await gate.finish(open, answer: .agree, pageStillCurrent: { true })
+        XCTAssertEqual(result, .reconfirm)
+        XCTAssertFalse(recorder.log.contains("save"))
+    }
+
+    func testPageChangeWhileTheQuestionIsOpenRecordsNothing() async throws {
+        let recorder = FakePhotoConsent(); let gate = makeGate(.china, recorder)
+        let start6 = await gate.begin()
+        let open = try ticket(start6)
+        let result = await gate.finish(open, answer: .agree, pageStillCurrent: { false })
+        XCTAssertEqual(result, .reconfirm)
+        XCTAssertFalse(recorder.log.contains("save"))
+        let stale = await gate.finish(open, answer: .agree, pageStillCurrent: { true })
+        XCTAssertEqual(stale, .reconfirm, "an answered ticket cannot be used twice")
+    }
+
+    func testAnotherAccountIsAlwaysAskedAgain() async throws {
+        let recorder = FakePhotoConsent(); let gate = makeGate(.china, recorder)
+        let start7 = await gate.begin()
+        let open = try ticket(start7)
+        let agreed = await gate.finish(open, answer: .agree, pageStillCurrent: { true })
+        XCTAssertEqual(agreed, .proceed)
+        recorder.accountID = 8; recorder.agreed = false
+        let start8 = await gate.begin()
+        _ = try ticket(start8)
+    }
+
+    func testTheServerReasonLeadsToExactlyOneNewQuestion() async throws {
+        let recorder = FakePhotoConsent(); recorder.agreed = true   // latest still shows an older AGREE
+        let gate = makeGate(.china, recorder)
+        let first = await gate.begin(); XCTAssertEqual(first, .proceed)
+        let refused = PlayPhotoModelConsentRefused(sessionID: 601, version: 2, key: "k1", imageURL: "https://a.example/p.jpg")
+        gate.forget()
+        XCTAssertTrue(gate.claimResubmit(refused))
+        let start9 = await gate.begin(askAgain: true)
+        let open = try ticket(start9)
+        XCTAssertEqual(recorder.log, ["read"], "the new question does not trust the old latest row")
+        let result = await gate.finish(open, answer: .agree, pageStillCurrent: { true })
+        XCTAssertEqual(result, .proceed); XCTAssertEqual(recorder.log, ["read", "save"])
+        XCTAssertFalse(gate.claimResubmit(refused), "a second refusal at the same stop state never loops")
+        XCTAssertTrue(gate.claimResubmit(PlayPhotoModelConsentRefused(sessionID: 601, version: 3, key: "k2", imageURL: nil)))
+    }
+
+    // MARK: the existing compliance client
+
+    private func compliance(_ fake: PhotoConsentHTTPFake, session: ComplianceSession) throws -> (AccountCompliancePhotoModelConsent, ComplianceFileJournal) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("journal.json")
+        let journal = ComplianceFileJournal(url: url)
+        let service = AccountComplianceService(configuration: try APIConfiguration(baseURL: URL(string: "https://fixture.example")!), transport: fake,
+            journal: journal, current: { session }, token: { "synthetic-test-token" }, readsEnabled: true, writesEnabled: true,
+            legalApproved: { subject, _ in subject == .photoModelProcessing }, authoritativeMerchantID: { nil })
+        return (AccountCompliancePhotoModelConsent(context: { (service, session) }), journal)
+    }
+    private let agreeRow = #"{"code":200,"data":{"docType":"photo_model_processing","scene":"object_photo","eventType":"AGREE","docVersion":"server"}}"#
+
+    func testRecordsTheMiniProgramTripleAndReadsItBack() async throws {
+        let session = ComplianceSession(accountID: 7, epoch: 1, market: "CN", namespace: "test")
+        let fake = PhotoConsentHTTPFake([#"{"code":200}"#, #"{"code":200}"#, agreeRow])
+        let (recorder, journal) = try compliance(fake, session: session)
+        let before = try await recorder.hasAgreement()
+        XCTAssertFalse(before)
+        try await recorder.recordAgreement()
+        XCTAssertEqual(fake.requests.map { $0.url?.path }, ["/api/compliance/consents/latest", "/api/compliance/consents", "/api/compliance/consents/latest"])
+        let body = fake.body(1)
+        XCTAssertEqual(body["docType"] as? String, "photo_model_processing")
+        XCTAssertEqual(body["scene"] as? String, "object_photo")
+        XCTAssertEqual(body["eventType"] as? String, "AGREE")
+        XCTAssertNil(body["docVersion"], "the server picks the current version")
+        XCTAssertNil(try journal.pending(scope: session.journalScope, operation: ComplianceSubject.photoModelProcessing.operation))
+    }
+
+    func testALostAnswerIsReconciledNotSentAsASecondAgreement() async throws {
+        let session = ComplianceSession(accountID: 7, epoch: 1, market: "CN", namespace: "test")
+        let fake = PhotoConsentHTTPFake([])   // the first write's answer is lost
+        let (recorder, journal) = try compliance(fake, session: session)
+        do { try await recorder.recordAgreement(); XCTFail("a lost answer is not a confirmation") } catch {}
+        XCTAssertNotNil(try journal.pending(scope: session.journalScope, operation: ComplianceSubject.photoModelProcessing.operation))
+        let afterLost = try await recorder.hasAgreement()
+        XCTAssertFalse(afterLost, "an unsettled write is not counted as agreed")
+        // It did land: the read settles it and nothing is written again.
+        fake.responses = [agreeRow]
+        try await recorder.recordAgreement()
+        XCTAssertEqual(fake.requests.filter { $0.url?.path == "/api/compliance/consents" }.count, 1)
+        XCTAssertNil(try journal.pending(scope: session.journalScope, operation: ComplianceSubject.photoModelProcessing.operation))
+    }
+
+    func testALostAnswerThatDidNotLandIsSentAgainWithTheSameRequestID() async throws {
+        let session = ComplianceSession(accountID: 7, epoch: 1, market: "CN", namespace: "test")
+        let fake = PhotoConsentHTTPFake([])
+        let (recorder, _) = try compliance(fake, session: session)
+        do { try await recorder.recordAgreement(); XCTFail() } catch {}
+        let firstID = fake.body(0)["requestId"] as? String
+        fake.responses = [#"{"code":200}"#, #"{"code":200}"#, agreeRow]   // reconcile: no row; write; read back
+        try await recorder.recordAgreement()
+        let writes = fake.requests.enumerated().filter { $0.element.url?.path == "/api/compliance/consents" }
+        XCTAssertEqual(writes.count, 2)
+        XCTAssertNotNil(firstID)
+        XCTAssertEqual(fake.body(writes[1].offset)["requestId"] as? String, firstID, "same request id: the server keeps one row")
+    }
+
+    // MARK: the server's reason through the special-game coordinator
+
+    private static let photoView = PlayExperienceSyntheticFixtures.advanced.replacingOccurrences(
+        of: #""playKit":{"coinFlip":{"title":"Synthetic coin"}}"#,
+        with: #""playKit":{"photoCheck":{"title":"Synthetic photo","mode":"PHOTO","tries":0}}"#)
+
+    func testTheRefusalReasonIsKept() async throws {
+        let wire = PlayRecoveryRecordingTransport()
+        wire.responses["/api/play/advanced/action"] = .reply(Data(#"{"code":400,"msg":"synthetic","data":{"reason":"PHOTO_MODEL_CONSENT_REQUIRED","intentNotExecuted":true}}"#.utf8), 200)
+        let service = PlayExperienceService(configuration: try .init(baseURL: URL(string: "https://example.test")!), transport: wire, enabled: [.reads, .advanced])
+        let pending = PlayAdvancedPending(sessionID: 601, version: 2, key: "k1", action: "SUBMIT_PHOTO_CHECK", payload: ["imageUrl": .string("https://a.example/p.jpg")])
+        do { _ = try await service.advancedAction(pending, token: "synthetic-token"); XCTFail() }
+        catch { XCTAssertEqual(error as? PlayPhotoModelConsentRefusal, PlayPhotoModelConsentRefusal(code: 400, message: "synthetic")) }
+        // Any other refusal stays the ordinary rejection.
+        wire.responses["/api/play/advanced/action"] = .reply(Data(#"{"code":400,"msg":"other","data":{"reason":"SOMETHING_ELSE"}}"#.utf8), 200)
+        do { _ = try await service.advancedAction(pending, token: "synthetic-token"); XCTFail() }
+        catch { XCTAssertEqual(error as? PlayExperienceError, .rejected(400, "other")) }
+    }
+
+    @available(macOS 14.0, *)
+    func testARefusedPhotoIsSentOnceMoreOnlyAfterANewAgreement() async throws {
+        let session = try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "synthetic-gp", token: "synthetic-token")
+        let wire = PlayRecoveryRecordingTransport()
+        wire.responses["/api/play/advanced/start"] = .reply(PlayExperienceSyntheticFixtures.envelope(Self.photoView), 200)
+        wire.responses["/api/play/advanced/state"] = .reply(PlayExperienceSyntheticFixtures.envelope(Self.photoView), 200)
+        wire.queues["/api/play/advanced/action"] = [
+            .reply(Data(#"{"code":400,"msg":"synthetic","data":{"reason":"PHOTO_MODEL_CONSENT_REQUIRED","intentNotExecuted":true}}"#.utf8), 200),
+            .reply(PlayExperienceSyntheticFixtures.envelope(Self.photoView.replacingOccurrences(of: "\"version\":2", with: "\"version\":3")), 200)
+        ]
+        let player = PlayAdvancedCoordinator(activityID: 41, topicID: 71, nodeID: 701,
+            service: .init(configuration: try .init(baseURL: URL(string: "https://example.test")!), transport: wire, enabled: [.reads, .advanced]),
+            currentSession: { session })
+        await player.start()
+        let photo = "https://a.example/p.jpg"
+        await player.submit(kind: "photoCheck", action: "SUBMIT_PHOTO_CHECK", detail: ["imageUrl": .string(photo)])
+        let refused = try XCTUnwrap(player.photoModelConsentRefusal)
+        XCTAssertEqual(refused.imageURL, photo); XCTAssertEqual(refused.stateKey, "601:2")
+        XCTAssertEqual(player.phase, "rejected")
+
+        let recorder = FakePhotoConsent(); recorder.agreed = true
+        let gate = makeGate(.china, recorder)
+        var actionsAtSave = -1
+        let actions = { wire.requests.filter { $0.url?.path == "/api/play/advanced/action" } }
+        recorder.onSave = { actionsAtSave = actions().count }
+        gate.forget()
+        XCTAssertTrue(gate.claimResubmit(refused))
+        let start10 = await gate.begin(askAgain: true)
+        let open = try ticket(start10)
+        let answer = await gate.finish(open, answer: .agree, pageStillCurrent: { player.photoModelConsentRefusal == refused })
+        XCTAssertEqual(answer, .proceed)
+        let sent = await player.resubmitPhotoAfterConsent(refused)
+        XCTAssertTrue(sent)
+        XCTAssertEqual(actionsAtSave, 1, "the agreement was saved before the photo went again")
+        XCTAssertEqual(actions().count, 2)
+        let body = (try? JSONSerialization.jsonObject(with: actions()[1].httpBody ?? Data())) as? [String: Any] ?? [:]
+        XCTAssertEqual(body["action"] as? String, "SUBMIT_PHOTO_CHECK")
+        XCTAssertEqual((body["payload"] as? [String: Any])?["imageUrl"] as? String, photo, "the same photo, not a new upload")
+        XCTAssertEqual(player.state?.version, 3)
+        // No second automatic resubmit without a new refusal.
+        let again = await player.resubmitPhotoAfterConsent(refused)
+        XCTAssertFalse(again); XCTAssertEqual(actions().count, 2)
+    }
+}

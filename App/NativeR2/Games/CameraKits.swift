@@ -939,6 +939,12 @@ extension PlayKitScreen {
                 Text("playkit.photo.triesLeft \(triesLeft)").font(.footnote).modifier(CameraSkinSub()).monospacedDigit()
             }
         }
+        // QA-412: a checked stop offers going on without a photo after 拒绝, and only that where there is no AI check.
+        if !recordOnly { photoConsentRow(passed: passed) }
+        if recordOnly || photoModelCheckAllowed { cameraCaptureFlow(recordOnly: recordOnly, passed: passed) }
+    }
+    /// The capture flow; a checked stop's photo goes through `prepare` (the photo agreement question).
+    @ViewBuilder private func cameraCaptureFlow(recordOnly: Bool, passed: Bool) -> some View {
         cameraPhotoInput(frame: cameraPhotoFrame,
                          continueWithout: recordOnly && !passed ? {
                              prepare(PlayKitInputContract.recordAction, PlayKitInputContract.recordBody(.textConfirmed))
@@ -973,7 +979,8 @@ extension PlayKitScreen {
         if raw["degraded"].bool == true {
             return (passed ? "playkit.photo.verdict.degradedPass" : "playkit.photo.verdict.degradedRetry", false, false)
         }
-        if passed, cameraPhotoRecordOnly {
+        // MP `passed && (recordOnly || textConfirmed)`: a checked stop the player went on without a photo (QA-412 C).
+        if passed, cameraPhotoRecordOnly || raw["textConfirmed"].bool == true {
             return (raw["textConfirmed"].bool == true ? "playkit.photo.verdict.textConfirmed" : "playkit.photo.verdict.recorded", true, false)
         }
         if passed, raw["flagged"].bool == true { return ("playkit.photo.verdict.fallback", true, false) }
