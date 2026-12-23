@@ -60,9 +60,11 @@
 4. 排序拼出来的大词在回应的 `words` 里，`L19QuestionReply.judge` 只装 `judges[nodeId]`，带不过去。`peek` 在 `judge` 里，原样带了。
 5. 选中的宠物：有接口以后填 `L19PlayRead.pet`。
 6. 新测试文件只进了 SwiftPM（`Tests/CoreTests`），工程文件没动。
+7. `check_release_routes.py` 会多报一条：App 里写了、后端 master 还没有的路径从 549 变成 550（基线 548，没有这份时就已经超了）。后端把 `check/run/check` 合进 master 后会消掉。基线没改。
 
 ## 在 node 上跑过的
 
 - 六段配置、六份答案直接从测试文件里读，过一遍小程序的 `pickPlayKit`、`contract.js`、`serverAction`、`serverPayload`：动作名和内容 6 条都一样。
 - 合同自带的考题 94 条、假服务器自检 33 条都过。
 - 假服务器上带 `nodeId` 走了连线：没判过、判过、同一个 `seq` 重发、重新来过的冷却、参数不对，回应的样子和 Swift 里读的字段对得上。这是看回应对的，不是跑 Swift。
+- 仓库里 144 个会读到源码的 Python 检查，和 `dice/app-story-integ` 逐个比：除上面第 7 条，结果都一样（原来就没过的还是没过）。
