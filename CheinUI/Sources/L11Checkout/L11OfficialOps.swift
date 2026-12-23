@@ -47,13 +47,31 @@ extension View {
 
     /// System large title; the system back on a pushed page, the lane back only on a root that can leave.
     func l11OpsNav(_ title: CheinCopy, lang: CheinLang, isRoot: Bool, back: @escaping () -> Void) -> some View {
-        self
+        modifier(L11OpsNav(title: title, lang: lang, isRoot: isRoot, back: back))
+    }
+}
+
+enum L11OpsBack {
+    /// QA-416: the lane back only on a root that can leave and that no other lane pushed (`cheinPushedPage`: 我发布的 /
+    /// 邀约 pushed from the discover lane already have the system back in the bar).
+    static func draws(isRoot: Bool, pushed: Bool, hasExit: Bool) -> Bool { isRoot && !pushed && hasExit }
+}
+
+private struct L11OpsNav: ViewModifier {
+    let title: CheinCopy
+    let lang: CheinLang
+    let isRoot: Bool
+    let back: () -> Void
+    @Environment(\.cheinPushedPage) private var pushed
+
+    func body(content: Content) -> some View {
+        content
             .navigationTitle(title.text(lang))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
             #endif
             .toolbar {
-                if isRoot && CheinRoute.hasExit {
+                if L11OpsBack.draws(isRoot: isRoot, pushed: pushed, hasExit: CheinRoute.hasExit) {
                     ToolbarItem(placement: .topBarLeading) { CheinBackButton(action: back) }
                 }
             }

@@ -580,6 +580,7 @@ struct RecordPage: View {
             castButton
         }
         .padding(CheinSpace.side)
+        .cheinSheetBody()
     }
 
     private var castButton: some View {
@@ -614,6 +615,7 @@ struct RecordPage: View {
             CheinButton(L04Copy.cancel.text(lang), kind: .secondary) { showDirections = false }
         }
         .padding(CheinSpace.side)
+        .cheinSheetBody()
     }
 
     private func mapChoice(_ title: CheinCopy, _ outcome: CheinCopy) -> some View {

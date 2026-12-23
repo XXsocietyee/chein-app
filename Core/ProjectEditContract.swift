@@ -11,7 +11,7 @@ public enum ProjectEditContract {
     public static let chapterCarryOver = ["imgArr", "audioUrl", "audioDuration", "audioFileName", "rewardText", "videoUrl", "videoPosterUrl", "atmospherePreset", "recruitEnabled", "termsMode", "categoryId", "category", "maxMerchant", "perkMinValue", "maxPerHeadFee", "allowedValidationMethods", "maxNodeXp", "calculatedDistance"]
     /// `castConfig` and `look` ride with the topic. The editor stores cast as an object and look as a JSON string;
     /// `payload` posts both as JSON strings, matching story-cast `serializeCastConfig` and theme-look `serializeLook`.
-    public static let topicCarryOver = ProjectEditStoryContract.topicFields + ProjectTeamConfiguration.fields + ProjectTopicBudgetCarryOver.fields + ["completeRuleJson", "publishMode", "audioUrl", "audioDuration", "selfPlay", "selfPlayPrice", "selfPlayQuota", "finishMedalName", "finishMedalImg", "completeRewardCouponId", "castConfig", "look"]
+    public static let topicCarryOver = ProjectEditStoryContract.topicFields + ProjectTeamConfiguration.fields + ProjectTopicBudgetCarryOver.fields + ["completeRuleJson", "publishMode", "audioUrl", "audioDuration", "selfPlay", "selfPlayPrice", "selfPlayQuota", "saleEndAt", "finishMedalName", "finishMedalImg", "completeRewardCouponId", "castConfig", "look"]
     public static let whitelist = ["name", "subtitle", "description", "imgUrl", "imgArr", "categoryIds", "scope"]
 
     public static func payload(_ draft: ProjectEditDraft, topicID: Int?, scope: ProjectEditScope, baseline: ProjectEditSnapshot? = nil, intent: ProjectEditSubmissionIntent = .ordinary) throws -> [String: ProjectEditJSON] {

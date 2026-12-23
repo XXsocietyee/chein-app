@@ -130,7 +130,7 @@ struct InvitePage: View {
         .animation(CheinMotion.push, value: phase)
         .l16SwipeBack(enabled: !shareCard && !shareOpen)
         .l16Sheet(isPresented: $shareCard) {
-            L16Sheet(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), onConfirm: { shareOpen = true }) {
+            L16Sheet(title: CheinCopy(zh: "邀请好友", en: "Invite friends"), fits: true, onConfirm: { shareOpen = true }) {
                 VStack(spacing: CheinSpace.side) {
                     if let code = sampleInviteCode {
                         Text(CheinCopy(zh: "我的邀请码", en: "My invite code").text(lang))
@@ -173,7 +173,7 @@ struct InvitePage: View {
                 }
             }
             .l16Sheet(isPresented: $shareOpen) {
-                L16Sheet(title: CheinCopy(zh: "分享", en: "Share")) {
+                L16Sheet(title: CheinCopy(zh: "分享", en: "Share"), fits: true) {
                     L16ShareCover(link: L16Live.data?.inviteLink, live: L16Live.data != nil) {
                         shareOpen = false
                         shareCard = false

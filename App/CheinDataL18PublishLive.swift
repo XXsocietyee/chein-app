@@ -1,6 +1,7 @@
 import CheinRoute
 import Foundation
 import L18Publish
+import MapKit
 import UIKit
 
 /// Live data for the L18 publish pages, built from the same `AppSession` services the old screens used:
@@ -44,6 +45,8 @@ final class L18PublishLive: L18PublishData {
     var l18Session: AppSession? { session }
 
     var l18SignedIn: Bool { session?.isSignedIn ?? false }
+
+    var l18StorefrontCountry: String? { RegionalLaunchConfiguration.storefrontMarket?.rawValue }
 
     func l18ActivityAccess() async -> L18PublishAccess {
         guard let session, session.isSignedIn else { return .signedOut }
@@ -96,9 +99,19 @@ final class L18PublishLive: L18PublishData {
 
     func l18SearchPlaces(_ query: String) async -> CheinLoad<[L18PublishPlace]> {
         do {
-            let rows: [PublishingPlace] = try await PublishingMapKitAdapter.playerPublishing.search(query)
-            let places: [L18PublishPlace] = rows.map { L18PublishPlace(name: $0.name, address: $0.address) }
+            let rows = try await PublishingMapKitAdapter.playerPublishing.searchWithCountry(query)
+            // Latitude / longitude exactly as MapKit gave them; the country is the placemark's ISO code (or nil).
+            let places: [L18PublishPlace] = rows.map {
+                L18PublishPlace(name: $0.place.name, address: $0.place.address, latitude: $0.place.latitude,
+                                longitude: $0.place.longitude, countryCode: $0.countryCode)
+            }
             return places.isEmpty ? .empty : .loaded(places)
+        } catch let error as MKError where error.code == .placemarkNotFound {
+            return .empty
+        } catch let error as MKError where error.code == .serverFailure {
+            return .failed(message: L18PublishPlace.networkFailure)
+        } catch is URLError {
+            return .failed(message: L18PublishPlace.networkFailure)
         } catch {
             return .failed(message: "")
         }
@@ -252,6 +265,18 @@ extension L18PublishLive {
         // An earlier send whose outcome is unknown keeps the editor locked: never send a second create.
         if coordinator.isLocked { return .unknown }
         guard let baseline = coordinator.snapshot else { return .failed(message: Self.l18Text(coordinator.messageKey)) }
+        guard let wire = await l18Wire(draft, baseline: baseline, coordinator: coordinator, session: session) else {
+            return .invalid(missing: [Self.l18Text("projectEdit.validation.references") ?? draft.name])
+        }
+        return await l18SubmitWire(wire, coordinator: coordinator)
+    }
+
+    /// The page's draft in the project editor's wire shape, on top of `baseline` (fields the page has no input for
+    /// keep the baseline's values). Shared by 发布主题 and publish-topic's save / send (CheinDataL18TopicSendLive).
+    /// Nil when a chapter refers to something it can't hold (`L18TopicEditWire.chapter`).
+    func l18Wire(_ draft: L18TopicDraft, baseline: ProjectEditSnapshot, coordinator: ProjectEditCoordinator,
+                 session: AppSession) async -> ProjectEditDraft? {
+        let product: ProjectEditProduct = draft.freeExplore ? .freeExplore : .city
         var wire: ProjectEditDraft = baseline.draft
         wire.name = draft.name
         wire.description = draft.about
@@ -264,39 +289,22 @@ extension L18PublishLive {
         wire.startDate = draft.start
         wire.endDate = draft.end
         wire.recruitDeadline = draft.freeExplore ? draft.recruitDeadline : ""
+        // Chapters, stops (coordinates, template), story blocks and tickets (meeting point): `L18TopicEditWire` below.
         var chapters: [ProjectEditChapter] = []
         for row in draft.chapters {
-            var chapter = ProjectEditChapter()
-            chapter.name = row.title
-            chapter.description = row.story
-            var nodes: [ProjectEditNode] = []
-            for stop in row.stops {
-                var node = ProjectEditNode()
-                node.name = stop.name
-                node.address = stop.address
-                node.description = stop.about
-                node.nodeTime = stop.minutes
-                // The native stop picker has no map coordinates yet; the editor's own check reports them.
-                nodes.append(node)
-            }
-            chapter.nodes = nodes
-            // 章节奖励: the editor's own setter (clipped to 24, never on opening / ending chapters).
-            ProjectEditChapterAuthoring.setReward(row.reward, on: &chapter)
+            guard let chapter = L18TopicEditWire.chapter(row, product: product) else { return nil }
             chapters.append(chapter)
         }
         wire.chapters = chapters
-        var tickets: [ProjectEditTicket] = []
-        for row in draft.tickets {
-            var ticket = ProjectEditTicket()
-            ticket.name = row.name
-            ticket.price = row.price
-            ticket.totalStock = row.stock
-            ticket.saleStartTime = row.saleStart
-            ticket.saleEndTime = row.saleEnd
-            ticket.description = row.note
-            tickets.append(ticket)
-        }
-        wire.tickets = tickets
+        wire.tickets = draft.tickets.map { L18TopicEditWire.ticket($0, product: product) }
+        // 归属俱乐部: a club the author owns (a pass route needs one; `openClubPool` then goes out as 0).
+        if let club = draft.clubID, club > 0 { wire.clubID = club }
+        // 通行证 route (country not CN): no tickets, the pass price the server needs, the end of sale, no recruitDeadline.
+        if draft.pass { L18TopicEditWire.applyPass(to: &wire) }
+        return wire
+    }
+
+    private func l18SubmitWire(_ wire: ProjectEditDraft, coordinator: ProjectEditCoordinator) async -> L18TopicSubmitResult {
         coordinator.prepare(wire)
         if !coordinator.issues.isEmpty {
             var labels: [String] = []
@@ -442,8 +450,9 @@ extension L18PublishLive {
             return await l18UploadTopicImage(image, field: .cover, session: session)
         case .topicGallery:
             return await l18UploadTopicImage(image, field: .gallery, session: session)
-        case .templatePicture:
-            // 创建玩法 pictures: `api/common/uploadOSS` as they are (MP temp `chooseImage`).
+        case .templatePicture, .storyPicture:
+            // 创建玩法 and 故事流 pictures: `api/common/uploadOSS` as they are (MP `chooseImage` → upload-client).
+            // An upload without an answer leaves at most an unused file; the author picks again.
             guard let uploader = session.makePlayerContentImageUploader() else { return .unavailable }
             guard let jpeg = PlayerContentImageUploader.jpeg(from: image) else { return .failed(message: nil) }
             do {
@@ -470,6 +479,26 @@ extension L18PublishLive {
             } catch {
                 return .failed(message: nil)
             }
+        }
+    }
+
+    /// 故事流 audio (MP `chooseDocument` → `api/common/uploadOSS`). An upload without an answer leaves at most an
+    /// unused file; the author picks again.
+    func l18UploadAudio(_ audio: Data, fileName: String) async -> L18CoverUploadResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard L18TopicAudio.refusal(fileName: fileName, byteCount: audio.count) == nil,
+              let fileType = L18TopicAudio.fileType(fileName) else { return .failed(message: nil) }
+        guard let uploader = session.makePlayerContentImageUploader() else { return .unavailable }
+        do {
+            let url: String = try await uploader.upload(audio: audio, fileType: fileType, fileName: fileName,
+                                                        mime: L18TopicAudio.mime(fileType))
+            return .uploaded(url: url)
+        } catch PlayerContentImageUploader.Failure.notSignedIn {
+            return .signedOut
+        } catch PlayerContentImageUploader.Failure.rejected(let message) {
+            return .failed(message: message)
+        } catch {
+            return .failed(message: nil)
         }
     }
 
@@ -873,6 +902,122 @@ enum L18PublishLiveRegistration {
             locationAllowed: { UsageConsentLocationGate.allows },
             askForLocation: { await UsageConsentLocationGate.ensure() }
         ))
+    }
+}
+
+/// publish-topic content → the project editor's draft. The page has already listed anything that can not be sent
+/// (L18TopicStoryWire.swift); this only copies, in order, and the editor's own validation still runs.
+enum L18TopicEditWire {
+    /// One chapter: stops become nodes (coordinates as MapKit gave them, `templateId`), and on a city route the
+    /// story flow becomes `blocks` with every node block pointing at its node. Nil when a node block names a stop
+    /// the chapter does not have (never sent with a block missing).
+    static func chapter(_ row: L18TopicChapter, product: ProjectEditProduct) -> ProjectEditChapter? {
+        var chapter = ProjectEditChapter()
+        chapter.name = row.title
+        chapter.description = row.story
+        var nodeIDs: [String: String] = [:]
+        var nodes: [ProjectEditNode] = []
+        for stop in row.stops {
+            let node = Self.node(stop)
+            if !stop.id.isEmpty { nodeIDs[stop.id] = node.id }
+            nodes.append(node)
+        }
+        chapter.nodes = nodes
+        if product == .city, !row.blocks.isEmpty {
+            var blocks: [ProjectEditBlock] = []
+            for item in row.blocks {
+                guard let block = Self.block(item, nodeIDs: nodeIDs) else { return nil }
+                blocks.append(block)
+            }
+            chapter.blocks = blocks
+        }
+        // 序章 / 结局 as the mini-program sends them (`opening: true`; the one ending is the fallback).
+        if product == .city, row.opening { chapter.preserved["opening"] = .bool(true) }
+        if product == .city, row.ending, !row.opening { chapter.preserved["ending"] = .object(["fallback": .bool(true)]) }
+        // 章节奖励: the editor's own setter (clipped to 24, never on opening / ending chapters).
+        ProjectEditChapterAuthoring.setReward(row.reward, on: &chapter)
+        return chapter
+    }
+
+    static func node(_ stop: L18TopicStop) -> ProjectEditNode {
+        var node = ProjectEditNode()
+        node.name = stop.name
+        node.address = stop.address
+        node.description = stop.about
+        node.nodeTime = stop.minutes
+        // Empty when no place was picked for the stop; the editor's own check then reports 坐标.
+        node.latitude = stop.latitudeText
+        node.longitude = stop.longitudeText
+        if let id = stop.templateID, id > 0 { node.templateID = id }
+        // One picture per stop: the uploaded or stored photo.
+        if let url = stop.photoURL, !url.isEmpty { node.imgUrl = url }
+        return node
+    }
+
+    /// Same kind, same order. Nil only for a node block whose stop is not in the chapter.
+    static func block(_ item: L18TopicStoryBlock, nodeIDs: [String: String]) -> ProjectEditBlock? {
+        switch item.kind {
+        case .text:
+            return ProjectEditBlock(kind: .text, content: item.content)
+        case .node:
+            guard let nodeID = nodeIDs[item.stopID] else { return nil }
+            var block = ProjectEditBlock(kind: .node, nodeID: nodeID)
+            // 序章 story game: played without reaching a place (template, no coordinates).
+            if let required = item.locationRequired { block.setField("locationRequired", .bool(required)) }
+            return block
+        case .image:
+            return ProjectEditBlock(kind: .image, url: item.url)
+        case .audio:
+            return ProjectEditBlock(kind: .audio, url: item.url)
+        case .branch:
+            var block = ProjectEditBlock(kind: .branch, content: item.content)
+            block.setField("options", .array(item.options.map { .object(["text": .string($0.text), "to": .string($0.to)]) }))
+            return block
+        case .line:
+            var block = ProjectEditBlock(kind: .line, content: item.content)
+            block.setField("speaker", .string(item.speaker))
+            if !item.url.isEmpty { block.setField("audioUrl", .string(item.url)) }
+            return block
+        case .divider:
+            return ProjectEditBlock(kind: .divider)
+        }
+    }
+
+    /// `selfPlayPrice` of a pass route: an internal value the server needs; it is never shown on any page.
+    static let passSelfPlayPrice = 29
+
+    /// A 通行证 route: `tickets` empty, `selfPlay` 1, `selfPlayPrice` 29, `selfPlayQuota` left out, `saleEndAt` = the
+    /// route's end, `recruitDeadline` empty (city routes never send it). Start and end stay as the author set them.
+    static func applyPass(to wire: inout ProjectEditDraft) {
+        wire.tickets = []
+        wire.recruitDeadline = ""
+        wire.preserved["selfPlay"] = .number(1)
+        wire.preserved["selfPlayPrice"] = .number(Decimal(passSelfPlayPrice))
+        wire.preserved.removeValue(forKey: "selfPlayQuota")
+        if let end = ProjectEditValidation.dateTime(wire.endDate, endOfDay: true) {
+            wire.preserved["saleEndAt"] = .string(end)
+        } else {
+            wire.preserved.removeValue(forKey: "saleEndAt")
+        }
+    }
+
+    /// 集合地点 through `ProjectTicketMeetingPoint` (name only; no coordinates are invented). City routes only.
+    static func ticket(_ row: L18TopicTicket, product: ProjectEditProduct) -> ProjectEditTicket {
+        var ticket = ProjectEditTicket()
+        ticket.name = row.name
+        ticket.price = row.price
+        ticket.totalStock = row.stock
+        ticket.saleStartTime = row.saleStart
+        ticket.saleEndTime = row.saleEnd
+        ticket.description = row.note
+        let name = row.meetingPoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        if product == .city, !name.isEmpty {
+            var point = ProjectTicketMeetingPoint(ticket: ticket)
+            point.name = name
+            // Empty stays empty: the editor's validation reports 集合地点.
+            if let applied = try? point.applying(to: ticket) { ticket = applied }
+        }
+        return ticket
     }
 }
 

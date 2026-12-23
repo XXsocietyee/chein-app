@@ -313,6 +313,9 @@ struct AboutScreen: View {
                 items.append(LaneItem(title: C("拨打 \(phone)", "Call \(phone)")) { callPhone(phone) })
                 items.append(LaneItem(title: C("复制客服电话", "Copy support number")) { copyText(phone) })
             }
+            if let email = live?.contactEmail {
+                items.append(LaneItem(title: C("邮箱支持", "Email support")) { CheinSupportMail.open(email) })
+            }
             deck.menu(phone == nil ? C("联系我们", "Contact us") : C("客服时间 9:00–21:00", "Support hours 9:00–21:00"), items)
             return
         }
@@ -372,5 +375,26 @@ extension AboutScreen {
 private struct AboutLogo: View {
     var body: some View {
         CheinPicture("member/logo.webp", mode: .fit)
+    }
+}
+
+/// QA-414 邮箱支持: a mailto link with the address only (no subject, no body).
+enum CheinSupportMail {
+    static func url(_ address: String) -> URL? {
+        let clean = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return nil }
+        var parts = URLComponents()
+        parts.scheme = "mailto"
+        parts.path = clean
+        return parts.url
+    }
+
+    @MainActor static func open(_ address: String) {
+        guard let url = url(address) else { return }
+        #if canImport(UIKit)
+        UIApplication.shared.open(url)
+        #elseif canImport(AppKit)
+        NSWorkspace.shared.open(url)
+        #endif
     }
 }

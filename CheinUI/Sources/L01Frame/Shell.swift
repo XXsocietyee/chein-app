@@ -635,7 +635,7 @@ struct L01ShellBody: View {
     }
 
     private func standardSheetBody(_ sheet: L01Sheet) -> some View {
-        ScrollView {
+        L01SheetScroll(fits: sheet == .share) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack {
                     if sheetKind(sheet) == .tall { Spacer() }
