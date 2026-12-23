@@ -107,6 +107,20 @@ final class SpellStubTests: XCTestCase {
             }
         }
     }
+    /// 示范的手走墨最多的那一行，走格子正中就从缺口里穿过去，什么也擦不出来。
+    func testTheHandRubsWhereTheInkIs() throws {
+        for look in Look.allCases {
+            var d = try desk(look), plate = QZSpellPlate(layout: d.layout, look: look)
+            XCTAssertNil(plate.handRow, "还没写残字")
+            d.rewire(plate.write([nil, nil], SpellBlock()), plate: plate)
+            let row = try XCTUnwrap(plate.handRow), b = d.layout.board
+            XCTAssertGreaterThanOrEqual(row, b.y + 23); XCTAssertLessThanOrEqual(row, b.y + b.height - 23)
+            XCTAssertLessThan(row, b.y + b.height / 2 - 20, "\(look) 残字露在上半截")
+            run(&d, 1.32)
+            let hand = try XCTUnwrap(d.board.hint)
+            XCTAssertEqual(hand.y, row, accuracy: 12.5, "\(look) 手绕着这一行摆")
+        }
+    }
     func testWithoutAStubTheGapIsEmpty() throws {
         for look in Look.allCases {
             let d = try desk(look, stubbed: false)
