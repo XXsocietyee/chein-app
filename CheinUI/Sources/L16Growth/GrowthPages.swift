@@ -353,7 +353,7 @@ struct GrowthCenterPage: View {
             sheet = nil
             if isBadge { bus.push(CheinLink.to("badges"), lang: lang) }
         }
-        return L16Sheet(title: copy.0, onConfirm: finish) {
+        return L16Sheet(title: copy.0, fits: true, onConfirm: finish) {
             Text(copy.1.text(lang))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)

@@ -200,6 +200,7 @@
         "K40HomeDiscoveryCompositionTests",
         "K40NotificationLeaseTests",
         "L18TemplateSaveTests",
+        "L18TopicEditWireTests",
         "LanguageSwitcherTests",
         "LocationShareAndSideQuestViewTests",
         "MPFirstCMAGrantTests",

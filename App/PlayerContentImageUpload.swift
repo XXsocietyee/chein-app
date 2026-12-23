@@ -40,6 +40,31 @@ import QuestifyCore
         return url.absoluteString
     }
 
+    /// MP `chooseDocument` → upload-client for story audio: `fileType`, `fileName` and the file to `api/common/uploadOSS`,
+    /// keeping `data.url` (the same fields as `ProjectStoryAudioUploadClient`).
+    func upload(audio: Data, fileType: String, fileName: String, mime: String) async throws -> String {
+        guard let auth = token(), AuthRequestBuilder.isValidToken(auth) else { throw Failure.notSignedIn }
+        let safeName = String(fileName.unicodeScalars.filter { $0.value >= 32 && $0.value != 127 && $0 != "\"" && $0 != "\r" && $0 != "\n" }.map(Character.init))
+        let boundary = "player-content-audio-" + UUID().uuidString
+        guard audio.range(of: Data("\r\n--\(boundary)".utf8)) == nil else { throw Failure.invalidImage }
+        var request = URLRequest(url: configuration.baseURL.appendingPathComponent("api/common/uploadOSS"))
+        request.httpMethod = "POST"; request.timeoutInterval = 60; request.httpShouldHandleCookies = false
+        request.setValue(auth, forHTTPHeaderField: "Authorization")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"fileType\"\r\n\r\n\(fileType)\r\n".utf8)
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"fileName\"\r\n\r\n\(safeName)\r\n".utf8))
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"story.\(fileType)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
+        body.append(audio)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        request.httpBody = body
+        let (data, status) = try await transport.send(request)
+        guard data.count <= 1024 * 1024, let envelope = try? JSONDecoder().decode(Envelope.self, from: data) else { throw Failure.unknown }
+        if envelope.code != 200 { throw Failure.rejected(envelope.msg) }
+        guard (200..<300).contains(status), let raw = envelope.url, let url = URL(string: raw),
+              RetainedImageOrigin.accepts(url, origins: approvedOrigins) else { throw Failure.unknown }
+        return url.absoluteString
+    }
+
     /// Loads, downsizes and uploads each picked item in order. Returns the URLs that uploaded and how many failed
     /// (MP shows `r.failures[0].msg || '上传失败'` when any file fails).
     func upload(items: [PhotosPickerItem], bizType: String = "image_free",

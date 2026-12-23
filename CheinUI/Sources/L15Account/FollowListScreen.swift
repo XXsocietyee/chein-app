@@ -247,6 +247,10 @@ struct FollowListScreen: View {
         return hub.following[person.id] != false
     }
 
+    /// A live row's id is the server's member id: it opens the app's member page, as the feed and the clubs do.
+    /// `user-profile` is the sample page; in the live app it only knows the signed-in player (else 链接已失效).
+    nonisolated static func profilePage(live: Bool) -> String { live ? "member-profile" : "user-profile" }
+
     private func row(_ person: AccountPerson, fans: Bool) -> some View {
         let large = typeSize.isAccessibilitySize
         let layout = large
@@ -254,7 +258,7 @@ struct FollowListScreen: View {
             : AnyLayout(HStackLayout(spacing: AccountMetrics.tight))
         return layout {
             Button {
-                hub.go("user-profile", params: ["id": person.id])
+                hub.go(Self.profilePage(live: liveRows != nil), params: ["id": person.id])
             } label: {
                 HStack(alignment: large ? .top : .center, spacing: AccountMetrics.tight) {
                     // proto .member-urow img: the person's own 46 pt round avatar.

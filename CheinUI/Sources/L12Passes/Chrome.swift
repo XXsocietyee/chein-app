@@ -24,6 +24,12 @@ enum L12Feel {
     }
 }
 
+enum L12OwnBack {
+    /// QA-416: the lane's own back, only where no system back shows: not on a page this lane pushed (`showsBack`), not on
+    /// a lane root another lane pushed (`cheinPushedPage`, 我的参与 from the games result page), and only with an exit.
+    static func draws(showsBack: Bool, pushed: Bool, hasExit: Bool) -> Bool { !showsBack && !pushed && hasExit }
+}
+
 struct L12Nav<Content: View>: View {
     @EnvironmentObject private var session: L12Session
     let title: String
@@ -35,6 +41,7 @@ struct L12Nav<Content: View>: View {
     var trailingAction: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
     @State private var trailingTaps = 0
+    @Environment(\.cheinPushedPage) private var pushed
 
     /// A pushed page keeps the system back (chevron, edge swipe mid-scroll, long-press history); only the lane root
     /// draws a leading back, and only when the host gave it an exit route.
@@ -51,7 +58,7 @@ struct L12Nav<Content: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(hidesBar ? .hidden : .automatic, for: .navigationBar)
             .toolbar {
-                if !showsBack && CheinRoute.hasExit {
+                if L12OwnBack.draws(showsBack: showsBack, pushed: pushed, hasExit: CheinRoute.hasExit) {
                     ToolbarItem(placement: .topBarLeading) {
                         CheinBackButton { session.back() }
                     }
