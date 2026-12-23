@@ -921,7 +921,7 @@ private struct Studio2ResultsCompareView: View {
         let info: (title: String, symbol: String) = {
             switch verdict {
             case .reached: return (s2r("已达到目标", "Goal reached").text(lang), "checkmark.circle.fill")
-            case .notReached: return (s2r("还没到目标", "Goal not reached yet").text(lang), "minus.circle")
+            case .notReached: return (s2r("未达到目标", "Goal not reached").text(lang), "minus.circle")
             case .same: return (s2r("无明显差异", "No clear difference").text(lang), "equal.circle")
             case .pending:
                 let v = after.isReadable ? plan.observedVersion : plan.targetVersion
