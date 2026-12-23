@@ -48,10 +48,12 @@ class PhotoCheckPlayerMarketContracts(unittest.TestCase):
             text = read(path)
             start = text.index(struct)
             body = text[start:text.index('\n}\n', start)]
-            helper = re.search(r'private func openUploadReview\(\) \{(.*?)\n    \}', body, re.S)
+            helper = re.search(r'private func openUploadReview\(\) \{(.*?)\n    \}\n', body, re.S)
             self.assertIsNotNone(helper, path)
             self.assertIn('beforeUpload {', helper.group(1))
-            self.assertEqual(body.count('uploadReview = true'), 2, path + ': only inside openUploadReview')
+            self.assertEqual(body.count('uploadReview = true'), helper.group(1).count('uploadReview = true'),
+                             path + ': the upload card opens only inside openUploadReview')
+            self.assertIn('if uploadReview { uploadReview = false', helper.group(1), path + ': a dropped card is shown again')
             self.assertIn('openUploadReview()', body)
             self.assertIn('beforeUpload: photoUploadGate,', text, path + ': the checked-stop gate is passed in')
         gate = read('App/PlayPhotoModelConsent.swift')
@@ -59,8 +61,15 @@ class PhotoCheckPlayerMarketContracts(unittest.TestCase):
 
     def test_the_rule_stays_in_one_place(self):
         text = read('Core/PhotoCheckPolicy.swift')
-        self.assertIn('public static func allowsModelCheck(market: RegionalMarket?) -> Bool { market == .china }', text)
+        # 1.0: the photo check is off in every market; one constant, nothing else decides it.
+        self.assertIn('public static let modelCheckEnabled = false', text)
+        self.assertIn('enabled && market == .china', text)
         self.assertIn('agreementRequired != false', text)
+        for path in ['App', 'Core']:
+            for swift in (ROOT / path).rglob('*.swift'):
+                body = swift.read_text(encoding='utf-8')
+                self.assertNotIn('modelCheckEnabled: true', body, f'{swift}: the switch is turned on only in tests')
+                self.assertNotRegex(body, r'modelCheckEnabled = true', f'{swift}')
 
 
 if __name__ == '__main__':

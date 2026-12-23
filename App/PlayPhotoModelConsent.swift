@@ -114,6 +114,12 @@ typealias PlayPhotoConsentPrompt = PhotoConsentPrompt
 extension PlayKitScreen {
     /// `PhotoCheckPolicy.allowsModelCheck` for this session's market; false without a gate.
     var photoModelCheckAllowed: Bool { photoModelConsent?.allowsModelCheck == true }
+    /// A checked stop (not record-only) that is not passed, while the photo check is off: the page shows only the
+    /// stop's task text, the title and the one "continue without a photo" button.
+    var photoCheckOffHere: Bool {
+        kind == .photoCheck && !PhotoCheckPolicy.isRecordOnly(mode: raw["mode"].text) && !photoModelCheckAllowed
+            && raw["passed"].bool != true
+    }
 
     /// Checked stops ask BEFORE the upload (mini-program `_ensurePhotoConsent(...).then(upload)`): the photo input
     /// calls this when 提交这张 is tapped, and uploads only in `go`. Nil at a record-only stop and for other kits.
@@ -185,6 +191,7 @@ extension PlayKitScreen {
         content
             .modifier(PlayPhotoConsentAlert(prompt: prompt))
             .onChange(of: refusal) { _, next in onRefusal(next) }
-            .onChange(of: identity) { _, _ in if !prompt.working { prompt.reset() } }
+            .onChange(of: identity) { _, _ in prompt.reset() }
+            .onDisappear { prompt.reset() }   // leaving the page during the gap: no question, no card, no upload
     }
 }
