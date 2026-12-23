@@ -151,6 +151,8 @@ extension L09ClubOfficeLive: L09EventOpsData {
             return own ? .created(id: nil) : .earlierCreated
         case .arrivedElsewhere(let own):
             return own ? .exists : .earlierCreated
+        case .refusedLongAfter:
+            return .listOnly
         case .absent:
             return .absent
         case .current(let changed):
