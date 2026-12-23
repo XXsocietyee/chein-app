@@ -115,7 +115,7 @@ struct L19CapsuleStyle: ButtonStyle {
     }
 }
 
-private struct L19CapsuleBody: View {
+struct L19CapsuleBody: View {
     let label: ButtonStyleConfiguration.Label
     let isPressed: Bool
     let kind: CheinButton.Kind
