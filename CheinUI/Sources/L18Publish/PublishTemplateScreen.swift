@@ -305,9 +305,8 @@ struct PublishTemplateScreen: View {
     }
 
     private var orbit: some View {
-        CoverOrbit(reduceMotion: reduceMotion) {
-            report(CheinCopy(zh: "上下拖动可以推着转", en: "Drag up or down to spin it"), route: nil)
-        }
+        // A tap on the orbit only nudges it; it says nothing.
+        CoverOrbit(reduceMotion: reduceMotion) {}
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(zh: "精选玩法封面", en: "Featured gameplay covers").text(lang)))
         .accessibilityAddTraits(.allowsDirectInteraction)
