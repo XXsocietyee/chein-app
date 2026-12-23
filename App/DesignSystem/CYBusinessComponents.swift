@@ -424,7 +424,8 @@ public enum CYTaskStatusState {
     case available(methodLabel: String, ctaTitle: String = CYTaskStatusCopy.defaultCTATitle, onStart: () -> Void)
     /// QA-096: `requestId` nil reads only 正在提交 (player pages show no request number).
     case submitting(requestId: String?)
-    case completed(receiptNo: String, completedAt: String, onViewReceipt: (() -> Void)? = nil)
+    /// QA-096: `receiptNo` nil hides the number line; a real server receipt number stays visible.
+    case completed(receiptNo: String?, completedAt: String, onViewReceipt: (() -> Void)? = nil)
     /// QA-096: `requestId` nil hides the number line; `onQueryOriginalReceipt` nil leaves only the retry button
     /// (a settled failure such as a wrong answer has nothing to check).
     case retryableFailure(
@@ -433,8 +434,9 @@ public enum CYTaskStatusState {
         onQueryOriginalReceipt: (() -> Void)?,
         onRetry: () -> Void
     )
+    /// QA-096: `draftId` nil hides the local draft number line.
     case offlineAwaitingSync(
-        draftId: String,
+        draftId: String?,
         savedAt: String,
         onSyncNow: () -> Void,
         onViewDraft: () -> Void
@@ -583,9 +585,11 @@ public struct CYTaskStatusCard: View {
                 Text("cyTask.completed \(completedAt)")
                     .cyText(.meta, monospacedDigit: true)
                     .foregroundStyle(tokens.detailForeground)
-                Text("cyTask.receiptNo \(receiptNo)")
-                    .cyText(.caption, monospacedDigit: true)
-                    .foregroundStyle(palette.textTertiary)
+                if let receiptNo {
+                    Text("cyTask.receiptNo \(receiptNo)")
+                        .cyText(.caption, monospacedDigit: true)
+                        .foregroundStyle(palette.textTertiary)
+                }
             }
         case .retryableFailure(let requestId, let detail, _, _):
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
@@ -603,9 +607,11 @@ public struct CYTaskStatusCard: View {
                 Text("cyTask.offline \(savedAt)")
                     .cyText(.meta)
                     .foregroundStyle(tokens.detailForeground)
-                Text("cyTask.draftId \(draftId)")
-                    .cyText(.caption, monospacedDigit: true)
-                    .foregroundStyle(palette.textTertiary)
+                if let draftId {
+                    Text("cyTask.draftId \(draftId)")
+                        .cyText(.caption, monospacedDigit: true)
+                        .foregroundStyle(palette.textTertiary)
+                }
             }
         }
     }

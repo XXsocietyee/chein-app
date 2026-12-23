@@ -226,7 +226,7 @@ final class PremergeScreensViewModelTests: XCTestCase {
             node: result.nodes[0], snapshot: snapshot, model: coordinator, locale: zh, ctaTitle: "开始打卡", onOpen: {}, onRefresh: {}
         )
         if case .completed(let receiptNo, let completedAt, _) = doneState {
-            XCTAssertEqual(receiptNo, "DONE-1")
+            XCTAssertNil(receiptNo, "QA-096: no made-up DONE- number")
             XCTAssertEqual(completedAt, "已完成")
         } else {
             XCTFail("Expected .completed for done node")
@@ -298,6 +298,9 @@ final class PremergeScreensViewModelTests: XCTestCase {
             }
             XCTAssertNil(requestId)
         }
+        if case .completed(let receiptNo, _, _) = PlayTaskStatusCardMapper.recoveryState(.confirmed(nodeID: 2), copy: zh, onOpen: {}, onRefresh: {}) {
+            XCTAssertNil(receiptNo)
+        } else { XCTFail("Expected .completed") }
         if case .retryableFailure(let requestId, _, let check, _) = PlayTaskStatusCardMapper.recoveryState(.conflict(nodeID: 2), copy: zh, onOpen: {}, onRefresh: {}) {
             XCTAssertNil(requestId); XCTAssertNotNil(check)
         } else { XCTFail("Expected .retryableFailure for a conflict") }
@@ -308,10 +311,10 @@ final class PremergeScreensViewModelTests: XCTestCase {
         }
         XCTAssertNil(unknownID)
         XCTAssertNotNil(unknownCheck, "an unknown result keeps its check-first button")
-        XCTAssertTrue(unknownZh.contains("请先查看结果"))
+        XCTAssertEqual(unknownZh, "结果待确认，请先查看结果。")
         XCTAssertFalse(unknownZh.contains("编号") || unknownZh.contains("回执"))
         if case .retryableFailure(_, let unknownEn, _, _) = PlayTaskStatusCardMapper.unconfirmedState(copy: en, onOpen: {}, onRefresh: {}) {
-            XCTAssertTrue(unknownEn.contains("Check the result first"))
+            XCTAssertEqual(unknownEn, "Result not confirmed. Check it first.")
         } else { XCTFail("Expected .retryableFailure") }
     }
 

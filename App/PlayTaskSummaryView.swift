@@ -102,7 +102,7 @@ enum PlayTaskStatusCardMapper {
         }
         if model.remoteRunSaveFailed || model.routeNotice == .unsynced {
             return .offlineAwaitingSync(
-                draftId: "NODE-\(node.id)",
+                draftId: nil,
                 savedAt: copy.t("待同步", "Pending"),
                 onSyncNow: onRefresh,
                 onViewDraft: onOpen
@@ -120,7 +120,7 @@ enum PlayTaskStatusCardMapper {
         }
         if snapshot.isDone(node) {
             return .completed(
-                receiptNo: "DONE-\(node.id)",
+                receiptNo: nil,
                 completedAt: copy.t("已完成", "Completed"),
                 onViewReceipt: onOpen
             )
@@ -142,16 +142,16 @@ enum PlayTaskStatusCardMapper {
         return .available(methodLabel: methodLabel, ctaTitle: ctaTitle, onStart: onOpen)
     }
 
-    /// QA-096: what the card says about the last submission. No request number is shown to players.
+    /// QA-096: what the card says about the last submission. No request, receipt or draft number is made up for players.
     /// A settled failure (a wrong answer included) has one retry button; only an unknown result asks to check first.
     static func recoveryState(_ recovery: PlaySubmitRecoveryState, copy: CoreLoopCopy,
                               onOpen: @escaping () -> Void, onRefresh: @escaping () -> Void) -> CYTaskStatusState {
         switch recovery {
         case .checking, .pending:
             return .submitting(requestId: nil)
-        case .confirmed(let nodeID):
+        case .confirmed:
             return .completed(
-                receiptNo: "DONE-\(nodeID)",
+                receiptNo: nil,
                 completedAt: copy.t("已核验完成", "Verified"),
                 onViewReceipt: onOpen
             )
@@ -176,8 +176,7 @@ enum PlayTaskStatusCardMapper {
     static func unconfirmedState(copy: CoreLoopCopy, onOpen: @escaping () -> Void, onRefresh: @escaping () -> Void) -> CYTaskStatusState {
         .retryableFailure(
             requestId: nil,
-            detail: copy.t("还不确定这次提交是否成功。请先查看结果，再决定要不要重新提交。",
-                           "We don't know yet whether this went through. Check the result first, then submit again if needed."),
+            detail: copy.t("结果待确认，请先查看结果。", "Result not confirmed. Check it first."),
             onQueryOriginalReceipt: onRefresh,
             onRetry: onOpen
         )

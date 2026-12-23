@@ -44,7 +44,7 @@ class UnlockedHintIsReadableTests(unittest.TestCase):
 class PlayCardShowsNoRequestNumberTests(unittest.TestCase):
     def test_play_mapper_never_makes_a_request_number(self):
         mapper = body(read('App/PlayTaskSummaryView.swift'), 'enum PlayTaskStatusCardMapper', 'struct PlayTaskStatusBadge')
-        for token in ['"REQ-', '"SYNC-', 'requestId: "']:
+        for token in ['"REQ-', '"SYNC-', '"DONE-', '"NODE-', 'requestId: "', 'receiptNo: "', 'draftId: "']:
             self.assertNotIn(token, mapper)
         self.assertNotIn('回执而不重复扣次', mapper)
 
@@ -55,7 +55,7 @@ class PlayCardShowsNoRequestNumberTests(unittest.TestCase):
         self.assertIn('答案还没咬合，再看看四周……', failed)
         unknown = body(mapper, 'static func unconfirmedState(', '\n    }\n')
         self.assertIn('onQueryOriginalReceipt: onRefresh', unknown)
-        self.assertIn('请先查看结果', unknown)
+        self.assertIn('copy.t("结果待确认，请先查看结果。", "Result not confirmed. Check it first.")', unknown)
 
     def test_card_hides_number_line_and_check_button_when_not_given(self):
         card = read('App/DesignSystem/CYBusinessComponents.swift')
@@ -64,6 +64,10 @@ class PlayCardShowsNoRequestNumberTests(unittest.TestCase):
         self.assertIn('if let requestId {\n                    Text("cyTask.retryHint', card)
         self.assertIn('if let onQueryOriginalReceipt {', card)
         self.assertIn('Text("cyTask.submittingPlain")', card)
+        self.assertIn('case completed(receiptNo: String?', card)
+        self.assertIn('draftId: String?,', card)
+        self.assertIn('if let receiptNo {\n                    Text("cyTask.receiptNo', card)
+        self.assertIn('if let draftId {\n                    Text("cyTask.draftId', card)
 
     def test_catalogue_has_the_plain_submitting_text(self):
         strings = json.loads(read('Resources/Localizable.xcstrings'))['strings']
