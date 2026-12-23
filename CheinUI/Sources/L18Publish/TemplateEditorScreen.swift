@@ -329,7 +329,7 @@ struct TemplateEditorScreen: View {
             if !draft.game.isEmpty {
                 sectionHead(CheinCopy(zh: "玩法设置", en: "Gameplay settings"))
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    EditorGameSettings(draft: $draft, error: errors["finish"], text: { text($0, limit: $1, clear: $2) }, number: { text($0, limit: $1, digits: true, clear: $2) }, int: { int($0) }, flag: { flag($0) }, choose: { overlay = .choice($0) }, dirty: { touch(); errors["finish"] = nil }, note: { report($0) })
+                    EditorGameSettings(draft: $draft, error: errors["finish"], text: { text($0, limit: $1, clear: $2) }, number: { text($0, limit: $1, digits: true, clear: $2) }, int: { int($0) }, flag: { flag($0) }, choose: { overlay = .choice($0) }, dirty: { touch(); errors["finish"] = nil }, note: { report($0) }, storyLive: storyLive)
                     if errors["finish"] != nil, !draft.game.isEmpty { L18ErrorLine(copy: zh(errors["finish"]!)) }
                     if draft.game == "qaText" || draft.game == "qaPick" { mediaRow }
                 }
@@ -711,11 +711,14 @@ struct TemplateEditorScreen: View {
                     .buttonStyle(L18PressStyle())
                 }
                 if let message = errors["cats"] { L18ErrorLine(copy: zh(message)) }
-                VStack(alignment: .leading, spacing: 2) {
-                    L18Label(copy: CheinCopy(zh: "先保存为我的玩法", en: "Saved to My Games first"), style: .body, weight: .medium)
-                    L18Label(copy: CheinCopy(zh: "发布后进入你的模板库，发布主题时可以直接选用", en: "Once published it goes into your template library, ready to use when you publish a theme"), style: .footnote, color: CheinColor.textTertiary)
+                // From a story the template is saved for that stop only, not into the library: the line would be false.
+                if !storyLive {
+                    VStack(alignment: .leading, spacing: 2) {
+                        L18Label(copy: CheinCopy(zh: "先保存为我的玩法", en: "Saved to My Games first"), style: .body, weight: .medium)
+                        L18Label(copy: CheinCopy(zh: "发布后进入你的模板库，发布主题时可以直接选用", en: "Once published it goes into your template library, ready to use when you publish a theme"), style: .footnote, color: CheinColor.textTertiary)
+                    }
+                    .padding(.top, CheinSpace.cardGap)
                 }
-                .padding(.top, CheinSpace.cardGap)
             }
             .l18Card(bad: errors["desc"] != nil || errors["cats"] != nil)
         }
@@ -842,7 +845,8 @@ struct TemplateEditorScreen: View {
                 if draft.rwMedal {
                     HStack(spacing: CheinSpace.cardGap) {
                         Button {
-                            if liveBuild, draft.medalImg.isEmpty { pickPhoto(.medal); return }
+                            // Live: the picture opens the picker (上传 / 更换); 移除 beside it clears.
+                            if liveBuild { pickPhoto(.medal); return }
                             // Prototype medal: toggles the sample 3D star (assets/topic-template/3d/star.png).
                             draft.medalImg = draft.medalImg.isEmpty ? EditorPictures.medal : ""
                             touch()
@@ -866,6 +870,19 @@ struct TemplateEditorScreen: View {
                         }
                         .buttonStyle(L18PressStyle())
                         .accessibilityLabel(Text(CheinCopy(zh: !draft.medalImg.isEmpty ? "更换勋章图片" : "上传勋章图片", en: !draft.medalImg.isEmpty ? "Change badge image" : "Upload badge image").text(lang)))
+                        if liveBuild, !draft.medalImg.isEmpty {
+                            Button {
+                                draft.medalImg = ""
+                                touch()
+                            } label: {
+                                L18Label(copy: CheinCopy(zh: "移除", en: "Remove"), style: .footnote, weight: .semibold)
+                                    .padding(.horizontal, CheinSpace.cardGap)
+                                    .frame(minHeight: CheinHit.minimum)
+                                    .background(CheinColor.secondaryFill, in: Capsule())
+                            }
+                            .buttonStyle(L18PressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "移除勋章图片", en: "Remove badge image").text(lang)))
+                        }
                         EditorLine(text: text(\.medalName, clear: "reward"), placeholder: CheinCopy(zh: "勋章名称，如 老城探秘者", en: "Badge name, e.g. Old Town Explorer"), label: CheinCopy(zh: "勋章名称", en: "Badge name"))
                     }
                     choiceRow(CheinCopy(zh: "勋章样式", en: "Badge style"), value: medalStyleCopy) { overlay = .choice("medalStyle") }
@@ -1204,14 +1221,14 @@ struct TemplateEditorScreen: View {
         .l18Sheet()
     }
 
-    /// r2 game-sheet tab (12-20 reference): 40 pt capsule, 15 pt bold label, 18 pt sides; cream when chosen.
+    /// r2 game-sheet tab (12-20 reference): 44 pt capsule (the touch minimum), 15 pt bold label, 18 pt sides; cream when chosen.
     private func gameTabChip(_ title: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title.text(lang))
                 .font(.chein(.subhead, weight: .bold))
                 .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
                 .padding(.horizontal, CheinSpace.side + 2)
-                .frame(minHeight: CheinHit.minimum - 4)
+                .frame(minHeight: CheinHit.minimum)
                 .background(on ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
                 .contentShape(Capsule())
         }
@@ -2131,7 +2148,11 @@ struct TemplateEditorScreen: View {
 
     private func publish() {
         guard !locked else { return }
-        guard CheinAgeGate.featureAllowed(.studioPublishing) else { return } // AgePolicy: no-op for adults
+        guard CheinAgeGate.featureAllowed(.studioPublishing) else {
+            // AgePolicy (no-op for adults): 完成 says why nothing is sent.
+            report(CheinCopy(zh: "你的账号年龄不满足发布要求", en: "Your account’s age doesn’t allow publishing"))
+            return
+        }
         let found = fromStory ? Self.issues(draft.wire, mode: .story) : validate(draft: false)
         errors = found
         let keys = EditorDraft.errorOrder.filter { found[$0] != nil }
@@ -2666,6 +2687,8 @@ private struct EditorGameSettings: View {
     var choose: (String) -> Void
     var dirty: () -> Void
     var note: (CheinCopy) -> Void
+    /// From a story with live data: only fields the save sends are shown.
+    var storyLive: Bool = false
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var picks = 0
@@ -2871,7 +2894,10 @@ private struct EditorGameSettings: View {
             L18Label(copy: CheinCopy(zh: "在主题里配置", en: "Set up in the theme"), style: .footnote, color: CheinColor.textTertiary)
             L18Label(copy: CheinCopy(zh: "九宫格在主题编辑页配置", en: "Nine-grid is configured on the theme editor page"), style: .footnote, color: CheinColor.textSecondary)
         default:
-            labeled(CheinCopy(zh: "说明", en: "Description")) { EditorLine(text: text(\.q, 0, nil), placeholder: CheinCopy(zh: "告诉玩家这一关要做什么", en: "Tell players what to do at this level"), label: CheinCopy(zh: "说明", en: "Description")) }
+            // These games take the server's defaults: from a story with live data their 说明 has no field to go to.
+            if !storyLive {
+                labeled(CheinCopy(zh: "说明", en: "Description")) { EditorLine(text: text(\.q, 0, nil), placeholder: CheinCopy(zh: "告诉玩家这一关要做什么", en: "Tell players what to do at this level"), label: CheinCopy(zh: "说明", en: "Description")) }
+            }
             L18Label(copy: CheinCopy(zh: "其余设置按默认配置即可试玩，点「查看预览」看看玩家看到的样子。", en: "Everything else works with defaults, so you can start playtesting. Tap “Preview” to see what players see."), style: .footnote, color: CheinColor.textTertiary)
         }
     }
