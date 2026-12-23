@@ -91,8 +91,6 @@ struct L02Search: View {
         .alert(CheinCopy(zh: "清除最近搜索？", en: "Clear recent searches?").l02(lang), isPresented: $confirmClear) {
             Button(CheinCopy(zh: "清除", en: "Clear").l02(lang), role: .destructive) { clearHistory() }
             Button(L02Copy.cancel.l02(lang), role: .cancel) {}
-        } message: {
-            Text(CheinCopy(zh: "只清除这台设备上最近 10 条搜索记录。", en: "Only clears the 10 most recent searches on this device.").l02(lang))
         }
         .l02Screen()
         .l02SNBar(L02Copy.search.l02(lang), onBack: { invalidateSearch(); session.pop() })
@@ -251,7 +249,7 @@ struct L02Search: View {
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
                 CheinPaperRow(
                     CheinCopy(zh: "类别没有加载出来", en: "Categories didn't load").l02(lang),
-                    subtitle: CheinCopy(zh: "轻点重试", en: "Tap to retry").l02(lang),
+                    subtitle: CheinCopy(zh: "点按重试", en: "Tap to retry").l02(lang),
                     chevron: false,
                     minHeight: 56,
                     titleWeight: .regular,
