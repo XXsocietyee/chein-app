@@ -292,16 +292,18 @@ import CheinRoute
     }
 
     /// Counts each way out (the in-place, lane and local backs are `@Sendable`, so no captured `var`).
-    private final class LeaveCounts {
+    @MainActor private final class LeaveCounts {
         var laneBacks = 0, dismissed = 0, lanePops = 0, localBacks = 0, exits = 0
     }
 
     @Test func aHostedFrameLeavesInPlaceOnlyForItsOwnPage() {
         let n = LeaveCounts()
+        let popLane: @MainActor @Sendable () -> Void = { n.lanePops += 1 }
+        let backLocally: @MainActor @Sendable () -> Void = { n.localBacks += 1 }
         func leave(_ inPlace: CheinInPlacePage?, presented: Bool, lanePop: Bool = true, localBack: Bool = true) {
             L01HostedLeave.run(page: "login", inPlace: inPlace, isPresented: presented, dismiss: { n.dismissed += 1 },
-                               lanePop: lanePop ? { n.lanePops += 1 } : nil,
-                               localBack: localBack ? { n.localBacks += 1 } : nil) { n.exits += 1 }
+                               lanePop: lanePop ? popLane : nil,
+                               localBack: localBack ? backLocally : nil) { n.exits += 1 }
         }
 
         // In place with the same id: the lane's one-step back, once; `dismiss` does not run.

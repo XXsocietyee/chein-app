@@ -69,15 +69,14 @@ struct L18Label: View {
 
 /// The label of the bar's confirm button. On iOS 26 `L18ConfirmItem` draws the button as its own filled capsule in
 /// the side's `primaryFill` (white on the player side, black on the merchant side), so the label takes the matching
-/// `primaryText` (`disabledText` while disabled); below iOS 26 the button is plain text and keeps `textPrimary`.
+/// `primaryText`; below iOS 26 the button is plain text and keeps `textPrimary`.
 struct L18ConfirmLabel: View {
     var copy: CheinCopy
     @Environment(\.cheinPalette) private var palette
-    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         if #available(iOS 26.0, macOS 26.0, *) {
-            L18Label(copy: copy, style: .body, weight: .semibold, color: enabled ? palette.primaryText : palette.disabledText)
+            L18Label(copy: copy, style: .body, weight: .semibold, color: palette.primaryText)
         } else {
             L18Label(copy: copy, style: .body, weight: .semibold)
         }
@@ -87,8 +86,8 @@ struct L18ConfirmLabel: View {
 /// 完成 / 发布 in the top bar. 12-22: next to the bar's own icons (地图 · 预览 · 更多) iOS 26 put the confirm item into
 /// the same shared glass group, and because its content is a switch (spinner or button) the system did not draw it as
 /// the prominent button either, so the label meant for a white fill sat dark on dark. Here the item is cut off from
-/// the icons by a fixed spacer, hides the shared glass and fills its own capsule from the side's palette, enabled and
-/// disabled alike.
+/// the icons by a fixed spacer, hides the shared glass and fills its own capsule from the side's palette. Disabled keeps
+/// the enabled colours and draws the whole button at `CheinButton.disabledOpacity`, like every kit button (U10).
 struct L18ConfirmItem: ToolbarContent {
     var copy: CheinCopy
     var busy: Bool = false
@@ -117,6 +116,7 @@ struct L18ConfirmItem: ToolbarContent {
                     .frame(minHeight: CheinHit.minimum)
                     .background(L18ConfirmFill())
                     .contentShape(Capsule())
+                    .opacity(disabled ? CheinButton.disabledOpacity : 1)
             }
             .buttonStyle(L18PressStyle())
             .disabled(disabled)
@@ -127,13 +127,12 @@ struct L18ConfirmItem: ToolbarContent {
     }
 }
 
-/// The confirm capsule: the side's primary fill, its disabled fill while the button is off.
+/// The confirm capsule: the side's primary fill.
 private struct L18ConfirmFill: View {
     @Environment(\.cheinPalette) private var palette
-    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        Capsule().fill(enabled ? palette.primaryFill : palette.disabledFill)
+        Capsule().fill(palette.primaryFill)
     }
 }
 
