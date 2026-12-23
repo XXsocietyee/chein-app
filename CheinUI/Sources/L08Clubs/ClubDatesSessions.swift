@@ -69,6 +69,8 @@ struct ClubDatesSession: Equatable {
     /// The moment in UTC ("2026-12-20T11:30:00Z"), sent by a newer server. Wins over `startDate` / `endDate`.
     var startAt: String? = nil
     var endAt: String? = nil
+    /// The session's topic, when it has one (`topicId`, optional on the server's row). Never an activity id.
+    var topicID: Int? = nil
 }
 
 enum ClubDatesSessions {
@@ -81,7 +83,7 @@ enum ClubDatesSessions {
         let title = clean(row.name) ?? ""
         let place = clean(row.placeName) ?? ""
         let event = L08MeetEvent(
-            id: String(row.activityID), title: CheinCopy(zh: title, en: title), cover: clean(row.coverURL).flatMap(webURL) ?? "",
+            id: String(row.activityID), activityID: String(row.activityID), topicID: row.topicID.map(String.init), title: CheinCopy(zh: title, en: title), cover: clean(row.coverURL).flatMap(webURL) ?? "",
             month: ClubDatesRules.string(start, "MM", .zh, zone: zone), day: ClubDatesRules.string(start, "dd", .zh, zone: zone),
             dateLine: CheinCopy(zh: "", en: ""), timeLine: CheinCopy(zh: "", en: ""), rowLine: CheinCopy(zh: place, en: place),
             place: CheinCopy(zh: place, en: place), address: CheinCopy(zh: "", en: ""),
@@ -139,7 +141,8 @@ enum ClubDatesSessions {
                 state: state, coverURL: row["coverUrl"] as? String, placeName: row["placeName"] as? String,
                 myReply: row["myReply"] as? String, attended: row["attended"] as? Bool,
                 timeZone: (row["timezone"] as? String) ?? (row["timeZone"] as? String),
-                startAt: row["startAt"] as? String, endAt: row["endAt"] as? String
+                startAt: row["startAt"] as? String, endAt: row["endAt"] as? String,
+                topicID: int(row["topicId"]).flatMap { $0 > 0 ? $0 : nil }
             ))
         }
         return out
