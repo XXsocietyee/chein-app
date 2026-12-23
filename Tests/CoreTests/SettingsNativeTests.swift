@@ -214,6 +214,45 @@ final class SettingsNativeTests: XCTestCase {
         XCTAssertEqual(SettingsSourceContact.phone(market: .china), "15229020419")
         XCTAssertNil(SettingsSourceContact.phone(market: .unitedStates)); XCTAssertNil(SettingsSourceContact.phone(market: nil))
     }
+    /// QA-414: the US support e-mail is the owner's to set; while it is empty no page shows an e-mail row.
+    func testSupportEmailIsUSOnlyAndHiddenWhileUnset() {
+        XCTAssertEqual(SettingsSourceContact.usSupportEmail.trimmingCharacters(in: .whitespacesAndNewlines), "")
+        XCTAssertNil(SettingsSourceContact.email(market: .unitedStates))
+        XCTAssertNil(SettingsSourceContact.email(market: .china))
+        XCTAssertNil(SettingsSourceContact.email(market: nil))
+        XCTAssertEqual(SettingsSourceContact.email(market: .unitedStates, address: " support@example.com "), "support@example.com")
+        XCTAssertNil(SettingsSourceContact.email(market: .china, address: "support@example.com"))
+        XCTAssertNil(SettingsSourceContact.email(market: nil, address: "support@example.com"))
+        XCTAssertNil(SettingsSourceContact.email(market: .unitedStates, address: "  \n"))
+    }
+    /// QA-413 / QA-414 / QA-415: one build runs on the China deployment, so what a player reads follows the storefront.
+    func testPlayerFactsFollowTheStorefrontOnTheChinaDeployment() {
+        let us = USLaunchPresentation.market(storefront: .unitedStates, deployment: .china)
+        XCTAssertEqual(us, .unitedStates)
+        for type in SettingsLegalType.allCases {
+            XCTAssertEqual(SettingsSourceLegalCatalog.document(type: type, market: us),
+                           SettingsSourceLegalCatalog.document(type: type, market: .unitedStates))
+        }
+        XCTAssertEqual(GlobalSearchRecommendedKeywords.keywords(for: us), [])
+        XCTAssertNil(SettingsSourceContact.phone(market: us))
+        XCTAssertNil(SettingsSourceContact.email(market: us))
+        XCTAssertNil(SettingsAboutPageModel(information: SettingsAppInformation(info: [:]), market: us).contactPhone)
+
+        for storefront in [RegionalMarket.china, nil] {
+            let cn = USLaunchPresentation.market(storefront: storefront, deployment: .china)
+            XCTAssertEqual(cn, .china)
+            for type in SettingsLegalType.allCases {
+                XCTAssertEqual(SettingsSourceLegalCatalog.document(type: type, market: cn),
+                               SettingsSourceLegalCatalog.document(type: type, market: .china))
+            }
+            XCTAssertEqual(GlobalSearchRecommendedKeywords.keywords(for: cn), GlobalSearchRecommendedKeywords.china)
+            XCTAssertEqual(SettingsSourceContact.phone(market: cn), "15229020419")
+            XCTAssertNil(SettingsSourceContact.email(market: cn, address: "support@example.com"))
+            XCTAssertEqual(SettingsAboutPageModel(information: SettingsAppInformation(info: [:]), market: cn).contactPhone, "15229020419")
+        }
+        XCTAssertEqual(USLaunchPresentation.market(storefront: nil, deployment: .unitedStates), .unitedStates)
+        XCTAssertNil(USLaunchPresentation.market(storefront: nil, deployment: nil))
+    }
     func testSourceCreditsAreOfflineAndUnmodified() {
         XCTAssertEqual(SettingsSourceAttribution.all.count, 3)
         XCTAssertEqual(SettingsSourceAttribution.all[2].title, "Lucide 图标 · ISC License")

@@ -18,7 +18,10 @@ import UIKit
     @State private var showsOnboardingReplay = false
     private enum CopyStatus { case copied, failed }
 
-    private var model: SettingsAboutPageModel { SettingsAboutPageModel(information: appInformation, market: market) }
+    /// The contact facts follow the player's storefront (a US player on the China deployment gets no mainland phone).
+    private var model: SettingsAboutPageModel {
+        SettingsAboutPageModel(information: appInformation, market: UserMarketMemory.legalDocumentMarket(deployment: market))
+    }
 
     /// Liquid Dark (std-refs §6 / 1706): logo + name on the canvas, then one big dark card per group, rows separated
     /// by spacing (no dividers, no default Form), section notes in 13 pt text2 under their card.
