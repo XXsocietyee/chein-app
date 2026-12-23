@@ -177,11 +177,14 @@ public struct StoryPageView: View {
         let label = StoryHudLabel.of(metres: isHere ? next.flatMap { page.meters($0) } : nil, hasStop: isHere, isEnding: StoryHudTitle.isEnding(chapter.name))
         var hud = StoryHud()
         hud.nav = StoryHud.Nav(label: label, bearing: { next.flatMap { page.bearing($0) } },
-                               onMap: { if let next { page.onMap(next) } else { page.onNotice(StoryPageCopy.noMore) } })
+                               onMap: { if let next { page.onMap(next) } else { page.onNotice(StoryPageCopy.noMore) } },
+                               number: next, radar: { next.flatMap { page.radar($0) } })
         hud.progress = StoryHudProgress(done: page.stopsDone, total: page.stopsTotal)
         hud.bag = page.bag; hud.onBag = page.onBag
         hud.pet = page.petFace; hud.onPet = page.onPet
-        hud.isStacked = bar.stacks(width: width, label: label?.text(english: lang == .en), progress: hud.progress, buttons: 1 + (hud.bag == nil ? 0 : 1) + (hud.pet == nil ? 0 : 1))
+        let words = label?.text(english: lang == .en), buttons = 1 + (hud.bag == nil ? 0 : 1) + (hud.pet == nil ? 0 : 1)
+        hud.isStacked = bar.stacks(width: width, label: words, progress: hud.progress, buttons: buttons)
+        hud.isStackedByRadar = bar.stacks(width: width, label: words, progress: hud.progress, buttons: buttons, isRadar: true)
         return hud
     }
 

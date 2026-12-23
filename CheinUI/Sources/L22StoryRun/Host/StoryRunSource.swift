@@ -29,6 +29,8 @@ import SRStory
     func metersLeft(_ stop: Int) -> Int?
     /// 这一站在手机正前方的哪边：度，顺时针。只在已经有定位、有朝向时给；没有给 nil，不为它多要权限。
     func bearing(_ stop: Int) -> Double?
+    /// 小雷达要的：玩家和这一站的坐标、这一段路、手机朝向。只给手上已经有的，不为它要权限、定位、请求路线；坐标用现有地图直接能画的那一套，雷达不再换。
+    func radar(_ stop: Int) -> StoryRadarSpot?
 }
 
 public extension StoryRunSource {
@@ -37,6 +39,7 @@ public extension StoryRunSource {
     func stopExtra(_ stop: StoryStop) -> StoryStopExtra { StoryStopExtra() }
     func metersLeft(_ stop: Int) -> Int? { nil }
     func bearing(_ stop: Int) -> Double? { nil }
+    func radar(_ stop: Int) -> StoryRadarSpot? { nil }
 }
 
 public struct StoryRunQuestion {

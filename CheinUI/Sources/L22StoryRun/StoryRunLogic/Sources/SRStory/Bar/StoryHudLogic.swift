@@ -120,11 +120,11 @@ public struct StoryHudLayout: Equatable, Sendable {
     func navWidth(_ label: String?) -> Double { max(Self.compass, label.map(width) ?? 0) }
     func pillWidth(_ progress: StoryHudProgress?) -> Double { progress.map { width($0.text) + Self.pillPad * 2 } ?? 0 }
 
-    /// 一行放不下时，进度挪到按钮下面。`buttons` 是右边有几个圆的。
-    public func stacks(width: Double, label: String?, progress: StoryHudProgress?, buttons: Int) -> Bool {
+    /// 一行放不下时，进度挪到按钮下面。`buttons` 是右边有几个圆的，`isRadar` 是罗盘长成雷达的时候。
+    public func stacks(width: Double, label: String?, progress: StoryHudProgress?, buttons: Int, isRadar: Bool = false) -> Bool {
         guard progress != nil else { return false }
         let round = Double(buttons) * (Self.disc + Self.gap)
-        return navWidth(label) + Self.gap + pillWidth(progress) + round > width - Self.side * 2
+        return max(navWidth(label), isRadar ? StoryRadarLayout.size : 0) + Self.gap + pillWidth(progress) + round > width - Self.side * 2
     }
     public func height(hasLabel: Bool, stacked: Bool = false) -> Double {
         max(Self.compass + (hasLabel ? Self.labelGap + labelSize : 0), stacked ? Self.disc + Self.gap + pillHeight : 0)
