@@ -1,0 +1,106 @@
+import Foundation
+
+/// 一道题从打开到做完的状态。七种题共用，外壳持有，题的画面只读 `phase`。
+/// 只有组长改。纯值类型：时间由外面传进来，好测。
+public struct QZSession: Equatable, Sendable {
+    public enum Phase: Equatable, Sendable {
+        /// 进场，还不能动手。
+        case entering
+        case playing
+        /// 交上去了，等回执。
+        case sending
+        /// 没送到。答案还在，等玩家点一下重交；不自动重发。
+        case unsent
+        case wrong(QZVerdict)
+        case right(QZVerdict)
+        /// 剧情选择走到头。
+        case ended(QZVerdict)
+        public var canTouch: Bool { switch self { case .playing, .wrong: true; default: false } }
+        public var isOver: Bool { switch self { case .right, .ended: true; default: false } }
+    }
+    /// 一次提交。重交用同一个 id，服务器据此认得是同一次。
+    public struct Request: Equatable, Sendable {
+        public let id: String, questionID: String, payload: QZPayload
+    }
+
+    public private(set) var question: QZQuestion
+    public private(set) var phase: Phase
+    public private(set) var pending: Request?
+    /// 这一次打开以后答错过几次；`missedBefore` 是以前就错过。
+    public private(set) var misses = 0
+    public private(set) var missedBefore: Bool
+    public private(set) var readyAt: Double = 0
+
+    public init(question: QZQuestion, missedBefore: Bool = false, passed: QZVerdict? = nil) {
+        self.question = question; self.missedBefore = missedBefore
+        phase = passed.map { $0.outcome == .ended ? .ended($0) : .right($0) } ?? .entering
+    }
+
+    public var firstTry: Bool { misses == 0 && !missedBefore }
+
+    public mutating func entered() { if phase == .entering { phase = .playing } }
+
+    /// 答错以后玩家一动手，就回到可以再答。
+    public mutating func touched() { if case .wrong = phase { phase = .playing } }
+
+    /// 返回 nil 就是现在不能交：等回执、没送到、已经过了、冷却没完、题型不符。
+    public mutating func submit(_ payload: QZPayload, now: Double, id: String = UUID().uuidString) -> Request? {
+        guard phase.canTouch, now >= readyAt, Self.fits(payload, question.body) else { return nil }
+        let request = Request(id: id, questionID: question.id, payload: payload)
+        pending = request; phase = .sending
+        return request
+    }
+
+    /// 重交上一次没送到的：同一个 id，同一份答案。
+    public mutating func resend() -> Request? {
+        guard phase == .unsent, let pending else { return nil }
+        phase = .sending
+        return pending
+    }
+
+    /// 没连上，或者不知道服务器收没收到。答案留着。
+    public mutating func offline(_ id: String) { if phase == .sending, pending?.id == id { phase = .unsent } }
+
+    /// 服务器明确没收（不是答错）：退回可以再改，不算错。
+    public mutating func refused(_ id: String, retryAt: Double = 0) {
+        guard pending?.id == id, phase == .sending || phase == .unsent else { return }
+        pending = nil; phase = .playing; readyAt = max(readyAt, retryAt)
+    }
+
+    /// 收到回执。不是这一次的、来晚了的、重复的都不理，返回 false。
+    @discardableResult public mutating func receive(_ verdict: QZVerdict, for id: String, now: Double) -> Bool {
+        guard pending?.id == id, phase == .sending || phase == .unsent else { return false }
+        pending = nil
+        switch verdict.outcome {
+        case .right: phase = .right(verdict)
+        case .ended: phase = .ended(verdict)
+        case .wrong:
+            misses += 1; readyAt = now + max(0, verdict.cooldown); phase = .wrong(verdict)
+        case let .next(step):
+            question.body = .story(step); phase = step.terminal ? .ended(verdict) : .playing
+        }
+        return true
+    }
+
+    static func fits(_ payload: QZPayload, _ body: QZBody) -> Bool {
+        switch (payload, body) {
+        case let (.pick(i, id), .choice(items)), let (.pick(i, id), .image(items)):
+            return items.indices.contains(i) && items[i].id == id
+        case let (.slots(map), .spell(slots, _)):
+            let open = Set(slots.filter(\.isFillable).map(\.index))
+            return !map.isEmpty && map.allSatisfy { open.contains($0.key) && !$0.value.isEmpty }
+        case let (.order(ids), .order(items, _)):
+            return ids.count == items.count && Set(ids) == Set(items.map(\.id))
+        case let (.pairs(list), .match(left, right)):
+            let l = Set(left.map(\.id)), r = Set(right.map(\.id))
+            return !list.isEmpty && Set(list.map(\.left)).count == list.count && Set(list.map(\.right)).count == list.count
+                && list.allSatisfy { l.contains($0.left) && r.contains($0.right) }
+        case let (.placement(map), .sorting(bins, items)):
+            let b = Set(bins.map(\.id))
+            return Set(map.keys) == Set(items.map(\.id)) && map.values.allSatisfy(b.contains)
+        case let (.branch(i, id), .story(step)):
+            return step.options.indices.contains(i) && step.options[i].id == id
+        default: return false
+        }
+    }
+}
