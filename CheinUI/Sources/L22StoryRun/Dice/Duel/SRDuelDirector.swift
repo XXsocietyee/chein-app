@@ -806,6 +806,7 @@ import SwiftUI
     private func go(to spot: DGGround, speed: Double) {
         post = spot
         let to = clear(spot)
+        if let pet = pet as? any SRDuelPetWalker { pet.slide(to: to, quick: speed); return }
         pet.walk(to: to, speed: SRDuelLayout.pace(speed, distance: hypot(to.distance - pet.spot.distance, to.x - pet.spot.x)))
     }
     func clear(_ spot: DGGround) -> DGGround {

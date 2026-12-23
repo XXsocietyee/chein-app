@@ -108,4 +108,13 @@ final class SRPetBodyTests: XCTestCase {
         // 台词里没有写死的名字。
         for l in SRPetVisit.Words().ok + SRPetVisit.Words().again + SRPetVisit.Words().bad + [SRPetVisit.Words.last, SRPetVisit.Words.hint] { XCTAssertFalse(DGPet.allCases.contains { l.contains($0.name) }) }
     }
+    /// 较量里换位置和网页一样快：退 3 个单位，快慢 5 和 9。
+    func testSlidesAsFastAsTheWeb() {
+        for quick in [3.0, 5, 7, 9] {
+            var legs = SRPetWalk(at: DGGround(distance: 20, x: 0)), took = 0.0
+            legs.slide(to: DGGround(distance: 23, x: 0), quick: quick)
+            while legs.slide != nil, took < 5 { XCTAssertFalse(legs.isWalking); legs.stepSlide(1 / 120); took += 1 / 120.0 }
+            XCTAssertEqual(took, log(4) / quick, accuracy: 0.035, "快慢 \(quick)"); XCTAssertEqual(legs.spot.distance, 23, accuracy: 0.03)
+        }
+    }
 }
