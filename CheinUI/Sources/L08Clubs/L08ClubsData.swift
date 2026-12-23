@@ -564,6 +564,37 @@ public enum L08NotifyPreview: Sendable, Equatable {
     case ready(recipients: Int?)
     case signedOut
     case failed(message: String?)
+    /// An earlier notice for this club and event is not confirmed yet: 查看结果 first.
+    case unconfirmed
+}
+
+/// 查看结果 after an unconfirmed notice.
+public enum L08NotifyCheck: Sendable, Equatable {
+    /// This form's notice: the server's first answer to it.
+    case sent(L08NotifySendResult)
+    /// An earlier notice (another request) was the one sent; this form's text never went out.
+    case earlierSent
+    /// Still no answer.
+    case noResult
+}
+
+/// What the broadcast page shows after 查看结果.
+enum L08NotifyCheckCopy {
+    static let earlierSent = CheinCopy(zh: "上一条通知已发出", en: "Your earlier notice was sent")
+    static let noResult = CheinCopy(zh: "暂未收到结果，请稍后再查看", en: "No result yet. Check again later.")
+    /// The line the page says; nil when the page paints the notice itself.
+    static func line(_ check: L08NotifyCheck) -> CheinCopy? {
+        switch check {
+        case .sent: return nil
+        case .earlierSent: return earlierSent
+        case .noResult: return noResult
+        }
+    }
+    /// The delivery card shows a campaign only when it is this form's notice.
+    static func showsDeliveryCard(_ check: L08NotifyCheck) -> Bool {
+        if case .sent = check { return true }
+        return false
+    }
 }
 
 /// `api/club/event-notification/status` (or the send / retry receipt).
@@ -655,6 +686,14 @@ public enum L08BadgeWriteResult: Sendable, Equatable {
     case unknown(message: String?)
 }
 
+public extension L08ClubsData {
+    func checkHostApply(_ application: L08HostApplication) async -> Bool { false }
+    func notifyCheckRetry(clubID: String, activityID: String?, campaignID: String) async -> Bool { false }
+    func notifyCheckSend(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifyCheck {
+        .noResult
+    }
+}
+
 /// Live data for the clubs lane. Resolve with `CheinData.resolve(L08ClubsData.self)`.
 @MainActor
 public protocol L08ClubsData: AnyObject {
@@ -664,6 +703,8 @@ public protocol L08ClubsData: AnyObject {
     // club-apply
     func hostStatus() async -> CheinLoad<L08HostStatus>
     func applyHost(_ application: L08HostApplication) async -> L08HostApplyResult
+    /// 查看结果 after an unconfirmed application: true once the status read shows the result. Never sends.
+    func checkHostApply(_ application: L08HostApplication) async -> Bool
 
     // club-create
     func createEligibility() async -> CheinLoad<L08CreateEligibility>
@@ -723,6 +764,11 @@ public protocol L08ClubsData: AnyObject {
     func notifySend(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifySendResult
     func notifyStatus(clubID: String, activityID: String?, campaignID: String) async -> CheinLoad<L08NotifyCampaign>
     func notifyRetry(clubID: String, activityID: String?, campaignID: String) async -> L08NotifySendResult
+    /// 查看结果 after an unconfirmed retry: true once the campaign status was read. Never sends.
+    func notifyCheckRetry(clubID: String, activityID: String?, campaignID: String) async -> Bool
+    /// 查看结果 after an unconfirmed send: the notice first sent goes out again exactly as it was (same request), and the
+    /// server answers with that first notice.
+    func notifyCheckSend(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifyCheck
 
     // club-badges (`ClubBadgeManagementFlow` behind the app's badge approval gate + original-request journal)
     /// `.failed(L08LiveFail.unavailable)` when badges are not open for this build / club.

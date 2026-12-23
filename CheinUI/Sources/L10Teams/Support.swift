@@ -1383,70 +1383,6 @@ struct L10Dialog: View {
     }
 }
 
-struct L10Pick: Identifiable {
-    let id: Int
-    let title: CheinCopy
-    var subtitle: CheinCopy?
-}
-
-struct L10PickSheet: View {
-    let title: CheinCopy
-    let rows: [L10Pick]
-    let selected: Int
-    var hint: CheinCopy?
-    let onPick: (Int) -> Void
-
-    @Environment(\.cheinLang) private var lang
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.l10Close) private var l10Close
-    @EnvironmentObject private var session: L10Session
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-            L10SheetTitle(title: title)
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(rows) { row in
-                        Button {
-                            session.feel(.selection)
-                            onPick(row.id)
-                            dismiss()
-                            l10Close()
-                        } label: {
-                            HStack(alignment: .center, spacing: CheinRadius.s) {
-                                VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                                    L10Text(copy: row.title, style: .body)
-                                    if let subtitle = row.subtitle {
-                                        L10Text(copy: subtitle, style: .footnote, color: CheinPaper.ink2)
-                                    }
-                                }
-                                Spacer(minLength: CheinRadius.xs)
-                                L10Text(
-                                    copy: row.id == selected ? L10Word.chosen : L10Word.choose,
-                                    style: .footnote,
-                                    weight: row.id == selected ? .semibold : .regular,
-                                    color: row.id == selected ? CheinPaper.ink : CheinPaper.ink3
-                                )
-                            }
-                            .padding(.horizontal, CheinSpace.side)
-                            .frame(minHeight: CheinSpace.rowHeight)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(L10Press())
-                        .accessibilityAddTraits(row.id == selected ? .isSelected : [])
-                    }
-                }
-                if let hint {
-                    L10Foot(copy: hint, align: .center)
-                        .padding(.bottom, CheinSpace.side)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CheinPaper.ground)
-    }
-}
-
 struct L10ToastBar: View {
     let text: String
     var undo: String?
@@ -1772,8 +1708,6 @@ enum L10Word {
     static let reload = CheinCopy(zh: "重新加载", en: "Reload")
     static let copy = CheinCopy(zh: "复制", en: "Copy")
     static let copied = CheinCopy(zh: "已复制", en: "Copied")
-    static let chosen = CheinCopy(zh: "已选", en: "Selected")
-    static let choose = CheinCopy(zh: "选择", en: "Select")
     static let login = CheinCopy(zh: "登录", en: "Sign in")
     static let ok = CheinCopy(zh: "确定", en: "OK")
     static let invite = CheinCopy(zh: "邀请队友", en: "Invite teammates")

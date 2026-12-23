@@ -1613,7 +1613,7 @@ struct RoamSessionPage: View {
         chrome.showMenu(L03Menu(title: L03Text.more, items: [
             .init(title: L03Text.settings, destructive: false) { openSheet(.layers) },
             .init(title: L03Text.shareLive, destructive: false) {
-                guard CheinAgeGate.featureAllowed(.publicLocationVisibility) else { return } // AgePolicy: no-op for adults
+                guard CheinAgeGate.enter(.publicLocationVisibility) else { return } // AgePolicy: no-op for adults
                 openSheet(.safety)
             },
             .init(title: L03Text.endRoam, destructive: true) { askEnd(L03Text.endRecap) }

@@ -110,7 +110,7 @@ struct SettingsScreen: View {
                             AccountRow(title: C("清除缓存", "Clear cache"), value: cacheValue, systemImage: "trash.fill", tint: .gray, action: clearCache)
                         }
                         AccountGroup(rise: 4) {
-                            AccountRow(title: C("添加小组件", "Add a widget"), systemImage: "sparkles", tint: .cyan, action: { widgetHowtoShown = true })
+                            AccountRow(title: C("添加小组件", "Add a widget"), systemImage: "sparkles", tint: .cyan, action: { hub.go(CheinLink.to("widgets-gallery")) })
                             AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("onb-hero")) })
                         }
                         .padding(.top, CheinSpace.cardGap)
@@ -237,7 +237,7 @@ struct SettingsScreen: View {
             // QA-160 (OWNER-DECISIONS-1219 #3, MP shezhi hides both apply rows for a merchant): the merchant side, light.
             // Without the in-app merchant side the intro says the back-office is in the mini-program.
             AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: {
-                guard CheinAgeGate.featureAllowed(.merchantSide) else { return } // AgePolicy: no-op for adults
+                guard CheinAgeGate.enter(.merchantSide) else { return } // AgePolicy: no-op for adults
                 hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro"))
             })
                 .accessibilityIdentifier("settings.switchToMerchant")

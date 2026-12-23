@@ -100,16 +100,36 @@ struct U3PostEditorLayout: Equatable, Sendable {
     }
 }
 
-/// The one draft of the account as the 草稿箱 sheet lists it (post.js `drafts`).
-struct U3PostDraftEntry: Equatable, Sendable {
+/// One draft as the 草稿箱 sheet lists it (post.js `drafts`).
+struct U3PostDraftEntry: Equatable, Identifiable, Sendable {
+    let id: String
     let text: String
     let pictures: Int
     let savedAt: Date?
+    /// The time as the prototype writes it (preview samples only); else `savedAt`.
+    var when: CheinCopy? = nil
+    /// A preview sample, not a file on the phone.
+    var sample = false
+
+    init(id: String = "", text: String, pictures: Int, savedAt: Date?, when: CheinCopy? = nil, sample: Bool = false) {
+        self.id = id
+        self.text = text
+        self.pictures = pictures
+        self.savedAt = savedAt
+        self.when = when
+        self.sample = sample
+    }
+
+    init(entry: L06PostComposeDraftStore.Entry) {
+        self.init(id: entry.id, text: entry.text, pictures: entry.pictures, savedAt: entry.savedAt)
+    }
 
     /// `昨天 22:14 · 1 张图片`
     func detail(_ lang: CheinLang, now: Date = Date()) -> String {
         var parts: [String] = []
-        if let savedAt {
+        if let when {
+            parts.append(when.text(lang))
+        } else if let savedAt {
             let formatter = RelativeDateTimeFormatter()
             formatter.locale = Locale(identifier: lang == .en ? "en" : "zh-Hans")
             formatter.unitsStyle = .short
@@ -153,30 +173,6 @@ enum U3PostExtraKind: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Whether the account's stored draft is the text in this editor. Only then may 不保存 or a published post remove it;
-/// otherwise the stored draft is another text (kept after a swap in 草稿箱) and stays.
-struct U3PostDraftLink: Equatable, Sendable {
-    private(set) var storedIsEditor = false
-
-    /// `restoreDraft()`: the stored draft came into the editor; the file stays.
-    mutating func restored() { storedIsEditor = true }
-    /// 草稿箱 pick. `swapped`: the editor's text went into the store and the stored draft came out, so the store now
-    /// holds the other text. Into an empty editor nothing is swapped and the file stays.
-    mutating func picked(swapped: Bool) { storedIsEditor = !swapped }
-    /// 保存草稿 wrote the editor's text.
-    mutating func kept() { storedIsEditor = true }
-    /// 再发一条, another account, or the draft removed in 草稿箱.
-    mutating func detached() { storedIsEditor = false }
-
-    /// The stored draft is exactly what the editor holds (same text, same pictures in the same order).
-    static func holdsSame(storedText: String, storedImages: [Data], editorText: String, editorImages: [Data]) -> Bool {
-        storedText == editorText && storedImages == editorImages
-    }
-
-    /// 不保存 and a published post clear the stored draft only when it is this editor's text.
-    var clearsOnLeave: Bool { storedIsEditor }
-}
-
 /// The editor's sheets (post.js `sheets`).
 enum U3PostEditorSheet: String, Identifiable {
     case drafts, topic, activity, club
@@ -197,15 +193,20 @@ enum U3PostEditorSamples {
         (CheinCopy(zh: "夜行者俱乐部", en: "Night Walkers Club"), 128),
         (CheinCopy(zh: "胶片冲洗社", en: "Film Lab Club"), 46)
     ]
-    static let draft: U3PostDraftEntry? = U3PostDraftEntry(text: "外滩夜行第三站的线索，我觉得在老码头附近……", pictures: 1,
-                                        savedAt: Date(timeIntervalSinceNow: -86_400))
+    /// post.js `CH.drafts`.
+    static let drafts: [U3PostDraftEntry] = [
+        U3PostDraftEntry(id: "d1", text: "外滩夜行第三站的线索，我觉得在老码头附近……", pictures: 1, savedAt: nil,
+                         when: CheinCopy(zh: "昨天 22:14", en: "Yesterday 22:14"), sample: true),
+        U3PostDraftEntry(id: "d2", text: "胶片计划第二站，光线刚刚好。", pictures: 0, savedAt: nil,
+                         when: CheinCopy(zh: "12月6日", en: "Dec 6"), sample: true)
+    ]
     static let place = "老码头"
     #else
     static let topics: [String] = []
     static let places: [String] = []
     static let activities: [(title: CheinCopy, when: CheinCopy)] = []
     static let clubs: [(name: CheinCopy, members: Int)] = []
-    static let draft: U3PostDraftEntry? = nil
+    static let drafts: [U3PostDraftEntry] = []
     static let place = ""
     #endif
 }
@@ -568,46 +569,28 @@ struct U3PostFoot: View {
 
 // MARK: - Sheets
 
-/// post.js `drafts`: the account's one draft, or 还没有草稿.
+/// post.js `drafts`: the account's drafts, newest first, or 还没有草稿. A deleted row slides out (`.channel-out`).
 struct U3PostDraftsSheet: View {
-    let entry: U3PostDraftEntry?
-    let pick: () -> Void
-    let remove: () -> Void
+    let entries: [U3PostDraftEntry]
+    let pick: (String) -> Void
+    let remove: (String) -> Void
     let close: () -> Void
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         CheinSheetRoot {
             Group {
-                if let entry {
-                    HStack(spacing: CheinRadius.s) {
-                        Button(action: pick) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.text)
-                                    .font(.chein(.body, weight: .medium))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                                let detail = entry.detail(lang)
-                                if !detail.isEmpty {
-                                    Text(detail)
-                                        .font(.chein(.caption))
-                                        .foregroundStyle(CheinColor.textTertiary)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(L06PressStyle())
-                        .accessibilityIdentifier("post-compose.draft-row")
-                        L06IconButton(systemName: "trash", label: CheinCopy(zh: "删除草稿", en: "Delete draft"), glass: true, action: remove)
-                            .accessibilityIdentifier("post-compose.draft-delete")
-                    }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.vertical, 10)
-                } else {
+                if entries.isEmpty {
                     L06StateBox(icon: "tray", title: CheinCopy(zh: "还没有草稿", en: "No drafts yet"))
                         .frame(maxWidth: .infinity)
+                        .transition(.opacity)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(entries) { entry in
+                            row(entry)
+                                .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+                        }
+                    }
                 }
             }
             .padding(.bottom, CheinSpace.side)
@@ -615,6 +598,34 @@ struct U3PostDraftsSheet: View {
             .cheinSheetBar(CheinCopy(zh: "草稿箱", en: "Drafts").text(lang), close: close)
         }
         .accessibilityIdentifier("post-compose.drafts-sheet")
+    }
+
+    private func row(_ entry: U3PostDraftEntry) -> some View {
+        HStack(spacing: CheinRadius.s) {
+            Button { pick(entry.id) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.text)
+                        .font(.chein(.body, weight: .medium))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    let detail = entry.detail(lang)
+                    if !detail.isEmpty {
+                        Text(detail)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L06PressStyle())
+            .accessibilityIdentifier("post-compose.draft-row")
+            L06IconButton(systemName: "trash", label: CheinCopy(zh: "删除草稿", en: "Delete draft"), glass: true) { remove(entry.id) }
+                .accessibilityIdentifier("post-compose.draft-delete")
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, 10)
     }
 }
 

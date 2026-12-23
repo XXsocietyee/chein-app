@@ -147,6 +147,11 @@ public struct ClubGovernanceService {
            let message = body["msg"].string, message.contains("权限") || message.contains("无权") {
             throw ClubGovernanceFailure.rejected(code: body["code"].int, message: message)
         }
+        // Listed writes only: a refusal the server raised inside the write's transaction is a definite answer.
+        if ClubGovernanceCoordinator.transactionRefusalOperations.contains(command.operation),
+           let refusal = Self.transactionalRefusal(data: data, status: status) {
+            throw ClubGovernanceFailure.rejected(code: refusal.code, message: refusal.message)
+        }
         let value = try Self.decode(data: data, status: status, mutation: true)
         do {
             switch command.operation {
@@ -173,6 +178,30 @@ public struct ClubGovernanceService {
         guard operation == .cases, let ban = body.object?["activeBan"] else { return body["data"] }
         return .object(["data": body["data"], "activeBan": ban])
     }
+    /// The server's general text for an unexpected error; never a refusal.
+    static let generalErrorText = "系统繁忙，请稍后重试"
+    /// A refusal from inside the write: `ClubSessionServiceImpl.open` (used by `createSeries` for each date) throws
+    /// `IllegalArgumentException` / `IllegalStateException` without a code — 这个时间已有一场…, 主题还没开售…,
+    /// 主题未上架或已下架…, 集合时间必须晚于当前时间, 该俱乐部对本主题没有生效的合作单 — and the handler answers HTTP 200
+    /// with `code` 500 or 501 and the sentence in `msg`. The write runs in one transaction (`rollbackFor =
+    /// Exception.class`), so nothing was stored. Every refusal the services write is a Chinese sentence, while a
+    /// technical message that `UserSafeMessage` lets through (for instance `Could not commit JDBC transaction`, when
+    /// the connection drops during the commit) leaves the outcome unknown; so the text must contain a Chinese
+    /// character. The general text and `errorCode` INTERNAL_ERROR / UPSTREAM_UNAVAILABLE stay unclear. nil otherwise.
+    static func transactionalRefusal(data: Data, status: Int) -> (code: Int, message: String)? {
+        guard status == 200, let body = try? JSONDecoder().decode(ClubGovernanceValue.self, from: data),
+              case .integer(let code) = body["code"], code == 500 || code == 501,
+              let message = body["msg"].string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !message.isEmpty, message != generalErrorText, containsChinese(message) else { return nil }
+        if body["errorCode"] != .null {
+            guard let errorCode = body["errorCode"].string, !["INTERNAL_ERROR", "UPSTREAM_UNAVAILABLE"].contains(errorCode) else { return nil }
+        }
+        return (code, message)
+    }
+    /// True when the text holds a CJK ideograph.
+    static func containsChinese(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x3400...0x4DBF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) || (0xF900...0xFAFF).contains($0.value) }
+    }
     static func decode(data: Data, status: Int, mutation: Bool) throws -> ClubGovernanceValue {
         try decodeEnvelope(data: data, status: status, mutation: mutation)["data"]
     }
@@ -182,6 +211,10 @@ public struct ClubGovernanceService {
         if status == 401 || code == 401 { throw mutation ? ClubGovernanceFailure.rejected(code: 401, message: message) : .signedOut }
         if status == 403 || code == 403 || code == 2 { throw mutation ? ClubGovernanceFailure.rejected(code: code ?? status, message: message) : .forbidden }
         if status == 409 || code == 409 { throw ClubGovernanceFailure.conflict(message: message) }
+        // series/update-future refuses a changed date or time without the series' zone: the series must be read again.
+        if envelope?["errorCode"].string == "TIMEZONE_REQUIRED" || envelope?["data"]["errorCode"].string == "TIMEZONE_REQUIRED" {
+            throw ClubGovernanceFailure.conflict(message: message)
+        }
         if (400..<500).contains(status) || (code.map { (400..<500).contains($0) } ?? false) { throw ClubGovernanceFailure.rejected(code: code ?? status, message: message) }
         guard (200..<300).contains(status), code == 200, let envelope else {
             if mutation { throw ClubGovernanceFailure.unknown(message: message) }

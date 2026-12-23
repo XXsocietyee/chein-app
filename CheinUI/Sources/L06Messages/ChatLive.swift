@@ -28,6 +28,21 @@ extension L06ChatView {
                 guard livePollKey != nil else { return }
                 await live.pollWhileVisible()
             }
+            .sheet(item: $pollForm) { form in
+                // Taken at the tap: a re-read while it is open never turns one form into the other.
+                if let pending = form.pending {
+                    L06ChatPollForm(draft: U3ChannelChatPollDraft(pending: pending), resend: true, close: { pollForm = nil },
+                                    send: { _, _, _ in await resendLivePoll() })
+                } else {
+                    L06ChatPollForm(close: { pollForm = nil }, send: createLivePoll)
+                }
+            }
+            // The chat settled the waiting create (its poll is on screen): the form for it goes.
+            .onChange(of: live.pendingPoll) { _, waiting in
+                if waiting == nil, pollForm?.pending != nil { pollForm = nil }
+            }
+            .onAppear { live.setOnScreen(true) }
+            .onDisappear { live.setOnScreen(false) }
     }
 
     /// Older messages go in front; the first one on screen stays where it was (`keepTop`).
@@ -122,7 +137,7 @@ extension L06ChatView {
         return items
     }
 
-    /// What ＋ can send in this conversation; a team's chat has no routes.
+    /// What ＋ can send in this conversation; a team's chat has no routes, only groups have polls.
     var livePlusItems: [L06MenuItem] {
         guard live.phase == .ready else { return [] }
         var items: [L06MenuItem] = []
@@ -131,6 +146,9 @@ extension L06ChatView {
         }
         if live.attach.route {
             items.append(L06MenuItem("路线", "Route") { sheet = .routes })
+        }
+        if kind == .room, live.allowed.poll, live.votesHere {
+            items.append(L06MenuItem("投票", "Poll") { pollForm = L06ChatPollSheet(pending: live.pendingPoll) })
         }
         return items
     }
@@ -141,11 +159,17 @@ extension L06ChatView {
     }
 
     func liveLiftItems(_ bubble: L06Bubble) -> [L06ChatMenuItem] {
+        return Self.liveMenu(bubble, poll: livePoll(bubble) != nil, canReport: live.allowed.report)
+    }
+
+    /// 复制 for a text and for a poll (its question); 举报 for someone else's message on the server, a poll included:
+    /// its question and options are written by people.
+    static func liveMenu(_ bubble: L06Bubble, poll: Bool, canReport: Bool) -> [L06ChatMenuItem] {
         var items: [L06ChatMenuItem] = []
-        if bubble.kind == .text {
+        if bubble.kind == .text || poll {
             items.append(L06ChatMenuItem(id: "copy", title: CheinCopy(zh: "复制", en: "Copy"), icon: "doc.on.doc"))
         }
-        if bubble.author != "me", live.allowed.report, U3ChatLive.serverID(bubble.id) != nil {
+        if bubble.author != "me", canReport, U3ChatLive.serverID(bubble.id) != nil {
             items.append(L06ChatMenuItem(id: "report", title: CheinCopy(zh: "举报", en: "Report"), icon: "exclamationmark.triangle", destructive: true))
         }
         return items
@@ -185,6 +209,100 @@ extension L06ChatView {
         } else {
             L06ChatPhoto(bubble: bubble).thumbnail(width: width, maxHeight: maxHeight)
         }
+    }
+
+    // MARK: - Polls
+
+    func livePoll(pollItemID: String) -> U3ChannelChatPoll? {
+        guard let id = U3ChatLive.pollMessageID(pollItemID), let poll = live.polls[id] else { return nil }
+        return U3ChatLiveStore.pollItem(poll)
+    }
+
+    func livePoll(_ bubble: L06Bubble) -> U3ChannelChatPoll? {
+        guard live.isOn, let id = U3ChatLive.serverID(bubble.id), let poll = live.polls[id] else { return nil }
+        return U3ChatLiveStore.pollItem(poll)
+    }
+
+    /// A real chat's system lines are about messages, not about people joining.
+    func liveSystemIcon(_ bubble: L06Bubble) -> String? {
+        guard live.isOn else { return nil }
+        return live.isPoll(bubble.id) ? "chart.bar" : "info.circle"
+    }
+
+    func dcPoll(_ poll: U3ChannelChatPoll, bubble: L06Bubble, index: Int) -> some View {
+        let canClose = U3ChatLive.serverID(bubble.id).flatMap { live.polls[$0]?.canClose } ?? false
+        let items = liveLiftItems(bubble)
+        return HStack(alignment: .top, spacing: 10) {
+            profileFace(bubble, size: 40, label: dcName(bubble.author))
+            VStack(alignment: .leading, spacing: 2) {
+                dcHeader(bubble, index: index, role: model.role(bubble.author))
+                L06ChatPollEmbed(poll: poll, busy: live.busy, interactive: live.votesHere, vote: { voteLive(poll, $0) },
+                                 end: canClose ? { endLivePoll(poll.id) } : nil,
+                                 expired: { live.refreshPoll(pollItemID: poll.id) },
+                                 actions: items, act: { runLift($0, bubble: bubble) },
+                                 hold: { openLift(bubble.id, rect: $0) }, menuOpen: lift?.id == bubble.id)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.leading, -2)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinRadius.xs)
+        .padding(.bottom, 2)
+    }
+
+    /// Shown only after the server's read; nothing moves before. A tap that sent nothing (a second tap, a write still
+    /// running) says nothing; a page that is no longer on screen says nothing either.
+    func voteLive(_ poll: U3ChannelChatPoll, _ option: Int) {
+        Task { @MainActor in
+            guard let done = await live.vote(pollItemID: poll.id, index: option), live.onScreen else { return }
+            if done {
+                session.bump(.success)
+                // The option the server has, which may be an earlier vote than the one tapped.
+                let chosen = livePoll(pollItemID: poll.id)?.mine ?? option
+                if let title = poll.options.first(where: { $0.id == chosen })?.title {
+                    AccessibilityNotification.Announcement(CheinCopy(zh: "已投票：\(title.zh)", en: "Voted: \(title.en)").text(lang)).post()
+                }
+            } else {
+                session.toast("投票没有成功，请重试", "Your vote didn't go through. Try again.", haptic: .error)
+            }
+        }
+    }
+
+    func endLivePoll(_ pollID: String) {
+        session.ask(CheinCopy(zh: "结束投票？", en: "End this poll?"), message: CheinCopy(zh: "结束后不能再投票。", en: "No one can vote after it ends."), confirm: CheinCopy(zh: "结束投票", en: "End poll")) {
+            Task { @MainActor in
+                guard let done = await live.closePoll(pollItemID: pollID), live.onScreen else { return }
+                if done {
+                    session.bump(.success)
+                } else {
+                    session.toast("投票没有结束，请重试", "The poll didn't end. Try again.", haptic: .error)
+                }
+            }
+        }
+    }
+
+    /// The form goes when the poll is up or its answer is still open; then the chat is read, after the form closed,
+    /// so a poll that arrived shows. No answer: 投票 in ＋ brings this same poll back to be sent again identical.
+    func createLivePoll(question: String, options: [String], deadline: Date?) async -> L06ChatPollSent {
+        return livePollSent(await live.createPoll(question: question, options: options, deadline: deadline))
+    }
+
+    func resendLivePoll() async -> L06ChatPollSent {
+        return livePollSent(await live.resendPoll())
+    }
+
+    private func livePollSent(_ outcome: U3ChatLiveOutcome) -> L06ChatPollSent {
+        switch outcome {
+        case .done:
+            if live.onScreen { session.bump(.success) }
+        case .notConfirmed:
+            if live.onScreen { session.toast("还没收到答复，稍后再看", "No answer yet. Check again later.", haptic: .warning) }
+        case .notApplied, .failed, .unavailable:
+            return .stays(live.pollRefusal)
+        }
+        pollForm = nil
+        Task { @MainActor in await live.refreshLatest() }
+        return .gone
     }
 
     // MARK: - Sending

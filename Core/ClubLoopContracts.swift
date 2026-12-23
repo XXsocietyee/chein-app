@@ -8,6 +8,8 @@ import Foundation
 /// Server switches from `POST /api/config/features`. Missing or not exactly `true` = off.
 public enum ClubLoopFeature: String, CaseIterable, Sendable {
     case clubRsvp, clubCalendarFeed, clubMeetupCheckin, pickupTeams
+    /// `club-event-ops`: the series create / update bodies may carry `timezone` (IANA) and every pattern is offered in any zone.
+    case clubEventTimezone
 }
 
 // MARK: - RSVP, invite landing, photo wall (#418)

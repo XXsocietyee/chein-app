@@ -14,6 +14,8 @@ import SwiftUI
 @MainActor final class L09ClubOfficeLive: L09ClubOfficeData {
     /// Internal so the wave-2 page extensions (`CheinDataL09ClubOffice*Live.swift`) read through the same session.
     weak var session: AppSession?
+    /// The server switches `club-event-ops` reads (`clubEventTimezone`), as `ClubLoopFlags` reads the club loop's.
+    lazy var eventOpsFlags: ClubLoopFlags? = session.map { (owner: AppSession) -> ClubLoopFlags in ClubLoopFlags(session: owner) }
 
     init(session: AppSession) {
         self.session = session

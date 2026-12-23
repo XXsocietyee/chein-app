@@ -63,22 +63,29 @@ import Testing
     #expect(PlaceCardText.meeting(date, .en, timeZone: shanghai) == "Dec 27, 14:00")
 }
 
-/// CheinZone rule 2: 集合 is an event time, shown in the zone of its place (Beijing when the server sent none).
-/// A phone in New York shows the same 14:00 as a phone in Shanghai, not the phone's 01:00.
-@Test func placeCardMeetingKeepsThePlaceZoneOnAPhoneInNewYork() throws {
+/// CheinZone rule 2: 集合 is an event time, shown in the zone the server sent for it, else the phone's, as in the
+/// club calendar and on the order page.
+@Test func placeCardMeetingFollowsTheEventZoneRule() throws {
     let newYork = try #require(TimeZone(identifier: "America/New_York"))
-    let date = try #require(PlaceCardPlace.date("2026-12-27T06:00:00Z"))
-    let place = try #require(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4", "meet": "2026-12-27T06:00:00Z"]))
-    #expect(place.zoneID == nil)
-    #expect(place.meetingZone.identifier == "Asia/Shanghai")
-    #expect(PlaceCardText.meeting(date, .zh, timeZone: place.meetingZone) == "12 月 27 日 14:00")
-    // What the card showed before on that phone: the phone's zone.
-    #expect(PlaceCardText.meeting(date, .zh, timeZone: newYork) == "12 月 27 日 01:00")
-    // The default is Beijing too, whatever the phone's zone is.
-    #expect(PlaceCardText.meeting(date, .zh) == "12 月 27 日 14:00")
-    // A place the server puts in New York shows New York time.
+    let shanghai = try #require(TimeZone(identifier: "Asia/Shanghai"))
+    // 2026-12-21 08:30 China time: 19:30 on the 20th in New York.
+    let date = try #require(PlaceCardPlace.date("2026-12-21T00:30:00Z"))
+    let bare = try #require(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4", "meet": "2026-12-21T00:30:00Z"]))
+    #expect(bare.zoneID == nil)
+    // No zone, phone in New York: the phone's time.
+    #expect(bare.meetingZone(phone: newYork).identifier == "America/New_York")
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: bare.meetingZone(phone: newYork)) == "12 月 20 日 19:30")
+    // No zone, phone in Shanghai: as before.
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: bare.meetingZone(phone: shanghai)) == "12 月 21 日 08:30")
+    // Zone Asia/Shanghai, phone in New York: China time.
+    let china = try #require(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4", "tz": "Asia/Shanghai"]))
+    #expect(PlaceCardText.meeting(date, .zh, timeZone: china.meetingZone(phone: newYork)) == "12 月 21 日 08:30")
+    // An unknown zone counts as none.
+    let unknown = try #require(PlaceCardPlace(params: ["name": "A", "lat": "31.2", "lng": "121.4", "tz": "Nowhere/City"]))
+    #expect(unknown.meetingZone(phone: newYork).identifier == "America/New_York")
+    // A place the server puts in New York shows New York time on any phone.
     let away = try #require(PlaceCardPlace(params: ["name": "A", "lat": "40.7", "lng": "-74", "tz": "America/New_York"]))
-    #expect(PlaceCardText.meeting(date, .en, timeZone: away.meetingZone) == "Dec 27, 01:00")
+    #expect(PlaceCardText.meeting(date, .en, timeZone: away.meetingZone(phone: shanghai)) == "Dec 20, 19:30")
     #expect(away.params["tz"] == "America/New_York")
 }
 

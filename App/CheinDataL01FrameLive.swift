@@ -540,9 +540,59 @@ enum L01ProfileRead {
     }
 }
 
+// MARK: - 小组件 (widgets-gallery) · u3 12-22
+
+/// The gallery's previews show what the widgets show: the same App Group sections the widget extension reads
+/// (`QuestWidgetStore`, Core/QuestWidgetBoard.swift), with the same expiry. Reads only; nothing is written or reloaded.
+/// Signed out: nil, so every preview shows its widget's empty face.
+@MainActor
+final class U3WidgetsGalleryLive: U3WidgetsGalleryData {
+    private weak var session: AppSession?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    func u3WidgetValues(now: Date) -> U3WidgetValues? {
+        guard let session, session.isSignedIn else { return nil }
+        return Self.values(now: now)
+    }
+
+    static func values(now: Date) -> U3WidgetValues {
+        let stop = QuestWidgetStore.read(now: now)
+        let event = QuestWidgetStore.section(QuestWidgetBoard.Event.self, key: QuestWidgetStore.eventKey)
+        let days = QuestWidgetStore.section(QuestWidgetBoard.RoamDays.self, key: QuestWidgetStore.roamDaysKey)
+        let city = QuestWidgetStore.section(QuestWidgetBoard.CityProgress.self, key: QuestWidgetStore.cityProgressKey)
+        let community = QuestWidgetStore.section(QuestWidgetBoard.Community.self, key: QuestWidgetStore.communityKey)
+        return U3WidgetValues(
+            nextStop: stop.map { snapshot in
+                U3WidgetValues.NextStop(
+                    title: snapshot.title, stopName: snapshot.stopName,
+                    stopIndex: snapshot.stopIndex, stopCount: snapshot.stopCount,
+                    mode: snapshot.mode.flatMap { mode in U3WidgetValues.NextStop.Mode(rawValue: mode.rawValue) }
+                )
+            },
+            // `QuestEventProvider.current`: an event leaves the widget three hours after its start.
+            event: event.flatMap { stored in
+                stored.expiresAt > now
+                    ? U3WidgetValues.Event(title: stored.title, startsAt: stored.startsAt, place: stored.place)
+                    : nil
+            },
+            roamDays: days?.days ?? [],
+            city: city.map { stored in
+                U3WidgetValues.City(cityName: stored.cityName, revealed: stored.revealed, stamps: stored.stamps)
+            },
+            community: community.map { stored in
+                U3WidgetValues.Community(unread: stored.unread, clubName: stored.clubName, clubNewPosts: stored.clubNewPosts)
+            }
+        )
+    }
+}
+
 @MainActor
 enum L01FrameLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register(L01FrameData.self, L01FrameLive(session: session))
+        CheinData.register(U3WidgetsGalleryData.self, U3WidgetsGalleryLive(session: session))
     }
 }
