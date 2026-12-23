@@ -40,7 +40,7 @@ enum StoryStopCopy {
     static let next = CheinCopy(zh: "下一站", en: "Next stop")
     static let map = CheinCopy(zh: "地图", en: "Map")
     static let way = CheinCopy(zh: "怎么走", en: "Directions")
-    static let here = CheinCopy(zh: "我到了", en: "I’m here")
+    static let here = CheinCopy(zh: "我已到达", en: "I’m here")
     static let start = CheinCopy(zh: "开始", en: "Start")
     static let retry = CheinCopy(zh: "再试一次", en: "Try again")
     static let locked = CheinCopy(zh: "还没解锁", en: "Locked")

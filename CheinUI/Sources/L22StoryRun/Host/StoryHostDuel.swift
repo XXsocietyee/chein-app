@@ -1,0 +1,98 @@
+#if canImport(UIKit)
+import SRCore
+import SwiftUI
+
+/// 一场掷骰，接到服务器。画面全在 app-dice 的 `SRRunScene` 里。
+/// 杀掉重进从断的地方接着：掷过没分点就接着分，没定就接着问，都由 `run` 说了算。
+struct StoryHostDuel: View {
+    let spot: RollSpot, store: RunStore, look: Look, palette: Palette, pet: Pet, haptics: () -> Bool
+    /// 故事里那颗小骰子现在在屏幕哪里。没有就从上面落下来。
+    var origin: CGRect?
+    /// 摇一摇，每摇一次加一。
+    var shake = 0
+    @Binding var isHolding: Bool
+    /// 结果定了，故事那一页可以立起来；onGone 是这一场收干净了。
+    let onFinish: () -> Void, onGone: () -> Void
+    @State private var start: Start?
+
+    /// 开场那一刻的样子。掷的过程里 `run` 会变，场地不能跟着变。
+    private struct Start { let run: RunState, server: StoryHostDuelServer, known: DGReceipt? }
+
+    var body: some View {
+        ZStack {
+            if let start { scene(start) }
+        }
+        .onAppear {
+            guard start == nil, let run = store.run else { return }
+            let server = StoryHostDuelServer(store, spot, pet)
+            start = Start(run: run, server: server, known: server.receipt)
+        }
+        .onDisappear { isHolding = false }
+    }
+
+    private func scene(_ at: Start) -> some View {
+        let run = at.run, who = DGPet(server: (run.pet ?? pet).rawValue), kind = DGRollKind(spot), known = run.die(spot), need = known?.need ?? run.need[spot]
+        let say = switch spot { case .start: run.say.start; case .mid: run.say.mid; case .end: run.say.end }
+        // 有没有线索掷完才知道；没过时照有线索演（它把纸条收起来）
+        return SRRunScene(pet: who, look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!, kind: kind, need: need,
+                          bonuses: (known?.bonus ?? RunRules.bonus(spot, in: run)).pieces, stats: run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0), clue: run.clue ?? "?",
+                          lines: .make(kind: kind, pet: who, need: need, lead: run.say.lead.isEmpty ? nil : run.say.lead, say: say), server: at.server, origin: origin, known: at.known,
+                          isHolding: $isHolding, shake: shake, hapticsEnabled: haptics, onFinish: { _ in onFinish() }, onGone: onGone)
+    }
+}
+
+/// 场地问的五件事，都走 `RunStore`：手机不算点数。
+@MainActor private final class StoryHostDuelServer: SRDuelServer {
+    let store: RunStore, spot: RollSpot, pet: Pet
+    init(_ store: RunStore, _ spot: RollSpot, _ pet: Pet) { self.store = store; self.spot = spot; self.pet = pet }
+
+    func roll() async throws -> DGReceipt { try await ask(spot == .start ? .start(pet: pet) : .roll(spot)) }
+    func reroll() async throws -> DGReceipt { try await ask(.reroll(spot)) }
+    func accept() async throws -> DGReceipt { try await ask(.accept(spot)) }
+    func submit(_ s: DGStats) async throws -> DGStats {
+        try await send(.points(RunStats(hp: s.hp, sta: s.stamina, luck: s.luck)))
+        guard let now = store.run?.stat else { throw RunFailure.unreadable }
+        return DGStats(now)
+    }
+    func current() async throws -> DGReceipt? {
+        await store.reload()
+        if let failure = store.failure { throw failure }
+        return receipt
+    }
+
+    private func ask(_ act: RunAct) async throws -> DGReceipt {
+        try await send(act)
+        guard let receipt else { throw RunFailure.unreadable }
+        return receipt
+    }
+    private func send(_ act: RunAct) async throws {
+        await store.send(act)
+        if let failure = store.failure { throw failure }
+    }
+
+    var receipt: DGReceipt? {
+        guard let run = store.run, let d = run.die(spot) else { return nil }
+        let after = run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0)
+        return DGReceipt(natural: d.n, total: d.total, passed: d.ok, lucky: d.lucky, critical: d.crit, rerolled: d.rerolled ?? false, after: after, canReroll: d.canReroll, settled: d.final,
+                         base: d.base ?? 0, extra: d.extra ?? 0, previous: d.first.map { DGFirstRoll(natural: $0.n, total: $0.total, luck: $0.luck) }, clue: d.ok ? run.clue ?? "" : nil)
+    }
+}
+
+extension DGRollKind { init(_ spot: RollSpot) { self = switch spot { case .start: .first; case .mid: .mid; case .end: .end } } }
+extension RunState.Need { subscript(spot: RollSpot) -> Int { switch spot { case .start: start; case .mid: mid; case .end: end } } }
+
+private extension [RunBonus] {
+    /// 一颗心飞一次，其余一样飞一次。
+    var pieces: [DGBonus] {
+        flatMap { b -> [(DGBonus.Kind, Int, String)] in
+            switch b.k {
+            case .hp: Array<(DGBonus.Kind, Int, String)>(repeating: (.hp, 1, "一颗心，加 1"), count: b.n)
+            case .deed: [(.deed, b.n, "一起做成的事，加 \(b.n)")]
+            case .clue: [(.clue, b.n, "开局赢来的线索，加 \(b.n)")]
+            case .side: [(.side, b.n, "支线，加 \(b.n)")]
+            }
+        }
+        .enumerated().map { DGBonus(id: $0.offset, kind: $0.element.0, value: $0.element.1, spoken: $0.element.2) }
+    }
+}
+#endif

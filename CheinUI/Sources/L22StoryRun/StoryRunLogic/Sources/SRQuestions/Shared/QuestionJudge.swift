@@ -21,33 +21,45 @@ public extension QZPayload {
         }
     }
 
-    /// 匾上从左到右的字，隔断不算。
+    /// 匾上从左到右的字，本来就写好的字和隔断都算，一格一个。服务器也这么数。
     static func text(_ map: [Int: String], _ slots: [QZSlot]) -> String {
-        slots.filter { $0.kind != .separator }.map { map[$0.index] ?? $0.char }.joined()
+        slots.map { map[$0.index] ?? $0.char }.joined()
     }
 }
 
 /// 服务器的 `run.judge`。
 public struct QZJudge: Codable, Equatable, Sendable {
     public var stop: Int, kind: QZKind, seq: Int, result: String, bad: [JSONValue], done: JSONValue
-    public init(stop: Int, kind: QZKind, seq: Int, result: String, bad: [JSONValue] = [], done: JSONValue = .null) {
-        self.stop = stop; self.kind = kind; self.seq = seq; self.result = result; self.bad = bad; self.done = done
+    /// 排序答错过以后的 `{text, at:{条目id: 第几条}}`。原样收着，写坏了也不影响别的字段。
+    public var peek: JSONValue?
+    public init(stop: Int, kind: QZKind, seq: Int, result: String, bad: [JSONValue] = [], done: JSONValue = .null, peek: JSONValue? = nil) {
+        self.stop = stop; self.kind = kind; self.seq = seq; self.result = result; self.bad = bad; self.done = done; self.peek = peek
     }
 
     /// 换成画面认得的样子。选字回的是第几个字，换成格号。
-    public func verdict(for body: QZBody) -> QZVerdict? {
+    /// `word`：排序排对以后的大词，局里是 `run.words` 里这一站的 `text`。没判对时给了也不带出去。
+    public func verdict(for body: QZBody, word: String? = nil) -> QZVerdict? {
         guard kind == body.kind else { return nil }
         let ids: [String]
         if case let .spell(slots, _) = body {
-            let cells = slots.filter { $0.kind != .separator }
-            ids = bad.compactMap { if case let .number(n) = $0, cells.indices.contains(Int(n)) { String(cells[Int(n)].index) } else { nil } }
+            ids = bad.compactMap { if let n = $0.whole, slots.indices.contains(n) { String(slots[n].index) } else { nil } }
         } else { ids = bad.compactMap(\.string) }
         switch result {
         case "step": return QZVerdict(.step, seq: seq, confirmed: confirmed(for: body), rounds: rounds)
-        case "solved": return QZVerdict(.right, seq: seq, confirmed: confirmed(for: body), rounds: rounds)
-        case "wrong": return QZVerdict(.wrong, wrongIDs: ids, seq: seq, confirmed: confirmed(for: body), rounds: rounds)
+        case "solved": return QZVerdict(.right, seq: seq, confirmed: confirmed(for: body), rounds: rounds, word: word)
+        case "wrong": return QZVerdict(.wrong, wrongIDs: ids, seq: seq, confirmed: confirmed(for: body), rounds: rounds, peek: shown(for: body))
         default: return nil
         }
+    }
+
+    /// 没有、字段不全、下标越界，都当没有。
+    private func shown(for body: QZBody) -> QZPeek? {
+        guard case let .order(items, _) = body, let peek, let text = peek["text"].text else { return nil }
+        let ids = items.map(\.id)
+        var at: [String: Int] = [:]
+        for id in ids { at[id] = peek["at"][id].whole }
+        let value = QZPeek(text: text, at: at)
+        return value.fits(ids) ? value : nil
     }
 
     private var rounds: Int? {
@@ -70,9 +82,9 @@ public struct QZJudge: Codable, Equatable, Sendable {
             return .order(list.compactMap(\.string))
         case let .spell(slots, _):
             guard let text = o["text"]?.string, !text.isEmpty else { return nil }
-            let cells = slots.filter { $0.kind != .separator }, chars = text.map(String.init)
-            guard cells.count == chars.count else { return nil }
-            return .slots(Dictionary(uniqueKeysWithValues: zip(cells, chars).filter { $0.0.isFillable }.map { ($0.0.index, $0.1) }))
+            let chars = text.map(String.init)
+            guard slots.count == chars.count else { return nil }
+            return .slots(Dictionary(uniqueKeysWithValues: zip(slots, chars).filter { $0.0.isFillable }.map { ($0.0.index, $0.1) }))
         default: return nil
         }
     }

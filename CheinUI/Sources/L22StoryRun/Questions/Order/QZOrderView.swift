@@ -16,15 +16,15 @@ public struct QZOrderView: View {
     public static let petCue: QZPetCue = QZOrderPet.cue
     /// 答错时宠物站哪。`sag` 是缝裂开以后最下面那条掉了多少，不知道就按全裂开算。
     public static func petSpot(question: QZQuestion, context: QZContext, screen: Double, sag: Double? = nil) -> QZOrderPetSpot {
-        guard case let .order(items, word) = question.body else { return QZOrderPetSpot(right: context.width - 118, bottom: 0, isTight: false) }
-        let layout = QZOrderFace.layout(items.map(\.text), QZOrderWord(word), context)
+        guard case let .order(items, _) = question.body else { return QZOrderPetSpot(right: context.width - 118, bottom: 0, isTight: false) }
+        let layout = QZOrderFace.layout(items.map(\.text), context)
         return QZOrderPet.spot(layout: layout, sag: sag ?? 7 * Double(items.count - 1), screen: screen, reduced: context.reduced)
     }
 
     /// 长合以后那一整张的上沿：外壳从这里接过成品，不跳。
     static func keepsakeTop(question: QZQuestion, context: QZContext) -> Double? {
-        guard case let .order(items, word) = question.body else { return nil }
-        return QZOrderFace.layout(items.map(\.text), QZOrderWord(word), context).top - QZOrderLayout.pad
+        guard case let .order(items, _) = question.body else { return nil }
+        return QZOrderFace.layout(items.map(\.text), context).top - QZOrderLayout.pad
     }
 
     public var body: some View {
@@ -41,7 +41,7 @@ public struct QZOrderView: View {
         guard model == nil, case let .order(items, word) = question.body, !items.isEmpty else { return }
         var done: [String]?
         if phase.isOver, case let .order(ids)? = question.confirmed, Set(ids) == Set(items.map(\.id)), ids.count == items.count { done = ids }
-        let made = QZOrderModel(items: items, word: word, confirmed: done, phase: phase, context: context)
+        let made = QZOrderModel(items: items, word: word, peek: question.peek, confirmed: done, phase: phase, context: context)
         made.send = onEvent
         model = made
         // 重进时已经做完了，没有收尾可演
@@ -230,9 +230,9 @@ private struct QZOrderStripView: View {
 
     var body: some View {
         let context = model.context, look = context.look, layout = model.layout, board = model.board, skin = context.skin, ink = QZOrderInk(skin)
-        let pad = QZOrderLayout.pad, wide = layout.width + pad * 2, tall = layout.row + pad * 2, shift = Double(strip.slot) * layout.row
+        let pad = QZOrderLayout.pad, wide = layout.width + pad * 2, tall = layout.row + pad * 2, shift = board.shift(strip)
         let rows = model.trace.rows[strip.index].count, touched = model.trace.rows[strip.index].contains { $0 < QZOrderTrace.never }
-        let shows = model.wordAt >= 0, shape = QZOrderShape(look: look, width: layout.width, height: layout.row)
+        let shows = board.wordAt >= 0, shape = QZOrderShape(look: look, width: layout.width, height: layout.row)
         ZStack {
             if look != .cyber {
                 shape.fill(Color.black).blur(radius: 4.5)
@@ -242,7 +242,7 @@ private struct QZOrderStripView: View {
             QZOrderPaper(look: look, palette: context.palette, width: layout.width, height: layout.row, index: strip.index).equatable()
             if touched {
                 QZOrderReveal(look: look, skin: skin, layout: layout, word: model.word, height: layout.row, shift: shift, index: strip.index,
-                              time: board.time, wordAt: model.wordAt, tornTop: strip.tornTop, tornBottom: strip.tornBottom, isDead: strip.dead,
+                              time: board.time, wordAt: board.wordAt, tornTop: strip.tornTop, tornBottom: strip.tornBottom, isDead: strip.dead,
                               reduced: context.reduced, data: model.trace.packed(strip.index), rows: rows)
                     .opacity(board.trace * (isUnsent ? 0.45 : 1))
                     .saturation(isUnsent ? 0 : 1)
@@ -250,7 +250,7 @@ private struct QZOrderStripView: View {
             if look == .cyber, shows, touched, !strip.dead {
                 QZOrderHalo(word: model.word, layout: layout, height: layout.row, shift: shift, color: ink.tube).equatable()
                     .blendMode(.plusLighter)
-                    .opacity(0.75 * min(1, max(0, (board.front - strip.y) / layout.row)) * min(1, max(0, (board.time - model.wordAt) / 0.35)))
+                    .opacity(0.75 * min(1, max(0, (board.front - strip.y) / layout.row)) * min(1, max(0, (board.time - board.wordAt) / 0.35)))
             }
             QZOrderWords(rows: [layout.lines[strip.index]], look: look, layout: layout, color: ink.text).equatable()
             if look == .cyber, strip.lift > 0.01 { shape.stroke(Color(skin.ink).opacity(0.7 * strip.lift), lineWidth: 1.4) }

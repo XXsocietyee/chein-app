@@ -33,7 +33,7 @@ struct StoryRecapCard: View {
                 StoryToolsHead(StoryToolsCopy.dice)
                 HStack(spacing: 18) {
                     ForEach(Array(trip.dice.enumerated()), id: \.offset) { _, roll in
-                        StoryDieFace(roll: roll, size: min(die, 96))
+                        StoryDie(roll: roll, size: min(die, 96), glowing: true)
                             .accessibilityElement(children: .ignore).accessibilityLabel(Text(StoryEndingCopy.rolled(roll).text(lang)))
                     }
                 }
@@ -70,14 +70,14 @@ struct StoryRecapCard: View {
     private func score(_ score: StoryRecapView.Score) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(verbatim: "\(score.total)").font(.system(size: min(big, 92), weight: .heavy).monospacedDigit()).foregroundStyle(skin.ink)
+                Text(verbatim: "\(score.total)").font(.system(size: min(big, 92), weight: .heavy).monospacedDigit()).foregroundStyle(skin.ink)  // 验收放行 S10：big 跟系统字号走，只设了上限
                 Text(StoryToolsCopy.outOf(score.full).text(lang)).font(.subheadline.weight(.semibold)).foregroundStyle(skin.inkSoft)
             }
             Capsule().fill(skin.ink.opacity(0.14)).frame(height: 6)
                 .overlay(alignment: .leading) {
                     GeometryReader { box in
                         // 颜色按整条铺，走到哪露到哪。
-                        LinearGradient(colors: [0x34C759, 0x32ADE6, 0xAF52DE, 0xFF7A18].map { Color.storyBar($0) }, startPoint: .leading, endPoint: .trailing)
+                        LinearGradient(colors: StoryPaint.score, startPoint: .leading, endPoint: .trailing)
                             .mask(alignment: .leading) { Capsule().frame(width: box.size.width * (filled ? score.part : 0)) }
                     }
                 }

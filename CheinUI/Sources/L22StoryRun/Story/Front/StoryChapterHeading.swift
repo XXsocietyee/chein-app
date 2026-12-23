@@ -87,6 +87,11 @@ public struct StoryChapterRoute: View {
         marks = StoryRouteMark.marks(chapter, firstNumber: firstStopNumber); self.minutes = minutes
     }
 
+    /// 正文只讲到现在这一站时，直接给这一章的全部站。
+    public init(stops: [StoryStop], firstStopNumber: Int = 1, minutes: Int? = nil) {
+        marks = StoryRouteMark.marks(stops, firstNumber: firstStopNumber); self.minutes = minutes
+    }
+
     public var body: some View {
         if let line = StoryFrontText.route(stops: marks.count, minutes: minutes) {
             VStack(alignment: .leading, spacing: 6) {
@@ -130,12 +135,11 @@ public struct StoryChapterRoute: View {
     }
 
     private func spoken(_ mark: StoryRouteMark) -> String {
-        let state: CheinCopy
-        switch mark.state {
-        case .done: state = CheinCopy(zh: "，已完成", en: ", done")
-        case .now: state = CheinCopy(zh: "，现在去这里", en: ", go here now")
-        case .ahead: state = CheinCopy(zh: "", en: "")
+        let state: CheinCopy? = switch mark.state {
+        case .done: CheinCopy(zh: "，已完成", en: ", done")
+        case .now: CheinCopy(zh: "，现在去这里", en: ", go here now")
+        case .ahead: nil
         }
-        return CheinCopy(zh: "第 \(mark.number) 站，\(mark.name)", en: "Stop \(mark.number), \(mark.name)").text(lang) + state.text(lang)
+        return CheinCopy(zh: "第 \(mark.number) 站，\(mark.name)", en: "Stop \(mark.number), \(mark.name)").text(lang) + (state?.text(lang) ?? "")
     }
 }

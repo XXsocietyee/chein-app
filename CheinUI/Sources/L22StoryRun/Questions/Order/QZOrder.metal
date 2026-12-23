@@ -167,10 +167,14 @@ static float qz_order_glow(SwiftUI::Layer layer, float2 p, float r) {
                 float fl = qz_order_white(float2(box.z * 9.0 + 3.0, floor(y / 44.0) + floor(aw * 22.0) * 31.0));
                 z = aw < 0.06 ? 1.5 : aw < 0.62 ? (fl > 0.42 + aw * 0.2 - (aw > 0.3 ? 0.45 : 0.0) ? 1.0 : 0.18) : 1.0;
             }
+            // 断电的那几条闪一下就灭；裂口上面那条接触不良
+            float alive = dead ? max(0.0, exp(-aw * 5.5) - 0.02) : 1.0;
+            z *= alive;
+            if (sd > 0.0 && !dead && clock.z < 0.5) { z *= 0.75 + 0.25 * sin(clock.x * 40.0 + y); }
             float core = mm * z, lit = saturate(core * 0.78 - 0.1);
             c = mix(c, float3(1.0), lit);
             if (z < 0.3 && mm > 0.2) { c = mix(c, float3(0.745, 0.784, 0.839), (1.0 - z / 0.3) * 0.6); }
-            k = max(rest * (1.0 - saturate(aw * 2.0)), saturate(core + b * z * 0.62 + mm * 0.2));
+            k = max(rest * (1.0 - saturate(aw * 2.0)), saturate(core + b * z * 0.62 + mm * 0.2 * alive));
         }
         return half4(half3(c * k), half(k));
     }

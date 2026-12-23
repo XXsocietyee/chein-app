@@ -48,12 +48,13 @@ enum QZOrderFace {
         }
     }
 
-    private struct LayoutKey: Equatable { var texts: [String], word: String, look: Look, width: Double, top: Double, bottom: Double }
+    private struct LayoutKey: Equatable { var texts: [String], look: Look, width: Double, top: Double, bottom: Double }
     private static var lastLayout: (key: LayoutKey, value: QZOrderLayout)?
-    static func layout(_ texts: [String], _ word: QZOrderWord, _ context: QZContext) -> QZOrderLayout {
-        let key = LayoutKey(texts: texts, word: word.text, look: context.look, width: context.width, top: context.top, bottom: context.bottom)
+    /// 大词几个字，答对以前不知道，所以一律按两个字留宽：词到了，条和字都不挪。
+    static func layout(_ texts: [String], _ context: QZContext) -> QZOrderLayout {
+        let key = LayoutKey(texts: texts, look: context.look, width: context.width, top: context.top, bottom: context.bottom)
         if let last = lastLayout, last.key == key { return last.value }
-        let value = QZOrderLayout(texts: texts, word: word.text, context: context, measure: measure(context.look))
+        let value = QZOrderLayout(texts: texts, word: nil, context: context, measure: measure(context.look))
         lastLayout = (key, value)
         return value
     }

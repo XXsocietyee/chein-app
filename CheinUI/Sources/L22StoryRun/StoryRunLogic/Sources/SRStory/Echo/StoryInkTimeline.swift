@@ -11,7 +11,7 @@ public struct StoryInkTimeline: Equatable, Sendable {
     private let marks: [Double]      // 写到第几格时花掉的时间
     private let pauses: [Double]     // 每一格停了多久，0...1
 
-    /// `cut` 时只写到断的地方，时间也只算写了的那一段。
+    /// `cut` 时照整句的快慢写，写到断的地方就停，所以比整句短。
     public init(length: Double, count: Int, dwell: [Int], cut: Double? = nil) {
         end = max(0, min(length, cut ?? length))
         let all = max(1, Int((max(0, length) / Self.bin).rounded(.up)) + 2)
@@ -21,8 +21,7 @@ public struct StoryInkTimeline: Equatable, Sendable {
             return max(0.03, Double(min(9, max(0, d))) / 9)
         }
         self.pauses = pauses
-        duration = Self.duration(count: count)
-        let used = max(1, Int((end / Self.bin).rounded(.up)))
+        let used = max(1, Int((end / Self.bin).rounded(.up))), whole = max(used, Int((max(0, length) / Self.bin).rounded(.up)))
         var sum = 0.0, marks = [0.0]
         for i in 0..<used {
             let d = pauses[min(i, all - 1)], last = i == used - 1
@@ -30,11 +29,13 @@ public struct StoryInkTimeline: Equatable, Sendable {
             sum += (0.5 + 3.2 * d * d) * share
             marks.append(sum)
         }
-        let total = max(sum, .ulpOfOne), span = duration
+        let left = (used..<max(used, whole)).reduce(0.0) { $0 + 0.5 + 3.2 * pauses[min($1, all - 1)] * pauses[min($1, all - 1)] }
+        let total = max(sum + (cut == nil ? 0 : left), .ulpOfOne), span = Self.duration(count: count)
         self.marks = marks.map { $0 / total * span }
+        duration = self.marks.last ?? span
     }
 
-    /// 一句话写多久只看字数。
+    /// 整句写多久只看字数。
     public static func duration(count: Int) -> Double { min(longest, max(shortest, Double(count) * 0.19)) }
 
     /// 开写后第 t 秒写到哪里。

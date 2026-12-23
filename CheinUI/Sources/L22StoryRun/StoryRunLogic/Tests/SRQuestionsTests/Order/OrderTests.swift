@@ -30,6 +30,15 @@ final class OrderTests: XCTestCase {
             for x in l.lines { XCTAssertLessThanOrEqual(Double(x.count) * l.lineHeight, l.row, "\(look) \(w) \(bottom)"); for s in x { XCTAssertLessThan(l.textX + measure(s, l.fontSize), l.columnX - l.column / 2 + 14 + l.fontSize) } }
         } } } }
     }
+    /// 小程序做到 8 条，App 也要放得下、排得动。
+    func testSevenAndEightStrips() {
+        let line = "这一句写得很长很长，长到要在很窄的手机上折成好几行，也一个字都不能被切掉"
+        for n in [7, 8] { for long in [false, true] { for look in Look.allCases { for w in [375.0, 440] { for bottom in [637.0, 804] {
+            let o = (1...n).map { QZItem(id: "s\($0)", text: long ? "\($0)" + line : "第 \($0) 件事") }, l = QZOrderLayout(texts: o.map(\.text), word: "一路平安", context: QZContext(look: look, width: w, bottom: bottom), measure: measure)
+            XCTAssertEqual(l.lines.map { $0.joined() }, o.map(\.text)); XCTAssertLessThanOrEqual(l.top + l.height, bottom); XCTAssertGreaterThanOrEqual(l.row, 44); for x in l.lines { XCTAssertLessThanOrEqual(Double(x.count) * l.lineHeight, l.row, "\(n) \(look) \(bottom)") }
+            var b = QZOrderBoard(items: o, layout: l, look: look, reduced: false); run(&b, 4); drag(&b, 0, to: n - 1); XCTAssertEqual(b.order.last, "s1"); b.wipeAll(); XCTAssertEqual(submits(run(&b, 4)).first?.count, n)
+        } } } } }
+    }
     func testTheBigWordRidesTheSeams() {
         let (o, _) = parts(QZSamples.short(.order))
         for word in ["门", "开门", "回家吧", "一路平安"] {

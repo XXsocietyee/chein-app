@@ -15,7 +15,7 @@ final class StoryEndingScroller: NSObject {
 
     private weak var scroll: UIScrollView?
     private var watch: NSKeyValueObservation?
-    private var link: CADisplayLink?
+    private var link: CADisplayLink?  // 验收放行 S09：减弱动态由 StoryEndingView 决定，不会叫它自己走
 
     func attach(from view: UIView) {
         var parent = view.superview

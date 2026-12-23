@@ -41,7 +41,7 @@ public struct StoryStopLayout: Equatable, Sendable {
     public var showsObjectBeside: Bool { scale < 1.6 && width >= 300 }
 }
 
-/// 四套主题里卡片各自的样子。颜色只写比例，真正的颜色从皮肤取。
+/// 四套主题里卡片各自的样子。颜色只写比例，真正的颜色在 `StoryStopPaint`。
 public struct StoryStopSurface: Equatable, Sendable {
     public enum Edge: Equatable, Sendable { case none, hairline, accent }
     public let radius: CGFloat
@@ -54,10 +54,10 @@ public struct StoryStopSurface: Equatable, Sendable {
 
     public static func of(_ look: Look) -> StoryStopSurface {
         switch look {
-        case .stardust: .init(radius: 26, ground: 1, wash: 0.10, edge: .none, shadow: 0)
-        case .paper: .init(radius: 4, ground: 1, wash: 0.13, edge: .hairline, shadow: 17)
-        case .survival: .init(radius: 6, ground: 0.72, wash: 0.09, edge: .none, shadow: 0)
-        case .cyber: .init(radius: 0, ground: 0.82, wash: 0.05, edge: .accent, shadow: 0)
+        case .stardust: .init(radius: 26, ground: 1, wash: 0, edge: .none, shadow: 0)
+        case .paper: .init(radius: 4, ground: 1, wash: 0.05, edge: .hairline, shadow: 17)
+        case .survival: .init(radius: 6, ground: 0.72, wash: 0, edge: .none, shadow: 0)
+        case .cyber: .init(radius: 0, ground: 0.82, wash: 0, edge: .none, shadow: 0)
         }
     }
 }

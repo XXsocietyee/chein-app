@@ -22,13 +22,13 @@ public extension StoryHeadingMove {
 extension StorySkin {
     /// 标题字。`size` 已经按系统字号放大过（ScaledMetric）。纸本用主题字体，其余用系统字。
     func title(_ size: CGFloat, weight: Font.Weight) -> Font {
-        if look == .paper { return bodyFont.map { .custom($0, fixedSize: size) } ?? .system(size: size, weight: .regular, design: .serif) }
-        return .system(size: size, weight: weight)
+        if look == .paper { return bodyFont.map { .custom($0, fixedSize: size) } ?? .system(size: size, weight: .regular, design: .serif) }  // 验收放行 S10：传进来的字号已经按系统字号放大过
+        return .system(size: size, weight: weight)  // 验收放行 S10：传进来的字号已经按系统字号放大过
     }
 
     /// 画布里手写的字：不跟系统字号，旁白不念它。
     func brush(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        handFont.map { .custom($0, fixedSize: size) } ?? .system(size: size, weight: weight, design: .serif)
+        handFont.map { .custom($0, fixedSize: size) } ?? .system(size: size, weight: weight, design: .serif)  // 验收放行 S10：画布里的字，旁白不念
     }
 }
 
@@ -67,7 +67,7 @@ struct StoryFrontButton: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        Button(action: action) {
+        Button(action: action) {  // 验收放行 S16：自己带示范：raised，节奏在 StoryFrontNudge
             Text(label)
                 .font(.chein(.body, weight: primary ? .bold : .semibold))
                 .foregroundStyle(primary ? skin.ground : skin.inkSoft)

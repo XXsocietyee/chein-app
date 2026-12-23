@@ -2,7 +2,7 @@ import Foundation
 
 /// 一段字：若干行，沿着行走的长度叫 along。写到哪、停了多久、什么时候写的、退掉多少，都从这几个数画出来。照 kinds/story/kind.js 的 run。
 public struct QZStoryRun: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable { case body, option(Int), previous, hint }
+    public enum Kind: Equatable, Sendable { case title, body, option(Int), previous, hint }
     public struct Cell: Equatable, Sendable { public var char: String, x: Double, width: Double }
     public struct Line: Equatable, Sendable { public var y: Double, width: Double, start: Double, cells: [Cell]; public var text: String { cells.map(\.char).joined() } }
     /// 每一格 4 点宽，记一次停顿和写下的时间。
@@ -36,7 +36,7 @@ public struct QZStorySaid: Equatable, Codable, Sendable {
 public struct QZStoryLayout: Equatable, Sendable {
     public typealias Measure = @Sendable (String, Double) -> Double
     /// 字号：选项、正文，还有句子之间的空。
-    public struct Sizes: Equatable, Sendable { public var option: Double, body: Double, gap: Double, scale: Double }
+    public struct Sizes: Equatable, Sendable { public var option: Double, body: Double, title: Double, gap: Double, scale: Double }
     public let width: Double, top: Double, bottom: Double
     private let measure: Measure
     var x: Double { 28 }
@@ -47,26 +47,28 @@ public struct QZStoryLayout: Equatable, Sendable {
     public init(context: QZContext, measure: @escaping Measure) { width = context.width; top = context.top; bottom = context.bottom; self.measure = measure }
     public static func == (a: Self, b: Self) -> Bool { a.width == b.width && a.top == b.top && a.bottom == b.bottom }
 
-    public static func sizes(_ k: Double) -> Sizes { let q = min(1, k); return Sizes(option: (20.5 * k * 2).rounded() / 2, body: max(k < 0.74 ? 11 : 13.5, (16 * q * 2).rounded() / 2), gap: 24 * q, scale: k) }
+    public static func sizes(_ k: Double) -> Sizes { let q = min(1, k); return Sizes(option: (20.5 * k * 2).rounded() / 2, body: max(k < 0.74 ? 11 : 13.5, (16 * q * 2).rounded() / 2), title: (20 * q * 2).rounded() / 2, gap: 24 * q, scale: k) }
     public func option(_ t: String, _ i: Int, _ z: Sizes) -> QZStoryRun { run(.option(i), t, z.option, 1.42, even: true) }
+    public func title(_ t: String, _ z: Sizes) -> QZStoryRun? { t.isEmpty ? nil : run(.title, t, z.title, 1.5, even: true) }
     public func body(_ t: String, _ z: Sizes) -> QZStoryRun? { t.isEmpty ? nil : run(.body, t, z.body, 1.68, even: false) }
     public func hint(_ t: String, _ z: Sizes) -> QZStoryRun? { t.isEmpty ? nil : run(.hint, t, z.body, 1.55, even: false) }
     /// 从大到小试，整页放得下就停。下一段不会比上一段字大（`atMost`），免得一页大一页小。
     public func fit(_ step: QZStoryStep, previous: String?, atMost: Double = 1.36) -> Sizes {
         var k = atMost
         while k > 0.5 {
-            let z = Self.sizes(k), g = max(12, z.gap - 6), all = (body(step.text, z)?.height ?? 0) + step.options.enumerated().reduce(0) { $0 + option($1.element.text, $1.offset, z).height + g } + (previous.map { option($0, 0, z).height + 26 } ?? 0)
+            let z = Self.sizes(k), g = max(12, z.gap - 6), all = (title(step.title, z).map { $0.height + 6 } ?? 0) + (body(step.text, z)?.height ?? 0) + step.options.enumerated().reduce(0) { $0 + option($1.element.text, $1.offset, z).height + g } + (previous.map { option($0, 0, z).height + 26 } ?? 0)
             if all <= bottom - top { return z }
             k -= 0.04
         }
         return Self.sizes(k)
     }
     /// 上下怎么放。提示插在正文和选项之间；放不下先收紧，再不行提示暂时盖住正文（返回的里面就没有正文）。
-    public func arrange(previous: QZStoryRun?, body: QZStoryRun?, hint: QZStoryRun?, options: [QZStoryRun]) -> [QZStoryRun] {
-        let all = (previous?.height ?? 0) + (body?.height ?? 0) + options.reduce(0) { $0 + $1.height } + (hint.map { $0.height + 12 } ?? 0), n = Double(options.count + (previous == nil ? 0 : 1))
-        var room = bottom - top - all, swap = false; if hint != nil, room < n * 12 { swap = true; room += body?.height ?? 0 }
+    public func arrange(previous: QZStoryRun?, title: QZStoryRun? = nil, body: QZStoryRun?, hint: QZStoryRun?, options: [QZStoryRun]) -> [QZStoryRun] {
+        let all = (previous?.height ?? 0) + (title.map { $0.height + 6 } ?? 0) + (body?.height ?? 0) + options.reduce(0) { $0 + $1.height } + (hint.map { $0.height + 12 } ?? 0), n = Double(options.count + (previous == nil ? 0 : 1))
+        var room = bottom - top - all, swap = false, bare = false; if hint != nil, room < n * 12 { swap = true; room += body?.height ?? 0; if room < n * 12, let t = title { bare = true; room += t.height + 6 } }
         let g = max(11, min(40, room / max(1, n + 0.8))); var y = top, out: [QZStoryRun] = []
         if var p = previous { y = p.place(y) + min(26, g); out.append(p) }
+        if var t = title, !bare { y = t.place(y) + 6; out.append(t) }
         if var b = body, !swap { y = b.place(y); out.append(b) }
         if var h = hint { y = h.place(y + (swap ? 0 : 12)); h.written = h.length; out.append(h) }
         y += max(0, min(120, (bottom - y - options.reduce(0) { $0 + $1.height + g }) * 0.5))
