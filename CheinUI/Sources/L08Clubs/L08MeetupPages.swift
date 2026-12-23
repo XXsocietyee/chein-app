@@ -141,7 +141,8 @@ struct ClubEventPage: View {
         var rows: [ClubDatesSession]?
         if ask.activityID != nil, let month = ask.month, let calendar = CheinData.resolve(ClubDatesSessionsData.self) {
             let clubID = board.club.id
-            switch ClubDatesSessions.read(await calendar.clubDatesSessions(clubID: clubID, month: month), clubID: clubID, month: month) {
+            let load = await calendar.clubDatesSessions(clubID: clubID, month: month)
+            switch ClubDatesSessions.read(load, clubID: clubID, month: month) {
             case .rows(let value): rows = value
             case .empty: rows = []
             case .failed(let message):
