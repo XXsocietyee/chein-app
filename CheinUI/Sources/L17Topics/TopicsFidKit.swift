@@ -822,7 +822,11 @@ struct L17TdPoster: View {
                     HStack(spacing: L17Metric.tight) {
                         action("arrow.down.to.line", L17Copy("保存到相册", "Save to Photos"), busy: saving, run: save)
                         action("square.and.arrow.up", L17Copy("分享到…", "Share to…"), busy: false, run: onShareTo)
-                        action("square.and.pencil", L17Copy("发到帖文", "Post to Posts"), busy: false, run: dismissThenPost)
+                        // Live: post-compose opens empty (the poster does not come along) and can be closed by the
+                        // server's post switch, so 发到帖文 is left out; save and share carry the poster.
+                        if !live {
+                            action("square.and.pencil", L17Copy("发到帖文", "Post to Posts"), busy: false, run: dismissThenPost)
+                        }
                     }
                 }
                 .padding(.horizontal, CheinSpace.side + 2)
