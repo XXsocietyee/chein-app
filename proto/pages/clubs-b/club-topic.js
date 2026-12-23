@@ -67,7 +67,7 @@
     },
     render: ({ state }) => {
       if (state === 'loading') return `<div style="height:8px"></div>${B.loading('正在加载活动详情', 'detail')}`;
-      if (state === 'error') return ui.error({ title: '活动无法打开', detail: '网络开小差了，请稍后重试', label: '重新加载' });
+      if (state === 'error') return ui.error({ title: '活动无法打开', detail: '网络异常，请稍后重试', label: '重新加载' });
       if (state === 'missing-param') return B.missing('链接已失效');
       const S = STATES[state];
       const qa = [['bag', '商家', { sheet: 'merchants' }], ['people', '报名参与者', { sheet: 'customers' }], ['qr', '团码', { push: 'club-group-code' }], ['ellipsis', '更多', { sheet: 'more' }]];

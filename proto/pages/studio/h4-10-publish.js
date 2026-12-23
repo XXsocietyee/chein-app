@@ -82,7 +82,7 @@
     },
     render: ({ state, ui }) => {
       if (state === 'loading') return `<div class="sth4">${H.head('公开申请')}${A.skel('rows', 1)}<div style="height:20px"></div>${A.skel('rows', 5)}</div>`;
-      if (state === 'error') return `<div class="sth4">${H.head('公开申请')}${A.error({ title: '读取失败', detail: '资格、审核和公开版本没有读出来，已有数据未更新' })}</div>`;
+      if (state === 'error') return `<div class="sth4">${H.head('公开申请')}${A.error({ title: '加载失败', detail: '资格、审核和公开版本没有读出来，已有数据未更新' })}</div>`;
       if (state === 'no-permission') return `<div class="sth4">${H.head('公开申请')}${A.cuv({ icon: 'lock', title: '只有作者可以查看', detail: '请切换到作品作者的账号', action: { label: '返回', on: { back: '' } } })}</div>`;
       const st = state === 'offline' ? 'normal' : state;
       const [word, tone] = STATUS[st] || STATUS.normal;

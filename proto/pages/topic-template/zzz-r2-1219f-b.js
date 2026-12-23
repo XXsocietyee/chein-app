@@ -155,7 +155,7 @@
     if (st === 'signed-out') return W(R.signedOut());
     if (st === 'no-permission') return W(R.empty({ icon: 'lock', title: T('无法打开这份主题', 'Can’t open this topic'), sub: T('它不属于当前账号', 'It belongs to another account'), action: [T('我的项目', 'My projects'), { push: 'my-projects' }] }));
     if (st === 'loading') return W(R.skeleton('detail'));
-    if (st === 'error') return W(R.error({ title: T('这份主题没加载出来', 'Couldn’t load this topic'), action: [T('重新加载', 'Reload'), { busy: '', 'busy-then': { state: 'normal' } }] }));
+    if (st === 'error') return W(R.error({ title: T('加载失败', "Couldn't load"), action: [T('重新加载', 'Reload'), { busy: '', 'busy-then': { state: 'normal' } }] }));
     if (st === 'step2') {
       // story editor (owner review 5 layout) in place of step 2 — its own header goes, the nav bar carries back
       return h0.replace(/<div class="topic-template-fabu-sheethd">[\s\S]*?<\/div>/, '').replace(/<div class="topic-template-fabu-sheetlike"[^>]*>(<div class="grab"><\/div>)?/, '<div class="tb-story">').replace('<div data-fabu-body>', '<div data-fabu-body class="tb tb-s2">');
@@ -285,7 +285,7 @@
       const st = ctx.state;
       const field = st === 'normal' || st === 'failed' || st === 'error';
       const copy = `<div class="tb-pi-copy"><span class="r2-kick">${esc(T('节点玩法', 'Stop games'))}</span><h1 class="r2-moment" data-hero-title>${T('把走过的一段路<br>做成玩法', 'Turn a walk you love<br>into a game')}</h1><p>${esc(T('别人也能照着走一遍', 'so others can walk it too'))}</p></div>`;
-      const err = st === 'error' ? status(C.warn, T('精选示例没加载出来', 'Examples didn’t load'), '', [T('重试', 'Retry'), { busy: '', 'busy-then': { state: 'normal' } }])
+      const err = st === 'error' ? status(C.warn, T('精选示例加载失败', "Couldn't load examples"), '', [T('重试', 'Retry'), { busy: '', 'busy-then': { state: 'normal' } }])
         : st === 'failed' ? status(C.bad, T('创建页没有打开', 'Couldn’t open the editor'), '', [T('重试', 'Retry'), { ttact: 'pt-create' }]) : '';
       if (st === 'loading') return `<div class="tb-pi-load">${R.skeleton('cards')}</div>`;
       return `<div class="topic-template-pi tb-pi">
@@ -329,7 +329,7 @@
       const st = ctx.state;
       const h0 = r0.call(this, ctx);
       if (st === 'loading') return R.skeleton('detail');
-      if (st === 'error') return R.error({ title: T('玩法没加载出来', 'Couldn’t load this game'), action: [T('重新加载', 'Reload'), { busy: '', 'busy-then': { state: 'normal' } }] });
+      if (st === 'error') return R.error({ title: T('加载失败', "Couldn't load"), action: [T('重新加载', 'Reload'), { busy: '', 'busy-then': { state: 'normal' } }] });
       if (st === 'load-access') return R.noPerm(T('无法打开这个玩法', 'Can’t open this game'));
       if (st === 'load-op') return R.empty({ icon: 'clock', title: T('采用还没确认', 'Not confirmed yet'), sub: T('稍后在「我的玩法」查看', 'Check My games later'), action: [T('我的玩法', 'My games'), { push: 'my-templates' }] });
       if (st === 'load-invalid') return R.empty({ icon: 'warn', title: T('找不到这个玩法', 'Game not found'), sub: T('编号无效', 'Invalid link'), action: [T('返回', 'Go back'), { back: '' }] });
@@ -387,7 +387,7 @@
       const st = ctx.state;
       const h0 = r0.call(this, ctx);
       if (st === 'loading' || st === 'checking') return R.skeleton('list');
-      if (st === 'load-error') return R.error({ title: T('活动没加载出来', 'Couldn’t load this event'), action: [T('重新加载', 'Reload'), { busy: '', 'busy-then': { state: 'normal' } }] });
+      if (st === 'load-error') return R.error({ title: T('加载失败', "Couldn't load"), action: [T('重新加载', 'Reload'), { busy: '', 'busy-then': { state: 'normal' } }] });
       if (st === 'error') return R.error({ icon: 'person', title: T('暂时无法确认身份', 'Can’t verify you right now'), action: [T('重试', 'Try again'), { busy: '', 'busy-then': { state: 'normal' } }] });
       if (st === 'signed-out') return R.signedOut();
       if (st === 'no-permission') return R.empty({ icon: 'lock', title: T('需要主理人身份', 'Club directors only'), sub: T('主理人才能发布单场活动', 'Only directors can publish events'), action: [T('申请成为主理人', 'Become a director'), { push: 'club-apply' }] });

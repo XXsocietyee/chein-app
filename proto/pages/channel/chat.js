@@ -37,7 +37,7 @@
       else if (state === 'missing') body = ui.empty({ icon: 'warn', title: '找不到这个会话' });
       else if (state === 'ended') body = ui.empty({ icon: 'flag', title: '这个组局已结束' });
       else if (state === 'no-permission') body = ui.empty({ icon: 'lock', title: '这个会话无法打开', detail: '对方已注销或会话已失效' });
-      else if (state === 'error') body = ui.error({ title: '消息加载失败', detail: '网络开小差了，请稍后重试' });
+      else if (state === 'error') body = ui.error({ title: '消息加载失败', detail: '网络异常，请稍后重试' });
       else if (state === 'empty') body = ui.empty({ icon: 'bubble', title: '还没有消息', detail: '打个招呼吧' });
       else if (sys) body = `<div class="channel-entry" data-push="report-list" role="button" aria-label="我的举报，1 条新进度"><b>我的举报</b><span class="badge">1</span>${I('chev', 14)}</div>${sc.msgs.map((m) => CH.msgHtml(sc, m, {})).join('')}<div class="card" style="margin:12px"><b>审核未通过</b><p class="small muted">你提交的内容未通过审核</p><button class="btn secondary" ${CH.act('openReview')}>查看生成时记录</button></div>`;
       else body = `${c.noMore ? '' : `<button class="channel-loadmore" ${CH.act('loadMore')}>加载更早消息</button>`}${CH.msgsHtml(c)}`;

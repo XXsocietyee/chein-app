@@ -78,7 +78,7 @@
     render: ({ state }) => {
       const head = H.head('下架通知');
       if (state === 'loading') return `<div class="sth4">${head}${A.skel('rows', 4)}</div>`;
-      if (state === 'error') return `<div class="sth4">${head}${A.error({ title: '通知没有加载出来' })}</div>`;
+      if (state === 'error') return `<div class="sth4">${head}${A.error({ title: '加载失败' })}</div>`;
       const s = H.story;
       const kv = H.kv([['作品', `${esc(s.title)} · 第 ${s.version} 版`], ['原因', '地点安全风险'], ['涉及场次', '第 3 场'], ['生效时间', '12月21日 11:30'], ['原公开范围', 'CN-310101 · 25%']]);
       const effects = `<div class="sth4-gt">影响</div><div class="a1-list">${[['停止目录展示', 'xmark'], ['进行中的队伍可以玩完本局', 'people'], ['其他版本不受影响', 'check']].map(([t, ic]) => A.row({ icon: ic, title: t, dense: 1, chev: false })).join('')}</div>`;

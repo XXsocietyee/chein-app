@@ -213,15 +213,15 @@
       // owner 12-12: Telegram folder tabs — text in one glass capsule, count badges, a dark see-through pill that travels as a lens
       const top = `<div class="tgtabs">${ui.seg(['主题', '玩法'], 0, 'tm', 'tg')}</div>`;
       if (state === 'loading') return top + ui.skeleton('cards');
-      if (state === 'error') return top + ui.error({ detail: '模板没有加载出来，检查网络后重试' });
+      if (state === 'error') return top + ui.error({ detail: '请检查网络后重试' });
       if (state === 'empty') return top + ui.empty({ icon: 'sparkle', title: '还没有可用的模板', detail: '换个分类看看，或者自己发布一个', action: { label: '发布模板', on: { asheet: { title: '发布模板', msg: '选择你要发布的内容', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }] } } } });
       const quick = (toast) => ({ asheet: { title: '发布', items: toast
         ? [{ t: '自由探索', toast }, { t: '城市定向', toast }, { t: '互动', toast }]
         : [{ t: '自由探索', push: 'publish-topic' }, { t: '城市定向', push: 'publish-topic' }, { t: '互动', push: 'publish-template' }] } });
       const note = state === 'merchant-error'
-        ? `<button class="banner" data-busy data-busy-then='{"state":"merchant"}' style="margin:12px 16px;width:calc(100% - 32px);text-align:left">岗位权限没加载出来，点此重试</button>`
+        ? `<button class="banner" data-busy data-busy-then='{"state":"merchant"}' style="margin:12px 16px;width:calc(100% - 32px);text-align:left">岗位权限加载失败，点此重试</button>`
         : state === 'publish-error'
-          ? `<button class="banner" data-busy data-busy-then='{"toast":"发布信息加载失败，请重试"}' style="margin:12px 16px;width:calc(100% - 32px);text-align:left">发布信息没加载出来，点此重试</button>`
+          ? `<button class="banner" data-busy data-busy-then='{"toast":"发布信息加载失败，请重试"}' style="margin:12px 16px;width:calc(100% - 32px);text-align:left">发布信息加载失败，点此重试</button>`
           : state === 'merchant-locked'
             ? `<div class="banner" style="margin:12px 16px">仅店主、店长可发布和复制</div>`
             : '';
@@ -249,7 +249,7 @@
     render: ({ state }) => {
       if (state === 'signed-out') return ui.signedOut();
       if (state === 'loading') return ui.skeleton('profile');
-      if (state === 'error') return ui.error({ detail: '主页没有加载出来，检查网络后重试' });
+      if (state === 'error') return ui.error({ detail: '请检查网络后重试' });
       const m = state === 'empty' ? Object.assign({}, data.me, { level: 'Lv.1 新手探索者', streak: 0, following: 0, fans: 0 }) : data.me;
       const mine = state === 'empty'
         ? ui.empty({ icon: 'ticket', title: '还没有订单和项目', detail: '去发现一个感兴趣的主题吧', action: { label: '去逛逛', on: { tab: 'publish' } } })

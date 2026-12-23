@@ -40,7 +40,7 @@
     render: ({ state, ui }) => {
       const head = `${LM}${H.head('审核台')}`;
       if (state === 'no-permission') return `<div class="sth4 sth4-light">${head}${A.cuv({ icon: 'lock', title: '仅限获授权的审核员', detail: '你的账号没有审核权限', action: { label: '返回', on: { back: '' } } })}</div>`;
-      if (state === 'error') return `<div class="sth4 sth4-light">${head}${A.error({ title: '审核队列没有加载出来' })}</div>`;
+      if (state === 'error') return `<div class="sth4 sth4-light">${head}${A.error({ title: '加载失败' })}</div>`;
       const seg = `<div class="sth4-seg">${ui.seg(['公开再审 3', '申诉 1', '举报 2', '已处理'], 0, 'rq', 'segmented')}</div>`;
       if (state === 'loading') return `<div class="sth4 sth4-light">${head}${seg}<div style="height:12px"></div>${A.skel('rows', 4)}</div>`;
       if (state === 'empty') return `<div class="sth4 sth4-light">${head}<div class="sth4-seg">${ui.seg(['公开再审', '申诉', '举报', '已处理'], 0, 'rq', 'segmented')}</div>${ui.pane('rq', 0, A.cuv({ icon: 'tray', title: '队列已清空', detail: '新的提交会出现在这里', action: { label: '刷新', on: { busy: '', 'busy-then': { toast: '暂无新提交' } }, primary: false } }))}${[1, 2, 3].map((i) => ui.pane('rq', i, A.cuv({ icon: 'tray', title: '没有待处理的单', detail: '' }))).join('')}</div>`;
@@ -98,7 +98,7 @@
     render: ({ state, ui }) => {
       const s = H.story;
       if (state === 'loading') return `<div class="sth4 sth4-light">${LM}${A.skel('rows', 1)}<div style="height:16px"></div>${A.skel('cards', 2)}</div>`;
-      if (state === 'error') return `<div class="sth4 sth4-light">${LM}${A.error({ title: '提交没有加载出来' })}</div>`;
+      if (state === 'error') return `<div class="sth4 sth4-light">${LM}${A.error({ title: '加载失败' })}</div>`;
       if (state === 'claimed') return `<div class="sth4 sth4-light">${LM}${H.storyCard()}${H.res('info', '另一位审核员正在处理', '审核员 B 于 10:12 领取。你可以只读查看。', H.btn('只读查看', { state: 'decided-changes' }, 'primary') + H.btn('返回队列', { back: '' }, 'secondary'))}</div>`;
       if (state === 'submitting') return `<div class="sth4 sth4-light">${LM}${H.res('wait', '正在提交审核结论', '请勿离开本页')}</div>`;
       if (state === 'conflict') return `<div class="sth4 sth4-light">${LM}${H.storyCard()}${H.res('warn', '状态已变化', '作者在你审核时撤回了申请。你的意见已保留为草稿。', H.btn('返回队列', { back: '' }, 'primary') + H.btn('刷新', { busy: '', 'busy-then': { toast: '已撤回 · 无需处理' } }, 'secondary'))}</div>`;

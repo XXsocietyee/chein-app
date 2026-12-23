@@ -117,7 +117,7 @@
         <div class="rpp-row" aria-hidden="true">${[1, 2, 3, 4, 5].map(() => '<div class="rpp-tile"><div class="rpp-box sk"></div></div>').join('')}</div></div>`;
     }
     if (state === 'error') {
-      return `<div class="rpp"><div class="rpp-err">${P.icon('warn', 26)}<b>漫游护照读取失败</b><span class="small muted">网络开小差了，再试一次</span><button class="btn secondary small" data-rpp="retry">重试</button></div></div>`;
+      return `<div class="rpp"><div class="rpp-err">${P.icon('warn', 26)}<b>漫游护照加载失败</b><span class="small muted">网络异常，请稍后重试</span><button class="btn secondary small" data-rpp="retry">重试</button></div></div>`;
     }
     const s = PP.summary;
     const stats = guest ? [] : [['漫游', s.trips], ['探店', s.shops], ['活跃日', s.days], ['公里', (s.distanceM / 1000).toFixed(1)]];

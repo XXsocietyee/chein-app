@@ -38,7 +38,7 @@
     render: ({ state, params, ui }) => {
       const w = H.catalog.find((x) => x.id === (params && params.id)) || H.catalog[0];
       if (state === 'loading') return `<div class="sth4"><div class="sk" style="height:260px;margin-top:-106px"></div>${A.skel('rows', 3)}</div>`;
-      if (state === 'error') return `<div class="sth4">${A.error({ title: '作品没有加载出来' })}</div>`;
+      if (state === 'error') return `<div class="sth4">${A.error({ title: '加载失败' })}</div>`;
       if (state === 'removed') return `<div class="sth4">${H.res('info', '作品已下架', '这个版本已停止公开。已经开局的队伍可以玩完。', H.btn('看看其他作品', { back: '' }, 'primary'))}</div>`;
       const facts = H.kv([['版本', `第 ${w.ver} 版`], ['场数', `${w.scenes} 场`], ['时长', '约 90 分钟'], ['人数', '2–5 人'], ['地区', esc(w.region)], ['费用', '免费', 'ok']]);
       const blocked = state === 'signing-off';

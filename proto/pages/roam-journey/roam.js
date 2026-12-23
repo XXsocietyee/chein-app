@@ -468,7 +468,7 @@
         return `<div class="§sg">${RJ.map({ lit: RJ.litBy(['live']), labels: false, pins: ['p3'] })}</div>
         <div class="xcxn-cam${state === 'cam-full' ? ' full' : ''}" style="top:140px"><div class="off">${camErr}</div><button class="x" data-back aria-label="关闭取景框">${I('xmark', 14)}</button><button class="fs" data-state="${state === 'cam-full' ? 'cam' : 'cam-full'}" aria-label="${state === 'cam-full' ? '退出全屏' : '全屏放大'}">${I(state === 'cam-full' ? 'down' : 'plus', 16)}</button><button class="fl" aria-label="翻转镜头">${I('camera', 16)}</button><button class="shutter" data-state="normal" aria-label="拍照"></button></div>`;
       }
-      if (state === 'normal' || state === 'sending' || state === 'mail-fail') return `<div class="§sg">${state === 'mail-fail' ? '<div class="banner err" style="margin:8px 16px">图没传上去，回去重试一次</div>' : ''}${sgNav()}
+      if (state === 'normal' || state === 'sending' || state === 'mail-fail') return `<div class="§sg">${state === 'mail-fail' ? '<div class="banner err" style="margin:8px 16px">图片上传失败，请返回重试</div>' : ''}${sgNav()}
         <div class="§note${state === 'sending' ? ' sent' : ''}" data-h="note"><div class="§noteh"><div><b>给下一个来这里的人留一句</b><small data-h="cnt">5/30</small></div><span class="§shot has" data-push="city-stamp" data-pstate="cam" aria-label="重拍"><img src="assets/xcx/stamp-route.svg" alt=""></span></div>
           <textarea maxlength="30" placeholder="比如：巷口那家豆浆七点才开，别去早了" aria-label="留一句给下一个人">山阴路的风</textarea><div class="§notem"><span>山阴路</span><span>18:27</span></div></div>
         <div class="§box" data-h="box" hidden></div>
@@ -476,7 +476,7 @@
         <div class="§sgfoot"><button class="btn primary${state === 'sending' ? ' busy' : ''}" data-rjact="mail">${state === 'sending' ? '换 TA 那张…' : '投进信箱'}</button></div></div>`;
       if (state === 'print-empty') return `<div class="§sg">${sgNav()}<div class="§printer"></div><div class="§center" style="margin-top:60px"><b style="font:700 20px var(--sysd)">还没有可以换的票</b><p class="muted small">你留的那句已经投进去了，等下一个人来换。</p></div><div class="§sgfoot"><button class="btn primary" data-back>收下，出发</button></div></div>`;
       const bars = Array.from({ length: 46 }, (_, i) => `<i style="width:${1 + ((i * 7) % 3)}px;margin-right:${1 + ((i * 5) % 3)}px"></i>`).join('');
-      const slip = state === 'save-miss' ? '没存上，回去重试一次' : state === 'exchange-fail' ? '换的时候断了，回去重试一次' : '';
+      const slip = state === 'save-miss' ? '保存失败，请返回重试' : state === 'exchange-fail' ? '换的时候断了，回去重试一次' : '';
       const saveBtn = state === 'print-noimg' ? '<button class="link" data-toast="这张没有图可存">保存到相册</button>' : '<button class="link" data-busy data-busy-then=\'{"toast":"已保存到相册"}\'>保存到相册</button>';
       const shown = state === 'print';
       const take = state === 'print-guard' ? '<button class="btn primary" data-toast="先刮开 TA 留的那句">收下，出发</button>' : shown ? '<button class="btn primary" data-rjact="takeIt">收下，出发</button>' : '<button class="btn primary" data-h="done" disabled data-rjact="takeIt">收下，出发</button>';

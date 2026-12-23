@@ -81,11 +81,11 @@
       const chips = `<div class="${K}rtabs"><div class="chips" data-hsr="tabs">${tabs.map(([k, l], i) => `<button class="${i ? '' : 'sel'}" data-k="${k}">${l}</button>`).join('')}</div></div>`;
       let body;
       if (state === 'loading') body = `<div class="pad gap12">${'<div class="sk" style="height:96px;border-radius:16px"></div>'.repeat(4)}</div>`;
-      else if (state === 'error') body = `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>没能完成搜索</b><p>网络开小差了，请稍后重试</p><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
+      else if (state === 'error') body = `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>没能完成搜索</b><p>网络异常，请稍后重试</p><button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button></div>`;
       else if (state === 'empty') body = `<div class="state-box"><span class="ico">${I('search', 26)}</span><b>没有找到</b><p>没有和「${esc(kw)}」相关的主题、活动、帖文、俱乐部或商家</p><button class="btn secondary" data-back>换个关键词</button></div>`;
       else {
         body = (state === 'club-denied' ? `<div class="banner" style="margin-top:4px">${I('lock', 16)}俱乐部搜索暂不可用，其余结果正常显示</div>` : '') + `<div class="${K}rlist" data-hsr="list">${res.map(card).join('')}</div>` +
-          (state === 'load-more-error' ? `<div class="banner err" style="margin-top:14px" data-hsr="moreerr">${I('wifioff', 16)}这一页没有加载出来<button class="link" data-hsr="retry" style="margin-left:auto">重试本页</button></div>` : '') +
+          (state === 'load-more-error' ? `<div class="banner err" style="margin-top:14px" data-hsr="moreerr">${I('wifioff', 16)}这一页加载失败<button class="link" data-hsr="retry" style="margin-left:auto">重试本页</button></div>` : '') +
           `<div class="${K}pager"><button class="btn secondary" data-hsr="more" style="width:auto;padding:0 28px;height:44px"${state === 'load-more-error' ? ' hidden' : ''}>加载更多</button><button class="btn small" style="background:none;color:var(--ink2)" data-hsr="again">重新搜索</button></div>`;
       }
       return bar + chips + body;

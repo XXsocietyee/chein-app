@@ -423,7 +423,7 @@
       const p = params || {}; const title = p.title || '石阶与门牌 · #2';
       const scope = p.scope === 'release' ? '工作室版本 · 第 3 版' : '在架主题 · 旧城门的钟';
       if (state === 'loading') return `<div class="sth5"><div class="pad"><div class="sk" style="height:36px;border-radius:18px"></div><div class="sk" style="height:90px;margin-top:14px;border-radius:20px"></div><div class="sk" style="height:56px;margin-top:10px;border-radius:28px"></div><div class="sk" style="height:90px;margin-top:10px;border-radius:20px"></div></div></div>`;
-      if (state === 'error') return `<div class="sth5">${ui.error({ detail: '本次读取失败，请重试' })}</div>`;
+      if (state === 'error') return `<div class="sth5">${ui.error({ detail: '加载失败，请重试' })}</div>`;
       if (state === 'permission-denied') return `<div class="sth5">${ui.noPermission({ title: '测试入口已不可用', detail: '授权失效或主题已下架', action: { label: '返回', on: { back: '' } } })}</div>`;
       const tab = state === 'testers-empty' ? 1 : state === 'results' || state === 'resolved' ? 2 : 0;
       const pre = state === 'offline' ? ui.offline() : state === 'rate-limited' ? rateLimited()

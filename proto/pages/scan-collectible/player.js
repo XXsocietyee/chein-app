@@ -134,7 +134,7 @@
     nav: { title: '我的城市收藏', right: [{ icon: 'info', label: '收藏品是什么', on: { sheet: 'scp-about' } }] },
     render: ({ state, ui }) => {
       if (state === 'signed-out') return ui.signedOut({ detail: '登录后查看你在城市里找到的收藏品' });
-      if (state === 'error') return ui.error({ detail: '收藏没有加载出来，检查网络后重试' });
+      if (state === 'error') return ui.error({ detail: '请检查网络后重试' });
       if (state === 'loading') return `<div class="scc-grid">${'<div class="sk" style="height:120px;border-radius:20px"></div>'.repeat(9)}</div>`;
       const found = ITEMS.filter((x) => x.found);
       const empty = state === 'empty';

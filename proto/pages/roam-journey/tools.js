@@ -31,7 +31,7 @@
     const max = Math.max(...series);
     const items = dec && MR.kind === 0 ? DEC.items : [];
     const showEmpty = !items.length && state !== 'loading' && state !== 'error';
-    return `${state === 'error' ? RJ.banner('月度回顾没有读到', '重试') : ''}${state === 'signed-out' ? RJ.banner('请先登录后使用', '重试') : ''}
+    return `${state === 'error' ? RJ.banner('加载失败', '重试') : ''}${state === 'signed-out' ? RJ.banner('请先登录后使用', '重试') : ''}
       ${state === 'loading' ? '<div class="pad small muted">正在读取当月记录…</div>' : ''}
       ${dec ? `<div class="§hero">${counts[0]}</div><div class="§herol">次路线完成</div><div class="§stats"><div><b>${counts[1]}</b><span>首次地点</span></div><div><b>${counts[2]}</b><span>城市签</span></div></div>` : ''}
       <div class="chips" data-pickgroup>${KINDS.map((k, i) => `<button class="${i === MR.kind ? 'sel' : ''}" data-rjact="mrKind" data-i="${i}">${k}</button>`).join('')}</div>
@@ -64,7 +64,7 @@
       const list = blocked ? [] : GOALS;
       const g = GOALS[0];
       const showEmpty = !list.length && state !== 'loading' && state !== 'error' && state !== 'signed-out';
-      return `${head}${state === 'error' ? RJ.banner('目标列表没有读到', '重试') : ''}${state === 'signed-out' ? RJ.banner('请先登录') : ''}
+      return `${head}${state === 'error' ? RJ.banner('加载失败', '重试') : ''}${state === 'signed-out' ? RJ.banner('请先登录') : ''}
         ${state === 'pending' ? `<div class="pad" style="margin-bottom:12px"><button class="btn primary" data-busy data-busy-then='{"state":"normal","toast":"已按原操作重试"}'>以原操作重试</button></div>` : ''}
         ${state === 'detail' && g ? `<div class="§card"><div class="tiny muted">${g.metric} · ${g.st}</div><div style="font:900 italic 56px var(--sysd)">${g.p}<span style="font:400 20px var(--sys);color:rgba(255,255,255,.8)"> / ${g.target}</span></div><div class="§tbar"><i style="width:${Math.min(100, (g.p / g.target) * 100)}%"></i></div><div class="tiny muted">${g.a} 至 ${g.e}（不含）</div><div class="row" style="margin-top:12px"><button class="§pill" data-state="normal">收起</button><button class="§pill" style="color:#F87171" data-dialog='{"title":"取消此目标？","msg":"已有进度不会删除","ok":"取消目标","cancel":"再想想","danger":true,"then":{"state":"normal"}}'>取消此目标</button></div></div>` : ''}
         ${creating ? `<div class="gl-seg"><button class="on" data-rjact="gMetric" data-u="条不同路线">不同路线数</button><button data-rjact="gMetric" data-u="个探索日">探索自然日数</button></div>
@@ -99,7 +99,7 @@
       const d = RJ.st.anDate || '2026-12-11'; const [, m, dd] = d.split('-');
       const cards = state === 'normal' ? [[1, '外滩夜行', '2025-' + m + '-' + dd + ' 14:00', 'fe-night.jpg'], [2, '苏州河胶片计划', '2024-' + m + '-' + dd + ' 10:20', 'shanghai-slice.jpg']] : [];
       return `${RJ.lt('那年今日')}<div class="between" style="margin:0 20px 14px"><span style="font:900 italic 64px/1 var(--sysd)">${+m}.${dd}</span><button class="§pill" data-rjact="date" data-target="an-date" data-title="换一天">换一天</button><span id="an-date" hidden>${d}</span></div>
-        ${state === 'error' ? RJ.banner('回忆暂时没读到', '重试') : ''}${state === 'signed-out' ? loginMsg() : ''}
+        ${state === 'error' ? RJ.banner('加载失败', '重试') : ''}${state === 'signed-out' ? loginMsg() : ''}
         ${state === 'loading' ? ui.skeleton('cards') : ''}
         ${cards.map(([y, t, w, img], i) => `<div class="§an" style="animation-delay:${i * 0.08}s"><div class="§ancv" style="background:linear-gradient(135deg,rgba(90,70,50,.85),rgba(30,25,21,.95)),url(assets/${img}) center/cover">${y} 年前</div><div style="padding:14px 16px 16px"><b style="font:700 17px var(--sysd)">${t}</b><div class="small" style="color:rgba(255,255,255,.8);margin:4px 0 10px">${w} 完成</div><button class="§pill" data-push="official-route" data-params='{"id":"r1"}'>查看当前路线</button></div></div>`).join('')}
         ${state === 'empty' ? '<div style="text-align:center;font:700 15px var(--sysd);margin:60px 0">这一天还没有回忆</div>' : ''}

@@ -18,7 +18,7 @@
       if (state === 'missing') return `<div class="lt">个人主页</div>${ui.empty({ icon: 'warn', title: '没有找到这位玩家' })}`;
       if (state === 'loading') return ui.skeleton('profile');
       /* State gap (account area): the player's profile request failed (network or server). */
-      if (state === 'error') return `<div class="lt">个人主页</div>${ui.error({ title: '主页加载失败', detail: '网络开小差了，请稍后重试' })}`;
+      if (state === 'error') return `<div class="lt">个人主页</div>${ui.error({ title: '主页加载失败', detail: '网络异常，请稍后重试' })}`;
       const k = params.id || 'you';
       const p = CH.person(k);
       const st = CH.follow = CH.follow || {};

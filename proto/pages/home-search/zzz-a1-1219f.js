@@ -149,7 +149,7 @@
       if (state === 'splash') ov = `<div class="a1-splash"><img data-hsfeed="ad" src="assets/fe-night.jpg" alt="开屏：圣诞颂歌"><div class="prog"><i class="on"></i><i></i><i></i></div><button class="skip" data-state="normal" aria-label="跳过开屏">跳过</button><div class="tx"><small>12月20日 – 12月26日</small><b>圣诞颂歌</b></div></div>`;
       if (state === 'promo') ov = `<div class="a1-promo" role="dialog" aria-label="圣诞颂歌"><div class="card"><img src="assets/fe-night.jpg" alt=""><div class="b">${A1.seal('颂', { z: 44, rot: -6, cls: 'drop' })}<small>12月20日 – 12月26日</small><b>圣诞颂歌 · 城市夜游</b><button class="btn primary a1-cta" data-hs="promoGo">去看看</button></div></div><button class="x" data-state="normal" aria-label="关闭">${I('xmark', 18)}</button></div>`;
       const top = state === 'refreshing' ? '<div class="a1-upd"><i></i>更新中…</div>' : state === 'offline' ? P.ui.offline() : '';
-      if (error) return `${top}${A1.error({ title: '首页内容没有加载出来' })}`;
+      if (error) return `${top}${A1.error({ title: '首页内容加载失败' })}`;
       if (empty) return `${top}${A1.cuv({ icon: 'route', title: `${cityShort()}还没有主题`, action: { label: '切换城市', on: { sheet: 'citySheet' } } })}`;
       // 推荐主题
       const reco = loading ? A1.skel('rail') : `<div class="a1-rail">${hs.reco.map(tcard).join('')}</div>`;
@@ -170,7 +170,7 @@
       const feedList = (arr, kind, noun) => {
         if (loading) return A1.skel('cards', 2);
         const more = state === 'load-more-error'
-          ? `<div class="a1-sec" style="margin-top:0;margin-bottom:28px">${A1.list([{ icon: 'wifioff', tint: '#9A5B00', title: `更多${noun}没有加载出来`, sub: '点按重试', on: { hs: '' }, dense: true }]).replace('class="a1-row', `data-hsfeed="retrymore" data-kind="${kind}" class="a1-row`)}</div>`
+          ? `<div class="a1-sec" style="margin-top:0;margin-bottom:28px">${A1.list([{ icon: 'wifioff', tint: '#9A5B00', title: `更多${noun}加载失败`, sub: '点按重试', on: { hs: '' }, dense: true }]).replace('class="a1-row', `data-hsfeed="retrymore" data-kind="${kind}" class="a1-row`)}</div>`
           : kind === 't' ? `<div class="a1-loadrow" data-hsfeed="more" data-kind="t"><i></i>正在加载</div>` : '<div class="a1-endrow">没有更多了</div>';
         return `<div data-hsfeed="list" data-kind="${kind}">${arr.map((t, i) => fcard(t, kind, i)).join('')}</div>${more}`;
       };
@@ -213,7 +213,7 @@
     d.render = ({ state }) => {
       const head = `<div class="subtitle">${esc(cityShort())} · ${all().length} 个主题</div>${state === 'offline' ? P.ui.offline() : ''}${ui.chips(CATS)}<div style="height:12px"></div>`;
       if (state === 'loading') return head + A1.skel('rows', 5);
-      if (state === 'error') return head + A1.error({ title: '推荐主题没有加载出来' });
+      if (state === 'error') return head + A1.error({ title: '加载失败' });
       if (state === 'empty') return head + A1.cuv({ icon: 'route', title: `${cityShort()}还没有推荐主题`, action: { label: '切换城市', on: { sheet: 'citySheet' } } });
       return `${state === 'refreshing' ? '<div class="a1-upd"><i></i>更新中…</div>' : ''}${head}<div data-a1tl>${list(all())}</div><div class="a1-endrow" style="padding-top:16px">没有更多了</div>`;
     };
@@ -243,7 +243,7 @@
       const sel = state === 'signed-out' || state === 'denied' ? 3 : 0;
       const top = `<div class="a1-searchf">${I('search', 16)}<input placeholder="活动名称或城市" aria-label="搜索活动" data-a1al="kw"></div>${segOf(sel)}<div style="height:24px"></div>`;
       if (state === 'loading') return top + A1.skel('cards', 2);
-      if (state === 'error') return top + A1.error({ title: '活动没有加载出来' });
+      if (state === 'error') return top + A1.error({ title: '加载失败' });
       if (state === 'signed-out') return top + `<div data-a1al="out">${A1.signedOut({ icon: 'calendar', title: '登录后查看我的活动' })}</div>`;
       if (state === 'denied') return top + A1.cuv({ icon: 'lock', title: '当前身份不能查看这些活动', action: { label: '重试', on: { busy: '', 'busy-then': { state: 'normal' } } } });
       if (state === 'empty') return top + `<div data-a1al="out">${A1.cuv({ icon: 'calendar', title: EMPTY[0] })}</div>`;
@@ -276,7 +276,7 @@
     const shop = (status, tone) => A1.list([{ img: 'assets/home-search/mer1.jpg', title: '河畔咖啡', sub: '静安区南苏州路 1247 号', value: A1.dot(status, tone), chev: false }]);
     d.render = ({ state }) => {
       if (state === 'loading') return hero + `<div class="a1-sec">${A1.skel('rows', 3)}</div>`;
-      if (state === 'error') return hero + A1.error({ title: '申请状态没有加载出来' });
+      if (state === 'error') return hero + A1.error({ title: '加载失败' });
       if (state === 'applied' || state === 'has-clubs') {
         const xfer = state === 'has-clubs' ? `<div class="a1-sec">${A1.head('俱乐部移交')}${A1.list([['外滩夜行俱乐部', '已生效', 'ok', true], ['苏州河摄影社', '审核中', 'warn', false]].map(([n, s, t, can]) => ({ img: n[0] === '外' ? 'assets/club_apply_hero.jpg' : 'assets/shanghai-slice.jpg', title: n, sub: A1.dot(s, t), value: can ? '移交' : '', chev: can, on: can ? { dialog: { title: `移交「${n}」？`, msg: '选一位成员接任主理人。', ok: '选择成员', then: { toast: '已发出移交请求' } } } : { toast: '审核通过后才能移交' } })), { foot: '商家账号生效前，须完成俱乐部移交' })}</div>` : '';
         return hero + `<div class="a1-sec">${A1.head('入驻申请')}${shop('审核中', 'warn')}</div><div class="a1-sec" style="margin-top:16px">${steps(1, 1)}</div>${xfer}<div class="a1-sec">${A1.list([{ icon: 'bell', tint: '#5A4E42', title: '通知', sub: '审核结果会发到这里', on: { push: 'notifications' }, dense: true }])}</div><div style="height:40px"></div>`;
@@ -301,7 +301,7 @@
       if (state !== 'no-history' && !hs.history.length) hs.history = ['外滩', '夜行'];
       const hist = state === 'no-history' ? [] : hs.history;
       const cats = state === 'loading' ? A1.skel('rows', 3)
-        : A1.list([{ icon: 'warn', tint: '#9A5B00', title: '类别没有加载出来', sub: '点按重试', on: { busy: '', 'busy-then': { state: 'normal' } }, dense: true }]);
+        : A1.list([{ icon: 'warn', tint: '#9A5B00', title: '类别加载失败', sub: '点按重试', on: { busy: '', 'busy-then': { state: 'normal' } }, dense: true }]);
       const catsHtml = state === 'loading' || state === 'error' ? cats : `<div class="a1-list">${hs.categories.map((c, i) => `<div class="a1-row dn" data-hscat="${esc(c.n)}" aria-label="搜索类别${esc(c.n)}"><span class="li" style="--t:${['#B8281F', '#9A5B00', '#33415C', '#3D2B1F', '#1F6E5A', '#7A2E3B', '#2E4A3A', '#5A4E42'][i]}">${I(c.i, 18)}</span><div class="tx"><b>${P.lang() === 'en' && c.n === '城市探索' ? 'Explore' : esc(c.n)}</b></div>${I('chev', 13).replace('<svg', '<svg class="cv"')}</div>`).join('')}</div>`;
       return `<div class="a1-searchf" style="display:flex">${I('search', 16)}<input data-hss="kw" enterkeyhint="search" placeholder="主题、活动、店铺" value="${esc(params.keyword || '')}" aria-label="搜索"><button class="x" data-hss="clear" aria-label="清除" hidden>${I('xmark', 9)}</button><button class="glass-btn plain" data-sheet="hs-filter" data-full aria-label="筛选" style="min-width:32px;height:32px;padding:0">${I('filter', 18)}</button></div>
         <div data-hss="hist"${hist.length ? '' : ' hidden'}><div class="a1-head" style="margin-top:8px"><h2 style="font-size:17px">最近</h2><button class="a1-more" data-dialog='{"title":"清除最近搜索？","ok":"清除","danger":true,"then":{"state":"no-history"}}'>清除</button></div><div class="a1-recent" data-hss="histlist">${hist.map((h) => `<button data-hskw="${esc(h)}">${I('clock', 14)}${esc(h)}</button>`).join('')}</div></div>

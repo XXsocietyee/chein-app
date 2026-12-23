@@ -209,7 +209,7 @@
       const owner = state !== 'member';
       const head = A.pageTitle('俱乐部勋章', cl.name);
       if (state === 'loading') return head + ui.skeleton('list');
-      if (state === 'error') return head + box('warn', '勋章列表没加载成功', '网络开小差了，请稍后重试', '<button class="btn primary" data-busy data-busy-then=\'{"state":"normal"}\'>重新加载</button>');
+      if (state === 'error') return head + box('warn', '勋章列表没加载成功', '网络异常，请稍后重试', '<button class="btn primary" data-busy data-busy-then=\'{"state":"normal"}\'>重新加载</button>');
       const unknown = state === 'create-unknown';
       const create = owner ? `<div class="pad" style="margin-bottom:14px"><button class="btn secondary" data-ca="create"${unknown ? ' aria-disabled="true"' : ''}>${I('plus', 18)}创建勋章</button></div>` : '';
       if (state === 'empty') return head + create + `<div data-blist>${box('medal', '还没有俱乐部勋章', owner ? '创建一枚，颁给为俱乐部出力的成员' : '')}</div>`;

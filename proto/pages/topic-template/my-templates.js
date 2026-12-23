@@ -98,7 +98,7 @@
     nav: { title: '' },
     render: ({ state }) => {
       if (state === 'signed-out') return `<div style="height:20px"></div>${ui.signedOut({ detail: '登录后管理模板' })}`;
-      if (state === 'error') return ui.error({ title: '我的模板没有加载出来', detail: '检查网络后重试', label: '重试' });
+      if (state === 'error') return ui.error({ title: '加载失败', detail: '检查网络后重试', label: '重试' });
       const counts = [S.mine.length, S.fav.length, S.imported.length];
       const head = `<div class="mt"><div class="lt">我的模板</div>${seg(state === 'empty' || state === 'loading' ? 'normal' : state, state === 'empty' ? [0, 0, 0] : counts)}`;
       if (state === 'loading') return `${head}<div class="mt-list c7-list">${'<div class="mt-row"><div class="sk" style="width:56px;height:56px;border-radius:14px"></div><div class="tx"><div class="sk" style="height:16px;width:60%"></div><div class="sk" style="height:12px;width:40%;margin-top:8px"></div></div></div>'.repeat(4)}</div></div>`;

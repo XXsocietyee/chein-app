@@ -24,7 +24,7 @@
       const target = params.target || '内容';
       const r = M.reportReasons.find((x) => x.t === S.report.reason);
       if (state === 'loading') return res('wait', '正在读取举报原因');
-      if (state === 'load-failed') return res('bad', '暂时无法举报', '举报原因没有加载出来，请检查网络', `<button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button><button class="btn secondary" data-back>取消</button>`);
+      if (state === 'load-failed') return res('bad', '暂时无法举报', '举报原因加载失败，请检查网络', `<button class="btn primary" data-busy data-busy-then='{"state":"normal"}'>重试</button><button class="btn secondary" data-back>取消</button>`);
       if (state === 'submitting') return res('wait', '正在提交举报', '请勿离开本页');
       if (state === 'success') return res('ok', '举报已提交', '受理编号 RP20261211-0231', `<button class="btn primary" data-back>知道了</button><button class="btn secondary" data-push="report-list">查看我的举报</button>`);
       if (state === 'failed') return res('bad', '举报没有提交成功', '说明里包含无法识别的内容，请修改后再试', `<button class="btn primary" data-state="form">返回修改</button><button class="btn secondary" data-back>取消</button>`);
@@ -123,7 +123,7 @@
   const TOPICS = ['外滩夜行 · 12月6日', '街头寻味猎人 · 11月30日', '苏州河胶片计划 · 11月18日'];
   const TYPES = ['服务与履约', '费用与退款', '安全与纠纷', '虚假宣传', '其他'];
   P.page({
-    id: 'complaint', title: '投诉与建议', area: '我的', route: '/subpackageMember/complaint/index',
+    id: 'complaint', title: '投诉建议', area: '我的', route: '/subpackageMember/complaint/index',
     states: ['normal', 'success', 'submitting', 'failed', 'loading', 'empty', 'error', 'signed-out', 'no-permission'],
     nav: { title: '' },
     sheets: {
@@ -131,7 +131,7 @@
       type: () => `<h4>选择投诉类型</h4>${TYPES.map((t, i) => `<div class="member-opt${S.complaint.type === i ? ' on' : ''}" role="radio" data-mact="cpPick" data-k="type" data-i="${i}">${esc(t)}<span class="ck">${I('check', 18)}</span></div>`).join('')}<div style="height:10px"></div>`,
     },
     render: ({ state }) => {
-      const head = '<div class="lt">投诉与建议</div>';
+      const head = '<div class="lt">投诉建议</div>';
       if (state === 'signed-out') return head + ui.signedOut({ title: '登录后发起投诉与查看进展', detail: ' ' });
       if (state === 'no-permission') return head + ui.noPermission({ title: '当前身份不能发起投诉', detail: '商家身份请在商家后台联系平台', action: { label: '重试', on: { busy: '', 'busy-then': { state: 'normal' } } } });
       if (state === 'loading') return head + `<div class="pad gap12">${'<div class="sk" style="height:70px"></div>'.repeat(4)}</div><div class="tiny faint" style="text-align:center;margin-top:10px">正在加载可投诉的活动</div>`;
@@ -216,5 +216,5 @@
         ${M.inviteMore ? '' : '<button class="member-lnk r5-more" data-mact="invMore">加载更多</button>'}<div style="height:30px"></div>`;
     },
   });
-  M.act.invMore = (el) => { el.textContent = '正在加载…'; setTimeout(() => { if (Math.random() < 0.35 && !M.invFailedOnce) { M.invFailedOnce = true; el.textContent = '没加载出来 · 重试'; return; } M.inviteMore = true; M.rerender(); }, 800); };
+  M.act.invMore = (el) => { el.textContent = '正在加载…'; setTimeout(() => { if (Math.random() < 0.35 && !M.invFailedOnce) { M.invFailedOnce = true; el.textContent = '加载失败 · 重试'; return; } M.inviteMore = true; M.rerender(); }, 800); };
 })(window.Proto);

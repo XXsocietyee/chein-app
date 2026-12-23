@@ -173,7 +173,7 @@
       const busy = state === 'submitting';
       const can = !!(text.trim() || c.pics.length);
       return `<div class="channel-cmp-bar"><button class="l" ${CH.act('cmpCancel', !!editId)}>取消</button><b>${editId ? '编辑帖文' : '新建帖文'}</b><span style="min-width:60px;text-align:right">${editId ? '' : `<button class="glass-btn" data-sheet="drafts" aria-label="草稿箱">${I('draft', 20)}</button>`}</span></div>
-        ${state === 'failed' ? `<div class="banner err" style="margin-top:12px">${I('warn', 16)}发布失败：网络开小差了 <button class="link" style="margin-left:auto" ${CH.act('cmpPublish', editId)}>重试</button></div>` : ''}
+        ${state === 'failed' ? `<div class="banner err" style="margin-top:12px">${I('warn', 16)}发布失败，请检查网络 <button class="link" style="margin-left:auto" ${CH.act('cmpPublish', editId)}>重试</button></div>` : ''}
         <div class="channel-editor"><div class="channel-rail"><img src="${P.data.me.avatar}" alt=""><i></i></div><div class="channel-ecol"><b>${esc(P.data.me.name)}</b><textarea data-cmp-text maxlength="8000" placeholder="有什么新鲜好玩的分享吗？" aria-label="帖文内容">${esc(text)}</textarea>
         ${editId ? '<div class="tiny faint">只能修改正文</div>' : `<div class="channel-pics" data-cmp-pics>${picsHtml(c)}</div><div class="channel-chips" data-cmp-chips>${chipsHtml(c)}</div>
         <div class="channel-tools"><button ${CH.act('cmpAddPic')} aria-label="添加图片">${I('image', 23)}</button><button ${CH.act('cmpPlace')} aria-label="添加地点">${I('pin', 23)}</button><button data-sheet="activity" aria-label="选择活动">${I('flag', 23)}</button><button data-sheet="topic" aria-label="添加话题">${I('hash', 23)}</button><button data-sheet="club" aria-label="发到俱乐部">${I('people', 23)}</button></div>`}</div></div>

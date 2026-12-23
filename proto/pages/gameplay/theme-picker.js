@@ -21,7 +21,7 @@
       const ts = GP.themes();
       if (state === 'loading') return `<div class="pad gap12"><div class="sk" style="height:380px;border-radius:28px"></div>${'<div class="sk" style="height:56px;border-radius:16px"></div>'.repeat(4)}</div>`;
       if (state === 'empty') return ui.empty({ icon: 'route', title: '这座城还没有主题', detail: '换一座城市看看，或者自己发布一条路线', action: { label: '换个城市', on: { push: 'city-picker' } } });
-      if (state === 'error') return ui.error({ title: '主题没加载出来' });
+      if (state === 'error') return ui.error({ title: '加载失败' });
       const others = ts.map((t, i) => i === sel ? '' : `<div class="gameplay-strip" style="background-image:url(${t.cover})" data-gp="sel-theme" data-i="${i}" role="button"><b style="font-size:17px">${esc(t.name)}</b><span class="gameplay-sub" style="color:#fff">${esc(t.city)} · ${GP.famLabel(GP.famOf(t.look))}</span></div>`).join('');
       const games = [['xmas-intro', '圣诞寻树', '在城里走一个狄更斯的圣诞故事', 'xm-sh'], ['monopoly', '城市大富翁', '圈下真实的店，别人来打卡就付你租金', 'cover-9914301'], ['city-fog', '城市迷雾', '走过的街会亮起来，点亮一个个片区', 'map-9914601-dark'], ['orienteering', '城市定向', '检查点、计时、计分，和同场队伍比一比', 'map-9914601-light']];
       return `${state === 'offline' ? ui.offline() : ''}<div class="pad">${hero(ts[sel], sel)}${others}
@@ -54,7 +54,7 @@
     render: ({ state, params }) => {
       if (!draft || state === 'normal') { draft = Object.assign({}, GP.look); if (params && params.theme != null) { const t = GP.theme(+params.theme); draft.theme = +params.theme; draft.fam = GP.famOf(t.look); draft.pal = t.look.palette || GP.defaultPal(draft.fam); draft.font = t.look.font || 'hand'; } }
       const d = draft;
-      const okBanner = state === 'success' ? `<div class="banner" style="margin:0 16px 12px;background:rgba(48,209,88,.14);color:#5BE584">${I('check', 16)}已保存 · 下次进入这条线就用这套外观</div>` : state === 'error' ? `<div class="banner err" style="margin:0 16px 12px">${I('warn', 16)}没保存上，网络开小差了 <button class="link" style="margin-left:auto" data-state="submitting">重试</button></div>` : '';
+      const okBanner = state === 'success' ? `<div class="banner" style="margin:0 16px 12px;background:rgba(48,209,88,.14);color:#5BE584">${I('check', 16)}已保存 · 下次进入这条线就用这套外观</div>` : state === 'error' ? `<div class="banner err" style="margin:0 16px 12px">${I('warn', 16)}保存失败，请检查网络 <button class="link" style="margin-left:auto" data-state="submitting">重试</button></div>` : '';
       return `${okBanner}<div class="pad"><div class="gameplay-preview" id="gameplay-ed-prev">${preview(d)}</div></div>
         <div class="group-title">外观</div><div class="pad">${ui.seg(GP.LOOKS.map((l) => l[1]), GP.LOOKS.findIndex((l) => l[0] === d.fam)).replace('role="tablist"', 'role="tablist" data-ed="fam"')}</div>
         <div class="group-title" id="gameplay-ed-palh">${GP.PAL_HEAD[d.fam]}</div><div class="pad row" style="gap:14px;flex-wrap:wrap" id="gameplay-ed-pals">${palRow(d)}</div><div class="group-foot">圣诞配色只给「星尘」外观，用于圣诞寻树主题。</div>

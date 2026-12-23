@@ -262,9 +262,9 @@
         check = '<div class="small">通过发布检查后对报名可见。</div><div class="small" style="margin-top:6px">发布检查未通过，需先处理：</div><div class="banner err" style="margin-top:8px">缺少任务</div>';
         scheduleDisabled = true;
       } else if (state === 'unknown') {
-        check = '<div class="small">发布检查结果没读到，下拉刷新后再试。</div>';
+        check = '<div class="small">发布检查结果加载失败，请下拉刷新后再试。</div>';
         scheduleDisabled = true;
-        scheduleHint = '活动状态没读到，刷新后再操作';
+        scheduleHint = '活动状态加载失败，请刷新后再操作';
       } else if (paused || state === 'success') {
         scheduleHint = '活动已发布，只有草稿需要发布';
         scheduleDisabled = true;
@@ -304,7 +304,7 @@
         if (action === 'retry-cmd') { P.toast('已按原输入重试'); return; }
         if (action === 'cancel-cmd') { P.toast('已终止尚未执行的请求'); return; }
         if (action === 'schedule' && (ctx.state === 'blocked' || ctx.state === 'unknown')) {
-          P.toast(ctx.state === 'blocked' ? '发布检查未通过，先处理阻塞项' : '发布检查没读到，请先刷新');
+          P.toast(ctx.state === 'blocked' ? '发布检查未通过，先处理阻塞项' : '发布检查加载失败，请先刷新');
           return;
         }
         if (action === 'pause') {

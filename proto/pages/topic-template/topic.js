@@ -1130,7 +1130,7 @@
     },
     render: ({ state, params }) => {
       if (state === 'loading') return `<div class="pad gap12">${'<div class="sk" style="height:92px;border-radius:16px"></div>'.repeat(4)}</div>`;
-      if (state === 'error') return ui.error({ title: '报名信息加载失败', detail: '网络开小差了，请稍后重试' });
+      if (state === 'error') return ui.error({ title: '报名信息加载失败', detail: '网络异常，请稍后重试' });
       if (state === 'signed-out') return ui.signedOut({ title: '登录后填写报名', detail: '登录商家账号后即可报名承接章节' });
       if (state === 'missing-param') return ui.empty({ icon: 'info', title: '链接已失效', detail: '缺少承接章节参数', action: { label: '返回', on: { back: '' } } });
       if (state === 'not-merchant') return `<div class="state-box"><span class="ico">${I('store', 26)}</span><b>当前身份不能提交商家报名</b><p>成为城瘾商家后，才能承接主题章节、接待玩家到店</p><button class="btn primary" data-push="merchant-intro">了解成为商家</button></div>`;

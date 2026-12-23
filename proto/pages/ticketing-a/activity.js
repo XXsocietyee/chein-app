@@ -56,7 +56,7 @@
     render: ({ state, params }) => {
       const a = A.act(params.id);
       if (state === 'loading') return ui.skeleton('detail');
-      if (state === 'error') return ui.error({ title: '活动详情无法打开', detail: '网络开小差了，请稍后重试', label: '重新读取' });
+      if (state === 'error') return ui.error({ title: '活动详情无法打开', detail: '网络异常，请稍后重试', label: '重新读取' });
       if (state === 'empty') return ui.empty({ icon: 'calendar', title: '活动不存在', action: { label: '返回活动列表', on: { push: 'activity-list' } } });
       if (state === 'missing-param') return ui.empty({ icon: 'warn', title: '链接缺少活动信息', detail: '这条链接不完整，换个入口再试', action: { label: '返回', on: { back: '' } } });
       if (state === 'gate') return ui.empty({ icon: 'lock', title: '来自俱乐部的活动，加入后查看', detail: '这是外滩夜行俱乐部的成员活动', action: { label: '去加入俱乐部', on: { push: 'club-detail', params: { id: 'c1' } } } });
