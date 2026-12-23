@@ -2,6 +2,9 @@ import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 #if canImport(CoreImage)
 import CoreImage
 import CoreImage.CIFilterBuiltins
@@ -29,6 +32,7 @@ struct L10PickupTeam: Identifiable, Equatable {
     var verified: Bool?
     var applied = false
     var canApply = true
+    var needsTicket = false
     var distance: String?
 
     var full: Bool { have >= size }
@@ -69,6 +73,7 @@ struct PickupTeamsView: View {
 
     @EnvironmentObject private var session: L10Session
     @Environment(\.l10Router) private var router
+    @Environment(\.openURL) private var openURL
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinPushedPage) private var pushed
 
@@ -161,6 +166,7 @@ struct PickupTeamsView: View {
             verified: nil,
             applied: row.applied,
             canApply: row.canApply,
+            needsTicket: row.needsTicket,
             distance: L10LiveCopy.distance(row.distanceMeters, lang: lang)
         )
     }
@@ -186,8 +192,18 @@ struct PickupTeamsView: View {
                         stateBox(symbol: "exclamationmark.triangle", CheinCopy(zh: "加载失败", en: "Couldn't load"), nil,
                               action: CheinCopy(zh: "重试", en: "Retry")) { Task { await load() } }
                     case "no-area":
-                        stateBox(symbol: "location", CheinCopy(zh: "先开始漫游", en: "Start a roam first"), nil,
-                              action: CheinCopy(zh: "去漫游", en: "Go roam")) { router.to("roam") }
+                        // zzz-pickup-teams.js:119 — 无法获取位置: 打开定位 (the system settings) and 输入加入码.
+                        stateBox(symbol: "location", CheinCopy(zh: "无法获取位置", en: "Location unavailable"), nil,
+                              action: CheinCopy(zh: "打开定位", en: "Turn on location")) { openSettings() }
+                        Button { sheet = .code } label: {
+                            Text(CheinCopy(zh: "输入加入码", en: "Enter join code").text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink)
+                                .frame(minHeight: CheinHit.minimum)
+                                .padding(.horizontal, CheinSpace.side)
+                        }
+                        .buttonStyle(L10Press())
+                        .frame(maxWidth: .infinity)
                     default:
                         if sample { game }
                         // 去报名 needs the session's topic id; the live nearby read carries none, so live has no button
@@ -223,7 +239,7 @@ struct PickupTeamsView: View {
         if sample { return current == "empty" ? [] : L10TablesSample.teams(lang, allFull: current == "all-full") }
         return liveTeams.map { team in
             L10TablesTeam(id: team.id, title: team.name.text(lang), leader: team.lead.text(lang), taken: team.have, size: team.size,
-                          distance: team.distance, applied: team.applied, canApply: team.canApply)
+                          distance: team.distance, applied: team.applied, canApply: team.canApply, needsTicket: team.needsTicket)
         }
     }
 
@@ -240,6 +256,12 @@ struct PickupTeamsView: View {
         if sample { return "1:46 · 3.2 km" }
         #endif
         return nil
+    }
+
+    private func openSettings() {
+        #if canImport(UIKit)
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        #endif
     }
 
     /// Samples only: the review host's 去报名 (live has no topic id to open).
@@ -316,6 +338,7 @@ struct PickupTeamsView: View {
         case .code:
             L10PickupCodeSheet(live: live, onClose: { sheet = nil }, onJoined: { joinedID in
                 sheet = nil
+                session.feel(.success)
                 if let joinedID {
                     router.to("team-detail", state: "member", params: ["teamId": String(joinedID)])
                 } else {

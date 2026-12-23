@@ -171,7 +171,9 @@ public struct L10TeamsRoot: View {
                 // 加入码 is a sheet over 我的队伍 too (zz-invite-1219d.js), not a page of its own.
                 MyTeamsView(state: "loading", live: liveData, joinCode: true)
             } else if destination == "team-create", let liveData {
-                TeamCreateLiveView(live: liveData)
+                // 找队友 创建队伍 hands over the size and visibility the player chose.
+                TeamCreateLiveView(live: liveData, size: params["size"].flatMap { Int($0) },
+                                   inviteOnly: params["inviteOnly"].map { (value: String) -> Bool in value == "1" })
             } else {
                 MyTeamsView(state: state.hasPrefix("nearby") ? "nearby-loading" : "loading", live: liveData, inviteCode: params["code"])
             }

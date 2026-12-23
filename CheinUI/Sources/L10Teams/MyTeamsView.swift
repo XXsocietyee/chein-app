@@ -711,9 +711,9 @@ struct MyTeamsView: View {
         case "session-empty":
             stateLine(CheinCopy(zh: "本场暂无招募中的队伍", en: "No teams recruiting for this session"))
         case "nearby-loading":
+            // `.mt-state`: one line, no skeleton under it.
             L10Foot(copy: CheinCopy(zh: "正在找附近的队伍…", en: "Finding nearby teams…"), align: .center)
                 .padding(.top, CheinSpace.sectionTop)
-            L10Skeleton()
         case "nearby-error":
             Button {
                 if nearbyFailed || live != nil {
@@ -724,21 +724,18 @@ struct MyTeamsView: View {
                     dialog = .location
                 }
             } label: {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
-                    Image(systemName: nearbyFailed ? "exclamationmark.triangle" : "mappin")
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinColor.destructive)
-                    L10Text(
-                        copy: nearbyFailed
-                            ? CheinCopy(zh: "附近队伍获取失败 · 轻点重试", en: "Couldn't get nearby teams · Tap to retry")
-                            : CheinCopy(zh: "需要定位才能看附近的队伍 · 轻点重试", en: "Location needed to see nearby teams · Tap to retry"),
-                        style: .footnote,
-                        color: CheinColor.destructive
-                    )
-                }
+                // `.mt-err` (team.js:297): one red-tinted bar, the line centred, no icon — the same bar as 队伍获取失败.
+                L10Text(
+                    copy: nearbyFailed
+                        ? CheinCopy(zh: "附近队伍获取失败 · 轻点重试", en: "Couldn't get nearby teams · Tap to retry")
+                        : CheinCopy(zh: "需要定位才能看附近的队伍 · 轻点重试", en: "Location needed to see nearby teams · Tap to retry"),
+                    style: .footnote,
+                    color: CheinColor.destructive,
+                    alignment: .center
+                )
                 .padding(CheinRadius.s)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .center)
+                .background(CheinColor.destructive.opacity(0.16), in: CheinRadius.continuous(CheinRadius.s))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
             }

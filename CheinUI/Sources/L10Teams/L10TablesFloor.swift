@@ -195,11 +195,11 @@ struct L10TablesFloor: View {
                                    center: .title(team.title), lit: state == .joined, myPicture: sample ? L10Faces.me : nil)
                 if team.full {
                     Text(L10TablesWords.full.text(lang))
-                        .font(.chein(.footnote))
+                        .font(.chein(.subhead))
                         .foregroundStyle(Color.white.opacity(0.64))
                 } else if let distance = team.distance {
                     Text(verbatim: distance)
-                        .font(.chein(.footnote))
+                        .font(.chein(.subhead))
                         .monospacedDigit()
                         .foregroundStyle(Color.white.opacity(0.64))
                 }
@@ -757,6 +757,13 @@ private struct L10TablesFocus: View {
                 Text((unconfirmed ? L10TablesWords.unconfirmed : (failedText ?? L10TablesWords.failed)).text(lang))
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(Color.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.bottom, 10)
+            } else if mine == .none, let refusal = team.refusal {
+                // A greyed 加入 always says why.
+                Text(refusal.text(lang))
+                    .font(.chein(.subhead, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.8))
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 10)
             }

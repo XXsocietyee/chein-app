@@ -21,9 +21,11 @@ struct L10TablesTeam: Identifiable, Equatable {
     var applied = false
     /// The server lets me ask now. A full table never can.
     var canApply = true
+    /// Why I can't ask: I hold no ticket for the session (else I already have a relationship with the team).
+    var needsTicket = false
 
     init(id: Int, title: String, leader: String, taken: Int, size: Int, distance: String? = nil,
-         applied: Bool = false, canApply: Bool = true) {
+         applied: Bool = false, canApply: Bool = true, needsTicket: Bool = false) {
         self.id = id
         self.title = title
         self.leader = leader
@@ -32,9 +34,18 @@ struct L10TablesTeam: Identifiable, Equatable {
         self.distance = distance
         self.applied = applied
         self.canApply = canApply
+        self.needsTicket = needsTicket
     }
 
     var full: Bool { taken >= size }
+
+    /// The line over a greyed 加入: why it can't be asked (nil when it can, or the table is full).
+    var refusal: CheinCopy? {
+        guard !full, !canApply else { return nil }
+        return needsTicket
+            ? CheinCopy(zh: "持本场票才能加入", en: "A ticket for this session is needed to join")
+            : CheinCopy(zh: "无法申请这支队伍", en: "You can't apply to this team")
+    }
     var missing: Int { max(0, size - taken) }
     /// A full table cannot be opened or asked.
     var askable: Bool { !full && canApply }

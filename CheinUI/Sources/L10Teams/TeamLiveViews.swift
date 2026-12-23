@@ -18,11 +18,20 @@ struct TeamCreateLiveView: View {
     }
 
     let live: L10TeamsData
+    /// What the player already chose on 找队友 (创建队伍 sheet): kept when the server offers it.
+    private let chosenInviteOnly: Bool
     @State private var phase: Phase = .loading
     @State private var registrations: [L10TeamRegistrationData] = []
     @State private var picked: L10TeamRegistrationData?
-    @State private var size = 2
-    @State private var inviteOnly = false
+    @State private var size: Int
+    @State private var inviteOnly: Bool
+
+    init(live: L10TeamsData, size: Int? = nil, inviteOnly: Bool? = nil) {
+        self.live = live
+        chosenInviteOnly = inviteOnly ?? false
+        _size = State(initialValue: size ?? 2)
+        _inviteOnly = State(initialValue: inviteOnly ?? false)
+    }
     @State private var message: String?
     @State private var picking = false
     @State private var showsHelp = false
@@ -215,7 +224,7 @@ struct TeamCreateLiveView: View {
     private func pick(_ row: L10TeamRegistrationData) async {
         guard !isSubmitting else { return }
         picked = row
-        inviteOnly = row.started
+        inviteOnly = row.started || chosenInviteOnly
         message = nil
         switch await live.teamCreation(row) {
         case .ready(let sizes):
