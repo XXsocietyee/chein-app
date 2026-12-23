@@ -26,7 +26,7 @@ import XCTest
 @MainActor final class PhotoConsentPromptTests: XCTestCase {
     private func make() -> (PhotoConsentPrompt, PhotoModelConsentGate, PromptRecorder, PromptClock) {
         let clock = PromptClock(), recorder = PromptRecorder()
-        let gate = PhotoModelConsentGate(market: { .china }, recorder: { recorder })
+        let gate = PhotoModelConsentGate(market: { .china }, recorder: { recorder }, modelCheckEnabled: true)
         let prompt = PhotoConsentPrompt(now: { clock.time }, sleep: { await clock.sleep($0) })
         return (prompt, gate, recorder, clock)
     }

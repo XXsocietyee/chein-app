@@ -40,21 +40,52 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
 
 @MainActor final class PhotoCheckAgreementTests: XCTestCase {
     private func makeGate(_ market: RegionalMarket?, _ recorder: FakePhotoConsent) -> PhotoModelConsentGate {
-        PhotoModelConsentGate(market: { market }, recorder: { recorder })
+        PhotoModelConsentGate(market: { market }, recorder: { recorder }, modelCheckEnabled: true)
     }
     private func ticket(_ start: PhotoModelConsentGate.Start, file: StaticString = #filePath, line: UInt = #line) throws -> PhotoModelConsentGate.Ticket {
         guard case .ask(let open) = start else { XCTFail("expected a question, got \(start)", file: file, line: line); throw ComplianceFailure.unavailable }
         return open
     }
 
-    // MARK: the one market rule
+    // MARK: the real rule in 1.0: the photo check is off in every market
+
+    func testTheRealRuleIsOffInEveryMarket() {
+        XCTAssertFalse(PhotoCheckPolicy.modelCheckEnabled)
+        for market in [RegionalMarket.china, .unitedStates, nil] {
+            XCTAssertFalse(PhotoCheckPolicy.allowsModelCheck(market: market))
+            XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: market))
+            XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: market, agreementRequired: true))
+        }
+    }
+
+    func testWithTheRealRuleNoMarketAsksReadsUploadsOrSubmitsForChecking() async {
+        for market in [RegionalMarket.china, .unitedStates, nil] {
+            let recorder = FakePhotoConsent(); let log = EventLog()
+            let gate = PhotoModelConsentGate(market: { market }, recorder: { recorder })   // the real rule
+            XCTAssertFalse(gate.allowsModelCheck, "the page shows only going on without a photo")
+            let start = await gate.begin(agreementRequired: true)
+            XCTAssertEqual(start, .noModelCheck)
+            await tapSubmitThisPhoto(gate, ending: .answer(.agree), log: log)
+            XCTAssertEqual(log.items, [], "no question, no upload, no submission for checking")
+            XCTAssertEqual(recorder.log, [], "the latest agreement is not even read")
+        }
+        // What the player can send instead, after their own tap: SUBMIT_PHOTO_RECORD {textConfirmed: true}.
+        let segment: PlayWireValue = .object(["title": .string("Synthetic photo"), "mode": .string("PHOTO")])
+        XCTAssertEqual(PlayKitInputContract.recordBody(.textConfirmed), ["textConfirmed": .bool(true)])
+        XCTAssertNoThrow(try PlayKitInputContract.validate(kind: "photoCheck", action: PlayKitInputContract.recordAction,
+            payload: PlayKitInputContract.recordBody(.textConfirmed), segment: segment))
+    }
+
+    // MARK: the one market rule (switch on, tests only)
 
     func testOnlyChinaHasTheModelCheck() {
-        XCTAssertTrue(PhotoCheckPolicy.allowsModelCheck(market: .china))
-        XCTAssertFalse(PhotoCheckPolicy.allowsModelCheck(market: .unitedStates))
-        XCTAssertFalse(PhotoCheckPolicy.allowsModelCheck(market: nil))
+        // With the switch on (tests only), only China.
+        XCTAssertTrue(PhotoCheckPolicy.allowsModelCheck(market: .china, enabled: true))
+        XCTAssertFalse(PhotoCheckPolicy.allowsModelCheck(market: .unitedStates, enabled: true))
+        XCTAssertFalse(PhotoCheckPolicy.allowsModelCheck(market: nil, enabled: true))
         for market in [RegionalMarket.china, .unitedStates, nil] {
-            XCTAssertEqual(PhotoCheckPolicy.asksForModelAgreement(market: market), PhotoCheckPolicy.allowsModelCheck(market: market))
+            XCTAssertEqual(PhotoCheckPolicy.asksForModelAgreement(market: market, enabled: true),
+                           PhotoCheckPolicy.allowsModelCheck(market: market, enabled: true))
         }
     }
 
@@ -224,11 +255,11 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
     // MARK: the server field `photoCheck.agreementRequired` (chengyin #532) and the player's market
 
     func testAgreementRequiredFieldInTheOneRule() {
-        XCTAssertTrue(PhotoCheckPolicy.asksForModelAgreement(market: .china, agreementRequired: nil), "missing: ask")
-        XCTAssertTrue(PhotoCheckPolicy.asksForModelAgreement(market: .china, agreementRequired: true))
-        XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: .china, agreementRequired: false))
-        XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: .unitedStates, agreementRequired: true), "never switches the check on for the US")
-        XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: nil, agreementRequired: true))
+        XCTAssertTrue(PhotoCheckPolicy.asksForModelAgreement(market: .china, agreementRequired: nil, enabled: true), "missing: ask")
+        XCTAssertTrue(PhotoCheckPolicy.asksForModelAgreement(market: .china, agreementRequired: true, enabled: true))
+        XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: .china, agreementRequired: false, enabled: true))
+        XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: .unitedStates, agreementRequired: true, enabled: true), "never switches the check on for the US")
+        XCTAssertFalse(PhotoCheckPolicy.asksForModelAgreement(market: nil, agreementRequired: true, enabled: true))
         XCTAssertNil(PhotoCheckPolicy.agreementRequired(segment: .object(["requirement": .string("x"), "maxTries": .int(3)])))
         XCTAssertEqual(PhotoCheckPolicy.agreementRequired(segment: .object(["agreementRequired": .bool(false)])), false)
     }
@@ -271,7 +302,7 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
         for player in [RegionalMarket.unitedStates, nil] {
             let fake = PhotoConsentHTTPFake([])
             let (recorder, _) = try compliance(fake, session: deployment)
-            let gate = PhotoModelConsentGate(market: { player }, recorder: { recorder })
+            let gate = PhotoModelConsentGate(market: { player }, recorder: { recorder }, modelCheckEnabled: true)
             let start = await gate.begin()
             XCTAssertEqual(start, .noModelCheck)
             XCTAssertFalse(gate.allowsModelCheck, "the checked stop offers only going on without a photo")
@@ -283,7 +314,7 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
         let deployment = ComplianceSession(accountID: 7, epoch: 1, market: "CN", namespace: "test")
         let fake = PhotoConsentHTTPFake([#"{"code":200}"#])
         let (recorder, _) = try compliance(fake, session: deployment)
-        let start = await PhotoModelConsentGate(market: { .china }, recorder: { recorder }).begin()
+        let start = await PhotoModelConsentGate(market: { .china }, recorder: { recorder }, modelCheckEnabled: true).begin()
         _ = try ticket(start)
         XCTAssertEqual(fake.requests.map { $0.url?.path }, ["/api/compliance/consents/latest"])
     }
@@ -291,7 +322,7 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
     func testThePlayerMarketIsReadAtEachTap() async throws {
         var player: RegionalMarket? = .china
         let recorder = FakePhotoConsent()
-        let gate = PhotoModelConsentGate(market: { player }, recorder: { recorder })
+        let gate = PhotoModelConsentGate(market: { player }, recorder: { recorder }, modelCheckEnabled: true)
         let first = await gate.begin(); _ = try ticket(first)
         player = .unitedStates
         let second = await gate.begin()
