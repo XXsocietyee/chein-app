@@ -2113,8 +2113,8 @@ struct ClubDetailPage: View {
                 .font(.chein(.subhead, weight: .semibold))
             L08Text(
                 copy: CheinCopy(
-                    zh: "网络未连接，显示的是上次缓存的数据；扫码核销和开一场需要联网",
-                    en: "No connection; showing cached data. Scanning and hosting a round need a connection"
+                    zh: "加载失败",
+                    en: "Couldn't load"
                 ),
                 style: .footnote,
                 color: CheinColor.destructive

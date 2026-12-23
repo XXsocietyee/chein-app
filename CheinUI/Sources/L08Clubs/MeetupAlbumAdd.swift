@@ -174,7 +174,7 @@ struct MeetupAlbumAdd: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 let failed = queue.failedIDs.count
-                Text(failed > 0 ? CheinCopy(zh: "有 \(failed) 张\n没传上", en: "\(failed) didn't\nupload").text(lang)
+                Text(failed > 0 ? CheinCopy(zh: "上传失败\n\(failed) 张", en: "Upload failed\n\(failed)").text(lang)
                                 : CheinCopy(zh: "正在加\n\(queue.items.count) 张", en: "Adding\n\(queue.items.count)").text(lang))
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
@@ -256,7 +256,7 @@ struct MeetupAlbumAdd: View {
         case .waiting: CheinCopy(zh: "等待中", en: "Waiting")
         case .sending(let p): CheinCopy(zh: "上传中 \(Int((p * 100).rounded()))%", en: "Uploading \(Int((p * 100).rounded()))%")
         case .done: CheinCopy(zh: "已加好", en: "Added")
-        case .failed: CheinCopy(zh: "没传上", en: "Didn't upload")
+        case .failed: CheinCopy(zh: "上传失败", en: "Upload failed")
         case .tooLarge: CheinCopy(zh: "太大了，传不了", en: "Too large to upload")
         }
     }
