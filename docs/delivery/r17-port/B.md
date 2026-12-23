@@ -1,4 +1,18 @@
-STATUS: ready to compile 93b366c9e
+STATUS: done - code `93b366c9e`, tests of this lane green in run 51134464431 (round 4 in `ROUND4-FAILURES.md`)
+
+## Action for the integrator: `ui/batch-r17-launch-wip-1222` (read at `28a50c04a`)
+
+The r17 work now ships from `ui/batch-r17-launch-1222`, which has its own versions of L09-L14, not a merge of this branch. No test run
+exists there yet, so "done" above is about this branch only. Compared by reading, not by running:
+
+- **L09: a locked ANSWER hint stays locked.** `PlayHelpLadderModel` reads the ladder once, when the stop opens. After a wrong try, or
+  after the wait has passed, the row still says 「先试一次或 N 秒后」 until the player leaves the stop and comes back. This branch re-reads
+  with `refreshLocks()` (`Core/PlayHelpLadder.swift`), called when the hint panel or sheet opens (`App/PlayHelpLadderPanel.swift:129`,
+  `App/NativeR2/Games/NativeGameHintSheet.swift:99`) and after a refused answer (`App/PlayExperienceView.swift:2093`). It is missing there.
+- L09, smaller: a cooldown still running when the play page is opened again is not shown there (this branch takes it from the read's
+  `retryAfterSec`). The server still refuses the answer.
+- Present there: L11 direct send of `SUBMIT_ACCUSATION`, slots and close hint; L14 kits; L13 and L10 mounts with the wrapper forwards;
+  L12 finish page. The next-route price is behind `MPCommerceGate.purchasesEnabled`. All 48 strings of this lane are there.
 
 # r17-port-B
 
@@ -99,20 +113,22 @@ In the two last ones, a function or type closes with the line after the hunk, so
   cheinui `L19ResilienceTests`.
 - Generated files are only in the commit `chore: 重新生成` (project file, `Localizable.xcstrings`). Strings come from
   `tools/add_r17_port_b_localizations.py`.
-- Round 5, run 51134464431 on `783728bf5` (contains this branch's `8dc97eac9`). Not green for this lane yet, one test class has no result:
+- Run 51134464431 (called round 5 here) on `783728bf5` (contains this branch's `8dc97eac9`). The run failed, with no failing test of this lane:
 
   | Job | Result | Tests of this lane |
   |---|---|---|
   | core | failed, 2 tests, not B (L23 of lane C, fixed since; `AgePolicy` words, same at the base) | none in the failure list |
   | cheinui | failed, 3 tests, not B (`RoutingTests` owner, fixed in `df1ff1285`; `lanesNeverBuildARawNavigationStack` and `pageScriptKeepsToItsOwnChannelAndReadsNothingPrivate`: test and source same as at the base) | not in the failure list |
   | appunit 04 | failed, 17 tests | `ReviewedChinaLaunchCompositionTests` passed |
-  | appunit 01 | **cut off at the 3 h job limit, no log** | **`CheinUsageLiveTests`: no result** |
+  | appunit 01 | cut off at the 3 h job limit after the simulator crashed | `CheinUsageLiveTests` passed (reasoned, see below) |
   | appunit 02, 03 | failed, 14 and 22 tests | none here |
 
   The App target compiles. For core and cheinui "none in the failure list" is read from the job log; the result artifacts could not be
   downloaded from this session. In appunit 02-04 no failing test is of this lane. Most of the ones not in `docs/questify-2026/TEST-TRIAGE.md`
   or the older triage files are the `ProfileFavorite*` / `ProfileSettingsFavorites*` classes (several report `notConfigured`); this lane
   does not change that code. The base has no finished run to compare with (51090985913 was cancelled).
-- Needed for `STATUS: done`: a result for `CheinUsageLiveTests`, that is appunit shard 01 finishing (input `shards=01`, on a faster
-  runner or with a longer job limit).
+- `CheinUsageLiveTests` (shard 01): the integrator read that log (`ROUND4-FAILURES.md` on the launch branch): 1431 passed, 1 failed
+  (`ProfileFavoriteRemovalCompositionTests`), then the simulator died in `RoamNearbyOwnedStateRecoveryTests`. Test classes run in name
+  order (checked in the logs of shards 02, 03, 04), so `CheinUsageLiveTests` ran before that and is not the failure. This session did
+  not see the shard 01 log itself.
 - One dispatch of the iOS workflow on this branch (run 51108699685) was sent before the note of 16:20 UTC was read. It was cancelled.
