@@ -37,6 +37,8 @@ public struct QZKeepsake: View {
     static func top(question: QZQuestion, context: QZContext) -> Double? {
         switch question.body.kind {
         case .order: QZOrderView.keepsakeTop(question: question, context: context)
+        case .match: QZMatchView.keepsakeTop(question: question, context: context)
+        case .spell: QZSpellView.keepsakeTop(question: question, context: context)
         default: nil
         }
     }
@@ -59,10 +61,18 @@ public struct QZKeepsake: View {
     }
 }
 
-/// 各题自己的宠物台词和站位。各题的 `petCue`、`petSpot` 合进来以后，由组长在这里换上；换之前用外壳按 pet.js 抄的那份。
+/// 各题自己的宠物台词和站位。还没合进来的题用外壳按 pet.js 抄的那份。
 enum QZQuestionPet {
     static func cue(_ question: QZQuestion) -> QZPetCue { QZShellPet.cue(question.body.kind) }
-    static func wrongSpot(_ question: QZQuestion, _ context: QZContext) -> QZPetSpot {
-        QZShellPet.wrongSpot(question.body.kind, context.look.choiceStyle)
+    /// `isTight` 是底下没地方：只探头，不说话。
+    static func wrongSpot(_ question: QZQuestion, _ context: QZContext, height: Double) -> (spot: QZPetSpot, isTight: Bool) {
+        switch question.body.kind {
+        case .order:
+            let o = QZOrderView.petSpot(question: question, context: context, screen: height)
+            return (QZPetSpot(right: o.right, bottom: o.bottom), o.isTight)
+        case .match: return (QZMatchView.petSpot(question, context, height: height), false)
+        case .spell: return (QZSpellView.petSpot(question, context, height: height), false)
+        default: return (QZShellPet.wrongSpot(question.body.kind, context.look.choiceStyle), false)
+        }
     }
 }

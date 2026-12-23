@@ -39,7 +39,10 @@ public struct QZShell: Equatable, Sendable {
     }
 
     public struct Message: Equatable, Sendable {
-        public var text: String, isWrong: Bool, showAt: Double
+        /// 这句是什么：答错的回应、判对一步的回应、提示、剧情选择接下来的话（没有对错）。写成字的颜色照它取。
+        public enum Tone: Equatable, Sendable { case wrong, right, hint, plain }
+        public var text: String, tone: Tone, showAt: Double
+        public var isWrong: Bool { tone == .wrong }
     }
 
     public enum Effect: Equatable, Sendable {
@@ -249,11 +252,11 @@ public struct QZShell: Equatable, Sendable {
         switch verdict.outcome {
         case .wrong:
             cooldownTotal = max(0, verdict.cooldown)
-            message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, isWrong: true, showAt: now + QZShellTime.wrongReplyDelay)
+            message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .wrong, showAt: now + QZShellTime.wrongReplyDelay)
             effects += [.missed(misses: session.misses), .petWrong(misses: session.misses), .announce("不对。" + verdict.reply)]
         case .step:
             answer = session.question.confirmed
-            message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, isWrong: false, showAt: now)
+            message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .right, showAt: now)
             effects.append(.announce("这一步对了。" + verdict.reply))
         case .right, .ended, .next:
             if session.phase.isOver {
@@ -263,7 +266,7 @@ public struct QZShell: Equatable, Sendable {
                 // 找回来的那一份：题的画面里没有东西可演，直接看回应。
                 effects += sendFinal() + (restored ? settle() : [.watchSettle])
             } else {
-                message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, isWrong: false, showAt: now)
+                message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .plain, showAt: now)
             }
         }
         return effects
@@ -286,7 +289,7 @@ public struct QZShell: Equatable, Sendable {
         askingHint = false
         guard stage == .live, let text, !text.isEmpty else { return [] }
         hints += 1
-        message = Message(text: text, isWrong: false, showAt: now)
+        message = Message(text: text, tone: .hint, showAt: now)
         return [.announce(text)]
     }
 

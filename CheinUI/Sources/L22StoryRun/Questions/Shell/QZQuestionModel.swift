@@ -151,8 +151,10 @@ final class QZQuestionModel {
         let question = shell.question, cue = QZQuestionPet.cue(question)
         come(after: context.reduced ? 0 : cue.waitWrong) { me in
             guard case .wrong = me.shell.phase else { return nil }
-            let visit = QZShellPet.wrong(cue, spot: QZQuestionPet.wrongSpot(question, me.context), pet: me.context.pet, hearts: me.hearts,
-                                         misses: misses, canHint: me.shell.canHint, turn: me.turn)
+            let place = QZQuestionPet.wrongSpot(question, me.context, height: me.layout.height)
+            var visit = QZShellPet.wrong(cue, spot: place.spot, pet: me.context.pet, hearts: me.hearts, misses: misses, canHint: me.shell.canHint, turn: me.turn)
+            // 带提示的那句不能省，点它才有线索
+            if place.isTight, visit?.offersHint == false { visit?.line = "" }
             me.turn += 1
             return visit
         }

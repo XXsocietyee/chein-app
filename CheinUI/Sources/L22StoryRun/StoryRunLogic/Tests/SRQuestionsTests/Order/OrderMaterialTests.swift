@@ -55,6 +55,7 @@ final class OrderMaterialTests: XCTestCase {
         for c in try cases().inks {
             var skin = Skin.of(c.look, .standard)
             skin.ground = color(c.bg); skin.ink = color(c.ink); skin.accent = color(c.acc)
+            skin.isLight = skin.ground.r * 0.3 + skin.ground.g * 0.59 + skin.ground.b * 0.11 > 0.5
             let k = QZOrderInk(skin), name = "\(c.look) \(c.bg) \(c.acc)"
             same(k.sheet, c.sheet, name); same(k.text, c.text, name); same(k.wash, c.wash, name); same(k.wet, c.wet, name)
             same(k.fiber, c.fiber, name); same(k.tube, c.tube, name); same(k.rim, c.rim, name)
