@@ -282,10 +282,10 @@ private struct Studio2PlaceMapPage: View {
                        insets: Self.stateInsets)
             case .offline:
                 L18Cuv(icon: "wifi.slash", title: CheinCopy(zh: "网络未连接", en: "No connection"),
-                       detail: CheinCopy(zh: "拖动地图来放", en: "Drag the map instead"), insets: Self.stateInsets)
+                       detail: CheinCopy(zh: "可拖动地图选点", en: "Drag the map to choose"), insets: Self.stateInsets)
             case .failed:
                 L18Cuv(icon: "exclamationmark.triangle", title: CheinCopy(zh: "无法搜索", en: "Unable to search"),
-                       detail: CheinCopy(zh: "拖动地图来放", en: "Drag the map instead"), insets: Self.stateInsets)
+                       detail: CheinCopy(zh: "可拖动地图选点", en: "Drag the map to choose"), insets: Self.stateInsets)
             case .idle:
                 EmptyView()
             }
