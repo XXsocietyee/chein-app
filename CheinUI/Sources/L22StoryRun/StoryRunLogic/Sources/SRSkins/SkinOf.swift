@@ -48,11 +48,11 @@ extension Skin {
     /// 乌金笺、红格信笺、旧纸、牛皮纸、宣纸
     private static func sheet(_ palette: Palette) -> Sheet {
         switch palette {
-        case .standard: Sheet(fibre: RGBA(0x564a3a), fibreLight: RGBA(0x786c56), count: 240, length: 6...26, alpha: 0.05...0.10, gold: 70)
-        case .red: Sheet(fibre: RGBA(0xbeae90), fibreLight: RGBA(0xfffcf4), count: 700, length: 8...34, alpha: 0.07...0.14, isRuled: true)
-        case .yellow: Sheet(fibre: RGBA(0xaa8c60), fibreLight: RGBA(0xf4e8cc), count: 900, length: 4...18, alpha: 0.08...0.15, isFoxed: true)
-        case .blue: Sheet(fibre: RGBA(0x8c6840), fibreLight: RGBA(0xecd4b0), count: 3000, length: 2...10, alpha: 0.10...0.20, specks: 90)
-        case .white: Sheet(fibre: RGBA(0xb4aa96), fibreLight: RGBA(0xffffff), count: 800, length: 24...96, alpha: 0.06...0.12)
+        case .standard: Sheet(fibre: RGBA(0x564a3a), fibreLight: RGBA(0x786c56), count: 240, length: 6...26, alpha: 0.05...0.10, gold: 70, cloud: 0.035, grain: 3)
+        case .red: Sheet(fibre: RGBA(0xbeae90), fibreLight: RGBA(0xfffcf4), count: 700, length: 8...34, alpha: 0.07...0.14, isRuled: true, cloud: 0.025, grain: 1.6)
+        case .yellow: Sheet(fibre: RGBA(0xaa8c60), fibreLight: RGBA(0xf4e8cc), count: 900, length: 4...18, alpha: 0.08...0.15, isFoxed: true, cloud: 0.045, grain: 2)
+        case .blue: Sheet(fibre: RGBA(0x8c6840), fibreLight: RGBA(0xecd4b0), count: 3000, length: 2...10, alpha: 0.10...0.20, specks: 90, cloud: 0.03, grain: 2.5)
+        case .white: Sheet(fibre: RGBA(0xb4aa96), fibreLight: RGBA(0xffffff), count: 800, length: 24...96, alpha: 0.06...0.12, cloud: 0.055, grain: 1.2)
         }
     }
 }
