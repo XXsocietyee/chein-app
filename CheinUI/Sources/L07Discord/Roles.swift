@@ -311,9 +311,9 @@ struct DiscordRoleEditPage: View {
                     .padding(.vertical, 6)
                 }
                 // Prototype `.toggle[disabled]`: only the switches dim; the rows stay readable.
-                DiscordFoot(copy: locked
-                    ? CheinCopy(zh: "群主拥有全部权限，不能修改。", en: "The owner has all permissions, which can't be changed.")
-                    : CheinCopy(zh: "改动只影响这个俱乐部服务器。", en: "Changes only affect this club's server."))
+                if locked {
+                    DiscordFoot(copy: CheinCopy(zh: "群主拥有全部权限", en: "The owner has all permissions"))
+                }
                 if category == nil {
                     sectionTitle(CheinCopy(zh: "成员 · \(members.count)", en: "Members · \(members.count)"))
                     DiscordGroup {
