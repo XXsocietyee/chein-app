@@ -190,11 +190,12 @@ struct PickupTeamsView: View {
                               action: CheinCopy(zh: "去漫游", en: "Go roam")) { router.to("roam") }
                     default:
                         if sample { game }
+                        // 去报名 needs the session's topic id; the live nearby read carries none, so live has no button
+                        // (never topic-detail without its id). The review host keeps the sample link.
                         stateBox(symbol: "ticket", CheinCopy(zh: "先报名这一场", en: "Sign up for this session first"),
                               CheinCopy(zh: "持本场票才能找队友", en: "Hold a ticket for this session to find teammates"),
-                              action: CheinCopy(zh: "去报名", en: "Sign up")) {
-                            router.to("topic-detail", state: "club-session", params: ["via": "session"])
-                        }
+                              action: sample ? CheinCopy(zh: "去报名", en: "Sign up") : nil,
+                              run: signUpAction)
                     }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
@@ -239,6 +240,13 @@ struct PickupTeamsView: View {
         if sample { return "1:46 · 3.2 km" }
         #endif
         return nil
+    }
+
+    /// Samples only: the review host's 去报名 (live has no topic id to open).
+    private var signUpAction: (() -> Void)? {
+        guard sample else { return nil }
+        let router = router
+        return { router.to("topic-detail", state: "club-session", params: ["via": "session"]) }
     }
 
     private func stateBox(symbol: String, _ title: CheinCopy, _ detail: CheinCopy?, action: CheinCopy?, run: (() -> Void)?) -> some View {

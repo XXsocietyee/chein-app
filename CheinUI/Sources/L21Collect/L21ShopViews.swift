@@ -369,9 +369,9 @@ private struct L21ShopPage: View {
         }
     }
 
-    /// Never an empty title: the hint, 藏在<district> or 还藏着.
+    /// Never an empty title: the hint, 藏在<district> or 未发现.
     private var hiddenTitle: String {
-        flow.item?.hiddenTitle(english: lang == .en) ?? t("还藏着", "Still hidden")
+        flow.item?.hiddenTitle(english: lang == .en) ?? t("未发现", "Undiscovered")
     }
 
     private var endedLine: String? {

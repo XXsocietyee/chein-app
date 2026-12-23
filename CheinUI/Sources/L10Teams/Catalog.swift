@@ -64,6 +64,11 @@ extension L10Teams {
 
 /// The lane receives prototype parameters, never verified team or registration IDs.
 /// A hosted page must select a real record again, even for numeric-looking demo IDs.
+extension L10Teams {
+    /// The topic console pages: they take a `topicId` from another lane.
+    static let topicPages: Set<String> = ["club-topic-detail", "club-topic-story"]
+}
+
 enum L10Entry: Equatable {
     case preview, routed(String), missingTeam, missingTopic, missingStory
     /// Hosted with a registered `L10TeamsData`: the native page reads the account's own teams.
@@ -72,14 +77,15 @@ enum L10Entry: Equatable {
     case liveTeam(Int)
     /// Hosted live page pushed another lane's page: `CheinRoutedPage` asks the owning lane.
     case external
-    /// Hosted live 项目 console for a topic id another lane passed: the console has no live page, so the live theme page
-    /// opens instead (as L08 `projectRoute` does, QA-372). The theme page reads the topic itself.
+    /// Hosted live 项目 console or 剧情与玩法 for a topic id another lane passed. Neither has a live page (the app has no
+    /// reader for the console's or the story's own data), so the live theme page opens instead (as L08 `projectRoute`
+    /// does, QA-372): never 链接已失效 for a theme that exists. The theme page reads the topic itself.
     case liveTopic(Int)
 
     static func resolve(_ id: String, hosted: Bool, live: Bool = false, teamID: Int? = nil, topicID: Int? = nil,
                         registered: (String) -> Bool) -> Self {
         guard hosted else { return .preview }
-        if live, id == "club-topic-detail", let topicID, topicID > 0 { return .liveTopic(topicID) }
+        if live, L10Teams.topicPages.contains(id), let topicID, topicID > 0 { return .liveTopic(topicID) }
         // 找队友 has no old screen: the app always gets the native page (live, or its honest unavailable state).
         if id == "pickup-teams" { return .live("pickup-teams") }
         if live {
@@ -113,7 +119,7 @@ public struct L10TeamsRoot: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     private let pageID: String
     private let state: String
-    /// Only `topicId` of club-topic-detail crosses lanes (`CheinLane.screen`); every other root param is dropped.
+    /// Only `topicId` of club-topic-detail / club-topic-story crosses lanes (`CheinLane.screen`); every other root param is dropped.
     private let rootParams: [String: String]
     /// Pages pushed above the root. Each is a real `NavigationStack` page (`CheinLaneStack`): system push, system
     /// back and the interactive edge swipe, never a hand-driven offset.
@@ -123,7 +129,7 @@ public struct L10TeamsRoot: View {
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
         self.state = state
-        self.rootParams = pageID == "club-topic-detail" ? params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "topicId" } : [:]
+        self.rootParams = L10Teams.topicPages.contains(pageID) ? params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "topicId" } : [:]
     }
 
     public var body: some View {

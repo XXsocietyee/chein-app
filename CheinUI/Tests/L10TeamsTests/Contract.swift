@@ -48,7 +48,8 @@ enum L10TeamsContract {
     #expect(L10Entry.resolve("club-topic-detail", hosted: true, live: true, topicID: 0, registered: { _ in true }) == .missingTopic)
     #expect(L10Entry.resolve("club-topic-detail", hosted: true, live: true, registered: { _ in true }) == .missingTopic)
     #expect(L10Entry.resolve("club-topic-detail", hosted: true, live: false, topicID: 12, registered: { _ in true }) == .missingTopic)
-    #expect(L10Entry.resolve("club-topic-story", hosted: true, live: true, topicID: 12, registered: { _ in true }) == .missingStory)
+    #expect(L10Entry.resolve("club-topic-story", hosted: true, live: true, topicID: 12, registered: { _ in true }) == .liveTopic(12))
+    #expect(L10Entry.resolve("club-topic-story", hosted: true, live: true, registered: { _ in true }) == .missingStory)
     #expect(L10Entry.resolve("team-detail?teamId=31", hosted: true, registered: { _ in true }) == .missingTeam)
 }
 
