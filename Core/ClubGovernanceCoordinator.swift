@@ -63,6 +63,8 @@ public enum ClubGovernanceSettlement: Equatable {
     /// While 查看结果 sends a stored create again: its reserved key, which prepare / confirm may pass.
     private var resending: String?
     private let now: () -> Date
+    /// When a host application was last sent, by its reserved key. In memory only: after a restart the lock counts as old.
+    private var sentAt: [String: Date] = [:]
     public private(set) var state: ClubGovernanceWriteState = .idle
     /// Writes whose lock a definite answer releases. Default: never released. An operation opts in with one line here
     /// once its server makes a repeat harmless (a repeated `requestId` returns the same result or 409, or the body
@@ -287,11 +289,17 @@ public enum ClubGovernanceSettlement: Equatable {
                   let rows = snapshot.value.array ?? snapshot.value["data"].array else { return .unknown }
             outcome = rows.contains { $0["caseType"].string == "APPEAL" && $0["status"].string == "PENDING" } ? .applied : .current(changed: false)
         case .hostApply:
-            // The status read carries the account's current role: "club" once the application arrived. Any other
-            // role releases too: a repeat only overwrites the same profile.
-            guard let snapshot = try? await access.read(.hostStatus, scope: ClubGovernanceScope(), options: [:]),
-                  snapshot.value["accountID"].int == accountID, let role = snapshot.value["accountRole"].string, !role.isEmpty else { return .unknown }
-            outcome = role == "club" ? .applied : .current(changed: false)
+            // The status read carries the account's current role: "club" once the application arrived.
+            let snapshot = try? await access.read(.hostStatus, scope: ClubGovernanceScope(), options: [:])
+            if let snapshot, snapshot.value["accountID"].int == accountID, snapshot.value["accountRole"].string == "club" {
+                outcome = .applied
+            } else {
+                // Review: the same content written twice is the same profile. Released once the first send is more
+                // than 60 seconds old; after a restart the send time is gone and the lock counts as old.
+                let age: TimeInterval = sentAt[lock].map { now().timeIntervalSince($0) } ?? .infinity
+                guard age > Self.absentAfter else { return .unknown }
+                outcome = .current(changed: false)
+            }
         default:
             return .unknown
         }
@@ -460,6 +468,7 @@ public enum ClubGovernanceSettlement: Equatable {
         }
         // A refusal releases only when it answers the first send of this request.
         let firstSend = !resend && isFirstSend(lock)
+        if pending.command.operation == .hostApply { sentAt[lock] = now() }
         locked.insert(lock); review = nil; state = .submitting
         do {
             func check() throws {
