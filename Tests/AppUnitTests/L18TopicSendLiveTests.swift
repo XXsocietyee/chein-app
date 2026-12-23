@@ -770,3 +770,16 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: nil, page: second))
     #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: Data(), page: Data()))
 }
+
+@Test func aStopPhotoIsSentAsTheNodePicture() {
+    let with = L18TopicEditWire.node(L18TopicStop(name: "钟楼", address: "一号路", about: "", minutes: 30, photoURL: "https://media.example/stop.jpg"))
+    #expect(with.imgUrl == "https://media.example/stop.jpg")
+    let without = L18TopicEditWire.node(L18TopicStop(name: "钟楼", address: "一号路", about: "", minutes: 30))
+    #expect(without.imgUrl.isEmpty)
+}
+
+@MainActor @Test func aNewStopPhotoReachesTheStoredStopAndTheOthersKeepTheirs() {
+    let merged = topicSendMerged { $0.chapters[0].stops[1].photoURL = "https://media.example/new.jpg" }
+    #expect(merged.chapters[0].nodes.map { $0.imgUrl } == ["", "https://media.example/new.jpg", ""])
+    #expect(merged.chapters[0].nodes.map { $0.localMetadata["id"] } == [.number(1000), .number(1001), .number(1002)])
+}

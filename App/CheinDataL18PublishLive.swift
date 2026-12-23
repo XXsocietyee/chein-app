@@ -949,6 +949,8 @@ enum L18TopicEditWire {
         node.latitude = stop.latitudeText
         node.longitude = stop.longitudeText
         if let id = stop.templateID, id > 0 { node.templateID = id }
+        // One picture per stop: the uploaded or stored photo.
+        if let url = stop.photoURL, !url.isEmpty { node.imgUrl = url }
         return node
     }
 

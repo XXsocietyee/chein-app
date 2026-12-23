@@ -454,3 +454,16 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(L18TopicSend.routeKey(account: "a1", topicID: nil) == "a1:0")
     #expect(L18TopicSend.routeKey(account: nil, topicID: 501) == nil)
 }
+
+@Test func anOpenedStopShowsItsStoredPhotoAndNoSample() {
+    var draft = topicSendDraft()
+    draft.chapters[0].stops = [
+        L18TopicStop(name: "钟楼", address: "一号路", about: "", minutes: 30, id: "s1000", photoURL: "https://media.example/stop.jpg"),
+        L18TopicStop(name: "鼓楼", address: "二号路", about: "", minutes: 30, id: "s1001")
+    ]
+    let form = L18TopicForm.seeded(draft)
+    #expect(form.chapters[0].nodes.map { $0.photos } == [0, 0])
+    #expect(form.chapters[0].nodes.map { $0.photoURL } == ["https://media.example/stop.jpg", nil])
+    // The page sends the photo back as it is.
+    #expect(L18TopicWire.stops(form.chapters[0]).map { $0.photoURL } == ["https://media.example/stop.jpg", nil])
+}

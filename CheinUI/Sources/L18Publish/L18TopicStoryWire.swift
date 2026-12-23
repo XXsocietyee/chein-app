@@ -166,7 +166,8 @@ enum L18TopicWire {
                                 minutes: minutes(stop), id: stop.id,
                                 latitude: picked ? stop.latitude : nil, longitude: picked ? stop.longitude : nil,
                                 countryCode: picked ? L18PublishPlace.normalizedCountry(stop.countryCode) : nil,
-                                templateID: (stop.templateID ?? 0) > 0 ? stop.templateID : nil)
+                                templateID: (stop.templateID ?? 0) > 0 ? stop.templateID : nil,
+                                photoURL: stop.photoURL.flatMap { $0.isEmpty ? nil : $0 })
         }
     }
 

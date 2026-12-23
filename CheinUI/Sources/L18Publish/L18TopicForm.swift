@@ -64,9 +64,10 @@ enum L18TopicForm {
             var stops: [TopicEditorScreen.Stop] = []
             for (stopIndex, stop) in row.stops.enumerated() {
                 stops.append(TopicEditorScreen.Stop(id: stop.id.isEmpty ? "\(id)n\(stopIndex)" : stop.id, name: stop.name, addr: stop.address, game: "",
-                                                    desc: stop.about, visit: stop.minutes, radius: 300, photos: 1,
+                                                    desc: stop.about, visit: stop.minutes, radius: 300, photos: 0,
                                                     latitude: stop.latitude, longitude: stop.longitude, countryCode: stop.countryCode,
-                                                    templateID: stop.templateID, templateMinutes: stop.templateID == nil ? nil : stop.minutes))
+                                                    templateID: stop.templateID, templateMinutes: stop.templateID == nil ? nil : stop.minutes,
+                                                    photoURL: stop.photoURL))
             }
             let flow: [TopicEditorScreen.Block] = Self.blocks(row, chapterID: id, stops: stops, chapterIDs: chapterIDs)
             // A stored story flow comes back whole as blocks (its 开场白 is the first paragraph); a plain story is one paragraph.

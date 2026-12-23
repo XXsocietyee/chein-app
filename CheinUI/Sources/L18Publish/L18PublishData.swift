@@ -547,9 +547,12 @@ public struct L18TopicStop: Sendable, Equatable {
     public var countryCode: String?
     /// The chosen gameplay template (`templateId`), nil when none.
     public var templateID: Int?
+    /// The stop's one photo (`imgUrl`), nil when none.
+    public var photoURL: String?
 
     public init(name: String, address: String, about: String, minutes: Int, id: String = "",
-                latitude: Double? = nil, longitude: Double? = nil, countryCode: String? = nil, templateID: Int? = nil) {
+                latitude: Double? = nil, longitude: Double? = nil, countryCode: String? = nil, templateID: Int? = nil,
+                photoURL: String? = nil) {
         self.name = name
         self.address = address
         self.about = about
@@ -559,6 +562,7 @@ public struct L18TopicStop: Sendable, Equatable {
         self.longitude = longitude
         self.countryCode = countryCode
         self.templateID = templateID
+        self.photoURL = photoURL
     }
 }
 

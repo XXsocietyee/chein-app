@@ -84,6 +84,10 @@ struct TopicEditorScreen: View {
     /// (shown at once; retried from the block).
     @State private var storyPicking = false
     @State private var storyPickItem: PhotosPickerItem?
+    /// Live: the stop sheet's photo picker and the stop whose photo is uploading.
+    @State private var stopPicking = false
+    @State private var stopPickItem: PhotosPickerItem?
+    @State private var stopPhotoUploading: String?
     @State private var storyPickChapter = 0
     @State private var storyFiles: [String: Data] = [:]
     /// A picture / audio block whose picked file is gone (app closed, signed out): the next pick replaces its file.
@@ -375,6 +379,12 @@ struct TopicEditorScreen: View {
             guard let item else { return }
             mediaItem = nil
             Task { @MainActor in await uploadLiveMedia(item) }
+        }
+        .photosPicker(isPresented: $stopPicking, selection: $stopPickItem, matching: .images)
+        .onChange(of: stopPickItem) { _, item in
+            guard let item else { return }
+            stopPickItem = nil
+            Task { @MainActor in await uploadStopPhoto(item) }
         }
         .photosPicker(isPresented: $storyPicking, selection: $storyPickItem, matching: .images)
         .onChange(of: storyPickItem) { _, item in
@@ -2843,6 +2853,11 @@ struct TopicEditorScreen: View {
                     .padding(.bottom, CheinRadius.s)
                     .transition(.l18TopicInsert)
                 }
+                if livePublish {
+                    labeled(c("照片", "Photos"), trailing: c("\(node.photoURL == nil ? 0 : 1) / 1", "\(node.photoURL == nil ? 0 : 1) / 1")) {
+                        liveStopPhoto(node)
+                    }
+                } else {
                 labeled(c("照片", "Photos"), trailing: c("\(node.photos) / 9", "\(node.photos) / 9")) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: CheinRadius.xs + 2) {
@@ -2882,6 +2897,7 @@ struct TopicEditorScreen: View {
                             .accessibilityLabel(c("添加节点照片", "Add stop photo").text(lang))
                         }
                     }
+                }
                 }
                 labeled(c("文字说明", "Text description")) {
                     areaField(c("玩家到这里要观察、寻找或完成什么？", "What should players observe, find, or complete here?"), text: nodeDescBinding)
@@ -3242,6 +3258,80 @@ struct TopicEditorScreen: View {
     }
 
     /// The picked photo goes into the flow at once, then uploads (`l18UploadImage(.storyPicture)`).
+    /// Live stop photo: one real picture (stored or uploaded), never a sample. Same tiles as the prototype row.
+    @ViewBuilder
+    private func liveStopPhoto(_ node: Stop) -> some View {
+        HStack(spacing: CheinRadius.xs + 2) {
+            if let url = node.photoURL {
+                ZStack(alignment: .topTrailing) {
+                    L18LivePicture(path: url)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 72, height: 72)
+                        .background(CheinColor.secondaryFill)
+                        .clipShape(CheinRadius.continuous(CheinRadius.s))
+                    Button {
+                        withAnimation(CheinMotion.pop) { nodeEdit?.photoURL = nil }
+                        buzz.play(.light)
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.chein(.caption, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                            .background(CheinColor.ground.opacity(0.6), in: Circle())
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topTrailing)
+                            .padding(4)
+                    }
+                    .buttonStyle(L18TopicEdPress(scale: 0.88))
+                    .accessibilityLabel(c("删除节点照片 1", "Delete stop photo 1").text(lang))
+                }
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
+            } else if stopPhotoUploading == node.id {
+                ProgressView()
+                    .frame(width: 72, height: 72)
+                    .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s))
+            } else {
+                addTile(width: 72, height: 72) {
+                    guard nodeEdit != nil, stopPhotoUploading == nil else { return }
+                    stopPicking = true
+                }
+                .accessibilityLabel(c("添加节点照片", "Add stop photo").text(lang))
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// Uploads the picked stop photo (`l18UploadImage(.storyPicture)`, `api/common/uploadOSS`); the answer lands on the
+    /// stop with that id, in the sheet and in the form.
+    private func uploadStopPhoto(_ item: PhotosPickerItem) async {
+        guard let stopID = nodeEdit?.id else { return }
+        let raw: Data? = try? await item.loadTransferable(type: Data.self)
+        guard let raw, !raw.isEmpty, let data = CheinData.resolve(L18PublishData.self) else {
+            buzz.play(.warning)
+            report(c("这张照片读取失败，请换一张", "Couldn't read that photo. Try another one."))
+            return
+        }
+        stopPhotoUploading = stopID
+        let result: L18CoverUploadResult = await data.l18UploadImage(raw, use: .storyPicture)
+        stopPhotoUploading = nil
+        switch result {
+        case .uploaded(let url):
+            if nodeEdit?.id == stopID { withAnimation(CheinMotion.pop) { nodeEdit?.photoURL = url } }
+            for chapter in form.chapters.indices {
+                for stop in form.chapters[chapter].nodes.indices where form.chapters[chapter].nodes[stop].id == stopID {
+                    form.chapters[chapter].nodes[stop].photoURL = url
+                    markDirty()
+                }
+            }
+        case .signedOut:
+            signInResume = live
+            live = "signed-out"
+        case .unavailable, .locked, .failed:
+            buzz.play(.warning)
+            report(c("未成功，请重试", "Didn't go through. Try again."))
+        }
+    }
+
     private func addStoryPicture(_ item: PhotosPickerItem) async {
         let raw: Data? = try? await item.loadTransferable(type: Data.self)
         let replace: String? = storyReplaceID
@@ -5481,6 +5571,8 @@ extension TopicEditorScreen {
         var templateID: Int? = nil
         /// The chosen template's own length in minutes (live list), nil when the server has none.
         var templateMinutes: Int? = nil
+        /// Live: the stop's one photo (`imgUrl`), uploaded or stored; nil when none.
+        var photoURL: String? = nil
     }
 
     struct Block: Identifiable, Equatable, Codable {

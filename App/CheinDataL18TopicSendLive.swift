@@ -794,6 +794,7 @@ extension L18PublishLive {
                         node.longitude = ""
                     }
                     if prior == nil || stop.templateID != prior?.templateID { node.templateID = built?.templateID }
+                    if prior == nil || stop.photoURL != prior?.photoURL { node.imgUrl = built?.imgUrl ?? (stop.photoURL ?? "") }
                     if let built { builtToFinal[built.id] = node.id }
                     nodes.append(node)
                 } else if let built {
@@ -933,7 +934,8 @@ extension L18PublishLive {
                 stopKeys[node.id] = key
                 stops.append(L18TopicStop(name: node.name, address: node.address, about: node.description, minutes: node.nodeTime,
                                           id: key, latitude: Double(node.latitude), longitude: Double(node.longitude),
-                                          countryCode: nil, templateID: node.templateID))
+                                          countryCode: nil, templateID: node.templateID,
+                                          photoURL: node.imgUrl.isEmpty ? nil : node.imgUrl))
             }
             let blocks: [L18TopicStoryBlock] = (chapter.blocks ?? []).compactMap { l18StoryBlock($0, stopKeys: stopKeys) }
             let opening: Bool = chapter.preserved["opening"] == .bool(true)
