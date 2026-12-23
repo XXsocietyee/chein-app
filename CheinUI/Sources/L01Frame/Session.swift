@@ -239,7 +239,7 @@ final class L01Session: ObservableObject {
     static let pagesKeepingDock: Set<String> = [
         "notifications", "notify-settings", "my-likes", "topic-list", "official-inbox", "official-mine",
         "roam-history", "roam-passport", "p3-badge-wall", "social-privacy", "club-mine", "club-badges",
-        "club-calendar", "my-teams", "participation-list", "order-list", "ticket-wallet", "coupon-wallet",
+        "club-calendar", "my-teams", "participation-list", "order-list", "coupon-wallet",
         "points-history", "settings", "about", "legal", "growth", "badges", "report-list"
     ]
 
