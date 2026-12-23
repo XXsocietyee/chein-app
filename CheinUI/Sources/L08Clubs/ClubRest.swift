@@ -773,8 +773,8 @@ struct ClubBadgesPage: View {
     private func loadLive() async {
         guard let data else { return }
         guard data.isSignedIn else {
-            liveFail = CheinCopy(zh: "请先登录", en: "Please log in first")
-            phase = "error"
+            liveFail = nil
+            phase = "signed-out"
             return
         }
         guard let clubID, !clubID.isEmpty else {
@@ -802,7 +802,9 @@ struct ClubBadgesPage: View {
             let codes: [String] = [L08LiveFail.unavailable, L08LiveFail.signedOut, L08LiveFail.forbidden, L08LiveFail.gone, L08LiveFail.offline]
             liveNotice = codes.contains(message) ? nil : message
             if message == L08LiveFail.signedOut {
-                liveFail = CheinCopy(zh: "请先登录", en: "Please log in first")
+                liveFail = nil
+                phase = "signed-out"
+                return
             } else if message == L08LiveFail.offline {
                 liveFail = CheinCopy(zh: "检查网络后重试", en: "Check your network and retry")
             } else {
@@ -856,10 +858,16 @@ struct ClubBadgesPage: View {
         return L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: subtitle) {
             if phase == "loading" {
                 L08RsSkeleton()
+            } else if phase == "signed-out" {
+                L08RsBox(
+                    symbol: "person",
+                    title: CheinCopy(zh: "登录后查看勋章", en: "Log in to view badges"),
+                    actions: [L08RsBoxAction(title: L08RsCopy.logIn, run: { session.open("login") })]
+                )
             } else if phase == "error" {
                 L08RsRetryBox(
                     symbol: "exclamationmark.triangle",
-                    title: CheinCopy(zh: "勋章列表没加载成功", en: "Couldn't load badges"),
+                    title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                     detail: liveFail ?? liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) } ?? L08RsCopy.hiccup,
                     showsBack: true
                 ) {

@@ -687,6 +687,7 @@ public enum L08BadgeWriteResult: Sendable, Equatable {
 }
 
 public extension L08ClubsData {
+    func badgesOpen(clubID: String) -> Bool { true }
     func checkHostApply(_ application: L08HostApplication) async -> Bool { false }
     func notifyCheckRetry(clubID: String, activityID: String?, campaignID: String) async -> Bool { false }
     func notifyCheckSend(clubID: String, activityID: String?, audience: String, title: String, content: String) async -> L08NotifyCheck {
@@ -773,6 +774,9 @@ public protocol L08ClubsData: AnyObject {
     // club-badges (`ClubBadgeManagementFlow` behind the app's badge approval gate + original-request journal)
     /// `.failed(L08LiveFail.unavailable)` when badges are not open for this build / club.
     func clubBadges(clubID: String) async -> CheinLoad<L08LiveBadgeBoard>
+    /// Whether club-badges is open for this build and club. False: club-detail shows no 俱乐部勋章 entry (E: a closed
+    /// feature has no entry, instead of a page that can only fail).
+    func badgesOpen(clubID: String) -> Bool
     func createBadge(clubID: String, name: String, about: String) async -> L08BadgeWriteResult
     /// Fresh owner check + member roster for granting `badgeID`.
     func badgeMembers(clubID: String, badgeID: String) async -> CheinLoad<[L08LiveBadgeMember]>

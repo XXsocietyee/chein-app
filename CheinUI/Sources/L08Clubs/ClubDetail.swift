@@ -204,6 +204,12 @@ struct ClubDetailPage: View {
 
     private var clubParams: [String: String] { ["clubId": club.id] }
 
+    /// Live: 俱乐部勋章 only while the app's badge gate is open for this club; samples always show it.
+    private var badgesShown: Bool {
+        guard let live else { return true }
+        return CheinData.resolve(L08ClubsData.self)?.badgesOpen(clubID: live.clubID) ?? false
+    }
+
     /// `cl.cover || A.img('club_cover_default.jpg')`, `cl.logo || A.img('d_logo.png')`.
     private var coverPath: String { club.cover.isEmpty ? "clubs-a/club_cover_default.jpg" : club.cover }
     private var logoPath: String { club.logo.isEmpty ? "clubs-a/d_logo.png" : club.logo }
@@ -1598,7 +1604,7 @@ struct ClubDetailPage: View {
                 }
                 fact(club.city, CheinCopy(zh: "所在城市", en: "City")) { go("city-picker") }
             }
-            if role.joined {
+            if role.joined && badgesShown {
                 Button { go("club-badges", state: role.owner ? "normal" : "member", params: clubParams) } label: {
                     HStack {
                         Image(systemName: "star")
@@ -2778,7 +2784,7 @@ struct ClubDetailPage: View {
                     if full {
                         CheinRow(CheinCopy(zh: "通知成员", en: "Notify members").text(lang)) { goAfterSheet("club-notify", params: clubParams) }
                     }
-                    if role.owner {
+                    if role.owner && badgesShown {
                         CheinRow(CheinCopy(zh: "俱乐部勋章", en: "Club badges").text(lang)) { goAfterSheet("club-badges", params: clubParams) }
                     }
                 }
