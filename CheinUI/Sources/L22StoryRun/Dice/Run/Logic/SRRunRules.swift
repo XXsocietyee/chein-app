@@ -1,12 +1,13 @@
 import Foundation
 
-/// 故事里那颗小骰子现在什么样：等人点、大骰子正替它在台上、掷完带着总数。
+/// 故事里那颗小骰子现在什么样。点了变 away，onFinish 变 returning，onLanded 变 result；半路离开就变回 waiting。
 enum SRRunMarkState: Equatable, Sendable {
-    case waiting, away, result(SRDieMark.State)
+    /// 等人点；大骰子正替它在台上；带着总数正飞回来，位置先空着；掷完。
+    case waiting, away, returning(SRDieMark.State), result(SRDieMark.State)
 
-    /// 掷完留在字后面的样子，颜色和带回来的那颗一样。
-    static func after(_ receipt: DGReceipt) -> SRRunMarkState {
-        .result(receipt.lucky ? .lucky(receipt.total) : receipt.passed ? .passed(receipt.total) : .failed(receipt.total))
+    /// 掷完留在字后面的样子，颜色和飞回来的那颗一样。
+    static func mark(_ receipt: DGReceipt) -> SRDieMark.State {
+        receipt.lucky ? .lucky(receipt.total) : receipt.passed ? .passed(receipt.total) : .failed(receipt.total)
     }
 }
 
@@ -39,6 +40,13 @@ extension SRRunSetup {
     }
 }
 
+/// 结尾进场：宠物从高处落下来，一屁股坐在自己那颗旁边。
+enum SRRunDrop {
+    static let height = 7.0, seconds = 0.33
+    /// u 0…1。越落越快，正好在导演报「坐下」那一下着地。
+    static func at(_ u: Double) -> Double { let u = min(1, max(0, u)); return height * (1 - u * u) }
+}
+
 /// 整场的时间账（秒）。快慢由各个零件自己管，这里只把固定的几段记下来，对账和交接用。
 enum SRRunLedger {
     /// 从故事里飞过来、飞回字后面、整屏退下、开局按下「出发」以后跳那一下。
@@ -46,7 +54,8 @@ enum SRRunLedger {
 
     /// 从点开到能扔。
     static func untilReady(_ kind: DGRollKind, fromStory: Bool) -> Double {
-        let sit = kind == .end ? 0.42 : 0, settle = switch kind { case .first: 0.78; case .mid: 0.09; case .end: 0.14 }
+        let sit: Double = kind == .end ? 0.42 : 0
+        let settle: Double = switch kind { case .first: 0.78; case .mid: 0.09; case .end: 0.14 }
         return fromStory ? sit + flyIn + settle : settle
     }
     /// 从骰子落定到能往下走：算加成，再比出高下。

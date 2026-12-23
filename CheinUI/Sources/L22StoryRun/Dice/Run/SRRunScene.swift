@@ -7,32 +7,30 @@ import SwiftUI
 /// - onFinish：结果定了，故事那页可以立起来。只叫一次。
 /// - onGone：全收干净了，可以把这个 View 拿掉。提前拿掉也行，等于中途离开，不会有人被挂住。
 struct SRRunScene: View {
-    let pet: DGPet, look: DGLook, palette: DGPalette, kind: DGRollKind, need: Int
-    var bonuses: [DGBonus] = []
-    let stats: DGStats
-    /// 开局赢了给看的线索；没有就空着。
-    var clue = ""
-    /// 发布者写的话；nil 用草稿。
-    var lines: SRDuelLines?
-    let server: any SRDuelServer
-    /// 从故事里哪儿飞起来（整屏坐标，SRDieMarkButton 给的那个）；nil 是从上面掉下来。
-    var origin: CGRect?
-    /// 上次走到一半、服务器上已经有的这一掷；有就直接演结果，不再扔。
-    var known: DGReceipt?
-    /// 震动开关。
-    var hapticsEnabled: () -> Bool = { true }
-    /// 摇一摇：外面每摇一次加一。
-    var shake = 0
-    var picture: (String) -> Image? = { _ in nil }
-    /// 拎着骰子：这时关掉左边缘返回。
+    let pet: DGPet, look: DGLook, palette: DGPalette, kind: DGRollKind, need: Int, bonuses: [DGBonus], stats: DGStats
+    let clue: String, lines: SRDuelLines?, server: any SRDuelServer, origin: CGRect?, known: DGReceipt?
+    let shake: Int, hapticsEnabled: () -> Bool, picture: (String) -> Image?
     @Binding var isHolding: Bool
-    /// 飞回去的那颗落到字后面了，故事里那颗这时换成结果的样子。
-    var onLanded: (DGReceipt) -> Void = { _ in }
-    let onFinish: (DGReceipt) -> Void
-    let onGone: () -> Void
+    let onLanded: (DGReceipt) -> Void, onFinish: (DGReceipt) -> Void, onGone: () -> Void
 
     @State private var kit: SRRunKit?
     @State private var isFinished = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    /// - clue：开局赢了给看的线索，没有就空着。lines：发布者写的话，nil 用草稿。
+    /// - origin：从故事里哪儿飞起来（整屏坐标，SRDieMarkButton 给的那个；结尾用 SRRunSetup.endOrigin）；nil 是从上面掉下来。
+    /// - known：上次走到一半、服务器上已经有的这一掷。有就直接演结果，不再扔。
+    /// - isHolding：拎着骰子，这时关掉左边缘返回。shake：摇一摇，外面每摇一次加一。picture：加成的小图。
+    /// - onLanded：飞回去的那颗落到字后面了，故事里那颗这时换成结果。
+    init(pet: DGPet, look: DGLook, palette: DGPalette, kind: DGRollKind, need: Int, bonuses: [DGBonus] = [], stats: DGStats, clue: String = "",
+         lines: SRDuelLines? = nil, server: any SRDuelServer, origin: CGRect? = nil, known: DGReceipt? = nil, isHolding: Binding<Bool>, shake: Int = 0,
+         hapticsEnabled: @escaping () -> Bool = { true }, picture: @escaping (String) -> Image? = { _ in nil },
+         onLanded: @escaping (DGReceipt) -> Void = { _ in }, onFinish: @escaping (DGReceipt) -> Void, onGone: @escaping () -> Void) {
+        self.pet = pet; self.look = look; self.palette = palette; self.kind = kind; self.need = need; self.bonuses = bonuses; self.stats = stats
+        self.clue = clue; self.lines = lines; self.server = server; self.origin = origin; self.known = known
+        self.shake = shake; self.hapticsEnabled = hapticsEnabled; self.picture = picture; _isHolding = isHolding
+        self.onLanded = onLanded; self.onFinish = onFinish; self.onGone = onGone
+    }
 
     var body: some View {
         GeometryReader { g in
@@ -53,11 +51,11 @@ struct SRRunScene: View {
         } win: { scene in
             SRWinLayer(stage: kit.win).id(scene.camera.height).winLens(kit.win)   // 它自己不看镜头变没变，转屏时重铺
         } pet: { _ in
-            SRPetView(controller: kit.pet, top: 112).winPetLight(kit.win).winLens(kit.win)
-        } die: { _ in
+            SRPetView(controller: kit.pet, top: 112).modifier(SRRunPetTurn(win: kit.win, pet: kit.pet)).winPetLight(kit.win).winLens(kit.win)
+        } die: { scene in
             ZStack {
                 SRDieLayer(stage: kit.dice, enabled: kit.director.canTouchDie, onHold: { kit.director.held($0) }, onToss: { kit.director.tossed() })
-                SRWinFront(stage: kit.win)
+                SRWinFront(stage: kit.win).id(scene.camera.height)
             }
             .winLens(kit.win)
         }
@@ -70,7 +68,17 @@ struct SRRunScene: View {
         let edge = g.safeAreaInsets, at = g.frame(in: .global)
         let screen = CGSize(width: g.size.width + edge.leading + edge.trailing, height: g.size.height + edge.top + edge.bottom)
         let from = origin.map { (x: Double($0.midX - at.minX + edge.leading), y: Double($0.midY - at.minY + edge.top), width: Double($0.width)) }
-        kit = SRRunKit(self, screen: screen, origin: from)
+        kit = SRRunKit(self, screen: screen, origin: from, reduced: reduced)
+    }
+}
+
+/// 比出高下以后，宠物闻自己那颗、戳自己那颗，要朝着它。图只画了一个朝向，整层照着它站的地方翻过来；说着话时不翻，字会反。
+private struct SRRunPetTurn: ViewModifier {
+    @ObservedObject var win: SRWinStage
+    @ObservedObject var pet: SRPetController
+    func body(content: Content) -> some View {
+        let turned = win.outside.petFlip && pet.bubble == nil && !pet.walk.isWalking
+        content.scaleEffect(x: turned ? -1 : 1, y: 1, anchor: UnitPoint(x: pet.camera.project(pet.spot).x / max(1, pet.camera.width), y: 0.5))
     }
 }
 #endif

@@ -9,7 +9,7 @@ import SwiftUI
     private var landing: (() -> Void)?
 
     /// screen 是整屏多大；origin 已经换成从整屏左上角量起。
-    init(_ scene: SRRunScene, screen: CGSize, origin: (x: Double, y: Double, width: Double)?) {
+    init(_ scene: SRRunScene, screen: CGSize, origin: (x: Double, y: Double, width: Double)?, reduced: Bool) {
         let camera = SRRunScene.camera(screen), look = scene.look, palette = scene.palette
         let input = SRRunSetup.input(pet: scene.pet, kind: scene.kind, need: scene.need, bonuses: scene.bonuses, stats: scene.stats, clue: scene.clue, lines: scene.lines, reduced: false)
         let feel = SRFeelHaptics(isEnabled: scene.hapticsEnabled)
@@ -30,20 +30,33 @@ import SwiftUI
         let both = director.onCamera
         director.onCamera = { [weak win] in both($0); win?.camera = $0 }
 
+        // 只留这三个回调，不留整个 View，免得谁也放不掉谁。
+        let onLanded = scene.onLanded, onFinish = scene.onFinish, onGone = scene.onGone
         let isFlying = scene.kind == .mid && origin != nil
         director.onFinish = { [weak self] receipt in
             guard let self, !isFinished else { return }
             isFinished = true
-            landing = { scene.onLanded(receipt) }
-            scene.onFinish(receipt)
+            landing = { onLanded(receipt) }
+            onFinish(receipt)
             // 路上那颗还要飞 0.42 秒才到字后面，到了故事里那颗才换样子。
             if isFlying, !director.clock.reduced { director.clock.after(SRRunLedger.flyBack, exact: true) { [weak self] in self?.land() } } else { land() }
         }
         director.onGone = { [weak self] in
             self?.land()
-            scene.onGone()
+            onGone()
         }
         feel.prepare()
+        if scene.kind == .end, scene.known == nil, !reduced { sitDown() }
+    }
+
+    /// 结尾它从高处落下来坐好；着地那一下的震动、扬灰、压扁由导演在同一刻做。
+    private func sitDown() {
+        pet.lift()
+        pet.hold(.idle, frame: 0)
+        director.clock.tween(SRRunDrop.seconds, { [weak pet] u in
+            guard let pet else { return }
+            pet.carry(to: pet.spot, height: SRRunDrop.at(u), dt: 1 / 60.0)
+        }, done: { [weak pet] in pet?.land() })
     }
 
     private func land() {
