@@ -83,6 +83,7 @@ struct Studio2PublicWhoDisc: View {
     var share: Int
     var english: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cheinPalette) private var palette
     @ScaledMetric(relativeTo: .largeTitle) private var disc: CGFloat = 236
 
     init(share: Int, english: Bool) {
@@ -93,17 +94,17 @@ struct Studio2PublicWhoDisc: View {
     private var motion: Animation? { reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.75) }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: CheinRadius.xs) {
             ZStack {
                 Studio2PublicCrowdShape(share: Double(share), on: false)
-                    .fill(Color.primary.opacity(0.13))
+                    .fill(palette.systemFillStrong)
                 Studio2PublicCrowdShape(share: Double(share), on: true)
-                    .fill(Color.primary)
+                    .fill(palette.textPrimary)
             }
             .frame(width: min(disc, 300), height: min(disc, 300))
             .animation(motion, value: share)
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) { number; unit }
+                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) { number; unit }
                 VStack(spacing: 2) { number; unit }
             }
         }
@@ -114,7 +115,8 @@ struct Studio2PublicWhoDisc: View {
 
     private var number: some View {
         Text(verbatim: "\(share)%")
-            .font(.largeTitle.weight(.heavy))
+            .font(.chein(.largeTitle, weight: .heavy))
+            .foregroundStyle(palette.textPrimary)
             .monospacedDigit()
             .contentTransition(reduceMotion ? .identity : .numericText(value: Double(share)))
             .animation(motion, value: share)
@@ -122,7 +124,7 @@ struct Studio2PublicWhoDisc: View {
 
     private var unit: some View {
         Text(english ? "Reach" : "公开范围")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .font(.chein(.subhead))
+            .foregroundStyle(palette.textSecondary)
     }
 }

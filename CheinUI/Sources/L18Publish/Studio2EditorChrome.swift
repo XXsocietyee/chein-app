@@ -33,6 +33,7 @@ private struct Studio2EditorIconLabel: View {
 struct Studio2EditorToolbar: View {
     @EnvironmentObject private var store: Studio2EditorStore
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     var keyboardUp: Bool
     var onShowKeyboard: () -> Void
     var onPhoto: (PhotosPickerItem) -> Void
@@ -45,8 +46,8 @@ struct Studio2EditorToolbar: View {
                 .accessibilityAddTraits(store.formatting ? .isSelected : [])
             Spacer(minLength: 0)
             Button { openMenu() } label: { Studio2EditorIconLabel(systemImage: "plus") }
-                .foregroundStyle(store.slash?.fromButton == true ? Color(uiColor: .systemBackground) : .primary)
-                .background(store.slash?.fromButton == true ? Capsule().fill(.primary) : nil)
+                .foregroundStyle(store.slash?.fromButton == true ? palette.primaryText : palette.textPrimary)
+                .background(store.slash?.fromButton == true ? Capsule().fill(palette.primaryFill) : nil)
                 .accessibilityLabel(s2c("插入", "Insert").text(lang))
                 .accessibilityAddTraits(store.slash != nil ? .isSelected : [])
             Spacer(minLength: 0)
@@ -65,11 +66,12 @@ struct Studio2EditorToolbar: View {
             .accessibilityLabel(keyboardUp ? s2c("收起键盘", "Hide keyboard").text(lang) : s2c("打开键盘", "Show keyboard").text(lang))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.primary)
-        .padding(.horizontal, 8)
+        .foregroundStyle(palette.textPrimary)
+        // proto `.gb`: 10 pt from the screen edges.
+        .padding(.horizontal, CheinRadius.xs)
         .background { Studio2EditorGlass(shape: Capsule()) }
-        .padding(.horizontal, 10)
-        .padding(.bottom, 6)
+        .padding(.horizontal, CheinFormMetrics.buttonGap)
+        .padding(.bottom, CheinFormMetrics.helperGap)
         .onChange(of: photo) { _, item in
             guard let item else { return }
             photo = nil
@@ -110,14 +112,15 @@ struct Studio2EditorToolbar: View {
 struct Studio2EditorGlass<S: Shape>: View {
     var shape: S
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.cheinPalette) private var palette
 
     var body: some View {
         if reduceTransparency {
-            shape.fill(Color(uiColor: .systemBackground)).overlay(shape.stroke(Color(uiColor: .separator)))
+            shape.fill(palette.surface).overlay(shape.stroke(palette.separator))
         } else if #available(iOS 26.0, *) {
             Color.clear.glassEffect(.regular, in: shape)
         } else {
-            shape.fill(.regularMaterial).shadow(color: .black.opacity(0.12), radius: 13, y: 8)
+            shape.fill(.regularMaterial).shadow(color: palette.textPrimary.opacity(0.12), radius: 13, y: CheinRadius.xs)
         }
     }
 }
@@ -126,6 +129,7 @@ struct Studio2EditorGlass<S: Shape>: View {
 struct Studio2EditorSlashMenu: View {
     @EnvironmentObject private var store: Studio2EditorStore
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
     @ScaledMetric(relativeTo: .body) private var width: CGFloat = 236
     @ScaledMetric(relativeTo: .body) private var maxHeight: CGFloat = 230
 
@@ -137,33 +141,34 @@ struct Studio2EditorSlashMenu: View {
                 if items.isEmpty {
                     Text(s2c("无匹配项", "No match").text(lang))
                         .font(.chein(.subhead))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
+                        .padding(CheinFormMetrics.fieldGap)
                 }
                 ForEach(Array(items.enumerated()), id: \.element) { index, item in
                     Button { commit(item) } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: CheinFormMetrics.fieldGap) {
                             Image(systemName: item.systemImage).frame(width: 22)
                             Text(lang == .en ? item.name.en : item.name.zh).font(.chein(.body))
-                            Spacer(minLength: 8)
+                            Spacer(minLength: CheinRadius.xs)
                         }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 44)
-                        .background(index == slash?.selected ? RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(0.07)) : nil)
+                        .foregroundStyle(palette.textPrimary)
+                        .padding(.horizontal, CheinFormMetrics.fieldGap)
+                        .frame(minHeight: CheinHit.minimum)
+                        .background(index == slash?.selected ? CheinRadius.continuous(CheinRadius.m).fill(palette.systemFill) : nil)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(index == slash?.selected ? .isSelected : [])
                 }
             }
-            .padding(6)
+            .padding(CheinFormMetrics.helperGap)
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: width)
         .frame(maxHeight: maxHeight)
         .fixedSize(horizontal: false, vertical: true)
-        .background { Studio2EditorGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)) }
+        .background { Studio2EditorGlass(shape: CheinRadius.continuous(CheinRadius.card)) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(s2c("插入", "Insert").text(lang))
     }
@@ -181,6 +186,7 @@ struct Studio2EditorSlashMenu: View {
 struct Studio2EditorFormatPanel: View {
     @EnvironmentObject private var store: Studio2EditorStore
     @Environment(\.cheinLang) private var lang
+    @Environment(\.cheinPalette) private var palette
 
     private let styles: [(Studio2Paragraph.Style, CheinCopy)] = [
         (.heading, s2c("标题", "Title")), (.subheading, s2c("小标题", "Heading")), (.body, s2c("正文", "Body")),
@@ -188,7 +194,7 @@ struct Studio2EditorFormatPanel: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: CheinFormMetrics.fieldGap) {
             HStack {
                 Text(s2c("格式", "Format").text(lang)).font(.chein(.body, weight: .bold))
                     .accessibilityAddTraits(.isHeader)
@@ -207,18 +213,19 @@ struct Studio2EditorFormatPanel: View {
                 markButton("U", s2c("下划线", "Underline"), \.underline, font: .chein(.body), underline: true)
                 markButton("S", s2c("删除线", "Strikethrough"), \.strikethrough, font: .chein(.body), strike: true)
             }
-            .background(Capsule().fill(Color(uiColor: .tertiarySystemFill)))
+            .background(Capsule().fill(palette.systemFill))
             HStack(spacing: 0) {
                 groupButton("list.bullet", s2c("列表", "List")) { store.toggleLeading(Studio2EditorDocument.listMark) }
                 groupButton("increase.indent", s2c("缩进", "Indent")) { store.toggleLeading(Studio2EditorDocument.indentMark) }
                 groupButton("minus", s2c("分隔线", "Divider")) { store.insertDivider() }
             }
-            .background(Capsule().fill(Color(uiColor: .tertiarySystemFill)))
+            .background(Capsule().fill(palette.systemFill))
         }
-        .foregroundStyle(.primary)
-        .padding(.horizontal, 14)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
+        .foregroundStyle(palette.textPrimary)
+        // proto `.fs`: 14 pt sides and top.
+        .padding(.horizontal, CheinSpace.bannerInset)
+        .padding(.top, CheinSpace.bannerInset)
+        .padding(.bottom, CheinFormMetrics.buttonGap)
         .frame(maxWidth: .infinity)
     }
 
@@ -229,10 +236,10 @@ struct Studio2EditorFormatPanel: View {
                 Text(label.text(lang))
                     .font(font(style))
                     .lineLimit(1)
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 44)
-                    .foregroundStyle(on ? Color(uiColor: .systemBackground) : .primary)
-                    .background(on ? Capsule().fill(.primary) : nil)
+                    .padding(.horizontal, CheinFormMetrics.buttonGap)
+                    .frame(minHeight: CheinHit.minimum)
+                    .foregroundStyle(on ? palette.primaryText : palette.textPrimary)
+                    .background(on ? Capsule().fill(palette.primaryFill) : nil)
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -258,9 +265,9 @@ struct Studio2EditorFormatPanel: View {
                 .font(font)
                 .underline(underline)
                 .strikethrough(strike)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .foregroundStyle(on ? Color(uiColor: .systemBackground) : .primary)
-                .background(on ? Capsule().fill(.primary) : nil)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                .foregroundStyle(on ? palette.primaryText : palette.textPrimary)
+                .background(on ? Capsule().fill(palette.primaryFill) : nil)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -274,7 +281,7 @@ struct Studio2EditorFormatPanel: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.chein(.body))
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
