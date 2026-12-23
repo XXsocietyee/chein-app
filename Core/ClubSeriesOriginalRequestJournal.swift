@@ -33,9 +33,15 @@ public struct ClubSeriesOriginalRequest: Codable, Equatable {
     func contains(lockKey: String) throws -> Bool
     func reserve(_ request: ClubSeriesOriginalRequest) throws
     func read(lockKey: String, realm: String, accountID: Int) throws -> ClubSeriesOriginalRequest?
+    /// Removes the original after a definite answer. A store that can't release throws, and the lock stays.
+    func release(lockKey: String) throws
+}
+public extension ClubSeriesOriginalRequestStoring {
+    func release(lockKey: String) throws { throw ClubGovernanceFailure.outcomeLocked }
 }
 
-/// Opt-in, immutable, no overwrite/delete/retry API. Legacy generic pending files are untouched.
+/// Opt-in, immutable, no overwrite. Only the coordinator removes an original, after a definite answer.
+/// Legacy generic pending files are untouched.
 @MainActor public final class ClubSeriesOriginalRequestFileStore: ClubSeriesOriginalRequestStoring {
     private let directory: URL
     public init(directory: URL) { self.directory = directory }
@@ -59,6 +65,11 @@ public struct ClubSeriesOriginalRequest: Codable, Equatable {
         guard try read(lockKey: request.lockKey, realm: request.realm, accountID: request.accountID) == request else {
             throw ClubGovernanceFailure.outcomeLocked
         }
+    }
+    public func release(lockKey: String) throws {
+        let file = url(lockKey)
+        if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+        guard !FileManager.default.fileExists(atPath: file.path) else { throw ClubGovernanceFailure.outcomeLocked }
     }
     public func read(lockKey: String, realm: String, accountID: Int) throws -> ClubSeriesOriginalRequest? {
         let file = url(lockKey)

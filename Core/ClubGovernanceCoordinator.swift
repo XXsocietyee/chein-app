@@ -31,6 +31,18 @@ public struct ClubGovernanceReview: Identifiable, Equatable {
 }
 public enum ClubGovernanceWriteState: Equatable { case idle, reviewing, preflighting, submitting, acknowledged, rejected, conflict, unknown }
 
+/// What 查看结果 found for an unconfirmed series create, series edit or attendance mark.
+public enum ClubGovernanceSettlement: Equatable {
+    /// createSeries: the original was applied. The lock is released.
+    case applied
+    /// createSeries: the server holds no such request. The lock is released; the same `requestId` may be sent again.
+    case absent
+    /// updateSeries / correctAttendance: read again and released; `changed` when the version moved on.
+    case current(changed: Bool)
+    /// No clear answer: the lock stays.
+    case unknown
+}
+
 /// A review owns exact values + account epoch + all target facts. Unknown writes are
 /// locked by account/operation/scope even after same-account sign-out/sign-in.
 @MainActor public final class ClubGovernanceCoordinator {
@@ -46,6 +58,18 @@ public enum ClubGovernanceWriteState: Equatable { case idle, reviewing, prefligh
     private var busy = false
     private var locked: Set<String> = []
     public private(set) var state: ClubGovernanceWriteState = .idle
+    /// Writes whose lock a definite answer releases (an accepted receipt, a 4xx refusal, a 409). The server makes a
+    /// repeat harmless for these: a repeated create `requestId` returns the same series or 409, and an edit or a mark
+    /// carries `expectedVersion`. Every other operation, money included, keeps its lock as before.
+    public static let releasableOperations: Set<ClubGovernanceMutation> = [.createSeries, .updateSeries, .correctAttendance]
+    /// A definite answer from the server: a refusal (400–499) or a conflict (409).
+    static func isDefinite(_ failure: ClubGovernanceFailure) -> Bool {
+        switch failure {
+        case .rejected(let code, _): return (400..<500).contains(code ?? 0)
+        case .conflict: return true
+        default: return false
+        }
+    }
     public init(access: any ClubGovernanceAccess, journal: (any ClubGovernanceIntentStoring)? = nil,
                 roleAssignment: ClubRoleAssignmentRecovery? = nil, roleRevocation: ClubRoleRevocationRecovery? = nil,
                 seriesRequests: (any ClubSeriesOriginalRequestStoring)? = nil,
@@ -121,6 +145,51 @@ public enum ClubGovernanceWriteState: Equatable { case idle, reviewing, prefligh
         try check()
         let result = try await seriesResults.read(original, identity: identity, check: check)
         try check(); return result
+    }
+    /// Drops a lock: the journal first, then the series original, then memory. A failed removal keeps the lock
+    /// (the journal or the original still answers `isLocked`).
+    private func release(_ lock: String, operation: ClubGovernanceMutation) -> Bool {
+        guard Self.releasableOperations.contains(operation) else { return false }
+        do {
+            try journal?.release(lock)
+            if operation == .createSeries { try seriesRequests?.release(lockKey: lock) }
+        } catch { return false }
+        locked.remove(lock); return true
+    }
+    /// 查看结果 for an unconfirmed create, edit or mark. A create reads its original result; an edit reads the
+    /// series, a mark the roster. A clear answer releases the lock; anything else keeps it. Nothing is sent.
+    public func settleUnconfirmed(_ command: ClubGovernanceCommand) async -> ClubGovernanceSettlement {
+        guard Self.releasableOperations.contains(command.operation), !busy,
+              let identity = access.identity, let accountID = identity.accountID else { return .unknown }
+        let realm = access.journalRealm, namespace = access.storageNamespace, authorization = access.authorizationGeneration
+        let lock = journalKey(command, accountID: accountID, namespace: realm)
+        let outcome: ClubGovernanceSettlement
+        switch command.operation {
+        case .createSeries:
+            let scope = ClubGovernanceScope(clubID: command.scope.clubID, topicID: command.scope.topicID)
+            guard let result = try? await readOriginalSeriesResult(scope: scope, identity: identity, check: {}) else { return .unknown }
+            switch result {
+            case .applied: outcome = .applied
+            case .unknown: outcome = .absent
+            case .legacyUnknown: return .unknown
+            }
+        case .updateSeries:
+            guard let snapshot = try? await access.read(.seriesDetail, scope: command.scope, options: [:]),
+                  snapshot.value["id"].int == command.scope.seriesID, case .integer = snapshot.value["version"] else { return .unknown }
+            outcome = .current(changed: snapshot.value["version"] != command.fields["expectedVersion"])
+        case .correctAttendance:
+            guard let snapshot = try? await access.read(.roster, scope: command.scope, options: [:]) else { return .unknown }
+            let rows = ["registered", "waitlist", "arrived", "noShow"].flatMap { snapshot.value[$0].array ?? [] }
+            guard let row = rows.first(where: { $0["memberId"].int == command.scope.memberID }),
+                  case .integer = row["correctionVersion"] else { return .unknown }
+            outcome = .current(changed: row["correctionVersion"] != command.fields["expectedVersion"])
+        default:
+            return .unknown
+        }
+        guard access.identity == identity, access.journalRealm == realm, access.storageNamespace == namespace,
+              access.authorizationGeneration == authorization, !busy, !Task.isCancelled,
+              release(lock, operation: command.operation) else { return .unknown }
+        return outcome
     }
     public func canDispatch(_ command: ClubGovernanceCommand) -> Bool {
         guard access.canDispatch(command) else { return false }
@@ -252,9 +321,23 @@ public enum ClubGovernanceWriteState: Equatable { case idle, reviewing, prefligh
             guard access.identity == pending.identity, access.storageNamespace == pending.storageNamespace, access.authorizationGeneration == pending.authorizationGeneration, !Task.isCancelled else { state = .unknown; throw ClubGovernanceFailure.unknown(message: nil) }
             state = .acknowledged
             // Keep the lock: no generic receipt proves reconciliation. Reads remain available.
+            // Series create / edit and attendance marks: the accepted receipt is the definite answer.
+            if Self.releasableOperations.contains(pending.command.operation) { _ = release(lock, operation: pending.command.operation) }
             return receipt
         } catch {
-            if !access.allowsOfflineWrites { state = .unknown; throw error }
+            if !access.allowsOfflineWrites {
+                // A definite refusal or conflict releases these three; no answer, a changed account or a cancelled
+                // task keeps the lock.
+                if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure),
+                   Self.releasableOperations.contains(pending.command.operation),
+                   access.identity == pending.identity, access.storageNamespace == pending.storageNamespace,
+                   access.authorizationGeneration == pending.authorizationGeneration, !Task.isCancelled,
+                   release(lock, operation: pending.command.operation) {
+                    if case .conflict = failure { state = .conflict } else { state = .rejected }
+                    throw error
+                }
+                state = .unknown; throw error
+            }
             if let failure = error as? ClubGovernanceFailure {
                 switch failure {
                 case .notConfigured, .invalidRequest, .forbidden, .staleReview, .signedOut: locked.remove(lock); state = .rejected
