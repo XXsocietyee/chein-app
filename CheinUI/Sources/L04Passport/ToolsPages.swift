@@ -352,8 +352,21 @@ struct MonthlyPage: View {
         }
     }
 
-    private func recordRow(_ title: String, _ subtitle: String) -> some View {
-        L04Hit(haptic: .selection) { session.open(CheinLink.to("roam-record")) } label: {
+    /// Sample rows open the sample record. A live recap row is a route, place or city stamp, not a walk record, so it
+    /// names no `ts` for roam-record: it stays a plain row instead of opening 找不到这次漫游 (std-roam-1223).
+    @ViewBuilder private func recordRow(_ title: String, _ subtitle: String) -> some View {
+        if liveData == nil {
+            L04Hit(haptic: .selection) { session.open(CheinLink.to("roam-record")) } label: {
+                recordLabel(title, subtitle)
+            }
+        } else {
+            recordLabel(title, subtitle)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func recordLabel(_ title: String, _ subtitle: String) -> some View {
+        Group {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
