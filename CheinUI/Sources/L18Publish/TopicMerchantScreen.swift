@@ -264,8 +264,16 @@ struct TopicMerchantInfoScreen: View {
         }
     }
 
-    /// r2 `R.cta`: 婉拒 (quiet) + 接受邀请 while the invitation waits; one primary otherwise.
+    /// r2 `R.cta`: 婉拒 (quiet) + 接受邀请 while the invitation waits; one primary otherwise. A live page has none (its
+    /// one action was 联系主办, which has no organizer to reach).
+    @ViewBuilder
     private var bottomActions: some View {
+        if liveInfo == nil {
+            prototypeActions
+        }
+    }
+
+    private var prototypeActions: some View {
         HStack(spacing: CheinRadius.s - 2) {
             if liveInfo == nil && live == "normal" {
                 CheinCapsuleButton(CheinCopy(zh: "婉拒", en: "Decline").text(lang), kind: .secondary, haptic: .light) { askDecline() }
@@ -383,7 +391,8 @@ struct TopicMerchantInfoScreen: View {
             L18TpmQuick(id: "more", icon: "ellipsis", title: L18Copy.more)
         ]
         // Live: no check-in code or scan-to-redeem read yet (needs contract); the sample QR and its toasts stay off.
-        return liveInfo == nil ? all : all.filter { $0.id != "qr" && $0.id != "scan" }
+        // No 联系主办 either: the read carries no organizer, and im-chat without a conversation is the sample chat.
+        return liveInfo == nil ? all : all.filter { $0.id != "qr" && $0.id != "scan" && $0.id != "host" }
     }
 
     private var quickActions: some View {
@@ -803,19 +812,20 @@ struct TopicMerchantInfoScreen: View {
                     L18MenuItem(id: "host", title: CheinCopy(zh: "联系主办", en: "Contact organizer")),
                     L18MenuItem(id: "player", title: CheinCopy(zh: "查看玩家主题页", en: "View player theme page")),
                     L18MenuItem(id: "report", title: CheinCopy(zh: "举报", en: "Report"), destructive: true)
-                ],
+                ].filter { (item: L18MenuItem) -> Bool in liveInfo == nil || item.id != "host" },
                 onPick: { pickNav($0.id) },
                 onCancel: { sheet = nil }
             )
         case .qaMenu:
             L18ActionList(
                 title: L18Copy.more,
+                // Live: no 退出承接 (it ends in a support chat that a live app cannot open).
                 items: [
                     L18MenuItem(id: "progress", title: CheinCopy(zh: "承接进度", en: "Taker progress")),
                     L18MenuItem(id: "ledger", title: CheinCopy(zh: "分润明细", en: "Payout details")),
                     L18MenuItem(id: "earn", title: CheinCopy(zh: "全部收益", en: "All earnings")),
                     L18MenuItem(id: "leave", title: CheinCopy(zh: "退出承接", en: "Leave hosting"), destructive: true)
-                ],
+                ].filter { (item: L18MenuItem) -> Bool in liveInfo == nil || item.id != "leave" },
                 onPick: { pickQuickMenu($0.id) },
                 onCancel: { sheet = nil }
             )
