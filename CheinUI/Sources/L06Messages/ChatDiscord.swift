@@ -308,7 +308,7 @@ extension L06ChatView {
     func roleColor(_ role: String) -> Color {
         switch role {
         case "owner": return CheinColor.exploreQueue
-        case "admin": return L06ChatInk.admin
+        case "admin": return CheinColor.textPrimary
         default: return CheinColor.textPrimary
         }
     }
@@ -321,9 +321,9 @@ extension L06ChatView {
             fill = CheinColor.warning.opacity(0.18)
             ink = CheinColor.exploreQueue
         case "admin":
-            // Reference: the 管理员 chip is the admin blue on a blue tint, not the red accent.
-            fill = L06ChatInk.admin.opacity(0.2)
-            ink = L06ChatInk.admin
+            // Neutral pass (owner 12-22): the 管理员 chip is a grey capsule, told apart by its word, not by hue.
+            fill = CheinColor.secondaryFill
+            ink = CheinColor.textSecondary
         default:
             fill = CheinColor.primaryFill
             ink = CheinColor.primaryText
@@ -383,10 +383,10 @@ extension L06ChatView {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, grouped ? 1 : CheinRadius.xs)
         .padding(.bottom, 2)
-        .background(mentioned ? L06ChatInk.highlight.opacity(0.07) : Color.clear)
+        .background(mentioned ? CheinColor.textPrimary.opacity(0.07) : Color.clear)
         .overlay(alignment: .leading) {
             if mentioned {
-                Rectangle().fill(L06ChatInk.highlight).frame(width: 3)
+                Rectangle().fill(CheinColor.textPrimary).frame(width: 3)
             }
         }
     }
@@ -411,7 +411,7 @@ extension L06ChatView {
     func dcBody(_ bubble: L06Bubble) -> some View {
         switch bubble.kind {
         case .text:
-            Text(L06ChatText.mentions(bubble.text.text(lang), ink: CheinColor.textPrimary, mention: L06ChatInk.mention, fill: L06ChatInk.admin.opacity(0.24)))
+            Text(L06ChatText.mentions(bubble.text.text(lang), ink: CheinColor.textPrimary, mention: L06ChatInk.mention, fill: L06ChatInk.mention.opacity(0.24)))
                 .font(.chein(.subhead))
                 .lineSpacing(4)
                 .padding(.vertical, 2)
@@ -480,7 +480,7 @@ extension L06ChatView {
     func dcEmbed(_ bubble: L06Bubble) -> some View {
         let accent: Color
         switch bubble.kind {
-        case .location: accent = L06ChatInk.admin
+        case .location: accent = CheinColor.warning
         case .route: accent = CheinColor.success
         default: accent = CheinColor.warning
         }

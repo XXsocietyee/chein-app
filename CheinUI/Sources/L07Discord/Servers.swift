@@ -176,13 +176,6 @@ struct DiscordServerCreatePage: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 0) {
-            DiscordSubtitle(
-                copy: CheinCopy(
-                    zh: "你的服务器是你和朋友们一起玩的地方。创建一个，开始聊天吧。",
-                    en: "Your server is where you and your friends play together. Create one and start chatting."
-                ),
-                alignment: .center
-            )
             Button {
                 session.show(CheinCopy(zh: "打开相册", en: "Open Photos"))
             } label: {

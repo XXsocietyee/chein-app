@@ -108,9 +108,9 @@ struct U3ChannelLivePage: View {
         if !store.signedIn, guests.all.isEmpty {
             CheinColor.ground.ignoresSafeArea().allowsHitTesting(false)
         } else if let guest = guests.guest(selection) {
-            L01TplAmbient(tint: CheinColor.accent, picture: guest.banner)
+            L01TplAmbient(tint: L01ChanLook.ambient, picture: guest.banner)
         } else if let club = club(selection), let cover = club.cover ?? club.logo {
-            L01TplAmbient(tint: tint(club.id), remote: cover)
+            L01TplAmbient(tint: L01ChanLook.ambient, remote: cover)
                 .id(club.id)
                 .transition(.opacity)
         } else {
@@ -445,10 +445,10 @@ struct U3ChannelLivePage: View {
     }
 
     private func swipeActs(_ chat: U3ChannelLiveChat) -> [L01ChanAct] {
-        var acts = [L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.accent) { read(chat) }]
+        var acts = [L01ChanAct(title: CheinCopy(zh: "标已读", en: "Mark read"), symbol: "checkmark", fill: CheinColor.swipePin) { read(chat) }]
         if chat.canMute {
             acts.append(L01ChanAct(title: muteTitle(chat), symbol: chat.muted ? "bell.fill" : "bell.slash.fill",
-                                   fill: CheinColor.accent.opacity(0.55)) { mute(chat, !chat.muted) })
+                                   fill: CheinColor.swipeMute) { mute(chat, !chat.muted) })
         }
         if chat.canRemove {
             acts.append(L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive) { askRemove(chat) })
