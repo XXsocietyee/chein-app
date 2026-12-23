@@ -23,9 +23,17 @@ public struct QZFinished: Equatable, Sendable {
     }
 }
 
+/// 杀掉重进以前选的那几段是从字迹里接回来的，那里只记了字：`stepID` 和 `option.id` 是空的。
 public struct QZStoryChoice: Equatable, Sendable {
     public var stepID: String, option: QZItem
     public init(stepID: String, option: QZItem) { self.stepID = stepID; self.option = option }
+
+    /// 把杀掉以前写过的接到前面。`written` 是本机记着的从头到尾每一句（`QZStoryRecord` 的 said 加 pending）。
+    /// 最后几句和这次选的对不上（换了手机、记的是别的一局），就只留这次的。
+    public static func whole(_ path: [QZStoryChoice], written: [String]) -> [QZStoryChoice] {
+        guard !path.isEmpty, written.count > path.count, Array(written.suffix(path.count)) == path.map(\.option.text) else { return path }
+        return written.dropLast(path.count).map { QZStoryChoice(stepID: "", option: QZItem(id: "", text: $0)) } + path
+    }
 }
 
 /// 外壳的全部状态。纯值：时间和提交编号由外面传进来；要做的事以 `Effect` 交给界面那边去做。
@@ -91,13 +99,16 @@ public struct QZShell: Equatable, Sendable {
     public private(set) var finalState = FinalState.none
     /// 交上来没收的次数，题的画面据此放开。
     public private(set) var refusals = 0
+    /// 剧情选择走到头：最后一段的字已经由画面接在写过的几句下面了，外壳不再写一遍。
+    public private(set) var isEndingWritten = false
     private let scope: String
 
+    /// - endingWritten: 打开时就做完了的剧情选择，成品里已经带着最后一段的字。
     /// - passed: 进来之前服务器就说做完了（来晚的回执、换了手机），直接看回应。
     /// - judge: 逐项判的题，服务器已经判到哪了（`run.judge`）。
     /// - saved: 本机存着的那一份，没有就给 nil。
     public init(question: QZQuestion, scope: String, missedBefore: Bool = false, passed: QZVerdict? = nil, answer: QZPayload? = nil,
-                judge: QZJudge? = nil, saved: QZSavedRequest? = nil, entrance: Bool = true) {
+                judge: QZJudge? = nil, saved: QZSavedRequest? = nil, entrance: Bool = true, endingWritten: Bool = false) {
         self.scope = scope
         session = QZSession(question: question, missedBefore: missedBefore, passed: passed)
         if let judge { session.restore(judge) }
@@ -105,6 +116,7 @@ public struct QZShell: Equatable, Sendable {
         answered = question
         self.answer = answer ?? question.confirmed
         stage = session.phase.isOver ? .reading : entrance ? .entering : .live
+        isEndingWritten = endingWritten && session.phase.isOver && question.body.kind == .story
         if stage == .live { session.entered() }
         guard !session.phase.isOver, let saved, QZShell.standing(saved, question: question, scope: scope, seq: session.seq) == .waiting, let payload = saved.payload else { return }
         // 借现成的口子摆回「没送到」：同一个编号、同一份答案，不自动重发。
@@ -159,12 +171,29 @@ public struct QZShell: Equatable, Sendable {
         }
     }
 
-    /// 做完以后念给玩家看的话。剧情选择走到头、服务器没给回应时，用最后一段的正文，不空着一屏。
+    /// 做完以后写在回应那里的话。剧情选择走到头、服务器没给回应时是最后一段的字（照 kind.js 的 fin()，小标题一行、正文接着）；
+    /// 画面自己写过了就是空的，同一段字只出现一次。
     public var closing: String {
+        if isEndingWritten { return "" }
         let reply = verdict?.reply ?? ""
         guard QZShellTime.replyLines(reply).isEmpty, session.phase.isOver, case let .story(step) = session.question.body else { return reply }
-        return step.text
+        return QZShell.words(step)
     }
+    private static func words(_ step: QZStoryStep) -> String { [step.title, step.text].filter { !QZShellTime.replyLines($0).isEmpty }.joined(separator: "\n") }
+
+    /// 题面底下那一两行现在写什么。竹简坏掉的那句里已经写着回应，这里不再写，只念；剧情选择没有题面，字交给画面插在正文和选项之间。
+    public func feedback(_ now: Double) -> String {
+        switch session.question.body.kind {
+        case .story: ""
+        case .choice where message?.tone == .wrong: ""
+        default: messageText(now)
+        }
+    }
+    /// 剧情选择插在正文和选项之间的那句：提示，或者上一句换来的回应。别的题是空的。
+    public func storyHint(_ now: Double) -> String { session.question.body.kind == .story ? messageText(now) : "" }
+
+    /// 没做对就结束了（次数用完）。剧情选择没有对错，不算。
+    public var isLost: Bool { if case .ended = session.phase { session.question.body.kind != .story } else { false } }
 
     public var canContinue: Bool { stage == .reading && session.canContinue }
 
@@ -247,7 +276,9 @@ public struct QZShell: Equatable, Sendable {
     private mutating func receiveFinal(_ result: QZSubmitResult, _ id: String) -> [Effect] {
         guard finalState == .sending else { return [] }
         if case let .verdict(v) = result, v.outcome != .wrong {
-            finalState = .none; session.finalAccepted(id, reply: v.reply)
+            finalState = .none; session.finalAccepted(id, reply: v.reply, word: v.word)
+            // 普通主题的大词跟着这一份来，成品上也要有
+            if answered.body.kind == .order { answered = session.question }
             return v.reply.isEmpty ? [] : [.announce(v.reply)]
         }
         finalState = .unsent
@@ -275,14 +306,26 @@ public struct QZShell: Equatable, Sendable {
             if session.phase.isOver {
                 message = nil
                 if answered.body.kind != .story { answered = session.question; answer = session.question.confirmed ?? answer }
-                effects.append(.announce((verdict.outcome == .right ? "对了。" : "") + closing))
+                // 画面还在（不是找回来的那一份），又没有回应：最后一段由它接着写，也由它念
+                if case let .next(step) = verdict.outcome, !restored, QZShellTime.replyLines(verdict.reply).isEmpty { isEndingWritten = !QZShell.words(step).isEmpty }
+                let said = (verdict.outcome == .right ? "对了。" : "") + closing
+                if !said.isEmpty { effects.append(.announce(said)) }
                 // 找回来的那一份：题的画面里没有东西可演，直接看回应。选择题自己摆得回去，照样演完。
                 effects += sendFinal() + (restored && !QZShell.putsBack(answered.body.kind) ? settle() : [.watchSettle])
             } else {
                 message = verdict.reply.isEmpty ? nil : Message(text: verdict.reply, tone: .plain, showAt: now)
+                if !verdict.reply.isEmpty { effects.append(.announce(verdict.reply)) }
             }
         }
         return effects
+    }
+
+    /// 等了太久，题的画面一直没说演完：外壳自己往下走。最后一段多半没写成，改由外壳写。
+    public mutating func overdue() -> [Effect] {
+        guard stage == .live, session.phase.isOver else { return [] }
+        guard isEndingWritten else { return settle() }
+        isEndingWritten = false
+        return [.announce(closing)] + settle()
     }
 
     private mutating func settle() -> [Effect] {
@@ -291,8 +334,9 @@ public struct QZShell: Equatable, Sendable {
         return release() + reveal()
     }
 
-    /// 停到上面以后谁来：宠物；有对错的题一次答对，再来一颗星。
+    /// 停到上面以后谁来：宠物；有对错的题一次答对，再来一颗星。没做对就结束的，都不来。
     private func reveal() -> [Effect] {
+        if isLost { return [] }
         guard session.question.body.kind != .story else { return [.petRight(first: false)] }
         return session.firstTry ? [.petRight(first: true), .star] : [.petRight(first: false)]
     }
@@ -316,7 +360,7 @@ public struct QZShell: Equatable, Sendable {
     public mutating func landed() -> [Effect] {
         guard stage == .landing, let verdict else { return [] }
         stage = .closed
-        return [.finished(QZFinished(questionID: session.question.id, verdict: verdict, answer: answer, firstTry: session.firstTry, hints: hints, path: path))]
+        return [.finished(QZFinished(questionID: session.question.id, verdict: verdict, answer: answer, firstTry: session.firstTry && !isLost, hints: hints, path: path))]
     }
 
     /// 离开：题没做完也能走，摆好的、交了一半的都不动，只把边缘返回还回去。

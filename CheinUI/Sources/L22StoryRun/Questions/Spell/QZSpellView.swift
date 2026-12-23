@@ -12,6 +12,7 @@ public struct QZSpellView: View {
     private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
     @State private var model = QZSpellModel()
     @GestureState private var pressing = false
+    @Environment(\.qzQuestionReady) private var ready
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
         self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
@@ -43,7 +44,7 @@ public struct QZSpellView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task(id: QZSpellModel.Key(context)) { await model.prepare(question, context) }
-        .onChange(of: model.isReady) { sync() }
+        .onChange(of: model.isReady) { sync(); if model.isReady { ready?() } }
         .onChange(of: phase) { sync() }
         .onChange(of: context.refusals) { sync() }
         .onChange(of: pressing) { _, on in

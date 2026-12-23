@@ -22,6 +22,7 @@ public struct QZStoryView: View {
     @State private var model = QZStoryModel()
     @GestureState private var pressing = false
     @Environment(\.qzStoryHint) private var hint
+    @Environment(\.qzQuestionReady) private var ready
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
         self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
@@ -50,7 +51,7 @@ public struct QZStoryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task(id: QZStoryModel.Key(context)) { await model.prepare(question, context) }
-        .onChange(of: model.isReady) { sync(); model.say(hint) }
+        .onChange(of: model.isReady) { sync(); model.say(hint); if model.isReady { ready?() } }
         .onChange(of: phase) { sync() }
         .onChange(of: question.body) { sync() }
         .onChange(of: context.refusals) { sync() }
@@ -65,7 +66,7 @@ public struct QZStoryView: View {
         .onDisappear { if model.isTouching { send(model.up()) } }
     }
 
-    private func sync() { send(model.sync(phase: phase, question: question, refusals: context.refusals)) }
+    private func sync() { send(model.sync(phase: phase, question: question, refusals: context.refusals, hint: hint)) }
     private func send(_ events: [QZEvent]) { for event in events { onEvent(event) } }
 
     // MARK: 手
@@ -230,10 +231,10 @@ final class QZStoryModel {
         hint = text
         _ = change { $0.say(text); return [] }
     }
-    func sync(phase: QZSession.Phase, question: QZQuestion, refusals: Int) -> [QZEvent] {
+    func sync(phase: QZSession.Phase, question: QZQuestion, refusals: Int, hint now: String) -> [QZEvent] {
         let before = desk?.isWaiting ?? false
         let events = change { $0.sync(phase: phase, question: question, refusals: refusals) }
-        if before, let desk, !desk.isWaiting { hint = "" } // 上一段的提示不带到下一段
+        if before, let desk, !desk.isWaiting { hint = now } // 上一段的提示不带到下一段；上一句换来的回应要带过去
         if before, let desk, !desk.isWaiting, let text = desk.record.said.last?.text { warm(question, desk, text) }
         return events
     }
@@ -245,7 +246,9 @@ final class QZStoryModel {
 
     private func change(_ work: (inout QZStoryDesk) -> [QZEvent]) -> [QZEvent] {
         guard var next = desk else { return [] }
-        let events = work(&next)
+        let page = next.board.scene.id, events = work(&next)
+        // 翻页那一会儿纸面不收提示，新的一段摆好了再放上去
+        if next.board.scene.id != page, !hint.isEmpty { next.say(hint) }
         repaint(next)
         desk = next
         // 先存，再交：交到一半被杀掉，字迹也找得回来

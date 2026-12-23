@@ -17,6 +17,7 @@ public struct QZImageView: View {
     @State private var model = QZImageModel()
     @State private var hasEnded = false
     @GestureState private var isPressing = false
+    @Environment(\.qzQuestionReady) private var ready
     @Environment(\.displayScale) private var displayScale
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
@@ -45,7 +46,12 @@ public struct QZImageView: View {
         .onAppear(perform: open)
         .onChange(of: phase) { sync() }
         .onChange(of: context.refusals) { sync() }
-        .onChange(of: model.isReady) { sync() }
+        .onChange(of: model.isReady) { sync(); if model.isReady { ready?() } }
+        .task {
+            // 图还在下也算准备好：等满 2.5 秒就先摆占位，点得动、能重试，不能当成坏了
+            try? await Task.sleep(for: .seconds(2.6))
+            if !Task.isCancelled, isDownloading { ready?() }
+        }
         .onChange(of: isPressing) { _, on in
             // 手势被系统收走时没有 onEnded：当作没画
             if !on, model.isTouching { send(model.up(cancelled: true)) }
@@ -57,6 +63,10 @@ public struct QZImageView: View {
         sync()
         // 打开就已经做完了，没有收尾可演
         if phase.isOver, !hasEnded { hasEnded = true; onEvent(.settled) }
+    }
+    private var isDownloading: Bool {
+        guard case let .image(items) = question.body else { return false }
+        return items.contains { if case .waiting = QZImageShelf.now($0) { true } else { false } }
     }
     private func sync() { send(model.sync(phase: phase, refusals: context.refusals)) }
     private func send(_ events: [QZEvent]) { for event in events { onEvent(event) } }
