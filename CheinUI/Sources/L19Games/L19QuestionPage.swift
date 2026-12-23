@@ -39,10 +39,11 @@ enum L19QuestionRoute: Equatable {
     static func of(_ station: L19PlayStation, canSubmit: Bool, kitPlayed: Bool = false, ready: Set<QZKind> = L19QuestionRoute.ready) -> L19QuestionRoute {
         guard canSubmit, !station.done, !station.locked, !station.closed else { return .old }
         if !kitPlayed {
-            if station.fork { return ready.contains(.story) ? .question(.fork) : .old }
             if let name = station.questionKit, kits.contains(name) {
                 return name == "branch" && !ready.contains(.story) ? .old : .question(.kit)
             }
+            // 主机认不出玩法、只说有岔路时才走岔路卡那个接口。
+            if station.fork { return ready.contains(.story) ? .question(.fork) : .old }
             if station.kit { return .old }
         }
         guard let kit = L19QuestionDesk.baseKit(station), ready.contains(kit.question.body.kind) else { return .old }
@@ -174,7 +175,7 @@ final class L19QuestionDesk {
     static func open(stationID: Int, source: L19QuestionRoute.Source, model: L19Session) async -> Found {
         guard let gate = model.questionGate(stationID), let station = model.liveStation(stationID) else { return .old }
         let outbox = makeOutbox()
-        let run = model.livePlay?.runKey ?? "\(gate.scope)"
+        let run = "\(gate.scope)"
         let scope = "\(gate.data.l19AccountKey ?? "-")|\(gate.scope)"
         switch source {
         case .base:
@@ -204,7 +205,7 @@ final class L19QuestionDesk {
                 return .old
             }
             guard let config = L19QuestionWords.json(read.config),
-                  let kit = QZKit(read.kit, config: config, id: "\(run)-\(stationID).\(read.kit)", title: read.title, canHint: read.canHint) else {
+                  let kit = QZKit(read.kit, config: config, id: "\(read.run.isEmpty ? run : read.run)-\(stationID).\(read.kit)", title: read.title, canHint: read.canHint) else {
                 log(read.kit, "不认得")
                 return .old
             }

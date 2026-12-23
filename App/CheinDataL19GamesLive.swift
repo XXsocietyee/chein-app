@@ -272,7 +272,8 @@ import QuestifyCore
             stepwise: check?.available ?? false,
             judge: check?.judge.flatMap(Self.data),
             unsettled: advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase),
-            canHint: canHint
+            canHint: canHint,
+            run: String(state.sessionID)
         ))
     }
 
