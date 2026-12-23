@@ -72,8 +72,8 @@ public struct StoryToolsFace: Equatable, Sendable {
 /// 获得道具的那条提示：从右边滑进来。
 public enum StoryNoticeMotion {
     public static let width = 260.0, trailing = 12.0
-    /// 安全区往下：罗盘那一排的下面，网页是屏幕顶下 148。
-    public static let top = 101.0
+    /// 安全区往下：右边那几个按钮下面 6，网页是屏幕顶下 148。
+    public static let top = 6 + StoryHudLayout.below + StoryHudLayout.disc + 6
     public static let stay = 2.6, slide = 0.6, fade = 0.3, gone = 0.5
     public static let curve = (0.2, 1.2, 0.3, 1.0)
     /// 藏着的时候往右挪自己宽度的 1.2 倍。
