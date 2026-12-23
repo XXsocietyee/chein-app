@@ -175,8 +175,8 @@ public struct ProjectEditCredentials: Equatable {
             try check(credentials)
             guard try store.pending(session: session, identity: operation.identity) == operation else { return .unknown }
             dispatched.dispatchStarted = true
-            dispatched.dispatchedAt = Date()
             try store.savePending(dispatched, session: session)
+            try? store.markDispatched(operation.operationID, session: session)
         } catch { return .notSent }
         do {
             if let topicID = operation.identity.topicID { try await checkSelfUseAuthority(topicID: topicID, credentials: credentials) }

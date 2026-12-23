@@ -620,7 +620,7 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 
 // MARK: a lost answer on an update
 
-@MainActor private func topicSendStalePending(sentAgo: TimeInterval?, now: Date) throws -> (ProjectEditPending, ProjectEditSnapshot) {
+@MainActor private func topicSendStalePending() throws -> (ProjectEditPending, ProjectEditSnapshot) {
     var stored = topicSendDraft()
     stored.baseRevision = "r1"
     let baseline = ProjectEditSnapshot(topicID: 501, scope: .full, draft: stored)
@@ -630,39 +630,38 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     var pending = ProjectEditPending(operationID: UUID(), ownerKey: "17:topic-send-1222:7", identity: try ProjectEditDraftIdentity(topicID: 501),
                                      payload: payload, baseline: baseline)
     pending.dispatchStarted = true
-    pending.dispatchedAt = sentAgo.map { now.addingTimeInterval(-$0) }
     return (pending, baseline)
 }
 
 @MainActor @Test func aStaleUpdateIsSettledByReadingTheTopicAgain() throws {
     let now = Date()
-    let (pending, baseline) = try topicSendStalePending(sentAgo: 120, now: now)
+    let (pending, baseline) = try topicSendStalePending()
+    let sentAt: Date? = now.addingTimeInterval(-120)
     // Arrived: the stored content is what the update sent.
     var arrived = pending.baseline!.draft
     arrived.name = "城市线索路线 · 改"
     arrived.baseRevision = "r2"
-    #expect(ProjectEditCoordinator.staleUpdateDecision(pending, fresh: .init(topicID: 501, draft: arrived), now: now) == .acknowledged)
+    #expect(ProjectEditCoordinator.staleUpdateDecision(pending, sentAt: sentAt, fresh: .init(topicID: 501, draft: arrived), now: now) == .acknowledged)
     // Not arrived: the stored revision is still the baseline's.
-    #expect(ProjectEditCoordinator.staleUpdateDecision(pending, fresh: baseline, now: now) == .notSent)
+    #expect(ProjectEditCoordinator.staleUpdateDecision(pending, sentAt: sentAt, fresh: baseline, now: now) == .notSent)
     // Something else changed it: the fresh read becomes the baseline.
     var other = baseline.draft
     other.description = "别处改过"
     other.baseRevision = "r3"
-    #expect(ProjectEditCoordinator.staleUpdateDecision(pending, fresh: .init(topicID: 501, draft: other), now: now) == .rebased)
+    #expect(ProjectEditCoordinator.staleUpdateDecision(pending, sentAt: sentAt, fresh: .init(topicID: 501, draft: other), now: now) == .rebased)
     // The read failed: stays unknown.
-    #expect(ProjectEditCoordinator.staleUpdateDecision(pending, fresh: nil, now: now) == .wait)
+    #expect(ProjectEditCoordinator.staleUpdateDecision(pending, sentAt: sentAt, fresh: nil, now: now) == .wait)
 }
 
 @MainActor @Test func aYoungUpdateOrACreateIsNeverSettledThisWay() throws {
     let now = Date()
-    let (young, baseline) = try topicSendStalePending(sentAgo: 10, now: now)
-    #expect(ProjectEditCoordinator.staleUpdateDecision(young, fresh: baseline, now: now) == .wait)
-    // A record from before `dispatchedAt` existed counts as old.
-    let (old, _) = try topicSendStalePending(sentAgo: nil, now: now)
-    #expect(ProjectEditCoordinator.staleUpdateDecision(old, fresh: baseline, now: now) == .notSent)
+    let (pending, baseline) = try topicSendStalePending()
+    #expect(ProjectEditCoordinator.staleUpdateDecision(pending, sentAt: now.addingTimeInterval(-10), fresh: baseline, now: now) == .wait)
+    // A record from before the dispatch time was kept counts as old.
+    #expect(ProjectEditCoordinator.staleUpdateDecision(pending, sentAt: nil, fresh: baseline, now: now) == .notSent)
     let create = ProjectEditPending(operationID: UUID(), ownerKey: "17:topic-send-1222:7", identity: try ProjectEditDraftIdentity(),
                                     payload: [:], baseline: nil)
-    #expect(ProjectEditCoordinator.staleUpdateDecision(create, fresh: baseline, now: now) == .wait)
+    #expect(ProjectEditCoordinator.staleUpdateDecision(create, sentAt: nil, fresh: baseline, now: now) == .wait)
 }
 
 // MARK: place-country

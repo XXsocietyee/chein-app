@@ -171,6 +171,16 @@ public enum ProjectEditRestore {
         guard let left = try? encoder.encode(lhs), let right = try? encoder.encode(rhs) else { return false }
         return left == right
     }
+    /// ui2 1222: when an operation's request went out, kept beside (not inside) its pending record. Missing on older
+    /// records, which count as old.
+    public func markDispatched(_ operationID: UUID, session: ProjectEditSession, at date: Date = Date()) throws {
+        try storage.write(Data(String(date.timeIntervalSince1970).utf8), key: key(session, "dispatchedAt:" + operationID.uuidString))
+    }
+    public func dispatchedAt(_ operationID: UUID, session: ProjectEditSession) -> Date? {
+        guard let data = try? storage.read(key(session, "dispatchedAt:" + operationID.uuidString)),
+              let text = String(data: data, encoding: .utf8), let seconds = TimeInterval(text) else { return nil }
+        return Date(timeIntervalSince1970: seconds)
+    }
     public func clearPending(session: ProjectEditSession, identity: ProjectEditDraftIdentity) throws {
         try storage.remove(key(session, "pending:" + identity.bucket))
     }
@@ -181,8 +191,6 @@ public struct ProjectEditPending: Codable, Equatable {
     public let identity: ProjectEditDraftIdentity
     public let payload: [String: ProjectEditJSON]
     public var dispatchStarted: Bool? = nil
-    /// ui2 1222: when the request went out (optional: older records have none and count as old).
-    public var dispatchedAt: Date? = nil
     /// Only stamped by the paired technical producer before its exact request is dispatched.
     /// Missing on historical local-only UUIDs: those records cannot be retried or reconciled.
     public var serverRequest: ProjectEditRequestContract.Submit? = nil

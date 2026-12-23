@@ -334,11 +334,12 @@ public struct ProjectEditContinuation {
     }
 
     /// The plain decision (no reads, no writes). `fresh` nil = the read failed.
-    public static func staleUpdateDecision(_ pending: ProjectEditPending, fresh: ProjectEditSnapshot?, now: Date,
+    /// `sentAt` nil = an older record without a dispatch time: it counts as old.
+    public static func staleUpdateDecision(_ pending: ProjectEditPending, sentAt: Date?, fresh: ProjectEditSnapshot?, now: Date,
                                            minimumAge: TimeInterval = 60) -> StaleUpdateResolution {
         guard let topicID = pending.identity.topicID, pending.dispatchStarted == true, pending.completedTopicID == nil,
               pending.serverAcknowledged != true, pending.serverRequestCommitted != true else { return .wait }
-        if let sent = pending.dispatchedAt, now.timeIntervalSince(sent) < minimumAge { return .wait }
+        if let sentAt, now.timeIntervalSince(sentAt) < minimumAge { return .wait }
         guard let fresh, fresh.topicID == topicID else { return .wait }
         if storedContentMatches(fresh, pending) { return .acknowledged }
         if let base = pending.baseline, !base.draft.baseRevision.isEmpty, fresh.draft.baseRevision == base.draft.baseRevision { return .notSent }
@@ -364,7 +365,8 @@ public struct ProjectEditContinuation {
         guard let id = initial.topicID, !isBusy, let session = capturedSession, let pending, pending.identity.topicID == id,
               pending.dispatchStarted == true, pending.completedTopicID == nil, pending.serverAcknowledged != true,
               pending.serverRequestCommitted != true else { return .wait }
-        if let sent = pending.dispatchedAt, now.timeIntervalSince(sent) < minimumAge { return .wait }
+        let sentAt: Date? = store.dispatchedAt(pending.operationID, session: session)
+        if let sentAt, now.timeIntervalSince(sentAt) < minimumAge { return .wait }
         generation += 1; let stamp = generation; state = .loading
         var fresh: ProjectEditSnapshot?
         do {
@@ -374,7 +376,7 @@ public struct ProjectEditContinuation {
         } catch {
             guard active(session, stamp) else { return .wait }
         }
-        let decision = Self.staleUpdateDecision(pending, fresh: fresh, now: now, minimumAge: minimumAge)
+        let decision = Self.staleUpdateDecision(pending, sentAt: sentAt, fresh: fresh, now: now, minimumAge: minimumAge)
         do {
             guard decision != .wait, let fresh,
                   let durable = try store.pending(session: session, identity: pending.identity),
