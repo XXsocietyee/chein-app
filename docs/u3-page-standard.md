@@ -53,3 +53,7 @@ No passes for sale on iOS; no AI in 1.0 (its entries go in `feature/no-ai-v1-122
 4. Shared entries. Checks with results against the base. Not compiled.
 
 When everything is done, comment "Ready for ui-3" with the head commit and the counts. Do not remove `[WIP]`. ui-3 answers with comments on the PR.
+
+## Decision: impact-memory
+- `impact-memory` (老城记忆) has its own agent on `ui/u3-impact-memory-1223`; the discover agent changes nothing there. Decided by the coordinator, 12-23 01:56 UTC: keep the page (approved look, honest empty state, no sample numbers) and HIDE its entry in Release until the server stores the data: the row 老城记忆地图 in `emptyBody` of `ImpactMonthPage` (`L01Frame/ImpactSafety.swift`) shows only where samples are allowed (`CheinData.samplesAllowed`), without leaving an empty list or gap, plus a contract test for it. This answers point 6 of that agent's task: the agent on `ui/u3-impact-memory-1223` does it.
+This replaces every older line about impact-memory in this file.
