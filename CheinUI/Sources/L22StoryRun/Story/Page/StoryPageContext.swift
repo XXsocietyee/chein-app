@@ -24,6 +24,13 @@ public struct StoryPageContext {
     public var next: Next
     /// 主题名，写在「第几章」后面；空着就只写第几章。
     public var theme: String
+    /// 这一章的全部站，按顺序，服务器给的；正文只讲到现在这一站，后面几站要靠它。没给就用正文里有的。
+    public var stops: [StoryStop]
+    /// 「边走边听」。没有旁白就是 nil，不画。
+    public var onListen: (() -> Void)?
+    /// 站在右下角的宠物，整块画面由宠物组给；`petBubble` 是它那句话的气泡有多高。
+    public var pet: AnyView?
+    public var petBubble: Double
     /// 这一章第一站是全程的第几站；这一章约几分钟（不知道就不写）。
     public var firstStop: Int
     public var minutes: Int?
@@ -48,11 +55,11 @@ public struct StoryPageContext {
     /// 还有站没到就想进下一章：主机用现有的提示条说这一句。
     public var onNotice: (CheinCopy) -> Void
 
-    public init(next: Next = .ending, theme: String = "", firstStop: Int = 1, minutes: Int? = nil, stopsDone: Int? = nil, scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
+    public init(next: Next = .ending, theme: String = "", firstStop: Int = 1, minutes: Int? = nil, stopsDone: Int? = nil, stops: [StoryStop] = [], onListen: (() -> Void)? = nil, pet: AnyView? = nil, petBubble: Double = 0, scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
                 busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
                 dragging: Bool = false, paused: Bool = false, overlay: AnyView? = nil,
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in }) {
-        self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.scope = scope; self.store = store; self.busy = busy; self.stop = stop; self.onMap = onMap
+        self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.stops = stops; self.onListen = onListen; self.pet = pet; self.petBubble = petBubble; self.scope = scope; self.store = store; self.busy = busy; self.stop = stop; self.onMap = onMap
         self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.onSeen = onSeen; self.onNotice = onNotice
     }
 }

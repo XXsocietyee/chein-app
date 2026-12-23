@@ -87,6 +87,11 @@ public struct StoryChapterRoute: View {
         marks = StoryRouteMark.marks(chapter, firstNumber: firstStopNumber); self.minutes = minutes
     }
 
+    /// 正文只讲到现在这一站时，直接给这一章的全部站。
+    public init(stops: [StoryStop], firstStopNumber: Int = 1, minutes: Int? = nil) {
+        marks = StoryRouteMark.marks(stops, firstNumber: firstStopNumber); self.minutes = minutes
+    }
+
     public var body: some View {
         if let line = StoryFrontText.route(stops: marks.count, minutes: minutes) {
             VStack(alignment: .leading, spacing: 6) {

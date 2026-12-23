@@ -25,6 +25,10 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     /// 背景跟着走的那个数，只有背景读。
     private(set) var shownOffset = 0.0
 
+    /// 正在往下读：「边走边听」收成小圆，停 0.9 秒再展开。
+    private(set) var isReadingDown = false
+    @ObservationIgnored private var calm: Task<Void, Never>?
+
     @ObservationIgnored private(set) var chapterID: String?
     @ObservationIgnored private(set) var scope: StoryPlaceScope?
     @ObservationIgnored private(set) var keeper = StoryPlaceKeeper(chapterID: "", saved: nil, layout: "")
@@ -52,6 +56,16 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
         offset = 0; shownOffset = 0; progress = 0; waiting = false; revealed = []; seen = []; visible = []; begun = false
     }
 
+    private func moved(down: Bool) {
+        if down, !isReadingDown { isReadingDown = true }
+        guard isReadingDown else { return }
+        calm?.cancel()
+        calm = Task { [weak self] in
+            guard (try? await Task.sleep(for: .milliseconds(900))) != nil else { return }
+            self?.isReadingDown = false
+        }
+    }
+
     func setPending(_ id: Int?) { way.setPending(id) }
 
     /// 内容坐标里的位置。换章时新一章的行可能比 `open` 先量好，所以按章分开放。
@@ -64,6 +78,7 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     func ordered(_ rows: [StoryPageRow]) -> [StoryRowFrame] { rows.compactMap { frame($0.id) } }
 
     func scrolled(_ m: StoryPageMeasure, rows: [StoryPageRow], layout: StoryPageLayout, signature: String) {
+        if m.offset != offset, begun { moved(down: m.offset > offset) }
         offset = m.offset; content = m.content
         if abs(shownOffset - offset) >= 0.5 { shownOffset = offset }
         if let next = frame(Self.nextID) {

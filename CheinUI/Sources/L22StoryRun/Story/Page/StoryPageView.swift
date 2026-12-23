@@ -58,7 +58,8 @@ public struct StoryPageView: View {
         GeometryReader { geo in
             let safe = geo.safeAreaInsets
             let layout = StoryPageLayout(width: geo.size.width, height: geo.size.height + safe.top + safe.bottom,
-                                         safeTop: safe.top, safeBottom: safe.bottom, type: em / 17)
+                                         safeTop: safe.top, safeBottom: safe.bottom, type: em / 17,
+                                         sealed: skin.look == .paper && (page.stopsDone ?? 0) > 0, dock: page.pet != nil ? StoryPageLayout.petDock : page.onListen != nil ? StoryPageLayout.listenDock : 0)
             ZStack(alignment: .top) {
                 StoryPageBackdrop(model: model, chapter: chapter.number, still: reduced, paused: covered || scene != .active)
                 scroll(layout)
@@ -77,6 +78,16 @@ public struct StoryPageView: View {
                         .padding(.leading, 16)
                         .padding(.top, 58)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if page.overlay == nil {
+                    ZStack(alignment: .bottomTrailing) {
+                        if let pet = page.pet { pet.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
+                        if let listen = page.onListen {
+                            StoryListenPill(model: model, away: page.petBubble > StoryPageLayout.tallBubble || covered, action: listen)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .ignoresSafeArea(edges: .bottom)
                 }
                 if let overlay = page.overlay {
                     overlay.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
@@ -177,9 +188,9 @@ public struct StoryPageView: View {
     }
 
     private func fade(_ l: StoryPageLayout) -> some View {
-        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: l.barBottom / l.height),
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .clear, location: l.fadeStart / l.height),
                                .init(color: .black, location: l.fadeTop / l.height), .init(color: .black, location: 1 - l.fadeBottom / l.height),
-                               .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                               .init(color: .clear, location: 1 - l.fadeEnd / l.height), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
     }
 
     // MARK: 接着滑
@@ -262,10 +273,6 @@ public struct StoryPageView: View {
                 .accessibilitySortPriority(StoryPageOrder.title.priority)
                 .modifier(StoryArrive(y: carry, opacity: 1, motion: .storyCarry))
                 .padding(.bottom, 34)
-            StoryChapterRoute(chapter: chapter, firstStopNumber: page.firstStop, minutes: page.minutes)
-                .padding(.top, -8)
-                .padding(.bottom, 30)
-                .accessibilitySortPriority(StoryPageOrder.title.priority)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(rows) { row in
                     let delay = fresh[row.id]
@@ -274,6 +281,8 @@ public struct StoryPageView: View {
                         .storyCue(active: target == .readOn && !model.begun && row.id == rows.first?.id, kind: .scroll)
                         .modifier(StoryArrive(y: delay == nil ? 0 : 14, opacity: delay == nil ? 1 : 0, motion: .easeOut(duration: 0.52).delay(delay ?? 0)))
                         .modifier(StoryRowProbe(id: row.id, length: length(row), space: Self.inside) { model.measured($0, chapterID: chapterID, layout: layout) })
+                    // 第一句讲完，先交代这一章要走哪几站
+                    if row.id == opening ?? rows.first?.id { route }
                 }
             }
             .modifier(StoryArrive(y: 0, opacity: carry == 0 ? 1 : 0, motion: .easeOut(duration: StoryCarry.duration)))
@@ -292,6 +301,15 @@ public struct StoryPageView: View {
         .padding(.horizontal, layout.margin)
         .frame(width: layout.width)
         .coordinateSpace(.named(Self.inside))
+    }
+
+    @ViewBuilder private var route: some View {
+        Group {
+            if page.stops.isEmpty { StoryChapterRoute(chapter: chapter, firstStopNumber: page.firstStop, minutes: page.minutes) }
+            else { StoryChapterRoute(stops: page.stops, firstStopNumber: page.firstStop, minutes: page.minutes) }
+        }
+        .padding(.top, -8)
+        .padding(.bottom, 30)
     }
 
     private func length(_ row: StoryPageRow) -> Int? {

@@ -117,10 +117,13 @@ public struct StoryRouteMark: Identifiable, Equatable, Sendable {
 
     /// 走过的打勾；第一个能去的是现在该去的；其余在前面等着。最多一个「现在」。
     public static func marks(_ chapter: StoryChapter, firstNumber: Int = 1) -> [StoryRouteMark] {
-        let stops = chapter.blocks.compactMap { block -> StoryStop? in
+        marks(chapter.blocks.compactMap { block -> StoryStop? in
             if case .stop(let stop) = block.kind { return stop }
             return nil
-        }
+        }, firstNumber: firstNumber)
+    }
+
+    public static func marks(_ stops: [StoryStop], firstNumber: Int = 1) -> [StoryRouteMark] {
         let now = stops.firstIndex { [.open, .arrived, .checking].contains($0.state) }
         return stops.enumerated().map { index, stop in
             var state = index == now ? State.now : .ahead

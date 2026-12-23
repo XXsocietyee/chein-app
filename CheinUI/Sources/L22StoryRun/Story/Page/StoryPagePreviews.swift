@@ -11,9 +11,14 @@ enum StoryPageSample {
     private static func text(_ id: String, _ words: String) -> StoryBlock { StoryBlock(id: id, kind: .text(words)) }
     private static func stop(_ id: Int, _ name: String, _ state: StoryStop.State) -> StoryBlock { StoryBlock(id: "s\(id)", kind: .stop(StoryStop(id: id, name: name, state: state))) }
 
+    private static let names = ["没有签的那一件", "洇开的两个字", "断成四截的带子"]
+    private static func state(_ n: Int, _ done: Int) -> StoryStop.State {
+        n <= done ? .done(.text(["寄给妈妈", "渡口", "末班船"][n - 1])) : n == done + 1 ? .open : .locked("")
+    }
+
     /// 第一章。`done` 是走完几站。
     static func first(done: Int = 0) -> StoryChapter {
-        func state(_ n: Int) -> StoryStop.State { n <= done ? .done(.text(["寄给妈妈", "渡口", "末班船"][n - 1])) : n == done + 1 ? .open : .locked("") }
+        func state(_ n: Int) -> StoryStop.State { self.state(n, done) }
         var blocks = [text("a", "今晚是失物招领处的最后一夜。\n明早八点，搬东西的车就到。"),
                       text("b", "你只要做一件事：天亮以前，把架子上的东西送走。\n阿蓬说它也能帮忙。它挑了最轻的那把伞。"),
                       stop(1, "没有签的那一件", state(1))]
@@ -26,7 +31,7 @@ enum StoryPageSample {
     static func page(_ look: Look, _ palette: Palette = .standard, done: Int = 0, hp: Int = 5) -> some View {
         let run = StoryRunSnapshot(vitals: RunStats(hp: hp, sta: 8, luck: 2), start: start, rollable: done >= 3 ? .mid : nil)
         return StoryPageView(chapter: first(done: done), snapshot: run) { print($0) }
-            .storyPage(StoryPageContext(next: .chapter(number: 2, name: "簿子上的名字"), theme: "最后一件失物", minutes: 9, stopsDone: done,
+            .storyPage(StoryPageContext(next: .chapter(number: 2, name: "簿子上的名字"), theme: "最后一件失物", minutes: 9, stopsDone: done, stops: names.enumerated().map { StoryStop(id: $0.offset + 1, name: $0.element, state: state($0.offset + 1, done)) }, onListen: {},
                                         stop: { StoryStopExtra(distance: $0.id == done + 1 ? "320 米" : nil) }))
             .environment(\.storySkin, StorySkin(look, palette))
             .preferredColorScheme(StorySkin(look, palette).isLight ? .light : .dark)
