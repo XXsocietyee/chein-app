@@ -56,13 +56,15 @@ public struct StoryRunPage {
     /// 记住读到哪里用。没登录是 nil，就不记。
     public var account: String?, run: String?
     public var card: StoryCardExtras
+    /// 背包、线索、提示这些现有接口读到的东西：拿到东西的提示、盖印飞进背包都看它。游玩菜单里的七张卡用 `StoryToolsSheet`。
+    public var tools: StoryToolsRead?
 
     public init(title: String, subtitle: String = "", kicker: String = "", cover: URL? = nil, facts: [StoryFact] = [], firstStop: StoryFirstStop? = nil,
                 chapterImages: [URL] = [], summary: String = "", chapters: [StoryChapter], ending: StoryEnding? = nil, said: StorySaid? = nil, sideSaid: StorySaid? = nil,
-                isFinished: Bool = false, account: String? = nil, run: String? = nil, card: StoryCardExtras = StoryCardExtras()) {
+                isFinished: Bool = false, account: String? = nil, run: String? = nil, card: StoryCardExtras = StoryCardExtras(), tools: StoryToolsRead? = nil) {
         self.title = title; self.subtitle = subtitle; self.kicker = kicker; self.cover = cover; self.facts = facts; self.firstStop = firstStop
         self.chapterImages = chapterImages; self.summary = summary; self.chapters = chapters; self.ending = ending; self.said = said; self.sideSaid = sideSaid
-        self.isFinished = isFinished; self.account = account; self.run = run; self.card = card
+        self.isFinished = isFinished; self.account = account; self.run = run; self.card = card; self.tools = tools
     }
 }
 

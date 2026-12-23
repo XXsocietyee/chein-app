@@ -15,6 +15,8 @@ public struct StoryRunView: View {
 
     @State private var host = StoryHost()
     @State private var reach = StoryPageReach()
+    /// 结局上「收下」那行字走到纪念卡上面去。
+    @Namespace private var titles
     /// 陪着的那只。进了故事才有，一局一只，不能中途换。
     @State private var buddy: StoryHostPet?
     /// 做完的题的记号在屏幕哪里，成品往那里飞。
@@ -99,9 +101,9 @@ public struct StoryRunView: View {
             }
         case .story: story
         case .ending:
-            StoryEndingView(ending: ending, said: page.said, roll: run?.end, title: page.title, onEvent: handle)
+            StoryEndingView(ending: ending, said: page.said, roll: run?.end, title: page.title, take: page.card.heading, titleSpace: titles, onEvent: handle)
         case .card:
-            StoryCardView(title: page.title, ending: ending, said: page.said, sideSaid: page.sideSaid, rolls: rolls, pet: pet, extras: card, onAgain: actions.again, onRecord: actions.record, onEvent: handle)
+            StoryCardView(title: page.title, ending: ending, said: page.said, sideSaid: page.sideSaid, rolls: rolls, pet: pet, extras: card, onAgain: actions.again, onRecord: actions.record, titleSpace: titles, onEvent: handle)
         }
     }
 
@@ -124,6 +126,8 @@ public struct StoryRunView: View {
                     stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage)) }, scope: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run), reach: reach, busy: store.busy != nil || isWorking,
                     stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered,
                     isTextHidden: isTextHidden || host.cover == .heal, onBack: onBack, onNotice: actions.notice))
+                .storyStampFlights(page.tools, paused: isCovered || isRolling)
+                .storyItemNotices(page.tools, paused: isCovered || isRolling)
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen))
             if case .roll(let spot) = host.cover { duel(spot).id(spot) }
@@ -268,7 +272,7 @@ public struct StoryRunView: View {
         case .openSide: openSide()
         case .roll: host.openRoll(run)
         case .nextChapter: host.next(run, chapters: chapters, finished: page.isFinished)
-        case .openCard: host.openCard()
+        case .openCard: withAnimation(reduced ? nil : StoryHeadingMove.animation) { host.openCard() }
         case .feel(let name): feel.play(name)
         }
     }
