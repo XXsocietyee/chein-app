@@ -286,7 +286,7 @@ final class L10TeamsLive: L10TeamsData {
                 let ticket: String = row.ticketName ?? ""
                 let subtitle: String = [start, ticket].filter { !$0.isEmpty }.joined(separator: " · ")
                 return L10TeamRegistrationData(id: row.id, activityID: activityID, title: row.title ?? "",
-                                               subtitle: subtitle, started: row.teamStartedNow)
+                                               subtitle: subtitle, started: row.teamStartedNow, start: start)
             }
             return picked.isEmpty ? .empty : .loaded(picked)
         } catch {
@@ -331,7 +331,8 @@ final class L10TeamsLive: L10TeamsData {
             let reader: TeamCoordinator = session.makeTeamCoordinator()
             await reader.loadDetail(.id(teamID), requireMembership: true)
             let code: String? = reader.detail?.team.inviteCode.flatMap { $0.isEmpty ? nil : $0 }
-            return .created(teamID: teamID, inviteCode: code)
+            let title: String = reader.detail?.team.title ?? ""
+            return .created(teamID: teamID, inviteCode: code, title: title)
         case .unknown:
             return .unknown
         case .rejected:

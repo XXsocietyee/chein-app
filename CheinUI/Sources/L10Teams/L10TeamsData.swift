@@ -176,13 +176,16 @@ public struct L10TeamRegistrationData: Sendable, Equatable, Identifiable {
     public let subtitle: String
     /// The session has started: only an invite-only team can be created.
     public let started: Bool
+    /// Start time alone, shown at the trailing edge of 场次. Empty when the server sent none.
+    public let start: String
 
-    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool) {
+    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool, start: String = "") {
         self.id = id
         self.activityID = activityID
         self.title = title
         self.subtitle = subtitle
         self.started = started
+        self.start = start
     }
 }
 
@@ -196,8 +199,8 @@ public enum L10TeamCreationLoad: Sendable, Equatable {
 }
 
 public enum L10TeamCreateResult: Sendable, Equatable {
-    /// `inviteCode` is nil when the follow-up team read did not return one.
-    case created(teamID: Int, inviteCode: String?)
+    /// `inviteCode` is nil and `title` empty when the follow-up team read did not return them.
+    case created(teamID: Int, inviteCode: String?, title: String = "")
     case rejected(message: String?)
     case notSent
     case unknown
