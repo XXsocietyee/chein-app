@@ -77,7 +77,7 @@ public struct QZMatchView: View {
                     .updating($pressing) { _, state, _ in state = true }
                     .onChanged { value in
                         if model.isTouching {
-                            send(model.move(value.location))
+                            send(model.move(value.steady))
                         } else {
                             send(model.down(value.startLocation, phase: phase))
                         }

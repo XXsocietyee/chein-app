@@ -94,7 +94,7 @@ public struct QZChoiceDotView: View {
                     .updating($pressing) { _, state, _ in state = true }
                     .onChanged { value in
                         if !model.isTouching { send(model.down(value.startLocation, top, phase)) }
-                        send(model.move(value.location, top))
+                        send(model.move(value.steady, top))
                     }
                     .onEnded { _ in send(model.up(cancelled: false)) }
             )
