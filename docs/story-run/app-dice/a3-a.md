@@ -1,3 +1,5 @@
+> **总负责 12-23 17:09 更正：启动消息里「先装好 Swift 并跑通 check.sh」这句作废。云端不许用任何办法装 Swift，也不改环境设置；已经装了的，不要再用。规则用 node 按同一份考题验，标「Swift 未跑」，Swift 由组长在本机跑。**
+
 # A3-a 骰子 · 分支 dice/a3-a · 测试目录 `Die` · 前缀 `SRDie`
 只能写：`Dice/Die/`、`CheinUI/Checks/dice/Tests/Die/`。
 原型：`proto/run/src/die.js`（全部）、`skin.js`（颜色）、`dice.js` 里「拎起、甩出去」「滚」两段。

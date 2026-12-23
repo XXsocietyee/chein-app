@@ -1,3 +1,5 @@
+> **总负责 12-23 17:09 更正：启动消息里「先装好 Swift 并跑通 check.sh」这句作废。云端不许用任何办法装 Swift，也不改环境设置；已经装了的，不要再用。规则用 node 按同一份考题验，标「Swift 未跑」，Swift 由组长在本机跑。**
+
 # A3-b 开局、分点、较量 · 分支 dice/a3-b · 测试目录 `Duel` · 前缀 `SRDuel`、`SRDeal`
 只能写：`Dice/Duel/`、`CheinUI/Checks/dice/Tests/Duel/`。
 原型：`proto/run/src/dice.js`（全部）、`open.js`（全部）、`duel.css`、`run.css`、`run.js` 的 `bonus` 和调 `DICE.open` 的三处、`packs.js`、`stage.js` 的进出场（故事那一页倒下去成地面，掷完再立起来）。

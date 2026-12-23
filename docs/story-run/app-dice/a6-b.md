@@ -1,3 +1,5 @@
+> **总负责 12-23 17:09 更正：启动消息里「先装好 Swift 并跑通 check.sh」这句作废。云端不许用任何办法装 Swift，也不改环境设置；已经装了的，不要再用。规则用 node 按同一份考题验，标「Swift 未跑」，Swift 由组长在本机跑。**
+
 # A6-b 反馈与震动 · 分支 dice/a6-b · 测试目录 `Feel` · 前缀 `SRFeel`
 只能写：`Feel/`、`CheinUI/Checks/dice/Tests/Feel/`。
 原型：`proto/run/src/feel.js`（全部）；所有 `src/*.js`、`kit/*.js`、`kinds/*/kind.js` 里的 `vibrate(` 和 `SFX.cue(`（每一处都要在表里有着落）；`sfxmap.js`（只看有哪些名字）。

@@ -1,3 +1,5 @@
+> **总负责 12-23 17:09 更正：启动消息里「先装好 Swift 并跑通 check.sh」这句作废。云端不许用任何办法装 Swift，也不改环境设置；已经装了的，不要再用。规则用 node 按同一份考题验，标「Swift 未跑」，Swift 由组长在本机跑。**
+
 # A4-c 宠物模式 · 分支 dice/a4-c · 测试目录 `PetMode` · 前缀 `SRPetMode`
 只能写：`Pet/Mode/`、`CheinUI/Checks/dice/Tests/PetMode/`。
 原型：`proto/run/site/pet.js`（「一屏两面：听故事 / 和阿蓬玩」以下全部）、`legs.js`、`props.js`、`hands.js` 的五个通用模块、`play3d.js` 的 `GAMES`、`pet.css`、`hands.css`。

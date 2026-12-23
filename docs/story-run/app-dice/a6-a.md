@@ -1,3 +1,5 @@
+> **总负责 12-23 17:09 更正：启动消息里「先装好 Swift 并跑通 check.sh」这句作废。云端不许用任何办法装 Swift，也不改环境设置；已经装了的，不要再用。规则用 node 按同一份考题验，标「Swift 未跑」，Swift 由组长在本机跑。**
+
 # A6-a 恢复球 · 分支 dice/a6-a · 测试目录 `Heal` · 前缀 `SRHeal`
 只能写：`Heal/`、`CheinUI/Checks/dice/Tests/Heal/`。
 原型：`proto/run/src/ball.js`（全部）、`dot.js`（球的四种画法）、`feel.js` 的 `shape` 和 `MID`（心和闪电的形状）。

@@ -1,3 +1,5 @@
+> **总负责 12-23 17:09 更正：启动消息里「先装好 Swift 并跑通 check.sh」这句作废。云端不许用任何办法装 Swift，也不改环境设置；已经装了的，不要再用。规则用 node 按同一份考题验，标「Swift 未跑」，Swift 由组长在本机跑。**
+
 # A-验收 · 分支 dice/app-dice-accept · 测试目录 `Accept` · 前缀 `SRAccept`
 只能写：`CheinUI/Checks/dice/Tests/Accept/`、`CheinUI/Checks/dice/accept.sh`、`CheinUI/Checks/dice/ref/`、`docs/story-run/app-dice/ACCEPTANCE.md`。**不改产品代码。**
 

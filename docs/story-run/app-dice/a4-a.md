@@ -1,3 +1,5 @@
+> **总负责 12-23 17:09 更正：启动消息里「先装好 Swift 并跑通 check.sh」这句作废。云端不许用任何办法装 Swift，也不改环境设置；已经装了的，不要再用。规则用 node 按同一份考题验，标「Swift 未跑」，Swift 由组长在本机跑。**
+
 # A4-a 阿蓬本体 · 分支 dice/a4-a · 测试目录 `PetBody` · 前缀 `SRPet`
 只能写：`Pet/Body/`、`CheinUI/Checks/dice/Tests/PetBody/`。
 原型：`proto/run/site/pet.js` 的 `CLIP`、`actor()` 和「跟在故事页右下角」、`proto/run/site/play3d.js` 里画阿蓬的部分（`raw view hop squash put petBox`、软身子 `flesh`）、`proto/run/src/dice.js` 的 `actor()`、`buddy.js`（做题时怎么来怎么走）、序列图 `proto/run/site/pet/*.webp`（一格 480×508，一行 8 格）。
