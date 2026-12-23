@@ -467,7 +467,10 @@ struct EventOpsScreen: View {
         case .refused(let message):
             OfficeInlineError(
                 title: CheinCopy(zh: "提交没有完成", en: "Not submitted"),
-                detail: message.isEmpty ? CheinCopy(zh: "请稍后重试", en: "Please try again later") : Self.serverText(message),
+                // In English a Chinese server sentence would only repeat the title (Not submitted): no detail then.
+                detail: message.isEmpty
+                    ? CheinCopy(zh: "请稍后重试", en: "Please try again later")
+                    : (lang == .en && L09EventOpsText.hasChinese(message) ? nil : Self.serverText(message)),
                 inset: false
             )
             .transition(L09EventOpsMotion.appear)
