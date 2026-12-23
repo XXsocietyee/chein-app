@@ -45,7 +45,35 @@ public struct DGReceipt: Equatable, Codable, Sendable {
     }
 }
 
-/// 阿蓬的动作，名字和网页的序列图一样。walk 系：f 朝人，r 朝右，s 侧，b 背，q 回头。
+/// 五个宠物。一局开始时定下是谁，中途在外面换了，下一局才生效。认不出的一律当阿蓬。
+/// 五个的动作表、每格大小、脚底位置一致。图在 assets/story-run/pet/<原始值>/<动作>。
+public enum DGPet: String, CaseIterable, Codable, Sendable {
+    case peng, douya, gudu, mashu, mian
+    public init(server value: String?) { self = value.flatMap(DGPet.init(rawValue:)) ?? .peng }
+    public var name: String {
+        switch self { case .peng: "阿蓬"; case .douya: "豆芽"; case .gudu: "咕嘟"; case .mashu: "麻薯"; case .mian: "绵绵" }
+    }
+    /// 台词里写 {pet}，用的时候换成名字。
+    public func fill(_ line: String) -> String { line.replacingOccurrences(of: "{pet}", with: name) }
+}
+
+/// 现在该做什么，靠东西自己先动一下来说：一进来示范一次，五秒没动再示范一次；手一碰就停。
+public struct DGNudge: Equatable, Sendable {
+    public static let wait = 5.0
+    private var since: Double?
+    public init() {}
+    /// 每次刷新叫一次；返回 true 就该放一遍示范。now 是外面传进来的秒数。
+    public mutating func tick(now: Double, busy: Bool) -> Bool {
+        if busy { since = now; return false }
+        if let last = since, now - last < Self.wait { return false }
+        since = now
+        return true
+    }
+    /// 换了一步：新的一步从头示范。
+    public mutating func reset() { since = nil }
+}
+
+/// 宠物的动作，名字和网页的序列图一样。walk 系：f 朝人，r 朝右，s 侧，b 背，q 回头。
 public enum DGPetClip: String, CaseIterable, Codable, Sendable {
     case idle, walk, sniff, cheer, sad, sleep, talk, poke, walkf, walkr, walks, walkb, walkq
 }
@@ -122,8 +150,9 @@ public struct DGCamera: Equatable, Sendable {
 
 public enum DGDieLight: String, CaseIterable, Sendable { case none, passed, failed, critical, lucky }
 
-/// 阿蓬的口子。Pet/Body/ 实现，Duel/、Win/、Heal/、Pet/Mode/ 用它。
+/// 宠物的口子。Pet/Body/ 实现，Duel/、Win/、Heal/、Pet/Mode/ 用它。
 @MainActor public protocol DGPetHandle: AnyObject {
+    var pet: DGPet { get }
     var spot: DGGround { get }
     /// 头顶在屏幕上哪里，气泡跟着它。
     var headOnScreen: (x: Double, y: Double) { get }

@@ -26,4 +26,23 @@ final class DiceSharedTests: XCTestCase {
         var a = DGRandom(seed: 7), b = DGRandom(seed: 7)
         XCTAssertEqual((0..<20).map { _ in a.next() }, (0..<20).map { _ in b.next() })
     }
+
+    func testPets() {
+        XCTAssertEqual(DGPet.allCases.map(\.rawValue), ["peng", "douya", "gudu", "mashu", "mian"])
+        XCTAssertEqual(DGPet(server: nil), .peng)
+        XCTAssertEqual(DGPet(server: "nobody"), .peng)
+        XCTAssertEqual(DGPet.mashu.fill("{pet}掷了 9"), "麻薯掷了 9")
+    }
+
+    func testNudgeShowsAtOnceThenAfterFiveIdleSeconds() {
+        var nudge = DGNudge()
+        XCTAssertTrue(nudge.tick(now: 0, busy: false))
+        XCTAssertFalse(nudge.tick(now: 4.9, busy: false))
+        XCTAssertTrue(nudge.tick(now: 5, busy: false))
+        XCTAssertFalse(nudge.tick(now: 8, busy: true))
+        XCTAssertFalse(nudge.tick(now: 12.9, busy: false))
+        XCTAssertTrue(nudge.tick(now: 13, busy: false))
+        nudge.reset()
+        XCTAssertTrue(nudge.tick(now: 13.1, busy: false))
+    }
 }
