@@ -789,3 +789,19 @@ enum L17LiveOffer: Equatable {
         }
     }
 }
+
+/// play-session reads a real play only with `activityId` or `topicId` (`L19GamesData` scope); without one a live
+/// play shows 链接已失效. Every L17 push of play-session takes its params from here.
+enum L17PlayLink {
+    /// Previews (no live provider): no params, the sample play. Live: the topic's server id, or nil when the lane id
+    /// is not a server topic; the caller then offers no play button.
+    @MainActor static func params(topicLaneID: String?) -> [String: String]? {
+        params(topicLaneID: topicLaneID, live: L17Live.isLive)
+    }
+
+    static func params(topicLaneID: String?, live: Bool) -> [String: String]? {
+        guard live else { return [:] }
+        guard let id = L17Live.serverID(topicLaneID) else { return nil }
+        return ["topicId": "\(id)"]
+    }
+}

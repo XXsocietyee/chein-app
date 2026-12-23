@@ -484,10 +484,11 @@ struct L17TopicDetail: View {
         ]
         if runSummary != nil { items.append(L17MenuItem(id: "tdt-history", title: L17Copy("游玩记录", "Run history"))) }
         items += [
-            L17MenuItem(id: "tdt-text", title: L17Copy("文字大小", "Text size")),
-            L17MenuItem(id: "tdt-map", title: L17Copy("查看路线地图", "View the route map")),
-            L17MenuItem(id: "tdt-report", title: L17Copy("举报", "Report"), destructive: true)
+            L17MenuItem(id: "tdt-text", title: L17Copy("文字大小", "Text size"))
         ]
+        // Live: roam-map shows the city map, not this route, so 查看路线地图 is left out.
+        if !liveMode { items.append(L17MenuItem(id: "tdt-map", title: L17Copy("查看路线地图", "View the route map"))) }
+        items.append(L17MenuItem(id: "tdt-report", title: L17Copy("举报", "Report"), destructive: true))
         session.present(.menu(L17Menu(id: "tdt-more", title: nil, items: items)))
     }
 
@@ -673,9 +674,9 @@ struct L17TopicDetail: View {
     private var overlays: some View {
         ZStack {
             if let flip {
-                // Live: play-session needs the run of a ticket, which a chapter card does not carry.
+                // Live: play-session reads a real play only with `topicId`, and only a ticket holder has one to play.
                 L17TdChapterFlip(index: flip.index, source: flip.rect, onClose: { self.flip = nil },
-                                 onStart: liveMode ? nil : { session.go(CheinLink.to("play-session")) })
+                                 onStart: chapterPlay.map { params -> () -> Void in { session.go(CheinLink.to("play-session"), params: params) } })
                 .id(flip.id)
             }
             if let character {
@@ -735,6 +736,12 @@ struct L17TopicDetail: View {
     }
 
     private var freeSelfPlay: Bool { liveMode && liveOffer == .selfPlay }
+
+    /// 开始这一章: previews push the sample play; live only with a ticket, carrying the topic's id.
+    private var chapterPlay: [String: String]? {
+        if liveMode && !applied { return nil }
+        return L17PlayLink.params(topicLaneID: topicID)
+    }
 
     private var liveHasSessions: Bool { !(L17LiveCache.tickets[topicID] ?? []).isEmpty }
 
@@ -1954,6 +1961,9 @@ struct L17TopicDetail: View {
         // Live progress isn't in the topic contract; never light sample stops on a real topic.
         let done = applied && !liveMode ? 2 : 0
         return VStack(alignment: .leading, spacing: 0) {
+            // Live: roam-map reads no topic, so it would show the city map and not this route (ui-3, 12-23): the card
+            // and its 地图 pill are left out. The chapters below keep their own 22 pt top.
+            if !liveMode {
             Button(action: { session.go(CheinLink.to("roam-map"), params: ["topic": L17LiveCache.wireID(topic.id)]) }) {
                 L17TdRouteMap(lit: done)
                     .frame(maxWidth: .infinity)
@@ -1980,6 +1990,7 @@ struct L17TopicDetail: View {
             .padding(.horizontal, CheinPaperMetric.side)
             .padding(.top, 22)
             .accessibilityLabel(Text(L17Copy("打开路线地图", "Open the route map").text(lang)))
+            }
             ForEach(L17Data.chapters) { chapter in
                 Text(chapter.title.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
@@ -2772,7 +2783,9 @@ struct L17CheckoutSheet: View {
 
     private func keepPlaying() {
         session.dismissSheets()
-        session.go(CheinLink.to("play-session"))
+        // Without the topic's id a real play shows 链接已失效; then the sheet only closes and the topic page stays.
+        guard let params = L17PlayLink.params(topicLaneID: session.cart.topicID) else { return }
+        session.go(CheinLink.to("play-session"), params: params)
     }
 
     #if DEBUG
@@ -3168,7 +3181,9 @@ struct L17PrepSheet: View {
                 return
             }
             session.dismissSheets()
-            session.go(CheinLink.to("play-session"))
+            // Live: the topic's id comes along (a real play without one shows 链接已失效).
+            guard let params = L17PlayLink.params(topicLaneID: session.cart.topicID) else { return }
+            session.go(CheinLink.to("play-session"), params: params)
         }
     }
 }
