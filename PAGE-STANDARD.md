@@ -20,11 +20,18 @@ You are a cloud agent for the UI lead ui-1 (owner of CheinDesign, the frame and 
 - `ui/no-false-share-1223`: share boards and 已保存到相册 / 已发送给微信好友 that do nothing. `ui/games-real-share-1222`: the same in L19Games.
 - `ui/colour-neutral-1222` (#900): every colour. Do not touch colours, `sealInk`, danger buttons, unread marks.
 - `feature/no-ai-v1-1223`: all AI entries (shop character chat, AI guide, AI 策划, merchant AI).
-- L19Games, L06Messages, L07Discord, L08Clubs, L09ClubOffice, L10Teams, L17Topics, L18Publish, L21Collect belong to other leads: a fault there is one line in your list.
+- L02Discover, L06Messages, L07Discord, L11Checkout, L12Passes, L13Orders, L14Wallet (ui-3), L08Clubs, L09ClubOffice, L10Teams, L18Publish, L21Collect and quest-cert (ui-2), L17Topics (both), L19Games except play-story and play-chapter (games) belong to other leads: a fault there is one line in your list.
 - `proto/`: do not change it. If the HTML itself is wrong or has a dead button, list it.
 
 ## Decided already, not a fault
 iOS 1.0 sells no 通行证 (no price, no buy button); no AI in 1.0; the photo check at stops is off (photo taken, not checked); Discord servers (L07) are not in 1.0; crew-diary and channel-info stay closed; US players see the in-app support page and no phone number, the support e-mail row is hidden while its value is empty; US payments only through Apple; Monopoly, Mist and Orienteering are the owner's finished games, embedded unchanged, with ONE channel button and nothing else on top; hearts and unread marks are white (number black); a disabled button is the whole button at 38 %; settings order 隐私与定位, 登录密码, 登录的设备; money, order and server days in China time, player events in the phone's zone, sessions in the zone of their place.
+
+## Faults that review has found already (code of batch 26r at e805eec98); repair them first, in the area that owns the page
+- **roam, most important:** `poi-detail`: `L03Entry.resolve` answers `.missingPOI` for every hosted call (`L03RoamLive/L03Chrome.swift` ~391; the test `L03RoamLiveTests/Contract.swift` ~45 pins it). Merchants from the search, merchants on the search map and liked places open this page, so a player always ends on 找不到这个节点. The page must load the real place from the id it is given (look at how `place-card` and the App adapters read a place), with loading, not found and error states; the test then pins the right behaviour.
+- **roam:** `roam-record`: a row in 漫游记录 opens the OLD record screen (`L04Passport/L04Chrome.swift` ~421). It must open the page of the approved HTML with the real record.
+- **account:** `member-profile/<id>` opens the OLD profile (`App/QuestifyApp.swift` ~568) from posts, chats, club members and followers. Other players must see the profile page of the approved HTML (`user-profile`) with live data and the actions follow, message, report and block that work today. Nothing that works in the old page may get lost.
+- **journey:** `journey-landing`, `journey-seats` and `journey-settle` always say 链接已失效 inside the app (`L05Journey/Flow.swift` ~43); `L19Games/L19Xmas.swift` ~321 pushes `journey-landing`; the report hides 结算 already.
+- **all:** `city-stamp`, `poi-challenge` and `complaint` can show 暂未开放: prove that a live player never lands there, or hide the way in.
 
 ## The status table (in the PR text, one row per page, no page left out)
 `| page | reachable in Release (from where) | A | B | C | D | E | what fails (state, file:line) | fixed here / open / other branch |`
