@@ -292,3 +292,21 @@ struct SRPetCache: Equatable, Sendable {
         return out
     }
 }
+
+/// 一句话在气泡里怎么断：放得下就一行；放不下先在「！？。」后面断；没有就别让末一行只剩一两个字。
+enum SRPetWords {
+    static func width(_ text: some StringProtocol) -> Double { text.unicodeScalars.reduce(0) { $0 + ($1.value > 0x2E7F || $1.value == 0x2026 ? 1 : 0.55) } }
+
+    /// room 是一行放得下几个字。
+    static func fold(_ text: String, room: Double) -> String {
+        let all = Array(text)
+        guard room >= 4, !text.contains("\n"), width(text) > room else { return text }
+        let ends = all.indices.dropLast().filter { "！？。…!?".contains(all[$0]) && !"！？。…!?」』”）".contains(all[$0 + 1]) }
+        func longer(_ i: Int) -> Double { max(width(String(all[...i])), width(String(all[(i + 1)...]))) }
+        if let i = ends.min(by: { longer($0) < longer($1) }), longer(i) <= room { return String(all[...i]) + "\n" + String(all[(i + 1)...]) }
+        guard width(text) <= room * 2, width(text) - room.rounded(.down) <= 2 else { return text }
+        let half = all.count / 2, near = all.indices.dropLast(2).filter { $0 >= 1 && longer($0) <= room && !"，。！？、：；…」』”）,.!?".contains(all[$0 + 1]) }
+        guard let i = near.min(by: { (all[$0] == "，" ? 0 : 4) + abs($0 + 1 - half) < (all[$1] == "，" ? 0 : 4) + abs($1 + 1 - half) }) else { return text }
+        return String(all[...i]) + "\n" + String(all[(i + 1)...])
+    }
+}

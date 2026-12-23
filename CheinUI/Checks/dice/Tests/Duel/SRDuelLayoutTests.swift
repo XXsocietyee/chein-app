@@ -89,6 +89,12 @@ final class SRDuelLayoutTests: XCTestCase {
         XCTAssertEqual(SRDuelLayout.hintSlide(0), 0); XCTAssertEqual(SRDuelLayout.hintSlide(SRDuelLayout.hintLength), 0, accuracy: 1e-9)
     }
 
+    func testStrayDieIsBroughtBack() {
+        XCTAssertEqual(SRDuelLayout.astray(x: 200, width: 390), 0)
+        XCTAssertEqual(SRDuelLayout.astray(x: 340, width: 390), 80, accuracy: 1e-9)
+        XCTAssertEqual(SRDuelLayout.astray(x: 60, width: 390), -70, accuracy: 1e-9)
+    }
+
     /// 没掷完按返回：从骰子现在的位置和大小起，正好缩进故事里那个字后面。
     func testRetreatIsTheArrivalBackwards() {
         let die = (x: 190.0, y: 660.0, radius: 90.0), home = (x: 300.0, y: 400.0, width: 34.0)
