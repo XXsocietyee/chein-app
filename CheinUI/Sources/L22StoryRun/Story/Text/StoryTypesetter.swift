@@ -69,6 +69,19 @@ final class StoryTypeset {
         for c in chars { starts.append(at); at += c.utf16.count }
         starts.append(at)
 
+        // 最后一行只剩一个字：定好从哪儿换行，再排一遍。
+        var heads: [Int] = []
+        manager.enumerateTextLayoutFragments(from: manager.documentRange.location, options: [.ensuresLayout]) { fragment in
+            let base = storage.offset(from: storage.documentRange.location, to: fragment.rangeInElement.location)
+            for line in fragment.textLineFragments where line.characterRange.length > 0 { heads.append(breaker.index(utf16: base + line.characterRange.location)) }
+            return true
+        }
+        if let last = StoryTextFlow.lastBreak(lines: heads, in: chars) {
+            breaker.last = last
+            manager.invalidateLayout(for: manager.documentRange)
+            manager.ensureLayout(for: manager.documentRange)
+        }
+
         var rows: [(NSTextLineFragment, CGFloat)] = [], lines: [StoryTextLine] = []
         manager.enumerateTextLayoutFragments(from: manager.documentRange.location, options: [.ensuresLayout]) { fragment in
             let base = storage.offset(from: storage.documentRange.location, to: fragment.rangeInElement.location)
@@ -104,6 +117,8 @@ final class StoryTypeset {
 private final class StoryLineBreaker: NSObject, NSTextLayoutManagerDelegate {
     private let chars: [Character]
     private var indexes: [Int] = []
+    /// 过了这个字就不许再换行。
+    var last = Int.max
 
     init(_ chars: [Character]) {
         self.chars = chars
@@ -116,7 +131,8 @@ private final class StoryLineBreaker: NSObject, NSTextLayoutManagerDelegate {
 
     func textLayoutManager(_ textLayoutManager: NSTextLayoutManager, shouldBreakLineBefore location: any NSTextLocation, hyphenating: Bool) -> Bool {
         let at = textLayoutManager.offset(from: textLayoutManager.documentRange.location, to: location)
-        return StoryTextFlow.mayBreak(before: index(utf16: at), in: chars)
+        let i = index(utf16: at)
+        return i <= last && StoryTextFlow.mayBreak(before: i, in: chars)
     }
 }
 

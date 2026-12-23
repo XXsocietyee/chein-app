@@ -355,6 +355,8 @@ public struct StoryPageView: View {
         }
         reach.die = { model.dieSpot == .zero ? nil : model.dieSpot }
         reach.mark = { id in
+            // 写过的那句整宽留着，没有小记号
+            if let stop = Self.stop(id, in: chapter), page.stop(stop).keepsake != nil { return nil }
             guard let block = Self.marked(id, in: chapter) else { return nil }
             let size = StoryEchoMetrics.markSize, unit = layout.type
             func target() -> Double? { model.frame(block).map { model.reachable($0.top - StoryPageLayout.backTop, height: layout.height) } }
