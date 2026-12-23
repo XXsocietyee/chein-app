@@ -26,14 +26,20 @@ struct StoryHostLoading: View {
 }
 
 struct StoryHostBack: View {
-    let skin: Skin, act: () -> Void
+    let skin: Skin
+    /// 开局那一屏返回钮旁边有主题名，和网页一样。
+    var title = ""
+    let act: () -> Void
     var body: some View {
+        HStack(spacing: 6) { button; if !title.isEmpty { Text(verbatim: title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color(skin.ink)).lineLimit(1) } }
+            .padding(.leading, 12)
+    }
+    private var button: some View {
         Button(action: act) {
             Image(systemName: "chevron.backward").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color(skin.ink))
                 .frame(width: 44, height: 44).modifier(StoryBarGlass(shape: Circle(), touch: true)).contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .padding(.leading, 12)
         .accessibilityLabel("返回")
         .accessibilityIdentifier("nav.back")
     }

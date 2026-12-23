@@ -35,9 +35,11 @@ public extension StoryRunSource {
 
 public struct StoryRunQuestion {
     public var question: QZQuestion, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?
+    /// 这一站的 `nodeId`。没开掷骰、急停的局照它逐项判；不给就整份交。
+    public var node: String?
     /// 打开之前服务器就说做完了，给 `passed` 和 `answer`，直接看回应。
-    public init(_ question: QZQuestion, missedBefore: Bool = false, passed: QZVerdict? = nil, answer: QZPayload? = nil) {
-        self.question = question; self.missedBefore = missedBefore; self.passed = passed; self.answer = answer
+    public init(_ question: QZQuestion, missedBefore: Bool = false, passed: QZVerdict? = nil, answer: QZPayload? = nil, node: String? = nil) {
+        self.node = node; self.question = question; self.missedBefore = missedBefore; self.passed = passed; self.answer = answer
     }
 }
 
