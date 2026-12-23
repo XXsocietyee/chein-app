@@ -1,0 +1,17 @@
+{"from": "网页原型 dice.js open.js win.js：在浏览器里真的掷一次，读 WIN.last.marks；画图调用置空，时钟照常走。毫秒。加成是四颗心加一件 +2",
+ "before": "骰子落定到交给输赢", "play": "输赢从开头到能往下走",
+ "fixed": {"flyIn": 600, "ready": {"first": 780, "mid": 90, "end": 140}, "sit": 420, "flyBack": 420, "fade": 460, "farewell": 260, "stand": 520, "fall": 560},
+ "cases": [
+{"kind": "mid", "n": 4, "luck": 0, "tier": "far", "before": 765, "play": 1727},
+{"kind": "mid", "n": 2, "luck": 3, "tier": "lucky", "before": 1039, "play": 2494},
+{"kind": "mid", "n": 11, "luck": 0, "tier": "edge", "before": 1713, "play": 2052},
+{"kind": "mid", "n": 15, "luck": 0, "tier": "win", "before": 1311, "play": 1590},
+{"kind": "mid", "n": 20, "luck": 0, "tier": "crit", "before": 298, "play": 2413},
+{"kind": "end", "n": 14, "luck": 0, "tier": "near", "before": 1053, "play": 2797},
+{"kind": "end", "n": 5, "luck": 0, "tier": "far", "before": 747, "play": 2693},
+{"kind": "end", "n": 12, "luck": 0, "tier": "far", "before": 747, "play": 2797},
+{"kind": "end", "n": 20, "luck": 0, "tier": "crit", "before": 353, "play": 3125},
+{"kind": "first", "n": 15, "luck": 0, "tier": "win", "before": 182, "play": 2086},
+{"kind": "first", "n": 3, "luck": 0, "tier": "far", "before": 188, "play": 1861},
+{"kind": "first", "n": 20, "luck": 0, "tier": "crit", "before": 189, "play": 2741}
+]}
