@@ -201,7 +201,12 @@ private struct SRPetModeLayer: View {
             let paint = SRPetPlayPaint(camera: scene.camera, tone: stage.tone, colors: stage.colors, skin: scene.skin, time: scene.reduced ? 0 : scene.time, ghost: nil)
             guard isFront else {
                 if let r = scene.ringNow { paint.base.ring(r.spot, age: r.age, big: r.big, c) }
-                if scene.kit == nil, let item = scene.standing { paint.prop(item, rig: scene.rig, c) }
+                if scene.kit == nil, let item = scene.standing {
+                    // 七十以外慢慢融进天色，走近了才清楚。
+                    var far = c
+                    far.opacity *= 1 - min(0.8, max(0, (item.spot.distance - 70) / 230))
+                    paint.prop(item, rig: scene.rig, far)
+                }
                 return
             }
             paint.base.draw(scene.items, c)

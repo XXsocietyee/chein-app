@@ -13,7 +13,7 @@ struct SRPetModeKitView: View {
         switch content {
         case .unpack, .dial: EmptyView()   // 拆开、数一数在 SRPetPlayKitView 里画
         case .trim(let text, let keep, let need): SRPetModeKitTrim(rule: .init(text: text, keep: keep, need: need), m: material, colors: colors, isSerif: look == .paper, feel: feel, say: say, onSolved: onSolved)
-        case .overlay(let before, let after): SRPetModeKitOverlay(before: before, after: after, feel: feel, onSolved: onSolved)
+        case .overlay(let before, let after): SRPetModeKitOverlay(before: before, after: after, colors: colors, feel: feel, onSolved: onSolved)
         case .join(let picture, let columns, let rows, let ratio): SRPetModeKitJoin(rule: .init(columns: columns, rows: rows, ratio: ratio), picture: picture, colors: colors, feel: feel, onSolved: onSolved)
         }
     }
@@ -51,6 +51,12 @@ private struct SRPetModePicture: ViewModifier {
 
 private let kitWidth = SRPetModeKit.width
 
+/// 做成了在底下写一句。位置一直留着，出来的时候别的不挪。
+private struct SRPetModeKitDone: View {
+    let text: String, isOn: Bool, colors: SRPetModeColors
+    var body: some View { Text(text).font(.headline).foregroundStyle(colors.ink.color).opacity(isOn ? 1 : 0).accessibilityHidden(!isOn) }
+}
+
 // MARK: 按
 
 private struct SRPetModeKitTrim: View {
@@ -64,6 +70,7 @@ private struct SRPetModeKitTrim: View {
 
     var body: some View {
         let cell = kitWidth / Double(SRPetModeKit.Trim.columns), rows = (rule.letters.count + SRPetModeKit.Trim.columns - 1) / SRPetModeKit.Trim.columns
+        let dot = min(20, max(6, (kitWidth - 130) / Double(max(1, rule.keep)) - 6))   // 字留得多就小一点，一排放得下
         VStack(spacing: 14) {
             ZStack(alignment: .topLeading) {
                 ForEach(rule.letters.indices, id: \.self) { i in
@@ -84,14 +91,14 @@ private struct SRPetModeKitTrim: View {
                 isTouching = true; if hit { feel(.tap) }
             }.onEnded { _ in isTouching = false; rule.up() })
             HStack {
-                Text("\(rule.kept.count) / \(rule.keep)").font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(m.ink.tint)
+                HStack(alignment: .firstTextBaseline, spacing: 0) { Text("\(rule.kept.count)").font(.title.weight(.semibold).monospacedDigit()); Text(" / \(rule.keep)").font(.callout.weight(.semibold).monospacedDigit()) }.foregroundStyle(m.ink.tint).lineLimit(1).accessibilityElement(children: .combine)
                 Spacer()
-                HStack(spacing: 6) { ForEach(0..<rule.keep, id: \.self) { i in Circle().fill(rule.kept.count <= rule.keep && i < rule.kept.count ? m.mark.tint : m.ink.tint.opacity(0.16)).frame(width: 14, height: 14) } }.accessibilityHidden(true)
+                HStack(spacing: 6) { ForEach(0..<rule.keep, id: \.self) { i in Circle().fill(rule.kept.count <= rule.keep && i < rule.kept.count ? m.mark.tint : m.ink.tint.opacity(0.16)).frame(width: dot, height: dot).scaleEffect(rule.isReady ? 1.12 : 1) } }.accessibilityHidden(true)
             }.padding(.horizontal, 14)
             SRPetModeAction(title: "就这样", colors: colors, isPrimary: true) {
                 switch rule.submit() {
                 case .notReady: break
-                case .missing(let words): feel(.answerWrong); say(words)
+                case .missing(let words): feel(.answerWrong); say(words.isEmpty ? "好像少了点什么。" : words)
                 case .ok: feel(.answerRight)
                 }
             }.disabled(!rule.isReady).opacity(rule.isReady ? 1 : 0.4).padding(.horizontal, 14)
@@ -114,7 +121,7 @@ private struct SRPetModeKitTrim: View {
 // MARK: 对
 
 private struct SRPetModeKitOverlay: View {
-    let before: URL, after: URL, feel: (DGFeel) -> Void, onSolved: () -> Void
+    let before: URL, after: URL, colors: SRPetModeColors, feel: (DGFeel) -> Void, onSolved: () -> Void
     @State private var old: CGImage?
     @State private var new: CGImage?
     @State private var rule = SRPetModeKit.Overlay(height: 230)
@@ -124,14 +131,17 @@ private struct SRPetModeKitOverlay: View {
     @State private var hasBar = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
+        VStack(spacing: 12) { board; SRPetModeKitDone(text: "对上了", isOn: rule.isSolved, colors: colors) }
+    }
+    private var board: some View {
         let h = rule.height, near = rule.closeness
-        ZStack(alignment: .topLeading) {
+        return ZStack(alignment: .topLeading) {
             picture(new, h)
             picture(old, h).mask(alignment: .leading) { Rectangle().frame(width: kitWidth * rule.wipe) }
                 .scaleEffect(0.72 + 0.28 * near).rotationEffect(.degrees(-7 * (1 - near))).opacity(rule.isFit ? 1 : 1 - near * 0.35)
                 .shadow(color: .black.opacity(rule.isFit ? 0 : 0.45), radius: 14, y: 10)
                 .offset(x: (rule.x + (demo ? 0.08 : 0)) * kitWidth, y: (rule.y - (demo ? 0.12 : 0)) * h)
-            if hasBar { Rectangle().fill(.white).frame(width: 3, height: h).overlay(Circle().fill(.white).frame(width: 44, height: 44).shadow(radius: 6, y: 4)).offset(x: kitWidth * rule.wipe - 1.5) }
+            if hasBar { Rectangle().fill(.white).frame(width: 3, height: h).overlay(Circle().fill(.white).frame(width: 44, height: 44).shadow(radius: 6, y: 4).overlay(Arrows().fill(Color(white: 0.07)).frame(width: 26, height: 14))).offset(x: kitWidth * rule.wipe - 1.5) }
         }
         .frame(width: kitWidth, height: h).clipShape(RoundedRectangle(cornerRadius: 12)).contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { g in
@@ -153,6 +163,17 @@ private struct SRPetModeKitOverlay: View {
         }
         .task(id: rule.isSolved) { guard rule.isSolved else { return }; try? await Task.sleep(for: .seconds(0.7)); if !Task.isCancelled { onSolved() } }
     }
+    /// 圆钮上左右两个箭头，中间连着。
+    private struct Arrows: Shape {
+        func path(in r: CGRect) -> Path {
+            var p = Path()
+            let w = r.width, y = r.midY, b = r.height * 0.1
+            p.addLines([CGPoint(x: r.minX, y: y), CGPoint(x: r.minX + w * 0.3, y: r.minY), CGPoint(x: r.minX + w * 0.3, y: y - b), CGPoint(x: r.minX + w * 0.7, y: y - b), CGPoint(x: r.minX + w * 0.7, y: r.minY), CGPoint(x: r.maxX, y: y),
+                        CGPoint(x: r.minX + w * 0.7, y: r.maxY), CGPoint(x: r.minX + w * 0.7, y: y + b), CGPoint(x: r.minX + w * 0.3, y: y + b), CGPoint(x: r.minX + w * 0.3, y: r.maxY)])
+            p.closeSubpath()
+            return p
+        }
+    }
     @ViewBuilder private func picture(_ image: CGImage?, _ h: Double) -> some View {
         if let image { Image(decorative: image, scale: 1).resizable().scaledToFill().frame(width: kitWidth, height: h).clipped() } else { Rectangle().fill(.gray.opacity(0.35)).frame(width: kitWidth, height: h) }
     }
@@ -169,10 +190,13 @@ private struct SRPetModeKitJoin: View {
     @State private var demo = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
+        VStack(spacing: 12) { board; SRPetModeKitDone(text: "拼好了", isOn: rule.isSolved, colors: colors) }
+    }
+    private var board: some View {
         let pw = rule.pieceWidth, ph = rule.pieceHeight, top = rule.pieces.last { !$0.isIn }?.index
-        ZStack(alignment: .topLeading) {
+        return ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 10).fill(colors.ink.color.opacity(0.09)).frame(width: rule.width, height: rule.height)
-            ForEach(0..<(rule.columns * rule.rows), id: \.self) { i in Rectangle().strokeBorder(colors.ink.color.opacity(0.35), lineWidth: 0.75).frame(width: pw, height: ph).offset(x: Double(i % rule.columns) * pw, y: Double(i / rule.columns) * ph) }
+            ForEach(0..<(rule.columns * rule.rows), id: \.self) { i in Rectangle().strokeBorder(colors.ink.color.opacity(0.35), lineWidth: 0.75).opacity(rule.isSolved ? 0 : 1).frame(width: pw, height: ph).offset(x: Double(i % rule.columns) * pw, y: Double(i / rule.columns) * ph) }
             ForEach(rule.pieces, id: \.index) { p in
                 piece(p).frame(width: pw, height: ph).overlay(Rectangle().strokeBorder(.white.opacity(p.isIn ? 0 : 0.35), lineWidth: 1))
                     .shadow(color: .black.opacity(p.isIn ? 0 : 0.4), radius: p.index == rule.held ? 14 : 7, y: p.index == rule.held ? 12 : 5)
@@ -189,7 +213,7 @@ private struct SRPetModeKitJoin: View {
         .animation(reduced ? nil : .easeInOut(duration: 0.35), value: demo)
         .shows($demo, busy: hasTouched).modifier(SRPetModePicture(url: picture, image: $image))
         .accessibilityElement(children: .ignore).accessibilityLabel("拼合，还剩 \(rule.left) 块").accessibilityAddTraits(.isButton).accessibilityAction { hasTouched = true; rule.assist(); feel(.dieSettle) }
-        .task(id: rule.isSolved) { guard rule.isSolved else { return }; try? await Task.sleep(for: .seconds(0.45)); if !Task.isCancelled { onSolved() } }
+        .task(id: rule.isSolved) { guard rule.isSolved else { return }; try? await Task.sleep(for: .seconds(0.9)); if !Task.isCancelled { onSolved() } }
     }
     @ViewBuilder private func piece(_ p: SRPetModeKit.Join.Piece) -> some View {
         if let image {
