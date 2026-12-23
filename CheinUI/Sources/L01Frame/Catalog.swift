@@ -155,6 +155,7 @@ private struct L01HidesOuterBack: ViewModifier {
     let hidden: Bool
 
     func body(content: Content) -> some View {
+        // native-ok: shown in place inside a lane; the page's own back pops that one step, the outer back would leave the whole lane (QA-349)
         if hidden { content.navigationBarBackButtonHidden(true) } else { content }
     }
 }
