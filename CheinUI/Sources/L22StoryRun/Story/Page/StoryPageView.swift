@@ -512,7 +512,7 @@ public struct StoryPageView: View {
 
     private func tail(_ row: StoryPageRow, _ layout: StoryPageLayout, _ target: StoryCue.Target?) -> StoryTextTail? {
         guard !row.tails.isEmpty else { return nil }
-        let can = snapshot.rollable == .mid && !page.busy
+        let can = snapshot.canOpenDie && !page.busy
         return StoryTextTail(count: row.tails.count, width: layout.dieSlot) { i in
             let tail = row.tails[i]
             switch tail.kind {

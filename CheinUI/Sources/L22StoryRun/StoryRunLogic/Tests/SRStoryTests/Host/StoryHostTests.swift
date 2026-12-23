@@ -149,6 +149,25 @@ final class StoryHostTests: XCTestCase {
         XCTAssertEqual(again.stage, .story); XCTAssertEqual(again.chapter, 1)
     }
 
+    /// 收起来的骰子在故事里点得动，提示也指着它，后面的正文停在它前面。
+    func testDieWaitsInTheText() throws {
+        var local = LocalRun()
+        for rolled in [false, true] {
+            if rolled { try local.step(.start(pet: .peng)) { 14 } }
+            let first = chapters(local.run)[0], snapshot = StoryRunSnapshot(.on(local.run), picked: nil, finished: false)
+            XCTAssertEqual(first.blocks.last?.id, StoryWeave.startID)
+            XCTAssertTrue(snapshot.canOpenDie)
+            XCTAssertEqual(StoryPageFlow.hold(first.blocks, in: snapshot, last: false), .die)
+            XCTAssertEqual(StoryCue.current(chapter: first, snapshot: snapshot, busy: false), .roll(blockID: StoryWeave.startID))
+        }
+        let ask = Samples.run("路上没过，问要不要重掷"); var host = StoryHost()
+        host.loaded(.on(ask)); host.begin(.on(ask), chapters: chapters(ask), finished: false); XCTAssertEqual(host.cover, .roll(.mid))
+        host.back(ask); host.changed(ask); XCTAssertNil(host.cover)
+        XCTAssertTrue(StoryRunSnapshot(.on(ask), picked: nil, finished: false).canOpenDie)
+        host.openRoll(ask); XCTAssertEqual(host.cover, .roll(.mid))
+        XCTAssertFalse(StoryRunSnapshot(.on(Samples.run("走故事")), picked: nil, finished: false).canOpenDie)
+    }
+
     func testOfflineStaysPut() {
         var host = StoryHost()
         host.loaded(nil); XCTAssertEqual(host.stage, .loading)
