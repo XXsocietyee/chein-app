@@ -175,73 +175,119 @@ struct TopicEditorScreen: View {
         _soldLocked = State(initialValue: mode == .edit && state == "published")
     }
 
+    // The page is built in steps: as one expression the compiler could not type-check it in time.
     var body: some View {
+        sendingPage
+            .onDisappear {
+                cancelDraftSave()
+                liveForgetIdentity()
+            }
+            .onChange(of: sheet) { old, new in
+                if old == .fork, new != .fork { dropUnfinishedFork() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { liveRefreshClubs() }
+            }
+            .onChange(of: pushed == nil) { _, back in
+                if back { liveRefreshClubs() }
+            }
+            .onChange(of: state) { _, next in cancelDraftSave(); live = next }
+            .onChange(of: live) { _, next in
+                cancelDraftSave()
+                if next == "published" { soldLocked = true }
+                // A signed-out page keeps nothing of the old account's templates.
+                if next == "signed-out" { liveTemplates = nil; templateChecks = [:]; storyFiles = [:] }
+                if next == "off-shelf" || next == "draft" { soldLocked = false }
+                if next == "step2", form.chapters.isEmpty {
+                    form.chapters = [Chapter.fresh(id: nid("ch"), title: "第一章")]
+                }
+            }
+            .accessibilityIdentifier(opened ?? (mode == .edit ? "project-edit" : "publish-topic"))
+            // Full-screen cover (NATIVE-RULES R3): Cancel leading, Done trailing, both system toolbar items.
+            .navigationTitle(live == "step2" && mode == .edit ? c("故事流", "Story flow").text(lang) : "")
+            .l18TitleMode(large: false)
+            .toolbar { editorToolbar }
+            .l18EditorCancel(dirty: edited, shell: kitForm || L18EditorShell.states.contains(live)) { cancelEditing() }
+            .l18Push($pushed)
+            // 创建玩法: template-editor hands back a template the server saved; it goes onto the stop being edited.
+            .environment(\.l18TemplateCreated, { made in adoptCreatedTemplate(templateID: made.id, title: made.title) })
+            .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
+                ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
+    }
+
+    /// What the page shows in its present state.
+    private var stateContent: some View {
+        Group {
+            if live == "loading" {
+                // Prototype r2: R.skeleton('detail').
+                ScrollView { L18R2Skeleton(kind: .detail) }
+                    .scrollDisabled(true)
+            } else if live == "signed-out" {
+                ScrollView {
+                    L18Cuv.signedOut { openPage("login") }
+                }
+            } else if live == "no-permission" {
+                ScrollView {
+                    L18Cuv(
+                        icon: "lock.fill",
+                        title: c("无法打开这份主题", "Can’t open this topic"),
+                        detail: c("它不属于当前账号", "It belongs to another account"),
+                        button: c("我的项目", "My projects")
+                    ) {
+                        openPage("my-projects")
+                    }
+                }
+            } else if live == "error" {
+                ScrollView {
+                    L18Cuv.error(
+                        c("这份主题没加载出来", "Couldn’t load this topic"),
+                        button: c("重新加载", "Reload"),
+                        busy: busy == "reload"
+                    ) {
+                        runBusy("reload", nanos: 900_000_000) {
+                            reloadPage()
+                        }
+                    }
+                }
+            } else if live == "step2" {
+                VStack(alignment: .leading, spacing: 0) {
+                    if mode == .publish {
+                        L18Label(copy: c("故事流", "Story flow"), style: .largeTitle, weight: .bold)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, CheinSpace.side)
+                            .padding(.top, CheinRadius.xs)
+                            .padding(.bottom, CheinSpace.titleToContent)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    storySheetLike
+                }
+            } else if kitForm {
+                // forms-1219g: 主题信息 on the form kit; 下一步 carries the basics into 故事流.
+                TopicBasicsForm(state: live, savingDraft: busy == "draft", onNext: { values in
+                    await applyBasics(values, next: true)
+                }, onDraft: { values in
+                    Task { @MainActor in await applyBasics(values, next: false) }
+                })
+                .id(live)
+            } else if live == "step3" || live == "failed" {
+                ticketsPage
+                    // The nested .lt uses -10 pt, only when no status banner precedes it.
+                    .padding(.top, mode == .publish && live == "step3" && !typeSize.isAccessibilitySize ? -10 : 0)
+            } else {
+                createPage
+            }
+        }
+        .transition(.opacity)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// The ground, the content, the sheets and the drag layers.
+    private var layeredPage: some View {
         ZStack {
             // r2 publish-topic / project-edit: the plain page ground (no ambient wash).
             CheinColor.ground.ignoresSafeArea()
             VStack(spacing: 0) {
-                Group {
-                    if live == "loading" {
-                        // Prototype r2: R.skeleton('detail').
-                        ScrollView { L18R2Skeleton(kind: .detail) }
-                            .scrollDisabled(true)
-                    } else if live == "signed-out" {
-                        ScrollView {
-                            L18Cuv.signedOut { openPage("login") }
-                        }
-                    } else if live == "no-permission" {
-                        ScrollView {
-                            L18Cuv(
-                                icon: "lock.fill",
-                                title: c("无法打开这份主题", "Can’t open this topic"),
-                                detail: c("它不属于当前账号", "It belongs to another account"),
-                                button: c("我的项目", "My projects")
-                            ) {
-                                openPage("my-projects")
-                            }
-                        }
-                    } else if live == "error" {
-                        ScrollView {
-                            L18Cuv.error(
-                                c("这份主题没加载出来", "Couldn’t load this topic"),
-                                button: c("重新加载", "Reload"),
-                                busy: busy == "reload"
-                            ) {
-                                runBusy("reload", nanos: 900_000_000) {
-                                    reloadPage()
-                                }
-                            }
-                        }
-                    } else if live == "step2" {
-                        VStack(alignment: .leading, spacing: 0) {
-                            if mode == .publish {
-                                L18Label(copy: c("故事流", "Story flow"), style: .largeTitle, weight: .bold)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, CheinSpace.side)
-                                    .padding(.top, CheinRadius.xs)
-                                    .padding(.bottom, CheinSpace.titleToContent)
-                                    .accessibilityAddTraits(.isHeader)
-                            }
-                            storySheetLike
-                        }
-                    } else if kitForm {
-                        // forms-1219g: 主题信息 on the form kit; 下一步 carries the basics into 故事流.
-                        TopicBasicsForm(state: live, savingDraft: busy == "draft", onNext: { values in
-                            await applyBasics(values, next: true)
-                        }, onDraft: { values in
-                            Task { @MainActor in await applyBasics(values, next: false) }
-                        })
-                        .id(live)
-                    } else if live == "step3" || live == "failed" {
-                        ticketsPage
-                            // The nested .lt uses -10 pt, only when no status banner precedes it.
-                            .padding(.top, mode == .publish && live == "step3" && !typeSize.isAccessibilitySize ? -10 : 0)
-                    } else {
-                        createPage
-                    }
-                }
-                .transition(.opacity)
-                .frame(maxHeight: .infinity, alignment: .top)
+                stateContent
                 if undo != nil && !undoFloating {
                     undoBar
                         .transition(.l18TopicFloat)
@@ -293,149 +339,132 @@ struct TopicEditorScreen: View {
                 .zIndex(6)
             }
         }
-        .background(
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear { frames.root = geo.frame(in: .global) }
-                    .onChange(of: geo.frame(in: .global)) { _, frame in frames.root = frame }
-            }
-        )
-        .animation(CheinMotion.glass, value: drag != nil)
-        .animation(CheinMotion.pop, value: undo)
-        .animation(CheinMotion.push, value: opened)
-        .l18SwipeGuard(pushed == nil && sheet == nil && share == nil && ask == nil && menu == nil && drag == nil)
-        // No sheet open: the page is the top layer.
-        .modifier(topLayer(active: coverLayers.isEmpty,
-                           toastBottom: showsBar ? CheinSpace.cta + CheinSpace.sectionTop + CheinSpace.side : CheinSpace.sectionTop))
-        .l18TopicBuzz(buzz)
-        .onChange(of: drag?.id) { old, new in
-            if new != nil, old == nil {
-                holdAte = true
-                buzz.play(.medium)
-            }
-            if new == nil, old != nil {
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 80_000_000)
-                    holdAte = false
+    }
+
+    /// The page with its animations, dialogs and drag feedback.
+    private var framedPage: some View {
+        layeredPage
+            .background(
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { frames.root = geo.frame(in: .global) }
+                        .onChange(of: geo.frame(in: .global)) { _, frame in frames.root = frame }
+                }
+            )
+            .animation(CheinMotion.glass, value: drag != nil)
+            .animation(CheinMotion.pop, value: undo)
+            .animation(CheinMotion.push, value: opened)
+            .l18SwipeGuard(pushed == nil && sheet == nil && share == nil && ask == nil && menu == nil && drag == nil)
+            // No sheet open: the page is the top layer.
+            .modifier(topLayer(active: coverLayers.isEmpty,
+                               toastBottom: showsBar ? CheinSpace.cta + CheinSpace.sectionTop + CheinSpace.side : CheinSpace.sectionTop))
+            .l18TopicBuzz(buzz)
+            .onChange(of: drag?.id) { old, new in
+                if new != nil, old == nil {
+                    holdAte = true
+                    buzz.play(.medium)
+                }
+                if new == nil, old != nil {
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 80_000_000)
+                        holdAte = false
+                    }
                 }
             }
-        }
-        .onChange(of: drag?.to) { old, new in
-            if old != nil, new != nil, old != new { buzz.play(.selection) }
-        }
-        .onChange(of: drag?.over) { old, new in
-            if old != nil, new == true { buzz.play(.rigid) }
-        }
-        .onChange(of: focusBlock) { old, _ in
-            dropEmptyParagraph(old)
-        }
-        .task(id: toastToken) {
-            guard toast != nil else { return }
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
-            guard !Task.isCancelled else { return }
-            withAnimation(CheinMotion.glass) { toast = nil }
-        }
-        .onChange(of: sheet) { old, new in
-            guard let new, let old, new != old else {
-                if new == nil { sheetBehind = nil }
-                return
+            .onChange(of: drag?.to) { old, new in
+                if old != nil, new != nil, old != new { buzz.play(.selection) }
             }
-            if sheetBehind == new {
-                sheetBehind = nil
-            } else {
-                sheetBehind = old
+            .onChange(of: drag?.over) { old, new in
+                if old != nil, new == true { buzz.play(.rigid) }
             }
-        }
-        .task(id: undoToken) {
-            guard undo != nil else { return }
-            try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            undo = nil
-            undoFloating = false
-        }
-        .cheinResumesAfterSignIn($signInResume) { next in
-            live = next
-            Task { @MainActor in await loadLive() }
-        }
-        .task { await loadLive() }
-        .task(id: L18TopicTemplates.chosenIDs(form.chapters)) { await checkTemplates() }
-        .task(id: passRoute) { applyPassDefaults() }
-        .onChange(of: mediaItem) { _, item in
-            guard let item else { return }
-            mediaItem = nil
-            Task { @MainActor in await uploadLiveMedia(item) }
-        }
-        .onChange(of: stopPickItem) { _, item in
-            guard let item else { return }
-            stopPickItem = nil
-            Task { @MainActor in await uploadStopPhoto(item) }
-        }
-        .onChange(of: storyPickItem) { _, item in
-            guard let item else { return }
-            storyPickItem = nil
-            Task { @MainActor in await addStoryPicture(item) }
-        }
-        .task(id: live) {
-            guard live == "submitting" else { return }
-            if let data = CheinData.resolve(L18PublishData.self) {
-                guard liveSend != nil else {
-                    // 编辑主题 without a topic id has no edit-detail baseline: never report 已提交审核 for changes
-                    // that were not sent.
-                    liveFail = c("未成功，请重试", "Didn't go through. Try again.")
-                    buzz.play(.warning)
-                    live = "failed"
+            .onChange(of: focusBlock) { old, _ in
+                dropEmptyParagraph(old)
+            }
+    }
+
+    /// The page with its timers and its reads from the server.
+    private var timedPage: some View {
+        framedPage
+            .task(id: toastToken) {
+                guard toast != nil else { return }
+                try? await Task.sleep(nanoseconds: 1_600_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation(CheinMotion.glass) { toast = nil }
+            }
+            .onChange(of: sheet) { old, new in
+                guard let new, let old, new != old else {
+                    if new == nil { sheetBehind = nil }
                     return
                 }
-                // Not cancelled with this view task: a send in flight finishes and keeps its record.
-                _ = data
-                let work = Task { @MainActor in
-                    if let provider = CheinData.resolve(L18PublishData.self) { await liveSendRoute(provider) }
+                if sheetBehind == new {
+                    sheetBehind = nil
+                } else {
+                    sheetBehind = old
                 }
-                await work.value
+            }
+            .task(id: undoToken) {
+                guard undo != nil else { return }
+                try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
+                guard !Task.isCancelled else { return }
+                undo = nil
+                undoFloating = false
+            }
+            .cheinResumesAfterSignIn($signInResume) { next in
+                live = next
+                Task { @MainActor in await loadLive() }
+            }
+            .task { await loadLive() }
+            .task(id: L18TopicTemplates.chosenIDs(form.chapters)) { await checkTemplates() }
+            .task(id: passRoute) { applyPassDefaults() }
+    }
+
+    /// The page with the picked pictures and the send step.
+    private var sendingPage: some View {
+        timedPage
+            .onChange(of: mediaItem) { _, item in
+                guard let item else { return }
+                mediaItem = nil
+                Task { @MainActor in await uploadLiveMedia(item) }
+            }
+            .onChange(of: stopPickItem) { _, item in
+                guard let item else { return }
+                stopPickItem = nil
+                Task { @MainActor in await uploadStopPhoto(item) }
+            }
+            .onChange(of: storyPickItem) { _, item in
+                guard let item else { return }
+                storyPickItem = nil
+                Task { @MainActor in await addStoryPicture(item) }
+            }
+            .task(id: live) { await sendWhenSubmitting() }
+    }
+
+    /// Runs when `live` turns to submitting: sends the route, or plays the prototype's own steps without live data.
+    private func sendWhenSubmitting() async {
+        guard live == "submitting" else { return }
+        if let data = CheinData.resolve(L18PublishData.self) {
+            guard liveSend != nil else {
+                // 编辑主题 without a topic id has no edit-detail baseline: never report 已提交审核 for changes
+                // that were not sent.
+                liveFail = c("未成功，请重试", "Didn't go through. Try again.")
+                buzz.play(.warning)
+                live = "failed"
                 return
             }
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
-            guard live == "submitting" else { return }
-            form.saved = "saved"
-            live = "review"
-            buzz.play(.success)
-            report(mode == .edit ? c("修改已提交审核", "Changes submitted for review") : c("已提交审核", "Submitted for review"))
-        }
-        .onDisappear {
-            cancelDraftSave()
-            liveForgetIdentity()
-        }
-        .onChange(of: sheet) { old, new in
-            if old == .fork, new != .fork { dropUnfinishedFork() }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { liveRefreshClubs() }
-        }
-        .onChange(of: pushed == nil) { _, back in
-            if back { liveRefreshClubs() }
-        }
-        .onChange(of: state) { _, next in cancelDraftSave(); live = next }
-        .onChange(of: live) { _, next in
-            cancelDraftSave()
-            if next == "published" { soldLocked = true }
-            // A signed-out page keeps nothing of the old account's templates.
-            if next == "signed-out" { liveTemplates = nil; templateChecks = [:]; storyFiles = [:] }
-            if next == "off-shelf" || next == "draft" { soldLocked = false }
-            if next == "step2", form.chapters.isEmpty {
-                form.chapters = [Chapter.fresh(id: nid("ch"), title: "第一章")]
+            // Not cancelled with this view task: a send in flight finishes and keeps its record.
+            _ = data
+            let work = Task { @MainActor in
+                if let provider = CheinData.resolve(L18PublishData.self) { await liveSendRoute(provider) }
             }
+            await work.value
+            return
         }
-        .accessibilityIdentifier(opened ?? (mode == .edit ? "project-edit" : "publish-topic"))
-        // Full-screen cover (NATIVE-RULES R3): Cancel leading, Done trailing, both system toolbar items.
-        .navigationTitle(live == "step2" && mode == .edit ? c("故事流", "Story flow").text(lang) : "")
-        .l18TitleMode(large: false)
-        .toolbar { editorToolbar }
-        .l18EditorCancel(dirty: edited, shell: kitForm || L18EditorShell.states.contains(live)) { cancelEditing() }
-        .l18Push($pushed)
-        // 创建玩法: template-editor hands back a template the server saved; it goes onto the stop being edited.
-        .environment(\.l18TemplateCreated, { made in adoptCreatedTemplate(templateID: made.id, title: made.title) })
-        .environment(\.l18MapDraft, pushed?.pageID == "publish-map"
-            ? L18MapDraft(chapters: $form.chapters, selection: $form.mapSelection, title: chTitle, copy: show) : nil)
+        try? await Task.sleep(nanoseconds: 1_600_000_000)
+        guard live == "submitting" else { return }
+        form.saved = "saved"
+        live = "review"
+        buzz.play(.success)
+        report(mode == .edit ? c("修改已提交审核", "Changes submitted for review") : c("已提交审核", "Submitted for review"))
     }
 
     /// Prototype default nav back: `P.nav.pop()`; the draft stays in memory, nothing toasts.

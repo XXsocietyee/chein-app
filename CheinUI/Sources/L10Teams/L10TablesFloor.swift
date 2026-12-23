@@ -667,7 +667,10 @@ private struct L10TablesFocus: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button { sheet = .safety } label: { Label(CheinCopy(zh: "安全提示", en: "Safety").text(lang), systemImage: "lock") }
-                    Button { act(.report) } label: { Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble") }
+                    // Live: hidden until the report page takes a team (it reads only `memberID`).
+                    if sample {
+                        Button { act(.report) } label: { Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble") }
+                    }
                     if mine == .joined {
                         Button(role: .destructive) { leaveAsked = true } label: {
                             Label(L10TablesWords.leave.text(lang), systemImage: "rectangle.portrait.and.arrow.right")

@@ -356,10 +356,11 @@ struct TeamDetailLiveView: View {
         }
     }
 
-    /// ＋ shares the team's join code through the system share sheet (R13); nothing when the read has no code.
+    /// Shares the team's join code through the system share sheet (R13): ＋ while seats are left, the share icon once
+    /// full (the read has no started / ended status); nothing when the read has no code.
     @ViewBuilder private var toolbarCircles: some View {
         if let team = loadedTeam, let code = team.inviteCode {
-            L10TeamShareButton(title: team.title, code: code)
+            L10TeamShareButton(title: team.title, code: code, recruiting: !Self.isFull(team))
         } else {
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
@@ -370,8 +371,14 @@ struct TeamDetailLiveView: View {
         return nil
     }
 
+    /// The one "can still join" the read gives: every seat taken. Unknown counts are not full.
+    static func isFull(_ team: L10TeamDetailData) -> Bool {
+        guard let joined = team.joinedCount, let max = team.maxMembers, max > 0 else { return false }
+        return joined >= max
+    }
+
     private func statusCopy(_ team: L10TeamDetailData) -> CheinCopy {
-        if let joined = team.joinedCount, let max = team.maxMembers, max > 0, joined >= max {
+        if Self.isFull(team) {
             return CheinCopy(zh: "已满员", en: "Full")
         }
         return CheinCopy(zh: "招募中", en: "Recruiting")

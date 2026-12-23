@@ -461,4 +461,40 @@ import L11Checkout
         if !source.isEmpty { XCTAssertTrue(source.contains("L11CheckoutLiveRegistration.register(session)")) }
         XCTAssertEqual(L11LiveDetailRoute.pageIDs, ["activity-detail", "official-detail"])
     }
+
+    // MARK: An event without a zone of its own (batch 26)
+
+    private let newYork = TimeZone(identifier: "America/New_York")!
+    private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
+
+    /// Phone in New York: the event's start (China text 2026-12-21 08:30) reads 19:30 on the 20th, as in the club
+    /// calendar and on the place card; a session (ticket) start too.
+    func testEventTimeOnAPhoneInNewYorkIsThePhonesTime() {
+        let start = L11CheckoutLive.dateRange("2026-12-21 08:30:00", nil, .event, locale: zh, phone: newYork) ?? ""
+        XCTAssertTrue(start.contains("20日") && start.contains("19:30"), start)
+        let range = L11CheckoutLive.dateRange("2026-12-21 08:30:00", "2026-12-21 10:30:00", .event, locale: zh, phone: newYork) ?? ""
+        XCTAssertTrue(range.contains("19:30") && range.contains("21:30"), range)
+        let official = L11CheckoutLive.officialDates(.milliseconds(1_797_813_000_000), nil, .event, locale: zh, phone: newYork) ?? ""
+        XCTAssertTrue(official.contains("20日"), official)
+    }
+
+    /// Phone in Shanghai: as before.
+    func testEventTimeOnAPhoneInShanghaiIsUnchanged() {
+        let start = L11CheckoutLive.dateRange("2026-12-21 08:30:00", nil, .event, locale: zh, phone: shanghai) ?? ""
+        XCTAssertTrue(start.contains("21日") && start.contains("08:30"), start)
+        let official = L11CheckoutLive.officialDates(.milliseconds(1_797_813_000_000), nil, .event, locale: zh, phone: shanghai) ?? ""
+        XCTAssertTrue(official.contains("21日"), official)
+    }
+
+    /// A sale window and a day without a time of day keep the China day on a phone in New York.
+    func testChinaDatesKeepTheChinaDayOnAPhoneInNewYork() {
+        let sale = L11CheckoutLive.dateRange("2026-12-21 08:30:00", nil, .china, locale: zh, phone: newYork) ?? ""
+        XCTAssertTrue(sale.contains("21日") && sale.contains("08:30"), sale)
+        let day = L11CheckoutLive.dateRange("2026-12-21", nil, .event, locale: zh, phone: newYork) ?? ""
+        XCTAssertTrue(day.contains("21日"), day)
+        XCTAssertTrue(L11CheckoutLive.isDay("2026-12-21") && L11CheckoutLive.isDay("2026/12/21"))
+        XCTAssertFalse(L11CheckoutLive.isDay("2026-12-21 08:30:00") || L11CheckoutLive.isDay("1797813000"))
+        let officialDay = L11CheckoutLive.officialDates(.text("2026-12-21"), nil, .event, locale: zh, phone: newYork) ?? ""
+        XCTAssertTrue(officialDay.contains("21日"), officialDay)
+    }
 }

@@ -32,11 +32,13 @@ private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
     #expect(CheinZone.wallText(nil, in: newYork) == nil)
 }
 
-@Test func placeZoneIsTheServersIdElseBeijing() {
-    #expect(CheinZone.place("America/New_York").identifier == "America/New_York")
-    #expect(CheinZone.place(nil).identifier == "Asia/Shanghai")
-    #expect(CheinZone.place("  ").identifier == "Asia/Shanghai")
-    #expect(CheinZone.place("Not/AZone").identifier == "Asia/Shanghai")
+@Test func placeZoneIsTheServersIdElseThePhones() {
+    #expect(CheinZone.place("America/New_York", phone: shanghai).identifier == "America/New_York")
+    #expect(CheinZone.place(" Asia/Shanghai ", phone: newYork).identifier == "Asia/Shanghai")
+    #expect(CheinZone.place(nil, phone: newYork).identifier == "America/New_York")
+    #expect(CheinZone.place("  ", phone: newYork).identifier == "America/New_York")
+    #expect(CheinZone.place("Not/AZone", phone: newYork).identifier == "America/New_York")
+    #expect(CheinZone.place(nil, phone: shanghai).identifier == "Asia/Shanghai")
     #expect(CheinZone.beijing.identifier == "Asia/Shanghai")
 }
 

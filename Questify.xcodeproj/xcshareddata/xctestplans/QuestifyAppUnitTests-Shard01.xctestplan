@@ -101,6 +101,7 @@
         "ClubMerchantProfileReadTests",
         "ClubNextActivityTests",
         "ClubNotificationAudienceTests",
+        "ClubNotifyCheckResultTests",
         "ClubOccurrenceCancellationReturnTests",
         "ClubOpsCustomerPagerDepthTests",
         "ClubOrdinaryAdmissionCompositionTests",
