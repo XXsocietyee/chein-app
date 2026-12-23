@@ -71,6 +71,8 @@ public enum ClubGovernanceSettlement: Equatable {
         .sendNotification,
         // ClubCrmAppServiceImpl.saveTagRemark overwrites tags and remark; the customer detail shows them.
         .saveCustomer,
+        // ClubEventNotificationServiceImpl.retryFailed claims only deliveries still pending or failed.
+        .retryNotification,
     ]
     /// Writes whose server can answer 409 after it already acted: `sendNotification` creates the campaign before
     /// `dispatch` and its read-back can still answer 409. Such a 409 keeps the lock, so nobody is notified twice.
@@ -232,6 +234,11 @@ public enum ClubGovernanceSettlement: Equatable {
                   (snapshot.value["tags"].array ?? []).compactMap(\.string) == (command.fields["tags"]?.array ?? []).compactMap(\.string),
                   (snapshot.value["remark"].string ?? "") == (command.fields["remark"]?.string ?? "") else { return .unknown }
             outcome = .applied
+        case .retryNotification:
+            // The campaign status shows the deliveries as they are now; a repeat sends only those still not delivered.
+            guard let snapshot = try? await access.read(.notificationStatus, scope: command.scope, options: [:]),
+                  snapshot.value["id"].int == command.scope.campaignID else { return .unknown }
+            outcome = .current(changed: false)
         default:
             return .unknown
         }

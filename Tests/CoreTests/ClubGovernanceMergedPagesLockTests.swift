@@ -107,6 +107,25 @@ import XCTest
         XCTAssertEqual(access.sent.count, 1)
     }
 
+    // MARK: retryNotification
+
+    func testRetryTwoSendsOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.retryNotification) }
+    func testRetryRefusalCorrectedAndSent() async throws {
+        try await assertRefusalCorrectedAndSent(.retryNotification, .conflict(message: "通知 delivery 状态不一致"))
+    }
+    func testRetryUnclearIsReleasedByTheCampaignStatus() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.retryNotification)
+        access.inner.readFailure = .unknown(message: nil)
+        let unread = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(unread, .unknown)
+        XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
+        access.inner.readFailure = nil
+        let settlement = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .current(changed: false))
+        XCTAssertFalse(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
+        XCTAssertEqual(access.sent.count, 1)
+    }
+
     // MARK: saveCustomer
 
     func testCustomerTwoSavesOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.saveCustomer) }
