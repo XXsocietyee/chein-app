@@ -84,8 +84,8 @@ public struct L12PassPlan: Equatable, Sendable {
         shop.phase = phase
         shop.refundable = phase == .owned
         if phase != .closed {
-            shop.plans = [L12PassPlan(code: "MONTH", price: "$0.01", validDays: 30),
-                          L12PassPlan(code: "YEAR", price: "$0.02", validDays: 365)]
+            shop.plans = [L12PassPlan(code: "MONTH", price: "$4.99", validDays: 30),
+                          L12PassPlan(code: "YEAR", price: "$39.99", validDays: 365)]
         }
         return shop
     }

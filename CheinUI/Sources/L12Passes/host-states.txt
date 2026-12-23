@@ -1,1 +1,4 @@
 market-pass@unavailable
+market-membership@apple
+market-membership@apple-owned
+market-membership@apple-signed-out

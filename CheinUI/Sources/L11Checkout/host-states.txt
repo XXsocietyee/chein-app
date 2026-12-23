@@ -1,0 +1,4 @@
+activity-detail@menu
+activity-detail@report
+activity-detail@share
+official-detail@share
