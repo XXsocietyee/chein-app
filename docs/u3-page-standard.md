@@ -62,3 +62,9 @@ This replaces every older line about impact-memory in this file.
 1. Finish every open row of your area (A to E, dead ends, old screens). Nothing else: **no new functions, no new pages, no redesign of an approved page.**
 2. After that the coordinator looks at the whole app in one pass, HTML beside app, against the bar of an Apple Design Award. Only small improvements follow (spacing, type, motion, haptics, empty and loading states, consistency). When you see one, do not build it: one line under "Small improvements" in the PR text.
 3. For that pass every reachable page is photographed in batch 27. Add a section **"Pictures for 27"** to the PR text: one line per reachable page with its main states (filled, empty, failed, and signed out or a sheet where the page has them), as `page@state`, and whether `host-states.txt` already has the state. Add missing main states there. The sample data behind these pictures must look real: plausible names, places, prices, dates and pictures, zh and en; no "test", no repeated rows, no grey boxes. Sample data still never reaches Release.
+
+## Facts from the other leads, 12-23 02:16 UTC
+- **`poi-detail` works live with the id of the city node (`poiId`) and only with that.** With a shop id it says 找不到这个节点. Places open `poi-detail` with their `poiId`; shops never do. This also holds for `search-map`: a place card opens `poi-detail` with the `poiId`, a shop card is no button unless a live page takes its id.
+- Error wording of the whole app (#943): 网络异常，请稍后重试 / Network error. Please try again later. 加载失败 or X加载失败 / Couldn't load X. No 网络开小差了, no 没有加载出来.
+- A menu item may open a second menu: the kit's host closes the first one before (#949). No workaround needed.
+- A play button passes `activityId` or `topicId`, or it is not there.
