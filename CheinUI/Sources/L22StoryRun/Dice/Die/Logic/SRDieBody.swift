@@ -26,12 +26,16 @@ struct SRDieBody: Sendable {
     private(set) var oldText: String?
     private var morph = 1.0, morphTime = 0.0
 
+    /// 现在朝人那面亮的是什么颜色，静态画法用。
+    private(set) var tone: String
+
     // 颜色先换成数，每一帧不再拆字符串。
     private let base: SIMD3<Double>, ink: SIMD3<Double>, edge: SIMD3<Double>, gold: SIMD3<Double>, shade: SIMD3<Double>, warms: [SIMD3<Double>], cool: Double
 
     init(skin: SRDieSkin, clock: Double = 0) {
         self.skin = skin
         self.clock = clock
+        tone = skin.glow
         base = SRDieSkin.rgb(skin.base); ink = SRDieSkin.rgb(skin.ink); edge = SRDieSkin.rgb(skin.edge)
         gold = SRDieSkin.rgb(skin.gold); shade = SRDieSkin.rgb(skin.shade); warms = skin.luck.map(SRDieSkin.rgb)
         glow = SRDieSkin.rgb(skin.glow); result = glow
@@ -88,6 +92,7 @@ struct SRDieBody: Sendable {
     }
 
     private mutating func tint(_ hex: String?, _ time: Double) {
+        tone = hex ?? skin.glow
         guard let hex else { glow = SRDieSkin.rgb(skin.glow); result = glow; front = -0.4; frontSpeed = 0; return }
         if front > 1.9 { glow = result }
         result = SRDieSkin.rgb(hex)

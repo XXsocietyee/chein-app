@@ -1,0 +1,171 @@
+#if canImport(UIKit)
+import MetalKit
+import UIKit
+
+/// 编译好的着色器和网格。编译一次就够，全程共用。
+@MainActor final class SRDieGPU {
+    let device: MTLDevice, queue: MTLCommandQueue, die: MTLRenderPipelineState, ground: MTLRenderPipelineState, mesh: MTLBuffer, sampler: MTLSamplerState
+    static let format = MTLPixelFormat.bgra8Unorm, samples = 4
+
+    private static var loading: Task<SRDieGPU?, Never>?
+    static func load() async -> SRDieGPU? {
+        if let loading { return await loading.value }
+        let t = Task { await make() }
+        loading = t
+        let g = await t.value
+        if g == nil { loading = nil }      // 这次没成，下次进来再试
+        return g
+    }
+
+    private static func make() async -> SRDieGPU? {
+        guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(), device.supportsTextureSampleCount(samples) else { return nil }
+        let vertices = await Task.detached(priority: .userInitiated) { SRDieMesh.vertices }.value
+        guard let mesh = device.makeBuffer(bytes: vertices, length: vertices.count * MemoryLayout<Float>.stride, options: .storageModeShared) else { return nil }
+        let s = MTLSamplerDescriptor()
+        s.minFilter = .linear
+        s.magFilter = .linear
+        guard let sampler = device.makeSamplerState(descriptor: s) else { return nil }
+        do {
+            let library = try await device.makeLibrary(source: SRDieShader.source, options: nil)
+            func pipeline(_ v: String, _ f: String) async throws -> MTLRenderPipelineState {
+                let d = MTLRenderPipelineDescriptor()
+                d.vertexFunction = library.makeFunction(name: v)
+                d.fragmentFunction = library.makeFunction(name: f)
+                d.rasterSampleCount = samples
+                let c = d.colorAttachments[0]
+                c?.pixelFormat = format
+                // 颜色已经乘过透明度，边上才不会有黑边。
+                c?.isBlendingEnabled = true
+                c?.sourceRGBBlendFactor = .one
+                c?.sourceAlphaBlendFactor = .one
+                c?.destinationRGBBlendFactor = .oneMinusSourceAlpha
+                c?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+                return try await device.makeRenderPipelineState(descriptor: d)
+            }
+            let die = try await pipeline(SRDieShader.vertex, SRDieShader.fragment), ground = try await pipeline(SRDieShader.groundVertex, SRDieShader.groundFragment)
+            return SRDieGPU(device: device, queue: queue, die: die, ground: ground, mesh: mesh, sampler: sampler)
+        } catch {
+            return nil
+        }
+    }
+
+    private init(device: MTLDevice, queue: MTLCommandQueue, die: MTLRenderPipelineState, ground: MTLRenderPipelineState, mesh: MTLBuffer, sampler: MTLSamplerState) {
+        self.device = device; self.queue = queue; self.die = die; self.ground = ground; self.mesh = mesh; self.sampler = sampler
+    }
+}
+
+/// 每一帧：先让动作走一步，再把两颗骰子和它们脚下的影子画上去。
+@MainActor final class SRDieRenderer: NSObject, MTKViewDelegate {
+    private let stage: SRDieStage
+    private weak var view: MTKView?
+    private var gpu: SRDieGPU?, glyphs: SRDieGlyphs?, uniforms: MTLBuffer?
+    private var pending: [String] = [], last: CFTimeInterval?, turn = 0, loading: Task<Void, Never>?
+    private(set) var running = false
+    private let gate = DispatchSemaphore(value: SRDieRenderer.frames)
+    private static let frames = 3, slotSize = 512
+
+    init(stage: SRDieStage) { self.stage = stage }
+
+    func start(_ view: MTKView) {
+        self.view = view
+        view.isPaused = true
+        stage.rendererDidStart(self)
+        loading = Task { [weak self] in
+            guard let kind = self?.stage.skin.kind else { return }
+            guard let gpu = await SRDieGPU.load(), let glyphs = await SRDieGlyphs.load(kind: kind, device: gpu.device),
+                  let buffer = gpu.device.makeBuffer(length: Self.frames * 2 * Self.slotSize, options: .storageModeShared) else {
+                if !Task.isCancelled { self?.stage.rendererDidFail() }
+                return
+            }
+            guard let self, !Task.isCancelled, let view = self.view else { return }
+            self.gpu = gpu
+            self.glyphs = glyphs
+            self.uniforms = buffer
+            self.pending.forEach(glyphs.prepare)
+            self.pending = []
+            view.device = gpu.device
+            self.running = true
+            self.wake()
+        }
+    }
+
+    /// 离开：停表，放掉画布、贴图、缓冲。
+    func stop() {
+        loading?.cancel()
+        loading = nil
+        running = false
+        view?.isPaused = true
+        view?.delegate = nil
+        view?.releaseDrawables()
+        view = nil
+        gpu = nil; glyphs = nil; uniforms = nil
+        stage.rendererDidStop(self)
+    }
+
+    func wake() {
+        guard running, let view, view.isPaused else { return }
+        last = nil
+        view.isPaused = false
+    }
+
+    func prepare(_ text: String) { if let glyphs { glyphs.prepare(text) } else { pending.append(text) } }
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { wake() }
+
+    func draw(in view: MTKView) {
+        guard running, let gpu, let glyphs, let uniforms else { return }
+        let now = CACurrentMediaTime(), dt = last.map { min(0.05, max(0.001, now - $0)) } ?? 1 / 120.0
+        last = now
+        pace(view, stage.advance(dt))
+        // 显卡还没腾出手就跳过这一帧，不在主线程等。
+        guard gate.wait(timeout: .now()) == .success else { return }
+        guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
+              let buffer = gpu.queue.makeCommandBuffer(), let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { gate.signal(); return }
+        turn = (turn + 1) % Self.frames
+        var count = 0
+        func load(_ u: SRDieUniform) {
+            uniforms.contents().storeBytes(of: u, toByteOffset: (turn * 2 + count) * Self.slotSize, as: SRDieUniform.self)
+            count += 1
+        }
+        // 宠物那颗在后面，先画。
+        if let r = stage.rival { load(r.motion.body.uniform(position: r.motion.position, rotation: r.motion.rotation, scale: r.motion.radius, camera: stage.camera, slot: glyphs.slot)) }
+        let p = stage.player.motion
+        if p.visible { load(p.body.uniform(position: p.position, rotation: p.rotation, scale: SRDieMotion.radius, camera: stage.camera, slot: glyphs.slot)) }
+        e.setFrontFacing(.counterClockwise)
+        e.setVertexBuffer(gpu.mesh, offset: 0, index: 0)
+        e.setRenderPipelineState(gpu.ground)
+        for i in 0..<count {
+            let o = (turn * 2 + i) * Self.slotSize
+            e.setVertexBuffer(uniforms, offset: o, index: 1)
+            e.setFragmentBuffer(uniforms, offset: o, index: 1)
+            e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
+        // 二十面体是凸的，背面不画就够了，用不着深度图。
+        e.setRenderPipelineState(gpu.die)
+        e.setCullMode(.back)
+        e.setFragmentTexture(glyphs.texture, index: 0)
+        e.setFragmentSamplerState(gpu.sampler, index: 0)
+        for i in 0..<count {
+            let o = (turn * 2 + i) * Self.slotSize
+            e.setVertexBuffer(uniforms, offset: o, index: 1)
+            e.setFragmentBuffer(uniforms, offset: o, index: 1)
+            e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: SRDieMesh.count)
+        }
+        e.endEncoding()
+        buffer.present(drawable)
+        let gate = gate
+        buffer.addCompletedHandler { @Sendable _ in gate.signal() }
+        buffer.commit()
+    }
+
+    private func pace(_ view: MTKView, _ tempo: SRDieTempo) {
+        switch tempo {
+        case .still: view.isPaused = true
+        case .shimmer: if view.preferredFramesPerSecond != 30 { view.preferredFramesPerSecond = 30 }
+        case .lively:
+            let top = view.window?.windowScene?.screen.maximumFramesPerSecond ?? 60
+            if view.preferredFramesPerSecond != top { view.preferredFramesPerSecond = top }
+        }
+    }
+}
+#endif

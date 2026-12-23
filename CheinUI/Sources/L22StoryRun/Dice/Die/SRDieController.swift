@@ -1,0 +1,336 @@
+#if canImport(UIKit)
+import Combine
+import SwiftUI
+import UIKit
+
+/// 玩家那颗骰子的把手。只管把外面的话递给 SRDieMotion，把发生的事报出去；画在 SRDieRenderer。
+@MainActor final class SRDieController: ObservableObject, DGDieHandle {
+    fileprivate(set) var motion: SRDieMotion
+    /// 震动只报名字。
+    weak var feel: DGFeelSink?
+    /// 每一件发生的事：宠物缩一下、慌一下，由较量组接。
+    var onBeat: ((SRDieBeat) -> Void)?
+    weak var stage: SRDieStage?
+    /// 旁白念的：停在几、正在滚。只在变的时候发。
+    @Published private(set) var spoken = SRDieController.waiting
+
+    static let waiting = "等你掷", rollingWord = "正在滚"
+    private var landings: [CheckedContinuation<Void, Never>] = [], turns: [CheckedContinuation<Void, Never>] = []
+    private var run = 0, due: Int?, last: (x: Double, y: Double)?, travel = 0.0, nextShake = 40.0
+
+    init(skin: SRDieSkin, camera: DGCamera, luck: Int = 0) { motion = SRDieMotion(skin: skin, camera: camera, luck: luck) }
+
+    // MARK: DGDieHandle
+
+    var onScreen: (x: Double, y: Double, radius: Double) { Self.onScreen(motion.position, SRDieMotion.radius, motion.camera) }
+
+    func grab() {
+        guard motion.canGrab else { return }
+        motion.grab()
+        last = nil; travel = 0; nextShake = 40
+        feel?.feel(.dieGrab, strength: 1)
+        changed()
+    }
+
+    func carry(to x: Double, _ y: Double) {
+        guard motion.mode == .held else { return }
+        let dx = x - (last?.x ?? x), dy = y - (last?.y ?? y)
+        last = (x, y)
+        travel += hypot(dx, dy)
+        if travel > nextShake { nextShake = travel + 46; feel?.feel(.dieShake, strength: min(1, hypot(dx, dy) / 30)) }
+        motion.hold(x: x, y: y, dx: dx, dy: dy)
+        stage?.wake()
+    }
+
+    func toss(velocityX: Double, velocityY: Double) {
+        guard motion.mode == .held || motion.canGrab else { return }
+        run += 1
+        due = nil
+        motion.toss(velocityX: velocityX, velocityY: velocityY, seed: .random(in: .min ... .max))
+        changed()
+    }
+
+    func settle(on face: Int, tense: Double) async {
+        if !motion.flying { toss(velocityX: 0, velocityY: 0) }
+        run += 1
+        due = nil
+        let mine = run, avoid = stage?.rival.map { [$0.onScreen] } ?? []
+        // 画面没在跑、减弱动态、正在进场扔不出去：点数是定了的，直接摆好。
+        guard let stage, stage.live, !motion.reduced, motion.flying else {
+            motion.place(face: face, avoid: avoid)
+            changed()
+            return
+        }
+        // 接缝往后留一点，后台算完正好接上；算慢了就再往后挪。
+        due = face
+        var lead = 0.06
+        while mine == run, motion.mode == .looping, let loop = motion.loop {
+            let after = motion.flight + lead, seed = UInt64.random(in: .min ... .max)
+            let got = await Task.detached(priority: .userInitiated) { loop.land(on: face, after: after, avoid: avoid, tense: tense, seed: seed) }.value
+            guard mine == run else { return }
+            if motion.join(at: got.at, plan: got.plan) { break }
+            lead = min(0.5, lead * 2)
+        }
+        changed()
+        guard mine == run, motion.flying else { return }
+        await withCheckedContinuation { landings.append($0) }
+    }
+
+    func returnToHand() async {
+        run += 1
+        due = nil
+        guard motion.mode != .hidden else { return }
+        motion.comeBack()
+        if stage?.live != true { motion.reduced = true; motion.comeBack(); motion.reduced = stage?.reduced ?? false }
+        changed()
+        guard motion.mode == .returning else { return }
+        await withCheckedContinuation { landings.append($0) }
+    }
+
+    func skip() {
+        guard motion.flying else { return }
+        motion.finish()
+        changed()
+    }
+
+    func turn(toLuck count: Int, duration: Double) async {
+        guard motion.canGrab else { return }
+        motion.turn(toLuck: count, duration: stage?.live == true ? duration : 0)
+        changed()
+        guard motion.isTurning else { return }
+        await withCheckedContinuation { turns.append($0) }
+    }
+
+    func setLuck(_ count: Int, duration: Double, burn: Bool) {
+        let burning = burn && count < motion.body.luck
+        motion.body.setLuck(count, duration: motion.reduced ? 0 : duration, burn: burn)
+        if burning { feel?.feel(.luckBurn, strength: 1) }
+        changed()
+    }
+
+    func setFace(_ text: String?) {
+        if let text { stage?.prepare(text) }
+        motion.body.setText(text, duration: motion.reduced ? 0 : 0.24)
+        if motion.mode == .resting { spoken = text ?? String(motion.face) }
+        changed()
+    }
+
+    func setHeat(_ value: Double) {
+        let v = min(1, max(0, value))
+        if motion.heat != v { motion.heat = v; stage?.wake() }
+    }
+
+    func light(_ outcome: DGDieLight) {
+        motion.body.light(outcome, quick: motion.reduced)
+        if motion.reduced { motion.body.finish() }
+        changed()
+    }
+
+    func reset() {
+        motion.reset()
+        spoken = Self.waiting
+        changed()
+    }
+
+    // MARK: 口子以外的
+
+    /// falling：从上面掉下来；不然是从故事里飞进来，轻轻一放。
+    func appear(falling: Bool) { motion.appear(falling: falling); changed() }
+    func hide() { motion.hide(); changed() }
+
+    /// 现在是不是轮到玩家动手：是就自己晃一下示范，五秒没动再晃。
+    var inviting: Bool {
+        get { motion.inviting }
+        set { motion.inviting = newValue; changed() }
+    }
+
+    func canGrab(atX x: Double, y: Double) -> Bool { motion.canGrab && SRDieHand.touches(x: x, y: y, die: onScreen) }
+
+    static func onScreen(_ p: DGVec3, _ radius: Double, _ camera: DGCamera) -> (x: Double, y: Double, radius: Double) {
+        let s = camera.project(DGGround(distance: -p.z, x: p.x), height: p.y), d = max(0.5, -p.z - camera.push), h = p.y - DGCamera.eye, x = p.x - camera.pan
+        return (s.x, s.y, radius * camera.focal / (d * d + h * h + x * x).squareRoot())
+    }
+
+    fileprivate func step(_ dt: Double, demo: Bool) {
+        motion.step(dt, demo: demo)
+        flush()
+    }
+
+    private func changed() { flush(); stage?.wake() }
+
+    private func flush() {
+        guard !motion.beats.isEmpty else { return }
+        for b in motion.drainBeats() {
+            switch b {
+            case .thrown(let power): feel?.feel(.dieThrow, strength: power); spoken = Self.rollingWord
+            case .bounce(_, let v, _): feel?.feel(.dieBounce, strength: v)
+            case .landed(let v): if v > 0 { feel?.feel(.dieBounce, strength: v) }
+            case .settled(let n): feel?.feel(.dieSettle, strength: 1); spoken = String(n); release(&landings)
+            case .home: spoken = Self.waiting; release(&landings)
+            case .turned: release(&turns)
+            case .slow: break
+            }
+            onBeat?(b)
+        }
+    }
+
+    private func release(_ list: inout [CheckedContinuation<Void, Never>]) {
+        let all = list
+        list = []
+        all.forEach { $0.resume() }
+    }
+
+    /// 离开这一场：正滚着的直接收到结果，等着的人全放走。
+    fileprivate func stop() {
+        run += 1
+        if motion.mode == .rolling { motion.finish() } else if motion.flying, let due { motion.place(face: due, avoid: stage?.rival.map { [$0.onScreen] } ?? []) }
+        flush()
+        release(&landings)
+        release(&turns)
+    }
+
+    fileprivate func apply(camera: DGCamera, reduced: Bool) {
+        motion.camera = camera
+        motion.reduced = reduced
+        flush()
+    }
+}
+
+/// 宠物那颗的把手：放着、亮、蹦一下、原地滚一个新数。
+@MainActor final class SRDieRivalController {
+    fileprivate(set) var motion: SRDieRivalMotion
+    weak var stage: SRDieStage?
+    var onBeat: ((SRDieBeat) -> Void)?
+    private var waiting: [CheckedContinuation<Void, Never>] = [], run = 0
+
+    /// 网页的摆法：宠物前面五步、画面右边四分之一处。
+    static func spot(camera: DGCamera) -> DGGround {
+        let d = camera.distance(atScreenY: camera.line(0.40)) - 5
+        return DGGround(distance: d, x: camera.width * d / camera.focal * 0.25)
+    }
+
+    init(skin: SRDieSkin, camera: DGCamera, number: Int, spot: DGGround? = nil, scale: Double = 1.34, lit: Bool = true) {
+        motion = SRDieRivalMotion(skin: skin, camera: camera, number: number, spot: spot ?? Self.spot(camera: camera), scale: scale, lit: lit)
+    }
+
+    var number: Int { motion.number }
+    var spot: DGGround { motion.spot }
+    var onScreen: (x: Double, y: Double, radius: Double) { SRDieController.onScreen(motion.position, motion.radius, motion.camera) }
+
+    func hop(_ height: Double = 9) { motion.hop(height); stage?.wake() }
+    func light(_ outcome: DGDieLight) { motion.light(outcome); stage?.wake() }
+    func dim() { motion.dim(); stage?.wake() }
+    func setHeat(_ value: Double) { motion.heat = min(1, max(0, value)); stage?.wake() }
+
+    func roll(to number: Int) async {
+        run += 1
+        let mine = run, now = motion, seed = UInt64.random(in: .min ... .max)
+        if number > 20 { stage?.prepare(String(number)) }
+        let plan = await Task.detached(priority: .userInitiated) { now.rollPlan(to: number, seed: seed) }.value
+        guard mine == run else { return }
+        motion.roll(to: number, plan: plan)
+        if stage?.live != true { motion.finish() }
+        flush()
+        stage?.wake()
+        guard motion.rolling else { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    fileprivate func step(_ dt: Double) { motion.step(dt); flush() }
+
+    private func flush() {
+        guard !motion.beats.isEmpty else { return }
+        for b in motion.drainBeats() {
+            if case .settled = b { release() }
+            onBeat?(b)
+        }
+    }
+
+    private func release() { let all = waiting; waiting = []; all.forEach { $0.resume() } }
+    fileprivate func stop() { run += 1; motion.finish(); flush(); release() }
+    fileprivate func apply(camera: DGCamera, reduced: Bool) { motion.camera = camera; motion.reduced = reduced }
+}
+
+/// 骰子这一层：玩家那颗、宠物那颗、共用的镜头和钟。画面只有一块 MTKView。
+@MainActor final class SRDieStage: ObservableObject {
+    let player: SRDieController
+    private(set) var rival: SRDieRivalController?
+    let skin: SRDieSkin
+    /// 和宠物、地面用同一个镜头。前后推拉时每一帧改它。
+    var camera: DGCamera { didSet { if camera != oldValue { apply() } } }
+    var reduced = false { didSet { if reduced != oldValue { apply() } } }
+    /// 旁白开着就不放示范。
+    var demo = true
+    /// 没有 Metal 或者出了错：换静态画法，流程照走。
+    @Published private(set) var still = false
+    /// 静态画法跟着它重画。
+    @Published private(set) var revision = 0
+
+    fileprivate weak var clock: SRDieRenderer?
+    /// 画面真的在跑。没在跑的时候什么都直接到结果，不会有人干等。
+    var live: Bool { clock?.running == true && !still }
+
+    init(look: DGLook, palette: DGPalette, camera: DGCamera, luck: Int = 0, rival number: Int? = nil) {
+        skin = .make(look: look, palette: palette)
+        self.camera = camera
+        player = SRDieController(skin: skin, camera: camera, luck: luck)
+        player.stage = self
+        if let number { setRival(number) }
+    }
+
+    /// nil 是收掉。
+    func setRival(_ number: Int?, spot: DGGround? = nil, scale: Double = 1.34, lit: Bool = true) {
+        rival?.stop()
+        rival = number.map { SRDieRivalController(skin: skin, camera: camera, number: $0, spot: spot, scale: scale, lit: lit) }
+        rival?.stage = self
+        rival?.apply(camera: camera, reduced: reduced)
+        if let number, number > 20 { prepare(String(number)) }
+        wake()
+    }
+
+    func wake() {
+        clock?.wake()
+        if still { revision &+= 1 }
+    }
+
+    func prepare(_ text: String) { clock?.prepare(text) }
+
+    fileprivate func attach(_ r: SRDieRenderer) { clock = r }
+    fileprivate func detach(_ r: SRDieRenderer) {
+        guard clock === r || clock == nil else { return }
+        clock = nil
+        player.stop()
+        rival?.stop()
+    }
+
+    fileprivate func fail() {
+        guard !still else { return }
+        still = true
+        apply()
+        player.stop()
+        rival?.stop()
+    }
+
+    fileprivate func step(_ dt: Double) -> SRDieTempo {
+        player.step(dt, demo: demo)
+        rival?.step(dt)
+        let a = player.motion.tempo, b = rival?.motion.tempo ?? .still
+        return a.rawValue > b.rawValue ? a : b
+    }
+
+    private func apply() {
+        // 静态画法不会动，当成减弱动态来走。
+        player.apply(camera: camera, reduced: reduced || still)
+        rival?.apply(camera: camera, reduced: reduced || still)
+        wake()
+    }
+}
+
+/// 给渲染那边用的几个门，只在这个目录里叫。
+extension SRDieStage {
+    func rendererDidStart(_ r: SRDieRenderer) { attach(r) }
+    func rendererDidStop(_ r: SRDieRenderer) { detach(r) }
+    func rendererDidFail() { fail() }
+    func advance(_ dt: Double) -> SRDieTempo { step(dt) }
+}
+#endif
