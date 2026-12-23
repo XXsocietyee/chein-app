@@ -11,6 +11,8 @@ struct BackdropPlace: Equatable {
     var scrolled = 0.0, read = 0.0
     /// 手机倾斜，-1～1。
     var tilt = CGSize.zero
+    /// 街景的署名。阅读页不挂，免得压住底下的「边走边听」，出发页必须挂。
+    var credited = true
 }
 
 /// 整屏背景：星尘的星空、纸本的五种纸、末世的五种天、城市的街。减弱动态时停住，减弱透明时只剩底色。
@@ -42,6 +44,16 @@ struct SkinBackdrop: View {
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+        .overlay(alignment: .bottomTrailing) {
+            if skin.look == .cyber, place.credited, !solid {
+                Text(verbatim: SkinScene.Street.credit)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .padding(.trailing, 12)
+                    .padding(.bottom, 8)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private struct Plate: Hashable { var look: Look, palette: Palette, size: CGSize }

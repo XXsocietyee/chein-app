@@ -280,7 +280,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     private var replies: [String] { QZShellTime.replyLines(shell.verdict?.reply ?? "") }
     private var item: QZRect {
-        QZRect(x: 0, y: context.top + max(0, (layout.bodyBottom - context.top - itemHeight) / 2), width: layout.width, height: itemHeight)
+        QZRect(x: 0, y: QZKeepsake.top(question: shell.answered, context: context) ?? context.top + max(0, (layout.bodyBottom - context.top - itemHeight) / 2), width: layout.width, height: itemHeight)
     }
     private var rest: QZShellLayout.Reading { layout.reading(item: item, replyHeight: replies.isEmpty ? 0 : replyHeight) }
     private var place: QZShellLayout.Reading {
