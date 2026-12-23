@@ -30,7 +30,7 @@ private struct StoryHealSpotModifier<Ball: View>: ViewModifier {
             .animation(.easeInOut(duration: StoryHealSpot.textFade), value: isOpen)
             .allowsHitTesting(!isOpen)
             .accessibilityHidden(isOpen)
-            .background { skin.ground.opacity(isOpen ? 1 : 0).ignoresSafeArea() }
+            .background { skin.ground.ignoresSafeArea() } // 字退掉以后露出来的就是主题底色
             .overlay {
                 ZStack {
                     if isOpen { ball { isOpen = false }.ignoresSafeArea().transition(.opacity) }

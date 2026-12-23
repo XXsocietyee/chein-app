@@ -146,8 +146,8 @@ private struct StoryInkPainter {
     let skin: StorySkin, layout: StoryInkLayout, timeline: StoryInkTimeline
     let elapsed: Double?, cut: Bool, origin: CGPoint
 
-    private var paint: StoryInkPaint { StoryInkPaint(skin.base) }
-    private var ink: Color { Color(paint.ink) }
+    private var tones: StoryInkPaint { StoryInkPaint(skin.base) }
+    private var ink: Color { Color(tones.ink) }
     private var size: Double { layout.fontSize }
     private var front: Double { elapsed.map(timeline.front) ?? timeline.end }
     private var soft: Double { StoryInkLook.soft(skin.look) }
@@ -275,13 +275,13 @@ private struct StoryInkPainter {
         }
         var vein = layer
         vein.blendMode = .sourceAtop // 只填在墨上，不压字
-        vein.stroke(crack, with: .color(Color(paint.vein)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
+        vein.stroke(crack, with: .color(Color(tones.vein)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
     }
 
     // MARK: 灯管：电跟着手跑，照亮后面的砖
 
     private func tube(_ layer: GraphicsContext, _ line: StoryInkLayout.Line, _ glyphs: [StoryInkLayout.Glyph], _ top: Double) {
-        let neon = Color(paint.neon)
+        let neon = Color(tones.neon)
         layer.drawLayer { wall in
             for glyph in glyphs {
                 let look = look(glyph, line)
@@ -293,7 +293,7 @@ private struct StoryInkPainter {
         }
         for glyph in glyphs {
             let look = look(glyph, line)
-            write(glyph, layer, top, Color(paint.tube), opacity: 0.75 * (1 - look.body))
+            write(glyph, layer, top, Color(tones.tube), opacity: 0.75 * (1 - look.body))
             write(glyph, layer, top, neon, opacity: look.body, blur: size * 0.09)
             write(glyph, layer, top, neon, opacity: look.body)
             write(glyph, layer, top, StoryPaint.light, opacity: look.body * (0.45 + 0.45 * look.halo), blur: 0.5)
