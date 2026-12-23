@@ -8,15 +8,22 @@ import SwiftUI
 struct StoryStampShelf: View {
     let stamps: [StoryStamp], all: Int
     @Environment(\.storySkin) private var skin
+    @Environment(\.cheinLang) private var lang
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            StoryToolsHead(StoryToolsCopy.stamps(skin.look), tail: "\(stamps.count) / \(all)")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(StoryToolsCopy.stamps(skin.look).text(lang)).font(StorySkin.ui(14 * unit, .bold)).foregroundStyle(skin.ink)
+                Spacer(minLength: 8)
+                Text(StoryToolsCopy.stampCount(stamps.count, all, skin.look).text(lang)).font(StorySkin.ui(12.5 * unit, .medium).monospacedDigit()).foregroundStyle(Color(skin.base.mute))
+            }
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             if !stamps.isEmpty {
                 ScrollView(.horizontal) {
-                    HStack(spacing: 12) { ForEach(stamps) { StoryStampView(stamp: $0) } }.padding(.horizontal, 20).padding(.vertical, 4)
+                    HStack(alignment: .top, spacing: 8) { ForEach(stamps) { StoryStampView(stamp: $0) } }.padding(.horizontal, 30).padding(.top, 6).padding(.bottom, 12)
                 }
                 .scrollIndicators(.hidden)
-                .padding(.horizontal, -20)
+                .padding(.horizontal, -30)
             }
         }
     }
