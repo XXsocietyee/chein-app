@@ -1,9 +1,9 @@
 import CoreGraphics
 import CoreText
 import Foundation
-import Metal
+import Metal  // 验收放行 S02：只用来看着色器在不在
 import SRCore
-import SRQuestions
+import SRQuestions  // 验收放行 S02：噪点和灯管用题目组现成的，和网页同一份
 import SRSkins
 import SRStory
 import SwiftUI
@@ -13,10 +13,12 @@ import SwiftUI
 struct StoryInkSheet: View {
     let layout: StoryInkLayout, timeline: StoryInkTimeline, memo: StoryInkMemo
     let cut: Bool
-    /// 要当着面写：从什么时候开始写的。`isStill` 是直接看写好的，`isOver` 是写完也干了。
-    let isLive: Bool, began: Date?, isStill: Bool, isOver: Bool
+    /// 要当着面写：从什么时候开始写的。`hurry` 是直接看写好的，`isOver` 是写完也干了。
+    let isLive: Bool, began: Date?, hurry: Bool, isOver: Bool
 
     @Environment(\.storySkin) private var skin
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var isStill: Bool { reduceMotion || hurry }
 
     var body: some View {
         let art = memo.art(layout, look: skin.look, face: skin.bodyFont, cut: cut), map = art.plate.map

@@ -45,7 +45,7 @@ public struct StoryInkView: View {
                 let width = Double(box.size.width) - StoryInkMap.pad * 2, height = Double(box.size.height) - StoryInkMap.pad * 2
                 let made = memo.layout(ask, width: width, height: height + 0.5)
                 StoryInkSheet(layout: made, timeline: memo.timeline(made, said: said, cut: cut), memo: memo, cut: cut,
-                              isLive: live, began: began, isStill: reduceMotion || hurry, isOver: isDry)
+                              isLive: live, began: began, hurry: hurry, isOver: isDry)
                     .offset(x: centered ? max(0, (width - made.width) / 2) : 0)
             }
         }
