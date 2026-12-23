@@ -75,7 +75,7 @@ struct SRPetPlayAsk: Equatable, Sendable {
             }
         case .reply(let r): out = Answer(say: r.say, isNew: true, roads: opened(r.flag), nag: nil)
         }
-        log.append(.theirs(out.say)); log += out.roads.map { .road($0) }
+        log.append(.theirs(out.say)); log += out.roads.map { Line.road($0) }
         if replies.isEmpty, open.isEmpty, !hasNagged {
             hasNagged = true
             if left > 0, let m = person.way.more { log.append(.theirs(m)); out.nag = m }

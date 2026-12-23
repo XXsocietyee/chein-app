@@ -12,10 +12,14 @@ enum SRPetPlayEffect: Equatable, Sendable {
     static func between(_ old: any SRPetModeRound, _ new: any SRPetModeRound) -> [SRPetPlayEffect] {
         if let a = old as? SRPetModeStrike, let b = new as? SRPetModeStrike { return b.hits > a.hits ? [.shock] : [] }
         if let a = old as? SRPetModeFit, let b = new as? SRPetModeFit { return b.done > a.done ? [.shock] : [] }
-        if let a = old as? SRPetModeD20, let b = new as? SRPetModeD20 { return (b.ring > a.ring + 0.5 ? [.shock] : []) + bounced(a.die, b.die, b.items.first?.spot ?? b.start) }
+        if let a = old as? SRPetModeD20, let b = new as? SRPetModeD20 {
+            var out = bounced(a.die, b.die, b.items.first?.spot ?? b.start)
+            if b.ring > a.ring + 0.5 { out.append(.shock) }
+            return out
+        }
         if let a = old as? SRPetModeToss, let b = new as? SRPetModeToss, let f = a.flight, b.flight == nil {
-            let high = b.landed > a.landed, size = (a.prop?.scale ?? 1) / 0.95
-            return (high ? [.bump] : []) + [.puff(DGGround(distance: a.far, x: f.side), height: high ? mouth(a.source) * size / a.source.size.scale * 0.95 : 0.3, count: 3, dust: .ground)]
+            let isIn = b.landed > a.landed, puff = SRPetPlayEffect.puff(DGGround(distance: a.far, x: f.side), height: isIn ? mouth(a.source) * 0.95 : 0.3, count: 3, dust: .ground)
+            return isIn ? [.bump, puff] : [puff]
         }
         if let a = old as? SRPetModeCatch, let b = new as? SRPetModeCatch {
             let left = Set(b.falling.filter(\.isDrop).map(\.x0)), me = b.base.pet.x
