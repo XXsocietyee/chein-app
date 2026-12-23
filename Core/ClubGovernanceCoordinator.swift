@@ -68,6 +68,8 @@ public enum ClubGovernanceSettlement: Equatable {
     /// While 查看结果 sends a stored create again: its reserved key, which prepare / confirm may pass.
     private var resending: String?
     private let now: () -> Date
+    /// When a host application was last sent, by its reserved key. In memory only: after a restart the lock counts as old.
+    private var sentAt: [String: Date] = [:]
     public private(set) var state: ClubGovernanceWriteState = .idle
     /// Writes whose lock a definite answer releases. Default: never released. An operation opts in with one line here
     /// once its server makes a repeat harmless (a repeated `requestId` returns the same result or 409, or the body
@@ -228,7 +230,7 @@ public enum ClubGovernanceSettlement: Equatable {
         guard Self.releasableOperations.contains(operation) else { return false }
         do {
             try journal?.release(lock)
-            if operation == .createSeries { try seriesRequests?.release(lockKey: lock) }
+            if ClubSeriesOriginalRequest.operations.contains(operation) { try seriesRequests?.release(lockKey: lock) }
             if !keepResendMark, try journal?.contains(Self.resendMark(lock)) == true { try journal?.release(Self.resendMark(lock)) }
         } catch { return false }
         locked.remove(lock); return true
@@ -281,6 +283,11 @@ public enum ClubGovernanceSettlement: Equatable {
             guard let row = rows.first(where: { $0["memberId"].int == command.scope.memberID }),
                   case .integer = row["correctionVersion"] else { return .unknown }
             outcome = .current(changed: row["correctionVersion"] != command.fields["expectedVersion"])
+        case .sendNotification:
+            // Only this account's and realm's stored original is read and sent again.
+            guard let original = try? seriesRequests?.read(lockKey: lock, realm: realm, accountID: accountID) else { return .unknown }
+            return await resendNotification(original, lock: lock, identity: identity,
+                                            own: original.fields["requestId"] == command.fields["requestId"])
         case .issueGroupCode:
             // Nothing is stored: a lock left by an older build is released without a read.
             outcome = .current(changed: false)
@@ -326,12 +333,18 @@ public enum ClubGovernanceSettlement: Equatable {
             let pending: Bool = rows.contains(where: { $0["caseType"].string == "APPEAL" && $0["status"].string == "PENDING" })
             outcome = pending ? .applied(ownRequest: true) : .current(changed: false)
         case .hostApply:
-            // The status read carries the account's current role: "club" once the application arrived. Any other
-            // role releases too: a repeat only overwrites the same profile. No read, or another account: locked.
-            guard let snapshot = try? await access.read(.hostStatus, scope: ClubGovernanceScope(), options: [:]),
-                  snapshot.value["accountID"].int == accountID,
-                  let role = snapshot.value["accountRole"].string, !role.isEmpty else { return .unknown }
-            outcome = role == "club" ? .applied(ownRequest: true) : .current(changed: false)
+            // The status read carries the account's current role: "club" once the application arrived.
+            let snapshot = try? await access.read(.hostStatus, scope: ClubGovernanceScope(), options: [:])
+            if let snapshot, snapshot.value["accountID"].int == accountID, snapshot.value["accountRole"].string == "club" {
+                outcome = .applied(ownRequest: true)
+            } else {
+                // Review: otherwise released only once the first send is more than 60 seconds old, so a late first
+                // request can't overwrite a corrected application. After a restart the send time is gone and the
+                // lock counts as old.
+                let age: TimeInterval = sentAt[lock].map { now().timeIntervalSince($0) } ?? .infinity
+                guard age > Self.absentAfter else { return .unknown }
+                outcome = .current(changed: false)
+            }
         default:
             return .unknown
         }
@@ -339,6 +352,30 @@ public enum ClubGovernanceSettlement: Equatable {
               access.authorizationGeneration == authorization, !busy, !Task.isCancelled,
               release(lock, operation: command.operation, keepResendMark: outcome == .absent) else { return .unknown }
         return outcome
+    }
+    /// The receipt of the last notification 查看结果 sent again and the server accepted (its first notice).
+    public private(set) var settledReceipt: ClubGovernanceValue?
+    /// Sends a stored notification again, exactly as first sent (same `requestId`, same text, whatever the form holds
+    /// now). ClubEventNotificationServiceImpl.send answers a repeated `requestId` with the first notice. Success:
+    /// applied, released, `settledReceipt` holds it. A 409, a refusal, 408, 5xx or no answer: the lock stays (no read
+    /// shows the notice, so the 24-hour rule of a create has nothing to read).
+    private func resendNotification(_ original: ClubSeriesOriginalRequest, lock: String, identity: ClubReadIdentity,
+                                    own: Bool) async -> ClubGovernanceSettlement {
+        settledReceipt = nil
+        guard original.mutation == .sendNotification, let again = try? original.command(),
+              let accountID = identity.accountID,
+              journalKey(again, accountID: accountID, namespace: access.journalRealm) == lock else { return .unknown }
+        resending = lock
+        defer { resending = nil }
+        do {
+            let review = try await prepare(again)
+            let receipt = try await confirm(review)
+            guard access.identity == identity else { return .unknown }
+            settledReceipt = receipt
+            return .applied(ownRequest: own)
+        } catch {
+            return .unknown
+        }
     }
     /// Sends a stored create again, exactly as first sent. Success: applied, released. 409 (`requestId` already used
     /// with other content): the first arrived, released. Any other answer, 408, 5xx or no answer: the lock stays.
@@ -398,7 +435,7 @@ public enum ClubGovernanceSettlement: Equatable {
            roleRevocation?.isLocked(command) == true { return true }
         if locked.contains(journalKey(command, accountID: accountID, namespace: access.journalRealm)) { return true }
         do {
-            if command.operation == .createSeries,
+            if ClubSeriesOriginalRequest.operations.contains(command.operation),
                try seriesRequests?.contains(lockKey: journalKey(command, accountID: accountID, namespace: access.journalRealm)) == true { return true }
         } catch { return true }
         do { return try journal?.contains(journalKey(command, accountID: accountID, namespace: access.journalRealm)) == true }
@@ -424,7 +461,8 @@ public enum ClubGovernanceSettlement: Equatable {
     }
     /// The stored create 查看结果 is sending again (its key is already reserved).
     private func isResending(_ command: ClubGovernanceCommand, accountID: Int, realm: String) -> Bool {
-        command.operation == .createSeries && resending != nil && resending == journalKey(command, accountID: accountID, namespace: realm)
+        ClubSeriesOriginalRequest.operations.contains(command.operation) && resending != nil
+            && resending == journalKey(command, accountID: accountID, namespace: realm)
     }
     private func memberProof(_ command: ClubGovernanceCommand) async throws -> ClubGovernanceSnapshot? {
         guard [.createSeries, .updateSeries, .assignRole].contains(command.operation) else { return nil }
@@ -498,7 +536,7 @@ public enum ClubGovernanceSettlement: Equatable {
             do {
                 // A resend keeps the first send's reservation (and its send time).
                 if !resend {
-                    if pending.command.operation == .createSeries, let seriesRequests {
+                    if ClubSeriesOriginalRequest.operations.contains(pending.command.operation), let seriesRequests {
                         try seriesRequests.reserve(.init(realm: pending.journalRealm, accountID: accountID,
                             lockKey: lock, command: pending.command, sentAt: now()))
                     }
@@ -519,6 +557,7 @@ public enum ClubGovernanceSettlement: Equatable {
         }
         // A refusal releases only when it answers the first send of this request.
         let firstSend = !resend && isFirstSend(lock)
+        if pending.command.operation == .hostApply { sentAt[lock] = now() }
         locked.insert(lock); review = nil; state = .submitting
         do {
             func check() throws {

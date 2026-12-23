@@ -98,13 +98,54 @@ import XCTest
         XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.conflict(message: nil), for: .sendNotification))
     }
-    /// No read finds a campaign by its request, so 查看结果 can't release it and nothing is sent again.
-    func testNotificationUnclearStaysLockedAndNoReadReleasesIt() async throws {
+    /// Without a stored original (a store not configured, or a lock from an older build) nothing is sent again.
+    func testNotificationUnclearWithoutAStoredOriginalStaysLocked() async throws {
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.sendNotification)
+        let coordinator = ClubGovernanceCoordinator(access: access,
+            journal: ClubGovernanceFileIntentStore(directory: url.appendingPathComponent("journal")))
+        access.writeFailure = .unknown(message: nil)
+        do { _ = try await send(coordinator, command); XCTFail() } catch {}
+        access.writeFailure = nil
+        let settlement = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .unknown)
+        XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+        XCTAssertEqual(access.sent.count, 1)
+    }
+    /// 查看结果 sends the stored notice exactly as first sent, also when the form was changed since, and after a restart.
+    func testNotificationCheckResultSendsTheFirstNoticeAgain() async throws {
+        let (access, restarted, first) = try await assertUnclearStaysLocked(.sendNotification)
+        let identity = try XCTUnwrap(access.identity)
+        var draft = ClubGovernanceFormDraft(operation: .sendNotification, scope: ClubGovernanceFixtures.scope)
+        draft.text["title"] = "Changed title"; draft.text["content"] = "Changed content"
+        let changed = try draft.command()
+        let settlement = await restarted.settleUnconfirmed(changed)
+        XCTAssertEqual(settlement, .applied(ownRequest: false))
+        XCTAssertEqual(access.sent.count, 2)
+        XCTAssertEqual(access.sent[1].fields, first.fields)
+        XCTAssertEqual(access.sent[1].fields["requestId"], first.fields["requestId"])
+        XCTAssertNotNil(restarted.settledReceipt)
+        XCTAssertFalse(restarted.isLocked(first, identity: identity))
+    }
+    func testNotificationCheckResultNeverSendsForAnotherAccount() async throws {
         let (access, restarted, command) = try await assertUnclearStaysLocked(.sendNotification)
+        access.identity = .init(accountID: 702, epoch: 1)
         let settlement = await restarted.settleUnconfirmed(command)
         XCTAssertEqual(settlement, .unknown)
-        XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
         XCTAssertEqual(access.sent.count, 1)
+        access.identity = .init(accountID: 701, epoch: 1)
+        XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+    func testNotificationConflictOrRefusalOnTheResendKeepsTheLock() async throws {
+        for failure: ClubGovernanceFailure in [.conflict(message: "requestId 已用于不同通知内容"), .rejected(code: 400, message: "通知标题不合法"),
+                                               .rejected(code: 500, message: "单次通知最多 500 人，请缩小受众"), .unknown(message: nil)] {
+            let (access, restarted, command) = try await assertUnclearStaysLocked(.sendNotification)
+            access.writeFailure = failure
+            let settlement = await restarted.settleUnconfirmed(command)
+            XCTAssertEqual(settlement, .unknown, "\(failure)")
+            XCTAssertEqual(access.sent.count, 2, "\(failure)")
+            XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)), "\(failure)")
+            XCTAssertNil(restarted.settledReceipt)
+        }
     }
 
     // MARK: retryNotification
@@ -170,34 +211,50 @@ import XCTest
     func testHostApplyRefusalCorrectedAndSent() async throws {
         try await assertRefusalCorrectedAndSent(.hostApply, .rejected(code: 403, message: "资质图片不属于当前账号，请重新上传"))
     }
-    /// The status read carries the account's role: "club" once the application arrived.
-    func testHostApplyUnclearIsReleasedByTheStatusRead() async throws {
-        let (access, restarted, command) = try await assertUnclearStaysLocked(.hostApply)
+    /// Review: "club" is applied at once; any other role, or no read, releases only once the first send is more than
+    /// 60 seconds old.
+    func testHostApplyUnclearIsReleasedAfterSixtySeconds() async throws {
+        var clock = Date(timeIntervalSince1970: 1_800_000_000)
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.hostApply)
         let identity = try XCTUnwrap(access.identity)
-        access.inner.readFailure = .unknown(message: nil)
-        let unread = await restarted.settleUnconfirmed(command)
-        XCTAssertEqual(unread, .unknown)
-        XCTAssertTrue(restarted.isLocked(command, identity: identity))
-        access.inner.readFailure = nil
-        access.inner.overrideValue[.hostStatus] = json(#"{"registered":true,"accountRole":"club","accountID":701}"#)
-        let settlement = await restarted.settleUnconfirmed(command)
-        XCTAssertEqual(settlement, .applied(ownRequest: true))
-        XCTAssertFalse(restarted.isLocked(command, identity: identity))
+        let coordinator = ClubGovernanceCoordinator(access: access,
+            journal: ClubGovernanceFileIntentStore(directory: url.appendingPathComponent("journal")), now: { clock })
+        access.writeFailure = .unknown(message: nil)
+        do { _ = try await send(coordinator, command); XCTFail() } catch {}
+        XCTAssertTrue(coordinator.isLocked(command, identity: identity))
+        clock += 10
+        let early = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(early, .unknown)
+        XCTAssertTrue(coordinator.isLocked(command, identity: identity))
+        clock += 51
+        let late = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(late, .current(changed: false))
+        XCTAssertFalse(coordinator.isLocked(command, identity: identity))
         XCTAssertEqual(access.sent.count, 1)
     }
-    /// Still a player: released, because a repeat only overwrites the same profile.
-    func testHostApplyUnclearStillAPlayerIsReleased() async throws {
+    func testHostApplyUnclearIsReleasedAtOnceByTheClubRole() async throws {
+        let clock = Date(timeIntervalSince1970: 1_800_000_000)
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.hostApply)
+        let coordinator = ClubGovernanceCoordinator(access: access,
+            journal: ClubGovernanceFileIntentStore(directory: url.appendingPathComponent("journal")), now: { clock })
+        access.writeFailure = .unknown(message: nil)
+        do { _ = try await send(coordinator, command); XCTFail() } catch {}
+        access.inner.overrideValue[.hostStatus] = json(#"{"registered":true,"accountRole":"club","accountID":702}"#)
+        let other = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(other, .unknown, "another account's status")
+        access.inner.overrideValue[.hostStatus] = json(#"{"registered":true,"accountRole":"club","accountID":701}"#)
+        let settlement = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .applied(ownRequest: true))
+        XCTAssertFalse(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+    /// After a restart the send time is gone: the lock counts as old, even without a status read.
+    func testHostApplyUnclearAfterARestartCountsAsOld() async throws {
         let (access, restarted, command) = try await assertUnclearStaysLocked(.hostApply)
+        access.inner.readFailure = .unknown(message: nil)
         let settlement = await restarted.settleUnconfirmed(command)
         XCTAssertEqual(settlement, .current(changed: false))
         XCTAssertFalse(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
-    }
-    func testHostApplyStatusOfAnotherAccountKeepsTheLock() async throws {
-        let (access, restarted, command) = try await assertUnclearStaysLocked(.hostApply)
-        access.inner.overrideValue[.hostStatus] = json(#"{"registered":true,"accountRole":"club","accountID":702}"#)
-        let settlement = await restarted.settleUnconfirmed(command)
-        XCTAssertEqual(settlement, .unknown)
-        XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
+        XCTAssertEqual(access.sent.count, 1)
     }
     /// The server's refusal inside the write's transaction (code 500, a Chinese sentence) answers the first send.
     func testInTransactionRefusalReleasesBanUnbanAppealAndHostApply() async throws {
