@@ -725,7 +725,24 @@ struct L17TopicDetail: View {
     /// A live server topic is not for sale (v1 takes no payment). Previews keep the prototype price.
     private var sells: Bool { !liveMode || topic.price == 0 }
 
-    private var freeSelfPlay: Bool { liveMode && L17Live.offersFreeSelfPlay(topicID) }
+    private var liveOffer: L17LiveOffer {
+        let id = L17Live.serverID(topicID)
+        return L17LiveOffer.of(
+            freeSelfPlay: liveMode && L17Live.offersFreeSelfPlay(topicID),
+            selfPlayOpens: id.map { L17Live.provider?.l17SelfPlayOpens(topicID: $0) == true } ?? false,
+            signedOut: signedOut,
+            hasSessions: liveHasSessions
+        )
+    }
+
+    private var freeSelfPlay: Bool { liveMode && liveOffer == .selfPlay }
+
+    private var liveHasSessions: Bool { !(L17LiveCache.tickets[topicID] ?? []).isEmpty }
+
+    /// A live topic with neither open self-play nor a session: the button is off (`L17LiveOffer.none`).
+    private var liveOfferOff: Bool {
+        liveMode && !applied && startOffer == .unchanged && !["sold-out", "ended", "offline"].contains(state) && liveOffer == .none
+    }
 
     private func openSelfPlay() {
         if signedOut {
@@ -764,16 +781,15 @@ struct L17TopicDetail: View {
         case "ended": return L17Copy("看看其他主题", "See other topics")
         default:
             if startSample == .included { return L17Copy("查看场次", "See sessions") }
-            if freeSelfPlay { return L17Copy("免费开玩", "Play free") }
+            if liveMode { return liveOffer.title }
             if topic.price == 0 { return L17Copy("免费报名", "Sign up free") }
-            if liveMode { return L17Copy("查看场次", "See sessions") }
             return L17Copy("¥\(topic.price) · 购买", "¥\(topic.price) · Buy")
         }
     }
 
     /// Sold out and ended still dock an action (notify me / other topics); a loading prep and a live sold-out
     /// topic disable it.
-    private var ctaOff: Bool { prepMode == "prep-loading" || (liveMode && state == "sold-out" && startOffer == .unchanged) }
+    private var ctaOff: Bool { prepMode == "prep-loading" || (liveMode && state == "sold-out" && startOffer == .unchanged) || liveOfferOff }
 
     private var ctaReason: CheinCopy? {
         switch state {
@@ -803,7 +819,11 @@ struct L17TopicDetail: View {
             if signedOut { session.go(CheinLink.to("login")); return }
             if startSample == .included { session.present(.sessionPick); return }
             if freeSelfPlay { openSelfPlay(); return }
-            // Priced live topics only browse sessions. The session sheet does not check out while live.
+            // Live topics only browse sessions (the session sheet does not check out while live), and only when there is one.
+            if liveMode {
+                if liveOffer == .sessions { session.present(.sessionPick) }
+                return
+            }
             if sells { session.present(topic.price == 0 ? .sessionPick : .buy) }
             else { session.present(.sessionPick) }
         }
@@ -1371,7 +1391,8 @@ struct L17TopicDetail: View {
     private var detail: some View {
         VStack(alignment: .leading, spacing: 0) {
             // A bought ticket has no sessions to pick (zzz-r2-1219f-a.js `sessions`); its prep row is in 我的旅程.
-            if !applied {
+            // A live topic without sessions has no 场次 section: its row would open an empty sheet.
+            if !applied && (!liveMode || liveHasSessions) {
                 CheinPaperSection(L17Copy("场次", "Sessions").text(lang)) {
                     if !liveMode {
                         Text(L17Copy("本期 \(blocked ? 0 : 40) 张", "\(blocked ? 0 : 40) this period").text(lang))
@@ -2300,8 +2321,7 @@ struct L17SessionSheet: View {
                 if liveTickets.isEmpty {
                     L17EmptyState(
                         symbol: "calendar",
-                        title: L17Copy("场次暂未开放", "Sessions not available yet"),
-                        detail: L17Copy("开放后在这里显示", "Sessions appear here once open"),
+                        title: L17Copy("暂无场次", "No sessions"),
                         compact: true
                     )
                     .frame(maxWidth: .infinity)
