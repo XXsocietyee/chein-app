@@ -1,0 +1,431 @@
+import SRCore
+import SRQuestions
+import SRSkins
+import SwiftUI
+
+/// 一道题，盖在故事页上，不是新页面。铺满全屏；返回按钮仍是故事页自己的。
+///
+/// 离开时把 `shown` 改成 false，别拿掉这个视图：题没做完，摆好的东西就还在。
+/// 换一道题用 `.id(question.id)`。`pet`、`feel` 两个插槽由 app-dice 组的 `SRPetVisitView`、`SRFeelOverlay` 填。
+public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
+    private let question: QZQuestion, scope: String, look: Look, palette: Palette, pet: Pet
+    private let shown: Bool, hearts: Int?, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?, judge: QZJudge?
+    private let glyphs: [QZGlyph], sentenceEnd: CGPoint?, topInset: Double?, reducedMotion: Bool?
+    private let outbox: any QZOutbox, host: QZQuestionHost
+    private let font: (Double, Font.Weight) -> Font
+    private let petSlot: (QZPetVisit, Bool) -> PetSlot, feelSlot: (QZShellFeel) -> FeelSlot
+    @State private var model: QZQuestionModel?
+
+    /// - scope: 账号加这一局，存没送到的答案用，换号换局读不到别人的。
+    /// - hearts: 现在还剩几颗心（服务器给的），没有生命这回事就给 nil。
+    /// - passed、answer: 打开之前服务器就说做完了，直接看回应。
+    /// - judge: 连线、分类、排序、选字，服务器已经判到哪了（`run.judge`）。
+    /// - glyphs: 正在读的那几行字（`QZGlyph.collect`）；没有就给空，从 `sentenceEnd` 展开。
+    /// - topInset: 状态栏或灵动岛的高度；故事页有导航栏、安全区偏大时才要给。
+    /// - reducedMotion: 不给就跟系统的「减弱动态效果」。
+    /// - petVisit: 第二个参数是现在该不该说话。
+    public init(question: QZQuestion, scope: String, look: Look, palette: Palette, pet: Pet, shown: Bool = true, hearts: Int? = nil,
+                missedBefore: Bool = false, passed: QZVerdict? = nil, answer: QZPayload? = nil, judge: QZJudge? = nil,
+                glyphs: [QZGlyph] = [], sentenceEnd: CGPoint? = nil, topInset: Double? = nil, reducedMotion: Bool? = nil,
+                outbox: any QZOutbox, host: QZQuestionHost, font: ((Double, Font.Weight) -> Font)? = nil,
+                @ViewBuilder petVisit: @escaping (QZPetVisit, Bool) -> PetSlot, @ViewBuilder feel: @escaping (QZShellFeel) -> FeelSlot) {
+        self.question = question; self.scope = scope; self.look = look; self.palette = palette; self.pet = pet
+        self.shown = shown; self.hearts = hearts; self.missedBefore = missedBefore; self.passed = passed; self.answer = answer; self.judge = judge
+        self.glyphs = glyphs; self.sentenceEnd = sentenceEnd; self.topInset = topInset; self.reducedMotion = reducedMotion; self.outbox = outbox; self.host = host
+        self.font = font ?? { size, weight in .system(size: size, weight: weight, design: look == .paper ? .serif : .default) }
+        petSlot = petVisit; feelSlot = feel
+    }
+
+    public var body: some View {
+        GeometryReader { geo in
+            let inset = geo.safeAreaInsets
+            let layout = QZShellLayout(width: geo.size.width, height: geo.size.height + inset.top + inset.bottom,
+                                       safeTop: topInset ?? Double(inset.top), safeBottom: inset.bottom)
+            ZStack(alignment: .topLeading) {
+                if let model {
+                    QZQuestionStage(model: model, layout: layout, look: look, palette: palette, pet: pet, shown: shown, hearts: hearts,
+                                    glyphs: glyphs, sentenceEnd: sentenceEnd, reducedMotion: reducedMotion, host: host, font: font, petSlot: petSlot, feelSlot: feelSlot)
+                }
+            }
+            .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+            .offset(y: -inset.top)
+        }
+        .ignoresSafeArea(.keyboard)
+        .opacity(shown ? 1 : 0)
+        .allowsHitTesting(shown)
+        .accessibilityHidden(!shown)
+        .animation(.easeOut(duration: QZShellTime.leave), value: shown)
+        .onAppear {
+            guard model == nil else { return }
+            model = QZQuestionModel(question: question, scope: scope, missedBefore: missedBefore, passed: passed, answer: answer, judge: judge, outbox: outbox, host: host)
+        }
+    }
+}
+
+private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
+    let model: QZQuestionModel, layout: QZShellLayout, look: Look, palette: Palette, pet: Pet, shown: Bool, hearts: Int?
+    let glyphs: [QZGlyph], sentenceEnd: CGPoint?, reducedMotion: Bool?, host: QZQuestionHost
+    let font: (Double, Font.Weight) -> Font
+    let petSlot: (QZPetVisit, Bool) -> PetSlot, feelSlot: (QZShellFeel) -> FeelSlot
+    @Environment(\.accessibilityReduceMotion) private var systemReduced
+
+    @State private var titleHeight: Double = 0
+    @State private var titleShown = false
+    @State private var veiled = false
+    @State private var unfold: Double = 0
+    @State private var itemHeight: Double = 0
+    @State private var replyHeight: Double = 0
+    @State private var lifted = false
+    @State private var replyShown = false
+    @State private var flight: QZShellLayout.Reading?
+    @State private var ending = false
+
+    private var shell: QZShell { model.shell }
+    private var reduced: Bool { reducedMotion ?? systemReduced }
+    private var context: QZContext {
+        var c = QZContext(look: look, palette: palette, pet: pet, reduced: reduced, width: layout.width,
+                          top: layout.questionTop + titleHeight, bottom: layout.bodyBottom)
+        c.refusals = shell.refusals
+        return c
+    }
+    private var ink: Color { Color(context.skin.ink) }
+    private var isReading: Bool { shell.stage == .reading || shell.stage == .landing || shell.stage == .closed }
+    private var isWaiting: Bool { shell.phase == .unsent || shell.phase == .sending }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            veil
+            ZStack(alignment: .topLeading) {
+                if !isReading { live.transition(.opacity) }
+            }
+            .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+            .clipShape(QZUnfoldShape(center: unfoldFrom, radius: unfold))
+            if let start = model.entranceStart {
+                QZShellEnterView(enter: entrance, start: start, context: context, font: font)
+            }
+            if isReading { reading }
+            petLayer
+            feelLayer
+        }
+        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+        .animation(reduced ? nil : .easeOut(duration: 0.25), value: isReading)
+        .onAppear(perform: open)
+        .onChange(of: shell.stage) { _, stage in stageChanged(stage) }
+        .onChange(of: shown) { _, on in
+            host.hideStory(on && shell.stage != .landing && shell.stage != .closed)
+            if !on { model.leave() }
+        }
+        .onChange(of: hearts) { _, value in model.hearts = value }
+        .onChange(of: context) { _, value in model.context = value }
+        .onChange(of: layout) { _, value in model.layout = value }
+        .onDisappear { model.leave(); host.hideStory(false) }
+    }
+
+    // MARK: 打开
+
+    private var entrance: QZEnter {
+        var avoid: Set<String> = []
+        if case let .spell(_, pool) = shell.question.body { avoid = Set(pool) }
+        return QZEnter(kind: shell.question.body.kind, glyphs: glyphs, questionBottom: context.top, width: layout.width, height: layout.height, avoid: avoid)
+    }
+    private var unfoldFrom: CGPoint { sentenceEnd ?? CGPoint(x: layout.width / 2, y: layout.height * 0.6) }
+
+    private func open() {
+        model.host = host; model.hearts = hearts; model.context = context; model.layout = layout
+        if shown, shell.stage != .landing, shell.stage != .closed { host.hideStory(true) }
+        veiled = true
+        let plays = QZEnter.plays(shell.question.body.kind, look, glyphs: glyphs, reduced: reduced) && shell.stage == .entering
+        let far = QZEnter.unfold(QZEnter.unfoldTime, from: QZPoint(unfoldFrom.x, unfoldFrom.y), width: layout.width, height: layout.height) + 40
+        model.begin(plays: plays)
+        if plays || reduced {
+            unfold = far
+        } else {
+            // 和 QZEase.out 同一条曲线
+            withAnimation(.timingCurve(0.215, 0.61, 0.355, 1, duration: QZEnter.unfoldTime)) { unfold = far }
+        }
+        stageChanged(shell.stage)
+    }
+
+    private func stageChanged(_ stage: QZShell.Stage) {
+        switch stage {
+        case .live: ease(.easeOut(duration: QZShellTime.fade).delay(QZShellTime.fadeDelay)) { titleShown = true }
+        case .reading: replyShown = true
+        case .landing: land()
+        case .entering, .closed: break
+        }
+    }
+
+    private func ease(_ animation: Animation, _ change: () -> Void) {
+        if reduced { change() } else { withAnimation(animation, change) }
+    }
+
+    /// 城市和末世的底压一层，另两套让背景透出来。
+    private var veil: some View {
+        let ground = Color(context.skin.ground)
+        let share: Double = look == .cyber ? 0.88 : look == .survival ? (context.skin.isLight ? 0.65 : 0.6) : 0
+        return ground.opacity(veiled && !ending ? share : 0)
+            .contentShape(Rectangle())
+            .animation(reduced ? nil : .easeOut(duration: QZShellTime.leave), value: veiled && !ending)
+            .accessibilityHidden(true)
+    }
+
+    // MARK: 做题
+
+    private var live: some View {
+        let cooling = shell.cooling(model.now) > 0
+        return ZStack(alignment: .topLeading) {
+            if shell.stage != .entering {
+                Group {
+                    if shell.isRestored, isWaiting, let answer = shell.answer {
+                        // 杀掉重进：题的画面不知道玩家摆过什么，先把交过的那份淡淡摆着
+                        QZKeepsake(question: shell.answered, answer: answer, context: context)
+                            .frame(width: layout.width)
+                            .saturation(0)
+                            .opacity(0.6)
+                            .frame(width: layout.width, height: max(0, layout.bodyBottom - context.top))
+                            .clipped()
+                            .offset(y: context.top)
+                    } else {
+                        QZQuestionBody(question: shell.question, phase: shell.phase, context: context) { model.handle($0) }
+                            .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+                    }
+                }
+                .opacity(cooling ? 0.45 : 1)
+                .animation(reduced ? nil : .easeOut(duration: 0.4).delay(cooling ? 1 : 0), value: cooling)
+                .allowsHitTesting(!cooling)
+            }
+            if shell.phase == .unsent {
+                Color.clear.contentShape(Rectangle()).onTapGesture { model.resend() }
+                    .frame(width: layout.width, height: max(0, layout.height - layout.questionTop))
+                    .offset(y: layout.questionTop)
+                    .accessibilityHidden(true)
+            }
+            title
+            feedback
+            if shell.question.canHint { hintButton }
+        }
+        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+    }
+
+    private var title: some View {
+        Text(shell.question.title)
+            .font(font(20, .medium))
+            .lineSpacing(20 * 0.42)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(ink)
+            .background(GeometryReader { g in Color.clear.preference(key: QZTitleHeight.self, value: g.size.height) })
+            .frame(width: layout.width - QZShellLayout.side * 2, alignment: .topLeading)
+            .frame(maxHeight: layout.questionMaxHeight, alignment: .topLeading)
+            .offset(x: QZShellLayout.side, y: layout.questionTop)
+            .opacity(titleShown ? 1 : 0)
+            .allowsHitTesting(false)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHidden(shell.question.title.isEmpty)
+            .onPreferenceChange(QZTitleHeight.self) { titleHeight = shell.question.title.isEmpty ? 0 : $0 }
+    }
+
+    /// 题面底下那一两行：回应、提示；没送到时是重交；冷却时上面一条线越来越短。
+    private var feedback: some View {
+        let y = context.top + QZShellLayout.messageGap, wide = layout.width - QZShellLayout.side * 2
+        let text = shell.messageText(model.now), wrong = shell.message?.isWrong ?? false
+        return ZStack(alignment: .topLeading) {
+            if shell.phase == .unsent {
+                Button { model.resend() } label: {
+                    Label("再交一次", systemImage: "arrow.clockwise")
+                        .font(font(16, .semibold))
+                        .foregroundStyle(ink)
+                        .padding(.horizontal, 16)
+                        .frame(height: QZShellLayout.messageHeight)
+                        .background(Color(context.skin.ground).opacity(0.7), in: Capsule())
+                        .overlay(Capsule().strokeBorder(ink, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                }
+                .buttonStyle(.plain)
+                .modifier(QZBreathing(on: !reduced))
+                .accessibilityLabel("没送到，再交一次")
+            } else if !text.isEmpty {
+                Text(text)
+                    .font(font(14.5, wrong ? .medium : .regular))
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(2)
+                    .foregroundStyle(ink.opacity(wrong ? 1 : 0.86))
+                    .frame(width: wide, height: QZShellLayout.messageHeight, alignment: .topLeading)
+                    .allowsHitTesting(false)
+            }
+            if shell.cooling(model.now) > 0 {
+                TimelineView(.animation) { _ in
+                    Capsule().fill(ink)
+                        .frame(width: wide * shell.coolingShare(QZQuestionModel.clock()), height: 2)
+                }
+                .frame(width: wide, height: 2, alignment: .leading)
+                .offset(y: -6)
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityLabel("还要等 \(Int(shell.cooling(model.now).rounded(.up))) 秒")
+            }
+        }
+        .offset(x: QZShellLayout.side, y: y)
+    }
+
+    private var hintButton: some View {
+        Button { model.handle(.hint) } label: {
+            Text("提示").font(font(14, .medium)).foregroundStyle(ink).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .disabled(!shell.canHint)
+        .opacity(titleShown ? (shell.canHint ? 1 : 0.35) : 0)
+        .offset(x: layout.hintX, y: layout.hintY)
+    }
+
+    // MARK: 看回应
+
+    private var replies: [String] { QZShellTime.replyLines(shell.verdict?.reply ?? "") }
+    private var item: QZRect {
+        QZRect(x: 0, y: QZKeepsake.top(question: shell.answered, context: context) ?? context.top + max(0, (layout.bodyBottom - context.top - itemHeight) / 2), width: layout.width, height: itemHeight)
+    }
+    private var rest: QZShellLayout.Reading { layout.reading(item: item, replyHeight: replies.isEmpty ? 0 : replyHeight) }
+    private var place: QZShellLayout.Reading {
+        flight ?? (lifted ? rest : QZShellLayout.Reading(x: item.x, y: item.y, scale: 1, replyTop: 0))
+    }
+
+    private var reading: some View {
+        ZStack(alignment: .topLeading) {
+            replyColumn
+            proceedButton
+            if let answer = shell.answer {
+                QZKeepsake(question: shell.answered, answer: answer, context: context)
+                    .frame(width: layout.width)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(GeometryReader { g in Color.clear.preference(key: QZItemHeight.self, value: g.size.height) })
+                    .onPreferenceChange(QZItemHeight.self) { measured($0) }
+                    .scaleEffect(place.scale, anchor: .topLeading)
+                    .offset(x: place.x, y: place.y)
+                    .opacity(ending && flight == nil ? 0 : 1)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+    }
+
+    private func measured(_ height: Double) {
+        guard height > 0 else { return }
+        itemHeight = height
+        guard !lifted else { return }
+        // 等一拍：先在原处出现，再往上走
+        Task { @MainActor in ease(.timingCurve(0.3, 0.7, 0.2, 1, duration: QZShellTime.lift)) { lifted = true } }
+    }
+
+    private var replyColumn: some View {
+        let top = shell.answer == nil ? layout.replyTopAlone : rest.replyTop
+        let room = max(0, layout.height - layout.replyBottomInset - top)
+        return ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 9) {
+                ForEach(Array(replies.enumerated()), id: \.offset) { index, line in
+                    Text(line)
+                        .font(font(16.5, .regular))
+                        .lineSpacing(16.5 * 0.45)
+                        .foregroundStyle(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .opacity(replyShown && !ending ? 1 : 0)
+                        .animation(reduced ? nil : ending ? .easeOut(duration: QZShellTime.endFade)
+                            : .easeOut(duration: QZShellTime.replyFade).delay(QZShellTime.replyDelay(index)), value: replyShown && !ending)
+                }
+            }
+            .frame(width: layout.width - QZShellLayout.side * 2, alignment: .leading)
+            .background(GeometryReader { g in Color.clear.preference(key: QZReplyHeight.self, value: g.size.height) })
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: layout.width - QZShellLayout.side * 2, height: room)
+        .offset(x: QZShellLayout.side, y: top)
+        .onPreferenceChange(QZReplyHeight.self) { height in
+            replyHeight = height
+            model.replyBottom = replies.isEmpty ? nil : top + min(room, height)
+        }
+    }
+
+    private var proceedButton: some View {
+        let aside = model.petIsIn && (model.visit?.asideButton ?? false)
+        let wide = layout.width - QZShellLayout.side - (aside ? QZShellLayout.buttonInsetForPet : QZShellLayout.side)
+        let unsent = shell.finalState == .unsent
+        return Button { if unsent { model.resend() } else { model.proceed() } } label: {
+            Text(unsent ? "再交一次" : "继续").font(font(16, .semibold)).foregroundStyle(Color(context.skin.ground))
+                .frame(width: wide, height: QZShellLayout.buttonHeight)
+                .background(Color(context.skin.deep), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .opacity(replyShown && !ending ? (shell.finalState == .sending ? 0.35 : 1) : 0)
+        .animation(reduced ? nil : ending ? .easeOut(duration: QZShellTime.endFade)
+            : .easeOut(duration: QZShellTime.buttonFade).delay(QZShellTime.buttonDelay), value: replyShown && !ending)
+        .animation(reduced ? nil : .timingCurve(0.3, 0.8, 0.3, 1, duration: 0.45), value: aside)
+        .disabled(!(shell.canContinue || unsent))
+        .offset(x: QZShellLayout.side, y: layout.buttonTop)
+    }
+
+    private func land() {
+        ending = true
+        if let slot = host.slot(), shell.answer != nil, slot.width > 0 {
+            let to = QZShellLayout.landing(item: item, slot: QZRect(x: slot.minX, y: slot.minY, width: slot.width, height: slot.height))
+            ease(.timingCurve(0.3, 0.7, 0.2, 1, duration: QZShellTime.landed)) { flight = to }
+        }
+        Task { @MainActor in
+            if !reduced { try? await Task.sleep(for: .seconds(QZShellTime.landed)) }
+            model.landed()
+        }
+    }
+
+    // MARK: 插槽
+
+    @ViewBuilder private var petLayer: some View {
+        if let visit = model.visit {
+            let side = visit.entrance == .fromRight, spot = visit.spot, inside = model.petIsIn
+            let dx: Double = inside || !side ? 0 : 190 * spot.scale
+            let dy: Double = side ? 0 : (inside ? spot.sink : 170) * spot.scale
+            petSlot(visit, model.petSpeaks)
+                .contentShape(Rectangle())
+                .onTapGesture { model.petTapped() }
+                .accessibilityAction { model.petTapped() }
+                .scaleEffect(spot.scale, anchor: .bottomTrailing)
+                .offset(x: dx - spot.right, y: dy - spot.bottom)
+                .frame(width: layout.width, height: layout.height, alignment: .bottomTrailing)
+                .animation(reduced ? nil : petMotion(side: side, inside: inside), value: inside)
+                .allowsHitTesting(inside && visit.offersHint)
+                .accessibilityHidden(!inside)
+                .opacity(reduced && !inside ? 0 : 1)
+        }
+    }
+
+    private func petMotion(side: Bool, inside: Bool) -> Animation {
+        if side { return .linear(duration: shell.question.body.kind == .story ? 1.15 : 0.62) }
+        return inside ? .timingCurve(0.2, 1.2, 0.4, 1, duration: 0.5) : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.42)
+    }
+
+    @ViewBuilder private var feelLayer: some View {
+        if let feel = model.feelNow {
+            feelSlot(feel).frame(width: layout.width, height: layout.height).allowsHitTesting(false)
+        }
+    }
+}
+
+private struct QZTitleHeight: PreferenceKey {
+    static let defaultValue: Double = 0
+    static func reduce(value: inout Double, nextValue: () -> Double) { value = max(value, nextValue()) }
+}
+private struct QZItemHeight: PreferenceKey {
+    static let defaultValue: Double = 0
+    static func reduce(value: inout Double, nextValue: () -> Double) { value = max(value, nextValue()) }
+}
+private struct QZReplyHeight: PreferenceKey {
+    static let defaultValue: Double = 0
+    static func reduce(value: inout Double, nextValue: () -> Double) { value = max(value, nextValue()) }
+}
+
+/// 没送到：一明一暗，等玩家点。
+private struct QZBreathing: ViewModifier {
+    let on: Bool
+    @State private var dim = false
+    func body(content: Content) -> some View {
+        content.opacity(dim ? 0.55 : 1)
+            .animation(on ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true) : nil, value: dim)
+            .onAppear { if on { dim = true } }
+    }
+}
