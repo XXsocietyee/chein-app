@@ -86,9 +86,51 @@ private final class FakeChatData: U3ChatLiveData {
         pollReadCount += 1
         return pollAnswers.isEmpty ? nil : pollAnswers.removeFirst()
     }
-    func vote(optionID: Int, messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
-    func closePoll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? { nil }
-    func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome { .failed }
+    var voteAnswer: U3ChatLivePoll?
+    var holdVote = false
+    private var heldVote: CheckedContinuation<U3ChatLivePoll?, Never>?
+    private(set) var votes: [Int] = []
+    func vote(optionID: Int, messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
+        votes.append(optionID)
+        if holdVote { return await withCheckedContinuation { heldVote = $0 } }
+        return voteAnswer
+    }
+
+    func releaseVote() {
+        heldVote?.resume(returning: voteAnswer)
+        heldVote = nil
+    }
+
+    private(set) var closeCalls = 0
+    func closePoll(messageID: Int, conversationID: Int) async -> U3ChatLivePoll? {
+        closeCalls += 1
+        return nil
+    }
+
+    var pending: U3ChatLivePendingPoll?
+    var pendingAfterCreate: U3ChatLivePendingPoll?
+    var resendAnswer: U3ChatLiveOutcome = .notConfirmed
+    private(set) var resendCalls = 0
+    func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { pending }
+    func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome {
+        resendCalls += 1
+        if resendAnswer == .done { pending = nil }
+        return resendAnswer
+    }
+
+    var refusal: String?
+    func pollRefusal(conversationID: Int) -> String? { refusal }
+
+    var createAnswer: U3ChatLiveOutcome = .failed
+    private(set) var createCalls = 0
+    /// What ＋ may offer after a create (the server's own rule decides it).
+    var permissionsAfterCreate: U3ChatLiveAllowed?
+    func createPoll(question: String, options: [String], deadline: Date?, conversationID: Int) async -> U3ChatLiveOutcome {
+        createCalls += 1
+        if let permissionsAfterCreate { permissions = permissionsAfterCreate }
+        if createAnswer == .notConfirmed { pending = pendingAfterCreate }
+        return createAnswer
+    }
     func picture(messageID: Int, conversationID: Int) async -> Data? { nil }
 
     var offers = U3ChatLiveAttach(picture: true, route: true)
@@ -429,6 +471,223 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
 
     let route = U3ChatLiveMessage(id: 9, sender: peer, body: .card(U3ChatLiveCard(kind: .route, title: "线索路线", lines: [], topicID: 3)), sentAt: nil)
     #expect(U3ChatLiveStore.bubble(route, conversationID: 7, kind: .team).topicID == nil)
+}
+
+@MainActor
+@Test func pollItemsMapTheServerRead() {
+    let poll = U3ChatLivePoll(messageID: 20, creatorIsMe: false, question: "去哪？",
+                              options: [.init(id: 101, title: "生煎", votes: 3), .init(id: 102, title: "回家", votes: nil)],
+                              myOptionID: 102, open: false, deadline: nil, canVote: false, canClose: false)
+    let item = U3ChatLiveStore.pollItem(poll)
+    #expect(item.id == "live-poll-20")
+    #expect(U3ChatLive.pollMessageID(item.id) == 20)
+    #expect(item.mine == 1)
+    #expect(item.options.map(\.votes) == [3, 0])
+    #expect(item.isClosed())
+    // One option without a count: no counts are drawn at all.
+    #expect(!item.hasCounts)
+    #expect(!item.canVote)
+}
+
+private func groupPoll(mine: Int? = nil, open: Bool = true, canVote: Bool = true, canClose: Bool = false) -> U3ChatLivePoll {
+    U3ChatLivePoll(messageID: 30, creatorIsMe: canClose, question: "去哪？",
+                   options: [.init(id: 1, title: "生煎", votes: 1), .init(id: 2, title: "面馆", votes: 0)],
+                   myOptionID: mine, open: open, deadline: nil, canVote: canVote && mine == nil, canClose: canClose)
+}
+
+@MainActor
+private func openPollStore(_ data: FakeChatData, poll: U3ChatLivePoll) async -> U3ChatLiveStore {
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "2 队", peerID: nil, muted: false)
+    data.latestPages = [page([U3ChatLiveMessage(id: 30, sender: peer, body: .poll(question: "去哪？"), sentAt: nil)])]
+    data.pollAnswers = [poll]
+    let (store, _) = await openStore(data, kind: .group)
+    for _ in 0..<20 { await Task.yield() }
+    return store
+}
+
+@MainActor
+@Test func oneVoteEachAndASecondTapSendsNothing() async {
+    let data = FakeChatData()
+    data.voteAnswer = groupPoll(mine: 2)
+    data.holdVote = true
+    let store = await openPollStore(data, poll: groupPoll())
+    #expect(U3ChatLiveStore.pollItem(store.polls[30] ?? groupPoll()).canVote)
+    let first = Task { @MainActor in await store.vote(pollItemID: "live-poll-30", index: 1) }
+    for _ in 0..<10 { await Task.yield() }
+    // Still waiting for the server: another tap, or 结束投票, sends nothing and says nothing.
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 0) == nil)
+    #expect(await store.closePoll(pollItemID: "live-poll-30") == nil)
+    data.releaseVote()
+    #expect(await first.value == true)
+    #expect(data.votes == [2])
+    // The server takes no change of vote: the card rests and a tap on another option sends nothing.
+    #expect(!U3ChatLiveStore.pollItem(store.polls[30] ?? groupPoll()).canVote)
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 0) == nil)
+    #expect(data.votes == [2])
+}
+
+@MainActor
+@Test func aVoteWithoutAnAnswerIsAFailureAndSignOutSaysNothing() async {
+    let data = FakeChatData()
+    let store = await openPollStore(data, poll: groupPoll())
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 0) == false)
+    data.holdVote = true
+    data.voteAnswer = groupPoll(mine: 1)
+    let pending = Task { @MainActor in await store.vote(pollItemID: "live-poll-30", index: 0) }
+    for _ in 0..<10 { await Task.yield() }
+    data.isSignedIn = false
+    data.releaseVote()
+    #expect(await pending.value == nil)
+    #expect(store.polls.isEmpty)
+}
+
+@MainActor
+@Test func aSecondVoteRefusedBecauseTheFirstArrivedShowsTheServersVote() async {
+    let data = FakeChatData()
+    // Tapped 面馆 (option 2); the server already has 生煎 (option 1) from a vote whose answer was lost.
+    data.voteAnswer = groupPoll(mine: 1)
+    let store = await openPollStore(data, poll: groupPoll())
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 1) == true)
+    #expect(store.polls[30]?.myOptionID == 1)
+    #expect(U3ChatLiveStore.pollItem(store.polls[30] ?? groupPoll()).mine == 0)
+    #expect(!U3ChatLiveStore.pollItem(store.polls[30] ?? groupPoll()).canVote)
+}
+
+@MainActor
+@Test func aReadOnlyChatShowsThePollButTakesNoVote() async {
+    let data = FakeChatData()
+    data.permissions = U3ChatLiveAllowed(send: false, poll: false, mute: true, report: true, block: false, hide: false)
+    let store = await openPollStore(data, poll: groupPoll(canClose: true))
+    #expect(store.polls[30] != nil)
+    #expect(!store.votesHere)
+    #expect(await store.vote(pollItemID: "live-poll-30", index: 0) == nil)
+    #expect(await store.closePoll(pollItemID: "live-poll-30") == nil)
+    #expect(data.votes.isEmpty && data.closeCalls == 0)
+}
+
+@MainActor
+@Test func aPollWithoutAnAnswerComesBackToBeSentAgainIdentical() async {
+    let data = FakeChatData()
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "2 队", peerID: nil, muted: false)
+    data.permissions = U3ChatLiveAllowed(send: true, poll: true, mute: true, report: true, block: false, hide: false)
+    data.latestPages = [page([])]
+    let (store, _) = await openStore(data, kind: .group)
+    #expect(store.pendingPoll == nil)
+    let sent = U3ChatLivePendingPoll(question: "q", options: ["a", "b"], deadline: nil)
+    data.createAnswer = .notConfirmed
+    data.pendingAfterCreate = sent
+    #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .notConfirmed)
+    // 投票 stays in ＋ and brings back the poll as it was sent; nothing new is created.
+    #expect(store.allowed.poll)
+    #expect(store.pendingPoll == sent)
+    // The form is taken at the tap: what it holds stays while the store's waiting poll changes.
+    let form = L06ChatPollSheet(pending: store.pendingPoll)
+    #expect(U3ChannelChatPollDraft(pending: sent).filled == ["a", "b"])
+    #expect(await store.resendPoll() == .notConfirmed)
+    #expect(store.pendingPoll == sent)
+    data.resendAnswer = .done
+    #expect(await store.resendPoll() == .done)
+    #expect(store.pendingPoll == nil)
+    #expect(form.pending == sent)
+    #expect(L06ChatPollSheet(pending: store.pendingPoll).pending == nil)
+    #expect(data.createCalls == 1 && data.resendCalls == 2)
+    // Nothing waiting: nothing is sent again.
+    #expect(await store.resendPoll() == .unavailable)
+    #expect(data.resendCalls == 2)
+}
+
+@MainActor
+@Test func aRefusedPollKeepsTheServersSentenceForTheForm() async {
+    let data = FakeChatData()
+    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "2 队", peerID: nil, muted: false)
+    data.permissions = U3ChatLiveAllowed(send: true, poll: true, mute: true, report: true, block: false, hide: false)
+    data.latestPages = [page([])]
+    let (store, _) = await openStore(data, kind: .group)
+    data.createAnswer = .failed
+    data.refusal = "内容包含不当信息，请修改后重试"
+    #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .failed)
+    #expect(store.pollRefusal == "内容包含不当信息，请修改后重试")
+    // Nothing waits after a refusal of the first send: 投票 opens an empty form.
+    #expect(store.pendingPoll == nil)
+    data.createAnswer = .done
+    data.refusal = nil
+    #expect(await store.createPoll(question: "q", options: ["a", "b"], deadline: nil) == .done)
+    #expect(store.pollRefusal == nil)
+}
+
+@MainActor
+@Test func aPollSaysVotesAndClosingTimeInEachLanguage() {
+    let calendar = Calendar.current
+    let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 20)) ?? Date()
+    func at(_ day: Int, _ hour: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour)) ?? Date() }
+    func poll(_ votes: [Int], mine: Int?, deadline: Date?, closed: Bool = false) -> U3ChannelChatPoll {
+        U3ChannelChatPoll(id: "p", question: CheinCopy(zh: "q", en: "q"),
+                          options: votes.enumerated().map { .init(id: $0, title: CheinCopy(zh: "o", en: "o"), votes: $1) }, mine: mine, deadline: deadline, closed: closed)
+    }
+    // The count waits for this person's vote.
+    #expect(poll([6, 3], mine: nil, deadline: at(22, 22)).line(at: now) == CheinCopy(zh: "今天 22:00 截止", en: "Closes today 22:00"))
+    #expect(poll([6, 3], mine: nil, deadline: nil).line(at: now) == nil)
+    #expect(poll([1, 0], mine: 0, deadline: at(23, 12)).line(at: now) == CheinCopy(zh: "1 人投票 · 明天 12:00 截止", en: "1 vote · Closes tomorrow 12:00"))
+    #expect(poll([6, 4], mine: 0, deadline: at(25, 12)).line(at: now) == CheinCopy(zh: "10 人投票 · 12月25日 12:00 截止", en: "10 votes · Closes Dec 25 12:00"))
+    // Past its closing time, or ended by the person who started it.
+    #expect(poll([6, 4], mine: nil, deadline: at(22, 19)).line(at: now) == CheinCopy(zh: "已截止 · 10 人投票", en: "Closed · 10 votes"))
+    #expect(poll([2, 2, 1], mine: nil, deadline: nil, closed: true).leaders == [0, 1])
+    #expect(poll([0, 0], mine: nil, deadline: nil, closed: true).leaders.isEmpty)
+}
+
+@Test func onlyACardThatTakesAVoteHasTappableOptionsAndCircles() {
+    func card(mine: Int?, closed: Bool = false, canVote: Bool = true) -> U3ChannelChatPoll {
+        U3ChannelChatPoll(id: "p", question: CheinCopy(zh: "q", en: "q"),
+                          options: [.init(id: 0, title: CheinCopy(zh: "a", en: "a"), votes: 1), .init(id: 1, title: CheinCopy(zh: "b", en: "b"), votes: 0)],
+                          mine: mine, closed: closed, canVote: canVote && mine == nil)
+    }
+    #expect(card(mine: nil).takesVotes())
+    // Voted: the vote is final, no option takes a tap and none draws an empty circle.
+    #expect(!card(mine: 0).takesVotes())
+    // Ended, and a chat this person can only read.
+    #expect(!card(mine: nil, closed: true).takesVotes())
+    #expect(!card(mine: nil).takesVotes(interactive: false))
+    #expect(!card(mine: nil, canVote: false).takesVotes())
+    // A closing time that passed.
+    var late = card(mine: nil)
+    late.deadline = Date().addingTimeInterval(-60)
+    #expect(!late.takesVotes())
+}
+
+@MainActor
+@Test func aPollHasTheMessageMenuOfItsRow() {
+    let mine = L06Bubble(id: "live-30", author: "me", kind: .system, text: CheinCopy(zh: "我发起了投票：去哪？", en: "You started a poll: 去哪？"))
+    let theirs = L06Bubble(id: "live-31", author: "live-42", kind: .system, text: CheinCopy(zh: "阿柚发起了投票：去哪？", en: "阿柚 started a poll: 去哪？"))
+    // My poll: 复制 only.
+    #expect(L06ChatView.liveMenu(mine, poll: true, canReport: true).map(\.id) == ["copy"])
+    // Someone else's: 复制 and 举报, on the same condition as other messages.
+    #expect(L06ChatView.liveMenu(theirs, poll: true, canReport: true).map(\.id) == ["copy", "report"])
+    #expect(L06ChatView.liveMenu(theirs, poll: true, canReport: false).map(\.id) == ["copy"])
+    // A line that is not a poll keeps the rule of other messages: 举报 only.
+    #expect(L06ChatView.liveMenu(theirs, poll: false, canReport: true).map(\.id) == ["report"])
+    let local = L06Bubble(id: "live-local-1", author: "live-42", kind: .system, text: CheinCopy(zh: "", en: ""))
+    #expect(L06ChatView.liveMenu(local, poll: true, canReport: true).map(\.id) == ["copy"])
+}
+
+@Test func aPollDraftIsReadyWithAQuestionAndTwoDifferentOptions() {
+    let now = Date()
+    var draft = U3ChannelChatPollDraft()
+    #expect(draft.isEmpty && !draft.canRemove && !draft.isReady(at: now))
+    draft.question = " 几点集合？ "
+    draft.options[0].title = "19:00"
+    draft.options[1].title = "19:00 "
+    #expect(!draft.isEmpty && !draft.isReady(at: now))
+    draft.options[1].title = "19:30"
+    #expect(draft.isReady(at: now) && draft.sentQuestion == "几点集合？")
+    // An empty third option is left out.
+    draft.options.append(.init())
+    #expect(draft.isReady(at: now) && draft.canRemove && draft.filled == ["19:00", "19:30"])
+    draft.deadline = .custom
+    draft.customDate = now.addingTimeInterval(-60)
+    #expect(!draft.isReady(at: now))
+    draft.options = (0..<10).map { _ in .init(title: String(repeating: "字", count: 120)) }
+    draft.clip()
+    #expect(!draft.canAdd && draft.options.allSatisfy { $0.title.count == 100 })
 }
 
 @MainActor
@@ -857,20 +1116,6 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
 }
 
 @MainActor
-@Test func thePageShowsAPollAsItsLineOnly() async {
-    let data = FakeChatData()
-    data.row = U3ChatLiveConversation(id: 7, kind: .group, title: "夜跑搭子", peerID: nil, muted: false)
-    data.latestPages = [page([U3ChatLiveMessage(id: 2, sender: peer, body: .poll(question: "去哪？"), sentAt: nil)])]
-    let store = U3ChatLiveStore(route: L06Route(pageID: "channel-chat", state: "normal", params: ["conversation": "7"]), kind: .group, data: data)
-    let box = L06ChatBox(kind: .room, state: "normal", live: true)
-    store.attach(box)
-    await store.open()
-    for _ in 0..<20 { await Task.yield() }
-    #expect(box.messages.map(\.text.zh) == ["阿柚发起了投票：去哪？"])
-    #expect(data.pollReadCount == 0)
-}
-
-@MainActor
 @Test func aReportCarriesTheChosenReason() async {
     let data = FakeChatData()
     data.latestPages = [page([text(1, "hi")])]
@@ -878,6 +1123,16 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(await store.report(messageID: 1, reason: "诈骗或虚假信息") == .done)
     #expect(await store.report(messageID: nil, reason: "其他问题") == .done)
     #expect(data.reports == ["1 诈骗或虚假信息", "latest 其他问题"])
+}
+
+@MainActor
+@Test func onlyThePollLineCountsAsAPoll() async {
+    let data = FakeChatData()
+    data.latestPages = [page([text(1, "hi"), U3ChatLiveMessage(id: 2, sender: peer, body: .poll(question: "?"), sentAt: nil)])]
+    let (store, _) = await openStore(data, kind: .group)
+    #expect(store.isPoll("live-2"))
+    #expect(!store.isPoll("live-1"))
+    #expect(!store.isPoll("live-local-1"))
 }
 
 // MARK: - Review of e755bdd19 (ui-3, 12-22)

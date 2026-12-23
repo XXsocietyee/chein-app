@@ -76,6 +76,30 @@ public struct GroupPollService {
         return poll
     }
     private func permit(_ path: String) throws { guard enabledPaths.contains(path) else { throw APIError.notConfigured } }
+
+    /// The server's general sentence, never a refusal of this request.
+    public static let generalErrorText = "系统繁忙，请稍后重试"
+    /// 409 for a create whose key belongs to a poll already made: that poll exists, so nothing was refused.
+    public static let keyTakenText = "clientPollKey 已被不同投票占用"
+    /// A refusal from inside the write (the rule of `ClubGovernanceService.transactionalRefusal`, #907): HTTP 200 with
+    /// `code` 500 or 501 and a Chinese sentence that is not the general one, without `errorCode` INTERNAL_ERROR or
+    /// UPSTREAM_UNAVAILABLE. The create runs in one transaction, so nothing was stored.
+    public static func isTransactionalRefusal(_ failure: MessagingReadFailure) -> Bool {
+        guard failure.httpStatus == nil, let code = failure.code, code == 500 || code == 501,
+              serverSentence(failure) != nil else { return false }
+        if let errorCode = failure.errorCode, ["INTERNAL_ERROR", "UPSTREAM_UNAVAILABLE"].contains(errorCode) { return false }
+        return true
+    }
+    /// The server's own sentence when it is one a person can read: Chinese, and not the general text.
+    public static func serverSentence(_ failure: MessagingReadFailure) -> String? {
+        guard let message = failure.message?.trimmingCharacters(in: .whitespacesAndNewlines), !message.isEmpty,
+              message != generalErrorText, containsChinese(message) else { return nil }
+        return message
+    }
+    /// True when the text holds a CJK ideograph.
+    public static func containsChinese(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x3400...0x4DBF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) || (0xF900...0xFAFF).contains($0.value) }
+    }
     private func execute(_ input: URLRequest) async throws -> GroupPoll {
         var request = input; request.httpShouldHandleCookies = false
         try Task.checkCancellation()

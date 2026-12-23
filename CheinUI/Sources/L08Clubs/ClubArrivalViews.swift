@@ -35,8 +35,8 @@ struct ClubArrivalInvite: Equatable {
     var guestList: Bool = false
     /// Where 我去 is answered; the terms line shows only when it is this page.
     var replyPlace: ClubArrivalReplyPlace = .here
-    /// The text the system share sheet sends (title and the existing share link).
-    var share: String
+    /// The text the system share sheet sends (title and the existing share link). Nil: no invitation link, no 邀请好友.
+    var share: String?
 }
 
 enum ClubArrivalInviteAction: Equatable {
@@ -254,10 +254,12 @@ struct ClubArrivalInvitationView: View {
                         Label(CheinCopy(zh: "加到日历", en: "Add to Calendar").text(lang), systemImage: "calendar")
                     }
                     .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
-                    ShareLink(item: invite.share) {
-                        Label(CheinCopy(zh: "邀请好友", en: "Invite").text(lang), systemImage: "square.and.arrow.up")
+                    if let share = invite.share {
+                        ShareLink(item: share) {
+                            Label(CheinCopy(zh: "邀请好友", en: "Invite").text(lang), systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
                     }
-                    .buttonStyle(CheinButtonStyle(.secondary, fullWidth: true))
                 }
                 textButton(CheinCopy(zh: "不去了", en: "Not going"), .undo)
             } else if rsvp.queued {

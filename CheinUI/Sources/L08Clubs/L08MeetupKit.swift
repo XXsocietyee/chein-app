@@ -44,7 +44,13 @@ struct L08MeetClub: Equatable {
 struct L08MeetEvent: Identifiable, Equatable {
     enum Reply: Equatable { case going, interested }
 
+    /// The row's own id (a calendar session's activity id, a club-events row's topic id). Never read as either kind:
+    /// use `activityID` / `topicID`.
     var id: String
+    /// The session (cms_activity) id, when known: check-in, the album and the activity page read it.
+    var activityID: String? = nil
+    /// The topic id, when known: `topic-detail` reads it.
+    var topicID: String? = nil
     var title: CheinCopy
     var cover: String
     var month: String
@@ -79,7 +85,7 @@ enum L08MeetFixture {
     )
 
     static let invite = L08MeetEvent(
-        id: "e1",
+        id: "e1", activityID: "e1", topicID: "t1",
         title: CheinCopy(zh: "外滩夜行 · 周五夜游", en: "Bund Night Walk · Friday"),
         cover: "fe-night.jpg",
         month: "12", day: "20",
@@ -210,8 +216,10 @@ enum L08MeetLive {
         } else {
             rowLine = when ?? place
         }
+        // The club-events feed lists topics: its id is a topic id, never an activity id.
         return L08MeetEvent(
             id: row.id,
+            topicID: row.id,
             title: L08LiveMap.copy(row.name),
             cover: row.coverURL,
             month: month,

@@ -56,6 +56,8 @@ struct L06ChatView: View {
     @StateObject var model: L06ChatBox
     /// The real conversation behind the page (`params["conversation"]`); off for the prototype's samples. ChatLive.swift.
     @StateObject var live: U3ChatLiveStore
+    /// The poll form (a real group only), with the poll it opened for, taken once at the tap.
+    @State var pollForm: L06ChatPollSheet?
     @State var sheet: L06ChatSheet?
     @State var sheetQuery = ""
     @State var jump: String?
@@ -1180,7 +1182,9 @@ struct L06ChatView: View {
 
     @ViewBuilder
     func liftClone(_ bubble: L06Bubble) -> some View {
-        if kind == .room {
+        if kind == .room, let poll = livePoll(bubble) {
+            L06ChatPollEmbed(poll: poll, interactive: false, vote: { _ in })
+        } else if kind == .room {
             dcBody(bubble)
                 .padding(CheinRadius.s)
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
@@ -1243,7 +1247,8 @@ struct L06ChatView: View {
         closeLift {
             switch key {
             case "copy":
-                L06Paste.copy(bubble.text.text(lang))
+                // A poll copies its question, not the line that announces it.
+                L06Paste.copy(livePoll(bubble)?.question.text(lang) ?? bubble.text.text(lang))
                 session.toast("已复制", "Copied")
             case "reply":
                 startReply(bubble)
@@ -1314,7 +1319,7 @@ struct L06ChatView: View {
         L06ChatStateBox(
             icon: "exclamationmark.triangle",
             title: room ? CheinCopy(zh: "频道消息加载失败", en: "Couldn't load channel messages") : CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
-            detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+            detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Try again later."),
             actionTitle: CheinCopy(zh: "重试", en: "Retry"),
             busy: busy,
             action: retry
