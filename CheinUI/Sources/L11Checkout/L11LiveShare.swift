@@ -3,8 +3,9 @@ import CheinRoute
 import SwiftUI
 
 // u3 · 12-22: the top right of a loaded live event, as approved (proto ticketing-a/zzz-r2-1219f.js `ad.nav`).
-// `official-detail` has the share button; `activity-detail` has ⋯ with 分享活动, 复制活动链接, 查看主题路线 and
-// 举报活动. The menu and the report reasons stand at ⋯; the share sheet and the toasts stay on the page.
+// `official-detail` has the share button; `activity-detail` has ⋯ with 举报活动 (destructive, on top as the system and
+// the approved picture show it), 分享活动, 复制活动链接 and 查看主题路线. The menu and the report reasons stand at ⋯;
+// the share sheet and the toasts stay on the page.
 
 enum L11SendToChat {
     /// The event's own public link, the form the app and the mini-program open; nil without a share base.
@@ -37,12 +38,13 @@ enum L11LiveTool: Equatable { case menu, share, report }
 enum L11LiveMenuRow: Equatable { case share, copyLink, topic, report }
 
 enum L11LiveMenu {
-    /// The rows in the approved order; a row without what it needs is left out.
+    /// The rows as they stand on screen (`cheinActions` puts the destructive row on top, as the approved picture does);
+    /// a row without what it needs is left out.
     static func rows(hasLink: Bool, hasTopic: Bool, canReport: Bool) -> [L11LiveMenuRow] {
-        var rows: [L11LiveMenuRow] = [.share]
+        var rows: [L11LiveMenuRow] = canReport ? [.report] : []
+        rows.append(.share)
         if hasLink { rows.append(.copyLink) }
         if hasTopic { rows.append(.topic) }
-        if canReport { rows.append(.report) }
         return rows
     }
 
@@ -138,7 +140,7 @@ struct L11LiveTools: ViewModifier {
         return request.line.isEmpty ? name : "\(name)\n\(request.line)"
     }
 
-    /// In the approved order (`L11LiveMenu.rows`); 举报活动 is the destructive row.
+    /// In the order on screen (`L11LiveMenu.rows`): 举报活动, the destructive row, first.
     private var menu: [CheinPopupAction] {
         let link = request?.link
         let rows = L11LiveMenu.rows(hasLink: link != nil, hasTopic: topic != nil, canReport: canReport)
@@ -200,7 +202,7 @@ struct L11LiveTools: ViewModifier {
 /// CheinHost pictures only: `share` and `menu` open over the approved event page, with what a live event would hand on.
 /// The menu stands at the sample page's own ⋯ (`ActivityDetailView.tools`), which reads `l11LiveMenu`.
 struct L11ShareSample: ViewModifier {
-    static let states = ["share", "menu"]
+    static let states = ["share", "menu", "report"]
 
     let official: Bool
     let state: String
@@ -209,7 +211,16 @@ struct L11ShareSample: ViewModifier {
     func body(content: Content) -> some View {
         content
             .modifier(L11LiveTools(request: request, tool: $tool, canReport: true, topic: {}))
-            .cheinOpensForPicture { tool = state == "menu" ? .menu : .share }
+            .cheinOpensForPicture { tool = Self.tool(state) }
+    }
+
+    /// `menu` opens ⋯, `report` its report reasons (both at the sample page's ⋯), anything else the share sheet.
+    static func tool(_ state: String) -> L11LiveTool {
+        switch state {
+        case "menu": return .menu
+        case "report": return .report
+        default: return .share
+        }
     }
 
     private var request: CheinSendToChatRequest {
