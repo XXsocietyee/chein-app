@@ -13,8 +13,12 @@ import CheinRoute
 
 @MainActor
 @Test func impactMemoryShowsTheSamplePageOnlyWhereSamplesAreAllowed() {
-    #expect(L01ImpactMemoryLivePage.usesSamplePage(samplesAllowed: true))
-    #expect(!L01ImpactMemoryLivePage.usesSamplePage(samplesAllowed: false))
+    for state in ["normal", "mine-empty", "loading", "error"] {
+        #expect(L01ImpactMemoryLivePage.usesSamplePage(samplesAllowed: true, state: state))
+        #expect(!L01ImpactMemoryLivePage.usesSamplePage(samplesAllowed: false, state: state))
+    }
+    // CheinHost picture state of the live page.
+    #expect(!L01ImpactMemoryLivePage.usesSamplePage(samplesAllowed: true, state: "live"))
 }
 
 @MainActor
@@ -37,6 +41,8 @@ import CheinRoute
 
 @MainActor
 @Test func impactMonthHidesTheMemoryRowWithoutSamples() {
-    #expect(ImpactMonthPage.showsMemoryRow(samplesAllowed: true))
-    #expect(!ImpactMonthPage.showsMemoryRow(samplesAllowed: false))
+    #expect(ImpactMonthPage.showsMemoryRow(samplesAllowed: true, state: "empty"))
+    #expect(!ImpactMonthPage.showsMemoryRow(samplesAllowed: false, state: "empty"))
+    // CheinHost picture state of a live empty month.
+    #expect(!ImpactMonthPage.showsMemoryRow(samplesAllowed: true, state: "empty-live"))
 }

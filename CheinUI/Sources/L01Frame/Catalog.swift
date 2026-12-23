@@ -208,7 +208,7 @@ struct L01Screen: View {
             else { loginPage }
         case "impact-month": ImpactMonthPage(state: state)
         case "impact-memory":
-            if L01ImpactMemoryLivePage.usesSamplePage(samplesAllowed: CheinData.samplesAllowed) { ImpactMemoryPage(state: state) }
+            if L01ImpactMemoryLivePage.usesSamplePage(samplesAllowed: CheinData.samplesAllowed, state: state) { ImpactMemoryPage(state: state) }
             else { L01ImpactMemoryLivePage() }
         case "safety-share" where !loginHost.isPreview,
              "privacy-nearby" where !loginHost.isPreview:

@@ -56,16 +56,43 @@ class ImpactMemoryLiveTests(unittest.TestCase):
 
     def test_catalog_picks_the_sample_page_only_where_samples_are_allowed(self):
         source = code(read(CATALOG))
-        self.assertIn('L01ImpactMemoryLivePage.usesSamplePage(samplesAllowed: CheinData.samplesAllowed)', source)
+        self.assertIn('L01ImpactMemoryLivePage.usesSamplePage(samplesAllowed: CheinData.samplesAllowed, state: state)', source)
         self.assertIn('else { L01ImpactMemoryLivePage() }', source)
         self.assertNotIn('case "impact-memory": ImpactMemoryPage(state: state)', source)
 
     def test_impact_month_row_only_where_samples_are_allowed(self):
         source = read(IMPACT)
         empty = source.split('private var emptyBody: some View {', 1)[1].split('// MARK: filled', 1)[0]
-        guard = empty.index('if Self.showsMemoryRow(samplesAllowed: CheinData.samplesAllowed) {')
+        guard = empty.index('if Self.showsMemoryRow(samplesAllowed: CheinData.samplesAllowed, state: state) {')
         self.assertLess(guard, empty.index('"老城记忆地图"'))
-        self.assertIn('static func showsMemoryRow(samplesAllowed: Bool) -> Bool {\n        samplesAllowed\n    }', source)
+        # The row is the only one in its list: the list sits inside the guard, so no empty card stays.
+        self.assertLess(guard, empty.index('G1BList {'))
+        self.assertEqual(empty.count('G1BRow('), 1)
+        self.assertIn('static func showsMemoryRow(samplesAllowed: Bool, state: String) -> Bool {\n'
+                      '        samplesAllowed && state != "empty-live"\n    }', source)
+        # Every other link to impact-memory in impact-month is on the sample (filled) body only.
+        filled = source.split('// MARK: filled', 1)[1].split('// MARK: - impact-memory', 1)[0]
+        self.assertNotIn('impact-memory', code(read('CheinUI/Sources/L01Frame/L01ImpactMonthLive.swift')))
+        self.assertGreaterEqual(filled.count('CheinLink.to("impact-memory")'), 1)
+
+    def test_no_other_live_way_in(self):
+        """impact-memory is opened only from L01Frame: no notification, universal link, widget or intent names it."""
+        hits = []
+        for path in (ROOT / 'App').rglob('*.swift'):
+            if 'impact-memory' in path.read_text(encoding='utf-8', errors='ignore'):
+                hits.append(str(path.relative_to(ROOT)))
+        for path in (ROOT / 'CheinUI/Sources').rglob('*.swift'):
+            rel = str(path.relative_to(ROOT))
+            if rel.startswith('CheinUI/Sources/L01Frame/') or rel == ROUTE:
+                continue
+            if 'impact-memory' in path.read_text(encoding='utf-8', errors='ignore'):
+                hits.append(rel)
+        self.assertEqual(hits, [])
+
+    def test_host_picture_states(self):
+        states = read('CheinUI/Sources/L01Frame/host-states.txt').split()
+        self.assertIn('impact-memory@live', states)
+        self.assertIn('impact-month@empty-live', states)
 
 
 if __name__ == '__main__':

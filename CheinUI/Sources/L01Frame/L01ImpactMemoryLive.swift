@@ -21,8 +21,9 @@ struct L01ImpactMemoryLivePage: View {
     static let destination = "topic-list"
 
     /// The sample page only where samples are allowed (Debug without a live session); the honest page otherwise.
-    static func usesSamplePage(samplesAllowed: Bool) -> Bool {
-        samplesAllowed
+    /// `live` (CheinHost picture state, host-states.txt) draws this page in the host.
+    static func usesSamplePage(samplesAllowed: Bool, state: String) -> Bool {
+        samplesAllowed && state != "live"
     }
 
     var body: some View {
