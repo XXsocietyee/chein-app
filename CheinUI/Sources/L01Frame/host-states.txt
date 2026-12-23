@@ -2,3 +2,6 @@ login@password-offered
 login@password
 login@password-error
 login@password-locked
+channel@live-empty
+channel@live-error
+channel@live-signed-out

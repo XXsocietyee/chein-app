@@ -5,9 +5,18 @@ import SwiftUI
 
 /// The live channel page with scripted answers: `channel` states `live` (a club) and `live-dm` (消息) in CheinHost and
 /// previews, beside the approved page's `normal` and `dm`. The app itself never shows it.
+/// Host picture states (host-states.txt): `live-empty` (signed in, no club and no chat yet), `live-error` (both reads
+/// failed: 加载失败 with 重试) and `live-signed-out` (登录后查看).
 struct U3ChannelLiveSampleRoot: View {
-    init() {
-        U3ChannelLiveStore.shared.source = { U3ChannelLiveSample.shared }
+    init(state: String = "live") {
+        let source: U3ChannelLiveData
+        switch state {
+        case "live-empty": source = U3ChannelLiveSampleCase.empty
+        case "live-error": source = U3ChannelLiveSampleCase.failed
+        case "live-signed-out": source = U3ChannelLiveSampleCase.guest
+        default: source = U3ChannelLiveSample.shared
+        }
+        U3ChannelLiveStore.shared.source = { source }
     }
 
     var body: some View { U3ChannelLiveRoot() }
@@ -67,6 +76,40 @@ private final class U3ChannelLiveSample: U3ChannelLiveData {
         Bundle.main.url(forResource: "CheinUI_CheinAssets", withExtension: "bundle").flatMap(Bundle.init(url:))?
             .url(forResource: path, withExtension: nil, subdirectory: "assets")
     }
+}
+
+/// The plain answers behind `live-empty`, `live-error` and `live-signed-out`.
+@MainActor
+private final class U3ChannelLiveSampleCase: U3ChannelLiveData {
+    static let empty = U3ChannelLiveSampleCase(signedIn: true, account: "sample-empty", answer: .loaded)
+    static let failed = U3ChannelLiveSampleCase(signedIn: true, account: "sample-error", answer: .failed)
+    static let guest = U3ChannelLiveSampleCase(signedIn: false, account: "", answer: .signedOut)
+
+    enum Answer { case loaded, failed, signedOut }
+
+    let isSignedIn: Bool
+    let accountKey: String
+    private let answer: Answer
+
+    private init(signedIn: Bool, account: String, answer: Answer) {
+        isSignedIn = signedIn
+        accountKey = account
+        self.answer = answer
+    }
+
+    private func read<Value: Sendable & Equatable>(_ empty: Value) -> U3ChannelLiveRead<Value> {
+        switch answer {
+        case .loaded: return .loaded(empty)
+        case .failed: return .failed
+        case .signedOut: return .signedOut
+        }
+    }
+
+    func clubs() async -> U3ChannelLiveRead<[U3ChannelLiveClub]> { read([]) }
+    func chats() async -> U3ChannelLiveRead<[U3ChannelLiveChat]> { read([]) }
+    func markRead(chatID: Int) async -> Bool { false }
+    func setMuted(_ muted: Bool, chatID: Int) async -> Bool { false }
+    func remove(chatID: Int) async -> Bool { false }
 }
 
 #Preview("channel live") {
