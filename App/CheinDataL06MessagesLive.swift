@@ -1210,6 +1210,19 @@ final class U3ChannelLiveAdapter: U3ChannelLiveData {
         return nil
     }
 
+    // MARK: Club chat
+
+    /// 进入频道 of a club without its chat in the list: `POST api/club/chat` (get or create, members only) through the
+    /// session's `ClubChatCoordinator`, which also checks the conversation is this club's group. nil on any other answer.
+    func clubChat(clubID: String) async -> Int? {
+        guard let id = Int(clubID), id > 0, String(id) == clubID, let session, isSignedIn,
+              let owner = session.clubChatCoordinator(clubID: id), owner.canEnter else { return nil }
+        let captured = accountKey
+        await owner.enter()
+        guard still(captured), case .ready(let conversation) = owner.visiblePhase, conversation.id > 0 else { return nil }
+        return conversation.id
+    }
+
     // MARK: Read, mute, hide
 
     func markRead(chatID id: Int) async -> Bool {

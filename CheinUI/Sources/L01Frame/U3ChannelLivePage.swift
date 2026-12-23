@@ -34,6 +34,8 @@ struct U3ChannelLivePage: View {
     @State private var chatQuery = ""
     @State private var openRow: String?
     @State private var invited: U3ChannelLiveClub?
+    /// The club whose group chat is being asked for.
+    @State private var entering: String?
     @State private var switches = 0
     @State private var lifts = 0
     @State private var folds = 0
@@ -311,9 +313,30 @@ struct U3ChannelLivePage: View {
         }
     }
 
+    /// A club's room is a channel: the approved `channel-chat` with its conversation. A club whose group chat is not in
+    /// the list yet asks the server for it; without an answer nothing opens and the page says so.
     private func open(_ room: Room, club: U3ChannelLiveClub) {
-        guard let chat = room.chat else { return place.open("club-chat", ["id": club.id]) }
-        open(chat)
+        if let chat = room.chat {
+            openChannel(chat)
+            return
+        }
+        guard entering == nil else { return }
+        entering = club.id
+        Task { @MainActor in
+            let id = await store.clubChat(club.id)
+            entering = nil
+            guard let id else {
+                session.toast(Self.chatNotOpened)
+                return
+            }
+            place.open("channel-chat", U3ChannelLiveRules.clubChatRoute(id))
+            await store.load(force: true)
+        }
+    }
+
+    private func openChannel(_ chat: U3ChannelLiveChat) {
+        store.opened(chat.id)
+        place.open("channel-chat", chat.route)
     }
 
     private func roomMenu(_ chat: U3ChannelLiveChat) -> [L01ChanLiftItem] {
@@ -546,6 +569,7 @@ struct U3ChannelLivePage: View {
     // MARK: small
 
     private static let invite = CheinCopy(zh: "邀请", en: "Invite")
+    static let chatNotOpened = CheinCopy(zh: "群聊没有打开，请重试", en: "Couldn’t open the group chat. Try again.")
     private static let markRead = CheinCopy(zh: "标为已读", en: "Mark as read")
     private static let markAllRead = CheinCopy(zh: "全部标为已读", en: "Mark all as read")
 
