@@ -23,14 +23,22 @@ public struct QZOrderBoard: Equatable, Sendable {
     public private(set) var toolX: Double, toolY: Double, front: Double, trace = 1.0, fused = 0.0
     /// 裂开的缝：第几条上面 → 什么时候裂的。
     public private(set) var cracks: [Int: Double] = [:]
+    /// 条上切着的大字，和它从什么时候起可以出来（负数是还不行）。错过一次以后服务器给 `peek`，判对以后给词，除此以外一直没有。
+    public private(set) var word: String?, wordAt = -1.0
+    public private(set) var peek: QZPeek?
+    /// 判对了词还没到：最多等到什么时候。字刚给：浮出来以前先别往下走。
+    private var wordDue: Double?, bloomed = 0.0
+    public static let wordPatience = 1.2, bloom = 0.55
+    private let given: String?
     private enum Hold: Equatable, Sendable { case tool(Double), strip(Int, Double, Double) }
     private var hold: Hold?, finger = (x: 0.0, y: 0.0), toolV = 0.0, toolGoal: Double, since = 0.0, auto = false, clearing = 0.0
     private var asked = false, verdict: QZVerdict?, unsent = false, idle = 0.0
     let layout: QZOrderLayout, look: Look, reduced: Bool
     static let pad = 10.0
 
-    public init(items: [QZItem], confirmed: [String]? = nil, layout: QZOrderLayout, look: Look, reduced: Bool) {
-        self.layout = layout; self.look = look; self.reduced = reduced
+    /// `peek`：以前就错过，打开时已经有的。`word`：打开时就知道的词，多半没有。
+    public init(items: [QZItem], confirmed: [String]? = nil, peek: QZPeek? = nil, word: String? = nil, layout: QZOrderLayout, look: Look, reduced: Bool) {
+        self.layout = layout; self.look = look; self.reduced = reduced; given = Self.filled(word)
         let n = items.count
         strips = items.enumerated().map { i, item in
             let slot = confirmed?.firstIndex(of: item.id) ?? i, start: Double = switch look { case .stardust: 26 + Double(slot) * 14; case .survival: -30 - Double(n - slot) * 12; default: 40 + Double(slot) * 18 }
@@ -38,7 +46,14 @@ public struct QZOrderBoard: Equatable, Sendable {
         }
         stage = confirmed != nil ? .settled : reduced ? .play : .enter
         toolX = layout.left + layout.columnX; toolGoal = toolX; toolY = layout.top + 30; front = layout.top - Self.pad
-        if confirmed != nil { fused = 1; front = layout.top + layout.height + 10 }
+        if confirmed != nil { fused = 1; front = layout.top + layout.height + 10; self.word = given; wordAt = 0 }
+        else if let peek, peek.fits(items.map(\.id)) { self.peek = peek; self.word = peek.text; wordAt = 0 }
+    }
+    private static func filled(_ word: String?) -> String? { word.flatMap { $0.allSatisfy(\.isWhitespace) ? nil : $0 } }
+    /// 这一条露的是整张大字从哪个高度开始的一截。露字跟着条走，不跟着位置走；判对以后位置就是对的。
+    public func shift(_ strip: Strip) -> Double {
+        let place = verdict?.outcome == .right ? strip.slot : peek?.at[strip.id] ?? strip.slot
+        return Double(place) * layout.row
     }
     public static func == (a: Self, b: Self) -> Bool { a.strips == b.strips && a.stage == b.stage && a.toolY == b.toolY && a.front == b.front && a.time == b.time }
 
@@ -91,7 +106,22 @@ public struct QZOrderBoard: Equatable, Sendable {
 
     // MARK: 问服务器
 
-    public mutating func receive(_ v: QZVerdict) { guard isWaiting else { return }; verdict = v; unsent = false; if hold == nil { auto = true } }
+    public mutating func receive(_ v: QZVerdict) {
+        guard isWaiting else { return }
+        verdict = v; unsent = false; if hold == nil { auto = true }
+        if v.outcome == .right {
+            if let known = Self.filled(v.word) ?? given ?? peek?.text { show(known) } else { wordDue = time + Self.wordPatience }
+        } else if v.outcome == .wrong, let new = v.peek, new.fits(strips.map(\.id)) { peek = new; show(new.text) }
+    }
+    /// 词比「对」来得晚。已经照没有词的演了，就不再换。
+    public mutating func supply(_ late: String?) {
+        guard verdict?.outcome == .right, wordDue != nil, let late = Self.filled(late) else { return }
+        show(late)
+    }
+    private mutating func show(_ text: String?) {
+        wordDue = nil; word = text
+        if wordAt < 0 { wordAt = time; bloomed = reduced ? time : time + Self.bloom }
+    }
     public mutating func setUnsent(_ on: Bool) { unsent = on }
     public mutating func release() { guard isWaiting else { return }; wipeOff(); unsent = false; hold = nil }
 
@@ -113,6 +143,7 @@ public struct QZOrderBoard: Equatable, Sendable {
     @discardableResult public mutating func step(_ dt: Double) -> Bool {
         guard stage != .settled else { return false }
         time += dt; let t = time - since
+        if let due = wordDue, time >= due { show(nil) }
         switch stage {
         case .enter:
             for i in strips.indices { strips[i].alpha = clamp((t - Double(strips[i].slot) * 0.07) / 0.3) }
@@ -121,7 +152,7 @@ public struct QZOrderBoard: Equatable, Sendable {
             let u = clamp(t / 0.95); toolY = rest + sin(u * .pi) * 26
             if u >= 1 { stage = .play; since = time; toolY = rest; clearing = 1 }
         case .play, .fallen: moveTool(dt)
-        case .right: if t > (reduced ? 0.05 : feel.wait) { stage = .fuse; since = time }
+        case .right: if t > (reduced ? 0.05 : feel.wait), wordDue == nil, time >= bloomed { stage = .fuse; since = time }
         case .fuse: fused = reduced ? 1 : clamp(t / feel.fuse); if fused >= 1 { stage = .settled; cues.append(.settled) }
         case .settled: break
         }
@@ -160,8 +191,8 @@ public struct QZOrderBoard: Equatable, Sendable {
         var next = min(toolY, front + feel.speed * dt)
         guard stage == .play else { front = next; return }
         if !asked, next > layout.top + layout.row * 0.45 { asked = true; verdict = nil; cues.append(.submit(order)) }
-        // 还没回来：越靠近第一条缝越慢，停在缝前面。
-        if isWaiting { let wall = seam(1) - 5; next = min(next, front + max(0, wall - front) * (1 - exp(-dt * 9))) }
+        // 还没回来，或者错位的字还没浮出来：越靠近第一条缝越慢，停在缝前面。
+        if isWaiting || (verdict?.outcome == .wrong && time < bloomed) { let wall = seam(1) - 5; next = min(next, front + max(0, wall - front) * (1 - exp(-dt * 9))) }
         else if toolY >= end - 1, next > end - 1 { next = end + 2 }
         for k in broken.sorted() where cracks[k] == nil && front < seam(k) && next >= seam(k) { cracks[k] = time; cues.append(.cracked(k)) }
         front = next
