@@ -94,9 +94,9 @@ import UIKit
         body.carry(height: height, sideSpeed: reduced ? 0 : side, dt: dt); changed()
     }
     /// 落地：墩一下，扬一圈灰。
-    func land() {
+    func land(dust hasDust: Bool = true) {
         body.land(); if reduced { body.settle() }
-        if !reduced { puffs.add(6, at: walk.spot, height: 0, small: false, color: dust, using: &random) }
+        if hasDust, !reduced { puffs.add(6, at: walk.spot, height: 0, small: false, color: dust, using: &random) }
         feel?.feel(.dieSettle, strength: 0.8); play(.idle, duration: nil)
     }
 
