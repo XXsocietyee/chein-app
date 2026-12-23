@@ -6,36 +6,78 @@ import SwiftUI
 /// 一章的标题，和从底下升起来的下一章用同一个样子，所以走过去时看不出换了人。
 struct StoryChapterName: View {
     let kicker: String, name: String
+    /// 这一章自己的章名在末世和城市有影子；还没进去的那个没有。
+    var isShaded = false
     @Environment(\.storySkin) private var skin
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
+    /// 网页量的：小字 12、行高 12、字距 2.88；章名 24、行高 31.2；中间 10，后面 34。
+    static let kickerSize = 12.0, kickerLine = 12.0, kickerTracking = 2.88, nameSize = 24.0, nameLine = 31.2, gap = 10.0, after = 34.0
+
     var body: some View {
-        // 纸本这两行也是楷体，和正文同一种字。
-        VStack(alignment: .leading, spacing: 10) {
-            Text(kicker).font(skin.fixedBody(12 * unit)).fontWeight(.bold).tracking(2.88 * unit).foregroundStyle(skin.accent)
-            Text(name).font(skin.fixedBody(24 * unit)).fontWeight(.bold).foregroundStyle(skin.ink)
+        // 纸本这两行也是楷体，和正文同一种字；楷体只有一种粗细，网页也没有加粗。
+        VStack(alignment: .leading, spacing: Self.gap) {
+            line(kicker, Self.kickerSize, Self.kickerLine, Self.kickerTracking).foregroundStyle(skin.accent)
+            line(name, Self.nameSize, Self.nameLine, 0).foregroundStyle(skin.ink)
         }
+        .modifier(StoryTitleShade(isOn: isShaded))
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .multilineTextAlignment(.leading)
     }
 }
 
+extension StoryChapterName {
+    /// 一行字的高照网页定，不跟着字体自己的行高走。
+    private func line(_ text: String, _ size: Double, _ height: Double, _ tracking: Double) -> some View {
+        let font = StoryTypeStyle(text: "", fontName: skin.bodyFont, size: size * unit, bold: true, tracking: 0, lineHeight: 0, ink: skin.ink).font
+        let extra = height * unit - (font.ascender - font.descender + font.leading)
+        return Text(text)
+            .font(skin.fixedBody(size * unit))
+            .fontWeight(skin.bodyFont == nil ? .bold : .regular)
+            .tracking(tracking * unit)
+            .lineSpacing(max(0, extra))
+            .padding(.vertical, extra / 2)
+    }
+}
+
+/// 章名后面的影子，照网页 `.chh *`：末世三层，城市两层，别的没有。
+private struct StoryTitleShade: ViewModifier {
+    let isOn: Bool
+    @Environment(\.storySkin) private var skin
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if isOn, skin.look == .survival, !skin.isLight {
+            content
+                .shadow(color: skin.ground.opacity(0.85), radius: 1, y: 1)
+                .shadow(color: skin.ground.opacity(0.75), radius: 5)
+                .shadow(color: skin.ground.opacity(0.5), radius: 12)
+        } else if isOn, skin.look == .cyber {
+            content
+                .shadow(color: StoryPaint.dark.opacity(0.35), radius: 1, y: 1)
+                .shadow(color: StoryPaint.dark.opacity(0.35), radius: 7)
+        } else {
+            content
+        }
+    }
+}
+
 /// 出场一次：从 `y` 那么远的地方走到位。起点在第一次创建时定下，之后不再变。
 struct StoryArrive: ViewModifier {
-    let motion: Animation
+    @State private var motion: Animation
     @State private var y: Double
     @State private var opacity: Double
+    @State private var blur: Double
 
-    init(y: Double, opacity: Double, motion: Animation) {
-        self.motion = motion
-        _y = State(initialValue: y); _opacity = State(initialValue: opacity)
+    init(y: Double, opacity: Double, blur: Double = 0, motion: Animation) {
+        _motion = State(initialValue: motion)
+        _y = State(initialValue: y); _opacity = State(initialValue: opacity); _blur = State(initialValue: blur)
     }
 
     func body(content: Content) -> some View {
-        content.offset(y: y).opacity(opacity).onAppear {
+        content.blur(radius: blur).offset(y: y).opacity(opacity).onAppear {
             guard y != 0 || opacity != 1 else { return }
-            withAnimation(motion) { y = 0; opacity = 1 }
+            withAnimation(motion) { y = 0; opacity = 1; blur = 0 }
         }
     }
 }
@@ -81,7 +123,7 @@ struct StoryNextRow: View {
         let look = StoryNextLook(progress: model.progress, isDie: isDie, reduced: reduced)
         Button(action: action) {
             label
-                .frame(maxWidth: .infinity, minHeight: 64, alignment: isDie ? .center : .top)
+                .frame(maxWidth: .infinity, minHeight: 64)
                 .contentShape(Rectangle())
                 .rotationEffect(.degrees(look.turn))
                 .offset(x: look.x, y: look.y)
@@ -96,10 +138,11 @@ struct StoryNextRow: View {
         switch next {
         case .chapter(let number, let name):
             StoryChapterName(kicker: StoryPageCopy.kicker(number: number, theme: theme).text(lang), name: name)
+                .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { model.nameHeight = $0 }
         case .ending where hasDice:
             StoryDie(roll: nil, size: max(46, layout.die)).modifier(StoryDieSpot { model.dieSpot = $0 })
         case .ending:
-            Text(StoryPageCopy.ending.text(lang)).font(StorySkin.ui(24 * unit, .bold)).foregroundStyle(skin.ink).frame(maxWidth: .infinity)
+            Text(StoryPageCopy.ending.text(lang)).font(skin.fixedBody(24 * unit)).fontWeight(skin.bodyFont == nil ? .bold : .regular).foregroundStyle(skin.ink).frame(maxWidth: .infinity)
         }
     }
 

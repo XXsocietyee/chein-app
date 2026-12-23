@@ -37,6 +37,10 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     @ObservationIgnored private(set) var carryFrom: Double?
     /// 尽头那颗骰子在屏幕上的位置。
     @ObservationIgnored var dieSpot = CGRect.zero
+    /// 尽头那个名字自己有多高；它在按钮里上下居中。
+    @ObservationIgnored var nameHeight: Double?
+    /// 上面盖着题目或别的东西。过一会儿再问时要最新的，所以记在这里。
+    @ObservationIgnored var isCovered = false
     @ObservationIgnored let hand = StoryHand()
     @ObservationIgnored private var way = StoryPageWay(openedAt: 0, pending: nil)
     @ObservationIgnored private var frames: [String: [String: StoryRowFrame]] = [:]
@@ -99,6 +103,8 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
         return keeper.settled(frames: ordered(rows), rows: rows.count, line: layout.line, maxOffset: content - layout.height)
     }
     func restored() { keeper.restored() }
+    /// 滚得到的位置：不超过一章的头和尾。
+    func reachable(_ y: Double, height: Double) -> Double { min(max(0, y), max(0, content - height)) }
 
     func tick(auto: Bool) -> StoryPageWay.Outcome? { note(way.tick(touch: hand.touch, auto: auto, at: now)) }
     func tap() -> StoryPageWay.Outcome? { note(way.tap(at: now)) }
@@ -115,7 +121,7 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     }
 
     private func note(_ outcome: StoryPageWay.Outcome?) -> StoryPageWay.Outcome? {
-        if outcome == .enter { carryFrom = frame(Self.nextID).map { $0.top - offset } }
+        if outcome == .enter { carryFrom = frame(Self.nextID).map { StoryCarry.nameTop(rowTop: $0.top - offset, rowHeight: $0.height, nameHeight: nameHeight ?? $0.height) } }
         publish()
         return outcome
     }
