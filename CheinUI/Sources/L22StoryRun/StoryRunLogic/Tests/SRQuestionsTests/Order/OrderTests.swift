@@ -54,10 +54,10 @@ final class OrderTests: XCTestCase {
             for s in b.strips { XCTAssertEqual(s.y, b.layout.top + Double(s.slot) * b.layout.row, accuracy: 0.6, "\(look)") }
         }
     }
-    func testWipingAsksOnceAndWaitsBeforeTheFirstSeam() {
+    func testWipingAsksOnceAndWaitsAtTheBottom() {
         for look in Look.allCases {
             var b = ready(look); let c = wipe(&b) + run(&b, 10)
-            XCTAssertEqual(submits(c), [["s1", "s2", "s3", "s4"]], "\(look)"); XCTAssertTrue(b.isWaiting); XCTAssertLessThan(b.front, b.layout.top + b.layout.row); XCTAssertTrue(b.cracks.isEmpty)
+            XCTAssertEqual(submits(c), [["s1", "s2", "s3", "s4"]], "\(look)"); XCTAssertTrue(b.isWaiting); XCTAssertGreaterThan(b.front, b.layout.top + b.layout.height); XCTAssertTrue(b.cracks.isEmpty)
             b.down(x: 60, y: b.strips[0].y + 5); XCTAssertFalse(b.isDragging, "交了就不能再挪"); XCTAssertEqual(b.stage, .play)
         }
     }
