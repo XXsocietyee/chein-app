@@ -1154,9 +1154,9 @@ struct TopicEditorScreen: View {
                             L18Label(copy: c("真实姓名", "Real name"), style: .footnote, color: CheinColor.textTertiary)
                             formField(c("与身份证一致", "Matches your ID card"), text: realNameBinding)
                                 .accessibilityLabel(c("真实姓名", "Real name").text(lang))
-                            L18Label(copy: c("身份证号", "ID number"), style: .footnote, color: CheinColor.textTertiary)
+                            L18Label(copy: c("身份证号", "Chinese ID number"), style: .footnote, color: CheinColor.textTertiary)
                             formField(c("18 位", "18 digits"), text: idBinding)
-                                .accessibilityLabel(c("身份证号", "ID number").text(lang))
+                                .accessibilityLabel(c("身份证号", "Chinese ID number").text(lang))
                             if liveSend != nil { liveConsentRow }
                         }
                         .padding(.vertical, CheinRadius.m - 2)
@@ -6609,7 +6609,11 @@ extension TopicEditorScreen {
                 default:
                     break
                 }
-                guard !form.realName.isEmpty, !form.idNo.isEmpty, liveConsent else { return liveApplySend(.identityNeeded) }
+                guard !form.realName.isEmpty, !form.idNo.isEmpty, liveConsent else {
+                    // The draft stays saved (without the ID number) while the author registers.
+                    if case .saved(let place, _) = await sender.save(draft, form: form) { livePlace = place }
+                    return liveApplySend(.identityNeeded)
+                }
                 let registered: L18PublisherRegisterResult = await sender.register(name: form.realName, idNumber: form.idNo, consent: liveConsent)
                 liveForgetIdentity()
                 liveIdentity = sender.identity

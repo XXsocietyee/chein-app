@@ -27,7 +27,6 @@ extension L18PublishLive {
 
     func l18PublisherIdentity() async -> L18PublisherIdentityStatus {
         guard let session = l18Session, session.isSignedIn, session.publishingSession != nil else { return .unavailable }
-        guard Self.l18IdentityRequired(account: Self.l18AccountMarket, deployment: session.operationalMarket) else { return .notRequired }
         guard let service = session.makePublisherIdentityRegistrationService() else { return .unavailable }
         service.activate()
         defer { service.retire() }
@@ -50,8 +49,7 @@ extension L18PublishLive {
     func l18RegisterPublisher(_ registration: L18PublisherRegistration) async -> L18PublisherRegisterResult {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         guard registration.consent else { return .rejected }
-        guard session.publishingSession != nil, Self.l18IdentityRequired(account: Self.l18AccountMarket, deployment: session.operationalMarket),
-              let service = session.makePublisherIdentityRegistrationService() else { return .unavailable }
+        guard session.publishingSession != nil, let service = session.makePublisherIdentityRegistrationService() else { return .unavailable }
         service.activate()
         defer { service.retire() }
         guard service.configured else { return .unavailable }
@@ -74,27 +72,21 @@ extension L18PublishLive {
         }
     }
 
-    /// Once per publisher, for every route (also one without tickets): an account in mainland China registers first.
-    /// The route's country doesn't matter.
+    /// The server's rule when a route is published (`publish-draft`), for every account and whatever the country:
+    /// registration is needed unless every ticket is free and no self-play price is set. A cloud draft never needs it.
     func l18TopicNeedsIdentity(_ draft: L18TopicDraft) -> Bool {
         guard let session = l18Session, session.publishingSession != nil else { return false }
-        return Self.l18IdentityRequired(account: Self.l18AccountMarket, deployment: session.operationalMarket)
+        return Self.l18IdentityRequired(draft)
     }
 
-    /// The account's own market (the App Store storefront), not the deployment's: the one App Store build runs on the
-    /// China deployment for everybody. `publisher/identity/status` answers only `registered`, so it can't say whether
-    /// registration is required.
-    static var l18AccountMarket: RegionalMarket? { RegionalLaunchConfiguration.storefrontMarket }
-
-    /// Mainland-China accounts register; an unknown account market falls back to the deployment's.
-    static func l18IdentityRequired(account: RegionalMarket?, deployment: RegionalMarket?) -> Bool {
-        (account ?? deployment) == .china
-    }
-
-    /// Registered, or no registration needed for this account.
-    func l18IdentityReady(_ draft: L18TopicDraft) async -> Bool {
-        guard l18TopicNeedsIdentity(draft) else { return true }
-        return await l18PublisherIdentity() == .registered
+    /// `ProjectEditIdentityRule.requiresIdentity` on the tickets and self-play fields this page sends: no tickets
+    /// (a pass route has none), a ticket without a price or with a price other than 0, or self-play with a price.
+    static func l18IdentityRequired(_ draft: L18TopicDraft) -> Bool {
+        var wire = ProjectEditDraft(product: draft.freeExplore ? .freeExplore : .city)
+        wire.endDate = draft.end
+        wire.tickets = draft.tickets.map { L18TopicEditWire.ticket($0, product: wire.product) }
+        if draft.pass { L18TopicEditWire.applyPass(to: &wire) }
+        return ProjectEditIdentityRule.requiresIdentity(wire)
     }
 
     // MARK: 归属俱乐部
@@ -151,7 +143,9 @@ extension L18PublishLive {
             Self.l18Dates(&wire, keepRecruitDeadline: baseline.isServerDraft != true)
             wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
             guard l18SaveLocal(wire, on: target) else { return .failed }
-            guard !(draft.pass && draft.clubID == nil), await l18IdentityReady(draft), await l18SaveCloud(wire, on: target) else {
+            // A pass route needs its owned club (the server refuses it at the first save); registration is not needed
+            // for a cloud draft.
+            guard !(draft.pass && draft.clubID == nil), await l18SaveCloud(wire, on: target) else {
                 return .saved(.device, topicID: topicID)
             }
             await l18ContinueIfAcknowledged(target)
@@ -174,9 +168,9 @@ extension L18PublishLive {
         Self.l18Dates(&wire)
         wire.preserved[Self.l18PageKey] = .string(page.base64EncodedString())
         guard l18SaveLocal(wire, on: editor) else { return .failed }
-        // The cloud draft is a create: the publisher registers first, and a pass route needs its owned club (the server
-        // refuses it at the first save), so before that the draft stays on this device.
-        guard !(draft.pass && draft.clubID == nil), await l18IdentityReady(draft), await l18SaveCloud(wire, on: editor), let created = Self.l18CloudDraftID(editor) else { return .saved(.device, topicID: nil) }
+        // A pass route needs its owned club (the server refuses it at the first save), so without one the draft stays
+        // on this device. Registration is not needed for a cloud draft.
+        guard !(draft.pass && draft.clubID == nil), await l18SaveCloud(wire, on: editor), let created = Self.l18CloudDraftID(editor) else { return .saved(.device, topicID: nil) }
         await l18KeepPage(draft, page: page, onCloudDraft: created, session: session)
         return .saved(.cloud, topicID: created)
     }
@@ -199,7 +193,7 @@ extension L18PublishLive {
                       loaded: L18TopicDraft?) async -> L18TopicSendResult {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         guard session.projectEditorIsConfigured else { return .blocked(message: Self.l18Text("projectEdit.unconfigured")) }
-        // 0. 发布者实名: once per publisher, before anything is created.
+        // 0. 发布者实名: once per publisher, before anything is created, when the server's rule asks for it.
         if l18TopicNeedsIdentity(draft) {
             switch await l18PublisherIdentity() {
             case .registered, .notRequired: break

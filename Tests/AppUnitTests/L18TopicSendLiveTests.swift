@@ -793,13 +793,21 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(other != .failed(step: .draft, topicID: nil, network: false, message: nil))
 }
 
-@Test func realNameFollowsTheAccountsMarketNotTheDeployment() {
-    // The one App Store build: China deployment for everybody. A US account doesn't register.
-    #expect(!L18PublishLive.l18IdentityRequired(account: .unitedStates, deployment: .china))
-    // A China account registers, whatever the route's country (it isn't an input).
-    #expect(L18PublishLive.l18IdentityRequired(account: .china, deployment: .china))
-    #expect(L18PublishLive.l18IdentityRequired(account: .china, deployment: .unitedStates))
-    // Unknown account market: the deployment's.
-    #expect(L18PublishLive.l18IdentityRequired(account: nil, deployment: .china))
-    #expect(!L18PublishLive.l18IdentityRequired(account: nil, deployment: .unitedStates))
+@Test func realNameFollowsTheServersRuleOnTicketsAndSelfPlay() {
+    var route = L18TopicDraft(name: "路线", about: "", categoryIDs: [], coverURL: nil, freeExplore: false, start: "2027-01-01",
+                              end: "2027-12-31", recruitDeadline: "", chapters: [], tickets: [], galleryURLs: [])
+    // No tickets: required.
+    #expect(L18PublishLive.l18IdentityRequired(route))
+    // A pass route has no tickets and a self-play price: required, whatever the account's market.
+    route.pass = true
+    #expect(L18PublishLive.l18IdentityRequired(route))
+    route.pass = false
+    // Every ticket free: not required.
+    route.tickets = [L18TopicTicket(name: "免费票", price: "0", stock: "10", saleStart: "", saleEnd: "", note: "")]
+    #expect(!L18PublishLive.l18IdentityRequired(route))
+    // One priced ticket (or one without a price): required.
+    route.tickets.append(L18TopicTicket(name: "成人票", price: "29", stock: "10", saleStart: "", saleEnd: "", note: ""))
+    #expect(L18PublishLive.l18IdentityRequired(route))
+    route.tickets = [L18TopicTicket(name: "未定价", price: "", stock: "10", saleStart: "", saleEnd: "", note: "")]
+    #expect(L18PublishLive.l18IdentityRequired(route))
 }
