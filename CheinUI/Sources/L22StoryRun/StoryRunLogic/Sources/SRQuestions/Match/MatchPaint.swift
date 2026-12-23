@@ -127,7 +127,7 @@ public struct QZMatchPiece: Identifiable, Equatable, Sendable {
 
     /// 从下到上。
     public static func all(_ desk: QZMatchDesk, map: QZMatchMap, skin: Skin, screen: Double) -> [QZMatchPiece] {
-        let b = desk.board, l = b.layout, H = l.row * 2, marks = b.rows.indices.map { b.mark($0) }, done = b.isSettled
+        let b = desk.board, l = b.layout, H = l.row * 2, marks = b.rows.indices.map { b.mark($0) }, done = b.isSettled && !b.isEnded
         let left = l.left * 2, seam = l.seam * 2, right = (l.left + l.sheet) * 2, shift = b.shift * 2, rows = Double(b.rows.count)
         func put(_ v: inout [Float], _ at: Int, _ list: [Double]) { for (i, x) in list.enumerated() { v[at + i] = Float(x) } }
         func row(_ m: QZMatchBoard.Mark, slide: Double, contact: Double) -> [Double] {

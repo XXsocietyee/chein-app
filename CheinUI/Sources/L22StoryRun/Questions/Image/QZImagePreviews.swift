@@ -38,7 +38,7 @@ private enum QZImageDemoArt {
 
 /// 预览用的假主机：不看对错，照设定回话。
 private struct QZImageDemo: View {
-    enum Way { case right, wrong, waiting, offline }
+    enum Way { case right, wrong, ended, waiting, offline }
     var look: Look = .paper, palette: Palette = .standard, way: Way = .right, long = false, reduced = false, broken = false
     @State private var session: QZSession?
     @State private var refusals = 0
@@ -77,6 +77,7 @@ private struct QZImageDemo: View {
                 case .waiting: break
                 case .offline: session?.offline(request.id)
                 case .wrong: session?.receive(QZVerdict(.wrong), for: request.id, now: 0)
+                case .ended: session?.receive(QZVerdict(.ended), for: request.id, now: 0)
                 case .right: session?.receive(QZVerdict(.right), for: request.id, now: 0)
                 }
             }
@@ -94,6 +95,7 @@ private struct QZImageDemo: View {
 #Preview("错：末世") { QZImageDemo(look: .survival, way: .wrong) }
 #Preview("错：城市") { QZImageDemo(look: .cyber, way: .wrong) }
 #Preview("错：星尘") { QZImageDemo(look: .stardust, way: .wrong) }
+#Preview("没做对就结束") { QZImageDemo(look: .paper, way: .ended) }
 #Preview("没送到") { QZImageDemo(look: .paper, way: .offline) }
 #Preview("最长题，六张") { QZImageDemo(look: .stardust, long: true) }
 #Preview("减弱动态") { QZImageDemo(look: .survival, reduced: true) }

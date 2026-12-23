@@ -45,11 +45,12 @@ enum QZImagePicture {
 struct QZImageAtlas {
     let map: QZImageAtlasMap, image: CGImage, tones: [QZImageTone]
 
-    static func load(_ pictures: [QZImagePicture], ratios: [Double], side: Int = 2048) async -> QZImageAtlas? {
-        await Task.detached(priority: .userInitiated) { make(pictures, ratios: ratios, side: side) }.value
+    /// `blank` 是没图的那几格垫的颜色。
+    static func load(_ pictures: [QZImagePicture], ratios: [Double], blank: RGBA, side: Int = 2048) async -> QZImageAtlas? {
+        await Task.detached(priority: .userInitiated) { make(pictures, ratios: ratios, blank: blank, side: side) }.value
     }
 
-    nonisolated static func make(_ pictures: [QZImagePicture], ratios: [Double], side: Int) -> QZImageAtlas? {
+    nonisolated static func make(_ pictures: [QZImagePicture], ratios: [Double], blank: RGBA, side: Int) -> QZImageAtlas? {
         let map = QZImageAtlasMap(ratios: ratios, side: side)
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: map.width, height: map.height, bitsPerComponent: 8, bytesPerRow: map.width * 4, space: space,
@@ -58,7 +59,7 @@ struct QZImageAtlas {
         for (i, r) in map.photos.enumerated() {
             // CoreGraphics 的原点在左下
             let box = CGRect(x: r.x, y: Double(map.height) - r.y - r.height, width: r.width, height: r.height)
-            if pictures.indices.contains(i) { paint(pictures[i], box, context) }
+            if pictures.indices.contains(i) { paint(pictures[i], box, blank, context) }
         }
         guard let data = context.data else { return nil }
         let bytes = data.bindMemory(to: UInt8.self, capacity: map.width * map.height * 4)
@@ -78,7 +79,7 @@ struct QZImageAtlas {
         return QZImageAtlas(map: map, image: image, tones: pictures.map { $0.image.map(tone) ?? QZImageTone() })
     }
 
-    private nonisolated static func paint(_ picture: QZImagePicture, _ box: CGRect, _ context: CGContext) {
+    private nonisolated static func paint(_ picture: QZImagePicture, _ box: CGRect, _ blank: RGBA, _ context: CGContext) {
         let bleed = CGFloat(QZImageAtlasMap.bleed)
         switch picture {
         case let .ready(image):
@@ -91,7 +92,8 @@ struct QZImageAtlas {
                 context.restoreGState()
             }
         case .waiting, .failed, .plain:
-            context.setFillColor(CGColor(srgbRed: 0.47, green: 0.47, blue: 0.47, alpha: 1))
+            let parts: [CGFloat] = [CGFloat(blank.r), CGFloat(blank.g), CGFloat(blank.b), 1]
+            if let space = context.colorSpace, let color = CGColor(colorSpace: space, components: parts) { context.setFillColor(color) }
             context.fill(box.insetBy(dx: -bleed, dy: -bleed))
             if case let .plain(text) = picture { write(text, box, context) }
         }

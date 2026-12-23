@@ -88,7 +88,8 @@ public struct QZImageDesk: Sendable {
     /// 没有东西在动，慢点画就行。
     public var isQuiet: Bool {
         if board.isWaiting { return context.reduced || board.isUnsent }
-        return board.stage == .play && !board.isDragging && !board.isDemonstrating && board.stroke.isEmpty && board.lens.radius == 0 && board.touch == 0 && board.shown >= 1 && !field.isWet && field.tube == 0
+        let isStill = context.reduced && board.isDemonstrating && !board.stroke.isEmpty
+        return board.stage == .play && !board.isDragging && (isStill || !board.isDemonstrating && board.stroke.isEmpty) && board.lens.radius == 0 && board.touch == 0 && board.shown >= 1 && !field.isWet && field.tube == 0
     }
     public mutating func cleanField() { field.clean() }
 
