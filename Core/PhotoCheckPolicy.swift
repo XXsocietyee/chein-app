@@ -9,8 +9,8 @@ public enum PhotoCheckPolicy {
     public static let consentRequiredReason = "PHOTO_MODEL_CONSENT_REQUIRED"
 
     /// The one rule for the AI photo check (owner decision, QA-412 B): in 1.0 only the China market sends a stop
-    /// photo to a model. The US market and an unknown market never do. If the owner later decides "no AI in 1.0"
-    /// for China too, changing this line is enough: nothing asks, uploads or submits a photo for checking then.
+    /// photo to a model. The US market and an unknown market never do. Changing this one line is enough: everything
+    /// that asks, uploads or submits a photo for checking reads it.
     public static func allowsModelCheck(market: RegionalMarket?) -> Bool { market == .china }
     /// The separate agreement is asked exactly where the model check runs.
     public static func asksForModelAgreement(market: RegionalMarket?) -> Bool { allowsModelCheck(market: market) }
@@ -166,6 +166,15 @@ public struct PlayPhotoModelConsentRefused: Equatable, Sendable {
     /// The server still answered PHOTO_MODEL_CONSENT_REQUIRED: what was remembered no longer counts.
     public func forget() { agreedAccountID = nil; latestDistrusted = true }
 
+    /// Entry point for withdrawing the agreement from outside play (the Settings switch, QA-419): clears what is
+    /// remembered for the current account, so its next checked stop asks again (the latest row is not trusted until
+    /// a new 单独同意). Only one account is ever remembered. Sends nothing; the REVOKE itself is
+    /// `AccountCompliancePhotoModelConsent.recordWithdrawal()`.
+    public func forgetAgreementForCurrentAccount() {
+        guard let account = currentRecorder()?.accountID, account > 0 else { return }
+        agreedAccountID = nil; latestDistrusted = true
+    }
+
     /// One automatic resubmit per stop state after a new 单独同意. False for any later refusal at the same state.
     public func claimResubmit(_ refused: PlayPhotoModelConsentRefused) -> Bool {
         retriedStates.insert(refused.stateKey).inserted
@@ -199,5 +208,11 @@ public struct PlayPhotoModelConsentRefused: Equatable, Sendable {
             if (try? await service.reconcileConsent(Self.subject, event: .agree, session: session)) != nil { return }
         }
         _ = try await service.consent(Self.subject, event: .agree, requestID: UUID().uuidString.lowercased(), session: session)
+    }
+    /// Entry point for the Settings switch (QA-419): REVOKE for `photo_model_processing` / `object_photo` on the same
+    /// client, confirmed by the server's read-back. Pair it with `PhotoModelConsentGate.forgetAgreementForCurrentAccount()`.
+    public func recordWithdrawal() async throws {
+        guard let current = context() else { throw ComplianceFailure.staleSession }
+        _ = try await current.0.consent(Self.subject, event: .revoke, requestID: UUID().uuidString.lowercased(), session: current.1)
     }
 }

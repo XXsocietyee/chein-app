@@ -132,17 +132,21 @@ extension AppSession {
         }
     }
     private var offersWithout: Bool { reason == .noModelCheck || reason == .declined }
+    /// US: one title and one action (owner wording); after 拒绝 the mini-program's 不拍照，继续.
+    private var actionTitle: LocalizedStringKey {
+        reason == .noModelCheck ? "playkit.photoConsent.noModelCheck.continue" : "playkit.photo.continueWithout"
+    }
 
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: CYDS.Space.x2) {
                 Text(line)
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.textSecondary)
+                    .cyText(reason == .noModelCheck ? .cardTitle : .body)
+                    .foregroundStyle(reason == .noModelCheck ? CYColor.textPrimary : CYColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("playkit.photoConsent.line")
                 if offersWithout {
-                    Button("playkit.photo.continueWithout") { confirming = true }
+                    Button(actionTitle) { confirming = true }
                         .buttonStyle(.cy(.secondary))
                         .disabled(!enabled)
                         .accessibilityIdentifier("playkit.photoConsent.continueWithout")

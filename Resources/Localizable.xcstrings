@@ -1,6 +1,23 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "playkit.photoConsent.noModelCheck.continue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue without a photo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不拍照继续"
+          }
+        }
+      }
+    },
     "playkit.photoConsent.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -143,13 +160,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photos aren’t checked here. You can continue without a photo."
+            "value" : "Photo check unavailable"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这里不做照片判定，可以不拍照继续。"
+            "value" : "暂不支持照片识别"
           }
         }
       }

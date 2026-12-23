@@ -298,6 +298,32 @@ private final class PhotoConsentHTTPFake: HTTPTransport {
         XCTAssertEqual(second, .noModelCheck)
     }
 
+    // MARK: withdrawing from outside play (QA-419 entry points)
+
+    func testForgettingForTheCurrentAccountAsksAgainAtTheNextCheckedStop() async throws {
+        let recorder = FakePhotoConsent(); recorder.agreed = true
+        let gate = makeGate(.china, recorder)
+        let first = await gate.begin(); XCTAssertEqual(first, .proceed)
+        gate.forgetAgreementForCurrentAccount()
+        let next = await gate.begin()
+        _ = try ticket(next)
+        XCTAssertEqual(recorder.log, ["read"], "the old AGREE row is not trusted again")
+    }
+
+    func testWithdrawalSendsRevokeForThePhotoAgreement() async throws {
+        let session = ComplianceSession(accountID: 7, epoch: 1, market: "CN", namespace: "test")
+        let revoked = #"{"code":200,"data":{"docType":"photo_model_processing","scene":"object_photo","eventType":"REVOKE","docVersion":"server"}}"#
+        let fake = PhotoConsentHTTPFake([#"{"code":200}"#, revoked])
+        let (recorder, journal) = try compliance(fake, session: session)
+        try await recorder.recordWithdrawal()
+        XCTAssertEqual(fake.requests.map { $0.url?.path }, ["/api/compliance/consents", "/api/compliance/consents/latest"])
+        let body = fake.body(0)
+        XCTAssertEqual(body["docType"] as? String, "photo_model_processing")
+        XCTAssertEqual(body["scene"] as? String, "object_photo")
+        XCTAssertEqual(body["eventType"] as? String, "REVOKE")
+        XCTAssertNil(try journal.pending(scope: session.journalScope, operation: ComplianceSubject.photoModelProcessing.operation))
+    }
+
     // MARK: the existing compliance client
 
     private func compliance(_ fake: PhotoConsentHTTPFake, session: ComplianceSession) throws -> (AccountCompliancePhotoModelConsent, ComplianceFileJournal) {
