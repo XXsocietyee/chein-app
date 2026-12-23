@@ -25,3 +25,15 @@ private func activity(id: String = "992031", name: String = "外滩夜行", cove
     #expect(L11LiveTools.shareText(request, lang: .zh) == "城瘾 · 外滩夜行\n12月12日 周六 19:30 · 外滩源")
     #expect(L11LiveTools.shareText(request, lang: .en) == "Chein · 外滩夜行\n12月12日 周六 19:30 · 外滩源")
 }
+
+@Test func theEventMenuKeepsTheApprovedOrder() {
+    #expect(L11LiveMenu.rows(hasLink: true, hasTopic: true, canReport: true) == [.share, .copyLink, .topic, .report])
+    #expect(L11LiveMenu.rows(hasLink: true, hasTopic: false, canReport: true) == [.share, .copyLink, .report])
+    #expect(L11LiveMenu.rows(hasLink: false, hasTopic: true, canReport: true) == [.share, .topic, .report])
+    #expect(L11LiveMenu.rows(hasLink: true, hasTopic: true, canReport: false) == [.share, .copyLink, .topic])
+    #expect(L11LiveMenu.rows(hasLink: false, hasTopic: false, canReport: false) == [.share])
+}
+
+@Test func aLiveEventHasNoThemeUnlessTheServerSendsOne() {
+    #expect(activity().topicID == nil)
+}
