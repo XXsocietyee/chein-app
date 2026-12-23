@@ -123,10 +123,10 @@ struct SRDieMotion: Sendable {
 
     mutating func hold(x: Double, y: Double, dx: Double, dy: Double) {
         guard mode == .held else { return }
+        let moved = (dx * dx + dy * dy).squareRoot()
+        guard moved.isFinite, x.isFinite, y.isFinite else { return }
         target = SRDieHand.hold(x: x, y: y, camera: camera, distance: -home.z)
         if !reduced { carry?.push(dx: dx, dy: dy) }
-        let moved = (dx * dx + dy * dy).squareRoot()
-        guard moved.isFinite else { return }
         travel += moved
         charge = min(1.1, charge + moved / 620)
         if travel > nextShake { nextShake = travel + Self.shakeGap; beats.append(.shaken(strength: min(1, moved / 30))) }

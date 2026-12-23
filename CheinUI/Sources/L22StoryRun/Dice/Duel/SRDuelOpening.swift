@@ -54,8 +54,9 @@ extension SRDuelDirector {
                             me.everyFrame = nil
                             me.paperArrived(endY)
                             me.later(0.62) { me in
-                                guard me.phase != .done else { return }
-                                me.walk(to: me.home, seconds: 0.7) { if $0.phase != .done { $0.petPlay(.sad) } }
+                                // 已经按了「出发」就别再抢它的动作。
+                                guard me.setOffAt == nil else { return }
+                                me.walk(to: me.home, seconds: 0.7) { if $0.setOffAt == nil { $0.petPlay(.sad) } }
                             }
                         })
                     }
