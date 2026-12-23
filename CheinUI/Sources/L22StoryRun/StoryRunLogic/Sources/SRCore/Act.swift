@@ -25,6 +25,8 @@ public enum RunFailure: Error, Equatable, Sendable {
     case offline
     /// 服务器拒绝：合同第 5 节的 errorCode，和给玩家看的那句话。
     case refused(code: String, message: String)
+    /// 回应看不懂：不是合同里的样子。
+    case unreadable
 }
 
 /// 每一块界面的一生：演完了叫 done；要问服务器叫 act；要震动叫 feel。

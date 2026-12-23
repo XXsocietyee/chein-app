@@ -14,7 +14,7 @@ public enum RunSnapshot: Decodable, Equatable, Sendable {
     public var run: RunState? { if case .on(let run) = self { run } else { nil } }
 }
 
-public enum RunPhase: String, Decodable, Sendable {
+public enum RunPhase: String, Codable, Sendable {
     case start = "START", points = "POINTS", play = "PLAY", ask = "ASK", done = "DONE"
 }
 
@@ -32,16 +32,19 @@ public struct RunStats: Codable, Equatable, Sendable {
 /// 掷哪一颗。
 public enum RollSpot: String, Codable, Sendable { case start, mid, end }
 
-public struct RunBonus: Decodable, Equatable, Sendable {
-    public enum Kind: String, Decodable, Sendable { case hp, deed, clue, side }
+public struct RunBonus: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable { case hp, deed, clue, side }
     public var k: Kind
     public var n: Int
     public var stop: Int?
     public init(k: Kind, n: Int, stop: Int? = nil) { self.k = k; self.n = n; self.stop = stop }
 }
 
-public struct DieResult: Decodable, Equatable, Sendable {
-    public struct First: Decodable, Equatable, Sendable { public var n: Int, total: Int, luck: Int }
+public struct DieResult: Codable, Equatable, Sendable {
+    public struct First: Codable, Equatable, Sendable {
+        public var n: Int, total: Int, luck: Int
+        public init(n: Int, total: Int, luck: Int) { self.n = n; self.total = total; self.luck = luck }
+    }
     public var kind: RollSpot
     public var n: Int, need: Int, total: Int
     public var ok: Bool, crit: Bool, lucky: Bool
@@ -53,23 +56,36 @@ public struct DieResult: Decodable, Equatable, Sendable {
     public var first: First?
     /// 只有开局有：宠物补了几点、一共可以分几点。
     public var extra: Int?, base: Int?
+
+    public init(kind: RollSpot, n: Int, need: Int, total: Int, ok: Bool, crit: Bool = false, lucky: Bool = false, luck: Int? = nil, bonus: [RunBonus] = [],
+                canReroll: Bool = false, final: Bool = true, rerolled: Bool? = nil, first: First? = nil, extra: Int? = nil, base: Int? = nil) {
+        self.kind = kind; self.n = n; self.need = need; self.total = total; self.ok = ok; self.crit = crit; self.lucky = lucky; self.luck = luck; self.bonus = bonus
+        self.canReroll = canReroll; self.final = final; self.rerolled = rerolled; self.first = first; self.extra = extra; self.base = base
+    }
 }
 
-public struct RunState: Decodable, Equatable, Sendable {
-    public struct Heals: Decodable, Equatable, Sendable { public var hp: Int, sta: Int }
-    public struct HealTo: Decodable, Equatable, Sendable { public var hp: Int, sta: Int, hits: Int }
-    public struct Need: Decodable, Equatable, Sendable { public var start: Int, mid: Int, end: Int }
-    public struct Place: Decodable, Equatable, Sendable { public var afterStop: Int, afterLine: Int, quiet: [Int], noBall: [Int] }
-    public struct Say: Decodable, Equatable, Sendable { public var lead: String, start: String, mid: String, end: String }
-    public struct Echo: Decodable, Equatable, Sendable { public var stop: Int, text: String }
-    public struct Card: Decodable, Equatable, Sendable { public var serial: String, completedAt: String }
-    public struct Side: Decodable, Equatable, Sendable {
+/// 小游戏赢了给什么。n=0：幸运已经满了，没加上。
+public struct RunGift: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable { case hint, luck }
+    public var stop: Int, k: Kind, n: Int
+    public init(stop: Int, k: Kind, n: Int) { self.stop = stop; self.k = k; self.n = n }
+}
+
+public struct RunState: Codable, Equatable, Sendable {
+    public struct Heals: Codable, Equatable, Sendable { public var hp: Int, sta: Int }
+    public struct HealTo: Codable, Equatable, Sendable { public var hp: Int, sta: Int, hits: Int }
+    public struct Need: Codable, Equatable, Sendable { public var start: Int, mid: Int, end: Int }
+    public struct Place: Codable, Equatable, Sendable { public var afterStop: Int, afterLine: Int, quiet: [Int], noBall: [Int] }
+    public struct Say: Codable, Equatable, Sendable { public var lead: String, start: String, mid: String, end: String }
+    public struct Echo: Codable, Equatable, Sendable { public var stop: Int, text: String }
+    public struct Card: Codable, Equatable, Sendable { public var serial: String, completedAt: String }
+    public struct Side: Codable, Equatable, Sendable {
         public var title: String, lines: [String], tries: Int, done: Bool
         public var question: SideQuestion?
         public var reply: String?, gift: String?
     }
-    public struct Ending: Decodable, Equatable, Sendable {
-        public enum Version: String, Decodable, Sendable { case whole, regret, plain }
+    public struct Ending: Codable, Equatable, Sendable {
+        public enum Version: String, Codable, Sendable { case whole, regret, plain }
         public var version: Version, endingId: String?, replace: Bool, lines: [String]
     }
 
@@ -92,6 +108,7 @@ public struct RunState: Decodable, Equatable, Sendable {
     public var mid: DieResult?
     public var end: DieResult?
     public var deeds: [Int]
+    public var gifts: [RunGift]
     public var say: Say
     public var clue: String?
     public var miss: String?
@@ -107,7 +124,7 @@ public struct RunState: Decodable, Equatable, Sendable {
 }
 
 /// 支线的题：和现有玩法的下发格式一样，答案已经去掉。
-public struct SideQuestion: Decodable, Equatable, Sendable {
+public struct SideQuestion: Codable, Equatable, Sendable {
     public var kind: QuestionKind, kit: String, config: JSONValue
 }
 
