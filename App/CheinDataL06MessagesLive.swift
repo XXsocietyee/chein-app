@@ -106,7 +106,9 @@ final class L06MessagesLive: L06MessagesData {
             switch read {
             case .unavailable: return .missing
             case .signInRequired: return .signInRequired
-            case .communityRequired, .cityRequired, .topicRequired: return .closed
+            // Only feed reads ask for a community, city or topic; a post's own read never does. Should one arrive here,
+            // the post is not there for this person: 没有找到这条帖文, never 社区暂未开放 (no way into a closed page in 1.0).
+            case .communityRequired, .cityRequired, .topicRequired: return .missing
             case .server: return .network
             }
         }
