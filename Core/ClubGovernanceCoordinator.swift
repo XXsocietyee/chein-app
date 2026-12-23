@@ -67,7 +67,12 @@ public enum ClubGovernanceSettlement: Equatable {
         .createSeries,
         .updateSeries,
         .correctAttendance,
+        // ClubEventNotificationServiceImpl.send: a repeated requestId returns the first campaign.
+        .sendNotification,
     ]
+    /// Writes whose server can answer 409 after it already acted: `sendNotification` creates the campaign before
+    /// `dispatch` and its read-back can still answer 409. Such a 409 keeps the lock, so nobody is notified twice.
+    static let conflictKeepsLock: Set<ClubGovernanceMutation> = [.sendNotification]
     /// A definite answer from the server: a refusal (400–499, not 408) or a conflict (409).
     static func isDefinite(_ failure: ClubGovernanceFailure) -> Bool {
         switch failure {
@@ -75,6 +80,11 @@ public enum ClubGovernanceSettlement: Equatable {
         case .conflict: return true
         default: return false
         }
+    }
+    /// A definite answer for this operation: `isDefinite`, except a 409 for an operation in `conflictKeepsLock`.
+    static func isDefinite(_ failure: ClubGovernanceFailure, for operation: ClubGovernanceMutation) -> Bool {
+        if case .conflict = failure, conflictKeepsLock.contains(operation) { return false }
+        return isDefinite(failure)
     }
     /// "Not found" for an unconfirmed create counts only once the first send is this old; until then it can arrive.
     public static let absentAfter: TimeInterval = 60
@@ -360,7 +370,7 @@ public enum ClubGovernanceSettlement: Equatable {
             if !access.allowsOfflineWrites {
                 // A definite refusal or conflict releases these three; no answer, a changed account or a cancelled
                 // task keeps the lock.
-                if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure), firstSend,
+                if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure, for: pending.command.operation), firstSend,
                    Self.releasableOperations.contains(pending.command.operation),
                    access.identity == pending.identity, access.storageNamespace == pending.storageNamespace,
                    access.authorizationGeneration == pending.authorizationGeneration, !Task.isCancelled,

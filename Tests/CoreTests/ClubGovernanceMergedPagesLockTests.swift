@@ -1,0 +1,131 @@
+import Foundation
+import XCTest
+@testable import QuestifyCore
+
+/// Production lock for the writes of the pages already merged: a definite answer to the first send releases the lock;
+/// an unclear one keeps it, also after a restart, until a read shows the result. A write without such a read stays
+/// locked. Cancel, end topic, dissolve and owner transfer stay locked after any answer.
+@MainActor final class ClubGovernanceMergedPagesLockTests: XCTestCase {
+    typealias ProductionAccess = ClubGovernanceLockReleaseTests.ProductionAccess
+
+    private func directory() -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    private func coordinator(_ access: ProductionAccess, _ url: URL) -> ClubGovernanceCoordinator {
+        ClubGovernanceCoordinator(access: access, journal: ClubGovernanceFileIntentStore(directory: url.appendingPathComponent("journal")),
+                                  seriesRequests: ClubSeriesOriginalRequestFileStore(directory: url.appendingPathComponent("series")))
+    }
+
+    private func send(_ coordinator: ClubGovernanceCoordinator, _ command: ClubGovernanceCommand) async throws -> ClubGovernanceValue {
+        let review = try await coordinator.prepare(command)
+        return try await coordinator.confirm(review)
+    }
+
+    private func json(_ text: String) -> ClubGovernanceValue {
+        (try? JSONDecoder().decode(ClubGovernanceValue.self, from: Data(text.utf8))) ?? .null
+    }
+
+    // MARK: shared cases
+
+    private func assertTwoSendsOneAfterTheOther(_ operation: ClubGovernanceMutation, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(operation)
+        let coordinator = coordinator(access, url), identity = try XCTUnwrap(access.identity)
+        _ = try await send(coordinator, command)
+        XCTAssertEqual(coordinator.state, .acknowledged, file: file, line: line)
+        XCTAssertFalse(coordinator.isLocked(command, identity: identity), file: file, line: line)
+        XCTAssertFalse(self.coordinator(access, url).isLocked(command, identity: identity), file: file, line: line)
+        _ = try await send(coordinator, try ClubGovernanceFixtures.command(operation))
+        XCTAssertEqual(access.sent.count, 2, file: file, line: line)
+    }
+
+    private func assertRefusalCorrectedAndSent(_ operation: ClubGovernanceMutation, _ failure: ClubGovernanceFailure,
+                                               file: StaticString = #filePath, line: UInt = #line) async throws {
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(operation)
+        let coordinator = coordinator(access, url), identity = try XCTUnwrap(access.identity)
+        access.writeFailure = failure
+        do { _ = try await send(coordinator, command); XCTFail(file: file, line: line) } catch {
+            XCTAssertEqual(error as? ClubGovernanceFailure, failure, file: file, line: line)
+        }
+        XCTAssertFalse(coordinator.isLocked(command, identity: identity), file: file, line: line)
+        access.writeFailure = nil
+        _ = try await send(coordinator, try ClubGovernanceFixtures.command(operation))
+        XCTAssertEqual(access.sent.count, 2, file: file, line: line)
+        XCTAssertEqual(coordinator.state, .acknowledged, file: file, line: line)
+    }
+
+    /// Returns the coordinator restarted on the same directory, still locked.
+    @discardableResult
+    private func assertUnclearStaysLocked(_ operation: ClubGovernanceMutation, file: StaticString = #filePath, line: UInt = #line) async throws
+        -> (ProductionAccess, ClubGovernanceCoordinator, ClubGovernanceCommand) {
+        let failures: [ClubGovernanceFailure] = [.unknown(message: nil), .rejected(code: 408, message: nil),
+                                                 .rejected(code: 500, message: nil), .rejected(code: nil, message: nil)]
+        var last: (ProductionAccess, ClubGovernanceCoordinator, ClubGovernanceCommand)?
+        for failure in failures {
+            let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(operation)
+            let coordinator = coordinator(access, url), identity = try XCTUnwrap(access.identity)
+            access.writeFailure = failure
+            do { _ = try await send(coordinator, command); XCTFail(file: file, line: line) } catch {}
+            XCTAssertEqual(coordinator.state, .unknown, "\(failure)", file: file, line: line)
+            XCTAssertTrue(coordinator.isLocked(command, identity: identity), "\(failure)", file: file, line: line)
+            let restarted = self.coordinator(access, url)
+            XCTAssertTrue(restarted.isLocked(command, identity: identity), "\(failure)", file: file, line: line)
+            do { _ = try await restarted.prepare(command); XCTFail(file: file, line: line) } catch {
+                XCTAssertEqual(error as? ClubGovernanceFailure, .outcomeLocked, file: file, line: line)
+            }
+            XCTAssertEqual(access.sent.count, 1, file: file, line: line)
+            access.writeFailure = nil
+            last = (access, restarted, command)
+        }
+        return try XCTUnwrap(last, file: file, line: line)
+    }
+
+    // MARK: sendNotification
+
+    func testNotificationTwoSendsOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.sendNotification) }
+    func testNotificationRefusalCorrectedAndSent() async throws {
+        try await assertRefusalCorrectedAndSent(.sendNotification, .rejected(code: 400, message: "通知标题不合法"))
+    }
+    /// The campaign exists before `dispatch`, and dispatch can still answer 409: nobody may be notified twice.
+    func testNotificationConflictKeepsTheLock() async throws {
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.sendNotification)
+        let coordinator = coordinator(access, url)
+        access.writeFailure = .conflict(message: "通知任务汇总回执缺失，请刷新后重试")
+        do { _ = try await send(coordinator, command); XCTFail() } catch {}
+        XCTAssertEqual(coordinator.state, .unknown)
+        XCTAssertTrue(coordinator.isLocked(command, identity: try XCTUnwrap(access.identity)))
+        XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.conflict(message: nil), for: .sendNotification))
+    }
+    /// No read finds a campaign by its request, so 查看结果 can't release it and nothing is sent again.
+    func testNotificationUnclearStaysLockedAndNoReadReleasesIt() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.sendNotification)
+        let settlement = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .unknown)
+        XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
+        XCTAssertEqual(access.sent.count, 1)
+    }
+
+    // MARK: never released
+
+    func testCancelEndTopicDissolveAndTransferStayLockedAfterAnAnswer() async throws {
+        let answers: [ClubGovernanceFailure?] = [nil, .rejected(code: 400, message: nil), .conflict(message: nil)]
+        for operation in [ClubGovernanceMutation.cancelOccurrence, .endTopic, .dissolve, .transferOwner] {
+            XCTAssertFalse(ClubGovernanceCoordinator.releasableOperations.contains(operation), "\(operation)")
+            for answer in answers {
+                let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(operation)
+                let coordinator = coordinator(access, url), identity = try XCTUnwrap(access.identity)
+                access.writeFailure = answer
+                do { _ = try await send(coordinator, command); if answer != nil { XCTFail() } } catch {}
+                XCTAssertTrue(coordinator.isLocked(command, identity: identity), "\(operation) \(String(describing: answer))")
+                XCTAssertTrue(self.coordinator(access, url).isLocked(command, identity: identity), "\(operation)")
+                let settlement = await coordinator.settleUnconfirmed(command)
+                XCTAssertEqual(settlement, .unknown, "\(operation)")
+                XCTAssertTrue(coordinator.isLocked(command, identity: identity), "\(operation)")
+            }
+        }
+        XCTAssertFalse(ClubGovernanceCoordinator.releasableOperations.contains(.assignRole))
+        XCTAssertFalse(ClubGovernanceCoordinator.releasableOperations.contains(.revokeRole))
+    }
+}
