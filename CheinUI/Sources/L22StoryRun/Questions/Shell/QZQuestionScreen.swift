@@ -81,6 +81,15 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     /// 题面整块多高，上下补的都算。
     @State private var titleHeight: Double = 0
     @State private var titleShown = false
+    /// 分类题太满，题面换成 16.5 号。换了就不换回来，免得来回跳（网页也是加上就不拿掉）。
+    @State private var isTitleTight = false
+    /// 题面底下那句话现在多高。
+    @State private var messageHeight: Double = 0
+    /// 题整块让到哪了；手还按着时不动。
+    @State private var yielded = QZShellYield()
+    /// 缩的时候绕哪一条横线。
+    @State private var yieldTop: Double = 0
+    @GestureState private var isPressing = false
     @State private var veiled = false
     @State private var unfold: Double = 0
     @State private var itemHeight: Double = 0
@@ -94,11 +103,38 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var reduced: Bool { reducedMotion ?? systemReduced }
     private var context: QZContext {
         var c = QZContext(look: look, palette: palette, pet: pet, reduced: reduced, width: layout.width,
-                          top: isCovered ? layout.questionTop : layout.questionBottom(box: titleHeight, scale: textScale), bottom: layout.bodyBottom)
+                          top: isCovered ? layout.questionTop : layout.questionBottom(box: titleHeight, scale: textScale, type: titleType), bottom: layout.bodyBottom)
         c.refusals = shell.refusals; c.lastPick = shell.lastPick
         return c
     }
     private var textScale: Double { hundred / 100 }
+    private var titleType: QZShellType { isTitleTight ? .tightTitle : .title }
+
+    /// 题面底下现在写着的那句话多高；「再交一次」也占这一处，各题本来就给它留着地方。
+    private var wordsHeight: Double { isCovered || shell.phase == .unsent || shell.feedback(model.now).isEmpty ? 0 : messageHeight }
+    private struct YieldStep: Equatable { var message: Double, isWrong: Bool, top: Double, isHeld: Bool }
+    private var yieldStep: YieldStep {
+        YieldStep(message: wordsHeight, isWrong: shell.message?.tone == .wrong, top: context.top, isHeld: (isPressing || shell.isDragging) && !shell.phase.isOver)
+    }
+
+    /// 话出来了、没了、手抬起来了：看看题该让到哪。下一步一来，这一步就作废。
+    private func follow(_ step: YieldStep) async {
+        var goal = QZShellYield()
+        let box = shell.stage == .live ? QZQuestionPlace.box(shell.question, context, screen: layout.height, message: step.message, isWrong: step.isWrong) : nil
+        if let box { goal = .target(box, asked: step.top, message: step.message, screen: layout.height) }
+        model.yields(to: goal, box: box)
+        guard let wait = QZShellYield.wait(from: yielded, to: goal, isHeld: step.isHeld) else { return }
+        if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+        guard !Task.isCancelled else { return }
+        if let box, goal.scale < 1 { yieldTop = box.top }
+        ease(.timingCurve(0.2, 0.8, 0.4, 1, duration: QZShellYield.seconds)) { yielded = goal }
+    }
+
+    /// 分类：这一轮的句子排下来太挤，题面就缩小。
+    private func checkTitle() {
+        guard !isTitleTight, titleHeight > 0, let l = QZQuestionPlace.sorting(shell.question, context), QZShellType.isTooFull(l) else { return }
+        isTitleTight = true
+    }
     private var ink: Color { Color(context.skin.ink) }
     /// 圆形句号：整屏归它画，题面、回应、提示的字都不在外壳这里。
     private var isCovered: Bool { QZShell.isCovered(shell.question, look) }
@@ -152,6 +188,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .onChange(of: layout) { _, value in model.layout = value }
         .onChange(of: bar) { _, value in host.barColors(value) }
         .onChange(of: shell.isRestored) { model.watchReady() }
+        .onChange(of: titleHeight, initial: true) { checkTitle() }
+        .onChange(of: shell.question.rounds) { checkTitle() }
         .onChange(of: storyLines, initial: true) { _, value in model.storyLines = value }
         .onDisappear {
             model.leave(); host.hideStory(false)
@@ -235,6 +273,11 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                             .environment(\.qzStoryHint, shell.storyHint(model.now))
                             .environment(\.qzQuestionReady, readied)
                             .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+                            // 只看手还在不在，不抢题自己的手势
+                            .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isPressing) { _, state, _ in state = true })
+                            .scaleEffect(yielded.scale, anchor: UnitPoint(x: 0.5, y: yieldTop / max(1, layout.height)))
+                            .offset(y: yielded.y)
+                            .task(id: yieldStep) { await follow(yieldStep) }
                     }
                 }
                 .opacity(cooling ? 0.45 : 1)
@@ -256,7 +299,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     private var title: some View {
         // 网页写的是 500，画出来是细的；App 的 .medium 比它粗，用 .regular 才一样（组长并排量的）
-        QZShellText(text: shell.question.title, type: .title, scale: textScale, font: font(QZShellType.title.size, .regular))
+        QZShellText(text: shell.question.title, type: titleType, scale: textScale, font: font(titleType.size, .regular))
             .minimumScaleFactor(0.6)
             .foregroundStyle(ink)
             .background(GeometryReader { g in Color.clear.preference(key: QZTitleHeight.self, value: g.size.height) })
@@ -302,10 +345,12 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             } else if !text.isEmpty, !isCovered {
                 // 答错那句网页也写 500，和题面同一条规则
                 QZShellText(text: text, type: .message, scale: textScale, font: font(QZShellType.message.size, .regular))
-                    .minimumScaleFactor(0.7)
-                    .lineLimit(2)
                     .foregroundStyle(wording(tone))
-                    .frame(width: wide, height: QZShellLayout.messageHeight, alignment: .topLeading)
+                    // 有几行写几行，题往下让；长得离谱才缩小
+                    .minimumScaleFactor(0.7)
+                    .background(GeometryReader { g in Color.clear.preference(key: QZMessageHeight.self, value: g.size.height) })
+                    .frame(width: wide, alignment: .topLeading)
+                    .frame(maxHeight: layout.height * 0.3, alignment: .topLeading)
                     .allowsHitTesting(false)
             }
             if shell.cooling(model.now) > 0 {
@@ -320,6 +365,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                 .accessibilityLabel("还要等 \(Int(shell.cooling(model.now).rounded(.up))) 秒")
             }
         }
+        .onPreferenceChange(QZMessageHeight.self) { messageHeight = $0 }
         .offset(x: QZShellLayout.side, y: y)
     }
 
@@ -447,7 +493,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                 .onTapGesture { model.petTapped() }
                 .accessibilityAction { model.petTapped() }
                 .scaleEffect(spot.scale, anchor: .bottomTrailing)
-                .offset(x: dx - spot.right, y: dy - spot.bottom)
+                .offset(x: dx - spot.edge, y: dy - spot.bottom)
                 .frame(width: layout.width, height: layout.height, alignment: .bottomTrailing)
                 .animation(reduced ? nil : petMotion(side: side, inside: inside), value: inside)
                 .allowsHitTesting(inside && visit.offersHint)
@@ -490,6 +536,10 @@ private struct QZShellText: View {
 }
 
 private struct QZTitleHeight: PreferenceKey {
+    static let defaultValue: Double = 0
+    static func reduce(value: inout Double, nextValue: () -> Double) { value = max(value, nextValue()) }
+}
+private struct QZMessageHeight: PreferenceKey {
     static let defaultValue: Double = 0
     static func reduce(value: inout Double, nextValue: () -> Double) { value = max(value, nextValue()) }
 }
