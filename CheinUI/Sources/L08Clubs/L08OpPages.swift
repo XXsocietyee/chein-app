@@ -193,9 +193,8 @@ struct ClubRolesPage: View {
         case "error":
             L08OpStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "角色管理暂时不可用", en: "Role management is unavailable right now"),
-                detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"),
-                primary: L08Strings.reload,
+                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                primary: L08Strings.retry,
                 busy: reloading,
                 action: reload
             )
@@ -615,9 +614,20 @@ struct ClubGroupCodePage: View {
                 L08Scaffold(title: CheinCopy(zh: "选择场次", en: "Choose a session"), forceBack: true) {
                     L08OpStateBox(
                         symbol: "calendar",
-                        title: CheinCopy(zh: "暂无可带队的场次", en: "No sessions available to lead"),
-                        detail: CheinCopy(zh: "在俱乐部管理里发布主题、开一场后再来", en: "Publish a theme in club management and host a session first, then come back")
+                        title: CheinCopy(zh: "暂无可带队的场次", en: "No sessions available to lead")
                     )
+                }
+            case "themes-error":
+                // Live: the club's themes could not be read (E: 加载失败 with 重试, not 缺少路线或场次信息).
+                L08Scaffold(title: CheinCopy(zh: "选择主题", en: "Choose a theme"), forceBack: true) {
+                    L08OpStateBox(
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        primary: L08Strings.retry
+                    ) {
+                        withAnimation(CheinMotion.glass) { phase = "loading" }
+                        Task { @MainActor in await liveLoadThemes() }
+                    }
                 }
             case "invalid":
                 L08Scaffold(title: CheinCopy(zh: "团核销码", en: "Group redemption code"), forceBack: true) {
@@ -707,7 +717,7 @@ struct ClubGroupCodePage: View {
     }
 
     /// No theme from the opener: the club's themes that are not over (`L08ClubsData.clubEvents`). One theme goes
-    /// straight to its sessions; several show 选择主题; none (or no club read) keeps 缺少路线或场次信息.
+    /// straight to its sessions; several show 选择主题; none shows the empty state, a failed read 加载失败 with 重试.
     private func liveLoadThemes() async {
         guard let live, let club = live.clubID, let clubs = CheinData.resolve(L08ClubsData.self) else {
             withAnimation(CheinMotion.glass) { phase = "invalid" }
@@ -715,13 +725,19 @@ struct ClubGroupCodePage: View {
         }
         let load: CheinLoad<[L08LiveEvent]> = await clubs.clubEvents(clubID: club)
         var open: [L08LiveEvent] = []
+        if case .failed(let message) = load {
+            withAnimation(CheinMotion.glass) {
+                phase = message == L08LiveFail.forbidden ? "no-permission" : "themes-error"
+            }
+            return
+        }
         if case .loaded(let rows) = load {
             open = rows.filter { (event: L08LiveEvent) -> Bool in event.status != "ended" }
         }
         if open.count == 1, let only = open.first {
             livePickTheme(only)
         } else if open.isEmpty {
-            withAnimation(CheinMotion.glass) { phase = "invalid" }
+            withAnimation(CheinMotion.glass) { phase = "empty" }
         } else {
             liveThemes = open
             withAnimation(CheinMotion.glass) { phase = "themes" }
@@ -1180,9 +1196,8 @@ struct ClubNotifyPage: View {
         case "error":
             L08OpStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "通知工具暂时不可用", en: "Notification tool unavailable right now"),
-                detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"),
-                primary: L08Strings.reload,
+                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                primary: L08Strings.retry,
                 busy: reloading,
                 action: reload
             )

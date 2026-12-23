@@ -3586,9 +3586,11 @@ struct ClubDetailPage: View {
                     sheet = nil
                     go("club-event-ops", params: clubParams)
                 }
-                CheinRow(CheinCopy(zh: "分配领队与核销员", en: "Assign leads and verifiers").text(lang)) {
-                    sheet = nil
-                    go("club-roles", state: "event-scope", params: clubParams)
+                if L08ManageLive.sessionRolesShown(live: live != nil) {
+                    CheinRow(CheinCopy(zh: "分配领队与核销员", en: "Assign leads and verifiers").text(lang)) {
+                        sheet = nil
+                        go("club-roles", state: "event-scope", params: clubParams)
+                    }
                 }
                 if L08ManageLive.sessionNotifyShown(live: live != nil) {
                     CheinRow(CheinCopy(zh: "通知本场成员", en: "Notify members of this session").text(lang)) {
