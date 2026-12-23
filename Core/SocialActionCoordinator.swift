@@ -160,6 +160,11 @@ public enum SocialActionState: Equatable {
     public func confirm(_ review: SocialActionReview) async {
         guard let key = key(review.target, review.identity, generation: review.command.requiredGeneration), records[key]?.id == review.id, records[key]?.state == .reviewing else { return }
         guard identity == review.identity, !Task.isCancelled else { records[key] = nil; return }
+        switch review.command {
+        case .createPost, .editPost: guard AgeSessionGate.shared.enter(.studioPublishing) else { records[key]?.state = .notSent; return }
+        case .startChat: guard AgeSessionGate.shared.enter(.directMessagesWithNonConnections) else { records[key]?.state = .notSent; return }
+        default: break
+        }
         guard availability(for: review.command, target: review.target) != .disabled else { records[key]?.state = .notSent; return }
         records[key]?.state = .preflighting
         do {

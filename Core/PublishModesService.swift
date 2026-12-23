@@ -117,6 +117,10 @@ public enum PublishingWriteOutcome: Equatable { case acknowledged, rejected(Stri
     public func submit(_ review: PublishingReview) async -> PublishingWriteOutcome {
         guard !busy, reviews[review.id] == review, let credential = credentials(), credential.session == review.session,
               activityRequestStore != nil, let journal, let approval, approval.allows(configuration: configuration, namespace: review.session.namespace, accountID: review.session.accountID, path: review.request.path) else { return .notSent }
+        let fields = review.request.fields
+        if review.request.path == "api/activity/publish" || fields["expectedUserStatus"] == .string("0") || fields["publish_status"] == .string("1") {
+            guard AgeSessionGate.shared.enter(.studioPublishing) else { return .notSent }
+        }
         busy = true; defer { busy = false }
         let record = OperationPendingRecord(operationID: review.id, ownerKey: review.session.storageKey, targetKey: review.targetKey)
         let request: URLRequest

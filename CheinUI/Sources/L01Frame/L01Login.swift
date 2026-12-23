@@ -50,6 +50,46 @@ enum L01PasswordCopy {
     }
 }
 
+/// 暂时无法注册 (signed in: 暂时无法使用): back, the reason, and one button (返回, or 重新确认 when the system can be
+/// asked again).
+struct L01AgeDeclinedContent: View {
+    var signedIn = false
+    let onBack: () -> Void
+    @ObservedObject private var age = CheinAgeSession.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                CheinBackButton { onBack() }
+                Spacer()
+            }
+            .padding(.horizontal, CheinRadius.xs)
+            L01Empty(
+                title: signedIn ? CheinCopy(zh: "暂时无法使用", en: "Not available") : CheinCopy(zh: "暂时无法注册", en: "You can't sign up yet"),
+                detail: L01AgeCopy.audience(CheinAgeGate.current),
+                actionTitle: age.checkAgain == nil ? CheinCopy(zh: "返回", en: "Back") : CheinCopy(zh: "重新确认", en: "Check again"),
+                action: { if let checkAgain = age.checkAgain { checkAgain() } else { onBack() } }
+            )
+        }
+    }
+}
+
+/// The same page outside the frame's session: the app's sign-in sheets, and over any page when a closed feature is tapped.
+public struct L01AgeDeclinedPage: View {
+    private let signedIn: Bool
+    private let onBack: () -> Void
+
+    public init(signedIn: Bool = false, onBack: @escaping () -> Void) {
+        self.signedIn = signedIn
+        self.onBack = onBack
+    }
+
+    public var body: some View {
+        ScrollView { L01AgeDeclinedContent(signedIn: signedIn, onBack: onBack) }
+            .background { CheinAmbientGround() }
+    }
+}
+
 /// The app owns credentials and consent. Only the standalone prototype simulates responses.
 public struct L01SignInForm: View {
     private struct Channel {
@@ -157,6 +197,10 @@ public struct L01SignInForm: View {
     /// QA-208 / OD #22, #42: a decline is remembered on this device (unknown age is never adult), so the next
     /// sign-in shows 暂时无法注册 again instead of re-asking. The under-18 block stays until the legal text has the bands.
     @AppStorage("questify.ageGate.declined.v1") private var ageDeclined = false
+    /// The system's age range in this app start, when there is one, counts before the two stored answers.
+    @ObservedObject private var age = CheinAgeSession.shared
+    private var ageStep: CheinAgeSession.Step { age.signIn.step(confirmed: adultConfirmed, declined: ageDeclined) }
+    private var ageConfirmed: Bool { ageStep == .proceed }
     @State private var pendingAction: L01LoginAction?
     @FocusState private var codeFocus: Bool
     /// Step 2 (`login@code`): the 6-box code after the SMS went out.
@@ -187,7 +231,15 @@ public struct L01SignInForm: View {
     private var failed: Bool { ["error", "f-error", "code-error"].contains(state) && !errorCleared }
 
     public var body: some View {
-        if ageDeclined && link == nil {
+        page
+            .onChange(of: age.signIn) { _, _ in
+                askAge = false
+                pendingAction = nil
+            }
+    }
+
+    @ViewBuilder private var page: some View {
+        if ageStep == .blocked && link == nil {
             ageDeclinedView
         } else if consent && channel == nil {
             L01LoginConsent(
@@ -215,22 +267,8 @@ public struct L01SignInForm: View {
     }
 
     private var ageDeclinedView: some View {
-        L01Scroll {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    CheinBackButton { session.back() }
-                    Spacer()
-                }
-                .padding(.horizontal, CheinRadius.xs)
-                L01Empty(
-                    title: CheinCopy(zh: "暂时无法注册", en: "You can't sign up yet"),
-                    detail: L01AgeCopy.audience(CheinAgeGate.current),
-                    actionTitle: CheinCopy(zh: "返回", en: "Back"),
-                    action: { session.back() }
-                )
-            }
-        }
-        .background { CheinAmbientGround() }
+        L01Scroll { L01AgeDeclinedContent(onBack: { session.back() }) }
+            .background { CheinAmbientGround() }
     }
 
     // MARK: bindings
@@ -528,9 +566,9 @@ public struct L01SignInForm: View {
         if let channel, let apple = channel.apple {
             // Until the age question is answered the host control stays inert and a tap asks first.
             apple
-                .disabled(!adultConfirmed)
+                .disabled(!ageConfirmed)
                 .overlay {
-                    if !adultConfirmed {
+                    if !ageConfirmed {
                         Button { gate(.hostApple) } label: {
                             Color.clear.contentShape(Capsule(style: .continuous))
                         }
@@ -597,7 +635,7 @@ public struct L01SignInForm: View {
 
     /// Every sign-in action passes the one-time age question first (K02).
     private func gate(_ action: L01LoginAction) {
-        guard adultConfirmed || link != nil else {
+        guard ageConfirmed || link != nil else {
             phoneFocus = false
             codeFocus = false
             pendingAction = action

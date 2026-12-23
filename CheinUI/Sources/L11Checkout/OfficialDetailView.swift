@@ -754,7 +754,7 @@ struct OfficialDetailView: View {
     }
 
     private func signUp() {
-        guard CheinAgeGate.featureAllowed(.eventRegistration) else { return } // AgePolicy: no-op for adults
+        guard CheinAgeGate.enter(.eventRegistration) else { return } // AgePolicy: no-op for adults
         if state == "policy", policyOn == false {
             store.toast(t("请先勾选安全须知", "Check the safety notes first"), haptic: .warning)
             return
