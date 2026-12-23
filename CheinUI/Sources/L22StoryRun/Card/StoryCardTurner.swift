@@ -19,6 +19,7 @@ struct StoryCardTurner<Front: View, Back: View>: View {
     @State private var hint = StoryCardHint()
     @State private var lean = 0.0
     @State private var arrived = false
+    @State private var faded = false
     @GestureState private var touching = false
     @Environment(\.storySkin) private var skin
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -42,7 +43,7 @@ struct StoryCardTurner<Front: View, Back: View>: View {
         .scaleEffect(scale * (arrived || reduceMotion ? 1 : 0.8))
         .frame(width: StoryCardLayout.cardWidth * scale, height: StoryCardLayout.cardHeight * scale)
         .offset(y: arrived || reduceMotion ? 0 : -120)
-        .opacity(arrived ? 1 : 0)
+        .opacity(faded ? 1 : 0)
         .onAppear(perform: arrive)
         #if os(iOS)
         // 停着的时候也要能被叫醒：倾斜一变，卡就不算停稳了。
@@ -60,10 +61,10 @@ struct StoryCardTurner<Front: View, Back: View>: View {
     }
 
     private var card: some View {
-        let shape = RoundedRectangle(cornerRadius: StoryCardGround.corner(skin.look), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: StoryCardLook(skin.base).corner, style: .continuous)
         let angle = reduceMotion ? spin.target : spin.angle
         let isBack = StoryCardSpin.isBack(angle)
-        // 减弱动态时不演示范：没碰过的卡边更亮更粗，碰过就退回平常的细边。
+        // 减弱动态时不演示范：没碰过的卡描一圈亮边，碰过就没有了；平时和网页一样没有边。
         let calling = reduceMotion && !spin.restsOnBack && !hint.over
         return ZStack {
             front.opacity(isBack ? 0 : 1)
@@ -72,17 +73,18 @@ struct StoryCardTurner<Front: View, Back: View>: View {
         }
         .compositingGroup()
         .clipShape(shape)
-        .overlay(shape.strokeBorder(skin.ink.opacity(calling ? 0.7 : 0.12), lineWidth: calling ? 2.5 : 1))
+        .overlay { if calling { shape.strokeBorder(skin.ink.opacity(0.7), lineWidth: 2.5) } }
+        .shadow(color: StoryPaint.dark.opacity(0.35), radius: 25, y: 18)
         .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.38)
         .rotation3DEffect(.degrees(reduceMotion ? 0 : spin.tilt), axis: (x: 1, y: 0, z: 0), perspective: 0.38)
     }
 
     /// 反光只在屏幕上有，分享图不画它。
     private func glare(_ angle: Double) -> some View {
-        let turn = (angle.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) / 360
-        return RadialGradient(colors: [skin.ink.opacity(0.75), skin.ink.opacity(0)],
-                              center: UnitPoint(x: spin.lightX + turn, y: spin.lightY), startRadius: 0, endRadius: 190)
-            .opacity(skin.isLight || reduceMotion ? 0 : 0.18)
+        let at = StoryCardGlare.place(angle: angle, lightX: spin.lightX, lightY: spin.lightY, width: StoryCardLayout.cardWidth, height: StoryCardLayout.cardHeight)
+        return RadialGradient(colors: [StoryPaint.light.opacity(StoryCardGlare.peak), StoryPaint.light.opacity(0)],
+                              center: UnitPoint(x: at.x, y: at.y), startRadius: 0, endRadius: at.radius)
+            .opacity(StoryCardGlare.strength)
             .blendMode(.softLight)
             .allowsHitTesting(false)
     }
@@ -125,9 +127,10 @@ struct StoryCardTurner<Front: View, Back: View>: View {
         startTilt()
         guard !arrived else { return }
         if reduceMotion {
-            withAnimation(.easeOut(duration: 0.2)) { arrived = true }
+            withAnimation(.easeOut(duration: 0.2)) { arrived = true; faded = true }
         } else {
             spin = StoryCardSpin(entering: true)
+            withAnimation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.6)) { faded = true }
             withAnimation(.timingCurve(0.22, 1.25, 0.36, 1, duration: 1.2)) { arrived = true }
         }
         Task { @MainActor in

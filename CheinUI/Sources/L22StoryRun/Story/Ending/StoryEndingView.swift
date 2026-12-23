@@ -11,15 +11,17 @@ public struct StoryEndingQuiet: PreferenceKey {
 
 /// 结局：先把那句话单独还给玩家，再接正文，最后几行一句一行。
 public struct StoryEndingView: View {
-    private let ending: StoryEnding, said: StorySaid?, roll: DieResult?, title: String?, onEvent: (StoryEvent) -> Void
+    private let ending: StoryEnding, said: StorySaid?, roll: DieResult?, title: String?, take: String?, titleSpace: Namespace.ID?, onEvent: (StoryEvent) -> Void
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.storyStill) private var storyStill
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
     @State private var carry: StoryEndingCarry
     @State private var gate = StoryEndingGate()
     @State private var scroller = StoryEndingScroller()
+    @State private var drift = StoryEndingDrift()
     @State private var isQuiet: Bool
     @State private var writtenAt: Date?
     @State private var bottomAt: Date?
@@ -27,32 +29,36 @@ public struct StoryEndingView: View {
     public init(ending: StoryEnding, said: StorySaid?, roll: DieResult?, onEvent: @escaping (StoryEvent) -> Void) {
         self.init(ending: ending, said: said, roll: roll, title: nil, onEvent: onEvent)
     }
-    /// `title`：主题名，写进最后那行「收下《…》的纪念」。
-    public init(ending: StoryEnding, said: StorySaid?, roll: DieResult?, title: String?, onEvent: @escaping (StoryEvent) -> Void) {
-        self.ending = ending; self.said = said; self.roll = roll; self.title = title; self.onEvent = onEvent
+    /// `title`：主题名，写进最后那行「收下《…》的纪念」。`take`：主题自己的那一行，给了就用它，和纪念卡顶上的大字是同一句。
+    /// `titleSpace`：和纪念卡给同一个，那行字就自己走到卡的上面去。
+    public init(ending: StoryEnding, said: StorySaid?, roll: DieResult?, title: String?, take: String? = nil, titleSpace: Namespace.ID? = nil,
+                onEvent: @escaping (StoryEvent) -> Void) {
+        self.ending = ending; self.said = said; self.roll = roll; self.title = title; self.take = take; self.titleSpace = titleSpace; self.onEvent = onEvent
         _carry = State(initialValue: StoryEndingCarry(hasSaid: said != nil, still: false))
         _isQuiet = State(initialValue: said != nil)
     }
 
-    private var still: Bool { reduceMotion || voiceOver }
+    private var still: Bool { reduceMotion || storyStill || voiceOver }
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
     public var body: some View {
         GeometryReader { page in
+            let layout = StoryEndingLayout(height: page.size.height)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let said { solo(said, page.size) }
-                    story(page.size)
-                    way
+                    if let said { solo(said, page.size.width, layout) }
+                    story(layout)
+                    way(layout)
                 }
                 .background(StoryEndingProbe(scroller: scroller))
             }
             .scrollIndicators(.hidden)
+            .storyTapFinishesText()
             .simultaneousGesture(TapGesture().onEnded { change { $0.tap() } })
             .onAppear { listen(page.size.height) }
             .onChange(of: page.size.height) { listen(page.size.height) }
         }
-        .background(skin.ground.ignoresSafeArea())
+        .background { StoryEndingBackdrop(drift: drift, still: still) }
         .preference(key: StoryEndingQuiet.self, value: isQuiet)
         .task {
             if still { carry = StoryEndingCarry(hasSaid: said != nil, still: true); return }
@@ -75,7 +81,8 @@ public struct StoryEndingView: View {
         scroller.onPress = { gate.press(at: now); change { $0.touch() } }
         scroller.onMove = { offset, below, dragging in
             change { $0.scrolled(to: offset) }
-            let quiet = said != nil && offset < height * 0.39
+            if abs(drift.offset - offset) >= 0.5 { drift.offset = offset }
+            let quiet = said != nil && offset < StoryEndingLayout(height: height).quiet
             if quiet != isQuiet { isQuiet = quiet }
             if below < 40, bottomAt == nil { bottomAt = .now }
             if gate.moved(below: below, dragging: dragging, at: now) { leave() }
@@ -83,7 +90,7 @@ public struct StoryEndingView: View {
         scroller.onTick = { offset, limit, touching in
             if touching { change { $0.touch() } }
             var next = carry
-            let to = next.offset(at: now, current: offset, target: min(limit, height * 0.75))
+            let to = next.offset(at: now, current: offset, target: min(limit, height * 634 / 844))
             if next != carry { carry = next }
             if case .resting = next.phase { return nil }
             if to == nil || next.phase == .over { scroller.stop() }
@@ -99,17 +106,18 @@ public struct StoryEndingView: View {
 
     // MARK: 那句话
 
-    private func solo(_ said: StorySaid, _ page: CGSize) -> some View {
-        let waiting = carry.phase == .waiting && !still, calm = reduceMotion
-        let width: CGFloat = min(440, page.width * 0.81) // 原型 390 宽里占 316
+    private func solo(_ said: StorySaid, _ pageWidth: Double, _ layout: StoryEndingLayout) -> some View {
+        let waiting = carry.phase == .waiting && !still, calm = still
+        let width: CGFloat = min(440, pageWidth * 0.81) // 原型 390 宽里占 316
         return StoryInkView(solo: said, maxSize: 50, minSize: 24, cut: ending.perfect == false, live: !waiting && !still, hurry: carry.hurry) {
             change { $0.wrote(at: now) }
             scroller.start() // 不用带的时候，第一下就会自己停
         }
         .opacity(waiting ? 0 : 1)
-        .frame(width: width, height: page.height * 0.42)
+        .frame(width: width, height: layout.ink)
+        .padding(.bottom, layout.lift)
         .frame(maxWidth: .infinity)
-        .frame(height: page.height * (still ? 0.76 : 1))
+        .frame(height: layout.solo(still: still))
         .overlay(alignment: .bottom) { hint.padding(.bottom, 26) }
         .visualEffect { content, proxy in
             let y: CGFloat = max(0, -proxy.frame(in: .scrollView).minY)
@@ -118,9 +126,9 @@ public struct StoryEndingView: View {
         }
     }
 
-    /// 写完以后，底下一个往下的小箭头：自己动一下，五秒没动再动一下。
+    /// 平时写完自己带着往下走，和网页一样什么都不放。玩家碰过、或者减弱动态不带的时候，底下给一个往下的小箭头：自己动一下，五秒没动再动一下。
     @ViewBuilder private var hint: some View {
-        if carry.isWritten {
+        if carry.phase == .over {
             StoryEndingNudge(since: writtenAt) { Image(systemName: "chevron.compact.down").font(.title.weight(.semibold)).foregroundStyle(skin.ink) }
                 .accessibilityHidden(true)
                 .transition(.opacity)
@@ -129,18 +137,16 @@ public struct StoryEndingView: View {
 
     // MARK: 正文与最后几行
 
-    private func story(_ page: CGSize) -> some View {
+    private func story(_ layout: StoryEndingLayout) -> some View {
         let lastText = ending.blocks.lastIndex { if case .text = $0.kind { true } else { false } }
         return VStack(alignment: .leading, spacing: 0) {
-            Text(ending.name).font(.title.weight(.bold)).foregroundStyle(skin.ink)
-                .padding(.top, 26).padding(.bottom, 28)
-                .accessibilityAddTraits(.isHeader)
+            StoryEndingHeading(name: StoryCardWords.endingName(ending.name), enters: said == nil, still: still)
             ForEach(Array(ending.blocks.enumerated()), id: \.element.id) { index, block in
                 switch block.kind {
                 case .text(let text):
                     let all = StoryEndingText.paragraphs(text), isLast = index == lastText
                     ForEach(Array((isLast ? Array(all.dropLast()) : all).enumerated()), id: \.offset) { StoryEchoParagraph(text: $0.element) }
-                    if isLast, let final = all.last { tail(StoryEndingText.tail(final), page) }
+                    if isLast, let final = all.last { tail(StoryEndingText.tail(final), layout) }
                 case .image(let url, let alt, let aspect):
                     StoryImageView(url: url, alt: alt, aspect: aspect, revealKey: "\(ending.id)|\(block.id)")
                         .padding(.horizontal, -30).padding(.top, StoryImageView.above).padding(.bottom, StoryImageView.below)
@@ -153,47 +159,53 @@ public struct StoryEndingView: View {
         .padding(.horizontal, 30)
     }
 
-    @ViewBuilder private func tail(_ tail: StoryEndingText.Tail, _ page: CGSize) -> some View {
-        let shape = StoryEndingShape(perfect: ending.perfect, tail: tail), dieSize = 38 * unit
+    @ViewBuilder private func tail(_ tail: StoryEndingText.Tail, _ layout: StoryEndingLayout) -> some View {
+        let shape = StoryEndingShape(perfect: ending.perfect, tail: tail)
         if !tail.head.isEmpty { StoryEchoParagraph(text: tail.head) }
         VStack(spacing: 0) {
             ForEach(Array(tail.rows.enumerated()), id: \.offset) { index, row in
-                let isLast = index == tail.rows.count - 1, size = shape.size(index) * unit, die = isLast ? roll : nil
-                StoryLines(text: row, size: size, trailing: die == nil ? 0 : dieSize + 8, alignment: shape.centered ? .center : .leading, spacing: size * (isLast ? 0.4 : 0.5)) { line, isEnd in
-                    HStack(spacing: 8) {
-                        Text(line).font(skin.fixedBody(size)).foregroundStyle(skin.ink).fixedSize()
-                        if isEnd, let die { StoryDie(roll: die, size: dieSize).padding(.vertical, -8) }
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(row + (die.map { "，" + StoryEndingCopy.rolled($0).text(lang) } ?? ""))
-                .padding(.bottom, shape.gap(after: index))
+                let die = index == tail.rows.count - 1 ? roll : nil
+                StoryEndingTailRow(text: row, size: shape.size(index) * unit, lead: shape.lead(index), centered: shape.centered, still: still,
+                                   key: "\(ending.id)|\(String(describing: ending.perfect))|\(index)|\(row)", die: die, dieSize: 40 * unit)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(row + (die.map { "，" + StoryEndingCopy.rolled($0).text(lang) } ?? ""))
+                    .padding(.bottom, shape.gap(after: index))
             }
         }
-        .padding(.top, 60).padding(.bottom, 80)
-        .frame(minHeight: page.height * 0.72)
+        .padding(.bottom, shape.under)
+        .frame(minHeight: layout.tail)
+        .padding(.top, layout.tailAbove).padding(.bottom, layout.tailBelow)
     }
 
     // MARK: 去看纪念卡
 
-    private var way: some View {
-        let calm = reduceMotion
-        return Button { if gate.open() { leave() } } label: {
+    private func way(_ layout: StoryEndingLayout) -> some View {
+        let calm = still
+        return Button { if gate.open() { leave() } } label: {  // 验收放行 S16：自己带示范：StoryEndingNudge，到底以后动一下，五秒没动再动一下
             StoryEndingNudge(since: bottomAt, up: true) {
-                Text(StoryEndingCopy.keep(title).text(lang)).font(.title2.weight(.bold)).foregroundStyle(skin.ink).multilineTextAlignment(.center)
+                Text(verbatim: take ?? StoryEndingCopy.keep(title).text(lang)).font(.system(size: unit * 24, weight: .bold)).foregroundStyle(skin.ink)
+                    .multilineTextAlignment(.center).modifier(StoryEndingShade())
+                    .storyHeadingMove(StoryEndingCopy.moveID, in: calm ? nil : titleSpace)
             }
-            .frame(maxWidth: .infinity, minHeight: 56)
+            .frame(maxWidth: .infinity, minHeight: StoryEndingLayout.keepHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 30).padding(.bottom, 72)
-        .scrollTransition(.interactive, axis: .vertical) { content, phase in
-            content.opacity(1 - min(1, abs(phase.value)) * 0.9).offset(y: calm ? 0 : max(0, phase.value) * 46)
+        .frame(minHeight: 44)
+        .padding(.horizontal, 30)
+        .visualEffect { content, proxy in
+            let p = layout.progress(top: Double(proxy.frame(in: .scrollView).minY))
+            let below: Double = calm ? 0 : (1 - p) * StoryEndingLayout.rise
+            return content.opacity(StoryEndingLayout.opacity(p)).offset(y: below)
         }
+        .padding(.bottom, layout.keepBelow)
     }
 }
 
 enum StoryEndingCopy {
+    static let ending = CheinCopy(zh: "结局", en: "Ending")
+    /// 「收下纪念」走到纪念卡上面时，两边认的编号。
+    static let moveID = "story-keepsake"
     static func keep(_ title: String?) -> CheinCopy {
         title.map { CheinCopy(zh: "收下《\($0)》的纪念", en: "Keep a memento of \($0)") } ?? CheinCopy(zh: "收下这份纪念", en: "Keep this memento")
     }

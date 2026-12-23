@@ -5,7 +5,9 @@ import SRCore
 public struct StoryCardLines: Equatable, Sendable {
     public var size: Double, lines: [String], scale: Double
     public static let lead = 1.42
-    public var lineHeight: Double { size * Self.lead }
+    /// 行高是字号的几倍：手写的一句 1.42，印刷的一句 1.5。
+    public var leading = 1.42
+    public var lineHeight: Double { size * leading }
     public var height: Double { Double(lines.count) * lineHeight }
 }
 
