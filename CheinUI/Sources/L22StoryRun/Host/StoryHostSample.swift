@@ -28,11 +28,19 @@ import SwiftUI
     }
 
     func refresh() async {
-        guard let road = (try? await server.state())?.run?.road else { return }
+        guard let run = (try? await server.state())?.run else { return }
+        let road = run.road
         for id in 1...8 where road.over || id < road.now { if !isDone(id) { set(id, .done(answer(id))) } }
         if !road.over, state(road.now) == .locked(StorySample.lockedReason) { set(road.now, .open) }
         page.isFinished = road.over
+        var stops: [StoryToolsStop] = []
+        for chapter in page.chapters {
+            for case .stop(let s) in chapter.blocks.map(\.kind) { stops.append(StoryToolsStop(id: s.id, name: s.name, chapterID: chapter.id, done: isDone(s.id))) }
+        }
+        page.tools = StoryToolsRead(scope: "样例", topic: StorySample.title, stops: stops, run: run, pet: pet)
     }
+    func metersLeft(_ stop: Int) -> Int? { 140 }
+    func bearing(_ stop: Int) -> Double? { 35 }
     func arrive(_ stop: Int) async {
         set(stop, .checking)
         try? await Task.sleep(for: .seconds(0.6))
@@ -67,6 +75,7 @@ import SwiftUI
 public struct StoryRunDemo: View {
     @State private var source: StoryHostSample
     @State private var store: RunStore
+    @State private var isBagOpen = false
     private let look: Look, palette: Palette, pet: Pet
 
     public init(look: Look = .stardust, palette: Palette = .standard, pet: Pet = .peng, dice: [Int] = [14, 19, 20]) {
@@ -76,7 +85,10 @@ public struct StoryRunDemo: View {
         self.look = look; self.palette = palette; self.pet = pet
     }
     public var body: some View {
-        StoryRunView(source: source, store: store, look: look, palette: palette, picked: pet.rawValue, outbox: QZMemoryOutbox(), actions: StoryRunActions(leave: {}))
+        StoryRunView(source: source, store: store, look: look, palette: palette, picked: pet.rawValue, outbox: QZMemoryOutbox(), actions: StoryRunActions(leave: {}, bag: { isBagOpen = true }))
+            .sheet(isPresented: $isBagOpen) {
+                StoryToolsSheet(kind: .bag, data: source.page.tools, onClose: { isBagOpen = false }).environment(\.storySkin, StorySkin(look, palette))
+            }
     }
 }
 
