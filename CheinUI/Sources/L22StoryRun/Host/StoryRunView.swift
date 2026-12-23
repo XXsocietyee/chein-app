@@ -59,7 +59,7 @@ public struct StoryRunView: View {
         var judge: QZJudge?
         var end: CGPoint? { glyphs.last.map { CGPoint(x: $0.x + $0.width, y: $0.top + $0.height / 2) } }
     }
-    private struct Kept { var question: QZQuestion, answer: QZPayload, word: String? }
+    private struct Kept { var question: QZQuestion, answer: QZPayload, word: String? = nil }
     @ScaledMetric(relativeTo: .body) private var em = 17.0
 
     /// - picked: 玩家在「我的伙伴」里选的。这一局已经开始就用开始时那只。
@@ -147,7 +147,9 @@ public struct StoryRunView: View {
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
                     stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage)) }, scope: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run), reach: reach, busy: store.busy != nil || isWorking,
                     stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, barSkin: barSkin,
-                    isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice))
+                    isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice,
+                    stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: nextStop(all), meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
+                    bag: bagCount, onBag: { actions.bag?() }, petFace: petFace, onPet: visitPet))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
                 // 掷骰时这一页往后倒，成了场地
@@ -156,11 +158,31 @@ public struct StoryRunView: View {
         }
     }
 
+    /// 该去的那一站。服务器说了到第几站，就不往回找。
+    private func nextStop(_ all: [StoryChapter]) -> Int? {
+        let from = run?.road.now ?? 0
+        return all.flatMap(\.stops).first { !$0.isDone && $0.id >= from }?.id
+    }
+    private var bagCount: Int? { actions.bag == nil ? nil : page.tools.flatMap { StoryHudBag.count($0) } }
+    /// 右下角那只不出来的站，头像也不画。
+    private var petFace: Pet? {
+        guard buddy != nil, let run, !run.road.over, !run.place.quiet.contains(run.road.now) else { return nil }
+        return pet
+    }
+    /// 收在边上的先叫出来，再进宠物那一面。
+    private func visitPet() {
+        guard let stage = buddy?.stage else { return }
+        if stage.corner.isTucked { stage.send(.unstow) }
+        stage.send(.open)
+    }
+
     /// 开局那只定下来以后才有它；没开掷骰的主题没有。
     private func accompany() {
         guard host.stage == .story, let run, run.pet != nil else { return }
         let meters = source.metersLeft(run.road.now)
         if let buddy { buddy.follow(run, meters: meters) } else { buddy = StoryHostPet(run, store: store, pet: pet, look: look, palette: palette, feel: feel.haptics, meters: meters) }
+        // 到了地方再按「回到故事」，宠物那一面收起来以后直接开这一站的题
+        buddy?.stage.onOpenStop = { openStop($0) }
     }
 
     /// 玩到一半按返回，先回到故事里刚才那一行；在故事里再按才是离开。左边缘往右滑走的是同一个出口。
@@ -244,7 +266,8 @@ public struct StoryRunView: View {
                          shown: isShown, returning: isShown && isReturning, hearts: run?.stat?.hp, missedBefore: one.ask.missedBefore, passed: one.ask.passed, answer: one.ask.answer,
                          judge: run?.judges["\(one.stop)"].map(QZJudge.init) ?? one.judge, glyphs: one.glyphs, sentenceEnd: one.end, reducedMotion: reduced, outbox: outbox,
                          host: QZQuestionHost(submit: { await answered(one, $0) }, hint: { await hint(one.stop) }, feel: feel.play,
-                                              lockBack: { isDragging = $0 }, hideStory: { veil = $0 }, slot: { await landing(one.stop) }, returned: { returned() }, finished: { done(one, $0) },
+                                              lockBack: { isDragging = $0 }, hideStory: { veil = $0 }, kept: { keep(one, $0) },
+                                              slot: { await reach.markFrame(stop: one.stop) }, returned: { returned() }, finished: { done(one, $0) },
                                               barColors: { bar = $0 }, failed: { giveUp(one.stop) }),
                          petVisit: { visit, speaks in StoryHostPetVisit(visit: visit, speaks: speaks, pet: pet, pets: pets, reduced: reduced) },
                          // 掉心、得星在外面那一层画，听服务器的数，不听题自己说的
@@ -291,13 +314,9 @@ public struct StoryRunView: View {
         return result
     }
 
-    /// 按了「继续」：故事在底下先换成做完的样子，再量那颗小记号在哪，成品往那儿缩。
-    private func landing(_ stop: Int) async -> CGRect? {
-        if let passed, passed.stop == stop, kept[stop] == nil {
-            kept[stop] = passed.one
-            try? await Task.sleep(for: .milliseconds(30))
-        }
-        return await reach.markFrame(stop: stop)
+    /// 按了「继续」：故事在底下先换成做完的样子，题那边等它排好再来量小记号在哪。
+    private func keep(_ one: Opened, _ answer: QZPayload) {
+        kept[one.stop] = passed.flatMap { $0.stop == one.stop ? $0.one : nil } ?? Kept(question: one.ask.question, answer: answer)
     }
 
     /// 逐项判的先问掷骰接口，全对以后整份走现有接口；支线整份走支线接口。

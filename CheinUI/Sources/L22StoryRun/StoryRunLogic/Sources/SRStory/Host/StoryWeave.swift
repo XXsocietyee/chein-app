@@ -10,11 +10,27 @@ public enum StoryWeave {
     public static func chapters(_ base: [StoryChapter], run: RunState?, sideAnswer: StoryAnswer = .none) -> [StoryChapter] {
         guard let run else { return base }
         if run.phase == .start || run.phase == .points { return opening(base, run) }
+        let base = split(base, run.place)
         guard let at = spot(base, run.place) else { return base }
         let added = blocks(run, sideAnswer)
         guard !added.isEmpty else { return base }
         var out = base
         out[at.chapter].blocks.insert(contentsOf: added, at: at.block + 1)
+        return out
+    }
+
+    /// 骰子要放在一块正文的中间，那一块就从那儿分成两块。整局都这样分，不等骰子出来才分，读过的字才不会重新出一遍。
+    static func split(_ chapters: [StoryChapter], _ place: RunState.Place) -> [StoryChapter] {
+        guard let para = place.afterPara, para > 0, !place.afterKey.isEmpty, let at = spot(chapters, place) else { return chapters }
+        let block = chapters[at.chapter].blocks[at.block]
+        guard block.id == place.afterKey || block.id == blockID(chapter: chapters[at.chapter].id, key: place.afterKey), case .text(let text) = block.kind else { return chapters }
+        let lines = text.split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) }
+        guard para < lines.count else { return chapters }
+        var out = chapters
+        out[at.chapter].blocks.replaceSubrange(at.block...at.block, with: [
+            StoryBlock(id: block.id, kind: .text(lines[..<para].joined(separator: "\n"))),
+            StoryBlock(id: block.id + "#2", kind: .text(lines[para...].joined(separator: "\n"))),
+        ])
         return out
     }
 

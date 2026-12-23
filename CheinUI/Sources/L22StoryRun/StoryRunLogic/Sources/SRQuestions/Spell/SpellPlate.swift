@@ -167,6 +167,21 @@ public struct QZSpellPlate: Sendable {
         return out
     }
 
+    /// 示范的手走哪一行：看得见的墨最多的那一行，擦过去才带得出字。一点墨都没有就是 nil。和网页一样隔六行看一次。
+    public var handRow: Double? {
+        let b = layout.board, px = Int(((b.x - layout.canvas.x) * 2).rounded()) - inX, py = Int(((b.y - layout.canvas.y) * 2).rounded()) - inY
+        let pw = b.width * 2, ph = Int((b.height * 2).rounded()), from = px + Int(pw * 0.2), to = Double(px) + pw * 0.84
+        var best: Float = 0, row: Int?
+        for y in stride(from: py + 48, to: py + ph - 48, by: 6) {
+            var sum: Float = 0
+            for k in stride(from: -16, through: 16, by: 8) where y + k >= 0 && y + k < inH {
+                for x in stride(from: from, to: inW, by: 3) where x >= 0 && Double(x) < to { sum += cover[(y + k) * inW + x] }
+            }
+            if sum > best { best = sum; row = y }
+        }
+        return row.map { layout.canvas.y + Double($0 + inY) / 2 }
+    }
+
     /// 相纸上字的晕：四分之一大，糊三遍。
     private mutating func bloom() {
         var q = [Float](repeating: 0, count: bloomW * bloomH)

@@ -88,6 +88,7 @@ public struct QZSpellDesk: Equatable, Sendable {
 
     /// 字换了：灯管跟着换。`fresh` 是 `QZSpellPlate.write` 给的那几格。
     public mutating func rewire(_ fresh: [Int: [Float]], plate: QZSpellPlate) {
+        if board.stage == .show { board.handRow = plate.handRow }
         guard look == .cyber else { return }
         if tubes == nil { tubes = QZSpellTubes(plate: plate) }
         for (i, tube) in fresh { tubes?.set(i, tube: tube, plate: plate, now: board.time) }

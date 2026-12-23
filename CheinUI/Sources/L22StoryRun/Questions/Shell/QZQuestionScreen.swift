@@ -536,7 +536,12 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private func land() {
         Task { @MainActor in
             // 故事先停稳、量准，再在同一帧放它出来、退掉外壳、让成品起飞
-            let mark = shell.answer == nil ? nil : await host.slot()
+            var mark: CGRect?
+            if let answer = shell.answer {
+                host.kept(answer)
+                try? await Task.sleep(for: .milliseconds(30))
+                mark = await host.slot()
+            }
             host.hideStory(.none)
             ending = true
             if let mark, mark.width > 0 {

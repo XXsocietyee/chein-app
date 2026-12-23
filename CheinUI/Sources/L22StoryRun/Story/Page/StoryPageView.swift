@@ -36,6 +36,8 @@ public struct StoryPageView: View {
     @State private var photo: Photo?
     @State private var isPhotoOpen = false
     @ScaledMetric(relativeTo: .body) private var em = 17.0
+    /// 顶栏的字跟它长，和 `StoryBarView` 同一档。
+    @ScaledMetric(relativeTo: .subheadline) private var barScale = 1.0
 
     private struct Photo { var url: URL, alt: String, frame: CGRect }
 
@@ -81,9 +83,11 @@ public struct StoryPageView: View {
     public var body: some View {
         GeometryReader { geo in
             let safe = geo.safeAreaInsets
+            let bar = StoryHudLayout(scale: barScale), hud = self.hud(bar, width: geo.size.width), label = hud.nav?.label?.text(english: lang == .en)
             let layout = StoryPageLayout(width: geo.size.width, height: geo.size.height + safe.top + safe.bottom,
                                          safeTop: safe.top, safeBottom: safe.bottom, type: em / 17,
-                                         sealed: skin.look == .paper && (page.stopsDone ?? 0) > 0, dock: page.pet != nil ? StoryPageLayout.petDock : page.onListen != nil ? StoryPageLayout.listenDock : 0)
+                                         sealed: skin.look == .paper && (page.stopsDone ?? 0) > 0, dock: page.pet != nil ? StoryPageLayout.petDock : page.onListen != nil ? StoryPageLayout.listenDock : 0,
+                                         hud: bar.height(hasLabel: label != nil, stacked: hud.isStacked))
             ZStack(alignment: .top) {
                 (skin.isLight ? skin.ground : StoryPaint.dark).ignoresSafeArea()
                 StoryPageBackdrop(model: model, chapter: chapter.number, still: reduced, paused: covered || scene != .active)
@@ -104,7 +108,7 @@ public struct StoryPageView: View {
                 if let cover = page.cover {
                     cover.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                StoryBarView(title: page.theme, snapshot: snapshot, dragging: dragging, onBack: page.onBack, asked: page.onBack != nil, bare: page.barSkin != nil, onEvent: onEvent)
+                StoryBarView(title: StoryHudTitle.text(theme: page.theme, chapter: chapter.name), snapshot: snapshot, dragging: dragging, onBack: page.onBack, asked: isBarAway, bare: page.barSkin != nil, hud: hud, onEvent: onEvent)
                     .environment(\.storySkin, page.barSkin ?? skin)
                     .modifier(StoryPageAround(raised: raised))
                     .accessibilityElement(children: .contain)
@@ -113,9 +117,11 @@ public struct StoryPageView: View {
                 if skin.look == .paper, let count = page.stopsDone, count > 0 {
                     StorySeals(count: count)
                         .modifier(StoryPageAround(raised: raised))
-                        .padding(.leading, 16)
-                        .padding(.top, 58)
+                        .padding(.leading, bar.sealLeft(label: label))
+                        .padding(.top, layout.hudTop - Double(safe.top) + StoryHudLayout.sealTop)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .opacity(isBarAway ? 0 : 1)
+                        .animation(reduced ? nil : .easeOut(duration: 0.22), value: isBarAway)
                 }
                 if page.overlay == nil {
                     ZStack(alignment: .bottomTrailing) {
@@ -157,6 +163,26 @@ public struct StoryPageView: View {
         }
         .onChange(of: page.paused) { _, now in if !now { pacer.reset() } }
         .onChange(of: scene) { _, now in if now != .active { save() } }
+    }
+
+    // MARK: 顶栏
+
+    /// 题、宠物那一面、整屏盖着：标题、下面一排、红印一起收掉。
+    private var isBarAway: Bool { page.onBack != nil || page.isCovered || page.overlay != nil }
+
+    private func hud(_ bar: StoryHudLayout, width: Double) -> StoryHud {
+        let page = self.page, here = page.stops.isEmpty ? stopsHere : page.stops
+        let open = here.filter { if case .done = $0.state { false } else { true } }.map(\.id)
+        let next = page.nextStop ?? open.first, isHere = next.map { open.contains($0) } ?? false
+        let label = StoryHudLabel.of(metres: isHere ? next.flatMap { page.meters($0) } : nil, hasStop: isHere, isEnding: StoryHudTitle.isEnding(chapter.name))
+        var hud = StoryHud()
+        hud.nav = StoryHud.Nav(label: label, bearing: { next.flatMap { page.bearing($0) } },
+                               onMap: { if let next { page.onMap(next) } else { page.onNotice(StoryPageCopy.noMore) } })
+        hud.progress = StoryHudProgress(done: page.stopsDone, total: page.stopsTotal)
+        hud.bag = page.bag; hud.onBag = page.onBag
+        hud.pet = page.petFace; hud.onPet = page.onPet
+        hud.isStacked = bar.stacks(width: width, label: label?.text(english: lang == .en), progress: hud.progress, buttons: 1 + (hud.bag == nil ? 0 : 1) + (hud.pet == nil ? 0 : 1))
+        return hud
     }
 
     // MARK: 滚动
