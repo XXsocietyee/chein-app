@@ -72,8 +72,8 @@ struct ClubDatesDay: View {
                     ClubDatesFrame()
                 } else {
                     ClubDatesNumber(digits: digits, photo: item.event.cover, colour: ClubDatesRules.inColour(item),
-                                    dimmed: ClubDatesRules.isGrey(item), height: 222, size: 318)
-                        .padding(.horizontal, -4)
+                                    dimmed: ClubDatesRules.isGrey(item), size: 300)
+                        .frame(maxWidth: .infinity)
                 }
                 info
             }
@@ -134,9 +134,9 @@ struct ClubDatesPastRow: View {
             layout {
                 let digits = ClubDatesRules.day(item)
                 ClubDatesNumber(digits: digits.isEmpty ? "--" : digits, photo: item.event.cover,
-                                colour: item.attended == true, dimmed: item.attended != true, height: 92, size: 128,
+                                colour: item.attended == true, dimmed: item.attended != true, size: 128,
                                 alignment: .leading)
-                    .frame(width: 104)
+                    .layoutPriority(1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.event.title.text(lang))
                         .font(.chein(.body, weight: .semibold))
@@ -167,14 +167,16 @@ struct ClubDatesPastRow: View {
 
 /// The digits with the photo inside. Black and white until `colour`; then the colour runs in from the left
 /// (Reduce Motion: it fades in). Without a photo the digits are plain grey.
+///
+/// The number takes the room its glyphs need: no fixed width or height and no clipping. It shrinks to the width it
+/// is offered (two digits never run past the screen edge) and its height follows the glyphs (`ClubDatesDigitsBox`).
 struct ClubDatesNumber: View {
     let digits: String
     let photo: String
     let colour: Bool
     var dimmed: Bool = false
-    let height: CGFloat
     let size: CGFloat
-    var alignment: Alignment = .center
+    var alignment: HorizontalAlignment = .center
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -183,35 +185,35 @@ struct ClubDatesNumber: View {
             if photo.isEmpty {
                 glyphs
                     .foregroundStyle(CheinPaper.ink3.opacity(0.55))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment == .leading ? .topLeading : .top)
             } else {
-                ZStack {
-                    L08Photo(path: photo)
-                        .grayscale(1)
-                        .contrast(1.05)
-                        .brightness(dimmed ? -0.3 : -0.12)
-                    L08Photo(path: photo)
-                        .mask(alignment: .leading) { wipe }
-                }
-                .mask {
-                    glyphs.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment == .leading ? .topLeading : .top)
-                }
+                glyphs
+                    .foregroundStyle(Color.clear)
+                    .overlay {
+                        ZStack {
+                            L08Photo(path: photo)
+                                .grayscale(1)
+                                .contrast(1.05)
+                                .brightness(dimmed ? -0.3 : -0.12)
+                            L08Photo(path: photo)
+                                .mask(alignment: .leading) { wipe }
+                        }
+                        .mask { glyphs }
+                    }
             }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .clipped()
         .accessibilityHidden(true)
     }
 
-    /// The digits as a picture: a fixed size on purpose (the photo is drawn inside them); never read by VoiceOver.
+    /// The digits as a picture: a fixed point size on purpose (the photo is drawn inside them, the text size of the
+    /// page does not change a picture); never read by VoiceOver. They scale down to fit the offered width.
     private var glyphs: some View {
-        Text(digits)
-            .font(.system(size: size, weight: .bold).width(.compressed)) // native-ok: the digits are a picture of fixed size, hidden from VoiceOver (brief club-calendar)
-            .monospacedDigit()
-            .lineLimit(1) // native-ok: two digits drawn as a picture
-            .fixedSize()
-            .offset(y: -size * 0.14)
+        ClubDatesDigitsBox(alignment: alignment) {
+            Text(digits)
+                .font(.system(size: size, weight: .bold).width(.compressed)) // native-ok: the digits are a picture, hidden from VoiceOver (brief club-calendar)
+                .monospacedDigit()
+                .lineLimit(1) // native-ok: two digits drawn as a picture
+                .minimumScaleFactor(0.2)
+        }
     }
 
     private var wipe: some View {
@@ -219,6 +221,33 @@ struct ClubDatesNumber: View {
             .scaleEffect(x: reduceMotion || colour ? 1 : 0.0001, y: 1, anchor: .leading)
             .opacity(reduceMotion ? (colour ? 1 : 0) : (colour ? 1 : 0.0001))
             .animation(reduceMotion ? .easeInOut(duration: 0.3) : .timingCurve(0.3, 0.7, 0.2, 1, duration: 0.9), value: colour)
+    }
+}
+
+/// Sizes the digits by their own text: the width the (possibly scaled-down) digits use, and their line height
+/// without the empty band above the cap height and below the baseline (about a fifth of the line each side for the
+/// system font). The ink of a digit sits inside that band, so nothing is cut at any size, and the box stays as tall
+/// as the number really is instead of a fixed height.
+struct ClubDatesDigitsBox: Layout {
+    var alignment: HorizontalAlignment = .center
+    /// Share of the line height that is empty: ascender above the cap height plus the descender.
+    var emptyShare: CGFloat = 0.36
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let text = subviews.first else { return .zero }
+        let used = text.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: used.width, height: used.height * (1 - emptyShare))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let text = subviews.first else { return }
+        let used = text.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        let leading = alignment == .leading
+        text.place(
+            at: CGPoint(x: leading ? bounds.minX : bounds.midX, y: bounds.midY),
+            anchor: leading ? .leading : .center,
+            proposal: ProposedViewSize(width: bounds.width, height: used.height)
+        )
     }
 }
 
@@ -324,6 +353,7 @@ struct ClubDatesAddSheet: View {
                     Text(digits)
                         .font(.chein(.title1, weight: .bold).width(.compressed))
                         .monospacedDigit()
+                        .fixedSize()
                         .frame(minWidth: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.event.title.text(lang))
@@ -350,6 +380,7 @@ struct ClubDatesAddSheet: View {
                 Text(digits.isEmpty ? "--" : digits)
                     .font(.chein(.title1, weight: .bold).width(.compressed))
                     .monospacedDigit()
+                    .fixedSize()
                     .frame(minWidth: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.event.title.text(lang))
