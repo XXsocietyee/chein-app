@@ -29,7 +29,9 @@ struct ComplaintPage: View {
     @State private var historyItem: ComplaintItem?
     @State private var didFinish = false
     @State private var pickTaps = 0
-    @State private var history: [ComplaintItem] = [
+    /// Live (or Release): only the rows the server sends (set in `init`); the prototype row is for previews and the review host.
+    @State private var history: [ComplaintItem] = []
+    private static let sampleHistory: [ComplaintItem] = [
         ComplaintItem(
             id: "h1",
             topic: CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"),
@@ -76,8 +78,8 @@ struct ComplaintPage: View {
         guard !Task.isCancelled else { return }
         let historyResult = await data.complaintHistory()
         guard !Task.isCancelled else { return }
-        if case .loaded(let rows) = historyResult { history = rows.map(Self.historyItem) }
-        else if case .empty = historyResult { history = [] }
+        // A failed history read shows no rows, never an earlier or sample row.
+        if case .loaded(let rows) = historyResult { history = rows.map(Self.historyItem) } else { history = [] }
         switch topicsResult {
         case .loaded(let value):
             liveTopics = value
@@ -133,6 +135,7 @@ struct ComplaintPage: View {
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
+        _history = State(initialValue: L16Live.data != nil || !CheinData.samplesAllowed ? [] : Self.sampleHistory)
     }
 
     private var ready: Bool { topic >= 0 && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
