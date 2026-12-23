@@ -1,4 +1,5 @@
 import SRCore
+import SRSamples
 import SRSkins
 import XCTest
 @testable import SRQuestions
@@ -89,5 +90,63 @@ final class QuestionSharedTests: XCTestCase {
     func testChoiceStyleFollowsTheme() {
         XCTAssertEqual(Look.allCases.map(\.choiceStyle), [.dot, .bamboo, .dot, .bamboo])
         for kind in QZKind.allCases { XCTAssertEqual(QZSamples.short(kind).body.kind, kind); XCTAssertEqual(QZSamples.longest(kind).body.kind, kind) }
+    }
+
+    // MARK: 逐项判（合同第 9 节）
+
+    private func judge(_ json: String) throws -> QZJudge { try JSONDecoder().decode(QZJudge.self, from: Data(json.utf8)) }
+
+    func testMatchOverTheContract() throws {
+        var s = open(.match), body = s.question.body
+        let a = s.submit(.pairs([.init(left: "l1", right: "r2")]), now: 0, id: "a"); XCTAssertEqual(a?.seq, 0)
+        XCTAssertEqual(a?.payload.check(for: body), .object(["pair": .array([.string("l1"), .string("r2")])]))
+        s.receive(try XCTUnwrap(judge(#"{"stop":1,"kind":"match","seq":1,"result":"step","bad":[],"done":{"pairs":[["l1","r2"]]}}"#).verdict(for: body)), for: "a", now: 0)
+        XCTAssertEqual(s.submit(.pairs([.init(left: "l2", right: "r3")]), now: 0, id: "b")?.seq, 1)
+        s.offline("b"); XCTAssertEqual(s.resend()?.seq, 1, "重交还是同一次，不多扣心")
+        s.receive(try XCTUnwrap(judge(#"{"stop":1,"kind":"match","seq":2,"result":"wrong","bad":["l2","r3"],"done":{"pairs":[["l1","r2"]]}}"#).verdict(for: body)), for: "b", now: 0)
+        XCTAssertEqual(s.question.confirmed, .pairs([.init(left: "l1", right: "r2")])); body = s.question.body
+        s.touched(); _ = s.submit(.pairs([.init(left: "l2", right: "r1")]), now: 0, id: "c")
+        s.receive(try XCTUnwrap(judge(#"{"stop":1,"kind":"match","seq":3,"result":"solved","bad":[],"done":{"pairs":[["l1","r2"],["l2","r1"]]}}"#).verdict(for: body)), for: "c", now: 0)
+        XCTAssertTrue(s.phase.isOver); XCTAssertFalse(s.canContinue, "整份还没交成，不能继续")
+        let final = try XCTUnwrap(s.final); XCTAssertNil(final.seq); XCTAssertEqual(final.payload, .pairs([.init(left: "l1", right: "r2"), .init(left: "l2", right: "r1")]))
+        s.finalAccepted("zzz"); XCTAssertFalse(s.canContinue); s.finalAccepted(final.id); XCTAssertTrue(s.canContinue)
+    }
+
+    func testSortingTakesTheServersWholeAnswerBecauseTheLastTwoBinsEndTogether() throws {
+        var s = open(.sorting); let body = s.question.body
+        let r = s.submit(.round(bin: "b1", rows: ["i1", "i2", "i3", "i4"], inside: ["i1", "i3"]), now: 0, id: "a")
+        XCTAssertEqual(r?.payload.check(for: body), .object(["cat": .string("b1"), "rows": .array(["i1", "i2", "i3", "i4"].map(JSONValue.string)), "in": .array([.string("i1"), .string("i3")])]))
+        s.receive(try XCTUnwrap(judge(#"{"stop":1,"kind":"sorting","seq":1,"result":"solved","bad":[],"done":{"placement":{"i1":"b1","i3":"b1","i2":"b2","i4":"b2"}}}"#).verdict(for: body)), for: "a", now: 0)
+        XCTAssertEqual(s.final?.payload, .placement(["i1": "b1", "i3": "b1", "i2": "b2", "i4": "b2"]))
+        var t = open(.sorting); XCTAssertNil(t.submit(.round(bin: "b1", rows: ["i1"], inside: ["i2"]), now: 0)); XCTAssertNotNil(t.submit(.round(bin: "b1", rows: ["i1", "i2"], inside: []), now: 0), "一条都没划过去也能交")
+    }
+
+    func testSpellSendsTheWholeWordAndGetsSlotNumbersBack() throws {
+        let slots = [QZSlot(index: 0, kind: .prefilled, char: "振"), QZSlot(index: 1, kind: .separator, char: "·"), QZSlot(index: 2, kind: .blank), QZSlot(index: 3, kind: .blank)]
+        let q = QZQuestion(id: "q", title: "", body: .spell(slots: slots, pool: ["将", "军", "奖"])); var s = QZSession(question: q); s.entered()
+        let r = s.submit(.slots([2: "奖", 3: "军"]), now: 0, id: "a"); XCTAssertEqual(r?.payload.check(for: q.body), .object(["text": .string("振奖军")]))
+        let v = try XCTUnwrap(judge(#"{"stop":1,"kind":"spell","seq":1,"result":"wrong","bad":[1],"done":{"text":""}}"#).verdict(for: q.body))
+        XCTAssertEqual(v.wrongIDs, ["2"]); XCTAssertNil(v.confirmed)
+        s.receive(v, for: "a", now: 0); s.touched(); _ = s.submit(.slots([2: "将", 3: "军"]), now: 0, id: "b")
+        s.receive(try XCTUnwrap(judge(#"{"stop":1,"kind":"spell","seq":2,"result":"solved","bad":[],"done":{"text":"振将军"}}"#).verdict(for: q.body)), for: "b", now: 0)
+        XCTAssertEqual(s.final?.payload, .slots([2: "将", 3: "军"]))
+    }
+
+    func testReopeningPicksUpWhereTheServerIs() throws {
+        var s = QZSession(question: QZSamples.short(.match))
+        s.restore(try judge(#"{"stop":1,"kind":"match","seq":4,"result":"wrong","bad":["l2","r3"],"done":{"pairs":[["l1","r2"]]}}"#)); s.entered()
+        XCTAssertEqual(s.question.confirmed, .pairs([.init(left: "l1", right: "r2")])); XCTAssertFalse(s.firstTry)
+        XCTAssertEqual(s.submit(.pairs([.init(left: "l2", right: "r1")]), now: 0)?.seq, 4)
+        var t = QZSession(question: QZSamples.short(.order))
+        t.restore(try judge(#"{"stop":1,"kind":"order","seq":1,"result":"solved","bad":[],"done":{"order":["s1","s2","s3","s4"]}}"#), id: "z")
+        XCTAssertEqual(t.final?.payload, .order(["s1", "s2", "s3", "s4"])); XCTAssertFalse(t.canContinue, "全对了但没交整份就被杀掉，重进要补交")
+        var u = QZSession(question: QZSamples.short(.order)); u.restore(try judge(#"{"stop":1,"kind":"match","seq":1,"result":"step","bad":[],"done":{"pairs":[]}}"#)); XCTAssertEqual(u.seq, 0, "别的题的记录不认")
+    }
+
+    func testOneShotKindsUseTheExistingEndpoint() {
+        for kind in [QZKind.choice, .image, .story] {
+            var s = open(kind); let r = s.submit(QZSamples.answer(s.question.body), now: 0, id: "a"); XCTAssertNil(r?.seq); XCTAssertNil(r?.payload.check(for: s.question.body))
+            s.receive(.init(.right), for: "a", now: 0); XCTAssertNil(s.final); XCTAssertTrue(s.canContinue)
+        }
     }
 }

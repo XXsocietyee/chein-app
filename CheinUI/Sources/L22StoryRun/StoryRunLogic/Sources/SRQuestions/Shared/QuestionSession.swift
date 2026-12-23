@@ -21,6 +21,8 @@ public struct QZSession: Equatable, Sendable {
     /// 一次提交。重交用同一个 id，服务器据此认得是同一次。
     public struct Request: Equatable, Sendable {
         public let id: String, questionID: String, payload: QZPayload
+        /// 逐项判的第几次，重交不变；nil 就走现有接口。
+        public var seq: Int?
     }
 
     public private(set) var question: QZQuestion
@@ -30,10 +32,23 @@ public struct QZSession: Equatable, Sendable {
     public private(set) var misses = 0
     public private(set) var missedBefore: Bool
     public private(set) var readyAt: Double = 0
+    /// 服务器判到第几次。重进时从 `run.judge` 接上。
+    public private(set) var seq = 0
+    /// 逐项全对以后，还要照现有接口把整份交上去，这一站才算完。没交成就一直留着，「继续」不能亮。
+    public private(set) var final: Request?
+    public var canContinue: Bool { phase.isOver && final == nil }
 
     public init(question: QZQuestion, missedBefore: Bool = false, passed: QZVerdict? = nil) {
         self.question = question; self.missedBefore = missedBefore
         phase = passed.map { $0.outcome == .ended ? .ended($0) : .right($0) } ?? .entering
+    }
+
+    /// 重进、换手机：照服务器已经判到的样子接着做。全对了但整份还没交的，`final` 会带着要补交的那份。
+    public mutating func restore(_ judge: QZJudge, id: String = UUID().uuidString) {
+        guard phase == .entering, let v = judge.verdict(for: question.body) else { return }
+        seq = judge.seq; question.confirmed = v.confirmed
+        if v.outcome == .wrong { missedBefore = true }
+        if v.outcome == .right { finish(v, id: id) }
     }
 
     public var firstTry: Bool { misses == 0 && !missedBefore }
@@ -46,7 +61,7 @@ public struct QZSession: Equatable, Sendable {
     /// 返回 nil 就是现在不能交：等回执、没送到、已经过了、冷却没完、题型不符。
     public mutating func submit(_ payload: QZPayload, now: Double, id: String = UUID().uuidString) -> Request? {
         guard phase.canTouch, now >= readyAt, Self.fits(payload, question.body), !overlaps(payload) else { return nil }
-        let request = Request(id: id, questionID: question.id, payload: payload)
+        let request = Request(id: id, questionID: question.id, payload: payload, seq: question.body.kind.isStepwise ? seq : nil)
         pending = request; phase = .sending
         return request
     }
@@ -72,9 +87,13 @@ public struct QZSession: Equatable, Sendable {
         guard let request = pending, request.id == id, phase == .sending || phase == .unsent else { return false }
         let sent = request.payload
         pending = nil
+        if let n = verdict.seq { seq = n }
+        if let all = verdict.confirmed { question.confirmed = all }
         switch verdict.outcome {
-        case .right: confirm(sent); phase = .right(verdict)
-        case .step: confirm(sent); phase = .playing
+        case .right:
+            if verdict.confirmed == nil { confirm(sent) }
+            if request.seq == nil { phase = .right(verdict) } else { finish(verdict, id: id + "-all") }
+        case .step: if verdict.confirmed == nil { confirm(sent) }; phase = .playing
         case .ended: phase = .ended(verdict)
         case .wrong:
             misses += 1; readyAt = now + max(0, verdict.cooldown); phase = .wrong(verdict)
@@ -84,11 +103,20 @@ public struct QZSession: Equatable, Sendable {
         return true
     }
 
+    /// 整份交成了（或者服务器说这一站早就过了）。
+    public mutating func finalAccepted(_ id: String) { if final?.id == id { final = nil } }
+
+    private mutating func finish(_ verdict: QZVerdict, id: String) {
+        phase = .right(verdict)
+        final = question.confirmed.map { Request(id: id, questionID: question.id, payload: $0) }
+    }
+
     /// 已经认下的不能再交一遍。
     private func overlaps(_ payload: QZPayload) -> Bool {
         switch (payload, question.confirmed) {
         case let (.pairs(new), .pairs(old)?): new.contains { p in old.contains { $0.left == p.left || $0.right == p.right } }
         case let (.placement(new), .placement(old)?): new.keys.contains { old[$0] != nil }
+        case let (.round(_, rows, _), .placement(old)?): rows.contains { old[$0] != nil }
         default: false
         }
     }
@@ -97,7 +125,11 @@ public struct QZSession: Equatable, Sendable {
         switch (payload, question.confirmed) {
         case let (.pairs(new), .pairs(old)?): question.confirmed = .pairs(old + new)
         case let (.placement(new), .placement(old)?): question.confirmed = .placement(old.merging(new) { _, n in n })
-        case (.pairs, _), (.placement, _): question.confirmed = payload
+        case let (.round(bin, _, inside), old):
+            var map = Dictionary(uniqueKeysWithValues: inside.map { ($0, bin) })
+            if case let .placement(done)? = old { map.merge(done) { n, _ in n } }
+            question.confirmed = .placement(map)
+        case (.pairs, _), (.placement, _), (.order, _), (.slots, _): question.confirmed = payload
         default: break
         }
     }
@@ -111,6 +143,10 @@ public struct QZSession: Equatable, Sendable {
             return !map.isEmpty && map.allSatisfy { open.contains($0.key) && !$0.value.isEmpty }
         case let (.order(ids), .order(items, _)):
             return ids.count == items.count && Set(ids) == Set(items.map(\.id))
+        case let (.round(bin, rows, inside), .sorting(bins, items)):
+            let all = Set(items.map(\.id)), r = Set(rows)
+            return bins.contains { $0.id == bin } && !rows.isEmpty && r.count == rows.count && r.isSubset(of: all)
+                && Set(inside).count == inside.count && Set(inside).isSubset(of: r)
         case let (.pairs(list), .match(left, right)):
             let l = Set(left.map(\.id)), r = Set(right.map(\.id))
             return !list.isEmpty && Set(list.map(\.left)).count == list.count && Set(list.map(\.right)).count == list.count

@@ -75,8 +75,10 @@ public enum QZPayload: Equatable, Sendable {
     case order([String])
     /// 连线：match `{pairs:[[左id,右id]]}`。逐对交，一次只放刚推上去的那一对。
     case pairs([QZPair])
-    /// 分类：classify `{placement:{条目id:类id}}`。一轮交一次，放这一轮划开的那些。
+    /// 分类：classify `{placement:{条目id:类id}}`，整份。
     case placement([String: String])
+    /// 分类的一轮：这一轮的类、画面从上到下还剩的每一条、划到这一类的。按类的顺序一轮一轮来，最后两类一次分完。
+    case round(bin: String, rows: [String], inside: [String])
     /// 剧情选择：branch `{index,optionId}`
     case branch(index: Int, optionID: String)
 
@@ -87,6 +89,7 @@ public enum QZPayload: Equatable, Sendable {
         case let .order(ids): ["order": ids]
         case let .pairs(list): ["pairs": list.map { [$0.left, $0.right] }]
         case let .placement(map): ["placement": map]
+        case let .round(bin, rows, inside): ["cat": bin, "rows": rows, "in": inside]
         case let .branch(index, id): ["index": index, "optionId": id]
         }
     }
@@ -117,8 +120,11 @@ public struct QZVerdict: Equatable, Sendable {
     public var wrongIDs: [String]?
     /// 多少秒以后才能再交。
     public var cooldown: Double
-    public init(_ outcome: Outcome, reply: String = "", wrongIDs: [String]? = nil, cooldown: Double = 0) {
-        self.outcome = outcome; self.reply = reply; self.wrongIDs = wrongIDs; self.cooldown = cooldown
+    /// 逐项判：服务器判到第几次、已经认下的全部。有它就以它为准，手机不自己拼。
+    public var seq: Int?
+    public var confirmed: QZPayload?
+    public init(_ outcome: Outcome, reply: String = "", wrongIDs: [String]? = nil, cooldown: Double = 0, seq: Int? = nil, confirmed: QZPayload? = nil) {
+        self.outcome = outcome; self.reply = reply; self.wrongIDs = wrongIDs; self.cooldown = cooldown; self.seq = seq; self.confirmed = confirmed
     }
 }
 
