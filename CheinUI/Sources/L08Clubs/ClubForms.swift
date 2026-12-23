@@ -1184,7 +1184,10 @@ struct ClubApplyPage: View {
             CheinCopy(zh: "先认识一下你", en: "Let's get to know you"),
             CheinCopy(zh: "你带过多少场？", en: "How many sessions have you led?"),
             CheinCopy(zh: "你能自己做哪些？", en: "What can you do on your own?"),
-            CheinCopy(zh: "有资质就传一份", en: "Upload one if you have credentials")
+            // Live: step 4 has no upload grid, so its title does not ask for an upload.
+            data == nil
+                ? CheinCopy(zh: "有资质就传一份", en: "Upload one if you have credentials")
+                : CheinCopy(zh: "资质情况", en: "Credentials")
         ]
     }
 
@@ -1418,7 +1421,10 @@ struct ClubApplyPage: View {
                 if data == nil || !leaderName.isEmpty {
                     kv(CheinCopy(zh: "主理人", en: "Host"), CheinCopy(zh: leaderName.isEmpty ? "阿柚" : leaderName, en: leaderName.isEmpty ? "A-You" : leaderName))
                 }
-                kv(CheinCopy(zh: "可建俱乐部", en: "Can create clubs"), CheinCopy(zh: "最多 \(allowance ?? 2) 个", en: "Up to \(allowance ?? 2)"))
+                // Live: only the server's own allowance, never the sample's 2.
+                if data == nil || allowance != nil {
+                    kv(CheinCopy(zh: "可建俱乐部", en: "Can create clubs"), CheinCopy(zh: "最多 \(allowance ?? 2) 个", en: "Up to \(allowance ?? 2)"))
+                }
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1691,7 +1697,8 @@ struct ClubApplyPage: View {
         nameError = nil
         phoneError = nil
         expError = nil
-        if leaderName.trimmingCharacters(in: .whitespaces) == "商家" {
+        // Prototype rule (a sample name); a live merchant account is told by the host status read.
+        if data == nil && leaderName.trimmingCharacters(in: .whitespaces) == "商家" {
             say(CheinCopy(zh: "商家账号不能申请主理人", en: "A merchant account can't apply to lead a club"))
             return
         }
@@ -2020,6 +2027,15 @@ struct ClubCreatePage: View {
                         onSecondary: { session.leaveForm() }
                     )
                 )
+            } else if shown == "closed" {
+                blocked(
+                    L08FmStateBox(
+                        symbol: "lock",
+                        title: CheinCopy(zh: "暂不能创建俱乐部", en: "Clubs can't be created right now"),
+                        primary: CheinCopy(zh: "返回上一页", en: "Back to previous page"),
+                        onPrimary: { session.leaveForm() }
+                    )
+                )
             } else if shown == "limit" {
                 blocked(
                     L08FmStateBox(
@@ -2027,7 +2043,8 @@ struct ClubCreatePage: View {
                         title: CheinCopy(zh: "已达创建上限", en: "Creation limit reached"),
                         detail: CheinCopy(zh: "每位主理人最多创建 2 个俱乐部", en: "Each club manager can create up to 2 clubs"),
                         primary: CheinCopy(zh: "管理我的俱乐部", en: "Manage my clubs"),
-                        onPrimary: { session.leaveForm(to: CheinLink.to("club-detail"), state: "owner") },
+                        // Live: no club id here, so the list of the owner's clubs (club-detail without an id is 已失效).
+                        onPrimary: { session.leaveForm(to: CheinLink.to(data == nil ? "club-detail" : "club-mine"), state: data == nil ? "owner" : "normal") },
                         secondary: CheinCopy(zh: "返回上一页", en: "Back to previous page"),
                         onSecondary: { session.leaveForm() }
                     )
@@ -2224,14 +2241,20 @@ struct ClubCreatePage: View {
             symbol: "checkmark",
             tint: CheinColor.success,
             title: review
-                ? CheinCopy(zh: "已重新提交，等待审核", en: "Resubmitted, awaiting review")
+                ? (data == nil
+                    ? CheinCopy(zh: "已重新提交，等待审核", en: "Resubmitted, awaiting review")
+                    : CheinCopy(zh: "已提交，等待审核", en: "Submitted, awaiting review"))
                 : CheinCopy(zh: "俱乐部已创建", en: "Club created"),
             detail: CheinCopy(zh: "\(name) · \(city)", en: "\(name) · \(city)"),
             primary: CheinCopy(zh: "进入俱乐部管理", en: "Open club management"),
             onPrimary: {
                 if data != nil {
                     session.toast = nil
-                    session.open(CheinLink.to("club-detail"), state: "owner", clubID: createdClubID)
+                    if let createdClubID {
+                        session.open(CheinLink.to("club-detail"), state: "owner", clubID: createdClubID)
+                    } else {
+                        session.open(CheinLink.to("club-mine"))
+                    }
                 } else {
                     session.leaveForm(to: CheinLink.to("club-detail"), state: "owner")
                 }
@@ -2612,8 +2635,8 @@ struct ClubCreatePage: View {
             case .signedOut:
                 live = "signed-out"
             case .closed:
-                if !first { failTicks += 1 }
-                live = "error"
+                // Creation is closed for this build: no 重新检查 that can never pass, only the way back.
+                live = "closed"
             }
         case .loading:
             break
