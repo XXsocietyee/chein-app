@@ -1201,6 +1201,9 @@ struct L02NotifySettings: View {
     @State private var busy = false
 
     private var live: String { phase.isEmpty ? state : phase }
+    /// Live data registered. Only the iOS permission (and its Settings link) is real: the reminder switches and
+    /// 勿扰时段 have no saved preference in the app yet, so they are not shown.
+    private var isLive: Bool { L02SocialLive.data != nil }
     private var denied: Bool { live == "denied" }
     private var quietValue: CheinCopy { session.quietLabel ?? L02Copy.off }
 
@@ -1230,9 +1233,11 @@ struct L02NotifySettings: View {
                         }
                     }
                     #endif
-                    ForEach(Array(L02NotifyGroups.rows.enumerated()), id: \.offset) { _, group in
-                        L02SNGroupTitle(title: group.0.text(lang))
-                        groupCard(group.1)
+                    if !isLive {
+                        ForEach(Array(L02NotifyGroups.rows.enumerated()), id: \.offset) { _, group in
+                            L02SNGroupTitle(title: group.0.text(lang))
+                            groupCard(group.1)
+                        }
                     }
                     // zzz-a1-1219f.js drops the `.group-foot` line under the last group.
                     }
@@ -1327,12 +1332,14 @@ struct L02NotifySettings: View {
                 onLocked: lockedReason
             )
             .padding(.vertical, 3)
-            L02SNValueCell(
-                title: CheinCopy(zh: "勿扰时段", en: "Do Not Disturb hours").text(lang),
-                symbol: "clock",
-                value: quietValue.text(lang),
-                action: { quietSheet = true }
-            )
+            if !isLive {
+                L02SNValueCell(
+                    title: CheinCopy(zh: "勿扰时段", en: "Do Not Disturb hours").text(lang),
+                    symbol: "clock",
+                    value: quietValue.text(lang),
+                    action: { quietSheet = true }
+                )
+            }
         }
     }
 
