@@ -452,9 +452,10 @@ private struct SRPetBubbleFold: Layout {
 struct SRPetBubble: View {
     let text: String
     var tail = 0.0, underlined = false
+    @ScaledMetric(relativeTo: .callout) private var letter = 16.0
     var body: some View {
         SRPetBubbleFold {
-            Text(text)
+            Text(SRPetWords.fold(text, room: 234 / letter))
                 .font(.callout.weight(.medium)).underline(underlined)
                 .foregroundStyle(Color(white: 0.07))
                 .multilineTextAlignment(.leading).lineSpacing(5)
