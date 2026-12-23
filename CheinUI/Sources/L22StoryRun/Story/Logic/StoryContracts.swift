@@ -7,6 +7,20 @@ import Foundation
 public enum StoryLook: String, CaseIterable, Sendable { case stardust, paper, survival, cyber }
 public enum StoryPal: String, CaseIterable, Sendable { case `default`, red, yellow, blue, white }
 
+/// 这一局带的宠物。开局时由服务器定下，中途不变；名字一律用 `name`，不写死。
+public enum StoryPet: String, Codable, CaseIterable, Sendable {
+    case peng, douya, gudu, mashu, mian
+    public var name: String {
+        switch self {
+        case .peng: "阿蓬"
+        case .douya: "豆芽"
+        case .gudu: "咕嘟"
+        case .mashu: "麻薯"
+        case .mian: "绵绵"
+        }
+    }
+}
+
 /// 生命、体力、幸运。上限 5 / 10 / 5。
 public struct StoryVitals: Equatable, Sendable {
     public static let maxHP = 5, maxStamina = 10, maxLuck = 5
@@ -25,8 +39,9 @@ public struct StoryRunSnapshot: Equatable, Sendable {
     public var vitals: StoryVitals?
     public var start: StoryRoll?, mid: StoryRoll?, end: StoryRoll?
     public var finished: Bool
-    public init(vitals: StoryVitals?, start: StoryRoll? = nil, mid: StoryRoll? = nil, end: StoryRoll? = nil, finished: Bool = false) {
-        self.vitals = vitals; self.start = start; self.mid = mid; self.end = end; self.finished = finished
+    public var pet: StoryPet
+    public init(vitals: StoryVitals?, start: StoryRoll? = nil, mid: StoryRoll? = nil, end: StoryRoll? = nil, finished: Bool = false, pet: StoryPet = .peng) {
+        self.vitals = vitals; self.start = start; self.mid = mid; self.end = end; self.finished = finished; self.pet = pet
     }
 }
 
