@@ -42,7 +42,9 @@ public struct QZKeepsake: View {
         case .sorting: QZSortingView.keepsakeTop(question: question, context: context)
         case .choice where context.look.choiceStyle == .bamboo:
             answer.flatMap { QZChoiceBambooView.keepsakeTop(question: question, answer: $0, context: context) }
-        default: nil
+        case .choice: QZChoiceDotView.keepsakeTop(question: question, context: context)
+        case .story: QZStoryView.keepsakeTop(question: question, context: context)
+        case .image: nil
         }
     }
 
