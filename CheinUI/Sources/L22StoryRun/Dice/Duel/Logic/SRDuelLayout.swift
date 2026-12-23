@@ -94,6 +94,9 @@ enum SRDuelLayout {
         return (p.x, p.y, p.scale * grown, p.degrees)
     }
 
+    /// 停下来的骰子离中间三分之一还差多远；在里面就是零。
+    static func astray(x: Double, width: Double) -> Double { x - clamp(x, width / 3, width * 2 / 3) }
+
     /// 示范时把手自己往旁边挪一下又回来；头尾都是零。
     static let hintLength = 1.15
     static func hintSlide(_ t: Double) -> Double {

@@ -343,6 +343,7 @@ import SwiftUI
 
     private func prompt() {
         clock.calm()
+        pan = 0
         die.inviting = true
         tauntAt = clock.now + 2
         heatGoal = max(heatGoal, 0.1)
@@ -426,6 +427,7 @@ import SwiftUI
 
     private func addBonuses(_ receipt: DGReceipt) {
         landedAt = clock.now
+        centre()
         if receipt.critical { buzz(.crit) }   // 二十这一下，停稳就知道
         leaning = 0
         speak(nil)
@@ -514,7 +516,9 @@ import SwiftUI
     }
 
     private func judge(_ receipt: DGReceipt) {
-        push = 0; pan = 0
+        push = 0
+        // 镜头还在把骰子带回中间：等它停，光才从对的地方出来。
+        guard abs(camera.pan - pan) < 0.02 else { return later(0.03) { $0.judge(receipt) } }
         stretch = 0; leaning = 0
         unwatch()
         speak(nil)
@@ -664,14 +668,20 @@ import SwiftUI
         lightGround()
         flights.tick(now)
         demonstrate(dt, now)
-        clock.lively = phase == .rolling || phase == .summing || phase == .judging || phase == .spent || isHeld || flights.isBusy || hint != nil || camera.push != push
+        clock.lively = phase == .rolling || phase == .summing || phase == .judging || phase == .spent || isHeld || flights.isBusy || hint != nil || camera.push != push || camera.pan != pan
+    }
+
+    /// 骰子停得太靠边：镜头横着跟过去，让它落在中间三分之一里。
+    private func centre() {
+        guard let spot = dieSpot else { return }
+        pan = camera.pan + SRDuelLayout.astray(x: die.onScreen.x, width: camera.width) / camera.scale(at: spot.distance)
     }
 
     private func moveCamera(_ dt: Double) {
         guard camera.push != push || camera.pan != pan else { return }
         var next = camera
         next.push += (push - next.push) * (clock.reduced ? 1 : 1 - exp(-dt * (push < 0 ? 5 : 3.2)))
-        next.pan += (pan - next.pan) * (clock.reduced ? 1 : 1 - exp(-dt * 5))
+        next.pan += (pan - next.pan) * (clock.reduced ? 1 : 1 - exp(-dt * (phase == .summing || phase == .judging ? 9 : 5)))
         if abs(next.push - push) < 0.002 { next.push = push }
         if abs(next.pan - pan) < 0.002 { next.pan = pan }
         show(next)
