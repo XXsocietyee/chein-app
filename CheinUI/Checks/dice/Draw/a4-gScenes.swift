@@ -9,8 +9,14 @@ struct SRPetScene { var name: String, seconds: Double, view: @MainActor () -> An
     /// 阿蓬的排在前面，另外四只跟在后面。
     static var all: [SRPetScene] { DGPet.allCases.flatMap(scenes) }
 
+    /// 任务书点名先画的在最前面。
+    static let hands = ["pet-rub-right", "pet-rub-left", "pet-release-100", "pet-tap-head", "pet-tap-belly-1", "pet-tap-belly-4", "pet-tap-foot", "pet-lift",
+                        "pet-toss-1", "pet-toss-2", "pet-toss-3", "pet-toss-4", "pet-toss-5", "pet-toss-6", "pet-toss-7", "pet-toss-8",
+                        "pet-press", "pet-rub-up", "pet-tuft", "pet-rub-hold", "pet-release-33", "pet-release-200", "pet-release-still", "pet-tap-belly-2", "pet-tap-belly-3",
+                        "pet-swing-right", "pet-swing-left", "pet-land", "pet-crash", "pet-sleep", "pet-wake", "pet-wander", "pet-say"]
+
     static func scenes(_ pet: DGPet) -> [SRPetScene] {
-        [touch("pet-stand", pet, .stardust), touch("pet-stand", pet, .paper), touch("pet-stand", pet, .survival), touch("pet-stand", pet, .cyber)]
+        DGLook.allCases.map { touch("pet-stand", pet, $0) } + hands.map { touch($0, pet) } + [touch("pet-light", pet, .stardust), touch("pet-light", pet, .paper)]
     }
 
     /// 手势已经在摆上去以前走完了，画面是停住的；等一秒只为地上的纹理铺好。

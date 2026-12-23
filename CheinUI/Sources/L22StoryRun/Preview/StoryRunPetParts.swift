@@ -37,8 +37,8 @@ enum StoryRunPetHand {
         case "pet-tap-foot": press(0.05, 0.08, 3) + after(12)
         case "pet-light": press(0.05, 0.08, 3) + after(42)
         case "pet-lift": Array(lift.prefix(38))
-        case "pet-swing-right": Array(lift.prefix(47))
-        case "pet-swing-left": Array(lift.prefix(65))
+        case "pet-swing-right": Array(lift.prefix(56))   // 手停住以后脚才甩到头
+        case "pet-swing-left": Array(lift.prefix(76))
         case "pet-land": lift + after(40)
         case "pet-toss-1": toss + after(4)
         case "pet-toss-2": toss + after(15)

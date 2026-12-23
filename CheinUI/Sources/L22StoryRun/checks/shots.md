@@ -146,13 +146,13 @@
 | pet-release-still | 停稳 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 晃完了，稳稳站着（等 5 秒） |
 | pet-tap-head | 点头 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 头往下一缩，说一句（等 3 秒） |
 | pet-tap-belly-1 | 点肚子第 1 下 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 肚子往旁边一让，说第一句（等 3 秒） |
-| pet-tap-belly-2 | 点肚子第 2 下 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 话换了一句（等 3 秒） |
-| pet-tap-belly-3 | 点肚子第 3 下 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 跳起来躲（等 4 秒） |
-| pet-tap-belly-4 | 点肚子第 4 下 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 不理你了（等 5 秒） |
+| pet-tap-belly-2 | 点肚子第 2 下 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 又一让；离上一句不到 0.7 秒，不抢话，气泡还是第一句（等 3 秒） |
+| pet-tap-belly-3 | 点肚子第 3 下 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 跳起来躲，话换成「还来！」（等 4 秒） |
+| pet-tap-belly-4 | 点肚子第 4 下 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 还在半空又被戳，再往上蹦一截；离上一句不到 0.7 秒，气泡还是第三下那句（等 5 秒） |
 | pet-tap-foot | 点脚 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 痒得跳起来，影子留在地上、变小（等 3 秒） |
 | pet-lift | 拎起来 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 被捏着头顶，身子垂在下面，两脚离地（等 3 秒） |
-| pet-swing-right | 往右甩 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 手往右走，身子落在左后面（等 3 秒） |
-| pet-swing-left | 往左甩 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 手往左走，身子落在右后面（等 4 秒） |
+| pet-swing-right | 往右甩 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 往右走完停住，头顶被捏着，脚甩在左边（等 3 秒） |
+| pet-swing-left | 往左甩 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 往左走完停住，脚甩到右边最高处（等 4 秒） |
 | pet-land | 松手落地 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 轻轻落下，墩一下，扬一圈灰（等 5 秒） |
 | pet-toss-1 | 扔出去 66 毫秒 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 八张连着看：往远处飞、变小、落地扬灰、说一句、自己跑回来（等 3 秒） |
 | pet-toss-2 | 扔出去 0.25 秒 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 八张连着看：往远处飞、变小、落地扬灰、说一句、自己跑回来（等 3 秒） |
@@ -165,7 +165,7 @@
 | pet-crash | 摔重了 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 从高处直直掉下来，摔疼了，垂着头（等 5 秒） |
 | pet-sleep | 打瞌睡 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 四十秒没人碰，自己睡着；App 是真等满四十秒（等 45 秒） |
 | pet-wake | 碰醒 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 手一按上来就睁眼，那一块往下陷（等 45 秒） |
-| pet-wander | 溜达 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 侧过身往远处走，脚不打滑（等 3 秒） |
+| pet-wander | 溜达 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 背过身往远处走，越走越小；起步由画廊叫，不是等它随机起步（等 3 秒） |
 | pet-say | 说话 | 走故事 | `SRPetTouchView` | 纸本 | 默认 | 五只宠物 | 嘴在动，五只各说各的，气泡尾巴指着头（等 3 秒） |
 | pet-light | 轻：点脚以后 0.7 秒 | 走故事 | `SRPetTouchView` | 星尘、纸本 | 默认 | 五只宠物 | 同一刻：纸本已经站回地上，星尘还在半空，跳得慢落得慢（等 4 秒） |
 

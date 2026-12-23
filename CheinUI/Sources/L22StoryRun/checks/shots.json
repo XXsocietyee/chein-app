@@ -2008,7 +2008,7 @@
    "type": ["standard"],
    "reducedMotion": [false],
    "wait": 3,
-   "see": "话换了一句"
+   "see": "又一让；离上一句不到 0.7 秒，不抢话，气泡还是第一句"
   },
   {
    "id": "pet-tap-belly-3",
@@ -2025,7 +2025,7 @@
    "type": ["standard"],
    "reducedMotion": [false],
    "wait": 4,
-   "see": "跳起来躲"
+   "see": "跳起来躲，话换成「还来！」"
   },
   {
    "id": "pet-tap-belly-4",
@@ -2042,7 +2042,7 @@
    "type": ["standard"],
    "reducedMotion": [false],
    "wait": 5,
-   "see": "不理你了"
+   "see": "还在半空又被戳，再往上蹦一截；离上一句不到 0.7 秒，气泡还是第三下那句"
   },
   {
    "id": "pet-tap-foot",
@@ -2093,7 +2093,7 @@
    "type": ["standard"],
    "reducedMotion": [false],
    "wait": 3,
-   "see": "手往右走，身子落在左后面"
+   "see": "往右走完停住，头顶被捏着，脚甩在左边"
   },
   {
    "id": "pet-swing-left",
@@ -2110,7 +2110,7 @@
    "type": ["standard"],
    "reducedMotion": [false],
    "wait": 4,
-   "see": "手往左走，身子落在右后面"
+   "see": "往左走完停住，脚甩到右边最高处"
   },
   {
    "id": "pet-land",
@@ -2331,7 +2331,7 @@
    "type": ["standard"],
    "reducedMotion": [false],
    "wait": 3,
-   "see": "侧过身往远处走，脚不打滑"
+   "see": "背过身往远处走，越走越小；起步由画廊叫，不是等它随机起步"
   },
   {
    "id": "pet-say",
