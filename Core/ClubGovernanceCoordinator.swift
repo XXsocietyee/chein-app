@@ -79,6 +79,8 @@ public enum ClubGovernanceSettlement: Equatable {
         .hostApply,
         // ClubGovernanceServiceImpl.ban: one transaction; a second ban while one is active is refused with 409.
         .ban,
+        // ClubGovernanceServiceImpl.unban: one transaction; unbanCas compares the version.
+        .unban,
     ]
     /// Writes whose server can answer 409 after it already acted: `sendNotification` creates the campaign before
     /// `dispatch` and its read-back can still answer 409. Such a 409 keeps the lock, so nobody is notified twice.
@@ -252,6 +254,15 @@ public enum ClubGovernanceSettlement: Equatable {
                   let snapshot = try? await access.read(.bans, scope: command.scope, options: [:]),
                   let rows = snapshot.value.array else { return .unknown }
             outcome = rows.contains { $0["targetMemberId"].int == target && $0["status"].string == "ACTIVE" } ? .applied : .current(changed: false)
+        case .unban:
+            // The ban list: that ban no longer active with the sent version is applied. Still the same: a late first
+            // request and a new one compare the same version, so only one can apply.
+            guard let banID = command.fields["banId"]?.int, let version = command.fields["version"]?.int,
+                  let snapshot = try? await access.read(.bans, scope: command.scope, options: [:]),
+                  let rows = snapshot.value.array else { return .unknown }
+            let row = rows.first { $0["id"].int == banID }
+            let unchanged = row?["status"].string == "ACTIVE" && row?["version"].int == version
+            outcome = unchanged ? .current(changed: false) : .applied
         default:
             return .unknown
         }

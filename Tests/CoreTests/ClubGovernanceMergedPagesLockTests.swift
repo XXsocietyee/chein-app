@@ -182,6 +182,28 @@ import XCTest
         XCTAssertFalse(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
     }
 
+    // MARK: unban
+
+    func testUnbanTwoSendsOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.unban) }
+    func testUnbanRefusalCorrectedAndSent() async throws {
+        try await assertRefusalCorrectedAndSent(.unban, .conflict(message: "封禁状态已变化，请刷新"))
+    }
+    func testUnbanUnclearIsReleasedByTheBanList() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.unban)
+        let identity = try XCTUnwrap(access.identity)
+        // Still active with the sent version.
+        let same = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(same, .current(changed: false))
+        XCTAssertFalse(restarted.isLocked(command, identity: identity))
+    }
+    func testUnbanUnclearFoundUnbannedIsApplied() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.unban)
+        access.inner.overrideValue[.bans] = json(#"[{"id":161,"clubId":81,"targetMemberId":704,"targetNickname":"Fixture member","version":3,"sourceType":"CLUB","status":"UNBANNED","banReason":"Fixture reason","expiresAt":"2026-10-08 09:00:00"}]"#)
+        let settlement = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .applied)
+        XCTAssertFalse(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+
     // MARK: saveCustomer
 
     func testCustomerTwoSavesOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.saveCustomer) }
