@@ -75,8 +75,13 @@ public struct L02LiveSavedPost: Sendable {
     public let likes: Int
     public let comments: Int
     public let imageURL: String?
+    /// The author's own picture (nil: the server sent none; the card draws the name's first letter).
+    public let authorAvatar: String?
+    /// A legacy creativesquare post; `post-detail` then reads it with `params["generation"] = "legacy"`.
+    public let legacy: Bool
 
-    public init(id: String, author: String, when: String, text: String, likes: Int, comments: Int, imageURL: String?) {
+    public init(id: String, author: String, when: String, text: String, likes: Int, comments: Int, imageURL: String?,
+                authorAvatar: String? = nil, legacy: Bool = false) {
         self.id = id
         self.author = author
         self.when = when
@@ -84,6 +89,8 @@ public struct L02LiveSavedPost: Sendable {
         self.likes = likes
         self.comments = comments
         self.imageURL = imageURL
+        self.authorAvatar = authorAvatar
+        self.legacy = legacy
     }
 }
 
@@ -105,10 +112,15 @@ public struct L02LiveSavedTopic: Sendable {
 public struct L02LiveSaved: Sendable {
     public let posts: [L02LiveSavedPost]
     public let topics: [L02LiveSavedTopic]
+    /// The read stopped at its page size: more saved posts / themes may exist, so the page never says 已加载全部.
+    public let postsHaveMore: Bool
+    public let topicsHaveMore: Bool
 
-    public init(posts: [L02LiveSavedPost], topics: [L02LiveSavedTopic]) {
+    public init(posts: [L02LiveSavedPost], topics: [L02LiveSavedTopic], postsHaveMore: Bool = false, topicsHaveMore: Bool = false) {
         self.posts = posts
         self.topics = topics
+        self.postsHaveMore = postsHaveMore
+        self.topicsHaveMore = topicsHaveMore
     }
 }
 

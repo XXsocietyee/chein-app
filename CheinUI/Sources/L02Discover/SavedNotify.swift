@@ -25,11 +25,21 @@ struct L02MyLikes: View {
     /// Live 我的收藏 (nil = prototype sample data).
     @State private var livePosts: [L02PostCard]?
     @State private var liveTopics: [L02Fav]?
+    /// Live saved post id → the author's picture / whether it is a legacy creativesquare post.
+    @State private var liveFaces: [String: String] = [:]
+    @State private var liveLegacy: Set<String> = []
+    /// The live read stopped at its page size (more may exist): no 已加载全部 line for that tab.
+    @State private var postsHaveMore = false
+    @State private var topicsHaveMore = false
 
     private var live: String { phase.isEmpty ? state : phase }
     private var showNote: Bool { live == "normal" || live == "refreshing" || live == "partial" }
+    /// Live data registered: every control writes through it or is not there, and no sample shows.
+    private var isLive: Bool { L02SocialLive.data != nil }
     private var tabs: [String] {
-        [L02Copy.posts.text(lang), L02Copy.themes.text(lang), CheinCopy(zh: "据点", en: "Stronghold").text(lang)]
+        // Live: saved strongholds have no read in the app, so the 据点 segment is not offered (it could only be empty).
+        if isLive { return [L02Copy.posts.text(lang), L02Copy.themes.text(lang)] }
+        return [L02Copy.posts.text(lang), L02Copy.themes.text(lang), CheinCopy(zh: "据点", en: "Stronghold").text(lang)]
     }
 
     var body: some View {
@@ -198,12 +208,14 @@ struct L02MyLikes: View {
                     }
                 }
             }
-            Text(loadedLine.text(lang))
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinPaper.ink3)
-                .frame(maxWidth: .infinity)
-                .padding(.top, CheinRadius.xs)
-                .padding(.bottom, CheinSpace.cardGap)
+            if showsLoadedLine {
+                Text(loadedLine.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CheinRadius.xs)
+                    .padding(.bottom, CheinSpace.cardGap)
+            }
         }
     }
 
@@ -213,16 +225,21 @@ struct L02MyLikes: View {
         let on = liked.contains(post.id)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                CheinPicture(L02Pic.avatar)
-                    .frame(width: 34, height: 34)
-                    .clipShape(Circle())
+                if isLive {
+                    // A real author: their own picture, else the first letter of the name (never the sample face).
+                    L02SNFace(name: post.who.text(lang), url: liveFaces[post.id], size: 34)
+                } else {
+                    CheinPicture(L02Pic.avatar)
+                        .frame(width: 34, height: 34)
+                        .clipShape(Circle())
+                }
                 Text(post.who.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
                     .l02Wrap()
                     .frame(maxWidth: .infinity, alignment: .leading)
                 // `.home-search-fav .glass-btn`: 36 pt disc in the card head (hit area stays 44 pt).
-                L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more, size: 36) { postMenu = post.id }
+                L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more, size: 36) { postMenu = Self.favKey("post", post.id) }
             }
             Text(post.text.text(lang))
                 .font(.chein(.subhead))
@@ -231,24 +248,38 @@ struct L02MyLikes: View {
                 .l02Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 10)
-            L02LivePicture(url: post.imageURL, fallback: L02Pic.post(post.id))
-                .frame(maxWidth: .infinity, minHeight: picHeight, maxHeight: picHeight)
-                .background(CheinPaper.well)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                // VoiceOver: the card's text is the way into the post (the card itself is a container).
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(Text(CheinCopy(zh: "打开帖文", en: "Opens the post").text(lang)))
+                .accessibilityAction { openPost(post) }
+            // A text-only live post has no picture box (the sample cards always carry their picture).
+            if !isLive || post.imageURL != nil {
+                L02LivePicture(url: post.imageURL, fallback: L02Pic.post(post.id))
+                    .frame(maxWidth: .infinity, minHeight: picHeight, maxHeight: picHeight)
+                    .background(CheinPaper.well)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
             HStack(spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
-                Button {
-                    likeTaps += 1
-                    withAnimation(CheinMotion.pop) {
-                        if on { _ = liked.remove(post.id) } else { _ = liked.insert(post.id) }
+                if isLive {
+                    // Live: liking from here has no write in the app, so the count shows without a button.
+                    lineLabel("heart", "\(post.likes)", CheinPaper.ink2)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(CheinCopy(zh: "\(post.likes) 个赞", en: "\(post.likes) likes").text(lang)))
+                } else {
+                    Button {
+                        likeTaps += 1
+                        withAnimation(CheinMotion.pop) {
+                            if on { _ = liked.remove(post.id) } else { _ = liked.insert(post.id) }
+                        }
+                    } label: {
+                        lineLabel(on ? "heart.fill" : "heart", "\(post.likes + (on ? 1 : 0))", on ? CheinPaper.hot : CheinPaper.ink2)
+                            .scaleEffect(on ? 1.06 : 1)
                     }
-                } label: {
-                    lineLabel(on ? "heart.fill" : "heart", "\(post.likes + (on ? 1 : 0))", on ? CheinPaper.hot : CheinPaper.ink2)
-                        .scaleEffect(on ? 1.06 : 1)
+                    .buttonStyle(L02PressStyle(scale: 0.9))
+                    .accessibilityLabel(Text(CheinCopy(zh: "点赞", en: "Like").text(lang)))
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
-                .buttonStyle(L02PressStyle(scale: 0.9))
-                .accessibilityLabel(Text(CheinCopy(zh: "点赞", en: "Like").text(lang)))
-                .accessibilityAddTraits(on ? .isSelected : [])
-                Button { session.open(CheinLink.to("square"), item: post.id) } label: {
+                Button { openPost(post) } label: {
                     lineLabel("bubble.right", "\(post.comments)", CheinPaper.ink2)
                 }
                 .buttonStyle(L02PressStyle(scale: 0.9))
@@ -265,10 +296,10 @@ struct L02MyLikes: View {
         .padding(.top, 14)
         .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contentShape(CheinRadius.continuous(CheinRadius.m))
-        .onTapGesture { session.open(CheinLink.to("square"), item: post.id) }
+        .onTapGesture { openPost(post) }
         .contextMenu {
             Button { share = true } label: { Label(L02Copy.share.text(lang), systemImage: "square.and.arrow.up") }
-            Button(role: .destructive) { unsave(post.id) } label: { Label(L02SNCopy.unsave.text(lang), systemImage: "heart.slash") }
+            Button(role: .destructive) { unsave(Self.favKey("post", post.id)) } label: { Label(L02SNCopy.unsave.text(lang), systemImage: "heart.slash") }
         }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .contain)
@@ -315,7 +346,7 @@ struct L02MyLikes: View {
             .allowsHitTesting(false)
             HStack(spacing: CheinRadius.xs) {
                 L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction) { share = true }
-                L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinPaper.hot, haptic: .light, size: L02SNMetric.favAction) { unsave(item.id) }
+                L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinPaper.hot, haptic: .light, size: L02SNMetric.favAction) { unsave(Self.favKey(item.kind, item.id)) }
             }
             .padding(CheinRadius.s)
             .frame(maxWidth: .infinity, alignment: .bottomTrailing)
@@ -325,7 +356,7 @@ struct L02MyLikes: View {
         .contextMenu {
             Button { openFav(item) } label: { Label(L02Copy.view.text(lang), systemImage: "arrow.up.right") }
             Button { share = true } label: { Label(L02Copy.share.text(lang), systemImage: "square.and.arrow.up") }
-            Button(role: .destructive) { unsave(item.id) } label: { Label(L02SNCopy.unsave.text(lang), systemImage: "heart.slash") }
+            Button(role: .destructive) { unsave(Self.favKey(item.kind, item.id)) } label: { Label(L02SNCopy.unsave.text(lang), systemImage: "heart.slash") }
         }
         .padding(.horizontal, CheinSpace.side)
     }
@@ -336,11 +367,21 @@ struct L02MyLikes: View {
     /// `.home-search-post .pic`: 150 pt.
     private var picHeight: CGFloat { 150 }
 
-    private var visiblePosts: [L02PostCard] { (livePosts ?? L02Favs.posts).filter { !session.hiddenFavs.contains($0.id) } }
+    /// `hiddenFavs` key: kind and id, so post 12 and theme 12 are never the same row.
+    static func favKey(_ kind: String, _ id: String) -> String { "\(kind):\(id)" }
+
+    private var visiblePosts: [L02PostCard] {
+        (livePosts ?? L02Favs.posts).filter { !session.hiddenFavs.contains(Self.favKey("post", $0.id)) }
+    }
     private var visibleFavs: [L02Fav] {
-        // Live: saved strongholds have no reader in the app yet, so the tab is empty instead of showing samples.
-        let nodes: [L02Fav] = livePosts == nil ? L02Favs.nodes : []
-        return (tab == 1 ? (liveTopics ?? L02Favs.topics) : nodes).filter { !session.hiddenFavs.contains($0.id) }
+        // Live: saved strongholds have no reader in the app yet (and the tab is not offered), so never samples.
+        let nodes: [L02Fav] = isLive ? [] : L02Favs.nodes
+        return (tab == 1 ? (liveTopics ?? L02Favs.topics) : nodes).filter { !session.hiddenFavs.contains(Self.favKey($0.kind, $0.id)) }
+    }
+    /// 已加载全部… only when it is true: in live, only when the read came back short of its page size.
+    private var showsLoadedLine: Bool {
+        guard isLive else { return true }
+        return tab == 0 ? !postsHaveMore : !topicsHaveMore
     }
     private var currentIDs: [String] { tab == 0 ? visiblePosts.map(\.id) : visibleFavs.map(\.id) }
 
@@ -373,35 +414,51 @@ struct L02MyLikes: View {
     /// settings.js / me push `my-likes` with `params: { tab }` (0 帖文 · 1 主题 · 2 据点).
     private func openTab() {
         guard let raw = session.stack.last(where: { $0.id == "my-likes" })?.params["tab"], let index = Int(raw) else { return }
-        tab = min(max(index, 0), 2)
+        tab = min(max(index, 0), tabs.count - 1)
+    }
+
+    /// Live: the approved post page (L06 `post-detail`, which reads and writes the real post) by its server id;
+    /// a legacy creativesquare post says so. Samples keep the prototype `square` page.
+    private func openPost(_ post: L02PostCard) {
+        guard isLive else {
+            session.open(CheinLink.to("square"), item: post.id)
+            return
+        }
+        var params: [String: String] = ["id": post.id]
+        if liveLegacy.contains(post.id) { params["generation"] = "legacy" }
+        session.open(CheinLink.to("post-detail"), params: params)
     }
 
     private func openFav(_ item: L02Fav) {
         session.open(CheinLink.to(item.kind == "node" ? "poi-detail" : "topic-detail"), item: item.id)
     }
 
-    private func unsave(_ id: String) {
+    /// `key` is `favKey(kind, id)`: kind "post", "topic" or "node".
+    private func unsave(_ key: String) {
         likeTaps += 1
-        withAnimation(CheinMotion.push) { _ = session.hiddenFavs.insert(id) }
+        withAnimation(CheinMotion.push) { _ = session.hiddenFavs.insert(key) }
         session.beginUndo(L02SNCopy.unsaved) { [session] in
-            withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(id) }
+            withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(key) }
         }
         guard let data = L02SocialLive.data else { return }
-        let kind: String = (livePosts ?? []).contains(where: { $0.id == id }) ? "post" : "topic"
+        let parts = key.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2, parts[0] == "post" || parts[0] == "topic" else { return }
+        let kind: String = parts[0]
+        let id: String = parts[1]
         // The write goes out once the undo window has passed and the item is still removed.
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: L02Timing.toast)
-            guard session.hiddenFavs.contains(id) else { return }
+            guard session.hiddenFavs.contains(key) else { return }
             let result: L02LiveWrite = await data.unsave(kind: kind, id: id)
             switch result {
             case .done:
-                livePosts = livePosts?.filter { $0.id != id }
-                liveTopics = liveTopics?.filter { $0.id != id }
-                _ = session.hiddenFavs.remove(id)
+                if kind == "post" { livePosts = livePosts?.filter { $0.id != id } }
+                else { liveTopics = liveTopics?.filter { $0.id != id } }
+                _ = session.hiddenFavs.remove(key)
             case .unknown:
                 session.say(CheinCopy(zh: "取消收藏待确认，请稍后刷新", en: "Unsave not confirmed. Refresh later."), lang)
             case .signInRequired, .failed:
-                withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(id) }
+                withAnimation(CheinMotion.push) { _ = session.hiddenFavs.remove(key) }
                 session.say(CheinCopy(zh: "取消收藏失败", en: "Couldn't unsave"), lang)
             }
         }
@@ -427,6 +484,11 @@ struct L02MyLikes: View {
                 L02Fav(id: item.id, name: CheinCopy(zh: item.name, en: item.name), type: CheinCopy(zh: item.detail, en: item.detail),
                        page: "topic-detail", kind: "topic", imageURL: item.imageURL)
             }
+            liveFaces = Dictionary(value.posts.compactMap { item in item.authorAvatar.map { (item.id, $0) } },
+                                   uniquingKeysWith: { first, _ in first })
+            liveLegacy = Set(value.posts.filter(\.legacy).map(\.id))
+            postsHaveMore = value.postsHaveMore
+            topicsHaveMore = value.topicsHaveMore
             withAnimation(CheinMotion.push) { phase = "normal" }
         case .empty:
             livePosts = []

@@ -134,14 +134,16 @@ import L02Discover
             let postRows: [L02LiveSavedPost] = posts.rows.map { row in
                 L02LiveSavedPost(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
                                  text: row.contents ?? "", likes: row.likeCount ?? 0, comments: row.commentCount ?? 0,
-                                 imageURL: row.images.first)
+                                 imageURL: row.images.first, authorAvatar: Self.picture(row.avatar),
+                                 legacy: row.generation == .legacySquare)
             }
             let topicRows: [L02LiveSavedTopic] = topics.rows.map { row in
                 let detail: String = row.favoriteCategoryText ?? row.addressName ?? ""
                 return L02LiveSavedTopic(id: String(row.id), name: row.name, detail: detail, imageURL: row.imageURL)
             }
             if postRows.isEmpty && topicRows.isEmpty { return .empty }
-            return .loaded(L02LiveSaved(posts: postRows, topics: topicRows))
+            // One page of 20 each: the page says 已加载全部 only when the server says nothing more is there.
+            return .loaded(L02LiveSaved(posts: postRows, topics: topicRows, postsHaveMore: posts.hasMore, topicsHaveMore: topics.hasMore))
         } catch {
             return .failed(message: "")
         }
@@ -380,6 +382,12 @@ import L02Discover
         case .poi: return "poi-detail"
         case .roamSession: return nil
         }
+    }
+
+    /// A server picture address, or nil when it is blank.
+    private static func picture(_ raw: String?) -> String? {
+        let value = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
     }
 
     private static func name(_ raw: String?) -> String {

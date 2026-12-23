@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinAssets
 
 // Shared building blocks for my-likes / notifications / notify-settings (SavedNotify.swift).
 // Revolut-style action sheet + dialog, glass nav bar with scroll edge, state box with busy retry,
@@ -859,5 +860,45 @@ struct L02SNSeparator: View {
             .frame(height: 0.5)
             .padding(.leading, inset)
             .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Face
+
+/// A real person's picture: their own server picture, else the first letter of the name on a raised disc
+/// (as im-list `U3ImListFace` draws a conversation without a picture). Never the sample avatar.
+struct L02SNFace: View {
+    let name: String
+    let url: String?
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let link = L02LivePicture.link(url) {
+                CheinRemotePicture(url: link) { _ in letter }
+            } else {
+                letter
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+    }
+
+    private var letter: some View {
+        ZStack {
+            Circle().fill(CheinPaper.raised)
+            Text(Self.initial(name))
+                .font(.chein(.subhead, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .minimumScaleFactor(0.6)
+        }
+    }
+
+    /// The first character of the trimmed name, upper-cased; empty for a blank name.
+    static func initial(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first else { return "" }
+        return String(first).uppercased()
     }
 }
