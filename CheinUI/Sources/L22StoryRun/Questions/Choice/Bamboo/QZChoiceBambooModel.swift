@@ -1,0 +1,220 @@
+import Observation
+import SRCore
+import SRQuestions
+import SRSkins
+import SwiftUI
+
+/// 旁白念的一句。
+struct QZChoiceBambooVoiceItem: Identifiable, Equatable {
+    let id: String, index: Int, label: String, value: String, canChoose: Bool, isSelected: Bool, top: Double, height: Double
+}
+
+/// 把手势、一帧一帧的时间和外壳的状态接到 `QZChoiceBambooStack` 上。对错只从 `phase` 来，这里不判。
+@MainActor @Observable
+final class QZChoiceBambooModel {
+    /// 换了这些才要重新摆。没收的次数、配色、宠物不算。
+    struct Key: Equatable {
+        let look: Look, reduced: Bool, width: Double, top: Double, bottom: Double
+        init(_ c: QZContext) { look = c.look; reduced = c.reduced; width = c.width; top = c.top; bottom = c.bottom }
+    }
+    /// 摆好的一叠：这几样总是一起换。
+    struct Bench {
+        var stack: QZChoiceBambooStack, frame: QZChoiceBambooFrame
+        let layout: QZChoiceBambooLayout, art: QZChoiceBambooArt, reduced: Bool
+    }
+
+    private(set) var bench: Bench?
+    private(set) var voices: [QZChoiceBambooVoiceItem] = []
+    private(set) var isUnsent = false
+    /// 停着没动：画慢一点，省电。
+    private(set) var isQuiet = false
+    private(set) var isStill = false
+
+    @ObservationIgnored var send: (QZEvent) -> Void = { _ in }
+    @ObservationIgnored private let items: [QZItem]
+    @ObservationIgnored private var phase: QZSession.Phase
+    @ObservationIgnored private var refusals: Int
+    @ObservationIgnored private var made: Key?
+    @ObservationIgnored private var waiting: QZContext?
+    @ObservationIgnored private var last: Date?
+    @ObservationIgnored private var fingers: [Int: Double] = [:]
+    @ObservationIgnored private var isDragging = false
+    @ObservationIgnored private var hasTouched = false
+    @ObservationIgnored private var askedAt: Double?
+    @ObservationIgnored private var toldSettled = false
+
+    init(items: [QZItem], phase: QZSession.Phase, context: QZContext) {
+        self.items = items; self.phase = phase; refusals = context.refusals
+    }
+
+    // MARK: 摆
+
+    private var isBusy: Bool {
+        guard let stack = bench?.stack else { return false }
+        return !fingers.isEmpty || !stack.canTouch
+    }
+
+    /// 题面量好高度、换了屏幕宽、换了主题：重新摆一叠，已经坏了的还坏着。手里正推着、等着结果的时候先不换。
+    func prepare(_ context: QZContext) async {
+        let key = Key(context)
+        guard key != made else { waiting = nil; return }
+        if isBusy { waiting = context; return }
+        waiting = nil
+        let layout = QZChoiceBambooFace.layout(items.map(\.text), context), map = QZChoiceBambooMap(layout: layout, context: context)
+        guard let art = await QZChoiceBambooArt.load(map, context.look), !Task.isCancelled else { return }
+        if isBusy { waiting = context; return }
+        var stack = QZChoiceBambooStack(layout: layout, look: context.look, reduced: context.reduced)
+        var isFresh = true
+        if let old = bench?.stack {
+            isFresh = old.time < 0.4 && !hasTouched
+            let broken = old.slats.indices.filter { old.slats[$0].isBroken }.map { (index: $0, reply: old.slats[$0].reply) }
+            if !isFresh { stack.restore(broken: broken) }
+        }
+        var frame = QZChoiceBambooFrame(stack: stack)
+        if !isFresh { frame.touched() }
+        bench = Bench(stack: stack, frame: frame, layout: layout, art: art, reduced: context.reduced)
+        made = key; last = nil; askedAt = nil
+        refresh()
+        // 打开时已经做完了：没有收尾可演
+        if phase.isOver, !toldSettled { toldSettled = true; send(.settled) }
+    }
+
+    // MARK: 外壳
+
+    func update(_ next: QZSession.Phase) {
+        let was = phase
+        phase = next
+        switch next {
+        case let .right(verdict), let .wrong(verdict):
+            isUnsent = false; askedAt = nil
+            bench?.stack.setUnsent(false)
+            bench?.stack.receive(verdict)
+        case .unsent: setUnsent(true)
+        case .sending: setUnsent(false)
+        case .playing:
+            // 服务器明确没收：放开，不算坏
+            if was == .sending || was == .unsent { letGo() }
+        case .entering, .ended: break
+        }
+        refresh()
+    }
+
+    /// 交上来没收（冷却没完之类）。
+    func refused(_ count: Int) {
+        guard count != refusals else { return }
+        refusals = count
+        letGo()
+        refresh()
+    }
+
+    private func setUnsent(_ on: Bool) { isUnsent = on; bench?.stack.setUnsent(on) }
+    private func letGo() { setUnsent(false); askedAt = nil; bench?.stack.release() }
+
+    // MARK: 手
+
+    private var canTouch: Bool { phase.canTouch && (bench?.stack.canTouch ?? false) }
+
+    /// 答错以后玩家又动手了。
+    private func announceTouch() {
+        hasTouched = true
+        if case .wrong = phase { send(.touched) }
+    }
+
+    func down(_ id: Int, x: Double, y: Double) {
+        guard canTouch, fingers.count < 2, fingers[id] == nil else { return }
+        announceTouch()
+        fingers[id] = y
+        isQuiet = false
+        bench?.frame.touched()
+        bench?.frame.ripple(x: x, y: y, strength: 0.5)
+        bench?.stack.down(id, y: y)
+    }
+
+    func move(_ id: Int, y: Double) {
+        guard let start = fingers[id] else { return }
+        bench?.stack.move(id, y: y)
+        if abs(y - start) >= 5, !isDragging { isDragging = true; send(.dragging(true)) }
+        drain()
+    }
+
+    /// `cancelled`：系统把手势收走了，不算选。
+    func up(_ id: Int, cancelled: Bool) {
+        guard fingers.removeValue(forKey: id) != nil else { return }
+        bench?.stack.up(id, cancelled: cancelled)
+        if fingers.isEmpty, isDragging { isDragging = false; send(.dragging(false)) }
+        drain()
+        refresh()
+    }
+    func letAllGo() { for id in Array(fingers.keys) { up(id, cancelled: true) } }
+
+    /// 旁白里直接选这一句，走和手一样的路。
+    func choose(_ index: Int) {
+        guard canTouch else { return }
+        announceTouch()
+        isQuiet = false
+        bench?.frame.touched()
+        bench?.stack.choose(index)
+        drain()
+        refresh()
+    }
+
+    // MARK: 每一帧
+
+    func tick(_ now: Date) {
+        guard var next = bench else { return }
+        let dt = last.map { min(0.12, max(0.001, now.timeIntervalSince($0))) } ?? 1.0 / 60
+        last = now
+        let isMoving = next.stack.step(dt)
+        next.frame.follow(next.stack, dt: dt, isUnsent: isUnsent)
+        bench = next
+        drain()
+        // 交上去了外壳却没接：别一直等下去
+        if let askedAt, phase.canTouch, next.stack.time - askedAt > 0.6 { letGo() }
+        // 城市的灯一直在微微地闪
+        let quiet = !isMoving && fingers.isEmpty && next.frame.drops.isEmpty && next.frame.shown >= 1 && (next.stack.look != .cyber || next.reduced)
+        if quiet != isQuiet { isQuiet = quiet }
+        let still = bench?.stack.stage == .done
+        if still != isStill { isStill = still }
+        refresh()
+        if let context = waiting, !isBusy { waiting = nil; Task { await self.prepare(context) } }
+    }
+
+    /// 把这一叠攒下的事报出去。
+    private func drain() {
+        guard let cues = bench?.stack.takeCues(), !cues.isEmpty, let stack = bench?.stack, let layout = bench?.layout, let map = bench?.art.map else { return }
+        let middle = map.width / 2
+        for cue in cues {
+            switch cue {
+            case .notch:
+                send(.feel(stack.look == .survival ? .snap : .tick))
+                bench?.frame.ripple(x: middle, y: stack.jaws.upper, strength: 0.8)
+            case .landed:
+                send(.feel(.drop))
+                bench?.frame.ripple(x: middle, y: stack.jaws.upper, strength: 1)
+                bench?.frame.ripple(x: middle, y: stack.jaws.lower, strength: 1)
+            case let .submit(index):
+                guard items.indices.contains(index) else { continue }
+                askedAt = stack.time
+                send(.submit(.pick(index: index, optionID: items[index].id)))
+            case .crushed:
+                send(.feel(.wrong))
+                if let index = stack.chosen { bench?.frame.ripple(x: middle, y: layout.slats[index].top + layout.slats[index].extent / 2, strength: 1) }
+            case .won: send(.feel(.right))
+            case .settled:
+                if !toldSettled { toldSettled = true; send(.settled) }
+            }
+        }
+    }
+
+    /// 旁白那几样只在变了的时候写，不然每一帧都要重来。
+    private func refresh() {
+        guard let bench else { return }
+        let stack = bench.stack
+        let next = items.indices.map { i -> QZChoiceBambooVoiceItem in
+            let slat = bench.layout.slats[i]
+            return QZChoiceBambooVoiceItem(id: items[i].id, index: i, label: items[i].text, value: QZChoiceBambooVoice.state(i, stack, isUnsent: isUnsent),
+                                           canChoose: stack.canTouch && !stack.slats[i].isBroken, isSelected: stack.chosen == i, top: slat.top, height: slat.extent)
+        }
+        if next != voices { voices = next }
+    }
+}
