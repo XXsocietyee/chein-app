@@ -34,6 +34,7 @@ public struct StoryRunView: View {
     @State private var isWorking = false
     /// 掷完了，倒下去的那一页正在立起来。
     @State private var isStanding = false
+    @State private var isWithPet = false
     @State private var screen = CGSize(width: 402, height: 874)
     @State private var sideTries: [String: Int] = [:]
     /// 没有掷骰的局，打开着的那道题。
@@ -103,7 +104,7 @@ public struct StoryRunView: View {
             StoryFrontView(title: page.title, subtitle: page.subtitle, kicker: page.kicker, cover: nil, facts: page.facts, canResume: run?.unfinished ?? snapshot.hasBegun(chapters),
                            firstStop: page.firstStop, pet: pet, greeting: page.greeting, onStart: begin, onResume: begin)
                 .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
-        case .opening: duel(.start).overlay(alignment: .topLeading) { StoryHostBack(skin: skin, title: page.title, act: actions.leave) }.background { backdrop(BackdropPlace(chapter: 0, credited: false)) }
+        case .opening: duel(.start).modifier(StoryHostBackSwipe(isOn: !isDragging, act: { host.back(run) })).overlay(alignment: .topLeading) { StoryHostBack(skin: skin, title: page.title) { host.back(run) } }.background { backdrop(BackdropPlace(chapter: 0, credited: false)) }
         case .gate:
             if let first = chapters.first {
                 StoryChapterGate(chapter: first, stopCount: first.stops.count, images: page.chapterImages,
@@ -140,8 +141,8 @@ public struct StoryRunView: View {
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen))
-            if case .roll(let spot) = host.cover { duel(spot).id(spot) }
-            if let buddy { StoryHostPetFace(stage: buddy.stage) }
+            if case .roll(let spot) = host.cover { duel(spot).id(spot).overlay(alignment: .topLeading) { StoryHostBack(skin: skin) { isStanding = false; host.back(run) } } }
+            if let buddy { StoryHostPetFace(stage: buddy.stage, isOpen: $isWithPet) }
         }
     }
 
@@ -152,12 +153,10 @@ public struct StoryRunView: View {
         if let buddy { buddy.follow(run, meters: meters) } else { buddy = StoryHostPet(run, store: store, pet: pet, look: look, palette: palette, feel: feel.haptics, meters: meters) }
     }
 
-    /// 题可以收起来接着读；恢复球没补满不能收，返回照样是离开。
+    /// 玩到一半按返回，先回到故事里刚才那一行；在故事里再按才是离开。左边缘往右滑走的是同一个出口。
     private var onBack: (() -> Void)? {
-        switch host.cover {
-        case .stop, .side: { host.closed(run) }
-        default: nil
-        }
+        if isWithPet { return { buddy?.stage.send(.close) } }
+        return host.cover == nil ? nil : { isStanding = false; host.back(run) }
     }
 
     private func duel(_ spot: RollSpot) -> some View {
@@ -332,7 +331,7 @@ public struct StoryRunView: View {
             guard !given.contains(id), let ask = source.question(id), QZQuestionScreen.canStart(ask.question, look: look) else { source.openOther(id); return }
             guard run == nil, let desk = makeDesk(id, ask) else {
                 opened = Opened(stop: id, ask: ask, glyphs: readingGlyphs())
-                host.openStop(id); return
+                host.openStop(id, run); return
             }
             // 没有掷骰的局不带判题的进度，打开前问一次
             isWorking = true
@@ -342,11 +341,11 @@ public struct StoryRunView: View {
                 guard !at.needsOldScreen else { given.insert(id); source.openOther(id); return }
                 desks[id] = desk
                 opened = Opened(stop: id, ask: StoryRunQuestion(at.question, missedBefore: at.missedBefore, passed: at.passed, answer: at.answer, node: ask.node), glyphs: readingGlyphs(), judge: at.judge)
-                host.openStop(id)
+                host.openStop(id, run)
             }
             return
         }
-        host.openStop(id)
+        host.openStop(id, run)
     }
 
     /// 新题面没起来：收掉它，换现有的画面。没送到的那份还在本机。

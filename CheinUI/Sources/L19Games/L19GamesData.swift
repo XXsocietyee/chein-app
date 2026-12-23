@@ -370,6 +370,16 @@ public enum L19QuestionReply: Sendable, Equatable {
     case unavailable
 }
 
+/// 主机只引 `L19Games` 就能写这几个方法，不用再引 `SRStory`。
+public typealias L19StoryToolsRead = StoryToolsRead
+public typealias L19StoryToolsAct = StoryToolsAct
+public typealias L19StoryToolsStop = StoryToolsStop
+public typealias L19StoryToolsClue = StoryToolsClue
+public typealias L19StoryToolsPast = StoryToolsPast
+public typealias L19StoryToolsPerson = StoryToolsPerson
+public typealias L19StoryThemeBag = StoryThemeBag
+public typealias L19StoryThing = StoryThing
+
 /// 工具卡上按了一下以后，主机的回话。
 public enum L19StoryToolsReply: Sendable, Equatable {
     /// 办好了。带着新的一份就直接换上，没带就重读。

@@ -53,10 +53,12 @@ struct StoryHostPetCorner: View {
 /// 宠物那一面，盖满整个屏幕。
 struct StoryHostPetFace: View {
     @ObservedObject var stage: SRPetModeStage
+    @Binding var isOpen: Bool
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         ZStack { if let scene = stage.scene { SRPetModeScreen(stage: stage, scene: scene).id(ObjectIdentifier(scene)).transition(.opacity) } }
             .animation(reduced ? nil : .easeInOut(duration: 0.4), value: stage.scene == nil)
+            .onChange(of: stage.scene == nil, initial: true) { _, none in isOpen = !none }
     }
 }
 #endif

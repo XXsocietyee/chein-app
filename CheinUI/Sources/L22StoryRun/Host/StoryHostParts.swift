@@ -25,6 +25,14 @@ struct StoryHostLoading: View {
     }
 }
 
+/// 不在故事页里的那几屏：从左边缘往右滑和点返回钮是同一个出口，系统自己的侧滑让开。
+struct StoryHostBackSwipe: ViewModifier {
+    let isOn: Bool, act: () -> Void
+    func body(content: Content) -> some View {
+        content.cheinSystemSwipeBack(false).background(StoryEdgeSwipe(enabled: isOn, onSwipe: act).frame(width: 0, height: 0).accessibilityHidden(true))
+    }
+}
+
 struct StoryHostBack: View {
     let skin: Skin
     /// 开局那一屏返回钮旁边有主题名，和网页一样。
@@ -32,14 +40,15 @@ struct StoryHostBack: View {
     let act: () -> Void
     var body: some View {
         HStack(spacing: 6) { button; if !title.isEmpty { Text(verbatim: title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color(skin.ink)).lineLimit(1) } }
-            .padding(.leading, 12)
     }
     private var button: some View {
         Button(action: act) {
-            Image(systemName: "chevron.backward").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color(skin.ink))
-                .frame(width: 44, height: 44).modifier(StoryBarGlass(shape: Circle(), touch: true)).contentShape(Circle())
+            StoryBackMark(face: StoryBackFace(look: skin.look, palette: skin.palette), ink: Color(skin.ink))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .padding(.leading, StoryBackFace.left - 1)
+        .padding(.top, StoryBackFace.top - 1)
         .accessibilityLabel("返回")
         .accessibilityIdentifier("nav.back")
     }

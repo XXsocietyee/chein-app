@@ -11,6 +11,10 @@ public struct StoryHost: Equatable, Sendable {
     public private(set) var stage = Stage.loading
     public private(set) var chapter = 0
     public private(set) var cover: Cover?
+    /// 玩到一半按了返回：盖着的那层不自己再出来，等玩家点那一站、那颗骰子。
+    private var isResting = false
+    /// 开局那几行已经读过了，开局掷完直接接着读，不再出第一章的标题。
+    private var hasRead = false
 
     public init() {}
 
@@ -34,8 +38,16 @@ public struct StoryHost: Equatable, Sendable {
     public mutating func opened(_ run: RunState?) {
         guard stage == .opening else { return }
         let ready = run?.phase == .play || run?.phase == .ask
-        stage = ready ? .gate : .front
+        stage = ready ? hasRead ? .story : .gate : .front
         if ready { chapter = 0 }
+    }
+
+    /// 玩到一半按返回：回到故事里刚才那一行。掷出去、结果已经定了的照算。开局也一样，那颗骰子摆在第一站前面。
+    public mutating func back(_ run: RunState?) {
+        if stage == .opening { stage = .story; chapter = 0; hasRead = true; return }
+        guard stage == .story, cover != nil else { return }
+        isResting = true
+        closed(run)
     }
 
     public mutating func gateOpened() { if stage == .gate { stage = .story } }
@@ -45,11 +57,13 @@ public struct StoryHost: Equatable, Sendable {
     public mutating func next(_ run: RunState?, chapters: [StoryChapter], finished: Bool) -> Bool {
         guard stage == .story, cover == nil else { return false }
         if chapter + 1 < chapters.count { chapter += 1; return true }
+        isResting = false
         guard let run else { if finished { stage = .ending }; return finished }
         if run.end?.final == true { stage = .ending; return true }
         ask(run); heal(run)
         if cover != nil { return true }
         switch run.rollable {
+        case .start: stage = .opening; return true
         case .end: cover = .roll(.end); return true
         case .mid: return findRoll(chapters)
         default: return false
@@ -66,11 +80,20 @@ public struct StoryHost: Equatable, Sendable {
 
     public mutating func openRoll(_ run: RunState?) {
         guard stage == .story, cover == nil else { return }
-        if run?.rollable == .mid { cover = .roll(.mid) } else { ask(run) }
+        isResting = false
+        if run?.phase == .start || run?.phase == .points { stage = .opening } else if run?.rollable == .mid { cover = .roll(.mid) } else { ask(run) }
     }
 
-    public mutating func openStop(_ id: Int) { if stage == .story, cover == nil { cover = .stop(id) } }
-    public mutating func openSide(_ run: RunState?) { if stage == .story, cover == nil, run?.side?.done == false, run?.side?.question != nil { cover = .side } }
+    /// 归零了先补满，再开题。
+    public mutating func openStop(_ id: Int, _ run: RunState? = nil) {
+        guard stage == .story, cover == nil else { return }
+        isResting = false; heal(run)
+        if cover == nil { cover = .stop(id) }
+    }
+    public mutating func openSide(_ run: RunState?) {
+        if stage == .story, cover == nil { isResting = false; heal(run) }
+        if stage == .story, cover == nil, run?.side?.done == false, run?.side?.question != nil { cover = .side }
+    }
 
     /// 盖着的那一层收起来以后：结尾掷完就进结局；归零了，恢复球接着出来。
     public mutating func closed(_ run: RunState?) {
@@ -97,7 +120,8 @@ public struct StoryHost: Equatable, Sendable {
 
     /// 有的站作者说了路上不出球，等到下一站再出。
     private mutating func heal(_ run: RunState?) {
-        guard cover == nil, let run, run.phase == .play, !run.zero.isEmpty, !run.place.noBall.contains(run.road.now) else { return }
+        if run?.zero.isEmpty == true { isResting = false }
+        guard cover == nil, !isResting, let run, run.phase == .play, !run.zero.isEmpty, !run.place.noBall.contains(run.road.now) else { return }
         cover = .heal
     }
 
