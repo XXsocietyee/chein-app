@@ -433,6 +433,8 @@ final class L08ClubAdminLive: L08ClubAdminData {
             return .signedOut
         case .rejected(let message):
             return message == L08LiveFail.forbidden ? .noPermission : .failed
+        case .unknown:
+            return .unconfirmed
         default:
             return .failed
         }

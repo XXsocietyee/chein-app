@@ -550,6 +550,8 @@ struct ClubGroupCodePage: View {
     @State private var liveTicket: L08GroupCodeTicket?
     @State private var liveStarted = false
     @State private var issuing = false
+    /// The last issue had no clear answer: the card says 未确认 and offers no retry.
+    @State private var codeUnconfirmed = false
     /// Live, opened without a theme (管理 tab › 出示二维码): the club's running themes to choose from.
     @State private var liveThemes: [L08LiveEvent] = []
 
@@ -761,7 +763,12 @@ struct ClubGroupCodePage: View {
         case .signedOut, .failed:
             liveTicket = nil
             withAnimation(CheinMotion.glass) { phase = "error" }
+        case .unconfirmed:
+            liveTicket = nil
+            codeUnconfirmed = true
+            withAnimation(CheinMotion.glass) { phase = "error" }
         }
+        if result != .unconfirmed { codeUnconfirmed = false }
     }
 
     /// Picking a session replaces this screen with its code (prototype: pop, then push the ready state).
@@ -822,22 +829,25 @@ struct ClubGroupCodePage: View {
                         .font(.chein(.title1))
                         .foregroundStyle(CheinPaper.ink)
                         .accessibilityHidden(true)
-                    L08Text(copy: CheinCopy(zh: "出码失败", en: "Couldn't generate code"), style: .body)
+                    L08Text(copy: codeUnconfirmed ? CheinCopy(zh: "未确认", en: "Not confirmed") : CheinCopy(zh: "出码失败", en: "Couldn't generate code"), style: .body)
                         .padding(.bottom, CheinRadius.xs / 2)
                     // `btn secondary small` → data-state="ready": the code comes back with its 30 s countdown.
-                    L08OpPill(title: L08Strings.retry, compact: true, haptic: .light) {
-                        if live != nil {
-                            if liveActivity == nil {
-                                Task { @MainActor in await liveLoadSessions() }
-                            } else {
-                                Task { @MainActor in await liveIssue() }
+                    // Not after an unconfirmed issue: it stays locked, and no read shows its result.
+                    if !codeUnconfirmed {
+                        L08OpPill(title: L08Strings.retry, compact: true, haptic: .light) {
+                            if live != nil {
+                                if liveActivity == nil {
+                                    Task { @MainActor in await liveLoadSessions() }
+                                } else {
+                                    Task { @MainActor in await liveIssue() }
+                                }
+                                return
                             }
-                            return
+                            left = 30
+                            seed = UUID().uuidString
+                            code = String(Int.random(in: 100000...999999))
+                            withAnimation(CheinMotion.glass) { phase = "ready" }
                         }
-                        left = 30
-                        seed = UUID().uuidString
-                        code = String(Int.random(in: 100000...999999))
-                        withAnimation(CheinMotion.glass) { phase = "ready" }
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: qrSide)
