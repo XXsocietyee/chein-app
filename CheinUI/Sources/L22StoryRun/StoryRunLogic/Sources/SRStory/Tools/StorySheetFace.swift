@@ -104,13 +104,17 @@ public enum StoryTornEdge {
             let from = 1 + r(7) * 1.5, to = length - 1 - r(8) * 1.5, count = max(6, Int((length / step).rounded()))
             return (0...count).map { k in
                 let t = min(to, from + Double(k) * step)
-                let d = min(3, max(0.4, 1.3 + a * sin(t * f + p) + a2 * sin(t * f2 + p2) + r(20 + k * 2) * 0.7))
+                let slow = a * sin(t * f + p), fast = a2 * sin(t * f2 + p2), hair = r(20 + k * 2) * 0.7
+                let d = min(3, max(0.4, 1.3 + slow + fast + hair))
                 return map(t, fringe ? max(0, d - 0.5 - r(21 + k * 2) * 0.9) : d)
             }
         }
         // 下边倒着走，左边也是，一圈接得上。
-        return side(0, w) { Point(x: $0, y: $1) } + side(1, h) { Point(x: w - $1, y: $0) }
-            + side(2, w) { Point(x: $0, y: h - $1) }.reversed() + side(3, h) { Point(x: $1, y: $0) }.reversed()
+        var all = side(0, w) { Point(x: $0, y: $1) }
+        all += side(1, h) { Point(x: w - $1, y: $0) }
+        all += side(2, w) { Point(x: $0, y: h - $1) }.reversed()
+        all += side(3, h) { Point(x: $1, y: $0) }.reversed()
+        return all
     }
 
     /// 印油没有印齐的按钮边：上下各十格、左右各四格，每个点往里收 0～1.7。

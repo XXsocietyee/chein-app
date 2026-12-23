@@ -3,7 +3,7 @@ import SRCore
 import SRStory
 import SwiftUI
 
-/// 我的状态：五角的图、三条、走过几站和一次答对几题。
+/// 我的状态：五角的图、三条、走过几站和一次答对几题、最近几次变化。
 struct StoryStatusCard: View {
     let status: StoryStatusView
     @Environment(\.storySkin) private var skin
@@ -19,6 +19,15 @@ struct StoryStatusCard: View {
                 StoryToolsFact(value: "\(status.first)", name: StoryToolsCopy.firstTry.text(lang), size: 19, side: 6)
             }
             .padding(.top, 12)
+            if !status.changes.isEmpty {
+                StoryToolsFlow(spacing: 6) {
+                    ForEach(Array(status.changes.enumerated()), id: \.offset) { _, text in
+                        Text(verbatim: text).font(StorySkin.ui(12.5 * unit, .medium)).foregroundStyle(Color(skin.base.mute)).frame(minHeight: 16 * unit)
+                            .padding(.horizontal, 9).padding(.vertical, 5).background(Color(StoryToolsFace.panel), in: RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+                .padding(.top, 10)
+            }
         }
         .frame(maxWidth: .infinity)
     }

@@ -115,6 +115,8 @@ public struct StoryToolsRead: Equatable, Sendable {
     public var past: [StoryToolsPast]
     /// 掷骰局的东西长什么样：按 id 给图。
     public var pictures: [String: URL]
+    /// 每一章的配图，按章 id。那一站没有照片时，收藏上用它。
+    public var covers: [String: URL]
     /// 玩家的名字，写在「我的状态」上。
     public var you: String?
     public var people: [StoryToolsPerson]
@@ -123,11 +125,11 @@ public struct StoryToolsRead: Equatable, Sendable {
     public init(scope: String, topic: String, stops: [StoryToolsStop], chapterID: String? = nil, run: RunState? = nil, pet: Pet = .peng, bag: StoryThemeBag? = nil,
                 clues: [StoryToolsClue] = [], openStop: Int? = nil, seconds: Int? = nil, kilometres: String? = nil, ending: String? = nil,
                 speaker: String? = nil, medals: [String] = [], past: [StoryToolsPast] = [], pictures: [String: URL] = [:],
-                you: String? = nil, people: [StoryToolsPerson] = [], settings: [StoryToolsSetting] = []) {
+                covers: [String: URL] = [:], you: String? = nil, people: [StoryToolsPerson] = [], settings: [StoryToolsSetting] = []) {
         self.scope = scope; self.topic = topic; self.stops = stops; self.chapterID = chapterID; self.run = run; self.pet = pet; self.bag = bag; self.clues = clues
         self.openStop = openStop; self.seconds = seconds; self.kilometres = kilometres; self.ending = ending; self.speaker = speaker
         self.medals = medals; self.past = past; self.pictures = pictures
-        self.you = you; self.people = people; self.settings = settings
+        self.covers = covers; self.you = you; self.people = people; self.settings = settings
     }
 
     var done: [StoryToolsStop] { stops.filter(\.done) }

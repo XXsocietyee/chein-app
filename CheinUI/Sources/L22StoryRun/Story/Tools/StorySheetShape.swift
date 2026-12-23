@@ -6,7 +6,8 @@ import SwiftUI
 public extension View {
     /// 故事页里弹层的外形：离边 8 的一块，四套各一种材料，自己画顶上那一小条。放在 sheet 里面那个视图的最外层。
     /// 里面的 `storySkin` 会换成弹层自己的字色。`content`：正文量出来的高，弹层就这么高，还能拉到最高、往下拉关掉；不给就是半屏。
-    func storySheetShape(content: CGFloat? = nil) -> some View { modifier(StorySheetShape(content: content)) }
+    /// `isFull`：正在看大图，直接到最高。
+    func storySheetShape(content: CGFloat? = nil, isFull: Bool = false) -> some View { modifier(StorySheetShape(content: content, isFull: isFull)) }
 }
 
 extension StorySkin {
@@ -21,7 +22,7 @@ extension StorySkin {
 }
 
 private struct StorySheetShape: ViewModifier {
-    let content: CGFloat?
+    let content: CGFloat?, isFull: Bool
     @Environment(\.storySkin) private var skin
     /// 底下的安全区。系统算高度时不含它，要减掉。
     @State private var safeBottom: CGFloat = 0
@@ -51,6 +52,7 @@ private struct StorySheetShape: ViewModifier {
 
     /// 有正文的高就只有「正好」和「最高」两档：换页时高度变了，原来那一档不在了，系统自己落到新的那一档。
     private func detents(_ face: StorySheetFace) -> Set<PresentationDetent> {
+        if isFull { return [.large] }
         guard let content, content > 0 else { return [.medium, .large] }
         return [.height(StorySheetFace.height(content: content, grab: face.grab, safeBottom: safeBottom)), .large]
     }

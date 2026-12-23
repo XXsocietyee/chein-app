@@ -67,20 +67,25 @@ public struct StoryStamp: Identifiable, Equatable, Sendable {
     public var number: Int, name: String, photo: URL?
     /// 第几章，车票上写成几号线。
     public var chapter = 1
+    /// 没有照片时用这一章的配图。
+    public var cover: URL?
     public static func all(_ read: StoryToolsRead) -> [StoryStamp] {
         var chapters: [String] = []
         for stop in read.stops where !chapters.contains(stop.chapterID) { chapters.append(stop.chapterID) }
         return read.stops.enumerated().filter(\.element.done).map {
-            StoryStamp(id: $0.element.id, number: $0.offset + 1, name: $0.element.name, photo: $0.element.photo, chapter: (chapters.firstIndex(of: $0.element.chapterID) ?? 0) + 1)
+            StoryStamp(id: $0.element.id, number: $0.offset + 1, name: $0.element.name, photo: $0.element.photo, chapter: (chapters.firstIndex(of: $0.element.chapterID) ?? 0) + 1,
+                       cover: read.covers[$0.element.chapterID])
         }
     }
 }
 
-/// 我的状态：三条、雷达、走过几站、一次答对几题。全是服务器的数；它没记的（行动次数、最近几次变化）不出现。
+/// 我的状态：三条、雷达、走过几站、一次答对几题。最近几次变化。全是服务器的数；它没记的（行动次数）不出现。
 public struct StoryStatusView: Equatable, Sendable {
     public struct Bar: Identifiable, Equatable, Sendable { public var kind: StatKind, value: Int, max: Int, part: Double; public var id: StatKind { kind } }
     public enum Axis: CaseIterable, Sendable { case hp, sta, luck, eye, pace }
     public var bars: [Bar], done: Int, all: Int, first: Int
+    /// 最近四次变化，新的在前。服务器没给字的那条不出现。
+    public var changes: [String]
     /// 五个角各走到几成，顺序同 `Axis`：生命、体力、幸运、眼力、脚程。
     public var radar: [Double]
 
@@ -88,6 +93,7 @@ public struct StoryStatusView: Equatable, Sendable {
         guard let run = read.run, let stat = run.stat else { return nil }
         bars = StatKind.allCases.map { Bar(kind: $0, value: stat[$0], max: run.caps[$0], part: run.caps[$0] > 0 ? min(1, Swift.max(0, Double(stat[$0]) / Double(run.caps[$0]))) : 0) }
         done = read.done.count; all = read.stops.count; first = run.tally.first
+        changes = Array(run.log.compactMap { StoryClueRow.clean($0.text) }.prefix(4))
         func reach(_ v: Double) -> Double { min(1, Swift.max(0.15, v)) } // 再低也留一点，不然缩成一个点
         radar = bars.map(\.part) + [reach(done > 0 ? Double(first) / Double(done) : 0), reach(Double(done) / Double(Swift.max(1, all)) + 0.15)]
     }

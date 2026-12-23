@@ -119,7 +119,7 @@ struct StoryStampView: View {
     private var ring: String { let one = number + " · " + StoryToolsCopy.starRing.text(lang) + " · "; return one + one + one }
 
     private func stars(_ chart: StoryStarChart, _ size: CGFloat) -> some View {
-        let k = size / 100, t = marked
+        let k = Double(size) / 100, t = marked
         func at(_ s: StoryStarChart.Star) -> CGPoint { CGPoint(x: s.x * k, y: s.y * k) }
         return ZStack {
             Path { p in for s in chart.dust { p.addEllipse(in: CGRect(x: (s.x - s.r) * k, y: (s.y - s.r) * k, width: s.r * 2 * k, height: s.r * 2 * k)) } }.fill(StoryPaint.light.opacity(0.55))
@@ -214,7 +214,7 @@ struct StoryStampView: View {
 
     private func picture(paper: Color, ink: Color) -> some View {
         paper.overlay {
-            StoryThingPicture(url: stamp.photo) { Text(verbatim: "\(stamp.number)").font(StorySkin.ui(isBig ? 46 : 26, .black, serif: true)).foregroundStyle(ink.opacity(0.7)) }
+            StoryThingPicture(url: stamp.photo ?? stamp.cover) { Text(verbatim: "\(stamp.number)").font(StorySkin.ui(isBig ? 46 : 26, .black, serif: true)).foregroundStyle(ink.opacity(0.7)) }
                 .scaledToFill()
         }
     }

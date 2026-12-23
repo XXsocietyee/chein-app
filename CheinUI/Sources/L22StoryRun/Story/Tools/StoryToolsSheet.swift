@@ -61,7 +61,7 @@ public struct StoryToolsSheet: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .storySheetShape(content: height)
+        .storySheetShape(content: height, isFull: isPhotoOpen)
         .overlay {
             if let photo, let url = photo.photo { StoryLightbox(url: url, alt: photo.name, isPresented: $isPhotoOpen) }
         }
