@@ -1,4 +1,8 @@
 import Foundation
+// Mac 上 CGRect 的 width、midX 要靠 CoreGraphics；Linux 上由 Foundation 带着。
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// 看大图的几何：图停在哪里、从哪里长出来、放大之后能拖多远、下滑到哪里算关。
 public enum StoryPhotoGeometry {
