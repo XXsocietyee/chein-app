@@ -95,9 +95,13 @@
   const total = (p) => p.opts.reduce((n, o) => n + o.n, 0);
   const seen = (p) => p.mine != null || p.closed;
   const share = (p, i) => (seen(p) && total(p) ? Math.round((p.opts[i].n / total(p)) * 100) : 0);
+  const DL_EN = { '今天 22:00': 'today 22:00', '今天 19:20': 'today 19:20', '明天 12:00': 'tomorrow 12:00' };
   function meta(p) {
-    if (p.closed) return `已截止 · ${total(p)} 人投票`;
-    return [seen(p) ? `${total(p)} 人投票` : '', p.dl ? `${p.dl} 截止` : ''].filter(Boolean).join(' · ');
+    const en = P.lang && P.lang() === 'en'; const n = total(p);
+    const votes = en ? `${n} ${n === 1 ? 'vote' : 'votes'}` : `${n} 人投票`;
+    if (p.closed) return en ? `Closed · ${votes}` : `已截止 · ${votes}`;
+    const dl = p.dl ? (en ? `Closes ${DL_EN[p.dl] || p.dl}` : `${p.dl} 截止`) : '';
+    return [seen(p) ? votes : '', dl].filter(Boolean).join(' · ');
   }
   const top = (p, i) => p.closed && p.opts[i].n > 0 && p.opts[i].n === Math.max(...p.opts.map((o) => o.n));
   function cardHtml(m) {
@@ -195,7 +199,8 @@
     bind: (r, ctx) => {
       chat.bind(r, inside(ctx));
       shown = ctx.state === 'filled' ? 'filled' : 'new';
-      if (['new', 'filled'].includes(ctx.state)) setTimeout(() => P.openSheet('pollNew'), 450);
+      // filled: the form holds text, so closing it asks first, as after typing
+      if (['new', 'filled'].includes(ctx.state)) setTimeout(() => { P.openSheet('pollNew'); const sh = document.getElementById('sheet'); if (ctx.state === 'filled' && sh) sh.dataset.dirty = '1'; }, 450);
     },
   });
 
@@ -205,4 +210,5 @@
     '江边咖啡馆': 'Riverside café', '今天 22:00 截止': 'Closes today 22:00', '已截止 · 12 人投票': 'Closed · 12 votes', '12 人投票 · 今天 22:00 截止': '12 votes · Closes today 22:00',
     '已投票': 'Voted', '我发起的': 'Started by me', '新投票': 'New poll', '填好': 'Filled in',
   });
+  if (window.__EN) for (let n = 1; n <= MAX; n++) Object.assign(window.__EN, { [`选项 ${n}`]: `Option ${n}`, [`删除选项 ${n}`]: `Remove option ${n}` });
 })(window.Proto);
