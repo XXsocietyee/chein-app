@@ -122,12 +122,16 @@ public struct L09EventOpsWrites: Sendable, Equatable {
     /// 取消本场: the build may send it and the user's market is not the US (refunds for US events aren't decided).
     public let canCancel: Bool
     public let mark: Bool
+    /// A cancel of this session was sent before and has no answer yet (its lock is held, also after a restart):
+    /// the page opens in 结果待确认 with 刷新 and offers no 取消本场.
+    public let cancelPending: Bool
 
-    public init(create: Bool, update: Bool, canCancel: Bool, mark: Bool) {
+    public init(create: Bool, update: Bool, canCancel: Bool, mark: Bool, cancelPending: Bool = false) {
         self.create = create
         self.update = update
         self.canCancel = canCancel
         self.mark = mark
+        self.cancelPending = cancelPending
     }
 
     public static let closed = L09EventOpsWrites(create: false, update: false, canCancel: false, mark: false)
@@ -187,6 +191,8 @@ public enum L09EventOpsWriteResult: Sendable, Equatable {
     case conflict
     /// Sent, but no answer that says whether it was applied.
     case notConfirmed
+    /// Sent and held (a cancel): the server's text when it refused, empty otherwise. Nothing may be sent again.
+    case pending(message: String)
     /// Not sent: no connection.
     case network
     case signedOut

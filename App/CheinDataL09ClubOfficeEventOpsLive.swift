@@ -118,7 +118,27 @@ extension L09ClubOfficeLive: L09EventOpsData {
             let value: ClubGovernanceValue = try await coordinator.confirm(review)
             return .done(id: Self.l09CreatedID(value, operation: command.operation))
         } catch {
+            // A cancel: the lock tells whether it left. Held → sent, 结果待确认 with the server's text if it refused;
+            // not held → nothing was sent, the page keeps 取消本场.
+            if command.operation == .cancelOccurrence {
+                if coordinator.isLocked(command, identity: identity) {
+                    return .pending(message: (error as? ClubGovernanceFailure)?.message ?? "")
+                }
+                return Self.l09NotSent(error)
+            }
             return Self.l09EventFailure(error, operation: command.operation, state: coordinator.state, confirming: confirming)
+        }
+    }
+
+    /// A write that never left (no lock held): its error as a plain result.
+    static func l09NotSent(_ error: Error) -> L09EventOpsWriteResult {
+        if error is URLError { return .network }
+        guard let failure = error as? ClubGovernanceFailure else { return .network }
+        switch failure {
+        case .signedOut: return .signedOut
+        case .notConfigured: return .unavailable
+        case .rejected(_, let message), .conflict(let message), .unknown(let message): return .refused(message: message ?? "")
+        default: return .refused(message: "")
         }
     }
 
@@ -195,6 +215,7 @@ extension L09ClubOfficeLive: L09EventOpsData {
         var create: Bool = false
         var update: Bool = false
         var canCancel: Bool = false
+        var cancelPending: Bool = false
         var mark: Bool = false
         if model.canManage, let topicID {
             create = canSend(.create(body(topicID, lead: nil)))
@@ -209,9 +230,15 @@ extension L09ClubOfficeLive: L09EventOpsData {
             if model.canManage, RegionalLaunchConfiguration.storefrontMarket != .unitedStates {
                 canCancel = canSend(.cancel(activityID: activityID, reason: Self.l09ProbeReason))
             }
+            // A cancel sent before (this page, an earlier visit, before a restart) holds its lock until it is seen done.
+            if model.canManage, let identity = session.clubGovernanceAccess.identity,
+               let probe = try? Self.l09EventCommand(.cancel(activityID: activityID, reason: Self.l09ProbeReason), clubID: clubID,
+                                                     requestID: UUID().uuidString) {
+                cancelPending = coordinator.isLocked(probe, identity: identity)
+            }
             if model.canCheckin { mark = canSend(.mark(activityID: activityID, memberID: 1, arrived: true, expectedVersion: 0)) }
         }
-        return L09EventOpsWrites(create: create, update: update, canCancel: canCancel, mark: mark)
+        return L09EventOpsWrites(create: create, update: update, canCancel: canCancel, mark: mark, cancelPending: cancelPending)
     }
 
     /// Only for asking whether a cancel may be sent; never sent.
