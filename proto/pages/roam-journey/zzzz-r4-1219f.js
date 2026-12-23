@@ -224,19 +224,8 @@
       <div class="r4-cta"><button class="btn primary" data-state="rate">评价与分享</button><div class="row" style="justify-content:center;margin-top:6px"><button class="r4-more" data-back>完成</button></div></div>`);
   if (jsd) { const b1 = jsd.bind; jsd.bind = (root, ctx) => { if (b1) b1(root, ctx); if (ctx.state === 'normal') R4.stampIn(root); }; }
 
-  /* ======================= 漫游 tab · 护照 segment: same passport as roam-passport ======================= */
-  const rr = P.pages.roam;
-  if (rr) {
-    const b0 = rr.bind;
-    rr.bind = (root, ctx) => {
-      if (b0) b0(root, ctx);
-      if (ctx.state === 'passport' || ctx.state === 'signed-out') {
-        const box = root.querySelector('.xcx-pass'); if (!box) return;
-        box.classList.add('r4-xpass'); box.innerHTML = P.roamPassport(ctx, { state: ctx.state === 'signed-out' ? 'guest' : 'normal' });
-        R4.stampIn(box);
-      }
-    };
-  }
+  /* 漫游 tab · 护照 segment: ui-1 roam-tab (12-22) draws the mini-program passport in xcx-roam-root.js;
+     the red seal book is no longer shown on this tab (it stays on the roam-passport page). */
 
   /* ---------------- CSS for the rebuilt parts ---------------- */
   const css = `
