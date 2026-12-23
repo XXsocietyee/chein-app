@@ -20,8 +20,18 @@ import QuestifyCore
     private var endedForks: [L19PlayScope: Set<Int>] = [:]
     private var openForks: [L19PlayScope: Set<Int>] = [:]
 
+    /// 七种题：这次启动里问过服务器的站（账号｜局｜站）；逐项判用不了的站；逐项判过的站；交过、已有结果的编号；要到一半的提示的编号。都只在内存里。
+    private var questionAsked: Set<String> = []
+    private var stepwiseOff: Set<String> = []
+    private var stepped: Set<String> = []
+    private var questionSettled: [String: Data] = [:]
+    private var hintRequests: [String: String] = [:]
+    /// `L19GamesUsage` 只认得它自己写过的方法，七种题的三个从这里找到主机。
+    fileprivate private(set) static weak var current: L19GamesLive?
+
     init(session: AppSession) {
         self.session = session
+        Self.current = self
     }
 
     var l19SignedIn: Bool { session?.isSignedIn ?? false }
@@ -229,6 +239,114 @@ import QuestifyCore
         state.playKit["branch"].object != nil ? state.playKit["branch"] : state.branch
     }
 
+    // MARK: 七种题
+    //
+    // 和站点整页同一个 `PlayAdvancedCoordinator`：同一局、同一份提交记录。对错只在服务器回的 JSON 里。
+
+    func l19Question(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19QuestionRead> {
+        guard let advanced = forkRuntime(scope, stationID: stationID), let runtime = session?.playExperience(for: Self.core(scope)),
+              let node = runtime.snapshot?.visibleNodes.first(where: { $0.id == stationID }) else { return .empty }
+        // 服务器记着已经结束的，只读那一局，不另开。
+        if advanced.state == nil, [.completed, .failed, .timedOut].contains(node.advancedGameState) {
+            await advanced.restoreRecorded(sessionID: node.recordedAdvancedSessionID)
+        }
+        let settled = await advanced.openQuestion()
+        guard let state = advanced.state else {
+            return advanced.phase == "disabled" || advanced.issue == .unsupported || advanced.issue == .disabled ? .empty : .failed(message: "")
+        }
+        accept(state, scope: scope)
+        guard let (kit, segment) = PlayQuestionKit.current(state), let config = Self.data(segment) else { return .empty }
+        if let settled { questionSettled[settled] = config }
+        let station = questionStation(scope, stationID)
+        var check: PlayQuestionCheckState?
+        if PlayQuestionKit.isStepwise(kit, segment), !PlayQuestionKit.complete(kit, state), !stepwiseOff.contains(station) {
+            check = await advanced.questionCheckState()
+        }
+        let canHint: Bool
+        if PlayQuestionHint.open(runtime.extras[stationID]) != nil { canHint = true }
+        else { canHint = await runtime.helpClient(nodeID: stationID)?.questionHintRow() != nil }
+        return .loaded(L19QuestionRead(
+            kit: kit,
+            config: config,
+            title: Self.trimmed(node.question) ?? "",
+            stepwise: check?.available ?? false,
+            judge: check?.judge.flatMap(Self.data),
+            unsettled: advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase),
+            canHint: canHint
+        ))
+    }
+
+    func l19SubmitQuestion(scope: L19PlayScope, stationID: Int, send: L19QuestionSend) async -> L19QuestionReply {
+        guard let advanced = forkRuntime(scope, stationID: stationID), let runtime = session?.playExperience(for: Self.core(scope)),
+              Self.writesGranted(runtime) else { return .unavailable }
+        let station = questionStation(scope, stationID)
+        switch send.way {
+        case .step(let seq, let payload):
+            switch await advanced.checkQuestion(seq: seq, payload: payload) {
+            case .judge(let judge):
+                stepped.insert(station)
+                return Self.data(judge).map(L19QuestionReply.judge) ?? .unknown
+            case .wait(let seconds): return .wait(seconds: seconds)
+            case .refused(let message): return .refused(message)
+            case .over(let message): return .over(message)
+            case .unknown: return .unknown
+            case .unavailable:
+                stepwiseOff.insert(station)
+                return .unavailable
+            }
+        case .whole(let action, let payload):
+            if let done = questionSettled[send.requestID] { return .config(done) }
+            guard let fields = (try? JSONDecoder().decode(PlayWireValue.self, from: payload))?.object else { return .unavailable }
+            // 每一站这次启动第一回交：编号可能是上次留下来的，先查回执。
+            let first = !questionAsked.contains(station)
+            let outcome = await advanced.submitQuestion(kind: send.kit, action: action, payload: fields, key: send.requestID, mayBeSent: first,
+                                                          stepped: stepped.contains(station))
+            switch outcome {
+            case .settled(let state):
+                questionAsked.insert(station)
+                stepped.remove(station)
+                accept(state, scope: scope)
+                guard let config = Self.data(PlayQuestionKit.segment(send.kit, state)) else { return .unknown }
+                questionSettled[send.requestID] = config
+                return .config(config)
+            case .refused(let message):
+                questionAsked.insert(station)
+                return .refused(message)
+            case .over(let message): return .over(message)
+            case .unknown: return .unknown
+            case .unavailable: return .unavailable
+            }
+        }
+    }
+
+    /// 只给不扣东西的：站点直接带下来的那句，或者提示阶梯里免费的、看过的文字。
+    func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String? {
+        guard let runtime = session?.playExperience(for: Self.core(scope)) else { return nil }
+        if let text = PlayQuestionHint.open(runtime.extras[stationID]) { return text }
+        guard let client = runtime.helpClient(nodeID: stationID), let row = await client.questionHintRow() else { return nil }
+        let key = questionStation(scope, stationID) + "|\(row.level)"
+        let requestID = hintRequests[key] ?? UUID().uuidString
+        hintRequests[key] = requestID
+        guard let text = await client.questionHint(row, requestID: requestID) else { return nil }
+        hintRequests[key] = nil
+        return text
+    }
+
+    private func questionStation(_ scope: L19PlayScope, _ stationID: Int) -> String {
+        "\(l19AccountKey ?? "-")|\(Self.core(scope).fields.sorted { $0.key < $1.key }.map { $0.key + "=" + $0.value }.joined())|\(stationID)"
+    }
+
+    /// 特殊玩法做完了，把结果交给这一局，后面的基础题才过得去；和站点页一样。没做完时什么都不做。
+    private func accept(_ state: PlayAdvancedState, scope: L19PlayScope) {
+        guard state.readyForBase, let runtime = session?.playExperience(for: Self.core(scope)) else { return }
+        try? runtime.acceptAdvanced(state, context: runtime.interactionContext)
+    }
+
+    private static func data(_ value: PlayWireValue) -> Data? {
+        guard value.object != nil else { return nil }
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        return try? encoder.encode(value)
+    }
 
     /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
@@ -334,7 +452,8 @@ import QuestifyCore
                 closed: Self.closedReason(node) != nil,
                 closedReason: Self.closedReason(node) ?? "",
                 fork: result.mode == 1 && Self.hasBranchKit(node),
-                chapterID: node.chapterID
+                chapterID: node.chapterID,
+                questionKit: result.mode == 1 ? PlayQuestionKit.name(config: node.advancedConfig) : nil
             )
         }
         let mode: L19PlayMode
@@ -372,7 +491,10 @@ import QuestifyCore
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
             },
-            chapters: chapters(snapshot)
+            chapters: chapters(snapshot),
+            // 服务器的名字是大写，画面的是小写。宠物：客户端现在没有「选中的那只」可读，给 nil。
+            lookFamily: result.themeFacts.look?.style.lowercased(),
+            lookPalette: result.themeFacts.look?.palette?.lowercased()
         )
     }
 
@@ -578,6 +700,20 @@ import QuestifyCore
         case .activity(let id): return .activity(id)
         case .topic(let id): return .topic(id)
         }
+    }
+}
+
+/// `L19GamesUsage`（`App/CheinUsageLive.swift`）把每个方法逐个转给主机，没写的会落到协议的默认值「没有」。
+/// 七种题的三个在这里转；那边补上以后把这一段删掉。
+extension L19GamesUsage {
+    func l19Question(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19QuestionRead> {
+        await L19GamesLive.current?.l19Question(scope: scope, stationID: stationID) ?? .empty
+    }
+    func l19SubmitQuestion(scope: L19PlayScope, stationID: Int, send: L19QuestionSend) async -> L19QuestionReply {
+        await L19GamesLive.current?.l19SubmitQuestion(scope: scope, stationID: stationID, send: send) ?? .unavailable
+    }
+    func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String? {
+        await L19GamesLive.current?.l19QuestionHint(scope: scope, stationID: stationID)
     }
 }
 
