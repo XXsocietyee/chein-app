@@ -152,6 +152,8 @@ enum L18RootParams {
         let keys: Set<String>
         switch id {
         case "publish-topic": keys = ["name", "color", "desc"]
+        // A live 编辑 / 继续编辑 names its route: `topicId`, or 我的项目's lane id (`live-topic-12`).
+        case "project-edit": keys = ["id", "topicId"]
         case "topic-merchant-info", "topic-merchant-apply", "topic-pricing-partner":
             keys = ["topicId", "topic", "id", "nodeId", "node", "toId", "toType", "registrationId"]
         default: keys = []
