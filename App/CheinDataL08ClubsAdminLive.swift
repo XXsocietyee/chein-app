@@ -242,6 +242,8 @@ extension L08ClubsLive {
             if let campaign = Self.campaign(receipt) { return .sent(campaign) }
             return .sentUnread
         } catch let failure as ClubGovernanceFailure {
+            // A 409 can come after the campaign was created: the notice stays locked, so it is not confirmed.
+            if case .conflict = failure { return .unknown(message: nil) }
             // Failures before the write (stale review, preflight) are not sent; the coordinator locks an unknown write.
             return Self.sendFailure(failure, dispatched: false)
         } catch {
@@ -288,6 +290,14 @@ extension L08ClubsLive {
         } catch {
             return dispatched ? .unknown(message: nil) : .notSent(message: nil)
         }
+    }
+
+    func notifyCheckRetry(clubID: String, activityID: String?, campaignID: String) async -> Bool {
+        guard let session, let club = Self.positive(clubID), let campaign = Self.positive(campaignID) else { return false }
+        let scope = ClubGovernanceScope(clubID: club, activityID: Self.positive(activityID), campaignID: campaign)
+        guard let command: ClubGovernanceCommand = try? ClubGovernanceFormDraft(operation: .retryNotification, scope: scope).command() else { return false }
+        let settlement: ClubGovernanceSettlement = await session.clubGovernanceCoordinator.settleUnconfirmed(command)
+        return settlement != .unknown
     }
 
     // MARK: club-badges

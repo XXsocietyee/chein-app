@@ -934,6 +934,8 @@ struct ClubNotifyPage: View {
     @State private var deliveryStatus: CheinCopy?
     @State private var sending = false
     @State private var retrying = false
+    /// The last 只重试失败项 had no clear answer: 查看结果 reads the campaign before anything else.
+    @State private var retryUnconfirmed = false
     @State private var token = UUID()
     @State private var localized = false
     @State private var successes = 0
@@ -1098,7 +1100,8 @@ struct ClubNotifyPage: View {
             // Never offer a blind resend: the coordinator keeps this notice locked until its outcome is known.
             sending = false
             sent = true
-            deliveryStatus = CheinCopy(zh: "结果未确认", en: "Result not confirmed")
+            deliveryStatus = CheinCopy(zh: "未确认", en: "Not confirmed")
+            if retry { retryUnconfirmed = true }
             session.say(L08MembersCopy.writeFailed(.unknown(message: nil)))
         }
     }
@@ -1338,7 +1341,11 @@ struct ClubNotifyPage: View {
                 stat(failedCount, CheinCopy(zh: "失败", en: "Failed"), failedCount > 0 ? CheinColor.destructive : CheinPaper.ink)
             }
             .padding(.horizontal, CheinSpace.side)
-            if failedCount > 0 {
+            if retryUnconfirmed {
+                L08OpPill(title: CheinCopy(zh: "查看结果", en: "Check result"), busy: retrying) { checkRetry() }
+                    .padding(.horizontal, CheinSpace.side)
+                    .transition(.opacity)
+            } else if failedCount > 0 {
                 L08OpPill(title: CheinCopy(zh: "只重试失败项", en: "Retry failed items only"), busy: retrying) { retryFailed() }
                     .padding(.horizontal, CheinSpace.side)
                     .transition(.opacity)
@@ -1568,6 +1575,23 @@ struct ClubNotifyPage: View {
                 successes += 1
                 if announce { session.say(CheinCopy(zh: "已送达 \(total) 人", en: "Delivered to \(total) people")) }
             }
+        }
+    }
+
+    /// 查看结果 after an unconfirmed retry: reads the campaign status and shows it; nothing is sent.
+    private func checkRetry() {
+        guard !retrying, let data, let board = liveBoard, let campaign = liveCampaign else { return }
+        retrying = true
+        Task { @MainActor in
+            let settled: Bool = await data.notifyCheckRetry(clubID: board.clubID, activityID: board.activityID, campaignID: campaign)
+            guard settled else {
+                retrying = false
+                return
+            }
+            let status: CheinLoad<L08NotifyCampaign> = await data.notifyStatus(clubID: board.clubID, activityID: board.activityID, campaignID: campaign)
+            retrying = false
+            retryUnconfirmed = false
+            if case .loaded(let row) = status { applyCampaign(row, announce: false) }
         }
     }
 
