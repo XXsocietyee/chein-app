@@ -56,7 +56,7 @@ public struct QZChoiceDotView: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
         .onAppear { send(model.open(question, phase, context)); model.say(story.hint) }
-        .task { await model.wear(context.look) }
+        .task(id: context.look) { await model.wear(context.look) }
         .onChange(of: phase) { sync() }
         .onChange(of: context) { model.fit(question, context); sync() }
         .onChange(of: story.hint) { _, text in model.say(text) }
@@ -141,7 +141,7 @@ final class QZChoiceDotModel {
     @ObservationIgnored private var last: Date?
     @ObservationIgnored private var waiting: (question: QZQuestion, context: QZContext)?
 
-    static func layout(_ question: QZQuestion, _ context: QZContext) -> QZChoiceDotLayout? {
+    nonisolated static func layout(_ question: QZQuestion, _ context: QZContext) -> QZChoiceDotLayout? {
         guard case let .choice(items) = question.body, !items.isEmpty else { return nil }
         return QZChoiceDotLayout(title: question.title, options: items.map(\.text), context: context, measure: QZChoiceDotFont.measure(context.look))
     }
