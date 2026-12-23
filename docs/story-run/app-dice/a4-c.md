@@ -1,5 +1,12 @@
 > **总负责 12-23 17:09 更正：启动消息里「先装好 Swift 并跑通 check.sh」这句作废。云端不许用任何办法装 Swift，也不改环境设置；已经装了的，不要再用。规则用 node 按同一份考题验，标「Swift 未跑」，Swift 由组长在本机跑。**
 
+> **总规则没变**：云端不许用任何办法装 Swift；规则用 node 按同一份考题验，标「Swift 未跑」；组长在 Mac 上跑测试、做类型检查，报错发回来。
+> `dice/app-dice-integ` 里现在有：`Dice/Shared`、`Dice/Die`（真骰子，`SRDieStage` `SRDieLayer`）、`Dice/Duel/Logic`、`Dice/Win/Logic`、`Pet/Body`（真宠物，`SRPetController` `SRPetView` `SRPetVisitView`，图在 `SRPetSource` 一处常量里，五只都有）、`Pet/Ground`（真地面，`SRGroundView` `SRGroundScroll` `SRGroundLight`）、`Heal`、`Feel`（`SRFeelHaptics` `SRFeelStage` `SRFeelOverlay`）。**先读它们现在的名字和参数再用**，不要重写，不要改你目录以外的文件；要改就写进 PR 让组长改。
+> **你这一块规则和界面都要写**，和别人不重叠。顺序：先 `Logic/` 和测试，8 分钟内推第一版；再界面。
+> 走路用 `SRPetController.walk`，地往后退用 `SRGroundScroll`，两边同一个步子。湿地上的倒影是 `SRGroundView` 的插槽。答题时宠物怎么来已经在 `SRPetVisit` 里，不归你。摇球归 `Heal`，不归你。
+> 地面用故事那一页的颜色，不另配；不出现月亮、地图、地点名。
+> 不许有的话：带地点、带剧情、「示例文字」。不加说明小字：看不懂就让东西自己先动一下（`DGNudge`）。
+
 # A4-c 宠物模式 · 分支 dice/a4-c · 测试目录 `PetMode` · 前缀 `SRPetMode`
 只能写：`Pet/Mode/`、`CheinUI/Checks/dice/Tests/PetMode/`。
 原型：`proto/run/site/pet.js`（「一屏两面：听故事 / 和阿蓬玩」以下全部）、`legs.js`、`props.js`、`hands.js` 的五个通用模块、`play3d.js` 的 `GAMES`、`pet.css`、`hands.css`。
