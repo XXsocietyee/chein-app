@@ -31,6 +31,9 @@ iOS 1.0 sells no 通行证 (no price, no buy button); no AI in 1.0; the photo ch
 - **roam:** `roam-record`: a row in 漫游记录 opens the OLD record screen (`L04Passport/L04Chrome.swift` ~421). It must open the page of the approved HTML with the real record.
 - **account:** `member-profile/<id>` opens the OLD profile (`App/QuestifyApp.swift` ~568) from posts, chats, club members and followers. Other players must see the profile page of the approved HTML (`user-profile`) with live data and the actions follow, message, report and block that work today. Nothing that works in the old page may get lost.
 - **journey:** `journey-landing`, `journey-seats` and `journey-settle` always say 链接已失效 inside the app (`L05Journey/Flow.swift` ~43); `L19Games/L19Xmas.swift` ~321 pushes `journey-landing`; the report hides 结算 already.
+- **frame:** `login`: the links to the agreements are underlined in the HTML, not in the app.
+- **journey:** `journey-report@play-modules`: the list runs under the clock at the top.
+- **play kit:** `play-kit`: 答案与容差都不下发 and 目标是商家配的，玩家改不得 are developer words. Replace them with a short product text or take the line out, and list the same lines of the HTML for me.
 - **all:** `city-stamp`, `poi-challenge` and `complaint` can show 暂未开放: prove that a live player never lands there, or hide the way in.
 
 ## The status table (in the PR text, one row per page, no page left out)
