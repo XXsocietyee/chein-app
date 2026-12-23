@@ -118,6 +118,8 @@ public struct SRPetModeCorner: Equatable, Sendable {
     public mutating func scrolled(now: Double) { scrolledAt = now; quietSince = now }
     /// 碰了一下屏幕。睡着的会醒，返回该说的话题。
     public mutating func touched(now: Double) -> SRPetModeTopic? { quietSince = now; defer { isAsleep = false }; return isAsleep ? .wake : nil }
+    /// 从宠物那一面回来：说过的还算说过，别的从头数。
+    public func rested(now: Double) -> SRPetModeCorner { var next = SRPetModeCorner(now: now); next.said = said; return next }
     /// 正在做一个有时长的动作，先别换。
     public mutating func busy(until: Double) { busyUntil = until }
     /// stop 是第几站，每一站各说一次。收着、安静的站返回 nil。
