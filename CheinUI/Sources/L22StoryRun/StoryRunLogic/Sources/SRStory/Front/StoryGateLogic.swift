@@ -20,12 +20,14 @@ public struct StoryGateTimeline: Equatable, Sendable {
     public let caption: Double
 
     public static let enter = 1.0, leave = 0.8
+    /// CSS 的 ease：封面淡入淡出、字的深浅、雾散开都用它。
+    public static let ease = StoryFrontCurve(0.25, 0.1, 0.25, 1)
     public static let captionLength = 0.9, captionDelays = [0, 0.12, 0.24, 0.4]
     /// 最后一样东西停下来的时刻；跳过就是直接到这里。
     public var end: Double { max(beats.map(\.end).max() ?? 0, caption + Self.captionDelays[3] + Self.captionLength) }
 
-    /// `glyphs` 是纸本要写的字数或末世要写的数字位数。
-    public init(look: Look, chapterIndex: Int, glyphs: Int) {
+    /// `glyphs` 是纸本要写的字数或末世要写的数字位数。`writing` 是末世写完要多久（`StoryGateFog.writing`），不给就按位数估。
+    public init(look: Look, chapterIndex: Int, glyphs: Int, writing: Double? = nil) {
         self.look = look
         let count = max(1, glyphs)
         switch look {
@@ -37,7 +39,7 @@ public struct StoryGateTimeline: Equatable, Sendable {
             beats = (0..<count).map { Beat(0.3 + Double($0) * 0.52, 0.62) } + [Beat(written + 0.2, 0.42)]
             caption = written + 0.9
         case .survival:
-            let write = Beat(0.5, 0.45 * Double(count)), clear = Beat(write.end + 0.5, 1.6)
+            let write = Beat(0.5, writing.map { max(0.1, $0) } ?? 0.35 * Double(count)), clear = Beat(write.end + 0.5, 1.6)
             beats = [write, clear]
             caption = clear.start + 0.4
         case .cyber:
@@ -255,12 +257,15 @@ public enum StoryGateBrush {
                       sealOrigin: StoryGatePoint(x + 106 * k, max(0, y + (tall - 98) * k)))
     }
 
+    static let stamp = StoryFrontCurve(0.3, 1.5, 0.5, 1)
+
     /// 印压下去：先大后小再定住（@keyframes press）。
     public static func press(_ progress: Double) -> (scale: Double, degrees: Double, opacity: Double) {
         let p = min(1, max(0, progress))
         if p <= 0 { return (1.5, -6, 0) }
-        if p < 0.6 { let k = p / 0.6; return (1.5 - 0.54 * k, -6 + 3 * k, k) }
-        let k = (p - 0.6) / 0.4
+        // 网页的 cubic-bezier(.3, 1.5, .5, 1)，两段各走一遍：按下去会过头一点再回来。
+        if p < 0.6 { let k = stamp.at(p / 0.6); return (1.5 - 0.54 * k, -6 + 3 * k, min(1, k)) }
+        let k = stamp.at((p - 0.6) / 0.4)
         return (0.96 + 0.04 * k, -3, 1 - 0.05 * k)
     }
 
@@ -312,8 +317,17 @@ public enum StoryGateFog {
         return points
     }
     public static let radius = 9.0
+    /// 数字按这么大写，每一帧抹 14 下，一秒 60 帧。
+    public static let fontSize = 230.0, perSecond = 840.0
+
+    /// 要抹的每一下，按手指走的先后排好：格子里落在笔画上的那些点。`inside` 由界面用字形来答。
+    public static func strokes(width: Double, height: Double, inside: (StoryGatePoint) -> Bool) -> [StoryGatePoint] {
+        wiped(width: width, height: height, progress: 1).filter(inside).sorted { $0.y * 0.6 + $0.x * 0.4 < $1.y * 0.6 + $1.x * 0.4 }
+    }
+    public static func writing(strokes: Int) -> Double { Double(strokes) / perSecond }
+
     /// 写完以后雾散到一半。
-    public static func opacity(clear: Double) -> Double { 1 - 0.5 * min(1, max(0, clear)) }
+    public static func opacity(clear: Double) -> Double { 1 - 0.5 * StoryGateTimeline.ease.at(clear) }
 }
 
 // MARK: - 版式
@@ -323,15 +337,26 @@ public struct StoryGateLayout: Equatable, Sendable {
     public var stageTop: Double, stageHeight: Double, stageWidth: Double
     /// 下面写字那块最多能占的高；超过就能滚。
     public var captionHeight: Double
-    public static let side = 30.0, bottom = 20.0
+    public static let side = 30.0, bottom = 18.0
 
     /// `height` 是安全区里的高。大字号时把画缩小，让给字。
     public init(width: Double, height: Double, largeType: Bool) {
         let room = max(0, height)
-        stageTop = room * (largeType ? 0.02 : 0.1)
+        stageTop = room * (largeType ? 0.02 : 0.13)
         stageHeight = min(320, room * (largeType ? 0.24 : 0.42))
         stageWidth = max(0, width - 2 * Self.side)
-        captionHeight = max(0, room - stageTop - stageHeight - 16 - Self.bottom)
+        captionHeight = max(0, room - stageTop - stageHeight - 8 - Self.bottom)
+    }
+
+    /// 四种画在网页里的高低不一样：字从 150 开始，雾上的数字中心在 273，点阵中心在 310（都按 844 高的屏）。
+    public func lift(_ look: Look) -> Double {
+        let full: Double = switch look {
+        case .stardust: 0
+        case .paper: -28
+        case .survival: -33
+        case .cyber: 4
+        }
+        return full * stageHeight / 320
     }
 
     /// 三角锥的边长：250，放不下就缩。
