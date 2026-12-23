@@ -6,7 +6,7 @@ private struct SRWinBench: View {
     let look: DGLook, palette: DGPalette, tier: SRWinTier, kind: DGRollKind
     var freeze: Double?
     var again = false, luck = 1, reduced = false, pet = DGPet.peng
-    @State private var set: Stand?
+    @State private var actors: Stand?
     @State private var round = 0
 
     @MainActor private final class Stand {
@@ -32,21 +32,21 @@ private struct SRWinBench: View {
             let camera = DGCamera(width: box.size.width, height: box.size.height), tone = SRGroundTone.make(look: look, palette: palette)
             ZStack(alignment: .topLeading) {
                 LinearGradient(colors: [SRGroundRGB(hex: tone.sky).color, SRGroundRGB(hex: tone.ground).color], startPoint: .top, endPoint: .center)
-                if let set {
+                if let actors {
                     ZStack(alignment: .topLeading) {
-                        SRGroundView(tone: tone, camera: camera, scroll: SRGroundScroll(), light: SRGroundLight(pet: set.pet.spot))
-                        SRWinLayer(stage: set.win)
-                        SRPetView(controller: set.pet).winPetLight(set.win)
-                        SRDieLayer(stage: set.dice, enabled: false)
-                        SRWinFront(stage: set.win)
+                        SRGroundView(tone: tone, camera: camera, scroll: SRGroundScroll(), light: SRGroundLight(pet: actors.pet.spot))
+                        SRWinLayer(stage: actors.win)
+                        SRPetView(controller: actors.pet).winPetLight(actors.win)
+                        SRDieLayer(stage: actors.dice, enabled: false)
+                        SRWinFront(stage: actors.win)
                     }
-                    .winLens(set.win)
+                    .winLens(actors.win)
                 }
             }
             .task(id: round) {
                 guard box.size.width > 0 else { return }
-                let s = set ?? Stand(look: look, palette: palette, camera: camera, pet: pet, need: need, luck: tier == .lucky ? luck : 0)
-                set = s
+                let s = actors ?? Stand(look: look, palette: palette, camera: camera, pet: pet, need: need, luck: tier == .lucky ? luck : 0)
+                actors = s
                 try? await Task.sleep(for: .milliseconds(500))     // 等画布起来
                 s.dice.reduced = true
                 s.dice.player.appear(falling: false)
