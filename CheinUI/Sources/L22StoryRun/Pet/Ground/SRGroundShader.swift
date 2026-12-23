@@ -1,0 +1,175 @@
+#if canImport(UIKit)
+import Foundation
+
+/// 地面的着色器，照 stage.js 的 FSH 翻过来。写成字符串，运行时编译，不加 .metal 文件。
+/// 常量一律四个一组，免得两边对齐方式不一样：
+///  0 k t pool patchAlpha ｜ 1 wet rain snow sun ｜ 2 neon light tooth hasPaper ｜ 3 patchColor creaseDepth
+///  4 lit push ｜ 5 ink pan ｜ 6 accent width ｜ 7 accent2 height ｜ 8 die.xz pet.xz ｜ 9 paperOrigin.xz scroll focal
+/// 10–13 四圈波 x z age strength ｜ 14 horizon pixelsPerPoint eye melt ｜ 15、16 车辙 x half sway phase ｜ 17 车辙 bend、字底下压多少（在 w）、z 是纸的竖折痕
+enum SRGroundShader {
+    static let slots = 18
+    static let source = """
+    #include <metal_stdlib>
+    using namespace metal;
+
+    static float H(float2 p) { p = fract(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    static float N(float2 p) {
+        float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(H(i), H(i + float2(1.0, 0.0)), f.x), mix(H(i + float2(0.0, 1.0)), H(i + float2(1.0, 1.0)), f.x), f.y);
+    }
+    static float4 over(float4 A, float3 c, float a) {
+        a = clamp(a, 0.0, 1.0);
+        float n = a + A.a * (1.0 - a);
+        float3 q = mix(A.rgb * A.a, c, a);
+        return float4(n > 0.0001 ? q / n : q, n);
+    }
+    static float seam(float x, float wd) {
+        float f = abs(fract(x - 0.5) - 0.5), q = fwidth(x);
+        return (1.0 - smoothstep(wd, wd + q * 1.3, f)) * clamp(wd * 2.6 / max(q, 0.0001), 0.0, 1.0);
+    }
+    static float glow(float2 p, constant float4 *v) {
+        float2 a = (p - v[8].xy - float2(0.0, -1.6)) / float2(3.3, 5.4), b = (p - v[8].zw - float2(0.0, -3.0)) / float2(9.0, 11.0);
+        return max(exp(-dot(a, a)), exp(-dot(b, b)) * 0.9);
+    }
+    static float rings(float2 p, constant float4 *v) {
+        float sum = 0.0;
+        for (int i = 10; i < 14; i++) {
+            float a = v[i].z;
+            if (a >= 0.0 && a <= 1.0) {
+                float w = (length(p - v[i].xy) - a * 13.0) / (0.25 + a * 0.9);
+                sum += v[i].w * exp(-w * w) * (1.0 - a);
+            }
+        }
+        return sum;
+    }
+    static float meltAt(float below, constant float4 *v) { float q = clamp(below / v[14].w, 0.0, 1.0); return q * q * (3.0 - 2.0 * q); }
+
+    struct GroundOut { float4 position [[position]]; };
+    vertex GroundOut srGroundVertex(uint id [[vertex_id]]) {
+        GroundOut o; o.position = float4(id == 1 ? 3.0 : -1.0, id == 2 ? 3.0 : -1.0, 0.0, 1.0); return o;
+    }
+
+    fragment float4 srGroundFragment(GroundOut in [[stage_in]], constant float4 *v [[buffer(0)]],
+                                     texture2d<float> paper [[texture(0)]], texture2d<float> signs [[texture(1)]]) {
+        constexpr sampler sheet(address::mirrored_repeat, filter::linear, mip_filter::linear, max_anisotropy(8));
+        constexpr sampler strip(address::clamp_to_edge, filter::linear);
+        float2 px = in.position.xy / v[14].y;
+        float k = v[0].x, t = v[0].y, pool = v[0].z, wet = v[1].x, rain = v[1].y, snow = v[1].z, sun = v[1].w, neon = v[2].x, light = v[2].y;
+        float3 lit = v[4].rgb, ink = v[5].rgb, ac = v[6].rgb, ac2 = v[7].rgb;
+        float below = px.y - v[14].x, z = v[14].z * v[9].w / max(below, 0.5), sx = (px.x - v[6].w * 0.5) / v[9].w;
+        float2 p = float2(sx * z + v[5].w, -(z + v[4].w) - v[9].z), c = p - v[9].xy;
+        float pl = glow(p, v), rg = rings(p, v);
+        float2 e1 = (p - v[8].xy - float2(0.0, -1.6)) / float2(3.3, 5.4);
+        float4 A = float4(0.0);
+        if (k < 0.5) {
+            A = over(A, lit, pl * pool);
+            A = over(A, ink, rg * 0.16);
+        } else if (k < 1.5) {
+            float2 u = float2(c.x * 62.2 / 410.0 + 0.5, 1.0 - c.y * 62.2 / 864.0);
+            float3 b = paper.sample(sheet, u).rgb + (H(floor(u * float2(410.0, 864.0))) - 0.5) * v[2].z / 255.0;
+            float cr = c.x * 62.2 / 410.0 + 0.5, a = fract(cr + 0.5) - 0.5, b2 = fract(c.y / v[3].w + 0.5) - 0.5;
+            float sheetFold = v[17].z * ((a > 0.0 ? smoothstep(0.0, 0.004, a) * (1.0 - smoothstep(0.0, 0.06, a)) : 0.0) - (a < 0.0 ? smoothstep(0.0, 0.004, -a) * (1.0 - smoothstep(0.0, 0.06, -a)) : 0.0));
+            float crease = 0.22 * ((b2 > 0.0 ? smoothstep(0.0, 0.003, b2) * (1.0 - smoothstep(0.0, 0.07, b2)) : 0.0) - (b2 < 0.0 ? smoothstep(0.0, 0.003, -b2) * (1.0 - smoothstep(0.0, 0.07, -b2)) : 0.0));
+            float fo = sheetFold + crease;
+            A = over(A, b, v[2].w);
+            A = over(A, lit, pl * pool * (1.0 + 0.25 * N(p * 3.0)));
+            A = over(A, fo > 0.0 ? float3(1.0) : float3(0.0), abs(fo) * (light > 0.5 ? 0.10 : 0.13));
+            A = over(A, float3(0.0), (1.0 - pl) * (light > 0.5 ? 0.035 : 0.10));
+        } else if (k < 2.5) {
+            float r1 = (p.x - v[15].x - v[15].z * sin(-p.y * v[17].x + v[15].w)) / v[15].y, r2 = (p.x - v[16].x - v[16].z * sin(-p.y * v[17].x + v[16].w)) / v[16].y;
+            float rut = max(exp(-r1 * r1 * r1 * r1), exp(-r2 * r2 * r2 * r2)) * (0.55 + 0.45 * N(p * float2(2.2, 0.9)));
+            float lip = max(exp(-pow(abs(abs(r1) - 1.35) / 0.35, 2.0)), exp(-pow(abs(abs(r2) - 1.35) / 0.35, 2.0)));
+            float n = N(p * 0.22) * 0.6 + N(p * 0.55 + 4.0) * 0.4 + rut * 0.10, pd = smoothstep(0.42, 0.62, n) * wet;
+            A = over(A, float3(0.02, 0.03, 0.05), (1.0 - pd) * (0.20 * wet + 0.05));
+            float gl = N(float2(sx * 26.0 + N(p * 0.9) * 1.3, z * 0.10)) * N(float2(sx * 9.0, z * 0.5 + t * 0.12));
+            A = over(A, ink, pd * (0.01 + 0.20 * gl));
+            if (snow > 0.01) {
+                float ee = 0.35, m = N(p * 0.17) * 0.65 + N(p * 0.42) * 0.35;
+                float mx = N(p * 0.17 + float2(ee * 0.17, 0.0)) * 0.65 + N(p * 0.42 + float2(ee * 0.42, 0.0)) * 0.35 - m;
+                float mz = N(p * 0.17 + float2(0.0, ee * 0.17)) * 0.65 + N(p * 0.42 + float2(0.0, ee * 0.42)) * 0.35 - m;
+                float L = clamp(0.5 + (mx * -7.0 + mz * 6.0), 0.0, 1.0);
+                A = over(A, float3(0.93, 0.96, 1.0), snow * (0.01 + 0.19 * L));
+                A = over(A, float3(0.10, 0.17, 0.28), snow * (1.0 - L) * 0.26);
+                A = over(A, float3(0.10, 0.17, 0.28), snow * rut * 0.16);
+                A = over(A, float3(0.93, 0.96, 1.0), snow * lip * 0.035);
+            }
+            if (sun > 0.01) {
+                float sh = smoothstep(0.40, 0.60, N(p * 0.13 + float2(t * 0.02, 0.0)) * 0.6 + N(p * 0.31 + 7.0) * 0.4), gr = N(p * 5.0) * 0.5 + N(p * 11.0) * 0.5;
+                A = over(A, float3(0.03, 0.07, 0.16), sun * sh * 0.20);
+                A = over(A, float3(1.0, 0.95, 0.84), sun * ((1.0 - sh) * 0.09 + 0.05 * gr) + sun * 0.15 * smoothstep(-0.35, 0.5, sx) * smoothstep(14.0, 60.0, z));
+            }
+            if (rain > 0.01) {
+                for (int i = 0; i < 2; i++) {
+                    float s = i == 0 ? 0.95 : 1.7;
+                    float2 q = p * s + float(i) * 5.0, ic = floor(q), f = fract(q) - 0.5;
+                    float r0 = H(ic + 3.0), beat = t * (0.75 + r0 * 0.5) + r0 * 7.0, ph = fract(beat);
+                    float2 j = (float2(H(ic + floor(beat)), H(ic + 8.0 + floor(beat))) - 0.5) * 0.5;
+                    float r = length(f - j), wd = 0.018 + fwidth(r) * 0.8, y = (r - ph * 0.34) / wd;
+                    A = over(A, ink, rain * exp(-y * y) * (1.0 - ph) * 0.36);
+                }
+            }
+            A = over(A, lit, pl * pool);
+            A = over(A, ink, clamp(rg, 0.0, 1.0) * 0.5);
+        } else {
+            float r = floor(p.y / 3.1);
+            float2 q = float2(p.x / 4.6 + (r - 2.0 * floor(r / 2.0)) * 0.5, p.y / 3.1);
+            float h = H(float2(floor(q.x), r)), jx = seam(q.x, 0.011), jy = seam(q.y, 0.016), j = max(jx, jy);
+            A = over(A, float3(0.0), (0.06 + 0.20 * h) * 0.7);
+            A = over(A, ink, 0.018 * h);
+            A = over(A, ink, (seam(q.x + 0.018, 0.008) + seam(q.y + 0.03, 0.010)) * 0.07 * (1.0 - j));
+            A = over(A, float3(0.0), j * 0.55);
+            float wob = N(p * 1.7) * 0.05 + h * 0.02 - 0.035;
+            float2 s = signs.sample(strip, float2((sx + wob + 0.4) / 0.8, 0.5)).rg;
+            float br = (0.35 + 0.65 * N(float2(p.x * 0.7, p.y * 0.9))) * smoothstep(16.0, 60.0, z) * neon * (1.0 - j * 0.6) * (0.25 + 0.75 * wet);
+            A = over(A, ac, s.x * br);
+            A = over(A, ac2, s.y * br);
+            A = over(A, lit, pl * pool);
+            A = over(A, mix(ac, float3(1.0), 0.4), clamp(rg, 0.0, 1.0) * 0.42 * (1.0 - j));
+        }
+        A = over(A, v[3].rgb, min(1.0, exp(-dot(e1, e1)) * 1.25) * v[0].w);
+        // 提示那几行字底下：正数往黑压，负数往白压
+        A = over(A, float3(v[17].w < 0.0 ? 1.0 : 0.0), abs(v[17].w) * smoothstep(0.75, 0.83, px.y / v[7].w));
+        float a = A.a * (below > 0.0 ? meltAt(below, v) : 0.0);
+        return float4(A.rgb * a, a);
+    }
+
+    // 一粒一粒的：尘、雪的闪光、空中飘的、脚印。每粒三组数：x 远近 半径 相位 ｜ 出现的门槛 多亮 快慢 种类 ｜ 高 循环多长 _ _
+    struct MarkOut { float4 position [[position]]; float2 uv; float4 color; float ring; };
+    vertex MarkOut srGroundMarkVertex(uint id [[vertex_id]], uint which [[instance_id]], constant float4 *v [[buffer(0)]], constant float4 *marks [[buffer(1)]]) {
+        float4 m = marks[which * 3], n = marks[which * 3 + 1], g = marks[which * 3 + 2];
+        float kind = n.w, t = v[0].y, d = m.y, x = m.x, y = 0.0;
+        if (g.y > 0.0) { float w = m.y - 6.0 - v[9].z; d = 6.0 + w - g.y * floor(w / g.y); }
+        if (kind > 1.5 && kind < 2.5) { float w = g.x + t * n.z; y = w - 24.0 * floor(w / 24.0); x += sin(t / 1.3 + m.w) * 1.43; }
+        float far = d - v[4].w, k = v[9].w / max(far, 0.5);
+        float2 at = float2(v[6].w * 0.5 + (x - v[5].w) * k, v[14].x + (v[14].z - y) * k);
+        float2 p = float2(x, -d - v[9].z);
+        float r = m.z * k, seen = max(r, 0.8), alpha = n.y;
+        float3 c = float3(1.0);
+        float2 size = float2(seen);
+        if (kind < 1.5) {
+            float pl = glow(p, v), thin = clamp((r * r) / (seen * seen) * 3.0, 0.0, 1.0), D = clamp(pl * 1.25 + 0.16, 0.0, 1.0);
+            alpha *= thin * (0.55 + 0.45 * sin(t * n.z + m.w)) * (1.0 - smoothstep(0.8, 1.0, (d - 6.0) / g.y));
+            if (kind < 0.5) { c = v[5].rgb; alpha = n.x > D ? 0.0 : clamp(alpha * (0.5 + pl * 0.75) * (1.0 + rings(p, v) * 3.0), 0.0, 0.95); } else { alpha *= v[1].z; }
+        } else if (kind < 2.5) { c = v[0].x > 0.5 && v[0].x < 1.5 ? float3(1.0, 0.98, 0.94) : v[0].x < 0.5 ? float3(0.81, 0.84, 1.0) : float3(1.0); }
+        else { size = float2(m.z * k, m.z * v[14].z * v[9].w / (max(far, 0.5) * max(far, 0.5))); c = kind > 3.5 ? v[6].rgb : float3(g.z, g.w, n.x); }
+        if (kind < 1.5 || kind > 2.5) alpha *= meltAt(at.y - v[14].x, v);
+        if (far < 0.8) alpha = 0.0;
+        float2 q = float2((id & 1) == 0 ? -1.0 : 1.0, id < 2 ? -1.0 : 1.0);
+        float reach = kind > 2.5 ? 1.15 : 1.6;
+        float2 s = at + q * size * reach;
+        MarkOut o;
+        o.position = float4(s.x / v[6].w * 2.0 - 1.0, 1.0 - s.y / v[7].w * 2.0, 0.0, 1.0);
+        o.uv = q * reach; o.color = float4(c, alpha); o.ring = kind;
+        return o;
+    }
+    fragment float4 srGroundMarkFragment(MarkOut in [[stage_in]]) {
+        float r = length(in.uv), a;
+        if (in.ring > 3.5) { a = smoothstep(0.84, 0.90, r) * (1.0 - smoothstep(0.98, 1.05, r)); }
+        else if (in.ring > 2.5) { a = 1.0 - smoothstep(0.88, 1.08, r); }
+        else { a = exp(-r * r * 1.6); }
+        a *= in.color.a;
+        return float4(in.color.rgb * a, a);
+    }
+    """
+}
+#endif
