@@ -4,13 +4,19 @@ import SRCore
 import SRQuestions
 import SRSkins
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+private typealias QZSortingPlatformFont = UIFont
+#else
+import AppKit
+private typealias QZSortingPlatformFont = NSFont
+#endif
 
 /// 字体、量字、画那一整张。
 enum QZSortingFace {
     /// 纸本用楷体，另外三套系统字；类名粗一号（楷体只有一种粗细）。
     static func text(_ look: Look, _ size: Double, isHead: Bool) -> CTFont {
-        look == .paper ? CTFontCreateWithName("CYWenKai-Regular" as CFString, size, nil) : UIFont.systemFont(ofSize: size, weight: isHead ? .semibold : .medium) as CTFont
+        look == .paper ? CTFontCreateWithName("CYWenKai-Regular" as CFString, size, nil) : QZSortingPlatformFont.systemFont(ofSize: size, weight: isHead ? .semibold : .medium) as CTFont
     }
 
     static func measure(_ look: Look) -> QZSortingLayout.Measure {
