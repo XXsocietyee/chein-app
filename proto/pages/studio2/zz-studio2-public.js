@@ -13,12 +13,12 @@
   const PG = 'studio2-public';
 
   Object.assign(P.stateNames, {
-    'pass-none': '还没申请资格', 'pass-id': '先实名登记', 'pass-ask': '申请资格', 'pass-wait': '资格审核中', 'pass-no': '资格没通过',
+    'pass-none': '未申请资格', 'pass-id': '需实名登记', 'pass-ask': '申请资格', 'pass-wait': '资格审核中', 'pass-no': '资格没通过',
     'pass-back': '资格申请已撤回', 'pass-soon': '资格快到期', 'pass-out': '资格到期', 'pass-off': '资格已停用', 'pass-drop': '放弃资格',
-    'check-none': '这一版还没送审', 'check-wait': '这一版审核中', 'check-no': '这一版没通过', 'check-back': '送审已撤回',
-    'check-off': '审核被收回', 'check-void': '审核已失效', 'not-live': '这一版还没上线', region: '选地区', confirm: '公开确认',
-    'reason-bad': '原因里有联系方式', live: '已公开', more: '放给更多人', swap: '换成这一版', stop: '停止公开', stopped: '已停止公开',
-    'appeal-won': '申诉已通过', unknown: '结果没收到', changed: '状态变了', 'signed-out': '未登录', loading: '加载中', error: '读取失败', closed: '还没开放',
+    'check-none': '未送审', 'check-wait': '审核中', 'check-no': '没通过', 'check-back': '送审已撤回',
+    'check-off': '审核被收回', 'check-void': '需重新审核', 'not-live': '未上线', region: '地区', confirm: '公开确认',
+    'reason-bad': '原因里有联系方式', live: '已公开', more: '扩大范围', swap: '换成新版本', stop: '停止公开', stopped: '已停止公开',
+    'appeal-won': '申诉已通过', unknown: '未确认', changed: '内容已更新', 'signed-out': '未登录', loading: '加载中', error: '读取失败', closed: '暂未开放',
   });
   P.parents[PG] = 'studio2-versions';
 
@@ -46,7 +46,7 @@
     return !/1[3-9][0-9]{9}|私信|聊天记录|私聊|微信号/.test(f);
   };
   E.change = (m) => (!E.isOut(m) ? 'first' : !E.isMine(m) ? 'swap' : m.share !== m.release.share || m.region !== m.release.region ? 'edit' : 'same');
-  E.reasons = (k, m) => ({ first: ['第一次公开', '先给少数人看看'], swap: [`换成第 ${m.version.no} 版`, '以前那版有问题'], edit: m.release && m.share < m.release.share ? ['先少放一点', '发现了问题'] : ['反馈不错，多放一些', '换个地区试试'], stop: ['要改故事', '发现了问题', '活动结束了'] }[k] || []);
+  E.reasons = (k, m) => ({ first: ['首次公开', '小范围试放'], swap: [`换成第 ${m.version.no} 版`, '旧版本有问题'], edit: m.release && m.share < m.release.share ? ['缩小范围', '发现问题'] : ['反馈良好，扩大范围', '更换地区'], stop: ['修改故事', '发现问题', '活动结束'] }[k] || []);
   E.release = (m, reason) => {
     if (!E.canRelease(m) || !E.SHARES.includes(m.share) || !E.reasonOK(reason)) return false;
     const swap = E.isOut(m) && !E.isMine(m);
@@ -77,7 +77,7 @@
     };
     const p = (o) => Object.assign(m.pass, o), c = (o) => Object.assign(m.check, o);
     const noPass = (o) => { p(Object.assign({ status: 'none', no: 0, left: 0, date: '', until: '' }, o)); c({ status: 'none', pass: 0, date: '' }); };
-    const out = (o) => { m.release = Object.assign({ version: 3, share: 10, region: 'CN' }, o); m.share = m.release.share; m.region = m.release.region; m.log = [{ t: '10% · 全国', r: '反馈不错，多放一些', d: '12月21日' }, { t: '1% · 全国', r: '第一次公开', d: '12月20日' }]; };
+    const out = (o) => { m.release = Object.assign({ version: 3, share: 10, region: 'CN' }, o); m.share = m.release.share; m.region = m.release.region; m.log = [{ t: '10% · 全国', r: '反馈良好，扩大范围', d: '12月21日' }, { t: '1% · 全国', r: '首次公开', d: '12月20日' }]; };
     if (state === 'pass-none' || state === 'pass-ask') noPass();
     if (state === 'pass-ask') m.sheet = 'ask';
     if (state === 'pass-id') { noPass(); m.registered = false; }
@@ -96,13 +96,13 @@
     if (state === 'check-void') c({ status: 'invalidated', pass: 6, date: '11月20日' });
     if (state === 'not-live') m.version.live = false;
     if (state === 'region') m.sheet = 'region';
-    if (state === 'confirm') { m.sheet = 'go'; m.reason = '第一次公开'; }
+    if (state === 'confirm') { m.sheet = 'go'; m.reason = '首次公开'; }
     if (state === 'reason-bad') { m.sheet = 'go'; m.own = true; m.reason = '想聊剧情加微信号 yuye'; }
     if (['live', 'more', 'stop', 'unknown'].includes(state)) out();
     if (state === 'more') m.share = 50;
     if (state === 'swap') { out({ version: 2 }); m.share = 10; }
     if (state === 'stop') m.sheet = 'stop';
-    if (state === 'stopped') { out({ share: 0 }); m.share = 10; m.log.unshift({ t: '停止公开', r: '要改故事', d: '12月21日' }); }
+    if (state === 'stopped') { out({ share: 0 }); m.share = 10; m.log.unshift({ t: '停止公开', r: '修改故事', d: '12月21日' }); }
     if (state === 'appeal-won') { m.won = true; out({ share: 0 }); m.share = 10; }
     if (state === 'unknown') { m.note = 'unknown'; m.share = 50; }
     if (state === 'changed') m.note = 'changed';
@@ -272,7 +272,7 @@
   const check = (k, on, t) => `<button class="ck" role="checkbox" data-t="${k}" aria-checked="${!!on}"><span>${t}</span>${tick}</button>`;
 
   /* ---------------- views ---------------- */
-  const passTile = (m, one) => `<button class="tl${one ? ' one' : ''}" data-t="pass" aria-label="公开资格，还有 ${m.pass.left} 天，${m.pass.until}到期"><span class="v">${ring(m.pass.left)}<b>${m.pass.left}</b></span><span><b>还有 ${m.pass.left} 天</b><small>${m.pass.until}到期</small></span></button>`;
+  const passTile = (m, one) => `<button class="tl${one ? ' one' : ''}" data-t="pass" aria-label="公开资格，还有 ${m.pass.left} 天，${m.pass.until}到期"><span class="v">${ring(m.pass.left)}<b>${m.pass.left}</b></span><span><b>剩余 ${m.pass.left} 天</b><small>${m.pass.until}到期</small></span></button>`;
   const verTile = (m) => `<button class="tl" data-t="versions" aria-label="第 ${m.version.no} 版，审核已通过"><span class="v" style="background-image:url(${COVER})"></span><span><b>第 ${m.version.no} 版</b><small>已通过</small></span></button>`;
   const later = (a) => `<div class="nx">${a.map((x) => `<div><i aria-hidden="true">${x[0]}</i>${x[1]}</div>`).join('')}</div>`;
   const reasonBub = (t, who) => (t ? `<div class="bub"><b>${esc(t)}</b><small>${who || '审核员'}</small></div>` : '');
@@ -282,26 +282,26 @@
     const p = m.pass, st = p.status;
     const L = {
       none: ['', '30 天', '公开资格'], withdrawn: ['', '30 天', '申请已撤回'], pending: ['', '审核中', `${p.date}提交`],
-      rejected: ['', '没通过', p.date], revoked: ['', '已停用', '公开资格'], expired: ['', '到期了', p.until],
+      rejected: ['', '没通过', p.date], revoked: ['', '已停用', '公开资格'], expired: ['', '已到期', p.until],
     }[st] || ['', '30 天', '公开资格'];
     const open = ['none', 'withdrawn'].includes(st);
-    const sub = !m.registered ? '先做一次实名登记' : { expired: '故事已停止公开', revoked: '故事已停止公开', pending: '通过后就能送审故事' }[st] || '免费的故事，三步就能公开';
+    const sub = !m.registered ? '需实名登记' : { expired: '已停止公开', revoked: '已停止公开', pending: '资格审核中' }[st] || '公开故事';
     return {
       H: '公开', S: sub,
-      body: `<div class="pass${open ? ' o' : ''}${st === 'pending' ? ' wait' : ''}" role="img" aria-label="${L[1]}，${L[2]}">${ring(0)}<div class="c"><b class="w">${L[1]}</b><small>${L[2]}</small></div></div>${reasonBub(p.reason)}${later([[2, '审核这一版'], [3, '选给谁看']])}`,
-      btm: !m.registered ? btn('id', '去实名登记') : st === 'pending' ? btn('', '审核中', true) + txt('ask-back', '撤回申请') : btn('ask', open && st === 'none' ? '申请资格' : '重新申请'),
+      body: `<div class="pass${open ? ' o' : ''}${st === 'pending' ? ' wait' : ''}" role="img" aria-label="${L[1]}，${L[2]}">${ring(0)}<div class="c"><b class="w">${L[1]}</b><small>${L[2]}</small></div></div>${reasonBub(p.reason)}${later([[2, '审核'], [3, '公开范围']])}`,
+      btm: !m.registered ? btn('id', '实名登记') : st === 'pending' ? btn('', '审核中', true) + txt('ask-back', '撤回申请') : btn('ask', open && st === 'none' ? '申请资格' : '重新申请'),
     };
   }
   function stepCheck(m) {
     const c = m.check, st = c.status, bad = ['rejected', 'revoked'].includes(st) && c.byReviewer;
-    const badge = { pending: '审核中', rejected: '没通过', revoked: '审核被收回', withdrawn: '已撤回', invalidated: '要重新送审' }[st];
-    const S1 = { pending: `${c.date}送审`, rejected: `${c.date}审核`, revoked: '故事已停止公开', invalidated: '换了新资格，旧的审核不能再用' }[st] || '公开前再看一遍这一版';
+    const badge = { pending: '审核中', rejected: '没通过', revoked: '审核被收回', withdrawn: '已撤回', invalidated: '需重新审核' }[st];
+    const S1 = { pending: `${c.date}送审`, rejected: `${c.date}审核`, revoked: '已停止公开', invalidated: '需重新审核' }[st] || `第 ${m.version.no} 版`;
     const ready = m.ok.a && m.ok.b;
     const cks = `<div class="cks">${check('ok-a', m.ok.a, '素材都有授权')}${check('ok-b', m.ok.b, '没有真人的隐私')}</div>`;
     return {
       H: '审核', S: S1,
-      body: `<div class="ver" role="img" aria-label="${esc(m.work)}，第 ${m.version.no} 版" style="background-image:url(${COVER})">${badge ? `<span class="bdg">${badge}</span>` : ''}<div class="t"><b>第 ${m.version.no} 版</b><small>${esc(m.work)}</small></div></div>${bad ? reasonBub(c.reason) : ''}${st === 'pending' ? '' : cks}<div class="tls">${passTile(m, true)}</div>${later([[3, '选给谁看']])}`,
-      btm: st === 'pending' ? btn('', '审核中', true) + txt('check-back', '撤回送审') : bad ? btn('edit', '去改故事') + `<button class="tb" data-t="send"${ready ? '' : ' disabled'}>不用改，换一位审核员看</button>` : btn('send', ready ? '送审' : '先确认两件事', !ready),
+      body: `<div class="ver" role="img" aria-label="${esc(m.work)}，第 ${m.version.no} 版" style="background-image:url(${COVER})">${badge ? `<span class="bdg">${badge}</span>` : ''}<div class="t"><b>第 ${m.version.no} 版</b><small>${esc(m.work)}</small></div></div>${bad ? reasonBub(c.reason) : ''}${st === 'pending' ? '' : cks}<div class="tls">${passTile(m, true)}</div>${later([[3, '公开范围']])}`,
+      btm: st === 'pending' ? btn('', '审核中', true) + txt('check-back', '撤回送审') : bad ? btn('edit', '编辑故事') + `<button class="tb" data-t="send"${ready ? '' : ' disabled'}>申请复核</button>` : btn('send', '送审', !ready),
     };
   }
   function whoCard(m) {
@@ -310,17 +310,17 @@
       <button class="rw" data-t="region" aria-label="地区，${E.city(m.region)}"><span>地区</span><em>${E.city(m.region)}</em>${svg('go')}</button>`;
   }
   function releaseBtn(m) {
-    if (!m.version.live) return btn('versions', '先让这一版上线');
+    if (!m.version.live) return btn('versions', `上线第 ${m.version.no} 版`);
     const k = E.change(m);
     if (k === 'same') return txt('stop', '停止公开'); // the title already says 已公开
-    const t = k === 'first' ? '公开' : k === 'swap' ? `换成第 ${m.version.no} 版` : m.region !== m.release.region ? '改范围' : m.share > m.release.share ? '放给更多人' : '放给少一点人';
+    const t = k === 'first' ? '公开' : k === 'swap' ? `换成第 ${m.version.no} 版` : m.region !== m.release.region ? '修改范围' : m.share > m.release.share ? '扩大范围' : '缩小范围';
     return btn('go', t) + (E.isOut(m) ? txt('stop', '停止公开') : '');
   }
   function stepWho(m) {
     const out = E.isOut(m), mine = E.isMine(m);
-    const sub = m.won ? '申诉已通过，再公开一次就好' : !m.version.live ? '第 ' + m.version.no + ' 版还没上线' : out ? (mine ? `第 ${m.version.no} 版 · ${E.city(m.release.region)}` : `现在公开的是第 ${m.release.version} 版`) : m.release ? '已停止公开' : `第 ${m.version.no} 版可以公开了`;
-    const nt = { unknown: '<div class="ntc" role="status"><span>还没收到结果</span><button data-t="again">再查一次</button></div>', changed: '<div class="ntc" role="status"><span>刚在别处改过，请再看一遍</span><button data-t="seen">好</button></div>' }[m.note] || '';
-    return { H: out ? '已公开' : '给谁看', S: sub, body: `${nt}${whoCard(m)}<div class="tls">${passTile(m)}${verTile(m)}</div>${logs(m)}`, btm: m.note === 'unknown' ? btn('', '等结果', true) : releaseBtn(m) };
+    const sub = m.won ? '申诉已通过' : !m.version.live ? `第 ${m.version.no} 版未上线` : out ? (mine ? `第 ${m.version.no} 版 · ${E.city(m.release.region)}` : `已公开 · 第 ${m.release.version} 版`) : m.release ? '已停止公开' : `第 ${m.version.no} 版 · 可公开`;
+    const nt = { unknown: '<div class="ntc" role="status"><span>未确认</span><button data-t="again">再查一次</button></div>', changed: '<div class="ntc" role="status"><span>内容已更新</span><button data-t="seen">查看</button></div>' }[m.note] || '';
+    return { H: out ? '已公开' : '给谁看', S: sub, body: `${nt}${whoCard(m)}<div class="tls">${passTile(m)}${verTile(m)}</div>${logs(m)}`, btm: m.note === 'unknown' ? btn('', '待确认', true) : releaseBtn(m) };
   }
   const btn = (k, t, off) => `<button class="kb" data-t="${k}"${off ? ' disabled' : ''}>${t}</button>`;
   const txt = (k, t) => `<button class="tb" data-t="${k}">${t}</button>`;
@@ -329,35 +329,35 @@
   const head = (t) => `<div class="hx"><b id="${PG}-sht">${t}</b><button class="rb cl" data-t="close" aria-label="关闭">${svg('x')}</button></div>`;
   function reasonBlock(m, k) {
     const bad = m.own && m.reason.trim() && !E.reasonOK(m.reason);
-    return `<div class="rsn" role="radiogroup" aria-label="原因">${E.reasons(k, m).map((r) => `<button role="radio" data-t="reason" data-r="${esc(r)}" class="${!m.own && m.reason === r ? 'on' : ''}" aria-checked="${!m.own && m.reason === r}">${esc(r)}</button>`).join('')}<button role="radio" data-t="own" class="${m.own ? 'on' : ''}" aria-checked="${m.own}">自己写</button></div>${m.own ? `<textarea class="own" aria-label="原因" aria-describedby="${PG}-kep ${PG}-bad" placeholder="为什么改">${esc(m.reason)}</textarea><small class="kep" id="${PG}-kep">会留在公开记录里</small><small class="bad" id="${PG}-bad" aria-live="polite">${bad ? badText(m.reason) : ''}</small>` : ''}`;
+    return `<div class="rsn" role="radiogroup" aria-label="原因">${E.reasons(k, m).map((r) => `<button role="radio" data-t="reason" data-r="${esc(r)}" class="${!m.own && m.reason === r ? 'on' : ''}" aria-checked="${!m.own && m.reason === r}">${esc(r)}</button>`).join('')}<button role="radio" data-t="own" class="${m.own ? 'on' : ''}" aria-checked="${m.own}">自定义</button></div>${m.own ? `<textarea class="own" aria-label="原因" aria-describedby="${PG}-kep ${PG}-bad" placeholder="为什么改">${esc(m.reason)}</textarea><small class="kep" id="${PG}-kep">会留在公开记录里</small><small class="bad" id="${PG}-bad" aria-live="polite">${bad ? badText(m.reason) : ''}</small>` : ''}`;
   }
-  const need = (m) => (m.own ? '写一个原因' : '选一个原因');
-  const badText = (t) => (Array.from(t.trim()).length > 200 ? '最多 200 字' : '不能有链接、电话或微信号');
+  const need = (m) => (m.own ? '填写原因' : '选择原因');
+  const badText = (t) => (Array.from(t.trim()).length > 200 ? '最多 200 字' : '不可包含链接、电话或微信号');
   function sheetBody(m) {
     const k = m.sheet;
-    if (k === 'ask') return `${head('申请公开资格')}<p>通过后 30 天有效。现在还不会公开任何故事。</p><div class="cks">${check('agree', m.agree, '故事免费公开，原创和内容由我负责')}</div>${btn('ask-ok', '提交', !m.agree)}`;
-    if (k === 'pass') return `${head('公开资格')}<div class="fct"><div><b>${m.pass.left} 天</b><small>还剩</small></div><div><b>${m.pass.until}</b><small>到期</small></div></div><p>到期后故事会停止公开，要重新申请。</p><div style="height:12px"></div>${btn('close', '好')}${txt('drop', '放弃资格')}`;
-    if (k === 'drop') return `${head('放弃资格？')}<p>${E.isOut(m) ? '故事会停止公开。' : ''}以后重新申请通过，也要再公开一次。</p><div style="height:14px"></div>${btn('drop-ok', '放弃资格')}${txt('close', '留着')}`;
+    if (k === 'ask') return `${head('申请公开资格')}<p>有效期 30 天</p><div class="cks">${check('agree', m.agree, '故事免费公开，原创和内容由我负责')}</div>${btn('ask-ok', '提交', !m.agree)}`;
+    if (k === 'pass') return `${head('公开资格')}<div class="fct"><div><b>${m.pass.left} 天</b><small>还剩</small></div><div><b>${m.pass.until}</b><small>到期</small></div></div><p>到期后停止公开</p><div style="height:12px"></div>${btn('close', '好')}${txt('drop', '放弃资格')}`;
+    if (k === 'drop') return `${head('放弃资格？')}<p>${E.isOut(m) ? '故事将停止公开。' : ''}重新获得资格后需再次公开。</p><div style="height:14px"></div>${btn('drop-ok', '放弃资格')}${txt('close', '取消')}`;
     if (k === 'region') {
       const l = E.find(m.q);
-      return `${head('哪里的人看得到')}<input class="sch" type="search" aria-label="找城市" placeholder="找城市" value="${esc(m.q)}"><div class="cty" role="radiogroup" aria-label="地区">${cities(m, l)}</div><p>按大家自己填的城市算，不看定位。</p>`;
+      return `${head('地区')}<input class="sch" type="search" aria-label="搜索城市" placeholder="搜索城市" value="${esc(m.q)}"><div class="cty" role="radiogroup" aria-label="地区">${cities(m, l)}</div>`;
     }
     if (k === 'go') {
-      const c = E.change(m), t = c === 'swap' ? `换成第 ${m.version.no} 版？` : c === 'edit' ? '改成这样？' : '公开这个故事？', ok = E.reasonOK(m.reason);
-      return `${head(t)}<div class="fct"><div><b>${m.share}%</b><small>的队长</small></div><div><b>${E.city(m.region)}</b><small>第 ${m.version.no} 版</small></div></div>${reasonBlock(m, c)}${btn('go-ok', ok ? (c === 'first' ? '公开' : '确定') : need(m), !ok)}`;
+      const c = E.change(m), t = c === 'swap' ? `换成第 ${m.version.no} 版？` : c === 'edit' ? '修改范围？' : '公开故事？', ok = E.reasonOK(m.reason);
+      return `${head(t)}<div class="fct"><div><b>${m.share}%</b><small>队长</small></div><div><b>${E.city(m.region)}</b><small>第 ${m.version.no} 版</small></div></div>${reasonBlock(m, c)}${btn('go-ok', ok ? (c === 'first' ? '公开' : '确定') : need(m), !ok)}`;
     }
-    if (k === 'stop') { const ok = E.reasonOK(m.reason); return `${head('停止公开？')}<p>没开局的人就看不到这个故事了。</p>${reasonBlock(m, 'stop')}${btn('stop-ok', ok ? '停止公开' : need(m), !ok)}`; }
+    if (k === 'stop') { const ok = E.reasonOK(m.reason); return `${head('停止公开？')}<p>未开始的队伍将看不到此故事。</p>${reasonBlock(m, 'stop')}${btn('stop-ok', ok ? '停止公开' : need(m), !ok)}`; }
     return '';
   }
-  const cities = (m, l) => (l.length ? l.map((c) => `<button role="radio" data-t="city" data-c="${c[0]}" class="${m.region === c[0] ? 'on' : ''}" aria-checked="${m.region === c[0]}">${c[1]}${m.region === c[0] ? svg('ok') : ''}</button>`).join('') : '<p>没找到这个城市</p>');
+  const cities = (m, l) => (l.length ? l.map((c) => `<button role="radio" data-t="city" data-c="${c[0]}" class="${m.region === c[0] ? 'on' : ''}" aria-checked="${m.region === c[0]}">${c[1]}${m.region === c[0] ? svg('ok') : ''}</button>`).join('') : '<p>无结果</p>');
   const frame = (m) => `<button class="${PG}-dim" data-t="close" aria-label="关闭" tabindex="-1"></button><div class="${PG}-shx" role="dialog" aria-modal="true" aria-labelledby="${PG}-sht"${m.sheet ? '' : ' aria-hidden="true"'}>${m.sheet ? sheetBody(m) : ''}</div>`;
 
-  const midView = (t, p, b) => `<div class="${PG}-sc"><div class="hd1">${backBtn}</div><div class="mid"><b>${t}</b><p>${p}</p>${b}</div></div>`;
+  const midView = (t, p, b) => `<div class="${PG}-sc"><div class="hd1">${backBtn}</div><div class="mid"><b>${t}</b>${p ? `<p>${p}</p>` : ''}${b}</div></div>`;
   function view(state, m) {
     if (state === 'loading') return `<div class="${PG}-sc" role="progressbar" aria-label="加载中"><div class="hd1">${backBtn}</div><div class="vsk"><i style="width:38%;height:36px;margin-top:18px"></i><i style="width:56%"></i><i style="height:auto;aspect-ratio:374/392;border-radius:32px"></i><i style="height:58px;border-radius:24px"></i></div></div>`;
-    if (state === 'error') return midView('读不到公开状态', '网络断了，或者服务器没有回应。', '<button class="kb" data-t="retry">重试</button>');
-    if (state === 'closed') return midView('公开', '这里还没开放。', '<button class="kb" data-t="back">返回</button>');
-    if (state === 'signed-out') return midView('公开', '登录后才能公开故事。', '<button class="kb" data-t="login">登录</button>');
+    if (state === 'error') return midView('网络异常', '', '<button class="kb" data-t="retry">重试</button>');
+    if (state === 'closed') return midView('暂未开放', '', '<button class="kb" data-t="back">返回</button>');
+    if (state === 'signed-out') return midView('未登录', '', '<button class="kb" data-t="login">登录</button>');
     const v = [stepPass, stepCheck, stepWho][E.step(m) - 1](m);
     return `<div class="${PG}-sc"><div class="hd1">${backBtn}</div><div class="H" role="heading" aria-level="1">${v.H}</div><div class="S">${v.S}</div>${v.body}</div><div class="${PG}-btm">${v.btm}</div>${frame(m)}`;
   }
@@ -428,10 +428,10 @@
         if (k === 'send') {
           if (!E.canSend(m) || !m.ok.a || !m.ok.b) return;
           const ap = E.isAppeal(m); Object.assign(m.check, { status: 'pending', pass: m.pass.no, date: '刚刚', reason: '', byReviewer: false }); m.ok = { a: false, b: false };
-          done(ap ? '会换一位审核员看' : '已送审'); return;
+          done(ap ? '已申请复核' : '已送审'); return;
         }
-        if (k === 'check-back') { if (m.check.status !== 'pending') return; m.check.status = 'withdrawn'; done('送审已撤回'); return; }
-        if (m.note === 'unknown' && ['share', 'region'].includes(k)) { P.toast('先等结果'); return; } // nothing new may be sent before the last answer is known
+        if (k === 'check-back') { if (m.check.status !== 'pending') return; m.check.status = 'withdrawn'; done('已撤回送审'); return; }
+        if (m.note === 'unknown' && ['share', 'region'].includes(k)) { P.toast('待确认'); return; } // nothing new may be sent before the last answer is known
         if (k === 'share') { setShare(+b.dataset.n); return; }
         if (k === 'region') { m.q = ''; open('region', b); return; }
         if (k === 'city') { m.region = b.dataset.c; tap('selection'); m.sheet = null; paint('[data-t="region"]'); return; }
@@ -441,10 +441,10 @@
         if (k === 'own') { m.own = true; m.reason = ''; sheetPaint('.own'); return; }
         if (k === 'go-ok') {
           const c = E.change(m); if (!E.release(m, m.reason)) return;
-          done(c === 'first' ? `${m.share}% 的队长看得到了` : '改好了'); return;
+          done(c === 'first' ? `已公开 · ${m.share}%` : '已更新'); return;
         }
         if (k === 'stop-ok') { if (!E.stop(m, m.reason)) return; done('已停止公开'); return; }
-        if (k === 'again') { b.disabled = true; b.textContent = '在查'; setTimeout(() => { if (!host.isConnected) return; m.note = ''; m.release.share = m.share; m.log.unshift({ t: `${m.share}% · ${E.city(m.region)}`, r: '反馈不错，多放一些', d: '刚刚' }); done('改好了'); }, reduce() ? 300 : 900); return; }
+        if (k === 'again') { b.disabled = true; b.textContent = '查询中'; setTimeout(() => { if (!host.isConnected) return; m.note = ''; m.release.share = m.share; m.log.unshift({ t: `${m.share}% · ${E.city(m.region)}`, r: '反馈良好，扩大范围', d: '刚刚' }); done('已更新'); }, reduce() ? 300 : 900); return; }
         if (k === 'seen') { m.note = ''; paint('.shr .on'); return; }
         if (k === 'retry') { st = 'loading'; paint(); setTimeout(() => { if (!host.isConnected) return; st = 'normal'; Object.assign(m, build('normal')); paint(); }, reduce() ? 300 : 800); }
       });
