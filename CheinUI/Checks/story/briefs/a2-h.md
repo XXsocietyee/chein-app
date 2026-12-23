@@ -8,6 +8,13 @@
 App 现有代码（chein-app，只读）：`CheinUI/Sources/L19Games/L19Sheets.swift`（tools、bag、hints、clues、evidence、record、item 这几张卡，现在用的是样例数据）、`L19PlayMenu.swift`、`Core/PlayThemeBackpack.swift`、`Core/PlayHelpLadder.swift`、`Core/PlayThemeRecords.swift`、`App/CheinDataL19GamesLive.swift`
 掷骰合同（chengyin 分支 `dice/m2-contract`，只读）：`contract/dice-run/README.md`、`samples.json`
 
+〇、目录以这一节为准（公用骨架 17:06 刚到，和后文不一致时听这一节）
+- 先读 `CheinUI/Sources/L22StoryRun/README.md`。
+- 纯逻辑放 `CheinUI/Sources/L22StoryRun/StoryRunLogic/Sources/SRStory/Tools/`，给界面用的写 `public`；测试放 `CheinUI/Sources/L22StoryRun/StoryRunLogic/Tests/SRStoryTests/Tools*.swift`；界面放 `CheinUI/Sources/L22StoryRun/Story/Tools/`，`import SRCore`、`import SRStory`。这三处你都可以写，后文说的 `Logic/` 子目录和 `Checks/story/Tests/` 不用。
+- 一局状态用 `SRCore.RunState`，不用 `StoryRunSnapshot`；主题、宠物用 `SRCore` 的 `Look`、`Pet`；界面收 `PartContext`。预览和测试的数据用 `Samples.run("…")`（`SRSamples`）。
+- 跑测试：在 `CheinUI/Sources/L22StoryRun/StoryRunLogic/` 里 `swift test --filter SRStoryTests`。`check.sh` 不用。
+- `StoryContracts.swift`、`Module.swift`、`Package.swift`、`SRCore`、`SRSkins` 不要改。
+
 二、只能写
 `CheinUI/Sources/L22StoryRun/Story/Tools/`，另加一份交接 `CheinUI/Checks/story/HANDOVER-tools.md`
 测试放 `CheinUI/Checks/story/Tests/Tools*.swift`（只加自己的文件）。其他文件一律不动：Package.swift、工程文件、CheinDesign、CheinRoute、L19Games、L20Play、App/ 都不能改。
