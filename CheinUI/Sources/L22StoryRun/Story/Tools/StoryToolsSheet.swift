@@ -11,6 +11,7 @@ public struct StoryToolsSheet: View {
     private let onClose: () -> Void, onAct: (StoryToolsAct) -> Void
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
     @State private var photo: StoryStamp?
     @State private var isPhotoOpen = false
 
@@ -22,26 +23,64 @@ public struct StoryToolsSheet: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Button(action: onClose) {
-                    Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(skin.ink)
-                        .frame(width: 44, height: 44)
-                        .background(skin.fill, in: Circle())
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 12) {
+                    kicker.frame(maxWidth: .infinity, alignment: .leading)
+                    Button(action: onClose) {  // 验收放行 S16：同上
+                        Image(systemName: "xmark").font(StorySkin.ui(13, .semibold)).foregroundStyle(skin.ink)
+                            .frame(width: 30, height: 30)
+                            .background(Color(StoryToolsFace(skin.base).secondary.fill), in: RoundedRectangle(cornerRadius: skin.look == .cyber ? 10 : 15, style: .continuous))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, -7) // 看得见的圆 30，右边对齐正文
+                    .accessibilityLabel(Text(StoryToolsCopy.close.text(lang)))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(StoryToolsCopy.close.text(lang)))
-                Text(title).font(.title.weight(.bold)).foregroundStyle(skin.ink).accessibilityAddTraits(.isHeader)
-                if phase == .failed { failed }
-                if let data { card(data) } else if phase == .loading { waiting }
+                .padding(.bottom, 1)
+                if let headline {
+                    Text(headline).font(StorySkin.ui(21 * unit, .bold)).foregroundStyle(skin.ink).accessibilityAddTraits(.isHeader)
+                        .padding(.bottom, 8)
+                }
+                VStack(alignment: .leading, spacing: 18) {
+                    if phase == .failed { failed }
+                    if let data { card(data) } else if phase == .loading { waiting }
+                }
+                if kind == .clues, data != nil { StoryToolsButton(StoryToolsCopy.ok, isPrimary: true, isWide: true, action: onClose).padding(.top, 18) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 32)
+            .padding(.horizontal, 30).padding(.top, 9).padding(.bottom, 30)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Color(skin.base.panel).ignoresSafeArea())
         .overlay {
             if let photo, let url = photo.photo { StoryLightbox(url: url, alt: photo.name, isPresented: $isPhotoOpen) }
         }
+    }
+
+    /// 左上角的小字：这是哪张卡。纸本用宋体，城市用强调色的等宽字。
+    private var kicker: some View {
+        let look = skin.look, wide = look == .paper ? 0.3 : look == .cyber ? 0.12 : 0.16
+        return Text(kind == .recap ? StoryToolsCopy.recap.text(lang) : title)
+            .font(.system(size: unit * 12, weight: .semibold, design: look == .paper ? .serif : look == .cyber ? .monospaced : .default))
+            .tracking(lang == .en ? 0 : unit * CGFloat(12 * wide))
+            .foregroundStyle(look == .cyber ? skin.accent : Color(skin.base.mute))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// 小字下面的大字。背包没有这一行。
+    private var headline: String? {
+        switch kind {
+        case .clues: StoryToolsCopy.known.text(lang)
+        case .recap, .record: data?.topic
+        case .evidence: photoCount.map { StoryToolsCopy.photoCount($0).text(lang) }
+        case .bag, .hints, .rewards: nil
+        }
+    }
+
+    private var photoCount: Int? {
+        let n = data.map { StoryStamp.all($0).filter { $0.photo != nil }.count } ?? 0
+        return n > 0 ? n : nil
     }
 
     private var title: String {
@@ -91,7 +130,7 @@ public struct StoryToolsSheet: View {
     @ViewBuilder private func clues(_ rows: [StoryClueRow]) -> some View {
         if rows.isEmpty { StoryToolsEmpty(symbol: "magnifyingglass", text: StoryToolsCopy.noClue) }
         StoryToolsRows(rows) { row in
-            StoryToolsRow(mark: row.mark, symbol: "sparkle", title: row.title ?? StoryToolsCopy.done.text(lang), note: row.note)
+            StoryToolsRow(mark: row.mark, symbol: row.mark == nil ? "sparkle" : nil, title: row.title ?? StoryToolsCopy.done.text(lang), note: row.note)
         }
     }
 
@@ -101,7 +140,7 @@ public struct StoryToolsSheet: View {
         } else {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(photos) { stamp in
-                    Button { open(stamp) } label: {
+                    Button { open(stamp) } label: {  // 验收放行 S11：三列方格，最窄的手机上一格约 107
                         Color.clear.aspectRatio(1, contentMode: .fit)
                             .overlay { StoryToolsPicture(url: stamp.photo) }
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -155,7 +194,7 @@ struct StoryToolsRows<Row: Identifiable, Content: View>: View {
         VStack(spacing: 0) {
             ForEach(rows) { row in
                 content(row)
-                if row.id != rows.last?.id { skin.ink.opacity(0.1).frame(height: 1).padding(.leading, 46) }
+                if row.id != rows.last?.id { Color(StoryToolsFace.divider).frame(height: 0.5) }
             }
         }
     }
@@ -168,24 +207,24 @@ struct StoryToolsRow: View {
     var note: String?, tail: String?
     var isLit = false
     @Environment(\.storySkin) private var skin
-    @ScaledMetric(relativeTo: .body) private var dot: CGFloat = 32
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
     var body: some View {
         HStack(spacing: 14) {
             Group {
                 if let symbol { Image(systemName: symbol) } else if let mark { Text(verbatim: mark) }
             }
-            .font(.footnote.weight(.bold)).foregroundStyle(isLit ? skin.ground : skin.ink)
-            .frame(width: min(dot, 48), height: min(dot, 48))
-            .background(isLit ? skin.accent : skin.fill, in: Circle())
-            VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: title).font(.body.weight(.semibold)).foregroundStyle(skin.ink)
-                if let note, !note.isEmpty { Text(verbatim: note).font(.footnote).foregroundStyle(skin.inkSoft) }
+            .font(StorySkin.ui(13 * unit, .semibold)).foregroundStyle(skin.ink)
+            .frame(width: min(34 * unit, 52), height: min(34 * unit, 52))
+            .background(Color(StoryToolsFace.tabs), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title).font(StorySkin.ui(15 * unit, .medium)).foregroundStyle(skin.ink)
+                if let note, !note.isEmpty { Text(verbatim: note).font(StorySkin.ui(12.5 * unit)).foregroundStyle(Color(skin.base.mute)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let tail { Text(verbatim: tail).font(.footnote.weight(.semibold)).foregroundStyle(isLit ? skin.ink : skin.inkSoft) }
+            if let tail { Text(verbatim: tail).font(StorySkin.ui(12.5 * unit, .medium)).foregroundStyle(isLit ? skin.ink : Color(skin.base.mute)) }
         }
-        .padding(.vertical, 10).frame(minHeight: 52)
+        .padding(.vertical, 14).frame(minHeight: 68)
         .accessibilityElement(children: .combine)
     }
 }
@@ -212,28 +251,33 @@ struct StoryToolsEmpty: View {
     @Environment(\.cheinLang) private var lang
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 40, weight: .light)).foregroundStyle(skin.inkSoft).accessibilityHidden(true)
+            Image(systemName: symbol).font(.largeTitle.weight(.light)).foregroundStyle(skin.inkSoft).accessibilityHidden(true)
             Text(text.text(lang)).font(.body).foregroundStyle(skin.ink).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 170)
     }
 }
 
+/// 弹层里的按钮，四套主题各自的形状。`isWide`：排在底下、占满宽的那种，高 50；不然是行里的小按钮，看得见的高 40。
 struct StoryToolsButton: View {
-    private let copy: CheinCopy, isPrimary: Bool, isBusy: Bool, action: () -> Void
+    private let copy: CheinCopy, isPrimary: Bool, isWide: Bool, isBusy: Bool, action: () -> Void
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
-    init(_ copy: CheinCopy, isPrimary: Bool = false, isBusy: Bool = false, action: @escaping () -> Void) {
-        self.copy = copy; self.isPrimary = isPrimary; self.isBusy = isBusy; self.action = action
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
+    init(_ copy: CheinCopy, isPrimary: Bool = false, isWide: Bool = false, isBusy: Bool = false, action: @escaping () -> Void) {
+        self.copy = copy; self.isPrimary = isPrimary; self.isWide = isWide; self.isBusy = isBusy; self.action = action
     }
     var body: some View {
-        let ink = isPrimary ? Color(skin.base.primary.ink) : skin.ink
+        let face = StoryToolsFace(skin.base), key = isPrimary ? face.primary : face.secondary, ink = Color(key.ink), size = isWide ? 15.5 : 13.5
+        let height: CGFloat = isWide ? 50 : 40
         Button(action: action) {
-            Text(copy.text(lang)).font(.body.weight(.semibold)).foregroundStyle(ink).opacity(isBusy ? 0 : 1)
+            Text(copy.text(lang)).font(StorySkin.ui(size * unit, face.keySerif ? .bold : .semibold, serif: face.keySerif))
+                .tracking(lang == .en ? 0 : unit * CGFloat(size * face.keyTracking)).foregroundStyle(ink).opacity(isBusy ? 0 : 1)
                 .overlay { if isBusy { ProgressView().tint(ink) } }
-                .padding(.horizontal, 18).frame(minWidth: 84, minHeight: 46)
-                .background(isPrimary ? Color(skin.base.primary.fill) : skin.fill, in: Capsule())
-                .contentShape(Capsule())
+                .padding(.horizontal, isWide ? 20 : 14).frame(minWidth: 88, maxWidth: isWide ? .infinity : nil, minHeight: height)
+                .background(Color(key.fill), in: RoundedRectangle(cornerRadius: face.keyRadius ?? height / 2, style: .continuous))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(isBusy)
     }

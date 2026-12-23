@@ -11,6 +11,7 @@ final class DieMarkTests: XCTestCase {
                 for glowing in [false, true] {
                     let m = SRDieMark.make(skin: skin, state: state, glowing: glowing)
                     XCTAssertGreaterThanOrEqual(SRDieSkin.contrast(m.face, m.ink), 3, "\(name) \(state) \(glowing)")
+                    if glowing { XCTAssertGreaterThanOrEqual(SRDieSkin.contrast(m.body, m.ink), 3, "\(name) \(state) 数字伸到外圈的那一截") }
                 }
             }
         }

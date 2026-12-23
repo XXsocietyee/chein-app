@@ -10,7 +10,10 @@ struct StoryBagCard: View {
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
     @Namespace private var space
+    /// 往后一页从右边进来，往前从左边。
+    @State private var forward = true
     @State private var tab = Tab.items
     @State private var opened: StoryThing.Source?
     /// 按了但做不了，原因写在按钮旁边。
@@ -22,7 +25,7 @@ struct StoryBagCard: View {
 
     var body: some View {
         let bag = StoryBagView(data)
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             if !bag.stats.isEmpty { stats(bag.stats) }
             ForEach(bag.zero, id: \.self) { kind in
                 HStack(spacing: 12) {
@@ -34,19 +37,32 @@ struct StoryBagCard: View {
                 .background(skin.fill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             StoryStampShelf(stamps: StoryStamp.all(data), all: data.stops.count)
-            if let thing = thing(bag) { detail(thing) } else {
+            VStack(alignment: .leading, spacing: 14) {
                 tabs
-                switch tab {
-                case .items: items(bag)
-                case .clues: scraps(bag)
-                case .tasks: tasks(bag)
+                Group {
+                    if let thing = thing(bag) { detail(thing) } else {
+                        switch tab {
+                        case .items: items(bag)
+                        case .clues: scraps(bag)
+                        case .tasks: tasks(bag)
+                        }
+                    }
                 }
+                .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: forward ? StoryToolsFace.pageShift : -StoryToolsFace.pageShift)), removal: .identity))
             }
         }
-        .animation(reduceMotion ? nil : .snappy(duration: 0.4), value: tab)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.4), value: opened)
+        .animation(reduceMotion ? nil : slide, value: tab)
+        .animation(reduceMotion ? nil : slide, value: opened)
         .onChange(of: data) { refused = nil }
     }
+
+    private func close() { forward = false; opened = nil }
+
+    private var slide: Animation {
+        let c = StoryToolsFace.slide
+        return .timingCurve(c.0, c.1, c.2, c.3, duration: StoryToolsFace.slideTime)
+    }
+    private var quiet: Color { Color(skin.base.mute) }
 
     /// 用掉、丢掉以后它就不在了，自己回到格子那一页。
     private func thing(_ bag: StoryBagView) -> StoryThing? {
@@ -67,19 +83,23 @@ struct StoryBagCard: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: min(3, stats.count)), spacing: 8) {
             ForEach(stats) { stat in
                 let name = stat.kind.map { StoryToolsCopy.stat($0).text(lang) } ?? stat.name ?? "", tint = stat.kind.map(tint) ?? skin.accent
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        if let kind = stat.kind { StoryVitalGlyph(vital: kind).fill(tint).frame(width: 18, height: 18) }
-                        Text(verbatim: stat.value).font(.title3.weight(.bold).monospacedDigit()).foregroundStyle(skin.ink).contentTransition(.numericText())
+                        if let kind = stat.kind { StoryVitalGlyph(vital: kind).fill(tint).frame(width: 17, height: 17) }
+                        Text(verbatim: stat.value).font(StorySkin.ui(19 * unit, .bold).monospacedDigit()).foregroundStyle(skin.ink).contentTransition(.numericText())
                     }
-                    if let part = stat.part {
-                        Capsule().fill(skin.ink.opacity(0.14)).frame(height: 4)
-                            .overlay(alignment: .leading) { GeometryReader { Capsule().fill(tint).frame(width: $0.size.width * part) } }
-                    }
-                    Text(verbatim: name).font(.caption).foregroundStyle(skin.inkSoft).lineLimit(2)
+                    Text(verbatim: name).font(StorySkin.ui(12 * unit, .medium)).foregroundStyle(quiet).lineLimit(2)
                 }
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .background(skin.fill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.top, 9).padding(.horizontal, 12).padding(.bottom, 12)
+                .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+                .overlay(alignment: .bottom) {
+                    if let part = stat.part {
+                        Capsule().fill(Color(StoryToolsFace.track)).frame(height: 2)
+                            .overlay(alignment: .leading) { GeometryReader { Capsule().fill(skin.ink).frame(width: $0.size.width * part) } }
+                            .padding(.horizontal, 12).padding(.bottom, 5)
+                    }
+                }
+                .background(Color(StoryToolsFace.panel), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: name)).accessibilityValue(Text(verbatim: stat.max.map { "\(stat.value) / \($0)" } ?? stat.value))
             }
@@ -87,75 +107,107 @@ struct StoryBagCard: View {
         .animation(reduceMotion ? nil : .snappy, value: stats)
     }
 
-    private func tint(_ kind: StatKind) -> Color {
-        switch kind {
-        case .hp: .storyBar(StoryVitalsTint.life)
-        case .sta: .storyBar(StoryVitalsTint.sta)
-        case .luck: Color(skin.base.glow.lucky[4])
-        }
-    }
+    private func tint(_ kind: StatKind) -> Color { Color(StoryToolsFace.tint(kind)) }
 
     // MARK: 三页
 
     private var tabs: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 6) {
             ForEach(Tab.allCases, id: \.self) { one in
                 let isOn = one == tab
-                Button { tab = one } label: {
-                    Text(one.name.text(lang)).font(.subheadline.weight(.semibold)).foregroundStyle(isOn ? skin.ground : skin.inkSoft)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background { if isOn { RoundedRectangle(cornerRadius: 13, style: .continuous).fill(skin.ink).matchedGeometryEffect(id: "tab", in: space) } }
+                Button { pick(one) } label: {  // 验收放行 S16：面板里没有必须做的一步；用、放下由主按钮突出
+                    Text(one.name.text(lang)).font(StorySkin.ui(14.5 * unit, .semibold)).foregroundStyle(isOn ? skin.ground : quiet)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background { if isOn { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(skin.ink).padding(.vertical, 4).matchedGeometryEffect(id: "tab", in: space) } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isOn ? [.isSelected] : [])
             }
         }
-        .padding(4)
-        .background(skin.fill, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .padding(.horizontal, 4)
+        .background(Color(StoryToolsFace.tabs), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    @ViewBuilder private func items(_ bag: StoryBagView) -> some View {
-        if bag.used == 0, bag.waiting.isEmpty { StoryToolsEmpty(symbol: "backpack", text: StoryToolsCopy.bagEmpty) } else {
-            StoryToolsHead(StoryToolsCopy.items, tail: "\(bag.used) / \(bag.capacity)").accessibilityLabel(Text(StoryToolsCopy.used(bag.used, bag.capacity).text(lang)))
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                ForEach(Array(bag.slots.enumerated()), id: \.offset) { _, slot in cell(slot) }
-            }
-        }
-        if !bag.waiting.isEmpty {
-            StoryToolsHead(StoryToolsCopy.waiting)
-            ForEach(bag.waiting) { thing in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 12) {
-                        StoryThingArt(thing: thing, size: 48)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: thing.name).font(.body.weight(.semibold)).foregroundStyle(skin.ink)
-                            if let effect = StoryToolsCopy.effect(thing.effect) { Text(effect.text(lang)).font(.footnote).foregroundStyle(skin.inkSoft) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        StoryToolsButton(StoryToolsCopy.take, isPrimary: true, isBusy: busy == thing.source) { act(.take(thing.source), thing) }
+    /// 看着一件东西时点哪一页都回到那一页。
+    private func pick(_ one: Tab) {
+        let all = Tab.allCases
+        forward = all.firstIndex(of: one)! >= all.firstIndex(of: tab)!
+        tab = one; opened = nil
+    }
+
+    private func items(_ bag: StoryBagView) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if bag.capacity > 0 {
+                HStack(spacing: 4) {
+                    Text(StoryToolsCopy.used(bag.used, bag.capacity).text(lang)).font(StorySkin.ui(13 * unit, .medium)).foregroundStyle(quiet)
+                    Spacer(minLength: 8)
+                    ForEach(0..<StoryToolsFace.pips(bag.capacity), id: \.self) { i in
+                        Capsule().fill(i < bag.used ? pip : Color(StoryToolsFace.pip)).frame(width: 14, height: 6)
                     }
-                    reason(thing)
+                    .accessibilityHidden(true)
+                }
+                .padding(.bottom, 10)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                    ForEach(Array(bag.slots.enumerated()), id: \.offset) { _, slot in cell(slot) }
+                }
+                .padding(.bottom, 8)
+            }
+            if bag.used == 0, bag.waiting.isEmpty { empty(StoryToolsCopy.bagEmpty) }
+            if !bag.waiting.isEmpty {
+                Text(StoryToolsCopy.waiting.text(lang)).font(StorySkin.ui(12 * unit, .semibold)).tracking(lang == .en ? 0 : 1.92 * unit).foregroundStyle(quiet)
+                    .padding(.vertical, 8).accessibilityAddTraits(.isHeader)
+                ForEach(bag.waiting) { thing in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 12) {
+                            StoryThingArt(thing: thing, size: 44)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: thing.name).font(StorySkin.ui(14.5 * unit, .semibold)).foregroundStyle(skin.ink)
+                                if let effect = StoryToolsCopy.effect(thing.effect) { Text(effect.text(lang)).font(StorySkin.ui(12.5 * unit, .medium)).foregroundStyle(quiet) }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            StoryToolsButton(StoryToolsCopy.take, isBusy: busy == thing.source) { act(.take(thing.source), thing) }
+                        }
+                        reason(thing)
+                    }
+                    .padding(.vertical, 8)
                 }
             }
         }
     }
 
+    /// 星尘的强调色在弹层里是白的，用字色。
+    private var pip: Color { skin.look == .stardust ? skin.ink : skin.accent }
+
+    /// 空着的时候：格子照样在，下面一句话。
+    private func empty(_ copy: CheinCopy) -> some View {
+        Text(copy.text(lang)).font(StorySkin.ui(16 * unit, .bold)).foregroundStyle(skin.ink).multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity).padding(.top, 18).padding(.bottom, 8).padding(.horizontal, 8)
+    }
+
     private func cell(_ slot: StoryBagView.Slot) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous), line = Color(StoryToolsFace.slotLine)
         return Group {
             switch slot {
-            case .empty: shape.strokeBorder(skin.ink.opacity(0.14), lineWidth: 1).frame(minHeight: 104).accessibilityHidden(true)
+            case .empty:
+                Color(StoryToolsFace.slot).aspectRatio(1, contentMode: .fit).clipShape(shape)
+                    .overlay { shape.strokeBorder(line, lineWidth: 1) }.accessibilityHidden(true)
             case .thing(let thing):
-                Button { opened = thing.source } label: {
-                    VStack(spacing: 6) {
-                        StoryThingArt(thing: thing, size: 52)
-                        Text(verbatim: thing.name).font(.caption.weight(.semibold)).foregroundStyle(skin.ink).lineLimit(2).multilineTextAlignment(.center)
+                Button { forward = true; opened = thing.source } label: {  // 验收放行 S11：三列方格，最窄的手机上一格约 98
+                    // 平常是正方形；字号很大时跟着字长高。
+                    ZStack {
+                        Color.clear.aspectRatio(1, contentMode: .fit)
+                        VStack(spacing: 6) {
+                            StoryThingArt(thing: thing, size: 58)
+                            Text(verbatim: thing.name).font(StorySkin.ui(12.5 * unit, .semibold)).foregroundStyle(skin.ink).lineLimit(2).multilineTextAlignment(.center)
+                        }
+                        .padding(6)
                     }
-                    .padding(8).frame(maxWidth: .infinity, minHeight: 104)
-                    .background(skin.fill, in: shape)
+                    .frame(maxWidth: .infinity)
+                    .background(Color(StoryToolsFace.filled), in: shape)
+                    .overlay { shape.strokeBorder(line, lineWidth: 1) }
                     .overlay(alignment: .topTrailing) {
-                        if thing.count > 1 { Text(verbatim: "×\(thing.count)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(skin.ink).padding(8) }
+                        if thing.count > 1 { Text(verbatim: "×\(thing.count)").font(StorySkin.ui(12 * unit, .bold).monospacedDigit()).foregroundStyle(skin.ink).padding(8) }
                     }
                     .contentShape(shape)
                 }
@@ -174,38 +226,47 @@ struct StoryBagCard: View {
     private func detail(_ thing: StoryThing) -> some View {
         let facts: [(CheinCopy, String)] = [StoryToolsCopy.effect(thing.effect).map { (StoryToolsCopy.effect, $0.text(lang)) }, (StoryToolsCopy.slots, "\(thing.slots)"),
                                             thing.from.map { (StoryToolsCopy.from, $0) }].compactMap { $0 }
-        return VStack(spacing: 14) {
-            StoryThingArt(thing: thing, size: 116)
-            Text(verbatim: thing.name).font(.title2.weight(.bold)).foregroundStyle(skin.ink).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                ForEach(Array(facts.enumerated()), id: \.offset) { _, fact in
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(fact.0.text(lang)).foregroundStyle(skin.inkSoft)
-                        Spacer(minLength: 16)
-                        Text(verbatim: fact.1).fontWeight(.semibold).foregroundStyle(skin.ink).multilineTextAlignment(.trailing)
-                    }
-                    .font(.subheadline).padding(.vertical, 10)
-                    .accessibilityElement(children: .combine)
-                }
+        return VStack(spacing: 0) {
+            StoryThingArt(thing: thing, size: 72).padding(.top, 6)
+            Text(verbatim: thing.name).font(StorySkin.ui(19 * unit, .bold)).foregroundStyle(skin.ink).multilineTextAlignment(.center)
+                .padding(.top, 12).accessibilityAddTraits(.isHeader)
+            // 平常三格一排，字号大了排不下就竖着放。
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 8) { ForEach(Array(facts.enumerated()), id: \.offset) { _, fact in self.fact(fact.0, fact.1) } }
+                VStack(spacing: 8) { ForEach(Array(facts.enumerated()), id: \.offset) { _, fact in self.fact(fact.0, fact.1) } }
             }
-            .padding(.horizontal, 16)
-            .background(skin.fill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.top, 16)
             HStack(spacing: 10) {
-                if thing.canDrop { StoryToolsButton(StoryToolsCopy.drop, isBusy: busy == thing.source) { act(.drop(thing.source), thing) } }
-                if thing.canUse { StoryToolsButton(StoryToolsCopy.use, isPrimary: true, isBusy: busy == thing.source) { act(.use(thing.source), thing) } }
+                if thing.canDrop { StoryToolsButton(StoryToolsCopy.drop, isWide: true, isBusy: busy == thing.source) { act(.drop(thing.source), thing) } }
+                // 纪念品不能用，这里就是「收着」，回到格子那一页。
+                if thing.canUse { StoryToolsButton(StoryToolsCopy.use, isPrimary: true, isWide: true, isBusy: busy == thing.source) { act(.use(thing.source), thing) } }
+                else { StoryToolsButton(StoryToolsCopy.keep, isPrimary: true, isWide: true) { close() } }
             }
-            reason(thing).multilineTextAlignment(.center)
-            Button { opened = nil } label: {
-                Label(StoryToolsCopy.back.text(lang), systemImage: "chevron.backward").font(.subheadline.weight(.semibold)).foregroundStyle(skin.inkSoft)
-                    .frame(minHeight: 44).contentShape(Rectangle())
+            .padding(.top, 30)
+            reason(thing).multilineTextAlignment(.center).padding(.top, 8)
+            Button { close() } label: {
+                Text(StoryToolsCopy.back.text(lang)).font(StorySkin.ui(14 * unit, .semibold)).underline().foregroundStyle(quiet)
+                    .frame(minWidth: 56, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .padding(.top, 8)
         }
         .frame(maxWidth: .infinity)
     }
 
+    private func fact(_ name: CheinCopy, _ value: String) -> some View {
+        VStack(spacing: 0) {
+            Text(name.text(lang)).font(StorySkin.ui(12 * unit, .medium)).foregroundStyle(quiet).frame(minHeight: 16.8 * unit)
+            Text(verbatim: value).font(StorySkin.ui(13.5 * unit, .bold)).foregroundStyle(skin.ink).multilineTextAlignment(.center).frame(minHeight: 18.9 * unit)
+        }
+        .padding(.vertical, 9).padding(.horizontal, 6)
+        .frame(minWidth: 88 * unit, maxWidth: .infinity)
+        .background(Color(StoryToolsFace.panel), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
     @ViewBuilder private func scraps(_ bag: StoryBagView) -> some View {
-        if bag.scraps.isEmpty { StoryToolsEmpty(symbol: "magnifyingglass", text: StoryToolsCopy.noClue) } else {
+        if bag.scraps.isEmpty { empty(StoryToolsCopy.noClue) } else {
             let stamps = StoryStamp.all(data)
             HStack(alignment: .top, spacing: 10) {
                 ForEach(0..<2, id: \.self) { column in
@@ -224,21 +285,38 @@ struct StoryBagCard: View {
     private func scrapCard(_ scrap: StoryBagView.Scrap) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if scrap.photo != nil { Color.clear.aspectRatio(4 / 3, contentMode: .fit).overlay { StoryToolsPicture(url: scrap.photo) }.clipped() }
-            if let text = scrap.text { Text(verbatim: text).font(.footnote).foregroundStyle(skin.ink).multilineTextAlignment(.leading).padding(12) }
+            if let text = scrap.text { Text(verbatim: text).font(StorySkin.ui(13 * unit, .medium)).lineSpacing(3.4 * unit).foregroundStyle(skin.ink).multilineTextAlignment(.leading).padding(.vertical, 9).padding(.horizontal, 11) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(skin.fill).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .background(Color(StoryToolsFace.panel)).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
     private func tasks(_ bag: StoryBagView) -> some View {
-        StoryToolsRows(bag.tasks) { task in
-            switch task.state {
-            case .done(let answer): StoryToolsRow(symbol: "checkmark", title: task.name, note: answer ?? StoryToolsCopy.done.text(lang))
-            case .now: StoryToolsRow(mark: "\(task.number)", title: task.name, note: StoryToolsCopy.going.text(lang), isLit: true)
-            case .ahead: StoryToolsRow(mark: "\(task.number)", title: task.name, note: StoryToolsCopy.ahead.text(lang))
+        VStack(spacing: 0) {
+            ForEach(bag.tasks) { task in
+                switch task.state {
+                case .done(let answer): row(task, note: answer ?? StoryToolsCopy.done.text(lang), fill: Color(StoryToolsFace.done), mark: Color(StoryToolsFace.doneInk), isDone: true)
+                case .now: row(task, note: StoryToolsCopy.going.text(lang), fill: pip, mark: skin.ground)
+                case .ahead: row(task, note: StoryToolsCopy.ahead.text(lang), fill: Color(StoryToolsFace.task), mark: skin.ink)
+                }
             }
         }
+    }
+
+    private func row(_ task: StoryBagView.Task, note: String, fill: Color, mark: Color, isDone: Bool = false) -> some View {
+        HStack(spacing: 12) {
+            Group { if isDone { Image(systemName: "checkmark") } else { Text(verbatim: "\(task.number)") } }
+                .font(StorySkin.ui(12 * unit, .bold)).foregroundStyle(mark)
+                .frame(width: 26 * unit, height: 26 * unit).background(fill, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: task.name).font(StorySkin.ui(14.5 * unit, .semibold)).foregroundStyle(skin.ink)
+                Text(verbatim: note).font(StorySkin.ui(12.5 * unit, .medium)).foregroundStyle(quiet)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 9).frame(minHeight: 60)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -248,9 +326,9 @@ struct StoryThingArt: View {
     @Environment(\.storySkin) private var skin
     var body: some View {
         StoryThingPicture(url: thing.picture) {
-            Text(verbatim: String(thing.name.prefix(1))).font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(skin.ink)
+            Text(verbatim: String(thing.name.prefix(1))).font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(skin.ink)  // 验收放行 S10：没有图时画在道具格里的字，跟格子一起大小
                 .frame(width: size, height: size)
-                .background(skin.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+                .background(skin.ink.opacity(0.1), in: RoundedRectangle(cornerRadius: size * 14 / 44, style: .continuous))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

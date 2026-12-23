@@ -40,7 +40,8 @@ extension RunRequest {
         case .side(let seq, let payload): make(.post, "side", ["seq": "\(seq)", "payload": payload.text], scope)
         case .check(let stop, let seq, let payload): make(.post, "check", ["stop": "\(stop)", "seq": "\(seq)", "payload": payload.text], scope)
         case .hint(let stop, let seq): make(.post, "hint", ["stop": "\(stop)", "seq": "\(seq)"], scope)
-        case .item(let stop, let what): make(.post, "item", ["stop": "\(stop)", "do": what.rawValue], scope)
+        case .item(let stop, let what, let asked): make(.post, "item", ["stop": "\(stop)", "do": what.rawValue].merging(asked ? ["from": "ask"] : [:]) { $1 }, scope)
+        case .ask(let stop, let i): make(.post, "ask", ["stop": "\(stop)", "i": "\(i)"], scope)
         }
     }
 

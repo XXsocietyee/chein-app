@@ -1,0 +1,332 @@
+#if canImport(UIKit)
+import CheinDesign
+import SRCore
+import SRQuestions
+import SRSkins
+import SRStory
+import SwiftUI
+
+/// 掷骰一局的总入口：出发 → 开局 → 第一章标题 → 故事（题、路上那一掷、支线、恢复球都盖在上面）→ 结尾 → 结局 → 纪念卡。
+/// 一个账号的一局用一个，换账号、换局加 `.id`。没开掷骰的主题同样能走，只是没有骰子那几步。
+/// 自己不联网、不算输赢：骰子问 `store`，走站和答题问 `source`。
+public struct StoryRunView: View {
+    private let source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?
+    private let actions: StoryRunActions, haptics: Bool, outbox: any QZOutbox
+
+    @State private var host = StoryHost()
+    @State private var reach = StoryPageReach()
+    /// 结局上「收下」那行字走到纪念卡上面去。
+    @Namespace private var titles
+    /// 陪着的那只。进了故事才有，一局一只，不能中途换。
+    @State private var buddy: StoryHostPet?
+    /// 做完的题的记号在屏幕哪里，成品往那里飞。
+    @State private var mark: CGRect?
+    /// 这一次进来做完的。重进以后从主机给的答案画。
+    @State private var kept: [Int: Kept] = [:]
+    /// 打开过的题。返回时只藏起来，摆好的东西还在。
+    @State private var opened: Opened?
+    @State private var isTextHidden = false
+    /// 题把整屏换了底色，顶栏和状态栏跟着换。
+    @State private var bar: QZBarColors?
+    /// 新题面没起来的那几站，这一次进来都用现有的画面。
+    @State private var given: Set<Int> = []
+    @State private var isDragging = false
+    @State private var isWorking = false
+    /// 掷完了，倒下去的那一页正在立起来。
+    @State private var isStanding = false
+    @State private var screen = CGSize(width: 402, height: 874)
+    @State private var sideTries: [String: Int] = [:]
+    @State private var pets = PetSheetStore()
+    @StateObject private var feel: StoryHostFeel
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.scenePhase) private var phase
+
+    private struct Opened {
+        var stop: Int, ask: StoryRunQuestion
+        /// 打开那一刻正在读的字，题从它们里面长出来。
+        var glyphs: [QZGlyph] = []
+        var end: CGPoint? { glyphs.last.map { CGPoint(x: $0.x + $0.width, y: $0.top + $0.height / 2) } }
+    }
+    private struct Kept { var question: QZQuestion, answer: QZPayload }
+    @ScaledMetric(relativeTo: .body) private var em = 17.0
+
+    /// - picked: 玩家在「我的伙伴」里选的。这一局已经开始就用开始时那只。
+    /// - haptics: 设置里的震动开关。
+    public init(source: any StoryRunSource, store: RunStore, look: Look, palette: Palette, picked: String?, haptics: Bool = true,
+                outbox: any QZOutbox = QZFileOutbox.standard(), actions: StoryRunActions) {
+        self.source = source; self.store = store; self.look = look; self.palette = palette; self.picked = picked
+        self.haptics = haptics; self.outbox = outbox; self.actions = actions
+        _feel = StateObject(wrappedValue: StoryHostFeel(look: look, isEnabled: haptics))
+    }
+
+    private var run: RunState? { store.run }
+    private var page: StoryRunPage { source.page }
+    private var pet: Pet { .current(run: run, picked: picked) }
+    private var skin: Skin { .of(look, palette) }
+    private var chapters: [StoryChapter] { StoryWeave.chapters(page.chapters, run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none) }
+    private var snapshot: StoryRunSnapshot { StoryRunSnapshot(store.snapshot ?? .off, picked: picked, finished: page.isFinished) }
+    private var ending: StoryEnding { StoryWeave.ending(page.ending ?? StoryEnding(id: "", name: "", blocks: [], perfect: nil), run: run) }
+    private var rolls: [DieResult] { [run?.start, run?.mid, run?.end].compactMap { $0 } }
+
+    public var body: some View {
+        ZStack {
+            stage
+            // 掷骰那一场自己画输赢和加减
+            if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink)).ignoresSafeArea() }
+        }
+        .background { GeometryReader { g in Color.clear.onAppear { screen = g.size }.onChange(of: g.size) { _, new in screen = new } }.ignoresSafeArea() }
+        .environment(\.storySkin, StorySkin(look, palette))
+        .preferredColorScheme(isPale ? .light : .dark)
+        .task { await reload(); host.loaded(store.snapshot) }
+        .onChange(of: phase) { _, now in if now == .active, host.stage != .loading { Task { await reload(); host.changed(run) } } }
+        .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
+        .onChange(of: host.stage, initial: true) { _, _ in accompany() }
+        .onChange(of: run?.stateVersion) { _, _ in accompany() }
+        .onChange(of: run.flatMap { source.metersLeft($0.road.now) }) { _, _ in accompany() }
+        .onDisappear { feel.stop(); buddy?.stage.shutdown() }
+    }
+
+    private var isRolling: Bool { if case .roll = host.cover { true } else { host.stage == .opening } }
+
+    @ViewBuilder private var stage: some View {
+        switch host.stage {
+        case .loading:
+            StoryHostLoading(failed: store.failure != nil, pets: pets, pet: pet, skin: skin, reduced: reduced) { Task { await reload(); host.loaded(store.snapshot) } }
+                .background { backdrop(BackdropPlace()) }
+        case .front:
+            StoryFrontView(title: page.title, subtitle: page.subtitle, kicker: page.kicker, cover: page.cover, facts: page.facts, canResume: run?.unfinished ?? snapshot.hasBegun(chapters),
+                           firstStop: page.firstStop, pet: pet, onGreet: actions.greet, onStart: begin, onResume: begin)
+                .background { backdrop(BackdropPlace()) }
+                .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
+        case .opening: duel(.start).background { backdrop(BackdropPlace(chapter: 0, credited: false)) }
+        case .gate:
+            if let first = chapters.first {
+                StoryChapterGate(chapter: first, stopCount: first.stops.count, images: page.chapterImages,
+                                 topicTitle: page.title, summary: page.summary, onEvent: handle) { host.gateOpened(); host.changed(run) }
+            }
+        case .story: story
+        case .ending:
+            StoryEndingView(ending: ending, said: page.said, roll: run?.end, title: page.title, take: page.card.heading, titleSpace: titles, onEvent: handle)
+        case .card:
+            StoryCardView(title: page.title, ending: ending, said: page.said, sideSaid: page.sideSaid, rolls: rolls, pet: pet, extras: card, onAgain: actions.again, onRecord: actions.record, titleSpace: titles, onEvent: handle)
+        }
+    }
+
+    private func backdrop(_ place: BackdropPlace) -> SkinBackdrop { SkinBackdrop(skin: skin, reducedMotion: reduced, place: place) }
+    private var card: StoryCardExtras {
+        var c = page.card
+        c.serial = c.serial ?? run?.card?.serial
+        return c
+    }
+
+    // MARK: 故事
+
+    @ViewBuilder private var story: some View {
+        let all = chapters, at = min(host.chapter, all.count - 1)
+        if at >= 0 {
+            StoryPageView(chapter: all[at], snapshot: snapshot, onEvent: handle)
+                .storyPage(StoryPageContext(
+                    next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
+                    firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
+                    stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage)) }, scope: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run), reach: reach, busy: store.busy != nil || isWorking,
+                    stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, barSkin: barSkin,
+                    isTextHidden: isTextHidden || host.cover == .heal, onBack: onBack, onNotice: actions.notice))
+                .storyStampFlights(page.tools, paused: isCovered || isRolling)
+                .storyItemNotices(page.tools, paused: isCovered || isRolling)
+                // 掷骰时这一页往后倒，成了场地
+                .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen))
+            if case .roll(let spot) = host.cover { duel(spot).id(spot) }
+            if let buddy { StoryHostPetFace(stage: buddy.stage) }
+        }
+    }
+
+    /// 开局那只定下来以后才有它；没开掷骰的主题没有。
+    private func accompany() {
+        guard host.stage == .story, let run, run.pet != nil else { return }
+        let meters = source.metersLeft(run.road.now)
+        if let buddy { buddy.follow(run, meters: meters) } else { buddy = StoryHostPet(run, store: store, pet: pet, look: look, palette: palette, feel: feel.haptics, meters: meters) }
+    }
+
+    /// 题可以收起来接着读；恢复球没补满不能收，返回照样是离开。
+    private var onBack: (() -> Void)? {
+        switch host.cover {
+        case .stop, .side: { host.closed(run) }
+        default: nil
+        }
+    }
+
+    private func duel(_ spot: RollSpot) -> some View {
+        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: spot == .start ? nil : reach.dieFrame(), isHolding: $isDragging,
+                      onFinish: { isStanding = true }) { isStanding = false; if spot == .start { host.opened(run) } else { host.closed(run) } }
+    }
+
+    private var coverLayer: AnyView? {
+        if host.cover == .heal, let run {
+            return AnyView(StoryHostHeal(run: run, store: store, look: look, skin: skin, pet: pet, feel: feel.haptics, misses: run.tally.wrong) { host.closed(store.run) })
+        }
+        guard let opened else { return nil }
+        let isShown = host.cover == .stop(opened.stop) || opened.stop == 0 && host.cover == .side
+        return AnyView(question(opened, isShown).allowsHitTesting(isShown))
+    }
+    private var barSkin: StorySkin? { bar.map { StorySkin(look, palette).on(ground: $0.ground, ink: $0.ink, isLight: isPale) } }
+    /// 状态栏要深字还是浅字。
+    private var isPale: Bool { bar?.flipsStatusBar(skin) == true ? !skin.isLight : skin.isLight }
+    private var isCovered: Bool { switch host.cover { case .stop, .side, .heal: true; default: false } }
+
+    // MARK: 题
+
+    /// 做完的题留在故事里的那件。
+    private func extra(_ stop: StoryStop) -> StoryStopExtra {
+        var extra = source.stopExtra(stop)
+        guard extra.keepsake == nil, case .done = stop.state else { return extra }
+        let one = kept[stop.id] ?? source.question(stop.id).flatMap { q in q.answer.map { Kept(question: q.question, answer: $0) } }
+        if let one { extra.keepsake = AnyView(QZKeepsake(question: one.question, answer: one.answer, context: QZContext(look: look, palette: palette, pet: pet, reduced: reduced))) }
+        return extra
+    }
+
+    private func readingGlyphs() -> [QZGlyph] { reach.glyphs(look: look, scale: em / 17, top: 110, bottom: screen.height - 60) }
+
+    private func question(_ one: Opened, _ isShown: Bool) -> some View {
+        QZQuestionScreen(question: one.ask.question, scope: "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")", look: look, palette: palette, pet: pet,
+                         shown: isShown, hearts: run?.stat?.hp, missedBefore: one.ask.missedBefore, passed: one.ask.passed, answer: one.ask.answer,
+                         judge: run?.judges["\(one.stop)"].map(QZJudge.init), glyphs: one.glyphs, sentenceEnd: one.end, reducedMotion: reduced, outbox: outbox,
+                         host: QZQuestionHost(submit: { await submit(one, $0) }, hint: { await hint(one.stop) }, feel: feel.play,
+                                              lockBack: { isDragging = $0 }, hideStory: { isTextHidden = $0 }, slot: { mark }, finished: { done(one, $0) },
+                                              barColors: { bar = $0 }, failed: { giveUp(one.stop) }),
+                         petVisit: { visit, speaks in StoryHostPetVisit(visit: visit, speaks: speaks, pet: pet, pets: pets, reduced: reduced) },
+                         // 掉心、得星在外面那一层画，听服务器的数，不听题自己说的
+                         feel: { _ in EmptyView() })
+            .id("\(one.stop)|\(one.ask.question.id)")
+    }
+
+    /// 支线点了就给，不扣东西；主线先用一点幸运换，换到了再照现有接口去看。
+    private func hint(_ stop: Int) async -> String? {
+        guard let now = run else { return await source.hint(stop) }
+        guard stop == 0 else {
+            if now.passes["\(stop)"] == nil {
+                guard await store.send(.hint(stop: stop, seq: now.swaps)), store.failure == nil else { return nil }
+            }
+            let line = await source.hint(stop)
+            await store.reload()
+            return line
+        }
+        let seen = now.side?.hints.count ?? 0
+        await store.send(.hint(stop: 0, seq: seen))
+        return run?.side?.hints.last
+    }
+
+    private func done(_ one: Opened, _ result: QZFinished) {
+        source.finished(one.stop, result)
+        if let answer = result.answer { kept[one.stop] = Kept(question: one.ask.question, answer: answer) }
+        mark = nil
+        isTextHidden = false; isDragging = false; bar = nil; opened = nil
+        host.closed(run)
+        Task { await reload(); host.changed(run) }
+    }
+
+    /// 逐项判的先问掷骰接口，全对以后整份走现有接口；支线整份走支线接口。
+    private func submit(_ one: Opened, _ request: QZSession.Request) async -> QZSubmitResult {
+        if let seq = request.seq { return await check(one, request, seq) }
+        if one.stop == 0 { return await side(one, request) }
+        let result = await source.submit(one.stop, request)
+        if case .verdict(let verdict) = result, verdict.outcome == .right || verdict.outcome == .ended { mark = await reach.markFrame(stop: one.stop) }
+        await reload()
+        return result
+    }
+
+    private func check(_ one: Opened, _ request: QZSession.Request, _ seq: Int) async -> QZSubmitResult {
+        guard let payload = request.payload.check(for: one.ask.question.body) else { return .refused(retryAt: 0) }
+        func judged() -> QZSubmitResult? {
+            guard let j = run?.judges["\(one.stop)"], j.seq > seq else { return nil }
+            return QZJudge(j).verdict(for: one.ask.question.body).map(QZSubmitResult.verdict)
+        }
+        // 上一次的回应丢在路上：已经判过了，不再交
+        if let result = judged() { return result }
+        await store.send(.check(stop: one.stop, seq: seq, payload: payload))
+        return judged() ?? unsent
+    }
+
+    private func side(_ one: Opened, _ request: QZSession.Request) async -> QZSubmitResult {
+        guard let now = run?.side else { return .refused(retryAt: 0) }
+        let seq = sideTries[request.id] ?? now.tries
+        sideTries[request.id] = seq
+        func judged() -> QZSubmitResult? {
+            guard let side = run?.side, side.done || side.tries > seq else { return nil }
+            return .verdict(QZVerdict(side: side, kind: one.ask.question.body.kind))
+        }
+        if let result = judged() { return result }
+        await store.send(.side(seq: seq, payload: request.payload.side))
+        return judged() ?? unsent
+    }
+
+    /// 没拿到结果：服务器明确不收的，放开再改；其余当没送到，答案留着。
+    private var unsent: QZSubmitResult { if case .refused = store.failure { .refused(retryAt: 0) } else { .offline } }
+
+    // MARK: 事件
+
+    private func begin() { host.begin(store.snapshot, chapters: chapters, finished: page.isFinished) }
+
+    private func reload() async {
+        async let one: Void = store.reload()
+        async let two: Void = source.refresh()
+        _ = await (one, two)
+    }
+
+    private func handle(_ event: StoryEvent) {
+        switch event {
+        case .leave: actions.leave()
+        case .openMenu: actions.menu()
+        case .openStop(let id): openStop(id)
+        case .findRoll: host.findRoll(chapters)
+        case .openSide: openSide()
+        case .roll: host.openRoll(run)
+        case .nextChapter: host.next(run, chapters: chapters, finished: page.isFinished)
+        case .openCard: withAnimation(reduced ? nil : StoryHeadingMove.animation) { host.openCard() }
+        case .feel(let name): feel.play(name)
+        }
+    }
+
+    private func openStop(_ id: Int) {
+        guard !isWorking, let stop = chapters.lazy.flatMap(\.blocks).compactMap({ if case .stop(let s) = $0.kind, s.id == id { s } else { nil } }).first else { return }
+        guard stop.state == .arrived else {
+            isWorking = true
+            Task { await source.arrive(id); isWorking = false }
+            return
+        }
+        if opened?.stop != id {
+            guard !given.contains(id), let ask = source.question(id), QZQuestionScreen.canStart(ask.question, look: look) else { source.openOther(id); return }
+            opened = Opened(stop: id, ask: ask, glyphs: readingGlyphs())
+        }
+        host.openStop(id)
+    }
+
+    /// 新题面没起来：收掉它，换现有的画面。没送到的那份还在本机。
+    private func giveUp(_ stop: Int) {
+        given.insert(stop)
+        isTextHidden = false; isDragging = false; bar = nil; opened = nil
+        host.closed(run)
+        source.openOther(stop)
+    }
+
+    private func openSide() {
+        guard let side = run?.side, !side.done, let config = side.question else { return }
+        if opened?.stop != 0 {
+            guard var question = QZQuestion(side: config, id: "side") ?? QZKit(config.kit, config: config.config, id: "side")?.question ?? source.sideQuestion(config),
+                  !given.contains(0), QZQuestionScreen.canStart(question, look: look) else { source.openOther(0); return }
+            question.canHint = side.hintLeft > 0 || !side.hints.isEmpty
+            opened = Opened(stop: 0, ask: StoryRunQuestion(question, missedBefore: side.tries > 0 && config.kind != .story), glyphs: readingGlyphs())
+        }
+        host.openSide(run)
+    }
+}
+
+private extension StoryChapter { var stops: [StoryStop] { blocks.compactMap { if case .stop(let s) = $0.kind { s } else { nil } } } }
+private extension StoryStop { var isDone: Bool { if case .done = state { true } else { false } } }
+
+private extension StoryRunSnapshot {
+    /// 没有掷骰的主题：做完过一站就算走过。
+    func hasBegun(_ chapters: [StoryChapter]) -> Bool {
+        !finished && chapters.contains { $0.stops.contains(where: \.isDone) }
+    }
+}
+#endif

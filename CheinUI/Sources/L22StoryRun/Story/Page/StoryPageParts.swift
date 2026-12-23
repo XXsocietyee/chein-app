@@ -7,11 +7,13 @@ import SwiftUI
 struct StoryChapterName: View {
     let kicker: String, name: String
     @Environment(\.storySkin) private var skin
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
     var body: some View {
+        // 纸本这两行也是楷体，和正文同一种字。
         VStack(alignment: .leading, spacing: 10) {
-            Text(kicker).font(.caption.weight(.bold)).tracking(2.9).foregroundStyle(skin.accent)
-            Text(name).font(.title.weight(.bold)).foregroundStyle(skin.ink)
+            Text(kicker).font(skin.fixedBody(12 * unit)).fontWeight(.bold).tracking(2.88 * unit).foregroundStyle(skin.accent)
+            Text(name).font(skin.fixedBody(24 * unit)).fontWeight(.bold).foregroundStyle(skin.ink)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -47,49 +49,19 @@ extension Animation {
 
 struct StoryPageDieButton: View {
     let label: String, size: Double, cued: Bool
-    let action: () -> Void
+    let action: (CGRect) -> Void
+    @State private var spot = CGRect.zero
 
     var body: some View {
-        Button(action: action) {
-            StoryPageDie(size: size, strong: cued)
+        Button { action(spot) } label: {  // 验收放行 S11：外面按 StoryTailPlace.hit 给它一块不小于 44 的地方，它铺满
+            StoryDie(roll: nil, size: size)
+                .modifier(StoryDieSpot { spot = $0 })
                 .storyCue(active: cued, kind: .tap)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
         .buttonStyle(CheinPressStyle(.card, haptic: false))
         .accessibilityLabel(Text(label))
-    }
-}
-
-/// 还没掷的那一颗。形状照原型 `dice.js` 的 D20（40 × 40）。
-struct StoryPageDie: View {
-    let size: Double
-    var strong = false
-    @Environment(\.storySkin) private var skin
-
-    /// 外框到中间三角的棱：x1 y1 x2 y2。
-    private static let edges: [[CGFloat]] = [[20, 1.5, 20, 9], [36.5, 11, 20, 9], [3.5, 11, 20, 9], [36.5, 11, 30.5, 27], [3.5, 11, 9.5, 27],
-                                             [36.5, 29, 30.5, 27], [3.5, 29, 9.5, 27], [20, 38.5, 30.5, 27], [20, 38.5, 9.5, 27]]
-
-    var body: some View {
-        let fill = skin.ink, edge = skin.ground
-        Canvas { ctx, box in
-            let s = box.width / 40
-            func path(_ points: [(CGFloat, CGFloat)]) -> Path {
-                Path { p in
-                    p.addLines(points.map { CGPoint(x: $0.0 * s, y: $0.1 * s) })
-                    p.closeSubpath()
-                }
-            }
-            ctx.fill(path([(20, 1.5), (36.5, 11), (36.5, 29), (20, 38.5), (3.5, 29), (3.5, 11)]), with: .color(fill.opacity(strong ? 1 : 0.8)))
-            var lines = path([(20, 9), (30.5, 27), (9.5, 27)])
-            for e in Self.edges {
-                lines.move(to: CGPoint(x: e[0] * s, y: e[1] * s)); lines.addLine(to: CGPoint(x: e[2] * s, y: e[3] * s))
-            }
-            ctx.stroke(lines, with: .color(edge.opacity(0.8)), style: StrokeStyle(lineWidth: (strong ? 1.8 : 1.1) * s, lineJoin: .round))
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 
@@ -101,11 +73,12 @@ struct StoryNextRow: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.storySkin) private var skin
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
     private var isDie: Bool { next == .ending && hasDice }
 
     var body: some View {
-        let look = StoryNextLook(progress: model.progress, isDie: isDie, blocked: hold != nil, reduced: reduced)
+        let look = StoryNextLook(progress: model.progress, isDie: isDie, reduced: reduced)
         Button(action: action) {
             label
                 .frame(maxWidth: .infinity, minHeight: 64, alignment: isDie ? .center : .top)
@@ -114,7 +87,7 @@ struct StoryNextRow: View {
                 .offset(x: look.x, y: look.y)
         }
         .buttonStyle(.cheinRow)
-        .opacity(cued && hold == nil ? max(0.6, look.opacity) : look.opacity)
+        .opacity(look.opacity)
         .storyCue(active: cued, kind: .scroll)
         .accessibilityLabel(Text(spoken.text(lang)))
     }
@@ -124,9 +97,9 @@ struct StoryNextRow: View {
         case .chapter(let number, let name):
             StoryChapterName(kicker: StoryPageCopy.kicker(number: number, theme: theme).text(lang), name: name)
         case .ending where hasDice:
-            StoryPageDie(size: max(46, layout.die), strong: cued)
+            StoryDie(roll: nil, size: max(46, layout.die)).modifier(StoryDieSpot { model.dieSpot = $0 })
         case .ending:
-            Text(StoryPageCopy.ending.text(lang)).font(.title2.weight(.bold)).foregroundStyle(skin.ink)
+            Text(StoryPageCopy.ending.text(lang)).font(StorySkin.ui(24 * unit, .bold)).foregroundStyle(skin.ink).frame(maxWidth: .infinity)
         }
     }
 

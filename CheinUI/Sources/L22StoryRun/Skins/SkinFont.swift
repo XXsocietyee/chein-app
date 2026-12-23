@@ -17,6 +17,9 @@ enum SkinFont {
         look == .paper ? kai(size, relativeTo: style).weight(weight) : .cheinFigure(size, weight: weight, relativeTo: style)
     }
 
+    /// 题里的大字直接按名字取毛笔字体，取之前先登记。
+    static func prepare() { _ = hasBrush }
+
     private static let brush = "MaShanZheng-Regular"
     private static let wenKai = "CYWenKai-Regular"
 

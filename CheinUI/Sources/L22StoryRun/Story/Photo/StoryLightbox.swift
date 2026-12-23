@@ -64,7 +64,7 @@ public struct StoryLightbox: View {
         let dim = 1 - 0.6 * StoryPhotoGeometry.pullProgress(pull.height)
         let shrink = reduceMotion ? 1 : 1 - 0.25 * StoryPhotoGeometry.pullProgress(pull.height)
         return ZStack(alignment: .top) {
-            Color.black.opacity((reduceTransparency ? 1 : 0.86) * shade * dim)
+            StoryPaint.dark.opacity((reduceTransparency ? 1 : 0.86) * shade * dim)
             photo(target.size)
                 .scaleEffect(fly.scale * zoom * shrink)
                 .offset(x: fly.dx + pan.width + pull.width, y: fly.dy + pan.height + pull.height)
@@ -86,7 +86,7 @@ public struct StoryLightbox: View {
             .opacity(shade * dim)
         }
         .contentShape(Rectangle())
-        .onTapGesture { close() }
+        .onTapGesture { close() }  // 验收放行 S16：看图是附带的，没有要做的事
         .gesture(drag(target.size, in: geo.size).simultaneously(with: pinch(target, in: geo.size)))
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -112,7 +112,7 @@ public struct StoryLightbox: View {
                             }
                         }
                 } else {
-                    Color.white.opacity(0.08)
+                    StoryPaint.light.opacity(0.08)
                     Group {
                         if phase.error != nil { retry } else { waiting }
                     }
@@ -129,9 +129,9 @@ public struct StoryLightbox: View {
 
     @ViewBuilder private var waiting: some View {
         if reduceMotion {
-            Image(systemName: "hourglass").foregroundStyle(.white).accessibilityLabel(Text(StoryPhotoCopy.loading.text(lang)))
+            Image(systemName: "hourglass").foregroundStyle(StoryPaint.light).accessibilityLabel(Text(StoryPhotoCopy.loading.text(lang)))
         } else {
-            ProgressView().tint(.white).accessibilityLabel(Text(StoryPhotoCopy.loading.text(lang)))
+            ProgressView().tint(StoryPaint.light).accessibilityLabel(Text(StoryPhotoCopy.loading.text(lang)))
         }
     }
 
@@ -139,10 +139,10 @@ public struct StoryLightbox: View {
         Button { attempt += 1 } label: {
             Label(StoryPhotoCopy.retry.text(lang), systemImage: "arrow.clockwise")
                 .font(.system(.subheadline, weight: .bold))
-                .foregroundStyle(.black)
+                .foregroundStyle(StoryPaint.dark)
                 .padding(.horizontal, 18)
-                .frame(minHeight: StoryStopLayout.minimumHit)
-                .background(.white, in: Capsule())
+                .frame(minWidth: StoryStopLayout.minimumHit, minHeight: StoryStopLayout.minimumHit)
+                .background(StoryPaint.light, in: Capsule())
         }
         .buttonStyle(.cheinCard)
     }
@@ -153,7 +153,7 @@ public struct StoryLightbox: View {
             Text(alt)
                 .font(skin.body(16))
                 .lineSpacing(6)
-                .foregroundStyle(Color(red: 0.957, green: 0.953, blue: 0.933))
+                .foregroundStyle(StoryPaint.caption)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 330)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { captionHeight = $0 }
@@ -167,8 +167,8 @@ public struct StoryLightbox: View {
     private var closeButton: some View {
         Button { close() } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(.white)
+                .font(.system(size: 16, weight: .bold))  // 验收放行 S10：44 点圆里的叉号
+                .foregroundStyle(StoryPaint.light)
                 .frame(width: StoryStopLayout.minimumHit, height: StoryStopLayout.minimumHit)
                 .background { StoryPhotoGlass(solid: reduceTransparency) }
         }
@@ -269,11 +269,11 @@ private struct StoryPhotoGlass: View {
     let solid: Bool
     var body: some View {
         if solid {
-            Circle().fill(Color(white: 0.2))
+            Circle().fill(StoryPaint.lampButton)
         } else if #available(iOS 26.0, macOS 26.0, *) {
             Color.clear.glassEffect(.regular, in: Circle())
         } else {
-            Circle().fill(.white.opacity(0.16))
+            Circle().fill(StoryPaint.light.opacity(0.16))
         }
     }
 }

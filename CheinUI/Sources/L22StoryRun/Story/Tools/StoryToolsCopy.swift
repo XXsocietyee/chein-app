@@ -12,6 +12,9 @@ enum StoryToolsCopy {
 
     static let bag = CheinCopy(zh: "背包", en: "Backpack")
     static let clues = CheinCopy(zh: "本局线索", en: "Clues")
+    static let known = CheinCopy(zh: "你已经知道的", en: "What you know so far")
+    static func photoCount(_ n: Int) -> CheinCopy { CheinCopy(zh: "\(n) 张", en: "\(n) photos") }
+    static let ok = CheinCopy(zh: "好的", en: "OK")
     static let evidence = CheinCopy(zh: "证据卡", en: "Evidence")
     static let hints = CheinCopy(zh: "提示", en: "Hints")
     static func hint(_ stop: String) -> CheinCopy { CheinCopy(zh: "提示 · \(stop)", en: "Hints · \(stop)") }
@@ -49,6 +52,7 @@ enum StoryToolsCopy {
     static let waiting = CheinCopy(zh: "待领取", en: "Waiting for room")
     static let take = CheinCopy(zh: "装进背包", en: "Put in")
     static let use = CheinCopy(zh: "使用", en: "Use")
+    static let keep = CheinCopy(zh: "收着", en: "Keep")
     static let drop = CheinCopy(zh: "丢弃", en: "Drop")
     static let back = CheinCopy(zh: "返回背包", en: "Back to backpack")
     static let effect = CheinCopy(zh: "效果", en: "Effect")
@@ -125,5 +129,8 @@ enum StoryToolsCopy {
         case .survival: CheinCopy(zh: "天气徽章", en: "Weather badges")
         case .cyber: CheinCopy(zh: "一路的车票", en: "Tickets")
         }
+    }
+    static func stampCount(_ got: Int, _ all: Int, _ look: Look) -> CheinCopy {
+        CheinCopy(zh: "\(got) / \(all) \(look == .cyber ? "张" : "枚")", en: "\(got) / \(all)")
     }
 }

@@ -4,7 +4,7 @@ import XCTest
 final class SRPetPlaceTests: XCTestCase {
     func testStandsOnItsSpot() {
         for (w, h) in [(375.0, 667.0), (390, 844), (402, 874), (440, 956)] {
-            let camera = DGCamera(width: w, height: h), spot = DGGround(distance: 39, x: -2.5), p = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: SRPetBody()), at = camera.project(spot)
+            let camera = DGCamera(width: w, height: h), spot = DGGround(distance: 39, x: -2.5), p = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: SRPetBody(), shape: .of(.peng)), at = camera.project(spot)
             // 图里脚的那一行正好踩在地上那一点，头顶在 0.98 个身高处。
             XCTAssertEqual(p.cell.y + p.cell.height * (1 - SRPetPlace.foot), at.y, accuracy: 1e-6)
             XCTAssertEqual(p.cell.x + p.cell.width / 2, at.x, accuracy: 1e-6)
@@ -14,9 +14,9 @@ final class SRPetPlaceTests: XCTestCase {
         }
     }
     func testHopLeavesShadowBehind() {
-        var body = SRPetBody(); let camera = DGCamera(width: 390, height: 844), spot = DGGround(distance: 30, x: 0), low = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: body)
+        var body = SRPetBody(); let camera = DGCamera(width: 390, height: 844), spot = DGGround(distance: 30, x: 0), low = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: body, shape: .of(.peng))
         body.hop(3); for _ in 0..<15 { body.step(1 / 60) }
-        let high = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: body)
+        let high = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: body, shape: .of(.peng))
         XCTAssertLessThan(high.head.y, low.head.y); XCTAssertLessThan(high.cell.y, low.cell.y)
         XCTAssertEqual(high.ground.y, low.ground.y); XCTAssertLessThan(high.shadow.width, low.shadow.width); XCTAssertLessThan(high.shadowAlpha, low.shadowAlpha)
     }

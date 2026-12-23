@@ -1,6 +1,7 @@
 import CheinAssets
 import CheinDesign
 import SRCore
+import SRSkins
 import SRStory
 import SwiftUI
 #if canImport(UIKit)
@@ -15,33 +16,37 @@ public struct StoryCardExtras {
     public var place: String?, date: String?, serial: String?
     /// 背面：路线图、章名、拍过的照片。
     public var map: Image?, chapters: [String], photos: [Image]
+    /// 背面最下面那一行印刷的话：支线里没写过话、也没拍过照片时才用。
+    public var note: String?
     /// 宠物的图；nil 时去 CheinAssets 找，再没有就写名字。
     public var petPicture: Image?
 
     public init(heading: String? = nil, cover: Image? = nil, place: String? = nil, date: String? = nil, serial: String? = nil,
-                map: Image? = nil, chapters: [String] = [], photos: [Image] = [], petPicture: Image? = nil) {
+                map: Image? = nil, chapters: [String] = [], photos: [Image] = [], petPicture: Image? = nil, note: String? = nil) {
         self.heading = heading; self.cover = cover; self.place = place; self.date = date; self.serial = serial
-        self.map = map; self.chapters = chapters; self.photos = photos; self.petPicture = petPicture
+        self.map = map; self.chapters = chapters; self.photos = photos; self.petPicture = petPicture; self.note = note
     }
-}
-
-extension StoryCardHue {
-    var color: Color { let p = parts; return Color(.sRGB, red: p[0] / 255, green: p[1] / 255, blue: p[2] / 255, opacity: 1) }
 }
 
 /// 卡面自己的字体：卡是一张画，整张一起放大缩小，所以字号固定在卡的坐标里。
 enum StoryCardFont {
     static func body(_ skin: StorySkin, _ size: Double, _ weight: Font.Weight = .regular) -> Font {
-        skin.bodyFont.map { Font.custom($0, fixedSize: size).weight(weight) } ?? .system(size: size, weight: weight)
+        skin.bodyFont.map { Font.custom($0, fixedSize: size).weight(weight) } ?? .system(size: size, weight: weight)  // 验收放行 S10：卡是一张画，整张一起放大，字号在卡的坐标里
+    }
+    /// 卡上的小字：四套主题都是系统字，网页也没让它们跟着纸本换。
+    static func plain(_ size: Double, _ weight: Font.Weight) -> Font { .system(size: size, weight: weight) }  // 验收放行 S10：同上
+    /// 主题名：纸本是宋体，其余系统字。
+    static func title(_ skin: StorySkin, _ size: Double) -> Font {
+        skin.look == .paper ? .custom("NotoSerifSC-Bold", fixedSize: size) : plain(size, .heavy)  // 验收放行 S10：同上
     }
     static func hand(_ skin: StorySkin, _ size: Double) -> Font {
-        skin.handFont.map { Font.custom($0, fixedSize: size) } ?? body(skin, size, .medium)
+        skin.handFont.map { Font.custom($0, fixedSize: size) } ?? body(skin, size, .medium)  // 验收放行 S10：卡是一张画，整张一起放大，字号在卡的坐标里
     }
 
     /// 真字体量出来的半角字宽；汉字就是一个字号宽。先在 100 号量一次，别的字号按比例。
     static func measure(_ text: String, name: String?, bold: Bool) -> StoryCardWords.Measure {
         #if canImport(UIKit)
-        let font = name.flatMap { UIFont(name: $0, size: 100) } ?? UIFont.systemFont(ofSize: 100, weight: bold ? .bold : .medium)
+        let font = name.flatMap { UIFont(name: $0, size: 100) } ?? UIFont.systemFont(ofSize: 100, weight: bold ? .bold : .medium)  // 验收放行 S10：只用来量字宽，不显示
         var wide: [Character: Double] = [:]
         for c in Set(text) where !StoryCardWords.isWide(c) {
             wide[c] = Double((String(c) as NSString).size(withAttributes: [.font: font]).width) / 100
@@ -74,11 +79,15 @@ struct StoryCardFront: View {
     let dice: [StoryCardDie]
     let pet: Pet
     let extras: StoryCardExtras
+    /// 画进分享图里的那张：末世的玻璃后面没有天。
+    var shared = false
     @Environment(\.storySkin) private var skin
+
+    private var look: StoryCardLook { StoryCardLook(skin.base, shared: shared) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            StoryCardGround()
+            StoryCardGround(shared: shared)
             if let cover = extras.cover {
                 cover.resizable().aspectRatio(contentMode: .fill)
                     .frame(width: 300, height: 158).clipped()
@@ -92,14 +101,16 @@ struct StoryCardFront: View {
                     .offset(x: 23, y: extras.cover == nil ? 110 : 142)
             }
             ForEach(Array(dice.enumerated()), id: \.offset) { _, die in
-                StoryDieFace(roll: die.roll, size: die.size, turn: die.turn)
+                StoryDie(roll: die.roll, size: die.size, glowing: true)
+                    .overlay { StoryCardDieRim(roll: die.roll) }
+                    .rotationEffect(.degrees(die.turn))
                     .offset(x: 10 + die.x - die.size / 2, y: 272 + die.y - die.size / 2)
                     .zIndex(die.top ? 1 : 0)
             }
             footer.frame(width: 256, height: 404, alignment: .bottom).offset(x: 22)
         }
         .frame(width: 300, height: 420)
-        .foregroundStyle(skin.ink)
+        .foregroundStyle(Color(look.ink))
     }
 
     @ViewBuilder private func heroText(_ hero: StoryCardWords.Hero) -> some View {
@@ -107,30 +118,34 @@ struct StoryCardFront: View {
         switch hero {
         case .said(let said):
             let measure = StoryCardFont.measure(said.text, name: skin.handFont ?? skin.bodyFont, bold: false)
-            StoryCardInk(lines: StoryCardWords.front(hero, dice: !dice.isEmpty, wordStarts: starts, measure: measure))
+            StoryCardInk(said: said, lines: StoryCardWords.front(hero, dice: !dice.isEmpty, wordStarts: starts, measure: measure), width: 254)
         case .ending(let text):
-            let lines = StoryCardWords.front(hero, dice: !dice.isEmpty, wordStarts: starts,
+            let lines = StoryCardWords.quote(text, dice: !dice.isEmpty, wordStarts: starts,
                                              measure: StoryCardFont.measure(text, name: skin.bodyFont, bold: true))
             StoryCardRows(lines: lines, font: StoryCardFont.body(skin, lines.size, .bold))
         }
     }
 
     private var footer: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 7.6) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(verbatim: title).font(StoryCardFont.body(skin, 15, .bold)).frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: title).font(StoryCardFont.title(skin, 15)).frame(maxWidth: .infinity, alignment: .leading)
                 if !ending.isEmpty {
-                    Text(verbatim: ending).font(StoryCardFont.body(skin, 13, .medium)).foregroundStyle(skin.accent).layoutPriority(1)
+                    Text(verbatim: ending).font(StoryCardFont.plain(13, .medium)).foregroundStyle(Color(look.accent)).layoutPriority(1)
                 }
             }
+            .frame(height: 18)
             let place = [extras.place, extras.date].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             if !place.isEmpty || extras.serial?.isEmpty == false {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(verbatim: place).frame(maxWidth: .infinity, alignment: .leading)
-                    if let serial = extras.serial { Text(verbatim: serial) }
+                    Text(verbatim: place).font(.system(size: 11, weight: .semibold, design: .monospaced)).tracking(1.54)  // 验收放行 S10：同上，卡面上的字
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let serial = extras.serial {
+                        Text(verbatim: serial).font(.system(size: 11, weight: .bold, design: .monospaced)).layoutPriority(1)  // 验收放行 S10：同上，卡面上的字
+                    }
                 }
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(skin.inkSoft)
+                .foregroundStyle(Color(look.mute))
+                .frame(height: 11)
             }
         }
         .lineLimit(1)
@@ -148,6 +163,7 @@ struct StoryCardBack: View {
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
 
+    private var look: StoryCardLook { StoryCardLook(skin.base) }
     private var bare: Bool { extras.map == nil && extras.chapters.isEmpty }
     private var showsPhotos: Bool { side == nil && !extras.photos.isEmpty }
 
@@ -158,17 +174,16 @@ struct StoryCardBack: View {
                 if let map = extras.map {
                     map.resizable().aspectRatio(contentMode: .fill)
                         .frame(width: 268, height: 190)
-                        .clipShape(RoundedRectangle(cornerRadius: min(14, StoryCardGround.corner(skin.look)), style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
-                if !extras.chapters.isEmpty { chapters }
+                if !extras.chapters.isEmpty { chapters.padding(.horizontal, 2).padding(.vertical, -3) }
                 if bare {
                     Text(verbatim: title).font(StoryCardFont.body(skin, 22, .bold)).lineLimit(3).minimumScaleFactor(0.6)
                 }
                 if let side {
-                    StoryCardInk(lines: StoryCardWords.back(side, wordStarts: StoryCardFont.wordStarts(side.text),
-                                                            measure: StoryCardFont.measure(side.text, name: skin.handFont ?? skin.bodyFont, bold: false)))
-                        .frame(height: 60, alignment: .leading)
-                        .padding(.leading, 4)
+                    StoryCardInk(said: side, lines: StoryCardWords.back(side, wordStarts: StoryCardFont.wordStarts(side.text),
+                                                            measure: StoryCardFont.measure(side.text, name: skin.handFont ?? skin.bodyFont, bold: false)), width: 256)
+                        .frame(height: 60, alignment: .topLeading)
                 } else if showsPhotos {
                     HStack(spacing: 6) {
                         ForEach(Array(extras.photos.prefix(3).enumerated()), id: \.offset) { _, photo in
@@ -177,13 +192,15 @@ struct StoryCardBack: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                     }
+                } else if let note = extras.note, !note.isEmpty {
+                    Text(verbatim: "“\(note)”").font(StoryCardFont.plain(13, .regular)).lineSpacing(5).lineLimit(3).foregroundStyle(Color(look.mute))
                 }
             }
             .padding(16)
             .frame(width: 300, height: 420, alignment: bare ? .leading : .topLeading)
         }
         .frame(width: 300, height: 420)
-        .foregroundStyle(skin.ink)
+        .foregroundStyle(Color(look.ink))
     }
 
     /// 章再多也排得下：一列不够排两列，再不够就压行高。
@@ -199,11 +216,11 @@ struct StoryCardBack: View {
                     ForEach(all.dropFirst(column * rows).prefix(rows), id: \.offset) { index, name in
                         HStack(spacing: 8) {
                             Text(verbatim: StoryCardWords.chapterNumber(index, english: lang == .en))
-                                .font(StoryCardFont.body(skin, height * 0.46, .bold))
-                                .foregroundStyle(skin.ground)
+                                .font(StoryCardFont.plain(height * 0.46, .bold))
+                                .foregroundStyle(Color(look.ground))
                                 .frame(width: height * 0.77, height: height * 0.77)
-                                .background(skin.accent, in: Circle())
-                            Text(verbatim: name).font(StoryCardFont.body(skin, height * 0.5, .medium)).lineLimit(1).minimumScaleFactor(0.6)
+                                .background(Color(look.accent), in: Circle())
+                            Text(verbatim: name).font(StoryCardFont.plain(height * 0.5, .medium)).lineLimit(1).minimumScaleFactor(0.6)
                         }
                         .frame(height: height)
                     }
@@ -216,24 +233,45 @@ struct StoryCardBack: View {
 
 // MARK: - 零件
 
-/// 四套主题的卡底，颜色只从皮肤取。
+/// 四套主题的卡底，数在 `StoryCardLook`。
 struct StoryCardGround: View {
+    var shared = false
     @Environment(\.storySkin) private var skin
 
-    static func corner(_ look: Look) -> CGFloat {
-        switch look { case .stardust, .survival: 22; case .paper: 6; case .cyber: 14 }
+    var body: some View {
+        switch StoryCardLook(skin.base, shared: shared).fill {
+        case .flat(let color): Color(color)
+        case .glow(let top, let edge):
+            // 网页是 360 × 336 的椭圆：先画 360 的圆，再压扁。
+            RadialGradient(colors: [Color(top), Color(edge)], center: .top, startRadius: 0, endRadius: 360)
+                .frame(width: 300, height: 450)
+                .scaleEffect(x: 1, y: 336 / 360, anchor: .top)
+                .frame(width: 300, height: 420, alignment: .top)
+        case .slope(let stops, let degrees):
+            let line = StoryCardLook.line(degrees: degrees, width: 300, height: 420)
+            LinearGradient(stops: stops.map { .init(color: Color($0.color), location: $0.at) },
+                           startPoint: UnitPoint(x: line.x0, y: line.y0), endPoint: UnitPoint(x: line.x1, y: line.y1))
+        }
     }
+}
+
+/// 卡上那几颗外面多描的一圈，和骰子的棱同一个颜色。照 `.ec-hex`。
+private struct StoryCardDieRim: View {
+    let roll: DieResult
+    @Environment(\.storySkin) private var skin
 
     var body: some View {
-        ZStack {
-            skin.ground
-            switch skin.look {
-            case .stardust: RadialGradient(colors: [skin.ink.opacity(0.10), skin.ink.opacity(0)], center: .top, startRadius: 0, endRadius: 340)
-            case .paper: skin.ink.opacity(0.03)
-            case .survival: skin.ink.opacity(0.14)
-            case .cyber: LinearGradient(colors: [skin.accent.opacity(0.18), skin.accent.opacity(0)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            }
+        let state: SRDieMark.State = roll.lucky ? .lucky(roll.shown) : roll.ok ? .passed(roll.shown) : .failed(roll.shown)
+        let die = SRDieSkin.make(look: DGLook(rawValue: skin.look.rawValue)!, palette: DGPalette(rawValue: skin.pal.rawValue)!)
+        let edge = SRDieMark.make(skin: die, state: state, glowing: true).edge
+        Canvas { context, size in
+            let k = size.width / 40
+            var path = Path()
+            path.addLines(SRDieMark.outline.map { CGPoint(x: $0.0 * k, y: $0.1 * k) })
+            path.closeSubpath()
+            context.stroke(path, with: .color(Color(RGBA(UInt32(edge.dropFirst(), radix: 16) ?? 0))), style: StrokeStyle(lineWidth: 1.3 * k, lineJoin: .round))
         }
+        .accessibilityHidden(true)
     }
 }
 
@@ -253,39 +291,15 @@ struct StoryCardRows: View {
     }
 }
 
-/// 写过的话的占位画法。A2-d 的 `StoryInkView(said:maxSize:cut:live:)` 合进来以后由组长换掉。
+/// 写过的那句，用当时的笔迹，四种材料和写的时候一样。字号先按卡上的地方定好；最小的字号也放不下就整句缩小。
 private struct StoryCardInk: View {
-    let lines: StoryCardLines
-    @Environment(\.storySkin) private var skin
+    let said: StorySaid, lines: StoryCardLines, width: Double
 
     var body: some View {
-        let rows = StoryCardRows(lines: lines, font: StoryCardFont.hand(skin, lines.size))
-        switch skin.look {
-        case .stardust: rows.foregroundStyle(skin.ink).shadow(color: skin.ink.opacity(0.35), radius: 5)
-        case .paper: rows.foregroundStyle(skin.ink)
-        case .survival:
-            rows.foregroundStyle(skin.ground)
-                .padding(.horizontal, 5)
-                .background(StoryCardTorn().fill(skin.ink))
-                .padding(.horizontal, -5)
-        case .cyber: rows.foregroundStyle(skin.accent).shadow(color: skin.accent.opacity(0.8), radius: 6)
-        }
-    }
-}
-
-/// 末世那块撕过的底：边上的毛口由位置定，每次都一样。
-private struct StoryCardTorn: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        let step: CGFloat = 5
-        func bite(_ t: CGFloat, _ k: CGFloat) -> CGFloat { (sin(t * 0.61 + k) + sin(t * 1.73 + k * 2)) * 1.3 }
-        p.move(to: CGPoint(x: r.minX, y: r.minY))
-        for x in stride(from: r.minX, through: r.maxX, by: step) { p.addLine(to: CGPoint(x: x, y: r.minY + bite(x, 1))) }
-        for y in stride(from: r.minY, through: r.maxY, by: step) { p.addLine(to: CGPoint(x: r.maxX + bite(y, 2), y: y)) }
-        for x in stride(from: r.maxX, through: r.minX, by: -step) { p.addLine(to: CGPoint(x: x, y: r.maxY + bite(x, 3))) }
-        for y in stride(from: r.maxY, through: r.minY, by: -step) { p.addLine(to: CGPoint(x: r.minX + bite(y, 4), y: y)) }
-        p.closeSubpath()
-        return p
+        StoryInkView(said: said, maxSize: lines.size, cut: false, live: false)
+            .frame(width: width, height: lines.height)
+            .scaleEffect(lines.scale, anchor: .topLeading)
+            .frame(width: width, height: lines.height * lines.scale, alignment: .topLeading)
     }
 }
 
@@ -314,48 +328,5 @@ private struct StoryCardPet: View {
         #else
         return nil
         #endif
-    }
-}
-
-/// 一颗掷过的二十面骰，画法和路径照原型 `D20`（40 × 40）。正文句尾、结局、纪念卡都用它。
-struct StoryDieFace: View {
-    let roll: DieResult, size: Double
-    var turn = 0.0
-    @Environment(\.storySkin) private var skin
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
-
-    private static let hex: [(Double, Double)] = [(20, 1.5), (36.5, 11), (36.5, 29), (20, 38.5), (3.5, 29), (3.5, 11)]
-    private static let face: [(Double, Double)] = [(20, 9), (30.5, 27), (9.5, 27)]
-    private static let ridges: [[(Double, Double)]] = [
-        [(20, 1.5), (20, 9)], [(36.5, 11), (20, 9), (3.5, 11)], [(36.5, 11), (30.5, 27)], [(3.5, 11), (9.5, 27)],
-        [(36.5, 29), (30.5, 27)], [(3.5, 29), (9.5, 27)], [(20, 38.5), (30.5, 27), (9.5, 27), (20, 38.5)]
-    ]
-
-    var body: some View {
-        let tint = StoryCardTint(look: skin.look, pal: skin.pal, ok: roll.ok, lucky: roll.lucky), unit = size / 40
-        ZStack {
-            outline(Self.hex, unit, closed: true).fill(tint.outer.color)
-            outline(Self.face, unit, closed: true).fill(tint.inner.color)
-            ForEach(Self.ridges.indices, id: \.self) { i in
-                outline(Self.ridges[i], unit, closed: false).stroke(tint.edge.color, style: StrokeStyle(lineWidth: 1.1 * unit, lineJoin: .round))
-            }
-            outline(Self.hex, unit, closed: true)
-                .stroke(tint.edge.color, style: StrokeStyle(lineWidth: 1.3 * unit, lineJoin: .round, dash: withoutColor && !roll.ok ? [CGFloat(3 * unit), CGFloat(2 * unit)] : []))
-            Text(verbatim: "\(roll.shown)")
-                .font(.system(size: size * 0.37, weight: .bold))
-                .lineLimit(1).minimumScaleFactor(0.4)
-                .frame(width: size * 0.6)
-                .foregroundStyle(tint.number.color)
-                .shadow(color: roll.lucky ? .clear : tint.number.color.opacity(0.75), radius: 4.5)
-        }
-        .frame(width: size, height: size)
-        .rotationEffect(.degrees(turn))
-    }
-
-    private func outline(_ points: [(Double, Double)], _ unit: Double, closed: Bool) -> Path {
-        var p = Path()
-        p.addLines(points.map { CGPoint(x: $0.0 * unit, y: $0.1 * unit) })
-        if closed { p.closeSubpath() }
-        return p
     }
 }

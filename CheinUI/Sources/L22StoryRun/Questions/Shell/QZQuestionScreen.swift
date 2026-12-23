@@ -32,7 +32,8 @@ public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
         self.question = question; self.scope = scope; self.look = look; self.palette = palette; self.pet = pet
         self.shown = shown; self.hearts = hearts; self.missedBefore = missedBefore; self.passed = passed; self.answer = answer; self.judge = judge
         self.glyphs = glyphs; self.sentenceEnd = sentenceEnd; self.topInset = topInset; self.reducedMotion = reducedMotion; self.outbox = outbox; self.host = host
-        self.font = font ?? { size, weight in .system(size: size, weight: weight, design: look == .paper ? .serif : .default) }
+        SkinFont.prepare()
+        self.font = font ?? { size, weight in SkinFont.body(look, size, weight: weight) }
         petSlot = petVisit; feelSlot = feel
     }
 

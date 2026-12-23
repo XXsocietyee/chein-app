@@ -7,7 +7,7 @@ public enum CheinTab: String { case home, city(Int) }
 public struct CheinCopy { public let zh: String; public let en: String; public init(zh: String, en: String) {} }
 extension View { public func cheinTapButton(action: @escaping () -> Void) -> some View { self } }
 '''
-V, L = 'Story/Page/StoryX.swift', 'Story/Page/Logic/StoryX.swift'
+V, L = 'Story/Page/StoryX.swift', 'StoryRunLogic/Sources/SRStory/Page/StoryX.swift'
 def ui(body, name=V): return {name: 'import SwiftUI\nstruct StoryX: View {\n' + body + '\n}\n'}
 def tap(size, cue=''): return ui(cue + 'var body: some View { Button { go() } label: { StoryDie().frame(' + size + ') }.buttonStyle(.plain) }')
 RM = '@Environment(\\.accessibilityReduceMotion) private var reduce\n'
@@ -18,11 +18,11 @@ public struct StoryTextView: View { public init(text: String, revealed: Bool) {}
 public struct StoryImageView: View { public init(url: URL?, alt: String, aspect: Double, revealKey: String) {} }
 public struct StoryStopMark: View { public init(stop: StoryStop) {} }
 public struct StorySideRow: View { public init(side: StorySide, cued: Bool = false, onOpen: @escaping () -> Void) {} }
-public struct StoryEndingView: View { public init(ending: StoryEnding, said: StorySaid?, roll: StoryRoll?, onEvent: @escaping (StoryEvent) -> Void) {} }
+public struct StoryEndingView: View { public init(ending: StoryEnding, said: StorySaid?, roll: DieResult?, onEvent: @escaping (StoryEvent) -> Void) {} }
 public struct StoryInkView: View { public init(said: StorySaid, maxSize: Double, cut: Bool, live: Bool) {} }
-public struct StoryCardView: View { public init(title: String, ending: StoryEnding, said: StorySaid?, sideSaid: StorySaid?, rolls: [StoryRoll], pet: StoryPet = .peng) {} }'''}
+public struct StoryCardView: View { public init(title: String, ending: StoryEnding, said: StorySaid?, sideSaid: StorySaid?, rolls: [DieResult], pet: Pet = .peng) {} }'''}
 SAMPLES = {
-    'S01': {'bad': [{L: 'import SwiftUI\n'}, {L: 'import Foundation\n@preconcurrency import Combine\n'}, {L: 'public import CoreGraphics\n'}],
+    'S01': {'bad': [{L: 'import SwiftUI\n'}, {L: 'import Foundation\n@preconcurrency import Combine\n'}, {L: 'public import SwiftUI\n'}],
             'good': [{L: '// import SwiftUI\nimport Foundation // 只要这个\n'}]},
     'S02': {'bad': [{V: 'import L19Games\n'}, {V: 'import SwiftUI\nimport struct L20Play.Kit\n'}, {V: 'import SceneKit\n'}],
             'good': [{V: 'import SwiftUI\nimport CheinDesign\n@testable import CheinRoute\n'}]},
@@ -51,8 +51,8 @@ SAMPLES = {
             'good': [FULL]},
     'S14': {'bad': [{'changed': ['CheinUI/Package.swift']}, {'changed': ['CheinUI/Checks/story/accept.sh', 'CheinUI/Sources/L22StoryRun/Dice/A.swift']}, {'changed': ['App/A.swift']}],
             'good': [{'changed': ['CheinUI/Checks/story/accept.sh', 'CheinUI/Sources/L22StoryRun/Card/A.swift', 'CheinUI/Sources/L22StoryRun/Story/Page/A.swift']}]},
-    'S15': {'bad': [ui('let t = "阿蓬走了过来"'), ui('let i = Image("pet/peng-idle")'), ui('let p = StoryPet.peng'), ui('var body: some View { StoryCard(pet: .douya) }')],
-            'good': [ui('var pet: StoryPet = .peng\nlet t = "\\(pet.name)走了过来"; let i = "pet/\\(pet.rawValue)-idle"'), ui('init(pet: StoryPet = StoryPet.peng) {}\n#Preview { StoryCard(t: "阿蓬", pet: .mian) }')]},
+    'S15': {'bad': [ui('let t = "阿蓬走了过来"'), ui('let i = Image("pet/peng-idle")'), ui('let p = Pet.peng'), ui('var body: some View { StoryCard(pet: .douya) }')],
+            'good': [ui('var pet: Pet = .peng\nlet t = "\\(pet.name)走了过来"; let i = "pet/\\(pet.rawValue)-idle"'), ui('init(pet: Pet = Pet.peng) {}\n#Preview { StoryCard(t: "阿蓬", pet: .mian) }')]},
     'S16': {'bad': [tap('minWidth: 44, minHeight: 44')], 'good': [tap('minWidth: 44, minHeight: 44', 'let cued: Bool\n')]},
     'S17': {'bad': [ui('var body: some View { Text("下一章") }'), ui('var body: some View { x.accessibilityLabel("返回") }'), ui('let c = CheinCopy(zh: "返回", en: "")')],
             'good': [ui('let c = CheinCopy(zh: "返回", en: "Back")\nvar body: some View { Text(c.text(lang)) }\n#Preview { Text("最后一夜") }')]},

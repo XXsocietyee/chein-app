@@ -113,7 +113,7 @@ public extension StoryCue.Target {
         case .goToStop(let id), .answerStop(let id): .openStop(id)
         case .roll(let id): .roll(blockID: id)
         case .side(let id): .openSide(id)
-        case .nextChapter: .nextChapter
+        case .nextChapter: .nextChapter()
         case .openCard: .openCard
         }
     }

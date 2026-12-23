@@ -3,7 +3,7 @@
 # 有「没过」返回 1；加 --strict 时，还有「未验」返回 2（交付前用）。约一分钟内出结果，测试超过 ACCEPT_TIMEOUT 秒（默认 300）算没过。
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; strict=0; [ "${1:-}" = "--strict" ] && strict=1
-log="$(mktemp)"; out="$(mktemp)"; trap 'rm -f "$log" "$out"' EXIT
+log="$(mktemp "${TMPDIR:-/tmp}/story.XXXXXX")"; out="$(mktemp "${TMPDIR:-/tmp}/story.XXXXXX")"; trap 'rm -f "$log" "$out"' EXIT
 t() { if command -v timeout >/dev/null; then timeout "${ACCEPT_TIMEOUT:-300}" "$@"; else "$@"; fi; }
 
 if ! command -v swift >/dev/null; then echo "T01 · check.sh 纯 Swift 测试 · 未验 · 未跑：这台机器没有 swift" | tee -a "$out"

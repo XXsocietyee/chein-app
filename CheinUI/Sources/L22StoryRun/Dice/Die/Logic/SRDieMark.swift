@@ -5,7 +5,7 @@ struct SRDieMark: Equatable, Sendable {
     enum State: Equatable, Sendable { case waiting, passed(Int), failed(Int), lucky(Int) }
     /// 外圈、正中那一面、棱、数字。
     var body: String, face: String, edge: String, ink: String
-    /// 结尾那种暗底发光的：正中的光；nil 是平常那种。
+    /// 结尾那种暗底发光的：正中的光；nil 是平常那种。这种还多一圈外框。
     var glow: String?
 
     static func make(skin: SRDieSkin, state: State, glowing: Bool = false) -> SRDieMark {
@@ -19,8 +19,8 @@ struct SRDieMark: Equatable, Sendable {
         switch state {
         case .waiting: return build(skin.base, skin.edge, skin.ink)
         case .lucky:
-            let gold = SRDieMark(body: "#e9b949", face: "#8a5a10", edge: "#ffe9a8", ink: "#ffe7a0")
-            return glowing ? gold : SRDieMark(body: gold.body, face: mix(gold.body, "#ffffff", 0.16), edge: gold.edge, ink: "#2a1900")
+            if glowing { return SRDieMark(body: "#2a1a04", face: "#5a3a0a", edge: "#ffe9a8", ink: "#ffe7a0", glow: "#e9b949") }
+            return SRDieMark(body: "#e9b949", face: mix("#e9b949", "#ffffff", 0.16), edge: "#ffe9a8", ink: "#2a1900")
         case .passed: passed = true
         case .failed: passed = false
         }

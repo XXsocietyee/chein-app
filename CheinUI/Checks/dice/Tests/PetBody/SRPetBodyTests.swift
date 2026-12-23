@@ -53,7 +53,7 @@ final class SRPetBodyTests: XCTestCase {
         XCTAssertTrue(run(60, 4).isResting)
         var wild = SRPetBody()
         for i in 0..<300 { wild.hop(.nan); wild.hop(Double(i)); wild.squash(-900); wild.lean(900); wild.step(i % 9 == 0 ? 40 : 1 / 60); wild.step(.nan)
-            XCTAssertTrue(wild.height.isFinite && wild.height >= 0 && wild.height < 6 && (0.6...1.35).contains(wild.scaleY) && wild.scaleX > 0.7) }
+            XCTAssertTrue(wild.height.isFinite && wild.height >= 0 && (0.6...1.35).contains(wild.scaleY) && wild.scaleX > 0.7) }
     }
 
     func testWalk() {

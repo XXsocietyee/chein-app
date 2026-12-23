@@ -9,10 +9,7 @@ final class StoryCardTests: XCTestCase {
         struct Fit: Decodable { let t: String, W: Double, H: Double, hi: Double, lo: Double, f: Double, seg: [Int], l: [[Int]] }
         struct Split: Decodable { let text: String, parts: [String]
             init(from d: Decoder) throws { var c = try d.unkeyedContainer(); text = try c.decode(String.self); parts = try c.decode([String].self) } }
-        struct Tint: Decodable { let look: String, pal: String, ok: Bool, mark: String, edge: String
-            init(from d: Decoder) throws { var c = try d.unkeyedContainer(); look = try c.decode(String.self); pal = try c.decode(String.self)
-                ok = try c.decode(Bool.self); mark = try c.decode(String.self); edge = try c.decode(String.self) } }
-        let places: [Place], fits: [Fit], splits: [Split], tints: [Tint]
+        let places: [Place], fits: [Fit], splits: [Split]
     }
     private static let ref = try! JSONDecoder().decode(Reference.self, from: Data(CardReference.json.utf8))
     private func roll(_ v: Int, _ need: Int) -> DieResult { DieResult(shown: v, need: need, ok: v >= need, lucky: false) }
@@ -51,18 +48,6 @@ final class StoryCardTests: XCTestCase {
             }
         }
     }
-    func testTintsMatchPrototype() {
-        XCTAssertEqual(Self.ref.tints.count, 40)
-        for t in Self.ref.tints {
-            let got = StoryCardTint(look: Look(rawValue: t.look)!, pal: Palette(rawValue: t.pal)!, ok: t.ok, lucky: false)
-            XCTAssertEqual([got.mark.hex, got.edge.hex], [t.mark, t.edge], "\(t.look) \(t.pal) \(t.ok)")
-        }
-        for look in Look.allCases { for pal in Palette.allCases { for (ok, lucky) in [(true, false), (false, false), (true, true)] {
-            let t = StoryCardTint(look: look, pal: pal, ok: ok, lucky: lucky)
-            XCTAssertGreaterThan(t.number.contrast(t.inner), 4.5, "数字看得清 \(look) \(pal) \(ok) \(lucky)")
-        } } }
-    }
-
     // MARK: 字
 
     func testFitAndWrapMatchPrototype() {

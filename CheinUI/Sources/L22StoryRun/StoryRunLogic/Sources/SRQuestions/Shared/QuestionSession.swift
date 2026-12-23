@@ -23,6 +23,7 @@ public struct QZSession: Equatable, Sendable {
         public let id: String, questionID: String, payload: QZPayload
         /// 逐项判的第几次，重交不变；nil 就走现有接口。
         public var seq: Int?
+        public init(id: String, questionID: String, payload: QZPayload, seq: Int? = nil) { self.id = id; self.questionID = questionID; self.payload = payload; self.seq = seq }
     }
 
     public private(set) var question: QZQuestion

@@ -1552,7 +1552,7 @@
    "id": "pet-arrive",
    "owner": "dice",
    "name": "宠物模式：到站",
-   "web": "at(L,P,'snd');await zz(900);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1500);PET.w.jump(10);await zz(1800)",
+   "web": "at(L,P,'snd');await zz(2600);openWalk({pet:true,play:false});await up(()=>PET.w);await zz(1500);PET.w.jump(10);await zz(1800)",
    "webNeed": ".walk.arrived",
    "sample": "走故事",
    "view": "",
@@ -2385,82 +2385,90 @@
   {
    "id": "W010",
    "owner": "story",
+   "name": "城市：底下那条街和图的署名",
+   "source": "base.html World（城市）",
+   "shots": ["story-front", "base-skins"],
+   "note": "用了谁的街景就照样写署名"
+  },
+  {
+   "id": "W011",
+   "owner": "story",
    "name": "章号和章名",
    "source": "base.html openChapter",
    "shots": ["story-open"]
   },
   {
-   "id": "W011",
+   "id": "W012",
    "owner": "story",
    "name": "本章要走几站的清单",
    "source": "base.html chapterRoute",
    "shots": ["story-open"]
   },
   {
-   "id": "W012",
+   "id": "W013",
    "owner": "story",
    "name": "正文一行一行出来（四种显字）",
    "source": "base.html .ln；四主题 @keyframes",
    "shots": ["story-open"]
   },
   {
-   "id": "W013",
+   "id": "W014",
    "owner": "story",
    "name": "图片随手指揭开（四种边）",
    "source": "scroll.js",
    "shots": ["story-image"]
   },
   {
-   "id": "W014",
+   "id": "W015",
    "owner": "story",
    "name": "图片在框里走得慢一点",
    "source": "scroll.js tick",
    "shots": ["story-image"]
   },
   {
-   "id": "W015",
+   "id": "W016",
    "owner": "story",
    "name": "看大图",
    "source": "base.html lightbox",
    "shots": ["story-lightbox"]
   },
   {
-   "id": "W016",
+   "id": "W017",
    "owner": "story",
    "name": "纸本折痕",
    "source": "base.html .fold",
    "shots": ["story-image"]
   },
   {
-   "id": "W017",
+   "id": "W018",
    "owner": "story",
    "name": "纸本：页角翘起、翻页",
    "source": "base.html pcurl",
    "shots": ["story-open"]
   },
   {
-   "id": "W018",
+   "id": "W019",
    "owner": "story",
    "name": "末世：隔着一层起雾的玻璃",
    "source": "base.html showBrief",
    "shots": ["story-front"]
   },
   {
-   "id": "W019",
+   "id": "W020",
    "owner": "story",
    "name": "站卡：站名、地址、步行几分钟",
    "source": "base.html paintCard",
    "shots": ["story-stop-next"]
   },
   {
-   "id": "W020",
+   "id": "W021",
    "owner": "story",
    "name": "站卡：还有几米／我已到达",
    "source": "base.html near()",
    "shots": ["story-stop-next"]
   },
   {
-   "id": "W021",
+   "id": "W022",
    "owner": "story",
    "name": "站卡：怎么走、地图、手记按钮",
    "source": "base.html openStop",
@@ -2468,21 +2476,21 @@
    "note": "App 用系统地图"
   },
   {
-   "id": "W022",
+   "id": "W023",
    "owner": "story",
    "name": "站卡：这一站要一起玩的东西",
    "source": "pet.js same",
    "shots": ["story-stop-next"]
   },
   {
-   "id": "W023",
+   "id": "W024",
    "owner": "story",
    "name": "到了以后，这一站自己的话",
    "source": "run.js playStop；core.js tell",
    "shots": ["story-stop-arrive"]
   },
   {
-   "id": "W024",
+   "id": "W025",
    "owner": "story",
    "name": "做完的站：小圆记号（四种材料）",
    "source": "echo.js settle；dot.js face",
@@ -2490,84 +2498,84 @@
    "note": "「已完成」三个小字留不留由故事组长定"
   },
   {
-   "id": "W025",
+   "id": "W026",
    "owner": "story",
    "name": "做完的站：你的答案",
    "source": "echo.js answer",
    "shots": ["story-stop-done"]
   },
   {
-   "id": "W026",
+   "id": "W027",
    "owner": "story",
    "name": "选图题留下那张图",
    "source": "echo.js answer",
    "shots": ["story-stop-done"]
   },
   {
-   "id": "W027",
+   "id": "W028",
    "owner": "story",
    "name": "写过的话回来：手写、断行、停顿",
    "source": "echo.js INK",
    "shots": ["story-said"]
   },
   {
-   "id": "W028",
+   "id": "W029",
    "owner": "story",
    "name": "句尾那颗骰子",
    "source": "run.js mid",
    "shots": ["story-die-idle"]
   },
   {
-   "id": "W029",
+   "id": "W030",
    "owner": "story",
    "name": "掷过的点数：绿、红、金",
    "source": "run.js die；skin.js vars",
    "shots": ["story-die-won", "story-mid-miss", "story-card-regret"]
   },
   {
-   "id": "W030",
+   "id": "W031",
    "owner": "story",
    "name": "没掷过的那一句",
    "source": "run.js mid（miss）",
    "shots": ["story-mid-miss"]
   },
   {
-   "id": "W031",
+   "id": "W032",
    "owner": "story",
    "name": "支线：一行字和箭头（四种线）",
    "source": "run.js side；echo.css",
    "shots": ["story-side"]
   },
   {
-   "id": "W032",
+   "id": "W033",
    "owner": "story",
    "name": "支线做完：写的话和多出来的一段",
    "source": "run.js gift",
    "shots": ["story-side-done"]
   },
   {
-   "id": "W033",
+   "id": "W034",
    "owner": "story",
    "name": "一章尽头：下一章名字升上来",
    "source": "echo.js endCard way",
    "shots": ["story-next"]
   },
   {
-   "id": "W034",
+   "id": "W035",
    "owner": "story",
    "name": "名字自己走到下一页标题的位置",
    "source": "echo.js carry",
    "shots": ["story-next"]
   },
   {
-   "id": "W035",
+   "id": "W036",
    "owner": "story",
    "name": "还有一站没到",
    "source": "run.js leaveChapter",
    "shots": ["story-next-blocked"]
   },
   {
-   "id": "W036",
+   "id": "W037",
    "owner": "story",
    "name": "结局前那颗骰子",
    "source": "echo.js endCard",
@@ -2575,35 +2583,35 @@
    "note": "路上那一掷没掷就掷不了结尾，先带回去"
   },
   {
-   "id": "W037",
+   "id": "W038",
    "owner": "story",
    "name": "结局：那句话占一屏，当面再写一遍",
    "source": "echo.js epilogue",
    "shots": ["story-whole-line"]
   },
   {
-   "id": "W038",
+   "id": "W039",
    "owner": "story",
    "name": "结局：没写成的最后几个字",
    "source": "echo.js cutAt",
    "shots": ["story-regret-line"]
   },
   {
-   "id": "W039",
+   "id": "W040",
    "owner": "story",
    "name": "结局最后几行：收在中间／越散越远",
    "source": "echo.js epilogue",
    "shots": ["story-whole-end", "story-regret-end"]
   },
   {
-   "id": "W040",
+   "id": "W041",
    "owner": "story",
    "name": "收下纪念",
    "source": "echo.js endCard",
    "shots": ["story-finish"]
   },
   {
-   "id": "W041",
+   "id": "W042",
    "owner": "story",
    "name": "纪念卡：正面、图、主题名、结局名、编号日期",
    "source": "base.html finale；echo.js card",
@@ -2611,14 +2619,14 @@
    "note": "「示例文字」不进产品；没有胶囊；加这一局的宠物"
   },
   {
-   "id": "W042",
+   "id": "W043",
    "owner": "story",
    "name": "纪念卡：写过的那句话最大",
    "source": "echo.js card",
    "shots": ["story-card-front"]
   },
   {
-   "id": "W043",
+   "id": "W044",
    "owner": "story",
    "name": "纪念卡：三颗骰子，位置和角度由点数定",
    "source": "echo.js trio place",
@@ -2626,28 +2634,28 @@
    "note": "三颗都带 lucky"
   },
   {
-   "id": "W044",
+   "id": "W045",
    "owner": "story",
    "name": "纪念卡：跟手转、反光、箔",
    "source": "base.html .sc",
    "shots": ["story-card-front"]
   },
   {
-   "id": "W045",
+   "id": "W046",
    "owner": "story",
    "name": "纪念卡：背面的地图和章名",
    "source": "base.html .sc__back",
    "shots": ["story-card-back"]
   },
   {
-   "id": "W046",
+   "id": "W047",
    "owner": "story",
    "name": "纪念卡：背面支线写的话",
    "source": "echo.js card",
    "shots": ["story-card-back"]
   },
   {
-   "id": "W047",
+   "id": "W048",
    "owner": "story",
    "name": "分享出去的那张",
    "source": "echo.js shareCard",
@@ -2655,21 +2663,21 @@
    "note": "App 走系统分享，不要二维码"
   },
   {
-   "id": "W048",
+   "id": "W049",
    "owner": "story",
    "name": "三个按钮：分享、再走一条线、看记录",
    "source": "base.html finale",
    "shots": ["story-card-front"]
   },
   {
-   "id": "W049",
+   "id": "W050",
    "owner": "story",
    "name": "这一趟：分数、四格",
    "source": "base.html recapSheet",
    "shots": ["story-recap"]
   },
   {
-   "id": "W050",
+   "id": "W051",
    "owner": "story",
    "name": "这一趟：三颗骰子",
    "source": "run.js recapSheet",
@@ -2677,21 +2685,21 @@
    "note": "网页这里漏了幸运金色，App 要带"
   },
   {
-   "id": "W051",
+   "id": "W052",
    "owner": "story",
    "name": "这一趟：结局、宠物评语、成就",
    "source": "base.html recapSheet",
    "shots": ["story-recap"]
   },
   {
-   "id": "W052",
+   "id": "W053",
    "owner": "story",
    "name": "顶栏：返回、标题",
    "source": "base.html storyHud",
    "shots": ["story-bar"]
   },
   {
-   "id": "W053",
+   "id": "W054",
    "owner": "story",
    "name": "微信胶囊和系统状态栏",
    "source": "base.html .cap",
@@ -2699,7 +2707,7 @@
    "note": "App 没有胶囊，也不留空；那里放三个数"
   },
   {
-   "id": "W054",
+   "id": "W055",
    "owner": "story",
    "name": "罗盘／雷达、还有几米",
    "source": "base.html drawNav",
@@ -2707,7 +2715,7 @@
    "note": "不进顶栏；几米写在站卡上"
   },
   {
-   "id": "W055",
+   "id": "W056",
    "owner": "story",
    "name": "走了几站（3/8）",
    "source": "base.html storyHud",
@@ -2715,7 +2723,7 @@
    "note": "右上角让给三个数，进度收进菜单"
   },
   {
-   "id": "W056",
+   "id": "W057",
    "owner": "story",
    "name": "背包按钮和件数",
    "source": "base.html storyHud",
@@ -2723,7 +2731,7 @@
    "note": "收进游玩菜单"
   },
   {
-   "id": "W057",
+   "id": "W058",
    "owner": "story",
    "name": "角色按钮",
    "source": "base.html storyHud；pet.js",
@@ -2731,7 +2739,7 @@
    "note": "角上的宠物就是入口，不另放按钮"
   },
   {
-   "id": "W058",
+   "id": "W059",
    "owner": "story",
    "name": "生命、体力、幸运三个数",
    "source": "base.html statsStrip",
@@ -2739,14 +2747,14 @@
    "note": "网页放在背包里，App 放在右上角"
   },
   {
-   "id": "W059",
+   "id": "W060",
    "owner": "story",
    "name": "离开前问一句",
    "source": "base.html leaveConfirm",
    "shots": ["story-leave"]
   },
   {
-   "id": "W060",
+   "id": "W061",
    "owner": "story",
    "name": "半屏弹层：把手、标题、关闭、往下拖",
    "source": "base.html sheet",
@@ -2754,14 +2762,14 @@
    "note": "App 用系统弹层"
   },
   {
-   "id": "W061",
+   "id": "W062",
    "owner": "story",
    "name": "游玩工具每一行",
    "source": "base.html openTools",
    "shots": ["story-tools"]
   },
   {
-   "id": "W062",
+   "id": "W063",
    "owner": "story",
    "name": "旁白、音乐开关",
    "source": "base.html audioSwitch",
@@ -2769,7 +2777,7 @@
    "note": "声音这一版不做，开关也不放"
   },
   {
-   "id": "W063",
+   "id": "W064",
    "owner": "story",
    "name": "设置：动态效果、大字号",
    "source": "base.html settings",
@@ -2777,105 +2785,105 @@
    "note": "跟系统设置走"
   },
   {
-   "id": "W064",
+   "id": "W065",
    "owner": "story",
    "name": "背包：三格读数和收藏一行",
    "source": "base.html openBag",
    "shots": ["story-bag-items"]
   },
   {
-   "id": "W065",
+   "id": "W066",
    "owner": "story",
    "name": "背包：三个标签",
    "source": "base.html openBag",
    "shots": ["story-bag-items"]
   },
   {
-   "id": "W066",
+   "id": "W067",
    "owner": "story",
    "name": "背包：六格、已用几格",
    "source": "base.html openBag",
    "shots": ["story-bag-items"]
   },
   {
-   "id": "W067",
+   "id": "W068",
    "owner": "story",
    "name": "背包：五件东西的立体图",
    "source": "base.html item3dModel",
    "shots": ["story-bag-items"]
   },
   {
-   "id": "W068",
+   "id": "W069",
    "owner": "story",
    "name": "背包：待领取",
    "source": "base.html openBag",
    "shots": ["story-bag-wait"]
   },
   {
-   "id": "W069",
+   "id": "W070",
    "owner": "story",
    "name": "背包：空的",
    "source": "base.html openBag",
    "shots": ["story-bag-empty"]
   },
   {
-   "id": "W070",
+   "id": "W071",
    "owner": "story",
    "name": "背包：一件东西，丢弃／使用",
    "source": "base.html detail",
    "shots": ["story-bag-detail"]
   },
   {
-   "id": "W071",
+   "id": "W072",
    "owner": "story",
    "name": "背包：线索",
    "source": "base.html openBag",
    "shots": ["story-bag-clues"]
   },
   {
-   "id": "W072",
+   "id": "W073",
    "owner": "story",
    "name": "背包：任务",
    "source": "base.html openBag",
    "shots": ["story-bag-tasks"]
   },
   {
-   "id": "W073",
+   "id": "W074",
    "owner": "story",
    "name": "我的状态：雷达、三条、三格、最近变化",
    "source": "base.html charCard",
    "shots": ["story-status"]
   },
   {
-   "id": "W074",
+   "id": "W075",
    "owner": "story",
    "name": "获得道具小卡",
    "source": "base.html rewardCard",
    "shots": ["story-item-got"]
   },
   {
-   "id": "W075",
+   "id": "W076",
    "owner": "story",
    "name": "盖印／徽章／车票，飞进背包",
    "source": "base.html stampIssue",
    "shots": ["story-stamp"]
   },
   {
-   "id": "W076",
+   "id": "W077",
    "owner": "story",
    "name": "纸本顶上的印、末世的灯：走一站多一个",
    "source": "base.html openChapter",
    "shots": ["story-die-won"]
   },
   {
-   "id": "W077",
+   "id": "W078",
    "owner": "story",
    "name": "得到一个念头、伏笔揭晓",
    "source": "base.html eggCard",
    "shots": ["story-item-got"]
   },
   {
-   "id": "W078",
+   "id": "W079",
    "owner": "story",
    "name": "途中同伴说一句",
    "source": "base.html near()",
@@ -2883,7 +2891,7 @@
    "note": "由角上的宠物说，不另出气泡"
   },
   {
-   "id": "W079",
+   "id": "W080",
    "owner": "story",
    "name": "延伸阅读",
    "source": "base.html openChapter",
@@ -2891,35 +2899,35 @@
    "note": "样例主题没有这种段落，截图里看不到"
   },
   {
-   "id": "W080",
+   "id": "W081",
    "owner": "story",
    "name": "提示弹窗：一条条解锁、三种付法",
    "source": "base.html hintPop",
    "shots": ["story-hint"]
   },
   {
-   "id": "W081",
+   "id": "W082",
    "owner": "story",
    "name": "提示：点六下充能",
    "source": "base.html hintPop",
    "shots": ["story-hint"]
   },
   {
-   "id": "W082",
+   "id": "W083",
    "owner": "story",
    "name": "提示：这一站现在能拿几分",
    "source": "base.html stopScore",
    "shots": ["story-hint"]
   },
   {
-   "id": "W083",
+   "id": "W084",
    "owner": "story",
    "name": "线索、证据卡、奖励、记录、人物表清单",
    "source": "base.html cluesList 等",
    "shots": ["story-hints-list"]
   },
   {
-   "id": "W084",
+   "id": "W085",
    "owner": "story",
    "name": "导航：转弯、地图、跟随／全段",
    "source": "base.html mapPopup",
@@ -2927,14 +2935,14 @@
    "note": "App 用系统地图"
   },
   {
-   "id": "W085",
+   "id": "W086",
    "owner": "story",
    "name": "边走边听的小圆钮",
    "source": "base.html；stage.js",
    "shots": ["story-stop-done"]
   },
   {
-   "id": "W086",
+   "id": "W087",
    "owner": "story",
    "name": "边走边听：箭头、几米、字幕、重听／下一段",
    "source": "pet.js openWalk",
@@ -2942,189 +2950,189 @@
    "note": "声音这一版不做"
   },
   {
-   "id": "W087",
+   "id": "W088",
    "owner": "story",
    "name": "听故事／宠物模式两个标签",
    "source": "pet.js openWalk",
    "shots": ["story-walk", "pet-mode"]
   },
   {
-   "id": "W088",
+   "id": "W089",
    "owner": "dice",
    "name": "开局第一句，一个字一个字落下来",
    "source": "dice.js open",
    "shots": ["dice-lead"]
   },
   {
-   "id": "W089",
+   "id": "W090",
    "owner": "dice",
    "name": "故事页倒下去成了地面（四种倒法）",
    "source": "stage.js tip FALL",
    "shots": ["dice-mid-fly"]
   },
   {
-   "id": "W090",
+   "id": "W091",
    "owner": "dice",
    "name": "地面：尘、纸、湿地和雪、石板",
    "source": "stage.js FSH",
    "shots": ["dice-ready", "dice-mid-ready"]
   },
   {
-   "id": "W091",
+   "id": "W092",
    "owner": "dice",
    "name": "湿地上宠物的倒影",
    "source": "stage.js floor",
    "shots": ["dice-ready"]
   },
   {
-   "id": "W092",
+   "id": "W093",
    "owner": "dice",
    "name": "自己那颗二十面骰（四种材料）",
    "source": "die.js",
    "shots": ["dice-ready"]
   },
   {
-   "id": "W093",
+   "id": "W094",
    "owner": "dice",
    "name": "宠物那颗：亮着要够到的数",
    "source": "die.js rest",
    "shots": ["dice-ready"]
   },
   {
-   "id": "W094",
+   "id": "W095",
    "owner": "dice",
    "name": "上箭头示范怎么扔",
    "source": "dice.js arrow",
    "shots": ["dice-ready"]
   },
   {
-   "id": "W095",
+   "id": "W096",
    "owner": "dice",
    "name": "宠物等你的时候：碰骰子、探头、摊手",
    "source": "dice.js taunts",
    "shots": ["dice-ready"]
   },
   {
-   "id": "W096",
+   "id": "W097",
    "owner": "dice",
    "name": "宠物的话（气泡）",
    "source": "dice.js say",
    "shots": ["dice-ready"]
   },
   {
-   "id": "W097",
+   "id": "W098",
    "owner": "dice",
    "name": "拎起来、晃、甩出去",
    "source": "dice.js grab",
    "shots": ["dice-held"]
   },
   {
-   "id": "W098",
+   "id": "W099",
    "owner": "dice",
    "name": "滚、弹、停；宠物越来越坐不住",
    "source": "die.js；dice.js cast",
    "shots": ["dice-rolling"]
   },
   {
-   "id": "W099",
+   "id": "W100",
    "owner": "dice",
    "name": "骰子从故事那个字飞过来",
    "source": "dice.js arrive",
    "shots": ["dice-mid-fly", "dice-back"]
   },
   {
-   "id": "W100",
+   "id": "W101",
    "owner": "dice",
    "name": "幸运面 1～N 变暖，满五颗才金",
    "source": "die.js luck；skin.js",
    "shots": ["dice-points-gold", "dice-mid-ready"]
   },
   {
-   "id": "W101",
+   "id": "W102",
    "owner": "dice",
    "name": "加成一排：心、做成的事、线索、支线",
    "source": "dice.js bon",
    "shots": ["dice-mid-ready", "dice-end-ready", "dice-end-direct"]
   },
   {
-   "id": "W102",
+   "id": "W103",
    "owner": "dice",
    "name": "线索纸条和 +2",
    "source": "dice.js bon",
    "shots": ["dice-mid-ready"]
   },
   {
-   "id": "W103",
+   "id": "W104",
    "owner": "dice",
    "name": "加成飞进骰子（四种走法）和尾巴",
    "source": "dice.js lob PATH",
    "shots": ["dice-mid-bonus"]
   },
   {
-   "id": "W104",
+   "id": "W105",
    "owner": "dice",
    "name": "越过门槛的那一颗：先停一口气",
    "source": "dice.js jump",
    "shots": ["dice-mid-leap"]
   },
   {
-   "id": "W105",
+   "id": "W106",
    "owner": "dice",
    "name": "光从你那颗走到它那颗，几点几格",
    "source": "win.js",
    "shots": ["dice-start-big", "dice-mid-edge"]
   },
   {
-   "id": "W106",
+   "id": "W107",
    "owner": "dice",
    "name": "输赢五档：20、大胜、赢、险胜、没过（差一点／差很多）",
    "source": "win.js TIME",
    "shots": ["dice-start-crit", "dice-mid-crit", "dice-start-big", "dice-start-edge", "dice-start-lost", "dice-mid-edge"]
   },
   {
-   "id": "W107",
+   "id": "W108",
    "owner": "dice",
    "name": "落在幸运面：先得意，再翻成金的",
    "source": "dice.js land；win.js lucky",
    "shots": ["dice-mid-lucky"]
   },
   {
-   "id": "W108",
+   "id": "W109",
    "owner": "dice",
    "name": "差几格留在地上",
    "source": "win.js far near",
    "shots": ["dice-start-lost", "dice-mid-ask"]
   },
   {
-   "id": "W109",
+   "id": "W110",
    "owner": "dice",
    "name": "宠物：玩家赢它难过，玩家输它高兴",
    "source": "win.js",
    "shots": ["dice-start-big", "dice-start-lost"]
   },
   {
-   "id": "W110",
+   "id": "W111",
    "owner": "dice",
    "name": "赢来的线索纸条，推过来",
    "source": "open.js clue",
    "shots": ["dice-clue"]
   },
   {
-   "id": "W111",
+   "id": "W112",
    "owner": "dice",
    "name": "输了：线索塞回去",
    "source": "open.js tuck",
    "shots": ["dice-tuck"]
   },
   {
-   "id": "W112",
+   "id": "W113",
    "owner": "dice",
    "name": "宠物分你几点",
    "source": "open.js share",
    "shots": ["dice-share"]
   },
   {
-   "id": "W113",
+   "id": "W114",
    "owner": "dice",
    "name": "分点数：横杠、三个数、两个把手",
    "source": "open.js points",
@@ -3132,98 +3140,98 @@
    "note": "生命、体力最少各 1（网页可以拖到 0）"
   },
   {
-   "id": "W114",
+   "id": "W115",
    "owner": "dice",
    "name": "分点数：光一点点落成横杠",
    "source": "open.js points",
    "shots": ["dice-points"]
   },
   {
-   "id": "W115",
+   "id": "W116",
    "owner": "dice",
    "name": "按钮：掷、收进背包、出发",
    "source": "dice.js btn",
    "shots": ["dice-points", "dice-clue"]
   },
   {
-   "id": "W116",
+   "id": "W117",
    "owner": "dice",
    "name": "重掷：带着几颗星；认了",
    "source": "dice.js choose",
    "shots": ["dice-mid-ask", "dice-no-luck"]
   },
   {
-   "id": "W117",
+   "id": "W118",
    "owner": "dice",
    "name": "宠物一步步过来收骰子",
    "source": "dice.js choose",
    "shots": ["dice-mid-ask"]
   },
   {
-   "id": "W118",
+   "id": "W119",
    "owner": "dice",
    "name": "幸运一次烧光",
    "source": "dice.js again",
    "shots": ["dice-burn", "dice-reroll-won", "dice-reroll-lost"]
   },
   {
-   "id": "W119",
+   "id": "W120",
    "owner": "dice",
    "name": "骰子飞回那个字后面",
    "source": "dice.js out",
    "shots": ["dice-back"]
   },
   {
-   "id": "W120",
+   "id": "W121",
    "owner": "dice",
    "name": "结尾：宠物坐下来，把自己那颗震亮",
    "source": "dice.js end",
    "shots": ["dice-end-ready"]
   },
   {
-   "id": "W121",
+   "id": "W122",
    "owner": "dice",
    "name": "三场的轻重：开局轻、结尾重",
    "source": "win.js LOUD",
    "shots": ["dice-start-big", "dice-mid-edge", "dice-end-whole", "dice-end-regret"]
   },
   {
-   "id": "W122",
+   "id": "W123",
    "owner": "dice",
    "name": "题里头顶那一排心",
    "source": "feel.js strip",
    "shots": ["feel-lose"]
   },
   {
-   "id": "W123",
+   "id": "W124",
    "owner": "dice",
    "name": "掉一颗心：四种碎法",
    "source": "feel.js MAT",
    "shots": ["feel-lose"]
   },
   {
-   "id": "W124",
+   "id": "W125",
    "owner": "dice",
    "name": "只剩一颗",
    "source": "feel.js lose",
    "shots": ["feel-last"]
   },
   {
-   "id": "W125",
+   "id": "W126",
    "owner": "dice",
    "name": "一次答对得一颗幸运",
    "source": "feel.js gain",
    "shots": ["feel-luck"]
   },
   {
-   "id": "W126",
+   "id": "W127",
    "owner": "dice",
    "name": "掷出 20：二十道光",
    "source": "feel.js nova",
    "shots": ["dice-start-crit"]
   },
   {
-   "id": "W127",
+   "id": "W128",
    "owner": "dice",
    "name": "震动：每件事怎么震",
    "source": "feel.js；sfxmap.js",
@@ -3231,63 +3239,63 @@
    "note": "截图看不出，真机按 FeelCue 逐个摸"
   },
   {
-   "id": "W128",
+   "id": "W129",
    "owner": "dice",
    "name": "恢复球：字退下去，句号变成球",
    "source": "ball.js open",
    "shots": ["heal-hp"]
   },
   {
-   "id": "W129",
+   "id": "W130",
    "owner": "dice",
    "name": "空着的心／闪电",
    "source": "ball.js",
    "shots": ["heal-hp", "heal-sta"]
   },
   {
-   "id": "W130",
+   "id": "W131",
    "owner": "dice",
    "name": "撞满：四种填法、涟漪、拖尾",
    "source": "ball.js FILL TRAIL",
    "shots": ["heal-fill"]
   },
   {
-   "id": "W131",
+   "id": "W132",
    "owner": "dice",
    "name": "宠物在底下踢回来",
    "source": "ball.js kick",
    "shots": ["heal-hand"]
   },
   {
-   "id": "W132",
+   "id": "W133",
    "owner": "dice",
    "name": "按住屏幕来回晃",
    "source": "ball.js hand",
    "shots": ["heal-hand"]
   },
   {
-   "id": "W133",
+   "id": "W134",
    "owner": "dice",
    "name": "活过来了",
    "source": "ball.js land",
    "shots": ["heal-done"]
   },
   {
-   "id": "W134",
+   "id": "W135",
    "owner": "dice",
    "name": "角上的宠物：走、站、睡、闻、欢呼",
    "source": "pet.js mount tick",
    "shots": ["pet-corner"]
   },
   {
-   "id": "W135",
+   "id": "W136",
    "owner": "dice",
    "name": "头上顶着这一路的东西",
    "source": "pet.js same",
    "shots": ["pet-corner"]
   },
   {
-   "id": "W136",
+   "id": "W137",
    "owner": "dice",
    "name": "角上的宠物说一句",
    "source": "pet.js say",
@@ -3295,42 +3303,42 @@
    "note": "不说剧情、不说地点"
   },
   {
-   "id": "W137",
+   "id": "W138",
    "owner": "dice",
    "name": "收起来／叫出来",
    "source": "pet.js tuck",
    "shots": ["pet-tuck"]
   },
   {
-   "id": "W138",
+   "id": "W139",
    "owner": "dice",
    "name": "做题时：答对跑进来、答错探出来、只剩一颗换一句",
    "source": "buddy.js",
    "shots": ["q-image-right", "q-spell-right", "q-spell-wrong", "feel-last", "q-again"]
   },
   {
-   "id": "W139",
+   "id": "W140",
    "owner": "dice",
    "name": "宠物模式：大宠物、戳一下",
    "source": "pet.js openWalk",
    "shots": ["pet-mode"]
   },
   {
-   "id": "W140",
+   "id": "W141",
    "owner": "dice",
    "name": "宠物模式：球、饼干",
    "source": "pet.js thrower",
    "shots": ["pet-mode"]
   },
   {
-   "id": "W141",
+   "id": "W142",
    "owner": "dice",
    "name": "宠物模式：能问的话",
    "source": "pet.js chips",
    "shots": ["pet-mode"]
   },
   {
-   "id": "W142",
+   "id": "W143",
    "owner": "dice",
    "name": "宠物模式：打字、按住说话",
    "source": "pet.js mode",
@@ -3338,14 +3346,14 @@
    "note": "AI 自由聊天关闭，只用写好的句子"
   },
   {
-   "id": "W143",
+   "id": "W144",
    "owner": "dice",
    "name": "宠物模式：对话记录",
    "source": "pet.js put",
    "shots": ["pet-talk"]
   },
   {
-   "id": "W144",
+   "id": "W145",
    "owner": "dice",
    "name": "到站：这一站的东西和缺的那块",
    "source": "pet.js arrive；legs.js",
@@ -3353,49 +3361,49 @@
    "note": "不写站名"
   },
   {
-   "id": "W145",
+   "id": "W146",
    "owner": "dice",
    "name": "小游戏：小点、长条、按住、按钮、再来",
    "source": "pet.js start",
    "shots": ["pet-game-turn"]
   },
   {
-   "id": "W146",
+   "id": "W147",
    "owner": "dice",
    "name": "小游戏：摇",
    "source": "play3d.js GAMES turn",
    "shots": ["pet-game-turn"]
   },
   {
-   "id": "W147",
+   "id": "W148",
    "owner": "dice",
    "name": "小游戏：敲",
    "source": "play3d.js GAMES code",
    "shots": ["pet-game-code"]
   },
   {
-   "id": "W148",
+   "id": "W149",
    "owner": "dice",
    "name": "小游戏：正点",
    "source": "play3d.js GAMES strike",
    "shots": ["pet-game-strike"]
   },
   {
-   "id": "W149",
+   "id": "W150",
    "owner": "dice",
    "name": "小游戏：投",
    "source": "play3d.js GAMES toss",
    "shots": ["pet-game-toss"]
   },
   {
-   "id": "W150",
+   "id": "W151",
    "owner": "dice",
    "name": "小游戏：跳",
    "source": "play3d.js GAMES hop",
    "shots": ["pet-game-hop"]
   },
   {
-   "id": "W151",
+   "id": "W152",
    "owner": "dice",
    "name": "小游戏：接",
    "source": "play3d.js GAMES catch",
@@ -3403,7 +3411,7 @@
    "note": "样例主题没用到，引擎里有"
   },
   {
-   "id": "W152",
+   "id": "W153",
    "owner": "dice",
    "name": "小游戏：藏",
    "source": "play3d.js GAMES hide",
@@ -3411,7 +3419,7 @@
    "note": "样例主题没用到，引擎里有"
   },
   {
-   "id": "W153",
+   "id": "W154",
    "owner": "dice",
    "name": "小游戏：拍",
    "source": "play3d.js GAMES pose",
@@ -3419,7 +3427,7 @@
    "note": "样例主题没用到，引擎里有"
   },
   {
-   "id": "W154",
+   "id": "W155",
    "owner": "dice",
    "name": "小游戏：对",
    "source": "play3d.js GAMES fit",
@@ -3427,7 +3435,7 @@
    "note": "样例主题没用到，引擎里有"
   },
   {
-   "id": "W155",
+   "id": "W156",
    "owner": "dice",
    "name": "小游戏：木头人",
    "source": "play3d.js GAMES light",
@@ -3435,7 +3443,7 @@
    "note": "样例主题没用到，引擎里有"
   },
   {
-   "id": "W156",
+   "id": "W157",
    "owner": "dice",
    "name": "小游戏：数秒",
    "source": "play3d.js GAMES watch",
@@ -3443,7 +3451,7 @@
    "note": "样例主题没用到，引擎里有"
   },
   {
-   "id": "W157",
+   "id": "W158",
    "owner": "dice",
    "name": "小游戏：比大小",
    "source": "play3d.js GAMES dice",
@@ -3451,7 +3459,7 @@
    "note": "样例主题没用到，引擎里有"
   },
   {
-   "id": "W158",
+   "id": "W159",
    "owner": "dice",
    "name": "小游戏：问",
    "source": "play3d.js GAMES ask",
@@ -3459,56 +3467,56 @@
    "note": "样例主题没用到，引擎里有"
   },
   {
-   "id": "W159",
+   "id": "W160",
    "owner": "questions",
    "name": "外壳：题面、返回、舞台",
    "source": "core.js start",
    "shots": ["q-spell"]
   },
   {
-   "id": "W160",
+   "id": "W161",
    "owner": "questions",
    "name": "字从故事里飞出来",
    "source": "entry.js；core.js enter",
    "shots": ["q-enter"]
   },
   {
-   "id": "W161",
+   "id": "W162",
    "owner": "questions",
    "name": "题里的提示",
    "source": "core.js",
    "shots": ["q-hint"]
   },
   {
-   "id": "W162",
+   "id": "W163",
    "owner": "questions",
    "name": "回复和「继续」",
    "source": "core.js read",
    "shots": ["q-spell-right"]
   },
   {
-   "id": "W163",
+   "id": "W164",
    "owner": "questions",
    "name": "做完的东西一起留在回应页",
    "source": "core.js read",
    "shots": ["q-image-right"]
   },
   {
-   "id": "W164",
+   "id": "W165",
    "owner": "questions",
    "name": "回到故事：答案缩回那一行",
    "source": "core.js done",
    "shots": ["q-back"]
   },
   {
-   "id": "W165",
+   "id": "W166",
    "owner": "questions",
    "name": "每种题开场自己示范一下",
    "source": "kinds/*/kind.js demo",
    "shots": ["q-image", "q-spell", "q-order", "q-match", "q-sorting", "q-story", "q-choice", "q-choice-dot"]
   },
   {
-   "id": "W166",
+   "id": "W167",
    "owner": "questions",
    "name": "提示完同一题再错：点宠物给提示",
    "source": "buddy.js bad",
@@ -3516,98 +3524,98 @@
    "note": "宠物本体归 dice，题这边给位置"
   },
   {
-   "id": "W167",
+   "id": "W168",
    "owner": "questions",
    "name": "试过才对",
    "source": "buddy.js good",
    "shots": ["q-late"]
   },
   {
-   "id": "W168",
+   "id": "W169",
    "owner": "questions",
    "name": "选图：图、放大镜",
    "source": "kinds/image",
    "shots": ["q-image"]
   },
   {
-   "id": "W169",
+   "id": "W170",
    "owner": "questions",
    "name": "选图：手画的圈，合上就是回答",
    "source": "kinds/image",
    "shots": ["q-image-right", "q-image-wrong"]
   },
   {
-   "id": "W170",
+   "id": "W171",
    "owner": "questions",
    "name": "选字：匾、缺口、摸出来的笔画",
    "source": "kinds/spell",
    "shots": ["q-spell"]
   },
   {
-   "id": "W171",
+   "id": "W172",
    "owner": "questions",
    "name": "选字：字块盘",
    "source": "kinds/spell",
    "shots": ["q-spell", "q-spell-wrong"]
   },
   {
-   "id": "W172",
+   "id": "W173",
    "owner": "questions",
    "name": "排序：几条、撕口、拖动换位",
    "source": "kinds/order",
    "shots": ["q-order"]
   },
   {
-   "id": "W173",
+   "id": "W174",
    "owner": "questions",
    "name": "排序：工具从头捋到尾，大词出来",
    "source": "kinds/order",
    "shots": ["q-order-right", "q-order-wrong"]
   },
   {
-   "id": "W174",
+   "id": "W175",
    "owner": "questions",
    "name": "连线：左边整张、右边几条、咬合",
    "source": "kinds/match",
    "shots": ["q-match"]
   },
   {
-   "id": "W175",
+   "id": "W176",
    "owner": "questions",
    "name": "连线：对上长合，错的弹开",
    "source": "kinds/match",
    "shots": ["q-match-right", "q-match-wrong"]
   },
   {
-   "id": "W176",
+   "id": "W177",
    "owner": "questions",
    "name": "分类：一笔划开、往两边拉",
    "source": "kinds/sorting",
    "shots": ["q-sorting"]
   },
   {
-   "id": "W177",
+   "id": "W178",
    "owner": "questions",
    "name": "分类：错的那句拽住",
    "source": "kinds/sorting",
    "shots": ["q-sorting-right", "q-sorting-wrong"]
   },
   {
-   "id": "W178",
+   "id": "W179",
    "owner": "questions",
    "name": "剧情选择：顺着写、停顿的墨点、没写的退掉",
    "source": "kinds/story",
    "shots": ["q-story"]
   },
   {
-   "id": "W179",
+   "id": "W180",
    "owner": "questions",
    "name": "剧情选择：下一段从句尾长出来",
    "source": "kinds/story",
    "shots": ["q-story-right"]
   },
   {
-   "id": "W180",
+   "id": "W181",
    "owner": "questions",
    "name": "选择 · 竹简：压扁、撑住、压坏",
    "source": "kinds/choice/kind.js",
@@ -3615,7 +3623,7 @@
    "note": "纸本、城市用；样子由主题定"
   },
   {
-   "id": "W181",
+   "id": "W182",
    "owner": "questions",
    "name": "选择 · 圆形句号：拨、胀破、瘪下去",
    "source": "kinds/choice/play/7-dot.js",
@@ -3623,49 +3631,49 @@
    "note": "星尘、末世用；样子由主题定"
   },
   {
-   "id": "W182",
+   "id": "W183",
    "owner": "base",
    "name": "四主题 × 五配色的底、字、点缀色",
    "source": "base.html [data-look]；skin.js T",
    "shots": ["base-skins"]
   },
   {
-   "id": "W183",
+   "id": "W184",
    "owner": "base",
    "name": "骰子三色跟着配色，过了绿、没过红",
    "source": "skin.js T res",
    "shots": ["base-skins"]
   },
   {
-   "id": "W184",
+   "id": "W185",
    "owner": "base",
    "name": "正文字体、手写体",
    "source": "site/assets/fonts",
    "shots": ["story-open", "story-said"]
   },
   {
-   "id": "W185",
+   "id": "W186",
    "owner": "base",
    "name": "宠物的图：13 个动作",
    "source": "site/pet/*.webp",
    "shots": ["base-pets"]
   },
   {
-   "id": "W186",
+   "id": "W187",
    "owner": "base",
    "name": "五只宠物和「我的伙伴」",
    "source": "RULES 第 8 节第 4 条，网页只有阿蓬",
    "shots": ["base-petpick"]
   },
   {
-   "id": "W187",
+   "id": "W188",
    "owner": "base",
    "name": "减弱动态：直接出结果，一步不少",
    "source": "各文件 still()",
    "shots": ["dice-still"]
   },
   {
-   "id": "W188",
+   "id": "W189",
    "owner": "base",
    "name": "四套声音",
    "source": "sfx.js；sfxmap.js",

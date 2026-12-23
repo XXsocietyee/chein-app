@@ -132,7 +132,7 @@ final class CueTargetTests: XCTestCase {
         XCTAssertEqual(StoryCue.Target.answerStop(3).event, .openStop(3))
         XCTAssertEqual(StoryCue.Target.roll(blockID: "r").event, .roll(blockID: "r"))
         XCTAssertEqual(StoryCue.Target.side("s").event, .openSide("s"))
-        XCTAssertEqual(StoryCue.Target.nextChapter.event, .nextChapter)
+        XCTAssertEqual(StoryCue.Target.nextChapter.event, .nextChapter())
         XCTAssertEqual(StoryCue.Target.openCard.event, .openCard)
     }
 }

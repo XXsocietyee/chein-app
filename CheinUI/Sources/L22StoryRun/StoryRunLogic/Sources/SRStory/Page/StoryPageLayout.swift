@@ -13,7 +13,19 @@ public struct StoryPageLayout: Equatable, Sendable {
     /// 系统正文字号 ÷ 17。最大的辅助字号约 3.12。
     public var type: Double
 
-    public init(width: Double, height: Double, safeTop: Double, safeBottom: Double, type: Double = 1) {
+    /// 纸本的红印占着顶栏下面那一条。
+    public var sealed: Bool
+    /// 底下的控件从屏幕底往上占多高；没有就是 0。
+    public var dock: Double
+    /// 「边走边听」：离底 26，高 48。宠物站着时，它的头顶大约在 150。
+    public static let listenDock = 74.0, petDock = 150.0
+    /// 宠物的话高过这么多，「边走边听」先让开。
+    public static let tallBubble = 70.0
+    /// 字碰到控件以前收住：离开 3，再用 34 淡完（stage.css）。
+    public static let clear = 3.0, melt = 34.0
+
+    public init(width: Double, height: Double, safeTop: Double, safeBottom: Double, type: Double = 1, sealed: Bool = false, dock: Double = 0) {
+        self.sealed = sealed; self.dock = dock
         self.width = width; self.height = height; self.safeTop = safeTop; self.safeBottom = safeBottom
         self.type = type.isFinite && type > 0 ? type : 1
     }
@@ -25,8 +37,11 @@ public struct StoryPageLayout: Equatable, Sendable {
 
     /// 顶栏占到哪里；上下的字在这几条线之间淡掉。
     public var barBottom: Double { safeTop + 52 }
-    public var fadeTop: Double { barBottom + 40 }
-    public var fadeBottom: Double { 80 }
+    public var fadeStart: Double { barBottom + (sealed ? 26 : 0) + Self.clear }
+    public var fadeTop: Double { fadeStart + Self.melt }
+    /// 底下从 `fadeEnd` 开始有字，到 `fadeBottom` 完全看清；没有控件时一直淡到屏幕底。
+    public var fadeEnd: Double { dock > 0 ? dock + Self.clear : 0 }
+    public var fadeBottom: Double { dock > 0 ? fadeEnd + Self.melt : 80 }
     /// 阅读线：顶上第一行完全看得清的地方。
     public var line: Double { fadeTop }
 
@@ -56,10 +71,9 @@ public struct StoryPageLayout: Equatable, Sendable {
 /// 名字随手升起的样子。拦住时最多亮到一半不到，看得出还不能进。
 public struct StoryNextLook: Equatable, Sendable {
     public var opacity: Double, x: Double, y: Double, turn: Double
-    public init(progress p: Double, isDie: Bool, blocked: Bool, reduced: Bool) {
+    public init(progress p: Double, isDie: Bool, reduced: Bool) {
         let q = 1 - min(1, max(0, p))
-        let lit = isDie ? 0.25 + (1 - q) * 0.75 : 0.1 + (1 - q) * 0.9
-        opacity = blocked ? min(0.45, lit) : lit
+        opacity = isDie ? 0.25 + (1 - q) * 0.75 : 0.1 + (1 - q) * 0.9
         x = isDie && !reduced ? -StoryPageLayout.dieRoll * q : 0
         y = isDie || reduced ? 0 : StoryPageLayout.nextRise * q
         turn = isDie && !reduced ? -StoryPageLayout.dieTurn * q : 0
