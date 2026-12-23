@@ -64,8 +64,8 @@ enum SRPetLoader {
         load(.idle)
         Task { [weak self] in
             let image = await SRPetLoader.image(SRPetSource.still(pet, size))
-            guard let self, self.images.isEmpty else { return }
-            self.still = image; self.onImage()
+            guard let self else { return }
+            self.still = image; if self.images.isEmpty { self.onImage() }
         }
     }
     deinit { if let memory { NotificationCenter.default.removeObserver(memory) }; warming?.cancel(); loads.values.forEach { $0.cancel() } }
@@ -73,6 +73,7 @@ enum SRPetLoader {
     func set(_ next: DGPetClip, frame: Int? = nil) {
         defer { fixed = frame }
         guard next != clip else { return }
+        loads.removeValue(forKey: clip)?.cancel()   // 还没等到就换走了，不等它
         // 旧的那张图还在才叠化；连着换两次时，从看得见的那张叠过去。
         if images[clip] != nil { old = (clip, elapsed, fixed) }
         clip = next; elapsed = 0; fading = 0
@@ -88,7 +89,7 @@ enum SRPetLoader {
         if let was = old { old?.elapsed = was.elapsed + dt }
         guard images[clip] != nil else { return }   // 新图没到，旧的接着动，到了才开始叠
         fading += dt
-        if fading >= SRPetClock.fade || reduced { old = nil }
+        if old != nil, fading >= SRPetClock.fade || reduced { old = nil; prune() }
     }
     /// 从下往上画的几层。空的就是什么图都还没有。
     var layers: [Layer] {
@@ -107,7 +108,7 @@ enum SRPetLoader {
     }
     private func load(_ clip: DGPetClip) {
         let next = cache.want(clip)
-        for c in next.evict { images[c] = nil; loads.removeValue(forKey: c)?.cancel(); if old?.clip == c { old = nil } }
+        prune()
         guard next.load != nil || images[clip] == nil && loads[clip] == nil else { return }
         loads[clip] = Task { [weak self, pet, size] in
             // 网不好就隔一会儿再试；这时候旧的动作接着放，不会空着。
@@ -116,10 +117,12 @@ enum SRPetLoader {
                 guard !Task.isCancelled else { return }
                 let image = await SRPetLoader.image(SRPetSource.url(pet, clip, size))
                 guard let self, !Task.isCancelled else { return }
-                if let image { self.images[clip] = image; self.still = nil; self.loads[clip] = nil; self.onImage(); return }
+                if let image { self.images[clip] = image; self.loads[clip] = nil; self.onImage(); return }
             }
             self?.loads[clip] = nil
         }
     }
-    private func trim() { for c in cache.trim() where c != clip { images[c] = nil; loads.removeValue(forKey: c)?.cancel(); if old?.clip == c { old = nil } } }
+    /// 看得见的那张绝不先放：新图没到之前还靠它撑着，叠化完了再放。
+    private func prune() { for c in images.keys where c != clip && c != old?.clip && !cache.held.contains(c) { images[c] = nil } }
+    private func trim() { _ = cache.trim(); if images[clip] != nil { old = nil }; prune() }
 }
