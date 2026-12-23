@@ -294,7 +294,7 @@ struct SRPetCache: Equatable, Sendable {
 }
 
 /// 一句话在气泡里怎么断：放得下就一行；放不下先在「！？。」后面断；没有就别让末一行只剩一两个字。
-enum SRPetWords {
+enum SRPetFold {
     static func width(_ text: some StringProtocol) -> Double { text.unicodeScalars.reduce(0) { $0 + ($1.value > 0x2E7F || $1.value == 0x2026 ? 1 : 0.55) } }
 
     /// room 是一行放得下几个字。

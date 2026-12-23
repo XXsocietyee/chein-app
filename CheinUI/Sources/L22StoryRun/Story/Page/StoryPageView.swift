@@ -359,7 +359,7 @@ public struct StoryPageView: View {
             if let stop = Self.stop(id, in: chapter), page.stop(stop).keepsake != nil { return nil }
             guard let block = Self.marked(id, in: chapter) else { return nil }
             let size = StoryEchoMetrics.markSize, unit = layout.type
-            func target() -> Double? { model.frame(block).map { model.reachable($0.top - StoryPageLayout.backTop, height: layout.height) } }
+            @MainActor func target() -> Double? { model.frame(block).map { model.reachable($0.top - StoryPageLayout.backTop, height: layout.height) } }
             // 多半早就停好了，那就不等；没停好的，先停好再答，东西才飞得准。
             for _ in 0..<8 {
                 guard let y = target() else { break }
