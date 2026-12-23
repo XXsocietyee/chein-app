@@ -545,7 +545,6 @@ struct TopicDetailView: View {
             SpinButton(title: spec.primary.text(lang), spinning: true) {}
         } else if spec.disabled {
             CheinButton(spec.primary.text(lang), enabled: false) {}
-                .opacity(0.38)
         } else {
             CheinButton(spec.primary.text(lang)) { primaryTap() }
         }

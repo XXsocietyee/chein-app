@@ -62,6 +62,20 @@ import L11Checkout
         XCTAssertFalse(ticketValue.tickets.first?.soldOut ?? true)
     }
 
+    func testThemeIDComesOnlyFromAPositiveTopicId() throws {
+        let themed = activityJSON.replacingOccurrences(of: #""id":992031,"#, with: #""id":992031,"topicId":38,"#)
+        guard case .loaded(let value) = L11CheckoutLive.activityRead(try access(themed), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertEqual(value.topicID, "38")
+        guard case .loaded(let plain) = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertNil(plain.topicID)
+        let zero = activityJSON.replacingOccurrences(of: #""id":992031,"#, with: #""id":992031,"topicId":0,"#)
+        guard case .loaded(let zeroValue) = L11CheckoutLive.activityRead(try access(zero), signedIn: false, merchant: false, now: now, locale: zh)
+        else { return XCTFail("Expected loaded") }
+        XCTAssertNil(zeroValue.topicID)
+    }
+
     func testSignedInViewerGetsTheExistingSignUpFlowAndEndedOrFullAreHonest() throws {
         let open = L11CheckoutLive.activityRead(try access(activityJSON), signedIn: true, merchant: false, now: now, locale: zh, paymentOpen: true)
         guard case .loaded(let value) = open else { return XCTFail("Expected loaded") }

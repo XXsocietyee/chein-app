@@ -378,10 +378,6 @@ struct PButton: View {
         self.action = action
     }
 
-    /// QA-327: CheinButton draws a disabled button at full strength, so PButton and GateButton dim it here
-    /// (the same strength as FidEBusyButton). The reason below stays at full strength so it can be read.
-    static let disabledOpacity = 0.45
-
     @ViewBuilder var body: some View {
         VStack(spacing: CheinRadius.xs / 2) {
             CheinButton(
@@ -391,7 +387,6 @@ struct PButton: View {
                 haptic: haptic,
                 action: action
             )
-            .opacity(enabled ? 1 : PButton.disabledOpacity)
             if !enabled, let reason, !reason.isEmpty {
                 Txt(reason, style: .footnote, role: .secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -418,7 +413,6 @@ struct GateButton: View {
                     haptic: haptic,
                     action: action
                 )
-                .opacity(ready ? 1 : PButton.disabledOpacity)
                 .accessibilityHint(Text(ready ? "" : L20Copy.s(missing).text(lang)))
                 if !ready {
                     Color.clear

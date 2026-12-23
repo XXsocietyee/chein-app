@@ -1246,7 +1246,6 @@ struct L17TopicDetail: View {
             }
             .buttonStyle(CheinDockButtonStyle(.primary))
             .disabled(ctaOff || startFace?.working == true)
-            .opacity(ctaOff ? 0.4 : 1)
             .accessibilityIdentifier("topic.cta.primary")
         }
     }

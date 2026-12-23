@@ -1646,7 +1646,7 @@ struct L19XmasSmallButton: View {
                 .padding(.horizontal, 18)
                 .frame(minHeight: tall ? CheinHit.minimum : 36)
                 .background(primary ? L19XmasInk.cream : L19XmasInk.ink.opacity(0.12), in: Capsule())
-                .overlay { if !primary { Capsule().strokeBorder(L19XmasInk.ink.opacity(0.16)) } }
+                .overlay { if !primary { Capsule().strokeBorder(L19XmasInk.ink.opacity(0.14), lineWidth: 0.5) } }
                 .frame(minHeight: CheinHit.minimum)
                 .contentShape(Rectangle())
         }

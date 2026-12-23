@@ -15,7 +15,7 @@ struct AccountDetailCell: View {
     let title: CheinCopy
     let subtitle: CheinCopy
     let systemImage: String
-    /// `ui.cell({ tint })`: a 40 pt rounded tile in that colour; nil keeps the neutral round well.
+    /// `ui.cell({ tint })`: a 40 pt rounded tile in that colour; nil keeps the neutral well, same shape.
     var tint: Color? = nil
     let action: () -> Void
 
@@ -30,10 +30,12 @@ struct AccountDetailCell: View {
                         .background(tint, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                         .accessibilityHidden(true)
                 } else {
+                    // Same rounded tile as every other row of the page (it was a circle); the fill stays.
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))
-                        .frame(width: CheinHit.minimum - 4, height: CheinHit.minimum - 4)
-                        .background(CheinColor.secondaryFill, in: Circle())
+                        .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                        .background(CheinColor.secondaryFill, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
+                        .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(hub.text(title))
@@ -93,7 +95,6 @@ struct PrivacyScreen: View {
     var body: some View {
         AccountScreen(ground: .settings) {
             AccountNav(showsBack: !consent)
-                .padding(.vertical, (CheinHit.minimum - CheinSpace.rowHeight) / 2)
             ScrollView {
                 VStack(spacing: 0) {
                     AccountLargeTitle(

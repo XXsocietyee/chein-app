@@ -73,17 +73,56 @@ private struct CheinOptionalIdentifier: ViewModifier {
     }
 }
 
+extension CheinButton {
+    /// A disabled CheinButton (capsule and title) is drawn at this opacity: `button:disabled{opacity:.38}` in the
+    /// approved HTML (proto.css). No other fill or colour.
+    public static let disabledOpacity: Double = 0.38
+    /// The press dim of an enabled CheinButton (unchanged).
+    public static let pressedOpacity: Double = 0.72
+
+    /// The whole button's opacity: 1 at rest, the style's press dim while pressed, `disabledOpacity` when disabled.
+    /// Every kit button style draws its disabled look through this (U10: one rule for every button).
+    public static func capsuleOpacity(isEnabled: Bool, isPressed: Bool, pressed: Double = pressedOpacity) -> Double {
+        guard isEnabled else { return disabledOpacity }
+        return isPressed ? pressed : 1
+    }
+}
+
+/// The kit's disabled look for a button style that has no state of its own: the whole button at
+/// `CheinButton.disabledOpacity` when disabled, nothing at all when enabled. A custom ButtonStyle is not dimmed by
+/// the system, so each kit capsule / circle style ends its body with this.
+struct CheinDisabledLook: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: false))
+    }
+}
+
 private struct CheinButtonPressStyle: ButtonStyle {
     let kind: CheinButton.Kind
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        // A custom ButtonStyle is not dimmed by the system: the body reads `isEnabled` itself.
+        CheinButtonPressBody(label: configuration.label, isPressed: configuration.isPressed, kind: kind)
+    }
+}
+
+private struct CheinButtonPressBody: View {
+    let label: ButtonStyleConfiguration.Label
+    let isPressed: Bool
+    let kind: CheinButton.Kind
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        label
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
             .background(kind == .primary ? CheinColor.primaryFill : CheinColor.raised)
             .clipShape(Capsule())
-            .opacity(configuration.isPressed ? 0.72 : 1)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
+            .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: isPressed))
+            .scaleEffect(isPressed ? 0.98 : 1)
+            .animation(CheinMotion.press, value: isPressed)
     }
 }
 

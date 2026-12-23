@@ -434,7 +434,6 @@ struct VideoBountyPage: View {
                 phase = "submitting"
             }
             .accessibilityValue(Text(disabledReason ?? ""))
-            .opacity(check.ok ? 1 : 0.38)
             .animation(CheinMotion.glass, value: check.ok)
         }
     }
