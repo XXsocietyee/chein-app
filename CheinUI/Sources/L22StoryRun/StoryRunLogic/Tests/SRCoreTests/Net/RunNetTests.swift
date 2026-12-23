@@ -172,4 +172,18 @@ private extension JSONValue {
         let sent = await store.send(.start(pet: .peng)), n = await gate.sent
         XCTAssertFalse(sent); XCTAssertEqual(n, 0); XCTAssertEqual(store.snapshot, .off)
     }
+
+    /// 站号看 road.now，不自己数：分支路线上第 5 站可能是走到的第 4 个。
+    func testOnlyTheCurrentStopCanBeCheckedOrHinted() throws {
+        var run = Samples.run("走故事")
+        run.road = .init(now: 5, over: false); run.stat = .init(hp: 5, sta: 8, luck: 1); run.passes = [:]; run.judge = nil
+        XCTAssertTrue(RunRules.allows(.hint(stop: 5, seq: 0), in: run)); XCTAssertFalse(RunRules.allows(.hint(stop: 4, seq: 0), in: run))
+        XCTAssertTrue(RunRules.allows(.check(stop: 5, seq: 0, payload: .null), in: run)); XCTAssertFalse(RunRules.allows(.check(stop: 4, seq: 0, payload: .null), in: run))
+    }
+
+    func testUnfinishedMeansStartedAndNotSettled() {
+        XCTAssertFalse(Samples.run("还没掷开局").unfinished)
+        XCTAssertTrue(Samples.run("走故事").unfinished)
+        XCTAssertFalse(Samples.run("圆满").unfinished)
+    }
 }

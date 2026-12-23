@@ -69,7 +69,7 @@ final class SharedCasesTests: XCTestCase {
         case "deed": try local.deed(stop: stop, hint: s["hint"] == .bool(true))
         case "side": try local.side(seq: s["seq"]!.int, right: s["right"] == .bool(true), kind: kind)
         case "wrong": try local.wrong(stop: stop, kind: kind)
-        case "stop": try local.arrive(stop: stop, kind: kind, clean: s["clean"] == .bool(true), skip: s["skip"] == .bool(true))
+        case "stop": try local.arrive(stop: stop, kind: kind, clean: s["clean"] == .bool(true), skip: s["skip"] == .bool(true), next: s["next"]?.int, over: s["over"] == .bool(true))
         case "check": try local.check(stop: stop, seq: s["seq"]!.int, kind: kind, answer: s["answer"]!, payload: .object(s))
         case "hint": try local.hint(stop: stop, seq: s["seq"]!.int, left: s["hint"] == .bool(true))
         case "look": try local.look(stop: stop)

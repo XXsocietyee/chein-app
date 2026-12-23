@@ -36,6 +36,7 @@ public struct LocalRun: Sendable {
         run.need.start = config.startNeed; run.need.mid = config.midNeed; run.need.end = config.endNeed
         run.healTo.hp = config.healHp; run.healTo.sta = config.healSta
         run.place.afterStop = config.afterStop
+        run.answers = []; move(nil, false)
     }
 
     /// 重复的请求不叫 dice，也不改任何东西。
@@ -71,15 +72,15 @@ public struct LocalRun: Sendable {
         }
     }
 
-    /// 走完一站。clean = 一次答对。
-    public mutating func arrive(stop: Int, kind: String, clean: Bool, skip: Bool = false) throws {
+    /// 走完一站。clean = 一次答对。next、over：分支路线上接着去哪一站、是不是走到终点了；都不给就当直线。
+    public mutating func arrive(stop: Int, kind: String, clean: Bool, skip: Bool = false, next: Int? = nil, over: Bool = false) throws {
         try walk("stop", stop, kind) {
             guard $0.points != nil else { throw refuse("DR_ORDER") }
             guard !$0.done.contains(stop) else { return }
-            $0.done.append(stop)
+            $0.done.append(stop); $0.move(next, over)
             guard !skip else { return }
             let won = clean && !$0.missed.contains(stop) && Self.graded.contains(kind), c = $0.config
-            if c.staStops?.contains(stop) ?? true { $0.run.stat!.sta = max(0, $0.run.stat!.sta - 1) }
+            if !$0.run.road.over, c.staStops?.contains(stop) ?? true { $0.run.stat!.sta = max(0, $0.run.stat!.sta - 1) }
             if won, c.luckStops?.contains(stop) ?? true { $0.addLuck() }
             $0.run.tally.act += 1
             guard won else { return }
@@ -100,7 +101,7 @@ public struct LocalRun: Sendable {
             guard $0.points != nil else { throw refuse("DR_ORDER") }
             guard seq >= $0.run.swaps else { return }
             guard seq == $0.run.swaps else { throw refuse("DR_BAD_REQUEST") }
-            guard stop == $0.done.count + 1, left, $0.run.passes["\(stop)"] == nil else { throw refuse("DR_ORDER") }
+            guard stop == $0.run.road.now, left, $0.run.passes["\(stop)"] == nil else { throw refuse("DR_ORDER") }
             guard $0.run.stat!.luck > 0 else { throw refuse("DR_NO_LUCK") }
             $0.run.stat!.luck -= 1; $0.run.swaps += 1; $0.run.passes["\(stop)"] = 1
         }
@@ -124,7 +125,7 @@ public struct LocalRun: Sendable {
                 if side.done { return }
             } else {
                 if $0.done.contains(stop) { return }
-                guard stop == $0.done.count + 1 else { throw refuse("DR_ORDER") }
+                guard stop == $0.run.road.now else { throw refuse("DR_ORDER") }
             }
             let old = $0.run.judge.flatMap { $0.stop == stop ? $0 : nil }
             if old == nil { $0.rounds = 0 }
@@ -195,7 +196,7 @@ public struct LocalRun: Sendable {
         guard old.rerolled != true else { return }
         guard !old.final else { throw refuse(old.ok || old.luck! > 0 ? "DR_SETTLED" : "DR_NO_LUCK") }
         run.stat!.luck = 0
-        var d = cast(at, dice())
+        var d = cast(at, dice(), old.bonus)
         d.rerolled = true
         d.first = .init(n: old.n, total: old.total, luck: old.luck!)
         put(d, at)
@@ -219,7 +220,7 @@ public struct LocalRun: Sendable {
     private mutating func deed(_ stop: Int, _ hint: Bool) throws {
         guard points != nil else { throw refuse("DR_ORDER") }
         guard 1...config.stops ~= stop else { throw refuse("DR_BAD_REQUEST") }
-        guard stop <= done.count + 1 else { throw refuse("DR_ORDER") }
+        guard stop == run.road.now || done.contains(stop) else { throw refuse("DR_ORDER") }
         guard !run.deeds.contains(stop) else { return }
         run.deeds = (run.deeds + [stop]).sorted()
         if hint, !done.contains(stop) { run.gifts.append(RunGift(stop: stop, k: .hint, n: 1)); run.passes["\(stop)", default: 0] += 1 }
@@ -275,8 +276,9 @@ public struct LocalRun: Sendable {
         return run.stat!.luck - old
     }
 
-    private func cast(_ at: RollSpot, _ n: Int) -> DieResult {
-        let bonus = RunRules.bonus(at, in: run), luck = run.stat!.luck, need = at == .mid ? config.midNeed : config.endNeed
+    /// same：重掷沿用第一次那份加成。
+    private func cast(_ at: RollSpot, _ n: Int, _ same: [RunBonus]? = nil) -> DieResult {
+        let bonus = same ?? RunRules.bonus(at, in: run), luck = run.stat!.luck, need = at == .mid ? config.midNeed : config.endNeed
         let v = RunRules.judge(n: n, need: need, plus: bonus.reduce(0) { $0 + $1.n }, luck: luck)
         return DieResult(kind: at, n: n, need: need, total: v.total, ok: v.ok, crit: v.crit, lucky: v.lucky, luck: luck, bonus: bonus)
     }
@@ -298,7 +300,13 @@ public struct LocalRun: Sendable {
 
     private func check(_ at: RollSpot) throws { if at == .start { throw refuse("DR_BAD_REQUEST") } }
 
-    private var hasMid: Bool { config.hasSide || config.hasClue && run.start.map { !$0.ok } ?? false }
+    private mutating func move(_ next: Int?, _ over: Bool) {
+        let line = next == nil && !over, left = (1...config.stops).first { !done.contains($0) }
+        run.road = .init(now: line ? left ?? 0 : over ? 0 : next!, over: line ? left == nil : over, nodeId: nil, chapterId: nil)
+    }
+
+    /// 骰子那一站被分支绕过去，这一局就没有路上那一掷。
+    private var hasMid: Bool { done.contains(config.afterStop) && (config.hasSide || config.hasClue && run.start.map { !$0.ok } ?? false) }
 
     /// 步子走完，把跟着变的几样算出来。
     private mutating func refresh(from before: RunState) {
@@ -307,8 +315,8 @@ public struct LocalRun: Sendable {
         run.phase = run.start == nil ? .start : points == nil ? .points : asking ? .ask : run.end != nil ? .done : .play
         run.canRoll = ""
         if run.phase == .play, run.zero.isEmpty {
-            if run.mid == nil, hasMid, done.contains(config.afterStop) { run.canRoll = "mid" }
-            else if done.count == config.stops, run.mid != nil || !hasMid { run.canRoll = "end" }
+            if run.mid == nil, hasMid { run.canRoll = "mid" }
+            else if run.road.over { run.canRoll = "end" }
         }
         run.suggest = run.phase == .points ? RunRules.suggest(run.start!.base!) : nil
         run.clue = config.hasClue && (run.start?.ok == true || run.mid.map { $0.ok && $0.final } == true) ? Samples.run("走故事").clue : nil
