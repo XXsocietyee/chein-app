@@ -71,7 +71,8 @@ struct StoryHostDuel: View {
         return receipt
     }
     private func send(_ act: RunAct) async throws {
-        await store.send(act)
+        // 没发出去（上一件没回来、这会儿不能做）也是没做成
+        guard await store.send(act) else { throw RunFailure.offline }
         if let failure = store.failure { throw failure }
     }
 
