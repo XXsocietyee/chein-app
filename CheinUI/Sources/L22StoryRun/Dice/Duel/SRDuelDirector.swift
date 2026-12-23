@@ -34,6 +34,9 @@ import SwiftUI
     /// 结果交回故事，这一刻故事那一页可以立起来了；这一场还要再淡四成多秒，全收干净叫 onGone。
     var onFinish: (DGReceipt) -> Void = { _ in }
     var onGone: () -> Void = {}
+    /// 玩到一半按了返回：这一刻故事那一页可以立起来，骰子正往回飞；全收干净同样叫 onGone。没有结果要交。
+    var onBack: () -> Void = {}
+    private var isRetreating = false
 
     @Published private(set) var phase = SRDuelPhase.enter
     /// 等服务器。
@@ -93,7 +96,7 @@ import SwiftUI
     /// 把手现在能不能拨、「出发」能不能按：交出去以后都收起来，没交成再还回来。
     var canDeal: Bool { phase == .dealing && !isBusy && deal?.isReady == true }
     /// 骰子这一层现在能不能摸。
-    var canTouchDie: Bool { phase == .waiting || phase == .spent || phase == .asking && !isBusy }
+    var canTouchDie: Bool { !isRetreating && (phase == .waiting || phase == .spent || phase == .asking && !isBusy) }
     /// 整块画面点一下就赶路。
     var canHurry: Bool { [.rolling, .summing, .judging, .clue, .dealing].contains(phase) }
 
@@ -145,6 +148,37 @@ import SwiftUI
         guard !isOver else { return }
         _ = machine.send(.leave)
         teardown()
+    }
+
+    /// 玩到一半按返回：进来那一下倒着放，骰子缩回故事里那个字后面。掷到一半的服务器记着，下次进来接着；
+    /// 结果已经定死了就照算，直接交回故事。home 是故事里那颗现在在哪儿，没有就只淡掉。
+    func retreat(to home: (x: Double, y: Double, width: Double)?) {
+        guard isStarted, !isOver, !isOut, !isRetreating else { return }
+        let settled = machine.receipt.flatMap { input.kind != .first && $0.settled && !$0.canReroll ? $0 : nil }
+        isRetreating = true
+        network = nil   // 已经问出去的不掐断：它算不算数由服务器说，下次进来看得见
+        timer?.cancel()
+        acts.forEach { $0.cancel() }
+        everyFrame = nil; die.onBeat = nil; hint = nil
+        verdict?.leave()
+        if isHeld { isHeld = false; onHold(false) }
+        speak(nil)
+        let at = die.onScreen, seconds = clock.reduced ? 0 : 0.6
+        die.hide()
+        if let home, !clock.reduced, at.radius > 0 {
+            let state: SRDieMark.State = settled.map { $0.lucky ? .lucky($0.total) : $0.passed ? .passed($0.total) : .failed($0.total) } ?? .waiting
+            clock.tween(seconds, { [weak self] u in
+                let p = SRDuelLayout.retreat(u, from: at, to: home)
+                self?.flights.chip = .init(x: p.x, y: p.y, scale: p.scale, degrees: p.degrees, state: state)
+            }, done: { [weak self] in self?.flights.chip = nil })
+        }
+        isOut = true
+        if let settled { onFinish(settled) } else { onBack() }
+        clock.after(seconds, exact: true) { [weak self] in
+            guard let self, !isOver else { return }
+            teardown()
+            onGone()
+        }
     }
 
     private func teardown() {
@@ -199,7 +233,7 @@ import SwiftUI
 
     /// 骰子那一层报上来：拎起来了、放下了。
     func held(_ on: Bool) {
-        guard isHeld != on, !isOver else { return }
+        guard isHeld != on, !isOver, !isRetreating else { return }
         isHeld = on
         onHold(on)
         if on { send(.grab) } else if phase == .waiting { die.inviting = true; homeward(4) }
@@ -229,7 +263,7 @@ import SwiftUI
     // MARK: 往下走
 
     func send(_ event: SRDuelEvent) {
-        guard !isOver else { return }
+        guard !isOver, !isRetreating else { return }
         let effects = machine.send(event)
         if phase != machine.phase { phase = machine.phase; nudge.reset(); hint = nil }
         if isBusy != machine.isWaitingForServer { isBusy = machine.isWaitingForServer }
@@ -721,11 +755,11 @@ import SwiftUI
     }
 
     func later(_ seconds: Double, _ run: @escaping (SRDuelDirector) -> Void) {
-        clock.after(seconds) { [weak self] in if let self, !self.isOver { run(self) } }
+        clock.after(seconds) { [weak self] in if let self, !self.isOver, !self.isRetreating { run(self) } }
     }
 
     private func act(_ work: @escaping @MainActor (SRDuelDirector) async -> Void) {
-        acts.append(Task { [weak self] in if let self, !self.isOver { await work(self) } })
+        acts.append(Task { [weak self] in if let self, !self.isOver, !self.isRetreating { await work(self) } })
     }
 
     /// 一样东西照这套主题的走法飞过去，后面拖一点尾巴。交出去的是离起点多远。

@@ -42,6 +42,7 @@ import SwiftUI
             // 路上那颗还要飞 0.42 秒才到字后面，到了故事里那颗才换样子。
             if isFlying, !director.clock.reduced { director.clock.after(SRRunLedger.flyBack, exact: true) { [weak self] in self?.land() } } else { land() }
         }
+        director.onBack = scene.onBack
         director.onGone = { [weak self] in
             self?.land()
             onGone()
