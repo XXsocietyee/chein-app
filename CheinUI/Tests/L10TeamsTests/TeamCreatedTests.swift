@@ -61,3 +61,16 @@ import CheinDesign
     #expect(L10TeamCreateFields.sessionOption(id: "1", title: "夜行", start: nil).code == nil)
     #expect(L10TeamRegistrationData(id: 1, activityID: 2, title: "夜行", subtitle: "", started: false).start == "")
 }
+
+@Test func teamShareButtonInvitesWhileRecruiting() {
+    #expect(L10TeamShareButton.symbol(recruiting: true) == "plus")
+    #expect(L10TeamShareButton.label(recruiting: true).zh == "邀请队友")
+    #expect(L10TeamShareButton.symbol(recruiting: false) == "square.and.arrow.up")
+    #expect(L10TeamShareButton.label(recruiting: false).zh == "分享")
+    let full = L10TeamDetailData(id: 1, title: "队", joinedCount: 4, maxMembers: 4, inviteCode: "AB12", members: [], leader: true, canLeave: true)
+    let open = L10TeamDetailData(id: 1, title: "队", joinedCount: 2, maxMembers: 4, inviteCode: "AB12", members: [], leader: true, canLeave: true)
+    let unknown = L10TeamDetailData(id: 1, title: "队", joinedCount: nil, maxMembers: nil, inviteCode: "AB12", members: [], leader: true, canLeave: true)
+    #expect(TeamDetailLiveView.isFull(full))
+    #expect(!TeamDetailLiveView.isFull(open))
+    #expect(!TeamDetailLiveView.isFull(unknown))
+}

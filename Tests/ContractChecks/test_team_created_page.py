@@ -46,12 +46,13 @@ class TeamCreatedPageTests(unittest.TestCase):
         both = self.create + self.live
         self.assertEqual(len(re.findall(r"加入我的队伍", both)), 2)  # named and untitled, both in L10TeamShare
         self.assertIn('"加入我的队伍「\\(name)」，加入码 \\(code)"', self.create)
-        self.assertIn("L10TeamShareButton(title: title, code: shown)", self.live)
-        self.assertIn("L10TeamShareButton(title: team.title, code: code)", self.live)
+        self.assertIn("L10TeamShareButton(title: title, code: shown))", self.live)
         self.assertNotIn("ShareLink(", self.live)
         button = self.create.split("struct L10TeamShareButton: View", 1)[1].split("\n}\n", 1)[0]
-        self.assertIn('Image(systemName: "square.and.arrow.up")', button)
-        self.assertIn("L10Word.share.text(lang)", button)
+        self.assertIn('recruiting ? "plus" : "square.and.arrow.up"', button)
+        self.assertIn("recruiting ? L10Word.invite : L10Word.share", button)
+        self.assertIn("var recruiting = true", button)
+        self.assertIn("L10TeamShareButton(title: team.title, code: code, recruiting: !Self.isFull(team))", self.live)
 
     def test_back_never_reopens_the_form_after_create(self):
         task = self.live.split(".task {", 1)[1].split("await load()", 1)[0]

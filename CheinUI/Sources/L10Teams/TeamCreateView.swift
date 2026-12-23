@@ -400,19 +400,29 @@ enum L10TeamShare {
     }
 }
 
-/// team.js `team-detail` nav: the share icon (分享) at the trailing edge; shares `L10TeamShare.text` through the system sheet.
+/// zz-invite-1219d `team-detail` nav: ＋ 邀请队友 while people can still join (and on the created page), otherwise the
+/// share icon 分享. Both share `L10TeamShare.text` through the system share sheet.
 struct L10TeamShareButton: View {
     let title: String
     let code: String
+    var recruiting = true
 
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
         ShareLink(item: L10TeamShare.text(title: title, code: code).text(lang)) {
-            Image(systemName: "square.and.arrow.up")
+            Image(systemName: Self.symbol(recruiting: recruiting))
         }
         .buttonStyle(CheinPaperCircleStyle())
-        .accessibilityLabel(Text(L10Word.share.text(lang)))
+        .accessibilityLabel(Text(Self.label(recruiting: recruiting).text(lang)))
+    }
+
+    static func symbol(recruiting: Bool) -> String {
+        recruiting ? "plus" : "square.and.arrow.up"
+    }
+
+    static func label(recruiting: Bool) -> CheinCopy {
+        recruiting ? L10Word.invite : L10Word.share
     }
 }
 
