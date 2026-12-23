@@ -10,7 +10,7 @@ import UIKit.UIGestureRecognizerSubclass
     /// 它平时站哪儿。扔远了、溜达完了都回这里。
     var home: DGGround
     /// 收着、做题、玩小游戏时关掉：手指穿过去，也不自己走。
-    var isEnabled = true { didSet { if !isEnabled { cancel() }; settlePace() } }
+    @Published var isEnabled = true { didSet { if !isEnabled { cancel() }; settlePace() } }
     /// 没人碰时自己溜达、打瞌睡。故事页那只由故事页管，关掉。
     var roams: Bool { didSet { settlePace() } }
     /// 点了哪儿、连着第几下。返回 true：外面接走了（故事页点它是进宠物模式，头上顶着东西时点它是收下），这里不再反应。
@@ -167,7 +167,7 @@ import UIKit.UIGestureRecognizerSubclass
 
 /// 盖在 SRPetView 上面的一层，大小一样。只有落在它身上的手指归这里，别处照样穿过去。
 struct SRPetTouchView: View {
-    let stage: SRPetTouchStage
+    @ObservedObject var stage: SRPetTouchStage
     @ObservedObject private var controller: SRPetController
     init(stage: SRPetTouchStage) { self.stage = stage; controller = stage.controller }
 
@@ -215,7 +215,8 @@ final class SRPetPadView: UIView, UIGestureRecognizerDelegate {
         detach()
         guard window != nil else { return }
         stage.onClaim = { [weak self] in self?.finger.claim() }
-        (stage.place == .stage ? self : page)?.addGestureRecognizer(finger)
+        let host: UIView? = stage.place == .stage ? self : page
+        host?.addGestureRecognizer(finger)
     }
     func detach() { stage.cancel(); finger.view?.removeGestureRecognizer(finger) }
     /// 装着这一页的那块视图。弹出来的面板不在它里面，挡住时不会误收。
