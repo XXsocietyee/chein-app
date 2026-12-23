@@ -45,7 +45,7 @@ public struct QZSession: Equatable, Sendable {
 
     /// 返回 nil 就是现在不能交：等回执、没送到、已经过了、冷却没完、题型不符。
     public mutating func submit(_ payload: QZPayload, now: Double, id: String = UUID().uuidString) -> Request? {
-        guard phase.canTouch, now >= readyAt, Self.fits(payload, question.body) else { return nil }
+        guard phase.canTouch, now >= readyAt, Self.fits(payload, question.body), !overlaps(payload) else { return nil }
         let request = Request(id: id, questionID: question.id, payload: payload)
         pending = request; phase = .sending
         return request
@@ -69,10 +69,12 @@ public struct QZSession: Equatable, Sendable {
 
     /// 收到回执。不是这一次的、来晚了的、重复的都不理，返回 false。
     @discardableResult public mutating func receive(_ verdict: QZVerdict, for id: String, now: Double) -> Bool {
-        guard pending?.id == id, phase == .sending || phase == .unsent else { return false }
+        guard let request = pending, request.id == id, phase == .sending || phase == .unsent else { return false }
+        let sent = request.payload
         pending = nil
         switch verdict.outcome {
-        case .right: phase = .right(verdict)
+        case .right: confirm(sent); phase = .right(verdict)
+        case .step: confirm(sent); phase = .playing
         case .ended: phase = .ended(verdict)
         case .wrong:
             misses += 1; readyAt = now + max(0, verdict.cooldown); phase = .wrong(verdict)
@@ -80,6 +82,24 @@ public struct QZSession: Equatable, Sendable {
             question.body = .story(step); phase = step.terminal ? .ended(verdict) : .playing
         }
         return true
+    }
+
+    /// 已经认下的不能再交一遍。
+    private func overlaps(_ payload: QZPayload) -> Bool {
+        switch (payload, question.confirmed) {
+        case let (.pairs(new), .pairs(old)?): new.contains { p in old.contains { $0.left == p.left || $0.right == p.right } }
+        case let (.placement(new), .placement(old)?): new.keys.contains { old[$0] != nil }
+        default: false
+        }
+    }
+
+    private mutating func confirm(_ payload: QZPayload) {
+        switch (payload, question.confirmed) {
+        case let (.pairs(new), .pairs(old)?): question.confirmed = .pairs(old + new)
+        case let (.placement(new), .placement(old)?): question.confirmed = .placement(old.merging(new) { _, n in n })
+        case (.pairs, _), (.placement, _): question.confirmed = payload
+        default: break
+        }
     }
 
     static func fits(_ payload: QZPayload, _ body: QZBody) -> Bool {
@@ -97,7 +117,7 @@ public struct QZSession: Equatable, Sendable {
                 && list.allSatisfy { l.contains($0.left) && r.contains($0.right) }
         case let (.placement(map), .sorting(bins, items)):
             let b = Set(bins.map(\.id))
-            return Set(map.keys) == Set(items.map(\.id)) && map.values.allSatisfy(b.contains)
+            return !map.isEmpty && Set(map.keys).isSubset(of: Set(items.map(\.id))) && map.values.allSatisfy(b.contains)
         case let (.branch(i, id), .story(step)):
             return step.options.indices.contains(i) && step.options[i].id == id
         default: return false

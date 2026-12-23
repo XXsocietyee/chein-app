@@ -52,7 +52,26 @@ final class SharedTests: XCTestCase {
         } }
         var s = open(.order); XCTAssertNil(s.submit(.order(["s1", "s1", "s2", "s3"]), now: 0))
         var m = open(.match); XCTAssertNil(m.submit(.pairs([.init(left: "l1", right: "r1"), .init(left: "l2", right: "r1")]), now: 0))
-        var c = open(.sorting); XCTAssertNil(c.submit(.placement(["i1": "b1"]), now: 0))
+        var c = open(.sorting); XCTAssertNil(c.submit(.placement([:]), now: 0)); XCTAssertNil(c.submit(.placement(["i1": "zz"]), now: 0))
+    }
+
+    func testMatchIsJudgedPairByPair() {
+        var s = open(.match); let one = QZPair(left: "l1", right: "r2"), two = QZPair(left: "l2", right: "r1")
+        _ = s.submit(.pairs([one]), now: 0, id: "a"); XCTAssertTrue(s.receive(.init(.step), for: "a", now: 0))
+        XCTAssertEqual(s.phase, .playing); XCTAssertEqual(s.question.confirmed, .pairs([one]))
+        XCTAssertNil(s.submit(.pairs([.init(left: "l2", right: "r2")]), now: 0), "已经咬住的不能再用")
+        _ = s.submit(.pairs([two]), now: 0, id: "b"); XCTAssertTrue(s.receive(.init(.wrong, wrongIDs: ["r1"]), for: "b", now: 0))
+        XCTAssertEqual(s.question.confirmed, .pairs([one]), "错的那对不算，前面咬住的还在"); XCTAssertEqual(s.misses, 1)
+        s.touched(); _ = s.submit(.pairs([.init(left: "l2", right: "r4")]), now: 0, id: "c"); XCTAssertTrue(s.receive(.init(.right), for: "c", now: 0))
+        XCTAssertEqual(s.question.confirmed, .pairs([one, .init(left: "l2", right: "r4")])); XCTAssertTrue(s.phase.isOver)
+    }
+
+    func testSortingIsJudgedRoundByRound() {
+        var s = open(.sorting)
+        _ = s.submit(.placement(["i1": "b1"]), now: 0, id: "a"); XCTAssertTrue(s.receive(.init(.step), for: "a", now: 0))
+        XCTAssertNil(s.submit(.placement(["i1": "b2"]), now: 0))
+        _ = s.submit(.placement(["i2": "b2", "i3": "b2"]), now: 0, id: "b"); XCTAssertTrue(s.receive(.init(.wrong, wrongIDs: ["i3"]), for: "b", now: 0))
+        guard case let .wrong(v) = s.phase else { return XCTFail() }; XCTAssertEqual(v.wrongIDs, ["i3"]); XCTAssertEqual(s.question.confirmed, .placement(["i1": "b1"]))
     }
 
     func testPayloadShapesMatchExistingKits() throws {

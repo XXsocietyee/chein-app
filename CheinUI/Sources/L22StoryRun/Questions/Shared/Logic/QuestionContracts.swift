@@ -81,8 +81,10 @@ public enum QZBody: Equatable, Sendable {
 
 public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var id: String, title: String, body: QZBody, canHint: Bool
-    public init(id: String, title: String, body: QZBody, canHint: Bool = false) {
-        self.id = id; self.title = title; self.body = body; self.canHint = canHint
+    /// 连线、分类逐项判：服务器已经认下的那部分。杀掉重进也靠它摆回原样。
+    public var confirmed: QZPayload?
+    public init(id: String, title: String, body: QZBody, canHint: Bool = false, confirmed: QZPayload? = nil) {
+        self.id = id; self.title = title; self.body = body; self.canHint = canHint; self.confirmed = confirmed
     }
 }
 
@@ -95,9 +97,9 @@ public enum QZPayload: Equatable, Sendable {
     case slots([Int: String])
     /// 排序：sort `{order:[id]}`
     case order([String])
-    /// 连线：match `{pairs:[[左id,右id]]}`
+    /// 连线：match `{pairs:[[左id,右id]]}`。逐对交，一次只放刚推上去的那一对。
     case pairs([QZPair])
-    /// 分类：classify `{placement:{条目id:类id}}`
+    /// 分类：classify `{placement:{条目id:类id}}`。一轮交一次，放这一轮划开的那些。
     case placement([String: String])
     /// 剧情选择：branch `{index,optionId}`
     case branch(index: Int, optionID: String)
@@ -125,6 +127,8 @@ public struct QZVerdict: Equatable, Sendable {
     public enum Outcome: Equatable, Sendable {
         case right
         case wrong
+        /// 连线、分类：这一对（这一轮）对了，还没做完。
+        case step
         /// 剧情选择：写完这一句，接下一段。
         case next(QZStoryStep)
         /// 剧情选择走到头，没有对错。
@@ -133,7 +137,7 @@ public struct QZVerdict: Equatable, Sendable {
     public var outcome: Outcome
     /// 服务器给的回应，原样显示；空就不显示。
     public var reply: String
-    /// 错的是哪几条。服务器没说就是 nil，画面不许自己猜。
+    /// 错的是哪几条（条目 id）。分类靠它拽住分错的那句。服务器没说就是 nil，画面不许自己猜。
     public var wrongIDs: [String]?
     /// 多少秒以后才能再交。
     public var cooldown: Double
