@@ -1,0 +1,810 @@
+{
+ "image": "spell/cyber-mid.jpg",
+ "size": [
+  780,
+  1688
+ ],
+ "jpegQuality": 95,
+ "fonts": {
+  "PingFang SC": "Noto Sans CJK SC",
+  "Songti SC": "Noto Serif CJK SC",
+  "STSong": "Noto Serif CJK SC",
+  "Helvetica Neue": "Liberation Sans",
+  "Helvetica": "Liberation Sans",
+  "Georgia": "Liberation Serif",
+  "Times New Roman": "Liberation Serif",
+  "sans-serif": "Noto Sans CJK SC",
+  "serif": "Noto Serif CJK SC"
+ },
+ "kind": "spell",
+ "theme": "cyber",
+ "palette": "default",
+ "moment": "mid",
+ "question": {
+  "id": "99000012",
+  "title": "捡到的地方：□□，末班船，靠窗的座位。",
+  "data": {
+   "k": "spell",
+   "q": "捡到的地方：□□，末班船，靠窗的座位。",
+   "ans": "渡口",
+   "pool": [
+    "渡",
+    "口",
+    "山",
+    "上",
+    "桥",
+    "头",
+    "车",
+    "站"
+   ],
+   "ok": "渡口。末班船停了十一年，那儿早就没有船了。",
+   "no": "船从哪儿开？",
+   "h": [
+    "船停靠的地方。",
+    "「渡」字开头。"
+   ],
+   "n": "洇开的两个字"
+  }
+ },
+ "clock": {
+  "t": 2.343,
+  "step": 0.017,
+  "zero": "t=0 是这道题能动的那一帧，进场动画不算"
+ },
+ "pointers": [
+  {
+   "t": 0.594,
+   "phase": "down",
+   "x": 81,
+   "y": 695
+  },
+  {
+   "t": 0.66,
+   "phase": "up",
+   "x": 81,
+   "y": 695,
+   "tap": "渡"
+  },
+  {
+   "t": 0.907,
+   "phase": "down",
+   "x": 157,
+   "y": 695
+  },
+  {
+   "t": 0.973,
+   "phase": "up",
+   "x": 157,
+   "y": 695,
+   "tap": "口"
+  },
+  {
+   "t": 1.221,
+   "phase": "down",
+   "x": 36.89,
+   "y": 366.52
+  },
+  {
+   "t": 1.237,
+   "phase": "move",
+   "x": 37.123,
+   "y": 366.558
+  },
+  {
+   "t": 1.254,
+   "phase": "move",
+   "x": 37.82,
+   "y": 366.672
+  },
+  {
+   "t": 1.27,
+   "phase": "move",
+   "x": 38.983,
+   "y": 366.861
+  },
+  {
+   "t": 1.287,
+   "phase": "move",
+   "x": 40.612,
+   "y": 367.127
+  },
+  {
+   "t": 1.303,
+   "phase": "move",
+   "x": 42.705,
+   "y": 367.469
+  },
+  {
+   "t": 1.32,
+   "phase": "move",
+   "x": 45.264,
+   "y": 367.886
+  },
+  {
+   "t": 1.336,
+   "phase": "move",
+   "x": 48.287,
+   "y": 368.379
+  },
+  {
+   "t": 1.353,
+   "phase": "move",
+   "x": 51.776,
+   "y": 368.948
+  },
+  {
+   "t": 1.369,
+   "phase": "move",
+   "x": 55.731,
+   "y": 369.593
+  },
+  {
+   "t": 1.386,
+   "phase": "move",
+   "x": 60.15,
+   "y": 370.314
+  },
+  {
+   "t": 1.402,
+   "phase": "move",
+   "x": 65.035,
+   "y": 371.111
+  },
+  {
+   "t": 1.419,
+   "phase": "move",
+   "x": 70.385,
+   "y": 371.984
+  },
+  {
+   "t": 1.435,
+   "phase": "move",
+   "x": 76.2,
+   "y": 372.932
+  },
+  {
+   "t": 1.452,
+   "phase": "move",
+   "x": 82.48,
+   "y": 373.957
+  },
+  {
+   "t": 1.468,
+   "phase": "move",
+   "x": 89.225,
+   "y": 375.057
+  },
+  {
+   "t": 1.485,
+   "phase": "move",
+   "x": 96.436,
+   "y": 376.233
+  },
+  {
+   "t": 1.501,
+   "phase": "move",
+   "x": 104.112,
+   "y": 377.485
+  },
+  {
+   "t": 1.518,
+   "phase": "move",
+   "x": 112.253,
+   "y": 378.813
+  },
+  {
+   "t": 1.534,
+   "phase": "move",
+   "x": 120.859,
+   "y": 380.217
+  },
+  {
+   "t": 1.551,
+   "phase": "move",
+   "x": 129.93,
+   "y": 381.697
+  },
+  {
+   "t": 1.567,
+   "phase": "move",
+   "x": 139.467,
+   "y": 383.252
+  },
+  {
+   "t": 1.584,
+   "phase": "move",
+   "x": 149.469,
+   "y": 384.884
+  },
+  {
+   "t": 1.6,
+   "phase": "move",
+   "x": 159.936,
+   "y": 386.591
+  },
+  {
+   "t": 1.617,
+   "phase": "move",
+   "x": 170.868,
+   "y": 388.375
+  },
+  {
+   "t": 1.633,
+   "phase": "move",
+   "x": 182.266,
+   "y": 390.234
+  },
+  {
+   "t": 1.65,
+   "phase": "move",
+   "x": 186.092,
+   "y": 392.169
+  },
+  {
+   "t": 1.666,
+   "phase": "move",
+   "x": 173.764,
+   "y": 394.18
+  },
+  {
+   "t": 1.683,
+   "phase": "move",
+   "x": 160.971,
+   "y": 396.267
+  },
+  {
+   "t": 1.699,
+   "phase": "move",
+   "x": 147.713,
+   "y": 398.429
+  },
+  {
+   "t": 1.716,
+   "phase": "move",
+   "x": 133.989,
+   "y": 400.668
+  },
+  {
+   "t": 1.732,
+   "phase": "move",
+   "x": 119.801,
+   "y": 402.982
+  },
+  {
+   "t": 1.749,
+   "phase": "move",
+   "x": 105.147,
+   "y": 405.373
+  },
+  {
+   "t": 1.765,
+   "phase": "move",
+   "x": 90.028,
+   "y": 407.839
+  },
+  {
+   "t": 1.782,
+   "phase": "move",
+   "x": 74.443,
+   "y": 410.381
+  },
+  {
+   "t": 1.798,
+   "phase": "move",
+   "x": 58.394,
+   "y": 412.999
+  },
+  {
+   "t": 1.815,
+   "phase": "move",
+   "x": 41.879,
+   "y": 415.693
+  },
+  {
+   "t": 1.831,
+   "phase": "move",
+   "x": 48.881,
+   "y": 418.463
+  },
+  {
+   "t": 1.848,
+   "phase": "move",
+   "x": 66.326,
+   "y": 421.308
+  },
+  {
+   "t": 1.864,
+   "phase": "move",
+   "x": 84.236,
+   "y": 424.23
+  },
+  {
+   "t": 1.881,
+   "phase": "move",
+   "x": 102.611,
+   "y": 427.227
+  },
+  {
+   "t": 1.897,
+   "phase": "move",
+   "x": 121.452,
+   "y": 430.3
+  },
+  {
+   "t": 1.914,
+   "phase": "move",
+   "x": 140.758,
+   "y": 433.45
+  },
+  {
+   "t": 1.93,
+   "phase": "move",
+   "x": 160.529,
+   "y": 436.675
+  },
+  {
+   "t": 1.947,
+   "phase": "move",
+   "x": 180.765,
+   "y": 439.976
+  },
+  {
+   "t": 1.963,
+   "phase": "move",
+   "x": 178.753,
+   "y": 443.353
+  },
+  {
+   "t": 1.98,
+   "phase": "move",
+   "x": 157.586,
+   "y": 446.805
+  },
+  {
+   "t": 1.996,
+   "phase": "move",
+   "x": 135.955,
+   "y": 450.334
+  },
+  {
+   "t": 2.013,
+   "phase": "move",
+   "x": 113.857,
+   "y": 453.938
+  },
+  {
+   "t": 2.029,
+   "phase": "move",
+   "x": 91.295,
+   "y": 457.619
+  },
+  {
+   "t": 2.046,
+   "phase": "move",
+   "x": 68.268,
+   "y": 461.375
+  },
+  {
+   "t": 2.062,
+   "phase": "move",
+   "x": 44.775,
+   "y": 465.207
+  },
+  {
+   "t": 2.079,
+   "phase": "move",
+   "x": 52.963,
+   "y": 469.115
+  },
+  {
+   "t": 2.095,
+   "phase": "move",
+   "x": 77.386,
+   "y": 473.099
+  },
+  {
+   "t": 2.112,
+   "phase": "move",
+   "x": 102.274,
+   "y": 477.159
+  },
+  {
+   "t": 2.128,
+   "phase": "move",
+   "x": 127.628,
+   "y": 481.295
+  },
+  {
+   "t": 2.145,
+   "phase": "move",
+   "x": 153.447,
+   "y": 485.506
+  },
+  {
+   "t": 2.161,
+   "phase": "move",
+   "x": 179.73,
+   "y": 489.794
+  },
+  {
+   "t": 2.178,
+   "phase": "move",
+   "x": 173.74,
+   "y": 494.157
+  },
+  {
+   "t": 2.194,
+   "phase": "move",
+   "x": 146.526,
+   "y": 498.596
+  },
+  {
+   "t": 2.211,
+   "phase": "move",
+   "x": 118.847,
+   "y": 503.111
+  },
+  {
+   "t": 2.227,
+   "phase": "move",
+   "x": 90.702,
+   "y": 507.702
+  },
+  {
+   "t": 2.244,
+   "phase": "move",
+   "x": 62.092,
+   "y": 512.369
+  },
+  {
+   "t": 2.26,
+   "phase": "move",
+   "x": 39.778,
+   "y": 513.823
+  },
+  {
+   "t": 2.277,
+   "phase": "move",
+   "x": 61.805,
+   "y": 493.558
+  },
+  {
+   "t": 2.294,
+   "phase": "move",
+   "x": 84.179,
+   "y": 472.974
+  },
+  {
+   "t": 2.31,
+   "phase": "move",
+   "x": 106.9,
+   "y": 452.071
+  },
+  {
+   "t": 2.327,
+   "phase": "move",
+   "x": 129.88,
+   "y": 430.929
+  }
+ ],
+ "verdict": null,
+ "now": {
+  "held": true,
+  "finger": [
+   129.88,
+   430.929
+  ],
+  "shell": {
+   "phase": "play",
+   "colors": {
+    "mat": "cyber",
+    "bg": "#0b0b0f",
+    "ink": "#ecebe4",
+    "acc": "#f3e600",
+    "lt": false,
+    "k": "#f1f0eb",
+    "gold": "#EDBB5C",
+    "face": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "veil": "#0b0b0fe0"
+   },
+   "y0": 187,
+   "question": {
+    "x": 28,
+    "y": 122,
+    "w": 334,
+    "h": 64.781,
+    "text": "捡到的地方：□□，末班船，靠窗的座位。",
+    "fontSize": 20,
+    "lineHeight": 32.4,
+    "fontWeight": "500",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(236, 235, 228)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 1,
+    "visible": true,
+    "lines": [
+     {
+      "text": "捡到的地方：□□，末班船，靠窗的",
+      "x": 28,
+      "y": 126,
+      "w": 316.563,
+      "h": 24
+     },
+     {
+      "text": "座位。",
+      "x": 28,
+      "y": 158.391,
+      "w": 60,
+      "h": 24
+     }
+    ]
+   },
+   "message": {
+    "x": 28,
+    "y": 197,
+    "w": 334,
+    "h": 0,
+    "text": "",
+    "fontSize": 14.5,
+    "lineHeight": 21.75,
+    "fontWeight": "400",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(236, 235, 228)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 0.86,
+    "visible": true,
+    "lines": []
+   },
+   "hint": {
+    "x": 62,
+    "y": 50,
+    "w": 48,
+    "h": 44,
+    "text": "提示",
+    "fontSize": 14,
+    "lineHeight": 14,
+    "fontWeight": "500",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(236, 235, 228)",
+    "background": "rgba(0, 0, 0, 0)",
+    "radius": "0px",
+    "opacity": 1,
+    "visible": true,
+    "lines": [
+     {
+      "text": "提示",
+      "x": 72,
+      "y": 63,
+      "w": 28,
+      "h": 17
+     }
+    ]
+   },
+   "keepsake": null,
+   "reply": [],
+   "goOn": {
+    "x": 28,
+    "y": 748,
+    "w": 334,
+    "h": 52,
+    "text": "继续",
+    "fontSize": 16,
+    "lineHeight": 16,
+    "fontWeight": "600",
+    "fontFamily": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+    "color": "rgb(11, 11, 15)",
+    "background": "rgb(241, 240, 235)",
+    "radius": "26px",
+    "opacity": 0,
+    "visible": false,
+    "lines": [
+     {
+      "text": "继续",
+      "x": 178.984,
+      "y": 764,
+      "w": 32.016,
+      "h": 20
+     }
+    ]
+   }
+  },
+  "stage": {
+   "note": "单位是 390 宽里的点；原型内部是两倍图像素，这里已经除以 2。board、sheet、cells 的 y 是手机里的，不是画布里的",
+   "canvas": {
+    "y": 233,
+    "h": 417
+   },
+   "cell": [
+    163,
+    163
+   ],
+   "glyphSize": 146.7,
+   "board": [
+    14,
+    347,
+    362,
+    189
+   ],
+   "sheet": [
+    14,
+    347,
+    362,
+    189
+   ],
+   "cells": [
+    {
+     "index": 0,
+     "x": 32,
+     "y": 360,
+     "missOffset": [
+      -0.08,
+      -0.1
+     ],
+     "char": "渡",
+     "revealed": 1
+    },
+    {
+     "index": 1,
+     "x": 195,
+     "y": 360,
+     "missOffset": [
+      0.1,
+      0.1
+     ],
+     "char": "口",
+     "revealed": 0
+    }
+   ],
+   "brushRadius": 8.5,
+   "brush": [
+    129.88,
+    430.929
+   ],
+   "appear": 1,
+   "sweep": 0,
+   "demoY": 401,
+   "sheetColor": "#0f1016",
+   "neon": "#ff4a63",
+   "circuits": [
+    {
+     "pixels": 474,
+     "startedAgo": 0.841,
+     "length": 0.101,
+     "bad": false,
+     "spent": false
+    },
+    {
+     "pixels": 2540,
+     "startedAgo": null,
+     "bad": false,
+     "spent": false
+    },
+    {
+     "pixels": 44,
+     "startedAgo": 0.561,
+     "length": 0.02,
+     "bad": false,
+     "spent": false
+    },
+    {
+     "pixels": 1771,
+     "startedAgo": 0.66,
+     "length": 0.419,
+     "bad": false,
+     "spent": false
+    },
+    {
+     "pixels": 71,
+     "startedAgo": 0.544,
+     "length": 0.027,
+     "bad": false,
+     "spent": false
+    },
+    {
+     "pixels": 362,
+     "startedAgo": 0.297,
+     "length": 0.122,
+     "bad": false,
+     "spent": false
+    },
+    {
+     "pixels": 1259,
+     "startedAgo": 0.429,
+     "length": 0.206,
+     "bad": false,
+     "spent": false
+    }
+   ],
+   "trayOpacity": 1,
+   "tiles": [
+    {
+     "char": "渡",
+     "x": 48,
+     "y": 662,
+     "w": 66,
+     "h": 66,
+     "out": true,
+     "opacity": 0.13
+    },
+    {
+     "char": "口",
+     "x": 124,
+     "y": 662,
+     "w": 66,
+     "h": 66,
+     "out": true,
+     "opacity": 0.13
+    },
+    {
+     "char": "山",
+     "x": 200,
+     "y": 662,
+     "w": 66,
+     "h": 66,
+     "out": false,
+     "opacity": 1
+    },
+    {
+     "char": "上",
+     "x": 276,
+     "y": 662,
+     "w": 66,
+     "h": 66,
+     "out": false,
+     "opacity": 1
+    },
+    {
+     "char": "桥",
+     "x": 48,
+     "y": 738,
+     "w": 66,
+     "h": 66,
+     "out": false,
+     "opacity": 1
+    },
+    {
+     "char": "头",
+     "x": 124,
+     "y": 738,
+     "w": 66,
+     "h": 66,
+     "out": false,
+     "opacity": 1
+    },
+    {
+     "char": "车",
+     "x": 200,
+     "y": 738,
+     "w": 66,
+     "h": 66,
+     "out": false,
+     "opacity": 1
+    },
+    {
+     "char": "站",
+     "x": 276,
+     "y": 738,
+     "w": 66,
+     "h": 66,
+     "out": false,
+     "opacity": 1
+    }
+   ],
+   "tileFont": 42.24
+  },
+  "pet": {
+   "classes": [],
+   "rect": {
+    "x": 259.2,
+    "y": 690.9,
+    "w": 135,
+    "h": 143.1
+   },
+   "scale": "0.9",
+   "bubble": null,
+   "kind": "spell"
+  }
+ }
+}
