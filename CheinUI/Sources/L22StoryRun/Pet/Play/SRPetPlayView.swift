@@ -89,11 +89,13 @@ private struct SRPetPlayLayer: View {
     let stage: SRPetPlayStage
     @ObservedObject var world: SRPetPlayWorld
     let isFront: Bool
+    @Environment(\.displayScale) private var displayScale
     var body: some View {
         Canvas { c, _ in
             _ = world.frame
-            let paint = SRPetPlayPaint(camera: stage.camera, tone: stage.tone, colors: stage.colors, skin: stage.skin, time: stage.reduced ? 0 : stage.time, ghost: stage.ghost)
-            if isFront { front(paint, c) } else { back(paint, c) }
+            let time = stage.reduced ? 0 : stage.time, art = SRPetArtPaint(camera: stage.camera, store: stage.art, time: time, still: stage.reduced, displayScale: displayScale)
+            let paint = SRPetPlayPaint(camera: stage.camera, tone: stage.tone, colors: stage.colors, skin: stage.skin, time: time, ghost: stage.ghost, art: art)
+            if isFront { front(paint, c) } else { art.store.beginFrame(); back(paint, c) }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -101,6 +103,7 @@ private struct SRPetPlayLayer: View {
         if let r = stage.ringNow { paint.base.ring(r.spot, age: r.age, big: r.big, c) }
         paint.words(stage.words.all, c)
         if let p = stage.prop { paint.prop(p, rig: stage.rig, c) }
+        paint.shadows(stage.items(front: false) + stage.items(front: true), c)
         paint.items(stage.items(front: false), rig: nil, dashes: stage.dashes, c)
     }
     private func front(_ paint: SRPetPlayPaint, _ c: GraphicsContext) {
@@ -262,11 +265,12 @@ private struct SRPetPlayTalk: View {
 private struct SRPetPlayPicture: View {
     let thing: SRPetPlayThingShown, colors: SRPetModeColors
     var body: some View {
-        Canvas { c, size in
-            var d = c
-            d.translateBy(x: size.width / 2, y: size.height / 2)
-            if let part = thing.part.flatMap(SRPetModePart.init(rawValue:)) { d.scaleBy(x: size.width / 2.6, y: -size.width / 2.6); SRPetModeSketch.of(part).draw(d, spin: 0, glow: 0, time: 0, turnsFlat: false) } else { Self.tag(thing.name, d, size.width) }
-        }.accessibilityHidden(true)
+        if let part = thing.part.flatMap(SRPetModePart.init(rawValue:)) { SRPetArtIcon(code: SRPetArtSource.item(part.rawValue)) } else {
+            Canvas { c, size in
+                var d = c
+                d.translateBy(x: size.width / 2, y: size.height / 2); Self.tag(thing.name, d, size.width)
+            }.accessibilityHidden(true)
+        }
     }
     /// 黄纸吊牌：最多八个字，过四个字折两行。
     static func tag(_ name: String, _ c: GraphicsContext, _ width: Double) {

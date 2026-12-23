@@ -24,7 +24,20 @@ import UIKit
         guard let picture = store.picture(base.file, detail: detail) else { return }
         draw(base, picture, context)
         for sheet in sheets.dropFirst() { if let p = store.picture(sheet.file, detail: detail) { draw(sheet, p, context) } }
-        if item.mark > 0 { stamp(item, on: base, context) }
+        guard item.mark > 0 else { return }
+        var c = context
+        c.opacity *= base.alpha
+        c.concatenate(CGAffineTransform(base.matrix))
+        SRPetArtSeal.draw(item.mark, on: item.code, width: base.width, c)
+    }
+
+    /// 不在地上的一张：飞进托盘的那块、盖章时举到眼前的纸。正中对着画布的原点，unit 是网页一个单位多少点。
+    func loose(_ code: String, unit: Double, mark: Int = 0, _ context: GraphicsContext) {
+        guard let small = SRPetArtTable.small(code), let file = SRPetArtSource.names[code]?.base else { return }
+        let h = small.height * unit, w = h * small.ratio
+        guard let picture = store.picture(file, detail: SRPetArtDetail.need(pixels: w * displayScale, native: SRPetArtDetail.nativeWidth(code))) else { return }
+        context.draw(picture.image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
+        if mark > 0 { SRPetArtSeal.draw(mark, on: code, width: w, context) }
     }
 
     /// 影子一起先画，谁也不压着谁的影子。图还没到的没有影子。
@@ -55,17 +68,19 @@ import UIKit
         let h = sheet.width / picture.ratio
         c.draw(picture.image, in: CGRect(x: -sheet.width * sheet.pivotX, y: -h * sheet.pivotY, width: sheet.width, height: h))
     }
+}
 
-    /// 做成了盖的章：两道红圈，中间是第几站。位置、大小照网页 props.js 的 paper()。
-    private func stamp(_ item: SRPetArtItem, on sheet: SRPetArtSheet, _ context: GraphicsContext) {
-        guard item.code.hasPrefix("c:"), let paper = SRPetArtTable.small(item.code) else { return }
+/// 做成了盖的章：两道红圈，中间是第几站。位置、大小照网页 props.js 的 paper()。画布的原点是纸的正中。
+private enum SRPetArtSeal {
+    static func draw(_ mark: Int, on code: String, width: Double, _ context: GraphicsContext) {
+        guard code.hasPrefix("c:"), let paper = SRPetArtTable.small(code) else { return }
         let isTall = paper.ratio < 1, w = isTall ? 200.0 : 300.0, h = isTall ? 270.0 : 200.0, red = SRGroundRGB(hex: "#a5281b").color
         var c = context
-        c.opacity *= sheet.alpha * 0.86
-        c.concatenate(CGAffineTransform(sheet.matrix)); c.scaleBy(x: sheet.width / w, y: sheet.width / w)
+        c.opacity *= 0.86
+        c.scaleBy(x: width / w, y: width / w)
         c.translateBy(x: w * 0.2, y: h * (isTall ? 0.3 : -0.18)); c.rotate(by: .radians(-0.22))
         for (r, line) in [(40, 4), (32, 2)] as [(Double, Double)] { c.stroke(Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)), with: .color(red), lineWidth: line) }
-        c.draw(c.resolve(Text(verbatim: "\(item.mark)").font(.system(size: 30, weight: .bold)).foregroundColor(red)), at: .zero)
+        c.draw(c.resolve(Text(verbatim: "\(mark)").font(.system(size: 30, weight: .bold)).foregroundColor(red)), at: .zero)
     }
 }
 
@@ -93,16 +108,23 @@ struct SRPetArtLayer: View {
 /// 托盘按钮、故事页角落里那张小图。代号没有图、还没到，就空着。
 struct SRPetArtIcon: View {
     let code: String
+    /// 盖的第几个章，0 是没盖。
+    var mark = 0
     @State private var image: CGImage?
     var body: some View {
-        ZStack { if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() } }
-            .task(id: code) {
-                image = nil
-                guard let url = SRPetArtSource.buttonFile(code).flatMap({ SRPetArtSource.url($0, .pic) }) else { return }
-                let next = await SRPetArtLoader.image(url, detail: .full)
-                if !Task.isCancelled { image = next }
+        ZStack {
+            if let image {
+                Image(decorative: image, scale: 1).resizable().scaledToFit()
+                    .overlay { if mark > 0 { Canvas { c, size in c.translateBy(x: size.width / 2, y: size.height / 2); SRPetArtSeal.draw(mark, on: code, width: size.width, c) } } }
             }
-            .accessibilityHidden(true)
+        }
+        .task(id: code) {
+            image = nil
+            guard let url = SRPetArtSource.buttonFile(code).flatMap({ SRPetArtSource.url($0, .pic) }) else { return }
+            let next = await SRPetArtLoader.image(url, detail: .full)
+            if !Task.isCancelled { image = next }
+        }
+        .accessibilityHidden(true)
     }
 }
 #endif
