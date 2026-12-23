@@ -60,11 +60,11 @@ final class QZQuestionModel {
 
     static func clock() -> Double { Date().timeIntervalSince1970 }
 
-    init(question: QZQuestion, scope: String, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?, outbox: any QZOutbox, host: QZQuestionHost) {
+    init(question: QZQuestion, scope: String, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?, judge: QZJudge?, outbox: any QZOutbox, host: QZQuestionHost) {
         self.scope = scope; self.outbox = outbox; self.host = host
         let saved = outbox.load(scope: scope, questionID: question.id)
-        shell = QZShell(question: question, scope: scope, missedBefore: missedBefore, passed: passed, answer: answer, saved: saved)
-        if let saved, QZShell.standing(saved, question: question, scope: scope, passed: passed != nil) == .delivered {
+        shell = QZShell(question: question, scope: scope, missedBefore: missedBefore, passed: passed, answer: answer, judge: judge, saved: saved)
+        if let saved, QZShell.standing(saved, question: question, scope: scope, passed: shell.phase.isOver, seq: shell.session.seq) == .delivered {
             outbox.remove(scope: scope, questionID: question.id, requestID: saved.requestID)
         }
     }
@@ -73,6 +73,7 @@ final class QZQuestionModel {
     func begin(plays: Bool) {
         guard !begun else { return }
         begun = true
+        run(shell.opened())
         guard shell.stage == .entering else { return }
         guard plays else { shell.entered(); return }
         let times = QZEnter.times(shell.question.body.kind)
@@ -84,7 +85,7 @@ final class QZQuestionModel {
     func handle(_ event: QZEvent) {
         now = Self.clock()
         run(shell.handle(event, now: now, id: UUID().uuidString))
-        if case .submit = event { petLeaves() }
+        if case .submit = event, shell.phase == .sending { petLeaves() }
     }
     func resend() { run(shell.resend()) }
     func proceed() { petLeaves(); run(shell.proceed()) }

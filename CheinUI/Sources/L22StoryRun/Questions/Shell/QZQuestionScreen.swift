@@ -9,7 +9,7 @@ import SwiftUI
 /// 换一道题用 `.id(question.id)`。`pet`、`feel` 两个插槽由 app-dice 组的 `SRPetVisitView`、`SRFeelOverlay` 填。
 public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
     private let question: QZQuestion, scope: String, look: Look, palette: Palette, pet: Pet
-    private let shown: Bool, hearts: Int?, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?
+    private let shown: Bool, hearts: Int?, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?, judge: QZJudge?
     private let glyphs: [QZGlyph], sentenceEnd: CGPoint?, topInset: Double?, reducedMotion: Bool?
     private let outbox: any QZOutbox, host: QZQuestionHost
     private let font: (Double, Font.Weight) -> Font
@@ -19,17 +19,18 @@ public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
     /// - scope: 账号加这一局，存没送到的答案用，换号换局读不到别人的。
     /// - hearts: 现在还剩几颗心（服务器给的），没有生命这回事就给 nil。
     /// - passed、answer: 打开之前服务器就说做完了，直接看回应。
+    /// - judge: 连线、分类、排序、选字，服务器已经判到哪了（`run.judge`）。
     /// - glyphs: 正在读的那几行字（`QZGlyph.collect`）；没有就给空，从 `sentenceEnd` 展开。
     /// - topInset: 状态栏或灵动岛的高度；故事页有导航栏、安全区偏大时才要给。
     /// - reducedMotion: 不给就跟系统的「减弱动态效果」。
     /// - petVisit: 第二个参数是现在该不该说话。
     public init(question: QZQuestion, scope: String, look: Look, palette: Palette, pet: Pet, shown: Bool = true, hearts: Int? = nil,
-                missedBefore: Bool = false, passed: QZVerdict? = nil, answer: QZPayload? = nil,
+                missedBefore: Bool = false, passed: QZVerdict? = nil, answer: QZPayload? = nil, judge: QZJudge? = nil,
                 glyphs: [QZGlyph] = [], sentenceEnd: CGPoint? = nil, topInset: Double? = nil, reducedMotion: Bool? = nil,
                 outbox: any QZOutbox, host: QZQuestionHost, font: ((Double, Font.Weight) -> Font)? = nil,
                 @ViewBuilder petVisit: @escaping (QZPetVisit, Bool) -> PetSlot, @ViewBuilder feel: @escaping (QZShellFeel) -> FeelSlot) {
         self.question = question; self.scope = scope; self.look = look; self.palette = palette; self.pet = pet
-        self.shown = shown; self.hearts = hearts; self.missedBefore = missedBefore; self.passed = passed; self.answer = answer
+        self.shown = shown; self.hearts = hearts; self.missedBefore = missedBefore; self.passed = passed; self.answer = answer; self.judge = judge
         self.glyphs = glyphs; self.sentenceEnd = sentenceEnd; self.topInset = topInset; self.reducedMotion = reducedMotion; self.outbox = outbox; self.host = host
         self.font = font ?? { size, weight in .system(size: size, weight: weight, design: look == .paper ? .serif : .default) }
         petSlot = petVisit; feelSlot = feel
@@ -56,7 +57,7 @@ public struct QZQuestionScreen<PetSlot: View, FeelSlot: View>: View {
         .animation(.easeOut(duration: QZShellTime.leave), value: shown)
         .onAppear {
             guard model == nil else { return }
-            model = QZQuestionModel(question: question, scope: scope, missedBefore: missedBefore, passed: passed, answer: answer, outbox: outbox, host: host)
+            model = QZQuestionModel(question: question, scope: scope, missedBefore: missedBefore, passed: passed, answer: answer, judge: judge, outbox: outbox, host: host)
         }
     }
 }
@@ -82,8 +83,10 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var shell: QZShell { model.shell }
     private var reduced: Bool { reducedMotion ?? systemReduced }
     private var context: QZContext {
-        QZContext(look: look, palette: palette, pet: pet, reduced: reduced, width: layout.width,
-                  top: layout.questionTop + titleHeight, bottom: layout.bodyBottom)
+        var c = QZContext(look: look, palette: palette, pet: pet, reduced: reduced, width: layout.width,
+                          top: layout.questionTop + titleHeight, bottom: layout.bodyBottom)
+        c.refusals = shell.refusals
+        return c
     }
     private var ink: Color { Color(context.skin.ink) }
     private var isReading: Bool { shell.stage == .reading || shell.stage == .landing || shell.stage == .closed }
@@ -342,18 +345,19 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var proceedButton: some View {
         let aside = model.petIsIn && (model.visit?.asideButton ?? false)
         let wide = layout.width - QZShellLayout.side - (aside ? QZShellLayout.buttonInsetForPet : QZShellLayout.side)
-        return Button { model.proceed() } label: {
-            Text("继续").font(font(16, .semibold)).foregroundStyle(Color(context.skin.ground))
+        let unsent = shell.finalState == .unsent
+        return Button { if unsent { model.resend() } else { model.proceed() } } label: {
+            Text(unsent ? "再交一次" : "继续").font(font(16, .semibold)).foregroundStyle(Color(context.skin.ground))
                 .frame(width: wide, height: QZShellLayout.buttonHeight)
                 .background(Color(context.skin.deep), in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .opacity(replyShown && !ending ? 1 : 0)
+        .opacity(replyShown && !ending ? (shell.finalState == .sending ? 0.35 : 1) : 0)
         .animation(reduced ? nil : ending ? .easeOut(duration: QZShellTime.endFade)
             : .easeOut(duration: QZShellTime.buttonFade).delay(QZShellTime.buttonDelay), value: replyShown && !ending)
         .animation(reduced ? nil : .timingCurve(0.3, 0.8, 0.3, 1, duration: 0.45), value: aside)
-        .disabled(shell.stage != .reading)
+        .disabled(!(shell.canContinue || unsent))
         .offset(x: QZShellLayout.side, y: layout.buttonTop)
     }
 

@@ -54,6 +54,7 @@ final class QuestionShellCoreTests: XCTestCase {
             let shown = s.handle(.settled, now: 7, id: "")
             XCTAssertEqual(s.stage, .reading, tag); XCTAssertTrue(shown.contains(.petRight(first: false)), tag); XCTAssertFalse(shown.contains(.star), tag)
             XCTAssertTrue(s.handle(.settled, now: 7, id: "").isEmpty, tag)
+            if kind.isStepwise { finish(&s) }
             XCTAssertEqual(s.proceed(), [.feel(.tap), .land], tag); XCTAssertTrue(s.proceed().isEmpty, tag + " 连点两下「继续」")
             let done = try XCTUnwrap(finish(s.landed()), tag)
             XCTAssertEqual(done.answer, answer, tag); XCTAssertEqual(done.firstTry, kind == .story, tag); XCTAssertEqual(done.verdict, end, tag)
@@ -86,7 +87,7 @@ final class QuestionShellCoreTests: XCTestCase {
     }
 
     func testKilledAndReopenedKeepsTheAnswer() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("qz-" + UUID().uuidString)
+        let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TMPDIR"] ?? NSTemporaryDirectory()).appendingPathComponent("qz-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         for kind in QZKind.allCases {
             var s = live(kind)
@@ -191,5 +192,62 @@ final class QuestionShellCoreTests: XCTestCase {
         var s = live(.sorting)
         _ = s.handle(.dragging(true), now: 0, id: "")
         XCTAssertEqual(s.left(), [.lockBack(false)]); XCTAssertTrue(s.left().isEmpty); XCTAssertEqual(s.phase, .playing); XCTAssertEqual(s.stage, .live)
+    }
+
+    // MARK: 逐项判（合同第 9 节）
+
+    private func finish(_ s: inout QZShell, reply: String = "") {
+        guard let f = s.session.final else { return XCTFail("没有要补交的整份") }
+        XCTAssertFalse(s.canContinue); _ = s.receive(.verdict(.init(.right, reply: reply)), for: f.id, now: 9)
+    }
+
+    func testAllStepsRightSendsTheWholeAnswerBeforeContinue() {
+        for kind in QZKind.allCases where kind.isStepwise {
+            var s = live(kind)
+            _ = s.handle(.submit(QZSamples.answer(s.question.body)), now: 0, id: "a")
+            let out = s.receive(.verdict(.init(.right, seq: 1)), for: "a", now: 1)
+            let whole = sent(out); XCTAssertEqual(whole?.payload, s.question.confirmed, "\(kind)"); XCTAssertNil(whole?.seq); XCTAssertEqual(s.finalState, .sending)
+            _ = s.handle(.settled, now: 2, id: ""); XCTAssertEqual(s.stage, .reading); XCTAssertTrue(s.proceed().isEmpty, "整份没交成，不能继续")
+            _ = s.receive(.offline, for: whole!.id, now: 3); XCTAssertEqual(s.finalState, .unsent); XCTAssertTrue(s.proceed().isEmpty)
+            XCTAssertEqual(sent(s.resend()), whole, "同一个编号重交")
+            _ = s.receive(.verdict(.init(.right, reply: "灯亮了")), for: whole!.id, now: 4)
+            XCTAssertEqual(s.verdict?.reply, "灯亮了"); XCTAssertTrue(s.canContinue); XCTAssertEqual(s.proceed(), [.feel(.tap), .land], "\(kind)")
+        }
+    }
+
+    func testReopeningPicksUpWhereTheServerIs() {
+        let q = QZSamples.short(.match), pair = JSONValue.array([.string("l1"), .string("r1")])
+        let half = QZJudge(stop: 1, kind: .match, seq: 1, result: "step", done: .object(["pairs": .array([pair])]))
+        var s = QZShell(question: q, scope: "局1", judge: half); s.entered()
+        XCTAssertEqual(s.question.confirmed, .pairs([QZPair(left: "l1", right: "r1")])); XCTAssertEqual(sent(s.handle(.submit(.pairs([QZPair(left: "l2", right: "r2")])), now: 0, id: "b"))?.seq, 1)
+        // 上次那份服务器已经判过，不再摆成没送到
+        let old = QZSavedRequest(.init(id: "a", questionID: q.id, payload: .pairs([QZPair(left: "l2", right: "r1")]), seq: 0), scope: "局1", stepID: nil)
+        XCTAssertFalse(QZShell(question: q, scope: "局1", judge: half, saved: old).isRestored)
+        // 没判过的摆回去，连同已经认下的
+        let new = QZSavedRequest(.init(id: "c", questionID: q.id, payload: .pairs([QZPair(left: "l2", right: "r2")]), seq: 1), scope: "局1", stepID: nil)
+        let again = QZShell(question: q, scope: "局1", judge: half, saved: new)
+        XCTAssertTrue(again.isRestored); XCTAssertEqual(again.answer, .pairs([QZPair(left: "l1", right: "r1"), QZPair(left: "l2", right: "r2")])); XCTAssertEqual(again.session.pending?.seq, 1)
+    }
+
+    func testReopeningAfterSolvedStillSendsTheWhole() {
+        let q = QZSamples.short(.order), all = ["s1", "s2", "s3", "s4"]
+        let done = QZJudge(stop: 1, kind: .order, seq: 3, result: "solved", done: .object(["order": .array(all.map(JSONValue.string))]))
+        var s = QZShell(question: q, scope: "局1", judge: done)
+        XCTAssertEqual(s.stage, .reading); XCTAssertEqual(sent(s.opened())?.payload, .order(all)); XCTAssertTrue(s.opened().isEmpty, "只交一次"); finish(&s, reply: "开门"); XCTAssertTrue(s.canContinue); XCTAssertEqual(s.verdict?.reply, "开门")
+    }
+
+    func testSortingRoundSurvivesBeingKilled() throws {
+        guard case let .sorting(bins, items) = QZSamples.short(.sorting).body else { return XCTFail() }
+        let ids = items.map(\.id), round = QZPayload.round(bin: bins[0].id, rows: ids, inside: [ids[0]])
+        let saved = QZSavedRequest(.init(id: "a", questionID: QZSamples.short(.sorting).id, payload: round, seq: 0), scope: "局1", stepID: nil)
+        let back = try JSONDecoder().decode(QZSavedRequest.self, from: JSONEncoder().encode(saved)); XCTAssertEqual(back.payload, round); XCTAssertEqual(back.seq, 0)
+        XCTAssertEqual(QZShell(question: QZSamples.short(.sorting), scope: "局1", saved: back).answer, .placement([ids[0]: bins[0].id]))
+    }
+
+    func testRefusalsTellTheBoardToLetGo() {
+        var s = live(.match); let p = QZPayload.pairs([QZPair(left: "l1", right: "r1")])
+        _ = s.handle(.submit(p), now: 0, id: "a"); _ = s.receive(.verdict(.init(.wrong, cooldown: 5, seq: 1)), for: "a", now: 1); XCTAssertEqual(s.refusals, 0)
+        XCTAssertNil(sent(s.handle(.submit(p), now: 2, id: "b"))); XCTAssertEqual(s.refusals, 1, "冷却没完")
+        _ = s.handle(.submit(p), now: 7, id: "c"); _ = s.receive(.refused(retryAt: 0), for: "c", now: 8); XCTAssertEqual(s.refusals, 2)
     }
 }

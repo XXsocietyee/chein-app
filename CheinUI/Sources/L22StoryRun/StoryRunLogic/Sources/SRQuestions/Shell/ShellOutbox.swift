@@ -2,17 +2,19 @@ import Foundation
 
 /// 交上去之前先存一份：断网、杀掉重进都还在。只存玩家交了什么，不存对错。
 public struct QZSavedRequest: Codable, Equatable, Sendable {
-    private enum Kind: String, Codable, Sendable { case pick, slots, order, pairs, placement, branch }
+    private enum Kind: String, Codable, Sendable { case pick, slots, order, pairs, placement, round, branch }
     public private(set) var version = 1
     /// 哪个账号的哪一局。换了账号、换了一局，读不到别人的。
     public let scope: String, questionID: String, requestID: String
     /// 剧情选择是在哪一段交的。服务器已经走到下一段，就说明这份收到了。
     public let stepID: String?
+    /// 逐项判的第几次。服务器已经判过这一次，就说明这份收到了。
+    public let seq: Int?
     private let kind: Kind
-    private var index: Int?, option: String?, slots: [String: String]?, ids: [String]?, pairs: [QZPair]?, placement: [String: String]?
+    private var index: Int?, option: String?, slots: [String: String]?, ids: [String]?, pairs: [QZPair]?, placement: [String: String]?, bin: String?, rows: [String]?
 
     public init(_ request: QZSession.Request, scope: String, stepID: String?) {
-        self.scope = scope; questionID = request.questionID; requestID = request.id; self.stepID = stepID
+        self.scope = scope; questionID = request.questionID; requestID = request.id; self.stepID = stepID; seq = request.seq
         switch request.payload {
         case let .pick(i, id): kind = .pick; index = i; option = id
         case let .slots(map):
@@ -23,6 +25,7 @@ public struct QZSavedRequest: Codable, Equatable, Sendable {
         case let .order(list): kind = .order; ids = list
         case let .pairs(list): kind = .pairs; pairs = list
         case let .placement(map): kind = .placement; placement = map
+        case let .round(b, r, inside): kind = .round; bin = b; rows = r; ids = inside
         case let .branch(i, id): kind = .branch; index = i; option = id
         }
     }
@@ -42,6 +45,9 @@ public struct QZSavedRequest: Codable, Equatable, Sendable {
             return .slots(map)
         case .order: return ids.map { QZPayload.order($0) }
         case .pairs: return pairs.map { QZPayload.pairs($0) }
+        case .round:
+            guard let bin, let rows, let ids else { return nil }
+            return .round(bin: bin, rows: rows, inside: ids)
         case .placement: return placement.map { QZPayload.placement($0) }
         }
     }
@@ -94,8 +100,9 @@ public final class QZFileOutbox: QZOutbox {
     @discardableResult public func save(_ value: QZSavedRequest) -> Bool {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try JSONEncoder().encode(value).write(to: url(value.scope, value.questionID), options: .atomic)
-            return true
+            let to = url(value.scope, value.questionID), draft = to.appendingPathExtension("new")
+            try JSONEncoder().encode(value).write(to: draft)
+            return rename(draft.path, to.path) == 0
         } catch { return false }
     }
     public func remove(scope: String, questionID: String, requestID: String) {

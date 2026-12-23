@@ -135,8 +135,10 @@ public struct QZVerdict: Equatable, Sendable {
 /// 一种题的画面只收这些。题自己不发请求、不震动、不管返回。
 public struct QZContext: Equatable, Sendable {
     public var look: Look, palette: Palette, pet: Pet, reduced: Bool
-    /// 题面底边到「继续」按钮上沿，题只能画在这一块里（点）。
+    /// 题面底边到「继续」按钮下沿，题只能画在这一块里（点）；做题时按钮还没出来。
     public var width: Double, top: Double, bottom: Double
+    /// 交上来没收的次数（冷却没完、服务器没收）。变了就放开正在等的那份（各题的 `release()`），不算错。
+    public var refusals = 0
     public init(look: Look, palette: Palette = .standard, pet: Pet = .peng, reduced: Bool = false,
                 width: Double = 390, top: Double = 150, bottom: Double = 800) {
         self.look = look; self.palette = palette; self.pet = pet; self.reduced = reduced
