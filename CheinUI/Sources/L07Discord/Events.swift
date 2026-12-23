@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinAssets
 import CheinDesign
+import CheinRoute
 
 struct DiscordEventsPage: View {
     let state: String
@@ -359,10 +360,8 @@ struct DiscordDecisionOverlay: View {
                 actions: [
                     CheinPopupAction(CheinCopy(zh: "编辑活动", en: "Edit event").text(lang)) {
                         choose { session.show(CheinCopy(zh: "打开编辑", en: "Open editor")) }
-                    },
-                    CheinPopupAction(CheinCopy(zh: "复制活动链接", en: "Copy event link").text(lang)) {
-                        choose { session.show(CheinCopy(zh: "已复制", en: "Copied")) }
-                    },
+                    }
+                ] + copyLinkRow + [
                     CheinPopupAction(CheinCopy(zh: "取消本次活动", en: "Cancel this event").text(lang), role: .destructive) {
                         choose {
                             session.queuedDialog = DiscordDialog(
@@ -379,6 +378,16 @@ struct DiscordDecisionOverlay: View {
                 onClose: close
             )
         }
+    }
+
+    /// The sample event has no link, so nothing would be copied: the row stays in previews only.
+    private var copyLinkRow: [CheinPopupAction] {
+        guard CheinData.samplesAllowed else { return [] }
+        return [
+            CheinPopupAction(CheinCopy(zh: "复制活动链接", en: "Copy event link").text(lang)) {
+                choose { session.show(CheinCopy(zh: "已复制", en: "Copied")) }
+            }
+        ]
     }
 
     private func choose(_ action: () -> Void) {
