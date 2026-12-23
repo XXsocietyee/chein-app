@@ -80,7 +80,7 @@ public enum ClubGovernanceSettlement: Equatable {
         .retryNotification,
         // GroupCodeServiceImpl.issue signs a new code and stores nothing. No read shows an unclear one.
         .issueGroupCode,
-        // ClubServiceImpl.saveLeaderProfileWithinIdentityMutex overwrites the profile. No read shows an unclear one.
+        // ClubServiceImpl.saveLeaderProfileWithinIdentityMutex overwrites the profile and sets the club role.
         .hostApply,
         // ClubGovernanceServiceImpl.ban: one transaction; a second ban while one is active is refused with 409.
         .ban,
@@ -280,6 +280,12 @@ public enum ClubGovernanceSettlement: Equatable {
             guard let snapshot = try? await access.read(.cases, scope: command.scope, options: [:]),
                   let rows = snapshot.value.array ?? snapshot.value["data"].array else { return .unknown }
             outcome = rows.contains { $0["caseType"].string == "APPEAL" && $0["status"].string == "PENDING" } ? .applied : .current(changed: false)
+        case .hostApply:
+            // The status read carries the account's current role: "club" once the application arrived. Any other
+            // role releases too: a repeat only overwrites the same profile.
+            guard let snapshot = try? await access.read(.hostStatus, scope: ClubGovernanceScope(), options: [:]),
+                  snapshot.value["accountID"].int == accountID, let role = snapshot.value["accountRole"].string, !role.isEmpty else { return .unknown }
+            outcome = role == "club" ? .applied : .current(changed: false)
         default:
             return .unknown
         }

@@ -146,9 +146,24 @@ import XCTest
     func testHostApplyRefusalCorrectedAndSent() async throws {
         try await assertRefusalCorrectedAndSent(.hostApply, .rejected(code: 403, message: "资质图片不属于当前账号，请重新上传"))
     }
-    /// The status read only says whether the identity is registered, not whether this profile arrived: it stays locked.
-    func testHostApplyUnclearStaysLocked() async throws {
+    /// The status read carries the account's role: "club" once the application arrived.
+    func testHostApplyUnclearIsReleasedByTheStatusRead() async throws {
         let (access, restarted, command) = try await assertUnclearStaysLocked(.hostApply)
+        let identity = try XCTUnwrap(access.identity)
+        access.inner.readFailure = .unknown(message: nil)
+        let unread = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(unread, .unknown)
+        XCTAssertTrue(restarted.isLocked(command, identity: identity))
+        access.inner.readFailure = nil
+        access.inner.overrideValue[.hostStatus] = json(#"{"registered":true,"accountRole":"club","accountID":701}"#)
+        let settlement = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .applied)
+        XCTAssertFalse(restarted.isLocked(command, identity: identity))
+        XCTAssertEqual(access.sent.count, 1)
+    }
+    func testHostApplyStatusOfAnotherAccountKeepsTheLock() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.hostApply)
+        access.inner.overrideValue[.hostStatus] = json(#"{"registered":true,"accountRole":"club","accountID":702}"#)
         let settlement = await restarted.settleUnconfirmed(command)
         XCTAssertEqual(settlement, .unknown)
         XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
