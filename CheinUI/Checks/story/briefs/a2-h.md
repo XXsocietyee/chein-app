@@ -12,7 +12,7 @@ App 现有代码（chein-app，只读）：`CheinUI/Sources/L19Games/L19Sheets.s
 - 先读 `CheinUI/Sources/L22StoryRun/README.md`。
 - 纯逻辑放 `CheinUI/Sources/L22StoryRun/StoryRunLogic/Sources/SRStory/Tools/`，给界面用的写 `public`；测试放 `CheinUI/Sources/L22StoryRun/StoryRunLogic/Tests/SRStoryTests/Tools*.swift`；界面放 `CheinUI/Sources/L22StoryRun/Story/Tools/`，`import SRCore`、`import SRStory`。这三处你都可以写，后文说的 `Logic/` 子目录和 `Checks/story/Tests/` 不用。
 - 一局状态用 `SRCore.RunState`，不用 `StoryRunSnapshot`；主题、宠物用 `SRCore` 的 `Look`、`Pet`；界面收 `PartContext`。预览和测试的数据用 `Samples.run("…")`（`SRSamples`）。
-- 跑测试：在 `CheinUI/Sources/L22StoryRun/StoryRunLogic/` 里 `swift test --filter SRStoryTests`。`check.sh` 不用。
+- 测试写好就行，云端不装也不跑 Swift（见后文「云端不装 Swift」）。`check.sh` 不用。
 - `StoryContracts.swift`、`Module.swift`、`Package.swift`、`SRCore`、`SRSkins` 不要改。
 
 二、只能写
@@ -37,7 +37,7 @@ App 现有代码（chein-app，只读）：`CheinUI/Sources/L19Games/L19Sheets.s
   别的代理的视图还没到时，用本文件里的私有占位，不要替别人写。
 
 四、怎么测
-- `CheinUI/Checks/story/check.sh` 跑纯 Swift 测试。先看 `swift --version`；没有就装 Swift 6 的 Linux 工具链（download.swift.org 或 docker 镜像里的都行，装在仓库外）。实在装不上就写明「未跑」，不要写通过。
+- 云端不装 Swift：网络设置不放行，业主还没点头。不从 swift.org、docker 镜像、镜像站、apt、GitHub 或任何别的途径装，也不改环境设置；README 里「从 swift.org 装」那句先不算。照写 Swift 和 XCTest，规则另用 node 按同一份考题（`contract/dice-run/dice-run-cases.json` 和你自己的用例）验一遍，PR 里写「Swift 未跑，node 验过哪几条」。Swift 由组长在本机编译、跑测试，结果回给你改。
 - 界面在 Linux 上编译不了：交之前逐行核对用到的类型、函数、修饰符在现有代码或苹果文档里真的存在，PR 里写「界面未编译」。写好 #Preview。
 - 不要启动任何 GitHub Actions，不要手动 dispatch，不要给 PR 加标签，不要开 Mac 编译。
 

@@ -26,7 +26,7 @@
   别的代理的视图还没到时，用本文件里的私有占位，不要替别人写。
 
 四、怎么测
-- `CheinUI/Checks/story/check.sh` 跑纯 Swift 测试。先看 `swift --version`；没有就装 Swift 6 的 Linux 工具链（download.swift.org 或 docker 镜像里的都行，装在仓库外）。实在装不上就写明「未跑」，不要写通过。
+- 云端不装 Swift：网络设置不放行，业主还没点头。不从 swift.org、docker 镜像、镜像站、apt、GitHub 或任何别的途径装，也不改环境设置；README 里「从 swift.org 装」那句先不算。照写 Swift 和 XCTest，规则另用 node 按同一份考题（`contract/dice-run/dice-run-cases.json` 和你自己的用例）验一遍，PR 里写「Swift 未跑，node 验过哪几条」。Swift 由组长在本机编译、跑测试，结果回给你改。
 - 界面在 Linux 上编译不了：交之前逐行核对用到的类型、函数、修饰符在现有代码或苹果文档里真的存在，PR 里写「界面未编译」。写好 #Preview。
 - 不要启动任何 GitHub Actions，不要手动 dispatch，不要给 PR 加标签，不要开 Mac 编译。
 
@@ -38,7 +38,7 @@
 
 六、你的任务
 A2-V 验收代理。你只写检查，不写也不改产品代码（Sources/ 一个字不动）。
-1. `CheinUI/Checks/story/accept.sh`：一条命令跑完，约一分钟出结果，逐条打印「编号 · 条目 · 过 / 没过 / 未验 · 原因」，有没过的就返回非零。先跑 check.sh，再跑下面的静态检查。目录还没有代码时显示「未验」，不能算过。
+1. `CheinUI/Checks/story/accept.sh`：一条命令跑完，约一分钟出结果，逐条打印「编号 · 条目 · 过 / 没过 / 未验 · 原因」，有没过的就返回非零。有 swift 才跑 check.sh，没有就显示「未验」，不去装；再跑下面的静态检查。目录还没有代码时显示「未验」，不能算过。
 2. 静态检查（python3 或 bash，只扫 `L22StoryRun/Story`、`L22StoryRun/Card`）：Logic 目录只 import Foundation；没有胶囊留空的写法（capsule 宽度、右侧 88/96/108 的固定留白等）；没有硬编码颜色；没有「示例文字」；没有网址、手机号、密钥形状的字符串；没有自己算点数（random、1...20 之类）；没有直接发请求（URLSession）；每个用到 withAnimation / .animation / TimelineView 的文件都处理了 accessibilityReduceMotion；没有写死字号而不跟随系统的正文；可点的都有最小 44；用到的 CheinDesign 名字在 CheinDesign 源码里确实存在；public 视图签名和约定一致；没有改动本组目录之外的文件（和 `origin/ui/batch-1222-b27` 比，允许名单写清楚）。
 3. 行为检查：约定的纯逻辑还没写出来，所以先写「验收条目表」`CheinUI/Checks/story/ACCEPT.md`，把方案第 1 节七行、滚动位置恢复、最大字号、旁白顺序、减弱动态、分享图、赢和输、最长文字、断网和重复点、旧主题不受影响，逐条写清输入、期望、谁来验（脚本、预览截图、Mac 编译、真机）。每条静态检查自带一个故意写错的小样例，证明它真的会报错。
 4. 原型对照图：无头浏览器给原型四主题截图（开场后的故事页、支线一行、做完的站、圆满结局、遗憾结局、纪念卡正反面），宽 390，放 `CheinUI/Checks/story/ref/`，总共不超过 3 MB，并写一份截图清单，说明 App 出图时每张要对哪一张。截到转场途中的要重截。
