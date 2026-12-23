@@ -440,3 +440,17 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(wire.gaps.isEmpty)
     #expect(wire.blocks.filter { $0.kind == .node }.map { $0.stopID } == ["s1000", "s1001"])
 }
+
+@Test func aRouteIsLoadedOncePerAccountAndTopic() {
+    // Nothing finished yet (or a cancelled read): read.
+    #expect(!L18TopicSend.routeLoaded(nil, account: "a1", topicID: 501))
+    let key = L18TopicSend.routeKey(account: "a1", topicID: 501)
+    // Back from a pushed page: not read again.
+    #expect(L18TopicSend.routeLoaded(key, account: "a1", topicID: 501))
+    // Another account or another topic: read.
+    #expect(!L18TopicSend.routeLoaded(key, account: "a2", topicID: 501))
+    #expect(!L18TopicSend.routeLoaded(key, account: "a1", topicID: 502))
+    // A new route has its own key; signed out has none.
+    #expect(L18TopicSend.routeKey(account: "a1", topicID: nil) == "a1:0")
+    #expect(L18TopicSend.routeKey(account: nil, topicID: 501) == nil)
+}

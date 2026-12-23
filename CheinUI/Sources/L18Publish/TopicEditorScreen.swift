@@ -121,6 +121,8 @@ struct TopicEditorScreen: View {
     @State private var liveReadOnly = false
     @State private var liveCloudDraft = false
     @State private var liveOffer: L18TopicSavedDraft?
+    /// The account and topic whose route this page has loaded (set only after a finished read).
+    @State private var liveRouteKey: String?
     /// Refused by the review: the server's reason (`.some(nil)` when it gave none).
     @State private var liveRefusal: String?? = nil
     /// An approved route not on sale yet: only its listing fields change.
@@ -361,7 +363,10 @@ struct TopicEditorScreen: View {
             undo = nil
             undoFloating = false
         }
-        .cheinResumesAfterSignIn($signInResume) { live = $0 }
+        .cheinResumesAfterSignIn($signInResume) { next in
+            live = next
+            Task { @MainActor in await loadLive() }
+        }
         .task { await loadLive() }
         .task(id: L18TopicTemplates.chosenIDs(form.chapters)) { await checkTemplates() }
         .task(id: passRoute) { applyPassDefaults() }
@@ -2197,6 +2202,8 @@ struct TopicEditorScreen: View {
     private func loadLive() async {
         guard mode == .publish || editTopicID != nil, state == "normal", let data = CheinData.resolve(L18PublishData.self) else { return }
         guard data.l18SignedIn else {
+            // Back to this state after signing in; the route is read then.
+            if live != "signed-out" { signInResume = live }
             live = "signed-out"
             return
         }
@@ -2206,6 +2213,13 @@ struct TopicEditorScreen: View {
         liveCats = rows
         let keys: [String] = rows.map { String($0.id) }
         form.cats = form.cats.filter { keys.contains($0) }
+        // Back from a pushed page: the route stays as edited; only clubs, registration and templates are read again.
+        if L18TopicSend.routeLoaded(liveRouteKey, account: data.l18AccountKey, topicID: editTopicID) {
+            if let sender = liveSend { liveIdentity = await sender.readIdentity() }
+            await liveLoadClubs(data)
+            await checkTemplates()
+            return
+        }
         await liveLoadRoute(data)
     }
 
@@ -6264,6 +6278,7 @@ extension TopicEditorScreen {
     /// On opening: an existing route's edit detail, or the saved draft offered for a new route; then the registration status.
     private func liveLoadRoute(_ data: any L18PublishData) async {
         guard let sender = liveSend else { return }
+        let routeKey: String? = L18TopicSend.routeKey(account: data.l18AccountKey, topicID: editTopicID)
         if let id = editTopicID {
             switch await data.l18TopicEditSeed(topicID: id) {
             case .loaded(let seed):
@@ -6283,11 +6298,14 @@ extension TopicEditorScreen {
                 liveCloudDraft = seed.isCloudDraft
                 livePlace = sender.place
                 live = "normal"
+                if !Task.isCancelled { liveRouteKey = routeKey }
             case .failed, .empty, .loading:
                 live = "error"
                 return
             }
         } else if let saved = await data.l18SavedTopicDraft() {
+            guard !Task.isCancelled else { return }
+            liveRouteKey = routeKey
             liveOffer = saved
             ask = L18Ask(
                 title: c("继续编辑草稿？", "Continue your draft?"),
@@ -6297,6 +6315,8 @@ extension TopicEditorScreen {
                 danger: false,
                 action: .restoreDraft
             )
+        } else if !Task.isCancelled {
+            liveRouteKey = routeKey
         }
         liveIdentity = await sender.readIdentity()
         await liveLoadClubs(data)

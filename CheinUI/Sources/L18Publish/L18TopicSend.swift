@@ -335,6 +335,19 @@ enum L18TopicSend {
     /// - A route opened by id keeps its stored club, always (only the author's pick changes it); an opened pass route
     ///   without a club gets the single owned club filled in.
     /// - A new route keeps a pick that is still owned, else gets the single owned club, else none.
+    /// The key of a loaded route: the account and the topic id (0 for a new route). Nil without an account.
+    static func routeKey(account: String?, topicID: Int?) -> String? {
+        guard let account, !account.isEmpty else { return nil }
+        return "\(account):\(topicID ?? 0)"
+    }
+
+    /// True when this page has already loaded the route for this account and topic (back from a pushed page): it is
+    /// not read again and no saved draft is offered again. A read that did not finish left no key.
+    static func routeLoaded(_ loadedKey: String?, account: String?, topicID: Int?) -> Bool {
+        guard let loadedKey, let key = routeKey(account: account, topicID: topicID) else { return false }
+        return loadedKey == key
+    }
+
     static func club(current: String, owned: [L18PublishOption]?, opened: Bool, pass: Bool) -> String {
         guard let owned else { return current }
         if opened {
