@@ -387,11 +387,13 @@
 .u1-tile img{width:100%;height:auto;aspect-ratio:1;border-radius:14px;display:block;margin-bottom:6px;background:#fff;object-fit:cover}
 .u1-tile:active{transform:scale(.96)}
 /* review 12-23 (map states): the main button was orange / green; grey read as switched off, so it is a black disc with a
-   white symbol and a black label. The labels under the fog numbers are white at 70 %. Warnings were orange: white,
+   white symbol and a black label. The labels under the fog numbers (and the same number rows in the topic, runner and share sheets) are white at 70 %. Warnings were orange: white,
    semibold, with a warning symbol. */
 .screen[data-page="roam"] .xcx-pact.main i,.screen[data-page="roam"] .xcx-pact.main.go i{background:#000!important;color:#fff!important}
 .screen[data-page="roam"] .xcx-pact.main b,.screen[data-page="roam"] .xcx-pact.main.go b{color:#000!important;font-weight:700}
-.screen[data-page="roam"] .xcx-pcard.fog .xcx-stats3 span{color:rgba(255,255,255,.7)!important}
+/* the two side labels (更多, 拍照 / 打卡) on the light map: dark neutral grey, about 10:1 */
+.screen[data-page="roam"] .xcx-pbar .xcx-pact:not(.main) b{color:#3A3A3C!important}
+.screen[data-page="roam"] .xcx-stats3 span{color:rgba(255,255,255,.7)!important}
 .screen[data-page="roam"] .xcx-risk{display:flex;align-items:flex-start;gap:6px;color:#fff!important;font-weight:600}
 .screen[data-page="roam"] .xcx-risk svg{flex:none;margin-top:2px}
 `;
