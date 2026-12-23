@@ -1,0 +1,192 @@
+{
+ "kind": "sorting",
+ "look": "survival",
+ "palette": "default",
+ "moment": "open",
+ "note": "纸铺开停稳，线自己探路在 2.4 秒",
+ "question": {
+  "id": "99000015",
+  "stop": 5,
+  "name": "阁楼的箱子",
+  "title": "哪些还找得到主人？",
+  "data": {
+   "k": "sorting",
+   "q": "哪些还找得到主人？",
+   "b": [
+    "找得到",
+    "找不到"
+   ],
+   "o": [
+    [
+     "写着名字的课本",
+     0
+    ],
+    [
+     "磨花了的硬币",
+     1
+    ],
+    [
+     "绣着地址的手帕",
+     0
+    ],
+    [
+     "单只的旧手套",
+     1
+    ]
+   ],
+   "ok": "手帕上绣的是阿禾的地址：河对岸，十七号。",
+   "no": "有一件放错了边。",
+   "h": [
+    "看看上面有没有字。",
+    "硬币和手套上什么也没写。"
+   ],
+   "n": "阁楼的箱子"
+  },
+  "onScreen": [
+   "写着名字的课本",
+   "磨花了的硬币",
+   "绣着地址的手帕",
+   "单只的旧手套"
+  ]
+ },
+ "t": 2.2,
+ "step": 0.016666666666666666,
+ "touches": [],
+ "marks": [
+  {
+   "t": 0.0167,
+   "name": "stage draw"
+  }
+ ],
+ "title": {
+  "text": "哪些还找得到主人？",
+  "x": 28,
+  "y": 122,
+  "w": 334,
+  "h": 32.39,
+  "size": 20,
+  "line": 32.4,
+  "weight": "500",
+  "family": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+  "color": "rgb(228, 231, 233)",
+  "opacity": 1
+ },
+ "message": null,
+ "colors": {
+  "ink": "#e4e7e9",
+  "strong": "#ebedef",
+  "ground": "#0e1012",
+  "accent": "#ff8a3d",
+  "gold": "#EDBB5C",
+  "light": false
+ },
+ "numbers": {
+  "stage": "draw",
+  "round": 0,
+  "grid": {
+   "top": 216.5,
+   "bottom": 495.9,
+   "head": 49,
+   "gap": 32,
+   "canvasTop": 200.5,
+   "canvasHeight": 328
+  },
+  "font": {
+   "size": 18,
+   "headSize": 15,
+   "heads": [
+    [
+     "找得到"
+    ],
+    [
+     "找不到"
+    ]
+   ],
+   "family": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif"
+  },
+  "line": {
+   "raw": [195, 265.5],
+   "tip": [195, 265.5],
+   "full": false,
+   "length": 61,
+   "path": [
+    [195, 204.5],
+    [195, 253.5],
+    [195, 255.5],
+    [195, 257.5],
+    [195, 259.5],
+    [195, 261.5],
+    [195, 265.5]
+   ]
+  },
+  "torn": 0,
+  "tearY": 190.5,
+  "strain": 0,
+  "jam": -1,
+  "lock": 0,
+  "alpha": 1,
+  "wash": 0,
+  "gold": 0,
+  "left": [-5, 5],
+  "right": [5, -2],
+  "dot": [195, 265.5],
+  "dotRadius": 8.5989,
+  "seed": null,
+  "rows": [
+   {
+    "text": "写着名字的课本",
+    "lines": [
+     "写着名字的课本"
+    ],
+    "width": 125.9993,
+    "y0": 276.7,
+    "y1": 301.9,
+    "side": 0,
+    "push": 0,
+    "lineX": 195,
+    "hot": 0
+   },
+   {
+    "text": "磨花了的硬币",
+    "lines": [
+     "磨花了的硬币"
+    ],
+    "width": 107.9994,
+    "y0": 333.9,
+    "y1": 359.1,
+    "side": 0,
+    "push": 0,
+    "lineX": 195,
+    "hot": 0
+   },
+   {
+    "text": "绣着地址的手帕",
+    "lines": [
+     "绣着地址的手帕"
+    ],
+    "width": 125.9993,
+    "y0": 391.1,
+    "y1": 416.3,
+    "side": 0,
+    "push": 0,
+    "lineX": 195,
+    "hot": 0
+   },
+   {
+    "text": "单只的旧手套",
+    "lines": [
+     "单只的旧手套"
+    ],
+    "width": 107.9994,
+    "y0": 448.3,
+    "y1": 473.5,
+    "side": 0,
+    "push": 0,
+    "lineX": 195,
+    "hot": 0
+   }
+  ]
+ },
+ "reply": null,
+ "pet": null
+}

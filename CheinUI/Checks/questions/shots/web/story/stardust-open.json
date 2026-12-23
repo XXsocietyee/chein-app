@@ -1,0 +1,211 @@
+{
+ "kind": "story",
+ "look": "stardust",
+ "palette": "default",
+ "moment": "open",
+ "note": "字都长出来了，几句轮流往前探在能动以后 1.4 秒",
+ "question": {
+  "id": "99000018",
+  "stop": 8,
+  "name": "天亮以前",
+  "title": "",
+  "data": {
+   "k": "story",
+   "q": "",
+   "ok": "",
+   "no": "",
+   "h": [
+    "两句都可以写。"
+   ],
+   "a": "go",
+   "s": {
+    "go": {
+     "t": "还有十分钟",
+     "b": "搬东西的车就要到了。录音机还放在窗台上，你打算怎么办？",
+     "e": 0,
+     "o": [
+      [
+       "把门留着，等她自己来拿",
+       "e1"
+      ],
+      [
+       "抱上录音机，给她送过河去",
+       "e2"
+      ]
+     ]
+    },
+    "e1": {
+     "t": "结局 · 她自己来拿",
+     "b": "你没有锁门。阿蓬趴在门槛上，替你听着脚步声。",
+     "e": 1,
+     "o": []
+    },
+    "e2": {
+     "t": "结局 · 你送过了河",
+     "b": "桥要绕三公里。你抱着录音机，阿蓬叼着电线。",
+     "e": 1,
+     "o": []
+    }
+   },
+   "n": "天亮以前"
+  },
+  "onScreen": [
+   "把门留着，等她自己来拿",
+   "抱上录音机，给她送过河去"
+  ]
+ },
+ "t": 2.3667,
+ "step": 0.016666666666666666,
+ "touches": [],
+ "marks": [
+  {
+   "t": 0.0167,
+   "name": "stage in"
+  },
+  {
+   "t": 1.0667,
+   "name": "stage go"
+  }
+ ],
+ "title": {
+  "text": "",
+  "x": 28,
+  "y": 122,
+  "w": 334,
+  "h": 0,
+  "size": 20,
+  "line": 32.4,
+  "weight": "500",
+  "family": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+  "color": "rgb(242, 242, 240)",
+  "opacity": 1
+ },
+ "message": null,
+ "colors": {
+  "ink": "#f2f2f0",
+  "strong": "#f5f5f4",
+  "ground": "#0a0a0a",
+  "accent": "#e9e2d0",
+  "gold": "#EDBB5C",
+  "light": false
+ },
+ "numbers": {
+  "stage": "go",
+  "page": "go",
+  "size": {
+   "o": 28,
+   "b": 16,
+   "t": 20,
+   "gap": 24
+  },
+  "scroll": 0,
+  "glow": {
+   "x": 195,
+   "y": 400,
+   "spread": 0
+  },
+  "exploring": false,
+  "since": {
+   "opened": 2.3667,
+   "ready": 1.3,
+   "written": null,
+   "ending": null
+  },
+  "runs": [
+   {
+    "kind": "title",
+    "text": "还有十分钟",
+    "y": 122,
+    "h": 30,
+    "size": 20,
+    "line": 30,
+    "length": 100,
+    "written": 100,
+    "head": null,
+    "gone": 0,
+    "lines": [
+     {
+      "x": 28,
+      "y": 122,
+      "w": 100,
+      "text": "还有十分钟"
+     }
+    ]
+   },
+   {
+    "kind": "body",
+    "text": "搬东西的车就要到了。录音机还放在窗台上，你打算怎么办？",
+    "y": 158,
+    "h": 53.76,
+    "size": 16,
+    "line": 26.88,
+    "length": 432,
+    "written": 432,
+    "head": null,
+    "gone": 0,
+    "lines": [
+     {
+      "x": 28,
+      "y": 158,
+      "w": 320,
+      "text": "搬东西的车就要到了。录音机还放在窗台上，"
+     },
+     {
+      "x": 28,
+      "y": 184.88,
+      "w": 112,
+      "text": "你打算怎么办？"
+     }
+    ]
+   },
+   {
+    "kind": "option",
+    "text": "把门留着，等她自己来拿",
+    "y": 371.76,
+    "h": 39.76,
+    "size": 28,
+    "line": 39.76,
+    "length": 308,
+    "written": 30,
+    "head": 30,
+    "gone": 0,
+    "lines": [
+     {
+      "x": 28,
+      "y": 371.76,
+      "w": 308,
+      "text": "把门留着，等她自己来拿"
+     }
+    ]
+   },
+   {
+    "kind": "option",
+    "text": "抱上录音机，给她送过河去",
+    "y": 451.52,
+    "h": 79.52,
+    "size": 28,
+    "line": 39.76,
+    "length": 336,
+    "written": 30,
+    "head": 30,
+    "gone": 0,
+    "lines": [
+     {
+      "x": 28,
+      "y": 451.52,
+      "w": 168,
+      "text": "抱上录音机，"
+     },
+     {
+      "x": 28,
+      "y": 491.28,
+      "w": 168,
+      "text": "给她送过河去"
+     }
+    ]
+   }
+  ]
+ },
+ "reply": null,
+ "pet": null
+}

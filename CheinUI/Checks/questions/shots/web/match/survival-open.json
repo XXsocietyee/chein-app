@@ -1,0 +1,231 @@
+{
+ "kind": "match",
+ "look": "survival",
+ "palette": "default",
+ "moment": "open",
+ "note": "散开停稳，第一次示范在 2.2 秒",
+ "question": {
+  "id": "99000014",
+  "stop": 4,
+  "name": "登记簿上的四个人",
+  "title": "他们各丢了什么？",
+  "data": {
+   "k": "match",
+   "q": "他们各丢了什么？",
+   "o": [
+    [
+     "屋里太安静了",
+     "收音机"
+    ],
+    [
+     "夜里看不成书",
+     "台灯"
+    ],
+    [
+     "信写好了，寄不出去",
+     "邮票"
+    ],
+    [
+     "那句话只录过一遍",
+     "录音带"
+    ]
+   ],
+   "x": [],
+   "ok": "最后一个就是她。簿子上记着名字：阿禾。",
+   "no": "再看看他少了什么。",
+   "h": [
+    "少了它，才会有那句话。",
+    "夜里看书要用灯。"
+   ],
+   "n": "登记簿上的四个人"
+  },
+  "onScreen": [
+   "台灯",
+   "收音机",
+   "录音带",
+   "邮票"
+  ]
+ },
+ "t": 2.1,
+ "step": 0.016666666666666666,
+ "touches": [],
+ "marks": [],
+ "title": {
+  "text": "他们各丢了什么？",
+  "x": 28,
+  "y": 122,
+  "w": 334,
+  "h": 32.39,
+  "size": 20,
+  "line": 32.4,
+  "weight": "500",
+  "family": "-apple-system, BlinkMacSystemFont, \"PingFang SC\", \"Helvetica Neue\", \"Noto Sans SC\", sans-serif",
+  "color": "rgb(228, 231, 233)",
+  "opacity": 1
+ },
+ "message": null,
+ "colors": {
+  "ink": "#e4e7e9",
+  "strong": "#ebedef",
+  "ground": "#0e1012",
+  "accent": "#ff8a3d",
+  "gold": "#EDBB5C",
+  "light": false
+ },
+ "numbers": {
+  "grid": {
+   "left": 8,
+   "width": 356,
+   "seamX": 186,
+   "loose": 17,
+   "top": 240,
+   "row": 126,
+   "rows": 4,
+   "strips": 4,
+   "canvasTop": 210
+  },
+  "font": {
+   "size": 16,
+   "line": 22.4,
+   "left": [
+    [
+     "屋里太安静了"
+    ],
+    [
+     "夜里看不成书"
+    ],
+    [
+     "信写好了，寄不出去"
+    ],
+    [
+     "那句话只录过一遍"
+    ]
+   ],
+   "right": [
+    [
+     "收音机"
+    ],
+    [
+     "台灯"
+    ],
+    [
+     "邮票"
+    ],
+    [
+     "录音带"
+    ]
+   ]
+  },
+  "sheet": {
+   "x": 0,
+   "shiftX": 0,
+   "shiftY": 0,
+   "scale": 1,
+   "alpha": 1,
+   "finale": 0,
+   "finaleFor": null
+  },
+  "strips": [
+   {
+    "id": 0,
+    "text": "收音机",
+    "slot": 1,
+    "x": 17.3893,
+    "y": 126,
+    "turn": -0.0041,
+    "lift": 0,
+    "alpha": 1,
+    "done": false,
+    "held": false,
+    "restX": 17.3939,
+    "restTurn": -0.0041
+   },
+   {
+    "id": 1,
+    "text": "台灯",
+    "slot": 0,
+    "x": 18.0596,
+    "y": 0,
+    "turn": 0.0057,
+    "lift": 0,
+    "alpha": 1,
+    "done": false,
+    "held": false,
+    "restX": 18.0607,
+    "restTurn": 0.0057
+   },
+   {
+    "id": 2,
+    "text": "邮票",
+    "slot": 3,
+    "x": 15.8219,
+    "y": 378,
+    "turn": -0.0056,
+    "lift": 0,
+    "alpha": 1,
+    "done": false,
+    "held": false,
+    "restX": 15.8666,
+    "restTurn": -0.0056
+   },
+   {
+    "id": 3,
+    "text": "录音带",
+    "slot": 2,
+    "x": 17.6624,
+    "y": 252,
+    "turn": 0.0046,
+    "lift": 0,
+    "alpha": 1,
+    "done": false,
+    "held": false,
+    "restX": 17.6778,
+    "restTurn": 0.0046
+   }
+  ],
+  "rows": [
+   {
+    "row": 0,
+    "text": "屋里太安静了",
+    "strip": null,
+    "near": 0,
+    "touchingFor": null,
+    "judged": false,
+    "right": null,
+    "sprungFor": null
+   },
+   {
+    "row": 1,
+    "text": "夜里看不成书",
+    "strip": null,
+    "near": 0,
+    "touchingFor": null,
+    "judged": false,
+    "right": null,
+    "sprungFor": null
+   },
+   {
+    "row": 2,
+    "text": "信写好了，寄不出去",
+    "strip": null,
+    "near": 0,
+    "touchingFor": null,
+    "judged": false,
+    "right": null,
+    "sprungFor": null
+   },
+   {
+    "row": 3,
+    "text": "那句话只录过一遍",
+    "strip": null,
+    "near": 0,
+    "touchingFor": null,
+    "judged": false,
+    "right": null,
+    "sprungFor": null
+   }
+  ]
+ },
+ "reply": null,
+ "pet": null
+}
