@@ -187,10 +187,13 @@ public struct StoryRunView: View {
     }
 
     /// 做完的题留在故事里的是一行「记号、答案、已完成」。主机没给答案的，用交过的那份补上。
+    /// 刚做完、按了「继续」的那一站当场就是做完的样子，不等主机重读。
     private func echoed(_ chapter: StoryChapter) -> StoryChapter {
         var out = chapter
         for i in out.blocks.indices {
-            guard case .stop(var stop) = out.blocks[i].kind, stop.state == .done(.none), let one = keep(stop.id), one.question.body.kind != .story else { continue }
+            guard case .stop(var stop) = out.blocks[i].kind else { continue }
+            if kept[stop.id] != nil { if case .done = stop.state {} else { stop.state = .done(.none); out.blocks[i].kind = .stop(stop) } }
+            guard stop.state == .done(.none), let one = keep(stop.id), one.question.body.kind != .story else { continue }
             stop.state = .done(StoryHostEcho.answer(one.question, one.answer, word: run?.words.first { $0.stop == stop.id }?.text))
             out.blocks[i].kind = .stop(stop)
         }
