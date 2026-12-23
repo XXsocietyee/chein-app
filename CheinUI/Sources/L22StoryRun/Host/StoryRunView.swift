@@ -35,6 +35,8 @@ public struct StoryRunView: View {
     /// 掷完了，倒下去的那一页正在立起来。
     @State private var isStanding = false
     @State private var isWithPet = false
+    /// 提前备好的骰子数字，这一局里一直拿着。
+    @State private var warm: AnyObject?
     @State private var screen = CGSize(width: 402, height: 874)
     @State private var sideTries: [String: Int] = [:]
     /// 没有掷骰的局，打开着的那道题。
@@ -84,6 +86,7 @@ public struct StoryRunView: View {
         .environment(\.storySkin, StorySkin(look, palette))
         .preferredColorScheme(isPale ? .light : .dark)
         .task { await reload(); host.loaded(store.snapshot) }
+        .task(id: run == nil) { if run != nil, warm == nil { warm = await StoryHostWarm.dice(look, palette) } }
         .onChange(of: phase) { _, now in if now == .active, host.stage != .loading { Task { await reload(); host.changed(run) } } }
         .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
         .onChange(of: host.stage, initial: true) { _, _ in accompany() }
