@@ -69,7 +69,7 @@ final class OrderMaterialTests: XCTestCase {
             XCTAssertEqual(l.lines.map { $0.joined() }, items(q).map(\.text))
         } } }
     }
-    func testTraceStaysWithTheStripAndNeverRunsPastTheFront() {
+    func testTraceCoversEveryStripOnceWiped() {
         for look in Look.allCases {
             let q = QZSamples.short(.order), l = layout(q, look)
             var b = QZOrderBoard(items: items(q), layout: l, look: look, reduced: false), t = QZOrderTrace(strips: 4, row: l.row)
@@ -82,7 +82,7 @@ final class OrderMaterialTests: XCTestCase {
             }
             XCTAssertTrue(b.isWaiting, "\(look)")
             XCTAssertLessThan(t.rows[0][5], QZOrderTrace.never)
-            XCTAssertTrue(t.rows[2].allSatisfy { $0 >= QZOrderTrace.never }, "没等到回执，后面的条不能有痕迹")
+            XCTAssertTrue(t.rows[2].allSatisfy { $0 < QZOrderTrace.never }, "捋到底才交，每一条上都有痕迹")
             XCTAssertEqual(t.dabs.contains { !$0.isEmpty }, look == .survival)
             XCTAssertEqual(t.packed(0).count, t.rows[0].count + t.dabs[0].count * 3)
             t.reset()
@@ -97,8 +97,8 @@ final class OrderMaterialTests: XCTestCase {
         XCTAssertTrue(b.isEmpty)
     }
     func testVoiceNamesOnlyWhatTheServerSaid() {
-        XCTAssertEqual(QZOrderVoice.wrong([]), "没排对，再换换")
-        XCTAssertEqual(QZOrderVoice.wrong([3, 1]), "没排对，第 2、4 条和上面一条接不上")
+        XCTAssertEqual(QZOrderVoice.wrong([]), "")
+        XCTAssertEqual(QZOrderVoice.wrong([3, 1]), "第 2、4 条和上面一条接不上")
         XCTAssertFalse(QZOrderVoice.right(nil).contains("词")); XCTAssertTrue(QZOrderVoice.right("开门").contains("开门"))
     }
 

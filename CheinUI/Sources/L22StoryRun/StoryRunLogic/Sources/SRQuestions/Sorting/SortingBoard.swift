@@ -5,8 +5,8 @@ import SRCore
 /// 原来在手机上比对的那一步换成问服务器：一动手拉就交这一轮，拉到第一句绷住等回执，
 /// 这时多拉的距离记着，回来以后接着裂开。分错的那句由服务器说，说之前看不出来。
 public struct QZSortingBoard: Sendable {
-    /// draw 画线，pull 可以拉，held 被拽住，back 线退回去，parted 分开了，settled 全部做完。
-    public enum Stage: Equatable, Sendable { case draw, pull, held, back, parted, settled }
+    /// draw 画线，pull 可以拉，held 被拽住，back 线退回去，parted 分开了，settled 全部做完，over 没做对就结束，停在被拽住的样子。
+    public enum Stage: Equatable, Sendable { case draw, pull, held, back, parted, settled, over }
     public enum Cue: Equatable, Sendable { case turned, passed(Int), submit(QZPayload), stuck, parted, nextRound(Int), settled }
     public struct Row: Equatable, Sendable {
         public let id: String, lines: [String], width: Double, top: Double, bottom: Double
@@ -27,7 +27,7 @@ public struct QZSortingBoard: Sendable {
     public let bins: [QZItem]
     public private(set) var placement: [String: String]
     private var remaining: [QZItem], raw: (x: Double, y: Double), torn = 0.0, jam: Int?, lock = 0, full = false, backTo = 0.0, wait = 0.0
-    private var asked = false, verdict: QZVerdict?, owed = 0.0, idle = 0.0, demoFrom: Double?, unsent = false
+    private var asked = false, verdict: QZVerdict?, owed = 0.0, idle = 0.0, demoFrom: Double?, unsent = false, goesOn = false
     private struct Finger: Sendable { var last: (x: Double, y: Double), start: (x: Double, y: Double), far = 0.0, drawing: Bool, editing: Bool, near: Bool, left: Bool }
     private var finger: Finger?
     let context: QZContext, measure: QZSortingLayout.Measure
@@ -37,13 +37,14 @@ public struct QZSortingBoard: Sendable {
     public init(bins: [QZItem], items: [QZItem], confirmed: [String: String] = [:], rounds: Int = 0, context: QZContext, measure: @escaping QZSortingLayout.Measure) {
         self.bins = bins; self.context = context; self.measure = measure; placement = confirmed; round = rounds
         remaining = items.filter { confirmed[$0.id] == nil }
-        let l = Self.arrange(bins, remaining, rounds, context, measure)
+        let isWhole = rounds >= bins.count || (rounds == bins.count - 1 && remaining.isEmpty)
+        let l = Self.arrange(bins, remaining, isWhole ? bins.count - 2 : rounds, context, measure)
         layout = l; rows = Self.rows(l); tip = (l.middle, l.start); raw = tip; frontY = l.top - 40
-        if rounds >= bins.count - 1 { stage = .settled; intro = 1; finish = 1; gold = 1 }
+        if isWhole { stage = .settled; intro = 1; finish = 1; gold = 1 }
         trace()
     }
     private static func arrange(_ bins: [QZItem], _ items: [QZItem], _ round: Int, _ c: QZContext, _ m: QZSortingLayout.Measure) -> QZSortingLayout {
-        let k = min(round, max(0, bins.count - 2))
+        let k = min(max(0, round), bins.count - 1)
         return QZSortingLayout(heads: [bins[k].text, bins.dropFirst(k + 1).map(\.text).joined(separator: "\n")], items: items, context: c, measure: m)
     }
     private static func rows(_ l: QZSortingLayout) -> [Row] { l.rows.map { Row(id: $0.id, lines: $0.lines, width: $0.width, top: $0.top, bottom: $0.bottom, lineX: l.middle) } }
@@ -51,6 +52,8 @@ public struct QZSortingBoard: Sendable {
     public mutating func takeCues() -> [Cue] { defer { cues = [] }; return cues }
     public var isWaiting: Bool { asked && verdict == nil }
     public var isDragging: Bool { finger != nil }
+    /// 现在按下去就收：能画，或者能拉。
+    public var isOpen: Bool { finger == nil && (stage == .draw || stage == .pull) }
 
     // MARK: 手
 
@@ -78,10 +81,22 @@ public struct QZSortingBoard: Sendable {
     public mutating func up(cancelled: Bool = false) {
         guard let f = finger else { return }
         finger = nil; idle = 0
-        if !cancelled, full, f.far == 0, hypot(f.last.x - f.start.x, f.last.y - f.start.y) < 7, let i = rows.firstIndex(where: { f.last.y > $0.top - 8 && f.last.y < $0.bottom + 8 }) { flip(i) }
+        if !cancelled, full, f.far == 0, hypot(f.last.x - f.start.x, f.last.y - f.start.y) < 7, let i = row(at: f.last.y) { flip(i) }
         if stage == .draw, let last = rows.last, last.side != 0, raw.y > (last.top + last.bottom) / 2 { draw(0, 99) }
         if stage == .draw, full { stage = .pull }
         if stage == .pull, strain > 0.3, !isWaiting, jam != nil { stick() }
+    }
+
+    /// 点在这个高度，点到的是哪一句。上下各多收 8，一行字不到 44 点高的收到 44；两句都够得着时取近的。
+    public func row(at y: Double) -> Int? {
+        var best: (index: Int, far: Double, middle: Double)?
+        for (i, r) in rows.enumerated() {
+            let reach = max(8, (44 - (r.bottom - r.top)) / 2), far = max(r.top - y, y - r.bottom, 0), middle = abs(y - (r.top + r.bottom) / 2)
+            guard far <= reach else { continue }
+            if let b = best, b.far < far || (b.far == far && b.middle <= middle) { continue }
+            best = (i, far, middle)
+        }
+        return best?.index
     }
 
     /// 点一句换边；旁白也用它。点到还没走到的，上面空着的先归这一类。
@@ -132,7 +147,7 @@ public struct QZSortingBoard: Sendable {
     }
 
     private var badRow: Int? {
-        guard let v = verdict, v.outcome == .wrong, let id = v.wrongIDs?.first else { return nil }
+        guard let v = verdict, v.outcome == .wrong || v.outcome == .ended, let id = v.wrongIDs?.first else { return nil }
         return rows.firstIndex { $0.id == id }
     }
 
@@ -160,9 +175,14 @@ public struct QZSortingBoard: Sendable {
     public mutating func receive(_ v: QZVerdict) {
         guard isWaiting else { return }
         verdict = v; unsent = false; strain = 0; owed = max(owed, 0.01)
-        guard v.outcome == .wrong else { return }
+        guard v.outcome == .wrong || v.outcome == .ended else { return }
         // 服务器没说是哪句，或者说的不在画面上：整叠一起松回去，不猜。
         if badRow == nil { stick() } else { owed = max(owed, 9999) }
+    }
+    /// 没在等回执，外壳就说结束了（过时、次数用完）：停在现在的样子。
+    public mutating func end() {
+        guard stage == .draw || stage == .pull || stage == .back, !isWaiting else { return }
+        stopDemo(); stage = .over; finger = nil; owed = 0; cues.append(.settled)
     }
     public mutating func setUnsent(_ on: Bool) { unsent = on }
     /// 服务器没收：松手，线还在，不算错。
@@ -175,27 +195,31 @@ public struct QZSortingBoard: Sendable {
 
     private mutating func part() {
         for r in rows where r.side > 0 { placement[r.id] = bins[round].id }
-        if round >= bins.count - 2 { for r in rows where r.side < 0 { placement[r.id] = bins[round + 1].id } }
+        // 最后两类一次分完。服务器说还没完，就把剩下那一类单独再分一次。
+        goesOn = round == bins.count - 2 && verdict?.outcome == .step && rows.contains { $0.side < 0 }
+        if round == bins.count - 2, !goesOn { for r in rows where r.side < 0 { placement[r.id] = bins[round + 1].id } }
         stage = .parted; finger = nil; owed = 0; wait = 0; cues.append(.parted)
     }
 
     private mutating func advance() {
-        guard round < bins.count - 2 else { stage = .settled; cues.append(.settled); return }
+        guard round < bins.count - 2 || goesOn else { stage = .settled; cues.append(.settled); return }
         remaining = remaining.filter { placement[$0.id] == nil }; round += 1
         layout = Self.arrange(bins, remaining, round, context, measure); rows = Self.rows(layout)
         tip = (layout.middle, layout.start); raw = tip; front = 0; frontY = layout.top - 40; intro = 0; finish = 0; gold = 0; strain = 0; half = (0, 0)
-        torn = 0; jam = nil; lock = 0; full = false; asked = false; verdict = nil; stage = .draw; path = []; cues.append(.nextRound(round))
+        torn = 0; jam = nil; lock = 0; full = false; asked = false; verdict = nil; goesOn = false; stage = .draw; path = []; cues.append(.nextRound(round))
     }
 
     // MARK: 每一帧
 
     @discardableResult public mutating func step(_ dt: Double) -> Bool {
-        guard stage != .settled else { return false }
+        guard stage != .settled, stage != .over else { return false }
         time += dt; intro = reduced ? 1 : min(1, intro + dt * 2.4)
         let fast = reduced ? 1 : 1 - exp(-dt * 16), slow = reduced ? 1 : 1 - exp(-dt * 9)
         if stage == .held {
             wait += dt
-            if wait > (reduced ? 0.1 : 0.5) {
+            if wait > (reduced ? 0.1 : 0.5), verdict?.outcome == .ended {
+                stage = .over; cues.append(.settled)
+            } else if wait > (reduced ? 0.1 : 0.5) {
                 // 上面几句服务器说都对，不用重画；从拽住的那句改起。
                 let i = jam ?? 0; lock = i; backTo = i > 0 ? rows[i - 1].bottom + 8 : layout.start
                 torn = 0; strain = 0; jam = nil; asked = false; verdict = nil; stage = .back
