@@ -132,12 +132,36 @@ import XCTest
     func testGroupCodeRefusalCorrectedAndIssued() async throws {
         try await assertRefusalCorrectedAndSent(.issueGroupCode, .rejected(code: 403, message: "您没有该场次的团码核销权限"))
     }
-    /// Issuing stores nothing on the server, so no read shows an unclear one: it stays locked.
-    func testGroupCodeUnclearStaysLocked() async throws {
-        let (access, restarted, command) = try await assertUnclearStaysLocked(.issueGroupCode)
-        let settlement = await restarted.settleUnconfirmed(command)
-        XCTAssertEqual(settlement, .unknown)
-        XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    /// Issuing stores nothing on the server: no answer, a 500 and a 408 release too, also on a restarted app.
+    func testGroupCodeEveryAnswerReleases() async throws {
+        let failures: [ClubGovernanceFailure] = [.unknown(message: nil), .rejected(code: 408, message: nil),
+                                                 .rejected(code: 500, message: "团码二维码生成失败，请稍后重试"), .rejected(code: nil, message: nil),
+                                                 .conflict(message: nil)]
+        for failure in failures {
+            let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.issueGroupCode)
+            let coordinator = coordinator(access, url), identity = try XCTUnwrap(access.identity)
+            access.writeFailure = failure
+            do { _ = try await send(coordinator, command); XCTFail() } catch {}
+            XCTAssertFalse(coordinator.isLocked(command, identity: identity), "\(failure)")
+            XCTAssertFalse(self.coordinator(access, url).isLocked(command, identity: identity), "\(failure)")
+            access.writeFailure = nil
+            _ = try await send(coordinator, command)
+            XCTAssertEqual(access.sent.count, 2, "\(failure)")
+        }
+        XCTAssertTrue(ClubGovernanceCoordinator.releasedOnAnyAnswer == [.issueGroupCode])
+    }
+    /// A lock left by an older build: 查看结果 releases it without a read.
+    func testGroupCodeOldLockIsReleasedWithoutARead() async throws {
+        let access = ProductionAccess(), url = directory(), command = try ClubGovernanceFixtures.command(.issueGroupCode)
+        let identity = try XCTUnwrap(access.identity)
+        let journal = ClubGovernanceFileIntentStore(directory: url.appendingPathComponent("journal"))
+        try await journal.reserve("\(access.journalRealm)|701|issueGroupCode|activityId=101&clubId=81")
+        let coordinator = coordinator(access, url)
+        XCTAssertTrue(coordinator.isLocked(command, identity: identity))
+        let settlement = await coordinator.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .current(changed: false))
+        XCTAssertFalse(coordinator.isLocked(command, identity: identity))
+        XCTAssertTrue(access.sent.isEmpty)
     }
 
     // MARK: hostApply

@@ -78,7 +78,7 @@ public enum ClubGovernanceSettlement: Equatable {
         .saveCustomer,
         // ClubEventNotificationServiceImpl.retryFailed claims only deliveries still pending or failed.
         .retryNotification,
-        // GroupCodeServiceImpl.issue signs a new code and stores nothing. No read shows an unclear one.
+        // GroupCodeServiceImpl.issue signs a new code (VerifyDynCodeUtil.issue, an HMAC) and stores nothing.
         .issueGroupCode,
         // ClubServiceImpl.saveLeaderProfileWithinIdentityMutex overwrites the profile and sets the club role.
         .hostApply,
@@ -92,6 +92,9 @@ public enum ClubGovernanceSettlement: Equatable {
     /// Writes whose server can answer 409 after it already acted: `sendNotification` creates the campaign before
     /// `dispatch` and its read-back can still answer 409. Such a 409 keeps the lock, so nobody is notified twice.
     static let conflictKeepsLock: Set<ClubGovernanceMutation> = [.sendNotification]
+    /// Writes that leave nothing behind on the server, whatever the answer: every answer, and no answer, releases.
+    /// `issueGroupCode` signs a code (an HMAC with an expiry) without storing it, counting it or limiting its use.
+    static let releasedOnAnyAnswer: Set<ClubGovernanceMutation> = [.issueGroupCode]
     /// A definite answer from the server: a refusal (400–499, not 408) or a conflict (409).
     static func isDefinite(_ failure: ClubGovernanceFailure) -> Bool {
         switch failure {
@@ -246,6 +249,9 @@ public enum ClubGovernanceSettlement: Equatable {
             guard let row = rows.first(where: { $0["memberId"].int == command.scope.memberID }),
                   case .integer = row["correctionVersion"] else { return .unknown }
             outcome = .current(changed: row["correctionVersion"] != command.fields["expectedVersion"])
+        case .issueGroupCode:
+            // Nothing is stored: a lock left by an older build is released without a read.
+            outcome = .current(changed: false)
         case .saveCustomer:
             // The customer detail shows the tags and remark that were sent. Anything else: the lock stays.
             guard let snapshot = try? await access.read(.customer, scope: command.scope, options: [:]),
@@ -470,6 +476,13 @@ public enum ClubGovernanceSettlement: Equatable {
             return receipt
         } catch {
             if !access.allowsOfflineWrites {
+                // Nothing is stored, so no answer can leave anything behind.
+                if Self.releasedOnAnyAnswer.contains(pending.command.operation), release(lock, operation: pending.command.operation) {
+                    if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure, for: pending.command.operation) {
+                        if case .conflict = failure { state = .conflict } else { state = .rejected }
+                    } else { state = .unknown }
+                    throw error
+                }
                 // A definite refusal or conflict releases these three; no answer, a changed account or a cancelled
                 // task keeps the lock.
                 if let failure = error as? ClubGovernanceFailure, Self.isDefinite(failure, for: pending.command.operation), firstSend,
