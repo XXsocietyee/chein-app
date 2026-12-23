@@ -245,7 +245,9 @@ private struct L19SheetLevel: View {
     var body: some View {
         if depth < layers.count {
             let sheet = layers[depth]
-            CheinSheetHost(kind: sheet.prefersLarge ? .tall : .medium, onClose: { if depth == layers.count - 1 { model.sheet = nil } }) {
+            // 真的一局里的菜单和工具卡自己带高度、外形和底。
+            let own = model.livePlay != nil && L19StoryToolsPlan.place(of: sheet) != nil
+            CheinSheetHost(kind: own ? .cover : sheet.prefersLarge ? .tall : .medium, onClose: { if depth == layers.count - 1 { model.sheet = nil } }) {
                 Group {
                     if sheet == .stop, model.arrived, let stop = model.currentStop {
                         L19NodeKit(stop: stop).id(stop.id)
@@ -256,7 +258,7 @@ private struct L19SheetLevel: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(CheinColor.ground)
+                .background(own ? Color.clear : CheinColor.ground)
                 .environmentObject(model)
                 .overlay { L19SheetLevel(layers: layers, depth: depth + 1) }
             }

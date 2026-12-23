@@ -245,13 +245,15 @@ struct L19TopBar: View {
     var title: String?
     var trailing: String?
     var trailingAction: (() -> Void)?
+    /// 游玩菜单。只有真的一局给。
+    var menu: (() -> Void)?
     var back: () -> Void
 
     var body: some View {
         ZStack {
             if let title {
                 L19Text(text: title, style: .body, weight: .semibold, align: .center)
-                    .padding(.horizontal, CheinSpace.rowHeight)
+                    .padding(.horizontal, CheinSpace.rowHeight * (menu == nil ? 1 : 1.6))
             }
             HStack(spacing: CheinSpace.side) {
                 CheinBackButton(action: back)
@@ -265,10 +267,29 @@ struct L19TopBar: View {
                     }
                     .buttonStyle(L19Press())
                 }
+                if let menu { L19MenuButton(action: menu) }
             }
         }
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinSpace.rowHeight)
+    }
+}
+
+private struct L19MenuButton: View {
+    let action: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "ellipsis")
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L19Press())
+        .accessibilityLabel(Text(L19StoryMenuCopy.tools.text(lang)))
+        .accessibilityIdentifier("play.live.menu")
     }
 }
 
