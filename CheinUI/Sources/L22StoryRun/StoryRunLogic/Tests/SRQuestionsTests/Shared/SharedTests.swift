@@ -1,7 +1,9 @@
+import SRCore
+import SRSkins
 import XCTest
-@testable import L22StoryRun
+@testable import SRQuestions
 
-final class SharedTests: XCTestCase {
+final class QuestionSharedTests: XCTestCase {
     private func open(_ kind: QZKind) -> QZSession { var s = QZSession(question: QZSamples.short(kind)); s.entered(); return s }
 
     func testEveryKindRightWrongAgain() {
@@ -85,7 +87,7 @@ final class SharedTests: XCTestCase {
     }
 
     func testChoiceStyleFollowsTheme() {
-        XCTAssertEqual(QZLook.allCases.map { QZChoiceStyle(look: $0) }, [.dot, .bamboo, .dot, .bamboo])
+        XCTAssertEqual(Look.allCases.map(\.choiceStyle), [.dot, .bamboo, .dot, .bamboo])
         for kind in QZKind.allCases { XCTAssertEqual(QZSamples.short(kind).body.kind, kind); XCTAssertEqual(QZSamples.longest(kind).body.kind, kind) }
     }
 }

@@ -1,36 +1,12 @@
 import Foundation
+import SRCore
+import SRSkins
 
 // 七种题共用的口子。只有组长改这个文件，各代理只读。
 // 对错全部由服务器定：这里没有任何一处能算出对错，题面里也没有答案。
-// Core/ 和 Skins/ 定稿以后，名字对照只写在这里一处。
-
-public enum QZLook: String, CaseIterable, Codable, Sendable { case stardust, paper, survival, cyber }
-public enum QZPalette: String, CaseIterable, Codable, Sendable { case standard = "default", red, yellow, blue, white }
-
-/// 这一局带的宠物。名字一律用 `name`，不写死。
-public enum QZPet: String, CaseIterable, Codable, Sendable {
-    case peng, douya, gudu, mashu, mian
-    public var name: String {
-        switch self {
-        case .peng: "阿蓬"
-        case .douya: "豆芽"
-        case .gudu: "咕嘟"
-        case .mashu: "麻薯"
-        case .mian: "绵绵"
-        }
-    }
-}
+// 主题、配色、宠物、震动用 SRCore 的，颜色用 SRSkins 的，不另起名字。
 
 public enum QZKind: String, CaseIterable, Codable, Sendable { case choice, image, spell, order, match, sorting, story }
-
-/// 选择题的两种样子，由主题定，发布者不能选。
-public enum QZChoiceStyle: String, CaseIterable, Sendable {
-    /// 圆形句号（choice-dot）：星尘、末世。
-    case dot
-    /// 竹简（choice）：纸本、城市。
-    case bamboo
-    public init(look: QZLook) { self = look == .stardust || look == .survival ? .dot : .bamboo }
-}
 
 // MARK: - 题面（服务器下发，已去掉答案）
 
@@ -150,14 +126,15 @@ public struct QZVerdict: Equatable, Sendable {
 
 /// 一种题的画面只收这些。题自己不发请求、不震动、不管返回。
 public struct QZContext: Equatable, Sendable {
-    public var look: QZLook, palette: QZPalette, pet: QZPet, reduced: Bool
+    public var look: Look, palette: Palette, pet: Pet, reduced: Bool
     /// 题面底边到「继续」按钮上沿，题只能画在这一块里（点）。
     public var width: Double, top: Double, bottom: Double
-    public init(look: QZLook, palette: QZPalette = .standard, pet: QZPet = .peng, reduced: Bool = false,
+    public init(look: Look, palette: Palette = .standard, pet: Pet = .peng, reduced: Bool = false,
                 width: Double = 390, top: Double = 150, bottom: Double = 800) {
         self.look = look; self.palette = palette; self.pet = pet; self.reduced = reduced
         self.width = width; self.top = top; self.bottom = bottom
     }
+    public var skin: Skin { .of(look, palette) }
 }
 
 public enum QZEvent: Equatable, Sendable {
@@ -169,8 +146,8 @@ public enum QZEvent: Equatable, Sendable {
     case hint
     /// 答对（或剧情走完）的收尾演完了，外壳可以显示回应和「继续」。
     case settled
-    /// 震动只报名字：tap grab drop snap refuse right wrong
-    case feel(String)
+    /// 震动只报名字，怎么震由 Feel/ 那张表定。
+    case feel(FeelCue)
 }
 
 /// 宠物在这一种题里说什么、等多久再出来。台词里的 {pet} 由外壳换成名字。
@@ -179,5 +156,32 @@ public struct QZPetCue: Equatable, Sendable {
     public init(right: [String], rightAfterMiss: [String], wrong: [String], waitRight: Double = 1.3, waitWrong: Double = 1.75) {
         self.right = right; self.rightAfterMiss = rightAfterMiss; self.wrong = wrong
         self.waitRight = waitRight; self.waitWrong = waitWrong
+    }
+}
+
+// MARK: - 题目多用的三种颜色（原型 core.js 的 theme()、各题的 NEON）
+
+public extension Skin {
+    /// 比正文更深（浅底）或更亮（深底）的墨。
+    var deep: RGBA { isLight ? ink.mixed(RGBA(0x0c0a08), 0.55) : ink.mixed(RGBA(0xffffff), 0.25) }
+    var gold: RGBA { isLight ? RGBA(0xB8842B) : RGBA(0xEDBB5C) }
+    /// 城市主题的灯管色，跟配色走。
+    var neon: RGBA {
+        switch palette {
+        case .standard: RGBA(0xff4a63)
+        case .white: RGBA(0xff5a4a)
+        case .blue: RGBA(0xff4f8b)
+        case .red: RGBA(0xffb03a)
+        case .yellow: RGBA(0xff6a3d)
+        }
+    }
+    var isLight: Bool { ground.r * 0.3 + ground.g * 0.59 + ground.b * 0.11 > 0.5 }
+}
+
+public extension RGBA {
+    func mixed(_ other: RGBA, _ t: Double) -> RGBA {
+        var c = self
+        c.r += (other.r - r) * t; c.g += (other.g - g) * t; c.b += (other.b - b) * t; c.a += (other.a - a) * t
+        return c
     }
 }
