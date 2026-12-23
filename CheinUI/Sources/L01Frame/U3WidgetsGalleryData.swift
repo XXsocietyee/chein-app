@@ -194,6 +194,33 @@ enum U3WidgetGeometry {
     }
 }
 
+/// The small 漫游打卡 widget's height, from the text styles it uses (ui-3 12-23). It must fit the 138 pt inside a
+/// 170 pt widget (16 pt margins) at the default text size and at xLarge:
+///   heading (caption line) + 6 + number (rounded largeTitle line) + 6 + grid (5 rows × cell + 4 × 3)
+///   Large:  16 + 6 + 41 + 6 + 62 = 131 pt      xLarge: 19 + 6 + 43 + 6 + 62 = 136 pt
+/// The line heights are Apple's Dynamic Type table (Caption 1 12/16 → 14/19, Large Title 34/41 → 36/43).
+enum U3StreakSmallMetrics {
+    enum TextSize: CaseIterable { case large, xLarge }
+
+    static let box: CGFloat = 170 - 2 * 16
+    static let weeks = 5
+    static let cell: CGFloat = 10
+    static let gap: CGFloat = 3
+    static let spacing: CGFloat = 6
+    /// Days the VoiceOver text counts (5 weeks).
+    static let span = 35
+
+    static func captionLine(_ size: TextSize) -> CGFloat { size == .large ? 16 : 19 }
+    static func largeTitleLine(_ size: TextSize) -> CGFloat { size == .large ? 41 : 43 }
+
+    static var gridHeight: CGFloat { CGFloat(weeks) * cell + CGFloat(weeks - 1) * gap }
+    static var gridWidth: CGFloat { 7 * cell + 6 * gap }
+
+    static func height(_ size: TextSize) -> CGFloat {
+        captionLine(size) + spacing + largeTitleLine(size) + spacing + gridHeight
+    }
+}
+
 // MARK: - The widgets' own rules, as plain functions (mirrors of LiveActivityWidget code; tested)
 
 enum U3WidgetRules {
@@ -267,6 +294,20 @@ enum U3WidgetRules {
         return count
     }
 
+    /// The small streak grid (`QuestStreakSmall`, ui-3 12-23): one row per week, oldest first; one column per day,
+    /// Monday first. Today is in the last row; cells after today stay empty.
+    static func streakRows(now: Date, weeks: Int, calendar base: Calendar = .current) -> [[Date]] {
+        var calendar = base
+        calendar.firstWeekday = 2
+        let today = calendar.startOfDay(for: now)
+        let weekday = (calendar.component(.weekday, from: today) - calendar.firstWeekday + 7) % 7
+        let thisWeek = calendar.date(byAdding: .day, value: -weekday, to: today) ?? today
+        let first = calendar.date(byAdding: .day, value: -7 * (max(1, weeks) - 1), to: thisWeek) ?? thisWeek
+        return (0..<max(0, weeks)).map { week in
+            (0..<7).map { day in calendar.date(byAdding: .day, value: week * 7 + day, to: first) ?? first }
+        }
+    }
+
     /// `RoamDays.walkedCount`: walked days inside the last `span` days, today included.
     static func walked(_ days: [String], last span: Int, now: Date, calendar: Calendar = .current) -> Int {
         let set = Set(days)
@@ -295,8 +336,10 @@ enum U3WidgetCopy {
 
     static let streakHeading = CheinCopy(zh: "连续漫游", en: "Roam streak")
     static let streakDays = CheinCopy(zh: "天连续", en: "days in a row")
-    static func streakWalked(_ walked: Int, _ span: Int) -> CheinCopy {
-        CheinCopy(zh: "近 \(span) 天漫游 \(walked) 天", en: "\(walked) of the last \(span) days")
+    /// `widget.streak.a11y`: what VoiceOver reads, the walked days included.
+    static func streakA11y(_ streak: Int, _ walked: Int, _ span: Int) -> CheinCopy {
+        CheinCopy(zh: "连续漫游 \(streak) 天，近 \(span) 天漫游 \(walked) 天",
+                  en: "Roam streak \(streak) days. Walked \(walked) of the last \(span) days.")
     }
 
     static let eventHeading = CheinCopy(zh: "下一场活动", en: "Next activity")
@@ -335,7 +378,9 @@ enum U3WidgetFace {
             return U3WidgetCopy.passportTitle.text(lang)
         case .streakSmall, .streakCircle:
             let streak = U3WidgetRules.streak(values.roamDays, now: now)
-            return "\(streak) \(U3WidgetCopy.streakDays.text(lang))"
+            let span = preview == .streakSmall ? U3StreakSmallMetrics.span : 7
+            let walked = U3WidgetRules.walked(values.roamDays, last: span, now: now)
+            return U3WidgetCopy.streakA11y(streak, walked, span).text(lang)
         case .eventMedium, .eventInline:
             guard let event = U3WidgetRules.event(values.event, now: now) else {
                 return U3WidgetCopy.eventEmpty.text(lang)

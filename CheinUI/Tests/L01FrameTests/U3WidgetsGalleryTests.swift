@@ -90,14 +90,49 @@ private func face(_ preview: U3WidgetPreview, _ values: U3WidgetValues, _ lang: 
     #expect(!U3WidgetFace.hasValue(.citySmall, values: .empty, now: now))
 }
 
-@Test func roamStreakCountsDaysInARowOrZero() {
-    #expect(face(.streakSmall, filled) == "3 天连续")
-    #expect(face(.streakCircle, filled) == "3 天连续")
-    #expect(face(.streakSmall, .empty) == "0 天连续")
-    #expect(face(.streakSmall, .empty, .en) == "0 days in a row")
+@Test func roamStreakReadsTheStreakAndTheWalkedDays() {
+    #expect(face(.streakSmall, filled) == "连续漫游 3 天，近 35 天漫游 4 天")
+    #expect(face(.streakCircle, filled) == "连续漫游 3 天，近 7 天漫游 4 天")
+    #expect(face(.streakSmall, .empty) == "连续漫游 0 天，近 35 天漫游 0 天")
+    #expect(face(.streakSmall, .empty, .en) == "Roam streak 0 days. Walked 0 of the last 35 days.")
     #expect(U3WidgetRules.walked(filled.roamDays, last: 35, now: now) == 4)
     #expect(U3WidgetFace.hasValue(.streakSmall, values: filled, now: now))
     #expect(!U3WidgetFace.hasValue(.streakSmall, values: .empty, now: now))
+}
+
+@Test func smallStreakGridIsFiveWeekRowsOfSevenDays() {
+    var calendar = Calendar.current
+    calendar.firstWeekday = 2
+    let rows = U3WidgetRules.streakRows(now: now, weeks: 5)
+    #expect(rows.count == 5)
+    #expect(rows.allSatisfy { $0.count == 7 })
+    // First column is Monday in every row.
+    #expect(rows.allSatisfy { calendar.component(.weekday, from: $0[0]) == 2 })
+    // Rows go oldest week first, one week apart; each row runs day by day.
+    for index in 1..<rows.count {
+        #expect(calendar.dateComponents([.day], from: rows[index - 1][0], to: rows[index][0]).day == 7)
+    }
+    #expect(calendar.dateComponents([.day], from: rows[0][0], to: rows[0][6]).day == 6)
+    // Today is in the last row, and no cell of the earlier rows is after today.
+    let today = calendar.startOfDay(for: now)
+    #expect(rows[4].contains(today))
+    #expect(!rows[0..<4].joined().contains { $0 >= today })
+}
+
+@Test func zeroDaysStillFitsAndDrawsAnEmptyGrid() {
+    let empty = U3WidgetValues(roamDays: [])
+    #expect(U3WidgetRules.streak(empty.roamDays, now: now) == 0)
+    let cells = U3WidgetRules.streakRows(now: now, weeks: U3StreakSmallMetrics.weeks).joined()
+    let walked = Set(empty.roamDays)
+    #expect(cells.count == 35)
+    #expect(!cells.contains { walked.contains(U3WidgetRules.stamp($0, calendar: .current)) })
+    for size in U3StreakSmallMetrics.TextSize.allCases {
+        #expect(U3StreakSmallMetrics.height(size) <= U3StreakSmallMetrics.box)
+    }
+    #expect(U3StreakSmallMetrics.height(.large) == 131)
+    #expect(U3StreakSmallMetrics.height(.xLarge) == 136)
+    #expect(U3StreakSmallMetrics.gridWidth <= U3StreakSmallMetrics.box)
+    #expect(U3StreakSmallMetrics.cell >= 10)
 }
 
 @Test func streakThatEndedYesterdayStillCounts() {

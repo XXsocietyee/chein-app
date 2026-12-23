@@ -374,6 +374,8 @@ struct U3CitySmallFace: View {
 
 // MARK: 漫游打卡 · QuestStreakSmall
 
+/// Heading, the streak and 天连续, then the grid: five weeks as rows, the days as columns (ui-3 12-23: the column grid
+/// and the 近 35 天 line did not fit the box). The walked days stay in what VoiceOver reads.
 struct U3StreakSmallFace: View {
     let days: [String]
     let now: Date
@@ -381,66 +383,42 @@ struct U3StreakSmallFace: View {
 
     var body: some View {
         let streak = U3WidgetRules.streak(days, now: now)
-        let walked = U3WidgetRules.walked(days, last: 35, now: now)
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: U3StreakSmallMetrics.spacing) {
             U3WidgetHeading(title: U3WidgetCopy.streakHeading.text(lang), symbol: "figure.walk", tint: U3WidgetAccent.streak)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(verbatim: String(streak))
-                        .font(U3WidgetFont.counter)
-                        .monospacedDigit()
-                        .foregroundStyle(streak > 0 ? U3WidgetAccent.streak : Color.secondary)
-                    Text(U3WidgetCopy.streakDays.text(lang))
-                        .font(.chein(.caption))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Text(U3WidgetCopy.streakWalked(walked, 35).text(lang))
-                    .font(.caption2)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(verbatim: String(streak))
+                    .font(U3WidgetFont.counter)
+                    .monospacedDigit()
+                    .foregroundStyle(streak > 0 ? U3WidgetAccent.streak : Color.secondary)
+                Text(U3WidgetCopy.streakDays.text(lang))
+                    .font(.chein(.caption))
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
-            U3StreakGrid(days: days, now: now, weeks: 5, cell: 11)
+            U3StreakGrid(days: days, now: now)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// `QuestStreakGrid`: week columns (oldest left), Monday-first rows, today outlined.
+/// The small grid: `U3WidgetRules.streakRows` (oldest week on top, Monday on the left), today outlined, future empty.
 struct U3StreakGrid: View {
     let days: [String]
     let now: Date
-    let weeks: Int
-    let cell: CGFloat
-
-    private var calendar: Calendar {
-        var calendar = Calendar.current
-        calendar.firstWeekday = 2
-        return calendar
-    }
-
-    private var firstDay: Date {
-        let today = calendar.startOfDay(for: now)
-        let weekday = (calendar.component(.weekday, from: today) - calendar.firstWeekday + 7) % 7
-        let thisWeek = calendar.date(byAdding: .day, value: -weekday, to: today) ?? today
-        return calendar.date(byAdding: .day, value: -7 * (weeks - 1), to: thisWeek) ?? thisWeek
-    }
 
     var body: some View {
-        let weekCalendar = calendar
-        let start = firstDay
-        let today = weekCalendar.startOfDay(for: now)
+        let rows = U3WidgetRules.streakRows(now: now, weeks: U3StreakSmallMetrics.weeks)
+        let today = Calendar.current.startOfDay(for: now)
         let walked = Set(days)
-        HStack(spacing: 3) {
-            ForEach(0..<weeks, id: \.self) { week in
-                VStack(spacing: 3) {
-                    ForEach(0..<7, id: \.self) { weekday in
-                        let day = weekCalendar.date(byAdding: .day, value: week * 7 + weekday, to: start) ?? start
-                        U3StreakCell(walked: walked.contains(U3WidgetRules.stamp(day, calendar: weekCalendar)),
-                                     isToday: day == today, isFuture: day > today, size: cell)
+        VStack(alignment: .leading, spacing: U3StreakSmallMetrics.gap) {
+            ForEach(rows.indices, id: \.self) { row in
+                HStack(spacing: U3StreakSmallMetrics.gap) {
+                    ForEach(rows[row].indices, id: \.self) { column in
+                        let day = rows[row][column]
+                        U3StreakCell(walked: walked.contains(U3WidgetRules.stamp(day, calendar: .current)),
+                                     isToday: day == today, isFuture: day > today, size: U3StreakSmallMetrics.cell)
                     }
                 }
             }
