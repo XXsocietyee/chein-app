@@ -199,7 +199,7 @@ final class QuestionShellWiringTests: XCTestCase {
             guard let y = want.y, let by = want.by else { XCTAssertNil(visit, "第 \(n) 组没地方站"); continue }
             let got = try XCTUnwrap(visit, "第 \(n) 组")
             XCTAssertEqual(844 - got.spot.bottom, y, accuracy: 0.001); XCTAssertEqual(got.spot.scale, by, accuracy: 0.001)
-            XCTAssertEqual(got.act, .sniff); XCTAssertEqual(got.line, ""); XCTAssertNil(got.leaveAt); XCTAssertFalse(got.asideButton)
+            XCTAssertEqual(got.act, .walk, "先走进来"); XCTAssertEqual(got.beats.first?.act, .sniff); XCTAssertEqual(got.line, ""); XCTAssertNil(got.leaveAt); XCTAssertFalse(got.asideButton)
         }
     }
 

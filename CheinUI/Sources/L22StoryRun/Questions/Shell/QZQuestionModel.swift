@@ -64,10 +64,15 @@ final class QZQuestionModel {
     @ObservationIgnored var replyBottom: Double?
     /// 剧情选择停好以后，屏幕上要读的每一行字在哪。
     @ObservationIgnored var storyLines: [QZRect] = []
+    /// 题面底下那句话要题让到哪，宠物跟着躲。
+    @ObservationIgnored private var yieldGoal = QZShellYield()
+    /// 题这一块没让之前在哪。
+    @ObservationIgnored private var yieldBox: QZShellYield.Box?
     @ObservationIgnored private let outbox: any QZOutbox
     @ObservationIgnored let scope: String
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var petTask: Task<Void, Never>?
+    @ObservationIgnored private var beatTask: Task<Void, Never>?
     @ObservationIgnored private var begun = false
     @ObservationIgnored private var isReady = false
     @ObservationIgnored private var isWatching = false
@@ -133,6 +138,7 @@ final class QZQuestionModel {
         if shell.stage == .live, QZShell.isCovered(shell.question, context.look) { later(tint.heard(event)) }
         run(shell.handle(event, now: now, id: UUID().uuidString))
         if case .submit = event, shell.phase == .sending { petLeaves() }
+        if event == .touched { petLooksUp() }
     }
     func resend() { run(shell.resend()) }
     func proceed() { petLeaves(); run(shell.proceed()) }
@@ -201,7 +207,9 @@ final class QZQuestionModel {
         come(after: context.reduced ? 0 : cue.waitWrong) { me in
             guard case .wrong = me.shell.phase else { return nil }
             let place = QZQuestionPet.wrongSpot(question, me.context, height: me.layout.height)
-            var visit = QZShellPet.wrong(cue, spot: place.spot, pet: me.context.pet, hearts: me.hearts, misses: misses, canHint: me.shell.canHint, turn: me.turn)
+            let spot = me.placed(place.spot)
+            var visit = QZShellPet.wrong(cue, spot: spot, pet: me.context.pet, hearts: me.hearts, misses: misses, canHint: me.shell.canHint, turn: me.turn,
+                                         canLookUp: question.body.kind == .order && !place.isTight)
             // 带提示的那句不能省，点它才有线索
             if place.isTight, visit?.offersHint == false { visit?.line = "" }
             me.turn += 1
@@ -209,20 +217,31 @@ final class QZQuestionModel {
         }
     }
 
+    private func placed(_ spot: QZPetSpot) -> QZPetSpot {
+        QZShellPet.placed(spot, shell.question.body.kind, box: yieldBox, shift: yieldGoal, screen: layout.height)
+    }
+    /// 题要让到哪。宠物比那句话先到的（减弱动态），话出来以后也挪开；话没了不挪回去，它自己会走。
+    func yields(to goal: QZShellYield, box: QZShellYield.Box?) {
+        let grew = goal.y > yieldGoal.y
+        yieldGoal = goal; yieldBox = box
+        guard grew, petIsIn, case .wrong = shell.phase else { return }
+        visit?.spot = placed(QZQuestionPet.wrongSpot(shell.question, context, height: layout.height).spot)
+    }
+
     private func petRight(_ first: Bool) {
         let kind = shell.question.body.kind, cue = QZQuestionPet.cue(shell.question, context)
         let lines = QZShellTime.replyLines(shell.closing).count
         come(after: QZShellPet.rightDelay(kind, replyLines: lines, reduced: context.reduced)) { me in
             guard me.shell.stage == .reading else { return nil }
-            if kind == .story { return QZShellPet.story(cue, lines: me.storyLines, layout: me.layout) }
-            let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn)
+            if kind == .story { return QZShellPet.story(cue, lines: me.storyLines, layout: me.layout, reduced: me.context.reduced) }
+            let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn, reduced: me.context.reduced)
             me.turn += 1
             return visit
         }
     }
 
     private func come(after delay: Double, _ make: @escaping @MainActor (QZQuestionModel) -> QZPetVisit?) {
-        petTask?.cancel()
+        petTask?.cancel(); beatTask?.cancel()
         petIsIn = false; petSpeaks = false
         petTask = Task { [weak self] in
             // 至少等一拍，让回应先量好高度
@@ -232,6 +251,7 @@ final class QZQuestionModel {
             try? await Task.sleep(for: .seconds(0.03))
             guard !Task.isCancelled else { return }
             self.petIsIn = true
+            self.play(next.beats)
             try? await Task.sleep(for: .seconds(next.sayAt))
             guard !Task.isCancelled else { return }
             self.petSpeaks = !next.line.isEmpty
@@ -245,13 +265,38 @@ final class QZQuestionModel {
         }
     }
 
-    func petLeaves() { petTask?.cancel(); petIsIn = false; petSpeaks = false }
+    /// 到点换动作：改的是 `visit.act`，插槽照着画。
+    private func play(_ beats: [QZPetVisit.Beat]) {
+        beatTask?.cancel()
+        guard !beats.isEmpty else { return }
+        beatTask = Task { [weak self] in
+            var time = 0.0
+            for beat in beats {
+                try? await Task.sleep(for: .seconds(max(0, beat.at - time)))
+                guard !Task.isCancelled, let self else { return }
+                self.visit?.act = beat.act
+                time = beat.at
+            }
+        }
+    }
+
+    /// 答错以后又动手了：垂着头的那只抬起头来。
+    private func petLooksUp() {
+        guard petIsIn, visit?.canLookUp == true else { return }
+        after(QZShellPet.lookUpDelay) { me in
+            guard me.petIsIn, var visit = me.visit, visit.lookUp() else { return }
+            me.visit = visit
+        }
+    }
+
+    func petLeaves() { petTask?.cancel(); beatTask?.cancel(); petIsIn = false; petSpeaks = false }
 
     /// 点了它：给提示，它低头闻一下就走。
     func petTapped() {
         guard visit?.offersHint == true, petIsIn else { return }
         handle(.hint)
-        petTask?.cancel(); petSpeaks = false
+        petTask?.cancel(); beatTask?.cancel(); petSpeaks = false
+        visit?.act = .sniff; visit?.canLookUp = false
         petTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.3))
             guard !Task.isCancelled else { return }

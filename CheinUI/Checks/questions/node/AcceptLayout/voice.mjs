@@ -39,8 +39,9 @@ for (const [k, f, what] of twice) { const file = path.join(Q, f), hit = what.fil
 
 // ---- 看得见的重复
 { const f = path.join(Q, 'Shell/QZQuestionScreen.swift'), s = code(read(f) || ''), fb = s.slice(s.indexOf('private var feedback'), s.indexOf('private var hintButton'));
-  line(/bamboo|\.choice/.test(fb) ? '过' : '不过', '竹简答错的回应只写一处', /bamboo|\.choice/.test(fb) ? '' : `${loc(f, 'private var feedback')} · 坏掉的那句里已经写了（${loc(path.join(Q, V.bamboo[1]), 'Text(slat.reply)')}），外壳又在题面底下写一遍；网页那里是空的（kinds/choice/kind.js:135 的 x.wrong(' ', 1.1)）。竹简答错时外壳别写字，照样念`);
-  const own = /choiceStyle == \.dot/.test(s); line(own ? '过' : '不过', '句号那版外壳不再画题面', own ? '' : `${loc(f, 'private var title: some View')} · 已派给 A5-9（任务书 a5-9 第 1 条）`); }
+  const shell = f => code(read(path.join(S, 'Shell', f)) || ''), mute = /case \.choice where message\?\.tone == \.wrong: ""/.test(shell('ShellCore.swift')) && /shell\.feedback\(model\.now\)/.test(fb);
+  line(mute ? '过' : '不过', '竹简答错的回应只写一处', mute ? '' : `${loc(f, 'private var feedback')} · 坏掉的那句里已经写了（${loc(path.join(Q, V.bamboo[1]), 'Text(slat.reply)')}），外壳又在题面底下写一遍；网页那里是空的（kinds/choice/kind.js:135 的 x.wrong(' ', 1.1)）`);
+  const own = /if !isCovered \{ title \}/.test(s) && /isCovered\([^)]*\) -> Bool \{ question\.body\.kind == \.choice && look\.choiceStyle == \.dot \}/.test(shell('ShellCover.swift')); line(own ? '过' : '不过', '句号那版外壳不再画题面', own ? '' : loc(f, 'private var title: some View')); }
 { const f = path.join(S, 'Image/ImageBoard.swift'), s = code(read(f) || ''), gone = /if t > 1\.6 \{ stopDemo\(\) \}/.test(s) && /idle > 5, !fading, !reduced/.test(s); line(gone ? '不过' : '过', '选图减弱动态时示范一直看得到', gone ? `${loc(f, 'if t > 1.6 { stopDemo() }')} · 大半圈摆 1.6 秒就没了，以后也不再出来（${loc(f, 'idle > 5')}）；别的题是一直摆到动手。网页也是 1.6 秒，但任务书要静态示范、五秒再示范：reduced 时别停，手一碰再收` : ''); }
 
 // ---- 点按层挡不挡旁白：看不见的手势层要对旁白藏起来
