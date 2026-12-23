@@ -11,10 +11,12 @@ public struct QZQuestionHost {
     public var feel: (FeelCue) -> Void
     /// true：正在拖，锁住左边缘返回。
     public var lockBack: (Bool) -> Void
-    /// true：故事里那几行字先藏起来，它们正在外壳里变成题。
-    public var hideStory: (Bool) -> Void
-    /// 成品要飞回去的那一处（屏幕坐标）。先把故事滚到位再返回；没有就原地淡出。
-    public var slot: () -> CGRect?
+    /// 故事里的字先藏哪些：它们正在外壳里变成题，或者正收回去。
+    public var hideStory: (QZStoryVeil) -> Void
+    /// 点了「继续」才问：做完的那颗记号在屏幕哪里。故事先停稳再答；没有就原地淡出。
+    public var slot: () async -> CGRect?
+    /// 按了返回，字都收回去了。
+    public var returned: () -> Void
     public var finished: (QZFinished) -> Void
     /// 整屏的底换了颜色：返回按钮用 `ink`，状态栏看 `flipsStatusBar`。nil 是换回主题自己的。
     public var barColors: (QZBarColors?) -> Void
@@ -23,11 +25,11 @@ public struct QZQuestionHost {
 
     public init(submit: @escaping (QZSession.Request) async -> QZSubmitResult, hint: @escaping () async -> String? = { nil },
                 feel: @escaping (FeelCue) -> Void = { _ in }, lockBack: @escaping (Bool) -> Void = { _ in },
-                hideStory: @escaping (Bool) -> Void = { _ in }, slot: @escaping () -> CGRect? = { nil },
+                hideStory: @escaping (QZStoryVeil) -> Void = { _ in }, slot: @escaping () async -> CGRect? = { nil }, returned: @escaping () -> Void = {},
                 finished: @escaping (QZFinished) -> Void = { _ in },
                 barColors: @escaping (QZBarColors?) -> Void = { _ in }, failed: @escaping () -> Void = {}) {
         self.submit = submit; self.hint = hint; self.feel = feel; self.lockBack = lockBack
-        self.hideStory = hideStory; self.slot = slot; self.finished = finished
+        self.hideStory = hideStory; self.slot = slot; self.returned = returned; self.finished = finished
         self.barColors = barColors; self.failed = failed
     }
 }
@@ -95,6 +97,15 @@ final class QZQuestionModel {
         after(times.done + 0.05) { $0.entranceStart = nil }
     }
 
+    /// 收起来过，又点开：字再变一次题。做到一半的东西都还在，所以不动 `shell`。
+    func replay(_ open: @escaping @MainActor () -> Void) {
+        let times = QZEnter.times(shell.question.body.kind), start = Date()
+        entranceStart = start
+        after(times.open) { if $0.entranceStart == start { open() } }
+        after(times.done + 0.05) { if $0.entranceStart == start { $0.entranceStart = nil } }
+    }
+    func stopEntrance() { entranceStart = nil }
+
     /// 整屏归题的画面管时，打开就开始跟它的颜色。
     func cover(skips: Bool) {
         guard shell.stage == .live else { return }
@@ -143,7 +154,7 @@ final class QZQuestionModel {
             case let .petRight(first): petRight(first)
             case .star: after(context.reduced ? 0 : QZShellTime.star) { $0.feelNow = .star }
             case .watchSettle: after(QZShellTime.settleLimit) { $0.run($0.shell.overdue()) }
-            case .land: host.hideStory(false)
+            case .land: break // 落点量好了才放故事出来，在画面那边
             case var .finished(value):
                 value.path = QZStoryChoice.whole(value.path, written: QZStoryEnd.written(shell.question, scope))
                 host.finished(value)
@@ -234,7 +245,7 @@ final class QZQuestionModel {
         }
     }
 
-    private func petLeaves() { petTask?.cancel(); petIsIn = false; petSpeaks = false }
+    func petLeaves() { petTask?.cancel(); petIsIn = false; petSpeaks = false }
 
     /// 点了它：给提示，它低头闻一下就走。
     func petTapped() {

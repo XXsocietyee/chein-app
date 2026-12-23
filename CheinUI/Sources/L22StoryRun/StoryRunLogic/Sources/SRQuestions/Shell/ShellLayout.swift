@@ -68,6 +68,8 @@ public enum QZShellTime {
     /// 飞回去：外壳其他东西先退，成品落到位再收掉。
     public static let endFade: Double = 0.25
     public static let landed: Double = 0.62
+    /// 飞的那条曲线有 0.7 秒长，网页在 0.62 秒时就收掉了，尾巴看不见。
+    public static let flight: Double = 0.7
     public static let leave: Double = 0.4
     /// 得星比回应晚一点。
     public static let star: Double = 0.65

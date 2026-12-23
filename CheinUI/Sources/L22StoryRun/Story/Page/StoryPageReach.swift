@@ -8,21 +8,21 @@ import SwiftUI
 @MainActor
 public final class StoryPageReach {
     let locator = StoryGlyphLocator()
-    var paragraphs: () -> [String] = { [] }
+    var telling: () -> [String] = { [] }
     var mark: @MainActor (Int) async -> CGRect? = { _ in nil }
     var die: () -> CGRect? = { nil }
 
     public nonisolated init() {}
 
-    /// 正在读的那几行，一个字一个框，给题目「字变成题」用。`top`、`bottom` 是还算露着的范围。
+    /// 这一站自己的那几句话，一个字一个框，给题目「字变成题」用；没有话就是空的，不拿别的正文顶替。`top`、`bottom` 是还算露着的范围。
     public func glyphs(look: Look, scale: Double = 1, top: Double, bottom: Double) -> [QZGlyph] {
-        let lines = paragraphs()
+        let lines = telling()
         return QZGlyph.collect(lines, size: StoryTextMetrics(look: look, pal: .standard).size * scale, top: top, bottom: bottom) { [locator] p, i in
             locator.frame(ofCharacterAt: i, in: lines[p]).map { QZRect(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height) }
         }
     }
 
-    /// 第几站（站号）的记号现在在哪。不在屏幕当中就先滚过去，停稳了再答；这一章没有这一站是 nil。
+    /// 做完的那一站（站号，支线是 0），行首那颗记号现在在哪。先让故事停到该停的地方再答；还没显示成做完、或者留的是写过的话，是 nil。
     public func markFrame(stop id: Int) async -> CGRect? { await mark(id) }
 
     /// 最近点的那颗小骰子。
