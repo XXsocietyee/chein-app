@@ -108,4 +108,13 @@ final class SRHealTests: XCTestCase {
         XCTAssertEqual(both.submit(), [.submit(what: "all", seq: 3)])
         XCTAssertEqual(both.accepted(), [.close])
     }
+
+    /// 旁白的「帮我」：一直点它也能撞满，不用摇、不用拖。
+    func testHelpFinishes() {
+        for stats in [[DGStat.hp], [.stamina], [.hp, .stamina]] { for seed in 1...40 {
+            var w = SRHealWorld(config: .standard(stats, width: 390, height: 844), seed: UInt64(seed)), left = w.hitsLeft, t = 0
+            while !w.finished, t < 60 * 60 { if t % 90 == 0 { _ = w.help() }; _ = w.step(1 / 60, input: .none); XCTAssertLessThanOrEqual(w.hitsLeft, left); left = w.hitsLeft; t += 1 }
+            XCTAssertTrue(w.finished, "\(stats) \(seed)"); XCTAssertEqual(w.hitsLeft, 0); XCTAssertEqual(w.help(), [])
+        } }
+    }
 }
