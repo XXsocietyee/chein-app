@@ -98,6 +98,7 @@ public struct StoryPageView: View {
             }
         }
         .environment(\.storyEdgeGuard, edge)
+        .environment(\.storyGlyphLocator, page.reach?.locator)
         .environment(\.storyRevealScope, revealScope)
         .environment(\.storyImageOpen) { url, alt, frame in
             photo = Photo(url: url, alt: alt, frame: frame)
@@ -144,6 +145,8 @@ public struct StoryPageView: View {
             .background {
                 StoryPageTicker(model: model, fresh: "\(auto)|\(hold?.id ?? 0)", ask: { settle(proxy, layout) }, save: save)
             }
+            .onAppear { connect(rows, proxy, layout) }
+            .onChange(of: "\(opened)|\(sign)|\(rows.map(\.id))") { connect(rows, proxy, layout) }
             .onChange(of: opened, initial: true) { old, now in
                 if old != now { save() } // 先把老位置存给原来那个人、那一局
                 model.open(chapter, hold: hold?.id, scope: scope, layout: sign, saved: page.store.load)
@@ -228,6 +231,31 @@ public struct StoryPageView: View {
             try? await Task.sleep(for: .milliseconds(20))
             withAnimation(reduced ? nil : .easeInOut(duration: 0.5)) { proxy.scrollTo(Self.markerID, anchor: .top) }
         }
+    }
+
+    /// 主机要问的三样位置。
+    private func connect(_ rows: [StoryPageRow], _ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
+        guard let reach = page.reach else { return }
+        let model = model
+        reach.paragraphs = { rows.compactMap(Self.words) }
+        reach.die = { model.dieSpot == .zero ? nil : model.dieSpot }
+        reach.mark = { id in
+            guard let block = chapter.blocks.first(where: { if case .stop(let stop) = $0.kind { stop.id == id } else { false } }) else { return nil }
+            @MainActor func here() -> CGRect? {
+                model.frame(block.id).map { CGRect(x: layout.margin, y: $0.top - model.offset, width: layout.column, height: $0.height) }
+            }
+            guard let now = here() else { return nil }
+            if now.minY > layout.line, now.maxY < layout.height - layout.fadeBottom { return now }
+            go(to: block.id, proxy, layout)
+            try? await Task.sleep(for: .milliseconds(reduced ? 60 : 560))
+            return here()
+        }
+    }
+
+    /// 这一行真正排出来的字；不是正文就没有。
+    private static func words(_ row: StoryPageRow) -> String? {
+        guard case .text(let text) = row.kind else { return nil }
+        return row.tails.isEmpty ? text : StoryTextFlow.beforeDie(text)
     }
 
     /// 旁白的「现在要做的」：先滚到它那里。
@@ -319,7 +347,7 @@ public struct StoryPageView: View {
     @ViewBuilder private func view(_ row: StoryPageRow, _ layout: StoryPageLayout, _ target: StoryCue.Target?) -> some View {
         switch row.kind {
         case .text(let text):
-            StoryTextView(text: row.tails.isEmpty ? text : StoryTextFlow.beforeDie(text), revealed: false, tail: tail(row, layout, target))
+            StoryTextView(text: Self.words(row) ?? text, revealed: false, tail: tail(row, layout, target))
                 .padding(.bottom, gap)
         case .image(let url, let alt, let aspect):
             StoryImageView(url: url, alt: alt, aspect: aspect, revealKey: row.id)
@@ -328,7 +356,7 @@ public struct StoryPageView: View {
                 .padding(.bottom, StoryImageView.below)
         case .stop(let stop):
             if case .done = stop.state {
-                StoryStopMark(stop: stop).padding(.bottom, 24)
+                if let kept = page.stop(stop).keepsake { kept.padding(.bottom, 24) } else { StoryStopMark(stop: stop).padding(.bottom, 24) }
             } else {
                 let extra = page.stop(stop)
                 StoryStopCard(stop: stop, distance: extra.distance, map: extra.map, cued: target == .goToStop(stop.id) || target == .answerStop(stop.id),
@@ -358,6 +386,7 @@ public struct StoryPageView: View {
             case .entry(let label):
                 return AnyView(StoryPageDieButton(label: label, size: layout.die, cued: target == .roll(blockID: tail.id)) { spot in
                     onEvent(.feel("tap"))
+                    model.dieSpot = spot
                     onEvent(.roll(blockID: tail.id, from: spot))
                 }.disabled(!can))
             case .rolled(let roll):

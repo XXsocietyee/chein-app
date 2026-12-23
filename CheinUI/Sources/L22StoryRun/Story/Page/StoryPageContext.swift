@@ -9,8 +9,10 @@ public struct StoryStopExtra {
     public var distance: String?, map: AnyView?, detail: StoryStopDetail
     /// 到了以后这一站自己的话。做完以后正文里由服务器给，不再从这里拿。
     public var lines: [String]
-    public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = []) {
-        self.distance = distance; self.map = map; self.detail = detail; self.lines = lines
+    /// 做完的题留在故事里的那件（题目组的 `QZKeepsake`）。没有就写答案。
+    public var keepsake: AnyView?
+    public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = [], keepsake: AnyView? = nil) {
+        self.distance = distance; self.map = map; self.detail = detail; self.lines = lines; self.keepsake = keepsake
     }
 }
 
@@ -39,6 +41,8 @@ public struct StoryPageContext {
     /// 谁的哪一局。没有就不记位置。
     public var scope: StoryPlaceScope?
     public var store: any StoryPlaceStore
+    /// 主机要问字、站、骰子在屏幕哪里时给一个。
+    public var reach: StoryPageReach?
     /// 有一件事发出去还没回来：不催玩家做别的。
     public var busy: Bool
     public var stop: (StoryStop) -> StoryStopExtra
@@ -56,10 +60,10 @@ public struct StoryPageContext {
     public var onNotice: (CheinCopy) -> Void
 
     public init(next: Next = .ending, theme: String = "", firstStop: Int = 1, minutes: Int? = nil, stopsDone: Int? = nil, stops: [StoryStop] = [], onListen: (() -> Void)? = nil, pet: AnyView? = nil, petBubble: Double = 0, scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
-                busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
+                reach: StoryPageReach? = nil, busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
                 dragging: Bool = false, paused: Bool = false, overlay: AnyView? = nil,
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in }) {
-        self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.stops = stops; self.onListen = onListen; self.pet = pet; self.petBubble = petBubble; self.scope = scope; self.store = store; self.busy = busy; self.stop = stop; self.onMap = onMap
+        self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.stops = stops; self.onListen = onListen; self.pet = pet; self.petBubble = petBubble; self.scope = scope; self.store = store; self.reach = reach; self.busy = busy; self.stop = stop; self.onMap = onMap
         self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.onSeen = onSeen; self.onNotice = onNotice
     }
 }
