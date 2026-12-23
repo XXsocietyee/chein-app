@@ -11,7 +11,8 @@ import SwiftUI
 // Two things are added:
 // - the test bar (试玩 · 不计分 and the chapter stepper) as the navigation bar's principal item, so it never sits in
 //   the Dynamic Island or takes content space;
-// - 回到编辑, which is the system back while a run is in progress (a test has nothing to lose: no confirmation).
+// - 回到编辑, beside 模拟到达 under the map as in the HTML and as the system back while a run is in progress (a test
+//   has nothing to lose: no confirmation).
 // Everything happens in `Studio2TestEngine` on the device: nothing is sent and the real location is never read.
 
 enum Studio2TestCopy {
