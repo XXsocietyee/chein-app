@@ -77,5 +77,7 @@ extension Skin {
         public var count: Int, length: ClosedRange<Double>, alpha: ClosedRange<Double>
         /// 金箔、树皮屑、红格、边上发黄
         public var gold = 0, specks = 0, isRuled = false, isFoxed = false
+        /// 纸浆深浅不匀的程度、纸面的细齿（0～255 里的几格）
+        public var cloud = 0.03, grain = 2.0
     }
 }
