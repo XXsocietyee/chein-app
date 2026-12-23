@@ -130,7 +130,13 @@ struct ClubMembersPage: View {
     }
 
     /// `data-push="friend-profile" data-params={name}`.
+    /// Live: only a row with a real member id opens a page (member-profile); friend-profile by name finds nobody.
+    private func hasProfile(_ person: L08Person) -> Bool {
+        data == nil || Int(person.id).map { (value: Int) -> Bool in value > 0 } == true
+    }
+
     private func openProfile(_ person: L08Person) {
+        guard hasProfile(person) else { return }
         pushes += 1
         pushed = data == nil
             ? L08DtPush(page: "friend-profile", state: "normal", params: ["name": person.name.zh], token: pushes)
@@ -288,8 +294,10 @@ struct ClubMembersPage: View {
             } else if data?.viewerMemberID != person.id {
                 // `.glass-btn.plain` ⋯ → action sheet 查看主页 / 举报 (one trailing control per row, Telegram list).
                 Menu {
-                    Button { openProfile(person) } label: {
-                        Label(CheinCopy(zh: "查看主页", en: "View profile").text(lang), systemImage: "person.crop.circle")
+                    if hasProfile(person) {
+                        Button { openProfile(person) } label: {
+                            Label(CheinCopy(zh: "查看主页", en: "View profile").text(lang), systemImage: "person.crop.circle")
+                        }
                     }
                     Button(role: .destructive) { reporting = person } label: {
                         Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble")
@@ -330,7 +338,10 @@ struct ClubMembersPage: View {
         }
         .buttonStyle(L08RsPress(scale: 0.98))
         .foregroundStyle(CheinPaper.ink)
-        .accessibilityLabel(Text(CheinCopy(zh: "查看 \(person.name.zh) 的主页", en: "View \(person.name.en)'s profile").text(lang)))
+        .disabled(!hasProfile(person))
+        .accessibilityLabel(Text(hasProfile(person)
+            ? CheinCopy(zh: "查看 \(person.name.zh) 的主页", en: "View \(person.name.en)'s profile").text(lang)
+            : person.name.text(lang)))
     }
 
     /// `.clubs-a-member .role`: 12 pt medium on a radius-8 tint (主理人 seal 16 %, 管理员 ink 7 %).
@@ -356,8 +367,10 @@ struct ClubMembersPage: View {
             }
             if person.role != "owner" {
                 Menu {
-                    Button { openProfile(person) } label: {
-                        Label(CheinCopy(zh: "查看主页", en: "View profile").text(lang), systemImage: "person.crop.circle")
+                    if hasProfile(person) {
+                        Button { openProfile(person) } label: {
+                            Label(CheinCopy(zh: "查看主页", en: "View profile").text(lang), systemImage: "person.crop.circle")
+                        }
                     }
                     Button(role: .destructive) { ban(person) } label: {
                         Label(banned.contains(person.id)

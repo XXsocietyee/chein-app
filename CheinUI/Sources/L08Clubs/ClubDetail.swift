@@ -106,6 +106,8 @@ struct ClubDetailPage: View {
     @State private var holdPulse = 0
     /// 分享出去的邀请页: the invite card (club-event) as a modal sheet (owner 12-19: invitations are never pages).
     @State private var inviteShown = false
+    /// 进入频道 is asking for the club's conversation.
+    @State private var channelOpening = false
     @State private var inviteNext: (page: String, state: String, params: [String: String])?
     /// QA-185: a page chosen in a sheet (俱乐部设置 · 查看客户 / 报名名册 …) opens only after the sheet is gone, so it
     /// never lands behind the sheet.
@@ -187,8 +189,21 @@ struct ClubDetailPage: View {
             session.say(CheinCopy(zh: "加入后可进入频道", en: "Join to open the channel"))
             return
         }
-        pushToken += 1
-        pushed = L08DtPush(page: "club-chat", state: "normal", params: ["id": live.clubID], token: pushToken)
+        // The club's conversation first, then the approved channel-chat (not the old club chat). No id: nothing opens.
+        guard !channelOpening, let data = liveData else { return }
+        channelOpening = true
+        let clubID = live.clubID
+        Task { @MainActor in
+            let conversation: Int? = await data.clubConversationID(clubID: clubID)
+            channelOpening = false
+            guard let conversation, conversation > 0 else {
+                session.say(CheinCopy(zh: "群聊暂时无法打开", en: "Can't open the group chat"))
+                return
+            }
+            pushToken += 1
+            pushed = L08DtPush(page: "channel-chat", state: "normal",
+                               params: ["conversation": String(conversation), "kind": "group"], token: pushToken)
+        }
     }
 
     /// A.busy: the pressed control shows a spinner for `ms`, then `then` runs.
@@ -758,8 +773,12 @@ struct ClubDetailPage: View {
             openChannel()
         } label: {
             HStack(spacing: CheinRadius.xs) {
-                Image(systemName: "bubble.left")
-                    .font(.chein(.footnote, weight: .semibold))
+                if channelOpening {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Image(systemName: "bubble.left")
+                        .font(.chein(.footnote, weight: .semibold))
+                }
                 Text(CheinCopy(zh: "进入频道", en: "Open channel").text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
@@ -775,6 +794,7 @@ struct ClubDetailPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
+        .disabled(channelOpening)
         .accessibilityLabel(Text(CheinCopy(zh: "进入\(club.name.zh)频道", en: "Open the \(club.name.en) channel").text(lang)))
     }
 
@@ -837,8 +857,9 @@ struct ClubDetailPage: View {
                 ) {
                     go("club-calendar", params: clubParams)
                 }
-                // Only with a next meetup: without one the card could only say 活动不存在 (E).
-                if let event = nextMeetup {
+                // Samples only: the live card can't read the invitation token yet (no 邀请好友), and without a next
+                // meetup it could only say 活动不存在 (E).
+                if live == nil, let event = nextMeetup {
                     hubDivider
                     hubRow(
                         symbol: "square.and.arrow.up",

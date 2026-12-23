@@ -245,7 +245,8 @@ struct L08EventLink: Equatable {
 
     /// Opens the card (`club-event`), never a page past it: registration, check-in and team are reached from there.
     var page: (id: String, params: [String: String]) {
-        var params = ["eventId": eventID]
+        // club-event reads `activityId` (the shared link's event is an activity).
+        var params = ["activityId": eventID]
         if let clubID { params["clubId"] = clubID }
         return ("club-event", params)
     }
