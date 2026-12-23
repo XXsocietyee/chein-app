@@ -638,11 +638,19 @@ struct L13OrderDetailPage: View {
         if live == "invoice-blocked" { return .blocked }
         if let server = order.invoice { return server }
         // With a live provider and no server status, a paid order keeps its 申请发票 · 去申请 row (applying for an
-        // order works) but claims no status (`statusKnown`). The fallbacks below are the sample path's (previews /
-        // CheinHost), which would otherwise show a sample invoice on a real order.
-        if session.data != nil { return status == .refunding ? nil : .can }
+        // order works) but claims no status (`statusKnown`), and only where invoices are open for this player
+        // (`invoicesOpen`; else the row would lead to 发票功能暂未开放). The fallbacks below are the sample path's
+        // (previews / CheinHost), which would otherwise show a sample invoice on a real order.
+        if let data = session.data { return Self.liveApplyMode(status: status, invoicesOpen: data.invoicesOpen) }
         if status == .refunding { return .paused }
         if status == .completed { return .issued }
+        return .can
+    }
+
+    /// Live, without a server invoice status: 去申请 for a paid order that is not refunding, only while invoices are
+    /// open for this player; nil means no invoice block.
+    static func liveApplyMode(status: L13OrderStatus, invoicesOpen: Bool) -> L13InvoiceStatus? {
+        guard invoicesOpen, status != .refunding else { return nil }
         return .can
     }
 

@@ -114,6 +114,9 @@ public protocol L13OrdersData: AnyObject {
     var access: L13Access { get }
     /// Who may read 票夹 only (`l13LoadTickets`); defaults to `access`. Orders, coupons and writes always use `access`.
     var ticketAccess: L13Access { get }
+    /// True when this player can apply for invoices here (the app's invoice service is open for the account and
+    /// market). Missing means false: order-detail then offers no 申请开票 row, never a way into 发票功能暂未开放.
+    var invoicesOpen: Bool { get }
     /// `POST api/registration/list` (all pages), newest first.
     func orders() async -> CheinLoad<[L13Order]>
     /// `api/registration/info` for one order (deep links, refresh after a write).
@@ -142,6 +145,7 @@ public extension L13OrdersData {
     func setEventMessages(orderID: String, on: Bool) async -> L13WriteResult? { nil }
     /// Who may read 票夹 (ticket-wallet, ticket-detail). Every provider but the Debug fixture wallet uses `access`.
     var ticketAccess: L13Access { access }
+    var invoicesOpen: Bool { false }
 }
 
 /// Copy the live pages need beyond the prototype's own lines.
