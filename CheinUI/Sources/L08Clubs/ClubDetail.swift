@@ -3410,7 +3410,7 @@ struct ClubDetailPage: View {
         .padding(CheinSpace.side)
         .background(ground, in: CheinRadius.continuous(CheinRadius.card))
         .padding(posterStyle == 2 ? CheinRadius.xs : CheinSpace.side)
-        .background(posterStyle == 2 ? CheinColor.sealInk : ground, in: CheinRadius.continuous(CheinRadius.card))
+        .background(posterStyle == 2 ? CheinPaper.onPrimary : ground, in: CheinRadius.continuous(CheinRadius.card))
         // Point 7: the poster is a picture to export with a fixed layout; its own text does not follow the text size.
         .dynamicTypeSize(.large)
     }
