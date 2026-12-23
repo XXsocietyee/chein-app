@@ -89,7 +89,7 @@ import XCTest
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: 500, message: nil)))
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.rejected(code: nil, message: nil)))
         XCTAssertFalse(ClubGovernanceCoordinator.isDefinite(.unknown(message: nil)))
-        XCTAssertEqual(ClubGovernanceCoordinator.releasableOperations, [.createSeries, .updateSeries, .correctAttendance, .sendNotification, .saveCustomer, .retryNotification])
+        XCTAssertEqual(ClubGovernanceCoordinator.releasableOperations, [.createSeries, .updateSeries, .correctAttendance, .sendNotification, .saveCustomer, .retryNotification, .issueGroupCode])
     }
 
     func testConflictOnAnEditIsReleased() async throws {

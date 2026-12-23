@@ -126,6 +126,20 @@ import XCTest
         XCTAssertEqual(access.sent.count, 1)
     }
 
+    // MARK: issueGroupCode
+
+    func testGroupCodeTwoIssuesOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.issueGroupCode) }
+    func testGroupCodeRefusalCorrectedAndIssued() async throws {
+        try await assertRefusalCorrectedAndSent(.issueGroupCode, .rejected(code: 403, message: "您没有该场次的团码核销权限"))
+    }
+    /// Issuing stores nothing on the server, so no read shows an unclear one: it stays locked.
+    func testGroupCodeUnclearStaysLocked() async throws {
+        let (access, restarted, command) = try await assertUnclearStaysLocked(.issueGroupCode)
+        let settlement = await restarted.settleUnconfirmed(command)
+        XCTAssertEqual(settlement, .unknown)
+        XCTAssertTrue(restarted.isLocked(command, identity: try XCTUnwrap(access.identity)))
+    }
+
     // MARK: saveCustomer
 
     func testCustomerTwoSavesOneAfterTheOther() async throws { try await assertTwoSendsOneAfterTheOther(.saveCustomer) }
