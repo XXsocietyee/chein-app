@@ -10,12 +10,13 @@ public struct NodeJudge: Decodable, Equatable, Sendable {
     /// 排对了才有的大词。
     public var word: String?
 
-    private enum Key: String, CodingKey { case kind, seq, result, bad, done, peek, left }
+    private enum Key: String, CodingKey { case kind, seq, result, bad, done, peek, left, text }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         judge = RunJudge(stop: 0, kind: try c.decode(QuestionKind.self, forKey: .kind), seq: try c.decode(Int.self, forKey: .seq), result: try c.decode(RunJudge.Result.self, forKey: .result),
                          bad: try c.decodeIfPresent([JSONValue].self, forKey: .bad) ?? [], done: try c.decodeIfPresent(JSONValue.self, forKey: .done) ?? .null)
         judge.peek = try c.decodeIfPresent(JSONValue.self, forKey: .peek)
+        judge.text = try c.decodeIfPresent(String.self, forKey: .text)
         left = try c.decodeIfPresent(Int.self, forKey: .left)
     }
 }

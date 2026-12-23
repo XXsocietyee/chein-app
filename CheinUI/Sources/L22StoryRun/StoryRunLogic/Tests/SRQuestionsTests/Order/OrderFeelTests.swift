@@ -93,6 +93,15 @@ final class OrderFeelTests: XCTestCase {
 
     // MARK: 露字：`at` 只写每一截的头一条
 
+    /// 答错时作者写的那一句，掷骰的局和别的局都要到画面上；没写就没有。
+    func testAuthorsLineForAWrongAnswer() throws {
+        func judge(_ text: String) throws -> RunJudge { try JSONDecoder().decode(RunJudge.self, from: Data(#"{"stop":5,"kind":"order","seq":1,"result":"wrong","bad":["a"],"done":{"order":[]}\#(text)}"#.utf8)) }
+        XCTAssertEqual(QZJudge(try judge(#","text":"船还没开。""#)).text, "船还没开。")
+        XCTAssertNil(QZJudge(try judge("")).text)
+        let node = try JSONDecoder().decode(NodeJudge.self, from: Data(#"{"kind":"order","seq":1,"result":"wrong","text":"船还没开。"}"#.utf8))
+        XCTAssertEqual(node.judge.text, "船还没开。")
+    }
+
     func testPeekNamesOnlyTheHeadOfEachRun() throws {
         let text = #"{"stop":5,"kind":"order","seq":1,"result":"wrong","bad":["a"],"done":{"order":[]},"peek":{"text":"末班船","at":{"c":2,"a":0}}}"#
         let judge = try JSONDecoder().decode(QZJudge.self, from: Data(text.utf8)), sent = ["c", "d", "a", "b"]

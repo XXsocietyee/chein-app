@@ -94,6 +94,8 @@ public struct StoryRunView: View {
         .preferredColorScheme(isPale ? .light : .dark)
         .task { await reload(); host.loaded(store.snapshot) }
         .task(id: run == nil) { if run != nil, warm == nil { warm = await StoryHostWarm.dice(look, palette) } }
+        // 下一站是哪种题，趁玩家还在读就备好
+        .task(id: nextStop(chapters)) { if let next = nextStop(chapters), let one = source.question(next) { await QZQuestionScreen.warm(one.question.body.kind, look: look) } }
         .onChange(of: phase) { _, now in if now == .active, host.stage != .loading { Task { await reload(); host.changed(run) } } }
         .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
         .onChange(of: host.stage, initial: true) { _, _ in accompany() }
