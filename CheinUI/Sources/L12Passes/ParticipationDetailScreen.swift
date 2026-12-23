@@ -351,7 +351,7 @@ struct ParticipationDetailScreen: View {
                                         action: { sheet = .editSignup })
                     }
                 }
-                CheinPaperA1Row(lead: .well("bubble.left"), title: L12Copy.support.text(lang), sub: L12Copy.hours.text(lang), divider: !finished,
+                CheinPaperA1Row(lead: .well("bubble.left"), title: L12Copy.support.text(lang), sub: L12Support.hours?.text(lang), divider: !finished,
                                 action: { sheet = feed == nil ? .support : .contactNote })
                 if !finished && cancelAllowed {
                     CheinPaperA1Row(lead: .icon("trash", tint: CheinPaper.danger), title: L12Copy.cancelSignup.text(lang),
@@ -408,9 +408,12 @@ struct ParticipationDetailScreen: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, CheinSpace.side)
+            supportRows
+            if let toast = session.toast { L12ToastBanner(text: toast) }
             CheinButton(L12Copy.closeSheet.text(lang), kind: .secondary, action: dismiss)
+                .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinRadius.sheet)
     }
@@ -511,22 +514,50 @@ struct ParticipationDetailScreen: View {
 
     private var supportSheet: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L12Group {
-                L12Cell(title: L12Copy.liveSupport.text(lang), subtitle: L12Copy.replyTime.text(lang), symbol: "bubble.left", chevron: true) {
-                    sheet = nil
-                    session.open(CheinLink.to("im-chat"), params: ["id": "sys"])
-                }
-                .padding(.vertical, L12Metric.tight)
-                Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
-                L12Cell(title: L12Copy.supportPhone.text(lang), subtitle: L12Copy.supportNumber.text(lang), symbol: "phone", chevron: true) {
-                    CheinSupportLine.call { session.supportCallFailed(lang: lang) }
-                }
-                .padding(.vertical, L12Metric.tight)
-            }
+            supportRows
             if let toast = session.toast { L12ToastBanner(text: toast) }
         }
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinHit.minimum)
+    }
+
+    /// 联系客服: only the ways the player can use now; a divider between two rows, none above the first.
+    private var supportRows: some View {
+        let rows = L12Support.rows
+        return L12Group {
+            ForEach(rows) { item in
+                if item != rows.first {
+                    Divider().padding(.leading, CheinSpace.side + CheinHit.minimum + L12Metric.tight)
+                }
+                supportCell(item)
+                    .padding(.vertical, L12Metric.tight)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func supportCell(_ item: CheinSupportContact.Row) -> some View {
+        switch item {
+        case .chat:
+            L12Cell(title: L12Copy.liveSupport.text(lang), subtitle: L12Copy.replyTime.text(lang), symbol: "bubble.left", chevron: true) {
+                sheet = nil
+                session.open(CheinLink.to("im-chat"), params: ["id": "sys"])
+            }
+        case .phone:
+            L12Cell(title: L12Copy.supportPhone.text(lang), subtitle: L12Copy.supportNumber.text(lang), symbol: "phone", chevron: true) {
+                CheinSupportLine.call { session.supportCallFailed(lang: lang) }
+            }
+        case .email(let address):
+            L12Cell(title: L12Copy.emailSupport.text(lang), subtitle: address, symbol: "envelope", chevron: true) {
+                sheet = nil
+                CheinSupportMail.open(address)
+            }
+        case .complaint:
+            L12Cell(title: L12Copy.complaint.text(lang), subtitle: L12Copy.complaintDetail.text(lang), symbol: "square.and.pencil", chevron: true) {
+                sheet = nil
+                session.open(CheinLink.to("complaint"))
+            }
+        }
     }
 
     private func simulateScan() {
@@ -636,4 +667,11 @@ private struct L12RouteStop: View {
         .padding(.horizontal, 16)
         .accessibilityElement(children: .combine)
     }
+}
+
+/// 我的参与 › 联系客服: only the ways the player can use now (`CheinSupportLine.contact`).
+enum L12Support {
+    @MainActor static var rows: [CheinSupportContact.Row] { CheinSupportLine.contact.rows }
+    /// 工作时间 belongs to the phone: no phone, no hours.
+    @MainActor static var hours: CheinCopy? { CheinSupportLine.contact.phone ? L12Copy.hours : nil }
 }

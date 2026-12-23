@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import CheinDesign
 @testable import L15Account
 
 @MainActor struct AboutScreenTests {

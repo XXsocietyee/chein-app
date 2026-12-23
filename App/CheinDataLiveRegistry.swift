@@ -1,3 +1,4 @@
+import CheinDesign
 import CheinRoute
 
 /// Registers every lane's live data provider for a signed-in session (12-17 data wave).
@@ -11,6 +12,10 @@ import CheinRoute
         current = session
         CheinData.reset()
         CheinAgeGateLive.install()
+        // QA-414: the support sheets offer what this player can use: China the phone, US the e-mail once set; no chat yet.
+        CheinSupportLine.source = { [weak session] in
+            CheinDataLiveRegistry.supportContact(market: UserMarketMemory.legalDocumentMarket(deployment: session?.operationalMarket))
+        }
         L01FrameLiveRegistration.register(session)
         L02DiscoverLiveRegistration.register(session)
         L02DiscoverSocialLiveRegistration.register(session)
@@ -52,8 +57,18 @@ import CheinRoute
         #endif
     }
 
+    /// What the support sheets may offer a player of `market`. No support conversation exists in the app yet.
+    static func supportContact(market: RegionalMarket?, address: String = SettingsSourceContact.usSupportEmail) -> CheinSupportContact {
+        CheinSupportContact(
+            phone: SettingsSourceContact.phone(market: market) != nil,
+            email: SettingsSourceContact.email(market: market, address: address),
+            chat: false
+        )
+    }
+
     static func clear() {
         current = nil
+        CheinSupportLine.source = nil
         CheinData.reset()
         CheinBlocked.shared.replace([])
         L19CityPlayLiveRegistration.clear()

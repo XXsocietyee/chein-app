@@ -36,6 +36,22 @@ class SupportContactCopyChecks(unittest.TestCase):
             text = (ROOT / site).read_text(encoding="utf-8")
             self.assertIn("CheinSupportLine.call", text, site)
 
+    def test_sheets_offer_only_what_the_player_can_use(self):
+        """QA-414: the four support sheets draw their rows from CheinSupportLine.contact; the app sets the source."""
+        for site in ["CheinUI/Sources/L13Orders/Screen.swift", "CheinUI/Sources/L14Wallet/L14Sheets.swift",
+                     "CheinUI/Sources/L12Passes/ParticipationDetailScreen.swift"]:
+            text = (ROOT / site).read_text(encoding="utf-8")
+            self.assertIn("static var rows: [CheinSupportContact.Row] { CheinSupportLine.contact.rows }", text, site)
+        for site, use in [("CheinUI/Sources/L13Orders/Screen.swift", "ForEach(L13Support.rows)"),
+                          ("CheinUI/Sources/L13Orders/TicketViews.swift", "ForEach(L13Support.rows)"),
+                          ("CheinUI/Sources/L14Wallet/L14Sheets.swift", "ForEach(L14Support.rows)"),
+                          ("CheinUI/Sources/L12Passes/ParticipationDetailScreen.swift", "let rows = L12Support.rows")]:
+            self.assertIn(use, (ROOT / site).read_text(encoding="utf-8"), site)
+        registry = (ROOT / "App/CheinDataLiveRegistry.swift").read_text(encoding="utf-8")
+        self.assertIn("CheinSupportLine.source = { [weak session] in", registry)
+        self.assertIn("UserMarketMemory.legalDocumentMarket(deployment: session?.operationalMarket)", registry)
+        self.assertIn("chat: false", registry)
+
 
 if __name__ == "__main__":
     unittest.main()

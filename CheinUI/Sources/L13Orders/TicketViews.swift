@@ -2215,17 +2215,29 @@ struct L13CoverHost: View {
 
     private var service: some View {
         VStack(spacing: 0) {
-            serviceRow(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
-                closeTop()
-                session.go(CheinLink.to("channel-chat"), params: ["name": L13Copy.cheinSupport.zh])
-            }
-            serviceRow(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
-                closeTop()
-                CheinSupportLine.call { session.copyOutcome(CheinSupportLine.digits, L13Copy.callUnavailable) }
-            }
-            serviceRow(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
-                closeTop()
-                session.go(CheinLink.to("complaint"))
+            ForEach(L13Support.rows) { item in
+                switch item {
+                case .chat:
+                    serviceRow(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
+                        closeTop()
+                        session.go(CheinLink.to("channel-chat"), params: ["name": L13Copy.cheinSupport.zh])
+                    }
+                case .phone:
+                    serviceRow(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
+                        closeTop()
+                        CheinSupportLine.call { session.copyOutcome(CheinSupportLine.digits, L13Copy.callUnavailable) }
+                    }
+                case .email(let address):
+                    serviceRow(L13Copy.emailSupport, CheinCopy(zh: address, en: address), "envelope") {
+                        closeTop()
+                        CheinSupportMail.open(address)
+                    }
+                case .complaint:
+                    serviceRow(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
+                        closeTop()
+                        session.go(CheinLink.to("complaint"))
+                    }
+                }
             }
         }
     }

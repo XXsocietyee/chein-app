@@ -575,15 +575,27 @@ struct L13SheetHost: View {
 
     private var serviceRows: some View {
         VStack(spacing: 0) {
-            service(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
-                session.go("channel-chat", params: ["name": L13Copy.cheinSupport.zh])
-            }
-            service(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
-                session.sheet = nil
-                CheinSupportLine.call { session.copyOutcome(CheinSupportLine.digits, L13Copy.callUnavailable) }
-            }
-            service(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
-                session.go("complaint")
+            ForEach(L13Support.rows) { item in
+                switch item {
+                case .chat:
+                    service(L13Copy.liveSupport, L13Copy.liveSupportHours, "bubble.left") {
+                        session.go("channel-chat", params: ["name": L13Copy.cheinSupport.zh])
+                    }
+                case .phone:
+                    service(L13Copy.phoneSupport, L13Copy.phoneNumber, "phone") {
+                        session.sheet = nil
+                        CheinSupportLine.call { session.copyOutcome(CheinSupportLine.digits, L13Copy.callUnavailable) }
+                    }
+                case .email(let address):
+                    service(L13Copy.emailSupport, CheinCopy(zh: address, en: address), "envelope") {
+                        session.sheet = nil
+                        CheinSupportMail.open(address)
+                    }
+                case .complaint:
+                    service(L13Copy.complaint, L13Copy.complaintDetail, "square.and.pencil") {
+                        session.go("complaint")
+                    }
+                }
             }
         }
         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
@@ -910,4 +922,9 @@ extension View {
             self
         }
     }
+}
+
+/// 联系客服 on the order and the ticket: only the ways the player can use now (`CheinSupportLine.contact`).
+enum L13Support {
+    @MainActor static var rows: [CheinSupportContact.Row] { CheinSupportLine.contact.rows }
 }
