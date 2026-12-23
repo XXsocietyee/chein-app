@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
@@ -440,12 +441,22 @@ struct L19StoryHostPage: View {
     #if DEBUG
     @ViewBuilder private var sample: some View {
         if model.pageID == "play-story", model.state.hasPrefix("fork") {
-            CheinColor.ground.ignoresSafeArea()
-                .sheet(isPresented: $forkShown) {
-                    L19StoryForkSheet(stationID: L19StorySamples.fork.stationID,
-                                      sample: model.state == "fork-one" ? L19StorySamples.forkOne : L19StorySamples.fork)
-                        .environmentObject(model)
-                }
+            // proto `.ps1-bg` + `.ps1-shd`: the story's photo, shaded, behind the fork. The app shows the story page
+            // there; the sample uses the chapter sample's picture (CheinAssets), never a black ground.
+            ZStack {
+                CheinColor.ground
+                CheinPicture(L19StorySamples.chapterPicture)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .accessibilityHidden(true)
+                CheinColor.ground.opacity(0.6)
+            }
+            .ignoresSafeArea()
+            .sheet(isPresented: $forkShown) {
+                L19StoryForkSheet(stationID: L19StorySamples.fork.stationID,
+                                  sample: model.state == "fork-one" ? L19StorySamples.forkOne : L19StorySamples.fork)
+                    .environmentObject(model)
+            }
         } else {
             L19ChapterPage(chapter: model.state == "no-audio" || model.state == "chapter-no-audio"
                            ? L19StorySamples.chapterNoAudio : L19StorySamples.chapter,
