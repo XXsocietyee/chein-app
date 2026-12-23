@@ -88,6 +88,12 @@ enum SRDuelLayout {
         return (from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e - sin(u * .pi) * 40, s0 + (s1 - s0) * e, e * -360)
     }
 
+    /// 没掷完按返回：飞进来那条路倒着走，从骰子现在的大小起。
+    static func retreat(_ u: Double, from: (x: Double, y: Double, radius: Double), to: (x: Double, y: Double, width: Double)) -> (x: Double, y: Double, scale: Double, degrees: Double) {
+        let p = arrive(1 - u, from: to, to: (from.x, from.y)), grown = 1 + (from.radius / 66 - 1) * (1 - u) * (1 - u)
+        return (p.x, p.y, p.scale * grown, p.degrees)
+    }
+
     /// 示范时把手自己往旁边挪一下又回来；头尾都是零。
     static let hintLength = 1.15
     static func hintSlide(_ t: Double) -> Double {

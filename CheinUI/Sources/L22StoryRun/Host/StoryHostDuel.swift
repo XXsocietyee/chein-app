@@ -8,11 +8,15 @@ struct StoryHostDuel: View {
     let spot: RollSpot, store: RunStore, look: Look, palette: Palette, pet: Pet, haptics: () -> Bool
     /// 故事里那颗小骰子现在在屏幕哪里。没有就从上面落下来。
     var origin: CGRect?
+    /// 返回后面那几个字；按返回那一刻故事里那颗在哪儿。
+    var title = "", home: () -> CGRect? = { nil }
     /// 摇一摇，每摇一次加一。
     var shake = 0
     @Binding var isHolding: Bool
     /// 结果定了，故事那一页可以立起来；onGone 是这一场收干净了。
     let onFinish: () -> Void, onGone: () -> Void
+    /// 没掷完就按了返回：故事立起来，那颗小骰子留着；收干净照样叫 onGone。
+    var onBack: () -> Void = {}
     @State private var start: Start?
 
     /// 开场那一刻的样子。掷的过程里 `run` 会变，场地不能跟着变。
@@ -37,7 +41,7 @@ struct StoryHostDuel: View {
         return SRRunScene(pet: who, look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!, kind: kind, need: need,
                           bonuses: (known?.bonus ?? RunRules.bonus(spot, in: run)).pieces, stats: run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0), clue: run.clue ?? "?",
                           lines: .make(kind: kind, pet: who, need: need, lead: run.say.lead.isEmpty ? nil : run.say.lead, say: say), server: at.server, origin: origin, known: at.known,
-                          isHolding: $isHolding, shake: shake, hapticsEnabled: haptics, onFinish: { _ in onFinish() }, onGone: onGone)
+                          isHolding: $isHolding, shake: shake, hapticsEnabled: haptics, title: title, home: home, onFinish: { _ in onFinish() }, onBack: onBack, onGone: onGone)
     }
 }
 

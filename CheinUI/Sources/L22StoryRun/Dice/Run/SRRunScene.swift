@@ -1,4 +1,6 @@
 #if canImport(UIKit)
+import CheinDesign
+import SRStory
 import SwiftUI
 
 /// 掷骰整场：骰子、宠物、地面、输赢、反馈都在里面，故事页盖上它就能玩。
@@ -6,12 +8,14 @@ import SwiftUI
 /// 放法：故事那一页套 `.duelPage(isRolling:look:camera:)`，这个铺在它上面、铺满全屏；故事的底图留在最后面。
 /// - onFinish：结果定了，故事那页可以立起来。只叫一次。
 /// - onGone：全收干净了，可以把这个 View 拿掉。提前拿掉也行，等于中途离开，不会有人被挂住。
+/// - 返回：左上角和左边缘都归这一场管，骰子滚着也在。没掷完叫 onBack（故事立起来，那颗小骰子留着，点它再开这一场就接着），然后照样 onGone。
 struct SRRunScene: View {
     let pet: DGPet, look: DGLook, palette: DGPalette, kind: DGRollKind, need: Int, bonuses: [DGBonus], stats: DGStats
     let clue: String, lines: SRDuelLines?, server: any SRDuelServer, origin: CGRect?, known: DGReceipt?
     let shake: Int, hapticsEnabled: () -> Bool, picture: (String) -> Image?
     @Binding var isHolding: Bool
-    let onLanded: (DGReceipt) -> Void, onFinish: (DGReceipt) -> Void, onGone: () -> Void
+    let onLanded: (DGReceipt) -> Void, onFinish: (DGReceipt) -> Void, onGone: () -> Void, onBack: () -> Void
+    let title: String, home: () -> CGRect?
 
     @State private var kit: SRRunKit?
     @State private var isFinished = false
@@ -21,20 +25,28 @@ struct SRRunScene: View {
     /// - origin：从故事里哪儿飞起来（整屏坐标，SRDieMarkButton 给的那个；结尾用 SRRunSetup.endOrigin）；nil 是从上面掉下来。
     /// - known：上次走到一半、服务器上已经有的这一掷。有就直接演结果，不再扔。
     /// - isHolding：拎着骰子，这时关掉左边缘返回。shake：摇一摇，外面每摇一次加一。picture：加成的小图。
+    /// - title：左上角返回后面那几个字。home：按返回那一刻，故事里那颗小骰子在屏幕哪里；没有就只淡掉。
     /// - onLanded：飞回去的那颗落到字后面了，故事里那颗这时换成结果。
     init(pet: DGPet, look: DGLook, palette: DGPalette, kind: DGRollKind, need: Int, bonuses: [DGBonus] = [], stats: DGStats, clue: String = "",
          lines: SRDuelLines? = nil, server: any SRDuelServer, origin: CGRect? = nil, known: DGReceipt? = nil, isHolding: Binding<Bool>, shake: Int = 0,
          hapticsEnabled: @escaping () -> Bool = { true }, picture: @escaping (String) -> Image? = { _ in nil },
-         onLanded: @escaping (DGReceipt) -> Void = { _ in }, onFinish: @escaping (DGReceipt) -> Void, onGone: @escaping () -> Void) {
+         onLanded: @escaping (DGReceipt) -> Void = { _ in }, title: String = "", home: @escaping () -> CGRect? = { nil }, onFinish: @escaping (DGReceipt) -> Void, onBack: @escaping () -> Void = {}, onGone: @escaping () -> Void) {
         self.pet = pet; self.look = look; self.palette = palette; self.kind = kind; self.need = need; self.bonuses = bonuses; self.stats = stats
         self.clue = clue; self.lines = lines; self.server = server; self.origin = origin; self.known = known
         self.shake = shake; self.hapticsEnabled = hapticsEnabled; self.picture = picture; _isHolding = isHolding
         self.onLanded = onLanded; self.onFinish = onFinish; self.onGone = onGone
+        self.title = title; self.home = home; self.onBack = onBack
     }
 
     var body: some View {
         GeometryReader { g in
-            ZStack { if let kit { stage(kit).id(ObjectIdentifier(kit)) } }
+            ZStack(alignment: .topLeading) {
+                if let kit {
+                    stage(kit).id(ObjectIdentifier(kit))
+                    // 不套镜头：推近和震动的时候它不动。
+                    SRRunBar(look: look, palette: palette, title: title, director: kit.director, isHolding: isHolding) { back(g) }
+                }
+            }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onAppear { build(g) }
                 .onChange(of: g.size) { _, _ in build(g) }
@@ -63,6 +75,11 @@ struct SRRunScene: View {
         }
     }
 
+    private func back(_ g: GeometryProxy) {
+        let edge = g.safeAreaInsets, at = g.frame(in: .global)
+        kit?.director.retreat(to: home().map { (x: Double($0.midX - at.minX + edge.leading), y: Double($0.midY - at.minY + edge.top), width: Double($0.width)) })
+    }
+
     /// 被别的页盖住再回来，会重新开一场：掷过的那一次服务器记着，再扔还是那张回执。
     private func build(_ g: GeometryProxy) {
         guard kit == nil, g.size.width > 0, g.size.height > 0 else { return }
@@ -81,6 +98,39 @@ private struct SRRunPetTurn: ViewModifier {
     func body(content: Content) -> some View {
         let turned = win.outside.petFlip && pet.bubble == nil && !pet.walk.isWalking
         content.scaleEffect(x: turned ? -1 : 1, y: 1, anchor: UnitPoint(x: pet.camera.project(pet.spot).x / max(1, pet.camera.width), y: 0.5))
+    }
+}
+
+/// 左上角的返回和题目，和故事那页的顶栏一个位置。这一场在，系统的边缘返回就归它，不会一下退出主题。
+private struct SRRunBar: View {
+    let look: DGLook, palette: DGPalette, title: String
+    @ObservedObject var director: SRDuelDirector
+    let isHolding: Bool, act: () -> Void
+
+    var body: some View {
+        HStack(spacing: StoryBarLayout.gap) {
+            Button(action: act) {
+                Image(systemName: "chevron.backward").font(.system(size: 17, weight: .semibold))
+                    .frame(width: StoryBarLayout.hit, height: StoryBarLayout.hit)
+                    .modifier(StoryBarGlass(shape: Circle(), touch: true))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("返回")
+            .accessibilityIdentifier("nav.back")
+            if !title.isEmpty { Text(title).font(.system(size: 16, weight: .medium)).lineLimit(1).accessibilityAddTraits(.isHeader) }
+        }
+        .foregroundStyle(Color(duel: director.ink.ink))
+        .padding(.horizontal, StoryBarLayout.side)
+        .padding(.top, StoryBarLayout.above)
+        .opacity(director.isOut ? 0 : 1)
+        .allowsHitTesting(!director.isOut)
+        .navigationBarBackButtonHidden(true)
+        .cheinSystemSwipeBack(false)
+        .background { Color.clear.preference(key: CheinInnerNavigation.self, value: true) }
+        #if os(iOS)
+        .background(StoryEdgeSwipe(enabled: !isHolding && !director.isOut, onSwipe: act).frame(width: 0, height: 0).accessibilityHidden(true))
+        #endif
     }
 }
 #endif
