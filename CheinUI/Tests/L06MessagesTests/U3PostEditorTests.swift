@@ -71,6 +71,9 @@ import Testing
 @Test func clubMembersIsOfferedOnlyWhereNothingIsSent() {
     #expect(U3PostAudience.choices(extras: false) == [.everyone, .followers, .onlyMe])
     #expect(U3PostAudience.choices(extras: true) == U3PostAudience.allCases)
+    // Without the community grant only 公开 can be sent, so only 公开 is offered.
+    #expect(U3PostAudience.choices(extras: false, limited: false) == [.everyone])
+    #expect(U3PostAudience.choices(extras: false, limited: true) == [.everyone, .followers, .onlyMe])
     #expect(U3PostAudience.followers.live == .followers)
     #expect(U3PostAudience.onlyMe.live == .onlyMe)
 }

@@ -263,10 +263,15 @@ public protocol L06MessagesData: AnyObject {
 
     /// post-compose: drop a prepared review the player backed out of.
     func cancelPost()
+
+    /// post-compose: 仅关注者 and 仅自己可见 can be sent now (the community grant is on). Off, 发布 would only answer
+    /// 暂时无法发帖, so the 谁可以看 sheet does not offer them.
+    var allowsLimitedAudience: Bool { get }
 }
 
 extension L06MessagesData {
     public var accountID: Int? { nil }
+    public var allowsLimitedAudience: Bool { true }
 
     public func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?, images: [L06PostComposeImage],
                             progress: @escaping @MainActor (_ started: Int, _ total: Int) -> Void) async -> L06PostComposePrepared {

@@ -45,8 +45,9 @@ enum U3PostAudience: Int, CaseIterable, Identifiable, Sendable {
     }
 
     /// The choices of the 谁可以看 sheet. `extras` = controls the live call does not send yet (previews only).
-    static func choices(extras: Bool) -> [U3PostAudience] {
-        allCases.filter { extras || $0.sent }
+    /// `limited` = 仅关注者 and 仅自己可见 can be sent now (`L06MessagesData.allowsLimitedAudience`); off, only 公开 is offered.
+    static func choices(extras: Bool, limited: Bool = true) -> [U3PostAudience] {
+        allCases.filter { (extras || $0.sent) && (extras || limited || $0 == .everyone) }
     }
 }
 

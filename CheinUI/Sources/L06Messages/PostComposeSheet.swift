@@ -337,7 +337,7 @@ struct PostComposeView: View {
 
     /// 谁可以看 (post.js `cmpVis`): the current choice carries ✓.
     private var audienceActions: [CheinPopupAction] {
-        U3PostAudience.choices(extras: showsExtras).map { choice in
+        U3PostAudience.choices(extras: showsExtras, limited: liveData?.allowsLimitedAudience ?? true).map { choice in
             CheinPopupAction((choice == audience ? "✓ " : "") + choice.title.text(lang)) { audience = choice }
         }
     }

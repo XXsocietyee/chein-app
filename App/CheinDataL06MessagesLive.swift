@@ -25,6 +25,8 @@ final class L06MessagesLive: L06MessagesData {
 
     var isSignedIn: Bool { session?.account != nil }
     var accountID: Int? { session?.account?.id }
+    /// The community lane (FOLLOWERS / PRIVATE) needs the guideline grant, as `preparePost` checks it.
+    var allowsLimitedAudience: Bool { session?.squareWorkspace()?.grants.legal == true }
     var viewerName: String? {
         guard let name = session?.account?.nickname.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
         return name
