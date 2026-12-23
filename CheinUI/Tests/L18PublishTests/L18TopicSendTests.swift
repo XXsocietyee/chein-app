@@ -486,3 +486,18 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     named[0].nodes[0].game = "我的玩法"
     #expect(L18TopicForm.templateTitles(named, rows: rows)[0].nodes[0].game == "我的玩法")
 }
+
+@Test func theRouteIDTravelsWithTheSavedPageAndOlderPagesStillOpen() {
+    var form = TopicEditorScreen.Draft()
+    form.routeID = "route-a"
+    form.name = "钟楼线"
+    let page = L18TopicForm.archive(form)
+    #expect(L18TopicPage.routeID(page) == "route-a")
+    #expect(L18TopicForm.restore(page)?.routeID == "route-a")
+    // A page saved before the id existed opens, without one.
+    var older = TopicEditorScreen.Draft()
+    older.name = "钟楼线"
+    let olderPage = L18TopicForm.archive(older)
+    #expect(L18TopicPage.routeID(olderPage) == nil)
+    #expect(L18TopicForm.restore(olderPage)?.name == "钟楼线")
+}

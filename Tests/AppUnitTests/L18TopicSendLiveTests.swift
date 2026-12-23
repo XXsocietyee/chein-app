@@ -759,16 +759,18 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
 
 // MARK: a lost first create and a different route
 
-@Test func aLostCreateIsContinuedOnlyByItsOwnPage() {
-    let first = Data(#"{"form":{"name":"第一条路线"}}"#.utf8)
-    let second = Data(#"{"form":{"name":"第二条路线"}}"#.utf8)
-    // The same page sent again after the lost answer: continue on the topic the replay returned.
-    #expect(L18PublishLive.l18ContinuesLockedCreate(kept: first, page: first))
-    // A different route: the first stays a cloud draft of its own and the second is created.
-    #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: first, page: second))
-    // Nothing kept with the create: never continued.
-    #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: nil, page: second))
-    #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: Data(), page: Data()))
+@Test func aLostCreateIsContinuedOnlyByItsOwnRoute() {
+    let kept = Data(#"{"form":{"routeID":"route-a","name":"第一条路线"},"version":1}"#.utf8)
+    // The same route with a changed name after the lost answer: continue (the change goes out as the update).
+    let edited = Data(#"{"form":{"routeID":"route-a","name":"第一条路线 · 改"},"version":1}"#.utf8)
+    #expect(L18PublishLive.l18ContinuesLockedCreate(kept: kept, page: edited))
+    // Two new routes with the same content but their own ids: not continued.
+    let other = Data(#"{"form":{"routeID":"route-b","name":"第一条路线"},"version":1}"#.utf8)
+    #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: kept, page: other))
+    // No id kept (an older page), or nothing kept: never continued.
+    let older = Data(#"{"form":{"name":"第一条路线"},"version":1}"#.utf8)
+    #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: older, page: older))
+    #expect(!L18PublishLive.l18ContinuesLockedCreate(kept: nil, page: edited))
 }
 
 @Test func aStopPhotoIsSentAsTheNodePicture() {

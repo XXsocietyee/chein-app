@@ -276,11 +276,12 @@ extension L18PublishLive {
         return l18Page(envelope.draft)
     }
 
-    /// A create answered only on its replay is continued by this send only when it was this page's own draft: the
-    /// page kept with it is the page being sent. A different route never writes over it.
+    /// A create answered only on its replay is continued by this send only when it was this page's own route: the
+    /// page kept with it has the same route id as the page being sent (its content may have changed since; the change
+    /// goes out as the update). Another id, or none, never writes over it.
     static func l18ContinuesLockedCreate(kept: Data?, page: Data) -> Bool {
-        guard let kept, !kept.isEmpty else { return false }
-        return kept == page
+        guard let id = L18TopicPage.routeID(kept) else { return false }
+        return id == L18TopicPage.routeID(page)
     }
 
     /// On a stored topic: the change (`v2/update`; a draft keeps `saveDraft = 1`, never 0), the country, and for a draft

@@ -11,6 +11,8 @@ enum L18TopicForm {
         var form: TopicEditorScreen.Draft
     }
 
+    static func newRouteID() -> String { UUID().uuidString.lowercased() }
+
     /// The form without the identity fields and without the save marker.
     static func cleared(_ form: TopicEditorScreen.Draft) -> TopicEditorScreen.Draft {
         var copy = form
@@ -192,5 +194,20 @@ enum L18TopicForm {
                 takenTickets.insert(row.id)
             }
         }
+    }
+}
+
+/// The route id kept in a saved page (`L18TopicForm.archive`), read without the rest of the form. Nil for a page
+/// without one (older pages) or data that is not a page.
+public enum L18TopicPage {
+    private struct Probe: Decodable {
+        struct Form: Decodable { var routeID: String? }
+        var form: Form
+    }
+
+    public static func routeID(_ page: Data?) -> String? {
+        guard let page, !page.isEmpty, let probe = try? JSONDecoder().decode(Probe.self, from: page),
+              let id = probe.form.routeID, !id.isEmpty else { return nil }
+        return id
     }
 }

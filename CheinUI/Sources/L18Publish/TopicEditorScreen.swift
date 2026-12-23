@@ -5465,6 +5465,9 @@ struct TopicEditorScreen: View {
 
 extension TopicEditorScreen {
     struct Draft: Equatable, Codable {
+        /// Live: the id of a new route's form, made when it starts and kept in the saved page (optional, so older
+        /// saved pages still open). A lost create is continued only by the page with the same id.
+        var routeID: String? = nil
         var name = ""
         var color = ""
         var desc = ""
@@ -6399,6 +6402,7 @@ extension TopicEditorScreen {
     private func liveLoadRoute(_ data: any L18PublishData) async {
         guard let sender = liveSend else { return }
         let routeKey: String? = L18TopicSend.routeKey(account: data.l18AccountKey, topicID: editTopicID)
+        if editTopicID == nil, form.routeID == nil { liveStartRouteID() }
         if let id = editTopicID {
             switch await data.l18TopicEditSeed(topicID: id) {
             case .loaded(let seed):
@@ -6539,6 +6543,8 @@ extension TopicEditorScreen {
         guard let saved = liveOffer, let sender = liveSend else { return }
         liveOffer = nil
         var restored: Draft = L18TopicForm.restore(saved.page) ?? L18TopicForm.seeded(saved.draft, base: form)
+        // The saved page's own route id travels with it; an older page without one gets a new id.
+        if editTopicID == nil, restored.routeID == nil { restored.routeID = L18TopicForm.newRouteID() }
         // A cloud draft's rows take the stored keys (the form was kept together with that stored state, in order).
         if saved.place == .cloud { L18TopicForm.rekey(&restored, to: saved.draft) }
         withAnimation(CheinMotion.push) { form = restored }
@@ -6715,11 +6721,19 @@ extension TopicEditorScreen {
         var fresh = Draft()
         fresh.idents = []
         fresh.cast = []
+        if editTopicID == nil { fresh.routeID = L18TopicForm.newRouteID() }
         withAnimation(CheinMotion.push) { form = editTopicID != nil ? baseline : fresh }
         if editTopicID == nil { baseline = form }
         scrollTarget = "fabu-name"
         buzz.play(.success)
         report(c("已清空本地草稿", "Local drafts cleared"))
+    }
+
+    /// A new route's form gets its id (not an edit of the author's: the baseline takes it too).
+    private func liveStartRouteID() {
+        let id: String = L18TopicForm.newRouteID()
+        form.routeID = id
+        baseline.routeID = id
     }
 
     /// The ID number (and the name and consent with it) leave memory: after an answer, on leaving, on account change.
