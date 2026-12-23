@@ -94,4 +94,39 @@ final class SortingTests: XCTestCase {
         for (p, q) in zip(b.path, b.path.dropFirst()) { XCTAssertTrue(q.x.isFinite && q.y.isFinite); XCTAssertGreaterThanOrEqual(q.along, p.along); XCTAssertGreaterThanOrEqual(q.y, p.y - 0.01) }
         for r in b.rows { let clear = b.path.filter { $0.y > r.top && $0.y < r.bottom }; for p in clear { XCTAssertGreaterThan(abs(p.x - (b.layout.middle + (r.side < 0 ? 1 : -1) * min(62, 171 - 17 - r.width / 2))), r.width / 2, "线压到字上") } }
     }
+
+    /// 三类以上，每做完一轮就退出再进（K7）：服务器只给 `placement`。
+    /// 重进要从下一类接着画，交得上去；全做完了要带着整份补交。
+    func testLeavingAfterEachRoundContinuesWithTheNextBin() throws {
+        for count in 3...4 {
+            let bins = (1...count).map { QZItem(id: "b\($0)", text: "第\($0)类") }
+            let items = (1...count * 2).map { QZItem(id: "i\($0)", text: "第\($0)句") }
+            // 交错着放：i1 归 b1，i2 归 b2……
+            let answer = Dictionary(uniqueKeysWithValues: items.indices.map { (items[$0].id, bins[$0 % count].id) })
+            func reopened(_ done: Int) -> QZSession {
+                // 手机一轮判一类，最后一轮剩下的都归末一类：做完 count - 1 轮就全对
+                let solved = done == count - 1, shown = bins.prefix(solved ? count : done).map(\.id)
+                let placement = answer.filter { shown.contains($0.value) }.mapValues(JSONValue.string)
+                var s = QZSession(question: QZQuestion(id: "q", title: "", body: .sorting(bins: bins, items: items)))
+                s.restore(QZJudge(stop: 1, kind: .sorting, seq: done, result: solved ? "solved" : "step", done: .object(["placement": .object(placement)])), id: "again")
+                s.entered(); return s
+            }
+            for done in 1..<(count - 1) {
+                var s = reopened(done)
+                XCTAssertEqual(s.question.rounds, done, "\(count) 类，做完 \(done) 轮")
+                guard case let .placement(map)? = s.question.confirmed else { XCTFail("没接上已判对的"); continue }
+                var b = QZSortingBoard(bins: bins, items: items, confirmed: map, rounds: s.question.rounds, context: QZContext(look: .paper), measure: measure)
+                let left = items.map(\.id).filter { map[$0] == nil }, bin = bins[done].id
+                XCTAssertEqual(b.rows.map(\.id), left); XCTAssertEqual(b.stage, .draw)
+                for (i, id) in left.enumerated() { b.flip(i); if answer[id] != bin { b.flip(i) } }
+                b.pullApart()
+                let sent = submits(b.takeCues())
+                XCTAssertEqual(sent, [.round(bin: bin, rows: left, inside: left.filter { answer[$0] == bin })])
+                guard let payload = sent.first else { continue }
+                XCTAssertEqual(s.submit(payload, now: 0, id: "next")?.seq, done, "\(count) 类，第 \(done + 1) 轮要交得上")
+            }
+            let over = reopened(count - 1)
+            XCTAssertEqual(over.final?.payload, .placement(answer)); XCTAssertFalse(over.canContinue, "整份还没补交")
+        }
+    }
 }
