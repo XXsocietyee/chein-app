@@ -280,7 +280,7 @@ private struct StoryRunPetMode: View {
         let all = StoryRunPetHand.settle(id)
         if id == "pet-talk" {
             // 打字聊天按业主的意思没有做，它只说写好的话：等招呼打完，戳它一下。
-            try? await Task.sleep(for: .seconds(all - 0.6)); s.scene?.pokeForVoice()
+            try? await Task.sleep(for: .seconds(all - 0.6)); s.scene?.hands.pokeForVoice()
             try? await Task.sleep(for: .seconds(0.6))
         } else { try? await Task.sleep(for: .seconds(all)) }
         guard !Task.isCancelled else { return }

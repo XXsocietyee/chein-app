@@ -59,7 +59,7 @@ private struct SRPetDrawMode: View {
         .task {
             stage.send(.open)
             guard id == "pet-talk" else { return }
-            try? await Task.sleep(for: .seconds(StoryRunPetHand.settle(id) - 0.6)); stage.scene?.pokeForVoice()
+            try? await Task.sleep(for: .seconds(StoryRunPetHand.settle(id) - 0.6)); stage.scene?.hands.pokeForVoice()
         }
     }
 }
