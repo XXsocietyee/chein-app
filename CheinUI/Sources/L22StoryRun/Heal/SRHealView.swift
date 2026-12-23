@@ -285,12 +285,12 @@ struct SRHealView<Pet: View>: View {
 }
 
 extension SRPetController {
-    /// 站到右下角球会滚过去的地方。
+    /// 站到右下角球会滚过去的地方。往里让 10 点：张开手说话时比站着宽，不让屏幕边切掉手。
     func stand(in world: SRHealWorld) {
         player.cuts = true
         let y = world.config.height - 30.7, d = camera.distance(atScreenY: y) + camera.push, k = camera.scale(at: d)
         tall = 110 / k
-        put(at: DGGround(distance: d, x: (world.pet.x - camera.width / 2) / k + camera.pan))
+        put(at: DGGround(distance: d, x: (world.pet.x - 10 - camera.width / 2) / k + camera.pan))
     }
 }
 
