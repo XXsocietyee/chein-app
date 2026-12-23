@@ -19,6 +19,13 @@ import L08Clubs
         XCTAssertEqual(L08ClubsLive.notifyCheck(.applied(ownRequest: false), receipt: nil), .earlierSent)
     }
 
+    /// After leaving the page or a restart, 预览受众 meets the lock: 未确认 with 查看结果, not 受众预览不可用.
+    func testAPreviewThatMeetsTheLockIsUnconfirmed() {
+        XCTAssertEqual(L08ClubsLive.previewFailure(.outcomeLocked), .unconfirmed)
+        XCTAssertEqual(L08ClubsLive.previewFailure(.signedOut), .signedOut)
+        XCTAssertEqual(L08ClubsLive.previewFailure(.forbidden), .failed(message: ClubGovernanceFailure.forbidden.message))
+    }
+
     func testNoAnswerIsNoResult() {
         for settlement: ClubGovernanceSettlement in [.unknown, .current(changed: false), .absent] {
             XCTAssertEqual(L08ClubsLive.notifyCheck(settlement, receipt: receipt), .noResult, "\(settlement)")

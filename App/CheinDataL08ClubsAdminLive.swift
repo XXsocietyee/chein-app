@@ -196,9 +196,7 @@ extension L08ClubsLive {
             adminState.notifyReview = review
             return .ready(recipients: ClubOpsNotifyPresentation.previewCount(review.snapshot.value))
         } catch let failure as ClubGovernanceFailure {
-            if failure == .signedOut { return .signedOut }
-            if failure == .outcomeLocked { return .unconfirmed }
-            return .failed(message: failure.message)
+            return Self.previewFailure(failure)
         } catch {
             return .failed(message: nil)
         }
@@ -313,6 +311,13 @@ extension L08ClubsLive {
         let settlement: ClubGovernanceSettlement = await coordinator.settleUnconfirmed(command)
         if case .applied = settlement { adminState.notifyUnconfirmed = nil }
         return Self.notifyCheck(settlement, receipt: coordinator.settledReceipt)
+    }
+
+    /// A preview that can't open: the lock of an unconfirmed notice (after leaving the page or a restart) is 未确认.
+    static func previewFailure(_ failure: ClubGovernanceFailure) -> L08NotifyPreview {
+        if failure == .signedOut { return .signedOut }
+        if failure == .outcomeLocked { return .unconfirmed }
+        return .failed(message: failure.message)
     }
 
     /// 查看结果's answer: this form's notice (same requestId) is painted; an earlier one is only named.

@@ -573,7 +573,7 @@ public enum L08NotifyCheck: Sendable, Equatable {
 
 /// What the broadcast page shows after 查看结果.
 enum L08NotifyCheckCopy {
-    static let earlierSent = CheinCopy(zh: "上一条通知已发送", en: "Your earlier notice was sent")
+    static let earlierSent = CheinCopy(zh: "上一条通知已发出", en: "Your earlier notice was sent")
     static let noResult = CheinCopy(zh: "暂未收到结果，请稍后再查看", en: "No result yet. Check again later.")
     /// The line the page says; nil when the page paints the notice itself.
     static func line(_ check: L08NotifyCheck) -> CheinCopy? {
