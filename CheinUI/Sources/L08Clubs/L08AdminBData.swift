@@ -184,8 +184,6 @@ public enum L08GroupCodeResult: Sendable, Equatable {
     case noPermission
     case signedOut
     case failed
-    /// No clear answer: this session's code stays locked; no read shows the result.
-    case unconfirmed
 }
 
 /// Live data for the wave-3 owner tools. Resolve with `CheinData.resolve(L08ClubAdminData.self)`.
