@@ -336,8 +336,9 @@ import XCTest
         return (request.page, request.params)
     }
 
-    private func tap(_ path: String) -> (String, [String: String]) {
-        let request = NotificationTapPage.request(pagePath: path)
+    /// What a tap opens once delivered (`MPNotificationTapRouter.deliver` asks `gated`), with these switches.
+    private func tap(_ path: String, _ gates: NotificationTapPage.Gates = .all(true)) -> (String, [String: String]) {
+        let request = NotificationTapPage.gated(NotificationTapPage.request(pagePath: path), gates: gates)
         return (request.page, request.params)
     }
 
@@ -351,7 +352,7 @@ import XCTest
         "pages/privacy/index": "privacy", "pages/publish/activity/index": "publish-activity",
         "pages/publish/template-intro/index": "publish-template", "pages/publish/topicadd/topicadd": "publish-topic",
         "pages/search2/index": "search", "pages/searchmap/index": "search-map", "pages/shezhi/about/index": "about",
-        "pages/shezhi/marketing/index": "marketing", "pages/shezhi/shezhi": "settings", "pages/square/list/index": "square",
+        "pages/shezhi/marketing/index": "marketing", "pages/shezhi/shezhi": "settings", "pages/square/list/index": "post-feed",
         "subpackageA/pages/assetcenter/analysis/index": "earnings-analysis", "subpackageA/pages/assetcenter/earnings/index": "earnings",
         "subpackageA/pages/assetcenter/income-detail/income-detail": "income-detail", "subpackageA/pages/myproject/index": "my-projects",
         "subpackageB/pages/im/list/index": "im-list", "subpackageJourney/pages/promo/index": "journey-promo",
@@ -366,12 +367,13 @@ import XCTest
         "subpackageP3/pages/badge-wall/index/index": "p3-badge-wall", "subpackageP3/pages/growthcenter/index/index": "growth",
         "subpackageP3/pages/growthcenter/leaderboard/index": "leaderboard", "subpackageP3/pages/object-cards/index/index": "p3-object-cards",
         "subpackageP3/pages/stamp-album/index/index": "p3-stamp-album", "subpackageP3/pages/stamp-camera/index/index": "p3-stamp-camera",
-        "subpackagePass/reveal/index": "pass-reveal", "subpackageRoam/citystamp/index": "city-stamp",
+        "subpackagePass/reveal/index": "pass-reveal",
         "subpackageRoam/history/index": "roam-history", "subpackageRoam/my-teams/index": "my-teams",
         "subpackageRoam/nearby/index": "roam-nearby", "subpackageRoam/official-routes/index": "official-routes",
         "subpackageTools/anniversary/index": "tools-anniversary", "subpackageTools/exploration-export/index": "tools-export",
         "subpackageTools/exploration-goals/index": "tools-goals", "subpackageTools/monthly-recap/index": "tools-monthly-recap",
-        "pages/play/circle/index": "play-circle",
+        // links-next-1224: the old sign-up records are 票夹.
+        "subpackageMember/signupInfo/signupInfo": "ticket-wallet", "subpackageMember/signupInfo2/signupInfo2": "ticket-wallet",
     ]
 
     func testEveryPlainPageOpensItsNativePage() {
@@ -392,11 +394,94 @@ import XCTest
         XCTAssertTrue(link("pages/team/join/index?entry=code").map { $0 == ("team-join", [:]) } ?? false)
     }
 
-    func testClosedPageOpensHome() {
-        for path in ["subpackageA/pages/video-bounty/index", "subpackageA/pages/video-bounty/index?topicId=7&campaignKey=x"] {
-            XCTAssertTrue(link(path).map { $0 == ("home", [:]) } ?? false, path)
-            XCTAssertTrue(tap(path) == ("home", [:]), path)
+    /// links-next-1224: a team code opens the join sheet over 我的队伍 with the code, only in the form of Core's
+    /// join-code rule; any other form opens the page without it; a guest keeps the reviewed invitation sheet. The
+    /// link never joins: the page only looks the invitation up. Made-up codes.
+    func testTeamCodeOpensTheJoinSheetWithACodeOfCoresForm() throws {
+        let signedIn = NotificationTapPage.Gates.all(true)
+        let good: [(String, String)] = [("ab23cd", "AB23CD"), ("AB23CD", "AB23CD"), (" AB 23CD ", "AB23CD"),
+                                        (String(repeating: "a", count: 22), String(repeating: "a", count: 22)),
+                                        (String(repeating: "F", count: 32), String(repeating: "f", count: 32))]
+        for (raw, code) in good {
+            let request = try XCTUnwrap(NotificationTapPage.teamJoin(code: raw, gates: signedIn), raw)
+            XCTAssertEqual(request.page, "team-join", raw)
+            XCTAssertEqual(request.params, ["code": code], raw)
         }
+        // Wrong form (a 1 or 0 in a six-letter code, too short, too long, a link): the join sheet, empty.
+        for bad in ["AB1CD0", "ABC", "abc def ghi", String(repeating: "9", count: 40), "x://y", "AB23CD7"] {
+            let request = try XCTUnwrap(NotificationTapPage.teamJoin(code: bad, gates: signedIn), bad)
+            XCTAssertEqual(request.page, "team-join", bad)
+            XCTAssertEqual(request.params, [:], bad)
+        }
+        // A guest: nil keeps the reviewed invitation sheet, which asks to sign in and keeps the code.
+        var guest = signedIn
+        guest.teams = false
+        XCTAssertNil(NotificationTapPage.teamJoin(code: "AB23CD", gates: guest))
+        // The manual 加入码 form of the mini-program link (no code in the link) opens the empty join sheet.
+        XCTAssertTrue(link("pages/team/join/index?entry=code").map { $0 == ("team-join", [:]) } ?? false)
+    }
+
+    /// links-next-1224 (review's rule): a page closed in 1.0 opens its parent while its gate is shut, and itself (with
+    /// what it reads) while the gate is open. No parent that is open: 首页.
+    func testClosedPagesOpenTheirParent() {
+        let shut = NotificationTapPage.Gates.all(false)
+        let open = NotificationTapPage.Gates.all(true)
+        // path, gate shut, gate open (made-up ids)
+        let cases: [(String, (String, [String: String]), (String, [String: String]))] = [
+            ("subpackageRoam/citystamp/index", ("roam", [:]), ("city-stamp", [:])),
+            ("subpackageRoam/citystamp/index?kind=a&place=b", ("roam", [:]), ("city-stamp", [:])),
+            ("subpackageRoam/citynode-code/index?poiId=41", ("roam", [:]), ("citynode-code", ["poiId": "41"])),
+            ("subpackageRoam/citynode-code/index?poiId=41&name=x", ("roam", [:]), ("citynode-code", ["poiId": "41"])),
+            ("subpackageRoam/citynode-code/index", ("roam", [:]), ("roam", [:])),
+            ("subpackageMember/market/pass/index?id=41", ("market", [:]), ("market-pass", ["id": "41"])),
+            ("subpackageMember/market/pass/index", ("market", [:]), ("market-pass", [:])),
+            ("subpackageA/pages/video-bounty/index", ("home", [:]), ("home", [:])),
+            ("subpackageA/pages/video-bounty/index?topicId=7&campaignKey=x", ("home", [:]), ("home", [:])),
+            ("pages/play/circle/index", ("roam", [:]), ("roam", [:])),
+            ("pages/play/circle/index?inviteCode=AB12cd", ("roam", [:]), ("roam", [:])),
+            // Club money pages (closed in 1.0): that club by its id, else 我的俱乐部.
+            ("pages/club/settlement/index?clubId=41", ("club-detail", ["id": "41"]), ("club-detail", ["id": "41"])),
+            ("pages/club/settlement/index?id=41&personal=1", ("club-detail", ["id": "41"]), ("club-detail", ["id": "41"])),
+            ("pages/club/settlement/index?mine=1", ("club-mine", [:]), ("club-mine", [:])),
+            ("pages/club/payout-receiver/index?clubId=41", ("club-detail", ["id": "41"]), ("club-detail", ["id": "41"])),
+            ("pages/club/payout-receiver/index?mine=1", ("club-mine", [:]), ("club-mine", [:])),
+        ]
+        for (path, closed, opened) in cases {
+            XCTAssertTrue(tap(path, shut) == closed, "shut: " + path)
+            XCTAssertTrue(tap(path, open) == opened, "open: " + path)
+        }
+        for bad in Self.badIDs {
+            XCTAssertTrue(tap("subpackageRoam/citynode-code/index?poiId=\(bad)", open) == ("roam", [:]), bad)
+            XCTAssertTrue(tap("pages/club/settlement/index?clubId=\(bad)", open) == ("club-mine", [:]), bad)
+            XCTAssertTrue(tap("pages/club/payout-receiver/index?clubId=\(bad)", open) == ("club-mine", [:]), bad)
+        }
+        // One switch shut leaves the other pages alone.
+        var stampOnly = open
+        stampOnly.cityStamp = false
+        XCTAssertTrue(tap("subpackageRoam/citystamp/index", stampOnly) == ("roam", [:]))
+        XCTAssertTrue(tap("subpackageRoam/citynode-code/index?poiId=41", stampOnly) == ("citynode-code", ["poiId": "41"]))
+        var codeOnly = open
+        codeOnly.cityCode = false
+        XCTAssertTrue(tap("subpackageRoam/citynode-code/index?poiId=41", codeOnly) == ("roam", [:]))
+        XCTAssertTrue(tap("subpackageRoam/citystamp/index", codeOnly) == ("city-stamp", [:]))
+        // Links to the pages closed in every 1.0 build, whatever the switches; iOS sells no passes (QA-218).
+        for (path, page) in [("subpackageA/pages/video-bounty/index", "home"), ("pages/play/circle/index", "roam"),
+                             ("subpackageMember/market/pass/index?id=p-1", "market")] {
+            XCTAssertTrue(link(path).map { $0 == (page, [:]) } ?? false, path)
+        }
+        XCTAssertFalse(NotificationTapPage.Gates.current.passShop)
+        // Every closed page has a parent, and that parent is not itself closed.
+        XCTAssertEqual(Set(NotificationTapPage.closedInV1.keys), ["city-stamp", "citynode-code", "market-pass", "video-bounty", "play-circle",
+                                                                     "club-settlement", "club-payout"])
+        for (page, closed) in NotificationTapPage.closedInV1 {
+            XCTAssertFalse(closed.parent.isEmpty, page)
+            XCTAssertNil(NotificationTapPage.closedInV1[closed.parent], page)
+            if let fallback = closed.fallback { XCTAssertNil(NotificationTapPage.closedInV1[fallback], page) }
+        }
+        // An open page passes unchanged, params and all.
+        let other = NotificationTapPage.gated(CheinOpenRequest(page: "roam-nearby", params: ["x": "1"]), gates: shut)
+        XCTAssertEqual(other.page, "roam-nearby")
+        XCTAssertEqual(other.params, ["x": "1"])
     }
 
     func testRowsWithAnIdOpenTheDetailAndOnlyDigits() {
@@ -407,6 +492,11 @@ import XCTest
             ("pages/club/enroll/index", "id", ("club-enroll", ["clubId": "41"]), ("club-enroll", [:])),
             ("pages/publish/activity/index", "id", ("my-projects", [:]), ("publish-activity", [:])),
             ("pages/play/poi-challenge/index", "poiId", ("poi-challenge", ["poiId": "41"]), ("home", [:])),
+            // links-next-1224: rows that opened an old screen (profile, order, participation) for a live player.
+            ("pages/userinfo/userinfo", "userId", ("member-profile", ["id": "41"]), ("home", [:])),
+            ("pages/userinfo/userinfo", "id", ("member-profile", ["id": "41"]), ("home", [:])),
+            ("subpackageMember/orderinfo/orderinfo", "id", ("order-detail", ["id": "41"]), ("order-list", [:])),
+            ("subpackageMember/mycanyuinfo/mycanyuinfo", "id", ("participation-detail", ["id": "41"]), ("participation-list", [:])),
         ]
         for (path, key, good, list) in rows {
             XCTAssertTrue(link("\(path)?\(key)=41").map { $0 == good } ?? false, "\(path) \(key)")
@@ -434,12 +524,27 @@ import XCTest
 
     func testReviewedOnlyKeysKeepTheSheetForALinkAndHomeForATap() {
         for path in ["subpackageMember/market/gift/index?token=abcdef", "pages/publish/activity/index?scope=MERCHANT",
+                     "pages/userinfo/userinfo?userId=41&scope=MERCHANT", "pages/userinfo/userinfo?userId=41&preview=1",
                      "pages/publish/template-intro/index?scope=MERCHANT", "pages/play/poi-challenge/index?poiId=41&photo=p1"] {
             XCTAssertNil(link(path), path)
             XCTAssertTrue(tap(path) == ("home", [:]), path)
         }
         // A token never becomes a param; `mode` alone opens the gift page empty.
         XCTAssertTrue(link("subpackageMember/market/gift/index?mode=send").map { $0 == ("market-gift", [:]) } ?? false)
+    }
+
+    /// links-next-1224: a profile link drops its tab (the native page opens on its first tab); a payment number has
+    /// no by-number read and opens 我的订单, never a param.
+    func testProfileAndOrderLinksKeepOnlyTheirId() {
+        XCTAssertTrue(link("pages/userinfo/userinfo?userId=41&tab=posts").map { $0 == ("member-profile", ["id": "41"]) } ?? false)
+        XCTAssertTrue(link("pages/userinfo/userinfo?id=41&topicId=7&chapterId=8").map { $0 == ("member-profile", ["id": "41"]) } ?? false)
+        XCTAssertTrue(tap("subpackageMember/orderinfo/orderinfo?outTradeNo=QA900001") == ("order-list", [:]))
+        // QA-392: the post list opens the approved feed. Core accepts no key for it, so a link with an id is refused
+        // and a tap ignores it; a post opens by its detail link.
+        XCTAssertTrue(link("pages/square/list/index").map { $0 == ("post-feed", [:]) } ?? false)
+        XCTAssertNil(link("pages/square/list/index?id=41"))
+        XCTAssertTrue(tap("pages/square/list/index?id=41") == ("post-feed", [:]))
+        XCTAssertTrue(tap("pages/square/detail/index?id=41") == ("post-detail", ["id": "41"]))
     }
 
     func testFreeTextNeverBecomesAParam() {
@@ -463,7 +568,8 @@ import XCTest
             ("pages/play/index", ("home", [:])),
             ("pages/play/circle/index?topicId=7", ("play-session", ["topicId": "7"])),
             ("pages/play/circle/index?topicId=7&inviteCode=AB12cd&registrationId=9", ("play-session", ["topicId": "7"])),
-            ("pages/play/circle/index?topicId=abc", ("play-circle", [:])),
+            // links-next-1224: without a topic the circle page is closed; its parent is 漫游.
+            ("pages/play/circle/index?topicId=abc", ("roam", [:])),
         ]
         for (path, expected) in cases {
             XCTAssertTrue(link(path).map { $0 == expected } ?? false, path)
@@ -472,8 +578,31 @@ import XCTest
         for bad in Self.badIDs {
             XCTAssertTrue(tap("pages/play/index?topicId=\(bad)") == ("home", [:]), bad)
             XCTAssertTrue(tap("pages/play/index?registrationId=\(bad)") == ("home", [:]), bad)
-            XCTAssertTrue(tap("pages/play/circle/index?topicId=\(bad)") == ("play-circle", [:]), bad)
+            XCTAssertTrue(tap("pages/play/circle/index?topicId=\(bad)") == ("roam", [:]), bad)
         }
+    }
+
+    /// links-next-1224: the 同行 invitation is prepared only: with its topic and in the form of Core's
+    /// `PlayCircleLegacyLink`; play-session does not read it yet, so no link hands it over. Made-up codes.
+    func testPlayInviteIsPreparedButNotPassedUntilThePlayReadsIt() {
+        XCTAssertFalse(NotificationTapPage.playSessionReadsInvite)
+        XCTAssertEqual(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": "AB12-cd_9"]), "AB12-cd_9")
+        XCTAssertEqual(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": String(repeating: "a", count: 64)]),
+                       String(repeating: "a", count: 64))
+        // Never without its topic.
+        XCTAssertNil(NotificationTapPage.playInvite(["inviteCode": "AB12cd"]))
+        XCTAssertNil(NotificationTapPage.playInvite(["activityId": "8", "inviteCode": "AB12cd"]))
+        XCTAssertNil(NotificationTapPage.playInvite(["topicId": "07", "inviteCode": "AB12cd"]))
+        XCTAssertNil(NotificationTapPage.playInvite(["topicId": "7"]))
+        for bad in ["", "a b", "x/y", "a.b", String(repeating: "a", count: 65), "邀请"] {
+            XCTAssertNil(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": bad]), bad)
+        }
+        // Not handed over today: the play opens by its topic (and by its activity, which never takes the code).
+        for path in ["pages/play/index?topicId=7&inviteCode=AB12cd", "pages/play/circle/index?topicId=7&inviteCode=AB12cd"] {
+            XCTAssertTrue(link(path).map { $0 == ("play-session", ["topicId": "7"]) } ?? false, path)
+            XCTAssertTrue(tap(path) == ("play-session", ["topicId": "7"]), path)
+        }
+        XCTAssertTrue(tap("pages/play/index?activityId=8&topicId=7&inviteCode=AB12cd") == ("play-session", ["activityId": "8"]))
     }
 
     func testSpecialRulesStayAndContentLinksKeepTheirRef() {
@@ -490,5 +619,10 @@ import XCTest
         let page = try XCTUnwrap(MiniProgramPageLink(path: "subpackageRoam/nearby/index", query: [:]))
         XCTAssertEqual(NativeSessionLinkPage.request(NativeEntryIntent.miniProgramPage(page))?.page, "roam-nearby")
         XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.routeError(.unsupported)))
+        // links-next-1224: a city-node code opens the native place page with its id (both scans ask this).
+        let place = try XCTUnwrap(NativeContentTarget(kind: .poi, id: 41))
+        let request = try XCTUnwrap(NativeSessionLinkPage.request(NativeEntryIntent.content(place)))
+        XCTAssertEqual(request.page, "poi-detail")
+        XCTAssertEqual(request.params, ["id": "41"])
     }
 }
