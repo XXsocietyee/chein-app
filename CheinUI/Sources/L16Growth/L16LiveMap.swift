@@ -31,7 +31,8 @@ enum L16LiveMap {
             earned: live.earnedAt.map(same),
             rarity: groupTitle(live.group),
             about: same(live.about ?? ""),
-            condition: same(live.condition ?? "")
+            condition: same(live.condition ?? ""),
+            iconURL: live.iconURL.flatMap { $0.isEmpty ? nil : $0 }
         )
     }
 

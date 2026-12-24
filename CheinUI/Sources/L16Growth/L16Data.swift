@@ -9,6 +9,8 @@ struct L16Badge: Identifiable {
     let rarity: CheinCopy
     let about: CheinCopy
     let condition: CheinCopy
+    /// Live: the badge's own picture from the server (nil: the glyph seal).
+    var iconURL: String? = nil
     var locked: Bool { earned == nil }
 }
 

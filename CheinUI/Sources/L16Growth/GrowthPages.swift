@@ -356,7 +356,7 @@ struct GrowthCenterPage: View {
             sheet = .badge(badge)
         } label: {
             VStack(spacing: CheinRadius.xs) {
-                L16SealTile(glyph: badge.glyph, kind: .of(badge), rotation: [-5, 3, -2, 6][index % 4])
+                L16BadgeSeal(badge: badge, rotation: [-5, 3, -2, 6][index % 4])
                 Text(badge.name.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
