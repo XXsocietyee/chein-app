@@ -232,6 +232,8 @@ private struct UsageConsentLaunchGate: ViewModifier {
     let market: RegionalMarket?
     var presentation: RootPresentationCoordinator? = nil
     let onDecline: () -> Void
+    /// The gate needs no answer, or it was answered and its sheet is gone.
+    let onSettled: @MainActor () -> Void
     @State private var presented = false
     private let policy = UsageConsentEnvironment.policy
 
@@ -239,9 +241,9 @@ private struct UsageConsentLaunchGate: ViewModifier {
         content
             // The "agreed while signed out" line lives on the privacy page (MP pages/privacy), not app-wide:
             // app-wide it covered the welcome screen's Browse-as-guest button (11-27).
-            .onAppear { presented = UsageConsentGateDecision.showAtLaunch(granted: policy.granted, signedIn: signedIn, refused: policy.refused); presentation?.consentActive = presented }
+            .onAppear { presented = UsageConsentGateDecision.showAtLaunch(granted: policy.granted, signedIn: signedIn, refused: policy.refused); presentation?.consentActive = presented; if !presented { onSettled() } }
             .onChange(of: presented) { _, value in presentation?.consentActive = value }
-            .cySheet(isPresented: $presented) { Group {
+            .cySheet(isPresented: $presented, onDismiss: { onSettled() }) { Group {
                 UsageConsentGateView(market: market, includesLocation: true, onAgree: {
                     try? policy.agree(agreementChecked: true); presented = false
                     UsageConsentRecording.send()
@@ -257,8 +259,9 @@ private struct UsageConsentLaunchGate: ViewModifier {
 }
 
 extension View {
-    func usageConsentLaunchGate(signedIn: Bool, market: RegionalMarket?, presentation: RootPresentationCoordinator? = nil, onDecline: @escaping () -> Void) -> some View {
-        modifier(UsageConsentLaunchGate(signedIn: signedIn, market: market, presentation: presentation, onDecline: onDecline))
+    func usageConsentLaunchGate(signedIn: Bool, market: RegionalMarket?, presentation: RootPresentationCoordinator? = nil, onDecline: @escaping () -> Void,
+                                onSettled: @escaping @MainActor () -> Void = {}) -> some View {
+        modifier(UsageConsentLaunchGate(signedIn: signedIn, market: market, presentation: presentation, onDecline: onDecline, onSettled: onSettled))
     }
 }
 

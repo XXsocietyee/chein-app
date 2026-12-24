@@ -214,6 +214,7 @@ public enum CheinApp {
 
 public typealias CheinCurrentAccount = L01CurrentAccount
 public typealias CheinLoginForm = L01SignInForm
+public typealias CheinAgeDeclinedPage = L01AgeDeclinedPage
 public typealias CheinLoginPhoneRegion = L01PhoneRegion
 public typealias CheinLoginPassword = L01PasswordOption
 

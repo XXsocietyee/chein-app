@@ -39,6 +39,10 @@ import FoundationNetworking
     public func creationContext(ownerID: Int, session: TeamSession) async throws -> TeamCreationContext { try await reader.creationContext(ownerID: ownerID, session: session) }
     public func receipt(operationID: UUID, session: TeamSession) async throws -> TeamWriteOutcome? { nil }
     public func submit(_ action: TeamAction, operationID: UUID, session: TeamSession) async -> TeamWriteOutcome {
+        switch action {
+        case .create, .join: guard AgeSessionGate.shared.enter(.clubJoin) else { return .notSent }
+        case .leave, .remove, .disband, .changeJoinMode: break
+        }
         var request: URLRequest?
         let command = commandWriter.flatMap { writer in Self.commandFields(action).map { (writer, $0) } }
         do {

@@ -24,7 +24,7 @@ struct MerchantOperationsHomeView: View {
         ("merchant.decor.section.store", [.profile, .businessStatus]),
         ("merchant.decor.section.brand", [.story, .decor]),
         ("merchant.decor.section.gallery", [.gallery]),
-        ("merchant.decor.section.character", [.character, .assets]),
+        ("merchant.decor.section.character", PlayerLaunch.aiFeaturesEnabled ? [.character, .assets] : []),
         ("merchant.decor.section.coop", [.cooperation, .cityNodes, .templates]),
     ]
     /// 常备权益 stays in the brand card (not a pp4 row).

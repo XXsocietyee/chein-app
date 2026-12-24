@@ -386,10 +386,13 @@ struct DirectorScreen: View {
                 sheetCard(L09DirSheetFixture.chapters)
                 OfficeText(copy: CheinCopy(zh: "解锁后不可撤回", en: "Unlocking can't be undone"), style: .footnote, color: CheinColor.warning, alignment: .center)
                     .frame(maxWidth: .infinity)
-                CheinButton(CheinCopy(zh: "确认解锁章节", en: "Unlock chapter").text(lang), haptic: .success) {
-                    sheet = nil
-                    let name: CheinCopy = L09DirSheetFixture.unlockedChapter
-                    office.report(CheinCopy(zh: "已解锁「\(name.zh)」", en: "Unlocked \"\(name.en)\""), .success)
+                // The sample writes nothing: its confirm (and toast) stays in previews only.
+                if CheinData.samplesAllowed {
+                    CheinButton(CheinCopy(zh: "确认解锁章节", en: "Unlock chapter").text(lang), haptic: .success) {
+                        sheet = nil
+                        let name: CheinCopy = L09DirSheetFixture.unlockedChapter
+                        office.report(CheinCopy(zh: "已解锁「\(name.zh)」", en: "Unlocked \"\(name.en)\""), .success)
+                    }
                 }
             }
         case .roles:
@@ -416,12 +419,14 @@ struct DirectorScreen: View {
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             } dock: {
+                if CheinData.samplesAllowed {
                 CheinButton(CheinCopy(zh: "确认分配", en: "Confirm assignment").text(lang), haptic: .success) {
                     sheet = nil
                     let person: L09DirSheetRow? = L09DirSheetFixture.rolePeople.first { $0.id == who } ?? L09DirSheetFixture.rolePeople.first
                     guard let person, L09DirSheetFixture.roleChips.indices.contains(role) else { return }
                     let job: CheinCopy = L09DirSheetFixture.roleChips[role]
                     office.report(CheinCopy(zh: "已分配：\(person.title.zh) · \(job.zh)", en: "Assigned: \(person.title.en) · \(job.en)"), .success)
+                }
                 }
             }
         case .incidents:
@@ -430,11 +435,13 @@ struct DirectorScreen: View {
                 sheetCard(L09DirSheetFixture.incidents)
                 L09DirGroupTitle(copy: CheinCopy(zh: "处理方式", en: "Resolution"), inset: false)
                 chipRow(L09DirSheetFixture.modes, selected: $mode)
-                CheinButton(CheinCopy(zh: "确认处理", en: "Confirm handling").text(lang), haptic: .success) {
-                    sheet = nil
-                    guard L09DirSheetFixture.modes.indices.contains(mode) else { return }
-                    let label: CheinCopy = L09DirSheetFixture.modes[mode]
-                    office.report(CheinCopy(zh: "已按「\(label.zh)」处理", en: "Handled: \(label.en)"), .success)
+                if CheinData.samplesAllowed {
+                    CheinButton(CheinCopy(zh: "确认处理", en: "Confirm handling").text(lang), haptic: .success) {
+                        sheet = nil
+                        guard L09DirSheetFixture.modes.indices.contains(mode) else { return }
+                        let label: CheinCopy = L09DirSheetFixture.modes[mode]
+                        office.report(CheinCopy(zh: "已按「\(label.zh)」处理", en: "Handled: \(label.en)"), .success)
+                    }
                 }
             }
         case .broadcast:
@@ -458,7 +465,10 @@ struct DirectorScreen: View {
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             } dock: {
-                CheinButton(CheinCopy(zh: "确认发送", en: "Confirm and send").text(lang), haptic: .success) { sendBroadcast() }
+                // The sample broadcast reaches nobody, so 确认发送 (and its 已发送给 n 人) stays in previews only.
+                if CheinData.samplesAllowed {
+                    CheinButton(CheinCopy(zh: "确认发送", en: "Confirm and send").text(lang), haptic: .success) { sendBroadcast() }
+                }
             }
         case .members:
             // C1 成员: counts, filter chips, the members (phone + copy, status), then 定向广播.
@@ -548,6 +558,7 @@ struct DirectorScreen: View {
                     (CheinCopy(zh: "置顶在俱乐部主页", en: "Pin on the club page"), $pinned),
                     (CheinCopy(zh: "只对成员可见", en: "Members only"), $membersOnly)
                 ])
+                if CheinData.samplesAllowed {
                 Button {
                     sheet = nil
                     present(.endTheme)
@@ -562,6 +573,7 @@ struct DirectorScreen: View {
                 }
                 .buttonStyle(OfficePressStyle())
                 .padding(.top, CheinSpace.side)
+                }
             } dock: {
                 EmptyView()
             }
@@ -772,6 +784,8 @@ struct DirectorScreen: View {
             return
         }
         sheet = nil
+        // Previews only: the button is hidden in Release and live sessions (the broadcast reaches nobody).
+        guard CheinData.samplesAllowed else { return }
         office.report(CheinCopy(zh: "已发送给 \(receivers.people) 人", en: "Sent to \(receivers.people) people"), .success)
     }
 }

@@ -14,6 +14,7 @@ Owner decision 2026-12-22 (approved): age policy is configured **per market** (`
 | Policy (logic) | `Core/AgePolicy.swift` | Pure `Sendable` value type resolved from `RegionalMarket`. Bands, admission, per-band feature gates, CN time policy, storage record. |
 | Tests | `Tests/CoreTests/AgePolicyTests.swift` | Swift Testing (`swift test`). |
 | UI mirror (data only) | `CheinUI/Sources/CheinRoute/CheinAgeGate.swift` | CheinUI can't import Core, so the app installs the resolved policy as data. Default `adultsOnly` = phase 1. |
+| System age range (one call site) | `CheinUI/Sources/CheinRoute/CheinAgeRangeBridge.swift` | US storefront: asked once per app start (`CheinAgeRangeLive`), decided by Core `SystemAgeCheck`, kept in memory only (`CheinAgeSession`). |
 | Install | `App/CheinAgeGateLive.swift` | `AgePolicy(market: storefrontMarket)` → `CheinAgeGate.current`, at launch (`QuestifyApp.init`) and at every live-session registration. |
 | Backend mirror | chengyin `AgeGatePolicy` + `@AgeGated` + `AgeGateAspect`; `ums_member.age_band`, `ums_member.adult_from` | Server enforcement on gated endpoints. |
 
@@ -83,7 +84,7 @@ be recomputed from it as time passes, and a minor band ends automatically on the
 | 开始之前 → 未成年人保护 row | 不满 18 周岁需要监护人授权后报名。 / Under 18s need a guardian's permission to sign up. | **Copy fix:** 城瘾目前只面向 18 周岁及以上的用户。 / Chein is currently for people 18 and older. (now matches the gate and LegalCopy §10) |
 | AppStorage keys `questify.ageGate.adult.v1` / `.declined.v1` | used | unchanged |
 | L15 `guardianFlowOpen` (live provider) | no live provider exists; DEBUG samples only | default from policy: CN and teen access on → false |
-| Declared Age Range request (external-game launch, iOS 26+) | `ageGates: 18` | US `ageGates: 13, 16, 18`; CN `18`. Mapping unchanged: lower ≥ 18 → adult, upper < 18 → under 18, declined/unknown → birth-date form (never adult) |
+| Declared Age Range request (external-game launch, iOS 26+) | `ageGates: 18` | US `ageGates: 13, 16, 18`; CN `18`. Mapping: lower ≥ 18 → adult, upper ≤ 18 → under 18 (the upper bound is the next gate above the age), declined/unknown → birth-date form (never adult). An answer from this app start is used again |
 | Club join apply, official event sign-up, checkout confirm, template publish, DM from profile, share live location, switch to merchant side | open to signed-in players | `CheinAgeGate.featureAllowed` guard first. Always true for adults; every signed-in player is an adult in phase 1 (`viewerBand = .adult`) |
 | Backend gated endpoints | open | `@AgeGated`. Adults and accounts with no recorded `age_band` (every existing account) pass. Only a stored minor band is denied |
 
@@ -93,9 +94,8 @@ What Apple asks of developers (Apple Developer news 2025-10-08, 2025-11-04, 2025
 
 1. **Declared Age Range API** (iOS 26+). From 2026-01-01, new Apple Accounts in Texas are age-assured. An app requests
    the range, and the response gives the category (under 13 / 13–15 / 16–17 / 18+), the assurance method, and whether
-   significant changes need consent. **Code:** `L15AgeRangeBridge` requests the policy's gates (US [13, 16, 18]). Today
-   it is called only on the external-game launch path (App Store 4.7.5). Phase 2 has to call it at account creation for
-   US accounts.
+   significant changes need consent. **Code:** `L15AgeRangeBridge` requests the policy's gates (US [13, 16, 18]). It is
+   asked once per app start in the US storefront, and on the external-game launch path when there is no answer yet.
 2. **Consent revocation.** A parent can withdraw consent for an app. The system then blocks the app from launching on
    the child's device, and the developer can receive an App Store Server Notification for it. **Code:** not handled yet.
    Phase 2 / backend has to subscribe to the notification and set the account to a restricted state.
