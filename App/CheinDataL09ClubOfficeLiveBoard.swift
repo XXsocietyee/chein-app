@@ -58,7 +58,7 @@ enum L09LiveBoardMap {
             }
             return L09BoardTeam(
                 id: id,
-                name: text(team, ["name", "teamName"]) ?? "#\(id)",
+                name: text(team, ["name", "teamName"]) ?? "#\(index + 1)", // the team's place, never the server id
                 state: state,
                 done: max(0, done),
                 total: total,
@@ -77,7 +77,11 @@ enum L09LiveBoardMap {
             stopGlyphs: glyphs,
             teams: teams,
             checkedIn: readiness["checkedInMembers"].tolerantInteger ?? readiness["arrived"].tolerantInteger,
-            expected: readiness["expectedMembers"].tolerantInteger ?? readiness["expected"].tolerantInteger
+            expected: readiness["expectedMembers"].tolerantInteger ?? readiness["expected"].tolerantInteger,
+            topicID: (projection.club["topicId"].integer).flatMap { (id: Int) -> Int? in id > 0 ? id : nil },
+            stopNames: projection.stations.map { (station: PlayWireValue) -> String in
+                text(station, ["nodeName", "name", "title"]) ?? "" // unnamed: the page says 第 n 站
+            }
         )
     }
 

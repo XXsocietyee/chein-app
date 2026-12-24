@@ -155,7 +155,7 @@ enum L09CustomersLive {
     /// A live row in the page's row shape (no sample avatar: the live row shows its initial).
     static func customer(_ row: L09LiveCustomer) -> ClubCustomer {
         let name: String = row.displayName ?? ""
-        let shownName: CheinCopy = name.isEmpty ? CheinCopy(zh: "未留姓名", en: "No name left") : server(name)
+        let shownName: CheinCopy = name.isEmpty ? CheinCopy(zh: "未留姓名", en: "No name given") : server(name)
         let summary: CheinCopy
         if row.pendingCount > 0 {
             if let topic = row.pendingTopic {
@@ -190,7 +190,7 @@ enum L09CustomersLive {
     /// The live detail as the page's person.
     static func person(_ detail: L09LiveCustomerDetail) -> ClubCustomer {
         let name: String = detail.displayName ?? ""
-        let shownName: CheinCopy = name.isEmpty ? CheinCopy(zh: "未留姓名", en: "No name left") : server(name)
+        let shownName: CheinCopy = name.isEmpty ? CheinCopy(zh: "未留姓名", en: "No name given") : server(name)
         var day: String = ""
         if let month = detail.lastMonth, let date = detail.lastDay {
             day = String(format: "%02d-%02d", month, date)

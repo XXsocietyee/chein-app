@@ -63,10 +63,16 @@ public struct L09LiveBoard: Sendable, Equatable {
     public let expected: Int?
     /// 20:46 — when the session ended (server text; nil when unknown).
     public let endedAt: String?
+    /// The session's theme (server `topicId`), so the title opens that theme; nil when the read carries none.
+    public let topicID: Int?
+    /// The stop names in order (the team view's 站点 list); empty when the read carries none.
+    public let stopNames: [String]
 
     public init(title: String?, running: Bool, ended: Bool, stopGlyphs: [String], teams: [L09BoardTeam],
-                checkedIn: Int?, expected: Int?, endedAt: String? = nil) {
+                checkedIn: Int?, expected: Int?, endedAt: String? = nil, topicID: Int? = nil, stopNames: [String] = []) {
         self.endedAt = endedAt
+        self.topicID = topicID
+        self.stopNames = stopNames
         self.title = title
         self.running = running
         self.ended = ended
@@ -104,14 +110,18 @@ enum L09LiveBoardFixture {
                          elapsedText: nil, memberCount: 4, updatedText: nil, issue: nil)
         ],
         checkedIn: 16,
-        expected: 18
+        expected: 18,
+        stopNames: stopNames
     )
+
+    /// Preview only — the prototype's STOPS.
+    static let stopNames = ["外白渡桥", "礼查饭店", "上海大厦", "邮政大楼", "四行仓库", "乍浦路桥", "苏河湾", "天后宫"]
 }
 
 extension L09LiveBoardFixture {
     /// Preview only — `ended`: positions frozen at the last finished stop (`stopName(done - 1)`), ended 20:46.
     static var endedBoard: L09LiveBoard {
-        let names = ["外白渡桥", "礼查饭店", "上海大厦", "邮政大楼", "四行仓库", "乍浦路桥", "苏河湾", "天后宫"]
+        let names = stopNames
         let teams = board.teams.map { team -> L09BoardTeam in
             guard team.state != .finished else { return team }
             let index = max(team.done - 1, 0)
@@ -120,7 +130,7 @@ extension L09LiveBoardFixture {
                                 memberCount: team.memberCount, updatedText: team.updatedText, issue: team.issue)
         }
         return L09LiveBoard(title: board.title, running: false, ended: true, stopGlyphs: board.stopGlyphs, teams: teams,
-                            checkedIn: board.checkedIn, expected: board.expected, endedAt: "20:46")
+                            checkedIn: board.checkedIn, expected: board.expected, endedAt: "20:46", stopNames: stopNames)
     }
 
     struct Member {

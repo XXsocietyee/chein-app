@@ -12,6 +12,8 @@ extension L09ClubOfficeLive: L09PayoutData {
         return PayoutReceiverBridge.payoutOpen(session)
     }
 
+    var l09PayoutBindOpen: Bool { l09PayoutWritesOpen && PayoutReceiverBridge.weChatCode != nil }
+
     func l09PayoutDefaultClub() async -> CheinLoad<Int> {
         guard let session else { return .failed(message: "") }
         do {

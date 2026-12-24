@@ -314,7 +314,10 @@ struct OfficePage<Content: View>: View {
     var titleAccessory: AnyView?
     /// A full-bleed hero page: the scroll content starts under the transparent bar and status bar.
     var bleedsTop: Bool = false
+    /// The bar title once the hero has scrolled away (`data-hero-title`); nil keeps `navTitle`.
+    var scrolledTitle: CheinCopy?
     @ViewBuilder var content: () -> Content
+    @State private var pastHero = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -335,12 +338,13 @@ struct OfficePage<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .ignoresSafeArea(.container, edges: bleedsTop ? .top : [])
+        .modifier(OfficeHeroTitle(enabled: scrolledTitle != nil, past: $pastHero))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             if eventOps { CheinAmbientGround().ignoresSafeArea() }
             else { CheinColor.ground.ignoresSafeArea() }
         }
-        .navigationTitle((showsLargeTitle ? title : navTitle)?.text(lang) ?? "")
+        .navigationTitle((showsLargeTitle ? title : (pastHero ? scrolledTitle : nil) ?? navTitle)?.text(lang) ?? "")
         .officeTitleMode(large: showsLargeTitle)
         .navigationBarBackButtonHidden(onCancel != nil)
         .toolbar {
@@ -356,6 +360,28 @@ struct OfficePage<Content: View>: View {
             if let trailing {
                 ToolbarItem(placement: .officeTrail) { trailing }
             }
+        }
+    }
+}
+
+/// Tracks whether the hero (about 240 pt) has scrolled under the bar (iOS 18 / macOS 15).
+private struct OfficeHeroTitle: ViewModifier {
+    let enabled: Bool
+    @Binding var past: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            if #available(iOS 18, macOS 15, *) {
+                content.onScrollGeometryChange(for: Bool.self) { geo in
+                    geo.contentOffset.y + geo.contentInsets.top > 240
+                } action: { _, now in
+                    if now != past { past = now }
+                }
+            } else {
+                content
+            }
+        } else {
+            content
         }
     }
 }
