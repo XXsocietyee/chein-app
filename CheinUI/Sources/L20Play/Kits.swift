@@ -2046,7 +2046,7 @@ struct CompassKit: View {
         guard let facing else { return L20Copy.both("罗盘", "Compass").text(lang) }
         let face = Int((facing.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360).rounded())
         let off = Int(abs(needle).rounded())
-        if aligned { return lang == .en ? "Facing \(face)° · on the Bund" : "朝向 \(face)° · 对准外滩了" }
+        if aligned { return lang == .en ? "Facing \(face)° · aimed at the Bund" : "朝向 \(face)° · 对准外滩了" }
         return lang == .en ? "Facing \(face)° · \(off)° from the Bund" : "朝向 \(face)° · 离外滩还差 \(off)°"
     }
 

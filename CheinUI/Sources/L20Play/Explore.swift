@@ -1816,7 +1816,7 @@ struct ExploreReviewSheet: View {
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
             }
         }
-        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit the review").text(lang))) {
+        .accessibilityAction(named: Text(L20Copy.both("提交评价", "Submit review").text(lang))) {
             guard ready else { session.report("体验说明至少 2 个字"); return }
             laneClose(session, laneNav)
             session.report("评价已提交，审核通过后公开")
