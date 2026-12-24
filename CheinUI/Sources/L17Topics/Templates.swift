@@ -40,25 +40,20 @@ struct L17TemplateDetail: View {
     /// The my-project template behind this page (owner writes), if it is one.
     private var ownRef: (kind: String, id: Int)? { L17LiveCache.projectRefs[gameID] }
 
-    /// True when the server answered; a failed read over a shown game keeps it on screen.
-    @discardableResult
-    private func loadLive() async -> Bool {
-        guard liveMode, let id = serverID, let provider = L17Live.provider else { return false }
+    private func loadLive() async {
+        guard liveMode, let id = serverID, let provider = L17Live.provider else { return }
         if L17LiveCache.games[gameID] == nil { livePhase = "loading" }
         switch await provider.l17Game(id: id) {
         case .loaded(let value):
             L17LiveCache.games[gameID] = L17Live.game(value, samples: L17Data.sampleShelfGames + L17Data.sampleGuideTemplates, id: gameID)
             L17LiveCache.gameDetails[gameID] = L17Live.detail(value)
             livePhase = "normal"
-            return true
         case .empty:
             livePhase = "missing-param"
-            return true
         case .failed:
             livePhase = L17LiveCache.games[gameID] == nil ? "error" : "normal"
-            return false
         case .loading:
-            return false
+            break
         }
     }
 
@@ -133,9 +128,8 @@ struct L17TemplateDetail: View {
         .onChange(of: session.menuTick) { _, _ in handleMenu() }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
         .task { await loadLive() }
-        .refreshable {
-            if liveMode, !(await loadLive()) { session.report(L17Copy("加载失败", "Couldn’t load")) }
-        }
+        // Only `loadLive()` (owned by #1072); it keeps a shown game after a failed read but cannot say the read failed.
+        .refreshable { await loadLive() }
         .onAppear {
             // Review state: the page with its report sheet up.
             guard session.pageState == "report" else { return }
@@ -983,7 +977,7 @@ struct L17TopicTemplateDetail: View {
         .onAppear { L17LiveCache.chaptersKey = liveMode ? themeKey : nil }
         .task { await loadLive() }
         .refreshable {
-            if liveMode, !(await loadLive()) { session.report(L17Copy("加载失败", "Couldn’t load")) }
+            if liveMode, !(await loadLive()) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         }
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {

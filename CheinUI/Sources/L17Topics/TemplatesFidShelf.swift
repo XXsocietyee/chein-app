@@ -53,7 +53,7 @@ struct L17TemplateShelf: View {
             themesPhase = "empty"
             return true
         case .failed:
-            if !(refresh && themesPhase == "normal") { themesPhase = "error" }
+            if !refresh { themesPhase = "error" }
             return false
         case .loading:
             return false
@@ -75,7 +75,7 @@ struct L17TemplateShelf: View {
             gamesPhase = "empty"
             return true
         case .failed:
-            if !(refresh && gamesPhase == "normal") { gamesPhase = "error" }
+            if !refresh { gamesPhase = "error" }
             return false
         case .loading:
             return false
@@ -138,7 +138,7 @@ struct L17TemplateShelf: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.push, value: session.shelfTab)
         .refreshable {
-            // 已刷新 only after a read that worked; a failed one keeps the list and says so.
+            // A read that worked says nothing (the success haptic only); a failed one keeps the page and says so.
             let answered: Bool
             if provider != nil {
                 answered = await reloadTab(refresh: true)
@@ -149,9 +149,8 @@ struct L17TemplateShelf: View {
             await MainActor.run {
                 if answered {
                     refreshTick += 1
-                    session.report(L17Copy("已刷新", "Refreshed"))
                 } else {
-                    session.report(L17Copy("加载失败", "Couldn’t load"))
+                    session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
                 }
             }
         }

@@ -97,22 +97,26 @@ class TopicPreviewLive(unittest.TestCase):
 
 
 class ShelfRefreshNeedsAnAnswer(unittest.TestCase):
-    """template-shelf: 已刷新 only after a read that worked; a failed refresh keeps the list."""
+    """template-shelf: a refresh that worked says nothing; a failed one keeps the page and says 刷新失败，请重试.
+
+    Moved by #1087 (ui-3 rule for every pull to refresh): 已刷新 is gone and a failed refresh keeps any shown state.
+    """
 
     def setUp(self):
         self.page = read(L17 + "TemplatesFidShelf.swift")
 
-    def test_refreshed_toast_is_gated_on_the_answer(self):
+    def test_only_a_failed_refresh_says_something(self):
         block = between(self.page, ".refreshable {", ".sheet(isPresented:")
         self.assertIn("answered = await reloadTab(refresh: true)", block)
+        self.assertNotIn("已刷新", block)
         gate = block.index("if answered {")
-        self.assertLess(gate, block.index('L17Copy("已刷新"'))
-        self.assertIn('L17Copy("加载失败"', block[gate:])
+        self.assertIn('session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again"))', block[gate:])
+        self.assertNotIn("加载失败", block)
 
     def test_failed_refresh_keeps_the_list(self):
         for phase in ("themesPhase", "gamesPhase"):
             self.assertIn(f'if !refresh {{ {phase} = "loading" }}', self.page)
-            self.assertIn(f'if !(refresh && {phase} == "normal") {{ {phase} = "error" }}', self.page)
+            self.assertIn(f'if !refresh {{ {phase} = "error" }}', self.page)
 
 
 class PassOrderAssistantOpensSupport(unittest.TestCase):

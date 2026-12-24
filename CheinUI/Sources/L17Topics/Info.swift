@@ -125,7 +125,7 @@ struct L17InfoGuide: View {
         guard provider != nil else { return }
         let games = await loadGames(refresh: true)
         let docs = await loadDocs(refresh: true)
-        if !(games && docs) { session.report(L17Copy("加载失败", "Couldn’t load")) }
+        if !(games && docs) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
     }
 
     private func mode(_ title: CheinCopy, _ line: CheinCopy, _ symbol: String, index: Int, action: @escaping () -> Void) -> some View {
@@ -340,7 +340,7 @@ struct L17InfoDetail: View {
         .toolbar { toolbarItems }
         .task { await load() }
         .refreshable {
-            if provider != nil, !(await load(refresh: true)) { session.report(L17Copy("加载失败", "Couldn’t load")) }
+            if provider != nil, !(await load(refresh: true)) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         }
     }
 

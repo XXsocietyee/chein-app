@@ -103,7 +103,7 @@ struct L17TopicPreview: View {
         }
         // Inside `l17Chrome`, so its sheets do not inherit the pull.
         .refreshable {
-            if liveMode, !(await loadLive()) { session.report(L17Copy("加载失败", "Couldn’t load")) }
+            if liveMode, !(await loadLive()) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, typeSize)

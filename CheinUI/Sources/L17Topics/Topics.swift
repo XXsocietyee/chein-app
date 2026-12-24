@@ -336,7 +336,7 @@ struct L17TopicDetail: View {
         }
         .task { await loadLive() }
         .refreshable {
-            if liveMode, !(await loadLive()) { session.report(L17Copy("加载失败", "Couldn’t load")) }
+            if liveMode, !(await loadLive()) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         }
         .task(id: routeReads) { await readRuns() }
         // The name only: the shell reloads the avatar at every return to the app.
@@ -3378,7 +3378,7 @@ struct L17TopicTickets: View {
             }
         }
         .refreshable {
-            if provider != nil, !(await load(refresh: true)) { session.report(L17Copy("加载失败", "Couldn’t load")) }
+            if provider != nil, !(await load(refresh: true)) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         }
         .l17Chrome($session)
         .task { await load() }

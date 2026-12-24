@@ -45,9 +45,12 @@ REFRESH_PAGES = (
     ("my-templates", "MyTemplates.swift", "struct L17MyTemplates: View {", "private static func status("),
 )
 
+# ui-3 rule for every pull to refresh in the app (PR #1087 review): one wording, nothing after a refresh that worked.
+REFRESH_FAILED = 'session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again"))'
+
 
 class PullToRefresh(unittest.TestCase):
-    """32: each live L17 server page re-reads on a pull, keeps what it shows, and says 加载失败 when the read fails."""
+    """32: each live L17 server page re-reads on a pull, keeps what it shows, and says 刷新失败，请重试 when the read fails."""
 
     def page(self, rel, start, end):
         return between(read(L17 + rel), start, end)
@@ -61,11 +64,19 @@ class PullToRefresh(unittest.TestCase):
                 self.assertNotIn("已刷新", page)
                 self.assertNotIn("isLoading = true", pull)
 
-    def test_failed_pull_says_couldnt_load(self):
+    def test_failed_pull_says_couldnt_refresh(self):
         for name, rel, start, end in REFRESH_PAGES:
+            if name == "template-detail":
+                continue  # its loadLive() belongs to #1072 and cannot report a failed read; see the next test
             with self.subTest(page=name):
                 page = self.page(rel, start, end)
-                self.assertIn('session.report(L17Copy("加载失败", "Couldn’t load"))', page)
+                self.assertIn(REFRESH_FAILED, page)
+                self.assertNotIn('session.report(L17Copy("加载失败"', page)
+
+    def test_template_detail_pull_only_calls_load_live(self):
+        page = self.page("Templates.swift", "struct L17TemplateDetail: View {", "struct L17PreviewSheet: View {")
+        self.assertIn(".refreshable { await loadLive() }", page)
+        self.assertIn("    private func loadLive() async {\n        guard liveMode, let id = serverID, let provider = L17Live.provider else { return }", page)
 
     def test_sheets_do_not_inherit_the_pull(self):
         for name, rel, start, end in REFRESH_PAGES:
