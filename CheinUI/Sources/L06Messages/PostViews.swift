@@ -90,7 +90,7 @@ struct PostDetailView: View {
             guard let liveID else { return }
             Task { @MainActor in await loadLive(liveID) }
         }
-        .l06EdgeBack()
+        // No hand-made edge drag here: the system back swipe (or the frame's) is the only one (audit 2).
         .cheinShareSheet(isPresented: $liveSharing) {
             if let share = liveShare {
                 CheinShareSheet(name: share.name, text: share.text, link: share.link, onCopied: {

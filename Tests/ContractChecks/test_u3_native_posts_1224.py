@@ -57,5 +57,12 @@ class PostDraftsPushTests(unittest.TestCase):
         self.assertIn('.navigationTitle(CheinCopy(zh: "草稿箱", en: "Drafts").text(lang))', page)
 
 
+class PostDetailEdgeBackTests(unittest.TestCase):
+    """2: post-detail draws no second hand-made edge drag over the system back swipe."""
+
+    def test_post_detail_has_no_l06_edge_back(self):
+        self.assertNotIn('.l06EdgeBack()', read(L06 + 'PostViews.swift'))
+
+
 if __name__ == '__main__':
     unittest.main()
