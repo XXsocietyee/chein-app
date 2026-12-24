@@ -126,6 +126,7 @@ extension L09DirFixture {
         line(3, "成员待同步", "Members to sync", "0 人", "0 people")
     ]
     static let prepWarn = CheinCopy(zh: "还有 1 个站点未准备", en: "1 stop isn't ready yet")
+    static let notReadyStop = CheinCopy(zh: "第 3 站 旧钟楼", en: "Stop 3 Old Clock Tower")
 
     /// D9 活动漏斗 · 完成情况.
     static let funnel: [(String, CheinCopy)] = [
@@ -162,6 +163,7 @@ extension L09DirFixture {
     static let prepStops: [L09DirLine] = []
     static let prepTeams: [L09DirLine] = []
     static let prepWarn = CheinCopy(zh: "", en: "")
+    static let notReadyStop = CheinCopy(zh: "", en: "")
     static let funnel: [(String, CheinCopy)] = []
     static let completion: [L09DirLine] = []
     static let seriesDates: [L09DirLine] = []
@@ -327,7 +329,7 @@ enum L09DirPill: String, CaseIterable, Identifiable {
 
     var title: CheinCopy {
         switch self {
-        case .unlock: CheinCopy(zh: "手动放行", en: "Manual release")
+        case .unlock: CheinCopy(zh: "章节控制", en: "Chapter control")
         case .teams: CheinCopy(zh: "队伍进度", en: "Team progress")
         case .roles: CheinCopy(zh: "角色分配", en: "Role assignment")
         case .incidents: CheinCopy(zh: "现场事件", en: "On-site events")
@@ -342,20 +344,21 @@ enum L09DirPill: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Sheets holding a textarea open full screen (owner rule in `proto.js`).
+    /// Sheets holding a text field open full screen (owner rule in `proto.js`).
     var full: Bool {
-        self == .unlock || self == .broadcast || self == .pauseStation
+        self == .broadcast || self == .pauseStation
     }
 
-    /// D tall sheets without a textarea (`{ tall: true }` in the prototype).
+    /// D tall sheets (`{ tall: true }` in the prototype).
     var tall: Bool {
         self == .roles || self == .members || self == .merchants || self == .invite || self == .more || self == .rules
+            || self == .broadcast
     }
 }
 
 /// A centred confirm (`P.openDialog`) and what its primary does.
 enum L09DirAsk: String, Identifiable {
-    case prepare, start, pauseRun, resume, end, hideBoard, showBoard, offline, cancelSession
+    case prepare, start, pauseRun, resume, end, hideBoard, showBoard, offline, cancelSession, endTheme, notReady
 
     var id: String { rawValue }
 
@@ -365,11 +368,13 @@ enum L09DirAsk: String, Identifiable {
         case .start: CheinCopy(zh: "确认开局", en: "Confirm start")
         case .pauseRun: CheinCopy(zh: "确认暂停本局", en: "Confirm pause this session")
         case .resume: CheinCopy(zh: "确认恢复本局", en: "Confirm resume this session")
-        case .end: CheinCopy(zh: "结束这场活动？", en: "End this event?")
+        case .end: CheinCopy(zh: "确认结束活动？", en: "End the event?")
         case .hideBoard: CheinCopy(zh: "隐藏榜单", en: "Hide leaderboard")
         case .showBoard: CheinCopy(zh: "显示榜单", en: "Show leaderboard")
         case .offline: CheinCopy(zh: "开始离线记录", en: "Start offline notes")
-        case .cancelSession: CheinCopy(zh: "取消本场？", en: "Cancel this session?")
+        case .cancelSession: CheinCopy(zh: "确认取消本场？", en: "Cancel this session?")
+        case .endTheme: CheinCopy(zh: "确认结束主题？", en: "End the theme?")
+        case .notReady: L09DirFixture.prepWarn
         }
     }
 
@@ -383,12 +388,13 @@ enum L09DirAsk: String, Identifiable {
         case .start: return CheinCopy(zh: "开局后玩家将按当前角色和节点状态进入活动。", en: "After start, players enter with their current roles and station state.")
         case .pauseRun, .resume: return rules
         case .end:
-            return CheinCopy(
-                zh: "结束后不能再核销、不能再改队伍与角色；已产生的结算事实会保留。此操作不可撤销。",
-                en: "After it ends, you can no longer redeem, or change teams and roles; settlement facts already generated are kept. This can’t be undone."
-            )
+            return CheinCopy(zh: "玩家将不能再提交，复盘随后生成。", en: "Players can no longer submit. The recap follows.")
         case .cancelSession:
-            return CheinCopy(zh: "本场会下架、退款并终止候补，已报名的订单原价退回。", en: "The session is taken down, refunded and its waitlist closed; sign-ups are refunded in full.")
+            return CheinCopy(zh: "会下架本场、处理退款并终止候补。已核销的部分不退。", en: "The session is taken down, refunds are processed and the waitlist ends. Redeemed parts are not refunded.")
+        case .endTheme:
+            return CheinCopy(zh: "停止售卖，未核销的票原价退回。不可撤回。", en: "Sales stop and unredeemed tickets are refunded in full. This can't be undone.")
+        case .notReady:
+            return L09DirFixture.notReadyStop
         case .hideBoard: return CheinCopy(zh: "隐藏后玩家将暂时看不到榜单。", en: "Players won't see the leaderboard until you show it again.")
         case .showBoard: return CheinCopy(zh: "确认对玩家显示当前榜单？", en: "Show the current leaderboard to players?")
         case .offline:
@@ -408,18 +414,20 @@ enum L09DirAsk: String, Identifiable {
         case .hideBoard, .showBoard: CheinCopy(zh: "确认", en: "Confirm")
         case .offline: CheinCopy(zh: "开始记录", en: "Start notes")
         case .cancelSession: CheinCopy(zh: "取消本场", en: "Cancel session")
+        case .endTheme: CheinCopy(zh: "结束主题", en: "End theme")
+        case .notReady: CheinCopy(zh: "去看看", en: "Take a look")
         }
     }
 
     var cancel: CheinCopy {
         switch self {
-        case .end, .cancelSession: CheinCopy(zh: "再想想", en: "Not now")
+        case .end, .cancelSession, .endTheme: CheinCopy(zh: "再想想", en: "Not now")
         case .offline: CheinCopy(zh: "暂不开始", en: "Not now")
         default: CheinCopy(zh: "取消", en: "Cancel")
         }
     }
 
-    var destructive: Bool { self == .end || self == .cancelSession }
+    var destructive: Bool { self == .end || self == .cancelSession || self == .endTheme }
 }
 
 /// `B.row({ title, sub, value, tone })` — a team / station row; tapping a team opens 队伍进度.
@@ -428,6 +436,8 @@ struct L09DirRow: View {
     var subtitle: CheinCopy?
     var value: CheinCopy?
     var tone: L09DirTone = .plain
+    /// `chev: true` in the prototype's row.
+    var chevron: Bool = false
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
 
@@ -437,6 +447,7 @@ struct L09DirRow: View {
             subtitle: subtitle?.text(lang),
             value: value?.text(lang),
             valueColor: tone.color,
+            showsChevron: chevron,
             action: action
         )
     }
