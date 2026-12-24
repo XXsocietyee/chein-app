@@ -347,7 +347,7 @@ struct L01ChanMessagesHead: View {
     let write: () -> Void
     /// Gets the button's frame (the sample page's lift menu).
     var more: ((CGRect) -> Void)? = nil
-    /// The live page's ⋯: a system `Menu` with these items (audit 8). Empty: the button does nothing, as before.
+    /// The live page's ⋯: a system `Menu` with these items (audit 8). Empty: no ⋯ at all. nil: the sample page's lift.
     var items: [L01ChanLiftItem]? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -363,8 +363,11 @@ struct L01ChanMessagesHead: View {
             if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
             HStack(spacing: CheinRadius.xs) {
                 L01ChanGlassButton(symbol: "pencil", label: CheinCopy(zh: "新消息", en: "New messages"), action: write)
-                if let items, !items.isEmpty {
-                    L01ChanGlassMenu(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), items: items)
+                if let items {
+                    // Live: no items (signed out) draws no ⋯, never a button that does nothing.
+                    if !items.isEmpty {
+                        L01ChanGlassMenu(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), items: items)
+                    }
                 } else {
                     L01ChanAnchor { frame in
                         L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { more?(frame()) }

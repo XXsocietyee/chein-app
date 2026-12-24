@@ -29,6 +29,9 @@ class PostEditorSheetTests(unittest.TestCase):
         self.assertIn('return', opener[opener.index('"post-compose"'):])
         self.assertIn('.sheet(item: $editor, onDismiss: rereadAfterEdit)', post)
         self.assertIn('L06MessagesScreen(pageID: "post-compose", params: request.params)', post)
+        # The sheet starts its own navigation: it never pushes onto the stack of the page under it.
+        sheet = body(post, '.sheet(item: $editor, onDismiss: rereadAfterEdit) {', '.fullScreenCover(')
+        self.assertIn('.cheinOwnsNavigation()', sheet)
         self.assertNotRegex(post, r'session\.go\("post-compose"')
 
     def test_after_saving_the_post_is_read_again(self):
@@ -47,7 +50,10 @@ class PostDraftsPushTests(unittest.TestCase):
         self.assertIn('L06PostDraftsPage(entries: draftEntries, pick: pickDraft, remove: removeDraft)', root)
         self.assertIn('draftsShown = true', body(compose, 'private func openDrafts()', 'private func reloadDrafts()'))
         self.assertNotIn('sheet = .drafts', compose)
-        self.assertNotIn('U3PostDraftsSheet(', compose)
+        # The drafts rows exist once, in L06PostDraftsPage: the old sheet and its case are gone.
+        editor = read(L06 + 'U3PostEditor.swift')
+        self.assertNotIn('U3PostDraftsSheet', editor + compose)
+        self.assertNotRegex(body(editor, 'enum U3PostEditorSheet', '}'), r'\bdrafts\b')
 
     def test_the_drafts_page_has_no_close_of_its_own(self):
         page = body(read(L06 + 'PostComposeSheet.swift'), 'struct L06PostDraftsPage: View {', 'struct L06ComposeRemoveButton')
@@ -119,6 +125,12 @@ class ChannelSystemMenuTests(unittest.TestCase):
         self.assertIn('Button(role: item.destructive ? .destructive : nil) { item.run() }', kit)
         parts = read(L01 + 'L01ChannelParts.swift')
         self.assertEqual(parts.count('L01ChanGlassMenu(symbol: "ellipsis"'), 2)
+
+    def test_live_messages_head_draws_no_dead_more_button(self):
+        head = body(read(L01 + 'L01ChannelParts.swift'), 'struct L01ChanMessagesHead: View {', 'struct L01ChanMessageRow')
+        live = head[head.index('if let items {'):head.index('} else {', head.index('if let items {'))]
+        self.assertIn('if !items.isEmpty {', live)
+        self.assertNotIn('L01ChanGlassButton', live)
 
 
 class ChannelBannerTests(unittest.TestCase):

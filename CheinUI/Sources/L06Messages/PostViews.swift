@@ -86,7 +86,9 @@ struct PostDetailView: View {
         .animation(CheinMotion.push, value: phase)
         .onAppear(perform: load)
         .sheet(item: $editor, onDismiss: rereadAfterEdit) { request in
+            // A system sheet starts a new presentation: the editor's lane owns its stack, never the page under the sheet.
             L06MessagesScreen(pageID: "post-compose", params: request.params)
+                .cheinOwnsNavigation()
         }
         .fullScreenCover(isPresented: $showViewer, onDismiss: runAfterViewer) {
             L06PostViewer(count: viewerCount, index: $viewerIndex, close: { closeViewer() }, forward: canShare ? { afterViewer = { stageShare() } } : nil, more: { viewerMore() }, paths: viewerPaths)
@@ -1638,14 +1640,14 @@ struct PostDetailView: View {
     )
 }
 
-/// A live post's share: the feed's rule (name from the text, else the author; text up to 80 characters; the post's own
-/// link only while a share base is set). nil when there is neither text nor a link.
 /// One opening of the post editor sheet (`PostDetailView.editor`).
 struct L06EditorRequest: Identifiable {
     let id = UUID()
     let params: [String: String]
 }
 
+/// A live post's share: the feed's rule (name from the text, else the author; text up to 80 characters; the post's own
+/// link only while a share base is set). nil when there is neither text nor a link.
 struct L06PostShare: Equatable {
     let name: String
     let text: String

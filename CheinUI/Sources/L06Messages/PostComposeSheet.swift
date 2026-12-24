@@ -375,9 +375,6 @@ struct PostComposeView: View {
     @ViewBuilder
     private func editorSheet(_ item: U3PostEditorSheet) -> some View {
         switch item {
-        case .drafts:
-            // Pushed instead (`draftsShown`).
-            EmptyView()
         case .topic:
             U3PostTopicSheet(pick: { topic in
                 extras.topic = topic
@@ -959,7 +956,7 @@ struct PostComposeView: View {
 }
 
 /// 草稿箱 (audit 5), pushed inside the editor's own `NavigationStack`: the system back returns to the editor. The rows
-/// and the empty box are those of the approved drafts sheet (`U3PostDraftsSheet`).
+/// and the empty box are those of the approved drafts sheet (post.js `drafts`).
 struct L06PostDraftsPage: View {
     let entries: [U3PostDraftEntry]
     let pick: (String) -> Void
