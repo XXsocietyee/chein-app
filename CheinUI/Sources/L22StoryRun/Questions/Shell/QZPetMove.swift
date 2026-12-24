@@ -42,12 +42,12 @@ private struct QZPetMoving: ViewModifier {
         }
     }
 
-    /// 第一下跳 34，落地再跳 20；选择的第一下是压扁以后弹起来。
+    /// 第一下跳 34，落地再跳 20，站在「继续」右边时 10 和 6；选择的第一下是压扁以后弹起来。
     private func lift(_ t: Double, _ p: SRPetFlourish) -> Double {
         func hop(_ t: Double, _ height: Double) -> Double { t > 0 && t < 0.52 ? sin(t / 0.52 * .pi) * height : 0 }
         return switch visit.move {
-        case .hops, .spin: hop(t, 34) + hop(t - 0.62, 20)
-        case .press: p.y + hop(t - 0.62, 20)
+        case .hops, .spin: hop(t, visit.asideButton ? 10 : 34) + hop(t - 0.62, visit.asideButton ? 6 : 20)
+        case .press: p.y * (visit.asideButton ? 0.3 : 1) + hop(t - 0.62, visit.asideButton ? 6 : 20)
         case .none, .tug: 0
         }
     }

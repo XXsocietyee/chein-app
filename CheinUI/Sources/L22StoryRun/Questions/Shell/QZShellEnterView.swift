@@ -76,13 +76,13 @@ struct QZShellEnterView: View {
 
     private func write(_ ctx: GraphicsContext, _ marks: [QZGlyphMark]) {
         var ready: [String: GraphicsContext.ResolvedText] = [:]
-        let box = CGSize(width: 400, height: 400)
+        let box = CGSize(width: 400, height: 400), ink = context.look == .paper ? 1 : 0.86
         for mark in marks {
             let g = enter.glyphs[mark.index], key = "\(g.char)\(g.size)"
             let text = ready[key] ?? ctx.resolve(Text(g.char).font(font(g.size, .regular)).foregroundColor(Color(context.skin.ink)))
             ready[key] = text
             var c = ctx
-            c.opacity *= mark.alpha * 0.86 // 故事正文就是这么深，满色开头会亮一下
+            c.opacity *= mark.alpha * ink // 故事正文多深就多深，不然开头会跳一下
             c.translateBy(x: mark.x, y: mark.y)
             if mark.angle != 0 { c.rotate(by: .radians(mark.angle)) }
             c.scaleBy(x: mark.scaleX, y: mark.scaleY)

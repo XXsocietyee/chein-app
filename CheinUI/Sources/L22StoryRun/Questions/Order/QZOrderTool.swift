@@ -21,7 +21,7 @@ struct QZOrderToolArt: View, Equatable {
             }
         }
         .frame(width: width, height: Self.height)
-        .shadow(color: .black.opacity(look == .paper ? 0.2 : look == .cyber ? 0 : 0.5), radius: look == .paper ? 1.5 : 2.25, y: look == .paper ? 1.5 : 2) // 网页的影子按两倍图的像素写，这里减半
+        .shadow(color: .black.opacity(look == .paper || look == .cyber ? 0 : 0.5), radius: 2.25, y: 2) // 网页的影子按两倍图的像素写，这里减半
     }
 
     private func box(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ r: Double = 0) -> Path { Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r) }
@@ -30,7 +30,10 @@ struct QZOrderToolArt: View, Equatable {
     private func brush(_ c: inout GraphicsContext, _ skin: Skin) {
         let w = min(92, column * 0.8), n = 9, s = w / Double(n)
         let ink = Color(skin.isLight ? skin.ink.mixed(RGBA(0x8a5f2e), 0.6) : skin.ink), paper = Color(skin.isLight ? RGBA(0xEFE7D6) : skin.ground.mixed(skin.ink, 0.3))
-        c.fill(box(-w / 2, -60, w, 40, 3), with: .color(paper))
+        c.drawLayer { shaft in // 只有笔杆有影子，笔毛贴着纸
+            shaft.addFilter(.shadow(color: Color(RGBA(0x281C0C)).opacity(0.2), radius: 1.5, y: 1.5))
+            shaft.fill(box(-w / 2, -60, w, 40, 3), with: .color(paper))
+        }
         for i in 0..<n {
             let x = -w / 2 + Double(i) * s
             let shade = Gradient(stops: [.init(color: ink.opacity(0.5), location: 0), .init(color: ink.opacity(0.12), location: 0.35), .init(color: ink.opacity(0.34), location: 1)])

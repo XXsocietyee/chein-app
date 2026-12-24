@@ -106,6 +106,8 @@ export class Session {
     this.pending = { id, questionID: this.question.id, payload: clone(p), seq: STEPWISE.includes(this.body.kind) ? this.seq : null }; this.go('sending'); return this.pending;
   }
   resend() { if (this.phase !== 'unsent' || !this.pending) return null; this.go('sending'); return this.pending; }
+  /** 限时到了：没送到的不算，收题；还在等回执的先等 */
+  expire(v) { if (this.isOver || this.phase === 'sending') return false; this.pending = null; this.misses += 1; this.go('ended', v); return true; }
   offline(id) { if (this.phase === 'sending' && this.pending?.id === id) this.go('unsent'); }
   refused(id, retryAt = 0) { if (this.pending?.id !== id || !['sending', 'unsent'].includes(this.phase)) return; this.pending = null; this.go('playing'); this.readyAt = Math.max(this.readyAt, retryAt); }
   receive(v, id, now) {
@@ -157,15 +159,24 @@ export function standing(saved, question, scope, passed = false, seq = 0) {
   if (p.t === 'placement' && c?.t === 'placement' && Object.keys(p.map).every(k => c.map[k] === p.map[k])) return 'delivered';
   return fits(p, question.body) ? 'waiting' : 'unknown';
 }
-const words = t => (t ?? '').split('\n').some(l => l.trim()), ending = step => [step.title, step.text].filter(words).join('\n');
 export class Shell {
   constructor(question, { scope = '局', missedBefore = false, passed = null, answer = null, judge = null, saved = null, endingWritten = false } = {}) {
     this.scope = scope; const s = this.s = new Session(question, { missedBefore, passed }); if (judge) s.restore(judge);
-    this.answered = clone(s.question); this.answer = answer ?? s.question.confirmed; this.stage = s.isOver ? 'reading' : 'entering'; this.message = null; this.refusals = 0; this.finalState = 'none'; this.isRestored = false; this.lastPick = null; this.path = []; this.box = saved; this.isEndingWritten = endingWritten && s.isOver && s.body.kind === 'story';
+    this.answered = clone(s.question); this.answer = answer ?? s.question.confirmed; this.stage = s.isOver ? 'reading' : 'entering'; this.message = null; this.refusals = 0; this.finalState = 'none'; this.isRestored = false; this.lastPick = null; this.path = []; this.box = saved; this.deadline = null; this.heldUntil = null; this.isEndingWritten = endingWritten && s.isOver && s.body.kind === 'story';
     if (s.isOver || !saved || standing(saved, s.question, scope, false, s.seq) !== 'waiting') return;
     s.entered(); if (s.submit(saved.payload, 0, saved.requestID)) { s.offline(saved.requestID); this.answer = added(saved.payload, s.question.confirmed); this.isRestored = true; if (saved.payload.t === 'pick') this.lastPick = saved.payload.index; this.stage = 'live'; }
   }
-  get canContinue() { return this.stage === 'reading' && this.s.canContinue; }
+  get canContinue() { return this.stage === 'reading' && this.s.canContinue && this.heldUntil == null; }
+  secondsLeft(now) { return this.stage === 'live' && !this.s.isOver && this.deadline != null ? Math.ceil(Math.max(0, this.deadline - now)) : null; }
+  startClock(now) { if (this.deadline == null && this.stage === 'live' && !this.s.isOver && this.s.question.limit != null) this.deadline = now + this.s.question.limit; }
+  /** 到点就收题，再等 7 秒才放开「继续」 */
+  tick(now) {
+    if (this.heldUntil != null && now >= this.heldUntil) this.heldUntil = null;
+    if (this.stage !== 'live' || this.deadline == null || now < this.deadline) return [];
+    const id = this.s.pending?.id; if (!this.s.expire(V('ended', { reply: '时间到' }))) return [];
+    this.stage = 'reading'; this.message = null; this.isRestored = false; this.lastPick = null; this.answer = this.s.question.confirmed; this.heldUntil = this.deadline + 7;
+    if (id) this.box = null; return [...(id ? [['erase', id]] : []), ['announce', '时间到']];
+  }
   get isLost() { return this.s.phase === 'ended' && this.s.body.kind !== 'story'; }
   /** 做完以后写在回应那里的话：画面自己写过了就是空的 */
   get closing() { if (this.isEndingWritten) return ''; const r = this.s.verdict?.reply ?? ''; return words(r) || !this.s.isOver || this.s.body.kind !== 'story' ? r : ending(this.s.body.step); }
@@ -228,7 +239,8 @@ export function verdictOf(c) {
   if (right) return V('right', { reply }); if (c.finished === true) return V('ended', { reply }); if (!((whole(c.attempts) ?? 0) > 0)) return null;
   return V('wrong', { reply, cooldown: Math.min(30, Math.max(0, whole(c.mistakeCooldownSec) ?? 0)) });
 }
-export function nextOf(c) { const s = stepOf(c.currentStep); return !s.id ? null : s.terminal ? V('ended', { reply: s.text }) : V('next', { step: s }); }
+const words = t => (t ?? '').split('\n').some(l => l.trim()), ending = s => [s.title, s.text].filter(words).join('\n');
+export function nextOf(c) { const s = stepOf(c.currentStep); return !s.id ? null : s.terminal ? V('ended', { reply: ending(s) }) : V('next', { step: s }); }
 export function kitOf(kit, c, { id = 'q', title = '', fallbackTitle = '' } = {}) {
   const first = keys => keys.map(k => txt(c[k])).find(t => t?.trim()) ?? '';
   let typed = false, asked = first(['prompt', 'title']), body = null; const https = u => (u && u.startsWith('https://') ? u : null);
@@ -251,7 +263,8 @@ export function kitOf(kit, c, { id = 'q', title = '', fallbackTitle = '' } = {})
   else return null;
   if (body.kind === 'spell') asked = first(['prompt', 'title', 'question']) || (fallbackTitle.trim() ? fallbackTitle : title);
   const out = { question: { id, title: asked.trim(), body, confirmed: null, rounds: 0 }, passed: null, typed, missedBefore: kit !== 'branch' && (whole(c.attempts) ?? 0) > 0 && c.passed !== true };
-  if (body.kind === 'story') out.passed = body.step.terminal ? V('ended', { reply: body.step.text }) : null; else { const v = verdictOf(c); if (v && v.o !== 'wrong') out.passed = v; }
+  if (body.kind === 'order') out.question.hasWord = c.hasWord === true; if (whole(c.limitSeconds) > 0) out.question.limit = c.limitSeconds;
+  if (body.kind === 'story') out.passed = body.step.terminal ? V('ended', { reply: ending(body.step) }) : null; else { const v = verdictOf(c); if (v && v.o !== 'wrong') out.passed = v; }
   return out;
 }
 export function wholeOf(k, p) {

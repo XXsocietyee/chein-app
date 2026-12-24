@@ -461,6 +461,9 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             .accessibilityLabel("还剩 \(left) 秒")
     }
 
+    /// 做对那一下「提示」就没了，不等回应出来（spell、sorting、choice 的 .won）。
+    private var isWon: Bool { [.spell, .sorting, .choice].contains(shell.question.body.kind) && shell.session.phase.isOver }
+
     private var hintButton: some View {
         Button { model.handle(.hint) } label: {
             QZShellText(text: "提示", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .regular)).foregroundStyle(topInk).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
@@ -468,7 +471,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .buttonStyle(.plain)
         .disabled(!shell.canHint)
         .opacity(titleShown ? 1 : 0)
-        .opacity(model.isHintOpen ? 1 : 0)
+        .opacity(model.isHintOpen && !isWon ? 1 : 0)
         .animation(reduced ? nil : .easeOut(duration: 0.25), value: model.isHintOpen)
         .offset(x: layout.hintX, y: layout.hintY)
     }
@@ -603,8 +606,10 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     @ViewBuilder private var petLayer: some View {
         if let visit = model.visit {
-            let side = visit.entrance == .fromRight, spot = visit.spot, inside = model.petIsIn
-            let dx: Double = inside || !side ? 0 : 190 * spot.scale
+            // 选字的字块占着底下，答错时从右边滑进来（spell/pet.css）
+            let slides = visit.entrance == .fromBelow && visit.kind == .spell
+            let side = visit.entrance == .fromRight || slides, spot = visit.spot, inside = model.petIsIn
+            let dx: Double = inside || !side ? 0 : (slides ? 260 : 190) * spot.scale
             let dy: Double = side ? 0 : (inside ? spot.sink : 170) * spot.scale
             petSlot(visit, model.petSpeaks)
                 .onTapGesture { model.petTapped() }
@@ -612,14 +617,15 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                 .scaleEffect(spot.scale, anchor: .bottomTrailing)
                 .offset(x: dx - spot.edge, y: dy - spot.bottom)
                 .frame(width: layout.width, height: layout.height, alignment: .bottomTrailing)
-                .animation(reduced ? nil : petMotion(side: side, inside: inside), value: inside)
+                .animation(reduced ? nil : petMotion(side: side && !slides, slides: slides, inside: inside), value: inside)
                 .allowsHitTesting(inside && visit.offersHint)
                 .accessibilityHidden(!inside)
                 .opacity(reduced && !inside ? 0 : 1)
         }
     }
 
-    private func petMotion(side: Bool, inside: Bool) -> Animation {
+    private func petMotion(side: Bool, slides: Bool, inside: Bool) -> Animation {
+        if slides { return inside ? .timingCurve(0.3, 0.9, 0.4, 1, duration: 0.5) : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.45) }
         if side { return .linear(duration: shell.question.body.kind == .story ? 1.15 : 0.62) }
         return inside ? .timingCurve(0.2, 1.2, 0.4, 1, duration: 0.5) : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.42)
     }
