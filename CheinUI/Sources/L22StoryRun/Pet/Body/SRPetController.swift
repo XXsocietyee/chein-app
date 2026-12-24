@@ -31,6 +31,8 @@ import UIKit
     /// 星尘里轻：浮在地上一点点，跳起来、扔出去都落得慢。
     var isLight = false { didSet { if isLight != oldValue { body.isLight = isLight; changed() } } }
     private var hover: Double { isLight ? 0.7 + (reduced ? 0 : sin(time / 0.7) * 0.22) : 0 }
+    /// 每画一帧叫一次：骰子照在它身上的光跟着。
+    var onDraw: (() -> Void)?
     /// 每一帧先叫它：手拎着、飞着的时候，位置由它算。
     var onFrame: ((Double) -> Void)?
     /// 至少一秒画几次。手在身上时要 60，减弱动态里等着打瞌睡时 10 就够。
@@ -148,7 +150,7 @@ import UIKit
         if walk.isWalking { player.set(walk.clip == .idle ? .walkf : walk.clip) } else { player.set(clip, frame: frame) }
         changed()
     }
-    private func changed() { follow(); stand(); canvas?.draw(self); canvas?.wake() }
+    private func changed() { follow(); stand(); canvas?.draw(self); onDraw?(); canvas?.wake() }
     /// 手指一秒能报一百多次，画还是一帧画一次：正在走帧就等下一帧。
     private func nudged() { if canvas?.isTicking == true { return }; changed() }
     private func stand() {
@@ -164,7 +166,7 @@ import UIKit
 
     /// 走一帧；返回还要不要接着走，和要多密。
     fileprivate func step(_ dt: Double) -> Int {
-        if isHalted { canvas?.draw(self); return 0 }
+        if isHalted { canvas?.draw(self); onDraw?(); return 0 }
         if dt > 0 { onFrame?(dt) }
         let wasWalking = walk.isWalking
         if wasWalking {
@@ -181,7 +183,7 @@ import UIKit
         puffs.step(dt)
         player.step(dt, rate: wasWalking ? walk.rate : 1)
         follow()
-        canvas?.draw(self)
+        canvas?.draw(self); onDraw?()
         if wasWalking, !walk.isWalking { stand(); onArrive() }
         if wasSliding, walk.slide == nil { stand() }
         if walk.isWalking || walk.slide != nil || !body.isResting || !puffs.isEmpty || canvas?.isSoft == true { return 60 }

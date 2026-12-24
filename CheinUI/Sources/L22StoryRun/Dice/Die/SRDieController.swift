@@ -324,6 +324,9 @@ import UIKit
     /// 静态画法跟着它重画。
     @Published private(set) var revision = 0
 
+    /// 每画一帧叫一次：宠物身上的光跟着。
+    var onDraw: (() -> Void)?
+
     fileprivate weak var clock: SRDieRenderer?
     /// 画面真的在跑。没在跑的时候什么都直接到结果，不会有人干等。
     var live: Bool { clock?.running == true && !still }
@@ -372,6 +375,7 @@ import UIKit
     fileprivate func step(_ dt: Double) -> SRDieTempo {
         player.step(dt)
         rival?.step(dt)
+        onDraw?()
         let a = player.motion.tempo, b = rival?.motion.tempo ?? .still
         return a.rawValue > b.rawValue ? a : b
     }

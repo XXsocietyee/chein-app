@@ -4,21 +4,20 @@ import Metal
 import UIKit
 
 /// 宠物此刻的那一格图，搬到显卡上：影子要它的轮廓，身上的光要它的颜色。
-/// 图早就解好码了，这里只在换了一格的时候缩成 256 见方画一次；一块画布、三张贴图轮着用，不每帧新建。
+/// 图早就解好码了，这里只在换了一格的时候缩成 256 见方（身上的光要看清一缕一缕的毛，用 512）画一次；一块画布、三张贴图轮着用，不每帧新建。
 @MainActor final class SRWinPetPicture {
-    static let side = 256
     private struct Key: Equatable { var image: ObjectIdentifier, unit: CGRect, alpha: Double }
-    private let context: CGContext, textures: [MTLTexture], shape: SRPetShape
+    private let context: CGContext, textures: [MTLTexture], shape: SRPetShape, side: Int
     private var index = 0, keys: [Key]?, needsLevels = false
     var texture: MTLTexture { textures[index] }
 
-    init?(device: MTLDevice, shape: SRPetShape) {
-        let side = Self.side, d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: side, height: side, mipmapped: true)
+    init?(device: MTLDevice, shape: SRPetShape, side: Int = 256) {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: side, height: side, mipmapped: true)
         d.usage = .shaderRead; d.storageMode = .shared
         let made = (0..<3).compactMap { _ in device.makeTexture(descriptor: d) }
         guard made.count == 3, let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
                                                        bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
-        self.context = context; textures = made; self.shape = shape
+        self.context = context; textures = made; self.shape = shape; self.side = side
         context.interpolationQuality = .medium
     }
 
@@ -27,7 +26,7 @@ import UIKit
         let now = layers.map { Key(image: ObjectIdentifier($0.image), unit: $0.unit, alpha: $0.alpha) }
         guard now != keys else { return }
         keys = now
-        let side = CGFloat(Self.side), all = CGRect(x: 0, y: 0, width: side, height: side)
+        let side = CGFloat(side), all = CGRect(x: 0, y: 0, width: side, height: side)
         context.setAlpha(1); context.clear(all)
         for l in layers {
             let w = CGFloat(l.image.width), h = CGFloat(l.image.height)
@@ -42,7 +41,7 @@ import UIKit
         }
         guard let data = context.data else { return }
         index = (index + 1) % textures.count   // 上一张显卡可能还在读
-        texture.replace(region: MTLRegionMake2D(0, 0, Self.side, Self.side), mipmapLevel: 0, withBytes: data, bytesPerRow: context.bytesPerRow)
+        texture.replace(region: MTLRegionMake2D(0, 0, self.side, self.side), mipmapLevel: 0, withBytes: data, bytesPerRow: context.bytesPerRow)
         needsLevels = true
     }
 

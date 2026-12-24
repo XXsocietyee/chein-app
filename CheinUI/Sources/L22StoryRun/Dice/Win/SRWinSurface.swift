@@ -7,7 +7,7 @@ import UIKit
 final class SRWinKit: @unchecked Sendable {
     let device: MTLDevice, queue: MTLCommandQueue
     let scene: MTLRenderPipelineState, fan: MTLRenderPipelineState, air: MTLRenderPipelineState
-    let steps: MTLRenderPipelineState, dust: MTLRenderPipelineState, puff: MTLRenderPipelineState, pet: MTLRenderPipelineState
+    let steps: MTLRenderPipelineState, dust: MTLRenderPipelineState, puff: MTLRenderPipelineState, pet: MTLRenderPipelineState, dye: MTLRenderPipelineState
     static let format = MTLPixelFormat.bgra8Unorm
     static let shared: SRWinKit? = SRWinKit()
 
@@ -26,9 +26,9 @@ final class SRWinKit: @unchecked Sendable {
             return try? device.makeRenderPipelineState(descriptor: d)
         }
         guard let scene = pipeline("srWinFull", "srWinScene"), let fan = pipeline("srWinFull", "srWinFan"), let air = pipeline("srWinFull", "srWinAir"),
-              let steps = pipeline("srWinStep", "srWinStepLight"), let dust = pipeline("srWinDust", "srWinDustLight"), let puff = pipeline("srWinPuff", "srWinPuffLight"), let pet = pipeline("srWinPet", "srWinPetLight") else { return nil }
+              let steps = pipeline("srWinStep", "srWinStepLight"), let dust = pipeline("srWinDust", "srWinDustLight"), let puff = pipeline("srWinPuff", "srWinPuffLight"), let pet = pipeline("srWinPet", "srWinPetLight"), let dye = pipeline("srWinPet", "srWinDye") else { return nil }
         self.device = device; self.queue = queue
-        self.scene = scene; self.fan = fan; self.air = air; self.steps = steps; self.dust = dust; self.puff = puff; self.pet = pet
+        self.scene = scene; self.fan = fan; self.air = air; self.steps = steps; self.dust = dust; self.puff = puff; self.pet = pet; self.dye = dye
     }
 
     /// 尘 900 粒往四面八方，雪 620 粒贴着地往外掀；纸和城市没有。

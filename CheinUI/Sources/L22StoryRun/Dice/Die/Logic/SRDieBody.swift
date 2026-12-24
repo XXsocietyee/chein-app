@@ -207,6 +207,14 @@ struct SRDieBody: Sendable {
         lamp = rotation.inverse.rotate(swing.at)
     }
 
+    /// 它照在地上、照在宠物身上的那束光：什么颜色、多亮。
+    var floorLight: (color: SIMD3<Double>, shine: Double) {
+        let au = SRDieMath.ease((warmth - 4.25) / 0.75)
+        var floor = glow + (gold - glow) * (au * self[.gild] * (1 - burn) * 0.8)
+        floor += (result - floor) * SRDieMath.clamp(front - 0.5, 0, 1)
+        return (floor, SRDieMath.clamp(self[.heat] * 0.35 + self[.lit] * 0.32 + self[.seam] * 0.2 + self[.fill] * 0.25, 0, 1.3))
+    }
+
     /// 交给着色器的那一包。slot：把一个字换成贴图里第几格，负数是没有。
     func uniform(position p: DGVec3, rotation q: SRQuat, scale s: Double, camera: DGCamera, slot: (String) -> Int) -> SRDieUniform {
         typealias M = SRDieMath
@@ -217,9 +225,7 @@ struct SRDieBody: Sendable {
         // 颜色一颗比一颗暖，刻线一颗比一颗长，第五颗才变金。
         let i = min(5, Int(warmth)), u = warmth - Double(i), a = warms[min(4, max(0, i - 1))], b = warms[min(4, i)]
         let warm = a + (b - a) * (i > 0 ? u : 0), carve = Self.carve[i] + (Self.carve[min(5, i + 1)] - Self.carve[i]) * u, au = M.ease((warmth - 4.25) / 0.75)
-        var floor = glow + (gold - glow) * (au * self[.gild] * (1 - burn) * 0.8)
-        floor += (result - floor) * M.clamp(front - 0.5, 0, 1)
-        let shine = M.clamp(self[.heat] * 0.35 + self[.lit] * 0.32 + self[.seam] * 0.2 + self[.fill] * 0.25, 0, 1.3)
+        let (floor, shine) = floorLight
         let new = text ?? String(face), swapping = oldText != nil && morph < 1
         let slotB = text == nil && !swapping ? -1 : slot(new), slotA = swapping ? slot(oldText ?? new) : slotB
         return SRDieUniform(place: f4(p.x, p.y, p.z, s), turn: f4(q.x, q.y, q.z, q.w), lens: f4(camera.focal, camera.width, camera.height, camera.horizon),
