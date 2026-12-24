@@ -49,9 +49,10 @@ private struct L19RunWire: RunTransport {
 @MainActor @Observable final class L19StoryRunHost: StoryRunSource {
     static let notDone = CheinCopy(zh: "没做成，可以再试", en: "That didn’t go through. Try again")
 
-    @ObservationIgnored let key: String
+    let key: String
     let store: RunStore
-    @ObservationIgnored let finder: L19StopFinder?
+    let finder: L19StopFinder?
+    let outbox = L19QuestionDesk.makeOutbox()
     @ObservationIgnored var lang = CheinLang.zh
     /// 正在用、丢的那一件。
     private(set) var using: StoryThing.Source?
@@ -65,7 +66,7 @@ private struct L19RunWire: RunTransport {
     private var steps: Int?
 
     @ObservationIgnored private weak var model: L19Session?
-    @ObservationIgnored private let scope: L19PlayScope, account: String?
+    private let account: String?
     /// 特殊玩法那道题已经走完的站。
     @ObservationIgnored private var played: Set<Int> = []
     /// 特殊玩法刚做完，还剩基础那一步的站。
@@ -73,7 +74,7 @@ private struct L19RunWire: RunTransport {
 
     init(scope: L19PlayScope, account: String?, model: L19Session) {
         key = L19StoryToolsPlan.key(account: account, scope: scope)
-        self.scope = scope; self.account = account; self.model = model
+        self.account = account; self.model = model
         var run = RunScope(topicId: "", pet: model.livePlay?.pet.flatMap(Pet.init(rawValue:)) ?? .peng)
         switch scope {
         case .topic(let id): run.topicId = String(id)
@@ -305,7 +306,7 @@ private struct L19RunWire: RunTransport {
               let config = L19QuestionWords.json(read.config),
               let kit = QZKit(read.kit, config: config, id: "\(read.run)-\(station.id).\(read.kit)", title: read.title, canHint: read.canHint),
               kit.passed == nil, [.match, .sorting].contains(kit.question.body.kind) else { return nil }
-        let desk = L19QuestionDesk(stationID: station.id, source: .kit, kitName: read.kit, kit: kit, model: model, outbox: L19QuestionDesk.makeOutbox(), scope: key)
+        let desk = L19QuestionDesk(stationID: station.id, source: .kit, kitName: read.kit, kit: kit, model: model, outbox: outbox, scope: key)
         return L19OpenQuestion(stationID: station.id, source: .kit, kit: kit, judge: nil, scope: key, desk: desk)
     }
 
@@ -453,7 +454,7 @@ private struct L19StoryRunScreen: View {
     var body: some View {
         let look = L19QuestionLook.look(model.livePlay?.lookFamily ?? model.look.family)
         let palette = L19QuestionLook.palette(model.livePlay?.lookPalette ?? model.look.palette, look: look)
-        StoryRunView(source: host, store: host.store, look: look, palette: palette, picked: model.livePlay?.pet, outbox: L19QuestionDesk.makeOutbox(),
+        StoryRunView(source: host, store: host.store, look: look, palette: palette, picked: model.livePlay?.pet, outbox: host.outbox,
                      actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, bag: { isBagOpen = true }))
             .cheinHidesSystemBar()
             .cheinHidesSystemBack()

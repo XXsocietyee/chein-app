@@ -1069,7 +1069,7 @@ extension L19GamesLive {
     /// 定位用游玩页同一条前台流（`PlaySessionLocationHold` 的条件：已经授权才拿）；页面走了就放掉。
     func l19StopFinder(scope: L19PlayScope) -> L19StopFinder? {
         guard let account = l19AccountKey else { return nil }
-        let heading = PlayHUDHeadingSource(), tracker = SessionBackgroundLocationTracker.shared, hold = "story:" + account
+        let heading = PlayHUDHeadingSource(), tracker = SessionBackgroundLocationTracker.shared, hold = "play:story:" + account
         // 重读时快照会先清空，留着上一份，距离才不闪。
         var last: PlaySnapshot?
         return L19StopFinder(
