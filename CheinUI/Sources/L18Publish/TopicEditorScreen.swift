@@ -1331,6 +1331,11 @@ struct TopicEditorScreen: View {
             }
             .padding(.top, 4)
             .l18TopicRise(0)
+        } else if L18TopicAuditResult.shows(live) {
+            // Prototype PUB_RESULTS / staging / resave: in the page under the title, never over the bar.
+            L18TopicAuditResult(mode: mode, state: live, chapters: form.chapters.count, openProjects: { openPage("my-projects") })
+                .padding(.top, 4)
+                .l18TopicRise(0)
         } else if mode == .edit && !liveCloudDraft && (live == "normal" || live == "step3") {
             statusCard(CheinColor.textTertiary, c("编辑已发布的主题", "Editing a live topic"), c("保存后重新审核", "Saving sends it for review"))
                 .padding(.top, 4)
