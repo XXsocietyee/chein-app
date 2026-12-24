@@ -954,7 +954,7 @@ struct L03MistRing: View {
                 .padding(4 + 2)
             Circle()
                 .trim(from: 0, to: min(1, pct / 100))
-                .stroke(L03MapInk.mistRing, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .stroke(CheinColor.primaryFill, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .padding(4 + 2)
             VStack(spacing: 1) {
