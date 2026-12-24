@@ -181,7 +181,7 @@ public struct QZChoiceBambooKeepsake: View {
         guard case let .choice(items) = question.body, (1...6).contains(items.count), let index = Self.index(answer, items) else { return nil }
         let texts = items.map(\.text), layout = QZChoiceBambooFace.layout(texts, context, hintLines: QZChoiceBambooFace.hintLines(question, texts))
         let stack = QZChoiceBambooStack.finished(index, layout: layout, look: context.look)
-        return Finished(stack: stack, frame: QZChoiceBambooFrame(stack: stack), layout: layout, map: QZChoiceBambooMap(layout: layout, context: context))
+        return Finished(stack: stack, frame: QZChoiceBambooFrame(stack: stack), layout: layout, map: QZChoiceBambooMap(layout: layout, context: context, density: QZChoiceBambooArt.density))
     }
 
     public var body: some View {

@@ -495,7 +495,7 @@ public struct StoryRunView: View {
         if let arriving, arriving.stop == stop.id, arriving.look == .again { extra.detail.delivery = .failed(StoryStopCopy.slow.text(lang)) }
         if cut == stop.id, arriving == nil { extra.detail.delivery = .failed(StoryNetCopy.cut.text(lang)) }
         guard extra.keepsake == nil, case .done = stop.state else { return extra }
-        if let one = keep(stop.id), one.question.body.kind == .story { extra.keepsake = AnyView(QZKeepsake(question: one.question, answer: one.answer, context: QZContext(look: look, palette: palette, pet: pet, reduced: reduced)).environment(\.qzStoryScope, scope)) }
+        if let one = keep(stop.id), one.question.body.kind == .story { extra.keepsake = AnyView(QZKeepsake(question: one.question, answer: one.answer, context: QZContext(look: look, palette: palette, pet: pet, reduced: reduced, width: screen.width)).environment(\.qzStoryScope, scope)) }
         return extra
     }
 

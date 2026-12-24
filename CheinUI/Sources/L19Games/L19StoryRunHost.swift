@@ -59,6 +59,8 @@ private struct L19RunWire: RunTransport {
 
     let key: String
     let store: RunStore
+    /// 主题的编号；活动没有。
+    private(set) var route: String?
     let finder: L19StopFinder?
     let outbox = L19QuestionDesk.makeOutbox()
     @ObservationIgnored var lang = CheinLang.zh
@@ -88,6 +90,7 @@ private struct L19RunWire: RunTransport {
         key = L19StoryToolsPlan.key(account: account, scope: scope)
         self.account = account; self.model = model
         store = Self.store(scope, account, pet: model.livePlay?.pet)
+        if case .topic(let id) = scope { route = String(id) }
         finder = CheinData.resolve(L19GamesData.self)?.l19StopFinder(scope: scope)
     }
 
@@ -695,7 +698,7 @@ private struct L19StoryRunScreen: View {
     var body: some View {
         let (look, palette) = host.looks
         StoryRunView(source: host, store: host.store, look: look, palette: palette, picked: model.livePlay?.pet, outbox: host.outbox,
-                     launch: shot.map { StoryRunLaunch(page: $0.page, cover: $0.cover, ticket: $0.ticket, size: $0.size, scale: $0.scale) },
+                     launch: shot.map { StoryRunLaunch(page: $0.page, cover: $0.cover, ticket: $0.ticket, size: $0.size, scale: $0.scale, route: host.route) },
                      actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, home: { CheinGameLaunch.shared.quietly { model.back(quietly: true) } }, bag: { isBagOpen = true }))
             .petBubbles(look)
             .cheinHidesSystemBar()

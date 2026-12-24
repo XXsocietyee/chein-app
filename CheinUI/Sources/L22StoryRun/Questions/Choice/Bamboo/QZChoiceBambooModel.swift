@@ -70,7 +70,7 @@ final class QZChoiceBambooModel {
         guard key != made else { waiting = nil; return }
         if isBusy { waiting = context; return }
         waiting = nil
-        let layout = QZChoiceBambooFace.layout(texts, context, hintLines: hintLines), map = QZChoiceBambooMap(layout: layout, context: context)
+        let layout = QZChoiceBambooFace.layout(texts, context, hintLines: hintLines), map = QZChoiceBambooMap(layout: layout, context: context, density: QZChoiceBambooArt.density)
         guard let art = await QZChoiceBambooArt.load(map, context.look), !Task.isCancelled else { return }
         if isBusy { waiting = context; return }
         var stack = QZChoiceBambooStack(layout: layout, look: context.look, reduced: context.reduced)

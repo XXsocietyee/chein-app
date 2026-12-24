@@ -7,8 +7,8 @@ import SwiftUI
 /// 点「开始游戏」那一刻票夹那一屏：整屏的图、票上那张图、票在哪。单位是点。有它才有进场。
 public struct StoryRunLaunch {
     let input: SREntranceInput
-    public init(page: CGImage, cover: CGImage, ticket: CGRect, size: CGSize, scale: CGFloat) {
-        input = SREntranceInput(page: page, cover: cover, ticket: ticket, size: size, scale: scale)
+    public init(page: CGImage, cover: CGImage, ticket: CGRect, size: CGSize, scale: CGFloat, route: String? = nil) {
+        input = SREntranceInput(page: page, cover: cover, ticket: ticket, size: size, scale: scale, route: route)
     }
     /// 票停在屏上时先备好着色器，点下去不卡。
     @MainActor public static func warm(_ look: Look, _ palette: Palette) { StoryEntrancePlan(look, palette, reduced: false).warm() }
@@ -61,6 +61,7 @@ struct StoryEntrancePlan {
     private func paper(_ input: SREntranceInput, _ ms: Double, _ layer: SREntranceLayer, _ share: SREntranceShare) -> some View {
         var s = SREntrancePaper(input: input, ms: ms, layer: layer, share: share)
         s.palette = ground
+        if let route = input.route { s.route = route }
         return s
     }
     private func fade(_ input: SREntranceInput, _ ms: Double) -> some View {
