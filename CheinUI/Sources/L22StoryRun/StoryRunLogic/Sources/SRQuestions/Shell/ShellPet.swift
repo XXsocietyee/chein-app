@@ -32,6 +32,21 @@ public struct QZPetVisit: Equatable, Sendable {
     public var entrance: Entrance, spot: QZPetSpot, act: PetAct, cue: PetCue?
     /// 空就不说话。`{pet}` 已经换成名字。
     public var line: String
+    /// 站定以后身子多做的那一下（kinds/*/pet.js 的 onok、onbad）。换哪张图在 `beats` 里，这里只管跳、压扁、翻面。
+    public enum Move: Equatable, Sendable {
+        case none
+        /// 连跳两下。
+        case hops
+        /// 选择：像句子一样被压扁，再弹起来。
+        case press
+        /// 选图：原地转一圈，方向和玩家画的圈一样。
+        case spin(clockwise: Bool)
+        /// 分类答错：帮着拽两下。
+        case tug
+    }
+    public var move = Move.none
+    /// 那一下从进来以后第几秒开始算。
+    public var moveAt: Double { if case .tug = move { 0 } else { sayAt } }
     /// 从进来那一刻算：几秒后说、说多久、几秒后走（nil 不走，一直陪到点「继续」）。
     public var sayAt: Double, saySeconds: Double, leaveAt: Double?
     /// 点它就给提示。
@@ -42,6 +57,10 @@ public struct QZPetVisit: Equatable, Sendable {
     public var beats: [Beat] = []
     /// 玩家把工具拿回去再动手，它就不垂头了，抬起来看着。只有排序有，底下没地方、只露一点头的时候也没有。
     public var canLookUp = false
+    /// 哪种题、是不是圆形句号：气泡照它换样子。外壳放它进来时填。
+    public var kind = QZKind.choice, isDot = false
+    /// 底下放不下气泡，这句话贴到「提示」旁边。
+    public var besideHint = false
 
     /// 抬头。抬过了、没有这回事就返回 false。
     public mutating func lookUp() -> Bool {
@@ -61,9 +80,20 @@ public enum QZShellPet {
 
     /// 走进来以后一件一件做什么（buddy.js:20、kinds/match/pet.js:12）：走 0.7 秒，站定，等到 `sayAt` 欢呼或点头，做完站着。
     /// 连线还多一下：欢呼完转过身，背对着看合好的那一整张 1.3 秒，再转回来。
+    /// 选图一次就圈对：欢呼到 1.25 秒，原地转一圈，每张 0.105 秒（kinds/image/pet.js）。
+    static let spin: [PetAct] = [.walkf, .walk, .walks, .walkq, .walkb, .walkq, .walks, .walk, .walkf]
+    static func move(_ kind: QZKind, first: Bool, clockwise: Bool) -> QZPetVisit.Move {
+        guard first else { return .none }
+        return switch kind { case .image: .spin(clockwise: clockwise); case .choice: .press; case .story: .none; default: .hops }
+    }
     static func beats(_ kind: QZKind, first: Bool, sayAt: Double) -> [QZPetVisit.Beat] {
         let long: Double = first ? 2.6 : 1.7
         var out: [QZPetVisit.Beat] = sayAt > 0.7 ? [QZPetVisit.Beat(at: 0.7, act: .idle)] : []
+        if kind == .image, first {
+            out.append(QZPetVisit.Beat(at: sayAt, act: .cheer))
+            out += spin.enumerated().map { QZPetVisit.Beat(at: sayAt + 1.25 + Double($0.offset) * 0.105, act: $0.element) }
+            return out + [QZPetVisit.Beat(at: sayAt + 1.25 + Double(spin.count) * 0.105, act: .idle)]
+        }
         out += [QZPetVisit.Beat(at: sayAt, act: first ? .cheer : .talk), QZPetVisit.Beat(at: sayAt + long, act: .idle)]
         if kind == .match { out += [QZPetVisit.Beat(at: sayAt + long + 0.1, act: .walkq), QZPetVisit.Beat(at: sayAt + long + 1.4, act: .idle)] }
         return out
@@ -102,18 +132,20 @@ public enum QZShellPet {
 
     /// 答错。`hearts` 是扣完还剩几颗：0 不来（恢复球那一场里见），nil 是没有生命这回事。
     /// `misses` 是这一次打开以后第几次错，`turn` 是这种台词轮到第几句。
-    public static func wrong(_ cue: QZPetCue, spot: QZPetSpot, pet: Pet, hearts: Int?, misses: Int, canHint: Bool, turn: Int, canLookUp: Bool = false) -> QZPetVisit? {
+    public static func wrong(_ cue: QZPetCue, spot: QZPetSpot, pet: Pet, hearts: Int?, misses: Int, canHint: Bool, turn: Int, canLookUp: Bool = false, tugs: Bool = false) -> QZPetVisit? {
         if let hearts, hearts < 1 { return nil }
         let hint = misses > 1 && canHint
         guard hint || !cue.wrong.isEmpty else { return nil }
         let hold: Double = hint ? 7 : 2.7
         let line: String = hint ? hintLine : hearts == 1 ? lastHeartLine : cue.wrong[turn % cue.wrong.count]
-        return QZPetVisit(entrance: .fromBelow, spot: spot, act: .sad, cue: .wrong(hpLeft: hearts ?? 5, times: misses), line: pet.fill(line),
-                          sayAt: 0, saySeconds: hint ? hold - 0.3 : hold - 0.5, leaveAt: hold, offersHint: hint, asideButton: false, canLookUp: canLookUp)
+        var visit = QZPetVisit(entrance: .fromBelow, spot: spot, act: .sad, cue: .wrong(hpLeft: hearts ?? 5, times: misses), line: pet.fill(line),
+                               sayAt: 0, saySeconds: hint ? hold - 0.3 : hold - 0.5, leaveAt: hold, offersHint: hint, asideButton: false, canLookUp: canLookUp)
+        if tugs, !hint, hearts != 1 { visit.move = .tug }
+        return visit
     }
 
     /// 答对：走进来站在「继续」上面；回复太长就缩小，站到按钮右边。`replyBottom` 是回应最后一行的底边，没有就是 nil。
-    public static func right(_ kind: QZKind, _ cue: QZPetCue, pet: Pet, first: Bool, replyBottom: Double?, layout: QZShellLayout, turn: Int, reduced: Bool = false) -> QZPetVisit {
+    public static func right(_ kind: QZKind, _ cue: QZPetCue, pet: Pet, first: Bool, replyBottom: Double?, layout: QZShellLayout, turn: Int, clockwise: Bool = true, reduced: Bool = false) -> QZPetVisit {
         let drop = layout.buttonTop - 748
         let y = replyBottom.map { min(732, $0 - drop) } ?? 560
         let size = max(0.5, min(0.92, (740 - y) / 150)), room = size > 0.7
@@ -124,10 +156,12 @@ public enum QZShellPet {
         let line = lines.isEmpty ? "" : lines[turn % lines.count]
         // 排序：试过才对的，不用等星星落下，早一点说。
         let wait = kind == .order && !first ? 0.8 : cue.waitRight
-        return QZPetVisit(entrance: .fromRight, spot: spot, act: !reduced ? .walk : first ? .cheer : .talk,
+        var visit = QZPetVisit(entrance: .fromRight, spot: spot, act: !reduced ? .walk : first ? .cheer : .talk,
                           cue: .right(first: first), line: pet.fill(line),
                           sayAt: wait, saySeconds: first ? 2.6 : 2.2, leaveAt: nil, offersHint: false, asideButton: !room,
                           beats: reduced ? [] : beats(kind, first: first, sayAt: wait))
+        if !reduced { visit.move = move(kind, first: first, clockwise: clockwise) }
+        return visit
     }
 
     /// 剧情选择写完：不说话、不欢呼，找一块头顶空着的地方走过去，低头闻闻刚写的字。没地方站就不来。

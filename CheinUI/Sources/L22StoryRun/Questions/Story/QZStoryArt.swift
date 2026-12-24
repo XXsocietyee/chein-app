@@ -129,7 +129,19 @@ struct QZStoryArt {
     }
     let page: Page, map: QZStoryMap, image: CGImage
 
-    static func make(_ runs: [QZStoryRun], look: Look, width: Double) -> QZStoryArt? {
+    /// 字变成题的那一会儿先画好的，用一次就放掉。
+    @MainActor private static var early: QZStoryArt?
+    @MainActor static func ready(_ runs: [QZStoryRun], look: Look, width: Double) async {
+        let made = await Task.detached(priority: .userInitiated) { make(runs, look: look, width: width) }.value
+        if !Task.isCancelled { early = made }
+    }
+    @MainActor static func load(_ runs: [QZStoryRun], look: Look, width: Double) async -> QZStoryArt? {
+        defer { early = nil }
+        if let early, early.page == Page(runs, look: look, width: width) { return early }
+        return await Task.detached(priority: .userInitiated) { make(runs, look: look, width: width) }.value
+    }
+
+    nonisolated static func make(_ runs: [QZStoryRun], look: Look, width: Double) -> QZStoryArt? {
         let map = QZStoryMap(runs, width: width), scale = Double(QZStoryMap.printScale), tall = Double(map.rows * 2)
         let print = draw(width: map.printWidth, height: map.printHeight, scale: scale) { context in
             for run in runs where run.kind != .previous {

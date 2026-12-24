@@ -75,6 +75,7 @@ final class QZQuestionModel {
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var petTask: Task<Void, Never>?
     @ObservationIgnored private var beatTask: Task<Void, Never>?
+    @ObservationIgnored private var clockTask: Task<Void, Never>?
     @ObservationIgnored private var begun = false
     @ObservationIgnored private var isReady = false
     @ObservationIgnored private var isWatching = false
@@ -96,11 +97,11 @@ final class QZQuestionModel {
         guard !begun else { return }
         begun = true
         run(shell.opened())
-        guard shell.stage == .entering else { return }
-        guard plays else { shell.entered(); return }
+        guard shell.stage == .entering else { startClock(); return }
+        guard plays else { shell.entered(); startClock(); return }
         let times = QZEnter.times(shell.question.body.kind)
         entranceStart = Date()
-        after(times.open) { $0.shell.entered() }
+        after(times.open) { $0.shell.entered(); $0.startClock() }
         after(times.done + 0.05) { $0.entranceStart = nil }
     }
 
@@ -121,6 +122,22 @@ final class QZQuestionModel {
     private func later(_ next: QZShellTint.Later?) {
         guard let next else { return }
         after(next.after) { $0.tint.due(next) }
+    }
+
+    /// 限时的题：每秒换一次数，到点收题，再过几秒放开「继续」。
+    func startClock() {
+        shell.startClock(Self.clock())
+        guard clockTask == nil, let end = shell.deadline else { return }
+        clockTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let time = Self.clock(), left = end - time
+                try? await Task.sleep(for: .seconds(left > 0 ? left - (left.rounded(.up) - 1) + 0.01 : 0.25))
+                guard !Task.isCancelled, let self else { return }
+                self.now = Self.clock()
+                self.run(self.shell.tick(self.now))
+                if self.shell.stage != .live, self.shell.heldUntil == nil { return }
+            }
+        }
     }
 
     /// 题的画面说它能动了。
@@ -211,9 +228,9 @@ final class QZQuestionModel {
             let place = QZQuestionPet.wrongSpot(question, me.context, height: me.layout.height)
             let spot = me.placed(place.spot)
             var visit = QZShellPet.wrong(cue, spot: spot, pet: me.context.pet, hearts: me.hearts, misses: misses, canHint: me.shell.canHint, turn: me.turn,
-                                         canLookUp: question.body.kind == .order && !place.isTight)
+                                         canLookUp: question.body.kind == .order && !place.isTight, tugs: question.body.kind == .sorting && !me.context.reduced)
             // 带提示的那句不能省，点它才有线索
-            if place.isTight, visit?.offersHint == false { visit?.line = "" }
+            if place.isTight { if visit?.offersHint == true { visit?.besideHint = true } else { visit?.line = "" } }
             me.turn += 1
             return visit
         }
@@ -236,7 +253,8 @@ final class QZQuestionModel {
         come(after: QZShellPet.rightDelay(kind, replyLines: lines, reduced: context.reduced)) { me in
             guard me.shell.stage == .reading else { return nil }
             if kind == .story { return QZShellPet.story(cue, lines: me.storyLines, layout: me.layout, reduced: me.context.reduced) }
-            let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn, reduced: me.context.reduced)
+            let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn,
+                                         clockwise: QZImageLoops.isClockwise(me.shell.question.id), reduced: me.context.reduced)
             me.turn += 1
             return visit
         }
@@ -248,7 +266,8 @@ final class QZQuestionModel {
         petTask = Task { [weak self] in
             // 至少等一拍，让回应先量好高度
             try? await Task.sleep(for: .seconds(max(0.05, delay)))
-            guard !Task.isCancelled, let self, let next = make(self) else { return }
+            guard !Task.isCancelled, let self, var next = make(self) else { return }
+            next.kind = self.shell.question.body.kind; next.isDot = next.kind == .choice && self.context.look.choiceStyle == .dot
             self.visit = next
             try? await Task.sleep(for: .seconds(0.03))
             guard !Task.isCancelled else { return }

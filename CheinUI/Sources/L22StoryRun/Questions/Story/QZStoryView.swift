@@ -203,7 +203,7 @@ final class QZStoryModel {
         guard ready(question, context, scope) else { return }
         guard let first = make(question, context, scope) else { return }
         let runs = first.scene.runs, look = context.look, wide = context.width
-        let made = await Task.detached(priority: .userInitiated) { QZStoryArt.make(runs, look: look, width: wide) }.value
+        let made = await QZStoryArt.load(runs, look: look, width: wide)
         // 后台画的那一会儿里可能又写了字、翻了页：照现在的来
         guard !Task.isCancelled, let made, ready(question, context, scope), let next = make(question, context, scope) else { return }
         id = question.id; width = wide; art = made; desk = next; last = nil

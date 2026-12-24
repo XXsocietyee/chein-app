@@ -13,7 +13,7 @@ public struct StoryChapterGate: View {
     private let stopCount: Int
     private let images: [URL]
     private let topicTitle: String, summary: String
-    private let advances: Bool, isTitleAway: Bool
+    private let advances: Bool, isTitleAway: Bool, isHeld: Bool
     private let onEvent: ((StoryEvent) -> Void)?, onTitle: ((CGRect) -> Void)?
     private let onOpen: () -> Void
 
@@ -34,13 +34,13 @@ public struct StoryChapterGate: View {
     @State private var faces: [Int: CGImage] = [:]
     @State private var dust = StoryGateDustBox()
 
-    /// `onTitle` 报章名在屏幕哪里；`isTitleAway` 是主机已经接过去带着走了，这里就不再画。
+    /// `onTitle` 报章名在屏幕哪里；`isTitleAway` 是主机已经接过去带着走了，这里就不再画；`isHeld` 是主机还没排好底下那一页，先别淡。
     /// `images` 按章的顺序放，第一张同时当封面兜底。`topicTitle` 刻在纸本的印上，不给就刻章名。
-    public init(chapter: StoryChapter, stopCount: Int, images: [URL], topicTitle: String = "", summary: String = "", advances: Bool = false, isTitleAway: Bool = false,
+    public init(chapter: StoryChapter, stopCount: Int, images: [URL], topicTitle: String = "", summary: String = "", advances: Bool = false, isTitleAway: Bool = false, isHeld: Bool = false,
                 onEvent: ((StoryEvent) -> Void)? = nil, onTitle: ((CGRect) -> Void)? = nil, onOpen: @escaping () -> Void) {
         self.chapter = chapter; self.stopCount = stopCount; self.images = images
         self.topicTitle = topicTitle; self.summary = summary; self.onEvent = onEvent; self.onOpen = onOpen
-        self.advances = advances; self.isTitleAway = isTitleAway; self.onTitle = onTitle
+        self.advances = advances; self.isTitleAway = isTitleAway; self.isHeld = isHeld; self.onTitle = onTitle
     }
 
     private var goesOn: Bool { advances && !voiceOver && !switchControl && !typeSize.isAccessibilitySize }
@@ -72,7 +72,8 @@ public struct StoryChapterGate: View {
         .background { SkinBackdrop(skin: skin.base, reducedMotion: reduceMotion, place: BackdropPlace(chapter: index)) }
         .contentShape(Rectangle())
         .onTapGesture { if !captioned { skip() } else if goesOn { open() } }  // 验收放行 S16：点一下跳过过场，过场自己会走完
-        .opacity(leaving ? 0 : entered ? 1 : 0)
+        .opacity(leaving && !isHeld ? 0 : entered ? 1 : 0)
+        .animation(leaving ? StoryGateTimeline.ease.animation(reduceMotion ? 0.2 : StoryGateTimeline.leave) : nil, value: leaving && !isHeld)
         .allowsHitTesting(!leaving)
         .onAppear(perform: begin)
         .task { await play() }
@@ -125,7 +126,7 @@ public struct StoryChapterGate: View {
 
     private func open() {
         guard !leaving else { return }
-        withAnimation(StoryGateTimeline.ease.animation(reduceMotion ? 0.2 : StoryGateTimeline.leave)) { leaving = true }
+        leaving = true
         onOpen()
     }
 

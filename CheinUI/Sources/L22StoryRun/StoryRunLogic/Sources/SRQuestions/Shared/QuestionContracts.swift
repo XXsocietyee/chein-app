@@ -81,6 +81,8 @@ public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var peek: QZPeek?
     /// 排序：作者填了大词。没填就不画大词，右边让给字。
     public var hasWord = true
+    /// 限时：拿到题那一刻还剩几秒，能动手了才开始走。不限就是 nil。
+    public var limit: Double?
     public init(id: String, title: String, body: QZBody, canHint: Bool = false, confirmed: QZPayload? = nil, rounds: Int = 0, peek: QZPeek? = nil) {
         self.id = id; self.title = title; self.body = body; self.canHint = canHint; self.confirmed = confirmed; self.rounds = rounds; self.peek = peek
     }

@@ -78,6 +78,8 @@ public struct StoryPageContext {
     public var meters: (Int) -> Int?, bearing: (Int) -> Double?
     /// 小雷达要的坐标、路线、朝向。没有是 nil，点罗盘直接开地图。
     public var radar: (Int) -> StoryRadarSpot?
+    /// 导航卡要的下一个转弯、米数、分钟、站名。没有是 nil，卡上写得出多少写多少。
+    public var guide: (Int) -> StoryNavGuide?
     /// 背包里几件。没有背包、打不开是 nil，不画那个按钮。
     public var bag: Int?, onBag: () -> Void
     /// 这一局陪着的那只，头像用；没有就不画。点它去宠物那一面。
@@ -92,8 +94,8 @@ public struct StoryPageContext {
                 onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in },
                 stopsTotal: Int? = nil, nextStop: Int? = nil, meters: @escaping (Int) -> Int? = { _ in nil }, bearing: @escaping (Int) -> Double? = { _ in nil },
                 bag: Int? = nil, onBag: @escaping () -> Void = {}, petFace: Pet? = nil, onPet: @escaping () -> Void = {},
-                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, arriving: ((CGRect) -> Void)? = nil) {
-        self.radar = radar; self.arriving = arriving
+                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, guide: @escaping (Int) -> StoryNavGuide? = { _ in nil }, arriving: ((CGRect) -> Void)? = nil) {
+        self.radar = radar; self.guide = guide; self.arriving = arriving
         self.stopsTotal = stopsTotal; self.nextStop = nextStop; self.meters = meters; self.bearing = bearing; self.bag = bag; self.onBag = onBag; self.petFace = petFace; self.onPet = onPet
         self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.stops = stops; self.onListen = onListen; self.pet = pet; self.petBubble = petBubble; self.scope = scope; self.store = store; self.reach = reach; self.busy = busy; self.stop = stop; self.onMap = onMap
         self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.cover = cover; self.isCovered = isCovered; self.barSkin = barSkin; self.isTextHidden = isTextHidden; self.isToldHidden = isToldHidden; self.onBack = onBack; self.onSeen = onSeen; self.onNotice = onNotice

@@ -13,6 +13,8 @@ struct StoryChapterName: View {
     var arriving: ((CGRect) -> Void)?
     /// 只画章名那一行，走字用。
     var isAlone = false
+    /// 章名的颜色，不给就是主题的字色。
+    var ink: Color?
     @Environment(\.storySkin) private var skin
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
@@ -23,7 +25,7 @@ struct StoryChapterName: View {
         // 纸本这两行也是楷体，和正文同一种字；楷体只有一种粗细，网页也没有加粗。
         VStack(alignment: .leading, spacing: Self.gap) {
             if !isAlone { line(kicker, Self.kickerSize, Self.kickerLine, Self.kickerTracking).foregroundStyle(skin.accent) }
-            line(name, Self.nameSize, Self.nameLine, 0).foregroundStyle(skin.ink).opacity(arriving == nil ? 1 : 0)
+            line(name, Self.nameSize, Self.nameLine, 0).foregroundStyle(ink ?? skin.ink).opacity(arriving == nil ? 1 : 0)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { arriving?($0) }
         }
         .modifier(StoryTitleShade(isOn: isShaded))
@@ -51,13 +53,16 @@ extension StoryChapterName {
 /// 画的就是标题那一行，走到头和它一模一样，所以换手看不出来。
 struct StoryTitleWalk: View {
     let name: String, from: CGRect, to: CGRect
+    /// 走到了。按真走完算，不按钟点：页面搭得慢时，字不会半路跳过去。
+    let onArrived: () -> Void
     @State private var hasArrived = false
+    @Environment(\.storySkin) private var skin
 
     var body: some View {
         let start = StoryTitleStep(from: (from.midX, from.midY, from.width), to: (to.minX, to.minY, to.width, to.height))
         GeometryReader { geo in
             let origin = geo.frame(in: .global).origin
-            StoryChapterName(kicker: "", name: name, isShaded: true, isAlone: true)
+            StoryChapterName(kicker: "", name: name, isShaded: true, isAlone: true, ink: hasArrived || skin.look != .survival ? nil : StoryPaint.light)
                 .frame(width: to.width + 1, alignment: .leading)
                 .scaleEffect(hasArrived ? 1 : start.scale, anchor: .topLeading)
                 .offset(x: (hasArrived ? to.minX : start.x) - origin.x, y: (hasArrived ? to.minY : start.y) - origin.y)
@@ -65,7 +70,7 @@ struct StoryTitleWalk: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear { withAnimation(.storyCarry) { hasArrived = true } }
+        .onAppear { withAnimation(.storyCarry, completionCriteria: .logicallyComplete) { hasArrived = true } completion: { onArrived() } }
     }
 }
 

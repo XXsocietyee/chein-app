@@ -46,6 +46,24 @@ struct QZImageAtlas {
     let map: QZImageAtlasMap, image: CGImage, tones: [QZImageTone]
 
     /// `blank` 是没图的那几格垫的颜色。
+    /// 字变成题的那一会儿先拼好的，用一次就放掉。图有一张没到就不先拼。
+    @MainActor private static var early: (images: [CGImage], blank: RGBA, atlas: QZImageAtlas)?
+    @MainActor private static func images(_ pictures: [QZImagePicture]) -> [CGImage]? {
+        let got: [CGImage] = pictures.compactMap { if case .ready(let image) = $0 { image } else { nil } }
+        return got.isEmpty || got.count < pictures.count ? nil : got
+    }
+    @MainActor static func ready(_ items: [QZItem], blank: RGBA) async {
+        guard let all = images(items.map { QZImageShelf.now($0) }) else { return }
+        let ratios = items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }
+        guard let atlas = await load(all.map { .ready($0) }, ratios: ratios, blank: blank), !Task.isCancelled else { return }
+        early = (all, blank, atlas)
+    }
+    @MainActor static func take(_ pictures: [QZImagePicture], ratios: [Double], blank: RGBA) async -> QZImageAtlas? {
+        defer { early = nil }
+        if let e = early, e.blank == blank, let now = images(pictures), now.count == e.images.count, zip(now, e.images).allSatisfy({ $0 === $1 }) { return e.atlas }
+        return await load(pictures, ratios: ratios, blank: blank)
+    }
+
     static func load(_ pictures: [QZImagePicture], ratios: [Double], blank: RGBA, side: Int = 2048) async -> QZImageAtlas? {
         await Task.detached(priority: .userInitiated) { make(pictures, ratios: ratios, blank: blank, side: side) }.value
     }
@@ -184,6 +202,8 @@ struct QZImageCanvas: View {
         while order.count > limit { saved[order.removeFirst()] = nil }
         UserDefaults.standard.set(saved, forKey: key); UserDefaults.standard.set(order, forKey: key + ".order")
     }
+    /// 这道题刚画的那一圈是不是顺时针；没画过按顺时针。
+    static func isClockwise(_ question: String) -> Bool { recent[question]?.isClockwise ?? true }
     /// 选的不是那一张就不用。
     static func find(_ question: String, option: String) -> QZImageLoop? {
         if let loop = recent[question] { return loop.optionID == option ? loop : nil }

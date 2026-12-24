@@ -95,6 +95,11 @@ public struct QZImageLoop: Codable, Equatable, Sendable {
     }
     public var photo: QZImageLayout.Photo { .init(x: x, y: y, halfWidth: halfWidth, halfHeight: halfHeight, tilt: tilt) }
     public var stroke: [QZLoop.Dot] { stride(from: 0, to: dots.count - 2, by: 3).map { QZLoop.Dot(dots[$0], dots[$0 + 1], dots[$0 + 2]) } }
+    /// 屏幕上看是不是顺时针画的（竖着往下是正的，绕出来的面积也是正的）。
+    public var isClockwise: Bool {
+        let all = stroke
+        return all.indices.reduce(0.0) { sum, i in let a = all[i], b = all[(i + 1) % all.count]; return sum + a.x * b.y - b.x * a.y } > 0
+    }
     /// 存坏了的不用。
     public var isSound: Bool { halfWidth > 1 && halfHeight > 1 && dots.count >= 9 && (dots + [x, y, halfWidth, halfHeight, tilt]).allSatisfy(\.isFinite) && index >= 0 && index < 64 }
 }

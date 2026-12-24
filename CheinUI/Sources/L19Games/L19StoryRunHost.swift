@@ -342,12 +342,12 @@ private struct L19RunWire: RunTransport {
               let kit = QZKit(read.kit, config: config, id: "\(read.run)-\(station.id).\(read.kit)", title: read.title, canHint: read.canHint),
               kit.passed == nil, [.match, .sorting].contains(kit.question.body.kind) else { return nil }
         let desk = L19QuestionDesk(stationID: station.id, source: .kit, kitName: read.kit, kit: kit, model: model, outbox: outbox, scope: key)
-        return L19OpenQuestion(stationID: station.id, source: .kit, kit: kit, judge: nil, scope: key, desk: desk)
+        return L19OpenQuestion(stationID: station.id, source: .kit, kit: kit, judge: nil, scope: key, desk: desk, closesAt: L19OpenQuestion.closing(read.secondsLeft))
     }
 
     func question(_ stop: Int) -> StoryRunQuestion? {
         guard let id = station(stop)?.id, let open = desks[id] else { return nil }
-        return StoryRunQuestion(open.kit.question, missedBefore: open.kit.missedBefore || store.run?.misses["\(stop)"] != nil,
+        return StoryRunQuestion(open.question, missedBefore: open.kit.missedBefore || store.run?.misses["\(stop)"] != nil,
                                 passed: open.kit.passed, answer: open.kit.answer, node: String(id))
     }
 

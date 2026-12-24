@@ -31,6 +31,8 @@ import SRStory
     func bearing(_ stop: Int) -> Double?
     /// 小雷达要的：玩家和这一站的坐标、这一段路、手机朝向。只给手上已经有的，不为它要权限、定位、请求路线；坐标用现有地图直接能画的那一套，雷达不再换。
     func radar(_ stop: Int) -> StoryRadarSpot?
+    /// 点小雷达那张导航卡要的：下一个转弯、剩余米数、分钟、站名。只给手上已经有的，不为它定位、请求路线；没有的那几样给 nil，不编。
+    func guide(_ stop: Int) -> StoryNavGuide?
 }
 
 public extension StoryRunSource {
@@ -40,10 +42,12 @@ public extension StoryRunSource {
     func metersLeft(_ stop: Int) -> Int? { nil }
     func bearing(_ stop: Int) -> Double? { nil }
     func radar(_ stop: Int) -> StoryRadarSpot? { nil }
+    func guide(_ stop: Int) -> StoryNavGuide? { nil }
 }
 
 public struct StoryRunQuestion {
     public var question: QZQuestion, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?
+    /// 限时的局：把服务器的 `deadlineAt` 换成还剩几秒，放进 `question.limit`；不放就不走表。
     /// 这一站的 `nodeId`。没开掷骰、急停的局照它逐项判；不给就整份交。
     public var node: String?
     /// 打开之前服务器就说做完了，给 `passed` 和 `answer`，直接看回应。
