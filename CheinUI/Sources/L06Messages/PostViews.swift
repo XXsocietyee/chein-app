@@ -166,7 +166,7 @@ struct PostDetailView: View {
         case "closed":
             L06PostStateBox(icon: "lock", title: CheinCopy(zh: "社区暂未开放", en: "Community isn’t open yet"))
         case "empty" where liveGuest:
-            L06PostStateBox(icon: "person", title: CheinCopy(zh: "登录后查看", en: "Log in to view"), detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your tickets, clubs and city stamps."), actionTitle: CheinCopy(zh: "登录", en: "Log in"), action: { open("login") })
+            L06PostStateBox(icon: "person", title: CheinCopy(zh: "登录后查看", en: "Sign in to view"), detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your ticket wallet, clubs, and city stamps"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), action: { open("login") })
         default:
             L06PostStateBox(icon: "tray", title: CheinCopy(zh: "这条帖文暂不可用", en: "This post is unavailable right now"))
         }
@@ -682,7 +682,7 @@ struct PostDetailView: View {
     /// The question the old screen asks for one's own comment (`square.xcx.delete.commentTitle`, `…commentIrreversible`,
     /// `…commentConfirm`); 取消 is the dialog's own Cancel.
     private func askDeleteLive(commentID: Int) {
-        stageAsk(CheinCopy(zh: "删除这条评论?", en: "Delete this comment?"),
+        stageAsk(CheinCopy(zh: "删除这条评论？", en: "Delete this comment?"),
                  message: CheinCopy(zh: "此操作不可撤销，评论内容无法找回", en: "This can't be undone and the comment can't be recovered"),
                  confirm: CheinCopy(zh: "删除评论", en: "Delete comment")) {
             deleteLiveComment(commentID)

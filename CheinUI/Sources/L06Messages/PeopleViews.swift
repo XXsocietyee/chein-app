@@ -385,7 +385,7 @@ struct FriendProfileView: View {
 
     private var followHint: CheinCopy {
         if blocked { return CheinCopy(zh: "已拉黑，无法关注", en: "Blocked; can't follow") }
-        if signedOut { return CheinCopy(zh: "登录后才能关注", en: "Log in to follow") }
+        if signedOut { return CheinCopy(zh: "登录后才能关注", en: "Sign in to follow") }
         return CheinCopy(zh: "", en: "")
     }
 
@@ -496,7 +496,7 @@ struct FriendProfileView: View {
             L06PeopleGroup {
                 L06PeopleCell(
                     title: CheinCopy(zh: "城市点亮 8%", en: "City lit up 8%"),
-                    subtitle: CheinCopy(zh: "\(L06People.city(person).zh) · 已点亮 21 个街区", en: "\(L06People.city(person).en) · Lit up 21 districts"),
+                    subtitle: CheinCopy(zh: "\(L06People.city(person).zh) · 已点亮 21 个街区", en: "\(L06People.city(person).en) · Lit up 21 blocks"),
                     icon: "medal"
                 ) {
                     session.toast("仅本人可查看详细点亮地图", "Only you can view the detailed lit-up map", haptic: .selection)
@@ -1042,7 +1042,7 @@ struct SocialPrivacyView: View {
                         L06PeopleToggleCell(title: CheinCopy(zh: "在帖文里显示我的城市", en: "Show my city in posts"), separator: true, isOn: $showCity) { _ in
                             session.bump(.selection)
                         }
-                        L06PeopleToggleCell(title: CheinCopy(zh: "允许别人改编我的玩法", en: "Allow others to remix my gameplay"), subtitle: CheinCopy(zh: "注明出处", en: "With credit"), separator: true, isOn: $remix) { _ in
+                        L06PeopleToggleCell(title: CheinCopy(zh: "允许别人改编我的玩法", en: "Allow others to remix my games"), subtitle: CheinCopy(zh: "注明出处", en: "With credit"), separator: true, isOn: $remix) { _ in
                             session.bump(.selection)
                         }
                     }

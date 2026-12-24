@@ -112,7 +112,7 @@ struct L06StateBox: View {
 /// `ui.offline()` banner: red 14 % capsule with wifi.slash over cached content.
 @MainActor
 struct L06OfflineBanner: View {
-    var text = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "You're offline. Showing cached content.")
+    var text = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "You're offline. Showing saved content")
 
     var body: some View {
         HStack(spacing: CheinRadius.xs) {

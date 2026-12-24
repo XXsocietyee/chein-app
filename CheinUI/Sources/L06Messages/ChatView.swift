@@ -293,9 +293,9 @@ struct L06ChatView: View {
         case "signed-out":
             return L06ChatStateBox(
                 icon: "person",
-                title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                detail: kind == .room ? CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Log in to view club channels and messages") : CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
-                actionTitle: CheinCopy(zh: "登录", en: "Log in")
+                title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                detail: kind == .room ? CheinCopy(zh: "登录后查看俱乐部频道和消息", en: "Sign in to view club channels and messages") : CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your ticket wallet, clubs, and city stamps"),
+                actionTitle: CheinCopy(zh: "登录", en: "Sign in")
             ) { session.go("login") }
         case "error":
             return Self.loadError(room: kind == .room, busy: retrying) { retry() }
@@ -1898,9 +1898,9 @@ struct L06ChatView: View {
         session.showMenu(CheinCopy(zh: "更多", en: "More"), items: [
             L06MenuItem("查看对方主页", "View their profile") { openProfile(model.peer) },
             L06MenuItem("查找聊天记录", "Search chat history") { sheet = .search },
-            L06MenuItem(model.muted ? "恢复提醒" : "消息免打扰", model.muted ? "Restore reminders" : "Do not disturb") {
+            L06MenuItem(model.muted ? "恢复提醒" : "消息免打扰", model.muted ? "Unmute" : "Mute") {
                 model.muted.toggle()
-                session.toast(model.muted ? "已开启免打扰" : "已关闭免打扰", model.muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
+                session.toast(model.muted ? "已开启免打扰" : "已关闭免打扰", model.muted ? "Muted" : "Unmuted", haptic: .selection)
             },
             L06MenuItem("举报这条消息", "Report this message") { session.report(CheinCopy(zh: "这条消息", en: "this message")) },
             L06MenuItem("举报对方", "Report them") { session.report(CheinCopy(zh: "对方", en: "them")) },
@@ -2655,7 +2655,7 @@ final class L06ChatBox: ObservableObject {
             return [
                 L06Bubble(id: "sys-1", author: "sys", kind: .notice, text: CheinCopy(zh: "你报名的「外滩夜行」将于 12月12日 19:30 开始，请提前 15 分钟到老码头集合。活动开始前 2 小时会推送最新集合点，届时请留意消息。", en: "Your \"Bund Night Walk\" starts Dec 12 at 19:30. Please meet at Old Dock 15 minutes early. The latest meeting point will be pushed 2 hours before start, so watch for notifications."), time: CheinCopy(zh: "12月10日 18:20", en: "Dec 10 18:20")),
                 L06Bubble(id: "sys-2", author: "sys", kind: .notice, text: CheinCopy(zh: "你举报的帖文「城市夜跑路线」已处理：内容已被隐藏。感谢你帮助维护社区秩序。", en: "The post you reported, \"City Night Run Routes,\" has been handled: the content is now hidden. Thank you for helping keep the community in order."), time: CheinCopy(zh: "12月11日 09:12", en: "Dec 11 09:12")),
-                L06Bubble(id: "sys-3", author: "sys", kind: .card, text: CheinCopy(zh: "报名成功", en: "You're in"), detail: CheinCopy(zh: "外滩夜行 · 12月12日 19:30\n票已放进票夹", en: "Bund Night Walk · Dec 12 19:30\nTicket added to your wallet"), time: CheinCopy(zh: "12月11日 10:02", en: "Dec 11 10:02"), topicID: "ticket-wallet")
+                L06Bubble(id: "sys-3", author: "sys", kind: .card, text: CheinCopy(zh: "报名成功", en: "You're in"), detail: CheinCopy(zh: "外滩夜行 · 12月12日 19:30\n票已放进票夹", en: "Bund Night Walk · Dec 12 19:30\nAdded to your ticket wallet"), time: CheinCopy(zh: "12月11日 10:02", en: "Dec 11 10:02"), topicID: "ticket-wallet")
             ]
         case "lin":
             return [
@@ -2728,7 +2728,7 @@ final class L06ChatBox: ObservableObject {
         case "c4~news":
             return [
                 L06Bubble(id: "c4n-1", author: "hub", kind: .route, text: CheinCopy(zh: "高温末日逃生", en: "Heatwave Escape"), detail: CheinCopy(zh: "6.0 km · 7 个点", en: "6.0 km · 7 points"), time: CheinCopy(zh: "12月8日 12:00", en: "Dec 8 12:00"), topicID: "t3"),
-                say("c4n-2", "hub", "「高温末日逃生」上线，首周报名送限定印章。", "“Heatwave Escape” is live. Sign up in the first week for a limited-edition seal.")
+                say("c4n-2", "hub", "「高温末日逃生」上线，首周报名送限定印章。", "“Heatwave Escape” is live. Sign up in the first week for a limited-edition stamp.")
             ]
         case "c2":
             return [
