@@ -73,7 +73,7 @@ struct L06PostFace: View {
         if let path {
             CheinPicture(path)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(CheinColor.secondaryFill)
+                .background(CheinPaper.card)
                 .clipShape(Circle())
                 .accessibilityLabel(Text(L06People.name(id).zh))
         } else {

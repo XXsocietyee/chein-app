@@ -553,7 +553,7 @@ struct L06ChatLiveRoutes: View {
             ForEach(rows) { row in
                 Button { choose(row) } label: {
                     HStack(spacing: CheinRadius.s) {
-                        CheinRemotePicture(url: row.cover) { _ in CheinColor.raised }
+                        CheinRemotePicture(url: row.cover, fill: CheinPaper.card, ink: CheinPaper.ink2)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         .accessibilityHidden(true)

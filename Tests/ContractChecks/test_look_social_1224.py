@@ -41,5 +41,40 @@ class OffButtonOneFade(unittest.TestCase):
         self.assertRegex(part, r"\.compositingGroup\(\)\s*\n\s*\.opacity\(dim \? 0\.45 : 1\)")
 
 
+class MissingCoverDarkCard(unittest.TestCase):
+    """A missing, loading or failed picture is the dark card colour with the symbol in ink2, never a light grey."""
+
+    FILES = [
+        "L02Discover/L02DiscoverData.swift", "L02Discover/L02InviteCard.swift", "L06Messages/U3PostEditor.swift",
+        "L06Messages/ChatLive.swift", "L06Messages/L06TeamInvite.swift", "L06Messages/PostKit.swift",
+        "L06Messages/U3ChannelInfoCluster.swift", "L06Messages/ChannelAdmin.swift",
+    ]
+
+    def test_placeholders_use_the_card(self):
+        bad = []
+        for rel in self.FILES:
+            for n, line in enumerate(read(rel).splitlines(), 1):
+                if "CheinPicturePlaceholder(" in line and "fill: CheinPaper.card, ink: CheinPaper.ink2" not in line:
+                    bad.append(f"{rel}:{n}")
+        self.assertEqual(bad, [])
+
+    def test_no_light_fill_behind_a_picture(self):
+        bad = []
+        for rel in self.FILES:
+            lines = read(rel).splitlines()
+            for n, line in enumerate(lines):
+                if "CheinPicture(" not in line and "CheinRemotePicture(" not in line:
+                    continue
+                window = "\n".join(lines[n:n + 4])
+                if re.search(r"secondaryFill|CheinColor\.raised|CheinPaper\.raised", window):
+                    bad.append(f"{rel}:{n + 1}")
+        self.assertEqual(bad, [])
+
+    def test_invite_cover_has_a_symbol(self):
+        text = read("L06Messages/L06TeamInvite.swift")
+        self.assertNotRegex(text, r"\} else \{\s*\n\s*CheinPaper\.raised\s*\n")
+        self.assertEqual(text.count("CheinPicturePlaceholder(.noAddress, fill: CheinPaper.card, ink: CheinPaper.ink2)"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

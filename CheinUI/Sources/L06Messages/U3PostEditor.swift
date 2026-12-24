@@ -287,7 +287,7 @@ struct U3PostEditorFace: View {
         } else {
             // No picture: the kit's picture view with the person stand-in (the host has no address for it).
             CheinRemotePicture(url: nil) { state in
-                CheinPicturePlaceholder(state, symbol: "person.fill", fill: CheinColor.secondaryFill, ink: CheinColor.textSecondary)
+                CheinPicturePlaceholder(state, symbol: "person.fill", fill: CheinPaper.card, ink: CheinPaper.ink2)
             }
         }
     }

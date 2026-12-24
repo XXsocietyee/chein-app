@@ -273,10 +273,10 @@ fileprivate struct L06ChannelFace: View {
 
     var body: some View {
         if let path = L06People.picture(id) {
-            // channel-admin.js `mav`/`mbg`: a person with an avatar shows the photo on the raised fill.
+            // A person with an avatar shows the photo; until it is drawn the dark card colour sits behind it.
             CheinPicture(path)
                 .frame(width: size, height: size)
-                .background(CheinColor.secondaryFill)
+                .background(CheinPaper.card)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
         } else {
