@@ -128,7 +128,7 @@ class PostRepliesPageTests(unittest.TestCase):
 
     def test_answer_in_the_approved_form(self):
         rows = body(self.src, 'static func liveReplies(')
-        self.assertIn('answers: own))', rows)
+        self.assertIn('answers: own,', rows)
         self.assertIn('text: CheinCopy(zh: comment.body, en: comment.body)', rows)
         self.assertNotIn('↳', rows.split('///')[-1])
         self.assertIn('CheinCopy(zh: "↳ \\(who.zh)：\\(text.zh)", en: "↳ \\(who.en): \\(text.en)")', self.src)
@@ -143,10 +143,10 @@ class PostRepliesPageTests(unittest.TestCase):
         self.assertIn('.font(.chein(.body))', line)
         self.assertIn('.foregroundStyle(CheinPaper.ink)', line)
         menu = body(self.src, 'private func answerMenu(')
-        self.assertIn('contentMenu(text: answer.text, authorID: answer.authorID, target: Self.answerTarget(answer))', menu)
+        self.assertIn('contentMenu(text: answer.text, authorID: answer.authorID, mine: answer.mine, deletable: answer.deletable,\n                                target: Self.answerTarget(answer))', menu)
         self.assertIn('stageMenu(answer.who, items: items)', menu)
         comment = body(self.src, 'private func replyMenu(')
-        self.assertIn('contentMenu(text: reply.text, authorID: reply.authorID, target: Self.commentTarget(reply))', comment)
+        self.assertIn('contentMenu(text: reply.text, authorID: reply.authorID, mine: reply.mine, deletable: reply.deletable,\n                                target: Self.commentTarget(reply))', comment)
         shown = body(self.src, 'static func shownAnswers(')
         self.assertIn('reply.answers.filter { !blocked(memberID($0.authorID)) }', shown)
         row = body(self.src, 'private func replyRow(')
@@ -156,6 +156,42 @@ class PostRepliesPageTests(unittest.TestCase):
         send = body(self.src, 'private func sendReply(')
         self.assertIn('replies[index].answers.append(ThreadAnswer(', send)
         self.assertNotIn('↳', send)
+
+    def test_own_content_offers_delete_after_asking(self):
+        menu = body(self.src, 'private func contentMenu(')
+        self.assertIn('L06CommentWrites.menuEnd(live: livePost != nil, authorID: authorID, mine: mine, deletable: deletable,', menu)
+        self.assertIn('writer: community?.deletesComments == true', menu)
+        end = body(self.src, 'static func menuEnd(')
+        self.assertIn('guard mine else { return .report }', end)
+        self.assertIn('return deletable && writer ? .delete : .nothing', end)
+        ask = body(self.src, 'private func askDeleteLive(')
+        self.assertIn('stageAsk(CheinCopy(zh: "删除这条评论?", en: "Delete this comment?")', ask)
+        self.assertIn('CheinCopy(zh: "此操作不可撤销，评论内容无法找回"', ask)
+        self.assertIn('confirm: CheinCopy(zh: "删除评论", en: "Delete comment")', ask)
+        delete = body(self.src, 'private func deleteLiveComment(')
+        self.assertIn('guard !Task.isCancelled, liveID == postID', delete)
+        failure = delete[delete.index('guard result == .done else {'):]
+        failure = failure[:failure.index('return\n') + 7]
+        self.assertNotIn('remove', failure)
+        self.assertLess(delete.index('guard result == .done else {'), delete.index('L06CommentWrites.remove('))
+        self.assertIn('session.toast("回复已删除", "Reply deleted")', delete)
+        self.assertNotIn('offerUndo', delete)
+        self.assertIn('if let rowID = removed.rowID, replyTarget == rowID { replyTarget = nil }', delete)
+        self.assertNotIn('draft =', delete)
+
+    def test_writer_deletes_through_the_old_screens_ways(self):
+        src = code(ROOT / 'App/CheinDataCommunityLive.swift')
+        delete = body(src, 'func deleteComment(')
+        self.assertIn('session.squareReader.deleteOwnLegacyComment(commentID: commentID)', delete)
+        self.assertIn('SquareDeletionTarget(post: post, comment: comment)', delete)
+        self.assertIn('SquarePlayerDeletionHost.coordinator(session)', delete)
+        self.assertIn('guard deletingComments.insert(commentID).inserted else', delete)
+        defaults = code(ROOT / 'CheinUI/Sources/CheinRoute/CheinCommunity.swift')
+        defaults = defaults[defaults.index('public extension CheinCommunityData {'):]
+        self.assertIn('var deletesComments: Bool { false }', defaults)
+        live = code(ROOT / 'App/CheinDataL06MessagesLive.swift')
+        self.assertIn('mine: Self.isOwn(comment, viewer: viewer),', live)
+        self.assertIn('guard let target = SquareDeletionTarget(post: post, comment: comment) else { return false }', live)
 
     def test_repost_stays_hidden_on_a_live_post(self):
         repost = body(self.src, 'private var repostAct: some View {')

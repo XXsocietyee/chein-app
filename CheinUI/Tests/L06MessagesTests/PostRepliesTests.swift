@@ -158,6 +158,79 @@ struct PostRepliesTests {
         #expect(PostDetailView.shownReplyCount(row) { $0 == 21 || $0 == 33 } == 0)
     }
 
+    @Test func ownCommentAndOwnAnswerOfferDeleteNotReport() {
+        #expect(L06CommentWrites.menuEnd(live: true, authorID: "u1", mine: true, deletable: true, writer: true) == .delete)
+        let rows = PostDetailView.liveReplies([
+            L06LiveComment(id: 1, authorID: 1, authorName: "探索者", body: "我的评论", when: "", likes: 0, liked: false,
+                           mine: true, deletable: true),
+            L06LiveComment(id: 2, authorID: 1, authorName: "探索者", body: "我的回复", when: "", likes: 0, liked: false,
+                           parentID: 1, rootID: 1, mine: true, deletable: true)
+        ])
+        // The author keeps u<id> for the picture and the profile.
+        #expect(rows[0].authorID == "u1")
+        #expect(rows[0].mine && rows[0].deletable)
+        #expect(rows[0].answers[0].mine && rows[0].answers[0].deletable)
+        #expect(L06CommentWrites.menuEnd(live: true, authorID: rows[0].authorID, mine: rows[0].mine,
+                                         deletable: rows[0].deletable, writer: true) == .delete)
+        let own = rows[0].answers[0]
+        #expect(L06CommentWrites.menuEnd(live: true, authorID: own.authorID, mine: own.mine, deletable: own.deletable,
+                                         writer: true) == .delete)
+    }
+
+    @Test func someoneElsesOffersReportNotDelete() {
+        #expect(L06CommentWrites.menuEnd(live: true, authorID: "u9", mine: false, deletable: false, writer: true) == .report)
+        // Not one's own: `deletable` from the source cannot make it deletable.
+        let other = L06LiveComment(id: 3, authorID: 9, authorName: "lin", body: "x", when: "", likes: 0, liked: false,
+                                   mine: false, deletable: true)
+        #expect(!other.deletable)
+        // The sample page keeps its rule (删除 for me, with 撤销).
+        #expect(L06CommentWrites.menuEnd(live: false, authorID: "me", mine: false, deletable: false, writer: false) == .delete)
+        #expect(L06CommentWrites.menuEnd(live: false, authorID: "lin", mine: false, deletable: false, writer: false) == .report)
+    }
+
+    @Test func notOfferedMeansNoDeleteRow() {
+        #expect(L06CommentWrites.menuEnd(live: true, authorID: "u1", mine: true, deletable: false, writer: true) == .nothing)
+        #expect(L06CommentWrites.menuEnd(live: true, authorID: "u1", mine: true, deletable: true, writer: false) == .nothing)
+        #expect(PostOnlyCommunity().deletesComments == false)
+    }
+
+    @Test func aGuestHasNeitherDeleteNorACrash() async {
+        // A guest reads no comment as their own.
+        let rows = PostDetailView.liveReplies([
+            L06LiveComment(id: 1, authorID: 1, authorName: "x", body: "y", when: "", likes: 0, liked: false)
+        ])
+        #expect(!rows[0].mine)
+        #expect(L06CommentWrites.menuEnd(live: true, authorID: rows[0].authorID, mine: rows[0].mine,
+                                         deletable: rows[0].deletable, writer: false) == .report)
+        #expect(await PostOnlyCommunity().deleteComment(postID: 5, commentID: 1, legacy: false) == .failed(message: nil))
+    }
+
+    @Test func nothingIsRemovedBeforeDoneAndAFailureKeepsTheLine() async {
+        let fake = FakeCommunity()
+        fake.holds = true
+        fake.answer = .failed(message: nil)
+        let writes = L06CommentWrites()
+        let first = Task { @MainActor in await writes.delete(fake, postID: 5, commentID: 9, legacy: false) }
+        while !fake.isHeld { await Task.yield() }
+        // One request per comment while it runs.
+        #expect(await writes.delete(fake, postID: 5, commentID: 9, legacy: false) == nil)
+        #expect(fake.deletes.count == 1)
+        fake.release()
+        #expect(await first.value == .failed(message: nil))
+        #expect(!writes.isDeleting(9))
+    }
+
+    @Test func afterDoneTheCommentGoesWithItsAnswersOrTheOneAnswer() {
+        var rows = PostDetailView.liveReplies(Self.thread)
+        let answer = L06CommentWrites.remove(commentID: 4, from: &rows)
+        #expect(answer == L06CommentWrites.Removal(rowID: nil, count: 1))
+        #expect(rows[0].answers.map(\.commentID) == [3])
+        let comment = L06CommentWrites.remove(commentID: 1, from: &rows)
+        #expect(comment == L06CommentWrites.Removal(rowID: "live-c1", count: 2))
+        #expect(rows.map(\.id) == ["live-c2", "live-c5"])
+        #expect(L06CommentWrites.remove(commentID: 77, from: &rows).count == 0)
+    }
+
     @Test func aCommentInReviewOffersNothing() {
         let rows = PostDetailView.liveReplies([
             L06LiveComment(id: 7, authorID: 1, authorName: "探索者", body: "审核中", when: "", likes: 0, liked: false, visible: false)
@@ -197,6 +270,7 @@ private final class FakeCommunity: CheinCommunityData {
     private(set) var likes: [(postID: Int, commentID: Int, liked: Bool)] = []
     private(set) var replies: [(postID: Int, commentID: Int, text: String)] = []
     private(set) var comments: [String] = []
+    private(set) var deletes: [(postID: Int, commentID: Int, legacy: Bool)] = []
     private var gate: CheckedContinuation<Void, Never>?
     var isHeld: Bool { gate != nil }
 
@@ -215,6 +289,12 @@ private final class FakeCommunity: CheinCommunityData {
 
     func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult {
         replies.append((postID: postID, commentID: commentID, text: text))
+        await hold()
+        return answer
+    }
+
+    func deleteComment(postID: Int, commentID: Int, legacy: Bool) async -> CheinSafetyResult {
+        deletes.append((postID: postID, commentID: commentID, legacy: legacy))
         await hold()
         return answer
     }

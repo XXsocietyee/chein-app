@@ -641,7 +641,10 @@ struct PostDetailView: View {
     }
 
     private func replyMenu(_ reply: ThreadReply) {
-        var items = contentMenu(text: reply.text, authorID: reply.authorID, target: Self.commentTarget(reply)) { deleteReply(reply) }
+        var items = contentMenu(text: reply.text, authorID: reply.authorID, mine: reply.mine, deletable: reply.deletable,
+                                target: Self.commentTarget(reply)) {
+            if livePost != nil, let commentID = reply.commentID { askDeleteLive(commentID: commentID) } else { deleteReply(reply) }
+        }
         if offersCommentReply(reply) { items.insert(L06MenuItem("回复", "Reply") { target(reply) }, at: 0) }
         stageMenu(reply.who, items: items)
     }
@@ -649,26 +652,64 @@ struct PostDetailView: View {
     /// Hold on an answer: the comment's menu for that answer (its own 复制, 举报 with its own id, or what the reader's
     /// own comment shows). Staged through `L06Popups` (`CheinActionsHost` / `CheinAlertHost`), like every menu here.
     private func answerMenu(_ answer: ThreadAnswer, in reply: ThreadReply) {
-        let items = contentMenu(text: answer.text, authorID: answer.authorID, target: Self.answerTarget(answer)) {
-            deleteAnswer(answer, from: reply)
+        let items = contentMenu(text: answer.text, authorID: answer.authorID, mine: answer.mine, deletable: answer.deletable,
+                                target: Self.answerTarget(answer)) {
+            if livePost != nil, let commentID = answer.commentID { askDeleteLive(commentID: commentID) } else { deleteAnswer(answer, from: reply) }
         }
         stageMenu(answer.who, items: items)
     }
 
     /// 复制 the content's own words, then 删除 for the reader's own or 举报 for someone else's: one rule for a comment and an answer.
-    private func contentMenu(text: CheinCopy, authorID: String, target: CheinReportTarget?, delete: @escaping () -> Void) -> [L06MenuItem] {
+    private func contentMenu(text: CheinCopy, authorID: String, mine: Bool, deletable: Bool, target: CheinReportTarget?,
+                             delete: @escaping () -> Void) -> [L06MenuItem] {
         var items = [
             L06MenuItem("复制", "Copy") {
                 L06Paste.copy(text.text(lang))
                 session.toast("已复制", "Copied")
             }
         ]
-        if authorID == "me" {
-            items.append(L06MenuItem("删除", "Delete", destructive: true) { delete() })
-        } else {
-            items.append(L06MenuItem("举报", "Report", destructive: true) { report(target) })
+        switch L06CommentWrites.menuEnd(live: livePost != nil, authorID: authorID, mine: mine, deletable: deletable,
+                                         writer: community?.deletesComments == true) {
+        case .delete: items.append(L06MenuItem("删除", "Delete", destructive: true) { delete() })
+        case .report: items.append(L06MenuItem("举报", "Report", destructive: true) { report(target) })
+        case .nothing: break
         }
         return items
+    }
+
+    /// The question the old screen asks for one's own comment (`square.xcx.delete.commentTitle`, `…commentIrreversible`,
+    /// `…commentConfirm`); 取消 is the dialog's own Cancel.
+    private func askDeleteLive(commentID: Int) {
+        stageAsk(CheinCopy(zh: "删除这条评论?", en: "Delete this comment?"),
+                 message: CheinCopy(zh: "此操作不可撤销，评论内容无法找回", en: "This can't be undone and the comment can't be recovered"),
+                 confirm: CheinCopy(zh: "删除评论", en: "Delete comment")) {
+            deleteLiveComment(commentID)
+        }
+    }
+
+    /// The line goes only after `.done`: a comment with its answers, or the one answer; the counts follow. No 撤销 (the
+    /// server has no way back). Any failure keeps the line and says the page's failure line.
+    private func deleteLiveComment(_ commentID: Int) {
+        guard let postID = liveID, let community else { return }
+        let legacy = context["generation"] == "legacy"
+        Task { @MainActor in
+            let answer: CheinSafetyResult? = await commentWrites.delete(community, postID: postID, commentID: commentID, legacy: legacy)
+            guard !Task.isCancelled, liveID == postID, let result = answer else { return }
+            guard result == .done else {
+                let text = CheinSafety.failureText(result)
+                session.toast(text.zh, text.en, haptic: .warning)
+                return
+            }
+            let removed: L06CommentWrites.Removal = L06CommentWrites.remove(commentID: commentID, from: &replies)
+            guard removed.count > 0 else { return }
+            withAnimation(CheinMotion.push) {
+                commentCount = max(0, commentCount - removed.count)
+                // If the reader was answering that comment, the target goes; the draft stays.
+                if let rowID = removed.rowID, replyTarget == rowID { replyTarget = nil }
+                if replies.isEmpty, phase == "normal" { phase = "comments-empty" }
+            }
+            session.toast("回复已删除", "Reply deleted")
+        }
     }
 
     /// One answer: same place, type and colour as the comment's text; its own hold, and its own VoiceOver element
@@ -1338,12 +1379,13 @@ struct PostDetailView: View {
             let own: [ThreadAnswer] = (answers[comment.id] ?? []).sorted { $0.id < $1.id }.map { answer in
                 ThreadAnswer(id: "live-c\(answer.id)", commentID: answer.id, authorID: "u\(answer.authorID)",
                              who: liveName(answer.authorName), text: CheinCopy(zh: answer.body, en: answer.body),
-                             visible: answer.visible)
+                             visible: answer.visible, mine: answer.mine, deletable: answer.deletable)
             }
             rows.append(ThreadReply(id: "live-c\(comment.id)", who: who, when: CheinPostTime.label(comment.when),
                                     text: CheinCopy(zh: comment.body, en: comment.body), likes: comment.likes ?? 0,
                                     liked: comment.liked, authorID: "u\(comment.authorID)",
-                                    age: (offset + 1) * 600, commentID: comment.id, visible: comment.visible, answers: own))
+                                    age: (offset + 1) * 600, commentID: comment.id, visible: comment.visible, answers: own,
+                                    mine: comment.mine, deletable: comment.deletable))
         }
         return rows
     }
@@ -1891,6 +1933,10 @@ struct ThreadReply: Identifiable {
     var visible: Bool = true
     /// Answers to this comment, oldest first, each its own content (report, copy, block). `text` stays the comment's own words.
     var answers: [ThreadAnswer] = []
+    /// A live comment of the signed-in reader (`authorID` stays `u<id>` for the picture and the profile), and whether
+    /// the old screen's writer can delete it.
+    var mine: Bool = false
+    var deletable: Bool = false
 }
 
 /// An answer to a comment (`parentId`), drawn as one `↳ 名字：文字` line under the comment's text (threads.js `replyOf`).
@@ -1902,6 +1948,8 @@ struct ThreadAnswer: Identifiable, Equatable {
     var who: CheinCopy
     var text: CheinCopy
     var visible: Bool = true
+    var mine: Bool = false
+    var deletable: Bool = false
 
     /// The line as the approved page writes it.
     var line: CheinCopy {
@@ -1961,8 +2009,56 @@ final class L06CommentWrites {
         result == .done ? "" : typed
     }
 
+    enum MenuEnd: Equatable {
+        case delete
+        case report
+        case nothing
+    }
+
+    /// The last entry of a comment's or an answer's menu. The sample page: 删除 for `me`, else 举报. A live one: the
+    /// reader's own offers 删除 only when the writer can delete it (else nothing, never 举报 of oneself); someone else's 举报.
+    static func menuEnd(live: Bool, authorID: String, mine: Bool, deletable: Bool, writer: Bool) -> MenuEnd {
+        guard live else { return authorID == "me" ? .delete : .report }
+        guard mine else { return .report }
+        return deletable && writer ? .delete : .nothing
+    }
+
+    struct Removal: Equatable {
+        /// The row that went (a comment), nil when one answer went.
+        var rowID: String?
+        /// Comments and answers taken off the page.
+        var count: Int
+    }
+
+    /// After `.done`: the comment with its answers, or the one answer.
+    static func remove(commentID: Int, from rows: inout [ThreadReply]) -> Removal {
+        if let index = rows.firstIndex(where: { $0.commentID == commentID }) {
+            let row = rows.remove(at: index)
+            return Removal(rowID: row.id, count: 1 + row.answers.count)
+        }
+        for index in rows.indices {
+            if let position = rows[index].answers.firstIndex(where: { $0.commentID == commentID }) {
+                rows[index].answers.remove(at: position)
+                return Removal(rowID: nil, count: 1)
+            }
+        }
+        return Removal(rowID: nil, count: 0)
+    }
+
     private var liking: Set<Int> = []
     private var replying = false
+    private var deleting: Set<Int> = []
+
+    func isDeleting(_ commentID: Int) -> Bool { deleting.contains(commentID) }
+
+    /// nil: this comment's deletion is already on its way and nothing was sent. Otherwise the server's answer.
+    func delete(_ community: any CheinCommunityData, postID: Int, commentID: Int, legacy: Bool) async -> CheinSafetyResult? {
+        guard !deleting.contains(commentID) else { return nil }
+        deleting.insert(commentID)
+        let result: CheinSafetyResult = await community.deleteComment(postID: postID, commentID: commentID, legacy: legacy)
+        deleting.remove(commentID)
+        return result
+    }
 
     func isLiking(_ commentID: Int) -> Bool { liking.contains(commentID) }
     var isReplying: Bool { replying }

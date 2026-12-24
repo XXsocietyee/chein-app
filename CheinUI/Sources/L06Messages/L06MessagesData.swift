@@ -177,9 +177,14 @@ public struct L06LiveComment: Sendable, Identifiable {
     /// Published and `VISIBLE` (`lifecycle`, `approvalState`). The author's own comment in review is read but not visible:
     /// it offers no like and no reply.
     public let visible: Bool
+    /// The signed-in reader wrote it (`memberId == viewer`); a guest has none of their own.
+    public let mine: Bool
+    /// The reader's own, and the old screen would offer 删除 for it on this post (a versioned community comment its
+    /// deletion writer allows, or an old-square comment).
+    public let deletable: Bool
 
     public init(id: Int, authorID: Int, authorName: String, body: String, when: String, likes: Int?, liked: Bool,
-                parentID: Int? = nil, rootID: Int? = nil, visible: Bool = true) {
+                parentID: Int? = nil, rootID: Int? = nil, visible: Bool = true, mine: Bool = false, deletable: Bool = false) {
         self.id = id
         self.authorID = authorID
         self.authorName = authorName
@@ -190,6 +195,8 @@ public struct L06LiveComment: Sendable, Identifiable {
         self.parentID = parentID
         self.rootID = rootID
         self.visible = visible
+        self.mine = mine
+        self.deletable = mine && deletable
     }
 }
 
