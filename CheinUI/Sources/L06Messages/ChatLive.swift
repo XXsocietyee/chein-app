@@ -263,7 +263,9 @@ extension L06ChatView {
                             }
                         }
                     } preview: {
-                        L06ChatPollEmbed(poll: poll, interactive: false, vote: { _ in })
+                        // The preview is drawn apart from the page: it gets the player's language, and nothing in it answers.
+                        L06ChatPollEmbed(poll: poll, interactive: false, vote: { _ in }, actions: [])
+                            .environment(\.cheinLang, lang)
                     }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

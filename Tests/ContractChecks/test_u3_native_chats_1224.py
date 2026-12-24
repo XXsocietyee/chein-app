@@ -49,7 +49,7 @@ class LiveMessageSystemMenuTests(unittest.TestCase):
         parts = read(L06 + 'ChatParts.swift')
         system = body(parts, 'private func systemMenu(_ items: [L06ChatMenuItem]) -> some View {', 'private var liftPress: some View')
         self.assertIn('.contextMenu {', system)
-        self.assertIn('} preview: {\n                content()', system)
+        self.assertIn('content()\n                    .environment(\\.cheinLang, lang)', system)
         self.assertIn('Button(role: item.destructive ? .destructive : nil) { act(item.id) }', system)
         self.assertNotIn('onHold', system)
         self.assertIn('if let menu {\n            systemMenu(menu)', parts)
@@ -59,7 +59,13 @@ class LiveMessageSystemMenuTests(unittest.TestCase):
         poll = body(live, 'func dcPoll(', 'func voteLive(')
         self.assertNotIn('openLift', poll)
         self.assertIn('.contextMenu {', poll)
-        self.assertIn('L06ChatPollEmbed(poll: poll, interactive: false, vote: { _ in })', poll)
+        self.assertIn('L06ChatPollEmbed(poll: poll, interactive: false, vote: { _ in }, actions: [])\n'
+                      '                            .environment(\\.cheinLang, lang)', poll)
+
+    def test_the_poll_card_has_no_long_press_of_its_own(self):
+        card = body(read(L06 + 'ChatPoll.swift'), 'struct L06ChatPollEmbed: View {', 'private struct L06ChatPollActions')
+        for gone in ('var hold:', 'menuOpen', 'held', 'LongPressGesture', 'onGeometryChange', '@State private var frame'):
+            self.assertNotIn(gone, card)
 
 
 class LiveChatPictureCoverTests(unittest.TestCase):

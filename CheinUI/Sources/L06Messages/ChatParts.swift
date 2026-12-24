@@ -576,7 +576,9 @@ struct L06ChatPress<Content: View>: View {
                     }
                 }
             } preview: {
+                // Drawn apart from the page: it gets the player's language as the app's other previews do.
                 content()
+                    .environment(\.cheinLang, lang)
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(Text(label.text(lang)))

@@ -132,18 +132,12 @@ struct L06ChatPollEmbed: View {
     var end: (() -> Void)?
     /// The closing time passed while on screen: read the poll again for its final counts.
     var expired: (() -> Void)?
-    /// The message's menu (复制, 举报): a long press opens it with the card's frame; VoiceOver lists the same actions.
+    /// The message's menu (复制, 举报) as VoiceOver actions; the long press is the chat's system context menu.
     var actions: [L06ChatMenuItem] = []
     var act: ((String) -> Void)?
-    var hold: ((CGRect) -> Void)?
-    /// The message's menu is open for this card.
-    var menuOpen = false
 
     /// Moves only when the closing time passes, so nothing redraws on a clock.
     @State private var now = Date.now
-    @State private var frame = CGRect.zero
-    /// A long press just opened the menu: the tap that ends it is not a vote.
-    @State private var held = false
 
     private var closed: Bool { poll.isClosed(at: now) }
     private var counted: Bool { poll.hasCounts && (poll.mine != nil || closed) }
@@ -168,7 +162,7 @@ struct L06ChatPollEmbed: View {
                     .frame(height: 0.5)
                     .padding(.horizontal, -CheinRadius.s)
                     .padding(.top, CheinRadius.s)
-                Button { if held { held = false } else if !busy { end() } } label: {
+                Button { if !busy { end() } } label: {
                     L06Label(CheinCopy(zh: "结束投票", en: "End poll"), style: .footnote, color: L06ChatInk.secondary)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                         .contentShape(Rectangle())
@@ -188,15 +182,6 @@ struct L06ChatPollEmbed: View {
         }
         .clipShape(CheinRadius.continuous(CheinRadius.xs))
         .padding(.top, 6)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(L06ChatSpace.name)) } action: { frame = $0 }
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.48, maximumDistance: CheinRadius.xs).onEnded { _ in
-                guard let hold, !actions.isEmpty else { return }
-                held = true
-                hold(frame)
-            }
-        )
-        .onChange(of: menuOpen) { _, open in if !open { held = false } }
         .accessibilityElement(children: .contain)
         .task(id: poll.deadline) { await waitForDeadline() }
     }
@@ -257,12 +242,8 @@ struct L06ChatPollEmbed: View {
         .modifier(L06ChatPollActions(actions: actions, act: act))
     }
 
-    /// A normal tap votes; the release of a long press does not.
+    /// A tap votes; the long press is the chat's system context menu, which takes the touch before it.
     private func tapped(_ index: Int) {
-        guard !held else {
-            held = false
-            return
-        }
         guard active, !busy else { return }
         vote(index)
     }
