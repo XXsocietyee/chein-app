@@ -1062,9 +1062,17 @@ struct RegistrationSheetView: View {
         L11LiveLineRow(text, busy: true, separator: false).registrationKitRow()
     }
 
+    /// Native audit 1224 #14: label beside the field; at accessibility sizes the label stacks above it, so the field
+    /// keeps the full width (the pattern of `L01ChannelParts` / `IMListRow`). Normal sizes are the same HStack as before.
+    private var inlineFieldLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
+
     /// 姓名 as a plain row of the 参与人 card (no inner box), as the fields of the approved sheets.
     private var inlineNameRow: some View {
-        HStack(spacing: 12) {
+        inlineFieldLayout {
             Text("registration.form.name")
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinPaper.ink)
@@ -1088,7 +1096,7 @@ struct RegistrationSheetView: View {
     private var inlinePhoneRow: some View {
         let phoneError = !flow.draft.phone.isEmpty && flow.draft.validation == .invalidPhone
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
+            inlineFieldLayout {
                 Text("registration.form.phone")
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)

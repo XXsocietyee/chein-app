@@ -188,5 +188,22 @@ class PullToRefreshTests(unittest.TestCase):
         self.assertIn('flow.participantsState == .loading && !(flow.participantProjectionIsCurrent && !flow.participants.isEmpty)', src)
 
 
+class NamePhoneRowsStackAtAXTests(unittest.TestCase):
+    """#14: at accessibility sizes the 姓名 / 手机号 label stacks above its field; normal sizes keep the HStack."""
+
+    def test_rows_use_the_ax_layout(self):
+        src = read(APP / 'RegistrationSheetView.swift')
+        layout = src.split('private var inlineFieldLayout: AnyLayout {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('dynamicTypeSize.isAccessibilitySize', layout)
+        self.assertIn('AnyLayout(VStackLayout(alignment: .leading, spacing: 6))', layout)
+        self.assertIn('AnyLayout(HStackLayout(spacing: 12))', layout)
+        name = src.split('private var inlineNameRow: some View {', 1)[1].split('\n    }\n', 1)[0]
+        phone = src.split('private var inlinePhoneRow: some View {', 1)[1].split('\n    }\n', 1)[0]
+        for row in (name, phone):
+            self.assertIn('inlineFieldLayout {', row)
+            self.assertNotIn('HStack(spacing: 12)', row)
+            self.assertNotIn('lineLimit', row)
+
+
 if __name__ == '__main__':
     unittest.main()
