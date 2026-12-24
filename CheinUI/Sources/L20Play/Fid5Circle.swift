@@ -170,11 +170,11 @@ fileprivate struct L20Fid5CirclePress: ButtonStyle {
 /// English for play-circle, straight from `proto/i18n.js` (older lane overrides had drifted).
 enum L20ENFid5 {
     static let extra: [String: String] = [
-        "自由探索": "Free Explore",
+        "自由探索": "Free explore",
         "探索链接不完整": "Exploration link is incomplete",
         "返回首页": "Back to home",
-        "正在准备自由探索": "Preparing Free Explore",
-        "旧版商圈探索已合并到「自由探索」，正在跳转…": "Old district exploration has merged into \"Free Explore.\" Redirecting…",
-        "打开自由探索": "Open Free Explore"
+        "正在准备自由探索": "Preparing Free explore",
+        "旧版商圈探索已合并到「自由探索」，正在跳转…": "Old district exploration has merged into \"Free explore.\" Redirecting…",
+        "打开自由探索": "Open Free explore"
     ]
 }

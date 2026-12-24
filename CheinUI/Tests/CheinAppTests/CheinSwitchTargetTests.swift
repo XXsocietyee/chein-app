@@ -45,6 +45,19 @@ import UIKit
     return nil
 }
 
+/// `sendActions(for:)` goes through `UIApplication`, which a package test does not have: call the switch's own targets.
+@MainActor private func sendChange(_ control: UISwitch) throws {
+    var sent = 0
+    for target in control.allTargets {
+        guard let object = target as? NSObject else { continue }
+        for action in control.actions(forTarget: object, forControlEvent: .valueChanged) ?? [] {
+            _ = object.perform(NSSelectorFromString(action), with: control)
+            sent += 1
+        }
+    }
+    try #require(sent == 1)
+}
+
 @MainActor private func settle() async throws {
     for _ in 0..<5 {
         try await Task.sleep(for: .milliseconds(60))
@@ -77,7 +90,7 @@ import UIKit
     let (window, _) = hosted(SwitchProbe(model: model))
     let control = try #require(first(UISwitch.self, in: window))
     control.setOn(true, animated: false)
-    control.sendActions(for: .valueChanged)
+    try sendChange(control)
     try await settle()
     #expect(model.on == true)
     #expect(control.isOn == true)
@@ -90,7 +103,7 @@ import UIKit
     let (window, _) = hosted(SwitchProbe(model: model))
     let control = try #require(first(UISwitch.self, in: window))
     control.setOn(true, animated: false)
-    control.sendActions(for: .valueChanged)
+    try sendChange(control)
     try await settle()
     #expect(model.on == false)
     #expect(control.isOn == false)
