@@ -708,7 +708,7 @@ struct PostComposeView: View {
             // post.js draft: the sample draft also carries its place (老码头).
             if state == "draft" { extras.place = U3PostEditorSamples.place }
             if state == "f-loading" || state == "submitting" { phase = "submitting" }
-            // threads.js failed: the filled post with 发布失败：网络开小差了 under the bar.
+            // threads.js failed: the filled post with the failed line under the bar.
             if state == "failed" {
                 failed = true
                 failReason = nil
@@ -889,8 +889,8 @@ struct PostComposeView: View {
                 status = CheinCopy(zh: "帖文内容不符合发布要求", en: "This post doesn't meet the posting requirements").text(lang)
             case .failed(let message):
                 phase = "normal"
-                // threads.js failed line with 重试: 发布失败：<the lane's reason> (e.g. which picture failed to upload),
-                // or 网络开小差了 without one. The post stays in the editor.
+                // threads.js failed line with 重试, in the page's own words (U3PostEditorLayout.failedText). The post
+                // stays in the editor.
                 failed = true
                 failReason = message.isEmpty ? nil : message
                 status = nil
@@ -932,8 +932,8 @@ struct PostComposeView: View {
                 status = CheinCopy(zh: "内容有更新，请重新发布", en: "Something changed. Please post again.").text(lang)
             case .failed(let message):
                 phase = "normal"
-                // threads.js failed line with 重试: 发布失败：<the lane's reason> (e.g. which picture failed to upload),
-                // or 网络开小差了 without one. The post stays in the editor.
+                // threads.js failed line with 重试, in the page's own words (U3PostEditorLayout.failedText). The post
+                // stays in the editor.
                 failed = true
                 failReason = message.isEmpty ? nil : message
                 status = nil

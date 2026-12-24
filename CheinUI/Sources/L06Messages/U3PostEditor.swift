@@ -88,11 +88,13 @@ struct U3PostEditorLayout: Equatable, Sendable {
         "\(min(max(0, count), limit))/\(limit)"
     }
 
-    /// One failed line: 发布失败：<the lane's reason>, or 发布失败：网络开小差了 when it gave none.
+    /// One short failed line in the page's own words, never the lane's text (no code, no number, 失败 once):
+    /// the lane names a reason only when a picture did not upload (`uploadFailure`), so any reason reads 图片没有上传成功;
+    /// without one it is the network line (#943).
     static func failedText(reason: String?) -> CheinCopy {
-        let reason = L06PostComposeRules.trimmed(reason)
-        guard !reason.isEmpty else { return CheinCopy(zh: "发布失败：网络开小差了", en: "Couldn't post: the network dropped") }
-        return CheinCopy(zh: "发布失败：\(reason)", en: "Couldn't post: \(reason)")
+        L06PostComposeRules.trimmed(reason).isEmpty
+            ? CheinCopy(zh: "发布失败，请检查网络", en: "Couldn't post. Check your connection.")
+            : CheinCopy(zh: "图片没有上传成功", en: "The photos weren't uploaded")
     }
 
     /// The bar title (新建帖文 / 编辑帖文).
@@ -275,9 +277,9 @@ struct U3PostEditorFace: View {
 
 // MARK: - Lines
 
-/// threads.js `.banner.err`: 发布失败：网络开小差了 with 重试 on the right.
+/// threads.js `.banner.err`: one failed line with 重试 on the right.
 struct U3PostFailedLine: View {
-    /// The lane's reason (e.g. which picture failed); nil = the network line of the HTML.
+    /// The lane said why (a picture did not upload); only whether it said so is shown, never its words.
     var reason: String?
     let retry: () -> Void
     @Environment(\.cheinLang) private var lang

@@ -99,10 +99,12 @@ import Testing
 }
 
 @Test func theFailedLineSaysOneReason() {
-    #expect(U3PostEditorLayout.failedText(reason: nil).zh == "发布失败：网络开小差了")
-    #expect(U3PostEditorLayout.failedText(reason: "  ").zh == "发布失败：网络开小差了")
-    #expect(U3PostEditorLayout.failedText(reason: "第 2 张图片上传失败").zh == "发布失败：第 2 张图片上传失败")
-    #expect(U3PostEditorLayout.failedText(reason: "Photo 2 didn't upload").en == "Couldn't post: Photo 2 didn't upload")
+    #expect(U3PostEditorLayout.failedText(reason: nil).zh == "发布失败，请检查网络")
+    #expect(U3PostEditorLayout.failedText(reason: "  ").en == "Couldn't post. Check your connection.")
+    // The lane's words (with a code and 失败 again) are never shown: one short sentence of the page.
+    let upload = U3PostEditorLayout.failedText(reason: "第 1/3 张图片上传失败：服务器拒绝了上传（代码 503）")
+    #expect(upload == CheinCopy(zh: "图片没有上传成功", en: "The photos weren't uploaded"))
+    #expect(!upload.zh.contains("503") && !upload.zh.contains("失败"))
 }
 
 // Review 12-23 (3): FOLLOWERS is the people who follow me (squareWorkspace.policy.FOLLOWERS = 关注者 / Followers).
