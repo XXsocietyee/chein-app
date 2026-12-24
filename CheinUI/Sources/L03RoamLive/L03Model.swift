@@ -176,12 +176,12 @@ enum L03Data {
     ]
 
     static let pois: [L03POI] = [
-        .init(id: "p1", name: CheinCopy(zh: "河畔咖啡", en: "Riverside Coffee"), kind: CheinCopy(zh: "咖啡", en: "Coffee"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City bases · In-store interaction"), tone: .warning, x: 0.4400, y: 0.8187, along: 0.092),
-        .init(id: "p2", name: CheinCopy(zh: "外滩源", en: "Rockbund"), kind: CheinCopy(zh: "地标", en: "Landmark"), sub: CheinCopy(zh: "官方据点 · 免费地点挑战", en: "Official stop · Free spot challenge"), tone: .success, x: 0.7725, y: 0.6663, along: 0.370),
+        .init(id: "p1", name: CheinCopy(zh: "河畔咖啡", en: "Riverside Coffee"), kind: CheinCopy(zh: "咖啡", en: "Coffee"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City spot · In-store play"), tone: .warning, x: 0.4400, y: 0.8187, along: 0.092),
+        .init(id: "p2", name: CheinCopy(zh: "外滩源", en: "Rockbund"), kind: CheinCopy(zh: "地标", en: "Landmark"), sub: CheinCopy(zh: "官方据点 · 免费地点挑战", en: "Official spot · Free challenge"), tone: .success, x: 0.7725, y: 0.6663, along: 0.370),
         .init(id: "p3", name: CheinCopy(zh: "老门柱", en: "Old gatepost"), kind: CheinCopy(zh: "地点", en: "Place"), sub: CheinCopy(zh: "今日城市签 · 投一张换一张", en: "Today's city fortune · Draw one, swap one"), tone: .accent, x: 0.4500, y: 0.4825, along: 0.652),
-        .init(id: "p4", name: CheinCopy(zh: "巷口豆浆", en: "Soy milk at the alley entrance"), kind: CheinCopy(zh: "小吃", en: "Snacks"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City bases · In-store interaction"), tone: .destructive, x: 0.2550, y: 0.3538, along: 0.872),
-        .init(id: "p5", name: CheinCopy(zh: "苏州河书店", en: "Suzhou Creek Bookstore"), kind: CheinCopy(zh: "书店", en: "Bookstores"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City bases · In-store interaction"), tone: .accent, x: 0.4625, y: 0.2000, along: 1),
-        .init(id: "p6", name: CheinCopy(zh: "弄堂照相馆", en: "Alley Photo Studio"), kind: CheinCopy(zh: "店铺", en: "Shop"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City bases · In-store interaction"), tone: .warning, x: 0.7100, y: 0.3300, along: 1)
+        .init(id: "p4", name: CheinCopy(zh: "巷口豆浆", en: "Soy milk at the alley entrance"), kind: CheinCopy(zh: "小吃", en: "Snacks"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City spot · In-store play"), tone: .destructive, x: 0.2550, y: 0.3538, along: 0.872),
+        .init(id: "p5", name: CheinCopy(zh: "苏州河书店", en: "Suzhou Creek Bookstore"), kind: CheinCopy(zh: "书店", en: "Bookstores"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City spot · In-store play"), tone: .accent, x: 0.4625, y: 0.2000, along: 1),
+        .init(id: "p6", name: CheinCopy(zh: "弄堂照相馆", en: "Alley Photo Studio"), kind: CheinCopy(zh: "店铺", en: "Shop"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City spot · In-store play"), tone: .warning, x: 0.7100, y: 0.3300, along: 1)
     ]
 
     static let livePOIs = ["p1", "p2", "p3", "p4"]
@@ -356,24 +356,24 @@ enum L03Text {
     static let roaming = CheinCopy(zh: "漫游中", en: "Roaming")
     static let cityMap = CheinCopy(zh: "城市地图", en: "City map")
     static let nearbyGames = CheinCopy(zh: "附近的局", en: "Nearby sessions")
-    static let spot = CheinCopy(zh: "据点详情", en: "Stronghold details")
+    static let spot = CheinCopy(zh: "据点详情", en: "Spot details")
     static let routes = CheinCopy(zh: "官方线路", en: "Official route")
     static let routeDetail = CheinCopy(zh: "线路详情", en: "Route details")
     static let signInDetail = CheinCopy(zh: "登录后开始漫游，点亮你走过的街区", en: "Log in to start roaming and light up the districts you’ve walked")
     static let signInTitle = CheinCopy(zh: "登录后查看", en: "Log in to view")
     static let signIn = CheinCopy(zh: "登录", en: "Log in")
     static let today = CheinCopy(zh: "上海 · 今天 12月11日 · 多云 9°", en: "Shanghai · Today Dec 11 · Cloudy 9°")
-    static let unfinished = CheinCopy(zh: "有一次漫游还没结束（已走 1.4 km）", en: "A Roam hasn't ended yet (1.4 km walked)")
+    static let unfinished = CheinCopy(zh: "有一次漫游还没结束（已走 1.4 km）", en: "A roam hasn't ended yet (1.4 km walked)")
     static let endSave = CheinCopy(zh: "结束并保存", en: "End and save")
-    static let resume = CheinCopy(zh: "继续漫游", en: "Continue Roam")
-    static let endLastTitle = CheinCopy(zh: "结束上一次漫游？", en: "End your last Roam?")
+    static let resume = CheinCopy(zh: "继续漫游", en: "Continue roam")
+    static let endLastTitle = CheinCopy(zh: "结束上一次漫游？", en: "End your last roam?")
     static let endLastMsg = CheinCopy(zh: "会保存已走的 1.4 km 和点亮的街区", en: "Saves the 1.4 km you've walked and the blocks you lit")
     static let tapPins = CheinCopy(zh: "点地图上的据点看看", en: "Tap a spot on the map to take a look")
     static let pickRoute = CheinCopy(zh: "选一条路线", en: "Pick a route")
     static let settings = CheinCopy(zh: "漫游设置", en: "Roam settings")
     static let record = CheinCopy(zh: "记录轨迹", en: "Record route")
     static let recordSub = CheinCopy(zh: "结束后生成足迹卡", en: "A footprint card is created when it ends")
-    static let notify = CheinCopy(zh: "到达据点时提醒", en: "Notify when reaching a base")
+    static let notify = CheinCopy(zh: "到达据点时提醒", en: "Notify me at a spot")
     static let background = CheinCopy(zh: "允许后台定位", en: "Allow background location")
     static let backgroundSub = CheinCopy(zh: "锁屏也能继续点亮", en: "Keep lighting up even with the screen locked")
     static let checks = CheinCopy(zh: "出发前检查", en: "Pre-trip check")
@@ -438,8 +438,8 @@ enum L03Text {
     static let code = CheinCopy(zh: "核销码", en: "Redemption code")
     static let layers = CheinCopy(zh: "地图图层", en: "Map layers")
     static let fog = CheinCopy(zh: "迷雾", en: "Fog")
-    static let pins = CheinCopy(zh: "据点", en: "Stronghold")
-    static let names = CheinCopy(zh: "街区名", en: "District name")
+    static let pins = CheinCopy(zh: "据点", en: "Spots")
+    static let names = CheinCopy(zh: "街区名", en: "District names")
     static let route = CheinCopy(zh: "路线", en: "Route")
     static let fogFoot = CheinCopy(zh: "关掉迷雾就能看到整座城", en: "Clear the fog to see the whole city")
     static let saveAlbum = CheinCopy(zh: "保存到相册", en: "Save to Photos")
@@ -467,7 +467,7 @@ enum L03Text {
     static let brand = CheinCopy(zh: "城瘾 · CityFog", en: "Chein · CityFog")
     static let pausedRec = CheinCopy(zh: "已暂停记录", en: "Recording paused")
     static let backHere = CheinCopy(zh: "已回到当前位置", en: "Back to current location")
-    static let laterToast = CheinCopy(zh: "可以稍后在据点上打卡", en: "You can check in at the base later")
+    static let laterToast = CheinCopy(zh: "可以稍后在据点上打卡", en: "You can check in at the spot later")
     static let later = CheinCopy(zh: "稍后", en: "Later")
     static let arrived = CheinCopy(zh: "到达", en: "Arrive")
     static let navigate = CheinCopy(zh: "导航", en: "Directions")
@@ -573,7 +573,7 @@ enum L03Text {
     static let copyPlace = CheinCopy(zh: "复制地点名去搜笔记", en: "Copy place name to search notes")
     static let copied = CheinCopy(zh: "已复制", en: "Copied")
     static let open = CheinCopy(zh: "营业中 · 10:00–22:00", en: "Open now · 10:00–22:00")
-    static let baseNo = CheinCopy(zh: "城市据点 · 第 12 号", en: "City base · No. 12")
+    static let baseNo = CheinCopy(zh: "城市据点 · 第 12 号", en: "City spot · No. 12")
     static let pet = CheinCopy(zh: "可带宠物", en: "Pets allowed")
     static let quiet = CheinCopy(zh: "安静", en: "Quiet")
     static let album = CheinCopy(zh: "店铺相册", en: "Shop photo album")
@@ -663,12 +663,12 @@ enum L03Text {
     static let depart = CheinCopy(zh: "外滩源一小圈 · 12月11日 15:42 出发", en: "Rockbund mini loop · Departs Dec 11 15:42")
     static let show = CheinCopy(zh: "显示", en: "Show")
     static let hide = CheinCopy(zh: "隐藏", en: "Hide")
-    static let showFog = CheinCopy(zh: "显示迷雾", en: "Show Fog")
-    static let hideFog = CheinCopy(zh: "隐藏迷雾", en: "Hide Fog")
-    static let showPins = CheinCopy(zh: "显示据点", en: "Show Stronghold")
-    static let hidePins = CheinCopy(zh: "隐藏据点", en: "Hide Stronghold")
-    static let showNames = CheinCopy(zh: "显示街区名", en: "Show District name")
-    static let hideNames = CheinCopy(zh: "隐藏街区名", en: "Hide District name")
+    static let showFog = CheinCopy(zh: "显示迷雾", en: "Show fog")
+    static let hideFog = CheinCopy(zh: "隐藏迷雾", en: "Hide fog")
+    static let showPins = CheinCopy(zh: "显示据点", en: "Show spots")
+    static let hidePins = CheinCopy(zh: "隐藏据点", en: "Hide spots")
+    static let showNames = CheinCopy(zh: "显示街区名", en: "Show district names")
+    static let hideNames = CheinCopy(zh: "隐藏街区名", en: "Hide district names")
     static let showRouteLayer = CheinCopy(zh: "显示路线", en: "Show Route")
     static let hideRouteLayer = CheinCopy(zh: "隐藏路线", en: "Hide Route")
     static let litUp = CheinCopy(zh: "点亮了 ", en: "Lit up ")

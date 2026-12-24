@@ -1037,7 +1037,7 @@ enum L05Outside {
         case "template-detail": CheinCopy(zh: "玩法", en: "Games")
         case "xmas-hunt": CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt")
         case "roam-start": CheinCopy(zh: "开始漫游", en: "Start roaming")
-        case "poi-detail": CheinCopy(zh: "据点详情", en: "Stronghold details")
+        case "poi-detail": CheinCopy(zh: "据点详情", en: "Spot details")
         default: CheinCopy(zh: id, en: id)
         }
     }
