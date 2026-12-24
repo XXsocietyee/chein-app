@@ -256,9 +256,8 @@ enum L18TopicSend {
     static func failureWords(step: L18TopicStep, network: Bool, message: String?) -> CheinCopy {
         if network { return CheinCopy(zh: "网络异常", en: "Network error") }
         let name = stepWords(step)
-        if let message, !message.isEmpty {
-            return CheinCopy(zh: "\(name.zh)未成功：\(message)", en: "\(name.en) didn't complete: \(message)")
-        }
+        // Our own words, never the server's sentence (`message` is not shown).
+        _ = message
         return CheinCopy(zh: "\(name.zh)未成功，请重试", en: "\(name.en) didn't complete. Try again.")
     }
 
@@ -298,7 +297,7 @@ enum L18TopicSend {
         return (CheinCopy(zh: "未通过", en: "Not approved"), line, CheinCopy(zh: "修改", en: "Edit"))
     }
 
-    /// Our own words for a `publish-check` code; the server's text only for a code we don't know.
+    /// Our own words for a `publish-check` code, also for a code we don't know (never the server's text).
     static func problemWords(_ problem: L18TopicProblem) -> CheinCopy {
         switch problem.code ?? "" {
         case L18TopicProblem.datesCode, "SALE_DATES_MISSING", "SALE_END_MISSING", "SALE_END_AFTER_ROUTE_END", "SALE_END_PASSED":
@@ -313,8 +312,7 @@ enum L18TopicSend {
             return CheinCopy(zh: "题目无法作答，请补全题目、选项和正确答案",
                              en: "Players can't answer this stop yet. Add a question, at least two choices and the correct answer.")
         default:
-            let text = problem.message.isEmpty ? "未成功，请重试" : problem.message
-            return CheinCopy(zh: text, en: problem.message.isEmpty ? "Didn't go through. Try again." : problem.message)
+            return CheinCopy(zh: "这一项还需修改，请修改后重试", en: "This needs a change. Edit it and try again.")
         }
     }
 
@@ -356,6 +354,14 @@ enum L18TopicSend {
         }
         if owned.contains(where: { String($0.id) == current }) { return current }
         return owned.count == 1 ? String(owned[0].id) : ""
+    }
+
+    /// A status the page could not read (or a registration not confirmed): neither registered nor unregistered.
+    static func identityUnknown(_ status: L18PublisherIdentityStatus) -> Bool {
+        switch status {
+        case .failed, .unconfirmed: return true
+        case .notRequired, .registered, .unregistered, .unavailable: return false
+        }
     }
 
     static func identityWords(_ status: L18PublisherIdentityStatus) -> CheinCopy? {

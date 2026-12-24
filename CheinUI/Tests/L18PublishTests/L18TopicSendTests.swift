@@ -374,8 +374,9 @@ private func topicSendDraft(price: String = "39") -> L18TopicDraft {
     #expect(L18TopicSend.problemWords(L18TopicProblem(code: L18TopicProblem.datesCode)).zh == "有效期无效，请重试")
     #expect(L18TopicSend.problemWords(L18TopicProblem(code: "SALE_CLUB_REQUIRED", message: "server")).zh == "请选择归属俱乐部")
     #expect(L18TopicSend.problemWords(L18TopicProblem(code: "QUESTION_UNANSWERABLE")).en.hasPrefix("Players can't answer this stop yet."))
-    // A code the page doesn't know shows the server's own text.
-    #expect(L18TopicSend.problemWords(L18TopicProblem(code: "NEW_CODE", message: "服务器的话")).zh == "服务器的话")
+    // A code we don't know: our own words, never the server's.
+    #expect(L18TopicSend.problemWords(L18TopicProblem(code: "NEW_CODE", message: "服务器的话")).zh == "这一项还需修改，请修改后重试")
+    #expect(L18TopicSend.failureWords(step: .publish, network: false, message: "服务器的话").zh == "发布未成功，请重试")
 }
 
 @Test func resultWordsFollowTheNextStep() {
