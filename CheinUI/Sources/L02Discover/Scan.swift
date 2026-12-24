@@ -13,6 +13,7 @@ struct L02ScanEntry: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var mode: String
     @State private var code = ""
     @State private var askCode = false
@@ -119,7 +120,7 @@ struct L02ScanEntry: View {
     @ViewBuilder
     private var overlays: some View {
         if askCode {
-            L02SCSheet(onClose: { askCode = false }) { close in
+            L02SCSheet(isDirty: codeTyped, onClose: { askCode = false }) { close in
                 codeSheet(close)
             }
         }
@@ -288,7 +289,7 @@ struct L02ScanEntry: View {
                     .font(.chein(.title3))
                 Text(title.l02(lang))
                     .font(.chein(.caption, weight: .semibold))
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.8)
             }
             .foregroundStyle(CheinColor.textPrimary)
@@ -362,6 +363,14 @@ struct L02ScanEntry: View {
 
     private var codeReady: Bool {
         !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// A swipe down asks 放弃修改 / 继续编辑 only once a code is typed.
+    private var codeTyped: Binding<Bool> {
+        Binding(
+            get: { !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+            set: { if !$0 { code = "" } }
+        )
     }
 
     private func codeSheet(_ close: @escaping L02SCClose) -> some View {
@@ -715,11 +724,12 @@ fileprivate struct L02SCSheetTitle: View {
 }
 
 fileprivate struct L02SCSheet<Content: View>: View {
+    var isDirty: Binding<Bool> = .constant(false)
     let onClose: () -> Void
     @ViewBuilder let content: (@escaping L02SCClose) -> Content
 
     var body: some View {
-        CheinSheetHost(onClose: onClose) {
+        CheinSheetHost(isDirty: isDirty, onClose: onClose) {
             ScrollView {
                 content { then in
                     then()
