@@ -95,7 +95,7 @@ struct L13Page: View {
             L13TicketWalletView(state: state, focus: params["focusId"])
         case CheinLink.to("ticket-detail"):
             if state == "focus-missing" {
-                L13TicketNoCode(reason: L13Copy.focusMissing)
+                L13TicketFocusMissing()
             } else if session.data != nil && session.liveTickets == nil {
                 // Live deep link: read the wallet first, then show this ticket (or the focus-missing block).
                 L13TicketDetailLoading()
@@ -103,12 +103,16 @@ struct L13Page: View {
                       let ticket = session.tickets.first(where: { $0.id == ref }) {
                 // Without a live provider (review host, previews) a bare link shows the first fixture ticket.
                 if let reason = session.codeBlockReason(for: ref) {
-                    L13TicketNoCode(reason: reason)
+                    if reason == L13Copy.focusMissing {
+                        L13TicketFocusMissing()
+                    } else {
+                        L13TicketNoCode(reason: reason)
+                    }
                 } else {
                     L13TicketDetailView(state: state, ticket: ticket)
                 }
             } else {
-                L13TicketNoCode(reason: L13Copy.focusMissing)
+                L13TicketFocusMissing()
             }
         case CheinLink.to("coupon-wallet"):
             L13CouponWalletView(state: state)
@@ -126,6 +130,24 @@ struct L13Page: View {
 
 /// `ticket-detail` without a code to show: the ticket is not in the wallet, or it was refunded, cancelled or used.
 /// The page keeps its bar and leads to the wallet, where the approved prototype sends this page.
+/// ticket-detail · focus-missing (ui-3, 12-24): the same words and block as ticket-wallet · focus-missing
+/// (zzz-r2-1219f.js:355): 没找到这张票 · 回到参与记录再试一次 · 重试. Live, 重试 reads the wallet again.
+struct L13TicketFocusMissing: View {
+    @EnvironmentObject private var session: L13Session
+
+    var body: some View {
+        L13BusyStatus(title: L13Copy.walletTicketNotFound, detail: L13Copy.walletTicketNotFoundDetail, symbol: "ticket", actionTitle: L13StateCopy.tryAgain) {
+            if session.data != nil {
+                // The page above shows its loading block and reads the wallet again.
+                session.liveTickets = nil
+            } else {
+                session.pulse(.selection)
+            }
+        }
+        .modifier(L13Chrome(title: L13Copy.entryCode, inline: true))
+    }
+}
+
 struct L13TicketNoCode: View {
     let reason: CheinCopy
     @EnvironmentObject private var session: L13Session
