@@ -15,6 +15,10 @@ private let m = CheinPalette.merchant
 
 struct G1CMerchantIntro: View {
     let state: String
+    /// The player app (hosted, Release): the intro only. Sign-up still happens in the 城瘾 mini-program, so the primary
+    /// button copies the mini-program name and opens WeChat (as the old mini-program box did); the status states,
+    /// 认领已有门店, the share link to the merchant page and the mini-program sheet are preview-only.
+    var release = false
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.l02Pushed) private var pushed
@@ -24,9 +28,16 @@ struct G1CMerchantIntro: View {
     @State private var handover: String?
     @State private var retrying = false
     @State private var mode: String?
+    @Environment(\.openURL) private var openURL
+    /// Release: the name 城瘾 was copied (and whether WeChat opened).
+    @State private var copied = false
+    @State private var weChatMissing = false
+
+    private static let miniProgramName = "城瘾"
 
     /// The catalog still lists the removed wizard states; they land on the intro (or 审核中 after a submit).
     private var current: String {
+        if release { return "normal" }
         let raw = mode ?? state
         switch raw {
         case "step1", "step2", "step3", "step4", "submitting", "failed": return "normal"
@@ -50,9 +61,10 @@ struct G1CMerchantIntro: View {
         .l02TitleMode(large: false)
         .toolbar {
             if !pushed && !hostPushed {
-                ToolbarItem(placement: .l02Lead) { CheinBackButton { session.pop() } }
+                ToolbarItem(placement: .l02Lead) { CheinBackButton { if release { leave() } else { session.pop() } } }
             }
-            if let link = CheinShareLink.link("pages/merchant/apply/index"), let url = URL(string: link) {
+            // The share link points at the merchant apply page, which the player release gates: preview only.
+            if !release, let link = CheinShareLink.link("pages/merchant/apply/index"), let url = URL(string: link) {
                 ToolbarItem(placement: .l02Trail) {
                     ShareLink(item: url, subject: Text(G1CMICopy.title.text(lang))) {
                         Image(systemName: "square.and.arrow.up")
@@ -185,12 +197,15 @@ struct G1CMerchantIntro: View {
             }
         case "approved":
             statusBlock(word: CheinCopy(zh: "已入驻", en: "Live"), tone: m.success, done: 3, cur: -1)
-            group {
-                G1CMIList([
-                    G1CMIRow(id: "poi", lead: .icon("mappin.and.ellipse", m.success), title: CheinCopy(zh: "我的据点页", en: "My stop page").text(lang), dense: true) {
-                        session.open(CheinLink.to("poi-detail"), item: "m1")
-                    }
-                ])
+            // The sample stop m1 is a dead end with live data: preview only.
+            if !release && L02Live.data == nil {
+                group {
+                    G1CMIList([
+                        G1CMIRow(id: "poi", lead: .icon("mappin.and.ellipse", m.success), title: CheinCopy(zh: "我的据点页", en: "My stop page").text(lang), dense: true) {
+                            session.open(CheinLink.to("poi-detail"), item: "m1")
+                        }
+                    ])
+                }
             }
         default:
             intro
@@ -325,8 +340,23 @@ struct G1CMerchantIntro: View {
                 case "approved":
                     G1CMIPrimary(title: CheinCopy(zh: "打开商家小程序", en: "Open the merchant mini-program").text(lang), symbol: "storefront") { mpSheet = true }
                 default:
-                    G1CMIPrimary(title: G1CMICopy.apply.text(lang)) { mpSheet = true }
-                    G1CMIPrimary(title: CheinCopy(zh: "认领已有门店", en: "Claim an existing shop").text(lang), secondary: true) { mpSheet = true }
+                    if release {
+                        G1CMIPrimary(title: G1CMICopy.apply.text(lang)) { openMiniProgram() }
+                        if copied {
+                            Text((weChatMissing
+                                  ? CheinCopy(zh: "已复制「城瘾」。没有打开微信，请手动打开微信搜索。", en: "Copied 城瘾. WeChat didn't open; open WeChat and search for it.")
+                                  : CheinCopy(zh: "已复制「城瘾」，在微信搜索框粘贴即可", en: "Copied 城瘾. Paste it into WeChat search.")).text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(m.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityIdentifier("merchant.intro.copied")
+                        }
+                    } else {
+                        G1CMIPrimary(title: G1CMICopy.apply.text(lang)) { mpSheet = true }
+                        G1CMIPrimary(title: CheinCopy(zh: "认领已有门店", en: "Claim an existing shop").text(lang), secondary: true) { mpSheet = true }
+                    }
                 }
             }
             .padding(.horizontal, G1CMIMetric.side)
@@ -340,6 +370,23 @@ struct G1CMerchantIntro: View {
                 )
                 .ignoresSafeArea(edges: .bottom)
             }
+        }
+    }
+
+    /// Release 在小程序中申请: copy the mini-program name and open WeChat; the line below the button says what happened.
+    private func openMiniProgram() {
+        G1CMIPasteboard.copy(Self.miniProgramName)
+        copied = true
+        weChatMissing = false
+        guard let url = URL(string: "weixin://") else { weChatMissing = true; return }
+        openURL(url) { accepted in weChatMissing = !accepted }
+    }
+
+    private func leave() {
+        if session.stack.count > 1 {
+            session.pop()
+        } else {
+            CheinRoute.exitRoute()
         }
     }
 
@@ -493,7 +540,7 @@ private enum G1CMICopy {
 }
 
 /// Prototype application record for the status states. Only reached on the standalone prototype path
-/// (`L02MerchantAccess.preview`); the hosted app never shows these.
+/// (`L02MerchantAccess.preview`); the hosted app (`release`) is always the intro and never shows these.
 private enum G1CMISample {
     static let shop = CheinCopy(zh: "河畔咖啡", en: "Riverside Coffee")
     static let address = CheinCopy(zh: "静安区南苏州路 1247 号", en: "1247 South Suzhou Road, Jing'an")
