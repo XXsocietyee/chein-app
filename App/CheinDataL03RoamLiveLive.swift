@@ -107,7 +107,9 @@ import QuestifyCore
             cover: route.previewImage,
             km: route.distanceKm,
             mins: route.totalMinutes,
-            isTopic: route.kind == .topic
+            isTopic: route.kind == .topic,
+            // 圣诞寻树: the hunt's topic ids from the bundled catalogue (MP xmas-entry.js), no dates, no new request.
+            isChristmasHunt: route.kind == .topic && (Int(route.id).map { XmasHuntCatalogSource.topicIDs.contains($0) } ?? false)
         )
     }
 

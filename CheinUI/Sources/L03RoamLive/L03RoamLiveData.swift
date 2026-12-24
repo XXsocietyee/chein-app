@@ -16,8 +16,11 @@ public struct L03LiveRoute: Identifiable, Equatable, Sendable {
     public let mins: Int
     /// True for a platform city topic: it opens `topic-detail`, not `official-route`.
     public let isTopic: Bool
+    /// A topic of the 圣诞寻树 hunt (mini-program `subpackageRoam/official-routes/index.js`): folded into the hunt's
+    /// stamp on 官方路线, not drawn on its own.
+    public let isChristmasHunt: Bool
 
-    public init(id: String, name: String, city: String, cover: String, km: Double, mins: Int, isTopic: Bool) {
+    public init(id: String, name: String, city: String, cover: String, km: Double, mins: Int, isTopic: Bool, isChristmasHunt: Bool = false) {
         self.id = id
         self.name = name
         self.city = city
@@ -25,6 +28,24 @@ public struct L03LiveRoute: Identifiable, Equatable, Sendable {
         self.km = km
         self.mins = mins
         self.isTopic = isTopic
+        self.isChristmasHunt = isChristmasHunt
+    }
+}
+
+/// 官方路线 on live data: the 圣诞寻树 stamp shows only while the server lists a hunt topic (the mini-program's rule,
+/// no fixed dates); the hunt's topics are folded into that stamp. Pure, so the choice is tested without a view.
+enum L03OfficialHunt {
+    struct Plan: Equatable {
+        /// Draw the 圣诞寻树 stamp.
+        let showsHunt: Bool
+        /// The rows left for the stamps, 城市线路 and 更多主题.
+        let rows: [L03LiveRoute]
+        /// Nothing at all to show: the page's empty state.
+        var isEmpty: Bool { !showsHunt && rows.isEmpty }
+    }
+
+    static func plan(_ rows: [L03LiveRoute]) -> Plan {
+        Plan(showsHunt: rows.contains { $0.isChristmasHunt }, rows: rows.filter { !$0.isChristmasHunt })
     }
 }
 

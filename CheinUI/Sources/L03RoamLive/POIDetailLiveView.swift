@@ -625,8 +625,13 @@ struct POIDetailLivePage: View {
         }
     }
 
-    /// 导航: Apple Maps, walking, to the node's point (the same hand-over as the place card's 路线).
+    /// 导航: the map apps this phone has (`L03Chrome.maps`); Apple Maps walks to the node's own point.
     private func directions(_ place: L03LivePlaceDetail) {
+        chrome.maps(for: place.name, address: place.address ?? "", lang: lang) { appleDirections(place) }
+    }
+
+    /// Apple Maps, walking, to the node's point (the same hand-over as the place card's 路线).
+    private func appleDirections(_ place: L03LivePlaceDetail) {
         #if canImport(MapKit)
         guard let latitude = place.latitude, let longitude = place.longitude else { return }
         let item = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude)))
