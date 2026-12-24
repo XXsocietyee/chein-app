@@ -79,6 +79,7 @@ struct L16BountyCampaignLink: Equatable {
 /// proto/pages/member/growth.js `video-bounty`.
 struct VideoBountyPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
@@ -522,7 +523,10 @@ struct VideoBountyPage: View {
     }
 
     private func submissionRow(_ sub: BountySub, divider: Bool) -> some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        // At the accessibility sizes 申诉 / 取消投稿 go under the text.
+        (typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.s))) {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text("\(sub.platform) · \(sub.status.text(lang))")
                     .font(.chein(.body, weight: .medium))
