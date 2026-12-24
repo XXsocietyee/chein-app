@@ -228,6 +228,9 @@ struct L16DotStatus: View {
     let word: String
     var tone: Color = CheinColor.success
     var rest: [String] = []
+    /// Lines at the usual sizes (two as drawn; one in a list row); none at the accessibility sizes.
+    var lines: Int = 2
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: CheinRadius.xs * 5 / 8) {
@@ -237,6 +240,8 @@ struct L16DotStatus: View {
             Text(([word] + rest.filter { !$0.isEmpty }).joined(separator: " · "))
                 .font(.chein(.footnote, weight: .medium))
                 .foregroundStyle(CheinColor.textSecondary)
+                // As drawn at the usual sizes; at the accessibility sizes the whole line wraps.
+                .lineLimit(typeSize.isAccessibilitySize ? nil : lines)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)

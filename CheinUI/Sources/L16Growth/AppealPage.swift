@@ -39,8 +39,8 @@ struct AppealPage: View {
             liveItems = []
             phase = "empty"
         case .failed(let message):
-            if refreshing, message != "signed-out", message != "not-open" {
-                bus.say(L16Network.loadFailed, lang: lang)
+            if refreshing, L16Network.keepsPage(message) {
+                bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
             phase = message == "signed-out" || message == "not-open" ? message : "error"

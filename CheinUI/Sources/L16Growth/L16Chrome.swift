@@ -4,8 +4,15 @@ import CheinDesign
 
 enum L16Network {
     static let detail = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
-    /// A failed pull to refresh: the shown content stays and this is said once.
-    static let loadFailed = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    /// A pull to refresh that failed on the connection or the server: the shown content stays and this is said
+    /// once (the line of the club, team, project and publishing pages).
+    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+
+    /// A refusal (signed out, no permission, not open) changes the page as the first read does; only a connection
+    /// or server failure keeps what a pull to refresh had shown.
+    static func keepsPage(_ message: String) -> Bool {
+        !["signed-out", "no-permission", "not-open"].contains(message)
+    }
 }
 
 enum L16Tone {

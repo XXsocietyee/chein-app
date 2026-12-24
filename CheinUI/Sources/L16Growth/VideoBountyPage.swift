@@ -179,8 +179,8 @@ struct VideoBountyPage: View {
             liveAccruals = []
             phase = link == nil ? "empty" : "normal"
         case .failed(let message):
-            if refreshing, message != "signed-out", message != "not-open" {
-                bus.say(L16Network.loadFailed, lang: lang)
+            if refreshing, L16Network.keepsPage(message) {
+                bus.say(L16Network.refreshFailed, lang: lang)
                 return
             }
             phase = message == "signed-out" ? "signed-out" : "error"

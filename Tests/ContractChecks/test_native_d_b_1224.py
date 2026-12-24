@@ -80,11 +80,12 @@ class SheetCloseIsLeading(unittest.TestCase):
         self.assertLess(header.index('systemName: "xmark"'), header.index("Text(title.text(lang))"))
         self.assertEqual(header.count('systemName: "xmark"'), 1)
 
-    def test_l16_headed_sheet_has_a_close(self) -> None:
+    def test_l16_headed_sheet_keeps_the_approved_plain_title(self) -> None:
+        # The approved 账号信誉 sheet is a plain title closed by the grabber (review on #1084, as #1070 for clubs).
         text = read(L16 / "ReportPages.swift")
         sheet = text[text.index("struct L16HeadedSheet"):text.index("private struct L16Settle")]
-        self.assertIn("@Environment(\\.dismiss) private var dismiss", sheet)
-        self.assertLess(sheet.index('systemName: "xmark"'), sheet.index("Text(title.text(lang))"))
+        self.assertNotIn('systemName: "xmark"', sheet)
+        self.assertNotIn("native-ok", sheet)
 
 
 class SheetsFollowTheirContent(unittest.TestCase):
@@ -285,14 +286,16 @@ class RowsStackAtLargestText(unittest.TestCase):
     def test_poi_photo_buttons_stack(self) -> None:
         self._assert_stacks(read(L20 / "L20PoiLive.swift"), "struct L20PoiLivePhoto: View", ".padding(.top, CheinSpace.cardGap / 4)")
 
-    def test_growth_and_complaint_texts_are_not_cut(self) -> None:
+    def test_growth_and_complaint_limits_only_lift_at_largest_text(self) -> None:
+        # The approved HTML keeps one line (`.r5-is`, `.g5-pod b`, `.g5-medal span`); only AX sizes lift it.
         growth = read(L16 / "GrowthPages.swift")
-        self.assertNotIn(".lineLimit(1)\n                    .minimumScaleFactor(0.8)", growth)
-        badge = growth[growth.index("L16BadgeSeal(badge: badge, rotation:"):][:900]
-        self.assertNotIn(".lineLimit(1)", badge)
+        self.assertEqual(growth.count(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)"), 4)
         complaint = read(L16 / "ComplaintPage.swift")
-        self.assertNotIn(".truncationMode(.middle)", complaint)
-        self.assertNotIn("item.note.text(lang)])\n                        .lineLimit(1)", complaint)
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)\n                    .truncationMode(.middle)", complaint)
+        self.assertIn("lines: 1)", complaint)
+        kit = read(L16 / "L16G6Kit.swift")
+        self.assertIn("var lines: Int = 2", kit)
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : lines)", kit)
 
     def test_l05_cell(self) -> None:
         self._assert_stacks(read(L05 / "Chrome.swift"), "struct L05Cell: View", "if let action {")
@@ -302,7 +305,7 @@ class ServerListsRefresh(unittest.TestCase):
     """Check 7: a page whose list or numbers come from the server has pull to refresh, and a failed read keeps
     what is shown and says 加载失败 once."""
 
-    SAYS_FAILED = 'C("加载失败", "Couldn\'t load")'
+    SAYS_FAILED = 'C("刷新失败，请重试", "Couldn\'t refresh. Try again.")'
 
     def test_l15_pages_refresh(self) -> None:
         for name in ("UserProfileScreen.swift", "FollowListScreen.swift", "AddressScreens.swift", "ConsentRecordScreen.swift",
@@ -322,12 +325,13 @@ class ServerListsRefresh(unittest.TestCase):
                            ("AlbumObjects.swift", "liveObjects != nil")):
             with self.subTest(name):
                 text = read(L05 / name)
-                self.assertIn(f"if refreshing, {kept}, failed != \"signed-out\" {{", text)
+                self.assertIn(f"if refreshing, {kept}, failed == \"error\" {{", text)
                 self.assertIn('if !refreshing { state = "loading" }', text)
         promo = read(L05 / "JourneyPromo.swift")
         refresh = promo[promo.index("private func refresh() async"):promo.index("private func load() async")]
         self.assertNotIn('state = "loading"', refresh)
-        self.assertIn('CheinCopy(zh: "加载失败", en: "Couldn\'t load")', refresh)
+        self.assertIn('CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again.")', refresh)
+        self.assertIn('if failed == "error" {', refresh)
 
     def test_l16_pages_refresh(self) -> None:
         expected = {"BadgesPage.swift": 1, "GrowthPages.swift": 2, "VideoBountyPage.swift": 1, "AppealPage.swift": 1,
@@ -337,8 +341,12 @@ class ServerListsRefresh(unittest.TestCase):
                 text = read(L16 / name)
                 self.assertEqual(text.count(".refreshable {"), count)
                 self.assertEqual(text.count("loadLive(refreshing: true)"), count)
-                self.assertGreaterEqual(text.count("bus.say(L16Network.loadFailed, lang: lang)"), count)
-        self.assertIn('static let loadFailed = CheinCopy(zh: "加载失败", en: "Couldn\'t load")', read(L16 / "L16Chrome.swift"))
+                self.assertGreaterEqual(text.count("bus.say(L16Network.refreshFailed, lang: lang)"), count)
+                self.assertGreaterEqual(text.count("L16Network.keepsPage(message)"), count)
+        chrome = read(L16 / "L16Chrome.swift")
+        self.assertIn('static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again.")', chrome)
+        # A refusal changes the page as the first read does; only a connection or server failure keeps it.
+        self.assertIn('!["signed-out", "no-permission", "not-open"].contains(message)', chrome)
 
     def test_l16_refresh_is_not_on_sheets(self) -> None:
         # The refresh sits on the page, before the sheet hosts, so a sheet never inherits it.
@@ -373,9 +381,10 @@ class FreedRowsAfterTheirBranches(unittest.TestCase):
         grid = text[text.index("struct L16StatGrid: View"):text.index("private func cell(_ stat: L16Stat)")]
         self.assertIn("AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))", grid)
 
-    def test_g6_status_line_not_capped(self) -> None:
+    def test_g6_status_line_capped_only_at_usual_sizes(self) -> None:
         text = read(L16 / "L16G6Kit.swift")
         self.assertNotIn(".lineLimit(2)\n                .fixedSize(horizontal: false, vertical: true)", text)
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : lines)", text)
 
     def test_g6_header_symbols_hidden(self) -> None:
         text = read(L16 / "L16G6Kit.swift")
