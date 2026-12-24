@@ -1,3 +1,4 @@
+import Foundation
 import CheinDesign
 import CheinRoute
 import Testing
@@ -57,4 +58,26 @@ import Testing
     #expect(!L01MeReload.replaces(.failed(message: "")))
     #expect(!L01MeReload.replaces(.loading))
     #expect(!L01MeReload.replaces(.empty))
+}
+
+/// Source guard, check 7: every root page of the frame whose list or numbers come from the server keeps a pull to
+/// refresh (system `.refreshable`, or the approved seal pull `L01ClubsPullScroll` on 俱乐部 and 帖文).
+@Test func serverRootPagesKeepPullToRefresh() throws {
+    let here = URL(fileURLWithPath: #filePath)
+    let sources = here.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/L01Frame")
+    let pages: [(file: String, page: String)] = [
+        ("L01HomeA1.swift", "struct HomePage"),
+        ("L01Clubs.swift", "struct ClubsPage"),
+        ("L01PostFeed.swift", "struct PostFeedPage"),
+        ("L01Template.swift", "struct TemplateRoot"),
+        ("L01Me.swift", "struct MeRoot")
+    ]
+    for (file, page) in pages {
+        let text = try String(contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+        let start = try #require(text.range(of: page), "\(page) is not in \(file)")
+        let body = text[start.lowerBound...]
+        let pulls = body.contains(".refreshable") || body.contains("L01ClubsPullScroll(")
+        #expect(pulls, "\(page) has no pull to refresh")
+    }
 }
