@@ -230,7 +230,7 @@ private struct RecordSharePresenter: ViewModifier {
     }
 
     private var data: RecordShareData? {
-        if let live = CheinData.resolve(RecordShareData.self) { return live }
+        if let live = l04Live(RecordShareData.self) { return live }
         #if DEBUG
         return CheinData.samplesAllowed ? RecordShareSample.shared : nil
         #else
