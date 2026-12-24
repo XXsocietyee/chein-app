@@ -113,6 +113,9 @@ struct L03Map: View {
     var mist = false
     /// The POI the walker just reached: its pin pulses until checked in (prototype `.pin.arrive`).
     var arriving: String? = nil
+    /// The controls over this map (`L03MapFreeArea`): a pin's name that would lie under the button column goes to the
+    /// other side of its pin.
+    var free: L03MapFreeArea? = nil
     var onPin: (L03POI) -> Void = { _ in }
     var onRunner: (L03Runner) -> Void = { _ in }
     var onTeam: (L03Team) -> Void = { _ in }
@@ -149,7 +152,8 @@ struct L03Map: View {
                 if clusters.isEmpty, showPins {
                     ForEach(pins) { poi in
                         Button { onPin(poi) } label: {
-                            let pin = pinFace(poi, scale: fit.scale)
+                            let pin = pinFace(poi, scale: fit.scale,
+                                              nameLeft: free?.nameUnderRail(fit.unit(poi.x, poi.y), half: 44, width: size.width) ?? false)
                                 .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                                 .background { if arriving == poi.id { L03ArrivePulse() } }
                             if livePinTargets {
@@ -266,7 +270,8 @@ struct L03Map: View {
         CGPoint(x: x * size.width, y: y * size.height)
     }
 
-    private func pinFace(_ poi: L03POI, scale: CGFloat) -> some View {
+    /// `nameLeft`: the name stands left of the pin instead of above it (it would lie under the button column).
+    private func pinFace(_ poi: L03POI, scale: CGFloat, nameLeft: Bool = false) -> some View {
         let s: CGFloat = min(max(scale, 0.7), 1.6)
         let isDone = done.contains(poi.id)
         // SVG anchors the marker centre, independent of the label's line count.
@@ -289,8 +294,20 @@ struct L03Map: View {
                     .frame(width: 6.8 * s, height: 6.8 * s)
             }
         }
+        .overlay(alignment: .leading) {
+            if pinLabels, nameLeft {
+                // Left of the halo, vertically centred, 4 pt clear of it.
+                Color.clear
+                    .frame(width: 0, height: 0)
+                    .overlay(alignment: .trailing) {
+                        pinName(poi)
+                            .padding(.trailing, 4)
+                    }
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay(alignment: .top) {
-            if pinLabels {
+            if pinLabels, !nameLeft {
                 // `.§pinl` (y -18, halo r 17): the name stands above the pin, its bottom on the halo's top edge and 2 pt
                 // clear of it, so it never lies over the ring. A zero-size anchor at the halo's top carries the name
                 // upwards from its bottom edge (with an alignment guide on the name alone, the 12-22 picture
@@ -298,21 +315,25 @@ struct L03Map: View {
                 Color.clear
                     .frame(width: 0, height: 0)
                     .overlay(alignment: .bottom) {
-                        // 600 12 in map units, so it grows with the map scale (≈ 13–14 pt on the city map).
-                        Text(poi.name.text(lang))
-                            .font(.chein(.subhead, weight: .bold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .l03Fit()
-                            .shadow(color: CheinColor.primaryText, radius: 0, x: 0, y: 1)
-                            .shadow(color: CheinColor.primaryText, radius: 1.5)
-                            .frame(maxWidth: CheinSpace.rowHeight * 2.5)
-                            .fixedSize()
+                        pinName(poi)
                             .padding(.bottom, 2)
                     }
                     .allowsHitTesting(false)
             }
         }
+    }
+
+    /// 600 12 in map units, so it grows with the map scale (≈ 13–14 pt on the city map).
+    private func pinName(_ poi: L03POI) -> some View {
+        Text(poi.name.text(lang))
+            .font(.chein(.subhead, weight: .bold))
+            .foregroundStyle(CheinColor.textPrimary)
+            .multilineTextAlignment(.center)
+            .l03Fit()
+            .shadow(color: CheinColor.primaryText, radius: 0, x: 0, y: 1)
+            .shadow(color: CheinColor.primaryText, radius: 1.5)
+            .frame(maxWidth: CheinSpace.rowHeight * 2.5)
+            .fixedSize()
     }
 
     private func polygon(_ pts: [CGPoint], _ fit: L03MapFit) -> Path {
@@ -520,23 +541,25 @@ struct L03RoamPinSheet: View {
                     )
                 }
             }
-            Button {
-                castTaps += 1
-                onClose()
-                chrome.go(CheinLink.to("city-stamp"))
-            } label: {
-                HStack(spacing: L03Measure.tight) {
-                    Image(systemName: "camera")
-                    Text(L03Text.cast.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .l03Fit()
+            if CheinCityStampGate.isOpen {
+                Button {
+                    castTaps += 1
+                    onClose()
+                    chrome.go(CheinLink.to("city-stamp"))
+                } label: {
+                    HStack(spacing: L03Measure.tight) {
+                        Image(systemName: "camera")
+                        Text(L03Text.cast.text(lang))
+                            .font(.chein(.body, weight: .semibold))
+                            .l03Fit()
+                    }
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                    .background(CheinColor.secondaryFill, in: Capsule())
                 }
-                .foregroundStyle(CheinColor.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                .background(CheinColor.secondaryFill, in: Capsule())
+                .buttonStyle(L03L03MapPressStyle())
+                .cheinHaptic(.medium, trigger: castTaps)
             }
-            .buttonStyle(L03L03MapPressStyle())
-            .cheinHaptic(.medium, trigger: castTaps)
         }
         .padding(CheinSpace.side)
         .overlay {
