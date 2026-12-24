@@ -352,5 +352,40 @@ class ServerListsRefresh(unittest.TestCase):
         self.assertIn('} else if memberPosts != nil, message != "signed-out" {', profile)
 
 
+class FreedRowsAfterTheirBranches(unittest.TestCase):
+    """Rows that waited for #1057 / #1071 (L16G6Kit, XmasKit, PrivacyScreen)."""
+
+    def test_g6_tabs_wrap_at_largest_text(self) -> None:
+        text = read(L16 / "L16G6Kit.swift")
+        tabs = text[text.index("struct L16PillTabs: View"):]
+        tabs = tabs[:tabs.index("\n}\n")]
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", tabs)
+        self.assertNotIn(".lineLimit(1)\n", tabs)
+
+    def test_g6_stat_grid_stacks(self) -> None:
+        text = read(L16 / "L16G6Kit.swift")
+        grid = text[text.index("struct L16StatGrid: View"):text.index("private func cell(_ stat: L16Stat)")]
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))", grid)
+
+    def test_g6_status_line_not_capped(self) -> None:
+        text = read(L16 / "L16G6Kit.swift")
+        self.assertNotIn(".lineLimit(2)\n                .fixedSize(horizontal: false, vertical: true)", text)
+
+    def test_g6_header_symbols_hidden(self) -> None:
+        text = read(L16 / "L16G6Kit.swift")
+        self.assertEqual(text.count("Image(systemName: linkSymbol).font(.chein(.caption, weight: .semibold)).accessibilityHidden(true)"), 2)
+
+    def test_xmas_route_chosen_is_selected(self) -> None:
+        self.assertEqual(read(L05 / "XmasKit.swift").count(".accessibilityAddTraits(selected == index ? .isSelected : [])"), 2)
+
+    def test_privacy_symbols_hidden(self) -> None:
+        text = read(L15 / "PrivacyScreen.swift")
+        self.assertIn("""Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityHidden(true)""", text)
+        self.assertIn("// The row text names the type", text)
+
+
 if __name__ == "__main__":
     unittest.main()
