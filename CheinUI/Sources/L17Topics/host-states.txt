@@ -8,6 +8,7 @@ topic-tickets@live-empty
 topic-tickets@live-error
 template-detail@live
 template-detail@live-mine
+template-detail@live-no-cover
 topic-template-detail@live
 template-shelf@live
 template-shelf@live-empty

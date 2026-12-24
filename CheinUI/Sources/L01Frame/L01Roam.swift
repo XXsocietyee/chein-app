@@ -528,7 +528,7 @@ struct RoamPage: View {
                                     // Sample cards: the prototype's `{ state: 'entry-activity' }` sheet.
                                     session.setState("roam", "entry-activity")
                                 } else {
-                                    session.open("activity-detail", params: ["id": activity.id], fromCard: true)
+                                    session.open("activity-detail", params: ["id": activity.id])
                                 }
                             }
                         } label: {
@@ -708,7 +708,7 @@ struct RoamPage: View {
                                 // `{ state: 'tasks' }`: 官方活动任务 on sample data.
                                 session.setState("roam", "tasks")
                             } else {
-                                session.open(play.page, fromCard: true)
+                                session.open(play.page)
                             }
                         } label: {
                             ZStack {
@@ -815,7 +815,7 @@ struct RoamPage: View {
         taps += 1
         guard zoomTile == nil else { return }
         if reduceMotion {
-            session.open(tile.page, fromCard: true)
+            session.open(tile.page)
             return
         }
         zoomOn = false
@@ -824,7 +824,7 @@ struct RoamPage: View {
             withAnimation(CheinMotion.push) { zoomOn = true }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.passportOpen) {
-            session.open(tile.page, fromCard: true)
+            session.open(tile.page)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) {
                 zoomOn = false
                 zoomTile = nil

@@ -238,7 +238,7 @@ struct ClubsPage: View {
             title: club.name.text(lang),
             subtitle: AnyView(Text(sub.text(lang)))
         ) {
-            session.open("club-detail", params: ["id": club.id], fromCard: true)
+            session.open("club-detail", params: ["id": club.id])
         }
     }
 
@@ -434,7 +434,7 @@ private struct L01ClubsCard: View {
     var body: some View {
         L01Hold(make: { session.cardHoldMenu(page: "club-detail", params: ["id": club.id]) }) {
             Button {
-                session.consumeTap { session.open("club-detail", params: ["id": club.id], fromCard: true) }
+                session.consumeTap { session.open("club-detail", params: ["id": club.id]) }
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     L01LivePicture(club.cover, sample: club.picture, title: club.name.text(lang), symbol: "person.3")

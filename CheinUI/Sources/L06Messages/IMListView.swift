@@ -48,7 +48,7 @@ struct IMListView: View {
     }
 
     var body: some View {
-        L06Page(title: requestsOnly ? L06IMRequests.title : CheinCopy(zh: "消息", en: "Messages"), settings: false, root: !requestsOnly, trailing: {
+        L06Page(title: requestsOnly ? L06IMRequests.title : CheinCopy(zh: "消息", en: "Messages"), settings: false, root: !requestsOnly, ownGlass: true, trailing: {
             if !requestsOnly {
             HStack(spacing: CheinRadius.xs) {
                 L06IconButton(systemName: "pencil", label: CheinCopy(zh: "新消息", en: "New message"), glass: true) {
@@ -192,7 +192,7 @@ struct IMListView: View {
         case "error":
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"), detail: CheinCopy(zh: "消息加载失败，请重试", en: "Couldn’t load messages. Please try again."), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                    L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"), detail: L06StateCopy.network, actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                         reload()
                     }
                 }

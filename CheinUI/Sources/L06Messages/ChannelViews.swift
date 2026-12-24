@@ -188,10 +188,21 @@ struct L06ShareSurface: View {
 @MainActor
 private struct L06EdgeBack: ViewModifier {
     @EnvironmentObject private var session: L06Session
+    /// On a system push the system's own swipe goes back: no second gesture, and no `CheinInnerNavigation` report.
+    @Environment(\.cheinPushedPage) private var systemPushed
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 1
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if systemPushed {
+            content
+        } else {
+            laneSwipe(content)
+        }
+    }
+
+    private func laneSwipe(_ content: Content) -> some View {
         GeometryReader { geo in
             content
                 .offset(x: max(0, offset))

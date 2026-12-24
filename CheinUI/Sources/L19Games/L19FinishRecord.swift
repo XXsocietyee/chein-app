@@ -287,10 +287,16 @@ struct L19FinishRecordView: View {
         }
     }
 
+    /// What 查看成绩 hands to journey-report: this play's own id, and the registration when the opener knew it
+    /// (its 同行席位 row).
+    nonisolated static func reportParams(_ params: [String: String]) -> [String: String] {
+        params.filter { ["activityId", "topicId", "registrationId"].contains($0.key) }
+    }
+
     /// `finish(ended)`'s dock. Cleared: 查看成绩 (journey-report for this play's own id) over a plain 继续 (back).
     /// Ended, or no play to report on: 继续 alone.
     private var dock: some View {
-        let report = model.routeParams.filter { $0.key == "activityId" || $0.key == "topicId" }
+        let report = Self.reportParams(model.routeParams)
         let scoped = L19PlayScope.from(params: model.routeParams) != nil || sample != nil
         return VStack(spacing: CheinSpace.side / 2) {
             if scoped, !ended {
