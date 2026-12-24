@@ -202,5 +202,18 @@ class Row09PlanPriceUnderName(unittest.TestCase):
         self.assertIn("Text(verbatim: plan.price)", picker)
 
 
+class Row10LibraryOneColumn(unittest.TestCase):
+    """10: the theme grid is one column at accessibility sizes, with whole titles and detail."""
+
+    def test_one_column_and_whole_text(self):
+        page = read(L12 + "LibraryScreen.swift")
+        self.assertIn("count: typeSize.isAccessibilitySize ? 1 : 2)", page)
+        card = between(page, "private func card(_ theme: L12Theme) -> some View {", "enum L12PassMetric {")
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 2)", card)
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", card)
+        self.assertNotIn(".lineLimit(2)", card)
+        self.assertNotIn(".lineLimit(1)", card)
+
+
 if __name__ == "__main__":
     unittest.main()

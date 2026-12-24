@@ -5,6 +5,7 @@ import SwiftUI
 
 struct MarketLibraryScreen: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var session: L12Session
     let state: String
@@ -104,8 +105,9 @@ struct MarketLibraryScreen: View {
             L12Unavailable(symbol: "flag.fill", title: L12Copy.r2EmptyKind.text(lang))
         } else {
             // `.r2ta-grid`: two equal columns of stamp cards (`R.stamp`, title, meta, availability dot).
+            // Largest text: one column, so titles and detail are whole.
             LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)],
+                columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2),
                 alignment: .leading,
                 spacing: 24
             ) {
@@ -141,13 +143,15 @@ struct MarketLibraryScreen: View {
             Text(theme.title.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinPaper.ink)
-                .lineLimit(2)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
             if !theme.detail.text(lang).isEmpty {
                 Text(theme.detail.text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinPaper.ink2)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
             }
             CheinStatusDot(theme.free ? L12Copy.freePlay.text(lang) : L12Copy.needsPass.text(lang), tone: theme.free ? .ok : .off)
                 .padding(.top, 2)
