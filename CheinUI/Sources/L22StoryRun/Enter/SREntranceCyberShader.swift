@@ -4,9 +4,9 @@ import Foundation
 /// 城市进场的着色器，照网页 in-cyber.js 的 S 逐个翻过来，写成字符串现场编译。给出来的都是乘过透明度的颜色；光只加颜色、不加不透明度。
 /// 常量一律四个一组：
 ///  0 眼睛 x y z、过了几秒 ｜ 1 镜头横竖、地平线抬多少 ｜ 2 掷骰那一屏的底色、calm ｜ 3 尽头那盏灯的颜色、雾 ｜ 4 灯多亮 多大、夜色、多近以内没有雾
-///  5 画布宽高、一点几个像素、焦距几个像素 ｜ 6 底下那一屏缩到几成、上下挪多少、显出来几成、灯下还留几成雾 ｜ 7 屏幕宽高
+///  5 画布宽高、一点几个像素、焦距几个像素 ｜ 6 这一层让开几成、空着、空着、灯下还留几成雾 ｜ 7 屏幕宽高
 ///  8 街从哪开始、湿、雨、雨斜 ｜ 9 门推开多少、一米几个点、眼高、票夹页在哪 ｜ 10 票的半宽 上 下 圆角 ｜ 11 缝半宽、光多强、页面还剩多亮、一点几个像素
-/// 12 门洞在屏幕上的半宽 上 下、光晕 ｜ 13 缝里的光、门多厚 ｜ 14–18 五组楼：左右、远近、转几弧度、窗亮几成 ｜ 19–21 阿蓬、它那颗、你那颗在掷骰屏上的椭圆
+/// 12 门洞在屏幕上的半宽 上 下、光晕 ｜ 13 缝里的光、门多厚 ｜ 14–18 五组楼：左右、远近、转几弧度、窗亮几成 ｜ 19–21 空着
 /// 22–31 地上映着的灯：位置、多亮 ｜ 32–41 它们的颜色 ｜ 42 票夹页的底色 ｜ 43 票在页里的贴图坐标 ｜ 44 45 46 两道霓虹、字色
 enum SREntranceCyberShader {
     static let slots = 47
@@ -40,14 +40,6 @@ enum SREntranceCyberShader {
     }
     static float clearness(float d, Slots v) { return exp(-max(d - v[4].w, 0.0) * v[3].w); }
 
-    // 底下真的那一屏从哪儿露出来。x 只有灯下的阿蓬和两颗骰子，y 连地和天
-    static float2 opening(float2 at, Slots v) {
-        float2 c = v[7].xy * 0.5, q = (at / v[5].z - c - float2(0.0, v[6].y)) / v[6].x + c; float m = 0.0;
-        for (int i = 19; i < 22; i++) m = max(m, S(1.3, 0.75, length((q - v[i].xy) / v[i].zw)));
-        // 那一屏缩着的时候边是软的，看不出是一张方的
-        float2 e = min(q, v[7].xy - q); float all = S(0.0, 0.3 * sqrt(min(1.0, (1.0 - v[6].x) * 10.0)) + 0.001, min(e.x, e.y) / v[7].x);
-        return float2(m, max(m, all * v[2].w)) * v[6].z;
-    }
     static float4 opened(float3 c, float a, float h, Slots v) { return float4(c * (1.0 - h * (1.0 - v[6].w)), a * (1.0 - h)); }
 
     struct Full { float4 position [[position]]; float2 v; };
@@ -56,7 +48,7 @@ enum SREntranceCyberShader {
     }
     fragment float4 cySky(Full in [[stage_in]], Slots v [[buffer(0)]]) {
         float3 c = sky(normalize(float3(in.v.x / v[1].x, 1.0, (in.v.y - v[1].z) / v[1].y)), v);
-        return opened(c, 1.0, opening(in.position.xy, v).y, v);
+        return opened(c, 1.0, v[6].x, v);
     }
 
     // 楼：每一面都是真的面，灯光建的时候算好。只有尽头三栋会转；mirror 是 -1 就画倒影
@@ -82,7 +74,7 @@ enum SREntranceCyberShader {
         if (mirror * in.w.z < -0.002 || in.w.y < v[8].x) discard_fragment();
         float3 e = in.w - v[0].xyz; float d = length(e); float3 dv = e / d, n = normalize(in.n), c;
         float a = 1.0, ty = floor(in.s.z + 0.5), on = in.k.x, z = abs(in.w.z), fk = clearness(d, v);
-        float left = (1.0 - v[2].w) * (mirror < 0.0 ? 1.0 : 1.0 - opening(in.position.xy, v).x);
+        float left = (1.0 - v[2].w);
         // 霓虹：红的一路是灯管，绿的一路是管子边上的一圈光
         if (ty > 3.5) return float4((in.light.rgb * t.g * 0.55 + mix(in.light.rgb, float3(1.0), 0.55) * t.r * 1.15) * on * fk, min(t.r + t.b * 0.5, 1.0) * fk) * left;
         // 玻璃：越斜越亮，照出街尽头的天
@@ -140,7 +132,7 @@ enum SREntranceCyberShader {
             c *= 1.0 - 0.62 * j; float fo = clearness(d, v); c = mix(sky(e / d, v), c, fo);
             al = mix(1.0, 1.0 - (0.34 + 0.30 * pd) * (1.0 - j * 0.5) * fo, wet); b = mix(b, c + b * 0.25 * step(-15.0, w.y), wet);
         }
-        return opened(b * al, al, opening(in.position.xy, v).y, v);
+        return opened(b * al, al, v[6].x, v);
     }
 
     // 低清的倒影贴回来：每块石板歪一点，水面再抖一点，灯就断成一截一截
@@ -151,7 +143,7 @@ enum SREntranceCyberShader {
         float a = min(1.0, 7.0 / y) * S(1.5, 7.0, y + 1.0), s = 0.012 * min(1.0, 7.0 / y);
         float2 o = float2(N(g * float2(7.0, 5.0)) - 0.5 + (h - 0.5) * 0.5, (N(g * float2(4.0, 16.0)) - 0.5) * 2.2 + (h - 0.5) * 1.6) * float2(0.011, 0.012) * a, u = in.v * 0.5 + 0.5 + o; u.y = 1.0 - u.y;
         float4 c = town.sample(softSampler, u) * 0.34 + town.sample(softSampler, u - float2(0.0, s)) * 0.24 + town.sample(softSampler, u + float2(0.0, s)) * 0.24 + town.sample(softSampler, u - float2(0.0, s * 2.4)) * 0.18;
-        return c * (1.0 - opening(in.position.xy, v).y);
+        return c * (1.0 - v[6].x);
     }
 
     // 雨：细线，只有背着光才看得见

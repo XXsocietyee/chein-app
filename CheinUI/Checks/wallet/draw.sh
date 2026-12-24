@@ -10,7 +10,7 @@ elif [ -d "$1/Sources/L13Orders" ]; then src="$(cd "$1/Sources" && pwd)"
 else echo "这里没有 CheinUI/Sources：$1" >&2; exit 2; fi
 command -v xcrun >/dev/null || { echo "要在装了 Xcode 的 Mac 上跑" >&2; exit 2; }
 tmp="${TMPDIR:-/tmp}"; work="${WALLET_BUILD:-${tmp%/}/wallet-build}"; mkdir -p "$work" "$2"; work="$(cd "$work" && pwd)"; out="$(cd "$2" && pwd)"
-flags=(-target arm64-apple-macosx14.0 -swift-version 5 -j 4 -Onone -D DEBUG)
+flags=(-disable-sandbox -target arm64-apple-macosx14.0 -swift-version 5 -j 4 -Onone -D DEBUG)
 compile() { xcrun --sdk macosx swiftc "${flags[@]}" "$@"; }
 base="$(xcrun --sdk macosx swiftc --version 2>&1; xcrun --sdk macosx --show-sdk-version; cat "$here/draw.sh")"
 # 内容的指纹：第一个参数是目录，后面是要一起算进去的字

@@ -113,9 +113,8 @@ public struct StoryRunView: View {
         ZStack {
             if isEntering { Color.black.ignoresSafeArea() }
             screens.environment(\.srHushed, isEntering).environment(\.srEntrance, lens).accessibilityHidden(isEntering)
-                .modifier(StoryEntrancePose(lens: lens, middle: CGPoint(x: screen.width / 2 - insets.leading, y: screen.height / 2 - insets.top)))
             if isEntering, let launch {
-                StoryEntranceView(input: launch.input, plan: StoryEntrancePlan(look, palette, pet: pet, reduced: reduced || voiceOver), lens: lens, skin: skin, canReveal: host.stage != .flight && isSettled,
+                StoryEntranceView(input: launch.input, plan: StoryEntrancePlan(look, palette, reduced: reduced || voiceOver), lens: lens, skin: skin, canReveal: host.stage != .flight && isSettled,
                                   failed: isFailed, retry: { Task { await enter() } }, leave: actions.leave) { hasEntered = true }
             }
             if isGoingHome { homeward }

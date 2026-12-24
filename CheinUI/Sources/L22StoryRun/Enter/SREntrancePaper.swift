@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 /// 纸本进场：票是一张对折的卡，翻开立起一座纸做的小镇；从镇上走进那道门，灯变成白天，停在掷骰那一屏。
-/// 阿蓬和骰子是底下真的那一屏，按 pose 摆，这一层在它们站的地方擦开；地和城用掷骰屏自己的画法，换个镜头。
+/// 阿蓬和骰子是底下真的那一屏，按 pose 摆，夹在门里的景和前面的卡中间；地和城用掷骰屏自己的画法，换个镜头。
 struct SREntrancePaper: SREntranceScene {
     static var length: Double { SREntrancePaperPath.length }
     static func pose(at ms: Double, in size: CGSize) -> SREntrancePose { SREntrancePaperPath.pose(at: ms, in: size) }
@@ -12,17 +12,17 @@ struct SREntrancePaper: SREntranceScene {
     static func warm() { warm(.standard) }
     static func warm(_ palette: DGPalette) { Task.detached(priority: .userInitiated) { _ = SREntrancePaperKit.shared?.paving(palette) } }
 
-    /// 约定的 input 里没有这两样，建好以后再给：地是暗的还是亮的，擦开的轮廓是谁。
-    var palette = DGPalette.standard, pet = DGPet.peng
-    private let input: SREntranceInput, ms: Double
+    /// 约定的 input 里没有，建好以后再给：地是暗的还是亮的。
+    var palette = DGPalette.standard
+    private let input: SREntranceInput, ms: Double, layer: SREntranceLayer, share: SREntranceShare
     @State private var pictures: SREntrancePaperPictures?
-    init(input: SREntranceInput, ms: Double) { self.input = input; self.ms = ms }
+    init(input: SREntranceInput, ms: Double, layer: SREntranceLayer, share: SREntranceShare) { self.input = input; self.ms = ms; self.layer = layer; self.share = share }
 
     var body: some View {
         ZStack {
             if let pictures {
-                SREntrancePaperMetal(pictures: pictures, input: input, ms: ms)
-            } else {
+                SREntrancePaperMetal(pictures: pictures, input: input, ms: ms, layer: layer, share: share)
+            } else if layer.hasFront {
                 // 没有显卡，或者还没备好：整页往前走着淡掉，时间不变。
                 let away = SREntrancePaperPath.smooth(ms, SREntrancePaperPath.stand, SREntrancePaperPath.hand)
                 Image(decorative: input.page, scale: input.scale).resizable().scaleEffect(1 + 0.6 * away).opacity(1 - away)
@@ -33,10 +33,7 @@ struct SREntrancePaper: SREntranceScene {
         .accessibilityHidden(true)
         .task {
             let page = input.page, cover = input.cover, colours = palette
-            let made = await Task.detached(priority: .userInitiated) { SREntrancePaperKit.shared.flatMap { SREntrancePaperPictures(kit: $0, palette: colours, page: page, cover: cover) } }.value
-            pictures = made
-            // 轮廓要下载，不等它：没到之前先照一个椭圆擦。
-            if let made, let still = await SRPetLoader.image(SRPetSource.still(pet, .stage)) { made.pet = SREntrancePaperPictures.load(made.kit, still) }
+            pictures = await share.get { SREntrancePaperKit.shared.flatMap { SREntrancePaperPictures(kit: $0, palette: colours, page: page, cover: cover) } }
         }
     }
 }
@@ -158,7 +155,6 @@ enum SREntrancePaperFibre {
 /// 这一次的票夹页、封面、地，和照封面剪出来的卡。
 final class SREntrancePaperPictures: @unchecked Sendable {
     let kit: SREntrancePaperKit, ground: SRGroundAssets, page: MTLTexture, cover: MTLTexture, mesh: MTLBuffer
-    @MainActor var pet: MTLTexture?
     /// mesh 里各段从第几个角到第几个角。
     let body: Range<Int>, table: Range<Int>, room: Range<Int>, lamp: Range<Int>
 
@@ -187,10 +183,11 @@ final class SREntrancePaperPictures: @unchecked Sendable {
 /// 透明的一层。自己没有钟，外面给一个毫秒数就画一次。
 final class SREntrancePaperSurface: MTKView {
     private let pictures: SREntrancePaperPictures, gate = DispatchSemaphore(value: 2)
-    private var ms = -1.0, box = CGRect.zero
+    private let share: SREntranceShare
+    private var ms = -1.0, box = CGRect.zero, layers = SREntranceLayer.whole
 
-    init(_ pictures: SREntrancePaperPictures) {
-        self.pictures = pictures
+    init(_ pictures: SREntrancePaperPictures, _ share: SREntranceShare) {
+        self.pictures = pictures; self.share = share
         super.init(frame: .zero, device: pictures.kit.base.device)
         colorPixelFormat = SRGroundKit.format; depthStencilPixelFormat = SREntrancePaperKit.depth; sampleCount = SREntrancePaperKit.samples
         clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0); clearDepth = 1
@@ -206,9 +203,9 @@ final class SREntrancePaperSurface: MTKView {
         setNeedsDisplay()
     }
 
-    func show(_ ms: Double, ticket: CGRect) {
-        guard ms != self.ms || ticket != box else { return }
-        self.ms = ms; box = ticket
+    func show(_ ms: Double, ticket: CGRect, layer: SREntranceLayer) {
+        guard ms != self.ms || ticket != box || layer != layers else { return }
+        self.ms = ms; box = ticket; layers = layer
         setNeedsDisplay()
     }
 
@@ -218,19 +215,20 @@ final class SREntrancePaperSurface: MTKView {
         guard gate.wait(timeout: .now()) == .success else { return DispatchQueue.main.async { [weak self] in self?.setNeedsDisplay() } }
         guard let pass = currentRenderPassDescriptor, let drawable = currentDrawable, let buffer = pictures.kit.base.queue.makeCommandBuffer() else { gate.signal(); return }
         let camera = SREntrancePaperPath.camera(at: ms, in: bounds.size, ticket: box), uniforms = card(camera)
-        let isFront = ms < SREntrancePaperPath.hand, flaps = isFront ? SREntrancePaperCard.flaps(at: ms, in: bounds.size, ticket: box) : []
+        let isFront = ms < SREntrancePaperPath.hand && layers.hasFront, flaps = isFront ? SREntrancePaperCard.flaps(at: ms, in: bounds.size, ticket: box) : []
         let folds = isFront ? pictures.kit.base.device.makeBuffer(bytes: flaps, length: flaps.count * MemoryLayout<SIMD4<Float>>.stride, options: .storageModeShared) : nil
         if let folds { shade(buffer, uniforms, folds, flaps.count / 3) }
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { gate.signal(); return }
         if ms < SREntrancePaperPath.length {
-            if SREntrancePaperPath.seen(at: ms) > 0 { inside(encoder, camera) }
-            front(encoder, uniforms, folds, flaps.count / 3)
+            if layers.hasBack, SREntrancePaperPath.seen(at: ms) > 0 { inside(encoder, camera) }
+            if layers.hasFront { front(encoder, uniforms, folds, flaps.count / 3) }
         }
         encoder.endEncoding()
         buffer.present(drawable)
         let gate = gate
         buffer.addCompletedHandler { @Sendable _ in gate.signal() }
         buffer.commit()
+        if layers == .back { DispatchQueue.main.async { [share] in share.ready() } }
     }
 
     private func pack(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> SIMD4<Float> { SIMD4(Float(a), Float(b), Float(c), Float(d)) }
@@ -295,10 +293,10 @@ final class SREntrancePaperSurface: MTKView {
     private func inside(_ encoder: MTLRenderCommandEncoder, _ c: SREntrancePaperPath.Camera) {
         typealias Path = SREntrancePaperPath
         let kit = pictures.kit, ground = pictures.ground, tone = ground.tone, size = bounds.size, w = Double(size.width), h = Double(size.height), screen = DGCamera(width: w, height: h), f = screen.focal
-        let pose = Path.pose(at: ms, in: size), back = Path.back(c), eye = Path.eye(c), horizon = Path.horizon(c, in: size), home = SRDuelLayout.home(screen), stand = screen.project(home)
+        let back = Path.back(c), eye = Path.eye(c), horizon = Path.horizon(c, in: size), home = SRDuelLayout.home(screen)
         func color(_ c: SRGroundRGB, _ last: Double) -> SIMD4<Float> { pack(c.r / 255, c.g / 255, c.b / 255, last) }
-        // 自己那颗跟着底下那一屏一起缩，灯光得照在看得见它的地方
-        let row = h / 2 + pose.y + pose.scale * (screen.line(0.93) - h / 2), deep = eye * f / max(1, row - horizon), mine = SIMD2(pose.x / f * deep, back - deep)
+        // 自己那颗站的地方，灯光要照到
+        let mine = SIMD2(0, -screen.distance(atScreenY: screen.line(0.93)))
         // 镜头还高的时候会越过城看见后面的地，让它融进天里
         let melt = Path.mix(SRGroundTexture.paperMelt, max(SRGroundTexture.paperMelt, eye * f / 50), Path.smooth(c.y, 1.7, 2.8))
         var v = [SIMD4<Float>](repeating: .zero, count: SRGroundShader.slots)
@@ -309,14 +307,7 @@ final class SREntrancePaperSurface: MTKView {
         v[14] = pack(horizon, Double(drawableSize.height / bounds.height), eye, melt)
         v[18] = color(tone.sheet?.base ?? .black, 0); v[19] = color(SRGroundRGB(hex: tone.sky), 0)
 
-        let tall = SRRunSetup.petTall(kind: .first, camera: screen) * stand.scale * SRPetPlace.cellHeight, rival = home.distance - 5, own = screen.distance(atScreenY: screen.line(0.93))
-        let bare = max(0, abs(pose.x) + (1 - pose.scale) * w / 2, abs(pose.y) + (1 - pose.scale) * h / 2)
-        let e = [
-            pack(Path.day(at: ms, isLight: tone.isLight), Path.lamp(at: ms, z: c.z), tone.isLight ? 0.1 : 0.3, Path.mix(2.3, 1, Path.smooth(ms, 1500, 2600))), pack(pose.scale, pose.x, pose.y, bare),
-            pack(stand.x, stand.y - tall * (0.5 - SRPetPlace.foot), tall * SRPetPlace.cellAspect / 2, tall / 2),
-            pack(w / 2 + w / 4, screen.horizon + (DGCamera.eye - 2.18) * f / rival, 2.62 * f / rival, pictures.pet == nil ? 0 : 1),
-            pack(w / 2, screen.horizon + (DGCamera.eye - 1.63) * f / own, 2.05 * f / own, Path.bare(at: ms)),
-        ]
+        let e = [pack(Path.day(at: ms, isLight: tone.isLight), Path.lamp(at: ms, z: c.z), tone.isLight ? 0.1 : 0.3, Path.mix(2.3, 1, Path.smooth(ms, 1500, 2600))), pack(layers == .back ? Path.bare(at: ms) : 0, 0, 0, 0)]
         give(v, encoder, 0)
         encoder.setDepthStencilState(kit.open)
         func fill(_ state: MTLRenderPipelineState) { encoder.setRenderPipelineState(state); encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) }
@@ -333,15 +324,14 @@ final class SREntrancePaperSurface: MTKView {
         fill(kit.times)
         fill(kit.plus)
         if tone.isLight { city(kit.windows) }
-        encoder.setFragmentTexture(pictures.pet ?? kit.fibre, index: 0)
         fill(kit.hole)
     }
 }
 
 private struct SREntrancePaperMetal: UIViewRepresentable {
-    let pictures: SREntrancePaperPictures, input: SREntranceInput, ms: Double
-    func makeUIView(context: Context) -> SREntrancePaperSurface { SREntrancePaperSurface(pictures) }
-    func updateUIView(_ view: SREntrancePaperSurface, context: Context) { view.show(ms, ticket: input.ticket) }
+    let pictures: SREntrancePaperPictures, input: SREntranceInput, ms: Double, layer: SREntranceLayer, share: SREntranceShare
+    func makeUIView(context: Context) -> SREntrancePaperSurface { SREntrancePaperSurface(pictures, share) }
+    func updateUIView(_ view: SREntrancePaperSurface, context: Context) { view.show(ms, ticket: input.ticket, layer: layer) }
     static func dismantleUIView(_ view: SREntrancePaperSurface, coordinator: ()) { view.releaseDrawables() }
 }
 #endif

@@ -68,14 +68,16 @@ final class SREntranceCyberSurface: MTKView {
     /// 票夹页切成四块，门一开就往四边让。side 是票两边那两张。
     private struct Piece { var rect: CGRect, bright: Double, rim: Double, shadow: Double }
 
-    var ms = 0.0 { didSet { if ms != oldValue { show() } } }
+    private var ms = 0.0, layers = SREntranceLayer.whole
+    private let share: SREntranceShare
+    func show(_ ms: Double, _ layer: SREntranceLayer) { guard ms != self.ms || layer != layers else { return }; self.ms = ms; layers = layer; show() }
     private let kit: SREntranceCyberKit, size: CGSize, ticket: CGRect, walk: Path.Walk, camera: DGCamera, gate = DispatchSemaphore(value: 2)
     private let page: MTLTexture?, leaves: MTLBuffer?, pieces: [Piece]
     private var slots = [SIMD4<Float>](repeating: .zero, count: SREntranceCyberShader.slots)
     private var pool: (color: MTLTexture, depth: MTLTexture)?
 
-    init(kit: SREntranceCyberKit, input: SREntranceInput) {
-        self.kit = kit; size = input.size; ticket = input.ticket
+    init(kit: SREntranceCyberKit, input: SREntranceInput, share: SREntranceShare) {
+        self.kit = kit; self.share = share; size = input.size; ticket = input.ticket
         walk = Path.Walk(size: input.size, ticket: input.ticket, scale: Double(min(2, input.scale)))
         camera = DGCamera(width: Double(input.size.width), height: Double(input.size.height))
         let w = Double(size.width), h = Double(size.height), half = Double(ticket.width) / 2, side = Double(((size.width - ticket.width) / 2).rounded(.up)), top = walk.top, bottom = walk.bottom
@@ -114,7 +116,7 @@ final class SREntranceCyberSurface: MTKView {
     }
     override func layoutSubviews() { super.layoutSubviews(); show() }
     private func show() {
-        isHidden = ms >= Path.rest
+        isHidden = ms >= (layers == .front ? Path.join : Path.rest)
         if !isHidden, window != nil { draw() }
     }
 
@@ -129,25 +131,20 @@ final class SREntranceCyberSurface: MTKView {
         let w = Double(size.width), h = Double(size.height)
         put(7, w, h)
         put(10, half, walk.top, walk.bottom, 28 * half / 150)
-        // 掷骰那一屏上，阿蓬、它那颗、你那颗大概占多大
-        let home = camera.distance(atScreenY: camera.line(0.4)), tall = 186 * Path.clamp(h / 844, 0.62, 1.05), rival = camera.project(DGGround(distance: home - 5, x: 0)), mine = camera.project(DGGround(distance: camera.distance(atScreenY: camera.line(0.93)), x: 0))
-        put(19, w * 0.4, camera.line(0.4) - tall / 2, tall * 0.62, tall * 0.66)
-        put(20, w * 0.75, rival.y - 2.75 * rival.scale, 4.1 * rival.scale, 4.1 * rival.scale)
-        put(21, w * 0.5, mine.y - 2.05 * mine.scale, 3.1 * mine.scale, 3.1 * mine.scale)
         for (i, s) in kit.signs.enumerated() { put(22 + i, s.p.x, s.p.y, s.p.z, s.power); put(32 + i, s.color.x, s.color.y, s.color.z) }
         put(43, Double(ticket.minX) / w, Double(ticket.minY) / h, Double(ticket.width) / w, Double(ticket.height) / h)
         put(44, Self.night.accent); put(45, Self.night.accent2); put(46, Self.night.ink)
         put(14, 0, 0, 0, 1); put(15, 0, 0, 0, 1)
     }
     private func fill(_ a: Path.Air, scale: Double) {
-        let w = Double(size.width), h = Double(size.height), t = ms, lens = Path.lens(at: t, size: size), gap = Path.gap(at: t), glare = Path.glare(at: t), near = walk.start / (-Path.wall - a.y)
+        let w = Double(size.width), h = Double(size.height), t = ms, gap = Path.gap(at: t), glare = Path.glare(at: t), near = walk.start / (-Path.wall - a.y)
         put(0, 0, a.y, Path.eye + a.bob, t / 1000)
         put(1, 2 * walk.focal / w, 2 * walk.focal / h, 2 * a.rise / h)
         put(2, Self.night.sky, a.calm)
         put(3, 207.0 / 255, 241.0 / 255, 242.0 / 255, a.fog)
         put(4, a.glow, a.spread, a.night, a.clear)
         put(5, Double(drawableSize.width), Double(drawableSize.height), scale, walk.focal * scale)
-        put(6, lens.scale, lens.y, a.shown, 0.4 * (1 - a.calm))
+        put(6, layers == .back ? a.shown * a.calm : 0, 0, 0, 0.4 * (1 - a.calm))
         put(8, walk.y0, a.wet, a.rain, a.slant)
         put(9, gap, walk.meter, Path.eye, -Path.wall)
         put(11, gap, glare, Path.mix(1, 0.5, Path.smooth(0, 400, t)), scale * near)
@@ -164,16 +161,17 @@ final class SREntranceCyberSurface: MTKView {
         guard let pass = currentRenderPassDescriptor, let drawable = currentDrawable, let buffer = kit.queue.makeCommandBuffer() else { gate.signal(); return }
         let air = Path.air(at: ms, walk: walk, camera: camera)
         fill(air, scale: Double(drawableSize.width / bounds.width))
-        if air.wet > 0.001 { reflect(buffer) }
+        if layers.hasBack, air.wet > 0.001 { reflect(buffer) }
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { gate.signal(); return }
         bind(encoder)
-        town(encoder, air)
-        if ms < Path.join, -Path.wall - air.y > walk.out { door(encoder) }
+        if layers.hasBack { town(encoder, air) }
+        if layers.hasFront, ms < Path.join, -Path.wall - air.y > walk.out { door(encoder) }
         encoder.endEncoding()
         buffer.present(drawable)
         let gate = gate
         buffer.addCompletedHandler { @Sendable _ in gate.signal() }
         buffer.commit()
+        if layers == .back { DispatchQueue.main.async { [share] in share.ready() } }
     }
     private func bind(_ encoder: MTLRenderCommandEncoder) {
         slots.withUnsafeBytes { bytes in

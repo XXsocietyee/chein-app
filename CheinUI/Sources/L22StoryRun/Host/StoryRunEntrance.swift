@@ -16,8 +16,8 @@ public struct StoryRunLaunch {
 
 /// 四套进场各有多长、几时开始露出底下那一屏。
 struct StoryEntrancePlan {
-    let look: Look, palette: Palette, pet: Pet, reduced: Bool
-    init(_ look: Look, _ palette: Palette, pet: Pet = .peng, reduced: Bool) { self.look = look; self.palette = palette; self.pet = pet; self.reduced = reduced }
+    let look: Look, palette: Palette, reduced: Bool
+    init(_ look: Look, _ palette: Palette, reduced: Bool) { self.look = look; self.palette = palette; self.reduced = reduced }
     private var ground: DGPalette { DGPalette(rawValue: palette.rawValue) ?? .standard }
 
     var length: Double {
@@ -48,19 +48,19 @@ struct StoryEntrancePlan {
         case .paper: SREntrancePaper.pose(at: ms, in: size)
         }
     }
-    @ViewBuilder func scene(_ input: SREntranceInput, _ ms: Double) -> some View {
-        if reduced { fade(input, ms) } else {
+    @ViewBuilder func scene(_ input: SREntranceInput, _ ms: Double, _ layer: SREntranceLayer, _ share: SREntranceShare) -> some View {
+        if reduced { if layer.hasFront { fade(input, ms) } } else {
             switch look {
-            case .stardust: SREntranceStardust(input: input, ms: ms)
-            case .survival: SREntranceSurvival(input: input, ms: ms)
-            case .cyber: SREntranceCyber(input: input, ms: ms)
-            case .paper: paper(input, ms)
+            case .stardust: SREntranceStardust(input: input, ms: ms, layer: layer, share: share)
+            case .survival: SREntranceSurvival(input: input, ms: ms, layer: layer, share: share)
+            case .cyber: SREntranceCyber(input: input, ms: ms, layer: layer, share: share)
+            case .paper: paper(input, ms, layer, share)
             }
         }
     }
-    private func paper(_ input: SREntranceInput, _ ms: Double) -> some View {
-        var s = SREntrancePaper(input: input, ms: ms)
-        s.palette = ground; s.pet = DGPet(server: pet.rawValue)
+    private func paper(_ input: SREntranceInput, _ ms: Double, _ layer: SREntranceLayer, _ share: SREntranceShare) -> some View {
+        var s = SREntrancePaper(input: input, ms: ms, layer: layer, share: share)
+        s.palette = ground
         return s
     }
     private func fade(_ input: SREntranceInput, _ ms: Double) -> some View {
@@ -81,18 +81,34 @@ struct StoryEntrancePlan {
     @Published var pose = SREntrancePose() { didSet { onMove?(pose) } }
     /// 骰子那一层自己照着画，不等整屏重算。
     var onMove: ((SREntrancePose) -> Void)?
+    /// 后面那层景此刻怎么画；走完就没有了。
+    fileprivate(set) var back: ((Double) -> AnyView)?, ms = 0.0
+    let share = SREntranceShare()
+    func begin(_ input: SREntranceInput, _ plan: StoryEntrancePlan) { back = { [share] in AnyView(plan.scene(input, $0, .back, share)) } }
+    func show(_ ms: Double, _ pose: SREntrancePose) { self.ms = ms; self.pose = pose }
+    func end() { back = nil; pose = SREntrancePose() }
 }
 private struct SREntranceLensKey: EnvironmentKey { static let defaultValue: StoryEntranceLens? = nil }
 extension EnvironmentValues { var srEntrance: StoryEntranceLens? { get { self[SREntranceLensKey.self] } set { self[SREntranceLensKey.self] = newValue } } }
-/// 只在画的时候变，排版不理它：直接用 scaleEffect，里面铺满全屏的底会缩成安全区那么高，停稳时跳一下。
+/// 掷骰那一屏的地：进场时跟着镜头从远处走近，后面那层景叠在它上面。
+struct StoryEntranceGround<Ground: View>: View {
+    @ObservedObject var lens: StoryEntranceLens
+    let camera: DGCamera, ground: (DGCamera) -> Ground
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if lens.pose.sky < 1 { Color.black.opacity(1 - lens.pose.sky) }   // 天还没亮，先盖着后面那层背景
+            ground(lens.pose.ground(camera)).opacity(lens.pose.soil)
+            if let back = lens.back { back(lens.ms).allowsHitTesting(false) }
+        }
+    }
+}
+/// 掷骰那一屏的宠物和骰子：进场时从远处走近。只在画的时候变，排版不理它。
 struct StoryEntrancePose: ViewModifier {
     @ObservedObject var lens: StoryEntranceLens
-    /// 整屏的正中，从安全区的左上角量。
-    let middle: CGPoint
+    let camera: DGCamera
     func body(content: Content) -> some View {
-        let p = lens.pose
-        content.overlay { if p.light < 1 { Color.black.opacity(1 - p.light).ignoresSafeArea().allowsHitTesting(false) } }
-            .modifier(Turn(pose: p, middle: middle).ignoredByLayout())
+        content.colorMultiply(Color(white: lens.pose.light)).opacity(lens.pose.seen)
+            .modifier(Turn(pose: lens.pose, middle: CGPoint(x: camera.width / 2, y: camera.height / 2)).ignoredByLayout())
     }
 
     private struct Turn: GeometryEffect {
@@ -102,9 +118,20 @@ struct StoryEntrancePose: ViewModifier {
         }
     }
 }
+/// 前面那层：纸、票、门。掷骰那一屏还没备好，就连后面的景一起画；接着玩的没有掷骰，走到头淡出去。
+struct StoryEntranceFront: View {
+    let input: SREntranceInput, plan: StoryEntrancePlan, ms: Double
+    @ObservedObject var share: SREntranceShare
+    var body: some View {
+        let isWhole = !share.isBackReady
+        plan.scene(input, ms, isWhole ? .whole : .front, share)
+            .opacity(isWhole && !plan.reduced ? min(1, max(0, (plan.length - ms) / 300)) : 1)
+    }
+}
 
 /// 盖在最上面的进场。底下是真的那一屏，两边是同一只宠物、同一颗骰子。
 struct StoryEntranceView: View {
+    private let share: SREntranceShare
     let input: SREntranceInput, plan: StoryEntrancePlan, skin: Skin, canReveal: Bool, failed: Bool
     let retry: () -> Void, leave: () -> Void, onDone: () -> Void
     @StateObject private var clock: StoryEntranceClock
@@ -112,15 +139,15 @@ struct StoryEntranceView: View {
 
     init(input: SREntranceInput, plan: StoryEntrancePlan, lens: StoryEntranceLens, skin: Skin, canReveal: Bool, failed: Bool, retry: @escaping () -> Void, leave: @escaping () -> Void, onDone: @escaping () -> Void) {
         self.input = input; self.plan = plan; self.skin = skin; self.canReveal = canReveal; self.failed = failed
-        self.retry = retry; self.leave = leave; self.onDone = onDone
-        _clock = StateObject(wrappedValue: StoryEntranceClock(plan, input.size, lens))
+        self.retry = retry; self.leave = leave; self.onDone = onDone; share = lens.share
+        _clock = StateObject(wrappedValue: StoryEntranceClock(plan, input, lens))
     }
 
     var body: some View {
         ZStack {
             // 走完以前底下点不到
             Color.clear.contentShape(Rectangle())
-            plan.scene(input, clock.time.ms)
+            StoryEntranceFront(input: input, plan: plan, ms: clock.time.ms, share: share)
             if failed, clock.time.isHeld { StoryHostRetry(skin: skin, act: retry) }
         }
         .overlay(alignment: .topLeading) {
@@ -142,10 +169,10 @@ struct StoryEntranceView: View {
     private let plan: StoryEntrancePlan, size: CGSize, lens: StoryEntranceLens
     private var link: CADisplayLink?, last: Double?
 
-    init(_ plan: StoryEntrancePlan, _ size: CGSize, _ lens: StoryEntranceLens) {
-        self.plan = plan; self.size = size; self.lens = lens
+    init(_ plan: StoryEntrancePlan, _ input: SREntranceInput, _ lens: StoryEntranceLens) {
+        self.plan = plan; size = input.size; self.lens = lens
         time = StoryEntranceTime(length: plan.length, hold: plan.hold)
-        lens.pose = plan.pose(at: 0, in: size)
+        lens.begin(input, plan); lens.show(0, plan.pose(at: 0, in: size))
     }
 
     func start() {
@@ -164,7 +191,7 @@ struct StoryEntranceView: View {
         next.pass(dt, canReveal: canReveal)
         guard next != time else { return }
         time = next
-        lens.pose = next.isDone ? SREntrancePose() : plan.pose(at: next.ms, in: size)
+        if next.isDone { lens.end() } else { lens.show(next.ms, plan.pose(at: next.ms, in: size)) }
         if next.isDone { stop(); onDone() }
     }
 

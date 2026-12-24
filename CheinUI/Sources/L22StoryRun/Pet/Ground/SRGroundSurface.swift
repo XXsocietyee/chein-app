@@ -273,7 +273,7 @@ final class SRGroundSurface: MTKView {
             let r = light.ripples[i]
             slots[10 + i] = f(r.spot.x, -(r.spot.distance + scroll), r.age(now: now), r.strength)
         }
-        slots[14] = f(camera.horizon, Double(drawableSize.height / bounds.height), DGCamera.eye, tone.isPaved ? SRGroundTexture.paperMelt : SRGroundTexture.melt)
+        slots[14] = f(camera.horizon, Double(drawableSize.height / bounds.height), DGCamera.eye + camera.lift, tone.isPaved ? SRGroundTexture.paperMelt : SRGroundTexture.melt)
         let ruts = assets.texture.ruts
         for i in 0..<2 { slots[15 + i] = i < ruts.count ? f(ruts[i].x, ruts[i].half, ruts[i].sway, ruts[i].phase) : f(0, 1, 0, 0) }
         slots[17] = f(ruts.first?.bend ?? 0, 0, 0, 0)

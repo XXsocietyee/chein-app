@@ -8,11 +8,11 @@ struct SREntranceStardust: SREntranceScene {
     /// 着色器第一次编译会卡：票夹一打开就叫一次。
     static func warm() { Task.detached(priority: .userInitiated) { _ = SREntranceStardustKit.shared } }
 
-    let input: SREntranceInput, ms: Double
+    let input: SREntranceInput, ms: Double, layer: SREntranceLayer, share: SREntranceShare
 
     var body: some View {
         Group {
-            if let kit = SREntranceStardustKit.shared { SREntranceStardustMetal(kit: kit, input: input, ms: ms) } else { SREntranceStardustPlain(input: input, ms: ms) }
+            if let kit = SREntranceStardustKit.shared { SREntranceStardustMetal(kit: kit, input: input, ms: ms, layer: layer, share: share) } else if layer.hasFront { SREntranceStardustPlain(input: input, ms: ms) }
         }
         .frame(width: input.size.width, height: input.size.height)
         .accessibilityHidden(true)

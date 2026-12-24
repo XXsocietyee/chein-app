@@ -173,13 +173,9 @@ enum SREntranceSurvivalShader {
         c = haze(c, P, kind, v, noise);
         float2 sq = float2(d.x, max(d.y, 0.0)) / (d.z + 0.25); float cloud = TX(noise, sq * float2(0.16, 0.42) + float2(t * 0.004, 0.13)).r * 0.65 + TX(noise, sq * float2(0.5, 1.3) - float2(t * 0.007, 0.0)).g * 0.35;
         if (kind > 0.5) c += (DUST * AMB * 0.30 + FOG * 0.25) * (cloud - 0.5) * S(0.0, 0.10, d.y) * (1.0 - S(0.35, 1.1, d.y)) * (1.0 - end);
-        // 真的那一屏缩着的时候铺不满，它的边以外都归这一层
-        float2 mid = v[0].xy * 0.5, q = (px - mid - v[7].yz) / v[7].x + mid, in2 = min(q, v[0].xy - q); float inside = v[7].w < 0.01 ? 1.0 : S(0.0, min(24.0, v[7].w * 2.0) + 0.01, min(in2.x, in2.y));
         float3 under = BACK * (down ? 0.9 : 1.0), add = float3(0.0); if (down) { c = mix(c, under, k2); add = float3(1.0, 0.42, 0.12) * v[5].w * (0.55 * exp(-dot(f2, f2) * 0.55) + 0.05 * exp(-fl * 0.32)) * k2; }
         c += add; float2 g = float2((px.x - v[6].w) / W, (v[0].w - px.y) / W); c /= 1.0 + max(max(c.r, max(c.g, c.b)) - 0.82, 0.0) * 0.75; c += float3(1.0, 0.40, 0.12) * v[6].z * exp(-g.x * g.x * 3.4) * (g.y > 0.0 ? exp(-g.y * 7.5) : exp(g.y * 26.0));
-        // 阿蓬和两颗骰子站着的地方留薄一点，隔着雾看得见
-        float seen = max(S(1.12, 0.78, length((q - v[8].xy) / v[8].zw)), max(S(1.5, 1.0, distance(q, v[9].xy) / v[9].z), S(1.4, 1.0, distance(q, v[10].xy) / v[10].z)));
-        float a = mix(1.0, (1.0 - bare) * (1.0 - 0.85 * seen), inside), sh = 0.0; c = max(c - under * (1.0 - a), float3(0.0));
+        float a = 1.0 - bare, sh = 0.0; c = max(c - under * (1.0 - a), float3(0.0));
         if (down) { sh = 0.85 * max(shadow(Q, float3(v[14].xy, v[14].z), fire.xz), shadow(Q, float3(v[15].xy, v[15].z), fire.xz)) * (1.0 - end); float2 tv = (Q - v[13].xy) * float2(1.7, 1.0); sh = 1.0 - (1.0 - sh) * (1.0 - v[13].w * 0.75 * exp(-dot(tv, tv) / (v[13].z * v[13].z))); c *= 1.0 - sh; a = 1.0 - (1.0 - a) * (1.0 - sh); }
         // 火苗：几条舌头，往上收，越缩越低，最后沉进骰子里
         float tall2 = v[9].w, s = (fire.z - 0.05 - e.z) / max(d.z, 0.01); float2 u = float2((e.x + d.x * s - fire.x) / v[11].z, (e.y + d.y * s - v[11].w) / max(tall2, 0.01) + 0.5);

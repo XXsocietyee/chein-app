@@ -27,7 +27,7 @@ enum SRDieShader {
         float d = u.eye.z - w.z;
         float x = (w.x - u.eye.x) * u.lens.x * 2.0 / u.lens.y;
         float y = d - 2.0 * (u.lens.w * d + (u.eye.y - w.y) * u.lens.x) / u.lens.z;
-        return float4(x, y, (d - 1.0) * 100.0 / 99.0, d);
+        return float4(x, y, (d - 1.0) * 1000.0 / 999.0, d); // 只用来裁掉太近太远的；进场时它在一两百个单位外
     }
 
     vertex Mid srDieVertex(uint id [[vertex_id]], constant V* vs [[buffer(0)]], constant U& u [[buffer(1)]]) {

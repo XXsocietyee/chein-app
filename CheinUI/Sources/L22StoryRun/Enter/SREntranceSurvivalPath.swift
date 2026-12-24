@@ -69,7 +69,7 @@ enum SREntranceSurvivalPath {
     static func shot(at ms: Double, in size: CGSize) -> Shot {
         var s = Shot(ms: ms, size: size, camera: DGCamera(width: Double(size.width), height: Double(size.height)))
         let camera = s.camera, raw = progress(at: ms), early = 0.075 * (1 - exp(-raw / 0.03)), late = smooth(raw, 0.52, 0.86)
-        let u = raw + early * (1 - late * late * (3 - 2 * late)), step = clamp(u) * 400, i = min(399, Int(step))
+        let u = raw + early * (1 - late), step = clamp(u) * 400, i = min(399, Int(step))
         s.u = u; s.z = road[i] + (road[i + 1] - road[i]) * (step - Double(i)); s.end = road[400]
         let p = clamp((raw - seen) / (stop - seen)), v = max(0, speed(u)) / 86
         s.walked = p; s.dusk = blend(p, 0.06, 0.85, even: 0.45); s.wet = mix(0.10, 1, blend(p, 0.02, 0.85, even: 0.7)); s.cool = blend(p, 0.02, 0.82, even: 0.6)

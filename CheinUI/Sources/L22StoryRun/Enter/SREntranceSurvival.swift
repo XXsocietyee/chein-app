@@ -4,22 +4,22 @@ import SwiftUI
 import UIKit
 
 /// 末世进场：票夹那一页像湿纸一样撕开，后面是雨里的路，一直走到掷骰那一屏。
-/// 阿蓬、骰子、最后那片地都是底下真的那一屏，按 pose 摆；这一层画纸、雾、火、票和雨。
+/// 阿蓬、骰子、最后那片地都是底下真的那一屏，按 pose 摆；后面那层画路、雾和火，前面那层画票、纸和雨。
 struct SREntranceSurvival: SREntranceScene {
     static var length: Double { SREntranceSurvivalPath.length }
     static func pose(at ms: Double, in size: CGSize) -> SREntrancePose { SREntranceSurvivalPath.pose(at: ms, in: size) }
     /// 编着色器、画底图要一会儿，票夹打开就叫。
     static func warm() { Task.detached(priority: .userInitiated) { _ = SREntranceSurvivalKit.shared } }
 
-    private let input: SREntranceInput, ms: Double
+    private let input: SREntranceInput, ms: Double, layer: SREntranceLayer, share: SREntranceShare
     @State private var pictures: SREntranceSurvivalPictures?
-    init(input: SREntranceInput, ms: Double) { self.input = input; self.ms = ms }
+    init(input: SREntranceInput, ms: Double, layer: SREntranceLayer, share: SREntranceShare) { self.input = input; self.ms = ms; self.layer = layer; self.share = share }
 
     var body: some View {
         ZStack {
             if let pictures {
-                SREntranceSurvivalMetal(pictures: pictures, input: input, ms: ms)
-            } else {
+                SREntranceSurvivalMetal(pictures: pictures, input: input, ms: ms, layer: layer, share: share)
+            } else if layer.hasFront {
                 // 没有显卡，或者还没备好：整页像纸一样往前飞着淡掉，时间不变。
                 let away = SREntranceSurvivalPath.smooth(ms, SREntranceSurvivalPath.rips[1], SREntranceSurvivalPath.swap.to)
                 Image(decorative: input.page, scale: input.scale).resizable().scaleEffect(1 + 0.6 * away).opacity(1 - away)
@@ -30,7 +30,7 @@ struct SREntranceSurvival: SREntranceScene {
         .accessibilityHidden(true)
         .task {
             let page = input.page, cover = input.cover
-            pictures = await Task.detached(priority: .userInitiated) { SREntranceSurvivalKit.shared.flatMap { SREntranceSurvivalPictures(kit: $0, page: page, cover: cover) } }.value
+            pictures = await share.get { SREntranceSurvivalKit.shared.flatMap { SREntranceSurvivalPictures(kit: $0, page: page, cover: cover) } }
         }
     }
 }
@@ -134,10 +134,11 @@ final class SREntranceSurvivalPictures: @unchecked Sendable {
 /// 透明的一层。自己没有钟，外面给一个毫秒数就画一次。
 final class SREntranceSurvivalSurface: MTKView {
     private let pictures: SREntranceSurvivalPictures, gate = DispatchSemaphore(value: 2)
-    private var ms = -1.0, box = CGRect.zero
+    private let share: SREntranceShare
+    private var ms = -1.0, box = CGRect.zero, layers = SREntranceLayer.whole
 
-    init(_ pictures: SREntranceSurvivalPictures) {
-        self.pictures = pictures
+    init(_ pictures: SREntranceSurvivalPictures, _ share: SREntranceShare) {
+        self.pictures = pictures; self.share = share
         super.init(frame: .zero, device: pictures.kit.device)
         colorPixelFormat = SREntranceSurvivalKit.format; depthStencilPixelFormat = SREntranceSurvivalKit.depth
         clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0); clearDepth = 1
@@ -153,9 +154,9 @@ final class SREntranceSurvivalSurface: MTKView {
         setNeedsDisplay()
     }
 
-    func show(_ ms: Double, ticket: CGRect) {
-        guard ms != self.ms || ticket != box else { return }
-        self.ms = ms; box = ticket
+    func show(_ ms: Double, ticket: CGRect, layer: SREntranceLayer) {
+        guard ms != self.ms || ticket != box || layer != layers else { return }
+        self.ms = ms; box = ticket; layers = layer
         setNeedsDisplay()
     }
 
@@ -171,6 +172,7 @@ final class SREntranceSurvivalSurface: MTKView {
         let gate = gate
         buffer.addCompletedHandler { @Sendable _ in gate.signal() }
         buffer.commit()
+        if layers == .back { DispatchQueue.main.async { [share] in share.ready() } }
     }
 
     private func paint(_ encoder: MTLRenderCommandEncoder) {
@@ -184,10 +186,11 @@ final class SREntranceSurvivalSurface: MTKView {
 
         encoder.setDepthStencilState(kit.open)
         encoder.setFragmentTexture(kit.noise, index: 0)
-        if ms > 0 {   // 头一格整页盖着，不用画后面
+        if ms > 0, layers.hasBack {   // 头一格整页盖着，不用画后面
             encoder.setRenderPipelineState(kit.world)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }
+        guard layers.hasFront else { return }
         if ms >= Path.swap.from, shot.burn < 1 {
             encoder.setRenderPipelineState(kit.road)
             for (i, one) in [kit.fold, pictures.cover, kit.wet].enumerated() { encoder.setFragmentTexture(one, index: i + 1) }
@@ -223,9 +226,9 @@ final class SREntranceSurvivalSurface: MTKView {
 }
 
 private struct SREntranceSurvivalMetal: UIViewRepresentable {
-    let pictures: SREntranceSurvivalPictures, input: SREntranceInput, ms: Double
-    func makeUIView(context: Context) -> SREntranceSurvivalSurface { SREntranceSurvivalSurface(pictures) }
-    func updateUIView(_ view: SREntranceSurvivalSurface, context: Context) { view.show(ms, ticket: input.ticket) }
+    let pictures: SREntranceSurvivalPictures, input: SREntranceInput, ms: Double, layer: SREntranceLayer, share: SREntranceShare
+    func makeUIView(context: Context) -> SREntranceSurvivalSurface { SREntranceSurvivalSurface(pictures, share) }
+    func updateUIView(_ view: SREntranceSurvivalSurface, context: Context) { view.show(ms, ticket: input.ticket, layer: layer) }
     static func dismantleUIView(_ view: SREntranceSurvivalSurface, coordinator: ()) { view.releaseDrawables() }
 }
 #endif

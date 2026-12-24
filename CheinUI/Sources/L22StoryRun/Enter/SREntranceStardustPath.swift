@@ -124,7 +124,9 @@ enum SREntranceStardustPath {
                                       horizon: y - camera.focal * eye / (home.distance + ahead), eye: eye)
     }
 
-    /// 露出真的掷骰屏的那一圈有多大：远的时候只圈住阿蓬，快到了才一倍一倍张开，屏幕最后都在圈里。早张开会看见缩小的那一屏的方框。
+    /// 真的地和真的天各显出来几成：先看见脚下的地，快到了天才亮。
+    static func bare(_ drop: SREntranceStardustDrop) -> (ground: Double, sky: Double) { (smooth(4100, 4700, drop.tempo), smooth(4800, 5400, drop.tempo)) }
+    /// 没有显卡时才用：露出真的掷骰屏的那一圈有多大：远的时候只圈住阿蓬，快到了才一倍一倍张开，屏幕最后都在圈里。早张开会看见缩小的那一屏的方框。
     static func window(_ drop: SREntranceStardustDrop, in size: CGSize) -> Double {
         let near = drop.tall * 0.9, all = hypot(Double(size.width), Double(size.height)) * 2.2 * drop.scale
         return near * pow(all / near, smooth(4800, 5400, drop.tempo))
@@ -133,8 +135,8 @@ enum SREntranceStardustPath {
     /// 真的掷骰屏从屏幕正中缩放，再挪 x、y 点，脚正好落在 drop 的脚上。还在洞里时它是黑的。
     static func pose(at ms: Double, in size: CGSize) -> SREntrancePose {
         guard ms < touch else { return SREntrancePose() }
-        let now = drop(at: ms, in: size), end = drop(at: touch, in: size).foot, middle = CGPoint(x: size.width / 2, y: size.height / 2)
+        let now = drop(at: ms, in: size), bare = ms < hand ? (ground: 0, sky: 0) : bare(now), end = drop(at: touch, in: size).foot, middle = CGPoint(x: size.width / 2, y: size.height / 2)
         return SREntrancePose(scale: now.scale, x: Double(now.foot.x - middle.x) - Double(end.x - middle.x) * now.scale,
-                              y: Double(now.foot.y - middle.y) - Double(end.y - middle.y) * now.scale, light: ms < hand ? 0 : now.known, eye: ms < hand ? nil : now.eye)
+                              y: Double(now.foot.y - middle.y) - Double(end.y - middle.y) * now.scale, seen: ms < hand ? 0 : now.known, soil: bare.ground, sky: bare.sky, eye: ms < hand ? nil : now.eye)
     }
 }

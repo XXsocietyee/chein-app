@@ -2,12 +2,12 @@
 import Foundation
 
 /// 星尘进场的着色器，照 hole-a.js 的 hole、dash、dot 逐个翻过来。写成字符串，运行时编译。
-/// 光只加颜色、不加不透明度；混合用「自己 + 底 ×(1 − 透明度)」。
+/// 光自己有多亮就有多不透明；混合用「自己 + 底 ×(1 − 透明度)」。
 /// 常量一律四个一组，屏幕单位是点：
 ///  0 屏宽 屏高、洞的正中 x y ｜ 1 离洞多远 洞边的角 天的角 焦距 ｜ 2 盘躺角的 sin cos、光带断到哪儿 拧多少
 ///  3 盘转过多少 盘几成 绕了多少、一个洞半径在屏幕上几点 ｜ 4 整页抽走几成、一点几个像素、散开几成、还在不在
 ///  5 封面平均色、洞边那圈多亮 ｜ 6 7 8 看出去的右、上、后；6 的第四个是星云多亮
-///  9 真的掷骰屏此刻的正中 x y、半宽 半高 ｜ 10 露出它的那一圈 x y 半径（0 是不露）、四边收多软
+///  9 空着 ｜ 10 第三个是天亮了几成，星跟着淡
 /// 11 灯 x y 半径 亮度 ｜ 12 灯的颜色
 /// 贴图：0 光线表 ｜ 1 丝 ｜ 2 封面绕成的圈 ｜ 3 整页。
 enum SREntranceStardustShader {
@@ -122,14 +122,6 @@ enum SREntranceStardustShader {
         return soft.sample(edges, in.position.xy / v[4].y / v[0].xy, level(0.0));
     }
 
-    // 真的掷骰屏缩小时四边会露，用黑盖住；只露阿蓬那一圈，越近圈越大，到位时正好退出屏幕
-    static float cover(float2 at, constant float4 *v) {
-        if (v[10].z <= 0.0) return 1.0;
-        float2 q = abs(at - v[9].xy) / v[9].zw;
-        return 1.0 - (1.0 - S(v[10].z * 0.6, v[10].z, distance(at, v[10].xy))) * (1.0 - S(1.0 - v[10].w, 1.0, max(q.x, q.y)));
-    }
-    fragment float4 srStardustCover(Out in [[stage_in]], constant float4 *v [[buffer(0)]]) { return float4(0.0, 0.0, 0.0, cover(in.position.xy / v[4].y, v)); }
-
     struct Dash { float4 ends, color, half_; };
     struct Spot { float4 position [[position]]; float2 uv; float4 color; };
     static float4 placed(float2 at, constant float4 *v) { return float4(at.x / v[0].x * 2.0 - 1.0, 1.0 - at.y / v[0].y * 2.0, 0.0, 1.0); }
@@ -140,14 +132,16 @@ enum SREntranceStardustShader {
     }
     fragment float4 srStardustDashInk(Spot in [[stage_in]], constant float4 *v [[buffer(0)]]) {
         float a = abs(in.uv.y), e = exp(-a * a * 5.0) * S(1.0, 0.6, a) * S(1.0, 0.2, abs(in.uv.x));
-        return float4(in.color.rgb * e * in.color.a * cover(in.position.xy / v[4].y, v), 0.0);
+        float3 c = in.color.rgb * e * in.color.a * (1.0 - v[10].z);
+        return float4(c, max(c.r, max(c.g, c.b)));
     }
     vertex Spot srStardustLamp(uint id [[vertex_id]], constant float4 *v [[buffer(0)]]) {
         Spot o; o.uv = float2(id & 1 ? 1.0 : -1.0, id & 2 ? 1.0 : -1.0); o.color = float4(v[12].rgb, v[11].w); o.position = placed(v[11].xy + o.uv * v[11].z, v); return o;
     }
     fragment float4 srStardustLampInk(Spot in [[stage_in]]) {
         float r = length(in.uv), e = S(1.0, 0.5, r); float3 m = in.color.rgb;
-        return float4((mix(m, float3(1.0, 0.86, 0.66), 0.55) * S(0.16, 0.07, r) + m * (exp(-r * r * 40.0) * 0.6 + exp(-r * r * 7.0) * 0.16 * e)) * in.color.a, 0.0);
+        float3 c = (mix(m, float3(1.0, 0.86, 0.66), 0.55) * S(0.16, 0.07, r) + m * (exp(-r * r * 40.0) * 0.6 + exp(-r * r * 7.0) * 0.16 * e)) * in.color.a;
+        return float4(c, max(c.r, max(c.g, c.b)));
     }
     """
 }

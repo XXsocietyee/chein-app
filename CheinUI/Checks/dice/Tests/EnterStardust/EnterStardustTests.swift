@@ -9,12 +9,12 @@ final class EnterStardustTests: XCTestCase {
 
     func testBothEnds() {
         for size in sizes {
-            XCTAssertEqual(path.pose(at: 0, in: size).light, 0, "还在票夹那一页，底下是黑的")
+            XCTAssertEqual(path.pose(at: 0, in: size).seen, 0, "还在票夹那一页，底下是黑的")
             XCTAssertEqual(path.pose(at: length, in: size), SREntrancePose())
             let last = path.pose(at: length - 1, in: size)
             XCTAssertEqual(last.scale, 1, accuracy: 0.001)
             XCTAssertEqual(last.y, 0, accuracy: 0.1)
-            XCTAssertEqual(last.light, 1, "到位以前就已经全亮，不是最后才淡上来")
+            XCTAssertEqual(last.seen, 1, "到位以前就已经全亮，不是最后才淡上来")
         }
     }
 

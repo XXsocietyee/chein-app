@@ -69,21 +69,22 @@ struct SRRunScene: View {
 
     private func stage(_ kit: SRRunKit) -> some View {
         SRDuelStage(director: kit.director, isHolding: $isHolding, shake: shake, picture: picture) { scene in
-            SRWinGround(stage: kit.win, look: look, palette: palette, scene: scene)
+            let ground = { (camera: DGCamera) in var seen = scene; seen.camera = camera; return SRWinGround(stage: kit.win, look: look, palette: palette, scene: seen) }
+            if let entrance { StoryEntranceGround(lens: entrance, camera: scene.camera, ground: ground) } else { ground(scene.camera) }
         } win: { scene in
             SRWinLayer(stage: kit.win).id(scene.camera.height).winLens(kit.win)   // 它自己不看镜头变没变，转屏时重铺
-        } pet: { _ in
+        } pet: { scene in
             ZStack(alignment: .topLeading) {
                 SRPetView(controller: kit.pet, top: 112).modifier(SRRunPetTurn(win: kit.win, pet: kit.pet)).winPetLight(kit.win)
                 SRPetDyeLayer(dice: kit.dice, pet: kit.pet, win: kit.win, tone: kit.win.tone)
             }
-            .winLens(kit.win)
+            .winLens(kit.win).enters(entrance, scene.camera)
         } die: { scene in
             ZStack {
                 SRDieLayer(stage: kit.dice, enabled: kit.director.canTouchDie, onHold: { kit.director.held($0) }, onToss: { kit.director.tossed() }, onMiss: { kit.director.tap() })
                 SRWinFront(stage: kit.win).id(scene.camera.height)
             }
-            .winLens(kit.win)
+            .winLens(kit.win).enters(entrance, scene.camera)
         }
     }
 
@@ -105,6 +106,11 @@ struct SRRunScene: View {
         dice.entrance = entrance.pose
         entrance.onMove = { [weak dice] in dice?.entrance = $0 }
     }
+}
+
+private extension View {
+    /// 从票夹进来的才有。这一场里有没有不会变。
+    @ViewBuilder func enters(_ lens: StoryEntranceLens?, _ camera: DGCamera) -> some View { if let lens { modifier(StoryEntrancePose(lens: lens, camera: camera)) } else { self } }
 }
 
 /// 比出高下以后，宠物闻自己那颗、戳自己那颗，要朝着它。图只画了一个朝向，整层照着它站的地方翻过来；说着话时不翻，字会反。

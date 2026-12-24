@@ -6,7 +6,7 @@ import UIKit
 /// 编译好的着色器、丝和星，整个 App 只做一次。编不出来就是 nil，退到二维画法。
 final class SREntranceStardustKit: @unchecked Sendable {
     let device: MTLDevice, queue: MTLCommandQueue
-    let hole: MTLRenderPipelineState, copy: MTLRenderPipelineState, cover: MTLRenderPipelineState, dash: MTLRenderPipelineState, lamp: MTLRenderPipelineState
+    let hole: MTLRenderPipelineState, copy: MTLRenderPipelineState, dash: MTLRenderPipelineState, lamp: MTLRenderPipelineState
     let silk: MTLTexture, sky = SREntranceStardustSky()
     static let format = MTLPixelFormat.bgra8Unorm
     static let shared: SREntranceStardustKit? = SREntranceStardustKit()
@@ -25,10 +25,10 @@ final class SREntranceStardustKit: @unchecked Sendable {
             color.destinationRGBBlendFactor = .oneMinusSourceAlpha; color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             return try? device.makeRenderPipelineState(descriptor: d)
         }
-        guard let hole = pipeline("srStardustFull", "srStardustHole"), let copy = pipeline("srStardustFull", "srStardustCopy"), let cover = pipeline("srStardustFull", "srStardustCover"),
+        guard let hole = pipeline("srStardustFull", "srStardustHole"), let copy = pipeline("srStardustFull", "srStardustCopy"),
               let dash = pipeline("srStardustDash", "srStardustDashInk"), let lamp = pipeline("srStardustLamp", "srStardustLampInk"),
               let silk = Self.texture(device, queue, .rg8Unorm, SREntranceStardustInk.threadWidth, SREntranceStardustInk.threadHeight, SREntranceStardustInk.threads()) else { return nil }
-        self.device = device; self.queue = queue; self.hole = hole; self.copy = copy; self.cover = cover; self.dash = dash; self.lamp = lamp; self.silk = silk
+        self.device = device; self.queue = queue; self.hole = hole; self.copy = copy; self.dash = dash; self.lamp = lamp; self.silk = silk
     }
 
     /// 一张带缩小版的贴图。bytes 左上角在先，一行挨一行。
@@ -58,14 +58,15 @@ final class SREntranceStardustKit: @unchecked Sendable {
 
 /// 透明的一层。自己没有钟，外面给一个毫秒数就画一次；到头就藏起来，露出底下真的掷骰屏。
 final class SREntranceStardustSurface: MTKView {
-    private let kit: SREntranceStardustKit, input: SREntranceInput, gate = DispatchSemaphore(value: 2)
+    private let kit: SREntranceStardustKit, input: SREntranceInput, share: SREntranceShare, gate = DispatchSemaphore(value: 2)
     private let page: MTLTexture?, ring: MTLTexture?, tone: SIMD3<Double>, rays: [MTLTexture], dashes: [MTLBuffer]
-    private var soft: MTLTexture?, turn = 0, ms = 0.0, slots = [SIMD4<Float>](repeating: .zero, count: SREntranceStardustShader.slots)
+    private var layers: SREntranceLayer, soft: MTLTexture?, turn = 0, ms = 0.0, slots = [SIMD4<Float>](repeating: .zero, count: SREntranceStardustShader.slots)
 
-    init(kit: SREntranceStardustKit, input: SREntranceInput) {
-        self.kit = kit; self.input = input
+    init(kit: SREntranceStardustKit, input: SREntranceInput, layer layers: SREntranceLayer, share: SREntranceShare) {
+        self.kit = kit; self.input = input; self.layers = layers; self.share = share
         let w = input.page.width, h = input.page.height, side = SREntranceStardustInk.coverSide, cover = input.cover
-        page = SREntranceStardustKit.texture(kit.device, kit.queue, .rgba8Unorm, w, h, SREntranceStardustKit.pixels(input.page, w, h, in: CGRect(x: 0, y: 0, width: w, height: h)))
+        // 后面那层只有星，用不着票夹那张图
+        page = !layers.hasFront ? nil : SREntranceStardustKit.texture(kit.device, kit.queue, .rgba8Unorm, w, h, SREntranceStardustKit.pixels(input.page, w, h, in: CGRect(x: 0, y: 0, width: w, height: h)))
         let zoom = max(Double(side) / Double(cover.width), Double(side) / Double(cover.height) * 0.67), wide = Double(cover.width) * zoom, tall = Double(cover.height) * zoom
         let made = SREntranceStardustInk.ring(cover: SREntranceStardustKit.pixels(cover, side, side, in: CGRect(x: (Double(side) - wide) / 2, y: (Double(side) - tall) / 2, width: wide, height: tall)))
         ring = SREntranceStardustKit.texture(kit.device, kit.queue, .rgba8Unorm, SREntranceStardustInk.ringWidth, SREntranceStardustInk.ringHeight, made.pixels)
@@ -87,13 +88,15 @@ final class SREntranceStardustSurface: MTKView {
         super.didMoveToWindow()
         guard let window else { return }
         contentScaleFactor = min(2, window.screen.scale)   // 和网页一样最多两倍，三倍时头一秒多太重
-        show(ms)
+        show(ms, layers)
     }
-    override func layoutSubviews() { super.layoutSubviews(); show(ms) }
+    override func layoutSubviews() { super.layoutSubviews(); show(ms, layers) }
 
-    func show(_ ms: Double) {
-        self.ms = ms
-        isHidden = ms >= SREntranceStardustPath.touch
+    func show(_ ms: Double, _ layer: SREntranceLayer) {
+        self.ms = ms; layers = layer
+        // 掉进洞里那一段全在前面那层，星迎面过来那一段在后面那层
+        isHidden = ms >= SREntranceStardustPath.touch || layers == (ms < SREntranceStardustPath.hand ? .back : .front)
+        if layers == .back { DispatchQueue.main.async { [share] in share.ready() } }
         if !isHidden, window != nil { draw() }
     }
 
@@ -104,7 +107,7 @@ final class SREntranceStardustSurface: MTKView {
         clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: isFalling ? 1 : 0)
         guard let pass = currentRenderPassDescriptor, let drawable = currentDrawable, let buffer = kit.queue.makeCommandBuffer() else { gate.signal(); return }
         turn = 1 - turn
-        let scale = Double(drawableSize.width) / Double(input.size.width), stars = isFalling ? fall() : land()
+        let scale = Double(drawableSize.width) / Double(input.size.width), rush = isFalling ? fall() : land(), stars = isFalling || layers.hasBack ? rush : []
         // 页还看得清字的时候画满；散开以后洞画一半大再放大，星和灯照样画满。
         let half = isFalling && ms >= 1300 ? softTexture() : nil
         if let half {
@@ -123,10 +126,6 @@ final class SREntranceStardustSurface: MTKView {
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { gate.signal(); return }
         slots[4].y = Float(scale)
         load(encoder)
-        if !isFalling {
-            encoder.setRenderPipelineState(kit.cover)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        }
         if !stars.isEmpty {
             stars.withUnsafeBytes { bytes in if let base = bytes.baseAddress { dashes[turn].contents().copyMemory(from: base, byteCount: bytes.count) } }
             encoder.setRenderPipelineState(kit.dash)
@@ -139,7 +138,7 @@ final class SREntranceStardustSurface: MTKView {
             encoder.setFragmentTexture(still, index: 0)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         } else if isFalling { paintHole(encoder) }
-        if slots[11].w > 0 {
+        if slots[11].w > 0, isFalling || layers.hasBack {
             encoder.setRenderPipelineState(kit.lamp)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
@@ -196,11 +195,9 @@ final class SREntranceStardustSurface: MTKView {
 
     /// 迎着阿蓬掉那一段的数，给出星。
     private func land() -> [SREntranceStardustDash] {
-        let path = SREntranceStardustPath.self, size = input.size, drop = path.drop(at: ms, in: size), pose = path.pose(at: ms, in: size)
-        let w = Double(size.width), h = Double(size.height)
-        slots[0] = f(w, h, 0, 0)
-        slots[9] = f(w / 2 + pose.x, h / 2 + pose.y, w / 2 * pose.scale, h / 2 * pose.scale)
-        slots[10] = f(drop.lamp.x, drop.lamp.y, path.window(drop, in: size), min(0.5, 4 * (1 - pose.scale)) + 1e-4)
+        let path = SREntranceStardustPath.self, size = input.size, drop = path.drop(at: ms, in: size), bare = path.bare(drop)
+        slots[0] = f(size.width, size.height, 0, 0)
+        slots[10] = f(0, 0, bare.sky, 0)
         light(drop, at: drop.lamp, zoom: 1, alpha: 1 - drop.known)
         return kit.sky.rush(ms, in: size)
     }
@@ -213,9 +210,9 @@ final class SREntranceStardustSurface: MTKView {
 }
 
 struct SREntranceStardustMetal: UIViewRepresentable {
-    let kit: SREntranceStardustKit, input: SREntranceInput, ms: Double
-    func makeUIView(context: Context) -> SREntranceStardustSurface { SREntranceStardustSurface(kit: kit, input: input) }
-    func updateUIView(_ view: SREntranceStardustSurface, context: Context) { view.show(ms) }
+    let kit: SREntranceStardustKit, input: SREntranceInput, ms: Double, layer: SREntranceLayer, share: SREntranceShare
+    func makeUIView(context: Context) -> SREntranceStardustSurface { SREntranceStardustSurface(kit: kit, input: input, layer: layer, share: share) }
+    func updateUIView(_ view: SREntranceStardustSurface, context: Context) { view.show(ms, layer) }
     static func dismantleUIView(_ view: SREntranceStardustSurface, coordinator: ()) { view.releaseDrawables() }
 }
 #endif

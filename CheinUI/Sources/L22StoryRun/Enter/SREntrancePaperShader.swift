@@ -130,16 +130,8 @@ enum SREntrancePaperShader {
         float on = step(0.74, H(i + id * 3.1)) * step(w.x, 0.24) * step(w.y, 0.30) * step(1.6, top) * step(1.5, q.y) * step(0.62, H(i + id * 7.7));
         return float4(float3(0.50, 0.29, 0.11) * on * (1.0 - e[0].x), 0.0);
     }
-    // 把这一层擦薄，露出底下真的阿蓬和骰子；最后整层让开
-    fragment float4 srPaperHole(GroundOut in [[stage_in]], constant float4 *v [[buffer(0)]], constant float4 *e [[buffer(1)]], texture2d<float> pet [[texture(0)]]) {
-        constexpr sampler soft(address::clamp_to_zero, filter::linear, mip_filter::linear);
-        float2 mid = float2(v[6].w, v[7].w) * 0.5, q = (in.position.xy / v[14].y - mid - e[1].yz) / e[1].x + mid, rim = min(q, float2(v[6].w, v[7].w) - q), b = (q - e[2].xy) / e[2].zw;
-        // 照阿蓬的轮廓擦，糊开一点，它喘气时耳朵才不会被切掉
-        float body = e[3].w > 0.5 ? smoothstep(0.06, 0.5, pet.sample(soft, b * 0.5 + 0.5, level(3.5)).a) : 1.0 - smoothstep(0.62, 0.95, length(b));
-        float dice = max(1.0 - smoothstep(0.90, 1.02, distance(q, e[3].xy) / e[3].z), 1.0 - smoothstep(0.90, 1.02, distance(q, e[4].xy) / e[4].z));
-        float inside = e[1].w < 0.01 ? 1.0 : smoothstep(0.0, min(24.0, e[1].w * 2.0) + 0.01, min(rim.x, rim.y));
-        return float4(0.0, 0.0, 0.0, max(max(body, dice), e[4].w) * inside);
-    }
+    // 最后整层让开，露出底下真的那片地
+    fragment float4 srPaperHole(GroundOut in [[stage_in]], constant float4 *e [[buffer(1)]]) { return float4(0.0, 0.0, 0.0, e[1].x); }
     """
 }
 #endif
