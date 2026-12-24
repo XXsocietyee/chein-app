@@ -12,9 +12,8 @@ enum L17ProjectsLiveSample {
     /// The live route project-detail opens (`live-topic-<id>`).
     static let detailID = "live-topic-301"
 
-    /// `project-detail@live-no-cover`: the same route; a live project row carries no picture (`L17LiveProject` has no
-    /// cover), so the stamp shows its dark tile, as it does in `@live`.
-    static let noCoverID = detailID
+    /// `project-detail@live-no-cover`: a route on sale whose row has no cover (the stamp's dark tile).
+    static let noCoverID = "live-topic-304"
 
     /// Registers the scripted provider and turns `live` into the page's own live state. Nil when `state` is not live.
     @MainActor
@@ -39,21 +38,30 @@ private final class L17ProjectsLiveSampleData: L17TopicsData {
     private var projects: [String: [L17LiveProject]] = [
         "topic": [
             L17LiveProject(id: 301, kind: "topic", title: "老城厢年份线索", state: "running", stateText: "进行中",
-                           when: "12月13日 – 1月31日", address: "上海市黄浦区", signups: 46, views: 1288, invite: false),
+                           when: "12月13日 – 1月31日", address: "上海市黄浦区", signups: 46, views: 1288, invite: false,
+                           cover: "topic-template/covers/topic-old-movie.jpg"),
             L17LiveProject(id: 302, kind: "topic", title: "苏州河夜行", state: "pending", stateText: "审核中",
-                           when: "12月27日 – 2月28日", address: "上海市普陀区", signups: 0, views: 37, invite: false),
+                           when: "12月27日 – 2月28日", address: "上海市普陀区", signups: 0, views: 37, invite: false,
+                           cover: "topic-template/covers/topic-fe-night.jpg"),
             L17LiveProject(id: 303, kind: "topic", title: "武康路建筑寻踪", state: "offline", stateText: "已下架",
-                           when: "", address: "上海市徐汇区", signups: 112, views: 3402, invite: false)
+                           when: "", address: "上海市徐汇区", signups: 112, views: 3402, invite: false,
+                           cover: "topic-template/covers/topic-shanghai-slice.jpg"),
+            // No cover: `project-detail@live-no-cover`.
+            L17LiveProject(id: 304, kind: "topic", title: "愚园路弄堂寻宝", state: "running", stateText: "进行中",
+                           when: "1月3日 – 2月28日", address: "上海市长宁区", signups: 12, views: 214, invite: false)
         ],
         "activity": [
             L17LiveProject(id: 411, kind: "activity", title: "外滩夜行 · 周五场", state: "notStarted", stateText: "报名中",
-                           when: "12月27日 19:30", address: "外滩源 · 圆明园路", signups: 18, views: 260, invite: false),
+                           when: "12月27日 19:30", address: "外滩源 · 圆明园路", signups: 18, views: 260, invite: false,
+                           cover: "topic-template/covers/topic-fe-friends.jpg"),
             L17LiveProject(id: 412, kind: "activity", title: "愚园路咖啡漫步", state: "completed", stateText: "已结束",
-                           when: "12月14日 14:00", address: "愚园路 1107 弄", signups: 24, views: 410, invite: false)
+                           when: "12月14日 14:00", address: "愚园路 1107 弄", signups: 24, views: 410, invite: false,
+                           cover: "topic-template/covers/topic-fe-coffee.jpg")
         ],
         "template": [
             L17LiveProject(id: 521, kind: "template", title: "钟楼密码锁", state: "running", stateText: "已上架",
-                           when: "", address: nil, signups: 9, views: 0, invite: false)
+                           when: "", address: nil, signups: 9, views: 0, invite: false,
+                           cover: "topic-template/covers/game-secret-code.jpg")
         ]
     ]
 
@@ -101,7 +109,7 @@ private final class L17ProjectsLiveSampleData: L17TopicsData {
             let row: L17LiveProject = rows[index]
             rows[index] = L17LiveProject(id: row.id, kind: row.kind, title: row.title, state: online ? "running" : "offline",
                                          stateText: online ? "进行中" : "已下架", when: row.when, address: row.address,
-                                         signups: row.signups, views: row.views, invite: row.invite)
+                                         signups: row.signups, views: row.views, invite: row.invite, cover: row.cover)
             projects[kind] = rows
             return .done
         case .delete(let kind, let id):

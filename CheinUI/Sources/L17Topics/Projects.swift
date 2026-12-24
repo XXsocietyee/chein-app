@@ -1348,7 +1348,12 @@ struct L17ProjectDetail: View {
                 Color.clear
                     .aspectRatio(5 / 4, contentMode: .fit)
                     .overlay {
-                        if let path = L17Pic.usable(project.cover) {
+                        if let picture = project.cover, picture.hasPrefix("https://"), let url = URL(string: picture) {
+                            // A live row's server cover; the dark tile while it loads or when it fails.
+                            CheinRemotePicture(url: url) { (_: CheinPictureState) in
+                                coverTile
+                            }
+                        } else if let path = L17Pic.usable(project.cover) {
                             CheinPicture(path)
                         } else {
                             coverTile
@@ -1972,7 +1977,8 @@ struct L17ProjectDetail: View {
     /// page. A draft, a theme under review and an unlisted one have no 分享.
     private var liveShare: CheinSendToChatRequest? {
         guard liveMode, showsContent, ["进行中", "报名中", "已上架"].contains(status), let ref = liveRef, ref.kind == "topic" else { return nil }
-        return L17SendToChat.request(serverID: ref.id, title: project.title.text(lang), line: project.when.text(lang), picture: nil)
+        // The theme's own cover goes with the card, as topic-detail sends its cover (an https address live).
+        return L17SendToChat.request(serverID: ref.id, title: project.title.text(lang), line: project.when.text(lang), picture: project.liveCover)
     }
 
     private var canShare: Bool { !L17Live.isLive || liveShare != nil }

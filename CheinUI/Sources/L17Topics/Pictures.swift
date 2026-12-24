@@ -134,7 +134,7 @@ enum L17Pic {
 }
 
 extension L17Project {
-    var cover: String? { L17Pic.project(id) }
+    var cover: String? { liveCover ?? L17Pic.project(id) }
 }
 
 extension L17Topic {
