@@ -104,7 +104,7 @@ struct G1CMerchantIntro: View {
                 session.say(CheinCopy(zh: "已发出移交请求", en: "Handover request sent"), lang)
             }
         } message: {
-            Text(CheinCopy(zh: "选一位成员接任主理人。", en: "Pick a member to take over as organizer.").text(lang))
+            Text(CheinCopy(zh: "选一位成员接任主理人。", en: "Pick a member to take over as host.").text(lang))
         }
     }
 
@@ -132,7 +132,7 @@ struct G1CMerchantIntro: View {
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(m.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                Text(CheinCopy(zh: "让你的店成为城市据点", en: "Make your shop a city stop").text(lang))
+                Text(CheinCopy(zh: "让你的店成为城市据点", en: "Make your shop a city spot").text(lang))
                     .font(.chein(.body))
                     .foregroundStyle(m.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -204,7 +204,7 @@ struct G1CMerchantIntro: View {
             if !release && L02Live.data == nil {
                 group {
                     G1CMIList([
-                        G1CMIRow(id: "poi", lead: .icon("mappin.and.ellipse", m.success), title: CheinCopy(zh: "我的据点页", en: "My stop page").text(lang), dense: true) {
+                        G1CMIRow(id: "poi", lead: .icon("mappin.and.ellipse", m.success), title: CheinCopy(zh: "我的据点页", en: "My spot page").text(lang), dense: true) {
                             session.open(CheinLink.to("poi-detail"), item: "m1")
                         }
                     ])
@@ -337,7 +337,7 @@ struct G1CMerchantIntro: View {
             VStack(spacing: 10) {
                 switch current {
                 case "signed-out":
-                    G1CMIPrimary(title: CheinCopy(zh: "登录后申请", en: "Log in to apply").text(lang)) { session.open(CheinLink.to("login")) }
+                    G1CMIPrimary(title: CheinCopy(zh: "登录后申请", en: "Sign in to apply").text(lang)) { session.open(CheinLink.to("login")) }
                 case "rejected":
                     G1CMIPrimary(title: CheinCopy(zh: "在小程序中修改", en: "Edit in the mini-program").text(lang)) { mpSheet = true }
                 case "approved":
@@ -511,7 +511,7 @@ private enum G1CMICopy {
     static let inReview = CheinCopy(zh: "审核中", en: "In review")
     static let benefits: [G1CMIBenefit] = [
         .init(symbol: "map.fill", tint: CheinSealTone.tileJade, title: CheinCopy(zh: "出现在玩家地图上", en: "Show up on players' maps"),
-              detail: CheinCopy(zh: "入驻后，你的店会作为据点出现在附近玩家的地图和主题里。", en: "Once you join, your shop appears as a stop on nearby players' maps and in themes.")),
+              detail: CheinCopy(zh: "入驻后，你的店会作为据点出现在附近玩家的地图和主题里。", en: "Once you join, your shop appears as a spot on nearby players' maps and in themes.")),
         .init(symbol: "point.topleft.down.curvedto.point.bottomright.up", tint: m.accent, title: CheinCopy(zh: "成为主题的一站", en: "Become a stop on a theme"),
               detail: CheinCopy(zh: "主题作者可以把你的店编进路线，玩家沿着路线走到你店门口。", en: "Theme authors can put your shop on a route, and players walk it to your door.")),
         .init(symbol: "ticket.fill", tint: CheinSealTone.tileGold, title: CheinCopy(zh: "到店核销", en: "Redeem in store"),
@@ -520,14 +520,14 @@ private enum G1CMICopy {
               detail: CheinCopy(zh: "到访、核销、评价都在商家端。", en: "Visits, redemptions and reviews are all in the merchant app."))
     ]
     static let flow: [(CheinCopy, CheinCopy)] = [
-        (CheinCopy(zh: "在小程序中提交", en: "Submit in the mini-program"), CheinCopy(zh: "店铺、营业执照", en: "Shop, business licence")),
+        (CheinCopy(zh: "在小程序中提交", en: "Submit in the mini-program"), CheinCopy(zh: "店铺、营业执照", en: "Shop, business license")),
         (CheinCopy(zh: "资料初审", en: "Initial review"), CheinCopy(zh: "1–3 个工作日", en: "1–3 business days")),
         (CheinCopy(zh: "入驻", en: "Go live"), CheinCopy(zh: "出现在玩家地图上", en: "Show up on players' maps"))
     ]
     static let faq: [(CheinCopy, CheinCopy)] = [
         (CheinCopy(zh: "入驻要收费吗？", en: "Does joining cost anything?"),
          CheinCopy(zh: "入驻免费。玩家在你店里核销的权益，按与主题作者约定的方式结算。", en: "Joining is free. Perks players redeem at your shop are settled as agreed with the theme author.")),
-        (CheinCopy(zh: "主理人可以申请吗？", en: "Can organizers apply?"),
+        (CheinCopy(zh: "主理人可以申请吗？", en: "Can hosts apply?"),
          CheinCopy(zh: "可以，但商家账号生效前须完成俱乐部移交。", en: "Yes, but hand over your clubs before the merchant account goes live.")),
         (CheinCopy(zh: "审核要多久？", en: "How long is the review?"),
          CheinCopy(zh: "资料初审一般 1–3 个工作日，结果会出现在通知里。", en: "The initial review usually takes 1–3 business days; the result appears in Notifications.")),
@@ -541,7 +541,7 @@ private enum G1CMICopy {
 private enum G1CMISample {
     static let shop = CheinCopy(zh: "河畔咖啡", en: "Riverside Coffee")
     static let address = CheinCopy(zh: "静安区南苏州路 1247 号", en: "1247 South Suzhou Road, Jing'an")
-    static let reason = CheinCopy(zh: "营业执照照片不清晰", en: "The business licence photo is unclear")
+    static let reason = CheinCopy(zh: "营业执照照片不清晰", en: "The business license photo is unclear")
     struct Club {
         let name: CheinCopy
         let status: CheinCopy

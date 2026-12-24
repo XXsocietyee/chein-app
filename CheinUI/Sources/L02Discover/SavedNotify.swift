@@ -45,7 +45,7 @@ struct L02MyLikes: View {
     private var tabs: [String] {
         // Live: saved strongholds have no read in the app, so the 据点 segment is not offered (it could only be empty).
         if isLive { return [L02Copy.posts.text(lang), L02Copy.themes.text(lang)] }
-        return [L02Copy.posts.text(lang), L02Copy.themes.text(lang), CheinCopy(zh: "据点", en: "Stronghold").text(lang)]
+        return [L02Copy.posts.text(lang), L02Copy.themes.text(lang), CheinCopy(zh: "据点", en: "Spots").text(lang)]
     }
 
     var body: some View {
@@ -158,7 +158,7 @@ struct L02MyLikes: View {
         if live == "signed-out" {
             L02SNStateBox(
                 symbol: "lock",
-                title: CheinCopy(zh: "登录后查看收藏", en: "Log in to view saved items").text(lang),
+                title: CheinCopy(zh: "登录后查看收藏", en: "Sign in to view saved items").text(lang),
                 actionTitle: L02SNCopy.login.text(lang),
                 action: { session.open(CheinLink.to("login")) }
             )
@@ -436,7 +436,7 @@ struct L02MyLikes: View {
     }
 
     private func favCard(_ item: L02Fav) -> some View {
-        let noun = item.kind == "node" ? CheinCopy(zh: "据点", en: "stronghold") : CheinCopy(zh: "主题", en: "theme")
+        let noun = item.kind == "node" ? CheinCopy(zh: "据点", en: "spot") : CheinCopy(zh: "主题", en: "theme")
         let shared = shareItem(item)
         return ZStack(alignment: .bottomLeading) {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -581,7 +581,7 @@ struct L02MyLikes: View {
     private var emptyTitle: CheinCopy {
         switch tab {
         case 1: return CheinCopy(zh: "暂无收藏的主题", en: "No saved themes")
-        case 2: return CheinCopy(zh: "暂无收藏的据点", en: "No saved strongholds")
+        case 2: return CheinCopy(zh: "暂无收藏的据点", en: "No saved spots")
         default: return CheinCopy(zh: "暂无收藏的帖文", en: "No saved posts")
         }
     }
@@ -589,7 +589,7 @@ struct L02MyLikes: View {
     private var loadedLine: CheinCopy {
         switch tab {
         case 1: return CheinCopy(zh: "已加载全部主题", en: "All themes loaded")
-        case 2: return CheinCopy(zh: "已加载全部据点", en: "All strongholds loaded")
+        case 2: return CheinCopy(zh: "已加载全部据点", en: "All spots loaded")
         default: return CheinCopy(zh: "已加载全部帖文", en: "All posts loaded")
         }
     }
@@ -946,8 +946,8 @@ struct L02Notifications: View {
                 if live == "signed-out" {
                     L02SNStateBox(
                         symbol: "person",
-                        title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
-                        detail: CheinCopy(zh: "登录后查看点赞、评论和活动提醒", en: "Log in to view likes, comments, and event reminders").text(lang),
+                        title: CheinCopy(zh: "登录后查看", en: "Sign in to view").text(lang),
+                        detail: CheinCopy(zh: "登录后查看点赞、评论和活动提醒", en: "Sign in to view likes, comments, and event reminders").text(lang),
                         actionTitle: L02SNCopy.login.text(lang),
                         action: { session.open(CheinLink.to("login")) }
                     )
@@ -1217,7 +1217,7 @@ struct L02Notifications: View {
         case .unknown:
             return CheinCopy(zh: "结果待确认，请下拉刷新", en: "Not confirmed yet. Pull down to refresh.")
         case .signInRequired:
-            return CheinCopy(zh: "请先登录", en: "Please log in first")
+            return CheinCopy(zh: "请先登录", en: "Sign in first")
         case .done, .failed:
             return CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later.")
         }
@@ -1232,7 +1232,7 @@ struct L02Notifications: View {
         Task { @MainActor in
             let result: L02LiveWrite = await data.noticeMute(param: item.param)
             if result == .done {
-                session.say(CheinCopy(zh: "已设为免打扰", en: "Conversation muted"), lang)
+                session.say(CheinCopy(zh: "已设为免打扰", en: "Muted"), lang)
             } else {
                 session.say(writeFailure(result), lang)
             }
@@ -1578,8 +1578,8 @@ struct L02NotifySettings: View {
         if live == "signed-out" {
             L02SNStateBox(
                 symbol: "person",
-                title: CheinCopy(zh: "登录后查看", en: "Log in to view").text(lang),
-                detail: CheinCopy(zh: "登录后设置要接收哪些提醒", en: "Log in to choose which reminders you get").text(lang),
+                title: CheinCopy(zh: "登录后查看", en: "Sign in to view").text(lang),
+                detail: CheinCopy(zh: "登录后设置要接收哪些提醒", en: "Sign in to choose which reminders you get").text(lang),
                 actionTitle: L02SNCopy.login.text(lang),
                 action: { session.open(CheinLink.to("login")) }
             )
