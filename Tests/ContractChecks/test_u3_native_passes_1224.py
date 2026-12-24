@@ -109,5 +109,29 @@ class Row31WalletPullToRefresh(unittest.TestCase):
         self.assertIn('Self.l14ShownStates', failed)
 
 
+class Row26TitleEditKeyboard(unittest.TestCase):
+    """26: invoice-title-edit drops the keyboard on a drag; return moves 名称 › 税号; the last live field says Done."""
+
+    def setUp(self):
+        self.page = read(L14 + "L14Invoices.swift")
+
+    def test_drag_drops_the_keyboard(self):
+        page = between(read(L14 + "L14Chrome.swift"), "struct L14Page<Content: View, Footer: View>: View {", "struct L14PullToRefresh")
+        self.assertIn(".scrollDismissesKeyboard(.interactively)", page)
+
+    def test_name_return_moves_to_tax(self):
+        name = between(self.page, "session.t(company ? L14Copy.name : L14Copy.personName),", "if company {")
+        self.assertIn("submitLabel: nameIsLast ? .done : .next,", name)
+        self.assertIn("focus: $nameFocus,", name)
+        self.assertIn("taxFocus = true", name)
+        self.assertIn("private var nameIsLast: Bool { !company && session.isLive }", self.page)
+
+    def test_tax_is_done_when_email_is_hidden(self):
+        tax = between(self.page, "session.t(L14Copy.taxID),", ".transition(")
+        self.assertIn("submitLabel: session.isLive ? .done : .next,", tax)
+        self.assertIn("focus: $taxFocus,", tax)
+        self.assertIn("@FocusState private var taxFocus: Bool", self.page)
+
+
 if __name__ == "__main__":
     unittest.main()

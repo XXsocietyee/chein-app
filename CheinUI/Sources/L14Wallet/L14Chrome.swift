@@ -59,6 +59,8 @@ struct L14Page<Content: View, Footer: View>: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .modifier(L14PullToRefresh(session: session))
+        // Native rule (as `CheinFormPage`): dragging the page drops the keyboard (invoice-title-edit).
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // QA-150: a bare `EmptyView` as the inset takes the whole height, so a page without a footer scrolled one
             // blank screen past its last row. Inside a stack it takes none.
