@@ -726,7 +726,8 @@ struct FriendProfileView: View {
 
         // Only one action from this menu may run, while its profile is still on top.
         func afterMenu(_ work: @escaping @MainActor () -> Void) {
-            l06PeopleAfter(320) {
+            Task { @MainActor in
+                await CheinSystemPopupGate.closed()
                 guard menuToken == token, session.stack.last?.id == routeID,
                       person == peer, blocked == isBlocked,
                       actions == nil, alert == nil, !sheetOn else { return }

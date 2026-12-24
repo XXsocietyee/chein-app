@@ -434,10 +434,14 @@ extension L06ChatView {
 
     /// The approved reasons; the chosen one is sent. `messageID` nil (from 更多): the latest message the other person sent.
     func reportLive(messageID: Int?) {
-        reportReasons { reason in
-            Task { @MainActor in
-                let outcome = await live.report(messageID: messageID, reason: reason.zh)
-                liveOutcome(outcome, done: Self.reportDone, failed: CheinCopy(zh: "举报没有提交", en: "The report wasn't submitted"))
+        Task { @MainActor in
+            // Opened from a menu row: the reasons come once that menu has left the screen, in a menu of their own (QA-386).
+            await CheinSystemPopupGate.closed()
+            reportReasons { reason in
+                Task { @MainActor in
+                    let outcome = await live.report(messageID: messageID, reason: reason.zh)
+                    liveOutcome(outcome, done: Self.reportDone, failed: CheinCopy(zh: "举报没有提交", en: "The report wasn't submitted"))
+                }
             }
         }
     }

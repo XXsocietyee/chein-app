@@ -349,7 +349,15 @@ struct L17TopicDetail: View {
         .alert(selfPlayRefusal?.text(lang) ?? "", isPresented: Binding(get: { selfPlayRefusal != nil }, set: { if !$0 { selfPlayRefusal = nil } })) {
             Button(L17Copy("知道了", "Got it").text(lang), role: .cancel) {}
         }
-        .onChange(of: session.menuTick) { _, _ in handleMenu(session.menuPick) }
+        .onChange(of: session.menuTick) { _, _ in
+            let pick = session.menuPick
+            guard Self.opensPopup.contains(pick ?? "") else { return handleMenu(pick) }
+            // The menu is still closing: a pop-up opened now is dropped, or closed together with it (QA-386).
+            Task { @MainActor in
+                await CheinSystemPopupGate.closed()
+                handleMenu(pick)
+            }
+        }
         .modifier(L17StartRouting(offer: startOffer, passHeld: passHeld, started: startedCount, showsPass: $showsPass,
                                   startFailed: $startFailed, readAgain: { Task { await loadLive() } }))
         .l17Chrome($session)
@@ -500,6 +508,9 @@ struct L17TopicDetail: View {
         items.append(L17MenuItem(id: "tdt-report", title: L17Copy("举报", "Report"), destructive: true))
         session.present(.menu(L17Menu(id: "tdt-more", title: nil, items: items)))
     }
+
+    /// The ⋯ rows that open another menu or a sheet.
+    private static let opensPopup: Set<String> = ["tdt-share", "tdt-poster", "tdt-history", "tdt-text", "tdt-report"]
 
     private func handleMenu(_ pick: String?) {
         switch pick {
