@@ -16,7 +16,9 @@ import UIKit
 
     static let waiting = "等你掷", rollingWord = "正在滚"
     private var landings: [CheckedContinuation<Void, Never>] = [], turns: [CheckedContinuation<Void, Never>] = []
-    private var run = 0, due: Int?, last: (x: Double, y: Double)?
+    /// 正在后台算哪一把。
+    private var work: Task<Void, Never>?
+    private var run = 0, last: (x: Double, y: Double)?
     /// 松了手正直着往下落：从多高落、落了几秒。这会儿还接得住、也扔得出去。
     private var falling: (from: Double, seconds: Double)?
 
@@ -49,40 +51,45 @@ import UIKit
     func toss(velocityX: Double, velocityY: Double) {
         guard motion.mode == .held || motion.canGrab else { return }
         run += 1
-        due = nil
         falling = nil
+        motion.avoid = rivalRoom
         motion.toss(velocityX: velocityX, velocityY: velocityY, seed: .random(in: .min ... .max))
         changed()
     }
 
-    /// 离宠物那颗远一点停：中间那条光路才数得清。
+    /// 离宠物那颗远一点停：中间那条光路才数得清。照停稳以后的镜头量，不算这一刻推了多少。
     private var rivalRoom: [(x: Double, y: Double, radius: Double)] {
-        guard let at = stage?.rival?.onScreen else { return [] }
+        guard let rival = stage?.rival else { return [] }
+        var level = motion.camera
+        level.push = 0; level.pan = 0
+        let at = Self.onScreen(rival.motion.position, rival.motion.radius, level)
         return [(at.x, at.y, at.radius + 52)]
+    }
+
+    /// 该先算的那一把拿到后台去算：结果没到时立起来转的、宠物拨起来再抛的、点按钮的。主线程只收结果。
+    private func prepare() {
+        guard work == nil, let wish = motion.wish else { return }
+        work = Task { [weak self] in
+            let track = await Task.detached(priority: .userInitiated) { wish.work() }.value
+            guard let self else { return }
+            work = nil
+            motion.grant(wish, track)
+        }
     }
 
     func settle(on face: Int, tense: Double) async {
         // 接着上次来的：刚放下就要停在那个数上，不再扔一遍。
         if !motion.flying, motion.mode != .dropping { toss(velocityX: 0, velocityY: 0) }
         run += 1
-        due = nil
-        let mine = run, avoid = rivalRoom
+        let mine = run
         // 画面没在跑、减弱动态、刚进场就有结果：点数是定了的，直接摆好。
         guard let stage, stage.live, !motion.reduced, motion.flying else {
-            motion.place(face: face, avoid: avoid)
+            motion.place(face: face, avoid: rivalRoom)
             changed()
             return
         }
-        // 接缝往后留一点，后台算完正好接上；算慢了就再往后挪。
-        due = face
-        var lead = 0.06
-        while mine == run, motion.mode == .looping, let loop = motion.loop {
-            let after = motion.flight + lead, seed = UInt64.random(in: .min ... .max)
-            let got = await Task.detached(priority: .userInitiated) { loop.land(on: face, after: after, avoid: avoid, tense: tense, seed: seed) }.value
-            guard mine == run else { return }
-            if motion.join(at: got.at, plan: got.plan) { break }
-            lead = min(0.5, lead * 2)
-        }
+        // 只换编号，正放着的这一把一格都不动。
+        motion.answer(face)
         changed()
         guard mine == run, motion.flying else { return }
         await withCheckedContinuation { landings.append($0) }
@@ -90,7 +97,6 @@ import UIKit
 
     func returnToHand() async {
         run += 1
-        due = nil
         guard motion.mode != .hidden else { return }
         goHome()
         guard motion.mode == .returning else { return }
@@ -108,7 +114,6 @@ import UIKit
     func putDown() {
         guard motion.mode == .held else { return }
         run += 1
-        due = nil
         guard stage?.live == true, !motion.reduced else { goHome(); return }
         falling = (max(0, motion.position.y - motion.home.y), 0)
         changed()
@@ -218,8 +223,10 @@ import UIKit
 
     fileprivate func step(_ dt: Double) {
         fall(dt)
+        if motion.mode == .idle { motion.avoid = rivalRoom }
         motion.step(dt)
         flush()
+        prepare()
     }
 
     private func changed() { flush(); stage?.wake() }
@@ -228,14 +235,15 @@ import UIKit
         guard !motion.beats.isEmpty else { return }
         for b in motion.drainBeats() {
             switch b {
-            case .thrown(let power): feel?.feel(.dieThrow, strength: power); spoken = Self.rollingWord
-            case .bounce(_, let v, _): feel?.feel(.dieBounce, strength: v)
+            case .throw(let power, _): feel?.feel(.dieThrow, strength: power); spoken = Self.rollingWord
+            case .hit(_, let k, _, _, _, _): feel?.feel(.dieBounce, strength: k)
             case .landed(let v): if v > 0 { feel?.feel(.dieBounce, strength: v) }
             case .settled(let n): feel?.feel(.dieSettle, strength: 1); spoken = String(n); release(&landings)
             case .home: spoken = Self.waiting; release(&landings)
             case .turned: release(&turns)
             case .shaken(let v): feel?.feel(.dieShake, strength: v)
-            case .slow: break
+            case .flick: feel?.feel(.dieThrow, strength: 0.6)
+            case .slow, .top, .spin, .reach: break
             }
             onBeat?(b)
         }
@@ -250,7 +258,7 @@ import UIKit
     /// 离开这一场：正滚着的直接收到结果，等着的人全放走。
     fileprivate func stop() {
         run += 1
-        if motion.mode == .rolling { motion.finish() } else if motion.flying, let due { motion.place(face: due, avoid: rivalRoom) }
+        if motion.mode == .rolling { motion.finish() } else if let face = motion.pending { motion.place(face: face, avoid: rivalRoom) }
         flush()
         release(&landings)
         release(&turns)

@@ -87,11 +87,11 @@ final class DieSolidTests: XCTestCase {
         for face in [1, 7, 14, 20] {
             var m = motion(390, 844)
             m.toss(velocityX: 0.5, velocityY: -1.7, seed: UInt64(face))
-            guard let loop = m.loop else { return XCTFail("没扔出去") }
-            let got = loop.land(on: face, after: 0.3, avoid: [], tense: 0.4, seed: 9)
-            XCTAssertTrue(m.join(at: got.at, plan: got.plan))
+            for _ in 0..<12 { m.step(1 / 120.0) }
+            m.answer(face)
+            guard let plan = m.plan else { return XCTFail("没扔出去") }
             for _ in 0..<900 where m.flying { m.step(1 / 120.0) }
-            let end = got.plan.pose(at: got.plan.duration)
+            let end = plan.pose(at: plan.duration)
             XCTAssertEqual(m.face, face); XCTAssertEqual(m.position, end.position); XCTAssertEqual(m.rotation, end.rotation)
             XCTAssertEqual(m.size, 1); XCTAssertEqual(m.near, 0)
             // 收干净了还停在场上，不会自己缩回去；一碰就回到手里那套。

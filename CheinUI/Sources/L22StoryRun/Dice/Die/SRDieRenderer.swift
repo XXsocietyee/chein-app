@@ -136,7 +136,7 @@ import UIKit
         }
         // 两颗都是实的，各画一次：远的先画，近的盖在上面。
         let p = stage.player.motion, rival = stage.rival.flatMap { $0.motion.size > 0.001 ? $0 : nil }, isBehind = p.visible && (rival.map { p.position.z < $0.motion.position.z } ?? false)
-        func loadPlayer() { load(p.body.uniform(position: p.middle, rotation: p.rotation, scale: SRDieMotion.radius * p.size, camera: stage.seen, near: p.near, height: p.position.y - SRDieMotion.floor, slot: glyphs.slot)) }
+        func loadPlayer() { load(p.body.uniform(position: p.middle, rotation: p.rotation, scale: SRDieMotion.radius * p.size, camera: stage.seen, near: p.near, height: p.body.lift * 2 * SRDieMotion.radius, slot: glyphs.slot)) }
         if isBehind { loadPlayer() }
         if let r = rival { load(r.motion.body.uniform(position: r.motion.position, rotation: r.motion.rotation, scale: r.motion.radius, camera: stage.seen, slot: glyphs.slot)) }
         if p.visible, !isBehind { loadPlayer() }
