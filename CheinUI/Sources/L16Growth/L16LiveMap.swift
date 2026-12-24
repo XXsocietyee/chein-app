@@ -49,7 +49,8 @@ enum L16LiveMap {
 
     static func boardRows(_ live: L16LiveBoard) -> [L16BoardRow] {
         live.rows.enumerated().map { pair in
-            L16BoardRow(name: same(pair.element.name), mark: mark(pair.element.name), tone: tone(pair.offset), points: pair.element.points)
+            L16BoardRow(name: same(pair.element.name), mark: mark(pair.element.name), tone: tone(pair.offset), points: pair.element.points,
+                        memberID: pair.element.memberID)
         }
     }
 

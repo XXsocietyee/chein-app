@@ -99,8 +99,9 @@ import L16Growth
             var rows: [L16LiveBoardRow] = []
             for (index, entry) in board.list.enumerated() {
                 let name = GrowthCenterFormatting.nonempty(entry.nickname) ?? cheinLiveText("chein.live.player.fallbackName")
+                let member = entry.memberID.flatMap { $0 > 0 ? String($0) : nil }
                 rows.append(L16LiveBoardRow(rank: entry.rank ?? index + 1, name: name, avatarURL: entry.avatar,
-                                            points: max(0, entry.score ?? 0)))
+                                            points: max(0, entry.score ?? 0), memberID: member))
             }
             if rows.isEmpty { return .empty }
             return .loaded(L16LiveBoard(rows: rows, myRank: board.me.rank, myPoints: board.me.score))

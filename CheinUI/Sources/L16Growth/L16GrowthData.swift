@@ -72,8 +72,10 @@ public struct L16LiveBoardRow: Sendable, Equatable {
     public let name: String
     public let avatarURL: String?
     public let points: Int
-    public init(rank: Int, name: String, avatarURL: String?, points: Int) {
-        self.rank = rank; self.name = name; self.avatarURL = avatarURL; self.points = points
+    /// The player's member id (digits) when the server sends one; only then does the row open the profile.
+    public let memberID: String?
+    public init(rank: Int, name: String, avatarURL: String?, points: Int, memberID: String? = nil) {
+        self.rank = rank; self.name = name; self.avatarURL = avatarURL; self.points = points; self.memberID = memberID
     }
 }
 

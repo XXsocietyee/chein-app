@@ -70,6 +70,8 @@ struct L16BoardRow: Identifiable {
     let mark: String
     let tone: L16Tone
     let points: Int
+    /// Live: the member id the server sent (nil: the row opens nothing).
+    var memberID: String? = nil
 }
 
 enum L16Library {
