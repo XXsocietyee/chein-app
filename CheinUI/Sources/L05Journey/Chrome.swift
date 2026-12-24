@@ -183,6 +183,13 @@ struct L05Screen<Content: View>: View {
 }
 
 extension View {
+    /// Pictures 27: about 26 pt from the large title to the first block, as round 1 gave the L16 pages. The system bar
+    /// ends about 10 pt above the scroll content; the page's scroll views get the other 16 pt as a top content margin.
+    /// Put it right after `L05Screen { … }` and before the page's overlays, so sheets keep their own margins.
+    func l05TitleGap() -> some View {
+        contentMargins(.top, CheinSpace.cardGap, for: .scrollContent)
+    }
+
     func l05TitleMode(large: Bool) -> some View {
         #if os(iOS)
         navigationBarTitleDisplayMode(large ? .large : .inline)
