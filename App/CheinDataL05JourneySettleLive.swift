@@ -151,7 +151,7 @@ enum L05SettleMapping {
         case .ended: result = .ended
         case .inProgress, .notStarted, nil: result = nil
         }
-        let start: L05SettleStart? = report.startModeText.map { text in
+        let start: L05SettleStart? = report.startModeText.map { (text: String) -> L05SettleStart in
             switch text {
             case "桌面完成": return .desk
             case "替代站开局": return .alternate
