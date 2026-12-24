@@ -160,6 +160,11 @@ import L16Growth
         return CheinShareLink.link("pages/index/index?inviter=\(id)")
     }
 
+    /// The same market check as the legal documents (#945): a US player is asked for an e-mail address.
+    var contactIsEmail: Bool {
+        UserMarketMemory.legalDocumentMarket(deployment: session?.operationalMarket) == .unitedStates
+    }
+
     func invites(page: Int) async -> CheinLoad<L16LiveInvitePage> {
         guard let session else { return .failed(message: "") }
         let reader = session.profileInviteHistoryReader
