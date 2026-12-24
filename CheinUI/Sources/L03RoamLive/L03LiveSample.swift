@@ -30,12 +30,13 @@ enum L03LiveSampleStore {
     let shop: Bool
 
     /// `review`: `poi-detail@live-review`, the review list answers one made-up review (std-poi-parts-1224).
-    init(pageID: String, params: [String: String], review: Bool = false, shop: Bool = false) {
+    /// `route`: `@live-route` (#1057).
+    init(pageID: String, params: [String: String], route: Bool = false, review: Bool = false, shop: Bool = false) {
         self.pageID = pageID
         self.params = params
         self.shop = shop
         L03LiveSampleStore.reset()
-        L03LiveSampleStore.install(L03RoamWalkData.self, L03LiveSampleWalk() as L03RoamWalkData)
+        L03LiveSampleStore.install(L03RoamWalkData.self, L03LiveSampleWalk(route: route ? L03LiveSampleData.route : nil) as L03RoamWalkData)
         L03LiveSampleStore.install(L03PlaceDetailData.self, L03PlaceDetailLive(read: { id in
             try? await Task.sleep(nanoseconds: 400_000_000)
             return id == L03LiveSampleData.place.id ? .loaded(L03LiveSampleData.place) : .notFound
@@ -100,6 +101,13 @@ enum L03LiveSampleData {
         PlaceCardPlace.Key.roam: "88021"
     ]
 
+    /// `roam-session@live-route`: an official route over public landmarks the sample walk passes.
+    static let route = L03WalkRoute(id: "9001", name: "外滩到苏州河", stops: [
+        L03WalkRoute.Stop(name: "外滩源", point: L03WalkPoint(latitude: 31.24060, longitude: 121.48780)),
+        L03WalkRoute.Stop(name: "外白渡桥", point: L03WalkPoint(latitude: 31.24310, longitude: 121.48660)),
+        L03WalkRoute.Stop(name: "苏州河书店", point: L03WalkPoint(latitude: 31.24205, longitude: 121.48455))
+    ])
+
     /// A walk along the Bund towards Suzhou Creek: public streets only.
     static let track: [L03WalkPoint] = [
         (31.23525, 121.48533), (31.23610, 121.48590), (31.23755, 121.48640), (31.23890, 121.48662),
@@ -110,6 +118,11 @@ enum L03LiveSampleData {
 /// A walk under way: 25 minutes, 1.8 km, three places around it (one in range).
 @MainActor final class L03LiveSampleWalk: L03RoamWalkData {
     private var paused = false
+    private let route: L03WalkRoute?
+
+    init(route: L03WalkRoute? = nil) {
+        self.route = route
+    }
     private var onChange: (@MainActor () -> Void)?
 
     var purposeAccepted: Bool { true }
@@ -123,7 +136,7 @@ enum L03LiveSampleData {
         return L03WalkSnapshot(
             phase: paused ? .paused : .active, elapsedSeconds: 1_500, distanceMeters: 1_840, tiles: 23,
             explorationPercent: 14, track: L03LiveSampleData.track, fix: L03LiveSampleData.track.last, places: places,
-            presenceAvailable: true, presenceOn: false, continuesInBackground: true
+            presenceAvailable: true, presenceOn: false, continuesInBackground: true, route: route
         )
     }
 
