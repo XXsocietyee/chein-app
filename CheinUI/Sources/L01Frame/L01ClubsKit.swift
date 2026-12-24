@@ -357,10 +357,45 @@ struct L01TabState: View {
     var action: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
 
+    /// The kit's `A1.cuv` layout, with the one state glyph size of the frame (`L01StateGlyph`): the kit's 34 pt
+    /// symbol drew `person.2` about 1.5 times as wide as the HTML's 32 pt glyph (clubs@empty against clubs@signed-out).
     var body: some View {
-        CheinPaperUnavailable(symbol: symbol, title: title.text(lang), detail: detail?.text(lang),
-                              actionTitle: actionTitle?.text(lang), action: action)
+        VStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(L01StateGlyph.font)
+                .foregroundStyle(CheinPaper.ink3)
+                .padding(.bottom, 6)
+                .accessibilityHidden(true)
+            Text(title.text(lang))
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+            if let detail {
+                Text(detail.text(lang))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+            }
+            if let actionTitle, let action {
+                Button(actionTitle.text(lang), action: action)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.onPrimary)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 44)
+                    .background(CheinPaper.primary, in: Capsule())
+                    .buttonStyle(.plain)
+                    .padding(.top, 12)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 56)
+        .padding(.horizontal, 32)
     }
+}
+
+/// The one size of the state glyph on the five tabs (`L01TabState`, `L01ClubsStateBox`, `L01SignedOut`'s halo tile):
+/// 22 pt semibold, so `person.2.fill` stands about 32 pt wide as in the HTML.
+enum L01StateGlyph {
+    static let font = Font.chein(.title2, weight: .semibold)
 }
 
 /// `stateBox` as the 12-20 state references draw it: no card. `halo` is the proto.js `ui.*` box (64 pt raised
@@ -385,7 +420,7 @@ struct L01ClubsStateBox: View {
                     .padding(.bottom, CheinRadius.card - 2)
             } else {
                 Image(systemName: symbol)
-                    .font(largeGlyph ? Font.chein(.largeTitle, weight: .regular) : Font.chein(.title2, weight: .semibold))
+                    .font(largeGlyph ? Font.chein(.largeTitle, weight: .regular) : L01StateGlyph.font)
                     .foregroundStyle(CheinColor.textSecondary)
                     .frame(minHeight: CheinSpace.fieldHeight - 8)
                     .padding(.bottom, CheinRadius.xs + CheinRadius.xs / 2)
@@ -441,7 +476,7 @@ struct L01HaloTile: View {
     var body: some View {
         Image(systemName: symbol)
             .symbolVariant(.fill)
-            .font(.chein(.title3, weight: .semibold))
+            .font(L01StateGlyph.font)
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: Self.tile, height: Self.tile)
             .background(
@@ -467,7 +502,7 @@ struct L01HaloTile: View {
 struct L01ClubsSignedOut: View {
     var title: CheinCopy = CheinCopy(zh: "登录后查看", en: "Sign in to view")
     var detail: CheinCopy? = nil
-    var symbol = "person"
+    var symbol = "person.fill"
     var halo = false
     @EnvironmentObject private var session: L01Session
 

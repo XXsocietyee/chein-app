@@ -10,6 +10,8 @@ enum PlayMeasure {
     static var medal: CGFloat { CheinSpace.rowHeight * 3 + CheinSpace.side }
     static var recap: CGFloat { CheinSpace.rowHeight * 3 + CheinSpace.sectionTop }
     static var code: CGFloat { CheinSpace.rowHeight * 3 }
+    /// One page edge for the large title, the cards and the docked buttons, paper pages included (HTML: one edge).
+    static func edge(paper: Bool) -> CGFloat { CheinSpace.side }
 }
 
 enum PlayKits {

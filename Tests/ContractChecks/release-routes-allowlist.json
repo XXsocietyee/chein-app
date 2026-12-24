@@ -1,12 +1,4 @@
 {
- "/api/privacy/analytics/set": {
-  "files": ["Core/PrivacyAnalyticsPreference.swift"],
-  "reason": "The usage data switch (chengyin #469, open draft). offersPrivacyAnalytics is false in Release, so the row is hidden, nothing is asked, and without the person's own choice no usage event is queued or sent."
- },
- "/api/privacy/analytics/state": {
-  "files": ["Core/PrivacyAnalyticsPreference.swift"],
-  "reason": "Same file and the same Release answer as analytics/set."
- },
  "/api/topic/edit-requests/read": {
   "files": ["Core/ProjectEditRequestContract.swift"],
   "reason": "Path constant of the topic edit-request contract. Not on chengyin master and .missing in the route table, so ReviewedProductionGateLeases.projectEditorRoutes does not grant it in production and admitsChinaProductionCall refuses it: the cloud-draft entry stays hidden in Release instead of failing."

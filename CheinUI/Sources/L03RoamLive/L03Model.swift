@@ -281,7 +281,8 @@ enum L03Data {
         districts.filter { ids.contains($0.id) }.map { $0.name.text(lang) }
     }
 
-    static func routeLine(city: String, km: Double, mins: Int, lang: CheinLang) -> String {
+    /// `zhUnit`: 公里 on `official-routes` (as the HTML and `official-route`); `roam-start` and `roam-map` keep km.
+    static func routeLine(city: String, km: Double, mins: Int, lang: CheinLang, zhUnit: String = "公里") -> String {
         let kmText = km.rounded() == km ? String(format: "%.0f", km) : String(format: "%.1f", km)
         let hours = mins / 60
         let minutes = mins % 60
@@ -297,7 +298,7 @@ enum L03Data {
             if minutes > 0 { parts.append("\(minutes) 分") }
             dur = parts.joined(separator: " ")
         }
-        return "\(city) · \(kmText) km · \(dur)"
+        return "\(city) · \(kmText) \(lang == .en ? "km" : zhUnit) · \(dur)"
     }
 
     static func stay(_ mins: Int, _ lang: CheinLang) -> String {

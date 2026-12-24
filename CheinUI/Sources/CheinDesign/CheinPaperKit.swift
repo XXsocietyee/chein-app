@@ -343,12 +343,13 @@ public struct CheinPaperStats: View {
                     ForEach(items) { item in cell(item) }
                 }
             } else if let columns {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .leading), count: columns),
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap, alignment: .leading), count: columns),
                           alignment: .leading, spacing: 18) {
                     ForEach(items) { item in cell(item) }
                 }
             } else {
-                HStack(alignment: .top, spacing: 0) {
+                // 12 pt between two figures, as the grid's column gap: a long value with a unit no longer touches the next.
+                HStack(alignment: .top, spacing: Self.gap) {
                     ForEach(items) { item in
                         cell(item).frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -358,7 +359,11 @@ public struct CheinPaperStats: View {
         .padding(.horizontal, CheinPaper.side)
     }
 
+    /// The least space between two figures of one row.
+    static let gap: CGFloat = 12
+
     @ViewBuilder private func cell(_ item: CheinPaperStat) -> some View {
+        // A figure that does not fit its column gets smaller (value and unit alike) instead of reaching the next one.
         let figure = HStack(alignment: .firstTextBaseline, spacing: 3) {
             Text(item.value)
                 .font(.cheinNumber(size, relativeTo: .title))
@@ -370,6 +375,8 @@ public struct CheinPaperStats: View {
                     .foregroundStyle(CheinPaper.ink2)
             }
         }
+        .lineLimit(1)
+        .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.6)
         let label = Text(item.label)
             .font(.chein(.footnote))
             .foregroundStyle(CheinPaper.ink2)
