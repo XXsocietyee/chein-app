@@ -163,7 +163,7 @@ public struct QZChoiceDotVoice: Identifiable, Equatable, Sendable {
                 out.append(QZChoiceDotVoice(id: "选过" + item.id, option: i, label: item.text, value: "选过了，不对。" + desk.misses[k].reply,
                                             rect: QZRect(x: 24 + Double(k) * w, y: ring.headBottom - 44, width: w, height: 44), canChoose: false, isSelected: false, priority: 50 - Double(k)))
             } else if let a = ring.angles[i] {
-                let mine = desk.pending == i, x = l.width / 2 + cos(a) * ring.reach, y = ring.centerY + sin(a) * ring.reach
+                let mine = desk.pending == i, x = l.across(a, ring), y = ring.centerY + sin(a) * ring.reach
                 let value = !mine ? "" : desk.isUnsent ? "选了，没送到" : "选了，等结果"
                 out.append(QZChoiceDotVoice(id: item.id, option: i, label: item.text, value: value, rect: QZRect(x: x - ring.r, y: y - ring.r, width: ring.r * 2, height: ring.r * 2),
                                             canChoose: desk.pending == nil && phase.canTouch, isSelected: mine, priority: 90 - Double(i)))
@@ -178,7 +178,7 @@ public struct QZChoiceDotVoice: Identifiable, Equatable, Sendable {
         var out = [QZChoiceDotVoice(id: "题目", option: nil, label: l.title, value: "", rect: QZRect(x: 24, y: l.top, width: l.width - 48, height: max(44, desk.ring.head.title.height)), canChoose: false, isSelected: false, priority: 100)]
         for (i, item) in options.enumerated() {
             guard let a = ring.angles[i], many.isOn.indices.contains(i) else { continue }
-            let on = many.isOn[i], x = l.width / 2 + cos(a) * ring.reach, y = ring.centerY + sin(a) * ring.reach
+            let on = many.isOn[i], x = l.across(a, ring), y = ring.centerY + sin(a) * ring.reach
             out.append(QZChoiceDotVoice(id: item.id, option: i, label: item.text, value: QZChoiceMultiVoice.state(isOn: on, isWaiting: isWaiting, isUnsent: desk.isUnsent),
                                         rect: QZRect(x: x - ring.r, y: y - ring.r, width: ring.r * 2, height: ring.r * 2),
                                         canChoose: !isWaiting && phase.canTouch, isSelected: on, priority: 90 - Double(i)))
