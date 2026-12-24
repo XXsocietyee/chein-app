@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 import CheinDesign
 import CheinRoute
@@ -32,6 +33,24 @@ private func activity(id: String = "992031", name: String = "外滩夜行", cove
     #expect(L11LiveMenu.rows(hasLink: false, hasTopic: true, canReport: true) == [.report, .share, .topic])
     #expect(L11LiveMenu.rows(hasLink: true, hasTopic: true, canReport: false) == [.share, .copyLink, .topic])
     #expect(L11LiveMenu.rows(hasLink: false, hasTopic: false, canReport: false) == [.share])
+}
+
+private final class ToolBox: @unchecked Sendable {
+    var tool: L11LiveTool?
+    init(_ tool: L11LiveTool?) { self.tool = tool }
+}
+
+/// QA-390: the ⋯ menu reports that it closed after 举报活动 was chosen; that must not clear the report step.
+@Test func theClosingMenuKeepsTheStepItsRowOpened() {
+    for step in [L11LiveTool.report, .share] {
+        let box = ToolBox(step)
+        let tool = Binding<L11LiveTool?>(get: { box.tool }, set: { box.tool = $0 })
+        L11LiveMenu.shown(.menu, in: tool).wrappedValue = false
+        #expect(box.tool == step)
+        #expect(L11LiveMenu.shown(step, in: tool).wrappedValue)
+        L11LiveMenu.shown(step, in: tool).wrappedValue = false
+        #expect(box.tool == nil)
+    }
 }
 
 @Test func aLiveEventHasNoThemeUnlessTheServerSendsOne() {
