@@ -366,7 +366,7 @@ struct L02MyLikes: View {
                 Spacer(minLength: CheinSpace.side)
                 // Nothing to share (no text, no link): no 分享.
                 if canShare(item) {
-                    Button { startShare(item) } label: {
+                    shareButton(item) {
                         lineLabel("square.and.arrow.up", nil, CheinPaper.ink2)
                     }
                     .buttonStyle(L02PressStyle(scale: 0.9))
@@ -455,7 +455,7 @@ struct L02MyLikes: View {
             .allowsHitTesting(false)
             HStack(spacing: CheinRadius.xs) {
                 if canShare(shared) {
-                    L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction) { startShare(shared) }
+                    L02SNGlassButton(system: "square.and.arrow.up", label: CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)"), size: L02SNMetric.favAction, share: isLive ? shared : nil) { startShare(shared) }
                 }
                 L02SNGlassButton(system: "heart.fill", label: L02SNCopy.unsave, tint: CheinPaper.hot, haptic: .light, size: L02SNMetric.favAction) { unsave(Self.favKey(item.kind, item.id)) }
             }
@@ -512,6 +512,18 @@ struct L02MyLikes: View {
 
     /// Samples always draw 分享 (the prototype panel); live draws it only when there is something to share.
     private func canShare(_ item: L02SavedShare?) -> Bool { !isLive || item != nil }
+
+    /// 分享 on a card. Live: the system share sheet at once (`CheinShareNow`), with the name, text and link the share sheet
+    /// held (it had only 分享到… and 复制链接). Samples: the prototype panel. A hold on the card opens its context menu,
+    /// which takes the touch, so the hold never reaches 分享.
+    @ViewBuilder
+    private func shareButton<Face: View>(_ item: L02SavedShare?, @ViewBuilder face: () -> Face) -> some View {
+        if isLive, let item {
+            CheinShareNow(title: item.name, text: item.text, link: item.link, label: face)
+        } else {
+            Button(action: { startShare(item) }, label: face)
+        }
+    }
 
     private func startShare(_ item: L02SavedShare?) {
         if isLive {
