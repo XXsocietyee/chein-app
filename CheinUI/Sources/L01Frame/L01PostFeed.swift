@@ -354,7 +354,7 @@ private struct L01FeedComposeRow: View {
         }
         .buttonStyle(L01FeedRowPress())
         .overlay(alignment: .bottom) { L01ClubsHairline() }
-        .accessibilityLabel(Text(CheinCopy(zh: "发布帖文", en: "publish your post").text(lang)))
+        .accessibilityLabel(Text(CheinCopy(zh: "发布帖文", en: "Publish a post").text(lang)))
         .accessibilityIdentifier("posts.compose")
     }
 }
@@ -536,7 +536,7 @@ struct L01ThreadCard: View {
                         .background(on ? CheinColor.strong : CheinColor.primaryFill, in: Circle())
                         .background(Circle().fill(CheinColor.ground).frame(width: L01FeedSize.badgeRing, height: L01FeedSize.badgeRing))
                         .rotationEffect(.degrees(on ? 360 : 0))
-                        .animation(CheinMotion.pop, value: on)
+                        .animation(reduceMotion ? nil : CheinMotion.pop, value: on)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                         .contentShape(Circle())
                 }
@@ -1102,7 +1102,7 @@ struct L01ThreadCard: View {
             .padding(.horizontal, CheinRadius.xs)
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
-            .animation(CheinMotion.pop, value: count)
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: count)
         }
         .buttonStyle(L01FeedActPress())
         .accessibilityLabel(Text(label.text(lang)))
