@@ -75,3 +75,11 @@ import Testing
     let session = L13Session(data: InvoicesOpen())
     #expect(await session.l13LoadTickets(InvoicesOpen()) == "error")
 }
+
+/// coupon-detail with codes off (ui-3, 12-24): live, no code well and no line that promises a way to redeem.
+@Test func codesOffShowsOnlyTheCouponFactsLive() {
+    #expect(L13CouponDetailView.showsNoCode(phase: .off, live: true))
+    #expect(!L13CouponDetailView.showsNoCode(phase: .off, live: false))
+    #expect(!L13CouponDetailView.showsNoCode(phase: .ready, live: true))
+    #expect(!L13CouponDetailView.showsNoCode(phase: .serviceDisabled, live: true))
+}
