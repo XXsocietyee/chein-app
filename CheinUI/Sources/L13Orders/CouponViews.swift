@@ -374,8 +374,9 @@ struct L13CouponDetailView: View {
             case "unavailable":
                 ended(
                     ring: "xmark",
-                    tint: CheinColor.destructive,
-                    fill: CheinColor.destructive.opacity(0.18),
+                    // A voided coupon is a state, not an error: the 已过期 ring (red is for errors only).
+                    tint: CheinColor.textSecondary,
+                    fill: CheinColor.surface,
                     title: L13Copy.couponVoid,
                     detail: L13Copy.couponVoidDetail,
                     showDate: false,

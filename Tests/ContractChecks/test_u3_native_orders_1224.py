@@ -253,5 +253,29 @@ class RefreshKeepsTheChoiceByIdTests(unittest.TestCase):
             self.assertIn(line, gone)
 
 
+class StatusTonesAreNeverRedTests(unittest.TestCase):
+    """PR #1088 review: 已失效 is a state, not an error; status tones and the voided page draw no red."""
+
+    def test_no_destructive_in_the_status_tones(self):
+        tones = body(read('L13Rows.swift'), 'enum L13DotTone', '\n}\n')
+        self.assertNotIn('destructive', tones)
+        self.assertIn('case .used, .expired, .voided: return CheinColor.textTertiary', tones)
+        published = body(read('L13PublishedCoupons.swift'), 'coupon.status.zh == L13Copy.batchInProgress.zh', 'private func row(')
+        self.assertNotIn('destructive', published)
+
+    def test_the_voided_coupon_page_uses_the_expired_ring(self):
+        page = body(read('CouponViews.swift'), 'case "unavailable":', 'case "normal", "error", "poll-error", "landscape":')
+        self.assertIn('tint: CheinColor.textSecondary,', page)
+        self.assertIn('fill: CheinColor.surface,', page)
+        self.assertNotIn('destructive', page)
+
+
+class OrderListTitleHeightTests(unittest.TestCase):
+    """PR #1088 review: 我的订单 stands at the same height as 票夹, 优惠券 and 发布的优惠券 (no -16 pt lift)."""
+
+    def test_no_negative_top_padding(self):
+        self.assertNotIn('.padding(.top, -16)', read('OrderListView.swift'))
+
+
 if __name__ == '__main__':
     unittest.main()

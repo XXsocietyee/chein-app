@@ -119,8 +119,8 @@ enum L13DotTone {
         if coupon.notStarted { return CheinPaper.gold }
         switch coupon.status {
         case .ready: return CheinColor.success
-        case .used, .expired: return CheinColor.textTertiary
-        case .voided: return CheinColor.destructive
+        // 已失效 is a state, not an error: grey as 已过期 (red is for errors only).
+        case .used, .expired, .voided: return CheinColor.textTertiary
         }
     }
 }

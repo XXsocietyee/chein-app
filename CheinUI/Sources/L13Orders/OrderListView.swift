@@ -79,7 +79,6 @@ struct L13OrderListView: View {
         }
         .coordinateSpace(name: "l13scroll")
         .refreshable { await pullRefresh() }
-        .padding(.top, -16)
         .background { CheinAmbientGround() }
         .modifier(L13Chrome(title: L13Copy.orders, showsHeading: false, clear: !hasScrolled, trailing: nil))
         .toolbar {
