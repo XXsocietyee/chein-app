@@ -53,6 +53,8 @@ struct PostDetailView: View {
     @State private var liveGuest = false
     /// The live post is published with comments not OFF (`L06LivePost.commentsOpen`) and the viewer may comment.
     @State private var liveCommentsOpen = false
+    /// Live comments whose like is on its way to the server: a second tap on the same heart does nothing.
+    @State private var commentLikesSending: Set<String> = []
     /// 编辑 / 引用 / 展开编辑: the editor as a system sheet over this page, as the frame presents a new post. Its own lane,
     /// so 取消 asks 保存草稿 / 不保存 and the swipe down keeps typed text; the page under it stays.
     @State private var editor: L06EditorRequest?
@@ -460,38 +462,45 @@ struct PostDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     // The long-press menu (复制 / 举报 / 删除) as a VoiceOver action (audit 18).
                     .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { replyMenu(reply) }
-                if livePost == nil {
+                if offersCommentLike(reply) || offersCommentReply(reply) {
                     HStack(spacing: 0) {
-                        Button { likeReply(reply.id) } label: {
-                            HStack(spacing: CheinRadius.xs / 2) {
-                                Image(systemName: reply.liked ? "heart.fill" : "heart")
-                                    .l06PostHeartPop(reply.tick)
-                                if reply.likes > 0 {
-                                    Text(countText(reply.likes)).font(.chein(.footnote)).monospacedDigit()
-                                        .contentTransition(.numericText())
+                        if offersCommentLike(reply) {
+                            Button { likeReply(reply.id) } label: {
+                                HStack(spacing: CheinRadius.xs / 2) {
+                                    Image(systemName: reply.liked ? "heart.fill" : "heart")
+                                        .l06PostHeartPop(reply.tick)
+                                    if reply.likes > 0 {
+                                        Text(countText(reply.likes)).font(.chein(.footnote)).monospacedDigit()
+                                            .contentTransition(.numericText())
+                                    }
                                 }
+                                .foregroundStyle(reply.liked ? CheinPaper.ink : threadSecondary)
+                                .padding(.horizontal, CheinRadius.xs)
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
                             }
-                            .foregroundStyle(reply.liked ? CheinPaper.ink : threadSecondary)
-                            .padding(.horizontal, CheinRadius.xs)
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
+                            .buttonStyle(L06ChannelViewsPressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
+                            // VoiceOver reads the count and whether the player liked the comment, as on the post's heart.
+                            .accessibilityValue(Text(countText(reply.likes)))
+                            .accessibilityAddTraits(reply.liked ? .isSelected : [])
                         }
-                        .buttonStyle(L06ChannelViewsPressStyle())
-                        .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
-                        Button { target(reply) } label: {
-                            HStack(spacing: CheinRadius.xs / 2) {
-                                Image(systemName: "bubble.right")
-                                if reply.replies > 0 {
-                                    Text(countText(reply.replies)).font(.chein(.footnote)).monospacedDigit()
+                        if offersCommentReply(reply) {
+                            Button { target(reply) } label: {
+                                HStack(spacing: CheinRadius.xs / 2) {
+                                    Image(systemName: "bubble.right")
+                                    if reply.replies > 0 {
+                                        Text(countText(reply.replies)).font(.chein(.footnote)).monospacedDigit()
+                                    }
                                 }
+                                .foregroundStyle(threadSecondary)
+                                .padding(.horizontal, CheinRadius.xs)
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                                .contentShape(Rectangle())
                             }
-                            .foregroundStyle(threadSecondary)
-                            .padding(.horizontal, CheinRadius.xs)
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                            .contentShape(Rectangle())
+                            .buttonStyle(L06ChannelViewsPressStyle())
+                            .accessibilityLabel(Text(CheinCopy(zh: "回复 \(reply.who.zh)", en: "Reply to \(reply.who.en)").text(lang)))
                         }
-                        .buttonStyle(L06ChannelViewsPressStyle())
-                        .accessibilityLabel(Text(CheinCopy(zh: "回复", en: "Reply").text(lang)))
                     }
                     .padding(.leading, -CheinRadius.xs)
                 }
@@ -499,8 +508,8 @@ struct PostDetailView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
-        // `.th2-post{padding:12px 16px 10px}`: a live reply has no like / reply line to hold the room above the hairline.
-        .padding(.bottom, livePost == nil ? 0 : L06PostMetric.replyBottom)
+        // `.th2-post{padding:12px 16px 10px}`: a reply without the like / reply line keeps that room above the hairline.
+        .padding(.bottom, offersCommentLike(reply) || offersCommentReply(reply) ? 0 : L06PostMetric.replyBottom)
         .overlay(alignment: .bottom) { hairline }
         .contentShape(Rectangle())
         .l06Hold { replyMenu(reply) }
@@ -1349,6 +1358,40 @@ struct PostDetailView: View {
         }
     }
 
+    /// A live comment's heart: the new state at once, taken back with the page's failure line if the server says no.
+    /// While one is on its way, a second tap on the same heart does nothing.
+    private func likeLiveComment(_ reply: ThreadReply) {
+        if asksSignIn() { return }
+        guard let postID = liveID, let commentID = reply.commentID, offersCommentLike(reply), let community else { return }
+        guard !commentLikesSending.contains(reply.id) else { return }
+        let next = !reply.liked
+        let before = (liked: reply.liked, likes: reply.likes)
+        commentLikesSending.insert(reply.id)
+        setCommentLike(reply.id, liked: next, likes: max(0, reply.likes + (next ? 1 : -1)))
+        session.bump(next ? .light : .selection)
+        Task { @MainActor in
+            let result = await community.setCommentLike(postID: postID, commentID: commentID, liked: next)
+            commentLikesSending.remove(reply.id)
+            guard !Task.isCancelled, liveID == postID else { return }
+            guard result == .done else {
+                // Only the state this tap showed is taken back; a read in between already has the server's.
+                if let row = replies.first(where: { $0.id == reply.id }), row.liked == next {
+                    setCommentLike(reply.id, liked: before.liked, likes: before.likes)
+                }
+                let text = CheinSafety.failureText(result)
+                session.toast(text.zh, text.en, haptic: .warning)
+                return
+            }
+        }
+    }
+
+    private func setCommentLike(_ id: String, liked value: Bool, likes: Int) {
+        guard let index = replies.firstIndex(where: { $0.id == id }) else { return }
+        replies[index].liked = value
+        replies[index].likes = likes
+        if value { replies[index].tick += 1 }
+    }
+
     private func deleteLive(_ id: Int) {
         guard let community = CheinCommunity.data else { return }
         Task { @MainActor in
@@ -1418,8 +1461,11 @@ struct PostDetailView: View {
     }
 
     private func likeReply(_ id: String) {
-        if liveInteractionBlocked() { return }
         guard let index = replies.firstIndex(where: { $0.id == id }) else { return }
+        if livePost != nil {
+            likeLiveComment(replies[index])
+            return
+        }
         replies[index].liked.toggle()
         replies[index].likes = max(0, replies[index].likes + (replies[index].liked ? 1 : -1))
         if replies[index].liked { replies[index].tick += 1 }
