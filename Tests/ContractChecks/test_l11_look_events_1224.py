@@ -49,5 +49,19 @@ class DockButtonFadesOnce(unittest.TestCase):
         self.assertIn("guard enabled, !busy else { return }", dock)
 
 
+class LiveHeroDarkStandIn(unittest.TestCase):
+    """A live event without a cover drew `Color.gray.opacity(0.2)` (CheinPicture of "") on the white stamp paper."""
+
+    def test_cover_stand_in_is_the_dark_card(self):
+        cover = body(read("L11LiveDetail.swift"), "struct L11LiveCover: View {")
+        self.assertIn("CheinRemotePicture(url: Self.remote(url), fill: CheinPaper.card, ink: CheinPaper.ink2)", cover)
+        self.assertNotIn("AsyncImage(", cover)
+        hero = body(read("Chrome.swift"), "struct L11PaperHero<Kicker: View, Meta: View>: View {")
+        self.assertIn("if picture.isEmpty || coverURL != nil {\n                            L11LiveCover(url: coverURL)", hero)
+        self.assertEqual(hero.count("CheinPicture(picture)"), 1)
+        for light in ("CheinColor.secondaryFill", "Color.gray", ".opacity(0.2)"):
+            self.assertNotIn(light, hero + cover)
+
+
 if __name__ == "__main__":
     unittest.main()

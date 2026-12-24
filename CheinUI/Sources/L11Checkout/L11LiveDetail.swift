@@ -18,19 +18,12 @@ struct L11LiveCover: View {
         return url
     }
 
+    /// A cover that is missing, still loads or failed is the dark card with the symbol in ink2 (as 我的模板 draws
+    /// it), never a light block on the black page.
     var body: some View {
-        if let remote = Self.remote(url) {
-            AsyncImage(url: remote) { phase in
-                if let image = phase.image {
-                    Color.clear.overlay { image.resizable().aspectRatio(contentMode: .fill) }
-                        .clipped()
-                } else {
-                    Color.clear
-                }
-            }
+        CheinRemotePicture(url: Self.remote(url), fill: CheinPaper.card, ink: CheinPaper.ink2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-        }
     }
 }
 

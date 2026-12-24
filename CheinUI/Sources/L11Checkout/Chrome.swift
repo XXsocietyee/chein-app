@@ -956,7 +956,8 @@ struct L11PaperHero<Kicker: View, Meta: View>: View {
     let seal: String
     let title: String
     var sub: String?
-    /// QA-201: the live event's https cover over the stamp (the plain stamp fill until it loads, none when absent).
+    /// QA-201: the live event's https cover. A live hero (no bundle `picture`) always draws the cover view, which
+    /// shows the dark card stand-in while it loads, when it fails and when there is none.
     var coverURL: String? = nil
     @ViewBuilder var kicker: () -> Kicker
     @ViewBuilder var meta: () -> Meta
@@ -966,8 +967,13 @@ struct L11PaperHero<Kicker: View, Meta: View>: View {
             CheinPaperStamp {
                 Color.clear
                     .aspectRatio(3 / 2, contentMode: .fit)
-                    .overlay { CheinPicture(picture) }
-                    .overlay { L11LiveCover(url: coverURL) }
+                    .overlay {
+                        if picture.isEmpty || coverURL != nil {
+                            L11LiveCover(url: coverURL)
+                        } else {
+                            CheinPicture(picture)
+                        }
+                    }
             }
             .overlay(alignment: .bottomTrailing) {
                 CheinPaperSeal(seal, size: 54, angle: -7)
