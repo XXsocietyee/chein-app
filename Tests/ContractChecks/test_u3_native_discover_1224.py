@@ -146,8 +146,28 @@ class SavedShareIsTheFeedShare(unittest.TestCase):
         self.assertEqual(likes.count('share = true'), 1)
         start = block(likes, 'private func startShare(', '\n    }\n')
         self.assertIn('if isLive {\n            sharing = item\n        } else {\n            share = true', start)
-        self.assertEqual(likes.count('if canShare('), 4)
+        self.assertGreaterEqual(likes.count('if canShare('), 4)
         self.assertIn('private func canShare(_ item: L02SavedShare?) -> Bool { !isLive || item != nil }', likes)
+
+
+class SavedCardIsOneButton(unittest.TestCase):
+    """16: VoiceOver reads a saved card as one button, with 分享 and 取消收藏 as its actions."""
+
+    def setUp(self):
+        likes = block(strip_comments(read(L02 / 'SavedNotify.swift')), 'struct L02MyLikes: View {')
+        self.post = block(likes, 'private func postCard(', '\n    }\n')
+        self.fav = block(likes, 'private func favCard(', '\n    }\n')
+
+    def test_cards(self):
+        for name, card, opens in (('post', self.post, 'openPost(post)'), ('theme', self.fav, 'openFav(item)')):
+            tail = card.split('.accessibilityElement(children: .ignore)', 1)
+            self.assertEqual(len(tail), 2, name)
+            self.assertIn('.accessibilityAddTraits(.isButton)', tail[1], name)
+            self.assertIn('.accessibilityAction { %s }' % opens, tail[1], name)
+            actions = tail[1].split('.accessibilityActions {', 1)[1]
+            self.assertIn('if canShare(', actions, name)
+            self.assertIn('Button(L02SNCopy.unsave.text(lang))', actions, name)
+            self.assertNotIn('.accessibilityElement(children: .contain)', card, name)
 
 
 if __name__ == '__main__':

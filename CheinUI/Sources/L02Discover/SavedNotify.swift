@@ -309,10 +309,6 @@ struct L02MyLikes: View {
                 .l02Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 10)
-                // VoiceOver: the card's text is the way into the post (the card itself is a container).
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint(Text(CheinCopy(zh: "打开帖文", en: "Opens the post").text(lang)))
-                .accessibilityAction { openPost(post) }
             // A text-only live post has no picture box (the sample cards always carry their picture).
             if !isLive || post.imageURL != nil {
                 L02LivePicture(url: post.imageURL, fallback: L02Pic.post(post.id))
@@ -328,10 +324,7 @@ struct L02MyLikes: View {
                         .accessibilityLabel(Text(CheinCopy(zh: "\(post.likes) 个赞", en: "\(post.likes) likes").text(lang)))
                 } else {
                     Button {
-                        likeTaps += 1
-                        withAnimation(CheinMotion.pop) {
-                            if on { _ = liked.remove(post.id) } else { _ = liked.insert(post.id) }
-                        }
+                        toggleLike(post)
                     } label: {
                         lineLabel(on ? "heart.fill" : "heart", "\(post.likes + (on ? 1 : 0))", on ? CheinPaper.hot : CheinPaper.ink2)
                             .scaleEffect(on ? 1.06 : 1)
@@ -368,8 +361,38 @@ struct L02MyLikes: View {
             Button(role: .destructive) { unsave(Self.favKey("post", post.id)) } label: { Label(L02SNCopy.unsave.text(lang), systemImage: "heart.slash") }
         }
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(CheinCopy(zh: "查看收藏的动态", en: "View saved updates").text(lang)))
+        // VoiceOver: the card is one button that opens the post; 分享 and 取消收藏 (and the sample 点赞) are its actions.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(postSummary(post, liked: on)))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text(CheinCopy(zh: "打开帖文", en: "Opens the post").text(lang)))
+        .accessibilityAction { openPost(post) }
+        .accessibilityActions {
+            if canShare(item) {
+                Button(L02Copy.share.text(lang)) { startShare(item) }
+            }
+            Button(L02SNCopy.unsave.text(lang)) { unsave(Self.favKey("post", post.id)) }
+            if !isLive {
+                Button(CheinCopy(zh: "点赞", en: "Like").text(lang)) { toggleLike(post) }
+            }
+        }
+    }
+
+    /// The card read as one: author, text, likes and comments.
+    private func postSummary(_ post: L02PostCard, liked on: Bool) -> String {
+        let likes = post.likes + (on ? 1 : 0)
+        return CheinCopy(
+            zh: "\(post.who.zh)，\(post.text.zh)，\(likes) 个赞，\(post.comments) 条评论",
+            en: "\(post.who.en), \(post.text.en), \(likes) likes, \(post.comments) comments"
+        ).text(lang)
+    }
+
+    /// Samples only: live has no like write from here.
+    private func toggleLike(_ post: L02PostCard) {
+        likeTaps += 1
+        withAnimation(CheinMotion.pop) {
+            if liked.contains(post.id) { _ = liked.remove(post.id) } else { _ = liked.insert(post.id) }
+        }
     }
 
     private func lineLabel(_ symbol: String, _ count: String?, _ ink: Color) -> some View {
@@ -393,8 +416,8 @@ struct L02MyLikes: View {
         return ZStack(alignment: .bottomLeading) {
             L02LivePicture(url: item.imageURL, fallback: item.kind == "node" ? L02Pic.node(item.id) : L02Pic.topic(item.id))
                 .onTapGesture { openFav(item) }
-                .accessibilityLabel(Text(CheinCopy(zh: "打开\(item.name.zh)", en: "Open \(item.name.en)").text(lang)))
-                .accessibilityAddTraits(.isButton)
+                // VoiceOver reads the whole card as its button (below).
+                .accessibilityHidden(true)
             LinearGradient(colors: [.clear, CheinPaper.ground.opacity(0.78)], startPoint: .center, endPoint: .bottom)
                 .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
@@ -422,6 +445,17 @@ struct L02MyLikes: View {
         }
         .frame(maxWidth: .infinity, minHeight: favHeight, maxHeight: favHeight)
         .clipShape(CheinRadius.continuous(CheinRadius.m))
+        // VoiceOver: the card is one button that opens the theme; 分享 and 取消收藏 are its actions.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(CheinCopy(zh: "\(item.name.zh)，\(item.type.zh)", en: "\(item.name.en), \(item.type.en)").text(lang)))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { openFav(item) }
+        .accessibilityActions {
+            if canShare(shared) {
+                Button(CheinCopy(zh: "分享\(noun.zh)", en: "Share \(noun.en)").text(lang)) { startShare(shared) }
+            }
+            Button(L02SNCopy.unsave.text(lang)) { unsave(Self.favKey(item.kind, item.id)) }
+        }
         .contextMenu {
             Button { openFav(item) } label: { Label(L02Copy.view.text(lang), systemImage: "arrow.up.right") }
             if canShare(shared) {
