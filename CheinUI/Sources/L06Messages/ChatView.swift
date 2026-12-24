@@ -108,7 +108,8 @@ struct L06ChatView: View {
         .overlay { recorderOverlay }
         .overlay { liftOverlay }
         .overlay { viewerOverlay }
-        .overlay { sheetOverlay }
+        // 查找聊天记录, 路线, 表情 and the other chat panels: one system sheet at a time, above the keyboard.
+        .sheet(item: $sheet) { item in chatSheet(item) }
         .coordinateSpace(name: L06ChatSpace.name)
         .animation(CheinMotion.sheet, value: model.phase)
         .onChange(of: sheet) { _, _ in sheetQuery = "" }
@@ -1407,13 +1408,17 @@ struct L06ChatView: View {
         ])
     }
 
-    @ViewBuilder
-    var sheetOverlay: some View {
-        if let item = sheet {
-            L06SheetSurface(title: sheetTitle(item), covered: session.share, onClose: { sheet = nil }) {
-                sheetContent(item)
-            }
+    /// The same content as before in a system sheet: detents, grabber, swipe down and the system Close. Its safe area
+    /// follows the keyboard, so the search field stays above it. 表情 stays open after a tap, as it did.
+    func chatSheet(_ item: L06ChatSheet) -> some View {
+        CheinSheetRoot {
+            sheetContent(item)
+                .padding(CheinSpace.side)
+                .cheinSheetBody()
+                .cheinSheetBar(sheetTitle(item).text(lang), close: { sheet = nil })
         }
+        .cheinPresentation(.medium)
+        .environmentObject(session)
     }
 
     // MARK: - Composer
