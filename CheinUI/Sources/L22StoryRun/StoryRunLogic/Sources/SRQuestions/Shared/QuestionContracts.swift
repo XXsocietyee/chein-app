@@ -79,6 +79,8 @@ public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var rounds: Int
     /// 排序答错过以后服务器给的。杀掉重进也靠它再露出来。
     public var peek: QZPeek?
+    /// 排序：作者填了大词。没填就不画大词，右边让给字。
+    public var hasWord = true
     public init(id: String, title: String, body: QZBody, canHint: Bool = false, confirmed: QZPayload? = nil, rounds: Int = 0, peek: QZPeek? = nil) {
         self.id = id; self.title = title; self.body = body; self.canHint = canHint; self.confirmed = confirmed; self.rounds = rounds; self.peek = peek
     }

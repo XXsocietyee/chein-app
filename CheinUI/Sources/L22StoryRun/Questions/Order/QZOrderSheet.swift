@@ -195,7 +195,7 @@ public struct QZOrderKeepsake: View {
         }
         let letters = QZOrderWord(given)
         texts = items.map(\.text)
-        layout = QZOrderFace.layout(texts, context)
+        layout = QZOrderFace.layout(texts, context, hasWord: question.hasWord)
         word = QZOrderFace.word(letters, layout, context.look)
         spoken = QZOrderVoice.right(given)
     }
