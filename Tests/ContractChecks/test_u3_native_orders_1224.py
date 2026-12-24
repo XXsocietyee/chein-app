@@ -77,5 +77,32 @@ class PullToRefreshServerPagesTests(unittest.TestCase):
             self.assertLess(pull.index('session.toast('), pull.index('live = next'), name)
 
 
+class PullToRefreshDetailPagesTests(unittest.TestCase):
+    """No. 29: ticket-detail and coupon-detail pull to refresh without the loading reset."""
+
+    def detail(self, name, start, end):
+        return body(read(name), start, end)
+
+    def test_ticket_detail_gets_a_new_code_and_reads_the_order_facts(self):
+        page = self.detail('TicketViews.swift', 'struct L13TicketDetailView: View', 'private func readOrder() async')
+        present = body(read('TicketViews.swift'), '    private var present: some View {', '\n    }\n')
+        self.assertIn('.refreshable { await pullRefresh() }', present)
+        pull = body(page, 'private func pullRefresh() async {', '\n    }\n')
+        self.assertLess(pull.index('await issueLive()'), pull.index('await session.l13LoadOrder(data, id: ticket.orderID)'))
+        self.assertIn('session.toast(L13StateCopy.orderError', pull)
+        self.assertNotIn('"loading"', pull)
+
+    def test_coupon_detail_reads_the_coupon_and_keeps_the_page(self):
+        source = read('CouponViews.swift')
+        card = body(source, 'private func presentCard(_ coupon: L13Coupon) -> some View {', '\n    }\n')
+        self.assertIn('.refreshable { await pullRefresh() }', card)
+        detail = source[source.index('struct L13CouponDetailView: View'):]
+        pull = body(detail, 'private func pullRefresh() async {', '\n    }\n')
+        self.assertIn('let next: String = await session.l13LoadCoupon(data, id: id)', pull)
+        self.assertNotIn('"loading"', pull)
+        self.assertLess(pull.index('session.toast(L13StateCopy.couponsError'), pull.index('live = next'))
+        self.assertIn('await running.retry()', pull)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1578,6 +1578,18 @@ struct L13TicketDetailView: View {
         .task { await readOrder() }
     }
 
+    /// Live pull-to-refresh: a new code the way 刷新 gets one (no success toast on a pull), then this ticket's order
+    /// facts read again. A failed order read keeps the facts shown and says 加载失败 once.
+    private func pullRefresh() async {
+        guard let data = session.data else { return }
+        await issueLive()
+        guard !ticket.orderID.isEmpty else { return }
+        let facts: String = await session.l13LoadOrder(data, id: ticket.orderID)
+        if facts == "error", live != "error" {
+            session.toast(L13StateCopy.orderError, haptic: .error)
+        }
+    }
+
     /// Live: the wallet read has no order facts (number, time, 票种); read this ticket's own order once.
     private func readOrder() async {
         guard let data = session.data, order == nil, !ticket.orderID.isEmpty else { return }
@@ -1642,6 +1654,7 @@ struct L13TicketDetailView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, L13PresentMetrics.landMargin)
         }
+        .refreshable { await pullRefresh() }
     }
 
     /// `kicker: type · org`.

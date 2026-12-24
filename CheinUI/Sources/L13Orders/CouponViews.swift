@@ -217,6 +217,35 @@ struct L13CouponDetailView: View {
         apply(made.snapshot)
     }
 
+    /// Live pull-to-refresh: reads the coupon again without the loading reset. A running code session gets a fresh
+    /// code as 刷新 does (no toast); without one the code starts as on the first read. A failed pull keeps the page
+    /// and says 加载失败 once.
+    private func pullRefresh() async {
+        guard let data = session.data, let id = ref, !id.isEmpty else { return }
+        let next: String = await session.l13LoadCoupon(data, id: id)
+        guard next != "error" else {
+            session.toast(L13StateCopy.couponsError, haptic: .error)
+            return
+        }
+        if next == "normal", let running = codeSession {
+            await running.retry()
+            apply(running.snapshot)
+            return
+        }
+        codeSession?.end()
+        codeSession = nil
+        live = next
+        guard live == "normal" else { return }
+        guard let made = data.couponCode(id: id) else {
+            code = .off
+            return
+        }
+        codeSession = made
+        code = .loading
+        await made.start()
+        apply(made.snapshot)
+    }
+
     /// Live: map the redeem-code session into the page's own states.
     private func apply(_ next: L13CouponCodeSnapshot) {
         code = next
@@ -479,6 +508,7 @@ struct L13CouponDetailView: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, L13PresentMetrics.landMargin)
         }
+        .refreshable { await pullRefresh() }
         .background(CheinPaper.ground.ignoresSafeArea())
     }
 
