@@ -302,6 +302,19 @@ private func memory(_ messages: [U3ChatLiveMessage], more: Bool = false) -> U3Ch
     #expect(store.messages.map(\.id) == [1, 2, 5])
 }
 
+/// Sent while the chat was stale, then a page of newer messages: the older id never stands below them.
+@MainActor
+@Test func aMessageSentWhileStaleNeverStandsBelowNewerOnes() async {
+    let data = FakeChatData()
+    data.memory = memory([text(1, "a")])
+    let (store, _) = await openStore(data)
+    data.sendAnswers = [U3ChatLiveSend(clientID: "c1", result: .sent(text(5, "hi", from: me)))]
+    await store.send("hi")
+    data.latestPages = [page([text(8, "h"), text(9, "i")], more: true)]
+    #expect(await store.refreshLatest())
+    #expect(store.messages.map(\.id) == [8, 9])
+}
+
 @Test func onlyTheNewestRememberedMessagesShow() {
     let page = memory((1...40).map { text($0, "\($0)") }).newest(30)
     #expect(page.messages.map(\.id) == Array(11...40))

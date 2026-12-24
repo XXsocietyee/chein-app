@@ -871,9 +871,9 @@ final class U3ChatLiveStore: ObservableObject {
         switch read {
         case .loaded(let page):
             lastRead = now()
-            // Sent from here while the read ran: not in the answer yet, so it stays below it.
-            let known = Set(page.messages.map(\.id))
-            let sentMeanwhile = remembering ? messages.filter { !rememberedIDs.contains($0.id) && !known.contains($0.id) } : []
+            // Sent from here while the read ran and newer than the answer: it stays below it.
+            let newest = page.messages.map(\.id).max() ?? 0
+            let sentMeanwhile = remembering ? messages.filter { !rememberedIDs.contains($0.id) && $0.id > newest } : []
             apply(page, mode: .replace)
             messages += sentMeanwhile
             rememberedIDs = []
