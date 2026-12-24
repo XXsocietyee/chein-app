@@ -193,7 +193,7 @@
       if (state === 'missing-param') return mask('链接已失效', ['返回活动详情', { back: '' }]);
       if (state === 'need-pass') return mask('请先购买本主题门票后再开始', ['获取门票', { push: 'topic-pricing', params: '{"id":"t1"}' }]);
       if (state === 'signed-out') return mask('登录已过期，请重新登录', ['重新登录', { push: 'login' }]);
-      if (state === 'error') return `<div class="nav"><div class="side"><button class="glass-btn plain" data-back aria-label="返回">${I('back', 21)}</button></div><span class="t" style="opacity:1">外滩夜行计划</span><div class="side r"></div></div><div style="height:60px"></div>${ui.error({ title: '游戏没有加载出来', detail: '网络开小差了。你的进度已保存在本机，重新加载后会从第 3 章继续。', label: '重新加载' })}<div class="pad"><button class="btn secondary" data-back>返回活动详情</button></div>`;
+      if (state === 'error') return `<div class="nav"><div class="side"><button class="glass-btn plain" data-back aria-label="返回">${I('back', 21)}</button></div><span class="t" style="opacity:1">外滩夜行计划</span><div class="side r"></div></div><div style="height:60px"></div>${ui.error({ title: '加载失败', detail: '网络异常。进度已保存在本机，恢复后从第 3 章继续。', label: '重新加载' })}<div class="pad"><button class="btn secondary" data-back>返回活动详情</button></div>`;
       if (state === 'signup') return mask('你还没有报名这个场次', ['去报名', { push: 'activity-detail', params: '{"id":"a1"}' }]);
       if (state === 'empty') return mask('路线配置中', null, ['返回', { back: '' }]);
       if (state === 'intro') return intro();

@@ -68,7 +68,7 @@
       const alertNote = { 'alert-on': '已开启邀约提醒', 'alert-off': '未开启邀约提醒', 'alert-unsupported': '当前微信版本不支持邀约提醒' }[state] || '';
       const strip = merchant ? `<div class="group-title" style="margin-top:8px">协作邀请</div><div class="group"><div class="cell"><div class="tx"><b>邀约提醒</b>${alertNote ? `<span>${alertNote}</span>` : ''}</div><button class="toggle${alertOn ? ' on' : ''}" ${CH.act('inviteAlert', { on: alertOn ? 0 : 1 })} aria-label="邀约提醒" aria-pressed="${alertOn}"></button></div><div class="cell" ${CH.act('openInvite', { id: 'iv1', box: 'in' })} role="button"><div class="tx"><b>外滩夜行</b><span>外滩夜行俱乐部</span></div>${P.r3.dot('warn', '待确认')}${I('chev', 14).replace('<svg', '<svg class="chev"')}</div></div><div style="height:12px"></div>` : '';
       const predict = merchant ? `<div class="group" style="margin-bottom:8px"><div class="cell" data-toast="预测待答在主办工具里" role="button"><div class="tx"><b>预测待答</b><span>待公布答案</span></div>${I('chev', 14)}</div></div>` : '';
-      const inviteErr = state === 'invite-error' ? `<div class="banner err">${I('warn', 16)}邀请暂时没读到 <button class="link" style="margin-left:auto" ${CH.act('retryInvites')}>重试</button></div>` : '';
+      const inviteErr = state === 'invite-error' ? `<div class="banner err">${I('warn', 16)}邀请加载失败 <button class="link" style="margin-left:auto" ${CH.act('retryInvites')}>重试</button></div>` : '';
       const convs = Object.values(CH.convs).filter((c) => c.kind === 'im' && !c.hidden);
       const inbox = state === 'empty'
         ? ui.empty({ icon: 'bubble', title: '还没有消息', action: { label: '去发现找人', on: { tab: 'clubs' } } })
@@ -114,7 +114,7 @@
     P.toast(on ? '已开启邀约提醒' : '未开启邀约提醒');
     P.nav.setState(on ? 'alert-on' : 'alert-off');
   };
-  CH.acts.retryInvites = () => { P.toast('邀请暂时没读到'); P.nav.setState('normal'); };
+  CH.acts.retryInvites = () => { P.toast('邀请加载失败'); P.nav.setState('normal'); };
   CH.acts.inviteAnswer = (a) => {
     const v = CH.invites.in.find((x) => x.id === a.id); if (!v) return;
     v.status = a.ok ? '已接受' : '已拒绝'; v.tone = a.ok ? 'ok' : 'no';

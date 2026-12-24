@@ -163,7 +163,7 @@
       // applicants
       if (leader && status === 0) {
         html += `${B.sec('入队申请' + (TM.applicants.length ? ' · ' + TM.applicants.length : ''))}`;
-        if (state === 'applicants-error') html += B.inlineErr({ title: '入队申请没读到', action: '重试', on: { state: 'normal' } });
+        if (state === 'applicants-error') html += B.inlineErr({ title: '入队申请加载失败', action: '重试', on: { state: 'normal' } });
         else html += `<div class="clubs-b-card">${TM.applicants.length ? TM.applicants.map((a) => `<div class="clubs-b-member clubs-b-ins" data-aid="${a.id}"><img class="avatar" src="${a.avatar}" width="38" height="38" alt=""><div class="tx"><b>${esc(a.name)}</b><span>${esc(a.sub)}</span>${a.msg ? `<span>${esc(a.msg)}</span>` : ''}</div><button class="clubs-b-mini danger"${B.cb('tdAskReject', a.id)} aria-label="拒绝 ${esc(a.name)}">拒绝</button><button class="clubs-b-mini pri"${B.cb('tdApprove', a.id)} aria-label="同意 ${esc(a.name)}"${open ? '' : ' disabled'}>同意</button></div>`).join('') : '<div class="clubs-b-member"><div class="tx"><span>暂无申请</span></div></div>'}</div>`;
       }
       // members
@@ -234,7 +234,7 @@
       if (state === 'invite-expired') return head + ui.empty({ icon: 'clock', title: '邀请已过期', detail: '请让队长重新分享', action: { label: '返回上一页', primary: false, on: { back: '' } } });
       if (state === 'code-entry' || state === 'code-error') {
         const err = state === 'code-error';
-        return `${head}<div class="field${err ? ' err' : ''}" style="margin-top:12px"><label>加入码</label><input id="clubs-b-join-code" maxlength="40" placeholder="粘贴队长给的加入码" value="${err ? 'TEAM-0000' : ''}" aria-label="加入码" autocomplete="off"><div class="hint">${err ? '加入码不对，检查一下再输' : ''}</div></div>
+        return `${head}<div class="field${err ? ' err' : ''}" style="margin-top:12px"><label>加入码</label><input id="clubs-b-join-code" maxlength="40" placeholder="粘贴队长给的加入码" value="${err ? 'TEAM-0000' : ''}" aria-label="加入码" autocomplete="off"><div class="hint">${err ? '加入码不正确' : ''}</div></div>
           <div class="row pad"><button class="btn secondary small" data-toast="已从剪贴板粘贴"${B.cb('tjPaste')}>粘贴</button></div>
           <div class="clubs-b-cta"><button class="btn primary" id="clubs-b-join-next"${err ? '' : ' disabled'}${B.cb('tjNext')} aria-label="用加入码查找队伍">下一步</button></div>`;
       }

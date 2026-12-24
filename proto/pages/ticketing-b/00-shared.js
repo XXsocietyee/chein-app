@@ -142,7 +142,7 @@
   B.alive = (root) => root && root.isConnected && !root.classList.contains('leave');
   B.copy = (text, label) => { try { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {}); } catch (_) { /* clipboard blocked in previews */ } P.toast((label || '已复制') ); };
   B.mapSheet = (addr) => ({ title: addr, items: [{ t: '在苹果地图中打开', toast: '正在打开苹果地图' }, { t: '在高德地图中打开', toast: '正在打开高德地图' }, { t: '复制地址', toast: '地址已复制' }] });
-  B.csSheet = () => `<h4>联系客服</h4><div class="opt" data-push="channel-chat" data-params='{"name":"城瘾客服"}'><span class="ic">${P.icon('bubble', 20)}</span><div><b>在线客服</b><span>工作日 9:00–21:00 · 平均 2 分钟回复</span></div></div><div class="opt" data-dialog='{"title":"拨打 400-820-1234？","msg":"客服热线 9:00–21:00","ok":"呼叫","then":{"toast":"正在呼叫 400-820-1234"}}'><span class="ic">${P.icon('phone', 20)}</span><div><b>电话客服</b><span>400-820-1234</span></div></div><div class="opt" data-push="complaint"><span class="ic">${P.icon('pencil', 20)}</span><div><b>投诉与建议</b><span>提交后可在「我的投诉」查看进度</span></div></div>`;
+  B.csSheet = () => `<h4>联系客服</h4><div class="opt" data-push="channel-chat" data-params='{"name":"城瘾客服"}'><span class="ic">${P.icon('bubble', 20)}</span><div><b>在线客服</b><span>工作日 9:00–21:00 · 平均 2 分钟回复</span></div></div><div class="opt" data-dialog='{"title":"拨打 400-820-1234？","msg":"客服热线 9:00–21:00","ok":"呼叫","then":{"toast":"正在呼叫 400-820-1234"}}'><span class="ic">${P.icon('phone', 20)}</span><div><b>电话客服</b><span>400-820-1234</span></div></div><div class="opt" data-push="complaint"><span class="ic">${P.icon('pencil', 20)}</span><div><b>投诉建议</b><span>提交后可在「我的投诉」查看进度</span></div></div>`;
 
   /* ---------- lane CSS ---------- */
   const css = `

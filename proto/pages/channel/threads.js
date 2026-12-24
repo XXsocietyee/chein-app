@@ -425,7 +425,7 @@
         const chips = (c.place ? chip('pin', c.place, 'place') : '') + (c.activity ? chip('flag', c.activity, 'activity') : '');
         return `<div class="th2-cmp">
           <div class="th2-cbar"><button class="l" ${CH.act('cmpCancel', !!editId)}>取消</button><b>${editId ? '编辑帖文' : '新建帖文'}</b><span class="r">${editId ? '' : `<button data-sheet="drafts" aria-label="草稿箱">${sv('draft')}</button>`}<button ${at({ asheet: { items: [{ t: '定时发布', toast: '已设置：今天 19:00 发布' }, { t: '添加地点', chanact: 'cmpPlace' }, { t: '关联活动', sheet: 'activity' }, { t: '发到俱乐部', sheet: 'club' }] } })} aria-label="更多">${sv('more')}</button></span></div>
-          ${state === 'failed' ? `<div class="banner err" style="margin:6px 16px 0">${P.icon('warn', 16)}发布失败：网络开小差了 <button class="link" style="margin-left:auto" ${CH.act('cmpPublish', editId)}>重试</button></div>` : ''}
+          ${state === 'failed' ? `<div class="banner err" style="margin:6px 16px 0">${P.icon('warn', 16)}发布失败，请检查网络 <button class="link" style="margin-left:auto" ${CH.act('cmpPublish', editId)}>重试</button></div>` : ''}
           <div class="th2-ed"><div class="th2-rail"><img src="${P.data.me.avatar}" alt=""><i></i><img class="sm" src="${P.data.me.avatar}" alt=""></div>
             <div class="th2-ecol"><div class="who">${esc(P.data.me.name)}${editId ? '' : `<span class="sep" style="color:var(--ink3);display:inline-flex">${sv('chev', 13)}</span><button class="${topicLbl ? 'set' : ''}" data-sheet="topic">${esc(topicLbl || '社群或话题')}</button>`}</div>
               <textarea data-cmp-text maxlength="8000" placeholder="有什么新鲜事？" aria-label="帖文内容">${esc(text)}</textarea>

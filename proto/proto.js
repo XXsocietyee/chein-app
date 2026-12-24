@@ -195,7 +195,7 @@
     st.textContent = `.cy-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 16px;text-align:center}.cy-empty--fill{flex:1;min-height:280px}.cy-empty-art{position:relative;width:180px;height:173px;margin-bottom:12px}.cy-empty--lg .cy-empty-art{width:260px;height:250px}.cy-empty-art__bg,.cy-empty-art__figure{position:absolute;object-fit:contain}.cy-empty-art__bg{left:0;top:0;width:100%;height:100%}.cy-empty-art__figure{left:21.17%;top:14%;width:57.8%;height:72%}.cy-empty-title{font:600 16px/1.4 var(--sys);color:var(--ink)}.cy-empty--lg .cy-empty-title{font-size:18px}.cy-empty-sub{margin:6px 0 0;font-size:13px;color:var(--ink3)}`;
     document.head.appendChild(st);
   }
-  P.ui.error = (o) => stateBox((o && o.icon) || 'warn', (o && o.title) || '加载失败', (o && o.detail) || '网络开小差了，请稍后重试', { label: (o && o.label) || '重试', on: (o && o.on) || { busy: '', 'busy-then': { state: 'normal' } } });
+  P.ui.error = (o) => stateBox((o && o.icon) || 'warn', (o && o.title) || '加载失败', (o && o.detail) || '网络异常，请稍后重试', { label: (o && o.label) || '重试', on: (o && o.on) || { busy: '', 'busy-then': { state: 'normal' } } });
   P.ui.signedOut = (o) => stateBox('person', (o && o.title) || '登录后查看', (o && o.detail) || '登录城瘾，同步你的票夹、俱乐部和城市印记', { label: '登录', on: { push: 'login' } });
   P.ui.noPermission = (o) => stateBox('lock', (o && o.title) || '暂无权限', (o && o.detail) || '这个页面只对成员开放', (o && o.action) || { label: '返回', on: { back: '' } });
   P.ui.offline = () => `<div class="banner err">${P.icon('wifioff', 16)}网络未连接，显示的是上次缓存的内容</div>`;

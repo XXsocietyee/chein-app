@@ -55,7 +55,7 @@
   P.sheets['tb2-cs'] = () => `<h4>${T('联系客服', 'Contact support')}</h4>${R.list([
     { icon: 'bubble', title: T('在线客服', 'Chat with support'), sub: T('9:00–21:00 · 约 2 分钟回复', '9:00–21:00 · replies in ~2 min'), on: { push: 'channel-chat', params: { name: '城瘾客服' } } },
     { icon: 'phone', title: T('电话客服', 'Call support'), sub: '400-820-1234', on: { dialog: { title: T('拨打 400-820-1234？', 'Call 400-820-1234?'), ok: T('呼叫', 'Call'), then: { toast: T('正在呼叫', 'Calling') } } } },
-    { icon: 'pencil', title: T('投诉与建议', 'Feedback'), on: { push: 'complaint' } },
+    { icon: 'pencil', title: T('投诉建议', 'Feedback'), on: { push: 'complaint' } },
   ])}<div class="r2-pad"></div>`;
 
   /* ======================= orders data ======================= */
@@ -101,7 +101,7 @@
       if (state === 'signed-out') return R.signedOut();
       if (state === 'no-permission') return noPerm(T('当前身份不能查看订单', 'This account can’t see orders'));
       if (state === 'loading') return seg + '<div class="r2-pad"></div>' + R.skeleton('list');
-      if (state === 'error') return seg + R.error({ title: T('订单没有加载出来', 'Couldn’t load orders') });
+      if (state === 'error') return seg + R.error({ title: T('加载失败', "Couldn't load") });
       if (state === 'empty') return R.empty({ icon: 'ticket', title: T('还没有订单', 'No orders yet'), sub: T('报名的路线和活动会出现在这里', 'Routes and events you join show up here'), action: [T('去发现', 'Explore'), { push: 'topic-list' }] });
       const groups = MONTHS.map(([m, ids]) => `<section class="tb2-grp" data-grp>${mh(m)}${R.list(ids.map(ord).filter(Boolean).map(olRow))}</section>`).join('');
       return `${seg}${state === 'partial' ? banner(T('订单没刷新，显示的是上次结果', 'Not refreshed — showing last results'), retry()) : ''}
@@ -169,7 +169,7 @@
     },
     render: ({ state, params }) => {
       if (state === 'loading') return R.skeleton('detail');
-      if (state === 'error') return R.error({ title: T('订单没有加载出来', 'Couldn’t load this order') });
+      if (state === 'error') return R.error({ title: T('加载失败', "Couldn't load") });
       if (state === 'failed') return R.error({ icon: 'clock', title: T('订单暂时读不到', 'Order not available yet'), sub: T('稍后再试', 'Try again in a moment') });
       if (state === 'denied') return R.empty({ icon: 'lock', title: T('无权查看这笔订单', 'You can’t view this order'), sub: T('请用下单账号登录', 'Sign in with the account that placed it'), action: [T('切换账号', 'Switch account'), { push: 'login' }] });
       if (state === 'signed-out') return R.signedOut();
@@ -497,7 +497,7 @@
       if (state === 'signed-out') return R.signedOut();
       if (state === 'no-permission') return noPerm(T('当前身份不能查看这些优惠券', 'This account can’t see these coupons'));
       if (state === 'loading') return seg + '<div class="r2-pad"></div>' + R.skeleton('list');
-      if (state === 'error') return seg + R.error({ title: T('优惠券没有加载出来', 'Couldn’t load coupons') });
+      if (state === 'error') return seg + R.error({ title: T('加载失败', "Couldn't load") });
       if (state === 'empty') return seg + R.empty({ seal: '券', title: T('还没有优惠券', 'No coupons yet'), sub: T('通关和探店会得到商家券', 'Finish routes to earn shop coupons') });
       const rows = B.coupons.map((c) => {
         const s = CPS(c);
@@ -545,7 +545,7 @@
       else if (state === 'expired' || state === 'unavailable') stub = `<div class="tb2-sealstub">${R.seal(state === 'expired' ? '期' : '废', { z: 84, off: true })}<b>${state === 'expired' ? T('已过期', 'Expired') : T('已失效', 'Void')}</b><span>${state === 'expired' ? T('12月1日到期', 'Ended 12月1日') : T('平台已停用这张券', 'Voided by the platform')}</span></div>`;
       else if (state === 'not-started') stub = `<div class="tb2-sealstub">${I('clock', 40)}<b>${T('还没到可用时间', 'Not usable yet')}</b><span>${T('12月15日 10:00 起', 'From 12月15日 10:00')}</span></div>`;
       else if (state === 'loading') stub = `<div class="tb2-stub big"><div class="tb2-qrph lg"><i class="r2-sk"></i></div><span class="tb2-cap">${T('生成中…', 'Generating…')}</span></div>`;
-      else if (state === 'error') stub = `<div class="tb2-stub big"><div class="tb2-qrph lg err">${I('warn', 28)}<b>${T('核销码没加载出来', 'Code didn’t load')}</b><button type="button" class="r2-btn tinted" data-tb="tb2-cqretry">${T('重试', 'Try again')}</button></div></div>`;
+      else if (state === 'error') stub = `<div class="tb2-stub big"><div class="tb2-qrph lg err">${I('warn', 28)}<b>${T('核销码加载失败', "Couldn't load the code")}</b><button type="button" class="r2-btn tinted" data-tb="tb2-cqretry">${T('重试', 'Try again')}</button></div></div>`;
       else stub = `<div class="tb2-stub big" data-cq><span class="c7-qr-wrap">${P.c7.qr(c.id + CQ.seed, { size: 208, label: T('核销码', 'Coupon code') })}</span><span class="tb2-cap">${T('出示给店员扫码', 'Show this to the staff')}</span></div>`;
       const live = state === 'normal' || state === 'poll-error';
       const dim = state === 'expired' || state === 'unavailable';
@@ -578,7 +578,7 @@
     render: ({ state }) => {
       if (state === 'signed-out') return R.signedOut();
       if (state === 'loading') return R.skeleton('list');
-      if (state === 'error') return R.error({ title: T('积分明细没有加载出来', 'Couldn’t load points') });
+      if (state === 'error') return R.error({ title: T('加载失败', "Couldn't load") });
       if (state === 'empty') return R.empty({ seal: '分', title: T('还没有积分记录', 'No points yet'), sub: T('打卡和通关都会得到积分', 'Check-ins and finishes earn points') });
       const sel = state === 'income' || state === 'income-empty' ? 1 : state === 'expense-empty' ? 2 : 0;
       const seg = P.ui.seg([T('全部', 'All'), T('获得', 'Earned'), T('使用', 'Spent')], state === 'normal' ? PH.seg : sel);
@@ -617,10 +617,10 @@
       if (state === 'signed-out') return R.signedOut();
       if (state === 'no-permission') return noPerm(T('当前身份不能查看提现记录', 'This account can’t see withdrawals'));
       if (state === 'loading') return R.skeleton('list');
-      if (state === 'error') return R.error({ title: T('提现记录没有加载出来', 'Couldn’t load withdrawals') });
+      if (state === 'error') return R.error({ title: T('加载失败', "Couldn't load") });
       if (state === 'empty') return R.empty({ icon: 'tb-wallet', title: T('还没有提现记录', 'No withdrawals yet'), action: [T('去提现', 'Withdraw'), { back: '' }] });
       const tail = state === 'more' ? `<button type="button" class="r2-btn plain tb2-more" data-tb="tb2-whmore">${T('加载更多', 'Load more')}</button>`
-        : state === 'more-error' ? foot(`${T('更早的记录没有加载出来', 'Couldn’t load older records')} ${retry(T('重试', 'Retry'), { state: 'more' })}`, { err: true, cls: 'tb2-center' }) : '';
+        : state === 'more-error' ? foot(`${T('更早的记录加载失败', "Couldn't load older records")} ${retry(T('重试', 'Retry'), { state: 'more' })}`, { err: true, cls: 'tb2-center' }) : '';
       return `<div class="tb2-stats">${R.stats([{ v: '¥2,108', l: T('累计到账', 'Paid out') }, { v: '¥320', l: T('处理中', 'Processing') }], { cols: 2 })}</div>
         ${mh(T('全部记录', 'All records'))}<div class="r2-list" data-wlist>${B.withdrawals.map(wdRow).join('')}</div>${tail}${pad}`;
     },
@@ -641,7 +641,7 @@
     render: ({ state }) => {
       if (state === 'signed-out') return R.signedOut();
       if (state === 'loading') return R.skeleton('detail');
-      if (state === 'error') return R.error({ title: T('收益没有加载出来', 'Couldn’t load earnings') });
+      if (state === 'error') return R.error({ title: T('加载失败', "Couldn't load") });
       if (state === 'empty') return big('¥0.00', T('可提现', 'Available')) + R.empty({ icon: 'tb-wallet', title: T('暂无可提现收益', 'Nothing to withdraw yet'), sub: T('活动结束 7 天后可提现', 'Available 7 days after an event') });
       return `${big('¥320.00', T('可提现', 'Available'))}
         <div class="tb2-stats">${R.stats([{ v: '¥128.50', l: T('待结算', 'Settling') }, { v: '¥1,688', l: T('累计收益', 'Total earned') }], { cols: 2 })}</div>
@@ -686,7 +686,7 @@
       if (state === 'signed-out') return R.signedOut();
       if (state === 'denied') return noPerm(T('当前身份不能查看发布的券', 'This account can’t see published coupons')).replace(/data-back=''/, `data-push='coupon-wallet'`).replace(T('返回', 'Go back'), T('我的优惠券', 'My coupons'));
       if (state === 'denied-merchant') return R.empty({ icon: 'lock', title: T('当前身份不能查看', 'No access with this account'), sub: T('用商家账号登录后查看', 'Sign in with the shop account'), action: [T('切换账号', 'Switch account'), { push: 'login' }] });
-      if (state === 'error') return R.error({ title: T('优惠券没有加载出来', 'Couldn’t load coupons') });
+      if (state === 'error') return R.error({ title: T('加载失败', "Couldn't load") });
       if (state === 'bad-response') return R.error({ icon: 'warn', title: T('服务返回异常', 'Something went wrong'), sub: T('稍后再试', 'Try again later') });
       if (state === 'empty') return R.empty({ seal: '券', title: T('还没有发布优惠券', 'No coupons published'), sub: T('在小程序商家后台发布', 'Publish from the mini-program') });
       if (state === 'stopped') PC.stopped = true;
@@ -724,7 +724,7 @@
       if (state === 'unavailable') return R.empty({ icon: 'lock', title: T('发票功能暂未开放', 'Invoices aren’t available yet') });
       const seg = P.ui.seg([T('全部', 'All'), T('处理中', 'Open'), T('已开具', 'Issued'), T('已驳回', 'Rejected'), T('已撤回', 'Withdrawn')], state === 'filter-empty' ? 1 : state === 'normal' ? IVL.seg : 0);
       if (state === 'loading') return seg + '<div class="r2-pad"></div>' + R.skeleton('list');
-      if (state === 'error') return seg + R.error({ title: T('发票记录没有加载出来', 'Couldn’t load invoices') });
+      if (state === 'error') return seg + R.error({ title: T('加载失败', "Couldn't load") });
       if (state === 'empty') return R.empty({ icon: 'tb-doc', title: T('还没有发票', 'No invoices yet'), sub: T('已付款的订单可以申请', 'Request one for a paid order') }) + ivCta;
       if (state === 'filter-empty') return seg + R.empty({ icon: 'tray', title: T('没有处理中的发票', 'No open invoices') }) + ivCta;
       const rec = state === 'unknown' ? recovery(T('上次申请结果未确认', 'Last request unconfirmed'), T('确认前请勿重复提交', 'Don’t submit again yet'), T('查询', 'Check'))
@@ -766,7 +766,7 @@
       if (state === 'signed-out') return R.signedOut();
       if (state === 'unavailable') return R.empty({ icon: 'lock', title: T('发票功能暂未开放', 'Invoices aren’t available yet') });
       if (state === 'loading') return R.skeleton('list');
-      if (state === 'error') return R.error({ title: T('开票信息没有加载出来', 'Couldn’t load invoice details') });
+      if (state === 'error') return R.error({ title: T('加载失败', "Couldn't load") });
       if (params && params.order && !Object.keys(AP.sel).length) { AP.sel[params.order === 'o1' ? 'o1' : params.order] = true; AP.issuer = 'g1'; }
       const t = state === 'no-title' ? null : ttl(AP.title);
       const titleBlock = R.sec(T('抬头', 'Title')) + (t
@@ -831,7 +831,7 @@
       if (state === 'signed-out') return R.signedOut();
       if (state === 'unavailable') return R.empty({ icon: 'lock', title: T('发票功能暂未开放', 'Invoices aren’t available yet') });
       if (state === 'loading') return R.skeleton('detail');
-      if (state === 'error') return R.error({ title: T('发票申请没有加载出来', 'Couldn’t load this invoice') });
+      if (state === 'error') return R.error({ title: T('加载失败', "Couldn't load") });
       const base = B.invoices.find((x) => x.id === (params && params.id)) || B.invoices[0];
       const key = ID_KEY[state] || base.key;
       const inv = Object.assign({}, base, key === 'issued' && !base.invoiceNo ? { invoiceNo: '26312000000041183572', issued: '12月11日 10:22' } : {}, key === 'rejected' && !base.reason ? { reason: '抬头名称与付款人信息不一致，请核对后重新申请' } : {});
@@ -868,7 +868,7 @@
       if (state === 'signed-out') return R.signedOut();
       if (state === 'unavailable') return R.empty({ icon: 'lock', title: T('发票功能暂未开放', 'Invoices aren’t available yet') });
       if (state === 'loading') return R.skeleton('list');
-      if (state === 'error') return R.error({ title: T('发票抬头没有加载出来', 'Couldn’t load titles') });
+      if (state === 'error') return R.error({ title: T('加载失败', "Couldn't load") });
       const lock = state === 'unknown';
       const add = R.cta(`<button class="r2-btn primary"${lock ? ' disabled' : ''} data-push="invoice-title-edit">${I('plus', 18)}${T('新增抬头', 'Add title')}</button>`);
       if (state === 'empty' || !B.titles.length) return R.empty({ icon: 'tb-doc', title: T('还没有发票抬头', 'No invoice titles'), sub: T('单位或个人都可以', 'Company or personal') }) + add;
@@ -889,7 +889,7 @@
       if (state === 'signed-out') return R.signedOut();
       if (state === 'unavailable') return R.empty({ icon: 'lock', title: T('发票功能暂未开放', 'Invoices aren’t available yet') });
       if (state === 'loading') return R.skeleton('list');
-      if (state === 'error') return R.error({ title: T('发票抬头没有加载出来', 'Couldn’t load this title') });
+      if (state === 'error') return R.error({ title: T('加载失败', "Couldn't load") });
       const editing = state === 'edit' || !!(params && params.id && state !== 'normal');
       const src = editing ? ttl((params && params.id) || 'h1') : null;
       const key = (editing ? 'e' : 'n') + ((params && params.id) || '');

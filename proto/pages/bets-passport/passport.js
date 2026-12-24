@@ -43,7 +43,7 @@
     nav: { title: '季节印章', right: [{ icon: 'info', label: '公平规则', on: { sheet: 'bp-rules' } }] },
     render: ({ state, ui }) => {
       if (state === 'loading') return `<div class="bp-sk"><i class="hero"></i><div>${'<i></i>'.repeat(4)}</div></div>`;
-      if (state === 'error') return ui.error({ title: '印章册没有读到' });
+      if (state === 'error') return ui.error({ title: '加载失败' });
       if (state === 'empty') return `<div class="bp-empty">${BP.seal('?', 'hidden', 132)}<b>还没有季节印章</b><span>上新时通知你</span><button class="btn primary small"${at({ toggle: '已开启', toast: '上新时会提醒你' })}>开启上新提醒</button></div>${fair()}`;
       const guest = state === 'signed-out';
       const cur = BP.sets.find((s) => s.id === 'winter-old');

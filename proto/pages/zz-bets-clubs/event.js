@@ -23,7 +23,7 @@
     states: ['normal', 'going', 'paid', 'full', 'ended', 'cancelled', 'error'],
     nav: false,
     render: ({ state }) => {
-      if (state === 'error') return `<div class="bc-inv"><div class="bc-inv-web">${I('lock', 11)} ${EV.link}</div>${ui.error({ title: '活动没能打开', detail: '网络开小差了，请稍后重试', label: '重新加载' })}</div>`;
+      if (state === 'error') return `<div class="bc-inv"><div class="bc-inv-web">${I('lock', 11)} ${EV.link}</div>${ui.error({ title: '活动没能打开', detail: '网络异常，请稍后重试', label: '重新加载' })}</div>`;
       const going = EV.going + (state === 'going' ? 1 : 0);
       const tag = state === 'cancelled' ? `<span class="bc-cv-st">${P.r3.dot('bad', '已取消')}</span>` : state === 'ended' ? `<span class="bc-cv-st">${P.r3.dot('off', '已结束')}</span>`
         : state === 'full' ? `<span class="bc-cv-st">${P.r3.dot('warn', '已满 · 可候补')}</span>` : state === 'going' ? `<span class="bc-cv-st">${P.r3.dot('ok', '你会去')}</span>` : '';

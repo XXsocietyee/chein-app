@@ -256,7 +256,7 @@
     nav: { title: '', clear: true },
     render: ({ state, params }) => {
       if (state === 'loading') return `<div class="xm-od-load">${ui.empty({ icon: 'clock', title: '订单详情加载中' })}</div>`;
-      if (state === 'error') return `<div class="xm-od-load">${ui.error({ title: '网络异常，订单没有读到', detail: ' ', label: '重试' })}</div>`;
+      if (state === 'error') return `<div class="xm-od-load">${ui.error({ title: '加载失败', detail: ' ', label: '重试' })}</div>`;
       if (state === 'failed') return `<div class="xm-od-load">${ui.error({ title: '订单暂时读不到', detail: ' ', label: '重试' })}</div>`;
       if (state === 'denied' || state === 'signed-out' || state === 'missing-param') {
         const why = state === 'missing-param' ? '订单参数缺失或无效' : (state === 'signed-out' ? '请先登录' : '无权查看这笔订单');

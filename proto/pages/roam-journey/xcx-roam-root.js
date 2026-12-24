@@ -453,7 +453,7 @@
     let body = '';
     if (!fold) {
       if (state === 'denied' || state === 'no-permission') body = `<div class="xcx-empty"><b>当前内容无法查看</b></div>`;
-      else if (state === 'error') body = `<div class="xcx-err"><b>出错了</b>${btn('重试', { busy: '', 'busy-then': { state: 'normal' } })}</div>`;
+      else if (state === 'error') body = `<div class="xcx-err"><b>加载失败</b>${btn('重试', { busy: '', 'busy-then': { state: 'normal' } })}</div>`;
       else if (state === 'loading') body = `<div class="xcx-h" role="status" aria-label="正在读取附近活动"><div class="xcx-ac xcx-sk"></div><div class="xcx-ac xcx-sk"></div></div>`;
       else if (state === 'empty' || state === 'loc-error') body = `<div class="xcx-empty" data-push="roam-nearby" role="button" aria-label="附近暂无活动，打开地图寻找附近活动"><b>附近暂无活动</b><span>打开地图寻找附近活动</span></div>`;
       else if (city) body = `<div class="xcx-h">${CITY.map((p) => acard(p, { state: 'entry-place' })).join('')}</div>`;
@@ -493,7 +493,7 @@
       return `<div class="u1-pass" aria-busy="true">${fogHead(true)}${letter()}<div role="status" aria-label="正在读取漫游护照">${tot(['—', '—', '—', '—'])}</div></div>`;
     }
     if (state === 'passport-error') {
-      return `<div class="u1-pass">${letter()}<div class="xcx-err"><b>漫游护照读取失败</b>${btn('重试', { busy: '', 'busy-then': { state: 'passport' } })}</div></div>`;
+      return `<div class="u1-pass">${letter()}<div class="xcx-err"><b>漫游护照加载失败</b>${btn('重试', { busy: '', 'busy-then': { state: 'passport' } })}</div></div>`;
     }
     const guest = state === 'signed-out';
     const tiles = [
@@ -569,7 +569,7 @@
   function mapScreen(state) {
     const shops = state === 'shops' || state === 'shops-error';
     const tips = [];
-    if (state === 'map-slow') tips.push(`<div class="xcx-tip" data-state="map" role="button">地图没加载出来 · 重试</div>`);
+    if (state === 'map-slow') tips.push(`<div class="xcx-tip" data-state="map" role="button">地图加载失败 · 重试</div>`);
     if (state === 'idle') tips.push(`<div class="xcx-tip">${I('pin', 14)}原地停留中</div>`);
     if (state === 'map-recover') tips.push(`<div class="xcx-tip" data-busy data-busy-then='{"state":"map"}'>${I('warn', 14)}点亮的格子还没确认 · 确认</div>`);
     if (state === 'offline') tips.push(`<div class="xcx-tip">${I('warn', 14)}网络不稳定，足迹先记在这台手机上</div>`);

@@ -144,7 +144,7 @@
   rebuild('roam-history', ['normal', 'partial', 'local', 'more'], ({ state }) => {
     const groups = []; HIST.forEach((h) => { if (h.month) groups.push({ m: h.month, rows: [] }); groups[groups.length - 1].rows.push(h); });
     return `${RJ.lt('漫游记录')}
-      ${state === 'partial' ? `<div class="banner err" role="button" data-state="normal">${I('warn', 16)}部分记录没读到 · 轻点重试</div>` : ''}
+      ${state === 'partial' ? `<div class="banner err" role="button" data-state="normal">${I('warn', 16)}部分记录加载失败 · 轻点重试</div>` : ''}
       ${state === 'local' ? `<div class="banner">${I('info', 16)}本机补充记录暂时无法读取</div>` : ''}
       ${R4.stats([{ v: '0.1', u: 'km', l: '总距离' }, { v: '3', l: '次漫游' }, { v: '97:07', l: '用时' }], { cols: 3, cls: 'big' })}
       <div class="r4-tools">${[['calendar', '那年今日', 'tools-anniversary'], ['filter', '月度回顾', 'tools-monthly-recap'], ['down', '导出', 'tools-export']].map(([ic, t, id]) => `<button type="button"${at({ push: id })}>${I(ic, 16)}${t}</button>`).join('')}</div>
@@ -167,7 +167,7 @@
       ${pending ? `<div class="row" style="gap:10px;margin:12px 20px 0"><button class="btn secondary" style="height:44px;flex:1" data-busy data-busy-then='{"toast":"仍在确认中"}'>查询状态</button><button class="btn secondary" style="height:44px;flex:1" data-busy data-busy-then='{"state":"normal"}'>重新核验</button></div>` : ''}
       ${R4.sec('店铺相册')}
       <div class="r4-gal">${gal.map((g, i) => `<button type="button" style="background-image:url(${g})"${at({ sheet: 'photo' })} aria-label="照片 ${i + 1}"></button>`).join('')}</div>
-      ${state === 'merchant-error' ? `<div class="banner err" style="margin-top:24px" role="button" data-busy data-busy-then='{"state":"normal"}'>${I('warn', 16)}商家信息没读到 · 轻点重试</div>` : R4.list([
+      ${state === 'merchant-error' ? `<div class="banner err" style="margin-top:24px" role="button" data-busy data-busy-then='{"state":"normal"}'>${I('warn', 16)}商家信息加载失败 · 轻点重试</div>` : R4.list([
         { t: '招牌 · 手冲苏州河拼配', img: RJ.covers[2], s: '每日限量 20 杯', on: { sheet: 'featured' } },
         { t: '品类', v: '咖啡 · 轻食' },
         { t: '收费', v: '到店消费' },
@@ -305,8 +305,8 @@
     '六站全印': 'All six sealed', '第 4 站 · 进行中': 'Stop 4 · in progress', '外滩夜行 · 圣诞颂歌 · 12月10日': 'Bund Night Walk · A Christmas Carol · Dec 10', '解谜分': 'Puzzle points', '共 128 人': 'of 128', '名次': 'Rank', '本局': 'This run', '节点': 'Stops',
     '3 条': '3', '3 人': '3 people', '距离': 'Distance', '探索度': 'Explored', '探店': 'Shops', '到达': 'Arrived', '印章': 'Seals', '点亮的地点': 'Places lit', '解锁奖励': 'Rewards', '这次没有点亮新地点': 'No new places this time', '这次没有解锁新奖励': 'No new rewards this time', '仅平台记录': 'Platform record only', '没有连续轨迹': 'No continuous track', '回放': 'Replay',
     '城市线路': 'City routes', '更多主题': 'More themes', '站点': 'Stops', '这条线路还没有站点': 'No stops on this route yet', '沿这条线路漫游': 'Roam this route', '官方线路 · 上海': 'Official route · Shanghai', '看看其他线路': 'See other routes', '时长': 'Duration',
-    '总距离': 'Total', '加载更多': 'Load more', '部分记录没读到 · 轻点重试': 'Some records did not load · tap to retry',
-    '营业中 · 10:00–22:00': 'Open · 10:00–22:00', '地点挑战 · 到店互动': 'Place challenge · in store', '拍照 · 观察题 · 领 5 元券': 'Photo · observation · ¥5 coupon', '已完成 · 勋章已收进收藏': 'Done · badge collected', '未完成': 'Not done', '店铺相册': 'Photos', '店铺': 'Shop', '招牌 · 手冲苏州河拼配': 'Signature · Suzhou Creek pour-over', '每日限量 20 杯': '20 cups a day', '玩家评价': 'Reviews', '4.8 · 12 条': '4.8 · 12', '评价': 'Review', '查询状态': 'Check status', '重新核验': 'Verify again', '商家信息没读到 · 轻点重试': "Shop info didn't load · tap to retry", '收费': 'Payment', '地址': 'Address', '南苏州路 1295 号': '1295 S Suzhou Rd',
+    '总距离': 'Total', '加载更多': 'Load more', '部分记录加载失败 · 轻点重试': "Couldn't load some records · Tap to retry",
+    '营业中 · 10:00–22:00': 'Open · 10:00–22:00', '地点挑战 · 到店互动': 'Place challenge · in store', '拍照 · 观察题 · 领 5 元券': 'Photo · observation · ¥5 coupon', '已完成 · 勋章已收进收藏': 'Done · badge collected', '未完成': 'Not done', '店铺相册': 'Photos', '店铺': 'Shop', '招牌 · 手冲苏州河拼配': 'Signature · Suzhou Creek pour-over', '每日限量 20 杯': '20 cups a day', '玩家评价': 'Reviews', '4.8 · 12 条': '4.8 · 12', '评价': 'Review', '查询状态': 'Check status', '重新核验': 'Verify again', '商家信息加载失败 · 轻点重试': "Couldn't load shop info · Tap to retry", '收费': 'Payment', '地址': 'Address', '南苏州路 1295 号': '1295 S Suzhou Rd',
     '上海 · 12月11日 · 多云 9°': 'Shanghai · Dec 11 · cloudy 9°', '路线': 'Route', '走到哪亮到哪': 'Light up wherever you walk', '设置': 'Settings', '出发前': 'Before you go', '定位': 'Location', '离线 · 轨迹先存在本机': 'Offline · track saved on this phone', '上一次漫游还没结束 · 已走 1.4 km': 'Last roam not finished · 1.4 km walked', '用来点亮你走过的街区': 'To light up the streets you walk', '邀请同行': 'Invite',
   });
 })(window.Proto);

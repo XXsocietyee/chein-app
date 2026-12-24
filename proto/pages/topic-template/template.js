@@ -769,7 +769,7 @@
       const top = `<div class="topic-template-sh-top">${P.ui.seg([{ t: '主题', icon: P.tplTabIcons ? P.tplTabIcons.topic : 'assets/core/tpl-tab-topic.svg' }, { t: '玩法', icon: P.tplTabIcons ? P.tplTabIcons.game : 'assets/core/tpl-tab-game.svg' }], tab, 'shx', 'icon')}<button class="topic-template-sh-search" data-push="search">${I('search', 15)}搜索主题与玩法</button></div>`;
       const glow = tab === 0 ? THEMES.find((t) => t.key === FEATURED_TOPICS[LIVE.shelf.feat]).glow : 'rgba(0,0,0,0)';
       if (state === 'loading') return `<div class="topic-template-sh">${top}<div style="height:12px"></div>${P.ui.skeleton('list')}</div>`;
-      if (state === 'error') return `<div class="topic-template-sh">${top}${P.ui.error({ title: tab === 0 ? '主题加载失败' : '玩法加载失败', detail: '网络开小差了，请稍后重试' })}</div>`;
+      if (state === 'error') return `<div class="topic-template-sh">${top}${P.ui.error({ title: tab === 0 ? '主题加载失败' : '玩法加载失败', detail: '网络异常，请稍后重试' })}</div>`;
       if (state === 'empty') return `<div class="topic-template-sh">${top}${P.ui.empty({ icon: 'sparkle', title: tab === 0 ? '还没有主题' : '还没有玩法', detail: '上新后会出现在这里，也可以自己发布一个', action: { label: '去发布', on: { sheet: 'publish' } } })}</div>`;
       const feats = FEATURED_TOPICS.map((k) => THEMES.find((t) => t.key === k));
       const featG = FEATURED_GAMES.map((f) => SHELF_G.find((g) => g.title === f[0]));

@@ -796,7 +796,7 @@
     ]) + R.note(T('输入已保留。终止只针对未执行的原请求；已经提交的业务不会撤销。', 'Your input is kept. Stopping only affects a request that hasn’t run.'), T('说明', 'Details')));
     if (s === 'success') parts.push(`<div class="r2ta-gap"></div>${status({ icon: 'check', tint: C.ok, title: T('活动已发布', 'Event published'), sub: T('已按平台最新记录刷新', 'Refreshed from the latest record') })}`);
     const check = s === 'blocked' ? [{ icon: 'warn', tint: C.bad, title: T('发布检查未通过', 'Publish check failed'), sub: T('缺少任务', 'No tasks yet') }]
-      : s === 'unknown' ? [{ icon: 'info', tint: C.idle, title: T('检查结果没读到', 'Check result unavailable'), sub: T('刷新后再操作', 'Refresh, then try again') }]
+      : s === 'unknown' ? [{ icon: 'info', tint: C.idle, title: T('检查结果加载失败', "Couldn't load the check result"), sub: T('刷新后再操作', 'Refresh, then try again') }]
         : published ? [{ icon: 'check', tint: C.ok, title: T('活动已发布', 'Published'), sub: T('只有草稿需要发布', 'Only drafts need publishing') }]
           : [{ icon: 'check', tint: C.ok, title: T('发布检查已通过', 'Publish check passed'), sub: T('发布后对报名可见', 'Visible for sign-up once published') }];
     const dis = s === 'blocked' || s === 'unknown' || published;

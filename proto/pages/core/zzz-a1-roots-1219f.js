@@ -129,7 +129,7 @@
     };
     d.render = ({ state }) => {
       if (state === 'loading') return `<div class="sk" style="height:300px;border-radius:24px;margin:0 20px"></div><div class="a1-homebar"><div class="sk" style="height:54px;flex:1;border-radius:27px"></div></div><div class="a1-sec">${A1.skel('rail')}</div>`;
-      if (state === 'error') return A1.error({ title: '首页没有加载出来' });
+      if (state === 'error') return A1.error({ title: '加载失败' });
       const out = state === 'signed-out';
       const hero = `${A1.passport({ signedOut: out })}
         <div class="a1-homebar">${out ? A1.cta('登录', { push: 'login' }) : A1.cta('开始探索', { tab: 'roam' }, { icon: 'compass' })}</div>
@@ -161,7 +161,7 @@
       if (state === 'denied') return A1.cuv({ icon: 'lock', title: '当前身份不能查看俱乐部', action: { label: '重试', on: { busy: '', 'busy-then': { state: 'normal' } } } });
       const seg = ui.seg(merchant ? ['同城', '附近'] : ['推荐', '我加入的', '附近'], 0, 'cl', 'segmented');
       const upd = state === 'refreshing' ? '<div class="a1-upd"><i></i>更新中…</div>' : '';
-      if (state === 'error') return `${seg}<div style="height:8px"></div>${A1.error({ title: '俱乐部没有加载出来' })}`;
+      if (state === 'error') return `${seg}<div style="height:8px"></div>${A1.error({ title: '加载失败' })}`;
       if (state === 'loading') return `${seg}<div style="height:20px"></div>${A1.skel('cards', 2)}`;
       const near = data.clubs.slice().reverse();
       if (merchant) {
@@ -184,7 +184,7 @@
     const d = def('template');
     d.bg = null; d.large = true;
     const pubSheet = { asheet: { title: '发布', items: [{ t: '发布主题', push: 'publish-topic' }, { t: '发布玩法模板', push: 'publish-template' }, { t: '导入游戏', push: 'game-import' }, { t: '导入 AR 模型', push: 'station-reveal' }] } };
-    d.nav = (ctx) => ({ right: [{ icon: 'tray', label: '我的模板', on: { push: 'my-templates' } }, /merchant-locked/.test(ctx.state) ? { icon: 'plus', label: '发布', on: { toast: '仅店主、店长可发布' } } : /publish-error/.test(ctx.state) ? { icon: 'plus', label: '发布', on: { toast: '发布信息没加载出来' } } : { icon: 'plus', label: '发布', on: pubSheet }] });
+    d.nav = (ctx) => ({ right: [{ icon: 'tray', label: '我的模板', on: { push: 'my-templates' } }, /merchant-locked/.test(ctx.state) ? { icon: 'plus', label: '发布', on: { toast: '仅店主、店长可发布' } } : /publish-error/.test(ctx.state) ? { icon: 'plus', label: '发布', on: { toast: '发布信息加载失败' } } : { icon: 'plus', label: '发布', on: pubSheet }] });
     d.plus = pubSheet;
     // tag chips really filter both lists (sections with nothing left hide; nothing left → ContentUnavailable)
     const TAGS = [null, ['t1', 't2', 't4', 't6'], ['t3'], ['t2', 't5', 't6'], ['t1', 't2', 't6']];
@@ -209,10 +209,10 @@
       const merchant = /merchant|publish-error/.test(state); const lm = merchant ? A1.lightMark : '';
       const seg = `<div class="tgtabs a1-tgt">${ui.seg(['主题', '玩法'], 0, 'tm', 'segmented')}</div>`;
       if (state === 'loading') return seg + `<div style="height:20px"></div>${A1.skel('rail')}${A1.skel('rows', 3)}`;
-      if (state === 'error') return seg + A1.error({ title: '模板没有加载出来' });
+      if (state === 'error') return seg + A1.error({ title: '模板加载失败' });
       if (state === 'empty') return seg + A1.cuv({ icon: 'sparkle', title: '还没有模板', action: { label: '发布', on: pubSheet } });
-      const note = state === 'merchant-error' ? { icon: 'warn', tint: '#9A5B00', title: '岗位权限没加载出来', sub: '点按重试', on: { busy: '', 'busy-then': { state: 'merchant' } }, dense: true }
-        : state === 'publish-error' ? { icon: 'warn', tint: '#9A5B00', title: '发布信息没加载出来', sub: '点按重试', on: { busy: '', 'busy-then': { toast: '已重新加载' } }, dense: true }
+      const note = state === 'merchant-error' ? { icon: 'warn', tint: '#9A5B00', title: '岗位权限加载失败', sub: '点按重试', on: { busy: '', 'busy-then': { state: 'merchant' } }, dense: true }
+        : state === 'publish-error' ? { icon: 'warn', tint: '#9A5B00', title: '发布信息加载失败', sub: '点按重试', on: { busy: '', 'busy-then': { toast: '已重新加载' } }, dense: true }
           : state === 'merchant-locked' ? { icon: 'lock', tint: '#7D7265', title: '仅店主、店长可发布', dense: true, chev: false } : null;
       const feat = `<div class="a1-feat">${T.slice(0, 3).map((t, i) => `<div class="a1-featc"${at({ push: 'template-detail', params: { id: t.id } })}>${A1.stamp(t.img, { w: 252, h: 168 })}<b>${esc(t.title)}</b><span>${esc(t.tag)} · ${esc(t.meta)}</span></div>`).join('')}</div>`;
       const pane0 = `${section('全部主题', T.slice(0, 5), { push: 'topic-list' })}${section('两小时内玩完', T.slice(3))}`;
@@ -231,7 +231,7 @@
     wrapRender('me', ({ state }) => {
       if (state === 'signed-out') return `<div style="height:40px"></div>${A1.signedOut({ title: '登录后查看主页' })}`;
       if (state === 'loading') return `<div class="a1-me-h"><div class="sk" style="width:96px;height:96px;border-radius:50%"></div><div class="sk" style="width:140px;height:26px;margin-top:16px"></div><div class="sk" style="width:180px;height:15px;margin-top:8px"></div></div>${A1.skel('rows', 3)}`;
-      if (state === 'error') return `<div style="height:40px"></div>${A1.error({ title: '主页没有加载出来' })}`;
+      if (state === 'error') return `<div style="height:40px"></div>${A1.error({ title: '加载失败' })}`;
       const empty = state === 'empty';
       const m = empty ? Object.assign({}, data.me, { level: 'Lv.1 新手探索者', streak: 0, following: 0, fans: 0 }) : data.me;
       const nSeal = empty ? 0 : SET.filter((s) => s[2]).length;

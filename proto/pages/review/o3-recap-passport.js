@@ -47,7 +47,7 @@
     render: ({ state, ui }) => {
       const r5 = R();
       if (state === 'loading') return ui.skeleton('detail');
-      if (state === 'error') return ui.error({ title: '回顾没有读到' });
+      if (state === 'error') return ui.error({ title: '加载失败' });
       const free = state === 'free-roam';
       const solo = state === 'solo' || free;
       const hero = r5.hero({ kicker: '完成 · 12月18日 20:46', title: free ? '自由漫游 · 外滩' : '外滩夜行计划' });
@@ -77,7 +77,7 @@
       const head = `<div class="o3-mnav" data-native="toolbar.principal"><button type="button" class="glass-btn" data-o3m="-1" aria-label="上个月"${mm <= 11 ? ' disabled' : ''}>${I('back', 16)}</button><b>2026 年 ${mm} 月</b><button type="button" class="glass-btn" data-o3m="1" aria-label="下个月"${mm >= 12 ? ' disabled' : ''}>${I('chev', 16)}</button></div>`;
       if (state === 'signed-out') return head + ui.signedOut({ title: '登录后查看月度回顾' });
       if (state === 'loading') return head + ui.skeleton('cards');
-      if (state === 'error') return head + ui.error({ title: '月度回顾没有读到' });
+      if (state === 'error') return head + ui.error({ title: '加载失败' });
       const d = MONTH[mm];
       if (state === 'empty') return head + r5.empty({ seal: '月', title: `${mm} 月还没有出门`, action: { t: '去漫游', on: { tab: 'roam' } } });
       const max = Math.max(...d.weeks);
@@ -139,7 +139,7 @@
       const seg = ui.seg(['印章', '勋章', '卡片'], tab, 'o3p', 'segmented');
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看护照' });
       if (state === 'loading') return `${seg}${ui.skeleton('cards')}`;
-      if (state === 'error') return `${seg}${ui.error({ title: '护照没有读到' })}`;
+      if (state === 'error') return `${seg}${ui.error({ title: '加载失败' })}`;
       const empty = state === 'empty';
       const got = STAMPS.filter((s) => s.visits > 0);
       const visits = got.reduce((a, s) => a + s.visits, 0);

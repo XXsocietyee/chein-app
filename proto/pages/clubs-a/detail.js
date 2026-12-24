@@ -121,7 +121,7 @@
         <img class="avatar" src="assets/avatar.jpg" width="40" height="40" alt=""><div style="flex:1"><b class="small">探索者</b><div class="muted small">有什么新鲜好玩的分享吗？</div>
         <div class="tools">${I('clubs-a-image', 20)}${I('pin', 20)}${I('flag', 20)}</div></div></div>` : '';
     if (state === 'loading') return ui.skeleton('cards');
-    if (state === 'posts-error') return composer + ui.error({ title: '帖文加载失败', detail: '网络开小差了，请稍后重试', on: { busy: '', 'busy-then': { state: c.role === 'member' ? 'normal' : c.role } } });
+    if (state === 'posts-error') return composer + ui.error({ title: '帖文加载失败', detail: '网络异常，请稍后重试', on: { busy: '', 'busy-then': { state: c.role === 'member' ? 'normal' : c.role } } });
     if (state === 'posts-empty' || state === 'manage-empty' || c.club.id === 'c3') return composer + ui.empty({ icon: 'bubble', title: '暂无帖文', detail: c.joined ? '' : '入会后可发布' });
     const notice = A.posts.find((p) => p.notice);
     return `${notice ? `<div class="clubs-a-notice" data-ca="goto-notice" role="button">${I('clubs-a-pin', 15)}<span>${esc(notice.text)}</span>${I('chev', 12)}</div>` : ''}${composer}${A.posts.map((p, i) => postCard(p, c, i)).join('')}`;
@@ -295,7 +295,7 @@
       const c = ctxOf(state, params);
       const cl = c.club;
       if (state === 'loading') return `<div style="margin-top:-106px">${ui.skeleton('detail')}</div>`;
-      if (state === 'error') return ui.error({ title: '俱乐部没能打开', detail: '网络开小差了，请稍后重试', label: '返回', on: { back: '' } });
+      if (state === 'error') return ui.error({ title: '俱乐部没能打开', detail: '网络异常，请稍后重试', label: '返回', on: { back: '' } });
       if (state === 'signed-out') return ui.signedOut({ title: '登录后查看俱乐部', detail: '' });
       if (state === 'gone') return `<div class="state-box"><span class="ico">${I('warn', 26)}</span><b>分享链接已失效</b><p>俱乐部已解散或分享已过期</p><button class="btn primary" data-tab="clubs">看看其他俱乐部</button></div>`;
       const defTab = params && params.tab != null ? +params.tab : c.manage ? 3 : (c.joined ? 0 : 2);
