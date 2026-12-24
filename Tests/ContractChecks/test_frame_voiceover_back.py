@@ -11,12 +11,13 @@ def read(path):
 
 class FrameVoiceOverBackTests(unittest.TestCase):
     def test_escape_pops_the_pushed_page(self):
+        # FRAME-STACK-29: the frame's pages are system pushes, so VoiceOver's two-finger back is the system's own
+        # (as the back button and the edge swipe). The frame's own escape action and its edge swipe are gone.
         shell = read('CheinUI/Sources/L01Frame/Shell.swift')
-        page = shell.split('page(session.currentID)', 1)[1].split('.offset(x: backX)', 1)[0]
-        self.assertIn('.accessibilityElement(children: .contain)', page)
-        self.assertIn('.accessibilityAction(.escape) { voiceOverBack() }', page)
-        # The same three cases in which the frame's edge swipe rests: hosted, at a root tab, an inner page on top.
-        self.assertIn('guard !edgeSwipeOff else { return }', shell)
+        stack = shell.split('private var screenStack: some View {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('CheinLaneStack(path: framePath, startsOnPath: true)', stack)
+        self.assertNotIn('accessibilityAction(.escape) { voiceOverBack() }', shell)
+        self.assertNotIn('func voiceOverBack', shell)
 
     def test_tinted_button_takes_a_second_line_at_accessibility_sizes(self):
         paper = read('CheinUI/Sources/CheinDesign/CheinPaper.swift')

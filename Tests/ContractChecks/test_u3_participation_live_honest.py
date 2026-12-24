@@ -1,7 +1,8 @@
 """ui-3 standard (12-23, column E): participation-detail shows nothing in Release that it cannot back.
 
 - the role card (夜行侦探) and the id-less 定向成绩 rows are preview-only (`feed == nil`);
-- 开始游戏 sends the vetted `activityId` / `topicId`, never the registration id;
+- 开始游戏 sends the vetted `activityId` / `topicId`, never the registration id in their place (from batch 29 the
+  registration id rides only as its own `registrationId` key, digits only: test_look_wallet_1224);
 - participation-list offers 我的角色卡 only in previews (live `character` maps back to the list);
 - live 取消报名 opens the order directly, without a 取消并退款 confirm that cancels nothing here.
 """

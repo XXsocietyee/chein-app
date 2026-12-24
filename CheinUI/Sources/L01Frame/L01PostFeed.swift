@@ -493,7 +493,7 @@ struct L01ThreadCard: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs / 2)
             .contentShape(Rectangle())
-            .onTapGesture { session.consumeTap { session.open("post-detail", params: card.detailParams, fromCard: true) } }
+            .onTapGesture { session.consumeTap { session.open("post-detail", params: card.detailParams) } }
         }
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
@@ -595,7 +595,7 @@ struct L01ThreadCard: View {
             .foregroundStyle(CheinColor.textPrimary)
             .multilineTextAlignment(.leading)
             .contentShape(Rectangle())
-            .onTapGesture { if opensProfile { openProfile() } else { session.consumeTap { session.open("post-detail", params: card.detailParams, fromCard: true) } } }
+            .onTapGesture { if opensProfile { openProfile() } else { session.consumeTap { session.open("post-detail", params: card.detailParams) } } }
             // The adjacent 44pt avatar announces this name and activates the same profile.
             .accessibilityHidden(true)
         if card.verified {
@@ -769,7 +769,7 @@ struct L01ThreadCard: View {
         ]
         return VStack(spacing: 0) {
             Button {
-                session.consumeTap { session.open(detail, fromCard: true) }
+                session.consumeTap { session.open(detail) }
             } label: {
                 HStack(alignment: .top, spacing: CheinRadius.s - 2) {
                     CheinPicture(thumb)
@@ -805,7 +805,7 @@ struct L01ThreadCard: View {
                             .accessibilityHidden(true)
                     }
                     Button {
-                        session.consumeTap { session.open(acts[i].1, fromCard: true) }
+                        session.consumeTap { session.open(acts[i].1) }
                     } label: {
                         Text(acts[i].0.text(lang))
                             .font(.chein(.footnote, weight: acts[i].2 ? .bold : .semibold))
@@ -884,7 +884,7 @@ struct L01ThreadCard: View {
             pop: 0,
             spin: false
         ) {
-            session.open("post-detail", params: card.detailParams, fromCard: true)
+            session.open("post-detail", params: card.detailParams)
         }
     }
 

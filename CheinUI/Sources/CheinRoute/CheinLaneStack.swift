@@ -21,6 +21,11 @@ public final class CheinStackHost: ObservableObject {
 
     public init() {}
 
+    /// FRAME-STACK-29: a stack that starts on pages already pushed (no push animation, no root frame first).
+    init(path: NavigationPath) {
+        self.path = path
+    }
+
     /// Pops until `count` entries remain.
     public func pop(toCount count: Int) {
         let extra = path.count - max(0, count)
@@ -157,14 +162,18 @@ public struct CheinLaneStack<Route: Hashable, Root: View, Page: View, Chrome: Vi
     private let root: Root
     private let page: (Route) -> Page
     private let chrome: (AnyView) -> Chrome
+    private let startsOnPath: Bool
     @Environment(\.cheinStackHost) private var host
 
-    public init(path: Binding<[Route]>, @ViewBuilder root: () -> Root, @ViewBuilder destination: @escaping (Route) -> Page,
-                @ViewBuilder chrome: @escaping (AnyView) -> Chrome) {
+    /// `startsOnPath`: a stack this lane owns opens on the pages already in `path`, in its first frame and without a
+    /// push animation (FRAME-STACK-29: the frame's booted page). Off, the path is pushed after the root appears.
+    public init(path: Binding<[Route]>, startsOnPath: Bool = false, @ViewBuilder root: () -> Root,
+                @ViewBuilder destination: @escaping (Route) -> Page, @ViewBuilder chrome: @escaping (AnyView) -> Chrome) {
         _path = path
         self.root = root()
         self.page = destination
         self.chrome = chrome
+        self.startsOnPath = startsOnPath
     }
 
     public var body: some View {
@@ -173,8 +182,10 @@ public struct CheinLaneStack<Route: Hashable, Root: View, Page: View, Chrome: Vi
             // hosted lane never counts on the shared path: each of its pages is presented by the one below it.
             CheinHostedLane(path: $path, root: chrome(AnyView(root)), page: { chrome(AnyView(page($0))) })
         } else {
-            CheinOwnedStack { host in
-                CheinLaneSegment(host: host, path: $path, root: root, page: page)
+            CheinOwnedStack(seed: { owner in
+                startsOnPath ? NavigationPath(path.map { CheinLaneEntry(owner: owner, route: $0) }) : NavigationPath()
+            }) { host, owner in
+                CheinLaneSegment(host: host, path: $path, root: root, page: page, seededBy: startsOnPath ? owner : nil)
             }
             .modifier(CheinChromeModifier(chrome: chrome))
         }
@@ -182,8 +193,9 @@ public struct CheinLaneStack<Route: Hashable, Root: View, Page: View, Chrome: Vi
 }
 
 extension CheinLaneStack where Chrome == AnyView {
-    public init(path: Binding<[Route]>, @ViewBuilder root: () -> Root, @ViewBuilder destination: @escaping (Route) -> Page) {
-        self.init(path: path, root: root, destination: destination) { $0 }
+    public init(path: Binding<[Route]>, startsOnPath: Bool = false, @ViewBuilder root: () -> Root,
+                @ViewBuilder destination: @escaping (Route) -> Page) {
+        self.init(path: path, startsOnPath: startsOnPath, root: root, destination: destination) { $0 }
     }
 }
 
@@ -200,7 +212,7 @@ public struct CheinNavigationRoot<Content: View>: View {
         if host != nil {
             content
         } else {
-            CheinOwnedStack { _ in content }
+            CheinOwnedStack { _, _ in content }
         }
     }
 }
@@ -232,18 +244,26 @@ private struct CheinChromeModifier<Chrome: View>: ViewModifier {
 }
 
 private struct CheinOwnedStack<Content: View>: View {
-    @StateObject private var host = CheinStackHost()
+    @StateObject private var host: CheinStackHost
+    /// The owner of the entries the stack starts with (`seed`); a lane segment that is seeded takes it as its own.
+    @State private var seedOwner: UUID
     /// A page (typed or a view-based `NavigationLink`) covers the root, so this stack owns edge-back.
     @State private var rootCovered = false
-    private let content: (CheinStackHost) -> Content
+    private let content: (CheinStackHost, UUID) -> Content
 
-    init(@ViewBuilder content: @escaping (CheinStackHost) -> Content) {
+    /// `seed`: the path the stack starts with, built for the owner it is given. Read once, when the stack is created.
+    init(seed: (UUID) -> NavigationPath = { _ in NavigationPath() },
+         @ViewBuilder content: @escaping (CheinStackHost, UUID) -> Content) {
+        let owner = UUID()
+        let start = seed(owner)
+        _seedOwner = State(initialValue: owner)
+        _host = StateObject(wrappedValue: CheinStackHost(path: start))
         self.content = content
     }
 
     var body: some View {
         NavigationStack(path: $host.path) {
-            content(host)
+            content(host, seedOwner)
                 .environment(\.cheinPushedPage, false)
                 // QA-227: the app's top banner sits under this stack's bar, not over its back button.
                 .cheinStackTopBanner()
@@ -311,9 +331,17 @@ private struct CheinLaneSegment<Route: Hashable, Root: View, Page: View>: View {
     @State private var pushed: [Route] = []
     @Environment(\.cheinLocalBack) private var localBack
 
-    init(host: CheinStackHost, path: Binding<[Route]>, root: Root, page: @escaping (Route) -> Page) {
+    /// `seededBy`: the stack started on this lane's path with entries of that owner (`startsOnPath`); the segment takes
+    /// them as its own pushes instead of pushing them again.
+    init(host: CheinStackHost, path: Binding<[Route]>, root: Root, page: @escaping (Route) -> Page, seededBy: UUID? = nil) {
         self.host = host
-        _base = State(initialValue: host.path.count)
+        if let seededBy {
+            _owner = State(initialValue: seededBy)
+            _base = State(initialValue: max(0, host.path.count - path.wrappedValue.count))
+            _pushed = State(initialValue: path.wrappedValue)
+        } else {
+            _base = State(initialValue: host.path.count)
+        }
         _path = path
         self.root = root
         self.page = page

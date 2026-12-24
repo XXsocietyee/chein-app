@@ -96,6 +96,7 @@ public struct L11LiveParticipantPick: View {
             L11Skeleton(kind: .list)
         case .failed:
             L11Status(systemImage: "wifi.slash", title: t("参与人加载失败", "Couldn’t load participant info"),
+                      detail: t("检查网络后重试", "Check your connection and try again"),
                       actionTitle: t("重试", "Try again"), action: onRetry)
         case .ready:
             if people.isEmpty {

@@ -62,9 +62,9 @@ struct L01HomeFeed: View {
         return pages[i + 1]
     }
 
-    private func go(_ page: String, params: [String: String] = [:], card: Bool = true) {
+    private func go(_ page: String, params: [String: String] = [:]) {
         taps += 1
-        session.open(page, params: params, fromCard: card)
+        session.open(page, params: params)
     }
 
     // MARK: page frame
@@ -113,7 +113,7 @@ struct L01HomeFeed: View {
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary.opacity(0.85))
             Spacer(minLength: CheinSpace.side)
-            Button { go(page, card: false) } label: {
+            Button { go(page) } label: {
                 HStack(spacing: 2) {
                     Text(link.text(lang))
                         .font(.chein(.footnote, weight: .semibold))

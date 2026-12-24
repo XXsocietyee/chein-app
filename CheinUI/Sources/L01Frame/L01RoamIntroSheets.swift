@@ -271,13 +271,13 @@ struct L01RoamIntroCityPassport: View {
             CheinPaperGroupTitle(CheinCopy(zh: "我的", en: "Mine").text(lang))
             CheinPaperList(radius: 26, side: CheinSpace.side) {
                 row("roam-journey/passport/history.png", CheinCopy(zh: "漫游记录", en: "Roam history"), "4 " + CheinCopy(zh: "次", en: "times").text(lang)) {
-                    session.open("roam-history", fromCard: true)
+                    session.open("roam-history")
                 }
                 row("roam-journey/passport/stamp.png", CheinCopy(zh: "集邮册", en: "Stamp album"), "7 " + CheinCopy(zh: "张", en: "stamps").text(lang), divider: true) {
-                    session.open("p3-stamp-album", fromCard: true)
+                    session.open("p3-stamp-album")
                 }
                 row("roam-journey/passport/goals.png", CheinCopy(zh: "探索目标", en: "Exploration goals"), "2 / 5", divider: true) {
-                    session.open("tools-goals", fromCard: true)
+                    session.open("tools-goals")
                 }
             }
             CheinPaperSection(CheinCopy(zh: "去走走", en: "Go explore").text(lang), top: 32, side: CheinSpace.side)
@@ -286,9 +286,9 @@ struct L01RoamIntroCityPassport: View {
                     trip(0, CheinCopy(zh: "官方活动", en: "Official event"), CheinCopy(zh: "限时任务与奖励", en: "Timed tasks and rewards"),
                          "roam-journey/passport/event.webp", action: onTasks)
                     trip(1, CheinCopy(zh: "官方路线", en: "Official route"), CheinCopy(zh: "6 条路线", en: "6 routes"),
-                         "roam-journey/passport/routes.webp") { session.open("official-routes", fromCard: true) }
+                         "roam-journey/passport/routes.webp") { session.open("official-routes") }
                     trip(2, CheinCopy(zh: "发现附近店铺", en: "Discover nearby shops"), CheinCopy(zh: "现在能去哪", en: "Where you can go now"),
-                         "roam-journey/passport/discover.webp") { session.open("roam-nearby", fromCard: true) }
+                         "roam-journey/passport/discover.webp") { session.open("roam-nearby") }
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, CheinSpace.side)

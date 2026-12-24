@@ -16,19 +16,21 @@ enum L13StateCopy {
     static let busy = CheinCopy(zh: "加载中…", en: "Loading…")
 
     // order-list / order-detail.
-    static let ordersError = CheinCopy(zh: "加载失败", en: "Couldn't load")
-    static let orderError = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    // Titles that name the page (review 12-24, the approved `ticketing-b/orders.js:91` wording).
+    static let ordersError = CheinCopy(zh: "订单加载失败", en: "Couldn’t load orders")
+    static let orderError = CheinCopy(zh: "订单加载失败", en: "Couldn’t load this order")
     static let ordersNoPerm = CheinCopy(zh: "当前身份不能查看订单", en: "This account can’t see orders")
     static let ordersEmpty = CheinCopy(zh: "还没有订单", en: "No orders yet")
     static let ordersEmptyDetail = CheinCopy(zh: "报名的路线和活动会出现在这里", en: "Routes and events you join show up here")
 
-    // ticket-wallet.
-    static let walletError = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    // ticket-wallet (`zzz-r2-1219f.js:354`).
+    static let walletError = CheinCopy(zh: "票夹没有打开", en: "Couldn’t open tickets")
     static let ticketsEmpty = CheinCopy(zh: "还没有票", en: "No tickets yet")
     static let ticketsEmptyDetail = CheinCopy(zh: "报名后显示门票", en: "Tickets appear after sign-up")
 
     // coupon-wallet / coupon-detail.
-    static let couponsError = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    // coupon-wallet and published-coupons (`zz-published-coupons.js:90`).
+    static let couponsError = CheinCopy(zh: "优惠券加载失败", en: "Couldn’t load coupons")
     static let couponsNoPerm = CheinCopy(zh: "当前身份不能查看这些优惠券", en: "This account can’t see these coupons")
     static let couponsEmpty = CheinCopy(zh: "还没有优惠券", en: "No coupons yet")
     static let couponsEmptyDetail = CheinCopy(zh: "通关和探店会得到商家券", en: "Finish routes to earn shop coupons")
@@ -54,7 +56,8 @@ enum L13StateCopy {
 /// `.r2-cuv` (`R2.empty`, the ContentUnavailableView-style block every R2 state uses): a centred column 72 pt
 /// below the content top with 32 pt sides; the 44 pt symbol in ink3 (no circle) or a 56 pt unstamped seal, 8 pt
 /// extra under it; 8 pt gaps; the 22 pt bold title; the 15 pt secondary line up to 280 pt wide; and at most one
-/// tinted 44 pt capsule 14 pt below.
+/// tinted 44 pt capsule 14 pt below. `compact` keeps the same column inside a card's code well: 16 pt all round in
+/// place of the page's 72 / 32 / 40.
 struct L13Unavailable: View {
     let title: CheinCopy
     var detail: CheinCopy?
@@ -62,8 +65,9 @@ struct L13Unavailable: View {
     /// `R2.empty({ seal })`: the off seal glyph in place of the symbol.
     var seal: String?
     var actionTitle: CheinCopy?
-    /// While a retry runs the capsule dims and ignores taps.
+    /// While a retry runs the capsule is switched off (the kit's one 46 % fade) and ignores taps.
     var busy = false
+    var compact = false
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
@@ -95,16 +99,16 @@ struct L13Unavailable: View {
                     Text((busy ? L13StateCopy.busy : actionTitle).text(lang))
                 }
                 .buttonStyle(CheinPaperTintedButtonStyle())
-                .opacity(busy ? 0.4 : 1)
-                .allowsHitTesting(!busy)
+                // The kit style fades a switched-off capsule once, at `CheinButton.disabledOpacity`.
+                .disabled(busy)
                 .cheinHaptic(.light, trigger: taps)
                 .padding(.top, 14)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 72)
-        .padding(.horizontal, 32)
-        .padding(.bottom, 40)
+        .padding(.top, compact ? CheinSpace.side : 72)
+        .padding(.horizontal, compact ? CheinSpace.side : 32)
+        .padding(.bottom, compact ? CheinSpace.side : 40)
         .accessibilityElement(children: .contain)
     }
 

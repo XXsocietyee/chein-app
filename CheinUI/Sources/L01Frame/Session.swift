@@ -124,7 +124,21 @@ final class L01Session: ObservableObject {
     private var feedOffset: CGFloat = 0
     @Published var posts = CheinPostSession()
     @Published var stack: [String] = [] {
-        didSet { syncExit() }
+        didSet {
+            syncExit()
+            let next = L01FrameStack.fit(entries, to: stack, params: params, states: states, left: leftEntries)
+            leftEntries = next.left
+            entries = next.entries
+        }
+    }
+    /// The params and state of each page on the stack, entry by entry (`L01StackEntry`), in step with `stack`.
+    @Published private(set) var entries: [L01StackEntry] = []
+    /// Entries that left the stack, by route, for a page that is still sliding out (`L01FrameStack.fit`).
+    private(set) var leftEntries: [L01FrameRoute: L01StackEntry] = [:]
+
+    /// The params and state of the page `id` at `index` on the stack (`L01FrameStack.entry`).
+    func entry(at index: Int, id: String) -> L01StackEntry {
+        L01FrameStack.entry(at: index, id: id, entries: entries, left: leftEntries, params: params, states: states)
     }
 
     /// QA-349: a frame page a lane opened (`L01FrameShell(page:hosted:)`, the route resolver's `.frame` case) is a page
@@ -181,8 +195,6 @@ final class L01Session: ObservableObject {
     @Published var composeParams: [String: String] = [:]
     /// Sheets sitting under the top one. The top one scales these to 0.92.
     @Published var coveredSheets: [L01Sheet] = []
-    /// The page on screen was opened from a card, so it zooms and the page behind scales.
-    @Published var cardOrigin = false
     /// Set when a hold wins, so the button's tap does not also run.
     var suppressTap = false
     @Published var menu: L01Menu?
@@ -258,7 +270,11 @@ final class L01Session: ObservableObject {
 
     func state(for id: String) -> String { states[id] ?? "normal" }
 
-    func setState(_ id: String, _ value: String) { states[id] = value }
+    /// The page's state; on the stack it is the top entry of that page that changes (the page on screen).
+    func setState(_ id: String, _ value: String) {
+        states[id] = value
+        if let index = entries.lastIndex(where: { $0.id == id }) { entries[index].state = value }
+    }
 
     var showsMiniPlayer: Bool {
         // The bar is the prototype's fixed 外滩夜行 run; nothing live feeds it yet, so Release never shows it.
@@ -274,8 +290,13 @@ final class L01Session: ObservableObject {
     /// NATIVE-RULES R2, named exception (coordinator's review of batch 25, 12-24): a pushed page never shows the tab
     /// bar, as in the approved HTML; the five tab pages do. The bar leaves with the push and returns with the pop.
     var hidesDock: Bool {
+        !stack.isEmpty || rootHidesDock
+    }
+
+    /// FRAME-STACK-29: the bar is part of the tab page's layer (the stack's root), so a push covers it and the pop
+    /// brings it back with the page; this is only what the tab page itself hides it for.
+    var rootHidesDock: Bool {
         if rootID.hasPrefix("onb-") { return true }
-        if !stack.isEmpty { return true }
         if (rootID == "post-feed" || rootID == "template") && plusVisible { return true }
         return false
     }
@@ -308,7 +329,7 @@ final class L01Session: ObservableObject {
         guard sharing else { return }
         sharing = false
         shareEnds = nil
-        states["safety-share"] = "normal"
+        setState("safety-share", "normal")
         shareStops += 1
         toast(message)
     }
@@ -347,7 +368,7 @@ final class L01Session: ObservableObject {
         }
     }
 
-    func open(_ id: String, params: [String: String] = [:], fromCard: Bool = false) {
+    func open(_ id: String, params: [String: String] = [:]) {
         let linked = CheinLink.to(id)
         let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
@@ -360,7 +381,6 @@ final class L01Session: ObservableObject {
             return
         }
         if (preview && dest == "notifications") || dest == "im-list" {
-            cardOrigin = false
             channelFromClub = false
             channelServer = "dm"
             rootID = "channel"
@@ -371,7 +391,6 @@ final class L01Session: ObservableObject {
             return
         }
         if L01Frame.rootIDs.contains(dest) {
-            cardOrigin = false
             channelFromClub = dest == "channel" && rootID == "clubs"
             if ["home", "roam", "clubs", "post-feed"].contains(dest) { menuExpanded = false }
             rootID = dest
@@ -389,12 +408,10 @@ final class L01Session: ObservableObject {
             composePresented = true
             return
         }
-        cardOrigin = fromCard
         self.params[dest] = params
-        // The collapsed dock is a root-page scroll state; a pushed page that shows the bar shows it in full.
-        stack.append(dest)
-        if !hidesDock { dockCollapsed = false }
         if states[dest] == nil { states[dest] = "normal" }
+        // The folded bar is the tab page's scroll state; it stays with that page under the push (root layer).
+        stack.append(dest)
         applyPageState(dest, state(for: dest))
     }
 
@@ -469,7 +486,27 @@ final class L01Session: ObservableObject {
         }
         guard !stack.isEmpty else { return }
         stack.removeLast()
-        cardOrigin = false
+    }
+
+    /// FRAME-STACK-29: the system popped `count` pages (back button, edge swipe, long press on back): what `back()` does,
+    /// that many times, in one change. A hosted frame's first page is the root of its system stack: the stack around
+    /// it pops that one (and its own back still goes through `leaveHosted`).
+    func systemPop(_ count: Int) {
+        let kept = L01FrameStack.firstPushed(stack: stack, hosted: hosted, hostsRoot: hostsRoot)
+        let drop = min(count, stack.count - kept)
+        guard drop > 0 else { return }
+        stack.removeLast(drop)
+    }
+
+    /// The root of the frame's system stack and its pushed path (`L01FrameStack`).
+    var stackRoot: String { L01FrameStack.root(stack: stack, rootID: rootID, hosted: hosted, hostsRoot: hostsRoot) }
+    var stackPath: [L01FrameRoute] { L01FrameStack.path(stack: stack, hosted: hosted, hostsRoot: hostsRoot) }
+    /// The stack's root is the tab page (`rootID`), not a hosted frame's first page.
+    var rootIsTab: Bool { L01FrameStack.firstPushed(stack: stack, hosted: hosted, hostsRoot: hostsRoot) == 0 }
+
+    /// The system wrote `next` into the stack's path.
+    func systemPath(_ next: [L01FrameRoute]) {
+        systemPop(L01FrameStack.popCount(stack: stack, hosted: hosted, hostsRoot: hostsRoot, next: next))
     }
 
     func consumeTap(_ action: () -> Void) {
@@ -843,14 +880,14 @@ final class L01Session: ObservableObject {
         // F10: share / save / copy link / not interested have no backend here; outside previews only 预览 stays.
         guard CheinData.samplesAllowed else {
             return L01Menu(items: [
-                L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params, fromCard: true) }
+                L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params) }
             ])
         }
         return L01Menu(items: [
             L01MenuItem(symbol: "square.and.arrow.up", title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
             L01MenuItem(symbol: "star", title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
             L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
-            L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params, fromCard: true) },
+            L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params) },
             L01MenuItem(symbol: "xmark", title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) }
         ])
     }
@@ -858,7 +895,7 @@ final class L01Session: ObservableObject {
     /// zz-ix.js: 出示核销码 replays the ticket's own push (`play-hub` with the topic id).
     func ticketHoldMenu(params: [String: String] = [:]) -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(symbol: "qrcode", title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub", params: params, fromCard: true) },
+            L01MenuItem(symbol: "qrcode", title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub", params: params) },
             L01MenuItem(symbol: "gift", title: CheinCopy(zh: "转赠好友", en: "Gift to a friend")) { [weak self] in self?.toast(CheinCopy(zh: "选择要转赠的好友", en: "Choose a friend to gift")) },
             L01MenuItem(symbol: "calendar", title: CheinCopy(zh: "加入日历", en: "Add to calendar")) { [weak self] in self?.toast(CheinCopy(zh: "已加入日历 · 开始前 1 小时提醒", en: "Added to Calendar · reminder 1 hour before")) },
             L01MenuItem(symbol: "arrow.uturn.backward", title: CheinCopy(zh: "申请退款", en: "Request refund"), destructive: true) { [weak self] in
@@ -1465,8 +1502,22 @@ struct L01PushedHeader<Trailing: View>: View {
     let title: CheinCopy
     @ViewBuilder var trailing: () -> Trailing
     @EnvironmentObject private var session: L01Session
+    @Environment(\.cheinPushedPage) private var pushed
 
     var body: some View {
+        if pushed {
+            // FRAME-STACK-29: a system push. The bar carries the back, the title (large, where the HTML has it under
+            // the back row) and the trailing control: one bar, one back, one title, and no drawn row under the bar.
+            Color.clear
+                .frame(height: 0)
+                .accessibilityHidden(true)
+                .l01SystemTitle(title, trailing: trailing)
+        } else {
+            drawn
+        }
+    }
+
+    private var drawn: some View {
         VStack(alignment: .leading, spacing: CheinSpace.titleToContent) {
             HStack {
                 CheinBackButton { session.back() }
@@ -1478,6 +1529,34 @@ struct L01PushedHeader<Trailing: View>: View {
                 .foregroundStyle(CheinColor.textPrimary)
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+}
+
+extension View {
+    /// FRAME-STACK-29: the page's title in the system bar as a large title, and its top control in the bar's trailing place.
+    func l01SystemTitle<Trailing: View>(_ title: CheinCopy, @ViewBuilder trailing: () -> Trailing) -> some View {
+        modifier(L01SystemTitle(title: title, trailing: trailing()))
+    }
+}
+
+private struct L01SystemTitle<Trailing: View>: ViewModifier {
+    let title: CheinCopy
+    let trailing: Trailing
+    @Environment(\.cheinLang) private var lang
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .navigationTitle(title.text(lang))
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                if Trailing.self != EmptyView.self {
+                    ToolbarItem(placement: .topBarTrailing) { trailing }
+                }
+            }
+        #else
+        content.navigationTitle(title.text(lang))
+        #endif
     }
 }
 
@@ -1548,12 +1627,17 @@ struct L01LinkedPage: View {
     let id: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinSessionPage) private var sessionPage
+    /// The page's own stack entry: a page open twice (member A under member B) keeps its own params and state.
+    @Environment(\.l01StackIndex) private var index
+
+    private var params: [String: String] { index.map { session.entry(at: $0, id: id).params } ?? session.params[id] ?? [:] }
+    private var state: String { index.map { session.entry(at: $0, id: id).state } ?? session.states[id] ?? "normal" }
 
     var body: some View {
-        if let sessionPage, let hosted = L01HostedPage.sessionPath(for: id, params: session.params[id] ?? [:]) {
+        if let sessionPage, let hosted = L01HostedPage.sessionPath(for: id, params: params) {
             sessionPage(hosted).id(hosted)
         } else {
-            CheinRoutedPage(id: id, state: session.states[id] ?? "normal", params: session.params[id] ?? [:]) { laneFallback }
+            CheinRoutedPage(id: id, state: state, params: params) { laneFallback }
         }
     }
 

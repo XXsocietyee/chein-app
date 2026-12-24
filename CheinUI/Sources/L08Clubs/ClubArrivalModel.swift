@@ -406,7 +406,7 @@ struct ClubArrivalWords: Equatable {
             return ClubArrivalWords(title: CheinCopy(zh: "网络异常", en: "No connection"),
                                     detail: CheinCopy(zh: "未盖章", en: "Not stamped"), action: .retry)
         case .some(.signedOut):
-            return ClubArrivalWords(title: CheinCopy(zh: "登录后盖章", en: "Log in to stamp"), detail: CheinCopy(zh: "", en: ""), action: .login)
+            return ClubArrivalWords(title: CheinCopy(zh: "登录后盖章", en: "Sign in to stamp"), detail: CheinCopy(zh: "", en: ""), action: .login)
         case .some(.notOpen):
             return ClubArrivalWords(title: CheinCopy(zh: "未开放", en: "Not open"),
                                     detail: CheinCopy(zh: "", en: ""), action: .invitation)
