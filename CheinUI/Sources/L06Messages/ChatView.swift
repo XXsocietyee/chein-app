@@ -844,8 +844,7 @@ struct L06ChatView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CheinRadius.s) {
                 // Reference: a grey pin on a navy tile (CH.people navy, the prototype's map-tile colour).
-                Image(systemName: "mappin")
-                    .font(.chein(.body, weight: .semibold))
+                CheinPin(style: .body)
                     .foregroundStyle(L06ChatInk.muted)
                     .frame(width: 36, height: 36)
                     .background(L06Lists.groupColors[1].opacity(0.55), in: CheinRadius.continuous(CheinRadius.xs))
