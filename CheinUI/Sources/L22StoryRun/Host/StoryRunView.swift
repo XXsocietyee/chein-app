@@ -411,6 +411,7 @@ public struct StoryRunView: View {
     }
 
     private func answered(_ one: Opened, _ request: QZSession.Request) async -> QZSubmitResult {
+        if one.ask.question.body.kind == .match { feel.quietUntil = Date().addingTimeInterval(QZMatchBoard.hold(look, reduced: reduced)) }
         let result = await submit(one, request)
         if case .verdict(let v) = result, v.outcome == .right || v.outcome == .ended {
             passed = (one.stop, Kept(question: one.ask.question, answer: v.confirmed ?? request.payload, word: v.word))
