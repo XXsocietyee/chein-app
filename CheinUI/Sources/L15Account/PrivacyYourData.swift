@@ -168,7 +168,7 @@ struct PrivacyYourDataGroup: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .toggleStyle(.chein)
+            .toggleStyle(.cheinSwitchOnly) // a consent: the switch alone toggles it
             .disabled(model.saving)
         }
         .padding(.vertical, (62 - CheinHit.minimum) / 2)

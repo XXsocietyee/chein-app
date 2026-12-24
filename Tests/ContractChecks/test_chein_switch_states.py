@@ -47,6 +47,34 @@ class CheinSwitchStates(unittest.TestCase):
         field = re.search(r"public struct CheinToggleField: View \{(.*?)\n\}", form, re.S).group(1)
         self.assertIn(".toggleStyle(.chein)", field)
 
+    def test_the_target_is_44_points_and_the_layout_keeps_the_switch(self):
+        # QA-433: a tester missed the switch by 4 pt; the touch target is at least 44 pt, centred, and every touch
+        # inside it goes to the UISwitch itself. The extra height is taken back, so no row grows.
+        src = (KIT / "CheinSwitch.swift").read_text(encoding="utf-8")
+        self.assertIn("final class CheinSwitchHost: UIView {", src)
+        self.assertIn("static let targetHeight: CGFloat = max(CheinHit.minimum, switchHeight + 16)", src)
+        hit = re.search(r"override func hitTest\(.*?\n    \}", src, re.S).group(0)
+        self.assertIn("return control.hitTest(inner, with: event) ?? control", hit)
+        self.assertIn(".padding(.vertical, -CheinSwitchMetrics.overhang)", src)
+        update = re.search(r"func updateUIView\(.*?\n    \}", src, re.S).group(0)
+        self.assertIn("guard !control.isTracking else { return }", update)
+        changed = re.search(r"@objc func changed\(_ control: UISwitch\) \{(.*?)\n        \}\n", src, re.S).group(1)
+        self.assertIn("control.isEnabled = self.enabled", changed[changed.index("Task { @MainActor"):])
+
+    def test_the_row_toggles_but_not_a_consent(self):
+        defaults = (KIT / "CheinDefaultsKit.swift").read_text(encoding="utf-8")
+        body = re.search(r"private struct CheinToggleBody: View \{(.*?)\n\}", defaults, re.S).group(1)
+        self.assertIn("guard isEnabled else { return }\n                    configuration.isOn.toggle()", body)
+        self.assertIn("public static var cheinSwitchOnly: CheinToggleStyle { CheinToggleStyle(rowToggles: false) }", defaults)
+        root = KIT.parents[2]
+        for rel in ("CheinUI/Sources/L15Account/PrivacyYourData.swift", "App/CheinDataL11CheckoutLive.swift"):
+            with self.subTest(file=rel):
+                self.assertIn(".toggleStyle(.cheinSwitchOnly)", (root / rel).read_text(encoding="utf-8"))
+        tests = (root / "CheinUI/Tests/CheinAppTests/CheinSwitchTargetTests.swift").read_text(encoding="utf-8")
+        for name in ("aTouchEightPointsAboveOrBelowReachesTheSwitch", "theSwitchStaysOnWhenThePageDisablesItInTheSetter",
+                     "theSwitchGoesBackWhenTheSetterRefuses", "theRowKeepsTheSwitchHeight"):
+            self.assertIn("@Test func " + name, tests)
+
 
 if __name__ == "__main__":
     unittest.main()
