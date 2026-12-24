@@ -32,6 +32,8 @@ struct ConsentRecordScreen: View {
                 AccountLargeTitle(title: C("同意记录", "Consent history"))
                 content
             }
+            // Records come from the server: pull to read them again (the rows stay while reading).
+            .refreshable { await load() }
         }
         .task(id: state) { await load() }
         .modifier(LaneChrome())
@@ -174,7 +176,8 @@ struct ConsentRecordScreen: View {
             // The entry is hidden in this case; a deep link shows the empty page, never an error.
             items = []; next = nil; phase = "empty"
         case .failed:
-            phase = "error"
+            // A failed pull to refresh keeps the rows and says so once.
+            if force || items.isEmpty { phase = "error" } else { hub.say(C("加载失败", "Couldn't load"), haptic: .warning) }
         case .page(let page, let cursor):
             items = page; next = cursor
             phase = page.isEmpty ? "empty" : "normal"
