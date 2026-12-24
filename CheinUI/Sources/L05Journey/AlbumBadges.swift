@@ -265,6 +265,7 @@ struct BadgeSheet: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.l05DismissSheet) private var dismissSheet
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var safeIndex: Int { min(max(index, 0), L05Badges.current.count - 1) }
     private var badge: L05Badge { L05Badges.current[safeIndex] }
@@ -314,11 +315,16 @@ struct BadgeSheet: View {
                     .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
             }
             VStack(spacing: 0) {
-                HStack(spacing: CheinRadius.s) {
+                // At the accessibility sizes the date goes under its title.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                    : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
                     L05Text(copy: CheinCopy(zh: "获得时间", en: "Earned on"))
-                    Spacer(minLength: CheinRadius.s)
-                    L05Text(copy: badge.locked ? CheinCopy(zh: "未点亮", en: "Not lit") : badge.meta, color: CheinColor.textSecondary, align: .trailing)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.s) }
+                    L05Text(copy: badge.locked ? CheinCopy(zh: "未点亮", en: "Not lit") : badge.meta, color: CheinColor.textSecondary,
+                            align: typeSize.isAccessibilitySize ? .leading : .trailing)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(minHeight: CheinSpace.cta)
                 if !badge.condition.zh.isEmpty {
                     Rectangle()

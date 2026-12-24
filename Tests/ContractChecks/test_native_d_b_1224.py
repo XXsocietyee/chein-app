@@ -212,6 +212,24 @@ class RowsStackAtLargestText(unittest.TestCase):
         self.assertNotIn(".frame(width: CheinRadius.l, height: CheinRadius.l)", text)
         self.assertNotIn(".frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)", text)
 
+    def test_badge_sheet_earned_row(self) -> None:
+        self._assert_stacks(read(L05 / "AlbumBadges.swift"), "struct BadgeSheet: View", "如何点亮")
+
+    def test_object_detail_rows(self) -> None:
+        self._assert_stacks(read(L05 / "AlbumObjects.swift"), "struct ObjectDetailSheet: View", "struct RenameSheet: View")
+
+    def test_object_empty_state_has_no_fixed_height(self) -> None:
+        text = read(L05 / "AlbumObjects.swift")
+        self.assertIn(".frame(minHeight: L05AlbPile.height)", text)
+        self.assertNotIn(".frame(height: L05AlbPile.height)", text)
+
+    def test_stamp_camera_scrolls_when_it_outgrows_the_screen(self) -> None:
+        text = read(L05 / "AlbumStamps.swift")
+        page = text[text.index("struct StampCameraPage: View"):]
+        body = page[page.index("var body: some View"):page.index(".l05PopAsk($ask)")]
+        self.assertIn("ScrollView {", body)
+        self.assertIn(".scrollBounceBehavior(.basedOnSize)", body)
+
     def test_l05_cell(self) -> None:
         self._assert_stacks(read(L05 / "Chrome.swift"), "struct L05Cell: View", "if let action {")
 
