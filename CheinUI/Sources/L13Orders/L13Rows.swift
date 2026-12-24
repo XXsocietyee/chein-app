@@ -79,6 +79,7 @@ struct L13StatusDot: View {
     var style: CheinTextStyle = .footnote
     /// `.tb2-ost .r2-dot`: 600 15 px ink (the order-detail status line).
     var emphasized = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 6) {
@@ -96,9 +97,9 @@ struct L13StatusDot: View {
             Text(title)
                 .font(.chein(style, weight: emphasized ? .semibold : .medium))
                 .foregroundStyle(emphasized ? CheinColor.textPrimary : CheinColor.textSecondary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
-        .fixedSize()
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
     }
 }
 
@@ -118,8 +119,8 @@ enum L13DotTone {
         if coupon.notStarted { return CheinPaper.gold }
         switch coupon.status {
         case .ready: return CheinColor.success
-        case .used, .expired: return CheinColor.textTertiary
-        case .voided: return CheinColor.destructive
+        // 已失效 is a state, not an error: grey as 已过期 (red is for errors only).
+        case .used, .expired, .voided: return CheinColor.textTertiary
         }
     }
 }
@@ -139,6 +140,9 @@ struct L13RowLabel<Trailing: View>: View {
     var lead: L13RowLead
     var divider: Bool
     var chevron: Bool
+    /// At accessibility sizes the trailing value goes under the subtitle (as `CheinPaperA1Row`); a narrow mark such
+    /// as a checkmark stays beside the title.
+    var stacksTrailing: Bool
     let trailing: Trailing
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -148,6 +152,7 @@ struct L13RowLabel<Trailing: View>: View {
         lead: L13RowLead = .none,
         divider: Bool = false,
         chevron: Bool = true,
+        stacksTrailing: Bool = true,
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.title = title
@@ -155,8 +160,12 @@ struct L13RowLabel<Trailing: View>: View {
         self.lead = lead
         self.divider = divider
         self.chevron = chevron
+        self.stacksTrailing = stacksTrailing
         self.trailing = trailing()
     }
+
+    /// Largest text: title and subtitle take every line they need, the trailing value sits under them.
+    private var stacked: Bool { typeSize.isAccessibilitySize && stacksTrailing }
 
     private var hasLead: Bool {
         if case .none = lead { return false }
@@ -170,18 +179,23 @@ struct L13RowLabel<Trailing: View>: View {
                 Text(title)
                     .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .multilineTextAlignment(.leading)
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .multilineTextAlignment(.leading)
+                }
+                if stacked {
+                    trailing
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
+            if !stacked {
+                trailing
+            }
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -233,19 +247,23 @@ extension L13RowLabel where Trailing == EmptyView {
 struct L13ValueColumn: View {
     var amount: String?
     var dot: L13StatusDot?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Largest text the column sits under the row's subtitle (`L13RowLabel`): leading, and it wraps.
+    private var ax: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
+        VStack(alignment: ax ? .leading : .trailing, spacing: 4) {
             if let amount {
                 Text(amount)
                     .font(.chein(.body, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(ax ? nil : 1)
             }
             if let dot { dot }
         }
-        .fixedSize()
+        .fixedSize(horizontal: !ax, vertical: true)
     }
 }
 
@@ -327,10 +345,20 @@ struct L13SegmentBar: View {
     let selected: Int
     let onSelect: (Int) -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var thumb
 
+    /// Largest text: the segments stack, one whole label per line (`AnyLayout`); the kit's `CheinPaperSegmented`
+    /// has another track and thumb at normal size, so the lane keeps its own.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
+
+    private var track: AnyShape {
+        stacked ? AnyShape(RoundedRectangle(cornerRadius: CheinRadius.l, style: .continuous)) : AnyShape(Capsule())
+    }
+
     var body: some View {
-        HStack(spacing: 0) {
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
             ForEach(tabs.indices, id: \.self) { index in
                 Button {
                     onSelect(index)
@@ -339,7 +367,7 @@ struct L13SegmentBar: View {
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(selected == index ? CheinColor.primaryText : CheinColor.textSecondary)
                         .multilineTextAlignment(.center)
-                        .lineLimit(1)
+                        .lineLimit(stacked ? nil : 1)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .padding(.horizontal, CheinRadius.xs)
                         .background {
@@ -356,7 +384,7 @@ struct L13SegmentBar: View {
             }
         }
         .padding(3)
-        .background(CheinColor.surface, in: Capsule())
+        .background(CheinColor.surface, in: track)
         .animation(CheinMotion.push, value: selected)
         .padding(.horizontal, CheinSpace.side)
     }

@@ -27,11 +27,33 @@ struct L13CouponWalletView: View {
     }
 
     /// Live: read the owner's coupons and show the page's loading / empty / error / signed-out state from them.
-    /// Live data reads them in every state (the picture states seed samples only).
+    /// Live data reads them in every state (the picture states seed samples only). Coming back to a list that is
+    /// already shown keeps it while the read runs (no skeleton); a failed read over it keeps it and says 刷新失败.
     private func reloadLive() async {
         guard let data = session.data else { return }
-        live = "loading"
-        live = await session.l13LoadCoupons(data)
+        let shown: Bool = live == "normal" && session.liveCoupons != nil
+        if !shown { live = "loading" }
+        let next: String = await session.l13LoadCoupons(data)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
+        if shown && next == "error" {
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
+            return
+        }
+        live = next
+    }
+
+    /// Live pull-to-refresh: the same read without the skeleton; a failed pull keeps the list and says 刷新失败 once.
+    private func pullRefresh() async {
+        guard let data = session.data else { return }
+        let next: String = await session.l13LoadCoupons(data)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
+        guard next != "error" else {
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
+            return
+        }
+        live = next
     }
 
     var body: some View {
@@ -49,6 +71,7 @@ struct L13CouponWalletView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .refreshable { await pullRefresh() }
         .modifier(L13Chrome(title: L13Copy.coupons, showsHeading: false, trailing: nil))
         .modifier(L13EdgeBack(blocked: !covers.isEmpty))
         .overlay { L13CoverHost(stack: $covers) }
@@ -188,7 +211,10 @@ struct L13CouponDetailView: View {
         }
         // A coupon the wallet opened as used / expired / … keeps that page while the read runs, then the server's.
         if state == "normal" || coupon == nil { live = "loading" }
-        live = await session.l13LoadCoupon(data, id: id)
+        let next: String = await session.l13LoadCoupon(data, id: id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
+        live = next
         // Only a usable coupon of the owner asks for a code (used / expired / void / not-mine stay results).
         guard live == "normal" else { return }
         guard let made = data.couponCode(id: id) else {
@@ -198,6 +224,40 @@ struct L13CouponDetailView: View {
         codeSession = made
         code = .loading
         await made.start()
+        guard !Task.isCancelled else { return }
+        apply(made.snapshot)
+    }
+
+    /// Live pull-to-refresh: reads the coupon again without the loading reset. A running code session gets a fresh
+    /// code as 刷新 does (no toast); without one the code starts as on the first read. A failed pull keeps the page
+    /// and says 刷新失败 once.
+    private func pullRefresh() async {
+        guard let data = session.data, let id = ref, !id.isEmpty else { return }
+        let next: String = await session.l13LoadCoupon(data, id: id)
+        // Leaving the page during the read says nothing and changes nothing.
+        guard !Task.isCancelled else { return }
+        guard next != "error" else {
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
+            return
+        }
+        if next == "normal", let running = codeSession {
+            await running.retry()
+            guard !Task.isCancelled else { return }
+            apply(running.snapshot)
+            return
+        }
+        codeSession?.end()
+        codeSession = nil
+        live = next
+        guard live == "normal" else { return }
+        guard let made = data.couponCode(id: id) else {
+            code = .off
+            return
+        }
+        codeSession = made
+        code = .loading
+        await made.start()
+        guard !Task.isCancelled else { return }
         apply(made.snapshot)
     }
 
@@ -326,8 +386,9 @@ struct L13CouponDetailView: View {
             case "unavailable":
                 ended(
                     ring: "xmark",
-                    tint: CheinColor.destructive,
-                    fill: CheinColor.destructive.opacity(0.18),
+                    // A voided coupon is a state, not an error: the 已过期 ring (red is for errors only).
+                    tint: CheinColor.textSecondary,
+                    fill: CheinColor.surface,
                     title: L13Copy.couponVoid,
                     detail: L13Copy.couponVoidDetail,
                     showDate: false,
@@ -463,6 +524,7 @@ struct L13CouponDetailView: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, L13PresentMetrics.landMargin)
         }
+        .refreshable { await pullRefresh() }
         .background(CheinPaper.ground.ignoresSafeArea())
     }
 
@@ -496,8 +558,11 @@ struct L13CouponDetailView: View {
                     .foregroundStyle(CheinPaper.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 if until != nil || coupon.number != nil {
-                    // 有效期 · 券号 side by side, as the ticket's 票种 · 有效期.
-                    HStack(alignment: .top, spacing: 12) {
+                    // 有效期 · 券号 side by side, as the ticket's 票种 · 有效期; stacked at largest text.
+                    let facts = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                        : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                    facts {
                         if let until { couponFact(L13ParityCopy.validUntil, until) }
                         if let number = coupon.number { couponFact(L13ParityCopy.couponNumber, number) }
                     }
@@ -554,11 +619,13 @@ struct L13CouponDetailView: View {
             Text(label.text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinPaper.ink3)
+            // Largest text: the whole value, no shrink (as `ticketFact`).
             Text(value)
                 .font(.callout.weight(.semibold))
                 .foregroundStyle(CheinPaper.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
