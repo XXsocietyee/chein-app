@@ -64,14 +64,29 @@ public enum L04RecordRead: Sendable, Equatable {
 /// (`api/roam/passport/record`) for `server:<id>`, this phone's walk history for a timestamp.
 @MainActor public protocol L04RecordData: AnyObject {
     func l04Record(id: String) async -> L04RecordRead
+    /// 存成图片 in 分享这次漫游: the app's picture sheet for this phone's walk (`RoamSessionShareSheet`, the same card the
+    /// old record screen saved; its message comes only after Photos answered). nil: no picture, so no 分享 at all.
+    func l04RecordPicture(runID: String) -> AnyView?
+}
+
+extension L04RecordData {
+    public func l04RecordPicture(runID: String) -> AnyView? { nil }
 }
 
 @MainActor public final class L04RecordLive: L04RecordData {
     private let read: @MainActor (String) async -> L04RecordRead
-    public init(read: @escaping @MainActor (String) async -> L04RecordRead) { self.read = read }
+    private let picture: (@MainActor (String) -> AnyView)?
+    public init(read: @escaping @MainActor (String) async -> L04RecordRead, picture: (@MainActor (String) -> AnyView)? = nil) {
+        self.read = read
+        self.picture = picture
+    }
     public func l04Record(id: String) async -> L04RecordRead {
         guard L04RecordWire.isRecordID(id) else { return .notFound }
         return await read(id)
+    }
+    public func l04RecordPicture(runID: String) -> AnyView? {
+        guard let picture, let ts = Int64(runID), ts > 0 else { return nil }
+        return picture(runID)
     }
 }
 
@@ -114,7 +129,8 @@ enum L04RecordWire {
 // MARK: - Page
 
 /// roam-record with the real walk: the R4 page of the approved HTML (moment title, map card, 3 × 2 figures,
-/// 点亮的地点, 解锁奖励, 分享这次漫游). The map draws the recorded track; 回放 is not offered (no live replay yet).
+/// 点亮的地点, 解锁奖励, 分享这次漫游). The map draws the recorded track; 回放 is not offered: L03Replay draws only the
+/// prototype line, not real points. 分享这次漫游 shows only when 存成图片 can save the real card (`l04RecordPicture`).
 struct RecordLivePage: View {
     let data: L04RecordData
     let recordID: String?
@@ -123,16 +139,23 @@ struct RecordLivePage: View {
     @State private var read: L04RecordRead?
     @State private var attempt = 0
     @State private var showWalkShare = false
+    @State private var showPicture = false
 
     private var record: L04LiveRecord? {
         if case .loaded(let value)? = read { return value }
         return nil
     }
 
+    /// 分享这次漫游 needs this phone's walk and the app's picture sheet (存成图片 must save the real card).
+    private var shareRunID: String? {
+        guard let id = record?.shareRunID, data.l04RecordPicture(runID: id) != nil else { return nil }
+        return id
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                L04Header(title: L04Copy.thisRoam, showsShare: record?.shareRunID != nil, onShare: { showWalkShare = true })
+                L04Header(title: L04Copy.thisRoam, showsShare: shareRunID != nil, onShare: { showWalkShare = true })
                 VStack(alignment: .leading, spacing: CheinSpace.sectionTop) {
                     content
                 }
@@ -142,7 +165,7 @@ struct RecordLivePage: View {
         }
         .l04Fill(CheinColor.ground)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if record?.shareRunID != nil {
+            if shareRunID != nil {
                 CheinButton(RecordShareText.title.text(lang)) { showWalkShare = true }
                     .padding(.horizontal, CheinPaperMetric.side)
                     .padding(.top, 14)
@@ -153,7 +176,12 @@ struct RecordLivePage: View {
                     )
             }
         }
-        .recordShareSheet(isPresented: $showWalkShare, runID: record?.shareRunID ?? "", onSaveImage: {})
+        // 存成图片 (only-me, signed out, not on the account, expired): the share sheet closes first, then the picture
+        // sheet opens with the real card; its 保存 asks Photos and only then says 已保存 or 保存失败.
+        .recordShareSheet(isPresented: $showWalkShare, runID: shareRunID ?? "", onSaveImage: { showPicture = shareRunID != nil })
+        .cheinSheet(isPresented: $showPicture, kind: .tall) {
+            if let id = shareRunID, let picture = data.l04RecordPicture(runID: id) { picture }
+        }
         .task(id: attempt) { await load() }
     }
 

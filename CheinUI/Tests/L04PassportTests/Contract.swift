@@ -85,14 +85,24 @@ enum L04PassportContract {
 
 @MainActor @Test func recordLiveReadsOnlyRealIDs() async {
     var asked: [String] = []
-    let live = L04RecordLive { id in
+    let live = L04RecordLive(read: { id in
         asked.append(id)
         return .notFound
-    }
+    })
     #expect(await live.l04Record(id: "s1") == .notFound)
     #expect(asked.isEmpty)
     _ = await live.l04Record(id: "server:12")
     #expect(asked == ["server:12"])
+}
+
+/// 分享这次漫游 shows only when 存成图片 can save the real card: no picture sheet, or no device walk, no share.
+@MainActor @Test func recordShareNeedsTheRealPicture() {
+    let none = L04RecordLive(read: { _ in .notFound })
+    #expect(none.l04RecordPicture(runID: "1734567890000") == nil)
+    let app = L04RecordLive(read: { _ in .notFound }, picture: { _ in AnyView(EmptyView()) })
+    #expect(app.l04RecordPicture(runID: "1734567890000") != nil)
+    #expect(app.l04RecordPicture(runID: "") == nil)
+    #expect(app.l04RecordPicture(runID: "server:12") == nil)
 }
 
 // MARK: O3 · my runs after playing — dedupe and month boundaries (漫游记录, 月度回顾)
