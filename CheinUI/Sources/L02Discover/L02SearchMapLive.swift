@@ -356,7 +356,7 @@ struct L02SearchMapLive: View {
             // Turning the cards centres the card's pin.
             guard showList, let id, let place = places.first(where: { $0.id == id }) else { return }
             cardTurns += 1
-            centre(on: place)
+            focus(on: place)
         }
     }
 
@@ -874,10 +874,10 @@ struct L02SearchMapLive: View {
     private func select(_ place: L02SMPlace) {
         selectedID = place.id
         listID = place.id
-        centre(on: place)
+        focus(on: place)
     }
 
-    private func centre(on place: L02SMPlace) {
+    private func focus(on place: L02SMPlace) {
         withAnimation(motion) {
             position = .region(L02SMLogic.region(around: place.coordinate, span: camera?.span))
         }
