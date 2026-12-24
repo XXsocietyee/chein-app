@@ -1140,7 +1140,8 @@ struct TemplateEditorScreen: View {
             let moreItems: [L18MenuItem?] = [
                 L18MenuItem(id: "preview", title: CheinCopy(zh: "查看预览", en: "View preview")),
                 editID == nil || ownIsDraft ? L18MenuItem(id: "draft", title: CheinCopy(zh: "保存草稿", en: "Save draft")) : nil,
-                L18MenuItem(id: "share", title: CheinCopy(zh: "分享给合作者", en: "Share with collaborators")),
+                // Live: nobody else can open an unpublished game, and there is no link to send.
+                liveBuild ? nil : L18MenuItem(id: "share", title: CheinCopy(zh: "分享给合作者", en: "Share with collaborators")),
                 L18MenuItem(id: "discard", title: CheinCopy(zh: "放弃编辑", en: "Discard edits"), destructive: true)
             ]
             L18MenuSheet(title: L18Copy.more, items: moreItems.compactMap { $0 }) { item in
