@@ -67,7 +67,7 @@ extension L19PlayRead {
     /// The chapter the run is in: the first open chapter with an unfinished station, else the last open one.
     var currentChapter: L19PlayChapter? {
         let open = chapters.filter(\.open)
-        return open.first { chapter in stations.contains { $0.chapterID == chapter.id && !$0.done } } ?? open.last
+        return open.first(where: { chapter in stations.contains { $0.chapterID == chapter.id && !$0.done } }) ?? open.last
     }
 
     func stationCount(in chapter: L19PlayChapter) -> Int {
@@ -248,7 +248,7 @@ struct L19LiveStationFrame<Card: View>: View {
             if let place = station.place {
                 L19LiveMap(place: place)
                     .frame(width: stacked ? nil : L19LiveMetric.mapWidth, height: L19LiveMetric.mapHeight)
-                    .frame(maxWidth: stacked ? .infinity : nil)
+                    .frame(maxWidth: stacked ? CGFloat.infinity : nil)
             }
             VStack(alignment: .leading, spacing: 0) {
                 card()
