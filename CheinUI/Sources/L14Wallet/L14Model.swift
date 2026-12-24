@@ -694,6 +694,15 @@ final class L14Session: ObservableObject {
         return live != nil ? nil : t(L14Copy.personalTitle)
     }
 
+    /// The invoice-list row title: the 抬头; live without one, the name of its first order (ui-3, 12-24), then its
+    /// 开票单位, then 发票申请, so that no row is a dash.
+    func listTitle(_ invoice: L14Invoice) -> String {
+        if let name = titleName(invoiceTitle(invoice)) { return name }
+        if let order = invoice.orders.first, !t(order.name).isEmpty { return t(order.name) }
+        if !t(invoice.issuer).isEmpty { return t(invoice.issuer) }
+        return t(L14Copy.invoiceRequest)
+    }
+
     /// 单位 / 个人 of an application; nil (no 类型 row, no word) live when the record has no title.
     func titleKindWord(_ title: L14Title?) -> String? {
         if title == nil, live != nil { return nil }

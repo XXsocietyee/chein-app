@@ -98,7 +98,7 @@ struct L14InvoiceList: View {
         let kind = session.titleKindWord(title) ?? ""
         return L14Row(
             lead: .title(company: company),
-            title: session.titleName(title) ?? "—",
+            title: session.listTitle(invoice),
             sub: [kind, session.t(invoice.created)].filter { !$0.isEmpty }.joined(separator: " · "),
             divider: divider,
             action: { session.go(CheinLink.to("invoice-detail"), invoiceID: invoice.id) },

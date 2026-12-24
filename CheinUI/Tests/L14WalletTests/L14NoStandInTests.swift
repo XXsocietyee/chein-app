@@ -102,4 +102,19 @@ import Testing
     let samples = L14Session(pageID: "invoice-detail", state: "normal", lang: .zh, params: ["id": "a"], data: nil)
     #expect(samples.orderTarget(L14InvoiceOrder(name: CheinCopy(zh: "外滩夜行 · 成人票", en: "Bund Night Walk · Adult"), amount: 126)) == "o1")
 }
+
+/// invoice-list (ui-3, 12-24): a row without a 抬头 is named after its first order, never a dash.
+@MainActor @Test func invoiceListRowWithoutATitleUsesItsFirstOrder() throws {
+    let live = L14Session(pageID: "invoice-list", state: "normal", lang: .zh, params: [:],
+                          data: L14WalletFixtureData(try L14WalletFixtureDataTests.doc(.member)))
+    var invoice = L14NoStandInTests.invoice("a")
+    invoice.titleID = "none"
+    invoice.orders = [L14InvoiceOrder(name: CheinCopy(zh: "外滩夜行 · 成人票", en: "Bund Night Walk · Adult"), amount: 126)]
+    #expect(live.listTitle(invoice) == "外滩夜行 · 成人票")
+    invoice.orders = []
+    invoice.issuer = CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club")
+    #expect(live.listTitle(invoice) == "外滩夜行俱乐部")
+    invoice.issuer = CheinCopy(zh: "", en: "")
+    #expect(live.listTitle(invoice) == L14Copy.invoiceRequest.zh)
+}
 #endif
