@@ -20,7 +20,7 @@ struct L01RoamSettleScreen: View {
         ("00:00", CheinCopy(zh: "用时", en: "Time")),
         ("0%", CheinCopy(zh: "探索度", en: "Explored")),
         ("0", CheinCopy(zh: "邮票", en: "Stamps")),
-        ("0", CheinCopy(zh: "探索值", en: "Points")),
+        ("0", CheinCopy(zh: "探索值", en: "Exploration points")),
         ("0", CheinCopy(zh: "勋章（枚）", en: "Badges"))
     ]
 

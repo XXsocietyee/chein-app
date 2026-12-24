@@ -294,7 +294,7 @@ struct HomePage: View {
             : content.pass.total != nil
                 ? CheinCopy(zh: "打开印章册", en: "Opens the stamp book")
                 : content.pass.hasStamps
-                    ? CheinCopy(zh: "打开漫游护照", en: "Opens the Roam Passport")
+                    ? CheinCopy(zh: "打开漫游护照", en: "Opens the roam passport")
                     : CheinCopy(zh: "打开漫游", en: "Opens Roam")).text(lang)))
     }
 

@@ -2052,7 +2052,7 @@ struct SafetySharePage: View {
                 L01Text(CheinCopy(zh: "到达外滩源", en: "Until you reach Rockbund"))
                     .font(.chein(.title2, weight: .heavy))
                     .foregroundStyle(CheinColor.textPrimary)
-                L01Text(CheinCopy(zh: "后自动结束", en: "Rockbund"))
+                L01Text(CheinCopy(zh: "后自动结束", en: "then it ends"))
                     .font(.chein(.footnote, weight: .medium))
                     .foregroundStyle(CheinColor.textSecondary)
             }

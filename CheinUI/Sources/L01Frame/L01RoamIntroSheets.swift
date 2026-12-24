@@ -240,7 +240,7 @@ struct L01RoamIntroPassportLoading: View {
             .padding(.horizontal, CheinSpace.titleToContent)
             .padding(.top, CheinRadius.s)
             .accessibilityElement()
-            .accessibilityLabel(Text(CheinCopy(zh: "正在读取漫游护照", en: "Loading Roam Passport").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "正在读取漫游护照", en: "Loading roam passport").text(lang)))
         }
         .padding(.bottom, CheinSpace.rowHeight + CheinSpace.titleToContent)
     }

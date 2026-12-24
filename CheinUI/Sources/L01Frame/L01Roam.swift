@@ -337,7 +337,7 @@ struct RoamPage: View {
     private var passportError: some View {
         L01RoamStateBox(
             symbol: "exclamationmark.triangle",
-            title: CheinCopy(zh: "漫游护照加载失败", en: "Couldn't load Roam Passport"),
+            title: CheinCopy(zh: "漫游护照加载失败", en: "Couldn't load roam passport"),
             detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
             actionTitle: CheinCopy(zh: "重试", en: "Retry")
         ) {

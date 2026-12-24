@@ -309,7 +309,7 @@ struct OrientScorePage: View {
             L16ListCard {
                 kvRow(CheinCopy(zh: "积分", en: "Points").text(lang), "+60")
                 L16Hairline()
-                kvRow(CheinCopy(zh: "探索值", en: "Exploration").text(lang), "+120")
+                kvRow(CheinCopy(zh: "探索值", en: "Exploration points").text(lang), "+120")
                 L16Hairline()
                 kvRow(CheinCopy(zh: "结算时间", en: "Results at").text(lang), "2026-12-10 21:05")
             }

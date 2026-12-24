@@ -84,7 +84,7 @@ struct RoamPassportPane: View {
                 ])
                 .redacted(reason: .placeholder)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(CheinCopy(zh: "正在读取漫游护照", en: "Loading Roam Passport").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "正在读取漫游护照", en: "Loading roam passport").text(lang)))
             } else {
                 if !guest, !totals.isEmpty { totalsRow(totals) }
                 if !guest, let book, !noStamps, !book.seals.isEmpty {

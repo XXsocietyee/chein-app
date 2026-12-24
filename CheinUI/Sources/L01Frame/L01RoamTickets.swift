@@ -401,7 +401,7 @@ struct RoamTabSwitch: View {
     @Binding var index: Int
     @Environment(\.cheinLang) private var lang
 
-    private let titles = [CheinCopy(zh: "开始漫游", en: "Start roaming"), CheinCopy(zh: "漫游护照", en: "Roam Passport")]
+    private let titles = [CheinCopy(zh: "开始漫游", en: "Start roaming"), CheinCopy(zh: "漫游护照", en: "Roam passport")]
 
     var body: some View {
         HStack(spacing: 0) {

@@ -1557,7 +1557,7 @@ struct OnbStampPage: View {
                 CheinRadius.continuous(4)
                     .fill(CheinColor.textPrimary)
                     .frame(width: CheinSpace.side, height: CheinSpace.side)
-                L01Text(CheinCopy(zh: "漫游护照 1 枚", en: "Roam Passport · 1 stamp"))
+                L01Text(CheinCopy(zh: "漫游护照 1 枚", en: "Roam passport · 1 stamp"))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
@@ -1595,7 +1595,7 @@ struct OnbStampPage: View {
                     .accessibilityAddTraits(.isImage)
                     .accessibilityLabel(Text(CheinCopy(
                         zh: "漫游护照：1 枚印章，\(d.name.zh)",
-                        en: "Roam Passport: 1 stamp, \(d.name.en)"
+                        en: "Roam passport: 1 stamp, \(d.name.en)"
                     ).text(lang)))
                     .padding(.bottom, 22)
                     .l01OnbRise(0)
@@ -2004,7 +2004,7 @@ fileprivate struct L01OnbPassport: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                L01Text(CheinCopy(zh: "漫游护照", en: "Roam Passport"))
+                L01Text(CheinCopy(zh: "漫游护照", en: "Roam passport"))
                     .font(.chein(.body, weight: .heavy))
                     .tracking(2)
                 Spacer(minLength: CheinRadius.xs)
