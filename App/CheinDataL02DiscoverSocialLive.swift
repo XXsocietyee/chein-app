@@ -361,19 +361,26 @@ import L02Discover
         guard case .entry(let intent) = router.route(payload) else { return .invalid }
         switch intent {
         case .content(let target):
-            // links-native-1224: the one link table first (a post code opens post-detail, which reads its id live);
-            // this lane's own map stays for what the table does not open.
-            if let request = NativeSessionLinkPage.request(intent) {
+            // links-native-1224: the one link table first; this lane's own map stays for what the table does not
+            // open. A city node keeps the landing, as this lane decided (`page(_:)` below).
+            if target.kind != .poi, let request = NativeSessionLinkPage.request(intent) {
                 return .open(page: request.page, params: request.params)
             }
             if let page = Self.page(target.kind) {
                 return .open(page: page, params: ["id": String(target.id)])
             }
             return landing(intent)
+        case .miniProgramPage:
+            // links-native-1224: a mini-program page code opens its native page from the one link table (the same
+            // page as its link and its notification); only a page without one opens the landing.
+            if let request = NativeSessionLinkPage.request(intent) {
+                return .open(page: request.page, params: request.params)
+            }
+            return landing(intent)
         // A genuine 城瘾 code without a native page opens the app landing (NativeEntryLandingView): doors, shop
         // invitations and mini-program pages open their screen, a code that no longer parses says why
         // (NativeRouteErrorView). Only a payload the router does not recognise is "not a 城瘾 code".
-        case .teamInvitation, .publicMerchant, .badge, .door, .merchantInvitation, .miniProgramPage, .routeError:
+        case .teamInvitation, .publicMerchant, .badge, .door, .merchantInvitation, .routeError:
             return landing(intent)
         }
     }

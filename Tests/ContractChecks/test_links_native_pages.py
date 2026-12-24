@@ -180,6 +180,9 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         self.assertIn('case .content, .teamInvitation, .publicMerchant, .badge: pending = intent', app)
         social = block(read('App/CheinDataL02DiscoverSocialLive.swift'), 'func scan(_ payload: String) -> L02LiveScan {', '\n    }\n')
         self.assertLess(social.index('NativeSessionLinkPage.request(intent)'), social.index('Self.page(target.kind)'))
+        self.assertIn('if target.kind != .poi, let request = NativeSessionLinkPage.request(intent) {', social)
+        page = block(social, 'case .miniProgramPage:', 'case .teamInvitation')
+        self.assertLess(page.index('NativeSessionLinkPage.request(intent)'), page.index('return landing(intent)'))
 
     def test_closed_pages_open_home(self):
         body = table()
