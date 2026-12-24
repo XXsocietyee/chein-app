@@ -41,6 +41,7 @@ import SwiftUI
     }
     func metersLeft(_ stop: Int) -> Int? { 140 }
     func bearing(_ stop: Int) -> Double? { 35 }
+    func radar(_ stop: Int) -> StoryRadarSpot? { .sample() }
     func arrive(_ stop: Int) async {
         set(stop, .checking)
         try? await Task.sleep(for: .seconds(0.6))
