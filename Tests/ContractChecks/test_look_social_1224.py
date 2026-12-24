@@ -248,5 +248,9 @@ class DiscoverBarOwnGlass(unittest.TestCase):
         self.assertNotIn("ownGlass", events)
 
 
+    def test_notifications_more(self):
+        self.assertIn(".l02SNBar(L02SNCopy.notifications.text(lang), ownGlass: true, onBack: { session.pop() }) {", read("L02Discover/SavedNotify.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()

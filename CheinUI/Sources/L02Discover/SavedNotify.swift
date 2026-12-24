@@ -899,7 +899,7 @@ struct L02Notifications: View {
             overlays
         }
         .l02PaperScreen()
-        .l02SNBar(L02SNCopy.notifications.text(lang), onBack: { session.pop() }) {
+        .l02SNBar(L02SNCopy.notifications.text(lang), ownGlass: true, onBack: { session.pop() }) {
             // A1: 全部标为已读 and 通知设置 live only in the toolbar ⋯.
             L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { menu = true }
         }
