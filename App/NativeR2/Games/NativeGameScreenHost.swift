@@ -115,11 +115,9 @@ extension PlayKitScreen {
         accusationProjection == nil && !NativeGameKits.ownsOutcome.contains(kind) ? PlayGameOutcome.resolve(projection) : nil
     }
 
-    /// G8-kits: MP `cy-play-stage skin` for this kit (qa: light only when the author picked `theme: light`;
-    /// diceroll: the d20 mode sits on the qa dark stage).
+    /// The black task page; a question is on light paper only when the author picked `theme: light`.
     var nativeSkin: NativeGameSkin.Name {
-        NativeGameSkin.name(for: kind, qaLight: raw["theme"].text?.lowercased() == "light",
-                            d20: raw["mode"].text?.lowercased() == "d20")
+        NativeGameSkin.name(for: kind, qaLight: raw["theme"].text?.lowercased() == "light")
     }
 
     /// G8-kits: MP `stage.fail(true)` — the round had a server deadline and it has passed.
