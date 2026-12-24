@@ -1,15 +1,13 @@
 # Native behaviour, half A (batch 28): status table
 
-Base `ui/batch-1222-b27` at 356f2834e. Checks 1–7 from `NATIVE-D-28.md`. Kept up to date with the PR text.
-
 | page | 1 | 2 | 3 | 4 | 5 | 6 | 7 | D | what fails (file:line) | fixed here / after #PR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| home | ok | ok | ok | ok | ok | - | FAIL | fail | 7: the live home (counters, sections, feed from the server) has no pull to refresh (`L01Frame/L01HomeA1.swift:42`). (The 隐私保护 sheet with a fixed `.medium` detent, `L01HomeA1.swift:1097`, opens only in the review state `privacy`.) | fixed here |
+| home | ok | ok | ok | ok | ok | - | ok | pass | 7 was FAIL: the live home had no pull to refresh (`L01Frame/L01HomeA1.swift:42`). (The 隐私保护 sheet with a fixed `.medium` detent, `L01HomeA1.swift:1097`, opens only in the review state `privacy`.) | fixed here (343c40e92) |
 | roam | ok | ? | FAIL | ok | ok | - | FAIL | fail | 3: `lineLimit(1)` on card titles and subtitles of the tab (`L01Frame/L01Roam.swift:587,591,1067,1072`); 7: live teams and entry cards, no pull to refresh (`L01Roam.swift`). 2: the address search sheet has a fixed `.height` detent (`L01RoamMapParts.swift:555`), review states only. | after #1057 / #1060 (`L01Roam.swift`: `.lineLimit(typeSize.isAccessibilitySize ? nil : 1)` and `.refreshable` on the tab's scroll view) |
-| clubs | ok | - | ok | FAIL | ok | - | FAIL | fail | 4: the custom pull's VoiceOver name is English only and there is no VoiceOver way to refresh (`L01Frame/L01ClubsKit.swift:118`); 7: a failed refresh replaces the shown clubs with the error box (`L01Clubs.swift:60-68`, `live = result`) | 4 fixed here; 7 after #1060 (`L01Clubs.swift` `load()`: on `.failed` keep a loaded value) |
-| post-feed | ok | ok | ok | FAIL | ok | - | FAIL | fail | 4: same pull as clubs (`L01ClubsKit.swift:118`); 7: a failed refresh replaces the feed with the error box (`L01Frame/L01PostFeed.swift:173-185`) | fixed here |
+| clubs | ok | - | ok | ok | ok | - | FAIL | fail | 4 was FAIL: the pull ring spoke English only (`L01Frame/L01ClubsKit.swift:118`); 7: a failed refresh replaces the shown clubs with the error box (`L01Clubs.swift:60-68`, `live = result`) | 4 fixed here (5966b6ebf); 7 after #1060 (`L01Clubs.swift` `load()`: keep a loaded value when a pull read fails, as `PostFeedPage.keepsShown` does) |
+| post-feed | ok | ok | ok | ok | ok | - | ok | pass | 4 was FAIL: same pull ring as clubs; 7 was FAIL: a failed refresh replaced the feed with the error box (`L01Frame/L01PostFeed.swift:173-185`) | fixed here (5966b6ebf, 9538826134) |
 | template | ok | - | FAIL | ok | ok | - | FAIL | fail | 3: card title and tag line `lineLimit(1)` (`L01Frame/L01Template.swift:257,261`); 7: a failed refresh replaces the list with the error state and says nothing (`L01Template.swift:59-68,98-108`) | after #1060 |
-| me | ok | ok | ok | ok | ok | - | FAIL | fail | 7: the live profile (counts, stamps, posts) has no pull to refresh (`L01Frame/L01Me.swift:33`, `L01MeLive.swift:98`) | fixed here |
+| me | ok | ok | ok | ok | ok | - | ok | pass | 7 was FAIL: the live profile had no pull to refresh (`L01Frame/L01Me.swift:33`, `L01MeLive.swift:98`) | fixed here (3568efc7a) |
 | login | ok | ok | ok | ok | ok | ok | - | pass | live form is `L01SignInForm` (`L01Login.swift`): system back when pushed, kit search sheet, dock button, `.scrollDismissesKeyboard`, `.send` / `.next` return keys, phone content types from `CheinTextField` | - |
 | onb-hero | ok | - | ok | ok | ok | - | - | pass | | - |
 | onb-location | ok | - | ok | ok | ok | - | - | pass | live shows only `loc-denied` (`Catalog.swift:217`) | - |
@@ -39,3 +37,5 @@ Base `ui/batch-1222-b27` at 356f2834e. Checks 1–7 from `NATIVE-D-28.md`. Kept 
 | stamp-set | - | - | - | - | - | - | - | closed in 1.0 | live shows `CheinUnavailable` (`L04SeasonPages.swift:344`); but see Open: live entries still lead here | - |
 | stamp-earn | - | - | - | - | - | - | - | closed in 1.0 | live shows `CheinUnavailable` (`L04StampEarn.swift:65`) | - |
 | set-reward | - | - | - | - | - | - | - | closed in 1.0 | live shows `CheinUnavailable` (`L04SeasonPages.swift:784`) | - |
+
+pages: 35, D pass: 10, fail: 13, after another PR: 11
