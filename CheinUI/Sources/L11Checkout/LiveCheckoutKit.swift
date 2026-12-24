@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // The approved `checkout` look (proto ticketing-a/zzz-r2-1219f.js `checkout`, native copy `CheckoutView.swift`) as
 // public parts, so the live sign-up in the app (`RegistrationSheetView`) and CheinHost's `@live` pictures draw the
@@ -459,5 +460,92 @@ public struct L11LiveDockLine: View {
         .font(.chein(.caption))
         .foregroundStyle(CheinPaper.ink2)
         .frame(minHeight: 28)
+    }
+}
+
+/// One ticket of the live choice: name, one line (session · left / 已售罄), the price text, off when it cannot be taken.
+public struct L11LiveTicketOption: Identifiable, Equatable, Sendable {
+    public let id: Int
+    public let name: String
+    public let line: String?
+    public let price: String
+    public let off: Bool
+
+    public init(id: Int, name: String, line: String?, price: String, off: Bool) {
+        self.id = id
+        self.name = name
+        self.line = line
+        self.price = price
+        self.off = off
+    }
+}
+
+/// 选择票种 in the kit's sheet frame (× leading, centred title, body as tall as its rows): radio rows in one card,
+/// the price on the right. Tapping a row picks it; the caller closes the sheet and quotes again.
+public struct L11LiveTicketSheet: View {
+    @Environment(\.cheinLang) private var lang
+    private let options: [L11LiveTicketOption]
+    private let selectedID: Int?
+    private let onPick: (Int) -> Void
+    private let onClose: () -> Void
+
+    public init(options: [L11LiveTicketOption], selectedID: Int?, onPick: @escaping (Int) -> Void,
+                onClose: @escaping () -> Void) {
+        self.options = options
+        self.selectedID = selectedID
+        self.onPick = onPick
+        self.onClose = onClose
+    }
+
+    public var body: some View {
+        CheinSheetRoot {
+            CheinPaperList {
+                ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                    row(option, index: index)
+                }
+            }
+            .padding(.bottom, CheinSpace.side)
+            .cheinSheetBody()
+            .cheinSheetBar(CheinCopy(zh: "选择票种", en: "Choose a ticket type").text(lang), close: onClose)
+        }
+    }
+
+    private func row(_ option: L11LiveTicketOption, index: Int) -> some View {
+        let selected = option.id == selectedID
+        return Button {
+            onPick(option.id)
+        } label: {
+            HStack(spacing: 14) {
+                L11PaperRadio(isOn: selected)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(option.name)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let line = option.line, !line.isEmpty {
+                        Text(line)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(option.price)
+                    .font(.chein(.body, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinPaper.ink)
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
+            .opacity(option.off ? 0.45 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CheinPaperRowPress())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("registration.ticketSheet.row.\(option.id)")
+        .overlay(alignment: .top) {
+            if index > 0 { CheinPaperHairline(inset: 54) }
+        }
     }
 }
