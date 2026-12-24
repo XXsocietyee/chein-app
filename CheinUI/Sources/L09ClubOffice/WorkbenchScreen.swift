@@ -70,7 +70,10 @@ struct WorkbenchScreen: View {
     }
 
     @MainActor private var shell: some View {
-        OfficePage(title: CheinCopy(zh: "俱乐部管理", en: "Club management")) {
+        OfficePage(
+            title: CheinCopy(zh: "俱乐部管理", en: "Club management"),
+            onRefresh: live == nil ? nil : { await loadLive(quiet: true) }
+        ) {
             switch state {
             case "error":
                 errorBody
@@ -113,7 +116,8 @@ struct WorkbenchScreen: View {
         }
     }
 
-    @MainActor private func loadLive() async {
+    /// `quiet`: a pull to refresh; the clubs on screen stay until the read answers.
+    @MainActor private func loadLive(quiet: Bool = false) async {
         guard let live else { return }
         // Already showing the owned club's detail (the task re-runs when a pushed page pops back).
         if liveSingle != nil, state == "normal" { return }
@@ -121,7 +125,7 @@ struct WorkbenchScreen: View {
             state = "signed-out"
             return
         }
-        state = "loading"
+        if !quiet { state = "loading" }
         liveSingle = nil
         let result: CheinLoad<[L09OwnedClub]> = await live.l09OwnedClubs()
         guard !Task.isCancelled else { return }

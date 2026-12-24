@@ -86,6 +86,7 @@ struct GovernanceScreen: View {
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
     @Environment(\.officeParams) private var params
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @MainActor private var live: L09GovernanceData? { L09GovernanceLiveMap.data }
 
@@ -127,7 +128,7 @@ struct GovernanceScreen: View {
     private var owner: Bool { mode != "admin" }
 
     var body: some View {
-        OfficePage(title: pageTitle) {
+        OfficePage(title: pageTitle, onRefresh: live == nil ? nil : { await loadLive() }) {
             switch shownMode {
             case "signed-out":
                 L09SignedOutStatus(
@@ -310,23 +311,29 @@ struct GovernanceScreen: View {
     /// unban note; on the right the `.clubs-b-badge` (7 pt dot + 13 pt word) and 解封 under it.
     private func banRow(_ ban: Ban) -> some View {
         let active = ban.status == "active"
-        return HStack(alignment: .top, spacing: CheinRadius.s + 2) {
+        // At accessibility sizes the status and 解封 go under the text instead of squeezing it.
+        let large: Bool = typeSize.isAccessibilitySize
+        let layout: AnyLayout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s + 2))
+        let lines: Int? = large ? nil : 1
+        return layout {
             OfficeMark(name: ban.name.zh, diameter: 40)
                 .padding(.top, CheinRadius.s)
             VStack(alignment: .leading, spacing: 3) {
                 Text(ban.name.text(lang))
                     .font(.chein(.body, weight: .medium))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(lines)
                 Text(banLine(ban).text(lang))
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinColor.textTertiary)
-                    .lineLimit(1)
+                    .lineLimit(lines)
                 if let note = ban.note {
                     Text(noteLine(note).text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.textTertiary)
-                        .lineLimit(1)
+                        .lineLimit(lines)
                         .transition(.opacity)
                 }
             }
@@ -493,7 +500,7 @@ struct GovernanceScreen: View {
     private func sheetBody(_ item: ActiveSheet) -> some View {
         switch item {
         case .member:
-            OfficeSheet(title: CheinCopy(zh: "选择成员", en: "Choose members"), onClose: { closeSheets() }) {
+            OfficeSheet(title: CheinCopy(zh: "选择成员", en: "Choose members"), fitsContent: true, onClose: { closeSheets() }) {
                 ForEach(Array(members.enumerated()), id: \.element.id) { index, person in
                     personPick(person, selected: index == member) {
                         pickTick += 1
@@ -503,7 +510,7 @@ struct GovernanceScreen: View {
                 }
             }
         case .transfer:
-            OfficeSheet(title: CheinCopy(zh: "转让主理人给…", en: "Transfer club host to…"), onClose: { closeSheets() }) {
+            OfficeSheet(title: CheinCopy(zh: "转让主理人给…", en: "Transfer club host to…"), fitsContent: true, onClose: { closeSheets() }) {
                 ForEach(Array(members.enumerated()), id: \.element.id) { index, person in
                     personPick(person, selected: index == transferTo) {
                         pickTick += 1
@@ -520,7 +527,7 @@ struct GovernanceScreen: View {
                 }
             }
         case .duration:
-            OfficeSheet(title: CheinCopy(zh: "选择期限", en: "Choose a duration"), onClose: { closeSheets() }) {
+            OfficeSheet(title: CheinCopy(zh: "选择期限", en: "Choose a duration"), fitsContent: true, onClose: { closeSheets() }) {
                 ForEach(Array(durations.enumerated()), id: \.offset) { index, item in
                     durationRow(item.text(lang), selected: index == duration) {
                         pickTick += 1

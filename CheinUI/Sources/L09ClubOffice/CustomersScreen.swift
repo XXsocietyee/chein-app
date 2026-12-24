@@ -112,6 +112,7 @@ struct CustomersScreen: View {
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
     @Environment(\.officeParams) private var params
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(state: String) {
         _mode = State(initialValue: state)
@@ -153,7 +154,10 @@ struct CustomersScreen: View {
     }
 
     var body: some View {
-        OfficePage(title: CheinCopy(zh: "客户", en: "Customers")) {
+        OfficePage(
+            title: CheinCopy(zh: "客户", en: "Customers"),
+            onRefresh: isLive ? { await loadLive() } : nil
+        ) {
             switch mode {
             case "loading":
                 OfficeLoading(label: CheinCopy(zh: "正在加载客户名单", en: "Loading customer list"))
@@ -475,11 +479,11 @@ struct CustomersScreen: View {
                     Text(customer.name.text(lang))
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     Text(customer.summary.text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textTertiary)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .truncationMode(.tail)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

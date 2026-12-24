@@ -81,7 +81,9 @@ struct CustomerDetailScreen: View {
             title: CheinCopy(zh: "客户", en: "Customer"),
             navTitle: CheinCopy(zh: "客户", en: "Customer"),
             // The prototype's state boxes sit under the same large 客户 title as the record.
-            showsLargeTitle: true
+            showsLargeTitle: true,
+            // Never while 标签与备注 is open: a read must not replace what is being typed.
+            onRefresh: isLive && mode == "normal" ? { await loadLive() } : nil
         ) {
             switch mode {
             case "loading":

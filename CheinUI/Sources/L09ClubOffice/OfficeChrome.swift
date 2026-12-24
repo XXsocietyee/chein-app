@@ -321,6 +321,8 @@ struct OfficePage<Content: View>: View {
     var bleedsTop: Bool = false
     /// The bar title once the hero has scrolled away (`data-hero-title`); nil keeps `navTitle`.
     var scrolledTitle: CheinCopy?
+    /// Pull to refresh: reads the server again while the page keeps what it shows. Nil: no pull.
+    var onRefresh: (@MainActor () async -> Void)?
     @ViewBuilder var content: () -> Content
     @State private var pastHero = false
     @Environment(\.office) private var office
@@ -342,6 +344,8 @@ struct OfficePage<Content: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .modifier(OfficeRefresh(action: onRefresh))
         .ignoresSafeArea(.container, edges: bleedsTop ? .top : [])
         .modifier(OfficeHeroTitle(enabled: scrolledTitle != nil, past: $pastHero))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -417,6 +421,19 @@ extension View {
         #else
         self
         #endif
+    }
+}
+
+/// `.refreshable` only where the page reads something (an empty pull is never offered).
+struct OfficeRefresh: ViewModifier {
+    let action: (@MainActor () async -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content.refreshable { await action() }
+        } else {
+            content
+        }
     }
 }
 
@@ -1136,35 +1153,53 @@ struct OfficeSheet<Content: View>: View {
     var missing: CheinCopy = CheinCopy(zh: "", en: "")
     var showsConfirm: Bool = false
     var onConfirm: () -> Void = {}
+    /// A medium sheet as tall as its content (the kit's `cheinSheetBody`), scrolling once it outgrows the screen.
+    var fitsContent: Bool = false
     let onClose: () -> Void
     @ViewBuilder var content: () -> Content
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
-                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: onClose)
-                OfficeText(copy: title, style: .title3, weight: .bold)
-                    .frame(maxWidth: .infinity)
-                if showsConfirm {
-                    CheinFormConfirm(isComplete: isComplete, missing: missing.text(lang), action: onConfirm)
-                } else {
-                    Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        if fitsContent {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                inner
+            }
+            .cheinSheetBody()
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                ScrollView {
+                    inner
                 }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.top, CheinSpace.side)
-            ScrollView {
-                VStack(alignment: .leading, spacing: CheinSpace.side) {
-                    content()
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinSpace.titleToContent)
-                .padding(.bottom, CheinSpace.sectionTop)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private var inner: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.side) {
+            content()
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.titleToContent)
+        .padding(.bottom, CheinSpace.sectionTop)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: CheinSpace.side) {
+            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: onClose)
+            OfficeText(copy: title, style: .title3, weight: .bold)
+                .frame(maxWidth: .infinity)
+            if showsConfirm {
+                CheinFormConfirm(isComplete: isComplete, missing: missing.text(lang), action: onConfirm)
+            } else {
+                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.top, CheinSpace.side)
     }
 }
 
