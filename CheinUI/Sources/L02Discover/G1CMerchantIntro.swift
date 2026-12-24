@@ -44,7 +44,10 @@ struct G1CMerchantIntro: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .ignoresSafeArea(edges: .top)
-        .safeAreaInset(edge: .bottom, spacing: 0) { dock }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // QA-150: inside a stack the empty dock (loading, error, applied) takes no height.
+            VStack(spacing: 0) { dock }
+        }
         .background(m.ground.ignoresSafeArea())
         .navigationTitle("")
         .l02TitleMode(large: false)
@@ -332,14 +335,8 @@ struct G1CMerchantIntro: View {
             .padding(.horizontal, G1CMIMetric.side)
             .padding(.top, 16)
             .padding(.bottom, 8)
-            .background {
-                LinearGradient(
-                    stops: [.init(color: m.ground.opacity(0), location: 0), .init(color: m.ground, location: 0.3)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea(edges: .bottom)
-            }
+            // The kit fade follows the merchant palette (`.cheinMerchantSide()` on the page in Merchant.swift).
+            .cheinBottomFade(overlapping: 16)
         }
     }
 
