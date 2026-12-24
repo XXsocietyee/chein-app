@@ -325,3 +325,158 @@ import XCTest
         XCTAssertNil(inbox.pending)
     }
 }
+
+/// links-native-1224: links, share links, scanned codes and taps ask one table (`NotificationTapPage.page`). A reviewed
+/// link opens the native page with only digits ids; a path with no native page keeps the reviewed sheet (nil).
+@MainActor final class LinkPageTableTests: XCTestCase {
+    /// What a `chein://mp/<path>` link opens through `NativeSessionLinkPage`; nil keeps the reviewed sheet.
+    private func link(_ path: String) -> (String, [String: String])? {
+        guard let url = URL(string: "chein://mp/" + path), let parsed = MiniProgramPageLink(cheinURL: url),
+              let request = NativeSessionLinkPage.request(parsed) else { return nil }
+        return (request.page, request.params)
+    }
+
+    private func tap(_ path: String) -> (String, [String: String]) {
+        let request = NotificationTapPage.request(pagePath: path)
+        return (request.page, request.params)
+    }
+
+    private static let badIDs = ["07", "7.0", "abc", "-7", "0", String(repeating: "9", count: 40)]
+
+    /// The review's pages that read no id: the link and the tap open the same native page, with no params.
+    static let plain: [String: String] = [
+        "pages/activity/list/index": "activity-list", "pages/address/address": "address-list", "pages/agreement/index": "legal",
+        "pages/club/apply/index": "club-apply", "pages/club/create/index": "club-create", "pages/club/enroll/index": "club-enroll",
+        "pages/deregister/index": "deregister", "pages/gerenziliao/gerenziliao": "profile-edit", "pages/mylike/mylike": "my-likes",
+        "pages/privacy/index": "privacy", "pages/publish/activity/index": "publish-activity",
+        "pages/publish/template-intro/index": "publish-template", "pages/publish/topicadd/topicadd": "publish-topic",
+        "pages/search2/index": "search", "pages/searchmap/index": "search-map", "pages/shezhi/about/index": "about",
+        "pages/shezhi/marketing/index": "marketing", "pages/shezhi/shezhi": "settings", "pages/square/list/index": "square",
+        "subpackageA/pages/assetcenter/analysis/index": "earnings-analysis", "subpackageA/pages/assetcenter/earnings/index": "earnings",
+        "subpackageA/pages/assetcenter/income-detail/income-detail": "income-detail", "subpackageA/pages/myproject/index": "my-projects",
+        "subpackageB/pages/im/list/index": "im-list", "subpackageJourney/pages/promo/index": "journey-promo",
+        "subpackageMember/appeal-mine/index": "appeal", "subpackageMember/complaint/index": "complaint",
+        "subpackageMember/coupon-wallet/index": "coupon-wallet", "subpackageMember/invoice-titles/index": "invoice-titles",
+        "subpackageMember/invoice/index": "invoice-list", "subpackageMember/market/gift/index": "market-gift",
+        "subpackageMember/market/library/index": "market-library", "subpackageMember/market/membership/index": "market-membership",
+        "subpackageMember/market/pass-order/index": "market", "subpackageMember/market/passes/index": "market",
+        "subpackageMember/mycanyu/mycanyu": "participation-list", "subpackageMember/myinvite/myinvite": "invite",
+        "subpackageMember/order/order": "order-list", "subpackageMember/points-history/index": "points-history",
+        "subpackageMember/signup/index": "ticket-wallet", "subpackageMember/tixianjilu/tixianjilu": "withdraw-history",
+        "subpackageP3/pages/badge-wall/index/index": "p3-badge-wall", "subpackageP3/pages/growthcenter/index/index": "growth",
+        "subpackageP3/pages/growthcenter/leaderboard/index": "leaderboard", "subpackageP3/pages/object-cards/index/index": "p3-object-cards",
+        "subpackageP3/pages/stamp-album/index/index": "p3-stamp-album", "subpackageP3/pages/stamp-camera/index/index": "p3-stamp-camera",
+        "subpackagePass/reveal/index": "pass-reveal", "subpackageRoam/citystamp/index": "city-stamp",
+        "subpackageRoam/history/index": "roam-history", "subpackageRoam/my-teams/index": "my-teams",
+        "subpackageRoam/nearby/index": "roam-nearby", "subpackageRoam/official-routes/index": "official-routes",
+        "subpackageTools/anniversary/index": "tools-anniversary", "subpackageTools/exploration-export/index": "tools-export",
+        "subpackageTools/exploration-goals/index": "tools-goals", "subpackageTools/monthly-recap/index": "tools-monthly-recap",
+        "pages/play/circle/index": "play-circle",
+    ]
+
+    func testEveryPlainPageOpensItsNativePage() {
+        for (path, page) in Self.plain {
+            XCTAssertTrue(link(path).map { $0 == (page, [:]) } ?? false, path)
+            XCTAssertTrue(tap(path) == (page, [:]), path)
+        }
+    }
+
+    func testTabPagesSwitchTheTab() {
+        for (path, page) in ["pages/roam/index": "roam", "pages/template/index": "template", "pages/talent/list/index": "clubs",
+                             "pages/talent/list/index?tab=club": "clubs", "pages/member/index/index": "me"] {
+            XCTAssertTrue(link(path).map { $0 == (page, [:]) } ?? false, path)
+        }
+    }
+
+    func testTeamJoinCodeFormOpensTheNativeJoin() {
+        XCTAssertTrue(link("pages/team/join/index?entry=code").map { $0 == ("team-join", [:]) } ?? false)
+    }
+
+    func testClosedPageOpensHome() {
+        for path in ["subpackageA/pages/video-bounty/index", "subpackageA/pages/video-bounty/index?topicId=7&campaignKey=x"] {
+            XCTAssertTrue(link(path).map { $0 == ("home", [:]) } ?? false, path)
+            XCTAssertTrue(tap(path) == ("home", [:]), path)
+        }
+    }
+
+    func testRowsWithAnIdOpenTheDetailAndOnlyDigits() {
+        let rows: [(String, String, (String, [String: String]), (String, [String: String]))] = [
+            ("subpackageMember/order/order", "detailId", ("order-detail", ["id": "41"]), ("order-list", [:])),
+            ("subpackageMember/signup/index", "focusId", ("ticket-wallet", ["focusId": "41"]), ("ticket-wallet", [:])),
+            ("pages/club/enroll/index", "clubId", ("club-enroll", ["clubId": "41"]), ("club-enroll", [:])),
+            ("pages/club/enroll/index", "id", ("club-enroll", ["clubId": "41"]), ("club-enroll", [:])),
+            ("pages/publish/activity/index", "id", ("my-projects", [:]), ("publish-activity", [:])),
+            ("subpackageMember/market/pass-order/index", "orderNo", ("market-pass-order", ["orderNo": "41"]), ("market", [:])),
+            ("pages/play/poi-challenge/index", "poiId", ("poi-challenge", ["poiId": "41"]), ("home", [:])),
+        ]
+        for (path, key, good, list) in rows {
+            XCTAssertTrue(link("\(path)?\(key)=41").map { $0 == good } ?? false, "\(path) \(key)")
+            XCTAssertTrue(tap("\(path)?\(key)=41") == good, "\(path) \(key)")
+            XCTAssertTrue(tap(path) == list, path)
+            for bad in Self.badIDs {
+                // Core rejects a broken id key on a link; a tap opens the list, never a detail that says 找不到.
+                XCTAssertTrue(tap("\(path)?\(key)=\(bad)") == list, "\(path) \(key)=\(bad)")
+            }
+        }
+    }
+
+    func testReviewedOnlyKeysKeepTheSheetForALinkAndHomeForATap() {
+        for path in ["subpackageMember/market/gift/index?token=abcdef", "pages/publish/activity/index?scope=MERCHANT",
+                     "pages/publish/template-intro/index?scope=MERCHANT", "pages/play/poi-challenge/index?poiId=41&photo=p1"] {
+            XCTAssertNil(link(path), path)
+            XCTAssertTrue(tap(path) == ("home", [:]), path)
+        }
+        // A token never becomes a param; `mode` alone opens the gift page empty.
+        XCTAssertTrue(link("subpackageMember/market/gift/index?mode=send").map { $0 == ("market-gift", [:]) } ?? false)
+    }
+
+    func testFreeTextNeverBecomesAParam() {
+        for path in ["pages/search2/index?keyword=%E5%A4%96%E6%BB%A9", "pages/searchmap/index?params=x",
+                     "subpackageRoam/citystamp/index?kind=a&place=b", "pages/agreement/index?type=user",
+                     "subpackageMember/market/library/index?kind=x"] {
+            XCTAssertTrue(link(path).map { $0.1.isEmpty } ?? false, path)
+        }
+    }
+
+    func testPlayLinksOpenThePlayNotTheOldPage() {
+        let cases: [(String, (String, [String: String]))] = [
+            ("pages/play/index?activityId=8", ("play-session", ["activityId": "8"])),
+            ("pages/play/index?topicId=7", ("play-session", ["topicId": "7"])),
+            ("pages/play/index?activityId=8&topicId=7", ("play-session", ["activityId": "8"])),
+            ("pages/play/index?topicId=7&inviteCode=AB12cd", ("play-session", ["topicId": "7"])),
+            ("pages/play/index?topicId=7&topicName=%E5%A4%96%E6%BB%A9", ("play-session", ["topicId": "7"])),
+            ("pages/play/index?registrationId=9", ("participation-detail", ["id": "9"])),
+            ("pages/play/index?regId=9", ("participation-detail", ["id": "9"])),
+            ("pages/play/index?inviteCode=AB12cd", ("home", [:])),
+            ("pages/play/index", ("home", [:])),
+            ("pages/play/circle/index?topicId=7", ("play-session", ["topicId": "7"])),
+            ("pages/play/circle/index?topicId=7&inviteCode=AB12cd&registrationId=9", ("play-session", ["topicId": "7"])),
+            ("pages/play/circle/index?topicId=abc", ("play-circle", [:])),
+        ]
+        for (path, expected) in cases {
+            XCTAssertTrue(link(path).map { $0 == expected } ?? false, path)
+            XCTAssertTrue(tap(path) == expected, path)
+        }
+        for bad in Self.badIDs {
+            XCTAssertTrue(tap("pages/play/index?topicId=\(bad)") == ("home", [:]), bad)
+            XCTAssertTrue(tap("pages/play/index?registrationId=\(bad)") == ("home", [:]), bad)
+            XCTAssertTrue(tap("pages/play/circle/index?topicId=\(bad)") == ("play-circle", [:]), bad)
+        }
+    }
+
+    func testSpecialRulesStayAndContentLinksKeepTheirRef() {
+        XCTAssertTrue(link("pages/play/poi-challenge/index?poiId=41").map { $0 == ("poi-challenge", ["poiId": "41"]) } ?? false)
+        XCTAssertTrue(link("subpackageMember/report-mine/index").map { $0 == ("report-list", [:]) } ?? false)
+        // Not in the table: the reviewed sheet (club notices; a detail link whose `ref` the reviewed screen records).
+        XCTAssertNil(link("pages/club/notify/index?clubId=7006"))
+        XCTAssertNil(link("pages/activity/detail/index?id=12&ref=abc"))
+    }
+
+    func testScanAsksTheTableFirst() throws {
+        let target = try XCTUnwrap(NativeContentTarget(kind: .post, id: 6))
+        XCTAssertEqual(NativeSessionLinkPage.request(NativeEntryIntent.content(target))?.page, "post-detail")
+        let page = try XCTUnwrap(MiniProgramPageLink(path: "subpackageRoam/nearby/index", query: [:]))
+        XCTAssertEqual(NativeSessionLinkPage.request(NativeEntryIntent.miniProgramPage(page))?.page, "roam-nearby")
+        XCTAssertNil(NativeSessionLinkPage.request(NativeEntryIntent.routeError(.unsupported)))
+    }
+}

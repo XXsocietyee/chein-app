@@ -276,7 +276,7 @@ enum NotificationTapPage {
         /// that is there but not digits opens `page` (the list), never a detail that then says 找不到.
         var details: [Detail] = []
         /// Query keys whose presence keeps the reviewed screen for a link (a flow the new page does not take, a
-        /// claim token, the other side's scope). A tap with one of them opens 首页.
+        /// gift token, the other side's scope). A tap with one of them opens 首页.
         var reviewedOnly: Set<String> = []
     }
 
@@ -352,7 +352,7 @@ enum NotificationTapPage {
         "subpackageMember/invoice-titles/index": Row(page: "invoice-titles"),
         // `?id=` is one invoice, but L14 gets no params from the root (`CheinLane.screen`): the history opens.
         "subpackageMember/invoice/index": Row(page: "invoice-list"),
-        // A gift `token` is a claim: the reviewed gift landing keeps it (a token never goes into a page's params).
+        // A gift `token` stays with the reviewed gift landing (a token never goes into a page's params).
         "subpackageMember/market/gift/index": Row(page: "market-gift", reviewedOnly: ["token"]),
         "subpackageMember/market/library/index": Row(page: "market-library"),
         "subpackageMember/market/membership/index": Row(page: "market-membership"),
