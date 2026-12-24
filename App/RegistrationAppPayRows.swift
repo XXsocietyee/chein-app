@@ -15,6 +15,13 @@ private struct RegistrationAppPayContextKey: EnvironmentKey {
     static let defaultValue: RegistrationAppPayContext? = nil
 }
 
+/// True while a payment that left the app has no known result (WeChat `.unconfirmed`, pay step `.outcomeUnknown`).
+/// The sheet shows 支付结果待确认 only then (ui-3), never under 报名成功.
+struct RegistrationPayUnknownKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 extension EnvironmentValues {
     var registrationAppPay: RegistrationAppPayContext? {
         get { self[RegistrationAppPayContextKey.self] }
@@ -54,6 +61,7 @@ extension EnvironmentValues {
             case .weChatUnavailable: unavailableRow
             }
         }
+        .preference(key: RegistrationPayUnknownKey.self, value: stage == .unconfirmed)
         .task(id: registrationID) { await startOnce() }
         .sensoryFeedback(.success, trigger: stage, condition: Self.becamePaid)
         .sensoryFeedback(.warning, trigger: stage, condition: Self.becameCancelled)

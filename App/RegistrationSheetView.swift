@@ -59,6 +59,8 @@ struct RegistrationSheetView: View {
     @State private var showingManageParticipants = false
     @State private var showingPaymentPending = false
     @State private var showingPromoAlert = false
+    /// A payment that left the app has no known result yet (pay rows report it); only then 支付结果待确认 shows.
+    @State private var paymentUnknown = false
     /// The venue whose meeting-point sheet is open (shared map rows, #1030).
     @State private var placeSheet: String?
     @State private var toastMessage: String?
@@ -123,7 +125,7 @@ struct RegistrationSheetView: View {
         let _ = model.revision
         // pq-social: no default iOS Form (std-refs). Every section — this sheet's and the ones embedded from the
         // pay / promotion / readiness / offline-write views — draws as a Liquid Dark grouped card on the canvas.
-        RegistrationLiquidSections(title: appLocalized("registration.form.title", locale: locale), dock: {
+        RegistrationLiquidSections(title: pageTitle, dock: {
             if showsCheckoutBar { checkoutBar }
         }) {
             if flow.creationPolicy.isOfflineFixture && !hidesFixtureNotice {
@@ -144,7 +146,8 @@ struct RegistrationSheetView: View {
                 )
                 alreadyRegisteredSection
                 if flow.hasRetainedIntent {
-                    activitySection
+                    // ui-3: a confirmed result is the `checkout-success` page — header first, no event row.
+                    if !resultConfirmed { activitySection }
                     RegistrationOperationSections(flow: flow,revision:model.revision,orderReader:orderReader,payMethod:chosenPayMethod)
                     resultOrderSection
                 } else if case .pending(let registrationID) = flow.durableCreation {
@@ -215,8 +218,19 @@ struct RegistrationSheetView: View {
         .themeDomain(.player)
         .cyDomainPageBackground()
         // Approved `checkout`: system back, then the 34 pt large title 结算 that glides to the bar on scroll.
-        .appNavigationTitle("registration.form.title")
+        // `checkout-success`: no title, no back, 完成 on the right that leaves the sign-up.
+        .navigationTitle(pageTitle)
         .navigationBarTitleDisplayMode(.large)
+        .navigationBarBackButtonHidden(resultConfirmed)
+        .toolbar {
+            if resultConfirmed {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(PlayCloseCopy.text("完成", "Done", locale)) { dismiss() }
+                        .accessibilityIdentifier("registration.result.done")
+                }
+            }
+        }
+        .onPreferenceChange(RegistrationPayUnknownKey.self) { paymentUnknown = $0 }
         .cyHideTabBar()
         .cyToast(verbatimMessage: $toastMessage)
         // Approved `promoRow` alert: field, 使用, 取消. 使用 sends the same quote request as before (`applyPromoCode`).
@@ -378,7 +392,7 @@ struct RegistrationSheetView: View {
                 if let marketingConsentService {
                     MarketingConsentOfferRow(ownerMemberID: flow.activity.hostMemberID, makeService: marketingConsentService)
                 }
-                if paymentsOpen {
+                if paymentsOpen && paymentUnknown && !resultConfirmed {
                     Button {
                         showingPaymentPending = true
                     } label: {
@@ -390,6 +404,19 @@ struct RegistrationSheetView: View {
                 }
             }
         }
+    }
+    /// The create answer as the player sees it, while the sheet holds that answer.
+    private var resultDisplay: RegistrationReceiptDisplay? {
+        guard flow.hasRetainedIntent, case .responseReceived(_, let result) = flow.creationState else { return nil }
+        return RegistrationReceiptDisplay(result: result, readback: flow.readbackState)
+    }
+    /// Paid or free and read back: the page becomes `checkout-success`.
+    private var resultConfirmed: Bool { resultDisplay?.confirmed == true }
+    /// 结算 for the form, 报名已提交 while the answer waits for payment or the read-back, none for a done result.
+    private var pageTitle: String {
+        if resultConfirmed { return "" }
+        if resultDisplay != nil { return appLocalized("registration.result.submitted", locale: locale) }
+        return appLocalized("registration.form.title", locale: locale)
     }
     @ViewBuilder private var alreadyRegisteredSection: some View {
         if RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket).viewerAlreadyRegistered {
@@ -1942,15 +1969,19 @@ private struct RegistrationOperationSections: View {
             let showsPaymentSection = (result.payableAmount ?? .zero) > .zero || result.hasPaymentParameters
             // Approved `checkout-success`: kicker, serif moment title, one line, then the entry ticket (no code stub:
             // the wallet holds the code), then the 订单 group with 查看门票 / 查看订单.
-            Section {
-                VStack(alignment: .leading, spacing: 0) {
-                    L11LiveSuccessHeader(kicker: flow.activity.summary.name, title: resultTitle(display), line: resultLine(display))
-                    L11LiveTicketCard(kicker: flow.selectedTicket.map { "\($0.name) × 1" }, title: flow.activity.summary.name,
-                                      line: resultEventLine, fields: resultFields(display))
+            // ui-3: the header and the ticket card only once there is a ticket (paid or free, read back); before that
+            // the page is 报名已提交 with the event row, the amount and the pay step.
+            if display.confirmed {
+                Section {
+                    VStack(alignment: .leading, spacing: 0) {
+                        L11LiveSuccessHeader(kicker: flow.activity.summary.name, title: resultTitle(display), line: resultLine(display))
+                        L11LiveTicketCard(kicker: flow.selectedTicket.map { "\($0.name) × 1" }, title: flow.activity.summary.name,
+                                          line: resultEventLine, fields: resultFields(display))
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("registration.result")
+                    .registrationBareRow()
                 }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("registration.result")
-                .registrationBareRow()
             }
             Section {
                 if let number = result.registrationNo, !number.isEmpty {
@@ -1960,7 +1991,8 @@ private struct RegistrationOperationSections: View {
                 }
                 if showsPaymentSection { RegistrationAmountRow(key: "registration.form.total", amount: result.payableAmount) }
                 if display == .zeroDue { RegistrationFreeTicketLink(registrationID: result.registrationID) }
-                if let orderReader {
+                // One way to the order: the checked 查看订单 of the result group once it exists, else this link.
+                if let orderReader, flow.resultOrderDestination == nil {
                     NavigationLink {
                         ProfileOrderDetailView(id: result.registrationID, reader: orderReader)
                     } label: {

@@ -1,0 +1,45 @@
+"""ui-3 review of #1024 (batch 28): the result of the live sign-up follows `checkout-success`, and the remaining
+look rules of the review. Source guards only (not compiled)."""
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+SHEET = "App/RegistrationSheetView.swift"
+
+
+class ResultPageTests(unittest.TestCase):
+    def test_confirmed_result_has_no_title_no_event_row_no_back_and_done(self):
+        sheet = read(SHEET)
+        self.assertIn("private var resultConfirmed: Bool { resultDisplay?.confirmed == true }", sheet)
+        title = sheet.split("private var pageTitle: String {")[1].split("@ViewBuilder private var alreadyRegisteredSection")[0]
+        self.assertIn('if resultConfirmed { return "" }', title)
+        self.assertIn('appLocalized("registration.result.submitted", locale: locale)', title)
+        self.assertIn("if !resultConfirmed { activitySection }", sheet)
+        self.assertIn(".navigationBarBackButtonHidden(resultConfirmed)", sheet)
+        self.assertIn('Button(PlayCloseCopy.text("完成", "Done", locale)) { dismiss() }', sheet)
+
+    def test_ticket_card_only_with_a_ticket_and_one_way_to_the_order(self):
+        sheet = read(SHEET)
+        result = sheet.split("case .responseReceived(_, let result):")[1].split("switch flow.readbackState")[0]
+        self.assertLess(result.index("if display.confirmed {"), result.index("L11LiveTicketCard("))
+        self.assertIn("if let orderReader, flow.resultOrderDestination == nil {", result)
+
+    def test_payment_pending_row_only_while_the_payment_is_unknown(self):
+        sheet = read(SHEET)
+        self.assertIn("if paymentsOpen && paymentUnknown && !resultConfirmed {", sheet)
+        self.assertIn(".onPreferenceChange(RegistrationPayUnknownKey.self) { paymentUnknown = $0 }", sheet)
+        rows = read("App/RegistrationAppPayRows.swift")
+        self.assertIn(".preference(key: RegistrationPayUnknownKey.self, value: stage == .unconfirmed)", rows)
+        pay = read("App/RegistrationPaySection.swift")
+        unknown = pay.split("case .outcomeUnknown:")[1].split("private func blockedCopy")[0]
+        self.assertIn(".preference(key: RegistrationPayUnknownKey.self, value: true)", unknown)
+
+
+if __name__ == "__main__":
+    unittest.main()

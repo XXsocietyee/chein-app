@@ -455,6 +455,7 @@ extension EnvironmentValues {
                     .accessibilityIdentifier("registration.pay.unknown")
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/pay") { row }
             }
+            .preference(key: RegistrationPayUnknownKey.self, value: true)
         }
     }
 
