@@ -2769,8 +2769,13 @@ struct L17CheckoutSheet: View {
             }
         }
         .navigationDestination(isPresented: $linking) { linkForm }
-        .confirmationDialog(CheinPhoneLinkText.supportHours.text(lang), isPresented: $asksSupport, titleVisibility: .visible) {
-            // No support number reaches this page, so nothing could be copied: the row stays in previews only.
+        .confirmationDialog(supportTitle.text(lang), isPresented: $asksSupport, titleVisibility: .visible) {
+            // The in-app way on, as the phone link of 我的 offers it (L15Account ProfilePhoneLink): 投诉建议 opens the
+            // complaint page. No support number reaches this page, so 复制号码 stays in previews only.
+            Button(CheinPhoneLinkText.feedback.text(lang)) {
+                session.dismissSheets()
+                session.go(CheinLink.to("complaint"))
+            }
             if CheinData.samplesAllowed {
                 Button(CheinPhoneLinkText.copyNumber.text(lang)) { session.report(CheinPhoneLinkText.copied) }
             }
@@ -2778,6 +2783,11 @@ struct L17CheckoutSheet: View {
         #if DEBUG
         .onAppear(perform: seedLink)
         #endif
+    }
+
+    /// Without a number to call the title names no hours (ProfilePhoneLink: 联系我们).
+    private var supportTitle: CheinCopy {
+        CheinData.samplesAllowed ? CheinPhoneLinkText.supportHours : L17Copy("联系我们", "Contact us")
     }
 
     @ViewBuilder private var linkForm: some View {

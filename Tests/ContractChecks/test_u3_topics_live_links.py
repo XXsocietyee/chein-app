@@ -58,6 +58,13 @@ class TopicsLiveLinks(unittest.TestCase):
         self.assertNotIn("自助开玩暂未开放", read("Topics.swift"))
         self.assertNotIn("场次暂未开放", read("Topics.swift"))
 
+    def test_phone_link_support_has_a_way_on(self):
+        text = read("Topics.swift")
+        at = text.index("isPresented: $asksSupport")
+        block = text[at:at + 900]
+        self.assertIn("CheinPhoneLinkText.feedback", block)
+        self.assertIn('session.go(CheinLink.to("complaint"))', block)
+
     def test_error_titles_use_the_app_wording(self):
         for name in MINE:
             text = read(name)
