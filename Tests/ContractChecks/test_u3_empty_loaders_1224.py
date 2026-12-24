@@ -72,22 +72,33 @@ class EmptyLoaderTests(unittest.TestCase):
             # The wallet screens keep no `.task(id:` of their own (test_ticket_wallet_read_lifetime): the team read
             # is a modifier that reads teams only.
             self.assertIn('.modifier(TicketWalletTeamLoad(requestID: teamRequestID,', src, rel)
-            self.assertIn('slot: $teamSlot))', src, rel)
+            self.assertIn('slot: $teamSlot', src, rel)
             self.assertIn('let team = teamSlot.team(for: teamRequestID)', src, rel)
             self.assertNotIn('TicketWalletSignupTeamRow(ticket:', src, rel)
 
     def test_gate_and_slot_never_show_another_answer(self):
         gate = struct_body(read('App/OfficialOrganizerConsoleView.swift'), 'OfficialOrganizerEntryGate')
         self.assertIn('func isOpen(for key: Key) -> Bool { allowed && answered == key }', gate)
-        self.assertIn('func needsCheck(for key: Key) -> Bool { key.access != nil && answered != key }', gate)
+        self.assertIn('func needsCheck(for key: Key) -> Bool { key.access != nil }', gate)
+        # Only a server answer is stored; a failed check keeps the last answer for the same key.
+        self.assertIn('guard let result else {', gate)
         slot = struct_body(read('App/TicketWalletTeamView.swift'), 'TicketWalletTeamSlot')
         load = struct_body(read('App/TicketWalletTeamView.swift'), 'TicketWalletTeamLoad')
-        self.assertIn('content.task(id: requestID) {', load)
-        self.assertIn('guard let requestID, slot.needsLoad(for: requestID)', load)
+        # Asks again each time the page appears: no "already answered" guard.
+        self.assertIn('content.task(id: Key(requestID: requestID, refresh: refresh)) {', load)
+        self.assertNotIn('needsLoad', load)
         self.assertIn('guard !Task.isCancelled else { return }', load)
         self.assertNotIn('reader', load)
         self.assertIn('func team(for id: Int?) -> OwnedTeam? { id != nil && ticketID == id ? team : nil }', slot)
-        self.assertIn('func needsLoad(for id: Int?) -> Bool { id != nil && ticketID != id }', slot)
+        self.assertIn('guard coordinator.hasCurrentTeamsRead else { return nil }', slot)
+        self.assertIn('guard let answer else {', slot)
+        self.assertNotIn('needsLoad', slot)
+
+    def test_wallet_team_reads_again_on_pull_to_refresh(self):
+        wallet = read('App/TicketWalletView.swift')
+        refresh = wallet.split('private func refreshWallet() async {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('teamRefresh &+= 1', refresh)
+        self.assertIn('slot: $teamSlot, refresh: teamRefresh))', wallet)
 
     def test_shape_detector_finds_the_fault(self):
         self.assertEqual(group_task_shapes('Group {\n if a { Text("x") }\n}\n.frame(height: 0)\n.task { await load() }\n'), [1])

@@ -735,7 +735,8 @@ struct OfficialOrganizerConsoleView: View {
 
 /// The `publish-check` answer for the 主办控制台 entry, held by the page: a `.task` on the empty entry row never runs
 /// (the modifier sits on each child and an empty group has none). An answer belongs to one event and access; a changed
-/// event shows nothing until its own answer arrives, and a turned-off access is never asked.
+/// event shows nothing until its own answer arrives, and a turned-off access is never asked. The page asks again each
+/// time it appears; the shown answer stays meanwhile, and a failed check (nil) changes nothing.
 struct OfficialOrganizerEntryGate: Equatable {
     struct Key: Hashable {
         let eventID: Int
@@ -747,12 +748,17 @@ struct OfficialOrganizerEntryGate: Equatable {
     @MainActor static func key(eventID: Int, access: (any OfficialOrganizerAccess)?) -> Key {
         Key(eventID: eventID, access: access.flatMap { $0.enabled ? ObjectIdentifier($0) : nil })
     }
-    func needsCheck(for key: Key) -> Bool { key.access != nil && answered != key }
+    func needsCheck(for key: Key) -> Bool { key.access != nil }
     func isOpen(for key: Key) -> Bool { allowed && answered == key }
-    /// A refusal, a failure (nil) or anything but `.allowed` keeps the entry hidden.
+    /// Only a server answer is stored: `.allowed` opens the entry, a refusal hides it. A failed check (nil) keeps the
+    /// last answer for the same key and never opens the entry for another one.
     mutating func accept(_ result: OfficialOrganizerCheckResult?, for key: Key) {
+        guard let result else {
+            if answered != key { answered = nil; allowed = false }
+            return
+        }
         answered = key
-        if case .allowed? = result { allowed = true } else { allowed = false }
+        if case .allowed = result { allowed = true } else { allowed = false }
     }
 }
 

@@ -17,8 +17,11 @@ struct TicketWalletTeamContext: Hashable {
 }
 /// 「我的队伍」for one ticket, held by the page: a `.task` on an empty row never runs (the modifier sits on each
 /// child and an empty group has none), so the row cannot load itself. The answer belongs to one ticket id; another
-/// ticket shows nothing until its own answer arrives, and an answered ticket is not asked again.
+/// ticket shows nothing until its own answer arrives. The page reads again each time it appears (and on pull to
+/// refresh in the wallet); the shown answer stays while that read runs, and a failed read keeps it.
 struct TicketWalletTeamSlot: Equatable {
+    /// One finished `teams` read for a ticket. A failed read is no answer (nil).
+    enum Answer: Equatable { case team(OwnedTeam), noTeam }
     private(set) var ticketID: Int?
     private(set) var team: OwnedTeam?
     /// The ticket to read a team for, or nil when this ticket can have none (no request is sent).
@@ -26,30 +29,42 @@ struct TicketWalletTeamSlot: Equatable {
         guard let ticket, TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) != nil else { return nil }
         return ticket.id
     }
-    func needsLoad(for id: Int?) -> Bool { id != nil && ticketID != id }
     func team(for id: Int?) -> OwnedTeam? { id != nil && ticketID == id ? team : nil }
-    mutating func accept(_ team: OwnedTeam?, for id: Int) { ticketID = id; self.team = team }
-    /// One `teams` read; the ticket's newest wallet-eligible team, or nil (no team, or a refused read).
-    @MainActor static func read(ticket: TicketWalletTicket, requestedID: Int, makeCoordinator: () -> TeamCoordinator) async -> OwnedTeam? {
-        guard TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) != nil else { return nil }
+    /// A failed read (nil) keeps the last answer for the same ticket and never shows it for another one.
+    mutating func accept(_ answer: Answer?, for id: Int) {
+        guard let answer else {
+            if ticketID != id { ticketID = nil; team = nil }
+            return
+        }
+        ticketID = id
+        if case .team(let found) = answer { team = found } else { team = nil }
+    }
+    /// One `teams` read: the ticket's newest wallet-eligible team, `.noTeam`, or nil when the read failed
+    /// (network, time-out, a refused request: the coordinator holds no current read).
+    @MainActor static func read(ticket: TicketWalletTicket, requestedID: Int, makeCoordinator: () -> TeamCoordinator) async -> Answer? {
+        guard let context = TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) else { return .noTeam }
         let coordinator = makeCoordinator()
         await coordinator.loadTeams()
-        guard let context = TicketWalletTeamContext(ticket: ticket, requestedID: requestedID) else { return nil }
-        return coordinator.teams.last { context.includes($0) }
+        guard coordinator.hasCurrentTeamsRead else { return nil }
+        return coordinator.currentTeams.last { context.includes($0) }.map(Answer.team) ?? .noTeam
     }
 }
 
 /// Reads 我的队伍 for `requestID` into `slot`. Put it on a view that is always drawn (the page's stack): a `.task` on
-/// an empty row never runs. It reads teams only, never a ticket; a changed id cancels the old read, and an answer
-/// that arrives after the page has gone is dropped.
+/// an empty row never runs. It reads teams only, never a ticket. SwiftUI starts it again each time the page appears
+/// and when `refresh` changes; a changed id cancels the old read, and an answer that arrives after the page has gone
+/// is dropped.
 struct TicketWalletTeamLoad: ViewModifier {
+    struct Key: Hashable { let requestID: Int?; let refresh: Int }
     let requestID: Int?
     let ticket: TicketWalletTicket?
     let makeCoordinator: (() -> TeamCoordinator)?
     @Binding var slot: TicketWalletTeamSlot
+    /// The wallet bumps this on pull to refresh.
+    var refresh = 0
     func body(content: Content) -> some View {
-        content.task(id: requestID) {
-            guard let requestID, slot.needsLoad(for: requestID), let makeCoordinator, let ticket, ticket.id == requestID else { return }
+        content.task(id: Key(requestID: requestID, refresh: refresh)) {
+            guard let requestID, let makeCoordinator, let ticket, ticket.id == requestID else { return }
             let team = await TicketWalletTeamSlot.read(ticket: ticket, requestedID: requestID, makeCoordinator: makeCoordinator)
             guard !Task.isCancelled else { return }
             slot.accept(team, for: requestID)

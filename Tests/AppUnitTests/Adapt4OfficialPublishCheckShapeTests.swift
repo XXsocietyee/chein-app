@@ -54,32 +54,43 @@ import XCTest
         XCTAssertTrue(wire.requests.isEmpty)
     }
     /// ui-3 1224: the 主办控制台 entry's check is asked by the page (`OfficialOrganizerEntryGate`); a `.task` on the
-    /// empty entry row never ran.
-    func testOrganizerGateFromNothingLoadedAsksOnceAndAnAnswerBelongsToOneEvent() async throws {
+    /// empty entry row never ran. The page asks again each time it appears.
+    func testOrganizerGateFromNothingLoadedAsksAndAnAnswerBelongsToOneEvent() async throws {
         let wire = Wire(); wire.reply = (clean, 200)
         let organizer = try access(wire)
         var gate = OfficialOrganizerEntryGate()
         let key = OfficialOrganizerEntryGate.key(eventID: 42, access: organizer)
         XCTAssertTrue(gate.needsCheck(for: key)); XCTAssertFalse(gate.isOpen(for: key))
         gate.accept(try? await organizer.publishCheck(eventID: key.eventID), for: key)
-        XCTAssertEqual(wire.requests.count, 1)
-        XCTAssertTrue(gate.isOpen(for: key)); XCTAssertFalse(gate.needsCheck(for: key))
+        XCTAssertEqual(wire.requests.count, 1); XCTAssertTrue(gate.isOpen(for: key))
+        // Coming back asks again.
+        XCTAssertTrue(gate.needsCheck(for: key))
         // A changed event shows nothing until its own answer arrives.
         let other = OfficialOrganizerEntryGate.key(eventID: 43, access: organizer)
-        XCTAssertFalse(gate.isOpen(for: other)); XCTAssertTrue(gate.needsCheck(for: other))
+        XCTAssertFalse(gate.isOpen(for: other))
     }
-    func testOrganizerGateRefusalFailureAndTurnedOffAccessShowNothing() async throws {
-        let wire = Wire(); wire.reply = (#"{"msg":"无权查看该活动发布检查","code":500}"#, 200)
+    func testOrganizerGateRefusalAfterAllowedHidesAndAFailureChangesNothing() async throws {
+        let wire = Wire(); wire.reply = (clean, 200)
         let organizer = try access(wire)
         var gate = OfficialOrganizerEntryGate()
         let key = OfficialOrganizerEntryGate.key(eventID: 42, access: organizer)
-        gate.accept(try? await organizer.publishCheck(eventID: key.eventID), for: key)
-        XCTAssertEqual(wire.requests.count, 1); XCTAssertFalse(gate.isOpen(for: key))
-        gate.accept(nil, for: key); XCTAssertFalse(gate.isOpen(for: key))
+        gate.accept(try? await organizer.publishCheck(eventID: 42), for: key); XCTAssertTrue(gate.isOpen(for: key))
+        // A failed check (network) keeps the shown entry.
+        wire.reply = ("", 503)
+        let failed = try? await organizer.publishCheck(eventID: 42)
+        XCTAssertNil(failed); gate.accept(failed, for: key); XCTAssertTrue(gate.isOpen(for: key))
+        // The server's refusal hides it.
+        wire.reply = (#"{"msg":"无权查看该活动发布检查","code":500}"#, 200)
+        gate.accept(try? await organizer.publishCheck(eventID: 42), for: key)
+        XCTAssertEqual(wire.requests.count, 3); XCTAssertFalse(gate.isOpen(for: key))
+        // A failure for another event never opens the entry there.
+        var open = OfficialOrganizerEntryGate(); open.accept(.allowed(OfficialOrganizerCheck(known: true, blockers: [], risks: [])), for: key)
+        let other = OfficialOrganizerEntryGate.key(eventID: 43, access: organizer)
+        open.accept(nil, for: other); XCTAssertFalse(open.isOpen(for: other)); XCTAssertFalse(open.isOpen(for: key))
+        // A turned-off or missing access is never asked.
         let off = OfficialOrganizerHTTPAccess(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test/prod-api/")!),
                                               transport: wire, enabled: { false }, session: { (7, "synthetic-token") })
-        XCTAssertFalse(OfficialOrganizerEntryGate().needsCheck(for: OfficialOrganizerEntryGate.key(eventID: 42, access: off)))
-        XCTAssertFalse(OfficialOrganizerEntryGate().needsCheck(for: OfficialOrganizerEntryGate.key(eventID: 42, access: nil)))
-        XCTAssertEqual(wire.requests.count, 1)
+        XCTAssertFalse(gate.needsCheck(for: OfficialOrganizerEntryGate.key(eventID: 42, access: off)))
+        XCTAssertFalse(gate.needsCheck(for: OfficialOrganizerEntryGate.key(eventID: 42, access: nil)))
     }
 }

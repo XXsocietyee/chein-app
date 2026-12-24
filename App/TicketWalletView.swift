@@ -31,6 +31,7 @@ import SwiftUI
     @State private var walletCentreID: Int?
     /// 我的队伍 of the centre ticket, read by the carousel page (an empty team row cannot start its own read).
     @State private var teamSlot = TicketWalletTeamSlot()
+    @State private var teamRefresh = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
     @QuestifyReduceMotion private var reduceMotion
@@ -227,6 +228,7 @@ import SwiftUI
         let current = model.presentation
         guard let current, model.accepts(current, currentOwner: key) else { return }
         retirePendingOrder()
+        teamRefresh &+= 1 // 我的队伍 of the centre ticket reads again too.
         await model.refresh(presentation: current, currentOwner: key) { await load(presentation: $0) }
     }
 
@@ -310,7 +312,7 @@ import SwiftUI
             .padding(.vertical, CYDS.Space.x3)
             // On the stack, which is always drawn: a swipe changes the id, cancels the old read and asks for the new ticket.
             .modifier(TicketWalletTeamLoad(requestID: teamRequestID, ticket: teamTicket,
-                                           makeCoordinator: makeTeamCoordinator, slot: $teamSlot))
+                                           makeCoordinator: makeTeamCoordinator, slot: $teamSlot, refresh: teamRefresh))
         }
         .cyLiquidCanvas()
         .refreshable { await refreshWallet() }
