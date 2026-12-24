@@ -93,5 +93,18 @@ class PrivacySwitchesWaitForTheRead(unittest.TestCase):
         self.assertIn('if confirmed != on { phase = "home-city-error" }', body)
 
 
+class SystemPermissionRowOpensSettings(unittest.TestCase):
+    """L15-3: privacy › 系统权限设置 opens iPhone 设置 › 城瘾 instead of only saying so."""
+
+    def test_l15_3_row_opens_the_settings_url(self) -> None:
+        text = read(L15 / "PrivacyScreen.swift")
+        row = text[text.index('AccountRow(title: C("系统权限设置"'):]
+        row = row[:row.index("\n")]
+        self.assertIn("action: openSystemSettings)", row)
+        body = func_body(text, "private func openSystemSettings()")
+        self.assertIn("URL(string: UIApplication.openSettingsURLString)", body)
+        self.assertIn("UIApplication.shared.open(url)", body)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -376,9 +376,7 @@ struct PrivacyScreen: View {
             }
             AccountGroup(rise: 3) {
                 AccountRow(title: C("查看《隐私保护指引》", "View “Privacy Policy”"), systemImage: "doc.text", action: openGuide)
-                AccountRow(title: C("系统权限设置", "System permission settings"), subtitle: C("定位、相机、通知", "Location, camera, notifications"), systemImage: "lock", action: {
-                    hub.say(C("打开 iPhone 设置 › 城瘾", "Open iPhone Settings › Chein"), haptic: .light)
-                })
+                AccountRow(title: C("系统权限设置", "System permission settings"), subtitle: C("定位、相机、通知", "Location, camera, notifications"), systemImage: "lock", action: openSystemSettings)
                 withdrawRow
             }
             .padding(.bottom, CheinSpace.sectionTop)
@@ -694,6 +692,18 @@ struct PrivacyScreen: View {
             homeCityBinding.wrappedValue = true
             hub.say(C("已开启首页城市自动定位", "Auto-location for home city turned on"), haptic: .selection)
         }
+    }
+
+    /// iPhone 设置 › 城瘾 itself, as the notification settings page does (SavedNotify.swift).
+    private func openSystemSettings() {
+        #if canImport(UIKit)
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            hub.pulse(.light)
+            UIApplication.shared.open(url)
+            return
+        }
+        #endif
+        hub.say(C("打开 iPhone 设置 › 城瘾", "Open iPhone Settings › Chein"), haptic: .light)
     }
 
     private func openGuide() {
