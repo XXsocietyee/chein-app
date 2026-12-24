@@ -352,10 +352,11 @@ import L02Discover
                 return .open(page: page, params: ["id": String(target.id)])
             }
             return landing(intent)
-        case .teamInvitation, .publicMerchant, .badge:
+        // A genuine 城瘾 code without a native page opens the app landing (NativeEntryLandingView): doors, shop
+        // invitations and mini-program pages open their screen, a code that no longer parses says why
+        // (NativeRouteErrorView). Only a payload the router does not recognise is "not a 城瘾 code".
+        case .teamInvitation, .publicMerchant, .badge, .door, .merchantInvitation, .miniProgramPage, .routeError:
             return landing(intent)
-        default:
-            return .invalid
         }
     }
 
@@ -377,7 +378,8 @@ import L02Discover
         case .topic: return "topic-detail"
         case .template: return "template-detail"
         case .post: return "square"
-        case .poi: return "poi-detail"
+        // The native `poi-detail` drops its params when hosted (找不到这个节点); the landing renders the city node by id.
+        case .poi: return nil
         case .roamSession: return nil
         }
     }
@@ -388,7 +390,8 @@ import L02Discover
     }
 }
 
-/// The app landing for a scanned team invite, merchant home, badge or roam session. Closing it releases the entry.
+/// The app landing for a scanned 城瘾 code without a native page (team invite, shop, door, badge, city node, roam
+/// session, mini-program page, or a code that no longer opens). Closing it releases the entry.
 @MainActor private struct L02DiscoverSocialLanding: View {
     let entry: NativeEntryPresentation
     @ObservedObject var session: AppSession
