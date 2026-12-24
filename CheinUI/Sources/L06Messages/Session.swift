@@ -75,7 +75,7 @@ enum L06Nav {
         case "club-detail": CheinCopy(zh: "已打开俱乐部", en: "Club opened")
         case "club-join-requests": CheinCopy(zh: "已打开入群申请", en: "Join requests opened")
         case "topic-detail": CheinCopy(zh: "已打开主题", en: "Theme opened")
-        case "ticket-wallet", "ticket-detail": CheinCopy(zh: "已打开票夹", en: "Tickets opened")
+        case "ticket-wallet", "ticket-detail": CheinCopy(zh: "已打开票夹", en: "Ticket wallet opened")
         case "order-list": CheinCopy(zh: "已打开订单", en: "Orders opened")
         case "activity-list": CheinCopy(zh: "已打开活动", en: "Events opened")
         case "merchant-intro": CheinCopy(zh: "已打开商家入驻", en: "Merchant application opened")
@@ -353,7 +353,7 @@ struct L06ShareSheet: View {
         (CheinCopy(zh: "微信好友", en: "WeChat friends"), CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"), "bubble.left"),
         (CheinCopy(zh: "朋友圈", en: "Moments"), CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments"), "sparkles"),
         (CheinCopy(zh: "复制链接", en: "Copy link"), CheinCopy(zh: "已复制链接", en: "Link copied"), "link"),
-        (CheinCopy(zh: "生成海报", en: "Create poster"), CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Press and hold to save."), "photo"),
+        (CheinCopy(zh: "生成海报", en: "Create poster"), CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Touch and hold to save."), "photo"),
         (CheinCopy(zh: "保存图片", en: "Save image"), CheinCopy(zh: "已保存到相册", en: "Saved to Photos"), "square.and.arrow.down")
     ]
 

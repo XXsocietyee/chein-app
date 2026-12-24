@@ -643,7 +643,7 @@ struct L02ActivityList: View {
                 manageRow(both: true)
                 L02TAStateBox(
                     symbol: "calendar",
-                    title: CheinCopy(zh: "登录后查看我的活动", en: "Log in to view my events").text(lang),
+                    title: CheinCopy(zh: "登录后查看我的活动", en: "Sign in to view my events").text(lang),
                     actionTitle: L02Copy.login.text(lang),
                     action: { session.open(CheinLink.to("login")) }
                 )

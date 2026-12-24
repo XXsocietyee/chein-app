@@ -292,7 +292,7 @@ struct L11LiveDetailPage: View {
             L11Status(
                 systemImage: "calendar",
                 title: t("活动不存在", "Event not found"),
-                detail: t("可能已被主办方删除", "The host may have removed it"),
+                detail: t("可能已被主办方删除", "The organizer may have removed it"),
                 actionTitle: browseTitle,
                 action: browse
             )
@@ -307,7 +307,7 @@ struct L11LiveDetailPage: View {
         case "cancelled":
             L11Status(
                 systemImage: "xmark.circle",
-                title: t("主办方已取消", "Cancelled by the host"),
+                title: t("主办方已取消", "Canceled by the organizer"),
                 detail: t("这场活动不再开放报名", "This event is no longer open for sign-up")
             )
         case "gate":
@@ -408,7 +408,7 @@ enum L11LiveStageWord {
         case .upcoming: return L11TextPair.text(lang, zh: "即将开始", en: "Starting soon")
         case .full: return L11TextPair.text(lang, zh: "已满员", en: "Full")
         case .ended: return L11TextPair.text(lang, zh: "已结束", en: "Ended")
-        case .cancelled: return L11TextPair.text(lang, zh: "已取消", en: "Cancelled")
+        case .cancelled: return L11TextPair.text(lang, zh: "已取消", en: "Canceled")
         case .paused: return L11TextPair.text(lang, zh: "已暂停", en: "Paused")
         }
     }
@@ -448,7 +448,7 @@ struct L11LiveActivityBody: View {
                 EmptyView()
             }
             if activity.stage == .cancelled {
-                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Cancelled by the host"))
+                L11StatusRow(symbol: "exclamationmark.triangle", tint: CheinPaper.danger, title: t("主办方已取消", "Canceled by the organizer"))
                     .padding(.top, 22)
             }
             if !stats.isEmpty {
@@ -466,7 +466,7 @@ struct L11LiveActivityBody: View {
                     .padding(.horizontal, CheinPaperMetric.side)
             }
             if let host = activity.host {
-                CheinPaperSection(activity.hostIsShop ? t("主办方", "Host") : t("主理人", "Organizer"))
+                CheinPaperSection(activity.hostIsShop ? t("主办方", "Organizer") : t("主理人", "Host"))
                 CheinPaperList {
                     CheinPaperRow(host, subtitle: activity.hostIsShop ? t("商家", "Merchant") : nil, chevron: false, titleWeight: .semibold) {
                         L11Avatar(name: host, index: 0)
@@ -526,7 +526,7 @@ struct L11LiveActivityBody: View {
                     .accessibilityHint(openPlace == nil ? Text(verbatim: "") : Text(t("打开集合点", "Opens the meeting point")))
                 }
                 if let topic {
-                    CheinPaperRow(t("主题路线", "Topic route"),
+                    CheinPaperRow(t("主题路线", "Theme route"),
                                   separator: activity.dateText == nil && activity.place == nil ? nil : 70,
                                   titleWeight: .semibold, action: topic) {
                         CheinPaperLeadIcon("point.topleft.down.to.point.bottomright.curvepath")

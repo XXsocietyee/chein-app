@@ -611,7 +611,7 @@ struct L02Square: View {
                         .font(.chein(.subhead, weight: .bold))
                         .foregroundStyle(CheinPaper.ink)
                         .l02Wrap()
-                    Text(CheinCopy(zh: "已完成 · 4 个节点 · 9.4 km", en: "Completed · 4 nodes · 9.4 km").text(lang))
+                    Text(CheinCopy(zh: "已完成 · 4 个节点 · 9.4 km", en: "Completed · 4 stops · 9.4 km").text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinPaper.ink2)
                         .l02Wrap()

@@ -84,7 +84,7 @@ enum L06People {
         switch id {
         case "you": CheinCopy(zh: "用胶片记住每一条街。", en: "Remember every street on film.")
         case "lin": CheinCopy(zh: "今天沿着街区找到了一处新的城市细节。", en: "Found a new city detail along the neighborhood today.")
-        case "host": CheinCopy(zh: "外滩夜行俱乐部主理人。", en: "Bund Night Walk Club manager.")
+        case "host": CheinCopy(zh: "外滩夜行俱乐部主理人。", en: "Host of the Bund Night Walk Club.")
         case "hub": CheinCopy(zh: "城瘾官方。", en: "Chein Official.")
         default: CheinCopy(zh: "这个人很懒，什么都没写", en: "This person is lazy and wrote nothing")
         }

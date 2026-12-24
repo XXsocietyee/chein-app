@@ -361,7 +361,7 @@ struct PostComposeView: View {
                 }
             },
             // The same wait: a sheet presented while the ⋯ menu is still closing is dropped (QA-390).
-            CheinPopupAction(CheinCopy(zh: "关联活动", en: "Link an activity").text(lang)) {
+            CheinPopupAction(CheinCopy(zh: "关联活动", en: "Link an event").text(lang)) {
                 Task { @MainActor in
                     await CheinSystemPopupGate.closed()
                     sheet = .activity
@@ -385,8 +385,8 @@ struct PostComposeView: View {
                 sheet = nil
             }, close: { sheet = nil })
         case .activity:
-            U3PostPickSheet(title: CheinCopy(zh: "选择活动", en: "Choose an activity"), rows: U3PostPickSheet.activities(lang),
-                            foot: CheinCopy(zh: "只显示你参加过或主办的活动", en: "Only activities you joined or hosted"),
+            U3PostPickSheet(title: CheinCopy(zh: "选择活动", en: "Choose an event"), rows: U3PostPickSheet.activities(lang),
+                            foot: CheinCopy(zh: "只显示你参加过或主办的活动", en: "Only events you joined or hosted"),
                             pick: { value in
                                 extras.activity = value
                                 sheet = nil
@@ -784,7 +784,7 @@ struct PostComposeView: View {
             liveData?.cancelPost()
             uploading = false
             phase = "normal"
-            status = CheinCopy(zh: "已取消上传，内容已保留", en: "Upload cancelled. Your post is still here.").text(lang)
+            status = CheinCopy(zh: "已取消上传，内容已保留", en: "Upload canceled. Your post is still here.").text(lang)
             return
         }
         guard !busy else { return }

@@ -87,7 +87,7 @@ class TicketStatesUseTheModuleStateView(unittest.TestCase):
 
     def test_empty_is_the_state_view(self):
         empty = between(self.content(), 'case "empty":', "default:")
-        self.assertIn('L17EmptyState(symbol: "ticket", title: L17Copy("这座城市还没有主题", "This city has no topics yet"), actionTitle: L17Copy("换个城市", "Change city"))', empty)
+        self.assertIn('L17EmptyState(symbol: "ticket", title: L17Copy("这座城市还没有主题", "This city has no themes yet"), actionTitle: L17Copy("换个城市", "Change city"))', empty)
         self.assertIn('session.go(CheinLink.to("city-picker"))', empty)
         self.assertNotIn("stateBox", empty)
 

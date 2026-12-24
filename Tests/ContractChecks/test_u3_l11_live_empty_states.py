@@ -88,7 +88,7 @@ class L11WhenWhereTests(unittest.TestCase):
         self.assertNotIn('maps.apple.com', src)
         self.assertIn('chevron: openPlace != nil', src)
         self.assertIn('L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)', src)
-        self.assertIn('CheinPaperRow(t("主题路线", "Topic route")', src)
+        self.assertIn('CheinPaperRow(t("主题路线", "Theme route")', src)
 
 
 if __name__ == '__main__':

@@ -13,7 +13,7 @@ enum L02SNCopy {
     static let notifications = CheinCopy(zh: "通知", en: "Notifications")
     static let settings = CheinCopy(zh: "通知设置", en: "Notification settings")
     static let more = CheinCopy(zh: "更多", en: "More")
-    static let login = CheinCopy(zh: "登录", en: "Log in")
+    static let login = CheinCopy(zh: "登录", en: "Sign in")
     static let refreshed = CheinCopy(zh: "已刷新", en: "Up to date")
     static let markAll = CheinCopy(zh: "全部标为已读", en: "Mark all as read")
     static let markedAll = CheinCopy(zh: "已全部标为已读", en: "All marked as read")

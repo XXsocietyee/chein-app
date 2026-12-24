@@ -93,7 +93,7 @@ struct L17TemplateShelf: View {
             L17IconButton(name: "magnifyingglass", label: L17Copy("搜索", "Search")) { session.go("search") }
             L17IconButton(name: "person.fill", label: L17Copy("我的模板", "My templates")) { session.go("my-templates") }
         }) { proxy in
-            L17TplSegment(titles: [L17Copy("主题", "Topics"), L17Copy("玩法", "Games")], selection: tabBinding)
+            L17TplSegment(titles: [L17Copy("主题", "Themes"), L17Copy("玩法", "Games")], selection: tabBinding)
                 .padding(.top, CheinRadius.xs)
             switch shelfState {
             case "loading":
@@ -115,7 +115,7 @@ struct L17TemplateShelf: View {
             case "empty":
                 L17TplStateBlock(
                     symbol: "sparkle",
-                    title: session.shelfTab == 0 ? L17Copy("还没有主题", "No topics yet") : L17Copy("还没有玩法", "No games yet"),
+                    title: session.shelfTab == 0 ? L17Copy("还没有主题", "No themes yet") : L17Copy("还没有玩法", "No games yet"),
                     actionTitle: L17Copy("发布一个", "Publish one")
                 ) {
                     if session.shelfTab == 0 {

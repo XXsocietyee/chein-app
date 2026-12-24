@@ -706,7 +706,7 @@ struct OfficialOrganizerView: View {
                 case "missing":
                     gate("link", CheinCopy(zh: "链接已失效", en: "This link has expired"), nil, CheinCopy(zh: "看看我发布的", en: "My published events")) { store.pop() }
                 case "denied":
-                    L11OpsNoAccess(title: CheinCopy(zh: "只有本场主办方可以使用控制台", en: "Only this event’s host can use the console"))
+                    L11OpsNoAccess(title: CheinCopy(zh: "只有本场主办方可以使用控制台", en: "Only this event’s organizer can use the console"))
                 case "error":
                     L11OpsError(title: CheinCopy(zh: "控制台加载失败", en: "Console didn’t load")) { shown = "ready" }
                 case "account":
@@ -866,7 +866,7 @@ struct OfficialOrganizerView: View {
                 confirm = L11Confirm(
                     title: CheinCopy(zh: "恢复「外滩夜行档案」？", en: "Resume “Bund Night Files”?"),
                     message: CheinCopy(zh: "平台会先重新做发布检查，不通过会拒绝恢复并给出原因。恢复后活动按当前时间回到对应阶段。如果活动已过结束时间，会转入待结算而不是恢复运行。",
-                                       en: "The platform re-runs the publish check first and refuses with a reason if it fails. The event returns to the stage for the current time; past its end it moves to settlement instead."),
+                                       en: "The platform re-runs the publish check first and refuses with a reason if it fails. The event returns to the stage for the current time; past its end it moves to pending results instead."),
                     action: CheinCopy(zh: "恢复活动", en: "Resume")
                 ) { finish("ready", CheinCopy(zh: "活动已恢复", en: "Event resumed")) }
             }

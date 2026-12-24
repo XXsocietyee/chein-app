@@ -175,7 +175,7 @@ struct IMListView: View {
         case "signed-out":
             // im-list.js signed-out: `ui.empty({ icon: 'lock', title: '登录后查看消息', action: 登录 })`, nothing else.
             ScrollView {
-                L06StateBox(icon: "lock", title: CheinCopy(zh: "登录后查看消息", en: "Log in to view messages"), actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+                L06StateBox(icon: "lock", title: CheinCopy(zh: "登录后查看消息", en: "Sign in to view messages"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                     session.go(CheinLink.to("login"))
                 }
             }
@@ -437,7 +437,7 @@ struct IMListView: View {
         }
         switch item.kind {
         case .conv:
-            let mute = L06IMListSwipe(id: "mute", title: item.muted ? CheinCopy(zh: "恢复提醒", en: "Restore reminders") : CheinCopy(zh: "免打扰", en: "Do not disturb"), symbol: item.muted ? "bell" : "bell.slash", tint: CheinColor.secondaryFill) {
+            let mute = L06IMListSwipe(id: "mute", title: item.muted ? CheinCopy(zh: "恢复提醒", en: "Unmute") : CheinCopy(zh: "免打扰", en: "Mute"), symbol: item.muted ? "bell" : "bell.slash", tint: CheinColor.secondaryFill) {
                 toggleMute(key)
             }
             // No read / mute / delete write for live conversations: those only changed the local row, so a live inbox
@@ -534,7 +534,7 @@ struct IMListView: View {
             list = [L06MenuItem("打开会话", "Open conversation") { open(key) }]
             if !live {
                 list.append(L06MenuItem("标为已读", "Mark as read") { markRead(key) })
-                list.append(L06MenuItem(item.muted ? "恢复提醒" : "免打扰", item.muted ? "Restore reminders" : "Do not disturb") { toggleMute(key) })
+                list.append(L06MenuItem(item.muted ? "恢复提醒" : "免打扰", item.muted ? "Unmute" : "Mute") { toggleMute(key) })
             }
             if Self.offersLocalEdits(live: live) {
                 list.append(L06MenuItem("删除会话", "Delete conversation", destructive: true) { remove(key, confirm: true) })
@@ -598,7 +598,7 @@ struct IMListView: View {
         guard let index = items.firstIndex(where: { $0.id == key }), items[index].kind == .conv else { return }
         withAnimation(CheinMotion.glass) { items[index].muted.toggle() }
         let muted = items[index].muted
-        session.toast(muted ? "已开启免打扰" : "已关闭免打扰", muted ? "Do Not Disturb on" : "Do Not Disturb turned off", haptic: .selection)
+        session.toast(muted ? "已开启免打扰" : "已关闭免打扰", muted ? "Muted" : "Unmuted", haptic: .selection)
     }
 
     private func readAll() {
@@ -702,7 +702,7 @@ struct IMListView: View {
         }
         try? await Task.sleep(for: .milliseconds(900))
         if phase == "offline" {
-            session.toast("网络未连接，显示的是缓存内容", "No connection; showing cached content", haptic: .warning)
+            session.toast("网络未连接，显示的是缓存内容", "You're offline. Showing saved content", haptic: .warning)
             return
         }
         if phase == "refresh-error" {

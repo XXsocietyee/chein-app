@@ -97,7 +97,7 @@ struct L17InfoGuide: View {
                 L17ProjGroup {
                     mode(L17Copy("城市定向", "City orienteering"), L17Copy("按顺序走完每一站", "Stops in order"), "flag.fill", index: 0) { session.go("home") }
                     mode(L17Copy("自由探索", "Free exploring"), L17Copy("按自己的顺序盖章", "Collect stamps in any order"), "point.topleft.down.to.point.bottomright.curvepath", index: 1) { session.go("home") }
-                    mode(L17Copy("漫游", "Roaming"), L17Copy("走过的街区会被点亮", "Streets you walk light up"), "location.fill", index: 2) { session.go("roam") }
+                    mode(L17Copy("漫游", "Roaming"), L17Copy("走过的街区会被点亮", "Blocks you walk light up"), "location.fill", index: 2) { session.go("roam") }
                 }
                 .padding(.top, L17Metric.tight)
                 .l17ProjRise(0)

@@ -136,7 +136,7 @@ enum L17MyTplFixtures {
         ),
         L17MyTplRow(
             id: "imp-2", title: L17Copy("弄堂寻钟", "Lane Bell Hunt"), cover: "shanghai-slice.jpg", symbol: "gamecontroller",
-            status: .live, note: L17Copy("寻宝 · 已用在 1 个玩法模板", "Treasure hunt · Used in 1 gameplay template")
+            status: .live, note: L17Copy("寻宝 · 已用在 1 个玩法模板", "Treasure hunt · Used in 1 game template")
         ),
         L17MyTplRow(
             id: "imp-3", title: L17Copy("霓虹答题夜", "Neon Quiz Night"), cover: "city-camera.jpg", symbol: "gamecontroller",
@@ -553,11 +553,11 @@ struct L17MyTemplates: View {
             }
         case .fav:
             list.append(CheinPopupAction(L17Copy("查看", "View").text(lang)) { openDetail(row) })
-            list.append(CheinPopupAction(L17Copy("用它发布主题", "Publish a topic with it").text(lang)) { session.go("publish-topic") })
+            list.append(CheinPopupAction(L17Copy("用它发布主题", "Publish a theme with it").text(lang)) { session.go("publish-topic") })
             list.append(CheinPopupAction(L17Copy("取消收藏", "Remove from favorites").text(lang), role: .destructive) { unfavourite(row) })
         case .imported:
             if row.status == .live {
-                list.append(CheinPopupAction(L17Copy("用它做玩法模板", "Make a gameplay template with it").text(lang)) {
+                list.append(CheinPopupAction(L17Copy("用它做玩法模板", "Make a game template with it").text(lang)) {
                     session.go("template-editor", params: ["game": "import"])
                 })
             }
@@ -570,8 +570,8 @@ struct L17MyTemplates: View {
 
     private func deleteMessage(_ list: L17MyTplList) -> CheinCopy {
         list == .imported
-            ? L17Copy("已经用了它的玩法模板会停用这一关", "Gameplay templates using it will turn this step off")
-            : L17Copy("删除后不能恢复，已经用了它的主题不受影响", "This can't be undone. Topics already using it aren't affected")
+            ? L17Copy("已经用了它的玩法模板会停用这一关", "Game templates using it will turn this step off")
+            : L17Copy("删除后不能恢复，已经用了它的主题不受影响", "This can't be undone. Themes already using it aren't affected")
     }
 
     private func askDelete(_ target: L17MyTplTarget) {

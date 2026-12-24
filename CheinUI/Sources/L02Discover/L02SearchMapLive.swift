@@ -342,7 +342,7 @@ private struct L02SMPlaceCard: Identifiable {
 
 private enum L02SMCopy {
     static let event = CheinCopy(zh: "活动节点", en: "Event stops")
-    static let shop = CheinCopy(zh: "商家据点", en: "Merchant bases")
+    static let shop = CheinCopy(zh: "商家据点", en: "Merchant spots")
     static let place = CheinCopy(zh: "城市据点", en: "City spots")
     static let offline = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
 
