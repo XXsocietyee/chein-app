@@ -756,11 +756,15 @@ public struct L11LiveCardRow<Content: View>: View {
 public struct L11LiveCheckoutPage<Groups: View, Dock: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private let title: String
+    private let showsDock: Bool
     private let groups: Groups
     private let dock: Dock
 
-    public init(title: String, @ViewBuilder groups: () -> Groups, @ViewBuilder dock: () -> Dock) {
+    /// `dock` is the dock's content (consent, reason, one main button); the page draws it in the kit bar `L11Dock`
+    /// (K3: `cheinBottomFade`). `showsDock: false` draws no bar at all.
+    public init(title: String, showsDock: Bool = true, @ViewBuilder groups: () -> Groups, @ViewBuilder dock: () -> Dock) {
         self.title = title
+        self.showsDock = showsDock
         self.groups = groups()
         self.dock = dock()
     }
@@ -771,14 +775,18 @@ public struct L11LiveCheckoutPage<Groups: View, Dock: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     groups
-                    if typeSize.isAccessibilitySize { dock }
+                    if showsDock && typeSize.isAccessibilitySize {
+                        L11Dock(solid: true) { VStack(alignment: .leading, spacing: 6) { dock } }
+                    }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
             .scrollDismissesKeyboard(.interactively)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !typeSize.isAccessibilitySize { dock }
+            if showsDock && !typeSize.isAccessibilitySize {
+                L11Dock(solid: true) { VStack(alignment: .leading, spacing: 6) { dock } }
+            }
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.large)

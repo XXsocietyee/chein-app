@@ -123,9 +123,7 @@ struct RegistrationSheetView: View {
         let _ = model.revision
         // pq-social: no default iOS Form (std-refs). Every section — this sheet's and the ones embedded from the
         // pay / promotion / readiness / offline-write views — draws as a Liquid Dark grouped card on the canvas.
-        RegistrationLiquidSections(title: pageTitle, dock: {
-            if showsCheckoutBar { checkoutBar }
-        }) {
+        RegistrationLiquidSections(title: pageTitle, showsDock: showsCheckoutBar, dock: { checkoutBar }) {
             if flow.creationPolicy.isOfflineFixture && !hidesFixtureNotice {
                 Section { Label("registration.form.fixtureNotice", systemImage: "testtube.2").cyText(.body) }
             }
@@ -805,17 +803,16 @@ struct RegistrationSheetView: View {
     /// Approved `payBar` (CheckoutView): everything decided last sits above one main button in the solid dock — the
     /// submit error with 重新提交, 商家暂停营业, the Pay with row, the sharing consent (never on by default), the reason
     /// the button cannot act yet with 重新获取价格, then the button with the amount (`付款 ¥68`, method-labelled, P32).
-    private var checkoutBar: some View {
-        L11LiveDock {
-            // MP baoming.wxml submit cy-inline-error sits above the merchant-closed alert. Those stay two lines.
-            submitFailureBanner
-            merchantClosedLine
-            if paidTicketLocked {
-                L11LiveDockLine(appLocalized("registration.noiap.chooseAvailableTicket", locale: locale), symbol: "ticket")
-                    .accessibilityIdentifier("registration.form.paidTicketLocked")
-            } else {
-                checkoutBarControls
-            }
+    /// The dock's content; the page draws it in the kit bar (`L11LiveCheckoutPage`, K3 bottom fade).
+    @ViewBuilder private var checkoutBar: some View {
+        // MP baoming.wxml submit cy-inline-error sits above the merchant-closed alert. Those stay two lines.
+        submitFailureBanner
+        merchantClosedLine
+        if paidTicketLocked {
+            L11LiveDockLine(appLocalized("registration.noiap.chooseAvailableTicket", locale: locale), symbol: "ticket")
+                .accessibilityIdentifier("registration.form.paidTicketLocked")
+        } else {
+            checkoutBarControls
         }
     }
 
@@ -2369,11 +2366,13 @@ private extension View {
 /// same look. iOS 17 has no section resolution, so it keeps a grouped Form on the same ground.
 private struct RegistrationLiquidSections<Content: View, Dock: View>: View {
     private let title: String
+    private let showsDock: Bool
     private let dock: Dock
     private let content: Content
 
-    init(title: String, @ViewBuilder dock: () -> Dock, @ViewBuilder content: () -> Content) {
+    init(title: String, showsDock: Bool, @ViewBuilder dock: () -> Dock, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.showsDock = showsDock
         self.dock = dock()
         self.content = content()
     }
@@ -2381,7 +2380,7 @@ private struct RegistrationLiquidSections<Content: View, Dock: View>: View {
     var body: some View {
         if #available(iOS 18.0, *) {
             // ui-3: the same public page and group views CheinHost's `checkout@live` pictures use (LiveCheckoutKit).
-            L11LiveCheckoutPage(title: title) {
+            L11LiveCheckoutPage(title: title, showsDock: showsDock) {
                 ForEach(sections: content) { section in
                     RegistrationPaperGroup(section: section)
                 }
@@ -2392,7 +2391,9 @@ private struct RegistrationLiquidSections<Content: View, Dock: View>: View {
             Form { content }
                 .scrollContentBackground(.hidden)
                 .background(CheinPaper.ground.ignoresSafeArea())
-                .safeAreaInset(edge: .bottom, spacing: 0) { dock }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if showsDock { L11LiveDock { dock } }
+                }
         }
     }
 }

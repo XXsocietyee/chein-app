@@ -50,7 +50,7 @@ struct L11LiveCheckoutSample: View {
     /// Same composition as the app sheet: `L11LiveCheckoutPage` with one `L11LiveGroup` per section and
     /// `L11LiveCardRow` per row, in the sheet's order (event, 参与人, 候补, 费用, 包含, rules).
     private var checkout: some View {
-        L11LiveCheckoutPage(title: t("结算", "Checkout")) {
+        L11LiveCheckoutPage(title: t("结算", "Checkout"), showsDock: !unknown) {
             L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: { event }
             if unknown {
                 unknownGroup
@@ -73,7 +73,7 @@ struct L11LiveCheckoutSample: View {
                 }
             }
         } dock: {
-            if !unknown { dock }
+            dock
         }
     }
 
@@ -193,31 +193,30 @@ struct L11LiveCheckoutSample: View {
         }
     }
 
-    private var dock: some View {
-        L11LiveDock {
-            if soldOut {
-                L11LiveDockLine(t("本票种已售罄", "This ticket is sold out"))
-            } else if closed {
-                L11LiveDockLine(t("报名已截止", "Registration is closed"))
-            } else if quoteFailed {
-                L11LiveDockLine(t("请重新获取价格后继续", "Get the price again to continue"),
-                                actionTitle: t("重新获取价格", "Get the price again"), action: {})
-            } else if !free {
-                HStack {
-                    Text(t("支付方式", "Pay with"))
-                        .font(.chein(.caption))
-                        .foregroundStyle(CheinPaper.ink2)
-                    Spacer()
-                    Text(t("微信支付", "WeChat Pay"))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                }
-                .frame(minHeight: CheinHit.minimum)
+    /// The dock's content; the page draws it in the kit bar.
+    @ViewBuilder private var dock: some View {
+        if soldOut {
+            L11LiveDockLine(t("本票种已售罄", "This ticket is sold out"))
+        } else if closed {
+            L11LiveDockLine(t("报名已截止", "Registration is closed"))
+        } else if quoteFailed {
+            L11LiveDockLine(t("请重新获取价格后继续", "Get the price again to continue"),
+                            actionTitle: t("重新获取价格", "Get the price again"), action: {})
+        } else if !free {
+            HStack {
+                Text(t("支付方式", "Pay with"))
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinPaper.ink2)
+                Spacer()
+                Text(t("微信支付", "WeChat Pay"))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
             }
-            L11LiveConsentLine(t("同意将姓名、手机号提供给主办方，用于报名核验", "I agree to share my name and mobile number with the organizer to verify my registration"),
-                               isOn: consent) { consent.toggle() }
-            L11LiveDockButton(dockTitle, enabled: !soldOut && !closed && !quoteFailed) {}
+            .frame(minHeight: CheinHit.minimum)
         }
+        L11LiveConsentLine(t("同意将姓名、手机号提供给主办方，用于报名核验", "I agree to share my name and mobile number with the organizer to verify my registration"),
+                           isOn: consent) { consent.toggle() }
+        L11LiveDockButton(dockTitle, enabled: !soldOut && !closed && !quoteFailed) {}
     }
 
     private var dockTitle: String {
@@ -246,7 +245,7 @@ struct L11LiveCheckoutSample: View {
     /// and ticket card, then 订单; `live-pending` is 报名已提交 with the event row, the amount and the pay step.
     @ViewBuilder private var success: some View {
         if state == "live-pending" {
-            L11LiveCheckoutPage(title: t("报名已提交", "Registration submitted")) {
+            L11LiveCheckoutPage(title: t("报名已提交", "Registration submitted"), showsDock: false) {
                 L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: { event }
                 L11LiveGroup(t("订单", "Order")) {
                     L11LiveCardRow(first: true) { kv(t("订单号", "Order number"), "CY2026122719301") }
@@ -264,7 +263,7 @@ struct L11LiveCheckoutSample: View {
             }
         } else {
             let free = state == "live-free"
-            L11LiveCheckoutPage(title: "") {
+            L11LiveCheckoutPage(title: "", showsDock: false) {
                 L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
                     L11LiveSuccessHeader(kicker: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
                                          title: free ? t("报名成功", "Registered") : t("支付成功", "Paid"),
