@@ -314,6 +314,8 @@ struct JourneyXmasCityPage: View {
                     routeCount: min(city.routes.count, 4),
                     selected: picked ? routeIndex : nil,
                     failed: state == "nomap",
+                    topInset: top + CheinSpace.hit,
+                    bottomInset: min(max(paneHeight, CheinSpace.hit), screen * 0.62) + CheinRadius.xs * 2 + geo.safeAreaInsets.bottom,
                     pick: pick
                 )
                 .ignoresSafeArea()
@@ -332,7 +334,7 @@ struct JourneyXmasCityPage: View {
                 }
             }
         }
-        .background(CheinColor.ground)
+        .background(L05XmsTheme.map)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(navCopy.text(lang)))
     }
@@ -363,9 +365,8 @@ struct JourneyXmasCityPage: View {
         .background {
             ZStack {
                 shape.fill(.ultraThinMaterial)
-                // rgba(20,26,44,.86): ground at .86 with a 14 % accent wash reads as the prototype's navy glass.
-                shape.fill(CheinColor.ground.opacity(0.86))
-                shape.fill(CheinColor.accent.opacity(0.14))
+                // §xsheet: rgba(20,26,44,.86), the theme's navy glass.
+                shape.fill(L05XmsTheme.sheet.opacity(0.86))
             }
         }
         .clipShape(shape)
