@@ -49,7 +49,7 @@ public struct U3WidgetHowtoSheet: View {
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, 12)
                     .padding(.bottom, 8)
-                    .cheinBottomFade(overlapping: 12, ground: CheinColor.surface)
+                    .background(CheinColor.surface)
             }
             .navigationTitle(U3WidgetHowtoCopy.title.text(lang))
             .u3WidgetHowtoInlineTitle()
