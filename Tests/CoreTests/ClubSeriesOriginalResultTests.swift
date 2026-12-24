@@ -24,9 +24,9 @@ import FoundationNetworking
         lazy var store = ClubSeriesOriginalRequestFileStore(directory: directory)
         lazy var reader = ClubSeriesOriginalResultReader(transport: wire, current: { self.current }, approval: { _ in self.approval })
         lazy var coordinator = ClubGovernanceCoordinator(access: access, seriesRequests: store, seriesResults: reader)
-        init(enabled: Bool = true) throws {
+        init(enabled: Bool = true, market: RegionalMarket = .china) throws {
             let session = try PlayExperienceSession(accountID: 701, epoch: 1, namespace: "series-fixture", token: "synthetic-token")
-            context = .init(market: .china, baseURL: URL(string: "https://example.test/")!, role: "player", session: session)
+            context = .init(market: market, baseURL: URL(string: "https://example.test/")!, role: "player", session: session)
             current = context
             access.identity = .init(accountID: 701, epoch: 1)
             access.storageNamespace = "\(context.market)|\(context.baseURL.absoluteString)|\(session.namespace)"
@@ -34,11 +34,14 @@ import FoundationNetworking
                 paths: [ClubSeriesOriginalResultApproval.path])
             approval = try .init(endpoints: endpoints, scopes: [scope], reads: enabled)
         }
-        func original(id: String = " original ") throws -> ClubSeriesOriginalRequest {
-            let command = try ClubGovernanceCommand(operation: .createSeries, scope: scope, values: [
+        /// `zone`: the series' `timezone` as it was sent; nil sends none (China time).
+        func original(id: String = " original ", zone: String? = nil) throws -> ClubSeriesOriginalRequest {
+            var values: [String: ClubGovernanceValue] = [
                 "requestId": .string(id), "recurrenceType": .string("ONCE"), "startDate": .string("2020-01-02"),
                 "startTime": .string("09:00"), "occurrenceCount": .integer(1), "customDates": .null,
-                "defaultLeadMemberId": .null, "capacity": .null, "waitlistEnabled": .bool(true), "offerMinutes": .integer(1440)])
+                "defaultLeadMemberId": .null, "capacity": .null, "waitlistEnabled": .bool(true), "offerMinutes": .integer(1440)]
+            if let zone { values["timezone"] = .string(zone) }
+            let command = try ClubGovernanceCommand(operation: .createSeries, scope: scope, values: values)
             return try .init(realm: access.journalRealm, accountID: 701,
                 lockKey: "\(access.journalRealm)|701|createSeries|clubId=81&topicId=91", command: command)
         }
@@ -46,21 +49,23 @@ import FoundationNetworking
             ["version": .integer(1), "actorMemberId": .integer(701), "clubId": .integer(81), "topicId": .integer(91),
              "requestId": .string("original"), "state": .string("UNKNOWN")]
         }
-        func applied() throws -> [String: ClubGovernanceValue] {
-            var value = unknown(), fields = try original().fields
+        /// The server's answer for a series sent with `sent` (nil: no zone), naming `zone` and the 09:00 start at `epochMs`.
+        func applied(sent: String? = nil, zone: String = "Asia/Shanghai", epochMs: Int = 1_577_926_800_000) throws
+            -> [String: ClubGovernanceValue] {
+            var value = unknown(), fields = try original(zone: sent).fields
             fields["rrule"] = .null; fields["seriesId"] = .null; fields["expectedVersion"] = .null
             value["state"] = .string("APPLIED"); value["wire"] = .object(fields)
             value["effectiveDates"] = .array([.string("2020-01-02")]); value["startTime"] = .string("09:00")
             value["receiptHash"] = .string(String(repeating: "a", count: 64))
             value["series"] = .object(["id": .integer(100), "clubId": .integer(81), "topicId": .integer(91),
                 "createdByMemberId": .integer(701), "requestId": .string("original"), "status": .string("ACTIVE"),
-                "version": .integer(0), "timezone": .string("Asia/Shanghai"), "defaultLeadMemberId": .integer(999),
+                "version": .integer(0), "timezone": .string(zone), "defaultLeadMemberId": .integer(999),
                 "defaultCapacity": .null, "waitlistEnabled": .bool(true), "offerMinutes": .integer(1440),
                 "createdAtEpochMs": .integer(1000), "updatedAtEpochMs": .integer(1000), "recurrenceType": .string("ONCE"),
                 "requestFingerprint": .string(String(repeating: "b", count: 64))])
             value["occurrences"] = .array([.object(["id": .integer(101), "seriesId": .integer(100), "activityId": .integer(102),
                 "defaultLeadMemberId": .integer(999), "status": .string("ACTIVE"), "version": .integer(0),
-                "createdAtEpochMs": .integer(1000), "occurrenceAtEpochMs": .integer(1_577_926_800_000)])])
+                "createdAtEpochMs": .integer(1000), "occurrenceAtEpochMs": .integer(epochMs)])])
             return value
         }
         func respond(_ value: [String: ClubGovernanceValue], code: Int = 200) throws {
@@ -70,8 +75,8 @@ import FoundationNetworking
             try await coordinator.readOriginalSeriesResult(scope: scope, identity: access.identity, check: {})
         }
     }
-    func fixture(enabled: Bool = true) throws -> Fixture {
-        let f = try Fixture(enabled: enabled)
+    func fixture(enabled: Bool = true, market: RegionalMarket = .china) throws -> Fixture {
+        let f = try Fixture(enabled: enabled, market: market)
         addTeardownBlock { try? FileManager.default.removeItem(at: f.directory) }; return f
     }
     func testDefaultClosedNoTransportAndNoLocalWrites() async throws {
@@ -155,5 +160,42 @@ import FoundationNetworking
         value["requestId"] = .string("e\u{0301}"); series["requestId"] = value["requestId"]; value["series"] = .object(series)
         wire["requestId"] = .string("é"); value["wire"] = .object(wire)
         XCTAssertThrowsError(try ClubSeriesOriginalReceipt.decode(.object(value), original: decomposed))
+    }
+
+    /// A series outside China: the zone it was sent with settles 查看结果, read in that zone.
+    func testSeriesInAnotherZoneSettlesInThatZone() async throws {
+        let f = try fixture(market: .unitedStates), original = try f.original(zone: "America/New_York")
+        try f.store.reserve(original)
+        // 2020-01-02 09:00 in New York is 14:00 UTC.
+        try f.respond(f.applied(sent: "America/New_York", zone: "America/New_York", epochMs: 1_577_973_600_000))
+        guard case .applied(let receipt) = try await f.read() else { return XCTFail() }
+        XCTAssertEqual(receipt.series["timezone"], .string("America/New_York"))
+        XCTAssertEqual(f.wire.requests.count, 1)
+    }
+    /// The answer must match the request: another zone, or the right zone read as China time, never passes.
+    func testSeriesZoneMustMatchTheRequestExactly() async throws {
+        let f = try fixture(market: .unitedStates)
+        let newYork = try f.original(zone: "America/New_York"), china = try f.original()
+        // Sent for New York, answered as China time.
+        XCTAssertThrowsError(try ClubSeriesOriginalReceipt.decode(.object(f.applied(sent: "America/New_York")), original: newYork))
+        // Sent for New York with a China-time start.
+        XCTAssertThrowsError(try ClubSeriesOriginalReceipt.decode(.object(f.applied(sent: "America/New_York", zone: "America/New_York")),
+                                                                original: newYork))
+        // Sent without a zone (China time), answered in New York.
+        XCTAssertThrowsError(try ClubSeriesOriginalReceipt.decode(.object(f.applied(zone: "America/New_York",
+                                                                                     epochMs: 1_577_973_600_000)), original: china))
+        // Without a zone: China time, as before.
+        XCTAssertNoThrow(try ClubSeriesOriginalReceipt.decode(.object(f.applied()), original: china))
+    }
+    /// The market the series was sent in, and no other: a China original is never read in another market.
+    func testSeriesIsReadOnlyInTheMarketItWasSentIn() async throws {
+        let china = try fixture(), us = try fixture(market: .unitedStates)
+        let original = try china.original()
+        XCTAssertTrue(china.reader.canRead(scope: china.scope, identity: china.access.identity, realm: original.realm))
+        XCTAssertFalse(us.reader.canRead(scope: us.scope, identity: us.access.identity, realm: original.realm))
+        do { _ = try await us.reader.read(original, identity: XCTUnwrap(us.access.identity), check: {}); XCTFail() } catch {}
+        XCTAssertTrue(us.wire.requests.isEmpty)
+        // The same series sent in the US market is read there.
+        XCTAssertTrue(us.reader.canRead(scope: us.scope, identity: us.access.identity, realm: try us.original().realm))
     }
 }
