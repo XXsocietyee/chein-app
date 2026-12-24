@@ -78,12 +78,12 @@ final class SREntranceCyberSurface: MTKView {
 
     init(kit: SREntranceCyberKit, input: SREntranceInput, share: SREntranceShare) {
         self.kit = kit; self.share = share; size = input.size; ticket = input.ticket
-        walk = Path.Walk(size: input.size, ticket: input.ticket, scale: Double(min(2, input.scale)))
+        walk = Path.Walk(size: input.size, ticket: input.ticket, scale: Double(input.scale))
         camera = DGCamera(width: Double(input.size.width), height: Double(input.size.height))
         let w = Double(size.width), h = Double(size.height), half = Double(ticket.width) / 2, side = Double(((size.width - ticket.width) / 2).rounded(.up)), top = walk.top, bottom = walk.bottom
         pieces = [
-            Piece(rect: CGRect(x: -w / 2, y: top - 14, width: side, height: bottom - top + 28), bright: 1, rim: 1.1, shadow: 30),
-            Piece(rect: CGRect(x: w / 2 - side, y: top - 14, width: side, height: bottom - top + 28), bright: 1, rim: 1.1, shadow: 30),
+            Piece(rect: CGRect(x: -w / 2, y: top - 14, width: side, height: bottom - top + 28), bright: 1, rim: 0.12, shadow: 30),
+            Piece(rect: CGRect(x: w / 2 - side, y: top - 14, width: side, height: bottom - top + 28), bright: 1, rim: 0.12, shadow: 30),
             Piece(rect: CGRect(x: -w / 2, y: -h / 2, width: w, height: top - 14 + h / 2), bright: 1.6, rim: 0, shadow: 34),
             Piece(rect: CGRect(x: -w / 2, y: bottom + 14, width: w, height: h / 2 - bottom - 14), bright: 1.5, rim: 0.5, shadow: 46),
         ]
@@ -110,14 +110,13 @@ final class SREntranceCyberSurface: MTKView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard let window else { return }
-        contentScaleFactor = min(2, window.screen.scale)
+        guard window != nil else { return }
         show()
     }
     override func layoutSubviews() { super.layoutSubviews(); show() }
     private func show() {
         isHidden = ms >= (layers == .front ? Path.join : Path.rest)
-        if !isHidden, window != nil { draw() }
+        if !isHidden, window != nil { sharpen(); draw() }
     }
 
     // MARK: 常量

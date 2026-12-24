@@ -106,8 +106,10 @@ enum SREntranceSurvivalPath {
     private static func blend(_ a: SIMD3<Double>, _ b: SIMD3<Double>, _ u: Double) -> SIMD3<Double> { a + (b - a) * u }
 
     /// 在前面翻着飞，带到阿蓬脚边落平，从挨着骰子那头烧完。
+    /// 票从哪一下摆起（秒）：和定稿录像同一拍。
+    private static let beat = 1.02
     static func ticket(_ s: Shot) -> Ticket {
-        let u = s.u, t = s.ms / 1000, near = smooth(u, 0.56, 0.672), spot = SIMD3(0.7 * unit, 0.05, s.end + (s.pet.distance - 8) * unit), drift = sin(t * 1.9 + 1)
+        let u = s.u, t = s.ms / 1000 + beat, near = smooth(u, 0.56, 0.672), spot = SIMD3(0.7 * unit, 0.05, s.end + (s.pet.distance - 8) * unit), drift = sin(t * 1.9 + 1)
         let fly = SIMD3(mix(drift * 0.22 - 0.05 + s.sway, -0.90 + drift * 0.12, near), mix(1.62 + sin(t * 2.7) * 0.10, 0.74 + sin(t * 2.7) * 0.06, near), max(s.eye.z + 0.5, s.z + mix(3.3, 6.6, smooth(u, 0.50, 0.672))))
         let at = SIMD3(mix(fly.x, spot.x, s.set), mix(fly.y, spot.y, out2(s.walked, 0.40, 0.66)), mix(fly.z, spot.z, s.set))
         let ry = 0.5 + sin(t * 2.3) * 0.5, rx = -0.30 + sin(t * 3.1 + 0.7) * 0.34 - near * 0.22, swing = sin(t * 1.6 + 2), rz = mix(swing * 0.5 - 0.15, -0.36 + swing * 0.10, near) - 0.012

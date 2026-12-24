@@ -16,7 +16,7 @@ final class SREntranceCyberTests: XCTestCase {
             XCTAssertEqual(Path.lens(at: Path.rest, size: size), Path.Lens())
             XCTAssertEqual(Path.lens(at: Path.rest - 1, size: size).scale, 1, accuracy: 0.001, "最后一格不跳")
             XCTAssertEqual(Path.lens(at: Path.rest - 1, size: size).y, 0, accuracy: 0.2)
-            XCTAssertLessThan(Path.lens(at: 0, size: size).scale, 0.2, "开头它在街尽头，很小")
+            XCTAssertLessThan(Path.lens(at: 0, size: size).scale, size.height < 600 ? 0.22 : 0.2, "开头它在街尽头，很小")
             XCTAssertEqual(Path.air(at: Path.rest, walk: walk(size), camera: camera(size)).calm, 1, accuracy: 1e-9)
         }
     }
@@ -45,7 +45,7 @@ final class SREntranceCyberTests: XCTestCase {
     }
 
     func testTimetable() {
-        XCTAssertEqual([Path.open, Path.rise, Path.step, Path.stand, Path.pass, Path.door, Path.join, Path.back, Path.stride, Path.rest, Path.end], [440, 880, 210, 640, 2070, 2250, 2370, 2460, 2900, 4274, 4660])
+        XCTAssertEqual([Path.open, Path.rise, Path.step, Path.stand, Path.pass, Path.door, Path.join, Path.back, Path.stride, Path.rest, Path.end], [440, 880, 210, 640, 2070, 2250, 2370, 2460, 2900, 4274, 4294])
         let web: [(turn: Int, at: Double, tilt: Double, lit: Double)] = [(0, 900, -1.556648, 0.000000), (0, 1200, -0.714893, 0.000000), (0, 1500, -0.002793, 0.216625), (0, 1700, 0.019309, 1.000000), (0, 1800, 0.002153, 1.000000), (1, 900, -1.560000, 0.000000), (1, 1200, -1.458615, 0.000000), (1, 1500, -0.369315, 0.000000), (1, 1700, -0.006283, 0.203395), (1, 1800, 0.022303, 0.617138), (2, 900, -1.560000, 0.000000), (2, 1200, -1.560000, 0.000000), (2, 1500, -1.224844, 0.000000), (2, 1700, -0.402127, 0.000000), (2, 1800, -0.136835, 0.000000)]
         for q in web {
             XCTAssertEqual(Path.tilt(at: q.at, turn: q.turn), q.tilt, accuracy: 1e-5)

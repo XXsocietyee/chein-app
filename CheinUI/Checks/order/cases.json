@@ -23,7 +23,7 @@
   {"id": "flight", "zh": "飞行", "mini": "（老进场，从票夹进来不该有）"},
   {"id": "card", "zh": "纪念卡", "mini": "（现在没有接，不该有）"}
  ],
- "entrance": {"stardust": {"length": 4880, "hold": 3400}, "paper": {"length": 4500, "hold": 1400}, "survival": {"length": 4910, "hold": 2400}, "cyber": {"length": 4660, "hold": 2370}, "reduced": {"length": 200, "hold": 0}},
+ "entrance": {"stardust": {"length": 4880, "hold": 3400}, "paper": {"length": 4500, "hold": 1400}, "survival": {"length": 4910, "hold": 2400}, "cyber": {"length": 4294, "hold": 2370}, "reduced": {"length": 200, "hold": 0}},
  "cases": [
   {"id": "stardust-first", "look": "stardust", "scene": "第一次玩", "part": "enter", "route": true, "reduced": false, "dice": true, "logic": "walk", "expect": ["wallet", "entrance", "dice", "points", "fly", "gate", "words", "story"]},
   {"id": "paper-first", "look": "paper", "scene": "第一次玩", "part": "enter", "route": true, "reduced": false, "dice": true, "logic": "walk", "expect": ["wallet", "entrance", "dice", "points", "fly", "gate", "words", "story"]},

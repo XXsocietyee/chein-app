@@ -107,7 +107,7 @@ struct StoryEntrancePose: ViewModifier {
     @ObservedObject var lens: StoryEntranceLens
     let camera: DGCamera
     func body(content: Content) -> some View {
-        content.colorMultiply(Color(white: lens.pose.light)).opacity(lens.pose.seen)
+        content.colorMultiply(Color(red: lens.pose.light * lens.pose.tint.x, green: lens.pose.light * lens.pose.tint.y, blue: lens.pose.light * lens.pose.tint.z)).opacity(lens.pose.seen)
             .modifier(Turn(pose: lens.pose, middle: CGPoint(x: camera.width / 2, y: camera.height / 2)).ignoredByLayout())
     }
 
@@ -185,6 +185,7 @@ struct StoryEntranceView: View {
     func stop() { link?.invalidate(); link = nil; last = nil }
 
     fileprivate func frame(_ now: Double) {
+        SRSharpness.frame(at: now)
         let dt = now - (last ?? now)
         last = now
         var next = time

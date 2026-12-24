@@ -71,9 +71,11 @@ final class SREntrancePaperTests: XCTestCase {
         for ms in stride(from: 0.0, through: Path.length, by: 50) {
             let c = Path.camera(at: ms, in: size, ticket: box), pose = Path.pose(at: ms, in: size)
             for isLight in [false, true] { XCTAssertTrue(ms < Path.hand || Path.lamp(at: ms, z: c.z) > 0.5 || Path.day(at: ms, isLight: isLight) > 0.5, "\(ms)") }
-            XCTAssertGreaterThanOrEqual(pose.light, 0.72)
+            // 灯下偏暖：红不低于绿，绿不低于蓝，谁都不会黑掉；走到头是本来的颜色
+            XCTAssertGreaterThanOrEqual(pose.tint.x, pose.tint.y); XCTAssertGreaterThanOrEqual(pose.tint.y, pose.tint.z); XCTAssertGreaterThanOrEqual(pose.tint.z, 0.44)
             if ms >= 1000 { XCTAssertLessThan(c.z, last, "\(ms)"); last = c.z }
         }
+        XCTAssertEqual(Path.pose(at: Path.length, in: size).tint, SIMD3(1, 1, 1))
     }
 
     func testBackwardsIsTheSame() {

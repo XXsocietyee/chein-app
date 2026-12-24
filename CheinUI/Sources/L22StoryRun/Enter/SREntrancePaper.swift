@@ -199,14 +199,14 @@ final class SREntrancePaperSurface: MTKView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if let window { contentScaleFactor = min(2, window.screen.scale) }   // 和网页一样最多两倍
+        sharpen()
         setNeedsDisplay()
     }
 
     func show(_ ms: Double, ticket: CGRect, layer: SREntranceLayer) {
         guard ms != self.ms || ticket != box || layer != layers else { return }
         self.ms = ms; box = ticket; layers = layer
-        setNeedsDisplay()
+        sharpen(); setNeedsDisplay()
     }
 
     override func draw(_ rect: CGRect) {

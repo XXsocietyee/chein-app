@@ -107,13 +107,16 @@ enum SREntrancePaperPath {
         return CGRect(x: Double(size.width) * 0.115, y: Double(size.height) * 0.226, width: w, height: w * 1.5)
     }
 
-    /// 真的掷骰屏从屏幕正中缩放，再挪 x、y 点，阿蓬的脚正好踩在门里它站的地方。灯下它暗一点，天亮了才是本来的样子。
+    /// 真的掷骰屏从屏幕正中缩放，再挪 x、y 点，阿蓬的脚正好踩在门里它站的地方。灯下它们偏暖，天亮了才是本来的样子。
     static func pose(at t: Double, in size: CGSize) -> SREntrancePose {
         guard t < length else { return SREntrancePose() }
         let screen = DGCamera(width: Double(size.width), height: Double(size.height)), pet = SRDuelLayout.home(screen), home = screen.project(pet)
         let c = camera(at: t, in: size, ticket: usual(size)), far = pet.distance + back(c), k = pet.distance / far, w = screen.width / 2, h = screen.height / 2
         let foot = (x: w + pet.x * screen.focal / far, y: horizon(c, in: size) + eye(c) * screen.focal / far)
-        return SREntrancePose(scale: k, x: foot.x - w - k * (home.x - w), y: foot.y - h - k * (home.y - h), light: mix(0.72, 1, day(at: t, isLight: false)), eye: eye(c))
+        // 灯在头顶，上半身比脚边亮；整只只乘一个颜色，取中间那一档。
+        let dark = 1 - day(at: t, isLight: false), glow = 0.5 * lamp(at: t, z: c.z) * dark
+        let warm = SIMD3(mix(1, 0.80, dark) + 0.42 * glow, mix(1, 0.60, dark) + 0.24 * glow, mix(1, 0.44, dark) + 0.10 * glow).clamped(lowerBound: SIMD3(repeating: 0), upperBound: SIMD3(repeating: 1))
+        return SREntrancePose(scale: k, x: foot.x - w - k * (home.x - w), y: foot.y - h - k * (home.y - h), eye: eye(c), tint: warm)
     }
 
     // MARK: 票夹那一页

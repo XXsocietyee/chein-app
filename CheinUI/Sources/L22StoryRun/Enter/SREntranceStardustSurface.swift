@@ -86,8 +86,7 @@ final class SREntranceStardustSurface: MTKView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard let window else { return }
-        contentScaleFactor = min(2, window.screen.scale)   // 和网页一样最多两倍，三倍时头一秒多太重
+        guard window != nil else { return }
         show(ms, layers)
     }
     override func layoutSubviews() { super.layoutSubviews(); show(ms, layers) }
@@ -97,7 +96,7 @@ final class SREntranceStardustSurface: MTKView {
         // 掉进洞里那一段全在前面那层，星迎面过来那一段在后面那层
         isHidden = ms >= SREntranceStardustPath.touch || layers == (ms < SREntranceStardustPath.hand ? .back : .front)
         if layers == .back { DispatchQueue.main.async { [share] in share.ready() } }
-        if !isHidden, window != nil { draw() }
+        if !isHidden, window != nil { sharpen(); draw() }
     }
 
     override func draw(_ rect: CGRect) {

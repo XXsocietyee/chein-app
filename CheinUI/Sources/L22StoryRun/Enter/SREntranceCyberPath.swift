@@ -6,7 +6,7 @@ enum SREntranceCyberPath {
     static let open = 440.0, rise = 880.0, step = 210.0, stand = 640.0, pass = 2070.0, door = 2250.0
     /// 门框刚好全部出画的那一刻。
     static let join = 2370.0
-    static let back = 2460.0, stride = 2900.0, rest = 4274.0, end = 4660.0
+    static let back = 2460.0, stride = 2900.0, rest = 4274.0, end = 4294.0
     static let eye = 1.6, wall = 36.0, near = 2.2, thick = 30.0
     /// 一米是掷骰那一屏的六个单位。
     static let units = 6.0

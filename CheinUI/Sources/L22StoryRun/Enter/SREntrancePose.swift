@@ -5,6 +5,8 @@ import Foundation
 /// eye：镜头这一刻有多高。给了，骰子就按自己的远近长大，不跟着整屏一起放大；不给就只是整屏缩放。
 struct SREntrancePose: Equatable {
     var scale = 1.0, x = 0.0, y = 0.0, turn = 0.0, light = 1.0, blur = 0.0, seen = 1.0, soil = 1.0, sky = 1.0, eye: Double?
+    /// 灯照在宠物和骰子上是什么颜色，乘在 light 上。
+    var tint = SIMD3(1.0, 1.0, 1.0)
 
     /// 整屏已经照宠物的远近缩过了。骰子离镜头近，长得更快：换成这个镜头去画，落在屏幕上正好是真的往前走。
     func camera(_ usual: DGCamera) -> DGCamera {

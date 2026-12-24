@@ -29,8 +29,9 @@ struct SREntranceSurvival: SREntranceScene {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task {
-            let page = input.page, cover = input.cover
-            pictures = await share.get { SREntranceSurvivalKit.shared.flatMap { SREntranceSurvivalPictures(kit: $0, page: page, cover: cover) } }
+            // 飞起来的是整张票，书名也在上面
+            let page = input.page, k = input.scale, box = input.ticket, cover = page.cropping(to: CGRect(x: box.minX * k, y: box.minY * k, width: box.width * k, height: box.height * k)) ?? input.cover
+            pictures = await share.get { SREntranceSurvivalKit.shared.flatMap { SREntranceSurvivalPictures(kit: $0, page: page, cover: cover, ticket: CGRect(x: box.minX * k, y: box.minY * k, width: box.width * k, height: box.height * k)) } }
         }
     }
 }
@@ -115,8 +116,8 @@ final class SREntranceSurvivalKit: @unchecked Sendable {
 final class SREntranceSurvivalPictures: @unchecked Sendable {
     let kit: SREntranceSurvivalKit, page: MTLTexture, cover: MTLTexture
 
-    init?(kit: SREntranceSurvivalKit, page: CGImage, cover: CGImage) {
-        func load(_ image: CGImage) -> MTLTexture? {
+    init?(kit: SREntranceSurvivalKit, page: CGImage, cover: CGImage, ticket: CGRect) {
+        func load(_ image: CGImage, without hole: CGRect? = nil) -> MTLTexture? {
             let w = image.width, h = image.height, box = CGRect(x: 0, y: 0, width: w, height: h)
             guard let space = CGColorSpace(name: CGColorSpace.sRGB),
                   let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
@@ -124,9 +125,14 @@ final class SREntranceSurvivalPictures: @unchecked Sendable {
             context.setFillColor(red: 0.80, green: 0.765, blue: 0.69, alpha: 1)
             context.fill(box)
             context.draw(image, in: box)
+            // 票单独画一份，会飞走；页上那块抹成黑底，不然底下又露出一张
+            if let hole {
+                context.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
+                context.fill(CGRect(x: hole.minX, y: CGFloat(h) - hole.maxY, width: hole.width, height: hole.height))
+            }
             return context.data.flatMap { SREntranceSurvivalKit.picture(kit.device, kit.queue, width: w, height: h, bytes: $0) }
         }
-        guard let page = load(page), let cover = load(cover) else { return nil }
+        guard let page = load(page, without: ticket), let cover = load(cover) else { return nil }
         self.kit = kit; self.page = page; self.cover = cover
     }
 }
@@ -150,14 +156,14 @@ final class SREntranceSurvivalSurface: MTKView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if let window { contentScaleFactor = min(2, window.screen.scale) }   // 和网页一样最多两倍
+        sharpen()
         setNeedsDisplay()
     }
 
     func show(_ ms: Double, ticket: CGRect, layer: SREntranceLayer) {
         guard ms != self.ms || ticket != box || layer != layers else { return }
         self.ms = ms; box = ticket; layers = layer
-        setNeedsDisplay()
+        sharpen(); setNeedsDisplay()
     }
 
     override func draw(_ rect: CGRect) {

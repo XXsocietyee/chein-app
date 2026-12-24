@@ -67,7 +67,10 @@ enum SREntrancePaperShader {
         }
         float3 plain = col;   // 灯还没打上去的样子，就是票夹那一页原来的样子
         if (k > 17.5) { plain = float3(0.0); col = float3(0.52, 0.45, 0.36) * lit; }
-        else if (k > 16.5) { plain = col = page.sample(edge, u).rgb; through = 1.0; }
+        else if (k > 16.5) {   // 票夹那页折起来的四片：空着的地方是一张暖色卡纸，和网页一样；有字有票的照原样
+            float3 seen = page.sample(edge, u).rgb; through = smoothstep(0.02, 0.10, max(max(seen.r, seen.g), seen.b));
+            plain = col = seen + (1.0 - through) * float3(0.150, 0.128, 0.108) * lit;
+        }
         else if (k > 15.5) { if (abs(w.x) < 2.0 && w.y > 0.0 && w.y < 6.0 && lit >= 1.0) discard_fragment(); float2 at = float2((w.x / 10.0 + 0.5) * c[4].z + c[4].x, (1.0 - w.y / 15.0) * c[4].w + c[4].y); plain = page.sample(edge, at).rgb; col = float3(0.105, 0.094, 0.086); }
         else if (k < 0.5) {}
         else if (k < 1.5) { plain = col = page.sample(edge, float2((u.x / 10.0 + 0.5) * c[4].z + c[4].x, (1.0 - u.y / 15.0) * c[4].w + c[4].y)).rgb; through = 0.0; }
@@ -84,7 +87,7 @@ enum SREntrancePaperShader {
         bool isFlap = k > 16.5 && k < 17.5, isPage = k > 15.5 && k < 16.5;
         // 纸：纤维、压纹、偶尔一根长毛
         float grit = (fb.r - 0.5) * 0.20 + (f2.g - 0.5) * 0.26 + (f3.b - 0.5) * 0.20 * (1.0 - smoothstep(3.0, 16.0, near)) + (fine - 0.5) * 0.22 * (1.0 - smoothstep(1.5, 7.0, near));
-        col *= 1.0 + lit * (isFlap ? 0.15 : 1.0) * grit;
+        col *= 1.0 + lit * (isFlap ? 1.0 - through * 0.85 : 1.0) * grit;
         float3 Nb = normalize(N + float3(f2.b - 0.5, f2.r - 0.5, 0.0) * 0.20); float nl = max(dot(Nb, LAMP_DIR), 0.0), sh = shaded(w, N, px, map);
         // 桌上的灯在左上；门里的光从后面出来，照地、照每一层的边
         float3 D = float3(0.0, 3.7, -2.6) - w; float dl = length(D); D /= dl;
@@ -93,7 +96,7 @@ enum SREntrancePaperShader {
         float3 L = float3(0.33, 0.32, 0.36) * (0.72 + 0.28 * N.y) * ao * ins + float3(1.62, 1.40, 1.08) * nl * sh * ins * (1.0 - (k > 2.5 && k < 3.5 ? 0.22 * stood : 0.0)) + warm;
         if (k > 4.5 && k < 5.5) L += float3(0.20, 0.16, 0.12) + warm * 0.5;
         if (k > 0.5 && k < 1.5) L += float3(0.62, 0.56, 0.50) * clamp(1.25 - stood, 0.0, 1.0);
-        if (k > 16.5) L = mix(L, float3(1.02), isFlap ? 0.55 : 0.0) + float3(1.0, 0.62, 0.30) * lamp * 0.22;
+        if (k > 16.5) L = mix(L, float3(1.02), isFlap ? 0.55 * through : 0.0) + float3(1.0, 0.62, 0.30) * lamp * 0.22;
         else if (isPage) { float2 r = max(abs(w.xy - float2(0.0, 7.5)) - float2(5.0, 7.5), float2(0.0)); L += float3(1.5, 0.86, 0.36) * lamp * exp(-length(r) * 0.55); }
         float3 o = col * L * 1.08 + float3(1.0, 0.92, 0.75) * pow(max(dot(Nb, normalize(LAMP_DIR + V)), 0.0), 22.0) * 0.05 * sh + float3(1.0, 0.66, 0.28) * glow * 0.95;
         o /= 1.0 + max(max(o.r, o.g), o.b) * 0.14;
