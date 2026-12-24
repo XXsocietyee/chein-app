@@ -122,8 +122,12 @@ struct PublishActivityScreen: View {
         case collab(String, Int)
     }
 
-    init(state: String, answer: L18ActivityAnswer = .refused) {
+    /// Picture states only: the pop-up to open on the step the page starts on.
+    private let opens: Sheet?
+
+    init(state: String, answer: L18ActivityAnswer = .refused, opens: Sheet? = nil) {
         self.state = state
+        self.opens = opens
         _answer = State(initialValue: answer)
         // One rule at the page itself, whichever link or button led here; the form is never drawn first.
         let closed = state == "normal" && !CheinSessionPage.activityPublishShown && CheinData.resolve(L18PublishData.self) != nil
@@ -172,6 +176,9 @@ struct PublishActivityScreen: View {
         .onChange(of: state) { _, new in apply(new); presentAudit(new) }
         .onAppear { presentAudit(live) }
         .task { await loadLive() }
+        #if DEBUG
+        .task { await openForPicture() }
+        #endif
         .cheinResumesAfterSignIn($signInResume) { live = $0 }
         .cheinHaptic(.selection, trigger: selectTick)
         .cheinHaptic(.light, trigger: lightTick)
@@ -357,8 +364,8 @@ struct PublishActivityScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) { stepDock(index) }
-            .onAppear { scrollIfAsked(proxy, animated: false) }
-            .onChange(of: scrollAsk) { _, _ in scrollIfAsked(proxy, animated: true) }
+            .onAppear { scrollIfAsked(index, proxy, animated: false) }
+            .onChange(of: scrollAsk) { _, _ in scrollIfAsked(index, proxy, animated: true) }
         }
         .background(CheinColor.ground.ignoresSafeArea())
         .navigationTitle(Self.stepTitles[index].text(lang))
@@ -404,8 +411,9 @@ struct PublishActivityScreen: View {
         .animation(CheinMotion.glass, value: busy)
     }
 
-    private func scrollIfAsked(_ proxy: ScrollViewProxy, animated: Bool) {
-        guard let target = scrollTarget else { return }
+    /// Only the step on top scrolls: a covered step would use up the request.
+    private func scrollIfAsked(_ index: Int, _ proxy: ScrollViewProxy, animated: Bool) {
+        guard step == index, let target = scrollTarget else { return }
         scrollTarget = nil
         if animated {
             withAnimation(CheinMotion.sheet) { proxy.scrollTo(target, anchor: .center) }
@@ -1866,6 +1874,17 @@ struct PublishActivityScreen: View {
         await loadOptions(data)
         applyAccess(access)
     }
+
+    #if DEBUG
+    /// `@live-cover` / `@live-partner`: the scripted lists, then the pop-up once the step's push has settled.
+    private func openForPicture() async {
+        guard let opens, let data = liveData else { return }
+        await loadOptions(data)
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        guard !Task.isCancelled else { return }
+        sheet = opens
+    }
+    #endif
 
     private func applyAccess(_ access: L18PublishAccess) {
         switch access {
