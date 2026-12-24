@@ -70,6 +70,8 @@ enum L17Presented: Identifiable, Equatable {
     case customers
     case broadcast
     case qr
+    /// 主题二维码 of a live theme: its real share link drawn as a QR code.
+    case qrLink(String)
     case receiver
     case preview(String)
     case report
@@ -96,6 +98,7 @@ enum L17Presented: Identifiable, Equatable {
         case .customers: return "customers"
         case .broadcast: return "broadcast"
         case .qr: return "qr"
+        case .qrLink: return "qr-link"
         case .receiver: return "receiver"
         case .preview(let id): return "preview-\(id)"
         case .report: return "report"
@@ -116,7 +119,7 @@ enum L17Presented: Identifiable, Equatable {
     var isFull: Bool {
         switch self {
         // .audit: two or three timeline rows, so it opens at half height and drags to large.
-        case .menu, .share, .qr, .loginHint, .photo, .viewer, .audit:
+        case .menu, .share, .qr, .qrLink, .loginHint, .photo, .viewer, .audit:
             return false
         default:
             return true

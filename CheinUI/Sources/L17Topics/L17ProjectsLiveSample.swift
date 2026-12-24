@@ -12,13 +12,18 @@ enum L17ProjectsLiveSample {
     /// The live route project-detail opens (`live-topic-<id>`).
     static let detailID = "live-topic-301"
 
+    /// `project-detail@live-no-cover`: the same route; a live project row carries no picture (`L17LiveProject` has no
+    /// cover), so the stamp shows its dark tile, as it does in `@live`.
+    static let noCoverID = detailID
+
     /// Registers the scripted provider and turns `live` into the page's own live state. Nil when `state` is not live.
     @MainActor
     static func install(pageID: String, state: String, params: [String: String]) -> (state: String, params: [String: String])? {
-        guard state == "live", pages.contains(pageID) else { return nil }
+        let noCover: Bool = pageID == "project-detail" && state == "live-no-cover"
+        guard (state == "live" && pages.contains(pageID)) || noCover else { return nil }
         CheinData.register(L17TopicsData.self, L17ProjectsLiveSampleData.shared)
         var next = params
-        if pageID == "project-detail", next["id"] == nil { next["id"] = detailID }
+        if pageID == "project-detail", next["id"] == nil { next["id"] = noCover ? noCoverID : detailID }
         return ("normal", next)
     }
 }

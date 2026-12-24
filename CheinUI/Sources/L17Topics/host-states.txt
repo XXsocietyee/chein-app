@@ -41,6 +41,7 @@ info-detail@error
 info-detail@missing-param
 my-projects@live
 project-detail@live
+project-detail@live-no-cover
 earnings@live
 income-detail@live
 earnings-analysis@live
