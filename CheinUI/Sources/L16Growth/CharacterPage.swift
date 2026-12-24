@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 /// proto/pages/member/growth.js · `character` (/subpackageMember/character/index).
 /// Large title 我的角色卡, nav ⓘ → 角色卡是什么 sheet, a summary card per state, three attribute cards
@@ -95,7 +96,10 @@ struct CharacterPage: View {
                         .transition(.opacity)
                 } else {
                     hero
-                    if template {
+                    // The page has no activity or topic id to start a play with (the play page needs one), so the button
+                    // is for previews and the review host only; in Release it is hidden. The live app never shows this
+                    // page (L16Dest.liveTargetID / growthSessionID open the participation list instead).
+                    if template, CheinData.samplesAllowed {
                         CheinButton(CheinCopy(zh: "开始游戏并建卡", en: "Play and create card").text(lang)) {
                             bus.push(CheinLink.to("play-session"), lang: lang)
                         }
