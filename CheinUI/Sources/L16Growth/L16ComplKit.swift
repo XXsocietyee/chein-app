@@ -14,10 +14,15 @@ struct L16ComplBusyButton: View {
     var systemName: String?
     var wait: UInt64 = 900_000_000
     let done: () -> Void
+    /// A real read or write instead of the prototype's timer: spinner while it runs, `done` and the success haptic
+    /// only when it answers true, else `failed` and the warning haptic.
+    var work: (@MainActor () async -> Bool)? = nil
+    var failed: (() -> Void)? = nil
 
     @State private var busy = false
     @State private var taps = 0
     @State private var finished = 0
+    @State private var failures = 0
 
     private var ink: Color {
         switch look {
@@ -42,6 +47,18 @@ struct L16ComplBusyButton: View {
             taps += 1
             busy = true
             Task { @MainActor in
+                if let work {
+                    let ok: Bool = await work()
+                    busy = false
+                    if ok {
+                        finished += 1
+                        done()
+                    } else {
+                        failures += 1
+                        failed?()
+                    }
+                    return
+                }
                 try? await Task.sleep(nanoseconds: wait)
                 busy = false
                 finished += 1
@@ -76,6 +93,7 @@ struct L16ComplBusyButton: View {
         .disabled(busy)
         .cheinHaptic(look == .link ? .selection : .medium, trigger: taps)
         .cheinHaptic(.success, trigger: finished)
+        .cheinHaptic(.warning, trigger: failures)
         .accessibilityLabel(Text(title))
     }
 }
