@@ -27,6 +27,26 @@ private func session(_ id: Int) -> L08DirectorSession {
     #expect(L08DirectorEntry.next(.failed(message: "")) == .failed)
 }
 
+// 现场名册与核销: the sessions of all themes in one list, and the link of the chosen one.
+
+@Test func sessionsOfSeveralThemesBecomeOneList() {
+    let merged = L08DirectorEntry.merged([.loaded([session(4101), session(4102)]), .empty, .loaded([session(4102), session(4201)])])
+    #expect(L08DirectorEntry.next(merged) == .pick([session(4101), session(4102), session(4201)]))
+}
+
+@Test func aFailedThemeFailsTheListOnlyWithoutSessions() {
+    #expect(L08DirectorEntry.next(L08DirectorEntry.merged([.failed(message: ""), .empty])) == .failed)
+    #expect(L08DirectorEntry.next(L08DirectorEntry.merged([.failed(message: ""), .loaded([session(4101)])])) == .open(4101))
+    #expect(L08DirectorEntry.next(L08DirectorEntry.merged([.empty, .empty])) == .none)
+    #expect(L08DirectorEntry.next(L08DirectorEntry.merged([])) == .none)
+}
+
+@Test func theRosterLinkNamesTheSession() {
+    #expect(L08DirectorEntry.rosterParams(clubID: "9001", activityID: 4101, rows: [session(4101)])
+        == ["clubId": "9001", "activityId": "4101", "when": "12月26日 19:30"])
+    #expect(L08DirectorEntry.rosterParams(clubID: "9001", activityID: 4102, rows: []) == ["clubId": "9001", "activityId": "4102"])
+}
+
 @Test func theRowFollowsRightGameModuleAndGate() {
     // A manager with 导演台 on a game theme, live, with the gate open.
     #expect(L08DirectorEntry.shows(director: true, game: true, live: true, canRead: true))
