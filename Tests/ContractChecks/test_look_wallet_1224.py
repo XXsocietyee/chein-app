@@ -139,6 +139,20 @@ class LookWallet1224(unittest.TestCase):
         self.assertIn("cell: proxy.size", spin)
         self.assertNotIn("size * 2", art)
 
+    def test_7_nav_trailing_button_is_one_circle(self):
+        # The L12Nav trailing button (market 兑换码 and every page with `trailingSymbol`) is its own 44 pt glass circle:
+        # the iOS 26 shared bar glass behind it is hidden, or a disc sits inside a second glass (b27-p4, ui-3 on #1106).
+        chrome = read(PASSES / "Chrome.swift")
+        nav = struct_body(chrome, "L12Nav")
+        trailing = nav[nav.index("if let trailingSymbol, let trailingAction"):]
+        self.assertIn("CheinPaperGlassStyle(.circle)", trailing)
+        self.assertIn(".frame(width: CheinHit.minimum, height: CheinHit.minimum)", trailing)
+        self.assertRegex(trailing, r"\}\s*\n\s*(//[^\n]*\n\s*)?\.l12OwnGlass\(\)")
+        helper = chrome[chrome.index("func l12OwnGlass()"):]
+        helper = helper[:helper.index("\n}\n")]
+        self.assertIn("if #available(iOS 26.0", helper)
+        self.assertIn("self.sharedBackgroundVisibility(.hidden)", helper)
+
 
 if __name__ == "__main__":
     unittest.main()
