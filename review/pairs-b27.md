@@ -1,11 +1,11 @@
 # Batch 27 parity review (pictures of 12-22)
 
-Left half = approved HTML, right half = app in simulator (system appearance dark). Status: parts 1 and 2 done; part 3 in progress.
+Left half = approved HTML, right half = app in simulator (system appearance dark). Status: parts 1, 2 and 3 done; part 4 not published.
 
 - Part 1: `parity-pairs/ui/batch-1222-b27` @ b359bb9feb2d1d02f59583b4135a56cb8a201c0c
 - Part 2: `parity-pairs/ui/batch-1222-b27-p2` @ 221f4d0fbe9ca9d9950c353a7bd3400668c62dfa
 - Part 3: `parity-pairs/ui/batch-1222-b27-p3` @ 9ee49d5a86bf4ab0b3978a4410a9e50bb8a8d2fa (pictures of ui/batch-1222-b27-p3 @ 389ad6f1)
-- Part 4: not published at the start of the part 3 run
+- Part 4: not published at the start nor at the final check of the part 3 run
 - HTML source checked for texts: `proto/studio-1221` @ f90cb11e8777fe25e85361f6548d1ebf576372ed
 
 ## Part 1
@@ -357,15 +357,21 @@ Selection: every @live* picture (including impact-month@empty-live), with the no
 
 ## Shared faults
 
-- **Empty grey image boxes in @live** (hero stamp or covers show a grey placeholder with an icon instead of the picture): activity-detail@live, activity-detail@live-ended, official-detail@live, official-detail@live-joined, project-detail@live, template-detail@live, topic-template-detail@live, template-shelf@live.
-- **Thumbnails replaced by grey system icons in @live**: info-guide@live, my-projects@live, my-templates@live, topic-merchant-apply@live (and journey-report@live stop photo).
-- **@live drops sections or controls that the HTML normal has**: activity-detail (heart, 评分), official-detail (剩余, carousel), team-create (队名 field), team-detail (session card), invite (积分余额), profile-edit (更换背景), roam-passport (城市护照 card), privacy (位置模糊 card), earnings (提现), income-detail (top tabs), info-detail (sections), journey-report (share, bottom buttons), poi-detail (评价, 开始挑战), topic-merchant-info (2 actions), topic-pricing-partner (每卖出 1 份), roam-session (whole layout), roam-record (回放, share).
-- **Header replaced by text buttons** (取消 / 完成 or ✕ instead of the back chevron and round icon buttons): club-event-ops, project-edit (+@live), publish-topic (+@live, @draft, @merchant-ok, @onsale), publish-activity (+@live), quest-cert, station-codes, studio2-public, studio2-results, studio2-site, studio2-versions. Back chevron also switches between round glass and plain across pages (about vs checkout, my-teams, team-create, invoice pages).
-- **Content hidden under the bottom fade / button** where HTML shows it: checkout (合计, 包含), journey-landing (分数合计), topic-preview (third 包含 row), topic-pricing (成团人数), publish-topic@f-filled (hint), publish-topic@live (创建章节), team-join (+@live, stamp card).
-- **Error texts 加载失败 where the newer HTML source says 没能加载**: topic-preview@error, info-guide@error, my-templates@error.
+Kept up to date with the current rules. These are now allowed and no longer listed as faults: 加载失败 / 网络异常 instead of the HTML error words (also 没能加载), the system map instead of the drawn map, share and more in one glass capsule, and the system sheet with the close mark on the left. The studio2-* and sc-* pages are not reachable in 1.0 and are left out here (parts 1 and 2 judged some studio2 pages before that rule; their rows stay as written). Rows in parts 1 and 2 were judged before the design / script split for @live, so some grey picture boxes they count as FAIL would be `script:` retakes today.
+
+- **Black live pages** (status bar only): play-session@live, @live-pending, @live-readonly, @live-stop. The recovery dialogs of play-session (recover-*, sharing-off, station-closed) also sit on a black page, and their texts are not in the HTML source.
+- **Session header and hero lose controls**: play-session, orient-world (广播, 开始导航, 更多), orienteering (开始导航); play-session@menu is a different sheet (队伍 instead of the 一猫三主 menu list).
+- **Composer without the voice button** (source: 切换到语音): channel-chat (+@live, @poll-own), im-chat (+@live).
+- **Messages without 收件箱 / 发件箱 tabs**: im-list (+@live, @live-empty, @live-error); the app shows the merged channel inbox with a 私信请求 row. im-new (+@live states) loses 扫码添加好友 and, in live, 新建群聊, with a 最近私信 header that is not in the source.
+- **Post pages lose controls**: post-compose (+@live, @failed) has only picture and more (no sticker, GIF, music, 添加到帖文) and counts to 5000 instead of 8000; post-detail@live (+@live-empty) loses the repost count and the comment like / reply row.
+- **Debug controls on user pages**: coupon-detail (模拟：店员扫码核销), ticket-detail (模拟：工作人员扫码核销). Test-like labels: monopoly (Xiáo shuō, Arcade), address-list@live (林一 / 周二).
+- **@live drops sections or controls that the HTML normal has**: activity-detail (heart, 评分), official-detail (剩余, carousel), team-create (队名 field), team-detail (session card), invite (积分余额), profile-edit (更换背景), roam-passport (城市护照 card), privacy (位置模糊 card), earnings (提现), income-detail (top tabs), info-detail (sections), journey-report (share, bottom buttons), poi-detail (评价, 开始挑战), topic-merchant-info (2 actions), topic-pricing-partner (每卖出 1 份), roam-session (whole layout), roam-record (回放, share), channel@live (搜索 tile, level bar, + next to search).
+- **@live retakes (script: no pictures, avatars or numbers sent)**: clubs@live (same placeholder cover for all clubs), home@live (theme covers, stamp total), me@live (avatar, season stamps, order cover), impact-memory@live (no years, only the empty view), post-feed@live (avatars), roam@live-tab (covers), template@live (covers, prices). Earlier parts: the grey hero / cover boxes of activity-detail@live (+@live-ended), official-detail@live (+@live-joined), project-detail@live, template-detail@live, topic-template-detail@live, template-shelf@live, and the grey thumbnails of info-guide@live, my-projects@live, my-templates@live, topic-merchant-apply@live.
+- **Header replaced by text buttons** (取消 / 完成 or ✕ instead of the back chevron and round icon buttons): club-event-ops, project-edit (+@live), publish-topic (+@live, @draft, @merchant-ok, @onsale), publish-activity (+@live), quest-cert, station-codes. Back chevron also switches between round glass and plain across pages (about vs checkout, my-teams, team-create, invoice pages, and in part 3 im-new / blocked-users vs coupon-wallet / login).
+- **Content hidden under the bottom fade / button** where HTML shows it: checkout (合计, 包含), journey-landing (分数合计), topic-preview (third 包含 row), topic-pricing (成团人数), publish-topic@f-filled (hint), publish-topic@live (创建章节), team-join (+@live, stamp card), play-session@live-finish (本局结局), widgets-gallery (+@empty, last widgets), theme-editor (missing hint, labels on the bar).
+- **Text drifts from the source**: channel@live-dm (搜索消息 for 搜索消息、通知和联系人), channel@live-empty (detail line missing), channel-chat@poll-own (welcome line), ticket-wallet@empty (报名后显示门票), theme-editor (圣诞配色 hint missing), withdraw-apply (主理人 for 客服), report-list (预计 ... 前给出结论).
 - **Small stats run into each other** (number + unit touches the next column): roam-history (+@live), roam-passport (+@live).
-- **System map replaces the drawn map**: roam-record@live, roam-record@walk-share, roam-nearby (+@team), studio2-place, place-card (+@live, @normal), journey-report (+@live), publish-map@live.
-- **Share and more joined in one capsule** (HTML two round buttons): user-profile, project-detail, template-detail, template-shelf.
+- **Chapter pages**: play-chapter (+@normal), play-story@chapter show a hero picture that does not fit 树下喂猫的人 and break the text into short fixed lines.
 
 ## Counts
 
@@ -373,14 +379,15 @@ Selection: every @live* picture (including impact-month@empty-live), with the no
 |---|---|---|---|---|---|---|
 | Part 1 | 88 | 44 | 29 | 9 | 0 | 6 |
 | Part 2 | 124 | 57 | 58 | 5 | 0 | 4 |
-| Total | 212 | 101 | 87 | 14 | 0 | 10 |
+| Part 3 | 114 | 49 | 37 | 14 | 7 | 7 |
+| Total | 326 | 150 | 124 | 28 | 7 | 17 |
 
-Pictures that could not be opened: none. Parts 3 and 4 did not exist at the start or at the final check.
+Pictures that could not be opened: none. Part 3: 134 pictures without sc-*, 114 judged, 20 not selected, 6 sc-* skipped. Part 4 did not exist at the start or at the final check of the part 3 run.
 
 ## Five that matter most
 
-1. **@live pages show empty grey picture boxes**: the hero of activity, official, project, template and topic-template details and all template-shelf covers. This is the first thing a user sees on the most visited detail pages.
-2. **@live screens lose sections the design has**: roam-session@live is a different screen; roam-passport@live lacks the city passport card; team-create@live has no team name field; poi-detail@live has no 开始挑战; journey-report@live has no 结算 / 分享.
-3. **Broken artwork**: p3-stamp-album@live stamps render as starburst streaks; p3-badge-wall (+@live) shows plain letter discs instead of badge art; place-card (+@live) has an empty black page above the sheet.
-4. **Bottom buttons and fades cover content**: checkout hides 合计 and 包含, pickup-teams@live button runs edge to edge, team-join stamp is cut, topic-preview and topic-pricing lose rows.
-5. **Text drifts from the spec**: the studio2 pages (invite, invite-join, public, site, versions) reword most labels, withdraw-apply says 主理人 instead of 客服, report-list adds 预计 ... 前给出结论, error titles say 加载失败 instead of 没能加载.
+1. **Play session does not render live**: play-session@live, @live-pending, @live-readonly and @live-stop are black pages, the recovery dialogs sit on black, and the normal page and play-session@menu lose 广播, 开始导航, 更多 and the menu list. This is the core game screen.
+2. **@live screens lose sections the design has**: roam-session@live is a different screen; roam-passport@live lacks the city passport card; team-create@live has no team name field; poi-detail@live has no 开始挑战; journey-report@live has no 结算 / 分享; channel@live loses 搜索 and the level bar; im-new@live loses 新建群聊.
+3. **Messaging differs from the HTML**: im-list has no 收件箱 / 发件箱 tabs and shows another list; channel-chat and im-chat have no voice button; post-compose lacks four attachment types and counts to 5000; post-detail@live has no repost or comment actions.
+4. **Bottom buttons and fades cover content, and debug controls show**: checkout hides 合计 and 包含, play-session@live-finish hides 本局结局, widgets-gallery hides its last widgets, team-join stamp is cut; coupon-detail and ticket-detail show 模拟 scan buttons; monopoly shows Xiáo shuō / Arcade labels.
+5. **Broken artwork and text drift**: p3-stamp-album@live stamps render as starburst streaks; p3-badge-wall (+@live) shows plain letter discs; place-card (+@live) has an empty black page above the sheet; withdraw-apply says 主理人 instead of 客服, ticket-wallet@empty and channel@live-dm change texts, theme-editor drops its hint.
