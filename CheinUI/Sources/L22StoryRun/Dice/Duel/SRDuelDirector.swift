@@ -70,6 +70,8 @@ import SwiftUI
     private var isHandedOver = false
     /// 宠物该站的地方。人还没走到就又往前挪一点时，从这儿接着算。
     var post: DGGround
+    /// 给纸条让路时镜头横着挪了多少；分点那一屏接着用，骰子不横跳。没有纸条就是零。
+    var cluePan = 0.0
     /// 什么时候按的「出发」。
     var setOffAt: Double?
     private var landedAt = 0.0, leaped = false, bounces = 0, askRun = 0, loose = 0, nudge = DGNudge()
@@ -458,7 +460,6 @@ import SwiftUI
                 case .breath: hush()
                 case .leap(let i):
                     heatGoal = 1
-                    flights.pieces[i].isLeaping = true
                     fly(i, seconds: 0.32, end: 0.5)
                 case .gloat:
                     petPlay(.talk, 0.62)
@@ -488,7 +489,6 @@ import SwiftUI
 
     private func taken(_ i: Int, total: Int, leap: Bool, sure: Bool) {
         flights.pieces[i].isUsed = true
-        flights.pieces[i].isLeaping = false
         die.setFace(String(total), duration: 0.09)
         heat = leap ? 1.3 : 1.1
         buzz(leap ? .bonusLeap : .bonusIn)

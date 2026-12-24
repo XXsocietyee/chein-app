@@ -10,6 +10,22 @@ extension Animation {
     static func duelEase(_ seconds: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: seconds) }
 }
 
+extension View {
+    /// 网页写明一行有多高，系统照字体自己的行高排；差的那点上下各摊一半，字就落在同一个地方。
+    func duelLine(_ size: CGFloat, _ ratio: Double = 1) -> some View {
+        padding(.vertical, CGFloat(SRDuelType.slack(size: Double(size), ratio: ratio, natural: SRDuelFont.height(size))))
+    }
+}
+enum SRDuelFont {
+    static func height(_ size: CGFloat) -> Double { let f = UIFont.systemFont(ofSize: size); return Double(f.ascender - f.descender + f.leading) }
+    /// 大字里的汉字指明用苹方中粗：系统自己挑的粗体更粗、每个字还窄一点，和网页对不上。
+    static func heavy(_ size: CGFloat, _ letter: Character) -> Font {
+        letter.unicodeScalars.allSatisfy { $0.value >= 0x2e80 } ? .custom("PingFangSC-Semibold", fixedSize: size) : .system(size: size, weight: .bold)
+    }
+    /// 几行字时，行和行之间补多少。
+    static func spacing(_ size: CGFloat, _ ratio: Double) -> CGFloat { CGFloat(max(0, Double(size) * ratio - height(size))) }
+}
+
 // MARK: 三个图标，照网页的路径，24 格见方
 
 struct SRDuelHeart: Shape {
@@ -100,7 +116,7 @@ struct SRDuelRow: View {
         .frame(minWidth: 28, minHeight: 44)
         .overlay(alignment: .bottomTrailing) {
             if bonus.value > 1 {
-                Text("+\(bonus.value)").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color(duel: director.ink.ink)).fixedSize().offset(x: 5, y: 1)
+                Text("+\(bonus.value)").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color(duel: director.ink.ink)).fixedSize().duelLine(13).offset(x: 5, y: 1)
             }
         }
     }
@@ -116,9 +132,13 @@ struct SRDuelRow: View {
 
     /// 开局赢来的那张纸条，缩成一小张带在身边。
     private var slip: some View {
-        Text(director.input.clue).font(.system(size: 5.4, weight: .semibold)).multilineTextAlignment(.center)
-            .foregroundStyle(Color(duel: SRDuelInk.paperInk))
-            .padding(.horizontal, 3).padding(.top, 4.5)
+        // 网页是一张 290 宽、字号 34 的纸缩到 0.159 倍。
+        SRDuelAtMost(height: .infinity) {
+            Text(director.input.clue).font(.system(size: 5.4, weight: .semibold)).multilineTextAlignment(.center)
+                .lineSpacing(SRDuelFont.spacing(5.4, SRDuelType.slip)).duelLine(5.4, SRDuelType.slip)
+                .foregroundStyle(Color(duel: SRDuelInk.paperInk))
+        }
+            .padding(.horizontal, 2.86).padding(.top, 4.45)
             .frame(width: 46, height: 30, alignment: .top)
             .background { Color(duel: SRDuelInk.paper) }
             .clipped()
@@ -134,7 +154,6 @@ private struct SRDuelFlying: ViewModifier {
         content
             .scaleEffect(pose.scale)
             .rotationEffect(.degrees(pose.degrees))
-            .shadow(color: .white.opacity(pose.isLeaping ? 0.8 : 0), radius: pose.isLeaping ? 10 : 0)
             .offset(x: pose.x, y: pose.y)
             .opacity(pose.isUsed ? 0 : pose.opacity)
     }
@@ -230,24 +249,28 @@ struct SRDuelChipLayer: View {
 
 /// 骰子头上往上飘的箭头：拎起来，扔出去。
 struct SRDuelArrow: View {
-    let die: SRDuelDie, isPaper: Bool
+    let die: SRDuelDie, isPaper: Bool, camera: DGCamera
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { time in
             let u = reduceMotion ? 0.5 : (time.date.timeIntervalSinceReferenceDate * 0.9).truncatingRemainder(dividingBy: 1)
             Canvas { c, _ in
-                let p = die.onScreen, unit = p.radius / SRDieGeometry.radius, k = 62.0 / 128
+                let p = die.onScreen
                 guard p.radius > 0 else { return }
+                let at = SRDuelLayout.arrow(u, die: p, camera: camera), k = at.size / 128
                 var g = c
                 g.opacity = 0.95 * sin(u * .pi)
-                g.translateBy(x: p.x - 64 * k, y: p.y - (2.6 + u * 2.4) * unit - 64 * k)
+                g.translateBy(x: at.x - 64 * k, y: at.y - 64 * k)
                 g.scaleBy(x: k, y: k)
+                // 先叠好再一起变淡；分开淡的话，底下那道白会从橙色里透出来。
+                g.drawLayer { g in
                 var path = Path()
                 path.move(to: CGPoint(x: 64, y: 108)); path.addLine(to: CGPoint(x: 64, y: 24))
                 path.move(to: CGPoint(x: 34, y: 54)); path.addLine(to: CGPoint(x: 64, y: 24)); path.addLine(to: CGPoint(x: 94, y: 54))
                 g.stroke(path, with: .color(.white.opacity(0.95)), style: StrokeStyle(lineWidth: 17, lineCap: .round, lineJoin: .round))
                 g.stroke(path, with: .color(Color(duel: isPaper ? "#ae3826" : "#e8590c")), style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+                }
             }
         }
     }

@@ -5,6 +5,8 @@ struct SRDuelInk: Equatable, Sendable {
     var look: DGLook
     /// 字、最显眼的按钮底；bg 是压在最显眼按钮上的字；panel 是旁边那个按钮的底。
     var ink: String, bg: String, panel: String, accent: String
+    /// 远处那一段底。把手外面那一圈用它，和两边的格子隔开。
+    var sky: String
 
     static let hp = "#ff453a", stamina = "#f0b414", luck = "#34c759"
     static let paper = "#fbf4e2", paperInk = "#241a10", spark = "#fff6d8"
@@ -12,7 +14,7 @@ struct SRDuelInk: Equatable, Sendable {
 
     static func make(look: DGLook, palette: DGPalette) -> SRDuelInk {
         let tone = SRGroundTone.make(look: look, palette: palette), c = plate(look, palette)
-        return SRDuelInk(look: look, ink: tone.ink, bg: c.bg, panel: c.panel, accent: tone.accent)
+        return SRDuelInk(look: look, ink: tone.ink, bg: c.bg, panel: c.panel, accent: tone.accent, sky: tone.sky)
     }
 
     private static func plate(_ look: DGLook, _ palette: DGPalette) -> (bg: String, panel: String) {

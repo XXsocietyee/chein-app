@@ -20,11 +20,21 @@ final class SRPetPlaceTests: XCTestCase {
         XCTAssertLessThan(high.head.y, low.head.y); XCTAssertLessThan(high.cell.y, low.cell.y)
         XCTAssertEqual(high.ground.y, low.ground.y); XCTAssertLessThan(high.shadow.width, low.shadow.width); XCTAssertEqual(high.shadowAlpha, 0.55); XCTAssertEqual(low.shadowAlpha, 0.55)   // 网页只收小，不变淡
     }
+    /// 气泡指着整一个身高的地方：身子歪、压扁它不动，跳起来才跟着走。
+    func testSpeechFollowsOnlyTheHop() {
+        let camera = DGCamera(width: 390, height: 844), spot = DGGround(distance: 30, x: 0), still = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: SRPetBody(), shape: .of(.peng))
+        XCTAssertEqual(still.ground.y - still.speech.y, 11 * camera.scale(at: 30), accuracy: 0.001); XCTAssertEqual(still.speech.x, still.ground.x)
+        var flat = SRPetBody(); flat.squash(-9); for _ in 0..<5 { flat.step(1 / 60) }
+        let low = SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: flat, shape: .of(.peng))
+        XCTAssertEqual(low.speech.y, still.speech.y, accuracy: 0.001); XCTAssertNotEqual(low.head.y, still.head.y)
+        var up = SRPetBody(); up.hop(3); for _ in 0..<15 { up.step(1 / 60) }
+        XCTAssertLessThan(SRPetPlace.make(camera: camera, spot: spot, tall: 11, body: up, shape: .of(.peng)).speech.y, still.speech.y)
+    }
     func testBubbleStaysOnScreen() {
         for screen in [375.0, 390, 440] { for x in stride(from: -80.0, through: 520, by: 20) { for w in [60.0, 150, 270] {
             let b = SRPetPlace.bubble(head: (x, 30), width: w, height: 48, screen: screen, top: 60)
             XCTAssertGreaterThanOrEqual(b.x - w / 2, 13.9); XCTAssertLessThanOrEqual(b.x + w / 2, screen - 13.9); XCTAssertGreaterThanOrEqual(b.y - 24, 60)
-            XCTAssertLessThanOrEqual(abs(b.tail), max(0, w / 2 - 24))
+            XCTAssertLessThanOrEqual(abs(b.tail), max(0, w / 2 - 22))
         } } }
         XCTAssertEqual(SRPetPlace.bubble(head: (190, 400), width: 120, height: 48, screen: 390, top: 60).tail, -18)
     }

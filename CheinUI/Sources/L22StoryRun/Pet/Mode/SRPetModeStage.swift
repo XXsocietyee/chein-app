@@ -477,8 +477,8 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     private var showsCard: Bool { !isPlaying && !holdsPart && job != .back }
     /// 气泡指着哪儿：头顶那张纸、那块东西的上面。
     var speechPoint: (x: Double, y: Double) {
-        let head = pet.place.head
-        return (head.x, head.y - crown * (holdsPart ? 0.62 : showsCard ? 0.24 : 0) * camera.scale(at: pet.spot.distance))
+        let head = pet.place.speech
+        return (head.x, head.y - pet.tall * (holdsPart ? 0.62 : showsCard ? 0.24 : 0) * camera.scale(at: pet.spot.distance))
     }
     /// 头上那张纸插在头后面，下沿被毛挡住，和网页一样；所以画在宠物底下那一层。
     var card: SRPetArtItem? {

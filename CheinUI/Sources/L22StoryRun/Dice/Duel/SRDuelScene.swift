@@ -50,7 +50,7 @@ struct SRDuelScene: Equatable { var camera: DGCamera, light: SRGroundLight }
 
 /// 正在飞的东西。加成、星、光点、那颗平面小骰子、尾巴、尘。
 @MainActor final class SRDuelFlightModel: ObservableObject {
-    struct Pose: Equatable { var x = 0.0, y = 0.0, degrees = 0.0, scale = 1.0, opacity = 1.0, isUsed = false, isLeaping = false }
+    struct Pose: Equatable { var x = 0.0, y = 0.0, degrees = 0.0, scale = 1.0, opacity = 1.0, isUsed = false }
     struct Loose: Identifiable, Equatable { enum Kind { case star, spark }; var id: Int, kind: Kind, x: Double, y: Double, scale: Double, degrees: Double, size: Double }
     struct Trail: Equatable { var x: Double, y: Double, born: Double }
     struct Dust: Equatable { var x: Double, y: Double, unit: Double, born: Double, seed: UInt64, count: Int }
