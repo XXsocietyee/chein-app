@@ -338,6 +338,8 @@ enum L11LiveStageWord {
 struct L11LiveActivityBody: View {
     let activity: L11LiveActivity
     @Environment(\.cheinLang) private var lang
+    /// The meeting-point sheet with the shared map rows (#1030).
+    @State private var showsPlace = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -418,9 +420,15 @@ struct L11LiveActivityBody: View {
                     CheinPaperRow(date, chevron: false, titleWeight: .semibold) { CheinPaperLeadIcon("calendar") }
                 }
                 if let place = activity.place {
-                    CheinPaperRow(place, subtitle: t("集合点", "Meeting point"), chevron: false,
-                                  separator: activity.dateText == nil ? nil : 70, titleWeight: .semibold) {
+                    // ui-3 (#1030): the place opens the meeting-point sheet with the shared map rows.
+                    CheinPaperRow(place, subtitle: t("集合点", "Meeting point"),
+                                  separator: activity.dateText == nil ? nil : 70, titleWeight: .semibold,
+                                  action: { showsPlace = true }) {
                         CheinPaperLeadIcon("mappin")
+                    }
+                    .accessibilityHint(Text(t("打开地图", "Opens maps")))
+                    .cheinSheet(isPresented: $showsPlace, kind: .medium) {
+                        L11LiveAddressSheet(name: place, address: place, onClose: { showsPlace = false })
                     }
                 }
             }

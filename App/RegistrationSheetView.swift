@@ -34,7 +34,6 @@ struct RegistrationSheetView: View {
     /// Design fixtures only (offline bundled MP cover); production never sets it.
     @Environment(\.e1ActivityHeroFixtureCover) private var fixtureCover
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.openURL) private var openURL
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.registrationHidesFixtureNotice) private var hidesFixtureNotice
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -60,6 +59,8 @@ struct RegistrationSheetView: View {
     @State private var showingManageParticipants = false
     @State private var showingPaymentPending = false
     @State private var showingPromoAlert = false
+    /// The venue whose meeting-point sheet is open (shared map rows, #1030).
+    @State private var placeSheet: String?
     @State private var toastMessage: String?
     /// Last `payment-readiness` answer for the selected paid ticket (acceptance R2 F-02).
     @State private var paymentReadiness: RegistrationPaymentReadiness?
@@ -233,6 +234,11 @@ struct RegistrationSheetView: View {
                                                consented: flow.consented))
         // v3 §7 tier 2: layered native sheets (grabber + detents, no close button) for 选择票种 / 选择参与人信息.
         .cheinSheet(isPresented: $showingTicketSheet, kind: .medium) { ticketSheetContent }
+        .cheinSheet(isPresented: Binding(get: { placeSheet != nil }, set: { if !$0 { placeSheet = nil } }), kind: .medium) {
+            if let placeSheet {
+                L11LiveAddressSheet(name: placeSheet, address: placeSheet, onClose: { self.placeSheet = nil })
+            }
+        }
         // Approved `participant-pick` is a pushed page (system back, large title 参与人, + in the bar).
         .navigationDestination(isPresented: $showingParticipantSheet) { participantPickPage }
         .overlay { systemDialogs }
@@ -410,12 +416,12 @@ struct RegistrationSheetView: View {
         let name = summary.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let start = summary.startDate.flatMap { $0.isEmpty ? nil : $0 }
         let dateText = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
-        let mapURL = checkout.venue.flatMap { venueMapURL($0) }
+        let place = checkout.venue.flatMap { CheinMapApp.usable($0) }
         let title = name.isEmpty ? appLocalized("registrationParity.activityNamePending", locale: locale) : name
-        let row = L11LiveEventRow(name: title, line: eventLine(date: dateText, checkout: checkout), action: mapAction(mapURL)) {
+        let row = L11LiveEventRow(name: title, line: eventLine(date: dateText, checkout: checkout), action: placeAction(place)) {
             eventCover(summary: summary, name: name)
         }
-        .accessibilityHint(mapURL == nil ? Text(verbatim: "") : Text(verbatim: appLocalized("registration.sheet.opensInMaps", locale: locale)))
+        .accessibilityHint(place == nil ? Text(verbatim: "") : Text(verbatim: appLocalized("registration.sheet.opensInMaps", locale: locale)))
         return Section {
             // Source: the session's 集合点 shows only when the selected ticket supplies it.
             if checkout.meetingPoint != nil {
@@ -439,9 +445,10 @@ struct RegistrationSheetView: View {
         return [date, place].compactMap { $0 }.joined(separator: " · ")
     }
 
-    private func mapAction(_ url: URL?) -> (() -> Void)? {
-        guard let url else { return nil }
-        return { openURL(url) }
+    /// ui-3 (#1030): the venue opens the meeting-point sheet with the shared map rows; no usable venue, no action.
+    private func placeAction(_ place: String?) -> (() -> Void)? {
+        guard let place else { return nil }
+        return { placeSheet = place }
     }
 
     @ViewBuilder private func eventCover(summary: ActivitySummary, name: String) -> some View {
@@ -471,17 +478,6 @@ struct RegistrationSheetView: View {
             parts.append(desc)
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-    /// Apple Maps link for the venue: the activity's coordinate when valid, else an address search (MP `openAddress`).
-    private func venueMapURL(_ venue: String) -> URL? {
-        let summary = flow.activity.summary
-        var parts = URLComponents(string: "https://maps.apple.com/")
-        if summary.hasValidCoordinates, let lat = summary.latitude, let lng = summary.longitude {
-            parts?.queryItems = [URLQueryItem(name: "ll", value: "\(lat),\(lng)"), URLQueryItem(name: "q", value: venue)]
-        } else {
-            parts?.queryItems = [URLQueryItem(name: "q", value: venue)]
-        }
-        return parts?.url
     }
     private func ticketPriceText(_ price: Decimal?) -> String {
         guard let price, !price.isNaN, price >= .zero else { return appLocalized("registration.sheet.priceTBC", locale: locale) }
