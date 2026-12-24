@@ -915,7 +915,10 @@ final class L19Session: ObservableObject {
             let result: CheinLoad<L19PlayRead> = await data.l19Play(scope: scope)
             guard pageID == "play-session", L19PlayScope.from(params: routeParams) == scope else { return }
             // An older answer never wins over what arrived during the read.
-            guard !livePlayGated, state == "normal", livePlay == shown, data.l19AccountKey == account else { return }
+            guard !livePlayGated, state == "normal", livePlay == shown else { return }
+            // An expired sign-in takes the account key with it: signed-out is said before the keys are compared.
+            guard data.l19SignedIn else { emptyRead(data); return }
+            guard data.l19AccountKey == account else { return }
             switch result {
             case .loading:
                 return

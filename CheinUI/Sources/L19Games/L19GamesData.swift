@@ -236,6 +236,9 @@ public struct L19PlayRead: Sendable, Equatable {
     /// This build holds the reviewed write grant for this play; false shows the stations read-only.
     public let canSubmit: Bool
     public let submission: L19Submission?
+    /// No network: the runtime answered with its last good read (old content). The page says so and, when it is on
+    /// screen, keeps what it shows.
+    public private(set) var showsLastGoodRead = false
     /// The run's dice seed from the server, when the server sends one: online D20 checks roll on it
     /// (`L19StoryRun.online`), so a roll is the same on every device and after a reinstall.
     public let rollSeed: String?
@@ -250,9 +253,6 @@ public struct L19PlayRead: Sendable, Equatable {
     /// ui-1 play-chapter: the run's chapters in server order (open ones with their text, picture and recording; locked
     /// ones with their number and the title only when the server sends it). Empty draws no 章节 and no chapter page.
     public let chapters: [L19PlayChapter]
-    /// No network: the runtime answered with its last good read (old content). The page says so and, when it is on
-    /// screen, keeps what it shows.
-    public private(set) var showsLastGoodRead = false
 
     public init(
         scope: L19PlayScope,

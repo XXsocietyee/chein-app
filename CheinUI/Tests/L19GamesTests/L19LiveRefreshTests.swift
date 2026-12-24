@@ -20,7 +20,8 @@ private final class RefreshFake: L19GamesData {
     init(_ next: CheinLoad<L19PlayRead>) { self.next = next }
 
     var l19SignedIn: Bool { signedIn }
-    var l19AccountKey: String? { account }
+    /// As in the app: signed out, there is no account key.
+    var l19AccountKey: String? { signedIn ? account : nil }
     func l19Play(scope: L19PlayScope) async -> CheinLoad<L19PlayRead> {
         reads += 1
         let pending = during
