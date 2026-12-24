@@ -45,6 +45,17 @@ struct RefreshKeepChoiceTests {
     }
 }
 
+struct RefreshKeepLeadTests {
+    @Test func chosenLeadGoneIsNoticed() {
+        #expect(L09RefreshKeep.leadLeft(chosen: 5303, in: [nil, 5302]) == true)
+    }
+
+    @Test func leadStillThereOrOwnerDefaultIsNot() {
+        #expect(L09RefreshKeep.leadLeft(chosen: 5303, in: [nil, 5303, 5302]) == false)
+        #expect(L09RefreshKeep.leadLeft(chosen: nil, in: [nil]) == false)
+    }
+}
+
 struct RefreshKeepFailureTests {
     @Test func connectionFailureKeepsWhatIsShown() {
         #expect(L09RefreshKeep.keepsPage(L09LoadMessage.offline, shown: true) == true)

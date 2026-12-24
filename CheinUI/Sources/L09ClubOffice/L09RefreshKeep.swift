@@ -27,6 +27,12 @@ enum L09RefreshKeep {
         return 0
     }
 
+    /// 负责人: a chosen member (not the owner default, nil) who is no longer in the list.
+    static func leadLeft(chosen: Int?, in ids: [Int?]) -> Bool {
+        guard let chosen else { return false }
+        return !ids.contains(chosen)
+    }
+
     /// The failures that are the server's answer about this page, not a lost connection.
     static func isRefusal(_ message: String) -> Bool {
         [L09LoadMessage.noPermission, L09LoadMessage.missingParam, L09CheckinMessage.missing].contains(message)

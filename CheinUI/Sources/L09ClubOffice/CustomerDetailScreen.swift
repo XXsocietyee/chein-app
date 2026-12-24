@@ -540,7 +540,8 @@ struct CustomerDetailScreen: View {
     @MainActor private var refreshAction: (@MainActor () async -> Void)? {
         guard isLive else { return nil }
         return {
-            guard mode == "normal" else { return }
+            // `editing` too: a read begun before 标签与备注 opened can set `mode` back to normal under the open form.
+            guard mode == "normal", !editing else { return }
             await loadLive()
         }
     }

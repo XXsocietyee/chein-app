@@ -1525,7 +1525,12 @@ struct EventOpsScreen: View {
     /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
     @MainActor private var refreshAction: (@MainActor () async -> Void)? {
         guard live != nil else { return nil }
-        return { await loadLive() }
+        return {
+            // An open edit or a running write is never re-read by a pull: a new version under typed fields would let
+            // 保存 overwrite another host's change without 内容已更新，请重新确认.
+            guard mode != "editing", !flow.busy, !flow.awaitsCheck else { return }
+            await loadLive()
+        }
     }
 
     @MainActor private func loadLive() async {
@@ -1639,6 +1644,7 @@ struct EventOpsScreen: View {
             in: liveTopics.map { (choice: TopicChoice) -> Int in choice.id },
             untouched: untouched
         ) ?? -1
+        let leadGone: Bool = L09RefreshKeep.leadLeft(chosen: chosenLead, in: liveLeadIDs) && !untouched
         withAnimation(CheinMotion.push) {
             topics = liveTopics
             topicIndex = nextTopic
@@ -1658,6 +1664,10 @@ struct EventOpsScreen: View {
                 editingID = nil
                 mode = next
             }
+        }
+        if leadGone {
+            // The chosen 负责人 left the club's list on a touched form: the owner stands in, and the host is told.
+            office.report(CheinCopy(zh: "原负责人已不在成员名单中，已改为主理人，请确认", en: "The chosen lead is no longer a member. The club host leads now; please check"), .warning)
         }
         if formStart == nil { formStart = formStamp }
         // Back from a session, or read again: an open 日期清单 stays open and is read again.
