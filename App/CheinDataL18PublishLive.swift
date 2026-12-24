@@ -1095,7 +1095,10 @@ enum L18TemplateWire {
         if finish {
             if let section = sections[form.game] {
                 game(form, section: section, into: &d.advanced, lost: lost)
-                d.advanced.setPresentation(form.present == "fullscreen" ? "fullscreen" : "inline")
+                // The form offers 内嵌故事流 (its default) for every game, but most games only play full screen
+                // (`presentationRequiresFullscreen`); the core refuses those inline, so they go as 整屏.
+                let fullscreen = form.present == "fullscreen" || d.advanced.presentationRequiresFullscreen
+                d.advanced.setPresentation(fullscreen ? "fullscreen" : "inline")
                 if form.tries != 0 {
                     if triesSections.contains(section) { d.advanced.set(section, "maxTries", .number(Double(form.tries))) } else { lost("tries") }
                 }

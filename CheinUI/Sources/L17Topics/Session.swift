@@ -70,6 +70,8 @@ enum L17Presented: Identifiable, Equatable {
     case customers
     case broadcast
     case qr
+    /// 主题二维码 of a live theme: its real share link drawn as a QR code.
+    case qrLink(String)
     case receiver
     case preview(String)
     case report
@@ -96,6 +98,7 @@ enum L17Presented: Identifiable, Equatable {
         case .customers: return "customers"
         case .broadcast: return "broadcast"
         case .qr: return "qr"
+        case .qrLink: return "qr-link"
         case .receiver: return "receiver"
         case .preview(let id): return "preview-\(id)"
         case .report: return "report"
@@ -116,12 +119,18 @@ enum L17Presented: Identifiable, Equatable {
     var isFull: Bool {
         switch self {
         // .audit: two or three timeline rows, so it opens at half height and drags to large.
-        case .menu, .share, .qr, .loginHint, .photo, .viewer, .audit:
+        case .menu, .share, .qr, .qrLink, .loginHint, .photo, .viewer, .audit:
             return false
         default:
             return true
         }
     }
+}
+
+/// One notice for the page's haptic trigger: its count and its haptic (nil plays nothing).
+struct L17NoticeBeat: Equatable {
+    let tick: Int
+    let haptic: CheinHaptic?
 }
 
 struct L17Session: Equatable {
@@ -139,6 +148,8 @@ struct L17Session: Equatable {
     var stage = L17StageModel()
     var notice: CheinCopy?
     var noticeTick: Int = 0
+    /// The haptic of the latest notice, played by the page (`L17Host`), which stays when a sheet closes.
+    var noticeHaptic: CheinHaptic?
     var presented: L17Presented?
     var dialog: L17Dialog?
     var menuPick: String?
@@ -166,6 +177,14 @@ struct L17Session: Equatable {
 
     mutating func report(_ copy: CheinCopy) {
         notice = copy
+        noticeHaptic = nil
+        noticeTick += 1
+    }
+
+    /// A notice with its haptic, both from the page: for an answer that arrives as its sheet closes.
+    mutating func report(_ copy: CheinCopy, haptic: CheinHaptic) {
+        notice = copy
+        noticeHaptic = haptic
         noticeTick += 1
     }
 
