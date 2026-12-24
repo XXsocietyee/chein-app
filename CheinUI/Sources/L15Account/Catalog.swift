@@ -19,12 +19,12 @@ public enum L15Account {
         CheinPageSpec(id: "consent-record", title: "同意记录", states: ["normal", "loading", "loading-more", "end", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "legal", title: "用户服务协议", states: ["normal", "deregister", "loading", "error"]),
         CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"]),
-        CheinPageSpec(id: "signed-in-devices", title: "登录的设备", states: ["normal", "loading", "only-this", "error", "signed-out", "rate-limited", "unavailable"]),
-        CheinPageSpec(id: "my-data-copy", title: "我的资料副本", states: ["normal", "ready", "loading", "error", "signed-out", "used-up", "expired", "request-limit", "wechat", "unavailable", "confirm"]),
+        CheinPageSpec(id: "signed-in-devices", title: "登录的设备", states: ["normal", "loading", "only-this", "error", "signed-out", "rate-limited", "mp-partial", "not-found", "unavailable"]),
+        CheinPageSpec(id: "my-data-copy", title: "我的资料副本", states: ["normal", "ready", "loading", "error", "signed-out", "used-up", "expired", "incomplete", "too-large", "download-limit", "request-limit", "wechat", "sms-failed", "lost-answer", "unavailable", "confirm"]),
         // ui-1 st-update D1 (proto member/st-update.js): the 需要更新 cover as a host page. The app shows it from
         // `L15AppUpdateGate`; as a page id it renders only where samples are allowed (CheinHost, previews).
         CheinPageSpec(id: "app-update", title: "需要更新", states: ["normal"]),
-        CheinPageSpec(id: "support-requests", title: "客服记录", states: ["normal", "loading", "empty", "error", "signed-out", "missing", "steps"]),
+        CheinPageSpec(id: "support-requests", title: "客服记录", states: ["normal", "loading", "empty", "error", "signed-out", "off", "missing", "steps"]),
         // proto member/zz-1219c-minor.js + zzzzz-forms-1219g/10-forms.js (f-* form states).
         CheinPageSpec(id: "age-gate", title: "确认年龄", states: ["normal", "adult", "minor", "unknown", "submitting", "error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
         CheinPageSpec(id: "minor-mode", title: "未成年模式", states: ["normal", "minor", "minor-none", "unknown", "loading"]),

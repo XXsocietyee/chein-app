@@ -57,6 +57,7 @@ enum SupportRequestsPhase: Equatable {
         case "empty": self = .empty
         case "error": self = .error
         case "signed-out": self = .signedOut
+        case "off": self = .off
         case "missing": self = .missing
         default: self = .normal
         }
