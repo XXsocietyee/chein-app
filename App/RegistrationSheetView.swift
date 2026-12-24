@@ -59,6 +59,8 @@ struct RegistrationSheetView: View {
     @State private var showingPromoAlert = false
     /// A payment that left the app has no known result yet (pay rows report it); only then 支付结果待确认 shows.
     @State private var paymentUnknown = false
+    /// Last answer of the WeChat hand-off (installed and new enough).
+    @State private var weChatReady = true
     /// The venue whose meeting-point sheet is open (shared map rows, #1030).
     @State private var placeSheet: String?
     @State private var toastMessage: String?
@@ -232,6 +234,8 @@ struct RegistrationSheetView: View {
             }
         }
         .onPreferenceChange(RegistrationPayUnknownKey.self) { paymentUnknown = $0 }
+        .onAppear { readWeChat() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { readWeChat() } }
         .cyHideTabBar()
         .cyToast(verbatimMessage: $toastMessage)
         // Approved `promoRow` alert: field, 使用, 取消. 使用 sends the same quote request as before (`applyPromoCode`).
@@ -739,7 +743,11 @@ struct RegistrationSheetView: View {
         return other
     }
     /// WeChat is installed and new enough (the session's hand-off); fixtures without a hand-off count as open.
-    private var weChatOpens: Bool { appPay.map { $0.isAvailable() } ?? true }
+    /// Read when the page appears and when the app becomes active, never while drawing (ui-3 review 12-24).
+    private var weChatOpens: Bool { weChatReady }
+    private func readWeChat() {
+        weChatReady = appPay.map { $0.isAvailable() } ?? true
+    }
     /// The methods of the Pay with row for this order.
     private var payOptions: [RegistrationPayMethod] {
         RegistrationPayMethod.options(market: payMethodMarket, applePayAvailable: ApplePayStripeAuthorizer.canMakePayments,
@@ -798,7 +806,7 @@ struct RegistrationSheetView: View {
                                      paymentChannels: flow.quoteState.quoteValue?.paymentChannels,
                                      applePayAvailable: ApplePayStripeAuthorizer.canMakePayments,
                                      enabled: flow.canEdit, inCheckoutBar: true,
-                                     weChatOpens: appPay.map { $0.isAvailable() } ?? true,
+                                     weChatOpens: weChatOpens,
                                      alipayOffered: alipayOffered)
     }
     /// Owner 2026-12-01 (v1 without IAP): a priced or unknown-price ticket while payment is closed builds no pay row, consent or submit.

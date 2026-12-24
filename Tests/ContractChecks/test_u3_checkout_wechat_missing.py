@@ -43,7 +43,11 @@ class WeChatMissingTests(unittest.TestCase):
         self.assertIn('copy.t("未安装微信", "WeChat not installed")', section)
         self.assertIn("guard channel == .wechatPay, !weChatOpens else { return base }", section)
         sheet = read("App/RegistrationSheetView.swift")
-        self.assertIn("weChatOpens: appPay.map { $0.isAvailable() } ?? true", sheet)
+        # ui-3 review 12-24: read once on appear and when the app becomes active, not inside the timelines.
+        self.assertIn("weChatReady = appPay.map { $0.isAvailable() } ?? true", sheet)
+        self.assertIn(".onAppear { readWeChat() }", sheet)
+        self.assertIn(".onChange(of: scenePhase) { _, phase in if phase == .active { readWeChat() } }", sheet)
+        self.assertEqual(sheet.count("$0.isAvailable()"), 1)
         self.assertIn("@Environment(\\.registrationAppPay) private var appPay", sheet)
 
     def test_only_wechat_and_missing_turns_the_button_off(self):
