@@ -1,26 +1,45 @@
 import CheinDesign
+import CheinRoute
 import Testing
 @testable import L17Topics
 
-/// 我的项目 / 项目主页 live writes: only the server's "done" reads as success; a refused or lost answer shows the
-/// server's sentence or a plain failure (the page then reads its list again).
+/// 我的项目 / 项目主页 live writes: the message waits for the re-read. A change that arrived says done even when the
+/// answer was lost; the old state says the write failed (the server's sentence for a refusal); a failed re-read says
+/// the result is not confirmed.
 @Suite struct ProjectWriteTests {
     private let done = CheinCopy(zh: "已下架，可随时重新上架", en: "Unlisted; you can relist anytime")
+    private let lost = L17LiveWriteResult.failed(message: "")
 
-    @Test func doneIsTheOnlySuccess() {
-        #expect(L17ProjWrite.message(.done, done: done) == done)
-        #expect(L17ProjWrite.doneCopy("confirm-off-") == done)
+    private func row(_ state: String) -> L17LiveProject {
+        L17LiveProject(id: 301, kind: "topic", title: "老城厢年份线索", state: state, stateText: "", when: "", address: nil,
+                       signups: 0, views: 0, invite: false)
     }
 
-    @Test func aLostAnswerIsNoSuccess() {
-        let lost: CheinCopy = L17ProjWrite.message(.failed(message: ""), done: done)
-        #expect(lost != done)
-        #expect(lost.zh == "操作失败，请重试")
-        #expect(L17ProjWrite.message(.unavailable, done: done) != done)
+    @Test func aLostAnswerWhoseChangeArrivedSaysDone() {
+        let check: L17ProjWrite.Reread = L17ProjWrite.check([row("offline")], prefix: "confirm-off-", laneID: "live-topic-301")
+        #expect(check == .arrived)
+        #expect(L17ProjWrite.verdict(lost, reread: check, done: done) == done)
     }
 
-    @Test func aRefusalShowsTheServerSentence() {
-        let refused: CheinCopy = L17ProjWrite.message(.failed(message: " 状态已变更，请刷新 "), done: done)
+    @Test func aLostAnswerWithTheOldStateSaysFailed() {
+        let check: L17ProjWrite.Reread = L17ProjWrite.check([row("running")], prefix: "confirm-off-", laneID: "live-topic-301")
+        #expect(check == .unchanged)
+        #expect(L17ProjWrite.verdict(lost, reread: check, done: done).zh == "操作失败，请重试")
+        // A refusal keeps the server's own sentence.
+        let refused = L17ProjWrite.verdict(.failed(message: " 状态已变更，请刷新 "), reread: check, done: done)
         #expect(refused.zh == "状态已变更，请刷新")
+    }
+
+    @Test func aFailedRereadSaysNotConfirmed() {
+        let check: L17ProjWrite.Reread = L17ProjWrite.check(nil, prefix: "confirm-off-", laneID: "live-topic-301")
+        #expect(check == .failed)
+        #expect(L17ProjWrite.verdict(lost, reread: check, done: done).zh == "结果待确认")
+        // A server "done" stays done even when the re-read fails.
+        #expect(L17ProjWrite.verdict(.done, reread: .failed, done: done) == done)
+    }
+
+    @Test func aDeletedRowIsGoneFromTheReread() {
+        #expect(L17ProjWrite.check([], prefix: "confirm-delete-", laneID: "live-topic-301") == .arrived)
+        #expect(L17ProjWrite.check([row("running")], prefix: "confirm-delete-", laneID: "live-topic-301") == .unchanged)
     }
 }

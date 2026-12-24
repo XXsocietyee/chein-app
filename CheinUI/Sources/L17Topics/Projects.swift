@@ -56,6 +56,21 @@ struct L17MyProjects: View {
         }
     }
 
+    /// The list read again after a write: the rows, or nil when the read failed (the tab then shows 加载失败 with 重试).
+    private func reread(_ tab: Int) async -> [L17LiveProject]? {
+        guard let provider else { return nil }
+        let kind = Self.kind(tab)
+        let rows: [L17LiveProject]? = L17ProjWrite.reread(await provider.l17MyProjects(kind: kind))
+        if let rows {
+            L17LiveCache.projects[kind] = rows.map { L17Live.project($0) }
+            for row in rows { L17LiveCache.projectRefs["live-\(row.kind)-\(row.id)"] = (row.kind, row.id) }
+            livePhase[tab] = "normal"
+        } else {
+            livePhase[tab] = "error"
+        }
+        return rows
+    }
+
     init(session: Binding<L17Session>) {
         _session = session
         let state = session.wrappedValue.pageState
@@ -385,10 +400,10 @@ struct L17MyProjects: View {
         writing = true
         Task {
             let result: L17LiveWriteResult = await provider.l17ProjectAction(action)
-            // Never a local edit: the list is read again after every answer, and only a server "done" says it worked.
-            // A lost answer reads the list too, so the page shows what the server holds.
-            session.report(L17ProjWrite.message(result, done: L17ProjWrite.doneCopy(prefix)))
-            await load(tab)
+            // Never a local edit: the list is read again after every answer, and the message waits for that read.
+            let rows: [L17LiveProject]? = await reread(tab)
+            let check: L17ProjWrite.Reread = L17ProjWrite.check(rows, prefix: prefix, laneID: projectID)
+            session.report(L17ProjWrite.verdict(result, reread: check, done: L17ProjWrite.doneCopy(prefix)))
             writing = false
         }
         return true
@@ -445,19 +460,72 @@ struct L17MyProjects: View {
 
 // MARK: - live card writes
 
-/// What a page says after a live card write. Success only on the server's "done"; otherwise the server's sentence or
-/// a plain failure (the page re-reads its list either way).
+/// What a page says after a live card write, decided after the list was read again: only a server "done" or a re-read
+/// that shows the change says done; a re-read with the old state says the write failed (with the server's own
+/// sentence when it refused); a re-read that fails too says the result is not confirmed.
 enum L17ProjWrite {
-    static func message(_ result: L17LiveWriteResult, done: CheinCopy) -> CheinCopy {
-        switch result {
-        case .done:
+    /// What the re-read after the write shows.
+    enum Reread: Equatable {
+        /// The row has the wanted state (or is gone after 删除).
+        case arrived
+        /// The row still has the old state.
+        case unchanged
+        /// The re-read failed as well.
+        case failed
+    }
+
+    static func verdict(_ result: L17LiveWriteResult, reread: Reread, done: CheinCopy) -> CheinCopy {
+        if case .done = result { return done }
+        switch reread {
+        case .arrived:
             return done
-        case .failed(let message):
-            let text: String = message.trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? L17Copy("操作失败，请重试", "Couldn't finish. Please try again") : L17Copy(text, text)
-        case .unavailable:
+        case .failed:
+            return L17Copy("结果待确认", "Result not confirmed")
+        case .unchanged:
+            if case .failed(let message) = result {
+                let text: String = message.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { return L17Copy(text, text) }
+            }
             return L17Copy("操作失败，请重试", "Couldn't finish. Please try again")
         }
+    }
+
+    /// Whether `row` (nil: no longer in the list) shows what the dialog `prefix` asked for.
+    static func arrived(_ prefix: String, row: L17LiveProject?) -> Bool {
+        switch prefix {
+        case "confirm-delete-", "confirm-delete-template-":
+            return row == nil
+        case "live-on-":
+            guard let row else { return false }
+            return row.state != "offline"
+        case "confirm-off-":
+            return row?.state == "offline"
+        case "live-market-on-":
+            return row?.state == "running"
+        case "market-off-":
+            guard let row else { return false }
+            return row.state != "running"
+        case "confirm-cancel-":
+            guard let row else { return true }
+            return row.state == "cancelled" || row.stateText.contains("取消")
+        default:
+            return false
+        }
+    }
+
+    /// The re-read of a load: the rows, or nil when it failed.
+    static func reread(_ load: CheinLoad<[L17LiveProject]>) -> [L17LiveProject]? {
+        switch load {
+        case .loaded(let rows): return rows
+        case .empty: return []
+        case .failed, .loading: return nil
+        }
+    }
+
+    static func check(_ rows: [L17LiveProject]?, prefix: String, laneID: String) -> Reread {
+        guard let rows else { return .failed }
+        let row: L17LiveProject? = rows.first { "live-\($0.kind)-\($0.id)" == laneID }
+        return arrived(prefix, row: row) ? .arrived : .unchanged
     }
 
     /// The confirmed outcome of a dialog id prefix.
@@ -1695,9 +1763,18 @@ struct L17ProjectDetail: View {
         writing = true
         Task {
             let result: L17LiveWriteResult = await provider.l17ProjectAction(.setOnline(kind: ref.kind, id: ref.id, online: online))
-            session.report(L17ProjWrite.message(result, done: L17ProjWrite.doneCopy(online ? "live-on-" : "confirm-off-")))
-            L17LiveCache.projects[ref.kind] = nil
-            await load()
+            let prefix: String = online ? "live-on-" : "confirm-off-"
+            // The project is read again before anything is said; a failed re-read shows 加载失败 with 重试.
+            let rows: [L17LiveProject]? = L17ProjWrite.reread(await provider.l17MyProjects(kind: ref.kind))
+            if let rows {
+                L17LiveCache.projects[ref.kind] = rows.map { L17Live.project($0) }
+                await load()
+            } else {
+                L17LiveCache.projects[ref.kind] = nil
+                livePhase = "error"
+            }
+            let check: L17ProjWrite.Reread = L17ProjWrite.check(rows, prefix: prefix, laneID: projectID)
+            session.report(L17ProjWrite.verdict(result, reread: check, done: L17ProjWrite.doneCopy(prefix)))
             writing = false
         }
     }
