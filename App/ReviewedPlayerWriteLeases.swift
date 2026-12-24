@@ -145,8 +145,10 @@ extension ReviewedProductionFormMutationRoute {
         if let creator = creatorEditorDecision(request, relative: relative, method: method, grant: grant) { return creator }
         if ReviewedProductionGateLeases.playRuntimeReadPaths.contains(relative) {
             // G1 play runtime reads: GET with a query and no body. A POST to a read path is not this grant.
-            // The game session view is the player's own projection only; CLUB / MERCHANT perspectives are not this grant.
-            if relative == "api/game/session/view", playerPerspective(url) == false { return false }
+            // The game session view: the player's own projection, or the club director console's CLUB read exactly as
+            // `PlayExperienceService.directorProjection` sends it (only while `PlayDirectorGate.admitsClubView`). The server
+            // decides who leads the event. MERCHANT and any other perspective are not this grant.
+            if relative == "api/game/session/view", playerPerspective(url) == false, clubDirectorView(request, url: url) == false { return false }
             return method == "GET" && (request.httpBody == nil || request.httpBody?.isEmpty == true) && covers(relative, grant.play)
         }
         if ReviewedProductionGateLeases.creatorStudioPaths.contains(String(ChinaReviewedRouteCapability.normalized("/" + relative).dropFirst())) {
@@ -194,7 +196,8 @@ extension ReviewedProductionFormMutationRoute {
             return covers(relative, grant.team) && teamCreateBody(request)
         }
         if relative == "api/game/session/command" {
-            return covers(relative, grant.play) && teamItemCommandBody(request)
+            // TEAM item commands, or a director command in `PlayDirectorGate.admittedActions` with its exact body.
+            return covers(relative, grant.play) && (teamItemCommandBody(request) || directorCommandBody(request))
         }
         if relative == "api/game/session/view" || relative == "api/game/session/receipt" {
             return false
@@ -323,6 +326,19 @@ extension ReviewedProductionFormMutationRoute {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let values = items.filter { $0.name == "perspective" }.map(\.value)
         return values == ["PLAYER"]
+    }
+
+    /// `PlayDirectorRuntime.directorProjection`: exactly `activityId` (one positive decimal) and `perspective=CLUB`, each once,
+    /// nothing percent-encoded, no body. Closed when `PlayDirectorGate.admitsClubView` is false.
+    static func clubDirectorView(_ request: URLRequest, url: URL) -> Bool {
+        guard PlayDirectorGate.admitsClubView, request.httpMethod == "GET", request.httpBodyStream == nil,
+              request.httpBody == nil || request.httpBody?.isEmpty == true,
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQueryItems, items.count == 2,
+              Set(items.map(\.name)) == ["activityId", "perspective"],
+              items.first(where: { $0.name == "perspective" })?.value == "CLUB",
+              let raw = items.first(where: { $0.name == "activityId" })?.value,
+              let id = Int(raw), id > 0, String(id) == raw else { return false }
+        return true
     }
 
     /// Turning off nearby presence sharing never carries consentVersion or visible=true.
@@ -550,6 +566,14 @@ extension ReviewedProductionFormMutationRoute {
         guard request.value(forHTTPHeaderField: "Content-Type") == "application/json",
               let body = request.httpBody else { return false }
         return PlayTeamItemCommandBody.accepts(body)
+    }
+
+    /// Live club director console commands (`PlayDirectorCommandBody`, the actions in `PlayDirectorGate.admittedActions` only).
+    /// The server decides whether the signed-in person leads the event; this build claims no leadership.
+    static func directorCommandBody(_ request: URLRequest) -> Bool {
+        guard request.value(forHTTPHeaderField: "Content-Type") == "application/json", request.httpBodyStream == nil,
+              let body = request.httpBody else { return false }
+        return PlayDirectorCommandBody.accepts(body)
     }
 
     static func simpleClubMembership(_ request: URLRequest, baseURL: URL) -> Bool {
@@ -933,9 +957,11 @@ enum ReviewedPlayerReadRoute {
     ]
     /// fix-1128b: `.mediaUpload` (#5, play photo upload), `.preference` and `.tags` (#19, preference groups and tag
     /// confirm/correct/revoke) join the release play grant. mp-club r3 J-18: `.leader` joins for the club-lead tools; `.circle` stays with its lane.
+    /// build-1224: `.clubDirectorConsole` sends only `PlayDirectorGate.admittedActions`. `.directorCommands` stays out: it would
+    /// also open `submitSharedRunAction` and `submitPlanFallback` on this service.
     static let playCapabilities: Set<PlayExperienceCapability> = [
         .reads, .classicCompletion, .hints, .advanced, .playerCommands, .runPersistence, .journeyOpening, .actionContextBinding,
-        .mediaUpload, .preference, .tags, .leader
+        .mediaUpload, .preference, .tags, .leader, .clubDirectorConsole
     ]
     /// fix-1128b #19: `api/play/tag/{id}/confirm` and `/revoke`, the two bodiless tag writes.
     static func isBodilessPlayTagWrite(_ relative: String) -> Bool {
