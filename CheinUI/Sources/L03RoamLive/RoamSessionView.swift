@@ -589,8 +589,7 @@ struct RoamSessionPage: View {
             HStack(alignment: .center, spacing: CheinRadius.s) {
                 // `.§arr .ic`: a 40 pt icon tile with the pin, in the kit's tile grey (pictures 27: the glyph stood bare,
                 // the dark seal fill did not show on the card).
-                Image(systemName: "mappin")
-                    .font(.chein(.body, weight: .semibold))
+                CheinPin(style: .body)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: 40, height: 40)
                     .background(CheinPaper.leadWell, in: CheinRadius.continuous(CheinRadius.s))
@@ -1501,8 +1500,7 @@ struct RoamSessionPage: View {
 
     private func seeRow(_ title: String, symbol: String, sub: String, locked: Bool, on: Binding<Bool>) -> some View {
         HStack(spacing: CheinSpace.cardGap) {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            L03Glyph(symbol, .body, weight: .semibold)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.side * 2 + CheinRadius.xs, height: CheinSpace.side * 2 + CheinRadius.xs)
                 .background(CheinColor.secondaryFill, in: Circle())

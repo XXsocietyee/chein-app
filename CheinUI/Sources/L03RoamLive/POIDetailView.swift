@@ -304,8 +304,7 @@ struct POIDetailPage: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 // `.r4-act i`: a 14 pt filled accent glyph.
-                Image(systemName: symbol)
-                    .font(.chein(.subhead, weight: .semibold))
+                L03Glyph(symbol, .subhead, weight: .semibold)
                     .foregroundStyle(CheinColor.accent)
                 Text(title)
                     .font(.chein(.footnote, weight: .medium))

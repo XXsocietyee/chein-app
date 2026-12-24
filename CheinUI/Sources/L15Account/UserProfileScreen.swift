@@ -303,7 +303,8 @@ struct UserProfileScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let city = cityCopy {
-                    Label(hub.text(city), systemImage: "mappin")
+                    // The HTML's drop pin (`ic('pin')`), not SF `mappin`.
+                    Label { Text(hub.text(city)) } icon: { CheinPin(style: .caption) }
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
                 }

@@ -381,8 +381,7 @@ struct POIDetailLivePage: View {
     private func tile(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.chein(.subhead, weight: .semibold))
+                L03Glyph(symbol, .subhead, weight: .semibold)
                     .foregroundStyle(CheinColor.accent)
                     .accessibilityHidden(true)
                 Text(title)

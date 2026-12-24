@@ -311,8 +311,7 @@ struct RoamMapPage: View {
     private func pill(_ title: String, symbol: String? = nil, trailing: String? = nil, dark: Bool = false) -> some View {
         HStack(spacing: dark ? 6 : 3) {
             if let symbol {
-                Image(systemName: symbol)
-                    .font(.chein(.caption, weight: .semibold))
+                L03Glyph(symbol, .caption, weight: .semibold)
             }
             Text(title)
                 .font(.chein(.footnote, weight: .semibold))

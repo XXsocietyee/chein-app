@@ -650,8 +650,7 @@ struct L03GlassButton: View {
             taps += 1
             action()
         }         label: {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            L03Glyph(symbol, .body, weight: .semibold)
                 .foregroundStyle(lit ? CheinColor.success : CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background {
@@ -688,8 +687,7 @@ struct L03RoundButton: View {
             taps += 1
             action()
         } label: {
-            Image(systemName: symbol)
-                .font(.chein(.title3, weight: .bold))
+            L03Glyph(symbol, .title3, weight: .bold)
                 .foregroundStyle(icon)
                 .frame(width: side, height: side)
                 .background(fill, in: Circle())
@@ -729,8 +727,7 @@ struct L03Banner: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            L03Glyph(symbol, .body, weight: .semibold)
                 .foregroundStyle(ink)
             Text(text)
                 .font(.chein(.footnote))
@@ -779,8 +776,7 @@ struct L03StateBox: View {
     var body: some View {
         VStack(spacing: CheinSpace.cardGap) {
             if icon {
-                Image(systemName: symbol)
-                    .font(.chein(.title2, weight: .semibold))
+                L03Glyph(symbol, .title2, weight: .semibold)
                     .foregroundStyle(CheinColor.textSecondary)
                     .frame(width: CheinSpace.rowHeight, height: CheinSpace.rowHeight)
                     .background(CheinColor.surface, in: Circle())
@@ -913,8 +909,7 @@ struct L03CellIcon: View {
     let symbol: String
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.chein(.title3))
+        L03Glyph(symbol, .title3)
             .foregroundStyle(CheinColor.textPrimary)
             .frame(width: 40, height: 40)
             .background(CheinColor.primaryFill.opacity(0.08), in: Circle())
@@ -1095,8 +1090,7 @@ struct L03IconButton: View {
                 action()
             } label: {
                 HStack(spacing: L03Measure.tight) {
-                    Image(systemName: symbol)
-                        .font(.chein(.body, weight: .semibold))
+                    L03Glyph(symbol, .body, weight: .semibold)
                     Text(title)
                         .font(.chein(.body, weight: .semibold))
                         .multilineTextAlignment(.center)
@@ -1303,4 +1297,27 @@ struct L03HaloTile: View {
 private var l03ConfirmInk: Color {
     if #available(iOS 26.0, macOS 26.0, *) { return CheinColor.primaryText }
     return CheinColor.textPrimary
+}
+
+/// A lane symbol by its SF name, at a text style. `mappin` is the HTML's drop pin (`ic('pin')`), drawn by the kit's
+/// `CheinPin`: the prototype has no needle pin. Takes the foreground style like the symbol it stands for.
+struct L03Glyph: View {
+    let symbol: String
+    let style: CheinTextStyle
+    var weight: Font.Weight? = nil
+
+    init(_ symbol: String, _ style: CheinTextStyle, weight: Font.Weight? = nil) {
+        self.symbol = symbol
+        self.style = style
+        self.weight = weight
+    }
+
+    var body: some View {
+        if symbol == "mappin" {
+            CheinPin(style: style)
+        } else {
+            Image(systemName: symbol)
+                .font(.chein(style, weight: weight))
+        }
+    }
 }

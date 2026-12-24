@@ -828,7 +828,7 @@ struct FEHero: View {
                 ))
             }, haptic: .light) {
                 HStack(spacing: CheinSpace.cardGap) {
-                    Image(systemName: "mappin").foregroundStyle(CheinColor.textSecondary)
+                    CheinPin(style: .footnote).foregroundStyle(CheinColor.textSecondary)
                     Txt("\(node.distance) · 步行可达", en: "\(node.distance) · walkable", style: .footnote, role: .secondary)
                     Spacer(minLength: CheinSpace.side)
                     Txt("导航去这里", en: "Directions to here", weight: .semibold)

@@ -461,8 +461,7 @@ struct RoamNearbyPage: View {
 
     private func modeButton(symbol: String, label: CheinCopy, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.chein(.subhead, weight: .semibold))
+            L03Glyph(symbol, .subhead, weight: .semibold)
                 .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary.opacity(0.6))
                 .frame(width: 34, height: 31)
                 .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
@@ -516,8 +515,7 @@ struct RoamNearbyPage: View {
 
     private func corner(symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            L03Glyph(symbol, .body, weight: .semibold)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .background(CheinColor.ground, in: Circle())
