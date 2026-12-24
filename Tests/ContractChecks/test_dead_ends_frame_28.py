@@ -36,6 +36,10 @@ class DeadEndsFrame28(unittest.TestCase):
         self.assertIn('if let cover { base = cover }', bindings)
         self.assertIn('cover.present(controller, animated: true)', bindings)
         self.assertIn('pending && !presented && !overCover && entryHost == nil', bindings)
+        # The cover state is asked of UIKit (weak controller), never a flag that can stay set.
+        self.assertIn('@ObservationIgnored weak var coverSignIn: UIViewController?', bindings)
+        self.assertIn('var overCover: Bool { coverSignIn?.presentingViewController != nil }', bindings)
+        self.assertNotIn('bridge.overCover = ', bindings)
         # A link entry sheet above the shell takes the request while it is up, with the player sign-in.
         entry = read('App/NativeEntryLandingView.swift')
         self.assertIn('PlayerJourneySignInBridge.shared.entryHost = entry.id', entry)
