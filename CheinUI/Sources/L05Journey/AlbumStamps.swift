@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 // p3-stamp-album (collage, fly-to-veil zoom, FAB) and p3-stamp-camera. Prototype: proto/pages/roam-journey/p3.js.
 
@@ -39,7 +40,7 @@ struct StampAlbumPage: View {
                 .animation(reduce ? nil : CheinMotion.glass, value: state)
             }
             .overlay(alignment: .bottomTrailing) {
-                if showsCollage { fab }
+                if showsCollage && CheinCityStampGate.isOpen { fab }
             }
             .ignoresSafeArea(.container, edges: showsCollage ? .bottom : [])
         }
@@ -171,9 +172,11 @@ struct StampAlbumPage: View {
                 .padding(.top, CheinSpace.titleToContent - (CheinSpace.hit - CheinSpace.side) / 2)
             }
         default:
-            // `empty`, and `normal` with no stamps: plainFill('还没有邮票', '打开集邮相机').
+            // `empty`, and `normal` with no stamps: plainFill('还没有邮票', '打开集邮相机'). The camera entry follows
+            // `CheinCityStampGate.isOpen`: where stamps cannot be written there is no 打开集邮相机.
             ScrollView {
-                L05AlbFill(title: CheinCopy(zh: "还没有邮票", en: "No stamps yet"), actionTitle: CheinCopy(zh: "打开集邮相机", en: "Open stamp camera")) {
+                L05AlbFill(title: CheinCopy(zh: "还没有邮票", en: "No stamps yet"),
+                           actionTitle: CheinCityStampGate.isOpen ? CheinCopy(zh: "打开集邮相机", en: "Open stamp camera") : nil) {
                     l05.open(CheinLink.to("p3-stamp-camera"))
                 }
             }

@@ -1182,11 +1182,14 @@ struct AnniversaryPage: View {
                             rise: index
                         )
                     }
-                    L04Hit(haptic: .selection) { if let data = liveData { loadMoreLive(data) } } label: {
-                        Text((liveReadingMore ? L04Copy.loading : L04Copy.loadMore).text(lang))
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    // 读取更多 only while the server gave a next page, as on the goals page.
+                    if liveCursor != nil {
+                        L04Hit(haptic: .selection) { if let data = liveData { loadMoreLive(data) } } label: {
+                            Text((liveReadingMore ? L04Copy.loading : L04Copy.loadMore).text(lang))
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinColor.textTertiary)
+                                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        }
                     }
                 } else if mode == "normal" {
                     memory(1, L04Copy.bundNight, "14:00", "fe-night.jpg")

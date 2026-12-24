@@ -23,6 +23,12 @@ struct TemplateRoot: View {
     @State private var live: CheinLoad<L01LiveTemplates>? = nil
     @State private var reloads = 0
 
+    init(state: String) {
+        self.state = state
+        // Live: the first frame is the loading state, never the sample.
+        _live = State(initialValue: L01Live.firstFrame(state))
+    }
+
     private var loaded: L01LiveTemplates? {
         if case .loaded(let value)? = live { return value }
         return nil

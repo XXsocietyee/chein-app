@@ -89,12 +89,15 @@ public struct L05JourneyPromoLink: Sendable, Identifiable {
     public var active: Bool
     /// Beijing day (`2026.12.20`).
     public var expires: String?
+    /// The invitation's own link (landing with its token). Nil: the row shows its state only. Never logged.
+    public var shareLink: String?
 
-    public init(id: String, title: String?, active: Bool, expires: String?) {
+    public init(id: String, title: String?, active: Bool, expires: String?, shareLink: String? = nil) {
         self.id = id
         self.title = title
         self.active = active
         self.expires = expires
+        self.shareLink = shareLink
     }
 }
 
