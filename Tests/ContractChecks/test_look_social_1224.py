@@ -195,5 +195,29 @@ class ChannelStateRoom(unittest.TestCase):
         self.assertEqual(text.count(".padding(.top, Self.stateClearance)"), 3)
 
 
+class ReviewCopy(unittest.TestCase):
+    """Review 12-24 #6: the channel's signed-out line is not 登录后查看 twice; 编辑帖文 has no 只能修改正文 note."""
+
+    def test_channel_signed_out_line(self):
+        text = read("L01Frame/U3ChannelLivePage.swift")
+        self.assertIn('detail: CheinCopy(zh: "俱乐部、频道和消息", en: "Clubs, channels and messages"),', text)
+        self.assertNotIn("登录后查看俱乐部服务器", text)
+
+    def test_channel_error_names_what_failed(self):
+        part = body(read("L01Frame/U3ChannelLivePage.swift"), "private func unread(_ trouble: U3ChannelLiveStore.Trouble) -> some View", 700)
+        self.assertIn('CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages")', part)
+        self.assertIn(StatesOneLook.CHECK, part)
+
+    def test_no_edit_note(self):
+        self.assertNotIn("只能修改正文", read("L06Messages/PostComposeSheet.swift"))
+        self.assertNotIn("editNote", read("L06Messages/U3PostEditor.swift"))
+
+    def test_post_detail_keeps_its_own_titles(self):
+        # ui-3 correction 12-24 10:42: 动态加载失败 and 回复没能加载 are the approved page's own words.
+        text = read("L06Messages/PostViews.swift")
+        self.assertIn('title: CheinCopy(zh: "动态加载失败", en: "Couldn\'t load updates"), detail: ' + StatesOneLook.CHECK, text)
+        self.assertIn('title: CheinCopy(zh: "回复没能加载", en: "Couldn\'t load replies"), detail: ' + StatesOneLook.CHECK, text)
+
+
 if __name__ == "__main__":
     unittest.main()

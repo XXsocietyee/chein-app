@@ -60,7 +60,6 @@ struct U3PostEditorLayout: Equatable, Sendable {
     var pictures: Bool
     var icons: Bool
     var moreIcon: Bool
-    var editNote: Bool
     var options: Bool
     var audience: Bool
     var failed: Bool
@@ -74,7 +73,6 @@ struct U3PostEditorLayout: Equatable, Sendable {
             pictures: !editing,
             icons: !editing,
             moreIcon: !editing && extras,
-            editNote: editing,
             // An edit sends the text only, so who can see it is not offered there.
             options: !editing,
             audience: !editing,

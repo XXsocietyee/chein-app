@@ -60,7 +60,7 @@ struct U3ChannelLivePage: View {
                     L01ChanStateBox(
                         symbol: "person.fill",
                         title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                        detail: CheinCopy(zh: "登录后查看俱乐部服务器、频道和消息", en: "Sign in to see your club servers, channels and messages"),
+                        detail: CheinCopy(zh: "俱乐部、频道和消息", en: "Clubs, channels and messages"),
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                         action: place.signIn
                     )
@@ -450,7 +450,8 @@ struct U3ChannelLivePage: View {
     private func unread(_ trouble: U3ChannelLiveStore.Trouble) -> some View {
         L01ChanStateBox(
             symbol: trouble == .offline ? "wifi.slash" : "exclamationmark.triangle",
-            title: trouble == .offline ? CheinCopy(zh: "网络未连接", en: "No connection") : CheinCopy(zh: "加载失败", en: "Couldn’t load"),
+            title: trouble == .offline ? CheinCopy(zh: "网络未连接", en: "No connection") : CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
+            detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
             actionTitle: CheinCopy(zh: "重试", en: "Retry")
         ) { read(force: true) }
         .padding(.top, Self.stateClearance)
