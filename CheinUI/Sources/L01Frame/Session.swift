@@ -396,9 +396,8 @@ final class L01Session: ObservableObject {
         }
         cardOrigin = fromCard
         self.params[dest] = params
-        // The collapsed dock is a root-page scroll state; a pushed page that shows the bar shows it in full.
+        // The folded bar is the tab page's scroll state; it stays with that page under the push (root layer).
         stack.append(dest)
-        if !hidesDock { dockCollapsed = false }
         if states[dest] == nil { states[dest] = "normal" }
         applyPageState(dest, state(for: dest))
     }
