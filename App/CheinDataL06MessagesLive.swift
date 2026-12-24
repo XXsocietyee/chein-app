@@ -359,6 +359,10 @@ final class U3ChatLiveAdapter: U3ChatLiveData {
     var sessionKey: String { session?.messagingViewIdentity ?? "" }
     /// Only the account: the read approval inside `messagingViewIdentity` is reissued every hour for the same person.
     var accountKey: String { session?.account.map { String($0.id) } ?? "" }
+    var viewerName: String? {
+        guard let name = session?.account?.nickname.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        return name
+    }
 
     /// Another account (or none) drops everything held for the old one. A renewed read approval for the same account
     /// keeps the histories and, above all, the send ledger, so a not confirmed message can still be checked.

@@ -63,8 +63,15 @@ extension L06ChatView {
         return member
     }
 
+    /// The server marks no mentions: a message mentions me when its text holds @ and my name (from the account, or
+    /// from my own messages here), or @所有人.
     var liveMentionMarks: [String] {
-        ["@所有人", "@Everyone"] + (U3ChatLiveNames.name("me").map { ["@" + $0] } ?? [])
+        Self.mentionMarks(name: live.data?.viewerName ?? U3ChatLiveNames.name("me"))
+    }
+
+    static func mentionMarks(name: String?) -> [String] {
+        let mine = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return ["@所有人", "@Everyone"] + (mine.isEmpty ? [] : ["@" + mine])
     }
 
     // MARK: - Channel header

@@ -41,6 +41,7 @@ final class U3ChatLiveSample: U3ChatLiveData {
     let isSignedIn = true
     let sessionKey = "sample"
     let accountKey = "sample"
+    let viewerName: String? = "探索者"
 
     private static let me = U3ChatLiveSender(id: 1, name: "探索者", isMe: true)
     private static let host = U3ChatLiveSender(id: 11, name: "老陈", isMe: false)

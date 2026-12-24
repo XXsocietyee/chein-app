@@ -1282,3 +1282,11 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     #expect(!L06ChatView.offersReportPeer(allowed: true, messages: [mine, unsent]))
     #expect(!L06ChatView.offersReportPeer(allowed: false, messages: [mine, theirs]))
 }
+
+/// A live channel marks a message that mentions the signed-in person (bar and tinted row), as the sample page does.
+@MainActor
+@Test func aLiveMentionKnowsMyNameFromTheAccount() {
+    #expect(L06ChatView.mentionMarks(name: "探索者") == ["@所有人", "@Everyone", "@探索者"])
+    #expect(L06ChatView.mentionMarks(name: "  ") == ["@所有人", "@Everyone"])
+    #expect(L06ChatView.mentionMarks(name: nil) == ["@所有人", "@Everyone"])
+}

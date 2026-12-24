@@ -408,6 +408,8 @@ public protocol U3ChatLiveData: AnyObject {
     var sessionKey: String { get }
     /// Who is signed in; empty when nobody is. Only a change of this ends the page (signed out or another account).
     var accountKey: String { get }
+    /// The signed-in person's name, so a message that @-mentions them is marked; nil when unknown.
+    var viewerName: String? { get }
 
     /// The conversation row, or nil when the list does not have it (the chat still opens as one to one).
     func conversation(id: Int) async -> U3ChatLiveConversation?
@@ -466,6 +468,7 @@ public protocol U3ChatLiveData: AnyObject {
 }
 
 public extension U3ChatLiveData {
+    var viewerName: String? { nil }
     func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { nil }
     func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
     func pollRefusal(conversationID: Int) -> String? { nil }
