@@ -90,6 +90,23 @@ struct L16BadgeDetail: View {
     }
 }
 
+/// The 收集册 tabs. 邮票 only while the city stamp may be written (`CheinCityStampGate.isOpen`).
+enum L16BadgeWallTab: Equatable {
+    case medals, stamps, collection
+
+    var title: CheinCopy {
+        switch self {
+        case .medals: return CheinCopy(zh: "勋章", en: "Badges")
+        case .stamps: return CheinCopy(zh: "邮票", en: "Stamps")
+        case .collection: return CheinCopy(zh: "藏品", en: "Collection")
+        }
+    }
+
+    static func tabs(stampsOpen: Bool) -> [L16BadgeWallTab] {
+        stampsOpen ? [.medals, .stamps, .collection] : [.medals, .collection]
+    }
+}
+
 /// badges · /subpackageP3/pages/badge-wall/index/index — 收集册 with 勋章 / 邮票 / 藏品 tabs.
 struct BadgesPage: View {
     @Environment(\.cheinLang) private var lang
@@ -139,26 +156,27 @@ struct BadgesPage: View {
     }
     private var lit: Int { all.filter { !$0.locked }.count }
 
+    /// 勋章 · 邮票 · 藏品, without 邮票 while the stamp write is closed (a tab without content is a dead end).
+    private var tabs: [L16BadgeWallTab] { L16BadgeWallTab.tabs(stampsOpen: CheinCityStampGate.isOpen) }
+    /// The pane follows the tab's meaning, not its position.
+    private var currentTab: L16BadgeWallTab { tabs.indices.contains(tab) ? tabs[tab] : .medals }
+
     var body: some View {
         L16Page(title: title, trail: {
             L16IconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share")) {
                 bus.share()
             }
         }) {
-            L16BadgeWallTabs(titles: [
-                CheinCopy(zh: "勋章", en: "Badges"),
-                CheinCopy(zh: "邮票", en: "Stamps"),
-                CheinCopy(zh: "藏品", en: "Collection"),
-            ], index: $tab)
+            L16BadgeWallTabs(titles: tabs.map(\.title), index: $tab)
             if phase == "signed-out" {
                 L16BadgeWallStateBox(
                     symbol: "person",
                     title: CheinCopy(zh: "登录后查看勋章", en: "Sign in to see your badges"),
                     actionTitle: CheinCopy(zh: "登录", en: "Sign in")
                 ) { bus.push(CheinLink.to("login"), lang: lang) }
-            } else if tab == 0 {
+            } else if currentTab == .medals {
                 medals
-            } else if tab == 1, CheinCityStampGate.isOpen {
+            } else if currentTab == .stamps {
                 // Live mode has no stamp count read here: the sample counts stay out, the album page shows the real ones.
                 paneCard(
                     L16Live.data != nil ? CheinCopy(zh: "城市邮票", en: "City stamps") : CheinCopy(zh: "城市邮票 · 6 枚", en: "City stamps · 6"),
