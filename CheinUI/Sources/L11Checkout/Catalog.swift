@@ -108,7 +108,10 @@ public struct L11CheckoutRoot: View {
 
     @ViewBuilder private var preview: some View {
         #if DEBUG
-        if L11ShareSample.states.contains(state) {
+        if L11LiveCheckoutSample.states.contains(state), ["checkout", "participant-pick", "checkout-success"].contains(pageID) {
+            // ui-3 pictures of the live sign-up (host-states.txt): the app's live parts with scripted data.
+            L11LiveCheckoutSample(pageID: pageID, state: state)
+        } else if L11ShareSample.states.contains(state) {
             L11CheckoutPreview(pageID: pageID, state: "normal", params: params)
                 .modifier(L11ShareSample(official: pageID == "official-detail", state: state))
         } else {
