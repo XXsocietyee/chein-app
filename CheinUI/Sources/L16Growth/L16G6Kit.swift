@@ -39,15 +39,7 @@ enum L16Ink {
     /// (`L06Lists.groupColors`), like the other letter circles. The letter picks the colour, so a person has the same
     /// circle on the podium and in the list; 「我」 takes the colour messages give "you".
     static let avatarInk = CheinColor.textPrimary
-    static let letters: [Color] = [
-        CheinLetterColor.green,
-        CheinLetterColor.blue,
-        CheinLetterColor.wine,
-        CheinLetterColor.brown,
-        CheinLetterColor.violet,
-        CheinLetterColor.pink,
-        CheinLetterColor.grey
-    ]
+    static let letters: [Color] = CheinLetterColor.all
 
     static func avatar(_ mark: String, mine: Bool = false) -> Color {
         mine ? letters[5] : letters[mark.unicodeScalars.reduce(0) { $0 + Int($1.value) } % letters.count]

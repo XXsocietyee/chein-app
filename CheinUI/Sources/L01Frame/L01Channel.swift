@@ -947,18 +947,10 @@ struct L01ChanItem: Identifiable {
 
 /// Server and person looks. The prototype uses photos and hex tints; here every tint is a CheinColor token.
 enum L01ChanLook {
-    /// Fixed letter-circle fills, the same values as `L06Lists.groupColors` (L01Frame cannot import L06Messages).
+    /// Fixed letter-circle fills: the kit's one list (`CheinLetterColor.all`), the same as `L06Lists.groupColors`.
     /// A white letter reads on each at 3:1 or more (`test_letter_circle_contrast.py`). Owner 12-22: the interface is
     /// black, white and grey, but the letter circles of people and clubs keep their own colours, like icons.
-    static let letters: [Color] = [
-        Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
-        Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
-        Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
-        Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
-        Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255),
-        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
-        Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
-    ]
+    static let letters: [Color] = CheinLetterColor.all
 
     /// One person, one colour: a member's letter circle by the member id, the rule and palette of
     /// `L06Lists.personColor` (test_person_letter_colours.py keeps the two equal).

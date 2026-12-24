@@ -15,22 +15,15 @@ CHANNEL = SOURCES / "L01Frame/L01Channel.swift"
 CHAT_PARTS = SOURCES / "L06Messages/ChatParts.swift"
 IMLIST = SOURCES / "L06Messages/IMListView.swift"
 LIVE_PAGE = SOURCES / "L01Frame/U3ChannelLivePage.swift"
-COLOR = re.compile(r"Color\(red: (\d+) / 255, green: (\d+) / 255, blue: (\d+) / 255\)")
-
-
-def palette(path, start):
-    source = path.read_text(encoding="utf-8")
-    body = source[source.index(start):]
-    body = body[body.index("= [") + 3:]
-    return COLOR.findall(body[:body.index("]")])
 
 
 class PersonLetterColourTests(unittest.TestCase):
     def test_the_two_palettes_are_equal(self):
-        people = palette(PEOPLE, "static let groupColors")
-        channel = palette(CHANNEL, "static let letters")
-        self.assertEqual(len(people), 7)
-        self.assertEqual(people, channel)
+        # Batch 29: both take the kit's one list, so they cannot drift apart.
+        self.assertIn("static let groupColors: [Color] = CheinLetterColor.all\n", PEOPLE.read_text(encoding="utf-8"))
+        self.assertIn("static let letters: [Color] = CheinLetterColor.all\n", CHANNEL.read_text(encoding="utf-8"))
+        kit = (SOURCES / "CheinDesign/CheinTokens.swift").read_text(encoding="utf-8")
+        self.assertIn("public static let all: [Color] = [green, blue, wine, brown, violet, pink, grey]", kit)
 
     def test_the_rule_is_the_member_id_modulo_the_palette(self):
         self.assertIn("Int(memberID.magnitude % UInt(groupColors.count))", PEOPLE.read_text(encoding="utf-8"))
