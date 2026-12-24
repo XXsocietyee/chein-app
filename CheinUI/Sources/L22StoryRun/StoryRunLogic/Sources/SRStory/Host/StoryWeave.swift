@@ -19,6 +19,31 @@ public enum StoryWeave {
         return out
     }
 
+    /// 走完的站一律是做完的样子：服务器的 `answers` 里有它，或者这一次进来刚做完（`kept`）。
+    /// 答对了没点「继续」就退出，走站那一份可能还没跟上，不能又摆出一张老站卡让人再点一次；还没点到的站不碰。
+    public static func walked(_ chapters: [StoryChapter], run: RunState?, kept: Set<Int> = []) -> [StoryChapter] {
+        let done = kept.union(run?.answers.map(\.stop) ?? [])
+        guard !done.isEmpty else { return chapters }
+        var out = chapters
+        for c in out.indices { for b in out[c].blocks.indices {
+            guard case .stop(var stop) = out[c].blocks[b].kind, done.contains(stop.id), !stop.isDone else { continue }
+            stop.state = .done(.none)
+            out[c].blocks[b].kind = .stop(stop)
+        } }
+        return out
+    }
+
+    /// 一页只留一张站卡：该去的那一站。它不在这一章，就留最前面没做完的那张。后面几站的卡等走到了再出来。
+    /// 没开掷骰的不收，照旧。
+    public static func oneEntry(_ chapter: StoryChapter, next: Int?, run: RunState?) -> StoryChapter {
+        let open = chapter.blocks.compactMap(\.stop).filter { !$0.isDone }.map(\.id)
+        guard run != nil, open.count > 1 else { return chapter }
+        let keeps = next.flatMap { open.contains($0) ? $0 : nil } ?? open[0]
+        var out = chapter
+        out.blocks.removeAll { block in block.stop.map { !$0.isDone && $0.id != keeps } ?? false }
+        return out
+    }
+
     /// 骰子要放在一块正文的中间，那一块就从那儿分成两块。整局都这样分，不等骰子出来才分，读过的字才不会重新出一遍。
     static func split(_ chapters: [StoryChapter], _ place: RunState.Place) -> [StoryChapter] {
         guard let para = place.afterPara, para > 0, !place.afterKey.isEmpty, let at = spot(chapters, place) else { return chapters }

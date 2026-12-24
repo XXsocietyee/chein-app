@@ -30,6 +30,34 @@ final class SpellTests: XCTestCase {
             XCTAssertTrue(apart(l.sheet, l.tiles[0]), tag + " 衬纸压到字块")
         } } } } }
     }
+    /// 开了掷骰的灯牌：第一个字左边、最后一个字右边都留得出起笔的地方，碰不到系统从左边划回去的 20 点；四种宽、左右两个念法都一样，字也还够大。
+    func testTheLampKeepsClearOfTheSystemBackSwipe() {
+        for q in [QZSamples.short(.spell), QZSamples.longest(.spell)] { for w in [320.0, 375, 390, 430] { for bottom in [580.0, 680, 800] { for rtl in [false, true] {
+            let (s, p) = parts(q); var c = QZContext(look: .cyber, width: w, bottom: bottom); c.isDice = true
+            let l = QZSpellLayout(slots: s, pool: p, rightToLeft: rtl, context: c), tag = "\(w) \(bottom)", first = l.cells.map(\.frame.x).min()!, last = l.cells.map { $0.frame.x + $0.frame.width }.max()!
+            XCTAssertGreaterThanOrEqual(first, 44 - 0.5, tag); XCTAssertLessThanOrEqual(last, w - 44 + 0.5, tag); XCTAssertGreaterThan(l.board.x, 24, tag + " 牌子的边也在返回那一条外面")
+            for f in l.cells.map(\.frame) { XCTAssertGreaterThanOrEqual(f.width, 40, tag) }
+        } } } }
+    }
+    /// 没开掷骰的主题、不是灯牌的三套，排版一个点都不变。
+    func testOnlyTheLampOfADiceRunMoves() {
+        for q in [QZSamples.short(.spell), QZSamples.longest(.spell)] { for look in Look.allCases { for w in [320.0, 375, 390, 430] {
+            let (s, p) = parts(q); var c = QZContext(look: look, width: w); let plain = QZSpellLayout(slots: s, pool: p, context: c); c.isDice = true; let dice = QZSpellLayout(slots: s, pool: p, context: c)
+            if look != .cyber { XCTAssertEqual(plain, dice, "\(look) \(w)") }
+            let n = max(1, s.filter { $0.kind != .separator }.count), co = n <= 5 ? n : (n + 1) / 2, pad = look == .paper || look == .stardust ? 58.0 : 36
+            XCTAssertLessThanOrEqual(plain.cells[0].frame.width, min(168, ((w - 28 - pad) / Double(co)).rounded(.down))); if look == .cyber { XCTAssertGreaterThanOrEqual(plain.cells[0].frame.width, dice.cells[0].frame.width) }
+        } } }
+    }
+    /// 灯牌的示范和另外三套走同一条规则：字填满以后停着不描，几套同一刻示范（或者同样不示范），手一碰都收。
+    func testTheLampDemonstratesByTheSameRuleAsTheOthers() {
+        func starts(_ look: Look) -> [Double] {
+            var b = board(look); run(&b, 3); for k in b.pool.indices where b.layout.cells.indices.contains(where: { b.layout.cells[$0].isGap && b.text($0) == nil }) { b.put(k) }
+            var out: [Double] = [], was = b.hint != nil; let from = b.time
+            for _ in 0..<720 { b.step(1 / 60); if b.hint != nil, !was { out.append(((b.time - from) * 10).rounded() / 10) }; was = b.hint != nil }
+            return out
+        }
+        let lamp = starts(.cyber); for look in [Look.paper, .survival, .stardust] { XCTAssertEqual(starts(look), lamp, "\(look)") }
+    }
     func testSeparatorsTakeNoPlaceAndRightToLeft() {
         let s = [QZSlot(index: 0, kind: .prefilled, char: "甲"), QZSlot(index: 1, kind: .separator, char: "·"), QZSlot(index: 2, kind: .blank)]
         let a = QZSpellLayout(slots: s, pool: ["乙"], context: QZContext(look: .paper)), b = QZSpellLayout(slots: s, pool: ["乙"], rightToLeft: true, context: QZContext(look: .paper))

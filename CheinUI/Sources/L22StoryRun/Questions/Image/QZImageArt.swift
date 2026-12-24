@@ -35,6 +35,17 @@ enum QZImagePicture {
         guard let image = await CheinImagePipeline.shared.image(.remote(url), points: .zero, scale: 0), image.width > 0, image.height > 0 else { return .failed }
         return keep(image, url)
     }
+    /// 几张图是不是都在手上了，当场就能画。
+    static func has(_ items: [QZItem]) -> Bool { items.allSatisfy { if case .waiting = now($0) { false } else { true } } }
+    /// 把没到的都去取，到齐了或者等够 `limit` 秒就回来。取不完的接着在后面取。
+    static func gather(_ items: [QZItem], limit: Double) async {
+        let missing = items.filter { if case .waiting = now($0) { true } else { false } }
+        guard !missing.isEmpty else { return }
+        let tally = Tally(missing.count), start = Date()
+        for item in missing { Task { _ = await load(item); tally.left -= 1 } }
+        while tally.left > 0, Date().timeIntervalSince(start) < limit { try? await Task.sleep(for: .seconds(0.03)) }
+    }
+    @MainActor private final class Tally { var left: Int; init(_ n: Int) { left = n } }
     private static func keep(_ image: CGImage, _ url: URL) -> QZImagePicture {
         ratios[url] = QZImageLayout.ratio(Double(image.width), Double(image.height))
         return .ready(image)

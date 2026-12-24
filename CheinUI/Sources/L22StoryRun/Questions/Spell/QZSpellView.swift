@@ -9,14 +9,17 @@ import SwiftUI
 public struct QZSpellView: View {
     public static let petCue: QZPetCue = QZSpellPet.cue
 
-    private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
+    private let question: QZQuestion, phase: QZSession.Phase, given: QZContext, onEvent: (QZEvent) -> Void
+    @Environment(\.feelIsDice) private var isDice
+    /// 外壳给的，加上这一局开没开掷骰。
+    private var context: QZContext { var c = given; c.isDice = c.isDice || isDice; return c }
     @State private var model = QZSpellModel()
     @GestureState private var pressing = false
     @Environment(\.qzQuestionReady) private var ready
     @Environment(\.feelIsDice) private var isDice
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
-        self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
+        self.question = question; self.phase = phase; given = context; self.onEvent = onEvent
     }
 
     /// 宠物站哪。`height` 是屏幕高。
@@ -199,8 +202,8 @@ private struct QZSpellHand: View {
 final class QZSpellModel {
     /// 换了这些才要重新排版。没收的次数、配色不算。
     struct Key: Equatable {
-        let look: Look, reduced: Bool, width: Double, top: Double, bottom: Double
-        init(_ c: QZContext) { look = c.look; reduced = c.reduced; width = c.width; top = c.top; bottom = c.bottom }
+        let look: Look, reduced: Bool, width: Double, top: Double, bottom: Double, isDice: Bool
+        init(_ c: QZContext) { isDice = c.isDice; look = c.look; reduced = c.reduced; width = c.width; top = c.top; bottom = c.bottom }
     }
 
     private(set) var desk: QZSpellDesk?

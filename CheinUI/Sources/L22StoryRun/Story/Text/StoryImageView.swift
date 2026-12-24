@@ -164,6 +164,7 @@ struct StoryImageReveals<Picture: View>: View {
     /// 框在屏幕哪里、图在框里挪了多少。
     private final class Spot {
         var frame = CGRect.zero, drift = 0.0
+        var rest: Task<Void, Never>?
         var picture: CGRect { StoryPhotoGeometry.picture(in: frame, drift: drift) }
     }
 
@@ -183,6 +184,19 @@ struct StoryImageReveals<Picture: View>: View {
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityAddTraits(onOpen == nil ? .isImage : [.isImage, .isButton])
         .accessibilityAction { onOpen?(spot.picture) }
+    }
+
+    /// 每动一下重新数；停住了还只翻开一半，就翻满。
+    private func settle(_ sight: StoryImageSight, held: Double) {
+        spot.rest?.cancel()
+        spot.rest = nil
+        guard !still, sight.finishes(held: held) else { return }
+        let key = self.key
+        spot.rest = Task { @MainActor in
+            guard (try? await Task.sleep(for: .seconds(StoryImageReveal.rest))) != nil else { return }
+            let full = StoryRevealLedger.shared.images.hold(key, 1)
+            withAnimation(Animation(StoryImageFollow())) { live = full }
+        }
     }
 
     private var frame: some View {
@@ -216,9 +230,11 @@ struct StoryImageReveals<Picture: View>: View {
                 guard sight.height > 0 else { return }
                 spot.drift = still ? 0 : sight.drift
                 let next = StoryRevealLedger.shared.images.hold(key, sight.progress, still: still)
+                settle(sight, held: next)
                 guard next != live else { return }
                 if still { live = next } else { withAnimation(Animation(StoryImageFollow())) { live = next } }
             }
+            .onDisappear { spot.rest?.cancel() }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spot.frame = $0 }
     }
 }

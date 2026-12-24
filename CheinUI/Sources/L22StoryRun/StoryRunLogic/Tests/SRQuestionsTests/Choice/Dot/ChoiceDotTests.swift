@@ -57,5 +57,18 @@ final class ChoiceDotTests: XCTestCase {
     func testRefusedAndOffline() { var b = ready(); spin(&b, 0); b.setUnsent(true); run(&b, 3); XCTAssertTrue(b.isUnsent); XCTAssertTrue(b.isWaiting); b.release(); run(&b, 1); XCTAssertEqual(b.stage, .play); XCTAssertEqual(b.alive.count, b.circles.count); XCTAssertEqual(submits(spin(&b, 0)), [0]) }
     func testHintTakesTheTitlePlace() { var b = ready(); b.say("看看灯下面"); XCTAssertEqual(b.head.note?.lines.joined(), "看看灯下面"); XCTAssertNil(b.head.dot); b.say(""); XCTAssertNil(b.head.note) }
     func testDemoComesBackAfterFiveSeconds() { var b = board(); var starts = 0, was = false; run(&b, 11) { if $0.demo != nil, !was { starts += 1 }; was = $0.demo != nil }; XCTAssertEqual(starts, 2); var r = board(reduced: true); run(&r, 8) { XCTAssertNil($0.demo); XCTAssertEqual($0.turn, 0) } }
+    /// 点了一个圆没拨：两秒没动往底下带一次，一共最多两次，手一碰就收；拨过的不算。
+    func testATapThenTwoStillSecondsShowsTheTurn() {
+        for width in [320.0, 375, 390, 430] { for look in [Look.stardust, .survival] {
+            let l = layout(QZSamples.short(.choice), QZContext(look: look, width: width, top: 122)); var b = QZChoiceDotRing(options: l.options.count, layout: l, look: look, reduced: false); b.isDice = true; run(&b, 2.2)
+            func tap(_ i: Int) { let o = b.place(i); b.down(x: o.x, y: o.y); b.up() }
+            tap(1); var early = 0; run(&b, 1.9) { if $0.demo != nil { early += 1 } }; XCTAssertEqual(early, 0, "\(look) \(width)")
+            run(&b, 0.6); XCTAssertNotNil(b.demo); XCTAssertGreaterThan(b.turn * (b.need(1) < 0 ? -1 : 1), 0.02, "往点的那个该去的方向带")
+            tap(1); XCTAssertNil(b.demo, "手一碰就收"); run(&b, 2.5); XCTAssertNotNil(b.demo); run(&b, 2)
+            tap(1); var third = 0; run(&b, 9) { if $0.demo != nil { third += 1 } }; XCTAssertEqual(third, 0, "最多两次"); XCTAssertNil(b.picked)
+        } }
+        var b = ready(); b.isDice = true; spin(&b, 1, share: 0.5); var after = 0; run(&b, 9) { if $0.demo != nil { after += 1 } }; XCTAssertEqual(after, 0, "会拨了就不用示范")
+        var off = ready(); let o = off.place(1); off.down(x: o.x, y: o.y); off.up(); after = 0; run(&off, 9) { if $0.demo != nil { after += 1 } }; XCTAssertEqual(after, 0, "没开掷骰照旧")
+    }
     func testReopening() { let b = board(confirmed: 1); XCTAssertEqual(b.stage, .settled); XCTAssertEqual(b.picked, 1) }
 }

@@ -29,6 +29,7 @@ public struct QZChoiceDotDesk: Equatable, Sendable {
     public init(options: [QZItem], confirmed: Int? = nil, many: [Int]? = nil, layout: QZChoiceDotLayout, context: QZContext) {
         ids = options.map(\.id); self.layout = layout; self.context = context; refusals = context.refusals
         ring = QZChoiceDotRing(options: options.count, confirmed: confirmed, many: many.map { QZChoiceDotMany(options: options.count, on: $0) }, layout: layout, look: context.look, reduced: context.reduced)
+        ring.isDice = context.isDice
         labels = ring.ring.labels
         if let i = confirmed { poster = layout.poster(i); seal = layout.seal(i) }
     }
@@ -105,6 +106,7 @@ public struct QZChoiceDotDesk: Equatable, Sendable {
     /// 「重新来过」：坏掉的都复原，从开场再来。
     private mutating func startOver() {
         ring = QZChoiceDotRing(options: ids.count, many: ring.many.map { _ in QZChoiceDotMany(options: ids.count) }, layout: layout, look: context.look, reduced: context.reduced)
+        ring.isDice = context.isDice
         labels = ring.ring.labels; misses = []; pending = nil; isUnsent = false; poster = nil; seal = nil
         still = 0; isQuiet = false; wasDragging = false; sawSending = false; hint = ""; hintAsked = false; verdictReply = ""
     }
@@ -184,6 +186,7 @@ public struct QZChoiceDotDesk: Equatable, Sendable {
         layout = next; self.context = context
         let many = ring.many.map { QZChoiceDotMany(options: ids.count, on: $0.picks, isLost: $0.isLost) }
         var fresh = QZChoiceDotRing(options: ids.count, many: many, layout: next, look: context.look, reduced: context.reduced)
+        fresh.isDice = context.isDice
         labels = fresh.ring.labels
         if entering {
             fresh.step(min(passed, QZChoiceDotRing.enterTime - 0.001))

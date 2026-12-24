@@ -34,6 +34,8 @@ public struct StoryChapterGate: View {
     @State private var leaving = false
     @State private var faces: [Int: CGImage] = [:]
     @State private var dust = StoryGateDustBox()
+    /// 头一行字的上沿离这一屏顶多远；没量到以前不压。
+    @State private var wordsTop: Double?
 
     /// `onTitle` 报章名在屏幕哪里；`isTitleAway` 是主机已经接过去带着走了，这里就不再画；`isHeld` 是主机还没排好底下那一页，先别淡。
     /// `images` 按章的顺序放，第一张同时当封面兜底。`topicTitle` 刻在纸本的印上，不给就刻章名。
@@ -66,8 +68,10 @@ public struct StoryChapterGate: View {
             let layout = StoryGateLayout(width: geometry.size.width, height: geometry.size.height, largeType: typeSize.isAccessibilitySize)
             ZStack(alignment: .bottom) {
                 art(layout, insets: geometry.safeAreaInsets)
+                veil(layout, height: geometry.size.height, insets: geometry.safeAreaInsets)
                 caption(layout)
             }
+            .coordinateSpace(name: Self.space)
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .bottom)
         }
         .background { SkinBackdrop(skin: skin.base, reducedMotion: reduceMotion, place: BackdropPlace(chapter: index)) }
@@ -163,6 +167,25 @@ public struct StoryChapterGate: View {
         .accessibilityHidden(true)
     }
 
+    private static let space = "story.gate"
+
+    /// 字底下压暗的那一层：图再花，章名和「第几章 · 几站」也看得清。字滚上去时最高只到写字那块的顶。
+    @ViewBuilder private func veil(_ layout: StoryGateLayout, height: Double, insets: EdgeInsets) -> some View {
+        if let wordsTop {
+            let veil = StoryGateVeil(skin.base), color = Color(veil.color), top = max(wordsTop, height - layout.captionHeight - StoryGateLayout.bottom) - StoryGateVeil.gap
+            VStack(spacing: 0) {
+                LinearGradient(colors: veil.stops().map { color.opacity($0) }, startPoint: .top, endPoint: .bottom).frame(height: StoryGateVeil.fade)
+                color.opacity(veil.amount)
+            }
+            .frame(height: max(StoryGateVeil.fade, height - top + StoryGateVeil.fade + Double(insets.bottom)))
+            .padding(.bottom, -insets.bottom)
+            .opacity(captioned ? 1 : 0)
+            .animation(reduceMotion ? nil : StoryGateTimeline.ease.animation(StoryGateTimeline.captionLength), value: captioned)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
     private func caption(_ layout: StoryGateLayout) -> some View {
         VStack(spacing: summary.isEmpty ? 12 : 27) {
             GeometryReader { room in
@@ -200,6 +223,7 @@ public struct StoryChapterGate: View {
                     .shadow(color: StoryPaint.dark.opacity(shade), radius: 8, y: 1)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: Double.self) { Double($0.frame(in: .named(Self.space)).minY) } action: { wordsTop = $0 }
                     .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: .bottom)
                 }
                 .scrollBounceBehavior(.basedOnSize)
