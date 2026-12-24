@@ -128,7 +128,7 @@ struct GovernanceScreen: View {
     private var owner: Bool { mode != "admin" }
 
     var body: some View {
-        OfficePage(title: pageTitle, onRefresh: live == nil ? nil : { await loadLive() }) {
+        OfficePage(title: pageTitle, onRefresh: refreshAction) {
             switch shownMode {
             case "signed-out":
                 L09SignedOutStatus(
@@ -687,6 +687,12 @@ struct GovernanceScreen: View {
         }
     }
 
+    /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard live != nil else { return nil }
+        return { await loadLive() }
+    }
+
     /// Live: signed out → the deferred sign-in; the club from `clubId` (or the single owned club); then the
     /// members / bans / cases reads. A viewer who can't govern members sees the appeal view.
     @MainActor private func loadLive() async {
@@ -703,6 +709,10 @@ struct GovernanceScreen: View {
         case .loaded(let id):
             clubID = id
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: snapshot != nil) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             mode = L09ClubResolve.state(for: message)
             return
         case .loading, .empty:
@@ -716,6 +726,10 @@ struct GovernanceScreen: View {
         case .loaded(let value):
             apply(value)
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: snapshot != nil) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             mode = L09ClubResolve.state(for: message)
         case .empty:
             mode = "empty"
@@ -726,6 +740,11 @@ struct GovernanceScreen: View {
 
     private func apply(_ value: L09GovernanceSnapshot) {
         let wasLoaded: Bool = snapshot != nil
+        // The choices are kept by id: a read in another order, or without the chosen person, never hands 封禁 or 转让
+        // to someone the owner did not choose.
+        let oldIDs: [Int] = members.map { (person: Member) -> Int in person.id }
+        let chosenMember: Int? = L09RefreshKeep.id(at: member, in: oldIDs)
+        let chosenTransfer: Int? = L09RefreshKeep.id(at: transferTo, in: oldIDs)
         snapshot = value
         members = value.members.map { (person: L09GovMember) -> Member in
             Member(id: person.id, name: Self.nickname(person.name))
@@ -755,8 +774,16 @@ struct GovernanceScreen: View {
                 decision: row.decision.map { (text: String) -> CheinCopy in L09Live.server(text) }
             )
         }
-        if !members.indices.contains(member) { member = -1 }
-        if !members.indices.contains(transferTo) { transferTo = -1 }
+        let newIDs: [Int] = members.map { (person: Member) -> Int in person.id }
+        member = L09RefreshKeep.index(of: chosenMember, in: newIDs)
+        transferTo = L09RefreshKeep.index(of: chosenTransfer, in: newIDs)
+        // A form for someone who left the list closes: its reason must not go to another person.
+        if member < 0, form == .ban || form == .report { form = nil }
+        if transferTo < 0, form == .transferReason { form = nil }
+        if let unbanID, !bans.contains(where: { (row: Ban) -> Bool in row.id == unbanID && row.canUnban }) {
+            self.unbanID = nil
+            if form == .unban { form = nil }
+        }
         let next: String
         if !value.canManage {
             next = value.activeBan == nil ? "appeal-none" : "appeal"

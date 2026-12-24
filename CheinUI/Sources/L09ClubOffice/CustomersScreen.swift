@@ -94,6 +94,8 @@ struct CustomersScreen: View {
     @State private var filter: Int
     @State private var keyword: String
     @State private var applied: String
+    /// The filter and keyword the rows on screen were read for (a failed read keeps only rows of the same list).
+    @State private var rowsKey: String?
     @State private var searchReady = false
     @State private var reloading = false
     @State private var reloaded = 0
@@ -135,6 +137,9 @@ struct CustomersScreen: View {
 
     /// A live read reruns for every filter or applied keyword (the server filters), and for a retry.
     private var liveKey: String { "\(liveRun)|\(filter)|\(applied)" }
+    private var shownRowsKey: String { "\(filter)|\(applied)" }
+    /// Rows of the list being read are on screen.
+    private var shownRowsCurrent: Bool { liveRows != nil && rowsKey == shownRowsKey && mode == "normal" }
 
     /// The no-match state is the prototype's preset `{ filter: 3, kw: '不存在的人' }`.
     private var shownFilter: Int { mode == "no-match" ? 3 : filter }
@@ -156,7 +161,7 @@ struct CustomersScreen: View {
     var body: some View {
         OfficePage(
             title: CheinCopy(zh: "客户", en: "Customers"),
-            onRefresh: isLive ? { await loadLive() } : nil
+            onRefresh: refreshAction
         ) {
             switch mode {
             case "loading":
@@ -340,6 +345,12 @@ struct CustomersScreen: View {
         }
     }
 
+    /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard isLive else { return nil }
+        return { await loadLive() }
+    }
+
     /// First page of the live list (and every filter / keyword / retry change). Rows on screen stay while it reads.
     @MainActor private func loadLive() async {
         guard let base = L09Live.data, let data = L09CustomersLive.data else { return }
@@ -355,6 +366,10 @@ struct CustomersScreen: View {
             case .loaded(let id):
                 liveClubID = id
             case .failed(let message):
+                if L09RefreshKeep.keepsPage(message, shown: shownRowsCurrent) {
+                    office.report(L09RefreshKeep.failed, .error)
+                    return
+                }
                 mode = L09ClubResolve.state(for: message)
                 return
             case .empty:
@@ -378,8 +393,13 @@ struct CustomersScreen: View {
             liveHasMore = false
             livePage = 1
             liveMoreFailed = false
+            rowsKey = shownRowsKey
             mode = "normal"
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: shownRowsCurrent) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             mode = L09ClubResolve.state(for: message)
         case .loaded(let page):
             liveRows = page.rows.map { (row: L09LiveCustomer) -> ClubCustomer in L09CustomersLive.customer(row) }
@@ -388,6 +408,7 @@ struct CustomersScreen: View {
             liveHasMore = page.hasMore
             livePage = 1
             liveMoreFailed = false
+            rowsKey = shownRowsKey
             if mode != "normal" { reloaded += 1 }
             mode = "normal"
         }

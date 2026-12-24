@@ -198,7 +198,7 @@ struct CheckinScreen: View {
                 label: CheinCopy(zh: "更多", en: "More"),
                 action: { sheet = .more }
             )),
-            onRefresh: live == nil ? nil : { await loadLive(quiet: true) }
+            onRefresh: refreshAction
         ) {
             switch state {
             case "signed-out":
@@ -311,6 +311,12 @@ struct CheckinScreen: View {
     }
 
     /// Live: signed out → the deferred sign-in; no real registration → 链接已失效; otherwise the `.checkin` read.
+    /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard live != nil else { return nil }
+        return { await loadLive(quiet: true) }
+    }
+
     /// `quiet`: a pull to refresh; the record on screen stays until the read answers.
     @MainActor private func loadLive(quiet: Bool = false) async {
         guard let live, let officeData = L09Live.data else { return }
@@ -330,6 +336,10 @@ struct CheckinScreen: View {
         case .loaded(let id):
             clubID = id
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: record != nil) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             // No club to read for: this page has no missing-param state, so 链接已失效 (one way back) stands in.
             let resolved: String = L09ClubResolve.state(for: message)
             state = resolved == "no-permission" ? "no-permission" : (resolved == "missing-param" ? "expired" : "error")
@@ -345,6 +355,10 @@ struct CheckinScreen: View {
             record = value
             withAnimation(CheinMotion.glass) { state = "normal" }
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: record != nil) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             state = L09CheckinLiveMap.state(for: message)
         case .empty:
             state = "expired"

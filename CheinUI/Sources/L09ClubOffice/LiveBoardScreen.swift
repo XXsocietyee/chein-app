@@ -56,7 +56,7 @@ struct LiveBoardScreen: View {
             .padding(.bottom, 40)
         }
         .scrollContentBackground(.hidden)
-        .modifier(OfficeRefresh(action: live == nil ? nil : { await reload(spinner: false) }))
+        .modifier(OfficeRefresh(action: refreshAction))
         .background(CheinColor.ground.ignoresSafeArea())
         .navigationTitle(CheinCopy(zh: "队伍状态", en: "Team status").text(lang))
         .officeTitleMode(large: true)
@@ -96,6 +96,12 @@ struct LiveBoardScreen: View {
     }
 
     // MARK: Live
+
+    /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard live != nil else { return nil }
+        return { await reload(spinner: false) }
+    }
 
     private func reload(spinner: Bool) async {
         guard let live else {

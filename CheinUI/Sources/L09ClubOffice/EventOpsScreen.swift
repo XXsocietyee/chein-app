@@ -27,8 +27,8 @@ struct EventOpsScreen: View {
         let pay: CheinCopy?
         var label: CheinCopy {
             CheinCopy(
-                zh: "\(name.zh) · \(range.zh) · \(source.zh)",
-                en: "\(name.en) · \(range.en) · \(source.en)"
+                zh: [name.zh, range.zh, source.zh].filter { (part: String) -> Bool in !part.isEmpty }.joined(separator: " · "),
+                en: [name.en, range.en, source.en].filter { (part: String) -> Bool in !part.isEmpty }.joined(separator: " · ")
             )
         }
     }
@@ -268,8 +268,20 @@ struct EventOpsScreen: View {
         pay: nil
     )
 
+    /// The chosen theme left the list after a read of a touched form: the owner chooses again.
+    private static let noChoice = TopicChoice(
+        id: 0,
+        name: CheinCopy(zh: "请选择主题", en: "Choose a theme"),
+        range: CheinCopy(zh: "", en: ""),
+        source: CheinCopy(zh: "", en: ""),
+        facts: CheinCopy(zh: "", en: ""),
+        tickets: 1,
+        pay: nil
+    )
+
     private var currentTopic: TopicChoice {
-        topics.indices.contains(topicIndex) ? topics[topicIndex] : Self.noTopic
+        if topics.indices.contains(topicIndex) { return topics[topicIndex] }
+        return topics.isEmpty ? Self.noTopic : Self.noChoice
     }
 
     private var withActivity: Bool {
@@ -290,7 +302,10 @@ struct EventOpsScreen: View {
 
     private var formStamp: String {
         let days: String = customDates.map { (day: L09EventOpsDay) -> String in day.value }.joined(separator: ",")
-        let fields: [String] = [String(topicIndex), recur.rawValue, startDate, days, count, time, String(lead), capacity, String(waitlist), offer]
+        // Ids, not positions: a read in another order is not a touched form.
+        let topicID: String = topics.indices.contains(topicIndex) ? String(topics[topicIndex].id) : "-"
+        let leadID: String = leadIDs.indices.contains(lead) ? (leadIDs[lead].map { (id: Int) -> String in String(id) } ?? "owner") : "-"
+        let fields: [String] = [topicID, recur.rawValue, startDate, days, count, time, leadID, capacity, String(waitlist), offer]
         return fields.joined(separator: "|")
     }
 
@@ -357,7 +372,7 @@ struct EventOpsScreen: View {
             title: CheinCopy(zh: "活动运营", en: "Event operations"),
             // 取消 only guards an open editor; every other state keeps the system back (club-event-ops state references).
             onCancel: guardsForm ? ({ discard = true } as () -> Void) : nil,
-            onRefresh: live == nil ? nil : { await loadLive() }
+            onRefresh: refreshAction
         ) {
             switch mode {
             case "loading":
@@ -1507,6 +1522,12 @@ struct EventOpsScreen: View {
 
     // MARK: - Live
 
+    /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard live != nil else { return nil }
+        return { await loadLive() }
+    }
+
     @MainActor private func loadLive() async {
         guard let live, let office09 else { return }
         guard office09.l09SignedIn else {
@@ -1524,6 +1545,10 @@ struct EventOpsScreen: View {
             mode = "missing-param"
             return
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: liveLoaded) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             mode = L09ClubResolve.state(for: message)
             return
         case .loaded(let id):
@@ -1539,6 +1564,10 @@ struct EventOpsScreen: View {
         case .empty:
             mode = "error"
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: liveLoaded) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             mode = L09ClubResolve.state(for: message)
         case .loaded(let hub):
             applyLive(hub, withSession: activityID != nil)
@@ -1602,9 +1631,17 @@ struct EventOpsScreen: View {
         // An edit re-read after a conflict stays open on the same series with its new version.
         let keepEditing: String? = mode == "editing" ? editingID : nil
         let reopen: String? = expanded
+        // The theme is kept by its id: a read in another order never moves the form to another theme.
+        let chosenTopic: Int? = topics.indices.contains(topicIndex) ? topics[topicIndex].id : nil
+        let untouched: Bool = formStart == nil || formStart == formStamp
+        let nextTopic: Int = L09RefreshKeep.topicIndex(
+            of: chosenTopic,
+            in: liveTopics.map { (choice: TopicChoice) -> Int in choice.id },
+            untouched: untouched
+        ) ?? -1
         withAnimation(CheinMotion.push) {
             topics = liveTopics
-            if !topics.indices.contains(topicIndex) { topicIndex = 0 }
+            topicIndex = nextTopic
             series = liveSeries
             roster = liveRoster
             leads = liveLeads
@@ -1979,7 +2016,9 @@ struct EventOpsScreen: View {
             return
         }
         guard topics.indices.contains(topicIndex) || editing != nil else {
-            office.report(CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"), .warning)
+            office.report(topics.isEmpty
+                ? CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open")
+                : CheinCopy(zh: "请选择主题", en: "Choose a theme"), .warning)
             return
         }
         if let missing = formMissing ?? liveMissing(editing: editing) {

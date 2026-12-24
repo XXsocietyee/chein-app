@@ -323,8 +323,11 @@ struct OfficePage<Content: View>: View {
     var scrolledTitle: CheinCopy?
     /// Pull to refresh: reads the server again while the page keeps what it shows. Nil: no pull.
     var onRefresh: (@MainActor () async -> Void)?
+    /// Leaving would lose a changed draft: the back arrow asks 放弃修改？ first and the edge swipe is off.
+    var asksBeforeLeaving: Bool = false
     @ViewBuilder var content: () -> Content
     @State private var pastHero = false
+    @State private var askLeave = false
     @Environment(\.office) private var office
     @Environment(\.cheinLang) private var lang
 
@@ -355,20 +358,34 @@ struct OfficePage<Content: View>: View {
         }
         .navigationTitle((showsLargeTitle ? title : (pastHero ? scrolledTitle : nil) ?? navTitle)?.text(lang) ?? "")
         .officeTitleMode(large: showsLargeTitle)
-        .navigationBarBackButtonHidden(onCancel != nil)
+        .navigationBarBackButtonHidden(onCancel != nil || asksBeforeLeaving)
         .toolbar {
             if let onCancel {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { onCancel() } label: { OfficeText(copy: CheinCopy(zh: "取消", en: "Cancel"), style: .body) }
                 }
-            } else if !pushed {
+            } else if asksBeforeLeaving || !pushed {
                 ToolbarItem(placement: .officeLead) {
-                    CheinBackButton { (onBack ?? office.back)() }
+                    CheinBackButton {
+                        if asksBeforeLeaving { askLeave = true } else { (onBack ?? office.back)() }
+                    }
                 }
             }
             if let trailing {
                 ToolbarItem(placement: .officeTrail) { trailing }
             }
+        }
+        .officeAlert(isPresented: $askLeave) {
+            OfficeDialog(
+                title: CheinCopy(zh: "放弃修改？", en: "Discard changes?"),
+                confirm: CheinCopy(zh: "放弃", en: "Discard"),
+                destructive: true,
+                cancelTitle: CheinCopy(zh: "继续编辑", en: "Keep editing"),
+                onConfirm: {
+                    askLeave = false
+                    (onBack ?? office.back)()
+                }
+            )
         }
     }
 }
@@ -424,7 +441,8 @@ extension View {
     }
 }
 
-/// `.refreshable` only where the page reads something (an empty pull is never offered).
+/// `.refreshable` only where the page reads something (an empty pull is never offered). Whether `action` is nil
+/// must stay the same for the life of the page (is it live?): switching it makes the scroll view new.
 struct OfficeRefresh: ViewModifier {
     let action: (@MainActor () async -> Void)?
 

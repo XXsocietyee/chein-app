@@ -6,13 +6,15 @@ Lines are as they were before the repair, at `35e4aa493`.
 
 | page | 1 | 2 | 3 | 4 | 5 | 6 | 7 | failures and repairs |
 |---|---|---|---|---|---|---|---|---|
-| club-workbench | pass | n/a | pass | pass | pass | n/a | fixed | 7: `WorkbenchScreen.swift:73` no pull; read again keeping the list (54cc573c9) |
+| club-workbench | pass | n/a | pass | pass | pass | n/a | fixed | 7: `WorkbenchScreen.swift:73` no pull; 选择俱乐部 reads the clubs again keeping the list (54cc573c9, REVIEW). With one club the page is that club's detail, where this shell and its pull never show. |
 | club-checkin | pass | pass | fixed | fixed | pass | n/a | fixed | 3: `CheckinScreen.swift:512` session and order line cut at one line; 4: `CheckinScreen.swift:526` order row read the theme only; 7: `CheckinScreen.swift:192` no pull, and a read replaced the record with the loading state (54cc573c9) |
 | club-customers | pass | n/a | fixed | pass | pass | fixed | fixed | 3: `CustomersScreen.swift:478`, `:482` name and summary cut at one line; 6: `OfficeChrome.swift:333` keyboard did not close by scrolling; 7: `CustomersScreen.swift:156` no pull (54cc573c9) |
-| club-customer-detail | fail | n/a | pass | pass | pass | fixed | fixed | 1: `CustomerDetailScreen.swift:80` the system back while 标签与备注 has unsaved text drops it without asking (open: needs 取消 in the bar while editing, which the approved page does not show); 6: `OfficeChrome.swift:333`; 7: `CustomerDetailScreen.swift:80` no pull, now offered outside editing only (54cc573c9) |
+| club-customer-detail | fixed | n/a | pass | pass | pass | fixed | fixed | 1: `CustomerDetailScreen.swift:80` the system back dropped a changed 标签与备注 draft without asking; now the bar arrow asks 放弃修改？ (放弃 / 继续编辑) and the edge swipe is off while the draft differs (`OfficePage.asksBeforeLeaving`, REVIEW); 6: `OfficeChrome.swift:333`; 7: `CustomerDetailScreen.swift:80` no pull; the pull returns at once while editing (54cc573c9, REVIEW) |
 | club-event-ops | fixed | fixed | pass | pass | pass | fixed | fixed | 1: `EventOpsScreen.swift:293` the hub always hid the system back and the swipe and asked 放弃未提交的排期？ with an untouched form; 2: `OfficeChrome.swift:1133`, `EventOpsScreen.swift:2265`–`:2304` pickers fixed at half / large; 6: `EventOpsParts.swift:192` number pad with no way to close it, `OfficeChrome.swift:333`; 7: `EventOpsScreen.swift:350` no pull (54cc573c9) |
 | club-governance | pass | fixed | fixed | pass | pass | pass | fixed | 2: `GovernanceScreen.swift:496`–`:523` pickers fixed at half / large; 3: `GovernanceScreen.swift:311`–`:343` record name, facts and note cut at one line, three columns squeezed; 7: `GovernanceScreen.swift:130` no pull (54cc573c9) |
 | club-live-board | pass | pass | fixed | pass | pass | n/a | fixed | 3: `LiveBoardScreen.swift:232`, `:242` title cut at one line, `:260` three figures squeezed side by side; 7: `LiveBoardScreen.swift:50` no pull (54cc573c9) |
+
+Pull to refresh (review of `d6eab050f`): a choice (成员, 转让对象, 主题, 解封) is kept by its id over a read in another order and emptied when the id is gone; a failed read keeps what is on screen and says 刷新失败，请重试, while a refusal (no permission, record gone, no club) still changes the page; the refresh modifier stays attached for the whole life of a live page (REVIEW).
 
 Also checked: no page carries its load task on a view that starts empty (`Group { if … }.task {}`); the loads sit on `OfficePage`, `ZStack` or the board's `ScrollView`.
 
