@@ -126,14 +126,19 @@ struct QZOrderHalo: View, Equatable {
     var word: Path, layout: QZOrderLayout, height: Double, shift: Double, color: RGBA
 
     var body: some View {
-        let p = QZOrderLayout.pad, shape = word.offsetBy(dx: p, dy: p - shift)
+        let p = QZOrderLayout.pad, far = 48.0
+        // 每条只拿自己那截字去化开，往外散，不在条边上切
+        let glow = word.offsetBy(dx: p, dy: p - shift).fill(Color(color))
+            .frame(width: layout.width + p * 2, height: height + p * 2)
+            .clipped()
+            .padding(far)
+            .blur(radius: 14.6)
         ZStack {
-            shape.fill(Color(color)).blur(radius: 6).opacity(0.7)
-            shape.fill(Color(color)).blur(radius: 16)
+            glow
+            glow.opacity(0.5).blendMode(.plusLighter)
         }
-        .frame(width: layout.width + p * 2, height: height + p * 2)
-        .clipped()
         .drawingGroup()
+        .padding(-far)
     }
 }
 
@@ -148,7 +153,8 @@ struct QZOrderWhole: View {
         ZStack {
             QZOrderPaper(look: look, palette: palette, width: layout.width, height: layout.height, index: 0, isWhole: true).equatable()
             if look == .cyber {
-                QZOrderHalo(word: word, layout: layout, height: layout.height, shift: 0, color: ink.tube).equatable().blendMode(.plusLighter).opacity(0.85)
+                QZOrderHalo(word: word, layout: layout, height: layout.height, shift: 0, color: ink.tube).equatable()
+                    .clipShape(QZOrderShape(look: look, width: layout.width, height: layout.height)).blendMode(.plusLighter).opacity(0.85)
             }
             QZOrderReveal(look: look, skin: skin, layout: layout, word: word, height: layout.height, shift: 0, index: 0, isWhole: true)
             QZOrderWords(rows: lines, look: look, layout: layout, color: look == .stardust ? QZOrderInk.developed : ink.text).equatable()

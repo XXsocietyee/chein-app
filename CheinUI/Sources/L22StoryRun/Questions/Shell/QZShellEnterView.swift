@@ -28,8 +28,8 @@ struct QZShellEnterView: View {
         ctx.opacity = QZGait.alpha(t, look)
         let shake = QZGait.shake(t, look)
         if shake > 0 { ctx.translateBy(x: Double.random(in: -0.5...0.5) * shake, y: Double.random(in: -0.5...0.5) * shake) }
-        // 原型 shadowBlur 14 是两倍图上的，等于 7 点
-        if QZGait.glows(look) { ctx.addFilter(.shadow(color: Color(context.skin.accent), radius: 7)) }
+        // 原型 shadowBlur 14 是两倍图上的，散开 3.5 点
+        if QZGait.glows(look) { ctx.addFilter(.shadow(color: Color(context.skin.accent), radius: 3.5)) }
         ctx.drawLayer { layer in
             paint(layer, frame, size)
         }

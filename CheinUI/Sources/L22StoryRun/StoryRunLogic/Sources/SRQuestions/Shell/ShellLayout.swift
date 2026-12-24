@@ -75,7 +75,7 @@ public enum QZShellTime {
     /// 每种题、每种材料出错的样子长短不一，照各自 kind.js。
     public static func wrongReplyDelay(_ kind: QZKind, _ look: Look) -> Double {
         switch kind {
-        case .match: 0.6
+        case .match: look == .cyber ? 0.8 : 0.6
         case .sorting: 0.5
         case .image: 0.85
         case .spell where look == .cyber: 1.1
