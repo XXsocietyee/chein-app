@@ -201,7 +201,8 @@ final class L19Session: ObservableObject {
     }
     @Published var dialog: L19Dialog?
     @Published var seal: L19Seal?
-    @Published var poster = false
+    /// A picture is being saved to Photos (a second tap waits for it).
+    @Published var savingPicture = false
     private var sheetGuard = false
     @Published var outcome: CheinCopy?
     @Published var outcomeTick = 0
@@ -391,7 +392,6 @@ final class L19Session: ObservableObject {
     func shutSheets() {
         covered.removeAll()
         sheet = nil
-        poster = false
     }
 
     func showSeal() {
@@ -872,40 +872,6 @@ final class L19Session: ObservableObject {
         report(L19Copy.reseated)
     }
 
-    func copyShareLink() {
-        guard let link = CheinShareLink.link("share") else { return }
-        #if canImport(UIKit)
-        UIPasteboard.general.string = link
-        #elseif canImport(AppKit)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(link, forType: .string)
-        #endif
-        shutSheets()
-        report(L19Copy.linkCopied, haptic: .success)
-    }
-
-    func shareWeChat() {
-        shutSheets()
-        report(L19Copy.sentWeChat, haptic: .success)
-    }
-
-    func shareMoments() {
-        shutSheets()
-        report(L19Copy.sharedMoments, haptic: .success)
-    }
-
-    func makePoster() {
-        shutSheets()
-        poster = true
-        report(L19Copy.posterReady, haptic: .success)
-    }
-
-    func saveImage() {
-        shutSheets()
-        poster = false
-        report(L19Copy.savedPhotos, haptic: .success)
-    }
-
     func advanceChapter() {
         if chapterIndex + 1 >= playable.count {
             show("success")
@@ -1030,7 +996,7 @@ final class L19Session: ObservableObject {
     }
 
     /// The play page is in front and nothing covers it or plays: no station sheet (camera and answer field live there),
-    /// no chapter page, no page sheet, dialog, seal or poster, no pushed page, no gate state, no running narration.
+    /// no chapter page, no page sheet, dialog or seal, no pushed page, no gate state, no running narration.
     var chapterPageFree: Bool { chapterGate.free }
 
     var chapterGate: L19ChapterGate {
@@ -1044,7 +1010,7 @@ final class L19Session: ObservableObject {
         }
         return L19ChapterGate(page: page, inFront: livePagesInFront > 0, stationSheet: liveStop != nil,
                               chapterOpen: liveChapter != nil,
-                              otherCover: sheet != nil || dialog != nil || seal != nil || poster || !pushes.isEmpty,
+                              otherCover: sheet != nil || dialog != nil || seal != nil || !pushes.isEmpty,
                               narrating: L19NarrationPlayer.anyPlaying)
     }
 
