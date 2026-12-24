@@ -271,5 +271,16 @@ class DiscoverMargins(unittest.TestCase):
         self.assertIn(".padding(.horizontal, CheinPaperMetric.side)", part)
 
 
+class EdgeBackOnSystemPush(unittest.TestCase):
+    """Review 12-24 10:55 #7: on a system push `l06EdgeBack` adds no gesture and reports no CheinInnerNavigation."""
+
+    def test_system_push_passes_through(self):
+        part = body(read("L06Messages/ChannelViews.swift"), "private struct L06EdgeBack: ViewModifier {", 1200)
+        self.assertIn("@Environment(\\.cheinPushedPage) private var systemPushed", part)
+        self.assertRegex(part, r"if systemPushed \{\s*\n\s*content\s*\n\s*\} else \{\s*\n\s*laneSwipe\(content\)")
+        swipe = body(read("L06Messages/ChannelViews.swift"), "private func laneSwipe(_ content: Content) -> some View {", 600)
+        self.assertIn(".preference(key: CheinInnerNavigation.self, value: true)", swipe)
+
+
 if __name__ == "__main__":
     unittest.main()
