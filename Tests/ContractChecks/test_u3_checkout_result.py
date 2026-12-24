@@ -71,5 +71,18 @@ class SignedOutTests(unittest.TestCase):
         self.assertIn(".task(id: flow.identity) {", sheet)
 
 
+class WaitlistGroupTests(unittest.TestCase):
+    def test_waitlist_is_one_state_row_then_actions_in_app_and_sample(self):
+        sheet = read(SHEET)
+        section = sheet.split("@ViewBuilder private var waitlistSection: some View {")[1].split("private func reloadCoupons")[0]
+        self.assertIn('header: { Text(verbatim: PlayCloseCopy.text("候补", "Waitlist", locale)) }', section)
+        self.assertIn("L11LiveStateRow(symbol: Self.waitlistSymbol(status.state),", section)
+        self.assertLess(section.index("waitlistStateRow(status)"), section.index('RegistrationPaperAction("registration.waitlist.reviewOffer")'))
+        sample = read("CheinUI/Sources/L11Checkout/LiveCheckoutSamples.swift").split("private var waitlist: some View {")[1].split("private var fees")[0]
+        self.assertIn('Text(t("候补", "Waitlist"))', sample)
+        self.assertIn("L11LiveStateRow(", sample)
+        self.assertLess(sample.index("L11LiveStateRow("), sample.index('t("加入候补", "Join waitlist")'))
+
+
 if __name__ == "__main__":
     unittest.main()

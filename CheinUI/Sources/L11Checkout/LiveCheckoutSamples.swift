@@ -92,14 +92,22 @@ struct L11LiveCheckoutSample: View {
         }
     }
 
+    /// The app's waitlist rows: state row (icon, title, line), then 刷新状态 and 加入候补, the footnote under the card.
     private var waitlist: some View {
-        L11LiveGroup(t("候补状态", "Waitlist status")) {
+        L11LiveGroup {
+            Text(t("候补", "Waitlist"))
+        } rows: {
             L11LiveCardRow(first: true, padded: false) {
-                L11LiveLineRow(t("本票种已满", "Sold out"), symbol: "clock", separator: false)
+                L11LiveStateRow(symbol: "clock", title: Text(t("当前未加入此候补队列。", "You are not on this waitlist.")), line: nil)
+            }
+            L11LiveCardRow(first: false) {
+                Text(t("刷新状态", "Refresh status")).font(.chein(.body, weight: .semibold))
             }
             L11LiveCardRow(first: false) {
                 Text(t("加入候补", "Join waitlist")).font(.chein(.body, weight: .semibold))
             }
+        } footer: {
+            Text(t("加入候补不会创建订单或扣费。获得名额后需重新报价并由你确认报名。", "Joining the waitlist does not create an order or charge you. An offer requires a fresh quote and your confirmation."))
         }
     }
 

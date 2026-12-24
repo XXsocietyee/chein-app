@@ -784,3 +784,40 @@ public struct L11LiveCheckoutPage<Groups: View, Dock: View>: View {
         .navigationBarTitleDisplayMode(.large)
     }
 }
+
+/// A state in one row (approved `waitlist`): lead icon, the state as title, one line under it. Texts, so a caller can
+/// pass localized keys or a live countdown.
+public struct L11LiveStateRow: View {
+    private let symbol: String
+    private let title: Text
+    private let line: Text?
+
+    public init(symbol: String, title: Text, line: Text?) {
+        self.symbol = symbol
+        self.title = title
+        self.line = line
+    }
+
+    public var body: some View {
+        HStack(spacing: 14) {
+            CheinPaperLeadIcon(symbol)
+            VStack(alignment: .leading, spacing: 3) {
+                title
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let line {
+                    line
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}

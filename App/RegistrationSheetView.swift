@@ -1300,22 +1300,10 @@ struct RegistrationSheetView: View {
                     if flow.isReadingWaitlist || flow.isMutatingWaitlist { RegistrationPaperBusy("registration.waitlist.loading") }
                     if flow.waitlistOutcomeUnknown { Text("registration.waitlist.unknown").foregroundStyle(.secondary) }
                     if let status = flow.waitlistStatus {
-                        Text(LocalizedStringKey("registration.waitlist.state." + status.state.rawValue))
-                        // MP baoming.wxml:247-268: each live state carries one explanatory line under its title.
-                        if RegistrationWaitlistCardCopy.hasDetail(status.state) {
-                            Text(LocalizedStringKey("registration.waitlist.detail." + status.state.rawValue)).foregroundStyle(.secondary)
-                        }
-                        if status.eligibility != .eligible {
-                            Text(LocalizedStringKey("registration.waitlist.eligibility." + status.eligibility.rawValue)).foregroundStyle(.secondary)
-                        }
-                        if status.state == .offered, let deadline = status.expiresAt {
-                            TimelineView(.periodic(from: .now, by: 1)) { context in
-                                if deadline > context.date {
-                                    LabeledContent("registration.waitlist.remaining") {
-                                        Text(timerInterval: context.date...deadline, countsDown: true).monospacedDigit()
-                                    }
-                                } else { Text("registration.waitlist.state.EXPIRED") }
-                            }
+                        // ui-3 (approved `waitlist`): the state and its one line in one row (icon, title, line),
+                        // the actions under it.
+                        waitlistStateRow(status)
+                        if status.state == .offered, status.expiresAt != nil {
                             RegistrationPaperAction("registration.waitlist.reviewOffer") { Task { await flow.reviewWaitlistOffer() } }
                                 .disabled(!flow.canEdit || flow.isReadingWaitlist)
                                 .accessibilityIdentifier("registration.waitlist.reviewOffer")
@@ -1377,7 +1365,39 @@ struct RegistrationSheetView: View {
                         }
                     }
                 }
-            } header: { Text("registration.waitlist.title") } footer: { Text("registration.waitlist.noAutoPayment") }
+            } header: { Text(verbatim: PlayCloseCopy.text("候补", "Waitlist", locale)) } footer: { Text("registration.waitlist.noAutoPayment") }
+        }
+    }
+    /// Icon, state title and one line: the time left while a place is held, else why the player cannot queue, else
+    /// the state's line (MP baoming.wxml:247-268).
+    private func waitlistStateRow(_ status: RegistrationWaitlistStatus) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            L11LiveStateRow(symbol: Self.waitlistSymbol(status.state),
+                            title: Text(LocalizedStringKey(waitlistTitleKey(status, now: context.date))),
+                            line: waitlistLine(status, now: context.date))
+        }
+        .registrationKitRow()
+    }
+    private func waitlistTitleKey(_ status: RegistrationWaitlistStatus, now: Date) -> String {
+        if status.state == .offered, let deadline = status.expiresAt, deadline <= now { return "registration.waitlist.state.EXPIRED" }
+        return "registration.waitlist.state." + status.state.rawValue
+    }
+    private func waitlistLine(_ status: RegistrationWaitlistStatus, now: Date) -> Text? {
+        if status.state == .offered, let deadline = status.expiresAt, deadline > now {
+            return Text("registration.waitlist.remaining") + Text(verbatim: " ")
+                + Text(timerInterval: now...deadline, countsDown: true).monospacedDigit()
+        }
+        if status.eligibility != .eligible {
+            return Text(LocalizedStringKey("registration.waitlist.eligibility." + status.eligibility.rawValue))
+        }
+        guard RegistrationWaitlistCardCopy.hasDetail(status.state) else { return nil }
+        return Text(LocalizedStringKey("registration.waitlist.detail." + status.state.rawValue))
+    }
+    private static func waitlistSymbol(_ state: RegistrationWaitlistState) -> String {
+        switch state {
+        case .offered, .claimed, .converted: return "checkmark"
+        case .cancelled, .expired, .rejected: return "xmark"
+        case .none, .waiting, .requested: return "clock"
         }
     }
     private func reloadCoupons() async {
