@@ -121,7 +121,7 @@ enum L10EventLine {
     }
 
     static func parts(_ session: L10TeamSessionData?, joined: Int? = nil, capacity: Int? = nil, lang: CheinLang,
-                      timeZone: TimeZone = CheinZone.player) -> Parts? {
+                      timeZone: TimeZone = CheinZone.eventFallback()) -> Parts? {
         guard let session, !session.isEmpty else { return nil }
         let time: String? = session.start.map { (start: Date) -> String in when(start, lang: lang, timeZone: timeZone) }
         let count: String? = members(joined: joined, capacity: capacity, lang: lang)
@@ -131,8 +131,8 @@ enum L10EventLine {
         return Parts(title: title, subtitle: pieces.isEmpty ? nil : pieces.joined(separator: " · "))
     }
 
-    /// 12月13日 周六 19:30 / Sat Dec 13 19:30 (team.js `.td-topic` line), in the event's zone (else the phone's).
-    static func when(_ start: Date, lang: CheinLang, timeZone: TimeZone = CheinZone.player) -> String {
+    /// 12月13日 周六 19:30 / Sat Dec 13 19:30 (team.js `.td-topic` line), in the event's zone (`CheinZone.eventFallback`).
+    static func when(_ start: Date, lang: CheinLang, timeZone: TimeZone = CheinZone.eventFallback()) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: lang == .en ? "en_US_POSIX" : "zh_CN")
         format.calendar = Calendar(identifier: .gregorian)
