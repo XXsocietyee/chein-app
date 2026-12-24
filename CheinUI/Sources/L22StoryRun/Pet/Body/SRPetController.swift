@@ -140,7 +140,10 @@ import UIKit
     func say(_ text: String?, duration: Double?) {
         guard let text = text.map(pet.fill), !text.isEmpty else { bubble = nil; bubbleLeft = nil; return }
         let head = place.speech
-        bubble = Bubble(text: text, x: head.x, y: head.y); bubbleLeft = duration
+        bubble = Bubble(text: text, x: head.x, y: head.y)
+        // 太长要拆成几段的，等最后一段说完再收。
+        let say = SRPetPlace.say(width: camera.width, height: camera.height)
+        bubbleLeft = duration.map { max($0, SRPetBubble.hold(text, say: say, widest: SRPetTalk.widest(screen: camera.width, side: say.side))) }
         UIAccessibility.post(notification: .announcement, argument: "\(pet.name)：\(text)")
         canvas?.wake()
     }
@@ -432,7 +435,7 @@ struct SRPetView: View {
             if let bubble = controller.bubble {
                 let say = SRPetPlace.say(width: controller.camera.width, height: controller.camera.height)
                 let at = SRPetPlace.bubble(head: (bubble.x, bubble.y), width: size.width, height: size.height, screen: controller.camera.width, top: min(top, say.top))
-                SRPetBubble(text: bubble.text, tail: at.tail, say: say)
+                SRPetBubble(text: bubble.text, tail: at.tail, say: say, widest: SRPetTalk.widest(screen: controller.camera.width, side: say.side))
                     .fixedSize()
                     .background { GeometryReader { g in Color.clear.onChange(of: g.size, initial: true) { _, now in size = now } } }
                     .position(x: at.x, y: at.y)
@@ -448,30 +451,21 @@ struct SRPetView: View {
     }
 }
 
-/// 一行放得下就包紧，放不下就折行，框撑满 270（字占 234）。
-private struct SRPetBubbleFold: Layout {
-    let widest: Double
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let text = subviews.first else { return .zero }
-        let most = min(widest, proposal.width ?? widest), one = text.sizeThatFits(.unspecified)
-        return one.width <= most ? one : CGSize(width: most, height: text.sizeThatFits(ProposedViewSize(width: most, height: nil)).height)
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
-    }
-}
-
 /// 白底黑字的一句话，尾巴指着头。
 struct SRPetBubble: View {
     let text: String
     var tail = 0.0, underlined = false, say = SRPetPlace.Say()
+    /// 字最宽能到多少：平常的宽放不下四行、或者系统字号大了，才放宽到这里。不给就不放宽。
+    var widest: Double?
     @ScaledMetric(relativeTo: .callout) private var grown = 1.0
     var body: some View {
-        let letter = say.letter * grown, words = SRWrap.fold(text, per: min(SRWrap.say, say.most / letter))
-        SRPetBubbleFold(widest: say.most) {
-            Text(Self.full(words)).hidden().overlay(alignment: .topLeading) { Text(words).underline(underlined).foregroundStyle(Color(white: 0.07)) }
+        let letter = SRPetTalk.letter(say.letter, grown: grown)
+        // 折行在这里定死，框跟着字走；系统不再折，也就不会切。
+        SRPetPages(parts: Self.parts(text, say: say, widest: widest, grown: grown), seconds: SRPetTalk.seconds) { words in
+            Text(Self.full(words)).hidden().overlay(alignment: .topLeading) { Text(words).underline(underlined).foregroundStyle(Color(white: 0.07)).fixedSize() }
                 .font(.system(size: letter, weight: .medium))
-                .multilineTextAlignment(.leading).lineSpacing(max(0, say.line - say.letter * 1.193))
+                .multilineTextAlignment(.leading).lineSpacing(max(0, say.line - say.letter * 1.193) * max(1, grown))
+                .fixedSize()
         }
             .padding(.vertical, say.above + max(0, say.line - say.letter * 1.193) / 2).padding(.horizontal, say.side)
             .background {
@@ -482,6 +476,12 @@ struct SRPetBubble: View {
                     .compositingGroup().shadow(color: .black.opacity(0.18), radius: 12, y: 6)
             }
     }
+    @MainActor static func parts(_ text: String, say: SRPetPlace.Say, widest: Double?, grown: Double) -> [[String]] {
+        let most = min(widest ?? say.most, say.most * max(1, grown))
+        return SRPetRuler.parts(text, letter: SRPetTalk.letter(say.letter, grown: grown), weight: .medium, most: most, widest: widest ?? say.most)
+    }
+    /// 拆成几段的话，全说完要几秒；不用拆就是 0。
+    @MainActor static func hold(_ text: String, say: SRPetPlace.Say = .init(), widest: Double?) -> Double { SRPetTalk.hold(parts(text, say: say, widest: widest, grown: SRPetRuler.grown(.callout))) }
     /// 系统把行尾的句号收窄半格，网页留整格。拿整格的字撑出宽度，画的还是原来那句。
     private static func full(_ words: String) -> String {
         words.split(separator: "\n", omittingEmptySubsequences: false).map { line in line.last.map { "。，！？、；：".contains($0) } == true ? line.dropLast() + "口" : line }.joined(separator: "\n")

@@ -14,11 +14,17 @@ public struct QZPetBubble: Equatable, Sendable {
     public var round = 18.0, sharp = 5.0, tip = Tip.bottomRight
     /// 宠物缩得太小时，气泡自己放大回来。
     public var grow = 1.0
-    /// 折行以后每行差不多长。
-    public var isBalanced = false
 
     /// 字最宽多少。
     public var room: Double? { width.map { $0 - padX * 2 } }
+
+    /// 宠物缩小了气泡也跟着小：字在屏幕上不到 13 就再放大这么多倍。`scale` 是系统字号放大了多少。
+    public func lift(spot: QZPetSpot, scale: Double) -> Double { max(1, 13 / max(0.1, type.size * scale * spot.scale * grow)) }
+    /// 字最宽能到多少，另一头离屏幕边至少 14。和 `room` 一样，按图自己的点算。
+    public func widest(spot: QZPetSpot, screen: Double) -> Double {
+        let free = left.map { spot.edge - $0 * spot.scale } ?? screen - spot.edge - right * spot.scale
+        return (free - 14) / max(0.1, spot.scale * grow) - padX * 2
+    }
 
     static func wrong(_ kind: QZKind, isDot: Bool, spot: QZPetSpot) -> QZPetBubble {
         var b = QZPetBubble()
@@ -36,7 +42,7 @@ public struct QZPetBubble: Equatable, Sendable {
             b.bottom = 60; b.width = 236
         case .choice where isDot:
             b.right = 72; b.bottom = 61; b.width = 86; b.type = QZShellType(size: 14, leading: 1.35)
-            b.padX = 8; b.padY = 6; b.round = 14; b.sharp = 4; b.isBalanced = true
+            b.padX = 8; b.padY = 6; b.round = 14; b.sharp = 4
         case .choice:
             b.bottom = 61; b.padX = 14; b.padY = 7
         case .image:
@@ -59,11 +65,11 @@ public struct QZPetBubble: Equatable, Sendable {
     /// 右边留 35，左边留 28；再宽的屏也不超过 327。
     static func lowWidth(_ layout: QZShellLayout) -> Double { min(327, layout.width - 63) }
     /// 站在「继续」右边时气泡放多高：最好让开它举起来的手（离底 120），回应太近就往下让，最低也比按钮高 8（离底 104）。
-    /// 一行放不下折成两行；还碰到回应就是 nil，不说。
+    /// 一行放不下就折，最多四行；还碰到回应就是 nil，不说。
     static func above(_ line: String, base: Double, replyBottom: Double?, layout: QZShellLayout, scale: Double) -> Double? {
         let k = min(1.3, max(1, scale)), size = 15 * k
         let rows = QZText.wrap(line, lowWidth(layout) - 26, { $0.reduce(0.0) { $0 + ($1.isASCII ? 0.55 : 1.0) * size } }).count
-        guard rows > 0, rows < 3 else { return nil }
+        guard rows > 0, rows < 5 else { return nil }
         let height = Double(rows) * 21 * k + 12, most = layout.height - (replyBottom ?? 0) - 4 - height
         return most < base + 104 ? nil : min(base + 120, most)
     }

@@ -65,6 +65,8 @@ public struct QZPetVisit: Equatable, Sendable {
     public var kind = QZKind.choice, isDot = false
     /// 底下放不下气泡，这句话贴到「提示」旁边。
     public var besideHint = false
+    /// 屏幕多宽：气泡再宽也不出去。外壳放它进来时填。
+    public var screen = 390.0
 
     /// 抬头。抬过了、没有这回事就返回 false。
     public mutating func lookUp() -> Bool {

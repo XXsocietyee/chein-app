@@ -7,8 +7,9 @@ enum SRWrap {
     static let say = 13.0
 
     static func fold(_ text: String, per: Double) -> String { lines(text, per: per).joined(separator: "\n") }
-    static func lines(_ text: String, per: Double) -> [String] {
-        text.split(separator: "\n", omittingEmptySubsequences: false).flatMap { row(String($0), max(2, per)) }
+    /// measure：这几个字有几个字宽。不给就按表估；要按真的字量，把量好的传进来。
+    static func lines(_ text: String, per: Double, measure: (String) -> Double = SRWrap.width) -> [String] {
+        text.split(separator: "\n", omittingEmptySubsequences: false).flatMap { row(String($0), max(2, per), measure) }
     }
     static func width(_ text: String) -> Double { text.reduce(0) { $0 + wide($1) } }
 
@@ -32,7 +33,7 @@ enum SRWrap {
         return false
     }
 
-    private static func units(_ p: String, _ per: Double) -> [String] {
+    private static func units(_ p: String, _ per: Double, _ width: (String) -> Double) -> [String] {
         var u: [String] = [], glue = false
         for c in p {
             if let z = u.last, let e = z.last, glue || stop.contains(c) || c == " " || latin(c, "'%.:-") && latin(e, "'.:-") && width(z) + 1 <= per { u[u.count - 1].append(c) } else { u.append(String(c)) }
@@ -41,9 +42,9 @@ enum SRWrap {
         return u
     }
 
-    private static func row(_ p: String, _ per: Double) -> [String] {
+    private static func row(_ p: String, _ per: Double, _ width: (String) -> Double) -> [String] {
         if width(trim(p)) <= per + 0.01 { return [p] }
-        let u = units(p, per), n = u.count, all = width(p)
+        let u = units(p, per, width), n = u.count, all = width(p)
         func text(_ i: Int, _ j: Int) -> String { trim(u[i..<j].joined()) }
         func lone(_ i: Int, _ j: Int) -> Bool { u[i..<j].joined().filter { $0 != " " && !stop.contains($0) && !open.contains($0) }.count < 2 }
         // 在第 j 个后面断有多不好：句末不扣，逗号扣一点，词中间扣得多。

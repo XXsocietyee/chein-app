@@ -317,11 +317,11 @@ struct SRDuelLeadView: View {
 
     var body: some View {
         // 最长那一行也要放得下；再大就压到骰子了。
-        let longest = CGFloat(max(1, lines.map(\.count).max() ?? 1)), size = min(type, 42, width / longest * 0.98)
+        let fit = SRPetTalk.lead(lines, width: Double(width), type: Double(type), measure: SRPetRuler.ems(lines.joined(), letter: 24, weight: .heavy)), size = CGFloat(fit.size)
         TimelineView(.animation(paused: reduceMotion || isSettled || start == nil)) { time in
             let t: Double = reduceMotion || isSettled ? .infinity : start.map { time.date.timeIntervalSince($0) } ?? 0
             VStack(spacing: 0) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { j, line in
+                ForEach(Array(fit.lines.enumerated()), id: \.offset) { j, line in
                     HStack(spacing: 0) {
                         ForEach(Array(line.enumerated()), id: \.offset) { i, letter in
                             let p = SRDuelLead.pose(at: t - SRDuelLead.delay(line: j, index: i))
@@ -346,7 +346,7 @@ struct SRDuelLeadView: View {
         .accessibilityHidden(isGone)
         .task {
             start = Date()
-            let last = SRDuelLead.delay(line: lines.count, index: lines.map(\.count).max() ?? 0) + SRDuelLead.length
+            let last = SRDuelLead.delay(line: max(lines.count, SRPetTalk.rows), index: lines.map(\.count).max() ?? 0) + SRDuelLead.length
             try? await Task.sleep(for: .seconds(last))
             if !Task.isCancelled { isSettled = true }
         }

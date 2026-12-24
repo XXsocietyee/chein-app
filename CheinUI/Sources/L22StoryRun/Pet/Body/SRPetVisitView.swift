@@ -39,6 +39,10 @@ struct SRPetVisitView: View {
     @State private var pose = SRPetVisit.Pose()
     /// 走掉以后还要留一会儿才拆，让它缩回去。
     @State private var side: SRPetVisit.Side?
+    @State private var width = 390.0
+    /// 站在「继续」右边时那句话的框多高。
+    @State private var lowHeight = 30.0
+    @ScaledMetric(relativeTo: .subheadline) private var grown = 1.0
 
     private var isBad: Bool { pose.side == .bad || side == .bad }
     /// 回复太长，上面没地方：缩到一半站在「继续」右边，话放到底下那条空里。外面看它，把「继续」往左让到离右边 98。
@@ -49,7 +53,7 @@ struct SRPetVisitView: View {
 
     var body: some View {
         ZStack(alignment: isLeft ? .bottomLeading : .bottomTrailing) {
-            Color.clear.allowsHitTesting(false)
+            Color.clear.allowsHitTesting(false).onGeometryChange(for: Double.self) { Double($0.size.width) } action: { width = $0 }
             if let side {
                 HStack(alignment: .top, spacing: -14) {
                     if !isLeft { bubble }
@@ -73,9 +77,14 @@ struct SRPetVisitView: View {
                 .modifier(SRPetArrive(side: side, isIn: pose.isIn, reduced: reduced, spot: spot, seconds: pose.arrive))
             }
             if isLow, let line = pose.line {
-                Text(stage.pet.fill(line)).font(.subheadline.weight(.semibold)).foregroundStyle(Color(white: 0.07)).lineLimit(1).minimumScaleFactor(0.6)
+                // 最多四行，字不缩。按钮底下那条空只够一行，再高就挪到它头顶上。
+                let letter = SRPetTalk.letter(15, grown: grown), widest = width - 26 - SRPetTalk.margin - 26
+                SRPetPages(parts: SRPetRuler.parts(stage.pet.fill(line), letter: letter, weight: .semibold, most: widest, widest: widest, comfy: .infinity), seconds: SRPetTalk.seconds) { words in
+                    Text(words).font(.system(size: letter, weight: .semibold)).foregroundStyle(Color(white: 0.07)).fixedSize()
+                }
                     .padding(.vertical, 6).padding(.horizontal, 13).background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 15, bottomLeadingRadius: 15, bottomTrailingRadius: 15, topTrailingRadius: 4))
-                    .padding(.trailing, 26).padding(.bottom, 7).transition(.opacity).allowsHitTesting(false).accessibilityHidden(true)
+                    .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { lowHeight = $0 }
+                    .padding(.trailing, 26).padding(.bottom, SRPetTalk.lowBottom(height: lowHeight, floor: floor)).transition(.opacity).allowsHitTesting(false).accessibilityHidden(true)
             }
             if isBad, spot.hidesBubble, pose.offersHint {
                 Button { stage.tap() } label: {
@@ -94,8 +103,9 @@ struct SRPetVisitView: View {
 
     @ViewBuilder private var bubble: some View {
         if let line = pose.line, !isLow, !(isBad && spot.hidesBubble) {
-            SRPetBubble(text: stage.pet.fill(line), tail: 0, underlined: pose.offersHint)
-                .frame(maxWidth: isBad ? spot.bubble : 210, alignment: isLeft ? .leading : .trailing).fixedSize(horizontal: false, vertical: true)
+            // 框和它挨着，叠 14；另一头离屏幕边至少 14
+            let pads = SRPetPlace.Say().side * 2, beside = (isBad ? spot.side : 4) + 150 * size - 14
+            SRPetBubble(text: stage.pet.fill(line), tail: 0, underlined: pose.offersHint, say: .init(most: (isBad ? spot.bubble : 210) - pads), widest: max((isBad ? spot.bubble : 210) - pads, width - beside - SRPetTalk.margin - pads))
                 .transition(.scale(scale: 0.94, anchor: isLeft ? .bottomLeading : .bottomTrailing).combined(with: .opacity))
         }
     }
