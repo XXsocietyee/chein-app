@@ -85,6 +85,8 @@ import SwiftUI
     private var rollStart = 0.0, shuffleAt = 0.0, swing = 0.0, stepsLeft = false, tauntAt = Double.infinity, taunt = 0
     /// 骰子和宠物的光交给输赢那一层了。
     private var isHandedOver = false
+    /// 结果没到，它正走过去要拨那颗骰子。眼睛抬多高：骰子飞过它头顶时跟着拔高。
+    private var isReaching = false, lookUp = 0.0
     /// 松手那一刻的光。
     private var carriedHeat: Double?
     /// 点了「认了」，它正说着最后那一句；从什么时候开始说的，至少留多久。
@@ -98,7 +100,7 @@ import SwiftUI
     var setOffAt: Double?
     /// 靠加成越过门槛的那一把。
     private(set) var leaped = false
-    private var landedAt = 0.0, bounces = 0, askRun = 0, loose = 0, nudge = DGNudge()
+    private var landedAt = 0.0, askRun = 0, loose = 0, nudge = DGNudge()
 
     /// origin：故事里那颗骰子（中心、多宽），整屏坐标。known：上次走到一半，服务器上已经有的结果。
     init(input: SRDuelInput, look: DGLook, palette: DGPalette, camera: DGCamera, server: SRDuelServer, die: SRDuelDie, rival: SRDuelRival?,
@@ -409,19 +411,19 @@ import SwiftUI
         while let effect = rest.popFirst() {
             let tail = rest
             switch effect {
-            case .requestRoll: ask(limit: SRDieLoop.patience, late: .rollTimedOut) { .receipt(try await $0.roll()) }
-            case .requestReroll: ask(limit: SRDieLoop.patience, late: .rollTimedOut) { .receipt(try await $0.reroll()) }
+            case .requestRoll: ask(limit: SRDieMotion.patience, late: .rollTimedOut) { .receipt(try await $0.roll()) }
+            case .requestReroll: ask(limit: SRDieMotion.patience, late: .rollTimedOut) { .receipt(try await $0.reroll()) }
             case .acceptResult: ask(limit: 8, late: .networkFailed) { .receipt(try await $0.accept()) }
             case .submitDeal(let stats): ask(limit: 8, late: .networkFailed) { .dealAccepted(try await $0.submit(stats)) }
-            case .refetchState:   // 正滚着就只等到够八秒为止，不从头再等
-                ask(limit: phase == .rolling ? max(0.1, min(4, SRDieLoop.patience - (clock.now - rollStart))) : 4, late: .networkFailed) { .stateFetched(try await $0.current()) }
+            case .refetchState:   // 正滚着就只等到够 SRDieMotion.patience 秒为止，不从头再等
+                ask(limit: phase == .rolling ? max(0.1, min(4, SRDieMotion.patience - (clock.now - rollStart))) : 4, late: .networkFailed) { .stateFetched(try await $0.current()) }
 
             case .prompt: prompt()
             case .hold: lift()
             case .toss(let x, let y): thrown(x, y)
             case .settle(let receipt): settle(receipt)
             case .returnToHand:   // 没掷成：骰子回到手里，宠物凑近看一眼，再请你扔
-                guide.isRetry = true
+                guide.isRetry = true; isReaching = false
                 petPlay(.sniff, 1.3)
                 act { me in
                     await me.die.returnToHand()
@@ -532,7 +534,7 @@ import SwiftUI
         isMyTurn = false; guide.isOpen = true; guide.isRetry = false; guide.hide(); showGuide()
         push = 0
         speak(nil)
-        rollStart = clock.now; shuffleAt = 0; bounces = 0
+        rollStart = clock.now; shuffleAt = 0; isReaching = false
         // 滚的时候里面的光停在松手那一刻：摇得越凶，飞出去越亮。
         die.setHeat(heat)
         die.toss(velocityX: x, velocityY: y)   // 手里扔出来的已经在飞了，这一句不起作用
@@ -543,7 +545,31 @@ import SwiftUI
         foeGoal = 0.45
     }
 
+    /// 骰子立着转、结果还没到：它走过去，再过 left 秒骰子要倒，伸手正好碰到。给力的是骰子那边，碰到的那一刻叫 flick。
+    private func reach(_ left: Double) {
+        guard phase == .rolling, !clock.rushing, !clock.reduced, let spot = dieSpot else { return }
+        isReaching = true
+        leaning = 0; stretch = 0
+        let wind = 0.28   // 「戳」那个动作抬手到碰着用这么久
+        petPlay(.walkf, max(0.1, left - wind))
+        // 站在骰子后面一点、偏左，手够得着，也不挡它。
+        go(to: DGGround(distance: spot.distance + 3.4, x: spot.x - 2.6), speed: 5)
+        later(max(0, left - wind)) { me in
+            guard me.isReaching, me.phase == .rolling else { return }
+            me.petPlay(.poke, 0.8)
+        }
+    }
+    /// 正要拨，结果到了：收手，退回去接着看。
+    private func withdraw() {
+        guard isReaching else { return }
+        isReaching = false
+        watch()
+        petBusyUntil = 0
+        step(-1.6, speed: 5)
+    }
+
     private func settle(_ receipt: DGReceipt) {
+        withdraw()
         let tense = SRDuelTimeline.tense(receipt: receipt, need: input.need)
         // 另一台手机已经重掷过：这里先看见幸运烧光，再落到新的数上。
         let burnt = machine.isReroll ? nil : receipt.previous?.luck
@@ -565,12 +591,23 @@ import SwiftUI
     private func dieBeat(_ beat: SRDieBeat) {
         guard !isOver else { return }
         switch beat {
-        case .bounce(_, let strength, let wall):
-            if !wall, let spot = dieSpot { ripple(spot, max(0.25, strength)) }
+        case .hit(let i, let k, let wall, let x, let z, _):
+            // 波、灰、它缩那一下都跟着这一下的力：重就重，轻就轻。
+            if !wall {
+                let spot = DGGround(distance: -z, x: x)
+                ripple(spot, max(0.12, k))
+                if k > 0.2 { dust(at: spot, 1 + Int(5 * k)) }
+            }
             guard phase == .rolling, !clock.rushing else { return }
-            flinch(max(0.1, strength))
-            if bounces == 0 { rival?.hop(4) }
-            bounces += 1
+            flinch(max(0.1, k))
+            if i == 0 { rival?.hop(4) }
+        case .spin(let left): reach(left)
+        case .flick:
+            guard phase == .rolling else { return }
+            isReaching = false
+            pet.squash(4)
+            watch()
+            step(-1.6, speed: 5)
         case .slow(let near):
             guard phase == .rolling, !clock.rushing, let receipt = machine.receipt else { return }
             push = 0.2 + 0.35 * SRDuelTimeline.tense(receipt: receipt, need: input.need)
@@ -900,6 +937,7 @@ import SwiftUI
         glow(dt)
         if !clock.reduced, !isHandedOver { posture(dt, now) }
         if isWatching, now >= petBusyUntil { gaze(die.onScreen.x) }
+        crane(dt)
         if phase == .waiting, !isHeld, !clock.reduced, now > tauntAt { tauntAt = now + Double.random(in: 2.3...3.6); teaseOnce() }
         everyFrame?()
         lightGround()
@@ -947,8 +985,8 @@ import SwiftUI
         if phase == .rolling {   // 越滚越坐不住：来回倒脚，越倒越快
             let e = min(1, (now - rollStart) / 2.6)
             swing += (5 + e * 9) * dt
-            leaning = sin(swing) * (0.05 + 0.1 * e)
-            if now > shuffleAt {
+            leaning = isReaching ? 0 : sin(swing) * (0.05 + 0.1 * e)
+            if now > shuffleAt, !isReaching {
                 shuffleAt = now + 0.42 - 0.2 * e
                 stepsLeft.toggle()
                 go(to: DGGround(distance: post.distance, x: home.x - 0.4 + (stepsLeft ? -0.55 : 0.55)), speed: 5)
@@ -956,7 +994,8 @@ import SwiftUI
             }
         }
         // 一直顶着的劲儿：身子是弹簧，每一帧推一点才停得住。
-        if stretch != 0 { pet.squash(stretch * 210 * dt) }
+        let tall = stretch + lookUp * 0.14
+        if tall > 0.001 || stretch != 0 { pet.squash(tall * 210 * dt) }
         if leaning != 0 { pet.lean(leaning * 62.5 * dt) }
     }
 
@@ -1095,6 +1134,12 @@ import SwiftUI
         guard seen != clip.rawValue else { return }
         seen = clip.rawValue
         pet.hold(clip, frame: 1)
+    }
+
+    /// 骰子飞得比它头顶还高：跟着拔高身子抬头，落下来再放松。
+    private func crane(_ dt: Double) {
+        let at = die.onScreen, goal = phase == .rolling && !isReaching && !clock.reduced && at.radius > 0 ? min(1, max(0, (pet.headOnScreen.y - at.y) / 120)) : 0
+        lookUp += (goal - lookUp) * (1 - exp(-dt * 9))
     }
 
     private func flinch(_ v: Double) {

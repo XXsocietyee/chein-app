@@ -1,10 +1,19 @@
 import Foundation
 
-/// 演到哪一步了。外面照着它震、让宠物有反应。
+/// 演到哪一步了。外面照着它震、溅灰、让宠物有反应。throw、top、hit、spin、flick 的名字和网页 die.js 的口子一样，定了不改。
+/// 每一帧离地几颗高在 SRDieBody.lift。
 enum SRDieBeat: Equatable, Sendable {
-    case thrown(power: Double)
-    case bounce(index: Int, strength: Double, wall: Bool)
-    /// 最后一次翻棱之前放慢；near 是还在争的几个数。
+    /// 出手：力气 0…1，往上的速度。
+    case `throw`(power: Double, up: Double)
+    /// 到最高点。
+    case top
+    /// 磕地：第几下（从 0 起）、力 0…1（第一下 1，后面只会更小）、是不是撞边、在哪、撞上去多快。
+    case hit(i: Int, k: Double, wall: Bool, x: Double, z: Double, v: Double)
+    /// 结果没到，立在一个角上转起来了；再过 left 秒要倒，宠物那时候得伸手到。
+    case spin(left: Double)
+    /// 宠物碰到它、又抛起来的那一刻。之后的 hit 从 i = 0、k = 1 重新数。
+    case flick
+    /// 最后一次翻棱之前；near 是还在争的几个数。放的快慢不变，只给镜头和宠物用。
     case slow(near: [Int])
     case settled(face: Int)
     /// 进场落地、原地示范落回来。
@@ -31,17 +40,32 @@ struct SRDieMotion: Sendable {
     var reduced = false
     /// 正等着玩家动手：里面的光一直呼吸，不歇。
     var inviting = true
+    /// 屏幕上别的骰子（点），停的时候不压着。
+    var avoid: [(x: Double, y: Double, radius: Double)] = []
     /// 外面给的光，nil 是自己呼吸。
     var heat: Double?
     /// 上一步到现在发生的事，读完要清。
     private(set) var beats: [SRDieBeat] = []
 
-    private(set) var loop: SRDieLoop?
-    private var plan: SRDiePlan?, joined: (at: Double, plan: SRDiePlan)?
+    /// 正在放的这一把，和到了的点数。
+    private(set) var track: SRDieTrack?
+    private(set) var plan: SRDiePlan?
+    private var seek: SRDieSeek?
+    /// 先算好等着用的：结果没到时立起来转的那一把；宠物拨起来以后的下一把。
+    private var standing: SRDieTrack?, next: SRDieTrack?
+    /// 立着转了没有；宠物拨过几回。
+    private(set) var stood = false
+    private(set) var flicks = 0
+    private var landed = false, topped = false, spun = false, seed: UInt64 = 0
+    /// 这一把放到第几秒。
     private(set) var flight = 0.0
     /// 从出手起一共滚了几秒，等点数的那一段也算。
-    private var aloft = 0.0
-    private var hit = 0, bounces = 0, slowed = false, hurry = false
+    private(set) var aloft = 0.0
+    private var hit = 0, slowed = false, hurry = false
+    /// 点按钮的那一把：骰子在手边站着的时候就先算好。
+    private var ready: (seek: SRDieSeek, track: SRDieTrack)?
+    /// 还差哪一把没算，见 wish。
+    private var asked = 0
     private var lift = 0.0, fall = 0.0
     private var carry: SRDieCarry?, target = DGVec3(0, 0, 0)
     /// 摇得多用力，0…1.1；拎起来从零算，不晃就慢慢落。
@@ -55,6 +79,12 @@ struct SRDieMotion: Sendable {
     private var lens = SRDieLens(), stays = false
     private var away: Bool { flying || mode == .resting || mode == .idle && stays }
 
+    /// 等超过这么久，外面该叫 returnToHand 了；没人来收，再过两秒自己回手里。
+    static let patience = 35.0, longest = 37.0
+    /// 旁白的「掷」按钮给的力，和 SRDuelDirector.throwByButton 一样。
+    static let button = (x: 0.15, y: -1.3)
+    /// 挑停在哪的时候用的镜头：不算这一刻推了多少、横着挪了多少，停稳时它早回正了。
+    private var level: DGCamera { var c = camera; c.push = 0; c.pan = 0; return c }
     static let radius = SRDieGeometry.radius
     static let floor = SRDieGeometry.inner * SRDieGeometry.radius
     /// 拎着走过这么多点算晃了一下：头一下早一点，后面隔得匀。
@@ -100,7 +130,7 @@ struct SRDieMotion: Sendable {
     private mutating func moveHome() {
         if mode == .idle || mode == .hidden { position = home }
         // 转屏、分屏时正滚着的那一把是按旧场地算的，直接收到结果。
-        if mode == .rolling || joined != nil { finish() }
+        if mode == .rolling { finish() }
     }
 
     // MARK: 进场
@@ -130,6 +160,7 @@ struct SRDieMotion: Sendable {
         if turning != nil { turning = nil; beats.append(.turned) }
         mode = .held
         stays = false
+        ready = nil
         carry = SRDieCarry(position: position, rotation: rotation)
         target = position
         charge = 0; travel = 0; nextShake = Self.firstShake
@@ -157,22 +188,73 @@ struct SRDieMotion: Sendable {
         body.thrown()
         body.want(.heat, 0.78, 22)
         body.kick(1)
-        aloft = 0
-        flight = 0; hit = 0; bounces = 0; slowed = false; hurry = false; joined = nil; plan = nil; quiet = 0
-        let l = SRDieLoop(throwing: SRDieThrow(velocityX: velocityX, velocityY: velocityY, start: position, rotation: rotation), camera: camera, seed: seed)
-        loop = l
+        aloft = 0; quiet = 0; flicks = 0; hurry = false; plan = nil
+        self.seed = seed
+        let thrown = SRDieThrow(velocityX: velocityX, velocityY: velocityY, start: position, rotation: rotation), find = SRDieSeek(thrown: thrown, camera: level, avoid: avoid)
+        // 点按钮的，手边站着的时候早算好了；甩的当场算，画出第一格以前就定下来。
+        let t = find.matches(ready?.seek) ? ready!.track : find.quick(seed: seed)
+        ready = nil
+        begin(t, find)
         mode = .looping
-        body.kick(0.3 + 0.4 * l.power)
-        beats.append(.thrown(power: l.power))
+        body.kick(0.3 + 0.4 * t.launch.power)
+        beats.append(.throw(power: t.launch.power, up: t.launch.velocity.y))
     }
 
-    /// 计划算好了。接缝已经过了就返回 false，外面往后挪一点再算。
-    mutating func join(at: Double, plan p: SRDiePlan) -> Bool {
-        guard mode == .looping else { return true }
-        if hurry { joined = (at, p); finish(); return true }
-        guard at >= flight else { return false }
-        joined = (at, p)
-        return true
+    /// 从头放这一把。
+    private mutating func begin(_ t: SRDieTrack, _ from: SRDieSeek) {
+        track = t; seek = from
+        standing = nil; next = nil
+        flight = 0; hit = 0; slowed = false; landed = false; topped = false; stood = false; spun = false
+        asked += 1
+    }
+
+    /// 要提前算的一把：外面拿到后台去算，算完用 grant 交回来。没来得及交的，用到那一刻自己当场算一把，不会卡住。
+    struct Wish: Sendable {
+        enum Kind: Equatable, Sendable { case ready, standing, next }
+        let kind: Kind
+        fileprivate let id: Int, seek: SRDieSeek, track: SRDieTrack?, seed: UInt64
+        func work() -> SRDieTrack {
+            switch kind {
+            case .ready, .next: return seek.toss(seed: seed, tries: 4000)
+            case .standing: return seek.standing(after: track!, seed: seed, tries: 60)
+            }
+        }
+    }
+
+    /// 现在最该先算的那一把；都有了就是 nil。
+    var wish: Wish? {
+        if reduced { return nil }
+        if mode == .idle, inviting, turning == nil, position == home {
+            // 站着等人掷：照点按钮的先算一把。
+            let t = SRDieThrow(velocityX: Self.button.x, velocityY: Self.button.y, start: position, rotation: rotation), find = SRDieSeek(thrown: t, camera: level, avoid: avoid)
+            return find.matches(ready?.seek) ? nil : Wish(kind: .ready, id: asked, seek: find, track: nil, seed: seed &+ 77)
+        }
+        guard mode == .looping, let track, let seek else { return nil }
+        if !landed { return standing == nil ? Wish(kind: .standing, id: asked, seek: seek, track: track, seed: seed &+ 11) : nil }
+        guard stood, next == nil else { return nil }
+        let at = track.pose(at: flickAt(track))
+        let t = SRDieThrow(velocityX: 0, velocityY: 0, start: at.position, rotation: at.rotation)
+        return Wish(kind: .next, id: asked, seek: SRDieSeek(thrown: t, camera: level, avoid: avoid), track: nil, seed: seed &+ UInt64(flicks + 1) &* 7_368_787)
+    }
+
+    mutating func grant(_ w: Wish, _ t: SRDieTrack) {
+        guard w.id == asked else { return }
+        switch w.kind {
+        case .ready: if mode == .idle { ready = (w.seek, t) }
+        case .standing: if !landed { standing = t }
+        case .next: if stood, next == nil { next = t }
+        }
+    }
+
+    /// 宠物在第几秒拨：立着的快倒了就拨；没立起来的，停稳以前一点。
+    private func flickAt(_ t: SRDieTrack) -> Double { t.fall > 0 ? t.fall : max(t.firstHit, t.duration - 0.25) }
+
+    /// 服务器的点数到了：接在正放着的这一把上，只换编号。
+    mutating func answer(_ face: Int) {
+        guard mode == .looping, let track else { return }
+        plan = SRDiePlan(track: track, face: face, now: flight)
+        mode = .rolling
+        if hurry { finish() }
     }
 
     /// 原地左右晃一点做示范，x 是离原位几个场景单位。不是轮到你动手的时候不动，返回 false。
@@ -194,7 +276,7 @@ struct SRDieMotion: Sendable {
 
     /// 直接到落定：朝向和数字都对。
     mutating func finish() {
-        guard let p = plan ?? joined?.plan else { hurry = true; return }
+        guard let p = plan else { hurry = true; return }
         let end = p.pose(at: p.duration)
         land(p.face, end)
     }
@@ -202,7 +284,7 @@ struct SRDieMotion: Sendable {
     /// 不滚，直接摆好：减弱动态，或者画面没在跑。
     mutating func place(face: Int, avoid: [(x: Double, y: Double, radius: Double)]) {
         let yard = SRDieYard(camera: camera), d = yard.middle
-        let spot = SRDieJudge(yard: yard, camera: camera, avoid: avoid, radius: Self.radius, power: 0, length: 0).place(x: 0, distance: d)
+        let spot = SRDieJudge(yard: yard, camera: camera, avoid: avoid, radius: Self.radius, heft: .standard, length: nil).place(x: 0, distance: d)
         let n = min(20, max(1, face))
         land(n, (DGVec3(spot.x, Self.floor, -spot.d), SRDieGeometry.rest(face: n, azimuth: atan2(-spot.x, spot.d))))
     }
@@ -210,7 +292,7 @@ struct SRDieMotion: Sendable {
     private mutating func land(_ face: Int, _ end: (position: DGVec3, rotation: SRQuat)) {
         position = end.position
         rotation = end.rotation
-        loop = nil; plan = nil; joined = nil; carry = nil; turning = nil
+        track = nil; plan = nil; seek = nil; standing = nil; next = nil; carry = nil; turning = nil
         mode = .resting
         lens.snap(away: true)
         heat = nil
@@ -225,7 +307,7 @@ struct SRDieMotion: Sendable {
     /// 太久没有点数：飞回手里，可以再扔。
     mutating func comeBack() {
         guard mode != .hidden, mode != .dropping, mode != .returning else { return }
-        loop = nil; plan = nil; joined = nil; carry = nil
+        track = nil; plan = nil; seek = nil; standing = nil; next = nil; carry = nil
         body.darken()
         body.turn(to: 20)
         stays = false
@@ -280,26 +362,43 @@ struct SRDieMotion: Sendable {
         switch mode { case .looping, .rolling, .resting, .hidden: break; default: body.attend() }
         if reduced { lens.snap(away: away) } else { lens.step(dt, away: away) }
         body.tick(dt)
+        body.lift = max(0, position.y - Self.floor) / (2 * Self.radius)
         body.sway(dt, position: position, rotation: rotation, still: reduced)
     }
 
     private mutating func stepFlight(_ dt: Double) {
         flight += dt
         aloft += dt
-        defer { if flying { body.blaze(age: aloft, left: plan?.left(at: flight), number: (plan ?? joined?.plan)?.face) } }
-        if mode == .looping, let j = joined, flight >= j.at {
-            // 差的那一小段时间算到计划里，接缝两边才连得上。
-            plan = j.plan
-            joined = nil; loop = nil
-            flight -= j.at
-            hit = 0
-            mode = .rolling
+        defer { if flying { body.blaze(age: aloft, left: plan?.track.left(at: flight), number: plan?.face) } }
+        guard var t = track, let find = seek else { return }
+        if !landed && flight >= t.firstHit {
+            landed = true
+            // 落地了结果还没到：换成立起来转的那一把。空中那一段两把一模一样，差别从磕地这一下才开始。
+            if plan == nil {
+                t = standing ?? find.standing(after: t, seed: seed &+ 11, tries: 3)
+                track = t; stood = true
+            }
+            standing = nil
         }
+        if plan == nil && stood && flight >= flickAt(t) {
+            // 快倒了还没到：宠物碰到它的这一刻，从这个位置、这个朝向再抛一次。
+            let at = flickAt(t), from = t.pose(at: at), over = flight - at
+            let again = SRDieSeek(thrown: SRDieThrow(velocityX: 0, velocityY: 0, start: from.position, rotation: from.rotation), camera: level, avoid: avoid)
+            flicks += 1
+            t = next ?? again.quick(seed: seed &+ UInt64(flicks) &* 7_368_787)
+            begin(t, again)
+            flight = over
+            body.kick(0.8)
+            beats.append(.flick)
+        }
+        let s = plan?.shown(at: flight) ?? t.pose(at: flight)
+        position = s.position; rotation = s.rotation
+        if !topped && flight >= t.apex { topped = true; beats.append(.top) }
+        ring(t.hits)
+        // 弹那一矮下落回来，才算立住了。
+        if stood && !spun && flight >= t.firstHit + 0.25 { spun = true; if plan == nil { beats.append(.spin(left: max(0, flickAt(t) - flight))) } }
         if let p = plan {
-            let s = p.shown(at: flight)
-            position = s.position; rotation = s.rotation
-            ring(p.hits)
-            if !slowed && flight >= p.slowAt {
+            if !slowed && flight >= t.tenseAt {
                 slowed = true
                 body.want(.heat, 0.5, 3)
                 beats.append(.slow(near: p.near))
@@ -308,22 +407,16 @@ struct SRDieMotion: Sendable {
             if p.face == 20 && flight > p.duration - 0.13 { body.turn(to: 20); body.want(.twenty, 1, 30) }
             body.early(left: p.duration - flight, number: p.face)
             if flight >= p.duration { land(p.face, p.pose(at: p.duration)) }
-        } else if let l = loop {
-            let s = l.pose(at: flight)
-            position = s.position; rotation = s.rotation
-            ring(l.hits)
-            if flight >= SRDieLoop.longest - 0.5 { comeBack() }
-        }
+        } else if aloft >= Self.longest { comeBack() }
     }
 
-    private mutating func ring(_ hits: [(time: Double, strength: Double, wall: Bool)]) {
+    private mutating func ring(_ hits: [SRDieTrack.Hit]) {
         while hit < hits.count && hits[hit].time <= flight {
             let h = hits[hit]
-            hit += 1
             // 头一下最响，里面的光至少亮到一半。
-            body.kick(max(bounces == 0 ? 0.5 : 0, 0.25 + h.strength * 0.75))
-            beats.append(.bounce(index: bounces, strength: h.strength, wall: h.wall))
-            bounces += 1
+            body.kick(max(hit == 0 ? 0.5 : 0, 0.25 + h.strength * 0.75))
+            beats.append(.hit(i: hit, k: h.strength, wall: h.wall, x: h.x, z: h.z, v: h.speed))
+            hit += 1
         }
     }
 
@@ -463,15 +556,18 @@ struct SRDieRivalMotion: Sendable {
 
     /// 它这一把怎么滚，后台算好再交给 roll。
     func rollPlan(to n: Int, seed: UInt64) -> SRDiePlan {
-        var r = DGRandom(seed: seed)
-        func u(_ k: Double) -> Double { (Double.random(in: 0..<1, using: &r) - 0.5) * k }
         let d = spot.distance, x = spot.x
         var yard = SRDieYard(camera: camera, near: d - 3.2 * radius, far: d + 1.6 * radius)
         yard.walls[0] = .init(x: 1, z: 0, offset: x - 2.6 * radius)
         yard.walls[1] = .init(x: -1, z: 0, offset: -x - 2.6 * radius)
-        let launch = SRDieLaunch(position: position, rotation: rotation, velocity: DGVec3(u(5), 15 * (radius / SRDieGeometry.radius).squareRoot(), u(4)),
-                                 spin: DGVec3(u(26), u(10), u(26)), power: 0.4)
-        return SRDiePlan.make(face: min(20, max(1, n)), launch: launch, yard: yard, camera: camera, avoid: [], tense: 0, elapsed: 0, seed: r.next(), radius: radius, length: 1.3)
+        let heft = SRDieHeft.standard, k = (heft.g / 50 * radius / SRDieGeometry.radius).squareRoot(), from = position, turned = rotation
+        let judge = SRDieJudge(yard: yard, camera: camera, avoid: [], radius: radius, heft: heft, length: nil)
+        // 原地蹦一下滚个新数：抛得矮，物理是同一套。
+        let track = SRDieSeek.search(judge, seed: seed, tries: 120) { r in
+            func u(_ k: Double) -> Double { (Double.random(in: 0..<1, using: &r) - 0.5) * k }
+            return SRDieLaunch(position: from, rotation: turned, velocity: DGVec3(u(5), 15 * k, u(4)), spin: DGVec3(u(26), u(10), u(26)), power: 0.4)
+        }
+        return SRDiePlan(track: track, face: n)
     }
 
     mutating func roll(to n: Int, plan p: SRDiePlan) {
@@ -510,10 +606,10 @@ struct SRDieRivalMotion: Sendable {
             flight += dt
             let s = p.shown(at: flight)
             position = s.position; rotation = s.rotation
-            while hit < p.hits.count && p.hits[hit].time <= flight {
-                let h = p.hits[hit]
+            while hit < p.track.hits.count && p.track.hits[hit].time <= flight {
+                let h = p.track.hits[hit]
                 body.kick(0.25 + h.strength * 0.75)
-                beats.append(.bounce(index: hit, strength: h.strength, wall: h.wall))
+                beats.append(.hit(i: hit, k: h.strength, wall: h.wall, x: h.x, z: h.z, v: h.speed))
                 hit += 1
             }
             if flight >= p.duration { finish() }

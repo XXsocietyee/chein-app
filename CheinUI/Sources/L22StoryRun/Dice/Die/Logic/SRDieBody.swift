@@ -9,6 +9,8 @@ struct SRDieBody: Sendable {
     let skin: SRDieSkin
     /// 玩家那颗：从头到尾都是暗刻字，只有停稳后朝人那面亮。宠物那颗一直亮着。
     let isOwn: Bool
+    /// 离地几颗高（一颗 = 直径），贴着地是 0，拎在手里也算。影子跟着它。
+    var lift = 0.0
     private var value = [Double](repeating: 0, count: 12), goal = [Double](repeating: 0, count: 12)
     private var rate: [Double] = [6, 9, 9, 4, 5, 5, 5, 16, 9, 30, 9, 9]
     private var steps: [Step] = [], kicked = 0.0
