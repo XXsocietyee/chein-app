@@ -218,18 +218,8 @@ struct L05InvCTA<Content: View>: View {
             .padding(.top, CheinSpace.side + CheinRadius.xs / 4)
             .padding(.bottom, CheinRadius.s)
             .frame(maxWidth: .infinity)
-            .background {
-                LinearGradient(
-                    stops: [
-                        Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0),
-                        Gradient.Stop(color: CheinColor.ground, location: 0.4)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-            }
+            // The kit fade behind a bottom bar (`.cta`); it first covers the bar's own top padding.
+            .cheinBottomFade(overlapping: CheinSpace.side + CheinRadius.xs / 4)
     }
 }
 

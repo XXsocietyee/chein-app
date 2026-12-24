@@ -63,6 +63,15 @@ import L05Journey
 
     func l05Xmas() async -> CheinLoad<L05JourneyXmasLive> {
         guard let session else { return .failed(message: "unavailable") }
+        // The hunt is on only while the server publishes one of its topics (the read 官方路线 makes). No fixed dates.
+        guard let reader = session.officialRouteReader else { return .failed(message: "unavailable") }
+        let rows: Result<[OfficialRoute], Error>
+        do { rows = .success(try await reader.list()) } catch { rows = .failure(error) }
+        switch XmasHuntSeason.state(rows, topicIDs: XmasHuntCatalogSource.topicIDs) {
+        case .failed: return .failed(message: "error")
+        case .off: return .empty
+        case .on: break
+        }
         // MP xmas/index.js: the city list is the catalogue alone ("不发请求"); a route's topic is read when it opens.
         guard let catalog = await XmasHuntCatalogSource.load() else { return .failed(message: "unavailable") }
         let account = session.account.map { String($0.id) } ?? ""
@@ -473,5 +482,24 @@ import L05Journey
         let topic = (report.topicID ?? ask.topicID).flatMap(Int.init)
         guard let card = PlayFinishRouteCard.pick(rows, currentActivityID: activity, currentTopicID: topic, now: Date()) else { return nil }
         return JourneyReportLiveNearby(activityID: card.activityID, title: card.title, coverURL: card.coverURL, distanceMeters: card.distanceMeters)
+    }
+}
+
+/// 圣诞寻树 is on while the published official-route list (`OfficialRouteReader.list()`) holds at least one of the
+/// hunt's topics (mini-program rule: a hunt topic is in the published list). A failed read is not "season over".
+enum XmasHuntSeason: Equatable {
+    case on, off, failed
+
+    static func state(_ rows: Result<[OfficialRoute], Error>, topicIDs: Set<Int>) -> XmasHuntSeason {
+        switch rows {
+        case .failure:
+            return .failed
+        case .success(let list):
+            let published = list.contains { row in
+                guard row.kind == .topic, let id = Int(row.id) else { return false }
+                return topicIDs.contains(id)
+            }
+            return published ? .on : .off
+        }
     }
 }
