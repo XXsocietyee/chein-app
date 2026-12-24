@@ -10,6 +10,15 @@ struct L17TopicPreview: View {
     @Environment(\.dynamicTypeSize) private var systemSize
     @ObservedObject private var reading = L17Reading.shared
     @State private var flip: Int?
+    /// 开始这一章 of a chapter card. A template has no play of its own: play-session needs `topicId` / `activityId`,
+    /// else a real play shows 链接已失效, so live leaves the button out; previews push the sample play.
+    private var chapterPlay: (() -> Void)? {
+        if L17PlayLink.params(topicLaneID: nil) == nil { return nil }
+        return {
+            flip = nil
+            session.go("play-session")
+        }
+    }
     @State private var turn = 0
     @State private var deckTaps = 0
     @State private var useTaps = 0
@@ -49,7 +58,7 @@ struct L17TopicPreview: View {
                 L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
                     L17TplStateBlock(
                         symbol: "wifi.slash",
-                        title: L17Copy("主题模板没能加载", "Couldn’t load this template"),
+                        title: L17Copy("主题模板加载失败", "Couldn’t load this template"),
                         detail: L17Copy("检查网络后重试", "Check your connection and try again"),
                         actionTitle: L17Copy("重试", "Try again")
                     ) {
@@ -74,10 +83,7 @@ struct L17TopicPreview: View {
                             chapters: deck,
                             index: flip,
                             onClose: { self.flip = nil },
-                            onStart: {
-                                self.flip = nil
-                                session.go("play-session")
-                            }
+                            onStart: chapterPlay
                         )
                         .zIndex(10)
                         .transition(.identity)

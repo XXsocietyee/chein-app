@@ -80,10 +80,11 @@ struct L02TopicList: View {
             case .empty:
                 if reset { liveTopics = []; liveState = "empty" }
                 liveMore = false
-            case .failed:
-                // A failed pull-to-refresh keeps the rows on screen under the offline banner (topic-list `offline`).
+            case .failed(let message):
+                // A failed pull-to-refresh keeps the rows on screen. Only a real lost connection (the adapter's
+                // "offline") shows the offline banner (topic-list `offline`); any other failure keeps the list as it was.
                 if reset, let rows = liveTopics, !rows.isEmpty {
-                    liveState = "offline"
+                    liveState = message == "offline" ? "offline" : "normal"
                 } else if reset || liveTopics == nil {
                     liveState = "error"
                 }
@@ -132,7 +133,7 @@ struct L02TopicList: View {
         withAnimation(CheinMotion.push) { liveChips = names }
     }
 
-    /// Live pull-to-refresh: the 正在更新推荐主题… pill while the first page is read again.
+    /// Live pull-to-refresh: the 更新中… pill while the first page is read again.
     private func refreshLive() async {
         guard L02Live.data != nil else { return }
         if current == "normal" || current == "offline" {
@@ -146,7 +147,12 @@ struct L02TopicList: View {
     }
 
     /// `.subtitle`: 城市 · N 个主题 (the count once every page is in).
+    /// Live: the feed is read without a city (`l02FeedPage` takes none), so the line names no city: `N 个主题` only.
     private var subtitle: String {
+        if L02Live.data != nil {
+            guard let rows = liveTopics, current != "loading", !liveMore else { return "" }
+            return lang == .en ? "\(rows.count) themes" : "\(rows.count) 个主题"
+        }
         let city = session.city.short(lang)
         guard current != "loading", !liveMore else { return city }
         return lang == .en ? "\(city) · \(source.count) themes" : "\(city) · \(source.count) 个主题"
@@ -154,12 +160,14 @@ struct L02TopicList: View {
 
     private var head: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(subtitle)
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinPaper.ink2)
-                .l02Wrap()
-                .padding(.horizontal, L02TALayout.paperSide)
-                .padding(.bottom, 18)
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .l02Wrap()
+                    .padding(.horizontal, L02TALayout.paperSide)
+                    .padding(.bottom, 18)
+            }
             if current == "offline" {
                 L02TAOfflineBanner()
                     .padding(.bottom, CheinRadius.s)
@@ -231,12 +239,20 @@ struct L02TopicList: View {
                 }
             }
         } else if current == "empty" {
-            L02TAStateBox(
-                symbol: L02TASymbol.route,
-                title: CheinCopy(zh: "\(session.city.short(.zh))还没有推荐主题", en: "No featured themes in \(session.city.short(.en)) yet").text(lang),
-                actionTitle: L02Copy.switchCity.text(lang),
-                action: { citySheet = true }
-            )
+            if L02Live.data != nil {
+                // Live: the feed takes no city, so neither the city nor 切换城市 (it would change nothing here).
+                L02TAStateBox(
+                    symbol: L02TASymbol.route,
+                    title: CheinCopy(zh: "还没有推荐主题", en: "No featured themes yet").text(lang)
+                )
+            } else {
+                L02TAStateBox(
+                    symbol: L02TASymbol.route,
+                    title: CheinCopy(zh: "\(session.city.short(.zh))还没有推荐主题", en: "No featured themes in \(session.city.short(.en)) yet").text(lang),
+                    actionTitle: L02Copy.switchCity.text(lang),
+                    action: { citySheet = true }
+                )
+            }
         } else if showsList {
             listBody
         }
@@ -245,12 +261,12 @@ struct L02TopicList: View {
     private var listBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             if current == "refreshing" {
-                L02TARefreshPill(text: CheinCopy(zh: "正在更新推荐主题…", en: "Updating recommended themes…").text(lang))
+                L02TARefreshPill(text: L02TACopy.updating.text(lang))
             }
             cards
                 // The prototype redraws the list on every chip tap, so the cards fly in again.
                 .id(chip)
-            Text((liveMore ? L02Copy.loadingMore : L02Copy.noMoreDot).text(lang))
+            Text((liveMore ? L02Copy.loadingMore : L02TACopy.noMore).text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .onAppear {
@@ -268,8 +284,7 @@ struct L02TopicList: View {
         if shown.isEmpty {
             L02TAStateBox(
                 symbol: L02TASymbol.route,
-                title: CheinCopy(zh: "这个分类还没有主题", en: "No themes in this category yet").text(lang),
-                detail: lang == .en ? "No themes under “\(chipList[min(chip, chipList.count - 1)].en)” yet" : "「\(chipList[min(chip, chipList.count - 1)].zh)」下还没有主题"
+                title: CheinCopy(zh: "这个分类还没有主题", en: "No themes in this category yet").text(lang)
             )
         } else {
             LazyVStack(spacing: 0) {
@@ -300,7 +315,7 @@ struct L02TopicList: View {
                         .lineLimit(1)
                         .padding(.top, 3)
                     HStack(spacing: 10) {
-                        topicMark(topic.tag.text(lang).isEmpty ? topic.meta.text(lang) : topic.tag.text(lang), size: .subhead)
+                        topicTag(topic.tag.text(lang).isEmpty ? topic.meta.text(lang) : topic.tag.text(lang))
                         topicMark(topic.place.text(lang), size: .footnote)
                     }
                     .padding(.top, 6)
@@ -343,6 +358,15 @@ struct L02TopicList: View {
     static func listPrice(_ topic: L02Topic, _ lang: CheinLang) -> String? {
         if topic.unknownPrice || !CheinRoutePrice.shows(topic.price) { return nil }
         return topic.price == 0 ? L02Copy.free.text(lang) : "¥\(topic.price)"
+    }
+
+    /// `A1.dot(t.tag, 'red')`: the tag with its dot, drawn like the activity-list status dot (`CheinPaperDot`);
+    /// the approved colour rule turns the HTML's red into the paper accent (white).
+    @ViewBuilder private func topicTag(_ title: String) -> some View {
+        if !title.trimmingCharacters(in: .whitespaces).isEmpty {
+            CheinPaperDot(title, tint: CheinPaper.hot, font: .chein(.subhead))
+                .lineLimit(1)
+        }
     }
 
     @ViewBuilder private func topicMark(_ title: String, size: CheinTextStyle) -> some View {
@@ -435,7 +459,7 @@ struct L02ActivityList: View {
         }
     }
 
-    /// Live pull-to-refresh: the 正在更新活动列表… pill while the list is read again.
+    /// Live pull-to-refresh: the 更新中… pill while the list is read again.
     private func refreshLive() async {
         guard L02Live.data != nil else { return }
         if current == "normal" {
@@ -504,7 +528,7 @@ struct L02ActivityList: View {
                             withAnimation(CheinMotion.push) { tab = index }
                         }
                     ))
-                    .padding(.horizontal, L02TALayout.paperSide)
+                    .padding(.horizontal, L02TALayout.activitySide)
                     Color.clear
                         .frame(height: CheinSpace.titleToContent)
                         .accessibilityHidden(true)
@@ -515,6 +539,12 @@ struct L02ActivityList: View {
         .l02PaperScreen()
         .onAppear { if (state == "signed-out" || state == "denied") && L02Live.data == nil { tab = 3 } }
         .task { await loadLive() }
+        // Back from 登录 (or after logging out elsewhere): `.task` does not run again, so read the list again
+        // when the page shows and the sign-in state is no longer the one the list was read with.
+        .onAppear {
+            guard let data = L02Live.data, liveEvents != nil, data.l02SignedIn != liveSignedIn else { return }
+            Task { @MainActor in await loadLive() }
+        }
         .refreshable { await refreshLive() }
         .onChange(of: state) { _, next in
             tab = (next == "signed-out" || next == "denied") ? 3 : 0
@@ -542,7 +572,7 @@ struct L02ActivityList: View {
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
         .background(CheinPaper.segTrack, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.horizontal, L02TALayout.paperSide)
+        .padding(.horizontal, L02TALayout.activitySide)
     }
 
     /// Toolbar ⋯ (`data-asheet` 我发布的 / 邀约). Those pages have no live read yet, so a live list shows no menu.
@@ -604,13 +634,12 @@ struct L02ActivityList: View {
                 )
             }
         } else if current == "signed-out" || mineSignedOut {
-            // P.ui.signedOut: person glyph, 登录 pushes login.
+            // `A1.signedOut({icon:'calendar', title:'登录后查看我的活动'})`: calendar glyph, no detail, 登录 pushes login.
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 manageRow(both: true)
                 L02TAStateBox(
-                    symbol: "person",
+                    symbol: "calendar",
                     title: CheinCopy(zh: "登录后查看我的活动", en: "Log in to view my events").text(lang),
-                    detail: CheinCopy(zh: "你参与过的官方活动会出现在这里", en: "Official events you've joined will show here").text(lang),
                     actionTitle: L02Copy.login.text(lang),
                     action: { session.open(CheinLink.to("login")) }
                 )
@@ -618,7 +647,7 @@ struct L02ActivityList: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if current == "refreshing" {
-                    L02TARefreshPill(text: CheinCopy(zh: "正在更新活动列表…", en: "Updating event list…").text(lang))
+                    L02TARefreshPill(text: L02TACopy.updating.text(lang))
                 }
                 eventList
                     // The prototype redraws on every tab tap and keystroke, so the cards rise again.
@@ -669,7 +698,7 @@ struct L02ActivityList: View {
                             .l02TAFly(index: index, step: L02TAStagger.event)
                     }
                 }
-                .padding(.horizontal, L02TALayout.paperSide)
+                .padding(.horizontal, L02TALayout.activitySide)
                 .padding(.bottom, CheinSpace.titleToContent)
             }
         }
@@ -737,7 +766,8 @@ struct L02ActivityList: View {
                     .l02Wrap()
                     .padding(.top, 4)
             }
-            if event.pct >= 0 {
+            // `e.pct >= 0 && e.pct < 100`: no meter once the whole city is lit.
+            if event.pct >= 0 && event.pct < 100 {
                 HStack(spacing: 10) {
                     L02A1Meter(fraction: CGFloat(event.pct) / 100)
                     Text(CheinCopy(zh: "全城点亮 \(event.pct)%", en: "City lit \(event.pct)%").text(lang))
@@ -792,15 +822,12 @@ struct L02ActivityList: View {
             : "共 \(n) 场\(word.zh)活动"
     }
 
+    /// `.a1-ev .s`: dates · 人参与 (the city is in the search, not on the card); without a count only the dates
+    /// (zzz-a1-1219f.js `e.n != null ? … : ''`).
     private func meta(_ event: L02Event) -> String {
-        let people: String
-        if let count = event.people {
-            let grouped = L02Format.count(count)
-            people = lang == .en ? "\(grouped) joined" : "\(grouped) 人参与"
-        } else {
-            people = lang == .en ? "— joined" : "—参与"
-        }
-        // `.a1-ev .s`: dates · 人参与 (the city is in the search, not on the card).
+        guard let count = event.people else { return event.time.text(lang) }
+        let grouped = L02Format.count(count)
+        let people = lang == .en ? "\(grouped) joined" : "\(grouped) 人参与"
         return "\(event.time.text(lang)) · \(people)"
     }
 }
@@ -837,6 +864,9 @@ fileprivate enum L02TATone {
 fileprivate enum L02TALayout {
     /// Direction A page margin (`.a1-trow` / `.subtitle` / `.chips`: 20 pt).
     static let paperSide: CGFloat = 20
+    /// activity-list: search field, segments and cards start on the large title's line (system bar, 16 pt), as the
+    /// HTML puts `.a1-searchf`, the segments and `.a1-ev` on the title's margin (zzz-a1-1219f.js:73, :83).
+    static let activitySide: CGFloat = CheinSpace.side
     /// `.subtitle { margin: -6px 16px 18px }` after the 24 pt `.lt` margin.
     static let subtitleGap: CGFloat = CheinSpace.titleToContent - CheinRadius.xs * 0.75
     /// `.chips { gap: 10px; padding: 6px 16px }`.
@@ -859,6 +889,14 @@ fileprivate enum L02TALayout {
     static let endTop: CGFloat = CheinSpace.side + CheinRadius.xs / 2
     /// `.state-box .ico` 56 pt disc.
     static let iconDisc: CGFloat = CheinSpace.cta + CheinRadius.xs / 2
+}
+
+/// This page's own words (zzz-a1-1219f.js `topic-list` / `activity-list`); L02Copy.noMoreDot stays for the other pages.
+fileprivate enum L02TACopy {
+    /// `.a1-upd`: 更新中… (both lists).
+    static let updating = CheinCopy(zh: "更新中…", en: "Updating…")
+    /// `.a1-endrow`: 没有更多了.
+    static let noMore = CheinCopy(zh: "没有更多了", en: "No more")
 }
 
 fileprivate enum L02TASymbol {
@@ -1054,13 +1092,12 @@ fileprivate struct L02TAStateBox: View {
 }
 
 /// `P.ui.error`: warn glyph, 网络开小差了 detail, 重试 goes busy (spinner) for 900 ms, then the page reloads
-/// with a success haptic (proto.js `busy-then`).
+/// (proto.js `busy-then`). No success haptic: the box does not know whether the reload worked.
 fileprivate struct L02TARetryBox: View {
     let title: CheinCopy
     let reload: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var busy = false
-    @State private var done = 0
 
     var body: some View {
         L02TAStateBox(
@@ -1071,7 +1108,6 @@ fileprivate struct L02TARetryBox: View {
             busy: busy,
             action: retry
         )
-        .cheinHaptic(.success, trigger: done)
         .accessibilityValue(Text(busy ? CheinCopy(zh: "正在重试", en: "Retrying").text(lang) : ""))
     }
 
@@ -1081,7 +1117,6 @@ fileprivate struct L02TARetryBox: View {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
             busy = false
-            done += 1
             withAnimation(CheinMotion.push) { reload() }
         }
     }

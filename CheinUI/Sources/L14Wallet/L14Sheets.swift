@@ -63,7 +63,7 @@ struct L14SheetRouter: View {
         case .send: (L14Copy.send, { session.sendEmail() })
         case .rules: (L14Copy.earnInGrowth, { session.go("growth") })
         case .stages: (L14Copy.gotIt, { session.closeSheet() })
-        case .withdrawal where session.pickedWithdrawal().status == 2:
+        case .withdrawal where session.pickedWithdrawal()?.status == 2:
             (L14Copy.withdrawAgain, { session.showContact = true })
         case .more, .support, .pickTitle, .point, .withdrawal: nil
         }
@@ -174,7 +174,10 @@ struct L14SheetRouter: View {
                 }
             }
         case .withdrawal:
-            withdrawal
+            // Live, only the tapped row: a row the last read no longer has shows nothing (the sheet closes).
+            if let item = session.pickedWithdrawal() {
+                withdrawal(item)
+            }
         case .stages:
             stageLine(session.t(L14Copy.pendingSettlement), session.t(L14Copy.stagePendingBody))
             stageLine(session.t(L14Copy.ready), session.t(L14Copy.stageReadyBody))
@@ -184,8 +187,7 @@ struct L14SheetRouter: View {
         }
     }
 
-    private var withdrawal: some View {
-        let item = session.pickedWithdrawal()
+    private func withdrawal(_ item: L14Withdrawal) -> some View {
         let status = session.withdrawStatus(item.status)
         return VStack(alignment: .leading, spacing: CheinSpace.side) {
             VStack(spacing: CheinRadius.xs) {

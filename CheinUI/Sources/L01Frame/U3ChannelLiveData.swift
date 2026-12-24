@@ -49,11 +49,13 @@ public struct U3ChannelLiveChat: Sendable, Equatable, Identifiable {
     public var unread: Int
     public var muted: Bool
     public let avatar: URL?
+    /// The other person of a direct chat (their member id), for their letter colour; nil otherwise.
+    public let peerID: Int?
     public let canMute: Bool
     public let canRemove: Bool
 
     public init(id: Int, kind: Kind, title: String, clubID: String? = nil, isClubMain: Bool = false, at: Date?, unread: Int,
-                muted: Bool, avatar: URL? = nil, canMute: Bool = true, canRemove: Bool = false) {
+                muted: Bool, avatar: URL? = nil, peerID: Int? = nil, canMute: Bool = true, canRemove: Bool = false) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -63,6 +65,7 @@ public struct U3ChannelLiveChat: Sendable, Equatable, Identifiable {
         self.unread = unread
         self.muted = muted
         self.avatar = avatar
+        self.peerID = peerID
         self.canMute = canMute
         self.canRemove = canRemove
     }
@@ -87,6 +90,13 @@ public protocol U3ChannelLiveData: AnyObject, Sendable {
     func setMuted(_ muted: Bool, chatID: Int) async -> Bool
     /// Takes the chat out of this person's list; a new message brings it back.
     func remove(chatID: Int) async -> Bool
+    /// The club's own group chat: the conversation the server names for it (get or create), nil without such an answer.
+    func clubChat(clubID: String) async -> Int?
+}
+
+public extension U3ChannelLiveData {
+    /// A source that cannot ask the server for a club's chat has none to open.
+    func clubChat(clubID: String) async -> Int? { nil }
 }
 
 // MARK: - Rules
@@ -181,6 +191,11 @@ enum U3ChannelLiveRules {
         let name = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(month - 1) % 12]
         if year == calendar.component(.year, from: now) { return CheinCopy(zh: "\(month)月\(day)日", en: "\(name) \(day)") }
         return CheinCopy(zh: "\(year)年\(month)月\(day)日", en: "\(name) \(day), \(year)")
+    }
+
+    /// What `channel-chat` opens a club's group chat with when the list did not hold it yet.
+    static func clubChatRoute(_ conversationID: Int) -> [String: String] {
+        ["conversation": String(conversationID), "kind": "group"]
     }
 
     static func members(_ count: Int) -> CheinCopy {
@@ -288,6 +303,18 @@ final class U3ChannelLiveStore: ObservableObject {
             return done
         }
         return false
+    }
+
+    /// The club's group chat for the person on the page now; nil when the server named none or the person changed.
+    func clubChat(_ clubID: String) async -> Int? {
+        follow()
+        guard signedIn, let data = source() else { return nil }
+        let captured = account
+        let id = await data.clubChat(clubID: clubID)
+        follow()
+        guard account == captured, let id, id > 0 else { return nil }
+        readAt = nil
+        return id
     }
 
     /// The chat was opened: its own page tells the server, here the number goes at once.

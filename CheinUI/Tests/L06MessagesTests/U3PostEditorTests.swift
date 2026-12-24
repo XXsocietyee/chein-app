@@ -71,6 +71,9 @@ import Testing
 @Test func clubMembersIsOfferedOnlyWhereNothingIsSent() {
     #expect(U3PostAudience.choices(extras: false) == [.everyone, .followers, .onlyMe])
     #expect(U3PostAudience.choices(extras: true) == U3PostAudience.allCases)
+    // Without the community grant only 公开 can be sent, so only 公开 is offered.
+    #expect(U3PostAudience.choices(extras: false, limited: false) == [.everyone])
+    #expect(U3PostAudience.choices(extras: false, limited: true) == [.everyone, .followers, .onlyMe])
     #expect(U3PostAudience.followers.live == .followers)
     #expect(U3PostAudience.onlyMe.live == .onlyMe)
 }
@@ -97,9 +100,11 @@ import Testing
 
 @Test func theFailedLineSaysOneReason() {
     #expect(U3PostEditorLayout.failedText(reason: nil).zh == "发布失败，请检查网络")
-    #expect(U3PostEditorLayout.failedText(reason: "  ").zh == "发布失败，请检查网络")
-    #expect(U3PostEditorLayout.failedText(reason: "第 2 张图片上传失败").zh == "发布失败：第 2 张图片上传失败")
-    #expect(U3PostEditorLayout.failedText(reason: "Photo 2 didn't upload").en == "Couldn't post: Photo 2 didn't upload")
+    #expect(U3PostEditorLayout.failedText(reason: "  ").en == "Couldn't post. Check your connection.")
+    // The lane's words (with a code and 失败 again) are never shown: one short sentence of the page.
+    let upload = U3PostEditorLayout.failedText(reason: "第 1/3 张图片上传失败：服务器拒绝了上传（代码 503）")
+    #expect(upload == CheinCopy(zh: "图片没有上传成功", en: "The photos weren't uploaded"))
+    #expect(!upload.zh.contains("503") && !upload.zh.contains("失败"))
 }
 
 // Review 12-23 (3): FOLLOWERS is the people who follow me (squareWorkspace.policy.FOLLOWERS = 关注者 / Followers).
@@ -107,4 +112,20 @@ import Testing
     #expect(U3PostAudience.followers.title.zh == "仅关注者")
     #expect(U3PostAudience.followers.title.en == "Followers only")
     #expect(U3PostAudience.followers.live == .followers)
+}
+
+@Test func draftTimesReadAsInTheHTML() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+    let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 10, minute: 5))!
+    func at(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int, year: Int = 2026) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+    }
+    #expect(U3PostDraftEntry.savedTime(now.addingTimeInterval(-20), now: now, lang: .zh, calendar: calendar) == "刚刚")
+    #expect(U3PostDraftEntry.savedTime(at(12, 23, 8, 30), now: now, lang: .zh, calendar: calendar) == "08:30")
+    #expect(U3PostDraftEntry.savedTime(at(12, 22, 22, 14), now: now, lang: .zh, calendar: calendar) == "昨天 22:14")
+    #expect(U3PostDraftEntry.savedTime(at(12, 22, 22, 14), now: now, lang: .en, calendar: calendar) == "Yesterday 22:14")
+    #expect(U3PostDraftEntry.savedTime(at(12, 8, 9, 0), now: now, lang: .zh, calendar: calendar) == "12月8日")
+    #expect(U3PostDraftEntry.savedTime(at(12, 8, 9, 0), now: now, lang: .en, calendar: calendar) == "Dec 8")
+    #expect(U3PostDraftEntry.savedTime(at(12, 8, 9, 0, year: 2025), now: now, lang: .zh, calendar: calendar) == "2025年12月8日")
 }

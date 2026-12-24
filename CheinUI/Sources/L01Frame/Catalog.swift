@@ -181,7 +181,7 @@ struct L01Screen: View {
     /// `live` and `live-dm`: the page of the signed-in app with scripted answers, for the picture pairs.
     @ViewBuilder private var sampleChannel: some View {
         #if DEBUG
-        if state.hasPrefix("live") { U3ChannelLiveSampleRoot() } else { ChannelRoot(state: state) }
+        if state.hasPrefix("live") { U3ChannelLiveSampleRoot(state: state) } else { ChannelRoot(state: state) }
         #else
         ChannelRoot(state: state)
         #endif

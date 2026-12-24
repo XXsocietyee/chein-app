@@ -960,6 +960,10 @@ enum L01ChanLook {
         Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
     ]
 
+    /// One person, one colour: a member's letter circle by the member id, the rule and palette of
+    /// `L06Lists.personColor` (test_person_letter_colours.py keeps the two equal).
+    static func person(memberID: Int) -> Color { letters[Int(memberID.magnitude % UInt(letters.count))] }
+
     /// The page wash behind a server without a photo: white, as for a guest server, never a letter colour.
     static let ambient = CheinColor.accent
 
