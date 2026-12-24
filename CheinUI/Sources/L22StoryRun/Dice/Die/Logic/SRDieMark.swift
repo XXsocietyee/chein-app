@@ -1,5 +1,6 @@
 import Foundation
 
+/// 底色和没亮的数字跟大骰子同一套料，见 SRDieSkin.body、ink。
 /// 故事里那颗小骰子：段尾等人点的、掷完留下来的、结尾排成一排的。只有颜色和画法，数字由服务器来。
 struct SRDieMark: Equatable, Sendable {
     enum State: Equatable, Sendable { case waiting, passed(Int), failed(Int), lucky(Int) }
@@ -17,7 +18,7 @@ struct SRDieMark: Equatable, Sendable {
         }
         let passed: Bool
         switch state {
-        case .waiting: return build(skin.base, skin.edge, skin.ink)
+        case .waiting: return build(skin.body, skin.edge, skin.ink)
         case .lucky:
             if glowing { return SRDieMark(body: "#2a1a04", face: "#5a3a0a", edge: "#ffe9a8", ink: "#ffe7a0", glow: "#e9b949") }
             return SRDieMark(body: "#e9b949", face: mix("#e9b949", "#ffffff", 0.16), edge: "#ffe9a8", ink: "#2a1900")
@@ -26,8 +27,8 @@ struct SRDieMark: Equatable, Sendable {
         }
         let hue = passed ? "#22b455" : "#ff3b30"
         // 骰子本身就是绿的、红的，或者底色太近，就翻成白的再写，免得看不出来。
-        let clash = SRDieSkin.contrast(skin.base, hue) < 2.6 && light(skin.base) < 0.7 || tint(skin.base) == (passed ? 1 : 0)
-        let ground = clash ? "#f3f1ed" : skin.base
+        let clash = SRDieSkin.contrast(skin.body, hue) < 2.6 && light(skin.body) < 0.7 || tint(skin.base) == (passed ? 1 : 0)
+        let ground = clash ? "#f3f1ed" : skin.body
         var ink = light(ground) > 0.4 ? (passed ? "#12883b" : "#e0251b") : hue
         var mark = build(ground, mix(ground, hue, 0.55), ink)
         if glowing { return SRDieMark(body: "#191613", face: "#2a2521", edge: mark.edge, ink: mix("#ffffff", ink, passed ? 0.20 : 0.24), glow: ink) }

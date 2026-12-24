@@ -250,7 +250,7 @@ struct SRDieBody: Sendable {
                             shade: f4(shade, skin.shadeStrength), floor: f4(floor, groundShine),
                             ground: f4(max(0, height ?? p.y - SRDieGeometry.inner * k) / k, skin.floorLift, self[.twenty], sweep),
                             core: f4(lamp.x, lamp.y, lamp.z, isOwn ? 1 : 0),
-                            blaze: f4(self[.blaze], self[.blazeRest], Double(blazing), 0))
+                            blaze: f4(self[.blaze], self[.blazeRest], Double(blazing), skin.trim))
     }
 
     /// 肚子里吊着的那盏灯：骰子一停一转，它才甩过去再荡回来。

@@ -43,8 +43,11 @@ struct Glyphs { std::vector<uint8_t> d; float at(int cell, float2 c) const { flo
   return ((p[j * 128 + i] * (1 - u) + p[j * 128 + i1] * u) * (1 - v) + (p[j1 * 128 + i] * (1 - u) + p[j1 * 128 + i1] * u) * v) / 255; } };
 extern Glyphs glyphs;
 /* 导数：同一个点、右边一格、下边一格各跑一次，第几次叫 fwidth 就取第几个数的差 */
-extern int probe, probeAt; extern float probes[3][8]; extern long work[4];
-inline float fwidth(float v) { int k = probeAt++; if (probe < 3) { probes[probe][k] = v; return 0.01f; } return std::fabs(probes[1][k] - probes[0][k]) + std::fabs(probes[2][k] - probes[0][k]); }
+extern int probe, probeAt; extern float probes[3][24]; extern long work[4];
+inline float2 slope(float v) { int k = probeAt++; if (k >= 24) abort(); if (probe < 3) { probes[probe][k] = v; return (float2){0.01f, 0.01f}; } return (float2){probes[1][k] - probes[0][k], probes[2][k] - probes[0][k]}; }
+inline float dfdx(float v) { return slope(v).x; } inline float dfdy(float v) { return slope(v).y; } inline float fwidth(float v) { float2 d = slope(v); return std::fabs(d.x) + std::fabs(d.y); }
+inline float2 dfdx(float2 v) { float x = dfdx(v.x), y = dfdx(v.y); return (float2){x, y}; } inline float2 dfdy(float2 v) { float x = dfdy(v.x), y = dfdy(v.y); return (float2){x, y}; }
+inline float3 fwidth(float3 v) { float x = fwidth(v.x), y = fwidth(v.y), z = fwidth(v.z); return (float3){x, y, z}; }
 struct texel { float r; };
 struct sampler {}; struct level { float l; level(float x) : l(x) {} };
 template <class T> struct texture2d_array { texel sample(sampler, float2 c, uint cell, level) const { work[1]++; return {glyphs.at((int)cell, c)}; } };

@@ -148,7 +148,7 @@ struct SRDieStill: View {
             path.addLines(f.corners.map { screen(SRDieGeometry.vertices[$0]) })
             path.closeSubpath()
             let shade = 0.28 * (1 - M.clamp(0.5 + 0.5 * n.y + 0.2 * n.z, 0, 1)) + (lit && !mine ? 0.18 : 0)
-            let base = warm || lit && mine ? "#14110f" : skin.body
+            let base = warm ? "#14110f" : lit && mine ? skin.litBody : skin.body
             c.fill(path, with: .color(Self.color(SRDieSkin.mix(base, "#000000", shade))))
             c.stroke(path, with: .color(Self.color(lit && mine ? b.tone : warm ? skin.luck[max(0, min(4, b.luck - 1))] : skin.edge, 0.8)), lineWidth: 1.5)
             // 只写看得正的几面，斜着的写上去也认不出。

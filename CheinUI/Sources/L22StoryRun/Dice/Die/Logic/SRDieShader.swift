@@ -42,6 +42,8 @@ enum SRDieShader {
         return mix(mix(mix(hash1(i), hash1(i + float3(1, 0, 0)), u.x), mix(hash1(i + float3(0, 1, 0)), hash1(i + float3(1, 1, 0)), u.x), u.y),
                    mix(mix(hash1(i + float3(0, 0, 1)), hash1(i + float3(1, 0, 1)), u.x), mix(hash1(i + float3(0, 1, 1)), hash1(i + float3(1, 1, 1)), u.x), u.y), u.z);
     }
+    /* 一个单位里有 k 道的花纹，在一个点宽 pix 的地方还留几成 */
+    static float fine(float pix, float k) { return 1.0 - smoothstep(0.35, 0.90, pix * k); }
     /* 面上这一点离数字的边多远：里面正，外面负。换字的时候旧的边先烧化，再长成新的 */
     static float carved(texture2d_array<float> map, sampler s, constant U& u, float number, float2 p) {
         float2 c = float2(p.x / 0.64 + 0.5, 0.5 - p.y / 0.8);
@@ -86,6 +88,13 @@ enum SRDieShader {
         la = max(la * kp, me * lw) * (1.0 - 0.35 * dimN * (1.0 - me));
         float3 RV = reflect(-VW, W), G = mix(mix(glow, gm, gs * 0.8), res, go);
 
+        /* 离面的边多近；一个点在骰子身上有多宽：花纹细过一个点就收掉，小骰子上不碎 */
+        float e1 = -q.y, e2 = 0.866 * q.x + 0.5 * q.y, e3 = -0.866 * q.x + 0.5 * q.y, ed = max(e1, max(e2, e3)), edw = fwidth(ed), pix = length(fwidth(o)) * 0.6;
+        /* 面上哪一边朝着上头的光：刻进去的字，靠上的那道壁背光，靠下的那道壁受光 */
+        float high = dot(in.w, float3(-0.25, 1.0, 0.30)), highX = dfdx(high), highY = dfdy(high);
+        float2 qx = dfdx(q), qy = dfdy(q), rise = float2(highX * qy.y - highY * qx.y, highY * qx.x - highX * qy.x) * (qx.x * qy.y - qx.y * qy.x < 0.0 ? -1.0 : 1.0);
+        rise = dot(rise, rise) > 1e-20 ? rise / length(rise) : float2(0.0, 1.0);
+
         /* 实心料：什么都不透，体量全靠明暗。料的底色自己定，配色只染一点；配色给的是深字，就用那个浅底，字才看得清 */
         float lm = dot(base, grey), dark = smoothstep(0.2, 0.45, dot(ink, grey)), gls = 0.0, pw = 60.0, rim0 = 0.0;
         float3 M = float3(0.0), cold = float3(0.76, 0.86, 1.0);
@@ -99,30 +108,36 @@ enum SRDieShader {
             float3 ax = float3(0.577, 0.577, 0.577);
             float sd = 1.0 - smoothstep(0.70, 0.93, abs(dot(N, ax))), ly = dot(o, ax) * 23.0, k = abs(fract(ly) - 0.5) * 2.0;
             float fb = step(0.80, noise3(o * float3(46.0, 9.0, 46.0) + 3.0));
-            M = float3(0.190, 0.170, 0.143) * mix(1.0, (0.42 + 0.58 * smoothstep(0.0, 0.30, k)) * (0.93 + 0.14 * hash1(float3(floor(ly), 1.0, 1.0))), sd) * (0.94 + 0.12 * noise3(o * 70.0)) + fb * 0.018;
+            M = float3(0.360, 0.324, 0.268) * mix(1.0, mix(0.86, 0.42 + 0.58 * smoothstep(0.0, 0.30, k), fine(pix, 23.0)) * (0.93 + 0.14 * hash1(float3(floor(ly), 1.0, 1.0))), sd) * (1.0 + 0.12 * (noise3(o * 70.0) - 0.5) * fine(pix, 70.0)) + fb * 0.030;
             gls = 0.04; pw = 12.0; rim0 = 0.10;
         } else if (kind < 2.5) {
-            /* 末世：锻过的旧铁 */
-            float3 g = o * 4.6;
-            W = normalize(W + 0.55 * (float3(noise3(g), noise3(g + 7.0), noise3(g + 13.0)) - 0.5));
-            float ru = smoothstep(0.52, 0.74, noise3(o * 2.6 + 4.0) * 0.65 + noise3(o * 11.0) * 0.35);
-            float sc = smoothstep(0.93, 0.99, 1.0 - abs(2.0 * noise3(float3(dot(o, float3(0.8, 0.3, -0.5)) * 46.0, dot(o, float3(0.2, 0.9, 0.4)) * 0.8, 3.0)) - 1.0));
-            M = mix(float3(0.175, 0.178, 0.186), float3(0.225, 0.125, 0.075), ru * 0.75) * (0.72 + 0.5 * noise3(o * 17.0)) + sc * 0.035;
-            gls = 0.42 * (1.0 - 0.75 * ru); pw = 16.0; rim0 = 0.30;
+            /* 末世：锻过的旧铁。磨痕都顺着一个方向；漆从棱边上掉，露出里面的铁，断口带一点锈 */
+            const float3 across = float3(0.808, 0.303, -0.505), along = float3(0.189, 0.850, 0.492);
+            float x = dot(o, across), y = dot(o, along);
+            float thin = (noise3(float3(x * 62.0, y * 2.2, 3.0)) - 0.5) * fine(pix, 62.0), broad = noise3(float3(x * 21.0, y * 1.1, 9.0)) - 0.5;
+            float worn = smoothstep(0.66, 0.80, (f > 0.5 ? smoothstep(0.17, 0.275, ed) : 1.0) * 0.50 + noise3(o * 15.0) * 0.44);
+            W = normalize(W + across * (thin * 0.24 + broad * 0.12));
+            M = mix(float3(0.128, 0.134, 0.144), mix(float3(0.180, 0.112, 0.080), float3(0.205, 0.199, 0.190), smoothstep(0.25, 0.85, worn)), smoothstep(0.0, 0.45, worn)) * (1.0 + 0.80 * thin + 0.40 * broad);
+            gls = 0.16 + 0.16 * worn; pw = 16.0; rim0 = 0.30;
         } else {
             /* 城市：磨过的深色石头 */
             float sp = hash1(floor(o * 52.0));
-            M = float3(0.092, 0.102, 0.122) * (0.84 + 0.32 * noise3(o * 5.0)) + 0.055 * step(0.90, sp) - 0.02 * step(sp, 0.10);
+            M = float3(0.092, 0.102, 0.122) * (0.84 + 0.32 * noise3(o * 5.0)) + (0.055 * step(0.90, sp) - 0.02 * step(sp, 0.10)) * fine(pix, 52.0);
             gls = 0.30; pw = 42.0; rim0 = 0.38;
         }
         bool isPaper = kind > 0.5 && kind < 1.5;
-        M = mix(base * dk * 0.70 * mix(float3(1.0), M / (isPaper ? float3(0.190, 0.170, 0.143) : float3(max(dot(M, float3(0.333)), 0.01))), isPaper ? 0.75 : 0.35) * (0.86 + 0.24 * noise3(o * 7.0)),
+        /* 深字不掺里面的光，掺了反而浅 */
+        cut = mix(smoothstep(0.0, 0.4, cut), cut, dark);
+        M = mix(base * dk * 0.95 * mix(float3(1.0), M / (isPaper ? float3(0.360, 0.324, 0.268) : float3(max(dot(M, float3(0.333)), 0.01))), isPaper ? 0.75 : kind < 0.5 ? 0.35 : 0.65) * 0.98,
                 max(M + (base - float3(lm)) * 0.42, float3(0.012)), dark);
         d = max(dot(W, L), 0.0); hm = 0.5 + 0.5 * W.y; fr = pow(1.0 - max(dot(W, VW), 0.0), 3.0);
         float3 Hh = normalize(L + VW), SR = reflect(-VW, W);
         /* 受光面、背光面、地上反上来的一点、贴地那圈压暗 */
         float sh = 0.24 + 0.22 * hm + 1.15 * d + 0.20 * max(-W.y, 0.0);
-        sh *= mix(0.50, 1.0, smoothstep(0.0, 0.55, in.w.y / u.place.w));
+        /* 纸和浅色的料是哑的，明暗收一收：亮的那面盖不过字，暗的那面也看得见字 */
+        float soft = isPaper ? 1.0 : 1.0 - dark;
+        sh = mix(sh, 0.80 + 0.28 * sh, soft);
+        sh *= mix(mix(0.50, 0.78, soft), 1.0, smoothstep(0.0, 0.55, in.w.y / u.place.w));
         float3 C = M * sh;
         C += gls * (1.0 - 0.85 * me * lit) * (pow(max(dot(W, Hh), 0.0), pw) * 0.75 * float3(1.0, 0.985, 0.96)
             + cold * (smoothstep(0.30, 0.62, SR.y) * (1.0 - smoothstep(0.70, 1.0, SR.y)) * 0.085 + smoothstep(0.86, 0.90, dot(SR, normalize(float3(-0.62, 0.62, 0.48)))) * 0.22) * (kind < 0.5 ? 1.0 : 0.25));
@@ -133,6 +148,7 @@ enum SRDieShader {
         {
             float bv = smoothstep(0.12, 0.85, E), fa = clamp(0.5 + 0.5 * dot(W, normalize(L + VW * 0.35)), 0.0, 1.0);
             float3 ec = edge * 0.85 + 0.22 * dot(edge, float3(0.33));
+            ec = mix(ec, float3(1.0, 0.45, 0.78), u.blaze.w * (1.0 - fa) * 0.75);
             C += ec * bv * (0.085 + 0.30 * fa * fa) * (kind > 0.5 && kind < 1.5 ? 0.72 : 1.0);
         }
 
@@ -172,12 +188,11 @@ enum SRDieShader {
             s2 = f > 0.5 ? carved(map, smp, u, f, mix(q, (q + float2(0.0, 0.062)) * 1.1 - float2(0.0, 0.092), cr)) + 0.05 : -1.0;
             aw2 = fwidth(s2);
         }
-        float e1 = -q.y, e2 = 0.866 * q.x + 0.5 * q.y, e3 = -0.866 * q.x + 0.5 * q.y, ed = max(e1, max(e2, e3)), edw = fwidth(ed);
         if (f > 0.5) {
             float aa = max(aw, 0.004) * 0.75, inn = smoothstep(-aa, aa, s);
-            float2 k = float2(-0.007, 0.007);
-            float bev = clamp((carved(map, smp, u, f, q + k) - carved(map, smp, u, f, q - k)) * 2.6, -1.0, 1.0);
-            float rim = 1.0 - smoothstep(0.0, 0.22, abs(s));
+            /* 往上、往下各看一步：上头已经出了字，这里就是靠上的壁，背光；下头出了字，就是靠下的壁，受光 */
+            float up = carved(map, smp, u, f, q + rise * 0.015), down = carved(map, smp, u, f, q - rise * 0.015);
+            float roof = inn * (1.0 - smoothstep(-0.05, 0.13, up)), sill = inn * (1.0 - smoothstep(-0.05, 0.13, down)), lip = (1.0 - inn) * smoothstep(-0.05, 0.05, up), pit = 1.0 - lit * me;
             float il = dot(ink, grey), em0 = clamp(0.44 + 1.1 * h, 0.0, 1.0);
             float3 ig = mix(mix(ink, G, il < 0.4 ? 1.0 : 0.35), float3(1.0), 0.12);
             float3 nc = mix(C * 0.45, ig, em0 * (0.78 + 0.22 * smoothstep(0.0, 0.3, s)));
@@ -227,22 +242,23 @@ enum SRDieShader {
             C += float3(1.0, 0.42, 0.10) * em * step(0.002, max(clamp(lk - f + 1.0, 0.0, 1.0) * step(f, 5.5), au * 0.5)) * 1.1;
             C += G * exp(-clamp(-s, 0.0, 1.0) * 9.0) * (0.05 + 0.16 * h) * (1.0 - inn) * (1.0 - dimN) * (1.0 - la);
             /* 刻痕边上的一点余光，只有你那颗有 */
-            C += mix(G, float3(1.0), 0.15) * exp(-abs(s) * 24.0) * (kind < 0.5 ? 1.35 : kind < 1.5 ? 1.0 : kind < 2.5 ? 2.1 : 1.7) * (0.13 + 0.42 * h) * (1.0 - lit) * own * (1.0 - fire) * (1.0 - la);
-            C *= 1.0 - 0.34 * smoothstep(-0.16, 0.0, s) * (1.0 - inn);
+            C += mix(G, float3(1.0), 0.15) * exp(-abs(s) * 24.0) * (kind < 0.5 ? 0.7 : kind < 1.5 ? 0.5 : kind < 2.5 ? 0.8 : 0.8) * (0.13 + 0.42 * h) * (1.0 - lit) * own * (1.0 - fire) * (1.0 - la);
+            C *= 1.0 - (0.08 + 0.26 * lit * me) * smoothstep(-0.16, 0.0, s) * (1.0 - inn);
             C *= 1.0 - 0.62 * h * (1.0 - lit) * (1.0 - inn) * smoothstep(-0.62, -0.04, s) * step(0.35, dot(ink, float3(0.33))) * (1.0 - own * dimN);
-            C = mix(C, mix(nc, mix(C * 0.30, ink * (0.30 + 0.55 * sh) * (1.0 - 0.45 * clamp(sm, 0.0, 1.0)), mix(0.42, 0.82, dark)), cut), inn);
-            C += rim * bev * 0.26 * (1.0 - 0.7 * lit * me);
+            C = mix(C, mix(nc, mix(C * 0.30, ink * ((kind < 0.5 ? 0.60 : isPaper ? 0.92 : kind < 2.5 ? 0.86 : 0.74) + 0.20 * min(sh, 1.3)) * (1.0 - 0.14 * clamp(sm, 0.0, 1.0)), mix(0.42, 0.94, dark)), cut), inn);
+            C *= 1.0 - 0.78 * roof * (1.0 - 0.6 * sill) * pit * (1.0 - fire);
+            C += (C * 0.55 + 0.05) * sill * (1.0 - roof) * pit * (1.0 - fire) + (C * 1.1 + 0.05) * lip * pit;
             /* 数字自己烧着，不看灯在哪、也不跟着磕碰忽明忽暗 */
             if (fire > 0.001) C = mix(C, mix(G, float3(1.0, 0.93, 0.72), 0.78 * smoothstep(-0.02, 0.30, s)) * (0.96 + 0.16 * noise3(float3(q * 34.0, t * 0.8))), inn * fire);
             if (me > 0.5 && lit > 0.001) {
                 float hot = smoothstep(-0.02, 0.34, s);
-                float gr = kind < 0.5 ? 0.84 + 0.32 * noise3(float3(q * 34.0, t * 0.8)) : kind < 1.5 ? 0.86 + 0.22 * noise3(float3(q * float2(60.0, 16.0), 1.0)) : kind < 2.5 ? 0.74 + 0.5 * noise3(float3(q * 20.0, t * 1.1)) : 1.0;
+                float gr = kind < 0.5 ? 1.0 + 0.24 * (noise3(float3(q * 34.0, t * 0.8)) - 0.5) * fine(pix, 34.0) : kind < 1.5 ? 1.0 + 0.18 * (noise3(float3(q * float2(60.0, 16.0), 1.0)) - 0.5) * fine(pix, 60.0) : kind < 2.5 ? 1.0 + 0.26 * (noise3(float3(q * 20.0, t * 1.1)) - 0.5) * fine(pix, 20.0) : 1.0;
                 float3 core = mix(mix(G, mg * 1.15, lw * 0.55), float3(1.0), (kind > 2.5 ? 0.86 : 0.66) * hot * (1.0 - 0.30 * go) * (1.0 - 0.35 * gold)) * (1.08 + 0.12 * gold) * gr;
                 float o1 = clamp(-s, 0.0, 1.0), bl = exp(-o1 * 7.0) * 0.50 + exp(-o1 * 2.4) * 0.13;
-                C = mix(C, C * mix(0.42, 0.24, lm), lit * (1.0 - inn));
+                C = mix(C, C * mix(0.42, 0.13, lm), lit * (1.0 - inn));
                 core /= mix(1.0, max(1.0, max(core.r, core.g)), gold);
                 C = mix(C, core, inn * lit);
-                C += G * bl * (1.0 - inn) * lit * (0.8 + 0.2 * gr);
+                C += G * bl * (1.0 - inn) * lit * (0.8 + 0.2 * gr) * (1.0 - 0.75 * lw);
                 C = mix(C, min(mg * 1.12, float3(1.0)), LN * lw * lit);
             }
             if (me > 0.5) {

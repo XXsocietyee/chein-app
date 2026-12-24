@@ -2,7 +2,7 @@ import Foundation
 
 /// 一套主题、一种配色的骰子：颜色从网页 skin.js 的表来，xmas 不要。
 struct SRDieSkin: Equatable, Sendable {
-    /// 眼睛看到的骰子底色和数字色；对比度就按这两个算。
+    /// 眼睛看到的骰子底色和没亮的数字色；对比度就按这两个算。底色是料在平常光下的样子，和着色器同一组数。
     var body: String, ink: String, edge: String
     /// 亮着的数字和棱、过了、没过、掷出 20。
     var glow: String, passed: String, failed: String, critical: String
@@ -10,27 +10,53 @@ struct SRDieSkin: Equatable, Sendable {
     var luck: [String]
     /// 满五颗的金、翻盘那一刻的光。
     var gold: String, luckGlow: String
-    /// 上色前的底色和压暗多少。白骰子配白字靠压暗加刻痕看清，body 是压暗以后的样子。
+    /// 配色表里的底色和压暗多少，着色器拿它给料染色。
     var base: String, dim: Double
     /// 地上的影子和漏在地上的光。
     var shade: String, shadeStrength: Double, floorLift: Double
     /// 哪种料：0 抛光的黑曜石，1 压实的厚纸，2 锻过的旧铁，3 磨过的深色石头。四种都不透。
     var kind: Int
+    /// 棱上背光那一点留不留粉：只有城市、配色的字是粉的才留。
+    var trim: Double
+
+    /// 四种料自己的颜色，和 SRDieShader 里的 M 是同一组数。
+    static let stones: [SIMD3<Double>] = [SIMD3(0.030, 0.032, 0.038), SIMD3(0.360, 0.324, 0.268), SIMD3(0.128, 0.134, 0.144), SIMD3(0.092, 0.102, 0.122)]
+    /// 平常光下一面有多亮；着色器里受光、背光各在它两边。
+    static let daylight = 1.0
+    /// 料染上配色以后是什么颜色。配色给的是深字，就用那个浅底，字才看得清。
+    static func stone(kind: Int, base: String, ink: String, dim: Double) -> String {
+        func grey(_ c: SIMD3<Double>) -> Double { 0.3 * c.x + 0.59 * c.y + 0.11 * c.z }
+        let b = rgb(base), light = grey(b), pale = SRDieMath.ease((grey(rgb(ink)) - 0.2) / 0.25)
+        let tint: SIMD3<Double> = (b - light) * 0.42, deep: SIMD3<Double> = stones[kind] + tint, shallow: SIMD3<Double> = b * (dim * 0.95 * 0.98)
+        let safe = deep.clamped(lowerBound: SIMD3(repeating: 0.012), upperBound: SIMD3(repeating: 1)), blend: SIMD3<Double> = shallow + (safe - shallow) * pale
+        return hex(blend * daylight)
+    }
+    /// 亮着的数字背后那一面：压暗，字才显得亮。
+    var litBody: String {
+        let b = Self.rgb(base), light = 0.3 * b.x + 0.59 * b.y + 0.11 * b.z
+        return Self.mix("#000000", body, 0.42 + (0.13 - 0.42) * light)
+    }
+    static func hex(_ c: SIMD3<Double>) -> String {
+        "#" + (0..<3).map { i in
+            let v = Int((c[i] * 255).rounded()), s = String(min(255, max(0, v)), radix: 16)
+            return s.count < 2 ? "0" + s : s
+        }.joined()
+    }
 
     static func make(look: DGLook, palette: DGPalette) -> SRDieSkin {
-        let c = table(look, palette), k: Int, glow: String, pass: String, fail: String, luck: [String], bright: String
+        let c = table(look, palette), k: Int, glow: String, pass: String, fail: String, luck: [String], halo: String
         switch look {
         case .stardust:
-            (k, glow, pass, fail, bright) = (0, "#cfe0ff", "#3dff86", "#ff4a3d", "#ffd766")
+            (k, glow, pass, fail, halo) = (0, "#cfe0ff", "#3dff86", "#ff4a3d", "#ffd766")
             luck = ["#b98a7c", "#d28d6c", "#ea9358", "#ff9c4a", "#ffd257"]
         case .paper:
-            (k, glow, pass, fail, bright) = (1, "#ffb45c", "#6fe07a", "#ff5238", "#ffc64a")
+            (k, glow, pass, fail, halo) = (1, "#ffb45c", "#6fe07a", "#ff5238", "#ffc64a")
             luck = ["#b0826a", "#c9835a", "#e0854a", "#f58c42", "#f0bd4a"]
         case .survival:
-            (k, glow, pass, fail, bright) = (2, "#ff7a2a", "#4dff8a", "#ff3a22", "#ffb325")
+            (k, glow, pass, fail, halo) = (2, "#ff7a2a", "#4dff8a", "#ff3a22", "#ffb325")
             luck = ["#b27f6c", "#cf7f58", "#ea8044", "#ff8636", "#ffbe32"]
         case .cyber:
-            (k, glow, pass, fail, bright) = (3, "#7fe6ff", "#35ff9a", "#ff3b52", "#ffcb2e")
+            (k, glow, pass, fail, halo) = (3, "#7fe6ff", "#35ff9a", "#ff3b52", "#ffcb2e")
             luck = ["#b88492", "#d8867e", "#f28a66", "#ff9552", "#ffc926"]
         }
         let light = luminance(c.base), pale = light > 0.5, white = pale && luminance(c.ink) > 0.6
@@ -38,11 +64,17 @@ struct SRDieSkin: Equatable, Sendable {
         // 没亮的时候，数字对那一面至少 3:1。
         let down = pale || light > 0.25 && luminance(ink) < light
         for _ in 0..<12 where !white && contrast(mix(c.base, "#000000", 0.3), ink) < 3.8 { ink = mix(ink, down ? "#000000" : "#ffffff", 0.12) }
-        let dim = white ? 0.555 : 0.8, ground = luminance(c.ground)
-        return SRDieSkin(body: white ? mix(c.base, "#000000", 1 - dim) : c.base, ink: ink, edge: c.edge, glow: glow, passed: pass, failed: fail,
-                         critical: "#ffc233", luck: luck, gold: luck[4], luckGlow: bright, base: c.base, dim: dim,
+        let dim = white ? 0.555 : 0.8, ground = luminance(c.ground), isPink = look == .cyber && rgb(ink).x > rgb(ink).y * 1.3 && rgb(ink).z > rgb(ink).y
+        // 没亮的数字是刻在料里的：末世压成旧铜，城市是冷灰带一点青。
+        let bright = luminance(ink) > 0.25
+        if look == .survival, bright { ink = mix(ink, "#cc9a78", 0.90) }
+        if look == .cyber { ink = mix(ink, bright ? "#a3bcc4" : "#1c3036", 0.92) }
+        let body = stone(kind: k, base: c.base, ink: ink, dim: dim), deeper = luminance(ink) < luminance(body)
+        for _ in 0..<12 where contrast(body, ink) < 5.4 { ink = mix(ink, deeper ? "#000000" : "#ffffff", 0.12) }
+        return SRDieSkin(body: body, ink: ink, edge: c.edge, glow: glow, passed: pass, failed: fail,
+                         critical: "#ffc233", luck: luck, gold: luck[4], luckGlow: halo, base: c.base, dim: dim,
                          shade: mix(c.ground, "#000000", ground > 0.22 ? 0.72 : 0.9), shadeStrength: ground > 0.22 ? 0.3 : 0.5,
-                         floorLift: k == 1 ? 0.55 : 0, kind: k)
+                         floorLift: k == 1 ? 0.55 : 0, kind: k, trim: isPink ? 1 : 0)
     }
 
     /// 1…luck 是暖的；上限五颗。
