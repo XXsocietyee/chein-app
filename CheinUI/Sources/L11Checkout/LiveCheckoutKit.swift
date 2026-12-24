@@ -1,0 +1,463 @@
+import SwiftUI
+import CheinDesign
+
+// The approved `checkout` look (proto ticketing-a/zzz-r2-1219f.js `checkout`, native copy `CheckoutView.swift`) as
+// public parts, so the live sign-up in the app (`RegistrationSheetView`) and CheinHost's `@live` pictures draw the
+// same pieces. No Core type, no request, no state of their own beyond a press haptic: the caller owns every rule.
+
+/// `.r2-sec` title above a group, with an optional trailing value (`1/1`).
+public struct L11LiveSectionTitle: View {
+    private let title: String
+    private let trailing: String?
+
+    public init(_ title: String, trailing: String? = nil) {
+        self.title = title
+        self.trailing = trailing
+    }
+
+    public var body: some View {
+        CheinPaperSection(title) {
+            if let trailing {
+                Text(trailing)
+                    .monospacedDigit()
+                    .foregroundStyle(CheinPaper.ink3)
+            }
+        }
+    }
+}
+
+/// The event row at the top: 48 pt picture, name, `date · place`, chevron when it opens the place.
+public struct L11LiveEventRow<Picture: View>: View {
+    private let name: String
+    private let line: String?
+    private let action: (() -> Void)?
+    private let picture: Picture
+
+    public init(name: String, line: String?, action: (() -> Void)? = nil, @ViewBuilder picture: () -> Picture) {
+        self.name = name
+        self.line = line
+        self.action = action
+        self.picture = picture()
+    }
+
+    public var body: some View {
+        CheinPaperList {
+            CheinPaperRow(name, subtitle: line, chevron: action != nil, titleWeight: .semibold, action: action) {
+                picture
+                    .frame(width: 48, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.top, 8)
+    }
+}
+
+/// A person in the 参与人 group: lead person tile, name, masked phone, chevron when it opens the choice.
+public struct L11LivePersonRow: View {
+    private let name: String
+    private let phone: String?
+    private let separator: Bool
+    private let action: (() -> Void)?
+
+    public init(name: String, phone: String?, separator: Bool = false, action: (() -> Void)? = nil) {
+        self.name = name
+        self.phone = phone
+        self.separator = separator
+        self.action = action
+    }
+
+    public var body: some View {
+        CheinPaperRow(name, subtitle: phone, chevron: action != nil, separator: separator ? 70 : nil,
+                      titleWeight: .semibold, action: action) {
+            CheinPaperLeadIcon("person.fill")
+        }
+    }
+}
+
+/// `选择参与人` / `新增参与人`: the plus tile and the title in ink; `missing` adds `还差 n 位` once the player tried.
+public struct L11LiveAddRow: View {
+    private let title: String
+    private let detail: String?
+    private let separator: Bool
+    private let action: () -> Void
+
+    public init(_ title: String, detail: String? = nil, separator: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.detail = detail
+        self.separator = separator
+        self.action = action
+    }
+
+    public var body: some View {
+        CheinPaperRow(title, subtitle: detail, separator: separator ? 70 : nil, titleWeight: .semibold, action: action) {
+            CheinPaperLeadIcon("plus")
+        }
+    }
+}
+
+/// `R2.kv` inside a group: label left, value right (tabular), chevron when it acts. `strong` is the 合计 row.
+public struct L11LiveValueRow: View {
+    private let title: String
+    private let detail: String?
+    private let value: String
+    private let strong: Bool
+    private let struck: Bool
+    private let separator: Bool
+    private let action: (() -> Void)?
+
+    public init(_ title: String, detail: String? = nil, value: String, strong: Bool = false, struck: Bool = false,
+                separator: Bool = true, action: (() -> Void)? = nil) {
+        self.title = title
+        self.detail = detail
+        self.value = value
+        self.strong = strong
+        self.struck = struck
+        self.separator = separator
+        self.action = action
+    }
+
+    public var body: some View {
+        Group {
+            if let action {
+                Button(action: action) { row }
+                    .buttonStyle(CheinPaperRowPress())
+            } else {
+                row.accessibilityElement(children: .combine)
+            }
+        }
+        .overlay(alignment: .top) {
+            if separator { CheinPaperHairline() }
+        }
+    }
+
+    private var row: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
+            valueText
+            if action != nil {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: strong ? 68 : 56, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var valueText: some View {
+        if strong {
+            Text(value)
+                .font(.cheinNumber(28, relativeTo: .title))
+                .monospacedDigit()
+                .foregroundStyle(CheinPaper.ink)
+                .multilineTextAlignment(.trailing)
+        } else {
+            Text(value)
+                .font(.chein(.body, weight: .bold))
+                .monospacedDigit()
+                .strikethrough(struck)
+                .foregroundStyle(struck ? CheinPaper.ink3 : CheinPaper.ink)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// A plain line inside a group (one short state: 正在确认价格, 候补排队中 …), with an optional trailing action word.
+public struct L11LiveLineRow: View {
+    private let text: String
+    private let symbol: String?
+    private let busy: Bool
+    private let actionTitle: String?
+    private let destructive: Bool
+    private let separator: Bool
+    private let action: (() -> Void)?
+
+    public init(_ text: String, symbol: String? = nil, busy: Bool = false, actionTitle: String? = nil,
+                destructive: Bool = false, separator: Bool = true, action: (() -> Void)? = nil) {
+        self.text = text
+        self.symbol = symbol
+        self.busy = busy
+        self.actionTitle = actionTitle
+        self.destructive = destructive
+        self.separator = separator
+        self.action = action
+    }
+
+    public var body: some View {
+        HStack(spacing: 10) {
+            if busy {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(CheinPaper.ink2)
+            } else if let symbol {
+                Image(systemName: symbol)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(destructive ? CheinPaper.danger : CheinPaper.ink)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .buttonStyle(CheinPaperRowPress())
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .overlay(alignment: .top) {
+            if separator { CheinPaperHairline() }
+        }
+    }
+}
+
+/// A whole-width action inside a group (`刷新状态`, `退出候补`, `放弃名额`): 52 pt, ink or danger.
+public struct L11LiveActionRow: View {
+    private let title: String
+    private let destructive: Bool
+    private let enabled: Bool
+    private let action: () -> Void
+
+    public init(_ title: String, destructive: Bool = false, enabled: Bool = true, action: @escaping () -> Void) {
+        self.title = title
+        self.destructive = destructive
+        self.enabled = enabled
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(destructive ? CheinPaper.danger : CheinPaper.ink)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(CheinPaperRowPress())
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.38)
+        .overlay(alignment: .top) { CheinPaperHairline() }
+    }
+}
+
+/// `status(...)`: one card with an icon well, title, one line and an optional trailing action word.
+public struct L11LiveStatusRow: View {
+    private let symbol: String
+    private let title: String
+    private let detail: String?
+    private let value: String?
+    private let action: (() -> Void)?
+
+    public init(symbol: String, title: String, detail: String? = nil, value: String? = nil, action: (() -> Void)? = nil) {
+        self.symbol = symbol
+        self.title = title
+        self.detail = detail
+        self.value = value
+        self.action = action
+    }
+
+    public var body: some View {
+        L11StatusRow(symbol: symbol, title: title, sub: detail, value: value, action: action)
+            .padding(.bottom, 12)
+    }
+}
+
+/// A page-level state (loading failed, no ticket, closed, signed out): symbol, one title, at most one line, one action.
+public struct L11LiveStatus: View {
+    private let symbol: String
+    private let title: String
+    private let detail: String?
+    private let actionTitle: String?
+    private let busy: Bool
+    private let action: (() -> Void)?
+
+    public init(symbol: String, title: String, detail: String? = nil, actionTitle: String? = nil, busy: Bool = false,
+                action: (() -> Void)? = nil) {
+        self.symbol = symbol
+        self.title = title
+        self.detail = detail
+        self.actionTitle = actionTitle
+        self.busy = busy
+        self.action = action
+    }
+
+    public var body: some View {
+        L11Status(systemImage: symbol, title: title, detail: detail, actionTitle: actionTitle, busy: busy, action: action)
+    }
+}
+
+/// `R2.skeleton(.list)` while the first reads run.
+public struct L11LiveSkeleton: View {
+    public init() {}
+    public var body: some View { L11Skeleton(kind: .list) }
+}
+
+/// `R2.note`: the ⓘ line under the groups that opens the rules in a small sheet.
+public struct L11LiveNote: View {
+    private let title: String
+    private let text: String
+
+    public init(title: String, text: String) {
+        self.title = title
+        self.text = text
+    }
+
+    public var body: some View {
+        L11PaperNote(title: title, text: text)
+            .padding(.top, 8)
+    }
+}
+
+/// The page ground and scroll of the approved pushed pages.
+public struct L11LiveScroll<Content: View>: View {
+    private let content: () -> Content
+
+    public init(@ViewBuilder content: @escaping () -> Content) {
+        self.content = content
+    }
+
+    public var body: some View {
+        L11Scroll {
+            VStack(alignment: .leading, spacing: 0) { content() }
+        }
+    }
+}
+
+/// The dock: everything the player decides on last (consent, reason, method) above one main button.
+public struct L11LiveDock<Content: View>: View {
+    private let content: () -> Content
+
+    public init(@ViewBuilder content: @escaping () -> Content) {
+        self.content = content
+    }
+
+    public var body: some View {
+        L11Dock(solid: true) {
+            VStack(alignment: .leading, spacing: 6) { content() }
+        }
+    }
+}
+
+/// `.r2-btn.primary`: the one main button of the dock (white capsule, 38 % when it cannot act, spinner while busy).
+public struct L11LiveDockButton: View {
+    private let title: String
+    private let systemImage: String?
+    private let enabled: Bool
+    private let busy: Bool
+    private let action: () -> Void
+
+    public init(_ title: String, systemImage: String? = nil, enabled: Bool = true, busy: Bool = false,
+                action: @escaping () -> Void) {
+        self.title = title
+        self.systemImage = systemImage
+        self.enabled = enabled
+        self.busy = busy
+        self.action = action
+    }
+
+    public var body: some View {
+        L11DockButton(title: title, systemImage: systemImage, enabled: enabled, busy: busy, action: action)
+    }
+}
+
+/// The consent line pinned above the main button: the paper radio, never on by default (the caller's value).
+public struct L11LiveConsentLine: View {
+    @Environment(\.cheinLang) private var lang
+    private let text: String
+    private let isOn: Bool
+    private let alert: Bool
+    private let enabled: Bool
+    private let toggle: () -> Void
+
+    public init(_ text: String, isOn: Bool, alert: Bool = false, enabled: Bool = true, toggle: @escaping () -> Void) {
+        self.text = text
+        self.isOn = isOn
+        self.alert = alert
+        self.enabled = enabled
+        self.toggle = toggle
+    }
+
+    public var body: some View {
+        Button(action: toggle) {
+            HStack(alignment: .center, spacing: 8) {
+                CheinPaperRadio(isOn: isOn)
+                    .scaleEffect(0.8)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(CheinPaper.danger, lineWidth: alert && !isOn ? 1.5 : 0)
+                            .frame(width: 20, height: 20)
+                    }
+                Text(text)
+                    .font(.chein(.caption))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: CheinHit.minimum)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L11PressStyle())
+        .disabled(!enabled)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(Text(isOn ? CheinCopy(zh: "已同意", en: "On").text(lang) : CheinCopy(zh: "未同意", en: "Off").text(lang)))
+    }
+}
+
+/// One short line in the dock above the button (the reason it cannot act yet, 商家暂停营业 …).
+public struct L11LiveDockLine: View {
+    private let text: String
+    private let symbol: String
+    private let actionTitle: String?
+    private let action: (() -> Void)?
+
+    public init(_ text: String, symbol: String = "info.circle", actionTitle: String? = nil, action: (() -> Void)? = nil) {
+        self.text = text
+        self.symbol = symbol
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
+    public var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .accessibilityHidden(true)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(minHeight: CheinHit.minimum)
+            }
+        }
+        .font(.chein(.caption))
+        .foregroundStyle(CheinPaper.ink2)
+        .frame(minHeight: 28)
+    }
+}
