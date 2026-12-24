@@ -289,8 +289,8 @@ struct StoryNavSheet: View {
     private var buttons: some View {
         let go = CheinCopy(zh: "导航去这里", en: "Navigate here").text(lang), ok = CheinCopy(zh: "好的", en: "OK").text(lang)
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { button(go, isMain: true, open); button(ok, isMain: false, close) }
-            VStack(spacing: 10) { button(go, isMain: true, open); button(ok, isMain: false, close) }
+            HStack(spacing: 10) { button(go, isMain: true, navigate); button(ok, isMain: false, close) }
+            VStack(spacing: 10) { button(go, isMain: true, navigate); button(ok, isMain: false, close) }
         }
         .padding(.horizontal, StoryNavLayout.side)
         .padding(.top, 18)
@@ -319,7 +319,7 @@ struct StoryNavSheet: View {
     }
 
     /// 先收卡，再开 App 现有的地图：回来时还是故事，也不会两张地图叠着。
-    private func open() {
+    private func navigate() {
         guard isOpen else { return }
         close()
         onMap()
