@@ -84,6 +84,7 @@ enum StepText {
     static func payload(_ p: JSONValue) -> QZPayload? {
         switch p["t"].text ?? "" {
         case "pick": return .pick(index: p["index"].whole ?? -1, optionID: p["id"].text ?? "")
+        case "picks": return .picks(p["ids"].texts)
         case "branch": return .branch(index: p["index"].whole ?? -1, optionID: p["id"].text ?? "")
         case "order": return .order(p["ids"].texts)
         case "pairs": return .pairs(p["list"].list.map { QZPair(left: $0.texts[0], right: $0.texts[1]) })
@@ -106,6 +107,7 @@ enum StepText {
     static func payload(_ p: QZPayload) -> JSONValue {
         switch p {
         case let .pick(index, id): return .object(["t": .string("pick"), "index": number(index), "id": .string(id)])
+        case let .picks(ids): return .object(["t": .string("picks"), "ids": strings(ids)])
         case let .branch(index, id): return .object(["t": .string("branch"), "index": number(index), "id": .string(id)])
         case let .order(ids): return .object(["t": .string("order"), "ids": strings(ids)])
         case let .pairs(list): return .object(["t": .string("pairs"), "list": .array(list.map { strings([$0.left, $0.right]) })])
