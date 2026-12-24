@@ -169,9 +169,9 @@ import L02Discover
     }
 
     private static func savedPost(_ row: SquarePost) -> L02LiveSavedPost {
-        L02LiveSavedPost(id: String(row.id), author: name(row.nickname), when: row.createTime,
+        L02LiveSavedPost(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
                          text: row.contents ?? "", likes: row.likeCount ?? 0, comments: row.commentCount ?? 0,
-                         imageURL: row.images.first, authorAvatar: picture(row.avatar),
+                         imageURL: row.images.first, authorAvatar: Self.picture(row.avatar),
                          legacy: row.generation == .legacySquare)
     }
 

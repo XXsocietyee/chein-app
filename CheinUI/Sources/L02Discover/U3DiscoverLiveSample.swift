@@ -421,19 +421,30 @@ final class U3DiscoverSocialLiveSample: L02DiscoverSocialData {
         return .loaded(L02LiveSavedPage(posts: Array(morePosts.dropFirst(start).prefix(size)), scope: "sample"))
     }
 
-    /// 46 saved posts and 23 themes: three pages and two.
+    /// 46 saved posts and 23 themes: three pages and two. Every row has its own text and a bundled picture.
+    private static let morePlaces = ["外滩", "武康路", "豫园", "苏州河", "愚园路", "新天地", "田子坊", "陆家嘴"]
+    private static let moreThings = ["夜行路线", "转角咖啡店", "老洋房门牌", "梧桐落叶", "城市印章点", "周末市集"]
+    private static let moreThemes = ["漫步档案", "寻宝手记", "夜行切片"]
+    private static let morePictures = ["gameplay/xm-sh-rockbund.jpg", "midlife-day.jpg", "flavor-tour.jpg",
+                                       "fe-night.jpg", "shanghai-slice.jpg", "treasure-hunter.jpg"]
+    private static let moreFaces = ["member/memoji-1.webp", "member/memoji-2.webp", "member/memoji-3.webp"]
+    private static let moreAuthors = ["阿柚", "林野", "小北"]
+
     private lazy var morePosts: [L02LiveSavedPost] = (0..<46).map { index in
-        let base = savedPosts.isEmpty ? nil : savedPosts[index % savedPosts.count]
-        return L02LiveSavedPost(id: String(8900 - index), author: base?.author ?? "阿柚",
-                                when: U3DiscoverLive.stamp(minutesAgo: Double(60 * (index + 1) * 5)),
-                                text: base?.text ?? "", likes: 12 + index * 3, comments: index % 9,
-                                imageURL: index % 3 == 2 ? nil : base?.imageURL, authorAvatar: base?.authorAvatar)
+        let place = Self.morePlaces[index % Self.morePlaces.count]
+        let thing = Self.moreThings[index / Self.morePlaces.count]
+        return L02LiveSavedPost(id: String(8900 - index), author: Self.moreAuthors[index % Self.moreAuthors.count],
+                                when: U3DiscoverLive.stamp(minutesAgo: Double(60 * 5 * (index + 1))),
+                                text: "\(place)的\(thing)，下次还想再去。", likes: 12 + index * 3, comments: index % 9,
+                                imageURL: U3DiscoverLive.picture(Self.morePictures[index % Self.morePictures.count]),
+                                authorAvatar: U3DiscoverLive.picture(Self.moreFaces[index % Self.moreFaces.count]))
     }
 
     private lazy var moreTopics: [L02LiveSavedTopic] = (0..<23).map { index in
-        let base = savedTopics.isEmpty ? nil : savedTopics[index % savedTopics.count]
-        return L02LiveSavedTopic(id: String(4200 + index), name: "\(base?.name ?? "主题") \(index + 1)", detail: base?.detail ?? "",
-                                 imageURL: base?.imageURL)
+        let place = Self.morePlaces[index % Self.morePlaces.count]
+        let theme = Self.moreThemes[index / Self.morePlaces.count]
+        return L02LiveSavedTopic(id: String(4200 + index), name: place + theme, detail: "城市漫步",
+                                 imageURL: U3DiscoverLive.picture(Self.morePictures[(index + 3) % Self.morePictures.count]))
     }
 
     func unsave(kind: String, id: String) async -> L02LiveWrite {
