@@ -257,6 +257,9 @@ struct L16Page<Content: View>: View {
                     content()
                     Color.clear.frame(height: CheinSpace.sectionTop)
                 }
+                // Pictures 27: the approved pages leave about 26 pt between the large title and the first block; the
+                // system bar ends about 10 pt above the content, so a large page adds the rest once, here.
+                .padding(.top, large ? CheinSpace.cardGap : 0)
             }
             footer()
         }

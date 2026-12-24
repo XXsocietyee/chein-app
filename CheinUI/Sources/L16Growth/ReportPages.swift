@@ -1091,12 +1091,13 @@ struct ReportPage: View {
     private var reasons: some View {
         VStack(alignment: .leading, spacing: 0) {
             // `.r5-gt`: 13 pt, `margin: 30px 36px 8px` (batch 25 picture: the label sits over the rows' text edge).
+            // `L16Page` gives every large page its title gap now (pictures 27), so the label adds only the rest.
             Text(CheinCopy(zh: "选择原因", en: "Choose a reason").text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, CheinSpace.side + L16Metric.rowInset + CheinRadius.xs / 4)
-                .padding(.top, CheinRadius.s + CheinRadius.xs)
+                .padding(.top, CheinRadius.xs)
                 .padding(.bottom, CheinRadius.xs)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHint(Text(lead.text(lang)))
