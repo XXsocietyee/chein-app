@@ -2,11 +2,6 @@ import CheinRoute
 import CheinAssets
 import CheinDesign
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 struct UserProfileScreen: View {
     @EnvironmentObject private var hub: AccountHub
@@ -702,7 +697,7 @@ struct UserProfileScreen: View {
                     AccountRow(title: C("个人介绍", "Bio"), subtitle: C(intro, intro), showsChevron: false) {
                         hub.choose(nil, [
                             AccountAction(title: C("复制简介", "Copy description")) {
-                                L15APasteboard.copy(intro)
+                                CheinShareTargets.copy(intro)
                                 hub.say(C("已复制简介", "Bio copied"), haptic: .selection)
                             }
                         ])
@@ -1044,17 +1039,5 @@ private struct MemberWorksPager: View {
         .scrollTargetBehavior(.paging)
         .scrollIndicators(.hidden)
         .background(CheinColor.ground.ignoresSafeArea())
-    }
-}
-
-/// Copies a text to the system pasteboard.
-enum L15APasteboard {
-    @MainActor static func copy(_ text: String) {
-        #if canImport(UIKit)
-        UIPasteboard.general.string = text
-        #elseif canImport(AppKit)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        #endif
     }
 }
