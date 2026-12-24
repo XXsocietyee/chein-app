@@ -12,6 +12,7 @@ enum FidAOptionMark {
 /// `.gameplay-opt`: 52pt row, round badge, 1.5pt border; selected = white border + filled badge,
 /// correct = green, wrong = red with a shake.
 struct FidAOption: View {
+    @Environment(\.cheinLang) private var optionLang
     let label: String
     var labelEn: String?
     var badge: String?
@@ -57,7 +58,9 @@ struct FidAOption: View {
             .modifier(FidAShake(amount: shake))
         }
         .accessibilityAddTraits(mark == .selected ? .isSelected : [])
-        .accessibilityValue(Text(mark == .correct ? "✓" : (mark == .wrong ? "✗" : "")))
+        // The answer's state in words, not a symbol.
+        .accessibilityValue(Text(mark == .correct ? CheinCopy(zh: "正确", en: "Correct").text(optionLang)
+                                 : (mark == .wrong ? CheinCopy(zh: "错误", en: "Wrong").text(optionLang) : "")))
         .animation(CheinMotion.glass, value: mark)
         .onChange(of: mark) { _, next in
             guard next == .wrong else { return }

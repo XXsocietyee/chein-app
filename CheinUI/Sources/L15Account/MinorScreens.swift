@@ -40,8 +40,27 @@ struct AgeGateScreen: View {
 
     private var externalGame: Bool { params["for"] == "external-game" }
     private var flowOpen: Bool { L15MinorSource.data?.guardianFlowOpen ?? CheinData.showsSample("guardian-auth") }
+    /// Without the live birthday store (and outside samples) 确认 could save nothing: the page is closed, as
+    /// minor-mode and guardian-auth are, instead of showing a result that was never stored.
+    private var source: CheinSource<L15MinorData> { L15MinorSource.source("age-gate") }
+    private var closed: Bool {
+        if case .unavailable = source { return true }
+        return false
+    }
 
     var body: some View {
+        if closed {
+            AccountScreen {
+                AccountNav()
+                    .padding(.vertical, -(CheinSpace.rowHeight - CheinHit.minimum) / 2)
+                CheinUnavailable(actionTitle: C("返回", "Back")) { hub.back() }
+            }
+        } else {
+            formPage
+        }
+    }
+
+    private var formPage: some View {
         AccountScreen {
             AccountNav(trailing: AnyView(MinorHelpButton(
                 title: C("为什么要生日", "Why your birthday"),

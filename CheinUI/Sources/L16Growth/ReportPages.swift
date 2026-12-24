@@ -25,6 +25,7 @@ struct L16HitButton<Label: View>: View {
     }
 }
 
+/// The approved sheet: a plain `<h4>` title, closed by the grabber and 知道了 (no ✕, as the club sheets of #1070).
 struct L16HeadedSheet<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     let title: CheinCopy
@@ -237,7 +238,7 @@ fileprivate struct L16RepRing: View {
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(reduceMotion ? 0 : turn * 360))
         }
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -491,7 +492,7 @@ fileprivate struct L16RepSkeleton: View {
             withAnimation(CheinMotion.glass.delay(0.3)) { shown = true }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -893,6 +894,7 @@ struct L16MissingReportTarget: View {
 }
 
 struct ReportPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var bus: L16Bus
@@ -973,6 +975,8 @@ struct ReportPage: View {
                 .id(phase)
                 .transition(.opacity)
         }
+        // The description field: a scroll closes the keyboard.
+        .scrollDismissesKeyboard(.interactively)
         .overlay(alignment: .bottom) {
             if let undo {
                 L16RepUndoBar(text: CheinCopy(zh: "已删除截图", en: "Screenshot deleted")) { restore(undo) }
@@ -1309,7 +1313,10 @@ struct ReportPage: View {
     private var bar: some View {
         Group {
             if phase == "form" {
-                HStack(spacing: CheinRadius.s) {
+                // At the accessibility sizes the two buttons stack, so neither title is squeezed.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: CheinRadius.s))
+                    : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
                     L16RepPill(CheinCopy(zh: "换个原因", en: "Choose another reason").text(lang), kind: .secondary, haptic: .selection) { go("normal") }
                     L16RepPill(CheinCopy(zh: "提交举报", en: "Submit report").text(lang), dim: !formReady) {
                         if formReady {
@@ -1363,10 +1370,11 @@ struct ReportListPage: View {
         _phase = State(initialValue: state)
     }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
         guard data.isSignedIn else { phase = "signed-out"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.reports()
         guard !Task.isCancelled else { return }
         switch result {
@@ -1379,6 +1387,10 @@ struct ReportListPage: View {
             liveReports = []
             phase = "empty"
         case .failed(let message):
+            if refreshing, L16Network.keepsPage(message) {
+                bus.say(L16Network.refreshFailed, lang: lang)
+                return
+            }
             phase = message == "signed-out" || message == "not-open" ? message : "error"
         case .loading:
             break
@@ -1422,6 +1434,8 @@ struct ReportListPage: View {
             .id(phase)
             .transition(.opacity)
         }
+        // Reports come from the server: pull to read them again (what is shown stays while reading).
+        .refreshable { await loadLive(refreshing: true) }
         .task(id: liveTick) { await loadLive() }
     }
 
@@ -1598,12 +1612,13 @@ struct ReportDetailPage: View {
         return L16Library.report(id: reportID)
     }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard Self.readsLive else { return }
         guard let data = L16Live.data else { phase = "error"; return }
         guard let reportID, !reportID.isEmpty else { phase = "missing-param"; return }
         guard data.isSignedIn else { phase = "no-permission"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.report(id: reportID)
         guard !Task.isCancelled else { return }
         switch result {
@@ -1614,6 +1629,10 @@ struct ReportDetailPage: View {
         case .empty:
             phase = "missing-param"
         case .failed(let message):
+            if refreshing, L16Network.keepsPage(message) {
+                bus.say(L16Network.refreshFailed, lang: lang)
+                return
+            }
             phase = message == "not-open" ? message : (message == "no-permission" || message == "signed-out" ? "no-permission" : "error")
         case .loading:
             break
@@ -1650,6 +1669,8 @@ struct ReportDetailPage: View {
             .id(phase == "appealing" ? "normal" : phase)
             .transition(.opacity)
         }
+        // The status changes on the server while the player is away: pull to read it again.
+        .refreshable { if phase == "normal" { await loadLive(refreshing: true) } }
         .onAppear(perform: openEntrySheet)
         .l16SwipeBack(enabled: covers.isEmpty)
         .task(id: liveTick) { await loadLive() }

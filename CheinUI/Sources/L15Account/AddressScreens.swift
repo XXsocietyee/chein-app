@@ -34,6 +34,8 @@ struct AddressListScreen: View {
                     bodyContent
                 }
             }
+            // Participants come from the server: pull to read them again (the rows stay while reading).
+            .refreshable { await liveLoad() }
             if !["signed-out", "loading", "error", "retrying"].contains(phase), !showsEmpty {
                 CheinButton(hub.text(C("新增参与人信息", "Add participant info"))) {
                     hub.go(CheinLink.to("address-edit"))
@@ -80,7 +82,7 @@ struct AddressListScreen: View {
         case .loading:
             phase = "loading"
         case .failed:
-            if !liveLoaded { phase = "error" }
+            if !liveLoaded { phase = "error" } else { hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again."), haptic: .warning) }
         }
     }
 
@@ -168,6 +170,8 @@ struct AddressListScreen: View {
                     // `.r5-ini`: 42 pt seal disc with the name's first character in the serif face.
                     Text(String(person.name.prefix(1)))
                         .font(.cheinSerif(19, relativeTo: .body))
+                        // A seal (hidden from VoiceOver): it stays inside its disc at the largest text.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(CheinPaper.onSeal)
                         .frame(width: AccountMetrics.initial, height: AccountMetrics.initial)
                         .background(CheinPaper.seal, in: Circle())
@@ -189,6 +193,8 @@ struct AddressListScreen: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(LanePressStyle())
+            // The picked row is more than its tint for VoiceOver.
+            .accessibilityAddTraits(picked == person.id ? .isSelected : [])
             Button {
                 hub.go(CheinLink.to("address-edit"), params: ["id": person.id])
             } label: {
@@ -285,6 +291,7 @@ struct AddressEditScreen: View {
     /// proto f-loading: the primary shows its spinner without a save running (fixture only).
     @State private var held: Bool
     @FocusState private var nameFocus: Bool
+    @FocusState private var phoneFocus: Bool
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -460,7 +467,11 @@ struct AddressEditScreen: View {
             rule: CheinFieldRule(minLength: 2, maxLength: 20),
             error: nameErrorText.map(hub.text),
             keyboard: .name,
-            focus: $nameFocus
+            focus: $nameFocus,
+            // 下一项 moves on to the phone number; a bound number cannot be edited, so the keyboard closes.
+            onSubmit: {
+                if boundPhone { nameFocus = false } else { phoneFocus = true }
+            }
         )
         CheinTextField(
             hub.text(C("手机号", "Phone number")),
@@ -473,6 +484,7 @@ struct AddressEditScreen: View {
             error: phoneErrorText.map(hub.text),
             prefix: "+86",
             keyboard: .phone,
+            focus: $phoneFocus,
             trailing: {
                 // The sample device number only exists outside the live app (iOS never hands an app its own number).
                 if L15ALive.data == nil, !boundPhone, phone.isEmpty, phase != "f-filled" {

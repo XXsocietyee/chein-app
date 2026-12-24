@@ -4,6 +4,15 @@ import CheinDesign
 
 enum L16Network {
     static let detail = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
+    /// A pull to refresh that failed on the connection or the server: the shown content stays and this is said
+    /// once (the line of the club, team, project and publishing pages).
+    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+
+    /// A refusal (signed out, no permission, not open) changes the page as the first read does; only a connection
+    /// or server failure keeps what a pull to refresh had shown.
+    static func keepsPage(_ message: String) -> Bool {
+        !["signed-out", "no-permission", "not-open"].contains(message)
+    }
 }
 
 enum L16Tone {
@@ -707,7 +716,7 @@ struct L16Skeleton: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -735,7 +744,7 @@ struct L16ListSkeleton: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -884,7 +893,7 @@ struct L16Spin: View {
                 .rotationEffect(.degrees(reduceMotion ? 0 : turn * 360))
         }
         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -1014,6 +1023,8 @@ struct L16Sheet<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                // UI-STANDARD §7, as the kit's sheet bar: Close leading, the confirm trailing.
+                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
                 Text(title.text(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -1024,7 +1035,6 @@ struct L16Sheet<Content: View>: View {
                 if let onConfirm {
                     CheinFormConfirm(isComplete: ready ?? true, missing: missing ?? "", action: onConfirm)
                 }
-                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
             }
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinSpace.side)
@@ -1441,5 +1451,33 @@ public struct L16Screen: View {
             default: ReportPage(state: dest.state, target: dest.param)
             }
         }
+    }
+}
+
+/// VoiceOver for a loading placeholder or a busy control, in the player's language (was "Loading" in English only).
+private struct L16LoadingSpeech: ViewModifier {
+    @Environment(\.cheinLang) private var lang
+    /// nil: the element's name is 正在加载; true / false: a value that says 正在加载 only while busy.
+    let busy: Bool?
+
+    func body(content: Content) -> some View {
+        let text = CheinCopy(zh: "正在加载", en: "Loading").text(lang)
+        if let busy {
+            content.accessibilityValue(Text(busy ? text : ""))
+        } else {
+            content.accessibilityLabel(Text(text))
+        }
+    }
+}
+
+extension View {
+    /// The element is a loading placeholder: VoiceOver says 正在加载 / Loading.
+    func l16LoadingLabel() -> some View {
+        modifier(L16LoadingSpeech(busy: nil))
+    }
+
+    /// The control says 正在加载 / Loading as its value while `busy`.
+    func l16LoadingValue(_ busy: Bool) -> some View {
+        modifier(L16LoadingSpeech(busy: busy))
     }
 }

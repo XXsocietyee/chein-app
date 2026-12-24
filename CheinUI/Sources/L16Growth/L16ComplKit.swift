@@ -267,7 +267,7 @@ struct L16ComplSkeleton: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement()
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
