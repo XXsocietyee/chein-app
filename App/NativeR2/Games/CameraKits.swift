@@ -303,8 +303,6 @@ import VisionKit
     @Environment(\.locale) private var locale
     let identity: String
     let enabled: Bool
-    /// The way on when this phone has neither a camera nor a live scanner (and the camera was not refused): 刷新.
-    var refresh: (() -> Void)? = nil
     let onDirty: () -> Void
     let onCode: (String) -> Void
     @State private var purpose = false
@@ -337,17 +335,14 @@ import VisionKit
         .disabled(!enabled || model.busy || (!liveScannerAvailable && !model.supports(.scan)))
         .accessibilityIdentifier("playkit.scan.capture")
     }
-    /// 相机暂不可用 is never a dead end: 去设置 when the camera was refused, otherwise 刷新.
+    /// 相机暂不可用, with 去设置 when the camera was refused. A phone without a camera gets no button: a refresh could not
+    /// change that (review, 12-24); the page's own back is the way on.
     @ViewBuilder private var noCameraWayOn: some View {
         Label("playkit.camera.gated", systemImage: "camera")
         if CameraKitSettings.cameraRefused, let url = CameraKitSettings.url {
             Button("playkit.scan.goSettings") { openURL(url) }
                 .buttonStyle(.cy(.secondary))
                 .accessibilityIdentifier("playkit.scan.gatedSettings")
-        } else if let refresh {
-            Button("playx.refresh", action: refresh)
-                .buttonStyle(.cy(.secondary))
-                .accessibilityIdentifier("playkit.scan.refresh")
         }
     }
     var body: some View {
@@ -1179,18 +1174,11 @@ extension PlayKitScreen {
                 }
             }
         } else if let device {
-            CameraScanInput(model: device, identity: cameraEvidenceIdentity, enabled: enabled,
-                            refresh: { Task { await model.refreshAuthoritative() } },
-                            onDirty: { dirty = true }) { code in
+            CameraScanInput(model: device, identity: cameraEvidenceIdentity, enabled: enabled, onDirty: { dirty = true }) { code in
                 nativePrepare("SUBMIT_SCAN", ["code": .string(code)])
             }
         } else {
-            Section {
-                Label("playkit.camera.gated", systemImage: "camera")
-                Button("playx.refresh") { Task { await model.refreshAuthoritative() } }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("playkit.scan.refresh")
-            }
+            Section { Label("playkit.camera.gated", systemImage: "camera") }
         }
     }
     @ViewBuilder private func cameraPhotoInput(frame: PlayKitPhotoFrame? = nil, continueWithout: (() -> Void)? = nil,

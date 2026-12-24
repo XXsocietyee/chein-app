@@ -175,16 +175,16 @@ class ScanViewfinder(unittest.TestCase):
         body = scan[scan.index('var body: some View'):]
         self.assertLess(body.index('CameraScanViewfinder()'), body.index('scanButton.buttonStyle('))
 
-    def test_no_camera_has_a_way_on(self):
+    def test_a_refused_camera_leads_to_settings_and_no_button_does_nothing(self):
         source = read(CAMERA)
         way = source[source.index('private var noCameraWayOn'):source.index('var body: some View {\n        // One row carries the cover')]
         self.assertIn('Label("playkit.camera.gated", systemImage: "camera")', way)
-        self.assertLess(way.index('CameraKitSettings.cameraRefused'), way.index('Button("playx.refresh", action: refresh)'))
+        self.assertLess(way.index('CameraKitSettings.cameraRefused'), way.index('Button("playkit.scan.goSettings")'))
+        # a refresh reads the server and cannot bring a camera back (review, 12-24)
+        self.assertNotIn('playx.refresh', source)
         self.assertIn('Button("playkit.scan.goSettings") { openURL(url) }', way)
         self.assertIn('return status == .denied || status == .restricted', source)
         self.assertIn('import AVFoundation', source)
-        self.assertIn('refresh: { Task { await model.refreshAuthoritative() } },', source)
-        self.assertNotIn('Section { Label("playkit.camera.gated", systemImage: "camera") }\n        }\n    }\n    @ViewBuilder private func cameraPhotoInput', source)
 
 
 class SpatialPurposeAndHaptic(unittest.TestCase):
