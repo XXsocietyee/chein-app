@@ -153,5 +153,24 @@ class MarketRowsWithoutAPage(unittest.TestCase):
         self.assertIn("giftRow(gift.name, status: gift.status, date: gift.date, divider: index > 0, action: nil)", self.page)
 
 
+class MembershipPeriodAndContactNote(unittest.TestCase):
+    """Row 9: 有效期 is the server's period or no row; the live 联系客服 sheet has no fixed rule text."""
+
+    def test_period_is_the_servers_or_nothing(self):
+        page = read(L12 + "MembershipScreen.swift")
+        period = between(page, "private var period: CheinCopy? {", "\n    }\n")
+        self.assertIn("guard let feed else { return session.plan == \"YEAR\" ? L12Copy.days365 : L12Copy.days30 }", period)
+        self.assertIn("feed.active ? feed.daysTotal : livePlan(session.plan)?.validDays", period)
+        self.assertIn("guard let days, days > 0 else { return nil }", period)
+        self.assertIn("if let period {", page)
+
+    def test_contact_note_rule_is_sample_only(self):
+        page = read(L12 + "ParticipationDetailScreen.swift")
+        note = between(page, "private func contactNote(", "private var codeSheet")
+        self.assertLess(note.index("if feed == nil {"), note.index("L12Copy.contactFixture"))
+        self.assertIn("supportRows", note)
+        self.assertIn("list.append(.complaint)", read("CheinUI/Sources/CheinDesign/CheinSupportLine.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()
