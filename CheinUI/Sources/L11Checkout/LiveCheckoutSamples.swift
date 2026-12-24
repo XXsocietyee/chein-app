@@ -110,7 +110,7 @@ struct L11LiveCheckoutSample: View {
             Text(t("候补", "Waitlist"))
         } rows: {
             L11LiveCardRow(first: true, padded: false) {
-                L11LiveStateRow(symbol: "clock", title: Text(t("当前未加入此候补队列。", "You are not on this waitlist.")), line: nil)
+                L11LiveStateRow(symbol: "clock", title: Text(t("未加入候补", "Not on the waitlist")), line: nil)
             }
             L11LiveCardRow(first: false) {
                 Text(t("刷新状态", "Refresh status")).font(.chein(.body, weight: .semibold))
@@ -203,7 +203,8 @@ struct L11LiveCheckoutSample: View {
         if soldOut {
             L11LiveDockLine(t("本票种已售罄", "This ticket is sold out"))
         } else if closed {
-            L11LiveDockLine(t("报名已截止", "Registration is closed"))
+            // The page says 报名已截止 itself.
+            EmptyView()
         } else if refused {
             // The app's submit-failure line for a refused price: short title, the server's sentence, 重新获取价格.
             L11LiveDockLine(t("暂不可报名", "Registration isn't available right now"),
@@ -211,8 +212,8 @@ struct L11LiveCheckoutSample: View {
                             symbol: "exclamationmark.triangle",
                             actionTitle: t("重新获取价格", "Get the price again"), action: {})
         } else if quoteFailed {
-            L11LiveDockLine(t("请重新获取价格后继续", "Get the price again to continue"),
-                            actionTitle: t("重新获取价格", "Get the price again"), action: {})
+            // The fee card says 报价加载失败 with 重试 itself.
+            EmptyView()
         } else if !free {
             HStack {
                 Text(t("支付方式", "Pay with"))
