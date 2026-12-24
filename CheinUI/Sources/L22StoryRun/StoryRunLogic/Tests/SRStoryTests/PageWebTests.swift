@@ -56,7 +56,7 @@ final class PageWebTests: XCTestCase {
     /// 章名第一帧就在最后的位置：没有上一章可走时，一格都不挪。
     func testTitleStandsWhereItEnds() {
         XCTAssertEqual(StoryCarry.start(from: nil, to: page.titleTop, height: 844, reduced: false), 0)
-        XCTAssertGreaterThan(StoryPageOpening.dim, 0, "天气只压暗，不关")
+        for look in Look.allCases { XCTAssertEqual(StoryPageOpening.dim(look), look == .paper ? 1 : 0.45, "天气只压暗，不关") }
         // 距离那行字晚一点才来，标题也不许被顶下去
         for (w, h, top) in [(320.0, 568.0, 20.0), (375, 667, 20), (375, 812, 50), (390, 844, 47), (393, 852, 59), (402, 874, 62), (440, 956, 62)] {
             let tops = [false, true].map { StoryPageLayout(width: w, height: h, safeTop: top, safeBottom: 34, hud: StoryHudLayout(scale: 1).height(hasLabel: $0)).titleTop }

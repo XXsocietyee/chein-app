@@ -1,9 +1,10 @@
 import Foundation
+import SRCore
 
 /// 一章打开的样子：章名和第一句先出来，一开始就站在最后的位置，一格不动；写完了，别的才跟着出来。
 public enum StoryPageOpening {
-    /// 只有字的那一会儿，天气不停，背景露多少。
-    public static let dim = 0.5
+    /// 只有字的那一会儿，天气不停，背景露多少。纸本的字本来就清楚，不压。
+    public static func dim(_ look: Look) -> Double { look == .paper ? 1 : 0.45 }
     /// 章名自己浮出来（没有上一章的名字可走时）：等 0.2 秒，从下面 10、糊 8 到位。
     public static let titleRise = 10.0, titleBlur = 8.0, titleSeconds = 1.1
     /// 其余的行从下面 14 上来。

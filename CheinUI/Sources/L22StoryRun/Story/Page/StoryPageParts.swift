@@ -70,7 +70,7 @@ struct StoryTitleWalk: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear { withAnimation(.storyCarry, completionCriteria: .logicallyComplete) { hasArrived = true } completion: { onArrived() } }
+        .onAppear { withAnimation(.storyGateCarry, completionCriteria: .logicallyComplete) { hasArrived = true } completion: { onArrived() } }
     }
 }
 
@@ -116,6 +116,10 @@ struct StoryArrive: ViewModifier {
 }
 
 extension Animation {
+    static var storyGateCarry: Animation {
+        let c = StoryCarry.gateCurve
+        return .timingCurve(c.0, c.1, c.2, c.3, duration: StoryCarry.gateDuration)
+    }
     static var storyCarry: Animation {
         let c = StoryCarry.curve
         return .timingCurve(c.0, c.1, c.2, c.3, duration: StoryCarry.duration)

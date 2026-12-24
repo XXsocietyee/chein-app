@@ -93,7 +93,7 @@ public struct StoryPageView: View {
             ZStack(alignment: .top) {
                 (skin.isLight ? skin.ground : StoryPaint.dark).ignoresSafeArea()
                 StoryPageBackdrop(model: model, chapter: chapter.number, still: reduced, paused: covered || scene != .active)
-                    .opacity(raised ? StoryPageOpening.dim : 1)
+                    .opacity(raised ? StoryPageOpening.dim(skin.look) : 1)
                     .animation(raised ? nil : .timingCurve(0.4, 0, 0.2, 1, duration: StoryPageOpening.backdropSeconds), value: raised)
                 StoryPageShadeView(isOn: page.overlay != nil)
                 scroll(layout)
