@@ -32,6 +32,8 @@ class SeatReadTests(unittest.TestCase):
         self.assertLess(wallet.index('try await reader.ticketWallet()'), wallet.index('await seatRows'))
         self.assertIn('L13WalletMerge.merge(', wallet)
         self.assertGreaterEqual(wallet.count('guard !Task.isCancelled else'), 2)
+        views = code(L13 / 'TicketViews.swift')
+        self.assertEqual(views.count('guard next != "cancelled" else { return }'), 2)
         self.assertIn('WalletSeatInvitationSource(configuration: configuration, transport: session.runtimeHTTPTransport)', live)
         self.assertIn('AuthRequestBuilder.isValidToken(token)', body(live, 'private func seatSource', 'MARK: Coupons'))
 
@@ -66,6 +68,9 @@ class SeatCardTests(unittest.TestCase):
         self.assertIn('guard !ticket.seat else { return }', body(views, 'private func openCode(', 'private func start()'))
         self.assertIn('!ticket.locked && !ticket.seat && (', views)
         self.assertIn('guard let data = session.data, !issuing, !ticket.seat else { return }', views)
+        self.assertIn('guard !issuing, !ticket.seat else { return false }', body(views, 'private func pullCode(', 'issuing = true'))
+        # Every entry-code read in the module sits behind a seat guard.
+        self.assertEqual(views.count('await data.entryCode(ticketID:'), 3)
         session = code(L13 / 'Session.swift')
         self.assertIn('if ticket.seat { return L13Copy.focusMissing }', body(session, 'func codeBlockReason(', 'var coupons:'))
         params = body(session, 'static func playParams(_ ticket: L13Ticket)', 'func opensRecord(')

@@ -16,8 +16,9 @@ enum L13StateCopy {
     static let busy = CheinCopy(zh: "加载中…", en: "Loading…")
 
     // order-list / order-detail.
-    static let ordersError = CheinCopy(zh: "加载失败", en: "Couldn't load")
-    static let orderError = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    // Titles that name the page (review 12-24, the approved `ticketing-b/orders.js:91` wording).
+    static let ordersError = CheinCopy(zh: "订单加载失败", en: "Couldn’t load orders")
+    static let orderError = CheinCopy(zh: "订单加载失败", en: "Couldn’t load this order")
     static let ordersNoPerm = CheinCopy(zh: "当前身份不能查看订单", en: "This account can’t see orders")
     static let ordersEmpty = CheinCopy(zh: "还没有订单", en: "No orders yet")
     static let ordersEmptyDetail = CheinCopy(zh: "报名的路线和活动会出现在这里", en: "Routes and events you join show up here")
@@ -28,7 +29,8 @@ enum L13StateCopy {
     static let ticketsEmptyDetail = CheinCopy(zh: "报名后显示门票", en: "Tickets appear after sign-up")
 
     // coupon-wallet / coupon-detail.
-    static let couponsError = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    // coupon-wallet and published-coupons (`zz-published-coupons.js:90`).
+    static let couponsError = CheinCopy(zh: "优惠券加载失败", en: "Couldn’t load coupons")
     static let couponsNoPerm = CheinCopy(zh: "当前身份不能查看这些优惠券", en: "This account can’t see these coupons")
     static let couponsEmpty = CheinCopy(zh: "还没有优惠券", en: "No coupons yet")
     static let couponsEmptyDetail = CheinCopy(zh: "通关和探店会得到商家券", en: "Finish routes to earn shop coupons")

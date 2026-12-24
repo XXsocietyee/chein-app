@@ -178,14 +178,19 @@ private func ids(_ read: L13WalletRead) -> [String]? {
 
 // MARK: Count and keep
 
-@Test func aPullKeepsTheShownSeatById() throws {
-    let a = try #require(seat("7"))
-    let before = [own("11"), a]
-    let after = [own("10"), own("11"), a]
-    #expect(before.count == 2)
-    #expect(L13TicketWalletView.keptIndex(after, id: "seat-7", index: 1) == 2)
-    #expect(L13TicketWalletView.keptIndex([own("11")], id: "seat-7", index: 1) == nil)
-    #expect(L13TicketWalletView.keptIndex(after, id: nil, index: 5) == 2)
+@MainActor @Test func aSeatCountsAndKeepsItsPlaceById() async throws {
+    // The deck keeps its card by id (#1088 `keepTicket`); a seat's id is unique beside the tickets' ids.
+    let a = try #require(seat("11"))
+    let data = SeatWallet(L13WalletMerge.merge(usable: [own("11")], upcoming: [own("12")], ownFailure: nil, seats: [a]))
+    let session = L13Session(data: data)
+    #expect(await session.l13LoadTickets(data) == "normal")
+    #expect(session.tickets.count == 3)
+    #expect(Set(session.tickets.map(\.id)).count == 3)
+    #expect(session.tickets.firstIndex(where: { $0.id == "seat-11" }) == 1)
+    // After a re-read with a new ticket in front, the seat is found by id at its new place.
+    data.read = L13WalletMerge.merge(usable: [own("10"), own("11")], upcoming: [own("12")], ownFailure: nil, seats: [a])
+    #expect(await session.l13LoadTickets(data) == "normal")
+    #expect(session.tickets.firstIndex(where: { $0.id == "seat-11" }) == 2)
 }
 
 #if DEBUG
