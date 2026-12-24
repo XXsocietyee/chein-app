@@ -28,6 +28,8 @@ import Testing
     #expect(!L08ManageLive.historyShown(edited: true, live: true))
     #expect(L08ManageLive.historyShown(edited: true, live: false))
     #expect(!L08ManageLive.sessionNotifyShown(live: true))
+    #expect(!L08ManageLive.sessionRolesShown(live: true))
+    #expect(L08ManageLive.sessionRolesShown(live: false))
 }
 
 /// Point 5 (12-22): a live 管理 · 项目 row opens the same theme page as the 活动 tab, with the row's own id.

@@ -9,6 +9,8 @@ import CheinDesign
 @MainActor
 public final class L13OrdersFixtureData: L13OrdersData {
     public let access: L13Access
+    /// The fixture world carries an invoice wallet (L14), so a signed-in fixture player may apply.
+    public var invoicesOpen: Bool { access == .allowed }
     private var orderRows: [L13Order]
     private var ticketRows: [L13Ticket]
     private let couponRows: [L13Coupon]

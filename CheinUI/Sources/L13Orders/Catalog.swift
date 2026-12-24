@@ -19,37 +19,37 @@ public enum L13Orders {
         CheinPageSpec(
             id: "order-list",
             title: "我的订单",
-            states: ["normal", "loading", "empty", "error", "partial", "signed-out", "no-permission"]
+            states: ["normal", "live", "loading", "empty", "error", "partial", "signed-out", "no-permission"]
         ),
         CheinPageSpec(
             id: "order-detail",
             title: "订单详情",
-            states: ["normal", "pending", "paying", "free", "in-progress", "done", "expired", "wallet-expired", "refunding", "refunded", "closed", "cancelling", "non-refundable", "manual", "invoice-ing", "invoice-blocked", "consent-failed", "loading", "error", "failed", "denied", "signed-out", "missing-param", "stale"]
+            states: ["normal", "live", "pending", "paying", "free", "in-progress", "done", "expired", "wallet-expired", "refunding", "refunded", "closed", "cancelling", "non-refundable", "manual", "invoice-ing", "invoice-blocked", "consent-failed", "loading", "error", "failed", "denied", "signed-out", "missing-param", "stale"]
         ),
         CheinPageSpec(
             id: "refund",
             title: "取消并退款",
-            states: ["normal", "free", "unpaid", "submitting", "success", "failed", "closed", "loading", "half", "error", "signed-out"]
+            states: ["normal", "live", "free", "unpaid", "submitting", "success", "failed", "closed", "loading", "half", "error", "signed-out"]
         ),
         CheinPageSpec(
             id: "ticket-wallet",
             title: "票夹",
-            states: ["normal", "loading", "empty", "error", "signed-out", "flipped", "qr-error", "locked", "focus-loading", "focus-missing"]
+            states: ["normal", "live", "loading", "empty", "error", "signed-out", "flipped", "qr-error", "locked", "focus-loading", "focus-missing"]
         ),
         CheinPageSpec(
             id: "ticket-detail",
             title: "入场码",
-            states: ["normal", "loading", "error", "offline", "used", "expired", "landscape", "void", "signed-out", "focus-missing"]
+            states: ["normal", "live", "loading", "error", "offline", "used", "expired", "landscape", "void", "signed-out", "focus-missing"]
         ),
         CheinPageSpec(
             id: "coupon-wallet",
             title: "优惠券",
-            states: ["normal", "loading", "empty", "error", "signed-out", "no-permission"]
+            states: ["normal", "live", "loading", "empty", "error", "signed-out", "no-permission"]
         ),
         CheinPageSpec(
             id: "coupon-detail",
             title: "出示核销码",
-            states: ["normal", "loading", "error", "poll-error", "used", "expired", "unavailable", "not-started", "not-mine", "missing-param", "login-pending", "revoked", "disabled", "landscape"]
+            states: ["normal", "live", "loading", "error", "poll-error", "used", "expired", "unavailable", "not-started", "not-mine", "missing-param", "login-pending", "revoked", "disabled", "landscape"]
         ),
         CheinPageSpec(
             id: "published-coupons",

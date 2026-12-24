@@ -22,6 +22,5 @@ enum L20ENS1 {
         "记录员": "Recorder",
         "解码员": "Decoder",
         "阿青": "A-Qing",
-        "又走了 400 步": "400 more steps",
     ]
 }
