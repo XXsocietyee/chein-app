@@ -63,5 +63,34 @@ class CountryListInsideFormTests(unittest.TestCase):
         self.assertIn('dismiss()', page)
 
 
+class SignupConfirmsAreSystemAlertsTests(unittest.TestCase):
+    """#8: 本单不可退, 确认报名, 退出候补, 支付结果待确认 are the kit's hosted system alert, not floating cards."""
+
+    def setUp(self):
+        src = read(APP / 'RegistrationSheetView.swift')
+        self.src = src
+        self.dialogs = src.split('    private var systemDialogs: some View {', 1)[1].split('    private var paymentPendingMessage', 1)[0]
+
+    def test_no_floating_card_in_signup(self):
+        self.assertNotIn('cyRevolutConfirmModal', self.src)
+        self.assertNotIn('cyFloatingDialog', self.src)
+        self.assertEqual(self.dialogs.count('CheinAlertHost('), 4)
+        self.assertEqual(self.dialogs.count('showsCancel: false'), 4)
+
+    def test_texts_and_order_kept(self):
+        d = self.dialogs
+        order = [
+            ('NonRefundable24hNotice.confirmButtonTitle', 'NonRefundable24hNotice.cancelButtonTitle'),
+            ('"registration.waitlist.confirmCreate"', '"action.cancel"'),
+            ('"退出候补", "Leave waitlist"', '"取消", "Cancel"'),
+            ('"pp1.baoming.payPending.viewOrders"', '"pp1.baoming.payPending.later"'),
+        ]
+        for first, second in order:
+            self.assertLess(d.index(first), d.index(second), first)
+        self.assertIn('Task { await flow.cancelWaitlist() }', d)
+        self.assertIn('confirmRegistration()', d)
+        self.assertIn('nonRefundableConfirmed = true', d)
+
+
 if __name__ == '__main__':
     unittest.main()

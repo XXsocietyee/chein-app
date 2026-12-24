@@ -538,73 +538,92 @@ struct RegistrationSheetView: View {
         return RegistrationUIMoney.display(amount, locale: locale) ?? appLocalized("registration.sheet.priceTBC", locale: locale)
     }
     /// Confirm, 本单不可退 and 退出候补 use the Revolut confirm modal system.
+    /// Native audit 1224 #8: the four sign-up confirms are the app's system alert card, hosted the way the native
+    /// L11 pages host theirs (`CheinAlertHost`). Texts, button order (primary, then secondary) and each action are
+    /// those of the former floating cards; no Cancel is added, and closing without a choice does what the card's
+    /// backdrop did.
     private var systemDialogs: some View {
         let copy = CoreLoopCopy(locale: locale)
-        return Color.clear
-            .allowsHitTesting(false)
-            .cyRevolutConfirmModal(
-                isPresented: Binding(get: { showingNonRefundable && paymentsOpen },
-                                     set: { if !$0 { showingNonRefundable = false } }),
-                title: copy.tr(NonRefundable24hNotice.modalTitle),
-                message: copy.tr(NonRefundable24hNotice.modalContent),
-                primaryTitle: copy.tr(NonRefundable24hNotice.confirmButtonTitle),
-                secondaryTitle: copy.tr(NonRefundable24hNotice.cancelButtonTitle),
-                onPrimary: {
-                    nonRefundableConfirmed = true
-                    showingNonRefundable = false
-                    showingConfirmation = true
-                },
-                onSecondary: {
-                    showingNonRefundable = false
-                    flow.cancelConfirmation()
-                }
-            )
-            .cyRevolutConfirmModal(
-                isPresented: Binding(get: { showingConfirmation && !(showingNonRefundable && paymentsOpen) && flow.confirmation != nil },
-                                     set: { if !$0 { showingConfirmation = false } }),
-                title: confirmationTitle,
-                message: confirmationMessage,
-                primaryTitle: appLocalized(String.LocalizationValue(stringLiteral: "registration.waitlist.confirmCreate"), locale: locale),
-                secondaryTitle: appLocalized("action.cancel", locale: locale),
-                onPrimary: { confirmRegistration() },
-                onSecondary: {
-                    showingConfirmation = false
-                    flow.cancelConfirmation()
-                }
-            )
-            .cyRevolutConfirmModal(
-                isPresented: Binding(get: { showingWaitlistCancellation },
-                                     set: { if !$0 && showingWaitlistCancellation { showingWaitlistCancellation = false; flow.dismissWaitlistCancellation() } }),
-                title: PlayAreaPopupCopy.text("退出候补队列?", "Leave the waitlist?", locale: locale),
-                message: PlayAreaPopupCopy.text(
-                    "已保留的名额会立即让给下一位。之后还想来,可以重新排队,顺位从头算。",
-                    "The place you were holding goes to the next person. You can join again later, and your place starts over.",
-                    locale: locale),
-                primaryTitle: PlayAreaPopupCopy.text("退出候补", "Leave waitlist", locale: locale),
-                secondaryTitle: PlayAreaPopupCopy.text("取消", "Cancel", locale: locale),
-                onPrimary: {
-                    showingWaitlistCancellation = false
-                    Task { await flow.cancelWaitlist() }
-                },
-                onSecondary: {
-                    showingWaitlistCancellation = false
-                    flow.dismissWaitlistCancellation()
-                }
-            )
-            // MP `_paymentUnknownDialog` 支付结果待确认: tier-1 floating dialog (was a custom dimmed CYModal overlay).
-            .cyRevolutConfirmModal(
-                isPresented: Binding(get: { showingPaymentPending && paymentsOpen },
-                                     set: { if !$0 { showingPaymentPending = false } }),
-                title: appLocalized("pp1.baoming.payPending.title", locale: locale),
-                message: paymentPendingMessage,
-                primaryTitle: appLocalized("pp1.baoming.payPending.viewOrders", locale: locale),
-                secondaryTitle: appLocalized("pp1.baoming.payPending.later", locale: locale),
-                onPrimary: {
-                    showingPaymentPending = false
-                    toastMessage = appLocalized("pp1.baoming.payPending.checkOrders", locale: locale)
-                },
-                onSecondary: { showingPaymentPending = false }
-            )
+        return ZStack {
+            if showingNonRefundable && paymentsOpen {
+                CheinAlertHost(
+                    copy.tr(NonRefundable24hNotice.modalTitle),
+                    message: copy.tr(NonRefundable24hNotice.modalContent),
+                    actions: [
+                        CheinPopupAction(copy.tr(NonRefundable24hNotice.confirmButtonTitle)) {
+                            nonRefundableConfirmed = true
+                            showingNonRefundable = false
+                            showingConfirmation = true
+                        },
+                        CheinPopupAction(copy.tr(NonRefundable24hNotice.cancelButtonTitle)) {
+                            showingNonRefundable = false
+                            flow.cancelConfirmation()
+                        }
+                    ],
+                    showsCancel: false,
+                    onClose: { showingNonRefundable = false }
+                )
+            }
+            if showingConfirmation && !(showingNonRefundable && paymentsOpen) && flow.confirmation != nil {
+                CheinAlertHost(
+                    confirmationTitle,
+                    message: confirmationMessage,
+                    actions: [
+                        CheinPopupAction(appLocalized(String.LocalizationValue(stringLiteral: "registration.waitlist.confirmCreate"), locale: locale)) {
+                            confirmRegistration()
+                        },
+                        CheinPopupAction(appLocalized("action.cancel", locale: locale)) {
+                            showingConfirmation = false
+                            flow.cancelConfirmation()
+                        }
+                    ],
+                    showsCancel: false,
+                    onClose: { showingConfirmation = false }
+                )
+            }
+            if showingWaitlistCancellation {
+                CheinAlertHost(
+                    PlayAreaPopupCopy.text("退出候补队列?", "Leave the waitlist?", locale: locale),
+                    message: PlayAreaPopupCopy.text(
+                        "已保留的名额会立即让给下一位。之后还想来,可以重新排队,顺位从头算。",
+                        "The place you were holding goes to the next person. You can join again later, and your place starts over.",
+                        locale: locale),
+                    actions: [
+                        CheinPopupAction(PlayAreaPopupCopy.text("退出候补", "Leave waitlist", locale: locale)) {
+                            showingWaitlistCancellation = false
+                            Task { await flow.cancelWaitlist() }
+                        },
+                        CheinPopupAction(PlayAreaPopupCopy.text("取消", "Cancel", locale: locale)) {
+                            showingWaitlistCancellation = false
+                            flow.dismissWaitlistCancellation()
+                        }
+                    ],
+                    showsCancel: false,
+                    onClose: {
+                        if showingWaitlistCancellation { showingWaitlistCancellation = false; flow.dismissWaitlistCancellation() }
+                    }
+                )
+            }
+            // MP `_paymentUnknownDialog` 支付结果待确认: the same system alert card.
+            if showingPaymentPending && paymentsOpen {
+                CheinAlertHost(
+                    appLocalized("pp1.baoming.payPending.title", locale: locale),
+                    message: paymentPendingMessage,
+                    actions: [
+                        CheinPopupAction(appLocalized("pp1.baoming.payPending.viewOrders", locale: locale)) {
+                            showingPaymentPending = false
+                            toastMessage = appLocalized("pp1.baoming.payPending.checkOrders", locale: locale)
+                        },
+                        CheinPopupAction(appLocalized("pp1.baoming.payPending.later", locale: locale)) {
+                            showingPaymentPending = false
+                        }
+                    ],
+                    showsCancel: false,
+                    onClose: { showingPaymentPending = false }
+                )
+            }
+        }
+        .allowsHitTesting(false)
     }
     private var paymentPendingMessage: String {
         if flow.resultOrderDestination == nil {
