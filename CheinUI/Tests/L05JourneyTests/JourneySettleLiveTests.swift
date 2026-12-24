@@ -42,8 +42,10 @@ struct JourneySettleLiveTests {
     @Test func rootParamsKeepOnlyTheRunIds() {
         let raw = ["activityId": "9", "topicId": "abc", "runId": "55", "teamId": "3", "token": "secret", "registrationId": "8"]
         #expect(JourneySettleAsk.params(raw) == ["activityId": "9", "runId": "55", "teamId": "3"])
-        #expect(L05Frame.rootParams("journey-settle", raw) == ["activityId": "9", "runId": "55", "teamId": "3"])
-        #expect(L05Frame.rootParams("journey-seats", raw).isEmpty)
+        #expect(L05JourneyFlow.rootParams("journey-settle", raw) == ["activityId": "9", "runId": "55", "teamId": "3"])
+        // Each page keeps only its own keys: seats its registration, settle never the registration.
+        #expect(L05JourneyFlow.rootParams("journey-seats", raw)["activityId"] == nil)
+        #expect(L05JourneyFlow.rootParams("journey-settle", raw)["registrationId"] == nil)
     }
 
     @Test func linkCarriesIdsOnly() {

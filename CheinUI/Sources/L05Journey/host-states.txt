@@ -6,6 +6,13 @@ journey-settle@live-rank
 journey-settle@live-share
 journey-settle@live-rate-failed
 journey-settle@live-signed-out
+journey-seats@live
+journey-seats@live-unknown
+journey-seats@live-refused
+journey-seats@live-signed-out
+journey-seats@live-denied
+journey-seats@live-error
+journey-seats@live-missing
 journey-report@live
 journey-xmas@live
 p3-badge-wall@live

@@ -413,26 +413,26 @@ struct ClubArrivalStampView: View {
         .cheinHaptic(.success, trigger: landed)
     }
 
+    /// 262 pt at the usual sizes; the title and place set the height when large text needs more (`minHeight`).
     private var card: some View {
-        L08Photo(path: cover)
-            .frame(maxWidth: .infinity)
-            .frame(height: cardHeight)
-            .grayscale(closed ? 1 : 0)
-            .overlay {
-                LinearGradient(colors: [Color.black.opacity(0.05), Color.black.opacity(0.62)], startPoint: .center, endPoint: .bottom)
-            }
-            .overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title.text(lang)).font(.chein(.title3, weight: .bold))
-                    Text(place.text(lang)).font(.chein(.subhead))
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title.text(lang)).font(.chein(.title3, weight: .bold))
+            Text(place.text(lang)).font(.chein(.subhead))
+        }
+        .foregroundStyle(Color.white)
+        .shadow(color: Color.black.opacity(0.5), radius: 10)
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .frame(maxWidth: .infinity, minHeight: cardHeight, alignment: .topLeading)
+        .background {
+            L08Photo(path: cover)
+                .grayscale(closed ? 1 : 0)
+                .overlay {
+                    LinearGradient(colors: [Color.black.opacity(0.05), Color.black.opacity(0.62)], startPoint: .center, endPoint: .bottom)
                 }
-                .foregroundStyle(Color.white)
-                .shadow(color: Color.black.opacity(0.5), radius: 10)
-                .padding(.horizontal, 20)
-                .padding(.top, 18)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .accessibilityElement(children: .combine)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: the stamp: hold 0.8 s; the metal one drops only on the server's yes

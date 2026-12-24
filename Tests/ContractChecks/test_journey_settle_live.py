@@ -76,7 +76,7 @@ class JourneySettleLiveTests(unittest.TestCase):
         self.assertIn('paramKeys = ["activityId", "topicId", "runId", "teamId"]', data)
         self.assertIn('JourneyReportAsk.isID($0.value)', data)
         flow = code(FLOW)
-        self.assertIn('case "journey-settle": JourneySettleAsk.params(raw)', flow)
+        self.assertIn('case "journey-settle": JourneySettleAsk.params(link)', flow)
         self.assertIn('JourneySettleLivePage(provider: settle, ask: JourneySettleAsk.from(params)', flow)
         self.assertIn('L05JourneySettleLive.accountChanged()', code(INTAKE))
 
@@ -90,7 +90,7 @@ class JourneySettleLiveTests(unittest.TestCase):
         self.assertIn('l05.open(CheinLink.to(settle))', report)
         self.assertIn('report.finished, !report.inProgress', report)
         root = code('CheinUI/Sources/CheinApp/CheinAppRoot.swift')
-        self.assertIn('case .journey where id == "journey-report" || id == "journey-settle"', root)
+        self.assertIn('case .journey where id == "journey-settle": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))', root)
 
     def test_pull_to_refresh_only_on_the_board(self):
         page = code(PAGE)

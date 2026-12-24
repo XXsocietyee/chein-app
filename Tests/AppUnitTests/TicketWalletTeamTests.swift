@@ -216,3 +216,53 @@ import XCTest
         XCTAssertNil(shown.team(for: 41))
     }
 }
+
+/// `/api/team/info` new optional fields: `session` (members and the leader) and `team.activityId` (invite preview).
+/// An older server sends neither; a broken part is left out, never a failed read.
+final class TeamInfoSessionFieldsTests: XCTestCase {
+    private func detail(_ extra: [String: Any] = [:], team teamExtra: [String: Any] = [:]) throws -> TeamDetail {
+        var team: [String: Any] = ["id": 101, "ownerType": 2, "ownerId": 1207, "status": 2, "title": "Synthetic team"]
+        team.merge(teamExtra) { _, new in new }
+        var value: [String: Any] = ["team": team, "joined": true, "leader": true,
+                                    "members": [["memberId": 7, "memberName": "Synthetic member", "role": 1]]]
+        value.merge(extra) { _, new in new }
+        return try JSONDecoder().decode(TeamDetail.self, from: JSONSerialization.data(withJSONObject: value))
+    }
+
+    func testSessionPresentIsRead() throws {
+        let read = try detail(["session": ["activityId": 1301, "name": "Synthetic event", "startDate": "2026-12-26 19:30:00", "placeName": "Synthetic place"]])
+        let session = try XCTUnwrap(read.session)
+        XCTAssertEqual(session.activityID, 1301)
+        XCTAssertEqual(session.name, "Synthetic event")
+        XCTAssertEqual(session.placeName, "Synthetic place")
+        let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let start = try XCTUnwrap(session.startDate?.date(timeZone: zone))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: start)
+        XCTAssertEqual([parts.year, parts.month, parts.day, parts.hour, parts.minute], [2026, 12, 26, 19, 30])
+    }
+
+    func testSessionNullAndMissingAreNil() throws {
+        XCTAssertNil(try detail(["session": NSNull()]).session)
+        XCTAssertNil(try detail().session)
+        XCTAssertNil(try detail(["session": "not an object"]).session)
+    }
+
+    func testBrokenDateAndNullPartsAreLeftOut() throws {
+        let read = try detail(["session": ["activityId": NSNull(), "name": "Synthetic event", "startDate": "26/12 evening", "placeName": NSNull()]])
+        let session = try XCTUnwrap(read.session)
+        XCTAssertNil(session.activityID)
+        XCTAssertNil(session.placeName)
+        XCTAssertNil(session.startDate?.date())
+        XCTAssertEqual(session.name, "Synthetic event")
+    }
+
+    func testInvitePreviewActivityIDPresentAndMissing() throws {
+        XCTAssertEqual(try detail(["joined": false, "leader": NSNull()], team: ["activityId": 1301]).team.activityID, 1301)
+        XCTAssertEqual(try detail(["joined": false, "leader": NSNull()], team: ["activityId": "1301"]).team.activityID, 1301)
+        XCTAssertNil(try detail(["joined": false, "leader": NSNull()]).team.activityID)
+        XCTAssertNil(try detail(["joined": false, "leader": NSNull()], team: ["activityId": NSNull()]).team.activityID)
+        XCTAssertNil(try detail(["joined": false, "leader": NSNull()], team: ["activityId": 0]).team.activityID)
+    }
+}

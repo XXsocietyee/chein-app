@@ -124,6 +124,9 @@ public struct L13Order: Identifiable, Sendable {
     /// QA-385: `activityId` or `topicId` of the play 查看记录 opens (as `L13Ticket.play`); empty when it opens none.
     /// Live it is set only for a registered, paid, completed explore order with an owner (`ProfileOrderRecordSection`).
     var play: [String: String]
+    /// batch 28, live only: the registration whose 同行席位 opens journey-seats (paid, registered, more than one seat,
+    /// as the old order detail's `seatsOpen`). Nil in samples and where the lobby cannot open.
+    public var seatsRegistration: String?
     /// Live only: the organiser's club id from the order read (`club.id`); nil when the order names none. Sample nil.
     var clubID: String?
 

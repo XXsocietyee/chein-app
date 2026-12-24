@@ -209,6 +209,7 @@
         "L01ProfileReadTests",
         "L09DirectorLiveTests",
         "L12OwnedPassReadTests",
+        "L18TemplateAdoptionTests",
         "L18TemplateEditTests",
         "L18TemplateSaveTests",
         "L18TopicEditWireTests",

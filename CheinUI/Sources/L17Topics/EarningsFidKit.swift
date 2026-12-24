@@ -175,6 +175,7 @@ struct L17EarnSegment: View {
     @Namespace private var thumb
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var taps = 0
 
     var body: some View {
@@ -201,7 +202,7 @@ struct L17EarnSegment: View {
             Text(titles[index].text(lang))
                 .font(.chein(style, weight: on ? .bold : .semibold))
                 .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textTertiary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 .padding(.horizontal, lang == .en ? L17Metric.tight : CheinRadius.xs / 4)
                 .frame(maxWidth: lang == .en ? nil : .infinity, minHeight: CheinHit.minimum)
                 .overlay(alignment: .bottom) {
@@ -409,14 +410,12 @@ struct L17EarnLedgerRow: View {
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .truncationMode(.tail)
                     subline
+                    // At accessibility sizes the amount goes under the title instead of squeezing it.
+                    if typeSize.isAccessibilitySize, let value { valueText(value) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let value {
-                    Text(verbatim: value)
-                        .font(.chein(.body, weight: valueWeight))
-                        .monospacedDigit()
-                        .foregroundStyle(valueColor)
-                        .lineLimit(1)
+                if !typeSize.isAccessibilitySize, let value {
+                    valueText(value)
                         .fixedSize()
                 }
                 if chevron {
@@ -436,6 +435,14 @@ struct L17EarnLedgerRow: View {
         }
         .buttonStyle(CheinPaperRowPress())
         .accessibilityElement(children: .combine)
+    }
+
+    private func valueText(_ value: String) -> some View {
+        Text(verbatim: value)
+            .font(.chein(.body, weight: valueWeight))
+            .monospacedDigit()
+            .foregroundStyle(valueColor)
+            .lineLimit(1)
     }
 
     @ViewBuilder
@@ -479,6 +486,7 @@ struct L17EarnBarCard: View {
 
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var grown = false
     @State private var taps = 0
 
@@ -493,12 +501,16 @@ struct L17EarnBarCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: L17Metric.tight) {
+            // At accessibility sizes the month label sits over the amount instead of being cut beside it.
+            let keyLayout: AnyLayout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: L17Metric.tight))
+            keyLayout {
                 Text(key(picked).text(lang))
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .lineLimit(1)
-                Spacer(minLength: L17Metric.tight)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: L17Metric.tight) }
                 Text(verbatim: "\(L17Currency.sign(currency))\(L17Data.money(amount(picked)))")
                     .font(.chein(.title1, weight: .bold))
                     .monospacedDigit()

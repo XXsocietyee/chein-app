@@ -107,7 +107,7 @@ import SwiftUI
             }
             .padding(CYSpacing.xl)
             .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.sheet, style: .continuous))
-            .sensoryFeedback(.impact(weight: .heavy), trigger: receipt?.dice ?? [])
+            .cyHaptic(.impactHeavy, trigger: receipt?.dice ?? [])
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)).listRowBackground(Color.clear)
         }
     }

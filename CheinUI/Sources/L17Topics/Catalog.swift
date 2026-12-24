@@ -75,6 +75,7 @@ public struct L17TopicsScreen: View {
         // Every screen sets it, so a sample state opened after a live one draws the samples again.
         if let scenario = L17LiveSampleScenario(rawValue: state), L17LiveSampleScenario.states(for: pageID).contains(state) {
             L17Live.sampleScenario = scenario
+            if scenario == .mine { L17LiveCache.projectRefs["live-template-12"] = ("template", 12) }
             var pushed = params
             if pushed["id"] == nil, let id = L17LiveSampleScenario.pushID(pageID, scenario) { pushed["id"] = id }
             _session = State(initialValue: L17Session(pageState: scenario.pageState, params: pushed))

@@ -279,6 +279,7 @@ struct TeamCreateLiveView: View {
 /// members and invite code, and 退出队伍 through /api/team/quit. No ready control: there is no endpoint for it.
 struct TeamDetailLiveView: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.l10Router) private var router
     @EnvironmentObject private var session: L10Session
 
@@ -313,6 +314,12 @@ struct TeamDetailLiveView: View {
                 }
             }
             .padding(.bottom, CheinSpace.sectionTop)
+        }
+        // Pull to refresh on the page's own frame, inside the dialog and code-sheet overlays so they do not inherit it:
+        // the team and its applicants are read again while the page stays as it is.
+        .refreshable {
+            await refreshPulled()
+            await loadApplicants()
         }
         .overlay {
             if confirmLeave {
@@ -455,6 +462,8 @@ struct TeamDetailLiveView: View {
     }
 
     private func codeSheetBody(_ code: String) -> some View {
+        // Scrolls only when large text makes it taller than the sheet.
+        ScrollView {
         VStack(spacing: CheinSpace.side) {
             L10SheetTitle(title: CheinCopy(zh: "队伍二维码与加入码", en: "Team QR and join code"))
             if let qr = Self.qr(code) {
@@ -481,6 +490,8 @@ struct TeamDetailLiveView: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
+        }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     /// The join code as a QR with a four-module quiet zone; nil where CoreImage is missing.
@@ -499,9 +510,10 @@ struct TeamDetailLiveView: View {
         #endif
     }
 
-    /// 回到游戏 (team.js:133) while the team plays: play-session with the team's own activity id; none without one.
+    /// 回到游戏 (team.js:133) while the team plays: play-session with `session.activityId`, else the team's own activity
+    /// id (an older server sends no session); none without either.
     private var playFooter: AnyView? {
-        guard let team = loadedTeam, team.phase == .playing, let activityID = team.activityID else { return nil }
+        guard let team = loadedTeam, team.phase == .playing, let activityID = team.playActivityID else { return nil }
         return AnyView(
             CheinButton(CheinCopy(zh: "回到游戏", en: "Back to game").text(lang)) {
                 router.to(CheinLink.to("play-session"), params: ["activityId": String(activityID)])
@@ -565,6 +577,18 @@ struct TeamDetailLiveView: View {
         let open = max(0, capacity - joined)
         L10TeamTitleBlock(title: title.text(lang), status: statusCopy(team),
                           live: team.phase == .recruiting && open > 0, policy: policyCopy(team))
+        if let event = L10EventLine.parts(team.session, lang: lang) {
+            // team.js `.td-topic`: the session's name, time and place from `session`; it opens the event when the id is known.
+            L10TeamTopicCard(
+                cover: nil,
+                title: event.title,
+                subtitle: event.subtitle,
+                action: team.session?.activityID.map { (id: Int) -> () -> Void in
+                    { router.to(CheinLink.to("activity-detail"), params: ["id": String(id)]) }
+                }
+            )
+            .padding(.top, 20)
+        }
         L10TeamSeatsCard(
             seats: team.members.map { member in
                 L10TeamSeat(
@@ -631,8 +655,12 @@ struct TeamDetailLiveView: View {
     }
 
     private func reload() async {
-        load = .loading
-        load = await live.team(id: teamID)
+        // Coming back to the page (回到游戏, 去订单) keeps the team on screen while it is read again.
+        let shown: Bool = loadedTeam?.id == teamID
+        if !shown { load = .loading }
+        let next: CheinLoad<L10TeamDetailData> = await live.team(id: teamID)
+        if shown, case .failed = next { return }
+        load = next
     }
 
     /// After a leader action: read the team again without emptying the page. The loaded page stays until the answer
@@ -640,6 +668,20 @@ struct TeamDetailLiveView: View {
     fileprivate func refreshQuietly() async {
         let next: CheinLoad<L10TeamDetailData> = await live.team(id: teamID)
         if case .loaded = next { load = next }
+    }
+
+    /// Pull to refresh: a connection or server failure keeps the team and says so; a refusal (signed out, members
+    /// only) changes the page as the first read does (`.failed(team.signIn)`, `.empty`).
+    fileprivate func refreshPulled() async {
+        let next: CheinLoad<L10TeamDetailData> = await live.team(id: teamID)
+        switch next {
+        case .failed(let key) where key != L10TeamsDataMessage.signedOut && loadedTeam != nil:
+            session.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), lang)
+        case .loading:
+            break
+        default:
+            load = next
+        }
     }
 
     private func leave() async {
@@ -699,7 +741,11 @@ extension TeamDetailLiveView {
 
     fileprivate func applicantRow(_ person: L10TeamApplicantData, openSeats: Int) -> some View {
         let busy: Bool = handling.contains(person.id)
-        return HStack(alignment: .center, spacing: 14) {
+        // At accessibility sizes 拒绝 / 同意 go under the name instead of squeezing it.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+        return layout {
             CheinRemotePicture(url: person.avatar, label: nil) { _ in
                 L10Avatar(name: person.name, diameter: 38)
             }

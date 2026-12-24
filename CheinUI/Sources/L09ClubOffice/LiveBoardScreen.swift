@@ -28,6 +28,7 @@ struct LiveBoardScreen: View {
     @Environment(\.office) private var office
     @Environment(\.cheinPushedPage) private var pushed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var live: L09LiveBoardData? { CheinData.resolve(L09LiveBoardData.self) }
 
@@ -55,6 +56,7 @@ struct LiveBoardScreen: View {
             .padding(.bottom, 40)
         }
         .scrollContentBackground(.hidden)
+        .modifier(OfficeRefresh(action: refreshAction))
         .background(CheinColor.ground.ignoresSafeArea())
         .navigationTitle(CheinCopy(zh: "队伍状态", en: "Team status").text(lang))
         .officeTitleMode(large: true)
@@ -94,6 +96,12 @@ struct LiveBoardScreen: View {
     }
 
     // MARK: Live
+
+    /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard live != nil else { return nil }
+        return { await reload(spinner: false) }
+    }
 
     private func reload(spinner: Bool) async {
         guard let live else {
@@ -229,7 +237,7 @@ struct LiveBoardScreen: View {
                 // Live without the theme's id: the title is not a link.
                 Text(title)
                     .font(.chein(.subhead, weight: .medium))
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .foregroundStyle(CheinColor.textSecondary)
             } else if let title = board.title {
                 // `.tsb-topic` → the topic page, with the theme's real id when live.
@@ -239,7 +247,7 @@ struct LiveBoardScreen: View {
                     HStack(spacing: 3) {
                         Text(title)
                             .font(.chein(.subhead, weight: .medium))
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         Image(systemName: "chevron.right")
                             .font(.chein(.caption, weight: .semibold))
                     }
@@ -257,7 +265,11 @@ struct LiveBoardScreen: View {
     private func stats(_ board: L09LiveBoard) -> some View {
         let out = board.teams.filter { $0.state == .moving || $0.state == .answering }.count
         let done = board.teams.filter { $0.state == .finished }.count
-        return HStack(alignment: .top, spacing: 12) {
+        // At accessibility sizes the three figures stack instead of squeezing.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
             stat(value: "\(out)", unit: nil, label: CheinCopy(zh: "在路上", en: "Out now"), dot: CheinColor.textPrimary, meter: nil)
             stat(value: "\(done)", unit: nil, label: CheinCopy(zh: "已完成", en: "Finished"), dot: CheinColor.success, meter: nil)
             if let checkedIn = board.checkedIn {

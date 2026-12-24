@@ -43,6 +43,8 @@ import SwiftUI
             }
             // batch 28: a sign-out or another account drops whatever an invitation link left for journey-landing.
             .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
+            // batch 28: journey-seats closes its hand-over form and reads again for the new account.
+            .onChange(of: session.account?.id) { _, _ in L05JourneySeatsLive.accountChanged(session) }
             // batch 28: an open journey-settle drops what it shows and reads the run again for the new account.
             .onChange(of: session.account?.id) { _, _ in L05JourneySettleLive.accountChanged() }
             .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
@@ -119,6 +121,12 @@ import SwiftUI
         } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneySettleLive.request(for: link) {
             // batch 28: a settle link (`subpackageJourney/pages/settle/index`, not `pub=1`) opens the native
             // journey-settle with the run's ids only; `pub=1` keeps opening the public activity or topic page.
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
+        } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneySeatsLive.request(for: link) {
+            // batch 28: `subpackageJourney/pages/seats/index?registrationId=` opens the native lobby with the
+            // registration as digits; the old screen stays only where the native page cannot serve the link.
             session.dismissNativeEntry()
             landing = nil
             open = request

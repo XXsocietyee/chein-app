@@ -818,13 +818,19 @@ struct L18TpmKeyValue: View {
     var value: CheinCopy
     var top: Bool = true
     var link: Bool = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+        // At accessibility sizes the value goes under its key instead of squeezing it (an address, a name).
+        let ax: Bool = typeSize.isAccessibilitySize
+        let layout: AnyLayout = ax
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinSpace.side))
+        return layout {
             L18TpmLabel(copy: key, style: .body)
                 .layoutPriority(1)
-            Spacer(minLength: CheinSpace.side)
-            L18TpmLabel(copy: value, style: .body, color: L18TpmInk.textSecondary, align: .trailing)
+            if !ax { Spacer(minLength: CheinSpace.side) }
+            L18TpmLabel(copy: value, style: .body, color: L18TpmInk.textSecondary, align: ax ? .leading : .trailing)
             if link {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -839,5 +845,7 @@ struct L18TpmKeyValue: View {
             if top { L18TpmRule() }
         }
         .contentShape(Rectangle())
+        // Key and value are read as one.
+        .accessibilityElement(children: .combine)
     }
 }

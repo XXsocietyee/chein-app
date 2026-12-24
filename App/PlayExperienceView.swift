@@ -2160,23 +2160,28 @@ private struct RecordedAdvancedRestoreKey: Equatable {
         .refreshable { if model.available && model.phase != .submitting { await model.load() } }
     }
 
+    /// The submit confirmation. Also on a page pushed over the stop (audio clip), so it opens where the button was tapped.
+    private var reviewConfirm: PlaySystemConfirm {
+        PlaySystemConfirm(
+            isPresented: showReview,
+            title: appLocalized("playx.review", locale: .current),
+            message: appLocalized("playx.review.detail", locale: .current),
+            cancelTitle: appLocalized("playx.cancel", locale: .current),
+            confirmTitle: appLocalized("playx.submit", locale: .current),
+            confirmIdentifier: "playx.confirm",
+            onCancel: { showReview = false; model.cancelReview(); review = nil },
+            onConfirm: {
+                showReview = false
+                guard let review else { return }
+                self.review = nil // Consume before adaptive dismissal
+                Task { await model.submit(review) }
+            }
+        )
+    }
+
     private func nodeWithConfirms(context: PlayInteractionContext?) -> some View {
         nodeWithOutcomes(context: context)
-            .modifier(PlaySystemConfirm(
-                isPresented: showReview,
-                title: appLocalized("playx.review", locale: .current),
-                message: appLocalized("playx.review.detail", locale: .current),
-                cancelTitle: appLocalized("playx.cancel", locale: .current),
-                confirmTitle: appLocalized("playx.submit", locale: .current),
-                confirmIdentifier: "playx.confirm",
-                onCancel: { showReview = false; model.cancelReview(); review = nil },
-                onConfirm: {
-                    showReview = false
-                    guard let review else { return }
-                    self.review = nil // Consume before adaptive dismissal
-                    Task { await model.submit(review) }
-                }
-            ))
+            .modifier(reviewConfirm)
             .onChange(of: showReview) { _, visible in
                 // QA-381: the keyboard closes when the confirmation opens.
                 if visible { answerFocused = false }
@@ -2464,7 +2469,7 @@ private struct RecordedAdvancedRestoreKey: Equatable {
 
     @ViewBuilder
     private func nodeSensorAndDeviceSections(node: PlayNode, context: PlayInteractionContext?) -> some View {
-        if let preference, node.validationMethod == 6 {
+        if let preference, node.validationMethod == 6, !PlayPreferenceView.nothingToAsk(preference) {
             NavigationLink("playx.preference.title") { PlayPreferenceView(model: preference) { Task { await model.load() } } }
                 .accessibilityIdentifier("playx.preference.open")
         }
@@ -2489,6 +2494,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                             prepare(.sensor(type: "audio_clip", payload: payload), context: issuedContext)
                         }
                     )
+                    // The stop's list is hidden under this page: its confirmation opens here.
+                    .modifier(reviewConfirm)
                 }
             }
             .accessibilityIdentifier("playx.audioClip.open")
@@ -2511,7 +2518,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
         let showsDevice = ![.answer, .preference].contains(deviceTask)
         if showsDevice, let device, !arrivalReplacesDevice { PlayDeviceTaskSection(model: device, task: deviceTask,
             photoFilter: node.sensorType == "filter_shot" ? PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") : nil,
-            unsupportedPhotoSubtype: node.validationMethod == 2 && node.sensorType?.isEmpty == false && (node.sensorType != "filter_shot" || PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") == nil), interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) }) }
+            unsupportedPhotoSubtype: node.validationMethod == 2 && node.sensorType?.isEmpty == false && (node.sensorType != "filter_shot" || PlayPhotoFilter(rawValue: model.extras[nodeID]?.sensorConfig["filterStyle"].text ?? "") == nil), interaction: .init(context: context, current: { model.interactionContext }), onEvidence: { prepare($0, context: $1) },
+            onRefresh: { Task { await model.load() } }) }
         else if showsDevice, !arrivalReplacesDevice, resolvedTask != .answer { Text("playx.device.disabled") }
     }
     @ViewBuilder
@@ -2583,7 +2591,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             if let mode = PlayCompletionModePresentation(raw: node.completionMode) {
                 Text(LocalizedStringKey(mode.titleKey)).cyText(.bodyCompact).accessibilityIdentifier("playx.completion.mode")
             }
-            if model.extras[node.id]?.photoCheckMode == "RECORD" {
+            // Without the kit runtime nothing could be recorded: no 不拍照，继续 that sends nothing.
+            if model.extras[node.id]?.photoCheckMode == "RECORD", advanced != nil {
                 Button("playkit.photo.continueWithout") {
                     if case .success(let submission) = PlayPhotoRecordSubmission.validate(mode: "RECORD", imageURL: nil, textConfirmed: true, submitPhotoCheck: false) {
                         continuedWithoutPhoto = true
@@ -2638,12 +2647,17 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             nodeBriefCard(node: node)
             PlatformChapterAudioHost(selection: PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: model.hasCurrentMediaSnapshot), scope: mediaScope, makeModel: makeAudio)
             if model.hasCurrentMediaSnapshot, model.snapshot?.isLocked(node) == false {
-                if PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: true) == nil,
+                // The stop's own sound plays here whenever the chapter host cannot (no chapter, or no playback driver).
+                if makeAudio == nil || PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: true) == nil,
                    let audio = model.extras[nodeID]?.audioURL?.trimmingCharacters(in: .whitespacesAndNewlines), !audio.isEmpty {
                     NodeNarrationAVPlayer(rawURL: audio)
                 }
                 if let audio = node.questionAudio, !audio.isEmpty { NodeNarrationAVPlayer(rawURL: audio) }
-                PlatformExternalMapHost(destination: .init(name: node.playerName ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude), scope: mediaScope, makeModel: makeExternalMaps)
+                // A stop without a place draws no map button: every choice would end in 此地点暂无可用坐标.
+                let place = PlatformMapDestination(name: node.playerName ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude)
+                if place.hasCoordinates {
+                    PlatformExternalMapHost(destination: place, scope: mediaScope, makeModel: makeExternalMaps)
+                }
             }
             if let snapshot = model.snapshot {
                 // QA-095: state text only. The stop's one submit button is 提交 in the answer section; the result
@@ -3450,7 +3464,7 @@ private struct PlayCouponToastOverlay: ViewModifier {
                     .accessibilityIdentifier("playx.coupon.toast")
                 }
             }
-            .sensoryFeedback(.impact(weight: .heavy), trigger: token)
+            .cyHaptic(.impactHeavy, trigger: token)
             .navigationDestination(isPresented: $openWallet) {
                 MPParityDestination(route: .screen(page: "subpackageMember/coupon-wallet/index", query: [:]))
             }
@@ -3547,6 +3561,8 @@ struct PlayLeadGatherAvatars: View {
     @ObservedObject var session: AppSession
     let scope: PlaySessionScope
     let nodeID: Int
+    /// 重新加载 asks `session.playExperience(for:)` again (a new identity re-evaluates the page).
+    @State private var reloads = 0
 
     var body: some View {
         Group {
@@ -3569,9 +3585,12 @@ struct PlayLeadGatherAvatars: View {
                 .environment(\.playRuntimeGap, PlayRuntimeGapBridge.binding(session: session, scope: scope, topicID: model.snapshot?.result.topicID))
                 .task { if model.snapshot == nil { await model.load() } }
             } else {
-                CYEmptyState(systemImage: "gamecontroller", "playx.disabled")
+                // No runtime for this play right now: 加载失败 and 重新加载; the sheet keeps its Close.
+                CYEmptyState(systemImage: "gamecontroller", "mp.common.loadFailed", actionTitle: "mp.common.reload",
+                             actionIdentifier: "playx.station.reload", action: { reloads += 1 })
             }
         }
+        .id(reloads)
         .environment(\.nativePlatformRuntime, session.nativePlatformRuntime)
         // QA-093: a page pushed over this station (特殊玩法) hosts its own sheets; covering this page must not cancel them.
         .modifier(PlayNativeDeviceSheets(provider: session.playNativeDeviceProvider, onLeave: { session.playNativeDeviceProvider.cancel() }))

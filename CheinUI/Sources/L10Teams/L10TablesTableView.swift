@@ -51,6 +51,9 @@ struct L10TablesTableView: View {
             }
         }
         .frame(width: side, height: side)
+        // The big table's square is wider than a phone: it takes the width it is given and never makes the page
+        // wider, or the buttons under it run to the screen's edges.
+        .frame(minWidth: big ? 0 : nil, maxWidth: big ? .infinity : nil)
         .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.82), value: size)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .easeInOut(duration: 0.6), value: seats)
         .animation(.easeInOut(duration: reduceMotion ? 0.2 : 0.6), value: lit)
