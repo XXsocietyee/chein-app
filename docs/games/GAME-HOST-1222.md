@@ -84,6 +84,8 @@ This file says what the app adds around them. It is the shared brief for G1 to G
 - Sends `POST /api/support/ticket` (`type`, `contact`, `orderId`, `content`; exists on the server's master branch, guests
   allowed). `content` holds the game, reason, note, app version and iOS version. The answer's `ticketNo` is shown.
   Sending, failed (keeps the text, try again) and sent are all visible states. Never send twice for one tap.
+- References for the sheet: [Phantom](https://mobbin.com/screens/93ddbe65-1725-438b-b50b-fc7435d851f9),
+  [Doji](https://mobbin.com/screens/fd2383ef-2e91-49e3-aec4-e8d1bd7dfe5e) (reasons as rows with a check, one button at the bottom).
 
 ## G7 Count starts, finishes and failures
 
@@ -101,6 +103,15 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 - App language English: the first time each game is opened, a system alert: `This game is in Chinese`
   with `Play` and `Not now`. Remembered per game on the phone. Not shown in Chinese.
 - The rows in 关于 say `Local game · In Chinese` in English (the owner wants the games labelled 本地试玩 / Local game).
+- References: [talabat](https://mobbin.com/screens/4e35a445-bc69-465a-a54f-96fe36631f25),
+  [Google](https://mobbin.com/screens/5f4af1fc-8765-4b2f-98c8-bd438fabba0f) (centred card, continue and cancel).
+
+## Recovery screens (`recover-web` and the other play-session recovery states)
+
+- Icon, short title, at most one short line, one main button (`L19PlayRecoveryView`). Without a play scope `recover-web`
+  makes no claim about progress: 加载失败, 重新载入 and 退出.
+- References: [DICE](https://mobbin.com/screens/ea0e8778-f4c7-4127-a2e2-a5eb6f8c73d6),
+  [Facebook](https://mobbin.com/screens/4ecaa84d-2715-42a5-acb7-47b550651e00).
 
 ## The channel button (City Orienteering only)
 
