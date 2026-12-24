@@ -40,13 +40,13 @@ enum L16Ink {
     /// circle on the podium and in the list; 「我」 takes the colour messages give "you".
     static let avatarInk = CheinColor.textPrimary
     static let letters: [Color] = [
-        Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
-        Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
-        Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
-        Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
-        Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255),
-        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
-        Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+        CheinLetterColor.green,
+        CheinLetterColor.blue,
+        CheinLetterColor.wine,
+        CheinLetterColor.brown,
+        CheinLetterColor.violet,
+        CheinLetterColor.pink,
+        CheinLetterColor.grey
     ]
 
     static func avatar(_ mark: String, mine: Bool = false) -> Color {

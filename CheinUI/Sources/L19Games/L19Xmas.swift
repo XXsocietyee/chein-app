@@ -2,7 +2,7 @@ import CheinDesign
 import CheinRoute
 import SwiftUI
 
-private let xmasRed = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
+private let xmasRed = CheinChristmas.red
 
 private extension L19Copy {
     static let officialHunt = CheinCopy(zh: "查看正式寻树路线", en: "View official hunt routes")
