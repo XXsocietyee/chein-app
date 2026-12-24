@@ -62,8 +62,10 @@ final class SortingFeelTests: XCTestCase {
         for (width, top, bottom) in [(375.0, 226.6, 647.0), (375.0, 262.2, 768.0)] {
             let context = QZContext(look: .paper, width: width, top: top, bottom: bottom).sortingDesk
             let l = QZSortingLayout(heads: [names[0], names.dropFirst().joined(separator: "\n")], items: long, context: context, measure: measure)
-            XCTAssertLessThanOrEqual(l.rows[7].bottom, bottom); XCTAssertLessThanOrEqual(l.bottom, bottom); XCTAssertGreaterThanOrEqual(l.bottom, l.rows[7].bottom + 6)
-            XCTAssertEqual(l.headFont, 12); XCTAssertEqual(l.rows.map { $0.lines.joined() }, long.map(\.text)); XCTAssertEqual(l.headLines[1].joined(), names.dropFirst().joined())
+            // 缩到底也不够 11 号：不缩了，按平时的大小排，比屏幕长的那截藏着；纸走到底时最后一句露全
+            let s = l.seated
+            XCTAssertGreaterThan(l.over, 0); XCTAssertLessThanOrEqual(s.rows[7].bottom, bottom); XCTAssertLessThanOrEqual(s.bottom, bottom); XCTAssertGreaterThanOrEqual(s.bottom, s.rows[7].bottom + 6)
+            XCTAssertEqual(l.headFont, 15); XCTAssertEqual(l.fontSize, 18); XCTAssertEqual(l.rows.map { $0.lines.joined() }, long.map(\.text)); XCTAssertEqual(l.headLines[1].joined(), names.dropFirst().joined())
         }
         let roomy = QZSortingLayout(heads: ["甲", "乙"], items: items, context: QZContext(look: .paper), measure: measure)
         XCTAssertEqual(roomy.headFont, 15, "放得下就不缩")
