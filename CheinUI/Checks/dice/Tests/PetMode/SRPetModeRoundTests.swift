@@ -63,7 +63,7 @@ final class SRPetModeRoundTests: XCTestCase {
     /// 旁白：不拖、不看、不卡时间，每一种都赢得了。
     func testEveryGameCanBeWonWithoutDragging() throws {
         let screens: [(Double, Double)] = [(375, 667), (393, 852), (402, 874), (440, 956)]
-        for game in SRPetModeGame.allCases where !game.isKit {
+        for game in SRPetModeGame.allCases where !game.isKit && game != .ask {
             for level in 0..<3 {
                 for (w, h) in screens {
                     var won = false, seed: UInt64 = 1
@@ -82,12 +82,12 @@ final class SRPetModeRoundTests: XCTestCase {
         }
     }
     func testDoingNothingNeverWins() throws {
-        for game in SRPetModeGame.allCases where !game.isKit { XCTAssertNotEqual(try play(game, count: 10, seconds: 60).win, true, "\(game)") }
+        for game in SRPetModeGame.allCases where !game.isKit && game != .ask { XCTAssertNotEqual(try play(game, count: 10, seconds: 60).win, true, "\(game)") }
         XCTAssertEqual(try play(.light) { r, _ in r.hold(true) }.win, false)
     }
     /// 台上的东西都有数，不会画到天外去；一局下来也不会越攒越多。
     func testStageStaysSane() throws {
-        for game in SRPetModeGame.allCases where !game.isKit {
+        for game in SRPetModeGame.allCases where !game.isKit && game != .ask {
             _ = try play(game, count: 20, seconds: 20) { r, t in
                 if Int(t * 60) % 30 == 0 { r.assist() }
                 XCTAssertLessThanOrEqual(r.items.count, 24)

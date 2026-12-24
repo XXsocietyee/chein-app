@@ -58,12 +58,14 @@ struct PetFrame: View {
     var frame: Int
 
     var body: some View {
-        let cell = sheet.size.cell, at = sheet.origin(frame: frame)
-        Canvas { context, size in
+        let cell = sheet.cell, at = sheet.origin(frame: frame), spill = sheet.spill, seat = sheet.size.cell
+        Color.clear.aspectRatio(CGFloat(seat.width) / CGFloat(seat.height), contentMode: .fit).overlay { GeometryReader { box in Canvas { context, size in
             guard let one = image.cropping(to: CGRect(x: at.x, y: at.y, width: cell.width, height: cell.height)) else { return }
             context.draw(Image(decorative: one, scale: 1), in: CGRect(origin: .zero, size: size))
         }
-        .aspectRatio(CGFloat(cell.width) / CGFloat(cell.height), contentMode: .fit)
+        // 放宽的那几张往框外多画一圈，框还是原来那么大
+        .frame(width: box.size.width * spill.across, height: box.size.height * spill.up)
+        .position(x: box.size.width / 2, y: box.size.height / 2) } }
         .accessibilityHidden(true)
     }
 }
