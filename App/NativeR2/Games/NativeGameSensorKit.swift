@@ -38,6 +38,7 @@ import SwiftUI
     @Environment(\.nativeGameSkin) private var skin
     @Environment(\.cyThemeLook) private var look
     @Environment(\.locale) private var locale
+    @Environment(\.openURL) private var openURL
     /// MP compass `_failed`: `cyToast('方向读取失败，请重试或退出')`.
     @State private var compassReadFailureToast: String?
 
@@ -180,11 +181,12 @@ import SwiftUI
             }
             board
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: stage.ball.hits) { old, next in kind == .ballShake && next > old }
-        .sensoryFeedback(.impact(weight: .medium), trigger: stage.ball.kicks) { old, next in kind == .ballShake && next > old }
-        .sensoryFeedback(.warning, trigger: kind == .quietHold && stage.quiet.exceeded, condition: CYHapticTransition.turnedOn)
-        .sensoryFeedback(.alignment, trigger: kind == .compass && stage.compass.aligned, condition: CYHapticTransition.turnedOn)
-        .sensoryFeedback(.success, trigger: stage.phase == .measured, condition: CYHapticTransition.turnedOn)
+        // Haptics go through HapticsService, which follows the player's haptics setting (a plain sensoryFeedback does not).
+        .cyHapticEvent(.impactLight, trigger: kind == .ballShake ? stage.ball.hits : 0, where: CYHapticTransition.increased)
+        .cyHapticEvent(.impactMedium, trigger: kind == .ballShake ? stage.ball.kicks : 0, where: CYHapticTransition.increased)
+        .cyHapticEvent(.sensorQuietWarn, trigger: kind == .quietHold && stage.quiet.exceeded, where: CYHapticTransition.turnedOn)
+        .cyHapticEvent(.sensorCompassAlign, trigger: kind == .compass && stage.compass.aligned, where: CYHapticTransition.turnedOn)
+        .cyHapticEvent(.success, trigger: stage.phase == .measured, where: CYHapticTransition.turnedOn)
     }
 
     @ViewBuilder private var board: some View {
@@ -352,6 +354,7 @@ import SwiftUI
                 Text(verbatim: locale.pick("需要授权麦克风才能开始", "Allow the microphone to start"))
                     .foregroundStyle(ink.opacity(0.75))
                     .accessibilityIdentifier("playkit.sensor.issue")
+                micSettingsButton
             }
             if let issue = stage.issue, let key = issueKey(issue) {
                 Text(key).foregroundStyle(ink.opacity(0.75)).accessibilityIdentifier("playkit.sensor.issue")
@@ -395,6 +398,7 @@ import SwiftUI
             Text(verbatim: locale.pick("需要授权麦克风才能开始", "Allow the microphone to start"))
                 .foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 .accessibilityIdentifier("playkit.sensor.issue")
+            micSettingsButton
         }
         if let issue = stage.issue, let key = issueKey(issue) {
             Text(key).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("playkit.sensor.issue")
@@ -521,6 +525,16 @@ import SwiftUI
     }
 
     private var skinOK: Color { skin?.ok.swiftUIColor ?? NativeSensorTone.ok }
+
+    /// A refused microphone is not a dead end: 打开设置 sits under the line (skip stays where the server offers it).
+    @ViewBuilder private var micSettingsButton: some View {
+        if let url = NativeGamePermissionView.settingsURL {
+            Button("playkit.media.openSettings") { openURL(url) }
+                .buttonStyle(.cy(.secondary, fullWidth: false))
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("playkit.sensor.micSettings")
+        }
+    }
 
     /// MP shout / quiet: 需要授权麦克风才能开始 is one inline line while the round has not started.
     private var micDeniedBeforeStart: Bool {
@@ -860,6 +874,9 @@ extension NativeGameVerdictLine {
                 .opacity(dimmed ? 0.65 : (hasHeading ? 1 : 0.72))
             centerPivot
         }
+        // The N/E/S/W letters and the needle sit in a fixed 220 pt dial (hidden from VoiceOver as one element):
+        // past xxxLarge they would cover the rings, so the dial stops growing there.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .frame(width: Self.dialSize, height: Self.dialSize)
         .frame(maxWidth: .infinity)
     }
