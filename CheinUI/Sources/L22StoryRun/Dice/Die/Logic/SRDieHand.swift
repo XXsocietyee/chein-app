@@ -59,7 +59,9 @@ struct SRDieHand: Sendable {
 /// 拎着的时候：像用一根有劲的皮筋吊着，手先走、骰子后到，停手还会晃两下。
 struct SRDieCarry: Sendable {
     var position: DGVec3, rotation: SRQuat
-    private var velocity = DGVec3(0, 0, 0), spin = DGVec3(0, 0, 0), held = 0.0
+    /// 这一刻走多快、转多快：松手以后从这儿接着推。
+    private(set) var velocity = DGVec3(0, 0, 0), spin = DGVec3(0, 0, 0)
+    private var held = 0.0
     /// 里面的光随力气和时间升起来。
     private(set) var heat = 0.0
 

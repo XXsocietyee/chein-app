@@ -172,7 +172,7 @@ struct SRDieJudge: Sendable {
         while i < s.peaks.count { if s.peaks[i].height >= s.peaks[i - 1].height { worse += 1 }; i += 1 }
         // 朝人的那一面偏多少。
         let n = end.rotation.rotate(SRDieGeometry.byNumber[Self.front(end.rotation, at: end.position)].normal), raw = atan2(n.x, n.z) - az, skew = abs(atan2(sin(raw), cos(raw)))
-        var bad = lap * 0.1 + side + deep * 0.5 + worse * 2 + max(0, skew - heft.skew) * 4
+        var bad = lap * 0.1 + side + deep * 0.5 + worse * 6 + max(0, skew - heft.skew) * 4
         if lap > 0 { bad += 0.5 }
         if !end.calm { bad += 9 }
         if abs(n.y - 1 / 3.0) > 0.05 { bad += 3 }
@@ -180,7 +180,7 @@ struct SRDieJudge: Sendable {
             bad += end.fall > 0 ? off(end.fall, heft.spell) : 3
         } else if let length {
             let second = s.peaks.count > 1 ? s.peaks[1].height / die : 0, third = s.peaks.count > 2 ? s.peaks[2].height / die : 0
-            bad += off(end.time, length) * 1.5 + off(second, heft.second) * 5 + off(third, heft.third) * 5
+            bad += off(end.time + heft.push, length) * 1.5 + off(second, heft.second) * 5 + off(third, heft.third) * 5
         }
         let walls = s.hits.filter { $0.plane > 0 }.count
         return Verdict(score: bad + skew * 0.4 + Double(walls) * 0.1, fits: bad == 0, eye: eye)
@@ -192,7 +192,13 @@ struct SRDieSeek: Sendable {
     let thrown: SRDieThrow, camera: DGCamera, avoid: [(x: Double, y: Double, radius: Double)]
     var heft = SRDieHeft.standard
 
-    private var yard: SRDieYard {
+    /// 离手那一刻的样子：起点换成推完以后的位置、朝向，挑的都从那儿出发。
+    static func leaving(_ push: SRDiePush, _ t: SRDieThrow) -> SRDieThrow {
+        let at = push.pose(at: push.seconds)
+        return SRDieThrow(velocityX: t.velocityX, velocityY: t.velocityY, start: at.position, rotation: at.rotation)
+    }
+
+    var yard: SRDieYard {
         var y = SRDieYard(camera: camera)
         y.walls[2].offset = -y.far - 1.8 - heft.spare      // 远处那条边往后让一点，靠自己停住，不靠撞
         if !avoid.isEmpty {
@@ -217,10 +223,10 @@ struct SRDieSeek: Sendable {
         return Self.search(judge, seed: seed, tries: tries, until: until) { SRDieLaunch(thrown, yard: yard, heft: heft, random: &$0) }
     }
 
-    /// 松手那一刻叫：后台几条线程马上开始找，主线程不等。每把的起点都是手里那个位置、那个朝向，画出下一格以前定下来就行，
+    /// 松手那一刻叫：后台几条线程马上开始找，主线程不等。手还推着的那几十毫秒里找，离手以前定下来，
     /// 所以空中这一段从头到尾就是定下来的那一把，不会再变。
     func hunt(seed: UInt64) -> SRDieHunt {
-        let until = Self.now() + 14_000_000, box = SRDieHunt(), seek = self
+        let until = Self.now() + UInt64(max(0, heft.push * 0.95) * 1_000_000_000), box = SRDieHunt(), seek = self
         for i in 0..<4 {
             DispatchQueue.global(qos: .userInteractive).async {
                 // 一小份一小份地找，找着更好的就交，随时都拿得走。
@@ -251,8 +257,8 @@ struct SRDieSeek: Sendable {
             func u() -> Double { Double.random(in: 0..<1, using: &r) * 2 - 1 }
             let way = u() < 0 ? -1.0 : 1
             body.top = SRDieTop(spin: way * heft.top * (1 + u() * 0.08), turns: 3, x: SRDieMath.clamp(-at.x * 0.4, -1.5, 1.5) + u(), z: SRDieMath.clamp(-yard.middle - at.z, -2, 2) + u())
-            let end = body.run(into: paper), v = judge.look(end, paper, standing: true)
-            if best == nil || v.score < best!.score { body.fly(into: paper); best = SRDieTrack(track.launch, end, paper, v, die: 2 * SRDieGeometry.radius) }
+            let end = body.run(paper), v = judge.look(end, paper, standing: true)
+            if best == nil || v.score < best!.score { body.fill(paper); best = SRDieTrack(track.launch, end, paper, v, die: 2 * SRDieGeometry.radius) }
             i += 1
         }
         best!.tries = i
@@ -274,10 +280,10 @@ struct SRDieSeek: Sendable {
             body.launch = launch(&r)
             if judge.length != nil { body.guide = i % 6 == 5 ? loose : strict }
             i += 1
-            let end = body.run(into: paper)
+            let end = body.run(paper)
             guard end.calm else { continue }
             let v = judge.look(end, paper, standing: false)
-            if best == nil || v.score < best!.score { body.fly(into: paper); best = SRDieTrack(body.launch, end, paper, v, die: die) }
+            if best == nil || v.score < best!.score { body.fill(paper); best = SRDieTrack(body.launch, end, paper, v, die: die) }
         }
         // 一把都没找着（算得太慢）：不挑弹多高，停得稳就行。
         body.guide = nil
@@ -286,8 +292,8 @@ struct SRDieSeek: Sendable {
             var r = DGRandom(seed: seed &+ UInt64(j) &* 104_729)
             body.launch = launch(&r)
             j += 1
-            let end = body.run(into: paper), v = judge.look(end, paper, standing: false)
-            if best == nil || v.score < best!.score { body.fly(into: paper); best = SRDieTrack(body.launch, end, paper, v, die: die) }
+            let end = body.run(paper), v = judge.look(end, paper, standing: false)
+            if best == nil || v.score < best!.score { body.fill(paper); best = SRDieTrack(body.launch, end, paper, v, die: die) }
         }
         best!.tries = i + j
         return best!

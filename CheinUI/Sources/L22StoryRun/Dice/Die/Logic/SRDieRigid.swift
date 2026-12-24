@@ -55,7 +55,7 @@ struct SRDieLaunch: Sendable {
         let top = min(min(want, most), min(half, full))
         let lift = (2 * g * max(R * 0.3, top - p.y)).squareRoot()
         let air = (lift + (lift * lift + 2 * g * max(0, p.y - R)).squareRoot()) / g
-        let side = tap ? -p.x * 0.5 : fx * 6.5
+        let side = tap ? -p.x * 0.5 : fx * heft.swing
         let x = M.clamp(p.x + (side + u() * heft.vary * heft.fwd) * air, -wide, max(-wide, min(wide, yard.lane)))
         velocity = DGVec3((x - p.x) / air, lift, -(to + p.z) / air)
         // 滚的方向跟走的方向对得上：转轴横在走的方向上，再歪一点点。
@@ -69,6 +69,40 @@ struct SRDieLaunch: Sendable {
 
     init(position: DGVec3, rotation: SRQuat, velocity: DGVec3, spin: DGVec3, power: Double) {
         self.position = position; self.rotation = rotation; self.velocity = velocity; self.spin = spin; self.power = power
+    }
+}
+
+/// 手推的那一小会儿：从手里这一刻的位置、速度、转速，匀匀地加到出手的速度，不顿一下也不跳一下。
+/// 放开手指就开始推，推完才离手；这几十毫秒后台正好把好多把算完、挑好。
+struct SRDiePush: Sendable {
+    let from: SRDieLaunch, velocity: DGVec3, spin: DGVec3, seconds: Double
+
+    /// from 是手里这一刻的样子（velocity、spin 是手带着它走的）；thrown 是手指甩的力。离手时该多快，和离手时在哪互相牵着，来回几遍就准了。
+    init(from: SRDieLaunch, thrown: SRDieThrow, yard: SRDieYard, heft: SRDieHeft = .standard) {
+        var calm = heft, r = DGRandom(seed: 0), at = thrown
+        calm.stray = 0; calm.vary = 0
+        let T = heft.push
+        var go = SRDieLaunch(at, yard: yard, heft: calm, random: &r)
+        for _ in 0..<6 {
+            at.start = SRDieMath.add(from.position, SRDieMath.add(from.velocity, go.velocity), T / 2)
+            go = SRDieLaunch(at, yard: yard, heft: calm, random: &r)
+        }
+        self.from = from; velocity = go.velocity; spin = go.spin; seconds = T; power = go.power
+    }
+    let power: Double
+
+    /// 推到第 t 秒在哪、什么朝向。
+    func pose(at t: Double) -> (position: DGVec3, rotation: SRQuat) {
+        typealias M = SRDieMath
+        let u = M.clamp(t, 0, seconds), gain = M.sub(velocity, from.velocity), more = M.sub(spin, from.spin), h = 1 / SRDieRigid.rate
+        let position = M.add(M.add(from.position, from.velocity, u), gain, u * u / (2 * seconds))
+        var q = from.rotation, s = 0.0
+        while s < u - 1e-9 {
+            let d = min(h, u - s), w = M.add(from.spin, more, (s + d / 2) / seconds), l = M.length(w)
+            if l > 1e-9 { q = SRQuat(axis: M.scale(w, 1 / l), angle: l * d) * q }
+            s += d
+        }
+        return (position, q.normalized)
     }
 }
 
@@ -87,29 +121,30 @@ final class SRDieScratch {
     let limit: Int
     let track: UnsafeMutablePointer<Double>      // 每两步记一次：位置三个、朝向四个
     let motion: UnsafeMutablePointer<Double>     // 同一刻的速度、转速，只给测试查能量用
-    fileprivate let corners = UnsafeMutablePointer<Double>.allocate(capacity: 36)
-    fileprivate let world = UnsafeMutablePointer<Double>.allocate(capacity: 36)
-    fileprivate let active = UnsafeMutablePointer<Int>.allocate(capacity: 12)
-    fileprivate let goal = UnsafeMutablePointer<Double>.allocate(capacity: 12)
-    fileprivate let push = UnsafeMutablePointer<Double>.allocate(capacity: 12)
-    fileprivate let planes = UnsafeMutablePointer<Double>.allocate(capacity: 20)
-    fileprivate let open = UnsafeMutablePointer<Bool>.allocate(capacity: 5)
+    /// 这一刻的样子：位置 3、速度 3、转速 3、朝向 4；was 是找碰上那一刻时的底子。
+    fileprivate let x = UnsafeMutablePointer<Double>.allocate(capacity: 13), was = UnsafeMutablePointer<Double>.allocate(capacity: 13)
+    fileprivate let corners = UnsafeMutablePointer<Double>.allocate(capacity: 36), world = UnsafeMutablePointer<Double>.allocate(capacity: 36)
+    fileprivate let planes = UnsafeMutablePointer<Double>.allocate(capacity: 20), open = UnsafeMutablePointer<Bool>.allocate(capacity: 5)
+    fileprivate var sides = 1
+    /// 碰着的角：哪一面、哪个角、要弹到多快；三个方向攒下的冲量。
+    fileprivate let side = UnsafeMutablePointer<Int>.allocate(capacity: 60), corner = UnsafeMutablePointer<Int>.allocate(capacity: 60)
+    fileprivate let goal = UnsafeMutablePointer<Double>.allocate(capacity: 60), gaps = UnsafeMutablePointer<Double>.allocate(capacity: 60)
+    fileprivate let push = UnsafeMutablePointer<Double>.allocate(capacity: 60), rubA = UnsafeMutablePointer<Double>.allocate(capacity: 60), rubB = UnsafeMutablePointer<Double>.allocate(capacity: 60)
     var hits: [SRDieHit] = []
     /// 每次离地飞起来的最高点：第几秒、中心比平放时高多少。
     var peaks: [(time: Double, height: Double)] = []
 
     init(seconds: Double) {
-        limit = Int(seconds * SRDieRigid.rate) / SRDieRigid.every + 2
+        limit = Int(seconds * SRDieRigid.rate) / SRDieRigid.every + 4
         track = .allocate(capacity: limit * Self.stride)
         motion = .allocate(capacity: limit * 6)
         track.initialize(repeating: 0, count: limit * Self.stride)
         motion.initialize(repeating: 0, count: limit * 6)
-        world.initialize(repeating: 0, count: 36)
-        active.initialize(repeating: 0, count: 12)
-        goal.initialize(repeating: 0, count: 12)
-        push.initialize(repeating: 0, count: 12)
-        planes.initialize(repeating: 0, count: 20)
-        open.initialize(repeating: true, count: 5)
+        x.initialize(repeating: 0, count: 13); was.initialize(repeating: 0, count: 13)
+        world.initialize(repeating: 0, count: 36); planes.initialize(repeating: 0, count: 20); open.initialize(repeating: true, count: 5)
+        side.initialize(repeating: 0, count: 60); corner.initialize(repeating: 0, count: 60)
+        goal.initialize(repeating: 0, count: 60); gaps.initialize(repeating: 0, count: 60)
+        push.initialize(repeating: 0, count: 60); rubA.initialize(repeating: 0, count: 60); rubB.initialize(repeating: 0, count: 60)
         for (i, v) in SRDieGeometry.vertices.enumerated() {
             (corners + i * 3).initialize(to: v.x)
             (corners + i * 3 + 1).initialize(to: v.y)
@@ -120,8 +155,8 @@ final class SRDieScratch {
     }
 
     deinit {
-        track.deallocate(); motion.deallocate(); corners.deallocate(); world.deallocate()
-        active.deallocate(); goal.deallocate(); push.deallocate(); planes.deallocate(); open.deallocate()
+        for p in [track, motion, x, was, corners, world, planes, goal, gaps, push, rubA, rubB] { p.deallocate() }
+        side.deallocate(); corner.deallocate(); open.deallocate()
     }
 
     func rotation(_ i: Int) -> SRQuat {
@@ -130,13 +165,13 @@ final class SRDieScratch {
     }
 }
 
-/// 正二十面体刚体，固定步长 1/240 秒，十二个角逐个碰地、碰边。里面没有随机：同一个起手滚出来永远一样。
-/// 空中照抛物线走，角速度不变；要陷进地里的那一步，先退回刚碰到的那一刻再算碰撞；每一步结束总能量不许比开头多。
-/// 用一串局部变量和指针来写：这一段一次计划要跑好多遍，没优化的测试包也得在一分钟里跑完。
+/// 正二十面体刚体，算法照网页 die.js（小程序 sim.js 同一份）的 run、solve：一格 1/240 秒，空中是精确的抛物线和不变的角速度，碰到的那一刻精确找出来。
+/// 碰撞：几个角一起解，法向只推不拉，摩擦不超过 mu 倍，弹性只看撞得多快；滚动阻力、立着转的阻力都和压在地上的力成正比，所以是连续的。
+/// 每一格算完核一次总能量（动 + 转 + 高度），多出来的一律扣掉。里面没有随机：同一个起手滚出来永远一样。
+/// 用指针和局部变量来写：这一段一次计划要跑好多遍，没优化的测试包也得在一分钟里跑完。
 struct SRDieRigid {
     static let rate = 240.0, every = 2, frame = Double(every) / rate
-    /// 角离地这么近算碰着。
-    static let skin = 0.004
+    typealias Row = UnsafeMutablePointer<Double>
 
     var launch: SRDieLaunch
     var radius = SRDieGeometry.radius
@@ -151,269 +186,358 @@ struct SRDieRigid {
     /// fall：立着转的那一把第几秒歪过了、快倒；没立起来是 0。
     struct End { var count: Int, calm: Bool, position: DGVec3, rotation: SRQuat, time: Double, fall: Double }
 
+    // MARK: 几步小的
+
+    static func energy(_ x: Row, _ I: Double, _ g: Double) -> Double {
+        let go = x[3] * x[3] + x[4] * x[4] + x[5] * x[5], turn = x[6] * x[6] + x[7] * x[7] + x[8] * x[8]
+        return 0.5 * (go + turn * I) + g * x[1]
+    }
+
+    /// 绕着现在的转轴转 t 秒。
+    static func turn(_ x: Row, _ t: Double) {
+        let wx = x[6], wy = x[7], wz = x[8], m = (wx * wx + wy * wy + wz * wz).squareRoot()
+        if m < 1e-9 { return }
+        let f = sin(m * t / 2) / m, a = wx * f, b = wy * f, c = wz * f, d = cos(m * t / 2), X = x[9], Y = x[10], Z = x[11], W = x[12]
+        let q0 = d * X + a * W + b * Z - c * Y, q1 = d * Y - a * Z + b * W + c * X
+        let q2 = d * Z + a * Y - b * X + c * W, q3 = d * W - a * X - b * Y - c * Z
+        let l = 1 / (q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3).squareRoot()
+        x[9] = q0 * l; x[10] = q1 * l; x[11] = q2 * l; x[12] = q3 * l
+    }
+
+    /// 空中 t 秒：抛物线，角速度不变。
+    static func fly(_ x: Row, _ g: Double, _ t: Double) {
+        x[0] += x[3] * t
+        x[1] += x[4] * t - g * t * t / 2
+        x[2] += x[5] * t
+        x[4] -= g * t
+        turn(x, t)
+    }
+
+    /// 十二个角这一刻离中心多远。
+    static func corners(_ s: SRDieScratch, _ R: Double) {
+        let x = s.x, V = s.corners, w = s.world, X = x[9], Y = x[10], Z = x[11], W = x[12]
+        var i = 0
+        while i < 36 {
+            let a = V[i] * R, b = V[i + 1] * R, d = V[i + 2] * R
+            let tx = 2 * (Y * d - Z * b), ty = 2 * (Z * a - X * d), tz = 2 * (X * b - Y * a)
+            w[i] = a + W * tx + Y * tz - Z * ty
+            w[i + 1] = b + W * ty + Z * tx - X * tz
+            w[i + 2] = d + W * tz + X * ty - Y * tx
+            i += 3
+        }
+    }
+
+    /// 最深的那个角离面多远，陷进去是负的。先叫 corners。
+    static func depth(_ s: SRDieScratch, _ R: Double) -> Double {
+        let x = s.x, w = s.world, L = s.planes
+        var c = 0, low = 9.0
+        while c < s.sides {
+            let o = c * 4, nx = L[o], ny = L[o + 1], nz = L[o + 2], gap = nx * x[0] + ny * x[1] + nz * x[2] - L[o + 3], usable = s.open[c]
+            c += 1
+            if !usable || gap > R { continue }
+            var i = 0
+            while i < 36 {
+                let d = gap + nx * w[i] + ny * w[i + 1] + nz * w[i + 2]
+                if d < low { low = d }
+                i += 3
+            }
+        }
+        return low
+    }
+
+    /// 多出来的能量从速度里扣回去。
+    static func damp(_ x: Row, _ I: Double, _ g: Double, _ more: Double) {
+        if more <= 0 { return }
+        let K = energy(x, I, g) - g * x[1]
+        if K <= 0 { return }
+        let k = max(0, 1 - more / K).squareRoot()
+        x[3] *= k; x[4] *= k; x[5] *= k; x[6] *= k; x[7] *= k; x[8] *= k
+    }
+
+    /// 撞上去 u 快，弹回几成：只看撞得多快。
+    func bounce(_ u: Double, _ plane: Int) -> Double {
+        if plane > 0 { return heft.wall }
+        let e = heft.e0 + (heft.e1 - heft.e0) * min(1, u / 45)
+        return max(0, e) * min(1, max(0, (u - heft.vth) / heft.eu))
+    }
+
+    /// 碰着的 n 个角一起解。mu 是这一刻的摩擦。返回最大的一下法向冲量。
+    func solve(_ s: SRDieScratch, _ n: Int, _ mu: Double) -> Double {
+        let x = s.x, w = s.world, L = s.planes, I = 0.2894 * radius * radius, N = s.push, A = s.rubA, B = s.rubB, kr = heft.kr, ks = heft.ks
+        // 滚得慢，阻力跟着小：不会卡在棱上。
+        let slow = min(1, (x[6] * x[6] + x[8] * x[8]).squareRoot() / 3)
+        var c = 0, big = 0.0, RX = 0.0, RY = 0.0, RZ = 0.0, it = 0
+        while c < n { N[c] = 0; A[c] = 0; B[c] = 0; c += 1 }
+        while it < 12 {
+            it += 1
+            c = 0
+            while c < n {
+                let o = s.side[c] * 4, i = s.corner[c] * 3, nx = L[o], ny = L[o + 1], nz = L[o + 2], rx = w[i], ry = w[i + 1], rz = w[i + 2]
+                let cx = ry * nz - rz * ny, cy = rz * nx - rx * nz, cz = rx * ny - ry * nx
+                var ux = x[3] + x[7] * rz - x[8] * ry, uy = x[4] + x[8] * rx - x[6] * rz, uz = x[5] + x[6] * ry - x[7] * rx
+                let un = ux * nx + uy * ny + uz * nz, kn = 1 + (cx * cx + cy * cy + cz * cz) / I
+                let old = N[c], want = (s.goal[c] - un) / kn, fresh = max(0, old + want), d = fresh - old
+                N[c] = fresh
+                x[3] += nx * d; x[4] += ny * d; x[5] += nz * d
+                x[6] += cx * d / I; x[7] += cy * d / I; x[8] += cz * d / I
+                // 摩擦：两个切向一起收在圆锥里。地上是 x、z 两个方向，边上是横着和竖着。
+                ux = x[3] + x[7] * rz - x[8] * ry; uy = x[4] + x[8] * rx - x[6] * rz; uz = x[5] + x[6] * ry - x[7] * rx
+                let ground = ny > 0.5, a0 = ground ? 1 : nz, a2 = ground ? 0 : -nx, b1 = ground ? 0.0 : 1.0, b2 = ground ? 1.0 : 0.0
+                let ua = ux * a0 + uz * a2, ub = uy * b1 + uz * b2
+                let ex = ry * a2, ey = rz * a0 - rx * a2, ez = -ry * a0, fx = ry * b2 - rz * b1, fy = -rx * b2, fz = rx * b1
+                let ka = 1 + (ex * ex + ey * ey + ez * ez) / I, kb = 1 + (fx * fx + fy * fy + fz * fz) / I
+                var pa = A[c] - ua / ka, pb = B[c] - ub / kb
+                let m = (pa * pa + pb * pb).squareRoot(), most = mu * fresh
+                if m > most { let k = most / m; pa *= k; pb *= k }
+                let da = pa - A[c], db = pb - B[c]
+                A[c] = pa; B[c] = pb
+                x[3] += a0 * da; x[5] += a2 * da + b2 * db; x[4] += b1 * db
+                x[6] += (ex * da + fx * db) / I; x[7] += (ey * da + fy * db) / I; x[8] += (ez * da + fz * db) / I
+                c += 1
+            }
+            // 滚动的阻力、立着转的阻力：都跟压在地上的力走。
+            var sum = 0.0
+            c = 0
+            while c < n { if s.side[c] == 0 { sum += N[c] }; c += 1 }
+            if sum > 0 {
+                var a = RX - x[6] * I, b = RZ - x[8] * I
+                let m = (a * a + b * b).squareRoot(), most = kr * sum * slow
+                if m > most { let k = most / m; a *= k; b *= k }
+                x[6] += (a - RX) / I; x[8] += (b - RZ) / I
+                RX = a; RZ = b
+                let y = max(-ks * sum, min(ks * sum, RY - x[7] * I))
+                x[7] += (y - RY) / I
+                RY = y
+            }
+        }
+        c = 0
+        while c < n { big = max(big, N[c]); c += 1 }
+        return big
+    }
+
+    /// 停了：剩下那不到千分之几弧度的歪去掉，速度清零。以后一位小数都不变。
+    func lay(_ x: Row) {
+        let q = SRQuat(x: x[9], y: x[10], z: x[11], w: x[12]), down = SRDieGeometry.faces.map { q.rotate($0.normal) }.min { $0.y < $1.y }!
+        let flat = (SRQuat(from: down, to: DGVec3(0, -1, 0)) * q).normalized
+        x[9] = flat.x; x[10] = flat.y; x[11] = flat.z; x[12] = flat.w
+        x[1] = SRDieGeometry.inner * radius
+        x[3] = 0; x[4] = 0; x[5] = 0; x[6] = 0; x[7] = 0; x[8] = 0
+    }
+
     /// 第一段空中能一步跨过去几步（双数）。
-    var skipped: Int {
+    func skipped() -> Int {
         let vy = launch.velocity.y, g = heft.g, high = launch.position.y - radius - 0.7, room = vy * vy + 2 * g * high
         if vy <= 0 && high <= 0 || room <= 0 { return 0 }
         let n = max(0, min(Int((vy + room.squareRoot()) / g * Self.rate), Int(Self.rate * seconds)))
         return n - n % Self.every
     }
 
-    /// 空中 t 秒以后的朝向：角速度不变，绕同一根轴匀速转。
-    func spun(_ t: Double, spin: Double) -> SRQuat {
-        let a = launch.rotation
-        if spin < 1e-9 { return a }
-        let f = sin(spin * t / 2) / spin, bx = launch.spin.x * f, by = launch.spin.y * f, bz = launch.spin.z * f, bw = cos(spin * t / 2)
-        return SRQuat(x: bw * a.x + bx * a.w + by * a.z - bz * a.y, y: bw * a.y - bx * a.z + by * a.w + bz * a.x,
-                      z: bw * a.z + bx * a.y - by * a.x + bz * a.w, w: bw * a.w - bx * a.x - by * a.y - bz * a.z)
+    /// 起手的样子写进 x。
+    func load(_ x: Row) {
+        let p = launch.position, v = launch.velocity, w = launch.spin, q = launch.rotation
+        x[0] = p.x; x[1] = p.y; x[2] = p.z; x[3] = v.x; x[4] = v.y; x[5] = v.z; x[6] = w.x; x[7] = w.y; x[8] = w.z
+        x[9] = q.x; x[10] = q.y; x[11] = q.z; x[12] = q.w
+    }
+
+    /// 记一格。
+    static func note(_ s: SRDieScratch, _ k: Int) {
+        let x = s.x, t = k * 7, m = k * 6, P = s.track, M = s.motion
+        P[t] = x[0]; P[t + 1] = x[1]; P[t + 2] = x[2]; P[t + 3] = x[9]; P[t + 4] = x[10]; P[t + 5] = x[11]; P[t + 6] = x[12]
+        M[m] = x[3]; M[m + 1] = x[4]; M[m + 2] = x[5]; M[m + 3] = x[6]; M[m + 4] = x[7]; M[m + 5] = x[8]
     }
 
     /// run 一步跨过去的那几格补上。挑的时候只有留下来的那一把才补。
-    func fly(into s: SRDieScratch) {
-        let P = s.track, M = s.motion, p = launch.position, v = launch.velocity, w = launch.spin, g = heft.g
-        let n = skipped / Self.every, spin = (w.x * w.x + w.y * w.y + w.z * w.z).squareRoot()
+    func fill(_ s: SRDieScratch) {
+        let n = skipped() / Self.every, x = s.x
         var i = 0
         while i < n {
-            let t = Double(i) * Self.frame, q = spun(t, spin: spin), a = i * 7, b = i * 6
-            P[a] = p.x + v.x * t; P[a + 1] = p.y + v.y * t - g * t * t / 2; P[a + 2] = p.z + v.z * t
-            P[a + 3] = q.x; P[a + 4] = q.y; P[a + 5] = q.z; P[a + 6] = q.w
-            M[b] = v.x; M[b + 1] = v.y - g * t; M[b + 2] = v.z; M[b + 3] = w.x; M[b + 4] = w.y; M[b + 5] = w.z
+            load(x)
+            Self.fly(x, heft.g, Double(i) * Self.frame)
+            Self.note(s, i)
             i += 1
         }
     }
 
-    func run(into s: SRDieScratch) -> End {
-        let R = radius, g = heft.g, I = 0.2894 * R * R, h = 1 / Self.rate, skin = Self.skin, every = Self.every
-        let e0 = heft.e, soft = heft.soft, hush = heft.hush, ring = heft.ring, mu = heft.mu, roll = 1 - heft.roll * h, drag = 1 - heft.drag * h, wall = heft.wall, tip = heft.tip, wob = heft.wob, lean = cos(heft.tilt)
-        let P = s.track, M = s.motion, VX = s.corners, VW = s.world, ACT = s.active, GO = s.goal, PU = s.push, PL = s.planes, on = s.open
-        let floor = SRDieGeometry.inner * R, catches = top != nil, picky = guide != nil, die = 2 * R
-        let lo2 = guide?.second.lowerBound ?? 0, hi2 = guide?.second.upperBound ?? 0, lo3 = guide?.third.lowerBound ?? 0, hi3 = guide?.third.upperBound ?? 0
-        let tw = top?.spin ?? 0, tn = Double(top?.turns ?? 1), tx0 = top?.x ?? 0, tz0 = top?.z ?? 0
-        var px = launch.position.x, py = launch.position.y, pz = launch.position.z
-        var vx = launch.velocity.x, vy = launch.velocity.y, vz = launch.velocity.z
-        var wx = launch.spin.x, wy = launch.spin.y, wz = launch.spin.z
-        var qx = launch.rotation.x, qy = launch.rotation.y, qz = launch.rotation.z, qw = launch.rotation.w
-        var k = 0, calm = 0, last = -99, caught = false, standing = false, steady = false, fall = 0.0, flying = false, peak = 0.0, peakAt = 0.0
+    // MARK: 从出手算到停
+
+    func run(_ s: SRDieScratch) -> End {
+        let R = radius, g = heft.g, I = 0.2894 * R * R, h = 1 / Self.rate, vth = heft.vth, every = Self.every, floor = SRDieGeometry.inner * R, die = 2 * R
+        let x = s.x, was = s.was, w = s.world, L = s.planes, on = s.open, SI = s.side, CO = s.corner, GO = s.goal, GA = s.gaps
+        let picky = guide != nil, lo2 = guide?.second.lowerBound ?? 0, hi2 = guide?.second.upperBound ?? 0, lo3 = guide?.third.lowerBound ?? 0, hi3 = guide?.third.upperBound ?? 0
+        let catches = top != nil, tw = top?.spin ?? 0, tn = Double(top?.turns ?? 1), tx0 = top?.x ?? 0, tz0 = top?.z ?? 0, lean = cos(heft.tilt)
+        var calm = 0, last = -99, caught = false, standing = false, steady = false, fall = 0.0, over = false, air = 0, high = 0.0, highAt = 0.0
         s.hits.removeAll(keepingCapacity: true)
         s.peaks.removeAll(keepingCapacity: true)
-        // 第一段在空中，谁也不碰它：一步算到快落地，那几格照同一个式子补，见 fly(into:)。
-        let ahead = skipped
+        // 第一段在空中，谁也不碰它：一步算到快落地。
+        load(x)
+        let ahead = skipped()
+        var step = ahead, k = ahead / every
         if ahead > 0 {
-            let t = Double(ahead) * h, spin = (wx * wx + wy * wy + wz * wz).squareRoot(), q = spun(t, spin: spin)
-            flying = true
-            peakAt = max(0, vy) / g; peak = py + max(0, vy) * max(0, vy) / (2 * g) - floor
-            px += vx * t; py += vy * t - g * t * t / 2; pz += vz * t; vy -= g * t
-            qx = q.x; qy = q.y; qz = q.z; qw = q.w
-            k = ahead / every
+            let vy = max(0, x[4])
+            air = ahead; highAt = vy / g; high = x[1] + vy * vy / (2 * g)
+            Self.fly(x, g, Double(ahead) * h)
         }
-        let planeCount = walls.count + 1
-        PL[0] = 0; PL[1] = 1; PL[2] = 0; PL[3] = 0
+        s.sides = walls.count + 1
+        L[0] = 0; L[1] = 1; L[2] = 0; L[3] = 0
         on[0] = true
-        var w = 0
-        while w < walls.count {
-            let o = (w + 1) * 4, line = walls[w]
-            PL[o] = line.x; PL[o + 1] = 0; PL[o + 2] = line.z; PL[o + 3] = line.offset
-            on[w + 1] = line.x * px + line.z * pz >= line.offset + R       // 起手在边外面的，进来以后才算数
-            w += 1
+        var c = 0
+        while c < walls.count {
+            let o = (c + 1) * 4, line = walls[c]
+            L[o] = line.x; L[o + 1] = 0; L[o + 2] = line.z; L[o + 3] = line.offset
+            on[c + 1] = line.x * x[0] + line.z * x[2] >= line.offset + R       // 起手在边外面的，进来以后才算数
+            c += 1
         }
-        let steps = min(Int(Self.rate * seconds), (s.limit - 1) * every)
-        var step = ahead
-        while step <= steps {
-            if step % every == 0 {
-                let t = k * 7, m = k * 6
-                P[t] = px; P[t + 1] = py; P[t + 2] = pz; P[t + 3] = qx; P[t + 4] = qy; P[t + 5] = qz; P[t + 6] = qw
-                M[m] = vx; M[m + 1] = vy; M[m + 2] = vz; M[m + 3] = wx; M[m + 4] = wy; M[m + 5] = wz
-                k += 1
-            }
-            let speed2 = vx * vx + vy * vy + vz * vz, spin2 = wx * wx + wy * wy + wz * wz, energy = 0.5 * (speed2 + spin2 * I) + g * py
-            var left = h, pass = 0, touch = 0, flat = 0, solved = false, big = 0.0, bigPlane = 0, bigSpeed = 0.0
-            while left > 1e-9 && pass < 6 {
+        let steps = min(Int(Self.rate * seconds), (s.limit - 2) * every)
+        while step < steps && !over {
+            if step % every == 0 { Self.note(s, k); k += 1 }
+            var rem = h, pass = 0, flat = 0, J = 0.0, plane = 0, V0 = 0.0, touch = false
+            while pass < 6 && rem > 1e-7 {
                 pass += 1
-                vy -= g * left
-                // 这一刻碰着的角：先看有没有哪一面近到要算。
-                var near = false, c = 0
-                while c < planeCount {
-                    let o = c * 4, gap = PL[o] * px + PL[o + 1] * py + PL[o + 2] * pz - PL[o + 3]
-                    if !on[c] { if gap >= R { on[c] = true } } else if gap < R + 0.6 { near = true }
+                var near = false
+                c = 0
+                while c < s.sides {
+                    let o = c * 4, nx = L[o], ny = L[o + 1], nz = L[o + 2], d = nx * x[0] + ny * x[1] + nz * x[2] - L[o + 3]
+                    if !on[c] { if d >= R { on[c] = true } } else {
+                        let along = nx * x[3] + ny * x[4] + nz * x[5], toward = max(0, -along)
+                        if d < R + 0.1 + toward * rem { near = true }
+                    }
                     c += 1
                 }
-                var pushed = false
-                if near {
+                if !near { Self.fly(x, g, rem); break }
+                Self.corners(s, R)
+                var m = 0, resting = 0, struck = 0
+                flat = 0
+                c = 0
+                while c < s.sides {
+                    let o = c * 4, nx = L[o], ny = L[o + 1], nz = L[o + 2], d = nx * x[0] + ny * x[1] + nz * x[2] - L[o + 3], usable = on[c], side = c
+                    c += 1
+                    if !usable || d > R + 0.2 { continue }
                     var i = 0
-                    while i < 36 {
-                        let ax = VX[i] * R, ay = VX[i + 1] * R, az = VX[i + 2] * R
-                        let ux = 2 * (qy * az - qz * ay), uy = 2 * (qz * ax - qx * az), uz = 2 * (qx * ay - qy * ax)
-                        VW[i] = ax + qw * ux + qy * uz - qz * uy
-                        VW[i + 1] = ay + qw * uy + qz * ux - qx * uz
-                        VW[i + 2] = az + qw * uz + qx * uy - qy * ux
-                        i += 3
+                    while i < 12 {
+                        let a = i * 3, rx = w[a], ry = w[a + 1], rz = w[a + 2], gap = d + nx * rx + ny * ry + nz * rz
+                        let ux = x[3] + x[7] * rz - x[8] * ry, uy = x[4] + x[8] * rx - x[6] * rz, uz = x[5] + x[6] * ry - x[7] * rx
+                        let un = ux * nx + uy * ny + uz * nz
+                        if side == 0 && gap < 0.004 { flat += 1 }
+                        if gap <= 0.024 + max(0, -un) * rem * 1.1 {
+                            SI[m] = side; CO[m] = i; GO[m] = un; GA[m] = gap
+                            if gap < 0.004 && un < -vth { struck += 1 } else if gap < 0.004 && un < vth { resting += 1 }
+                            m += 1
+                        }
+                        i += 1
                     }
+                }
+                if resting == 0 || struck > 0 {
+                    // 一个都没挨着：飞到碰上为止。已经碰着、正撞上去的，就地算这一撞。
+                    if struck == 0 {
+                        c = 0
+                        while c < 13 { was[c] = x[c]; c += 1 }
+                        Self.fly(x, g, rem)
+                        Self.corners(s, R)
+                        if Self.depth(s, R) >= -1e-9 || pass > 5 { break }
+                        var lo = 0.0, hi = rem, t = 0
+                        while t < 13 {
+                            let half = (lo + hi) / 2
+                            c = 0
+                            while c < 13 { x[c] = was[c]; c += 1 }
+                            Self.fly(x, g, half)
+                            Self.corners(s, R)
+                            if Self.depth(s, R) < 0 { hi = half } else { lo = half }
+                            t += 1
+                        }
+                        c = 0
+                        while c < 13 { x[c] = was[c]; c += 1 }
+                        Self.fly(x, g, lo)
+                        Self.corners(s, R)
+                        rem = lo == 0 && pass > 4 ? 0 : rem - lo
+                    }
+                    m = 0
+                    var first = 0
                     c = 0
-                    while c < planeCount {
-                        let o = c * 4, nx = PL[o], ny = PL[o + 1], nz = PL[o + 2], gap = nx * px + ny * py + nz * pz - PL[o + 3], plane = c
+                    while c < s.sides {
+                        let o = c * 4, nx = L[o], ny = L[o + 1], nz = L[o + 2], d = nx * x[0] + ny * x[1] + nz * x[2] - L[o + 3], usable = on[c], side = c
                         c += 1
-                        if !on[plane] || gap > R + skin { continue }
-                        var na = 0, close = 0, worst = 0.0, first = 0
-                        i = 0
+                        if !usable || d > R + 0.2 { continue }
+                        var i = 0
                         while i < 12 {
-                            let a = i * 3, dp = gap + nx * VW[a] + ny * VW[a + 1] + nz * VW[a + 2]
-                            if dp < 0.03 { close += 1 }
-                            if dp <= skin {
-                                let rx = VW[a], ry = VW[a + 1], rz = VW[a + 2]
-                                let ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx
+                            let a = i * 3, rx = w[a], ry = w[a + 1], rz = w[a + 2], gap = d + nx * rx + ny * ry + nz * rz
+                            if gap <= 0.004 {
+                                let ux = x[3] + x[7] * rz - x[8] * ry, uy = x[4] + x[8] * rx - x[6] * rz, uz = x[5] + x[6] * ry - x[7] * rx
                                 let un = ux * nx + uy * ny + uz * nz
-                                // 弹性只跟撞上去的速度走。
-                                var e = 0.0
-                                if -un > hush {
-                                    let ramp = SRDieMath.ease((-un - hush) / (ring - hush))
-                                    e = plane > 0 ? wall * ramp : e0 * (1 - soft * min(1, -un / 45)) * ramp
-                                }
-                                if un < worst { worst = un; first = i }
-                                ACT[na] = i; GO[na] = standing ? 0 : -e * min(0, un); PU[na] = 0
-                                na += 1
+                                SI[m] = side; CO[m] = i; GO[m] = un < -vth && !standing ? -un * bounce(-un, side) : 0
+                                if un < V0 { V0 = un; plane = side; first = i }
+                                m += 1
                             }
                             i += 1
                         }
-                        if plane == 0 { flat = close; touch = na }
-                        if na == 0 { continue }
-                        pushed = true
-                        if worst >= 0 { continue }
-                        solved = true
-                        if standing && !steady && plane == 0 {
-                            // 尖角落地站住：横着的那点转劲被地吃掉，只留一点晃。
-                            steady = true
-                            wx *= wob; wz *= wob
-                        }
-                        if standing && plane == 0 && -VW[first * 3 + 1] < lean * R { standing = false; fall = Double(step) * h }
-                        if catches && !caught && plane == 0 {
-                            // 角咬住地：绕「现在朝下的角」和「正下方」中间那根轴转单数个半圈，落下来它就正朝下。
-                            caught = true; standing = true
-                            let a = first * 3, bx = VW[a] / R, by = VW[a + 1] / R - 1, bz = VW[a + 2] / R, bl = (bx * bx + by * by + bz * bz).squareRoot()
-                            let hop = tn * Double.pi / abs(tw), rise = R - py, was = vy
-                            wx = -tw * bx / bl; wy = -tw * by / bl; wz = -tw * bz / bl
-                            vx = tx0; vz = tz0; vy = rise / hop + g * hop / 2
-                            big = vy - was; bigPlane = 0; bigSpeed = -worst
-                            continue
-                        }
-                        var it = 0
-                        let rounds = na > 1 ? 5 : 1
-                        while it < rounds {
-                            var ii = 0
-                            while ii < na {
-                                let a = ACT[ii] * 3, rx = VW[a], ry = VW[a + 1], rz = VW[a + 2]
-                                let ux = vx + wy * rz - wz * ry, uy = vy + wz * rx - wx * rz, uz = vz + wx * ry - wy * rx
-                                let un = ux * nx + uy * ny + uz * nz
-                                let cx = ry * nz - rz * ny, cy = rz * nx - rx * nz, cz = rx * ny - ry * nx
-                                let kn = 1 + (cx * cx + cy * cy + cz * cz) / I, old = PU[ii]
-                                let sum = max(0, old + (GO[ii] - un) / kn), J = sum - old
-                                PU[ii] = sum
-                                ii += 1
-                                vx += nx * J; vy += ny * J; vz += nz * J
-                                wx += cx * J / I; wy += cy * J / I; wz += cz * J / I
-                                if sum <= 0 { continue }
-                                let sx = vx + wy * rz - wz * ry, sy = vy + wz * rx - wx * rz, sz = vz + wx * ry - wy * rx
-                                let sn = sx * nx + sy * ny + sz * nz, tx = sx - sn * nx, ty = sy - sn * ny, tz = sz - sn * nz
-                                let sl = (tx * tx + ty * ty + tz * tz).squareRoot()
-                                if sl > 1e-7 {
-                                    let ax = tx / sl, ay = ty / sl, az = tz / sl
-                                    let ex = ry * az - rz * ay, ey = rz * ax - rx * az, ez = rx * ay - ry * ax
-                                    let rub = standing ? tip : mu, load = it == 0 ? J : sum / Double(rounds)
-                                    let stick = sl / (1 + (ex * ex + ey * ey + ez * ez) / I), F = -max(0, min(rub * load, stick))
-                                    vx += ax * F; vy += ay * F; vz += az * F
-                                    wx += ex * F / I; wy += ey * F / I; wz += ez * F / I
-                                }
-                            }
-                            it += 1
-                        }
-                        var sum = 0.0
-                        i = 0
-                        while i < na { sum += PU[i]; i += 1 }
-                        if sum > big { big = sum; bigPlane = plane; bigSpeed = -worst }
                     }
-                }
-                // 往前走 left 这么久；有角要陷进去就只走到刚碰到的那一刻，剩下的下一圈再走。
-                let ox = px, oy = py, oz = pz, ax = qx, ay = qy, az = qz, aw = qw, spin = (wx * wx + wy * wy + wz * wz).squareRoot()
-                var go = left, lo = 0.0, hi = left, tries = 0
-                while true {
-                    px = ox + vx * go; pz = oz + vz * go
-                    let drop = pushed ? 0 : g * go * (left - go / 2)
-                    py = oy + vy * go + drop
-                    if spin > 1e-9 {
-                        let half = spin * go / 2, f = sin(half) / spin, bx = wx * f, by = wy * f, bz = wz * f, bw = cos(half)
-                        qx = bw * ax + bx * aw + by * az - bz * ay
-                        qy = bw * ay - bx * az + by * aw + bz * ax
-                        qz = bw * az + bx * ay - by * ax + bz * aw
-                        qw = bw * aw - bx * ax - by * ay - bz * az
-                    } else { qx = ax; qy = ay; qz = az; qw = aw }
-                    if !near && py > R + 0.3 { break }
-                    var low = 1.0
-                    c = 0
-                    while c < planeCount {
-                        let o = c * 4, nx = PL[o], ny = PL[o + 1], nz = PL[o + 2], gap = nx * px + ny * py + nz * pz - PL[o + 3], usable = on[c]
-                        c += 1
-                        if !usable || gap > R { continue }
-                        // 法线转进骰子自己的坐标里，十二个角直接点乘。
-                        let ux = 2 * (qz * ny - qy * nz), uy = 2 * (qx * nz - qz * nx), uz = 2 * (qy * nx - qx * ny)
-                        let mx = nx + qw * ux + uy * qz - uz * qy, my = ny + qw * uy + uz * qx - ux * qz, mz = nz + qw * uz + ux * qy - uy * qx
-                        var i = 0
-                        while i < 36 {
-                            let sx = VX[i] * mx, sy = VX[i + 1] * my, sz = VX[i + 2] * mz
-                            let d = gap + (sx + sy + sz) * R
-                            if d < low { low = d }
-                            i += 3
-                        }
+                    if catches && !caught && plane == 0 && V0 < 0 {
+                        // 角咬住地：绕「现在朝下的角」和「正下方」中间那根轴转单数个半圈，落下来它就正朝下。能量只少不多，多了照扣。
+                        caught = true; standing = true
+                        let a = first * 3, bx = w[a] / R, by = w[a + 1] / R - 1, bz = w[a + 2] / R, bl = (bx * bx + by * by + bz * bz).squareRoot()
+                        // 摔下来的劲只有这么多：转不了那么快就转慢一点。
+                        let vy = x[4], before = Self.energy(x, I, g), room = 0.92 * (before - g * x[1]), rise = g * tn * Double.pi / abs(tw) / 2
+                        let need = 0.5 * (tw * tw * I + rise * rise), spin = need > room ? tw * (room / need).squareRoot() : tw, hop = tn * Double.pi / abs(spin)
+                        x[6] = -spin * bx / bl; x[7] = -spin * by / bl; x[8] = -spin * bz / bl
+                        x[3] = tx0; x[5] = tz0; x[4] = (R - x[1]) / hop + g * hop / 2
+                        Self.damp(x, I, g, Self.energy(x, I, g) - before)
+                        J = max(J, x[4] - vy)
+                        continue
                     }
-                    if tries == 0 && low >= -skin || tries == 9 { break }
-                    if tries > 0 { if low < -skin { hi = go } else { lo = go } }
-                    tries += 1
-                    go = tries == 9 ? lo : (lo + hi) / 2
+                    if standing && !steady && plane == 0 && V0 < 0 {
+                        // 尖角落地站住：横着的那点转劲被地吃掉，只留一点晃。
+                        steady = true
+                        x[6] *= heft.wob; x[8] *= heft.wob
+                    }
+                    let before = Self.energy(x, I, g), j = solve(s, m, standing ? heft.tip : heft.mu)
+                    Self.damp(x, I, g, Self.energy(x, I, g) - before)
+                    J = max(J, j)
+                    continue
                 }
-                // 少走的那一截重力退回去。
-                vy += g * (left - go)
-                left -= go
-            }
-            // 最后还陷着一点的，推出来；推高了的那点能量从速度里扣，见下面。
-            if touch > 0 || solved {
-                let ux = 2 * qz, uz = -2 * qx, mx = qw * ux - uz * qy, my = 1 + uz * qx - ux * qz, mz = qw * uz + ux * qy
-                var i = 0, low = 0.0
-                while i < 36 {
-                    let sx = VX[i] * mx, sy = VX[i + 1] * my, sz = VX[i + 2] * mz
-                    let d = py + (sx + sy + sz) * R
-                    if d < low { low = d }
-                    i += 3
+                // 挨着地：先算这一小段的重力，再解，解完匀速走。
+                touch = true
+                let before = Self.energy(x, I, g)
+                x[4] -= g * rem
+                c = 0
+                while c < m {
+                    let u = GO[c], gap = GA[c]
+                    if u < V0 { V0 = u; plane = SI[c] }
+                    if standing && SI[c] == 0 && gap < 0.004 && -w[CO[c] * 3 + 1] < lean * R { standing = false; fall = Double(step) * h }
+                    if u < -vth && gap + u * rem < 0.001 { GO[c] = standing ? 0 : -u * bounce(-u, SI[c]) } else { GO[c] = -gap / rem * (gap < 0 ? 0.3 : 1) }
+                    c += 1
                 }
-                py -= low
-                wx *= roll; wy *= roll; wz *= roll; vx *= drag; vz *= drag
-            }
-            let go2 = vx * vx + vy * vy + vz * vz, turn2 = wx * wx + wy * wy + wz * wz, moving = 0.5 * (go2 + turn2 * I)
-            if solved || touch > 0 {
-                let most = energy - g * py
-                if moving > most { let f = moving > 0 ? (max(0, most) / moving).squareRoot() : 0; vx *= f; vy *= f; vz *= f; wx *= f; wy *= f; wz *= f }
+                let j = solve(s, m, standing ? heft.tip : heft.mu)
+                J = max(J, j)
+                Self.damp(x, I, g, Self.energy(x, I, g) + g * x[4] * rem - before)
+                x[0] += x[3] * rem; x[1] += x[4] * rem; x[2] += x[5] * rem
+                Self.turn(x, rem)
+                break
             }
             let now = Double(step + 1) * h
-            if big > 1.6 && step - last > 7 { s.hits.append(SRDieHit(time: now, force: big, plane: bigPlane, speed: bigSpeed, x: px, z: pz)); last = step }
-            // 离地飞着的时候记最高点。
-            if touch == 0 && !solved {
-                if !flying {
-                    flying = true; peak = 0; peakAt = now
-                    let n = s.peaks.count
-                    if picky && n > 0 {
-                        let jump = max(0, vy), rise = py - floor + jump * jump / (2 * g), tall = rise / die
-                        if n == 1 && (tall < lo2 || tall > hi2) { break }
-                        if n == 2 && (tall < lo3 || tall > hi3) { break }
-                        if n > 2 && rise > s.peaks[n - 1].height { break }
-                    }
+            if !touch && J == 0 {
+                air += 1
+                if x[1] > high { high = x[1]; highAt = now }
+                let n = s.peaks.count
+                if air == 3 && picky && n > 0 {
+                    // 刚离地就看得出这一下能弹多高。
+                    let jump = max(0, x[4]), rise = x[1] - floor + jump * jump / (2 * g), tall = rise / die
+                    if n == 1 && (tall < lo2 || tall > hi2) { break }
+                    if n == 2 && (tall < lo3 || tall > hi3) { break }
+                    if rise > s.peaks[n - 1].height { break }
                 }
-                if py - floor > peak { peak = py - floor; peakAt = now }
-            } else if flying {
-                flying = false
-                if now - peakAt > 0.02 { s.peaks.append((time: peakAt, height: peak)) }
+            } else {
+                if air > 6 && high - floor > 0.07 * R { s.peaks.append((time: highAt, height: high - floor)) }
+                air = 0; high = 0
             }
-            if flat >= 3 && moving < 0.004 { calm += 1; if calm > 14 { break } } else { calm = 0 }
+            if J > 2.4 && V0 < -2.4 && step - last > 5 { s.hits.append(SRDieHit(time: now, force: J, plane: plane, speed: -V0, x: x[0], z: x[2])); last = step }
+            let go = x[3] * x[3] + x[4] * x[4] + x[5] * x[5], spin = x[6] * x[6] + x[7] * x[7] + x[8] * x[8]
+            if flat >= 3 && go + spin * R * R < 0.004 {
+                calm += 1
+                if calm > 5 { over = true; lay(x) }
+            } else { calm = 0 }
             step += 1
         }
-        // 交出去的是最后记下的那一格，不是最后算的那一步：放的时候放到的就是它。
-        let t = (k - 1) * 7
-        return End(count: k, calm: calm > 14, position: DGVec3(P[t], P[t + 1], P[t + 2]), rotation: s.rotation(k - 1), time: Double(k - 1) * Self.frame, fall: fall)
+        if over { Self.note(s, k); k += 1 }
+        let t = max(0, k - 1), P = s.track, o = t * 7
+        return End(count: k, calm: over, position: DGVec3(P[o], P[o + 1], P[o + 2]), rotation: s.rotation(t), time: Double(t) * Self.frame, fall: fall)
     }
 }

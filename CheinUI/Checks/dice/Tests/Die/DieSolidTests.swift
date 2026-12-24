@@ -87,7 +87,7 @@ final class DieSolidTests: XCTestCase {
         for face in [1, 7, 14, 20] {
             var m = motion(390, 844)
             m.toss(velocityX: 0.5, velocityY: -1.7, seed: UInt64(face))
-            m.step(1 / 120.0)
+            for _ in 0..<12 { m.step(1 / 120.0) }
             m.answer(face)
             guard let plan = m.plan else { return XCTFail("没扔出去") }
             for _ in 0..<900 where m.flying { m.step(1 / 120.0) }

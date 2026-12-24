@@ -241,7 +241,7 @@ import UIKit
             case .turned: release(&turns)
             case .shaken(let v): feel?.feel(.dieShake, strength: v)
             case .flick: feel?.feel(.dieThrow, strength: 0.6)
-            case .slow, .top, .spin: break
+            case .slow, .top, .spin, .reach: break
             }
             onBeat?(b)
         }

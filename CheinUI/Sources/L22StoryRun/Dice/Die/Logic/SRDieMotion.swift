@@ -1,6 +1,6 @@
 import Foundation
 
-/// 演到哪一步了。外面照着它震、溅灰、让宠物有反应。throw、top、hit、spin、flick 的名字和网页 die.js 的口子一样，定了不改。
+/// 演到哪一步了。外面照着它震、溅灰、让宠物有反应。throw、top、hit、spin、reach、flick 的名字和网页 die.js 的口子一样，定了不改。
 /// 每一帧离地几颗高在 SRDieBody.lift。
 enum SRDieBeat: Equatable, Sendable {
     /// 出手：力气 0…1，往上的速度。
@@ -9,8 +9,10 @@ enum SRDieBeat: Equatable, Sendable {
     case top
     /// 磕地：第几下（从 0 起）、力 0…1（第一下 1，后面只会更小）、是不是撞边、在哪、撞上去多快。
     case hit(i: Int, k: Double, wall: Bool, x: Double, z: Double, v: Double)
-    /// 结果没到，立在一个角上转起来了；再过 left 秒要倒，宠物那时候得伸手到。
-    case spin(left: Double)
+    /// 结果没到，立在一个角上转起来了。
+    case spin
+    /// 宠物该伸手了，ms 毫秒以后碰到。
+    case reach(ms: Double)
     /// 宠物碰到它、又抛起来的那一刻。之后的 hit 从 i = 0、k = 1 重新数。
     case flick
     /// 最后一次翻棱之前；near 是还在争的几个数。放的快慢不变，只给镜头和宠物用。
@@ -52,14 +54,14 @@ struct SRDieMotion: Sendable {
     private(set) var plan: SRDiePlan?
     private var seek: SRDieSeek?
     /// 甩出去的那一下正在后台找；点数比出手还早到就先记着。
-    private var hunt: SRDieHunt?
+    private var hunt: SRDieHunt?, push: SRDiePush?, early: SRDieTrack?
     private(set) var pending: Int?
     /// 先算好等着用的：结果没到时立起来转的那一把；宠物拨起来以后的下一把。
     private var standing: SRDieTrack?, next: SRDieTrack?
     /// 立着转了没有；宠物拨过几回。
     private(set) var stood = false
     private(set) var flicks = 0
-    private var landed = false, topped = false, spun = false, seed: UInt64 = 0
+    private var landed = false, topped = false, spun = false, reached = false, seed: UInt64 = 0
     /// 这一把放到第几秒。
     private(set) var flight = 0.0
     /// 从出手起一共滚了几秒，等点数的那一段也算。
@@ -186,6 +188,7 @@ struct SRDieMotion: Sendable {
     mutating func toss(velocityX: Double, velocityY: Double, seed: UInt64) {
         guard mode == .held || canGrab else { return }
         if turning != nil { turning = nil; beats.append(.turned) }
+        let held = carry
         carry = nil
         body.darken()
         body.thrown()
@@ -193,21 +196,29 @@ struct SRDieMotion: Sendable {
         body.kick(1)
         aloft = 0; quiet = 0; flicks = 0; hurry = false; plan = nil
         self.seed = seed
-        let thrown = SRDieThrow(velocityX: velocityX, velocityY: velocityY, start: position, rotation: rotation), find = SRDieSeek(thrown: thrown, camera: level, avoid: avoid)
-        // 点按钮的，手边站着的时候早算好了；甩的当场算，后台马上开始找，画出下一格以前定下来。
-        let early = find.matches(ready?.seek) ? ready!.track : nil
+        // 从手里这一刻的位置、速度、转速接着推，推完离手。
+        let (find, shove) = plot(velocityX, velocityY, velocity: held?.velocity ?? DGVec3(0, 0, 0), spin: held?.spin ?? DGVec3(0, 0, 0))
+        // 点按钮的，手边站着的时候早算好了；甩的后台马上开始找，离手以前定下来。
+        early = find.matches(ready?.seek) ? ready!.track : nil
         ready = nil; track = nil; pending = nil; seek = find
         hunt = early == nil ? find.hunt(seed: seed) : nil
+        push = shove; flight = 0
         mode = .looping
-        if let early { leave(early, find) }
+        body.kick(0.3 + 0.4 * shove.power)
+        beats.append(.throw(power: shove.power, up: shove.velocity.y))
     }
 
-    /// 真的出手：定下来是哪一把，从手里那个位置、那个朝向放第一格。
+    /// 这一下怎么推、离手以后从哪儿开始挑。
+    private func plot(_ vx: Double, _ vy: Double, velocity: DGVec3, spin: DGVec3) -> (SRDieSeek, SRDiePush) {
+        let thrown = SRDieThrow(velocityX: vx, velocityY: vy, start: position, rotation: rotation), base = SRDieSeek(thrown: thrown, camera: level, avoid: avoid)
+        let shove = SRDiePush(from: SRDieLaunch(position: position, rotation: rotation, velocity: velocity, spin: spin, power: 0), thrown: thrown, yard: base.yard)
+        return (SRDieSeek(thrown: SRDieSeek.leaving(shove, thrown), camera: level, avoid: avoid), shove)
+    }
+
+    /// 离手：定下来是哪一把，从推完的那个位置、那个朝向放第一格。
     private mutating func leave(_ t: SRDieTrack, _ from: SRDieSeek) {
-        hunt = nil
+        hunt = nil; push = nil; early = nil
         begin(t, from)
-        body.kick(0.3 + 0.4 * t.launch.power)
-        beats.append(.throw(power: t.launch.power, up: t.launch.velocity.y))
         // 点数比出手还早到的（上次掷过、服务器先回了）。
         if let face = pending { pending = nil; answer(face) }
     }
@@ -218,7 +229,7 @@ struct SRDieMotion: Sendable {
     private mutating func begin(_ t: SRDieTrack, _ from: SRDieSeek) {
         track = t; seek = from
         standing = nil; next = nil
-        flight = 0; hit = 0; slowed = false; landed = false; topped = false; stood = false; spun = false
+        flight = 0; hit = 0; slowed = false; landed = false; topped = false; stood = false; spun = false; reached = false
         asked += 1
     }
 
@@ -240,7 +251,7 @@ struct SRDieMotion: Sendable {
         if reduced { return nil }
         if mode == .idle, inviting, turning == nil, position == home {
             // 站着等人掷：照点按钮的先算一把。
-            let t = SRDieThrow(velocityX: Self.button.x, velocityY: Self.button.y, start: position, rotation: rotation), find = SRDieSeek(thrown: t, camera: level, avoid: avoid)
+            let find = plot(Self.button.x, Self.button.y, velocity: DGVec3(0, 0, 0), spin: DGVec3(0, 0, 0)).0
             return find.matches(ready?.seek) ? nil : Wish(kind: .ready, id: asked, seek: find, track: nil, seed: seed &+ 77)
         }
         guard mode == .looping, let track, let seek else { return nil }
@@ -307,7 +318,7 @@ struct SRDieMotion: Sendable {
     private mutating func land(_ face: Int, _ end: (position: DGVec3, rotation: SRQuat)) {
         position = end.position
         rotation = end.rotation
-        track = nil; plan = nil; seek = nil; standing = nil; next = nil; hunt = nil; pending = nil; carry = nil; turning = nil
+        track = nil; plan = nil; seek = nil; standing = nil; next = nil; hunt = nil; push = nil; early = nil; pending = nil; carry = nil; turning = nil
         mode = .resting
         lens.snap(away: true)
         heat = nil
@@ -322,7 +333,7 @@ struct SRDieMotion: Sendable {
     /// 太久没有点数：飞回手里，可以再扔。
     mutating func comeBack() {
         guard mode != .hidden, mode != .dropping, mode != .returning else { return }
-        track = nil; plan = nil; seek = nil; standing = nil; next = nil; hunt = nil; pending = nil; carry = nil
+        track = nil; plan = nil; seek = nil; standing = nil; next = nil; hunt = nil; push = nil; early = nil; pending = nil; carry = nil
         body.darken()
         body.turn(to: 20)
         stays = false
@@ -383,10 +394,19 @@ struct SRDieMotion: Sendable {
 
     private mutating func stepFlight(_ dt: Double) {
         if track == nil, let find = seek {
-            // 松手以后的头一格：后台这几毫秒里找着的最好那一把；还没有就当场算。
-            let found = hunt?.take()
+            flight += dt
+            if let push, flight < push.seconds {
+                aloft += dt
+                let s = push.pose(at: flight)
+                position = s.position; rotation = s.rotation
+                body.blaze(age: aloft, left: nil, number: nil)
+                return
+            }
+            // 离手：后台这几十毫秒里找着的最好那一把；还没有就当场算。
+            let over = flight - (push?.seconds ?? 0), found = early ?? hunt?.take()
             leave(found?.fits == true ? found! : Self.better(found, find.quick(seed: seed)), find)
             guard flying else { return }
+            flight = over - dt
         }
         flight += dt
         aloft += dt
@@ -417,7 +437,8 @@ struct SRDieMotion: Sendable {
         if !topped && flight >= t.apex { topped = true; beats.append(.top) }
         ring(t.hits)
         // 弹那一矮下落回来，才算立住了。
-        if stood && !spun && flight >= t.firstHit + 0.25 { spun = true; if plan == nil { beats.append(.spin(left: max(0, flickAt(t) - flight))) } }
+        if stood && !spun && flight >= t.firstHit + 0.25 { spun = true; if plan == nil { beats.append(.spin) } }
+        if stood && spun && !reached && plan == nil && flight >= flickAt(t) - 0.9 { reached = true; beats.append(.reach(ms: max(0, flickAt(t) - flight) * 1000)) }
         if let p = plan {
             if !slowed && flight >= t.tenseAt {
                 slowed = true

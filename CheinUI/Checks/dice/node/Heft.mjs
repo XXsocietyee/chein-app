@@ -2,15 +2,17 @@
 // 用法：node CheinUI/Checks/dice/node/Heft.mjs            全部检查，打一张表
 //       node CheinUI/Checks/dice/node/Heft.mjs --film 图.jpg   画一把从出手到停，每 60 毫秒一格
 import assert from 'node:assert/strict'; import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads'; import {fileURLToPath} from 'node:url';
-import {G, V, M, Quat, Random, Seek, Plan, Track, camera, heft, read, run, Scratch, front, overlap, FRAME} from './heft-swift.mjs';
+import {G, V, M, Quat, Random, Seek, Plan, Track, Push, camera, heft, read, run, Scratch, front, overlap, FRAME} from './heft-swift.mjs';
 const R = G.radius, DIE = 2 * R, FLOOR = G.inner * R, I = .2894 * R * R, KINDS = ['点', '轻甩', '用力甩', '斜甩'], SCREENS = [[320, 693], [390, 844], [430, 932]];
-// 甩的：松手到画下一格之间，四条线程在后台找。手机上这几毫秒能试多少把没量过，这里按 800 把算；点按钮的提前在后台算，SRDieMotion.Wish 里是 4000。
-const TRIES = {flick: 800, button: 4000};
+// 甩的：手推的那 70 毫秒里四条线程在后台找。手机上这一会儿能试多少把没量过，这里按 1600 把算；点按钮的提前在后台算，SRDieMotion.Wish 里是 4000。
+const TRIES = {flick: 1600, button: 4000};
 export function setup(i) {
   const [w, h] = SCREENS[i % 3], c = camera(w, h), kind = Math.floor(i / 3) % 4, rival = Math.floor(i / 12) % 2 === 1, r = new Random(i * 31 + 7), u = () => r.unit() * 2 - 1, d0 = c.distance(c.line(.93));
   const v = [() => [.15, -1.3], () => [u() * .3, -.45 - r.unit() * .3], () => [u() * .5, -2.2 - r.unit()], () => [(u() < 0 ? -1 : 1) * (1 + r.unit()), -.9 - r.unit() * .8]][kind](), held = kind > 0;
   const start = V(held ? u() * 2 : 0, held ? FLOOR + r.unit() * 3.5 : FLOOR, -d0), rotation = held ? new Quat(u(), u(), u(), u()).normalized : Quat.turn(G.faces[i % 20].normal, V(0, -1, 0)), rd = c.distance(c.line(.4)) - 5, rx = w * rd / c.focal * .25, p = c.project(rd, rx, G.inner * R * 1.34);
-  return {kind, w, h, c, seed: i * 1_000_003 + 5, seek: new Seek({velocityX: v[0], velocityY: v[1], start, rotation}, c, rival ? [{x: p.x, y: p.y, radius: R * 1.34 * p.scale + 52}] : [])};
+  // 手里那一刻：拎着的带着手的速度和转速。
+  const avoid = rival ? [{x: p.x, y: p.y, radius: R * 1.34 * p.scale + 52}] : [], thrown = {velocityX: v[0], velocityY: v[1], start, rotation}, k = held ? 1 : 0, push = new Push({position: start, rotation, velocity: V(v[0] * 9 * k, -v[1] * 9 * k, 0), spin: V(u() * 5 * k, u() * 5 * k, u() * 5 * k)}, thrown, new Seek(thrown, c, avoid).yard), at = push.pose(push.seconds);
+  return {kind, w, h, c, push, seed: i * 1_000_003 + 5, seek: new Seek({...thrown, start: at.position, rotation: at.rotation}, c, avoid)};
 }
 /** 一格一格量：空中、磕地、停稳 */
 export function measure(t, o, face, now) {
@@ -24,7 +26,8 @@ export function measure(t, o, face, now) {
   if (!t.calm) bad.push('没停稳'); const last = t.pose(t.duration), late = t.pose(t.duration + 3); if (JSON.stringify(last) !== JSON.stringify(late)) bad.push('停稳以后还动');
   const near = t.pose(t.duration - 1 / 60); if (near.rotation.angle(last.rotation) > .002 || M.length(M.sub(near.position, last.position)) > .004) bad.push('停下来那一格跳了');
   const ys = G.vertices.map(v => last.position.y + last.rotation.rotate(v).y * R), low = Math.min(...ys); if (ys.filter(y => y < .006).length !== 3 || low < -.005) bad.push('没放平 ' + low);
-  let top = 1e9; for (let k = 0; k < n; k += 2) { const x = t.track[k * 7], y = t.track[k * 7 + 1], d = -t.track[k * 7 + 2], s = o.c.project(d, x, y), r = R * s.scale; if (s.x - r * .98 < 0 || s.x + r * .98 > o.w || s.y + r > o.h) { bad.push('出屏 ' + [s.x, s.y, r]); break; } top = Math.min(top, s.y - r); } if (top < heft.brow - 2) bad.push('压到顶栏 ' + top);
+  // 手能把它拎到贴着边、露出去一点，所以从整颗进到画面里那一刻起算。
+  let top = 1e9, inside = false; for (let k = 0; k < n; k += 2) { const x = t.track[k * 7], y = t.track[k * 7 + 1], d = -t.track[k * 7 + 2], s = o.c.project(d, x, y), r = R * s.scale; const out = s.x - r * .98 < 0 || s.x + r * .98 > o.w || s.y + r > o.h; if (!out) inside = true; if (out && inside) { bad.push('出屏 ' + [s.x, s.y, r]); break; } top = Math.min(top, s.y - r); } if (top < heft.brow - 2) bad.push('压到顶栏 ' + top);
   if (overlap(o.seek, last.position.x, -last.position.z) > 0) bad.push('压到对手那颗');
   // 点数：换编号以后正对着玩家的就是 face；外形一丝不差。
   const p = new Plan(t, face, now), q = p.pose(t.duration); if (front(q.rotation, q.position) !== face) bad.push('朝人的不是 ' + face); const a = t.pose(p.since).rotation, b = p.pose(p.since).rotation; for (const v of G.vertices) { const s = b.rotate(v); if (!G.vertices.some(w => M.length(M.sub(a.rotate(w), s)) < 1e-6)) { bad.push('换编号外形变了'); break; } }
@@ -33,7 +36,7 @@ export function measure(t, o, face, now) {
   return {bad, gain, spin, slip, top};
 }
 /** SRDieMotion.stepFlight 的等法：第一次磕地没结果就立起来转，快倒了还没有就由宠物拨起来再抛 */
-export function wait(o, arrive, tries = 800) {
+export function wait(o, arrive, tries = 1600) {
   const flick = t => t.fall > 0 ? t.fall : Math.max(t.firstHit, t.duration - .25), parts = []; let t = o.seek.toss(o.seed, tries), at = 0, n = 0, seek = o.seek;
   while (true) {
     if (arrive <= at + t.firstHit) { parts.push({t, at, end: t.duration, now: arrive - at}); break; }
@@ -46,7 +49,7 @@ export function wait(o, arrive, tries = 800) {
 if (!isMainThread) {
   const {part, of, jobs} = workerData, out = [];
   for (let j = part; j < jobs.length; j += of) { const job = jobs[j], o = setup(job.i);
-    if (job.arrive == null) { const t = o.seek.toss(o.seed, o.kind ? TRIES.flick : TRIES.button), r = measure(t, o, job.i % 20 + 1, 0); out.push({i: job.i, kind: o.kind, fits: t.fits, tries: t.tries, peaks: t.peaks.map(p => p.height), air: t.firstHit, time: t.duration, skew: t.skew, ...r}); }
+    if (job.arrive == null) { const t = o.seek.toss(o.seed, o.kind ? TRIES.flick : TRIES.button), r = measure(t, o, job.i % 20 + 1, 0); out.push({i: job.i, kind: o.kind, fits: t.fits, tries: t.tries, peaks: t.peaks.map(p => p.height), air: t.firstHit + heft.push, time: t.duration + heft.push, step: M.length(M.sub(t.launch.velocity, o.push.velocity)), skew: t.skew, ...r}); }
     else { const face = job.i % 20 + 1, parts = wait(o, job.arrive), bad = []; let last = null; for (const p of parts) { const s = {...o, seek: o.seek}; const m = measure(p.t, s, face, p.now ?? 0); bad.push(...m.bad.filter(b => p.end === p.t.duration || !/朝人|压到对手|停/.test(b))); if (last) { const a = last.t.pose(last.end), b = p.t.pose(0); if (M.length(M.sub(a.position, b.position)) > .01 || a.rotation.angle(b.rotation) > .001) bad.push('拨起来那一下跳了'); } last = p; }
       out.push({i: job.i, arrive: job.arrive, flicks: parts.length - 1, stop: last.at + last.end, spin: parts.filter(p => p.t.fall).map(p => p.t.fall - p.t.firstHit), bad}); } }
   parentPort.postMessage(out);
@@ -62,7 +65,7 @@ else {
   test('一把也没有出毛病', () => none(rolls, /./)); test('后一下都比前一下低', () => { none(rolls, /不比前一下/); return '200/200'; }); test('总能量不增', () => { none(rolls, /能量/); return '一格里最多涨 ' + (Math.max(...rolls.map(r => r.gain)) * 100).toFixed(5) + '%'; }); test('空中角速度不变、抛物线对得上重力', () => { none(rolls, /空中|抛物线/); return '最多差 ' + (Math.max(...rolls.map(r => r.spin)) * 100).toFixed(6) + '%'; });
   test('停稳以后一格都不动，最后一格就是平的', () => none(rolls, /停稳|停下来|放平/)); test('不出屏、不压顶栏、不穿地、不碰对手那颗', () => none(rolls, /出屏|顶栏|陷|对手/)); test('20 个点数都掷得到', () => { none(rolls, /朝人|外形/); assert.equal(new Set(rolls.map(r => r.i % 20)).size, 20); });
   test('滚稳以后触地点滑动接近 0', () => { const s = rolls.flatMap(r => r.slip).sort((a, b) => a - b), still = s.filter(v => v < .1).length / s.length; assert(s[s.length >> 1] < .05 && still > .7, s[s.length >> 1] + ' ' + still); return `贴地的 ${s.length} 个触点里 ${(still * 100).toFixed(0)}% 一点不滑，中间数 ${s[s.length >> 1].toFixed(3)}，最快 ${s.at(-1).toFixed(1)}（出手往前是 ${heft.fwd}）`; });
-  test('最高点在范围里', () => { for (const r of rolls) { const p = r.peaks[0], [a, b] = [[2.5, 3.2], [2, 3.5], [2, 3.5], [2, 3.5]][r.kind]; assert(p >= a - .02 && p <= b, `第 ${r.i} 把 ${KINDS[r.kind]} ${p}`); } }); test('第二下、第三下、总时长、停在哪样样都在范围里', () => { assert(inside >= 170, inside + '/200 ' + KINDS.map((k, j) => k + rolls.filter(r => r.kind === j && r.fits).length + '/' + rolls.filter(r => r.kind === j).length)); return inside + '/200（' + KINDS.map((k, j) => k + ' ' + rolls.filter(r => r.kind === j && r.fits).length + '/' + rolls.filter(r => r.kind === j).length).join('，') + '），其余差一点点：甩的只试 800 把'; });
+  test('最高点在范围里', () => { for (const r of rolls) { const p = r.peaks[0], [a, b] = [[2.5, 3.2], [2, 3.5], [2, 3.5], [2, 3.5]][r.kind]; assert(p >= a - .02 && p <= b, `第 ${r.i} 把 ${KINDS[r.kind]} ${p}`); } }); test('第二下、第三下、总时长、停在哪样样都在范围里', () => { assert(inside >= 170, inside + '/200 ' + KINDS.map((k, j) => k + rolls.filter(r => r.kind === j && r.fits).length + '/' + rolls.filter(r => r.kind === j).length)); return inside + '/200（' + KINDS.map((k, j) => k + ' ' + rolls.filter(r => r.kind === j && r.fits).length + '/' + rolls.filter(r => r.kind === j).length).join('，') + '）'; });
   for (const a of [.2, .9, 1.5, 4, 9, 26]) test(`结果第 ${a} 秒才到`, () => { const l = waits.filter(r => r.arrive === a); none(l, /./); const s = l.flatMap(r => r.spin); return `宠物拨了 ${Math.min(...l.map(r => r.flicks))}～${Math.max(...l.map(r => r.flicks))} 回，第 ${mid(l.map(r => r.stop)).join('、')} 秒停稳` + (s.length ? `，立着转 ${mid(s).join('、')} 秒` : ''); });
   test('数只在 SRDieHeft 一处', () => { const s = read('Die/Logic/SRDieRigid.swift') + read('Die/Logic/SRDieMotion.swift') + read('Die/Logic/SRDiePlan.swift'); for (const t of ['keepAlive', 'gravity =', 'bounce =', '? 16', 'smooth[', 'fixAngle', 'yaw =']) assert(!s.includes(t), '还留着 ' + t); });
   test('等 35 秒才放弃', () => assert.match(read('Die/Logic/SRDieMotion.swift'), /static let patience = 35\.0/));

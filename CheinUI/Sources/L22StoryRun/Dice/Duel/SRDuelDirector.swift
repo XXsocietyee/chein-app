@@ -603,7 +603,8 @@ import SwiftUI
             guard phase == .rolling, !clock.rushing else { return }
             flinch(max(0.1, k))
             if i == 0 { rival?.hop(4) }
-        case .spin(let left): reach(left)
+        case .spin: if phase == .rolling, !clock.rushing { stretch = 0.1 }   // 结果还没到，它盯着看
+        case .reach(let ms): reach(ms / 1000)
         case .flick:
             guard phase == .rolling else { return }
             isReaching = false

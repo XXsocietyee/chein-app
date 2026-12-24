@@ -26,7 +26,11 @@ final class DieHeftTests: XCTestCase {
         let start = kind == 0 ? DGVec3(0, floor, -d) : DGVec3(u() * 2, floor + p() * 3.5, -d)
         let turned = kind == 0 ? SRDieGeometry.rest(face: i % 20 + 1, azimuth: 0) : SRQuat(x: u(), y: u(), z: u(), w: u()).normalized
         let avoid = i / 12 % 2 == 1 ? [DiePlanTests.rival(cam)].map { (x: $0.x, y: $0.y, radius: $0.radius + 52) } : []
-        return Case(seek: SRDieSeek(thrown: SRDieThrow(velocityX: speed.x, velocityY: speed.y, start: start, rotation: turned), camera: cam, avoid: avoid), kind: kind, camera: cam, avoid: avoid)
+        // 手推完那一刻才离手，挑的都从那儿出发。
+        let thrown = SRDieThrow(velocityX: speed.x, velocityY: speed.y, start: start, rotation: turned), base = SRDieSeek(thrown: thrown, camera: cam, avoid: avoid)
+        let hand = kind == 0 ? DGVec3(0, 0, 0) : DGVec3(speed.x * 9, -speed.y * 9, 0)
+        let push = SRDiePush(from: SRDieLaunch(position: start, rotation: turned, velocity: hand, spin: DGVec3(0, 0, 0), power: 0), thrown: thrown, yard: base.yard)
+        return Case(seek: SRDieSeek(thrown: SRDieSeek.leaving(push, thrown), camera: cam, avoid: avoid), kind: kind, camera: cam, avoid: avoid)
     }
 
     /// 一把里出的毛病。
@@ -45,11 +49,13 @@ final class DieHeftTests: XCTestCase {
             if abs((2 * b.position.y - a.position.y - d.position.y) / (F * F) / g - 1) > 0.01 { out.append("第 \(at) 秒抛物线不对"); break }
             at += F
         }
-        var time = 0.1, high = 1e9
+        // 手能把它拎到贴着边、露出去一点，所以从整颗进到画面里那一刻起算。
+        var time = 0.1, high = 1e9, inside = false
         while time < t.duration {
             let p = t.pose(at: time), s = c.camera.project(DGGround(distance: -p.position.z, x: p.position.x), height: p.position.y), r = R * s.scale
             if p.position.y - SRDieGeometry.drop(p.rotation) * R < -0.02 { out.append("第 \(time) 秒穿地"); break }
-            if s.x - r * 0.98 < 0 || s.x + r * 0.98 > c.camera.width || s.y + r > c.camera.height { out.append("第 \(time) 秒出屏"); break }
+            let beyond = s.x - r * 0.98 < 0 || s.x + r * 0.98 > c.camera.width || s.y + r > c.camera.height
+            if !beyond { inside = true } else if inside { out.append("第 \(time) 秒出屏"); break }
             high = min(high, s.y - r)
             time += 1 / 60.0
         }
@@ -71,7 +77,7 @@ final class DieHeftTests: XCTestCase {
         let lock = NSLock(), cases = (0..<200).map { make($0) }
         var bad: [String] = [], good = 0, tops: [Double] = []
         DispatchQueue.concurrentPerform(iterations: 200) { i in
-            let c = cases[i], t = c.seek.toss(seed: UInt64(i) &* 1_000_003 &+ 5, tries: c.kind == 0 ? 4000 : 800), out = faults(t, c, face: i % 20 + 1), top = t.peaks.first?.height ?? 0
+            let c = cases[i], t = c.seek.toss(seed: UInt64(i) &* 1_000_003 &+ 5, tries: c.kind == 0 ? 4000 : 1600), out = faults(t, c, face: i % 20 + 1), top = t.peaks.first?.height ?? 0
             lock.lock()
             bad += out.map { "第 \(i) 把：\($0)" }
             if top < (c.kind == 0 ? 2.48 : 2) || top > 3.5 { bad.append("第 \(i) 把最高 \(top)") }
@@ -80,7 +86,7 @@ final class DieHeftTests: XCTestCase {
             lock.unlock()
         }
         XCTAssertEqual(bad.count, 0, bad.prefix(12).joined(separator: "\n"))
-        XCTAssertGreaterThanOrEqual(good, 170, "第二下、第三下、总时长样样都在范围里的把数")
+        XCTAssertGreaterThanOrEqual(good, 190, "第二下、第三下、总时长样样都在范围里的把数")
     }
 
     /// 起手、数都一样，滚出来一格不差：磕地那几处没有随机。
@@ -88,13 +94,13 @@ final class DieHeftTests: XCTestCase {
         let c = make(4), yard = SRDieYard(camera: c.camera)
         var r = DGRandom(seed: 3)
         let launch = SRDieLaunch(c.seek.thrown, yard: yard, random: &r), body = SRDieRigid(launch: launch, walls: yard.walls)
-        let one = SRDieScratch(seconds: 4), two = SRDieScratch(seconds: 4), a = body.run(into: one), b = body.run(into: two)
+        let one = SRDieScratch(seconds: 4), two = SRDieScratch(seconds: 4), a = body.run(one), b = body.run(two)
         XCTAssertEqual(a.count, b.count)
         XCTAssertEqual(a.position, b.position)
         XCTAssertEqual(a.rotation, b.rotation)
         // 总能量只少不多。
         let I = 0.2894 * R * R, g = SRDieHeft.standard.g
-        body.fly(into: one)
+        body.fill(one)
         var last = Double.infinity
         for k in 0..<a.count {
             let m = one.motion + k * 6, go = m[0] * m[0] + m[1] * m[1] + m[2] * m[2], turn = m[3] * m[3] + m[4] * m[4] + m[5] * m[5]
@@ -160,7 +166,21 @@ final class DieHeftTests: XCTestCase {
         m.grant(w, t)
         XCTAssertNil(m.wish)
         m.toss(velocityX: SRDieMotion.button.x, velocityY: SRDieMotion.button.y, seed: 1)
+        for _ in 0..<12 { m.step(1 / 120.0) }
         XCTAssertEqual(m.track?.duration, t.duration)
+    }
+
+    /// 从手里那一刻的位置、速度、转速接着推：头上不顿、不跳，离手时正好是出手的速度。
+    func testPushStartsFromTheHand() {
+        let cam = DGCamera(width: 390, height: 844), d = cam.distance(atScreenY: cam.line(0.93)), e = 1e-4
+        let hand = SRDieLaunch(position: DGVec3(0.5, 4, -d), rotation: SRQuat(axis: DGVec3(1, 0, 0), angle: 0.7), velocity: DGVec3(3, 14, 0), spin: DGVec3(-4, 1, 2), power: 0)
+        let thrown = SRDieThrow(velocityX: 0.3, velocityY: -1.6, start: hand.position, rotation: hand.rotation), p = SRDiePush(from: hand, thrown: thrown, yard: SRDieYard(camera: cam))
+        let a = p.pose(at: 0), b = p.pose(at: e), y = p.pose(at: p.seconds - e), z = p.pose(at: p.seconds)
+        XCTAssertEqual(a.position, hand.position)
+        XCTAssertLessThan(a.rotation.angle(to: hand.rotation), 1e-9)
+        XCTAssertLessThan(M.length(M.sub(M.scale(M.sub(b.position, a.position), 1 / e), hand.velocity)), 0.2)
+        XCTAssertLessThan(M.length(M.sub(M.scale(M.sub(z.position, y.position), 1 / e), p.velocity)), 0.2)
+        XCTAssertEqual(a.rotation.angle(to: b.rotation) / e, M.length(hand.spin), accuracy: 0.2)
     }
 
     /// 离地几颗高：贴着地是 0，最高点对得上。
@@ -170,7 +190,6 @@ final class DieHeftTests: XCTestCase {
         for _ in 0..<200 { m.step(1 / 120.0) }
         XCTAssertEqual(m.body.lift, 0, accuracy: 1e-9)
         m.toss(velocityX: 0, velocityY: 0, seed: 6)
-        m.step(1 / 120.0)
         m.answer(8)
         while m.flying { m.step(1 / 120.0); high = max(high, m.body.lift) }
         XCTAssertGreaterThan(high, 2.4)

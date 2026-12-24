@@ -56,9 +56,7 @@ final class DieMotionTests: XCTestCase {
                 return out
             }
             _ = follow(wait)
-            if wait == 0 { m.step(frame); _ = m.drainBeats() }
             m.answer(13)
-            XCTAssertEqual(m.mode, .rolling)
             let beats = follow(6)
             XCTAssertEqual(m.mode, .resting)
             XCTAssertEqual(beats.last, .settled(face: 13))
@@ -87,7 +85,7 @@ final class DieMotionTests: XCTestCase {
     func testSkipBeforeAndAfterTheNumber() {
         var m = idle()
         m.toss(velocityX: 1, velocityY: -1, seed: 2)
-        m.step(frame)
+        _ = run(&m, 0.1)
         m.finish()
         XCTAssertEqual(m.mode, .looping)
         m.answer(9)
@@ -95,7 +93,7 @@ final class DieMotionTests: XCTestCase {
         XCTAssertEqual(m.drainBeats().last, .settled(face: 9))
         m.reset()
         m.toss(velocityX: 1, velocityY: -1, seed: 5)
-        m.step(frame)
+        _ = run(&m, 0.1)
         m.answer(2)
         _ = run(&m, 1)
         m.finish()
