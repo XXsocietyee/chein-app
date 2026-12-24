@@ -532,9 +532,10 @@ struct L13SheetHost: View {
                                 .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: CheinSpace.side)
+                            // 不退 is a rule, not an error: the same ink as the other tiers (red is for errors only).
                             Text(tier.outcome.text(lang))
                                 .font(.chein(.subhead, weight: .semibold))
-                                .foregroundStyle(tier == .none ? CheinColor.destructive : CheinColor.textPrimary)
+                                .foregroundStyle(CheinColor.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.horizontal, CheinSpace.side)
