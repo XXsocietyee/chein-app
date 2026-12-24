@@ -12,6 +12,7 @@ import AppKit
 /// The two-line cell used by privacy and participant forms in v36.
 struct AccountDetailCell: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     let subtitle: CheinCopy
     let systemImage: String
@@ -21,7 +22,8 @@ struct AccountDetailCell: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: CheinSpace.side) {
+            // QA-387: stacked at accessibility sizes.
+            AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
                 if let tint {
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))
@@ -38,7 +40,7 @@ struct AccountDetailCell: View {
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(hub.text(title))
+                    AccountRowTitle(text: hub.text(title))
                         .font(.chein(.body, weight: .semibold))
                     Text(hub.text(subtitle))
                         .font(.chein(.subhead))

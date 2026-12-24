@@ -1167,6 +1167,7 @@ private struct FlowChips: View {
 
 private struct ProfileLine: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     var detail: CheinCopy?
     var chips: [CheinCopy] = []
@@ -1189,13 +1190,12 @@ private struct ProfileLine: View {
     }
 
     private var content: some View {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+            // QA-387: stacked at accessibility sizes.
+            AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(title))
+                    AccountRowTitle(text: hub.text(title))
                         .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
                     if let detail {
                         Text(hub.text(detail))
                             .font(.chein(.subhead))

@@ -11,7 +11,7 @@ public enum L15Account {
         CheinPageSpec(id: "follow-list", title: "关注与粉丝", states: ["normal", "loading", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "address-list", title: "参与人信息", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "delete-failed"]),
         CheinPageSpec(id: "address-edit", title: "参与人信息", states: ["normal", "edit", "invalid", "loading", "error", "submitting", "success", "failed", "missing-param", "signed-out", "offline", "bound-phone", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]),
-        CheinPageSpec(id: "settings", title: "设置", states: ["normal", "widget-howto", "signed-out", "no-permission", "club", "offline", "logout-failed", "club-load-error", "privacy-error", "gov-loading", "gov-error", "gov-empty", "gov-signed-out"] + LoginPasswordSample.settingsStates),
+        CheinPageSpec(id: "settings", title: "设置", states: ["normal", "widget-howto", "signed-out", "no-permission", "club", "offline", "logout-failed", "club-load-error", "privacy-error", "gov-loading", "gov-error", "gov-empty", "gov-signed-out", "en-ax5"] + LoginPasswordSample.settingsStates),
         CheinPageSpec(id: "login-password", title: "登录密码", states: ["normal"] + LoginPasswordSample.pageStates),
         CheinPageSpec(id: "about", title: "关于", states: ["normal", "update"]),
         CheinPageSpec(id: "marketing", title: "营销消息与优惠券", states: ["normal", "loading", "empty", "error", "failed", "signed-out"]),
@@ -107,6 +107,15 @@ public struct L15AccountScreen: View {
     }
 }
 
+/// Review states drawn in English (`settings@en-ax5`): the lane's language switches once, when the page appears.
+private struct AccountHostEnglish: ViewModifier {
+    @EnvironmentObject private var hub: AccountHub
+
+    func body(content: Content) -> some View {
+        content.onAppear { if hub.lang != .en { hub.lang = .en } }
+    }
+}
+
 private struct AccountLanePop: ViewModifier {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.cheinLanePop) private var lanePop
@@ -155,6 +164,11 @@ struct AccountPageBody: View {
             AddressListScreen(state: route.state, params: route.params)
         case "address-edit":
             AddressEditScreen(state: route.state, params: route.params)
+        case "settings" where route.state == "en-ax5" && CheinData.samplesAllowed:
+            // QA-387 review picture: 设置 in English at the largest accessibility size (CheinHost, previews).
+            SettingsScreen(state: "normal")
+                .dynamicTypeSize(.accessibility5)
+                .modifier(AccountHostEnglish())
         case "settings":
             SettingsScreen(state: route.state)
         case "login-password":
