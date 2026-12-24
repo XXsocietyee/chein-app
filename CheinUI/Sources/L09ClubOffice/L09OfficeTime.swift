@@ -33,6 +33,18 @@ enum L09OfficeTime {
         return Moment(instant: date, hasClock: true)
     }
 
+    /// An instant with a clock time: ISO 8601 with an offset, else the server's text read in China time.
+    static func parseInstant(_ raw: String?) -> Date? {
+        guard let text = present(raw) else { return nil }
+        let iso: ISO8601DateFormatter = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        if let date = iso.date(from: text) { return date }
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = iso.date(from: text) { return date }
+        guard let moment = parse(text), moment.hasClock else { return nil }
+        return moment.instant
+    }
+
     /// The zone a time is shown in: the event's own when it has a readable one, else the phone's.
     static func zone(_ eventZone: String?, phone: TimeZone = .current) -> TimeZone {
         L09EventOpsZone.displayZone(sessionZone: eventZone, phone: phone)
