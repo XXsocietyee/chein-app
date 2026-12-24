@@ -2704,9 +2704,9 @@ fileprivate enum L18PAData {
     static func face(_ name: String) -> Color {
         let wells: [Color] = [
             CheinColor.warning.opacity(0.55),
-            CheinColor.accent.opacity(0.55),
-            CheinColor.success.opacity(0.5),
-            CheinColor.sealInk.opacity(0.5),
+            CheinColor.accent.opacity(0.4),
+            CheinColor.success.opacity(0.3),
+            CheinColor.textTertiary.opacity(0.5),
             CheinColor.secondaryFill
         ]
         var hash = 0

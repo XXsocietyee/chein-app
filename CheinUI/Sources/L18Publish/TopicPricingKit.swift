@@ -35,7 +35,6 @@ enum L18TpmInk {
     static let systemFill = m.systemFill
     static let success = m.success
     static let warning = m.warning
-    static let sealInk = m.seal
     static let textPrimary = m.textPrimary
     static let textSecondary = m.textSecondary
     static let textTertiary = m.textTertiary

@@ -192,7 +192,7 @@ struct GrowthCenterPage: View {
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(L16Ink.avatarInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(L16Ink.avatarWell)
+                    .background(L16Ink.avatar(String(personName.prefix(1)), mine: true))
             }
         }
     }
@@ -727,7 +727,7 @@ struct LeaderboardPage: View {
                     .font(rank == 1 ? Font.chein(.largeTitle, weight: .bold) : Font.chein(.title2, weight: .bold))
                     .foregroundStyle(L16Ink.avatarInk)
                     .frame(width: side, height: side)
-                    .background(L16Ink.avatarWell, in: Circle())
+                    .background(L16Ink.avatar(row.mark), in: Circle())
                     .overlay(alignment: .bottomTrailing) {
                         L16SealTile(glyph: "\(rank)", kind: .medal(rank), size: CheinSpace.titleToContent)
                             .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
@@ -816,7 +816,7 @@ struct LeaderboardPage: View {
                 .font(.chein(mine && lang == .en ? .caption : .body, weight: .bold))
                 .foregroundStyle(L16Ink.avatarInk)
                 .frame(width: L16Metric.tile, height: L16Metric.tile)
-                .background(L16Ink.avatarWell, in: Circle())
+                .background(L16Ink.avatar(mark, mine: mine), in: Circle())
                 .accessibilityHidden(true)
             Text(name)
                 .font(.chein(.body, weight: .semibold))

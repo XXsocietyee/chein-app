@@ -1265,11 +1265,12 @@ struct L17TopicDetail: View {
                 .accessibilityLabel(Text(L17Copy("票夹", "Tickets").text(lang)))
             } else if state != "ended" && !liveMode {
                 // Live has no topic favourite write, so the local-only heart is hidden there.
-                // `.r2-btn.glass` heart: the filled glyph in ink, the seal red once saved.
+                // `.r2-btn.glass` heart: one liked look in the whole app, the filled glyph in the text colour once saved
+                // (U10); before that the same glyph in the secondary text colour.
                 Button(action: toggleFav) {
                     Image(systemName: "heart.fill")
                         .font(.title3.weight(.semibold))
-                        .foregroundStyle(saved ? CheinPaper.seal : CheinPaper.ink)
+                        .foregroundStyle(saved ? CheinPaper.ink : CheinPaper.ink2)
                         .symbolEffect(.bounce, value: favTaps)
                 }
                 .buttonStyle(CheinDockButtonStyle(.glass))

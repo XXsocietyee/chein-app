@@ -1058,15 +1058,15 @@ private struct LaneDangerPanel: View {
                 Button(action: begin) {
                     HStack(spacing: AccountMetrics.hair) {
                         if step == "working" {
-                            AccountSpinner(color: Color.white, size: CheinRadius.m)
+                            AccountSpinner(color: CheinColor.destructive, size: CheinRadius.m)
                         }
                         Text(hub.text(step == "working" ? C("处理中…", "Processing…") : spec.confirm))
                             .font(.chein(.body, weight: .semibold))
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(CheinColor.destructive)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                    .background(CheinColor.swipeDelete, in: Capsule())
+                    .background(CheinColor.destructive.opacity(0.16), in: Capsule())
                 }
                 .buttonStyle(LanePressStyle())
                 .disabled(step == "working")
@@ -1094,9 +1094,9 @@ private struct LaneDangerPanel: View {
                 Button(action: begin) {
                     Text(hub.text(C("重试", "Retry")))
                         .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(CheinColor.destructive)
                         .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .background(CheinColor.swipeDelete, in: Capsule())
+                        .background(CheinColor.destructive.opacity(0.16), in: Capsule())
                 }
                 .buttonStyle(LanePressStyle())
                 Button {

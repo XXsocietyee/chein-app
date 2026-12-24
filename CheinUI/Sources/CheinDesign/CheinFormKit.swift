@@ -1050,7 +1050,7 @@ public struct CheinToggleField: View {
                 }
             }
         }
-        .tint(palette.switchOn)
+        .toggleStyle(.chein)
         .padding(.leading, CheinFormMetrics.fieldInset)
         .padding(.trailing, 12)
         .padding(.vertical, 8)
@@ -1152,6 +1152,7 @@ public struct CheinCapsuleButton: View {
             .background(fill, in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
             // U10: disabled keeps the enabled colours and draws the whole capsule at `CheinButton.disabledOpacity`.
+            .compositingGroup()
             .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: false))
         }
         .buttonStyle(CheinCapsulePressStyle())
@@ -2181,3 +2182,12 @@ private struct CheinFormKitPreview: View {
     .preferredColorScheme(.dark)
 }
 #endif
+
+extension Text {
+    /// A field prompt in the palette's placeholder colour (`--ph`, 4.5:1 or more on the field): pass it as `prompt:` to
+    /// a lane `TextField`, whose own placeholder is the system's fainter grey. Merchant pages pass `.merchant`.
+    /// A `TextEditor` has no prompt: draw this text over it while it is empty.
+    public static func cheinPrompt(_ text: String, palette: CheinPalette = .player) -> Text {
+        Text(verbatim: text).foregroundStyle(palette.placeholder)
+    }
+}

@@ -775,8 +775,8 @@ struct DiscordEventCard: View {
                     let skipped = event.skipped.contains(day)
                     Text(DiscordCalendar.seriesChip(day).text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(skipped ? CheinColor.destructive : CheinColor.textSecondary)
-                        .strikethrough(skipped, color: CheinColor.destructive)
+                        .foregroundStyle(skipped ? CheinColor.textTertiary : CheinColor.textSecondary)
+                        .strikethrough(skipped, color: CheinColor.textTertiary)
                         .padding(.horizontal, CheinRadius.s)
                         .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                         .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.s))
@@ -1122,8 +1122,8 @@ private struct DiscordConfetti: View {
     @State private var fall = false
 
     private let colors: [Color] = [
-        CheinColor.destructive, CheinColor.warning, CheinColor.success,
-        CheinColor.accent, CheinColor.sealInk, CheinColor.warning
+        CheinColor.textSecondary, CheinColor.warning, CheinColor.success,
+        CheinColor.accent, CheinColor.textTertiary, CheinColor.warning
     ]
 
     private struct Slip {

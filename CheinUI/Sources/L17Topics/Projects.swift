@@ -1667,9 +1667,9 @@ struct L17ProjectDetail: View {
         return HStack(alignment: .top, spacing: L17Metric.stack) {
             ZStack {
                 Circle()
-                    .strokeBorder(item.phase > 0 ? CheinColor.sealInk : CheinColor.textTertiary, lineWidth: CheinRadius.xs / 4)
+                    .strokeBorder(item.phase > 0 ? CheinColor.textPrimary : CheinColor.textTertiary, lineWidth: CheinRadius.xs / 4)
                 if item.phase == 2 {
-                    Circle().fill(CheinColor.sealInk)
+                    Circle().fill(CheinPaper.seal)
                     Image(systemName: "checkmark")
                         .font(.chein(.caption, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
@@ -1718,7 +1718,7 @@ struct L17ProjectDetail: View {
         .background(alignment: .topLeading) {
             if !last {
                 Rectangle()
-                    .fill(item.phase == 2 ? CheinColor.sealInk : CheinColor.secondaryFill)
+                    .fill(item.phase == 2 ? CheinColor.textPrimary : CheinColor.secondaryFill)
                     .frame(width: CheinRadius.xs / 4)
                     .padding(.top, ring)
                     .padding(.leading, (ring - CheinRadius.xs / 4) / 2)

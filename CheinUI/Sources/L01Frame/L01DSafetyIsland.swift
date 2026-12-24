@@ -21,7 +21,7 @@ struct L01DIslandBanner: View {
                         if let avatar {
                             CheinPicture(avatar)
                         } else {
-                            CheinColor.sealInk
+                            CheinPaper.seal
                         }
                     }
                     .frame(width: CheinSpace.hit - 4, height: CheinSpace.hit - 4)

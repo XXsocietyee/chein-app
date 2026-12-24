@@ -2,6 +2,8 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
+private let xmasRed = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
+
 // Shared pieces for journey-xmas / journey-xmas-city (prototype lane CSS: §snow §knit §xr §mapwrap §rt-x §rt-start §pill).
 
 /// Spacing derived from the prototype's lane CSS, expressed as token math.
@@ -315,7 +317,7 @@ struct L05XmsKnit: View {
     var body: some View {
         Canvas { context, size in
             let whole = Path(CGRect(origin: .zero, size: size))
-            context.fill(whole, with: .color(CheinColor.sealInk))
+            context.fill(whole, with: .color(xmasRed))
             context.fill(whole, with: .color(CheinColor.primaryText.opacity(0.52)))
             let band = (CheinRadius.xs + CheinRadius.s) / 2 * CGFloat(2).squareRoot()
             var start = -size.height

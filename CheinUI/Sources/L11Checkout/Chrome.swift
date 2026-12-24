@@ -437,9 +437,14 @@ struct L11Avatar: View {
     }
 
     static func tone(_ index: Int) -> Color {
+        // The fixed letter-circle colours of #903 (L06Lists.groupColors), so a host has the same circle everywhere.
         let tones = [
-            CheinColor.accent, CheinColor.warning, CheinColor.success,
-            CheinColor.destructive, CheinColor.sealInk, CheinColor.textSecondary
+            Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
+            Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
+            Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
+            Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
+            Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
+            Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
         ]
         return tones[index % tones.count]
     }
@@ -1120,7 +1125,7 @@ struct L11Dock<Content: View>: View {
     }
 }
 
-/// `.r2-btn.primary`: the 52 pt cream capsule (our white primary), disabled at the kit's 38 %, spinner while busy.
+/// `.r2-btn.primary`: the 52 pt cream capsule (our white primary), disabled at the kit's 46 %, spinner while busy.
 struct L11DockButton: View {
     let title: String
     var systemImage: String?
@@ -1152,8 +1157,9 @@ struct L11DockButton: View {
             }
         }
         .buttonStyle(CheinDockButtonStyle(.primary))
-        // The kit rule for a disabled button: the whole button at 38 %, and really disabled for touch and VoiceOver.
+        // The kit rule for a disabled button: the whole button at 46 % as one layer, and really disabled for touch and VoiceOver.
         .disabled(!enabled)
+        .compositingGroup()
         .opacity(enabled ? 1 : CheinButton.disabledOpacity)
         .accessibilityLabel(Text(title))
         .cheinHaptic(haptic, trigger: taps)

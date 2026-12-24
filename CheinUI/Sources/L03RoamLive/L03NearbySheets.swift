@@ -300,9 +300,9 @@ struct L03NearbyPlaceCard: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             if hint || stage == "poi-hint" {
-                Text(L03NearbyStateCopy.hint.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.warning)
+                (Text(Image(systemName: "exclamationmark.triangle.fill")) + Text(" ") + Text(L03NearbyStateCopy.hint.text(lang)))
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
             }
         } else {

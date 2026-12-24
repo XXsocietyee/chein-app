@@ -164,18 +164,18 @@ struct MarketPassOrderScreen: View {
     private var refundSteps: [L12RefundStep] {
         let review: L12RefundStep
         switch live {
-        case "refunding": review = L12RefundStep(symbol: "clock", tint: CheinPaper.warn, title: L12Copy.platformReview, time: nil)
-        case "refund-rejected": review = L12RefundStep(symbol: "xmark", tint: CheinPaper.coral, title: L12Copy.declined, time: nil)
-        default: review = L12RefundStep(symbol: "checkmark", tint: CheinPaper.jade, title: L12Copy.platformReview, time: nil)
+        case "refunding": review = L12RefundStep(symbol: "clock", tint: CheinPaper.leadWell, title: L12Copy.platformReview, time: nil)
+        case "refund-rejected": review = L12RefundStep(symbol: "xmark", tint: CheinPaper.leadWell, title: L12Copy.declined, time: nil)
+        default: review = L12RefundStep(symbol: "checkmark", tint: CheinPaper.leadWell, title: L12Copy.platformReview, time: nil)
         }
         let back: L12RefundStep
         if live == "refunded" {
             let when: String? = feed == nil ? L12Copy.refundWhen.text(lang) : feed?.refundTime
-            back = L12RefundStep(symbol: "checkmark", tint: CheinPaper.jade, title: L12Copy.refundBack(feed?.refundAmount ?? amount), time: when)
+            back = L12RefundStep(symbol: "checkmark", tint: CheinPaper.leadWell, title: L12Copy.refundBack(feed?.refundAmount ?? amount), time: when)
         } else {
-            back = L12RefundStep(symbol: "circle", tint: CheinPaper.ink3, title: L12Copy.refundBack(feed?.refundAmount ?? amount), time: nil)
+            back = L12RefundStep(symbol: "circle", tint: CheinColor.strong, title: L12Copy.refundBack(feed?.refundAmount ?? amount), time: nil)
         }
-        let asked = L12RefundStep(symbol: "checkmark", tint: CheinPaper.jade, title: L12Copy.refundAsked, time: feed == nil ? L12Copy.dec10.text(lang) : nil)
+        let asked = L12RefundStep(symbol: "checkmark", tint: CheinPaper.leadWell, title: L12Copy.refundAsked, time: feed == nil ? L12Copy.dec10.text(lang) : nil)
         return [asked, review, back]
     }
 
@@ -183,7 +183,7 @@ struct MarketPassOrderScreen: View {
     private var rows: some View {
         if live == "pending" {
             L12PaperList {
-                CheinPaperA1Row(lead: .icon("clock", tint: CheinPaper.warn), title: L12Copy.closesShort.text(lang),
+                CheinPaperA1Row(lead: .icon("clock", tint: CheinPaper.leadWell), title: L12Copy.closesShort.text(lang),
                                 sub: L12Copy.reorderAfter.text(lang), chevron: false)
             }
             .padding(.top, 24)

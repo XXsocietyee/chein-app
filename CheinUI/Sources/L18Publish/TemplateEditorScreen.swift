@@ -1378,7 +1378,7 @@ struct TemplateEditorScreen: View {
                                 if on {
                                     Image(systemName: "checkmark")
                                         .font(.chein(.caption, weight: .bold))
-                                        .foregroundStyle(CheinColor.primaryFill)
+                                        .foregroundStyle(CheinColor.primaryText)
                                         .frame(width: CheinRadius.m, height: CheinRadius.m)
                                         .background(cat.ink, in: Circle())
                                         .padding(CheinRadius.xs)
@@ -3976,10 +3976,10 @@ private enum EditorGames {
     static func tool(_ key: String) -> EditorGameTool? { tools.first { $0.key == key } }
 
     static let modules: [EditorModule] = [
-        EditorModule(key: "finish", title: CheinCopy(zh: "玩法", en: "Games"), sub: CheinCopy(zh: "选一个玩法，这是节点体验的核心", en: "Pick a game mode. It's the core of the node experience"), symbol: "checkmark", ink: CheinColor.success),
-        EditorModule(key: "reward", title: CheinCopy(zh: "完成奖励", en: "Completion reward"), sub: CheinCopy(zh: "优惠券 / 勋章", en: "Coupons / Badges"), symbol: "gift", ink: CheinColor.warning),
-        EditorModule(key: "story", title: CheinCopy(zh: "剧情故事", en: "Story"), sub: CheinCopy(zh: "到达后的剧情", en: "Story after arrival"), symbol: "pencil", ink: CheinColor.accent),
-        EditorModule(key: "voice", title: CheinCopy(zh: "语音讲解", en: "Audio narration"), sub: CheinCopy(zh: "上传一段音频导览", en: "Upload an audio guide"), symbol: "play.fill", ink: CheinColor.accent)
+        EditorModule(key: "finish", title: CheinCopy(zh: "玩法", en: "Games"), sub: CheinCopy(zh: "选一个玩法，这是节点体验的核心", en: "Pick a game mode. It's the core of the node experience"), symbol: "checkmark", ink: CheinPaper.leadWell),
+        EditorModule(key: "reward", title: CheinCopy(zh: "完成奖励", en: "Completion reward"), sub: CheinCopy(zh: "优惠券 / 勋章", en: "Coupons / Badges"), symbol: "gift", ink: CheinPaper.leadWell),
+        EditorModule(key: "story", title: CheinCopy(zh: "剧情故事", en: "Story"), sub: CheinCopy(zh: "到达后的剧情", en: "Story after arrival"), symbol: "pencil", ink: CheinPaper.leadWell),
+        EditorModule(key: "voice", title: CheinCopy(zh: "语音讲解", en: "Audio narration"), sub: CheinCopy(zh: "上传一段音频导览", en: "Upload an audio guide"), symbol: "play.fill", ink: CheinPaper.leadWell)
     ]
 
     static func module(_ key: String) -> EditorModule? { modules.first { $0.key == key } }
@@ -3987,18 +3987,18 @@ private enum EditorGames {
     static let cats: [EditorCat] = [
         EditorCat(key: "city", title: CheinCopy(zh: "城市探索", en: "City exploration"), ink: CheinColor.accent),
         EditorCat(key: "culture", title: CheinCopy(zh: "人文历史", en: "Culture and history"), ink: CheinColor.warning),
-        EditorCat(key: "food", title: CheinCopy(zh: "美食烹饪", en: "Cooking"), ink: CheinColor.sealInk),
+        EditorCat(key: "food", title: CheinCopy(zh: "美食烹饪", en: "Cooking"), ink: CheinColor.accent),
         EditorCat(key: "coffee", title: CheinCopy(zh: "咖啡茶饮", en: "Coffee and tea"), ink: CheinColor.warning),
         EditorCat(key: "photo", title: CheinCopy(zh: "摄影打卡", en: "Photography check-in"), ink: CheinColor.accent),
-        EditorCat(key: "art", title: CheinCopy(zh: "艺术手作", en: "Art & crafts"), ink: CheinColor.sealInk),
+        EditorCat(key: "art", title: CheinCopy(zh: "艺术手作", en: "Art & crafts"), ink: CheinColor.accent),
         EditorCat(key: "sport", title: CheinCopy(zh: "运动健身", en: "Sports and fitness"), ink: CheinColor.success),
         EditorCat(key: "fun", title: CheinCopy(zh: "休闲娱乐", en: "Leisure and entertainment"), ink: CheinColor.warning),
-        EditorCat(key: "family", title: CheinCopy(zh: "亲子家庭", en: "Families"), ink: CheinColor.sealInk),
+        EditorCat(key: "family", title: CheinCopy(zh: "亲子家庭", en: "Families"), ink: CheinColor.accent),
         EditorCat(key: "pet", title: CheinCopy(zh: "萌宠", en: "Pets"), ink: CheinColor.warning),
         EditorCat(key: "stage", title: CheinCopy(zh: "演出剧场", en: "Theater"), ink: CheinColor.accent),
         EditorCat(key: "travel", title: CheinCopy(zh: "旅行", en: "Travel"), ink: CheinColor.accent),
         EditorCat(key: "tech", title: CheinCopy(zh: "科技数码", en: "Tech and gadgets"), ink: CheinColor.accent),
-        EditorCat(key: "cloth", title: CheinCopy(zh: "穿搭", en: "Outfits"), ink: CheinColor.sealInk),
+        EditorCat(key: "cloth", title: CheinCopy(zh: "穿搭", en: "Outfits"), ink: CheinColor.accent),
         EditorCat(key: "biz", title: CheinCopy(zh: "商业", en: "Commercial"), ink: CheinColor.textSecondary),
         EditorCat(key: "world", title: CheinCopy(zh: "城市漫游", en: "City Roam"), ink: CheinColor.success),
         EditorCat(key: "repair", title: CheinCopy(zh: "手工修复", en: "Handmade restoration"), ink: CheinColor.success),

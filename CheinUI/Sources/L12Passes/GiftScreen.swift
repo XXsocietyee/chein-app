@@ -177,7 +177,7 @@ struct MarketGiftScreen: View {
             .padding(.horizontal, L12Paper.side)
             if live == "unknown" {
                 L12PaperList {
-                    CheinPaperA1Row(lead: .icon("clock", tint: CheinPaper.warn), title: L12Copy.stillConfirming.text(lang),
+                    CheinPaperA1Row(lead: .icon("clock", tint: CheinPaper.leadWell), title: L12Copy.stillConfirming.text(lang),
                                     sub: L12Copy.tapAgain.text(lang), chevron: false)
                 }
                 .padding(.top, 20)

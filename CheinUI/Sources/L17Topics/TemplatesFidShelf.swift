@@ -689,7 +689,7 @@ struct L17TemplateShelf: View {
     }
 
     private func kindTint(_ theme: L17Theme) -> Color {
-        theme.productType == 1 ? shelfColor(0xCBB8FF) : shelfColor(0x8BE6C4)
+        theme.productType == 1 ? shelfColor(0xD1D1D6) : shelfColor(0xAEAEB2)
     }
 
     private func themes(for key: String) -> [L17Theme] {

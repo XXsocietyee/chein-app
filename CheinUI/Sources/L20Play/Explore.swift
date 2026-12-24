@@ -150,13 +150,13 @@ struct FEPlayPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
         }
-        .foregroundStyle(Color(red: 1, green: 105 / 255, blue: 97 / 255))
+        .foregroundStyle(CheinColor.destructive)
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background {
             CheinRadius.continuous(CheinRadius.s)
                 .fill(CheinColor.ground.opacity(0.88))
-                .overlay { CheinRadius.continuous(CheinRadius.s).fill(CheinColor.sealInk.opacity(0.14)) }
+                .overlay { CheinRadius.continuous(CheinRadius.s).fill(CheinColor.textPrimary.opacity(0.05)) }
         }
         .padding(.horizontal, CheinSpace.side * 2)
     }
@@ -257,7 +257,7 @@ private struct SegmentRing: View {
                 for index in 0..<count {
                     var path = Path()
                     path.addArc(center: center, radius: radius, startAngle: .radians(start), endAngle: .radians(start + sweep), clockwise: false)
-                    let ink = index < done ? Color(red: 176 / 255, green: 124 / 255, blue: 1) : Color.white.opacity(0.14)
+                    let ink = index < done ? CheinColor.textPrimary : Color.white.opacity(0.14)
                     context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     start += sweep + gap
                 }
@@ -975,9 +975,9 @@ struct FEHero: View {
         HStack(alignment: .top, spacing: CheinSpace.cardGap) {
             Text(mark)
                 .font(.chein(.footnote, weight: .bold))
-                .foregroundStyle(CheinColor.destructive)
+                .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.sectionTop, height: CheinSpace.sectionTop)
-                .background(CheinColor.destructive.opacity(0.2), in: CheinRadius.continuous(CheinRadius.xs))
+                .background(CheinColor.textPrimary.opacity(0.07), in: CheinRadius.continuous(CheinRadius.xs))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Txt(title, en: titleEn, weight: .semibold)
@@ -1318,7 +1318,7 @@ struct LanePosterSheet: View {
                     Spacer(minLength: 0)
                     Text("印")
                         .font(.chein(.title2, weight: .bold))
-                        .foregroundStyle(CheinColor.sealInk)
+                        .foregroundStyle(session.posterStyle == 1 ? CheinColor.textPrimary : CheinColor.primaryText)
                         .accessibilityLabel(Text("印"))
                 }
             }
@@ -1327,7 +1327,7 @@ struct LanePosterSheet: View {
             .background(session.posterStyle == 1 ? CheinColor.ground : CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
             .overlay {
                 if session.posterStyle == 2 {
-                    CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.sealInk, lineWidth: CheinRadius.xs)
+                    CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.primaryText, lineWidth: CheinRadius.xs)
                 }
             }
             HStack(spacing: CheinSpace.cardGap) {

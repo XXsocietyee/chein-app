@@ -728,7 +728,7 @@ struct ClubMinePage: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if club.owner {
-                    CheinPaperDot(L08Strings.host.text(lang), color: CheinPaper.seal, style: .subhead)
+                    CheinPaperDot(L08Strings.host.text(lang), color: CheinPaper.ink, style: .subhead)
                 }
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))

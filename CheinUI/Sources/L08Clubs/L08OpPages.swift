@@ -1939,7 +1939,7 @@ struct ClubAIPlanPage: View {
     ]
     private let swatches: [Color] = [
         CheinColor.success, CheinColor.accent, CheinPaper.ink2, CheinPaper.primary,
-        CheinColor.warning, CheinColor.destructive, CheinColor.sealInk, CheinColor.secondaryFill
+        CheinColor.warning, CheinColor.strong, CheinPaper.seal, CheinColor.secondaryFill
     ]
 
     private let plans: [L08OpPlan] = [
@@ -2288,7 +2288,7 @@ struct ClubAIPlanPage: View {
         .background {
             ZStack {
                 swatches[color]
-                CheinPaper.ground.opacity(0.35)
+                CheinPaper.ground.opacity(0.85)
             }
             .animation(CheinMotion.glass, value: color)
         }
