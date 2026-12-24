@@ -230,7 +230,7 @@ public struct StoryRunView: View {
                     next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
                     stops: all[at].stops, pet: buddy.map { AnyView(StoryHostPetCorner(stage: $0.stage)) }, scope: placeScope, reach: reach, busy: store.busy != nil || isWorking,
-                    stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, barSkin: barSkin,
+                    stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, isUncovering: isUncovering, isCoverClear: isAsking && bar == nil, barSkin: barSkin,
                     isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice,
                     stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: nextStop(all), meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
                     bag: bagCount, onBag: { actions.bag?() }, petFace: petFace, onPet: visitPet, radar: { source.radar($0) }, guide: { source.guide($0) },
@@ -324,6 +324,8 @@ public struct StoryRunView: View {
         return Color(bar?.ink ?? skin.ink)
     }
     private var isPale: Bool { bar?.flipsStatusBar(skin) == true ? !skin.isLight : skin.isLight }
+    /// 按了「继续」、按了返回：顶栏、宠物和故事一起回来，不等成品飞到、不等字收完。
+    private var isUncovering: Bool { isAsking && (isReturning || veil == .none) }
     private var isCovered: Bool { switch host.cover { case .stop, .side, .heal: true; default: false } }
 
     // MARK: 题
@@ -399,6 +401,8 @@ public struct StoryRunView: View {
         veil = .none; isReturning = false; isDragging = false; bar = nil; opened = nil
         host.closed(run)
         Task { await reload(); host.changed(run) }
+        // 做成一站，它在角落里也替你高兴
+        Task { try? await Task.sleep(for: .seconds(0.35)); buddy?.stage.corner.cheer() }
     }
 
     private func answered(_ one: Opened, _ request: QZSession.Request) async -> QZSubmitResult {

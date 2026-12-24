@@ -20,6 +20,8 @@ import UIKit
     /// 从宠物那一面回来：安静地站着，不接着滚动那一下走路。
     func rest() { rule = rule.rested(now: Self.now()); player.set(.idle) }
     func hello() { play(.poke, 1.1) }
+    /// 一站做完回到故事：举手跳一会儿，说一句。
+    func cheer() { guard !isTucked else { return }; play(.cheer, 2.8); say(.ok) }
     func stop() { hiding?.cancel(); hiding = nil; line = nil }
 
     func say(_ topic: SRPetModeTopic) { say(talk.line(topic, pet: pet)) }
