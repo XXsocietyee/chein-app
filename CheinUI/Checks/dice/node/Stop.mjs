@@ -70,9 +70,36 @@ for (const shot of shots) {
   } catch (e) { bad++; console.error(`✗ ${shot.id}\n  网页 ${show(want)}\n  App  ${show(app)}\n  ${e.message.split('\n')[0]}`); }
   rows.push([shot.id, show(want), want.at(-1)[0] === 'ms' ? want.at(-1)[1] : 0, app]);
 }
+/* ---- StoryRunWalk.tick，一行对一行。机器一秒画 120 帧还是 20 帧，停下来的那一刻（演出自己的钟）最多差半帧 ---- */
+class Walk {
+  constructor(steps, met, act) { Object.assign(this, {steps: [...steps], met, act, base: 0, kickedAt: -Infinity}); }
+  tick(now, dt) {
+    while (this.steps.length) {
+      const [k, v] = this.steps[0];
+      if (k === 'ms') { const due = this.base + v / 1000; if (now + dt / 2 < due) return false; this.base = due; }
+      else if (k === 'until') { if (!this.met(v)) return false; this.base = v === 'leaping' ? now - dt : now; }
+      else if (k === 'kick') { if (!this.met(v)) { if (now - this.kickedAt >= 1) { this.kickedAt = now; this.act('kick'); } return false; } this.base = now; }
+      else this.act(v);
+      this.steps.shift();
+    }
+    return true;
+  }
+}
+for (const [id, steps] of table) for (const fps of [120, 60, 31, 20]) {
+  const dt = 1 / fps; let now = 0, seen = 0, waits = 0, acts = 0, frames = 0;
+  // 假的演出：每样要等的，问起来以后再过 0.5 秒才到。
+  let asked = null; const met = () => { asked ??= now; if (now - asked < .5) return false; asked = null; seen = now; waits++; return true; };
+  const w = new Walk(steps, met, () => { acts++; });
+  do { now += dt; assert(++frames < 40000, id + '：停不下来'); } while (!w.tick(now, dt));
+  const lastWait = steps.findLastIndex(x => x[0] === 'until' || x[0] === 'kick'), after = steps.slice(lastWait + 1).reduce((s, x) => s + (x[0] === 'ms' ? x[1] / 1000 : 0), 0);
+  const back = steps[lastWait]?.[1] === 'leaping' ? dt : 0;
+  assert(Math.abs(now - (seen - back + after)) <= dt / 2 + 1e-9, `${id} 在 ${fps} 帧时差了 ${now - seen - after}`);
+  assert.equal(waits, steps.filter(x => x[0] === 'until' || x[0] === 'kick').length); assert(acts >= steps.filter(x => x[0] === 'hand').length);
+}
+
 /* 停的那几秒只许写在表里 */
 assert(!/pause\(|Task\.sleep\(for: \.seconds\(0/.test(swift), '走法里还有写死的秒数');
 assert(draw.includes('put.halt?.isReady'), '画图那边没接「好了」');
 if (process.argv.includes('--table')) for (const [id, w, ms, app] of rows) console.log(`| ${id} | ${w} | ${ms} | ${show(app)} | ${app.at(-1)[0] === 'ms' ? app.at(-1)[1] : 0} |`);
 if (bad) { console.error(`${bad} 格对不上`); process.exit(1); }
-console.log(`Stop：40 格都在表里，39 格的每一步和毫秒数与网页一致，1 格（dice-offline）网页没有。`);
+console.log(`Stop：40 格都在表里，39 格的每一步和毫秒数与网页一致，1 格（dice-offline）网页没有。每秒 120、60、31、20 帧都停在同一刻，最多差半帧。`);

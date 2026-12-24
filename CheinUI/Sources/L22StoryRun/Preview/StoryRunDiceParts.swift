@@ -62,7 +62,7 @@ private struct StoryRunHeal: View {
     }
 
     private func follow(_ game: SRHealGame, _ pet: SRPetController) {
-        let halt = given ?? halt, still = context.reducedMotion
+        let halt = given ?? self.halt, still = context.reducedMotion
         let walk = StoryRunWalk(id, met: { mark in
             switch mark {
             case .full: game.marks.contains { $0.fullAt != nil }
@@ -123,8 +123,9 @@ private struct StoryRunFeel: View {
         .task {
             try? await Task.sleep(for: .milliseconds(300))
             // 这一层没有自己的钟，只认墙上的钟。碎掉的那颗早就停好了，这里等的是顶上那一排。
-            Task { [halt = given ?? halt] in
-                try? await Task.sleep(for: .seconds(StoryRunStop.last(id)))
+            let halt = given ?? self.halt, seconds = StoryRunStop.last(id)
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
                 halt.stop()
             }
             guard id != "feel-last" else { return stage.lose(from: 2, to: 1) }   // 只剩一颗时那一排自己就留着

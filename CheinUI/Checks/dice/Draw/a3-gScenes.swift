@@ -32,7 +32,7 @@ import UIKit
         let mine = StoryRunShot.all.filter { seconds($0.id) != nil }
         let shots = first.compactMap { id in mine.first { $0.id == id } } + mine.filter { !first.contains($0.id) }
         return shots.flatMap { shot in
-            looks.map { look in
+            looks.map { look -> Scene in
                 let put = A3GPut()
                 return Scene(name: "\(shot.id)-\(look.rawValue)", seconds: seconds(shot.id)! * patience, view: {
                     // 同一格再画一遍，从头走。
@@ -59,7 +59,7 @@ import UIKit
         return AnyView(StoryRunDuelView(cell: cell, context: context, layers: isFallback ? plain : nil))
     }
 
-    /// 平时就是产品那一整场，返回栏也在。只有带 `FALLBACK` 才换成退路画法，存出来的文件名带「退路」。
+    /// 平时四层全是产品的（`StoryRunDuelView.real`），返回栏也在。只有带 `FALLBACK` 才换成退路画法，存出来的文件名带「退路」。
     private static let isFallback = ProcessInfo.processInfo.environment["FALLBACK"] != nil
 
     /// 四层里换掉三层画法，都是产品自己在没有 Metal 时用的那几个，读的是同一份数。宠物是真的。

@@ -142,8 +142,9 @@ enum StoryRunStop {
         guard probe?.window != nil else { link?.invalidate(); link = nil; return }
         still()
         beats += 1
-        if beats == 1 { redraw() }
-        if beats == 3 { isReady = true }   // 最后画的那一下要过两帧才真的在屏幕上
+        // 显卡忙的时候那一层会跳过不画，所以补两次；最后画的那一下过一帧才真的在屏幕上。
+        if beats <= 2 { redraw() }
+        if beats == 4 { isReady = true }
     }
 
     private func still() { if let root = probe?.window { still(root) } }
@@ -351,8 +352,7 @@ struct StoryRunDuelCell {
         self.still = still
         real.win.pet = still
         real.win.freeze(at: now - shown.at, receipt: r, need: shown.input.need, kind: shown.input.kind, elapsed: shown.input.elapsed, canReroll: r.canReroll && !r.rerolled)
-        still.start = nil
-        real.win.redraw()
+        still.start = nil   // 影子和身上的光照现在站的地方画，等 StoryRunHalt 补画那两次
     }
 }
 
