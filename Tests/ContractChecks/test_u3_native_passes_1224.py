@@ -77,5 +77,37 @@ class Row27PassPagesPullToRefresh(unittest.TestCase):
             self.assertNotIn("Lazy", text[max(0, i - 200):i], name)
 
 
+class Row31WalletPullToRefresh(unittest.TestCase):
+    """31: the live wallet server pages refresh on a pull; a failed pull keeps the rows and says 加载失败."""
+
+    def setUp(self):
+        self.live = read(L14 + "L14Live.swift")
+        self.chrome = read(L14 + "L14Chrome.swift")
+
+    def test_page_scroll_view_refreshes(self):
+        page = between(self.chrome, "struct L14Page<Content: View, Footer: View>: View {", "struct L14PullToRefresh")
+        self.assertIn(".modifier(L14PullToRefresh(session: session))", page)
+        pull = between(self.chrome, "struct L14PullToRefresh: ViewModifier {", "struct L14Footer")
+        self.assertIn("if session.l14Pulls {", pull)
+        self.assertIn("content.refreshable { await session.livePull() }", pull)
+
+    def test_the_six_server_pages_and_no_form(self):
+        pages = between(self.live, "static let l14PullPages: Set<String> = [", "]")
+        for page in ("invoice-list", "invoice-apply", "invoice-detail", "invoice-titles", "points-history", "withdraw-history"):
+            self.assertIn('"%s"' % page, pages)
+        self.assertNotIn("invoice-title-edit", pages)
+        self.assertIn("live != nil && !isPeek && Self.l14PullPages.contains(route.pageID)", self.live)
+        self.assertIn("await liveLoad(manual: true)", between(self.live, "func livePull() async {", "\n    }\n"))
+
+    def test_failed_pull_keeps_rows(self):
+        load = between(self.live, "func liveLoad(manual: Bool = false) async {", "private func l14QuietOverview")
+        self.assertNotIn("l14Settle(l14FailureState(message))", load)
+        self.assertEqual(load.count("l14Failed(message, manual: manual)"), 4)
+        failed = between(self.live, "private func l14Failed(_ message: String, manual: Bool) {", "\n    }\n")
+        self.assertIn('if manual, state != "signed-out", Self.l14ShownStates.contains(route.state) {', failed)
+        self.assertLess(failed.index("say(l14NotLoaded, .error)"), failed.index("l14Settle(state)"))
+        self.assertIn('Self.l14ShownStates', failed)
+
+
 if __name__ == "__main__":
     unittest.main()

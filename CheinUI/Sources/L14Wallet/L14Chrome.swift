@@ -58,10 +58,25 @@ struct L14Page<Content: View, Footer: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .modifier(L14PullToRefresh(session: session))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // QA-150: a bare `EmptyView` as the inset takes the whole height, so a page without a footer scrolled one
             // blank screen past its last row. Inside a stack it takes none.
             VStack(spacing: 0) { footer() }
+        }
+    }
+}
+
+/// Native rule: the live server pages refresh on a pull, awaiting their real read (`L14Session.livePull`).
+/// Other pages, samples and peeks get no refresh control.
+struct L14PullToRefresh: ViewModifier {
+    @ObservedObject var session: L14Session
+
+    func body(content: Content) -> some View {
+        if session.l14Pulls {
+            content.refreshable { await session.livePull() }
+        } else {
+            content
         }
     }
 }

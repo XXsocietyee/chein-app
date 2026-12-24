@@ -116,7 +116,7 @@ extension L14Session {
                 livePoints = []
                 l14Settle("empty")
             case .failed(let message):
-                l14Settle(l14FailureState(message))
+                l14Failed(message, manual: manual)
             case .loading:
                 break
             }
@@ -132,7 +132,7 @@ extension L14Session {
                 liveWithdrawalsMore = false
                 l14Settle("empty")
             case .failed(let message):
-                l14Settle(l14FailureState(message))
+                l14Failed(message, manual: manual)
             case .loading:
                 break
             }
@@ -151,7 +151,7 @@ extension L14Session {
             case .empty:
                 l14ForceState("missing-param")
             case .failed(let message):
-                l14Settle(l14FailureState(message))
+                l14Failed(message, manual: manual)
             case .loading:
                 break
             }
@@ -167,10 +167,51 @@ extension L14Session {
                 l14ApplyOverview(blank)
                 l14Settle(l14OverviewState(blank))
             case .failed(let message):
-                l14Settle(l14FailureState(message))
+                l14Failed(message, manual: manual)
             case .loading:
                 break
             }
+        }
+    }
+
+    /// Pages that refresh on a pull (`L14Page`): the server pages with a read. invoice-title-edit (a form) and
+    /// withdraw-apply (no read) do not.
+    static let l14PullPages: Set<String> = [
+        "invoice-list", "invoice-apply", "invoice-detail", "invoice-titles", "points-history", "withdraw-history"
+    ]
+
+    /// States that show the page's rows; a failed pull keeps them.
+    static let l14ShownStates: Set<String> = ["normal", "empty", "no-title", "unknown"]
+
+    /// True when the top page refreshes on a pull: live data only, never a peek.
+    var l14Pulls: Bool { live != nil && !isPeek && Self.l14PullPages.contains(route.pageID) }
+
+    /// Pull to refresh: the page's real read (`liveLoad(manual: true)`); rows stay while it reads.
+    func livePull() async {
+        guard l14Pulls else { return }
+        await liveLoad(manual: true)
+    }
+
+    /// A failed read. On a pull, rows already shown stay and the page says 加载失败 once (no state change);
+    /// otherwise (first read, retry, or signed out) the page settles into its failure state.
+    private func l14Failed(_ message: String, manual: Bool) {
+        let state = l14FailureState(message)
+        if manual, state != "signed-out", Self.l14ShownStates.contains(route.state) {
+            say(l14NotLoaded, .error)
+            return
+        }
+        l14Settle(state)
+    }
+
+    /// The page's own 加载失败 / Couldn't load line.
+    private var l14NotLoaded: CheinCopy {
+        switch route.pageID {
+        case "invoice-apply": L14Copy.applyNotLoaded
+        case "invoice-detail": L14Copy.detailNotLoaded
+        case "invoice-titles": L14Copy.titlesNotLoaded
+        case "points-history": L14Copy.pointsNotLoaded
+        case "withdraw-history": L14Copy.withdrawalsNotLoaded
+        default: L14Copy.invoicesNotLoaded
         }
     }
 
