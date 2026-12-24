@@ -1,6 +1,10 @@
 import SwiftUI
 import CheinDesign
 import CheinRoute
+#if canImport(CoreImage)
+import CoreImage
+import CoreImage.CIFilterBuiltins
+#endif
 
 // MARK: - citynode-code live source (std-poi-detail-1223)
 
@@ -161,12 +165,16 @@ struct CityCodeLivePage: View {
                     .l04Wrap(.center)
                 L04SpinButton(title: L04Copy.retry, compact: true) { attempt += 1 }
             case .ready(let code, let seconds):
-                L04QRCode(text: code)
-                    .frame(width: L04Metric.qr, height: L04Metric.qr)
-                    .background(CheinCityStamp.paper)
-                    .accessibilityLabel(Text(L04Copy.codeTitle.text(lang)))
-                    .id(code)
-                    .transition(.opacity)
+                ZStack {
+                    L04CityCodeQR(code: code)
+                        .id(code)
+                        .transition(.opacity)
+                    mark
+                }
+                .frame(width: L04Metric.qr, height: L04Metric.qr)
+                .background(CheinCityStamp.paper)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(L04Copy.codeTitle.text(lang)))
                 Text(L04Copy.refreshIn(seconds).text(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(cardInk.opacity(0.47))
@@ -188,6 +196,23 @@ struct CityCodeLivePage: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// `I('logo', 24)` in the middle of the code, as the sample card draws it.
+    private var mark: some View {
+        ZStack {
+            CheinColor.primaryText
+            L04CodeLogo()
+                .fill(CheinCityStamp.paper, style: FillStyle(eoFill: true))
+                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+        }
+        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .overlay {
+            CheinRadius.continuous(CheinRadius.s)
+                .strokeBorder(CheinCityStamp.paper, lineWidth: 4)
+        }
+        .accessibilityHidden(true)
+    }
+
     private var close: some View {
         L04Hit(haptic: .light) { closeCode() } label: {
             // `.§qrx`: a 40pt light-grey disc with a white cross, 12pt in from the corner, inside a 44pt hit area.
@@ -204,5 +229,43 @@ struct CityCodeLivePage: View {
         }
         .padding(CheinRadius.xs + CheinRadius.xs / 4)
         .accessibilityLabel(Text(L04Copy.close.text(lang)))
+    }
+}
+
+/// The server's code as a QR, drawn from its own modules without smoothing. Level H: the mark in the middle covers
+/// part of the code (the old `VerificationLocalQRCode` uses the same level for the same mark).
+struct L04CityCodeQR: View {
+    let code: String
+    /// Drawn once per code, not on every tick of the countdown.
+    @State private var image: CGImage?
+    @State private var drawn: String?
+
+    var body: some View {
+        Group {
+            if let image, drawn == code {
+                Image(decorative: image, scale: 1)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                CheinCityStamp.paper
+            }
+        }
+        .task(id: code) {
+            image = Self.render(code)
+            drawn = code
+        }
+    }
+
+    static func render(_ text: String) -> CGImage? {
+        #if canImport(CoreImage)
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "H"
+        guard let output = filter.outputImage else { return nil }
+        return CIContext().createCGImage(output, from: output.extent)
+        #else
+        return nil
+        #endif
     }
 }
