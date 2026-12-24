@@ -86,5 +86,24 @@ class TopicPreviewLive(unittest.TestCase):
         self.assertIn('if L17Live.isLive && !liveMode && session.pageState == "normal" { return "missing-param" }', self.page)
 
 
+class ShelfRefreshNeedsAnAnswer(unittest.TestCase):
+    """template-shelf: 已刷新 only after a read that worked; a failed refresh keeps the list."""
+
+    def setUp(self):
+        self.page = read(L17 + "TemplatesFidShelf.swift")
+
+    def test_refreshed_toast_is_gated_on_the_answer(self):
+        block = between(self.page, ".refreshable {", ".sheet(isPresented:")
+        self.assertIn("answered = await reloadTab(refresh: true)", block)
+        gate = block.index("if answered {")
+        self.assertLess(gate, block.index('L17Copy("已刷新"'))
+        self.assertIn('L17Copy("加载失败"', block[gate:])
+
+    def test_failed_refresh_keeps_the_list(self):
+        for phase in ("themesPhase", "gamesPhase"):
+            self.assertIn(f'if !refresh {{ {phase} = "loading" }}', self.page)
+            self.assertIn(f'if !(refresh && {phase} == "normal") {{ {phase} = "error" }}', self.page)
+
+
 if __name__ == "__main__":
     unittest.main()
