@@ -14,6 +14,7 @@ import CheinDesign
     #expect(store.sheet == nil)
     #expect(store.toastText != nil)
     store.applyCheckout("nonrefundable")
+    store.consent = true
     store.beginPay(lang: .zh)
     #expect(store.dialog?.id == "nonrefundable")
     #expect(store.sheet == nil)
@@ -27,6 +28,7 @@ import CheinDesign
 @MainActor @Test func cancelledCheckoutPreviewRejectsLateConfirmation() {
     let store = L11Store()
     store.applyCheckout("normal")
+    store.consent = true
     store.beginPay(lang: .en)
     store.confirmPayment()
     defer { store.stopPaymentPreview() }
@@ -167,4 +169,20 @@ import CheinDesign
     #expect(store.checkoutState == "pending-order")
     #expect(!store.payBusy)
     #expect(store.sheet == nil)
+}
+
+/// Release condition (ui-3, 12-24): 把姓名和手机号提供给主办方核验 starts unticked, on the first value and after every
+/// reset into the page; paying without it keeps the reminder.
+@MainActor @Test func checkoutConsentStartsUnticked() {
+    let store = L11Store()
+    #expect(store.consent == false)
+    for state in ["normal", "free", "nonrefundable", "member-discount"] {
+        store.consent = true
+        store.applyCheckout(state)
+        #expect(store.consent == false, "\(state)")
+    }
+    store.applyCheckout("normal")
+    store.beginPay(lang: .zh)
+    #expect(store.sheet == nil)
+    #expect(store.toastText != nil)
 }

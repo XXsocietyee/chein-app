@@ -31,6 +31,9 @@ public struct L12PassesRoot: View {
     }
 
     public var body: some View {
+        #if DEBUG
+        let _ = L12LiveSample.use(pageID: pageID, state: state)
+        #endif
         CheinLaneStack(path: $session.path) {
             L12Page(pageID: pageID, state: state, params: params, showsBack: false)
         } destination: { destination in
@@ -78,6 +81,21 @@ struct L12Page: View {
 
     @ViewBuilder
     var body: some View {
+        #if DEBUG
+        if L12LiveSample.handles(pageID, state) {
+            // The live path with scripted answers: the screens start as in the app (`normal`) and read `L12Live.data`.
+            L12Page(pageID: pageID, state: "normal", params: params["id"] == nil ? ["id": L12LiveSample.recordID(state)] : params,
+                    showsBack: showsBack)
+        } else {
+            screen
+        }
+        #else
+        screen
+        #endif
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         switch pageID {
         case "market":
             MarketScreen(state: state, showsBack: showsBack)

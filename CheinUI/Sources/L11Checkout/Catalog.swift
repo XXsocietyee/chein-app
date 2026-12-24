@@ -92,7 +92,22 @@ public struct L11CheckoutRoot: View {
         self.params = params
     }
 
+    @ViewBuilder
     public var body: some View {
+        #if DEBUG
+        if L11LiveSample.handles(pageID, state) {
+            // CheinHost pictures of the page Release draws, with scripted answers (`L11LiveSample`).
+            L11LiveSample.root(pageID: pageID, state: state)
+        } else {
+            main
+        }
+        #else
+        main
+        #endif
+    }
+
+    @ViewBuilder
+    private var main: some View {
         if previewEnabled {
             preview
         } else if L11LiveDetailRoute.isLive(pageID), let data = CheinData.resolve(L11CheckoutData.self) {
@@ -142,7 +157,7 @@ struct L11UnavailableCheckout: View {
         case "activity-detail", "official-detail":
             CheinCopy(zh: "暂时无法查看此活动", en: "Event details unavailable")
         case "participant-pick":
-            CheinCopy(zh: "暂时无法选择参与人", en: "Attendee selection unavailable")
+            CheinCopy(zh: "暂时无法选择参与人", en: "Participant selection unavailable")
         case "checkout-success":
             CheinCopy(zh: "暂时无法确认订单状态", en: "Order status unconfirmed")
         default:
@@ -257,7 +272,8 @@ struct L11Page: View {
 
     var body: some View {
         page
-            // System edge swipe-back (l11Nav hides the system back for the kit chevron, which turns it off).
+            // System edge swipe-back. A pushed page keeps the system back now (l11Nav, rule R1); the probe stays for
+            // a lane root that a host pushes without setting `cheinPushedPage`.
             .cheinSystemSwipeBack(store.path.isEmpty ? nil : true)
     }
 
