@@ -32,42 +32,42 @@ public enum L14Wallet {
         CheinPageSpec(
             id: "invoice-list",
             title: "我的发票",
-            states: ["normal", "loading", "empty", "filter-empty", "error", "signed-out", "unavailable", "unknown", "notfound"]
+            states: ["normal", "live", "loading", "empty", "filter-empty", "error", "signed-out", "unavailable", "unknown", "notfound"]
         ),
         CheinPageSpec(
             id: "invoice-apply",
             title: "申请开票",
-            states: ["normal", "loading", "error", "signed-out", "unavailable", "no-title", "empty", "submitting", "success", "failed", "max", "unknown"]
+            states: ["normal", "live", "loading", "error", "signed-out", "unavailable", "no-title", "empty", "submitting", "success", "failed", "max", "unknown"]
         ),
         CheinPageSpec(
             id: "invoice-detail",
             title: "发票详情",
-            states: ["normal", "issued", "rejected", "paused", "cancelled", "cancel-pending", "loading", "error", "signed-out", "unavailable", "missing-param"]
+            states: ["normal", "live", "issued", "rejected", "paused", "cancelled", "cancel-pending", "loading", "error", "signed-out", "unavailable", "missing-param"]
         ),
         CheinPageSpec(
             id: "invoice-titles",
             title: "发票抬头",
-            states: ["normal", "loading", "empty", "error", "signed-out", "unavailable", "unknown"]
+            states: ["normal", "live", "loading", "empty", "error", "signed-out", "unavailable", "unknown"]
         ),
         CheinPageSpec(
             id: "invoice-title-edit",
             title: "发票抬头",
-            states: ["normal", "edit", "loading", "error", "signed-out", "unavailable", "submitting", "failed", "unknown", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]
+            states: ["normal", "live", "edit", "loading", "error", "signed-out", "unavailable", "submitting", "failed", "unknown", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"]
         ),
         CheinPageSpec(
             id: "points-history",
             title: "积分明细",
-            states: ["normal", "income", "loading", "empty", "error", "signed-out", "income-empty", "expense-empty", "more", "end", "refresh-fail"]
+            states: ["normal", "live", "income", "loading", "empty", "error", "signed-out", "income-empty", "expense-empty", "more", "end", "refresh-fail"]
         ),
         CheinPageSpec(
             id: "withdraw-history",
             title: "提现记录",
-            states: ["normal", "loading", "empty", "error", "more", "more-error", "signed-out", "no-permission"]
+            states: ["normal", "live", "loading", "empty", "error", "more", "more-error", "signed-out", "no-permission"]
         ),
         CheinPageSpec(
             id: "withdraw-apply",
             title: "提现",
-            states: ["normal", "cs", "loading", "error", "empty", "signed-out"]
+            states: ["normal", "live", "cs", "loading", "error", "empty", "signed-out"]
         )
     ]
 }
@@ -79,7 +79,20 @@ public struct L14Screen: View {
     /// `params` mirrors the prototype's push params: `id` for invoice-detail / invoice-title-edit, `order` for
     /// invoice-apply (opened from an order, which then starts with that order ticked).
     public init(pageID: String, state: String = "normal", lang: CheinLang = .zh, params: [String: String] = [:]) {
-        _session = StateObject(wrappedValue: L14Session(pageID: pageID, state: state, lang: lang, params: params))
+        _session = StateObject(wrappedValue: Self.session(pageID: pageID, state: state, lang: lang, params: params))
+    }
+
+    /// `live`, `live-empty`, `live-error` (DEBUG pictures): the live page with scripted answers (`L14LiveSample`).
+    @MainActor
+    static func session(pageID: String, state: String, lang: CheinLang, params: [String: String]) -> L14Session {
+        #if DEBUG
+        if let mode = L14LiveSample.mode(for: state) {
+            var opened = params
+            if pageID == "invoice-detail", opened["id"] == nil { opened["id"] = "8797" }
+            return L14Session(pageID: pageID, state: "normal", lang: lang, params: opened, data: L14LiveSample(mode: mode))
+        }
+        #endif
+        return L14Session(pageID: pageID, state: state, lang: lang, params: params)
     }
 
     public var body: some View {

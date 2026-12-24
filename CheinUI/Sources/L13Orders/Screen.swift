@@ -6,15 +6,25 @@ public struct L13OrdersRoot: View {
     private let pageID: String
     private let state: String
     private let params: [String: String]
-    @StateObject private var session = L13Session()
+    @StateObject private var session: L13Session
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.cheinLang) private var lang
 
-    /// `params` are the prototype push params (`{ id }` for an order, ticket or coupon).
+    /// `params` are the prototype push params (`{ id }` for an order, ticket or coupon). DEBUG state `live`: the
+    /// live page with scripted answers (`L13LiveSample`), opened in `normal` as Release opens it.
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
+        #if DEBUG
+        if state == "live" {
+            self.state = "normal"
+            self.params = L13LiveSample.params(for: pageID, params)
+            _session = StateObject(wrappedValue: L13Session(data: L13LiveSample()))
+            return
+        }
+        #endif
         self.state = state
         self.params = params
+        _session = StateObject(wrappedValue: L13Session())
     }
 
     public var body: some View {
