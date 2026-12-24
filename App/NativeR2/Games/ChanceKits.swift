@@ -100,8 +100,8 @@ import SwiftUI
             .listRowInsets(EdgeInsets())
             .onChange(of: faceKey, initial: true) { old, next in settle(old: old, next: next) }
             .cyOnShake(enabled: context.enabled) { flip() }
-            .sensoryFeedback(.impact, trigger: flips)
-            .sensoryFeedback(.success, trigger: key, condition: CYHapticTransition.nonEmpty)
+            .cyHaptic(.impactMedium, trigger: flips)
+            .cyHaptic(.success, trigger: key, where: CYHapticTransition.nonEmpty)
         }
     }
 
@@ -303,8 +303,8 @@ private struct ChanceCoinFace: View, Animatable {
             // MP 2026-11-10: 掷骰子也可以摇晃的 — full screen and inline both listen for a shake.
             .cyOnShake(enabled: context.enabled) { roll() }
             .onChange(of: values) { old, next in tumble(old: old, next: next) }
-            .sensoryFeedback(.impact, trigger: rolls)
-            .sensoryFeedback(.impact(weight: .medium), trigger: rolling, condition: CYHapticTransition.turnedOff)
+            .cyHapticEvent(.diceRoll, trigger: rolls)
+            .cyHapticEvent(.diceLand, trigger: rolling, where: CYHapticTransition.turnedOff)
         }
     }
     /// MP `values` observer: a fresh roll tumbles for 900 ms (`dz-roll`) before the sum shows; Reduce Motion skips it.
@@ -376,7 +376,7 @@ private struct ChanceCoinFace: View, Animatable {
             .padding(.vertical, 8)
             .onChange(of: context.busy) { _, busy in if busy, !rolled { d20Start = Date() } }
             .onChange(of: values) { old, next in land(old: old, next: next, twoDice: rollMode != "normal") }
-            .sensoryFeedback(.success, trigger: values, condition: CYHapticTransition.nonEmpty)
+            .cyHapticEvent(.diceLand, trigger: values, where: CYHapticTransition.nonEmpty)
         }
     }
     /// The settle runs 1.2 s (plus 0.6 s picking the kept die of two); MP shows the outcome once the die has landed.
@@ -556,8 +556,8 @@ private struct ChanceDie: View {
                 }
             }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: current)
-        .sensoryFeedback(.impact(weight: .medium), trigger: opens)
+        .cyHaptic(.impactLight, trigger: current)
+        .cyHaptic(.impactMedium, trigger: opens)
         .onAppear {
             // MP: opening the kit on a drawn card shows its detail straight away.
             seenDrawn = drawn.count
@@ -747,8 +747,8 @@ private struct ChanceDie: View {
                         Text(verbatim: "D20")
                     }
                     .accessibilityIdentifier("journey.check.d20")
-                    .sensoryFeedback(.success, trigger: model.receipt?.success == true, condition: CYHapticTransition.turnedOn)
-                    .sensoryFeedback(.warning, trigger: model.receipt?.success == false, condition: CYHapticTransition.turnedOn)
+                    .cyHaptic(.success, trigger: model.receipt?.success == true, where: CYHapticTransition.turnedOn)
+                    .cyHaptic(.warning, trigger: model.receipt?.success == false, where: CYHapticTransition.turnedOn)
                     if let receipt = model.receipt {
                         if !receipt.dice.isEmpty {
                             LabeledContent("journey.dice") {
@@ -859,7 +859,7 @@ private struct ChanceDie: View {
                         .buttonStyle(.cy())
                         .disabled(model.acting || !model.available)
                         .cyOnShake(enabled: !model.acting && model.available) { roll() }
-                        .sensoryFeedback(.impact, trigger: rolls)
+                        .cyHapticEvent(.diceRoll, trigger: rolls)
                         .accessibilityIdentifier("journey.check.roll")
                     } else if model.receipt?.settled == false {
                         if model.receipt?.canReroll == true {
