@@ -1,5 +1,6 @@
 import CheinDesign
 import CheinRoute
+import L11Checkout
 import SwiftUI
 
 /// Standard ticket sheet and 确认订单 card.
@@ -11,6 +12,9 @@ import SwiftUI
 ///
 /// Fee lines come from `TopicPurchaseCheckout.present`. A missing quote shows 金额未提供.
 /// This view does not create an order and does not offer a new pay route.
+///
+/// Look: the approved `checkout` (proto ticketing-a/zzz-r2-1219f.js), drawn with the same public parts as the event
+/// sign-up (`LiveCheckoutKit`): groups, one dock with the consent line and one main button.
 struct TopicPurchaseFlowHost: View {
     let topicID: Int
     let selfPlay: Int
@@ -46,6 +50,7 @@ struct TopicPurchaseFlowHost: View {
     @State private var promoNote: String?
     @State private var promoApplied = false
     @State private var promoBusy = false
+    @State private var asksPromo = false
     @State private var boundPhone: String?
     @State private var participantLoaded = false
     @State private var hasAccountName = false
@@ -96,47 +101,33 @@ struct TopicPurchaseFlowHost: View {
                 ticketScreen
             }
         }
-        .cyLiquidCanvas()
         .task { await loadCatalog() }
     }
 
     private var ticketScreen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                if catalogLoading && options.isEmpty {
-                    CYLoadingStateView(rows: 3, label: "cy.state.loading")
-                } else if options.isEmpty {
-                    Text("topicPurchase.unavailable")
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text2)
-                        .frame(maxWidth: .infinity, minHeight: 120)
-                        .accessibilityIdentifier("topicPurchase.empty")
-                } else {
-                    Text("topicPurchase.noSession").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                    Text("topicPurchase.safety").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
+        L11LiveCheckoutPage(title: PlayCloseCopy.text("选择票种", "Choose a ticket", locale), showsDock: !options.isEmpty) {
+            if catalogLoading && options.isEmpty {
+                L11LiveSkeleton()
+            } else if options.isEmpty {
+                L11LiveStatus(symbol: "ticket", title: text("topicPurchase.unavailable"))
+                    .accessibilityIdentifier("topicPurchase.empty")
+            } else {
+                L11LiveGroup(hasHeader: false) {
+                    EmptyView()
+                } rows: {
                     ForEach(options) { option in
-                        ticketRow(option)
+                        L11LiveCardRow(first: option.id == options.first?.id) { ticketRow(option) }
                     }
-                    sheetTotal
+                    L11LiveCardRow(first: false, padded: false) { sheetTotal }
+                } footer: {
+                    Text("topicPurchase.safety")
                 }
             }
-            .padding(CYDS.Space.x4)
-        }
-        // Liquid Dark (std-refs §5): the one primary rides at the bottom, 16 pt above the safe area.
-        .cyBottomCTA {
-            if !options.isEmpty {
-                Button(action: openCheckout) {
-                    Text("topicPurchase.goCheckout").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.cy(.primary))
-                .disabled(selected == nil)
+        } dock: {
+            L11LiveDockButton(text("topicPurchase.goCheckout"), enabled: selected != nil, action: openCheckout)
                 .accessibilityIdentifier("topicPurchase.goCheckout")
-            }
         }
         .accessibilityIdentifier("topicPurchase.sheet")
-        .navigationTitle("topicPurchase.sheetTitle")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func ticketRow(_ option: TopicPurchaseTicketOption) -> some View {
@@ -144,85 +135,78 @@ struct TopicPurchaseFlowHost: View {
         return Button {
             selectionID = option.id
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: CYDS.Space.x3) {
-                Image(systemName: on ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(CYDS.Tone.text)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                    Text(verbatim: option.shortName).cyText(.cardTitle)
-                    Text("topicPurchase.people \(option.people)").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+            HStack(spacing: 12) {
+                CheinPaperRadio(isOn: on).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: option.shortName)
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                    Text("topicPurchase.people \(option.people)")
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
                 }
-                Spacer(minLength: CYDS.Space.x2)
-                VStack(alignment: .trailing, spacing: CYDS.Space.x1) {
-                    if let price = option.listedPrice, let text = TopicPurchaseMoney.yuan(price) {
-                        Text(verbatim: text).cyText(.cardTitle).monospacedDigit()
-                    } else {
-                        Text("topic.priceUnknown").cyText(.meta)
-                    }
-                    if let each = option.perPersonPrice, let text = TopicPurchaseMoney.yuanOne(each) {
-                        Text("topicPurchase.perPerson \(text)").cyText(.meta).foregroundStyle(CYDS.Tone.text2).monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text(verbatim: money(option.listedPrice))
+                        .font(.chein(.body, weight: .bold))
+                        .foregroundStyle(CheinPaper.ink)
+                    if option.people > 1, let each = option.perPersonPrice, let text = TopicPurchaseMoney.yuanOne(each) {
+                        Text("topicPurchase.perPerson \(text)")
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2)
                     }
                 }
+                .monospacedDigit()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(CYDS.Space.x4)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .buttonStyle(CheinPaperRowPress())
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("topicPurchase.ticket.\(option.id)")
     }
 
     private var sheetTotal: some View {
-        HStack {
-            Text("mp.pass.checkout.total").cyText(.cardTitle)
-            Spacer()
-            if let price = selected?.listedPrice, let text = TopicPurchaseMoney.yuan(price) {
-                Text(verbatim: text).cyText(.numericTitle).monospacedDigit()
-            } else {
-                Text("topic.priceUnknown").cyText(.cardTitle)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("topicPurchase.sheetTotal")
+        L11LiveValueRow(PlayCloseCopy.text("合计", "Total", locale), value: money(selected?.listedPrice), strong: true, separator: false)
+            .accessibilityIdentifier("topicPurchase.sheetTotal")
     }
 
+    /// `¥68`, 免费 for zero, 金额未提供 while the server sent none.
+    private func money(_ amount: Decimal?) -> String {
+        guard let amount else { return text("topic.priceUnknown") }
+        if amount == .zero { return PlayCloseCopy.text("免费", "Free", locale) }
+        return TopicPurchaseMoney.yuan(amount) ?? text("topic.priceUnknown")
+    }
+
+    private func text(_ key: String.LocalizationValue) -> String { appLocalized(key, locale: locale) }
+
     private var orderScreen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: CYDS.Space.x4) {
-                orderHead
-                if checkout.passCoversOrder {
-                    Text("mp.pass.checkout.covered")
-                        .cyText(.bodyCompact)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(CYDS.Space.x3)
-                        .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-                        .accessibilityIdentifier("topicPurchase.passCover")
-                }
-                participantCard
-                billCard
-                if checkout.showsPromo { promoCard }
-                trustCard
-                if let documentURL {
-                    Link("contextSelfPlay.noticeLink", destination: documentURL)
-                        .accessibilityIdentifier("topicPurchase.noticeLink")
-                }
-                if let statusKey {
-                    Text(LocalizedStringKey(statusKey)).cyText(.meta).accessibilityIdentifier("contextSelfPlay.status")
-                }
-                consentAndPay
-            }
-            .padding(CYDS.Space.x4)
+        L11LiveCheckoutPage(title: text("contextSelfPlay.checkoutTitle")) {
+            L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: { orderHead }
+            participantCard
+            billCard
+            rulesGroup
+        } dock: {
+            dock
         }
-        // Liquid Dark (std-refs §5): 支付 is the page's one primary, pinned at the bottom (spinner while paying).
-        .cyBottomCTA { payButton }
         .accessibilityIdentifier("topicPurchase.order")
-        .navigationTitle("contextSelfPlay.checkoutTitle")
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("action.back") { checkingOut = false }
+                Button { checkingOut = false } label: { Image(systemName: "chevron.left") }
+                    .accessibilityLabel(Text("action.back"))
             }
+        }
+        // The approved promo alert, as on the event sign-up: field, 使用, 取消.
+        .alert(text("topicPurchase.promo"), isPresented: $asksPromo) {
+            TextField(text("topicPurchase.promoPlaceholder"), text: $promoDraft)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("topicPurchase.promo")
+            Button(text("topicPurchase.promoApply")) {
+                promoDraft = String(promoDraft.prefix(32))
+                Task { await applyPromo() }
+            }
+            Button(PlayCloseCopy.cancel(locale), role: .cancel) {}
         }
         .task {
             await refreshQuote(promo: promoApplied && phoneLink?.offered == true ? promoDraft : nil)
@@ -233,67 +217,69 @@ struct TopicPurchaseFlowHost: View {
     }
 
     private var orderHead: some View {
-        CYGroupedSectionCard("contextSelfPlay.checkoutTitle") {
+        L11LiveEventRow(name: topicName, line: place?.isEmpty == false ? place : nil) {
             if let coverURL, !coverURL.isEmpty {
                 CYCachedAsyncImage(coverURL)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 160)
-                    .clipped()
-                    .accessibilityHidden(true)
-            }
-            Text(verbatim: topicName).cyText(.sectionTitle).fixedSize(horizontal: false, vertical: true)
-            if let place, !place.isEmpty {
-                Label { Text(verbatim: place) } icon: { Image(systemName: "mappin.and.ellipse") }
-                    .cyText(.meta)
-                    .foregroundStyle(CYDS.Tone.text2)
-            }
-            if let name = selected?.name, !name.isEmpty {
-                Text(verbatim: name).cyText(.cardTitle)
+            } else {
+                CheinPaper.raised.overlay { Image(systemName: "map").foregroundStyle(CheinPaper.ink2) }
             }
         }
     }
 
     private var participantCard: some View {
-        CYGroupedSectionCard("topicPurchase.participant") {
+        L11LiveGroup(text("topicPurchase.participant")) {
             if !participantLoaded {
-                CYLoadingStateView(rows: 1, label: "cy.state.loading")
-            } else if hasAccountName && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                LabeledContent("topicPurchase.name") { Text(verbatim: name) }
-                    .accessibilityIdentifier("contextSelfPlay.name")
-            } else {
-                CYRevolutField(label: appLocalized("topicPurchase.name", locale: locale), text: $name,
-                               placeholder: appLocalized("topicPurchase.namePlaceholder", locale: locale))
-                    .accessibilityIdentifier("contextSelfPlay.name")
-                    .onChange(of: name) { _, _ in reportIdentity() }
-            }
-            if mainlandMobile != nil {
-                LabeledContent("topicPurchase.phoneBound") {
-                    Text(verbatim: maskedPhone)
-                        .accessibilityLabel(Text(verbatim: phoneLink?.offered == true ? CheinPhoneLinkText.spoken(maskedPhone) : maskedPhone))
+                L11LiveCardRow(first: true, padded: false) {
+                    L11LiveLineRow(text("cy.state.loading"), busy: true, separator: false)
                 }
-                .accessibilityIdentifier("contextSelfPlay.phone")
-            } else if phoneLink?.offered == true {
-                Button(action: bindPhone) {
-                    HStack(spacing: CYDS.Space.x2) {
-                        Text(CheinPhoneLinkText.phone.text(lang))
-                        Spacer(minLength: CYDS.Space.x2)
-                        Text(CheinPhoneLinkText.linkRow.text(lang)).foregroundStyle(CYDS.Tone.text2)
-                        Image(systemName: "chevron.right").cyText(.meta).foregroundStyle(CYDS.Tone.text3).accessibilityHidden(true)
+            } else {
+                if hasAccountName && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    L11LiveCardRow(first: true, padded: false) {
+                        L11LiveValueRow(text("topicPurchase.name"), value: name, separator: false)
+                            .accessibilityIdentifier("contextSelfPlay.name")
                     }
-                    .frame(minHeight: CYDS.Size.touch)
-                    .contentShape(Rectangle())
+                } else {
+                    L11LiveCardRow(first: true) { nameField }
                 }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("contextSelfPlay.phone")
-            } else {
-                ProfileEditGapPhoneBindRow(maskedPhone: nil, onTapBindOrRebind: bindPhone)
-                    .accessibilityIdentifier("contextSelfPlay.phone")
-                if bindNote {
-                    Text("topicPurchase.bindUnavailable").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                        .fixedSize(horizontal: false, vertical: true)
+                L11LiveCardRow(first: false, padded: false) { phoneRow }
+                if bindNote && mainlandMobile == nil {
+                    L11LiveCardRow(first: false) {
+                        Text("topicPurchase.bindUnavailable")
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
+        }
+    }
+
+    private var nameField: some View {
+        HStack(spacing: 12) {
+            Text("topicPurchase.name")
+                .font(.chein(.body, weight: .semibold))
+                .accessibilityHidden(true)
+            TextField(text("topicPurchase.namePlaceholder"), text: $name)
+                .multilineTextAlignment(.trailing)
+                .textContentType(.name)
+                .submitLabel(.done)
+                .accessibilityLabel(Text("topicPurchase.name"))
+                .accessibilityIdentifier("contextSelfPlay.name")
+                .onChange(of: name) { _, _ in reportIdentity() }
+        }
+    }
+
+    @ViewBuilder private var phoneRow: some View {
+        if mainlandMobile != nil {
+            L11LiveValueRow(CheinPhoneLinkText.phone.text(lang), value: maskedPhone, separator: false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: CheinPhoneLinkText.phone.text(lang)))
+                .accessibilityValue(Text(verbatim: phoneLink?.offered == true ? CheinPhoneLinkText.spoken(maskedPhone) : maskedPhone))
+                .accessibilityIdentifier("contextSelfPlay.phone")
+        } else {
+            L11LiveValueRow(CheinPhoneLinkText.phone.text(lang), value: CheinPhoneLinkText.linkRow.text(lang),
+                            separator: false, action: bindPhone)
+                .accessibilityIdentifier("contextSelfPlay.phone")
         }
     }
 
@@ -304,117 +290,129 @@ struct TopicPurchaseFlowHost: View {
     }
 
     private var billCard: some View {
-        CYGroupedSectionCard("topicPurchase.bill") {
+        L11LiveGroup {
+            Text(verbatim: PlayCloseCopy.text("费用", "Price", locale))
+        } rows: {
             if checkout.loading {
-                CYLoadingStateView(rows: 2, label: "cy.state.loading")
+                L11LiveCardRow(first: true, padded: false) {
+                    L11LiveLineRow(text("cy.state.loading"), busy: true, separator: false)
+                }
             } else if checkout.lines.isEmpty {
-                Text(selected?.kind == .seatProduct ? "topicPurchase.unavailable" : (checkout.failed || checkout.refused ? "topicPurchase.priceMissing" : "topic.priceUnknown"))
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(CYDS.Tone.text2)
-                    .accessibilityIdentifier("topicPurchase.priceUnknown")
-                if let refusal = checkout.refusal, !refusal.isEmpty {
-                    Text(verbatim: refusal).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                }
-                if selected?.kind == .standard {
-                    Button(action: { Task { await refreshQuote(promo: promoApplied ? promoDraft : nil) } }) {
-                        Text("topicPurchase.retryPrice").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("topicPurchase.retryPrice")
-                }
+                L11LiveCardRow(first: true, padded: false) { priceMissingRow }
             } else {
+                if checkout.passCoversOrder {
+                    L11LiveCardRow(first: true, padded: false) {
+                        L11LiveLineRow(text("mp.pass.checkout.covered"), symbol: "checkmark", separator: false)
+                            .accessibilityIdentifier("topicPurchase.passCover")
+                    }
+                }
                 ForEach(checkout.lines) { line in
-                    billLine(line)
+                    L11LiveCardRow(first: !checkout.passCoversOrder && line.id == checkout.lines.first?.id, padded: false) { billLine(line) }
+                }
+                if checkout.showsPromo {
+                    L11LiveCardRow(first: false, padded: false) { promoRow }
+                }
+                L11LiveCardRow(first: false, padded: false) {
+                    L11LiveValueRow(PlayCloseCopy.text("合计", "Total", locale), value: money(checkout.total), strong: true, separator: false)
+                        .accessibilityIdentifier("topicPurchase.total")
                 }
             }
-            HStack {
-                Text("topicPurchase.total").cyText(.cardTitle)
-                Spacer()
-                if let total = checkout.total, let text = TopicPurchaseMoney.yuan(total) {
-                    Text(verbatim: text).cyText(.numericTitle).monospacedDigit()
-                } else {
-                    Text("topic.priceUnknown").cyText(.cardTitle)
+        } footer: {
+            if checkout.totalKnown {
+                HStack(spacing: 6) {
+                    refundLabel
+                    if checkout.refund != nil { Text(verbatim: "·") }
+                    Text("topicPurchase.people \(checkout.people)")
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("topicPurchase.trust")
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("topicPurchase.total")
         }
     }
 
-    @ViewBuilder private func billLine(_ line: TopicPurchaseBillLine) -> some View {
-        HStack {
-            billLabel(line)
-            Spacer()
-            if line.kind == .pass {
-                Text("registration.pass.covered").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-            } else if let amount = line.amount, let text = TopicPurchaseMoney.yuan(amount) {
-                Text(verbatim: (line.minus ? "−" : "") + text).monospacedDigit()
-            } else {
-                Text("topic.priceUnknown").cyText(.meta)
+    /// No price: a refusal says the server's sentence once, a failed load has one 重试.
+    @ViewBuilder private var priceMissingRow: some View {
+        if let refusal = checkout.refusal, !refusal.isEmpty {
+            L11LiveLineRow(refusal, symbol: "exclamationmark.triangle", separator: false)
+                .accessibilityIdentifier("topicPurchase.priceUnknown")
+        } else if selected?.kind == .standard {
+            L11LiveLineRow(PlayCloseCopy.text("报价加载失败", "Couldn’t load the price", locale), symbol: "exclamationmark.triangle",
+                           actionTitle: text("action.retry"), separator: false) {
+                Task { await refreshQuote(promo: promoApplied ? promoDraft : nil) }
             }
+            .accessibilityIdentifier("topicPurchase.retryPrice")
+        } else {
+            L11LiveLineRow(text("topicPurchase.unavailable"), symbol: "ticket", separator: false)
+                .accessibilityIdentifier("topicPurchase.priceUnknown")
         }
-        .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private func billLabel(_ line: TopicPurchaseBillLine) -> some View {
+    private func billLine(_ line: TopicPurchaseBillLine) -> some View {
+        let label: String
         switch line.kind {
-        case .ticket:
-            Text(verbatim: line.serverLabel ?? "").cyText(.bodyCompact)
-        case .promo:
-            Text("topicPurchase.promo").cyText(.bodyCompact)
-        case .club:
-            Text("topicPurchase.club").cyText(.bodyCompact)
-        case .pass:
-            Text("registration.pass.label").cyText(.bodyCompact)
+        case .ticket: label = line.serverLabel ?? selected?.shortName ?? ""
+        case .promo: label = text("topicPurchase.promo")
+        case .club: label = text("topicPurchase.club")
+        case .pass: label = text("registration.pass.label")
+        }
+        let value: String
+        if line.kind == .pass {
+            value = text("registration.pass.covered")
+        } else if line.minus, let amount = line.amount, let yuan = TopicPurchaseMoney.yuan(amount) {
+            value = "−" + yuan
+        } else {
+            value = money(line.amount)
+        }
+        return L11LiveValueRow(label, value: value, separator: false)
+    }
+
+    /// 优惠码: 输入 opens the alert; an accepted code offers 清除; a refused one says why under the title.
+    @ViewBuilder private var promoRow: some View {
+        if promoBusy {
+            L11LiveLineRow(text("topicPurchase.promoBusy"), busy: true, separator: false)
+        } else if promoApplied {
+            L11LiveLineRow(promoNote ?? text("topicPurchase.promoApplied"), symbol: "checkmark",
+                           actionTitle: text("topicPurchase.promoClear"), separator: false) {
+                Task { await clearPromo() }
+            }
+            .accessibilityIdentifier("topicPurchase.promoNote")
+        } else {
+            L11LiveValueRow(text("topicPurchase.promo"), detail: promoNote, value: PlayCloseCopy.text("输入", "Enter", locale),
+                            separator: false) { asksPromo = true }
+                .accessibilityIdentifier("topicPurchase.promoRow")
         }
     }
 
-    private var promoCard: some View {
-        CYGroupedSectionCard("topicPurchase.promo") {
-            CYRevolutField(label: appLocalized("topicPurchase.promo", locale: locale), text: $promoDraft,
-                           placeholder: appLocalized("topicPurchase.promoPlaceholder", locale: locale), maxLength: 32)
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("topicPurchase.promo")
-            HStack {
-                Button(action: { Task { await applyPromo() } }) {
-                    Text(promoBusy ? "topicPurchase.promoBusy" : "topicPurchase.promoApply")
-                }
-                .buttonStyle(.cy(.secondary, fullWidth: false))
-                .disabled(promoBusy)
-                if promoApplied {
-                    Button("topicPurchase.promoClear") { Task { await clearPromo() } }
-                        .buttonStyle(.cy(.secondary, fullWidth: false))
-                }
-            }
-            if let promoNote, !promoNote.isEmpty {
-                Text(verbatim: promoNote).cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                    .accessibilityIdentifier("topicPurchase.promoNote")
-            }
-        }
-    }
-
-    @ViewBuilder private var trustCard: some View {
-        if checkout.totalKnown || !checkout.noticeLines.isEmpty || checkout.deadlineText != nil {
-            CYGroupedSectionCard {
-                if checkout.totalKnown {
-                    HStack(spacing: CYDS.Space.x2) {
-                        refundLabel
-                        if checkout.refund != nil {
-                            Text(verbatim: "·").foregroundStyle(CYDS.Tone.text2)
-                        }
-                        Text("topicPurchase.people \(checkout.people)").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+    /// What the player may read before paying: until when, the ticket's rules, the notice the consent refers to.
+    @ViewBuilder private var rulesGroup: some View {
+        let deadline = checkout.deadlineText.flatMap { $0.isEmpty ? nil : $0 }
+        if deadline != nil || !checkout.noticeLines.isEmpty || documentURL != nil {
+            L11LiveGroup(PlayCloseCopy.text("购票须知", "Ticket rules", locale)) {
+                if let deadline {
+                    L11LiveCardRow(first: true) {
+                        LabeledContent("topicPurchase.deadline") { Text(verbatim: deadline) }
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("topicPurchase.trust")
                 }
-                if let deadline = checkout.deadlineText, !deadline.isEmpty {
-                    LabeledContent("topicPurchase.deadline") { Text(verbatim: deadline) }
+                ForEach(Array(checkout.noticeLines.enumerated()), id: \.offset) { index, line in
+                    L11LiveCardRow(first: deadline == nil && index == 0) {
+                        Text(verbatim: line).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                if !checkout.noticeLines.isEmpty {
-                    Text("topicPurchase.notice").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                    ForEach(checkout.noticeLines, id: \.self) { line in
-                        Text(verbatim: line).cyText(.meta).fixedSize(horizontal: false, vertical: true)
+                if let documentURL {
+                    L11LiveCardRow(first: deadline == nil && checkout.noticeLines.isEmpty) {
+                        Link(destination: documentURL) {
+                            HStack(spacing: 12) {
+                                Text(verbatim: PlayCloseCopy.text("报名信息提供告知", "Sign-up data notice", locale))
+                                    .font(.chein(.body, weight: .semibold))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Image(systemName: "arrow.up.right")
+                                    .font(.chein(.footnote, weight: .semibold))
+                                    .foregroundStyle(CheinPaper.ink3)
+                                    .accessibilityHidden(true)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("topicPurchase.noticeLink")
                     }
                 }
             }
@@ -424,60 +422,55 @@ struct TopicPurchaseFlowHost: View {
     @ViewBuilder private var refundLabel: some View {
         switch checkout.refund {
         case .full:
-            Text("topicPurchase.trustFull").cyText(.meta)
+            Text("topicPurchase.trustFull")
         case .percent(let value):
-            Text("topicPurchase.trustPercent \(value)").cyText(.meta)
+            Text("topicPurchase.trustPercent \(value)")
         case .notRefundable:
-            Text("topicPurchase.trustNone").cyText(.meta)
+            Text("topicPurchase.trustNone")
         case nil:
             EmptyView()
         }
     }
 
-    @ViewBuilder private var consentAndPay: some View {
-        if alreadyPurchased {
-            Label { Text(CheinPhoneLinkText.alreadyPurchased.text(lang)) } icon: { Image(systemName: "checkmark.circle.fill") }
-                .cyText(.cardTitle)
-                .accessibilityIdentifier("topicPurchase.owned")
-        } else {
-            consentRow
+    /// Everything decided last: the state of the order, the consent, one main button.
+    @ViewBuilder private var dock: some View {
+        if let statusLine {
+            L11LiveDockLine(statusLine, symbol: "exclamationmark.triangle")
+                .accessibilityIdentifier("contextSelfPlay.status")
         }
-    }
-
-    private var consentRow: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            Toggle("contextSelfPlay.consent", isOn: $consented)
-                .disabled(!canEditConsent)
-                .accessibilityIdentifier("contextSelfPlay.consent")
+        if alreadyPurchased {
+            L11LiveDockLine(CheinPhoneLinkText.alreadyPurchased.text(lang), symbol: "checkmark.circle.fill")
+                .accessibilityIdentifier("topicPurchase.owned")
+            L11LiveDockButton(CheinPhoneLinkText.keepPlaying.text(lang), enabled: onPlay != nil) { onPlay?() }
+                .accessibilityIdentifier("topicPurchase.keepPlaying")
+        } else {
             if let quotedPay, quotedPay > .zero, !purchasesEnabled || !paymentEnabled {
-                Text("mp.gate.purchase").cyText(.meta).foregroundStyle(CYDS.Tone.text2)
+                L11LiveDockLine(text("mp.gate.purchase"))
                     .accessibilityIdentifier("topicPurchase.purchaseOff")
             }
+            // Its own consent, never on by default; the same sentence as on the event sign-up.
+            L11LiveConsentLine(text("registration.r3.hostShareConsent"), isOn: consented, enabled: canEditConsent) {
+                consented.toggle()
+            }
+            .accessibilityIdentifier("contextSelfPlay.consent")
+            L11LiveDockButton(payTitle, enabled: canPay && canCreate, busy: paying, action: submit)
+                .accessibilityIdentifier("contextSelfPlay.review")
         }
     }
 
-    @ViewBuilder private var payButton: some View {
-        if alreadyPurchased {
-            Button(action: { onPlay?() }) {
-                Text(CheinPhoneLinkText.keepPlaying.text(lang)).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.cy(.primary))
-            .disabled(onPlay == nil)
-            .accessibilityIdentifier("topicPurchase.keepPlaying")
-        } else {
-            purchaseButton
-        }
+    private var payTitle: String {
+        if payIsFree { return text("topicPurchase.free") }
+        guard let quotedPay, let yuan = TopicPurchaseMoney.yuan(quotedPay) else { return text("contextSelfPlay.pay") }
+        return text("contextSelfPlay.pay") + " " + yuan
     }
 
-    private var purchaseButton: some View {
-        Button(action: submit) {
-            CYBusyLabel(busy: paying) {
-                Text(payIsFree ? "topicPurchase.free" : "contextSelfPlay.pay").frame(maxWidth: .infinity)
-            }
+    private var statusLine: String? {
+        guard let statusKey else { return nil }
+        // The long key text explains the server's checks; the player needs what happened and what to do.
+        if statusKey == "contextSelfPlay.notCreated" {
+            return PlayCloseCopy.text("订单未提交，请重试", "Order not sent. Try again", locale)
         }
-        .buttonStyle(.cy(.primary, busy: paying))
-        .disabled(!canPay || !canCreate || paying)
-        .accessibilityIdentifier("contextSelfPlay.review")
+        return text(String.LocalizationValue(statusKey))
     }
 
     private func openCheckout() {
