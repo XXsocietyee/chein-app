@@ -249,7 +249,7 @@ struct L06NewMessages: View {
                     L06PeopleGroupTitle(copy: live ? CheinCopy(zh: "最近私信", en: "Recent messages") : CheinCopy(zh: "好友", en: "Friends"))
                     if live && liveFailed {
                         L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "联系人加载失败", en: "Couldn't load contacts"),
-                                       detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
+                                       detail: L06StateCopy.network,
                                        actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                             Task { await loadLive() }
                         }

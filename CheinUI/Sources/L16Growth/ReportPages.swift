@@ -1353,6 +1353,17 @@ enum L16ReportDate {
         guard parts.count == 3 else { return stamp }
         return "\(parts[1])/\(parts[2])"
     }
+
+    /// `report-list`: the date of a `yyyy-MM-dd …` stamp (as `MemberReportProgressTime.display` writes it), short:
+    /// 12月12日 前出结论 / Due Dec 12. A stamp that cannot be read gives nil, so the part is left away.
+    static func due(_ stamp: String) -> CheinCopy? {
+        let day = stamp.split(separator: " ").first.map(String.init) ?? ""
+        let parts = day.split(separator: "-").map(String.init)
+        guard parts.count == 3, parts[0].count == 4, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
+              let month = Int(parts[1]), let date = Int(parts[2]), (1...12).contains(month), (1...31).contains(date) else { return nil }
+        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return CheinCopy(zh: "\(month)月\(date)日 前出结论", en: "Due \(names[month - 1]) \(date)")
+    }
 }
 
 struct ReportListPage: View {
@@ -1504,7 +1515,7 @@ struct ReportListPage: View {
                     L16DotStatus(
                         word: report.stage.text(lang),
                         tone: report.tone.color,
-                        rest: [L16ReportDate.short(report.created), report.eta?.text(lang) ?? ""]
+                        rest: [L16ReportDate.short(report.created), report.due?.text(lang) ?? ""] // the list's short form; the detail keeps eta
                     )
                 }
                 Image(systemName: "chevron.right")

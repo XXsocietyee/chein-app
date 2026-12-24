@@ -67,6 +67,19 @@ import XCTest
         XCTAssertEqual(L18TemplateWire.map(filled("bingo"), mode: .story).unsupported, ["bingo"])
     }
 
+    /// 呈现方式: a game that only plays full screen offers no choice and is saved as 整屏; the others keep the author's.
+    func testDisplayChoiceFollowsTheCoreRule() {
+        for game in Self.games where L18TemplateWire.sections[game] != nil {
+            let saved = L18TemplateWire.map(filled(game), mode: .story).draft.advanced
+            XCTAssertEqual(L18TemplateWire.needsFullscreen(game), saved.presentationRequiresFullscreen, game)
+            XCTAssertEqual(saved.explicitPresentation, L18TemplateWire.needsFullscreen(game) ? "fullscreen" : "inline", game)
+        }
+        XCTAssertTrue(L18TemplateWire.needsFullscreen("coin"))
+        XCTAssertFalse(L18TemplateWire.needsFullscreen("dice"))
+        XCTAssertFalse(L18TemplateWire.needsFullscreen("qaPick"))
+        XCTAssertFalse(L18TemplateWire.needsFullscreen(""))
+    }
+
     func testGameFieldsLandInTheirSections() {
         func value(_ game: String, _ section: String, _ field: String) -> String {
             L18TemplateWire.map(filled(game), mode: .story).draft.advanced.text(section, field)

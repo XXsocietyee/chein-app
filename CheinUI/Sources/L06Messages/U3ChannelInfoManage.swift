@@ -69,7 +69,7 @@ struct U3ChannelInfoManageView: View {
             ContentUnavailableView {
                 Label(CheinCopy(zh: "群管理加载失败", en: "Couldn't load group settings").text(lang), systemImage: "exclamationmark.triangle")
             } description: {
-                Text(CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again").text(lang))
+                Text(L06StateCopy.network.text(lang))
             } actions: {
                 Button(CheinCopy(zh: "重试", en: "Retry").text(lang)) { withAnimation(CheinMotion.push) { phase = "normal" } }
                     .buttonStyle(.cheinPrimary)

@@ -82,10 +82,12 @@ class StatesOneLook(unittest.TestCase):
     """Empty, error and signed out: the module's state view; an error names what failed, then 检查网络后重试, then 重试."""
 
     CHECK = 'CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again")'
+    NETWORK = "L06StateCopy.network"
 
     def test_no_old_error_line_in_state_views(self):
+        # Discover keeps 检查网络后重试 (`A1.error`); messages / channel went back to 网络异常 (ui-3 12-24 11:07).
         bad = []
-        for folder in ("L02Discover", "L06Messages", "L07Discord"):
+        for folder in ("L02Discover", "L07Discord"):
             for path in sorted((SRC / folder).glob("*.swift")):
                 if path.name in ("OfficialOps.swift", "L02SavedPaging.swift"):
                     continue
@@ -94,6 +96,17 @@ class StatesOneLook(unittest.TestCase):
                         bad.append(f"{path.name}:{n}")
         self.assertEqual(bad, [])
 
+    def test_messages_and_channel_say_network_error_once(self):
+        bad = [p.name for p in sorted((SRC / "L06Messages").glob("*.swift")) if "检查网络后重试" in p.read_text(encoding="utf-8")]
+        if "检查网络后重试" in read("L01Frame/U3ChannelLivePage.swift"):
+            bad.append("U3ChannelLivePage.swift")
+        self.assertEqual(bad, [])
+        literal = 'CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")'
+        users = {p.name: p.read_text(encoding="utf-8").count(literal) for p in sorted((SRC / "L06Messages").glob("*.swift"))}
+        self.assertEqual({k: v for k, v in users.items() if v}, {"L06StateBox.swift": 1}, "the sentence stands once, as L06StateCopy.network")
+        self.assertIn("static let network = " + literal, read("L06Messages/L06StateBox.swift"))
+        self.assertIn("static let networkLine = " + literal, read("L01Frame/U3ChannelLivePage.swift"))
+
     def test_errors_name_what_failed(self):
         pages = {
             "L06Messages/U3ImListView.swift": ["消息加载失败", "通知加载失败"],
@@ -101,7 +114,7 @@ class StatesOneLook(unittest.TestCase):
             "L06Messages/U3ImNew.swift": ["联系人加载失败"],
             "L06Messages/U3ImRequests.swift": ["私信请求加载失败"],
             "L06Messages/People.swift": ["联系人加载失败"],
-            "L02Discover/TopicActivity.swift": ["主题加载失败", "活动加载失败"],
+            "L02Discover/TopicActivity.swift": ["推荐主题加载失败", "活动加载失败"],
             "L02Discover/G1CMerchantIntro.swift": ["商户入驻加载失败"],
             "L02Discover/SavedNotify.swift": ["提醒设置加载失败"],
         }
@@ -111,17 +124,22 @@ class StatesOneLook(unittest.TestCase):
             for title in titles:
                 self.assertIn(f'CheinCopy(zh: "{title}"', text, rel)
 
+    def test_featured_themes_title(self):
+        # ui-3 12-24 11:07: topic-list and the home-feed theme rail fail with 推荐主题加载失败.
+        self.assertIn('L02TARetryBox(title: CheinCopy(zh: "推荐主题加载失败", en: "Couldn\'t load featured themes"))', read("L02Discover/TopicActivity.swift"))
+        self.assertIn('(kind == 0 ? CheinCopy(zh: "推荐主题加载失败", en: "Couldn\'t load featured themes")', read("L02Discover/HomeFeed.swift"))
+
     def test_im_new_uses_the_state_box(self):
         part = body(read("L06Messages/U3ImNew.swift"), "@ViewBuilder private var content: some View", 1800)
         self.assertNotIn("ContentUnavailableView", part)
-        self.assertIn(self.CHECK, part)
+        self.assertIn(self.NETWORK, part)
         results = body(read("L06Messages/U3ImNew.swift"), "@ViewBuilder private var results: some View", 1400)
         self.assertRegex(results, r'L06StateBox\(icon: "magnifyingglass", title: CheinCopy\(zh: "没有找到「', "no grey line for no results")
 
     def test_im_requests_error_uses_the_state_box(self):
         part = body(read("L06Messages/U3ImRequests.swift"), 'case "error":', 500)
         self.assertNotIn("ContentUnavailableView", part)
-        self.assertIn(self.CHECK, part)
+        self.assertIn(self.NETWORK, part)
 
 
 class CountsWritten(unittest.TestCase):
@@ -209,7 +227,7 @@ class ReviewCopy(unittest.TestCase):
     def test_channel_error_names_what_failed(self):
         part = body(read("L01Frame/U3ChannelLivePage.swift"), "private func unread(_ trouble: U3ChannelLiveStore.Trouble) -> some View", 700)
         self.assertIn('CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages")', part)
-        self.assertIn(StatesOneLook.CHECK, part)
+        self.assertIn("detail: Self.networkLine,", part)
 
     def test_no_edit_note(self):
         self.assertNotIn("只能修改正文", read("L06Messages/PostComposeSheet.swift"))
@@ -218,8 +236,8 @@ class ReviewCopy(unittest.TestCase):
     def test_post_detail_keeps_its_own_titles(self):
         # ui-3 correction 12-24 10:42: 动态加载失败 and 回复没能加载 are the approved page's own words.
         text = read("L06Messages/PostViews.swift")
-        self.assertIn('title: CheinCopy(zh: "动态加载失败", en: "Couldn\'t load updates"), detail: ' + StatesOneLook.CHECK, text)
-        self.assertIn('title: CheinCopy(zh: "回复没能加载", en: "Couldn\'t load replies"), detail: ' + StatesOneLook.CHECK, text)
+        self.assertIn('title: CheinCopy(zh: "动态加载失败", en: "Couldn\'t load updates"), detail: L06StateCopy.network', text)
+        self.assertIn('title: CheinCopy(zh: "回复没能加载", en: "Couldn\'t load replies"), detail: L06StateCopy.network', text)
 
 
 class FriendProfileHeroFade(unittest.TestCase):

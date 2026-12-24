@@ -19,7 +19,7 @@ GROUNDS = {"ground": 0x000000, "surface": 0x1C1C1E, "raised": 0x2C2C2E}
 # The grids that show lit and unlit marks side by side, and the text each must use.
 GRIDS = {
     "CheinUI/Sources/CheinDesign/CheinSealKit.swift": "CheinMarkTone.tile(mark)",  # CheinSeal(grid:)
-    "CheinUI/Sources/L01Frame/L01MeA1.swift": "CheinMarkTone.tile(",  # L01A1Seal(grid:)
+    "CheinUI/Sources/L01Frame/L01MeA1.swift": "CheinSeal(glyph, size: size, rotation: rotation, off: off, grid: grid)",  # L01A1Seal(grid:) = CheinSeal(grid:)
     "CheinUI/Sources/L01Frame/L01HomeA1.swift": "off: !seal.stamped, grid: true",
     "CheinUI/Sources/L01Frame/L01Roam.swift": "CheinMarkTone.tile(on(index) ? .lit : .unlit)",  # streak week chips
     "CheinUI/Sources/L04Passport/PassportPage.swift": "CheinMarkTone.tile(on ? .lit : .unlit)",  # streak week chips

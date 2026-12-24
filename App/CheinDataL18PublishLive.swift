@@ -1181,6 +1181,14 @@ enum L18TemplateWire {
         return Mapped(draft: d, unsupported: missing)
     }
 
+    /// The core's own rule for one game of the form (`presentationRequiresFullscreen`), so the page and the save agree.
+    static func needsFullscreen(_ game: String) -> Bool {
+        guard let section = sections[game] else { return false }
+        var advanced = TemplateAdvancedDraft()
+        advanced.set(section, "enabled", .bool(true))
+        return advanced.presentationRequiresFullscreen
+    }
+
     private static func game(_ form: L18TemplateDraft, section: String, into a: inout TemplateAdvancedDraft, lost: (String) -> Void) {
         func text(_ field: String, _ value: String) { a.set(section, field, .string(trim(value))) }
         a.set(section, "enabled", .bool(true))
@@ -1443,6 +1451,8 @@ final class L18TemplateSaver {
 }
 
 extension L18PublishLive {
+    func l18GameNeedsFullscreen(_ game: String) -> Bool { L18TemplateWire.needsFullscreen(game) }
+
     func l18SaveTemplate(_ draft: L18TemplateDraft, as mode: L18TemplateSaveMode, visit: UUID) async -> L18TemplateSaveResult {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         return await l18TemplateSaver.save(draft, as: mode, visit: visit)

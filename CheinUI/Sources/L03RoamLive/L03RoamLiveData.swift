@@ -297,16 +297,16 @@ enum L03Wire {
     }
 
     /// Route meta line; parts that are unknown (0) are dropped, like the mini-program `metaText`.
-    static func routeLine(_ route: L03Official, lang: CheinLang) -> String {
+    static func routeLine(_ route: L03Official, lang: CheinLang, zhUnit: String = "公里") -> String {
         if route.km > 0 && route.mins > 0 {
-            return L03Data.routeLine(city: route.city.text(lang), km: route.km, mins: route.mins, lang: lang)
+            return L03Data.routeLine(city: route.city.text(lang), km: route.km, mins: route.mins, lang: lang, zhUnit: zhUnit)
         }
         var parts: [String] = []
         let city = route.city.text(lang)
         if !city.isEmpty { parts.append(city) }
         if route.km > 0 {
             let kmText = route.km.rounded() == route.km ? String(format: "%.0f", route.km) : String(format: "%.1f", route.km)
-            parts.append("\(kmText) km")
+            parts.append("\(kmText) \(lang == .en ? "km" : zhUnit)")
         }
         if route.mins > 0 { parts.append(L03Data.stay(route.mins, lang)) }
         return parts.joined(separator: " · ")
