@@ -65,6 +65,9 @@ public enum CheinSafetyResult: Sendable, Equatable {
     case signedOut
     /// The server's own message when it gave one.
     case failed(message: String?)
+    /// The request may have reached the server (it timed out or the connection was lost after it went out), so the
+    /// result is not known. Nothing is sent again on its own; a request the server refused stays `failed`.
+    case unconfirmed
 }
 
 public struct CheinBlockedMember: Sendable, Identifiable, Equatable {
@@ -111,6 +114,23 @@ public enum CheinSafety {
         case .signedOut: return ("请先登录", "Sign in first")
         case .failed(let message?) where !message.isEmpty: return (message, message)
         case .failed: return ("没有提交成功，请稍后再试", "That didn't go through. Try again later.")
+        case .unconfirmed: return ("暂时无法确认结果", "Result not confirmed")
+        }
+    }
+
+    /// A report whose result is not known: the title, the one line under it and the action's page (the report
+    /// history shows whether it arrived).
+    public static let reportUnconfirmedTitle = (zh: "暂时无法确认提交结果", en: "Submission not confirmed")
+    public static let reportUnconfirmedLine = (zh: "请在举报记录中查看", en: "Check your reports")
+    public static let reportUnconfirmedPage = "report-list"
+
+    /// True for a transport error after which the request may have arrived (timeout, connection lost after it went
+    /// out). Every other error, and every answer of the server, is a plain failure.
+    public static func isUnconfirmed(_ error: Error) -> Bool {
+        guard let transport = error as? URLError else { return false }
+        switch transport.code {
+        case .timedOut, .networkConnectionLost: return true
+        default: return false
         }
     }
 }

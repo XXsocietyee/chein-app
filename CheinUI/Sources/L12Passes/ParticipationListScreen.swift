@@ -109,8 +109,9 @@ struct ParticipationListScreen: View {
             }
             .refreshable { await refresh() }
         }
-        .sheet(item: $picked) { record in
-            L12RecordSheet(record: record, receiptID: feed == nil ? "k1" : record.id) { id, params in
+        // The kit sheet frame (C · medium): detents, drag indicator and corner radius come from CheinDesign.
+        .cheinSheet(item: $picked) { record in
+            L12RecordSheet(record: record, receiptID: feed == nil ? "k1" : record.id, showsCharacter: feed == nil) { id, params in
                 picked = nil
                 session.open(CheinLink.to(id), params: params)
             }
@@ -225,10 +226,14 @@ struct ParticipationListScreen: View {
             } label: {
                 Label(L12Copy.fullDetails.text(lang), systemImage: "doc.text")
             }
-            Button {
-                session.open(CheinLink.to("character"))
-            } label: {
-                Label(L12Copy.myCharacter.text(lang), systemImage: "person.crop.rectangle")
+            // Live has no character read for a record: `character` maps back to this list (L16), so the row is
+            // preview-only.
+            if feed == nil {
+                Button {
+                    session.open(CheinLink.to("character"))
+                } label: {
+                    Label(L12Copy.myCharacter.text(lang), systemImage: "person.crop.rectangle")
+                }
             }
         }
     }
@@ -354,6 +359,8 @@ private struct L12RecordSheet: View {
     @Environment(\.dismiss) private var dismiss
     let record: L12Record
     let receiptID: String
+    /// Previews only: live has no character read for a record.
+    let showsCharacter: Bool
     let open: (String, [String: String]) -> Void
 
     private var dot: Color {
@@ -405,9 +412,11 @@ private struct L12RecordSheet: View {
                         CheinPaperA1Row(lead: .well("doc.text.fill"), title: L12Copy.fullDetails.text(lang), divider: record.voucher, action: {
                             open("participation-detail", ["id": record.id])
                         })
-                        CheinPaperA1Row(lead: .well("person.fill"), title: L12Copy.myCharacter.text(lang), divider: true, action: {
-                            open("character", [:])
-                        })
+                        if showsCharacter {
+                            CheinPaperA1Row(lead: .well("person.fill"), title: L12Copy.myCharacter.text(lang), divider: true, action: {
+                                open("character", [:])
+                            })
+                        }
                     }
                 }
                 .padding(.top, 8)
@@ -430,8 +439,5 @@ private struct L12RecordSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(CheinPaper.ground)
     }
 }

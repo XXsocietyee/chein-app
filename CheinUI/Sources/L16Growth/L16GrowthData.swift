@@ -72,8 +72,10 @@ public struct L16LiveBoardRow: Sendable, Equatable {
     public let name: String
     public let avatarURL: String?
     public let points: Int
-    public init(rank: Int, name: String, avatarURL: String?, points: Int) {
-        self.rank = rank; self.name = name; self.avatarURL = avatarURL; self.points = points
+    /// The player's member id (digits) when the server sends one; only then does the row open the profile.
+    public let memberID: String?
+    public init(rank: Int, name: String, avatarURL: String?, points: Int, memberID: String? = nil) {
+        self.rank = rank; self.name = name; self.avatarURL = avatarURL; self.points = points; self.memberID = memberID
     }
 }
 
@@ -274,12 +276,35 @@ public struct L16LiveBounties: Sendable, Equatable {
     /// QA-164: the signed-in player's public invite link (MP myinvite shares `/pages/index/index?inviter=<userId>`);
     /// nil while signed out or without a share base, which hides 复制链接.
     var inviteLink: String? { get }
+    /// True for a player of the US market (the app's `UserMarketMemory.legalDocumentMarket`, as for the legal
+    /// documents): the complaint's contact field asks for an e-mail address instead of 手机号/微信.
+    var contactIsEmail: Bool { get }
 }
 
 extension L16GrowthData {
     public var inviteLink: String? { nil }
+    public var contactIsEmail: Bool { false }
 }
 
 @MainActor enum L16Live {
-    static var data: (any L16GrowthData)? { CheinData.resolve((any L16GrowthData).self) }
+    #if DEBUG
+    /// `<page>@live` in CheinHost only (`L16LiveSample.install`); nil in the app, which registers its own provider.
+    static var scripted: (any L16GrowthData)?
+    static var scriptedSafety: (any CheinSafetyData)?
+    #endif
+
+    static var data: (any L16GrowthData)? {
+        #if DEBUG
+        if let scripted, CheinData.samplesAllowed { return scripted }
+        #endif
+        return CheinData.resolve((any L16GrowthData).self)
+    }
+
+    /// The report write: the app's `CheinSafety.data`, or the scripted one of `report@live`.
+    static var safety: (any CheinSafetyData)? {
+        #if DEBUG
+        if let scriptedSafety, CheinData.samplesAllowed { return scriptedSafety }
+        #endif
+        return CheinSafety.data
+    }
 }

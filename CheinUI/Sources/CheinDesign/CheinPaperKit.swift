@@ -176,7 +176,7 @@ public struct CheinPaperA1Row<Value: View>: View {
                     action()
                 } label: { row }
                 .buttonStyle(CheinPaperA1RowPress())
-                .sensoryFeedback(.selection, trigger: taps)
+                .cheinHaptic(.selection, trigger: taps)
             } else {
                 row.accessibilityElement(children: .combine)
             }
