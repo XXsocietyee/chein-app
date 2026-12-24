@@ -160,8 +160,12 @@ struct EventOpsScreen: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(state: String) {
+    /// `openSeries`: a series whose 日期清单 opens once the hub is read (DEBUG `club-event-ops@live` only).
+    init(state: String, openSeries: String? = nil) {
         _mode = State(initialValue: state)
+        #if DEBUG
+        _expanded = State(initialValue: openSeries)
+        #endif
         // Live (a provider registered) and Release: every block starts empty and is filled only by `applyLive`.
         let emptyRoster: [String: [Person]] = ["registered": [], "waitlist": [], "arrived": [], "noShow": []]
         let defaultLeads: [CheinCopy] = [Self.ownerLead]
