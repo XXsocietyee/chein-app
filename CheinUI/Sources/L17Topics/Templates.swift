@@ -341,12 +341,14 @@ struct L17TemplateDetail: View {
                         .monospacedDigit()
                         .foregroundStyle(CheinPaper.ink2)
                 }
-                .frame(minHeight: CheinHit.minimum, alignment: .leading)
+                // proto .r2-hero-meta{margin-top:14px}: the line keeps its own height; the hit area reaches past it.
+                .padding(.vertical, L17TplHit.outset)
                 .contentShape(Rectangle())
+                .padding(.vertical, -L17TplHit.outset)
             }
             .buttonStyle(L17PressStyle())
             .disabled(L17Live.isLive)
-            .padding(.top, 2)
+            .padding(.top, 14)
             .accessibilityLabel(Text(L17Copy("评分 \(rating)", "Rated \(rating)").text(lang)))
         }
     }
@@ -380,7 +382,7 @@ struct L17TemplateDetail: View {
                 session.go("my-projects", params: ["tab": "template"], state: "templates")
             }
         } else if signedOut {
-            L17TplStatusLine(tint: CheinPaper.ink3, word: L17Copy("未登录 · 登录后可以应用和收藏", "Signed out · sign in to use and save"), link: L17Copy("登录", "Sign in")) {
+            L17TplStatusLine(tint: CheinPaper.ink3, word: L17Copy("未登录", "Signed out"), link: L17Copy("登录", "Sign in")) {
                 session.go("login")
             }
         }

@@ -454,6 +454,9 @@ struct L17InfoDetail: View {
                             L17Text(item, style: .body)
                                 .lineSpacing(L17Metric.tight)
                         }
+                        // `.r2a-doc` 17/1.65 = 28 pt lines: 8 pt leading between the lines of a point, its half above and
+                        // below a point, then `li{margin:0 0 8px}`: 36 pt from point to point.
+                        .padding(.vertical, L17Metric.tight / 2)
                     }
                 }
                 .padding(.bottom, 14)

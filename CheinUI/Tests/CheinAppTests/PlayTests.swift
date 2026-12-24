@@ -48,13 +48,16 @@ import Testing
     #expect(L19RootParams.filter("theme-picker", pushed).isEmpty)
 }
 
-/// journey-ways-in-1224: the live play page reads only its scope. `registrationId` has no reader there (the old play
-/// used it only for the wallet's entry code, which the live play page does not draw), and `inviteCode` never reaches
-/// play-session (`NotificationTapPage.playSessionReadsInvite` stays off until the games lead adds the reader).
-@Test func playSessionGetsNoRegistrationAndNoInviteCode() {
+/// journey-ways-in-1224: the live play page reads only its scope. `registrationId` (plain digits) comes along with a
+/// scope for the finish page's 查看成绩 and never opens a play alone; `inviteCode` never reaches play-session
+/// (`NotificationTapPage.playSessionReadsInvite` stays off until the games lead adds the reader).
+@Test func playSessionTakesARegistrationOnlyWithItsScopeAndNoInviteCode() {
     let pushed = ["activityId": "9", "topicId": "4", "registrationId": "77", "inviteCode": "ab-12"]
-    #expect(L19RootParams.filter("play-session", pushed) == ["activityId": "9", "topicId": "4"])
+    #expect(L19RootParams.filter("play-session", pushed) == ["activityId": "9", "topicId": "4", "registrationId": "77"])
+    #expect(L19RootParams.filter("play-session", ["activityId": "9", "registrationId": "07x"]) == ["activityId": "9"])
     #expect(L19RootParams.filter("play-session", ["registrationId": "77"]).isEmpty)
+    #expect(L19FinishRecordView.reportParams(["activityId": "9", "registrationId": "77", "title": "x"])
+        == ["activityId": "9", "registrationId": "77"])
     #expect(L19RootParams.filter("play-session", ["inviteCode": "ab-12"]).isEmpty)
 }
 

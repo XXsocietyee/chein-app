@@ -299,13 +299,6 @@ struct PostComposeView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("post-compose.body-error")
             }
-            if layout.editNote {
-                Text(CheinCopy(zh: "只能修改正文", en: "Only the text can be edited").text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 2)
-            }
             if layout.pictures, !photos.isEmpty {
                 photoStrip
                     .padding(.top, CheinRadius.xs)

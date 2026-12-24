@@ -106,7 +106,8 @@ struct L02Search: View {
                         Text(CheinCopy(zh: "类别", en: "Category").l02(lang))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinPaper.ink2)
-                            .padding(.horizontal, 36)
+                            // On the line of 最近 / 热门 (`sectionHead`): the approved final layer sets 16 (`--fk-m`).
+                            .padding(.horizontal, CheinPaperMetric.side)
                             .padding(.top, 22)
                             .padding(.bottom, 8)
                             .accessibilityAddTraits(.isHeader)

@@ -580,7 +580,8 @@ public struct L11LiveSuccessHeader: View {
                 .foregroundStyle(CheinPaper.ink2)
                 .padding(.bottom, 6)
             Text(title)
-                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                // `.r2ta-done .r2-moment{font-size:40px}`; grows with the text size, never cut (no fixed height).
+                .font(.cheinSerif(40, relativeTo: .largeTitle))
                 .tracking(CheinPaperMetric.serifTracking)
                 .foregroundStyle(CheinPaper.ink)
                 .fixedSize(horizontal: false, vertical: true)

@@ -578,8 +578,7 @@ private struct L17Chrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // The system swipe pops the page; while a stage sheet is up it must not pop the page under it.
-            .cheinSystemSwipeBack(session.stage.stack.isEmpty ? nil : false)
+            // The system swipe is gated by L17Host (`hasOverlay` includes the stage sheet): one rule per page.
             .allowsHitTesting(session.stage.stack.isEmpty)
             .accessibilityElement(children: .contain)
             .accessibilityHidden(!session.stage.stack.isEmpty)
