@@ -140,13 +140,11 @@ public struct QZKit: Equatable, Sendable {
 
     /// 玩家的作答 → 现有接口。没做完、对不上题面回 nil。
     public func whole(_ payload: QZPayload) -> Write? {
-        guard QZSession.fits(payload, question.body) else { return nil }
+        guard QZSession.fits(payload, question) else { return nil }
         switch (payload, question.body) {
         // 多选只认 optionIds，单选只认 optionId：发错了服务器不报错，会当成另一种读
         case let (.picks(ids), .choice(items)):
-            guard question.isMulti else { return nil }
             return Write(action: "SUBMIT_QA", payload: ["optionIds": .array(items.map(\.id).filter { ids.contains($0) }.map(JSONValue.string))])
-        case (.pick, .choice) where question.isMulti: return nil
         case let (.pick(_, id), _): return Write(action: "SUBMIT_QA", payload: ["optionId": .string(id)])
         case let (.branch(_, id), _): return Write(action: "CHOOSE", payload: ["optionId": .string(id)])
         case let (.order(ids), _): return Write(action: "SUBMIT_SORT", payload: ["order": .array(ids.map(JSONValue.string))])
@@ -199,7 +197,7 @@ public struct QZKit: Equatable, Sendable {
         case .order: said = .order(c["lastOrder"].texts)
         case .match, .sorting, .story: said = nil
         }
-        return said.flatMap { QZSession.fits($0, body) ? $0 : nil }
+        return said.flatMap { QZSession.fits($0, question) ? $0 : nil }
     }
 }
 

@@ -179,7 +179,7 @@ public struct QZChoiceDotVoice: Identifiable, Equatable, Sendable {
         for (i, item) in options.enumerated() {
             guard let a = ring.angles[i], many.isOn.indices.contains(i) else { continue }
             let on = many.isOn[i], x = l.width / 2 + cos(a) * ring.reach, y = ring.centerY + sin(a) * ring.reach
-            out.append(QZChoiceDotVoice(id: item.id, option: i, label: item.text, value: QZChoiceMultiVoice.state(isOn: on, isWaiting: isWaiting, isUnsent: desk.isUnsent, isRight: false),
+            out.append(QZChoiceDotVoice(id: item.id, option: i, label: item.text, value: QZChoiceMultiVoice.state(isOn: on, isWaiting: isWaiting, isUnsent: desk.isUnsent),
                                         rect: QZRect(x: x - ring.r, y: y - ring.r, width: ring.r * 2, height: ring.r * 2),
                                         canChoose: !isWaiting && phase.canTouch, isSelected: on, priority: 90 - Double(i)))
         }

@@ -44,14 +44,13 @@ public struct QZChoiceBambooLayout: Equatable, Sendable {
 
     /// 多选（multi.js 开头、q-choice/index.js 的 top 和 bottom）：从题面底下 44 起，窄屏 57；到交的按钮上面 12 止。
     /// `context.bottom` 就是按钮的下沿，按钮高 52。
-    public static func multiStart(_ context: QZContext, hintLines: Int) -> Double {
-        context.top + max(context.width < 390 ? 57 : 44, hintLines > 0 ? 22 + 22 * Double(hintLines) : 0)
-    }
+    /// 提示、回应有三四行时不重排，由 `QZChoiceBambooMultiYield` 临时让。
+    public static func multiStart(_ context: QZContext) -> Double { context.top + (context.width < 390 ? 57 : 44) }
     public static func multiEnd(_ context: QZContext) -> Double { context.bottom - QZShellLayout.buttonHeight - 12 }
 
     /// `isMulti`：不在竹片上写回应，不用给它留地方；最下面让给交的按钮。
     public init(texts: [String], context: QZContext, hintLines: Int = 0, isMulti: Bool = false, measure: Measure) {
-        let start = isMulti ? Self.multiStart(context, hintLines: hintLines) : context.top + Self.gap(hintLines: hintLines)
+        let start = isMulti ? Self.multiStart(context) : context.top + Self.gap(hintLines: hintLines)
         let end = isMulti ? Self.multiEnd(context) : context.bottom + Self.below
         let column = context.width - 92, room = max(1, end - start - Self.cap * 2)
         var chosen: [(lines: [QZChoiceBambooLine], w: Double, h: Double, need: Double)] = [], isTight = false

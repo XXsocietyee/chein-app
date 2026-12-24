@@ -159,6 +159,8 @@ final class QZChoiceDotModel {
     @ObservationIgnored private(set) var isTouching = false
     @ObservationIgnored private var options: [QZItem] = []
     @ObservationIgnored private var draft: (question: QZQuestion, scope: String)?
+    /// 上一次记到本机的是哪几颗。
+    @ObservationIgnored private var noted: [Int]?
     @ObservationIgnored private var phase: QZSession.Phase = .entering
     @ObservationIgnored private var last: Date?
     @ObservationIgnored private var waiting: (question: QZQuestion, context: QZContext)?
@@ -168,7 +170,7 @@ final class QZChoiceDotModel {
         return QZChoiceDotLayout(title: question.title, options: items.map(\.text), context: context, isMulti: question.isMulti, measure: QZChoiceDotFont.measure(context.look))
     }
 
-    func reset() { desk = nil; isOpen = false; isTouching = false; last = nil; waiting = nil; options = []; voices = []; button = ""; draft = nil }
+    func reset() { desk = nil; isOpen = false; isTouching = false; last = nil; waiting = nil; options = []; voices = []; button = ""; draft = nil; noted = nil }
 
     func open(_ question: QZQuestion, _ phase: QZSession.Phase, _ context: QZContext, scope: String) -> [QZEvent] {
         guard desk == nil, case let .choice(items) = question.body, let layout = Self.layout(question, context) else { return [] }
@@ -263,7 +265,10 @@ final class QZChoiceDotModel {
         if handTop != top, !isTouching { handTop = top }
         let text = desk.button(phase)
         if button != text { button = text }
-        if let draft { QZChoiceDraft.set(phase.isOver ? [] : desk.picks.map { options[$0].id }, draft.question, scope: draft.scope) }
+        if let draft {
+            let picks = phase.isOver ? [] : desk.picks
+            if picks != noted { noted = picks; QZChoiceDraft.set(picks.map { options[$0].id }, draft.question, scope: draft.scope) }
+        }
         let next = QZChoiceDotVoice.all(desk, options: options, phase: phase)
         if voices != next { voices = next }
     }

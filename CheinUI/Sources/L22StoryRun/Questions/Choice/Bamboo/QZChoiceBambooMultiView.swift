@@ -16,17 +16,20 @@ extension EnvironmentValues {
 /// 竹简多选：一根竹简往右抽，抽出一半停住，再点一下推回去；底下的按钮才算交。照小程序 q-choice 的 `q.multi` 那几处。
 /// 坐标从屏幕左上角算，和 `QZContext` 的 top、bottom 一致。
 struct QZChoiceBambooMultiView: View {
-    let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
+    private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
     @State private var model: QZChoiceBambooMultiModel?
     @State private var yielded = QZChoiceBambooMultiYield()
     @Environment(\.qzQuestionReady) private var ready
-    @Environment(\.qzChoiceDotStory) private var story
     @Environment(\.qzStoryScope) private var scope
     @Environment(\.qzMessageHeight) private var message
-    /// 换了这些就重新摆：哪道题、多大的屏、提示占几行。
-    private struct Job: Equatable { let id: String, body: QZBody, hint: String, look: Look, reduced: Bool, width: Double, top: Double, bottom: Double }
+    /// 换了这些就重新摆：哪道题、多大的屏。
+    private struct Job: Equatable { let id: String, body: QZBody, look: Look, reduced: Bool, width: Double, top: Double, bottom: Double }
     private var job: Job {
-        Job(id: question.id, body: question.body, hint: story.hint, look: context.look, reduced: context.reduced, width: context.width, top: context.top, bottom: context.bottom)
+        Job(id: question.id, body: question.body, look: context.look, reduced: context.reduced, width: context.width, top: context.top, bottom: context.bottom)
+    }
+
+    init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
+        self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
     }
 
     /// 站住以后那一张的上沿：外壳从这里接过成品，不跳。
@@ -48,7 +51,6 @@ struct QZChoiceBambooMultiView: View {
         .onAppear(perform: open)
         .task(id: job) {
             open()
-            if case let .choice(items) = question.body { QZChoiceBambooFace.note(hint: story.hint, items.map(\.text), context) }
             await model?.prepare(context)
             follow()
             if model?.map != nil { ready?() }
@@ -86,36 +88,38 @@ private struct QZChoiceBambooMultiBench: View {
         if let map = model.map {
             let height = max(0, context.bottom - QZShellLayout.buttonHeight - map.origin), pivot = model.restTop - map.origin
             ZStack(alignment: .topLeading) {
-                TimelineView(.animation(minimumInterval: model.isQuiet ? 0.1 : 1.0 / 60, paused: model.isStill)) { timeline in
-                    QZChoiceBambooMultiScene(model: model, context: context)
-                        .onChange(of: timeline.date) { _, now in model.tick(now) }
+                ZStack(alignment: .topLeading) {
+                    TimelineView(.animation(minimumInterval: model.isQuiet ? 0.1 : 1.0 / 60, paused: model.isStill)) { timeline in
+                        QZChoiceBambooMultiScene(model: model, context: context)
+                            .onChange(of: timeline.date) { _, now in model.tick(now) }
+                    }
+                    .allowsHitTesting(false)
+                    voices(map)
                 }
+                .frame(width: map.width, height: map.height, alignment: .topLeading)
+                .scaleEffect(yielded.scale, anchor: UnitPoint(x: 0.5, y: pivot / max(1, map.height)))
+                .offset(y: map.origin + yielded.y)
                 .allowsHitTesting(false)
-                voices(map)
+                // 收手的一层不跟着让：按现在让到哪换算
+                Color.clear
+                    .frame(width: map.width, height: height)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                            .updating($isPressing) { _, state, _ in state = true }
+                            .onChanged { value in
+                                if !model.isPressing { model.down(x: Double(value.startLocation.x), y: inside(value.startLocation.y, map)) }
+                                let at = value.steady
+                                model.move(x: Double(at.x), dy: Double(at.y - value.startLocation.y))
+                            }
+                            .onEnded { _ in model.up(cancelled: false) }
+                    )
+                    .offset(y: map.origin)
+                    .allowsHitTesting(!model.isUnsent)
+                    .accessibilityHidden(true)
+                    // 手势被系统收走时没有 onEnded：当作没碰
+                    .onChange(of: isPressing) { _, on in if !on { model.letGo() } }
             }
-            .frame(width: map.width, height: map.height, alignment: .topLeading)
-            .scaleEffect(yielded.scale, anchor: UnitPoint(x: 0.5, y: pivot / max(1, map.height)))
-            .offset(y: map.origin + yielded.y)
-            .allowsHitTesting(false)
-            // 收手的一层不跟着让：按现在让到哪换算
-            Color.clear
-                .frame(width: map.width, height: height)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                        .updating($isPressing) { _, state, _ in state = true }
-                        .onChanged { value in
-                            if !model.isPressing { model.down(x: Double(value.startLocation.x), y: inside(value.startLocation.y, map)) }
-                            let at = value.steady
-                            model.move(x: Double(at.x), dy: Double(at.y - value.startLocation.y))
-                        }
-                        .onEnded { _ in model.up(cancelled: false) }
-                )
-                .offset(y: map.origin)
-                .allowsHitTesting(!model.isUnsent)
-                .accessibilityHidden(true)
-                // 手势被系统收走时没有 onEnded：当作没碰
-                .onChange(of: isPressing) { _, on in if !on { model.letGo() } }
         }
     }
 
@@ -194,11 +198,11 @@ final class QZChoiceBambooMultiModel {
 
     /// 题面量好高度、换了屏幕宽、换了主题：重新摆一叠，抽着的还抽着。手里正拖着、等着结果的时候先不换。
     func prepare(_ context: QZContext) async {
-        let texts = items.map(\.text), hintLines = QZChoiceBambooFace.hintLines(question, texts), key = QZChoiceBambooModel.Key(context, hintLines: hintLines)
+        let texts = items.map(\.text), key = QZChoiceBambooModel.Key(context, hintLines: 0)
         guard key != made else { waiting = nil; return }
         if isBusy { waiting = context; return }
         waiting = nil
-        let layout = QZChoiceBambooFace.layout(texts, context, hintLines: hintLines, isMulti: true)
+        let layout = QZChoiceBambooFace.layout(texts, context, hintLines: 0, isMulti: true)
         let map = QZChoiceBambooMap(layout: layout, context: context, left: QZChoiceBambooMulti.left)
         guard let art = await QZChoiceBambooArt.load(map, context.look), !Task.isCancelled else { return }
         if isBusy { waiting = context; return }
@@ -351,10 +355,10 @@ final class QZChoiceBambooMultiModel {
         let stack = bench.stack, unsent = stack.isUnsent, text = phase.canTouch ? stack.button : ""
         if unsent != isUnsent { isUnsent = unsent }
         if text != button { button = text }
-        let isRight = stack.stage == .win || stack.stage == .done, isWaiting = stack.stage == .hold
+        let isDone = stack.stage == .win || stack.stage == .done, isWaiting = stack.stage == .hold
         let next = items.indices.map { i -> QZChoiceBambooVoiceItem in
             let slat = bench.layout.slats[i], on = stack.slats[i].isOn
-            return QZChoiceBambooVoiceItem(id: items[i].id, index: i, label: items[i].text, value: QZChoiceMultiVoice.state(isOn: on, isWaiting: isWaiting, isUnsent: unsent, isRight: isRight),
+            return QZChoiceBambooVoiceItem(id: items[i].id, index: i, label: items[i].text, value: QZChoiceMultiVoice.state(isOn: on, isWaiting: isWaiting, isUnsent: unsent, isDone: isDone),
                                            canChoose: stack.canTouch, isSelected: on, top: slat.top, height: slat.extent)
         }
         if next != voices { voices = next }
@@ -378,7 +382,7 @@ struct QZChoiceBambooMultiKeepsake: View {
         guard case let .choice(items) = question.body, (1...6).contains(items.count), case let .picks(ids) = answer else { return nil }
         let on = items.indices.filter { ids.contains(items[$0].id) }
         guard !on.isEmpty else { return nil }
-        let texts = items.map(\.text), layout = QZChoiceBambooFace.layout(texts, context, hintLines: QZChoiceBambooFace.hintLines(question, texts), isMulti: true)
+        let layout = QZChoiceBambooFace.layout(items.map(\.text), context, hintLines: 0, isMulti: true)
         return Finished(stack: .finished(on, layout: layout, look: context.look), layout: layout, map: QZChoiceBambooMap(layout: layout, context: context, left: QZChoiceBambooMulti.left))
     }
 

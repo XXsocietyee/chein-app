@@ -161,7 +161,7 @@ public struct QZShell: Equatable, Sendable {
         case let (.placement(new), .placement(old)?) where new.allSatisfy({ old[$0.key] == $0.value }): return .delivered
         default: break
         }
-        return QZSession.fits(payload, question.body) ? .waiting : .unknown
+        return QZSession.fits(payload, question) ? .waiting : .unknown
     }
 
     // MARK: 看得见的样子

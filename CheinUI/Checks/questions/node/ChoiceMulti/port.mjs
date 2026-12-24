@@ -95,3 +95,10 @@ export class Dots {
     if (this.state === 'hold' && this.isOn[i] && !this.reduced && !this.isUnsent) r *= 1 + Math.sin(this.time * 70 + i) * 0.012 * Math.min(1, this.t * 3); return [x, y, r];
   }
 }
+/** `QZChoiceBambooMulti.values`：着色器的 120 个数。map 是 QZChoiceBambooMap 里要用的几样。 */
+export function values(m, { width, origin, inkW, inkH, imageW, imageH, inkY, glowY, glowW, glowH, centered, size }, light) {
+  const d = 2, u = new Float64Array(120), n = m.slats.length, y = v => (v - origin) * d, first = m.slats[0], last = m.slats[n - 1], end = last.top + last.height, top = first.top - 16, bottom = end + 16;
+  u.set([inkW, inkH, 22 * d, y(top), (width - 44) * d, (bottom - top) * d, y(m.jaws[0]), y(m.jaws[1]), m.reduced ? 0 : m.time, m.shown, light ? 1 : 0, cl((size - 12) / 24), m.glow, 0, Math.min(1, m.dust), 1, (centered ? width / 2 : 48) * d, 0, imageW, imageH, inkY, glowY, glowW, glowH]);
+  m.slats.forEach((s, i) => { u.set([y(s.top), y(s.top + s.height), y(s.home), s.extent * d], 24 + i * 4); u.set([Math.min(1, s.squash), s.fail, s.win], 56 + i * 4); u[88 + i] = (s.pull + s.shake) * 30 * d; });
+  [[first.top - 16, first.top], [end, end + 16]].forEach(([a, b], k) => { const i = 24 + (n + k) * 4; u.set([y(a), y(b), 0, 16 * d], i); u[i + 32] = 2; }); return u;
+}

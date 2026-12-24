@@ -332,8 +332,8 @@ public enum QZChoiceMultiPet {
 
 /// 旁白念的话。只说玩家做了什么、服务器说了什么。
 public enum QZChoiceMultiVoice {
-    public static func state(isOn: Bool, isWaiting: Bool, isUnsent: Bool, isRight: Bool) -> String {
+    public static func state(isOn: Bool, isWaiting: Bool, isUnsent: Bool, isDone: Bool = false) -> String {
         guard isOn else { return "没选" }
-        return isRight ? "对了" : isUnsent ? "已选，没送到" : isWaiting ? "已选，等结果" : "已选"
+        return isDone ? "对了" : isUnsent ? "已选，没送到" : isWaiting ? "已选，等结果" : "已选"
     }
 }

@@ -30,7 +30,7 @@ const LOOKS = { q: 'paper' }, seg = { qa: 'qa', hangman: 'hangman', sort: 'sort'
 const kitView = c => (c.side ? mini.C.sideKit({ side: { tries: 0, done: false, reply: null, question: { kit: c.kit, config: c.config, ...(c.title ? { q: c.title } : {}) } } }) : mini.view.pickPlayKit({ sessionId: 's', version: 1, playKit: { [seg[c.kit]]: c.config } }, new Date(0)));
 const KIND = k => (k === 'choice-dot' ? 'choice' : k || null);
 /** App 的作答 → contract.js 认的样子 */
-const forMini = (p, d) => ({ pick: () => ({ index: p.index }), branch: () => ({ index: p.index }), slots: () => ({ picks: p.map }), order: () => ({ order: p.ids }), pairs: () => ({ pairs: p.list }), placement: () => ({ placement: p.map }), round: () => ({ bin: p.bin, rows: p.rows, in: p.inside }) })[p.t]();
+const forMini = (p, d) => ({ pick: () => ({ index: p.index }), picks: () => ({ indexes: p.ids.map(id => d.options.findIndex(o => o.id === id)) }), branch: () => ({ index: p.index }), slots: () => ({ picks: p.map }), order: () => ({ order: p.ids }), pairs: () => ({ pairs: p.list }), placement: () => ({ placement: p.map }), round: () => ({ bin: p.bin, rows: p.rows, in: p.inside }) })[p.t]();
 function miniKit(c) {
   const k = kitView(c), kind = KIND(mini.C.kindOf(k, LOOKS.q)); if (!kind) return { kind: null };
   const d = mini.C.question(k, LOOKS.q), type = k.type, face = kind === 'spell' ? { slots: d.slots.map(s => [s.i, s.kind, s.ch]), pool: d.pool } : kind === 'story' ? { step: d.stepId, text: d.body, options: d.options.map(o => [o.id, o.label]) }
@@ -69,11 +69,12 @@ head('照抄的 JS 还对得上 Swift 吗');
 // ---------- 流程 ----------
 const it = (t, p) => t.map((text, i) => ({ id: p + (i + 1), text }));
 const Q = {
-  choice: { kind: 'choice', items: it('甲乙丙'.split(''), 'o') }, image: { kind: 'image', items: it('甲乙丙'.split(''), 'o') }, spell: { kind: 'spell', slots: ['振', '威', '', '', '第'].map((c, index) => ({ index, kind: c ? 'PREFILLED' : 'BLANK', char: c })), pool: ['将', '军', '酱', '浆'] },
+  choice: { kind: 'choice', items: it('甲乙丙'.split(''), 'o') }, multi: { kind: 'choice', items: it('甲乙丙'.split(''), 'o') }, image: { kind: 'image', items: it('甲乙丙'.split(''), 'o') }, spell: { kind: 'spell', slots: ['振', '威', '', '', '第'].map((c, index) => ({ index, kind: c ? 'PREFILLED' : 'BLANK', char: c })), pool: ['将', '军', '酱', '浆'] },
   order: { kind: 'order', items: it('甲乙丙丁'.split(''), 's'), word: null }, match: { kind: 'match', left: it('甲乙'.split(''), 'l'), right: it('甲乙丙'.split(''), 'r') }, sorting: { kind: 'sorting', bins: it('甲乙丙'.split(''), 'b'), items: it('甲乙丙'.split(''), 'i') }, story: { kind: 'story', step: { id: 's1', title: '', text: '第一段', options: it('甲乙'.split(''), 'o'), terminal: false } },
 };
 /** 每种题：第一次交的、不一样的第二次、一路做对要交的几次（逐项判的连同服务器的 judge） */
 const PLAN = {
+  multi: { a: { t: 'picks', ids: ['o1', 'o3'] }, b: { t: 'picks', ids: ['o2'] } },
   choice: { a: { t: 'pick', index: 0, id: 'o1' }, b: { t: 'pick', index: 1, id: 'o2' } }, image: { a: { t: 'pick', index: 2, id: 'o3' }, b: { t: 'pick', index: 0, id: 'o1' } },
   spell: { a: { t: 'slots', map: { 2: '酱', 3: '军' } }, b: { t: 'slots', map: { 2: '将', 3: '军' } }, bad: [2], ids: ['2'], done: { text: '振威将军第' }, final: { t: 'slots', map: { 2: '将', 3: '军' } }, empty: { text: '' } },
   order: { a: { t: 'order', ids: ['s2', 's1', 's3', 's4'] }, b: { t: 'order', ids: ['s1', 's2', 's3', 's4'] }, bad: ['s1', 's3'], ids: ['s1', 's3'], done: { order: ['s1', 's2', 's3', 's4'] }, final: { t: 'order', ids: ['s1', 's2', 's3', 's4'] }, empty: { order: [] } },
@@ -81,8 +82,8 @@ const PLAN = {
   sorting: { a: { t: 'round', bin: 'b1', rows: ['i1', 'i2', 'i3'], inside: ['i2'] }, b: { t: 'round', bin: 'b1', rows: ['i1', 'i2', 'i3'], inside: ['i1'] }, bad: ['i1'], ids: ['i1'], half: { placement: { i1: 'b1' } }, c: { t: 'round', bin: 'b2', rows: ['i2', 'i3'], inside: ['i2'] }, done: { placement: { i1: 'b1', i2: 'b2', i3: 'b3' } }, final: { t: 'placement', map: { i1: 'b1', i2: 'b2', i3: 'b3' } }, empty: { placement: {} } },
   story: { a: { t: 'branch', index: 0, id: 'o1' }, b: { t: 'branch', index: 1, id: 'o2' } },
 };
-const NAME = { choice: '选择', image: '选图', spell: '选字', order: '排序', match: '连线', sorting: '分类', story: '剧情' }, KINDS = Object.keys(NAME), STEP = A.STEPWISE;
-const q = k => ({ id: '3', title: '题', body: JSON.parse(JSON.stringify(Q[k])) }), jd = (k, seq, result, done, bad = []) => ({ stop: 3, kind: k, seq, result, bad, done });
+const NAME = { choice: '选择', multi: '多选', image: '选图', spell: '选字', order: '排序', match: '连线', sorting: '分类', story: '剧情' }, KINDS = Object.keys(NAME), STEP = A.STEPWISE;
+const q = k => ({ id: '3', title: '题', ...(k === 'multi' ? { isMulti: true } : {}), body: JSON.parse(JSON.stringify(Q[k])) }), jd = (k, seq, result, done, bad = []) => ({ stop: 3, kind: k, seq, result, bad, done });
 /** 服务器说错、说对：逐项判的走 judge，别的走现有接口的回执 */
 const no = (k, body, seq, x = {}) => (STEP.includes(k) ? { ...A.judgeVerdict(jd(k, seq, 'wrong', PLAN[k].empty, PLAN[k].bad), body), ...x } : V('wrong', { reply: '不对', ...x })), yes = (k, body, seq) => (k === 'story' ? V('ended', { reply: '完' }) : STEP.includes(k) ? A.judgeVerdict(jd(k, seq, 'solved', PLAN[k].done), body) : V('right', { reply: '对' }));
 const live = (k, x) => { const s = new A.Session(q(k), x); s.entered(); return s; }, shell = (k, x) => { const s = new A.Shell(q(k), x); s.entered(); return s; };
@@ -123,7 +124,7 @@ each('答错的话写在哪：竹简写在竹片里，剧情交给画面，别�
 each('大词跟着整份的回执来，成品上也有', '任务书 a5-12 第六节第 4 条', (k, p) => { const s = shell(k); s.submit(p.b, 0, 'a'); s.receive({ verdict: yes(k, s.s.body, 1) }, 'a', 0); s.receive({ verdict: V('right', { reply: '话', word: '平安' }) }, s.s.final.id, 0); eq([s.s.body.word, s.answered.body.word, s.s.verdict.word], ['平安', '平安', '平安'], '大词'); }, ['order']);
 each('分类空的一轮也算做完了', 'Shared/QuestionJudge.swift 的 rounds：服务器给了 done.rounds 就用它', (k, p) => { const t = done => A.judgeVerdict(jd(k, 2, 'step', done), Q[k]).rounds; eq([t({ placement: { i1: 'b1' }, rounds: 2 }), t({ placement: { i1: 'b1' } }), t({ rounds: 9, placement: {} })], [2, 1, 3], '做完几轮'); eq(A.slips(jd(k, 2, 'step', { placement: { i1: 'b1' }, rounds: 2 }), Q[k]), 0, '空的一轮算成了错过'); }, ['sorting']);
 each('残字少一样、有不是数的就当没有', 'Shared/QuestionKit.swift 的 stub()', () => { const fine = { box: [0, -800, 900, 100], o: [.1, 0], d: [[0, 0, 10, 0, 10, 10]] }; ok(A.stubOf(fine), '好的没收'); for (const x of [{ box: [0, 0, 0] }, { box: [9, 0, 0, 9] }, { o: [.6, 0] }, { o: null }, { d: [[0, 0, 1, 1]] }, { d: [[0, 0, 1, 1, 'x', 2]] }]) ok(!A.stubOf({ ...fine, ...x }), '坏的收了 ' + JSON.stringify(x)); }, ['spell']);
-each('.next 只该改剧情题的题面', 'Shared/QuestionSession.swift 的 receive()', (k, p) => { const s = live(k); s.submit(p.a, 0, 'a'); s.receive(V('next', { step: Q.story.step }), 'a', 0); eq(s.body.kind, k, '题面被换成了'); }, KINDS.filter(k => k !== 'story'));
+each('.next 只该改剧情题的题面', 'Shared/QuestionSession.swift 的 receive()', (k, p) => { const s = live(k); s.submit(p.a, 0, 'a'); s.receive(V('next', { step: Q.story.step }), 'a', 0); eq(s.body.kind, Q[k].kind, '题面被换成了'); }, KINDS.filter(k => k !== 'story'));
 
 head('提交的数据和小程序六个组件');
 for (const c of cases.payloads) {
@@ -131,11 +132,11 @@ for (const c of cases.payloads) {
   say(same(mine, c.detail), name, '第六节第 2 条', same(mine, c.detail) ? JSON.stringify(mine) : `App ${JSON.stringify(mine)}，小程序 ${JSON.stringify(c.detail)}`);
 }
 { // port 里的字段名和 Swift 源码里写的是不是一样
-  const s = fs.readFileSync(path.join(src, 'Shared/QuestionContracts.swift'), 'utf8'), want = ['["mode": "pick", "index": index, "optionId": id]', '["slots":', '["order": ids]', '["pairs":', '["placement": map]', '["cat": bin, "rows": rows, "in": inside]', '["index": index, "optionId": id]'], miss = want.filter(w => !s.includes(w));
+  const s = fs.readFileSync(path.join(src, 'Shared/QuestionContracts.swift'), 'utf8'), want = ['["mode": "pick", "index": index, "optionId": id]', '["mode": "pick", "optionIds": ids]', '["slots":', '["order": ids]', '["pairs":', '["placement": map]', '["cat": bin, "rows": rows, "in": inside]', '["index": index, "optionId": id]'], miss = want.filter(w => !s.includes(w));
   say(!miss.length, 'Swift 源码里的字段名就是上面这些', '第六节第 2 条', miss.length ? 'QuestionContracts.swift 找不到 ' + miss.join(' ') : 'QuestionContracts.swift 的 json');
 }
 if (mini) {
-  try { const out = execFileSync('node', [path.join(mini.room, 'chengyinhub-xcx/tests/playrun/m5-0/payload.test.js')], { encoding: 'utf8' }), got = out.split('\n').filter(l => l.startsWith('✓')).map(l => JSON.parse(l.slice(l.indexOf('{'))).detail), miss = cases.payloads.filter(c => !got.some(g => same(g, c.detail))); say(!miss.length, '真的点小程序六个组件，抛出来的和固定样本一样', '第六节第 2 条', miss.length ? miss.map(c => c.at).join('、') : got.length + ' 份'); }
+  try { const out = execFileSync('node', [path.join(mini.room, 'chengyinhub-xcx/tests/playrun/m5-0/payload.test.js')], { encoding: 'utf8' }), got = out.split('\n').filter(l => l.startsWith('✓')).map(l => JSON.parse(l.slice(l.indexOf('{'))).detail), miss = cases.payloads.filter(c => c.kind !== 'multi' && !got.some(g => same(g, c.detail))); say(!miss.length, '真的点小程序六个组件，抛出来的和固定样本一样', '第六节第 2 条', miss.length ? miss.map(c => c.at).join('、') : got.length + ' 份'); }
   catch (e) { say(false, '真的点小程序六个组件', '第六节第 2 条', String(e.stderr || e.message).split('\n')[0]); }
 } else say(null, '真的点小程序六个组件', '第六节第 2 条', '没有 chengyin，加 --chengyin <目录>');
 
