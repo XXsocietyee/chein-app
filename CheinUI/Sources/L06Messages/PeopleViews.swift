@@ -878,23 +878,32 @@ struct BlockedUsersView: View {
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
+            .modifier(L06LiveRefresh(on: CheinSafety.data != nil) { await loadLive(pulled: true) })
         }
         // No drag of its own: the system (or the frame's) back swipe is the only one.
         .animation(CheinMotion.push, value: people.map(\.id))
         .task { await loadLive() }
     }
 
-    private func loadLive() async {
+    /// `pulled`: pull to refresh. What is shown stays while it reads; a failed pull over shown rows keeps them and
+    /// says 加载失败 once, as the page reports a failed 移出.
+    private func loadLive(pulled: Bool = false) async {
         guard let safety = CheinSafety.data else { return }
-        liveFailed = nil
+        if !pulled { liveFailed = nil }
         switch await safety.blockedMembers() {
         case .loaded(let list):
             deviceOnly = list.deviceOnly
             liveRows = list.members.map(Self.row)
+            liveFailed = nil
         case .empty, .loading:
             liveRows = []
+            liveFailed = nil
         case .failed(let message):
-            liveFailed = message == "signed-out" ? "signed-out" : "error"
+            if pulled, liveRows != nil, liveFailed == nil {
+                session.toast("加载失败", "Couldn't load", haptic: .warning)
+            } else {
+                liveFailed = message == "signed-out" ? "signed-out" : "error"
+            }
         }
     }
 

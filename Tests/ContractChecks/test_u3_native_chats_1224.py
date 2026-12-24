@@ -117,5 +117,28 @@ class LiveRoomNameWrapsTests(unittest.TestCase):
         self.assertNotIn('.lineLimit(1)', title)
 
 
+class LivePullToRefreshTests(unittest.TestCase):
+    """21: im-new and blocked-users re-read on a pull; what is shown stays, a failed pull says 加载失败 once."""
+
+    def test_the_kit_refresh_awaits_the_page_read_only_when_live(self):
+        modifier = body(read(L06 + 'Components.swift'), 'struct L06LiveRefresh: ViewModifier {', 'private struct L06PanelHeight')
+        self.assertIn('content.refreshable { await action() }', modifier)
+        self.assertIn('if on {', modifier)
+
+    def test_new_message_pulls_its_live_read(self):
+        people = read(L06 + 'People.swift')
+        self.assertIn('.modifier(L06LiveRefresh(on: live) { await loadLive(pulled: true) })', people)
+        load = body(people, 'private func loadLive(pulled: Bool = false) async {', 'private var peopleTopGroup')
+        self.assertIn('if !pulled { liveFailed = false }', load)
+        self.assertIn('if pulled, liveContacts != nil, !liveFailed {\n                session.toast("加载失败", "Couldn\'t load", haptic: .warning)', load)
+
+    def test_blocked_pulls_its_live_read(self):
+        views = read(L06 + 'PeopleViews.swift')
+        self.assertIn('.modifier(L06LiveRefresh(on: CheinSafety.data != nil) { await loadLive(pulled: true) })', views)
+        load = body(views, 'private func loadLive(pulled: Bool = false) async {', 'private static func row(')
+        self.assertIn('if !pulled { liveFailed = nil }', load)
+        self.assertIn('if pulled, liveRows != nil, liveFailed == nil {\n                session.toast("加载失败", "Couldn\'t load", haptic: .warning)', load)
+
+
 if __name__ == '__main__':
     unittest.main()
