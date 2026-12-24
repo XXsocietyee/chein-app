@@ -185,8 +185,18 @@ struct PostFeedPage: View {
         live = result
     }
 
+    /// Pull to refresh: reads again and answers whether the read came back (no live feed: the sample page, true).
+    private func refresh() async -> Bool {
+        guard live != nil else { return true }
+        await load()
+        switch live {
+        case .loaded?, .empty?: return true
+        default: return false
+        }
+    }
+
     var body: some View {
-        L01ClubsPullScroll(onRefresh: { if live != nil { reloads += 1 } }) {
+        L01ClubsPullScroll(onRefresh: { await refresh() }, failure: CheinCopy(zh: "帖文加载失败", en: "Couldn't load posts")) {
             VStack(alignment: .leading, spacing: 0) {
                 L01RootChrome(title: CheinCopy(zh: "帖文", en: "Posts")) {
                     L01IconButton(system: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) { session.open("search") }

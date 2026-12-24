@@ -69,6 +69,16 @@ struct ClubsPage: View {
         live = result
     }
 
+    /// Pull to refresh: reads again and answers whether the read came back (no provider: the sample page, true).
+    private func refresh() async -> Bool {
+        guard L01Live.provider != nil else { return true }
+        await load()
+        switch live {
+        case .loaded?, .empty?: return true
+        default: return false
+        }
+    }
+
     /// zzz-a1-roots-1219f.js: 推荐 / 我加入的 / 附近, or 同城 / 附近 for the merchant role.
     private var tabTitles: [String] {
         let titles = merchantPane
@@ -90,7 +100,7 @@ struct ClubsPage: View {
     }
 
     var body: some View {
-        L01ClubsPullScroll(onRefresh: { reloads += 1 }) {
+        L01ClubsPullScroll(onRefresh: { await refresh() }, failure: CheinCopy(zh: "俱乐部加载失败", en: "Couldn't load clubs")) {
             VStack(alignment: .leading, spacing: 0) {
                 // zzz-a1-roots-1219f.js d.nav: 搜索, then ＋ (创建俱乐部 / 成为主理人); the merchant role has no ＋.
                 L01RootChrome(title: CheinCopy(zh: "俱乐部", en: "Clubs")) {
