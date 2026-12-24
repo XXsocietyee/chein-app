@@ -160,6 +160,8 @@ jobs:
           if [ "$INPUT_LANG" = en ]; then lang=en-US loc=en_US; else lang=zh-Hans-CN loc=zh_CN; fi
           xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array "$lang"
           xcrun simctl spawn "$udid" defaults write -g AppleLocale -string "$loc"
+          # No first-time tip of the keyboard over the pictures (it covered post-compose in batch 25).
+          xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
           xcrun simctl shutdown "$udid"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b

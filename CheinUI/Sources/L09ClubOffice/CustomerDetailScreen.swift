@@ -120,7 +120,12 @@ struct CustomerDetailScreen: View {
                     action: { reloading = true }
                 )
             default:
-                bodyContent
+                // Live never shows the sample record before the first read lands.
+                if isLive && liveDetail == nil && mode == "normal" {
+                    OfficeLoading(label: CheinCopy(zh: "正在加载客户详情", en: "Loading customer details"), kind: .profile)
+                } else {
+                    bodyContent
+                }
             }
         }
         .officeActions(
@@ -359,6 +364,8 @@ struct CustomerDetailScreen: View {
                     Text(record.day)
                         .font(.chein(.title2, weight: .bold))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(CheinColor.textPrimary)
                     OfficeText(copy: record.month, style: .caption, color: CheinColor.textTertiary, alignment: .center)
                 }
@@ -366,10 +373,12 @@ struct CustomerDetailScreen: View {
                 OfficeText(copy: record.title, style: .subhead, weight: .semibold)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 L09Dot(tone: record.tone, word: record.status)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
+                if opensTopic(record) {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinRadius.s)
@@ -385,10 +394,16 @@ struct CustomerDetailScreen: View {
             }
         }
         .buttonStyle(L09SettlementRowPress())
+        .disabled(!opensTopic(record))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(record.openLabel.text(lang)))
         .accessibilityValue(Text(record.status.text(lang)))
-        .accessibilityAddTraits(.isLink)
+        .accessibilityAddTraits(opensTopic(record) ? .isLink : [])
+    }
+
+    /// A live record without its theme opens nothing, so it shows no chevron.
+    private func opensTopic(_ record: Record) -> Bool {
+        !record.live || record.topicID != nil
     }
 
     private var recentLine: CheinCopy {
@@ -399,6 +414,8 @@ struct CustomerDetailScreen: View {
         if person.day == "08-31" && remark.zh == "喜欢夜场，常带两位朋友" {
             return fixture
         }
+        // No last interaction: the note alone, never a bare 日.
+        guard !person.day.isEmpty else { return remark }
         let zhDay = person.day.replacingOccurrences(of: "-", with: "月") + "日"
         let head = CheinCopy(zh: "最近互动 \(zhDay)", en: "Recent interactions \(englishDay(person.day))")
         guard !remark.zh.isEmpty else { return head }
@@ -414,7 +431,7 @@ struct CustomerDetailScreen: View {
                 // FORMS-REVOLUT capsule fields (kit `CheinTextField`): floating label, native focus, ⓧ clear.
                 HStack(alignment: .center, spacing: CheinRadius.xs) {
                     CheinTextField(
-                        CheinCopy(zh: "加个标签，例如：夜场", en: "Add a tag, e.g. Evening session").text(lang),
+                        CheinCopy(zh: "加个标签，例如：常客", en: "Add a tag, e.g. Regular").text(lang),
                         text: $tagDraft,
                         submitLabel: .done,
                         focus: $tagFocused,

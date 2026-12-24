@@ -103,9 +103,13 @@ public struct L09GovernanceSnapshot: Sendable, Equatable {
     public let activeBan: L09GovActiveBan?
     /// Reports are filed by active members.
     public let canReport: Bool
+    /// The writes this build may send ("ban", "unban", "transfer", "report", "appeal"); nil when not known. A closed
+    /// write has no row, so nobody types a reason for a write that can't leave.
+    public let writable: Set<String>?
 
     public init(canManage: Bool, isOwner: Bool, members: [L09GovMember], bans: [L09GovBan], cases: [L09GovCase],
-                activeBan: L09GovActiveBan?, canReport: Bool) {
+                activeBan: L09GovActiveBan?, canReport: Bool, writable: Set<String>? = nil) {
+        self.writable = writable
         self.canManage = canManage
         self.isOwner = isOwner
         self.members = members
