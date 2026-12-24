@@ -510,6 +510,8 @@ struct L13TicketWalletView: View {
         // Coming back to a wallet that is already shown keeps the deck, its card and side while the read runs
         // (no skeleton); a failed read over it keeps the deck.
         let shown: Bool = live == "normal" && session.liveTickets != nil
+        // The card on screen, kept by id (a re-read can put another ticket at the same position).
+        let keep: String? = shown ? current?.id : nil
         if !shown {
             if state != "normal" {
                 index = 0
@@ -528,7 +530,23 @@ struct L13TicketWalletView: View {
         if live == "normal", focus != nil, !focusSettled {
             settleFocus()
         } else {
+            keepTicket(keep)
+        }
+    }
+
+    /// After a re-read the deck stays on the ticket it showed, found by id. When that ticket is gone nothing stays
+    /// chosen: the first card, front side, no code.
+    private func keepTicket(_ id: String?) {
+        guard let id else {
             index = min(index, max(tickets.count - 1, 0))
+            return
+        }
+        if let at = tickets.firstIndex(where: { $0.id == id }) {
+            index = at
+        } else {
+            index = 0
+            flipped = false
+            qr = "idle"
         }
     }
 
@@ -536,6 +554,7 @@ struct L13TicketWalletView: View {
     /// says 刷新失败 once.
     private func pullRefresh() async {
         guard let data = session.data else { return }
+        let keep: String? = live == "normal" ? current?.id : nil
         let next: String = await session.l13LoadTickets(data)
         guard next != "error" else {
             session.toast(L13Copy.refreshRetry, haptic: .error)
@@ -545,7 +564,7 @@ struct L13TicketWalletView: View {
         if live == "normal", focus != nil, !focusSettled {
             settleFocus()
         } else {
-            index = min(index, max(tickets.count - 1, 0))
+            keepTicket(keep)
         }
     }
 

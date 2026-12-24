@@ -236,5 +236,22 @@ class FailedRefreshWordingTests(unittest.TestCase):
         self.assertIn('session.toast(failure ?? CheinCopy(zh: message, en: message), haptic: .error)', read('TicketViews.swift'))
 
 
+class RefreshKeepsTheChoiceByIdTests(unittest.TestCase):
+    """PR #1088 review: after a refresh the ticket deck keeps its card by id, never by position; gone means unchosen."""
+
+    def test_both_reads_keep_the_card_by_id(self):
+        wallet = body(read('TicketViews.swift'), 'struct L13TicketWalletView: View {', 'static func offersFullScreen')
+        for start in ('private func reloadLive() async {', 'private func pullRefresh() async {'):
+            reload = body(wallet, start, '\n    }\n')
+            self.assertRegex(reload, r'let keep: String\? = .*current\?\.id', start)
+            self.assertLess(reload.index('let keep'), reload.index('await session.l13LoadTickets(data)'), start)
+            self.assertIn('keepTicket(keep)', reload, start)
+        keep = body(wallet, 'private func keepTicket(_ id: String?) {', '\n    }\n')
+        self.assertIn('tickets.firstIndex(where: { $0.id == id })', keep)
+        gone = keep[keep.index('} else {'):]
+        for line in ('index = 0', 'flipped = false', 'qr = "idle"'):
+            self.assertIn(line, gone)
+
+
 if __name__ == '__main__':
     unittest.main()
