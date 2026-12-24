@@ -481,6 +481,13 @@ struct L05LiveSeat: View {
         }
     }
 
+    /// The caption, and 房主 on the buyer's own seat.
+    private var spoken: String {
+        let name = caption.text(lang)
+        guard circle.kind == .me else { return name }
+        return name + " · " + CheinCopy(zh: "房主", en: "Host").text(lang)
+    }
+
     var body: some View {
         Group {
             if tappable {
@@ -490,7 +497,7 @@ struct L05LiveSeat: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(circle.kind == .me ? "\(caption.text(lang)) · \(CheinCopy(zh: "房主", en: "Host").text(lang))" : caption.text(lang)))
+        .accessibilityLabel(Text(spoken))
         .accessibilityAddTraits(tappable ? .isButton : [])
     }
 
