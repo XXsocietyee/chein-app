@@ -95,6 +95,8 @@ public struct L01FrameShell: View {
         let _ = installHostedLeave()
         L01ShellBody()
             .environmentObject(session)
+            // A frame hosted inside a page has its own stack: it never reads the entry of the frame around it.
+            .environment(\.l01StackIndex, nil)
             .onAppear {
                 session.boot(page: bootPage, state: bootState, preview: loginHost.isPreview)
                 if hosted { session.syncExit() }

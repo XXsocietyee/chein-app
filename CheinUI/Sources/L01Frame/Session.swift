@@ -124,7 +124,22 @@ final class L01Session: ObservableObject {
     private var feedOffset: CGFloat = 0
     @Published var posts = CheinPostSession()
     @Published var stack: [String] = [] {
-        didSet { syncExit() }
+        didSet {
+            syncExit()
+            entries = L01FrameStack.fit(entries, to: stack, params: params, states: states)
+        }
+    }
+    /// The params and state of each page on the stack, entry by entry (`L01StackEntry`), in step with `stack`.
+    @Published private(set) var entries: [L01StackEntry] = []
+
+    /// The link params of the page at `index` on the stack.
+    func entryParams(at index: Int) -> [String: String] {
+        entries.indices.contains(index) ? entries[index].params : (stack.indices.contains(index) ? params[stack[index]] ?? [:] : [:])
+    }
+
+    /// The state of the page at `index` on the stack.
+    func entryState(at index: Int) -> String {
+        entries.indices.contains(index) ? entries[index].state : (stack.indices.contains(index) ? state(for: stack[index]) : "normal")
     }
 
     /// QA-349: a frame page a lane opened (`L01FrameShell(page:hosted:)`, the route resolver's `.frame` case) is a page
@@ -256,7 +271,11 @@ final class L01Session: ObservableObject {
 
     func state(for id: String) -> String { states[id] ?? "normal" }
 
-    func setState(_ id: String, _ value: String) { states[id] = value }
+    /// The page's state; on the stack it is the top entry of that page that changes (the page on screen).
+    func setState(_ id: String, _ value: String) {
+        states[id] = value
+        if let index = entries.lastIndex(where: { $0.id == id }) { entries[index].state = value }
+    }
 
     var showsMiniPlayer: Bool {
         // The bar is the prototype's fixed 外滩夜行 run; nothing live feeds it yet, so Release never shows it.
@@ -391,9 +410,9 @@ final class L01Session: ObservableObject {
             return
         }
         self.params[dest] = params
+        if states[dest] == nil { states[dest] = "normal" }
         // The folded bar is the tab page's scroll state; it stays with that page under the push (root layer).
         stack.append(dest)
-        if states[dest] == nil { states[dest] = "normal" }
         applyPageState(dest, state(for: dest))
     }
 
@@ -1555,12 +1574,17 @@ struct L01LinkedPage: View {
     let id: String
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinSessionPage) private var sessionPage
+    /// The page's own stack entry: a page open twice (member A under member B) keeps its own params and state.
+    @Environment(\.l01StackIndex) private var index
+
+    private var params: [String: String] { index.map { session.entryParams(at: $0) } ?? session.params[id] ?? [:] }
+    private var state: String { index.map { session.entryState(at: $0) } ?? session.states[id] ?? "normal" }
 
     var body: some View {
-        if let sessionPage, let hosted = L01HostedPage.sessionPath(for: id, params: session.params[id] ?? [:]) {
+        if let sessionPage, let hosted = L01HostedPage.sessionPath(for: id, params: params) {
             sessionPage(hosted).id(hosted)
         } else {
-            CheinRoutedPage(id: id, state: session.states[id] ?? "normal", params: session.params[id] ?? [:]) { laneFallback }
+            CheinRoutedPage(id: id, state: state, params: params) { laneFallback }
         }
     }
 

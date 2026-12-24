@@ -49,10 +49,12 @@ class FrameStackTests(unittest.TestCase):
 
     def test_every_page_keeps_its_frame_environment(self):
         shell = read('CheinUI/Sources/L01Frame/Shell.swift')
-        page = shell.split('private func framePage(_ id: String) -> some View {', 1)[1].split('\n    }\n', 1)[0]
+        page = shell.split('private func framePage(_ id: String, index: Int?) -> some View {', 1)[1].split('\n    }\n', 1)[0]
         for kept in ('cheinDockHiders', 'cheinPosts', 'cheinRootTab', 'ownRootTab(origin: id)'):
             self.assertIn(kept, page, kept)
-        self.assertIn('.id(id + session.state(for: id))', shell)
+        self.assertIn('.environment(\\.l01StackIndex, index)', page)
+        self.assertIn('session.entryState(at: $0)', page)
+        self.assertIn('.id(id + state)', shell)
         self.assertIn('ground(route.id)', shell)
 
     def test_lane_stack_can_start_on_its_path(self):

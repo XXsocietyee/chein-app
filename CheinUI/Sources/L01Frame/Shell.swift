@@ -127,7 +127,7 @@ struct L01ShellBody: View {
         CheinLaneStack(path: framePath, startsOnPath: true) {
             rootLayer
         } destination: { route in
-            framePage(route.id).background { ground(route.id) }
+            framePage(route.id, index: route.index).background { ground(route.id) }
         }
         .simultaneousGesture(TapGesture().onEnded { session.menuExpanded = false }, including: session.menuExpanded ? .all : .subviews)
     }
@@ -153,7 +153,7 @@ struct L01ShellBody: View {
                     .frame(minHeight: CheinHit.minimum)
                     .background(.ultraThinMaterial)
             }
-            framePage(id)
+            framePage(id, index: isTab ? nil : 0)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if isTab { rootBar }
@@ -176,8 +176,10 @@ struct L01ShellBody: View {
     }
 
     /// One page of the stack, root or pushed: its ground (by its own id), the frame's environment, its own identity.
-    private func framePage(_ id: String) -> some View {
-        page(id)
+    /// `index`: the page's entry on the stack (its own params and state); nil for the tab page.
+    private func framePage(_ id: String, index: Int?) -> some View {
+        page(id, state: index.map { session.entryState(at: $0) } ?? session.state(for: id))
+            .environment(\.l01StackIndex, index)
             .environment(\.cheinDockHiders, dockHiders)
             .environment(\.cheinPosts, session.posts)
             .environment(\.cheinRootTab, session.hosted ? (outerRootTab ?? ownRootTab(origin: id)) : ownRootTab(origin: id))
@@ -190,9 +192,9 @@ struct L01ShellBody: View {
         }
     }
 
-    private func page(_ id: String) -> some View {
-        L01Screen(id: id, state: session.state(for: id))
-            .id(id + session.state(for: id))
+    private func page(_ id: String, state: String) -> some View {
+        L01Screen(id: id, state: state)
+            .id(id + state)
     }
 
     private var showsInlineTitle: Bool {

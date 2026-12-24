@@ -90,3 +90,52 @@ import Testing
     feed.plusVisible = true
     #expect(feed.rootHidesDock && feed.hidesDock)
 }
+
+/// Review of 12-24 (batch 29): params and state are kept per stack entry. Member A, then a notification opens
+/// member B: the covered page keeps A, and back shows A again.
+@MainActor @Test func aPageOpenTwiceKeepsItsOwnParams() {
+    let session = L01Session()
+    session.boot(page: "post-feed", state: "normal")
+    session.open("post-detail", params: ["id": "A"])
+    session.open("post-detail", params: ["id": "B"])
+    #expect(session.entryParams(at: 0) == ["id": "A"])
+    #expect(session.entryParams(at: 1) == ["id": "B"])
+    session.back()
+    #expect(session.stack == ["post-detail"])
+    #expect(session.entryParams(at: 0) == ["id": "A"])
+    session.open("post-detail", params: ["id": "B"])
+    session.systemPath(Array(session.stackPath.prefix(1)))
+    #expect(session.entryParams(at: 0) == ["id": "A"])
+}
+
+@MainActor @Test func aRequestForTheLowerCopyGoesBackToIt() {
+    let session = L01Session()
+    session.boot(page: "post-feed", state: "normal")
+    session.open("post-detail", params: ["id": "A"])
+    session.open("post-detail", params: ["id": "B"])
+    let placement = L01OpenPlacement.decide(stack: session.stack, rootID: session.rootID,
+                                            entryParams: session.entries.map(\.params),
+                                            page: "post-detail", requested: ["id": "A"])
+    #expect(placement == .back(to: 0))
+}
+
+@MainActor @Test func stateChangesOnlyTheTopCopy() {
+    let session = L01Session()
+    session.boot(page: "home", state: "normal")
+    session.open("post-detail", params: ["id": "A"])
+    session.open("post-detail", params: ["id": "B"])
+    session.setState("post-detail", "loading")
+    #expect(session.entryState(at: 1) == "loading")
+    #expect(session.entryState(at: 0) == "normal")
+}
+
+@Test func entriesFollowTheStack() {
+    let a = L01StackEntry(id: "member", params: ["id": "A"], state: "normal")
+    let kept = L01FrameStack.fit([a], to: ["member", "member"], params: ["member": ["id": "B"]], states: [:])
+    #expect(kept == [a, L01StackEntry(id: "member", params: ["id": "B"], state: "normal")])
+    #expect(L01FrameStack.fit(kept, to: ["member"], params: [:], states: [:]) == [a])
+    #expect(L01FrameStack.fit(kept, to: [], params: [:], states: [:]).isEmpty)
+    // A page put in another's place takes the per-id values of its own push.
+    #expect(L01FrameStack.fit([a], to: ["settings"], params: [:], states: ["settings": "live"])
+        == [L01StackEntry(id: "settings", params: [:], state: "live")])
+}

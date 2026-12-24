@@ -19,7 +19,9 @@ struct L01OpenIntake: ViewModifier {
                 // theme list); it is read here and is neither compared nor handed to the page.
                 let (params, openOver) = L01OpenPlacement.split(request.params)
                 // sys-shortcuts (review of #780): the page already on screen stays; the same page deeper is gone back to.
-                let placement = L01OpenPlacement.decide(stack: session.stack, rootID: session.rootID, params: session.params,
+                let placement = L01OpenPlacement.decide(stack: session.stack, rootID: session.rootID,
+                                                        entryParams: session.entries.map(\.params),
+                                                        rootParams: session.params[session.rootID] ?? [:],
                                                         page: request.page, requested: params)
                 if placement == .stay { return }
                 // QA-290: a DEBUG `--open-page id?state=…` / `chein://page/id?state=…` opens the page in that state.
@@ -64,18 +66,22 @@ enum L01OpenPlacement: Equatable {
         return (params, openOver)
     }
 
-    /// `params` is the shell's per-page map (`L01Session.params`, the last push of each page id). `requested` never
-    /// holds `openOver` (`split` takes it out first; it is dropped here too, so it can never be compared).
-    static func decide(stack: [String], rootID: String, params: [String: [String: String]],
+    /// `entryParams` are the params of each page on the stack, entry by entry (`L01Session.entries`, in step with
+    /// `stack`), so a page that is open twice is compared with its own values; `rootParams` are the tab page's.
+    /// `requested` never holds `openOver` (`split` takes it out first; it is dropped here too, so it can never be compared).
+    static func decide(stack: [String], rootID: String, entryParams: [[String: String]], rootParams: [String: String] = [:],
                        page: String, requested: [String: String]) -> L01OpenPlacement {
         let compared = split(requested).params
-        func matches(_ id: String) -> Bool {
-            guard id == page else { return false }
-            let current = params[id] ?? [:]
-            return compared.allSatisfy { current[$0.key] == $0.value }
+        func matches(_ id: String, _ current: [String: String]) -> Bool {
+            id == page && compared.allSatisfy { current[$0.key] == $0.value }
         }
-        if matches(stack.last ?? rootID) { return .stay }
-        if let index = stack.dropLast().lastIndex(where: matches) { return .back(to: index) }
+        func entry(_ index: Int) -> [String: String] { entryParams.indices.contains(index) ? entryParams[index] : [:] }
+        if let top = stack.indices.last {
+            if matches(stack[top], entry(top)) { return .stay }
+        } else if matches(rootID, rootParams) {
+            return .stay
+        }
+        if let index = stack.indices.dropLast().last(where: { matches(stack[$0], entry($0)) }) { return .back(to: index) }
         return .open
     }
 }

@@ -1,10 +1,19 @@
-import Foundation
+import SwiftUI
 
 /// FRAME-STACK-29: one page of the frame's system stack. `index` is the page's place in `session.stack`, so a page id
 /// that stands twice in the stack is two routes, and the same page at the same place stays the same route.
 struct L01FrameRoute: Hashable, Sendable {
     let index: Int
     let id: String
+}
+
+/// One page on the stack with its own link params and state. The per-id maps (`L01Session.params` / `states`) hold
+/// the last push of each page id; when the same page is open twice (member A, then a notification opens member B),
+/// the lower page keeps A here, so it does not take B's values while it is covered and back shows A again.
+struct L01StackEntry: Equatable, Sendable {
+    let id: String
+    var params: [String: String]
+    var state: String
 }
 
 /// How `session.stack` (the truth) maps onto the system stack the frame shows (`CheinLaneStack`): the stack's root page
@@ -35,4 +44,20 @@ enum L01FrameStack {
         guard next.count < shown.count, Array(shown.prefix(next.count)) == next else { return 0 }
         return shown.count - next.count
     }
+
+    /// The entries for a new `stack`: the front part whose ids still match keeps its own values; pages added on top
+    /// take the per-id values of their push (`open` writes them before it appends).
+    static func fit(_ entries: [L01StackEntry], to stack: [String], params: [String: [String: String]],
+                    states: [String: String]) -> [L01StackEntry] {
+        var kept = 0
+        while kept < entries.count, kept < stack.count, entries[kept].id == stack[kept] { kept += 1 }
+        let added = stack[kept...].map { L01StackEntry(id: $0, params: params[$0] ?? [:], state: states[$0] ?? "normal") }
+        return Array(entries.prefix(kept)) + added
+    }
+}
+
+extension EnvironmentValues {
+    /// The stack entry of the frame page around this view (`L01StackEntry`, by its index in `session.stack`); nil on a
+    /// tab page. Set on every page of the frame, so a frame hosted inside a page never reads the outer frame's entry.
+    @Entry var l01StackIndex: Int? = nil
 }
