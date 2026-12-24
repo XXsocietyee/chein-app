@@ -1062,6 +1062,7 @@ struct PublishActivityScreen: View {
                 }
                 .padding(.bottom, CheinSpace.side)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .task(id: placeQuery) { await searchPlaces() }
         .l18Sheet(full: true)
@@ -1463,6 +1464,7 @@ struct PublishActivityScreen: View {
             .padding(.bottom, CheinSpace.side)
             .animation(CheinMotion.glass, value: list.map(\.id))
         }
+        .scrollDismissesKeyboard(.interactively)
         .l18Sheet()
     }
 

@@ -749,6 +749,8 @@ struct TopicPricingPartnerScreen: View {
                 }
                 .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
             }
+            // Pull to refresh (live only): the partner is read again while the page stays.
+            .refreshable { await loadLivePartner(quiet: true) }
             .coordinateSpace(name: Self.space)
             .onPreferenceChange(L18TpmOffsetKey.self) { value in
                 let next = value < -CheinRadius.xs
@@ -800,7 +802,8 @@ struct TopicPricingPartnerScreen: View {
     }
 
     /// Live: `topicId` / `toId` / `toType` (the MP partner page's params) → the partner in the topic's lineup.
-    private func loadLivePartner() async {
+    /// `quiet` (pull to refresh): the partner stays on screen while it is read again; a failed read keeps it.
+    private func loadLivePartner(quiet: Bool = false) async {
         guard let data = CheinData.resolve(L18PublishData.self) else { return }
         let topicID: Int = Int(params["topicId"] ?? params["id"] ?? "") ?? 0
         let partnerID: Int = Int(params["toId"] ?? "") ?? 0
@@ -809,8 +812,13 @@ struct TopicPricingPartnerScreen: View {
             live = "missing-param"
             return
         }
-        withAnimation(CheinMotion.glass) { live = "loading" }
+        let shown: Bool = quiet && livePartner != nil && live == "normal"
+        if !shown { withAnimation(CheinMotion.glass) { live = "loading" } }
         let load: CheinLoad<L18PartnerInfo> = await data.l18Partner(topicID: topicID, type: type, partnerID: partnerID)
+        if shown {
+            if case .failed = load { return }
+            if case .loading = load { return }
+        }
         switch load {
         case .loaded(let info):
             livePartner = Self.liveModel(info)

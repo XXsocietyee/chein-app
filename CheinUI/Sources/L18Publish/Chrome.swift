@@ -395,14 +395,15 @@ struct L18SheetHeader: View {
     var onConfirm: (() -> Void)? = nil
 
     var body: some View {
+        // Close at the leading edge, where the kit puts it (NATIVE-RULES R3); the confirm stays trailing.
         HStack(spacing: CheinRadius.s) {
+            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: onClose)
             L18Label(copy: title, style: .title3, weight: .bold)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             if let onConfirm {
                 CheinFormConfirm(isComplete: complete, missing: missing.text(lang), action: onConfirm)
             }
-            CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang), action: onClose)
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side)

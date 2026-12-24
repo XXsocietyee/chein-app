@@ -1344,7 +1344,11 @@ struct TopicEditorScreen: View {
     }
 
     private var bottomBar: some View {
-        HStack(spacing: CheinRadius.xs + 2) {
+        // At accessibility sizes the pills stack instead of squeezing their words.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinRadius.xs + 2))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.xs + 2))
+        return layout {
             if live == "error" {
                 L18TopicEdPill(title: c("重新加载", "Reload"), kind: .primary, grow: true, busy: busy == "reload") {
                     runBusy("reload", nanos: 900_000_000) {
@@ -1875,7 +1879,7 @@ struct TopicEditorScreen: View {
             L18TopicEdGlass(confirm: false, system: back ? "chevron.left" : "xmark", label: back ? L18Copy.back : L18Copy.close, action: onLeading)
             Spacer(minLength: CheinRadius.xs)
             L18Label(copy: title, style: .body, weight: .semibold, align: .center)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             Spacer(minLength: CheinRadius.xs)
             trailing()
                 .frame(minWidth: CheinHit.minimum, alignment: .trailing)
@@ -2057,9 +2061,12 @@ struct TopicEditorScreen: View {
                 ZStack(alignment: .topLeading) {
                     CheinColor.secondaryFill
                     if !form.coverV.isEmpty {
-                        L18LivePicture(path: form.coverV)
-                            .id(form.coverV)
-                            .transition(.opacity)
+                        // The picture fills the preview without setting its height, so large text can grow it.
+                        Color.clear.overlay {
+                            L18LivePicture(path: form.coverV)
+                                .id(form.coverV)
+                                .transition(.opacity)
+                        }
                     }
                     LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: CheinColor.ground.opacity(0.85), location: 1)], startPoint: .top, endPoint: .bottom)
                     L18Label(copy: c("实时预览", "Live preview"), style: .caption, color: CheinColor.textSecondary)
@@ -2080,7 +2087,7 @@ struct TopicEditorScreen: View {
                     .padding(.bottom, CheinRadius.m - 2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
-                .frame(height: 180)
+                .frame(minHeight: 180)
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinRadius.m - 2)
@@ -3011,6 +3018,8 @@ struct TopicEditorScreen: View {
                 searchField(c("搜索我的模板", "Search my templates"), text: $gameQuery)
                 sheetScroll { liveTemplateRows(query: query) }
                     .task { await loadTemplates() }
+                    // Pull to refresh: the rows already shown stay while the list is read again.
+                    .refreshable { await loadTemplates() }
             } else {
                 segment([c("公共模板", "Public templates"), c("我的模板", "My templates")], selected: gameTab) { pick in
                     withAnimation(CheinMotion.pop) { gameTab = pick }
