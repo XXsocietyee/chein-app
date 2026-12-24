@@ -89,7 +89,10 @@ struct Studio2EditorScreen: View {
                 }
             }
             .onChange(of: pushed) { _, route in
-                if route == nil { store.reloadIfSaved() }
+                guard route == nil else { return }
+                store.reloadIfSaved()
+                // 编辑 on a row of the test report (studio2-test) came back here: open that chapter.
+                if let chapter = Studio2TestReturn.take(draftID: store.draftID) { store.openChapter(chapter) }
             }
             .onChange(of: store.saveState) { _, saved in
                 if case .failed = saved {

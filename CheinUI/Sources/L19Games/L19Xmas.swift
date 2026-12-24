@@ -59,6 +59,8 @@ struct L19Knit: View {
     var title: String = ""
     var subtitle: String?
     var showsLabel: Bool = true
+    /// False for the exported picture: ImageRenderer draws one frame, before the flip has opened.
+    var flips: Bool = true
 
     var body: some View {
         ZStack {
@@ -96,7 +98,7 @@ struct L19Knit: View {
             }
         }
         .clipShape(CheinRadius.continuous(CheinRadius.card))
-        .modifier(L19KnitFlip())
+        .modifier(L19KnitFlip(enabled: flips))
     }
 }
 
@@ -383,7 +385,6 @@ struct L19XmasHunt: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var leaving = false
     @State private var cardOn = false
-    @State private var shareOn = false
     @State private var stamping = false
     @State private var glassSheet = false
 
@@ -397,10 +398,9 @@ struct L19XmasHunt: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(L19XmasInk.bg.ignoresSafeArea())
-        .modifier(L19SwipeBack(enabled: !cardOn && !shareOn && !leaving && !stamping) { model.back(quietly: true) })
+        .modifier(L19SwipeBack(enabled: !cardOn && !leaving && !stamping) { model.back(quietly: true) })
         .animation(reduceMotion ? nil : CheinMotion.pop, value: leaving)
         .animation(reduceMotion ? nil : CheinMotion.sheet, value: cardOn)
-        .animation(reduceMotion ? nil : CheinMotion.sheet, value: shareOn)
         .task(id: model.state) { await model.flipIfNeeded() }
         .overlay {
             if leaving {
@@ -420,25 +420,23 @@ struct L19XmasHunt: View {
         }
         .overlay {
             if cardOn {
-                L19MotionSheet(title: L19Copy.card.text(lang), onDismiss: { cardOn = false; shareOn = false }) {
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
-                        L19Knit(title: L19Copy.merry.text(lang))
+                L19MotionSheet(title: L19Copy.card.text(lang), onDismiss: { cardOn = false }) {
+                    L19CardPicture(key: "xmas", ground: L19XmasInk.bg) {
+                        L19Knit(title: L19Copy.merry.text(lang), flips: false)
                             .frame(height: 240)
-                        HStack(spacing: CheinSpace.side) {
-                            L19XmasButton(L19Copy.saveAlbum.text(lang), kind: .secondary) {
-                                cardOn = false
-                                model.saveImage()
-                            }
-                            L19XmasButton(L19Copy.sendFriend.text(lang), haptic: .light) {
-                                shareOn = true
+                    } content: { picture in
+                        VStack(alignment: .leading, spacing: CheinSpace.side) {
+                            L19Knit(title: L19Copy.merry.text(lang))
+                                .frame(height: 240)
+                            HStack(spacing: CheinSpace.side) {
+                                L19XmasButton(L19Copy.saveAlbum.text(lang), kind: .secondary, busy: model.savingPicture) {
+                                    model.savePicture(picture)
+                                }
+                                L19XmasShareButton(title: L19Copy.sendFriend.text(lang), preview: L19Copy.card.text(lang), picture: picture)
                             }
                         }
                     }
-                } above: {
-                    if shareOn { shareSheet }
                 }
-            } else if shareOn {
-                shareSheet
             }
         }
         .overlay {
@@ -449,12 +447,6 @@ struct L19XmasHunt: View {
                 }
                 .transition(.opacity)
             }
-        }
-    }
-
-    private var shareSheet: some View {
-        L19MotionSheet(title: L19Copy.share.text(lang), onDismiss: { shareOn = false }) {
-            L19ShareBoard { shareOn = false }
         }
     }
 
@@ -1189,13 +1181,15 @@ private enum L19XmasGeo {
 }
 
 private struct L19KnitFlip: ViewModifier {
+    var enabled = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var open = false
 
     func body(content: Content) -> some View {
-        content
-            .rotation3DEffect(.degrees(open || reduceMotion ? 0 : -90), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.6)
-            .opacity(open || reduceMotion ? 1 : 0)
+        let shown = open || reduceMotion || !enabled
+        return content
+            .rotation3DEffect(.degrees(shown ? 0 : -90), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.6)
+            .opacity(shown ? 1 : 0)
             .onAppear {
                 withAnimation(reduceMotion ? nil : CheinMotion.push) { open = true }
             }
@@ -1601,23 +1595,48 @@ struct L19XmasButton: View {
             taps += 1
             action()
         } label: {
-            ZStack {
-                Text(title)
-                    .font(.chein(.body, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .opacity(busy ? 0 : 1)
-                if busy {
-                    ProgressView().tint(kind == .primary ? L19XmasInk.bg : L19XmasInk.ink)
-                }
-            }
-            .foregroundStyle(kind == .primary ? L19XmasInk.bg : L19XmasInk.ink)
-            .padding(.horizontal, CheinSpace.side / 2)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(kind == .primary ? L19XmasInk.cream : L19XmasInk.ink.opacity(0.12), in: Capsule())
+            Self.label(title, kind: kind, busy: busy)
         }
         .buttonStyle(L19PressStyle())
         .cheinHaptic(haptic, trigger: taps)
         .accessibilityLabel(Text(title))
+    }
+
+    /// The capsule, also worn by the card's share button.
+    static func label(_ title: String, kind: Kind, busy: Bool = false) -> some View {
+        ZStack {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .multilineTextAlignment(.center)
+                .opacity(busy ? 0 : 1)
+            if busy {
+                ProgressView().tint(kind == .primary ? L19XmasInk.bg : L19XmasInk.ink)
+            }
+        }
+        .foregroundStyle(kind == .primary ? L19XmasInk.bg : L19XmasInk.ink)
+        .padding(.horizontal, CheinSpace.side / 2)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+        .background(kind == .primary ? L19XmasInk.cream : L19XmasInk.ink.opacity(0.12), in: Capsule())
+    }
+}
+
+/// The Christmas card's second button: the system share sheet with the card's picture, in L19XmasButton's look.
+struct L19XmasShareButton: View {
+    let title: String
+    let preview: String
+    let picture: L19SharePicture.Made?
+    @EnvironmentObject private var model: L19Session
+
+    var body: some View {
+        if let picture {
+            ShareLink(item: picture.image, preview: SharePreview(preview, image: picture.image)) {
+                L19XmasButton.label(title, kind: .primary)
+            }
+            .buttonStyle(L19PressStyle())
+            .accessibilityLabel(Text(title))
+        } else {
+            L19XmasButton(title, haptic: .light) { model.report(L19GamePicture.failed, haptic: .error) }
+        }
     }
 }
 
