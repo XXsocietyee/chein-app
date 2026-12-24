@@ -84,5 +84,14 @@ class WaitlistGroupTests(unittest.TestCase):
         self.assertLess(sample.index("L11LiveStateRow("), sample.index('t("加入候补", "Join waitlist")'))
 
 
+class FreeButtonTests(unittest.TestCase):
+    def test_free_sign_up_says_the_approved_text(self):
+        sheet = read(SHEET)
+        self.assertIn('case .confirmSignup: return PlayCloseCopy.text("免费报名", "Sign up free", locale)', sheet)
+        self.assertIn("case .pay:", sheet)
+        sample = read("CheinUI/Sources/L11Checkout/LiveCheckoutSamples.swift")
+        self.assertIn('if free { return t("免费报名", "Sign up free") }', sample)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -199,7 +199,7 @@ struct L11LiveCheckoutSample: View {
 
     private var dockTitle: String {
         if soldOut { return t("等待候补名额", "Waiting for a spot") }
-        if free { return t("确认报名", "Confirm sign-up") }
+        if free { return t("免费报名", "Sign up free") }
         return t("微信支付 ¥68", "Pay ¥68 with WeChat Pay")
     }
 

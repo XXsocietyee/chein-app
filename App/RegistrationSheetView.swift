@@ -712,7 +712,8 @@ struct RegistrationSheetView: View {
             quotePayAmount: quote?.payAmount,
             paymentsOpen: paymentsOpen
         ) {
-        case .confirmSignup: return appLocalized("registration.sheet.submit.confirmSignup", locale: locale)
+        // ui-3: the approved free CTA 免费报名 / Sign up free (paid keeps the method label).
+        case .confirmSignup: return PlayCloseCopy.text("免费报名", "Sign up free", locale)
         case .confirmPriceAndPay: return appLocalized("registration.sheet.submit.confirmPriceAndPay", locale: locale)
         case .pay:
             guard let amount = quote?.payAmount else { return nil }
