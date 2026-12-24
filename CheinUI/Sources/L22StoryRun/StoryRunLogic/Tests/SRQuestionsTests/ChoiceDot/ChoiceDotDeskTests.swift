@@ -178,7 +178,10 @@ final class ChoiceDotPaintTests: XCTestCase {
             for w in c.rings {
                 let ring = l.ring(Array(0..<w.count)), what = "\(c.name) \(w.count) 个圆"
                 XCTAssertEqual(ring.centerY, w.centerY, accuracy: 0.01, what); XCTAssertEqual(ring.r, w.r, accuracy: 0.01, what); XCTAssertEqual(ring.headBottom, w.headBottom, accuracy: 0.01, what)
-                for i in 0..<w.count { XCTAssertEqual(ring.angles[i] ?? 0, w.angles[i], accuracy: 0.001, what); if let b = ring.labels[i] { same(b, w.labels[i], what + " 第 \(i + 1) 个") } }
+                for i in 0..<w.count { XCTAssertEqual(ring.angles[i] ?? 0, w.angles[i], accuracy: 0.001, what); 
+                    // 原型小过 11 号的，这边照弦长另排，不和它比
+                    if w.labels[i].size >= QZChoiceDotLayout.leastLabel, let b = ring.labels[i] { same(b, w.labels[i], what + " 第 \(i + 1) 个") }
+                }
                 same(l.head(ring).title, w.title, what + " 题目")
                 let said = l.head(ring, note: c.reply, stop: true); same(said.title, w.small, what + " 小题目")
                 // 原型的句号顶出屏幕时，这边字小一点
@@ -189,7 +192,7 @@ final class ChoiceDotPaintTests: XCTestCase {
             for (i, w) in c.ends.enumerated() { let p = l.poster(i), what = "\(c.name) 收尾 \(i + 1)"; same(p.title, w.title, what); same(p.answer, w.answer, what); XCTAssertEqual(p.stop.y, w.stopY, accuracy: 0.01, what); same(l.seal(i).text, w.seal, what) }
         }
     }
-    /// 四种宽度、最长题：标题、回应、海报每一行都在版心里；圆里的字放得下时不小于 9.5。
+    /// 四种宽度、最长题：标题、回应、海报每一行都在版心里；圆里的字不小于 11，一个字不少；照弦长排的，每一行的四个角都在圆里。
     func testNoLineLeavesTheColumn() throws {
         for c in try cases().layouts { for (w, top, bottom) in [(375.0, 95.0, 647.0), (375, 125, 768), (390, 122, 804), (393, 134, 808), (402, 137, 830), (440, 137, 912)] {
             let l = sheet(c, QZContext(look: .stardust, width: w, top: top, bottom: bottom)), what = "\(c.name) \(w)x\(bottom)"
@@ -203,7 +206,18 @@ final class ChoiceDotPaintTests: XCTestCase {
             for n in 1...c.options.count {
                 let ring = l.ring(Array(0..<n)), head = l.head(ring), said = l.head(ring, note: c.reply, stop: true)
                 inside(head.title); if let note = said.note { inside(note) }; if let dot = said.dot { XCTAssertLessThanOrEqual(dot.x + dot.r, w, what) }
-                for b in ring.labels.values { XCTAssertGreaterThanOrEqual(b.size, 9.5, what) }
+                for (i, b) in ring.labels {
+                    XCTAssertGreaterThanOrEqual(b.size, QZChoiceDotLayout.leastLabel, what)
+                    XCTAssertEqual(b.lines.joined().filter { !$0.isWhitespace }, c.options[i].filter { !$0.isWhitespace }, what)
+                    let half = Double(b.lines.count) / 2, isBoxed = hypot(b.width, b.height) / 2 <= ring.r * 1.03
+                    var far = 0.0
+                    for (j, wide) in b.widths.enumerated() {
+                        let y: Double = max(abs(Double(j) - half), abs(Double(j) + 1 - half)) * b.lineHeight
+                        far = max(far, hypot(wide / 2, y))
+                    }
+                    let isRound = far <= ring.r * QZChoiceDotLayout.edge + 0.01
+                    XCTAssertTrue(isBoxed || isRound, what + " 字出圆")
+                }
             }
             for i in c.options.indices { inside(l.poster(i).answer) }
         } }

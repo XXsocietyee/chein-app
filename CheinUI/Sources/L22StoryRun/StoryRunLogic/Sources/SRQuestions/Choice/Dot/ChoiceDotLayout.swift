@@ -163,13 +163,73 @@ public struct QZChoiceDotLayout: Equatable, Sendable {
         return f
     }
 
+    // MARK: 圆里放不下的长句
+
+    /// 圆里的字不小于这个号；方框里只能更小时，改成照圆的弦长一行一行排。
+    public static let leastLabel = 11.0
+    /// 字的四个角离圆心最多到半径的几成。原来的方框 1.46r × 1.2r，角在 0.945r。
+    static let edge = 0.945
+
+    /// 句读跟着前一个字走，左括号跟着后一个字走，排的时候不拆开。
+    static func pieces(_ text: String) -> [String] {
+        var out: [String] = [], holds = false
+        for t in tokens(text) {
+            let isOne = t.count == 1, c: Character = t.first ?? " "
+            let isTail = isOne && (noHead.contains(c) || c == "·"), isOpener = isOne && openers.contains(c)
+            if !out.isEmpty, holds || isTail { out[out.count - 1] += t } else { out.append(t) }
+            holds = isOpener
+        }
+        return out
+    }
+    /// 正好排成 n 行：每行的宽是这一行上下沿里离圆心远的那条弦，再乘 `tight`。排不下返回 nil。
+    private func chords(_ parts: [String], _ n: Int, _ z: Double, _ far: Double, _ tight: Double) -> [Row]? {
+        let line = z * 1.26
+        func room(_ i: Int) -> Double {
+            let half = Double(n) / 2, y: Double = max(abs(Double(i) - half), abs(Double(i) + 1 - half)) * line
+            return y < far ? 2 * (far * far - y * y).squareRoot() * tight : 0
+        }
+        var rows: [Row] = [], s = ""
+        for k in parts {
+            if !s.isEmpty, measure(s + k, z) > room(rows.count) {
+                rows.append(row(s, z)); s = ""
+                if k.allSatisfy({ $0.isWhitespace }) { continue }
+            }
+            s += k
+            if rows.count >= n || measure(s, z) > room(rows.count) { return nil }
+        }
+        if !s.isEmpty { rows.append(row(s, z)) }
+        guard rows.count == n else { return nil }
+        // 最后一行不只剩一个字
+        let end = rows[n - 1].text.filter { !Self.tails.contains($0) && !$0.isWhitespace }
+        return n > 1 && end.count < 2 ? nil : rows
+    }
+    /// 从 `most` 往下找最大的号，行数取最少的，各行收匀。比 `floor` 大的都排不下就返回 nil。
+    private func round(_ t: String, _ r: Double, _ most: Double, _ floor: Double) -> Block? {
+        let parts = Self.pieces(t), far = r * Self.edge
+        var z = max(Self.leastLabel, most)
+        while z > floor {
+            for n in 1...max(1, Int(far * 2 / (z * 1.26))) {
+                // 收得最窄还排得下的那一种
+                var rows: [Row]?
+                for step in 0...10 { rows = chords(parts, n, z, far, 1 - Double(step) * 0.03) ?? rows }
+                if let rows { return block(rows, z) }
+            }
+            z = z > Self.leastLabel ? max(Self.leastLabel, z - 0.5) : z - 0.5
+        }
+        return nil
+    }
+
     // MARK: 一圈圆
 
     public func ring(_ alive: [Int]) -> Ring {
         let n = max(1, alive.count), t = Self.table[min(6, n)], up = n % 2 == 1 ? 1 : cos(.pi / Double(n)), all = t.reach * (1 + up) + t.r * 2
         let low = bottom + 30, k = max(0.4, min(width / 390, (low - 14 - top - 120) / all)), reach = t.reach * k, r = t.r * k, c = low - reach - r, step = .pi * 2 / Double(n)
-        var labels: [Int: Block] = [:], least = 99.0
-        for i in alive { let b = option(options[i], r * 1.46, r * 1.2, t.size * k, 9.5); labels[i] = b; least = min(least, b.size) }
+        var labels: [Int: Block] = [:]
+        for i in alive { labels[i] = option(options[i], r * 1.46, r * 1.2, t.size * k, 9.5) }
+        // 只有小过 11 号的才照弦长重排，不比别的圆里的字大。
+        let ceiling = labels.values.map(\.size).filter { $0 >= Self.leastLabel }.min() ?? t.size * k
+        for i in alive where labels[i]!.size < Self.leastLabel { if let b = round(options[i], r, ceiling, labels[i]!.size) { labels[i] = b } }
+        let least = labels.values.map(\.size).min() ?? 99
         // 字号收齐：最大的不超过最小的 1.35 倍。
         let most = (least * 1.35).rounded(); for i in alive where labels[i]!.size > most { labels[i] = option(options[i], r * 1.46, r * 1.2, most, 9.5) }
         for i in alive { labels[i]!.x = -labels[i]!.width / 2; labels[i]!.y = -labels[i]!.height / 2 }

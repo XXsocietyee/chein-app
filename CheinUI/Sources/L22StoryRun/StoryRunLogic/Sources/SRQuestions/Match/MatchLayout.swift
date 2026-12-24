@@ -19,6 +19,8 @@ public struct QZMatchLayout: Equatable, Sendable {
     public static let loose = 17.0
     /// 网页半张多宽（390 宽，XS - X0）。屏幕再宽，字也按它断行；窄的把字号按比例收一点，四套主题的断行就都和网页一样。
     static let webHalf = 178.0
+    /// 字不小于这个号。平时题面底下空 46 点；只有字要小过它时，才把这一截往上收，每条高一点，最少留 22 点。
+    static let leastFont = 11.0, gaps: [Double] = [40, 34, 28, 22]
 
     public init(left texts: [String], right strips: [String], context: QZContext, measure: Measure) {
         let start = context.top + 46, room = max(1, context.bottom - start), n = Double(max(1, strips.count))
@@ -44,6 +46,17 @@ public struct QZMatchLayout: Equatable, Sendable {
         var pick = best.map { ($0.size, $0.lines) } ?? last
         while best == nil, pick.0 > 8, Double(pick.1.map(\.count).max() ?? 0) * pick.0 * 1.4 > row - 4 {
             let size = pick.0 - 0.5; pick = (size, all.map { Self.even($0, width) { measure($0, size) } })
+        }
+        if pick.0 < Self.leastFont {
+            search: for gap in Self.gaps {
+                let space = max(1, context.bottom - context.top - gap), tall = min(126, space / n).rounded(.down)
+                for size in [12.0, 11.5, Self.leastFont] {
+                    let lines = all.map { Self.even($0, width) { measure($0, size) } }
+                    guard Double(lines.map(\.count).max() ?? 0) * size * 1.4 <= tall - 2 else { continue }
+                    pick = (size, lines); row = tall; top = (context.top + gap + max(0, space - n * tall) * 0.36).rounded()
+                    break search
+                }
+            }
         }
         let size = pick.0; fontSize = size
         let cells = pick.1.map { Cell(lines: $0, width: $0.map { measure($0, size) }.max() ?? 0) }

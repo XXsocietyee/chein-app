@@ -104,7 +104,7 @@ public struct RunJudge: Codable, Equatable, Sendable {
     public var done: JSONValue
     /// 排序填了大词、这一次又排错了才有：`{text, at}`，`at` 只写每一截头一条该在第几（从 0 数），后面的顺着往下数。
     public var peek: JSONValue?
-    /// 答错时作者写的那一句，没写就没有。
+    /// 判错时作者写的那一句，没写就没有。
     public var text: String?
     public init(stop: Int, kind: QuestionKind, seq: Int, result: Result, bad: [JSONValue], done: JSONValue) { self.stop = stop; self.kind = kind; self.seq = seq; self.result = result; self.bad = bad; self.done = done }
 

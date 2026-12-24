@@ -34,6 +34,17 @@ final class MatchTests: XCTestCase {
             XCTAssertLessThanOrEqual(l.left + l.sheet + QZMatchLayout.loose, w)
         } } } }
     }
+    /// 小屏、题面四行、左六右八每条二十六字：字不小于 11，一个字不切；放得下的题，题面底下照样空 46 点。
+    func testTheLongestQuestionOnTheSmallestPhoneIsReadable() {
+        let long = QZSamples.longest(.match), (left, right) = parts(long)
+        for look in Look.allCases {
+            let l = layout(long, QZContext(look: look, width: 375, top: 225, bottom: 659)), cells = l.leftCells + l.rightCells
+            XCTAssertGreaterThanOrEqual(l.fontSize, QZMatchLayout.leastFont, "\(look)"); XCTAssertGreaterThanOrEqual(l.row, 44); XCTAssertLessThanOrEqual(l.top + l.row * 8, 659)
+            XCTAssertEqual(cells.map { $0.lines.joined() }, (left + right).map(\.text))
+            for cell in cells { XCTAssertLessThanOrEqual(Double(cell.lines.count) * l.lineHeight, l.row - 2, "\(look)") }
+            XCTAssertGreaterThanOrEqual(layout(QZSamples.short(.match), QZContext(look: look, width: 375, top: 225, bottom: 659)).top, 225 + 46, "放得下的不往上收")
+        }
+    }
     func testLineBreaking() {
         func w(_ s: String) -> Double { Double(s.count) }
         XCTAssertEqual(QZText.wrap("一二三四，五", 4, w), ["一二三四，", "五"]); XCTAssertEqual(QZText.wrap("一二三「四", 4, w), ["一二三", "「四"])

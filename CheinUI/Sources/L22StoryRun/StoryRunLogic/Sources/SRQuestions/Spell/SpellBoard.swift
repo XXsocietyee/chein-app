@@ -121,6 +121,8 @@ public struct QZSpellBoard: Equatable, Sendable {
     public private(set) var wrongCells: [Int] = []
     private enum Hold: Equatable, Sendable { case rub, tile(Int, Double, Double) }
     private var hold: Hold?, last = QZPoint(0, 0), moved = 0.0, idle = 0.0, since = 0.0, target: Int?, dirty = true, demoAt: QZPoint?
+    /// 示范的手走哪一行（页面里的 y）；没有残字就从格子正中过。
+    var handRow: Double?
     private var overTold = false
     private var asked: [Int: String]?, unsent = false, refusedAnswer: [Int: String]?
     let layout: QZSpellLayout, pool: [String], look: Look, reduced: Bool
@@ -297,8 +299,8 @@ public struct QZSpellBoard: Equatable, Sendable {
     /// 示范：先摊开，再一只手从左摸到右，带出半行字。
     private mutating func demo(_ t: Double) {
         guard t > 0.75 else { return }
-        let u = min(1, (t - 0.75) / 1.15), e = u * u * (3 - 2 * u), b = layout.board, first = layout.cells.first?.frame ?? b
-        let p = QZPoint(b.x + b.width * (0.24 + 0.56 * e), first.y + first.height / 2 + sin(e * 13) * 12)
+        let u = min(1, (t - 0.75) / 1.15), e = u * u * (3 - 2 * u), b = layout.board, first = layout.cells.first?.frame ?? b, row = handRow ?? first.y + first.height / 2
+        let p = QZPoint(b.x + b.width * (0.24 + 0.56 * e), row + sin(e * 13) * 12)
         rub.line(local((demoAt ?? p).x, (demoAt ?? p).y), local(p.x, p.y)); demoAt = p; hint = p
         if u < 0.97 { hintOff = nil; hintShown = Self.ease((t - 0.75) / 0.16) } else { fadeHint() }
         if u >= 1 { demoAt = nil; stage = .play; idle = 0; since = time }
