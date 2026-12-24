@@ -420,11 +420,12 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize()
                 Spacer(minLength: CheinSpace.side)
+                // The chosen value in full: it wraps instead of being cut in the middle.
                 Text(value)
                     .font(.chein(.subhead))
                     .foregroundStyle(set ? CheinColor.textPrimary : CheinColor.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -521,8 +522,8 @@ struct ComplaintPage: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                    // The note in full, as on the report detail.
                     L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [item.note.zh.isEmpty ? item.reason.text(lang) : item.note.text(lang)])
-                        .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
