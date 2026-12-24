@@ -13,7 +13,8 @@ import Testing
     func l17Game(id: Int, own: Bool) async -> CheinLoad<L17LiveGame> {
         asked.append((id, own))
         let title: String = own ? "我的门牌观察" : "细节观察"
-        return .loaded(L17LiveGame(id: id, title: title, summary: "", minutes: own ? 25 : 20, players: "", difficulty: "", uses: own ? 3 : 1280))
+        return .loaded(L17LiveGame(id: id, title: title, summary: "", minutes: own ? 25 : 20, players: "", difficulty: "", uses: own ? 3 : 1280,
+                                   rules: [own ? "读门牌上的年份" : "找到指定细节"]))
     }
 
     func l17Earnings() async -> CheinLoad<L17LiveEarnings> { .empty }
@@ -34,6 +35,8 @@ import Testing
     let reads = Reads()
     L17LiveCache.games["live-12"] = nil
     L17LiveCache.games["live-template-12"] = nil
+    L17LiveCache.gameDetails["live-12"] = nil
+    L17LiveCache.gameDetails["live-template-12"] = nil
     // A 我的模板 row put my own template 12 there.
     let own: (kind: String, id: Int) = ("template", 12)
     let mine = await L17TemplateDetail.read(gameID: "live-template-12", ownRef: own, shelfID: nil, provider: reads)
@@ -44,6 +47,9 @@ import Testing
     // Two cache entries, two templates.
     #expect(L17LiveCache.games["live-template-12"]?.title.zh == "我的门牌观察")
     #expect(L17LiveCache.games["live-12"]?.title.zh == "细节观察")
+    // The sections too: my own template never shows those of library template 12.
+    #expect(L17LiveCache.gameDetails["live-template-12"]?.rules.map { $0.zh } == ["读门牌上的年份"])
+    #expect(L17LiveCache.gameDetails["live-12"]?.rules.map { $0.zh } == ["找到指定细节"])
 }
 
 @Test func onlyARowMakesAPageOwn() {

@@ -23,14 +23,20 @@ struct L17TopicPreview: View {
     @State private var deckTaps = 0
     @State private var useTaps = 0
     @State private var theme = L17TplHandoff.theme()
+    /// The theme id handed over by the opener; nil means `theme` is only the preview fallback.
+    @State private var handedID = L17TplHandoff.themeID
     /// Live read (`L17TopicsData.l17Theme`) of the handed-off theme.
     @State private var livePhase = "loading"
 
     private var liveMode: Bool {
-        L17Live.isLive && L17Live.themeServerID(theme.id) != nil && session.pageState == "normal"
+        L17Live.isLive && handedID != nil && L17Live.themeServerID(theme.id) != nil && session.pageState == "normal"
     }
 
-    private var phase: String { liveMode ? livePhase : session.pageState }
+    private var phase: String {
+        // Live without a handed-over server theme (or with the preview fallback): no sample theme drawn as real content.
+        if L17Live.isLive && !liveMode && session.pageState == "normal" { return "missing-param" }
+        return liveMode ? livePhase : session.pageState
+    }
 
     private func loadLive() async {
         guard liveMode else { return }
@@ -210,11 +216,13 @@ struct L17TopicPreview: View {
         let durZH = L17Minutes.zh(theme.minutes)
         let durEN = L17Minutes.en(theme.minutes)
         if theme.productType == 1 {
-            return [
+            var rows = [
                 L17Copy("\(chapters.count) 章节 · \(stops.count) 节点", "\(chapters.count) chapters · \(stops.count) stops"),
-                L17Copy("约 \(durZH)", "About \(durEN)"),
-                L17Copy("勋章「年轮收藏家」", "Badge “Tree Ring Collector”")
+                L17Copy("约 \(durZH)", "About \(durEN)")
             ]
+            // The badge name is the sample theme's; live themes carry no badge.
+            if !liveMode { rows.append(L17Copy("勋章「年轮收藏家」", "Badge “Tree Ring Collector”")) }
+            return rows
         }
         if stops.count <= 1 {
             return [L17Copy("1 个玩法", "1 game"), L17Copy("约 \(durZH)", "About \(durEN)")]

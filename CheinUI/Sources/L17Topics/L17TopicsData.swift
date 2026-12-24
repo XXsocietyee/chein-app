@@ -140,8 +140,21 @@ public struct L17LiveGame: Sendable, Identifiable {
     public let uses: Int
     /// Server rating text (`api/template/info`); nil when the read omitted it.
     public let rating: String?
+    /// Detail fields of `api/template/info`. Empty when the read omitted them; the page then leaves the section out.
+    public let rules: [String]
+    /// Check method name (`validationMethod`), nil when not sent.
+    public let method: String?
+    /// Stop prompt (`questionName`), nil when not sent.
+    public let question: String?
+    /// Scenes (`usageLocation`) and materials (`requiredMaterials`).
+    public let scenes: [String]
+    /// English names of `scenes`, item by item; an empty or missing item shows the server value.
+    public let scenesEN: [String]
+    public let materials: [String]
 
-    public init(id: Int, title: String, summary: String, minutes: Int, players: String, difficulty: String, uses: Int, rating: String? = nil) {
+    public init(id: Int, title: String, summary: String, minutes: Int, players: String, difficulty: String, uses: Int, rating: String? = nil,
+                rules: [String] = [], method: String? = nil, question: String? = nil, scenes: [String] = [], scenesEN: [String] = [],
+                materials: [String] = []) {
         self.id = id
         self.title = title
         self.summary = summary
@@ -150,6 +163,12 @@ public struct L17LiveGame: Sendable, Identifiable {
         self.difficulty = difficulty
         self.uses = uses
         self.rating = rating
+        self.rules = rules
+        self.method = method
+        self.question = question
+        self.scenes = scenes
+        self.scenesEN = scenesEN
+        self.materials = materials
     }
 }
 
@@ -453,6 +472,8 @@ enum L17LiveCache {
     /// Chapters by owner key (topic `live-<id>`, theme id). `L17Data.chapters` reads `chaptersKey`'s entry.
     static var chapters: [String: [L17Chapter]] = [:]
     static var chaptersKey: String?
+    /// What a live template read sent for the detail sections, by lane id (`L17Live.detail`).
+    static var gameDetails: [String: L17GameDetail] = [:]
     /// Server picture URLs by lane id (topic `live-<id>`, chapter `live-<id>-ch<id>`).
     static var covers: [String: String] = [:]
     /// Server chapter minutes by chapter lane id.
@@ -705,6 +726,38 @@ enum L17LiveCache {
         if let rating, !rating.isEmpty { rows.append((rating, "评分", "Rating")) }
         rows.append(("\(minutes) 分钟", "预计时长", "Estimated duration"))
         return rows
+    }
+
+    /// The detail sections of a live game: only what the server sent, nothing generated from the title.
+    nonisolated static func detail(_ live: L17LiveGame) -> L17GameDetail {
+        func clean(_ list: [String]) -> [CheinCopy] {
+            list.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.map(copy)
+        }
+        // Chinese is the server value (the shelf filters by it); English is the place type's own name when known.
+        func scenes(_ live: L17LiveGame) -> [CheinCopy] {
+            live.scenes.enumerated().compactMap { index, raw -> CheinCopy? in
+                let zh = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !zh.isEmpty else { return nil }
+                let en = index < live.scenesEN.count ? live.scenesEN[index].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+                return L17Copy(zh, en.isEmpty ? zh : en)
+            }
+        }
+        let method = (live.method ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let question = (live.question ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return L17GameDetail(
+            description: copy(live.summary),
+            rules: clean(live.rules),
+            method: -1,
+            methodName: copy(method),
+            question: question.isEmpty ? nil : copy(question),
+            options: [],
+            scenes: scenes(live),
+            sceneIcons: [],
+            materials: clean(live.materials),
+            rating: live.rating ?? "",
+            comments: 0,
+            story: copy("")
+        )
     }
 
     /// A guide card for a live game. A curated sample with the same title keeps its group and symbol.

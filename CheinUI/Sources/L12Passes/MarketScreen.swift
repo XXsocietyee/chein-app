@@ -30,7 +30,8 @@ struct MarketScreen: View {
             showsBack: showsBack,
             trailingSymbol: "qrcode",
             trailingLabel: L12Copy.redeemCode.text(lang),
-            trailingAction: { openCode() }
+            // The server can turn redeeming off: then no 兑换码 button (as the 兑换码 row below).
+            trailingAction: feed?.redeemEnabled == false ? nil : { openCode() }
         ) {
             ScrollView {
                 VStack(alignment: .leading, spacing: L12Metric.none) {
@@ -219,7 +220,8 @@ struct MarketScreen: View {
                     CheinPaperA1Row(
                         lead: .seal("证", angle: -4),
                         title: L12Copy.memberName.text(lang),
-                        sub: (feed?.memberLine.map(L12Live.copy) ?? L12Copy.memberLeft).text(lang),
+                        // Live: the server's day count or no line; the fixed 剩余 18 天 is the sample's.
+                        sub: feed == nil ? L12Copy.memberLeft.text(lang) : feed?.memberLine.map { L12Live.copy($0).text(lang) },
                         action: { session.open(CheinLink.to("market-membership")) }
                     )
                     .accessibilityIdentifier("market.membership")
@@ -262,31 +264,30 @@ struct MarketScreen: View {
         if let feed {
             L12PaperList {
                 ForEach(Array(feed.orders.enumerated()), id: \.element.orderNo) { index, order in
-                    orderRow(name: order.name, status: order.status, amount: order.amount, date: order.date, divider: index > 0) {
-                        if order.opensPassOrder {
-                            session.open(CheinLink.to("market-pass-order"), params: ["no": order.orderNo])
-                        } else {
-                            session.report(L12Live.copy(order.status), lang: lang, haptic: .selection)
-                        }
-                    }
+                    // Only a pass order has a page; any other row is plain (its tap would only repeat its status).
+                    orderRow(name: order.name, status: order.status, amount: order.amount, date: order.date, divider: index > 0,
+                             action: order.opensPassOrder ? {
+                                 session.open(CheinLink.to("market-pass-order"), params: ["no": order.orderNo])
+                             } : nil)
                 }
             }
         } else {
             L12PaperList {
                 ForEach(Array(L12Data.orders.enumerated()), id: \.element.id) { index, order in
-                    orderRow(name: order.name.text(lang), status: L12Data.orderWord(order.id).text(lang), amount: order.amount, date: order.date.text(lang), divider: index > 0) {
+                    orderRow(name: order.name.text(lang), status: L12Data.orderWord(order.id).text(lang), amount: order.amount, date: order.date.text(lang), divider: index > 0, action: {
                         session.open(CheinLink.to("market-pass-order"), state: order.pageState, params: ["no": order.id])
-                    }
+                    })
                 }
             }
         }
     }
 
-    private func orderRow(name: String, status: String, amount: String, date: String, divider: Bool, action: @escaping () -> Void) -> some View {
+    private func orderRow(name: String, status: String, amount: String, date: String, divider: Bool, action: (() -> Void)?) -> some View {
         CheinPaperA1Row(
             lead: .well("ticket"),
             title: name,
             sub: [status, date].filter { !$0.isEmpty }.joined(separator: " · "),
+            chevron: action != nil,
             divider: divider,
             action: action
         ) {
@@ -306,11 +307,12 @@ struct MarketScreen: View {
         }
     }
 
-    private func giftRow(_ title: String, status: String, date: String, divider: Bool, action: @escaping () -> Void) -> some View {
+    private func giftRow(_ title: String, status: String, date: String, divider: Bool, action: (() -> Void)?) -> some View {
         CheinPaperA1Row(
             lead: .well("gift"),
             title: title,
             sub: [status, date].filter { !$0.isEmpty }.joined(separator: " · "),
+            chevron: action != nil,
             divider: divider,
             action: action
         )
@@ -323,9 +325,8 @@ struct MarketScreen: View {
                 L12PaperSection(title: L12Copy.sentTitle.text(lang), top: 0)
                 L12PaperList {
                     ForEach(Array(feed.giftsSent.enumerated()), id: \.element.id) { index, gift in
-                        giftRow(gift.name, status: gift.status, date: gift.date, divider: index > 0) {
-                            session.report(L12Live.copy(gift.status), lang: lang, haptic: .selection)
-                        }
+                        // A sent gift has no page of its own: a plain row.
+                        giftRow(gift.name, status: gift.status, date: gift.date, divider: index > 0, action: nil)
                     }
                 }
             }
