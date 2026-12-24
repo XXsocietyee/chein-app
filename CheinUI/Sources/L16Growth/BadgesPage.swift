@@ -54,9 +54,7 @@ struct L16BadgeDetail: View {
                         onClose()
                         bus.push(CheinLink.to("badge-3d"), param: badge.name.zh, lang: lang)
                     }
-                    CheinButton(CheinCopy(zh: "分享徽章", en: "Share badge").text(lang), kind: .secondary) {
-                        bus.share()
-                    }
+                    L16ShareButton(title: CheinCopy(zh: "分享徽章", en: "Share badge"), kind: .secondary)
                 }
             }
             .padding(.top, CheinRadius.xs)
@@ -169,9 +167,7 @@ struct BadgesPage: View {
 
     var body: some View {
         L16Page(title: title, trail: {
-            L16IconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share")) {
-                bus.share()
-            }
+            L16ShareIconButton()
         }) {
             L16BadgeWallTabs(titles: tabs.map(\.title), index: $tab)
             if phase == "signed-out" {
@@ -481,9 +477,7 @@ struct Badge3DPage: View {
 
     var body: some View {
         L16Page(title: title, trail: {
-            L16IconButton(systemName: "square.and.arrow.up", label: CheinCopy(zh: "分享", en: "Share")) {
-                bus.share()
-            }
+            L16ShareIconButton()
         }) {
             if phase == "missing-param" {
                 L16BadgeWallStateBox(
@@ -496,7 +490,7 @@ struct Badge3DPage: View {
                 info
                 HStack(spacing: CheinRadius.s) {
                     CheinButton(CheinCopy(zh: "翻面", en: "Flip").text(lang), kind: .secondary) { flip() }
-                    CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { bus.share() }
+                    L16ShareButton(title: CheinCopy(zh: "分享", en: "Share"))
                 }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.titleToContent + CheinRadius.xs)

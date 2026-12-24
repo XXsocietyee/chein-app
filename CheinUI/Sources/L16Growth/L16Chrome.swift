@@ -307,6 +307,55 @@ struct L16IconButton: View {
     }
 }
 
+/// 分享 of the badge pages. Live and in Release `L16ShareSheet` holds only 分享到… and 复制链接, so the tap opens the
+/// system share sheet at once (`CheinShareNow`) with the same text and link; previews keep the prototype sheet.
+enum L16ShareNow {
+    static var direct: Bool { L16Live.data != nil || !CheinData.samplesAllowed }
+    static func text(_ lang: CheinLang) -> String { CheinCopy(zh: "城瘾 · 我的徽章", en: "Chein · My badges").text(lang) }
+    static var link: String? { CheinShareLink.link() }
+}
+
+/// The head's 分享 circle: `L16IconButton` with the share symbol, straight to the system sheet when `L16ShareNow.direct`.
+struct L16ShareIconButton: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var bus: L16Bus
+    private let label = CheinCopy(zh: "分享", en: "Share")
+
+    var body: some View {
+        if L16ShareNow.direct {
+            CheinShareNow(title: L16ShareNow.text(lang), text: L16ShareNow.text(lang), link: L16ShareNow.link) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.chein(.body, weight: .semibold))
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(L16GlassPress())
+            .foregroundStyle(CheinColor.textPrimary)
+            .accessibilityLabel(Text(label.text(lang)))
+        } else {
+            L16IconButton(systemName: "square.and.arrow.up", label: label) { bus.share() }
+        }
+    }
+}
+
+/// A full-width 分享 (`CheinButton`), straight to the system sheet when `L16ShareNow.direct`.
+struct L16ShareButton: View {
+    @Environment(\.cheinLang) private var lang
+    @EnvironmentObject private var bus: L16Bus
+    let title: CheinCopy
+    var kind: CheinButton.Kind = .primary
+
+    var body: some View {
+        if L16ShareNow.direct {
+            CheinButton.share(title.text(lang), kind: kind, shareTitle: L16ShareNow.text(lang), text: L16ShareNow.text(lang), link: L16ShareNow.link)
+        } else {
+            CheinButton(title.text(lang), kind: kind) { bus.share() }
+        }
+    }
+}
+
 struct L16ActionButton: View {
     let title: String
     var systemName: String?
@@ -1098,8 +1147,8 @@ struct L16ShareSheet: View {
         L16Sheet(title: CheinCopy(zh: "分享", en: "Share"), fits: true) {
             if L16Live.data != nil || !CheinData.samplesAllowed {
                 // Live and Release: the system share sheet and a real copy, not the prototype targets' banner-only success.
-                let text = CheinCopy(zh: "城瘾 · 我的徽章", en: "Chein · My badges").text(lang)
-                CheinShareTargets(title: text, text: text, link: CheinShareLink.link()) {
+                let text = L16ShareNow.text(lang)
+                CheinShareTargets(title: text, text: text, link: L16ShareNow.link) {
                     bus.showShare = false
                     bus.say(CheinShareTargets.copied, lang: lang)
                 }
