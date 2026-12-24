@@ -100,6 +100,7 @@ import UIKit
                 if let seconds = raw["durationSeconds"].integer, seconds > 0 {
                     Text(verbatim: String(format: "%d:%02d", seconds / 60, seconds % 60)).monospacedDigit()
                         .accessibilityLabel(Text("playkitLegacy.music.duration"))
+                        .accessibilityValue(Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .wide)))
                 }
             } label: {
                 Label {
@@ -161,6 +162,21 @@ import UIKit
     static let tearDistance: CGFloat = 80
     static let dragDamp: CGFloat = 0.7
 
+    /// MP `ds__hint`: 出票中 → 按住小票，往下拉 (+ 撕不下来？点这里) → 刮开今日签文 → nothing once revealed.
+    @ViewBuilder private var dailyFooterParts: some View {
+        if !torn {
+            Text(printing ? LocalizedStringKey("playkit.daily.printing") : LocalizedStringKey("roamSub.w208.stamp.tearHint"))
+            if !printing {
+                Button("playkit.daily.tearAlt") { tear() }
+                    .buttonStyle(.cy(.text, fullWidth: false))
+                    .accessibilityLabel(Text("playkit.daily.tearAlt.a11y"))
+                    .accessibilityIdentifier("playkit.dailySign.tearTap")
+            }
+        } else if !isRevealed {
+            Text("playkit.daily.scratchHint")
+        }
+    }
+
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
@@ -179,18 +195,10 @@ import UIKit
             .onChange(of: claimed, initial: true) { _, next in if next { renderShareImage() } }
         } footer: {
             // MP `ds__hint`: 出票中 → 按住小票，往下拉 (+ 撕不下来？点这里) → 刮开今日签文 → nothing once revealed.
-            HStack(spacing: CYSpacing.sm) {
-                if !torn {
-                    Text(printing ? LocalizedStringKey("playkit.daily.printing") : LocalizedStringKey("roamSub.w208.stamp.tearHint"))
-                    if !printing {
-                        Button("playkit.daily.tearAlt") { tear() }
-                            .buttonStyle(.cy(.text, fullWidth: false))
-                            .accessibilityLabel(Text("playkit.daily.tearAlt.a11y"))
-                            .accessibilityIdentifier("playkit.dailySign.tearTap")
-                    }
-                } else if !isRevealed {
-                    Text("playkit.daily.scratchHint")
-                }
+            // Large text: the hint and 撕不下来？ stack instead of squeezing.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CYSpacing.sm) { dailyFooterParts }
+                VStack(spacing: CYSpacing.xs) { dailyFooterParts }
             }
             .foregroundStyle(CYChanceKitPalette.slipFaint)
             .frame(maxWidth: .infinity)

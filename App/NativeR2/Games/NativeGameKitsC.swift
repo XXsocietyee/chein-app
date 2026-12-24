@@ -221,7 +221,6 @@ extension PlayKitScreen {
 
     var body: some View {
         Section {
-            Text("playkit.jigsaw.instructions").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: cols), spacing: 4) {
                 ForEach(Array(order.enumerated()), id: \.element) { position, piece in
                     tile(piece: piece, position: position)
@@ -268,6 +267,7 @@ extension PlayKitScreen {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .accessibilityLabel(Text("playkit.jigsaw.tileLabel \(piece + 1) \(position + 1)"))
+        .accessibilityHint(Text("playkit.jigsaw.instructions"))
         .accessibilityAddTraits(picked ? .isSelected : [])
         .accessibilityIdentifier("playkit.jigsaw.tile.\(position)")
     }
@@ -591,7 +591,7 @@ enum NativeScratchQuarter {
                 side(question.right, question: question)
                 statusSection(question)
             } else {
-                Section { Text("playkit.compare.invalid") }
+                Section { Text("mp.common.loadFailed") }
             }
         }
         .onAppear { if selection.revision == nil, let question { selection.restore(question, revision: revision) } }
@@ -654,11 +654,11 @@ enum NativeScratchQuarter {
                             Text(verbatim: item.time)
                                 .font(.body.weight(.heavy).italic())
                                 .monospacedDigit()
-                                .foregroundStyle(question.passed && on ? AnyShapeStyle(CYColor.successText)
-                                                 : (on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)))
+                                .foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                                 .frame(minWidth: 48, alignment: .leading)
                         }
-                        Text(verbatim: item.text).fontWeight(.semibold).foregroundStyle(.primary).lineLimit(2)
+                        Text(verbatim: item.text).fontWeight(.semibold).foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         if on {
                             Image(systemName: "checkmark").fontWeight(.semibold)

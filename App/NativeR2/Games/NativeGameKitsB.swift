@@ -154,7 +154,7 @@ extension PlayKitScreen {
                         }
                     } else if phase.error != nil {
                         ContentUnavailableView {
-                            Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
+                            Label("mp.common.loadFailed", systemImage: "photo.badge.exclamationmark")
                         } actions: { CYStateActions {
                             Button("playkit.imageRetry") { childReset = UUID() }
                                 .buttonStyle(.cy(.secondary))
@@ -175,12 +175,13 @@ extension PlayKitScreen {
             Section {
                 ForEach(targets.filter { !$0.label.isEmpty }) { target in
                     let done = found.contains(target.id) || target.raw["found"].bool == true
+                    // Page standard: ink text; only the found check is green.
                     Label {
                         Text(verbatim: target.label)
                     } icon: {
                         Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(done ? Color.green : Color.primary)
                     }
-                    .foregroundStyle(done ? Color.green : Color.primary)
                     .accessibilityAddTraits(done ? .isSelected : [])
                 }
                 // MP `hd__prog`: label size in var(--sub).
@@ -407,8 +408,8 @@ extension PlayKitScreen {
             Text("playkitLegacy.blind.question")
         } footer: {
             // MP `xpLabel`: 答对 +N XP, built from the server `xp`.
-            // MP `.bt__foot` colour `--cy-color-status-success`.
-            if let xp = raw["xp"].integer, xp > 0 { Text("playkit.blind.xp \(xp)").foregroundStyle(NativeGameSkin.success.swiftUIColor) }
+            // MP `.bt__foot`; page standard: secondary ink, no green text.
+            if let xp = raw["xp"].integer, xp > 0 { Text("playkit.blind.xp \(xp)").foregroundStyle(.secondary) }
         }
     }
 }
@@ -438,13 +439,13 @@ extension PlayKitScreen {
                     }
                 }
                 .foregroundStyle(CYDS.Tone.onMedia)
-                .frame(width: 120, height: 120)
+                .frame(minWidth: 120, minHeight: 120)
                 Group {
                     if left > 0 {
                         Text("playkit.blind.dontPeek")
                     } else {
                         // MP `bt__dark`: 尝好了，松手睁眼 once the count ends.
-                        Text(verbatim: locale.pick("尝好了，松手睁眼", "Done tasting. Let go to open your eyes"))
+                        Text("playkit.blind.releaseOpen")
                     }
                 }
                 .font(.headline).foregroundStyle(CYDS.Tone.onMedia.opacity(0.8))
