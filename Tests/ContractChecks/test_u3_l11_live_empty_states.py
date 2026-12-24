@@ -68,5 +68,19 @@ class L11OfficialKickerTests(unittest.TestCase):
         self.assertIn('category: nonempty(event.category))', app)
 
 
+class L11WhenWhereTests(unittest.TestCase):
+    """HTML :99-102: the meeting point opens a sheet of what is real; 主题路线 where the event has a topic."""
+
+    def test_place_sheet_and_topic_row(self):
+        src = LIVE.read_text(encoding='utf-8')
+        self.assertIn('.cheinActions(placeText, isPresented: $placeOpen, actions: placeActions)', src)
+        self.assertIn('t("在地图中打开", "Open in Maps")', src)
+        self.assertIn('t("复制地址", "Copy address")', src)
+        self.assertNotIn('用 Apple 地图导航', src)
+        self.assertIn('chevron: openPlace != nil', src)
+        self.assertIn('L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)', src)
+        self.assertIn('CheinPaperRow(t("主题路线", "Topic route")', src)
+
+
 if __name__ == '__main__':
     unittest.main()
