@@ -38,14 +38,17 @@ struct L17TopicPreview: View {
         return liveMode ? livePhase : session.pageState
     }
 
-    private func loadLive() async {
-        guard liveMode else { return }
+    /// True when the server answered; a failed read keeps what is on screen (`L17Live.readTheme`).
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard liveMode else { return false }
         let key = theme.id
         if L17LiveCache.themeDetails[key] == nil { livePhase = "loading" }
-        let next = await L17Live.loadTheme(key)
+        let next = await L17Live.readTheme(key)
         if let live = L17LiveCache.themeDetails[key] { theme = live }
         L17LiveCache.chaptersKey = key
-        livePhase = next
+        livePhase = next.phase
+        return next.answered
     }
 
     private var typeSize: DynamicTypeSize { max(systemSize, reading.size) }
@@ -97,6 +100,10 @@ struct L17TopicPreview: View {
                 }
                 .l17TplHidesNavBar(flip != nil)
             }
+        }
+        // Inside `l17Chrome`, so its sheets do not inherit the pull.
+        .refreshable {
+            if liveMode, !(await loadLive()) { session.report(L17Copy("加载失败", "Couldn’t load")) }
         }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, typeSize)

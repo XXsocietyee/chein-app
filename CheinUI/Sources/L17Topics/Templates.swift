@@ -40,20 +40,25 @@ struct L17TemplateDetail: View {
     /// The my-project template behind this page (owner writes), if it is one.
     private var ownRef: (kind: String, id: Int)? { L17LiveCache.projectRefs[gameID] }
 
-    private func loadLive() async {
-        guard liveMode, let id = serverID, let provider = L17Live.provider else { return }
+    /// True when the server answered; a failed read over a shown game keeps it on screen.
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard liveMode, let id = serverID, let provider = L17Live.provider else { return false }
         if L17LiveCache.games[gameID] == nil { livePhase = "loading" }
         switch await provider.l17Game(id: id) {
         case .loaded(let value):
             L17LiveCache.games[gameID] = L17Live.game(value, samples: L17Data.sampleShelfGames + L17Data.sampleGuideTemplates, id: gameID)
             L17LiveCache.gameDetails[gameID] = L17Live.detail(value)
             livePhase = "normal"
+            return true
         case .empty:
             livePhase = "missing-param"
+            return true
         case .failed:
             livePhase = L17LiveCache.games[gameID] == nil ? "error" : "normal"
+            return false
         case .loading:
-            break
+            return false
         }
     }
 
@@ -128,6 +133,9 @@ struct L17TemplateDetail: View {
         .onChange(of: session.menuTick) { _, _ in handleMenu() }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
         .task { await loadLive() }
+        .refreshable {
+            if liveMode, !(await loadLive()) { session.report(L17Copy("加载失败", "Couldn’t load")) }
+        }
         .onAppear {
             // Review state: the page with its report sheet up.
             guard session.pageState == "report" else { return }
@@ -914,13 +922,16 @@ struct L17TopicTemplateDetail: View {
         return livePhase
     }
 
-    private func loadLive() async {
-        guard liveMode else { return }
+    /// True when the server answered; a failed read keeps what is on screen (`L17Live.readTheme`).
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard liveMode else { return false }
         if L17LiveCache.themeDetails[themeKey] == nil { livePhase = "loading" }
-        let next = await L17Live.loadTheme(themeKey)
+        let next = await L17Live.readTheme(themeKey)
         if let live = L17LiveCache.themeDetails[themeKey] { theme = live }
         L17LiveCache.chaptersKey = themeKey
-        livePhase = next
+        livePhase = next.phase
+        return next.answered
     }
 
     var body: some View {
@@ -969,6 +980,9 @@ struct L17TopicTemplateDetail: View {
         }
         .onAppear { L17LiveCache.chaptersKey = liveMode ? themeKey : nil }
         .task { await loadLive() }
+        .refreshable {
+            if liveMode, !(await loadLive()) { session.report(L17Copy("加载失败", "Couldn’t load")) }
+        }
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {
             case "td-share":

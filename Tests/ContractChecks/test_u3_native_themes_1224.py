@@ -33,5 +33,62 @@ class PushedPageHasNoOwnEdgeStrip(unittest.TestCase):
         self.assertLess(guard, strip)
 
 
+# (page, file, struct start, next struct start)
+REFRESH_PAGES = (
+    ("info-guide", "Info.swift", "struct L17InfoGuide: View {", "struct L17InfoDocGroup: View {"),
+    ("info-detail", "Info.swift", "struct L17InfoDetail: View {", "/// proto `ifd.nav`"),
+    ("template-detail", "Templates.swift", "struct L17TemplateDetail: View {", "struct L17PreviewSheet: View {"),
+    ("topic-preview", "TemplatesFidPreview.swift", "struct L17TopicPreview: View {", "/// proto zzz-r2-1219f-a.js topic-preview"),
+    ("topic-template-detail", "Templates.swift", "struct L17TopicTemplateDetail: View {", "struct L17ChapterDeck: View {"),
+    ("topic-detail", "Topics.swift", "struct L17TopicDetail: View {", "struct L17BuySheet: View {"),
+    ("topic-tickets", "Topics.swift", "struct L17TopicTickets: View {", "@ViewBuilder private var ticketContent: some View {"),
+    ("my-templates", "MyTemplates.swift", "struct L17MyTemplates: View {", "private static func status("),
+)
+
+
+class PullToRefresh(unittest.TestCase):
+    """32: each live L17 server page re-reads on a pull, keeps what it shows, and says 加载失败 when the read fails."""
+
+    def page(self, rel, start, end):
+        return between(read(L17 + rel), start, end)
+
+    def test_every_page_awaits_its_read_on_a_pull(self):
+        for name, rel, start, end in REFRESH_PAGES:
+            with self.subTest(page=name):
+                page = self.page(rel, start, end)
+                pull = between(page, ".refreshable {", "\n        }")
+                self.assertRegex(pull, r"await (load|loadLive|loadMine|refresh)\(")
+                self.assertNotIn("已刷新", page)
+                self.assertNotIn("isLoading = true", pull)
+
+    def test_failed_pull_says_couldnt_load(self):
+        for name, rel, start, end in REFRESH_PAGES:
+            with self.subTest(page=name):
+                page = self.page(rel, start, end)
+                self.assertIn('session.report(L17Copy("加载失败", "Couldn’t load"))', page)
+
+    def test_sheets_do_not_inherit_the_pull(self):
+        for name, rel, start, end in REFRESH_PAGES:
+            page = self.page(rel, start, end)
+            pull = page.index(".refreshable {")
+            for chrome in (".l17Chrome($session)", ".sheet(item: $selfPlay", ".l17BottomBar("):
+                if chrome in page:
+                    with self.subTest(page=name, modifier=chrome):
+                        self.assertLess(pull, page.index(chrome))
+
+    def test_a_pull_keeps_the_shown_rows(self):
+        guide = self.page("Info.swift", "struct L17InfoGuide: View {", "struct L17InfoDocGroup: View {")
+        self.assertIn('if !refresh { gamesPhase = "loading" }', guide)
+        self.assertIn('if !refresh { docsPhase = "loading" }', guide)
+        self.assertIn('if !refresh { gamesPhase = "error" }', guide)
+        detail = self.page("Info.swift", "struct L17InfoDetail: View {", "/// proto `ifd.nav`")
+        self.assertIn("if refresh || L17LiveCache.docs == nil {", detail)
+        self.assertIn('if !refresh { livePhase = "error" }', detail)
+        tickets = self.page("Topics.swift", "struct L17TopicTickets: View {", "@ViewBuilder private var ticketContent")
+        self.assertIn('if !refresh && L17LiveCache.topicOrder.isEmpty { livePhase = "loading" }', tickets)
+        theme = between(read(L17 + "L17TopicsData.swift"), "static func readTheme(", "static func month(")
+        self.assertIn('return (L17LiveCache.themeDetails[key] == nil ? "error" : "normal", false)', theme)
+
+
 if __name__ == "__main__":
     unittest.main()

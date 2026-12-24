@@ -252,8 +252,10 @@ struct L17TopicDetail: View {
         return topic.id == topicID ? session.pageState : "missing-param"
     }
 
-    private func loadLive() async {
-        guard liveMode, let id = L17Live.serverID(topicID), let provider = L17Live.provider else { return }
+    /// True when the server answered; a failed read over a shown topic keeps it on screen.
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard liveMode, let id = L17Live.serverID(topicID), let provider = L17Live.provider else { return false }
         defer { routeReads += 1 }
         if L17LiveCache.topics[topicID] == nil || L17LiveCache.chapters[topicID] == nil { livePhase = "loading" }
         switch await provider.l17Topic(id: id) {
@@ -262,12 +264,15 @@ struct L17TopicDetail: View {
             L17LiveCache.chaptersKey = topicID
             livePhase = "normal"
             if !countedOpen { countedOpen = true; CheinUsage.data?.topicOpened(id: id) }
+            return true
         case .empty:
             livePhase = "missing-param"
+            return true
         case .failed:
             livePhase = L17LiveCache.topics[topicID] == nil ? "error" : "normal"
+            return false
         case .loading:
-            break
+            return false
         }
     }
     private var blocked: Bool { state == "sold-out" || state == "ended" }
@@ -330,6 +335,9 @@ struct L17TopicDetail: View {
             L17LiveCache.chaptersKey = liveMode ? topicID : nil
         }
         .task { await loadLive() }
+        .refreshable {
+            if liveMode, !(await loadLive()) { session.report(L17Copy("加载失败", "Couldn’t load")) }
+        }
         .task(id: routeReads) { await readRuns() }
         // The name only: the shell reloads the avatar at every return to the app.
         .onChange(of: me?.nickname) {
@@ -3293,22 +3301,28 @@ struct L17TopicTickets: View {
         return livePhase
     }
 
-    private func load() async {
-        guard let provider else { return }
-        if L17LiveCache.topicOrder.isEmpty { livePhase = "loading" }
+    /// A pull to refresh (`refresh`) keeps the tickets, or the empty state, on screen while it reads and after a failed
+    /// read. True when the server answered.
+    @discardableResult
+    private func load(refresh: Bool = false) async -> Bool {
+        guard let provider else { return false }
+        if !refresh && L17LiveCache.topicOrder.isEmpty { livePhase = "loading" }
         switch await provider.l17Topics() {
         case .loaded(let rows):
             var order: [String] = []
             for row in rows { order.append(L17Live.remember(row).id) }
             L17LiveCache.topicOrder = order
             livePhase = order.isEmpty ? "empty" : "normal"
+            return true
         case .empty:
             L17LiveCache.topicOrder = []
             livePhase = "empty"
+            return true
         case .failed:
-            livePhase = L17LiveCache.topicOrder.isEmpty ? "error" : "normal"
+            if !refresh { livePhase = L17LiveCache.topicOrder.isEmpty ? "error" : "normal" }
+            return false
         case .loading:
-            break
+            return false
         }
     }
 
@@ -3347,6 +3361,9 @@ struct L17TopicTickets: View {
             if !pushed {
                 ToolbarItem(placement: .l17Lead) { L17BackButton() }
             }
+        }
+        .refreshable {
+            if provider != nil, !(await load(refresh: true)) { session.report(L17Copy("加载失败", "Couldn’t load")) }
         }
         .l17Chrome($session)
         .task { await load() }

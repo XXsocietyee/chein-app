@@ -227,6 +227,10 @@ struct L17MyTemplates: View {
                 .padding(.horizontal, L17Metric.inset)
                 .padding(.bottom, L17Metric.block)
         }
+        // On the list only, so the dock and the undo bar do not inherit the pull.
+        .refreshable {
+            if provider?.l17SignedIn == true, !(await loadMine()) { session.report(L17Copy("加载失败", "Couldn’t load")) }
+        }
         .l17BottomBar(overlapping: CheinRadius.xs + CheinRadius.xs / 4) { dock }
         .overlay(alignment: .bottom) { undoLayer }
         .task { await loadMine() }
@@ -619,8 +623,10 @@ struct L17MyTemplates: View {
     }
 
     /// The signed-in user's own templates; favourites and imported games have no live read yet (fixtures).
-    private func loadMine() async {
-        guard let provider, provider.l17SignedIn else { return }
+    /// True when the server answered; a failed read keeps the shown rows (pull to refresh says 加载失败).
+    @discardableResult
+    private func loadMine() async -> Bool {
+        guard let provider, provider.l17SignedIn else { return false }
         if liveMine == nil { livePhase = "loading" }
         switch await provider.l17MyProjects(kind: "template") {
         case .loaded(let rows):
@@ -635,13 +641,16 @@ struct L17MyTemplates: View {
                 )
             }
             livePhase = "normal"
+            return true
         case .empty:
             liveMine = []
             livePhase = "normal"
+            return true
         case .failed:
             livePhase = liveMine == nil ? "error" : "normal"
+            return false
         case .loading:
-            break
+            return false
         }
     }
 
