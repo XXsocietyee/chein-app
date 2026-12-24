@@ -26,12 +26,12 @@ struct SREntranceCyber: SREntranceScene {
 
     /// 没有显卡：票夹页从正中分成两扇推开，后面就是掷骰那一屏。
     private var doors: some View {
-        let half = input.size.width / 2, away = half * SREntranceCyberPath.smooth(SREntranceCyberPath.open, SREntranceCyberPath.join, ms)
+        let half = input.size.width / 2, away = half * CGFloat(SREntranceCyberPath.smooth(SREntranceCyberPath.open, SREntranceCyberPath.join, ms))
         return ZStack {
             ForEach([-1.0, 1.0], id: \.self) { side in
                 Image(decorative: input.page, scale: 1).resizable()
                     .mask(alignment: side < 0 ? .leading : .trailing) { Rectangle().frame(width: half) }
-                    .offset(x: side * away)
+                    .offset(x: CGFloat(side) * away)
             }
         }
         .clipped()

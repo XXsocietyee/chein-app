@@ -5,7 +5,6 @@ import UIKit
 
 /// 编译好的着色器、盖好的街、画好的料，整个 App 只做一次。做不出来就是 nil，界面退到不用显卡的画法。
 final class SREntranceCyberKit: @unchecked Sendable {
-    typealias Path = SREntranceCyberPath
     static let shared: SREntranceCyberKit? = SREntranceCyberKit()
     static let format = MTLPixelFormat.bgra8Unorm, samples = 4, rain = 520
     let device: MTLDevice, queue: MTLCommandQueue
