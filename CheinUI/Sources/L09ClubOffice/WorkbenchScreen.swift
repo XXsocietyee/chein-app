@@ -70,7 +70,10 @@ struct WorkbenchScreen: View {
     }
 
     @MainActor private var shell: some View {
-        OfficePage(title: CheinCopy(zh: "俱乐部管理", en: "Club management")) {
+        OfficePage(
+            title: CheinCopy(zh: "俱乐部管理", en: "Club management"),
+            onRefresh: refreshAction
+        ) {
             switch state {
             case "error":
                 errorBody
@@ -110,6 +113,41 @@ struct WorkbenchScreen: View {
     @MainActor @ViewBuilder private var signInSheet: some View {
         if let live {
             live.l09SignInView()
+        }
+    }
+
+    /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard live != nil else { return nil }
+        return { await refreshClubs() }
+    }
+
+    /// A pull on 选择俱乐部 reads the owned clubs again and keeps the list on screen until they answer. In every
+    /// other state it reads nothing (the one-club state shows the club's own page, where this shell never shows).
+    @MainActor private func refreshClubs() async {
+        guard let live, state == "clubs" else { return }
+        let result: CheinLoad<[L09OwnedClub]> = await live.l09OwnedClubs()
+        guard !Task.isCancelled, state == "clubs" else { return }
+        switch result {
+        case .loading:
+            return
+        case .empty:
+            liveOwned = []
+            state = "no-permission"
+        case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: !liveOwned.isEmpty) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
+            state = message == L09LoadMessage.noPermission ? "no-permission" : "error"
+        case .loaded(let clubs):
+            liveOwned = clubs
+            if clubs.count == 1, let only = clubs.first {
+                liveSingle = only.id
+                state = "normal"
+            } else if clubs.isEmpty {
+                state = "no-permission"
+            }
         }
     }
 

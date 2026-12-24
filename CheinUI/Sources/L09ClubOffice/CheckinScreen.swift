@@ -33,6 +33,7 @@ struct CheckinScreen: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.officeParams) private var params
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(state: String) {
         _state = State(initialValue: state)
@@ -196,7 +197,8 @@ struct CheckinScreen: View {
                 systemName: "ellipsis",
                 label: CheinCopy(zh: "更多", en: "More"),
                 action: { sheet = .more }
-            ))
+            )),
+            onRefresh: refreshAction
         ) {
             switch state {
             case "signed-out":
@@ -309,7 +311,14 @@ struct CheckinScreen: View {
     }
 
     /// Live: signed out → the deferred sign-in; no real registration → 链接已失效; otherwise the `.checkin` read.
-    @MainActor private func loadLive() async {
+    /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard live != nil else { return nil }
+        return { await loadLive(quiet: true) }
+    }
+
+    /// `quiet`: a pull to refresh; the record on screen stays until the read answers.
+    @MainActor private func loadLive(quiet: Bool = false) async {
         guard let live, let officeData = L09Live.data else { return }
         guard officeData.l09SignedIn else {
             state = "signed-out"
@@ -319,7 +328,7 @@ struct CheckinScreen: View {
             state = "expired"
             return
         }
-        state = "loading"
+        if !(quiet && record != nil) { state = "loading" }
         let club: CheinLoad<Int> = await L09ClubResolve.clubID(params, live: officeData)
         guard !Task.isCancelled else { return }
         let clubID: Int
@@ -327,6 +336,10 @@ struct CheckinScreen: View {
         case .loaded(let id):
             clubID = id
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: record != nil) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             // No club to read for: this page has no missing-param state, so 链接已失效 (one way back) stands in.
             let resolved: String = L09ClubResolve.state(for: message)
             state = resolved == "no-permission" ? "no-permission" : (resolved == "missing-param" ? "expired" : "error")
@@ -342,6 +355,10 @@ struct CheckinScreen: View {
             record = value
             withAnimation(CheinMotion.glass) { state = "normal" }
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: record != nil) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             state = L09CheckinLiveMap.state(for: message)
         case .empty:
             state = "expired"
@@ -509,7 +526,7 @@ struct CheckinScreen: View {
                         Text(L09Live.server(person.session).text(lang) + " · " + person.orderLine.text(lang))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textTertiary)
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right")
@@ -523,7 +540,7 @@ struct CheckinScreen: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L09SettlementRowPress())
-            .accessibilityLabel(Text(person.topic.text(lang)))
+            .accessibilityLabel(Text(person.topic.text(lang) + ", " + L09Live.server(person.session).text(lang) + ", " + person.orderLine.text(lang)))
             .accessibilityHint(Text(CheinCopy(zh: "查看活动", en: "View event").text(lang)))
             .accessibilityAddTraits(.isLink)
         }
