@@ -90,9 +90,14 @@ struct L12KVRow: View {
 /// `R.stats`: equal columns of a 28 pt figure over a 13 pt label, leading aligned, on the page margin.
 struct L12PaperStats: View {
     let items: [CheinPaperStat]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Largest text: the tiles stack, each value whole (no line limit, no scaling).
+    private var stacked: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
             ForEach(items) { item in
                 cell(item).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -108,8 +113,9 @@ struct L12PaperStats: View {
                     .font(.cheinNumber(28, relativeTo: .title))
                     .monospacedDigit()
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .lineLimit(stacked ? nil : 1)
+                    .minimumScaleFactor(stacked ? 1 : 0.7)
+                    .fixedSize(horizontal: false, vertical: stacked)
                 if let unit = item.unit, !unit.isEmpty {
                     Text(unit)
                         .font(.chein(.subhead, weight: .semibold))
@@ -435,18 +441,36 @@ struct L12Unavailable: View {
 }
 
 /// `.r2-btn.tinted`: accent at 16 % behind accent text, 44 pt tall, 15 pt semibold, 20 pt sides.
+/// Largest text (as the kit's `CheinDockLines`): no line limit, centred, never "…".
 struct L12TintedPillStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.chein(.subhead, weight: .semibold))
             .foregroundStyle(CheinPaper.accent)
-            .lineLimit(1)
+            .modifier(L12TintedPillLines())
             .padding(.horizontal, 20)
             .frame(minHeight: CheinHit.minimum)
             .background(CheinPaper.accent.opacity(0.16), in: Capsule())
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// One line at normal sizes; at accessibility sizes the whole label wraps, centred, with room above and below.
+private struct L12TintedPillLines: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            content
+                .lineLimit(nil)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 8)
+        } else {
+            content.lineLimit(1)
+        }
     }
 }
 

@@ -166,6 +166,7 @@ struct L12PassShopNotice: Equatable {
 /// name and its duration, Apple's price on the right. Rows grow with the text size.
 struct L12PassPlanPicker: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     let plans: [L12PassPlan]
     @Binding var selection: String
     let locked: Bool
@@ -178,6 +179,13 @@ struct L12PassPlanPicker: View {
         }
         .disabled(locked)
         .cheinHaptic(.selection, trigger: selection)
+    }
+
+    private func price(_ plan: L12PassPlan) -> some View {
+        Text(verbatim: plan.price)
+            .font(.chein(.body, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(CheinPaper.ink)
     }
 
     private func row(_ plan: L12PassPlan, divider: Bool) -> some View {
@@ -195,14 +203,15 @@ struct L12PassPlanPicker: View {
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinPaper.ink2)
                     }
+                    // Beside the name there is no room for the price at accessibility sizes (as `CheinPaperA1Row`).
+                    if typeSize.isAccessibilitySize { price(plan) }
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Text(verbatim: plan.price)
-                    .font(.chein(.body, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(CheinPaper.ink)
+                if !typeSize.isAccessibilitySize {
+                    Spacer(minLength: 8)
+                    price(plan)
+                }
             }
             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
             .padding(.horizontal, 16)
