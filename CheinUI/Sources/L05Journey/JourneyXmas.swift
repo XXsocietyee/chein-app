@@ -370,6 +370,8 @@ struct JourneyXmasCityPage: View {
             }
         }
         .background(L05XmsTheme.map)
+        // The flip card covers the page: the edge swipe must not pop the page under it (lane-back-1224).
+        .cheinSystemSwipeBack(state == "chosen" && huntOpen ? false : nil)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(navCopy.text(lang)))
     }
