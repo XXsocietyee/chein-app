@@ -30,6 +30,12 @@ struct RoamPage: View {
     @State private var reloads = 0
     @State private var recoverBusy = false
 
+    init(state: String) {
+        self.state = state
+        // Live: the first frame is the loading state, never the sample.
+        _live = State(initialValue: L01Live.firstFrame(state))
+    }
+
     /// The prototype state, or the one the live read answers. Location permission stays the prototype's
     /// (the old roam root asks for location itself; L03 owns the live map).
     private var shown: String {
@@ -104,7 +110,9 @@ struct RoamPage: View {
     }
 
     private var signedOut: Bool { shown == "signed-out" }
-    private var passportOn: Bool { !signedOut && session.roamTab == 1 }
+    private var passportOn: Bool { session.roamTab == 1 }
+    /// Signed out, as the prototype state or as a live guest: 漫游护照 is the guest passport (letter, tiles → 登录).
+    private var guestPassport: Bool { signedOut || (live != nil && !liveSignedIn) }
 
     /// Prototype `xcx-roam-root.js` has three screens: the intro (tickets / passport), the walking map
     /// (`MAP` states, `L01RoamMapScreen`) and the settle page (`SETTLE` states, `L01RoamSettleScreen`).
@@ -150,8 +158,8 @@ struct RoamPage: View {
                     }
                     // ui-1 A1/A2 `.rtab`: 开始漫游 / 漫游护照 as text tabs (L01RoamTickets.swift).
                     RoamTabSwitch(index: Binding(
-                        // Reference roam@signed-out: the gate is the 漫游护照 pane, so that tab reads selected.
-                        get: { signedOut ? 1 : session.roamTab },
+                        // Reference roam@signed-out: `applyState` selects 漫游护照; 开始漫游 can still be picked, as in the HTML.
+                        get: { session.roamTab },
                         set: { next in withAnimation(reduceMotion ? nil : CheinMotion.glass) { session.roamTab = next } }
                     ))
                     .padding(.top, 4)
@@ -172,34 +180,14 @@ struct RoamPage: View {
                         // roam@loc-error) instead of sliding under the tab bar.
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { locNoteHeight = $0 }
                     }
-                    if signedOut {
-                        // Prototype roam@signed-out: the chrome stays, the pane is the 登录后查看你的护照 gate.
-                        L01RoamStateBox(
-                            symbol: "person.fill",
-                            title: CheinCopy(zh: "登录后查看你的护照", en: "Sign in to see your passport"),
-                            detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
-                            actionTitle: CheinCopy(zh: "登录", en: "Sign in")
-                        ) {
-                            taps += 1
-                            session.open("login")
-                        }
-                        // Reference roam@signed-out: the gate sits ~28 pt lower under the tabs.
-                        .padding(.top, 28)
-                        .transition(.opacity)
-                    } else if session.roamTab == 0 {
+                    if session.roamTab == 0 {
                         startPane
                             .transition(.opacity)
-                    } else if live != nil && !liveSignedIn {
-                        L01RoamStateBox(
-                            symbol: "person.fill",
-                            title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                            detail: CheinCopy(zh: "登录后开始漫游，点亮你走过的城市", en: "Sign in to start roaming and light up the cities you’ve walked"),
-                            actionTitle: CheinCopy(zh: "登录", en: "Sign in")
-                        ) {
-                            taps += 1
-                            session.open("login")
-                        }
-                        .transition(.opacity)
+                    } else if guestPassport {
+                        // Prototype roam@signed-out (`xcx-roam-root.js` `passport('signed-out')`): today's letter and the
+                        // three tiles, each opening 登录. Live, the letter stays out (no live source, as when signed in).
+                        RoamPassportPane(live: live != nil, passport: nil, guest: true)
+                            .transition(.opacity)
                     } else if shown == "passport-error" {
                         passportError
                             .transition(.opacity)
@@ -219,7 +207,7 @@ struct RoamPage: View {
         .background {
             // `.screen[data-page="roam"].pp-on{background:#000}`: 漫游护照 sits on plain black; the map fades out (.25 s).
             // ui-1 A1: black ground, the map under the design's black fade; 漫游护照 and the sign-in gate on plain black.
-            RoamTabBackdrop(showMap: !(passportOn || signedOut))
+            RoamTabBackdrop(showMap: !passportOn)
                 .animation(reduceMotion ? nil : CheinMotion.sheet, value: passportOn)
             .ignoresSafeArea()
         }

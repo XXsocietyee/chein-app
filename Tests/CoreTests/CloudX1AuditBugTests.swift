@@ -106,8 +106,8 @@ final class CloudX1AuditBugTests: XCTestCase {
         XCTAssertNil(DisabledCallToAction.reason(enabled: true))
         let reason = DisabledCallToAction.reason(enabled: false)
         XCTAssertEqual(reason, W8Text.t(
-            "现在不能继续。这一步还没准备好。这台设备不会收款，也不会把订单标成已支付。",
-            "You can’t continue yet. This step is not ready. This device will not collect payment or mark an order paid."))
+            "暂时无法继续，请稍后重试",
+            "Can't continue right now. Try again later."))
     }
 
     @MainActor func testCreateResponseDataIsAScalarTopicId() throws {

@@ -1,3 +1,4 @@
+import CheinDesign
 import Foundation
 import Testing
 @testable import L19Games
@@ -24,5 +25,32 @@ import Testing
         #expect(!read(.unavailable, done: 0, of: 3).asksBeforeLeaving)
         #expect(!read(.registrationRequired, done: 0, of: 3).asksBeforeLeaving)
         #expect(!read(.empty, done: 0, of: 0).asksBeforeLeaving)
+    }
+
+    /// The empty / unknown mask is no dead end: 重新加载 wherever a read can run, else only 返回.
+    @Test func emptyPlayMaskOffersReloadOnlyWhereAReadCanRun() {
+        #expect(L19LivePlayGate.reloads(registered: true, params: ["activityId": "41"]))
+        #expect(L19LivePlayGate.reloads(registered: true, params: ["topicId": "7"]))
+        #expect(!L19LivePlayGate.reloads(registered: false, params: ["activityId": "41"]))
+        #expect(!L19LivePlayGate.reloads(registered: true, params: [:]))
+    }
+
+    /// Back with no exit route leaves nothing, so it says nothing (never 已离开这一页).
+    @MainActor @Test func backWithoutAnExitSaysNothing() {
+        let model = L19Session(pageID: "play-session", state: "normal")
+        let before = model.outcomeTick
+        model.back()
+        #expect(model.outcomeTick == before)
+    }
+
+    /// An unplayable play that is not over shows the server's own line; without one, 路线配置中.
+    @Test func notOverPlayShowsTheServersLine() {
+        let note = L19PlayRead(scope: .topic(1), title: "", summary: "", mode: .story, availability: .unavailable,
+                               stations: [], doneCount: 0, activityID: nil, over: false, unavailableNote: " 10:00 开始 ")
+        #expect(L19LivePlayGate.message(note, lang: .zh) == "10:00 开始")
+        let none = L19PlayRead(scope: .topic(1), title: "", summary: "", mode: .story, availability: .unavailable,
+                               stations: [], doneCount: 0, activityID: nil)
+        #expect(L19LivePlayGate.message(none, lang: .zh) == L19Copy.routeSettingUp.text(.zh))
+        #expect(!none.over)
     }
 }

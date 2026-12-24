@@ -13,6 +13,9 @@ import UIKit
 struct PublishActivityScreen: View {
     var state: String
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The time wheel's row at this text size (same metric as `L18PAWheel`), for the centred highlight.
+    @ScaledMetric(relativeTo: .body) private var wheelRow: CGFloat = CheinHit.minimum
     @Environment(\.dismiss) private var dismiss
     @Environment(\.l18PopAction) private var popAction
     @Environment(\.cheinMe) private var me
@@ -118,7 +121,9 @@ struct PublishActivityScreen: View {
 
     init(state: String) {
         self.state = state
-        _live = State(initialValue: state)
+        // One rule at the page itself, whichever link or button led here; the form is never drawn first.
+        let closed = state == "normal" && !CheinSessionPage.activityPublishShown && CheinData.resolve(L18PublishData.self) != nil
+        _live = State(initialValue: closed ? "region" : state)
         let seeded = Self.seed(state)
         _name = State(initialValue: seeded.name)
         _place = State(initialValue: seeded.place)
@@ -194,7 +199,7 @@ struct PublishActivityScreen: View {
         .navigationTitle(wizardStates.contains(live) ? Self.stepTitles[0].text(lang) : "")
         // The state screens have no title, so no empty large-title band above them (12-21 pairs: ~30 pt low).
         .l18TitleMode(large: wizardStates.contains(live))
-        .l18EditorCancel(dirty: editing && dirty, shell: live == "checking" || L18EditorShell.states.contains(live)) { back() }
+        .l18EditorCancel(dirty: editing && dirty, shell: live == "checking" || live == "region" || L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
         .photosPicker(isPresented: $coverPicking, selection: $coverItem, matching: .images)
         .onChange(of: coverItem) { _, item in
@@ -205,10 +210,10 @@ struct PublishActivityScreen: View {
     }
 
     /// `data-push` — opens the real page over this one.
-    private func pushPage(_ page: String, params: [String: String] = [:]) {
+    private func pushPage(_ page: String, state: String = "normal", params: [String: String] = [:]) {
         focus = nil
         opened = CheinLink.to(page)
-        pushed = L18Route(page, params: params)
+        pushed = L18Route(page, state: state, params: params)
     }
 
     // MARK: chrome
@@ -248,6 +253,11 @@ struct PublishActivityScreen: View {
             }
         case "no-permission":
             permission
+        case "region":
+            // A US account (`activityPublishShown`): event tickets are priced in CNY. No form, no request, no action.
+            ScrollView {
+                L18Cuv(icon: "globe", title: CheinCopy(zh: "当前地区不支持发布活动", en: "Event publishing isn't available in your region"))
+            }
         case "success", "review", "updated":
             result
         case "load-error":
@@ -869,7 +879,7 @@ struct PublishActivityScreen: View {
                     lightTick += 1
                     // Live: the submit result carries no activity id, so open the activity list instead of a demo id.
                     if liveData != nil {
-                        pushPage("my-projects", params: ["tab": "activity"])
+                        pushPage("my-projects", state: "activities")
                     } else {
                         pushPage("activity-detail", params: ["id": "a1"])
                     }
@@ -897,7 +907,7 @@ struct PublishActivityScreen: View {
                 .padding(.top, CheinSpace.side + 2)
                 VStack(spacing: CheinRadius.s - 2) {
                     CheinButton(L18Copy.projects.text(lang)) {
-                        pushPage("my-projects", params: ["tab": "activity"])
+                        pushPage("my-projects", state: "activities")
                     }
                     CheinButton(CheinCopy(zh: "再发一场", en: "Host another").text(lang), kind: .secondary, haptic: .light) {
                         apply("normal")
@@ -1055,6 +1065,7 @@ struct PublishActivityScreen: View {
                 }
                 .padding(.bottom, CheinSpace.side)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .task(id: placeQuery) { await searchPlaces() }
         .l18Sheet(full: true)
@@ -1181,7 +1192,11 @@ struct PublishActivityScreen: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L18SheetHeader(title: CheinCopy(zh: "设置活动时间", en: "Set activity time"), onClose: { sheet = nil })
-                HStack(alignment: .top, spacing: CheinRadius.xs) {
+                // At accessibility sizes the two time cards stack instead of squeezing their dates.
+                let timeLayout: AnyLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.xs))
+                timeLayout {
                     timeCard("start", CheinCopy(zh: "开始", en: "Start"), value: CheinCopy(zh: L18PAClock.format(time.start, lang: .zh), en: L18PAClock.format(time.start, lang: .en)), locked: false)
                     timeCard("end", time.unlocked ? CheinCopy(zh: "结束", en: "End") : CheinCopy(zh: "结束（下一步）", en: "End (next step)"), value: endValue, locked: !time.unlocked)
                 }
@@ -1207,7 +1222,7 @@ struct PublishActivityScreen: View {
                 .background {
                     CheinRadius.continuous(CheinRadius.xs)
                         .fill(CheinColor.textPrimary.opacity(0.1))
-                        .frame(height: L18PAWheel.row)
+                        .frame(height: L18PAWheel.row(scaled: wheelRow))
                         .allowsHitTesting(false)
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -1456,6 +1471,7 @@ struct PublishActivityScreen: View {
             .padding(.bottom, CheinSpace.side)
             .animation(CheinMotion.glass, value: list.map(\.id))
         }
+        .scrollDismissesKeyboard(.interactively)
         .l18Sheet()
     }
 
@@ -1788,6 +1804,7 @@ struct PublishActivityScreen: View {
     /// Only the plain `normal` entry checks; prototype states keep their samples.
     private func loadLive() async {
         guard let data = liveData, state == "normal" else { return }
+        guard live != "region" else { return }
         // Prototype `checking`: the identity / permission precheck; then `loading` while the pickers load.
         live = "checking"
         let access = await data.l18ActivityAccess()
@@ -2253,7 +2270,14 @@ fileprivate enum L18PAClock {
 /// A snapping picker column (`topic-template-pa-col`: 40 pt rows, scroll-snap center, faded top and bottom).
 /// The centered row is the value; each detent ticks a selection haptic. A tap on a row scrolls it to center.
 fileprivate struct L18PAWheel: View {
+    /// The design's row: 44 pt at the usual sizes.
     static let row: CGFloat = CheinHit.minimum
+
+    /// The row height for this text size: the design's 44 pt, taller once large text needs it.
+    static func row(scaled: CGFloat) -> CGFloat { Swift.max(row, scaled) }
+
+    @ScaledMetric(relativeTo: .body) private var scaledRow: CGFloat = L18PAWheel.row
+    private var rowHeight: CGFloat { Self.row(scaled: scaledRow) }
 
     var count: Int
     var selected: Int
@@ -2278,7 +2302,7 @@ fileprivate struct L18PAWheel: View {
                             .foregroundStyle(index == selected ? CheinColor.textPrimary : CheinColor.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: Self.row, maxHeight: Self.row)
+                            .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: rowHeight)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -2291,8 +2315,8 @@ fileprivate struct L18PAWheel: View {
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $position, anchor: .center)
-        .contentMargins(.vertical, Self.row * 2, for: .scrollContent)
-        .frame(height: Self.row * 5)
+        .contentMargins(.vertical, rowHeight * 2, for: .scrollContent)
+        .frame(height: rowHeight * 5)
         .mask(
             LinearGradient(
                 stops: [

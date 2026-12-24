@@ -41,6 +41,10 @@ enum L01Presence: String, CaseIterable, Identifiable {
         case .invisible: CheinCopy(zh: "隐身", en: "Invisible")
         }
     }
+
+    /// L01-1: the status menu sends nothing and nothing reads it, so the live app has no menu and no presence dot; the
+    /// avatar only opens 我的. Previews and the review host keep the approved menu.
+    static var offered: Bool { CheinData.samplesAllowed }
 }
 
 /// The thing a 分享 sheet sends: its name, a short text and its own public link (nil without a share base).
@@ -506,11 +510,9 @@ final class L01Session: ObservableObject {
         composePresented = false
     }
 
+    /// Opens a tab at its root, from the bar or from a button on a page. The folded bar opens by its own tap
+    /// (`collapsedTab`), so a button on a scrolled page never needs a second tap.
     func select(tab next: CheinTab) {
-        if dockCollapsed {
-            dockCollapsed = false
-            return
-        }
         let id: String
         switch next {
         case .home: id = "home"
@@ -528,7 +530,7 @@ final class L01Session: ObservableObject {
             menuExpanded = true
         } else if !menuExpanded {
             menuExpanded = true
-        } else {
+        } else if L01Presence.offered {
             statusOpen.toggle()
         }
     }

@@ -11,7 +11,7 @@ public enum L05Journey {
         CheinPageSpec(
             id: "journey-landing",
             title: "同行邀请",
-            states: ["normal", "claimed", "gift", "gift-claimed", "loading", "missing-param", "error", "expired", "signed-out", "full", "gift-signed-out", "pending", "claim-fail", "closed"]
+            states: ["normal", "claimed", "gift", "gift-claimed", "loading", "missing-param", "error", "expired", "signed-out", "full", "gift-signed-out", "pending", "claim-fail", "closed", "live"]
         ),
         CheinPageSpec(
             id: "journey-seats",

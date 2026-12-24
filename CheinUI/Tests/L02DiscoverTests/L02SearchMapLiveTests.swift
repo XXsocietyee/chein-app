@@ -213,12 +213,36 @@ import Testing
         #expect(L02SMLogic.destination(event) == .event("42"))
     }
 
-    @Test func shopsAndPlacesAreNoButtonWhileThePlaceCardGetsNoParams() {
-        #expect(!L02SMLogic.placeCardTakesParams)
+    @Test func shopsAndPlacesOpenThePlaceCardByDefault() {
+        #expect(L02SMLogic.placeCardTakesParams)
         let shop = Self.places([Self.point("77", merchant: true)])[0]
         let place = Self.places([Self.point("78", place: true)])[0]
-        #expect(L02SMLogic.destination(shop) == nil)
-        #expect(L02SMLogic.destination(place) == nil)
+        #expect(L02SMLogic.destination(shop) != nil)
+        #expect(L02SMLogic.destination(place) != nil)
+        #expect(L02SMLogic.destination(shop, placeCard: false) == nil)
+    }
+
+    /// Only the keys `L03RootParams.placeCardKeys` lets through (`PlaceCardPlace.Key`), never a page without a place.
+    @Test func thePlaceCardGetsOnlyKeysItReads() {
+        let shop = Self.places([Self.point("77", merchant: true, address: " 南苏州路 ", cover: "https://img.example.invalid/a.jpg")])[0]
+        guard case .placeCard(let params) = L02SMLogic.destination(shop) else { Issue.record("no place card"); return }
+        #expect(Set(params.keys).isSubset(of: ["name", "sub", "lat", "lng", "addr", "phone", "open", "photo", "meet", "tz", "poi", "fav", "roam"]))
+        #expect(params["addr"] == "南苏州路")
+    }
+
+    @Test func aPlaceTheCardCannotShowGetsNoLink() {
+        // The card refuses a coordinate with one part 0 and a blank name; such a pin stays on the map without a link.
+        let halfZero = Self.places([Self.point("5", place: true, lat: 0, lng: 121.47)])
+        #expect(halfZero.allSatisfy { L02SMLogic.destination($0) == nil })
+        let blank = L02SMPlace(id: "p-6", serverID: "6", kind: .place, name: "  ", tags: [], address: "", start: "", end: "",
+                               latitude: 31.2, longitude: 121.4, topicID: "", cover: nil)
+        #expect(L02SMLogic.destination(blank) == nil)
+        let noNode = L02SMPlace(id: "m-x", serverID: "x", kind: .shop, name: "店", tags: [], address: "", start: "", end: "",
+                                latitude: 31.2, longitude: 121.4, topicID: "", cover: nil)
+        #expect(L02SMLogic.destination(noNode) == nil)
+        let zeroNode = L02SMPlace(id: "m-0", serverID: "0", kind: .shop, name: "店", tags: [], address: "", start: "", end: "",
+                                  latitude: 31.2, longitude: 121.4, topicID: "", cover: nil)
+        #expect(L02SMLogic.destination(zeroNode) == nil)
     }
 
     @Test func shopsAndPlacesOpenThePlaceCardWithTheirNode() {

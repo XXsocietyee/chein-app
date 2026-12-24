@@ -54,6 +54,8 @@ import Testing
     let pushed = ["id": "42", "name": "河畔咖啡"]
     #expect(L03RootParams.filter("poi-detail", pushed) == ["id": "42"])
     #expect(L03RootParams.filter("poi-detail", ["poiId": "7", "name": "x"]) == ["poiId": "7"])
+    // std-poi-parts-1224: a shop id from search rows crosses too; the page lets `id` / `poiId` win.
+    #expect(L03RootParams.filter("poi-detail", ["merchantId": "12", "name": "x"]) == ["merchantId": "12"])
     #expect(L03RootParams.filter("roam-start", pushed) == ["id": "42"])
     #expect(L03RootParams.filter("official-route", pushed) == ["id": "42"])
     #expect(L03RootParams.filter("roam-map", pushed).isEmpty)
@@ -99,6 +101,19 @@ import Testing
     #expect(L13RootParams.filter("ticket-wallet", pushed) == ["focusId": "41"])
     #expect(L13RootParams.filter("ticket-wallet", ["id": "992240"]).isEmpty)
     #expect(L13RootParams.filter("ticket-detail", pushed) == ["id": "992240"])
+}
+
+/// links-next-1224: a team code reaches team-join and my-teams (both look the invitation up); the two 项目 console pages
+/// keep their topic id (#935); nothing else crosses into L10. Made-up values.
+@Test func teamPagesKeepOnlyTheirCode() {
+    let pushed = ["code": "AB23CD", "tab": "recruit", "teamId": "7", "topicId": "8", "ownerId": "9"]
+    #expect(L10RootParams.filter("team-join", pushed) == ["code": "AB23CD"])
+    #expect(L10RootParams.filter("my-teams", pushed) == ["code": "AB23CD"])
+    #expect(L10RootParams.filter("club-topic-detail", pushed) == ["topicId": "8"])
+    #expect(L10RootParams.filter("club-topic-story", pushed) == ["topicId": "8"])
+    #expect(L10RootParams.filter("team-detail", pushed).isEmpty)
+    #expect(L10RootParams.filter("team-create", pushed).isEmpty)
+    #expect(L10RootParams.filter("team-join", ["tab": "recruit"]).isEmpty)
 }
 
 @MainActor @Test func backAtAPushedRootLeavesThroughThePushingLane() {

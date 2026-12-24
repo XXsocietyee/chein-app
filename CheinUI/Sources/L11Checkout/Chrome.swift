@@ -439,12 +439,12 @@ struct L11Avatar: View {
     static func tone(_ index: Int) -> Color {
         // The fixed letter-circle colours of #903 (L06Lists.groupColors), so a host has the same circle everywhere.
         let tones = [
-            Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
-            Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
-            Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
-            Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
-            Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
-            Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+            CheinLetterColor.blue,
+            CheinLetterColor.brown,
+            CheinLetterColor.green,
+            CheinLetterColor.pink,
+            CheinLetterColor.wine,
+            CheinLetterColor.grey
         ]
         return tones[index % tones.count]
     }
@@ -780,22 +780,29 @@ struct L11Prompt: View {
                     store.go(CheinLink.to("roam-map"))
                 }
             ]
-            if full {
-                rows.append(L11PromptItem(title: t("用 Apple 地图导航", "Navigate with Apple Maps"), role: .plain) {
+            // ui-3 (#1030): the shared map rows (CheinMapApp) open the app for real; no usable address, no map rows.
+            let name = store.activity.meeting.text(lang)
+            let address = store.activity.address.text(lang)
+            if full, CheinMapApp.usable(address) != nil {
+                let apps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()
+                for app in apps {
+                    rows.append(L11PromptItem(title: app.title.text(lang), role: .plain) {
+                        store.dialog = nil
+                        Task { @MainActor in
+                            guard await !app.open(name: name, address: address) else { return }
+                            store.toast(app.failure.text(lang))
+                        }
+                    })
+                }
+            }
+            if let text = CheinMapApp.usable(address) {
+                rows.append(L11PromptItem(title: t("复制地址", "Copy address"), role: .plain) {
                     store.dialog = nil
-                    store.toast(t("正在打开 Apple 地图", "Opening Apple Maps"))
-                })
-                rows.append(L11PromptItem(title: t("用高德地图导航", "Navigate with Amap"), role: .plain) {
-                    store.dialog = nil
-                    store.toast(t("正在打开高德地图", "Opening Amap"))
+                    // The address on the page, written before the message says it was copied.
+                    CheinShareTargets.copy(text)
+                    store.toast(t("地址已复制", "Address copied"))
                 })
             }
-            rows.append(L11PromptItem(title: t("复制地址", "Copy address"), role: .plain) {
-                store.dialog = nil
-                // The address on the page, written before the message says it was copied.
-                CheinShareTargets.copy(store.activity.address.text(lang))
-                store.toast(t("地址已复制", "Address copied"))
-            })
             rows.append(L11PromptItem(title: t("取消", "Cancel"), role: .ghost) { close() })
             return rows
         case .more:

@@ -123,30 +123,61 @@ import L02Discover
         let reader = session.profileFavoritesReader
         guard reader.isConfigured else { return .failed(message: "") }
         let scope = reader.scope
+        let size = L02LiveSaved.pageSize
         do {
-            async let postsRead = reader.favoritePosts(pageNumber: 1, pageSize: 20)
-            async let topicsRead = reader.favoriteTopics(pageNumber: 1, pageSize: 20)
+            async let postsRead = reader.favoritePosts(pageNumber: 1, pageSize: size)
+            async let topicsRead = reader.favoriteTopics(pageNumber: 1, pageSize: size)
             let posts: AccountCollectionPostPage = try await postsRead
             let topics: TopicPage = try await topicsRead
+            // The account changed while the pages were read: nothing of either is shown.
+            guard reader.scope == scope else { return .failed(message: "") }
             savedScope = scope
             savedPosts = [:]
             for row in posts.rows { savedPosts[row.id] = row }
-            let postRows: [L02LiveSavedPost] = posts.rows.map { row in
-                L02LiveSavedPost(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
-                                 text: row.contents ?? "", likes: row.likeCount ?? 0, comments: row.commentCount ?? 0,
-                                 imageURL: row.images.first, authorAvatar: Self.picture(row.avatar),
-                                 legacy: row.generation == .legacySquare)
-            }
-            let topicRows: [L02LiveSavedTopic] = topics.rows.map { row in
-                let detail: String = row.favoriteCategoryText ?? row.addressName ?? ""
-                return L02LiveSavedTopic(id: String(row.id), name: row.name, detail: detail, imageURL: row.imageURL)
-            }
+            let postRows: [L02LiveSavedPost] = posts.rows.map { Self.savedPost($0) }
+            let topicRows: [L02LiveSavedTopic] = topics.rows.map { Self.savedTopic($0) }
             if postRows.isEmpty && topicRows.isEmpty { return .empty }
-            // One page of 20 each: the page says 已加载全部 only when the server says nothing more is there.
-            return .loaded(L02LiveSaved(posts: postRows, topics: topicRows, postsHaveMore: posts.hasMore, topicsHaveMore: topics.hasMore))
+            // The page says 已加载全部 only when the server says nothing more is there; further pages: `savedPage`.
+            return .loaded(L02LiveSaved(posts: postRows, topics: topicRows, postsHaveMore: posts.hasMore, topicsHaveMore: topics.hasMore,
+                                        scope: scope.uuidString, postsTotal: nil, topicsTotal: topics.total))
         } catch {
             return .failed(message: "")
         }
+    }
+
+    /// 我的收藏 加载更多: the same readers as `saved()`, page 2 on. The answer names the account it was read for, so
+    /// the page never merges rows of another one; the saved posts kept for 取消收藏 grow with each page.
+    func savedPage(kind: String, page: Int, size: Int) async -> CheinLoad<L02LiveSavedPage> {
+        guard session.account != nil, page > 1, size > 0 else { return .failed(message: "") }
+        let reader = session.profileFavoritesReader
+        guard reader.isConfigured else { return .failed(message: "") }
+        let scope = reader.scope
+        do {
+            if kind == "topic" {
+                let topics: TopicPage = try await reader.favoriteTopics(pageNumber: page, pageSize: size)
+                guard reader.scope == scope else { return .loaded(L02LiveSavedPage(scope: reader.scope.uuidString)) }
+                return .loaded(L02LiveSavedPage(topics: topics.rows.map { Self.savedTopic($0) }, total: topics.total, scope: scope.uuidString))
+            }
+            guard kind == "post" else { return .failed(message: "") }
+            let posts: AccountCollectionPostPage = try await reader.favoritePosts(pageNumber: page, pageSize: size)
+            guard reader.scope == scope, savedScope == scope else { return .loaded(L02LiveSavedPage(scope: reader.scope.uuidString)) }
+            for row in posts.rows where savedPosts[row.id] == nil { savedPosts[row.id] = row }
+            return .loaded(L02LiveSavedPage(posts: posts.rows.map { Self.savedPost($0) }, more: posts.serverHasMore, scope: scope.uuidString))
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    private static func savedPost(_ row: SquarePost) -> L02LiveSavedPost {
+        L02LiveSavedPost(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
+                         text: row.contents ?? "", likes: row.likeCount ?? 0, comments: row.commentCount ?? 0,
+                         imageURL: row.images.first, authorAvatar: Self.picture(row.avatar),
+                         legacy: row.generation == .legacySquare)
+    }
+
+    private static func savedTopic(_ row: TopicSummary) -> L02LiveSavedTopic {
+        let detail: String = row.favoriteCategoryText ?? row.addressName ?? ""
+        return L02LiveSavedTopic(id: String(row.id), name: row.name, detail: detail, imageURL: row.imageURL)
     }
 
     func unsave(kind: String, id: String) async -> L02LiveWrite {
@@ -199,7 +230,11 @@ import L02Discover
             for row in rows { byID[row.id] = row }
             noticeRows = byID
             if rows.isEmpty { return .empty }
-            return .loaded(rows.map { row in Self.notice(row) })
+            // The device block list of the signed-in account, as the chat uses it; read now, no request.
+            let safety = session.makeUGCSafetyContext()
+            _ = safety.isBlocked(memberID: nil)
+            let blocked = safety.blockedStore.blockedMemberIDs
+            return .loaded(rows.map { row in Self.notice(row, blocked: blocked) })
         } catch {
             return .failed(message: "")
         }
@@ -207,7 +242,7 @@ import L02Discover
 
     /// An inbox conversation as a notice row. Every row opens its own conversation (L06 `im-chat` with
     /// `params["conversation"]`, which shows the session's live chat).
-    private static func notice(_ row: MessagingConversation) -> L02LiveNotice {
+    static func notice(_ row: MessagingConversation, blocked: Set<Int>) -> L02LiveNotice {
         let kind: Int
         let symbol: String
         switch row.kind {
@@ -224,15 +259,9 @@ import L02Discover
             kind = 3
             symbol = "megaphone"
         }
-        // QA-156: the list read drops the last-message text on purpose (it can retain recalled text, see
-        // MessagingConversation), so the preview line names the conversation kind instead of staying blank.
-        let preview: (zh: String, en: String)
-        switch row.kind {
-        case .direct: preview = ("私信", "Direct message")
-        case .group: preview = ("群聊消息", "Group chat")
-        case .merchant: preview = ("商家消息", "Merchant message")
-        case .system, .unknown: preview = ("系统通知", "System notice")
-        }
+        // The second line is the last message through Core's one rule; no line is an empty body, never the kind of chat.
+        let zh = MessagingConversationLine.line(for: row, blockedMemberIDs: blocked, language: .zh)
+        let en = MessagingConversationLine.line(for: row, blockedMemberIDs: blocked, language: .en)
         // A conversation without a name is titled by its kind, as im-list does (U3ImListView.liveConv).
         let fallback: (zh: String, en: String)
         switch row.kind {
@@ -242,14 +271,13 @@ import L02Discover
         case .direct, .unknown: fallback = ("城瘾玩家", "Chein player")
         }
         let nickname = row.counterparty?.nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let text = row.lastMessageText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let moment = L02NoticeTime.parse(row.lastMessageAt)
         return L02LiveNotice(id: "im-\(row.id)", kind: kind, unread: (row.unread ?? 0) > 0, symbol: symbol,
-                             title: nickname.isEmpty ? fallback.zh : nickname, body: text.isEmpty ? preview.zh : text,
+                             title: nickname.isEmpty ? fallback.zh : nickname, body: zh ?? "",
                              when: moment.map { L02NoticeTime.text($0, english: false) } ?? "",
                              page: "im-chat", param: String(row.id),
                              whenEN: moment.map { L02NoticeTime.text($0, english: true) },
-                             bodyEN: text.isEmpty ? preview.en : text,
+                             bodyEN: en ?? "",
                              titleEN: nickname.isEmpty ? fallback.en : nickname)
     }
 
@@ -362,8 +390,9 @@ import L02Discover
         switch intent {
         case .content(let target):
             // links-native-1224: the one link table first; this lane's own map stays for what the table does not
-            // open. A city node keeps the landing, as this lane decided (`page(_:)` below).
-            if target.kind != .poi, let request = NativeSessionLinkPage.request(intent) {
+            // open. links-next-1224: a city node opens the native poi-detail too, as the scan page and its link do:
+            // it reads the same node (`api/city/nodes/{id}`) as the old place screen of the landing, on the approved page.
+            if let request = NativeSessionLinkPage.request(intent) {
                 return .open(page: request.page, params: request.params)
             }
             if let page = Self.page(target.kind) {
@@ -377,10 +406,17 @@ import L02Discover
                 return .open(page: request.page, params: request.params)
             }
             return landing(intent)
+        case .teamInvitation:
+            // links-next-1224: a team code opens 我的队伍 with its invitation sheet (signed in), as its link does; a
+            // guest keeps the landing, which asks to sign in first.
+            if let request = NativeSessionLinkPage.request(intent) {
+                return .open(page: request.page, params: request.params)
+            }
+            return landing(intent)
         // A genuine 城瘾 code without a native page opens the app landing (NativeEntryLandingView): doors, shop
         // invitations and mini-program pages open their screen, a code that no longer parses says why
         // (NativeRouteErrorView). Only a payload the router does not recognise is "not a 城瘾 code".
-        case .teamInvitation, .publicMerchant, .badge, .door, .merchantInvitation, .routeError:
+        case .publicMerchant, .badge, .door, .merchantInvitation, .routeError:
             return landing(intent)
         }
     }
@@ -403,7 +439,7 @@ import L02Discover
         case .topic: return "topic-detail"
         case .template: return "template-detail"
         case .post: return "post-detail"
-        // The native `poi-detail` drops its params when hosted (找不到这个节点); the landing renders the city node by id.
+        // A city node never reaches this map: the link table above opens poi-detail with its `id` (`L03RootParams`).
         case .poi: return nil
         case .roamSession: return nil
         }

@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import CheinRoute
+import CheinDesign
 
 // Live data for the L06 pages that used to bridge to old app screens: im-list, post-detail, post-compose.
 // The app registers `L06MessagesData` (App/CheinDataL06MessagesLive.swift). When nothing is registered
@@ -20,8 +21,11 @@ public struct L06LiveConversation: Sendable, Identifiable {
     /// A first message from someone the player has no relationship with (owner decision #33 / #46: one text-only
     /// request until accepted). Listed under 消息请求, not in the inbox.
     public let isRequest: Bool
+    /// The row's second line (the last message), decided by the app's one rule; nil = the row has no second line.
+    public let line: L06LiveLine?
 
-    public init(id: Int, kind: L06LiveConversationKind, title: String, peerID: Int?, lastAt: Date?, unread: Int, muted: Bool, isRequest: Bool = false) {
+    public init(id: Int, kind: L06LiveConversationKind, title: String, peerID: Int?, lastAt: Date?, unread: Int, muted: Bool, isRequest: Bool = false,
+                line: L06LiveLine? = nil) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -30,6 +34,24 @@ public struct L06LiveConversation: Sendable, Identifiable {
         self.unread = unread
         self.muted = muted
         self.isRequest = isRequest
+        self.line = line
+    }
+}
+
+/// The last message of a chat as one line, for the block list on this device (`CheinBlocked`) and a language.
+/// The app hands the rule in (Core `MessagingConversationLine`); pages only call it, so a block changes the row
+/// on the next draw without a new request. nil means no second line: never a kind of chat or a made-up text.
+public struct L06LiveLine: Sendable {
+    private let resolve: @Sendable (_ blocked: Set<Int>, _ zh: Bool) -> String?
+
+    public init(_ resolve: @escaping @Sendable (_ blocked: Set<Int>, _ zh: Bool) -> String?) {
+        self.resolve = resolve
+    }
+
+    /// Both languages, or nil when the rule gives no line.
+    public func copy(blocked: Set<Int>) -> CheinCopy? {
+        guard let zh = resolve(blocked, true), let en = resolve(blocked, false) else { return nil }
+        return CheinCopy(zh: zh, en: en)
     }
 }
 

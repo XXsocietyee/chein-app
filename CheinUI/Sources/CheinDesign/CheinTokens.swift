@@ -352,6 +352,23 @@ public enum CheinTopic {
     public static let mapGround = Color(red: 18 / 255, green: 18 / 255, blue: 20 / 255)
 }
 
+/// Letter circles of people, clubs and roles (owner 12-22): like icons, they keep their own colours. Each one carries a
+/// white letter at 3:1 or more (`test_letter_circle_contrast.py`). A page lists them by name in its own order.
+public enum CheinLetterColor {
+    public static let green = Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
+    public static let blue = Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255)
+    public static let wine = Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255)
+    public static let brown = Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255)
+    public static let violet = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
+    public static let pink = Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255)
+    public static let grey = Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+}
+
+/// The red of the Christmas drawings (圣诞寻树). Theme artwork only, never a state or a control.
+public enum CheinChristmas {
+    public static let red = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
+}
+
 /// Colours of the drawn city map. They belong to the picture, not to the app's own colours.
 public enum CheinRoamMap {
     public static let street = rgb(0x171717)
@@ -441,7 +458,37 @@ public enum CheinHapticSetting {
     public static func set(_ on: Bool, _ defaults: UserDefaults = .standard) {
         defaults.set(on, forKey: defaultsKey)
     }
+
+    /// What `cheinHaptic(trigger:_:)` plays for one change of its trigger: nothing while 触感反馈 is off,
+    /// otherwise the haptic the page's closure chose (nil = still).
+    public static func resolve<T>(
+        _ oldValue: T,
+        _ newValue: T,
+        _ haptic: (_ oldValue: T, _ newValue: T) -> CheinHaptic?,
+        _ defaults: UserDefaults = .standard
+    ) -> CheinHaptic? {
+        guard isOn(defaults) else { return nil }
+        return haptic(oldValue, newValue)
+    }
 }
+
+#if os(iOS)
+extension CheinHaptic {
+    /// The system feedback the kit plays for this haptic.
+    var systemFeedback: SensoryFeedback {
+        switch self {
+        case .selection: .selection
+        case .light: .impact(weight: .light)
+        case .medium: .impact(weight: .medium)
+        case .rigid: .impact(flexibility: .rigid)
+        case .heavy: .impact(weight: .heavy)
+        case .success: .success
+        case .warning: .warning
+        case .error: .error
+        }
+    }
+}
+#endif
 
 /// `.amb > i` with no picture: since the one-palette pass (proto `00-kit.js` §1, `.amb>i:not(.img){background:var(--bg)}`)
 /// this is the flat token ground — no section-specific glows. Full-screen flows (login, onboarding) add
@@ -473,18 +520,25 @@ extension View {
     public func cheinHaptic(_ haptic: CheinHaptic, trigger: some Equatable) -> some View {
         #if os(iOS)
         // Keep view identity stable when the feedback changes during a gesture.
-        let feedback: SensoryFeedback = switch haptic {
-        case .selection: .selection
-        case .light: .impact(weight: .light)
-        case .medium: .impact(weight: .medium)
-        case .rigid: .impact(flexibility: .rigid)
-        case .heavy: .impact(weight: .heavy)
-        case .success: .success
-        case .warning: .warning
-        case .error: .error
-        }
+        let feedback: SensoryFeedback = haptic.systemFeedback
         // U10 lane: 触感反馈 off on this phone → the kit stays still.
         sensoryFeedback(feedback, trigger: trigger) { _, _ in CheinHapticSetting.isOn() }
+        #else
+        self
+        #endif
+    }
+
+    /// A haptic that depends on the change: `haptic(old, new)` names it, or nil for none
+    /// (`{ _, new in new ? .error : nil }`). Asks 设置 › 触感反馈 like `cheinHaptic(_:trigger:)`.
+    @ViewBuilder
+    public func cheinHaptic<T: Equatable>(
+        trigger: T,
+        _ haptic: @escaping (_ oldValue: T, _ newValue: T) -> CheinHaptic?
+    ) -> some View {
+        #if os(iOS)
+        sensoryFeedback(trigger: trigger) { oldValue, newValue in
+            CheinHapticSetting.resolve(oldValue, newValue, haptic)?.systemFeedback
+        }
         #else
         self
         #endif

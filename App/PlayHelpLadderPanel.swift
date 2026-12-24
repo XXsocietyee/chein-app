@@ -226,7 +226,8 @@ import CoreMotion
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(!row.tappable || model.busy)
+            // 重看 on a row whose content is already shown has nothing to show: not an enabled button.
+            .disabled(!row.tappable || model.busy || Self.showsAlready(row))
             .accessibilityIdentifier("playHelp.row.\(row.level)")
             if let content = row.content {
                 contentView(content, type: row.contentType ?? row.type, level: row.level)
@@ -422,10 +423,15 @@ import CoreMotion
             .frame(maxWidth: .infinity, minHeight: 44)
     }
 
+    /// 「重看」 on a row that already shows its content: nothing to send or show.
+    nonisolated static func showsAlready(_ row: PlayHelpRow) -> Bool {
+        row.state == .review && row.content != nil && !row.pending
+    }
+
     private func tap(_ row: PlayHelpRow) {
         guard row.tappable, !model.busy else { return }
         // MP play-help-panel.js:268 (L02-078): 「重看」 on a row that already shows its content sends nothing.
-        if row.state == .review, row.content != nil, !row.pending { return }
+        if Self.showsAlready(row) { return }
         // MP wave2 play-help-panel.js:274-281: every free first unlock charges first; a paid one confirms its cost.
         // r17 #9: the ANSWER level first confirms "this stop scores 0" (free) or its price (paid); a free one then charges.
         if row.state == .free, !row.pending, row.isAnswer { confirmLevel = row.level; return }

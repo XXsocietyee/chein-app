@@ -28,7 +28,8 @@ enum U3DiscoverLive {
         "activity-list": ["live"],
         "search": ["live"],
         "search-results": ["live"],
-        "my-likes": ["live", "live-empty"],
+        // `live-more`: more saved posts and themes than one page (加载更多 on scroll, then 已加载全部).
+        "my-likes": ["live", "live-empty", "live-more"],
         "notifications": ["live", "live-empty"],
         "notify-settings": ["live"]
     ]
@@ -46,6 +47,7 @@ enum U3DiscoverLive {
         let picked = Self.mode(state)
         U3DiscoverLiveSample.shared.mode = picked
         U3DiscoverSocialLiveSample.shared.mode = picked
+        U3DiscoverSocialLiveSample.shared.more = state == "live-more"
         CheinData.register(L02DiscoverData.self, U3DiscoverLiveSample.shared)
         CheinData.register(L02DiscoverSocialData.self, U3DiscoverSocialLiveSample.shared)
     }
@@ -285,6 +287,8 @@ final class U3DiscoverSocialLiveSample: L02DiscoverSocialData {
     static let shared = U3DiscoverSocialLiveSample()
 
     var mode: U3DiscoverLive.Mode = .filled
+    /// `my-likes@live-more`: the saved lists run over more than one page.
+    var more = false
     let isSignedIn = true
 
     private var post = L02LiveSquarePost(
@@ -394,14 +398,58 @@ final class U3DiscoverSocialLiveSample: L02DiscoverSocialData {
         case .failed: return .failed(message: "")
         case .empty: return .empty
         case .filled:
+            if more {
+                let size = L02LiveSaved.pageSize
+                return .loaded(L02LiveSaved(posts: Array(morePosts.prefix(size)), topics: Array(moreTopics.prefix(size)),
+                                            postsHaveMore: morePosts.count > size, topicsHaveMore: moreTopics.count > size,
+                                            scope: "sample", topicsTotal: moreTopics.count))
+            }
             if savedPosts.isEmpty && savedTopics.isEmpty { return .empty }
             return .loaded(L02LiveSaved(posts: savedPosts, topics: savedTopics))
         }
     }
 
+    /// Numbered pages over the `live-more` lists, as the app's readers page them (posts without a total).
+    func savedPage(kind: String, page: Int, size: Int) async -> CheinLoad<L02LiveSavedPage> {
+        guard more, mode == .filled, page > 1, size > 0 else { return .failed(message: "") }
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        let start = (page - 1) * size
+        if kind == "topic" {
+            let rows = Array(moreTopics.dropFirst(start).prefix(size))
+            return .loaded(L02LiveSavedPage(topics: rows, total: moreTopics.count, scope: "sample"))
+        }
+        return .loaded(L02LiveSavedPage(posts: Array(morePosts.dropFirst(start).prefix(size)), scope: "sample"))
+    }
+
+    /// 46 saved posts and 23 themes: three pages and two. Every row has its own text and a bundled picture.
+    private static let morePlaces = ["外滩", "武康路", "豫园", "苏州河", "愚园路", "新天地", "田子坊", "陆家嘴"]
+    private static let moreThings = ["夜行路线", "转角咖啡店", "老洋房门牌", "梧桐落叶", "城市印章点", "周末市集"]
+    private static let moreThemes = ["漫步档案", "寻宝手记", "夜行切片"]
+    private static let morePictures = ["gameplay/xm-sh-rockbund.jpg", "midlife-day.jpg", "flavor-tour.jpg",
+                                       "fe-night.jpg", "shanghai-slice.jpg", "treasure-hunter.jpg"]
+    private static let moreFaces = ["member/memoji-1.webp", "member/memoji-2.webp", "member/memoji-3.webp"]
+    private static let moreAuthors = ["阿柚", "林野", "小北"]
+
+    private lazy var morePosts: [L02LiveSavedPost] = (0..<46).map { index in
+        let place = Self.morePlaces[index % Self.morePlaces.count]
+        let thing = Self.moreThings[index / Self.morePlaces.count]
+        return L02LiveSavedPost(id: String(8900 - index), author: Self.moreAuthors[index % Self.moreAuthors.count],
+                                when: U3DiscoverLive.stamp(minutesAgo: Double(60 * 5 * (index + 1))),
+                                text: "\(place)的\(thing)，下次还想再去。", likes: 12 + index * 3, comments: index % 9,
+                                imageURL: U3DiscoverLive.picture(Self.morePictures[index % Self.morePictures.count]),
+                                authorAvatar: U3DiscoverLive.picture(Self.moreFaces[index % Self.moreFaces.count]))
+    }
+
+    private lazy var moreTopics: [L02LiveSavedTopic] = (0..<23).map { index in
+        let place = Self.morePlaces[index % Self.morePlaces.count]
+        let theme = Self.moreThemes[index / Self.morePlaces.count]
+        return L02LiveSavedTopic(id: String(4200 + index), name: place + theme, detail: "城市漫步",
+                                 imageURL: U3DiscoverLive.picture(Self.morePictures[(index + 3) % Self.morePictures.count]))
+    }
+
     func unsave(kind: String, id: String) async -> L02LiveWrite {
-        if kind == "post" { savedPosts.removeAll { $0.id == id } }
-        if kind == "topic" { savedTopics.removeAll { $0.id == id } }
+        if kind == "post" { savedPosts.removeAll { $0.id == id }; if more { morePosts.removeAll { $0.id == id } } }
+        if kind == "topic" { savedTopics.removeAll { $0.id == id }; if more { moreTopics.removeAll { $0.id == id } } }
         return .done
     }
 

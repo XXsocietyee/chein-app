@@ -72,6 +72,11 @@ struct RoamNearbyPage: View {
         return live.teams.map { L03NearbyLive.team($0, around: live) }
     }
     private func liveTeam(_ id: String) -> L03LiveTeam? { live?.teams.first { $0.id == id } }
+    /// The activity 去买这场的票 / 去买票 open for team `id`: the live team's own (nil hides the button), the sample's
+    /// `a1` in previews (the same sample activity the team pages open).
+    private func ticketActivity(_ id: String) -> String? {
+        L03NearbyTicket.activity(isLive: isLive, live: liveTeam(id))
+    }
     /// Each live team's own coordinate (the first team with an id wins, as `liveTeam`).
     private var liveTeamCoordinates: [String: CLLocationCoordinate2D] {
         var out: [String: CLLocationCoordinate2D] = [:]
@@ -243,6 +248,10 @@ struct RoamNearbyPage: View {
                     onStage: { setPlace($0) },
                     onGoHere: { placeStage = nil },
                     onStart: startChallenge,
+                    onNavigate: {
+                        placeStage = nil
+                        chrome.maps(for: L03NearbyPlace.sample.name.text(lang), address: L03NearbyPlace.sample.address.text(lang), lang: lang)
+                    },
                     say: { chrome.say($0, lang) },
                     onClose: { placeStage = nil }
                 )
@@ -892,11 +901,12 @@ struct RoamNearbyPage: View {
             if let team = teams.first(where: { $0.id == id }) ?? (isLive ? nil : L03Data.teams.first) {
                 applySheet(team)
             }
-        case .fail:
-            // The live nearby read names no activity: no 去买票 without an activity id.
-            L03NearbyFailSheet(canBuy: !isLive, onBuy: {
+        case .fail(let teamID):
+            // 去买票 opens the team's activity; a live team without an activity id has no 去买票.
+            let activity: String? = ticketActivity(teamID)
+            L03NearbyFailSheet(canBuy: activity != nil, onBuy: {
                 sheet = nil
-                chrome.go(CheinLink.to("activity-detail"))
+                if let activity { chrome.go(CheinLink.to("activity-detail"), params: ["id": activity]) }
             }, onClose: { sheet = nil })
         }
     }
@@ -910,10 +920,10 @@ struct RoamNearbyPage: View {
             members: isLive ? team.sub.text(lang) : (L03NearbyStateCopy.sampleMembers[team.id] ?? team.sub).text(lang),
             mode: mode,
             busy: joining || withdrawing,
-            // Live has no withdraw call on this page yet; the pending note and its foot line still show.
-            canWithdraw: !isLive,
-            // L03LiveTeam has no activity id: 去买这场的票 would open activity-detail without one.
-            canBuyTicket: !isLive,
+            // Live: the reviewed nearby withdraw (the team pages' call); without it the pending note and foot line stay.
+            canWithdraw: !isLive || (L03Wire.data?.canWithdrawApplications ?? false),
+            // 去买这场的票 needs the team's activity id (`L03LiveTeam.activityID`); without one it is left out.
+            canBuyTicket: ticketActivity(team.id) != nil,
             // The report page takes no team: live it would end in "no target".
             canReport: !isLive,
             onPrimary: { joinPrimary(team, mode: mode) },
@@ -938,18 +948,44 @@ struct RoamNearbyPage: View {
             chrome.go(CheinLink.to("team-detail"), params: ["teamId": team.id])
         default:
             sheet = nil
-            chrome.go(CheinLink.to("activity-detail"))
+            if let activity = ticketActivity(team.id) {
+                chrome.go(CheinLink.to("activity-detail"), params: ["id": activity])
+            }
         }
     }
 
-    /// 撤回申请 (`data-busy`, then the sheet closes).
+    /// 撤回申请 (`data-busy`, then the sheet closes). Live: closes only after the server confirmed it, then re-reads.
     private func withdraw(_ team: L03Team) {
+        guard !withdrawing else { return }
+        if isLive {
+            withdrawLive(team)
+            return
+        }
         withdrawing = true
         Task {
             try? await Task.sleep(for: .milliseconds(900))
             withdrawing = false
             sampleJoin[team.id] = "team-ticket"
             sheet = nil
+        }
+    }
+
+    private func withdrawLive(_ team: L03Team) {
+        guard let data = L03Wire.data, data.canWithdrawApplications else { return }
+        withdrawing = true
+        Task {
+            let result: L03WithdrawResult = await data.withdrawApplication(teamID: team.id)
+            withdrawing = false
+            switch result {
+            case .withdrawn:
+                sheet = nil
+                await loadLive()
+            case .signIn:
+                sheet = nil
+                chrome.go(CheinLink.to("login"))
+            case .failed(let message):
+                chrome.say(message.isEmpty ? L03NearbyLive.withdrawFailed.text(lang) : message)
+            }
         }
     }
 
@@ -1241,6 +1277,7 @@ fileprivate struct L03NearbyCard: ViewModifier {
 enum L03NearbyLive {
     static let needsTicket = CheinCopy(zh: "需要先购票才能申请加入", en: "Get a ticket first to request to join")
     static let applyFailed = CheinCopy(zh: "申请发送失败，请稍后重试", en: "Couldn't send the request. Try again later")
+    static let withdrawFailed = CheinCopy(zh: "撤回失败，请稍后重试", en: "Couldn't withdraw the request. Try again later")
     static let pending = CheinCopy(zh: "等待队长同意", en: "Waiting for the captain")
     static let inTeam = CheinCopy(zh: "已在队伍中", en: "Already in this team")
     static let rejected = CheinCopy(zh: "申请未通过", en: "Request declined")
@@ -1417,5 +1454,16 @@ struct L03NearbyMap: View, Equatable {
         let lat = area.latitude + north / metersPerDegree
         let lng = area.longitude + east / (metersPerDegree * max(cos(area.latitude * Double.pi / 180), 0.01))
         return CLLocationCoordinate2D(latitude: lat, longitude: lng)
+    }
+}
+
+/// Which activity 去买这场的票 / 去买票 open (roam-nearby team and fail sheets).
+enum L03NearbyTicket {
+    /// The sample activity of previews and the review host (the team pages open the same one).
+    static let sampleActivity = "a1"
+
+    /// Live: the team's own activity id, or nil (the button is left out). Samples: `sampleActivity`.
+    static func activity(isLive: Bool, live: L03LiveTeam?) -> String? {
+        isLive ? live?.activityID : sampleActivity
     }
 }

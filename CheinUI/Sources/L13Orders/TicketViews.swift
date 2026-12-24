@@ -435,8 +435,9 @@ struct L13TicketWalletView: View {
 
     private var showStart: Bool {
         guard showsDeck, let current, !current.locked, !current.noGame else { return false }
-        // QA-384: a finished ticket's 查看记录 opens its play, so live without a play there is no button.
-        return !current.completed || session.opensRecord(current)
+        // QA-384: 开始游戏 and a finished ticket's 查看记录 open its play (`TicketWalletPlayEntry.entry`), so live
+        // without a play entry there is no button.
+        return session.opensRecord(current)
     }
 
     var body: some View {
@@ -1874,10 +1875,13 @@ struct L13TicketDetailView: View {
                 )
                 .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.resultLineWidth)
                 .padding(.bottom, CheinSpace.sectionTop - CheinRadius.xs)
-                CheinButton(L13Copy.startGame.text(lang), haptic: .medium) {
-                    session.openPlay(ticket)
+                // Live only with a play entry; without one the page keeps 返回票夹 alone.
+                if session.opensRecord(ticket) {
+                    CheinButton(L13Copy.startGame.text(lang), haptic: .medium) {
+                        session.openPlay(ticket)
+                    }
+                    .padding(.bottom, CheinRadius.s - CheinRadius.xs)
                 }
-                .padding(.bottom, CheinRadius.s - CheinRadius.xs)
                 CheinButton(L13Copy.backTickets.text(lang), kind: .secondary, haptic: .selection) {
                     session.back()
                 }
@@ -2232,9 +2236,8 @@ struct L13CoverHost: View {
         case .map(let address):
             [
                 item(L13Copy.appleMaps) { session.openInMaps(address.text(lang), amap: false) },
-                item(L13Copy.amap) { session.openInMaps(address.text(lang), amap: true) },
-                item(L13Copy.copyAddress) { session.copyOutcome(address.text(lang), L13Copy.addressCopied) }
-            ]
+                item(L13Copy.amap) { session.openInMaps(address.text(lang), amap: true) }
+            ] + copyAddressItems(address.text(lang))
         default:
             []
         }
@@ -2410,6 +2413,15 @@ struct L13CoverHost: View {
         case .map(let address): address
         case .refund: L13Copy.refundAsk
         }
+    }
+
+    /// 复制地址 only with a real address (none for "—"), copied before 地址已复制 says so.
+    private func copyAddressItems(_ address: String) -> [L13CoverItem] {
+        guard let address = CheinMapApp.usable(address) else { return [] }
+        return [item(L13Copy.copyAddress) {
+            CheinShareTargets.copy(address)
+            session.toast(L13Copy.addressCopied, haptic: .light)
+        }]
     }
 
     private func item(_ title: CheinCopy, closes: Bool = true, run: @escaping () -> Void) -> L13CoverItem {

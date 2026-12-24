@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -42,6 +43,8 @@ import UIKit
 
     func trigger(_ style: HapticFeedbackStyle) {
         #if canImport(UIKit)
+        // 设置 › 触感反馈 off → still, like the kit (`HapticsService.isEnabled` reads the same key).
+        guard CheinHapticSetting.isOn() else { return }
         switch style {
         case .selection:
             selectionGenerator.selectionChanged()

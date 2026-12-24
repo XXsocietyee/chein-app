@@ -359,6 +359,18 @@ public struct L17LiveTopic: Sendable, Identifiable {
     }
 }
 
+/// 复制为新模板 of one of my own templates.
+public enum L17TemplateCopyResult: Sendable, Equatable {
+    /// The new draft's member-template id.
+    case copied(id: Int)
+    /// The source could not be read: nothing was made.
+    case sourceUnavailable
+    /// The server refused: nothing was made.
+    case rejected
+    /// Sent without a known answer: a copy may exist, so it is not sent again.
+    case unconfirmed
+}
+
 /// Public topic template detail (`PublicTopicTemplateDetail`).
 public struct L17LiveThemeDetail: Sendable {
     public let theme: L17LiveTheme
@@ -396,8 +408,15 @@ public struct L17LiveThemeDetail: Sendable {
     func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic>
     /// The account's own ended runs of a topic, newest first; `before` continues from `L17LiveRunPage.next`.
     func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage>
-    /// Play template detail (`api/template/info`).
-    func l17Game(id: Int) async -> CheinLoad<L17LiveGame>
+    /// Play template detail. Library templates and own templates have separate numbers: `own` reads one of my own
+    /// templates (`api/template/myinfo`, the member-template id), otherwise the public library (`api/template/info`).
+    /// `.empty`: nothing there, or (own) the server refused its author a taken-down, unapproved or in-review template;
+    /// `.failed`: no answer.
+    func l17Game(id: Int, own: Bool) async -> CheinLoad<L17LiveGame>
+    /// The signed-in account (nil signed out). When it changes, the lane drops what it kept of the last one.
+    var l17AccountKey: String? { get }
+    /// 复制为新模板: one of my own templates (member-template id) copied into a new draft of mine.
+    func l17CopyTemplate(id: Int) async -> L17TemplateCopyResult
     /// Public topic template detail.
     func l17Theme(id: Int) async -> CheinLoad<L17LiveThemeDetail>
     /// The app's free self-play sign-up for a topic `l17Topic` read; nil while it can't open (signed out, not
@@ -422,6 +441,10 @@ public struct L17LiveThemeDetail: Sendable {
 }
 
 public extension L17TopicsData {
+    /// Conformers without accounts keep one lane cache.
+    var l17AccountKey: String? { nil }
+    /// Conformers without the copy make nothing.
+    func l17CopyTemplate(id: Int) async -> L17TemplateCopyResult { .sourceUnavailable }
     var l17ProjectWrites: Bool { false }
     var l17CancelActivity: Bool { false }
     func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage> { .empty }
@@ -465,11 +488,30 @@ enum L17LiveCache {
     static var gameServerIDs: [String: Int] = [:]
     /// Themes read from the public topic template detail, by lane id.
     static var themeDetails: [String: L17Theme] = [:]
-    /// Games read from `api/template/info`, by lane id.
+    /// Games by lane id: `live-<id>` read from the library (`api/template/info`), `live-template-<id>` one of my own
+    /// (`api/template/myinfo`). The two never share an entry.
     static var games: [String: L17Game] = [:]
+    /// Own templates drawn only from their 我的模板 row (title), not read: their stats are not known.
+    static var gameSeeds: Set<String> = []
     static var themeServerIDs: [String: Int] = [:]
 
     static var hasProjects: Bool { !projects.isEmpty }
+
+    /// The account the account's part was kept for (`l17AccountKey`); nil until a provider was first seen.
+    private static var keptFor: String?? = nil
+
+    /// The signed-in account changed: drop my projects, their refs and my own templates (`live-template-…`), so the
+    /// next account never sees the last one's titles. Library reads stay. The first account seen drops nothing.
+    static func fence(account: String?) {
+        defer { keptFor = .some(account) }
+        guard let previous = keptFor, previous != account else { return }
+        projects = [:]
+        projectRefs = [:]
+        let own: (String) -> Bool = { (key: String) -> Bool in key.hasPrefix("live-template-") }
+        games = games.filter { (entry: (key: String, value: L17Game)) -> Bool in !own(entry.key) }
+        gameDetails = gameDetails.filter { (entry: (key: String, value: L17GameDetail)) -> Bool in !own(entry.key) }
+        gameSeeds = []
+    }
 
     /// Push params for L18 `topic-merchant-info` / `topic-merchant-apply` (wave 3 L18-merchant reads `topicId` /
     /// `nodeId`). `topicLaneID` must be a live topic (`live-<id>`); sample ids send nothing, so previews are unchanged
@@ -490,12 +532,38 @@ enum L17LiveCache {
 }
 
 @MainActor enum L17Live {
+    /// The page state my own template opens in, from its row's server state: taken down (`offline`) opens with 重新上架,
+    /// not approved (`rejected`) as such, anything else as mine.
+    nonisolated static func ownTemplateState(_ serverState: String?) -> String {
+        switch serverState {
+        case "offline": return "off-shelf"
+        case "rejected": return "rejected"
+        default: return "mine"
+        }
+    }
+
+    /// A 我的模板 row opens its page: my own template by its member-template id (`projectRefs`), with the row's title
+    /// until the read answers (or when `myinfo` refuses its author a taken-down or unapproved one). Returns the lane id.
+    static func openOwnTemplate(id: Int, title: CheinCopy) -> String {
+        let laneID: String = "live-template-\(id)"
+        L17LiveCache.projectRefs[laneID] = ("template", id)
+        if L17LiveCache.games[laneID] == nil {
+            L17LiveCache.games[laneID] = L17Game(id: laneID, title: title, short: CheinCopy(zh: "", en: ""), group: "city", minutes: 0,
+                                                 people: CheinCopy(zh: "", en: ""), difficulty: CheinCopy(zh: "", en: ""),
+                                                 uses: 0, symbol: "sparkles")
+            L17LiveCache.gameSeeds.insert(laneID)
+        }
+        return laneID
+    }
+
     static var provider: L17TopicsData? {
         #if DEBUG
         // A `@live` host state (L17LiveSample.swift): the live views with scripted answers.
         if let sample = sampleOverride { return sample }
         #endif
-        return CheinData.resolve(L17TopicsData.self)
+        let live: L17TopicsData? = CheinData.resolve(L17TopicsData.self)
+        if let live { L17LiveCache.fence(account: live.l17AccountKey) }
+        return live
     }
     /// True while a live provider is registered (signed-in app). The lane then never bridges to an old screen.
     static var isLive: Bool { provider != nil }

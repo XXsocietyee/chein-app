@@ -54,7 +54,8 @@ import L05Journey
                                 paid: campaign.paid, refunded: campaign.refunded)
         }
         let links: [L05JourneyPromoLink] = content.links.map { link in
-            L05JourneyPromoLink(id: link.id, title: link.title, active: link.active, expires: link.expiresText)
+            L05JourneyPromoLink(id: link.id, title: link.title, active: link.active, expires: link.expiresText,
+                                shareLink: link.shareURL?.url.absoluteString)
         }
         return L05JourneyPromoLive(buckets: buckets, heldOrders: content.heldOrders, deals: deals, links: links)
     }
@@ -285,6 +286,8 @@ import L05Journey
     static func register(_ session: AppSession) {
         CheinData.register(L05JourneyData.self, L05JourneyLive(session: session))
         CheinData.register(JourneyReportData.self, L05JourneyReportLive(session: session))
+        // batch 28: journey-landing on live data (App/CheinDataL05JourneyInviteLive.swift).
+        L05JourneyInviteLiveRegistration.register(session)
     }
 }
 

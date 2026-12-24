@@ -636,7 +636,7 @@ struct L01HomeFeed: View {
         value > 0 ? CheinCopy(zh: "¥\(value) 起", en: "From ¥\(value)") : CheinCopy(zh: "免费", en: "Free")
     }
 
-    /// `hs-addr`: the place, then the map apps on this phone and 复制地址. Only a refused app gets a message.
+    /// `hs-addr`: the place, then the map apps on this phone and 复制地址 (only with a real address). Only a refused app gets a message.
     private func addressMenu(name: CheinCopy, place: CheinCopy) -> L01Menu {
         let owner = session
         let shownPlace = place.text(lang)
@@ -650,16 +650,20 @@ struct L01HomeFeed: View {
                 }
             }
         }
+        // No address (empty or "—"): no line under the name and no 复制地址.
+        let address = CheinMapApp.usable(shownPlace)
+        var items = rows
+        if let address {
+            items.append(L01MenuItem(title: CheinCopy(zh: "复制地址", en: "Copy address")) { [weak owner] in
+                // The place on the menu, written before the message says it was copied.
+                CheinShareTargets.copy(address)
+                owner?.toast(CheinCopy(zh: "地址已复制", en: "Address copied"))
+            })
+        }
         return L01Menu(
             title: name,
-            message: place,
-            items: rows + [
-                L01MenuItem(title: CheinCopy(zh: "复制地址", en: "Copy address")) { [weak owner] in
-                    // The place on the menu, written before the message says it was copied.
-                    CheinShareTargets.copy(shownPlace)
-                    owner?.toast(CheinCopy(zh: "地址已复制", en: "Address copied"))
-                }
-            ]
+            message: address == nil ? nil : place,
+            items: items
         )
     }
 

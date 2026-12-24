@@ -15,7 +15,7 @@ public enum MessagingConversationKind: Equatable, Sendable {
     }
 }
 
-public struct MessagingCounterparty: Decodable, Equatable {
+public struct MessagingCounterparty: Decodable, Equatable, Sendable {
     public let id: Int?
     public let nickname: String?
     public let avatar: String?
@@ -45,7 +45,7 @@ public struct MessagingCounterparty: Decodable, Equatable {
 }
 
 /// Channel and space already present together. A conversation id is not a channel id.
-public struct MessagingDirectoryContext: Equatable {
+public struct MessagingDirectoryContext: Equatable, Sendable {
     public let channelID: Int
     public let spaceID: Int64
     public let kind: Int
@@ -76,12 +76,17 @@ enum MessagingDirectoryFacts {
     }
 }
 
-public struct MessagingConversation: Decodable, Equatable, Identifiable {
+public struct MessagingConversation: Decodable, Equatable, Identifiable, Sendable {
     public let id: Int
     public let type: Int?
     public let counterparty: MessagingCounterparty?
     public let lastMessageType: Int?
+    /// Trimmed; empty is nil. The server never puts a removed message here: a picture reads `[图片]`, a recalled
+    /// one `[消息已撤回]`. Shown only through `MessagingConversationLine`, never logged.
     public let lastMessageText: String?
+    /// Who wrote `lastMessageText`, from `lastMsgSenderId` (server draft chengyin #790, not merged yet: null for a system
+    /// message or no message; a recalled message keeps its sender). Optional: `.notSent` on servers without the key.
+    public let lastMessageSender: MessagingLastSender
     /// Kept verbatim: the source does not declare the server's timezone.
     public let lastMessageAt: String?
     public let unread: Int?
@@ -92,7 +97,7 @@ public struct MessagingConversation: Decodable, Equatable, Identifiable {
     public var kind: MessagingConversationKind { .init(rawValue: type) }
 
     private enum CodingKeys: String, CodingKey {
-        case conversationId, type, counterparty, lastMsgType, lastMsgText, lastMsgAt, unread, muted
+        case conversationId, type, counterparty, lastMsgType, lastMsgText, lastMsgSenderId, lastMsgAt, unread, muted
         case channel_id, guild_kind, guild_id, context
     }
     public init(from decoder: Decoder) throws {
@@ -107,10 +112,14 @@ public struct MessagingConversation: Decodable, Equatable, Identifiable {
             nested = box.value
         }
         directoryContext = own ?? nested ?? counterparty?.directoryContext
-        // The conversation response has no last-message status provenance. It may
-        // retain recalled text, so never keep its unverified preview payload.
-        lastMessageType = nil
-        lastMessageText = nil
+        // The server never keeps a removed message in `lastMsgText` and marks a recalled one `[消息已撤回]`,
+        // so the text is kept. Who may read it (blocked people) is decided by `MessagingConversationLine`.
+        // An unreadable shape only drops that field, never the row.
+        lastMessageType = try? c.decodeIfPresent(Int.self, forKey: .lastMsgType)
+        let text = (try? c.decodeIfPresent(String.self, forKey: .lastMsgText))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        lastMessageText = (text?.isEmpty ?? true) ? nil : text
+        lastMessageSender = Self.sender(c)
         lastMessageAt = try c.decodeIfPresent(MessagingWireText.self, forKey: .lastMsgAt)?.value
         unread = try c.decodeIfPresent(Int.self, forKey: .unread)
         guard unread.map({ $0 >= 0 }) ?? true else { throw APIError.malformedResponse }
@@ -121,16 +130,45 @@ public struct MessagingConversation: Decodable, Equatable, Identifiable {
         } else { muted = nil }
     }
     public init(id: Int, type: Int? = 4, counterparty: MessagingCounterparty?,
-                lastMessageAt: String? = nil, unread: Int? = nil, muted: Bool? = nil) {
+                lastMessageAt: String? = nil, unread: Int? = nil, muted: Bool? = nil,
+                lastMessageType: Int? = nil, lastMessageText: String? = nil,
+                lastMessageSender: MessagingLastSender = .notSent) {
         self.id = id
         self.type = type
         self.counterparty = counterparty
         self.directoryContext = counterparty?.directoryContext
-        self.lastMessageType = nil
-        self.lastMessageText = nil
+        self.lastMessageType = lastMessageType
+        let text = lastMessageText?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.lastMessageText = (text?.isEmpty ?? true) ? nil : text
+        self.lastMessageSender = lastMessageSender
         self.lastMessageAt = lastMessageAt
         self.unread = unread
         self.muted = muted
+    }
+
+    /// Key missing → `.notSent`; JSON null → `.nobody`; a positive member id → `.member`. Anything else is unreadable
+    /// and treated as not sent (the stricter case), never as `.nobody`.
+    private static func sender(_ c: KeyedDecodingContainer<CodingKeys>) -> MessagingLastSender {
+        guard c.contains(.lastMsgSenderId) else { return .notSent }
+        if (try? c.decodeNil(forKey: .lastMsgSenderId)) == true { return .nobody }
+        if let id = try? c.decode(Int.self, forKey: .lastMsgSenderId), id > 0 { return .member(id) }
+        if let text = try? c.decode(String.self, forKey: .lastMsgSenderId), text.allSatisfy({ $0.isASCII && $0.isNumber }),
+           let id = Int(text), id > 0 { return .member(id) }
+        return .notSent
+    }
+}
+
+/// Descriptions, dumps and crash data never carry the text of a message.
+extension MessagingConversation: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String {
+        "MessagingConversation(id: \(id), kind: \(kind), text: \(lastMessageText == nil ? "nil" : "<redacted>"))"
+    }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(self, children: ["id": id, "type": type as Any, "lastMessageType": lastMessageType as Any,
+                                "lastMessageText": lastMessageText == nil ? "nil" : "<redacted>",
+                                "lastMessageAt": lastMessageAt as Any, "unread": unread as Any, "muted": muted as Any],
+               displayStyle: .struct)
     }
 }
 
@@ -336,5 +374,92 @@ private struct MessagingWireText: Decodable {
         if let text = try? c.decode(String.self) { value = text }
         else if let number = try? c.decode(Int.self) { value = String(number) }
         else { throw APIError.malformedResponse }
+    }
+}
+
+
+/// Who wrote the text in `lastMsgText`, as the conversation list says it.
+/// Three cases on purpose: an older server never sends the key, so "not said" is not "nobody".
+public enum MessagingLastSender: Equatable, Sendable {
+    /// The key is missing (or unreadable): this server does not say who wrote the text.
+    case notSent
+    /// JSON null: no message, or a system message.
+    case nobody
+    /// The member id of the author.
+    case member(Int)
+}
+
+public enum MessagingLineLanguage: Equatable, Sendable {
+    case zh, en
+}
+
+/// The second line of a chat row in 消息, the channel page and notifications. Pure: no I/O, no logging.
+/// nil means the row has no second line; it never stands in a kind of chat (私信 / 群聊) or an invented text.
+public enum MessagingConversationLine {
+    /// Server markers that stand alone or start the text, as the approved HTML shows them (`CH.preview`): Chinese keeps
+    /// the marker as sent, English says the same in brackets. Longer markers first (`[系统卡片]` before `[卡片]`).
+    static let markers: [(marker: String, en: String)] = [
+        ("[系统卡片]", "[Card]"),
+        ("[报名卡]", "[Sign-up card]"),
+        ("[图片]", "[Photo]"),
+        ("[语音]", "[Voice]"),
+        ("[位置]", "[Location]"),
+        ("[路线]", "[Route]"),
+        ("[投票]", "[Poll]"),
+        ("[卡片]", "[Card]"),
+    ]
+    static let recalledMarker = "[消息已撤回]"
+
+    /// `viewerMemberID`: the account the list was read for. When the server names that member as the author, the line
+    /// starts with 你： / You: (not for a recalled message, not when the server does not say who wrote it).
+    public static func line(for conversation: MessagingConversation,
+                            blockedMemberIDs: Set<Int>,
+                            language: MessagingLineLanguage,
+                            viewerMemberID: Int? = nil) -> String? {
+        guard let raw = conversation.lastMessageText else { return nil }
+        guard visible(conversation, blockedMemberIDs: blockedMemberIDs) else { return nil }
+        let flat = oneLine(raw)
+        guard !flat.isEmpty else { return nil }
+        if flat.hasPrefix(recalledMarker) {
+            // A recalled message: the old text never shows, whatever follows the marker.
+            return language == .zh ? "消息已撤回" : "Message recalled"
+        }
+        var text = flat
+        if language == .en, let entry = markers.first(where: { flat.hasPrefix($0.marker) }) {
+            let rest = flat.dropFirst(entry.marker.count).trimmingCharacters(in: .whitespaces)
+            text = rest.isEmpty ? entry.en : entry.en + " " + rest
+        }
+        if let viewer = viewerMemberID, viewer > 0, case .member(let author) = conversation.lastMessageSender, author == viewer {
+            text = (language == .zh ? "你：" : "You: ") + text
+        }
+        return text
+    }
+
+    /// Whether the reader may see the last text at all.
+    static func visible(_ conversation: MessagingConversation, blockedMemberIDs: Set<Int>) -> Bool {
+        switch conversation.kind {
+        case .direct:
+            if let peer = conversation.counterparty?.id, peer > 0, blockedMemberIDs.contains(peer) { return false }
+            if case .member(let author) = conversation.lastMessageSender, blockedMemberIDs.contains(author) { return false }
+            return true
+        case .system, .merchant:
+            // Written by the platform or a merchant account, never by a member the reader can block.
+            if case .member(let author) = conversation.lastMessageSender, blockedMemberIDs.contains(author) { return false }
+            return true
+        case .group, .unknown:
+            switch conversation.lastMessageSender {
+            case .member(let author): return !blockedMemberIDs.contains(author)
+            case .nobody: return true
+            case .notSent: return blockedMemberIDs.isEmpty
+            }
+        }
+    }
+
+    /// Line breaks (and runs of white space around them) become one space; the result is trimmed.
+    static func oneLine(_ text: String) -> String {
+        let parts = text.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        return parts.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

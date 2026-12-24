@@ -56,7 +56,6 @@ REVIEWED = {
     'CheinRoute/CheinPhoneLinkEntry.swift': (1, 'Kit constant CheinPhoneLinkText.copied; every use site is checked where it is said.'),
     # Copy tables: a constant is not a message; its use sites (Type.name) are checked like literals.
     'L02Discover/Session.swift': (5, 'L02Copy table; uses checked by name.'),
-    'L02Discover/L02SearchMapLive.swift': (1, 'L02SMCopy table; L02SMCopy.copied is said only after UIPasteboard.general holds the address.'),
     'L03RoamLive/L03Model.swift': (6, 'L03Text table; uses checked by name.'),
     'L03RoamLive/L03NearbyStates.swift': (1, 'L03NearbyStateCopy table; uses checked by name.'),
     'L03RoamLive/L03Replay.swift': (1, 'L03ReplayText table; uses checked by name.'),
@@ -74,6 +73,8 @@ REVIEWED = {
     'L03RoamLive/L03NearbySheets.swift': (2, "The file's own copy(_:) writes UIPasteboard on the line above each message."),
     'L08Clubs/ClubDetail.swift': (1, 'postHoldItems sample menu; its 复制链接 row is filtered out unless CheinData.samplesAllowed (the .filter below).'),
     'L12Passes/Model.swift': (5, 'shareActions table; read only by the preview board of L12ShareSheet (Chrome.swift, `if !CheinData.samplesAllowed`).'),
+    # A server confirmation, not a share: said only for L09DirWrite.applied (the APPLIED receipt and the read after it).
+    'L09ClubOffice/DirectorLivePlan.swift': (1, 'applied(): 已发送给 n 人 after the broadcast receipt said APPLIED (DirectorLivePlanTests.noSuccessLineBeforeApplied).'),
     # Not a claim.
     'L15Account/SettingsScreen.swift': (1, 'The 清除缓存 question names 已下载的图片 (what will be removed), not a download.'),
     # Dead code: nothing opens it.

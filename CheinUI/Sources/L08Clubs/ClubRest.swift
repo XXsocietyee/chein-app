@@ -7,6 +7,7 @@ import CheinRoute
 struct ClubMembersPage: View {
     @EnvironmentObject private var session: L08Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     @State private var phase: String
     @State private var query = ""
@@ -50,7 +51,7 @@ struct ClubMembersPage: View {
         return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
     }
 
-    private func loadLive() async {
+    private func loadLive(quiet: Bool = false) async {
         guard let data else { return }
         guard data.isSignedIn else {
             phase = "signed-out"
@@ -60,8 +61,14 @@ struct ClubMembersPage: View {
             phase = "error"
             return
         }
-        phase = "loading"
-        switch await data.clubMembers(clubID: clubID) {
+        if !quiet { phase = "loading" }
+        let result: CheinLoad<L08LiveMembers> = await data.clubMembers(clubID: clubID)
+        // Pull to refresh: a connection or server failure keeps the members on screen when the read fails.
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), !people.isEmpty {
+            session.say(L08Refresh.failed)
+            return
+        }
+        switch result {
         case .loaded(let value):
             liveClub = value.club
             people = value.members.map { (member: L08LiveMember) -> L08Person in L08LiveMap.person(member) }
@@ -108,7 +115,9 @@ struct ClubMembersPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Pull to refresh on the page's own list, inside the report sheet's modifier.
             content
+                .l08Refreshable(data == nil ? nil : { await loadLive(quiet: true) })
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -287,7 +296,11 @@ struct ClubMembersPage: View {
 
     /// `.clubs-a-member`: 40 pt avatar, name + role tag, meta; actions inline (zh) or wrapped under the name (en, longer labels).
     private func memberRow(_ person: L08Person) -> some View {
-        HStack(spacing: CheinRadius.s) {
+        // At accessibility sizes the manage buttons go under the name instead of squeezing it.
+        let layout: AnyLayout = manage && typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.s))
+        return layout {
             identity(person)
             if manage {
                 acts(person)
@@ -342,6 +355,17 @@ struct ClubMembersPage: View {
         .accessibilityLabel(Text(hasProfile(person)
             ? CheinCopy(zh: "查看 \(person.name.zh) 的主页", en: "View \(person.name.en)'s profile").text(lang)
             : person.name.text(lang)))
+        // The role tag and the meta line are read too, not only the name.
+        .accessibilityValue(Text(memberValue(person).text(lang)))
+    }
+
+    private func memberValue(_ person: L08Person) -> CheinCopy {
+        let line: CheinCopy = meta(person)
+        switch person.role {
+        case "owner": return CheinCopy(zh: "\(L08Strings.host.zh)，\(line.zh)", en: "\(L08Strings.host.en), \(line.en)")
+        case "admin": return CheinCopy(zh: "\(L08Strings.admin.zh)，\(line.zh)", en: "\(L08Strings.admin.en), \(line.en)")
+        default: return line
+        }
     }
 
     /// `.clubs-a-member .role`: 12 pt medium on a radius-8 tint (主理人 seal 16 %, 管理员 ink 7 %).
@@ -542,15 +566,21 @@ struct ClubMinePage: View {
         return L08LiveMap.copy(city)
     }
 
-    private func loadLive() async {
+    private func loadLive(quiet: Bool = false) async {
         guard let data else { return }
         guard data.isSignedIn else {
             phase = "signed-out"
             return
         }
-        phase = "loading"
+        if !quiet { phase = "loading" }
         if case .loaded(.closed) = await data.createEligibility() { createClosed = true } else { createClosed = false }
-        switch await data.clubHome() {
+        let result: CheinLoad<L08LiveClubHome> = await data.clubHome()
+        // Pull to refresh: a connection or server failure keeps the clubs on screen when the read fails.
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), home != nil {
+            session.say(L08Refresh.failed)
+            return
+        }
+        switch result {
         case .loaded(let value):
             home = value
             if value.owned.isEmpty && value.joined.isEmpty {
@@ -575,7 +605,7 @@ struct ClubMinePage: View {
     }
 
     var body: some View {
-        L08RsPage(title: CheinCopy(zh: "俱乐部", en: "Clubs"), forceBack: false) {
+        L08RsPage(title: CheinCopy(zh: "俱乐部", en: "Clubs"), forceBack: false, refresh: data == nil ? nil : { await loadLive(quiet: true) }) {
             // Prototype `nav.right` renders `.glass-btn`: 44 pt glass circles side by side.
             HStack(spacing: CheinRadius.s) {
                 L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索", en: "Search")) {
@@ -733,13 +763,15 @@ struct ClubMinePage: View {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.vertical, CheinRadius.s)
             .contentShape(Rectangle())
         }
         .buttonStyle(L08PressStyle())
-        .accessibilityLabel(Text(club.name.text(lang)))
+        // One element that reads the name, members · policy and 主理人, not only the name.
+        .accessibilityElement(children: .combine)
         .l08RsRise(index)
     }
 }
@@ -790,7 +822,7 @@ struct ClubBadgesPage: View {
     /// Live: create / grant only when the flow says the viewer owns the club and writes are open.
     private var owner: Bool { data == nil ? state != "member" : liveBoard?.canManage == true }
 
-    private func loadLive() async {
+    private func loadLive(quiet: Bool = false) async {
         guard let data else { return }
         guard data.isSignedIn else {
             liveFail = nil
@@ -804,7 +836,13 @@ struct ClubBadgesPage: View {
         }
         liveFail = nil
         if liveBoard == nil { phase = "loading" }
-        switch await data.clubBadges(clubID: clubID) {
+        let result: CheinLoad<L08LiveBadgeBoard> = await data.clubBadges(clubID: clubID)
+        // Pull to refresh: a connection or server failure keeps the badges on screen when the read fails.
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), liveBoard != nil {
+            session.say(L08Refresh.failed)
+            return
+        }
+        switch result {
         case .loaded(let board):
             liveBoard = board
             badges = board.badges.map { (badge: L08LiveBadge) -> L08Badge in
@@ -875,7 +913,8 @@ struct ClubBadgesPage: View {
     var body: some View {
         // Live: the board carries no club name; the opening club page hands it over (L08OpLaunch.clubName).
         let subtitle: CheinCopy? = data == nil ? L08Data.bund.name : liveClubName
-        return L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: subtitle) {
+        return L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: subtitle,
+                         refresh: data == nil ? nil : { await loadLive(quiet: true) }) {
             if phase == "loading" {
                 L08RsSkeleton()
             } else if phase == "signed-out" {
@@ -913,9 +952,17 @@ struct ClubBadgesPage: View {
         }
         .sheet(item: $sheet) { item in
             badgeSheet(item)
+                // A typed name or description: swipe-down asks before it is lost.
+                .cheinDirtyGuard(Binding<Bool>(get: { badgeDraft(item) }, set: { _ in }))
                 .cheinPresentation(.tall)
                 .interactiveDismissDisabled(creating || granting != nil)
         }
+    }
+
+    private func badgeDraft(_ item: L08BadgeSheet) -> Bool {
+        guard case .create = item else { return false }
+        return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !about.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     @ViewBuilder private var list: some View {
@@ -1149,7 +1196,7 @@ struct ClubBadgesPage: View {
                 .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
         } else {
             L08RsErrorNote(
-                title: CheinCopy(zh: "成员列表没加载成功", en: "Couldn't load members"),
+                title: CheinCopy(zh: "成员列表加载失败", en: "Couldn't load members"),
                 detail: L08RsCopy.hiccup,
                 action: L08Strings.retry
             ) { loadMembers(id) }
@@ -1319,6 +1366,7 @@ enum L08BadgeSheet: Identifiable {
 
 struct ClubEnrollPage: View {
     @EnvironmentObject private var session: L08Session
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     let state: String
     @State private var phase: String
@@ -1377,7 +1425,8 @@ struct ClubEnrollPage: View {
     var body: some View {
         L08RsPage(
             title: CheinCopy(zh: "报名名册", en: "Sign-up roster"),
-            subtitle: showsList ? subtitle : nil
+            subtitle: showsList ? subtitle : nil,
+            refresh: data == nil ? nil : { await loadBoard(quiet: true) }
         ) {
             L08IconButton(symbol: "magnifyingglass", label: CheinCopy(zh: "搜索报名人", en: "Search registrants")) { search = true }
         } content: {
@@ -1455,7 +1504,9 @@ struct ClubEnrollPage: View {
     /// `data-push="club-checkin" data-params={registrationId} data-pstate`: the 核销 page of the club-office lane.
     private func checkin(registration: String, redeemed: Bool) {
         pushes += 1
-        pushed = L08DtPush(page: CheinLink.to("club-checkin"), state: redeemed ? "normal" : "pending", params: ["registrationId": registration], token: pushes)
+        var params: [String: String] = ["registrationId": registration]
+        if let club: String = board?.clubID ?? clubID { params["clubId"] = club }
+        pushed = L08DtPush(page: CheinLink.to("club-checkin"), state: redeemed ? "normal" : "pending", params: params, token: pushes)
     }
 
     /// The prototype numbers registrations by their position inside their ticket (`j + 1`).
@@ -1504,7 +1555,11 @@ struct ClubEnrollPage: View {
         let isOpen = open.contains(team.id)
         return VStack(alignment: .leading, spacing: 0) {
             Button { toggle(team.id) } label: {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
+                // At accessibility sizes the picture sits over the name instead of squeezing it.
+                let layout: AnyLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.s))
+                layout {
                     L08Thumb(path: team.picture, width: 91, height: 91, radius: CheinRadius.s)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L08Text(copy: team.name, style: .body, weight: .bold)
@@ -1517,14 +1572,17 @@ struct ClubEnrollPage: View {
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                         .animation(CheinMotion.pop, value: isOpen)
                         .frame(width: CheinHit.minimum / 2, height: CheinHit.minimum)
+                        .accessibilityHidden(true)
                 }
                 .padding(CheinRadius.s + CheinRadius.xs / 4)
                 .contentShape(Rectangle())
             }
             .buttonStyle(L08PressStyle())
             .foregroundStyle(CheinPaper.ink)
-            .accessibilityLabel(Text(CheinCopy(zh: "展开 \(team.name.zh) 报名详情", en: "Expand \(team.name.en) sign-up details").text(lang)))
+            // Name, date and sign-ups are read; what the tap does is the hint.
+            .accessibilityElement(children: .combine)
             .accessibilityValue(Text(isOpen ? CheinCopy(zh: "已展开", en: "Expanded").text(lang) : CheinCopy(zh: "已收起", en: "Collapsed").text(lang)))
+            .accessibilityHint(Text(CheinCopy(zh: "展开或收起报名详情", en: "Shows or hides the sign-up details").text(lang)))
             .cheinHaptic(.selection, trigger: isOpen)
             if isOpen {
                 teamBody(team)
@@ -1685,14 +1743,19 @@ struct ClubEnrollPage: View {
     // MARK: live data
 
     /// Roster permission (`club/access/me`) → the club's teams (`api/club/topics`).
-    private func loadBoard() async {
+    private func loadBoard(quiet: Bool = false) async {
         guard let data else { return }
         guard data.isSignedIn else {
             phase = "no-permission"
             return
         }
-        phase = "loading"
-        let result = await data.enrollBoard(clubID: clubID)
+        if !quiet { phase = "loading" }
+        let result: CheinLoad<L08EnrollBoard> = await data.enrollBoard(clubID: clubID)
+        // Pull to refresh: a connection or server failure keeps the roster on screen when the read fails.
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), board != nil {
+            session.say(L08Refresh.failed)
+            return
+        }
         switch result {
         case .loaded(let value):
             board = value
@@ -1790,6 +1853,7 @@ struct ClubEnrollPage: View {
 /// restored state-gap conditions loading / error / offline / action-failed / no-permission.
 struct ClubJoinRequestsPage: View {
     @EnvironmentObject private var session: L08Session
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinLang) private var lang
     let state: String
     @State private var rows: [L08JoinRequest]
@@ -1814,14 +1878,20 @@ struct ClubJoinRequestsPage: View {
         _rows = State(initialValue: !live && ["normal", "action-failed"].contains(state) ? L08JoinRequest.samples : [])
     }
 
-    private func loadLive() async {
+    private func loadLive(quiet: Bool = false) async {
         guard let data else { return }
         guard data.isSignedIn else {
             phase = "no-permission"
             return
         }
-        phase = "loading"
-        switch await data.joinRequests(clubID: clubID) {
+        if !quiet { phase = "loading" }
+        let result: CheinLoad<L08LiveJoinBoard> = await data.joinRequests(clubID: clubID)
+        // Pull to refresh: a connection or server failure keeps the requests on screen when the read fails.
+        if quiet, case .failed(let message) = result, L08Refresh.keeps(message), !rows.isEmpty {
+            session.say(L08Refresh.failed)
+            return
+        }
+        switch result {
         case .loaded(let board):
             liveClubID = board.clubID
             guard board.canReview else {
@@ -1900,7 +1970,7 @@ struct ClubJoinRequestsPage: View {
     }
 
     var body: some View {
-        L08RsPage(title: CheinCopy(zh: "入会申请", en: "Join requests")) {
+        L08RsPage(title: CheinCopy(zh: "入会申请", en: "Join requests"), refresh: data == nil ? nil : { await loadLive(quiet: true) }) {
             if phase == "loading" {
                 L08RsSkeleton()
                     .accessibilityLabel(Text(CheinCopy(zh: "正在加载入会申请", en: "Loading join requests").text(lang)))
@@ -2033,7 +2103,15 @@ struct ClubJoinRequestsPage: View {
     /// `.cell.jr-row`: 44 pt avatar, name + time, quoted note or 没有留言, mutual line, and a column of 拒绝 / 通过.
     private func requestRow(_ row: L08JoinRequest) -> some View {
         let busy = leaving[row.id] != nil
-        return HStack(alignment: .top, spacing: CheinRadius.s) {
+        // At accessibility sizes 拒绝 / 通过 go in a row under the text instead of squeezing the name and note.
+        let ax: Bool = typeSize.isAccessibilitySize
+        let outer: AnyLayout = ax
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s))
+        let buttons: AnyLayout = ax
+            ? AnyLayout(HStackLayout(spacing: CheinRadius.s))
+            : AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
+        return outer {
             L08RsAvatar(name: row.name, size: CheinHit.minimum, path: row.avatar)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs * 0.75) {
@@ -2047,7 +2125,7 @@ struct ClubJoinRequestsPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, CheinRadius.xs / 2)
-            VStack(alignment: .trailing, spacing: 0) {
+            buttons {
                 L08RsSmall(title: CheinCopy(zh: "拒绝", en: "Decline"), enabled: !busy, haptic: .selection, label: CheinCopy(zh: "拒绝 \(row.name.zh)", en: "Decline \(row.name.en)")) {
                     rejecting = row
                 }

@@ -98,6 +98,7 @@ struct L10ReceivedInviteRow: View {
     let invite: L10ReceivedInvite
     let open: () -> Void
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button(action: open) {
@@ -112,7 +113,7 @@ struct L10ReceivedInviteRow: View {
                         Text(invite.rowSubtitle)
                             .font(.chein(.subhead))
                             .foregroundStyle(CheinPaper.ink3)
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -309,7 +310,8 @@ struct L10ReceivedInviteSheet: View {
                 .padding(.vertical, 12)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 125)
+            // Grows with large text instead of clipping the team and topic.
+            .frame(minHeight: 125)
         }
     }
 
@@ -558,6 +560,7 @@ struct L10JoinCodeSheet: View {
             }
             // Large type: the field and both buttons scroll instead of being cut by the short detent.
             .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
             .background(CheinPaper.ground)
             .navigationTitle(CheinCopy(zh: "输入加入码", en: "Enter join code").text(lang))
             .l10InlineTitle()

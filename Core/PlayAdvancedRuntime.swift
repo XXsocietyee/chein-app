@@ -203,13 +203,13 @@ public enum LeaderboardFetchPresentation: Equatable {
     }
 }
 
-/// A disabled primary action still explains itself when tapped. Money stays off.
+/// A disabled primary action still explains itself when tapped (a game step: no talk of payment).
 public enum DisabledCallToAction {
     public static func reason(enabled: Bool) -> String? {
         guard !enabled else { return nil }
         return W8Text.t(
-            "现在不能继续。这一步还没准备好。这台设备不会收款，也不会把订单标成已支付。",
-            "You can’t continue yet. This step is not ready. This device will not collect payment or mark an order paid.")
+            "暂时无法继续，请稍后重试",
+            "Can't continue right now. Try again later.")
     }
 }
 

@@ -508,7 +508,6 @@ struct L03RoamPinSheet: View {
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @State private var castTaps = 0
-    @State private var menu: L03Menu?
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
@@ -530,15 +529,10 @@ struct L03RoamPinSheet: View {
                     onClose()
                     chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                 }
+                // The kit's map-app rows, as `L03Chrome.maps` hands them out (the place sheet of the roam map does the same).
                 CheinButton(L03Text.navigate.text(lang)) {
-                    menu = L03Menu(
-                        title: CheinCopy(zh: "导航到\(poi.name.zh)", en: "Navigate to \(poi.name.en)"),
-                        items: [
-                            .init(title: L03Text.apple, destructive: false) { onClose(); chrome.say(L03Text.openApple, lang) },
-                            .init(title: L03Text.amap, destructive: false) { onClose(); chrome.say(L03Text.openAmap, lang) },
-                            .init(title: L03Text.tencent, destructive: false) { onClose(); chrome.say(L03Text.openTencent, lang) }
-                        ]
-                    )
+                    onClose()
+                    chrome.maps(for: poi.name.text(lang), lang: lang)
                 }
             }
             if CheinCityStampGate.isOpen {
@@ -562,11 +556,6 @@ struct L03RoamPinSheet: View {
             }
         }
         .padding(CheinSpace.side)
-        .overlay {
-            if let menu {
-                L03PopMenuBox(menu: menu) { self.menu = nil }
-            }
-        }
         .frame(maxWidth: .infinity, alignment: .leading)
         .l03SheetBody(poi.name.text(lang), close: onClose)
     }

@@ -208,7 +208,7 @@ struct ClubManagedProjectPermissions: Equatable {
             .buttonStyle(.plain)
             .accessibilityIdentifier("club.projects.row.\(project.id)")
             HStack {
-                if project.showsDirector {
+                if project.showsDirector && Self.opensOldDirector {
                     Button("club.projects.director") { openDirector(project.id) }
                         .accessibilityIdentifier("club.projects.director.\(project.id)")
                 }
@@ -220,12 +220,16 @@ struct ClubManagedProjectPermissions: Equatable {
             .disabled(busyTopicID != nil)
         }
         .contextMenu {
-            if project.showsDirector {
+            if project.showsDirector && Self.opensOldDirector {
                 Button { openDirector(project.id) } label: { Label("club.projects.director", systemImage: "play.rectangle") }
             }
             Button { openTools(project.id) } label: { Label("club.projects.tools", systemImage: "wrench.and.screwdriver") }
         }
     }
+
+    /// 活动导演台 is the office lane's approved page (club detail · 管理 → 选择场次); this old screen's way into the old
+    /// topic-detail director block stays closed in the app.
+    static let opensOldDirector = false
 
     @ViewBuilder private func cover(_ project: ClubManagedProjectRow) -> some View {
         Group {

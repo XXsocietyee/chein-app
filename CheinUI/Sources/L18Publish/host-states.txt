@@ -1,5 +1,7 @@
 publish-topic@live
 project-edit@live
 template-editor@live
+template-editor@live-adopt
+template-editor@live-adopt-unknown
 publish-activity@live
 publish-map@live

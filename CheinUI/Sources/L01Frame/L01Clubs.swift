@@ -16,6 +16,12 @@ struct ClubsPage: View {
     @State private var liveSignedIn = true
     @State private var reloads = 0
 
+    init(state: String) {
+        self.state = state
+        // Live: the first frame is the loading state, never the sample.
+        _live = State(initialValue: L01Live.firstFrame(state))
+    }
+
     private var tab: Int { min(max(session.clubsTab, 0), 2) }
 
     /// The prototype state, or the one the live read answers.

@@ -1,15 +1,25 @@
 import SwiftUI
+import CheinDesign
 
 /// Owner check 11-28 05:35 (P0): after `pay/app` returns WeChat APP params, hand them to the session's
 /// WeChat SDK provider (the one self-play checkout and order lifecycle use), then read the registration once.
 struct RegistrationAppPayContext {
     let isAvailable: @MainActor () -> Bool
-    let launch: @MainActor (Int, [String: String]) async -> TopicSelfPlayProviderReturn
+    /// `nil`: nothing left the app (WeChat missing or too old), so the order was not started. Any answer after WeChat
+    /// took the order, `.unknown` included, is a provider return.
+    let launch: @MainActor (Int, [String: String]) async -> TopicSelfPlayProviderReturn?
     let readPaymentStatus: @MainActor (Int) async -> Int?
 }
 
 private struct RegistrationAppPayContextKey: EnvironmentKey {
     static let defaultValue: RegistrationAppPayContext? = nil
+}
+
+/// True while a payment that left the app has no known result (WeChat `.unconfirmed`, pay step `.outcomeUnknown`).
+/// The sheet shows 支付结果待确认 only then (ui-3), never under 报名成功.
+struct RegistrationPayUnknownKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 extension EnvironmentValues {
@@ -51,6 +61,7 @@ extension EnvironmentValues {
             case .weChatUnavailable: unavailableRow
             }
         }
+        .preference(key: RegistrationPayUnknownKey.self, value: stage == .unconfirmed)
         .task(id: registrationID) { await startOnce() }
         .sensoryFeedback(.success, trigger: stage, condition: Self.becamePaid)
         .sensoryFeedback(.warning, trigger: stage, condition: Self.becameCancelled)
@@ -85,8 +96,8 @@ extension EnvironmentValues {
     }
 
     private var launchingRow: some View {
-        HStack(spacing: CYSpacing.sm) {
-            ProgressView()
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small).tint(CheinPaper.ink2)
             Text(verbatim: localized("registration.appPay.launching"))
         }
         .accessibilityElement(children: .combine)
@@ -110,15 +121,18 @@ extension EnvironmentValues {
         Button(localized("registration.appPay.payAgain")) {
             Task { await launch() }
         }
-        .buttonStyle(.cy(.primary, isLoading: working))
-        .frame(maxWidth: .infinity)
+        .font(.chein(.body, weight: .semibold))
+        .foregroundStyle(CheinPaper.ink)
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        .buttonStyle(CheinPaperRowPress())
+        .opacity(working ? 0.38 : 1)
         .disabled(working)
         .accessibilityIdentifier("registration.pay.again")
     }
 
     @ViewBuilder private var checkingRows: some View {
-        HStack(spacing: CYSpacing.sm) {
-            ProgressView()
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small).tint(CheinPaper.ink2)
             Text(verbatim: localized("registration.appPay.checking"))
         }
         .accessibilityElement(children: .combine)
@@ -127,7 +141,10 @@ extension EnvironmentValues {
             Button(localized("registration.appPay.refresh")) {
                 Task { await refresh() }
             }
-            .buttonStyle(.cy(.secondary, fullWidth: false))
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinPaper.ink)
+            .frame(minHeight: CheinHit.minimum)
+            .buttonStyle(CheinPaperRowPress())
             .disabled(working)
             .accessibilityIdentifier("registration.pay.refresh")
         }
@@ -140,13 +157,17 @@ extension EnvironmentValues {
         } icon: {
             Image(systemName: "exclamationmark.triangle")
         }
-        .foregroundStyle(CYColor.warningText)
+        .font(.chein(.subhead))
+        .foregroundStyle(CheinPaper.ink2)
         .accessibilityIdentifier("registration.pay.unconfirmed")
         if context != nil {
             Button(localized("registration.appPay.refresh")) {
                 Task { await refresh() }
             }
-            .buttonStyle(.cy(.secondary, fullWidth: false))
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinPaper.ink)
+            .frame(minHeight: CheinHit.minimum)
+            .buttonStyle(CheinPaperRowPress())
             .disabled(working)
             .accessibilityIdentifier("registration.pay.refresh")
         }
@@ -154,11 +175,13 @@ extension EnvironmentValues {
 
     private var unavailableRow: some View {
         Label {
-            Text(verbatim: localized("registration.appPay.weChatUnavailable"))
+            // Same few words as the Pay with row (ui-3).
+            Text(verbatim: CoreLoopCopy(locale: locale).t("未安装微信", "WeChat not installed"))
         } icon: {
             Image(systemName: "exclamationmark.triangle")
         }
-        .foregroundStyle(CYColor.warningText)
+        .font(.chein(.subhead))
+        .foregroundStyle(CheinPaper.ink2)
         .accessibilityIdentifier("registration.pay.weChatUnavailable")
     }
 
@@ -182,7 +205,12 @@ extension EnvironmentValues {
         }
         working = true
         stage = .launching
-        let providerReturn = await context.launch(registrationID, parameters)
+        guard let providerReturn = await context.launch(registrationID, parameters) else {
+            // Never left the app: not started, never 正在确认支付结果.
+            stage = .weChatUnavailable
+            working = false
+            return
+        }
         let id = registrationID
         let status = await RegistrationAppPayResolver.pollAfterProvider(providerReturn: providerReturn) {
             await context.readPaymentStatus(id)
@@ -207,15 +235,32 @@ extension EnvironmentValues {
     /// configured; `isAvailable` alone says whether WeChat can open.
     static func context(_ session: AppSession) -> RegistrationAppPayContext? {
         RegistrationAppPayContext(
-            isAvailable: { session.registrationPaymentProvider?.isConfigured == true },
+            isAvailable: { canOpen(session.registrationPaymentProvider) },
             launch: { registrationID, parameters in
-                guard let provider = session.registrationPaymentProvider else { return .unknown }
-                return await provider.pay(registrationID: registrationID, parameters: parameters)
+                await launch(session.registrationPaymentProvider, registrationID: registrationID, parameters: parameters)
             },
             readPaymentStatus: { registrationID in
                 await session.readRegistrationPaymentStatus(registrationID: registrationID)
             }
         )
+    }
+
+    /// The WeChat row can be used only when the provider is configured and, for the WeChat SDK, WeChat is installed
+    /// and new enough. Before this, `isConfigured` alone let a missing WeChat reach the pay step.
+    static func canOpen(_ provider: (any TopicSelfPlayPaymentProviding)?) -> Bool {
+        guard let provider, provider.isConfigured else { return false }
+        if let weChat = provider as? WeChatSDKPaymentAdapter { return weChat.canOpenWeChat }
+        return true
+    }
+
+    /// `nil` when nothing left the app; every answer after the hand-off stays as the provider gave it.
+    static func launch(_ provider: (any TopicSelfPlayPaymentProviding)?, registrationID: Int,
+                       parameters: [String: String]) async -> TopicSelfPlayProviderReturn? {
+        guard let provider, provider.isConfigured else { return nil }
+        if let weChat = provider as? WeChatSDKPaymentAdapter {
+            return await weChat.payIfWeChatOpens(registrationID: registrationID, parameters: parameters)
+        }
+        return await provider.pay(registrationID: registrationID, parameters: parameters)
     }
 }
 

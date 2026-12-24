@@ -313,14 +313,17 @@ struct L17Tabs: View {
 struct L17Screen<Content: View, Trailing: View>: View {
     let title: CheinCopy
     var showsBack: Bool = true
+    /// Pull to refresh on the page's own scroll view (live pages), so no sheet of the page inherits it.
+    var refresh: (() async -> Void)?
     private let trailing: Trailing
     private let content: Content
 
     @Environment(\.cheinLang) private var lang
 
-    init(title: CheinCopy, showsBack: Bool = true, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
+    init(title: CheinCopy, showsBack: Bool = true, refresh: (() async -> Void)? = nil, @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
         self.title = title
         self.showsBack = showsBack
+        self.refresh = refresh
         self.trailing = trailing()
         self.content = content()
     }
@@ -329,6 +332,7 @@ struct L17Screen<Content: View, Trailing: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) { content }
         }
+        .modifier(L17Refreshable(action: refresh))
         .navigationTitle(title.text(lang))
         .l17LargeTitle()
         .toolbar {
@@ -370,8 +374,21 @@ extension View {
 }
 
 extension L17Screen where Trailing == EmptyView {
-    init(title: CheinCopy, showsBack: Bool = true, @ViewBuilder content: () -> Content) {
-        self.init(title: title, showsBack: showsBack, trailing: { EmptyView() }, content: content)
+    init(title: CheinCopy, showsBack: Bool = true, refresh: (() async -> Void)? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, showsBack: showsBack, refresh: refresh, trailing: { EmptyView() }, content: content)
+    }
+}
+
+/// `.refreshable` only where the page reads live data; fixed for the page's life, so it never switches while shown.
+struct L17Refreshable: ViewModifier {
+    let action: (() async -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content.refreshable { await action() }
+        } else {
+            content
+        }
     }
 }
 
@@ -715,14 +732,16 @@ struct L17SheetHeader: View {
     let onClose: () -> Void
 
     var body: some View {
+        // Close at the leading edge, as in the approved sheets (`tt-gx` is the first child of the header) and the kit;
+        // the confirm stays trailing.
         HStack(alignment: .center, spacing: L17Metric.tight) {
+            CheinRoundButton(systemName: "xmark", label: L17Copy("关闭", "Close").text(lang), action: onClose)
             L17Text(title, style: .title3, weight: .bold)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             if let isComplete, let missing, let onConfirm {
                 CheinFormConfirm(isComplete: isComplete, missing: missing.text(lang), actionLabel: actionLabel?.text(lang), action: onConfirm)
             }
-            CheinRoundButton(systemName: "xmark", label: L17Copy("关闭", "Close").text(lang), action: onClose)
         }
         .padding(.horizontal, L17Metric.tight)
         .padding(.top, L17Metric.inset)

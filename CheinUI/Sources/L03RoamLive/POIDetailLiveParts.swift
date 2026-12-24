@@ -30,6 +30,9 @@ struct L03LiveProgressSection: View {
     @State private var sheet: L03CheckInSheet?
     @State private var cover: L03CheckInCover?
     @State private var coverAnswered = false
+    /// The engines of the open cover, made when it opens so a redraw keeps the same picture and scanner session.
+    @State private var photoEngine: L03PhotoEngine?
+    @State private var scanEngine: L03ScanEngine?
     @State private var answer = ""
     /// The uploaded photo of this check-in (`photoRequired` shoots first, then the method).
     @State private var photo = ""
@@ -65,8 +68,11 @@ struct L03LiveProgressSection: View {
                     .accessibilityAddTraits(.isModal)
             }
         }
-        .cheinCover(item: $cover, onDismiss: {
+        .cheinCover(item: $cover, showsClose: false, onDismiss: {
             if !coverAnswered { progress.disarmReverify() }
+            // The next cover may already be open (photo first, then the scanner): keep its engine.
+            if cover != .photo { photoEngine = nil }
+            if cover != .scanner { scanEngine = nil }
         }) { item in
             coverBody(item)
         }
@@ -162,6 +168,9 @@ struct L03LiveProgressSection: View {
             errorRow(L03PartsCopy.deniedTitle.text(lang), action: L03PartsCopy.openSettings.text(lang)) { progress.openSettings() }
         case .locationUnavailable:
             errorRow(L03PartsCopy.locationUnavailable.text(lang), action: L03Text.retry.text(lang)) { progress.retry() }
+        case .rejected(let message) where rule.method == .code:
+            // The server refused the scanned code: sending the same code again cannot help, so scan again.
+            errorRow(message, action: L03CaptureCopy.scanAgain.text(lang)) { open(.scanner) }
         case .rejected(let message):
             errorRow(message, action: L03Text.retry.text(lang)) { progress.retry() }
         case .network:
@@ -203,20 +212,34 @@ struct L03LiveProgressSection: View {
         }
     }
 
+    /// Opens a cover only with its engine, so a cover is never empty.
     private func open(_ next: L03CheckInCover) {
         coverAnswered = false
+        switch next {
+        case .photo:
+            guard let engine = progress.photoEngine() else { return }
+            photoEngine = engine
+        case .scanner:
+            guard let engine = progress.scanEngine() else { return }
+            scanEngine = engine
+        }
         cover = next
     }
 
     @ViewBuilder private func coverBody(_ item: L03CheckInCover) -> some View {
         switch item {
         case .photo:
-            if let capture = progress.photoCapture(note: rule.photoNote, done: { url in photoTaken(url) }, cancel: { cover = nil }) {
-                capture
+            if let photoEngine {
+                L03PhotoCapturePage(engine: photoEngine, lead: rule.photoNote, done: { url in photoTaken(url) }, cancel: { cover = nil })
+            } else {
+                // Never an empty cover without a way out.
+                Color.black.onAppear { cover = nil }
             }
         case .scanner:
-            if let scanner = progress.scanner(done: { code in codeScanned(code) }, cancel: { cover = nil }) {
-                scanner
+            if let scanEngine {
+                L03ScannerPage(engine: scanEngine, done: { code in codeScanned(code) }, cancel: { cover = nil })
+            } else {
+                Color.black.onAppear { cover = nil }
             }
         }
     }
@@ -294,18 +317,31 @@ struct L03LiveProgressSection: View {
     }
 }
 
-private struct L03WriteSheet: Identifiable {
-    let id = 0
+/// The sheets of the review section: 写评价 and 举报评价.
+private enum L03ExtrasSheet: Identifiable {
+    case write
+    case report(CheinReportTarget)
+
+    var id: String {
+        switch self {
+        case .write: return "write"
+        case .report(let target): return "report-\(target)"
+        }
+    }
 }
 
-/// 玩家评价 (the review read, report and block through the app), 写评价 (opened by the 评价 tile), 网上怎么说 and
-/// 资料来源. Nothing shows before the first read answered.
+/// 玩家评价 (the review read; ⋯ 屏蔽 / 举报 through the kit's safety provider), 写评价 (opened by the 评价 tile),
+/// 网上怎么说 and 资料来源. Nothing shows before the first read answered.
 struct L03LiveExtrasSection: View {
     @ObservedObject var extras: L03PlaceExtras
     let place: L03LivePlaceDetail
     @Binding var writing: Bool
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
+    /// Blocked authors (fed by the app's safety provider): their reviews disappear at once.
+    @ObservedObject private var blocked = CheinBlocked.shared
+    @State private var reporting: CheinReportTarget?
+    @State private var blockTicks = 0
     @State private var stars = 0
     @State private var text = ""
     @State private var sourcesOpen = false
@@ -324,11 +360,30 @@ struct L03LiveExtrasSection: View {
             }
         }
         .overlay {
-            L03SheetStack(items: writing ? [L03WriteSheet()] : [], tall: { _ in false }, onPop: { writing = false }) { _ in
-                writeSheet
-                    .accessibilityElement(children: .contain)
-                    .accessibilityAddTraits(.isModal)
+            L03SheetStack(items: sheets, tall: { item in
+                if case .report = item { return true }
+                return false
+            }, onPop: {
+                writing = false
+                reporting = nil
+            }) { item in
+                Group {
+                    switch item {
+                    case .write:
+                        writeSheet
+                    case .report(let target):
+                        L03ReviewReportSheet(target: target) { line in
+                            reporting = nil
+                            if let line { chrome.say(line, lang) }
+                        }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
             }
+        }
+        .onChange(of: writing) { _, next in
+            if next { reporting = nil }
         }
         .onChange(of: extras.snapshot?.published ?? 0) { old, new in
             guard new > old else { return }
@@ -338,12 +393,52 @@ struct L03LiveExtrasSection: View {
             chrome.say(L03PartsCopy.reviewPublished, lang)
         }
         .cheinHaptic(.selection, trigger: starTaps)
+        .cheinHaptic(.warning, trigger: blockTicks)
+    }
+
+    private var sheets: [L03ExtrasSheet] {
+        if let reporting { return [.report(reporting)] }
+        return writing ? [.write] : []
+    }
+
+    /// 屏蔽 asks first; the line says 已屏蔽 only after the server accepted it, and the review then disappears.
+    private func askBlock(_ review: L03LiveReview) {
+        guard let author = review.memberID, author > 0 else { return }
+        let name = review.name ?? L03SafetyCopy.player.text(lang)
+        chrome.ask(L03Dialog(
+            title: L03SafetyCopy.blockTitle(name),
+            message: L03SafetyCopy.blockMessage,
+            confirm: L03SafetyCopy.block,
+            destructive: true
+        ) { [chrome, lang] in
+            guard let safety = CheinSafety.data else {
+                chrome.say(L03ReviewSafetyRule.blockReply(.failed(message: nil)), lang)
+                return
+            }
+            Task { @MainActor in
+                let result = await safety.block(memberID: author, name: name)
+                chrome.say(L03ReviewSafetyRule.blockReply(result), lang)
+                if result == .done { blockTicks += 1 }
+            }
+        })
+    }
+
+    private func report(_ review: L03LiveReview) {
+        guard let target = L03ReviewSafetyRule.target(review) else { return }
+        writing = false
+        // The system menu has to finish closing before the sheet presents.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            reporting = target
+        }
     }
 
     // MARK: 玩家评价
 
     @ViewBuilder private func reviews(_ snap: L03ExtrasSnapshot) -> some View {
-        if !snap.reviews.isEmpty || snap.reviewsFailed || snap.reviewsLoaded {
+        // A blocked author's reviews are gone; when every review was theirs, the section goes too.
+        let shown = snap.reviews.filter { !L03ReviewSafetyRule.hidden($0, blocked: blocked.ids) }
+        if snap.reviews.isEmpty ? (snap.reviewsFailed || snap.reviewsLoaded) : !shown.isEmpty {
             L03R4Section(title: L03Text.reviews.text(lang))
         }
         if snap.reviews.isEmpty {
@@ -358,9 +453,11 @@ struct L03LiveExtrasSection: View {
                     .padding(.horizontal, CheinSpace.side)
             }
         } else {
-            L03R4Group {
-                ForEach(Array(snap.reviews.enumerated()), id: \.element.id) { index, review in
-                    extras.review(review, card: AnyView(reviewRow(review, divider: index > 0)))
+            if !shown.isEmpty {
+                L03R4Group {
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, review in
+                        extras.review(review, card: AnyView(reviewRow(review, divider: index > 0)))
+                    }
                 }
             }
         }
@@ -412,6 +509,12 @@ struct L03LiveExtrasSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityLabel([name, review.stars.map { L03PartsCopy.stars($0).text(lang) }, review.text].compactMap { $0 }.joined(separator: "，"))
+            let actions = L03ReviewSafetyRule.actions(review, viewerID: CheinSafety.data?.viewerID)
+            if !actions.isEmpty {
+                L03ReviewMore(review: review, actions: actions, onBlock: { askBlock(review) }, onReport: { report(review) })
+                    .padding(.top, -12)
+                    .padding(.trailing, -12)
+            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)

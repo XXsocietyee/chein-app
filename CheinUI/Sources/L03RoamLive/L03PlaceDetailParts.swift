@@ -114,6 +114,18 @@ public struct L03CheckInRule: Equatable, Sendable {
 
     public static let plain = L03CheckInRule(method: .plain, photoFirst: false, question: nil, options: [], photoNote: nil, radiusMeters: nil)
 
+    /// The native `poi-challenge` can finish this node. It sends a photo and a quiz option only (`answer` is the option,
+    /// `code` is always empty: App `ChallengePOIRequestBuilder`), and opens only for a photo node or a quiz. A node that
+    /// also needs a typed answer or a scanned code is finished from 我的进度 (the photo cover, then the answer sheet or
+    /// the scanner), so its card stays a plain card and the dock has no 开始挑战 (std-poi-parts-1224, #1026 Open 3).
+    var challengeFinishes: Bool {
+        switch method {
+        case .choice: return true
+        case .plain, .photo: return photoFirst
+        case .answer, .code: return false
+        }
+    }
+
     /// The challenge words of the HTML card line (拍照 · 观察题) that this rule really asks for; empty when neither.
     var challengeParts: [CheinCopy] {
         var parts: [CheinCopy] = []
@@ -197,10 +209,12 @@ public struct L03ProgressSnapshot: Equatable, Sendable {
     open var photoAvailable: Bool { false }
     /// A QR code can be scanned here.
     open var scannerAvailable: Bool { false }
-    /// The app's photo capture and upload; `done` gets the uploaded photo's address. Nil: no photo check-in here.
-    open func photoCapture(note: String?, done: @escaping (String) -> Void, cancel: @escaping () -> Void) -> AnyView? { nil }
-    /// The app's QR scanner; `done` gets the scanned code. Nil: no code check-in here.
-    open func scanner(done: @escaping (String) -> Void, cancel: @escaping () -> Void) -> AnyView? { nil }
+    /// The app's camera and upload for one photo, drawn by the module's photo cover (`L03PhotoCapturePage`). Nil: no
+    /// photo check-in here.
+    open func photoEngine() -> L03PhotoEngine? { nil }
+    /// The app's QR scanner session and camera, drawn by the module's scanner cover (`L03ScannerPage`). Nil: no code
+    /// check-in here.
+    open func scanEngine() -> L03ScanEngine? { nil }
     /// 打开设置 after the location was denied.
     open func openSettings() {}
 }
@@ -284,7 +298,7 @@ public struct L03ExtrasSnapshot: Equatable, Sendable {
 
     open func load() {}
     open func publish(stars: Int, text: String) {}
-    /// The review card with the app's report and block actions, hidden when the author is blocked. The base keeps it.
+    /// The review card (its ⋯ 屏蔽 / 举报 is the module's), hidden by the app when the author is blocked. The base keeps it.
     open func review(_ review: L03LiveReview, card: AnyView) -> AnyView { card }
 }
 
@@ -365,8 +379,8 @@ enum L03PartsCopy {
     static let closed = CheinCopy(zh: "已打烊", en: "Closed")
     static let paid = CheinCopy(zh: "收费承接", en: "Paid hosting")
     static let free = CheinCopy(zh: "免费承接", en: "Free to host")
-    static let merchantFailed = CheinCopy(zh: "商家信息没读到 · 轻点重试", en: "Shop info didn't load · tap to retry")
-    static let reviewsFailed = CheinCopy(zh: "评价暂时无法读取", en: "Couldn’t load reviews")
+    static let merchantFailed = CheinCopy(zh: "商家信息加载失败 · 轻点重试", en: "Couldn't load shop info · Tap to retry")
+    static let reviewsFailed = CheinCopy(zh: "评价加载失败", en: "Couldn’t load reviews")
     static let reviewsEmpty = CheinCopy(zh: "还没有评价。完成挑战后来写第一条。", en: "No reviews yet. Finish the challenge and write the first one.")
     static let player = CheinCopy(zh: "玩家", en: "Player")
     static let writeReview = CheinCopy(zh: "写评价", en: "Write a review")
@@ -394,6 +408,13 @@ enum L03PartsCopy {
 /// `poi-detail@live` (CheinHost and previews only): scripted, public answers that arrive after the node, so the picture
 /// shows every part loading while it is still empty. No player data: the review list answers empty.
 @MainActor final class L03LiveSampleParts: L03PlaceDetailParts {
+    /// `poi-detail@live-review`: one made-up review with its ⋯.
+    private let review: Bool
+
+    init(review: Bool = false) {
+        self.review = review
+    }
+
     func merchant(id: Int) async -> L03PartRead<L03LiveMerchant> {
         try? await Task.sleep(nanoseconds: 900_000_000)
         return .loaded(L03LiveMerchant(
@@ -405,7 +426,7 @@ enum L03PartsCopy {
 
     func progress(poiID: Int) -> L03PlaceProgress? { L03LiveSampleProgress() }
 
-    func extras(poiID: Int) -> L03PlaceExtras? { L03LiveSampleExtras() }
+    func extras(poiID: Int) -> L03PlaceExtras? { L03LiveSampleExtras(review: review) }
 
     var challengeOpen: Bool { false }
     var codeOpen: Bool { false }
@@ -426,12 +447,22 @@ enum L03PartsCopy {
     }
 }
 
-/// Reviews that answer late and empty (no player data in a picture).
+/// Reviews that answer late: empty (no player data in a picture), or one made-up review for `@live-review`.
 @MainActor final class L03LiveSampleExtras: L03PlaceExtras {
+    private let review: Bool
+
+    init(review: Bool = false) {
+        self.review = review
+        super.init()
+    }
+
     override func load() {
+        let reviews = review
+            ? [L03LiveReview(id: "1", memberID: 9001, name: "林野", time: "12月20日", stars: 5, text: "二楼靠窗的位置很好，题目也有意思。")]
+            : []
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 1_300_000_000)
-            self?.snapshot = L03ExtrasSnapshot(reviewsLoaded: true)
+            self?.snapshot = L03ExtrasSnapshot(reviews: reviews, reviewsLoaded: true)
         }
     }
 }

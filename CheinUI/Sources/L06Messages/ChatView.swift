@@ -220,30 +220,41 @@ struct L06ChatView: View {
         }
     }
 
+    /// The name opens the profile; a live chat without a member id draws it as plain text.
+    @ViewBuilder
     var hero: some View {
-        Button { openProfile(model.peer) } label: {
-            VStack(spacing: 2) {
-                HStack(spacing: CheinRadius.xs / 2) {
-                    L06Label(peerName, style: .body, weight: .bold)
-                    if model.official {
-                        L06Label(CheinCopy(zh: "官方", en: "Official"), style: .caption, weight: .bold, color: CheinColor.primaryText)
-                            .padding(.horizontal, CheinRadius.xs / 2 + 2)
-                            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs / 2))
-                    }
-                }
-                if let statusLine {
-                    L06Label(statusLine, style: .caption, color: model.typing ? CheinColor.success : L06ChatInk.muted)
-                        .id(statusLine.zh)
-                        .transition(.opacity)
+        let label = Text([peerName.text(lang), statusLine?.text(lang)].compactMap { $0 }.joined(separator: ", "))
+        if live.isOn && liveMember(model.peer) == nil {
+            heroName
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+        } else {
+            Button { openProfile(model.peer) } label: { heroName }
+                .buttonStyle(.plain)
+                .accessibilityLabel(label)
+        }
+    }
+
+    private var heroName: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: CheinRadius.xs / 2) {
+                L06Label(peerName, style: .body, weight: .bold)
+                if model.official {
+                    L06Label(CheinCopy(zh: "官方", en: "Official"), style: .caption, weight: .bold, color: CheinColor.primaryText)
+                        .padding(.horizontal, CheinRadius.xs / 2 + 2)
+                        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs / 2))
                 }
             }
-            .animation(CheinMotion.glass, value: statusLine?.zh)
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, CheinRadius.s)
-            .contentShape(Rectangle())
+            if let statusLine {
+                L06Label(statusLine, style: .caption, color: model.typing ? CheinColor.success : L06ChatInk.muted)
+                    .id(statusLine.zh)
+                    .transition(.opacity)
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text([peerName.text(lang), statusLine?.text(lang)].compactMap { $0 }.joined(separator: ", ")))
+        .animation(CheinMotion.glass, value: statusLine?.zh)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, CheinRadius.s)
+        .contentShape(Rectangle())
     }
 
     /// The server sends no presence: a real chat says only what it knows.
@@ -981,16 +992,20 @@ struct L06ChatView: View {
             playVoice(bubble)
         case .location:
             let place = bubble.detail.map { CheinCopy(zh: "\(bubble.text.zh) · \($0.zh)", en: "\(bubble.text.en) · \($0.en)") } ?? bubble.text
-            session.showMenu(place, items: [
+            var items = [
                 L06MenuItem("在地图中查看", "View on map") { session.go("roam-map") },
                 L06MenuItem("Apple 地图", "Apple Maps") { session.toast("正在打开 Apple 地图", "Opening Apple Maps", haptic: .selection) },
                 L06MenuItem("高德地图", "Amap") { session.toast("正在打开高德地图", "Opening Amap", haptic: .selection) },
-                L06MenuItem("腾讯地图", "Tencent Maps") { session.toast("正在打开腾讯地图", "Opening Tencent Maps", haptic: .selection) },
-                L06MenuItem("复制地址", "Copy address") {
-                    L06Paste.copy(bubble.detail?.text(lang) ?? bubble.text.text(lang))
+                L06MenuItem("腾讯地图", "Tencent Maps") { session.toast("正在打开腾讯地图", "Opening Tencent Maps", haptic: .selection) }
+            ]
+            // 复制地址 only with a real address, written before the message says it was copied.
+            if let copied = CheinMapApp.usable(bubble.detail?.text(lang) ?? "") {
+                items.append(L06MenuItem("复制地址", "Copy address") {
+                    CheinShareTargets.copy(copied)
                     session.toast("地址已复制", "Address copied")
-                }
-            ])
+                })
+            }
+            session.showMenu(place, items: items)
         case .route:
             session.go("topic-detail", context: ["topic": bubble.topicID ?? "t2"], zoom: true)
         case .card:

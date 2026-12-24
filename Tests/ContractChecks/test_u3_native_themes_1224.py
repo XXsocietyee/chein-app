@@ -66,17 +66,21 @@ class PullToRefresh(unittest.TestCase):
 
     def test_failed_pull_says_couldnt_refresh(self):
         for name, rel, start, end in REFRESH_PAGES:
-            if name == "template-detail":
-                continue  # its loadLive() belongs to #1072 and cannot report a failed read; see the next test
             with self.subTest(page=name):
                 page = self.page(rel, start, end)
                 self.assertIn(REFRESH_FAILED, page)
                 self.assertNotIn('session.report(L17Copy("加载失败"', page)
 
-    def test_template_detail_pull_only_calls_load_live(self):
+    def test_template_detail_reports_only_a_failed_read(self):
         page = self.page("Templates.swift", "struct L17TemplateDetail: View {", "struct L17PreviewSheet: View {")
-        self.assertIn(".refreshable { await loadLive() }", page)
-        self.assertIn("    private func loadLive() async {\n        guard liveMode, let id = serverID, let provider = L17Live.provider else { return }", page)
+        load = between(page, "@discardableResult\n    private func loadLive() async -> Bool {", "nonisolated static func failedPhase(")
+        self.assertIn("if case .failed = answer { return false }", load)
+        self.assertEqual(load.count("return false"), 1)
+        self.assertIn("case .loading:\n            return true", load)
+        pull = between(page, ".refreshable {", "\n        }")
+        self.assertIn('if !(await loadLive()), livePhase == "normal" { ' + REFRESH_FAILED + ' }', pull)
+        # #1072's read on every state change stays.
+        self.assertIn(".task(id: session.pageState) { await loadLive() }", page)
 
     def test_sheets_do_not_inherit_the_pull(self):
         for name, rel, start, end in REFRESH_PAGES:

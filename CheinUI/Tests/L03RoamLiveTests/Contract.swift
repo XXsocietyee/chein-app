@@ -137,7 +137,8 @@ enum L03RoamLiveContract {
     #expect(progress.snapshot == L03ProgressSnapshot())
     #expect(!progress.photoAvailable)
     #expect(!progress.scannerAvailable)
-    #expect(progress.photoCapture(note: nil, done: { _ in }, cancel: {}) == nil)
+    #expect(progress.photoEngine() == nil)
+    #expect(progress.scanEngine() == nil)
 }
 
 /// K4: a pin's name that would lie under the roam-map button column goes to the other side of its pin; the live walk

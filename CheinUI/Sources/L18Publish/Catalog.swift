@@ -124,9 +124,13 @@ public struct L18PublishScreen: View {
         #if DEBUG
         // `<page>@live` (CheinHost picture states, host-states.txt): the live page with scripted answers.
         if state.hasPrefix("live"), Self.liveHostPages.contains(pageID) {
+            let picture: String = state
             L18PublishLiveSample.install()
             if pageID != "publish-map" { state = "normal" }
-            if pageID == "template-editor" { params = ["id": "12", "scope": "my"] }
+            if pageID == "template-editor" {
+                // live-adopt: 应用 a library template (the copied draft); live-adopt-unknown: its answer not known yet.
+                params = picture == "live-adopt" ? ["from": "12"] : picture == "live-adopt-unknown" ? ["from": "13"] : ["id": "12", "scope": "my"]
+            }
             if pageID == "project-edit" { params = ["topicId": "12"] }
         }
         #endif
@@ -158,6 +162,16 @@ public struct L18PublishScreen: View {
                 // Editing one of the author's own templates: read into the native form (`l18LoadTemplate`); the save
                 // sends back what the form changed and every other field as the server had it.
                 TemplateEditorScreen(state: state, editID: editID)
+            } else if pageID == "template-editor", CheinData.resolve(L18PublishData.self) != nil,
+                      L18PublishScreen.adoptsTemplate(params), params["game"] == nil {
+                // 应用 a library template (`from`, its library id): the server copies it into a draft of this account
+                // (`l18AdoptTemplate`) and the native editor opens on that draft. No library id: not found. 复制为新模板
+                // of an own template is no adoption: template-detail copies it and opens it with `id` and `scope=my`.
+                if let sourceID = L18PublishScreen.adoptSourceID(params) {
+                    TemplateEditorScreen(state: state, adoptID: sourceID)
+                } else {
+                    TemplateEditorScreen(state: "load-invalid")
+                }
             } else if CheinData.resolve(L18PublishData.self) != nil, !L18PublishScreen.adoptsTemplate(params) {
                 // A new template (我的模板, 发布 › 模板): the approved intro, then the native editor (人数 and 时长 are no
                 // longer asked, owner 2026-10-10).
@@ -168,7 +182,7 @@ public struct L18PublishScreen: View {
                 }
             } else if let sessionPage, CheinData.resolve(L18PublishData.self) != nil,
                let path = CheinSessionPage.path(for: "publish-template") {
-                // A copy of a library template (`from`) or an imported game (`game`) keeps the app's adoption flow.
+                // An imported game (`game`) keeps the app's flow.
                 sessionPage(path).id(path)
             } else if pageID == "publish-template" {
                 PublishTemplateScreen(state: state)
@@ -250,6 +264,17 @@ extension L18PublishScreen {
     /// A template made from another one (`from` a library template, `copy`) or from an imported game (`game`).
     static func adoptsTemplate(_ params: [String: String]) -> Bool {
         params["from"] != nil || params["copy"] != nil || params["game"] != nil
+    }
+
+    /// The library id of the template 应用 adopts: `from` as digits or a library lane id (`live-12`). Nil for a story
+    /// (`from=story`), an imported game, an id the server never listed, and anything from my own templates
+    /// (`copy`, `live-template-…`): their numbers are member-template ids, which name other templates in the library.
+    nonisolated static func adoptSourceID(_ params: [String: String]) -> Int? {
+        guard params["game"] == nil, params["copy"] == nil,
+              let raw = params["from"]?.trimmingCharacters(in: .whitespaces), raw != "story" else { return nil }
+        if let value = Int(raw), value > 0 { return value }
+        guard raw.hasPrefix("live-"), !raw.hasPrefix("live-template-"), let last = raw.split(separator: "-").last, let value = Int(last), value > 0 else { return nil }
+        return value
     }
 
     /// The route `project-edit` opens with live data: `topicId`, a numeric `id`, or a 我的项目 lane id

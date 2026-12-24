@@ -8,6 +8,8 @@ struct JourneyPromoPage: View {
     @State private var toast: CheinCopy?
     /// Live summary (nil = prototype samples).
     @State private var summary: L05JourneyPromoLive?
+    /// The invitation a live 有效 row shares: its title and its own link. Nil: the prototype share.
+    @State private var sharing: (title: CheinCopy, link: String)?
 
     var body: some View {
         L05Screen(title: CheinCopy(zh: "邀请与收益", en: "Invites & earnings")) {
@@ -24,7 +26,11 @@ struct JourneyPromoPage: View {
         }
         .overlay {
             L05SheetStack(covers: $covers) { _ in
-                L05ShareSheet { toast = $0 }
+                if let sharing {
+                    L05ShareSheet(name: sharing.title, link: sharing.link) { toast = $0 }
+                } else {
+                    L05ShareSheet { toast = $0 }
+                }
             }
         }
         .l05Toast($toast)
@@ -101,14 +107,14 @@ struct JourneyPromoPage: View {
                 PromoGroup {
                     ForEach(value.buckets) { bucket in
                         if bucket.kind == "paid" {
-                            // Prototype: 已到账 row pushes withdraw-history (navigation only, no payout action).
+                            // Live: no arrow and no tap. withdraw-history lists the wallet's withdrawals only, never
+                            // invitation income; the sample 已到账 row keeps its arrow as the approved HTML has it.
                             L05Cell(
                                 title: Self.bucketTitle(bucket.kind),
                                 subtitle: bucket.count.map { CheinCopy(zh: "\($0) 笔", en: $0 == 1 ? "1 payout" : "\($0) payouts") },
                                 value: Self.amount(bucket),
-                                strong: true,
-                                chevron: true
-                            ) { l05.open(CheinLink.to("withdraw-history")) }
+                                strong: true
+                            )
                         } else {
                             L05Cell(
                                 title: Self.bucketTitle(bucket.kind),
@@ -144,14 +150,25 @@ struct JourneyPromoPage: View {
                 PromoGroupTitle(title: CheinCopy(zh: "我的邀请链接", en: "My invite link"))
                 PromoGroup {
                     ForEach(value.links) { link in
-                        if link.active {
-                            // Prototype: an active invite link opens the share sheet.
+                        if link.active, let shareLink = link.shareLink {
+                            // An active invite link shares exactly its own link (with its token), never the app link.
+                            let title: CheinCopy = link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme")
                             L05Cell(
-                                title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
+                                title: title,
                                 subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
                                 value: CheinCopy(zh: "有效", en: "Valid"),
                                 chevron: true
-                            ) { covers.append(L05Cover(kind: "share", full: false, title: CheinCopy(zh: "分享", en: "Share"))) }
+                            ) {
+                                sharing = (title, shareLink)
+                                covers.append(L05Cover(kind: "share", full: false, title: CheinCopy(zh: "分享", en: "Share")))
+                            }
+                        } else if link.active {
+                            // No link of its own: the row shows its state only.
+                            L05Cell(
+                                title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),
+                                subtitle: link.expires.map { CheinCopy(zh: "\($0) 到期", en: "Expires \($0)") },
+                                value: CheinCopy(zh: "有效", en: "Valid")
+                            )
                         } else {
                             L05Cell(
                                 title: link.title.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主题", en: "Theme"),

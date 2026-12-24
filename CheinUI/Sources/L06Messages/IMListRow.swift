@@ -96,7 +96,9 @@ struct L06IMListRow: View {
     }
 
     private var accessibilityText: String {
-        var parts = [item.title.text(lang), item.preview.text(lang), L06IMListClock.label(item.at).text(lang)]
+        var parts = [item.title.text(lang)]
+        if let preview = item.preview { parts.append(preview.text(lang)) }
+        parts.append(L06IMListClock.label(item.at).text(lang))
         if item.unread > 0 { parts.append(CheinCopy(zh: "未读", en: "Unread").text(lang)) }
         if item.muted { parts.append(CheinCopy(zh: "已开启免打扰", en: "Do Not Disturb on").text(lang)) }
         if let invite = item.invite { parts.append(invite.status.text(lang)) }
@@ -188,10 +190,14 @@ struct L06IMListRow: View {
                         .foregroundStyle(CheinColor.textSecondary)
                         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
-                detail {
-                    previewText
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    trailing
+                // No line: the detail row is left out (the title centres on the avatar, the row keeps its height),
+                // unless it carries the unread badge or 已读, which stay where the prototype puts them.
+                if item.preview != nil || hasTrailing {
+                    detail {
+                        previewText
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        trailing
+                    }
                 }
             }
         }
@@ -208,8 +214,18 @@ struct L06IMListRow: View {
         .contentShape(Rectangle())
     }
 
+    /// Whether `trailing` draws anything (unread badge, 已读, invite or delivery state).
+    private var hasTrailing: Bool {
+        switch item.kind {
+        case .conv: return item.unread > 0 || L06UnservedGate.showsReadPill(mineLast: item.mineLast, lastRead: item.lastRead)
+        case .note: return item.unread > 0
+        case .invite, .outvite: return false
+        case .sent: return L06UnservedGate.delivery(item.delivery) != nil
+        }
+    }
+
     private var previewText: some View {
-        let body = Text(item.preview.text(lang)).foregroundStyle(CheinColor.textSecondary)
+        let body = Text(item.preview?.text(lang) ?? "").foregroundStyle(CheinColor.textSecondary)
         let line = item.mineLast ? Text(CheinCopy(zh: "你：", en: "You: ").text(lang)).foregroundStyle(CheinColor.textSecondary) + body : body
         return line
             .font(.chein(.subhead))

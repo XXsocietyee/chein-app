@@ -11,8 +11,13 @@ struct L17TemplateDetail: View {
     @State private var tab = 0
     @State private var heartTick = 0
     @State private var gameID: String
-    /// Live read (`L17TopicsData.l17Game`, `api/template/info` like the old template detail): loading / normal / error.
+    /// Live read (`L17TopicsData.l17Game`: the library's `api/template/info`, or `myinfo` for my own): loading / normal / error.
     @State private var livePhase = "loading"
+    /// My own template's read was refused (taken down, not approved, in review): the row's facts stay on the page and
+    /// 复制为新模板 is not offered.
+    @State private var ownRefused = false
+    /// 复制为新模板 is on its way: one tap is one copy.
+    @State private var copying = false
 
     init(session: Binding<L17Session>) {
         _session = session
@@ -26,8 +31,12 @@ struct L17TemplateDetail: View {
     private var serverID: Int? { L17Live.serverID(gameID) ?? L17LiveCache.gameServerIDs[gameID] }
 
     private var liveMode: Bool {
-        L17Live.isLive && serverID != nil && ["normal", "mine", "signed-out"].contains(session.pageState)
+        L17Live.isLive && serverID != nil && Self.readsLive(pageState: session.pageState)
     }
+
+    /// One of my own templates (member-template id), only when a 我的模板 row put it in `projectRefs`. An id that arrives
+    /// by link has no entry and stays a library read.
+    private var ownTemplateID: Int? { ownRef?.kind == "template" ? ownRef?.id : nil }
 
     private var phase: String {
         if L17Live.isLive && gameID.isEmpty { return "missing-param" }
@@ -40,20 +49,103 @@ struct L17TemplateDetail: View {
     /// The my-project template behind this page (owner writes), if it is one.
     private var ownRef: (kind: String, id: Int)? { L17LiveCache.projectRefs[gameID] }
 
-    private func loadLive() async {
-        guard liveMode, let id = serverID, let provider = L17Live.provider else { return }
-        if L17LiveCache.games[gameID] == nil { livePhase = "loading" }
-        switch await provider.l17Game(id: id) {
-        case .loaded(let value):
-            L17LiveCache.games[gameID] = L17Live.game(value, samples: L17Data.sampleShelfGames + L17Data.sampleGuideTemplates, id: gameID)
+    /// The read behind a live page. Library templates and own templates have separate numbers: my own one (`own`, the
+    /// member-template id) only from `projectRefs`, otherwise the library id of the lane or the shelf.
+    nonisolated static func liveRead(gameID: String, ownRef: (kind: String, id: Int)?, shelfID: Int?) -> (id: Int, own: Bool)? {
+        if let ownRef, ownRef.kind == "template", ownRef.id > 0 { return (ownRef.id, true) }
+        guard let id = L17Live.serverID(gameID) ?? shelfID, id > 0 else { return nil }
+        return (id, false)
+    }
+
+    /// Reads the page's template and keeps it under its own lane id (`live-12` and `live-template-12` stay two entries).
+    static func read(gameID: String, ownRef: (kind: String, id: Int)?, shelfID: Int?,
+                     provider: L17TopicsData) async -> CheinLoad<L17LiveGame>? {
+        guard let target = liveRead(gameID: gameID, ownRef: ownRef, shelfID: shelfID) else { return nil }
+        let answer: CheinLoad<L17LiveGame> = await provider.l17Game(id: target.id, own: target.own)
+        if case .loaded(let value) = answer {
+            let samples: [L17Game] = target.own ? [] : L17Data.sampleShelfGames + L17Data.sampleGuideTemplates
+            L17LiveCache.games[gameID] = L17Live.game(value, samples: samples, id: gameID)
+            // The sections of this read only: my own template's from `myinfo`, never the library one with its number.
             L17LiveCache.gameDetails[gameID] = L17Live.detail(value)
+            L17LiveCache.gameSeeds.remove(gameID)
+        }
+        return answer
+    }
+
+    /// False only when the read failed (`.failed`): a refused template (`.empty`) or a cancelled read is no failed refresh.
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard liveMode, let provider = L17Live.provider else {
+            // 已下架 / 未通过 is drawn from its 我的模板 row: that stays on screen while 重新上架 brings the read.
+            if ownTemplateID != nil, L17LiveCache.games[gameID] != nil { livePhase = "normal" }
+            return true
+        }
+        if L17LiveCache.games[gameID] == nil { livePhase = "loading" }
+        let own: Bool = ownTemplateID != nil
+        guard let answer = await Self.read(gameID: gameID, ownRef: ownRef, shelfID: L17LiveCache.gameServerIDs[gameID],
+                                           provider: provider) else { return true }
+        switch answer {
+        case .loaded:
+            ownRefused = false
             livePhase = "normal"
-        case .empty:
-            livePhase = "missing-param"
-        case .failed:
-            livePhase = L17LiveCache.games[gameID] == nil ? "error" : "normal"
+            return true
+        case .empty, .failed:
+            livePhase = Self.failedPhase(answer, own: own, cached: L17LiveCache.games[gameID] != nil,
+                                         rowOnly: L17LiveCache.gameSeeds.contains(gameID))
+            // My own template refused to its author (taken down, not approved, in review): the row's facts stay.
+            if own, case .empty = answer { ownRefused = true }
+            if case .failed = answer { return false }
+            return true
         case .loading:
-            break
+            return true
+        }
+    }
+
+    /// The page after a read that brought nothing. My own template: a refusal (`.empty`) keeps the row's facts; a failed
+    /// read with nothing but the row is 加载失败 with 重试, one with an earlier read keeps it. A library template: nothing
+    /// there is a dead link, a failed read keeps an earlier one or is the error state.
+    nonisolated static func failedPhase(_ answer: CheinLoad<L17LiveGame>, own: Bool, cached: Bool, rowOnly: Bool) -> String {
+        let refused: Bool
+        if case .empty = answer { refused = true } else { refused = false }
+        if own {
+            if refused { return cached ? "normal" : "missing-param" }
+            return cached && !rowOnly ? "normal" : "error"
+        }
+        if refused { return "missing-param" }
+        return cached ? "normal" : "error"
+    }
+
+    /// The page reads itself in these states (a live page with a server id).
+    nonisolated static func readsLive(pageState: String) -> Bool {
+        ["normal", "mine", "signed-out"].contains(pageState)
+    }
+
+    /// 复制为新模板 of my own template: the copy Core makes (not an adoption); on success the editor on the new draft.
+    private func copyOwn() {
+        guard !copying, let id = ownTemplateID, let provider = L17Live.provider else { return }
+        copying = true
+        Task {
+            let result: L17TemplateCopyResult = await provider.l17CopyTemplate(id: id)
+            copying = false
+            if case .copied(let newID) = result {
+                let laneID: String = "live-template-\(newID)"
+                L17LiveCache.projectRefs[laneID] = ("template", newID)
+                L17LiveCache.projects["template"] = nil
+                L17TplHandoff.gameID = laneID
+                session.go("template-editor", params: ["id": laneID, "scope": "my"])
+            } else if let text = Self.copyFailure(result) {
+                session.report(text)
+            }
+        }
+    }
+
+    /// The page's line for a copy that made nothing, or may have made one. No server sentence is shown.
+    nonisolated static func copyFailure(_ result: L17TemplateCopyResult) -> CheinCopy? {
+        switch result {
+        case .copied: return nil
+        case .sourceUnavailable: return CheinCopy(zh: "复制失败，请重试", en: "Couldn't copy. Please try again")
+        case .rejected: return CheinCopy(zh: "这个模板暂时不能复制", en: "This template can't be copied right now")
+        case .unconfirmed: return CheinCopy(zh: "结果未确认，请到我的项目查看", en: "Not confirmed yet. Check My projects")
         }
     }
 
@@ -85,7 +177,11 @@ struct L17TemplateDetail: View {
     private var detailStats: [(value: String, labelZH: String, labelEN: String)] {
         L17Live.stats(uses: game.uses, minutes: game.minutes, rating: L17Live.isLive ? game.rating : detail.rating, live: L17Live.isLive)
     }
-    private var mine: Bool { ["mine", "off-shelf", "rejected"].contains(session.pageState) }
+    /// Live, only one of my own templates (a 我的模板 row) is drawn as mine; a stranger's id by link never is.
+    private var mine: Bool {
+        guard ["mine", "off-shelf", "rejected"].contains(session.pageState) else { return false }
+        return !L17Live.isLive || ownTemplateID != nil
+    }
     /// The prototype's signed-out state, or a live read while the provider reports no account
     /// (the page stays readable; apply / save / report ask to log in, like template.js `signed-out`).
     private var signedOut: Bool {
@@ -127,9 +223,12 @@ struct L17TemplateDetail: View {
         }
         .onChange(of: session.menuTick) { _, _ in handleMenu() }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
-        .task { await loadLive() }
-        // Only `loadLive()` (owned by #1072); it keeps a shown game after a failed read but cannot say the read failed.
-        .refreshable { await loadLive() }
+        // Again whenever the state changes: a page opened 已下架 reads itself once 重新上架 made it mine.
+        .task(id: session.pageState) { await loadLive() }
+        // A failed pull keeps the template and says so; the error page speaks for itself.
+        .refreshable {
+            if !(await loadLive()), livePhase == "normal" { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+        }
         .onAppear {
             // Review state: the page with its report sheet up.
             guard session.pageState == "report" else { return }
@@ -160,8 +259,11 @@ struct L17TemplateDetail: View {
             }
             .padding(.top, CheinRadius.xs)
             statusLine
-            L17TplStats(items: stats)
-                .padding(.top, 26)
+            if !L17LiveCache.gameSeeds.contains(gameID) {
+                // A page drawn only from its 我的模板 row has no read numbers to show.
+                L17TplStats(items: stats)
+                    .padding(.top, 26)
+            }
             if showsCapabilities {
                 L17TplSegment(titles: [L17Copy("详情", "Details"), L17Copy("能力", "Capabilities")], selection: $tab)
                     .padding(.top, 30)
@@ -190,13 +292,28 @@ struct L17TemplateDetail: View {
         mine ? publisher : L17Copy("\(publisher.zh) · 官方", "\(publisher.en) · Official")
     }
 
+    /// The library template 应用 adopts: its library id in the live app (the editor has the server copy it into a draft
+    /// of mine), the shelf id in previews. Never one of my own templates: their numbers are member-template ids.
+    private var sourceParam: String? {
+        Self.sourceParam(live: L17Live.isLive, serverID: serverID, gameID: game.id, own: ownTemplateID != nil)
+    }
+
+    nonisolated static func sourceParam(live: Bool, serverID: Int?, gameID: String, own: Bool) -> String? {
+        guard live else { return gameID.isEmpty ? nil : gameID }
+        guard !own, let serverID, serverID > 0 else { return nil }
+        return String(serverID)
+    }
+
     private func apply() {
         if signedOut {
             session.go("login")
-        } else {
+        } else if mine {
             L17TplHandoff.gameID = game.id
             // template.js: 继续编辑 → { id, scope: 'my' }; 应用 → { from: id }.
-            session.go("template-editor", params: mine ? ["id": game.id, "scope": "my"] : ["from": game.id])
+            session.go("template-editor", params: ["id": game.id, "scope": "my"])
+        } else if let from = sourceParam {
+            L17TplHandoff.gameID = game.id
+            session.go("template-editor", params: ["from": from])
         }
     }
 
@@ -249,15 +366,17 @@ struct L17TemplateDetail: View {
 
     @ViewBuilder
     private var statusLine: some View {
-        if session.pageState == "off-shelf" {
+        if mine, session.pageState == "off-shelf" {
             L17TplStatusLine(tint: CheinColor.warning, word: L17Copy("已下架", "Off the shelf"), link: L17Copy("重新上架", "Relist"), action: relist)
-        } else if session.pageState == "rejected" {
-            L17TplStatusLine(tint: CheinColor.destructive, word: L17Copy("未通过 · 封面含第三方商标", "Not approved · cover has a trademark"), link: L17Copy("去修改", "Edit it")) {
+        } else if mine, session.pageState == "rejected" {
+            // Live: the row knows only that review didn't pass; the sample's reason is not drawn as a real one.
+            L17TplStatusLine(tint: CheinColor.destructive, word: L17Live.isLive ? L17Copy("未通过", "Not approved") : L17Copy("未通过 · 封面含第三方商标", "Not approved · cover has a trademark"), link: L17Copy("去修改", "Edit it")) {
                 L17TplHandoff.gameID = game.id
                 session.go("template-editor", params: ["id": game.id, "scope": "my"])
             }
         } else if mine {
-            L17TplStatusLine(tint: CheinColor.success, word: L17Copy("已上架 · \(game.uses) 次采用", "Live · \(game.uses) adoptions"), link: L17Copy("我的模板", "My templates")) {
+            // Drawn from the row only (no read answer): no listing or count is claimed.
+            L17TplStatusLine(tint: CheinColor.success, word: L17LiveCache.gameSeeds.contains(gameID) ? L17Copy("我的作品", "My work") : L17Copy("已上架 · \(game.uses) 次采用", "Live · \(game.uses) adoptions"), link: L17Copy("我的模板", "My templates")) {
                 session.go("my-projects", params: ["tab": "template"], state: "templates")
             }
         } else if signedOut {
@@ -279,7 +398,7 @@ struct L17TemplateDetail: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if session.pageState == "rejected" {
+            if session.pageState == "rejected", !L17Live.isLive {
                 L17Banner(symbol: "exclamationmark.triangle", text: L17Copy("审核反馈：封面图包含第三方商标，请替换后重新提交", "Review note: the cover includes a third-party logo. Replace it and submit again"), tone: CheinColor.destructive)
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.top, CheinSpace.titleToContent)
@@ -468,17 +587,26 @@ struct L17TemplateDetail: View {
 
     // MARK: nav
 
+    /// 复制为新模板: previews always; live only for my own template that its read answered (not taken down, not refused,
+    /// not in review) and while no copy is on its way.
+    private var copyOffered: Bool {
+        guard L17Live.isLive else { return true }
+        return ownTemplateID != nil && session.pageState == "mine" && !ownRefused && !copying
+            && !L17LiveCache.gameSeeds.contains(gameID)
+    }
+
     @ViewBuilder
     private var navRight: some View {
         if mine {
             L17IconButton(name: "ellipsis", label: L17Copy("管理", "Manage")) {
-                session.present(.menu(L17Menu(id: "tpl-manage", title: game.title, items: [
+                let rows: [L17MenuItem?] = [
                     L17MenuItem(id: "tpl-edit", title: L17Copy("继续编辑", "Continue editing")),
-                    L17MenuItem(id: "tpl-copy", title: L17Copy("复制为新模板", "Copy as new template")),
+                    copyOffered ? L17MenuItem(id: "tpl-copy", title: L17Copy("复制为新模板", "Copy as new template")) : nil,
                     L17MenuItem(id: session.pageState == "off-shelf" ? "tpl-relist" : "tpl-unlist", title: session.pageState == "off-shelf" ? L17Copy("重新上架", "Relist") : L17Copy("下架", "Unpublish")),
                     L17MenuItem(id: "tpl-share", title: L17Copy("分享玩法", "Share game")),
                     L17MenuItem(id: "tpl-delete", title: L17Copy("删除", "Delete"), destructive: true)
-                ])))
+                ]
+                session.present(.menu(L17Menu(id: "tpl-manage", title: game.title, items: rows.compactMap { $0 })))
             }
         } else {
             // Live: no favourite write, template report target or per-template link in the contract, so the
@@ -610,16 +738,18 @@ struct L17TemplateDetail: View {
             ownWrite(.deleteTemplate(id: ownRef?.id ?? 0), done: L17Copy("已删除", "Deleted")) {
                 session.back()
             }
-        case "tpl-relist-go":
+        case "tpl-relist-go" where CheinData.samplesAllowed:
             withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "mine" }
             session.report(L17Copy("已重新上架", "Listed again"))
-        case "tpl-unlist-go":
+        case "tpl-unlist-go" where CheinData.samplesAllowed:
             withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "off-shelf" }
             session.report(L17Copy("已下架，可随时重新上架", "Unlisted; you can relist anytime"))
+        case "tpl-copy-go" where L17Live.isLive:
+            copyOwn()
         case "tpl-copy-go":
             L17TplHandoff.gameID = game.id
             session.go("template-editor", params: ["from": game.id, "copy": "1"])
-        case "tpl-delete-go":
+        case "tpl-delete-go" where CheinData.samplesAllowed:
             // template.js: 删除 confirms, then leaves the page (`then: { back: '' }`).
             session.report(L17Copy("已删除", "Deleted"))
             session.back()

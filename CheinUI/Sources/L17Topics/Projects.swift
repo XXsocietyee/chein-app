@@ -79,7 +79,7 @@ struct L17MyProjects: View {
     }
 
     var body: some View {
-        L17Screen(title: L17Copy("我的项目", "My projects")) {
+        L17Screen(title: L17Copy("我的项目", "My projects"), refresh: { await refresh() }) {
             if phase != "signed-out" && phase != "no-permission" {
                 // proto `ui.seg(['主题', '活动', '模板'])` on the card fill with the underline thumb (12-20 pair), the
                 // same strip as 收益明细 / 分析.
@@ -92,7 +92,6 @@ struct L17MyProjects: View {
                 .disabled(writing)
                 .padding(.bottom, L17Metric.section)
         }
-        .refreshable { await refresh() }
         .task(id: tab) { await load(tab) }
         .overlay(alignment: .bottom) { undoLayer }
         .l17BottomBar(overlapping: 10) {
@@ -558,13 +557,14 @@ enum L17ProjOps {
         return live ? .audit : .page("publish-activity")
     }
 
+    @MainActor
     static func actions(for project: L17Project, session: Binding<L17Session>) -> [L17ProjAction] {
         actions(for: project, session: session, writes: L17Live.projectWrites, cancel: L17Live.cancelActivity)
     }
 
     /// `writes`: the app's writer answers; `cancel`: 取消活动 may be sent (China, refund switch). A card with no action
     /// left has no ⋯ button and no long-press menu.
-    static func actions(for project: L17Project, session: Binding<L17Session>, writes: Bool, cancel: Bool) -> [L17ProjAction] {
+    static func actions(for project: L17Project, session: Binding<L17Session>, writes: Bool, cancel mayCancel: Bool) -> [L17ProjAction] {
         let id = project.id
         let activity = project.kind == "activity"
         let edit = L17ProjAction(id: "edit-\(id)", title: L17Copy("编辑", "Edit"), symbol: "pencil") {
@@ -638,7 +638,7 @@ enum L17ProjOps {
         default: all = []
         }
         guard let ref = L17LiveCache.projectRefs[id] else { return all }
-        return live(all, kind: ref.kind, serverID: ref.id, writes: writes, cancel: cancel, session: session)
+        return live(all, kind: ref.kind, serverID: ref.id, writes: writes, cancel: mayCancel, session: session)
     }
 
     /// A live card offers only what reaches the server: 上架 / 下架 / 删除 / 取消活动 while the app has a writer; 撤回审核,
@@ -747,6 +747,7 @@ struct L17ProjectCard: View {
     var onSwipeDelete: (() -> Void)? = nil
 
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var actions: [L17ProjAction] {
         project.invite ? [] : L17ProjOps.actions(for: project, session: $session)
@@ -808,7 +809,7 @@ struct L17ProjectCard: View {
                 .l17OneLine()
                 if project.status == "未通过", let reason = project.reason {
                     L17Text(L17Copy("审核意见：\(reason.zh)", "Review comments: \(reason.en)"), style: .footnote, color: CheinColor.destructive)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -998,9 +999,17 @@ struct L17TemplateCard: View {
     /// projects.js tplCard: push template-detail { id: 'g1', mine: p.id } (normal state, game g1).
     private func open() {
         // A live template opens its own detail (`live-template-<id>` → `api/template/info`).
-        if L17LiveCache.projectRefs[project.id] != nil {
-            L17TplHandoff.gameID = project.id
-            session.go("template-detail", params: ["id": project.id], state: "mine")
+        if let ref = L17LiveCache.projectRefs[project.id] {
+            guard ref.kind == "template" else {
+                L17TplHandoff.gameID = project.id
+                session.go("template-detail", params: ["id": project.id], state: "mine")
+                return
+            }
+            // My own template: the state its status belongs to (已下架 offers 重新上架).
+            let laneID: String = L17Live.openOwnTemplate(id: ref.id, title: project.title)
+            let state: String? = project.status == "已下架" ? "offline" : project.status == "未通过" ? "rejected" : nil
+            L17TplHandoff.gameID = laneID
+            session.go("template-detail", params: ["id": laneID], state: L17Live.ownTemplateState(state))
             return
         }
         L17TplHandoff.gameID = "g1"
@@ -1151,6 +1160,27 @@ struct L17ProjectDetail: View {
         livePhase = "normal"
     }
 
+    /// Pull to refresh: the project's tab is read again while the page stays; a failed read keeps what is shown.
+    private func refresh() async {
+        guard liveMode, let ref = liveRef, let provider = L17Live.provider else { return }
+        guard provider.l17SignedIn else { livePhase = "no-permission"; return }
+        let result: CheinLoad<[L17LiveProject]> = await provider.l17MyProjects(kind: ref.kind)
+        switch result {
+        case .loaded(let rows):
+            L17LiveCache.projects[ref.kind] = rows.map { L17Live.project($0) }
+            for row in rows { L17LiveCache.projectRefs["live-\(row.kind)-\(row.id)"] = (row.kind, row.id) }
+        case .empty:
+            L17LiveCache.projects[ref.kind] = []
+        case .failed(let message):
+            // A connection or server failure keeps the page; signed out changes it as the first read does.
+            if L17Refresh.keeps(message) { session.report(L17Refresh.failed) } else { livePhase = "error" }
+            return
+        case .loading:
+            return
+        }
+        await load()
+    }
+
     private var status: String {
         switch session.pageState {
         case "review": return "审核中"
@@ -1223,14 +1253,19 @@ struct L17ProjectDetail: View {
                     .accessibilityHidden(!titleInBar)
             }
         }
-        ToolbarItem(placement: .l17Trail) {
-            L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
-                session.show(.share(shareText))
+        if canShare {
+            ToolbarItem(placement: .l17Trail) {
+                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
+                    session.show(.share(shareText, friend: liveShare))
+                }
             }
         }
-        ToolbarItem(placement: .l17Trail) {
-            L17ProjMenu(actions: moreActions)
-                .disabled(writing)
+        // Live: no menu over a project that is not shown (加载失败, 这个项目不属于你).
+        if showsContent || !L17Live.isLive {
+            ToolbarItem(placement: .l17Trail) {
+                L17ProjMenu(actions: moreActions)
+                    .disabled(writing)
+            }
         }
     }
 
@@ -1289,6 +1324,7 @@ struct L17ProjectDetail: View {
             }
         }
         .coordinateSpace(.named(L17ProjScrollKey.space))
+        .refreshable { await refresh() }
         .l17BottomBar(overlapping: 10) {
             if hasPrimary {
                 primary
@@ -1403,8 +1439,12 @@ struct L17ProjectDetail: View {
     }
 
     private func bannerRow(_ symbol: String, tone: Color, title: CheinCopy, detail: CheinCopy?, action: CheinCopy, run: @escaping () -> Void) -> some View {
-        L17ProjGroup {
-            HStack(spacing: L17ProjRowMetric.gap) {
+        // At accessibility sizes the action goes under the text instead of squeezing it.
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: L17ProjRowMetric.gap))
+            : AnyLayout(HStackLayout(spacing: L17ProjRowMetric.gap))
+        return L17ProjGroup {
+            layout {
                 L17ProjTile(symbol: symbol, tint: tone)
                 VStack(alignment: .leading, spacing: 3) {
                     L17Text(title, style: .body, weight: .semibold)
@@ -1779,6 +1819,7 @@ struct L17ProjectDetail: View {
             switch action.id {
             case "detail-edit": return liveEdit(action)
             case "detail-price": return nil
+            case "detail-share": return canShare ? action : nil
             case "detail-off":
                 guard L17Live.projectWrites else { return nil }
                 guard status == "已下架" else { return action }
@@ -1846,7 +1887,7 @@ struct L17ProjectDetail: View {
             L17ProjAction(id: "detail-edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { openEdit() },
             L17ProjAction(id: "detail-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail", params: ["id": playerTopicID]) },
             L17ProjAction(id: "detail-price", title: L17Copy("定价", "Pricing"), symbol: "yensign.circle") { session.go("topic-pricing", params: ["id": project.id]) },
-            L17ProjAction(id: "detail-share", title: L17Copy("分享", "Share"), symbol: "square.and.arrow.up") { session.show(.share(shareText)) },
+            L17ProjAction(id: "detail-share", title: L17Copy("分享", "Share"), symbol: "square.and.arrow.up") { session.show(.share(shareText, friend: liveShare)) },
             L17ProjAction(id: "detail-audit", title: L17Copy("审核记录", "Review history"), symbol: "clock") { session.show(.audit(project.id)) },
             L17ProjAction(id: "detail-off", title: L17Copy("下架", "Unpublish"), symbol: "arrow.down.circle", destructive: true) {
                 session.ask(L17Dialog(
@@ -1869,6 +1910,15 @@ struct L17ProjectDetail: View {
             L17ProjAction(id: "qa-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail", params: ["id": playerTopicID]) }
         ]
     }
+
+    /// A live theme that players can open shares its own link and card, as `topic-detail` does, never the app's start
+    /// page. A draft, a theme under review and an unlisted one have no 分享.
+    private var liveShare: CheinSendToChatRequest? {
+        guard liveMode, showsContent, ["进行中", "报名中", "已上架"].contains(status), let ref = liveRef, ref.kind == "topic" else { return nil }
+        return L17SendToChat.request(serverID: ref.id, title: project.title.text(lang), line: project.when.text(lang), picture: nil)
+    }
+
+    private var canShare: Bool { !L17Live.isLive || liveShare != nil }
 
     private var shareText: String {
         let brand = lang == .en ? "Chein" : "城瘾"

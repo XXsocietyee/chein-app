@@ -1,0 +1,15 @@
+club-director@live-preparing
+club-director@live-running
+club-director@live-ended
+club-director@live-recap
+club-director@live-before
+club-director@live-paused
+club-director@live-no-permission
+club-workbench@live
+club-checkin@live
+club-customers@live
+club-customer-detail@live
+club-event-ops@live
+club-event-ops@live-session
+club-governance@live
+club-live-board@live
