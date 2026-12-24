@@ -492,7 +492,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         QZRect(x: 0, y: QZKeepsake.top(question: shell.answered, answer: shell.answer, context: context, scope: model.scope) ?? context.top + max(0, (layout.bodyBottom - context.top - itemHeight) / 2), width: layout.width, height: itemHeight)
     }
     private var rest: QZShellLayout.Reading { layout.reading(item: item, replyHeight: replies.isEmpty ? 0 : replyHeight + QZShellType.replyGap,
-                                                                       art: QZKeepsake.artWidth(question: shell.answered, context: context)) }
+                                                                       art: QZKeepsake.artWidth(question: shell.answered, answer: shell.answer, context: context)) }
     /// 剧情选择停好以后每一行字在哪，宠物据此找地方坐。
     private var storyLines: [QZRect] {
         guard shell.stage == .reading, shell.question.body.kind == .story else { return [] }

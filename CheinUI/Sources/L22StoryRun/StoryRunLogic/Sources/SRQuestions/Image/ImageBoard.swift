@@ -27,7 +27,8 @@ public struct QZImageBoard: Equatable, Sendable {
     private struct Hand: Equatable, Sendable { var mode: Mode, start: QZPoint, at: Double, length = 0.0, spoiled = false, points: [QZLoop.Dot] }
     private enum Demo: Equatable, Sendable { case none, lens(Double), pen(Double) }
     private var hand: Hand?, demo: Demo, fading = false, idle = 0.0, since = 0.0, turn = 0, end = Camera()
-    let layout: QZImageLayout, look: Look, reduced: Bool, replyHeight: Double, optionIDs: [String]
+    let layout: QZImageLayout, look: Look, reduced: Bool, optionIDs: [String]
+    private(set) var replyHeight: Double
 
     /// - confirmed: 做完了再进来，圈着的是第几张。
     /// - replyHeight: 回应大概多高，对了以后图停在它上面；没有就给 0。
@@ -107,7 +108,10 @@ public struct QZImageBoard: Equatable, Sendable {
         isUnsent = false; since = time
         // 没做对就结束（次数用完、过时）也是错
         isEnded = v.outcome == .ended
-        if v.outcome == .wrong || isEnded { stage = .wrong; cues.append(.refused) } else { frame(i); stage = .right; cues.append(.right) }
+        if v.outcome == .wrong || isEnded { stage = .wrong; cues.append(.refused) } else {
+            if !v.reply.isEmpty { replyHeight = QZImageStill.replyHeight(v.reply) }
+            frame(i); stage = .right; cues.append(.right)
+        }
     }
     public mutating func setUnsent(_ on: Bool) { isUnsent = on }
     /// 没收：圈自己退掉，不算错。
@@ -120,11 +124,8 @@ public struct QZImageBoard: Equatable, Sendable {
 
     /// 对了以后图和圈一起推近，停在回应上面。
     private mutating func frame(_ i: Int) {
-        let b = layout.photos[i].bounds; var x0 = b.x - 6, y0 = b.y - 6, x1 = b.x + b.width + 6, y1 = b.y + b.height + 6
-        for p in stroke { x0 = min(x0, p.x - 5); x1 = max(x1, p.x + 5); y0 = min(y0, p.y - 5); y1 = max(y1, p.y + 5) }
-        let w = x1 - x0, h = y1 - y0, low = layout.bottom - 76, roof = max(100, low - 616), room = low - roof - (replyHeight > 0 ? replyHeight + 28 : 0)
-        let z = max(0.3, min((layout.width - 36) / w, min(460, room) / h, 2.6)), top = replyHeight > 0 ? roof : max(roof, (roof + low - h * z) / 2)
-        end = Camera(x: (layout.width - w * z) / 2 - x0 * z, y: top - y0 * z, zoom: z)
+        let f = QZImageStill.frame(layout.photos[i], stroke, width: layout.width, bottom: layout.bottom, reply: replyHeight)
+        end = Camera(x: (layout.width - f.box.width * f.zoom) / 2 - f.box.x * f.zoom, y: f.top - f.box.y * f.zoom, zoom: f.zoom)
     }
     @discardableResult public mutating func step(_ dt: Double) -> Bool {
         guard stage != .settled else { return false }
