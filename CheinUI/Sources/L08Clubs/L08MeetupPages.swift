@@ -247,8 +247,8 @@ struct ClubEventPage: View {
         case .live:
             switch shown {
             case "signed-out":
-                L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看活动", en: "Log in to see this event"),
-                            primary: CheinCopy(zh: "登录", en: "Log in"),
+                L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看活动", en: "Sign in to see this event"),
+                            primary: CheinCopy(zh: "登录", en: "Sign in"),
                             onPrimary: { navigate("login", state: "normal", params: ["back": "club-event"]) })
             case "gone", "empty":
                 L08StateBox(symbol: "calendar", title: CheinCopy(zh: "活动不存在", en: "Event not found"))
@@ -753,8 +753,8 @@ struct ClubCalendarPage: View {
                         case "loading":
                             L08MeetSkeleton()
                         case "signed-out":
-                            L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看", en: "Log in to view"),
-                                        primary: CheinCopy(zh: "登录", en: "Log in"),
+                            L08StateBox(symbol: "person.crop.circle", title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
+                                        primary: CheinCopy(zh: "登录", en: "Sign in"),
                                         onPrimary: { session.open(CheinLink.to("login"), params: ["back": "club-calendar"]) })
                         case "gone":
                             L08StateBox(symbol: "calendar", title: CheinCopy(zh: "俱乐部不存在", en: "Club not found"))
@@ -1052,7 +1052,7 @@ struct MeetupCheckinPage: View {
         L08MeetNote(symbol: "lock.fill", copy: CheinCopy(zh: "只在签到时读取一次位置", en: "Location is read once, at check-in"))
             .padding(.top, CheinRadius.s)
         let count = current == "checked" ? 7 : 6
-        L08MeetHeader(title: CheinCopy(zh: "亲临现场勋章", en: "Been There medals"),
+        L08MeetHeader(title: CheinCopy(zh: "亲临现场勋章", en: "Been There badges"),
                       trailing: CheinCopy(zh: "\(count) 次", en: "\(count) times"))
         medals(levels: Self.visitLevels, count: count, unit: CheinCopy(zh: "次", en: "×"))
     }
@@ -1067,7 +1067,7 @@ struct MeetupCheckinPage: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.titleToContent)
-        L08MeetHeader(title: CheinCopy(zh: "领队勋章", en: "Leader medals"), trailing: CheinCopy(zh: "已带 7 场", en: "Led 7"))
+        L08MeetHeader(title: CheinCopy(zh: "领队勋章", en: "Leader badges"), trailing: CheinCopy(zh: "已带 7 场", en: "Led 7"))
         medals(levels: Self.leadLevels, count: 7, unit: CheinCopy(zh: "场", en: "led"))
         L08MeetNote(symbol: "info.circle", copy: CheinCopy(zh: "再带 3 场升银章", en: "3 more to Silver"))
             .padding(.top, CheinRadius.s)
@@ -1174,7 +1174,7 @@ struct MeetupCheckinPage: View {
             onDone: {
                 stamped = false
                 shown = "checked"
-                session.say(CheinCopy(zh: "印章已放进护照", en: "Seal added to your passport"))
+                session.say(CheinCopy(zh: "印章已放进护照", en: "Stamp added to your passport"))
             }
         )
     }

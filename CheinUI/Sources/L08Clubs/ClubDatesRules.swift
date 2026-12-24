@@ -136,7 +136,7 @@ enum ClubDatesRules {
 
     /// The word beside a coming event. Nil when there is nothing to say.
     static func answerText(_ item: ClubDatesItem) -> CheinCopy? {
-        if item.cancelled { return CheinCopy(zh: "已取消", en: "Cancelled") }
+        if item.cancelled { return CheinCopy(zh: "已取消", en: "Canceled") }
         if item.unpublished { return CheinCopy(zh: "未发布", en: "Not published") }
         return item.answer == .going ? CheinCopy(zh: "我去", en: "Going") : nil
     }

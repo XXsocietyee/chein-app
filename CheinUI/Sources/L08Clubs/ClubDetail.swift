@@ -2717,7 +2717,7 @@ struct ClubDetailPage: View {
     private var joinBar: some View {
         let pending = role.kind == "pending"
         let title: CheinCopy = {
-            if pending { return CheinCopy(zh: "等待主理人审核", en: "Awaiting club manager review") }
+            if pending { return CheinCopy(zh: "等待主理人审核", en: "Awaiting host review") }
             if joinPhase == 2 { return CheinCopy(zh: "已加入", en: "Joined") }
             if club.joinPolicy == 1 {
                 return roleState == "rejected"
@@ -3077,7 +3077,7 @@ struct ClubDetailPage: View {
             L08Text(
                 copy: CheinCopy(
                     zh: "给主理人说一句吧，比如你是谁、想跟哪种局（必填，60 字内）。",
-                    en: "Say a few words to the club manager, such as who you are and what kind of games you want to join (required, within 60 characters)."
+                    en: "Say a few words to the host, such as who you are and what kind of games you want to join (required, within 60 characters)."
                 ),
                 style: .subhead,
                 color: CheinPaper.ink2
@@ -3348,7 +3348,7 @@ struct ClubDetailPage: View {
                 guard let safety = CheinSafety.data else { return }
                 Task { @MainActor in
                     let result = await safety.block(memberID: memberID, name: name.zh)
-                    if result == .done { return session.say(CheinCopy(zh: "已拉黑，不再显示 TA 的动态", en: "Blocked. Their posts are hidden.")) }
+                    if result == .done { return session.say(CheinCopy(zh: "已拉黑，不再显示 TA 的动态", en: "Blocked. Their posts are hidden")) }
                     let text = CheinSafety.failureText(result)
                     session.say(CheinCopy(zh: text.zh, en: text.en))
                 }
@@ -4013,12 +4013,12 @@ struct ClubDetailPage: View {
             session.open(CheinLink.to("login"))
         case .rejected(let message):
             session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
-                ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later."))
+                ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later"))
         case .notSent(let message):
             session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
-                ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again."))
+                ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again"))
         case .unknown:
-            session.say(CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check."))
+            session.say(CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check"))
         }
     }
 
