@@ -106,7 +106,7 @@ final class SRDuelLayoutTests: XCTestCase {
         XCTAssertEqual(SRDuelLead.delay(line: 1, index: 2), 0.45 + 7 * 0.042, accuracy: 1e-9)
         for x in stride(from: 0.0, through: 1, by: 0.05) { XCTAssertLessThanOrEqual(SRDuelLead.curve(x), SRDuelLead.curve(min(1, x + 0.05)) + 1e-9) }
         let a = SRDuelLayout.arrive(1, from: (300, 400, 34), to: (190, 660)); XCTAssertEqual(a.x, 190); XCTAssertEqual(a.y, 660, accuracy: 1e-9); XCTAssertEqual(a.scale, 1, accuracy: 1e-9)
-        let b = SRDuelLayout.depart(1, from: (190, 660, 66), to: (300, 400, 34)); XCTAssertEqual(b.x, 300); XCTAssertEqual(b.y, 400, accuracy: 1e-9); XCTAssertEqual(b.scale, 34.0 / 140, accuracy: 1e-9)
+        let b = SRDuelLayout.depart(1, from: (190, 660, 66), to: (300, 400, 34), wide: 390); XCTAssertEqual(b.x, 300, accuracy: 1e-9); XCTAssertEqual(b.y, 400, accuracy: 1e-9); XCTAssertEqual(b.scale, 34.0 / 140, accuracy: 1e-9)
     }
 
     func testStrayDieIsBroughtBack() {
@@ -115,12 +115,17 @@ final class SRDuelLayoutTests: XCTestCase {
         XCTAssertEqual(SRDuelLayout.astray(x: 60, width: 390), -70, accuracy: 1e-9)
     }
 
-    /// 没掷完按返回：从骰子现在的位置和大小起，正好缩进故事里那个字后面。
-    func testRetreatIsTheArrivalBackwards() {
+    /// 飞回去：从骰子现在的位置和大小起，正好缩进故事里那个字后面；中间贴着边绕，不从宠物脸前面过，也不出屏。
+    func testFliesBackAroundThePet() {
         let die = (x: 190.0, y: 660.0, radius: 90.0), home = (x: 300.0, y: 400.0, width: 34.0)
-        let a = SRDuelLayout.retreat(0, from: die, to: home), b = SRDuelLayout.retreat(1, from: die, to: home)
+        let a = SRDuelLayout.depart(0, from: die, to: home, wide: 390), b = SRDuelLayout.depart(1, from: die, to: home, wide: 390)
         XCTAssertEqual(a.x, 190, accuracy: 1e-9); XCTAssertEqual(a.y, 660, accuracy: 1e-9); XCTAssertEqual(a.scale, 90 / 66, accuracy: 1e-9)
-        XCTAssertEqual(b.x, 300, accuracy: 1e-9); XCTAssertEqual(b.y, 400, accuracy: 1e-9); XCTAssertEqual(b.scale, 34 / 140, accuracy: 1e-9); XCTAssertEqual(b.degrees, 0, accuracy: 1e-9)
+        XCTAssertEqual(b.x, 300, accuracy: 1e-9); XCTAssertEqual(b.y, 400, accuracy: 1e-9); XCTAssertEqual(b.scale, 34 / 140, accuracy: 1e-9); XCTAssertEqual(b.degrees, -360, accuracy: 1e-9)
+        for x0 in [80.0, 195, 310] { for u in stride(from: 0.0, through: 1, by: 0.02) {
+            let p = SRDuelLayout.depart(u, from: (x0, 660, 90), to: home, wide: 390)
+            XCTAssertTrue((34...356).contains(p.x))
+            if u > 0.35, u < 0.6 { XCTAssertTrue(x0 < 140 ? p.x < 150 : p.x > 270, "\(x0) \(u) \(p.x)") }
+        } }
     }
 
     /// 结尾输了，它那颗被推到哪：网页 win.js 的 nudge 跑出来的，见 vectors/Duel.json。

@@ -12,7 +12,7 @@ enum SRDieShader {
     struct U {
         float4 place, turn, lens, eye, look, front;
         float4 base, ink, edge, glow, result, warm, gold;
-        float4 lamps, luck, text, shade, floorGlow, ground, core;
+        float4 lamps, luck, text, shade, floorGlow, ground, core, blaze;
     };
     struct V { packed_float3 p; packed_float3 n; packed_float2 q; float number; float seam; };
     struct Mid {
@@ -155,7 +155,10 @@ enum SRDieShader {
             float sp = hash1(floor(o * 46.0));
             C *= 0.78 + 0.30 * noise3(o * 5.0) + 0.26 * step(0.86, sp) - 0.18 * step(sp, 0.12);
         }
-        C += I * h * (1.0 - 0.90 * me * lit);
+        /* 滚的时候字烧到几分（只有末世有）：要停的那一面一个数，别的面一个数。裂纹走到烧着的字跟前就让开、压暗，离远了照旧烧 */
+        float fire = f < 0.5 ? 0.0 : abs(f - u.blaze.z) < 0.5 ? u.blaze.x : u.blaze.y, away = 1.0;
+        if (fire > 0.001) away = 1.0 - fire * 0.85 * (1.0 - smoothstep(0.10, 0.62, -carved(map, smp, u, f, q)));
+        C += I * h * away * (1.0 - 0.90 * me * lit);
         float3 Hh = normalize(L + VW);
         float gl = (1.0 - 0.9 * me * max(lit, h)) * 0.62 * (kind < 0.5 ? 0.8 : kind < 1.5 ? 0.16 : kind < 2.5 ? 0.22 : 1.15);
         C += gl * (pow(max(dot(W, Hh), 0.0), kind > 2.5 ? 120.0 : 70.0) * 0.55 + fr * (0.16 + 0.2 * W.y));
@@ -251,11 +254,13 @@ enum SRDieShader {
             C += float3(1.0, 0.42, 0.10) * em * step(0.002, max(clamp(lk - f + 1.0, 0.0, 1.0) * step(f, 5.5), au * 0.5)) * 1.1;
             C += G * exp(-clamp(-s, 0.0, 1.0) * 9.0) * (0.05 + 0.16 * h) * (1.0 - inn) * (1.0 - dimN) * (1.0 - la);
             /* 刻痕边上的一点余光，只有你那颗有 */
-            C += mix(G, float3(1.0), 0.15) * exp(-abs(s) * 24.0) * (kind < 0.5 ? 1.35 : kind < 1.5 ? 1.0 : kind < 2.5 ? 2.1 : 1.7) * (0.13 + 0.42 * h) * (1.0 - lit) * own * (1.0 - la);
+            C += mix(G, float3(1.0), 0.15) * exp(-abs(s) * 24.0) * (kind < 0.5 ? 1.35 : kind < 1.5 ? 1.0 : kind < 2.5 ? 2.1 : 1.7) * (0.13 + 0.42 * h) * (1.0 - lit) * own * (1.0 - fire) * (1.0 - la);
             C *= 1.0 - 0.34 * smoothstep(-0.16, 0.0, s) * (1.0 - inn);
             C *= 1.0 - 0.62 * h * (1.0 - lit) * (1.0 - inn) * smoothstep(-0.62, -0.04, s) * step(0.35, dot(ink, float3(0.33))) * (1.0 - own * dimN);
             C = mix(C, mix(nc, C * 0.55, cut), inn);
             C += rim * bev * 0.26 * (1.0 - 0.7 * lit * me);
+            /* 数字自己烧着，不看灯在哪、也不跟着磕碰忽明忽暗 */
+            if (fire > 0.001) C = mix(C, mix(G, float3(1.0, 0.93, 0.72), 0.78 * smoothstep(-0.02, 0.30, s)) * (0.96 + 0.16 * noise3(float3(q * 34.0, t * 0.8))), inn * fire);
             if (me > 0.5 && lit > 0.001) {
                 float hot = smoothstep(-0.02, 0.34, s);
                 float gr = kind < 0.5 ? 0.84 + 0.32 * noise3(float3(q * 34.0, t * 0.8)) : kind < 1.5 ? 0.86 + 0.22 * noise3(float3(q * float2(60.0, 16.0), 1.0)) : kind < 2.5 ? 0.74 + 0.5 * noise3(float3(q * 20.0, t * 1.1)) : 1.0;

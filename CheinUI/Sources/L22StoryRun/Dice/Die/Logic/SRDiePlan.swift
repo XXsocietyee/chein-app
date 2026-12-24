@@ -25,6 +25,7 @@ struct SRDiePlan: Sendable {
 
     private var track: [Double] = []         // 每一格 7 个数
     private var clock: [Double] = []         // 每一格在第几秒放
+    private var turns: [Double] = []         // 每一格离停稳还要转多少弧度
     private var relabel = SRQuat.identity
     private var yaw = 0.0, shift = DGVec3(0, 0, 0), blendFrom = 0.0, blendTo = 1.0
     private var fixAxis = DGVec3(1, 0, 0), fixAngle = 0.0, simEnd = 0.0, floor = 0.0
@@ -136,6 +137,7 @@ struct SRDiePlan: Sendable {
         clock.reserveCapacity(n)
         for i in 0..<(n - 1) { clock.append(clock[i] + F / (smooth[i] * gear(i, k))) }
         duration = clock[n - 1]
+        measure()
         firstHit = time(ofSim: hitAt)
         slowAt = time(ofSim: max(0.1, Double(b.turn - 36) * F))
         hits = b.hits.filter { $0.time > 0.05 }.map { (time(ofSim: $0.time), M.clamp($0.force / 26, 0.06, 1), $0.plane > 0) }
@@ -165,6 +167,23 @@ struct SRDiePlan: Sendable {
         blendTo = simEnd
         slowAt = duration * 0.7
         near = [face]
+        measure()
+    }
+
+    private mutating func measure() {
+        turns = [Double](repeating: 0, count: clock.count)
+        for i in stride(from: clock.count - 2, through: 0, by: -1) { turns[i] = turns[i + 1] + quat(i).angle(to: quat(i + 1)) }
+    }
+    /// 第 at 秒离停稳还要转多少弧度。
+    func left(at t: Double) -> Double { let g = grid(at: t); return turns[g.low] + (turns[g.high] - turns[g.low]) * g.part }
+
+    /// 第 at 秒在哪两格中间、走了几成。
+    private func grid(at t: Double) -> (low: Int, high: Int, part: Double) {
+        let at = t.isFinite ? SRDieMath.clamp(t, 0, duration) : 0
+        var lo = 0, hi = clock.count - 1
+        while hi - lo > 1 { let m = (lo + hi) / 2; if clock[m] <= at { lo = m } else { hi = m } }
+        let span = clock[hi] - clock[lo]
+        return (lo, hi, span > 0 ? (at - clock[lo]) / span : 1)
     }
 
     private func quat(_ i: Int) -> SRQuat { let o = i * 7; return SRQuat(x: track[o + 3], y: track[o + 4], z: track[o + 5], w: track[o + 6]) }
@@ -185,10 +204,7 @@ struct SRDiePlan: Sendable {
 
     private func raw(at t: Double) -> (position: DGVec3, rotation: SRQuat) {
         typealias M = SRDieMath
-        let last = clock.count - 1, at = t.isFinite ? M.clamp(t, 0, duration) : 0
-        var lo = 0, hi = last
-        while hi - lo > 1 { let m = (lo + hi) / 2; if clock[m] <= at { lo = m } else { hi = m } }
-        let span = clock[hi] - clock[lo], k = span > 0 ? (at - clock[lo]) / span : 1, a = lo * 7, b = hi * 7
+        let (lo, hi, k) = grid(at: t), a = lo * 7, b = hi * 7
         var p = DGVec3(track[a] + (track[b] - track[a]) * k, track[a + 1] + (track[b + 1] - track[a + 1]) * k, track[a + 2] + (track[b + 2] - track[a + 2]) * k)
         var q = quat(lo).slerp(to: quat(hi), k)
         let sim = (Double(lo) + k) * SRDieRigid.frame, u = M.ease((sim - (simEnd - 0.25)) / 0.25)
