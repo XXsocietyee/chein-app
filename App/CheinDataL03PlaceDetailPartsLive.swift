@@ -65,7 +65,7 @@ import QuestifyCore
         } else if detail.featured?.featuredType == 2 {
             featured = .couponWallet
         } else {
-            featured = .none
+            featured = .nothing
         }
         let photos: [URL] = source.gallery.compactMap { raw in
             RoamPOIMediaPresentation.sanitizeHTTPSURL(raw).flatMap { URL(string: $0) }

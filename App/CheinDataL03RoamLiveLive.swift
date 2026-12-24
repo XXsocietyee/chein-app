@@ -6,6 +6,7 @@ import UIKit
 import CheinRoute
 import CheinDesign
 import L03RoamLive
+import L04Passport
 #if canImport(QuestifyCore)
 import QuestifyCore
 #endif
@@ -345,6 +346,8 @@ import QuestifyCore
         })
         // poi-detail parts (std-poi-detail-1223): merchant, 我的进度, reviews, entries (CheinDataL03PlaceDetailPartsLive.swift).
         CheinData.register(L03PlaceDetailParts.self, L03PlaceDetailPartsLive(session: session))
+        // citynode-code: the server's city-node code (CheinDataL04CityCodeLive.swift), read by poi-detail's 核销码 entry.
+        CheinData.register(L04CityCodeData.self, L04CityCodeLive(session: session))
         CheinData.register(PlaceCardVisitorsData.self, PlaceCardVisitorsLive { [weak session] roamID in
             guard let client = session?.playerCapabilityClient() else { return nil }
             let source = RoamPlayerExtrasService.VisitorSource(sourceType: 1, sourceID: roamID)

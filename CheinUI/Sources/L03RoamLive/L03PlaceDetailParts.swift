@@ -25,7 +25,7 @@ public struct L03LiveMerchant: Equatable, Sendable {
     /// 1 = 收费承接, 0 = 免费承接; anything else is unknown and its row is left out.
     public enum Charge: Equatable, Sendable { case paid, free, unknown }
     /// The merchant's explicit feature: an activity (`featuredType` 1 with an id) or the coupon wallet (type 2).
-    public enum Featured: Equatable, Sendable { case none, activity(Int), couponWallet }
+    public enum Featured: Equatable, Sendable { case nothing, activity(Int), couponWallet }
 
     public let id: Int
     public let name: String?
@@ -62,7 +62,7 @@ public struct L03LiveMerchant: Equatable, Sendable {
         self.story = L03LivePlaceDetail.clean(story)
         let featureName = L03LivePlaceDetail.clean(featuredName)
         self.featuredName = featureName
-        self.featured = featureName == nil ? .none : featured
+        self.featured = featureName == nil ? .nothing : featured
     }
 }
 
@@ -313,6 +313,17 @@ public protocol L03PlaceDetailParts: AnyObject {
 
 enum L03PlaceDetailPartsWire {
     @MainActor static var data: L03PlaceDetailParts? { CheinData.resolve(L03PlaceDetailParts.self) }
+
+    /// A 核销码 entry for this place id: previews and the review host keep it; live it needs the code source and a
+    /// real node id, or the page could never issue a code.
+    @MainActor static func codeEntry(_ poiID: String) -> Bool {
+        if CheinData.samplesAllowed { return true }
+        return codeEntry(poiID, open: data?.codeOpen == true)
+    }
+
+    static func codeEntry(_ poiID: String, open: Bool) -> Bool {
+        open && L03PlaceDetailWire.poiID(poiID) != nil
+    }
 }
 
 /// Words of the live place page that the R4 sample page does not have. Old-screen sentences are kept word for word

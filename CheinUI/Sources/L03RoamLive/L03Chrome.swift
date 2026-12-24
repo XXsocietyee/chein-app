@@ -1137,9 +1137,9 @@ struct L03SpotSheet: View {
                         leave()
                         chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                     }
-                    // std-roam-1223: the app has no live code factory for citynode-code (hosted it always shows
-                    // missing-param), so the entry is hidden outside previews and the review host.
-                    if CheinData.samplesAllowed {
+                    // std-poi-detail-1223: with the app's live code source (`L04CityCodeData`) and a real node id the
+                    // entry opens the server's code; otherwise it shows only in previews and the review host.
+                    if L03PlaceDetailPartsWire.codeEntry(poi.id) {
                         CheinButton(L03Text.code.text(lang), kind: .secondary) {
                             leave()
                             chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])

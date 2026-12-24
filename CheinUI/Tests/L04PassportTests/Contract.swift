@@ -153,3 +153,12 @@ private func o3Run(_ id: String, _ ms: Int64, km: Double? = 1, syncing: Bool = f
     #expect(merged.counts == [3, 0, 0])
     #expect(merged.month == "2026-12")
 }
+
+/// std-poi-detail-1223: the live citynode-code issues a code only for a real node id; a sample id keeps the box.
+@Test func cityCodeNeedsARealNode() {
+    #expect(L04CityCodeWire.poiID("42") == 42)
+    #expect(L04CityCodeWire.poiID(" 42 ") == 42)
+    #expect(L04CityCodeWire.poiID("p1") == nil)
+    #expect(L04CityCodeWire.poiID("0") == nil)
+    #expect(L04CityCodeWire.poiID(nil) == nil)
+}
