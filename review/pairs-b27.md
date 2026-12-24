@@ -102,3 +102,26 @@ Selection: every @live picture; all states of the 19 repaired pages; the normal 
 | user-profile@normal | repaired | doubtful | Same as user-profile (no reference): odd location icon, joined share/more capsule. |
 | user-profile@self | repaired | no reference | Plausible own profile with 编辑资料; same odd location icon. |
 
+## Part 2
+
+| Page@state | Why chosen | Verdict | What is different |
+|---|---|---|---|
+| ar-import | no live | no reference | Plausible form. 类型 row is half hidden under the bottom fade, with the red hint 预览图、名称、类型必填 squeezed right above the button. Preview tile very tall and narrow. |
+| crew-diary | no live | pass | Header, club tabs, photo strip, stats, week strip and diary rows match. Day dots white instead of red (allowed). |
+| game-import | no live | pass | Fields, tiles, counters and two buttons match; 简介 counter 0/200 hidden under bottom fade. Help icon plain, HTML a round button. |
+| game-recap | no live | pass | Progress bar, title, route with seals, stats and map number match; route white instead of red (allowed). |
+| invoice-apply | no live | FAIL | Row 街头寻味猎人 · 单人通行证; HTML and source say 单人票. Footnote under 暂不可申请 overlapped by 提交申请 (also in HTML). |
+| invoice-detail | no live | pass | Amount, status, progress, invoice and order cards match. 开票单位 row lost its chevron. |
+| invoice-list | no live | pass | Header button, filter tabs, list rows, statuses and 申请开票 match; statuses use shape marks instead of colour dots. |
+| invoice-list@empty | no live | pass | Same empty state and button. |
+| invoice-title-edit | no live | pass | Segment, three fields with hints and counter, toggle, disabled 保存 match. Help icon round, back plain (HTML both round). |
+| invoice-titles | no live | pass | List with 默认 tag, hint, 新增抬头 match. |
+| journey-landing | no live | FAIL | Rules list: third row 分数合计 fades out behind the bottom button; HTML shows all three rows above it. Rest matches. |
+| journey-landing@directions | no live | no reference | 导航 popover with 苹果地图 / 高德地图 over the bottom button; readable, the button shows through as a white blur. |
+| journey-promo | no live | pass | Three earnings rows, 成交 and 我的邀请链接 groups match. |
+| journey-seats | no live | pass | Cover card, identity row, player seats with 房主 tag, mode cards and 去起点 match. |
+| journey-settle | no live | pass | Seal, status line, title, stats, 本局 list, 评价与分享 / 完成 match. Seal grey, status white (allowed). |
+| journey-xmas-city | no live | FAIL | Theme colours kept (fine). The hint 点地图上的路线，或下面的一条 beside 2 / 9 图鉴 is missing (in source). |
+| official-route | no live | doubtful | Layout matches, but data differs: route 老城慢行 with first stop named 第一站 (looks like a placeholder name). 老门柱 row has no chevron. |
+| official-routes | no live | FAIL | Route meta uses 4 km · 1 小时 30 分; HTML and source write 公里 (上海 · 1.8 公里 · ...). Only 2 city routes vs 3. Stamp carousel matches. |
+
