@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// 几个点连成的曲线，不会冲过头。两头以外停在头尾的值。
@@ -62,7 +61,7 @@ enum SREntranceStardustPath {
 
     // MARK: 掉进洞里，0 到 hand
 
-    private static let open = SREntranceStardustCurve([(0, 2.6), (120, 0.9), (450, 0)])
+    private static let opening = SREntranceStardustCurve([(0, 2.6), (120, 0.9), (450, 0)])
     private static let tilt = SREntranceStardustCurve([(0, 0), (300, 2), (900, 16), (1500, 42), (2000, 67), (2500, 80), (2900, 82), (3400, 72)])
     private static let roll = SREntranceStardustCurve([(0, 0), (500, -2), (1200, -10), (1900, -24), (2600, -35), (3400, -46)])
     private static let look = SREntranceStardustCurve([(0, 0), (2000, 0), (2600, 3), (3400, 0)])
@@ -82,16 +81,16 @@ enum SREntranceStardustPath {
         for i in 0...Int(hand) { sum.append(sum[i] + speed(Double(i) + 0.5) / 1000) }
         return sum
     }
-    private static func read(_ sum: [Double], _ ms: Double) -> Double { let i = Int(ms); return mix(sum[i], sum[i + 1], ms - Double(i)) }
+    private static func value(_ sum: [Double], _ ms: Double) -> Double { let i = Int(ms); return mix(sum[i], sum[i + 1], ms - Double(i)) }
 
     static func shot(at ms: Double) -> SREntranceStardustShot {
         let s = min(hand, max(0, ms))
-        return SREntranceStardustShot(spin: read(spin, s), fall: read(fall, s), open: open(s), tilt: tilt(s), roll: roll(s), look: look(s), orbit: orbit(s),
+        return SREntranceStardustShot(spin: value(spin, s), fall: value(fall, s), open: opening(s), tilt: tilt(s), roll: roll(s), look: look(s), orbit: orbit(s),
                                       focal: focal(s), eat: eat(s), twist: twist(s), shred: shred(s), gone: gone(s), disc: disc(s))
     }
 
     /// 屏幕大小不同，亮环也要在同一刻擦出四角：后半程按最远的那个角缩放焦距。
-    static func focal(at ms: Double, ticket: CGPoint, in size: CGSize) -> Double {
+    static func lens(at ms: Double, ticket: CGPoint, in size: CGSize) -> Double {
         let corner = hypot(Double(size.width) / 2, Double(max(ticket.y, size.height - ticket.y)))
         return focal(min(hand, max(0, ms))) * mix(1, corner / 474, smooth(1500, 3000, ms))
     }
