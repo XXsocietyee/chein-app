@@ -5,7 +5,7 @@ private typealias Kit = SRPassportSurvivalKit
 
 /// 盖章用的铁章：刷过漆又磕掉的铁座，四颗螺栓，一根螺杆，胶皮握柄上缠了一圈颜色。网页 seal.js 的 TOOL.survival。
 enum SRPassportSurvivalSeal: SRPassportCarving {
-    private typealias V = SIMD3<Float>
+    typealias V = SIMD3<Float>
     static let base = 4
     static let boxes = [CGRect(x: -84, y: -86, width: 168, height: 170), CGRect(x: -20, y: -56, width: 40, height: 64), CGRect(x: -34, y: -78, width: 68, height: 92)]
 

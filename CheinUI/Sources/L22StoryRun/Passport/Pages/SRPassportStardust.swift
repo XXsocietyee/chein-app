@@ -20,7 +20,7 @@ struct SRPassportStardust: SRPassportArt {
     let count = 20
 
     /// 一面的三块版；stamped 是盖过章的，over 是贴在上面的东西。
-    private struct Plates { var plain: CGContext, stamped: CGContext?, over: CGContext? }
+    private struct Plates { var plain: CGContext, stamped: CGContext? = nil, over: CGContext? = nil }
 
     func sheet(_ index: Int) -> SRPassportSheet {
         let p = make(index)

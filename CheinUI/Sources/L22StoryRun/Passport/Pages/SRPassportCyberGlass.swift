@@ -24,7 +24,7 @@ struct SRPassportCyberGlass {
     private static func cut(_ nx: Float, _ ny: Float) -> Float { let f = max(nx * light.x + ny * light.y, 0); return 0.045 + 1.15 * f * f * f }
 
     /// 一面板子上刻了什么。lines 是面上的网和字，town 是深层，print 是荧光印（盖了才有），halo 是它的光晕；route 是路线，gleam 是它的光晕。
-    struct Plate { var lines: Etching, town: Etching?, print: Etching?, halo: Halo?, isJourney = false, route: Etching?, gleam: Halo? }
+    struct Plate { var lines: Etching, town: Etching?, print: Etching?, halo: Halo?, isJourney = false, route: Etching? = nil, gleam: Halo? = nil }
     /// 揉开的光，整本一张小图，跨过中缝也接得上。y 从中缝算。
     struct Halo {
         private let base: Etching, values: [Float], half: Float
