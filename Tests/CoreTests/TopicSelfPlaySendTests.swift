@@ -31,6 +31,20 @@ import FoundationNetworking
         XCTAssertEqual(flow.registrationID, 701)
         XCTAssertEqual(server.consentIDs.count, 2); XCTAssertEqual(Set(server.consentIDs).count, 1)
     }
+    /// The one-tap start shares the check. After a lost answer it reads the play, and on the next tap the order.
+    func testTheOneTapStartRecoversALostAnswer() async throws {
+        let server = Server(); server.loseCreates = 1
+        let session = PublishingSession(namespace: "fixture", accountID: 1, epoch: UUID(), role: "player", region: .china)
+        let client = TopicSelfPlayStartClient(configuration: try APIConfiguration(baseURL: Self.base),
+            transport: TopicSelfPlayRuntimeTransport(baseURL: Self.base, transport: server),
+            credentials: { try? PublishingCredentials(session: session, token: "synthetic") })
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "selfplay.start.\(UUID().uuidString)"))
+        let starter = TopicSelfPlayStarter(client: client, journal: TopicSelfPlayStartDefaultsJournal(defaults: defaults), gate: TopicSelfPlayOperationGate())
+        let first = await starter.start(topicID: 77)
+        XCTAssertEqual(first, .failed); XCTAssertEqual(server.paths, ["create", "info-to-user"])
+        let second = await starter.start(topicID: 77)
+        XCTAssertEqual(second, .opened(registrationID: 701)); XCTAssertEqual(server.paths, ["create", "info-to-user", "create", "info"])
+    }
     func testOnlyTheFormOfTheServicesPasses() throws {
         func passes(_ path: String, _ fields: [String: String]) throws -> Bool {
             TopicSelfPlayRuntimeTransport.validates(try AuthRequestBuilder.makeFormRequest(url: Self.base.appendingPathComponent(path), fields: fields, token: "synthetic"), baseURL: Self.base)
@@ -76,7 +90,7 @@ import FoundationNetworking
         }
     }
     @MainActor private final class Server: HTTPTransport {
-        var paths: [String] = [], consentIDs: [String] = [], failConsents = 0, topic: Int?, order: [String: Any]?
+        var paths: [String] = [], consentIDs: [String] = [], failConsents = 0, loseCreates = 0, topic: Int?, order: [String: Any]?
         private var agreed = false
         func send(_ request: URLRequest) async throws -> (Data, Int) {
             let path = request.url!.path.replacingOccurrences(of: "/scoped/api/", with: "")
@@ -93,7 +107,10 @@ import FoundationNetworking
                 consentIDs.append(body?["requestId"] as? String ?? "")
                 if failConsents > 0 { failConsents -= 1; throw URLError(.timedOut) }
                 agreed = true; return reply(row)
-            case "create": order = body; return reply(#"{"registrationId":701,"payableAmount":0}"#)
+            case "create":
+                order = body
+                if loseCreates > 0 { loseCreates -= 1; throw URLError(.timedOut) }
+                return reply(#"{"registrationId":701,"payableAmount":0}"#)
             case "info": return reply(#"{"id":701,"ownerType":1,"ownerId":77,"paymentStatus":1,"registrationStatus":2,"payableAmount":0}"#)
             default: return (Data(), 404)
             }
