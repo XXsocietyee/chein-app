@@ -55,12 +55,17 @@ struct L19LiveSampleHost: View {
                                 samplePicture: L19LiveSamples.finishPicture)
                 .task(id: lang) { apply() }
         default:
-            L19LivePlay(samplePicture: L19LiveSamples.chapterPicture, sampleMap: L19LiveSamples.stationMap)
-                .task(id: lang) { apply() }
-                // Pull to refresh and closing the station sheet read again; with no provider that clears the read.
-                .onChange(of: model.livePlay == nil) { _, cleared in
-                    if cleared { apply() }
-                }
+            // L19LivePlay draws nothing without a read, and a view without content never runs its `.task`: the ground
+            // carries it, so the sample is read (the pictures of 27 were black).
+            ZStack {
+                CheinColor.settingsGround.ignoresSafeArea()
+                L19LivePlay(samplePicture: L19LiveSamples.chapterPicture, sampleMap: L19LiveSamples.stationMap)
+            }
+            .task(id: lang) { apply() }
+            // Pull to refresh and closing the station sheet read again; with no provider that clears the read.
+            .onChange(of: model.livePlay == nil) { _, cleared in
+                if cleared { apply() }
+            }
         }
     }
 

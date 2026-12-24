@@ -22,8 +22,7 @@ enum L03MapInk {
     static let routeBase = rgb(255, 255, 255, 0.35)
     static let walk = rgb(255, 255, 255)
     static let pinDone = rgb(255, 255, 255)
-    /// Mist ring progress stroke and its backing disc (zz-mist.js `.mi-ring`).
-    static let mistRing = rgb(127, 212, 198)
+    /// Backing disc of the mist ring (zz-mist.js `.mi-ring`); the progress stroke is `CheinColor.primaryFill` (pictures 27).
     static let mistBack = rgb(16, 16, 20, 0.62)
     /// `.§dot`: the walker / current location, #0A84FF with a white ring; `.§dotpulse` at 25 %.
     static let me = rgb(10, 132, 255)

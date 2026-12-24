@@ -629,6 +629,7 @@
         "SquareRouteMapProviderTests",
         "StoreKit2CloseoutLayoutTests",
         "StoryWalkingFogAndWorkshopUpgradeViewTests",
+        "TeamInfoSessionFieldsTests",
         "TeamMeetingHandshakeSectionViewTests",
         "TeamMembershipWriteRouteTests",
         "TeamNoticePresentationTests",

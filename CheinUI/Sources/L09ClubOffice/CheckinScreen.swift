@@ -162,7 +162,7 @@ struct CheckinScreen: View {
         case "contacted":
             return Stage(text: CheinCopy(zh: "已接洽", en: "Contacted"), time: "08-30 18:20", step: 1, verify: CheinCopy(zh: "未核销", en: "Not redeemed"), verifyOK: false, canRefund: true, tone: CheinColor.warning)
         case "refunded":
-            return Stage(text: CheinCopy(zh: "已退款", en: "Refunded"), time: "08-30 21:02", step: -1, verify: CheinCopy(zh: "—", en: "—"), verifyOK: false, canRefund: false, tone: CheinColor.destructive)
+            return Stage(text: CheinCopy(zh: "已退款", en: "Refunded"), time: "08-30 21:02", step: -1, verify: CheinCopy(zh: "—", en: "—"), verifyOK: false, canRefund: false, tone: CheinColor.textTertiary)
         case "reviewed":
             return Stage(text: CheinCopy(zh: "已评价", en: "Rated"), time: "09-01 10:12", step: 3, verify: CheinCopy(zh: "08-31 14:08", en: "08-31 14:08"), verifyOK: true, canRefund: false, tone: CheinColor.success)
         default:
@@ -410,7 +410,7 @@ struct CheckinScreen: View {
             L09SettlementSection(CheinCopy(zh: "履约", en: "Fulfillment"))
             L09SettlementCard {
                 if current.step < 0 {
-                    L09Dot(tone: CheinColor.destructive, word: CheinCopy(
+                    L09Dot(tone: CheinColor.textTertiary, word: CheinCopy(
                         zh: "已退款 · \(current.time)",
                         en: "Refunded · \(current.time)"
                     ))

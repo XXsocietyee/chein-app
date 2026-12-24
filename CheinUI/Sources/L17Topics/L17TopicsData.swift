@@ -863,7 +863,13 @@ enum L17LiveCache {
     /// Reads a public topic template (`L17TopicsData.l17Theme`) into the lane cache under `key`
     /// (theme + chapters). Returns the page phase: normal, missing-param or error.
     static func loadTheme(_ key: String) async -> String {
-        guard let provider, let id = themeServerID(key) else { return "normal" }
+        await readTheme(key).phase
+    }
+
+    /// `loadTheme`, and whether the server answered: a failed read over a cached theme keeps the page `normal`, and a
+    /// pull to refresh still says 刷新失败，请重试.
+    static func readTheme(_ key: String) async -> (phase: String, answered: Bool) {
+        guard let provider, let id = themeServerID(key) else { return ("normal", false) }
         switch await provider.l17Theme(id: id) {
         case .loaded(let value):
             let live = value.theme
@@ -891,13 +897,13 @@ enum L17LiveCache {
             L17LiveCache.themeDetails[key] = theme
             let mapped: [L17Chapter] = chapters(value.chapters, prefix: key)
             if !mapped.isEmpty { L17LiveCache.chapters[key] = mapped }
-            return "normal"
+            return ("normal", true)
         case .empty:
-            return "missing-param"
+            return ("missing-param", true)
         case .failed:
-            return L17LiveCache.themeDetails[key] == nil ? "error" : "normal"
+            return (L17LiveCache.themeDetails[key] == nil ? "error" : "normal", false)
         case .loading:
-            return "loading"
+            return ("loading", false)
         }
     }
 

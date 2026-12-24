@@ -111,7 +111,8 @@ struct POIDetailPage: View {
         .l03LargeNav()
         .l03Back(isRoot: isRoot, enabled: sheet == nil)
         .toolbar {
-            if sheet == nil {
+            // Pictures 27 (poi-detail@error): nothing to share while no place is loaded.
+            if sheet == nil && !["loading", "error", "unavailable", "missing-param"].contains(shown) {
                 ToolbarItem(placement: .l03Trail) {
                     Button { sheet = .share } label: {
                         Image(systemName: "square.and.arrow.up")

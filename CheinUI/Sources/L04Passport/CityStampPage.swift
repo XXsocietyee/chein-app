@@ -363,27 +363,39 @@ struct CityStampPage: View {
         }
     }
 
+    /// Back, title and subtitle stand in the navigation bar, as on the other L04 pages (`L04Header`): the system back
+    /// (or the lane's `CheinBackButton`) gets the bar's glass (pictures 27: the back had no disc here). In the content
+    /// only a 12 pt gap stays above the first card.
     private var stampNav: some View {
-        HStack(spacing: CheinSpace.side) {
-            if hasSystemBack {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            } else {
-                CheinBackButton { session.pop() }
+        let title = (params["kind"] == "sticker" ? L04Copy.citySticker : L04Copy.cityStamp).text(lang)
+        return Color.clear
+            .frame(height: CheinRadius.s)
+            .accessibilityHidden(true)
+            .navigationTitle(title)
+            .l04InlineTitle()
+            .toolbar {
+                if !hasSystemBack {
+                    ToolbarItem(placement: .l04Lead) {
+                        CheinBackButton { session.pop() }
+                    }
+                }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: CheinRadius.xs / 2) {
+                        Text(title)
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            // native-ok: a navigation bar title has one line; the full title is the page's title.
+                            .lineLimit(1)
+                        Text(navLine)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            // native-ok: the bar's subtitle (date and place) has one line, VoiceOver reads it whole.
+                            .lineLimit(1)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                }
             }
-            VStack(spacing: CheinRadius.xs / 2) {
-                Text((params["kind"] == "sticker" ? L04Copy.citySticker : L04Copy.cityStamp).text(lang))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l04Wrap(.center)
-                Text(navLine)
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l04Wrap(.center)
-            }
-            .frame(maxWidth: .infinity)
-            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-        }
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private var noteCard: some View {
@@ -404,7 +416,8 @@ struct CityStampPage: View {
                     shotPhoto
                         .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs / 2))
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        // Pictures 27: the photo's top edge on the line of 给下一个来这里的人留一句; the 44 pt target stays.
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topTrailing)
                 }
                 .accessibilityLabel(Text(L04Copy.retake.text(lang)))
             }

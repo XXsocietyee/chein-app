@@ -245,7 +245,7 @@ struct EventOpsScreen: View {
                 Occurrence(id: "a", when: CheinCopy(zh: "12月6日 周六 19:30", en: "Sat, Dec 6 19:30"), meta: CheinCopy(zh: "12 人已报名 · 不可编辑", en: "12 signed up · Can't edit"), badge: CheinCopy(zh: "已锁定", en: "Locked"), tone: CheinColor.textSecondary),
                 Occurrence(id: "b", when: CheinCopy(zh: "12月13日 周六 19:30", en: "Sat, Dec 13 19:30"), meta: CheinCopy(zh: "8 人已报名", en: "8 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success),
                 Occurrence(id: "c", when: CheinCopy(zh: "12月20日 周六 19:30", en: "Sat, Dec 20 19:30"), meta: CheinCopy(zh: "0 人已报名", en: "0 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success),
-                Occurrence(id: "d", when: CheinCopy(zh: "11月29日 周六 19:30", en: "Sat, Nov 29 19:30"), meta: CheinCopy(zh: "已退款 6 单", en: "6 orders refunded"), badge: CheinCopy(zh: "本场已取消", en: "This session canceled"), tone: CheinColor.destructive)
+                Occurrence(id: "d", when: CheinCopy(zh: "11月29日 周六 19:30", en: "Sat, Nov 29 19:30"), meta: CheinCopy(zh: "已退款 6 单", en: "6 orders refunded"), badge: CheinCopy(zh: "本场已取消", en: "This session canceled"), tone: CheinColor.textSecondary)
             ]),
             Series(id: "s2", title: CheinCopy(zh: "苏州河夜航 · 自定义日期", en: "Suzhou Creek night cruise · custom dates"), from: CheinCopy(zh: "12月14日起", en: "From Dec 14"), waitlist: false, occurrences: [
                 Occurrence(id: "e", when: CheinCopy(zh: "12月14日 周日 20:00", en: "Sun, Dec 14 20:00"), meta: CheinCopy(zh: "3 人已报名", en: "3 signed up"), badge: CheinCopy(zh: "可编辑", en: "Editable"), tone: CheinColor.success)
@@ -2273,7 +2273,7 @@ struct EventOpsScreen: View {
         let tone: Color
         if row.cancelled {
             badge = CheinCopy(zh: "本场已取消", en: "This session canceled")
-            tone = CheinColor.destructive
+            tone = CheinColor.textSecondary
         } else if row.editable == true {
             badge = CheinCopy(zh: "可编辑", en: "Editable")
             tone = CheinColor.success
