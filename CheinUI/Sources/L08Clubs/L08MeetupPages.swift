@@ -1257,7 +1257,7 @@ private struct L08MeetStampCover: View {
         .onAppear {
             withAnimation(.spring(response: 0.42, dampingFraction: 0.62)) { landed = true }
         }
-        .sensoryFeedback(.success, trigger: landed)
+        .cheinHaptic(.success, trigger: landed)
     }
 }
 

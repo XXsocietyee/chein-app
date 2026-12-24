@@ -365,7 +365,7 @@ struct QuestCertFinish: View {
             }
         }
         .task { await loadRun() }
-        .sensoryFeedback(.success, trigger: keptCount)
+        .cheinHaptic(.success, trigger: keptCount)
         .confirmationDialog(QuestCertCopy.keepAsk.text(lang), isPresented: $confirming, titleVisibility: .visible) {
             Button(QuestCertCopy.keep.text(lang)) { save() }
             Button(QuestCertCopy.cancel.text(lang), role: .cancel) {}
