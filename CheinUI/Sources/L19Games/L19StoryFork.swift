@@ -281,7 +281,7 @@ struct L19StoryForkCard: View {
             .opacity(shown ? 1 : 0)
         }
         .task { await reload() }
-        .sensoryFeedback(.success, trigger: moved)
+        .cheinHaptic(.success, trigger: moved)
         .onAppear {
             withAnimation(reduceMotion ? .easeOut(duration: 0.15) : CheinMotion.pop) { shown = true }
         }
@@ -422,7 +422,7 @@ struct L19StoryForkCard: View {
         .buttonStyle(.plain)
         .disabled(busy || locked)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .sensoryFeedback(.selection, trigger: selected)
+        .cheinHaptic(.selection, trigger: selected)
         .accessibilityIdentifier("play.story.fork.option")
     }
 
