@@ -27,7 +27,7 @@ final class HudTests: XCTestCase {
 
     func testLabel() {
         func of(_ m: Int?, _ has: Bool = true, _ ending: Bool = false) -> String? { StoryHudLabel.of(metres: m, hasStop: has, isEnding: ending)?.text(english: false) }
-        XCTAssertEqual(of(140), "140 米"); XCTAssertEqual(of(21), "21 米"); XCTAssertEqual(of(20), "到了"); XCTAssertEqual(of(0), "到了")
+        XCTAssertEqual(of(140), "140 米"); XCTAssertEqual(of(51), "51 米"); XCTAssertEqual(of(50), "到了"); XCTAssertEqual(of(0), "到了")
         XCTAssertNil(of(nil), "不知道多远就不写")
         XCTAssertEqual(of(nil, false), "本章走完"); XCTAssertEqual(of(300, false), "本章走完")
         XCTAssertEqual(of(nil, false, true), "结局")

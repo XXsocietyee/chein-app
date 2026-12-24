@@ -149,7 +149,7 @@ private struct SRPetModeFigure: View {
             Ellipse().fill(RadialGradient(colors: [.black.opacity(0.34), .black.opacity(0)], center: .center, startRadius: 0, endRadius: 60)).frame(width: 96, height: 15).offset(x: 30, y: h - 14)
             // 顶在头后面，露出上半截；大小和位置量自网页
             SRPetArtIcon(code: SRPetArtSource.item(stage.stop.carry.rawValue), mark: stage.machine.isDone ? stage.stop.number : 0).rotationEffect(.degrees(-5))
-                .frame(width: 37, height: 37).position(x: 77, y: 54)
+                .frame(width: 37, height: 37).position(x: 78, y: 54)
             SRPetPicture(player: stage.corner.player, reduced: reduced).frame(width: w, height: h)
         }
         .frame(width: w, height: h, alignment: .topLeading)

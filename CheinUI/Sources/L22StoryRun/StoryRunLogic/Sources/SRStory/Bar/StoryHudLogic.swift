@@ -21,8 +21,8 @@ public enum StoryCompass {
 public enum StoryHudLabel: Equatable, Sendable {
     case metres(Int), here, chapterDone, ending
 
-    /// 这么近就算到了。
-    public static let near = 20
+    /// 这么近就算到了，和小程序的罗盘、宠物模式同一个数。
+    public static let near = 50
 
     /// `hasStop`：这一章还有没做完的站。有站、不知道多远，就不写。
     public static func of(metres: Int?, hasStop: Bool, isEnding: Bool = false) -> StoryHudLabel? {

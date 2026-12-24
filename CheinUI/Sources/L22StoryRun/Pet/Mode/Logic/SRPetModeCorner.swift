@@ -36,13 +36,13 @@ public struct SRPetModeCorner: Equatable, Sendable {
     public mutating func tick(now: Double, stop: Int, metersLeft: Int?, metersTotal: Int?, isTucked: Bool, isQuiet: Bool) -> Pose? {
         guard !isTucked, !isQuiet, now >= busyUntil else { return nil }
         if let m = metersLeft {
-            if m <= 20 { if said.insert("\(stop)c").inserted { return act(.cheer, 1.9, .here, now) } }
+            if m <= SRPetModeMachine.arriveMeters { if said.insert("\(stop)c").inserted { return act(.cheer, 1.9, .here, now) } }
             else if m <= 90 { if said.insert("\(stop)b").inserted { return act(.sniff, 3.2, .near, now) } }
             else if let total = metersTotal, Double(m) < Double(total) * 0.5, said.insert("\(stop)a").inserted { return act(.talk, 1.9, .walk, now) }
         }
         if now - scrolledAt < Self.walkFor { isAsleep = false; return Pose(clip: .walk, seconds: nil, topic: nil) }
         if now - quietSince > Self.sleepAfter { isAsleep = true; return Pose(clip: .sleep, seconds: nil, topic: nil) }
-        return Pose(clip: metersLeft.map { $0 <= 90 && $0 > 20 } ?? false ? .sniff : .idle, seconds: nil, topic: nil)
+        return Pose(clip: metersLeft.map { $0 <= 90 && $0 > SRPetModeMachine.arriveMeters } ?? false ? .sniff : .idle, seconds: nil, topic: nil)
     }
     private mutating func act(_ clip: DGPetClip, _ seconds: Double, _ topic: SRPetModeTopic, _ now: Double) -> Pose { busyUntil = now + seconds; isAsleep = false; return Pose(clip: clip, seconds: seconds, topic: topic) }
     /// 横着划过多少算收起来、叫出来。多远算一把，和宠物本体用同一个数。

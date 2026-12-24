@@ -183,16 +183,12 @@ final class StoryHostTests: XCTestCase {
         XCTAssertEqual(again.stage, .story); XCTAssertEqual(again.chapter, 1)
     }
 
-    /// 收起来的骰子在故事里点得动，提示也指着它，后面的正文停在它前面。
+    /// 开局那颗骰子不进故事；路上收起来的那颗点得动。
     func testDieWaitsInTheText() throws {
         var local = LocalRun()
         for rolled in [false, true] {
             if rolled { try local.step(.start(pet: .peng)) { 14 } }
-            let first = chapters(local.run)[0], snapshot = StoryRunSnapshot(.on(local.run), picked: nil, finished: false)
-            XCTAssertEqual(first.blocks.last?.id, StoryWeave.startID)
-            XCTAssertTrue(snapshot.canOpenDie)
-            XCTAssertEqual(StoryPageFlow.hold(first.blocks, in: snapshot, last: false), .die)
-            XCTAssertEqual(StoryCue.current(chapter: first, snapshot: snapshot, busy: false), .roll(blockID: StoryWeave.startID))
+            XCTAssertFalse(chapters(local.run).flatMap(\.blocks).contains { if case .rollEntry = $0.kind { true } else { false } }, "开局那颗不在故事里")
         }
         let ask = Samples.run("路上没过，问要不要重掷"); var host = StoryHost()
         host.landed(.on(ask), chapters: chapters(ask), finished: false, hasOpened: false); XCTAssertEqual(host.cover, .roll(.mid))
@@ -200,6 +196,20 @@ final class StoryHostTests: XCTestCase {
         XCTAssertTrue(StoryRunSnapshot(.on(ask), picked: nil, finished: false).canOpenDie)
         host.openRoll(ask); XCTAssertEqual(host.cover, .roll(.mid))
         XCTAssertFalse(StoryRunSnapshot(.on(Samples.run("走故事")), picked: nil, finished: false).canOpenDie)
+    }
+
+    /// 从宠物那一面回来不替玩家报到站：没到只回去接着读，到了才开题。故事里自己点的那条路照旧。
+    func testComingBackFromThePetNeverArrives() throws {
+        var local = try opened(14, RunStats(hp: 5, sta: 5, luck: 4)), arrives = 0, opens = 0
+        func tap(_ at: [StoryChapter], fromPet: Bool) { switch StoryHost.step(1, in: at, fromPet: fromPet) { case .arrive: arrives += 1; case .open: opens += 1; case .none: break } }
+        func stop(_ state: StoryStop.State) -> [StoryChapter] { StoryWeave.chapters(StorySample.chapters(pet: .peng, road: .hidden) { $0 == 1 ? state : .locked("") }, run: local.run) }
+        try local.step(.deed(stop: 1)) { 0 }
+        XCTAssertEqual(local.run.deeds, [1], "小游戏赢了只记一次")
+        for state in [StoryStop.State.open, .locked(""), .checking, .done(.none)] { tap(stop(state), fromPet: true) }
+        XCTAssertEqual(arrives, 0, "没到，回来不报到站"); XCTAssertEqual(opens, 0); XCTAssertTrue(local.run.road.now == 1)
+        tap(stop(.arrived), fromPet: true); XCTAssertEqual(arrives, 0); XCTAssertEqual(opens, 1, "到了就开题")
+        tap(stop(.open), fromPet: false); XCTAssertEqual(arrives, 1, "故事里自己点的才报到站")
+        XCTAssertEqual(StoryHost.step(99, in: stop(.open)), .none)
     }
 
     func testOfflineStaysPut() {

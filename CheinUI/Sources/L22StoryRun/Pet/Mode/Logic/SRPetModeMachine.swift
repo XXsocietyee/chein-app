@@ -46,7 +46,7 @@ public struct SRPetModeMachine: Equatable, Sendable {
     private struct Visit: Equatable, Sendable { var anchor: String?, isHere = false, near = false, chatted = false, dug = false }
     private var visit = Visit()
 
-    public static let arriveMeters = 20, nearMeters = 90, startCookies = 3
+    public static let arriveMeters = 50, nearMeters = 90, startCookies = 3
 
     public init(leg: SRPetModeLeg, readingAnchor: String? = nil, cookies: Int = startCookies, hasPart: Bool = false, isDone: Bool = false, isStowed: Bool = false) {
         self.leg = leg; self.readingAnchor = readingAnchor; self.cookies = max(0, cookies)
