@@ -110,5 +110,18 @@ final class L18PublishLiveSample: L18PublishData {
         form.hint1 = "留意门楣上的浮雕"
         return .loaded(form, isDraft: false)
     }
+
+    /// template-editor@live-adopt: 应用 a library template, the copy opened as this account's draft (12);
+    /// template-editor@live-adopt-unknown: the adoption was sent and its answer is not known yet (any other id).
+    func l18AdoptTemplate(sourceID: Int, visit: UUID) async -> L18TemplateAdoptResult {
+        guard sourceID == 12 else { return .pending }
+        var form = L18TemplateDraft(title: "门牌上的年份", highlights: "沿街读门牌，拼出建筑落成的年份", categoryIDs: [12],
+                                    materials: "手机", rules: ["找到思南公馆的门牌", "记下门牌上的年份", "输入答案"],
+                                    modules: ["finish", "reward"], game: "qaText", join: "gps",
+                                    question: "思南公馆门牌上写着哪一年？", answer: "1926")
+        form.rewardMedal = true
+        form.medalName = "读门人"
+        return .loaded(form, id: 501)
+    }
 }
 #endif

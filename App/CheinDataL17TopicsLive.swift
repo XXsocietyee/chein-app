@@ -34,6 +34,8 @@ import L17Topics
     var startSession: AppSession? { session }
     func readTopic(_ id: Int) -> TopicDetail? { details[id] }
 
+    var l17AccountKey: String? { session?.account.map { String($0.id) } }
+
     var l17SignedIn: Bool {
         guard let session else { return false }
         return session.account != nil && session.walletHistoryReader.scope != nil
@@ -333,16 +335,38 @@ extension L17TopicsLive {
 
     // MARK: templates
 
-    func l17Game(id: Int) async -> CheinLoad<L17LiveGame> {
+    func l17Game(id: Int, own: Bool) async -> CheinLoad<L17LiveGame> {
         guard let session else { return .failed(message: "unavailable") }
         guard session.isConfigured else { return .failed(message: "unavailable") }
         guard id > 0 else { return .empty }
+        if own {
+            // One of my own templates: the member-template id, read with `api/template/myinfo` (never the library).
+            guard let memberID = MemberPlayTemplateID(rawValue: id) else { return .empty }
+            do {
+                let detail: MemberTemplateDetail = try await session.makeOwnedMemberTemplateReader().memberTemplate(id: memberID)
+                return .loaded(L17TopicsLiveFormat.game(detail.overview))
+            } catch is TemplateAuthoringRejection {
+                // The server refused its author (模版已下架 / 审核未通过 / 审核中): the page keeps the row's facts.
+                return .empty
+            } catch APIError.businessCode(_) {
+                return .empty
+            } catch {
+                // No answer: the page's 加载失败 with 重试.
+                return .failed(message: L17TopicsLiveFormat.message(error))
+            }
+        }
         do {
             let read: DiscoveryPlayTemplateRead = try await session.discoveryPlayTemplateRead(id: id)
             return .loaded(L17TopicsLiveFormat.game(read.template, rating: read.extras?.rating))
         } catch {
             return .failed(message: L17TopicsLiveFormat.message(error))
         }
+    }
+
+    /// 复制为新模板: the copy 仅为本站另存副本 makes (`author-myinfo`, then `POST api/template/draft`), personal scope.
+    func l17CopyTemplate(id: Int) async -> L17TemplateCopyResult {
+        guard let session, session.isSignedIn, let client = session.playerCapabilityClient() else { return .sourceUnavailable }
+        return await L17TemplateCopy.run { try await TemplateAdoptionService(client: client).copyForNode(sourceID: id, scope: "") }
     }
 
     func l17Theme(id: Int) async -> CheinLoad<L17LiveThemeDetail> {
@@ -363,6 +387,24 @@ extension L17TopicsLive {
         // 我的项目 上架 / 下架 / 删除 go through the app's writer (it answers only while signed in).
         CloudB3SessionBridge.installMyProjectMutator(for: session)
         CheinData.register(L17TopicsData.self, L17TopicsLive(session: session))
+    }
+}
+
+/// 复制为新模板 of an own template: Core's copy failures as the page's three outcomes. One call is one copy.
+enum L17TemplateCopy {
+    static func run(_ copy: () async throws -> Int) async -> L17TemplateCopyResult {
+        do {
+            let id: Int = try await copy()
+            return id > 0 ? .copied(id: id) : .unconfirmed
+        } catch let failure as ProjectEditSharedTemplate.CopyFailure {
+            switch failure {
+            case .sourceUnavailable: return .sourceUnavailable
+            case .rejected: return .rejected
+            case .unconfirmed: return .unconfirmed
+            }
+        } catch {
+            return .unconfirmed
+        }
     }
 }
 

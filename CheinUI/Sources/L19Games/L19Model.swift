@@ -417,7 +417,8 @@ final class L19Session: ObservableObject {
         seal = nil
         shutSheets()
         if let leave { leave(); return }
-        if !CheinRoute.exitRoute(), !quietly { report(L19Copy.leftHere) }
+        // An exit route pops the page; without one nothing is left, so nothing is said (never 已离开这一页).
+        CheinRoute.exitRoute()
     }
 
     /// Pops `frame` and every step pushed above it.
@@ -1008,7 +1009,8 @@ final class L19Session: ObservableObject {
             show("signup")
         case .unavailable:
             livePlayGated = true
-            show("ended")
+            // A play that has not started, is paused or was withdrawn is not over: the server's line, 重新加载 and 返回.
+            show(read.over ? "ended" : "empty")
         case .empty, .unknown:
             livePlayGated = true
             show("empty")

@@ -27,8 +27,8 @@ struct EventOpsScreen: View {
         let pay: CheinCopy?
         var label: CheinCopy {
             CheinCopy(
-                zh: "\(name.zh) · \(range.zh) · \(source.zh)",
-                en: "\(name.en) · \(range.en) · \(source.en)"
+                zh: [name.zh, range.zh, source.zh].filter { (part: String) -> Bool in !part.isEmpty }.joined(separator: " · "),
+                en: [name.en, range.en, source.en].filter { (part: String) -> Bool in !part.isEmpty }.joined(separator: " · ")
             )
         }
     }
@@ -159,9 +159,15 @@ struct EventOpsScreen: View {
     @Environment(\.officeParams) private var params
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The number field the pad is open for (完成 closes it).
+    @FocusState private var numberFocus: L09NumberSlot?
 
-    init(state: String) {
+    /// `openSeries`: a series whose 日期清单 opens once the hub is read (DEBUG `club-event-ops@live` only).
+    init(state: String, openSeries: String? = nil) {
         _mode = State(initialValue: state)
+        #if DEBUG
+        _expanded = State(initialValue: openSeries)
+        #endif
         // Live (a provider registered) and Release: every block starts empty and is filled only by `applyLive`.
         let emptyRoster: [String: [Person]] = ["registered": [], "waitlist": [], "arrived": [], "noShow": []]
         let defaultLeads: [CheinCopy] = [Self.ownerLead]
@@ -262,8 +268,20 @@ struct EventOpsScreen: View {
         pay: nil
     )
 
+    /// The chosen theme left the list after a read of a touched form: the owner chooses again.
+    private static let noChoice = TopicChoice(
+        id: 0,
+        name: CheinCopy(zh: "请选择主题", en: "Choose a theme"),
+        range: CheinCopy(zh: "", en: ""),
+        source: CheinCopy(zh: "", en: ""),
+        facts: CheinCopy(zh: "", en: ""),
+        tickets: 1,
+        pay: nil
+    )
+
     private var currentTopic: TopicChoice {
-        topics.indices.contains(topicIndex) ? topics[topicIndex] : Self.noTopic
+        if topics.indices.contains(topicIndex) { return topics[topicIndex] }
+        return topics.isEmpty ? Self.noTopic : Self.noChoice
     }
 
     private var withActivity: Bool {
@@ -284,15 +302,18 @@ struct EventOpsScreen: View {
 
     private var formStamp: String {
         let days: String = customDates.map { (day: L09EventOpsDay) -> String in day.value }.joined(separator: ",")
-        let fields: [String] = [String(topicIndex), recur.rawValue, startDate, days, count, time, String(lead), capacity, String(waitlist), offer]
+        // Ids, not positions: a read in another order is not a touched form.
+        let topicID: String = topics.indices.contains(topicIndex) ? String(topics[topicIndex].id) : "-"
+        let leadID: String = leadIDs.indices.contains(lead) ? (leadIDs[lead].map { (id: Int) -> String in String(id) } ?? "owner") : "-"
+        let fields: [String] = [topicID, recur.rawValue, startDate, days, count, time, leadID, capacity, String(waitlist), offer]
         return fields.joined(separator: "|")
     }
 
-    /// 取消 and its question guard a schedule that can be sent. A session's page is opened to look after the session:
-    /// it keeps the system back until the form is touched.
+    /// 取消 and its question guard a schedule that can be sent: an open series edit, or a form that was touched. Until
+    /// then the page keeps the system back and the edge swipe, as nothing would be lost.
     private var guardsForm: Bool {
         guard showsEditor, !formWriteClosed else { return false }
-        guard openSession != nil, mode != "editing" else { return true }
+        if mode == "editing" { return true }
         return formStart != nil && formStart != formStamp
     }
 
@@ -350,7 +371,8 @@ struct EventOpsScreen: View {
         OfficePage(
             title: CheinCopy(zh: "活动运营", en: "Event operations"),
             // 取消 only guards an open editor; every other state keeps the system back (club-event-ops state references).
-            onCancel: guardsForm ? ({ discard = true } as () -> Void) : nil
+            onCancel: guardsForm ? ({ discard = true } as () -> Void) : nil,
+            onRefresh: refreshAction
         ) {
             switch mode {
             case "loading":
@@ -383,6 +405,11 @@ struct EventOpsScreen: View {
         }
         .environment(\.officeEventOps, true)
         .interactiveDismissDisabled(guardsForm)
+        .modifier(L09NumberPadDone(shown: numberFocus != nil, done: { numberFocus = nil }))
+        .onAppear {
+            // The prototype has no read: its form as first shown is the untouched one.
+            if live == nil, formStart == nil { formStart = formStamp }
+        }
         .task(id: liveRun) { await loadLive() }
         .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             if let office09 { office09.l09SignInView() }
@@ -1192,6 +1219,7 @@ struct EventOpsScreen: View {
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textPrimary)
                         .l09EventOpsNumeric()
+                        .focused($numberFocus, equals: L09NumberSlot.count)
                         .frame(minHeight: CheinSpace.fieldHeight)
                         .padding(.horizontal, CheinSpace.side)
                         .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
@@ -1278,7 +1306,8 @@ struct EventOpsScreen: View {
                 numberField(
                     placeholder: CheinCopy(zh: "沿用票种", en: "Reuse ticket types"),
                     text: $capacity,
-                    label: CheinCopy(zh: "容量", en: "Capacity")
+                    label: CheinCopy(zh: "容量", en: "Capacity"),
+                    slot: .capacity
                 )
                 .transition(L09EventOpsMotion.appear)
             }
@@ -1306,7 +1335,8 @@ struct EventOpsScreen: View {
                     numberField(
                         placeholder: CheinCopy(zh: "5 分钟 – 1 天", en: "5 min – 1 day"),
                         text: $offer,
-                        label: CheinCopy(zh: "候补认领时长（分钟）", en: "Waitlist claim time (minutes)")
+                        label: CheinCopy(zh: "候补认领时长（分钟）", en: "Waitlist claim time (minutes)"),
+                        slot: .offer
                     )
                 }
                 .transition(L09EventOpsMotion.appear)
@@ -1314,11 +1344,12 @@ struct EventOpsScreen: View {
         }
     }
 
-    private func numberField(placeholder: CheinCopy, text: Binding<String>, label: CheinCopy) -> some View {
+    private func numberField(placeholder: CheinCopy, text: Binding<String>, label: CheinCopy, slot: L09NumberSlot) -> some View {
         TextField(placeholder.text(lang), text: text)
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .l09EventOpsNumeric()
+            .focused($numberFocus, equals: slot)
             .frame(minHeight: CheinSpace.fieldHeight)
             .padding(.horizontal, CheinSpace.side)
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.s))
@@ -1491,7 +1522,21 @@ struct EventOpsScreen: View {
 
     // MARK: - Live
 
-    @MainActor private func loadLive() async {
+    /// Pull to refresh for the whole life of a live page (never switched by a mode, which would rebuild the page).
+    @MainActor private var refreshAction: (@MainActor () async -> Void)? {
+        guard live != nil else { return nil }
+        return {
+            // An open edit or a running write is never re-read by a pull: a new version under typed fields would let
+            // 保存 overwrite another host's change without 内容已更新，请重新确认.
+            guard !holdsPull else { return }
+            await loadLive(pulled: true)
+        }
+    }
+
+    private var holdsPull: Bool { mode == "editing" || flow.busy || flow.awaitsCheck || cancelFlow.busy }
+
+    /// `pulled`: a read started by a pull. Its answer is dropped when an edit or a write began in the meantime.
+    @MainActor private func loadLive(pulled: Bool = false) async {
         guard let live, let office09 else { return }
         guard office09.l09SignedIn else {
             mode = "signed-out"
@@ -1499,7 +1544,7 @@ struct EventOpsScreen: View {
         }
         if !liveLoaded { mode = "loading" }
         let club: CheinLoad<Int> = await L09ClubResolve.clubID(params, live: office09)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !(pulled && holdsPull) else { return }
         let clubID: Int
         switch club {
         case .loading:
@@ -1508,6 +1553,10 @@ struct EventOpsScreen: View {
             mode = "missing-param"
             return
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: liveLoaded) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             mode = L09ClubResolve.state(for: message)
             return
         case .loaded(let id):
@@ -1516,13 +1565,17 @@ struct EventOpsScreen: View {
         self.clubID = clubID
         let activityID: Int? = L09Params.int(params, "activityId")
         let result: CheinLoad<L09EventOpsHub> = await live.l09EventOpsHub(clubID: clubID, activityID: activityID)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !(pulled && holdsPull) else { return }
         switch result {
         case .loading:
             return
         case .empty:
             mode = "error"
         case .failed(let message):
+            if L09RefreshKeep.keepsPage(message, shown: liveLoaded) {
+                office.report(L09RefreshKeep.failed, .error)
+                return
+            }
             mode = L09ClubResolve.state(for: message)
         case .loaded(let hub):
             applyLive(hub, withSession: activityID != nil)
@@ -1586,9 +1639,18 @@ struct EventOpsScreen: View {
         // An edit re-read after a conflict stays open on the same series with its new version.
         let keepEditing: String? = mode == "editing" ? editingID : nil
         let reopen: String? = expanded
+        // The theme is kept by its id: a read in another order never moves the form to another theme.
+        let chosenTopic: Int? = topics.indices.contains(topicIndex) ? topics[topicIndex].id : nil
+        let untouched: Bool = formStart == nil || formStart == formStamp
+        let nextTopic: Int = L09RefreshKeep.topicIndex(
+            of: chosenTopic,
+            in: liveTopics.map { (choice: TopicChoice) -> Int in choice.id },
+            untouched: untouched
+        ) ?? -1
+        let leadGone: Bool = L09RefreshKeep.leadLeft(chosen: chosenLead, in: liveLeadIDs) && !untouched
         withAnimation(CheinMotion.push) {
             topics = liveTopics
-            if !topics.indices.contains(topicIndex) { topicIndex = 0 }
+            topicIndex = nextTopic
             series = liveSeries
             roster = liveRoster
             leads = liveLeads
@@ -1605,6 +1667,10 @@ struct EventOpsScreen: View {
                 editingID = nil
                 mode = next
             }
+        }
+        if leadGone {
+            // The chosen 负责人 left the club's list on a touched form: the owner stands in, and the host is told.
+            office.report(CheinCopy(zh: "原负责人已不在成员名单中，已改为主理人，请确认", en: "The chosen lead is no longer a member. The club host leads now; please check"), .warning)
         }
         if formStart == nil { formStart = formStamp }
         // Back from a session, or read again: an open 日期清单 stays open and is read again.
@@ -1963,7 +2029,9 @@ struct EventOpsScreen: View {
             return
         }
         guard topics.indices.contains(topicIndex) || editing != nil else {
-            office.report(CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open"), .warning)
+            office.report(topics.isEmpty
+                ? CheinCopy(zh: "暂无可开场的主题", en: "No themes ready to open")
+                : CheinCopy(zh: "请选择主题", en: "Choose a theme"), .warning)
             return
         }
         if let missing = formMissing ?? liveMissing(editing: editing) {
@@ -2262,7 +2330,7 @@ struct EventOpsScreen: View {
     private func sheetBody(_ item: ActiveSheet) -> some View {
         switch item {
         case .topic:
-            OfficeSheet(title: CheinCopy(zh: "主题", en: "Theme"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "主题", en: "Theme"), fitsContent: true, onClose: { sheet = nil }) {
                 ForEach(Array(topics.enumerated()), id: \.offset) { index, topic in
                     choiceRow(title: topic.label.text(lang), subtitle: topic.facts.text(lang), selected: index == topicIndex) {
                         withAnimation(CheinMotion.push) { topicIndex = index }
@@ -2271,7 +2339,7 @@ struct EventOpsScreen: View {
                 }
             }
         case .lead:
-            OfficeSheet(title: CheinCopy(zh: "默认负责人", en: "Default owner"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "默认负责人", en: "Default owner"), fitsContent: true, onClose: { sheet = nil }) {
                 ForEach(Array(leads.enumerated()), id: \.offset) { index, item in
                     choiceRow(title: item.text(lang), selected: index == lead) {
                         lead = index
@@ -2280,7 +2348,7 @@ struct EventOpsScreen: View {
                 }
             }
         case .date:
-            OfficeSheet(title: CheinCopy(zh: "选择日期", en: "Choose a date"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "选择日期", en: "Choose a date"), fitsContent: true, onClose: { sheet = nil }) {
                 L09EventOpsWheel(label: CheinCopy(zh: "选择日期", en: "Choose a date"), items: dates, selection: $draftDate)
                 CheinButton(CheinCopy(zh: "确定", en: "OK").text(lang)) {
                     if pickIndex < 0 {
@@ -2292,7 +2360,7 @@ struct EventOpsScreen: View {
                 }
             }
         case .zone:
-            OfficeSheet(title: CheinCopy(zh: "时区", en: "Time zone"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "时区", en: "Time zone"), fitsContent: true, onClose: { sheet = nil }) {
                 ForEach(L09EventOpsZone.choices(phone: phoneZone, now: Date()), id: \.rawValue) { (choice: L09EventOpsZone.Input) in
                     choiceRow(title: zoneCopy(choice).text(lang), selected: choice == zoneInput) {
                         zoneInput = choice
@@ -2301,7 +2369,7 @@ struct EventOpsScreen: View {
                 }
             }
         case .time:
-            OfficeSheet(title: CheinCopy(zh: "集合时刻", en: "Meetup time"), onClose: { sheet = nil }) {
+            OfficeSheet(title: CheinCopy(zh: "集合时刻", en: "Meetup time"), fitsContent: true, onClose: { sheet = nil }) {
                 HStack(alignment: .center, spacing: CheinRadius.xs / 2) {
                     L09EventOpsWheel(label: CheinCopy(zh: "时", en: "Hour"), items: (0..<24).map { String(format: "%02d", $0) }, selection: $draftHour)
                     L09EventOpsWheel(label: CheinCopy(zh: "分", en: "Minute"), items: stride(from: 0, through: 55, by: 5).map { String(format: "%02d", $0) }, selection: $draftMinute)

@@ -76,6 +76,9 @@ struct TemplateEditorScreen: View {
     private var storyLive: Bool { liveBuild && fromStory }
     /// Live: one of the author's own templates, read into the form (`l18LoadTemplate`), then saved as an update.
     private let editID: Int?
+    /// Live, 应用 a library template or 复制为新模板 an own one (`from`, the server id): the server copies it into a draft
+    /// of this account (`l18AdoptTemplate`), and the editor goes on as with one of my own drafts.
+    private let adoptID: Int?
     /// Live: the signed-in account the local copy belongs to.
     private var account: String? { liveBuild ? CheinData.resolve(Studio2Account.self)?.id() : nil }
     @State private var restored = false
@@ -84,6 +87,8 @@ struct TemplateEditorScreen: View {
     /// The own template is still a draft (`draftStatus` 0): 保存草稿 is offered. A published one or one in review is not
     /// saved as a draft (`/api/template/draft` sets draft, publish and check status to 0 and takes it offline).
     @State private var ownIsDraft = false
+    /// An adoption is on its way: a second read waits for it.
+    @State private var adopting = false
     /// One editor visit = one template on the server (`l18SaveTemplate`'s coordinator).
     @State private var visit = UUID()
     /// Opened from a story (`from=story`): 完成 checks only the title and the game, saves, and hands the template back.
@@ -95,12 +100,15 @@ struct TemplateEditorScreen: View {
     @Environment(\.l18PopAction) private var popAction
     @Environment(\.l18TemplateCreated) private var templateCreated
 
-    init(state: String, from: String = "", editID: Int? = nil) {
+    init(state: String, from: String = "", editID: Int? = nil, adoptID: Int? = nil) {
         self.state = state
         self.fromStory = from == "story"
-        let editing: Bool = editID != nil && state == "normal" && CheinData.resolve(L18PublishData.self) != nil
+        let liveRead: Bool = state == "normal" && CheinData.resolve(L18PublishData.self) != nil
+        let editing: Bool = editID != nil && liveRead
+        let adopting: Bool = !editing && adoptID != nil && liveRead
         self.editID = editing ? editID : nil
-        _live = State(initialValue: editing ? "loading" : state)
+        self.adoptID = adopting ? adoptID : nil
+        _live = State(initialValue: editing || adopting ? "loading" : state)
         _draft = State(initialValue: EditorDraft.seeded(state))
     }
 
@@ -1114,7 +1122,7 @@ struct TemplateEditorScreen: View {
     private func reload() {
         guard !reloading else { return }
         reloading = true
-        if editID != nil {
+        if editID != nil || adoptID != nil {
             Task { @MainActor in await loadOwnTemplate(again: true) }
             return
         }
@@ -2584,6 +2592,10 @@ struct TemplateEditorScreen: View {
     /// Live, editing one of the author's own templates: the server's template into the form. A failed read is the
     /// page's error state (重新加载 reads again); another account's template its no-access state.
     private func loadOwnTemplate(again: Bool = false) async {
+        if adoptID != nil {
+            await adoptTemplate(again: again)
+            return
+        }
         guard let editID, again || !ownLoaded, let data = CheinData.resolve(L18PublishData.self) else { return }
         guard data.l18SignedIn else {
             reloading = false
@@ -2605,6 +2617,42 @@ struct TemplateEditorScreen: View {
             live = "signed-out"
         case .notOwn:
             live = "load-access"
+        case .failed:
+            live = "error"
+        }
+    }
+
+    /// Live, 应用 / 复制为新模板: the server copies the template into a draft of this account, and that draft opens like one
+    /// of my own (every later save updates it). An answer not known yet is 采用还没确认: opening it again or 重新加载 goes on
+    /// with the same adoption, never a second copy. Back from a pushed page, nothing is adopted again.
+    private func adoptTemplate(again: Bool) async {
+        guard let adoptID, again || !ownLoaded, !adopting, let data = CheinData.resolve(L18PublishData.self) else { return }
+        guard data.l18SignedIn else {
+            reloading = false
+            live = "signed-out"
+            return
+        }
+        adopting = true
+        live = "loading"
+        let result: L18TemplateAdoptResult = await data.l18AdoptTemplate(sourceID: adoptID, visit: visit)
+        adopting = false
+        reloading = false
+        switch result {
+        case .loaded(let form, _):
+            ownLoaded = true
+            ownIsDraft = true
+            draft = EditorDraft(wire: form)
+            dirty = false
+            errors = [:]
+            live = "normal"
+        case .pending:
+            live = "load-op"
+        case .refused:
+            live = "load-access"
+        case .invalid:
+            live = "load-invalid"
+        case .signedOut:
+            live = "signed-out"
         case .failed:
             live = "error"
         }
