@@ -310,7 +310,7 @@ public protocol L03PlaceDetailParts: AnyObject {
 }
 
 enum L03PlaceDetailPartsWire {
-    @MainActor static var data: L03PlaceDetailParts? { CheinData.resolve(L03PlaceDetailParts.self) }
+    @MainActor static var data: L03PlaceDetailParts? { l03Live(L03PlaceDetailParts.self) }
 
     /// A 核销码 entry for this place id: previews and the review host keep it; live it needs the code source and a
     /// real node id, or the page could never issue a code.
@@ -389,3 +389,50 @@ enum L03PartsCopy {
         CheinCopy(zh: "\(value) 米", en: "\(value) m")
     }
 }
+
+#if DEBUG
+/// `poi-detail@live` (CheinHost and previews only): scripted, public answers that arrive after the node, so the picture
+/// shows every part loading while it is still empty. No player data: the review list answers empty.
+@MainActor final class L03LiveSampleParts: L03PlaceDetailParts {
+    func merchant(id: Int) async -> L03PartRead<L03LiveMerchant> {
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        return .loaded(L03LiveMerchant(
+            id: id, name: "苏州河书店", business: .open, hours: "10:00–21:00", cityRole: nil, tags: ["书店"],
+            categories: ["书店", "咖啡"], charge: .free, address: "北苏州路 470 号", photos: [], storyTitle: nil,
+            story: nil, featuredName: nil, featured: .nothing
+        ))
+    }
+
+    func progress(poiID: Int) -> L03PlaceProgress? { L03LiveSampleProgress() }
+
+    func extras(poiID: Int) -> L03PlaceExtras? { L03LiveSampleExtras() }
+
+    var challengeOpen: Bool { false }
+    var codeOpen: Bool { false }
+    var activityOpen: Bool { false }
+    var couponWalletOpen: Bool { false }
+
+    func shareURL(poiID: Int) -> URL? { nil }
+}
+
+/// 我的进度 whose state arrives late: the row starts as 尚未完成 and the model answers after a second.
+@MainActor final class L03LiveSampleProgress: L03PlaceProgress {
+    override init() {
+        super.init()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_100_000_000)
+            self?.snapshot = L03ProgressSnapshot(completed: false, needRedeem: false)
+        }
+    }
+}
+
+/// Reviews that answer late and empty (no player data in a picture).
+@MainActor final class L03LiveSampleExtras: L03PlaceExtras {
+    override func load() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_300_000_000)
+            self?.snapshot = L03ExtrasSnapshot(reviewsLoaded: true)
+        }
+    }
+}
+#endif

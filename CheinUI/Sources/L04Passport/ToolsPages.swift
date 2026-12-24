@@ -23,7 +23,7 @@ struct MonthlyPage: View {
         _mode = State(initialValue: state)
     }
 
-    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
     private var liveMonth: String? {
         let index = 12 - month
         guard index >= 0, index < liveMonths.count else { return nil }
@@ -505,10 +505,10 @@ struct GoalsPage: View {
     init(state: String) {
         self.state = state
         // Live: the first frame is the loading state, never the prototype's goals.
-        _mode = State(initialValue: CheinData.resolve(L04PassportData.self) != nil && state == "normal" ? "loading" : state)
+        _mode = State(initialValue: l04Live(L04PassportData.self) != nil && state == "normal" ? "loading" : state)
     }
 
-    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
 
     private var periods: [(CheinCopy, String, String)] {
         let sample = L04Data.goalPeriods
@@ -1043,7 +1043,7 @@ struct AnniversaryPage: View {
         self.state = state
         // Live: the first frame is the loading state and the day is today (server day, China time), never the
         // prototype's 12.11 memories.
-        let live = CheinData.resolve(L04PassportData.self) != nil
+        let live = l04Live(L04PassportData.self) != nil
         _mode = State(initialValue: live && state == "normal" ? "loading" : state)
         if live { _day = State(initialValue: Self.todayInChina()) }
     }
@@ -1055,7 +1055,7 @@ struct AnniversaryPage: View {
         return String(format: "%04d-%02d-%02d", parts.year ?? 2026, parts.month ?? 1, parts.day ?? 1)
     }
 
-    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
 
     private func loadLive() async {
         guard let data = liveData else { return }
@@ -1356,7 +1356,7 @@ struct ExportPage: View {
         if state == "no-records" { _read = State(initialValue: 0) }
     }
 
-    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
     private var total: Int {
         if mode == "no-records" { return 0 }
         if liveData != nil { return liveTotal ?? 0 }

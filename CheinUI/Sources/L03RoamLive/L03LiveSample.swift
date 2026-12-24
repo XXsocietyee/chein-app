@@ -1,0 +1,128 @@
+import Foundation
+import SwiftUI
+import CheinRoute
+
+/// Every live read of this lane goes through here: the provider the app registered, or (DEBUG only, the `@live`
+/// picture states) the scripted one installed by `L03LiveSampleRoot`.
+@MainActor func l03Live<T>(_ type: T.Type) -> T? {
+    #if DEBUG
+    if let scripted = L03LiveSampleStore.providers[ObjectIdentifier(type)] as? T { return scripted }
+    #endif
+    return CheinData.resolve(type)
+}
+
+#if DEBUG
+/// The scripted providers of a `<page>@live` state. Empty outside it; never used in Release.
+enum L03LiveSampleStore {
+    nonisolated(unsafe) static var providers: [ObjectIdentifier: Any] = [:]
+
+    static func install<T>(_ type: T.Type, _ provider: T) { providers[ObjectIdentifier(type)] = provider }
+    static func reset() { providers.removeAll() }
+}
+
+/// `roam-session@live`, `poi-detail@live`, `place-card@live` (PAGE-STANDARD "Pictures for 27"): the live page of the
+/// signed-in app with scripted, real-looking answers (public places, no player data). CheinHost and previews only.
+@MainActor struct L03LiveSampleRoot: View {
+    let pageID: String
+    let params: [String: String]
+
+    init(pageID: String, params: [String: String]) {
+        self.pageID = pageID
+        self.params = params
+        L03LiveSampleStore.reset()
+        L03LiveSampleStore.install(L03RoamWalkData.self, L03LiveSampleWalk() as L03RoamWalkData)
+        L03LiveSampleStore.install(L03PlaceDetailData.self, L03PlaceDetailLive { id in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            return id == L03LiveSampleData.poiID ? .loaded(L03LiveSampleData.place) : .notFound
+        } as L03PlaceDetailData)
+        // std-poi-detail-1223: the merchant, 我的进度 and reviews answer after the node, so each part loads while empty.
+        L03LiveSampleStore.install(L03PlaceDetailParts.self, L03LiveSampleParts() as L03PlaceDetailParts)
+        L03LiveSampleStore.install(PlaceCardFavouriteData.self, PlaceCardFavouriteLive(available: { true }, toggle: { _ in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            return true
+        }) as PlaceCardFavouriteData)
+        // 谁来过 answers well after the card is up: the row must load while it is still empty.
+        L03LiveSampleStore.install(PlaceCardVisitorsData.self, PlaceCardVisitorsLive { _ in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            return PlaceCardVisitors(faces: [], total: 12, names: ["阿柚", "林野", "小满"])
+        } as PlaceCardVisitorsData)
+    }
+
+    var body: some View {
+        L03Root(pageID: pageID, state: "normal", params: liveParams)
+    }
+
+    private var liveParams: [String: String] {
+        switch pageID {
+        case "poi-detail": return ["id": L03LiveSampleData.poiID]
+        case "place-card": return L03LiveSampleData.placeCardParams
+        default: return params
+        }
+    }
+}
+
+enum L03LiveSampleData {
+    static let poiID = "3102"
+
+    static let place = L03LivePlaceDetail(
+        id: 3102, name: "苏州河书店", merchantName: "苏州河书店", address: "北苏州路 470 号",
+        description: "河边的老仓库改成的书店，二楼靠窗能看到外白渡桥。", tags: ["书店", "咖啡"],
+        challengeTitle: "找到二楼的河景窗", completed: false, pendingRedeem: false, favourited: false,
+        rating: "4.7", latitude: 31.24205, longitude: 121.48455, merchantID: 3102,
+        checkIn: L03CheckInRule(method: .plain, photoFirst: false, question: nil, options: [], photoNote: nil, radiusMeters: 50)
+    )
+
+    static let placeCardParams: [String: String] = [
+        PlaceCardPlace.Key.name: "外白渡桥北堍",
+        PlaceCardPlace.Key.subtitle: "集合点 · 上海虹口",
+        PlaceCardPlace.Key.latitude: "31.24310",
+        PlaceCardPlace.Key.longitude: "121.48660",
+        PlaceCardPlace.Key.address: "黄浦路与大名路路口",
+        PlaceCardPlace.Key.opening: "全天",
+        PlaceCardPlace.Key.poi: "3101",
+        PlaceCardPlace.Key.favourited: "0",
+        PlaceCardPlace.Key.roam: "88021"
+    ]
+
+    /// A walk along the Bund towards Suzhou Creek: public streets only.
+    static let track: [L03WalkPoint] = [
+        (31.23525, 121.48533), (31.23610, 121.48590), (31.23755, 121.48640), (31.23890, 121.48662),
+        (31.24030, 121.48690), (31.24140, 121.48610)
+    ].map { L03WalkPoint(latitude: $0.0, longitude: $0.1) }
+}
+
+/// A walk under way: 25 minutes, 1.8 km, three places around it (one in range).
+@MainActor final class L03LiveSampleWalk: L03RoamWalkData {
+    private var paused = false
+    private var onChange: (@MainActor () -> Void)?
+
+    var purposeAccepted: Bool { true }
+
+    func snapshot() -> L03WalkSnapshot {
+        let places: [L03WalkPlace] = [
+            L03WalkPlace(id: "3101", name: "外白渡桥", isShop: false, point: L03WalkPoint(latitude: 31.24310, longitude: 121.48660), gapMeters: 0, confirmed: false, unresolved: false),
+            L03WalkPlace(id: "3102", name: "苏州河书店", isShop: true, point: L03WalkPoint(latitude: 31.24205, longitude: 121.48455), gapMeters: 160, confirmed: false, unresolved: false),
+            L03WalkPlace(id: "3103", name: "外滩源", isShop: false, point: L03WalkPoint(latitude: 31.24060, longitude: 121.48780), gapMeters: nil, confirmed: true, unresolved: false)
+        ]
+        return L03WalkSnapshot(
+            phase: paused ? .paused : .active, elapsedSeconds: 1_500, distanceMeters: 1_840, tiles: 23,
+            explorationPercent: 14, track: L03LiveSampleData.track, fix: L03LiveSampleData.track.last, places: places,
+            presenceAvailable: true, presenceOn: false, continuesInBackground: true
+        )
+    }
+
+    func appear(foreground: Bool, onChange: @escaping @MainActor () -> Void) { self.onChange = onChange }
+    func disappear() { onChange = nil }
+    func setForeground(_ foreground: Bool) {}
+    func start(presence: Bool) async {}
+    func pulse() async {}
+    func pause() { paused = true; onChange?() }
+    func resume(presence: Bool) async { paused = false; onChange?() }
+    func recover() async {}
+    func continueUnstarted() {}
+    func finish() async {}
+    func retryPlaces() async {}
+    func visit(placeID: String) async -> L03WalkVisitResult { placeID == "3101" ? .confirmed : .tooFar(meters: 160) }
+    func setPresence(visible: Bool) async -> Bool? { visible }
+}
+#endif

@@ -25,7 +25,7 @@ struct HistoryPage: View {
     init(state: String) {
         self.state = state
         // Live: the first frame is the loading line, never the prototype's walks.
-        let live = CheinData.resolve(L04PassportData.self) != nil
+        let live = l04Live(L04PassportData.self) != nil
         _mode = State(initialValue: live && state == "normal" ? "loading" : state)
         _runs = State(initialValue: live ? [] : (state == "partial" ? Array(L04Data.runs.prefix(2)) : L04Data.runs))
         // R4 roam-history: only the `more` state ends on 加载更多 (more runs are waiting past the last month).
@@ -117,10 +117,10 @@ struct HistoryPage: View {
         .task(id: liveTick) { await loadLive() }
     }
 
-    private var isLive: Bool { CheinData.resolve(L04PassportData.self) != nil }
+    private var isLive: Bool { l04Live(L04PassportData.self) != nil }
 
     private func loadLive() async {
-        guard let data = CheinData.resolve(L04PassportData.self) else { return }
+        guard let data = l04Live(L04PassportData.self) else { return }
         guard data.l04SignedIn else {
             mode = "signed-out"
             return

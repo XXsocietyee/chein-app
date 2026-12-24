@@ -91,7 +91,7 @@ extension L04RecordData {
 }
 
 enum L04RecordWire {
-    @MainActor static var data: L04RecordData? { CheinData.resolve(L04RecordData.self) }
+    @MainActor static var data: L04RecordData? { l04Live(L04RecordData.self) }
 
     /// `server:<digits>` or a positive device timestamp; anything else names no walk.
     static func isRecordID(_ raw: String) -> Bool {
@@ -346,7 +346,7 @@ enum L04RecordCopy {
 struct CityStampClosedPage: View {
     @EnvironmentObject private var session: L04Session
 
-    private var signedOut: Bool { CheinData.resolve(L04PassportData.self).map { $0.l04SignedIn == false } ?? false }
+    private var signedOut: Bool { l04Live(L04PassportData.self).map { $0.l04SignedIn == false } ?? false }
 
     var body: some View {
         ScrollView {

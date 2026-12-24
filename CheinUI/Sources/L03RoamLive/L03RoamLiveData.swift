@@ -218,7 +218,7 @@ public protocol L03RoamLiveData: AnyObject {
 // MARK: - Page helpers
 
 enum L03Wire {
-    @MainActor static var data: L03RoamLiveData? { CheinData.resolve(L03RoamLiveData.self) }
+    @MainActor static var data: L03RoamLiveData? { l03Live(L03RoamLiveData.self) }
 
     /// Live route → the lane's card model (covers stay remote; nodes come from the detail read).
     static func official(_ route: L03LiveRoute) -> L03Official {

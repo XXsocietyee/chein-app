@@ -15,12 +15,12 @@ struct PassportPage: View {
 
     init(state: String) {
         // Live: the first frame is the loading state, never the prototype's numbers.
-        let live = CheinData.resolve(L04PassportData.self) != nil
+        let live = l04Live(L04PassportData.self) != nil
         _mode = State(initialValue: live && state == "normal" ? "loading" : state)
     }
 
     private func loadLive() async {
-        guard let data = CheinData.resolve(L04PassportData.self) else { return }
+        guard let data = l04Live(L04PassportData.self) else { return }
         guard data.l04SignedIn else {
             mode = "signed-out"
             return
@@ -43,14 +43,14 @@ struct PassportPage: View {
     }
 
     private func retry() {
-        if CheinData.resolve(L04PassportData.self) != nil {
+        if l04Live(L04PassportData.self) != nil {
             liveTick += 1
         } else {
             withAnimation(CheinMotion.push) { mode = "normal" }
         }
     }
 
-    private var isLive: Bool { CheinData.resolve(L04PassportData.self) != nil }
+    private var isLive: Bool { l04Live(L04PassportData.self) != nil }
 
     var body: some View {
         ScrollView {
