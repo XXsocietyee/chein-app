@@ -8,11 +8,13 @@ import SwiftUI
 /// The pattern is `channel@live` (L01Frame/U3ChannelLiveSample.swift).
 enum L10TeamsLiveSample {
     /// The page for `<id>@live`; nil when the page has no live view of its own.
+    /// `live` (signed in), `live-guest` (signed out, 我的) and `live-guest-nearby` (signed out, 附近招募).
     @MainActor @ViewBuilder
-    static func page(_ id: String) -> some View {
-        let data: L10TeamsData = L10TeamsLiveScript.shared
+    static func page(_ id: String, state: String = "live") -> some View {
+        let guest: Bool = state.hasPrefix("live-guest")
+        let data: L10TeamsData = guest ? L10TeamsLiveScript.guest : L10TeamsLiveScript.shared
         switch id {
-        case "my-teams": MyTeamsView(state: "loading", live: data)
+        case "my-teams": MyTeamsView(state: state == "live-guest-nearby" ? "nearby-loading" : "loading", live: data)
         case "team-join": MyTeamsView(state: "loading", live: data, inviteCode: L10TeamsLiveScript.inviteCode)
         case "team-create": TeamCreateLiveView(live: data)
         case "team-detail": TeamDetailLiveView(teamID: L10TeamsLiveScript.ledTeam, live: data)
@@ -22,15 +24,26 @@ enum L10TeamsLiveSample {
     }
 
     static let pages: Set<String> = ["my-teams", "team-join", "team-create", "team-detail", "pickup-teams"]
+    /// The scripted states: every page has `live`; 我的队伍 and 加入队伍 also draw the signed-out account.
+    static func has(_ id: String, state: String) -> Bool {
+        guard pages.contains(id) else { return false }
+        switch state {
+        case "live": return true
+        case "live-guest", "live-guest-nearby": return id == "my-teams" || id == "team-join"
+        default: return false
+        }
+    }
 }
 
 @MainActor
 private final class L10TeamsLiveScript: L10TeamsData {
-    static let shared = L10TeamsLiveScript()
+    static let shared = L10TeamsLiveScript(signedIn: true)
+    /// The signed-out account: every read answers as the app's source does without a sign-in.
+    static let guest = L10TeamsLiveScript(signedIn: false)
     static let ledTeam = 3108
     static let inviteCode = "K7Q2MX"
 
-    let isSignedIn = true
+    let isSignedIn: Bool
     let opensTeamChat = false
 
     /// The session the nearby teams play: 外滩夜行, the day after tomorrow at 19:30.
@@ -41,20 +54,26 @@ private final class L10TeamsLiveScript: L10TeamsData {
         return calendar.date(bySettingHour: 19, minute: 30, second: 0, of: day)
     }()
 
+    init(signedIn: Bool) {
+        isSignedIn = signedIn
+    }
+
     func myTeams() async -> CheinLoad<[L10TeamRowData]> {
         await pause()
+        guard isSignedIn else { return .failed(message: L10TeamsDataMessage.signedOut) }
         return .loaded([
             L10TeamRowData(id: Self.ledTeam, group: .lead, title: "探索者的队伍", subtitle: "12月26日 周六 19:30 · 外滩夜行 · 霓虹拾光",
                            joinedCount: 2, maxMembers: 4, pendingApplicants: 2, applicantsUnread: false),
             L10TeamRowData(id: 2954, group: .ok, title: "苏州河慢走组", subtitle: "12月27日 周日 14:00 · 苏州河摄影漫步",
                            joinedCount: 3, maxMembers: 3, pendingApplicants: nil, applicantsUnread: false),
             L10TeamRowData(id: 3011, group: .wait, title: "老码头集合", subtitle: "队长 周一一 · 12月26日 周六 19:30",
-                           joinedCount: 2, maxMembers: 4, pendingApplicants: nil, applicantsUnread: false)
+                           joinedCount: 2, maxMembers: 4, pendingApplicants: nil, applicantsUnread: false, leaderName: "周一一")
         ])
     }
 
     func nearbyTeams() async -> CheinLoad<[L10NearbyTeamData]> {
         await pause()
+        guard isSignedIn else { return .failed(message: L10TeamsDataMessage.nearbySignedOut) }
         return .loaded([
             L10NearbyTeamData(id: 3120, title: "慢慢走拍照队", leaderName: "小鹿", joinedCount: 2, maxMembers: 4,
                               distanceMeters: 320, applied: false, canApply: true, activityID: 1207, activityName: Self.session, start: Self.start),
@@ -74,6 +93,7 @@ private final class L10TeamsLiveScript: L10TeamsData {
 
     func lookUpInvite(code: String) async -> L10InviteLookupResult {
         await pause()
+        guard isSignedIn else { return .signedOut }
         guard code.uppercased() == Self.inviteCode else { return .wrongCode(message: nil) }
         return .found(L10InvitePreviewData(teamID: 3130, code: Self.inviteCode, title: "三队 · 苏河", joinedCount: 2, maxMembers: 4,
                                            publicRecruitment: false, inviteExpiresText: "23 小时后过期", status: .open,
