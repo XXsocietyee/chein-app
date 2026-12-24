@@ -498,6 +498,10 @@ struct L02LivePicture: View {
     static func link(_ raw: String?) -> URL? {
         guard let raw else { return nil }
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        #if DEBUG
+        // The scripted `live` host states (U3DiscoverLiveSample) hand bundled pictures by file address.
+        if text.hasPrefix("file://"), let file = URL(string: text), file.isFileURL { return file }
+        #endif
         if text.hasPrefix("//") { text = "https:" + text }
         if text.lowercased().hasPrefix("http://") { text = "https://" + String(text.dropFirst(7)) }
         guard let link = URL(string: text), link.scheme?.lowercased() == "https",
