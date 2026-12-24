@@ -374,6 +374,11 @@ public struct NativeChannelChainConfirmedRequest: Equatable {
         catch { phase = .rejected("INVALID_CHAIN_TEXT_OR_INPUT") }
     }
     public func cancelReview() { guard !busy else { return }; review = nil; phase = pending == nil ? .idle : .unknown }
+    /// Starting or joining a list writes to the chat; leaving and closing one never needs the check.
+    private func opens(_ command: NativeChannelChainCommand) -> Bool {
+        guard command.operation == .create || command.operation == .join else { return true }
+        return AgeSessionGate.shared.enter(.directMessagesWithNonConnections)
+    }
     public func confirm() async {
         guard isCurrent, !busy, pending == nil, let command = review else { return }
         guard service.canRead else {
@@ -381,7 +386,7 @@ public struct NativeChannelChainConfirmedRequest: Equatable {
             return
         }
         guard service.canRecover,
-              service.allows(command.operation), journal.acquire() else { return }
+              service.allows(command.operation), opens(command), journal.acquire() else { return }
         generation &+= 1; let run = generation; busy = true
         defer { journal.release(); if generation == run { busy = false } }
         do {
@@ -431,7 +436,7 @@ public struct NativeChannelChainConfirmedRequest: Equatable {
     /// not a grant to create a replacement intent, change text or renew the deadline.
     public func retryOriginal() async {
         guard isCurrent, !busy, ownsPending, service.canRecover, let command = pending,
-              service.allows(command.operation), journal.acquire() else { return }
+              service.allows(command.operation), opens(command), journal.acquire() else { return }
         generation &+= 1; let run = generation; busy = true; phase = .reading
         defer { journal.release(); if generation == run { busy = false } }
         do {

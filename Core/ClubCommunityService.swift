@@ -413,6 +413,10 @@ public final class ClubCommunityCoordinator {
     }
     public func cancel() { generation &+= 1; review = nil; if outcome == .reviewing { outcome = .idle } }
     public func confirm(_ candidate: ClubCommunityReview) async throws {
+        switch candidate.operation {
+        case .create, .repost(true), .comment: guard AgeSessionGate.shared.enter(.studioPublishing) else { throw ClubCommunityFailure.unavailable }
+        default: break
+        }
         try Task.checkCancellation()
         guard candidate == review, !consumed.contains(candidate.id),
               !recoverPendingLock(for: candidate.evidence), !locks.contains(candidate.lockKey) else { throw ClubCommunityFailure.locked }

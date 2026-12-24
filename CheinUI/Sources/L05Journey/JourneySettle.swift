@@ -497,9 +497,12 @@ struct JourneySettlePage: View {
 
     // MARK: CTA
 
+    /// No poster is written to Photos here, so the save stays in previews only (hidden in Release and live sessions).
     @ViewBuilder
     private var posterSave: some View {
-        if let message = posterMessage {
+        if !CheinData.samplesAllowed {
+            EmptyView()
+        } else if let message = posterMessage {
             L05HitButton { toast = message } label: {
                 L05Text(
                     copy: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster"),

@@ -149,6 +149,7 @@ public struct ApprovedTopicReleasePublicationCredentials: Equatable {
     /// A queued Confirm uses this exact original confirmation. The durable command is written synchronously before returning a claim.
     public func claim(_ original: Confirmation) -> Claim? {
         guard confirmation?.id == original.id, canPublish, ownedTask == nil, claimID == nil else { return nil }
+        guard AgeSessionGate.shared.enter(.studioPublishing) else { cancel(original); return nil }
         do {
             let persisted = try journal.begin(original.prepared, expected: original.snapshot, session: session)
             let claim = Claim(snapshot: persisted); snapshot = persisted; confirmation = nil; claimID = claim.id; state = .unconfirmed; return claim
@@ -165,7 +166,7 @@ public struct ApprovedTopicReleasePublicationCredentials: Equatable {
         guard canCheckStatus, snapshot == original else { return }; await perform(original, publication: false)
     }
     public func retryExact(_ original: ApprovedTopicReleasePublicationJournal.Snapshot) async {
-        guard canRetryExact, snapshot == original else { return }
+        guard canRetryExact, snapshot == original, AgeSessionGate.shared.enter(.studioPublishing) else { return }
         await perform(original, publication: true)
     }
     private func perform(_ original: ApprovedTopicReleasePublicationJournal.Snapshot, publication: Bool) async {

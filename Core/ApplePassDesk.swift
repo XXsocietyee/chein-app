@@ -258,6 +258,7 @@ public struct ApplePassSnapshot: Equatable, Sendable {
     // MARK: Buying
 
     public func buy(planCode: String) async {
+        guard AgeSessionGate.shared.enter(.paidOrders) else { return }
         let person = viewer()
         guard snapshot.phase.offersPurchase, !busy, person == shownViewer, case .player = person,
               let code = offer?.accountCode, let plan = snapshot.plans.first(where: { $0.code == planCode }) else { return }

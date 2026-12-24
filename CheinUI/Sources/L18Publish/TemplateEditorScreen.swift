@@ -2159,11 +2159,7 @@ struct TemplateEditorScreen: View {
 
     private func publish() {
         guard !locked else { return }
-        guard CheinAgeGate.featureAllowed(.studioPublishing) else {
-            // AgePolicy (no-op for adults): 完成 says why nothing is sent.
-            report(CheinCopy(zh: "你的账号年龄不满足发布要求", en: "Your account’s age doesn’t allow publishing"))
-            return
-        }
+        guard CheinAgeGate.enter(.studioPublishing) else { return } // AgePolicy: no-op for adults; shows the closed page
         let found = fromStory ? Self.issues(draft.wire, mode: .story) : validate(draft: false)
         errors = found
         let keys = EditorDraft.errorOrder.filter { found[$0] != nil }

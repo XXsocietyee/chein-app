@@ -134,6 +134,16 @@ enum L01AgeCopy {
         CheinCopy(zh: "城瘾目前只面向 \(gate.minimumAge) 周岁及以上的用户。", en: "Chein is currently for people \(gate.minimumAge) and older.")
     }
 
+    /// The line on the closed page. Someone who did not share may well be an adult: the line says what is needed, and after
+    /// asking again where to turn it on (Apple: Settings › [your name] › Personal Information › Age Range for Apps).
+    static func closed(_ gate: CheinAgeGate, notShared: Bool, askedAgain: Bool) -> CheinCopy {
+        guard notShared else { return audience(gate) }
+        return askedAgain
+            ? CheinCopy(zh: "请在「设置 › 你的姓名 › 个人信息 › App 年龄范围」中开启共享。",
+                        en: "Turn on sharing in Settings › your name › Personal Information › Age Range for Apps.")
+            : CheinCopy(zh: "需要共享年龄范围", en: "Share your age range to continue")
+    }
+
     /// 开始之前 → 未成年人保护.
     static func consentMinor(_ gate: CheinAgeGate) -> CheinCopy {
         guard gate.teenAccessEnabled else { return audience(gate) }

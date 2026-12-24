@@ -28,6 +28,17 @@ final class L12Session: ObservableObject {
         toastTick += 1
     }
 
+    /// Writes `text` to the system pasteboard (and `clipboard`, which previews read): a copied message comes after this.
+    func copy(_ text: String) {
+        clipboard = text
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #endif
+    }
+
     /// Support sheet phone row, where the device cannot place the call: the number goes on the clipboard.
     @MainActor func supportCallFailed(lang: CheinLang) {
         clipboard = L12Data.supportDial
@@ -72,7 +83,7 @@ final class L12Session: ObservableObject {
     func share(_ action: L12ShareAction, lang: CheinLang) {
         if action.copiesLink {
             guard let link = L12Data.shareURL else { return }
-            clipboard = link
+            copy(link)
         }
         report(action.outcome, lang: lang, haptic: .success)
     }

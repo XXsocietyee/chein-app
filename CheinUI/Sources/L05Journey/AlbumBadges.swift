@@ -445,8 +445,11 @@ struct Badge3DPage: View {
                                 .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
                                 .background(CheinColor.secondaryFill, in: Capsule())
                             }
-                            L05BusyButton(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary) {
-                                toast = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
+                            // Nothing is written to Photos here, so the save stays in previews only.
+                            if CheinData.samplesAllowed {
+                                L05BusyButton(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary) {
+                                    toast = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
+                                }
                             }
                         }
                         .padding(.horizontal, CheinSpace.side)

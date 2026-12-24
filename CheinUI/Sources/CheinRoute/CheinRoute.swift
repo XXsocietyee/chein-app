@@ -177,7 +177,7 @@ public enum CheinSessionPage {
         "tools-monthly-recap", "tools-goals", "tools-anniversary", "tools-export", "roam-start", "roam-map",
         "city-stamp", "my-projects", "publish-activity", "topic-pricing-partner", "notifications",
         "club-roles", "club-notify", "club-badges", "publish-topic", "topic-merchant-info", "topic-merchant-apply",
-        "club-edit", "club-ai-plan", "club-group-code", "onb-stamp",
+        "club-edit", "club-ai-plan", "club-group-code", "onb-stamp", "impact-memory",
         // The route's own edit detail (`topicId`, the same path as publish-topic); without an id, 我的项目.
         "project-edit",
         // A new template, or one of the author's own read into the form (`id` + `scope=my`).
