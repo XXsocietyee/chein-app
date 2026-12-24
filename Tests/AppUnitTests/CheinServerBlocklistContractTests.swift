@@ -163,6 +163,29 @@ import CheinRoute
                       "a block made during the read is never undone by it")
     }
 
+    func testListIsReadOnceForEachSignIn() {
+        var reads = CheinBlocklistReads()
+        XCTAssertFalse(reads.starts(for: nil), "a guest has no list")
+        XCTAssertTrue(reads.starts(for: 1))
+        XCTAssertFalse(reads.starts(for: 1), "one read at a time")
+        reads.ended(for: 1, read: false)
+        XCTAssertTrue(reads.starts(for: 1), "a failed read is tried again on the next return to the app")
+        reads.ended(for: 1, read: true)
+        XCTAssertFalse(reads.starts(for: 1), "read once")
+        XCTAssertFalse(reads.starts(for: nil))
+        XCTAssertTrue(reads.starts(for: 1), "signed in again: someone may have been blocked on another phone")
+    }
+
+    func testAnEarlierAccountsReadNeverCountsForTheNextOne() {
+        var reads = CheinBlocklistReads()
+        XCTAssertTrue(reads.starts(for: 1))
+        XCTAssertTrue(reads.starts(for: 2), "another account reads its own list")
+        reads.ended(for: 1, read: true)
+        XCTAssertFalse(reads.starts(for: 2), "still reading")
+        reads.ended(for: 2, read: false)
+        XCTAssertTrue(reads.starts(for: 2), "account 1's list is not account 2's")
+    }
+
     private func receipt(outcome: String, reason: String?, viewer: Int = 1) -> String {
         let reasonField = reason.map { #","reason":"\#($0)""# } ?? ""
         return #"{"code":200,"msg":"操作成功","data":{"viewer_id":\#(viewer),"peer_id":2,"expected_block_id":8,"request_id":"\#(requestID.uuidString.lowercased())","action":"UNBLOCK","payload_hash":"59c9ab0dcdf9d7264dd530fc972fc9cf41b186742378f3575a3b85dd358f32d4","outcome":"\#(outcome)""# + reasonField + "}}"

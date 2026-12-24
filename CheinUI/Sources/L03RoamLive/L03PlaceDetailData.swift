@@ -59,6 +59,16 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
 
     public var located: Bool { latitude != nil && longitude != nil }
 
+    /// The shop-only page's carrier for the shop rows: the shop's name and address, no point, not published, no node
+    /// (id 0), so nothing of a place (check-in, favourite, code, directions to a point) can come from it.
+    static func shopCarrier(_ shop: L03LiveMerchant) -> L03LivePlaceDetail {
+        L03LivePlaceDetail(
+            id: 0, name: shop.name ?? L03POILiveCopy.merchant.zh, merchantName: shop.name, address: shop.address,
+            description: nil, tags: [], challengeTitle: nil, completed: false, pendingRedeem: false, favourited: false,
+            rating: nil, latitude: nil, longitude: nil, merchantID: shop.id, published: false
+        )
+    }
+
     static func clean(_ text: String?) -> String? {
         guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
@@ -76,25 +86,80 @@ public enum L03PlaceRead: Equatable, Sendable {
     case failed
 }
 
+/// What the shop's place read answered (`api/city/nodes/merchant/{merchantId}`), with a failed read told apart from a
+/// shop that has no place.
+public enum L03ShopNode: Equatable, Sendable {
+    /// The shop's published node.
+    case node(Int)
+    /// The server answered: the shop has no place.
+    case none
+    case signedOut
+    /// No answer: 重试.
+    case failed
+}
+
+/// `poi-detail` opened from a shop id (`merchantId`, search rows that know only the shop): the page of its place, the
+/// shop's own blocks when it has none, or a state (std-poi-parts-1224, part 5).
+public enum L03ShopRead: Equatable, Sendable {
+    /// Read this node: from here the page is the usual place page.
+    case place(Int)
+    /// No place: the shop's own blocks only (no check-in, favourite, code or progress).
+    case shopOnly(L03LiveMerchant)
+    /// A closed or unknown shop: 找不到这个节点.
+    case notFound
+    case signedOut
+    /// A read did not answer: the failed state with 重试.
+    case failed
+
+    /// The place first; without one, the public shop (`api/merchant/public-detail`) decides.
+    public static func decide(_ node: L03ShopNode, merchant: L03PartRead<L03LiveMerchant>?) -> L03ShopRead {
+        switch node {
+        case .node(let id): return id > 0 ? .place(id) : .failed
+        case .signedOut: return .signedOut
+        case .failed: return .failed
+        case .none:
+            switch merchant {
+            case .loaded(let shop)?: return .shopOnly(shop)
+            case .empty?: return .notFound
+            case .failed?, nil: return .failed
+            }
+        }
+    }
+}
+
 /// Live data for `poi-detail`. The app registers `L03PlaceDetailLive` (App/CheinDataL03RoamLiveLive.swift); without
 /// it a hosted call shows 找不到这个节点 and previews / CheinHost keep the sample page.
 @MainActor
 public protocol L03PlaceDetailData: AnyObject {
     /// `id`: the page param as other pages pass it (`id`, or the mini-program's `poiId`).
     func place(id: String) async -> L03PlaceRead
+    /// `merchantId`: the shop's place, or the shop alone.
+    func shop(merchantID: Int) async -> L03ShopRead
+}
+
+extension L03PlaceDetailData {
+    /// Without the app's shop read a shop id opens nothing.
+    public func shop(merchantID: Int) async -> L03ShopRead { .notFound }
 }
 
 @MainActor
 public final class L03PlaceDetailLive: L03PlaceDetailData {
     private let read: @MainActor (Int) async -> L03PlaceRead
+    private let shopRead: (@MainActor (Int) async -> L03ShopRead)?
 
-    public init(read: @escaping @MainActor (Int) async -> L03PlaceRead) {
+    public init(read: @escaping @MainActor (Int) async -> L03PlaceRead, shop: (@MainActor (Int) async -> L03ShopRead)? = nil) {
         self.read = read
+        self.shopRead = shop
     }
 
     public func place(id: String) async -> L03PlaceRead {
         guard let poi = L03PlaceDetailWire.poiID(id) else { return .notFound }
         return await read(poi)
+    }
+
+    public func shop(merchantID: Int) async -> L03ShopRead {
+        guard merchantID > 0, let shopRead else { return .notFound }
+        return await shopRead(merchantID)
     }
 }
 
@@ -112,5 +177,11 @@ enum L03PlaceDetailWire {
         if let id = params["id"], !id.isEmpty { return id }
         if let id = params["poiId"], !id.isEmpty { return id }
         return nil
+    }
+
+    /// The shop id (`merchantId`, a positive whole number), only when no node id came along: `id` / `poiId` win.
+    static func merchantParam(_ params: [String: String]) -> Int? {
+        guard param(params) == nil else { return nil }
+        return poiID(params["merchantId"])
     }
 }
