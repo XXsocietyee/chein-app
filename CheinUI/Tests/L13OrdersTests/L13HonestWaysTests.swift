@@ -94,9 +94,12 @@ import Testing
     #expect(!L13TicketDetailView.showsOffline("normal", hasData: false))
 }
 
-/// Error wording of the whole app (#943): 加载失败 / Couldn't load, 网络异常，请稍后重试.
+/// Failed pages use their approved page's own title (`zzz-r2-1219f.js:354` 票夹没有打开); a page without one keeps
+/// 加载失败. The second line is the R2 kit's 检查网络后重试 (batch 29).
 @Test func walletAndCouponErrorsUseTheAppWording() {
-    #expect(L13StateCopy.walletError.zh == "加载失败")
+    #expect(L13StateCopy.walletError.zh == "票夹没有打开")
+    #expect(L13StateCopy.walletError.en == "Couldn’t open tickets")
+    #expect(L13StateCopy.errorDetail.zh == "检查网络后重试")
     #expect(L13Copy.walletError.zh == "加载失败")
     #expect(L13Copy.couponError.zh == "加载失败")
     #expect(L13Copy.walletErrorDetail.zh == "网络异常，请稍后重试")

@@ -160,7 +160,7 @@ final class L13Session: ObservableObject {
             if Self.walletRefreshSucceeded(next) {
                 self.toast(L13Copy.walletFresh, haptic: .success)
             } else {
-                self.toast(L13StateCopy.walletError, haptic: .error)
+                self.toast(L13Copy.walletError, haptic: .error)
             }
         }
     }

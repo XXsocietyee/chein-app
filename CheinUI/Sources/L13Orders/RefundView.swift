@@ -47,7 +47,7 @@ struct L13RefundView: View {
             L13LargeTitle(copy: L13Copy.refundTitle)
             switch phase {
             case "error":
-                L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13Copy.refundErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+                L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                     Task { await load() }
                 }
             case "signed-out":
@@ -115,7 +115,7 @@ struct L13RefundPage: View {
             } else if live == "error" {
                 VStack(alignment: .leading, spacing: 0) {
                     L13LargeTitle(copy: L13Copy.refundTitle)
-                    L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13Copy.refundErrorDetail, symbol: "exclamationmark.triangle", actionTitle: L13Copy.retry) {
+                    L13StatusBlock(title: L13Copy.refundErrorTitle, detail: L13StateCopy.errorDetail, symbol: "wifi.slash", actionTitle: L13StateCopy.tryAgain) {
                         if let data = session.data {
                             Task {
                                 let next = await session.l13LoadOrder(data, id: order.id)
