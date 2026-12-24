@@ -138,7 +138,7 @@ struct SRDuelCluePath: Equatable, Sendable {
     var first: DGGround, second: DGGround
     private var camera: DGCamera, die: DGGround, dieRadius: Double, paperWidth: Double, landing: Double, endY: Double
 
-    init(camera: DGCamera, home: DGGround, from: DGGround, die: DGGround, dieRadius: Double, paper: (width: Double, height: Double), endY: Double) {
+    init(camera: DGCamera, home: DGGround, from: DGGround, die: DGGround, dieRadius: Double, paper: (width: Double, height: Double), endY: Double, petHalf: Double = 0) {
         var level = camera
         level.push = 0; level.pan = 0
         self.camera = level; self.die = die; self.dieRadius = dieRadius; self.endY = endY
@@ -150,7 +150,8 @@ struct SRDuelCluePath: Equatable, Sendable {
         landing = max(middle + die.x * f / (die.distance + cz), gap + 2.7 * f / (near - 3.2 + cz))
         pan = min(0, die.x - (landing - middle) * (die.distance + cz) / f)
         first = home; second = home
-        let x1 = side(near - 3.2, 9) + 0.5
+        // 宠物半个身子不出屏，离屏边至少 8 点；纸条照旧停在骰子左边。
+        let k = f / (near + cz), x1 = max(side(near - 3.2, 9) + 0.5, pan + (petHalf * k + 8 - middle) / k)
         first = DGGround(distance: near + 6.5, x: (from.x + x1) / 2)
         second = DGGround(distance: near, x: x1)
     }
