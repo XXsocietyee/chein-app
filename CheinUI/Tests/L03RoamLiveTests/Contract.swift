@@ -97,6 +97,28 @@ enum L03RoamLiveContract {
     #expect(L03MapFreeArea.walk.insets.top == 164)
 }
 
+/// 官方路线: the 圣诞寻树 stamp only while the server lists a hunt topic; the hunt's topics fold into it.
+@Test func christmasStampOnlyWhileTheServerHasTheHunt() {
+    func row(_ id: String, topic: Bool, hunt: Bool = false) -> L03LiveRoute {
+        L03LiveRoute(id: id, name: id, city: "上海", cover: "", km: 1, mins: 10, isTopic: topic, isChristmasHunt: hunt)
+    }
+    let withHunt = L03OfficialHunt.plan([row("1", topic: false), row("992001", topic: true, hunt: true), row("7", topic: true)])
+    #expect(withHunt.showsHunt)
+    #expect(withHunt.rows.map(\.id) == ["1", "7"])
+    #expect(withHunt.isEmpty == false)
+
+    let without = L03OfficialHunt.plan([row("1", topic: false), row("7", topic: true)])
+    #expect(without.showsHunt == false)
+    #expect(without.rows.count == 2)
+
+    let onlyHunt = L03OfficialHunt.plan([row("992001", topic: true, hunt: true)])
+    #expect(onlyHunt.showsHunt)
+    #expect(onlyHunt.rows.isEmpty)
+    #expect(onlyHunt.isEmpty == false)
+
+    #expect(L03OfficialHunt.plan([]).isEmpty)
+}
+
 @Test func walkProjectionStaysOnTheMap() {
     let points: [L03WalkPoint] = [
         L03WalkPoint(latitude: 31.2304, longitude: 121.4737),
