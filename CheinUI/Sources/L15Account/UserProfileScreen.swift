@@ -261,7 +261,8 @@ struct UserProfileScreen: View {
                 if let id = liveMemberID, let url = memberData?.shareURL(id: id) {
                     MemberShareButton(url: url, title: shareTitle, label: hub.text(C("分享", "Share")))
                 }
-            } else {
+            } else if CheinData.samplesAllowed {
+                // Sample pages only: a live page without the player's own public link draws no 分享 (batch 28).
                 AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }
             }
             AccountIconButton(systemImage: "ellipsis", label: C("更多", "More")) { more() }
