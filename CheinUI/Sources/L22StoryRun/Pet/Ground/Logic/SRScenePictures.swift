@@ -44,21 +44,21 @@ enum SRScenePictures {
             layers: [Layer(top: 0, height: 897, shift: 4), Layer(top: 761, height: 999, shift: 8), Layer(top: 1500, height: 1600, shift: 12)],
             sun: Sun(x: 0.96, far: 0.28, long: 1.6, dark: 0.66, soft: 110), wet: 0,
             paints: [
-                .standard: Paint(far: "0480dcc8", mid: "b53da49f", near: "dfb1ba6b", story: "f4a166b0", top: .init(22, 23, 25), floor: .init(34, 35, 37)),
-                .red: Paint(far: "3aed7311", mid: "9d097cb0", near: "51eedbdb", story: "974c290f", top: .init(38, 24, 26), floor: .init(51, 34, 35)),
-                .yellow: Paint(far: "fc21d665", mid: "4c16fdd3", near: "7db4114d", story: "60a379bc", top: .init(35, 32, 22), floor: .init(48, 43, 31)),
-                .blue: Paint(far: "df00c4f5", mid: "a7f343a4", near: "2f5e4904", story: "aba25b7c", top: .init(24, 30, 28), floor: .init(35, 44, 41)),
-                .white: Paint(far: "97fe334d", mid: "5f960de8", near: "582c6d37", story: "a8d03249", top: .init(219, 221, 223), floor: .init(186, 188, 189))
+                .standard: Paint(far: "c8d5212e", mid: "9ef76aa2", near: "e27931a7", story: "1b88094e", top: .init(24, 25, 27), floor: .init(52, 52, 52)),
+                .red: Paint(far: "e536f1c0", mid: "f47a292b", near: "1c151515", story: "df655100", top: .init(39, 25, 27), floor: .init(64, 48, 50)),
+                .yellow: Paint(far: "629008f1", mid: "a1c57499", near: "8fdc5271", story: "97478b6d", top: .init(37, 34, 23), floor: .init(63, 58, 46)),
+                .blue: Paint(far: "818220e8", mid: "fa1e473d", near: "40e78675", story: "b8e4c489", top: .init(25, 32, 30), floor: .init(51, 59, 56)),
+                .white: Paint(far: "97fe334d", mid: "e94302c7", near: "4bcbcbf8", story: "e7c0df47", top: .init(219, 222, 223), floor: .init(187, 187, 187))
             ]),
         .paper: Look(
             layers: [Layer(top: 0, height: 1045, shift: 3), Layer(top: 904, height: 1158, shift: 7), Layer(top: 1908, height: 1192, shift: 12)],
             sun: Sun(x: 0.97, far: -0.24, long: 1.5, dark: 0.42, soft: 60), wet: 0,
             paints: [
-                .standard: Paint(far: "0eeef330", mid: "6c029e7b", near: "ff4b83fd", story: "f59b5bad", top: .init(43, 38, 33), floor: .init(97, 82, 65)),
-                .red: Paint(far: "79d74961", mid: "f0f3963d", near: "1e33e3c5", story: "ae71c58f", top: .init(193, 184, 164), floor: .init(219, 209, 186)),
-                .yellow: Paint(far: "e5034a5a", mid: "a0856093", near: "4d3a2120", story: "2fa1b6b8", top: .init(178, 159, 123), floor: .init(204, 182, 141)),
-                .blue: Paint(far: "359da815", mid: "ae1066b9", near: "c79f113d", story: "237c7c21", top: .init(165, 135, 94), floor: .init(191, 157, 108)),
-                .white: Paint(far: "745f7214", mid: "dedf7240", near: "02c24607", story: "6ce117a7", top: .init(199, 195, 180), floor: .init(225, 219, 201))
+                .standard: Paint(far: "0eeef330", mid: "d107f679", near: "6518b434", story: "0c2cc073", top: .init(43, 38, 33), floor: .init(97, 82, 65)),
+                .red: Paint(far: "3a4b764c", mid: "b999460e", near: "aedf2965", story: "c8aea7f1", top: .init(195, 187, 169), floor: .init(205, 194, 170)),
+                .yellow: Paint(far: "c9027d60", mid: "4029de65", near: "cf1ffc48", story: "3f5a7474", top: .init(192, 174, 136), floor: .init(203, 180, 137)),
+                .blue: Paint(far: "3889e396", mid: "6a90b14e", near: "4e7a74b9", story: "fc852bdd", top: .init(190, 160, 117), floor: .init(199, 165, 118)),
+                .white: Paint(far: "f0acb125", mid: "09a971f6", near: "770b3ce7", story: "b471de9d", top: .init(195, 196, 196), floor: .init(205, 204, 200))
             ])
     ]
 
@@ -78,7 +78,7 @@ enum SRScenePictures {
             }
         }
         /// 包里的小图，没取到以前顶着；湿的地方在哪，没有湿地的是 nil。
-        var small: String { "\(SRScenePictures.bag)\(look.rawValue)-\(palette.rawValue).jpg" }
+        var small: String { "\(SRScenePictures.bag)\(look.rawValue)-\(palette.rawValue).png" }
         var puddles: String? { wet > 0 ? "\(SRScenePictures.bag)\(look.rawValue)-wet.webp" : nil }
         /// 远处那颗骰子往人这边反的那一大片是什么颜色；没有这一片的是 nil。
         var gold: SRGroundRGB? { look == .survival ? SRGroundRGB(205, 122, 44) : nil }
@@ -155,12 +155,14 @@ enum SRScenePictures {
 
 /// 台上静了多久。解图、换图都要静够半秒，不赶在骰子滚着、镜头动着的时候。
 struct SRSceneCalm: Equatable, Sendable {
-    static let wait = 0.5
+    /// 台上几乎总有东西在动（它在喘气，骰子一明一暗），所以最多等 most 秒就换：换一次只是把解好的图贴上去。
+    static let wait = 0.5, most = 1.5
     private var moved = -Double.infinity
     /// 进场还在走。
     var isEntering = false
     mutating func move(at now: Double) { moved = now }
-    func isCalm(at now: Double) -> Bool { !isEntering && now - moved >= Self.wait }
+    /// since：从什么时候开始等的。
+    func isCalm(at now: Double, since: Double) -> Bool { now - since >= Self.most || !isEntering && now - moved >= Self.wait }
 }
 
 /// 哪几张解好的图还有人在用。没人用的才放，所以同时只留屏幕上那一套那一色。
