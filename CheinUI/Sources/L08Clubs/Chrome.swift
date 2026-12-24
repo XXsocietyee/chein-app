@@ -493,7 +493,7 @@ public struct L08Screen: View {
         #if DEBUG
         // `<page>@live`: the live view with scripted answers (L08LiveSample), on the club it opens.
         if L08LiveSample.isLive(state) {
-            L08LiveSample.install(pageID: pageID)
+            L08LiveSample.install(pageID: pageID, state: state)
             self.clubID = params["id"] ?? params["clubId"] ?? L08LiveSample.clubID
             self.state = "normal"
             return

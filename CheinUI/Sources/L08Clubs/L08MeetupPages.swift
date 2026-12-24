@@ -47,6 +47,11 @@ struct ClubEventPage: View {
     @State private var arrivalOpen = false
     /// 看邀请 from the arrival form.
     @State private var inviteForced = false
+    /// Live: the server's `clubRsvp` switch (off in production until the server release).
+    @State private var rsvpOn = false
+
+    /// The reply area (我去 / 不去, own answer, count, faces): the review host always, the live app only with `clubRsvp`.
+    private var repliesShown: Bool { isSample || rsvpOn }
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
     private var arrival: any ClubArrivalSource { ClubArrivalSources.current(hosted: sessionPage != nil) }
@@ -139,11 +144,14 @@ struct ClubEventPage: View {
         guard case .live(let data) = source else { return }
         loading = true
         defer { loading = false }
+        let loop: L08ClubLoopData? = CheinData.resolve(L08ClubLoopData.self)
+        if let loop { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
         switch await L08MeetLive.load(data, clubID: clubID) {
         case .ready(let value):
             board = value
             rsvp = nil
             await find(in: value)
+            await readOwnAnswer(loop)
         case .signedOut: shown = "signed-out"
         case .gone: shown = "gone"
         case .failed: shown = "error"
@@ -182,6 +190,16 @@ struct ClubEventPage: View {
                 // Some month was not read: 加载失败 with 重试, never 活动不存在.
                 shown = "error"
             }
+        }
+    }
+
+    /// An event opened with its session's `activityId` (from the calendar, `find(in:)`): the player's own answer from
+    /// `api/club/event/rsvp/summary` while `clubRsvp` is on. A topic row has no activity id and keeps the page's state.
+    private func readOwnAnswer(_ loop: L08ClubLoopData?) async {
+        guard rsvpOn, let loop, let raw = found?.event.activityID ?? ClubEventLookup.Ask(params: params).activityID,
+              let activityID = Int(raw), activityID > 0 else { return }
+        if case .loaded(let summary) = await loop.rsvp(activityID: activityID) {
+            rsvp = ClubArrivalRSVP(going: summary.going, mine: summary.mine == .going)
         }
     }
 
@@ -271,8 +289,9 @@ struct ClubEventPage: View {
         let full = state == "full" || state == "going-full"
         let going: Int? = full ? (event.cap ?? event.going) : event.going.map { $0 + (state == "going" ? 1 : 0) }
         // The waitlist length is a sample number: the data layer has no waitlist field yet.
-        return ClubArrivalRSVP(going: going, mine: state == "going" || state == "going-full" || event.reply == .going,
-                               queue: isSample && full ? 2 : 0)
+        // Live with `clubRsvp` off: no own answer at all (the reply area is not drawn).
+        let mine: Bool = repliesShown && (state == "going" || state == "going-full" || event.reply == .going)
+        return ClubArrivalRSVP(going: going, mine: mine, queue: isSample && full ? 2 : 0)
     }
 
     private var refundLine: CheinCopy {
@@ -314,7 +333,8 @@ struct ClubEventPage: View {
             // The guest list (谁会去) exists only in the sample until the RSVP summary is wired here.
             guestList: isSample,
             replyPlace: replyPlace,
-            share: shareText(event)
+            share: shareText(event),
+            replies: repliesShown
         )
         return ClubArrivalInvitationView(invite: invite, rsvp: rsvp ?? baseRSVP(event, state: state)) { action in
             act(action, event: event, state: state)
@@ -534,6 +554,8 @@ struct ClubCalendarPage: View {
     @State private var preview: URL?
     /// 添加 N 场 handed a calendar file to the system: the success haptic.
     @State private var addTicks = 0
+    /// Live: the server's `clubRsvp` switch; off hides 我去 beside the events.
+    @State private var rsvpOn = false
     /// `POST /api/club/calendar/sessions` by month when the app registers `ClubDatesSessionsData`; empty: club-events.
     @State private var sessionMonths: [String: [ClubDatesItem]] = [:]
     @State private var monthOrder: [String] = []
@@ -563,8 +585,18 @@ struct ClubCalendarPage: View {
         if case .sample = source { return current == "empty" ? [] : ClubDatesFixture.upcoming }
         #endif
         if case .sample = source { return current == "empty" ? [] : L08MeetFixture.upcoming.map { ClubDatesItem(event: $0) } }
-        if let sessionItems { return sessionItems.filter { !$0.event.ended } }
-        return (board?.upcoming ?? []).map { ClubDatesItem(event: $0, timeZone: $0.zone) }
+        if let sessionItems { return Self.answers(sessionItems.filter { !$0.event.ended }, shown: rsvpOn) }
+        return Self.answers((board?.upcoming ?? []).map { ClubDatesItem(event: $0, timeZone: $0.zone) }, shown: rsvpOn)
+    }
+
+    /// Live with `clubRsvp` off: no 我去 beside an event (the server's switch decides, not a stale reply field).
+    private static func answers(_ items: [ClubDatesItem], shown: Bool) -> [ClubDatesItem] {
+        guard !shown else { return items }
+        return items.map { (item: ClubDatesItem) -> ClubDatesItem in
+            var next = item
+            next.event.reply = nil
+            return next
+        }
     }
     private var past: [ClubDatesItem] {
         #if DEBUG
@@ -632,6 +664,7 @@ struct ClubCalendarPage: View {
     private func load() async {
         guard case .live(let data) = source else { return }
         if board == nil { shown = "loading" }
+        if let loop = CheinData.resolve(L08ClubLoopData.self) { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
         switch await L08MeetLive.load(data, clubID: clubID) {
         case .ready(let value):
             board = value

@@ -12,3 +12,5 @@ club-group-code@live
 club-notify@live
 club-event@live
 club-calendar@live
+club-event@live-off
+club-calendar@live-off

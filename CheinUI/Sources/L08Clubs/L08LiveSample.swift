@@ -10,8 +10,12 @@ enum L08LiveSample {
     /// The club the live pages open (外滩夜行俱乐部).
     static let clubID = "9001"
 
-    /// `live`, `live-empty`, `live-error`.
+    /// `live`, `live-off`.
     static func isLive(_ state: String) -> Bool { state == "live" || state.hasPrefix("live-") }
+
+    /// `live-off`: the server switches `clubRsvp` and `clubCalendarFeed` off, as in production until the server
+    /// release. `live` has them on.
+    static func switchesOn(_ state: String) -> Bool { state != "live-off" }
 
     /// Who looks at the page: the owner for the club's own tools, a member for the player pages.
     static func role(for pageID: String) -> CheinFixtureRole {
@@ -22,13 +26,14 @@ enum L08LiveSample {
     }
 
     /// Registers the scripted providers once per host launch (CheinHost shows one page per launch).
-    static func install(pageID: String) {
+    static func install(pageID: String, state: String = "live") {
         guard !installed, let data = world.data(using: .utf8),
               let doc = try? CheinFixtureWorld.document(json: data, role: role(for: pageID)) else { return }
         installed = true
         let clubs = L08ClubsFixtureData(doc)
         CheinData.register(L08ClubsData.self, clubs)
         CheinData.register(L08ClubAdminData.self, L08ClubAdminFixtureData(sharing: clubs))
+        CheinData.register(L08ClubLoopData.self, L08LiveLoop(on: switchesOn(state)))
     }
 
     private static var installed = false
@@ -1135,5 +1140,38 @@ enum L08LiveSample {
  }
 }
 """#
+}
+
+/// The club-loop layer of the `@live` world: `clubRsvp` and `clubCalendarFeed` as `on` says; meetup check-in is
+/// closed in 1.0 and stays off. Answers come from `L08ClubLoopSample`.
+@MainActor
+private final class L08LiveLoop: L08ClubLoopData {
+    private let on: Bool
+    private let base = L08ClubLoopSample()
+
+    init(on: Bool) { self.on = on }
+
+    func isOn(_ feature: L08ClubLoopFeature) async -> Bool {
+        switch feature {
+        case .rsvp, .calendarFeed: return on
+        case .meetupCheckin: return false
+        }
+    }
+
+    func rsvp(activityID: Int) async -> CheinLoad<L08EventRsvp> {
+        on ? await base.rsvp(activityID: activityID) : .failed(message: L08ClubLoopFail.off)
+    }
+
+    func reply(activityID: Int, choice: L08RsvpChoice) async -> L08LoopWrite<L08EventRsvp> {
+        await base.reply(activityID: activityID, choice: choice)
+    }
+
+    func calendar(clubID: Int?, past: Bool) async -> CheinLoad<[L08CalendarRow]> { await base.calendar(clubID: clubID, past: past) }
+    func calendarSubscription(clubID: Int?) async -> CheinLoad<L08CalendarSubscription> { await base.calendarSubscription(clubID: clubID) }
+    func subscribeCalendar(clubID: Int?) async -> L08LoopWrite<L08CalendarSubscription> { await base.subscribeCalendar(clubID: clubID) }
+    func unsubscribeCalendar(clubID: Int?) async -> L08LoopWrite<L08CalendarSubscription> { await base.unsubscribeCalendar(clubID: clubID) }
+    func checkIn(activityID: Int) async -> L08CheckinOutcome { await base.checkIn(activityID: activityID) }
+    func checkIn(activityID: Int, groupCode: String) async -> L08CheckinOutcome { await base.checkIn(activityID: activityID, groupCode: groupCode) }
+    func medals() async -> CheinLoad<L08MedalBoard> { await base.medals() }
 }
 #endif
