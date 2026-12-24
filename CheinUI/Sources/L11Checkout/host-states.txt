@@ -20,3 +20,4 @@ checkout@live-closed
 checkout@live-quote-failed
 checkout-success@live-free
 checkout-success@live-pending
+checkout@live-refused

@@ -9,7 +9,7 @@ import CheinRoute
 /// reaches Release. The app's `RegistrationSheetView` itself lives in the App target, which CheinHost cannot build.
 struct L11LiveCheckoutSample: View {
     static let states: Set<String> = ["live", "live-free", "live-soldout", "live-unknown", "live-closed", "live-quote-failed",
-                                      "live-pending"]
+                                      "live-pending", "live-refused"]
 
     let pageID: String
     let state: String
@@ -46,6 +46,8 @@ struct L11LiveCheckoutSample: View {
     private var unknown: Bool { state == "live-unknown" }
     private var closed: Bool { state == "live-closed" }
     private var quoteFailed: Bool { state == "live-quote-failed" }
+    /// The server refused the price: the dock says why in one line; the 费用 card adds no second message.
+    private var refused: Bool { state == "live-refused" }
 
     /// Same composition as the app sheet: `L11LiveCheckoutPage` with one `L11LiveGroup` per section and
     /// `L11LiveCardRow` per row, in the sheet's order (event, 参与人, 候补, 费用, 包含, rules).
@@ -134,6 +136,9 @@ struct L11LiveCheckoutSample: View {
                     L11LiveLineRow(t("报价加载失败", "Couldn’t load the price"), symbol: "exclamationmark.triangle",
                                    actionTitle: t("重试", "Retry"), separator: false, action: {})
                 }
+            } else if refused {
+                // No quote row and no second message in the card: the dock line says why.
+                EmptyView()
             } else if !free {
                 L11LiveCardRow(first: false) {
                     Toggle(isOn: $points) {
@@ -152,7 +157,7 @@ struct L11LiveCheckoutSample: View {
                     L11LiveValueRow(t("优惠码", "Promo code"), value: t("输入", "Enter"), separator: false, action: {})
                 }
             }
-            if !quoteFailed {
+            if !quoteFailed && !refused {
                 L11LiveCardRow(first: false) {
                     HStack {
                         Text(t("合计", "Total")).font(.chein(.body, weight: .semibold))
@@ -199,6 +204,12 @@ struct L11LiveCheckoutSample: View {
             L11LiveDockLine(t("本票种已售罄", "This ticket is sold out"))
         } else if closed {
             L11LiveDockLine(t("报名已截止", "Registration is closed"))
+        } else if refused {
+            // The app's submit-failure line for a refused price: short title, the server's sentence, 重新获取价格.
+            L11LiveDockLine(t("暂不可报名", "Registration isn't available right now"),
+                            detail: t("本场次名额已满，请选择其他场次", "This session is full. Choose another session."),
+                            symbol: "exclamationmark.triangle",
+                            actionTitle: t("重新获取价格", "Get the price again"), action: {})
         } else if quoteFailed {
             L11LiveDockLine(t("请重新获取价格后继续", "Get the price again to continue"),
                             actionTitle: t("重新获取价格", "Get the price again"), action: {})
@@ -216,12 +227,12 @@ struct L11LiveCheckoutSample: View {
         }
         L11LiveConsentLine(t("同意将姓名、手机号提供给主办方，用于报名核验", "I agree to share my name and mobile number with the organizer to verify my registration"),
                            isOn: consent) { consent.toggle() }
-        L11LiveDockButton(dockTitle, enabled: !soldOut && !closed && !quoteFailed) {}
+        L11LiveDockButton(dockTitle, enabled: !soldOut && !closed && !quoteFailed && !refused) {}
     }
 
     private var dockTitle: String {
         if soldOut { return t("等待候补名额", "Waiting for a spot") }
-        if quoteFailed { return t("确认价格并付款", "Confirm price and pay") }
+        if quoteFailed || refused { return t("确认价格并付款", "Confirm price and pay") }
         if free { return t("免费报名", "Sign up free") }
         return t("微信支付 ¥68", "Pay ¥68 with WeChat Pay")
     }
