@@ -162,7 +162,7 @@ final class SRHealTests: XCTestCase {
     /// 只有末世的黄、红、蓝压暗天顶，数照网页 ball.js 的 HIGH。
     func testShadeOnlyOnBrightSurvivalSkies() {
         for look in DGLook.allCases { for palette in DGPalette.allCases {
-            let want = look != .survival ? 0 : [DGPalette.yellow: 0.22, .red: 0.34, .blue: 0.46][palette] ?? 0
+            let high: [DGPalette: Double] = [.yellow: 0.22, .red: 0.34, .blue: 0.46], want = look != .survival ? 0 : high[palette] ?? 0
             XCTAssertEqual(SRHealShade.high(look: look, palette: palette), want, "\(look) \(palette)")
         } }
         XCTAssertEqual(SRHealShade.height, 230); XCTAssertEqual(SRHealShade.solid, 165)
