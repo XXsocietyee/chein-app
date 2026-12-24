@@ -8,7 +8,7 @@ enum SRPassportStardustThings {
     /// 一块拉丝银板，四边留 0.021 W，顶上一颗磁扣；里面画什么由 body 定。
     static func plate(_ size: CGSize, _ W: Double, _ scale: Double, _ seed: Int, _ body: (CGContext, CGRect) -> Void) -> CGImage {
         let w = Double(size.width), h = Double(size.height), b = W * 0.021, c = Kit.canvas(w, h, scale)
-        silver(c, w, h, W * 0.008, 0.55, seed, [0xDFE4EF, 0xB4BCCF, 0xE9EDF6, 0xA3ABC2, 0xCDD3E2])
+        silver(c, w, h, W * 0.008, 0.55, scale, seed, [0xDFE4EF, 0xB4BCCF, 0xE9EDF6, 0xA3ABC2, 0xCDD3E2])
         let r = CGRect(x: b, y: b, width: w - b * 2, height: h - b * 2)
         body(c, r)
         Kit.stroke(c, CGPath(rect: r.insetBy(dx: -0.2, dy: -0.2), transform: nil), Kit.rgb(16, 20, 48, 0.55), 0.6)
@@ -18,26 +18,32 @@ enum SRPassportStardustThings {
     }
 
     /// 银板的底：斜着几段亮暗，一根根横的拉丝，左上亮边、右下暗边。
-    private static func silver(_ c: CGContext, _ w: Double, _ h: Double, _ round: Double, _ gap: Double, _ seed: Int, _ tones: [UInt32]) {
+    private static func silver(_ c: CGContext, _ w: Double, _ h: Double, _ round: Double, _ gap: Double, _ scale: Double, _ seed: Int, _ tones: [UInt32]) {
         let dice = Kit.rng(seed), edge = CGPath(roundedRect: CGRect(x: 0, y: 0, width: w, height: h), cornerWidth: round, cornerHeight: round, transform: nil)
         c.addPath(edge); c.clip()
         let stops = zip([0, 0.28, 0.5, 0.72, 1], tones).map { ($0, Kit.rgb(Double($1 >> 16), Double($1 >> 8 & 255), Double($1 & 255))) }
         c.drawLinearGradient(Kit.gradient(stops), start: .zero, end: CGPoint(x: w, y: h), options: [])
         for _ in 0..<Int(h / gap) {
             let color = dice() < 0.5 ? Kit.rgb(255, 255, 255, 0.16) : Kit.rgb(40, 48, 80, 0.10), y = dice() * h
-            Kit.stroke(c, Kit.line([CGPoint(x: 0, y: y), CGPoint(x: w, y: y)]), color, 1 / scaleOf(c))
+            Kit.stroke(c, Kit.line([CGPoint(x: 0, y: y), CGPoint(x: w, y: y)]), color, 1 / scale)
         }
         Kit.stroke(c, CGPath(roundedRect: CGRect(x: 0.4, y: 0.4, width: w - 0.8, height: h - 0.8), cornerWidth: round, cornerHeight: round, transform: nil), Kit.rgb(255, 255, 255, 0.85), 0.9)
         Kit.stroke(c, Kit.line([CGPoint(x: w - 0.4, y: 3), CGPoint(x: w - 0.4, y: h - 0.4), CGPoint(x: 3, y: h - 0.4)]), Kit.rgb(30, 36, 70, 0.35), 0.9)
     }
-    private static func scaleOf(_ c: CGContext) -> Double { Double(c.ctm.a) }
 
     /// 磨过的圆头钉：亮暗绕着圈走。
     static func pin(_ c: CGContext, _ x: Double, _ y: Double, _ r: Double, _ scale: Double) {
         Kit.keep(c) { Kit.shadow(c, 1.3, 2, 3.4, Kit.rgb(8, 10, 34, 0.75), scale); Kit.fill(c, Kit.ring(x, y, r), Kit.rgb(142, 150, 173)) }
         for (q, tones) in [(r, [246.0, 150, 96, 172, 226, 120, 84, 160, 246]), (r * 0.8, [255, 196, 120, 190, 244, 150, 110, 190, 255])] {
-            let turn = Kit.gradient(tones.enumerated().map { (Double($0) / 8, Kit.rgb($1, min(255, $1 + 4), min(255, $1 + 14))) })
-            Kit.keep(c) { c.addPath(Kit.ring(x, y, q)); c.clip(); c.drawConicGradient(turn, center: CGPoint(x: x, y: y), angle: -2.2) }
+            Kit.keep(c) {
+                c.addPath(Kit.ring(x, y, q)); c.clip()
+                // 一小片一小片拼成一圈，关掉抗锯齿才没有缝
+                c.setShouldAntialias(false)
+                for i in 0..<120 {
+                    let at = Double(i) / 15, k = Int(at), l = Kit.mix(tones[k], tones[k + 1], at - Double(k)), from = Double(i) / 120 * Kit.turn - 2.2, to = from + Kit.turn / 120, far = q * 1.1
+                    Kit.fill(c, Kit.line([CGPoint(x: x, y: y), CGPoint(x: x + cos(from) * far, y: y + sin(from) * far), CGPoint(x: x + cos(to) * far, y: y + sin(to) * far)], closed: true), Kit.rgb(l, min(255, l + 4), min(255, l + 14)))
+                }
+            }
         }
         for q in [0.8, 0.3] { Kit.stroke(c, Kit.ring(x, y, r * q), Kit.rgb(30, 36, 70, 0.4), 0.35) }
         Kit.fill(c, Kit.ring(x, y, r * 0.26), Kit.rgb(20, 24, 56, 0.72))
@@ -83,7 +89,7 @@ enum SRPassportStardustThings {
                 Kit.keep(c) { Kit.lift(c, 3, scale); c.setFillColor(Kit.rgb(188, 196, 215)); c.fill(CGRect(x: -wide / 2, y: -tall / 2, width: wide, height: tall)) }
                 Kit.keep(c) {
                     c.translateBy(x: -wide / 2, y: -tall / 2)
-                    silver(c, wide, tall, 3, 0.5, seed + 9, [0xE3E8F3, 0xBCC4D7, 0xEEF1F8, 0xB1B9CF, 0xD5DBE9])
+                    silver(c, wide, tall, 3, 0.5, scale, seed + 9, [0xE3E8F3, 0xBCC4D7, 0xEEF1F8, 0xB1B9CF, 0xD5DBE9])
                     let room = wide - z * 3.7, f = Kit.fit(t.echo, W * 0.040, least: W * 0.028, .semibold, max: room, lines: max(2, Int(tall / (W * 0.034)))), lead = min(f.size * 1.45, (tall - 8) / Double(f.rows.count))
                     for (i, row) in f.rows.enumerated() {
                         let y = tall / 2 + (Double(i) - Double(f.rows.count - 1) / 2) * lead

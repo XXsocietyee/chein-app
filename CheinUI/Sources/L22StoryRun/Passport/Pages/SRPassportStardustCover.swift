@@ -75,17 +75,21 @@ enum SRPassportStardustCover {
         }
         Kit.shade(out) { px, py in
             let lx = (Double(px) + 0.5) / scale - w / 2, ly = (Double(py) + 0.5) / scale
-            let gx = Ink.noise(lx * 0.62 * 0.194, ly * 0.62 * 0.194) * 3 + lx * 0.62, gy = Ink.noise(lx * 0.12 + 9, ly * 0.12 + 9) * 3 + ly * 0.62
+            let gx = Ink.noise(lx * 0.12, ly * 0.12) * 3 + lx * 0.62, gy = Ink.noise(lx * 0.12 + 9, ly * 0.12 + 9) * 3 + ly * 0.62
             let grain = skin(gx, gy), bx = (skin(gx + 0.22, gy) - grain) * -0.42, by = (skin(gx, gy + 0.22) - grain) * 0.42
             let s = (lx * 0.62 + (ly - H / 2) * 0.78) / W - 0.27, lamp = Kit.mix(0.62, 1, exp(-s * s / 0.42))
             // 合着的时候封皮朝着人，法线是 (-0.1, -0.4, 0.91)
-            let nx = bx - 0.1045, ny = by - 0.4045, lit = min(1.6, max(0.2, (0.576 - nx * 0.46 - ny * 0.62) / (nx * nx + ny * ny + 0.8208).squareRoot() / 0.62))
-            var c = Ink.mix(Tone(0.052, 0.056, 0.150), Tone(0.070, 0.082, 0.205), ly / h) * ((0.55 + 0.55 * lit) * (0.70 + 0.30 * grain))
+            let nx = bx - 0.1045, ny = by - 0.4045, long = (nx * nx + ny * ny + 0.8208).squareRoot(), lit = min(1.6, max(0.2, (0.576 - nx * 0.46 - ny * 0.62) / long / 0.62))
+            var c = Ink.mix(Tone(0.052, 0.056, 0.150), Tone(0.070, 0.082, 0.205), ly / h)
+            c *= (0.55 + 0.55 * lit) * (0.70 + 0.30 * grain)
             c += Tone(0.30, 0.36, 0.62) * ((0.05 + 0.16 * lamp) * pow(Kit.clamp(lit - 0.55), 2) * 0.75)
             c += Tone(0.8, 0.88, 1) * (Ink.mica(lx, ly, 3.1, s, 0.8) * 0.35 * lamp)
-            let f = foil(px, py), rim = max(-1, min(1, ((foil(px - 2, py) - foil(px + 2, py)) * 0.6 + (foil(px, py - 2) - foil(px, py + 2)) * 0.8) * 1.2))
-            let metal = Ink.silver(s * 1.4, lx * 0.01) * ((0.62 + 0.42 * lamp) * (0.97 + 0.06 * Ink.hash((lx * 3).rounded(.down), (ly * 3).rounded(.down)))) + rim * 0.22
-            c = Ink.mix(c * (1 - 0.35 * max(-rim, 0) * (1 - f)), metal, f * 0.96)
+            let f = foil(px, py), dx = foil(px - 2, py) - foil(px + 2, py), dy = foil(px, py - 2) - foil(px, py + 2), rim = max(-1, min(1, dx * 0.72 + dy * 0.96))
+            var metal = Ink.silver(s * 1.4, lx * 0.01)
+            metal *= (0.62 + 0.42 * lamp) * (0.97 + 0.06 * Ink.hash((lx * 3).rounded(.down), (ly * 3).rounded(.down)))
+            metal += Tone(repeating: rim * 0.22)
+            c *= 1 - 0.35 * max(-rim, 0) * (1 - f)
+            c = Ink.mix(c, metal, f * 0.96)
             c += Tone(0.50, 0.56, 0.78) * (Kit.smooth(2, 0.6, lx + w / 2) * 0.6 * (0.30 + 0.5 * lamp))
             return SIMD4(c, Ink.corner(lx, ly, w / 2, h, W * 0.03 + e, scale))
         }
@@ -131,9 +135,11 @@ enum SRPassportStardustCover {
             c *= max(1.24 - 0.92 * hypot((sx - 0.2) * 0.62, (sy - 0.12) * 0.82), 0.3)
             // 书底下那一层灯：比书亮、比书灰，书才浮得出来
             let l = Kit.mix(0.13, c.x * 0.3 + c.y * 0.5 + c.z * 0.2, 0.62)
-            c = Ink.mix(Tone(l, l, l), Ink.mix(Tone(0.13, 0.13, 0.13), c, 0.62), 0.40)
+            c = Ink.mix(Tone(repeating: l), Ink.mix(Tone(repeating: 0.13), c, 0.62), 0.40)
             let pool = exp(-(pow((sx - 0.42) * 1.5, 2) + pow((sy - 0.42) * 1.05, 2)) * 2.6)
-            c = c * (0.66 + 1.75 * pool) + Tone(0.055, 0.061, 0.078) * pool + (Ink.hash(Double(px), Double(py)) - 0.5) / 200
+            c *= 0.66 + 1.75 * pool
+            c += Tone(0.055, 0.061, 0.078) * pool
+            c += Tone(repeating: (Ink.hash(Double(px), Double(py)) - 0.5) / 200)
             return SIMD4(c, 1)
         }
         return out.makeImage()!

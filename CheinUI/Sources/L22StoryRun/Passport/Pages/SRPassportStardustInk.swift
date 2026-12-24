@@ -111,16 +111,17 @@ enum SRPassportStardustInk {
         }
         if isStamped { print() }
         for (i, p) in trail.enumerated() {
+            let x = Double(p.x), y = Double(p.y)
             guard let n = Kit.rolled(i, t) else {
-                let under = isStamped && hypot(p.x - seal.x * W, p.y - seal.y * H) < seal.r * W * 0.86
-                Kit.fill(c, star(p.x, p.y, W * 0.0052, W * 0.0165), red(under ? 0.5 : 1)); continue
+                let under = isStamped && hypot(x - seal.x * W, y - seal.y * H) < seal.r * W * 0.86
+                Kit.fill(c, star(x, y, W * 0.0052, W * 0.0165), red(under ? 0.5 : 1)); continue
             }
             // 三次点数是最亮的三颗，数字写在旁边最空的那一侧
             c.drawRadialGradient(Kit.gradient([(0, blue(1)), (0.19, blue(1)), (0.25, blue(0.5)), (0.5, blue(0.14)), (1, blue(0))]), startCenter: p, startRadius: 0, endCenter: p, endRadius: W * 0.05, options: [])
-            Kit.fill(c, Kit.ring(p.x, p.y, W * 0.0082), green(1))
+            Kit.fill(c, Kit.ring(x, y, W * 0.0082), green(1))
             for j in 0..<4 {
-                let a = Double(j) * Kit.turn / 4, q = W * (j % 2 == 1 ? 0.031 : 0.024), w = W * 0.0017
-                Kit.fill(c, Kit.line([CGPoint(x: p.x - sin(a) * w, y: p.y + cos(a) * w), CGPoint(x: p.x + cos(a) * q, y: p.y + sin(a) * q), CGPoint(x: p.x + sin(a) * w, y: p.y - cos(a) * w)], closed: true), green(1))
+                let a = Double(j) * Kit.turn / 4, q = W * (j % 2 == 1 ? 0.031 : 0.024), u = sin(a) * W * 0.0017, v = cos(a) * W * 0.0017
+                Kit.fill(c, Kit.line([CGPoint(x: x - u, y: y + v), CGPoint(x: x + cos(a) * q, y: y + sin(a) * q), CGPoint(x: x + u, y: y - v)], closed: true), green(1))
             }
             let f = W * 0.036, at = beside(p, trail, W, H), text = String(t.dice[n]), w = Kit.width(text, f, .black)
             Kit.keep(c) {
@@ -137,8 +138,11 @@ enum SRPassportStardustInk {
         let z = W * 0.03, seal = Kit.sealAt
         func bad(_ u: Double, _ v: Double) -> Double {
             var sum = 0.0
-            for q in trail { sum += max(0, 1 - hypot((q.x - u) / 1.25, q.y - v) / z) }
-            for s in Kit.shots { sum += 9 * Kit.clamp((Kit.shotSize.w * W * 0.5 + z - abs(u - s.x * W)) / z) * Kit.clamp((Kit.shotSize.h * W * 0.5 + z * 0.7 - abs(v - s.y * W)) / z) }
+            for q in trail { sum += max(0, 1 - hypot((Double(q.x) - u) / 1.25, Double(q.y) - v) / z) }
+            for s in Kit.shots {
+                let across = Kit.clamp((W * 0.20 + z - abs(u - s.x * W)) / z), down = Kit.clamp((W * 0.255 + z * 0.7 - abs(v - s.y * W)) / z)
+                sum += 9 * across * down
+            }
             let e = hypot(u - seal.x * W, v - seal.y * H) - seal.r * W
             if e < z { sum += e < -z * 1.6 ? 5 : 9 }
             if abs(v) < z * 0.6 || hypot(u - W * 0.926, v - H * 0.762) < W * 0.075 || (v > H * 0.83 && v < H * 0.96) || u < z || u > W - z || (v > 0 && u < W * 0.43 && v < H * 0.76) { sum += 6 }
@@ -156,7 +160,7 @@ enum SRPassportStardustInk {
             c.translateBy(x: W * 0.926, y: H * 0.762); c.rotate(by: -0.12); c.setLineJoin(.round)
             Kit.keep(c) { c.setBlendMode(.normal); Kit.fill(c, die.rim, Kit.rgb(0, 0, 0, 0.8)) }
             for f in die.faces {
-                let m = Kit.middle(f), l = Kit.clamp((-m.x * 0.6 - m.y * 0.8) / z * 0.9 + 0.5), path = Kit.line(f, closed: true)
+                let m = Kit.middle(f), l = Kit.clamp((-0.6 * Double(m.x) - 0.8 * Double(m.y)) / z * 0.9 + 0.5), path = Kit.line(f, closed: true)
                 Kit.fill(c, path, blue(0.12 + 0.5 * l)); Kit.fill(c, path, red(0.05 + 0.17 * l)); rims.addPath(path)
             }
             Kit.stroke(c, rims, red(0.72), hair(0.55, scale))
@@ -204,23 +208,28 @@ enum SRPassportStardustInk {
             var c = mix(Tone(0.066, 0.072, 0.196), Tone(0.040, 0.084, 0.196), Kit.smooth(0.1, 0.95, u))
             c = mix(c, Tone(0.090, 0.066, 0.212), Kit.smooth(0.75, 0, hypot(u, (v - 1) * 0.8)))
             c += Tone(0.014, 0.020, 0.034) * (noise(u * 3, v * 4) - 0.5)
-            c = c * (1.24 + 0.50 * lamp) + Tone(0.030, 0.038, 0.066) * lamp
+            c *= 1.24 + 0.50 * lamp
+            c += Tone(0.030, 0.038, 0.066) * lamp
             c *= 0.955 + 0.045 * (noise(lx * 0.9, ly * 3.1) + noise(lx * 3.7 + 9, ly * 1.1 + 9))
             let flecks = mica(lx, ly, 2.3, s, 0.55) * (0.10 + 0.75 * lamp) + mica(lx + 7, ly + 7, 5.1, s * 1.3, 0.72) * (0.18 + 0.9 * lamp)
             c += Tone(0.80, 0.88, 1) * flecks
             // 云母和水光：平时只比纸亮一点
-            c += (Tone(0.030, 0.060, 0.120) + (Tone(0.08, 0.14, 0.25) + rain(s * 1.2 + u * 0.4) * 0.13) * (lamp * 0.22)) * b
+            var water = Tone(0.08, 0.14, 0.25) + rain(s * 1.2 + u * 0.4) * 0.13
+            water = Tone(0.030, 0.060, 0.120) + water * (lamp * 0.22)
+            c += water * b
             c += Tone(0.5, 0.62, 0.9) * (Kit.smooth(0.55, 1, b) * 0.55)
-            let ink = silver(s, lx * 0.02) * ((0.92 + 0.18 * lamp) * (0.97 + 0.06 * hash((lx * 4).rounded(.down), (ly * 4).rounded(.down))))
-            c = mix(c, ink * 1.05, min(1, r * 1.04))
+            let speck = 0.97 + 0.06 * hash((lx * 4).rounded(.down), (ly * 4).rounded(.down)), ink = silver(s, lx * 0.02) * (1.05 * (0.92 + 0.18 * lamp) * speck)
+            c = mix(c, ink, min(1, r * 1.04))
             c = mix(c, Tone(0.90, 0.93, 1), Kit.smooth(0.5, 0.85, b) * r * 0.85)
             // 烫银：压下去的边一侧亮一侧暗
-            let rim = max(-1, min(1, (foil(px - 1, py) - foil(px + 1, py)) * 0.6 + (foil(px, py - 1) - foil(px, py + 1)) * 0.8))
+            let dx = foil(px - 1, py) - foil(px + 1, py), dy = foil(px, py - 1) - foil(px, py + 1), rim = max(-1, min(1, dx * 0.6 + dy * 0.8))
             if g > 0 || rim != 0 {
                 let sheen = noise(lx * 0.011 + ly * 0.006 + 3, ly * 0.016 - lx * 0.010), band = 0.5 + 0.5 * sin(s * 5.2 + 0.9)
-                var f = mix(Tone(0.60, 0.65, 0.80), Tone(0.86, 0.89, 0.96), Kit.smooth(0.34, 1.02, band * 0.52 + sheen * 0.62)) * (0.90 + 0.14 * lamp)
-                f = f * (0.965 + 0.07 * noise(lx * 0.25 + ly * 0.2, ly * 2.4 - lx * 1.6)) + rim * 0.28
-                c = mix(c * (1 - 0.55 * max(-rim, 0) * (1 - g)), f, g * 0.98)
+                var f = mix(Tone(0.60, 0.65, 0.80), Tone(0.86, 0.89, 0.96), Kit.smooth(0.34, 1.02, band * 0.52 + sheen * 0.62))
+                f *= (0.90 + 0.14 * lamp) * (0.965 + 0.07 * noise(lx * 0.25 + ly * 0.2, ly * 2.4 - lx * 1.6))
+                f += Tone(repeating: rim * 0.28)
+                c *= 1 - 0.55 * max(-rim, 0) * (1 - g)
+                c = mix(c, f, g * 0.98)
                 c = mix(c, Tone(1, 1, 1), Kit.smooth(0.70, 0.95, b) * g)
             }
             let y = abs(ly) / W

@@ -331,7 +331,7 @@ enum SRPassportPaperKit {
         return all.sorted { ($0.v, $1.i) > ($1.v, $0.i) }.prefix(2).sorted { $0.i > $1.i }.map(\.image)
     }
 
-    static let shots = [(x: 0.207, y: -0.405, turn: -3.0), (x: 0.772, y: -0.40, turn: 4.0)], shotSize = (w: 0.40, h: 0.51)
+    static let shots = [(x: 0.207, y: -0.405, turn: -3.0), (x: 0.772, y: -0.40, turn: 4.0)]
 
     // MARK: 前面几页的章
 
