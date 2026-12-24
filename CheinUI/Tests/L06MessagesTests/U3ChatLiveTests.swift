@@ -287,6 +287,15 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
     #expect(data.latestCalls == [true])
 }
 
+/// Waits for a state, never for a fixed time: how long a timer or a task takes depends on how busy the Mac is.
+/// The limit only ends a test whose state never comes; the `#expect` after the wait then fails.
+@MainActor
+private func waitUntil(_ condition: () -> Bool) async {
+    let clock = ContinuousClock()
+    let limit = clock.now.advanced(by: .seconds(10))
+    while !condition(), clock.now < limit { try? await Task.sleep(for: .milliseconds(2)) }
+}
+
 // MARK: - Sending
 
 @MainActor
@@ -329,14 +338,14 @@ private func openStore(_ data: FakeChatData, kind: U3ChatLiveKind? = nil) async 
 }
 
 @MainActor
-@Test func aTimeoutIsNotConfirmedNeverSentOrFailed() async throws {
+@Test func aTimeoutIsNotConfirmedNeverSentOrFailed() async {
     let data = FakeChatData()
     data.latestPages = [page([])]
     data.holdSend = true
     let (store, box) = await openStore(data)
     store.sendTimeout = .milliseconds(20)
     let sending = Task { @MainActor in await store.send("在吗") }
-    try await Task.sleep(for: .milliseconds(120))
+    await waitUntil { store.pending.first?.state == .notConfirmed }
     #expect(store.pending.map(\.state) == [.notConfirmed])
     #expect(box.messages.last?.sending == false)
     #expect(store.unconfirmed.count == 1)
@@ -721,8 +730,8 @@ private func openPollStore(_ data: FakeChatData, poll: U3ChatLivePoll) async -> 
     let (store, box) = await openStore(data)
     store.sendTimeout = .milliseconds(20)
     let sending = Task { @MainActor in await store.send("在吗") }
-    try await Task.sleep(for: .milliseconds(120))
-    let local = store.pending[0].localID
+    await waitUntil { store.pending.first?.state == .notConfirmed }
+    let local = try #require(store.pending.first).localID
     #expect(store.sendState(local) == .notConfirmed)
     #expect(store.pending[0].clientID == nil)
     // 再查一次 while the first request still runs: no second send, the row stays.
@@ -866,7 +875,7 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
 }
 
 @MainActor
-@Test func offScreenThereIsNoReReadAndNoReadMark() async throws {
+@Test func offScreenThereIsNoReReadAndNoReadMark() async {
     let data = FakeChatData()
     data.latestPages = [page([text(1, "a")]), page([text(1, "a"), text(2, "b")])]
     let store = U3ChatLiveStore(conversationID: 7, data: data, kind: .team)
@@ -877,7 +886,7 @@ private func openPoll(votes: Int) -> U3ChatLivePoll {
     await store.pollWhileVisible(interval: .milliseconds(1))
     #expect(data.latestCalls == [true])
     store.setVisible(true)
-    try await Task.sleep(for: .milliseconds(50))
+    await waitUntil { data.markedRead > 0 }
     #expect(data.markedRead == 1)
 }
 
