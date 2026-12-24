@@ -110,10 +110,32 @@ class SearchMapLiveTests(unittest.TestCase):
         live = strip_comments(read(LIVE))
         self.assertIn('UIApplication.openSettingsURLString', live)
 
-    def test_address_sheet_uses_mapkit_and_the_pasteboard(self):
+    def test_address_sheet_uses_the_shared_map_app_rows(self):
+        # #1030: the shared `hs-addr` sheet (CheinMapApp rows, 复制地址 through CheinShareTargets); no second copy here.
         live = strip_comments(read(LIVE))
-        self.assertIn('openInMaps', live)
-        self.assertIn('UIPasteboard.general.string', live)
+        self.assertIn('L02MCAddressSheet(name: address.name, address: address.address', live)
+        for banned in ('struct L02SMAddressSheet', 'openInMaps', 'UIPasteboard', 'CheinCopy(zh: "苹果地图"', 'CheinCopy(zh: "复制地址"'):
+            self.assertNotIn(banned, live, banned)
+        kit = strip_comments(read(SOURCES / 'L02MCKit.swift'))
+        sheet = kit.split('struct L02MCAddressSheet: View {', 1)[1]
+        for part in ('CheinMapApp.installed()', 'app.open(name: name, address: address)', 'CheinShareTargets.copy(text)',
+                     'if showsMap, CheinData.samplesAllowed { miniMap }'):
+            self.assertIn(part, sheet, part)
+
+    def test_place_card_params_are_the_keys_the_root_passes(self):
+        # The keys L02 sends must be among L03RootParams.placeCardKeys (PlaceCardPlace.Key values).
+        model = read(ROOT / 'CheinUI/Sources/L03RoamLive/PlaceCardModel.swift')
+        key_block = model.split('public enum Key {', 1)[1].split('\n    }', 1)[0]
+        page_keys = set(re.findall(r'static let \w+ = "(\w+)"', key_block))
+        live = strip_comments(read(LIVE))
+        block = live.split('enum PlaceCardKey {', 1)[1].split('\n    }', 1)[0]
+        sent = set(re.findall(r'static let \w+ = "(\w+)"', block))
+        self.assertTrue(sent)
+        self.assertTrue(sent <= page_keys, sent - page_keys)
+        root = read(ROOT / 'CheinUI/Sources/CheinApp/CheinAppRoot.swift')
+        self.assertIn('case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state, params: L03RootParams.filter(id, params)))', root)
+        self.assertIn('case "place-card": keys = placeCardKeys', root)
+        self.assertIn('static let placeCardTakesParams = true', live)
 
     def test_host_states_listed(self):
         states = read(SOURCES / 'host-states.txt').split()

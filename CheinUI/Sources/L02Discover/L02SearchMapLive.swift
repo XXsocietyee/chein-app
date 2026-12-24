@@ -312,9 +312,6 @@ private struct L02SMPlaceCard: Identifiable {
 }
 
 private enum L02SMCopy {
-    static let copied = CheinCopy(zh: "地址已复制", en: "Address copied")
-    static let appleMaps = CheinCopy(zh: "苹果地图", en: "Apple Maps")
-    static let copyAddress = CheinCopy(zh: "复制地址", en: "Copy address")
     static let event = CheinCopy(zh: "活动节点", en: "Event stops")
     static let shop = CheinCopy(zh: "商家据点", en: "Merchant bases")
     static let place = CheinCopy(zh: "城市据点", en: "City spots")
@@ -749,7 +746,9 @@ struct L02SearchMapLive: View {
     @ViewBuilder
     private var addressLayer: some View {
         if let address {
-            L02SMAddressSheet(place: address, onClose: { self.address = nil }) { outcome in
+            // The shared `hs-addr` rows (#1030): 苹果地图, 高德地图 / 腾讯地图 when installed, 复制地址. No small map: it is
+            // sample art and never sits under a real address (ui-3 12-24).
+            L02MCAddressSheet(name: address.name, address: address.address, showsMap: false, onClose: { self.address = nil }) { outcome in
                 session.say(outcome, lang)
             }
         }
@@ -1232,91 +1231,6 @@ private struct L02SMCard: View {
             Spacer(minLength: 0)
         }
         .padding(.top, CheinRadius.xs)
-    }
-}
-
-// MARK: - Address sheet (00-shared.js `hs-addr`)
-
-/// `hs-addr` with live values (no small map in the sheet, ui-3 12-24): the place as title, the address, then 苹果地图 (opens
-/// Apple Maps at the place with `MKMapItem`) and 复制地址 (the real address on the pasteboard; 地址已复制 only after
-/// the pasteboard holds it). Only opened for a place with an address.
-private struct L02SMAddressSheet: View {
-    let place: L02SMPlace
-    let onClose: () -> Void
-    let onOutcome: (CheinCopy) -> Void
-    @Environment(\.cheinLang) private var lang
-    @State private var taps = 0
-    @State private var copied = 0
-
-    var body: some View {
-        L02MCSheet(title: place.name, detent: .medium, onClose: onClose) {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                    Image(systemName: "mappin")
-                        .font(.chein(.caption))
-                        .accessibilityHidden(true)
-                    Text(place.address)
-                        .l02Wrap()
-                        .textSelection(.enabled)
-                }
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                VStack(spacing: 0) {
-                    cell("map", L02SMCopy.appleMaps, action: openMaps)
-                    cell("doc.on.doc", L02SMCopy.copyAddress, action: copy)
-                }
-                .padding(.vertical, CheinRadius.xs - 2)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            }
-            .padding(.horizontal, CheinSpace.side + 2)
-        }
-        .cheinHaptic(.light, trigger: taps)
-        .cheinHaptic(.success, trigger: copied)
-    }
-
-    private func openMaps() {
-        let item = MKMapItem(placemark: MKPlacemark(coordinate: place.coordinate))
-        item.name = place.name
-        item.openInMaps(launchOptions: nil)
-    }
-
-    private func copy() {
-        #if os(iOS)
-        UIPasteboard.general.string = place.address
-        if UIPasteboard.general.string == place.address {
-            copied += 1
-            onOutcome(L02SMCopy.copied)
-        }
-        #endif
-    }
-
-    private func cell(_ icon: String, _ title: CheinCopy, action: @escaping () -> Void) -> some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            HStack(spacing: CheinSpace.side) {
-                Image(systemName: icon)
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .frame(width: CheinSpace.titleToContent + CheinSpace.side, height: CheinSpace.titleToContent + CheinSpace.side)
-                    .background(CheinColor.textPrimary.opacity(0.08), in: Circle())
-                    .accessibilityHidden(true)
-                Text(title.l02(lang))
-                    .font(.chein(.body, weight: .medium))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
-                    .accessibilityHidden(true)
-            }
-            .padding(.horizontal, CheinSpace.side + 2)
-            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(L02PressStyle(scale: 0.97))
     }
 }
 

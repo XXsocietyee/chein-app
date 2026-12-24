@@ -522,6 +522,8 @@ struct L02MCActCard: View {
 struct L02MCAddressSheet: View {
     let name: String
     let address: String
+    /// The drawn mini map of the HTML (sample art, DEBUG pictures only). Off for a sheet that never shows it.
+    var showsMap = true
     let onClose: () -> Void
     let onOutcome: (CheinCopy) -> Void
     @Environment(\.cheinLang) private var lang
@@ -542,7 +544,7 @@ struct L02MCAddressSheet: View {
         L02MCSheet(title: name, detent: .medium, onClose: onClose) {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 // The drawn map is sample art with fixed street names: never under a real address.
-                if CheinData.samplesAllowed { miniMap }
+                if showsMap, CheinData.samplesAllowed { miniMap }
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                     Image(systemName: "mappin")
                         .font(.chein(.caption))
