@@ -194,6 +194,7 @@ struct L19LiveStopSheet: View {
             }
             .padding(CheinSpace.side)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(CheinColor.ground)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let station = model.liveStation(stationID), let narration = model.livePlay?.narration(for: station) {
@@ -281,11 +282,11 @@ struct L19LiveStopSheet: View {
             CheinButton(L19LiveCopy.scan.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.scan") {
                 scanning = true
             }
-            CheinField(L19LiveCopy.typeCode.text(lang), text: $code)
+            // CheinField's look, with return sending through the button's own guard (CheinField keeps 下一项).
+            CheinTextField(L19LiveCopy.typeCode.text(lang), text: $code, submitLabel: .send, onSubmit: { sendCode(station) })
                 .accessibilityIdentifier("play.live.codeField")
             CheinButton(L19LiveCopy.sendCode.text(lang), kind: .secondary, enabled: !busy && !code.isEmpty, haptic: .light, identifier: "play.live.sendCode") {
-                let value = code
-                Task { await model.liveScan(station.id, code: value) }
+                sendCode(station)
             }
         }
     }
@@ -296,11 +297,10 @@ struct L19LiveStopSheet: View {
                 L19Text(text: station.question, style: .body, weight: .semibold)
             }
             if station.options.isEmpty {
-                CheinField(L19LiveCopy.yourAnswer.text(lang), text: $answer)
+                CheinTextField(L19LiveCopy.yourAnswer.text(lang), text: $answer, submitLabel: .send, onSubmit: { sendAnswer(station) })
                     .accessibilityIdentifier("play.live.answerField")
                 CheinButton(L19LiveCopy.submit.text(lang), enabled: !busy && !answer.isEmpty, haptic: .light, identifier: "play.live.submit") {
-                    let value = answer
-                    Task { await model.liveAnswer(station.id, answer: value) }
+                    sendAnswer(station)
                 }
             } else {
                 ForEach(station.options, id: \.id) { option in
@@ -310,6 +310,20 @@ struct L19LiveStopSheet: View {
                 }
             }
         }
+    }
+
+    /// 发送编号 and the return key: one path, the button's guard.
+    private func sendCode(_ station: L19PlayStation) {
+        guard !busy, !code.isEmpty else { return }
+        let value = code
+        Task { await model.liveScan(station.id, code: value) }
+    }
+
+    /// 提交 and the return key: one path, the button's guard.
+    private func sendAnswer(_ station: L19PlayStation) {
+        guard !busy, !answer.isEmpty else { return }
+        let value = answer
+        Task { await model.liveAnswer(station.id, answer: value) }
     }
 
     @ViewBuilder
