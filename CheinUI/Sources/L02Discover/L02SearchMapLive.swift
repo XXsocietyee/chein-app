@@ -201,27 +201,52 @@ enum L02SMLogic {
         return out
     }
 
-    /// The live `place-card` gets its params from another lane. False while `CheinLane.screen` (CheinApp/CheinAppRoot.swift)
-    /// opens the roam lane without params: the card would only say there is no place. `poi-detail` is no way either:
-    /// live it never finds a shop. Until then shop and place cards are no button (PR "Shared entries").
-    static let placeCardTakesParams = false
+    /// The live `place-card` gets its params from another lane: `CheinLane.screen` (CheinApp/CheinAppRoot.swift) hands
+    /// the roam lane exactly the keys of `PlaceCardPlace.Key` (`L03RootParams.placeCardKeys`), and the card reads them
+    /// with `PlaceCardPlace(params:)`.
+    static let placeCardTakesParams = true
 
-    /// Where a card leads: events open `activity-detail`; shops and places open the live `place-card`, which takes
-    /// the city node id, once it gets params. Nothing to open: the card is no button.
+    /// `PlaceCardPlace.Key` (L03RoamLive/PlaceCardModel.swift); lanes cannot import that module.
+    enum PlaceCardKey {
+        static let name = "name"
+        static let latitude = "lat"
+        static let longitude = "lng"
+        static let address = "addr"
+        static let photo = "photo"
+        static let poi = "poi"
+    }
+
+    /// What `PlaceCardPlace(params:)` accepts: a name after trimming and a coordinate with neither part 0. A place it
+    /// would refuse gets no link, so a tap never opens 没有这个地点.
+    static func placeCardCan(name: String, latitude: Double, longitude: Double) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && latitude.isFinite && longitude.isFinite && latitude != 0 && longitude != 0
+            && abs(latitude) <= 90 && abs(longitude) <= 180
+    }
+
+    /// Where a card leads: events open `activity-detail`; shops and places open the live `place-card` with the city
+    /// node id as `poi` (the map reads every shop and place from `api/city/nodes`, `L02LiveMapPoint.id` = `poiId`).
+    /// Nothing the page can show: the card is no button.
     static func destination(_ place: L02SMPlace, placeCard: Bool = L02SMLogic.placeCardTakesParams) -> L02SMDestination? {
-        guard !place.serverID.isEmpty else { return nil }
+        let serverID = place.serverID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !serverID.isEmpty else { return nil }
         switch place.kind {
         case .event:
-            return .event(place.serverID)
+            return .event(serverID)
         case .shop, .place:
-            guard placeCard, !place.name.isEmpty, usable(latitude: place.latitude, longitude: place.longitude) else { return nil }
-            // PlaceCardPlace.Key (L03RoamLive/PlaceCardModel.swift); lanes cannot import that module.
-            var params = ["name": place.name, "lat": String(place.latitude), "lng": String(place.longitude)]
-            if !place.address.isEmpty { params["addr"] = place.address }
-            if let cover = place.cover?.trimmingCharacters(in: .whitespacesAndNewlines), cover.lowercased().hasPrefix("https://") {
-                params["photo"] = cover
+            guard placeCard, placeCardCan(name: place.name, latitude: place.latitude, longitude: place.longitude),
+                  let poi = Int(serverID), poi > 0 else { return nil }
+            var params = [
+                PlaceCardKey.name: place.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                PlaceCardKey.latitude: String(place.latitude), PlaceCardKey.longitude: String(place.longitude),
+                PlaceCardKey.poi: String(poi)
+            ]
+            let address = place.address.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !address.isEmpty { params[PlaceCardKey.address] = address }
+            if let cover = place.cover?.trimmingCharacters(in: .whitespacesAndNewlines), cover.hasPrefix("https://"),
+               URL(string: cover)?.scheme == "https" {
+                params[PlaceCardKey.photo] = cover
             }
-            if let poi = Int(place.serverID), poi > 0 { params["poi"] = String(poi) }
             return .placeCard(params)
         }
     }
