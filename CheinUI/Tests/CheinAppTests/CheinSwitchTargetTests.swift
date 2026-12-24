@@ -59,6 +59,11 @@ import UIKit
         guard let hit = window.hitTest(point, with: nil) else { return false }
         return hit === control || hit.isDescendant(of: control)
     }
+    // Above and below reach the very view a touch in the centre reaches, so the system's own recognizers get it.
+    let centre = window.hitTest(CGPoint(x: drawn.midX, y: drawn.midY), with: nil)
+    #expect(centre != nil)
+    #expect(window.hitTest(CGPoint(x: drawn.midX, y: drawn.minY - 7.5), with: nil) === centre)
+    #expect(window.hitTest(CGPoint(x: drawn.midX, y: drawn.maxY + 7.5), with: nil) === centre)
     #expect(reaches(CGPoint(x: drawn.midX, y: drawn.minY - 7.5)))
     #expect(reaches(CGPoint(x: drawn.midX, y: drawn.maxY + 7.5)))
     let reach = CheinSwitchMetrics.overhang
@@ -91,11 +96,25 @@ import UIKit
     #expect(control.isOn == false)
 }
 
+/// The same row as `.toggleStyle(.chein)` draws it, with a clear rectangle of the drawn switch's size in place of the
+/// switch: the height a row had before the larger target (LabeledContent's own spacing included).
+private struct PlainSwitchRow: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        LabeledContent {
+            Color.clear.frame(width: UISwitch().intrinsicContentSize.width, height: CheinSwitchMetrics.switchHeight)
+        } label: {
+            configuration.label
+        }
+    }
+}
+
 @MainActor @Test func theRowKeepsTheSwitchHeight() {
-    // The larger target is taken back from the layout: a row is as tall as the drawn switch, as before.
-    let row = Toggle("Row", isOn: .constant(true)).toggleStyle(.chein).font(.footnote)
-    let (_, controller) = hosted(row)
-    let height = controller.sizeThatFits(in: CGSize(width: 390, height: 1000)).height
-    #expect(abs(height - CheinSwitchMetrics.switchHeight) < 0.5)
+    // The larger target is taken back from the layout: a row is as tall as the same row with the drawn switch.
+    let size = CGSize(width: 390, height: 1000)
+    let (_, kit) = hosted(Toggle("Row", isOn: .constant(true)).toggleStyle(.chein).font(.footnote))
+    let (_, plain) = hosted(Toggle("Row", isOn: .constant(true)).toggleStyle(PlainSwitchRow()).font(.footnote))
+    let kitHeight = kit.sizeThatFits(in: size).height
+    let plainHeight = plain.sizeThatFits(in: size).height
+    #expect(abs(kitHeight - plainHeight) < 0.5)
 }
 #endif

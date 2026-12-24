@@ -90,8 +90,12 @@ final class CheinSwitchHost: UIView {
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard !isHidden, alpha > 0.01, isUserInteractionEnabled, self.point(inside: point, with: event) else { return nil }
+        // The nearest point inside the switch: a touch above or below it reaches the same inner view (and so the same
+        // system tap and drag) as a touch on the switch itself.
         let inner = convert(point, to: control)
-        return control.hitTest(inner, with: event) ?? control
+        let area = control.bounds.insetBy(dx: 1, dy: 1)
+        let clamped = CGPoint(x: min(max(inner.x, area.minX), area.maxX), y: min(max(inner.y, area.minY), area.maxY))
+        return control.hitTest(clamped, with: event) ?? control
     }
 }
 
