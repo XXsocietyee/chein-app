@@ -208,8 +208,8 @@ struct PickupTeamsView: View {
                     case "unavailable":
                         CheinUnavailable()
                     case "signed-out":
-                        stateBox(symbol: "person.crop.circle", CheinCopy(zh: "登录后找队友", en: "Log in to find teammates"), nil,
-                              action: CheinCopy(zh: "登录", en: "Log in")) { router.to("login") }
+                        stateBox(symbol: "person.crop.circle", CheinCopy(zh: "登录后找队友", en: "Sign in to find teammates"), nil,
+                              action: CheinCopy(zh: "登录", en: "Sign in")) { router.to("login") }
                     case "error":
                         stateBox(symbol: "exclamationmark.triangle", CheinCopy(zh: "加载失败", en: "Couldn't load"), nil,
                               action: CheinCopy(zh: "重试", en: "Retry")) { Task { await load() } }

@@ -1826,7 +1826,7 @@ enum L10Word {
     static let sentWechat = CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")
     static let sharedMoments = CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments")
     static let linkCopied = CheinCopy(zh: "已复制链接", en: "Link copied")
-    static let posterReady = CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Long-press to save.")
+    static let posterReady = CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Long-press to save")
     static let savedPhotos = CheinCopy(zh: "已保存到相册", en: "Saved to Photos")
     static let openingWechat = CheinCopy(zh: "正在打开微信…", en: "Opening WeChat…")
     static let cancel = CheinCopy(zh: "取消", en: "Cancel")

@@ -252,7 +252,7 @@ struct MyTeamsView: View {
                 router.to(CheinLink.to("login"))
             }
         case .failed:
-            session.say(CheinCopy(zh: "邀请打开失败，请稍后重试", en: "Couldn't open the invite. Try again later."), lang)
+            session.say(CheinCopy(zh: "邀请打开失败，请稍后重试", en: "Couldn't open the invite. Try again later"), lang)
         }
     }
 
@@ -326,7 +326,7 @@ struct MyTeamsView: View {
                 joinCodeShown = false
                 router.to(CheinLink.to("login"))
             case .failed:
-                joinCodeError = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.").text(lang)
+                joinCodeError = CheinCopy(zh: "网络异常，请稍后重试", en: "No connection. Try again later").text(lang)
                 session.feel(.error)
             }
         }
@@ -406,7 +406,7 @@ struct MyTeamsView: View {
                     ?? CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later"), lang)
             case .notSent:
                 session.feel(.error)
-                session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later."), lang)
+                session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later"), lang)
             case .unknown:
                 session.feel(.warning)
                 session.say(CheinCopy(zh: "结果未确认，请稍后在“我的队伍”查看", en: "Result not confirmed. Check My teams later"), lang)

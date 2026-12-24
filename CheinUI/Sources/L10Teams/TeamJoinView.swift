@@ -137,7 +137,7 @@ struct TeamJoinView: View {
                 L10Text(
                     copy: failed
                         ? codeFailureCopy
-                        : CheinCopy(zh: "加入码在队长分享的邀请卡片上", en: "The join code is on the invite card shared by the team leader"),
+                        : CheinCopy(zh: "加入码在队长分享的邀请卡片上", en: "The join code is on the invite card the captain shared"),
                     style: .footnote,
                     color: failed ? CheinColor.destructive : CheinPaper.ink3
                 )
@@ -564,7 +564,7 @@ struct TeamJoinView: View {
             withAnimation(CheinMotion.push) { phase = "join-error" }
             session.feel(.error)
         case .notSent:
-            joinMessage = CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later.").text(lang)
+            joinMessage = CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later").text(lang)
             withAnimation(CheinMotion.push) { phase = "join-error" }
             session.feel(.error)
         case .unknown:

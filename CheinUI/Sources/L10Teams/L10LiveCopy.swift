@@ -114,7 +114,7 @@ enum L10LiveCopy {
             // The reason in our own words; the server's sentence is never shown as sent.
             return L10Refusal.line(code: code, message: message) ?? L10Refusal.general
         case .notSent:
-            return CheinCopy(zh: "暂时不能操作，请稍后再试", en: "Not available right now. Try again later.")
+            return CheinCopy(zh: "暂时不能操作，请稍后再试", en: "Not available right now. Try again later")
         case .unknown:
             return L10Refusal.unconfirmed
         case .signedOut:

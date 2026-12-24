@@ -591,9 +591,9 @@ struct L10JoinCodeSheet: View {
             ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 CheinTextField(
-                    CheinCopy(zh: "粘贴队长给的加入码", en: "Paste the leader’s code").text(lang),
+                    CheinCopy(zh: "粘贴队长给的加入码", en: "Paste the captain’s code").text(lang),
                     text: $code,
-                    helper: error == nil ? CheinCopy(zh: "也可以直接打开队长分享的链接", en: "Or open the link the leader shared").text(lang) : nil,
+                    helper: error == nil ? CheinCopy(zh: "也可以直接打开队长分享的链接", en: "Or open the link the captain shared").text(lang) : nil,
                     error: error,
                     keyboard: .capitals,
                     submitLabel: .search,

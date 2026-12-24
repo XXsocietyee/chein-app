@@ -266,7 +266,7 @@ struct TeamCreateLiveView: View {
             session.feel(.error)
         case .notSent:
             phase = .ready(sizes: sizes)
-            message = CheinCopy(zh: "暂时不能创建，请稍后再试", en: "Can't create right now. Try again later.").text(lang)
+            message = CheinCopy(zh: "暂时不能创建，请稍后再试", en: "Can't create right now. Try again later").text(lang)
             session.feel(.error)
         case .unknown:
             phase = .ready(sizes: sizes)
