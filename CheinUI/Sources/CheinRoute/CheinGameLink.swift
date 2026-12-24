@@ -4,8 +4,9 @@ import Foundation
 /// `chein://mp/games/orienteering` name the owner's city games.
 ///
 /// Parsing grants nothing. The result is only a page id for the frame (`CheinOpenRequest`, never a param), so the game
-/// page keeps its own gate (`L19Session.cityGameAllowed`): a build that may not run the games shows its "not available"
-/// screen. Any other name, an extra or empty segment, a trailing slash, a query (even an empty one), a fragment, a user,
+/// page keeps its own gate (`L19Session.cityGameAllowed`). An App Store build (`CheinCityGames.previewBuild` false)
+/// refuses the link like any unknown link; TestFlight and Debug builds (`QUESTIFY_CITY_GAMES_PREVIEW[config=Debug] = YES`)
+/// keep it. Any other name, an extra or empty segment, a trailing slash, a query (even an empty one), a fragment, a user,
 /// a password or a port is refused here; the app then hands the URL to its chein:// intake, which refuses it as before.
 public enum CheinGameLink {
     /// Link name → game page id. The link says `mist`; the page is `city-fog` (`CheinCityGames.pages`).
@@ -30,9 +31,10 @@ public enum CheinGameLink {
         return pages[parts[2]]
     }
 
-    /// The frame request for an exact game link: the page id alone, with no params.
-    public static func request(for url: URL) -> CheinOpenRequest? {
-        guard let page = page(for: url) else { return nil }
+    /// The frame request for an exact game link: the page id alone, with no params. nil in a build that may not run the
+    /// games, so the app's intake refuses the link as it refuses any unknown one.
+    public static func request(for url: URL, previewBuild: Bool = CheinCityGames.previewBuild) -> CheinOpenRequest? {
+        guard previewBuild, let page = page(for: url) else { return nil }
         return CheinOpenRequest(page: page)
     }
 }

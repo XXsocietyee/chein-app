@@ -99,7 +99,7 @@ private final class SignedInPlayer: L19GamesData {
 struct L19GameLinkGateTests {
     private func linked(_ text: String) throws -> L19Session {
         let url = try #require(URL(string: text))
-        let request = try #require(CheinGameLink.request(for: url))
+        let request = try #require(CheinGameLink.request(for: url, previewBuild: true))
         return L19Session(pageID: request.page, state: "normal", params: request.params)
     }
 
@@ -113,8 +113,8 @@ struct L19GameLinkGateTests {
         }
     }
 
-    /// An App Store build (no `QuestifyCityGamesPreview`, as in this test bundle) with a live session: the linked page
-    /// is not allowed, so L19Root shows `CheinUnavailable`, the same as opening the page any other way.
+    /// An App Store build (no `QuestifyCityGamesPreview`, as in this test bundle) with a live session: the link is refused,
+    /// and the page itself stays closed, the same as opening it any other way.
     @Test func anAppStoreBuildKeepsTheGameClosed() throws {
         CheinData.reset()
         CheinData.register(L19GamesData.self, SignedInPlayer())
@@ -122,6 +122,7 @@ struct L19GameLinkGateTests {
         #expect(!CheinCityGames.previewBuild)
         #expect(!L19FixtureWorld.active)
         for text in ["chein://mp/games/monopoly", "chein://mp/games/mist", "chein://mp/games/orienteering"] {
+            #expect(CheinGameLink.request(for: try #require(URL(string: text))) == nil, "\(text)")
             let model = try linked(text)
             #expect(!model.localGameAllowed, "\(text)")
             #expect(!model.cityGameAllowed, "\(text)")

@@ -26,6 +26,9 @@ class GameLinks(unittest.TestCase):
         names = re.findall(r'"(\w+)": "([\w-]+)"', link)
         self.assertEqual(sorted(names), [('mist', 'city-fog'), ('monopoly', 'monopoly'), ('orienteering', 'orienteering')])
         self.assertIn('return CheinOpenRequest(page: page)', link)
+        # App Store builds refuse the link like any unknown link; TestFlight and Debug keep it
+        self.assertIn('public static func request(for url: URL, previewBuild: Bool = CheinCityGames.previewBuild) -> CheinOpenRequest? {', link)
+        self.assertIn('guard previewBuild, let page = page(for: url) else { return nil }', link)
         self.assertNotIn('params:', link)
         for guard in ['percentEncodedQuery == nil', 'percentEncodedFragment == nil', 'components.user == nil',
                       'components.password == nil', 'components.port == nil', 'parts.count == 3']:
@@ -41,6 +44,11 @@ class GameLinks(unittest.TestCase):
         parser = code('Core/MiniProgramPageLink.swift')
         self.assertNotIn('"games/', parser)
         self.assertNotIn('CheinGameLink', code('App/MPParityKit.swift'))
+
+    def test_debug_builds_keep_the_link_for_qa(self):
+        base = (ROOT / 'Config/Base.xcconfig').read_text()
+        self.assertIn('QUESTIFY_CITY_GAMES_PREVIEW[config=Debug] = YES', base)
+        self.assertRegex((ROOT / 'Config/Release.xcconfig').read_text(), r'QUESTIFY_CITY_GAMES_PREVIEW\s*=\s*NO')
 
     def test_the_page_gate_is_unchanged_and_decides(self):
         root = code('CheinUI/Sources/L19Games/L19Root.swift')

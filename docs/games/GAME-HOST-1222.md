@@ -92,7 +92,9 @@ Waits for #614 (usage records only with consent). Do not add any counting before
 ## G8 Open a game by link
 
 - `chein://mp/games/monopoly`, `chein://mp/games/mist`, `chein://mp/games/orienteering`. Other names are rejected as today.
-- The link only opens the page. The page's own gate decides, so an App Store build shows the existing "not available" screen.
+- The link only opens the page; the page keeps its own gate. Only TestFlight and Debug builds (`CheinCityGames.previewBuild`;
+  Debug sets `QUESTIFY_CITY_GAMES_PREVIEW[config=Debug] = YES`) accept it. An App Store build refuses it like any unknown link
+  (`CheinGameLink.request(for:)`), so no "not available" page opens.
 
 ## G9 Tell English players the game is in Chinese
 
