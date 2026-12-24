@@ -326,7 +326,6 @@ struct PostDetailView: View {
                 }
                 .buttonStyle(L06ChannelViewsPressStyle())
                 Spacer(minLength: 0)
-                L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) { postMore() }
             }
             .padding(.leading, -CheinRadius.xs / 2)
             .padding(.trailing, -CheinRadius.s)
@@ -1473,19 +1472,14 @@ struct PostDetailView: View {
         }
     }
 
+    /// The page's one ⋯ (threads.js: in the bar only). It holds the whole post menu: own post 编辑 / 分享 / 复制链接 /
+    /// 删除; someone else's 保存 / 复制链接 / 不感兴趣 / 屏蔽 / 举报 (samples), live 复制链接 / 屏蔽 / 举报. No entry twice.
     private func navMore() {
-        stageMenu(nil, items: [
-            session.copyLinkItem,
-            CheinData.samplesAllowed ? L06MenuItem("不感兴趣", "Not interested", action: { session.toast("将减少此类内容", "You'll see less of this") }) : nil,
-            L06MenuItem("举报", "Report", destructive: true) { report(postTarget) }
-        ].compactMap { $0 })
-    }
-
-    private func postMore() {
         if post.mine {
             stageMenu(nil, items: [
                 L06MenuItem("编辑", "Edit") { open("post-compose", context: ["edit": postID]) },
                 canShare ? L06MenuItem("分享", "Share", action: { stageShare() }) : nil,
+                session.copyLinkItem,
                 L06MenuItem("删除", "Delete", destructive: true) {
                     if let liveID, livePost != nil {
                         stageAsk(CheinCopy(zh: "删除这条帖文？", en: "Delete this post?"), message: CheinCopy(zh: "删除后无法恢复，评论和点赞也会一起清除。", en: "This can't be undone. Comments and likes will be cleared too."), confirm: CheinCopy(zh: "删除", en: "Delete")) {

@@ -163,5 +163,28 @@ class LiveReplySpacing(unittest.TestCase):
         self.assertIn("static let replyBottom: CGFloat = CheinRadius.xs + CheinRadius.xs / 4", read("L06Messages/PostKit.swift"))
 
 
+class PostDetailOneMore(unittest.TestCase):
+    """Review 12-24 #4: post-detail has one ⋯, in the bar, with the whole post menu and no entry twice."""
+
+    def test_one_more_button(self):
+        text = read("L06Messages/PostViews.swift")
+        self.assertNotIn("postMore", text)
+        self.assertEqual(text.count('L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { navMore() }'), 1)
+
+    def test_menu_entries(self):
+        text = read("L06Messages/PostViews.swift")
+        menu = text[text.index("private func navMore() {"):text.index("/// The viewer's ⋯ items.")]
+        branches = re.split(r"\n {12}return\n", menu)
+        self.assertEqual(len(branches), 3, "own post, live post of someone else, sample post of someone else")
+        expected = [
+            ['L06MenuItem("编辑"', 'L06MenuItem("分享"', "session.copyLinkItem", 'L06MenuItem("删除"'],
+            ["session.copyLinkItem", 'L06MenuItem("屏蔽"', 'L06MenuItem("举报"'],
+            ['L06MenuItem("保存"', "session.copyLinkItem", 'L06MenuItem("不感兴趣"', 'L06MenuItem("屏蔽"', 'L06MenuItem("举报"'],
+        ]
+        for branch, entries in zip(branches, expected):
+            for entry in entries:
+                self.assertEqual(branch.count(entry), 1, entry)
+
+
 if __name__ == "__main__":
     unittest.main()
