@@ -52,5 +52,26 @@ class StatusLineSpacing(unittest.TestCase):
         self.assertLess(page.index("statusLine"), page.index("L17TplStats(items: stats)\n                    .padding(.top, 26)"))
 
 
+class MissingCoverIsDarkCard(unittest.TestCase):
+    """3: a cover that is missing, still loads or failed is CheinPaper.card with the symbol in ink2, never a light fill."""
+
+    LIGHT = ("CheinColor.secondaryFill", "CheinColor.tertiaryFill", "CheinColor.primaryFill", "CheinColor.textSecondary")
+
+    def check(self, body):
+        self.assertIn("CheinPaper.card", body)
+        self.assertIn("color: CheinPaper.ink2", body)
+        for light in self.LIGHT:
+            self.assertNotIn(light, body)
+
+    def test_topic_art(self):
+        art = between(read(L17 + "TopicsFidKit.swift"), "struct L17TdArt: View {", "struct L17TdStepper: View {")
+        self.check(art)
+        # Loading draws the same card and symbol as failed: the placeholder does not branch on the state.
+        self.assertIn("CheinRemotePicture(url: url) { _ in", art)
+
+    def test_mark(self):
+        self.check(between(read(L17 + "Chrome.swift"), "struct L17Mark: View {", "\n}\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

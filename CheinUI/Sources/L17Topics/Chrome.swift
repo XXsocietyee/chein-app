@@ -192,12 +192,13 @@ struct L17Mark: View {
     var picture: String? = nil
 
     var body: some View {
+        // No picture: the dark card with the symbol in ink2, never a light block on the black page.
         ZStack {
-            CheinColor.secondaryFill
+            CheinPaper.card
             if let path = L17Pic.usable(picture) {
                 CheinPicture(path)
             } else {
-                L17Icon(name: symbol, style: .title3, color: CheinColor.textPrimary)
+                L17Icon(name: symbol, style: .title3, color: CheinPaper.ink2)
             }
         }
         .clipShape(CheinRadius.continuous(CheinRadius.s))
