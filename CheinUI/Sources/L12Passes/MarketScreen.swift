@@ -30,7 +30,8 @@ struct MarketScreen: View {
             showsBack: showsBack,
             trailingSymbol: "qrcode",
             trailingLabel: L12Copy.redeemCode.text(lang),
-            trailingAction: { openCode() }
+            // The server can turn redeeming off: then no 兑换码 button (as the 兑换码 row below).
+            trailingAction: feed?.redeemEnabled == false ? nil : { openCode() }
         ) {
             ScrollView {
                 VStack(alignment: .leading, spacing: L12Metric.none) {

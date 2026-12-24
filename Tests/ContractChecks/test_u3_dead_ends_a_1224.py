@@ -116,5 +116,14 @@ class PassOrderAssistantOpensSupport(unittest.TestCase):
         self.assertGreaterEqual(page.count("openAssistant()"), 3)
 
 
+class MarketRedeemButton(unittest.TestCase):
+    """L12-3: no 兑换码 bar button while the server has redeeming off."""
+
+    def test_bar_button_follows_redeem_enabled(self):
+        page = read(L12 + "MarketScreen.swift")
+        nav = between(page, "L12Nav(", ") {")
+        self.assertIn("trailingAction: feed?.redeemEnabled == false ? nil : { openCode() }", nav)
+
+
 if __name__ == "__main__":
     unittest.main()
