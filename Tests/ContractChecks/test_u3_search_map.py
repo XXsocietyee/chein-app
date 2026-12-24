@@ -49,17 +49,50 @@ class SearchMapLiveTests(unittest.TestCase):
         self.assertIn('G1DBaseMap(lang: lang)', page)
 
     def test_points_keep_real_coordinates(self):
-        data = strip_comments(read(DATA))
-        self.assertNotIn('Projects real coordinates onto the stylised map', read(DATA))
-        self.assertRegex(data, r'struct L02SMPlace')
-        self.assertIn('latitude', data)
+        data = read(DATA)
+        self.assertNotIn('Projects real coordinates onto the stylised map', data)
+        self.assertNotIn('static func mapPoints(', data)
+        live = strip_comments(read(LIVE))
+        self.assertIn('struct L02SMPlace', live)
+        self.assertIn('latitude: point.latitude', live)
+        self.assertIn('CLLocationCoordinate2D(latitude: latitude, longitude: longitude)', live)
 
     def test_shop_filter_and_city_are_sent(self):
         data = strip_comments(read(DATA))
-        self.assertRegex(data, r'public var shopsOnly: Bool')
-        self.assertRegex(data, r'public var city: L02LiveMapCity\?')
+        for field in ('public var tag: String', 'public var cityRole: String', 'public var merchantCategory: String',
+                      'public var city: String', 'public var area: L02LiveArea?', 'public var nearMe: Bool'):
+            self.assertIn(field, data)
+        live = strip_comments(read(LIVE))
+        for line in ('query.merchantCategory = filter.category', 'query.tag = filter.tag', 'query.cityRole = filter.role',
+                     '@AppStorage("homeIndex.manualCity")'):
+            self.assertIn(line, live)
         adapter = strip_comments(read(ADAPTER))
-        self.assertIn('query.city', adapter)
+        self.assertIn('SearchMapStartArea.resolve(homeCity:', adapter)
+        self.assertIn('reader.merchantCategories()', adapter)
+        self.assertIn('cityRole: query.cityRole', adapter)
+        self.assertIn('tag: query.tag', adapter)
+
+    def test_load_more_is_real(self):
+        live = strip_comments(read(LIVE))
+        self.assertIn('if hasMore {', live)
+        self.assertIn('l02SearchMapMore(', live)
+        adapter = strip_comments(read(ADAPTER))
+        self.assertIn('reader.cityActivityPage(city, page: page)', adapter)
+        self.assertIn('result.activityPage?.hasMore', adapter)
+
+    def test_shops_and_places_open_place_card_never_poi_detail(self):
+        live = strip_comments(read(LIVE))
+        self.assertIn('CheinRoute.view("place-card", params:', live)
+        self.assertIn('session.open(CheinLink.to("activity-detail"), item: id)', live)
+        self.assertNotIn('"poi-detail"', live)
+
+    def test_location_only_after_a_tap(self):
+        live = strip_comments(read(LIVE))
+        self.assertEqual(live.count('l02Locate()'), 1)
+        self.assertIn('private func locate()', live)
+        adapter = strip_comments(read(ADAPTER))
+        self.assertIn('userInitiated: true', adapter)
+        self.assertIn('session.locateRoamArea()', adapter)
 
     def test_location_never_logged(self):
         live = strip_comments(read(LIVE))
