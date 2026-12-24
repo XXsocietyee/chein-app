@@ -506,11 +506,9 @@ final class L01Session: ObservableObject {
         composePresented = false
     }
 
+    /// Opens a tab at its root, from the bar or from a button on a page. The folded bar opens by its own tap
+    /// (`collapsedTab`), so a button on a scrolled page never needs a second tap.
     func select(tab next: CheinTab) {
-        if dockCollapsed {
-            dockCollapsed = false
-            return
-        }
         let id: String
         switch next {
         case .home: id = "home"
