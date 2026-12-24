@@ -185,6 +185,7 @@ struct L19ResilienceTests {
         await model.liveAnswer(1, answer: "x")
         #expect(model.state == "signed-out")
         #expect(model.livePlayGated)
+        #expect(model.signInExpired)
         #expect(model.livePlay == nil && model.liveStop == nil && model.liveNotice == nil)
     }
 

@@ -83,6 +83,9 @@ enum L19Copy {
     static let getPass = CheinCopy(zh: "获取通行证", en: "Get a pass")
     static let signedOut = CheinCopy(zh: "登录已过期，请重新登录", en: "Your sign-in expired. Sign in again")
     static let signIn = CheinCopy(zh: "重新登录", en: "Sign in again")
+    /// QA-434: a guest who opens a play link never had a sign-in that could expire.
+    static let guest = CheinCopy(zh: "登录后查看", en: "Sign in to view")
+    static let guestSignIn = CheinCopy(zh: "登录", en: "Sign in")
     static let notSignedUp = CheinCopy(zh: "你还没有报名这个场次", en: "You have not signed up for this session")
     static let goSignUp = CheinCopy(zh: "去报名", en: "Sign up")
     static let routeSettingUp = CheinCopy(zh: "路线配置中", en: "This route is still being set up")

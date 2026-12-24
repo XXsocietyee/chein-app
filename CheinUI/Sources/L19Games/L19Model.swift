@@ -309,6 +309,8 @@ final class L19Session: ObservableObject {
     @Published var liveNotice: L19LiveNotice?
     /// O5: the account key and content version the live read was made for (memory only).
     private(set) var liveAccount: String?
+    /// signed-out: true when this page had an account and lost it (登录已过期), false for a guest (登录后查看).
+    @Published private(set) var signInExpired = false
     private(set) var liveVersion: String?
     /// O5: the newer version the player has not accepted yet (recover-version).
     private(set) var offeredVersion: String?
@@ -902,6 +904,7 @@ final class L19Session: ObservableObject {
             return
         }
         guard data.l19SignedIn else {
+            signInExpired = liveAccount != nil
             livePlay = nil
             livePlayGated = true
             show("signed-out")
@@ -964,6 +967,8 @@ final class L19Session: ObservableObject {
     /// An empty read: the play cannot be opened, or the sign-in expired during the read (`.unauthorized` reads empty
     /// and the app signs the player out), which shows signed-out (登录已过期), not 链接已失效.
     private func emptyRead(_ data: L19GamesData) {
+        // The read started signed in, so a sign-in that is gone now has expired.
+        signInExpired = !data.l19SignedIn
         livePlay = nil
         livePlayGated = true
         show(data.l19SignedIn ? "missing-param" : "signed-out")
@@ -1174,6 +1179,7 @@ final class L19Session: ObservableObject {
             case .signedOut:
                 livePlay = nil; liveStop = nil; liveNotice = nil
                 livePlayGated = true
+                signInExpired = true
                 show("signed-out")
                 pulse(.warning)
             default:

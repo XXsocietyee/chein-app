@@ -26,7 +26,8 @@ struct L19LivePlayGate: View {
                         .padding(CheinSpace.side)
                 }
             case "signed-out":
-                L19Mask(message: L19Copy.signedOut.text(lang), primary: L19Copy.signIn.text(lang), primaryAction: {
+                L19Mask(message: (model.signInExpired ? L19Copy.signedOut : L19Copy.guest).text(lang),
+                        primary: (model.signInExpired ? L19Copy.signIn : L19Copy.guestSignIn).text(lang), primaryAction: {
                     model.go("login")
                 }, back: { model.back() })
             case "signup":
