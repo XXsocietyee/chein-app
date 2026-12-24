@@ -343,6 +343,8 @@ import QuestifyCore
         CheinData.register(L03PlaceDetailData.self, L03PlaceDetailLive { [weak session] poiID in
             await L03PlaceDetailRead.read(session: session, poiID: poiID)
         })
+        // poi-detail parts (std-poi-detail-1223): merchant, 我的进度, reviews, entries (CheinDataL03PlaceDetailPartsLive.swift).
+        CheinData.register(L03PlaceDetailParts.self, L03PlaceDetailPartsLive(session: session))
         CheinData.register(PlaceCardVisitorsData.self, PlaceCardVisitorsLive { [weak session] roamID in
             guard let client = session?.playerCapabilityClient() else { return nil }
             let source = RoamPlayerExtrasService.VisitorSource(sourceType: 1, sourceID: roamID)
@@ -390,7 +392,31 @@ import QuestifyCore
             favourited: node.favorited,
             rating: node.ratingText,
             latitude: node.coordinate?.latitude,
-            longitude: node.coordinate?.longitude
+            longitude: node.coordinate?.longitude,
+            merchantID: node.merchantId,
+            published: node.isPublished,
+            checkIn: checkInRule(node)
+        )
+    }
+
+    /// `RoamPOIActionRows.startCheckIn`: 1 answer / 暗号, 2 photo, 3 A–D choice (only with options), 4 QR code, else
+    /// the location alone; `photoRequired` shoots first (std-poi-detail-1223).
+    static func checkInRule(_ node: RoamNodeDetail) -> L03CheckInRule {
+        let method: L03CheckInMethod
+        switch node.validationMethod {
+        case 1: method = .answer
+        case 2: method = .photo
+        case 3: method = node.quizOptions.isEmpty ? .plain : .choice
+        case 4: method = .code
+        default: method = .plain
+        }
+        return L03CheckInRule(
+            method: method,
+            photoFirst: node.photoRequired,
+            question: node.questionName,
+            options: node.quizOptions.map { L03CheckInOption(id: $0.id, text: $0.text) },
+            photoNote: node.photoRequireDesc,
+            radiusMeters: node.radiusM
         )
     }
 }
