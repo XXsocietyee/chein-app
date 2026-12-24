@@ -133,7 +133,8 @@ struct L10TeamSeatsCard: View {
             Rectangle().fill(CheinPaper.line).frame(height: 0.5)
                 .padding(.top, 20)
                 .accessibilityHidden(true)
-            HStack(alignment: .top, spacing: 12) {
+            // Accessibility sizes: the three figures stack; the normal size keeps them side by side.
+            statsLayout {
                 ForEach(stats) { stat in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(stat.value)
@@ -179,6 +180,12 @@ struct L10TeamSeatsCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var statsLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
     }
 
     @ViewBuilder private func seatView(_ seat: L10TeamSeat) -> some View {

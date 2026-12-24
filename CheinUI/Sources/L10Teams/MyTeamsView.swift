@@ -12,6 +12,10 @@ struct MyTeamsView: View {
     @EnvironmentObject private var session: L10Session
     /// The signed-in account as the host gives it; its change from nil is the sign-in that resumes this page.
     @Environment(\.cheinMe) private var me
+    /// Pushed: the system bar carries the back and 加入码 / 地图; the first page of its stack draws them in `bar`.
+    @Environment(\.cheinPushedPage) private var pushed
+    /// Accessibility sizes stack the stats row, the rows' status word and 进入队伍; the normal size is unchanged.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var phase: String
     @State private var groups: [TeamGroup]
@@ -96,9 +100,9 @@ struct MyTeamsView: View {
     }
 
     var body: some View {
-        L10Scaffold(title: nil, chrome: false, teamPage: true) {
+        L10Scaffold(title: nil, chrome: false, teamPage: true, trailing: pushed ? AnyView(barButtons) : nil) {
             VStack(alignment: .leading, spacing: 0) {
-                bar
+                if !pushed { bar }
                 L10Text(copy: CheinCopy(zh: "我的队伍", en: "My teams"), style: .largeTitle, weight: .heavy)
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityAddTraits(.isHeader)
@@ -579,10 +583,19 @@ struct MyTeamsView: View {
         }
     }
 
+    /// The first page of its stack: `CheinBackButton` and the two trailing buttons in the page's own row.
     private var bar: some View {
         HStack(spacing: CheinRadius.xs) {
             CheinBackButton { router.back() }
             Spacer(minLength: CheinRadius.xs)
+            barButtons
+        }
+        .padding(.horizontal, CheinRadius.xs)
+    }
+
+    /// 加入码 and 地图 (team.js nav right).
+    private var barButtons: some View {
+        HStack(spacing: CheinRadius.xs) {
             Button {
                 joinCodeError = nil
                 joinCodeShown = true
@@ -618,7 +631,6 @@ struct MyTeamsView: View {
             .l10GlassIn()
             .accessibilityLabel(Text(CheinCopy(zh: "打开地图找队伍", en: "Open map to find teams").text(lang)))
         }
-        .padding(.horizontal, CheinRadius.xs)
     }
 
     private var showStats: Bool {
@@ -633,7 +645,10 @@ struct MyTeamsView: View {
             "lead": CheinCopy(zh: "带队", en: "Leading"),
             "bad": CheinCopy(zh: "未通过", en: "Not approved")
         ]
-        return HStack(alignment: .top, spacing: 6) {
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 6))
+        return layout {
             ForEach(order, id: \.self) { key in
                 statTab(key, count: groups.first(where: { $0.id == key })?.rows.count ?? 0, label: labels[key])
             }
@@ -949,7 +964,7 @@ struct MyTeamsView: View {
             lobbyTapped(row)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
+                rowHead {
                     faceStack(row.faces)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: row.name, style: .subhead, weight: .bold)
@@ -1008,7 +1023,7 @@ struct MyTeamsView: View {
             open(row, group: group)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
+                rowHead {
                     faceStack(row.faces)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: row.name, style: .subhead, weight: .bold)
@@ -1017,7 +1032,7 @@ struct MyTeamsView: View {
                     Spacer(minLength: 0)
                     L10DotWord(text: row.badge.text(lang), color: dotColor(row.tone), style: .subhead)
                 }
-                HStack(alignment: .center, spacing: CheinRadius.s) {
+                memberLine {
                     HStack(spacing: 4) {
                         L10Text(copy: row.members, style: .footnote, color: CheinPaper.ink2)
                         if let pending = row.pending {
@@ -1025,8 +1040,9 @@ struct MyTeamsView: View {
                             L10Text(copy: pending, style: .footnote, color: CheinColor.warning)
                         }
                     }
-                    Spacer(minLength: 0)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     if row.action != nil {
+                        // The room 进入队伍 (the overlay) takes: beside the line, or its own row at accessibility sizes.
                         Color.clear.frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     }
                 }
@@ -1053,6 +1069,23 @@ struct MyTeamsView: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// A row's face, title block and status word: one line, or stacked at accessibility sizes.
+    private var rowHead: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.s))
+    }
+
+    /// The member line and the room for 进入队伍 under it at accessibility sizes, so the button never covers the line.
+    private var memberLine: AnyLayout { memberLineLayout(spacing: CheinRadius.s) }
+
+    /// `spacing` nil: the system spacing of a plain `HStack` (the nearby row).
+    private func memberLineLayout(spacing: CGFloat?) -> AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: spacing))
+    }
+
     /// Prototype `mtApply`: the whole card asks to apply (or says 申请审核中); only 在地图上看 pushes the map.
     private func applyTapped(_ team: NearbyTeam) {
         if team.applied {
@@ -1075,7 +1108,7 @@ struct MyTeamsView: View {
             applyTapped(team)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
+                rowHead {
                     faceStack(team.faces)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: team.name, style: .subhead, weight: .bold)
@@ -1090,9 +1123,10 @@ struct MyTeamsView: View {
                         style: .subhead
                     )
                 }
-                HStack {
+                memberLineLayout(spacing: nil) {
                     L10Text(copy: team.members, style: .footnote, color: CheinPaper.ink2)
-                    Spacer(minLength: 0)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                    // The room 在地图上看 (the overlay) takes: beside the line, or its own row at accessibility sizes.
                     Color.clear.frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
             }
