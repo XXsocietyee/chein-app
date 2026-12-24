@@ -716,6 +716,8 @@ public final class L08ClubAdminFixtureData: L08ClubAdminData {
 
     // club-ai-plan
 
+    public var offersAIPlan: Bool { false }
+
     public func aiPlan(clubID: String?, idea: String, people: Int?) async -> L08AIPlanResult {
         switch world.perms.aiPlan {
         case "plans": return world.aiPlans.isEmpty ? .failed : .plans(world.aiPlans)

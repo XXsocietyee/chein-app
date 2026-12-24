@@ -150,6 +150,7 @@ public final class ClubActionCoordinator {
         guard writer.ordinaryAdmissionApprovalRevision == confirmation.ordinaryAdmissionApprovalRevision else { cancel(confirmation); return .blocked(.eligibilityChanged) }
         guard !Task.isCancelled else { cancel(confirmation); return .blocked(.cancelledBeforeDispatch) }
         guard journal != nil || confirmation.ordinaryAdmissionApprovalRevision == nil else { cancel(confirmation); return .blocked(.unavailable) }
+        if confirmation.action != .leave { guard AgeSessionGate.shared.enter(.clubJoin) else { cancel(confirmation); return .blocked(.unavailable) } }
         let pending = ClubOrdinaryAdmissionPending(accountID: key.accountID, clubID: key.clubID, requestID: confirmation.id,
                                                    action: confirmation.action, hasOriginalReceipt: confirmation.ordinaryAdmissionApprovalRevision != nil, message: confirmation.joinMessage)
         do { try journal?.reserve(pending) }

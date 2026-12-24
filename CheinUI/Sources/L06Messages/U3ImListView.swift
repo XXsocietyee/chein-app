@@ -230,7 +230,7 @@ struct U3ImListView: View {
         case "refresh-error":
             U3ImListBanner(text: CheinCopy(zh: "没刷新成功", en: "Couldn’t refresh")) { Task { await reload() } }
         case "invite-error":
-            U3ImListBanner(text: CheinCopy(zh: "邀请暂时没读到", en: "Couldn’t load invitations")) { session.go("im-list", state: "merchant") }
+            U3ImListBanner(text: CheinCopy(zh: "邀请加载失败", en: "Couldn't load invitations")) { session.go("im-list", state: "merchant") }
         default:
             EmptyView()
         }

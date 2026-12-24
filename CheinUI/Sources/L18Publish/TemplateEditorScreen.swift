@@ -114,7 +114,7 @@ struct TemplateEditorScreen: View {
                         .scrollDisabled(true)
                 case "error":
                     gateBox(.error(
-                        CheinCopy(zh: "玩法没加载出来", en: "Couldn’t load this game"),
+                        CheinCopy(zh: "加载失败", en: "Couldn't load"),
                         button: CheinCopy(zh: "重新加载", en: "Reload"),
                         busy: reloading,
                         action: reload
@@ -2108,7 +2108,7 @@ struct TemplateEditorScreen: View {
 
     private func publish() {
         guard !locked else { return }
-        guard CheinAgeGate.featureAllowed(.studioPublishing) else { return } // AgePolicy: no-op for adults
+        guard CheinAgeGate.enter(.studioPublishing) else { return } // AgePolicy: no-op for adults
         let found = fromStory ? Self.issues(draft.wire, mode: .story) : validate(draft: false)
         errors = found
         let keys = EditorDraft.errorOrder.filter { found[$0] != nil }
