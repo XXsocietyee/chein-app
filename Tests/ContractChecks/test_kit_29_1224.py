@@ -200,5 +200,33 @@ class OnePin(unittest.TestCase):
         self.assertGreaterEqual(count, 17)
 
 
+class FeedShareOutsideTheHold(unittest.TestCase):
+    """ui-1 point 10: the live 分享 of a post card is a ShareLink that cannot ask `suppressTap`, so it stays out of
+    the card's hold: a hold there never opens the card's menu as well as the share sheet."""
+
+    def test_the_hold_fails_on_a_control_outside_it(self):
+        session = read("L01Frame/Session.swift")
+        press = session[session.index("final class Recognizer: UILongPressGestureRecognizer {"):]
+        press = press[:press.index("override func reset()")]
+        self.assertIn("if touches.contains(where: { L01HoldExclusion.covers($0) }) {\n                state = .failed", press)
+        self.assertIn("@MainActor enum L01HoldExclusion {", session)
+        self.assertIn("func l01OutsideHold() -> some View {", session)
+
+    def test_the_live_share_is_outside_the_hold_and_the_rest_goes_through_consume_tap(self):
+        feed = read("L01Frame/L01PostFeed.swift")
+        live = feed[feed.index("private var liveShareAct: some View {"):]
+        live = live[:live.index("#endif")]
+        self.assertIn("CheinShareNow(", live)
+        self.assertIn(".l01OutsideHold()", live)
+        self.assertIn("@available(iOS 18.0, *)\n    private var liveShareAct", feed)
+        # iOS 17 (SwiftUI long press, no exclusion) and previews keep the sheet through `consumeTap`.
+        sheet = feed[feed.index("private var sheetShareAct: some View {"):]
+        sheet = sheet[:sheet.index("\n    }\n")]
+        self.assertIn("session.presentShare(shareTarget)", sheet)
+        act = feed[feed.index("private func actButton("):]
+        self.assertIn("session.consumeTap(action)", act[:act.index("\n    }\n")])
+        self.assertEqual(feed.count("CheinShareNow("), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -916,25 +916,49 @@ struct L01ThreadCard: View {
     }
 
     @ViewBuilder private var shareAct: some View {
-        let count = l01FeedCount(card.shares, lang)
-        let label = CheinCopy(zh: "分享", en: "Share")
-        if CheinData.samplesAllowed {
-            actButton(symbol: "paperplane", count: count, label: label, tint: CheinColor.textSecondary, pop: 0, spin: false) {
-                session.presentShare(shareTarget)
+        #if os(iOS)
+        if #available(iOS 18.0, *) {
+            if CheinData.samplesAllowed {
+                sheetShareAct
+            } else {
+                liveShareAct
             }
         } else {
-            // Live: the frame's share sheet would hold only 分享到… and 复制链接 (Shell `shareSheet`), so 分享 opens the
-            // system share sheet at once with the same name, text and link.
-            let target = shareTarget
-            let name = target?.name ?? CheinCopy(zh: "城瘾", en: "Chein").text(lang)
-            CheinShareNow(title: name, text: target?.text ?? name, link: target.map { $0.link } ?? CheinShareLink.link()) {
-                actLabel(symbol: "paperplane", count: count, tint: CheinColor.textSecondary, pop: 0, spin: false)
-            }
-            .buttonStyle(L01FeedActPress())
-            .accessibilityLabel(Text(label.text(lang)))
-            .accessibilityValue(Text(count))
+            sheetShareAct
+        }
+        #else
+        sheetShareAct
+        #endif
+    }
+
+    /// 分享 through the frame's share sheet; like every other action of the card it goes through `consumeTap`.
+    private var sheetShareAct: some View {
+        actButton(symbol: "paperplane", count: l01FeedCount(card.shares, lang), label: CheinCopy(zh: "分享", en: "Share"),
+                  tint: CheinColor.textSecondary, pop: 0, spin: false) {
+            session.presentShare(shareTarget)
         }
     }
+
+    #if os(iOS)
+    /// Live (iOS 18, where the card's hold is `L01CardPress`): the frame's share sheet would hold only 分享到… and
+    /// 复制链接 (Shell `shareSheet`), so 分享 opens the system share sheet at once with the same name, text and link.
+    /// A `ShareLink` cannot ask `suppressTap`, so 分享 is outside the card's hold (`l01OutsideHold`): a press there
+    /// never opens the card's menu. iOS 17's hold is a SwiftUI long press that cannot leave a control out, so it keeps
+    /// the sheet.
+    @available(iOS 18.0, *)
+    private var liveShareAct: some View {
+        let count = l01FeedCount(card.shares, lang)
+        let target = shareTarget
+        let name = target?.name ?? CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+        return CheinShareNow(title: name, text: target?.text ?? name, link: target.map { $0.link } ?? CheinShareLink.link()) {
+            actLabel(symbol: "paperplane", count: count, tint: CheinColor.textSecondary, pop: 0, spin: false)
+        }
+        .buttonStyle(L01FeedActPress())
+        .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
+        .accessibilityValue(Text(count))
+        .l01OutsideHold()
+    }
+    #endif
 
     /// A live post shares its own link (as 复制链接 builds it), its text and author; sample posts share the app.
     private var shareTarget: L01ShareTarget? {

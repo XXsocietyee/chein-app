@@ -24,6 +24,8 @@ public struct CheinVectorArt: View {
                 tx: (size.width - drawing.size.width * scale) / 2,
                 ty: (size.height - drawing.size.height * scale) / 2
             )
+            // As the drawings' own `clipPath`: nothing outside the viewBox.
+            context.clip(to: Path(CGRect(origin: .zero, size: drawing.size).applying(move)))
             for shape in drawing.shapes {
                 context.fill(shape.path.applying(move), with: .color(shape.color))
             }
