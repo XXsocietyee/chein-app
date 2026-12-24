@@ -208,6 +208,10 @@ private struct L21ShopPage: View {
             if case .found = new, old != new, old != .loading { foundTick += 1 }
             if case .seeking = new { askCamera() }
         }
+        .onChange(of: flow.deleted) { _, gone in
+            // zzzzz-sc-find.js: 已删除记录, only once the server confirmed the delete.
+            if gone { toast = t("已删除记录", "Record deleted") }
+        }
         .onChange(of: flow.deleteFailed) { _, failed in
             if failed { toast = t("删除失败，请重试", "Couldn't delete. Try again"); flow.deleteFailed = false }
         }
@@ -342,7 +346,7 @@ private struct L21ShopPage: View {
                 if place == .find { primary(t("返回", "Back")) { close() } }
             }
         case .noCamera:
-            outline(flow.item, title: t("没有相机权限", "No camera access"), line: nil) {
+            outline(flow.item, title: t("无相机权限", "No camera access"), line: nil) {
                 primary(t("输入店铺码", "Enter shop code")) { flow.openCode() }
                 textButton(t("设置", "Settings")) { openSettings() }
             }
@@ -365,9 +369,9 @@ private struct L21ShopPage: View {
         }
     }
 
-    /// Never an empty title: the hint, 藏在<district> or 还藏着.
+    /// Never an empty title: the hint, 藏在<district> or 未发现.
     private var hiddenTitle: String {
-        flow.item?.hiddenTitle(english: lang == .en) ?? t("还藏着", "Still hidden")
+        flow.item?.hiddenTitle(english: lang == .en) ?? t("未发现", "Undiscovered")
     }
 
     private var endedLine: String? {
@@ -375,7 +379,7 @@ private struct L21ShopPage: View {
         let format = DateFormatter()
         format.timeZone = flow.item?.timeZone
         format.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
-        format.setLocalizedDateFormatFromTemplate(lang == .en ? "MMMd" : "Md")
+        format.setLocalizedDateFormatFromTemplate("MMMd")
         return lang == .en ? "Ended \(format.string(from: end))" : "已于\(format.string(from: end))结束"
     }
 
@@ -709,7 +713,7 @@ struct L21ShopCodeField: View {
                 .keyboardType(.asciiCapable)
                 .textContentType(nil)
                 #endif
-                .accessibilityLabel(Text(lang == .en ? "Counter code" : "柜台上的六位码"))
+                .accessibilityLabel(Text(lang == .en ? "Shop code" : "店铺码"))
                 .accessibilityValue(Text(code.map(String.init).joined(separator: " ")))
         }
         .contentShape(Rectangle())

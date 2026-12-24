@@ -1,0 +1,139 @@
+#if DEBUG
+import CheinRoute
+import Foundation
+import SwiftUI
+
+/// `<page>@live` picture states (CheinHost and previews only, never in Release): the live views the released app draws
+/// for 我的队伍, 加入队伍, 发起组队, 队伍详情 and 找队友, fed by scripted answers that read like a real account's.
+/// The pattern is `channel@live` (L01Frame/U3ChannelLiveSample.swift).
+enum L10TeamsLiveSample {
+    /// The page for `<id>@live`; nil when the page has no live view of its own.
+    @MainActor @ViewBuilder
+    static func page(_ id: String) -> some View {
+        let data: L10TeamsData = L10TeamsLiveScript.shared
+        switch id {
+        case "my-teams": MyTeamsView(state: "loading", live: data)
+        case "team-join": MyTeamsView(state: "loading", live: data, inviteCode: L10TeamsLiveScript.inviteCode)
+        case "team-create": TeamCreateLiveView(live: data)
+        case "team-detail": TeamDetailLiveView(teamID: L10TeamsLiveScript.ledTeam, live: data)
+        case "pickup-teams": PickupTeamsView(state: "loading", live: data, hosted: true)
+        default: EmptyView()
+        }
+    }
+
+    static let pages: Set<String> = ["my-teams", "team-join", "team-create", "team-detail", "pickup-teams"]
+}
+
+@MainActor
+private final class L10TeamsLiveScript: L10TeamsData {
+    static let shared = L10TeamsLiveScript()
+    static let ledTeam = 3108
+    static let inviteCode = "K7Q2MX"
+
+    let isSignedIn = true
+    let opensTeamChat = false
+
+    /// The session the nearby teams play: 外滩夜行, the day after tomorrow at 19:30.
+    static let session = "外滩夜行"
+    static let start: Date? = {
+        let calendar = Calendar(identifier: .gregorian)
+        guard let day = calendar.date(byAdding: .day, value: 2, to: Date()) else { return nil }
+        return calendar.date(bySettingHour: 19, minute: 30, second: 0, of: day)
+    }()
+
+    func myTeams() async -> CheinLoad<[L10TeamRowData]> {
+        await pause()
+        return .loaded([
+            L10TeamRowData(id: Self.ledTeam, group: .lead, title: "探索者的队伍", subtitle: "12月26日 周六 19:30 · 外滩夜行 · 霓虹拾光",
+                           joinedCount: 2, maxMembers: 4, pendingApplicants: 2, applicantsUnread: false),
+            L10TeamRowData(id: 2954, group: .ok, title: "苏州河慢走组", subtitle: "12月27日 周日 14:00 · 苏州河摄影漫步",
+                           joinedCount: 3, maxMembers: 3, pendingApplicants: nil, applicantsUnread: false),
+            L10TeamRowData(id: 3011, group: .wait, title: "老码头集合", subtitle: "队长 周一一 · 12月26日 周六 19:30",
+                           joinedCount: 2, maxMembers: 4, pendingApplicants: nil, applicantsUnread: false)
+        ])
+    }
+
+    func nearbyTeams() async -> CheinLoad<[L10NearbyTeamData]> {
+        await pause()
+        return .loaded([
+            L10NearbyTeamData(id: 3120, title: "慢慢走拍照队", leaderName: "小鹿", joinedCount: 2, maxMembers: 4,
+                              distanceMeters: 320, applied: false, canApply: true, activityID: 1207, activityName: Self.session, start: Self.start),
+            L10NearbyTeamData(id: 3121, title: "冲榜小分队", leaderName: "Leo", joinedCount: 3, maxMembers: 4,
+                              distanceMeters: 450, applied: true, canApply: false, activityID: 1207, activityName: Self.session, start: Self.start),
+            L10NearbyTeamData(id: 3122, title: "下班顺路组", leaderName: "豆豆", joinedCount: 2, maxMembers: 3,
+                              distanceMeters: 600, applied: false, canApply: false, needsTicket: true, activityID: 1207, activityName: Self.session, start: Self.start),
+            L10NearbyTeamData(id: 3123, title: "就两个人", leaderName: "阿哲", joinedCount: 1, maxMembers: 2,
+                              distanceMeters: 780, applied: false, canApply: true, activityID: 1207, activityName: Self.session, start: Self.start),
+            L10NearbyTeamData(id: 3124, title: "外滩集合", leaderName: "Momo", joinedCount: 4, maxMembers: 4,
+                              distanceMeters: 1240, applied: false, canApply: false, activityID: 1207, activityName: Self.session, start: Self.start)
+        ])
+    }
+
+    func applyToNearbyTeam(id: Int) async -> L10TeamWriteResult { await pause(); return .done }
+    func withdrawApplication(teamID: Int) async -> L10TeamWriteResult { await pause(); return .done }
+
+    func lookUpInvite(code: String) async -> L10InviteLookupResult {
+        await pause()
+        guard code.uppercased() == Self.inviteCode else { return .wrongCode(message: nil) }
+        return .found(L10InvitePreviewData(teamID: 3130, code: Self.inviteCode, title: "三队 · 苏河", joinedCount: 2, maxMembers: 4,
+                                           publicRecruitment: false, inviteExpiresText: "23 小时后过期", status: .open,
+                                           ticketRequired: false, expired: false))
+    }
+
+    func joinTeam(teamID: Int, code: String) async -> L10TeamJoinResult { await pause(); return .joined(teamID: teamID) }
+
+    func teamRegistrations() async -> CheinLoad<[L10TeamRegistrationData]> {
+        await pause()
+        return .loaded([
+            L10TeamRegistrationData(id: 88_412, activityID: 1207, title: "外滩夜行 · 霓虹拾光", subtitle: "12月26日 周六 19:30 · 标准单人票",
+                                    started: false, start: "12月26日 19:30"),
+            L10TeamRegistrationData(id: 88_377, activityID: 1188, title: "苏州河摄影漫步", subtitle: "12月27日 周日 14:00 · 双人票",
+                                    started: false, start: "12月27日 14:00")
+        ])
+    }
+
+    func teamCreation(_ registration: L10TeamRegistrationData) async -> L10TeamCreationLoad { await pause(); return .ready(sizes: [2, 3, 4]) }
+
+    func createTeam(_ registration: L10TeamRegistrationData, size: Int, inviteOnly: Bool) async -> L10TeamCreateResult {
+        await pause()
+        return .created(teamID: 3140, inviteCode: "R4N8TB", title: "探索者的队伍")
+    }
+
+    func team(id: Int) async -> CheinLoad<L10TeamDetailData> {
+        await pause()
+        return .loaded(L10TeamDetailData(
+            id: id, title: "探索者的队伍", joinedCount: 2, maxMembers: 4, inviteCode: "R4N8TB",
+            members: [
+                L10TeamMemberData(id: 501, name: "探索者", captain: true, isMe: true),
+                L10TeamMemberData(id: 502, name: "林夏", captain: false)
+            ],
+            leader: true, canLeave: true, phase: .recruiting, publicRecruitment: true,
+            validTickets: 2, pendingApplications: 2, canDisband: true, canChangeJoinMode: true, activityID: 1207
+        ))
+    }
+
+    func leaveTeam(id: Int) async -> L10TeamWriteResult { await pause(); return .done }
+    func teamConversationID(teamID: Int) async -> CheinLoad<Int> { .failed(message: L10TeamsDataMessage.notMember) }
+    func disbandTeam(id: Int) async -> L10TeamWriteResult { await pause(); return .done }
+    func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult { await pause(); return .done }
+
+    func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>? {
+        await pause()
+        return .loaded([
+            L10TeamApplicantData(id: 611, name: "阿柚", avatar: nil, message: "我一个人，想找队伍一起走",
+                                 appliedAt: Date(timeIntervalSinceNow: -12 * 60)),
+            L10TeamApplicantData(id: 612, name: "周一一", avatar: nil, message: nil,
+                                 appliedAt: Date(timeIntervalSinceNow: -2 * 3600))
+        ])
+    }
+
+    func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult { await pause(); return .done }
+
+    /// A short wait, so the pictures show the loaded page after the page's own loading state.
+    private func pause() async { try? await Task.sleep(nanoseconds: 250_000_000) }
+}
+
+#Preview("my-teams live") { L10TeamsRoot(pageID: "my-teams", state: "live") }
+#Preview("team-detail live") { L10TeamsRoot(pageID: "team-detail", state: "live") }
+#Preview("pickup-teams live") { L10TeamsRoot(pageID: "pickup-teams", state: "live") }
+#endif

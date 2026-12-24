@@ -130,7 +130,7 @@ private struct L21CabinetPage: View {
                 Button { about = true } label: {
                     Image(systemName: "info.circle").foregroundStyle(L21CabinetInk.text)
                 }
-                .accessibilityLabel(Text(t("收藏品是什么", "What collectibles are")))
+                .accessibilityLabel(Text(t("收藏品是什么", "What are collectibles?")))
             }
         }
         .cheinSheet(isPresented: $about) { L21CabinetAboutSheet() }

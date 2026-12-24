@@ -43,9 +43,80 @@ enum L03RoamLiveContract {
     }
     #expect(L03Entry.resolve("roam-session", hosted: true, live: true) == .session("roam-start"))
     #expect(L03Entry.resolve("poi-detail", hosted: true, live: true) == .missingPOI)
+    // std-roam-1223: with the node read registered, poi-detail is the native page reading the place from its id.
+    #expect(L03Entry.resolve("poi-detail", hosted: true, poi: true) == .local)
+    #expect(L03Entry.resolve("poi-detail", hosted: true, live: true, poi: true) == .local)
     // Live walk registered (and the rollback switch off): the walk is native too.
     #expect(L03Entry.resolve("roam-session", hosted: true, live: true, walk: true) == .local)
     #expect(L03Entry.resolve("roam-session", hosted: false, live: true, walk: true) == .local)
+}
+
+/// poi-detail takes the node id from `id` (or the mini-program's `poiId`); a non-numeric id is not a node.
+@Test func poiDetailReadsTheNodeFromItsParam() {
+    #expect(L03PlaceDetailWire.param(["id": "42"]) == "42")
+    #expect(L03PlaceDetailWire.param(["poiId": "7"]) == "7")
+    #expect(L03PlaceDetailWire.param(["id": "", "poiId": "7"]) == "7")
+    #expect(L03PlaceDetailWire.param([:]) == nil)
+    #expect(L03PlaceDetailWire.poiID("42") == 42)
+    #expect(L03PlaceDetailWire.poiID(" 42 ") == 42)
+    #expect(L03PlaceDetailWire.poiID("p1") == nil)
+    #expect(L03PlaceDetailWire.poiID("0") == nil)
+    #expect(L03PlaceDetailWire.poiID(nil) == nil)
+}
+
+@MainActor @Test func poiDetailLiveAsksTheServerOnlyForANodeID() async {
+    var asked: [Int] = []
+    let place = L03LivePlaceDetail(
+        id: 42, name: "河畔咖啡", merchantName: " ", address: "南苏州路", description: nil, tags: ["咖啡", ""],
+        challengeTitle: nil, completed: false, pendingRedeem: false, favourited: true, rating: nil,
+        latitude: 31.2, longitude: 121.4
+    )
+    let live = L03PlaceDetailLive { id in
+        asked.append(id)
+        return id == 42 ? .loaded(place) : .notFound
+    }
+    #expect(await live.place(id: "p1") == .notFound)
+    #expect(asked.isEmpty)
+    #expect(await live.place(id: "42") == .loaded(place))
+    #expect(asked == [42])
+    // Blank values are left out, never shown as empty rows.
+    #expect(place.merchantName == nil)
+    #expect(place.tags == ["咖啡"])
+    #expect(place.located)
+}
+
+/// K4: a pin's name that would lie under the roam-map button column goes to the other side of its pin; the live walk
+/// map gets the free area as safe-area padding.
+@Test func mapNamesStayClearOfTheButtonColumn() {
+    let free = L03MapFreeArea.roamMap
+    #expect(free.nameUnderRail(CGPoint(x: 360, y: 300), half: 44, width: 402))
+    #expect(free.nameUnderRail(CGPoint(x: 200, y: 300), half: 44, width: 402) == false)
+    #expect(free.nameUnderRail(CGPoint(x: 360, y: 700), half: 44, width: 402) == false)
+    #expect(L03MapFreeArea.walk.nameUnderRail(CGPoint(x: 400, y: 300), half: 44, width: 402) == false)
+    #expect(L03WalkMapScene(track: [], fix: nil, places: []).free == .walk)
+    #expect(L03MapFreeArea.walk.insets.top == 164)
+}
+
+/// 官方路线: the 圣诞寻树 stamp only while the server lists a hunt topic; the hunt's topics fold into it.
+@Test func christmasStampOnlyWhileTheServerHasTheHunt() {
+    func row(_ id: String, topic: Bool, hunt: Bool = false) -> L03LiveRoute {
+        L03LiveRoute(id: id, name: id, city: "上海", cover: "", km: 1, mins: 10, isTopic: topic, isChristmasHunt: hunt)
+    }
+    let withHunt = L03OfficialHunt.plan([row("1", topic: false), row("992001", topic: true, hunt: true), row("7", topic: true)])
+    #expect(withHunt.showsHunt)
+    #expect(withHunt.rows.map(\.id) == ["1", "7"])
+    #expect(withHunt.isEmpty == false)
+
+    let without = L03OfficialHunt.plan([row("1", topic: false), row("7", topic: true)])
+    #expect(without.showsHunt == false)
+    #expect(without.rows.count == 2)
+
+    let onlyHunt = L03OfficialHunt.plan([row("992001", topic: true, hunt: true)])
+    #expect(onlyHunt.showsHunt)
+    #expect(onlyHunt.rows.isEmpty)
+    #expect(onlyHunt.isEmpty == false)
+
+    #expect(L03OfficialHunt.plan([]).isEmpty)
 }
 
 @Test func walkProjectionStaysOnTheMap() {

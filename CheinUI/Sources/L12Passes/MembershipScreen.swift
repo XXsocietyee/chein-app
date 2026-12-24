@@ -197,7 +197,7 @@ struct MarketMembershipScreen: View {
                         }
                         L12KVRow(label: L12Copy.scope.text(lang), value: L12Copy.memberOnly.text(lang), divider: true)
                         L12KVRow(label: L12Copy.renewKey.text(lang), value: L12Copy.renewOff.text(lang), divider: true)
-                        L12KVRow(label: L12Copy.refundRules.text(lang), value: L12Copy.wholeRefund.text(lang), divider: true)
+                        L12KVRow(label: L12PassShopCopy.refunds.text(lang), value: L12Copy.wholeOrderRefund.text(lang), divider: true)
                     }
                 }
             }

@@ -32,7 +32,9 @@ public enum L19Games {
             id: "play-session",
             // zz-games.js: def('play-session', 'orient', { title: '城市定向' }) — the play screen is the theme-world game
             title: "城市定向",
-            states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "lead-ended", "lead", "lead-follow", "lead-retry", "coupon", "face-down", "face-down-on", "face-down-done", "chapter-video", "board-empty", "clues-empty", "team-consent", "broadcast", "team-broadcast", "broadcast-off", "menu", "menu-free", "contact", "team-pos", "board", "holding", "station", "recover-pending", "recover-resumed", "recover-account", "recover-version", "recover-permission", "recover-model", "recover-web", "station-closed", "sharing-off"]
+            states: ["normal", "loading", "intro", "flight", "gate", "leg", "hold", "journal", "story", "success", "free", "ended", "offline", "need-pass", "signup", "signed-out", "error", "empty", "missing-param", "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused", "lead-ended", "lead", "lead-follow", "lead-retry", "coupon", "face-down", "face-down-on", "face-down-done", "chapter-video", "board-empty", "clues-empty", "team-consent", "broadcast", "team-broadcast", "broadcast-off", "menu", "menu-free", "contact", "team-pos", "board", "holding", "station", "recover-pending", "recover-resumed", "recover-account", "recover-version", "recover-permission", "recover-model", "recover-web", "station-closed", "sharing-off",
+                     // The real play on a Debug-only sample (L19LiveSamples): run, pending, read-only, station sheet, error, finish.
+                     "live", "live-pending", "live-readonly", "live-stop", "live-error", "live-finish", "live-ended"]
         ),
         // ui-1 play-story (proto ui1-play/play-story.js) and play-chapter (ui1-play/play-chapter.js): CheinHost pages on
         // a Debug-only sample (L19StoryHostPage); the live run opens the same sheet and page from play-session.

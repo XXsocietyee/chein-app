@@ -169,7 +169,10 @@ struct G1DMapPin: View {
     let stagger: UInt64
     let token: Int
     let label: String
+    /// The glyph; nil: the shop or the event flag.
+    var symbol: String? = nil
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var landed = false
     @State private var taps = 0
 
@@ -178,13 +181,13 @@ struct G1DMapPin: View {
             taps += 1
             action()
         } label: {
-            G1DMapDiamond(symbol: merchant ? "storefront.fill" : "flag.fill")
+            G1DMapDiamond(symbol: symbol ?? (merchant ? "storefront.fill" : "flag.fill"))
                 .frame(width: CheinHit.minimum + 8, height: CheinHit.minimum + 8)
                 .contentShape(Rectangle())
         }
         .buttonStyle(L02PressStyle(scale: 0.9))
         .scaleEffect(selected ? 1.25 : 1)
-        .animation(CheinMotion.pop, value: selected)
+        .animation(reduceMotion ? nil : CheinMotion.pop, value: selected)
         .offset(y: landed ? 0 : -L02MCMetric.pin * 0.6)
         .opacity(landed ? 1 : 0)
         .cheinHaptic(.selection, trigger: taps)
@@ -193,6 +196,11 @@ struct G1DMapPin: View {
         .task(id: token) {
             var tx = Transaction()
             tx.disablesAnimations = true
+            // Reduce Motion: the marker is simply there, without the drop.
+            if reduceMotion {
+                withTransaction(tx) { landed = true }
+                return
+            }
             withTransaction(tx) { landed = false }
             try? await Task.sleep(nanoseconds: UInt64(index) * stagger)
             withAnimation(CheinMotion.pop) { landed = true }

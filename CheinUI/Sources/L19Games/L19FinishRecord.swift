@@ -1,3 +1,4 @@
+import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
@@ -62,13 +63,18 @@ public protocol L19FinishRecordData: AnyObject {
     func l19FinishRecord(scope: L19PlayScope) async -> CheinLoad<L19FinishRecord>
 }
 
-/// play-session 通关 / 已结束 for a live play: the server record, not the embedded game's local score.
-/// Without a provider or a record it keeps the read's one-line summary.
+/// play-session 通关 / 已结束 for a live play: the server record, not the embedded game's local score, in the order of
+/// play-session.js `finish(ended)` with only the parts the record carries (no map, distance, best, rank, quotes or
+/// next trip). Without a provider or a record it keeps the read's one-line summary.
 struct L19FinishRecordView: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     let ended: Bool
     let summary: String
+    /// CheinHost samples only (L19LiveSamples): a fixed record and a bundled picture; nothing is read.
+    var sample: L19FinishRecord? = nil
+    var samplePicture: String? = nil
     @State private var phase: CheinLoad<L19FinishRecord> = .loading
 
     var body: some View {
@@ -97,6 +103,10 @@ struct L19FinishRecordView: View {
     }
 
     private func load() async {
+        if let sample {
+            phase = .loaded(sample)
+            return
+        }
         guard let scope = L19PlayScope.from(params: model.routeParams),
               let data = CheinData.resolve(L19FinishRecordData.self) else {
             phase = .empty
@@ -122,86 +132,173 @@ struct L19FinishRecordView: View {
     private func content(_ record: L19FinishRecord) -> some View {
         let title = model.livePlay?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let link = shareLink(record)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                HStack {
-                    CheinBackButton { model.back() }
-                    Spacer()
-                    if let link, let url = URL(string: link) {
-                        ShareLink(item: url, message: Text(verbatim: title)) {
-                            Image(systemName: "square.and.arrow.up")
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        }
-                        .accessibilityLabel(Text(L19Copy.share.text(lang)))
-                    }
+        let outcome = outcomeCopy(record.outcome).text(lang)
+        let key = [title, outcome, record.stationsText ?? "", record.elapsedText ?? "", record.score.map { "\($0)" } ?? ""].joined(separator: "|")
+        return L19CardPicture(key: key, ground: CheinColor.ground) {
+            L19FinishResultCard(title: title, outcome: outcome, record: record)
+        } content: { picture in
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    topBar(title: title, picture: picture, link: link)
+                    lastChapterPicture
+                    pictureRow(title: title, picture: picture, link: link)
+                    heading(record, title: title, outcome: outcome)
+                    L19FinishNumbers(record: record)
+                    details(record)
+                    // `ui.group`: of its four rows only 我的游玩记录 has a real page.
+                    CheinRow(L19Copy.myHistory.text(lang)) { model.go("participation-list") }
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                        .accessibilityIdentifier("play.finish.history")
+                        .padding(.top, CheinSpace.side)
                 }
-                if let date = record.dateText {
-                    L19Text(text: date, style: .footnote, color: CheinColor.textSecondary)
-                }
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    L19Text(text: title.isEmpty ? outcomeCopy(record.outcome).text(lang) : title, style: .title2, weight: .bold)
-                    Text(outcomeCopy(record.outcome).text(lang))
-                        .font(.chein(.caption, weight: .semibold))
-                        .foregroundStyle(record.outcome == .cleared ? CheinColor.primaryText : CheinColor.textPrimary)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(minHeight: CheinHit.minimum)
-                        .background(record.outcome == .cleared ? CheinColor.primaryFill : CheinColor.surface, in: Capsule())
-                }
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    if let stations = record.stationsText {
-                        L19Stat(value: stations, label: L19Copy.litStops.text(lang))
-                    }
-                    if let elapsed = record.elapsedText {
-                        L19Stat(value: elapsed, label: L19Copy.timeTaken.text(lang))
-                    }
-                    if let score = record.score {
-                        L19Stat(value: "\(score)", label: L19Copy.puzzleScore.text(lang))
-                    }
-                }
-                if record.earnedXP != nil || record.medalName != nil || record.rank != nil {
-                    L19Card {
-                        if let xp = record.earnedXP, xp > 0 {
-                            L19Text(text: lang == .en ? "Explore +\(xp)" : "探索值 +\(xp)", style: .body, weight: .semibold)
-                        }
-                        if let medal = record.medalName {
-                            L19Text(text: lang == .en ? "Medal · \(medal)" : "勋章 · \(medal)", style: .body, weight: .semibold)
-                        }
-                        if let rank = record.rank {
-                            L19Text(text: lang == .en ? "Rank #\(rank) by stations" : "按完成站数排第 \(rank)", style: .footnote, color: CheinColor.textSecondary)
-                        }
-                    }
-                }
-                if let quote = record.endingQuote {
-                    L19Card {
-                        L19Text(text: quote, style: .body)
-                    }
-                }
-                if !record.stamps.isEmpty {
-                    L19SectionTitle(text: lang == .en ? "Stamps from this run" : "这一局的印章")
-                    ForEach(record.stamps, id: \.id) { stamp in
-                        HStack(alignment: .top, spacing: CheinSpace.side) {
-                            L19Text(text: stamp.name, style: .footnote)
-                            if stamp.assisted {
-                                L19Text(text: lang == .en ? "Assisted" : "提示完成", style: .footnote, color: CheinColor.textSecondary, align: .trailing)
-                            }
-                        }
-                    }
-                }
-                // ui-1 live-report: the run's 本局战报 with this scope's own id.
-                if L19PlayScope.from(params: model.routeParams) != nil {
-                    CheinButton(lang == .en ? "This round's report" : "本局战报", kind: .secondary) {
-                        model.go("journey-report", params: model.routeParams.filter { $0.key == "activityId" || $0.key == "topicId" })
-                    }
-                    .padding(.top, CheinSpace.side)
-                }
-                CheinButton(L19Copy.myHistory.text(lang), kind: .secondary) { model.go("participation-list") }
-                    .padding(.top, CheinSpace.side)
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.bottom, CheinSpace.side)
             }
-            .padding(CheinSpace.side)
+            .background(CheinColor.settingsGround)
+            .safeAreaInset(edge: .bottom, spacing: 0) { dock }
         }
-        .background(CheinColor.settingsGround)
+    }
+
+    /// `finish(ended)` top: back on the left, share on the right.
+    private func topBar(title: String, picture: L19SharePicture.Made?, link: String?) -> some View {
+        HStack {
+            CheinBackButton { model.back() }
+                .background(.ultraThinMaterial, in: Circle())
+            Spacer(minLength: CheinSpace.side)
+            L19FinishShareButton(preview: title, picture: picture, link: link) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .buttonStyle(L19Press())
+            .accessibilityLabel(Text(L19Copy.share.text(lang)))
+        }
+        .frame(minHeight: CheinSpace.rowHeight)
+    }
+
+    /// The last chapter's picture as the card, only when there is one.
+    @ViewBuilder
+    private var lastChapterPicture: some View {
+        if let samplePicture {
+            pictureFrame(CheinPicture(samplePicture))
+        } else if let url = model.livePlay?.lastChapterPicture {
+            pictureFrame(CheinAsyncImage(url: url) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                CheinColor.raised
+            })
+        }
+    }
+
+    private func pictureFrame(_ image: some View) -> some View {
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: L19LiveMetric.finishPictureHeight)
+            .overlay { image }
+            .clipShape(CheinRadius.continuous(L19LiveMetric.cardRadius))
+            .accessibilityHidden(true)
+    }
+
+    /// 保存图片 | 分享: the result card as a picture (L19FinishResultCard), the share with the topic link when there is one.
+    private func pictureRow(title: String, picture: L19SharePicture.Made?, link: String?) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinSpace.side))
+            : AnyLayout(HStackLayout(spacing: CheinSpace.side))
+        return layout {
+            CheinButton(L19Copy.saveImage.text(lang), kind: .secondary, enabled: !model.savingPicture, haptic: .light,
+                        identifier: "play.finish.save") {
+                model.savePicture(picture)
+            }
+            L19FinishShareButton(preview: title, picture: picture, link: link) {
+                Text(L19Copy.share.text(lang))
+            }
+            .buttonStyle(L19CapsuleStyle())
+            .accessibilityIdentifier("play.finish.share")
+        }
+    }
+
+    /// date · play title, then the large title with the pill 已通关 / 已结束.
+    private func heading(_ record: L19FinishRecord, title: String, outcome: String) -> some View {
+        let line = [record.dateText, title.isEmpty ? nil : title].compactMap { $0 }.joined(separator: " · ")
+        let cleared = record.outcome == .cleared || record.outcome == .assisted
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinSpace.side / 2))
+            : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: CheinSpace.side))
+        return VStack(alignment: .leading, spacing: CheinSpace.side / 2) {
+            if !line.isEmpty {
+                L19Text(text: line, style: .footnote, color: CheinColor.textSecondary)
+            }
+            layout {
+                L19Text(text: title.isEmpty ? outcome : title, style: .title1, weight: .bold)
+                    .accessibilityAddTraits(.isHeader)
+                Text(outcome)
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(cleared ? CheinColor.primaryText : CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, L19LiveMetric.pillSide)
+                    .frame(minHeight: L19LiveMetric.barPillHeight)
+                    .background(cleared ? CheinColor.primaryFill : CheinColor.raised,
+                                in: CheinRadius.continuous(L19LiveMetric.pillRadius))
+                    .accessibilityIdentifier("play.finish.outcome")
+            }
+        }
+        .padding(.top, CheinSpace.side / 2)
+    }
+
+    /// 本局结局, 每一站 and 城市探索, each only when the record carries it.
+    @ViewBuilder
+    private func details(_ record: L19FinishRecord) -> some View {
+        if let quote = record.endingQuote {
+            L19Card {
+                L19Text(text: L19Copy.thisEnding.text(lang), style: .caption, weight: .semibold, color: CheinColor.textSecondary)
+                L19Text(text: quote, style: .body)
+            }
+        }
+        if !record.stamps.isEmpty {
+            L19SectionTitle(text: L19Copy.everyStop.text(lang))
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(record.stamps, id: \.id) { stamp in
+                    L19FinishRow(name: stamp.name, value: (stamp.assisted ? L19LiveCopy.assisted : L19LiveCopy.solved).text(lang))
+                }
+            }
+        }
+        let xp = record.earnedXP.flatMap { $0 > 0 ? $0 : nil }
+        if xp != nil || record.medalName != nil {
+            L19SectionTitle(text: L19Copy.cityExplore.text(lang))
+                .accessibilityAddTraits(.isHeader)
+            L19Card {
+                if let xp {
+                    L19Text(text: L19LiveCopy.explore(xp, lang: lang), style: .body, weight: .semibold)
+                }
+                if let medal = record.medalName {
+                    L19Text(text: "\(L19LiveCopy.medal.text(lang)) · \(medal)", style: .footnote, color: CheinColor.textSecondary)
+                }
+            }
+        }
+    }
+
+    /// 查看成绩 (journey-report for this play's own id) and 继续 (back).
+    private var dock: some View {
+        let report = model.routeParams.filter { $0.key == "activityId" || $0.key == "topicId" }
+        let scoped = L19PlayScope.from(params: model.routeParams) != nil || sample != nil
+        return VStack(spacing: CheinSpace.side / 2) {
+            if scoped {
+                CheinButton(L19Copy.viewScore.text(lang), haptic: .light, identifier: "play.finish.report") {
+                    model.go("journey-report", params: report)
+                }
+            }
+            CheinButton(L19Copy.continueWalk.text(lang), kind: scoped ? .secondary : .primary, haptic: .light,
+                        identifier: "play.finish.continue") {
+                model.back()
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, CheinSpace.side / 2)
+        // K3: the kit fade behind the dock; it covers the dock's own top padding first.
+        .cheinBottomFade(overlapping: CheinSpace.side / 2)
     }
 
     private func outcomeCopy(_ outcome: L19FinishRecord.Outcome) -> CheinCopy {

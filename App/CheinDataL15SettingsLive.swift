@@ -32,8 +32,15 @@ import UIKit
     var settingsChatsLast: Bool? { L15SettingsChatsLive.last(session) }
 
     /// 我的申诉 / 我的举报 read only through supplied leases (L16GrowthLive.appeals / reports); without one they cannot load.
+    /// 发票: only where the invoice pages open (`L13OrdersLive.invoicesOpen`); never for a US player (a Chinese tax
+    /// document; Apple sends the receipt). 成为商家 (`merchant-intro`) leads to the mini-program: not for a US player.
     func settingsHelpAvailable(_ route: String) -> Bool {
         switch route {
+        case "invoice-list":
+            guard legalMarket != .unitedStates else { return false }
+            return session.makeInvoiceLaunchPresentation() != nil
+        case "merchant-intro":
+            return legalMarket != .unitedStates
         case "appeal":
             guard let context = session.memberScoreReadIdentity.context else { return false }
             return session.composition.selectedMemberScoreReadApproval(context)?.capabilities.contains(.list) == true

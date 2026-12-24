@@ -64,6 +64,12 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
     public let applied: Bool
     /// The viewer may apply now (holds a ticket, no open relationship).
     public let canApply: Bool
+    /// The viewer holds no ticket for the team's session (the reason `canApply` is false, when it is).
+    public let needsTicket: Bool
+    /// The session the team plays (`activityId`, `activityName`, `startDate` of /api/team/nearby); nil when not sent.
+    public let activityID: Int?
+    public let activityName: String?
+    public let start: Date?
 
     public init(
         id: Int,
@@ -73,7 +79,11 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         maxMembers: Int?,
         distanceMeters: Double?,
         applied: Bool,
-        canApply: Bool
+        canApply: Bool,
+        needsTicket: Bool = false,
+        activityID: Int? = nil,
+        activityName: String? = nil,
+        start: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -83,6 +93,10 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         self.distanceMeters = distanceMeters
         self.applied = applied
         self.canApply = canApply
+        self.needsTicket = needsTicket
+        self.activityID = activityID
+        self.activityName = activityName
+        self.start = start
     }
 }
 
@@ -234,9 +248,26 @@ public struct L10TeamDetailData: Sendable, Equatable {
     public let leader: Bool
     /// The viewer may leave now (a member of a recruiting or full team).
     public let canLeave: Bool
+    /// The team's status as the server sent it; nil when unknown (then no status label is shown).
+    public let phase: L10TeamPhase?
+    /// True 公开招募, false 仅邀请, nil unknown.
+    public let publicRecruitment: Bool?
+    /// `seats.paidOccupied`: joined and holding a valid ticket (持有效票); nil unknown.
+    public let validTickets: Int?
+    /// `seats.pendingApplications`: applications awaiting review (待审申请); nil unknown.
+    public let pendingApplications: Int?
+    /// The viewer leads a recruiting or full team and may disband it.
+    public let canDisband: Bool
+    /// The viewer leads a recruiting team whose join mode is known: the 公开招募 switch may change it.
+    public let canChangeJoinMode: Bool
+    /// The activity the team plays (`ownerType` 2, `ownerId`): 回到游戏 opens play-session with it. Nil when unknown.
+    public let activityID: Int?
 
     public init(id: Int, title: String, joinedCount: Int?, maxMembers: Int?, inviteCode: String?,
-                members: [L10TeamMemberData], leader: Bool, canLeave: Bool) {
+                members: [L10TeamMemberData], leader: Bool, canLeave: Bool,
+                phase: L10TeamPhase? = nil, publicRecruitment: Bool? = nil,
+                validTickets: Int? = nil, pendingApplications: Int? = nil,
+                canDisband: Bool = false, canChangeJoinMode: Bool = false, activityID: Int? = nil) {
         self.id = id
         self.title = title
         self.joinedCount = joinedCount
@@ -245,7 +276,19 @@ public struct L10TeamDetailData: Sendable, Equatable {
         self.members = members
         self.leader = leader
         self.canLeave = canLeave
+        self.phase = phase
+        self.publicRecruitment = publicRecruitment
+        self.validTickets = validTickets
+        self.pendingApplications = pendingApplications
+        self.canDisband = canDisband
+        self.canChangeJoinMode = canChangeJoinMode
+        self.activityID = activityID
     }
+}
+
+/// `/api/team/info` status (TeamStatus): recruiting 0, full 1, in progress 2, ended 3, disbanded 4.
+public enum L10TeamPhase: Sendable, Equatable {
+    case recruiting, full, playing, ended, disbanded
 }
 
 public enum L10TeamLimits {
@@ -330,4 +373,38 @@ public protocol L10TeamsData: AnyObject {
     /// The server id of the team's group conversation, read fresh, for a team the viewer is still in.
     /// Fails with `L10TeamsDataMessage.offline`, `.notMember`, `.signedOut` or another message; never another chat.
     func teamConversationID(teamID: Int) async -> CheinLoad<Int>
+    /// The leader disbands the team (`TeamAction.disband`). `.done` only on the server's acknowledgement.
+    func disbandTeam(id: Int) async -> L10TeamWriteResult
+    /// The leader switches 公开招募 (`TeamAction.changeJoinMode`). `.done` only on the server's acknowledgement.
+    func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult
+    /// `POST /api/team/applications {teamId}` for a team the viewer leads. Nil: the block is not offered here (no session
+    /// lane, or the routes are not admitted for this market), and nothing is requested.
+    func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>?
+    /// 同意 / 拒绝 one applicant (`api/team/command` action handle). `.done` only when the server says APPLIED.
+    func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult
+}
+
+public extension L10TeamsData {
+    /// A source without leader writes: nothing is sent.
+    func disbandTeam(id: Int) async -> L10TeamWriteResult { .notSent }
+    func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult { .notSent }
+    func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>? { nil }
+    func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult { .notSent }
+}
+
+/// One open join request (`/api/team/applications` row: memberId, memberName, memberAvatar, applyMessage, appliedAt).
+public struct L10TeamApplicantData: Sendable, Equatable, Identifiable {
+    public let id: Int
+    public let name: String
+    public let avatar: URL?
+    public let message: String?
+    public let appliedAt: Date?
+
+    public init(id: Int, name: String, avatar: URL?, message: String?, appliedAt: Date?) {
+        self.id = id
+        self.name = name
+        self.avatar = avatar
+        self.message = message
+        self.appliedAt = appliedAt
+    }
 }

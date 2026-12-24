@@ -48,6 +48,34 @@ import Testing
     #expect(L19RootParams.filter("theme-picker", pushed).isEmpty)
 }
 
+/// std-roam-1223: a place opened from search, the passport or a topic keeps its node id; a walk's 查看本次记录 keeps
+/// the record id. Nothing else crosses into the roam and passport lanes.
+@Test func roamPagesKeepTheirOwnSelection() {
+    let pushed = ["id": "42", "name": "河畔咖啡"]
+    #expect(L03RootParams.filter("poi-detail", pushed) == ["id": "42"])
+    #expect(L03RootParams.filter("poi-detail", ["poiId": "7", "name": "x"]) == ["poiId": "7"])
+    #expect(L03RootParams.filter("roam-start", pushed) == ["id": "42"])
+    #expect(L03RootParams.filter("official-route", pushed) == ["id": "42"])
+    #expect(L03RootParams.filter("roam-map", pushed).isEmpty)
+    #expect(L04RootParams.filter("roam-record", ["ts": "server:9001", "id": "1"]) == ["ts": "server:9001"])
+    #expect(L04RootParams.filter("citynode-code", ["poiId": "3", "id": "1"]) == ["poiId": "3"])
+    #expect(L04RootParams.filter("roam-passport", ["ts": "1"]).isEmpty)
+}
+
+/// A place card opened from another area gets every key of `PlaceCardPlace.Key`, and nothing else.
+@Test func placeCardKeepsExactlyItsPlaceKeys() {
+    let keys = ["name", "sub", "lat", "lng", "addr", "phone", "open", "photo", "meet", "tz", "poi", "fav", "roam"]
+    var pushed: [String: String] = [:]
+    for (index, key) in keys.enumerated() { pushed[key] = "v\(index)" }
+    pushed["id"] = "1"
+    pushed["unknown"] = "x"
+    let passed = L03RootParams.filter("place-card", pushed)
+    #expect(Set(passed.keys) == Set(keys))
+    #expect(passed["lat"] == pushed["lat"])
+    #expect(passed["unknown"] == nil)
+    #expect(passed["id"] == nil)
+}
+
 @Test func homeOrderCardReachesTheOrderDetail() {
     let pushed = ["id": "992240", "title": "外滩钟声"]
     #expect(L13RootParams.filter("order-detail", pushed) == ["id": "992240"])

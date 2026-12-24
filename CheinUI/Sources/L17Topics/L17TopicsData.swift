@@ -18,10 +18,13 @@ public struct L17LiveIncomeRow: Sendable, Identifiable {
     public let dateZH: String
     public let dateEN: String
     public let income: Bool
-    /// Unsigned amount text, e.g. "23.40".
+    /// Unsigned amount text, e.g. "23.40"; empty when the server sent no amount (the row then shows none).
     public let amount: String
+    /// The row's currency code as the server sent it (`CNY`, `USD`); nil when it sent none.
+    public let currency: String?
 
-    public init(id: String, event: Int, title: String, dateZH: String, dateEN: String, income: Bool, amount: String) {
+    public init(id: String, event: Int, title: String, dateZH: String, dateEN: String, income: Bool, amount: String,
+                currency: String? = nil) {
         self.id = id
         self.event = event
         self.title = title
@@ -29,6 +32,7 @@ public struct L17LiveIncomeRow: Sendable, Identifiable {
         self.dateEN = dateEN
         self.income = income
         self.amount = amount
+        self.currency = currency
     }
 }
 
@@ -42,14 +46,21 @@ public struct L17LiveEarnings: Sendable {
     /// Month label for the 本月收入明细 link, e.g. "12月" / "Dec".
     public let monthZH: String
     public let monthEN: String
+    /// The balance's currency code as the server sent it; nil when it sent none.
+    public let currency: String?
+    /// False when the server sent no balance (`balance` is then 0 and the page shows a dash).
+    public let balanceSent: Bool
 
-    public init(balance: Double, withdrawable: Double?, pending: Double?, month: [L17LiveIncomeRow], monthZH: String, monthEN: String) {
+    public init(balance: Double, withdrawable: Double?, pending: Double?, month: [L17LiveIncomeRow], monthZH: String, monthEN: String,
+                currency: String? = nil, balanceSent: Bool = true) {
         self.balance = balance
         self.withdrawable = withdrawable
         self.pending = pending
         self.month = month
         self.monthZH = monthZH
         self.monthEN = monthEN
+        self.currency = currency
+        self.balanceSent = balanceSent
     }
 }
 
@@ -88,12 +99,15 @@ public struct L17LiveAnalysis: Sendable {
     public let income: [Double]
     public let withdraw: [Double]
     public let sources: [L17LiveSource]
+    /// The currency the figures are in (the ledger's, `CNY` first); nil when the rows name none.
+    public let currency: String?
 
-    public init(months: [String], income: [Double], withdraw: [Double], sources: [L17LiveSource]) {
+    public init(months: [String], income: [Double], withdraw: [Double], sources: [L17LiveSource], currency: String? = nil) {
         self.months = months
         self.income = income
         self.withdraw = withdraw
         self.sources = sources
+        self.currency = currency
     }
 }
 
@@ -353,6 +367,11 @@ public struct L17LiveThemeDetail: Sendable {
     /// 我的项目 rows of one tab ("topic", "activity", "template").
     func l17MyProjects(kind: String) async -> CheinLoad<[L17LiveProject]>
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult
+    /// True once the app has a my-project writer; while false the pages offer no card write (each would end in
+    /// "not available").
+    var l17ProjectWrites: Bool { get }
+    /// True when 取消活动 (a refund) may be sent: China only, behind the refund switch.
+    var l17CancelActivity: Bool { get }
     /// Public topic catalog (主题 tickets list).
     func l17Topics() async -> CheinLoad<[L17LiveTopic]>
     func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic>
@@ -384,6 +403,8 @@ public struct L17LiveThemeDetail: Sendable {
 }
 
 public extension L17TopicsData {
+    var l17ProjectWrites: Bool { false }
+    var l17CancelActivity: Bool { false }
     func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage> { .empty }
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
@@ -457,6 +478,10 @@ enum L17LiveCache {
     }
     /// True while a live provider is registered (signed-in app). The lane then never bridges to an old screen.
     static var isLive: Bool { provider != nil }
+    /// Card writes (上架, 下架, 删除, 取消活动) reach the server; false without a provider or while the writer is gated.
+    static var projectWrites: Bool { provider?.l17ProjectWrites ?? false }
+    /// 取消活动 may be offered (writer installed, China, refund switch on).
+    static var cancelActivity: Bool { provider?.l17CancelActivity ?? false }
 
     /// Numeric server id from a lane id (`live-12`, `live-topic-12`, `12`).
     nonisolated static func serverID(_ laneID: String?) -> Int? {
@@ -599,7 +624,8 @@ enum L17LiveCache {
     nonisolated static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
 
     static func income(_ row: L17LiveIncomeRow) -> L17Income {
-        L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount)
+        L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount,
+                  currency: row.currency)
     }
 
     static func doc(_ live: L17LiveDoc) -> L17Doc {

@@ -201,7 +201,7 @@ public struct PlaceCardSheet: View {
 
     private var showsFavourite: Bool {
         if let fixture { return fixture.favourite }
-        guard place.poiID != nil, let data = CheinData.resolve(PlaceCardFavouriteData.self) else { return false }
+        guard place.poiID != nil, let data = l03Live(PlaceCardFavouriteData.self) else { return false }
         return data.isAvailable
     }
 
@@ -211,7 +211,7 @@ public struct PlaceCardSheet: View {
             if favourited { favouriteHaptic += 1 }
             return
         }
-        guard let poi = place.poiID, let data = CheinData.resolve(PlaceCardFavouriteData.self), !favouriteBusy else { return }
+        guard let poi = place.poiID, let data = l03Live(PlaceCardFavouriteData.self), !favouriteBusy else { return }
         favouriteBusy = true
         favouriteError = false
         Task { @MainActor in
