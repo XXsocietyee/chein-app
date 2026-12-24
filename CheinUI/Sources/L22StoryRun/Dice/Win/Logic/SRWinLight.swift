@@ -249,10 +249,13 @@ struct SRWinInk: Equatable, Sendable {
         let low = SRGroundRGB(hex: tone.ground)
         return tone.isLight ? low.mixed(.white, 0.5) : low.mixed(SRGroundRGB(hex: tone.ink), 0.34)
     }
+    /// 铺了场景图的，看图上那块地真的有多亮。
+    static func light(_ floor: SRGroundRGB) -> Double { (0.3 * floor.r + 0.59 * floor.g + 0.11 * floor.b) / 255 }
+    static func pale(floor: SRGroundRGB) -> Double { SRWinPlan.smooth((light(floor) - 0.3) / 0.45) }
     /// 地本来有多白：越白，加上去的光越要收着，不然一片惨白。
     static func pale(_ tone: SRGroundTone) -> Double {
         let up = ground(tone)
-        return SRWinPlan.smooth(((0.3 * up.r + 0.59 * up.g + 0.11 * up.b) / 255 - 0.3) / 0.45)
+        return pale(floor: up)
     }
 }
 

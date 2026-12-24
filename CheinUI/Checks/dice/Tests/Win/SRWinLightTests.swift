@@ -163,5 +163,8 @@ final class SRWinLightTests: XCTestCase {
         }
         XCTAssertEqual(SRWinInk.pale(.make(look: .stardust, palette: .standard)), 0, accuracy: 0.2)
         XCTAssertEqual(SRWinInk.pale(.make(look: .stardust, palette: .white)), 1, accuracy: 0.01)
+        // 铺了场景图的看图上那块地：黑的地照常加亮，雪白的地改成染色
+        XCTAssertEqual(SRWinInk.pale(floor: SRGroundRGB(34, 35, 37)), 0, accuracy: 0.001)
+        XCTAssertEqual(SRWinInk.pale(floor: SRGroundRGB(219, 209, 186)), 1, accuracy: 0.03)
     }
 }

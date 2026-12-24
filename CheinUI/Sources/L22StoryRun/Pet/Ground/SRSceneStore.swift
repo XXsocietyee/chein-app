@@ -87,6 +87,11 @@ import SwiftUI
     }
 }
 
+/// 掷骰那块地此刻铺着的三张，按叠的先后；还没到就是 nil。只看，不占着。
+enum SRSceneShown {
+    @MainActor static func ground(_ scene: SRScenePictures.Scene) -> [CGImage]? { SRSceneStore.shared.images(scene, .ground) }
+}
+
 /// 票停在屏上时先把这一套这一色的场景图取到手机里。只有开了掷骰的才叫；没有图的外观和配色什么也不做。
 public enum StoryRunScene {
     @MainActor public static func early(look: String, palette: String) {
