@@ -6,13 +6,17 @@ Read-only audit. No app code, tests or project files changed.
 ## 1. Head and counts
 
 - Batch head used: `684858dda` (ui/batch-1222-b27), 2026-12-23.
-- Lanes done: L20, play-story, play-chapter (in progress: the other lanes follow).
+- Lanes done: L20, play-story, play-chapter, L15 (in progress: the other lanes follow).
 - Confirmed faults: 0. Not reachable: see section 3. Not settled: see section 4.
 
 ## 2. Confirmed faults
 
 | no. | page id | control | what happens in Release | file:line | way there | guest or signed in | smallest fix |
 |---|---|---|---|---|---|---|---|
+| L15-1 | settings (隐私与定位 sheet) | 关闭附近的人位置分享 | Sleeps 0.8 s, then toasts 已关闭附近的人位置分享. No server call. Fake success. | CheinUI/Sources/L15Account/SettingsScreen.swift:1172, 1243-1254, 1269-1278 | 我的 tab > gear 设置 (CheinUI/Sources/L01Frame/L01Me.swift:36) > `settings` is native when live (CheinUI/Sources/CheinRoute/CheinRoute.swift:166, 190) > L15 SettingsScreen (L15Account/Catalog.swift:194-195) > row 隐私与定位 (SettingsScreen.swift:72) > sheet (:348-350) > button (:1172) | guest and signed in | Call the existing `privacyDisableNearby()` of the live `L15SettingsData` (App/CheinDataL15SettingsLive.swift:325) and toast only on true, as PrivacyScreen.swift:905 does. |
+| L15-2 | settings (隐私与定位 sheet) | 撤回漫游定位同意 | Same 0.8 s sleep, then toasts 已撤回漫游定位同意. Nothing is withdrawn. Fake success. | SettingsScreen.swift:1198-1203, 1256-1267, 1269-1278 | same as L15-1 > button (:1198) | guest and signed in | Call the existing `privacyWithdrawRoam()` (App/CheinDataL15SettingsLive.swift:330), as PrivacyScreen.swift:412 does. |
+| L15-3 | privacy | 系统权限设置 | Only toasts 打开 iPhone 设置 › 城瘾. iPhone Settings never opens. Dead row. | CheinUI/Sources/L15Account/PrivacyScreen.swift:373-375 | 我的 tab > gear 设置 (CheinUI/Sources/L01Frame/L01Me.swift:36) > `settings` is native when live (CheinUI/Sources/CheinRoute/CheinRoute.swift:166, 190) > L15 SettingsScreen (L15Account/Catalog.swift:194-195) > 隐私与定位 (SettingsScreen.swift:72) > 城市定位与更多隐私设置 (:1159-1161) > privacy page (Catalog.swift:202-203), manage section drawn (PrivacyScreen.swift:139-140) > row (:373) | signed in | Open `UIApplication.openSettingsURLString`, as L02Discover/SavedNotify.swift:1232 does. |
+| L15-4 | settings (城瘾玩法 sheet) | the four step tiles (选一条路线, 报名拿票, 到点打卡, 盖下城市印章) | Each tap closes the sheet and toasts its own step title. Only closes the sheet. Dead row. | SettingsScreen.swift:607-610 | 我的 tab > gear 设置 (CheinUI/Sources/L01Frame/L01Me.swift:36) > `settings` is native when live (CheinUI/Sources/CheinRoute/CheinRoute.swift:166, 190) > L15 SettingsScreen (L15Account/Catalog.swift:194-195) > row 城瘾玩法 (SettingsScreen.swift:65) > HowToSheet (:388-390) > tile (:607) | guest and signed in | Draw the tiles as plain rows without a Button; keep 开始探索. |
 
 ## 3. Candidates not reachable in Release
 
@@ -26,7 +30,19 @@ Read-only audit. No app code, tests or project files changed.
 - poi-challenge sample quiz, photo and medal: only when `data == nil` (L20Play/Poi.swift:243-258); the live provider is always registered (App/CheinDataL20PlayLive.swift:197).
 - poi-challenge 这个地点的挑战暂未开放 (Poi.swift:153-156): the server's node status. An honest refusal, not a fault.
 
+### L15
+- Settings sample notification switches and 重新体验新手引导: only when `L15SettingsSource.data == nil`; Release registers it (SettingsScreen.swift:99, 116, 131).
+- Governance fixture rows and sample appeal: `!live && samplesAllowed` (SettingsScreen.swift:879-880).
+- 未成年模式, age gate, guardian auth: no L15MinorData provider is registered in App/, so not offered (SettingsScreen.swift:557-560).
+- About 检查更新 and sample contact menu: hidden when live (AboutScreen.swift:96, 307).
+- AccountShareSheet toast targets: Release draws `CheinShareTargets` (AccountSupport.swift:1561-1566).
+- Profile edit sample 城瘾号, 更换背景, city fields: live-gated (ProfileEditScreen.swift:401, 472, 1404).
+- Old App screens for settings, about, privacy, legal, deregister, marketing, profile-edit, address: native when live (CheinRoute.swift:166-173).
+
 ## 4. Not settled
 
 - poi-challenge, 确认 on the quiz step: when the server answers too far with a known distance, no note is set (L20Play/Poi.swift:228-232) and the quiz branch (Poi.swift:77-78) does not draw the 还差 N 米 pill. The tap ends with no message. Is a silent refusal a rule-E fault? If yes: set `live.note = message` for every `.tooFar`.
 - play-chapter cover: `L19ChapterCover` draws nothing when `liveChapterRead` turns nil while it is up, and it has no close (L19Games/L19ChapterPage.swift:157-161). Can a re-read (resume, reconnect) lock the chapter while the cover is open?
+- privacy page: between the first frame and the arrival of `privacySettings()` (PrivacyScreen.swift:813-814), `savesLive` is false (:885). A flip of 首页城市自动定位 or 附近的人位置分享 in that window toasts 已开启/已关闭 with no save (AccountSupport.swift:1532-1534). Is the switch drawn before the read ends?
+- legal page 分享 (LegalScreen.swift:55) and profile post 分享 (UserProfileScreen.swift:935): the real share sheet, but with the generic app text and link (AccountSupport.swift:1563), not the document or post. Is that a wrong target (type 4)?
+- settings 切换到商家端 (SettingsScreen.swift:285) opens the old `merchant-home` screen of another lane; not audited here.
