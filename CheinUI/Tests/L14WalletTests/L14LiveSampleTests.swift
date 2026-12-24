@@ -33,6 +33,20 @@ import Testing
         #expect(points.route.state == "normal")
     }
 
+    @Test func sheetStatesOpenTheirSheet() {
+        let session = L14Screen.session(pageID: "withdraw-history", state: "sheet-withdrawal", lang: .zh, params: [:])
+        #expect(session.sheet == .withdrawal)
+        #expect(session.pickedWithdrawal() != nil)
+        let points = L14Screen.session(pageID: "points-history", state: "sheet-point", lang: .zh, params: [:])
+        #expect(points.sheet == .point)
+        #expect(points.pickedPoint() != nil)
+        for page in L14Wallet.pages {
+            for state in page.states where state.hasPrefix("sheet-") {
+                #expect(L14Screen.sheetStates[state] != nil, "\(page.id)@\(state)")
+            }
+        }
+    }
+
     @Test func sampleStatesKeepTheSamples() {
         #expect(!L14Screen.session(pageID: "invoice-list", state: "normal", lang: .zh, params: [:]).isLive)
     }
