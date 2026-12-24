@@ -124,6 +124,21 @@ class LookWallet1224(unittest.TestCase):
                 errors += 1
         self.assertGreaterEqual(errors, 7, "the L12 error states moved")
 
+    def test_6_membership_key_cell_is_the_frame(self):
+        # `.r2ta-gk{width:100%;aspect-ratio:5/4;background-size:600% 400%}`: one sprite cell is the whole frame. A fixed
+        # square (`size * 2 - 8` = 312 pt in a ~272 pt frame) cut the key at top and bottom (b27-p4, ui-3 on #1106).
+        art = read(PASSES / "KeyArt.swift")
+        sprite = struct_body(art, "L12KeySprite")
+        self.assertIn("let cell: CGSize", sprite)
+        self.assertNotIn("box", sprite)
+        self.assertIn(".frame(width: cell.width, height: cell.height)", sprite)
+        self.assertIn("cell.width * CGFloat(L12KeySprite.columns), height: cell.height * CGFloat(L12KeySprite.rows)", sprite)
+        self.assertIn(".offset(x: -column * cell.width, y: -row * cell.height)", sprite)
+        spin = art[art.index("case .spin:"):art.index("case .intro, .idle:")]
+        self.assertIn("GeometryReader", spin)
+        self.assertIn("cell: proxy.size", spin)
+        self.assertNotIn("size * 2", art)
+
 
 if __name__ == "__main__":
     unittest.main()
