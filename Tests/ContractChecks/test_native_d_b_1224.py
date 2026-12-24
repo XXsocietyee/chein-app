@@ -387,5 +387,17 @@ class FreedRowsAfterTheirBranches(unittest.TestCase):
         self.assertIn("// The row text names the type", text)
 
 
+class AgeGateIsClosedWithoutItsStore(unittest.TestCase):
+    """age-gate: without the live birthday store and outside samples, 确认 would show a result that was never saved."""
+
+    def test_age_gate_shows_unavailable(self) -> None:
+        text = read(L15 / "MinorScreens.swift")
+        gate = text[text.index("struct AgeGateScreen: View"):text.index("struct MinorHelpButton: View")]
+        self.assertIn('private var source: CheinSource<L15MinorData> { L15MinorSource.source("age-gate") }', gate)
+        body = gate[gate.index("    var body: some View {"):gate.index("private var formPage: some View")]
+        self.assertIn("if closed {", body)
+        self.assertIn('CheinUnavailable(actionTitle: C("返回", "Back")) { hub.back() }', body)
+
+
 if __name__ == "__main__":
     unittest.main()
