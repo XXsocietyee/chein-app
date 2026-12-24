@@ -329,9 +329,11 @@ public struct L19QuestionRead: Sendable, Equatable {
     public let canHint: Bool
     /// 这一局的编号，重玩会换。题在本机存的东西按它分开。
     public let run: String
+    /// 限时的局取题那一刻还剩几秒，按服务器的钟算。不限时、服务器没给钟都是 nil。
+    public let secondsLeft: Int?
 
-    public init(kit: String, config: Data, title: String = "", stepwise: Bool = false, judge: Data? = nil, unsettled: Bool = false, canHint: Bool = false, run: String = "") {
-        self.run = run
+    public init(kit: String, config: Data, title: String = "", stepwise: Bool = false, judge: Data? = nil, unsettled: Bool = false, canHint: Bool = false, run: String = "", secondsLeft: Int? = nil) {
+        self.run = run; self.secondsLeft = secondsLeft
         self.kit = kit; self.config = config; self.title = title; self.stepwise = stepwise
         self.judge = judge; self.unsettled = unsettled; self.canHint = canHint
     }

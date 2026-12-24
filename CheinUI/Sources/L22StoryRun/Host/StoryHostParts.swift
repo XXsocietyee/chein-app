@@ -64,15 +64,9 @@ struct StoryHostPetFrame: View {
 struct StoryHostPetVisit: View {
     let visit: QZPetVisit, speaks: Bool, pet: Pet, pets: PetSheetStore, reduced: Bool
     var body: some View {
-        HStack(alignment: .top, spacing: -14) {
-            if speaks, !visit.line.isEmpty {
-                SRPetBubble(text: visit.line, tail: 0, underlined: visit.offersHint)
-                    .frame(maxWidth: 210, alignment: .trailing).fixedSize(horizontal: false, vertical: true)
-                    .transition(.scale(scale: 0.94, anchor: .bottomTrailing).combined(with: .opacity))
-            }
-            StoryHostPetFrame(pets: pets, sheet: PetSheet(pet, visit.act, .stage), reduced: reduced).frame(width: 150, height: 159)
-        }
-        .animation(reduced ? nil : .easeOut(duration: 0.25), value: speaks)
+        StoryHostPetFrame(pets: pets, sheet: PetSheet(pet, visit.act, .stage), reduced: reduced).frame(width: 150, height: 159)
+            .qzPetMove(visit, reduced: reduced)
+            .qzPetSays(visit, speaks: speaks, reduced: reduced)
     }
 }
 

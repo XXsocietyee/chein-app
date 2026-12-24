@@ -57,6 +57,10 @@ public struct QZPetVisit: Equatable, Sendable {
     public var beats: [Beat] = []
     /// 玩家把工具拿回去再动手，它就不垂头了，抬起来看着。只有排序有，底下没地方、只露一点头的时候也没有。
     public var canLookUp = false
+    /// 哪种题、是不是圆形句号：气泡照它换样子。外壳放它进来时填。
+    public var kind = QZKind.choice, isDot = false
+    /// 底下放不下气泡，这句话贴到「提示」旁边。
+    public var besideHint = false
 
     /// 抬头。抬过了、没有这回事就返回 false。
     public mutating func lookUp() -> Bool {

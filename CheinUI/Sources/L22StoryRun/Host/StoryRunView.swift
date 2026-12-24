@@ -514,7 +514,10 @@ public struct StoryRunView: View {
                 isWorking = false
                 guard !at.needsOldScreen else { given.insert(id); source.openOther(id); return }
                 desks[id] = desk
-                opened = Opened(stop: id, ask: StoryRunQuestion(at.question, missedBefore: at.missedBefore, passed: at.passed, answer: at.answer, node: ask.node), glyphs: readingGlyphs(), judge: at.judge)
+                // 问服务器花掉的那一会儿也算在时限里
+                var question = at.question
+                if let left = source.question(id)?.question.limit { question.limit = left }
+                opened = Opened(stop: id, ask: StoryRunQuestion(question, missedBefore: at.missedBefore, passed: at.passed, answer: at.answer, node: ask.node), glyphs: readingGlyphs(), judge: at.judge)
                 host.openStop(id, run)
             }
             return

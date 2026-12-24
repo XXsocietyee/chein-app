@@ -280,7 +280,8 @@ import QuestifyCore
             judge: check?.judge.flatMap(Self.data),
             unsettled: advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase),
             canHint: canHint,
-            run: String(state.sessionID)
+            run: String(state.sessionID),
+            secondsLeft: state.remainingSeconds(nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1000))
         ))
     }
 

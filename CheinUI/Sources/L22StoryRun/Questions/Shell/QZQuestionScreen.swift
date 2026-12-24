@@ -362,6 +362,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             feedback
             if shell.question.canHint { hintButton }
             if let left = shell.secondsLeft(model.now) { countdown(left) }
+            petTip
         }
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
@@ -461,6 +462,18 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .disabled(!shell.canHint)
         .opacity(titleShown ? (shell.canHint ? 1 : 0.35) : 0)
         .offset(x: layout.hintX, y: layout.hintY)
+    }
+
+    /// 排序太满时，有线索的那句话在「提示」右下。
+    private var petTip: some View {
+        ZStack(alignment: .topLeading) {
+            if let visit = model.visit, visit.besideHint, model.petSpeaks {
+                QZPetTip(text: visit.line, scale: min(1.3, textScale)) { model.petTapped() }
+                    .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .offset(x: -10)).combined(with: .opacity))
+            }
+        }
+        .offset(x: layout.hintX + 50, y: layout.hintY + 24)
+        .animation(reduced ? nil : .easeOut(duration: 0.26), value: model.petSpeaks)
     }
 
     // MARK: 看回应
@@ -583,7 +596,6 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             let dx: Double = inside || !side ? 0 : 190 * spot.scale
             let dy: Double = side ? 0 : (inside ? spot.sink : 170) * spot.scale
             petSlot(visit, model.petSpeaks)
-                .contentShape(Rectangle())
                 .onTapGesture { model.petTapped() }
                 .accessibilityAction { model.petTapped() }
                 .scaleEffect(spot.scale, anchor: .bottomTrailing)
@@ -609,7 +621,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 }
 
 /// 照网页的行高和字距排的一段字：先量这个字体自己一行多高、一个字多宽，再把差的补上。
-private struct QZShellText: View {
+struct QZShellText: View {
     let text: String, type: QZShellType, scale: Double, font: Font
     @State private var probe = CGSize.zero
 

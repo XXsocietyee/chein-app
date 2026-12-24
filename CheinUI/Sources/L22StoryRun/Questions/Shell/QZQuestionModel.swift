@@ -230,7 +230,7 @@ final class QZQuestionModel {
             var visit = QZShellPet.wrong(cue, spot: spot, pet: me.context.pet, hearts: me.hearts, misses: misses, canHint: me.shell.canHint, turn: me.turn,
                                          canLookUp: question.body.kind == .order && !place.isTight, tugs: question.body.kind == .sorting && !me.context.reduced)
             // 带提示的那句不能省，点它才有线索
-            if place.isTight, visit?.offersHint == false { visit?.line = "" }
+            if place.isTight { if visit?.offersHint == true { visit?.besideHint = true } else { visit?.line = "" } }
             me.turn += 1
             return visit
         }
@@ -266,7 +266,8 @@ final class QZQuestionModel {
         petTask = Task { [weak self] in
             // 至少等一拍，让回应先量好高度
             try? await Task.sleep(for: .seconds(max(0.05, delay)))
-            guard !Task.isCancelled, let self, let next = make(self) else { return }
+            guard !Task.isCancelled, let self, var next = make(self) else { return }
+            next.kind = self.shell.question.body.kind; next.isDot = next.kind == .choice && self.context.look.choiceStyle == .dot
             self.visit = next
             try? await Task.sleep(for: .seconds(0.03))
             guard !Task.isCancelled else { return }
