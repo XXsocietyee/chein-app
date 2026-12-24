@@ -1,0 +1,1141 @@
+import SwiftUI
+import CheinDesign
+import CheinAssets
+import CheinRoute
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// journey-settle on live data (`L05JourneySettleData`). Layout, order and texts are the approved page's
+/// (`JourneySettlePage`: R4 summary → 排行榜 → 评价 → 分享); every value is the server's. A part the server did not
+/// send is left out, never filled.
+struct JourneySettleLivePage: View {
+    let provider: any L05JourneySettleData
+    let ask: JourneySettleAsk?
+    @Environment(\.l05) private var l05
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @ScaledMetric(relativeTo: .title) private var starSize: CGFloat = 32
+    @State private var run: (any L05SettleRun)?
+    @State private var openedEpoch: Int?
+    @State private var step: Step = .normal
+    @State private var thanksShown = false
+    @State private var covers: [L05Cover] = []
+    @State private var toast: CheinCopy?
+    @State private var sealLanded = false
+    @State private var sealTaps = 0
+    @State private var shownScore = 0.0
+    @State private var successes = 0
+    @State private var warnings = 0
+
+    // Rating draft. Cleared when the page reads another run or another account.
+    @State private var stars = 0
+    @State private var dims = [0, 0, 0]
+    @State private var tags: Set<Int> = []
+    @State private var spoiler = false
+    @State private var review = ""
+    @State private var missingNote: L05SettleReview.Missing?
+    @State private var starTaps = 0
+    @State private var pickTaps = 0
+    @State private var toggleTaps = 0
+    @FocusState private var reviewFocused: Bool
+
+    // Share step.
+    @State private var shareTab = 0
+    @State private var cover: Image?
+    @State private var coverFor: String?
+    @State private var issuing = false
+    @State private var saving = false
+    /// The link the last 分享 tap issued; it lives only as long as the share sheet shows it.
+    @State private var issued: String?
+    /// The rank board last shown, kept on screen while the next read runs.
+    @State private var lastBoard: (key: String, entries: [L05SettleRankEntry])?
+
+    enum Step: String { case normal, rank, rate, share }
+
+    static let tagCopies: [CheinCopy] = [
+        CheinCopy(zh: "故事好", en: "Good story"),
+        CheinCopy(zh: "地点选得好", en: "Good places"),
+        CheinCopy(zh: "谜题有意思", en: "Clever puzzle"),
+        CheinCopy(zh: "路太远", en: "Too far to walk"),
+        CheinCopy(zh: "提示不够", en: "Not enough hints"),
+        CheinCopy(zh: "太难了", en: "Too hard")
+    ]
+    static let dimensionCopies: [CheinCopy] = [
+        CheinCopy(zh: "故事氛围", en: "Story mood"),
+        CheinCopy(zh: "互动玩法", en: "Interactive games"),
+        CheinCopy(zh: "路线实景", en: "Route view")
+    ]
+
+    private var live: L05SettleLive {
+        guard ask != nil else { return .missing }
+        return run?.l05Live ?? .loading
+    }
+
+    private var rank: L05SettleRank { run?.l05Rank ?? L05SettleRank() }
+    private var rate: L05SettleRate { run?.l05Rate ?? .idle }
+    private var signInShown: Bool { run?.l05SignInShown ?? false }
+
+    var body: some View {
+        L05Screen(title: CheinCopy(zh: "结算", en: "Checkout")) {
+            if case .ready(let content) = live {
+                ScrollView {
+                    readyBody(content)
+                        .padding(.top, 4)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .modifier(L05SettleRankRefresh(on: step == .rank) { await run?.l05RefreshRank() })
+                .safeAreaInset(edge: .bottom, spacing: 0) { cta(content) }
+            } else {
+                ScrollView { blockedBody }
+            }
+        }
+        .overlay {
+            if thanksShown {
+                L05RptThanks { go(.share) }
+                    .transition(.opacity)
+            }
+        }
+        .animation(reduce ? nil : CheinMotion.glass, value: thanksShown)
+        .overlay {
+            L05SheetStack(covers: $covers) { sheet in
+                if sheet.kind == "share", case .ready(let content) = live {
+                    shareSheet(content)
+                }
+            }
+        }
+        .l05Toast($toast)
+        .cheinHaptic(.selection, trigger: starTaps)
+        .cheinHaptic(.selection, trigger: pickTaps)
+        .cheinHaptic(.selection, trigger: toggleTaps)
+        .cheinHaptic(.success, trigger: sealTaps)
+        .cheinHaptic(.success, trigger: successes)
+        .cheinHaptic(.warning, trigger: warnings)
+        .onAppear { open(epoch: provider.l05SettleAccountEpoch) }
+        // Another account (or a sign-out): nothing of the last one stays on screen; the run is read again.
+        .onChange(of: provider.l05SettleAccountEpoch) { _, epoch in open(epoch: epoch) }
+        // As the old screen: once the sign-in sheet closes, the run is read again (signed in or not).
+        .onChange(of: signInShown) { was, now in
+            if was && !now { run?.l05Load() }
+        }
+        .onChange(of: rate) { was, now in
+            if now == .thanks && was != .thanks && step == .rate { thanksShown = true; successes += 1 }
+            if case .failed = now, was == .busy { warnings += 1 }
+        }
+        .onChange(of: rank) { _, now in keepBoard(now) }
+        .task(id: Self.coverKey(live)) { await loadCover() }
+    }
+
+    // MARK: Opening
+
+    private func open(epoch: Int) {
+        guard openedEpoch != epoch else { return }
+        openedEpoch = epoch
+        clearDraft()
+        step = .normal
+        thanksShown = false
+        covers = []
+        issued = nil
+        lastBoard = nil
+        shownScore = 0
+        guard let ask else { run = nil; return }
+        run = provider.l05OpenSettle(ask)
+        run?.l05Load()
+    }
+
+    private func clearDraft() {
+        stars = 0
+        dims = [0, 0, 0]
+        tags = []
+        spoiler = false
+        review = ""
+        missingNote = nil
+        reviewFocused = false
+    }
+
+    private func go(_ next: Step) {
+        reviewFocused = false
+        thanksShown = false
+        step = next
+        if next == .rank { run?.l05LoadRank() }
+    }
+
+    /// The approved page's state for what is on screen (`Catalog.swift`).
+    static func htmlState(_ live: L05SettleLive, step: Step, rate: L05SettleRate) -> String {
+        switch live {
+        case .loading: return "loading"
+        case .missing: return "missing-param"
+        case .signedOut: return "signed-out"
+        case .notFinished: return "not-ended"
+        case .failed, .gone: return "error"
+        case .ready:
+            guard step == .rate else { return step.rawValue }
+            switch rate {
+            case .thanks: return "rated"
+            case .failed(.kept): return "rate-failed"
+            case .failed(.blocked): return "rate-blocked"
+            case .failed: return "rate-denied"
+            case .idle, .busy: return "rate"
+            }
+        }
+    }
+
+    // MARK: States
+
+    @ViewBuilder
+    private var blockedBody: some View {
+        switch live {
+        case .loading, .ready:
+            L05RptDetailSkeleton()
+        case .missing:
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
+        case .signedOut:
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to view settlements"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { run?.l05SignIn() }
+        case .notFinished:
+            L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"), boxed: true)
+        case .gone:
+            // No HTML state: the report's own sentence and one way back.
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "这一局不存在或无权查看", en: "This run doesn't exist or you can't view it"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
+        case .failed:
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "结算暂未加载", en: "Settlement hasn’t loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true) { run?.l05Load() }
+        }
+    }
+
+    @ViewBuilder
+    private func readyBody(_ content: L05SettleContent) -> some View {
+        VStack(spacing: 0) {
+            switch step {
+            case .normal: summaryBody(content)
+            case .rank: rankBody(content)
+            case .rate: rateBody
+            case .share: shareBody(content)
+            }
+        }
+        .padding(.bottom, step == .rate || step == .share ? 0 : CheinSpace.side)
+    }
+
+    // MARK: normal
+
+    static func title(_ content: L05SettleContent) -> CheinCopy {
+        if let name = JourneyReportLiveMapping.text(content.title) { return CheinCopy(zh: name, en: name) }
+        return CheinCopy(zh: "本局", en: "This run")
+    }
+
+    static func resultCopy(_ result: L05SettleResult?) -> CheinCopy? {
+        switch result {
+        case .cleared: CheinCopy(zh: "已通关", en: "Cleared")
+        case .assisted: CheinCopy(zh: "辅助完成", en: "Completed with help")
+        case .ended: CheinCopy(zh: "已结束", en: "Ended")
+        case nil: nil
+        }
+    }
+
+    /// `已通关 · 12月10日`: each half only when the server sent it.
+    static func kicker(_ content: L05SettleContent) -> CheinCopy {
+        let result = resultCopy(content.result)
+        let date = JourneyReportLiveMapping.text(content.dateText)
+        let zh = [result?.zh, date].compactMap { $0 }.joined(separator: " · ")
+        let en = [result?.en, date].compactMap { $0 }.joined(separator: " · ")
+        return CheinCopy(zh: zh, en: en)
+    }
+
+    /// 分数 · 节点 · 本关 N 名, each one only when the server sent it.
+    private func stats(_ content: L05SettleContent) -> [L05RptStatItem] {
+        var items: [L05RptStatItem] = []
+        if content.score != nil {
+            items.append(L05RptStatItem(value: "\(Int(shownScore.rounded()))", label: CheinCopy(zh: "分数", en: "Score")))
+        }
+        if let nodes = JourneyReportLiveMapping.text(content.nodesText) {
+            items.append(L05RptStatItem(value: nodes, label: CheinCopy(zh: "节点", en: "Stops")))
+        }
+        if let place = content.rank, place > 0 {
+            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: "th"), label: CheinCopy(zh: "本关", en: "This level")) { go(.rank) })
+        }
+        return items
+    }
+
+    private func summaryBody(_ content: L05SettleContent) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CheinPlaySeal("印", size: 96, state: .on)
+                .modifier(L05RptDrop(index: 0, landed: sealLanded))
+                .frame(maxWidth: .infinity)
+                .padding(.top, 18)
+                .padding(.bottom, 22)
+                .accessibilityHidden(true)
+            L05RptMoment(title: Self.title(content), kicker: Self.kicker(content))
+            let items = stats(content)
+            if !items.isEmpty {
+                L05RptBigStats(items: items)
+                    .padding(.top, 22)
+            }
+            CheinPaperGroupHeader(CheinCopy(zh: "本局", en: "This run").text(lang))
+            CheinPlayGroup {
+                L05RptRow(action: { go(.share) }) {
+                    HStack(spacing: 14) {
+                        if let cover {
+                            cover
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 44, height: 44)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .accessibilityHidden(true)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            L05Text(copy: CheinCopy(zh: "纪念票根", en: "Souvenir stub"), style: .body, weight: .medium, color: CheinPaper.ink)
+                            L05Text(copy: CheinCopy(zh: "保存或分享", en: "Save or share"), style: .subhead, color: CheinPaper.ink2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "chevron.right")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink.opacity(0.38))
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 18)
+                    .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
+                }
+                L05RptPaperRow(
+                    lead: .icon("medal"),
+                    title: CheinCopy(zh: "排行榜", en: "Leaderboard"),
+                    value: JourneyReportLiveMapping.rank(content.rank),
+                    divider: true
+                ) { go(.rank) }
+                // What the old screen showed and the approved page has no cell for: plain rows of the same list.
+                if content.assistedCount > 0 {
+                    L05RptPaperRow(lead: .icon("hand.raised"), title: CheinCopy(zh: "辅助完成", en: "Assisted"),
+                                   value: CheinCopy(zh: "\(content.assistedCount) 站", en: content.assistedCount == 1 ? "1 stop" : "\(content.assistedCount) stops"),
+                                   divider: true)
+                }
+                if content.flawless {
+                    L05RptPaperRow(lead: .icon("sparkles"), title: CheinCopy(zh: "零提示", en: "No hints"),
+                                   value: CheinCopy(zh: "全站满分", en: "Full marks at every stop"), divider: true)
+                }
+                if let start = content.start {
+                    L05RptPaperRow(lead: .icon("flag"), title: CheinCopy(zh: "开局", en: "Start"), value: Self.startCopy(start), divider: true)
+                }
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .task(id: step) { await landSeal(content) }
+    }
+
+    static func startCopy(_ start: L05SettleStart) -> CheinCopy {
+        switch start {
+        case .desk: CheinCopy(zh: "桌面完成", en: "Finished at the desk")
+        case .alternate: CheinCopy(zh: "替代站开局", en: "Started at an alternate stop")
+        case .other(let label): CheinCopy(zh: label, en: label)
+        }
+    }
+
+    private func landSeal(_ content: L05SettleContent) async {
+        sealLanded = false
+        guard step == .normal else { return }
+        try? await Task.sleep(nanoseconds: 120_000_000)
+        guard !Task.isCancelled else { return }
+        sealLanded = true
+        sealTaps += 1
+        // `data-count`: 0 → score over 1.2 s, ease-out cubic (one value under Reduce Motion).
+        guard let score = content.score else { return }
+        await L05RptTween.run(seconds: 1.2, reduce: reduce) { k in
+            shownScore = Double(score) * L05RptTween.easeOutCubic(k)
+        }
+    }
+
+    // MARK: rank
+
+    private func rankBody(_ content: L05SettleContent) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            L05Text(copy: Self.title(content), style: .title3, weight: .bold)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, CheinRadius.s)
+            L05SettleRankBoard(rank: rank, kept: keptEntries, onScope: { run?.l05SelectRankScope($0) },
+                               onPeriod: { run?.l05SelectRankPeriod($0) }, onRetry: { run?.l05LoadRank() })
+        }
+        .padding(CheinSpace.side)
+        .frame(maxWidth: .infinity, alignment: .top)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .padding(.horizontal, CheinRadius.s)
+        .l05RptStagger(0)
+    }
+
+    private static func boardKey(_ rank: L05SettleRank) -> String {
+        "\(rank.scope?.rawValue ?? "-")|\(rank.period.rawValue)"
+    }
+
+    /// The board shown before this read, for the same tab and period (pull to refresh keeps the content).
+    private var keptEntries: [L05SettleRankEntry]? {
+        guard rank.phase == .loading, let lastBoard, lastBoard.key == Self.boardKey(rank) else { return nil }
+        return lastBoard.entries
+    }
+
+    private func keepBoard(_ now: L05SettleRank) {
+        if case .ready(let entries) = now.phase { lastBoard = (Self.boardKey(now), entries) }
+        if now.phase == .empty { lastBoard = nil }
+    }
+
+    // MARK: rate
+
+    private var rateNote: CheinCopy? {
+        if let missingNote {
+            return missingNote == .stars ? CheinCopy(zh: "先选星级", en: "Pick a star rating first") : CheinCopy(zh: "写一句再提交", en: "Write a line before submitting")
+        }
+        guard case .failed(let note) = rate else { return nil }
+        switch note {
+        case .kept: return CheinCopy(zh: "网络异常，星级和文字已保留，请重试", en: "Network error. Your stars and text are kept. Try again.")
+        case .blocked: return CheinCopy(zh: "这一局暂时不能评价", en: "This run can't be reviewed right now")
+        case .denied: return CheinCopy(zh: "评价暂时无法提交", en: "The review can't be submitted right now")
+        case .server(let text): return CheinCopy(zh: text, en: text)
+        }
+    }
+
+    private var rateBody: some View {
+        VStack(spacing: 0) {
+            if let rateNote {
+                L05NoteBanner(copy: rateNote)
+                    .padding(.bottom, CheinRadius.s)
+            }
+            L05Text(copy: CheinCopy(zh: "这一局怎么样？", en: "How was this game?"), style: .title2, weight: .heavy, align: .center)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, CheinRadius.s - 2)
+            starRow
+                .padding(.vertical, CheinSpace.side)
+            if stars > 0 {
+                VStack(spacing: 0) {
+                    ForEach(Array(Self.dimensionCopies.enumerated()), id: \.offset) { index, copy in
+                        dimensionRow(index, copy)
+                    }
+                    L05RptFlow(spacing: CheinRadius.xs) {
+                        ForEach(Array(Self.tagCopies.enumerated()), id: \.offset) { index, copy in
+                            tagButton(index, copy)
+                        }
+                    }
+                    .padding(.vertical, CheinRadius.s - 2)
+                }
+                .transition(.opacity)
+            }
+            spoilerRow
+                .padding(.vertical, CheinRadius.xs - 2)
+            reviewField
+                .padding(.vertical, CheinRadius.xs)
+        }
+        .padding(.horizontal, CheinSpace.titleToContent)
+        .animation(reduce ? nil : CheinMotion.glass, value: stars > 0)
+    }
+
+    private var starRow: some View {
+        HStack(spacing: CheinRadius.s - 2) {
+            ForEach(1...5, id: \.self) { mark in
+                Button {
+                    // MP `pickStar`: the overall star also fills every dimension still unrated.
+                    stars = mark
+                    dims = dims.map { $0 > 0 ? $0 : mark }
+                    missingNote = nil
+                    starTaps += 1
+                } label: {
+                    Image(systemName: "star.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: min(starSize, CheinHit.minimum), height: min(starSize, CheinHit.minimum))
+                        .foregroundStyle(mark <= stars ? CheinColor.warning : CheinColor.textPrimary.opacity(0.25))
+                        .scaleEffect(mark <= stars ? 1.1 : 1)
+                        .animation(reduce ? nil : CheinMotion.pop, value: stars)
+                        .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L05PressStyle())
+                .accessibilityLabel(Text(lang == .en ? (mark == 1 ? "1 star" : "\(mark) stars") : "\(mark)星"))
+                .accessibilityAddTraits(mark <= stars ? [.isSelected, .isButton] : [.isButton])
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func dimensionRow(_ index: Int, _ copy: CheinCopy) -> some View {
+        let dot = CheinSpace.titleToContent + CheinRadius.xs * 0.75
+        let scores = HStack(spacing: 0) {
+            ForEach(1...5, id: \.self) { mark in
+                let on = dims[index] == mark
+                Button {
+                    dims[index] = mark
+                    pickTaps += 1
+                } label: {
+                    Text("\(mark)")
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
+                        .frame(width: dot, height: dot)
+                        .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.1), in: Circle())
+                        .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(L05PressStyle())
+                .accessibilityLabel(Text(lang == .en ? "\(copy.en) \(mark)" : "\(copy.zh) \(mark)"))
+                .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
+            }
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: CheinRadius.s) {
+                L05Text(copy: copy, style: .footnote)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                scores
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                L05Text(copy: copy, style: .footnote)
+                scores
+            }
+        }
+    }
+
+    private func tagButton(_ index: Int, _ copy: CheinCopy) -> some View {
+        let on = tags.contains(index)
+        return Button {
+            if on { tags.remove(index) } else { tags.insert(index) }
+            missingNote = nil
+            toggleTaps += 1
+        } label: {
+            Text(copy.text(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CheinRadius.s + 1)
+                .frame(minHeight: CheinSpace.titleToContent + CheinRadius.xs)
+                .background {
+                    Capsule().fill(on ? CheinColor.primaryFill : Color.clear)
+                }
+                .overlay {
+                    Capsule().stroke(on ? Color.clear : CheinColor.textPrimary.opacity(0.2), lineWidth: 0.5)
+                }
+                .frame(minHeight: CheinSpace.hit)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L05PressStyle())
+        .accessibilityAddTraits(on ? [.isSelected, .isButton] : [.isButton])
+    }
+
+    private var spoilerRow: some View {
+        Button {
+            spoiler.toggle()
+            toggleTaps += 1
+        } label: {
+            HStack(alignment: .center, spacing: CheinRadius.xs) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                        .fill(spoiler ? CheinColor.primaryFill : Color.clear)
+                    RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                        .stroke(spoiler ? CheinColor.primaryFill : CheinColor.textTertiary, lineWidth: 1.5)
+                    Image(systemName: "checkmark")
+                        .font(.chein(.caption, weight: .bold))
+                        .foregroundStyle(CheinColor.primaryText)
+                        .opacity(spoiler ? 1 : 0)
+                }
+                .frame(width: CheinSpace.titleToContent - CheinRadius.xs / 2, height: CheinSpace.titleToContent - CheinRadius.xs / 2)
+                .animation(CheinMotion.press, value: spoiler)
+                .accessibilityHidden(true)
+                L05Text(copy: CheinCopy(zh: "含剧透内容（标记 [剧透] 折叠防误看）", en: "Contains spoilers (mark with [Spoiler] to fold and avoid accidents)"), style: .footnote, color: CheinColor.textSecondary)
+            }
+            .frame(minHeight: CheinSpace.hit)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(L05PressStyle())
+        .accessibilityAddTraits(spoiler ? [.isSelected, .isButton] : [.isButton])
+    }
+
+    private var reviewField: some View {
+        VStack(spacing: CheinRadius.xs) {
+            TextField(
+                "",
+                text: $review,
+                prompt: Text(CheinCopy(zh: "喜欢哪一站？", en: "Which stop did you like?").text(lang))
+                    .foregroundStyle(CheinColor.textTertiary),
+                axis: .vertical
+            )
+            .font(.chein(.body))
+            .foregroundStyle(CheinColor.textPrimary)
+            .focused($reviewFocused)
+            .lineLimit(2...8)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .topLeading)
+            .padding(CheinSpace.side + 2)
+            .background { L05FocusPad { reviewFocused = true } }
+            .background {
+                CheinRadius.continuous(CheinRadius.card)
+                    .fill(CheinColor.surface)
+                    .overlay {
+                        CheinRadius.continuous(CheinRadius.card)
+                            .fill(CheinColor.textPrimary.opacity(reviewFocused ? 0.12 : 0))
+                    }
+                    .animation(CheinMotion.glass, value: reviewFocused)
+            }
+            .accessibilityLabel(Text(CheinCopy(zh: "评价", en: "Review").text(lang)))
+            .onChange(of: review) { _, value in
+                if value.count > L05SettleReview.textLimit { review = String(value.prefix(L05SettleReview.textLimit)) }
+                missingNote = nil
+            }
+            HStack {
+                Spacer(minLength: 0)
+                Text("\(min(review.count, L05SettleReview.textLimit)) / \(L05SettleReview.textLimit)")
+                    .font(.chein(.caption))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinColor.textTertiary)
+            }
+            .padding(.horizontal, CheinRadius.xs - 2)
+        }
+    }
+
+    /// The draft as the server gets it: tags in the page's order and language.
+    private var draft: L05SettleReview {
+        L05SettleReview(stars: stars, dims: dims, spoiler: spoiler,
+                        tags: Self.tagCopies.indices.filter { tags.contains($0) }.map { Self.tagCopies[$0].text(lang) },
+                        text: review)
+    }
+
+    /// `rateSubmit`: 先选星级, then 写一句再提交; one write at a time; a rated run only shows 谢谢 again.
+    private func submit() {
+        if rate == .thanks { thanksShown = true; return }
+        if rate == .busy { return }
+        if rate == .failed(.blocked) { return }
+        let review = draft
+        if let missing = review.missing {
+            missingNote = missing
+            warnings += 1
+            return
+        }
+        reviewFocused = false
+        missingNote = nil
+        run?.l05Submit(review)
+    }
+
+    // MARK: share
+
+    private func shareBody(_ content: L05SettleContent) -> some View {
+        VStack(spacing: 0) {
+            L05RptTabs(
+                titles: [CheinCopy(zh: "帖文", en: "Posts"), CheinCopy(zh: "故事", en: "Story")],
+                index: $shareTab
+            )
+            .padding(.horizontal, CheinSpace.side)
+            Group {
+                if shareTab == 1 {
+                    L05SettleTicket(content: content, cover: cover, story: true)
+                } else {
+                    L05SettleTicket(content: content, cover: cover, story: false)
+                }
+            }
+            .padding(.vertical, CheinSpace.side)
+            .frame(maxWidth: .infinity)
+            posterSave(content)
+        }
+    }
+
+    private func ticket(_ content: L05SettleContent) -> some View {
+        L05SettleTicket(content: content, cover: cover, story: shareTab == 1)
+            .environment(\.cheinLang, lang)
+    }
+
+    private func posterSave(_ content: L05SettleContent) -> some View {
+        L05HitButton(haptic: .medium) {
+            guard !saving else { return }
+            saving = true
+            Task { @MainActor in
+                let saved = await CheinPhotoSave.save(ticket(content))
+                saving = false
+                if saved { successes += 1 } else { warnings += 1 }
+                toast = saved ? CheinCopy(zh: "纪念海报已保存", en: "Souvenir poster saved") : CheinCopy(zh: "保存失败，请重试", en: "Save failed. Please try again")
+            }
+        } label: {
+            HStack(spacing: CheinRadius.xs) {
+                L05Text(copy: CheinCopy(zh: "保存纪念海报", en: "Save commemorative poster"), style: .body, weight: .semibold, align: .center)
+                if saving {
+                    ProgressView().controlSize(.small).tint(CheinColor.textPrimary)
+                }
+            }
+            .frame(minHeight: CheinSpace.hit)
+            .padding(.horizontal, CheinRadius.xs)
+            .contentShape(Rectangle())
+        }
+        .disabled(saving)
+    }
+
+    /// 分享: the link is issued on the tap (it carries a referral token) and goes straight into the sheet.
+    private func share() {
+        guard !issuing else { return }
+        issuing = true
+        Task { @MainActor in
+            let link = await run?.l05IssueShareLink()
+            issuing = false
+            issued = link
+            covers.append(L05Cover(kind: "share", full: false, title: CheinCopy(zh: "分享", en: "Share")))
+        }
+    }
+
+    @ViewBuilder
+    private func shareSheet(_ content: L05SettleContent) -> some View {
+        let name = Self.title(content).text(lang)
+        L05SettleShareTargets(name: name, link: issued, image: rendered(content)) { toast = $0 }
+            .onDisappear { issued = nil }
+    }
+
+    private func rendered(_ content: L05SettleContent) -> Image? {
+        #if canImport(UIKit)
+        let renderer = ImageRenderer(content: ticket(content))
+        renderer.scale = 3
+        return renderer.uiImage.map { Image(uiImage: $0) }
+        #else
+        return nil
+        #endif
+    }
+
+    // MARK: cover picture
+
+    private static func coverKey(_ live: L05SettleLive) -> String {
+        if case .ready(let content) = live { return JourneyReportLiveMapping.https(content.coverURL) ?? "" }
+        return ""
+    }
+
+    /// The route cover, read once per address so the ticket on screen and the saved or shared picture are the same.
+    private func loadCover() async {
+        let key = Self.coverKey(live)
+        guard key != coverFor else { return }
+        coverFor = key
+        cover = nil
+        guard !key.isEmpty, let url = URL(string: key) else { return }
+        #if canImport(UIKit)
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 5
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200, !Task.isCancelled,
+              let image = UIImage(data: data) else { return }
+        cover = Image(uiImage: image)
+        #endif
+    }
+
+    // MARK: CTA
+
+    @ViewBuilder
+    private func cta(_ content: L05SettleContent) -> some View {
+        switch step {
+        case .rank:
+            L05RptCTA {
+                CheinButton(CheinCopy(zh: "评价与分享", en: "Reviews and sharing").text(lang)) { go(.rate) }
+                L05LinkButton(title: CheinCopy(zh: "完成", en: "Done")) { l05.back() }
+            }
+        case .rate:
+            L05RptCTA {
+                L05RptPrimary(
+                    title: CheinCopy(zh: "提交", en: "Submit"),
+                    busyTitle: CheinCopy(zh: "正在提交", en: "Submitting"),
+                    busy: rate == .busy
+                ) { submit() }
+                L05LinkButton(title: CheinCopy(zh: "跳过", en: "Skip")) { go(.share) }
+            }
+        case .share:
+            L05RptCTA(vertical: false) {
+                L05RptPrimary(title: CheinCopy(zh: "分享", en: "Share"), busy: issuing) { share() }
+                CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang), kind: .secondary) { l05.back() }
+            }
+        case .normal:
+            L05RptCTA {
+                Button(CheinCopy(zh: "评价与分享", en: "Rate and share").text(lang)) { go(.rate) }
+                    .buttonStyle(CheinPaperButtonStyle(prominent: true))
+                L05LinkButton(title: CheinCopy(zh: "完成", en: "Done")) { l05.back() }
+            }
+        }
+    }
+}
+
+/// Pull to refresh on the board step only (its list comes from the server and changes); the board stays on screen.
+private struct L05SettleRankRefresh: ViewModifier {
+    let on: Bool
+    let refresh: () async -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if on {
+            content.refreshable { await refresh() }
+        } else {
+            content
+        }
+    }
+}
+
+/// The share sheet of the live page: the system share with the ticket picture and the issued link, and copy link.
+/// Never the prototype's targets (those stay with the sample page).
+private struct L05SettleShareTargets: View {
+    let name: String
+    let link: String?
+    let image: Image?
+    var onOutcome: (CheinCopy) -> Void
+    @Environment(\.l05DismissSheet) private var dismissSheet
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+            CheinShareTargets(title: name, text: name, link: link, image: image) {
+                dismissSheet()
+                onOutcome(CheinShareTargets.copied)
+            }
+            .padding(.horizontal, CheinSpace.side)
+        }
+        .padding(.top, CheinSpace.side)
+        .padding(.bottom, CheinSpace.sectionTop)
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+}
+
+/// `§ticket` with live values: the cover (left out when none), ADMIT ONE, the title, place · score · day.
+/// Story: the cover with 我在…拿了第 N 名 (only with a place). The same view is saved and shared.
+struct L05SettleTicket: View {
+    let content: L05SettleContent
+    let cover: Image?
+    let story: Bool
+    @Environment(\.cheinLang) private var lang
+
+    private var title: CheinCopy { JourneySettleLivePage.title(content) }
+
+    var body: some View {
+        if story { storyTicket } else { postTicket }
+    }
+
+    private var facts: [CheinCopy] {
+        var items: [CheinCopy] = []
+        if let rank = JourneyReportLiveMapping.rank(content.rank) { items.append(rank) }
+        if let score = content.score { items.append(CheinCopy(zh: "\(score) 分", en: "\(score) pts")) }
+        if let day = JourneyReportLiveMapping.copy(content.dateText) { items.append(day) }
+        return items
+    }
+
+    private var postTicket: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let cover {
+                cover
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.xs / 2)
+                    .clipped()
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                L05Text(copy: CheinCopy(zh: "ADMIT ONE · 城瘾", en: "ADMIT ONE · Chein"), style: .caption, color: CheinColor.primaryText.opacity(0.5))
+                L05Text(copy: title, style: .title3, weight: .heavy, color: CheinColor.primaryText)
+                if !facts.isEmpty {
+                    HStack {
+                        ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
+                            if index > 0 { Spacer(minLength: CheinRadius.xs) }
+                            L05Text(copy: fact, style: .caption, color: CheinColor.primaryText)
+                                .monospacedDigit()
+                        }
+                    }
+                    .padding(.top, CheinRadius.xs - 2)
+                }
+            }
+            .padding(CheinRadius.s + 2)
+        }
+        .frame(width: CheinSpace.rowHeight * 4 + CheinSpace.titleToContent + CheinRadius.xs)
+        .background(L05RptPaper(warmth: 0.07))
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .shadow(color: CheinColor.settingsGround.opacity(0.5), radius: CheinSpace.side + CheinRadius.xs / 2, y: CheinSpace.side + CheinRadius.xs / 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var storyLine: CheinCopy? {
+        guard let rank = content.rank, rank > 0 else { return nil }
+        return CheinCopy(zh: "我在\(title.zh)拿了第 \(rank) 名", en: "I got No. \(rank) in \(title.en)")
+    }
+
+    private var storyTicket: some View {
+        ZStack(alignment: .bottomLeading) {
+            if let cover {
+                cover
+                    .resizable()
+                    .scaledToFill()
+                    .accessibilityHidden(true)
+            } else {
+                CheinColor.surface
+            }
+            if let storyLine {
+                L05Text(copy: storyLine, style: .title3, weight: .heavy)
+                    .shadow(color: CheinColor.settingsGround, radius: CheinRadius.xs, y: 2)
+                    .padding(CheinSpace.side)
+            }
+        }
+        .frame(
+            width: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.xs / 2,
+            height: CheinSpace.rowHeight * 6 + CheinSpace.side + 2
+        )
+        .clipShape(CheinRadius.continuous(CheinRadius.m))
+        .shadow(color: CheinColor.settingsGround.opacity(0.5), radius: CheinSpace.side + CheinRadius.xs / 2, y: CheinSpace.side + CheinRadius.xs / 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text((storyLine ?? title).text(lang)))
+    }
+}
+
+/// RJ.rankBoard with live rows: 全体 / 队内 tabs (only the tabs the run has), 累计 / 本周 for 全体 in the tab bar's
+/// menu, podium 2 · 1 · 3 when three places are known, the rows after them, and my own row pinned below.
+struct L05SettleRankBoard: View {
+    let rank: L05SettleRank
+    /// The last board of this tab and period, shown while it is read again.
+    let kept: [L05SettleRankEntry]?
+    let onScope: (L05SettleRankKind) -> Void
+    let onPeriod: (L05SettleRankPeriod) -> Void
+    let onRetry: () -> Void
+    @Environment(\.cheinLang) private var lang
+
+    private var entries: [L05SettleRankEntry]? {
+        if case .ready(let rows) = rank.phase { return rows }
+        return kept
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if rank.tabs.count > 1 {
+                L05RptTabs(titles: rank.tabs.map(Self.tabCopy), index: Binding(
+                    get: { rank.scope.flatMap { rank.tabs.firstIndex(of: $0) } ?? 0 },
+                    set: { index in if rank.tabs.indices.contains(index) { onScope(rank.tabs[index]) } }
+                ))
+            }
+            if rank.hasPeriod {
+                periodMenu
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            if let entries {
+                if entries.isEmpty {
+                    emptyState
+                } else if rank.scope == .team {
+                    Color.clear.frame(height: CheinRadius.s - 2)
+                    rowsGroup(entries)
+                } else {
+                    everyone(entries)
+                }
+            } else {
+                switch rank.phase {
+                case .loading, .ready:
+                    ProgressView()
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+                        .accessibilityLabel(Text(CheinCopy(zh: "加载中", en: "Loading").text(lang)))
+                case .empty:
+                    emptyState
+                case .failed:
+                    L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "榜单暂未加载", en: "The leaderboard hasn't loaded yet"),
+                              actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: onRetry)
+                }
+            }
+        }
+    }
+
+    static func tabCopy(_ kind: L05SettleRankKind) -> CheinCopy {
+        switch kind {
+        case .everyone: CheinCopy(zh: "全体", en: "Everyone")
+        case .team: CheinCopy(zh: "队内", en: "In team")
+        }
+    }
+
+    static func periodCopy(_ period: L05SettleRankPeriod) -> CheinCopy {
+        switch period {
+        case .all: CheinCopy(zh: "累计", en: "All time")
+        case .week: CheinCopy(zh: "本周", en: "This week")
+        }
+    }
+
+    /// What the old board offered and the approved page has no control for: a menu in the board's head.
+    private var periodMenu: some View {
+        Menu {
+            ForEach(L05SettleRankPeriod.allCases, id: \.self) { period in
+                Button {
+                    onPeriod(period)
+                } label: {
+                    if period == rank.period {
+                        Label(Self.periodCopy(period).text(lang), systemImage: "checkmark")
+                    } else {
+                        Text(Self.periodCopy(period).text(lang))
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: CheinRadius.xs / 2) {
+                L05Text(copy: Self.periodCopy(rank.period), style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+                Image(systemName: "chevron.down")
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: CheinSpace.hit)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(CheinCopy(zh: "榜单时段", en: "Leaderboard period").text(lang)))
+        .accessibilityValue(Text(Self.periodCopy(rank.period).text(lang)))
+    }
+
+    private var emptyState: some View {
+        L05Status(
+            symbol: "medal",
+            title: CheinCopy(zh: "榜单还没有人", en: "Nobody on the leaderboard yet"),
+            detail: CheinCopy(zh: "完成这一局就能上榜", en: "Finish this round to make the leaderboard")
+        )
+    }
+
+    /// Podium when places 1, 2 and 3 are all known; then the rest in the server's order; my row pinned below.
+    @ViewBuilder
+    private func everyone(_ entries: [L05SettleRankEntry]) -> some View {
+        let top = Self.podium(entries)
+        let rest = top == nil ? entries : entries.filter { ![1, 2, 3].contains($0.place ?? 0) }
+        let me = entries.first(where: \.mine)
+        VStack(spacing: 0) {
+            if let top {
+                HStack(alignment: .bottom, spacing: CheinRadius.xs) {
+                    podiumColumn(top.1, place: 2, block: CheinSpace.rowHeight + CheinRadius.xs, ring: CheinColor.textSecondary)
+                    podiumColumn(top.0, place: 1, block: CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.s + 2, ring: CheinColor.warning)
+                    podiumColumn(top.2, place: 3, block: CheinSpace.fieldHeight - CheinRadius.xs / 2, ring: CheinColor.textTertiary.opacity(0.8))
+                }
+                .padding(.top, CheinRadius.s - 2)
+                .padding(.bottom, CheinRadius.s + 2)
+            }
+            if !rest.isEmpty {
+                rowsGroup(rest.filter { !$0.mine })
+            }
+            if let me {
+                meRow(me)
+                    .padding(.top, CheinRadius.s - 2)
+            }
+        }
+    }
+
+    static func podium(_ entries: [L05SettleRankEntry]) -> (L05SettleRankEntry, L05SettleRankEntry, L05SettleRankEntry)? {
+        guard let first = entries.first(where: { $0.place == 1 }),
+              let second = entries.first(where: { $0.place == 2 }),
+              let third = entries.first(where: { $0.place == 3 }) else { return nil }
+        return (first, second, third)
+    }
+
+    @ViewBuilder
+    private func rowsGroup(_ rows: [L05SettleRankEntry]) -> some View {
+        if !rows.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(rows) { entry in row(entry) }
+            }
+            .padding(.vertical, CheinRadius.xs - 2)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            .clipShape(CheinRadius.continuous(CheinRadius.card))
+        }
+    }
+
+    private func name(_ entry: L05SettleRankEntry) -> CheinCopy {
+        if let name = JourneyReportLiveMapping.text(entry.name) { return CheinCopy(zh: name, en: name) }
+        return CheinCopy(zh: "玩家", en: "Player")
+    }
+
+    private func speech(_ entry: L05SettleRankEntry) -> String {
+        let who = name(entry).text(lang)
+        if let place = entry.place {
+            return lang == .en ? "No. \(place), \(who), \(entry.score)" : "第 \(place) 名，\(who)，\(entry.score)"
+        }
+        return lang == .en ? "\(who), \(entry.score)" : "\(who)，\(entry.score)"
+    }
+
+    private func podiumColumn(_ entry: L05SettleRankEntry, place: Int, block: CGFloat, ring: Color) -> some View {
+        VStack(spacing: CheinRadius.xs - 2) {
+            L05SettleAvatar(entry: entry, size: place == 1 ? CheinSpace.rowHeight + CheinRadius.s - 2 : CheinSpace.fieldHeight, ring: ring)
+            L05Text(copy: name(entry), style: .footnote, weight: .bold, align: .center)
+            L05Text(copy: CheinCopy(zh: entry.score, en: entry.score), style: .caption, color: CheinColor.textSecondary, align: .center)
+            Text("\(place)")
+                .font(.chein(.title1, weight: .black))
+                .italic()
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: block)
+                .background {
+                    UnevenRoundedRectangle(
+                        cornerRadii: RectangleCornerRadii(topLeading: CheinRadius.s, bottomLeading: 0, bottomTrailing: 0, topTrailing: CheinRadius.s),
+                        style: .continuous
+                    )
+                    .fill(LinearGradient(colors: [ring.opacity(0.4), ring.opacity(0)], startPoint: .top, endPoint: .bottom))
+                }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(speech(entry)))
+    }
+
+    private func row(_ entry: L05SettleRankEntry) -> some View {
+        HStack(spacing: CheinSpace.side) {
+            Text(entry.place.map { "\($0)" } ?? "–")
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(rank.scope == .team ? CheinColor.textPrimary : CheinColor.textTertiary)
+                .monospacedDigit()
+                .frame(minWidth: CheinSpace.titleToContent - 2, alignment: .leading)
+            L05SettleAvatar(entry: entry, size: CheinSpace.fieldHeight - CheinSpace.titleToContent)
+            L05Text(copy: name(entry), style: .body, weight: .medium)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(entry.score)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textTertiary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, CheinSpace.side + 2)
+        .padding(.vertical, CheinRadius.s)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(speech(entry)))
+    }
+
+    private func meRow(_ entry: L05SettleRankEntry) -> some View {
+        HStack(spacing: CheinSpace.side) {
+            Text(entry.place.map { "\($0)" } ?? "–")
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .monospacedDigit()
+                .frame(minWidth: CheinSpace.titleToContent - 2, alignment: .leading)
+            L05SettleAvatar(entry: entry, size: CheinSpace.fieldHeight - CheinSpace.titleToContent)
+            HStack(spacing: CheinRadius.xs / 2) {
+                L05Text(copy: name(entry), style: .body, weight: .medium)
+                Text(CheinCopy(zh: "我", en: "Me").text(lang))
+                    .font(.chein(.caption, weight: .medium))
+                    .foregroundStyle(CheinColor.primaryText)
+                    .padding(.horizontal, CheinRadius.xs + 1)
+                    .padding(.vertical, CheinRadius.xs / 2 - 1)
+                    .background(CheinColor.warning, in: Capsule())
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(entry.score)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.warning)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, CheinSpace.side + 2)
+        .padding(.vertical, CheinRadius.s)
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+        .background(CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text((lang == .en ? "Me, " : "我，") + speech(entry)))
+    }
+}
+
+/// The player's picture (https only) or the first letter of the name on a white disc.
+private struct L05SettleAvatar: View {
+    let entry: L05SettleRankEntry
+    let size: CGFloat
+    var ring: Color? = nil
+
+    var body: some View {
+        ZStack {
+            Circle().fill(CheinColor.primaryFill)
+            if let raw = JourneyReportLiveMapping.https(entry.avatarURL), let url = URL(string: raw) {
+                CheinRemotePicture(url: url, mode: .fill, fill: CheinColor.secondaryFill, ink: CheinColor.textSecondary)
+                    .clipShape(Circle())
+            } else if let letter = JourneyReportLiveMapping.text(entry.name)?.prefix(1) {
+                Text(String(letter))
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinColor.primaryText)
+            }
+        }
+        .frame(width: size, height: size)
+        .overlay {
+            if let ring {
+                Circle()
+                    .stroke(ring, lineWidth: CheinRadius.s / 4)
+                    .padding(-CheinRadius.s / 8)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
