@@ -292,5 +292,27 @@ class RowsStackAtLargestText(unittest.TestCase):
         self._assert_stacks(read(L05 / "Chrome.swift"), "struct L05Cell: View", "if let action {")
 
 
+class ServerListsRefresh(unittest.TestCase):
+    """Check 7: a page whose list or numbers come from the server has pull to refresh, and a failed read keeps
+    what is shown and says 加载失败 once."""
+
+    SAYS_FAILED = 'C("加载失败", "Couldn\'t load")'
+
+    def test_l15_pages_refresh(self) -> None:
+        for name in ("UserProfileScreen.swift", "FollowListScreen.swift", "AddressScreens.swift", "ConsentRecordScreen.swift",
+                     "SignedInDevicesScreen.swift", "SupportRequestsScreen.swift"):
+            with self.subTest(name):
+                self.assertIn(".refreshable {", read(L15 / name))
+
+    def test_l15_failed_refresh_keeps_the_rows(self) -> None:
+        for name in ("UserProfileScreen.swift", "FollowListScreen.swift", "AddressScreens.swift", "ConsentRecordScreen.swift"):
+            with self.subTest(name):
+                self.assertIn(self.SAYS_FAILED, read(L15 / name))
+        profile = read(L15 / "UserProfileScreen.swift")
+        self.assertIn("if livePosts == nil { livePostsFailed = true }", profile)
+        self.assertNotIn("livePosts = nil\n            livePostsFailed = true", profile)
+        self.assertIn('} else if memberPosts != nil, message != "signed-out" {', profile)
+
+
 if __name__ == "__main__":
     unittest.main()

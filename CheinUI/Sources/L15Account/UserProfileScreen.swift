@@ -166,6 +166,11 @@ struct UserProfileScreen: View {
         case .loading:
             phase = "loading"
         case .empty, .failed:
+            // Pull to refresh: a failed read keeps the profile on screen and says so once.
+            if liveSelf != nil, phase == "self" {
+                hub.say(C("加载失败", "Couldn't load"), haptic: .warning)
+                return
+            }
             phase = "error"
             return
         }
@@ -179,8 +184,8 @@ struct UserProfileScreen: View {
             livePosts = []
             livePostsFailed = false
         case .failed:
-            livePosts = nil
-            livePostsFailed = true
+            // Posts already shown stay; only a page without them shows the failure row.
+            if livePosts == nil { livePostsFailed = true } else { hub.say(C("加载失败", "Couldn't load"), haptic: .warning) }
         case .loading:
             break
         }
@@ -231,6 +236,9 @@ struct UserProfileScreen: View {
             if more {
                 // The rows already read stay, and so does the next page: a 重试 row reads it again.
                 memberPostsMoreFailed = true
+            } else if memberPosts != nil, message != "signed-out" {
+                // Pull to refresh: the posts already shown stay, and the failure is said once.
+                hub.say(C("加载失败", "Couldn't load"), haptic: .warning)
             } else {
                 memberPostsMoreFailed = false
                 memberPosts = nil
