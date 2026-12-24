@@ -531,7 +531,9 @@ private struct L10PickupCodeSheet: View {
                 .submitLabel(.join)
                 .onSubmit(submit)
                 .onChange(of: code) { _, next in
-                    if next.count > 20 { code = String(next.prefix(20)) }
+                    // Letters and digits only, upper case, six at most; a pasted message gives its one code.
+                    let kept: String = L10TablesCode.typed(next)
+                    if kept != next { code = kept }
                 }
                 .opacity(0.02)
                 .accessibilityLabel(Text(CheinCopy(zh: "六位加入码", en: "Six-character join code").text(lang)))
@@ -540,8 +542,11 @@ private struct L10PickupCodeSheet: View {
                     Text(index < chars.count ? String(chars[index]) : "")
                         .font(.chein(.title2, weight: .bold))
                         .monospaced()
+                        // Large type: one letter per cell, scaled down rather than widening the row past the page.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                         .foregroundStyle(CheinPaper.ink)
-                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 56)
                         .background(CheinPaper.card, in: CheinRadius.continuous(12))
                         .overlay(
                             CheinRadius.continuous(12)

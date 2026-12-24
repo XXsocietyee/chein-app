@@ -324,6 +324,15 @@ enum L10TablesCode {
         String(raw.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(6))
     }
 
+    /// What the six-cell field keeps of typed or pasted text: when the text holds exactly one six-character run of
+    /// letters and digits (a code inside a message), that one; otherwise capitals and digits only, at most six.
+    static func typed(_ raw: String) -> String {
+        let runs: [Substring] = raw.split(whereSeparator: { (c: Character) -> Bool in !(c.isASCII && (c.isLetter || c.isNumber)) })
+        let sixes: [Substring] = runs.filter { $0.count == 6 }
+        if runs.count > 1, sixes.count == 1, let only = sixes.first { return only.uppercased() }
+        return clean(raw)
+    }
+
     /// Exactly six letters or digits (spaces and dashes allowed between them).
     static func exact(_ raw: String) -> String? {
         let bare = raw.uppercased().filter { $0 != " " && $0 != "-" }
