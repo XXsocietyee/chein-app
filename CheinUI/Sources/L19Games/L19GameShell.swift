@@ -46,11 +46,11 @@ enum L19GameFile {
         return nil
     }
 
-    /// zz-games.js titles (i18n.js English): 城市大富翁 City Monopoly, 城市迷雾 City Mist, 城市定向 City Orienteering.
+    /// zz-games.js titles (i18n.js English): 城市大富翁 City Monopoly, 城市迷雾 City Fog, 城市定向 City Orienteering.
     static func title(for pageID: String) -> CheinCopy {
         switch pageID {
         case "monopoly": return CheinCopy(zh: "城市大富翁", en: "City Monopoly")
-        case "city-fog": return CheinCopy(zh: "城市迷雾", en: "City Mist")
+        case "city-fog": return CheinCopy(zh: "城市迷雾", en: "City Fog")
         default: return CheinCopy(zh: "城市定向", en: "City Orienteering")
         }
     }

@@ -1101,7 +1101,7 @@ private enum L19XmasLine {
         "新濠天地 · 8米金色几何树　大堂8米几何金树，南门花园还有13米金鹿和整点泡泡秀": "City of Dreams· 8 m golden geometric tree 　 8m geometric golden tree in the lobby; a 13m golden deer and an hourly bubble show in the South Gate garden",
         "美狮美高梅 · 视博广场巨树　玻璃天幕下的巨型树和圣诞村": "MGM Cotai· Spectacle plaza giant tree 　 Giant tree and Christmas village under a glass canopy",
         "葡京人H853 · 复古风圣诞树　三棵复古风圣诞树，像回到2000年": "Lisboeta H853· retro Christmas tree 　 Three retro Christmas trees, like going back to 2000",
-        "议事亭前地 · 发光方块童话树　发光方块叠成的树，底座是童话城堡": "Council Pavilion Square· Glowing block fairy-tale tree 　 A tree of stacked glowing cubes on a fairy-tale castle base",
+        "议事亭前地 · 发光方块童话树　发光方块叠成的树，底座是童话城堡": "Senado Square · Glowing block fairy-tale tree 　 A tree of stacked glowing cubes on a fairy-tale castle base",
         "塔石广场 · 圣诞市集大树　市集大树，有旋转木马和小火车": "Tashi Square· Christmas market tree 　 Market tree, with a carousel and a little train",
         "三里屯南区 · 优衣库橱窗树　橱窗里的红球格子树，顺路看": "Sanlitun South· Uniqlo Window Tree 　 The red-ball grid tree in the window, worth a look on the way",
         "三里屯太古里 · 心愿之树　礼盒造型楼体装置，配星点心愿之树": "Sanlitun Taikoo Li· Wish Tree 　 Gift-box-shaped building installation with a wish tree of stars",
