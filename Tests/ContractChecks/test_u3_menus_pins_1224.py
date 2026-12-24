@@ -110,7 +110,8 @@ class EventShareOpensAfterTheMenu(unittest.TestCase):
     def test_compose_rows_wait_like_add_place(self):
         compose = code('L06Messages/PostComposeSheet.swift')
         more = block(compose, 'private var moreActions: [CheinPopupAction] {')
-        self.assertEqual(more.count('try? await Task.sleep(for: .milliseconds(350))'), 3)
+        self.assertEqual(more.count('await CheinSystemPopupGate.closed()'), 3)
+        self.assertNotIn('Task.sleep', more)
         self.assertNotIn(') { sheet = .activity }', more)
         self.assertNotIn(') { sheet = .club }', more)
 
@@ -230,8 +231,12 @@ class ShareInOneStep(unittest.TestCase):
         self.assertIn('if CheinData.samplesAllowed {\n                L17IconButton(name: "ellipsis"', theme)
         self.assertIn('if CheinData.samplesAllowed {\n                    L17TplDockShare(label: L17Copy("分享主题模板"', theme)
         info = code('L17Topics/Info.swift')
-        self.assertIn('CheinShareLink.link("subpackageA/pages/infomationdetail/infomationdetail?id=\\(session.docID)")', info)
-        self.assertIn('.contains(phase), CheinData.samplesAllowed || shareLink != nil {', info)
+        self.assertIn('guard provider != nil, let path = Self.sharePath(docID: session.docID) else { return nil }', info)
+        path = block(info, 'nonisolated static func sharePath(docID: String) -> String? {')
+        self.assertIn('docID.hasPrefix("info-")', path)
+        self.assertIn('return "subpackageA/pages/infomationdetail/infomationdetail?id=\\(id)"', path)
+        # Release: only on the read article (no other article's or sample's title while loading or after an error).
+        self.assertIn('if CheinData.samplesAllowed ? ["normal", "loading", "error"].contains(phase) : (phase == "normal" && shareLink != nil) {', info)
         self.assertIn('share: CheinData.samplesAllowed ? nil : L17Share(text: shareText, link: shareLink)', info)
 
     def test_shelf_card_menu_has_no_app_link_share_in_release(self):

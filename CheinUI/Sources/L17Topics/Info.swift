@@ -360,8 +360,9 @@ struct L17InfoDetail: View {
                 .accessibilityHidden(!titleInBar)
         }
         // proto `ifd.nav`: share stays on the loading skeleton and the load error (12-21 pairs).
-        // Release: 分享 only with the article's own link; previews keep the approved share.
-        if ["normal", "loading", "error"].contains(phase), CheinData.samplesAllowed || shareLink != nil {
+        // Release: 分享 only with the article's own link, and only once the article itself is read (while it loads or
+        // after an error the page has no title of its own to send); previews keep the approved states.
+        if CheinData.samplesAllowed ? ["normal", "loading", "error"].contains(phase) : (phase == "normal" && shareLink != nil) {
             ToolbarItem(placement: .l17Trail) {
                 L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share"),
                               share: CheinData.samplesAllowed ? nil : L17Share(text: shareText, link: shareLink)) {
@@ -484,8 +485,16 @@ struct L17InfoDetail: View {
     /// The article's own link: the guide-article page the app's link router opens as info-detail
     /// (`NativeSessionLinkPage`), by the live article's server id. nil in previews and for a non-server id.
     private var shareLink: String? {
-        guard provider != nil, Int(session.docID) != nil else { return nil }
-        return CheinShareLink.link("subpackageA/pages/infomationdetail/infomationdetail?id=\(session.docID)")
+        guard provider != nil, let path = Self.sharePath(docID: session.docID) else { return nil }
+        return CheinShareLink.link(path)
+    }
+
+    /// The article page's path by its server id, from either form the page gets: `12` (a link) or `info-12` (the list
+    /// and 其他文章). A sample id (`d1`) has none.
+    nonisolated static func sharePath(docID: String) -> String? {
+        let raw = docID.hasPrefix("info-") ? String(docID.dropFirst("info-".count)) : docID
+        guard let id = Int(raw), id > 0, String(id) == raw else { return nil }
+        return "subpackageA/pages/infomationdetail/infomationdetail?id=\(id)"
     }
 }
 

@@ -16,3 +16,13 @@ import Testing
 @Test func previewPlayKeepsTheSamplePush() {
     #expect(L17PlayLink.params(topicLaneID: nil, live: false) == [:])
 }
+
+// 玩法详情 分享: the article's page link by its server id, opened from a link (`12`) or from the list (`info-12`).
+@Test func anArticleSharesItsPageInBothIDForms() {
+    let path = "subpackageA/pages/infomationdetail/infomationdetail?id=12"
+    #expect(L17InfoDetail.sharePath(docID: "12") == path)
+    #expect(L17InfoDetail.sharePath(docID: "info-12") == path)
+    #expect(L17InfoDetail.sharePath(docID: "d1") == nil)
+    #expect(L17InfoDetail.sharePath(docID: "") == nil)
+    #expect(L17InfoDetail.sharePath(docID: "info-012") == nil)
+}
