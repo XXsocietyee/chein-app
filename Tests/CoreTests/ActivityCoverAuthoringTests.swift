@@ -237,6 +237,14 @@ extension ActivityCoverAuthoringTests {
         h.wire.bytes = Data(#"{"code":200,"url":"http://other.oss-cn-hangzhou.aliyuncs.com/a.jpg"}"#.utf8)
         do { _ = try await h.service.upload(h.review(), current: { true }); XCTFail() } catch { XCTAssertEqual(error as? ActivityCoverFailure, .unknown) }
     }
+    func testUnavailablePictureCheckKeepsTheServersReason() async throws {
+        for status in [200, 503] {
+            let h = try CoverHarness(); h.wire.bytes = Data(#"{"code":503,"msg":"Synthetic check unavailable"}"#.utf8); h.wire.status = status
+            do { _ = try await h.service.upload(h.review(), current: { true }); XCTFail() }
+            catch { XCTAssertEqual(error as? ActivityCoverFailure, .rejected("Synthetic check unavailable")) }
+            XCTAssertNil(try h.service.pending(target: .existing(41), session: h.session))
+        }
+    }
     func testOnlyTheSchemeOfAnAliyunBucketAddressChanges() {
         XCTAssertEqual(RetainedImageOrigin.secured("http://b.oss-cn-shanghai.aliyuncs.com/x/y.m4a?a=http://z"), "https://b.oss-cn-shanghai.aliyuncs.com/x/y.m4a?a=http://z")
         for same in ["https://b.oss-cn-shanghai.aliyuncs.com/a.jpg", "http://images.example.test/a.jpg", "http://b.oss-cn-shanghai.aliyuncs.com.evil.test/a.jpg",

@@ -154,7 +154,8 @@ public enum ActivityCoverWire {
             try check(original, current: current)
             guard response.0.count <= 64 * 1024,
                   let envelope = try? JSONDecoder().decode(Envelope.self, from: response.0) else { throw ActivityCoverFailure.unknown }
-            if [400, 401, 403, 404, 413, 415, 422].contains(envelope.code),
+            // 503: the server could not check the picture and says so in its own words; nothing was stored.
+            if [400, 401, 403, 404, 413, 415, 422, 503].contains(envelope.code),
                response.1 == 200 || response.1 == envelope.code {
                 try journal.clear(record); throw ActivityCoverFailure.rejected(envelope.msg ?? "")
             }
