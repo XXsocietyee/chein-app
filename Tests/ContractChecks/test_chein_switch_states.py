@@ -23,6 +23,20 @@ class CheinSwitchStates(unittest.TestCase):
         self.assertIn("control.thumbTintColor = control.isOn ? ground : ink", paint)
         self.assertIn(".accessibilityRepresentation", src)
 
+    def test_changed_reads_the_binding_back(self):
+        # UISwitch flips by itself: after writing, it must show what the page kept, never write the read-back.
+        src = (KIT / "CheinSwitch.swift").read_text(encoding="utf-8")
+        changed = re.search(r"@objc func changed\(_ control: UISwitch\) \{(.*?)\n        \}\n", src, re.S).group(1)
+        self.assertIn("isOn.wrappedValue = control.isOn", changed)
+        self.assertIn("Task { @MainActor", changed)
+        after = changed[changed.index("Task { @MainActor"):]
+        self.assertIn("CheinSwitchSync.correction(shown: control.isOn, wanted: self.isOn.wrappedValue)", after)
+        self.assertIn("control.setOn(value, animated: true)", after)
+        self.assertNotIn("wrappedValue =", after)
+        update = re.search(r"func updateUIView\(.*?\n    \}", src, re.S).group(0)
+        self.assertIn("context.coordinator.isOn = $isOn", update)
+        self.assertIn("CheinSwitchSync.correction(shown: control.isOn, wanted: isOn)", update)
+
     def test_both_kit_places_use_it(self):
         defaults = (KIT / "CheinDefaultsKit.swift").read_text(encoding="utf-8")
         body = re.search(r"private struct CheinToggleBody: View \{(.*?)\n\}", defaults, re.S).group(1)

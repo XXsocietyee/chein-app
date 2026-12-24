@@ -34,6 +34,13 @@ public struct CheinSwitch: View {
     }
 }
 
+/// What the switch must do so it shows the page's value: `nil` leaves it, a value is the state to set.
+public enum CheinSwitchSync {
+    public static func correction(shown: Bool, wanted: Bool) -> Bool? {
+        shown == wanted ? nil : wanted
+    }
+}
+
 #if os(iOS)
 
 private struct CheinSwitchControl: UIViewRepresentable {
@@ -55,7 +62,7 @@ private struct CheinSwitchControl: UIViewRepresentable {
     func updateUIView(_ control: UISwitch, context: Context) {
         context.coordinator.isOn = $isOn
         context.coordinator.player = player
-        if control.isOn != isOn { control.setOn(isOn, animated: true) }
+        if let value = CheinSwitchSync.correction(shown: control.isOn, wanted: isOn) { control.setOn(value, animated: true) }
         control.isEnabled = enabled
         Self.paint(control, player: player)
     }
@@ -76,9 +83,19 @@ private struct CheinSwitchControl: UIViewRepresentable {
             self.isOn = isOn
         }
 
+        /// `UISwitch` flips by itself. Write what the person asked for, then, once the page has had its turn (a setter
+        /// may refuse, ask first or fail on the server), show what the binding holds. The read-back never writes the
+        /// binding; `updateUIView` follows later changes the same way.
         @objc func changed(_ control: UISwitch) {
             isOn.wrappedValue = control.isOn
             CheinSwitchControl.paint(control, player: player)
+            Task { @MainActor [weak self, weak control] in
+                guard let self, let control else { return }
+                if let value = CheinSwitchSync.correction(shown: control.isOn, wanted: self.isOn.wrappedValue) {
+                    control.setOn(value, animated: true)
+                    CheinSwitchControl.paint(control, player: self.player)
+                }
+            }
         }
     }
 }
