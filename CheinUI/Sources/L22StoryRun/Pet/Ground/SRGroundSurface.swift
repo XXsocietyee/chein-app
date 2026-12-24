@@ -130,7 +130,7 @@ final class SRGroundSurface: MTKView {
     private struct Paint {
         var lit = SIMD4<Float>.zero, ink = SIMD4<Float>.zero, accent = SIMD4<Float>.zero, accent2 = SIMD4<Float>.zero, shadow = SIMD4<Float>.zero
         var paper = SIMD4<Float>.zero, sky = SIMD4<Float>.zero
-        var patch = SIMD4<Float>.zero, patchAlpha = 0.0, word = 0.0
+        var patch = SIMD4<Float>.zero, patchAlpha = 0.0
     }
 
     init(kit: SRGroundKit) {
@@ -186,13 +186,10 @@ final class SRGroundSurface: MTKView {
         paint.shadow = color(SRGroundRGB(hex: tone.shadow)); paint.sky = color(SRGroundRGB(hex: tone.sky))
         if let sheet = tone.sheet { paint.paper = color(sheet.base) }
         if let road = tone.road {   // 这一层自己就是整块底：近处、远处、天
-            paint.lit = color(SRGroundRGB(hex: road.near)); paint.ink = color(SRGroundRGB(hex: road.far)); paint.patch = color(SRGroundRGB(hex: road.sky)); paint.patchAlpha = 0; paint.word = 0
+            paint.lit = color(SRGroundRGB(hex: road.near)); paint.ink = color(SRGroundRGB(hex: road.far)); paint.patch = color(SRGroundRGB(hex: road.sky)); paint.patchAlpha = 0
             return
         }
         paint.patch = color(patch.color); paint.patchAlpha = patch.alpha
-        // 按骰子平时停的地方算，骰子滚走时字底下不跟着忽明忽暗。
-        let word = tone.wordShade(camera: next.camera, dieLuminance: next.light.dieLuminance)
-        paint.word = next.light.air ? 0 : word.color == .black ? word.alpha : -word.alpha
     }
 
     private func wake() {
@@ -279,7 +276,7 @@ final class SRGroundSurface: MTKView {
         slots[14] = f(camera.horizon, Double(drawableSize.height / bounds.height), DGCamera.eye, tone.isPaved ? SRGroundTexture.paperMelt : SRGroundTexture.melt)
         let ruts = assets.texture.ruts
         for i in 0..<2 { slots[15 + i] = i < ruts.count ? f(ruts[i].x, ruts[i].half, ruts[i].sway, ruts[i].phase) : f(0, 1, 0, 0) }
-        slots[17] = f(ruts.first?.bend ?? 0, 0, 0, paint.word)
+        slots[17] = f(ruts.first?.bend ?? 0, 0, 0, 0)
         slots[18] = paint.paper; slots[19] = with(paint.sky, input.light.townDim)
     }
 

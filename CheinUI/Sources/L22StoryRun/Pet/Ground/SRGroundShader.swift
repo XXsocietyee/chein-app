@@ -5,7 +5,7 @@ import Foundation
 /// 常量一律四个一组，免得两边对齐方式不一样：
 ///  0 k t pool patchAlpha ｜ 1 wet rain snow sun ｜ 2 neon light tooth _ ｜ 3 patchColor _
 ///  4 lit push ｜ 5 ink pan ｜ 6 accent width ｜ 7 accent2 height ｜ 8 die.xz pet.xz ｜ 9 paperOrigin.xz scroll focal
-/// 10–13 四圈波 x z age strength ｜ 14 horizon pixelsPerPoint eye melt ｜ 15、16 车辙 x half sway phase ｜ 17 车辙 bend _ _ 字底下压多少
+/// 10–13 四圈波 x z age strength ｜ 14 horizon pixelsPerPoint eye melt ｜ 15、16 车辙 x half sway phase ｜ 17 车辙 bend
 /// 18 纸的本色 _ ｜ 19 远处的底色、纸城暗下去多少
 enum SRGroundShader {
     static let slots = 20
@@ -203,8 +203,6 @@ enum SRGroundShader {
             A = over(A, mix(ac, float3(1.0), 0.4), clamp(rg, 0.0, 1.0) * 0.42 * (1.0 - j));
         }
         A = over(A, v[3].rgb, min(1.0, exp(-dot(e1, e1)) * 1.25) * v[0].w);
-        // 提示那几行字底下：正数往黑压，负数往白压
-        A = over(A, float3(v[17].w < 0.0 ? 1.0 : 0.0), abs(v[17].w) * smoothstep(0.75, 0.83, px.y / v[7].w));
         float a = A.a * (below > 0.0 ? meltAt(below, v) : 0.0);
         return float4(A.rgb * a, a);
     }

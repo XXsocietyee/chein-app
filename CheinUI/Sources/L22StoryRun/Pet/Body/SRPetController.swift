@@ -380,15 +380,15 @@ private extension SRPetCanvas {
         for k in strips.indices {
             guard k < layers.count else { strips[k].forEach { $0.isHidden = true; $0.contents = nil }; continue }
             if strips[k].isEmpty {
-                strips[k] = bands.map { _ in let l = CALayer(); l.contentsGravity = .resize; Self.silence(l); water.addSublayer(l); return l }
+                strips[k] = bands.map { _ in let l = CALayer(); l.contentsGravity = .resize; l.minificationFilter = .trilinear; Self.silence(l); water.addSublayer(l); return l }
             }
             let picture = layers[k], unit = picture.unit, inner = picture.cell.inner
             for (band, l) in zip(bands, strips[k]) {
                 let middleUp = (band.low + band.high) / 2 * tall
-                l.isHidden = false; l.contents = picture.image; l.opacity = Float(band.alpha * picture.alpha)
+                l.isHidden = false; l.contents = picture.image; l.opacity = Float(band.alpha * picture.alpha); l.minificationFilterBias = Float(band.blur)
                 l.contentsRect = CGRect(x: unit.minX, y: unit.minY + (inner.y + (1 - SRPetPlace.foot - band.high) * inner.height) * unit.height, width: unit.width, height: (band.high - band.low) * inner.height * unit.height)
-                l.bounds = CGRect(x: 0, y: 0, width: p.cell.width * picture.cell.across, height: (band.high - band.low) * tall * SRPetReflection.squeeze)
-                l.position = CGPoint(x: middle + band.shift * p.cell.width + p.shear * middleUp, y: foot + middleUp * SRPetReflection.squeeze)
+                l.bounds = CGRect(x: 0, y: 0, width: p.cell.width * picture.cell.across, height: (band.high - band.low) * tall)
+                l.position = CGPoint(x: middle + band.shift * p.cell.width + p.shear * middleUp, y: foot + middleUp)
                 l.setAffineTransform(CGAffineTransform(scaleX: p.scaleX * flip, y: -1))
             }
         }
@@ -462,11 +462,10 @@ struct SRPetBubble: View {
     var tail = 0.0, underlined = false, say = SRPetPlace.Say()
     @ScaledMetric(relativeTo: .callout) private var grown = 1.0
     var body: some View {
-        let letter = say.letter * grown
+        let letter = say.letter * grown, words = SRWrap.fold(text, per: min(SRWrap.say, say.most / letter))
         SRPetBubbleFold(widest: say.most) {
-            Text(SRWrap.fold(text, per: min(SRWrap.say, say.most / letter)))
-                .font(.system(size: letter, weight: .medium)).underline(underlined)
-                .foregroundStyle(Color(white: 0.07))
+            Text(Self.full(words)).hidden().overlay(alignment: .topLeading) { Text(words).underline(underlined).foregroundStyle(Color(white: 0.07)) }
+                .font(.system(size: letter, weight: .medium))
                 .multilineTextAlignment(.leading).lineSpacing(max(0, say.line - say.letter * 1.193))
         }
             .padding(.vertical, say.above + max(0, say.line - say.letter * 1.193) / 2).padding(.horizontal, say.side)
@@ -477,6 +476,10 @@ struct SRPetBubble: View {
                     }
                     .compositingGroup().shadow(color: .black.opacity(0.18), radius: 12, y: 6)
             }
+    }
+    /// 系统把行尾的句号收窄半格，网页留整格。拿整格的字撑出宽度，画的还是原来那句。
+    private static func full(_ words: String) -> String {
+        words.split(separator: "\n", omittingEmptySubsequences: false).map { line in line.last.map { "。，！？、；：".contains($0) } == true ? line.dropLast() + "口" : line }.joined(separator: "\n")
     }
 }
 

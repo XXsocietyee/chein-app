@@ -9,6 +9,8 @@ struct SRDuelInk: Equatable, Sendable {
     var sky: String
     /// 地是不是亮的。
     var isLight: Bool
+    /// 顶栏、下面那几行字背后压多暗。数照网页：末世才压，顶上白天那格不压，下面只压黄、红、蓝三格。
+    var top = 0.0, low = 0.0
 
     static let hp = "#ff453a", luck = "#34c759"
     static let paper = "#fbf4e2", paperInk = "#241a10", spark = "#fff6d8"
@@ -25,7 +27,8 @@ struct SRDuelInk: Equatable, Sendable {
 
     static func make(look: DGLook, palette: DGPalette) -> SRDuelInk {
         let tone = SRGroundTone.make(look: look, palette: palette), c = plate(look, palette)
-        return SRDuelInk(look: look, ink: tone.ink, bg: c.bg, panel: c.panel, accent: tone.accent, sky: tone.sky, isLight: tone.isLight)
+        return SRDuelInk(look: look, ink: tone.ink, bg: c.bg, panel: c.panel, accent: tone.accent, sky: tone.sky, isLight: tone.isLight,
+                         top: look == .survival && palette != .white ? 0.55 : 0, low: look == .survival ? [.yellow: 0.28, .red: 0.1, .blue: 0.08][palette] ?? 0 : 0)
     }
 
     private static func plate(_ look: DGLook, _ palette: DGPalette) -> (bg: String, panel: String) {

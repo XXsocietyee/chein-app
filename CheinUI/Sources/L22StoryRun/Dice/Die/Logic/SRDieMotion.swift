@@ -29,8 +29,8 @@ struct SRDieMotion: Sendable {
     var camera: DGCamera { didSet { if camera.width != oldValue.width || camera.height != oldValue.height { moveHome() } } }
     /// 减弱动态：每一步都直接到结果。
     var reduced = false
-    /// 正等着玩家动手，可以自己先晃一下示范。
-    var inviting = true { didSet { if inviting != oldValue { nudge.reset() } } }
+    /// 正等着玩家动手：里面的光一直呼吸，不歇。
+    var inviting = true
     /// 外面给的光，nil 是自己呼吸。
     var heat: Double?
     /// 上一步到现在发生的事，读完要清。
@@ -50,7 +50,7 @@ struct SRDieMotion: Sendable {
     private var from = (position: DGVec3(0, 0, 0), rotation: SRQuat.identity), pace = 0.0, paceTime = 0.42
     private var turning: (from: SRQuat, to: SRQuat, t: Double, time: Double)?
     private var stand: SRQuat
-    private var nudge = DGNudge(), beckon: Double?, clock = 0.0, quiet = 0.0
+    private var clock = 0.0, quiet = 0.0
 
     static let radius = SRDieGeometry.radius
     static let floor = SRDieGeometry.inner * SRDieGeometry.radius
@@ -78,8 +78,8 @@ struct SRDieMotion: Sendable {
 
     var tempo: SRDieTempo {
         guard visible else { return .still }
-        if flying || mode == .held || mode == .dropping || mode == .returning || turning != nil || beckon != nil || body.moving { return .lively }
-        // 停下来没人碰，二十秒以后里面的光也歇了，省电；等玩家动手的时候五秒就要示范一次，不歇。
+        if flying || mode == .held || mode == .dropping || mode == .returning || turning != nil || body.moving { return .lively }
+        // 停下来没人碰，二十秒以后里面的光也歇了，省电；等玩家动手的时候不歇。
         if reduced { return .still }
         return mode == .idle && inviting || quiet < 20 ? .shimmer : .still
     }
@@ -99,7 +99,6 @@ struct SRDieMotion: Sendable {
         guard mode == .hidden else { return }
         position = home
         rotation = stand
-        nudge.reset()
         if reduced { mode = .idle; beats.append(.landed(strength: 0)); return }
         mode = .dropping
         lift = falling ? 9 : 1.3
@@ -115,7 +114,6 @@ struct SRDieMotion: Sendable {
     mutating func grab() {
         guard canGrab else { return }
         if mode == .resting { body.darken() }
-        endBeckon()
         if turning != nil { turning = nil; beats.append(.turned) }
         mode = .held
         carry = SRDieCarry(position: position, rotation: rotation)
@@ -139,7 +137,6 @@ struct SRDieMotion: Sendable {
 
     mutating func toss(velocityX: Double, velocityY: Double, seed: UInt64) {
         guard mode == .held || canGrab else { return }
-        endBeckon()
         if turning != nil { turning = nil; beats.append(.turned) }
         carry = nil
         body.darken()
@@ -192,7 +189,7 @@ struct SRDieMotion: Sendable {
     private mutating func land(_ face: Int, _ end: (position: DGVec3, rotation: SRQuat)) {
         position = end.position
         rotation = end.rotation
-        loop = nil; plan = nil; joined = nil; carry = nil; turning = nil; beckon = nil
+        loop = nil; plan = nil; joined = nil; carry = nil; turning = nil
         mode = .resting
         heat = nil
         quiet = 0
@@ -206,10 +203,10 @@ struct SRDieMotion: Sendable {
     /// 太久没有点数：飞回手里，可以再扔。
     mutating func comeBack() {
         guard mode != .hidden, mode != .dropping, mode != .returning else { return }
-        loop = nil; plan = nil; joined = nil; carry = nil; beckon = nil
+        loop = nil; plan = nil; joined = nil; carry = nil
         body.darken()
         body.turn(to: 20)
-        if reduced { position = home; rotation = stand; mode = .idle; nudge.reset(); beats.append(.home); return }
+        if reduced { position = home; rotation = stand; mode = .idle; beats.append(.home); return }
         from = (position, rotation)
         let far = SRDieMath.length(SRDieMath.sub(position, home))
         paceTime = 0.3 + min(0.3, far * 0.03)
@@ -223,7 +220,6 @@ struct SRDieMotion: Sendable {
     mutating func turn(toLuck count: Int, duration: Double) {
         let n = min(5, max(0, count))
         guard canGrab else { beats.append(.turned); return }
-        endBeckon()
         let az = atan2(-position.x, -position.z), to = n == 5 ? SRDieGeometry.restCap(azimuth: az) : SRDieGeometry.rest(face: n == 0 ? 20 : n, azimuth: az)
         if mode == .resting { body.darken(); mode = .idle }
         body.turn(to: n == 0 ? 20 : n)
@@ -238,21 +234,12 @@ struct SRDieMotion: Sendable {
         body.darken()
         heat = nil
         if reduced { body.finish() }
-        if mode == .resting { mode = .idle; stand = rotation; nudge.reset() }
-    }
-
-    private mutating func endBeckon() {
-        guard beckon != nil else { return }
-        beckon = nil
-        rotation = stand
-        position.y = Self.floor
-        body.want(.seam, 0, 6)
+        if mode == .resting { mode = .idle; stand = rotation }
     }
 
     // MARK: 每一帧
 
-    /// demo：旁白开着就不靠示范。
-    mutating func step(_ dt: Double, demo: Bool = true) {
+    mutating func step(_ dt: Double) {
         guard visible, dt > 0 else { return }
         clock += dt
         quiet += dt
@@ -261,7 +248,7 @@ struct SRDieMotion: Sendable {
         case .held: stepHeld(dt)
         case .dropping: stepDrop(dt)
         case .returning: stepReturn(dt)
-        case .idle, .resting: stepStand(dt, demo: demo)
+        case .idle, .resting: stepStand(dt)
         case .hidden: break
         }
         switch mode { case .looping, .rolling, .resting, .hidden: break; default: body.attend() }
@@ -332,7 +319,7 @@ struct SRDieMotion: Sendable {
                 body.kick(v)
                 beats.append(.landed(strength: v))
                 fall *= -0.34
-            } else { fall = 0; mode = .idle; nudge.reset() }
+            } else { fall = 0; mode = .idle }
         }
         position.y = Self.floor + lift + stepTurn(dt)   // 一边弹一边转
     }
@@ -344,44 +331,30 @@ struct SRDieMotion: Sendable {
         var p = SRDieMath.mix(from.position, home, e)
         p.y = max(p.y + sin(pace * .pi) * 1.4, SRDieGeometry.drop(rotation) * Self.radius)
         position = p
-        if pace >= 1 { position = home; rotation = stand; mode = .idle; nudge.reset(); beats.append(.home) }
+        if pace >= 1 { position = home; rotation = stand; mode = .idle; beats.append(.home) }
     }
 
     /// 转身走一帧。转的时候角会往下戳，返回要抬高多少才不钻地。
     private mutating func stepTurn(_ dt: Double) -> Double {
         guard var t = turning else { return 0 }
         t.t = min(1, t.t + dt / t.time)
-        guard t.t < 1 else { turning = nil; rotation = t.to; nudge.reset(); beats.append(.turned); return 0 }
+        guard t.t < 1 else { turning = nil; rotation = t.to; beats.append(.turned); return 0 }
         turning = t
         rotation = t.from.blend(to: t.to, SRDieMath.ease(t.t))
         return SRDieGeometry.drop(rotation) * Self.radius - Self.floor
     }
 
     /// 等着的时候光慢慢呼吸，转身时也不停。
-    private mutating func breathe() { body.want(.heat, max(heat ?? 0, 0.10 + 0.05 * sin(clock * 1.9)), 4) }
+    private mutating func breathe() { body.want(.heat, max(heat ?? 0, reduced ? 0.10 : 0.10 + 0.05 * sin(clock * 1.9)), 4) }
 
-    private mutating func stepStand(_ dt: Double, demo: Bool) {
+    private mutating func stepStand(_ dt: Double) {
         if turning != nil {
             position.y = Self.floor + stepTurn(dt)
             if mode == .idle { breathe() }
             return
         }
         guard mode == .idle else { return }
-        if reduced {
-            // 不会动，就一直亮着，说的是同一件事。
-            let on = inviting && demo
-            body.want(.heat, max(heat ?? 0, on ? 0.45 : 0.1), 4); body.want(.seam, on ? 0.6 : 0, 4)
-            return
-        }
         breathe()
-        if nudge.tick(now: clock, busy: !inviting || !demo || beckon != nil) { beckon = 0; stand = rotation; body.kick(0.5); body.want(.seam, 0.5, 6) }
-        if let b = beckon {
-            let t = b + dt, p = SRDieBeckon.pose(at: t)
-            if t >= SRDieBeckon.length { endBeckon(); beats.append(.landed(strength: 0.12)); return }
-            beckon = t
-            rotation = SRQuat(axis: DGVec3(0, 0, 1), angle: p.tilt) * stand
-            position.y = SRDieGeometry.drop(rotation) * Self.radius + p.lift
-        }
     }
 }
 

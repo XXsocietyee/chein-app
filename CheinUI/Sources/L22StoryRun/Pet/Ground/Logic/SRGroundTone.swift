@@ -150,28 +150,6 @@ public struct SRGroundTone: Equatable, Sendable {
         return (target, Double(step) * 0.02)
     }
 
-    /// 掷骰的提示写在屏幕下边 wordRow 以下，正好在骰子那摊光里。按这一条里最亮（或最暗）的情况算，往反方向压到 4.5 为止。
-    public static let wordRow = 0.84
-    public func wordShade(camera: DGCamera, die: DGGround = DGGround(distance: 14.1, x: 0), dieLuminance: Double? = nil) -> (color: SRGroundRGB, alpha: Double) {
-        let word = SRGroundRGB(hex: ink), base = SRGroundRGB(hex: ground), bright = word.luminance > base.luminance
-        let row = camera.distance(atScreenY: camera.height * Self.wordRow) + camera.push
-        let away = (die.distance + 1.6 - row) / 5.4, near = away > 0 ? exp(-away * away) : 1
-        var worst = base
-        if bright {
-            worst = worst.mixed(SRGroundRGB(255, 242, 214), sun * 0.14).mixed(SRGroundRGB(237, 245, 255), snow * 0.2)
-        } else {
-            worst = worst.mixed(.black, look == .paper ? 0.035 : look == .survival ? 0.2 * wet + 0.05 : look == .cyber ? 0.18 : 0)
-        }
-        let patch = self.patch(dieLuminance: dieLuminance), light = SRGroundRGB(hex: lit), wordLight = word.luminance
-        // 光和垫底谁更碍事就按谁算；光本身帮忙的（浅底深字）不算它的好处。
-        for color in [worst.mixed(light, near * pool), worst.mixed(light, near * pool).mixed(patch.color, min(1, near * 1.25) * patch.alpha)]
-            where SRGroundRGB.contrast(wordLight, color.luminance) < SRGroundRGB.contrast(wordLight, worst.luminance) { worst = color }
-        let target: SRGroundRGB = bright ? .black : .white
-        var step = 0
-        while step < 50, SRGroundRGB.contrast(wordLight, worst.mixed(target, Double(step) * 0.02).luminance) < 4.55 { step += 1 }
-        return (target, Double(step) * 0.02)
-    }
-
     /// 有没有自己会动的东西。纸和城市的地不会动，画一次就停。
     /// 掷骰那一场的纸地：几张手撕的纸压着，远处立着折纸的城。
     public var isPaved: Bool { sheet != nil && road == nil }

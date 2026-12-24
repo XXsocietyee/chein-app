@@ -128,18 +128,19 @@ struct SRPetDrawView: View {
 
     /// 湿地上的倒影，一条一条的，摆法和 SRPetCanvas.reflect 一样。
     private func reflect(_ c: GraphicsContext) {
-        let p = pose.place, foot = p.ground.y + (p.ground.y - (p.cell.y + p.cell.height * (1 - SRPetPlace.foot))), tall = p.cell.height * p.scaleY, half = tall * SRPetReflection.squeeze
+        let p = pose.place, foot = p.ground.y + (p.ground.y - (p.cell.y + p.cell.height * (1 - SRPetPlace.foot))), tall = p.cell.height * p.scaleY
         for l in pose.layers {
             guard let cell = SRPetDrawSheets.cell(pose.pet, l.clip, frame: l.frame) else { continue }
             let kind = SRPetCell.of(width: Double(cell.width), height: Double(cell.height)), wide = p.cell.width * kind.across
             for band in SRPetReflection.strips(time: pose.time, wet: pose.wet) {
-                let up = (band.low + band.high) / 2 * tall, h = (band.high - band.low) * half
+                let up = (band.low + band.high) / 2 * tall, h = (band.high - band.low) * tall
                 var d = c
                 d.opacity *= band.alpha * l.alpha
-                d.translateBy(x: p.cell.x + p.cell.width / 2 + band.shift * p.cell.width + p.shear * up, y: foot + up * SRPetReflection.squeeze)
+                d.translateBy(x: p.cell.x + p.cell.width / 2 + band.shift * p.cell.width + p.shear * up, y: foot + up)
                 d.scaleBy(x: p.scaleX * (pose.isFlipped ? -1 : 1), y: -1)
+                if band.blur > 0.3 { d.addFilter(.blur(radius: band.blur * 0.4)) }
                 d.clip(to: Path(CGRect(x: -wide / 2, y: -h / 2, width: wide, height: h)))
-                d.draw(Image(decorative: cell, scale: 1), in: CGRect(x: -wide / 2, y: -h / 2 - (1 - SRPetPlace.foot - band.high + kind.inner.y * kind.up) * half, width: wide, height: half * kind.up))
+                d.draw(Image(decorative: cell, scale: 1), in: CGRect(x: -wide / 2, y: -h / 2 - (1 - SRPetPlace.foot - band.high + kind.inner.y * kind.up) * tall, width: wide, height: tall * kind.up))
             }
         }
     }

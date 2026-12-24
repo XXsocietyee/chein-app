@@ -131,13 +131,6 @@ struct SRGroundPlain: View {
                 let r = spot.radius, rect = CGRect(x: spot.x - r, y: spot.y - r, width: r * 2, height: r * 2)
                 context.fill(Path(ellipseIn: rect), with: .color((tone.snow > 0 ? Color.white : ink).opacity(spot.alpha * 0.8)))
             }
-            let word = tone.wordShade(camera: camera, dieLuminance: light.dieLuminance)
-            if word.alpha > 0, !light.air {
-                let top = size.height * 0.75, c = word.color.color
-                context.fill(Path(CGRect(x: 0, y: top, width: size.width, height: size.height - top)),
-                             with: .linearGradient(Gradient(stops: [.init(color: c.opacity(0), location: 0), .init(color: c.opacity(word.alpha), location: 0.32), .init(color: c.opacity(word.alpha), location: 1)]),
-                                                   startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: size.height)))
-            }
         }
         .task(id: tone) { texture = SRGroundTexture.make(tone: tone, seed: seed) }
     }

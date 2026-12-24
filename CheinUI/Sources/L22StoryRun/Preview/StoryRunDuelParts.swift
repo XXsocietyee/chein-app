@@ -597,9 +597,10 @@ private struct StoryRunDuelBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("返回")
-            Text("最后一件失物").font(.custom("PingFangSC-Semibold", fixedSize: 14.5)).lineLimit(1).accessibilityAddTraits(.isHeader)
+            Text("最后一件失物").font(.custom("PingFangSC-Semibold", fixedSize: 14.5)).lineLimit(1).duelTitleShadow(director.ink).accessibilityAddTraits(.isHeader)
         }
         .foregroundStyle(Color(duel: director.ink.ink))
+        .duelTopShade(director.ink, side: StoryBarLayout.side)
         .padding(.horizontal, StoryBarLayout.side)
         .padding(.top, StoryBarLayout.above)
         .opacity(director.isOut ? 0 : 1)

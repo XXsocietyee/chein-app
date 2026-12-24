@@ -127,7 +127,7 @@ private struct SRDuelFront: View {
     private var foot: some View {
         VStack(spacing: SRDuelType.gap) {
             if let deal = director.deal {
-                SRDuelDealView(director: director, deal: deal).padding(.bottom, 22)
+                SRDuelDealView(director: director, deal: deal).duelLowShade(director.ink).padding(.bottom, 22)
             }
             SRDuelActions(director: director).frame(minHeight: 54)
         }
