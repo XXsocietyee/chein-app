@@ -52,7 +52,6 @@ struct AppealPage: View {
                 }
             } else {
                 L16Arrive(index: 0) { reputation }
-                Color.clear.frame(height: CheinRadius.xs / 2)
                 switch phase {
                 case "loading":
                     L16ComplSkeleton(kind: .list)
@@ -70,10 +69,11 @@ struct AppealPage: View {
                         CheinCopy(zh: "处理中", en: "Processing"),
                         CheinCopy(zh: "已有结论", en: "Concluded"),
                     ], index: $tab)
+                    // trust.js: 24 pt under the reputation card, then the rows 14 + 2 pt under the segments (batch 25 picture).
+                    .padding(.top, CheinRadius.xs)
                     rows
                         .id(tab)
                         .transition(.opacity)
-                        .padding(.top, CheinRadius.xs / 2)
                 default:
                     EmptyView()
                 }

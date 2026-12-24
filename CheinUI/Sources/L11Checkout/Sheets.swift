@@ -581,7 +581,7 @@ struct L11SheetHost: View {
                 Spacer()
             }
             if store.editingID != nil {
-                L11Pill(title: t("删除参与人", "Remove attendee"), kind: .destructive) {
+                L11Pill(title: t("删除参与人", "Delete participant"), kind: .destructive) {
                     store.dialog = .deleteParticipant
                     store.pulse(.warning)
                 }
@@ -731,7 +731,7 @@ struct L11DialogOverlay: View {
         case .giveUpSpot:
             return (t("放弃保留的名额？", "Give up the reserved spot?"), t("名额会让给下一位候补玩家。", "The spot will go to the next player on the waitlist."), t("放弃名额", "Give up spot"), t("再想想", "Not now"), true)
         case .deleteParticipant:
-            return (t("删除这位参与人？", "Remove this attendee?"), t("删除后不影响已完成的报名。", "Deleting won't affect completed sign-ups."), t("删除", "Delete"), t("再想想", "Not now"), true)
+            return (t("删除这位参与人？", "Delete this participant?"), t("删除后不影响已完成的报名。", "Deleting won't affect completed sign-ups."), t("删除", "Delete"), t("再想想", "Not now"), true)
         case .reward(let index):
             if index == 0 {
                 return (t("参与纪念徽章", "Participation badge"), t("完成任意 1 项任务后自动发放到你的账户", "Complete any 1 task and it's credited to your account automatically"), t("知道了", "Got it"), "", false)

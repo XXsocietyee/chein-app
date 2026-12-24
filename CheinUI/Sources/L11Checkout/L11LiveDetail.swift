@@ -104,6 +104,9 @@ struct L11LiveDetailPage: View {
     /// Sign-in state of the last read; coming back signed in (or out) reads the event again for the new viewer.
     @State private var readAsSignedIn: Bool?
     @State private var tool: L11LiveTool?
+    @State private var placeOpen = false
+    @State private var placeToasts: [CheinToast] = []
+    @Environment(\.openURL) private var openURL
 
     private var isOfficial: Bool { pageID == "official-detail" }
     private var stateWord: String { isOfficial ? official.stateWord : activity.stateWord }
@@ -116,10 +119,14 @@ struct L11LiveDetailPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !hidesTools { dock }
         }
-        .l11Nav(title: hidesTools ? t("活动", "Event") : "", showsTitle: hidesTools, back: back) {
+        .l11Nav(title: hidesTools ? (isOfficial ? t("官方活动", "Official event") : t("活动", "Event")) : "", showsTitle: hidesTools, back: back) {
             if !hidesTools, shareRequest != nil { L11LiveToolButton(official: isOfficial, tool: $tool) }
         }
         .modifier(L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener))
+        // HTML zzz-r2-1219f.js :101: the meeting point opens its sheet. Only what is real: no navigation row without
+        // coordinates.
+        .cheinActions(placeText, isPresented: $placeOpen, actions: placeActions)
+        .overlay(alignment: .top) { CheinToastStack(toasts: $placeToasts) }
         .task(id: loads) { await load() }
         .onAppear {
             if let readAsSignedIn, readAsSignedIn != data.isSignedIn { loads += 1 }
@@ -181,6 +188,30 @@ struct L11LiveDetailPage: View {
         return data.officialSignup(eventID: id) { await refreshOfficial() }
     }
 
+    private var placeText: String? {
+        guard !isOfficial, case .read(.loaded(let value)) = activity else { return nil }
+        return value.place
+    }
+
+    private var placeActions: [CheinPopupAction] {
+        guard let place = placeText else { return [] }
+        return [
+            CheinPopupAction(t("在地图中打开", "Open in Maps")) {
+                guard let url = L11PlaceLink.appleMaps(place) else { return }
+                openURL(url)
+            },
+            CheinPopupAction(t("复制地址", "Copy address")) {
+                CheinShareTargets.copy(place)
+                placeToasts.append(CheinToast(title: t("地址已复制", "Address copied"), kind: .info))
+            }
+        ]
+    }
+
+    private var browseTitle: String { t("看看其他活动", "Browse events") }
+
+    /// 看看其他活动: the 官方活动 list (`activity-list`), as the HTML pushes it.
+    private func browse() { go(L11Dest("activity-list")) }
+
     private func retry() {
         guard !reloading else { return }
         reloading = true
@@ -203,17 +234,37 @@ struct L11LiveDetailPage: View {
                 busy: reloading,
                 action: retry
             )
+        // HTML zzz-r2-1219f.js :85-86 (activity) and :185-186 (official): one title, one line, 看看其他活动.
+        case "empty" where isOfficial:
+            L11Status(
+                systemImage: "tray",
+                title: t("活动内容不可用", "Event unavailable"),
+                detail: t("活动可能已下线", "It may have been taken down"),
+                actionTitle: browseTitle,
+                action: browse
+            )
+        case "missing-param" where isOfficial:
+            L11Status(
+                systemImage: "link",
+                title: t("链接已失效", "This link has expired"),
+                actionTitle: browseTitle,
+                action: browse
+            )
         case "empty":
             L11Status(
                 systemImage: "calendar",
                 title: t("活动不存在", "Event not found"),
-                detail: t("可能已被主办方删除", "The host may have removed it")
+                detail: t("可能已被主办方删除", "The host may have removed it"),
+                actionTitle: browseTitle,
+                action: browse
             )
         case "missing-param":
             L11Status(
                 systemImage: "link",
                 title: t("链接不完整", "Incomplete link"),
-                detail: t("换个入口再试", "Try opening it another way")
+                detail: t("换个入口再试", "Try opening it another way"),
+                actionTitle: browseTitle,
+                action: browse
             )
         case "cancelled":
             L11Status(
@@ -232,7 +283,7 @@ struct L11LiveDetailPage: View {
                 let signup = officialSignup
                 L11LiveOfficialBody(event: value, recovery: signup?.recovery, safety: signup?.safety)
             } else if case .read(.loaded(let value)) = activity {
-                L11LiveActivityBody(activity: value)
+                L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)
             }
         }
     }
@@ -262,6 +313,11 @@ struct L11LiveDetailPage: View {
         }
     }
 
+    private var signUpTitle: String {
+        guard case .read(.loaded(let value)) = activity else { return t("报名", "Sign up") }
+        return L11LiveSignUpTitle.text(value.tickets).text(lang)
+    }
+
     @ViewBuilder
     private var actionDock: some View {
         switch action {
@@ -272,7 +328,7 @@ struct L11LiveDetailPage: View {
             }
         case .signUp?:
             L11Dock {
-                L11DockButton(title: t("立即报名", "Sign up")) {
+                L11DockButton(title: signUpTitle) {
                     guard let id else { return }
                     go(L11Dest(L11LiveDetailRoot.registrationPage, params: ["id": id]))
                 }
@@ -337,6 +393,10 @@ enum L11LiveStageWord {
 
 struct L11LiveActivityBody: View {
     let activity: L11LiveActivity
+    /// Opens the meeting-point sheet; the row has no chevron without it.
+    var openPlace: (() -> Void)?
+    /// Opens the event's theme route (`topic-detail`); nil hides the 主题路线 row.
+    var topic: (() -> Void)?
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
@@ -411,16 +471,25 @@ struct L11LiveActivityBody: View {
 
     @ViewBuilder
     private var whenWhere: some View {
-        if activity.dateText != nil || activity.place != nil {
+        // HTML zzz-r2-1219f.js :99-102: 时间, 集合点 (opens its sheet), 主题路线.
+        if activity.dateText != nil || activity.place != nil || topic != nil {
             CheinPaperSection(t("时间与地点", "When and where"))
             CheinPaperList {
                 if let date = activity.dateText {
                     CheinPaperRow(date, chevron: false, titleWeight: .semibold) { CheinPaperLeadIcon("calendar") }
                 }
                 if let place = activity.place {
-                    CheinPaperRow(place, subtitle: t("集合点", "Meeting point"), chevron: false,
-                                  separator: activity.dateText == nil ? nil : 70, titleWeight: .semibold) {
+                    CheinPaperRow(place, subtitle: t("集合点", "Meeting point"), chevron: openPlace != nil,
+                                  separator: activity.dateText == nil ? nil : 70, titleWeight: .semibold,
+                                  action: openPlace) {
                         CheinPaperLeadIcon("mappin")
+                    }
+                }
+                if let topic {
+                    CheinPaperRow(t("主题路线", "Topic route"),
+                                  separator: activity.dateText == nil && activity.place == nil ? nil : 70,
+                                  titleWeight: .semibold, action: topic) {
+                        CheinPaperLeadIcon("point.topleft.down.to.point.bottomright.curvepath")
                     }
                 }
             }
@@ -447,19 +516,37 @@ struct L11LiveOfficialBody: View {
     var safety: AnyView?
     @Environment(\.cheinLang) private var lang
 
+    @ViewBuilder private var metaLabels: some View {
+        if let date = event.dateText {
+            Label {
+                Text(date).monospacedDigit()
+            } icon: {
+                Image(systemName: "calendar").foregroundStyle(CheinPaper.ink2)
+            }
+        }
+        if let city = event.city {
+            Label {
+                Text(city)
+            } icon: {
+                Image(systemName: "mappin").foregroundStyle(CheinPaper.ink2)
+            }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             L11PaperHero(picture: "", seal: L11LiveStageWord.seal(event.title), title: event.title, sub: event.subtitle,
                          coverURL: event.coverURL) {
                 L11Kicker(status: showsSignedUp ? t("已报名", "Signed up") : L11LiveStageWord.word(event.stage, server: nil, lang: lang),
                           tone: showsSignedUp ? CheinPaper.coral : L11LiveStageWord.tone(event.stage),
-                          words: [t("城瘾官方", "Chein official")] + [event.city].compactMap { $0 })
+                          words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 })
             } meta: {
-                if let date = event.dateText {
-                    Label {
-                        Text(date).monospacedDigit()
-                    } icon: {
-                        Image(systemName: "calendar").foregroundStyle(CheinPaper.ink2)
+                // HTML zzz-r2-1219f.js :196-197: kicker 状态 · 城瘾官方 · 分类; the date and the pin city in the meta row.
+                if event.dateText != nil || event.city != nil {
+                    // Large type: the two labels stack instead of being cut.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) { metaLabels }
+                        VStack(alignment: .leading, spacing: 6) { metaLabels }
                     }
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(CheinPaper.ink)
@@ -511,4 +598,30 @@ struct L11LiveOfficialBody: View {
     }
 
     private func t(_ zh: String, _ en: String) -> String { L11TextPair.text(lang, zh: zh, en: en) }
+}
+
+/// The sign-up button, as HTML zzz-r2-1219f.js :127 words it for the chosen ticket: 报名 · ¥68 for a priced ticket,
+/// 免费报名 when it is free. The live page has no ticket choice, so a price shows only when one ticket is open; a
+/// price the server did not send is never shown.
+enum L11LiveSignUpTitle {
+    static func text(_ tickets: [L11LiveTicket]) -> CheinCopy {
+        let open = tickets.filter { !$0.closed && !$0.soldOut }
+        let prices = open.map(\.price)
+        if !prices.isEmpty, prices.allSatisfy({ $0 == 0 }) { return CheinCopy(zh: "免费报名", en: "Sign up free") }
+        if open.count == 1, let price = prices[0], price > 0 {
+            return CheinCopy(zh: "报名 · \(L11Money.plain(price))", en: "Sign up · \(L11Money.plain(price))")
+        }
+        return CheinCopy(zh: "报名", en: "Sign up")
+    }
+}
+
+/// 在地图中打开: Apple Maps with a search for the place's own text (the live read has no coordinates).
+enum L11PlaceLink {
+    static func appleMaps(_ place: String) -> URL? {
+        let text = place.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        var parts = URLComponents(string: "https://maps.apple.com/")
+        parts?.queryItems = [URLQueryItem(name: "q", value: text)]
+        return parts?.url
+    }
 }
