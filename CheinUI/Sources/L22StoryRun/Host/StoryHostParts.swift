@@ -81,7 +81,9 @@ struct StoryHostPetVisit: View {
 
 /// 归零那一场。球和格子由 `SRHealView` 画，这里只把它接到服务器。
 struct StoryHostHeal: View {
-    let run: RunState, store: RunStore, look: Look, skin: Skin, pet: Pet, feel: DGFeelSink?, misses: Int, onClose: () -> Void
+    let run: RunState, store: RunStore, look: Look, skin: Skin, pet: Pet, feel: DGFeelSink?, misses: Int
+    var hpName = StoryHPName.plain
+    let onClose: () -> Void
     @State private var game: SRHealGame?
     @State private var body3: SRPetController?
     @State private var server: Server?
@@ -122,12 +124,12 @@ struct StoryHostHeal: View {
                               config: .standard(stats, width: size.width, height: size.height, hp: run.healTo.hp, stamina: run.healTo.sta, hits: run.healTo.hits),
                               healsHp: run.heals.hp, healsStamina: run.heals.sta)
         body.stand(in: next.world)
-        next.pet = body; next.server = link; next.feel = feel; next.onClose = onClose
+        next.pet = body; next.server = link; next.feel = feel; next.hpName = hpName; next.onClose = onClose
         server = link; body3 = body; game = next
     }
 }
 
-/// 掉一颗、得一颗、震动。数从服务器来：两次状态一比，少了心就掉，多了幸运就得。
+/// 扣一点、加一点、得幸运、震动。数从服务器来：两次状态一比，HP 少了就扣，幸运多了就得。
 @MainActor final class StoryHostFeel: ObservableObject {
     let stage: SRFeelStage, haptics: SRFeelHaptics
     init(look: Look, isEnabled: Bool) {
@@ -138,8 +140,14 @@ struct StoryHostHeal: View {
     }
     /// 题还绷着没亮对错：服务器的数早到了也等到那一刻再动。
     var quietUntil = Date.distantPast
+    /// 作者起的名字、各最多几点。不叫就是 HP、5、10、5。
+    func know(_ names: StoryStatNames, caps: RunStats?) {
+        if stage.hpName != names.hp { stage.hpName = names.hp }
+        if let caps { stage.limit([.hp: caps.hp, .stamina: caps.sta, .luck: caps.luck]) }
+    }
     func changed(from old: RunStats?, to new: RunStats?) {
-        guard let old, let new else { return }
+        guard let new else { return }
+        guard let old else { return stage.know(hp: new.hp) }
         let rest = quietUntil.timeIntervalSinceNow
         guard rest <= 0 else {
             Task { try? await Task.sleep(for: .seconds(rest + 0.02)); changed(from: old, to: new) }
@@ -148,7 +156,7 @@ struct StoryHostHeal: View {
         if new.hp < old.hp { stage.lose(from: old.hp, to: new.hp) } else if new.hp > old.hp { stage.gain(.hp, from: old.hp, to: new.hp) }
         if new.luck > old.luck { stage.gain(.luck, from: old.luck, to: new.luck) }
     }
-    /// 掉心、得星由上面那一层自己震，这里不重复。
+    /// 扣 HP、得幸运由上面那一层自己震，这里不重复。
     func play(_ cue: FeelCue) {
         let name: DGFeel? = switch cue {
         case .tap, .pick, .drop, .snap, .grab, .tick, .side, .card: .tap
@@ -173,5 +181,6 @@ struct StoryHostHeal: View {
 }
 
 extension DGStats { init(_ s: RunStats) { self.init(hp: s.hp, stamina: s.sta, luck: s.luck) } }
+extension DGStat { init(_ kind: StatKind) { switch kind { case .hp: self = .hp; case .sta: self = .stamina; case .luck: self = .luck } } }
 extension DGLook { init(_ look: Look) { self.init(rawValue: look.rawValue)! } }
 #endif

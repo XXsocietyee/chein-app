@@ -87,7 +87,7 @@ private struct StoryRunHeal: View {
     }
 }
 
-/// 掉一颗、得一颗。碎到一半停住，用它自己的 `freeze`；停着时不画顶上那一排，另铺一层让那一排一直在。
+/// 扣一点、得幸运：停在演到一半的那一刻，用它自己的 `freeze`。只剩 1 的真演一遍，让它留着跳。
 private struct StoryRunFeel: View {
     let id: String, context: PartContext
     @StateObject private var stage: SRFeelStage
@@ -100,42 +100,32 @@ private struct StoryRunFeel: View {
         _stage = StateObject(wrappedValue: SRFeelStage(look: context.dgLook))
     }
 
-    /// 和网页那一条停在同一刻。
-    private var frozen: (scene: SRFeelScene, time: Double)? {
-        guard !context.reducedMotion else { return nil }
-        return switch id {
-        case "feel-lose": (SRFeelScene(kind: .lose(from: 5, to: 4), look: context.dgLook, slot: SRFeelStrip.place(4)), StoryRunStop.last(id))
-        case "feel-luck": (SRFeelScene(kind: .gain(.luck, from: 2, to: 3), look: context.dgLook, slot: SRFeelStrip.place(2)), StoryRunStop.last(id))
-        default: nil
+    private var frozen: (event: SRFeelEvent, time: Double)? {
+        let event: SRFeelEvent
+        switch id {
+        case "feel-lose": event = SRFeelEvent(stat: .hp, from: 5, to: 4)
+        case "feel-luck": event = SRFeelEvent(stat: .luck, from: 2, to: 3)
+        default: return nil
         }
+        // 减弱动态的停在演完的样子；别的停在裂开、胀开的那一刻。
+        return (event, context.reducedMotion ? 10 : event.isLoss ? 0.36 : 0.22)
     }
 
     var body: some View {
-        let ink = Color(context.skin.ink)
         ZStack {
             Color.clear
-            SRFeelOverlay(stage: stage, ink: ink)
-            if let frozen { SRFeelOverlay(stage: stage, ink: ink, freeze: frozen) }
+            SRFeelOverlay(stage: stage, ink: Color(context.skin.ink), freeze: frozen)
         }
         .ignoresSafeArea()
         .background { StoryRunProbe(halt: given ?? halt) }
         .background { context.backdrop }
         .task {
             try? await Task.sleep(for: .milliseconds(300))
-            // 这一层没有自己的钟，只认墙上的钟。碎掉的那颗早就停好了，这里等的是顶上那一排。
+            // 这一层没有自己的钟，只认墙上的钟。
             let halt = given ?? self.halt, seconds = StoryRunStop.last(id)
-            Task {
-                try? await Task.sleep(for: .seconds(seconds))
-                halt.stop()
-            }
-            guard id != "feel-last" else { return stage.lose(from: 2, to: 1) }   // 只剩一颗时那一排自己就留着
-            // 「满了还得」只把那一排叫出来，不演别的；每秒叫一次，它就一直在。当成减弱动态来叫，它才不会每秒蹦一下。
-            let (stat, count): (DGStat, Int) = id == "feel-luck" ? (.luck, context.reducedMotion ? 3 : 2) : (.hp, 4)
-            stage.reduced = true
-            while !Task.isCancelled {
-                stage.gain(stat, from: count, to: count)
-                try? await Task.sleep(for: .seconds(1))
-            }
+            if id == "feel-last" { stage.lose(from: 2, to: 1) }
+            try? await Task.sleep(for: .seconds(seconds))
+            halt.stop()
         }
     }
 }

@@ -105,9 +105,9 @@ struct StoryRunShot: Identifiable {
     dice-end-direct|dice|结尾：没有支线的加成|绕过骰子那一站，直接掷结尾|SRRunScene||
     dice-still|dice|减弱动态|路上没过，问要不要重掷|SRRunScene||still
     dice-offline|dice|点数没回来|还没掷开局|SRRunScene||
-    feel-lose|dice|掉一颗心|走故事|SRFeelOverlay||
-    feel-last|dice|只剩一颗|没体力了|SRFeelOverlay||
-    feel-luck|dice|一次答对得一颗|走故事|SRFeelOverlay||
+    feel-lose|dice|HP 扣一点|走故事|SRFeelOverlay||
+    feel-last|dice|HP 只剩 1|没体力了|SRFeelOverlay||
+    feel-luck|dice|一次答对得幸运|走故事|SRFeelOverlay||
     heal-hp|dice|没心了|没心了|SRHealView||
     heal-sta|dice|没体力了|没体力了|SRHealView||
     heal-fill|dice|撞满一格|没心了|SRHealView||

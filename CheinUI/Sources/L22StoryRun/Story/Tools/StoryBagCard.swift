@@ -91,10 +91,10 @@ struct StoryBagCard: View {
     private func stats(_ stats: [StoryBagView.Stat]) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: min(3, stats.count)), spacing: 8) {
             ForEach(stats) { stat in
-                let name = stat.kind.map { StoryToolsCopy.stat($0, data.names).text(lang) } ?? stat.name ?? "", tint = stat.kind.map(tint) ?? skin.accent
+                let name = stat.kind.map { StoryToolsCopy.stat($0, data.names).text(lang) } ?? stat.name ?? ""
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        if let kind = stat.kind { StoryVitalGlyph(vital: kind).fill(tint).frame(width: 17, height: 17) }
+                        if let kind = stat.kind { figure(kind) }
                         Text(verbatim: stat.value).font(StorySkin.ui(19 * unit, .bold).monospacedDigit()).foregroundStyle(skin.ink).contentTransition(.numericText())
                     }
                     Text(verbatim: name).font(StorySkin.ui(12 * unit, .medium)).foregroundStyle(quiet).lineLimit(2)
@@ -116,6 +116,15 @@ struct StoryBagCard: View {
             }
         }
         .animation(reduceMotion ? nil : .snappy, value: stats)
+    }
+
+    /// 掷骰局的小图：和顶上那一颗、分点那一屏同一份实心材质。占的地方还是 17 见方，光和影子伸在外面。
+    @ViewBuilder private func figure(_ kind: StatKind) -> some View {
+        #if canImport(UIKit)
+        SRSolidFigure(stat: DGStat(kind), size: 17, look: DGLook(skin.look), isLight: skin.isLight).frame(width: 17, height: 17)
+        #else
+        StoryVitalGlyph(vital: kind).fill(tint(kind)).frame(width: 17, height: 17)
+        #endif
     }
 
     private func tint(_ kind: StatKind) -> Color { Color(StoryToolsFace.tint(kind)) }

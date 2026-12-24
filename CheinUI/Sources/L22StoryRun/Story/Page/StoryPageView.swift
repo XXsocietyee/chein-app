@@ -109,7 +109,7 @@ public struct StoryPageView: View {
                     .animation(reduced || !page.isTextHidden && doing == nil ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.3), value: page.isTextHidden)
                 if skin.look == .paper, !still { StoryPaperCurlView(model: model) }
                 if let cover = page.cover {
-                    cover.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    cover.environment(\.feelIsDice, snapshot.vitals != nil).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 // 红印在下面：小雷达长出来盖住它
                 if skin.look == .paper, let count = page.stopsDone, count > 0 {
