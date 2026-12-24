@@ -199,4 +199,17 @@ import XCTest
         XCTAssertEqual(PlayNodeTask.resolve(mode: 1, node: estimate.nodes[0]), .arrive)
         XCTAssertTrue(L19GamesLive.needsStationPage(estimate.nodes[0], task: .arrive, mode: 1))
     }
+
+    /// An answer lands only by the station being done: an earlier arrival is no receipt for it (no 已确认到达 after an
+    /// answer that did not pass). A code still lands by the arrival it proves.
+    func testAnAnswerLandsOnlyWhenTheStationIsDone() throws {
+        let open = try PlaySnapshot(scope: .topic(71), result: JSONDecoder().decode(PlayNodesResult.self,
+                                                                                    from: Data(PlayExperienceSyntheticFixtures.classic.utf8)))
+        let done = try PlaySnapshot(scope: .topic(71), result: JSONDecoder().decode(PlayNodesResult.self,
+                                                                                    from: Data(PlayExperienceSyntheticFixtures.complete.utf8)))
+        XCTAssertFalse(L19GamesLive.landed(open.result.nodes.first, in: open, evidence: .answer("x")))
+        XCTAssertTrue(L19GamesLive.landed(open.result.nodes.first, in: open, evidence: .scan("A1")))
+        XCTAssertTrue(L19GamesLive.landed(done.result.nodes.first, in: done, evidence: .answer("x")))
+        XCTAssertFalse(L19GamesLive.landed(nil, in: done, evidence: .scan("A1")))
+    }
 }

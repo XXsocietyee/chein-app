@@ -25,4 +25,12 @@ import Testing
         #expect(!read(.registrationRequired, done: 0, of: 3).asksBeforeLeaving)
         #expect(!read(.empty, done: 0, of: 0).asksBeforeLeaving)
     }
+
+    /// The empty / unknown mask is no dead end: 重新加载 wherever a read can run, else only 返回.
+    @Test func emptyPlayMaskOffersReloadOnlyWhereAReadCanRun() {
+        #expect(L19LivePlayGate.reloads(registered: true, params: ["activityId": "41"]))
+        #expect(L19LivePlayGate.reloads(registered: true, params: ["topicId": "7"]))
+        #expect(!L19LivePlayGate.reloads(registered: false, params: ["activityId": "41"]))
+        #expect(!L19LivePlayGate.reloads(registered: true, params: [:]))
+    }
 }
