@@ -35,6 +35,8 @@ public struct StoryPageView: View {
     @State private var sizer = StoryTypeCache()
     @State private var photo: Photo?
     @State private var isPhotoOpen = false
+    /// 点小雷达打开的导航卡。
+    @State private var nav = StoryNavDoor()
     @ScaledMetric(relativeTo: .body) private var em = 17.0
     /// 顶栏的字跟它长，和 `StoryBarView` 同一档。
     @ScaledMetric(relativeTo: .subheadline) private var barScale = 1.0
@@ -60,7 +62,7 @@ public struct StoryPageView: View {
 
     private var hold: StoryHold? { StoryPageFlow.hold(chapter.blocks, in: snapshot, last: page.next == .ending) }
     private var dragging: Bool { page.dragging || edge.isLocked }
-    private var covered: Bool { page.paused || page.overlay != nil || page.isCovered || isPhotoOpen }
+    private var covered: Bool { page.paused || page.overlay != nil || page.isCovered || isPhotoOpen || nav.isOpen }
     private var auto: Bool { !voiceOver && !switchControl && !dragging && !covered && pacer.telling == nil && scene == .active }
     /// 此刻唯一一件该做的事。
     private var target: StoryCue.Target? {
@@ -100,7 +102,7 @@ public struct StoryPageView: View {
                     .storyArrivalSkips(pacer)
                     .accessibilityElement(children: .contain)
                     .accessibilitySortPriority(StoryPageOrder.body.priority)
-                    .accessibilityHidden(page.overlay != nil || page.isCovered)
+                    .accessibilityHidden(page.overlay != nil || page.isCovered || nav.isOpen)
                     .opacity(page.isTextHidden ? 0 : 1)
                     // 网页的 ease。做完回来那一下故事直接就在，成品从它上面飞过去；收起来的时候慢慢回来
                     .animation(reduced || !page.isTextHidden && doing == nil ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.3), value: page.isTextHidden)
@@ -118,12 +120,12 @@ public struct StoryPageView: View {
                         .opacity(isBarAway ? 0 : 1)
                         .animation(reduced ? nil : .easeOut(duration: 0.22), value: isBarAway)
                 }
-                StoryBarView(title: StoryHudTitle.text(theme: page.theme, chapter: chapter.name), snapshot: snapshot, dragging: dragging, onBack: page.onBack, asked: isBarAway, bare: page.barSkin != nil, hud: hud, onEvent: onEvent)
+                StoryBarView(title: StoryHudTitle.text(theme: page.theme, chapter: chapter.name), snapshot: snapshot, dragging: dragging, onBack: backing, asked: isBarAway, bare: page.barSkin != nil, hud: hud, onEvent: onEvent)
                     .environment(\.storySkin, page.barSkin ?? skin)
                     .modifier(StoryPageAround(raised: raised))
                     .accessibilityElement(children: .contain)
                     .accessibilitySortPriority(StoryPageOrder.bar.priority)
-                    .accessibilityHidden(page.overlay != nil)
+                    .accessibilityHidden(page.overlay != nil || nav.isOpen)
                 if page.overlay == nil {
                     ZStack(alignment: .bottomTrailing) {
                         if let pet = page.pet { pet.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
@@ -140,6 +142,7 @@ public struct StoryPageView: View {
                     .accessibilityHidden(page.isCovered)
                     .animation(reduced ? nil : .easeOut(duration: 0.22), value: page.isCovered)
                 }
+                navSheet.onChange(of: geo.size) { nav.resized() }
                 if let overlay = page.overlay {
                     overlay.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
                 }
@@ -172,14 +175,13 @@ public struct StoryPageView: View {
     private var isBarAway: Bool { page.onBack != nil || page.isCovered || page.overlay != nil }
 
     private func hud(_ bar: StoryHudLayout, width: Double) -> StoryHud {
-        let page = self.page, here = page.stops.isEmpty ? stopsHere : page.stops
-        let open = here.filter { if case .done = $0.state { false } else { true } }.map(\.id)
-        let next = page.nextStop ?? open.first, isHere = next.map { open.contains($0) } ?? false
+        let page = self.page, (next, isHere) = ahead
         let label = StoryHudLabel.of(metres: isHere ? next.flatMap { page.meters($0) } : nil, hasStop: isHere, isEnding: StoryHudTitle.isEnding(chapter.name))
         var hud = StoryHud()
         hud.nav = StoryHud.Nav(label: label, bearing: { next.flatMap { page.bearing($0) } },
                                onMap: { if let next { page.onMap(next) } else { page.onNotice(StoryPageCopy.noMore) } },
-                               number: next, radar: { next.flatMap { page.radar($0) } })
+                               number: next, radar: { next.flatMap { page.radar($0) } },
+                               onSheet: isHere ? navOpener(next) : nil, returns: nav.returns)
         hud.progress = StoryHudProgress(done: page.stopsDone, total: page.stopsTotal)
         hud.bag = page.bag; hud.onBag = page.onBag
         hud.pet = page.petFace; hud.onPet = page.onPet
@@ -187,6 +189,45 @@ public struct StoryPageView: View {
         hud.isStacked = bar.stacks(width: width, label: words, progress: hud.progress, buttons: buttons)
         hud.isStackedByRadar = bar.stacks(width: width, label: words, progress: hud.progress, buttons: buttons, isRadar: true)
         return hud
+    }
+
+    /// 该去的那一站，和它在不在这一章。
+    private var ahead: (stop: Int?, isHere: Bool) {
+        let here = page.stops.isEmpty ? stopsHere : page.stops
+        let open = here.filter { if case .done = $0.state { false } else { true } }.map(\.id)
+        let next = page.nextStop ?? open.first
+        return (next, next.map { open.contains($0) } ?? false)
+    }
+
+    // MARK: 导航卡
+
+    /// 题、掷骰、宠物那一面、大图来了，导航卡让开。
+    private var isNavBlocked: Bool { page.paused || page.overlay != nil || page.isCovered || isPhotoOpen || page.onBack != nil }
+
+    /// 导航卡开着时，返回和左边缘侧滑先关它。
+    private var backing: (() -> Void)? {
+        guard nav.isOpen else { return page.onBack }
+        return { nav.isOpen = false }
+    }
+
+    private func navOpener(_ stop: Int?) -> ((CGRect) -> Void)? {
+        guard let stop else { return nil }
+        return { circle in if !isNavBlocked { nav.open(stop, from: circle) } }
+    }
+
+    /// 开着才有这一层，收完就拆，地图不留。换站当场换内容；这一章走完、换章、切后台就关。
+    @ViewBuilder private var navSheet: some View {
+        if nav.isMounted, let stop = nav.stop {
+            let page = self.page, now = ahead
+            let name = (page.stops.isEmpty ? stopsHere : page.stops).first { $0.id == stop }?.name
+            StoryNavSheet(number: stop, origin: nav.origin, isOpen: $nav.isOpen,
+                          guide: { (page.guide(stop) ?? StoryNavGuide()).filled(metres: page.meters(stop), name: name) }, spot: { page.radar(stop) },
+                          onMap: { page.onMap(stop) }, onTap: { onEvent(.feel("tap")) }) { nav.gone(returning: !isNavBlocked) }
+                .onChange(of: now.isHere ? now.stop : nil) { _, to in nav.moved(to: to) }
+                .onChange(of: chapter.id) { nav.isOpen = false }
+                .onChange(of: isNavBlocked) { _, blocked in if blocked { nav.isOpen = false } }
+                .onChange(of: scene) { _, now in if now == .background { nav.gone(returning: false) } }
+        }
     }
 
     // MARK: 滚动

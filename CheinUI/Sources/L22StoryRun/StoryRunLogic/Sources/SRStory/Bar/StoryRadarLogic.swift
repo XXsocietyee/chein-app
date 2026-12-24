@@ -22,9 +22,12 @@ public struct StoryRadarSpot: Equatable, Sendable {
 }
 
 public enum StoryRadarRule {
-    public enum Tap: Equatable, Sendable { case grow, map }
-    /// 罗盘点一下长成雷达；已经是雷达，或者没有坐标，就开地图。
-    public static func tap(isOpen: Bool, spot: StoryRadarSpot?) -> Tap { !isOpen && spot?.isReady == true ? .grow : .map }
+    public enum Tap: Equatable, Sendable { case grow, sheet, map }
+    /// 罗盘点一下长成雷达；已经是雷达就出导航卡（`hasSheet`：下一站在这一章）；没有坐标，就开地图。
+    public static func tap(isOpen: Bool, spot: StoryRadarSpot?, hasSheet: Bool = false) -> Tap {
+        guard spot?.isReady == true else { return .map }
+        return !isOpen ? .grow : hasSheet ? .sheet : .map
+    }
     public static func spoken(_ label: StoryHudLabel?, english: Bool) -> String {
         let map = english ? "Map" : "地图"
         return label.map { map + (english ? ", " : "，") + $0.spoken(english: english) } ?? map
@@ -89,6 +92,15 @@ public struct StoryRadarScene: Equatable, Sendable {
     }
 }
 
+/// 路画多粗：外边、里面、白点。网页按放大几倍算，雷达和导航卡同一条式子。
+public struct StoryRadarPen: Equatable, Sendable {
+    public let line: Double, casing: Double, dot: Double, dash: [Double]
+    public init(zoom: Double, least: Double = 0) {
+        line = max(least, max(7, 9 / max(zoom, 0.5)) * 0.9 * zoom)
+        casing = line + 3 * zoom; dot = line * 0.35; dash = [zoom, line * 1.6]
+    }
+}
+
 /// 网页上量的数。网页的图按 .55 缩，真实路线一格 1.6 米。
 public enum StoryRadarLayout {
     public static let size = 132.0
@@ -102,8 +114,8 @@ public enum StoryRadarLayout {
     public static let curve = (0.2, 0.9, 0.25, 1.2)
 
     /// 线：外边、里面、白点。
-    public static let line = max(7, 9 / max(zoom, 0.5)) * 0.9 * zoom
-    public static let casing = line + 3 * zoom, dot = line * 0.35, dash = [zoom, line * 1.6]
+    public static let pen = StoryRadarPen(zoom: zoom)
+    public static let line = pen.line, casing = pen.casing, dot = pen.dot, dash = pen.dash
 
     /// 收起钮：看得见的 28，圆心在哪。
     public static let fold = 28.0, foldX = size + 6 - 14, foldY = size + 5 + 12 - 14 - 14
