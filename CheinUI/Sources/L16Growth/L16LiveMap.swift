@@ -104,7 +104,8 @@ enum L16LiveMap {
             // The app's report reader has no appeal write; the 申诉 action stays off for live reports.
             appealable: false,
             decision: live.decision.map(same),
-            desc: live.description.map(same)
+            desc: live.description.map(same),
+            due: live.decided ? nil : live.eta.flatMap(L16ReportDate.due)
         )
     }
 

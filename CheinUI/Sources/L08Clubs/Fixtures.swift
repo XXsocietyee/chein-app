@@ -188,6 +188,8 @@ struct L08Person: Identifiable {
     let level: Int
     let joined: CheinCopy
     var avatar: String = "avatar.jpg"
+    /// Live: the server's join month ("yyyy-MM") for 本月新加入; nil for samples and unknown dates.
+    var joinedMonth: String? = nil
     var symbol: String { "person.crop.circle.fill" }
 }
 

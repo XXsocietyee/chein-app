@@ -6,8 +6,8 @@ import FoundationNetworking
 
 final class ChinaReviewedRouteCapabilityTests: XCTestCase {
     func testEveryCallSiteHasOneMark() {
-        XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 996)
-        XCTAssertEqual(ChinaReviewedRouteCapability.liveInProductionCount, 656)  // G7-routes 2026-12-01: 337 rows have no controller on chengyin master or wave2-1130 (984 -> 647); release review 12-22: chengyin master ebff74be serves club admission/receipt, roles/assign-receipt, roles/revoke-receipt (647 -> 650); 12-22 b: chengyin master d498bc17 (server #438) serves native/blacklist list, current, receipt, unblock, settle and user/follow-list (650 -> 656)
+        XCTAssertEqual(ChinaReviewedRouteCapability.callSiteCount, 998)  // 12-24: + privacy/analytics state and set (server #469)
+        XCTAssertEqual(ChinaReviewedRouteCapability.liveInProductionCount, 658)  // 12-24: chengyin master 7695a38b (server #469) serves privacy/analytics state and set (656 -> 658); G7-routes 2026-12-01: 337 rows have no controller on chengyin master or wave2-1130 (984 -> 647); release review 12-22: chengyin master ebff74be serves club admission/receipt, roles/assign-receipt, roles/revoke-receipt (647 -> 650); 12-22 b: chengyin master d498bc17 (server #438) serves native/blacklist list, current, receipt, unblock, settle and user/follow-list (650 -> 656)
         XCTAssertEqual(ChinaReviewedRouteCapability.newBackendOnlyCount, 0)
         // Channels contract 8.1: the five /api/native/blacklist/* routes are live (375 -> 370).
         XCTAssertEqual(ChinaReviewedRouteCapability.missingCount, 340)  // 12 workshop stubs (2026-11-13) + 334 G7-routes rows with no backend controller (docs/parity-g7/routes.md); release review 12-22 b: chengyin master d498bc17 serves the 5 native/blacklist routes and user/follow-list (346 -> 340)

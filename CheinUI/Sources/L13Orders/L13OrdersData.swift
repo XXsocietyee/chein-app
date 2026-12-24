@@ -33,6 +33,9 @@ public enum L13EntryCode: Sendable {
     /// O8: the ticket was already scanned (已签到). Shown as the used state; never retried, so a second
     /// check-in with the same ticket is refused.
     case alreadyUsed
+    /// No answer from the server (connection): the page says its own line; a stated reason comes as `failed`.
+    case unreachable
+    /// The server's own sentence, shown as it is.
     case failed(message: String)
 }
 

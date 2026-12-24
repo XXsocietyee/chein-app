@@ -117,14 +117,17 @@ struct ClubArrivalInvitationView: View {
                 .font(.chein(.title3, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(Color.white)
-            Button { act(.maps) } label: {
-                Label(invite.place.text(lang), systemImage: "mappin.and.ellipse")
-                    .font(.chein(.subhead))
-                    .foregroundStyle(Color.white.opacity(0.8))
-                    .frame(minHeight: CheinHit.minimum)
+            // No place: no pin (an empty one would open Maps with nothing to find).
+            if !invite.place.text(lang).trimmingCharacters(in: .whitespaces).isEmpty {
+                Button { act(.maps) } label: {
+                    Label(invite.place.text(lang), systemImage: "mappin.and.ellipse")
+                        .font(.chein(.subhead))
+                        .foregroundStyle(Color.white.opacity(0.8))
+                        .frame(minHeight: CheinHit.minimum)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(CheinCopy(zh: "在地图中打开", en: "Opens in Maps").text(lang)))
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(Text(CheinCopy(zh: "在地图中打开", en: "Opens in Maps").text(lang)))
             if invite.replies {
                 who
                     .padding(.top, 6)
@@ -134,7 +137,7 @@ struct ClubArrivalInvitationView: View {
             }
             actions
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -392,7 +395,7 @@ struct ClubArrivalStampView: View {
                     }
                 }
                 .padding(.top, 22)
-                .padding(.horizontal, 18)
+                .padding(.horizontal, CheinSpace.side)
                 .accessibilityElement(children: .combine)
                 if canHold && (voiceOver || switchControl || reduceMotion) {
                     Button { onHold() } label: { Text(CheinCopy(zh: "盖章", en: "Stamp").text(lang)) }
@@ -496,7 +499,7 @@ struct ClubArrivalStampView: View {
                 }
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, 8)
         // The arrival page is drawn on black, so the fade ends in black.
         .cheinBottomFade(ground: Color.black)
@@ -625,7 +628,7 @@ struct ClubArrivalCodeView: View {
                 .disabled(code.count < ClubArrivalCode.length || wrong || waiting)
                 .padding(.top, 28)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, CheinSpace.side)
         }
         .scrollDismissesKeyboard(.never)
         .background(Color.black.ignoresSafeArea())

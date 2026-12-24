@@ -120,7 +120,7 @@ enum ClubDatesRules {
 
     /// Only something with a fixed time can go to the system calendar; a cancelled or ended event cannot.
     static func canAdd(_ item: ClubDatesItem) -> Bool {
-        item.event.start != nil && !item.cancelled && !item.unpublished && !item.event.ended
+        item.event.start != nil && !item.event.dateOnly && !item.cancelled && !item.unpublished && !item.event.ended
     }
 
     /// The events the add sheet starts with: every coming event that can be added.
@@ -166,6 +166,8 @@ enum ClubDatesRules {
     /// Weekday and time, or 时间待定.
     static func when(_ item: ClubDatesItem) -> CheinCopy {
         guard let start = item.event.start else { return notSet }
+        // A day without a time: the weekday alone, never 00:00.
+        if item.event.dateOnly { return copy(start, zh: "EEE", en: "EEE", zone: item.zone) }
         return copy(start, zh: "EEE HH:mm", en: "EEE HH:mm", zone: item.zone)
     }
 

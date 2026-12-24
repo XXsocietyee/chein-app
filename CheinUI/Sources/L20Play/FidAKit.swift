@@ -194,7 +194,9 @@ struct FidABusyButton: View {
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
             .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-            .opacity(enabled ? 1 : 0.5)
+            // The kit's disabled look: capsule and title dimmed as one layer (dark title on the dimmed white).
+            .compositingGroup()
+            .opacity(CheinButton.capsuleOpacity(isEnabled: enabled, isPressed: false))
             .contentShape(Capsule())
         }
         .buttonStyle(FidAPressStyle())

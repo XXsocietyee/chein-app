@@ -181,6 +181,9 @@ public struct PlayCompletionReview: Equatable {
     /// U05-03: recovery state of this run's last basic submission (checking the original receipt,
     /// still pending, confirmed, definitely failed, or a run conflict). Nil when there is none.
     public private(set) var submitRecovery: PlaySubmitRecoveryState?
+    /// Why the last `submit` ended before its command left the phone; nil once the command went out. A caller says
+    /// "sent" only when this is nil. `issue` cannot tell: it may be left over from an earlier step.
+    @ObservationIgnored public private(set) var submitUnsent: PlayExperienceError?
     /// r17 #9: the latest server cost facts per node from an answer reply (overrides the node read until reload).
     public private(set) var answerCosts: [Int: PlayAnswerCost] = [:]
     /// r17 #9: when the server cooldown for a node ends (from `retryAfterSec`). The submit stays disabled until then.
@@ -621,10 +624,11 @@ public struct PlayCompletionReview: Equatable {
     }
     public func submit(_ review: PlayCompletionReview) async {
         var review = review
+        submitUnsent = .staleSession // until the command goes out or a step below names its own reason
         guard service.enabled.contains(.classicCompletion), review.gameplayMode == gameplayMode, gameplayMode != nil, phase == .reviewing, review.session == currentSession(), review.session == loadedSession,
               review.generation == generation, !unresolved else { return }
         do { try review.evidence.validateNewLocationMeasurement() }
-        catch { issue = .invalidAction; return }
+        catch { submitUnsent = .invalidAction; issue = .invalidAction; return }
         let needsFix = answerNeedsFix(review, refusedForLocation: arrivalFailure?.nodeID == review.nodeID)
         arrivalFailure = nil; submitRecovery = nil
         if needsFix, let answerFix {
@@ -652,6 +656,7 @@ public struct PlayCompletionReview: Equatable {
         } catch {
             guard generation == request else { return }
             guard currentSession() == session else { invalidate(); return }
+            submitUnsent = error as? PlayExperienceError ?? .unknownResult
             if (error as? PlayExperienceError) == .unauthorized { fail(error, session: session, generation: request); return }
             // A failed identity read changes nothing on the server; the player can try again.
             issue = error as? PlayExperienceError ?? .unknownResult; phase = .ready; return
@@ -706,7 +711,7 @@ public struct PlayCompletionReview: Equatable {
             ticket = prepared; try check(session, request)
             let dispatched = try await recovery.transition(prepared, to: .dispatching, key: key)
             ticket = dispatched; cachedCompletion = dispatched; try check(session, request)
-            sent = true
+            sent = true; submitUnsent = nil
             let attempt = try PlayPreparedDispatch(service: service, scope: scope, session: session, completion: dispatched, store: recovery,
                 isCurrent: { [weak self] in guard let self else { return false }; return self.generation == request && self.currentSession() == session })
             completionAttempt = attempt
@@ -726,6 +731,7 @@ public struct PlayCompletionReview: Equatable {
         } catch {
             guard generation == request else { return }
             guard currentSession() == session else { invalidate(); return }
+            if !sent { submitUnsent = error as? PlayExperienceError ?? .persistenceUnavailable }
             // A storage error is never converted into an empty bucket or a safe-to-send state.
             if error as? PlayExperienceError == .persistenceUnavailable {
                 localRecoveryFailed = true; issue = .persistenceUnavailable; phase = .unknown; return
@@ -774,7 +780,7 @@ public struct PlayCompletionReview: Equatable {
                     case PlayExperienceError.disabled:
                         if recovering == nil || recovering?.value.state == .prepared {
                             try await recovery.clear(ticket, key: key)
-                            try check(session, request); cachedCompletion = nil; unresolved = false
+                            try check(session, request); cachedCompletion = nil; unresolved = false; submitUnsent = .disabled
                         } else {
                             // Disabled retry cannot establish the outcome of the original write.
                             let unknown = try await recovery.transition(ticket, to: .unknown, key: key)

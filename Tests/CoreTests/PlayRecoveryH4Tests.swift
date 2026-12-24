@@ -180,6 +180,83 @@ import FoundationNetworking
         XCTAssertTrue(reads.allSatisfy { field($0, "routeActionId") == actionID })
     }
 
+    // MARK: submitUnsent: "sent" is said only for a command that left the phone
+
+    private func bound(_ transport: PlayRecoveryRecordingTransport, _ recovery: PlayMemoryCompletionRecovery, _ current: PlayExperienceSession,
+                       onUnauthorized: @escaping (PlayExperienceSession) -> Void = { _ in }) throws -> PlayExperienceCoordinator {
+        PlayExperienceCoordinator(scope: .activity(41), service: try service(transport, enabled: [.reads, .classicCompletion, .actionContextBinding]),
+                                  recovery: recovery, pausedStorage: PlayMemoryPausedStorage(), currentSession: { current }, onUnauthorized: onUnauthorized)
+    }
+    private func posts(_ transport: PlayRecoveryRecordingTransport) -> Int { transport.requests.filter { $0.httpMethod == "POST" }.count }
+
+    func testAFailedContextReadSendsNothingAndTheNextSubmitGoesOut() async throws {
+        let current = try session(), transport = recorder(), recovery = PlayMemoryCompletionRecovery()
+        let context = try XCTUnwrap(transport.responses["/api/play/action-context"])
+        transport.responses["/api/play/action-context"] = .failure(.unknownResult)
+        transport.responses["/api/play/answer"] = .failure(.unknownResult)
+        let model = try bound(transport, recovery, current)
+        await model.load()
+        await model.submit(try model.review(nodeID: 701, evidence: .answer("synthetic answer")))
+        XCTAssertEqual(model.submitUnsent, .unknownResult)
+        XCTAssertFalse(model.unresolved)
+        XCTAssertNil(model.submitRecovery)
+        XCTAssertEqual(model.phase, .ready)
+        XCTAssertEqual(posts(transport), 0)
+        let journal = try await recovery.read(PlayRunStorageKey.make(session: current, scope: .activity(41)))
+        XCTAssertNil(journal)
+        // The network is back: the same tap sends. Its reply is lost, so this one does wait for confirmation.
+        transport.responses["/api/play/action-context"] = context
+        await model.submit(try model.review(nodeID: 701, evidence: .answer("synthetic answer")))
+        XCTAssertNil(model.submitUnsent)
+        XCTAssertTrue(model.unresolved)
+        XCTAssertEqual(model.submitRecovery, .pending(nodeID: 701))
+        XCTAssertEqual(posts(transport), 1)
+    }
+
+    func testATakenCommandThatTheReadDoesNotShowYetCountsAsSent() async throws {
+        let current = try session(), transport = recorder(), recovery = PlayMemoryCompletionRecovery()
+        transport.responses["/api/play/answer"] = .reply(Data(#"{"code":200,"data":{"nodeId":701}}"#.utf8), 200)
+        let model = try bound(transport, recovery, current)
+        await model.load()
+        await model.submit(try model.review(nodeID: 701, evidence: .answer("synthetic answer")))
+        XCTAssertNil(model.submitUnsent)
+        XCTAssertTrue(model.unresolved)
+        XCTAssertEqual(posts(transport), 1)
+    }
+
+    func testAnExpiredSignInBeforeSendingIsNamedAndSendsNothing() async throws {
+        let current = try session(), transport = recorder(), recovery = PlayMemoryCompletionRecovery()
+        transport.responses["/api/play/action-context"] = .failure(.unauthorized)
+        var expired = 0
+        let model = try bound(transport, recovery, current, onUnauthorized: { _ in expired += 1 })
+        await model.load()
+        await model.submit(try model.review(nodeID: 701, evidence: .answer("synthetic answer")))
+        XCTAssertEqual(model.submitUnsent, .unauthorized)
+        XCTAssertEqual(expired, 1)
+        XCTAssertEqual(posts(transport), 0)
+    }
+
+    func testAnArrivalThatNeverLeftThePhoneSaysWhyOnlyForThatTry() async throws {
+        let current = try session(), transport = recorder(), recovery = PlayMemoryCompletionRecovery()
+        let nodes = #"{"mode":1,"registered":true,"playable":true,"total":2,"doneCount":1,"nodes":[{"nodeId":700,"done":true},{"nodeId":701,"done":false,"validationMethod":0}]}"#
+        transport.responses["/api/play/nodes"] = .reply(PlayExperienceSyntheticFixtures.envelope(nodes), 200)
+        let context = try XCTUnwrap(transport.responses["/api/play/action-context"])
+        transport.responses["/api/play/action-context"] = .failure(.unknownResult)
+        transport.responses["/api/play/arrive"] = .failure(.unknownResult)
+        let model = try bound(transport, recovery, current)
+        await model.load()
+        let arrival = PlayArrivalService(runtime: model, location: nil)
+        XCTAssertEqual(arrival.offer(for: 701), .stationTap)
+        await arrival.arrive(nodeID: 701, context: model.interactionContext)
+        XCTAssertEqual(arrival.unsent, .unknownResult)
+        XCTAssertEqual(posts(transport), 0)
+        transport.responses["/api/play/action-context"] = context
+        await arrival.arrive(nodeID: 701, context: model.interactionContext)
+        XCTAssertNil(arrival.unsent)
+        XCTAssertEqual(arrival.phase, .unknown)
+        XCTAssertEqual(posts(transport), 1)
+    }
+
     // MARK: U05-02
 
     func testRouteNoticeAndStationPauseShowOnlyServerFacts() throws {
