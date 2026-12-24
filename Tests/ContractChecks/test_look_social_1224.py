@@ -175,11 +175,12 @@ class BarButtonsDrawnOnce(unittest.TestCase):
 
 
 class LiveReplySpacing(unittest.TestCase):
-    """Review 12-24 #3: a live reply keeps `.th2-post`'s 10 pt above its hairline (no action line holds the room)."""
+    """Review 12-24 #3: a reply without the like / reply line keeps `.th2-post`'s 10 pt above its hairline.
+    Batch 29 (#1137): a live comment draws that line when it is offered, so the room follows the line, not `livePost`."""
 
     def test_bottom_room(self):
         part = body(read("L06Messages/PostViews.swift"), "private func replyRow(_ reply: ThreadReply) -> some View", 6000)
-        self.assertIn(".padding(.bottom, livePost == nil ? 0 : L06PostMetric.replyBottom)", part)
+        self.assertIn(".padding(.bottom, offersCommentLike(reply) || offersCommentReply(reply) ? 0 : L06PostMetric.replyBottom)", part)
         self.assertIn("static let replyBottom: CGFloat = CheinRadius.xs + CheinRadius.xs / 4", read("L06Messages/PostKit.swift"))
 
 
