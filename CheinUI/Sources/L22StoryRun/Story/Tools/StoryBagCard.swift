@@ -33,7 +33,7 @@ struct StoryBagCard: View {
                 // 主题自己的数没有「我的状态」那一页，不能点。
                 if data.offers(.status) {
                     Button(action: onStatus) { stats(bag.stats) }  // 验收放行 S16：附带看一眼，面板里没有必须做的一步
-                        .buttonStyle(.plain).accessibilityHint(Text(StoryToolsCopy.status.text(lang)))
+                        .buttonStyle(.storyCard).accessibilityHint(Text(StoryToolsCopy.status.text(lang)))
                 } else { stats(bag.stats) }
             }
             ForEach(bag.zero, id: \.self) { kind in
@@ -132,7 +132,7 @@ struct StoryBagCard: View {
                         .background { if isOn { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(StoryToolsFace(skin.base).tab)).padding(.vertical, 4).matchedGeometryEffect(id: "tab", in: space) } }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.storyPress)
                 .accessibilityAddTraits(isOn ? [.isSelected] : [])
             }
         }
@@ -222,7 +222,7 @@ struct StoryBagCard: View {
                     }
                     .contentShape(shape)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.storyCard)
             }
         }
     }
@@ -259,7 +259,7 @@ struct StoryBagCard: View {
                 Text(StoryToolsCopy.back.text(lang)).font(StorySkin.ui(14 * unit, .semibold)).underline().foregroundStyle(quiet)
                     .frame(minWidth: 56, minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.storyPress)
             .padding(.top, 8)
         }
         .frame(maxWidth: .infinity)
@@ -284,7 +284,7 @@ struct StoryBagCard: View {
                     LazyVStack(spacing: 10) {
                         ForEach(Array(bag.scraps.enumerated()).filter { $0.offset % 2 == column }, id: \.element.id) { _, scrap in
                             if scrap.photo != nil, let stamp = stamps.first(where: { $0.photo == scrap.photo }) {
-                                Button { onPhoto(stamp) } label: { scrapCard(scrap) }.buttonStyle(.plain)
+                                Button { onPhoto(stamp) } label: { scrapCard(scrap) }.buttonStyle(.storyCard)
                             } else { scrapCard(scrap) }
                         }
                     }

@@ -34,7 +34,7 @@ struct QZChoiceGo: View {
                 .background(Color(ground), in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(QZChoiceGoPress())
+        .buttonStyle(look.choiceStyle == .dot || text == "重试" ? .storyPress : .storyPressSilent)  // 竹简交的那一下自己会震
     }
 }
 

@@ -158,8 +158,8 @@ private struct StoryCardPage: View {
 
     @ViewBuilder private func rows(_ more: [More], _ height: Double) -> some View {
         ForEach(more) { item in
-            Button(action: item.action) { Text(verbatim: item.title) }  // 验收放行 S16：结束以后没有下一步，分享是这一屏唯一的亮按钮
-                .buttonStyle(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line)))
+            Button(action: item.action) { Text(verbatim: item.title).modifier(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line))) }  // 验收放行 S16：结束以后没有下一步，分享是这一屏唯一的亮按钮  // 验收放行 S11：StoryCardCapsule 里宽铺满、高不小于 CheinHit
+                .buttonStyle(.storyPress)
                 .frame(height: height)
         }
     }
@@ -169,42 +169,33 @@ private struct StoryCardPage: View {
         let style = StoryCardCapsule(fill: skin.ink, text: skin.ground)
         switch picture {
         case .ready(let image):
-            ShareLink(item: image, preview: SharePreview(title, image: image)) { Text(StoryCardCopy.share.text(lang)) }.buttonStyle(style)  // 验收放行 S11：StoryCardCapsule 里宽铺满、高不小于 CheinHit
+            ShareLink(item: image, preview: SharePreview(title, image: image)) { Text(StoryCardCopy.share.text(lang)).modifier(style) }.buttonStyle(.storyPress)  // 验收放行 S11：StoryCardCapsule 里宽铺满、高不小于 CheinHit
         case .making:
-            Button {} label: { Text(StoryCardCopy.share.text(lang)) }.buttonStyle(style).disabled(true)  // 验收放行 S11：同上
+            Button {} label: { Text(StoryCardCopy.share.text(lang)).modifier(style) }.buttonStyle(.storyPress).disabled(true)  // 验收放行 S11：同上
         case .failed:
-            Button { tries += 1 } label: { Text(StoryCardCopy.retry.text(lang)) }
-                .buttonStyle(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line)))
+            Button { tries += 1 } label: { Text(StoryCardCopy.retry.text(lang)).modifier(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line))) }  // 验收放行 S11：同上
+                .buttonStyle(.storyPress)
         }
     }
 }
 
-private struct StoryCardCapsule: ButtonStyle {
+/// 只管平时的样子，按下去的样子归 `CheinPressStyle`。
+private struct StoryCardCapsule: ViewModifier {
     let fill: Color, text: Color
     var line: Color?
+    @Environment(\.isEnabled) private var isEnabled
 
-    func makeBody(configuration: Configuration) -> some View { Face(fill: fill, text: text, line: line, configuration: configuration) }
-
-    private struct Face: View {
-        let fill: Color, text: Color, line: Color?
-        let configuration: ButtonStyleConfiguration
-        @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-        var body: some View {
-            configuration.label
-                .font(.system(.subheadline, weight: .heavy))
-                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, maxHeight: .infinity)
-                .foregroundStyle(text)
-                .background(fill, in: Capsule())
-                .overlay { if let line { Capsule().strokeBorder(line, lineWidth: 0.5) } }
-                .contentShape(Capsule())
-                .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
-                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-                .animation(reduceMotion ? nil : CheinMotion.press, value: configuration.isPressed)
-        }
+    func body(content: Content) -> some View {
+        content
+            .font(.system(.subheadline, weight: .heavy))
+            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, maxHeight: .infinity)
+            .foregroundStyle(text)
+            .background(fill, in: Capsule())
+            .overlay { if let line { Capsule().strokeBorder(line, lineWidth: 0.5) } }
+            .contentShape(Capsule())
+            .opacity(isEnabled ? 1 : 0.45)
     }
 }
 

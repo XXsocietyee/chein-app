@@ -40,7 +40,7 @@ public struct StoryToolsSheet: View {
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.storyPress)
                     .padding(.trailing, -7) // 看得见的圆 30，右边对齐正文
                     .accessibilityLabel(Text(StoryToolsCopy.close.text(lang)))
                 }
@@ -177,7 +177,7 @@ public struct StoryToolsSheet: View {
                             .clipShape(RoundedRectangle(cornerRadius: 16))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.storyCard)
                     .accessibilityLabel(Text(verbatim: stamp.name))
                 }
             }
@@ -305,7 +305,7 @@ struct StoryToolsButton: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(isBusy)
+        .buttonStyle(.storyPress).disabled(isBusy)
     }
 }
 

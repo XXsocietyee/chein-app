@@ -32,7 +32,7 @@ struct StoryHostRetry: View {
                 .foregroundStyle(Color(skin.primary.ink)).padding(.horizontal, 24).frame(minHeight: 50)
                 .background(Color(skin.primary.fill), in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.storyPress)
     }
 }
 
@@ -49,7 +49,7 @@ struct StoryHostBack: View {
             StoryBackMark(face: StoryBackFace(look: skin.look, palette: skin.palette), ink: Color(skin.ink))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.storyPress)
         .padding(.leading, StoryBackFace.left - 1)
         .padding(.top, StoryBackFace.top - 1)
         .accessibilityLabel("返回")

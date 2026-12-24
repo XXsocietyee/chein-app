@@ -240,7 +240,7 @@ struct StoryNavSheet: View {
                         .frame(width: StoryBarLayout.hit, height: StoryBarLayout.hit)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(StoryNavPress())
+                .buttonStyle(.storyPress)
                 .padding(-7)
                 .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
                 .accessibilitySortPriority(-1)
@@ -319,7 +319,7 @@ struct StoryNavSheet: View {
                 .overlay { if paint.hasRim, !isMain || skin.look == .stardust { StoryNavRim(radius: paint.radius, alpha: 0.5) } }
                 .contentShape(shape)
         }
-        .buttonStyle(StoryNavPress())
+        .buttonStyle(.storyPress)
         .accessibilityIdentifier(isMain ? "story.nav.go" : "story.nav.ok")
     }
 
@@ -359,7 +359,7 @@ struct StoryNavSheet: View {
             .clipShape(RoundedRectangle(cornerRadius: StoryNavLayout.mapRadius))
             .contentShape(Rectangle())
         }
-        .buttonStyle(StoryNavStill())
+        .buttonStyle(.storyCardSilent)  // 点了自己会震
         .opacity(isTold ? 1 : 0)
         .animation(still ? nil : .easeOut(duration: 0.22), value: isTold)
         .accessibilityLabel(Text(CheinCopy(zh: "地图，\(mode.text(english: false))", en: "Map, \(mode.text(english: true))").text(lang)))
@@ -511,21 +511,6 @@ private struct StoryNavRim: View {
                                          startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
             .allowsHitTesting(false)
     }
-}
-
-private struct StoryNavPress: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var still
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed && still ? 0.7 : 1)
-            .scaleEffect(configuration.isPressed && !still ? 0.97 : 1)
-            .animation(still ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
-    }
-}
-
-/// 图按下去不变样。
-private struct StoryNavStill: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 /// 卡的颜色。四个主题同一张中性的卡，只分亮暗；标题的字、关闭钮、两颗按钮跟主题。

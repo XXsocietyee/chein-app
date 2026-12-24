@@ -109,7 +109,7 @@ struct StoryRadarFold: View {
                 .frame(width: StoryBarLayout.hit, height: StoryBarLayout.hit)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(StoryBarPress())
+        .buttonStyle(.storyPressSilent)  // 点了自己会震
         .accessibilityLabel(Text(name))
         #if os(iOS)
         .accessibilityShowsLargeContentViewer { Text(name) }

@@ -139,7 +139,7 @@ struct StoryPageDieButton: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(CheinPressStyle(.card, haptic: false))
+        .buttonStyle(.storyCardSilent)  // 点了自己会震
         .accessibilityLabel(Text(label))
     }
 }
@@ -165,7 +165,7 @@ struct StoryNextRow: View {
                 .rotationEffect(.degrees(look.turn))
                 .offset(x: look.x, y: look.y)
         }
-        .buttonStyle(.cheinRow)
+        .buttonStyle(hold == nil ? .storyRowSilent : .storyRow)  // 真的进下一章时自己会震
         .opacity(look.opacity)
         .storyCue(active: cued, kind: .scroll)
         .accessibilityLabel(Text(spoken.text(lang)))

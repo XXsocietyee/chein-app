@@ -80,7 +80,7 @@ public struct StoryBarView: View {
                 .frame(width: StoryBarLayout.hit, height: StoryBarLayout.hit)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(StoryBarPress())
+        .buttonStyle(.storyPressSilent)  // 点了自己会震
         .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
         #if os(iOS)
         .accessibilityShowsLargeContentViewer()
@@ -211,17 +211,6 @@ struct StoryBarGlass<S: InsettableShape>: ViewModifier {
         } else {
             content.background { shape.fill(.ultraThinMaterial).overlay(shape.fill(skin.ground.opacity(0.55))) }
         }
-    }
-}
-
-struct StoryBarPress: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var still
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .scaleEffect(configuration.isPressed && !still ? 0.94 : 1)
-            .animation(still ? nil : CheinMotion.press, value: configuration.isPressed)
     }
 }
 

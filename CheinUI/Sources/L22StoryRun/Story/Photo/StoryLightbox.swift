@@ -150,7 +150,7 @@ public struct StoryLightbox: View {
                 .frame(minWidth: StoryStopLayout.minimumHit, minHeight: StoryStopLayout.minimumHit)
                 .background(StoryPaint.light, in: Capsule())
         }
-        .buttonStyle(.cheinCard)
+        .buttonStyle(.storyPress)
     }
 
     /// 说明很长、字号很大时可以自己滚，不挤掉图。
@@ -179,7 +179,7 @@ public struct StoryLightbox: View {
                 .frame(width: StoryStopLayout.minimumHit, height: StoryStopLayout.minimumHit)
                 .background { Circle().fill(reduceTransparency ? StoryPaint.lampButton : StoryPaint.light.opacity(0.16)) }
         }
-        .buttonStyle(.cheinCard)
+        .buttonStyle(.storyPress)
         .accessibilityLabel(Text(StoryPhotoCopy.close.text(lang)))
     }
 

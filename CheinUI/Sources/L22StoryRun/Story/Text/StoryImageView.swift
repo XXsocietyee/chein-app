@@ -76,7 +76,7 @@ public struct StoryImageView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.storyCard)
         .accessibilityLabel(Text(verbatim: CheinCopy(zh: "图片没有下来，再试一次", en: "Picture did not load. Try again").text(lang)))
         .accessibilityHint(Text(verbatim: alt))
     }
@@ -174,7 +174,7 @@ struct StoryImageReveals<Picture: View>: View {
     var body: some View {
         Group {
             if let onOpen {
-                Button { onOpen(spot.picture) } label: { frame }.buttonStyle(.plain)
+                Button { onOpen(spot.picture) } label: { frame }.buttonStyle(.storyCard)
             } else {
                 frame
             }

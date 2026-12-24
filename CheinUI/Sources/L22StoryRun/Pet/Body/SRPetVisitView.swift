@@ -83,7 +83,7 @@ struct SRPetVisitView: View {
                         .padding(.horizontal, 14).frame(minHeight: 36).background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 18))
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).padding(.leading, 112).padding(.top, 70)
+                .buttonStyle(.storyPressSilent).padding(.leading, 112).padding(.top, 70)  // 点了自己会震
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .transition(.scale(scale: 0.9, anchor: .leading).combined(with: .opacity))
             }

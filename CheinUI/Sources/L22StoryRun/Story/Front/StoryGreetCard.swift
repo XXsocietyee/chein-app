@@ -181,7 +181,7 @@ struct StoryGreetCard: View {
                 .background(glass ? StoryPaint.light : skin.accent, in: shape)
                 .contentShape(shape)
         }
-        .buttonStyle(CheinPressStyle(.pill, haptic: false))
+        .buttonStyle(.storyPress)
         .accessibilityIdentifier("story.greet.start")
     }
 
@@ -195,7 +195,7 @@ struct StoryGreetCard: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(CheinPressStyle(.pill, haptic: false))
+        .buttonStyle(.storyPress)
         .accessibilityLabel(Text(CheinCopy(zh: "关闭", en: "Close").text(lang)))
         .padding(6)
     }

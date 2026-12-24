@@ -63,8 +63,9 @@ public struct StoryStopCard: View {
             VStack(spacing: 0) {
                 if let area = layout.mapArea { mapButton(area) }
                 Button { open(face) } label: { words(face, layout: layout, stacked: stacked) }
-                    .buttonStyle(.cheinCard)
-                    .disabled(!face.canOpen)
+                    .buttonStyle(.storyCard)
+                    // 等着的时候也按得动、会震，只是 `open` 不再发
+                    .disabled(face.weight == .quiet)
                     .accessibilityLabel(Text(spoken(face)))
                     .overlay(alignment: stacked ? .bottomLeading : .bottomTrailing) { way }
             }
@@ -101,7 +102,7 @@ public struct StoryStopCard: View {
                 .frame(height: area.height)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.cheinRow)
+        .buttonStyle(StoryClearPress(shape: Rectangle()))
         .accessibilityLabel(Text(StoryStopCopy.map.text(lang) + "，" + stop.name))
     }
 
@@ -151,7 +152,7 @@ public struct StoryStopCard: View {
     /// 「怎么走」在「到了」旁边，有自己的一块；底下留了同样大的空，不会压到字。
     private var way: some View {
         Button(action: onMap) { wayLabel }
-            .buttonStyle(.cheinRow)
+            .buttonStyle(.storyPress)
             .padding(.leading, StoryStopLayout.inset)
             .padding(.trailing, detail.object != nil && StoryStopLayout(width: width, scale: scale, hasMap: map != nil).showsObjectBeside ? StoryStopLayout.textClear : StoryStopLayout.inset)
             .padding(.bottom, 14)

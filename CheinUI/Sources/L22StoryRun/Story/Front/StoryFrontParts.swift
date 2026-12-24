@@ -90,7 +90,7 @@ struct StoryFrontButton: View {
                 .overlay { if primary && reduceMotion { shape.inset(by: -4).stroke(fill, lineWidth: 2) } }
                 .contentShape(shape)
         }
-        .buttonStyle(CheinPressStyle(.pill, haptic: false))
+        .buttonStyle(.storyPress)
         .scaleEffect(raised ? 1.04 : 1)
         .shadow(color: fill.opacity(raised ? 0.45 : 0), radius: 16)
         .task(id: Cue(touched: touched, on: primary && ready && !reduceMotion)) {

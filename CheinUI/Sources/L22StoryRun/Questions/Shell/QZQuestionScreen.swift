@@ -426,7 +426,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                         .background(topGround.opacity(0.7), in: Capsule())
                         .overlay(Capsule().strokeBorder(topInk, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.storyPress)
                 .modifier(QZBreathing(on: !reduced))
                 .accessibilityLabel("没送到，再交一次")
                 // 句号的题面占满了，这个放到「提示」那一行的右边
@@ -480,7 +480,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         Button { model.handle(.hint) } label: {
             QZShellText(text: "提示", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .medium)).foregroundStyle(topInk).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(StoryWaitPress())
         .disabled(!shell.canHint)
         .opacity(titleShown ? 1 : 0)
         .opacity(model.isHintOpen && !isWon ? 1 : 0)
@@ -584,7 +584,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                 .background(Color(context.skin.deep), in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(unsent ? .storyPress : .storyPressSilent)  // 「继续」点了自己会震
         .opacity(replyShown && !ending ? (shell.finalState == .sending ? 0.35 : 1) : 0)
         .animation(reduced ? nil : ending ? .easeOut(duration: QZShellTime.endFade)
             : .easeOut(duration: QZShellTime.buttonFade).delay(QZShellTime.buttonDelay), value: replyShown && !ending)

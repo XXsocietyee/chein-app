@@ -79,7 +79,7 @@ struct QZPetTip: View {
                 .background(.white, in: UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 18, style: .circular))
                 .contentShape(Rectangle().inset(by: -4))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.storyPress)
         .fixedSize()
     }
 }
