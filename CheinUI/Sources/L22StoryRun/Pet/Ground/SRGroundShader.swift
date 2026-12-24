@@ -28,6 +28,15 @@ enum SRGroundShader {
         float f = abs(fract(x - 0.5) - 0.5), q = fwidth(x);
         return (1.0 - smoothstep(wd, wd + q * 1.3, f)) * clamp(wd * 2.6 / max(q, 0.0001), 0.0, 1.0);
     }
+    // 星尘地上的细颗粒：一格一粒，太远了一个像素盖住好几格就跟着糊、跟着淡
+    static float grain(float2 p, float s, float r, float den, float sp, float t) {
+        float2 q = p * s, a = float2(fwidth(q.x), fwidth(q.y)), i = floor(q), f = fract(q) - 0.5, j = float2(H(i + 1.7), H(i + 9.2)) - 0.5;
+        float b = H(i + 4.4);
+        if (b > den) return 0.0;
+        float ax = max(r, a.x * 0.8), ay = max(r, a.y * 0.8);
+        float2 g = (f - j * 0.7) / float2(ax, ay);
+        return exp(-dot(g, g) * 1.6) * clamp(r * r / (ax * ay) * 3.0, 0.0, 1.0) * (0.55 + 0.45 * sin(t * sp + b * 90.0));
+    }
     static float glow(float2 p, constant float4 *v) {
         float2 a = (p - v[8].xy - float2(0.0, -1.6)) / float2(3.3, 5.4), b = (p - v[8].zw - float2(0.0, -3.0)) / float2(9.0, 11.0);
         return max(exp(-dot(a, a)), exp(-dot(b, b)) * 0.9);
@@ -95,7 +104,10 @@ enum SRGroundShader {
         float2 e1 = (p - v[8].xy - float2(0.0, -1.6)) / float2(3.3, 5.4);
         float4 A = float4(0.0);
         if (k < 0.5) {
+            float D = clamp(pl * 1.25 + 0.16, 0.0, 1.0);
+            float s = grain(p, 1.1, 0.075, 0.55 * D, 1.1, t) * 0.9 + grain(p + 3.3, 2.3, 0.10, 0.75 * D, 0.7, t) * 0.62 + grain(p + 7.1, 4.7, 0.13, 0.9 * D, 0.4, t) * 0.38;
             A = over(A, lit, pl * pool);
+            A = over(A, ink, clamp(s * (0.5 + pl * 0.75) * (1.0 + rg * 3.0), 0.0, 0.95));
             A = over(A, ink, rg * 0.16);
         } else if (k < 1.5) {
             // 一张压一张的手撕纸。每张有自己的明暗和折出来的面；撕开的边露出里面的长纤维，光从左边斜着照，边的右下有一道薄影
@@ -119,7 +131,7 @@ enum SRGroundShader {
                 float2 fw = abs(float2(ca * stepX.x + sa * stepX.y, ca * stepX.y - sa * stepX.x) / e) + abs(float2(ca * stepY.x + sa * stepY.y, ca * stepY.y - sa * stepY.x) / e);
                 float fc = H(floor(q) + fi) - 0.5, lx = (0.5 - abs(fq.x)) / max(fw.x, 0.0001), ly = (0.5 - abs(fq.y)) / max(fw.y, 0.0001), sx1 = fq.x > 0.0 ? 1.0 : -1.0, sy1 = fq.y > 0.0 ? 1.0 : -1.0;
                 float cr = (exp(-lx * 0.7) * sx1 + exp(-ly * 0.7) * sy1) * 0.5, soft = (exp(-lx * 0.09) * sx1 + exp(-ly * 0.09) * sy1) * 0.5;
-                float tone = 0.72 + 0.52 * H(float2(fi, 7.0)) + fc * 0.30 + soft * 0.16, wr = 1.0 - abs(2.0 * N(p * 0.9 + fi * 5.0) - 1.0);
+                float tone = 0.72 + 0.52 * H(float2(fi, 7.0)) + fc * 0.17 + soft * 0.16, wr = 1.0 - abs(2.0 * N(p * 0.9 + fi * 5.0) - 1.0);
                 wr = smoothstep(0.93, 1.0, wr) * (0.4 + 0.6 * N(p * 0.3));
                 float3 b = mix(pb, tx0, pale ? 0.75 : 0.25);
                 b = pale ? b * (0.80 + 0.26 * tone) + cr * 0.10 - wr * 0.035 : (b * 1.55 + float3(0.030, 0.022, 0.012)) * (0.62 + 0.62 * tone) + float3(1.0, 0.86, 0.66) * (cr * 0.055 + wr * 0.03);

@@ -66,7 +66,7 @@ const untilReady = (kind, story) => { const settle = {first: .78, mid: .09, end:
 const parts = (r, bonuses, need, kind, reduced) => { const at = handoff(r, bonuses, need, kind, reduced), tier = tierOf(r, need), leaped = r.passed && tier !== 'lucky' && tier !== 'crit' && r.natural < need && r.total > r.natural; return [at, duration(tier, kind, r.total, need, at, r.canReroll && !r.rerolled, reduced, leaped), tier]; };
 const untilVerdict = (...a) => { const [x, y] = parts(...a); return x + y; }, untilGone = kind => kind === 'first' ? .72 : .46;
 const luckOf = (kind, luck) => kind === 'first' ? 0 : min(5, max(0, luck)), drop = u => { u = min(1, max(0, u)); return 7 * (1 - u * u); };
-const petTall = (kind, w, h) => { const f = 603 * max(.72, h / 844), hz = 200 + (h - 350) * .1, y = 200 + (h - 350) * .4, d = 9.6 * f / max(8, y - hz); return (kind === 'end' ? 204 : 186) / (f / d); };
+const petTall = (kind, w, h) => { const f = 603 * max(.72, h / 844), hz = 200 + (h - 350) * .1, y = 200 + (h - 350) * .4, d = 9.6 * f / max(8, y - hz); return (kind === 'end' ? 204 : 186) * Math.min(1.05, max(.62, h / 844)) / (f / d); };
 const endOrigin = (x, y, w, h, H) => [x + w / 2, min(max(200, y + h / 2), max(200, H - 64)), 46], mark = r => [r.lucky ? 'lucky' : r.passed ? 'passed' : 'failed', r.total];
 
 /* ---- 假服务器：和合同一样自己认得重复；trouble 依次用在每一次请求上 ---- */
@@ -116,7 +116,7 @@ test('时间账和网页一拍一拍对', () => { const rows = []; for (const c 
 test('落定到能往下走不超过 4 秒', () => { let most = 0; for (const k of KINDS) for (let hp = 0; hp <= 5; hp++) for (let more = 0; more <= 4; more++) for (let n = 1; n <= 20; n++) for (const luck of [0, 1, 5]) for (const reduced of [false, true]) { const b = k === 'first' ? [] : [...Array(hp).fill({k: 'hp', n: 1}), ...Array(min(3, more)).fill({k: 'deed', n: 1}), ...(more > 3 ? [{k: k === 'mid' ? 'clue' : 'side', n: 2}] : [])], v = new Server(k, NEED[k], b.reduce((s, q) => s + q.n, 0), luck, [n]); v.change('requestRoll'); most = max(most, untilVerdict(v.saved, b, NEED[k], k, reduced)); count++; } assert(most <= 4, most); console.log('  最长', most.toFixed(3), '秒'); });
 test('起飞、落下、个头、幸运、样子', () => {
   eq(KINDS.map(k => +untilReady(k, true).toFixed(2)), [1.38, .69, 1.16]); assert.equal(untilReady('first', false), .78); assert.equal(untilGone('first'), .72);
-  assert.equal(drop(0), 7); assert.equal(drop(1), 0); for (let u = 0; u < 1; u += .1) assert(drop(u) > drop(u + .1)); for (const [w, h] of [[375, 667], [375, 812], [390, 844], [393, 852], [402, 874], [440, 956]]) { assert(petTall('end', w, h) > petTall('mid', w, h)); } assert(abs(petTall('mid', 390, 844) - 12.049) < .001); assert(abs(petTall('end', 390, 844) - 13.215) < .001);
+  assert.equal(drop(0), 7); assert.equal(drop(1), 0); for (let u = 0; u < 1; u += .1) assert(drop(u) > drop(u + .1)); for (const [w, h] of [[375, 667], [375, 812], [390, 844], [393, 852], [402, 874], [440, 956]]) { assert(petTall('end', w, h) > petTall('mid', w, h)); } assert(abs(petTall('mid', 390, 844) - 12.049) < .001); assert(abs(petTall('end', 390, 844) - 13.215) < .001); assert(abs(petTall('mid', 402, 874) - 11.763) < .001);
   eq(endOrigin(24, 704, 342, 54, 844), [195, 731, 46]); eq(endOrigin(24, 1200, 342, 54, 844), [195, 780, 46]); eq(endOrigin(24, -300, 342, 54, 844), [195, 200, 46]); eq([luckOf('first', 4), luckOf('mid', 9), luckOf('end', -1), luckOf('mid', 3)], [0, 5, 0, 3]);
   eq(mark({lucky: true, passed: true, total: 2}), ['lucky', 2]); eq(mark({passed: true, total: 20}), ['passed', 20]); eq(mark({passed: false, total: 9}), ['failed', 9]); });
 

@@ -23,26 +23,26 @@ public struct SRGroundTone: Equatable, Sendable {
     /// 二十格的数，在原型里逐格跑到掷骰那一屏量的（stage.js 的 skin()、look1()）。
     private static func cell(_ look: DGLook, _ palette: DGPalette) -> Cell {
         switch (look, palette) {
-        case (.stardust, .standard): return Cell(sky: "#0e0e0f", ground: "#131416", ink: "#f2f2f0", accent: "#e9e2d0", accent2: "#9aa0aa", die: 0.1944)
-        case (.stardust, .red): return Cell(sky: "#2d1217", ground: "#31171d", ink: "#fff4f5", accent: "#ffb8ac", accent2: "#e0aab1", die: 0.0788)
-        case (.stardust, .yellow): return Cell(sky: "#2d260d", ground: "#312a14", ink: "#fffbef", accent: "#f2d58a", accent2: "#dfcd9a", die: 0.2448)
-        case (.stardust, .blue): return Cell(sky: "#121d19", ground: "#17221f", ink: "#f2f4ef", accent: "#dce8d2", accent2: "#a6b4ab", die: 0.0901)
-        case (.stardust, .white): return Cell(sky: "#edeef1", ground: "#e6e8eb", ink: "#111318", accent: "#111318", accent2: "#575e6c", die: 0.0204)
-        case (.paper, .standard): return Cell(sky: "#252421", ground: "#262421", ink: "#eee6d2", accent: "#d9a93f", accent2: "#a89c80", die: 0.0563)
-        case (.paper, .red): return Cell(sky: "#ede5d5", ground: "#e9e2d1", ink: "#2a2420", accent: "#b02c24", accent2: "#5d524c", die: 0.1805)
-        case (.paper, .yellow): return Cell(sky: "#dccaa5", ground: "#d8c7a2", ink: "#2e2416", accent: "#8a2b1c", accent2: "#55442b", die: 0.5677)
-        case (.paper, .blue): return Cell(sky: "#cfb289", ground: "#ccaf87", ink: "#1e140a", accent: "#8e2a1e", accent2: "#2a1e12", die: 0.1044)
-        case (.paper, .white): return Cell(sky: "#eae6de", ground: "#e5e1d9", ink: "#1f1c18", accent: "#b0302a", accent2: "#5f5950", die: 0.0756)
-        case (.survival, .standard): return Cell(sky: "#2a3348", ground: "#0c111f", ink: "#e4e7e9", accent: "#ff8a3d", accent2: "#8e959a", die: 0.0608)
-        case (.survival, .red): return Cell(sky: "#7d8d9f", ground: "#384f67", ink: "#f3e3e0", accent: "#7fe6c4", accent2: "#b08a86", die: 0.1456)
-        case (.survival, .yellow): return Cell(sky: "#47699c", ground: "#4f6e9c", ink: "#fff2dc", accent: "#8fd3ff", accent2: "#cdb38a", die: 0.1019)
-        case (.survival, .blue): return Cell(sky: "#a7b1be", ground: "#465870", ink: "#eaf0e6", accent: "#ffb35c", accent2: "#95a392", die: 0.0811)
-        case (.survival, .white): return Cell(sky: "#b3b2aa", ground: "#acafac", ink: "#14202b", accent: "#d4561e", accent2: "#475663", die: 0.1186)
-        case (.cyber, .standard): return Cell(sky: "#07070b", ground: "#07080c", ink: "#ecebe4", accent: "#f3e600", accent2: "#24e0e8", die: 0.0519)
-        case (.cyber, .red): return Cell(sky: "#171527", ground: "#181629", ink: "#fff1ec", accent: "#ff9e7a", accent2: "#8fb8ff", die: 0.0611)
-        case (.cyber, .yellow): return Cell(sky: "#140d0d", ground: "#150d0e", ink: "#ffebdd", accent: "#ffb347", accent2: "#ff6583", die: 0.0641)
-        case (.cyber, .blue): return Cell(sky: "#0f1319", ground: "#10141a", ink: "#eef2f6", accent: "#9fd0ff", accent2: "#99a2ad", die: 0.0741)
-        case (.cyber, .white): return Cell(sky: "#0c1018", ground: "#0c111a", ink: "#ffffff", accent: "#ff3b4e", accent2: "#00c2d1", die: 0.3884)
+        case (.stardust, .standard): return Cell(sky: "#0e0e0f", ground: "#131416", ink: "#f2f2f0", accent: "#e9e2d0", accent2: "#9aa0aa", die: 0.0663)
+        case (.stardust, .red): return Cell(sky: "#2d1217", ground: "#31171d", ink: "#fff4f5", accent: "#ffb8ac", accent2: "#e0aab1", die: 0.0432)
+        case (.stardust, .yellow): return Cell(sky: "#2d260d", ground: "#312a14", ink: "#fffbef", accent: "#f2d58a", accent2: "#dfcd9a", die: 0.0890)
+        case (.stardust, .blue): return Cell(sky: "#121d19", ground: "#17221f", ink: "#f2f4ef", accent: "#dce8d2", accent2: "#a6b4ab", die: 0.0505)
+        case (.stardust, .white): return Cell(sky: "#edeef1", ground: "#e6e8eb", ink: "#111318", accent: "#111318", accent2: "#575e6c", die: 0.0239)
+        case (.paper, .standard): return Cell(sky: "#252421", ground: "#262421", ink: "#eee6d2", accent: "#d9a93f", accent2: "#a89c80", die: 0.0534)
+        case (.paper, .red): return Cell(sky: "#ede5d5", ground: "#e9e2d1", ink: "#2a2420", accent: "#b02c24", accent2: "#5d524c", die: 0.0864)
+        case (.paper, .yellow): return Cell(sky: "#dccaa5", ground: "#d8c7a2", ink: "#2e2416", accent: "#8a2b1c", accent2: "#55442b", die: 0.1885)
+        case (.paper, .blue): return Cell(sky: "#cfb289", ground: "#ccaf87", ink: "#1e140a", accent: "#8e2a1e", accent2: "#2a1e12", die: 0.0716)
+        case (.paper, .white): return Cell(sky: "#eae6de", ground: "#e5e1d9", ink: "#1f1c18", accent: "#b0302a", accent2: "#5f5950", die: 0.0617)
+        case (.survival, .standard): return Cell(sky: "#2a3348", ground: "#0c111f", ink: "#e4e7e9", accent: "#ff8a3d", accent2: "#8e959a", die: 0.0270)
+        case (.survival, .red): return Cell(sky: "#7d8d9f", ground: "#384f67", ink: "#f3e3e0", accent: "#7fe6c4", accent2: "#b08a86", die: 0.0335)
+        case (.survival, .yellow): return Cell(sky: "#47699c", ground: "#4f6e9c", ink: "#fff2dc", accent: "#8fd3ff", accent2: "#cdb38a", die: 0.0504)
+        case (.survival, .blue): return Cell(sky: "#a7b1be", ground: "#465870", ink: "#eaf0e6", accent: "#ffb35c", accent2: "#95a392", die: 0.0229)
+        case (.survival, .white): return Cell(sky: "#b3b2aa", ground: "#acafac", ink: "#14202b", accent: "#d4561e", accent2: "#475663", die: 0.0566)
+        case (.cyber, .standard): return Cell(sky: "#07070b", ground: "#07080c", ink: "#ecebe4", accent: "#f3e600", accent2: "#24e0e8", die: 0.0275)
+        case (.cyber, .red): return Cell(sky: "#171527", ground: "#181629", ink: "#fff1ec", accent: "#ff9e7a", accent2: "#8fb8ff", die: 0.0313)
+        case (.cyber, .yellow): return Cell(sky: "#140d0d", ground: "#150d0e", ink: "#ffebdd", accent: "#ffb347", accent2: "#ff6583", die: 0.0338)
+        case (.cyber, .blue): return Cell(sky: "#0f1319", ground: "#10141a", ink: "#eef2f6", accent: "#9fd0ff", accent2: "#99a2ad", die: 0.0348)
+        case (.cyber, .white): return Cell(sky: "#0c1018", ground: "#0c111a", ink: "#ffffff", accent: "#ff3b4e", accent2: "#00c2d1", die: 0.2306)
         }
     }
 
@@ -111,12 +111,13 @@ public struct SRGroundTone: Equatable, Sendable {
         return ink.reach(target) { $0.contrast(with: ground) >= 4.55 }
     }
 
-    /// 骰子和脚下一样亮就看不出轮廓。返回脚下该有的亮度：已经差开 1.9 倍就不动，不够就往亮或往暗挪，哪边近往哪边。
+    /// 骰子和脚下一样亮就看不出轮廓。返回脚下该有的亮度：已经差开 1.75 倍就不动，不够就往亮或往暗挪到差 1.95 倍，哪边近往哪边。
+    /// 骰子本来就快黑了，往下几乎没有地方压，就往亮挪。
     public static func shade(under luminance: Double, dieLuminance: Double) -> Double {
         let ground = min(1, max(0, luminance)), die = min(1, max(0, dieLuminance)), ratio = 1.95
-        if SRGroundRGB.contrast(die, ground) >= 1.9 { return ground }
+        if SRGroundRGB.contrast(die, ground) >= 1.75 { return ground }
         let down = (die + 0.05) / ratio - 0.05, up = (die + 0.05) * ratio - 0.05
-        let canDown = down >= 0, canUp = up <= 1
+        let canDown = down > 0.003, canUp = up <= 0.9
         if canDown && canUp { return ground - down <= up - ground ? down : up }
         return canDown ? down : up
     }

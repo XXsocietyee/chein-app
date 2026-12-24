@@ -139,7 +139,9 @@ enum StoryRunStop {
 
     /// 图晚到、界面重算都会把某一层叫醒：每一帧再按一次。叫醒后的头一帧它们走的是 0 秒，所以画面不动。
     @objc private func tick() {
+        #if !os(macOS)   // 电脑上画图没有窗口
         guard probe?.window != nil else { link?.invalidate(); link = nil; return }
+        #endif
         still()
         beats += 1
         // 显卡忙的时候那一层会跳过不画，所以补两次；最后画的那一下过一帧才真的在屏幕上。
@@ -417,7 +419,7 @@ struct StoryRunDuelCell {
         // 正式的导演只看系统的减弱开关，也不能换输赢那一头；要减弱、要掷的，用同样的零件另起一个导演。
         let own = still || !cell.faces.isEmpty
         let from = origin.map { (x: Double($0.midX), y: Double($0.midY), width: Double($0.width)) }
-        let kit = SRRunKit(scene, screen: screen, origin: from, reduced: own)
+        let kit = SRRunKit(scene, screen: screen, corner: .zero, origin: from, reduced: own)
         var director = kit.director
         if own {
             let input = SRRunSetup.input(pet: scene.pet, kind: scene.kind, need: scene.need, bonuses: scene.bonuses, stats: scene.stats, clue: scene.clue, lines: scene.lines, reduced: still)
@@ -463,6 +465,7 @@ struct StoryRunDuelCell {
         if let handedAt, !context.reducedMotion { fold = max(0, 1 - (now - handedAt) / SRGroundFold.riseDuration) }
         guard walk.tick(now: now, dt: dt) else { return }
         director.clock.stop()
+        kit.pet.isHalted = true
         halt.stop(settle: { kit.pet.look(at: nil) }, redraw: { [weak win = kit.win] in win?.redraw() })
         verdict?.stop(at: now)   // 放在最后：它顺手会碰骰子，那时骰子已经不画了
     }

@@ -163,6 +163,17 @@ final class SRDuelLayoutTests: XCTestCase {
         XCTAssertEqual(SRDuelLayout.entryScale(22 / 49.4, height: 844, tall: tall) * 186 * 0.98, 139.3, accuracy: 1)
     }
 
+    /// 箭头只在宠物脚底和骰子头顶中间升，两头各让 6；地方不够先缩小，再不够就不出。
+    func testArrowStaysBetween() {
+        let camera = DGCamera(width: 390, height: 844), die = (x: 195.0, y: 596.0, radius: 90.0)
+        for foot in [376.0, 400, 440, 470] { for u in [0.0, 0.5, 1] {
+            guard let a = SRDuelLayout.arrow(u, die: die, foot: foot, camera: camera) else { XCTAssertGreaterThan(foot, 465); continue }
+            let k = a.size / SRDuelLayout.arrow(0, die: die, foot: 300, camera: camera)!.size
+            XCTAssertLessThanOrEqual(a.y + 26 * k, die.y - die.radius - 6 + 1e-6); XCTAssertGreaterThanOrEqual(a.y - 23 * k, foot + 6 - 1e-6)
+        } }
+        XCTAssertNil(SRDuelLayout.arrow(0, die: die, foot: 480, camera: camera))
+    }
+
     /// 按钮上的字 ≥ 4.5，五色乘四套全过。
     func testContrast() {
         for look in DGLook.allCases { for palette in DGPalette.allCases {

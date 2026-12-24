@@ -127,7 +127,7 @@ struct SRWinLight: Equatable, Sendable {
         // 亮一秒里就退下去，只留骰子脚边和光走过的那一段。
         let life = exp(-max(0, e - 0.16) * 2.6), keep = 0.2 + 0.8 * life
         l.since = e; l.reach = min(far * 1.7, far * pow(e / spread, 2.2) * (tier == .big ? 1.35 : 1))
-        l.lit = min(1.1, max(0.7, loud)) * keep; l.dim = 0.72 * (1 - smooth(0.12, 1.1, e))
+        l.lit = min(1.1, max(0.7, loud)) * keep; l.dim = 0.72 * (1 - smooth(0.1, 0.8, e))
         l.petLight = smooth(arrive - 0.03, arrive + 0.05, e) * keep * loud
         l.core = 0.62 * ((look == .stardust ? 0.5 - 0.24 * smooth(0.25, 0.9, e) : 0.5) + 1.15 * exp(-e * 6)) * loud
         l.rim = 0.86 + 0.14 * smooth(0.05, 0.34, e)
@@ -143,7 +143,7 @@ struct SRWinLight: Equatable, Sendable {
             l.gold = (full ? 1.5 : 1.12) * (1 - 0.22 * q); l.goldReach = (full ? 118 : 74) * (1 - exp(-e * 2.3)) + 2
             if full, e > 0.5 { l.goldWave = 100 * (1 - exp(-(e - 0.5) * 2.1)) }
         }
-        if tier == .crit { l.fanTime = e; l.fan = smooth(0, 0.06, e) * (1 - 0.45 * smooth(1.1, 2.7, e)); l.fanSpin = e * 0.16 + 0.3 }
+        if tier == .crit { l.fanTime = e; l.fan = smooth(0, 0.06, e) * (1 - smooth(0.7, 1.5, e)); l.fanSpin = e * 0.16 + 0.3 }
         if look == .stardust || look == .survival { l.dust = loud * (lucky && look == .survival ? 0.45 * exp(-e * 0.9) : 1) }
         let push = min(1, max(0, (e - arrive) / 0.26))
         l.petSlide = 1.7 * loud * (1 - pow(1 - push, 3)) * (1 - 0.35 * smooth(0.9, 1.5, e))

@@ -135,6 +135,8 @@ public struct StoryRunView: View {
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
                 // 掷骰时这一页往后倒，成了场地
                 .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen))
+            // 飞回去的骰子从它前面过
+            if let buddy { StoryHostPetHand(stage: buddy.stage) }
             if case .roll(let spot) = host.cover { duel(spot).id(spot) }
             if let buddy { StoryHostPetFace(stage: buddy.stage) }
         }
@@ -156,8 +158,16 @@ public struct StoryRunView: View {
     }
 
     private func duel(_ spot: RollSpot) -> some View {
-        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: spot == .start ? nil : reach.dieFrame(), isHolding: $isDragging,
-                      onFinish: { isStanding = true }) { isStanding = false; if spot == .start { host.opened(run) } else { host.closed(run) } }
+        StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: spot == .start ? nil : reach.dieFrame(), home: { spot == .start ? nil : reach.dieFrame() }, isHolding: $isDragging,
+                      onFinish: { isStanding = true }, onGone: { isStanding = false; if spot == .start { host.opened(run) } else { host.closed(run) } },
+                      onBack: { isStanding = true }, onPet: { spot != .start && walkBack($0) })
+    }
+
+    /// 台上那只走回右下角。这一站安静、还没有它，就让台上的自己淡掉。
+    private func walkBack(_ at: CGRect) -> Bool {
+        guard !reduced, let stage = buddy?.stage, !stage.stop.isQuiet else { return false }
+        stage.corner.take(SRPetModeHand(from: .init(x: at.minX, y: at.minY, width: at.width, height: at.height), width: screen.width, height: screen.height))
+        return true
     }
 
     private var coverLayer: AnyView? {

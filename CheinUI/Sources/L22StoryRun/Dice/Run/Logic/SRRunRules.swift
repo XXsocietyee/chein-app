@@ -32,11 +32,11 @@ enum SRRunSetup {
 extension SRRunSetup {
     /// 宠物站在自己的地方时在屏幕上有多高（点）。结尾那一场它大一点，更压人。
     static func petPoints(_ kind: DGRollKind) -> Double { kind == .end ? 204 : 186 }
-    /// 换成场景里的单位，镜头前后推的时候它跟着变大变小。
+    /// 换成场景里的单位，镜头前后推的时候它跟着变大变小。屏矮就跟着小，气泡才压不到角。
     static func petTall(kind: DGRollKind, camera: DGCamera) -> Double {
         var level = camera
         level.push = 0
-        return petPoints(kind) / level.scale(at: SRDuelLayout.home(level).distance)
+        return petPoints(kind) * SRDuelLayout.clamp(camera.height / 844, 0.62, 1.05) / level.scale(at: SRDuelLayout.home(level).distance)
     }
 }
 

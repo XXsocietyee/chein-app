@@ -17,6 +17,8 @@ struct StoryHostDuel: View {
     let onFinish: () -> Void, onGone: () -> Void
     /// 没掷完就按了返回：故事立起来，那颗小骰子留着；收干净照样叫 onGone。
     var onBack: () -> Void = {}
+    /// 收场时台上那只在屏幕哪里；右下角那只接过去就答 true。
+    var onPet: (CGRect) -> Bool = { _ in false }
     @State private var start: Start?
 
     /// 开场那一刻的样子。掷的过程里 `run` 会变，场地不能跟着变。
@@ -41,7 +43,7 @@ struct StoryHostDuel: View {
         return SRRunScene(pet: who, look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!, kind: kind, need: need,
                           bonuses: (known?.bonus ?? RunRules.bonus(spot, in: run)).pieces, stats: run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0), clue: run.clue ?? "?",
                           lines: .make(kind: kind, pet: who, need: need, lead: run.say.lead.isEmpty ? nil : run.say.lead, say: say), server: at.server, origin: origin, known: at.known,
-                          isHolding: $isHolding, shake: shake, hapticsEnabled: haptics, title: title, home: home, onFinish: { _ in onFinish() }, onBack: onBack, onGone: onGone)
+                          isHolding: $isHolding, shake: shake, hapticsEnabled: haptics, title: title, home: home, onFinish: { _ in onFinish() }, onBack: onBack, onPet: onPet, onGone: onGone)
     }
 }
 

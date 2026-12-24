@@ -61,6 +61,12 @@ struct SRDieBody: Sendable {
     private mutating func want(_ all: [(Lamp, Double, Double)]) { for (l, v, r) in all { want(l, v, r) } }
     mutating func kick(_ v: Double) { kicked = min(1, max(kicked, v)) }
 
+    /// 掷之前的暗刻字：末世、纸本提亮一成，站在路上也看得见；一掷出去就回平常。
+    mutating func attend() { if isOwn, let v = Self.waiting[skin.kind] { want(.dim, v) } }
+    mutating func thrown() { if isOwn, Self.waiting[skin.kind] != nil { value[Lamp.dim.rawValue] = 0.85; goal[Lamp.dim.rawValue] = 0.85 } }
+    /// 1 是纸本，2 是末世。
+    private static let waiting = [1: 0.45, 2: 0.60]
+
     mutating func turn(to number: Int) { face = min(20, max(1, number)) }
 
     /// 停稳以后亮起来：先棱缝，再数字，再整面。

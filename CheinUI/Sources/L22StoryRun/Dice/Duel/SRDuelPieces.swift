@@ -269,7 +269,7 @@ struct SRDuelChipLayer: View {
 
 /// 骰子头上往上飘的箭头：拎起来，扔出去。
 struct SRDuelArrow: View {
-    let die: SRDuelDie, isPaper: Bool, camera: DGCamera
+    let die: SRDuelDie, pet: DGPetHandle, isPaper: Bool, camera: DGCamera
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -277,8 +277,8 @@ struct SRDuelArrow: View {
             let u = reduceMotion ? 0.5 : (time.date.timeIntervalSinceReferenceDate * 0.9).truncatingRemainder(dividingBy: 1)
             Canvas { c, _ in
                 let p = die.onScreen
-                guard p.radius > 0 else { return }
-                let at = SRDuelLayout.arrow(u, die: p, camera: camera), k = at.size / 128
+                guard p.radius > 0, let at = SRDuelLayout.arrow(u, die: p, foot: camera.project(pet.spot).y, camera: camera) else { return }
+                let k = at.size / 128
                 var g = c
                 g.opacity = 0.95 * sin(u * .pi)
                 g.translateBy(x: at.x - 64 * k, y: at.y - 64 * k)

@@ -1,5 +1,24 @@
 import Foundation
 
+/// 掷骰收场：台上那只从它站的地方走到右下角、变小，到了就是右下角那只。一屏只有一只。数照网页 dice.js 的 hand。
+struct SRPetModeHand: Equatable, Sendable {
+    /// 台上那只的整张图在屏幕哪里；整屏多大。
+    var from: SRPetPlace.Box, width: Double, height: Double
+    /// 走多久、迈步多久、到了以后「收起」那个小箭头几秒淡进来。
+    static let seconds = 0.62, step = 0.56, fold = 0.18
+
+    /// 右下角那只的整张图站好以后在哪里。
+    var rest: SRPetPlace.Box {
+        let w = SRPetModeCorner.width * SRPetModeCorner.scale, h = SRPetModeCorner.height * SRPetModeCorner.scale
+        return .init(x: width - SRPetModeCorner.right - w, y: height - SRPetModeCorner.bottom - h, width: w, height: h)
+    }
+    /// 一开始要把站好的那只放多大、挪多远，才和台上那只叠在一起。
+    var start: (scaleX: Double, scaleY: Double, x: Double, y: Double) {
+        let r = rest
+        return (from.width / r.width, from.height / r.height, from.x + from.width / 2 - r.x - r.width / 2, from.y + from.height / 2 - r.y - r.height / 2)
+    }
+}
+
 /// 故事页右下角那只：读到哪、手停了多久、离下一站多远，它就做什么。
 public struct SRPetModeCorner: Equatable, Sendable {
     public struct Pose: Equatable, Sendable { public var clip: DGPetClip, seconds: Double?, topic: SRPetModeTopic? }

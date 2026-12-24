@@ -50,6 +50,12 @@ struct StoryHostPetCorner: View {
     var body: some View { SRPetModeCornerView(stage: stage, walksIn: true) }
 }
 
+/// 掷骰收场，台上那只走回右下角的那一段。
+struct StoryHostPetHand: View {
+    let stage: SRPetModeStage
+    var body: some View { SRPetModeHandView(stage: stage).ignoresSafeArea() }
+}
+
 /// 宠物那一面，盖满整个屏幕。
 struct StoryHostPetFace: View {
     @ObservedObject var stage: SRPetModeStage

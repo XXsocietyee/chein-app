@@ -87,7 +87,7 @@ final class SRWinLightTests: XCTestCase {
             return .at(t, plan: plan, kind: kind, full: full, distance: 14, look: look, pale: pale)
         }
         let edge = at(1.594, .stardust, .first, 11, .edge, 11)
-        XCTAssertEqual(edge.dim, 0.631, accuracy: 0.002); XCTAssertEqual(edge.since, 0.3354, accuracy: 0.001); XCTAssertEqual(edge.reach, 38.8119, accuracy: 0.4)
+        XCTAssertEqual(edge.dim, 0.5305, accuracy: 0.002); XCTAssertEqual(edge.since, 0.3354, accuracy: 0.001); XCTAssertEqual(edge.reach, 38.8119, accuracy: 0.4)
         XCTAssertEqual(edge.lit, 0.5702, accuracy: 0.002); XCTAssertEqual(edge.core, 0.3212, accuracy: 0.004); XCTAssertEqual(edge.petLight, 0.5702, accuracy: 0.002); XCTAssertEqual(edge.petFloor, 0.55)
         XCTAssertEqual(at(0.596, .stardust, .first, 11, .edge, 11).head, 9.9425, accuracy: 0.01)
 
@@ -106,7 +106,7 @@ final class SRWinLightTests: XCTestCase {
 
         let crit = at(1.726, .stardust, .first, 11, .crit, 20)
         XCTAssertEqual(crit.head, 22); XCTAssertTrue(crit.isTwenty)
-        XCTAssertEqual(crit.fan, 1, accuracy: 0.001); XCTAssertEqual(crit.fanTime, 1.0005, accuracy: 0.001); XCTAssertEqual(crit.fanSpin, 0.4601, accuracy: 0.001)
+        XCTAssertEqual(crit.fan, 0.6827, accuracy: 0.001); XCTAssertEqual(crit.fanTime, 1.0005, accuracy: 0.001); XCTAssertEqual(crit.fanSpin, 0.4601, accuracy: 0.001)
         XCTAssertEqual(crit.lit, 0.2714, accuracy: 0.002)
     }
 

@@ -112,7 +112,7 @@ private struct SRDuelFront: View {
             if director.deal == nil, !director.pieces.isEmpty { SRDuelRow(flights: director.flights, director: director, size: size, picture: picture) }
             foot
             let pointing = director.phase == .waiting && !director.isHeld && !director.isAsking
-            SRDuelArrow(die: director.die, isPaper: director.look == .paper, camera: director.camera)
+            SRDuelArrow(die: director.die, pet: director.pet, isPaper: director.look == .paper, camera: director.camera)
                 .opacity(pointing ? 1 : 0)
                 .animation(.linear(duration: reduceMotion ? 0 : pointing ? SRDuelLayout.arrowIn : SRDuelLayout.arrowOut), value: pointing)
                 .allowsHitTesting(false)
