@@ -238,11 +238,12 @@ extension EnvironmentValues {
     /// The kit's skin, or the route look when the stop is inside a themed route.
     private var palette: NativeGameSkin { NativeGameSkin.resolve(skin, look: look) }
 
-    /// Ambient atmospheric game stage: OLED dark ground with a soft top-center warm-gold / indigo radial wash.
+    /// The stage ground. Page standard (games lead 12-24): plain, with the soft warm-gold / indigo radial wash only
+    /// while a theme look is active.
     private var stageBackdrop: some View {
         ZStack {
             palette.bg.swiftUIColor
-            if palette.colorScheme == .dark {
+            if look != nil, palette.colorScheme == .dark {
                 RadialGradient(
                     colors: [
                         CYDS.Tone.warning.opacity(0.14),

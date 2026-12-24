@@ -174,7 +174,7 @@ import SwiftUI
                                 enabled: !locked && view.canSubmit && !cooling && !submitting, busy: false,
                                 identifier: "playkit.submit.barter", action: { requestReview("SUBMIT_BARTER", payload, {}) },
                                 accessibilityLabel: submitting ? Text(verbatim: locale.pick("提交中", "Submitting"))
-                                    : (cooling ? Text("playkit.cooldown.a11ySubmit \(cooldownLeft)") : nil))
+                                    : (cooling ? Text("playkit.cooldown.a11ySubmit \(NativeGameLimitBar.spokenSeconds(cooldownLeft))") : nil))
     }
 }
 
@@ -342,7 +342,7 @@ import SwiftUI
                                 enabled: !locked && mixer.canConfirm(selected) && !cooling && !submitting, busy: false,
                                 identifier: "playkit.submit.mixer", action: { requestReview("SUBMIT_MIXER", payload, {}) },
                                 accessibilityLabel: submitting ? Text(verbatim: locale.pick("提交中", "Submitting"))
-                                    : (cooling ? Text("playkit.cooldown.a11ySubmit \(cooldownLeft)") : nil))
+                                    : (cooling ? Text("playkit.cooldown.a11ySubmit \(NativeGameLimitBar.spokenSeconds(cooldownLeft))") : nil))
     }
 
     private func flashEdge() {

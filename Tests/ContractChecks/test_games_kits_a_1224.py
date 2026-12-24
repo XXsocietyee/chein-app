@@ -160,6 +160,105 @@ class GamesKitsA(unittest.TestCase):
         self.assertEqual(value("playkit.window.refresh", "zh-Hans"), "刷新")
         self.assertEqual(value("nativePlatform.reminder.cancel", "zh-Hans"), "取消提醒")
 
+    # Games lead answers on the PR (12-24).
+
+    def test_lead_colours(self):
+        answer = src("NativeGameAnswerKits")
+        self.assertIn("(CYDS.Tone.raised, CYDS.Tone.text2)", answer)
+        self.assertNotIn("CYAnswerKitPalette.pricePairPoster(", answer)
+        sort = src("NativeGameSortKits")
+        self.assertNotIn("playkitSilent", sort)
+        silent = sort[sort.index('Text("playkitLegacy.silent.performed'):sort.index('Text("playkitLegacy.silent.giveUp")')]
+        self.assertNotIn(".updatesFrequently", silent)
+        self.assertNotIn("CYColor.warningText", src("NativeGameKitsB"))
+        self.assertIn("static let unlitFace = Color.white.opacity(0.08)", sort)
+        self.assertIn("if inLine || filled { return NativeBingoTone.litFace }", sort)
+        for old in ("bingoDoneFace", "bingoLineFace", "bingoRibbonFace"):
+            self.assertNotIn(old, sort)
+        self.assertIn("if look != nil, palette.colorScheme == .dark {", src("NativeGameShell"))
+
+    def test_bingo_lit_cell_is_not_a_button(self):
+        sort = src("NativeGameSortKits")
+        cell = sort[sort.index("func nativeBingoCell"):sort.index("// G11: the cell explains itself")]
+        self.assertIn("if filled {\n                face\n            } else {\n                Button { nativeIndex = index } label: { face }", cell)
+        self.assertIn(".accessibilityAddTraits(filled ? .isSelected : .isButton)", cell)
+
+    def test_branch_rows_confirm_then_send(self):
+        choice = src("ChoiceKits")
+        branch = choice[choice.index("struct ChoiceBranchKit"):choice.index("// MARK: - musiccorner")]
+        self.assertNotIn("Picker(", branch)
+        self.assertIn(".confirmationDialog(", branch)
+        self.assertIn('context.submit("CHOOSE", ["optionId": .string(option.id)])', branch)
+        self.assertIn('Image(systemName: "chevron.right")', branch)
+        kits_b = src("NativeGameKitsB")
+        self.assertIn("each row confirms in the system dialog and sends; there is no bottom 确认选择.\n            return nil", kits_b)
+
+    def test_accusation_grid_two_taps_and_way_on(self):
+        kits_c = src("NativeGameKitsC")
+        acc = kits_c[kits_c.index("struct NativeGameAccusationKit"):]
+        self.assertNotIn("confirmOpen", acc)
+        self.assertNotIn("playkit.questo.unavailable", acc)
+        self.assertIn("count: dynamicTypeSize.isAccessibilitySize ? 1 : min(3, projection.suspects.count)", acc)
+        self.assertIn("if armed == suspect.id {", acc)
+        self.assertIn('appLocalized("playkit.accusation.confirmAsk \\(name)", locale: locale)', acc)
+        self.assertIn("guard let suspect, accuse != nil else { return nil }", acc)
+        self.assertIn('Label("playx.stop.cannotComplete", systemImage: "exclamationmark.triangle")', acc)
+        self.assertIn('Button("playx.refresh", action: reload)', acc)
+        self.assertIn('Button("mp.common.reload", action: reload)', kits_c)
+        self.assertEqual(kits_c.count("reload: nativeReload)"), 2)
+        screen = (ROOT / "App/PlayKitScreen.swift").read_text(encoding="utf-8")
+        self.assertIn("await model.refreshAuthoritative()", screen[screen.index("var nativeReload"):])
+
+    def test_hidden_object_nine_zones(self):
+        kits_b = src("NativeGameKitsB")
+        self.assertNotIn("playkit.hidden.center", kits_b)
+        self.assertIn('nativePrepare("SUBMIT_HIDDEN_OBJECT", ["x": .number(zone.x), "y": .number(zone.y)])', kits_b)
+        self.assertIn('[["topLeft", "top", "topRight"], ["left", "center", "right"], ["bottomLeft", "bottom", "bottomRight"]]', kits_b)
+        self.assertIn("let centres = [1.0 / 6, 0.5, 5.0 / 6]", kits_b)
+
+    def test_profile_keeps_the_keyboard(self):
+        answer = src("NativeGameAnswerKits")
+        self.assertIn(".focused($profileFocus, equals: key)", answer)
+        self.assertIn('profileFocus = next.flatMap { $0["kind"].text == "pick" ? nil : $0["key"].text }', answer)
+        self.assertIn("@FocusState var profileFocus: String?", (ROOT / "App/PlayKitScreen.swift").read_text(encoding="utf-8"))
+
+    def test_time_window_hides_the_reminder_without_a_service(self):
+        view = (ROOT / "App/NativeMotionReminderViews.swift").read_text(encoding="utf-8")
+        window = view[view.index("struct NativeTimeWindowHostView"):]
+        self.assertNotIn("nativePlatform.disabled", window)
+        self.assertIn("} else if stage != nil, stage?.window == nil {", window)
+
+    def test_spoken_steps_and_tries(self):
+        kit = src("NativeGameBarterMixerKits")
+        self.assertEqual(kit.count("playkit.cooldown.a11ySubmit \\(NativeGameLimitBar.spokenSeconds(cooldownLeft))"), 2)
+        hud = src("NativeGameHUD")
+        self.assertIn('.accessibilityValue(Text("nativeGames.hud.tryOf \\(NativeGameHUDModel.currentTry(left: left, cap: cap)) \\(cap)"))', hud)
+        self.assertIn("static func currentTry(left: Int, cap: Int) -> Int { max(1, min(cap, cap - left + 1)) }", hud)
+
+        def current_try(left, cap):  # mirror
+            return max(1, min(cap, cap - left + 1))
+        self.assertEqual([current_try(3, 3), current_try(1, 3), current_try(0, 3)], [1, 3, 3])
+
+    def test_lead_copy(self):
+        import json
+        strings = json.loads((ROOT / "Resources/Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+
+        def value(key, lang):
+            return strings[key]["localizations"][lang]["stringUnit"]["value"]
+        expected = {
+            "playkit.daily.saveFailed": ("保存失败", "Save failed"),
+            "playkit.rewardNote.xpBadgeOnly": ("只记探索值和徽章", "Exploration points and badges only"),
+            "nativeGames.hud.tryOf %lld %lld": ("第 %1$lld 次，共 %2$lld 次", "Try %1$lld of %2$lld"),
+            "playkit.accusation.confirmAsk %@": ("确认指认 %@？", "Confirm accusing %@?"),
+            "playkit.hidden.zone.topLeft": ("左上", "Top left"),
+            "playkit.hidden.zone.bottomRight": ("右下", "Bottom right"),
+        }
+        for key, (zh, en) in expected.items():
+            self.assertEqual((value(key, "zh-Hans"), value(key, "en")), (zh, en), key)
+        self.assertNotIn("没存进相册", src("ChoiceKits"))
+        tool = (ROOT / "tools/add_parity_g8_kits_sort_localizations.py").read_text(encoding="utf-8")
+        self.assertIn("'playkit.match.fb.retryUnpair': ('Some pairs are wrong', '还有没连对的'),", tool)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -33,7 +33,7 @@ extension PlayKitScreen {
             NativeGameCompareKit(segment: raw, revision: runtimeIdentity, enabled: enabled,
                 busy: model.phase == "submitting", currentRevision: { runtimeIdentity },
                 onDirty: { dirty = true }, requestReview: nativePrepare,
-                publish: { nativeChildSubmit = $0 })
+                publish: { nativeChildSubmit = $0 }, reload: nativeReload)
                 .id(childReset)
         case .barter:
             NativeGameBarterKit(segment: raw, enabled: enabled, busy: model.phase == "submitting",
@@ -188,7 +188,7 @@ extension PlayKitScreen {
             NativeGameAccusationKit(projection: accusation, approvedHosts: approvedArtworkHosts, enabled: enabled,
                 busy: model.phase == "submitting", accuse: accusationWrite,
                 close: presentation == .inline ? nil : { dismiss() },
-                publish: { nativeChildSubmit = $0 })
+                publish: { nativeChildSubmit = $0 }, reload: nativeReload)
         }
     }
 }
@@ -573,6 +573,8 @@ enum NativeScratchQuarter {
     let onDirty: () -> Void
     let requestReview: PlayKitReviewRequest
     let publish: (NativeGameSubmit?) -> Void
+    /// The page's own reload (PlayKitScreen host): the way on under 加载失败.
+    var reload: () -> Void = {}
     @State private var selection = PlayCompareSelection()
     @State private var confirmReload = false
     @State private var issue: PlayExperienceError?
@@ -591,7 +593,11 @@ enum NativeScratchQuarter {
                 side(question.right, question: question)
                 statusSection(question)
             } else {
-                Section { Text("mp.common.loadFailed") }
+                Section {
+                    Text("mp.common.loadFailed")
+                    Button("mp.common.reload", action: reload)
+                        .accessibilityIdentifier("playkit.compare.loadFailed.reload")
+                }
             }
         }
         .onAppear { if selection.revision == nil, let question { selection.restore(question, revision: revision) } }
@@ -708,22 +714,25 @@ enum NativeScratchQuarter {
     let accuse: PlayKitAccusationWrite?
     let close: (() -> Void)?
     let publish: (NativeGameSubmit?) -> Void
+    /// The page's own reload (PlayKitScreen host); the way on when this step cannot be sent.
+    var reload: () -> Void = {}
     @State private var current = 0
-    @State private var confirmOpen = false
+    /// kits.js K.accusation `acc-go`: the first 指认 tap arms 确认指认 X？ for this suspect; the second sends.
+    @State private var armed: String?
     @State private var openClue: PlayKitAccusationProjection.Clue?
-    @State private var unavailable = false
     /// r17 #12: how / why picks; the accuse button waits until every slot has one.
     @State private var picks: [String: String] = [:]
     /// r17 L15: set only in a team; the leader can send the server's suspects to a team vote.
     @Environment(\.teamSocial) private var team
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var suspect: PlayKitAccusationProjection.Suspect? {
         projection.suspects.indices.contains(current) ? projection.suspects[current] : nil
     }
     private var publishKey: String {
-        "\(enabled)|\(busy)|\(current)|\(projection.showsEnding)|\(projection.pending)|\(projection.suspects.count)|\(projection.statementsComplete(picks))"
+        "\(enabled)|\(busy)|\(current)|\(armed ?? "")|\(accuse != nil)|\(projection.showsEnding)|\(projection.pending)|\(projection.suspects.count)|\(projection.statementsComplete(picks))"
     }
     private var won: Bool { projection.outcome == .solved || projection.outcome == .early }
 
@@ -732,53 +741,20 @@ enum NativeScratchQuarter {
             if projection.showsEnding { ending } else { investigation }
         }
         .onChange(of: projection.suspects.count) { _, count in current = min(current, max(0, count - 1)) }
+        .onChange(of: current) { _, _ in armed = nil }
         .onChange(of: team?.state.teamAccusationPick, initial: true) { _, pick in
             if let pick, let index = projection.suspects.firstIndex(where: { $0.id == pick }) { current = index }
         }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
         .cyHaptic(.error, trigger: projection.wrongAttempt, where: CYHapticTransition.turnedOn)
         .cyHaptic(.success, trigger: won, where: CYHapticTransition.turnedOn)
-        // G11: 这是最终指认 is confirmed in a `CYSheet` with 确认指认 / 再想想 pinned at the bottom.
-        .cySheet(isPresented: $confirmOpen) {
-            if let target = suspect { confirmSheet(target) }
-        }
         .cySheet(item: $openClue) { clue in clueSheet(clue) }
     }
 
-    private var confirmTitle: String {
-        let name = (suspect?.name).flatMap { $0.isEmpty ? nil : $0 } ?? appLocalized("playkit.accusation.someone", locale: locale)
-        return appLocalized("playkit.accusation.confirmTitle \(name)", locale: locale)
-    }
-
-    private func confirmMessage(_ target: PlayKitAccusationProjection.Suspect) -> String {
-        let lead = target.identity.isEmpty ? "" : target.identity + " · "
-        return lead + appLocalized("playkit.accusation.final", locale: locale)
-    }
-
-    private func confirmSheet(_ target: PlayKitAccusationProjection.Suspect) -> some View {
-        CYSheet(verbatim: confirmTitle) {
-            Text(verbatim: confirmMessage(target))
-                .cyText(.body)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } footer: {
-            VStack(spacing: CYDS.Space.x2) {
-                CYButton("playkit.accusation.confirm") { confirmAccusation(target) }
-                    .accessibilityIdentifier("playkit.accusation.confirm")
-                CYButton("playkit.accusation.thinkAgain", variant: .secondary) { confirmOpen = false }
-                    .accessibilityIdentifier("playkit.accusation.cancel")
-            }
-        }
-        .accessibilityIdentifier("playkit.accusation.confirmPanel")
-    }
-
+    /// The second 指认 tap: the one accusation write (same action and payload as before).
     private func confirmAccusation(_ target: PlayKitAccusationProjection.Suspect) {
-        confirmOpen = false
-        guard let accuse else {
-            unavailable = true
-            IslandCenter.shared.status(.key("playkit.questo.unavailable"), tone: .warning)
-            return
-        }
+        armed = nil
+        guard let accuse else { return }
         accuse(target.id, projection.slots.isEmpty ? [:] : picks.filter { key, _ in projection.slots.contains { $0.id == key } })
     }
 
@@ -839,27 +815,27 @@ enum NativeScratchQuarter {
             }
             .accessibilityIdentifier("playkit.accusation.statements")
         }
-        if unavailable {
+        if accuse == nil {
+            // No published write: the stop page's way on (本站暂时无法完成 + 刷新), and no 指认 button.
             Section {
-                Label("playkit.questo.unavailable", systemImage: "exclamationmark.triangle")
+                Label("playx.stop.cannotComplete", systemImage: "exclamationmark.triangle")
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("playkit.accusation.unavailable")
+                Button("playx.refresh", action: reload)
+                    .accessibilityIdentifier("playkit.accusation.refresh")
             }
         }
-        if let suspect {
+        if !projection.suspects.isEmpty {
             Section {
-                // Tap the card (or 再想想) for the next suspect. No swipe (owner rule: buttons, not swipes).
-                suspectCard(suspect)
-                    .id(suspect.id)
-                    .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.push(from: .trailing))
-                    .contentShape(Rectangle())
-                    .onTapGesture { next() }
-                if projection.suspects.count > 1 {
-                    // MP ghost button 再想想 next to 指认 X: look at the next suspect.
-                    Button(action: next) {
-                        Label("playkit.accusation.thinkAgain", systemImage: "chevron.right")
+                // kits.js K.accusation: the suspects side by side (one column at accessibility sizes); a tap picks one.
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm, alignment: .top),
+                                         count: dynamicTypeSize.isAccessibilitySize ? 1 : min(3, projection.suspects.count)),
+                          alignment: .leading, spacing: CYSpacing.sm) {
+                    ForEach(Array(projection.suspects.enumerated()), id: \.element.id) { index, item in
+                        Button { current = index } label: { suspectCard(item, selected: index == current) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("playkit.accusation.suspect.\(index)")
                     }
-                    .buttonStyle(.cy(.secondary))
-                    .accessibilityIdentifier("playkit.accusation.next")
                 }
                 if let team, team.state.isLeader, projection.suspects.count > 1 {
                     Button {
@@ -871,65 +847,46 @@ enum NativeScratchQuarter {
                     .disabled(team.busy)
                     .accessibilityIdentifier("playkit.accusation.teamVote")
                 }
-            } header: {
-                Text("playkit.accusation.position \(current + 1) \(projection.suspects.count)")
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
+            } footer: {
+                Text("playkit.accusation.final")
             }
             .accessibilityIdentifier("playkit.accusation.deck")
         }
     }
 
-    private func suspectCard(_ suspect: PlayKitAccusationProjection.Suspect) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+    /// kits.js `.gameplay-opt` card: name, identity and testimony; the picked card has the ink border (`.sel`).
+    private func suspectCard(_ suspect: PlayKitAccusationProjection.Suspect, selected: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
+        return VStack(alignment: .leading, spacing: CYSpacing.xs) {
             if let avatar = suspect.avatar {
                 PlayKitArtwork(source: avatar, approvedHosts: approvedHosts)
-                    .frame(maxWidth: .infinity, maxHeight: 180)
+                    .frame(maxWidth: .infinity, maxHeight: 96)
                     .accessibilityHidden(true)
             }
-            LabeledContent {
-                EmptyView()
-            } label: {
-                Text(verbatim: suspect.name).font(.headline)
-                if !suspect.identity.isEmpty { Text(verbatim: suspect.identity) }
+            Text(verbatim: suspect.name).font(.headline).fixedSize(horizontal: false, vertical: true)
+            if !suspect.identity.isEmpty {
+                Text(verbatim: suspect.identity).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(suspect.testimony.enumerated()), id: \.offset) { _, line in
-                Label {
-                    Text(verbatim: appQuoted(line, locale: locale)).fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "quote.opening")
-                }
-                .foregroundStyle(.secondary)
+                Text(verbatim: appQuoted(line, locale: locale))
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .accessibilityElement(children: .combine)
-        // G6-a11y: the label keeps the testimony (a bare name override dropped it), and swipe up / down is the
-        // VoiceOver twin of the card's tap / horizontal swipe, so the previous suspect is reachable without a drag.
+        .padding(CYSpacing.sm)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
+        .background(Color.primary.opacity(0.06), in: shape)
+        .overlay(shape.strokeBorder(selected ? Color.primary : Color.primary.opacity(0.14), lineWidth: 1.5))
+        .contentShape(shape)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: suspectSpoken(suspect)))
-        .accessibilityValue(Text("playkit.accusation.position \(current + 1) \(projection.suspects.count)"))
-        .accessibilityHint(projection.suspects.count > 1 ? Text("g6a11y.accusation.flip.hint") : Text(verbatim: ""))
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: flip(by: 1)
-            case .decrement: flip(by: -1)
-            @unknown default: break
-            }
-        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     /// Name, identity and each testimony line, joined with the locale's list comma (G6-a11y).
     private func suspectSpoken(_ suspect: PlayKitAccusationProjection.Suspect) -> String {
         let lines: [String] = suspect.testimony.filter { !$0.isEmpty }.map { appQuoted($0, locale: locale) }
         return appJoinedList([suspect.name, suspect.identity] + lines, locale: locale)
-    }
-
-    private func next() { flip(by: 1) }
-
-    /// MP `_flipBy(±1)`: wraps both ways; blocked while the confirmation is open.
-    private func flip(by step: Int) {
-        let count = projection.suspects.count
-        guard count > 1, !confirmOpen else { return }
-        withAnimation(reduceMotion ? nil : .smooth) { current = ((current + step) % count + count) % count }
     }
 
     private func clueSheet(_ clue: PlayKitAccusationProjection.Clue) -> some View {
@@ -1016,10 +973,17 @@ enum NativeScratchQuarter {
             return NativeGameSubmit(title: Text("playkit.hangman.continue"), enabled: true,
                                     identifier: "playkit.accusation.continue", action: close)
         }
-        guard let suspect else { return nil }
+        // No published write: no 指认 button (the way on is 刷新 in the screen).
+        guard let suspect, accuse != nil else { return nil }
         let name = suspect.name.isEmpty ? "—" : suspect.name
+        // kits.js `acc-go`: 指认 X, then 确认指认 X？ on the same button; the second tap sends.
+        if armed == suspect.id {
+            return NativeGameSubmit(title: Text(verbatim: appLocalized("playkit.accusation.confirmAsk \(name)", locale: locale)),
+                                    enabled: enabled && projection.statementsComplete(picks), busy: busy, identifier: "playkit.accusation.confirm",
+                                    action: { openClue = nil; confirmAccusation(suspect) })
+        }
         return NativeGameSubmit(title: Text(verbatim: appLocalized("playkit.accusation.accuse \(name)", locale: locale)),
                                 enabled: enabled && projection.statementsComplete(picks), busy: busy, identifier: "playkit.accusation.accuse",
-                                action: { unavailable = false; openClue = nil; confirmOpen = true })
+                                action: { openClue = nil; armed = suspect.id })
     }
 }

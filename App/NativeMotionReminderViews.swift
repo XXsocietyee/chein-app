@@ -329,8 +329,9 @@ extension NativeStepsHostView {
                 }
                 .onChange(of: window.countdownSeconds == 0, initial: true) { _, reached in if reached { reachedOpening() } }
                 .accessibilityIdentifier("nativePlatform.reminder.countdown")
-            } else if stage?.window == nil {
-                // MP always shows the clock and 后开播 · 到点提醒我, even before a window has been read.
+            } else if stage != nil, stage?.window == nil {
+                // MP always shows the clock and 后开播 · 到点提醒我, even before a window has been read
+                // (not when there is no reminder service: that part is hidden, games lead 12-24).
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .lastTextBaseline, spacing: CYSpacing.sm) { countdown(nil); afterLabel }
                     VStack(alignment: .leading, spacing: CYSpacing.xs) { countdown(nil); afterLabel }
@@ -386,12 +387,8 @@ extension NativeStepsHostView {
                     .buttonStyle(.plain)
                     .disabled(!active)
                     .accessibilityIdentifier("nativePlatform.reminder.refresh")
-            } else {
-                Label("nativePlatform.disabled", systemImage: "lock.shield")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("nativePlatform.reminder.disabled")
             }
+            // No reminder service: the reminder part is hidden (no 此功能暂不可用 dead end); the window title and hours stay.
         }
         .transaction { if reduceMotion { $0.disablesAnimations = true } }
         .task(id: "\(advanced.activityID):\(advanced.topicID):\(advanced.nodeID)") {

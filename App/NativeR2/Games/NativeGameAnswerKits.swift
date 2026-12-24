@@ -531,9 +531,9 @@ extension PlayKitScreen {
         return name.isEmpty ? Text("playkit.pricePair.fallbackName \(index)") : Text(verbatim: name)
     }
 
-    /// MP `TINTS` / `inkOn` (playkit-pricepair/index.js): the poster colour by position (`CYAnswerKitPalette`).
+    /// Page standard (games lead 12-24): the posters are grey, not the mini-program's rotating colours.
     func nativePriceTint(_ option: PlayKitOption) -> (fill: Color, ink: Color) {
-        CYAnswerKitPalette.pricePairPoster(projection.options.firstIndex { $0.id == option.id } ?? 0)
+        (CYDS.Tone.raised, CYDS.Tone.text2)
     }
 
     @ViewBuilder func nativePriceOption(_ option: PlayKitOption, result: PlayKitPricePairResult?) -> some View {
@@ -782,6 +782,7 @@ extension PlayKitScreen {
                     answers[key] = PlayKitInputContract.limitText($0, toUTF16: limit); dirty = true
                 }))
                 .submitLabel(.next)
+                .focused($profileFocus, equals: key)
                 .disabled(!enabled)
                 .onSubmit { if nativeProfileAnswered(question) { nativeProfileAdvance() } }
                 .accessibilityLabel(Text(verbatim: question["label"].text ?? key))
@@ -818,8 +819,14 @@ extension PlayKitScreen {
     }
 
     func nativeProfileAdvance() {
-        let total = nativeProfileQuestions.count + (raw["avatar"]["enabled"].bool == true ? 1 : 0)
+        let questions = nativeProfileQuestions
+        let total = questions.count + (raw["avatar"]["enabled"].bool == true ? 1 : 0)
+        // 下一题 keeps the keyboard open when the next step is another written question (games lead 12-24).
+        let keepKeyboard = profileFocus != nil
         if profileStep < total - 1 { profileStep += 1 }
+        guard keepKeyboard else { return }
+        let next = questions.indices.contains(profileStep) ? questions[profileStep] : nil
+        profileFocus = next.flatMap { $0["kind"].text == "pick" ? nil : $0["key"].text }
     }
 
     /// 下一题 until the last step, then 完成建档 (the one SUBMIT_PROFILE write).

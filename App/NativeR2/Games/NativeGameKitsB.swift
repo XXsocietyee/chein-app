@@ -44,12 +44,8 @@ extension PlayKitScreen {
     var nativeKitSubmitB: NativeGameSubmit? {
         switch kind {
         case .branch:
-            // MP: 确认选择 only with more than one option and before the end step; a single option confirms on tap.
-            let options = projection.options
-            guard !projection.complete, raw["currentStep"]["terminal"].bool != true, options.count > 1 else { return nil }
-            let choice = selected.first ?? ""
-            return nativeSubmit("CHOOSE", ["optionId": .string(choice)], valid: options.contains { $0.id == choice } && ChoiceBranchKit.writable(raw),
-                                title: Text("playkit.branch.confirmPick"), identifier: "playkit.submit.branch")
+            // kits.js K.branch: each row confirms in the system dialog and sends; there is no bottom 确认选择.
+            return nil
         case .coinFlip:
             // MP `playkit-coinflip`: the screen deliberately has no button; the coin itself is the tap target.
             return nil
@@ -149,8 +145,13 @@ extension PlayKitScreen {
                         // MP `hd__scene` aria-label 在图上点中藏起来的目标.
                         .accessibilityLabel(Text("playkit.hidden.sceneTarget"))
                         .accessibilityHint(Text("playkit.hidden.hint"))
-                        .accessibilityAction(named: Text("playkit.hidden.center")) {
-                            if enabled { nativePrepare("SUBMIT_HIDDEN_OBJECT", ["x": .number(0.5), "y": .number(0.5)]) }
+                        // VoiceOver: nine named zones (左上 … 右下); each is one real try at the zone's centre, as a tap is.
+                        .accessibilityActions {
+                            ForEach(NativeHiddenZone.all) { zone in
+                                Button(zone.title) {
+                                    if enabled { nativePrepare("SUBMIT_HIDDEN_OBJECT", ["x": .number(zone.x), "y": .number(zone.y)]) }
+                                }
+                            }
                         }
                     } else if phase.error != nil {
                         ContentUnavailableView {
@@ -197,6 +198,21 @@ extension PlayKitScreen {
                 Text("nativeR2.gamesB.hidden.targets")
             }
         }
+    }
+
+    /// The nine VoiceOver zones of the hidden-object scene, row by row; x / y are the zone centre (0…1, as a tap sends).
+    struct NativeHiddenZone: Identifiable {
+        let id: String
+        let x: Double
+        let y: Double
+        var title: LocalizedStringKey { LocalizedStringKey("playkit.hidden.zone." + id) }
+        static let all: [NativeHiddenZone] = {
+            let names = [["topLeft", "top", "topRight"], ["left", "center", "right"], ["bottomLeft", "bottom", "bottomRight"]]
+            let centres = [1.0 / 6, 0.5, 5.0 / 6]
+            return names.enumerated().flatMap { row, line in
+                line.enumerated().map { column, name in NativeHiddenZone(id: name, x: centres[column], y: centres[row]) }
+            }
+        }()
     }
 
     struct HiddenFoundDot: Identifiable { let id: String; let x: Double; let y: Double }
@@ -371,7 +387,7 @@ extension PlayKitScreen {
                 }
                 if peeked {
                     Label("playkit.blind.peeked", systemImage: "eye")
-                        .font(.footnote).foregroundStyle(CYColor.warningText)
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
         }

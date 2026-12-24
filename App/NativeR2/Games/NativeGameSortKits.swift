@@ -496,16 +496,21 @@ extension PlayKitScreen {
         let inLine = board.linePositions.contains(index)
         let scan = nativeBingoIsScan(board, index: index)
         let how = nativeBingoHow(board, index: index)
-        Button { if !filled { nativeIndex = index } } label: {
-            // MP `bg__cell`: a thick checkerboard piece (pale / dark), pressed down and teal once lit, pink on a finished line.
-            NativeGameBingoCellFace(title: board.title(at: index), how: how, filled: filled, inLine: inLine, scan: scan,
-                                    dark: (index / 3 + index % 3) % 2 == 1)
+        let face = NativeGameBingoCellFace(title: board.title(at: index), how: how, filled: filled, inLine: inLine, scan: scan,
+                                           dark: (index / 3 + index % 3) % 2 == 1)
+        // kits.js K.bingo: an unlit cell opens its how-to; a lit cell is done and is not a button (no trait, no press).
+        Group {
+            if filled {
+                face
+            } else {
+                Button { nativeIndex = index } label: { face }
+                    .buttonStyle(.plain)
+            }
         }
-        .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: board.title(at: index)))
         .accessibilityValue(filled ? Text("nativeGames.bingo.filled") : (how.map { Text(verbatim: $0) } ?? Text("playkit.bingo.howDefault")))
-        .accessibilityAddTraits(filled ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(filled ? .isSelected : .isButton)
         .accessibilityIdentifier("playkit.bingo.cell.\(index)")
         // G11: the cell explains itself in the one `CYSheet`, 知道了 pinned at the bottom.
         .cySheet(isPresented: Binding(get: { nativeIndex == index }, set: { if !$0 { nativeIndex = nil } })) {
@@ -708,23 +713,23 @@ extension PlayKitScreen {
                             .monospacedDigit()
                             .contentTransition(.numericText())
                     } icon: { Image(systemName: "clock") }
-                    // MP `so__timer`: italic heavy numerals in the performance orange (`--cy-color-playkit-silent`).
+                    // MP `so__timer`: italic heavy numerals; page standard (games lead 12-24): grey, not orange.
                     .font(.body.weight(.black).italic())
-                    .foregroundStyle(CYDomainPalette(.game).playkitSilent)
+                    .foregroundStyle(.secondary)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("playkit.silent.performing"))
+                    // Read when the player reaches it, not every second.
                     .accessibilityValue(Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .wide)))
-                    .accessibilityAddTraits(.updatesFrequently)
                 }
                 Spacer(minLength: 8)
                 if !gaveUp {
-                    // MP `so__giveup`: a plain orange text action 认输说话 →, not a red destructive button.
+                    // MP `so__giveup`: a plain text action 认输说话 →, not a red destructive button; grey (page standard).
                     Button { giveUp() } label: {
                         HStack(spacing: 4) {
                             Text("playkitLegacy.silent.giveUp")
                             Image(systemName: "arrow.right")
                         }
-                        .foregroundStyle(CYDomainPalette(.game).playkitSilent)
+                        .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.cy(.text, fullWidth: false))
                     .disabled(!active)
@@ -767,7 +772,8 @@ extension PlayKitScreen {
     }
 }
 
-/// MP `bg__ribbon`: one pink banner with a black border and wall, heavy centred text (CYSortKitPalette).
+/// MP `bg__ribbon`: one banner with a black border and wall, heavy centred text. Page standard: white with black text
+/// (the kits.js lit-cell pair), not the mini-program pink.
 @MainActor struct NativeGameBingoRibbon: View {
     let text: Text
     var body: some View {
@@ -775,11 +781,11 @@ extension PlayKitScreen {
         text
             .font(.body.weight(.black))
             .multilineTextAlignment(.center)
-            .foregroundStyle(CYSortKitPalette.bingoRibbonInk)
+            .foregroundStyle(NativeBingoTone.litInk)
             .frame(maxWidth: .infinity)
             .padding(.vertical, CYSpacing.sm)
             .padding(.horizontal, CYSpacing.md)
-            .background(CYSortKitPalette.bingoRibbonFace, in: shape)
+            .background(NativeBingoTone.litFace, in: shape)
             .overlay(shape.strokeBorder(CYSortKitPalette.bingoEdge, lineWidth: 2))
             .background(shape.fill(CYSortKitPalette.bingoEdge).offset(y: 4))
             .padding(.bottom, 4)
@@ -788,7 +794,8 @@ extension PlayKitScreen {
 }
 
 /// MP `bg__cell` (playkit-bingo/index.wxss:61-102): pale cells read `--lk-ink` / `--lk-bg`, dark cells `--lk-ctl` /
-/// `--lk-ink` in a theme; a lit cell sinks (shorter wall) and turns teal; the three cells of a finished line turn pink.
+/// `--lk-ink` in a theme; a lit cell sinks (shorter wall). Page standard (kits.js `.gameplay-cellb`, games lead 12-24):
+/// outside a theme an unlit cell is 8 % white; a lit cell (and a finished line) is white with black text.
 @MainActor struct NativeGameBingoCellFace: View {
     let title: String
     let how: String?
@@ -800,14 +807,14 @@ extension PlayKitScreen {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var face: Color {
-        if inLine { return CYSortKitPalette.bingoLineFace }
-        if filled { return CYSortKitPalette.bingoDoneFace }
+        if inLine || filled { return NativeBingoTone.litFace }
+        guard look != nil else { return NativeBingoTone.unlitFace }
         return dark ? CYSortKitPalette.bingoDarkFace(look) : CYSortKitPalette.bingoPaleFace(look)
     }
 
     private var ink: Color {
-        if inLine { return CYSortKitPalette.bingoLineInk }
-        if filled { return CYSortKitPalette.bingoDoneInk }
+        if inLine || filled { return NativeBingoTone.litInk }
+        guard look != nil else { return Color.primary }
         return dark ? CYSortKitPalette.bingoDarkInk(look) : CYSortKitPalette.bingoPaleInk(look)
     }
 
@@ -834,4 +841,11 @@ extension PlayKitScreen {
         .animation(reduceMotion ? nil : CYMotion.press, value: filled)
         .contentShape(Rectangle())
     }
+}
+
+/// kits.js `.gameplay-cellb` / `.gameplay-cellb.on`: 8 % white for an unlit cell, white with black text once lit.
+enum NativeBingoTone {
+    static let unlitFace = Color.white.opacity(0.08)
+    static let litFace = Color.white
+    static let litInk = Color.black
 }
