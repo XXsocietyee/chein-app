@@ -201,7 +201,7 @@ struct MarketScreen: View {
         } else if live == "error" {
             L12Unavailable(
                 symbol: "wifi.slash",
-                title: L12Copy.r2LoadFailed.text(lang),
+                title: L12Copy.r2MarketFailed.text(lang),
                 detail: L12Copy.r2CheckNetwork.text(lang),
                 actionTitle: L12Copy.r2TryAgain.text(lang),
                 busy: retrying
