@@ -41,6 +41,7 @@ public extension StoryRunSource {
 
 public struct StoryRunQuestion {
     public var question: QZQuestion, missedBefore: Bool, passed: QZVerdict?, answer: QZPayload?
+    /// 限时的局：把服务器的 `deadlineAt` 换成还剩几秒，放进 `question.limit`；不放就不走表。
     /// 这一站的 `nodeId`。没开掷骰、急停的局照它逐项判；不给就整份交。
     public var node: String?
     /// 打开之前服务器就说做完了，给 `passed` 和 `answer`，直接看回应。

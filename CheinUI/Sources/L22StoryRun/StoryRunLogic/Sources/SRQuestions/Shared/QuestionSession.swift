@@ -88,6 +88,13 @@ public struct QZSession: Equatable, Sendable {
         pending = nil; phase = .playing; readyAt = max(readyAt, retryAt)
     }
 
+    /// 限时到了：摆到一半的、没送到的都不算，收题。交出去还在等回执的先等回执。
+    @discardableResult public mutating func expire(_ verdict: QZVerdict) -> Bool {
+        guard !phase.isOver, phase != .sending else { return false }
+        pending = nil; misses += 1; phase = .ended(verdict)
+        return true
+    }
+
     /// 收到回执。不是这一次的、来晚了的、重复的都不理，返回 false。
     @discardableResult public mutating func receive(_ verdict: QZVerdict, for id: String, now: Double) -> Bool {
         guard let request = pending, request.id == id, phase == .sending || phase == .unsent else { return false }

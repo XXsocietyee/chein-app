@@ -248,6 +248,39 @@ final class QuestionShellCoreTests: XCTestCase {
         XCTAssertEqual(QZShell(question: QZSamples.short(.sorting), scope: "局1", saved: back).answer, .placement([ids[0]: bins[0].id]))
     }
 
+    private func timed(_ kind: QZKind, _ limit: Double = 10) -> QZShell {
+        var q = QZSamples.short(kind); q.limit = limit
+        var s = QZShell(question: q, scope: "局1"); s.startClock(0); XCTAssertNil(s.secondsLeft(0), "进场不走表")
+        s.entered(); s.startClock(100); return s
+    }
+
+    /// 到点收题，不能再答；「继续」要等服务器也关了门才亮，不然回到故事再点开还能接着答。
+    func testTimeUpClosesTheQuestionAndHoldsTheButton() {
+        for kind in QZKind.allCases {
+            var s = timed(kind); let tag = "\(kind)"
+            XCTAssertEqual(s.secondsLeft(100.5), 10, tag); s.startClock(105); XCTAssertEqual(s.secondsLeft(105), 5, tag + " 再点开不重算")
+            _ = s.handle(.dragging(true), now: 109, id: ""); XCTAssertTrue(s.tick(109.9).isEmpty, tag)
+            XCTAssertEqual(s.tick(110), [.announce("时间到"), .lockBack(false)], tag)
+            XCTAssertEqual(s.stage, .reading, tag); XCTAssertEqual(s.closing, "时间到", tag); XCTAssertNil(s.secondsLeft(110), tag)
+            XCTAssertNil(sent(s.handle(.submit(QZSamples.answer(s.question.body)), now: 111, id: "晚")), tag)
+            XCTAssertFalse(s.canContinue, tag); XCTAssertTrue(s.proceed().isEmpty, tag)
+            XCTAssertTrue(s.tick(116.9).isEmpty); XCTAssertFalse(s.canContinue, tag); _ = s.tick(117); XCTAssertTrue(s.canContinue, tag)
+        }
+    }
+
+    /// 赶在点上交出去的先等回执；没送到的到点作废，本机那份也删。
+    func testTimeUpWaitsForTheReceipt() {
+        let p = QZPayload.pairs([QZPair(left: "l1", right: "r1")])
+        var s = timed(.match); _ = s.handle(.submit(p), now: 109, id: "a")
+        XCTAssertTrue(s.tick(111).isEmpty); XCTAssertEqual(s.stage, .live)
+        _ = s.receive(.verdict(.init(.wrong, seq: 1)), for: "a", now: 112); XCTAssertEqual(s.tick(112), [.announce("时间到")])
+        var t = timed(.match); _ = t.handle(.submit(p), now: 108, id: "b"); _ = t.receive(.offline, for: "b", now: 109)
+        XCTAssertEqual(t.tick(110), [.erase(requestID: "b"), .announce("时间到")]); XCTAssertTrue(t.resend().isEmpty)
+        var u = timed(.choice); _ = u.handle(.submit(QZSamples.answer(u.question.body)), now: 109, id: "c")
+        _ = u.receive(.verdict(.init(.right, reply: "对。")), for: "c", now: 111); XCTAssertTrue(u.tick(112).isEmpty); XCTAssertEqual(u.verdict?.outcome, .right)
+        var v = live(.match); v.startClock(0); XCTAssertNil(v.secondsLeft(0)); XCTAssertTrue(v.tick(1e9).isEmpty, "不限时")
+    }
+
     func testRefusalsTellTheBoardToLetGo() {
         var s = live(.match); let p = QZPayload.pairs([QZPair(left: "l1", right: "r1")])
         _ = s.handle(.submit(p), now: 0, id: "a"); _ = s.receive(.verdict(.init(.wrong, cooldown: 5, seq: 1)), for: "a", now: 1); XCTAssertEqual(s.refusals, 0)

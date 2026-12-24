@@ -75,6 +75,7 @@ final class QZQuestionModel {
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var petTask: Task<Void, Never>?
     @ObservationIgnored private var beatTask: Task<Void, Never>?
+    @ObservationIgnored private var clockTask: Task<Void, Never>?
     @ObservationIgnored private var begun = false
     @ObservationIgnored private var isReady = false
     @ObservationIgnored private var isWatching = false
@@ -96,11 +97,11 @@ final class QZQuestionModel {
         guard !begun else { return }
         begun = true
         run(shell.opened())
-        guard shell.stage == .entering else { return }
-        guard plays else { shell.entered(); return }
+        guard shell.stage == .entering else { startClock(); return }
+        guard plays else { shell.entered(); startClock(); return }
         let times = QZEnter.times(shell.question.body.kind)
         entranceStart = Date()
-        after(times.open) { $0.shell.entered() }
+        after(times.open) { $0.shell.entered(); $0.startClock() }
         after(times.done + 0.05) { $0.entranceStart = nil }
     }
 
@@ -121,6 +122,22 @@ final class QZQuestionModel {
     private func later(_ next: QZShellTint.Later?) {
         guard let next else { return }
         after(next.after) { $0.tint.due(next) }
+    }
+
+    /// 限时的题：每秒换一次数，到点收题，再过几秒放开「继续」。
+    func startClock() {
+        shell.startClock(Self.clock())
+        guard clockTask == nil, let end = shell.deadline else { return }
+        clockTask = Task { [weak self] in
+            while !Task.isCancelled {
+                let time = Self.clock(), left = end - time
+                try? await Task.sleep(for: .seconds(left > 0 ? left - (left.rounded(.up) - 1) + 0.01 : 0.25))
+                guard !Task.isCancelled, let self else { return }
+                self.now = Self.clock()
+                self.run(self.shell.tick(self.now))
+                if self.shell.stage != .live, self.shell.heldUntil == nil { return }
+            }
+        }
     }
 
     /// 题的画面说它能动了。

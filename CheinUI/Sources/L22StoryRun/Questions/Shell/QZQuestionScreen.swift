@@ -361,6 +361,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             if !isCovered { title }
             feedback
             if shell.question.canHint { hintButton }
+            if let left = shell.secondsLeft(model.now) { countdown(left) }
         }
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
@@ -438,6 +439,18 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .opacity(titleShown ? 1 : 0)
         .onPreferenceChange(QZMessageHeight.self) { messageHeight = $0 }
         .offset(x: QZShellLayout.side, y: y)
+    }
+
+    /// 限时：和「提示」同一行，靠右。
+    private func countdown(_ left: Int) -> some View {
+        QZShellText(text: "限时 \(left)s", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .regular))
+            .monospacedDigit().foregroundStyle(topInk)
+            .frame(width: layout.width - QZShellLayout.side, height: 44, alignment: .trailing)
+            .opacity(titleShown ? 1 : 0)
+            .offset(y: layout.hintY)
+            .allowsHitTesting(false)
+            .accessibilityElement()
+            .accessibilityLabel("还剩 \(left) 秒")
     }
 
     private var hintButton: some View {

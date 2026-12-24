@@ -72,6 +72,12 @@ final class KitTests: XCTestCase {
         XCTAssertEqual(QZKit.verdict(json(#"{"attempts":1,"lastFeedback":"再看看","mistakeCooldownSec":90}"#)), QZVerdict(.wrong, reply: "再看看", cooldown: 30)); XCTAssertNil(QZKit.verdict(json(#"{"attempts":0}"#)))
     }
 
+    func testLimitComesWithTheKit() {
+        let q = #""mode":"PICK","options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"}]"#
+        XCTAssertEqual(kit("qa", "{\(q),\"limitSeconds\":45}")?.question.limit, 45)
+        XCTAssertNil(kit("qa", "{\(q),\"limitSeconds\":0}")?.question.limit); XCTAssertNil(kit("qa", "{\(q)}")?.question.limit)
+    }
+
     /// 前面几类把句子分完了，后面那一轮是空的，也走得到底。
     func testSortingWithNothingLeftForTheLastClasses() throws {
         let bins = ["b1", "b2", "b3"].map { QZItem(id: $0, text: $0) }, items = ["i1", "i2"].map { QZItem(id: $0, text: $0) }

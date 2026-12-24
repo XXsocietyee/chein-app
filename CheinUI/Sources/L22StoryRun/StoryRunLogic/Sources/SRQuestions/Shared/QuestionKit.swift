@@ -93,6 +93,7 @@ public struct QZKit: Equatable, Sendable {
         question = QZQuestion(id: id, title: asked.trimmingCharacters(in: .whitespacesAndNewlines), body: body, canHint: canHint)
         // 没有这个字段就是没填
         if body.kind == .order { question.hasWord = c["hasWord"].flag == true }
+        if let limit = c["limitSeconds"].whole, limit > 0 { question.limit = Double(limit) }
         isTyped = typed
         missedBefore = kit != "branch" && (c["attempts"].whole ?? 0) > 0 && c["passed"].flag != true
         if case let .story(step) = body {
