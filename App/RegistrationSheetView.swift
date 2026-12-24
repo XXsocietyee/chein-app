@@ -307,8 +307,8 @@ struct RegistrationSheetView: View {
                 // MP baoming.js selectAddress closes the popup silently (no toast); the row shows the pick.
                 flow.selectParticipant(id: id)
             },
-            onAdd: canAddParticipant ? { showingAddParticipant = true } : nil,
-            onManage: participantReader == nil ? nil : { showingManageParticipants = true },
+            onAdd: addParticipantAction(),
+            onManage: manageParticipantsAction(),
             onRetry: { Task { await flow.loadParticipants() } }
         )
         .navigationDestination(isPresented: $showingManageParticipants) {
@@ -319,6 +319,14 @@ struct RegistrationSheetView: View {
             }
         }
         .accessibilityIdentifier("registration.participantSheet")
+    }
+    private func addParticipantAction() -> (() -> Void)? {
+        guard canAddParticipant else { return nil }
+        return { showingAddParticipant = true }
+    }
+    private func manageParticipantsAction() -> (() -> Void)? {
+        guard participantReader != nil else { return nil }
+        return { showingManageParticipants = true }
     }
     private var participantPickPhase: L11LivePickPhase {
         if flow.participantsState == .loading && flow.participants.isEmpty { return .loading }
@@ -1065,11 +1073,14 @@ struct RegistrationSheetView: View {
         if let failure = submitFailure {
             L11LiveDockLine(submitFailureTitle(failure), symbol: "exclamationmark.triangle",
                             actionTitle: failure.quoteRefusal ? nil : String(localized: LocalizedStringResource("mpfresh.registration.resubmit", table: "MpFresh", locale: locale)),
-                            action: failure.quoteRefusal ? nil : resubmitAction)
+                            action: resubmitAction(failure))
                 .accessibilityIdentifier("registration.form.submitError")
         }
     }
-    private func resubmitAction() { resubmitRegistration() }
+    private func resubmitAction(_ failure: RegistrationSubmitFailure) -> (() -> Void)? {
+        guard !failure.quoteRefusal else { return nil }
+        return { resubmitRegistration() }
+    }
 
     /// MP `handlePayment` from the inline error's 重新提交. A quote that is not usable is read again instead of created.
     private func resubmitRegistration() {
