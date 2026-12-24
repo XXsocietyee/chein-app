@@ -10,11 +10,13 @@ import CheinRoute
 /// - `poi-detail@live-report`: the report sheet (举报评价) over the page ground;
 /// - `poi-detail@live-photo` / `@live-photo-failed` / `@live-photo-denied`: the photo cover aiming, after a failed
 ///   upload (picture kept, 重拍 / 重试) and with the camera refused;
+/// - `poi-detail@live-shop`: opened by a shop id (`merchantId`) whose shop has no place: the shop's own blocks only;
 /// - `poi-detail@live-scan` / `@live-scan-denied`: the scanner over a scripted camera with the unknown-code line, and
 ///   with the camera refused.
 enum L03LiveCaptureSample {
     static let states: Set<String> = [
-        "live-review", "live-report", "live-photo", "live-photo-failed", "live-photo-denied", "live-scan", "live-scan-denied"
+        "live-review", "live-report", "live-photo", "live-photo-failed", "live-photo-denied", "live-scan", "live-scan-denied",
+        "live-shop"
     ]
 
     static func handles(_ pageID: String, _ state: String) -> Bool {
@@ -37,6 +39,8 @@ enum L03LiveCaptureSample {
         switch state {
         case "live-review":
             L03LiveSampleRoot(pageID: "poi-detail", params: [:], review: true)
+        case "live-shop":
+            L03LiveSampleRoot(pageID: "poi-detail", params: [:], shop: true)
         case "live-report":
             CheinColor.ground
                 .ignoresSafeArea()
