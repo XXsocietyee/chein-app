@@ -35,7 +35,7 @@ struct L13CouponWalletView: View {
         if !shown { live = "loading" }
         let next: String = await session.l13LoadCoupons(data)
         if shown && next == "error" {
-            session.toast(L13Copy.refreshRetry, haptic: .error)
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
         }
         live = next
@@ -46,7 +46,7 @@ struct L13CouponWalletView: View {
         guard let data = session.data else { return }
         let next: String = await session.l13LoadCoupons(data)
         guard next != "error" else {
-            session.toast(L13Copy.refreshRetry, haptic: .error)
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
         }
         live = next
@@ -227,7 +227,7 @@ struct L13CouponDetailView: View {
         guard let data = session.data, let id = ref, !id.isEmpty else { return }
         let next: String = await session.l13LoadCoupon(data, id: id)
         guard next != "error" else {
-            session.toast(L13Copy.refreshRetry, haptic: .error)
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
         }
         if next == "normal", let running = codeSession {

@@ -248,7 +248,7 @@ struct L13OrderDetailPage: View {
         if !shown { live = "loading" }
         let next: String = await session.l13LoadOrder(data, id: order.id)
         if next == "error" && shown {
-            session.toast(L13Copy.refreshRetry, haptic: .error)
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
         }
         live = next
@@ -260,7 +260,7 @@ struct L13OrderDetailPage: View {
         guard let data = session.data else { return }
         let next: String = await session.l13LoadOrder(data, id: order.id)
         if next == "error" {
-            session.toast(L13Copy.refreshRetry, haptic: .error)
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
         } else {
             live = next
         }

@@ -523,7 +523,7 @@ struct L13TicketWalletView: View {
         }
         let next: String = await session.l13LoadTickets(data)
         if shown && next == "error" {
-            session.toast(L13Copy.refreshRetry, haptic: .error)
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
         }
         live = next
@@ -557,7 +557,7 @@ struct L13TicketWalletView: View {
         let keep: String? = live == "normal" ? current?.id : nil
         let next: String = await session.l13LoadTickets(data)
         guard next != "error" else {
-            session.toast(L13Copy.refreshRetry, haptic: .error)
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
         }
         live = next
@@ -1605,11 +1605,11 @@ struct L13TicketDetailView: View {
     /// facts read again. A failed read keeps the facts shown and says 刷新失败 once.
     private func pullRefresh() async {
         guard let data = session.data else { return }
-        await issueLive(failure: L13Copy.refreshRetry)
+        await issueLive(failure: L13Copy.refreshFailedRetry)
         guard !ticket.orderID.isEmpty else { return }
         let facts: String = await session.l13LoadOrder(data, id: ticket.orderID)
         if facts == "error", live != "error" {
-            session.toast(L13Copy.refreshRetry, haptic: .error)
+            session.toast(L13Copy.refreshFailedRetry, haptic: .error)
         }
     }
 
