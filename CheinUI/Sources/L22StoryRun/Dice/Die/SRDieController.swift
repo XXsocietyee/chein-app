@@ -256,7 +256,7 @@ import UIKit
     /// 离开这一场：正滚着的直接收到结果，等着的人全放走。
     fileprivate func stop() {
         run += 1
-        if motion.mode == .rolling { motion.finish() }
+        if motion.mode == .rolling { motion.finish() } else if let face = motion.pending { motion.place(face: face, avoid: rivalRoom) }
         flush()
         release(&landings)
         release(&turns)

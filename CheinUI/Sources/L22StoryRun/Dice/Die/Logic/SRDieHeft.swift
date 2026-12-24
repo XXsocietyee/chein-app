@@ -9,9 +9,8 @@ struct SRDieHeft: Equatable, Sendable {
     // MARK: 落、弹、滚
     /// 重力。
     var g = 90.0
-    /// 弹性：撞得不快不慢时弹回几成。
+    /// 弹性：撞上去 v 快，弹回 e × (1 − soft × v / 45) 成。第一下约 0.39，第二下约 0.73；摔得越狠越闷。
     var e = 0.98
-    /// 撞得越快弹得越少：速度到 soft.at 时弹性少掉几成。
     var soft = 0.58
     /// 撞得比 hush 慢就不弹，比 ring 快才弹足，中间连着变。
     var hush = 4.5
@@ -36,7 +35,7 @@ struct SRDieHeft: Equatable, Sendable {
     var low = 2.05
     var high = 3.5
     /// 最高点整颗要在屏幕这一行以下，不压顶栏。
-    var brow = 60.0
+    var brow = 56.0
     /// 出手那一点点差别：转轴歪几成、转速和速度差几成。
     var stray = 0.38
     var vary = 0.12

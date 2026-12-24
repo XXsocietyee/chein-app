@@ -5,6 +5,8 @@ struct SRDieYard: Sendable {
     struct Wall: Sendable { var x: Double, z: Double, offset: Double }
     var focal: Double, width: Double, horizon: Double, near: Double, far: Double
     var walls: [Wall]
+    /// 第一下最多落到多靠右：右边站着对手那颗时往左让。
+    var lane = 1e9
 
     init(camera: DGCamera, near: Double? = nil, far: Double? = nil) {
         let f = camera.focal, hz = camera.horizon, eye = DGCamera.eye
@@ -42,16 +44,16 @@ struct SRDieLaunch: Sendable {
         var p = t.start
         if p.y < floor { p.y = floor }
         let pw = tap ? 0.45 : M.clamp(speed / 2.6, 0.08, 1)
-        // 要到多高：点按钮照 up，甩的看力气；手已经举高了就少抛一点，再高也不出屏。
-        let want = tap ? heft.up * heft.up / (2 * g) + p.y : floor + 2 * R * (heft.low + (heft.high - heft.low) * pw)
-        let top = min(want, yard.ceiling(-p.z + heft.fwd * 0.5, radius: R, brow: heft.brow), floor + 2 * R * heft.high)
-        let lift = (2 * g * max(R * 0.3, top - p.y)).squareRoot() * (1 + u() * heft.vary * 0.1)
+        // 往前：第一下落在场地里，还留着往前滚的地方。先按大约一秒的空中估，多高定了再细算。
+        let fwd = (tap ? 1 : 0.6 + 0.6 * M.clamp(-fy / 2.6, 0, 1)) * heft.fwd * (1 + u() * heft.vary)
+        let to = M.clamp(-p.z + fwd, yard.near + R * 0.5, yard.middle), wide = max(0.5, yard.half(to, radius: R)) * 0.7
+        // 要到多高：点按钮照 up，甩的看力气；手已经举高了就少抛一点，再高也不压到屏幕最上面。
+        let want = (tap ? heft.up * heft.up / (2 * g) + p.y : floor + 2 * R * (heft.low + (heft.high - heft.low) * pw)) + u() * heft.vary * R * 0.3
+        let top = min(want, yard.ceiling((to - p.z) / 2, radius: R, brow: heft.brow), yard.ceiling(to, radius: R, brow: heft.brow), floor + 2 * R * heft.high)
+        let lift = (2 * g * max(R * 0.3, top - p.y)).squareRoot()
         let air = (lift + (lift * lift + 2 * g * max(0, p.y - R)).squareRoot()) / g
-        // 往前：第一下落在场地里，还留着往前滚的地方。
-        let fwd = tap ? heft.fwd : heft.fwd * (0.6 + 0.6 * M.clamp(-fy / 2.6, 0, 1))
-        let to = M.clamp(-p.z + (fwd + u() * heft.vary * heft.fwd) * air, yard.near + R * 0.5, yard.middle), wide = max(0.5, yard.half(to, radius: R)) * 0.7
         let side = tap ? -p.x * 0.5 : fx * 6.5
-        let x = M.clamp(p.x + (side + u() * heft.vary * heft.fwd) * air, -wide, wide)
+        let x = M.clamp(p.x + (side + u() * heft.vary * heft.fwd) * air, -wide, max(-wide, min(wide, yard.lane)))
         velocity = DGVec3((x - p.x) / air, lift, -(to + p.z) / air)
         // 滚的方向跟走的方向对得上：转轴横在走的方向上，再歪一点点。
         let along = M.unit(DGVec3(velocity.z, 0, -velocity.x)), stray = DGVec3(u(), u(), u())
@@ -81,7 +83,7 @@ final class SRDieScratch {
     static let stride = 7
     let limit: Int
     let track: UnsafeMutablePointer<Double>      // 每两步记一次：位置三个、朝向四个
-    let motion: UnsafeMutablePointer<Double>     // 同一刻的速度、转速
+    let motion: UnsafeMutablePointer<Double>     // 同一刻的速度、转速，只给测试查能量用
     fileprivate let corners = UnsafeMutablePointer<Double>.allocate(capacity: 36)
     fileprivate let world = UnsafeMutablePointer<Double>.allocate(capacity: 36)
     fileprivate let active = UnsafeMutablePointer<Int>.allocate(capacity: 12)
@@ -146,6 +148,37 @@ struct SRDieRigid {
     /// fall：立着转的那一把第几秒歪过了、快倒；没立起来是 0。
     struct End { var count: Int, calm: Bool, position: DGVec3, rotation: SRQuat, time: Double, fall: Double }
 
+    /// 第一段空中能一步跨过去几步（双数）。
+    var skipped: Int {
+        let vy = launch.velocity.y, g = heft.g, high = launch.position.y - radius - 0.7, room = vy * vy + 2 * g * high
+        if vy <= 0 && high <= 0 || room <= 0 { return 0 }
+        let n = max(0, min(Int((vy + room.squareRoot()) / g * Self.rate), Int(Self.rate * seconds)))
+        return n - n % Self.every
+    }
+
+    /// 空中 t 秒以后的朝向：角速度不变，绕同一根轴匀速转。
+    func spun(_ t: Double, spin: Double) -> SRQuat {
+        let a = launch.rotation
+        if spin < 1e-9 { return a }
+        let f = sin(spin * t / 2) / spin, bx = launch.spin.x * f, by = launch.spin.y * f, bz = launch.spin.z * f, bw = cos(spin * t / 2)
+        return SRQuat(x: bw * a.x + bx * a.w + by * a.z - bz * a.y, y: bw * a.y - bx * a.z + by * a.w + bz * a.x,
+                      z: bw * a.z + bx * a.y - by * a.x + bz * a.w, w: bw * a.w - bx * a.x - by * a.y - bz * a.z)
+    }
+
+    /// run 一步跨过去的那几格补上。挑的时候只有留下来的那一把才补。
+    func fly(into s: SRDieScratch) {
+        let P = s.track, M = s.motion, p = launch.position, v = launch.velocity, w = launch.spin, g = heft.g
+        let n = skipped / Self.every, spin = (w.x * w.x + w.y * w.y + w.z * w.z).squareRoot()
+        var i = 0
+        while i < n {
+            let t = Double(i) * Self.frame, q = spun(t, spin: spin), a = i * 7, b = i * 6
+            P[a] = p.x + v.x * t; P[a + 1] = p.y + v.y * t - g * t * t / 2; P[a + 2] = p.z + v.z * t
+            P[a + 3] = q.x; P[a + 4] = q.y; P[a + 5] = q.z; P[a + 6] = q.w
+            M[b] = v.x; M[b + 1] = v.y - g * t; M[b + 2] = v.z; M[b + 3] = w.x; M[b + 4] = w.y; M[b + 5] = w.z
+            i += 1
+        }
+    }
+
     func run(into s: SRDieScratch) -> End {
         let R = radius, g = heft.g, I = 0.2894 * R * R, h = 1 / Self.rate, skin = Self.skin, every = Self.every
         let e0 = heft.e, soft = heft.soft, hush = heft.hush, ring = heft.ring, mu = heft.mu, roll = 1 - heft.roll * h, drag = 1 - heft.drag * h, wall = heft.wall, tip = heft.tip, wob = heft.wob, lean = cos(heft.tilt)
@@ -160,6 +193,16 @@ struct SRDieRigid {
         var k = 0, calm = 0, last = -99, caught = false, standing = false, steady = false, fall = 0.0, flying = false, peak = 0.0, peakAt = 0.0
         s.hits.removeAll(keepingCapacity: true)
         s.peaks.removeAll(keepingCapacity: true)
+        // 第一段在空中，谁也不碰它：一步算到快落地，那几格照同一个式子补，见 fly(into:)。
+        let ahead = skipped
+        if ahead > 0 {
+            let t = Double(ahead) * h, spin = (wx * wx + wy * wy + wz * wz).squareRoot(), q = spun(t, spin: spin)
+            flying = true
+            peakAt = max(0, vy) / g; peak = py + max(0, vy) * max(0, vy) / (2 * g) - floor
+            px += vx * t; py += vy * t - g * t * t / 2; pz += vz * t; vy -= g * t
+            qx = q.x; qy = q.y; qz = q.z; qw = q.w
+            k = ahead / every
+        }
         let planeCount = walls.count + 1
         PL[0] = 0; PL[1] = 1; PL[2] = 0; PL[3] = 0
         on[0] = true
@@ -171,7 +214,7 @@ struct SRDieRigid {
             w += 1
         }
         let steps = min(Int(Self.rate * seconds), (s.limit - 1) * every)
-        var step = 0
+        var step = ahead
         while step <= steps {
             if step % every == 0 {
                 let t = k * 7, m = k * 6
@@ -249,7 +292,7 @@ struct SRDieRigid {
                             continue
                         }
                         var it = 0
-                        let rounds = na > 1 ? 8 : 1
+                        let rounds = na > 1 ? 5 : 1
                         while it < rounds {
                             var ii = 0
                             while ii < na {
@@ -311,10 +354,10 @@ struct SRDieRigid {
                             i += 3
                         }
                     }
-                    if tries == 0 && low >= -skin || tries == 13 { break }
+                    if tries == 0 && low >= -skin || tries == 9 { break }
                     if tries > 0 { if low < -skin { hi = go } else { lo = go } }
                     tries += 1
-                    go = tries == 13 ? lo : (lo + hi) / 2
+                    go = tries == 9 ? lo : (lo + hi) / 2
                 }
                 // 少走的那一截重力退回去。
                 vy += g * (left - go)

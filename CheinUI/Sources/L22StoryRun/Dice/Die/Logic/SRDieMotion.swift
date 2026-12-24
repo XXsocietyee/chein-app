@@ -51,6 +51,9 @@ struct SRDieMotion: Sendable {
     private(set) var track: SRDieTrack?
     private(set) var plan: SRDiePlan?
     private var seek: SRDieSeek?
+    /// 甩出去的那一下正在后台找；点数比出手还早到就先记着。
+    private var hunt: SRDieHunt?
+    private(set) var pending: Int?
     /// 先算好等着用的：结果没到时立起来转的那一把；宠物拨起来以后的下一把。
     private var standing: SRDieTrack?, next: SRDieTrack?
     /// 立着转了没有；宠物拨过几回。
@@ -191,14 +194,25 @@ struct SRDieMotion: Sendable {
         aloft = 0; quiet = 0; flicks = 0; hurry = false; plan = nil
         self.seed = seed
         let thrown = SRDieThrow(velocityX: velocityX, velocityY: velocityY, start: position, rotation: rotation), find = SRDieSeek(thrown: thrown, camera: level, avoid: avoid)
-        // 点按钮的，手边站着的时候早算好了；甩的当场算，画出第一格以前就定下来。
-        let t = find.matches(ready?.seek) ? ready!.track : find.quick(seed: seed)
-        ready = nil
-        begin(t, find)
+        // 点按钮的，手边站着的时候早算好了；甩的当场算，后台马上开始找，画出下一格以前定下来。
+        let early = find.matches(ready?.seek) ? ready!.track : nil
+        ready = nil; track = nil; pending = nil; seek = find
+        hunt = early == nil ? find.hunt(seed: seed) : nil
         mode = .looping
+        if let early { leave(early, find) }
+    }
+
+    /// 真的出手：定下来是哪一把，从手里那个位置、那个朝向放第一格。
+    private mutating func leave(_ t: SRDieTrack, _ from: SRDieSeek) {
+        hunt = nil
+        begin(t, from)
         body.kick(0.3 + 0.4 * t.launch.power)
         beats.append(.throw(power: t.launch.power, up: t.launch.velocity.y))
+        // 点数比出手还早到的（上次掷过、服务器先回了）。
+        if let face = pending { pending = nil; answer(face) }
     }
+
+    private static func better(_ a: SRDieTrack?, _ b: SRDieTrack) -> SRDieTrack { a.map { $0.score <= b.score ? $0 : b } ?? b }
 
     /// 从头放这一把。
     private mutating func begin(_ t: SRDieTrack, _ from: SRDieSeek) {
@@ -216,7 +230,7 @@ struct SRDieMotion: Sendable {
         func work() -> SRDieTrack {
             switch kind {
             case .ready, .next: return seek.toss(seed: seed, tries: 4000)
-            case .standing: return seek.standing(after: track!, seed: seed, tries: 60)
+            case .standing: return seek.standing(after: track!, seed: seed, tries: 200)
             }
         }
     }
@@ -251,7 +265,8 @@ struct SRDieMotion: Sendable {
 
     /// 服务器的点数到了：接在正放着的这一把上，只换编号。
     mutating func answer(_ face: Int) {
-        guard mode == .looping, let track else { return }
+        guard mode == .looping else { return }
+        guard let track else { pending = face; return }
         plan = SRDiePlan(track: track, face: face, now: flight)
         mode = .rolling
         if hurry { finish() }
@@ -292,7 +307,7 @@ struct SRDieMotion: Sendable {
     private mutating func land(_ face: Int, _ end: (position: DGVec3, rotation: SRQuat)) {
         position = end.position
         rotation = end.rotation
-        track = nil; plan = nil; seek = nil; standing = nil; next = nil; carry = nil; turning = nil
+        track = nil; plan = nil; seek = nil; standing = nil; next = nil; hunt = nil; pending = nil; carry = nil; turning = nil
         mode = .resting
         lens.snap(away: true)
         heat = nil
@@ -307,7 +322,7 @@ struct SRDieMotion: Sendable {
     /// 太久没有点数：飞回手里，可以再扔。
     mutating func comeBack() {
         guard mode != .hidden, mode != .dropping, mode != .returning else { return }
-        track = nil; plan = nil; seek = nil; standing = nil; next = nil; carry = nil
+        track = nil; plan = nil; seek = nil; standing = nil; next = nil; hunt = nil; pending = nil; carry = nil
         body.darken()
         body.turn(to: 20)
         stays = false
@@ -367,6 +382,12 @@ struct SRDieMotion: Sendable {
     }
 
     private mutating func stepFlight(_ dt: Double) {
+        if track == nil, let find = seek {
+            // 松手以后的头一格：后台这几毫秒里找着的最好那一把；还没有就当场算。
+            let found = hunt?.take()
+            leave(found?.fits == true ? found! : Self.better(found, find.quick(seed: seed)), find)
+            guard flying else { return }
+        }
         flight += dt
         aloft += dt
         defer { if flying { body.blaze(age: aloft, left: plan?.track.left(at: flight), number: plan?.face) } }

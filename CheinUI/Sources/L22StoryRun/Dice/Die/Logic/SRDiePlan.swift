@@ -171,7 +171,7 @@ struct SRDieJudge: Sendable {
         while i < s.peaks.count { if s.peaks[i].height >= s.peaks[i - 1].height { worse += 1 }; i += 1 }
         // 朝人的那一面偏多少。
         let n = end.rotation.rotate(SRDieGeometry.byNumber[Self.front(end.rotation, at: end.position)].normal), raw = atan2(n.x, n.z) - az, skew = abs(atan2(sin(raw), cos(raw)))
-        var bad = lap * 0.1 + side + deep * 0.5 + worse * 2 + (end.calm ? 0 : 9) + max(0, skew - heft.skew) * 4 + (abs(n.y - 1 / 3.0) > 0.05 ? 3 : 0)
+        var bad = (lap > 0 ? 0.5 : 0) + lap * 0.1 + side + deep * 0.5 + worse * 2 + (end.calm ? 0 : 9) + max(0, skew - heft.skew) * 4 + (abs(n.y - 1 / 3.0) > 0.05 ? 3 : 0)
         if standing {
             bad += end.fall > 0 ? off(end.fall, heft.spell) : 3
         } else if let length {
@@ -191,6 +191,10 @@ struct SRDieSeek: Sendable {
     private var yard: SRDieYard {
         var y = SRDieYard(camera: camera)
         y.walls[2].offset = -y.far - 1.8 - heft.spare      // 远处那条边往后让一点，靠自己停住，不靠撞
+        if !avoid.isEmpty {
+            // 场地中间那一排，不压着对手的地方在哪，就往哪儿落。
+            y.lane = SRDieJudge(yard: y, camera: camera, avoid: avoid, radius: SRDieGeometry.radius, heft: heft, length: nil).place(x: 0, distance: y.middle).x
+        }
         return y
     }
     /// 说的是不是同一下：起手、镜头、别的骰子都没变，先算好的那一把才能用。
@@ -209,12 +213,25 @@ struct SRDieSeek: Sendable {
         return Self.search(judge, seed: seed, tries: tries, until: until) { SRDieLaunch(thrown, yard: yard, heft: heft, random: &$0) }
     }
 
-    /// 松手那一帧就要：几条线程一起找，主线程最多占 3 毫秒。画出第一格以前就定下来，所以空中这一段不会再变。
-    func quick(seed: UInt64) -> SRDieTrack {
-        let until = Self.now() + 3_000_000, box = SRDieBox()
-        DispatchQueue.concurrentPerform(iterations: 4) { i in box.keep(toss(seed: seed &+ UInt64(i) &* 1_000_003, tries: 600, until: until)) }
-        return box.best!
+    /// 松手那一刻叫：后台几条线程马上开始找，主线程不等。每把的起点都是手里那个位置、那个朝向，画出下一格以前定下来就行，
+    /// 所以空中这一段从头到尾就是定下来的那一把，不会再变。
+    func hunt(seed: UInt64) -> SRDieHunt {
+        let until = Self.now() + 14_000_000, box = SRDieHunt(), seek = self
+        for i in 0..<4 {
+            DispatchQueue.global(qos: .userInteractive).async {
+                // 一小份一小份地找，找着更好的就交，随时都拿得走。
+                var part: UInt64 = 0
+                while !box.isDone, Self.now() < until {
+                    box.keep(seek.toss(seed: seed &+ UInt64(i) &* 1_000_003 &+ part &* 15_485_863, tries: 40, until: until))
+                    part += 1
+                }
+            }
+        }
+        return box
     }
+
+    /// 当场就要：主线程最多占 3 毫秒。
+    func quick(seed: UInt64) -> SRDieTrack { toss(seed: seed, tries: 200, until: Self.now() + 2_500_000) }
 
     /// 结果没到：空中这一段和 track 一模一样，磕地以后立起来转的一把。
     func standing(after track: SRDieTrack, seed: UInt64, tries: Int, until: UInt64? = nil) -> SRDieTrack {
@@ -231,14 +248,14 @@ struct SRDieSeek: Sendable {
             let way = u() < 0 ? -1.0 : 1
             body.top = SRDieTop(spin: way * heft.top * (1 + u() * 0.08), turns: 3, x: SRDieMath.clamp(-at.x * 0.4, -1.5, 1.5) + u(), z: SRDieMath.clamp(-yard.middle - at.z, -2, 2) + u())
             let end = body.run(into: paper), v = judge.look(end, paper, standing: true)
-            if best == nil || v.score < best!.score { best = SRDieTrack(track.launch, end, paper, v, die: 2 * SRDieGeometry.radius) }
+            if best == nil || v.score < best!.score { body.fly(into: paper); best = SRDieTrack(track.launch, end, paper, v, die: 2 * SRDieGeometry.radius) }
             i += 1
         }
         best!.tries = i
         return best!
     }
 
-    /// 三把里两把只要样样都在范围里的，弹得不对刚离地就扔掉，不往下算；另一把放宽一点，找不到好的时候有得用。
+    /// 六把里五把只要样样都在范围里的，弹得不对刚离地就扔掉，不往下算；另一把放宽一点，找不到好的时候有得用。
     static func search(_ judge: SRDieJudge, seed: UInt64, tries: Int, until: UInt64? = nil, seconds: Double = 4, launch: (inout DGRandom) -> SRDieLaunch) -> SRDieTrack {
         var first = DGRandom(seed: seed)
         let heft = judge.heft, paper = SRDieScratch(seconds: seconds), die = 2 * judge.radius
@@ -250,12 +267,12 @@ struct SRDieSeek: Sendable {
             if i % 8 == 7, let until, now() > until { break }
             var r = DGRandom(seed: seed &+ UInt64(i) &* 7919)
             body.launch = launch(&r)
-            body.guide = judge.length == nil ? nil : i % 3 == 2 ? loose : (second: heft.second, third: heft.third)
+            body.guide = judge.length == nil ? nil : i % 6 == 5 ? loose : (second: heft.second, third: heft.third)
             i += 1
             let end = body.run(into: paper)
             guard end.calm else { continue }
             let v = judge.look(end, paper, standing: false)
-            if best == nil || v.score < best!.score { best = SRDieTrack(body.launch, end, paper, v, die: die) }
+            if best == nil || v.score < best!.score { body.fly(into: paper); best = SRDieTrack(body.launch, end, paper, v, die: die) }
         }
         // 一把都没找着（算得太慢）：不挑弹多高，停得稳就行。
         body.guide = nil
@@ -265,7 +282,7 @@ struct SRDieSeek: Sendable {
             body.launch = launch(&r)
             j += 1
             let end = body.run(into: paper), v = judge.look(end, paper, standing: false)
-            if best == nil || v.score < best!.score { best = SRDieTrack(body.launch, end, paper, v, die: die) }
+            if best == nil || v.score < best!.score { body.fly(into: paper); best = SRDieTrack(body.launch, end, paper, v, die: die) }
         }
         best!.tries = i + j
         return best!
@@ -273,8 +290,22 @@ struct SRDieSeek: Sendable {
 }
 
 /// 几条线程找到的放一处，留最好的。
-private final class SRDieBox: @unchecked Sendable {
+final class SRDieHunt: @unchecked Sendable {
     private let lock = NSLock()
-    private(set) var best: SRDieTrack?
-    func keep(_ t: SRDieTrack) { lock.lock(); if best == nil || t.score < best!.score { best = t }; lock.unlock() }
+    private var best: SRDieTrack?, taken = false
+    fileprivate func keep(_ t: SRDieTrack) {
+        lock.lock(); defer { lock.unlock() }
+        if best == nil || t.score < best!.score { best = t }
+    }
+    /// 够好了，或者已经拿走了，别再找。
+    fileprivate var isDone: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return taken || best.map { $0.fits && $0.score < 0.12 } == true
+    }
+    /// 拿走到现在为止最好的一把；一把都还没有是 nil。
+    func take() -> SRDieTrack? {
+        lock.lock(); defer { lock.unlock() }
+        taken = true
+        return best
+    }
 }
