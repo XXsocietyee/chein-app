@@ -350,10 +350,10 @@ enum L03StartLive {
     /// The open walk's banner with its saved distance; without a positive distance it claims none.
     static func unfinished(meters: Double?) -> CheinCopy {
         guard let meters, meters.isFinite, meters >= 50 else {
-            return CheinCopy(zh: "有一次漫游还没结束", en: "A Roam hasn't ended yet")
+            return CheinCopy(zh: "有一次漫游还没结束", en: "A roam hasn't ended yet")
         }
         let km = String(format: "%.1f", meters / 1000)
-        return CheinCopy(zh: "有一次漫游还没结束（已走 \(km) km）", en: "A Roam hasn't ended yet (\(km) km walked)")
+        return CheinCopy(zh: "有一次漫游还没结束（已走 \(km) km）", en: "A roam hasn't ended yet (\(km) km walked)")
     }
 
     static let free = L03StartChoice(
