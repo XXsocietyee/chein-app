@@ -587,11 +587,11 @@ struct ChannelCreateView: View {
                         if session.canGoBack {
                             ToolbarItem(placement: .l06Lead) { L06Back { session.back() } }
                         }
-                        ToolbarItem(placement: .l06Trail) { navCreate }
+                        ToolbarItem(placement: .l06Trail) { navCreate }.l06OwnGlass()
                     }
             } else {
                 // channel-admin.js signed-out keeps the 创建 bar button; it leads to 登录.
-                L06Page(title: title, trailing: { if phase == "signed-out" { navCreate } }) { content }
+                L06Page(title: title, ownGlass: true, trailing: { if phase == "signed-out" { navCreate } }) { content }
             }
         }
         .onAppear {

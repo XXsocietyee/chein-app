@@ -48,7 +48,7 @@ struct IMListView: View {
     }
 
     var body: some View {
-        L06Page(title: requestsOnly ? L06IMRequests.title : CheinCopy(zh: "消息", en: "Messages"), settings: false, root: !requestsOnly, trailing: {
+        L06Page(title: requestsOnly ? L06IMRequests.title : CheinCopy(zh: "消息", en: "Messages"), settings: false, root: !requestsOnly, ownGlass: true, trailing: {
             if !requestsOnly {
             HStack(spacing: CheinRadius.xs) {
                 L06IconButton(systemName: "pencil", label: CheinCopy(zh: "新消息", en: "New message"), glass: true) {

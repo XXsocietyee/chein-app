@@ -140,5 +140,19 @@ class CountsWritten(unittest.TestCase):
         self.assertIn("Text(countText(comment.likes))", read("L06Messages/PostViews.swift"))
 
 
+class BarButtonsDrawnOnce(unittest.TestCase):
+    """Review 12-24 #1: a bar button with its own glass is not wrapped in the system capsule again (`l06OwnGlass`)."""
+
+    def test_page_can_hide_the_shared_capsule(self):
+        part = body(read("L06Messages/Components.swift"), "var body: some View {\n        content\n            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)", 1200)
+        self.assertIn("ToolbarItem(placement: .l06Trail) { trailing }.l06OwnGlass()", part)
+
+    def test_im_list_and_channel_create(self):
+        self.assertIn("root: !requestsOnly, ownGlass: true, trailing: {", read("L06Messages/IMListView.swift"))
+        admin = read("L06Messages/ChannelAdmin.swift")
+        self.assertIn("ToolbarItem(placement: .l06Trail) { navCreate }.l06OwnGlass()", admin)
+        self.assertIn('L06Page(title: title, ownGlass: true, trailing: { if phase == "signed-out" { navCreate } })', admin)
+
+
 if __name__ == "__main__":
     unittest.main()
