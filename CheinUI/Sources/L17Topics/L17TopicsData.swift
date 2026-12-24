@@ -448,7 +448,13 @@ enum L17LiveCache {
 }
 
 @MainActor enum L17Live {
-    static var provider: L17TopicsData? { CheinData.resolve(L17TopicsData.self) }
+    static var provider: L17TopicsData? {
+        #if DEBUG
+        // A `@live` host state (L17LiveSample.swift): the live views with scripted answers.
+        if let sample = sampleOverride { return sample }
+        #endif
+        return CheinData.resolve(L17TopicsData.self)
+    }
     /// True while a live provider is registered (signed-in app). The lane then never bridges to an old screen.
     static var isLive: Bool { provider != nil }
 
