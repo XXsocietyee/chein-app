@@ -40,10 +40,13 @@ public final class L06MessagesFixtureData: L06MessagesData {
         conversationList = (doc.list("conversations") + doc.list("roleConversations")).compactMap { row in
             let id = row.int("id")
             guard id > 0 else { return nil }
+            // `line` / `lineEN`: the second line as the app's rule gives it; absent = a row without a line.
+            let zh = row.str("line"), en = row.str("lineEN")
+            let line: L06LiveLine? = zh.isEmpty ? nil : L06LiveLine { _, chinese in chinese || en.isEmpty ? zh : en }
             return L06LiveConversation(id: id, kind: L06MessagesFixtureData.kind(row.str("kind")), title: row.str("title"),
                                        peerID: row.optInt("peerID"), lastAt: L06MessagesFixtureData.date(row, key: "lastAt", now: now),
                                        unread: max(0, row.int("unread")), muted: row.bool("muted"),
-                                       isRequest: row.bool("request"))
+                                       isRequest: row.bool("request"), line: line)
         }
 
         posts = doc.list("posts").compactMap { row in
