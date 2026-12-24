@@ -277,7 +277,7 @@ final class QZQuestionModel {
             guard me.shell.stage == .reading else { return nil }
             if kind == .story { return QZShellPet.story(cue, lines: me.storyLines, layout: me.layout, reduced: me.context.reduced) }
             let visit = QZShellPet.right(kind, cue, pet: me.context.pet, first: first, replyBottom: me.replyBottom, layout: me.layout, turn: me.turn,
-                                         clockwise: QZImageLoops.isClockwise(me.shell.question.id), reduced: me.context.reduced, textScale: me.textScale)
+                                         clockwise: QZImageLoops.isClockwise(me.shell.question.id), reduced: me.context.reduced, textScale: me.textScale, hasTable: me.shell.question.table != nil)
             me.turn += 1
             return visit
         }
@@ -290,7 +290,7 @@ final class QZQuestionModel {
             // 至少等一拍，让回应先量好高度
             try? await Task.sleep(for: .seconds(max(0.05, delay)))
             guard !Task.isCancelled, let self, var next = make(self) else { return }
-            next.kind = self.shell.question.body.kind; next.isDot = next.kind == .choice && self.context.look.choiceStyle == .dot
+            next.kind = self.shell.question.body.kind; next.isDot = QZShell.isCovered(self.shell.question, self.context.look)
             self.visit = next
             try? await Task.sleep(for: .seconds(0.03))
             guard !Task.isCancelled else { return }

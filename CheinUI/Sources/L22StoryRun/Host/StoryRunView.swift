@@ -320,7 +320,7 @@ public struct StoryRunView: View {
     /// 状态栏要深字还是浅字。
     /// 圆形句号那种题，心和星跟「提示」两个字一个颜色；做完以后底色收回去，用正文的。
     private var dotTint: Color? {
-        guard isAsking, look.choiceStyle == .dot, opened?.ask.question.body.kind == .choice else { return nil }
+        guard isAsking, look.choiceStyle == .dot, opened?.ask.question.body.kind == .choice, opened?.ask.question.table == nil else { return nil }
         return Color(bar?.ink ?? skin.ink)
     }
     private var isPale: Bool { bar?.flipsStatusBar(skin) == true ? !skin.isLight : skin.isLight }

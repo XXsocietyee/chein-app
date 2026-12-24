@@ -32,6 +32,15 @@ final class AcceptStateKitTests: XCTestCase {
         case let .story(s): return .object(["step": .string(s.id), "text": .string(s.text), "options": rows(s.options)])
         }
     }
+    private func face(_ q: QZQuestion) -> JSONValue {
+        guard let t = q.table, case let .object(o) = face(q.body) else { return face(q.body) }
+        let table: [String: JSONValue] = [
+            "columns": .array(t.columns.map(JSONValue.string)),
+            "rows": .array(t.rows.map { .object(["id": .string($0.id), "cells": .array($0.cells.map(JSONValue.string))]) }),
+            "rules": .array(t.rules.map { .object(["k": .string($0.k), "t": .string($0.t)]) }),
+        ]
+        return .object(o.merging(["table": .object(table)]) { a, _ in a })
+    }
     private func write(_ w: QZKit.Write?) -> JSONValue { w.map { .object(["action": .string($0.action), "payload": .object($0.payload)]) } ?? .null }
 
     func testQuestionsAndWhatIsSentMatchTheMiniProgram() throws {
@@ -41,7 +50,7 @@ final class AcceptStateKitTests: XCTestCase {
             if c["ended"].flag == true { XCTAssertEqual(made?.passed?.outcome, .ended, name); continue }
             XCTAssertEqual(made?.question.body.kind.rawValue, want["kind"].text, name)
             guard let made else { continue }
-            XCTAssertEqual(made.question.title, string(want["title"]), name); XCTAssertEqual(face(made.question.body), want["face"], name)
+            XCTAssertEqual(made.question.title, string(want["title"]), name); XCTAssertEqual(face(made.question), want["face"], name)
             for (ask, w) in zip(c["ask"].list, want["writes"].list) { let p = try XCTUnwrap(payload(ask)); XCTAssertEqual(write(made.whole(p)), w, name + " \(p)") }
         }
     }
@@ -49,7 +58,7 @@ final class AcceptStateKitTests: XCTestCase {
         for c in try root()["receipts"].list where c["diff"] == .null {
             let v = QZKit.verdict(c["config"]), want = c["want"], name = string(c["name"])
             guard let v else { XCTAssertEqual(want, .null, name); continue }
-            XCTAssertEqual(v.outcome == .right ? "right" : v.outcome == .ended ? "over" : "wrong", string(want["outcome"]), name); XCTAssertEqual(v.reply, string(want["reply"]), name)
+            XCTAssertEqual(v.outcome == .right ? "right" : v.outcome == .ended ? "over" : "wrong", string(want["outcome"]), name); XCTAssertEqual(v.reply, string(want["reply"]), name); XCTAssertEqual(v.rule, want["rule"].whole, name)
             if v.outcome == .wrong { XCTAssertEqual(v.cooldown, Double(want["cooldown"].whole ?? -1), name) }
         }
     }

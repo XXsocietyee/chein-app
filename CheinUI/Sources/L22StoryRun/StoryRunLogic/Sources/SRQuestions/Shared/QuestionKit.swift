@@ -38,6 +38,7 @@ public struct QZKit: Equatable, Sendable {
         }
         var typed = false, asked = first(["prompt", "title"])
         let body: QZBody
+        var table: QZTable?
         switch kit {
         case "qa":
             let mode = (c["mode"].text ?? "").uppercased()
@@ -47,13 +48,15 @@ public struct QZKit: Equatable, Sendable {
                 typed = true
                 body = .spell(slots: (0..<n).map { QZSlot(index: $0, kind: .blank) }, pool: pool)
             } else {
-                guard mode == "PICK", c["multi"].flag != true, !c["table"].isFilled, !c["audioUrl"].isFilled, !c["imageUrl"].isFilled else { return nil }
+                guard mode == "PICK", c["multi"].flag != true, !c["audioUrl"].isFilled, !c["imageUrl"].isFilled else { return nil }
                 let items = c["options"].list.map { o in
                     QZItem(id: o["id"].text ?? "", text: o["label"].text ?? "", image: (o["img"].text ?? o["imageUrl"].text).flatMap { $0.isEmpty ? nil : image($0) })
                 }
                 guard Self.isSound(items, 2) else { return nil }
+                table = Self.table(c, items, memo: id)
                 let pictures = items.filter { $0.image != nil }.count
-                if pictures == items.count, items.count <= Self.most.image { body = .image(items) }
+                if table != nil { body = .choice(items) }
+                else if pictures == items.count, items.count <= Self.most.image { body = .image(items) }
                 else if pictures == 0, items.count <= Self.most.choice, items.allSatisfy({ !$0.text.isEmpty }) { body = .choice(items) }
                 else { return nil }
             }
@@ -91,6 +94,7 @@ public struct QZKit: Equatable, Sendable {
             if asked.isEmpty { asked = fallbackTitle.allSatisfy(\.isWhitespace) ? title : fallbackTitle }
         }
         question = QZQuestion(id: id, title: asked.trimmingCharacters(in: .whitespacesAndNewlines), body: body, canHint: canHint)
+        question.table = table
         // 没有这个字段就是没填
         if body.kind == .order { question.hasWord = c["hasWord"].flag == true }
         if let limit = c["limitSeconds"].whole, limit > 0 { question.limit = Double(limit) }
@@ -110,9 +114,14 @@ public struct QZKit: Equatable, Sendable {
         // 逐字猜词（只有它有 `solved`）答对以后，`lastFeedback` 还是上次答错的那句
         let reply = said(c["solved"].flag == true ? c["feedback"].text : c["lastFeedback"].text ?? c["feedback"].text)
         if isRight { return QZVerdict(.right, reply: reply) }
-        if c["finished"].flag == true { return QZVerdict(.ended, reply: reply) }
-        guard (c["attempts"].whole ?? 0) > 0 else { return nil }
-        return QZVerdict(.wrong, reply: reply, cooldown: Double(min(30, max(0, c["mistakeCooldownSec"].whole ?? 0))))
+        var missed: QZVerdict
+        if c["finished"].flag == true { missed = QZVerdict(.ended, reply: reply) }
+        else {
+            guard (c["attempts"].whole ?? 0) > 0 else { return nil }
+            missed = QZVerdict(.wrong, reply: reply, cooldown: Double(min(30, max(0, c["mistakeCooldownSec"].whole ?? 0))))
+        }
+        missed.rule = max(0, c["lastRule"].whole ?? 0)
+        return missed
     }
 
     /// 作者写的一句话，去掉两头的空白和「[手写]」记号。
@@ -156,6 +165,17 @@ public struct QZKit: Equatable, Sendable {
     private static func rows(_ list: [JSONValue]) -> [QZItem] { list.map { QZItem(id: $0["id"].text ?? "", text: $0["label"].text ?? $0["t"].text ?? "") } }
     private static func isSound(_ items: [QZItem], _ least: Int) -> Bool {
         items.count >= least && !items.contains { $0.id.isEmpty } && Set(items.map(\.id)).count == items.count
+    }
+    /// 证据表。列、行不够，或者行和选项的 id 没有同序对上，就是 nil，当普通选择题（小程序 contract.js 的 tableOf）。
+    private static func table(_ c: JSONValue, _ items: [QZItem], memo: String) -> QZTable? {
+        let t = c["table"], columns = t["columns"].list.map { $0.text ?? "" }, rows = t["rows"].list
+        guard columns.count > 1, rows.count > 1, rows.map({ $0["id"].text ?? "" }) == items.map(\.id) else { return nil }
+        let isMissed = (c["attempts"].whole ?? 0) > 0 && c["passed"].flag != true, wrong = isMissed ? c["lastOptionId"].text : nil
+        return QZTable(columns: columns, rows: rows.map { row in
+            let cells = row["cells"].list
+            return QZTable.Row(id: row["id"].text ?? "", cells: columns.indices.map { cells.indices.contains($0) ? cells[$0].text ?? "" : "" })
+        }, rules: c["rules"].list.map { QZTable.Rule(k: $0["k"].text ?? "", t: $0["t"].text ?? "") }, memo: memo,
+                       wrongID: wrong, wrongRule: wrong == nil ? 0 : max(0, c["lastRule"].whole ?? 0))
     }
     /// 选字的残字：少一样、多一样、有不是数的，就当没有。
     private static func stub(_ s: JSONValue) -> QZStub? {
