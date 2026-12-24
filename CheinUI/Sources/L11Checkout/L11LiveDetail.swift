@@ -105,8 +105,6 @@ struct L11LiveDetailPage: View {
     @State private var readAsSignedIn: Bool?
     @State private var tool: L11LiveTool?
     @State private var placeOpen = false
-    @State private var placeToasts: [CheinToast] = []
-    @Environment(\.openURL) private var openURL
 
     private var isOfficial: Bool { pageID == "official-detail" }
     private var stateWord: String { isOfficial ? official.stateWord : activity.stateWord }
@@ -116,17 +114,24 @@ struct L11LiveDetailPage: View {
         L11Scroll {
             content
         }
+        // K3 (#1035): every dock is the kit bar `L11Dock` (padding, then `cheinBottomFade(overlapping: 14)`); a
+        // VStack(spacing: 0) holds a bar that can be absent.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !hidesTools { dock }
+            VStack(spacing: 0) {
+                if !hidesTools { dock }
+            }
         }
         .l11Nav(title: hidesTools ? (isOfficial ? t("官方活动", "Official event") : t("活动", "Event")) : "", showsTitle: hidesTools, back: back) {
             if !hidesTools, shareRequest != nil { L11LiveToolButton(official: isOfficial, tool: $tool) }
         }
         .modifier(L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener))
-        // HTML zzz-r2-1219f.js :101: the meeting point opens its sheet. Only what is real: no navigation row without
-        // coordinates.
-        .cheinActions(placeText, isPresented: $placeOpen, actions: placeActions)
-        .overlay(alignment: .top) { CheinToastStack(toasts: $placeToasts) }
+        // HTML zzz-r2-1219f.js :101: the meeting point opens its sheet. ui-3 (#1030): the shared map rows
+        // (CheinMapApp: 苹果地图, 高德地图 / 腾讯地图 when installed, 复制地址) instead of an own Apple Maps link.
+        .cheinSheet(isPresented: $placeOpen, kind: .medium) {
+            if let place = placeText {
+                L11LiveAddressSheet(name: place, address: place, onClose: { placeOpen = false })
+            }
+        }
         .task(id: loads) { await load() }
         .onAppear {
             if let readAsSignedIn, readAsSignedIn != data.isSignedIn { loads += 1 }
@@ -191,20 +196,6 @@ struct L11LiveDetailPage: View {
     private var placeText: String? {
         guard !isOfficial, case .read(.loaded(let value)) = activity else { return nil }
         return value.place
-    }
-
-    private var placeActions: [CheinPopupAction] {
-        guard let place = placeText else { return [] }
-        return [
-            CheinPopupAction(t("在地图中打开", "Open in Maps")) {
-                guard let url = L11PlaceLink.appleMaps(place) else { return }
-                openURL(url)
-            },
-            CheinPopupAction(t("复制地址", "Copy address")) {
-                CheinShareTargets.copy(place)
-                placeToasts.append(CheinToast(title: t("地址已复制", "Address copied"), kind: .info))
-            }
-        ]
     }
 
     private var browseTitle: String { t("看看其他活动", "Browse events") }
@@ -484,6 +475,7 @@ struct L11LiveActivityBody: View {
                                   action: openPlace) {
                         CheinPaperLeadIcon("mappin")
                     }
+                    .accessibilityHint(openPlace == nil ? Text(verbatim: "") : Text(t("打开集合点", "Opens the meeting point")))
                 }
                 if let topic {
                     CheinPaperRow(t("主题路线", "Topic route"),
@@ -615,13 +607,3 @@ enum L11LiveSignUpTitle {
     }
 }
 
-/// 在地图中打开: Apple Maps with a search for the place's own text (the live read has no coordinates).
-enum L11PlaceLink {
-    static func appleMaps(_ place: String) -> URL? {
-        let text = place.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
-        var parts = URLComponents(string: "https://maps.apple.com/")
-        parts?.queryItems = [URLQueryItem(name: "q", value: text)]
-        return parts?.url
-    }
-}

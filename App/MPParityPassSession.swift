@@ -477,7 +477,7 @@ struct MPParityPassEnvironment: ViewModifier {
     func body(content: Content) -> some View {
         content.environment(\.mpParity, bindings)
             .environment(\.g6Capabilities, session.g6Capabilities())
-            .modifier(PlayerJourneySignInSheet(bridge: .shared, session: session))
+            // S-1: no sign-in host here. The one host is `PlayerJourneySignInRootHost` on `NativeSessionRoot`.
     }
 }
 

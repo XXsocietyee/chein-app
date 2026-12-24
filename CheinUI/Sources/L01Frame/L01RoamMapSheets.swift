@@ -425,12 +425,13 @@ private struct L01RoamMapSheet: View {
 
     private var checkin: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L01Text(CheinCopy(zh: "打完卡，这里还能做两件事", en: "Checked in. Two more things to do here"))
-                .font(.chein(.subhead))
-                .foregroundStyle(CheinColor.textSecondary)
-                .padding(.vertical, CheinRadius.xs)
-            Button { push("p3-stamp-camera") } label: { L01RoamDrawerRow(title: CheinCopy(zh: "城市贴纸", en: "City sticker")) }
+            // Both rows open the stamp cameras: they and their line follow `CheinCityStampGate.isOpen`.
             if CheinCityStampGate.isOpen {
+                L01Text(CheinCopy(zh: "打完卡，这里还能做两件事", en: "Checked in. Two more things to do here"))
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinColor.textSecondary)
+                    .padding(.vertical, CheinRadius.xs)
+                Button { push("p3-stamp-camera") } label: { L01RoamDrawerRow(title: CheinCopy(zh: "城市贴纸", en: "City sticker")) }
                 Button { push("city-stamp") } label: { L01RoamDrawerRow(title: CheinCopy(zh: "今日城市签", en: "Today's city stamp")) }
             }
         }

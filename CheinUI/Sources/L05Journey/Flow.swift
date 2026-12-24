@@ -39,6 +39,9 @@ enum L05Entry: Equatable {
         // ui-1 live-report: with the report provider the new 本局战报 page reads the run itself (its own
         // missing-param / signed-out states cover a link without ids or a signed-out account).
         if id == "journey-report" && CheinData.resolve(JourneyReportData.self) != nil { return .local }
+        // batch 28: with the invite provider journey-landing is the live page. It takes the link's values from the
+        // app's one-time hand-over when it opens; without one (no link, another account) it shows 链接已失效 itself.
+        if id == "journey-landing" && CheinData.resolve(L05JourneyInviteData.self) != nil { return .local }
         switch id {
         case "journey-landing", "journey-report", "journey-seats", "journey-settle", "p3-badge-3d":
             return .missing("missing-param")
@@ -176,7 +179,12 @@ public struct L05JourneyFlow: View {
     private func localPage(_ id: String, params: [String: String], state: Binding<String>) -> some View {
         switch id {
         case "journey-report": JourneyReportPage(state: state, params: JourneyReportAsk.params(params))
-        case "journey-landing": JourneyLandingPage(state: state)
+        case "journey-landing":
+            if let invite = CheinData.resolve(L05JourneyInviteData.self) {
+                JourneyLandingLivePage(provider: invite)
+            } else {
+                JourneyLandingPage(state: state)
+            }
         case "journey-seats": JourneySeatsPage(state: state)
         case "journey-promo": JourneyPromoPage(state: state)
         case "journey-settle": JourneySettlePage(state: state)

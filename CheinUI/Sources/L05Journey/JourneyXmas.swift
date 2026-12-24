@@ -249,6 +249,8 @@ struct JourneyXmasCityPage: View {
     @State private var toastTick = 0
     @State private var paneTick = 0
     @State private var paneHeight: CGFloat = 0
+    /// Live: the trees lit in this city, from the same read as the city grid (nil until it answers).
+    @State private var liveLit: Int?
 
     private var city: L05City { L05Xmas.city(l05.cityID) ?? L05Xmas.cities[0] }
     /// The hunt opens on this city (`xmas-hunt` reads `city`; without it the hunt fell back to 上海).
@@ -299,7 +301,7 @@ struct JourneyXmasCityPage: View {
                     controls: .closeAndDone,
                     onDismiss: { book = false }
                 ) {
-                    L05XmsBookSheet(city: city, say: say)
+                    L05XmsBookSheet(city: city, lit: litCount, perTree: L05JourneyLive.data == nil, say: say)
                 }
             }
         }
@@ -313,7 +315,19 @@ struct JourneyXmasCityPage: View {
     /// app's catalogue, so a failed read keeps the page as it is.
     private func checkSeason() async {
         guard let data = L05JourneyLive.data else { return }
-        if case .empty = await data.l05Xmas() { L05XmasSeason.leave(rootTab: rootTab, l05: l05) }
+        switch await data.l05Xmas() {
+        case .empty:
+            L05XmasSeason.leave(rootTab: rootTab, l05: l05)
+        case .loaded(let value):
+            liveLit = value.cities.first(where: { $0.id == city.id })?.lit
+        case .failed, .loading:
+            break
+        }
+    }
+
+    /// The lit count the 图鉴 may show: samples in previews, the live count once read, else none (no number drawn).
+    private var litCount: Int? {
+        L05JourneyLive.data == nil ? l05XmasSampleLit : liveLit
     }
 
     private var missingCity: some View {
@@ -415,9 +429,11 @@ struct JourneyXmasCityPage: View {
         HStack(alignment: .center, spacing: L05XmsGap.ten) {
             L05XmsTap(scale: 0.96) { book = true } label: {
                 VStack(spacing: 0) {
-                    Text("\(l05XmasSampleLit) / \(city.trees.count)")
-                        .font(.chein(.footnote, weight: .bold))
-                        .foregroundStyle(CheinColor.textPrimary)
+                    if let litCount {
+                        Text("\(litCount) / \(city.trees.count)")
+                            .font(.chein(.footnote, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                    }
                     L05Text(copy: CheinCopy(zh: "图鉴", en: "Collection"), style: .caption, color: CheinColor.textPrimary)
                 }
                 .padding(.horizontal, L05XmsGap.fourteen)
@@ -425,9 +441,9 @@ struct JourneyXmasCityPage: View {
                 .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
                 .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
             }
-            .accessibilityLabel(Text(lang == .en
-                ? "Collection, \(l05XmasSampleLit) of \(city.trees.count) lit"
-                : "图鉴，已点亮 \(l05XmasSampleLit) / \(city.trees.count)"))
+            .accessibilityLabel(Text(litCount.map { lit in
+                lang == .en ? "Collection, \(lit) of \(city.trees.count) lit" : "图鉴，已点亮 \(lit) / \(city.trees.count)"
+            } ?? (lang == .en ? "Collection" : "图鉴")))
             Spacer(minLength: 0)
         }
         .padding(.top, L05XmsGap.six)
@@ -688,6 +704,10 @@ struct JourneyXmasCityPage: View {
 /// Full sheet `book`: 城 · 圣诞树图鉴, 2 / n lit, 3-column grid (lit / unlit / 需购票), per-tree toasts, 好.
 fileprivate struct L05XmsBookSheet: View {
     let city: L05City
+    /// Trees lit in this city; nil: no number is known, none is drawn.
+    let lit: Int?
+    /// Which tree is lit is known only for samples. Live knows the count, not the trees: no per-tree state, no tap.
+    let perTree: Bool
     var say: (CheinCopy) -> Void
     @Environment(\.l05DismissSheet) private var dismiss
     @Environment(\.cheinLang) private var lang
@@ -695,14 +715,16 @@ fileprivate struct L05XmsBookSheet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                L05Text(
-                    copy: CheinCopy(zh: "\(l05XmasSampleLit) / \(city.trees.count) 棵已点亮", en: "\(l05XmasSampleLit) / \(city.trees.count) trees lit"),
-                    style: .footnote,
-                    color: CheinColor.textSecondary,
-                    align: .center
-                )
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, CheinRadius.s)
+                if let lit {
+                    L05Text(
+                        copy: CheinCopy(zh: "\(lit) / \(city.trees.count) 棵已点亮", en: "\(lit) / \(city.trees.count) trees lit"),
+                        style: .footnote,
+                        color: CheinColor.textSecondary,
+                        align: .center
+                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, CheinRadius.s)
+                }
                 LazyVGrid(
                     columns: Array(repeating: GridItem(.flexible(), spacing: CheinRadius.xs), count: 3),
                     spacing: CheinRadius.xs
@@ -721,51 +743,64 @@ fileprivate struct L05XmsBookSheet: View {
         .scrollIndicators(.hidden)
     }
 
-    private func cell(_ tree: L05Tree, index: Int) -> some View {
-        let lit = index < l05XmasSampleLit
-        let status: CheinCopy = lit
-            ? CheinCopy(zh: "已点亮", en: "Lit up")
-            : (tree.paid ? CheinCopy(zh: "需购票", en: "Ticket required") : CheinCopy(zh: "未点亮", en: "Not lit"))
-        return L05XmsTap(scale: 0.96) {
-            // Prototype `run()`: a data-toast inside a sheet closes the sheet, then the toast reports the tree.
-            dismiss()
-            say(CheinCopy(
-                zh: "\(tree.name.zh) · \(lit ? "已点亮" : "还没去过")",
-                en: "\(tree.name.en) · \(lit ? "Lit up" : "Haven't been")"
-            ))
-        } label: {
-            VStack(spacing: 0) {
-                Color.clear
-                    .aspectRatio(1, contentMode: .fit)
-                    .frame(maxWidth: .infinity)
-                    .overlay {
-                        ZStack {
-                            if index % 4 == 3 {
-                                L05XmsKnit()
-                            } else {
-                                L05XmsCover(index: index + 1)
-                            }
-                        }
-                        .grayscale(lit ? 0 : 1)
-                        .overlay {
-                            if !lit {
-                                CheinColor.primaryText.opacity(0.6)
-                            }
+    @ViewBuilder private func cell(_ tree: L05Tree, index: Int) -> some View {
+        if perTree {
+            let isLit = index < (self.lit ?? 0)
+            let status: CheinCopy = isLit
+                ? CheinCopy(zh: "已点亮", en: "Lit up")
+                : (tree.paid ? CheinCopy(zh: "需购票", en: "Ticket required") : CheinCopy(zh: "未点亮", en: "Not lit"))
+            L05XmsTap(scale: 0.96) {
+                // Prototype `run()`: a data-toast inside a sheet closes the sheet, then the toast reports the tree.
+                dismiss()
+                say(CheinCopy(
+                    zh: "\(tree.name.zh) · \(isLit ? "已点亮" : "还没去过")",
+                    en: "\(tree.name.en) · \(isLit ? "Lit up" : "Haven't been")"
+                ))
+            } label: {
+                card(tree, index: index, lit: isLit, status: status)
+            }
+            .accessibilityLabel(Text("\(tree.name.text(lang)), \(status.text(lang))"))
+        } else {
+            // Live: the tree in colour with its name; 需购票 is the catalogue's own fact, a lit state is not known.
+            let status: CheinCopy? = tree.paid ? CheinCopy(zh: "需购票", en: "Ticket required") : nil
+            card(tree, index: index, lit: true, status: status)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func card(_ tree: L05Tree, index: Int, lit: Bool, status: CheinCopy?) -> some View {
+        VStack(spacing: 0) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    ZStack {
+                        if index % 4 == 3 {
+                            L05XmsKnit()
+                        } else {
+                            L05XmsCover(index: index + 1)
                         }
                     }
-                    .clipped()
-                L05Text(copy: tree.name, style: .caption, weight: .bold, align: .center)
-                    .padding(.horizontal, L05XmsGap.tiny)
-                    .padding(.top, L05XmsGap.tiny)
+                    .grayscale(lit ? 0 : 1)
+                    .overlay {
+                        if !lit {
+                            CheinColor.primaryText.opacity(0.6)
+                        }
+                    }
+                }
+                .clipped()
+            L05Text(copy: tree.name, style: .caption, weight: .bold, align: .center)
+                .padding(.horizontal, L05XmsGap.tiny)
+                .padding(.top, L05XmsGap.tiny)
+            if let status {
                 L05Text(copy: status, style: .caption, color: CheinColor.textTertiary, align: .center)
                     .padding(.horizontal, L05XmsGap.tiny)
             }
-            .padding(.bottom, L05XmsGap.six)
-            .frame(maxWidth: .infinity, alignment: .top)
-            .background(CheinColor.textPrimary.opacity(0.06))
-            .clipShape(CheinRadius.continuous(CheinRadius.s))
-            .contentShape(CheinRadius.continuous(CheinRadius.s))
         }
-        .accessibilityLabel(Text("\(tree.name.text(lang)), \(status.text(lang))"))
+        .padding(.bottom, L05XmsGap.six)
+        .frame(maxWidth: .infinity, alignment: .top)
+        .background(CheinColor.textPrimary.opacity(0.06))
+        .clipShape(CheinRadius.continuous(CheinRadius.s))
+        .contentShape(CheinRadius.continuous(CheinRadius.s))
     }
 }

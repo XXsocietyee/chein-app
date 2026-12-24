@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// RM-02 payment bridge behind `ReviewedAreaSwitch.moneyPayments` and `ReleaseMoneyWriteSwitch` (owner 2026-11-25: on for
 /// any installed host, production included; off with no host). Single-shot only; never auto-retries.
@@ -206,7 +207,7 @@ extension EnvironmentValues {
                         // A USD order never goes to the China route (backend 409 STRIPE_CHANNEL_REQUIRED).
                         Text("registration.stripe.unavailable")
                             .cyText(.body)
-                            .foregroundStyle(CYColor.warningText)
+                            .foregroundStyle(CheinPaper.ink2)
                             .accessibilityIdentifier("registration.pay.stripe.unavailable")
                     } else if canTapPay, chosenPayMethod == .alipay, let alipayPay {
                         RegistrationPayStepMethodRow(selection: payStepMethodBinding, enabled: !alipayPay.isWaiting())
@@ -392,9 +393,10 @@ extension EnvironmentValues {
         switch viewModel.model.outcome {
         case .idle:
             if let readiness = shownReadiness, !readiness.ready, !isUSDOrder {
-                Text(verbatim: readiness.message ?? s("registration.pay.r3.unavailable"))
+                // ui-3: no server sentence on screen; one fixed line.
+                Text(verbatim: s("registration.pay.r3.unavailable"))
                     .cyText(.body)
-                    .foregroundStyle(CYColor.warningText)
+                    .foregroundStyle(CheinPaper.ink2)
                     .accessibilityIdentifier("registration.pay.notReady")
             }
         case .checkingReadiness:
@@ -412,19 +414,20 @@ extension EnvironmentValues {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("registration.pay.submitting")
         case .blocked(let reason, let message):
-            Text(verbatim: message ?? blockedCopy(reason))
+            // A refusal says why (ui-3 review 12-24): the server's sentence, else the fixed copy.
+            Text(verbatim: Self.sentence(message) ?? blockedCopy(reason))
                 .cyText(.body)
-                .foregroundStyle(CYColor.warningText)
+                .foregroundStyle(CheinPaper.ink2)
                 .accessibilityIdentifier("registration.pay.blocked")
         case .paidOrParametersReceived(let response):
             // P1-2: with or without provider params, the stage comes from one `api/registration/info` read.
             RegistrationAppPayRows(context: appPay, registrationID: response.registrationID,
                                    parameters: response.payParams ?? [:], onSettled: onSettled)
-        case .expiredNeedsRebuild(let message):
+        case .expiredNeedsRebuild:
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Text(verbatim: message)
+                Text(verbatim: s("registration.pay.r3.quoteStale"))
                     .cyText(.body)
-                    .foregroundStyle(CYColor.warningText)
+                    .foregroundStyle(CheinPaper.ink2)
                     .accessibilityIdentifier("registration.pay.expired")
                 if let onExpiredRebuild {
                     CYPillButton(verbatim: s("registration.pay.r3.newOrder"), style: .secondary) {
@@ -435,25 +438,33 @@ extension EnvironmentValues {
             }
         case .rejected(_, let message):
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: message)
+                Text(verbatim: Self.sentence(message) ?? s("registration.pay.r3.unavailable"))
                     .cyText(.body)
-                    .foregroundStyle(CYColor.warningText)
+                    .foregroundStyle(CheinPaper.ink2)
                     .accessibilityIdentifier("registration.pay.rejected")
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/pay") { row }
             }
         case .unauthorized:
             Text(verbatim: s("registration.pay.r3.sessionExpired"))
                 .cyText(.body)
-                .foregroundStyle(CYColor.warningText)
-        case .outcomeUnknown(let message):
+                .foregroundStyle(CheinPaper.ink2)
+        case .outcomeUnknown:
+            // Unknown: one line that never invites a second payment; 刷新 / 查看订单 stay on the sheet.
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: message ?? s("registration.pay.r3.unknown"))
+                Text(verbatim: s("registration.pay.r3.unknown"))
                     .cyText(.body)
-                    .foregroundStyle(CYColor.warningText)
+                    .foregroundStyle(CheinPaper.ink2)
                     .accessibilityIdentifier("registration.pay.unknown")
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/pay") { row }
             }
+            .preference(key: RegistrationPayUnknownKey.self, value: true)
         }
+    }
+
+    /// A non-empty server sentence of a refusal; nil falls back to the fixed copy.
+    static func sentence(_ message: String?) -> String? {
+        guard let text = message?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
     }
 
     private func blockedCopy(_ reason: RegistrationPayBlockReason) -> String {
