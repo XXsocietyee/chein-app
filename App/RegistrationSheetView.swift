@@ -398,7 +398,7 @@ struct RegistrationSheetView: View {
                     } label: {
                         Text(verbatim: PlayCloseCopy.text("支付结果待确认", "Payment status pending", locale))
                             .cyText(.caption, weight: .semibold)
-                            .foregroundStyle(CYColor.brandStrong)
+                            .foregroundStyle(CheinPaper.ink)
                     }
                     .accessibilityIdentifier("registration.result.paymentPendingModal")
                 }
@@ -1948,7 +1948,7 @@ private struct RegistrationOperationSections: View {
             if let conflict = flow.createConflictMessage {
                 Section {
                     Label(conflict, systemImage: "arrow.clockwise.circle")
-                        .foregroundStyle(CYColor.warningText)
+                        .foregroundStyle(CheinPaper.ink2)
                         .accessibilityIdentifier("registration.form.createConflict")
                 }
             }

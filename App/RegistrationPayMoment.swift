@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 // OWNER RULE 3 (11-28) payment moment, shared by the WeChat Pay and Alipay result rows.
 // Paid (only after the server read says so): the ticket slides into the wallet, the wallet bounces, a small burst.
@@ -18,7 +19,7 @@ struct RegistrationPaidTicketMoment: View {
                 message
             } icon: {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(CYColor.successText)
+                    .foregroundStyle(CheinPaper.ink)
                     .symbolEffect(.bounce, value: landed)
             }
             .opacity(landed || !reduceMotion ? 1 : 0)
@@ -31,12 +32,12 @@ struct RegistrationPaidTicketMoment: View {
         ZStack {
             Image(systemName: "wallet.pass.fill")
                 .font(.title)
-                .foregroundStyle(CYColor.brand)
+                .foregroundStyle(CheinPaper.ink)
                 .symbolEffect(.bounce, value: landed)
             if !reduceMotion {
                 Image(systemName: "ticket.fill")
                     .font(.title3)
-                    .foregroundStyle(CYColor.successText)
+                    .foregroundStyle(CheinPaper.ink)
                     .rotationEffect(.degrees(landed ? 0 : -14))
                     .scaleEffect(landed ? 0.5 : 1)
                     .offset(x: landed ? 0 : -30, y: landed ? -2 : -20)
@@ -47,7 +48,7 @@ struct RegistrationPaidTicketMoment: View {
         .background {
             if landed && !reduceMotion {
                 CYBurst(origin: .center, count: 24, duration: CYMotion.Duration.burst, style: .dust, reach: 54,
-                        colors: [CYColor.brand, CYColor.successText, CYDS.Tone.text])
+                        colors: [CheinPaper.ink, CheinPaper.ink2, CheinPaper.ink3])
                     .frame(width: 140, height: 110)
             }
         }

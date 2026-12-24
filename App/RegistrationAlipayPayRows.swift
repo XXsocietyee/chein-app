@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// fix-1128-alipay (audit P0-4): the CN pay step's Alipay path, beside the WeChat Pay rows.
 /// `POST /api/pay/alipay/order` → Alipay → one `POST /api/pay/alipay/query`, then the same result states as
@@ -179,7 +180,7 @@ extension EnvironmentValues {
         } icon: {
             Image(systemName: "exclamationmark.triangle")
         }
-        .foregroundStyle(CYColor.warningText)
+        .foregroundStyle(CheinPaper.ink2)
         .accessibilityIdentifier("registration.pay.alipay.unavailable")
     }
 
@@ -188,7 +189,7 @@ extension EnvironmentValues {
             // ui-3: no server sentence on screen.
             Text("alipay.pay.expired")
         }
-        .foregroundStyle(CYColor.warningText)
+        .foregroundStyle(CheinPaper.ink2)
         .accessibilityIdentifier("registration.pay.alipay.expired")
         if let onExpiredRebuild {
             Button("alipay.pay.rebuild") { onExpiredRebuild() }
@@ -202,14 +203,14 @@ extension EnvironmentValues {
             // ui-3: no server sentence on screen.
             Text("alipay.pay.rejected")
         }
-        .foregroundStyle(CYColor.warningText)
+        .foregroundStyle(CheinPaper.ink2)
         .accessibilityIdentifier("registration.pay.alipay.rejected")
         payButton
     }
 
     private var signedOutRow: some View {
         Text("alipay.pay.signedOut")
-            .foregroundStyle(CYColor.warningText)
+            .foregroundStyle(CheinPaper.ink2)
             .accessibilityIdentifier("registration.pay.alipay.signedOut")
     }
 

@@ -51,5 +51,15 @@ class IOS17RowTests(unittest.TestCase):
         self.assertIn("listRowInsets(EdgeInsets())", kit.split("} else {")[1])
 
 
+class ColourRuleTests(unittest.TestCase):
+    def test_pay_rows_use_paper_text_not_warning_or_success_colours(self):
+        for path in ("App/RegistrationAlipayPayRows.swift", "App/RegistrationPaySection.swift",
+                     "App/RegistrationPaymentReadinessSection.swift", "App/RegistrationStripePaySection.swift",
+                     "App/RegistrationPayMoment.swift", "App/RegistrationAppPayRows.swift", SHEET):
+            source = read(path)
+            for token in ("CYColor.warningText", "CYColor.successText", "CYColor.brandStrong", "CYStatusChip("):
+                self.assertNotIn(token, source, (path, token))
+
+
 if __name__ == "__main__":
     unittest.main()
