@@ -68,19 +68,22 @@ final class L13LiveSample: L13OrdersData {
         return .loaded(row)
     }
 
-    func tickets() async -> CheinLoad<[L13Ticket]> { await wallet().load }
+    func tickets() async -> CheinLoad<[L13Ticket]> {
+        let own = await walletOwn()
+        return L13WalletMerge.merge(usable: own.usable, upcoming: own.upcoming, ownFailure: nil, seats: await walletSeats()).load
+    }
 
-    func wallet() async -> L13WalletRead {
-        let seats: [L13Ticket] = Self.sampleSeat.map { [$0] } ?? []
+    func walletOwn() async -> L13WalletOwn {
         switch variant {
-        case .tickets:
-            return L13WalletRead(load: .loaded(L13Fixtures.tickets), ownFailed: false)
-        case .seat:
-            let own: [L13Ticket] = L13Fixtures.tickets.filter { $0.id == "w2" }
-            return L13WalletMerge.merge(usable: own, upcoming: [], ownFailure: nil, seats: seats)
-        case .seatOnly:
-            return L13WalletMerge.merge(usable: [], upcoming: [], ownFailure: nil, seats: seats)
+        case .tickets: return L13WalletOwn(usable: L13Fixtures.tickets, upcoming: [])
+        case .seat: return L13WalletOwn(usable: L13Fixtures.tickets.filter { $0.id == "w2" }, upcoming: [])
+        case .seatOnly: return L13WalletOwn(usable: [], upcoming: [])
         }
+    }
+
+    func walletSeats() async -> [L13Ticket] {
+        guard variant != .tickets, let seat = Self.sampleSeat else { return [] }
+        return [seat]
     }
     func coupons() async -> CheinLoad<[L13Coupon]> { .loaded(L13Fixtures.coupons) }
 

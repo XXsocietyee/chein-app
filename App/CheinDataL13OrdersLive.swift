@@ -120,38 +120,39 @@ final class L13OrdersLive: L13OrdersData {
 
     // MARK: Tickets
 
+    /// Both parts in one answer (the page reads them apart, `L13Session.l13LoadTickets`).
     func tickets() async -> CheinLoad<[L13Ticket]> {
-        await wallet().load
+        let own = await walletOwn()
+        guard !Task.isCancelled else { return .loading }
+        let seats = await walletSeats()
+        guard !Task.isCancelled else { return .loading }
+        return L13WalletMerge.merge(usable: own.usable, upcoming: own.upcoming, ownFailure: own.failure, seats: seats).load
     }
 
-    /// 票夹: the own tickets (`ticketWalletReader`) and the claimed companion seats (`WalletSeatInvitationSource`,
-    /// the old wallet's two requests with the same token) read at the same time, merged by `L13WalletMerge`.
-    func wallet() async -> L13WalletRead {
-        guard let session else { return L13WalletRead(load: .failed(message: L13LiveText.unavailable), ownFailed: false) }
-        let reader = session.ticketWalletReader
-        let source = seatSource(session)
-        async let seatRows: [WalletSeatInvitation] = Self.readSeats(source)
-        let own: Result<[TicketWalletTicket], Error>
+    /// 票夹's own tickets (`ticketWalletReader`), MP F13: usable tickets, plus refunding ones (shown locked);
+    /// upcoming ones apart, so the seats go between them.
+    func walletOwn() async -> L13WalletOwn {
+        guard let session else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
         do {
-            own = .success(try await reader.ticketWallet().tickets)
-        } catch {
-            own = .failure(error)
-        }
-        guard !Task.isCancelled else { return L13WalletRead(load: .loading, ownFailed: false) }
-        let claimed = await seatRows
-        guard !Task.isCancelled else { return L13WalletRead(load: .loading, ownFailed: false) }
-        let now = Date()
-        let seats: [L13Ticket] = claimed.compactMap { L13LiveMap.seat($0, now: now) }
-        switch own {
-        case .success(let rows):
-            // MP 票夹 F13: usable tickets, plus refunding ones (shown locked); seats next; upcoming ones last.
+            let rows = try await session.ticketWalletReader.ticketWallet().tickets
+            guard !Task.isCancelled else { return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.unavailable) }
             let held = rows.filter { $0.isWalletUsable || $0.isRefunding }
             let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0) }
             let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0) }
-            return L13WalletMerge.merge(usable: usable, upcoming: upcoming, ownFailure: nil, seats: seats)
-        case .failure(let error):
-            return L13WalletMerge.merge(usable: [], upcoming: [], ownFailure: L13LiveText.message(error), seats: seats)
+            return L13WalletOwn(usable: usable, upcoming: upcoming)
+        } catch {
+            return L13WalletOwn(usable: [], upcoming: [], failure: L13LiveText.message(error))
         }
+    }
+
+    /// The claimed companion seats (`WalletSeatInvitationSource`: the old wallet's two requests with the same
+    /// token); expired ones leave. A failed read is no seats.
+    func walletSeats() async -> [L13Ticket] {
+        guard let session, let source = seatSource(session) else { return [] }
+        let rows = await Self.readSeats(source)
+        guard !Task.isCancelled else { return [] }
+        let now = Date()
+        return rows.compactMap { L13LiveMap.seat($0, now: now) }
     }
 
     /// A failed or missing seat read is no seats (the source never throws).

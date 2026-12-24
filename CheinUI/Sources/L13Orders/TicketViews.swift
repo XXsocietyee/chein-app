@@ -497,6 +497,11 @@ struct L13TicketWalletView: View {
         .task(id: qr) { await resolveCode() }
         .task(id: launching) { await finishLaunch() }
         .task { await reloadLive() }
+        // Seats join after the own tickets are shown: the deck stays on the card it shows, by id.
+        .onChange(of: session.liveTickets?.map(\.id) ?? []) { old, new in
+            guard index >= 0, index < old.count, let at = new.firstIndex(of: old[index]), at != index else { return }
+            index = at
+        }
     }
 
     /// Live: read the wallet (`/api/registration/my`, MP 票夹 rule F13) and show its state. Live data reads it in
@@ -531,6 +536,8 @@ struct L13TicketWalletView: View {
         }
         live = next
         if live == "normal", focus != nil, !focusSettled {
+            await seatsForFocus()
+            guard !Task.isCancelled else { return }
             settleFocus()
         } else {
             keepTicket(keep)
@@ -569,6 +576,8 @@ struct L13TicketWalletView: View {
         }
         live = next
         if live == "normal", focus != nil, !focusSettled {
+            await seatsForFocus()
+            guard !Task.isCancelled else { return }
             settleFocus()
         } else {
             keepTicket(keep)
@@ -578,6 +587,13 @@ struct L13TicketWalletView: View {
     /// 全屏 on the card's back: only while its code is on screen.
     static func offersFullScreen(completed: Bool, qr: String) -> Bool {
         !completed && qr == "ready"
+    }
+
+    /// A focus that is not among the tickets shown yet may be a companion seat still joining (`seatJoin`): wait for
+    /// the seats before saying 没找到这张票. A ticket's focus never waits.
+    private func seatsForFocus() async {
+        guard let focus, !tickets.contains(where: { $0.id == focus || $0.orderID == focus }), let join = session.seatJoin else { return }
+        await join.value
     }
 
     /// Turns the deck to the focused ticket (by ticket or order id); `focus-missing` when the wallet has none.

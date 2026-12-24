@@ -23,19 +23,32 @@ def body(text, start, end):
 
 
 class SeatReadTests(unittest.TestCase):
-    def test_live_reads_seats_and_tickets_together(self):
+    def test_live_reads_seats_and_tickets_apart(self):
         live = code(LIVE)
-        wallet = body(live, 'func wallet() async -> L13WalletRead {', 'private nonisolated static func readSeats')
-        self.assertIn('async let seatRows', wallet)
-        # The own read starts after the seat read was started, and the seats are awaited after it.
-        self.assertLess(wallet.index('async let seatRows'), wallet.index('try await reader.ticketWallet()'))
-        self.assertLess(wallet.index('try await reader.ticketWallet()'), wallet.index('await seatRows'))
-        self.assertIn('L13WalletMerge.merge(', wallet)
-        self.assertGreaterEqual(wallet.count('guard !Task.isCancelled else'), 2)
-        views = code(L13 / 'TicketViews.swift')
-        self.assertEqual(views.count('guard next != "cancelled" else { return }'), 2)
+        own = body(live, 'func walletOwn() async -> L13WalletOwn {', 'func walletSeats() async')
+        self.assertIn('try await session.ticketWalletReader.ticketWallet().tickets', own)
+        self.assertIn('guard !Task.isCancelled else', own)
+        seats = body(live, 'func walletSeats() async -> [L13Ticket] {', 'private nonisolated static func readSeats')
+        self.assertIn('await Self.readSeats(source)', seats)
+        self.assertIn('guard !Task.isCancelled else { return [] }', seats)
         self.assertIn('WalletSeatInvitationSource(configuration: configuration, transport: session.runtimeHTTPTransport)', live)
         self.assertIn('AuthRequestBuilder.isValidToken(token)', body(live, 'private func seatSource', 'MARK: Coupons'))
+
+    def test_tickets_never_wait_for_seats(self):
+        """Review f033f39f4: own tickets show as soon as they are read; seats join; a failed read keeps the deck."""
+        load = body(code(L13 / 'L13OrdersData.swift'), 'func l13LoadTickets(', 'func l13LoadCoupons(')
+        # The seat read starts before the own read is awaited, and is awaited only without own tickets.
+        self.assertLess(load.index('let seatRead = Task'), load.index('await data.walletOwn()'))
+        self.assertLess(load.index('if own.holdsTickets {'), load.index('let seats = await seatRead.value'))
+        held = body(load, 'if own.holdsTickets {', 'return "normal"')
+        self.assertIn('liveTickets = own.usable + shownSeats + own.upcoming', held)
+        self.assertIn('seatJoin = Task', held)
+        self.assertIn('self.seatGeneration == generation', held)
+        # Own tickets on screen and the own read failed: nothing stored, the caller says 刷新失败 once.
+        kept = body(load, 'if own.failure != nil, (liveTickets ?? []).contains(where: { !$0.seat }) {', 'if own.holdsTickets {')
+        self.assertIn('return "error"', kept)
+        self.assertNotIn('liveTickets =', kept)
+        self.assertIn('.onChange(of: session.liveTickets?.map(\\.id) ?? [])', code(L13 / 'TicketViews.swift'))
 
     def test_merge_order(self):
         merge = body(code(L13 / 'L13OrdersData.swift'), 'public enum L13WalletMerge', '\n}\n')

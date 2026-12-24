@@ -86,6 +86,9 @@ final class L13Session: ObservableObject {
     @Published var liveTickets: [L13Ticket]?
     /// The last wallet read showed seats over a failed own read (already said once by `l13LoadTickets`).
     var liveTicketsOwnFailed = false
+    /// The seats of the last wallet read joining the own tickets already shown; a newer read replaces it.
+    var seatJoin: Task<Void, Never>?
+    var seatGeneration = 0
     @Published var liveCoupons: [L13Coupon]?
 
     convenience init() {
