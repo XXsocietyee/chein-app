@@ -106,5 +106,16 @@ class SystemPermissionRowOpensSettings(unittest.TestCase):
         self.assertIn("UIApplication.shared.open(url)", body)
 
 
+class HowToStepsArePlainRows(unittest.TestCase):
+    """L15-4: settings › 城瘾玩法: the four step tiles are no buttons; 开始探索 stays."""
+
+    def test_l15_4_steps_have_no_button(self) -> None:
+        sheet = type_body(read(L15 / "SettingsScreen.swift"), "private struct HowToSheet")
+        loop = sheet[sheet.index("ForEach(steps.indices"):sheet.index('CheinButton(hub.text(C("开始探索"')]
+        self.assertNotIn("Button", loop)
+        self.assertNotIn("hub.say", sheet)
+        self.assertIn('hub.go(CheinLink.to("roam"))', sheet)
+
+
 if __name__ == "__main__":
     unittest.main()

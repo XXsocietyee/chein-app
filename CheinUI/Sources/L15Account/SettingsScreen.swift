@@ -582,15 +582,6 @@ private struct HowToSheet: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.laneDismiss) private var dismiss
 
-    private var stepToasts: [CheinCopy] {
-        [
-            C("第 1 步：选一条路线", "Step 1: Pick a route"),
-            C("第 2 步：报名拿票", "Step 2: Get a ticket"),
-            C("第 3 步：到点打卡", "Step 3: Check in"),
-            C("第 4 步：盖下城市印章", "Step 4: Collect city stamps")
-        ]
-    }
-
     private var steps: [(String, CheinCopy, CheinCopy)] {
         [
             ("point.topleft.down.to.point.bottomright.curvepath", C("选一条路线", "Pick a route"), C("主题或附近活动", "Themes or nearby events")),
@@ -605,28 +596,23 @@ private struct HowToSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(steps.indices, id: \.self) { index in
                 let step = steps[index]
-                Button {
-                    dismiss()
-                    hub.say(stepToasts[index])
-                } label: {
-                    HStack(spacing: 12) {
-                        CheinPaperLeadIcon(step.0, tint: CheinPaper.ink2)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(hub.text(step.1))
-                                .font(.chein(.body, weight: .bold))
-                                .foregroundStyle(CheinPaper.ink)
-                            Text(hub.text(step.2))
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinPaper.ink2)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                // A step tile says what to do; it is no button (a tap only closed the sheet and repeated the title).
+                HStack(spacing: 12) {
+                    CheinPaperLeadIcon(step.0, tint: CheinPaper.ink2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(hub.text(step.1))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinPaper.ink)
+                        Text(hub.text(step.2))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinPaper.ink2)
                     }
-                    .padding(12)
-                    .contentShape(Rectangle())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(LanePressStyle())
+                .padding(12)
+                .accessibilityElement(children: .combine)
                 .padding(.horizontal, 8)
             }
             CheinButton(hub.text(C("开始探索", "Start exploring"))) {
