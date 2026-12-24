@@ -82,6 +82,11 @@ function hands() {
   const fresh = () => { window.__w0 = S.wrong; }, mid = async function* (P, ms, stop, at = .5) { await slide(P, ms, 0, at); await zz(200); yield '拖着'; await slide(P, ms, at, 1, stop); }, wrong = async function* () { await after('错', 1.1); yield '错1.1'; await after('错', 1.8); yield '错1.8'; }, read = () => up(() => JN.X().ph === 'read');
   const jn = { match: () => JN.test.match.G(), order: () => JN._od.G(), sorting: () => JN.test.sorting.G(), spell: () => JN.test.spell.G(), image: () => JN.kinds.image._.G(), story: () => JN.story.z(), choice: () => JN.play.G() };
 
+  /* 竹简（纸本、城市默认的选择）：手放在最上面一句往下推，或放在最下面一句往上推，把别的句子压扁，只剩一句时松手就算选了它 */
+  const BAM = { ready: () => up(() => { const G = JN.test.choice.G(); return JN.X().ph === 'play' && !G.intro && !G.nud && !G.busy && EV['示范'] != null; }).then(() => zz(300)), demo: async () => { await up(() => { const G = JN.test.choice.G(); return G && !G.intro && G.nud && G.a.x > .16; }); ev('示范'); }, screen: () => JN.test.choice.G().it.map(q => q.o[0]),
+    async *play() { const G = JN.test.choice.G(), n = G.n, full = (i, k) => G.it.slice(i, k).reduce((v, q) => v + q.H - 11, 0), ms = P => 500 + Math.abs(P[1][1] - P[0][1]) * 3, ways = q => [q.i > 0 && [[195, G.it[0].cy], [195, G.it[0].cy + full(0, q.i) + 4]], q.i < n - 1 && [[195, G.it[n - 1].cy], [195, G.it[n - 1].cy - full(q.i + 1, n) - 4]]].filter(Boolean);
+      const bad = G.it.find(q => !q.o[1]), ok = G.it.find(q => q.o[1]) || G.it[0]; if (bad && G.it.some(q => q.o[1])) { fresh(); let first = 1; for (const P of ways(bad)) { if (first) { yield* mid(P, ms(P)); first = 0; } else await slide(P, ms(P)); lift(); await zz(120); } if (G.sel !== bad) throw new Error('没压到只剩那一句'); ev('咬上'); await after('咬上', .5); yield '咬上0.5'; yield* wrong(); await up(() => !G.busy && bad.fail >= 1); await zz(800); }
+      for (const P of ways(ok)) { await slide(P, ms(P)); lift(); await zz(120); } await read(); } };
   window.KIND = {
     match: { ready: () => after('能动', 1.5), demo: () => after('能动', 2.4), screen: () => jn.match().S.slice().sort((a, b) => a.slot - b.slot).map(s => s.t),
       async *play() { const G = jn.match(), px = (a, b) => [(a + G.ox - 195) * G.sc + 195, b * G.sc + G.top + G.oy], line = (s, k) => { const y0 = (s.slot + .5) * G.H, y1 = (k + .5) * G.H; return [px(300 + s.x, y0), px(300 + s.x, y0 + (y1 - y0) * .85), px(292, y1)]; }, on = s => () => s.on;
@@ -109,6 +114,7 @@ function hands() {
     story: { ready: async () => { await up(() => jn.story().st === 'go'); await zz(500); }, demo: async () => { const z = jn.story(); await up(() => z.st === 'go' && now() / 1000 - z.tg > 2.1); }, screen: () => jn.story().m.o.map(r => r.text),
       async *play() { let first = 1; for (;;) { const z = jn.story(), r = z.m.o[0]; for (const l of r.lines) { if (z.st !== 'go') break; const P = [[l.x + 4, l.y + r.lh / 2], [l.x + l.w + 6, l.y + r.lh / 2]], ms = Math.max(600, l.w * 5), stop = () => z.st !== 'go'; if (first) { yield* mid(P, ms, stop); first = 0; } else await slide(P, ms, 0, 1, stop); await up(() => z.st !== 'go' || r.s >= l.a0 + l.w - 6, 4000).catch(() => {}); lift(); } await up(() => z.st !== 'go'); ev('咬上'); if (!window.__one) { window.__one = 1; await after('咬上', .5); yield '咬上0.5'; } await up(() => JN.X().ph === 'read' || jn.story().st === 'go'); if (JN.X().ph === 'read') return; await zz(400); } } }
   };
+  if (!window.__dot) KIND.choice = BAM;
 }
 
 /* ---------- 走一遍 ---------- */
@@ -120,7 +126,7 @@ async function walk(browser, kind, back, list, onShot) {
     page.on('pageerror', e => console.error(kind, '页面报错', e.message)); await page.goto(BASE, { waitUntil: 'load' });
     for (const f of ['noto-sans-sc', 'noto-serif-sc']) for (const w of [400, 500, 600, 700]) await page.addStyleTag({ url: `/__fonts/${f}/${w}.css` }); await page.addStyleTag({ content: HIDE });
     await page.evaluate(async () => { const s = [...new Set(JSON.stringify(GAMES.find(g => g.id === '9900001')) + JSON.stringify(window.FS || '') + '继续提示答对错全部连上选择分清条，。、；：？！「」·—…0123456789' + document.body.innerText)].join(''); await Promise.all(['"Noto Sans SC"', '"Noto Serif SC"', '"CY WenKai"', 'Rub'].flatMap(f => [400, 500, 600, 700].map(w => document.fonts.load(`${w} 20px ${f}`, s)))); await document.fonts.ready; await Promise.all(['idle', 'walk', 'cheer', 'sad', 'talk', 'sniff', 'poke', 'sleep'].map(n => { const i = new Image(); i.src = 'pet/' + n + '.webp'; return i.decode().catch(() => {}); })); });
-    await page.evaluate(hands); await page.evaluate(l => { __X.need = l && new Set(l); }, list);
+    await page.evaluate(d => { window.__dot = d; }, DOT); await page.evaluate(hands); await page.evaluate(l => { __X.need = l && new Set(l); }, list);
     const sel = `JN.snd=false;RP.set(GAMES.findIndex(g=>g.id==='9900001'),'${LOOK}','${PAL}');`, shots = [], shot = async name => { const i = await page.evaluate(() => { document.querySelectorAll('#ph canvas').forEach(c => __X.mark(c)); const t = Math.round(performance.now() - __t0); return { ms: __rec ? t : null, ev: { ...EV }, hp: ST().hp }; }); shots.push({ name, ...i }); await onShot(page, name); };
     /* 照 webflow.py：先站到「到了」那一屏，往回滚一点，再点进去 */
     await until(page, `await zz(1500);__X.seed(20261223);${sel}const g=JN.start;JN.start=()=>{};RP.q('${id}');await zz(4000);JN.start=g;const s=S.stops.find(x=>!x.done);window.__st=s;window.__i=s.i;const rd=SCR.querySelector('.rd');rd.scrollTop-=130;await zz(300)`);
@@ -129,8 +135,8 @@ async function walk(browser, kind, back, list, onShot) {
     await page.evaluate(() => { __t0 = performance.now(); __rec = '进'; EV['点'] = 0; RUN.now = 0; openStop(__st, null, true); });
     const wait = ms => until(page, `await zz(${ms})`), at = async (ev, l) => { for (const [n, sec] of l) { await page.evaluate(([e, s]) => reach(e, s), [ev, sec]); await shot(n); } };
     await at('点', [['点后0.2', .2], ['点后0.7', .7]]); await at('开', [['开0', 0], ['开0.2', .2], ['开0.5', .5], ['开0.8', .8]]);
-    await at('能动', [['打开停住', AT[kind]]]); const info = await page.evaluate(async k => ({ data: JSON.parse(JSON.stringify(JN.X().data)), title: JN.X().q.textContent, colors: JN.X().C, screen: await (async () => { await V.until(up(() => { try { return KIND[k].screen(); } catch (e) { return 0; } })); return KIND[k].screen(); })() }), kind);
-    for (const [n, f] of (['match', 'sorting', 'story', 'choice'].includes(kind) ? [['能玩', 'ready'], ['示范', 'demo']] : [['示范', 'demo'], ['能玩', 'ready']])) { await until(page, `await KIND.${kind}.${f}()`); await shot(n); }
+    /* 竹简的示范（自己让一下）比打开停住那一刻早，先拍它 */ const bam = kind === 'choice' && !DOT; if (bam) { await until(page, `await KIND.choice.demo()`); await shot('示范'); } await at('能动', [['打开停住', AT[kind]]]); const info = await page.evaluate(async k => ({ data: JSON.parse(JSON.stringify(JN.X().data)), title: JN.X().q.textContent, colors: JN.X().C, screen: await (async () => { await V.until(up(() => { try { return KIND[k].screen(); } catch (e) { return 0; } })); return KIND[k].screen(); })() }), kind);
+    for (const [n, f] of (['match', 'sorting', 'story', DOT && 'choice'].includes(kind) ? [['能玩', 'ready'], ['示范', 'demo']] : [['示范', 'demo'], ['能玩', 'ready']])) { if (bam && f === 'demo') continue; await until(page, `await KIND.${kind}.${f}()`); await shot(n); }
     await page.evaluate(k => { __rec = '玩'; window.__hp = ST().hp; window.__run = KIND[k].play(); }, kind);
     /* 半路返回：做对一步以后；没有「做对一步」的（选择、选图）错过一次以后；剧情写到一半松手 */
     const half = { choice: '错1.8', image: '错1.8', story: '拖着' }[kind] || '咬上0.5';
