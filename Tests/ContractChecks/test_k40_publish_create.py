@@ -39,7 +39,7 @@ class K40PublishCreateTests(unittest.TestCase):
         self.assertGreater(ai, 0)
         self.assertGreater(free, ai)
         self.assertIn("SessionAICreationHubView()", menu[:ai])
-        self.assertIn("public static let aiCreationEnabled = false", text("Core/PlayerLaunch.swift"))
+        self.assertIn("public static let aiCreationEnabled = aiFeaturesEnabled && false", text("Core/PlayerLaunch.swift"))
 
     def test_merchant_scope_stays_gated_on_the_editor_query(self):
         query = text("App/PublishTabRootView.swift")

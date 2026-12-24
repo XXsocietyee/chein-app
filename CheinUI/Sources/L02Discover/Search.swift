@@ -827,8 +827,8 @@ struct L02SearchResults: View {
     private func clubEntry(_ item: L02Result) -> some View {
         tapCard(item, label: CheinCopy(zh: "查看俱乐部：\(item.title.zh)", en: "View club: \(item.title.en)")) { clubCard(item) }
             .contextMenu {
-                // F10: share / save / copy link / not interested are prototype-only; live keeps 预览.
-                if !isLive {
+                // F10: share / save / copy link / not interested are prototype-only; live and Release keep 预览.
+                if !isLive && CheinData.samplesAllowed {
                     Button { shareOpen = true } label: {
                         Label(L02Copy.share.l02(lang), systemImage: "square.and.arrow.up")
                     }

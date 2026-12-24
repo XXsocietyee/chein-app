@@ -201,7 +201,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                                                       access: operations.access, coordinator: operations.coordinator)
                     } : nil)
                     .clubMoreTools(publishTopic: club.isOwner ? { openFromSettings(.publish) } : nil,
-                                   aiDesign: club.isOwner ? { openFromSettings(.aiDesign) } : nil,
+                                   aiDesign: PlayerLaunch.aiFeaturesEnabled && club.isOwner ? { openFromSettings(.aiDesign) } : nil,
                                    members: (club.isOwner || club.viewerIsAdmin) && management != nil ? { openFromSettings(.members) } : nil,
                                    pendingJoinRequests: club.pendingJoinRequestCount ?? 0)
                     .cySheet()
@@ -449,11 +449,13 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         }
         if club.isOwner, let session = reader as? AppSession {
             CYGroupedSectionCard {
-                NavigationLink { SessionClubAIDesignView(session: session, clubID: id) } label: {
-                    detailNavRowLabel("context.ai.title", systemImage: "wand.and.stars")
+                if PlayerLaunch.aiFeaturesEnabled {
+                    NavigationLink { SessionClubAIDesignView(session: session, clubID: id) } label: {
+                        detailNavRowLabel("context.ai.title", systemImage: "wand.and.stars")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("club.context.openAI")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("club.context.openAI")
                 NavigationLink { SessionClubProjectLaunchView(session: session, club: club) } label: {
                     detailNavRowLabel("club.projectLaunch.title", systemImage: "flag.checkered")
                 }

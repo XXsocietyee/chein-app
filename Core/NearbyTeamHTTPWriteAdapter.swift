@@ -101,6 +101,7 @@ public struct NearbyTeamDispatchRecord: Codable, Equatable {
         }
     }
     public func submit(_ review: NearbyTeamReview) async -> NearbyWriteResult {
+        if case .apply = review.action { guard AgeSessionGate.shared.enter(.clubJoin) else { return .notSent } }
         let session = review.session
         let owner = Self.ownerKey(configuration: configuration, session: session), target = Self.targetKey(review.action)
         let operationKey = owner + "|" + target

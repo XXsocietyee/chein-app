@@ -2277,24 +2277,30 @@ struct L13CoverHost: View {
     private var invite: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L13Text(copy: L13Copy.inviteBlurb, style: .subhead, color: CheinColor.textSecondary)
-            ForEach([
-                (L13Copy.ayou, L13Copy.walksOften),
-                (L13Copy.laoZhou, L13Copy.clubMember),
-                (L13Copy.kiki, L13Copy.mutuals)
-            ], id: \.0.zh) { person in
-                Button {
-                    session.toast(L13Copy.sentTo(person.0.text(lang)), haptic: .success)
-                } label: {
-                    VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                        L13Text(copy: person.0, style: .body, weight: .semibold)
-                        L13Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)
+            // The sample friends receive nothing, so the list (and its 已发送给) stays in previews only.
+            if CheinData.samplesAllowed {
+                ForEach([
+                    (L13Copy.ayou, L13Copy.walksOften),
+                    (L13Copy.laoZhou, L13Copy.clubMember),
+                    (L13Copy.kiki, L13Copy.mutuals)
+                ], id: \.0.zh) { person in
+                    Button {
+                        session.toast(L13Copy.sentTo(person.0.text(lang)), haptic: .success)
+                    } label: {
+                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                            L13Text(copy: person.0, style: .body, weight: .semibold)
+                            L13Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                    .buttonStyle(L13PressStyle())
                 }
-                .buttonStyle(L13PressStyle())
             }
-            CheinButton(L13Copy.copyInvite.text(lang), haptic: .light) {
-                session.copyOutcome(CheinLink.to("ticket-wallet"), L13Copy.inviteCopied)
+            // The copied value is a page id, not an invite link, so the button stays in previews only.
+            if CheinData.samplesAllowed {
+                CheinButton(L13Copy.copyInvite.text(lang), haptic: .light) {
+                    session.copyOutcome(CheinLink.to("ticket-wallet"), L13Copy.inviteCopied)
+                }
             }
         }
     }

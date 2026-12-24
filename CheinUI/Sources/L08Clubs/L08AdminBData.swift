@@ -202,6 +202,8 @@ public protocol L08ClubAdminData: AnyObject {
     func dissolveClub(clubID: String) async -> L08WriteResult
 
     // club-ai-plan
+    /// The app's AI switch. False hides the 项目工具 row and closes the page.
+    var offersAIPlan: Bool { get }
     func aiPlan(clubID: String?, idea: String, people: Int?) async -> L08AIPlanResult
 
     // club-group-code
@@ -212,6 +214,9 @@ public protocol L08ClubAdminData: AnyObject {
 }
 
 extension L08Clubs {
+    /// False without the app's live data too, so previews show the same rows as the app.
+    @MainActor static var offersAIPlan: Bool { CheinData.resolve(L08ClubAdminData.self)?.offersAIPlan == true }
+
     /// Wave-3 owner tools that render natively once the app registers `L08ClubAdminData`.
     static let adminLivePages: Set<String> = ["club-edit", "club-ai-plan", "club-group-code"]
 

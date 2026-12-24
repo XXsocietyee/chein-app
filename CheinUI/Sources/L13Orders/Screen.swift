@@ -503,13 +503,24 @@ struct L13SheetHost: View {
         case .customerService:
             serviceRows
         case .share:
-            menu([
-                row(L13Copy.wechatFriend) { session.toast(L13Copy.sentWechat, haptic: .success) },
-                row(L13Copy.moments) { session.toast(L13Copy.sharedMoments, haptic: .success) },
-                row(L13Copy.copyLink) { session.copyOutcome(CheinLink.to("share"), L13Copy.linkCopied) },
-                row(L13Copy.poster) { session.toast(L13Copy.posterReady, haptic: .success) },
-                row(L13Copy.saveImage) { session.toast(L13Copy.savedPhotos, haptic: .success) }
-            ])
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy of a real link; the toast-only
+                // rows (and the page id they copied as a link) stay in previews.
+                let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+                CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+                    if session.sheet == .share { session.sheet = nil }
+                    session.toast(CheinShareTargets.copied, haptic: .light)
+                }
+                .padding(.horizontal, CheinSpace.side)
+            } else {
+                menu([
+                    row(L13Copy.wechatFriend) { session.toast(L13Copy.sentWechat, haptic: .success) },
+                    row(L13Copy.moments) { session.toast(L13Copy.sharedMoments, haptic: .success) },
+                    row(L13Copy.copyLink) { session.copyOutcome(CheinLink.to("share"), L13Copy.linkCopied) },
+                    row(L13Copy.poster) { session.toast(L13Copy.posterReady, haptic: .success) },
+                    row(L13Copy.saveImage) { session.toast(L13Copy.savedPhotos, haptic: .success) }
+                ])
+            }
         case .refundRules:
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 // Owner decision #40: the three refund tiers, as the server's refundInfo states them.
@@ -786,29 +797,35 @@ struct L13SheetHost: View {
     private var squadInvite: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L13Text(copy: L13Copy.inviteBlurb, style: .subhead, color: CheinColor.textSecondary)
-            ForEach([
-                (L13Copy.ayou, L13Copy.walksOften),
-                (L13Copy.laoZhou, L13Copy.clubMember),
-                (L13Copy.kiki, L13Copy.mutuals)
-            ], id: \.0.zh) { person in
-                Button {
-                    session.toast(L13Copy.sentTo(person.0.text(lang)), haptic: .success)
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                            L13Text(copy: person.0, style: .body, weight: .semibold)
-                            L13Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)
+            // The sample friends receive nothing, so the list (and its 已发送给) stays in previews only.
+            if CheinData.samplesAllowed {
+                ForEach([
+                    (L13Copy.ayou, L13Copy.walksOften),
+                    (L13Copy.laoZhou, L13Copy.clubMember),
+                    (L13Copy.kiki, L13Copy.mutuals)
+                ], id: \.0.zh) { person in
+                    Button {
+                        session.toast(L13Copy.sentTo(person.0.text(lang)), haptic: .success)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                L13Text(copy: person.0, style: .body, weight: .semibold)
+                                L13Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)
+                            }
+                            Spacer(minLength: 0)
                         }
-                        Spacer(minLength: 0)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.rowHeight)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .buttonStyle(L13PressButtonStyle())
                 }
-                .buttonStyle(L13PressButtonStyle())
             }
-            L13Pill(title: L13Copy.copyInvite.text(lang)) {
-                session.copyOutcome(CheinLink.to("ticket-wallet"), L13Copy.inviteCopied)
+            // The copied value is a page id, not an invite link, so the row stays in previews only.
+            if CheinData.samplesAllowed {
+                L13Pill(title: L13Copy.copyInvite.text(lang)) {
+                    session.copyOutcome(CheinLink.to("ticket-wallet"), L13Copy.inviteCopied)
+                }
             }
         }
     }
