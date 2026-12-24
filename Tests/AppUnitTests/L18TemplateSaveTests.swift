@@ -1,5 +1,6 @@
 import Foundation
 import L18Publish
+import L17Topics
 import XCTest
 @testable import Questify
 
@@ -438,7 +439,8 @@ import XCTest
 
     func testARefusalOpensNothingAndClearsTheJournal() async throws {
         for (reason, expected) in [("ADOPTION_CAPABILITY_LOCKED", L18TemplateAdoptResult.refused),
-                                   ("SOURCE_VERSION_CONFLICT", L18TemplateAdoptResult.invalid)] {
+                                   // Changed since it was listed: the error state; 重新加载 reads the present version.
+                                   ("SOURCE_VERSION_CONFLICT", L18TemplateAdoptResult.failed)] {
             let router = Router(), wire = Wire()
             source(router)
             router.replies[TemplateAdoptionService.adoptPath] =
@@ -483,17 +485,50 @@ import XCTest
         XCTAssertEqual(invalid, .invalid)
     }
 
-    /// 复制为新模板 of one of my own templates goes the same way: its server id is the source of a new draft.
-    func testAnOwnTemplateIsCopiedIntoANewDraft() async {
-        let router = Router(), wire = Wire(), saver = saver(wire), visit = UUID()
-        source(router, id: 12); completed(router, id: 12, draft: 640); detail(router, draft: 640)
-        let adopter = L18TemplateAdopter(defaults: defaults)
-        let result = await adopter.adopt(sourceID: 12, owner: 36, client: client(router), saver: saver, visit: visit)
-        guard case .loaded(let form, let id) = result else { return XCTFail("\(result)") }
-        XCTAssertEqual(id, 640)
-        let sourceRead = router.requests.first { router.path($0) == TemplateAdoptionService.sourcePath }
-        XCTAssertEqual(sourceRead.flatMap { router.query($0, "originalTemplateId") }, "12")
-        _ = await saver.save(form, as: .draft, visit: visit)
-        XCTAssertEqual(wire.writes.last?.body["id"], .number(640))
+    /// 复制为新模板 of one of my own templates is no adoption: `author-myinfo`, then one `POST api/template/draft`.
+    private func myInfo(_ router: Router, id: Int = 12) {
+        router.replies[TemplateAdoptionService.authorMyInfoPath] =
+            #"{"code":200,"data":{"id":\#(id),"title":"门牌上的年份","advancedConfigJson":"","draftStatus":1}}"#
+    }
+
+    private func copy(_ router: Router) async -> L17TemplateCopyResult {
+        let service = TemplateAdoptionService(client: client(router))
+        return await L17TemplateCopy.run { try await service.copyForNode(sourceID: 12, scope: "") }
+    }
+
+    func testAnOwnTemplateIsCopiedWithoutAnAdoption() async {
+        let router = Router()
+        myInfo(router)
+        router.replies[TemplateAdoptionService.templateDraftPath] = #"{"code":200,"data":640}"#
+        let result = await copy(router)
+        XCTAssertEqual(result, .copied(id: 640))
+        XCTAssertEqual(router.count(TemplateAdoptionService.authorMyInfoPath), 1)
+        XCTAssertEqual(router.count(TemplateAdoptionService.templateDraftPath), 1)
+        // No library read, no adoption: member template 12 is not library template 12.
+        XCTAssertEqual(router.count(TemplateAdoptionService.sourcePath), 0)
+        XCTAssertEqual(router.count(TemplateAdoptionService.adoptPath), 0)
+    }
+
+    func testEachCopyFailureIsKeptApartAndAnUnknownAnswerIsNotSentAgain() async {
+        // The source can't be read: nothing was made.
+        let unread = Router()
+        unread.silent = [TemplateAdoptionService.authorMyInfoPath]
+        let first = await copy(unread)
+        XCTAssertEqual(first, .sourceUnavailable)
+        XCTAssertEqual(unread.count(TemplateAdoptionService.templateDraftPath), 0)
+        // Refused: nothing was made.
+        let refused = Router()
+        myInfo(refused)
+        refused.replies[TemplateAdoptionService.templateDraftPath] = #"{"code":500,"msg":"不允许","data":null}"#
+        let second = await copy(refused)
+        XCTAssertEqual(second, .rejected)
+        // No answer: a copy may exist, and the draft was sent once.
+        let silent = Router()
+        myInfo(silent)
+        silent.silent = [TemplateAdoptionService.templateDraftPath]
+        let third = await copy(silent)
+        XCTAssertEqual(third, .unconfirmed)
+        XCTAssertEqual(silent.count(TemplateAdoptionService.templateDraftPath), 1)
+        XCTAssertEqual(silent.count(TemplateAdoptionService.adoptPath), 0)
     }
 }

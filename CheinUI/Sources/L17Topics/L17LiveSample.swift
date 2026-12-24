@@ -73,7 +73,7 @@ final class L17LiveSample: L17TopicsData {
 
     private func answer<T: Sendable>(_ filled: T) -> CheinLoad<T> {
         switch scenario {
-        case .filled, .selfPlay, .noSessions, .route: return .loaded(filled)
+        case .filled, .selfPlay, .noSessions, .route, .mine: return .loaded(filled)
         case .empty: return .empty
         case .failed: return .failed(message: "")
         }

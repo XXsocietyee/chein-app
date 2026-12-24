@@ -71,12 +71,14 @@ enum L17TopicsContract {
     #expect(game.short.zh == "Look around")
 }
 
-@Test func templateApplyLinkCarriesTheServerID() {
-    // Live: 应用 / 复制为新模板 send the server id the page read, never the lane or shelf id.
-    #expect(L17TemplateDetail.sourceParam(live: true, serverID: 12, gameID: "live-template-12") == "12")
-    #expect(L17TemplateDetail.sourceParam(live: true, serverID: 31, gameID: "g2") == "31")
-    #expect(L17TemplateDetail.sourceParam(live: true, serverID: nil, gameID: "g2") == nil)
-    #expect(L17TemplateDetail.sourceParam(live: true, serverID: 0, gameID: "g2") == nil)
+@Test func templateApplyLinkCarriesTheLibraryID() {
+    // Live: 应用 sends the library id the page read, never the lane or shelf id.
+    #expect(L17TemplateDetail.sourceParam(live: true, serverID: 12, gameID: "live-12", own: false) == "12")
+    #expect(L17TemplateDetail.sourceParam(live: true, serverID: 31, gameID: "g2", own: false) == "31")
+    #expect(L17TemplateDetail.sourceParam(live: true, serverID: nil, gameID: "g2", own: false) == nil)
+    #expect(L17TemplateDetail.sourceParam(live: true, serverID: 0, gameID: "g2", own: false) == nil)
+    // My own template's number is a member-template id: never an adoption source.
+    #expect(L17TemplateDetail.sourceParam(live: true, serverID: 12, gameID: "live-template-12", own: true) == nil)
     // Previews keep the shelf id.
-    #expect(L17TemplateDetail.sourceParam(live: false, serverID: nil, gameID: "g2") == "g2")
+    #expect(L17TemplateDetail.sourceParam(live: false, serverID: nil, gameID: "g2", own: false) == "g2")
 }
