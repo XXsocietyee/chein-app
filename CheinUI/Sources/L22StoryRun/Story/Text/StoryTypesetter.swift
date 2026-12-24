@@ -55,6 +55,12 @@ final class StoryTypeset {
         let written = NSMutableAttributedString(string: style.text, attributes: [
             .font: font, .kern: style.tracking, .foregroundColor: StoryInk(style.ink),
         ])
+        // 楷体自己带挤标点，系统的字没有，要自己收
+        if style.fontName == nil {
+            var starts: [Int] = [], at = 0
+            for c in style.text { starts.append(at); at += c.utf16.count }
+            for i in StoryTextFlow.squeezes(Array(style.text)) { written.addAttribute(.kern, value: style.tracking - style.size / 2, range: NSRange(location: starts[i], length: 1)) }
+        }
         for _ in 0..<style.slots {
             let gap = NSTextAttachment()
             gap.image = StoryPicture()

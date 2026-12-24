@@ -39,6 +39,7 @@ final class TextFlowTests: XCTestCase {
     func testWallOfPunctuationStillBreaks() {
         let c = Array(String(repeating: "！", count: 30))
         XCTAssertFalse(StoryTextFlow.mayBreak(before: 3, in: c)); XCTAssertTrue(StoryTextFlow.mayBreak(before: 12, in: c))
+        XCTAssertEqual(StoryTextFlow.squeezes(Array("一声：「听得见。」")), [2, 7]); XCTAssertEqual(StoryTextFlow.squeezes(Array("好。它走，「《灯》」")), [4, 5, 8]); XCTAssertEqual(StoryTextFlow.squeezes([]), [])
         XCTAssertTrue(StoryTextFlow.mayBreak(before: 0, in: c)); XCTAssertTrue(StoryTextFlow.mayBreak(before: 0, in: []))
     }
 
