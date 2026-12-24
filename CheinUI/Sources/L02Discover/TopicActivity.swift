@@ -766,7 +766,8 @@ struct L02ActivityList: View {
                     .l02Wrap()
                     .padding(.top, 4)
             }
-            if event.pct >= 0 {
+            // `e.pct >= 0 && e.pct < 100`: no meter once the whole city is lit.
+            if event.pct >= 0 && event.pct < 100 {
                 HStack(spacing: 10) {
                     L02A1Meter(fraction: CGFloat(event.pct) / 100)
                     Text(CheinCopy(zh: "全城点亮 \(event.pct)%", en: "City lit \(event.pct)%").text(lang))

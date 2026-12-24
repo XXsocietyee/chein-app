@@ -108,5 +108,11 @@ class ActivityListMetaTests(unittest.TestCase):
         self.assertNotIn('—参与', read())
         self.assertNotIn('— joined', read())
 
+class ActivityListMeterTests(unittest.TestCase):
+    def test_meter_only_below_100_percent(self):
+        src = activity_list()
+        self.assertIn('if event.pct >= 0 && event.pct < 100 {', src)
+        self.assertNotIn('if event.pct >= 0 {', src)
+
 if __name__ == '__main__':
     unittest.main()
