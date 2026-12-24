@@ -9,6 +9,7 @@ import QuestifyCore
 /// - Topic-editor media (MP `uploadOSS`: story image, story audio, node photo) and the owned-cover author sheet
 ///   (`api/topic/cover/*`, ApiAppGapsTopicController), the same origins the working cover / gallery field accepts.
 /// - The 我的项目 → 模板 shelf read (MP `pages/publishkit` my-list).
+/// - 发布活动: the event cover upload (MP `uploadOSS`, `bizType` image_16_9); the template cover and question picture use it too.
 /// - publish-topic (ui2 1222): the professional cover / gallery upload and the 发布者实名 status read and registration.
 /// Built only for a reviewed China deployment with player writes on. The server still checks the account and role.
 /// No pay, refund, payout or pricing route is admitted here.
@@ -26,6 +27,7 @@ import QuestifyCore
 
     private static var nodeImageApprovals: [String: ProjectNodeImageUploadApproval] = [:]
     private static var topicImageApprovals: [String: ProjectTopicImageUploadApproval] = [:]
+    private static var activityCoverApprovals: [String: ActivityCoverApproval] = [:]
     private static var identityGrants: [String: PublisherIdentityRegistrationGrants] = [:]
     private static var shelfApprovals: [String: TemplateShelfReadApproval] = [:]
 
@@ -106,6 +108,26 @@ import QuestifyCore
         else { return nil }
         topicImageApprovals[key] = approval
         return approval
+    }
+
+    /// The 16:9 cover of 发布活动 (also a template's cover and question picture) through `api/common/uploadOSS`. The
+    /// approval carries an id and is compared with `==`, so one per session identity.
+    static func activityCover(_ context: RuntimeDependencyContext) -> ActivityCoverApproval? {
+        guard isSignedInChina(context) else { return nil }
+        let key = identityKey(context)
+        if let cached = activityCoverApprovals[key] { return cached }
+        guard let upload = endpoint(context, paths: [ActivityCoverService.path]),
+              let approval = try? ActivityCoverApproval(endpoint: upload, revision: UUID(), approvedOrigins: uploadOrigins(context),
+                                                       nativePicker: true)
+        else { return nil }
+        activityCoverApprovals[key] = approval
+        return approval
+    }
+
+    /// For `AppCompositionRoot.makeSession()`: the session's service and its transport both read this one closure.
+    static func activityCoverIssuer(_ deployment: AppCompositionRoot.DeploymentState) -> (RuntimeDependencyContext) -> ActivityCoverApproval? {
+        let on = enabled(deployment)
+        return { context in on ? activityCover(context) : nil }
     }
 
     /// 发布者实名登记 for a priced topic (MP fabu step3 `publisherIdentity`): read the status, then register with name,

@@ -57,6 +57,30 @@ private let topicSendBase = "https://publish-topic-send.test"
     #expect(root.projectTopicImageUploadApproval(ctx) == injected)
 }
 
+@MainActor @Test func activityCoverApprovalIsIssuedOncePerSessionForTheUploadOnly() throws {
+    let d = try topicSendDeployment(), ctx = try topicSendContext(d)
+    let api = try APIConfiguration(baseURL: URL(string: topicSendBase)!)
+    let issue = MPFirstPublishApprovals.activityCoverIssuer(.reviewed(d))
+    let approval = try #require(issue(ctx))
+    #expect(approval.nativePicker)
+    #expect(approval.approvedOrigins.contains(topicSendBase))
+    #expect(approval.endpoint.paths == ["api/common/uploadOSS"])
+    #expect(approval.endpoint.allows(configuration: api, namespace: ctx.session.namespace, accountID: 7, path: ActivityCoverService.path))
+    // The approval carries an id and is compared with ==: the same session identity must get the same one back.
+    #expect(issue(ctx) == approval)
+    #expect(issue(try topicSendContext(d, epoch: 2)) != approval)
+}
+
+@MainActor @Test func activityCoverApprovalStaysOffOutsideTheSwitch() throws {
+    let off = try topicSendDeployment(writes: false)
+    #expect(MPFirstPublishApprovals.activityCoverIssuer(.reviewed(off))(try topicSendContext(off)) == nil)
+    let gatesOff = try topicSendDeployment(gates: false)
+    #expect(MPFirstPublishApprovals.activityCoverIssuer(.reviewed(gatesOff))(try topicSendContext(gatesOff)) == nil)
+    let d = try topicSendDeployment()
+    #expect(MPFirstPublishApprovals.activityCoverIssuer(.unconfigured)(try topicSendContext(d)) == nil)
+    #expect(MPFirstPublishApprovals.activityCoverIssuer(.reviewed(d))(try topicSendContext(d, market: .unitedStates)) == nil)
+}
+
 @MainActor @Test func publisherIdentityGrantsOpenTheStatusReadAndTheRegistrationOnly() throws {
     let d = try topicSendDeployment(), ctx = try topicSendContext(d)
     let api = try APIConfiguration(baseURL: URL(string: topicSendBase)!)
