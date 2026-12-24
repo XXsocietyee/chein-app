@@ -1507,7 +1507,8 @@ struct RegistrationSheetView: View {
                     }
                     // Approved `totalRow`: 合计 with the 28 pt amount.
                     RegistrationAmountRow(key: "registration.form.total", amount: quote.payAmount,
-                                           currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency), strong: true)
+                                           currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency),
+                                           verbatimLabel: PlayCloseCopy.text("合计", "Total", locale), strong: true)
                         .accessibilityIdentifier("registration.form.total")
                     if let refundNotice = NonRefundable24hNotice.feeRowNotice(for: quote) {
                         Text(verbatim: CoreLoopCopy(locale: locale).tr(refundNotice))
@@ -2016,7 +2017,11 @@ private struct RegistrationOperationSections: View {
                         Text(verbatim: number).monospacedDigit().foregroundStyle(CheinPaper.ink2)
                     }
                 }
-                if showsPaymentSection { RegistrationAmountRow(key: "registration.form.total", amount: result.payableAmount) }
+                // Approved `checkout-success` 实付 once paid; 总计 while the order still waits for payment.
+                if showsPaymentSection {
+                    RegistrationAmountRow(key: "registration.form.total", amount: result.payableAmount,
+                                          verbatimLabel: display == .paid ? PlayCloseCopy.text("实付", "Paid", locale) : nil)
+                }
                 if display == .zeroDue { RegistrationFreeTicketLink(registrationID: result.registrationID) }
                 // One way to the order: the checked 查看订单 of the result group once it exists, else this link.
                 if let orderReader, flow.resultOrderDestination == nil {

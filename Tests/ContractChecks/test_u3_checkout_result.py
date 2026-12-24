@@ -93,5 +93,21 @@ class FreeButtonTests(unittest.TestCase):
         self.assertIn('if free { return t("免费报名", "Sign up free") }', sample)
 
 
+class PictureStateTests(unittest.TestCase):
+    def test_new_host_states_are_listed_and_drawn_through_the_shared_views(self):
+        states = read("CheinUI/Sources/L11Checkout/host-states.txt").split()
+        for state in ("checkout@live-closed", "checkout@live-quote-failed", "checkout-success@live-free",
+                      "checkout-success@live-pending"):
+            self.assertIn(state, states)
+        sample = read("CheinUI/Sources/L11Checkout/LiveCheckoutSamples.swift")
+        self.assertTrue(sample.startswith("#if DEBUG"))
+        for word in ('"live-closed"', '"live-quote-failed"', '"live-pending"'):
+            self.assertIn(word, sample.split("static let states")[1].split("\n\n")[0])
+        success = sample.split("@ViewBuilder private var success: some View {")[1]
+        self.assertEqual(success.count("L11LiveCheckoutPage("), 2)
+        self.assertIn(".navigationBarBackButtonHidden(true)", success)
+        self.assertIn("CheinData.samplesAllowed", sample)
+
+
 if __name__ == "__main__":
     unittest.main()

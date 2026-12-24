@@ -8,7 +8,8 @@ import CheinRoute
 /// (`LiveCheckoutKit.swift`). Scripted sample data, DEBUG builds only and only where samples are allowed: nothing here
 /// reaches Release. The app's `RegistrationSheetView` itself lives in the App target, which CheinHost cannot build.
 struct L11LiveCheckoutSample: View {
-    static let states: Set<String> = ["live", "live-free", "live-soldout", "live-unknown"]
+    static let states: Set<String> = ["live", "live-free", "live-soldout", "live-unknown", "live-closed", "live-quote-failed",
+                                      "live-pending"]
 
     let pageID: String
     let state: String
@@ -43,6 +44,8 @@ struct L11LiveCheckoutSample: View {
     private var free: Bool { state == "live-free" }
     private var soldOut: Bool { state == "live-soldout" }
     private var unknown: Bool { state == "live-unknown" }
+    private var closed: Bool { state == "live-closed" }
+    private var quoteFailed: Bool { state == "live-quote-failed" }
 
     /// Same composition as the app sheet: `L11LiveCheckoutPage` with one `L11LiveGroup` per section and
     /// `L11LiveCardRow` per row, in the sheet's order (event, 参与人, 候补, 费用, 包含, rules).
@@ -53,6 +56,13 @@ struct L11LiveCheckoutSample: View {
                 unknownGroup
             } else {
                 participants
+                if closed {
+                    // The app's signupClosedBlock: one page state with one action.
+                    L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
+                        L11LiveStatus(symbol: "clock", title: t("报名已截止", "Registration closed"),
+                                      actionTitle: t("看看其他场次", "Other sessions"), action: {})
+                    }
+                }
                 if soldOut { waitlist }
                 fees
                 if !free { included }
@@ -118,7 +128,13 @@ struct L11LiveCheckoutSample: View {
                                 detail: t("截止 12月27日 18:00", "Closes Dec 27, 18:00"),
                                 value: free ? t("免费", "Free") : "¥68", separator: false, action: {})
             }
-            if !free {
+            if quoteFailed {
+                // The app's quoteRetryRow: one line and 重试, no points, promo or total without a quote.
+                L11LiveCardRow(first: false, padded: false) {
+                    L11LiveLineRow(t("报价加载失败", "Couldn’t load the price"), symbol: "exclamationmark.triangle",
+                                   actionTitle: t("重试", "Retry"), separator: false, action: {})
+                }
+            } else if !free {
                 L11LiveCardRow(first: false) {
                     Toggle(isOn: $points) {
                         VStack(alignment: .leading, spacing: 3) {
@@ -136,13 +152,15 @@ struct L11LiveCheckoutSample: View {
                     L11LiveValueRow(t("优惠码", "Promo code"), value: t("输入", "Enter"), separator: false, action: {})
                 }
             }
-            L11LiveCardRow(first: false) {
-                HStack {
-                    Text(t("合计", "Total")).font(.chein(.body, weight: .semibold))
-                    Spacer()
-                    Text(free ? t("免费", "Free") : "¥68")
-                        .font(.cheinNumber(28, relativeTo: .title))
-                        .monospacedDigit()
+            if !quoteFailed {
+                L11LiveCardRow(first: false) {
+                    HStack {
+                        Text(t("合计", "Total")).font(.chein(.body, weight: .semibold))
+                        Spacer()
+                        Text(free ? t("免费", "Free") : "¥68")
+                            .font(.cheinNumber(28, relativeTo: .title))
+                            .monospacedDigit()
+                    }
                 }
             }
         }
@@ -179,6 +197,11 @@ struct L11LiveCheckoutSample: View {
         L11LiveDock {
             if soldOut {
                 L11LiveDockLine(t("本票种已售罄", "This ticket is sold out"))
+            } else if closed {
+                L11LiveDockLine(t("报名已截止", "Registration is closed"))
+            } else if quoteFailed {
+                L11LiveDockLine(t("请重新获取价格后继续", "Get the price again to continue"),
+                                actionTitle: t("重新获取价格", "Get the price again"), action: {})
             } else if !free {
                 HStack {
                     Text(t("支付方式", "Pay with"))
@@ -193,12 +216,13 @@ struct L11LiveCheckoutSample: View {
             }
             L11LiveConsentLine(t("同意将姓名、手机号提供给主办方，用于报名核验", "I agree to share my name and mobile number with the organizer to verify my registration"),
                                isOn: consent) { consent.toggle() }
-            L11LiveDockButton(dockTitle, enabled: !soldOut) {}
+            L11LiveDockButton(dockTitle, enabled: !soldOut && !closed && !quoteFailed) {}
         }
     }
 
     private var dockTitle: String {
         if soldOut { return t("等待候补名额", "Waiting for a spot") }
+        if quoteFailed { return t("确认价格并付款", "Confirm price and pay") }
         if free { return t("免费报名", "Sign up free") }
         return t("微信支付 ¥68", "Pay ¥68 with WeChat Pay")
     }
@@ -218,25 +242,62 @@ struct L11LiveCheckoutSample: View {
 
     // MARK: success
 
-    private var success: some View {
-        L11LiveCheckoutPage(title: "") {
-            L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
-                L11LiveSuccessHeader(kicker: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
-                                     title: t("支付成功", "Paid"), line: t("票已放入票夹", "Your ticket is in the wallet"))
-                L11LiveTicketCard(kicker: t("标准票 × 1", "Standard ticket × 1"),
-                                  title: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
-                                  line: t("12月27日 19:30 · 外滩源", "Dec 27, 19:30 · Rockbund"),
-                                  fields: [.init(t("参与人", "Participant"), t("林野", "Lin Ye")),
-                                           .init(t("入场", "Entry"), t("出示入场码", "Show code"))])
+    /// The app's result: done (paid `live`, free `live-free`) is `checkout-success` — no title, no back, 完成, header
+    /// and ticket card, then 订单; `live-pending` is 报名已提交 with the event row, the amount and the pay step.
+    @ViewBuilder private var success: some View {
+        if state == "live-pending" {
+            L11LiveCheckoutPage(title: t("报名已提交", "Registration submitted")) {
+                L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: { event }
+                L11LiveGroup(t("订单", "Order")) {
+                    L11LiveCardRow(first: true) { kv(t("订单号", "Order number"), "CY2026122719301") }
+                    L11LiveCardRow(first: false) { kv(t("总计", "Total"), "¥68.00") }
+                    L11LiveCardRow(first: false) { Text(t("查看订单", "View order")).font(.chein(.body, weight: .semibold)) }
+                }
+                L11LiveGroup(t("订单支付", "Payment")) {
+                    L11LiveCardRow(first: true) { kv(t("待支付金额", "Amount due"), "¥68.00") }
+                    L11LiveCardRow(first: false) {
+                        Text(t("微信支付 ¥68", "Pay ¥68 with WeChat Pay")).font(.chein(.body, weight: .semibold))
+                    }
+                }
+            } dock: {
+                EmptyView()
             }
-            L11LiveGroup(t("订单", "Order")) {
-                L11LiveCardRow(first: true) { kv(t("订单号", "Order number"), "CY2026122719301") }
-                L11LiveCardRow(first: false) { kv(t("实付", "Paid"), "¥68.00") }
-                L11LiveCardRow(first: false) { Text(t("查看门票", "View ticket")).font(.chein(.body, weight: .semibold)) }
-                L11LiveCardRow(first: false) { Text(t("查看订单", "View order")).font(.chein(.body, weight: .semibold)) }
+        } else {
+            let free = state == "live-free"
+            L11LiveCheckoutPage(title: "") {
+                L11LiveGroup(hasHeader: false, bare: true) { EmptyView() } rows: {
+                    L11LiveSuccessHeader(kicker: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
+                                         title: free ? t("报名成功", "Registered") : t("支付成功", "Paid"),
+                                         line: t("票已放入票夹", "Your ticket is in the wallet"))
+                    L11LiveTicketCard(kicker: free ? t("体验票 × 1", "Trial ticket × 1") : t("标准票 × 1", "Standard ticket × 1"),
+                                      title: t("外滩夜行 · 老城厢灯影", "Bund Night Walk · Old Town Lanterns"),
+                                      line: t("12月27日 19:30 · 外滩源", "Dec 27, 19:30 · Rockbund"),
+                                      fields: [.init(t("参与人", "Participant"), t("林野", "Lin Ye")),
+                                               .init(t("入场", "Entry"), t("出示入场码", "Show code"))])
+                }
+                L11LiveGroup(t("订单", "Order")) {
+                    L11LiveCardRow(first: true) { kv(t("订单号", "Order number"), free ? "CY2026122719302" : "CY2026122719301") }
+                    if free {
+                        L11LiveCardRow(first: false) { Text(t("查看门票", "View ticket")).font(.chein(.body, weight: .semibold)) }
+                    } else {
+                        L11LiveCardRow(first: false) { kv(t("实付", "Paid"), "¥68.00") }
+                    }
+                    L11LiveCardRow(first: false) { Text(t("查看订单", "View order")).font(.chein(.body, weight: .semibold)) }
+                }
+                if !free {
+                    // The app's pay step after the read-back says paid: the paid line and 查看门票.
+                    L11LiveGroup(t("订单支付", "Payment")) {
+                        L11LiveCardRow(first: true) { Text(t("支付成功，票已放入票夹", "Paid. Your ticket is in the wallet.")) }
+                        L11LiveCardRow(first: false) { Text(t("查看门票", "View ticket")).font(.chein(.body, weight: .semibold)) }
+                    }
+                }
+            } dock: {
+                EmptyView()
             }
-        } dock: {
-            EmptyView()
+            .navigationBarBackButtonHidden(true)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { Button(t("完成", "Done")) {} }
+            }
         }
     }
 
