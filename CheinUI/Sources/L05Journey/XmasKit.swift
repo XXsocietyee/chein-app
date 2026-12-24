@@ -649,6 +649,8 @@ struct L05XmsMap: View {
         .opacity(dim ? 0.25 : 1)
         .animation(reduce ? nil : CheinMotion.glass, value: dim)
         .accessibilityLabel(Text(label(index)))
+        // The chosen route is more than the others' dimming for VoiceOver.
+        .accessibilityAddTraits(selected == index ? .isSelected : [])
     }
 
     private func startPin(_ index: Int, scale: CGFloat, origin: CGPoint) -> some View {
@@ -672,6 +674,7 @@ struct L05XmsMap: View {
         .animation(reduce ? nil : CheinMotion.glass, value: dim)
         .position(point)
         .accessibilityLabel(Text(label(index)))
+        .accessibilityAddTraits(selected == index ? .isSelected : [])
     }
 
     private func placed(_ point: CGPoint, scale: CGFloat, origin: CGPoint) -> CGPoint {

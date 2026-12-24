@@ -115,6 +115,11 @@ struct FollowListScreen: View {
             liveHasMore = false
             phase = "empty"
         case .failed(let message):
+            // Pull to refresh: a failed read keeps the rows on screen and says so once.
+            if message != "unavailable", liveRows != nil, phase == "normal" || phase == "empty" {
+                hub.say(C("加载失败", "Couldn't load"), haptic: .warning)
+                return
+            }
             // The host has no list route for this account: retrying cannot help, so it is not a network error.
             phase = message == "unavailable" ? "unavailable" : "error"
         }
@@ -157,6 +162,7 @@ struct FollowListScreen: View {
             Image(systemName: "magnifyingglass")
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textTertiary)
+                .accessibilityHidden(true)
             TextField(hub.text(C("搜索", "Search")), text: $query)
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)

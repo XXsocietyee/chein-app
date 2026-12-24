@@ -63,6 +63,8 @@ struct GrowthCenterPage: View {
             }
             .id(phase)
         }
+        // Growth and badges come from the server: pull to read them again (what is shown stays while reading).
+        .refreshable { await loadLive(refreshing: true) }
         .overlay { L16GrowConfetti(token: burst) }
         .task(id: liveTick) { await loadLive() }
         .onChange(of: phase) { _, next in
@@ -74,7 +76,7 @@ struct GrowthCenterPage: View {
             guard !Task.isCancelled else { return }
             burst += 1
         }
-        .l16Sheet(item: $sheet, full: sheetIsFull) { item in
+        .l16Sheet(item: $sheet) { item in
             switch item {
             case .stat(let key):
                 statSheet(key)
@@ -145,10 +147,11 @@ struct GrowthCenterPage: View {
         return L16Format.grouped(points)
     }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
         guard data.isSignedIn else { phase = "signed-out"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.growth()
         guard !Task.isCancelled else { return }
         switch result {
@@ -160,6 +163,10 @@ struct GrowthCenterPage: View {
         case .empty:
             phase = "empty"
         case .failed(let message):
+            if refreshing, message != "signed-out", message != "not-open" {
+                bus.say(L16Network.loadFailed, lang: lang)
+                return
+            }
             phase = message == "no-permission" ? "no-permission" : (message == "signed-out" ? "signed-out" : "error")
         case .loading:
             break
@@ -357,14 +364,17 @@ struct GrowthCenterPage: View {
         } label: {
             VStack(spacing: CheinRadius.xs) {
                 L16BadgeSeal(badge: badge, rotation: [-5, 3, -2, 6][index % 4])
+                // Name and date in full: they wrap instead of being cut (largest text).
                 Text(badge.name.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(badge.earned?.text(lang) ?? "")
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -389,11 +399,6 @@ struct GrowthCenterPage: View {
                 .fixedSize(horizontal: false, vertical: true)
             CheinButton((isBadge ? CheinCopy(zh: "查看徽章", en: "View badge") : CheinCopy(zh: "知道了", en: "Got it")).text(lang), action: finish)
         }
-    }
-
-    private var sheetIsFull: Bool {
-        if case .badge = sheet { return true }
-        return false
     }
 
     private func statCopy(_ key: String) -> (CheinCopy, CheinCopy) {
@@ -483,12 +488,14 @@ struct LeaderboardPage: View {
     private var liveBoard: L16LiveBoard? { liveBoards[liveKey] }
     private var shown: String { liveStatus ?? phase }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh reads the board again past the cache, keeps it on screen while reading and
+    /// after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal" || state == "total", showsBoard, let data = L16Live.data else { return }
-        guard liveBoards[liveKey] == nil else { liveStatus = nil; return }
+        guard refreshing || liveBoards[liveKey] == nil else { liveStatus = nil; return }
         guard data.isSignedIn else { liveStatus = "no-permission"; return }
         let key = liveKey
-        liveStatus = "loading"
+        if !refreshing { liveStatus = "loading" }
         let result = await data.leaderboard(total: total, experience: growth)
         guard !Task.isCancelled, key == liveKey else { return }
         switch result {
@@ -498,6 +505,10 @@ struct LeaderboardPage: View {
         case .empty:
             liveStatus = "empty"
         case .failed(let message):
+            if refreshing, liveBoards[key] != nil, message != "signed-out" {
+                bus.say(L16Network.loadFailed, lang: lang)
+                return
+            }
             liveStatus = message == "no-permission" || message == "signed-out" ? "no-permission" : "error"
         case .loading:
             break
@@ -553,6 +564,8 @@ struct LeaderboardPage: View {
             }
             .id("\(shown)-\(phase)-\(growth)")
         }
+        // The board changes on the server: pull to read it again (the shown board stays while reading).
+        .refreshable { await loadLive(refreshing: true) }
         .task(id: "\(phase)-\(growth)-\(liveTick)") { await loadLive() }
         .overlay(alignment: .bottom) {
             if meStuck, let me {
@@ -598,7 +611,7 @@ struct LeaderboardPage: View {
                 .padding(.horizontal, CheinSpace.side + 4)
                 .padding(.top, CheinSpace.side + CheinRadius.xs - 2)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Loading"))
+                .l16LoadingLabel()
                 L16GrowListBones()
             }
         case "empty":
@@ -733,15 +746,17 @@ struct LeaderboardPage: View {
                             .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
                     }
                     .padding(.bottom, CheinRadius.xs / 2)
+                // Name and score in full: they wrap instead of being cut (largest text).
                 Text(row.name.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("\(L16Format.grouped(score(row.points))) \(unit)")
                     .font(.chein(.footnote).monospacedDigit())
                     .foregroundStyle(CheinColor.textSecondary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.numericText())
             }
             .frame(maxWidth: .infinity)

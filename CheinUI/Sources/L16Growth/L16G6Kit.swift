@@ -66,6 +66,7 @@ enum L16Ink {
 struct L16PillTabs: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     let titles: [CheinCopy]
     @Binding var index: Int
     var inset: CGFloat = CheinSpace.side
@@ -83,8 +84,10 @@ struct L16PillTabs: View {
                     Text(titles[i].text(lang))
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(index == i ? CheinColor.textPrimary : CheinColor.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        // One line as drawn; at the accessibility sizes the whole title wraps instead of being cut.
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
+                        .multilineTextAlignment(.center)
                         .padding(.horizontal, CheinRadius.xs / 2)
                         .frame(maxWidth: .infinity, minHeight: L16Metric.segHeight - L16Metric.segInset * 2)
                         .background {
@@ -174,9 +177,13 @@ struct L16StatGrid: View {
     let stats: [L16Stat]
     var size: CGFloat = 30
     var action: ((Int) -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
+        // At the accessibility sizes the columns stack, so no figure or label is squeezed.
+        (typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s))) {
             ForEach(stats.indices, id: \.self) { i in
                 if let action {
                     Button { action(i) } label: { cell(stats[i]) }
@@ -230,7 +237,6 @@ struct L16DotStatus: View {
             Text(([word] + rest.filter { !$0.isEmpty }).joined(separator: " · "))
                 .font(.chein(.footnote, weight: .medium))
                 .foregroundStyle(CheinColor.textSecondary)
-                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -343,11 +349,11 @@ struct L16SecHeader: View {
                 Button { action?() } label: {
                     HStack(spacing: CheinRadius.xs / 2) {
                         if leadingSymbol {
-                            Image(systemName: linkSymbol).font(.chein(.caption, weight: .semibold))
+                            Image(systemName: linkSymbol).font(.chein(.caption, weight: .semibold)).accessibilityHidden(true)
                         }
                         Text(link).font(.chein(.subhead))
                         if !leadingSymbol {
-                            Image(systemName: linkSymbol).font(.chein(.caption, weight: .semibold))
+                            Image(systemName: linkSymbol).font(.chein(.caption, weight: .semibold)).accessibilityHidden(true)
                         }
                     }
                     .foregroundStyle(CheinColor.textSecondary)
