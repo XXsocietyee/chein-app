@@ -717,10 +717,11 @@ struct L02SearchResults: View {
             }
             .padding(.horizontal, CheinSpace.side)
         }
-        .padding(.top, 2)
-        .padding(.bottom, 6)
-        .background(CheinPaper.ground.opacity(0.55))
-        .background(.ultraThinMaterial)
+        // The chips stand 18 pt under the field and 20 pt over the first card, on the page's own black: a material
+        // here is lighter than the page and shows as a grey band before anything scrolls under it.
+        .padding(.top, 12)
+        .padding(.bottom, 10)
+        .background(CheinPaper.ground)
         .accessibilityElement(children: .contain)
     }
 

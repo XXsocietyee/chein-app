@@ -53,12 +53,12 @@ enum L17MyTplStatus: String, Equatable {
         }
     }
 
-    var tint: Color {
+    var tone: CheinStatusDot.Tone {
         switch self {
-        case .live: CheinColor.success
-        case .review: CheinColor.warning
-        case .draft: CheinColor.textSecondary
-        case .rejected: CheinColor.destructive
+        case .live: .ok
+        case .review: .warn
+        case .draft: .off
+        case .rejected: .red
         }
     }
 }
@@ -160,8 +160,6 @@ private enum L17MyTplMetric {
     static var divider: CGFloat { CheinRadius.xs / 16 }
     /// `.r2a-mtl` list corner (22 pt).
     static var listRadius: CGFloat { CheinPaperMetric.listRadius }
-    /// `.mt-st i`: the 8 pt status dot.
-    static var dot: CGFloat { CheinRadius.xs }
 }
 
 private struct L17MyTplTarget: Identifiable, Equatable {
@@ -315,6 +313,8 @@ struct L17MyTemplates: View {
             titles: shown.map { item in L17Copy("\(item.title.zh) \(rows(item).count)", "\(item.title.en) \(rows(item).count)") },
             selection: selection
         )
+        // As far under the large title as the tabs of 模板货架.
+        .padding(.top, CheinRadius.xs)
         .accessibilityLabel(Text(L17Copy("我的模板", "My templates").text(lang)))
     }
 
@@ -494,17 +494,11 @@ struct L17MyTemplates: View {
         .frame(minHeight: CheinSpace.rowHeight)
     }
 
+    /// The kit's dot: the states differ by shape as on orders and invoices, and none is red.
     private func dot(_ status: L17MyTplStatus) -> some View {
-        HStack(spacing: CheinRadius.xs * 0.75) {
-            Circle()
-                .fill(status.tint)
-                .frame(width: L17MyTplMetric.dot, height: L17MyTplMetric.dot)
-                .accessibilityHidden(true)
-            Text(status.label.text(lang))
-                .foregroundStyle(CheinColor.textSecondary)
-                .lineLimit(1)
-        }
-        .fixedSize()
+        CheinStatusDot(status.label.text(lang), tone: status.tone)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     // MARK: actions

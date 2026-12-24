@@ -516,6 +516,7 @@ struct L02ActivityList: View {
         L02TAPage(
             title: CheinCopy(zh: "官方活动", en: "Official events").text(lang),
             onBack: { session.pop() },
+            showsTrailing: L02Live.data == nil,
             trailing: { moreMenu },
             content: {
                 VStack(alignment: .leading, spacing: 0) {
@@ -923,6 +924,8 @@ fileprivate struct L02TAPage<Trailing: View, Content: View>: View {
     let onBack: () -> Void
     /// topic-list's search / map bring their own disc; activity-list's ⋯ keeps the bar's glass.
     var ownGlass = false
+    /// False when the page has no trailing action right now: the bar then draws no empty disc.
+    var showsTrailing = true
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
@@ -932,7 +935,7 @@ fileprivate struct L02TAPage<Trailing: View, Content: View>: View {
                 .padding(.bottom, CheinSpace.sectionTop)
         }
         .scrollDismissesKeyboard(.interactively)
-        .l02SNBar(title, ownGlass: ownGlass, onBack: onBack, trailing: trailing)
+        .l02SNBar(title, ownGlass: ownGlass, showsTrailing: showsTrailing, onBack: onBack, trailing: trailing)
     }
 }
 

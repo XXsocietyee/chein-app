@@ -615,9 +615,11 @@ struct L17TopicDetail: View {
                         ZStack(alignment: .bottom) {
                             if showsJourney { journey.padding(.bottom, 30) } else { Color.clear.frame(height: 30) }
                             if state == "route" {
+                                // Reaches up over the rows above without taking height: a short 我的旅程 kept a gap here.
                                 Color.clear
                                     .frame(height: lead)
                                     .id("route-start")
+                                    .frame(height: 0, alignment: .bottom)
                                     .allowsHitTesting(false)
                             }
                         }
@@ -981,6 +983,8 @@ struct L17TopicDetail: View {
                         .frame(minHeight: CheinHit.minimum)
                 }
             }
+            // 已截止 and 本期已售罄 have no link: the same row height, so they stand as far from both neighbours.
+            .frame(minHeight: CheinHit.minimum)
             .font(.chein(.subhead, weight: .medium))
             .padding(.horizontal, CheinSpace.side)
             // `.r2a-status` sits 18 pt under the hero text; the publisher row already holds a 44 pt hit height.

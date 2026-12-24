@@ -256,9 +256,9 @@ class DiscoverBarOwnGlass(unittest.TestCase):
 
     def test_bar_can_be_told(self):
         part = body(read("L02Discover/L02SNKit.swift"), "struct L02SNBar<Trailing: View>: ViewModifier {", 2400)
-        self.assertIn("if Trailing.self != EmptyView.self && ownGlass {", part)
+        self.assertIn("if showsTrailing && Trailing.self != EmptyView.self && ownGlass {", part)
         self.assertIn(".l02OwnGlass()", part)
-        self.assertIn("if Trailing.self != EmptyView.self && !ownGlass {", part)
+        self.assertIn("if showsTrailing && Trailing.self != EmptyView.self && !ownGlass {", part)
 
     def test_topic_list_not_activity_list(self):
         text = read("L02Discover/TopicActivity.swift")
