@@ -193,6 +193,7 @@ struct CheckoutView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .accessibilityHint(t("在地图中打开集合点", "Opens the meeting point"))
+            .cheinMenuSource()
         }
         .padding(.top, 8)
     }

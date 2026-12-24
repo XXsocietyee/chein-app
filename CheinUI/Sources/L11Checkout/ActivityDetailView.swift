@@ -105,6 +105,7 @@ struct ActivityDetailView: View {
                     }
                 }
                 .modifier(L11LiveMenuAnchor())
+                .cheinMenuSource()
             }
         }
     }
@@ -242,6 +243,7 @@ struct ActivityDetailView: View {
                     CheinPaperLeadIcon("mappin")
                 }
                 .accessibilityLabel(pair("集合点 \(activity.address.zh)", "Meeting point \(activity.address.en)"))
+                .cheinMenuSource()
                 CheinPaperRow(
                     pair("主题路线", "Topic route"),
                     subtitle: activity.templates.first?.name.text(lang),
