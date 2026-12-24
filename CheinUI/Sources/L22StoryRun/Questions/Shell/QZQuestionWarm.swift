@@ -7,7 +7,9 @@ import SwiftUI
 @MainActor public enum QZQuestionWarm {
     /// 玩家还在读故事的时候，先把下一道题的着色器编好，点了不用等。编过的系统自己记着，再叫一次不花时间。
     /// iOS 17 没有这个办法：第一次画的时候才编，正好盖在字变成题的那一秒里。
-    public static func ready(_ kind: QZKind, look: Look) async {
+    public static func ready(_ question: QZQuestion, look: Look) async {
+        let kind = question.body.kind
+        await stock(question.body, look)
         #if canImport(UIKit)
         guard #available(iOS 18.0, *) else { return }
         for (shader, use) in shaders(kind, look) {
@@ -15,6 +17,20 @@ import SwiftUI
             try? await shader.compile(as: use)
         }
         #endif
+    }
+
+    /// 公用的颗粒表第一次用才算，选图的图第一次看才下：都挪到读故事的时候，点了就有。
+    private static func stock(_ body: QZBody, _ look: Look) async {
+        switch body {
+        case .match: await Task.detached(priority: .utility) { _ = QZMatchGrain.shared }.value
+        case .spell: await Task.detached(priority: .utility) { _ = QZSpellGrain.shared }.value
+        case .image(let items):
+            await Task.detached(priority: .utility) { _ = QZImageGrain.shared }.value
+            for item in items where !Task.isCancelled { _ = await QZImageShelf.load(item) }
+        case .choice where look.choiceStyle == .dot: _ = await QZChoiceDotWearArt.load()
+        case .choice, .sorting, .order: await Task.detached(priority: .utility) { _ = QZOrderNoise.tables }.value
+        case .story: break
+        }
     }
 
     #if canImport(UIKit)
