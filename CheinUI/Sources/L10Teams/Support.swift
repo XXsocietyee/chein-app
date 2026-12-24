@@ -1096,6 +1096,7 @@ private struct L10SystemBar: ViewModifier {
                     }
                     if let item = trailing ?? extraTrailing {
                         ToolbarItem(placement: .topBarTrailing) { item }
+                            .l10OwnGlass()
                     }
                 }
                 .navigationBarTitleDisplayMode(.inline)
@@ -1108,6 +1109,18 @@ private struct L10SystemBar: ViewModifier {
         #else
         content
         #endif
+    }
+}
+
+private extension ToolbarContent {
+    /// The trailing buttons draw their own circles and capsules; iOS 26 would add a shared glass capsule behind them.
+    @ToolbarContentBuilder
+    func l10OwnGlass() -> some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
     }
 }
 
