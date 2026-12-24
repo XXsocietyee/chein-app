@@ -166,3 +166,23 @@ private func review(id: String = "88", member: Int? = 7) -> L03LiveReview {
     #expect(!rule(.answer, photo: true).challengeFinishes)
     #expect(!rule(.code, photo: true).challengeFinishes)
 }
+
+/// The scan frame stays centred with room, shrinks at the largest text sizes, and the hint never goes under the ×.
+@Test func scanFrameStaysCentredAndShrinksForLargeText() {
+    // 402 × 874 phone, default text.
+    let roomy = L03ScanLayout.place(width: 402, height: 874, top: 111, bottom: 34, hint: 60, below: 62)
+    #expect(roomy.side == L03ScanLayout.preferred)
+    #expect(roomy.frameTop == (874 - L03ScanLayout.preferred) / 2)
+    // 375 × 667 phone at accessibility5: tall hint and block.
+    let large = L03ScanLayout.place(width: 375, height: 667, top: 72, bottom: 0, hint: 220, below: 160)
+    #expect(large.side < L03ScanLayout.preferred)
+    #expect(large.side >= L03ScanLayout.minimum)
+    #expect(large.hintTop >= 72)
+    #expect(large.frameTop + large.side + L03ScanLayout.gap + 160 <= 667)
+    // No room at all: the minimum frame, the hint still below the ×, the column scrolls.
+    let tight = L03ScanLayout.place(width: 320, height: 568, top: 72, bottom: 0, hint: 300, below: 200)
+    #expect(tight.side == L03ScanLayout.minimum)
+    #expect(tight.hintTop == 72)
+    // A narrow phone caps the frame by its width.
+    #expect(L03ScanLayout.place(width: 280, height: 874, top: 111, bottom: 34, hint: 60, below: 62).side == 232)
+}
