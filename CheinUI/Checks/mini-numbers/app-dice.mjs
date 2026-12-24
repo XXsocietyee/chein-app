@@ -1,0 +1,39 @@
+// App 骰子：时间表、输赢那段、加成那一排、路线、大字，从 Swift 照抄成 JS。时间一律换成毫秒。
+import {sin, pow, min, max, abs, floor, PI, hypot} from './math.mjs';
+import {clamp} from './app-enter.mjs';
+const close = g => ({0: 1, 1: 1, 2: .85, 3: .4}[abs(g)] ?? 0), sm = x => { const u = clamp(x); return u * u * (3 - 2 * u); };
+/* Duel/Logic/SRDuelTimeline.swift tense */
+export const tense = r => (r.crit || r.lucky ? .7 : r.n >= r.need ? .5 * close(r.n - r.need) : close(r.total - r.need));
+/* Duel/Logic/SRDuelLayout.swift SRDuelRowPlan：r.count 是摆出来几样 */
+export function row(r) {
+  const gap = r.total - r.need, t = tense(r), first = r.kind === 'first', sure = r.n >= r.need, near = !sure && abs(gap) < 3, way = !r.count ? 'bare' : r.crit ? 'twenty' : 'fly', over = way === 'fly' && !sure && gap >= 0;
+  const step = r.count > 3 ? 140 : 160, flight = (sure ? 220 : near || gap >= 0 ? 250 : 230) + 60, gather = sure ? 200 : over ? 60 : 260, ending = !sure && gap < 0 && near && !first ? 160 : first ? 0 : 90, hold = {bare: 180 + 120 * (first ? 0 : t), twenty: 260, fly: 180 + 120 * (sure ? .2 : t)}[way];
+  if (r.lucky) return {handoff: 750 + 280}; if (way === 'twenty') return {hold, handoff: hold}; if (way === 'bare') return {hold, handoff: hold + ending};
+  const go = Array.from({length: r.count}, (_, i) => hold + i * step), start = go[r.count - 1] + flight + gather + (over ? 400 : 0); return {hold, go, flight, start, total: start + 230, handoff: start + 230 + 300 + ending};
+}
+/* Win/Logic/SRWinPlan.swift */
+const TIMES = {edge: {run: 420, last: 230, still: 260, stop: 90}, win: {run: 380, last: 90, still: 170, stop: 60}, big: {run: 300, still: 110, stop: 50}, crit: {run: 170, still: 430, stop: 100}, near: {run: 420, last: 230, reach: 460, ebb: 620}, far: {run: 380, reach: 90, ebb: 760}, lucky: {run: 280, lose: 260, pull: 320, still: 200, stop: 110}};
+const TAILS = {first: {edge: 1625, win: 1270, big: 880, crit: 2015, near: 1250, far: 1150, lucky: 1700}, mid: {edge: 1380, win: 1150, big: 960, crit: 1850, near: 880, far: 880, lucky: 1600}, end: {edge: 2150, win: 1700, big: 1300, crit: 2500, near: 1500, far: 1750, lucky: 2000}};
+export function win(tier, kind, total, need, elapsed, again, leaped) {
+  const cells = max(1, need), reached = tier === 'crit' ? cells : min(cells, max(0, total)), ok = tier !== 'near' && tier !== 'far', t = {last: 0, lose: 0, pull: 0, still: 0, reach: 0, stop: 0, ebb: 0, ...TIMES[tier]}, pace = {first: 1, mid: .74, end: .86}[kind] * (leaped ? .66 : 1), tail = again && !ok ? 950 : TAILS[kind][tier];
+  const share = tier === 'lucky' ? 1 : t.last > 0 ? (reached - min(2, reached)) / cells + .25 : reached / cells + .15, p = {tier, cells, reached, run: t.run * pace * share, last: t.last * pace, lose: t.lose * pace, pull: t.pull * pace, still: t.still * pace, reach: t.reach * pace, ebb: t.ebb * pace, stop: t.stop};
+  const touch = () => p.run + p.last * min(2, reached), moving = () => touch() + p.lose + p.pull + p.still + p.reach + p.stop + p.ebb, budget = 3850 - elapsed; if (moving() + 500 > budget) { const k = max(.2, (budget - 500) / moving()); for (const q of ['run', 'last', 'lose', 'pull', 'still', 'reach', 'stop', 'ebb']) p[q] *= k; }
+  p.tail = min(tail, max(500, budget - moving())); p.touch = touch(); p.release = moving() - (ok ? p.stop : p.ebb); p.end = moving() + p.tail; p.past = tier === 'win' || tier === 'big' ? min(11, max(2, total - need)) : tier === 'crit' ? 11 : 0;
+  p.head = x => { const slow = p.last > 0 ? min(2, reached) : 0, fast = reached - slow; if (!slow) { const u = min(1, x / max(p.touch, 1e-6)); return reached * (tier === 'crit' ? u * u : u); } if (x < p.run) return fast * x / max(p.run, 1e-6); const u = (x - p.run) / p.last, s = floor(u); return min(reached, fast + s + sm((u - s) / .75)); }; return p;
+}
+/* Duel/Logic/SRDuelTimeline.swift SRDuelPath.offset */
+export const path = {
+  stardust(t, dx, dy) { const e = t * t * (3 - 2 * t), a = sin(e * PI) * 46 * (dx < 0 ? 1 : -1); return [dx * e + a * .9, dy * e + a * .35, e * 200]; }, paper(t, dx, dy) { const e = 1 - pow(1 - t, 1.6); return [dx * e + sin(t * 9) * 17 * (1 - t), dy * e - sin(t * PI) * 34, sin(t * 9 + 1) * 34 * (1 - t)]; },
+  survival(t, dx, dy) { const h = min(3, floor(t * 3 + 1e-6)), u = clamp((t * 3 - h) * 2.1), e = min(1, (h + u * u * (3 - 2 * u)) / 3); return [dx * e, dy * e - sin(u * PI) * 26, 0]; }, cyber(t, dx, dy) { const l = abs(dx) + abs(dy) || 1, k = abs(dy) * .55 / l, m = k + abs(dx) / l, e = t * t * .4 + t * .6; return e < k ? [0, dy * .55 * e / k, 0] : e < m ? [dx * (e - k) / (m - k), dy * .55, 0] : [dx, dy * (.55 + .45 * (1 - m > 0 ? (e - m) / (1 - m) : 1)), 0]; }};
+/* Duel/Logic/SRDuelLayout.swift SRDuelLead */
+export function curve(x, x1 = .16, y1 = 1, x2 = .3, y2 = 1) { if (!(x > 0)) return 0; if (!(x < 1)) return 1; const ax = (s, p, q) => { const r = 1 - s; return 3 * r * r * s * p + 3 * r * s * s * q + s * s * s; }; let a = 0, b = 1; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (ax(m, x1, x2) < x) a = m; else b = m; } return ax((a + b) / 2, y1, y2); }
+export const lead = {delay: (l, i) => 450 + (i + l * 5) * 42, long: 960, pose(ms) { const K = [[0, [0, 12, 1.08, 12, 1.42]], [.58, [1, 1.6, -.09, -4, .92]], [.78, [1, .4, .035, 1.5, 1.04]], [1, [1, 0, 0, 0, 1]]], u = clamp(ms / 960), i = u < .58 ? 0 : u < .78 ? 1 : 2, k = curve((u - K[i][0]) / (K[i + 1][0] - K[i][0])); return K[i][1].map((v, j) => v + (K[i + 1][1][j] - v) * k); }};
+/* Die/Logic/SRDieRigid.swift SRDieYard、SRDieLaunch。R 2.05，INNER 是内切球半径 */
+export const R = 2.05, INNER = (p => p * p / Math.sqrt(3) / Math.sqrt(p * p + 1))((1 + Math.sqrt(5)) / 2);
+export const yard = c => { const near = 9.6 * c.focal / max(20, c.line(.885) - c.horizon), far = 8.2 * c.focal / max(20, c.line(.655) - c.horizon); return {near, far, middle: (near + R + far) / 2, half: d => c.width / 2 * d / c.focal - R - 16 * d / c.focal}; };
+export function launch(v, p0, y, u) { const p = [...p0], sp = hypot(...v), tap = sp < .12; if (p[1] < INNER * R) p[1] = INNER * R; const pw = tap ? .34 + u() * .22 : clamp(sp / 2.6, .08, 1), sx = tap ? (u() - .5) * 1.1 : v[0], fwd = tap ? pw : clamp(-v[1] / 2.6) * .8 + pw * .2, fw = clamp(y.middle + p[2], -4, 7) * .55 + 5 * fwd, side = clamp(sx * 6.5, -13, 13) - (tap ? p[0] * .5 : 0), up = (p[1] > R * 2 ? 6 : 13) + 9 * pw - max(0, p[1] - R * 3) * .8, k = 1.1 + 1.5 * pw + .8 * (u() - .5);
+  const air = (up + Math.sqrt(up * up + 100 * max(0, p[1] - R))) / 50, to = clamp(-p[2] + fw * air, y.near + R * .5, y.far), wide = max(.5, y.half(to)); return {power: pw, v: [clamp(p[0] + side * air, -wide, wide) / air - p[0] / air, up, -(to + p[2]) / air], w: [-fw / R * k - (u() - .3) * 8 * pw, (u() - .5) * 9, -side / R * k - (u() - .5) * 10]}; }
+/* Duel/Logic/SRDuelGrains.swift SRDuelBar、SRDeal.swift */
+export const bar = (n, avail) => { const w = max(120, min(342, avail)), u = max(1, min((w - 84) / max(1, n), 34)), l = (w - n * u - 84) / 2; return {w, u, l, knobs: v => [l + v.hp * u + 21, l + 63 + (v.hp + v.sta) * u], mid: (i, v) => l + (i + .5) * u + (i >= v.hp ? 42 : 0) + (i >= v.hp + v.sta ? 42 : 0), heads(v) { const a = l + v.hp * u, b = l + 42 + (v.hp + v.sta) * u, g = min(92, w / 3), c = [(l + a) / 2, (a + 42 + b) / 2, (b + 42 + w - l) / 2]; c[0] = clamp(c[0], 34, w - 34 - 2 * g); c[2] = clamp(c[2], 34 + 2 * g, w - 34); c[1] = clamp(c[1], c[0] + g, c[2] - g); if (c[1] - c[0] < g) c[0] = c[1] - g; return c; }}; };
+export const deal = n => { const q = floor(n * .25 + .5); let hp = q, luck = q, sta = n - 2 * q; while (sta > 10) { sta--; if (hp < 5) hp++; else luck++; } return {hp, sta, luck}; };
+export const move = (v, j, to, n) => { let a = v.hp, b = v.hp + v.sta; const c = (x, l, h) => min(h, max(l, x)); if (!j) { a = c(to, max(1, n - 15), min(5, n - 1)); b = c(b, max(a + 1, n - 5), min(n, a + 10)); } else { b = c(to, max(n - 5, 2), min(n, 15)); a = c(a, max(1, b - 10), min(5, b - 1)); } return {hp: a, sta: b - a, luck: n - b}; };

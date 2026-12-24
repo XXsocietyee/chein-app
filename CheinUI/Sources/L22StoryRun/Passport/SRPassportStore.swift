@@ -66,7 +66,7 @@ final class SRPassportStore: @unchecked Sendable {
     private static func things(_ content: SRPassportContent, art: any SRPassportArt, camera: SRPassportCamera, scale: CGFloat, kit: SRPassportKit) -> [Thing] {
         let ratio = content.sticker.map { Double($0.width) / Double(max(1, $0.height)) }
         let all = SRPassportLayout.front(photos: min(2, content.stops.filter { $0.photo != nil }.count), stickerRatio: ratio, width: camera.width)
-            + SRPassportLayout.tally(stops: content.stops.count, items: content.items.count, hasDice: !content.dice.isEmpty, width: camera.width, height: camera.height)
+            + SRPassportLayout.tally(stops: content.stops.count, clues: content.clues, items: content.items.count, dice: content.dice.count, width: camera.width, height: camera.height)
         return all.compactMap { place in
             let size = CGSize(width: place.width, height: place.height), name: String, note: String, picture: CGImage?
             switch place.kind {

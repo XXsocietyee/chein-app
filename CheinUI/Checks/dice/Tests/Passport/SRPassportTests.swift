@@ -156,7 +156,7 @@ final class SRPassportTests: XCTestCase {
     func testThingsStayOnThePageAndLandInTime() {
         for (w, h) in Self.screens { for stops in 0...12 { for items in 0...5 {
             let camera = SRPassportCamera(width: w, height: h)
-            for thing in SRPassportLayout.tally(stops: stops, items: items, hasDice: true, width: camera.width, height: camera.height) {
+            for thing in SRPassportLayout.tally(stops: stops, clues: 1, items: items, dice: 3, width: camera.width, height: camera.height) {
                 XCTAssertGreaterThan(thing.width, 0)
                 XCTAssertLessThanOrEqual(abs(thing.x) + thing.width / 2, camera.width / 2 + 1, "\(w) \(stops) \(items) \(thing.kind)")
                 XCTAssertLessThanOrEqual(thing.at + SRPassportThing.fallLong, T.Tally.long - T.Tally.turn.to)

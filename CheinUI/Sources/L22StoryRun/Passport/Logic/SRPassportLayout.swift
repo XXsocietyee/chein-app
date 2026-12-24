@@ -42,9 +42,9 @@ enum SRPassportLayout {
     }
 
     /// 清点：上页最后一站放大压住右边，其余排成一格格，跟它同一条底边；下页一条底边，第一件最大。
-    /// hasDice：掷出的点数印在下页上半，东西就只占下面六成多。
-    static func tally(stops n: Int, items: Int, hasDice: Bool, width w: Double, height: Double) -> [SRPassportThing] {
-        let pad = (w * 0.055).rounded(), W = w - pad * 2, H = height - pad * 2, dt = min(110, 620 / Double(max(1, n))), spread = SRPassportScript.last
+    /// 掷出的点数印在下页上半，有骰子东西就只占下面六成多。每样几时落由 SRPassportTally 算。
+    static func tally(stops n: Int, clues: Int, items: Int, dice: Int, width w: Double, height: Double) -> [SRPassportThing] {
+        let pad = (w * 0.055).rounded(), W = w - pad * 2, H = height - pad * 2, times = SRPassportTally(stops: n, clues: clues, items: items, dice: dice), spread = SRPassportScript.last
         var random = DGRandom(seed: 41), all: [SRPassportThing] = []
         func roll() -> Double { Double.random(in: 0..<1, using: &random) }
         func put(_ kind: SRPassportThing.Kind, _ isLow: Bool, _ a: Double, _ b: Double, _ x: Double, _ y: Double, _ turn: Double, _ at: Double) {
@@ -64,25 +64,21 @@ enum SRPassportLayout {
             let wide = Double(c) * a + Double(c - 1) * gx, x0 = pad + (isBig ? max(0, W - wide - bw - gap * 1.8) : W - wide) / 2
             for i in 0..<rest {
                 let up = Double(q - 1 - i / c)
-                put(.stop(i), false, a, a * 1.2, x0 + Double(i % c) * (a + gx), bottom - (up + 1) * a * 1.2 - up * gap, (roll() - 0.5) * 3.4, Double(i) * dt)
+                put(.stop(i), false, a, a * 1.2, x0 + Double(i % c) * (a + gx), bottom - (up + 1) * a * 1.2 - up * gap, (roll() - 0.5) * 3.4, times.stops[i])
             }
-            if isBig { put(.stop(n - 1), false, bw, bh, x0 + wide + gap * 1.8, bottom - bh, 1.4, Double(rest) * dt) }
+            if isBig { put(.stop(n - 1), false, bw, bh, x0 + wide + gap * 1.8, bottom - bh, 1.4, times.stops[n - 1]) }
         }
-        let count = min(4, items)
+        let count = min(SRPassportTally.most, items)
         if count > 0 {
             let size = [1, 0.78, 0.68, 0.6], total = size.prefix(count).reduce(0, +), gap = -4.0, gaps = gap * Double(count - 1)
-            let one = min(hasDice ? H * 0.64 : H, (W - gaps) / total), start = itemsAt(stops: n)
+            let one = min(dice > 0 ? H * 0.64 : H, (W - gaps) / total)
             var x = pad + max(0, W - one * total - gaps) / 2
             for i in 0..<count {
                 let z = one * size[i]
-                put(.item(i), true, z, z, x, height - pad - z * 0.95, (i % 2 == 0 ? -1 : 1) * (1 + roll() * 2), start + Double(i) * 80)
+                put(.item(i), true, z, z, x, height - pad - z * 0.95, (i % 2 == 0 ? -1 : 1) * (1 + roll() * 2), times.items[i])
                 x += z + gap
             }
         }
-        // 东西太多就压紧一点，最后一样落完还剩一口气。
-        if let end = all.map(\.at).max(), end > 1210 { for i in all.indices { all[i].at *= 1210 / end } }
         return all
     }
-    /// 站都落完以后，歇一下才轮到东西。
-    static func itemsAt(stops n: Int) -> Double { Double(n) * min(110, 620 / Double(max(1, n))) + 130 }
 }
