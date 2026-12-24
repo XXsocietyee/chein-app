@@ -163,7 +163,7 @@ struct U3ImNewSheet: View {
             // The module's one state box (im-list, blocked-users): symbol, bold title, one line, one button.
             ScrollView {
                 L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "联系人加载失败", en: "Couldn't load contacts"),
-                            detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
+                            detail: L06StateCopy.network,
                             actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                     if live { Task { await loadLive() } } else { retried = true }
                 }

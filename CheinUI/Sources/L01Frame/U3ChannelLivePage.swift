@@ -451,7 +451,7 @@ struct U3ChannelLivePage: View {
         L01ChanStateBox(
             symbol: trouble == .offline ? "wifi.slash" : "exclamationmark.triangle",
             title: trouble == .offline ? CheinCopy(zh: "网络未连接", en: "No connection") : CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
-            detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
+            detail: Self.networkLine,
             actionTitle: CheinCopy(zh: "重试", en: "Retry")
         ) { read(force: true) }
         .padding(.top, Self.stateClearance)
@@ -460,6 +460,9 @@ struct U3ChannelLivePage: View {
     /// The 消息 empty state's room above the symbol (L06StateBox: 28 + 28 pt), so the two rings around the 64 pt tile
     /// stay clear of the search field and the 消息 title; the box itself brings `CheinSpace.sectionTop`.
     static let stateClearance: CGFloat = CheinRadius.l * 2 - CheinSpace.sectionTop
+    /// The failed list's second line, the same sentence as the L06 pages (`L06StateCopy.network`; L01Frame cannot import
+    /// L06Messages).
+    static let networkLine = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
 
     @ViewBuilder
     private func offlineBanner(top: CGFloat) -> some View {

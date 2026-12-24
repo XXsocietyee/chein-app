@@ -70,7 +70,7 @@ struct U3ImRequestsInbox: View {
                             .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
                     case "error":
                         L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "私信请求加载失败", en: "Couldn't load message requests"),
-                                    detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
+                                    detail: L06StateCopy.network,
                                     actionTitle: CheinCopy(zh: "重试", en: "Retry"), action: retry)
                             .padding(.top, CheinSpace.sectionTop * 2)
                     default:

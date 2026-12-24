@@ -192,7 +192,7 @@ struct IMListView: View {
         case "error":
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"), detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+                    L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"), detail: L06StateCopy.network, actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                         reload()
                     }
                 }

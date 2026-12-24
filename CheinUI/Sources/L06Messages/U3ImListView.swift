@@ -141,7 +141,7 @@ struct U3ImListView: View {
             L06ListSkeleton(rows: 6, lead: t == .notices ? 44 : 56).frame(maxHeight: .infinity, alignment: .top)
         case "error":
             L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
-                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
+                        detail: L06StateCopy.network,
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")) { Task { await reload() } }
                 .frame(maxHeight: .infinity)
         case "unavailable":
@@ -321,7 +321,7 @@ struct U3ImListView: View {
             L06ListSkeleton(rows: 6, lead: 44).frame(maxHeight: .infinity, alignment: .top)
         case "error":
             L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "通知加载失败", en: "Couldn’t load notifications"),
-                        detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
+                        detail: L06StateCopy.network,
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")) { Task { await loadNotices() } }
                 .frame(maxHeight: .infinity)
         case "empty":
