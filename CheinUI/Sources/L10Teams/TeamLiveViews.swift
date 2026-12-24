@@ -294,7 +294,7 @@ struct TeamDetailLiveView: View {
     @State private var writing = false
 
     var body: some View {
-        L10Scaffold(title: title, collapsesTitle: true, teamPage: true, trailing: AnyView(toolbarCircles)) {
+        L10Scaffold(title: title, collapsesTitle: true, teamPage: true, teamFooter: playFooter, trailing: AnyView(toolbarCircles)) {
             VStack(alignment: .leading, spacing: 0) {
                 if isLoaded {
                     content
@@ -462,6 +462,17 @@ struct TeamDetailLiveView: View {
         #else
         return nil
         #endif
+    }
+
+    /// 回到游戏 (team.js:133) while the team plays: play-session with the team's own activity id; none without one.
+    private var playFooter: AnyView? {
+        guard let team = loadedTeam, team.phase == .playing, let activityID = team.activityID else { return nil }
+        return AnyView(
+            CheinButton(CheinCopy(zh: "回到游戏", en: "Back to game").text(lang)) {
+                router.to(CheinLink.to("play-session"), params: ["activityId": String(activityID)])
+            }
+            .padding(.horizontal, CheinSpace.side)
+        )
     }
 
     private var loadedTeam: L10TeamDetailData? {

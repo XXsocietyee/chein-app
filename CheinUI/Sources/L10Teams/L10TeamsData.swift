@@ -250,12 +250,14 @@ public struct L10TeamDetailData: Sendable, Equatable {
     public let canDisband: Bool
     /// The viewer leads a recruiting team whose join mode is known: the 公开招募 switch may change it.
     public let canChangeJoinMode: Bool
+    /// The activity the team plays (`ownerType` 2, `ownerId`): 回到游戏 opens play-session with it. Nil when unknown.
+    public let activityID: Int?
 
     public init(id: Int, title: String, joinedCount: Int?, maxMembers: Int?, inviteCode: String?,
                 members: [L10TeamMemberData], leader: Bool, canLeave: Bool,
                 phase: L10TeamPhase? = nil, publicRecruitment: Bool? = nil,
                 validTickets: Int? = nil, pendingApplications: Int? = nil,
-                canDisband: Bool = false, canChangeJoinMode: Bool = false) {
+                canDisband: Bool = false, canChangeJoinMode: Bool = false, activityID: Int? = nil) {
         self.id = id
         self.title = title
         self.joinedCount = joinedCount
@@ -270,6 +272,7 @@ public struct L10TeamDetailData: Sendable, Equatable {
         self.pendingApplications = pendingApplications
         self.canDisband = canDisband
         self.canChangeJoinMode = canChangeJoinMode
+        self.activityID = activityID
     }
 }
 

@@ -389,7 +389,8 @@ final class L10TeamsLive: L10TeamsData {
             validTickets: detail.seats?.paidOccupied,
             pendingApplications: detail.seats?.pendingApplications,
             canDisband: TeamAction.disband(teamID: id).isAllowed(detail: detail),
-            canChangeJoinMode: TeamAction.changeJoinMode(teamID: id, mode: detail.team.joinMode == .publicApplication ? .invitation : .publicApplication).isAllowed(detail: detail)
+            canChangeJoinMode: TeamAction.changeJoinMode(teamID: id, mode: detail.team.joinMode == .publicApplication ? .invitation : .publicApplication).isAllowed(detail: detail),
+            activityID: detail.team.ownerType == 2 ? detail.team.ownerID.flatMap { (owner: Int) -> Int? in owner > 0 ? owner : nil } : nil
         ))
     }
 
