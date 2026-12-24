@@ -681,6 +681,18 @@ final class L14Session: ObservableObject {
         invoice.title ?? titles.first { $0.id == invoice.titleID }
     }
 
+    /// 抬头 of an application. Live without a title on the record: a dash, never an invented 个人抬头.
+    func titleName(_ title: L14Title?) -> String {
+        if let title { return title.name(lang) }
+        return live != nil ? "—" : t(L14Copy.personalTitle)
+    }
+
+    /// 单位 / 个人 of an application; nil (no 类型 row, no word) live when the record has no title.
+    func titleKindWord(_ title: L14Title?) -> String? {
+        if title == nil, live != nil { return nil }
+        return t(title?.kind == .company ? L14Copy.company : L14Copy.personal)
+    }
+
     func detailKey(for invoice: L14Invoice) -> String {
         switch route.state {
         case "issued": return "issued"

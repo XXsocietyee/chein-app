@@ -79,4 +79,17 @@ import Testing
     #expect(L14Lead.weChat.tint == CheinColor.textPrimary)
     #expect(L14Lead.weChat.tint != CheinPaper.discGreen)
 }
+/// 抬头 / 类型 are never invented: live without a title the name is a dash and the 类型 row goes.
+@MainActor @Test func invoiceTitleIsNeverInventedLive() throws {
+    let live = L14Session(pageID: "invoice-detail", state: "normal", lang: .zh, params: ["id": "a"],
+                          data: L14WalletFixtureData(try L14WalletFixtureDataTests.doc(.member)))
+    #expect(live.titleName(nil) == "—")
+    #expect(live.titleKindWord(nil) == nil)
+    let company = L14Title(id: "t", kind: .company, nameZH: "上海城瘾文化科技有限公司", nameEN: "Shanghai Chengyin Culture", masked: nil, isDefault: false)
+    #expect(live.titleName(company) == "上海城瘾文化科技有限公司")
+    #expect(live.titleKindWord(company) == L14Copy.company.zh)
+    let samples = L14Session(pageID: "invoice-detail", state: "normal", lang: .zh, params: ["id": "a"], data: nil)
+    #expect(samples.titleName(nil) == L14Copy.personalTitle.zh)
+    #expect(samples.titleKindWord(nil) == L14Copy.personal.zh)
+}
 #endif

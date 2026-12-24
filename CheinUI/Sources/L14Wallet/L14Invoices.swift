@@ -95,10 +95,10 @@ struct L14InvoiceList: View {
     private func row(_ invoice: L14Invoice, divider: Bool) -> some View {
         let title = session.invoiceTitle(invoice)
         let company = title?.kind == .company
-        let kind = session.t(company ? L14Copy.company : L14Copy.personal)
+        let kind = session.titleKindWord(title) ?? ""
         return L14Row(
             lead: .title(company: company),
-            title: title?.name(session.lang) ?? session.t(L14Copy.personalTitle),
+            title: session.titleName(title),
             sub: [kind, session.t(invoice.created)].filter { !$0.isEmpty }.joined(separator: " · "),
             divider: divider,
             action: { session.go(CheinLink.to("invoice-detail"), invoiceID: invoice.id) },
@@ -435,8 +435,10 @@ struct L14InvoiceDetail: View {
                 if key == "rejected", !pending, let reason = session.rejectReason(invoice) {
                     L14InvoiceRow(key: session.t(L14Copy.rejectReason), value: session.t(reason))
                 }
-                L14InvoiceRow(key: session.t(L14Copy.titlesShort), value: title?.name(session.lang) ?? session.t(L14Copy.personalTitle), rule: key == "rejected" && !pending && session.rejectReason(invoice) != nil)
-                L14InvoiceRow(key: session.t(L14Copy.typeShort), value: title?.kind == .company ? session.t(L14Copy.company) : session.t(L14Copy.personal), rule: true)
+                L14InvoiceRow(key: session.t(L14Copy.titlesShort), value: session.titleName(title), rule: key == "rejected" && !pending && session.rejectReason(invoice) != nil)
+                if let kind = session.titleKindWord(title) {
+                    L14InvoiceRow(key: session.t(L14Copy.typeShort), value: kind, rule: true)
+                }
                 if let masked = title?.masked {
                     L14InvoiceRow(key: session.t(L14Copy.taxID), value: masked, rule: true)
                 }
