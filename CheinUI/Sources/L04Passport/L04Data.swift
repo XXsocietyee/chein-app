@@ -280,7 +280,7 @@ extension L04Data {
         L04BookPlace(glyph: "园", name: L04Copy.c("豫园", "Yu Garden")),
         L04BookPlace(glyph: "庙", name: L04Copy.c("城隍庙", "City God Temple")),
         L04BookPlace(glyph: "书", name: L04Copy.c("苏州河书店", "Suzhou Creek Bookshop"), poi: "p5"),
-        L04BookPlace(glyph: "门", name: L04Copy.c("老门柱", "Old gate post"), poi: "p3"),
+        L04BookPlace(glyph: "门", name: L04Copy.c("老门柱", "Old gatepost"), poi: "p3"),
         L04BookPlace(glyph: "楼", name: L04Copy.c("和平饭店", "Peace Hotel")),
         L04BookPlace(glyph: "乍", name: L04Copy.c("乍浦路桥", "Zhapu Road Bridge")),
         L04BookPlace(glyph: "香", name: L04Copy.c("香港路", "Hong Kong Road"))

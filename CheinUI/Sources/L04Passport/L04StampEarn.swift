@@ -222,7 +222,7 @@ struct L04StampEarnPage: View {
             case "locating": return (t("冬季·老城 · 第 10 枚", "Winter · Old Town · stamp 10"), t("正在定位", "Locating"), t("只用这一次，不记录轨迹", "Used once — no track is kept"))
             case "scan": return (t("\(stop.station) · 12 米", "\(stop.station) · 12 m"), t("对准站牌码", "Aim at the plate code"), t("站牌右下角", "Bottom right of the plate"))
             case "earned": return (t("\(stop.name) · 基础印章", "\(stop.name) · base stamp"), t("盖好了", "Stamped"), t("冬季·老城 10 / 12", "Winter · Old Town 10 / 12"))
-            case "merchant": return (t("绿波廊 · 到店核销", "Lübolang · redeemed in the shop"), t("商家彩色版已解锁", "Merchant colour version unlocked"), t("豫园 · 冬季·老城", "Yuyuan · Winter · Old Town"))
+            case "merchant": return (t("绿波廊 · 到店核销", "Lübolang · redeemed in the shop"), t("商家彩色版已解锁", "Merchant color version unlocked"), t("豫园 · 冬季·老城", "Yuyuan · Winter · Old Town"))
             case "far": return (t("\(stop.station) · \(distance)", "\(stop.station) · 340 m"), t("再走近一点", "Get a little closer"), t("50 米内可盖章", "Stamp within 50 m"))
             case "already": return (stop.station, t("已经盖过了", "Already stamped"), t("每站一人一枚", "One per person per stop"))
             case "bad-code": return (t("\(stop.station) · 12 米", "\(stop.station) · 12 m"), t("不是这一站的码", "That code is for another stop"), t("请扫\(stop.station)站牌", "Scan the plate at \(stop.station)"))
@@ -249,7 +249,7 @@ struct L04StampEarnPage: View {
                     .disabled(true)
             case "scan":
                 CheinCapsuleButton(t("扫站牌码", "Scan plate code")) { state = "earned" }
-                CheinCapsuleButton(t("打开手电筒", "Turn on the torch"), kind: .secondary, haptic: .light) { toast = t("已打开手电筒", "Torch on") }
+                CheinCapsuleButton(t("打开手电筒", "Turn on the flashlight"), kind: .secondary, haptic: .light) { toast = t("已打开手电筒", "Flashlight on") }
             case "earned", "merchant":
                 CheinCapsuleButton(t("查看印章册", "Open the stamp book")) { openBook() }
                 CheinCapsuleButton(t("完成", "Done"), kind: .secondary, haptic: .light) { finish() }
