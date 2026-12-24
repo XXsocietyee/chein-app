@@ -389,7 +389,7 @@ struct L17TemplateDetail: View {
             L17TplStatusLine(tint: CheinColor.warning, word: L17Copy("已下架", "Off the shelf"), link: L17Copy("重新上架", "Relist"), action: relist)
         } else if mine, session.pageState == "rejected" {
             // Live: the row knows only that review didn't pass; the sample's reason is not drawn as a real one.
-            L17TplStatusLine(tint: CheinColor.destructive, word: L17Live.isLive ? L17Copy("未通过", "Not approved") : L17Copy("未通过 · 封面含第三方商标", "Not approved · cover has a trademark"), link: L17Copy("去修改", "Edit it")) {
+            L17TplStatusLine(tint: CheinPaper.coral, diamond: true, word: L17Live.isLive ? L17Copy("未通过", "Not approved") : L17Copy("未通过 · 封面含第三方商标", "Not approved · cover has a trademark"), link: L17Copy("去修改", "Edit it")) {
                 L17TplHandoff.gameID = game.id
                 session.go("template-editor", params: ["id": game.id, "scope": "my"])
             }

@@ -831,6 +831,8 @@ enum L17TplHit {
 /// `.r2a-status`: a dot + word, and a trailing accent link.
 struct L17TplStatusLine: View {
     let tint: Color
+    /// 未通过: the kit's diamond (`CheinStatusDot`), because a state is never red.
+    var diamond = false
     let word: CheinCopy
     var link: CheinCopy?
     var action: (() -> Void)?
@@ -839,7 +841,15 @@ struct L17TplStatusLine: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Circle().fill(tint).frame(width: 8, height: 8).accessibilityHidden(true)
+            Group {
+                if diamond {
+                    Rectangle().fill(tint).rotationEffect(.degrees(45)).scaleEffect(0.8)
+                } else {
+                    Circle().fill(tint)
+                }
+            }
+            .frame(width: 8, height: 8)
+            .accessibilityHidden(true)
             Text(word.text(lang)).foregroundStyle(CheinPaper.ink2)
             Spacer(minLength: 0)
             if let link, let action {
