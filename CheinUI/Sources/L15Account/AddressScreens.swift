@@ -168,6 +168,8 @@ struct AddressListScreen: View {
                     // `.r5-ini`: 42 pt seal disc with the name's first character in the serif face.
                     Text(String(person.name.prefix(1)))
                         .font(.cheinSerif(19, relativeTo: .body))
+                        // A seal (hidden from VoiceOver): it stays inside its disc at the largest text.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(CheinPaper.onSeal)
                         .frame(width: AccountMetrics.initial, height: AccountMetrics.initial)
                         .background(CheinPaper.seal, in: Circle())
