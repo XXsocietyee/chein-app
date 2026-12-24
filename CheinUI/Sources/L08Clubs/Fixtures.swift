@@ -22,6 +22,8 @@ struct L08Role {
     var joined: Bool { kind == "owner" || kind == "admin" || kind == "member" }
     var manage: Bool { kind == "owner" || kind == "admin" }
     var owner: Bool { kind == "owner" }
+    /// Club detail's ⋯: members, and signed-in non-members (举报 only). A signed-out guest has none (owner, 12-23).
+    func showsMore(signedIn: Bool) -> Bool { !owner && (joined || signedIn) }
     var reviewClub: Bool { ["guest-review", "pending", "rejected"].contains(state) }
     /// `memberPostAllowed` off hides the composer for ordinary members; owner and admins still post.
     var postAllowed: Bool { state != "member-nopost" }

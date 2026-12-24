@@ -816,8 +816,8 @@ struct ClubDetailPage: View {
                 sheet = .settings
             }
         }
-        // zz-club3: ⋯ replaces 退出 for a joined non-owner. Everyone else who doesn't own the club has 举报 alone in it.
-        if !role.owner && !terminal {
+        // zz-club3: ⋯ replaces 退出 for a joined non-owner; in the app a signed-in non-member has 举报 alone in it.
+        if !terminal && role.showsMore(signedIn: live != nil && CheinSafety.data?.isSignedIn == true) {
             headerIcon("ellipsis", CheinCopy(zh: "更多", en: "More"), large: large) {
                 sheet = .postMenu("club-more")
             }
