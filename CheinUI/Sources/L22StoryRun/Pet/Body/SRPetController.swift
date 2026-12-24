@@ -21,6 +21,10 @@ import UIKit
 
     struct Bubble: Equatable { var text: String, x = 0.0, y = 0.0 }
     @Published private(set) var bubble: Bubble?
+    /// 收场时让给右下角那只了：台上立刻不画，一屏只有一只。
+    @Published var isHandedOver = false
+    /// 截图用：停在这一刻，一帧也不再走。
+    var isHalted = false
     /// 手指点得到的一块。走着的时候不跟，站定了才挪过去。
     @Published private(set) var touch = SRPetPlace.Box(x: 0, y: 0, width: 0, height: 0)
 
@@ -160,6 +164,7 @@ import UIKit
 
     /// 走一帧；返回还要不要接着走，和要多密。
     fileprivate func step(_ dt: Double) -> Int {
+        if isHalted { canvas?.draw(self); return 0 }
         if dt > 0 { onFrame?(dt) }
         let wasWalking = walk.isWalking
         if wasWalking {

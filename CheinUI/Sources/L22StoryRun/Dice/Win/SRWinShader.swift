@@ -104,7 +104,7 @@ enum SRWinShader {
         float a0 = v[0].y * exp(-d * d / 26.0), db = distance(p, v[5].xy), b0 = v[0].z * exp(-db * db / 30.0);
         // 亮只留在骰子脚边和光走过的那一段，往外很快暗下去；放开那一下扫过去的亮四分之一秒就退干净
         float2 sg = v[5].xy - v[4].xy; float sk = clamp(dot(q, sg) / max(dot(sg, sg), 0.01), 0.0, 1.0), ds = length((q - sg * sk) * float2(1.0, 0.8));
-        float lane = exp(-ds * ds / 9.0) * 0.55 + exp(-d * d / 30.0) * 0.45, sweep = exp(-max(t, 0.0) * 9.0);
+        float lane = exp(-ds * ds / 5.0) * 0.5 + exp(-d * d / 13.0) * 0.5, sweep = exp(-max(t, 0.0) * 13.0);
         float L = on * near * (1.0 - sh) * mix(lane, fall, 0.35 * sweep) + a0 * 0.9;
         float dk = dim * (1.0 - clamp(on * (1.0 - sh) + a0 + b0, 0.0, 1.0));
         if (look == 1 && f.y < 0.0) dk += 0.34 * -f.y * lit;
@@ -142,7 +142,7 @@ enum SRWinShader {
         else { f = frontAt(q, d, float2(0.0), d, v); }
         float on = f.x * lit, fall = 1.0 / (1.0 + d * d * 0.0011), a = v[0].x * (1.0 - clamp(on, 0.0, 1.0));
         if (look == 1 && f.y < 0.0) a += 0.3 * -f.y * lit;
-        float3 c = cA * on * v[1].w * fall * (look == 0 ? 0.16 : look == 3 ? 0.3 : 0.55) * exp(-max(t, 0.0) * 9.0);
+        float3 c = cA * on * v[1].w * fall * (look == 0 ? 0.16 : look == 3 ? 0.3 : 0.55) * exp(-max(t, 0.0) * 13.0);
         if (look == 0) {
             float g = (d - v[1].x * 0.62) / max(2.5, v[1].x * 0.16);
             c += mix(cA, cF, 0.4) * G(g) * (grain(q, 4.6, 0.62) + grain(q + 91.0, 2.9, 0.7) * 0.7) * lit * 1.5 * exp(-t * 0.9);

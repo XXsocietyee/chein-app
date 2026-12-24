@@ -199,6 +199,8 @@ final class SRRunTests: XCTestCase {
         let camera = DGCamera(width: 390, height: 844)
         XCTAssertEqual(SRRunSetup.petTall(kind: .mid, camera: camera), 12.049, accuracy: 0.001)
         XCTAssertEqual(SRRunSetup.petTall(kind: .end, camera: camera), 13.215, accuracy: 0.001)
+        // 屏高一点就大一点，矮就小：大小跟着屏高走
+        XCTAssertEqual(SRRunSetup.petTall(kind: .mid, camera: DGCamera(width: 402, height: 874)), 11.763, accuracy: 0.001)
         for (y, want) in [(704.0, 731.0), (1200, 780), (-300, 200)] {
             let p = SRRunSetup.endOrigin(x: 24, y: y, width: 342, height: 54, screenHeight: 844)
             XCTAssertEqual([p.x, p.y, p.width], [195, want, 46])

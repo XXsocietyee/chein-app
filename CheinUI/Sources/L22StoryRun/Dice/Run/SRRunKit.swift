@@ -8,8 +8,8 @@ import SwiftUI
     private(set) var isFinished = false
     private var landing: (() -> Void)?
 
-    /// screen 是整屏多大；origin 已经换成从整屏左上角量起。
-    init(_ scene: SRRunScene, screen: CGSize, origin: (x: Double, y: Double, width: Double)?, reduced: Bool) {
+    /// corner 是这一屏的左上角在窗口哪里。screen 是整屏多大；origin 已经换成从整屏左上角量起。
+    init(_ scene: SRRunScene, screen: CGSize, corner: CGPoint, origin: (x: Double, y: Double, width: Double)?, reduced: Bool) {
         let camera = SRRunScene.camera(screen), look = scene.look, palette = scene.palette
         var input = SRRunSetup.input(pet: scene.pet, kind: scene.kind, need: scene.need, bonuses: scene.bonuses, stats: scene.stats, clue: scene.clue, lines: scene.lines, reduced: false)
         input.split = scene.split
@@ -36,16 +36,22 @@ import SwiftUI
 
         // 只留这三个回调，不留整个 View，免得谁也放不掉谁。
         let onLanded = scene.onLanded, onFinish = scene.onFinish, onGone = scene.onGone
-        let isFlying = scene.kind == .mid && origin != nil
+        let isMid = scene.kind == .mid, isFlying = isMid && origin != nil, onPet = scene.onPet, onBack = scene.onBack
+        let handOver = { [weak pet] in
+            guard let pet, !pet.reduced else { return }
+            let b = pet.place.cell
+            if onPet(CGRect(x: corner.x + b.x, y: corner.y + b.y, width: b.width, height: b.height)) { pet.isHandedOver = true }
+        }
         director.onFinish = { [weak self] receipt in
             guard let self, !isFinished else { return }
             isFinished = true
+            if isMid { handOver() }   // 结尾掷完去结局，那一页没有它
             landing = { onLanded(receipt) }
             onFinish(receipt)
             // 路上那颗还要飞 0.42 秒才到字后面，到了故事里那颗才换样子。
             if isFlying, !director.clock.reduced { director.clock.after(SRRunLedger.flyBack, exact: true) { [weak self] in self?.land() } } else { land() }
         }
-        director.onBack = scene.onBack
+        director.onBack = { handOver(); onBack() }
         director.onSplit = scene.onSplit
         director.onGone = { [weak self] in
             self?.land()

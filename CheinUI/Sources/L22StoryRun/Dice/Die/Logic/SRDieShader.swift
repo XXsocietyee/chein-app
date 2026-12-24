@@ -282,7 +282,9 @@ enum SRDieShader {
             float glint = pow(E, 1.3);
             float3 wt = mix(G, float3(1.0), 0.72);
             if (me > 0.5) {
-                float s2 = s + 0.05, aa = max(aw, 0.004) * 0.75, inn = smoothstep(-aa, aa, s2);
+                /* 字缩一成、往上提一点，不贴着那一面的底边 */
+                float2 qc = mix(q, (q + float2(0.0, 0.062)) * 1.1 - float2(0.0, 0.092), cr);
+                float s2 = carved(map, smp, u, f, qc) + 0.05, aa = max(aw * mix(1.0, 1.1, cr), 0.004) * 0.75, inn = smoothstep(-aa, aa, s2);
                 C = mix(C, mix(base * 0.045 + G * (0.012 + 0.10 * smoothstep(0.20, 0.30, ed)), mix(G, float3(1.0), 0.24 + 0.62 * smoothstep(0.03, 0.34, s2)), inn), cr);
             } else {
                 float nr = exp(-max(rad - 0.42, 0.0) * 4.5), band = (abs(dot(o, normalize(cross(fn, float3(0.3, 0.9, 0.1)))) - (sw * 3.0 - 1.5))) / 0.24, bd = exp(-band * band);
@@ -305,6 +307,8 @@ enum SRDieShader {
         float sh = u.shade.w * (exp(-r * r / (0.62 * a * a)) * 0.75 + exp(-r * r / (1.5 * a * a)) * 0.35) / (a * a);
         /* 贴着地的时候，脚底下那一块压实 */
         sh = max(sh, min(1.0, u.shade.w * 1.45) * exp(-pow(r / 0.80, 5.0)) * (1.0 - smoothstep(0.0, 0.55, y)));
+        /* 腾在半空：影子还在，越高越大越淡 */
+        sh = max(sh, min(0.85, u.shade.w * 1.7) * smoothstep(0.02, 0.4, y) * exp(-pow(r / (0.80 + 0.32 * y), 3.0)) / (1.0 + 0.42 * y));
         float z = 0.75 + y, l = z / pow(z * z + r * r, 1.5) * 0.66 * (1.0 - smoothstep(1.6, 4.0, r)) * (0.25 + 0.75 * smoothstep(0.45, 1.15, r)) * k;
         return float4(u.shade.xyz * sh + u.floorGlow.xyz * l, clamp(sh + l * u.ground.y, 0.0, 1.0));
     }

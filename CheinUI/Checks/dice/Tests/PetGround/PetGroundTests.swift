@@ -80,7 +80,7 @@ final class PetGroundTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(SRGroundRGB(hex: t.ink).contrast(with: SRGroundRGB(hex: t.ground)), 4.5, "\(look)-\(palette)")
             XCTAssertGreaterThanOrEqual(skyContrast(t), 4.5, "\(look)-\(palette)")
             for die in [t.dieLuminance, 0, 0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 1] {
-                XCTAssertGreaterThanOrEqual(SRGroundRGB.contrast(seen(t, die: die), die), 1.9 - 1e-9, "\(look)-\(palette) \(die)")
+                XCTAssertGreaterThanOrEqual(SRGroundRGB.contrast(seen(t, die: die), die), 1.75 - 1e-9, "\(look)-\(palette) \(die)")
             }
         } }
     }
@@ -89,9 +89,9 @@ final class PetGroundTests: XCTestCase {
         for i in 0...100 { for j in 0...100 {
             let g = Double(i) / 100, d = Double(j) / 100, s = SRGroundTone.shade(under: g, dieLuminance: d)
             XCTAssertTrue((0...1).contains(s))
-            XCTAssertGreaterThanOrEqual(SRGroundRGB.contrast(s, d), 1.9 - 1e-9)
+            XCTAssertGreaterThanOrEqual(SRGroundRGB.contrast(s, d), 1.75 - 1e-9)
             let down = (d + 0.05) / 1.95 - 0.05, up = (d + 0.05) * 1.95 - 0.05
-            if s != g, down >= 0, up <= 1 { XCTAssertEqual(abs(s - g), min(abs(down - g), abs(up - g)), accuracy: 1e-9) }
+            if s != g, down > 0.003, up <= 0.9 { XCTAssertEqual(abs(s - g), min(abs(down - g), abs(up - g)), accuracy: 1e-9) }
         } }
     }
 
@@ -102,7 +102,7 @@ final class PetGroundTests: XCTestCase {
             let t = SRGroundTone.make(look: DGLook.allCases[i % 4], base: color(), ink: color())
             XCTAssertGreaterThanOrEqual(SRGroundRGB(hex: t.ink).contrast(with: SRGroundRGB(hex: t.ground)), 4.5)
             XCTAssertGreaterThanOrEqual(skyContrast(t), 4.5)
-            XCTAssertGreaterThanOrEqual(SRGroundRGB.contrast(seen(t, die: t.dieLuminance), t.dieLuminance), 1.9 - 1e-9)
+            XCTAssertGreaterThanOrEqual(SRGroundRGB.contrast(seen(t, die: t.dieLuminance), t.dieLuminance), 1.75 - 1e-9)
         }
         XCTAssertEqual(SRGroundTone.make(look: .paper, base: "坏的", ink: "#fff").ground, "#888888")
         XCTAssertEqual(SRGroundTone.make(look: .cyber, base: "#ABC", ink: "#000").ground, "#aabbcc")

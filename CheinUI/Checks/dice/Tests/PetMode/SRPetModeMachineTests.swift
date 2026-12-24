@@ -183,3 +183,14 @@ final class SRPetModeMachineTests: XCTestCase {
         XCTAssertEqual(SRPetModeTalk.seconds("痒！"), 1.88, accuracy: 1e-9)
     }
 }
+
+/// 掷骰收场，台上那只走回右下角：起点和台上那只叠得严严实实，终点就是角落那只站的地方。
+final class SRPetModeHandTests: XCTestCase {
+    func testStartsOnStageAndEndsInTheCorner() {
+        let from = SRPetPlace.Box(x: 61, y: 209, width: 186, height: 197), hand = SRPetModeHand(from: from, width: 390, height: 844), rest = hand.rest, s = hand.start
+        XCTAssertEqual(rest.x + rest.width, 396, accuracy: 1e-9); XCTAssertEqual(rest.y + rest.height, 834, accuracy: 1e-9)
+        XCTAssertEqual(rest.width * s.scaleX, from.width, accuracy: 1e-9); XCTAssertEqual(rest.height * s.scaleY, from.height, accuracy: 1e-9)
+        XCTAssertEqual(rest.x + rest.width / 2 + s.x, from.x + from.width / 2, accuracy: 1e-9); XCTAssertEqual(rest.y + rest.height / 2 + s.y, from.y + from.height / 2, accuracy: 1e-9)
+        XCTAssertLessThan(SRPetModeHand.step, SRPetModeHand.seconds)
+    }
+}

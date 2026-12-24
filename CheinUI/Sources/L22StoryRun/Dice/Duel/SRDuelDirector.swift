@@ -499,6 +499,8 @@ import SwiftUI
         centre()
         if receipt.critical { buzz(.crit) }   // 二十这一下，停稳就知道
         leaning = 0
+        // 滚的时候它左右倒脚，停稳了一律站回靠左那一脚，不挨着自己那颗
+        if !clock.reduced { go(to: DGGround(distance: post.distance, x: home.x - 0.95), speed: 5) }
         speak(nil)
         heatGoal = 1
         UIAccessibility.post(notification: .announcement, argument: SRDuelLines.spoken(receipt))

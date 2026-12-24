@@ -15,7 +15,7 @@ struct SRRunScene: View {
     let shake: Int, hapticsEnabled: () -> Bool, picture: (String) -> Image?
     @Binding var isHolding: Bool
     let onLanded: (DGReceipt) -> Void, onFinish: (DGReceipt) -> Void, onGone: () -> Void, onBack: () -> Void
-    let title: String, home: () -> CGRect?
+    let title: String, home: () -> CGRect?, onPet: (CGRect) -> Bool
     let split: DGStats?, onSplit: (DGStats) -> Void
 
     @State private var kit: SRRunKit?
@@ -28,17 +28,18 @@ struct SRRunScene: View {
     /// - isHolding：拎着骰子，这时关掉左边缘返回。shake：摇一摇，外面每摇一次加一。picture：加成的小图。
     /// - title：左上角返回后面那几个字。home：按返回那一刻，故事里那颗小骰子在屏幕哪里；没有就只淡掉。
     /// - split：上次分到一半留下的分法。onSplit：每拨一格叫一次。
+    /// - onPet：收场时台上那只在屏幕哪里。故事页有右下角那只就接过去、答 true，台上的马上不画；没有就跟着这一屏淡掉。
     /// - onLanded：飞回去的那颗落到字后面了，故事里那颗这时换成结果。
     init(pet: DGPet, look: DGLook, palette: DGPalette, kind: DGRollKind, need: Int, bonuses: [DGBonus] = [], stats: DGStats, clue: String = "",
          lines: SRDuelLines? = nil, server: any SRDuelServer, origin: CGRect? = nil, known: DGReceipt? = nil, isHolding: Binding<Bool>, shake: Int = 0,
          hapticsEnabled: @escaping () -> Bool = { true }, picture: @escaping (String) -> Image? = { _ in nil },
-         onLanded: @escaping (DGReceipt) -> Void = { _ in }, title: String = "", home: @escaping () -> CGRect? = { nil }, onFinish: @escaping (DGReceipt) -> Void, onBack: @escaping () -> Void = {},
+         onLanded: @escaping (DGReceipt) -> Void = { _ in }, title: String = "", home: @escaping () -> CGRect? = { nil }, onFinish: @escaping (DGReceipt) -> Void, onBack: @escaping () -> Void = {}, onPet: @escaping (CGRect) -> Bool = { _ in false },
          split: DGStats? = nil, onSplit: @escaping (DGStats) -> Void = { _ in }, onGone: @escaping () -> Void) {
         self.pet = pet; self.look = look; self.palette = palette; self.kind = kind; self.need = need; self.bonuses = bonuses; self.stats = stats
         self.clue = clue; self.lines = lines; self.server = server; self.origin = origin; self.known = known
         self.shake = shake; self.hapticsEnabled = hapticsEnabled; self.picture = picture; _isHolding = isHolding
         self.onLanded = onLanded; self.onFinish = onFinish; self.onGone = onGone
-        self.title = title; self.home = home; self.onBack = onBack; self.split = split; self.onSplit = onSplit
+        self.title = title; self.home = home; self.onBack = onBack; self.onPet = onPet; self.split = split; self.onSplit = onSplit
     }
 
     var body: some View {
@@ -90,7 +91,7 @@ struct SRRunScene: View {
         let edge = g.safeAreaInsets, at = g.frame(in: .global)
         let screen = CGSize(width: g.size.width + edge.leading + edge.trailing, height: g.size.height + edge.top + edge.bottom)
         let from = origin.map { (x: Double($0.midX - at.minX + edge.leading), y: Double($0.midY - at.minY + edge.top), width: Double($0.width)) }
-        kit = SRRunKit(self, screen: screen, origin: from, reduced: reduced)
+        kit = SRRunKit(self, screen: screen, corner: CGPoint(x: at.minX - edge.leading, y: at.minY - edge.top), origin: from, reduced: reduced)
     }
 }
 
@@ -101,6 +102,7 @@ private struct SRRunPetTurn: ViewModifier {
     func body(content: Content) -> some View {
         let turned = win.outside.petFlip && pet.bubble == nil && !pet.walk.isWalking
         content.scaleEffect(x: turned ? -1 : 1, y: 1, anchor: UnitPoint(x: pet.camera.project(pet.spot).x / max(1, pet.camera.width), y: 0.5))
+            .opacity(pet.isHandedOver ? 0 : 1).animation(nil, value: pet.isHandedOver)
     }
 }
 

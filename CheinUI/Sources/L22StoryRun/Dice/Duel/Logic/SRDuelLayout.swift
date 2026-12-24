@@ -95,12 +95,15 @@ enum SRDuelLayout {
     }
 
     /// 骰子头上那支箭头现在在哪、多大。radius 是骰子在屏幕上的半径，它量的是斜着的距离；网页往上飘按平着的距离算，这里先换回来。
-    /// 骰子自己弹起来示范的时候箭头不跟着弹。u 0…1 是飘到第几成。
-    static func arrow(_ u: Double, die: (x: Double, y: Double, radius: Double), camera: DGCamera) -> (x: Double, y: Double, size: Double) {
+    /// 图画着的那一截在中心上 23、下 26：在宠物脚底和骰子头顶中间那一段里升，两头各让 6；地方不够就缩小，再不够就不出。
+    /// foot 是宠物脚底在屏幕上的高。u 0…1 是飘到第几成。
+    static func arrow(_ u: Double, die: (x: Double, y: Double, radius: Double), foot: Double, camera: DGCamera) -> (x: Double, y: Double, size: Double)? {
+        let top = die.y - die.radius, room = top - foot - 12, fit = min(1, (room - 4) / 49)
+        guard fit >= 0.4 else { return nil }
         let across = (die.x - camera.width / 2) / camera.focal, down = (die.y - camera.horizon) / camera.focal
         let far = SRDieGeometry.radius * camera.focal / max(1, die.radius) / (1 + across * across + down * down).squareRoot()
         let below = DGCamera.eye - SRDieGeometry.inner * SRDieGeometry.radius - 2.6, slant = (far * far * (1 + across * across) + below * below).squareRoot()
-        return (die.x, camera.horizon + (below - u * 2.4) * camera.focal / far, 62 * slant / far)
+        return (die.x, top - 6 - 26 * fit - u * clamp(room - 49 * fit, 0, 56), 62 * fit * slant / far)
     }
     /// 箭头亮起来、收掉各要几秒。
     static let arrowIn = 1.0 / 3, arrowOut = 0.2

@@ -141,6 +141,7 @@ struct SRDieMotion: Sendable {
         if turning != nil { turning = nil; beats.append(.turned) }
         carry = nil
         body.darken()
+        body.thrown()
         body.want(.heat, 0.78, 22)
         body.kick(1)
         flight = 0; hit = 0; bounces = 0; slowed = false; hurry = false; joined = nil; plan = nil; quiet = 0
@@ -260,6 +261,7 @@ struct SRDieMotion: Sendable {
         case .idle, .resting: stepStand(dt, demo: demo)
         case .hidden: break
         }
+        switch mode { case .looping, .rolling, .resting, .hidden: break; default: body.attend() }
         body.tick(dt)
         body.sway(dt, position: position, rotation: rotation, still: reduced)
     }

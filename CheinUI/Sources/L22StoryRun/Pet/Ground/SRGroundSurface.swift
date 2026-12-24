@@ -50,8 +50,8 @@ final class SRGroundAssets: @unchecked Sendable {
             built.append(SIMD4(Float(c.u), Float(c.top), Float(c.id), Float(c.row)))
         }
         town = built.isEmpty ? nil : kit.device.makeBuffer(bytes: built, length: built.count * MemoryLayout<SIMD4<Float>>.stride, options: .storageModeShared)
-        // 空中飘的排在最后，掷骰时整段不画。
-        let still = texture.marks.filter { $0.kind != .air }, air = texture.marks.filter { $0.kind == .air }
+        // 星尘地上的细颗粒由地面着色器自己长，这里不再一粒粒摆。空中飘的排在最后，掷骰时整段不画。
+        let still = texture.marks.filter { $0.kind != .air && $0.kind != .dust }, air = texture.marks.filter { $0.kind == .air }
         dustCount = still.count; airCount = air.count
         var data: [SIMD4<Float>] = []
         data.reserveCapacity((still.count + air.count) * 3)
