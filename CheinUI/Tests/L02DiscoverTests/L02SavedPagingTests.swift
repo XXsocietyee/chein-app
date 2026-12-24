@@ -171,4 +171,24 @@ struct L02SavedPagingTests {
         #expect(themes.ids == themesServer)
         #expect(posts.ended && themes.ended)
     }
+
+    @Test func noEmptyStateBeforeTheListEnds() {
+        // ui-3 (12-24): the last row on screen was removed while a read failed; the page reads on, no 暂无收藏.
+        var paging = Self.full()
+        guard let read = paging.begin() else { Issue.record("no read"); return }
+        paging.fail(ticket: read.ticket)
+        for index in 0..<20 { paging.removed("p\(index)") }
+        #expect(!paging.showsEmpty)
+        #expect(paging.begin() == nil)
+        paging.resumeWhenNothingShows()
+        #expect(!paging.failed)
+        let next = paging.begin()
+        #expect(next?.page == 1)
+        guard let next else { return }
+        _ = paging.receive(ticket: next.ticket, scope: "a", rows: [])
+        #expect(paging.showsEmpty)
+        // An ended list stays as it is.
+        paging.resumeWhenNothingShows()
+        #expect(paging.begin() == nil)
+    }
 }

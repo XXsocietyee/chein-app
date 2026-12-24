@@ -685,7 +685,7 @@ private struct Studio2ResultsChapterSheet: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
             }
-            .sensoryFeedback(.error, trigger: failed)
+            .cheinHaptic(.error, trigger: failed)
             .onChange(of: failed) { _, _ in
                 AccessibilityNotification.Announcement(s2r("未成功，请重试", "Failed. Try again").text(lang)).post()
             }
@@ -862,8 +862,8 @@ private struct Studio2ResultsCompareView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
-        .sensoryFeedback(.success, trigger: settled) { _, now in now }
-        .sensoryFeedback(.error, trigger: settleFailed)
+        .cheinHaptic(trigger: settled) { _, now in now ? .success : nil }
+        .cheinHaptic(.error, trigger: settleFailed)
         .onChange(of: settleFailed) { _, _ in
             AccessibilityNotification.Announcement(s2r("未成功，请重试", "Failed. Try again").text(lang)).post()
         }

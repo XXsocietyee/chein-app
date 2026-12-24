@@ -63,8 +63,8 @@ struct U3ChannelInfoView: View {
             .navigationDestination(isPresented: $showManage) {
                 U3ChannelInfoManageView(store: store, owner: role == .owner, capabilities: caps)
             }
-            .sensoryFeedback(.selection, trigger: store.notify)
-            .sensoryFeedback(.selection, trigger: store.pinned)
+            .cheinHaptic(.selection, trigger: store.notify)
+            .cheinHaptic(.selection, trigger: store.pinned)
     }
 
     // MARK: toolbar

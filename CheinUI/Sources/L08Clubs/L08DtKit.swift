@@ -54,11 +54,9 @@ struct L08DtPushedPage: View {
             sessionPage(CheinSessionPage.clubChat(id: id))
         } else if push.page == "member-profile", let sessionPage, let id = push.params["id"] {
             sessionPage(CheinSessionPage.memberProfile(id: id))
-        } else if push.page == "club-director",
-                  let activityID = push.params["activityId"].flatMap(Int.init), activityID > 0,
-                  let desk = CheinData.resolve(CheinDirectorDesk.self) {
-            desk.page(activityID: activityID)
         } else {
+            // `club-director` is the office lane's approved page (live through `L09DirectorData`, with the link's
+            // `activityId`); it no longer bridges to the old `PlayDirectorView`.
             CheinRoutedPage(id: push.page, state: push.state, params: push.params) {
                 fallback
             }

@@ -257,7 +257,7 @@ struct HistoryPage: View {
             }
         }
         .buttonStyle(CheinPaperPillStyle())
-        .sensoryFeedback(.selection, trigger: toolTaps)
+        .cheinHaptic(.selection, trigger: toolTaps)
     }
 
     /// Month groups: `.r4-gh` header, then an inset `.r4-list` of tall rows (route well, title, date, km · time).

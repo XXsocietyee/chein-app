@@ -988,7 +988,9 @@ struct FEHero: View {
 
     private var codeRow: some View {
         HStack(alignment: .center, spacing: CheinSpace.cardGap) {
-            PButton("出示核销码") { session.open(CheinLink.to("citynode-code"), params: ["poiId": node.id]) }
+            if L20CodeEntry.shows(poiID: node.id) {
+                PButton("出示核销码") { session.open(CheinLink.to("citynode-code"), params: ["poiId": node.id]) }
+            }
             Button {
                 session.sheet = .poster
             } label: {
@@ -1360,7 +1362,10 @@ struct FEToolsSheet: View {
     @ViewBuilder var body: some View {
         LaneSheetCard(title: "游玩工具") {
             FidCBusyRow(zh: "我的权益", system: "gift", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("free-explore")) }
-            FidCBusyRow(zh: "入场码", system: "qrcode", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("citynode-code")) }
+            // 入场码 only where a code can come (L20CodeEntry); with live data it brings the play's node id.
+            if L20CodeEntry.shows(poiID: session.params["poiId"]) {
+                FidCBusyRow(zh: "入场码", system: "qrcode", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("citynode-code"), params: session.params["poiId"].map { ["poiId": $0] } ?? [:]) }
+            }
             // ui-1 live-report: 本局战报 of this play's scope; hidden in live mode when the page has no id.
             if let report = L20JourneyReportLink.params(session.params, live: CheinData.isLive) {
                 FidCBusyRow(zh: "旅程手记", system: "pencil", busy: false) { laneClose(session, laneNav); session.open(CheinLink.to("journey-report"), params: report) }

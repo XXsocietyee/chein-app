@@ -80,8 +80,8 @@ struct L19CityChannelButton: View {
             .modifier(L19CityFullPage(open: $open, closed: closed) { page })
             // The button stays for the whole visit, so the haptics live here once: a light tap on send, invite and
             // ✓ / ✕, success on "in the team". No sounds.
-            .sensoryFeedback(.impact(weight: .light), trigger: play.tapped)
-            .sensoryFeedback(.success, trigger: play.joined)
+            .cheinHaptic(.light, trigger: play.tapped)
+            .cheinHaptic(.success, trigger: play.joined)
             .cheinResumesAfterSignIn($returnAfterSignIn) { _ in
                 play.retry()
                 open = true

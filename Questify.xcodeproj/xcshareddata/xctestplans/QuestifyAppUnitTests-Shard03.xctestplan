@@ -200,6 +200,7 @@
         "InvoiceLaunchPresentationActionTests",
         "K40HomeDiscoveryCompositionTests",
         "K40NotificationLeaseTests",
+        "L09DirectorLiveTests",
         "L12OwnedPassReadTests",
         "L18TemplateEditTests",
         "L18TemplateSaveTests",

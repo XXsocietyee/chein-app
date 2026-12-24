@@ -175,29 +175,44 @@ struct AppealPage: View {
             ? (item.result?.text(lang) ?? CheinCopy(zh: "已有结论", en: "Concluded").text(lang))
             : CheinCopy(zh: "处理中", en: "Processing").text(lang)
         let tone = item.decided ? (adopted ? CheinColor.success : CheinColor.textTertiary) : CheinColor.warning
-        return Button {
-            bus.push(CheinLink.to("orient-score"), param: item.session, lang: lang)
-        } label: {
-            HStack(alignment: .center, spacing: CheinRadius.s) {
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    Text(item.title.text(lang))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    L16DotStatus(word: word, tone: tone, rest: [item.sub.text(lang)])
-                }
+        let label = HStack(alignment: .center, spacing: CheinRadius.s) {
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                Text(item.title.text(lang))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                L16DotStatus(word: word, tone: tone, rest: [item.sub.text(lang)])
+            }
+            if opensScore {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
             }
-            .frame(minHeight: L16Metric.rowHeight)
-            .padding(.horizontal, L16Metric.rowInset)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(L16ComplRowPress())
+        .frame(minHeight: L16Metric.rowHeight)
+        .padding(.horizontal, L16Metric.rowInset)
+        .contentShape(Rectangle())
+        return Group {
+            if opensScore {
+                Button {
+                    bus.push(CheinLink.to("orient-score"), param: item.session, lang: lang)
+                } label: {
+                    label
+                }
+                .buttonStyle(L16ComplRowPress())
+            } else {
+                // Live: an appeal names a play session, and no page opens one session (orient-score falls back to
+                // the general participation list; participation-detail takes a registration id). The row only states.
+                label
+                    .accessibilityElement(children: .combine)
+            }
+        }
         .l16Settle()
     }
+
+    /// Only the sample appeals open the sample score page.
+    private var opensScore: Bool { L16Live.data == nil }
 
     private func repRow(symbol: String, title: CheinCopy, detail: CheinCopy, current: Bool) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {

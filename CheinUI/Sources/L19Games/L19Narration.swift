@@ -294,7 +294,7 @@ struct L19NarrationBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(player.playing ? L19NarrationCopy.pause.text(lang) : L19NarrationCopy.play.text(lang))
-            .sensoryFeedback(.selection, trigger: player.playing)
+            .cheinHaptic(.selection, trigger: player.playing)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     L19Text(text: L19NarrationCopy.listen.text(lang), style: .subhead, weight: .semibold)
