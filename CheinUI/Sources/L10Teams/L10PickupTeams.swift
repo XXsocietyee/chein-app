@@ -27,6 +27,8 @@ struct L10PickupTeam: Identifiable, Equatable {
     var leadFace: String?
     var size: Int
     var have: Int
+    /// False: the server sent no count or no size; no 剩余 N 位 is said.
+    var countKnown = true
     var tags: [CheinCopy]
     /// Nil when the server does not say (live): the badge is then hidden, never guessed.
     var verified: Bool?
@@ -173,10 +175,13 @@ struct PickupTeamsView: View {
         return L10PickupTeam(
             id: row.id,
             name: CheinCopy(zh: row.title, en: row.title),
-            lead: CheinCopy(zh: row.leaderName, en: row.leaderName),
+            // A leader without a name is 城瘾玩家.
+            lead: L10LiveCopy.person(row.leaderName),
             leadFace: nil,
             size: size,
-            have: row.joinedCount ?? 0,
+            // An unknown count is not 0: the leader is drawn, and `countKnown` keeps 剩余 N 位 out.
+            have: row.joinedCount ?? 1,
+            countKnown: row.joinedCount != nil && row.maxMembers != nil,
             tags: [],
             verified: nil,
             applied: row.applied,
@@ -264,7 +269,8 @@ struct PickupTeamsView: View {
         if sample { return current == "empty" ? [] : L10TablesSample.teams(lang, allFull: current == "all-full") }
         return liveTeams.map { team in
             L10TablesTeam(id: team.id, title: team.name.text(lang), leader: team.lead.text(lang), taken: team.have, size: team.size,
-                          distance: team.distance, applied: team.applied, canApply: team.canApply, needsTicket: team.needsTicket)
+                          distance: team.distance, applied: team.applied, canApply: team.canApply, needsTicket: team.needsTicket,
+                          countKnown: team.countKnown)
         }
     }
 

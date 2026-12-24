@@ -100,7 +100,10 @@ private final class L10TeamsLiveScript: L10TeamsData {
             L10NearbyTeamData(id: 3123, title: "就两个人", leaderName: "", joinedCount: 1, maxMembers: 2,
                               distanceMeters: 780, applied: false, canApply: true, activityID: 1207, activityName: Self.session, start: Self.start),
             L10NearbyTeamData(id: 3124, title: "外滩集合", leaderName: "Momo", joinedCount: 4, maxMembers: 4,
-                              distanceMeters: 1240, applied: false, canApply: false, activityID: 1207, activityName: Self.session, start: Self.start)
+                              distanceMeters: 1240, applied: false, canApply: false, activityID: 1207, activityName: Self.session, start: Self.start),
+            // A row without a count: never drawn as 0 or as seats left.
+            L10NearbyTeamData(id: 3125, title: "苏河夜跑", leaderName: "林夏", joinedCount: nil, maxMembers: 4,
+                              distanceMeters: 1600, applied: false, canApply: true, activityID: 1207, activityName: Self.session, start: Self.start)
         ])
     }
 

@@ -23,9 +23,11 @@ struct L10TablesTeam: Identifiable, Equatable {
     var canApply = true
     /// Why I can't ask: I hold no ticket for the session (else I already have a relationship with the team).
     var needsTicket = false
+    /// False: the server sent no count or no size. The leader's seat is drawn, and no 剩余 N 位 is said.
+    var countKnown = true
 
     init(id: Int, title: String, leader: String, taken: Int, size: Int, distance: String? = nil,
-         applied: Bool = false, canApply: Bool = true, needsTicket: Bool = false) {
+         applied: Bool = false, canApply: Bool = true, needsTicket: Bool = false, countKnown: Bool = true) {
         self.id = id
         self.title = title
         self.leader = leader
@@ -35,6 +37,7 @@ struct L10TablesTeam: Identifiable, Equatable {
         self.applied = applied
         self.canApply = canApply
         self.needsTicket = needsTicket
+        self.countKnown = countKnown
     }
 
     var full: Bool { taken >= size }
@@ -91,7 +94,7 @@ enum L10TablesLayout {
 /// A face around the table, as the server allows it to be known.
 struct L10TablesMember: Equatable {
     let name: String
-    /// Prototype picture path; nil in a live build (the server sends no faces).
+    /// Prototype picture path, or (live, once I am in) the member's picture address from /api/team/info.
     var picture: String?
     /// This member is me (/api/team/info lists me among the members; I am not one more).
     var isMe = false

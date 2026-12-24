@@ -78,13 +78,22 @@ enum L10LiveCopy {
 
     /// zzz-pickup-teams.js head `GAME.t · GAME.when`: 外滩夜行 · 周五 19:30 within the week, 12月27日 19:30 further out.
     /// Nil without a name (a team without `activityId` has no line).
-    static func sessionLine(name: String?, start: Date?, lang: CheinLang, now: Date = Date()) -> String? {
+    /// The HTML's own forms (`周五 19:30`, `12月27日 19:30`; `Fri 19:30`, `Dec 27 19:30`), in the event's zone (else the
+    /// phone's): no other separator than the HTML's.
+    static func sessionLine(name: String?, start: Date?, lang: CheinLang, now: Date = Date(),
+                            zone: TimeZone = CheinZone.player) -> String? {
         guard let name, !name.isEmpty else { return nil }
         guard let start else { return name }
         let format = DateFormatter()
-        format.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
+        format.locale = Locale(identifier: lang == .en ? "en_US_POSIX" : "zh_CN")
+        format.calendar = Calendar(identifier: .gregorian)
+        format.timeZone = CheinZone.fixed(zone)
         let soon: Bool = start > now.addingTimeInterval(-12 * 3600) && start < now.addingTimeInterval(6 * 24 * 3600)
-        format.setLocalizedDateFormatFromTemplate(soon ? "EEEHHmm" : "MMMdHHmm")
+        if lang == .en {
+            format.dateFormat = soon ? "EEE HH:mm" : "MMM d HH:mm"
+        } else {
+            format.dateFormat = soon ? "EEE HH:mm" : "M月d日 HH:mm"
+        }
         return "\(name) · \(format.string(from: start))"
     }
 

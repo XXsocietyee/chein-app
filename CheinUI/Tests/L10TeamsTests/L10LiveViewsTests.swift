@@ -157,3 +157,25 @@ import Testing
         #expect(L10ReceivedInvite.live(found).memberMarks.count == 3)
     }
 }
+
+@Suite struct L10LivePickupTests {
+    private let shanghai: TimeZone = TimeZone(identifier: "Asia/Shanghai")!
+
+    @Test func theGameLineIsWrittenAsTheHTML() {
+        let now: Date = L10ServerTime.date("2026-12-24 12:00:00")!
+        let soon: Date = L10ServerTime.date("2026-12-25 19:30:00")!
+        let later: Date = L10ServerTime.date("2027-01-03 19:30:00")!
+        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: soon, lang: .zh, now: now, zone: shanghai) == "外滩夜行 · 周五 19:30")
+        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: soon, lang: .en, now: now, zone: shanghai) == "外滩夜行 · Fri 19:30")
+        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: later, lang: .zh, now: now, zone: shanghai) == "外滩夜行 · 1月3日 19:30")
+        #expect(L10LiveCopy.sessionLine(name: "外滩夜行", start: later, lang: .en, now: now, zone: shanghai) == "外滩夜行 · Jan 3 19:30")
+    }
+
+    @Test func anUnknownCountSaysNoSeatsLeft() {
+        let team = L10TablesTeam(id: 1, title: "苏河夜跑", leader: "林夏", taken: 1, size: 4, countKnown: false)
+        #expect(team.countKnown == false)
+        #expect(team.taken == 1)
+        let known = L10TablesTeam(id: 1, title: "苏河夜跑", leader: "林夏", taken: 2, size: 4)
+        #expect(L10TablesWords.missing(known.missing).zh == "剩余 2 位")
+    }
+}

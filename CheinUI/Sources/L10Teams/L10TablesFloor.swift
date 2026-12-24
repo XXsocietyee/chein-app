@@ -559,7 +559,11 @@ struct L10TablesFloor: View {
         for id in next.keys where next[id] == .joined {
             guard case .loaded(let detail) = await live.team(id: id) else { continue }
             members[id] = detail.members.sorted { $0.captain && !$1.captain }
-                .map { L10TablesMember(name: $0.name, isMe: $0.isMe) }
+                .map { (member: L10TeamMemberData) -> L10TablesMember in
+                    // /info: the member's picture once I am in (zzz-pickup-teams.js MATES); 城瘾玩家 without a name.
+                    L10TablesMember(name: L10LiveCopy.person(member.name).text(lang), picture: member.avatar?.absoluteString,
+                                    isMe: member.isMe)
+                }
             codes[id] = detail.inviteCode
             if joinedTeam?.id == id {
                 joinedTeam?.leader = detail.members.first(where: { $0.captain })?.name ?? ""
@@ -780,7 +784,9 @@ private struct L10TablesFocus: View {
         case .joined: return L10TablesWords.joined
         case .asking: return L10TablesWords.pending
         case .refused: return L10TablesWords.refused
-        case .none: return L10TablesWords.missing(team.missing)
+        case .none:
+            // An unknown count is never a number: the table's name instead of 剩余 N 位.
+            return team.countKnown ? L10TablesWords.missing(team.missing) : CheinCopy(zh: team.title, en: team.title)
         }
     }
 
