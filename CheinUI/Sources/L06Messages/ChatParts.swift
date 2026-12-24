@@ -565,18 +565,10 @@ struct L06ChatPress<Content: View>: View {
             .brightness(flash ? 0.1 : 0)
             .animation(CheinMotion.pop, value: flash)
             .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: alignment)
-            .overlayPreferenceValue(L06ChatTextBounds.self) { anchors in
-                // A text has nothing to open: no tap layer, so its links and the room name stay as they are.
-                if !textOnly {
-                    GeometryReader { proxy in
-                        let heading = anchors[.heading].map { proxy[$0] }
-                        Color.clear
-                            .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
-                            .onTapGesture(perform: onTap)
-                            .accessibilityHidden(true)
-                    }
-                }
-            }
+            .contentShape(Rectangle())
+            // A text has nothing to open: the tap is off and only the buttons inside (the room name) answer.
+            // A button inside always wins over this tap, so the name keeps opening the profile.
+            .gesture(TapGesture().onEnded { onTap() }, including: textOnly ? .subviews : .all)
             .contextMenu {
                 ForEach(items) { item in
                     Button(role: item.destructive ? .destructive : nil) { act(item.id) } label: {
