@@ -1179,10 +1179,7 @@ private struct PrivacyLocationSheet: View {
                         actionTitle: C("重试", "Retry"),
                         busy: busy == "presence-retry"
                     ) {
-                        run("presence-retry") {
-                            presenceError = false
-                            hub.say(C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
-                        }
+                        closePresence()
                     }
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
@@ -1208,10 +1205,7 @@ private struct PrivacyLocationSheet: View {
                         actionTitle: C("重试", "Retry"),
                         busy: busy == "roam-retry"
                     ) {
-                        run("roam-retry") {
-                            roamError = false
-                            hub.say(C("已撤回漫游定位同意", "Roam location consent withdrawn"))
-                        }
+                        withdrawRoam()
                     }
                 }
             }
@@ -1240,41 +1234,52 @@ private struct PrivacyLocationSheet: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// Live: `privacyDisableNearby()` on the server; 已关闭 only when it confirmed, else the banner says it failed and
+    /// nothing changes. Previews and the review host keep the timed sample.
     private func closePresence() {
-        if presenceError {
-            run("presence-retry") {
-                presenceError = false
+        let id: String = presenceError ? "presence-retry" : "presence"
+        run(id, write: { data in await data.privacyDisableNearby() }) { done in
+            presenceError = !done
+            if done {
                 hub.say(C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
             }
-            return
-        }
-        run("presence") {
-            hub.say(C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
         }
     }
 
+    /// Live: `privacyWithdrawRoam()`, as the privacy page does; 已撤回 only when the server confirmed and tracking stopped.
     private func withdrawRoam() {
-        if roamError {
-            run("roam-retry") {
-                roamError = false
+        let id: String = roamError ? "roam-retry" : "roam"
+        run(id, write: { data in await data.privacyWithdrawRoam() }) { done in
+            roamError = !done
+            if done {
                 hub.say(C("已撤回漫游定位同意", "Roam location consent withdrawn"))
             }
-            return
-        }
-        run("roam") {
-            hub.say(C("已撤回漫游定位同意", "Roam location consent withdrawn"))
         }
     }
 
-    private func run(_ id: String, _ done: @escaping () -> Void) {
+    /// Busy while the write runs; `done` gets true only when the server confirmed. Without live data (previews,
+    /// review host) the sample timer stands in and always succeeds.
+    private func run(
+        _ id: String,
+        write: @escaping @MainActor (L15SettingsData) async -> Bool,
+        _ done: @escaping (Bool) -> Void
+    ) {
         guard busy == nil else { return }
         busy = id
         hub.pulse(.light)
+        let live: L15SettingsData? = L15SettingsSource.data
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.8))
+            let confirmed: Bool
+            if let live {
+                confirmed = await write(live)
+            } else {
+                try? await Task.sleep(for: .seconds(0.8))
+                confirmed = true
+            }
             guard busy == id else { return }
             busy = nil
-            done()
+            if !confirmed { hub.pulse(.warning) }
+            done(confirmed)
         }
     }
 }
