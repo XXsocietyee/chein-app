@@ -80,5 +80,18 @@ class LiveChatPictureCoverTests(unittest.TestCase):
         self.assertIn('if cover {\n            onClose()', viewer)
 
 
+class OneBackSwipeTests(unittest.TestCase):
+    """2: im-new and blocked-users carry no second hand-made edge drag; post-detail (another agent) keeps the helper."""
+
+    def test_new_message_and_blocked_have_no_edge_drag(self):
+        new = body(read(L06 + 'People.swift'), 'struct L06NewMessages: View {', 'private func loadLive() async')
+        self.assertNotIn('.l06EdgeBack()', new)
+        blocked = body(read(L06 + 'PeopleViews.swift'), 'struct BlockedUsersView: View {', 'private func loadLive() async')
+        self.assertNotIn('.l06EdgeBack()', blocked)
+
+    def test_the_helper_stays_for_post_detail(self):
+        self.assertIn('func l06EdgeBack() -> some View', read(L06 + 'ChannelViews.swift'))
+
+
 if __name__ == '__main__':
     unittest.main()

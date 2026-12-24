@@ -281,7 +281,7 @@ struct L06NewMessages: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .l06EdgeBack()
+        // No drag of its own: the system (or the frame's) back swipe is the only one.
         .task {
             guard live else { return }
             await loadLive()

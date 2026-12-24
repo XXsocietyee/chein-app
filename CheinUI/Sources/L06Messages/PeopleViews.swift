@@ -878,7 +878,7 @@ struct BlockedUsersView: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
         }
-        .l06EdgeBack()
+        // No drag of its own: the system (or the frame's) back swipe is the only one.
         .animation(CheinMotion.push, value: people.map(\.id))
         .task { await loadLive() }
     }
