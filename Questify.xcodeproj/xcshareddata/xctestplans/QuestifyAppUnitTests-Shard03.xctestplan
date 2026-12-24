@@ -620,6 +620,7 @@
         "StoreKit2CloseoutLayoutTests",
         "StoreKit2SubscriptionAndRefundSectionViewTests",
         "SupportTicketR463HostTests",
+        "TeamInfoSessionFieldsTests",
         "TeamInviteCopyTests",
         "TeamMembershipWriteRouteTests",
         "TeamNoticePresentationTests",
