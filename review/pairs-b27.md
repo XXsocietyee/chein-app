@@ -124,4 +124,28 @@ Selection: every @live picture; all states of the 19 repaired pages; the normal 
 | journey-xmas-city | no live | FAIL | Theme colours kept (fine). The hint 点地图上的路线，或下面的一条 beside 2 / 9 图鉴 is missing (in source). |
 | official-route | no live | doubtful | Layout matches, but data differs: route 老城慢行 with first stop named 第一站 (looks like a placeholder name). 老门柱 row has no chevron. |
 | official-routes | no live | FAIL | Route meta uses 4 km · 1 小时 30 分; HTML and source write 公里 (上海 · 1.8 公里 · ...). Only 2 city routes vs 3. Stamp carousel matches. |
+| official-routes@empty | no live | FAIL | HTML illustration (person with speech bubble) replaced by a small grey inbox icon circle; text matches. |
+| p3-badge-3d | no live | pass | Coin with 外, name, subtitle, hint, 分享 / 保存图片 match; coin silver instead of gold (allowed). |
+| p3-stamp-camera | no live | pass | Framed preview, close button, ratio hint and shutter match. Hint over the photo is hard to read in both. |
+| points-history | no live | pass | Total, tabs, month groups, rows with 余额 match; other fixture entries. Amounts white instead of green. |
+| publish-template | no live | pass | Floating circles, 节点玩法 title block, 开始创建 and 导入已有游戏 match. |
+| quest-cert | no live | FAIL | Top left is a back chevron; HTML has a close ✕ (this is a modal card). Card, stats, 仅自己可见 and 长按收藏 match. |
+| roam-map | no live | pass | Fog map, chips, side buttons, POIs, route sheet and 开始漫游 match; markers grey. 苏州河书店 label hidden behind the top chips (also in HTML). |
+| roam-map@map-display | no live | FAIL | 地图图层 sheet has only 迷雾 and 已点亮的区域; HTML has 迷雾, 据点, 街区名, 路线, and source adds 已点亮的区域 as a fifth row. |
+| roam-nearby | no live | FAIL | 商家 filter chip is cut off under the map/list toggle at top right. System dark map replaces the light HTML map; 0 个节点 chip moved under the locate button. |
+| roam-nearby@team | no live | FAIL | Same 商家 chip cut off under the toggle. Team sheet: title centred with ✕ at left, HTML large title left with ✕ right. |
+| roam-start | no live | pass | Weather line, route map, route list with check, settings group and 开始漫游 match. |
+| studio2-editor | no live | FAIL | No back button (title text instead). 谜题 card (question, answer, hint, 文字作答) replaced by a game card 钟声几下 · 1–4 人; quote box shows as plain indented text. |
+| studio2-invite | no live | FAIL | Share row has 2 actions (发送, 更多); HTML 4 (微信, 二维码, 拷贝链接, 更多). Texts 未上线 vs 没上线, 已加入 2 人 vs 乔乔 到了. Extra title 请人试玩. |
+| studio2-invite-join | no live | FAIL | Texts differ: 林然 邀请你试玩 vs 林然请你试玩, 未上线 vs 还没上线, 已加入 2 人 vs 2 个人到了. Inviter avatar is a letter, HTML a photo. |
+| studio2-place | no live | FAIL | Search field moved from the top bar to below the sheet; added title 选地点. System map replaces the drawn street map. |
+| studio2-public | no live | FAIL | Back replaced by ✕. Texts: 第 3 版 · 可公开 vs 第 3 版可以公开了; 10% 公开范围 vs 10 / 100 个队长看得到; 剩余 22 天 · 1/15 到期 vs 还有 22 天 · 1月13日到期. Version thumbnail is an icon. |
+| studio2-results | no live | FAIL | Back chevron replaced by a close ✕. Version tabs, funnel and rows match. |
+| studio2-site | no live | FAIL | Title 剩余 2 处 vs 还差 2 处; 已到访 vs 看过; 照片已过期 vs 照片过期了，再去一次; 未到访 vs 还没去过. 回到故事 button missing; ✕ instead of back. |
+| studio2-versions | no live | FAIL | Back replaced by ✕ and an extra title 版本. Version 4 note reads 1 处待修改; HTML 要改 1 处. Hero and timeline match. |
+| topic-preview | no live | FAIL | 包含 list: third row 勋章「年轮收藏家」 fades out behind the bottom buttons; HTML shows it fully above them. |
+| topic-preview@error | no live | FAIL | Title 主题模板加载失败; HTML and the newer source override read 主题模板没能加载. Retry grey (allowed). |
+| topic-pricing | no live | FAIL | 成团人数 row of 带队成本 is hidden under the bottom fade and button; HTML shows it above. Segment, price, slider, fee card match. |
+| withdraw-apply | no live | FAIL | Contact changed from 城瘾客服 to a club host (阿柚); steps and button read 主理人 (联系主理人提现) where HTML and source say 客服 (联系客服提现). |
+| withdraw-history | no live | pass | Totals, list rows, statuses (shape marks) match; other fixture amounts. |
 
