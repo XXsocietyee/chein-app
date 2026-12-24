@@ -53,10 +53,6 @@ enum L11LiveMenu {
         Binding(get: { tool.wrappedValue == step }, set: { if !$0, tool.wrappedValue == step { tool.wrappedValue = nil } })
     }
 
-    /// How long a system menu takes to leave the screen (as 联系客服 in `L17Topics/Topics.swift`). A sheet presented
-    /// while it is still closing is dropped (QA-390).
-    static let closing: UInt64 = 450_000_000
-
     /// The step a menu row opens once the menu has left the screen: only while the page is still there and nothing else
     /// was opened meanwhile; otherwise what is open stays.
     static func afterMenu(_ step: L11LiveTool, current: L11LiveTool?, mounted: Bool) -> L11LiveTool? {
@@ -148,11 +144,12 @@ struct L11LiveTools: ViewModifier {
         if tool == .menu { tool = nil }
     }
 
-    /// 分享活动: the menu's step is cleared now, and the share sheet opens once the menu has left the screen.
+    /// 分享活动: the menu's step is cleared now, and the share sheet opens once the menu has left the screen (the kit's
+    /// gate: a sheet presented while it is still closing is dropped).
     private func shareAfterMenu() {
         tool = nil
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: L11LiveMenu.closing)
+            await CheinSystemPopupGate.closed()
             tool = L11LiveMenu.afterMenu(.share, current: tool, mounted: mounted)
         }
     }

@@ -102,11 +102,10 @@ class EventShareOpensAfterTheMenu(unittest.TestCase):
         self.assertNotIn('{ tool = .share }\n', block(self.tools, 'private var menu: [CheinPopupAction] {'))
         wait = block(self.tools, 'private func shareAfterMenu() {')
         self.assertIn('tool = nil\n        Task { @MainActor in', wait)
-        self.assertIn('try? await Task.sleep(nanoseconds: L11LiveMenu.closing)', wait)
+        self.assertIn('await CheinSystemPopupGate.closed()', wait)
         self.assertIn('tool = L11LiveMenu.afterMenu(.share, current: tool, mounted: mounted)', wait)
         rule = block(self.share, 'static func afterMenu(')
         self.assertIn('mounted && current == nil ? step : current', rule)
-        self.assertIn('static let closing: UInt64 = 450_000_000', self.share)
 
     def test_compose_rows_wait_like_add_place(self):
         compose = code('L06Messages/PostComposeSheet.swift')
