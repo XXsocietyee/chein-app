@@ -113,7 +113,7 @@ struct DirectorScreen: View {
     }
 
     /// The session the live console reads: the link's `activityId` (the scripted session in the DEBUG picture states).
-    private var liveActivityID: Int? {
+    @MainActor private var liveActivityID: Int? {
         #if DEBUG
         if requested.hasPrefix("live") { return L09DirectorLiveSample.activityID }
         #endif
