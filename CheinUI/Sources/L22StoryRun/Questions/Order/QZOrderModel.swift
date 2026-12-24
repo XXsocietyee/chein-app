@@ -34,7 +34,8 @@ final class QZOrderModel {
     @ObservationIgnored private var askedAt: Double?
     @ObservationIgnored private var pendingFit: QZContext?
     /// 手按下去的地方是哪一条。
-    @ObservationIgnored private var under: Int?, pressed = (x: 0.0, y: 0.0)
+    @ObservationIgnored private var under: Int?
+    @ObservationIgnored private var pressed = (x: 0.0, y: 0.0)
 
     init(items: [QZItem], word given: String?, peek: QZPeek?, confirmed: [String]?, hasWord: Bool, phase: QZSession.Phase, context: QZContext) {
         let layout = QZOrderFace.layout(items.map(\.text), context, hasWord: hasWord)
