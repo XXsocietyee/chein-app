@@ -225,6 +225,8 @@ struct L19PlayRecoveryView: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.openURL) private var openURL
+    /// The card replaces the game in place, so VoiceOver is moved to its title (no sheet does it for us).
+    @AccessibilityFocusState private var titleFocused: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -238,6 +240,7 @@ struct L19PlayRecoveryView: View {
                         .accessibilityHidden(true)
                     L19Text(text: L19RecoveryCopy.title(recovery).text(lang), style: .title3, weight: .bold, align: .center)
                         .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($titleFocused)
                     let detail = L19RecoveryCopy.detail(recovery).text(lang)
                     if !detail.isEmpty {
                         L19Text(text: detail, style: .footnote, color: CheinColor.textSecondary, align: .center)
@@ -249,6 +252,7 @@ struct L19PlayRecoveryView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear { titleFocused = true }
     }
 
     private var tone: Color {
