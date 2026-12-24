@@ -45,4 +45,5 @@ let package = Package(name: "DiceCheck", platforms: [.macOS(.v14)], targets: [
     .target(name: "L22StoryRun", dependencies: ["SRCore"], swiftSettings: [.swiftLanguageMode(.v5)]),$suites
 ])
 P
+export DICE_SRC="$src"   # 查源码写法的用例从这里读
 cd "$work"; if [ $# -gt 0 ]; then swift test ${DICE_SWIFT_FLAGS:-} --filter "$1"; else swift test ${DICE_SWIFT_FLAGS:-}; fi

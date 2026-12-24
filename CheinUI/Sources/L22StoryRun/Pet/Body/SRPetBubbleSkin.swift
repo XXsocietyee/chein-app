@@ -155,8 +155,8 @@ private struct SRPetBubbleTip: View, Equatable {
 
     /// 玻璃和灯箱：14 见方转 45°，只画朝下那一半。
     private func bent(_ base: GraphicsContext) {
-        var c = base
-        c.translateBy(x: 12, y: CGFloat(14 + drop - 9.9)); c.rotate(by: .degrees(45))
+        func turned(_ from: GraphicsContext) -> GraphicsContext { var c = from; c.translateBy(x: 12, y: CGFloat(14 + drop - 9.9)); c.rotate(by: .degrees(45)); return c }
+        let c = turned(base)
         let box = CGRect(x: -7, y: -7, width: 14, height: 14), from: CGFloat = tone.look == .cyber ? 0.37 : 0.44
         func path(_ inset: CGFloat) -> Path {
             var p = Path()
@@ -167,7 +167,12 @@ private struct SRPetBubbleTip: View, Equatable {
         var face = path(0)
         face.addLine(to: CGPoint(x: -7, y: -7)); face.closeSubpath()
         c.fill(face, with: .linearGradient(Gradient(stops: [.init(color: tone.low.color.opacity(0), location: from), .init(color: tone.low.color, location: from)]), startPoint: box.origin, endPoint: CGPoint(x: box.maxX, y: box.maxY)))
-        for ring in tone.rings(isActive: isActive) where ring.to > 0 { c.stroke(path(CGFloat(ring.from + ring.to) / 2), with: .color(ring.wash.paint), lineWidth: CGFloat(ring.to - ring.from)) }
+        // 边从框的边线那里接出来，不往框里伸
+        for ring in tone.rings(isActive: isActive) where ring.to > 0 {
+            var below = base
+            below.clip(to: Path(CGRect(x: 0, y: CGFloat(14 - ring.to), width: 24, height: CGFloat(drop + ring.to))))
+            turned(below).stroke(path(CGFloat(ring.from + ring.to) / 2), with: .color(ring.wash.paint), lineWidth: CGFloat(ring.to - ring.from))
+        }
     }
     /// 纸和铁皮：照网页 22 × 14 的那张小图，露出来的高按 drop 收。
     private func cut(_ base: GraphicsContext) {
