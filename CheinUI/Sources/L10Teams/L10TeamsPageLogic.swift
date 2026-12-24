@@ -110,3 +110,30 @@ enum L10FaceMark: Equatable, Sendable {
         }
     }
 }
+
+/// team-detail `.td-topic` from `/api/team/info` `session`: the event name, then its time and place. A missing part is
+/// left out (never a dash); without any part there is no line.
+enum L10EventLine {
+    struct Parts: Equatable {
+        let title: String
+        let subtitle: String?
+    }
+
+    static func parts(_ session: L10TeamSessionData?, lang: CheinLang, timeZone: TimeZone = .current) -> Parts? {
+        guard let session, !session.isEmpty else { return nil }
+        let time: String? = session.start.map { (start: Date) -> String in when(start, lang: lang, timeZone: timeZone) }
+        var pieces: [String] = [session.name, time, session.placeName].compactMap { $0 }
+        guard !pieces.isEmpty else { return nil }
+        let title: String = pieces.removeFirst()
+        return Parts(title: title, subtitle: pieces.isEmpty ? nil : pieces.joined(separator: " · "))
+    }
+
+    /// 12月13日 周六 19:30 / Sat, Dec 13, 19:30 (team.js `.td-topic` line).
+    static func when(_ start: Date, lang: CheinLang, timeZone: TimeZone = .current) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: lang == .en ? "en_US" : "zh_CN")
+        format.timeZone = timeZone
+        format.setLocalizedDateFormatFromTemplate("MMMdEEEHHmm")
+        return format.string(from: start)
+    }
+}

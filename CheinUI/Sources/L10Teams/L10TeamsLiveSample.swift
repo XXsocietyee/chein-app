@@ -97,7 +97,7 @@ private final class L10TeamsLiveScript: L10TeamsData {
         guard code.uppercased() == Self.inviteCode else { return .wrongCode(message: nil) }
         return .found(L10InvitePreviewData(teamID: 3130, code: Self.inviteCode, title: "三队 · 苏河", joinedCount: 2, maxMembers: 4,
                                            publicRecruitment: false, inviteExpiresText: "23 小时后过期", status: .open,
-                                           ticketRequired: false, expired: false))
+                                           ticketRequired: false, expired: false, activityID: 1207))
     }
 
     func joinTeam(teamID: Int, code: String) async -> L10TeamJoinResult { await pause(); return .joined(teamID: teamID) }
@@ -128,7 +128,8 @@ private final class L10TeamsLiveScript: L10TeamsData {
                 L10TeamMemberData(id: 502, name: "林夏", captain: false)
             ],
             leader: true, canLeave: true, phase: .recruiting, publicRecruitment: true,
-            validTickets: 2, pendingApplications: 2, canDisband: true, canChangeJoinMode: true, activityID: 1207
+            validTickets: 2, pendingApplications: 2, canDisband: true, canChangeJoinMode: true, activityID: 1207,
+            session: L10TeamSessionData(activityID: 1207, name: "外滩夜行 · 霓虹拾光", start: Self.start, placeName: "外滩源")
         ))
     }
 

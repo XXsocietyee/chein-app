@@ -375,6 +375,9 @@ public enum L10TeamChat {
 
     public static func key(teamID: Int) -> String { "team_\(teamID)" }
 
+    /// The pages a live team page opens with a server activity id, and the key each reads it from.
+    static let activityKeys: [String: String] = ["activity-detail": "id", "play-session": "activityId"]
+
     /// The id of the team's group conversation. Nil when there is none, or when two different rows claim the team.
     public static func conversationID(teamID: Int, rows: [Row]) -> Int? {
         guard teamID > 0 else { return nil }
@@ -390,8 +393,13 @@ public enum L10TeamChat {
     }
 
     /// What a live page passes on to another lane's page: the three keys of `params(conversationID:teamID:name:)`
-    /// for `channel-chat` with positive ids, and nothing for any other page.
+    /// for `channel-chat` with positive ids; the server's activity id for `activity-detail` (`id`) and `play-session`
+    /// (`activityId`); nothing for any other page or key.
     public static func forwarded(pageID: String, params: [String: String]) -> [String: String] {
+        if let key = activityKeys[pageID] {
+            guard let id = params[key].flatMap({ Int($0) }), id > 0 else { return [:] }
+            return [key: String(id)]
+        }
         guard pageID == "channel-chat",
               let conversation = params["conversation"].flatMap({ Int($0) }), conversation > 0,
               let team = params["team"].flatMap({ Int($0) }), team > 0 else { return [:] }

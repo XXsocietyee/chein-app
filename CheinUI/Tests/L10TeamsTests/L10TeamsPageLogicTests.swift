@@ -1,3 +1,5 @@
+import CheinDesign
+import Foundation
 import CheinRoute
 import Testing
 @testable import L10Teams
@@ -129,5 +131,66 @@ import Testing
     @Test func samplesKeepThePortraits() {
         let faces: [L10FaceMark] = L10FaceMark.sample(count: 2, portraits: L10Faces.all)
         #expect(faces == [.portrait(L10Faces.all[0]), .portrait(L10Faces.all[1])])
+    }
+}
+
+@Suite struct L10TeamSessionTests {
+    private let zone: TimeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+
+    private func start() -> Date? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 19, minute: 30))
+    }
+
+    private func team(_ session: L10TeamSessionData?, activityID: Int? = 1207) -> L10TeamDetailData {
+        L10TeamDetailData(id: 3108, title: "t", joinedCount: 2, maxMembers: 4, inviteCode: nil, members: [], leader: true,
+                          canLeave: true, phase: .playing, activityID: activityID, session: session)
+    }
+
+    @Test func sessionPresentDrawsNameTimeAndPlace() {
+        let session = L10TeamSessionData(activityID: 1301, name: "外滩夜行", start: start(), placeName: "外滩源")
+        let parts: L10EventLine.Parts? = L10EventLine.parts(session, lang: .zh, timeZone: zone)
+        #expect(parts?.title == "外滩夜行")
+        #expect(parts?.subtitle?.hasSuffix(" · 外滩源") == true)
+        #expect(parts?.subtitle?.contains("19:30") == true)
+        #expect(team(session).playActivityID == 1301)
+    }
+
+    @Test func sessionNullOrMissingHasNoLineAndPlaysTheTeamsActivity() {
+        #expect(L10EventLine.parts(nil, lang: .zh) == nil)
+        #expect(L10EventLine.parts(L10TeamSessionData(activityID: 1301, name: " ", start: nil, placeName: nil), lang: .zh) == nil)
+        #expect(team(nil).playActivityID == 1207)
+        #expect(team(nil, activityID: nil).playActivityID == nil)
+        // A session without its id: 回到游戏 keeps the team's own activity.
+        #expect(team(L10TeamSessionData(activityID: nil, name: "外滩夜行", start: nil, placeName: nil)).playActivityID == 1207)
+    }
+
+    @Test func aBrokenDateIsLeftOutNeverADash() {
+        // The adapter reads an unparseable startDate as nil.
+        let session = L10TeamSessionData(activityID: 1301, name: "外滩夜行", start: nil, placeName: "外滩源")
+        #expect(L10EventLine.parts(session, lang: .zh) == L10EventLine.Parts(title: "外滩夜行", subtitle: "外滩源"))
+        let nameOnly = L10TeamSessionData(activityID: nil, name: "外滩夜行", start: nil, placeName: nil)
+        #expect(L10EventLine.parts(nameOnly, lang: .en) == L10EventLine.Parts(title: "外滩夜行", subtitle: nil))
+        let placeOnly = L10TeamSessionData(activityID: nil, name: nil, start: nil, placeName: "外滩源")
+        #expect(L10EventLine.parts(placeOnly, lang: .zh) == L10EventLine.Parts(title: "外滩源", subtitle: nil))
+    }
+
+    @Test func invitePreviewActivityIDPresentAndMissing() {
+        let found = L10InvitePreviewData(teamID: 3130, code: "K7Q2MX", title: "t", joinedCount: 2, maxMembers: 4,
+                                         publicRecruitment: false, inviteExpiresText: nil, status: .open,
+                                         ticketRequired: true, expired: false, activityID: 1301)
+        #expect(L10ReceivedInvite.live(found).activityID == 1301)
+        let older = L10InvitePreviewData(teamID: 3130, code: "K7Q2MX", title: "t", joinedCount: 2, maxMembers: 4,
+                                         publicRecruitment: false, inviteExpiresText: nil, status: .open,
+                                         ticketRequired: true, expired: false)
+        #expect(L10ReceivedInvite.live(older).activityID == nil)
+    }
+
+    @Test func theActivityIDIsPassedOnToItsPage() {
+        #expect(L10TeamChat.forwarded(pageID: "activity-detail", params: ["id": "1301", "x": "y"]) == ["id": "1301"])
+        #expect(L10TeamChat.forwarded(pageID: "play-session", params: ["activityId": "1301"]) == ["activityId": "1301"])
+        #expect(L10TeamChat.forwarded(pageID: "activity-detail", params: ["id": "a1"]).isEmpty)
+        #expect(L10TeamChat.forwarded(pageID: "play-session", params: ["activityId": "0"]).isEmpty)
     }
 }

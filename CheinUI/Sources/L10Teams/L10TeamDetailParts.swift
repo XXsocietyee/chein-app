@@ -48,28 +48,33 @@ struct L10TeamTitleBlock: View {
 }
 
 /// `.td-topic`: 56 pt rounded cover, 16 semibold title, 14 ink3 session line, chevron; one tappable card.
+/// Live: no cover (the read has none) and no line for a part the server did not send.
 struct L10TeamTopicCard: View {
-    let cover: String
+    let cover: String?
     let title: String
-    let subtitle: String
+    let subtitle: String?
     var action: (() -> Void)?
 
     var body: some View {
         Button { action?() } label: {
             HStack(spacing: 14) {
-                CheinPicture(cover)
-                    .frame(width: 56, height: 56)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityHidden(true)
+                if let cover {
+                    CheinPicture(cover)
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(subtitle)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinPaper.ink3)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if action != nil {
