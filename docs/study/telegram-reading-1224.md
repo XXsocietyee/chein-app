@@ -11,83 +11,134 @@ Scope: engineering and feel of the whole app. Nothing here is a suggestion about
 ## Part 1: how it is built
 
 ### 1. Display
-- Built on a fork of Texture/AsyncDisplayKit (`submodules/AsyncDisplayKit`, Objective-C) plus Telegram's own Swift
-  layer on top (`submodules/Display`). Almost every screen is a tree of `ASDisplayNode`s (about 930 Swift files use them).
-- Measuring text and rows is split from applying it: rows and text nodes expose an "async layout" function that
-  computes sizes and line breaks as plain values on a background queue, and returns a small closure that only sets
-  frames on the main thread (`Display/Source/TextNode.swift`, `asyncLayout`; same pattern in about 340 files).
-- The classic list (`Display/Source/ListView.swift`) runs item layout on a global user-interactive queue and keeps a
-  transaction queue so updates apply in order; only the final "apply" touches the main thread.
-- Images are decoded and drawn into the right size off the main thread through a signal plus a "transform" step
-  (`Display/Source/TransformImageNode.swift`), so a row receives a ready bitmap.
-- A newer declarative layer, ComponentFlow (`submodules/ComponentFlow`, Swift, React-like: a component describes
-  state, a view applies it), is used by most new screens (about 600 files).
-- A newer list engine, CoreList (`submodules/TelegramUI/Components/CoreList`), now backs the chat history and the chat
-  list (chat list v2 default since late 2026). It can hand a fling to Core Animation as one baked keyframe animation,
-  so scrolling keeps moving on the render server even if the main thread stalls (`CoreList/CLAUDE.md`, "Scroll-engine seam").
-- UIKit sits underneath everything (windows, text input, gestures). SwiftUI appears in only a handful of files
-  (translation screen, a QR screen, one contacts piece, a rich-text editor part). Not found: SwiftUI in lists or navigation.
+- Fork of Texture/AsyncDisplayKit (`submodules/AsyncDisplayKit`, ObjC) under Telegram's Swift layer `submodules/Display`;
+  most screens are trees of `ASDisplayNode`s (about 930 Swift files).
+- Layout is split from apply: rows and text compute sizes and line breaks as values on a background queue and hand back
+  a small closure that only sets frames on the main thread (`Display/Source/TextNode.swift` `asyncLayout`, ~340 files).
+- The classic list runs item layout on a user-interactive global queue through an ordered transaction queue
+  (`Display/Source/ListView.swift`). Images are decoded and scaled off main via a signal + transform step
+  (`Display/Source/TransformImageNode.swift`), so a row gets a ready bitmap.
+- New screens use ComponentFlow (`submodules/ComponentFlow`, declarative Swift components, ~600 files).
+- New list engine CoreList (`TelegramUI/Components/CoreList`) backs chat history and chat list v2; it can bake a fling
+  into one Core Animation keyframe animation, so scrolling continues even if the main thread stalls (its `CLAUDE.md`).
+- UIKit underneath everything (windows, text input, gestures). SwiftUI only in ~5 files (translate, a QR screen,
+  a contacts piece, a rich-text editor part); not found in lists or navigation.
 
 ### 2. Data
-- Local store "Postbox" (`submodules/Postbox`, Swift) on SQLite with SQLCipher encryption, WAL mode, shared with the
-  app extensions (`submodules/sqlcipher`, `Postbox/CLAUDE.md`). It keeps chats, messages, peers, read states, drafts,
-  settings and media metadata on the phone; media bytes live in a separate file store (MediaBox, point 4).
-- Screens never ask the network directly. They subscribe to "views" over the store (`Postbox/Sources/*View.swift`,
-  `ViewTracker.swift`): a message-history view around an anchor, a chat-list view, a peer view. The first values come
-  from disk, so a chat or the chat list shows its last known content at once.
-- Missing ranges are stored as "holes". A view that touches a hole triggers a fetch; the fetch writes messages into the
-  store first and only then the view updates (`TelegramCore/Sources/State/CLAUDE.md`, "A history fill stores before it resolves").
-- Server updates are applied by `AccountStateManager` as one queue of operations, each replayed in one store
-  transaction; after a transaction every open view affected gets a diff and the UI animates it
-  (`TelegramCore/Sources/State/`, `docs/state-sync.md`). Their rule: sync never gives up, it retries with backoff.
-- Chats likely to be opened are preloaded into the store in the background (`State/ChatHistoryPreloadManager.swift`).
-- Not found in the parts read: a separate in-memory model cache for screens; the store and its views play that role.
+- Store "Postbox" (`submodules/Postbox`, Swift) on SQLite + SQLCipher, WAL, shared with extensions. On the phone: chats,
+  messages, peers, read states, drafts, settings, media metadata; media bytes in MediaBox (point 4).
+- Screens subscribe to "views" over the store, never to the network (`Postbox/Sources/*View.swift`, `ViewTracker.swift`):
+  history around an anchor, chat list, peer. First values come from disk, so content is there at once.
+- Gaps are stored as "holes"; a view touching one triggers a fetch, which writes to the store first, and the view
+  updates from the store (`TelegramCore/Sources/State/CLAUDE.md`).
+- Server updates are applied by `AccountStateManager` as a queue of operations, each one store transaction; affected
+  open views receive a diff and the list animates it (`docs/state-sync.md`). Rule there: sync retries, never gives up.
+- Likely-opened chats are preloaded into the store in the background (`State/ChatHistoryPreloadManager.swift`).
+- Not found: a separate in-memory screen model cache; store views play that role.
 
 ### 3. Network
-- Two interchangeable MTProto engines behind one Swift `Network` (`TelegramCore/Sources/Network/Network.swift`):
-  MtProtoKit in Objective-C (`submodules/MtProtoKit`, about 110 `.m` files: TCP transport, request service, auth keys,
-  time fix) and a newer engine in Rust (`third-party/mtproto-engine`, a submodule I did not fetch) with a Swift wrapper
-  `submodules/MTProtoRustEngine`. The repo notes say Rust is the default in the main app since late 2026, with a
-  server switch and a crash-loop fallback to MtProtoKit; extensions stay on MtProtoKit. I checked the wrapper's Swift
-  files and the build rule; I could not read the Rust code itself.
-- API types are generated Swift (`submodules/TelegramApi`); only TelegramCore may use them.
-- Retry: requests that fail with flood-wait or transport errors are re-queued with a delay
-  (`MtProtoKit/Sources/MTRequestMessageService.m`); long-running retries go through one helper (`retryingOnError`).
-- Order: outgoing messages are written to the store first (they appear at once with a pending state), then the
-  pending-message manager walks them per chat in id order through states such as collecting info, uploading, waiting
-  to be sent, sending (`TelegramCore/Sources/State/PendingMessageManager.swift`). Media uploads can start early
-  (pre-upload) while sends stay ordered.
-- Offline: the UI keeps working from the store; the title shows "Waiting for network / Connecting / Updating"
-  from a connection status signal (`Network.swift`, `AccountViewTracker.swift`). On return the account runs a
-  "get difference" catch-up and replays it into the store; pending messages are resent from the store.
+- One Swift `Network` (`TelegramCore/Sources/Network/Network.swift`) over two MTProto engines: MtProtoKit in ObjC
+  (`submodules/MtProtoKit`, ~110 `.m`: TCP transport, request service, keys, time fix) and a Rust engine
+  (`third-party/mtproto-engine`, submodule NOT fetched; Swift wrapper `submodules/MTProtoRustEngine`). Repo notes: Rust is
+  default in the main app since late 2026 with a server switch and crash-loop fallback; extensions stay on MtProtoKit.
+- API types are generated Swift (`submodules/TelegramApi`). Retry: flood-wait and transport failures are re-queued with
+  a delay (`MtProtoKit/Sources/MTRequestMessageService.m`); long retries go through one `retryingOnError` helper.
+- Order: an outgoing message is written to the store first (visible at once, pending), then sent per chat in id order
+  through collecting, uploading, waiting, sending states (`State/PendingMessageManager.swift`); uploads may start early.
+- Offline: UI keeps running on the store; the title shows waiting / connecting / updating from a status signal. On
+  return a "get difference" catch-up is replayed into the store and pending messages go out from the store.
 
 ### 4. Media
-- Disk store MediaBox (`Postbox/Sources/MediaBox*.swift`): one file per resource, written in partial ranges with a range
-  map, so a video or a big photo can be shown while only part of it is downloaded; files can be encrypted at rest.
-- First placeholder: messages carry a tiny inline thumbnail (a few hundred bytes, a JPEG with its fixed header removed)
-  that is restored and blurred instantly (`submodules/TinyThumbnail`, `DirectMediaImageCache.blurredImmediateThumbnail`).
-  So a photo never starts as an empty box.
-- Progressive photos: for small sizes only the first bytes of a progressive JPEG are fetched, then a resized copy per
-  target width is cached so the next display is a plain file read (`submodules/DirectMediaImageCache`).
-- Animated stickers and emoji: frames are rendered once and kept compressed on disk (`TelegramUI/Components/AnimationCache`,
-  with a C++ DCT codec under `ImageDCT`), so replaying costs little CPU. Lottie via `submodules/tlottie` / `LottieBinding`.
-- Decoding: FFmpeg (`submodules/ffmpeg`, C) for video, GIF and audio in software, libwebp, libjxl, dav1d for AV1, mozjpeg for encoding.
-- Leaving the screen: media nodes have a visibility flag; when false, animations and autoplay stop and fetch
-  subscriptions are disposed, which cancels the download (`ChatMessageInteractiveMediaNode.swift`, `visibility`).
-- Cleaning: per-category keep-time for private chats, groups, channels and stories plus a maximum cache size and
-  per-chat exceptions (`TelegramCore/Sources/SyncCore/SyncCore_CacheStorageSettings.swift`), applied by a background-priority
-  evictor (`TelegramCore/Sources/Utils/AutomaticCacheEviction.swift`); Settings has a storage usage screen. Memory caches
-  are trimmed on memory warnings (`Postbox/Sources/MemoryCacheTrim.swift`). Auto-download has size limits per chat type
-  and per network (`TelegramUIPreferences/Sources/MediaAutoDownloadSettings.swift`).
+- MediaBox (`Postbox/Sources/MediaBox*.swift`): a file per resource written in partial ranges with a range map, so
+  media plays or shows while partly downloaded; files can be encrypted at rest.
+- First placeholder: each message carries a tiny inline thumbnail (header-stripped JPEG) shown blurred immediately
+  (`submodules/TinyThumbnail`, `DirectMediaImageCache`); then for small sizes only the first bytes of a progressive JPEG
+  are fetched, and a resized copy per width is cached for the next show (`submodules/DirectMediaImageCache`).
+- Animated stickers/emoji render once into compressed frames on disk (`TelegramUI/Components/AnimationCache`, C++ DCT
+  codec); Lottie via `tlottie`/`LottieBinding`. Decode: FFmpeg (video, GIF, audio), libwebp, libjxl, dav1d.
+- Leaving the screen: media nodes have a `visibility` flag; false stops animation/autoplay and disposes the fetch,
+  which cancels the download (`Chat/ChatMessageInteractiveMediaNode`).
+- Cleaning: keep-time per category (private, groups, channels, stories), max cache size, per-chat exceptions
+  (`SyncCore_CacheStorageSettings.swift`), run by a background evictor (`Utils/AutomaticCacheEviction.swift`); memory
+  caches trimmed on warnings (`Postbox/Sources/MemoryCacheTrim.swift`); auto-download size limits per chat type and
+  network (`TelegramUIPreferences/Sources/MediaAutoDownloadSettings.swift`).
 
-### 5. Languages and what each low-level part is for
-- Swift: almost all app logic and UI (TelegramUI alone has about 3,600 Swift files; TelegramCore about 1,100; Postbox).
-- Objective-C: the AsyncDisplayKit fork, MtProtoKit (network), LegacyComponents (older camera/picker/editor screens,
-  about 400 files), SSignalKit's original half (the reactive Signal library; the Swift half is used everywhere), Stripe,
-  small bindings (FFmpeg, Opus, WebP, mozjpeg, GZip, Crc32, crypto helpers, UIKit runtime hooks).
-- C / C++ and what for: SQLCipher (store), FFmpeg (media decode), Opus/ogg/opusfile (voice messages), libwebp, libjxl,
-  dav1d/libvpx/openh264/svt-av1 (video codecs, mostly calls), WebRTC and tgcalls (calls; submodule not read), BoringSSL
-  and OpenSSL (crypto), libyuv (pixel format conversion), rnnoise (noise reduction), libprisma (code block highlighting),
-  QuickJS and WAMR (message widgets runtime), gumbo (HTML parsing), a Lean 4 sync core compiled to C
-  (`TelegramCore/SyncCore`, `third-party/lean-runtime`), TDLib headers (`third-party/td`, submodule).
-- Rust: the new MTProto engine, the wallet engine, tlottie (by the build notes; Rust sources are in submodules I did not fetch).
+### 5. Languages
+- Swift: nearly all logic and UI (TelegramUI ~3,600 files, TelegramCore ~1,100, Postbox, Display, ComponentFlow).
+- ObjC: AsyncDisplayKit fork, MtProtoKit, LegacyComponents (old camera/picker/editor, ~400 files), SSignalKit's older
+  half (the reactive Signal library), Stripe, thin bindings (FFmpeg, Opus, WebP, mozjpeg, GZip, crypto, UIKit hooks).
+- C/C++: SQLCipher (store), FFmpeg (decode), Opus/ogg (voice), libwebp/libjxl (images), dav1d/libvpx/openh264/svt-av1
+  (video, mostly calls), WebRTC + tgcalls (calls; not fetched), BoringSSL/OpenSSL (crypto), libyuv (pixel formats),
+  rnnoise (noise), libprisma (code highlighting), QuickJS + WAMR (message widgets), gumbo (HTML), a Lean 4 sync core
+  compiled to C (`TelegramCore/SyncCore`, `third-party/lean-runtime`), TDLib headers (`third-party/td`).
+- Rust: MTProto engine, wallet engine, tlottie (per build files; sources in unfetched submodules, not read).
+
+## Part 2: how it feels, app-wide
+
+### 6. Cold start
+- Before the first screen: open the account metadata store, read presentation settings (theme, language), build the
+  shared context, then the primary account's context (`TelegramUI/Sources/AppDelegate.swift`, `ApplicationContext.swift`).
+- The launch screen stays until the root (tabs + chat list) reports "ready", which means its first data from the local
+  store is laid out; only then is it installed, with a very short fade (AppDelegate, `isReady`). The user never sees a
+  half-empty list or spinner on a normal start.
+- With several accounts the primary one gets its chat list and connection first; the others open after
+  (`launchPrimaryAccountContext`). First launch after an update pre-compiles graphics pipelines at utility priority.
+- Put off: the catch-up with the server (runs after the cached screen is up), push registration, other accounts,
+  media and sticker work, cache eviction (background queue).
+- Not found: a measured launch budget in code (only debug log lines of the launch-to-ready time).
+
+### 7. Tabs, push, pop, swipe back
+- Tab controllers stay alive. A tap waits for the target tab's `ready` signal, forces its display synchronously, then
+  swaps with a very short scale + fade; tapping the current tab scrolls to top, long press gives a tab action; tabs can
+  also be swiped between (`submodules/TabBarUI/Sources/TabBarController.swift`).
+- Push/pop run on springs modelled on UIKit's own navigation springs, frame by frame, and can be re-aimed at any time
+  keeping velocity (`Display/Source/NavigationTransitionSpring.swift`, `NavigationTransitionCoordinator.swift`).
+- Swipe back is a pan that works from the edge and, where allowed, from the middle of the screen
+  (`Display/Source/InteractiveTransitionGestureRecognizer.swift`); release finishes or cancels with the finger's
+  velocity. A swipe can catch a push that is still running and drag it back; "back" mid-push reverses it
+  (`Display/Source/Navigation/NavigationContainer.swift`, `catchTransitionBySwipe`). The keyboard rides along with the
+  moving screen. So nothing has to finish before the user can act.
+
+### 8. Long lists
+- Rows exist only for a band around the screen: the classic list lays out a margin of a few hundred points above and
+  below the visible area ahead of time (`ListView.swift`, `invisibleInset`/`preloadPages`); off-band nodes are removed.
+- No UITableView-style reuse pool: an item's previous node is passed into its async layout and updated in place;
+  CoreList reuses views for rows that survive a change and only re-applies when content differs (`CoreList/CLAUDE.md`).
+- Chat history keeps a window of a few dozen messages around an anchor from the store; when the visible range nears an
+  edge the window moves (`TelegramUI/Sources/ChatHistoryListNode.swift`). Holes fill from the network behind it.
+- Media of rows about to come on screen is prefetched in the scroll direction within auto-download rules
+  (`TelegramUI/Sources/InChatPrefetchManager.swift`, `PrefetchManager.swift`).
+- Fast scrolling: layout is off main, a fling can play on the render server (point 1), and a touch on a moving list
+  only stops it, it never taps a row (CoreList `CLAUDE.md`, "A touch that will catch never reaches a row").
+
+### 9. Keyboard and input
+- One window-level observer reads every keyboard frame change and lays the whole window out with the keyboard's own
+  duration and curve, so the input bar and list move exactly with it (`Display/Source/WindowContent.swift`).
+- Interactive dismissal is the window's own pan: once the finger crosses into the keyboard the keyboard window itself
+  is moved to follow, and on release it hides or springs back by velocity (`WindowContent.swift` `panGestureBegan/Ended`,
+  `Display/Source/KeyboardManager.swift` `updateInteractiveInputOffset`). The list's fling is suppressed on that release
+  so the content does not jump (CoreList, `shouldStopScrollingOnRelease`).
+- During push/pop the keyboard's left edge follows the screen on the render server (`KeyboardManager.swift`).
+- Not read in depth: the rich text composer (`TelegramUI/Components/RichTextEditor`).
+
+### 10. Haptics
+- One wrapper over UIKit generators with prepare calls before likely moments (`Display/Source/HapticFeedback.swift`).
+- Have one: context menu / peek opening (`ContextControllerImpl`, `PeekControllerNode`), list reorder lift and moves
+  (`ListView.swift`), swipe-to-reply crossing its threshold (sticker/instant-video row nodes), slider steps, camera and
+  editor controls, error on wrong codes or invalid input (with shake; `AuthorizationUI`, `PasscodeUI`), success on some
+  confirmations, a few themed effects (`Chat/MessageHaptics`).
+- Have none (in the code read): ordinary taps on rows and buttons, tab switches, push/pop, sending a message, scrolling,
+  pull to refresh. Counts: impact ~120 call sites, error ~50, tap ~30, success ~7, warning ~3.
+
+### 11. Animation
+- Nearly every layout change goes through one transition type that is either immediate or animated with a duration and
+  curve (`Display/Source/ContainedViewLayoutTransition.swift`); most uses are 0.2-0.5 s, spring or ease-in-out.
+- Interruptible: navigation springs re-aim mid-flight (point 7); layer animations start from the current on-screen value
+  and can be additive (`Display/Source/CAAnimationUtils.swift`); CoreList flights can be caught by a touch.
+- All CA animations scale with the Simulator's slow-animations factor (debug aid, same file).
+- Reduce Motion: checked in ~40 files; e.g. the expanding card push falls back to a plain slide
+  (`Display/Source/NavigationExpansion.swift`), news and some message effects tone down.
+- Weak phone / battery: power saving settings switch off video and GIF autoplay, sticker and emoji looping, full
+  translucency and background work below a user-chosen battery level or in Low Power Mode; on devices with few CPU cores
+  emoji looping and translucency default to off (`TelegramUIPreferences/Sources/MediaAutoDownloadSettings.swift`
+  `EnergyUsageSettings`, `Display/Source/DeviceMetrics.swift` `Performance`).
