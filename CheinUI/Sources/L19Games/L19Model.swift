@@ -976,6 +976,15 @@ final class L19Session: ObservableObject {
         livePlay?.stations.first { $0.id == id }
     }
 
+    #if DEBUG
+    /// CheinHost / previews only (`L19LiveSampleHost`): a fixed read on the real play's pages; nothing is read or sent.
+    func showLiveSample(_ read: L19PlayRead) {
+        guard CheinData.samplesAllowed else { return }
+        livePlay = read
+        livePlayGated = false
+    }
+    #endif
+
     /// An open chapter of the live run, else nil (a locked chapter never opens).
     func liveChapterRead(_ id: Int) -> L19PlayChapter? {
         livePlay?.chapters.first { $0.id == id && $0.open }
