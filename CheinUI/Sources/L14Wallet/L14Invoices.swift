@@ -127,6 +127,7 @@ struct L14InvoiceList: View {
 /// 暂不可申请 dimmed with its foot; 开票金额 summary; docked 提交申请. Write outcomes show a banner on top.
 struct L14InvoiceApply: View {
     @ObservedObject var session: L14Session
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let state = session.route.state
@@ -231,6 +232,12 @@ struct L14InvoiceApply: View {
         }
     }
 
+    private var orderText: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+    }
+
     private func groupBlock(_ group: L14ApplyGroup) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             L14Heading(text: group.blocked ? session.t(L14Copy.cannotApplyYet) : session.t(group.name ?? L14Copy.issuer)) {
@@ -250,16 +257,19 @@ struct L14InvoiceApply: View {
                                 .symbolRenderingMode(.monochrome)
                                 .contentTransition(.symbolEffect(.replace))
                                 .foregroundStyle(on ? CheinColor.success : CheinColor.textTertiary)
-                            Text(session.t(row.name))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(L14Money.trim(row.amount))
-                                .font(.chein(.body, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .fixedSize(horizontal: true, vertical: true)
+                            // Largest text: the amount goes under the order name (as `L14Row`).
+                            orderText {
+                                Text(session.t(row.name))
+                                    .font(.chein(.body, weight: .semibold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(L14Money.trim(row.amount))
+                                    .font(.chein(.body, weight: .semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .fixedSize(horizontal: true, vertical: true)
+                            }
                         }
                         .opacity(group.blocked ? 0.45 : 1)
                         .padding(.vertical, CheinRadius.s)

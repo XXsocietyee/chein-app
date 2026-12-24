@@ -228,5 +228,28 @@ class Row16KeyValueStacks(unittest.TestCase):
         self.assertNotIn("lineLimit", kv)
 
 
+class Row17WalletRowsStack(unittest.TestCase):
+    """17: wallet list rows put the amount / status under the title at accessibility sizes."""
+
+    def test_l14_row_stacks(self):
+        rows = read(L14 + "L14Rows.swift")
+        row = between(rows, "private var row: some View {", "extension L14Row where Value == EmptyView {")
+        self.assertIn("let stacked = typeSize.isAccessibilitySize", row)
+        self.assertIn("? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))", row)
+        self.assertIn(": AnyLayout(HStackLayout(alignment: .center, spacing: 14))", row)
+        inner = between(row, "text {", "if chevron, action != nil {")
+        self.assertIn("value", inner)
+        column = between(rows, "struct L14ValueColumn: View {", "extension L14Tone {")
+        self.assertIn("VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4)", column)
+
+    def test_invoice_apply_order_rows_stack(self):
+        page = read(L14 + "L14Invoices.swift")
+        self.assertIn("private var orderText: AnyLayout {", page)
+        block = between(page, "private func groupBlock(_ group: L14ApplyGroup) -> some View {", "private func selectAll(")
+        inner = between(block, "orderText {", ".opacity(group.blocked ? 0.45 : 1)")
+        self.assertIn("Text(session.t(row.name))", inner)
+        self.assertIn("Text(L14Money.trim(row.amount))", inner)
+
+
 if __name__ == "__main__":
     unittest.main()
