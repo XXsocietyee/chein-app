@@ -193,4 +193,33 @@ final class L18TemplateEditTests: XCTestCase {
         XCTAssertFalse(L18TemplateRead.isDraft(["draftStatus": .number(1)]))
         XCTAssertFalse(L18TemplateRead.isDraft([:]))
     }
+
+    private func template(_ advanced: String, title: String = "老城寻味") -> [String: TemplateAuthoringJSON] {
+        ["title": .string(title), "description": .string("走一遍老城"), "isSync": .number(1),
+         "validationMethod": .number(5), "advancedConfigJson": .string(advanced)]
+    }
+
+    func testACardWithItsOwnContentLocksTheGamePart() throws {
+        let base = template(#"{"random":{"enabled":true,"items":[{"content":"去找一扇红色的门，拍下门环","id":"c1","label":"红门","weight":1},{"content":"数台阶","id":"c2","label":"数台阶","weight":1}]},"schemaVersion":1}"#)
+        XCTAssertTrue(L18TemplateRead.form(base).gameLocked)
+        let body = try save(base: base) { $0.title = "老城寻味 · 新" }
+        XCTAssertEqual(body["advancedConfigJson"], base["advancedConfigJson"])
+    }
+
+    func testAListTheFormCantHoldWholeLocksTheGamePart() {
+        let five = #"{"predict":{"enabled":true,"options":[{"key":"A","label":"一"},{"key":"B","label":"二"},{"key":"C","label":"三"},{"key":"D","label":"四"},{"key":"E","label":"五"}],"question":"谁会赢？"},"schemaVersion":1}"#
+        XCTAssertTrue(L18TemplateRead.form(template(five)).gameLocked)
+        let blank = #"{"qa":{"enabled":true,"mode":"PICK","options":[{"correct":true,"fb":"对了","id":"o1","label":"十三点"},{"correct":false,"fb":"","id":"o2","label":""}],"title":"几点？"},"schemaVersion":1}"#
+        XCTAssertTrue(L18TemplateRead.form(template(blank)).gameLocked)
+    }
+
+    func testAPhotoGameKeepsItsOwnTitleWhenTheTemplateIsRenamed() throws {
+        let base = template(#"{"photoCheck":{"enabled":true,"mode":"","requirement":"拍下门牌","title":"门牌拍照"},"schemaVersion":1}"#)
+        let read = L18TemplateRead.form(base)
+        XCTAssertFalse(read.gameLocked)
+        XCTAssertEqual(read.gameTitle, "门牌拍照")
+        let body = try save(base: base) { $0.title = "老城夜行" }
+        XCTAssertEqual(body["title"], .string("老城夜行"))
+        XCTAssertEqual(try object(body["advancedConfigJson"])["photoCheck"]?.object?["title"], .string("门牌拍照"))
+    }
 }

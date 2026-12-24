@@ -236,6 +236,8 @@ public struct L18TemplateDraft: Sendable, Equatable {
     /// An own template whose game part the form can't show (two games, a game the form has none for, an old question in
     /// the root fields): the game part is not editable and nothing of it is sent changed.
     public var gameLocked: Bool = false
+    /// An own photo game's own title, kept when it differs from the template's title (empty: the template's title).
+    public var gameTitle: String = ""
 
     public init(title: String = "", cover: String = "", highlights: String = "", categories: [String] = [],
                 categoryIDs: [Int] = [], materials: String = "", rules: [String] = [], modules: [String] = ["finish", "reward"], game: String = "",

@@ -1207,7 +1207,8 @@ enum L18TemplateWire {
             }))
         case "photoCheck", "objectCard":
             // The editor's only field is the photo requirement; the game's title is the template's title.
-            text("title", form.title); text("requirement", form.photoPrompt)
+            // An own photo game keeps its own title when it has one (`gameTitle`).
+            text("title", form.gameTitle.isEmpty ? form.title : form.gameTitle); text("requirement", form.photoPrompt)
             text("mode", form.game == "objectCard" ? "CARD" : "")
         case "coin":
             text("kicker", form.question)
@@ -1783,6 +1784,32 @@ enum L18TemplateRead {
             key = only
         }
         form.game = key
+        // The form's list must hold every row the server has: a row the write leaves out (no label, past the form's
+        // limit) would shift the others' own fields. Such a game part is locked.
+        func complete(_ field: String, limit: Int) -> Bool {
+            let all = rows(field)
+            return all.count <= limit && all.allSatisfy { (row: [String: TemplateAuthoringJSON]) -> Bool in
+                !((row["label"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        switch key {
+        case "qaPick": guard complete("options", limit: Int.max) else { return false }
+        case "blindTaste": guard complete("options", limit: 6) else { return false }
+        case "predict": guard complete("options", limit: 4) else { return false }
+        case "random":
+            guard complete("items", limit: Int.max) else { return false }
+            // The write sends each card's label as its content: a card with its own content is not shown here.
+            let own: Bool = rows("items").contains { (row: [String: TemplateAuthoringJSON]) -> Bool in
+                guard let content = row["content"]?.string, !content.isEmpty else { return false }
+                return content != (row["label"]?.string ?? "")
+            }
+            guard !own else { return false }
+        case "photoCheck", "objectCard":
+            let title: String = text("title")
+            if !title.isEmpty, title != form.title { form.gameTitle = title }
+        default:
+            break
+        }
         switch key {
         case "qaText":
             form.question = text("title"); form.answer = text("answerText")

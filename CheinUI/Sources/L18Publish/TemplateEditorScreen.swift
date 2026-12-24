@@ -3717,6 +3717,8 @@ private struct EditorDraft: Equatable, Codable {
     var materials = ""
     /// An own template whose game part the form can't show (`L18TemplateDraft.gameLocked`).
     var gameLocked = false
+    /// An own photo game's own title (`L18TemplateDraft.gameTitle`).
+    var gameTitle = ""
 
     /// The form as plain values for `l18SaveTemplate`.
     var wire: L18TemplateDraft {
@@ -3733,7 +3735,7 @@ private struct EditorDraft: Equatable, Codable {
             rewardCoupon: rwCoupon, coupon: coupon, rewardMedal: rwMedal, medalImage: medalImg, medalName: medalName,
             medalStyle: medalStyle, voice: voice, tries: tries, revealAnswer: reveal == "yes", hints: hint,
             hint1: hint1, hint2: hint2, hint3: hint3, tools: tools
-        ).locked(gameLocked)
+        ).locked(gameLocked, gameTitle: gameTitle)
     }
 
     static let errorOrder = ["title", "finish", "story", "rules", "desc", "cats", "reward", "voice"]
@@ -3859,6 +3861,7 @@ extension EditorDraft {
         hint3 = form.hint3
         tools = form.tools
         gameLocked = form.gameLocked
+        gameTitle = form.gameTitle
     }
 }
 
@@ -4417,9 +4420,10 @@ struct TemplateBasicsForm: View {
 }
 
 private extension L18TemplateDraft {
-    func locked(_ on: Bool) -> L18TemplateDraft {
+    func locked(_ on: Bool, gameTitle: String) -> L18TemplateDraft {
         var copy = self
         copy.gameLocked = on
+        copy.gameTitle = gameTitle
         return copy
     }
 }
