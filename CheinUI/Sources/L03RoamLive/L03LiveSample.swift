@@ -35,6 +35,8 @@ enum L03LiveSampleStore {
             try? await Task.sleep(nanoseconds: 400_000_000)
             return id == L03LiveSampleData.poiID ? .loaded(L03LiveSampleData.place) : .notFound
         } as L03PlaceDetailData)
+        // std-poi-detail-1223: the merchant, 我的进度 and reviews answer after the node, so each part loads while empty.
+        L03LiveSampleStore.install(L03PlaceDetailParts.self, L03LiveSampleParts() as L03PlaceDetailParts)
         L03LiveSampleStore.install(PlaceCardFavouriteData.self, PlaceCardFavouriteLive(available: { true }, toggle: { _ in
             try? await Task.sleep(nanoseconds: 300_000_000)
             return true
@@ -66,7 +68,8 @@ enum L03LiveSampleData {
         id: 3102, name: "苏州河书店", merchantName: "苏州河书店", address: "北苏州路 470 号",
         description: "河边的老仓库改成的书店，二楼靠窗能看到外白渡桥。", tags: ["书店", "咖啡"],
         challengeTitle: "找到二楼的河景窗", completed: false, pendingRedeem: false, favourited: false,
-        rating: "4.7", latitude: 31.24205, longitude: 121.48455
+        rating: "4.7", latitude: 31.24205, longitude: 121.48455, merchantID: 3102,
+        checkIn: L03CheckInRule(method: .plain, photoFirst: false, question: nil, options: [], photoNote: nil, radiusMeters: 50)
     )
 
     static let placeCardParams: [String: String] = [

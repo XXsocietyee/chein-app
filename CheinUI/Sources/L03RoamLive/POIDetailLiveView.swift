@@ -96,7 +96,8 @@ struct POIDetailLivePage: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        // Rows end at the bar: no gap beside or under the buttons; the bar's kit fade covers what scrolls under it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if let place = loadedPlace {
                 progressReader { snapshot in dock(place, snapshot: snapshot) }
             }
