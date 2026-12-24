@@ -55,6 +55,7 @@ struct RegistrationSheetView: View {
     /// MP cy-empty 新增参与人信息 in the participant sheet: the add form opens once the sheet has closed.
     @State private var addAfterParticipantSheet = false
     @State private var showingPaymentPending = false
+    @State private var showingPromoAlert = false
     @State private var toastMessage: String?
     /// Last `payment-readiness` answer for the selected paid ticket (acceptance R2 F-02).
     @State private var paymentReadiness: RegistrationPaymentReadiness?
@@ -185,8 +186,6 @@ struct RegistrationSheetView: View {
                         refundTiersSection
                         hostReservationSection
                         waitlistSection
-                        // MP baoming.wxml:287-323: 优惠码 is the last block of the list (paid tickets only).
-                        promoCodeSection
                         RegistrationPaymentReadinessSection(price: readinessProbePrice,
                                                             onResult: { paymentReadiness = $0 })
                         confirmationSection
@@ -220,6 +219,16 @@ struct RegistrationSheetView: View {
         .navigationBarTitleDisplayMode(.large)
         .cyHideTabBar()
         .cyToast(verbatimMessage: $toastMessage)
+        // Approved `promoRow` alert: field, 使用, 取消. 使用 sends the same quote request as before (`applyPromoCode`).
+        .alert(PlayCloseCopy.text("优惠码", "Promo code", locale), isPresented: $showingPromoAlert) {
+            TextField(PlayCloseCopy.text("输入优惠码", "Enter a code", locale), text: $promoDraft)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("registration.promo.input")
+            Button(PlayCloseCopy.text("使用", "Apply", locale)) { Task { await flow.applyPromoCode(promoDraft) } }
+                .accessibilityIdentifier("registration.promo.apply")
+            Button(PlayCloseCopy.cancel(locale), role: .cancel) {}
+        }
         .environment(\.registrationPayMethodChoice, effectivePayMethod)
         .modifier(RegistrationSelectionHaptics(ticket: flow.selectedTicketID, participant: flow.selectedParticipantID,
                                                consented: flow.consented))
@@ -1215,45 +1224,26 @@ struct RegistrationSheetView: View {
             Text("registration.form.noTickets").foregroundStyle(.secondary)
         } else {
             if let ticket = flow.selectedTicket {
-                if canChooseTicket {
-                    Button {
-                        focusedField = nil
-                        showingTicketSheet = true
-                    } label: {
-                        LabeledContent {
-                            HStack(spacing: 6) {
-                                ticketPriceLabel(ticket)
-                                Image(systemName: "chevron.right")
-                                    .cyText(.caption, weight: .semibold)
-                                    .foregroundStyle(CYDS.Tone.text3)
-                                    .accessibilityHidden(true)
-                            }
-                        } label: { Text(verbatim: ticket.name).foregroundStyle(.primary) }
-                    }
-                    .tint(.primary)
+                // Approved `fees` first row (CheckoutView.fees): ticket name, 截止 line, price, chevron when it opens the
+                // ticket choice. MP baoming.wxml:156-159 截止: `selectedTicket.endTime || activityInfo.endDate`, only when set.
+                L11LiveValueRow(ticket.name, detail: ticketDetail(ticket), value: ticketPriceText(ticket.price),
+                                separator: false, action: canChooseTicket ? openTicketSheet : nil)
                     .disabled(!flow.canEdit)
-                    .accessibilityHint(Text("registration.form.ticket"))
+                    .accessibilityHint(canChooseTicket ? Text("registration.form.ticket") : Text(verbatim: ""))
                     .accessibilityIdentifier("registration.form.ticketPicker")
-                } else {
-                    LabeledContent {
-                        ticketPriceLabel(ticket)
-                    } label: { Text(verbatim: ticket.name) }
-                    .accessibilityIdentifier("registration.form.ticketPicker")
+                    .registrationKitRow()
+                if let description = ticket.description, !description.isEmpty {
+                    Text(verbatim: description)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
                 }
-                // MP baoming.wxml:156-159 截止日期: `selectedTicket.endTime || activityInfo.endDate`, only when one is set.
-                if let deadline = signupDeadlineText(ticket) {
-                    LabeledContent("pp1.baoming.deadline") {
-                        Text(verbatim: deadline).monospacedDigit().foregroundStyle(CYColor.textPrimary)
-                    }
-                    .accessibilityIdentifier("registration.fees.deadline")
-                }
-                if let description = ticket.description, !description.isEmpty { Text(verbatim: description) }
                 if ticket.isSoldOut {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(LocalizedStringKey(RegistrationUIWaitlistGuidance.soldOutKey(
                             available: flow.waitlistAvailable, status: flow.waitlistStatus,
                             outcomeUnknown: flow.waitlistOutcomeUnknown, now: context.date)))
-                            .foregroundStyle(.secondary).accessibilityIdentifier("registration.form.soldOutGuidance")
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2).accessibilityIdentifier("registration.form.soldOutGuidance")
                     }
                 }
                 // MP baoming.wxml:144-155: the 费用明细 ticket row has no inventory line, so an unknown count adds nothing.
@@ -1268,10 +1258,14 @@ struct RegistrationSheetView: View {
             .first(where: { !$0.isEmpty }) else { return nil }
         return QuestifyCardText.date(raw, locale: locale, displayTimeZone: .current) ?? raw
     }
-    private func ticketPriceLabel(_ ticket: ActivityTicket) -> some View {
-        Text(verbatim: ticketPriceText(ticket.price))
-            .monospacedDigit().foregroundStyle(CYColor.textPrimary)
-            .accessibilityIdentifier("registration.form.ticketPrice.amount")
+    /// `截止 12月12日 18:00` under the ticket name (approved `ticketSub`), nil without a deadline.
+    private func ticketDetail(_ ticket: ActivityTicket) -> String? {
+        guard let deadline = signupDeadlineText(ticket) else { return nil }
+        return PlayCloseCopy.text("截止 \(deadline)", "Closes \(deadline)", locale)
+    }
+    private func openTicketSheet() {
+        focusedField = nil
+        showingTicketSheet = true
     }
     /// MP baoming.wxml:155-161 儿童年龄 (亲子票): a row inside 费用明细 under the ticket, ages only from the ticket's range.
     @ViewBuilder private var childAgeRow: some View {
@@ -1448,7 +1442,9 @@ struct RegistrationSheetView: View {
             if !flow.quoteEnabled {
                 Text("registration.form.quoteDisabled").foregroundStyle(.secondary)
             } else if flow.isQuoting {
-                CYLoadingStateView(rows: 1, label: "registration.form.quoting").accessibilityIdentifier("registration.form.quoting")
+                // Approved `quoteState` 正在确认价格, as one line of the card.
+                registrationBusyRow(PlayCloseCopy.text("正在确认价格", "Confirming the price", locale))
+                    .accessibilityIdentifier("registration.form.quoting")
             } else {
                 switch flow.quoteState {
                 case .received(let quote):
@@ -1496,50 +1492,87 @@ struct RegistrationSheetView: View {
                         }
                     }
                     // Source R11 p1 F-10 / P-32: no points (or a ¥0 ticket) means no points row at all, never "−¥0".
+                    // Approved `pointsRow`: 积分抵扣, 可用 N 积分 / 抵扣 N 积分, the kit toggle; the deduction row follows it.
                     if showsPointsRow(quote) {
-                        RegistrationAmountRow(key: "registration.form.pointsDiscount", amount: quote.pointsDeductYuan, deduction: true, currencyCode: RegistrationUIMoney.yuanCurrencyCode)
+                        pointsToggleRow(quote)
                         if flow.usePoints {
-                            LabeledContent("registration.form.pointsUsed") {
-                                Text(verbatim: String(quote.pointsUsed)).monospacedDigit().foregroundStyle(CYColor.textPrimary)
-                            }
+                            RegistrationAmountRow(key: "registration.form.pointsDiscount", amount: quote.pointsDeductYuan, deduction: true, currencyCode: RegistrationUIMoney.yuanCurrencyCode)
                         }
-                        Toggle("registration.form.usePoints", isOn: Binding(
-                            get: { flow.usePoints },
-                            set: { if flow.setUsePoints($0) { Task { await flow.requestQuote() } } }
-                        )).disabled(!flow.canEdit).accessibilityIdentifier("registration.form.usePoints")
                     }
                     // OWN-D-01.b: the server quoted no deduction, so the toggle went off. Say which of the two reasons applies.
                     if let refusal = flow.pointsRefusal {
-                        Text(LocalizedStringKey(refusal.localizationKey)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        Text(LocalizedStringKey(refusal.localizationKey)).font(.chein(.footnote)).foregroundStyle(CheinPaper.ink2)
                             .accessibilityIdentifier("registration.form.pointsRefusal")
                     }
+                    // Approved `promoRow` (paid tickets only), right above 合计.
+                    promoCodeRow
                     if quote.coveredByPass, let payAmount = quote.payAmount, payAmount == .zero {
                         Text("mp.pass.checkout.covered")
-                            .cyText(.meta)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinPaper.ink2)
                             .accessibilityIdentifier("registration.fees.passCoversOrder")
                     }
+                    // Approved `totalRow`: 合计 with the 28 pt amount.
                     RegistrationAmountRow(key: "registration.form.total", amount: quote.payAmount,
-                                           currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency))
-                        .cyText(.cardTitle).monospacedDigit().accessibilityIdentifier("registration.form.total")
+                                           currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency), strong: true)
+                        .accessibilityIdentifier("registration.form.total")
                     if let refundNotice = NonRefundable24hNotice.feeRowNotice(for: quote) {
                         Text(verbatim: CoreLoopCopy(locale: locale).tr(refundNotice))
-                            .cyText(.meta)
-                            .foregroundStyle(quote.requiresNonRefundableConfirmation ? CYColor.warningText : CYColor.textSecondary)
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinPaper.ink2)
                             .accessibilityIdentifier("registration.fees.refundPolicy")
                     }
-                    if !quote.isUsableForCreate { Text("registration.form.incompleteQuote").foregroundStyle(.secondary) }
-                case .unavailable(let issue):
-                    Text("registration.form.quoteFailed").foregroundStyle(.secondary)
-                    RegistrationIssueText(issue: issue)
+                    if !quote.isUsableForCreate { Text("registration.form.incompleteQuote").font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2) }
+                case .unavailable:
+                    // Quote failed: one line and 重试 (no server sentence on screen); the request reference stays (RM-02).
+                    quoteRetryRow(PlayCloseCopy.text("价格没有确认", "Couldn’t confirm the price", locale))
                     if let row = RequestReferenceRow(pathFragment: "/api/registration/quote") { row }
                 case .idle, .loading:
-                    Text("registration.form.quoteNeeded").foregroundStyle(.secondary)
+                    quoteRetryRow(appLocalized("registration.form.quoteNeeded", locale: locale))
                 }
             }
-            CYPillButton("registration.form.refreshQuote", style: .secondary) { Task { await flow.requestQuote() } }
-                .disabled(!flow.quoteEnabled || !flow.canEdit || flow.isQuoting)
-                .accessibilityIdentifier("registration.form.refreshQuote")
-        } header: { E1IconHeader(systemImage: "yensign.circle", title: appLocalized("registration.sheet.priceDetailsHeader", locale: locale)) }
+        } header: { Text(verbatim: PlayCloseCopy.text("费用", "Price", locale)) }
+    }
+    /// One line with 重试 that reads the quote again (same request as before, `flow.requestQuote()`).
+    private func quoteRetryRow(_ text: String) -> some View {
+        L11LiveLineRow(text, symbol: "exclamationmark.triangle", actionTitle: appLocalized("action.retry", locale: locale),
+                       separator: false) {
+            Task { await flow.requestQuote() }
+        }
+        .disabled(!flow.quoteEnabled || !flow.canEdit || flow.isQuoting)
+        .accessibilityIdentifier("registration.form.refreshQuote")
+        .registrationKitRow()
+    }
+    /// Approved `pointsRow`: title, 可用 N 积分 (balance when known) or 抵扣 N 积分 while on, and the kit toggle.
+    private func pointsToggleRow(_ quote: RegistrationQuote) -> some View {
+        let balance = flow.availablePoints?()
+        let detail: String?
+        if flow.usePoints {
+            detail = PlayCloseCopy.text("抵扣 \(quote.pointsUsed) 积分", "\(quote.pointsUsed) points used", locale)
+        } else if let balance {
+            detail = PlayCloseCopy.text("可用 \(balance) 积分", "\(balance) points available", locale)
+        } else {
+            detail = nil
+        }
+        return Toggle(isOn: Binding(
+            get: { flow.usePoints },
+            set: { if flow.setUsePoints($0) { Task { await flow.requestQuote() } } }
+        )) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: PlayCloseCopy.text("积分抵扣", "Use points", locale))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(.chein(.subhead))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .contentTransition(.numericText())
+                }
+            }
+        }
+        .toggleStyle(CheinToggleStyle())
+        .disabled(!flow.canEdit)
+        .accessibilityIdentifier("registration.form.usePoints")
     }
     private static func positive(_ amount: Decimal?) -> Bool { (amount ?? .zero) > .zero }
     private func showsPointsRow(_ quote: RegistrationQuote) -> Bool {
@@ -1573,73 +1606,62 @@ struct RegistrationSheetView: View {
             }
         }
     }
-    /// pq-social, MP baoming.wxml:287-323 优惠码 (paid tickets only): 输入优惠码 + 使用 re-reads the quote with
-    /// `promoCode`; an applied code becomes the 「CODE 已生效」 row with its saving and a clear button; a refused code
-    /// shows the server's reason under the field. The amounts come from the quote only.
-    @ViewBuilder private var promoCodeSection: some View {
+    /// Approved `promoRow` (CheckoutView.promoRow, paid tickets only): 优惠码 · 输入 opens the system alert with the field
+    /// and 使用 (MP baoming.wxml:287-323 `promoCodeDraft`, upper-cased by the flow); an applied code is one row with its
+    /// saving and a clear button; a refused code says so in one line. The amounts come from the quote only.
+    @ViewBuilder private var promoCodeRow: some View {
         if let price = flow.selectedTicket?.price, price > .zero {
-            Section {
-                if let applied = appliedPromoCode {
-                    HStack(alignment: .center, spacing: CYDS.Space.x3) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.title3)
-                            .foregroundStyle(CYColor.successText)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                            Text("pqsocial.registration.promo.applied \(applied)")
-                                .cyText(.bodyCompact)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .fixedSize(horizontal: false, vertical: true)
-                            promoSavingText
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer(minLength: CYDS.Space.x2)
-                        Button {
-                            promoDraft = ""
-                            Task { await flow.clearPromoCode() }
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.title3)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.cyPressable)
-                        .disabled(!flow.canEdit)
-                        .accessibilityLabel(Text("pqsocial.registration.promo.clear"))
-                        .accessibilityIdentifier("registration.promo.clear")
+            if let applied = appliedPromoCode {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("pqsocial.registration.promo.applied \(applied)")
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinPaper.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        promoSavingText
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("registration.promo.applied")
-                } else {
-                    CYField(label: appLocalized("topicPurchase.promo", locale: locale),
-                            placeholder: appLocalized("topicPurchase.promoPlaceholder", locale: locale),
-                            text: $promoDraft,
-                            maxLength: 32,
-                            errorText: promoErrorText,
-                            isDisabled: !flow.canEdit || flow.isApplyingPromoCode)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                        .onSubmit { Task { await flow.applyPromoCode(promoDraft) } }
-                        .onChange(of: promoDraft) { _, _ in flow.clearPromoIssue() }
-                        .accessibilityIdentifier("registration.promo.field")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
-                        focusedField = nil
-                        Task { await flow.applyPromoCode(promoDraft) }
+                        promoDraft = ""
+                        Task { await flow.clearPromoCode() }
                     } label: {
-                        Text(LocalizedStringKey(flow.isApplyingPromoCode ? "topicPurchase.promoBusy" : "topicPurchase.promoApply"))
+                        Image(systemName: "multiply.circle.fill")
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinPaper.ink3)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(CYDSButtonStyle(kind: .secondary, isLoading: flow.isApplyingPromoCode))
-                    .disabled(!flow.canEdit || flow.isApplyingPromoCode)
-                    .accessibilityIdentifier("registration.promo.apply")
+                    .buttonStyle(.plain)
+                    .disabled(!flow.canEdit)
+                    .accessibilityLabel(Text("pqsocial.registration.promo.clear"))
+                    .accessibilityIdentifier("registration.promo.clear")
                 }
-            } header: {
-                E1IconHeader(systemImage: "ticket", title: appLocalized("topicPurchase.promo", locale: locale))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("registration.promo.applied")
+            } else {
+                L11LiveValueRow(appLocalized("topicPurchase.promo", locale: locale),
+                                value: flow.isApplyingPromoCode ? PlayCloseCopy.text("核验中…", "Checking…", locale)
+                                                                : PlayCloseCopy.text("输入", "Enter", locale),
+                                separator: false, action: openPromoAlert)
+                    .disabled(!flow.canEdit || flow.isApplyingPromoCode)
+                    .accessibilityIdentifier("registration.promo.field")
+                    .registrationKitRow()
+                if let promoErrorText {
+                    Text(verbatim: promoErrorText)
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.danger)
+                        .accessibilityIdentifier("registration.promo.error")
+                }
             }
         }
+    }
+    private func openPromoAlert() {
+        focusedField = nil
+        flow.clearPromoIssue()
+        showingPromoAlert = true
     }
     /// The code the server applied to the current quote (`promoCodeApplied` + echoed `promoCode`); nil while trying.
     private var appliedPromoCode: String? {
@@ -1666,8 +1688,9 @@ struct RegistrationSheetView: View {
         switch flow.promoIssue {
         case .none: return nil
         case .empty?: return appLocalized("topicPurchase.promoRequired", locale: locale)
-        case .notApplied(let message)?:
-            return TopicPurchaseCheckout.playerRefusal(message) ?? appLocalized("topicPurchase.promoInvalid", locale: locale)
+        case .notApplied?:
+            // No server sentence on screen: the approved line 优惠码无效或已过期.
+            return PlayCloseCopy.text("优惠码无效或已过期", "Invalid or expired code", locale)
         case .network?: return appLocalized("pqsocial.registration.promo.network", locale: locale)
         }
     }
@@ -1950,24 +1973,38 @@ private struct RegistrationAmountRow: View {
     var verbatimLabel: String? = nil
     /// MP baoming.wxml 订单金额 is the ticket's listed price: always shown like 票种价格 (¥ amount, 免费, 价格待定), never a bare dash.
     var listedPrice = false
+    /// Approved `totalRow`: 合计 with the 28 pt number.
+    var strong = false
+    private var valueFont: Font { strong ? .cheinNumber(28, relativeTo: .title) : .chein(.body, weight: .bold) }
+    /// Approved `fees` rows: label left (17 semibold ink), amount right (tabular); a deduction keeps its minus sign.
     var body: some View {
-        LabeledContent {
-            if listedPrice {
-                Text(verbatim: listedText).monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
-            } else if let text = RegistrationUIMoney.display(amount, locale: locale, currencyCode: currencyCode) {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(verbatim: deduction && amount != .zero ? "−\(text)" : text)
-                        .monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
-                    if currencyCode == nil { Text("registration.form.currencyUnknown").cyText(.meta).foregroundStyle(.primary) }
-                }
-            } else {
-                // Unknown amount: 价格待定, never a bare dash. Paid amounts stay visible while online payment is closed;
-                // the sheet's block reason (registration.sheet.block.paymentRequired) says why paying is unavailable.
-                Text("registration.sheet.priceTBC").foregroundStyle(CYColor.textSecondary).accessibilityIdentifier(key + ".amount")
+        HStack(alignment: .center, spacing: 12) {
+            Group {
+                if let verbatimLabel { Text(verbatim: verbatimLabel) } else { Text(LocalizedStringKey(key)) }
             }
-        } label: {
-            if let verbatimLabel { Text(verbatim: verbatimLabel) } else { Text(LocalizedStringKey(key)) }
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinPaper.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if listedPrice {
+                    Text(verbatim: listedText).monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
+                } else if let text = RegistrationUIMoney.display(amount, locale: locale, currencyCode: currencyCode) {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(verbatim: deduction && amount != .zero ? "−\(text)" : text)
+                            .monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
+                        if currencyCode == nil { Text("registration.form.currencyUnknown").font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3) }
+                    }
+                } else {
+                    // Unknown amount: 价格待定, never a bare dash. Paid amounts stay visible while online payment is closed;
+                    // the sheet's block reason (registration.sheet.block.paymentRequired) says why paying is unavailable.
+                    Text("registration.sheet.priceTBC").foregroundStyle(CYColor.textSecondary).accessibilityIdentifier(key + ".amount")
+                }
+            }
+            .font(valueFont)
+            .multilineTextAlignment(.trailing)
         }
+        .frame(minHeight: strong ? 44 : 0)
+        .accessibilityElement(children: .combine)
     }
     private var listedText: String {
         guard let amount, !amount.isNaN, amount >= .zero else { return appLocalized("registration.sheet.priceTBC", locale: locale) }
