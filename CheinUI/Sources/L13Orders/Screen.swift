@@ -138,8 +138,6 @@ struct L13Page: View {
     }
 }
 
-/// `ticket-detail` without a code to show: the ticket is not in the wallet, or it was refunded, cancelled or used.
-/// The page keeps its bar and leads to the wallet, where the approved prototype sends this page.
 /// ticket-detail · focus-missing (ui-3, 12-24): the same words and block as ticket-wallet · focus-missing
 /// (zzz-r2-1219f.js:355): 没找到这张票 · 回到参与记录再试一次 · 重试. Live, 重试 reads the wallet again.
 struct L13TicketFocusMissing: View {
@@ -158,6 +156,8 @@ struct L13TicketFocusMissing: View {
     }
 }
 
+/// `ticket-detail` without a code to show: the ticket is not in the wallet, or it was refunded, cancelled or used.
+/// The page keeps its bar and leads to the wallet, where the approved prototype sends this page.
 struct L13TicketNoCode: View {
     let reason: CheinCopy
     @EnvironmentObject private var session: L13Session
