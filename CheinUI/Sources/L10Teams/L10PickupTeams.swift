@@ -105,7 +105,7 @@ struct PickupTeamsView: View {
                 if !["ended", "no-ticket", "unavailable"].contains(current) {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { sheet = .code } label: {
-                            Image(systemName: "keyboard")
+                            Image(systemName: "ellipsis.rectangle")
                                 .font(.chein(.body, weight: .semibold))
                                 .foregroundStyle(CheinPaper.ink)
                         }

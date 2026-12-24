@@ -10,6 +10,12 @@ struct MyTeamsView: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.l10Router) private var router
     @EnvironmentObject private var session: L10Session
+    /// The signed-in account as the host gives it; its change from nil is the sign-in that resumes this page.
+    @Environment(\.cheinMe) private var me
+    /// Pushed: the system bar carries the back and 加入码 / 地图; the first page of its stack draws them in `bar`.
+    @Environment(\.cheinPushedPage) private var pushed
+    /// Accessibility sizes stack the stats row, the rows' status word and 进入队伍; the normal size is unchanged.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var phase: String
     @State private var groups: [TeamGroup]
@@ -26,6 +32,10 @@ struct MyTeamsView: View {
     private let live: L10TeamsData?
     /// The invite code of the link the player opened (team-join / push / chat deep links land here, never on a page).
     private let inviteCode: String?
+    /// Live: the page read once already; a later appearance (a return from a pushed page) reads again in place.
+    @State private var started = false
+    /// Live: the page read as signed out (lock on 我的 or 附近招募) and the invite code waiting for the sign-in.
+    @State private var gate = L10SignInGate()
     /// 收到的邀请: live = the link's invite (looked up); previews = 林夏's prototype invitation.
     @State private var invites: [L10ReceivedInvite]
     @State private var openInvite: L10ReceivedInvite?
@@ -90,9 +100,9 @@ struct MyTeamsView: View {
     }
 
     var body: some View {
-        L10Scaffold(title: nil, chrome: false, teamPage: true) {
+        L10Scaffold(title: nil, chrome: false, teamPage: true, trailing: pushed ? AnyView(barButtons) : nil) {
             VStack(alignment: .leading, spacing: 0) {
-                bar
+                if !pushed { bar }
                 L10Text(copy: CheinCopy(zh: "我的队伍", en: "My teams"), style: .largeTitle, weight: .heavy)
                     .padding(.horizontal, CheinSpace.side)
                     .accessibilityAddTraits(.isHeader)
@@ -121,6 +131,9 @@ struct MyTeamsView: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        // Pull to refresh on the page's own scroll view for the whole life of the page; it sits inside the sheet
+        // modifiers, so the code sheet and the invitation do not inherit it. The rows stay while the server is read.
+        .refreshable { await pulled() }
         .sheet(isPresented: $joinCodeShown, onDismiss: {
             // A found team opens its invitation only after the code sheet has gone (one sheet at a time).
             if let found = foundInvite {
@@ -165,37 +178,78 @@ struct MyTeamsView: View {
             }
         }
         .cheinHaptic(.success, trigger: doneTick)
-        .task { await liveStart() }
+        .task { await liveAppear() }
+        .onChange(of: me != nil) { _, signedIn in
+            guard signedIn else { return }
+            Task { @MainActor in await liveResumeAfterSignIn() }
+        }
     }
 
     // MARK: Live data
 
+    /// `.task`: the first appearance reads the page; a return (from a pushed page or the sign-in) resumes after a sign-in,
+    /// else reads again with the rows kept, so a return never blanks the list or reopens the invitation.
+    private func liveAppear() async {
+        guard let live else { return }
+        guard started else {
+            started = true
+            await liveStart()
+            return
+        }
+        if gate.waits || gate.code != nil {
+            await liveResumeAfterSignIn()
+            return
+        }
+        await liveRefresh(quiet: true)
+    }
+
     private func liveStart() async {
         guard let live else { return }
-        if let inviteCode, live.isSignedIn {
-            await liveLookUpInvite(inviteCode, live: live)
-        }
+        // A guest's code stays in the gate until the sign-in.
+        let code: String? = gate.open(code: inviteCode, signedIn: live.isSignedIn)
         guard live.isSignedIn else {
             withAnimation(CheinMotion.push) { phase = tab == 1 ? phase : "signed-out" }
             if tab == 1 { await liveLoadNearby() }
             return
         }
+        if let code { await liveLookUpInvite(code, live: live, resumed: false) }
+        await liveLoadMine()
+        if tab == 1 { await liveLoadNearby() }
+    }
+
+    /// The account signed in while the page showed the lock (or held a code): both tabs read again, the code once.
+    private func liveResumeAfterSignIn() async {
+        guard let live, started else { return }
+        // The gate answers once, before any await: the appearance and the account change both arrive here.
+        guard let resume: L10SignInGate.Resume = gate.resume(signedIn: live.isSignedIn) else { return }
+        nearbyLoaded = false
+        if let code = resume.code { await liveLookUpInvite(code, live: live, resumed: true) }
         await liveLoadMine()
         if tab == 1 { await liveLoadNearby() }
     }
 
     /// The opened link's invite: shown in 收到的邀请 and presented as the RECEIVED sheet at once (zz-invite-1219d.js).
-    private func liveLookUpInvite(_ code: String, live: L10TeamsData) async {
+    /// `resumed`: the look-up after a sign-in; a second refusal shows the lock instead of opening the sign-in again.
+    private func liveLookUpInvite(_ code: String, live: L10TeamsData, resumed: Bool) async {
         let result: L10InviteLookupResult = await live.lookUpInvite(code: code)
         switch result {
         case .found(let found):
             let invite = L10ReceivedInvite.live(found)
-            withAnimation(CheinMotion.push) { invites = [invite] }
+            withAnimation(CheinMotion.push) {
+                invites.removeAll { $0.id == invite.id }
+                invites.insert(invite, at: 0)
+            }
             openInvite = invite
         case .wrongCode(let message):
             session.say(message.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "邀请已失效", en: "Invitation expired"), lang)
         case .signedOut:
-            router.to(CheinLink.to("login"))
+            // After a sign-in the code is used once: a second refusal shows the lock, the sign-in is not opened again.
+            gate.refused(code: resumed ? nil : code)
+            if resumed {
+                withAnimation(CheinMotion.push) { if tab == 0 { phase = "signed-out" } }
+            } else {
+                router.to(CheinLink.to("login"))
+            }
         case .failed:
             session.say(CheinCopy(zh: "邀请打开失败，请稍后重试", en: "Couldn't open the invite. Try again later."), lang)
         }
@@ -265,6 +319,8 @@ struct MyTeamsView: View {
                 joinCodeError = message ?? Self.wrongCode.text(lang)
                 session.feel(.error)
             case .signedOut:
+                // The typed code waits for the sign-in and is looked up once after it.
+                gate.refused(code: typed)
                 joinCodeShown = false
                 router.to(CheinLink.to("login"))
             case .failed:
@@ -357,18 +413,22 @@ struct MyTeamsView: View {
         }
     }
 
-    private func liveLoadMine() async {
+    /// 我的: the first read shows the skeleton; `refresh` (a pull, a return) keeps the rows on screen while it reads.
+    /// A connection or server failure of a refresh keeps them (a pull says 刷新失败); a refusal changes the page.
+    private func liveLoadMine(refresh: Bool = false, quiet: Bool = false) async {
         guard let live else { return }
         guard live.isSignedIn else {
+            gate.refused()
             if tab == 0 { withAnimation(CheinMotion.push) { phase = "signed-out" } }
             return
         }
-        if tab == 0 { phase = "loading" }
+        if tab == 0 && !refresh { phase = "loading" }
         let result: CheinLoad<[L10TeamRowData]> = await live.myTeams()
-        switch result {
-        case .loading:
+        let outcome: L10RefreshOutcome<L10TeamRowData> = .of(result, refresh: refresh)
+        switch outcome {
+        case .wait:
             return
-        case .loaded(let rows):
+        case .rows(let rows):
             withAnimation(CheinMotion.push) {
                 groups = TeamGroup.live(rows)
                 if tab == 0 { phase = "normal" }
@@ -378,6 +438,11 @@ struct MyTeamsView: View {
                 groups = TeamGroup.emptyGroups
                 if tab == 0 { phase = "empty" }
             }
+        case .signedOut:
+            gate.refused()
+            withAnimation(CheinMotion.push) { if tab == 0 { phase = "signed-out" } }
+        case .keep:
+            if tab == 0 && !quiet { refreshFailed() }
         case .failed:
             withAnimation(CheinMotion.push) {
                 if tab == 0 { phase = "error" }
@@ -385,31 +450,73 @@ struct MyTeamsView: View {
         }
     }
 
-    private func liveLoadNearby() async {
+    /// 附近招募, as 我的: a guest sees the lock with 登录, never a retry that cannot work.
+    private func liveLoadNearby(refresh: Bool = false, quiet: Bool = false) async {
         guard let live else { return }
-        nearbyFailed = false
-        if tab == 1 { phase = "nearby-loading" }
+        let keepRows: Bool = refresh && nearbyLoaded
+        if !keepRows {
+            nearbyFailed = false
+            if tab == 1 { phase = "nearby-loading" }
+        }
         let result: CheinLoad<[L10NearbyTeamData]> = await live.nearbyTeams()
         guard tab == 1 else { return }
-        switch result {
-        case .loading:
+        let outcome: L10RefreshOutcome<L10NearbyTeamData> = .of(result, refresh: keepRows)
+        switch outcome {
+        case .wait:
             return
-        case .loaded(let rows):
+        case .rows(let rows):
             nearbyLoaded = true
+            nearbyFailed = false
             withAnimation(CheinMotion.push) {
                 nearby = rows.map(NearbyTeam.init(live:))
                 phase = "nearby"
             }
         case .empty:
             nearbyLoaded = true
+            nearbyFailed = false
             withAnimation(CheinMotion.push) {
                 nearby = []
                 phase = "nearby-empty"
             }
+        case .signedOut:
+            nearbyLoaded = false
+            gate.refused()
+            withAnimation(CheinMotion.push) { phase = "nearby-signed-out" }
+        case .keep:
+            if !quiet { refreshFailed() }
         case .failed(let message):
+            nearbyLoaded = false
             nearbyFailed = message != L10TeamsDataMessage.locationNeeded
             withAnimation(CheinMotion.push) { phase = "nearby-error" }
         }
+    }
+
+    /// A return to the page (`quiet`) or a pull: the shown tab is read again in place.
+    private func liveRefresh(quiet: Bool) async {
+        guard live != nil else { return }
+        if tab == 1 {
+            await liveLoadNearby(refresh: true, quiet: quiet)
+        } else {
+            await liveLoadMine(refresh: true, quiet: quiet)
+        }
+    }
+
+    /// Pull to refresh: live reads the shown tab with its rows kept; the samples only end the pull.
+    private func pulled() async {
+        guard live != nil else {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            return
+        }
+        if gate.waits, live?.isSignedIn == true {
+            await liveResumeAfterSignIn()
+            return
+        }
+        await liveRefresh(quiet: false)
+    }
+
+    private func refreshFailed() {
+        session.feel(.error)
+        session.say(L10Refresh.failed, lang)
     }
 
     private func liveWithdraw(_ id: Int) async {
@@ -476,10 +583,19 @@ struct MyTeamsView: View {
         }
     }
 
+    /// The first page of its stack: `CheinBackButton` and the two trailing buttons in the page's own row.
     private var bar: some View {
         HStack(spacing: CheinRadius.xs) {
             CheinBackButton { router.back() }
             Spacer(minLength: CheinRadius.xs)
+            barButtons
+        }
+        .padding(.horizontal, CheinRadius.xs)
+    }
+
+    /// 加入码 and 地图 (team.js nav right).
+    private var barButtons: some View {
+        HStack(spacing: CheinRadius.xs) {
             Button {
                 joinCodeError = nil
                 joinCodeShown = true
@@ -515,7 +631,6 @@ struct MyTeamsView: View {
             .l10GlassIn()
             .accessibilityLabel(Text(CheinCopy(zh: "打开地图找队伍", en: "Open map to find teams").text(lang)))
         }
-        .padding(.horizontal, CheinRadius.xs)
     }
 
     private var showStats: Bool {
@@ -530,7 +645,10 @@ struct MyTeamsView: View {
             "lead": CheinCopy(zh: "带队", en: "Leading"),
             "bad": CheinCopy(zh: "未通过", en: "Not approved")
         ]
-        return HStack(alignment: .top, spacing: 6) {
+        let layout: AnyLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 6))
+        return layout {
             ForEach(order, id: \.self) { key in
                 statTab(key, count: groups.first(where: { $0.id == key })?.rows.count ?? 0, label: labels[key])
             }
@@ -589,22 +707,7 @@ struct MyTeamsView: View {
         if nearbyTab {
             nearbyPane
         } else if phase == "signed-out" {
-            // team.js guest: `.mt-empty` with a bare lock (22), 登录后查看 and one cream 登录 capsule — no tile, no detail.
-            VStack(spacing: CheinSpace.side) {
-                Image(systemName: "lock.fill")
-                    .font(.chein(.title3, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink)
-                    .accessibilityHidden(true)
-                L10Text(copy: CheinCopy(zh: "登录后查看", en: "Sign in to view"), style: .title3, weight: .bold, alignment: .center)
-                L10StateButton(title: L10Word.login, height: CheinSpace.cta) {
-                    router.to(CheinLink.to("login"))
-                }
-                .padding(.top, 18)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 32)
-            .padding(.top, 48)
-            .padding(.bottom, 24)
+            signedOutLock
         } else if phase == "loading" {
             L10Skeleton()
         } else if phase == "error" {
@@ -662,6 +765,26 @@ struct MyTeamsView: View {
         }
     }
 
+    /// team.js guest: `.mt-empty` with a bare lock (22), 登录后查看 and one cream 登录 capsule — no tile, no detail.
+    /// The same lock on 我的 and on 附近招募.
+    private var signedOutLock: some View {
+        VStack(spacing: CheinSpace.side) {
+            Image(systemName: "lock.fill")
+                .font(.chein(.title3, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .accessibilityHidden(true)
+            L10Text(copy: CheinCopy(zh: "登录后查看", en: "Sign in to view"), style: .title3, weight: .bold, alignment: .center)
+            L10StateButton(title: L10Word.login, height: CheinSpace.cta) {
+                router.to(CheinLink.to("login"))
+            }
+            .padding(.top, 18)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 32)
+        .padding(.top, 48)
+        .padding(.bottom, 24)
+    }
+
     private var mineList: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(groups) { group in
@@ -716,6 +839,8 @@ struct MyTeamsView: View {
             // `.mt-state`: one line, no skeleton under it.
             L10Foot(copy: CheinCopy(zh: "正在找附近的队伍…", en: "Finding nearby teams…"), align: .center)
                 .padding(.top, CheinSpace.sectionTop)
+        case "nearby-signed-out":
+            signedOutLock
         case "nearby-error":
             Button {
                 if nearbyFailed || live != nil {
@@ -839,8 +964,8 @@ struct MyTeamsView: View {
             lobbyTapped(row)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
-                    faceStack(count: row.faceCount)
+                rowHead {
+                    faceStack(row.faces)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: row.name, style: .subhead, weight: .bold)
                         L10Text(copy: row.subtitle, style: .footnote, color: CheinPaper.ink2)
@@ -898,8 +1023,8 @@ struct MyTeamsView: View {
             open(row, group: group)
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
-                    faceStack(count: row.faceCount)
+                rowHead {
+                    faceStack(row.faces)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: row.name, style: .subhead, weight: .bold)
                         L10Text(copy: row.subtitle, style: .footnote, color: CheinPaper.ink2)
@@ -907,7 +1032,7 @@ struct MyTeamsView: View {
                     Spacer(minLength: 0)
                     L10DotWord(text: row.badge.text(lang), color: dotColor(row.tone), style: .subhead)
                 }
-                HStack(alignment: .center, spacing: CheinRadius.s) {
+                memberLine {
                     HStack(spacing: 4) {
                         L10Text(copy: row.members, style: .footnote, color: CheinPaper.ink2)
                         if let pending = row.pending {
@@ -915,8 +1040,9 @@ struct MyTeamsView: View {
                             L10Text(copy: pending, style: .footnote, color: CheinColor.warning)
                         }
                     }
-                    Spacer(minLength: 0)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     if row.action != nil {
+                        // The room 进入队伍 (the overlay) takes: beside the line, or its own row at accessibility sizes.
                         Color.clear.frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                     }
                 }
@@ -943,6 +1069,23 @@ struct MyTeamsView: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// A row's face, title block and status word: one line, or stacked at accessibility sizes.
+    private var rowHead: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.s))
+    }
+
+    /// The member line and the room for 进入队伍 under it at accessibility sizes, so the button never covers the line.
+    private var memberLine: AnyLayout { memberLineLayout(spacing: CheinRadius.s) }
+
+    /// `spacing` nil: the system spacing of a plain `HStack` (the nearby row).
+    private func memberLineLayout(spacing: CGFloat?) -> AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: spacing))
+    }
+
     /// Prototype `mtApply`: the whole card asks to apply (or says 申请审核中); only 在地图上看 pushes the map.
     private func applyTapped(_ team: NearbyTeam) {
         if team.applied {
@@ -965,8 +1108,8 @@ struct MyTeamsView: View {
             applyTapped(team)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .center, spacing: CheinRadius.s) {
-                    faceStack(count: team.faceCount)
+                rowHead {
+                    faceStack(team.faces)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: team.name, style: .subhead, weight: .bold)
                         L10Text(copy: team.subtitle, style: .footnote, color: CheinPaper.ink2)
@@ -980,9 +1123,10 @@ struct MyTeamsView: View {
                         style: .subhead
                     )
                 }
-                HStack {
+                memberLineLayout(spacing: nil) {
                     L10Text(copy: team.members, style: .footnote, color: CheinPaper.ink2)
-                    Spacer(minLength: 0)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                    // The room 在地图上看 (the overlay) takes: beside the line, or its own row at accessibility sizes.
                     Color.clear.frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                 }
             }
@@ -1009,27 +1153,48 @@ struct MyTeamsView: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Prototype `faces(n)`: the first min(3, n) `B.AV` avatars in a 46 pt box — one 46 pt face, or 30 pt faces
-    /// at (0,0) (16,8) (6,16) with a 2 pt card-coloured ring.
-    private func faceStack(count: Int) -> some View {
-        let shown: Int = min(3, max(count, 1))
+    /// Prototype `faces(n)`: up to three faces in a 46 pt box — one 46 pt face, or 30 pt faces at (0,0) (16,8) (6,16)
+    /// with a 2 pt card-coloured ring. Live rows draw letter circles or a neutral person (`L10FaceMark.live`); the
+    /// prototype's portraits are the samples' only.
+    private func faceStack(_ faces: [L10FaceMark]) -> some View {
+        let marks: [L10FaceMark] = Array((faces.isEmpty ? [L10FaceMark.person] : faces).prefix(L10FaceMark.most))
         let box: CGFloat = CheinSpace.hit + CheinRadius.xs / 4
         let small: CGFloat = CheinSpace.titleToContent + CheinRadius.xs * 0.75
-        let size: CGFloat = shown > 1 ? small : box
+        let size: CGFloat = marks.count > 1 ? small : box
         let xs: [CGFloat] = [0, CheinRadius.m, CheinRadius.xs * 0.75]
         let ys: [CGFloat] = [0, CheinRadius.xs, CheinRadius.m]
         return ZStack(alignment: .topLeading) {
-            ForEach(0..<shown, id: \.self) { index in
-                CheinPicture(L10Faces.all[index])
-                    .frame(width: size, height: size)
-                    .background(CheinColor.secondaryFill)
-                    .clipShape(Circle())
+            ForEach(Array(marks.enumerated()), id: \.offset) { (index: Int, mark: L10FaceMark) in
+                face(mark, size: size)
                     .overlay(Circle().strokeBorder(CheinPaper.card, lineWidth: CheinRadius.xs / 4))
                     .offset(x: xs[index], y: ys[index])
             }
         }
         .frame(width: box, height: box, alignment: .topLeading)
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func face(_ mark: L10FaceMark, size: CGFloat) -> some View {
+        switch mark {
+        case .portrait(let path):
+            L10Avatar(name: "", diameter: size, picture: path)
+        case .picture(let address, let name):
+            // The member's own picture; the letter stands in while it loads and when it fails.
+            CheinRemotePicture(url: URL(string: address)) { (_: CheinPictureState) in
+                L10Avatar(name: name, diameter: size)
+            }
+            .frame(width: size, height: size)
+            .clipShape(Circle())
+        case .letter(let name):
+            L10Avatar(name: name, diameter: size)
+        case .person:
+            Image(systemName: "person.fill")
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink3)
+                .frame(width: size, height: size)
+                .background(CheinColor.secondaryFill, in: Circle())
+        }
     }
 
     private func open(_ row: MyTeam, group: String) {
@@ -1168,8 +1333,19 @@ private struct MyTeam: Identifiable, Equatable {
     var actionPrimary = false
     var kind: Kind
     var faceCount: Int
+    /// Nil: the sample rows (the prototype's portraits). Live rows set the faces they can name.
+    var liveFaces: [L10FaceMark]? = nil
+
+    var faces: [L10FaceMark] { liveFaces ?? L10FaceMark.sample(count: faceCount, portraits: L10Faces.all) }
 
     static func live(_ row: L10TeamRowData) -> MyTeam {
+        var team: MyTeam = liveRow(row)
+        // The leader's letter when the row names the leader (an application); every other member a neutral face.
+        team.liveFaces = L10FaceMark.live(count: row.joinedCount, names: row.leaderName.map { [$0] } ?? [])
+        return team
+    }
+
+    private static func liveRow(_ row: L10TeamRowData) -> MyTeam {
         let name = CheinCopy(zh: row.title, en: row.title)
         let subtitle = CheinCopy(zh: row.subtitle, en: row.subtitle)
         let members: CheinCopy = L10LiveCopy.teamed(joined: row.joinedCount, max: row.maxMembers)
@@ -1297,6 +1473,10 @@ private struct NearbyTeam: Identifiable {
     /// Why the viewer can't apply: no ticket for the session (else: already in a relationship with the team).
     var needsTicket = true
     var faceCount = 2
+    /// Nil: the samples (the prototype's portraits). Live: the leader's letter first, then neutral faces.
+    var liveFaces: [L10FaceMark]? = nil
+
+    var faces: [L10FaceMark] { liveFaces ?? L10FaceMark.sample(count: faceCount, portraits: L10Faces.all) }
 
     init(id: Int, name: CheinCopy, subtitle: CheinCopy, members: CheinCopy, applied: Bool = false) {
         self.id = id
@@ -1321,7 +1501,9 @@ private struct NearbyTeam: Identifiable {
         applied = row.applied
         canApply = row.canApply
         needsTicket = row.needsTicket
-        faceCount = max(1, row.joinedCount ?? 2)
+        faceCount = max(1, row.joinedCount ?? 1)
+        liveFaces = L10FaceMark.live(count: row.joinedCount, names: row.leaderName.isEmpty ? [] : [row.leaderName],
+                                     pictures: [row.leaderAvatar?.absoluteString])
     }
 
     static let sample: [NearbyTeam] = [
@@ -1364,6 +1546,9 @@ private struct LobbyTeam: Identifiable {
     var joined = false
     var applied = false
     var faceCount = 2
+
+    /// The lobby is sample-only: the prototype's portraits.
+    var faces: [L10FaceMark] { L10FaceMark.sample(count: faceCount, portraits: L10Faces.all) }
 
     /// The session the lobby lists (`MT.scope`).
     static let scope = CheinCopy(zh: "外滩夜行 · 霓虹拾光 · 12月13日 19:30", en: "Bund Night Walk · Neon · Dec 13 19:30")

@@ -208,9 +208,10 @@ public struct L10TeamsRoot: View {
     @ViewBuilder
     private func previewPage(_ id: String, state: String, params: [String: String]) -> some View {
         #if DEBUG
-        if state == "live", L10TeamsLiveSample.pages.contains(id) {
-            // `<page>@live`: the released app's live view with scripted answers (CheinHost and previews only).
-            L10TeamsLiveSample.page(id)
+        if L10TeamsLiveSample.has(id, state: state) {
+            // `<page>@live`, `@live-guest`, `@live-guest-nearby`: the released app's live view with scripted answers
+            // (CheinHost and previews only).
+            L10TeamsLiveSample.page(id, state: state)
         } else {
             previewSample(id, state: state, params: params)
         }

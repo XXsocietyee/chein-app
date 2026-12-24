@@ -30,6 +30,8 @@ public struct L10TeamRowData: Sendable, Equatable, Identifiable {
     public let pendingApplicants: Int?
     /// Lead rows only: the applicant count was asked but could not be read.
     public let applicantsUnread: Bool
+    /// The leader's name when the row's read has it (an application row); nil otherwise. The first face of the row.
+    public let leaderName: String?
 
     public init(
         id: Int,
@@ -39,7 +41,8 @@ public struct L10TeamRowData: Sendable, Equatable, Identifiable {
         joinedCount: Int?,
         maxMembers: Int?,
         pendingApplicants: Int?,
-        applicantsUnread: Bool
+        applicantsUnread: Bool,
+        leaderName: String? = nil
     ) {
         self.id = id
         self.group = group
@@ -49,6 +52,7 @@ public struct L10TeamRowData: Sendable, Equatable, Identifiable {
         self.maxMembers = maxMembers
         self.pendingApplicants = pendingApplicants
         self.applicantsUnread = applicantsUnread
+        self.leaderName = leaderName.flatMap { (name: String) -> String? in name.isEmpty ? nil : name }
     }
 }
 
@@ -70,6 +74,8 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
     public let activityID: Int?
     public let activityName: String?
     public let start: Date?
+    /// The leader's own picture (`leaderAvatar`), an https address; nil when the row has none.
+    public let leaderAvatar: URL?
 
     public init(
         id: Int,
@@ -83,7 +89,8 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         needsTicket: Bool = false,
         activityID: Int? = nil,
         activityName: String? = nil,
-        start: Date? = nil
+        start: Date? = nil,
+        leaderAvatar: URL? = nil
     ) {
         self.id = id
         self.title = title
@@ -97,6 +104,7 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         self.activityID = activityID
         self.activityName = activityName
         self.start = start
+        self.leaderAvatar = leaderAvatar.flatMap { (url: URL) -> URL? in url.scheme?.lowercased() == "https" ? url : nil }
     }
 }
 
@@ -124,6 +132,8 @@ public struct L10InvitePreviewData: Sendable, Equatable {
     public let ticketRequired: Bool
     /// The server says the invitation is no longer usable.
     public let expired: Bool
+    /// `team.activityId` of the preview: the session 去买这一场的票 opens. Nil when an older server sends none.
+    public let activityID: Int?
 
     public init(
         teamID: Int,
@@ -135,7 +145,8 @@ public struct L10InvitePreviewData: Sendable, Equatable {
         inviteExpiresText: String?,
         status: L10InviteStatus,
         ticketRequired: Bool,
-        expired: Bool
+        expired: Bool,
+        activityID: Int? = nil
     ) {
         self.teamID = teamID
         self.code = code
@@ -147,6 +158,7 @@ public struct L10InvitePreviewData: Sendable, Equatable {
         self.status = status
         self.ticketRequired = ticketRequired
         self.expired = expired
+        self.activityID = activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil }
     }
 }
 
@@ -262,12 +274,18 @@ public struct L10TeamDetailData: Sendable, Equatable {
     public let canChangeJoinMode: Bool
     /// The activity the team plays (`ownerType` 2, `ownerId`): 回到游戏 opens play-session with it. Nil when unknown.
     public let activityID: Int?
+    /// `session` of /api/team/info (members and the leader): the event line. Nil when the server sends none.
+    public let session: L10TeamSessionData?
+
+    /// 回到游戏: the session's own id, else the team's activity when the server sent no session id.
+    public var playActivityID: Int? { session?.activityID ?? activityID }
 
     public init(id: Int, title: String, joinedCount: Int?, maxMembers: Int?, inviteCode: String?,
                 members: [L10TeamMemberData], leader: Bool, canLeave: Bool,
                 phase: L10TeamPhase? = nil, publicRecruitment: Bool? = nil,
                 validTickets: Int? = nil, pendingApplications: Int? = nil,
-                canDisband: Bool = false, canChangeJoinMode: Bool = false, activityID: Int? = nil) {
+                canDisband: Bool = false, canChangeJoinMode: Bool = false, activityID: Int? = nil,
+                session: L10TeamSessionData? = nil) {
         self.id = id
         self.title = title
         self.joinedCount = joinedCount
@@ -283,6 +301,31 @@ public struct L10TeamDetailData: Sendable, Equatable {
         self.canDisband = canDisband
         self.canChangeJoinMode = canChangeJoinMode
         self.activityID = activityID
+        self.session = session
+    }
+}
+
+/// The session a team plays (`/api/team/info` `session`). Every part may be missing; the page leaves it out.
+public struct L10TeamSessionData: Sendable, Equatable {
+    public let activityID: Int?
+    public let name: String?
+    /// `startDate` read in the server's time zone (as /api/team/nearby); nil when missing or not a date.
+    public let start: Date?
+    public let placeName: String?
+
+    public init(activityID: Int?, name: String?, start: Date?, placeName: String?) {
+        self.activityID = activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil }
+        self.name = Self.clean(name)
+        self.start = start
+        self.placeName = Self.clean(placeName)
+    }
+
+    /// Nothing to show: no event line.
+    public var isEmpty: Bool { name == nil && start == nil && placeName == nil }
+
+    private static func clean(_ text: String?) -> String? {
+        let trimmed: String = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
 
@@ -306,6 +349,13 @@ public enum L10TeamsDataMessage {
     public static let notMember = "l10.not-member"
     /// `teamConversationID(teamID:)` fails with this message when nobody is signed in.
     public static let signedOut = "team.signIn"
+    /// `nearbyTeams()` fails with this message when nobody is signed in (the page shows the sign-in lock, not a retry).
+    public static let nearbySignedOut = "nearby.signIn"
+
+    /// A read failed because nobody is signed in (either lane's key).
+    public static func isSignedOut(_ message: String?) -> Bool {
+        message == signedOut || message == nearbySignedOut
+    }
 }
 
 /// A team's group chat on the server: the group conversation whose key is exactly `team_<team id>`.
@@ -325,6 +375,9 @@ public enum L10TeamChat {
 
     public static func key(teamID: Int) -> String { "team_\(teamID)" }
 
+    /// The pages a live team page opens with a server activity id, and the key each reads it from.
+    static let activityKeys: [String: String] = ["activity-detail": "id", "play-session": "activityId"]
+
     /// The id of the team's group conversation. Nil when there is none, or when two different rows claim the team.
     public static func conversationID(teamID: Int, rows: [Row]) -> Int? {
         guard teamID > 0 else { return nil }
@@ -340,8 +393,13 @@ public enum L10TeamChat {
     }
 
     /// What a live page passes on to another lane's page: the three keys of `params(conversationID:teamID:name:)`
-    /// for `channel-chat` with positive ids, and nothing for any other page.
+    /// for `channel-chat` with positive ids; the server's activity id for `activity-detail` (`id`) and `play-session`
+    /// (`activityId`); nothing for any other page or key.
     public static func forwarded(pageID: String, params: [String: String]) -> [String: String] {
+        if let key = activityKeys[pageID] {
+            guard let id = params[key].flatMap({ Int($0) }), id > 0 else { return [:] }
+            return [key: String(id)]
+        }
         guard pageID == "channel-chat",
               let conversation = params["conversation"].flatMap({ Int($0) }), conversation > 0,
               let team = params["team"].flatMap({ Int($0) }), team > 0 else { return [:] }
