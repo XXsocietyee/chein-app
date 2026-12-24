@@ -66,6 +66,14 @@ class SavedPageWithNoVisibleRow(unittest.TestCase):
         self.assertIn('postPaging?.tapMore()', tab)
         self.assertIn('topicPaging?.tapMore()', tab)
 
+    def test_the_reader_sends_the_author(self):
+        # Without the member id no saved post is ever by a blocked person; the argument is the last of the init.
+        adapter = strip_comments(read(ROOT / 'App/CheinDataL02DiscoverSocialLive.swift'))
+        saved = block(adapter, 'private static func savedPost(_ row: SquarePost) -> L02LiveSavedPost {')
+        self.assertIn('legacy: row.generation == .legacySquare, authorID: row.memberID > 0 ? row.memberID : nil)', saved)
+        data = strip_comments(read(L02 / 'L02DiscoverSocialData.swift'))
+        self.assertIn('authorAvatar: String? = nil, legacy: Bool = false, authorID: Int? = nil) {', data)
+
 
 class ShopRowOpensItsPage(unittest.TestCase):
     """Part 2: a live shop row with a usable shop id opens poi-detail with only merchantId."""
@@ -105,6 +113,11 @@ class ShopRowOpensItsPage(unittest.TestCase):
         self.assertIn('case .shop(let params):', live)
         self.assertIn('session.open(CheinLink.to("poi-detail"), params: params)', live)
         self.assertIn('shopID: point.merchantID.trimmingCharacters(in: .whitespacesAndNewlines)', live)
+        # The city nodes hand over their shop id (the last argument of L02LiveMapPoint.init).
+        adapter = strip_comments(read(ROOT / 'App/CheinDataL02DiscoverLive.swift'))
+        self.assertIn('cover: node.imageURL,\n                    merchantID: node.merchantID.map(String.init) ?? ""\n                ))', adapter)
+        data = strip_comments(read(L02 / 'L02DiscoverData.swift'))
+        self.assertIn('cover: String? = nil, merchantID: String = "") {', data)
 
 
 if __name__ == '__main__':
