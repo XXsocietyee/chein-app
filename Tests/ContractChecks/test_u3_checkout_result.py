@@ -41,5 +41,15 @@ class ResultPageTests(unittest.TestCase):
         self.assertIn(".preference(key: RegistrationPayUnknownKey.self, value: true)", unknown)
 
 
+class IOS17RowTests(unittest.TestCase):
+    def test_self_padding_rows_are_not_inset_twice_in_the_form(self):
+        sheet = read(SHEET)
+        bare = sheet.split("@ViewBuilder func registrationBareRow() -> some View {")[1].split("@ViewBuilder func registrationKitRow()")[0]
+        for token in ("listRowInsets(EdgeInsets())", ".listRowBackground(Color.clear)", ".listRowSeparator(.hidden)"):
+            self.assertIn(token, bare.split("} else {")[1])
+        kit = sheet.split("@ViewBuilder func registrationKitRow() -> some View {")[1].split("\n}\n")[0]
+        self.assertIn("listRowInsets(EdgeInsets())", kit.split("} else {")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2319,7 +2319,10 @@ private extension View {
         if #available(iOS 18.0, *) {
             containerValue(\.registrationBareRow, true)
         } else {
-            self
+            // iOS 17 Form: the row brings its own surface and margin, so no Form inset, fill or separator (ui-3).
+            listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
         }
     }
 
@@ -2327,7 +2330,8 @@ private extension View {
         if #available(iOS 18.0, *) {
             containerValue(\.registrationKitRow, true)
         } else {
-            self
+            // iOS 17 Form: the kit row pads itself, so the Form row adds no inset of its own (ui-3).
+            listRowInsets(EdgeInsets())
         }
     }
 }
