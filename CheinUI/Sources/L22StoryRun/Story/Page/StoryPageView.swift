@@ -195,7 +195,7 @@ public struct StoryPageView: View {
         let rows = StoryPageFlow.rows(chapter.blocks), sign = signature(layout), chapterID = chapter.id
         let scope = page.scope, opened = openKey, space = Self.space, done = StoryPageFlow.doneStops(chapter.blocks), intro = self.intro(rows, layout)
         return ScrollViewReader { proxy in
-            ScrollView {
+            watched(ScrollView {
                 content(rows, layout: layout, lift: raised ? intro.lift : 0, proxy: proxy)
                     .background(alignment: .top) { landing }
                     #if os(iOS)
@@ -236,6 +236,13 @@ public struct StoryPageView: View {
             }
             .onChange(of: model.begun) { _, begun in if begun { release(opened) } }
             .simultaneousGesture(TapGesture().onEnded { release(opened) })
+            .task(id: "\(opened)|\(sign)") { await restore(proxy, rows: rows, layout: layout, sign: sign) }, proxy, layout, rows: rows, done: done)
+        }
+    }
+
+    /// 做完、到了、话说完这几样的盯梢。和上面分开写：一串太长，编译器算不过来。
+    private func watched(_ inner: some View, _ proxy: ScrollViewProxy, _ layout: StoryPageLayout, rows: [StoryPageRow], done: Set<Int>) -> some View {
+        inner
             .onChange(of: done) { old, now in
                 knownDone = now
                 if let id = doing, now.contains(id), !old.contains(id) { comeBack(to: id, proxy, layout) }
@@ -256,8 +263,6 @@ public struct StoryPageView: View {
                 guard now == nil, let was, was == doing, away == was else { return }
                 steady(was, proxy, layout)
             }
-            .task(id: "\(opened)|\(sign)") { await restore(proxy, rows: rows, layout: layout, sign: sign) }
-        }
     }
 
     /// 滚动的落点：一条看不见的线，摆到哪就能滚到哪。
