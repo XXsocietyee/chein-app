@@ -29,5 +29,23 @@ class FailedPullWording(unittest.TestCase):
         self.assertIn('C("刷新失败，请重试", "Couldn\'t refresh. Try again")', text)
 
 
+class PrivacySheetHasNoAISentence(unittest.TestCase):
+    """Point 2: 1.0 has no AI; the 隐私与定位 sheet keeps only the location sentence of the consent gate."""
+
+    ZH = '位置用于首页城市、附近内容、到点打卡、现场玩法和漫游记录；只有你开启共享，其他玩家才能看到'
+    EN = ('Location is used for your home city, nearby results, check-ins, on-site play and roam records. '
+          'Other players see it only if you turn on sharing.')
+
+    def test_sheet_and_catalogue_copy(self):
+        for path in ['CheinUI/Sources/L15Account/SettingsScreen.swift', 'Resources/MemberProfile.xcstrings']:
+            text = read(path)
+            for gone in ['第三方模型', 'third-party models', self.ZH + '。']:
+                self.assertNotIn(gone, text, (path, gone))
+        sheet = read('CheinUI/Sources/L15Account/SettingsScreen.swift')
+        self.assertIn(f'C("{self.ZH}", "{self.EN}")', sheet)
+        self.assertIn('查看《用户隐私保护指引》', sheet)
+        self.assertIn(self.ZH, read('App/UsageConsentGateView.swift'))
+
+
 if __name__ == '__main__':
     unittest.main()
