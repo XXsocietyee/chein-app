@@ -45,7 +45,7 @@ class GameLinks(unittest.TestCase):
     def test_the_page_gate_is_unchanged_and_decides(self):
         root = code('CheinUI/Sources/L19Games/L19Root.swift')
         arm = case_body(root, 'case "monopoly", "city-fog", "orienteering", "orient-world":')
-        self.assertLess(arm.index('} else if model.cityGameAllowed {'), arm.index('L19LanguageNoticeGate { L19GameShell() }'))
+        self.assertLess(arm.index('} else if model.cityGameAllowed {'), arm.index('L19LanguageNoticeGate { L19PausedGameGate { L19GameShell() } }'))
         self.assertIn('CheinUnavailable(actionTitle: L19Copy.back)', arm)
 
 
@@ -54,7 +54,7 @@ class LanguageNotice(unittest.TestCase):
         root = code('CheinUI/Sources/L19Games/L19Root.swift')
         self.assertEqual(root.count('L19LanguageNoticeGate'), 1)
         # one gate per page: an answer for one game never counts for the next one
-        self.assertRegex(root, r'L19LanguageNoticeGate \{ L19GameShell\(\) \} \}\s+\.id\(model\.pageID\)')
+        self.assertRegex(root, r'L19LanguageNoticeGate \{ L19PausedGameGate \{ L19GameShell\(\) \} \}\s+\.id\(model\.pageID\)')
         play = case_body(root, 'case "play-session":')
         self.assertNotIn('L19LanguageNoticeGate', play)
 
