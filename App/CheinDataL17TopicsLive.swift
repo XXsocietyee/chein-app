@@ -482,14 +482,58 @@ enum L17TopicsLiveFormat {
     }
 
     static func game(_ row: DiscoveryPlayTemplate, rating: String? = nil) -> L17LiveGame {
-        L17LiveGame(id: row.id,
+        let scenes = lines(row.usageLocation, splitOn: "\n,，、;；")
+        return L17LiveGame(id: row.id,
                     title: row.title.trimmingCharacters(in: .whitespacesAndNewlines),
                     summary: (row.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                     minutes: row.durationMinutes ?? 0,
                     players: row.playersText ?? "",
                     difficulty: (row.difficulty ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                     uses: max(row.useNum ?? 0, 0),
-                    rating: rating)
+                    rating: rating,
+                    rules: lines(row.ruleInstructions, splitOn: "\n"),
+                    method: verification(row.verification),
+                    question: optionalText(row.questionName),
+                    scenes: scenes,
+                    scenesEN: scenes.map(sceneEnglish),
+                    materials: lines(row.requiredMaterials, splitOn: "\n,，、;；"))
+    }
+
+    /// A server text list split into its non-empty items; empty when the read omitted it.
+    static func lines(_ raw: String?, splitOn separators: String) -> [String] {
+        // "\r\n" is one Character in Swift, so Windows line ends are listed on their own.
+        var marks = Set(separators)
+        marks.formUnion(["\r\n", "\r"])
+        return (raw ?? "").split(whereSeparator: { marks.contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    /// A place type the app knows (`MerchantTemplateVenueChoice`) in English, from its catalog entry; any other
+    /// value as the server sent it.
+    static func sceneEnglish(_ raw: String) -> String {
+        guard let choice = MerchantTemplateVenueChoice(rawValue: raw) else { return raw }
+        return appLocalized(String.LocalizationValue(stringLiteral: choice.titleKey), locale: Locale(identifier: "en_US"))
+    }
+
+    static func optionalText(_ raw: String?) -> String? {
+        let text = trimmed(raw)
+        return text.isEmpty ? nil : text
+    }
+
+    /// The check method the server named; nil for none, an unknown code or no value.
+    static func verification(_ value: DiscoveryVerification?) -> String? {
+        guard let value else { return nil }
+        switch value {
+        case .text: return cheinLiveText("discovery.verification.text")
+        case .photo: return cheinLiveText("discovery.verification.photo")
+        case .choice: return cheinLiveText("discovery.verification.choice")
+        case .shopQR: return cheinLiveText("discovery.verification.shopQR")
+        case .gps: return cheinLiveText("discovery.verification.gps")
+        case .preferences: return cheinLiveText("discovery.verification.preferences")
+        case .sensor: return cheinLiveText("discovery.verification.sensor")
+        case .none, .other: return nil
+        }
     }
 
     static func trimmed(_ value: String?) -> String {
