@@ -348,6 +348,11 @@ import L02Discover
         guard case .entry(let intent) = router.route(payload) else { return .invalid }
         switch intent {
         case .content(let target):
+            // links-native-1224: the one link table first (a post code opens post-detail, which reads its id live);
+            // this lane's own map stays for what the table does not open.
+            if let request = NativeSessionLinkPage.request(intent) {
+                return .open(page: request.page, params: request.params)
+            }
             if let page = Self.page(target.kind) {
                 return .open(page: page, params: ["id": String(target.id)])
             }

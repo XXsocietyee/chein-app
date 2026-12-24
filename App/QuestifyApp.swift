@@ -707,6 +707,12 @@ extension MPParityRoute {
     private func openScannedPage() {
         guard let intent = pending else { return }
         pending = nil
+        // links-native-1224: a scanned code asks the one link table first; a native page opens through the inbox
+        // notification taps use (the shell takes it, the same page is not stacked twice), not the entry sheet.
+        if let request = NativeSessionLinkPage.request(intent) {
+            QuestAppIntentInbox.shared.post(request)
+            return
+        }
         session.receiveNativeIntent(intent)
         entry = session.nativeEntry
     }

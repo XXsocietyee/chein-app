@@ -167,6 +167,17 @@ enum NativeSessionLinkPage {
         }
     }
 
+    /// links-native-1224: the scan page and every other caller of the entry sheet ask this first. A content code opens
+    /// its native page, a reviewed page its table page; nil keeps the caller's landing (team invitation, badge,
+    /// merchant home, a page with no native page).
+    static func request(_ intent: NativeEntryIntent) -> CheinOpenRequest? {
+        switch intent {
+        case .content(let target): return request(target)
+        case .miniProgramPage(let link): return request(link)
+        default: return nil
+        }
+    }
+
     /// Only pages whose root route hands the `id` param to the lane (`CheinLane.screen`); the rest keep the landing.
     static func request(_ target: NativeContentTarget) -> CheinOpenRequest? {
         let page: String
