@@ -70,7 +70,7 @@ final class L06LiveSample: L06MessagesData {
         L06LiveConversation(id: 804, kind: .direct, title: "林野", peerID: 12, lastAt: ago(1_380), unread: 0, muted: true,
                             line: line("消息已撤回", "Message recalled")),
         L06LiveConversation(id: 805, kind: .merchant, title: "老码头咖啡", peerID: nil, lastAt: ago(2_900), unread: 0, muted: false,
-                            line: line("路线 外滩夜行", "Route 外滩夜行")),
+                            line: line("路线 外滩夜行", "Route Bund Night Walk")),
         L06LiveConversation(id: 806, kind: .direct, title: "小北", peerID: 14, lastAt: ago(5_600), unread: 0, muted: false),
         L06LiveConversation(id: 807, kind: .direct, title: "许言", peerID: 15, lastAt: ago(95), unread: 1, muted: false, isRequest: true,
                             line: line("你好，想问下周六的路线", "Hi, a question about Saturday's route"))
