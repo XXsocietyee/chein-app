@@ -361,7 +361,7 @@ enum L08LiveSample {
     "name": "外滩夜色定向赛",
     "address": "外滩观景平台",
     "coverURL": "",
-    "start": "2026-12-27 14:00",
+    "start": "2026-12-26 14:00",
     "status": "recruiting",
     "orienteering": true,
     "signups": 18,
@@ -621,7 +621,7 @@ enum L08LiveSample {
      "memberID": "104",
      "roleCode": "EVENT_CHECKIN",
      "roleName": "签到员",
-     "until": "12-27",
+     "until": "12-26",
      "phoneVisible": true
     },
     {
@@ -751,14 +751,14 @@ enum L08LiveSample {
    {
     "id": "t-9001-1",
     "name": "外滩夜色定向赛 · A 组",
-    "date": "12月27日 14:00",
+    "date": "12月26日 14:00",
     "signups": 12,
     "imageURL": ""
    },
    {
     "id": "t-9001-2",
     "name": "外滩夜色定向赛 · B 组",
-    "date": "12月27日 15:30",
+    "date": "12月26日 15:30",
     "signups": 6,
     "imageURL": ""
    },
@@ -785,7 +785,7 @@ enum L08LiveSample {
   "t-9001-1": {
    "paidCount": 12,
    "refundableCount": 2,
-   "deadline": "12月26日 23:59",
+   "deadline": "12月25日 23:59",
    "money": [
     {
      "id": "mo-1",
@@ -955,7 +955,7 @@ enum L08LiveSample {
  "codeSessions": [
   {
    "id": "e-9001-1",
-   "label": "外滩夜色定向赛 · 12月27日 14:00"
+   "label": "外滩夜色定向赛 · 12月26日 14:00"
   },
   {
    "id": "e-9001-2",
