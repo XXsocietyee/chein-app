@@ -248,7 +248,7 @@ public enum L10TeamJoinResult: Sendable, Equatable {
     case ticketRequired
     case full
     case ended
-    /// `code`: the server's machine code when it sent one; the page says the reason (`L10Refusal`), never `message` as sent.
+    /// `code`: the server's machine code when it sent one; the page says the reason (`L10Refusal.words`).
     case rejected(message: String?, code: String? = nil)
     /// Writes are closed for this build or the request never left the device.
     case notSent
@@ -259,7 +259,7 @@ public enum L10TeamJoinResult: Sendable, Equatable {
 
 public enum L10TeamWriteResult: Sendable, Equatable {
     case done
-    /// `code`: the server's machine code when it sent one; the page says the reason (`L10Refusal`), never `message` as sent.
+    /// `code`: the server's machine code when it sent one; the page says the reason (`L10Refusal.words`).
     case rejected(message: String?, code: String? = nil)
     case notSent
     case unknown
@@ -306,7 +306,7 @@ public enum L10TeamCreationLoad: Sendable, Equatable {
 public enum L10TeamCreateResult: Sendable, Equatable {
     /// `inviteCode` is nil and `title` empty when the follow-up team read did not return them.
     case created(teamID: Int, inviteCode: String?, title: String = "")
-    /// `code`: the server's machine code when it sent one; the page says the reason (`L10Refusal`), never `message` as sent.
+    /// `code`: the server's machine code when it sent one; the page says the reason (`L10Refusal.words`).
     case rejected(message: String?, code: String? = nil)
     case notSent
     case unknown

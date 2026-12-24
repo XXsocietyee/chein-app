@@ -124,6 +124,8 @@ struct LiveBoardScreen: View {
         // A slower, older reply must never overwrite a newer board.
         guard sequencer.accept(ticket) else { return }
         refreshing = false
+        // Cancelled by leaving the page: no failure to tell.
+        if Task.isCancelled, case .failed = result { return }
         if case .loaded(let value) = result,
            let line = L09BoardDiff.announcement(L09BoardDiff.changes(from: board, to: value)) {
             L09LiveAnnounce.post(line.text(lang))

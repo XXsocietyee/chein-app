@@ -259,10 +259,10 @@ struct TeamCreateLiveView: View {
             }
             session.feel(.success)
         case .rejected(let text, let code):
-            // The reason in our own words, else team.js `error`; never the server's sentence.
+            // The reason, else team.js `error`.
             phase = .ready(sizes: sizes)
-            message = (L10Refusal.line(code: code, message: text)
-                ?? CheinCopy(zh: "创建队伍失败，请稍后重试", en: "Couldn't create the team. Try again later")).text(lang)
+            message = L10Refusal.words(code: code, message: text, else:
+                CheinCopy(zh: "创建队伍失败，请稍后重试", en: "Couldn't create the team. Try again later")).text(lang)
             session.feel(.error)
         case .notSent:
             phase = .ready(sizes: sizes)

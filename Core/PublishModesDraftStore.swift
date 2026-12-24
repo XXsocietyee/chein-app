@@ -15,6 +15,12 @@ public struct PublishingLocalDraft: Codable, Equatable {
         self.wizardStep = wizardStep
     }
 }
+/// The request id of 发布活动 for one account. `settled`: the server has an event for it.
+struct ActivityPublishRequest: Codable, Equatable {
+    let ownerKey: String
+    let requestId: String
+    let settled: Bool
+}
 /// Full drafts require the existing secure storage interface. No plaintext fallback.
 @MainActor public final class PublishingDraftStore {
     private let storage: any ProjectEditDataStorage
@@ -75,6 +81,28 @@ public struct PublishingLocalDraft: Codable, Equatable {
             guard try storage.read(archive) == previous else { throw PublishModesError.storage }
         }
         let bytes = try JSONEncoder().encode(value), key = activityRequestKey(session)
+        try storage.write(bytes, key: key)
+        guard try storage.read(key) == bytes else { throw PublishModesError.storage }
+    }
+
+    private func activityPublishKey(_ session: PublishingSession) -> String {
+        "publishing.activity.publish.v1." + Data(session.storageKey.utf8).base64EncodedString()
+    }
+    /// The request id 发布活动 sends: the one that has no event yet, else a new one. Kept before anything is sent.
+    public func openActivityPublish(session: PublishingSession) throws -> String {
+        if let data = try storage.read(activityPublishKey(session)),
+           let saved = try? JSONDecoder().decode(ActivityPublishRequest.self, from: data),
+           saved.ownerKey == session.storageKey, !saved.settled { return saved.requestId }
+        let next = ActivityPublishRequest(ownerKey: session.storageKey, requestId: "aw-" + UUID().uuidString.lowercased(), settled: false)
+        try writeActivityPublish(next, session: session)
+        return next.requestId
+    }
+    /// The server has an event for this id: the next 发布活动 gets an id of its own.
+    public func settleActivityPublish(_ requestId: String, session: PublishingSession) throws {
+        try writeActivityPublish(ActivityPublishRequest(ownerKey: session.storageKey, requestId: requestId, settled: true), session: session)
+    }
+    private func writeActivityPublish(_ value: ActivityPublishRequest, session: PublishingSession) throws {
+        let bytes = try JSONEncoder().encode(value), key = activityPublishKey(session)
         try storage.write(bytes, key: key)
         guard try storage.read(key) == bytes else { throw PublishModesError.storage }
     }

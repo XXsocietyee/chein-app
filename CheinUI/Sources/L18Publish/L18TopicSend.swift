@@ -311,6 +311,8 @@ enum L18TopicSend {
         case "QUESTION_UNANSWERABLE":
             return CheinCopy(zh: "题目无法作答，请补全题目、选项和正确答案",
                              en: "Players can't answer this stop yet. Add a question, at least two choices and the correct answer.")
+        case "STOP_NOT_COMPLETABLE":
+            return CheinCopy(zh: "玩家无法完成该节点，请更换玩法", en: "Players can't finish this stop. Choose another way to play.")
         default:
             return L18Reason.words(problem.message, else: CheinCopy(zh: "这一项还需修改，请修改后重试", en: "This needs a change. Edit it and try again."))
         }
@@ -323,7 +325,7 @@ enum L18TopicSend {
         switch problem.code ?? "" {
         case L18TopicProblem.clubCode: return .club
         case "NODE_COUNTRY_REQUIRED", "NODE_POSITION_OUTSIDE_COUNTRY", "NODE_POSITION_INVALID": return .place(stopID: problem.stopID)
-        case "QUESTION_UNANSWERABLE": return .stop(stopID: problem.stopID)
+        case "QUESTION_UNANSWERABLE", "STOP_NOT_COMPLETABLE": return .stop(stopID: problem.stopID)
         default: return .nothing
         }
     }
