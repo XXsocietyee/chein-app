@@ -35,6 +35,8 @@ struct SettingsScreen: View {
     @State private var chatRow = L15SettingsChatRowState()
     /// 登录密码: nil hides the row.
     @State private var loginPassword: L15LoginPasswordStatus?
+    /// 触感反馈 on this phone (live; the review host keeps the HTML's sample switch).
+    @State private var hapticsOn = CheinHapticSetting.isOn()
 
     init(state: String) {
         self.state = state
@@ -63,7 +65,7 @@ struct SettingsScreen: View {
                             AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "safari", tint: .indigo, action: howto)
                             AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart.fill", tint: CheinPaper.discPink, action: { hub.go(CheinLink.to("my-likes")) })
                             AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift.fill", tint: .orange, action: { hub.go(CheinLink.to("invite")) })
-                            AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2.fill", tint: CheinPaper.discBlue, action: { hub.go(CheinLink.to("address-list")) })
+                            AccountRow(title: C("参与人信息", "Participant info"), systemImage: "person.2.fill", tint: CheinPaper.discBlue, action: { hub.go(CheinLink.to("address-list")) })
                         }
                         AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"), top: 28, bottom: 10)
                         AccountGroup(rise: 1) {
@@ -95,9 +97,15 @@ struct SettingsScreen: View {
                         AccountSectionTitle(title: C("通知", "Notifications"), top: 28, bottom: 10)
                         AccountGroup(rise: 2) {
                             if L15SettingsSource.data != nil {
-                                // Live: the five switches below only changed this page's memory and said 已开启 / 已关闭
-                                // without saving. The app's notification settings (system permission and channel
-                                // notifications) are the page that really saves.
+                                // Live: only switches with a real setting behind them. 活动提醒, 订单与票券 and 系统公告
+                                // have no server preference; 俱乐部与频道消息 would save to api/im/notify-pref, which the
+                                // server does not serve. 触感反馈 is a setting of this phone that every kit haptic obeys.
+                                // 通知设置 (system permission) stays the last row.
+                                AccountToggleRow(title: C("触感反馈", "Haptics"), hint: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hapticsOn, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), tint: .indigo, save: { on in
+                                    CheinHapticSetting.set(on)
+                                    return CheinHapticSetting.isOn() == on
+                                })
+                                    .accessibilityIdentifier("settings.haptics")
                                 AccountRow(title: C("通知设置", "Notification settings"), systemImage: "bell.fill", tint: .red, action: { hub.go(CheinLink.to("notify-settings")) })
                                     .accessibilityIdentifier("settings.notifySettings")
                             } else {
@@ -140,7 +148,10 @@ struct SettingsScreen: View {
                             if L15SettingsSource.data?.settingsHelpAvailable("report-list") ?? true {
                                 AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle.fill", tint: .red, action: { hub.go(CheinLink.to("report-list")) })
                             }
-                            AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text.fill", tint: CheinPaper.discBlue, action: { hub.go(CheinLink.to("invoice-list")) })
+                            // Only where the invoice pages open; never for a US player (L15SettingsLive).
+                            if L15SettingsSource.data?.settingsHelpAvailable("invoice-list") ?? true {
+                                AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text.fill", tint: CheinPaper.discBlue, action: { hub.go(CheinLink.to("invoice-list")) })
+                            }
                         }
                         AccountGroup(rise: 6) {
                             AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", tint: .gray, action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
@@ -265,12 +276,14 @@ struct SettingsScreen: View {
             AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag.fill", tint: .orange, action: openClub)
         } else if case .merchant(let inApp) = merchantEntry {
             // QA-160 (OWNER-DECISIONS-1219 #3, MP shezhi hides both apply rows for a merchant): the merchant side, light.
-            // Without the in-app merchant side the intro says the back-office is in the mini-program.
-            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: {
-                guard CheinAgeGate.enter(.merchantSide) else { return } // AgePolicy: no-op for adults
-                hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro"))
-            })
-                .accessibilityIdentifier("settings.switchToMerchant")
+            // Without the in-app merchant side the intro says the back-office is in the mini-program (not for the US).
+            if inApp || merchantIntroOffered {
+                AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", tint: .green, action: {
+                    guard CheinAgeGate.enter(.merchantSide) else { return } // AgePolicy: no-op for adults
+                    hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro"))
+                })
+                    .accessibilityIdentifier("settings.switchToMerchant")
+            }
         } else {
             ZStack(alignment: .trailing) {
                 AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag.fill", tint: .orange, action: openClubApply)
@@ -281,17 +294,32 @@ struct SettingsScreen: View {
                 }
             }
             // QA-160 (OWNER-DECISIONS-1219 #3): 成为商家 opens the intro that links to the mini-program (merchant-intro).
-            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("merchant-intro")) })
-                .accessibilityIdentifier("settings.becomeMerchant")
+            // A US player has no mini-program: the row is hidden there.
+            if merchantIntroOffered {
+                AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", tint: CheinPaper.discGreen, action: { hub.go(CheinLink.to("merchant-intro")) })
+                    .accessibilityIdentifier("settings.becomeMerchant")
+            }
         }
     }
 
-    /// Fixture stand-in for /api/club/my: a short spinner, then the apply page, or a toast when that read fails.
+    /// The merchant intro leads to the mini-program; the live adapter answers false for a US player.
+    private var merchantIntroOffered: Bool {
+        L15SettingsSource.data?.settingsHelpAvailable("merchant-intro") ?? true
+    }
+
+    /// Live: the app's club host route (apply, create or the owned club), spinner while it reads.
+    /// Without a provider: a fixture stand-in for /api/club/my, then the apply page, or a toast when that read fails.
     private func openClubApply() {
         guard !clubBusy else { return }
         clubBusy = true
         hub.pulse(.light)
         Task { @MainActor in
+            if let live = L15SettingsSource.data {
+                let route: L15SettingsClubRoute = await live.settingsClubRoute(isClubLeader: false)
+                clubBusy = false
+                goClub(route)
+                return
+            }
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             clubBusy = false
             if phase == "club-load-error" {
@@ -463,12 +491,16 @@ struct SettingsScreen: View {
         hub.pulse(.light)
         Task { @MainActor in
             let route: L15SettingsClubRoute = await live.settingsClubRoute(isClubLeader: phase == "club")
-            switch route {
-            case .manage(let clubID): hub.go(CheinLink.to("club-detail"), params: ["id": clubID])
-            case .create: hub.go(CheinLink.to("club-create"))
-            case .apply: hub.go(CheinLink.to("club-apply"))
-            case .failed(let message): hub.say(C(message, message), haptic: .warning)
-            }
+            goClub(route)
+        }
+    }
+
+    private func goClub(_ route: L15SettingsClubRoute) {
+        switch route {
+        case .manage(let clubID): hub.go(CheinLink.to("club-detail"), params: ["id": clubID])
+        case .create: hub.go(CheinLink.to("club-create"))
+        case .apply: hub.go(CheinLink.to("club-apply"))
+        case .failed(let message): hub.say(C(message, message), haptic: .warning)
         }
     }
 

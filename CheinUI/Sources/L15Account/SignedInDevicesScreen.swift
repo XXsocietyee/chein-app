@@ -446,7 +446,17 @@ struct SignedInDevicesScreen: View {
     private func signOut(_ row: SignedInDevicesRow) async {
         guard case .live(let data) = source else {
             #if DEBUG
-            hub.pulse(.success)
+            // proto mp-partial: the mini-program sign-ins end one by one and the first failure stops them.
+            if state == "mp-partial", row.kind == .miniProgram, row.count > 1 {
+                remove(Array(row.deviceIDs.prefix(1)))
+                hub.pulse(.warning)
+                withAnimation(reduceMotion ? nil : CheinMotion.sheet) {
+                    setLine(SignedInDevicesModel.leftLine(row.count - 1, because: .failed), error: true)
+                }
+                return
+            }
+            // proto not-found (the server no longer knows the device) ends like a sign-out, without an error.
+            if state != "not-found" { hub.pulse(.success) }
             remove(row.deviceIDs)
             #endif
             return

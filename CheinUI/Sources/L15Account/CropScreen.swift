@@ -141,6 +141,11 @@ struct CropScreen: View {
                     .frame(width: AccountMetrics.cropImage, height: drawnHeight)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(hub.text(C("待裁剪图片", "Image to crop"))))
+                    // VoiceOver: the drag as four named actions (the zoom buttons stay below).
+                    .accessibilityAction(named: Text(hub.text(C("上移", "Move up")))) { nudge(0, -1) }
+                    .accessibilityAction(named: Text(hub.text(C("下移", "Move down")))) { nudge(0, 1) }
+                    .accessibilityAction(named: Text(hub.text(C("左移", "Move left")))) { nudge(-1, 0) }
+                    .accessibilityAction(named: Text(hub.text(C("右移", "Move right")))) { nudge(1, 0) }
                     .allowsHitTesting(false)
                     .scaleEffect(scale)
                     .offset(offset)
@@ -268,6 +273,25 @@ struct CropScreen: View {
                 withAnimation(panMotion(value.velocity.width)) { offsetX = clampedX }
                 withAnimation(panMotion(value.velocity.height)) { offsetY = clampedY }
             }
+    }
+
+    /// One VoiceOver step of the drag, inside the same limits.
+    private func nudge(_ dx: CGFloat, _ dy: CGFloat) {
+        let lim = AccountMetrics.cropPan * scale
+        let step = AccountMetrics.cropPan / 2
+        let nextX = min(lim, max(-lim, offsetX + dx * step))
+        let nextY = min(lim, max(-lim, offsetY + dy * step))
+        guard nextX != offsetX || nextY != offsetY else {
+            hub.pulse(.rigid)
+            return
+        }
+        withAnimation(CheinMotion.push) {
+            offsetX = nextX
+            offsetY = nextY
+        }
+        baseX = nextX
+        baseY = nextY
+        hub.pulse(.selection)
     }
 
     private func panMotion(_ velocity: CGFloat) -> Animation {

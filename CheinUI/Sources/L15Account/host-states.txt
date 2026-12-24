@@ -9,3 +9,5 @@ login-password@normal
 login-password@filled
 login-password@code-error
 login-password@too-simple
+settings@en-ax5
+privacy@live

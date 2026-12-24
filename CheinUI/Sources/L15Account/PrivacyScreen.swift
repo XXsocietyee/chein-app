@@ -12,6 +12,7 @@ import AppKit
 /// The two-line cell used by privacy and participant forms in v36.
 struct AccountDetailCell: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     let subtitle: CheinCopy
     let systemImage: String
@@ -21,7 +22,8 @@ struct AccountDetailCell: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: CheinSpace.side) {
+            // QA-387: stacked at accessibility sizes.
+            AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
                 if let tint {
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))
@@ -38,7 +40,7 @@ struct AccountDetailCell: View {
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(hub.text(title))
+                    AccountRowTitle(text: hub.text(title))
                         .font(.chein(.body, weight: .semibold))
                     Text(hub.text(subtitle))
                         .font(.chein(.subhead))
@@ -73,6 +75,8 @@ struct PrivacyScreen: View {
     @State private var busyID: String?
     /// Live switches and media; nil keeps the prototype values.
     @State private var livePrivacy: L15SettingsPrivacy?
+    /// 你的数据: loaded here, by the page, because the group is empty until its answers arrive.
+    @StateObject private var yourData = PrivacyYourDataModel()
     @State private var liveMedia: [L15SettingsMedia]?
     @State private var liveCursor: String?
 
@@ -85,7 +89,8 @@ struct PrivacyScreen: View {
 
     private var showsManage: Bool {
         switch phase {
-        case "normal", "error", "media-empty", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied":
+        case "normal", "error", "media-empty", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied",
+             "usage-on", "usage-failed", "copy-off", "consent-off", "data-server-off", "live":
             return true
         default:
             return false
@@ -130,7 +135,7 @@ struct PrivacyScreen: View {
                         }
                         // st-privacy: a signed-out choice for 使用数据 is kept on the phone.
                         // The group's title counts on the 16 pt gaps of `manageBody`.
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) { PrivacyYourDataGroup(state: phase) }
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) { PrivacyYourDataGroup(model: yourData, state: phase) }
                     } else if showsManage {
                         manageBody
                     }
@@ -140,6 +145,8 @@ struct PrivacyScreen: View {
         .task {
             await loadLive()
         }
+        // On the page, which is always on screen: the group's own `.task` never ran while it was empty.
+        .task(id: phase) { await yourData.load(state: phase) }
         .task(id: phase) {
             guard phase == "submitting" else { return }
             if let data = L15SettingsSource.data {
@@ -296,7 +303,7 @@ struct PrivacyScreen: View {
             // proto privacy `.group-foot`.
             AccountFoot(text: C("仅在你使用地图、打卡或轨迹时申请", "Asked only when you use maps, check-ins or tracks"))
                 .padding(.top, -CheinSpace.cardGap)
-            PrivacyYourDataGroup(state: phase)
+            PrivacyYourDataGroup(model: yourData, state: phase)
             AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
                 .padding(.vertical, -CheinSpace.cardGap)
             if phase == "media-error" {

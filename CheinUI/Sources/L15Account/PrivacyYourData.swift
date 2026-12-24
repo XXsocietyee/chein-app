@@ -69,84 +69,34 @@ public struct ConsentRecordOriginal: Sendable, Equatable {
     static var source: PrivacyYourDataSource? { CheinData.resolve(PrivacyYourDataSource.self) }
 }
 
-/// The group on 隐私与定位, between the location rows and 我的待审媒体.
-struct PrivacyYourDataGroup: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @EnvironmentObject private var hub: AccountHub
-    /// Review state of the page (proto states usage-on, usage-failed, copy-off, consent-off, data-server-off, signed-out).
-    let state: String
+/// What 你的数据 knows: the server's three offers and the usage switch. The page owns it and loads it from a view that is
+/// always on screen (`PrivacyScreen`), because the group is empty until the answers arrive and an empty view's `.task`
+/// never runs (the group stayed empty for good).
+@MainActor final class PrivacyYourDataModel: ObservableObject {
+    @Published var usage: PrivacyUsageRead?
+    @Published var usageOn = false
+    @Published var saving = false
+    @Published var failed = false
+    @Published var copyOffered = false
+    @Published var consentOffered = false
+    var window = PrivacyUsageWindow()
 
-    @State private var usage: PrivacyUsageRead?
-    @State private var usageOn = false
-    @State private var saving = false
-    @State private var failed = false
-    @State private var copyOffered = false
-    @State private var consentOffered = false
-    @State private var window = PrivacyUsageWindow()
+    var showsUsage: Bool { if let usage, usage != .hidden { return true }; return false }
+    var showsGroup: Bool { showsUsage || copyOffered || consentOffered }
 
-    private var showsUsage: Bool { if let usage, usage != .hidden { return true }; return false }
-
-    var body: some View {
-        Group {
-            if showsUsage || copyOffered || consentOffered {
-                AccountSectionTitle(title: C("你的数据", "Your data"))
-                    .padding(.vertical, -CheinSpace.cardGap)
-                AccountGroup(rise: 2) {
-                    if showsUsage { usageRow }
-                    if copyOffered {
-                        AccountRow(title: C("我的资料副本", "Copy of my data"), systemImage: "arrow.down.to.line", tint: PrivacyYourDataStyle.well) {
-                            hub.go("my-data-copy")
-                        }
-                    }
-                    if consentOffered {
-                        AccountRow(title: C("同意记录", "Consent history"), systemImage: "doc.badge.checkmark", tint: PrivacyYourDataStyle.well) {
-                            hub.go("consent-record")
-                        }
-                    }
-                }
-                if failed {
-                    AccountBanner(tone: .failure, text: C("使用数据设置未更新", "Usage data setting not updated"), actionTitle: C("重试", "Try again"), busy: saving) {
-                        set(!usageOn)
-                    }
-                }
-            }
-        }
-        .task(id: state) { await load() }
+    /// The registered source; in CheinHost `privacy@live` the scripted one that answers late (DEBUG only).
+    static func source(state: String) -> PrivacyYourDataSource? {
+        if let live = PrivacyYourDataResolver.source { return live }
+        #if DEBUG
+        if CheinData.samplesAllowed, state == "live" { return PrivacyYourDataLateSample.shared }
+        #endif
+        return nil
     }
 
-    private var usageRow: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "chart.bar")
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(Color.white)
-                .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
-                .background(PrivacyYourDataStyle.well, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
-                .accessibilityHidden(true)
-            // System switch (NATIVE-RULES §1: no custom switches); the label and its line are one element.
-            Toggle(isOn: Binding(get: { usageOn }, set: { set($0) })) {
-                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(C("使用数据", "Usage data")))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    // What it is for, next to the switch that asks for it: the one line consent needs.
-                    Text(hub.text(C("用于改进服务和推荐", "Improves the app and suggestions")))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .toggleStyle(.chein)
-            .disabled(saving)
-        }
-        .padding(.vertical, (62 - CheinHit.minimum) / 2)
-        .frame(minHeight: 56)
-        .padding(.horizontal, 18)
-    }
-
-    private func load() async {
+    /// `state` is the page's review state (proto usage-on, usage-failed, copy-off, consent-off, data-server-off, signed-out).
+    func load(state: String) async {
         failed = false
-        guard let source = PrivacyYourDataResolver.source else {
+        guard let source = Self.source(state: state) else {
             // Samples: Debug previews / CheinHost only.
             guard CheinData.showsSample("privacy"), state != "data-server-off" else { usage = .hidden; return }
             usageOn = state == "usage-on"
@@ -170,27 +120,91 @@ struct PrivacyYourDataGroup: View {
         if case .notOffered = r { consentOffered = false } else { consentOffered = true }
         // A failed first page still shows the row: the page itself has the error state and 重试.
     }
+}
+
+/// The group on 隐私与定位, between the location rows and 我的待审媒体. It draws what `model` holds; the page loads it.
+struct PrivacyYourDataGroup: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var hub: AccountHub
+    @ObservedObject var model: PrivacyYourDataModel
+    /// Review state of the page (proto states usage-on, usage-failed, copy-off, consent-off, data-server-off, signed-out).
+    let state: String
+
+    var body: some View {
+        if model.showsGroup {
+            AccountSectionTitle(title: C("你的数据", "Your data"))
+                .padding(.vertical, -CheinSpace.cardGap)
+            AccountGroup(rise: 2) {
+                if model.showsUsage { usageRow }
+                if model.copyOffered {
+                    AccountRow(title: C("我的资料副本", "Copy of my data"), systemImage: "arrow.down.to.line", tint: PrivacyYourDataStyle.well) {
+                        hub.go("my-data-copy")
+                    }
+                }
+                if model.consentOffered {
+                    AccountRow(title: C("同意记录", "Consent history"), systemImage: "doc.badge.checkmark", tint: PrivacyYourDataStyle.well) {
+                        hub.go("consent-record")
+                    }
+                }
+            }
+            if model.failed {
+                AccountBanner(tone: .failure, text: C("使用数据设置未更新", "Usage data setting not updated"), actionTitle: C("重试", "Try again"), busy: model.saving) {
+                    set(!model.usageOn)
+                }
+            }
+        }
+    }
+
+    private var usageRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "chart.bar")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
+                .background(PrivacyYourDataStyle.well, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
+                .accessibilityHidden(true)
+            // System switch (NATIVE-RULES §1: no custom switches); the label and its line are one element.
+            Toggle(isOn: Binding(get: { model.usageOn }, set: { set($0) })) {
+                VStack(alignment: .leading, spacing: AccountMetrics.hair) {
+                    Text(hub.text(C("使用数据", "Usage data")))
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    // What it is for, next to the switch that asks for it: the one line consent needs.
+                    Text(hub.text(C("用于改进服务和推荐", "Improves the app and suggestions")))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinPaper.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .toggleStyle(.chein)
+            .disabled(model.saving)
+        }
+        .padding(.vertical, (62 - CheinHit.minimum) / 2)
+        .frame(minHeight: 56)
+        .padding(.horizontal, 18)
+    }
 
     private func set(_ next: Bool) {
-        guard !saving else { return }
-        let before = usageOn
-        guard window.admit(Date()) else {
-            failed = true; hub.pulse(.warning); return
+        guard !model.saving else { return }
+        let before = model.usageOn
+        guard model.window.admit(Date()) else {
+            model.failed = true; hub.pulse(.warning); return
         }
-        withAnimation(reduceMotion ? nil : CheinMotion.pop) { usageOn = next }
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) { model.usageOn = next }
         hub.pulse(.selection)
-        guard let source = PrivacyYourDataResolver.source else {
+        guard let source = PrivacyYourDataModel.source(state: state) else {
             if state == "usage-failed" { revert(to: before) }
             return
         }
-        saving = true
+        model.saving = true
         Task { @MainActor in
             let result = await source.privacyUsageSet(next)
-            saving = false
+            model.saving = false
             switch result {
             case .saved(let on):
-                failed = false
-                withAnimation(reduceMotion ? nil : CheinMotion.pop) { usageOn = on }
+                model.failed = false
+                withAnimation(reduceMotion ? nil : CheinMotion.pop) { model.usageOn = on }
             case .failed:
                 revert(to: before)
             case .signInRequired:
@@ -201,7 +215,7 @@ struct PrivacyYourDataGroup: View {
     }
 
     private func revert(to value: Bool) {
-        withAnimation(reduceMotion ? nil : CheinMotion.pop) { usageOn = value; failed = true }
+        withAnimation(reduceMotion ? nil : CheinMotion.pop) { model.usageOn = value; model.failed = true }
         hub.pulse(.warning)
     }
 }
@@ -221,3 +235,36 @@ enum PrivacyYourDataStyle {
     /// The approved page's own tile for a row without a colour, as on 漫游定位.
     static var well: Color { CheinPaper.leadWell }
 }
+
+#if DEBUG
+/// CheinHost `privacy@live`: the live 你的数据 with scripted answers that arrive after the page is on screen, so the
+/// picture proves the group loads by itself (it stayed empty while its own `.task` hung on the empty group).
+@MainActor final class PrivacyYourDataLateSample: PrivacyYourDataSource {
+    static let shared = PrivacyYourDataLateSample()
+    private var on = false
+    private let delay: Duration = .seconds(1.2)
+
+    func privacyUsage() async -> PrivacyUsageRead {
+        try? await Task.sleep(for: delay)
+        return .ready(on: on)
+    }
+
+    func privacyUsageSet(_ on: Bool) async -> PrivacyUsageWrite {
+        try? await Task.sleep(for: .seconds(0.4))
+        self.on = on
+        return .saved(on: on)
+    }
+
+    func privacyDataCopyOffered() async -> Bool {
+        try? await Task.sleep(for: delay)
+        return true
+    }
+
+    func consentRecords(before cursor: String?) async -> ConsentRecordRead {
+        try? await Task.sleep(for: delay)
+        return .page([], next: nil)
+    }
+
+    func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginal? { nil }
+}
+#endif

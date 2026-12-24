@@ -579,8 +579,7 @@ struct DeregisterScreen: View {
                         title: C("暂未发现阻止注销的事项", "Nothing is blocking deletion right now"),
                         subtitle: C("提交前会再次核验", "Checked again before you submit"),
                         systemImage: "checkmark",
-                        showsChevron: false,
-                        action: {}
+                        showsChevron: false
                     )
                 } else {
                     AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", tint: CheinPaper.tileGreen, action: { hub.go(CheinLink.to("withdraw-history")) })
