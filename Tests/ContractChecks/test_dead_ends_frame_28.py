@@ -119,6 +119,17 @@ class DeadEndsFrame28(unittest.TestCase):
         self.assertNotIn('还没去过', live_cell)
         self.assertNotIn('L05XmsTap', live_cell)
 
+    def test_live_root_pages_start_on_their_loading_state(self):
+        data = read('CheinUI/Sources/L01Frame/L01FrameData.swift')
+        self.assertIn('provider != nil && state == "normal" ? .loading : nil', data)
+        for path, page in [('CheinUI/Sources/L01Frame/L01Clubs.swift', 'struct ClubsPage: View {'),
+                           ('CheinUI/Sources/L01Frame/L01Roam.swift', 'struct RoamPage: View {'),
+                           ('CheinUI/Sources/L01Frame/L01Template.swift', 'struct TemplateRoot: View {'),
+                           ('CheinUI/Sources/L01Frame/ImpactSafety.swift', 'struct ImpactMonthPage: View {')]:
+            source = read(path)
+            head = between(source, page, 'var body: some View {')
+            self.assertIn('_live = State(initialValue: L01Live.firstFrame(state))', head, path)
+
 
 if __name__ == '__main__':
     unittest.main()

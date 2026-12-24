@@ -449,6 +449,12 @@ struct ImpactMonthPage: View {
     @State private var liveSignedIn = true
     @State private var reloads = 0
 
+    init(state: String) {
+        self.state = state
+        // Live: the first frame is the loading state, never the sample.
+        _live = State(initialValue: L01Live.firstFrame(state))
+    }
+
     private func load() async {
         guard let provider = L01Live.provider else {
             live = nil
