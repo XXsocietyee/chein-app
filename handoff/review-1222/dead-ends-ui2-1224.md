@@ -5,7 +5,7 @@ Reading-only audit against the owner's rule E. No app code was changed.
 ## 1. Head and counts
 
 - Batch branch `ui/batch-1222-b27`, head 684858dda (2026-12-23).
-- Lanes done so far: L10.
+- Lanes done so far: L10, L09.
 - Counts: see the end of the run.
 
 How Release draws the lanes (applies to every row):
@@ -17,6 +17,23 @@ How Release draws the lanes (applies to every row):
 | no. | page id | control | what happens in Release | file:line | way there | guest or signed in | smallest right fix |
 |---|---|---|---|---|---|---|---|
 | L10-1 | my-teams | 附近招募 tab: 附近队伍获取失败 · 轻点重试 | A guest gets the server answer "sign in" (`nearby.signIn`). The page shows it as a load failure. Every retry fails the same way, and no 登录 is offered. Dead row with a wrong reason. | `CheinUI/Sources/L10Teams/MyTeamsView.swift:410` (banner `:719-732`, retry `:724`); answer from `App/CheinDataL10TeamsLive.swift:104` | Roam tab > ticket 我的队伍 (`CheinUI/Sources/L01Frame/L01RoamTickets.swift:179` > `:238` `session.open("my-teams")`) > `L10Teams/Catalog.swift:97` `.live` > `:178` `MyTeamsView(live:)` > guest `phase = "signed-out"` (`MyTeamsView.swift:179`) > tap 附近招募 (segment `:105-114` > `switchTab` `:456` > `liveLoadNearby`) | guest | In `liveLoadNearby`, treat `nearby.signIn` like `live.isSignedIn == false` and show the existing signed-out 登录 branch (`MyTeamsView.swift:591`), as `PickupTeamsView` does (`L10PickupTeams.swift:151-154`). |
+| L09-1 | club-checkin | 报名名册: a registrant row, or its 待核销 / 已核销 tag | The push carries only `registrationId`, no `clubId`. The page falls back to the viewer's owned clubs. An owner of 2 or more clubs gets 链接已失效. An admin or verifier who owns no club gets 当前身份不能查看核销记录. The registration exists. Kind 4. | `CheinUI/Sources/L08Clubs/ClubRest.swift:1457`; fallback `L09ClubOffice/L09OfficeParams.swift:41-53`; states `L09ClubOffice/CheckinScreen.swift:323-333` | 俱乐部 tab > club detail > 管理 > 设置 sheet > 报名名册 (`L08Clubs/ClubDetail.swift:2776`) > `ClubEnrollPage(clubID:)` (`L08Clubs/Chrome.swift:598`) > tap a row (`ClubRest.swift:1646`) or the tag (`:1657`) > `checkin()` (`:1455-1457`) > `CheckinScreen` live read (`CheckinScreen.swift:318-333`) | signed in (owner of several clubs, or admin / verifier) | Add `"clubId": clubID` to the push params at `ClubRest.swift:1457`. `ClubEnrollPage` already holds `clubID` (`ClubRest.swift:1337`), and the page reads it first (`L09OfficeParams.swift:41`). |
+| L09-2 | club-event-ops | 现场名册与核销 (场次工具 sheet), and the roster button of the stage card | Opens with `clubId` only, no `activityId`. A manager gets the club hub: no roster, no 标记到场. A check-in-only role gets 当前身份不能运营活动. The hub offers no way to pick a session. Kind 4. | `CheinUI/Sources/L08Clubs/ClubDetail.swift:3641` and `:2185`; target `L09ClubOffice/EventOpsScreen.swift:1457`, `:1550-1563` | 俱乐部 tab > own club detail > 管理 > 项目 card > 场次工具 (`ClubDetail.swift:2263-2265`) > 现场名册与核销 (`:3639-3641`) > `EventOpsScreen` live read (`EventOpsScreen.swift:1457-1468`). Or the stage card's roster button (`ClubDetail.swift:2181`, `:2185`). | signed in (club owner, admin, check-in role) | L08 has no live session id to pass. Hide 现场名册与核销 and the stage card's roster button when `live != nil`. 场次管理 (`onSession`, `:2184`) stays. |
+
+### Club director page (L09ClubOffice/DirectorScreen.swift and its parts), being changed in other PRs
+
+The page is not reachable in Release. `club-director` is not in `livePageIDs` (`L09ClubOffice/Catalog.swift:93-98`). A push with an `activityId` goes to the App's live desk (`Catalog.swift:174-177` > `App/CheinDataL08ClubsLive.swift:679-686`). The only L08 entry, 活动导演台, is drawn only when `live == nil` (`L08Clubs/ClubDetail.swift:2258`). These rows apply if it is ever reached.
+
+| no. | control | what happens | file:line | fix |
+|---|---|---|---|---|
+| D1 | whole console | Only `L09DirFixture` data. In Release the fixtures are empty, so it shows 还没有活动. 开始活动 runs locally. | `DirectorScreen.swift:14`, `:212-213`, `DirectorParts.swift:206`, `:270-281` | Keep host-only. The live desk is the App's `SessionPlayRuntimeView`. |
+| D2 | 开始活动 / 恢复本局 / 暂停 / 离线记录 / 结束主题 | Fake success: 活动已开始, 本局已继续, 本局已暂停, 已开始离线记录, 主题已结束. No server call. | `DirectorScreen.swift:752-774` | Hide in the live app. |
+| D3 | 收到的申请 > 确认 (商家 sheet) | 已确认 … 承接 is local only. The application is a fixture. | `DirectorMerchants.swift:165`, `:171-173` | Hide in the live app. |
+| D4 | 撤回 (商家 sheet) | 已撤回邀约 is a local `book.revoke` only. | `DirectorMerchants.swift:216-219` | Hide in the live app. |
+| D5 | 邀请商家 > 发送 / 确认发送 | `Task.sleep`, then 邀请已发送. No server call. | `DirectorMerchants.swift:686-693` | Hide in the live app. |
+| D6 | 招商码 / 分享 (pick page) | Toast only: 已打开这一站的招商码 / 已打开分享… | `DirectorMerchants.swift:371-376` | `CheinShareLink`, or hide. |
+| D7 | 场次系列 rows, 添加日期 | Toast only: 已打开 … | `DirectorScreen.swift:339-340` | Hide in the live app. |
+| D8 | `club-director` without `activityId` | The 此功能暂不可用 page. A dead end if a live caller ever pushes it. | `L09ClubOffice/Catalog.swift:185-193` | Keep every live caller on the App desk. |
 
 ## 3. Candidates not reachable in Release
 
@@ -25,7 +42,17 @@ How Release draws the lanes (applies to every row):
 - L10 sample branches (lobby, 已婉拒, pickup safety and share sheets, 解散 for table leaders, 举报, `L10ShareSheet`, `L10InviteSheet`): `live == nil` or preview only. `L10TablesLeader` is adopted by no App type (`L10TablesModel.swift:427`).
 - L10 live share and copy are real: `L10TeamShareButton` is a `ShareLink` (`TeamCreateView.swift:413`). `L10CopyChip` writes the pasteboard (`Support.swift:1499`). Team writes are admitted (`Core/ChinaReviewedRouteCapability.swift:1911-1914`, `App/ReviewedPlayerWriteLeases.swift:190-194`).
 
+- L09 club-settlement and its toasts 对账表已生成 / 对账单已复制: L08 entries are drawn only when `live == nil` (`L08Clubs/ClubDetail.swift:2173`, `:2850`). L17 calls are behind `!L17Live.isLive` (`L17Topics/Earnings.swift:114`, `:249`, `:602-606`). The wallet entry needs `payoutEnabled`, which is false (`App/WalletCommerceViews.swift:487`).
+- L09 club-payout: opened only from SettlementScreen (`SettlementScreen.swift:387`, `:402`).
+- L09 club-live-board: opened only from DirectorScreen (`DirectorScreen.swift:250`, `:378`).
+- L09 station-codes, lead-group, invite-log: no push of these ids outside the lane or in App/.
+- L09 `OfficeShareSheet` sample rows (`OfficeChrome.swift:1176-1180`): nothing calls `office.share`, and Release filters them (`:1188-1190`).
+- L09 event-ops 正在拨号… sheet: behind `live == nil` (`EventOpsScreen.swift:940`).
+
 ## 4. Not settled
 
 - L10 `MyTeamsView.swift:1023` `faceStack` draws the fixed prototype faces `L10Faces.all` (`Support.swift:353`) on live team and nearby cards (`:843`, `:902`, `:969`). Do stock placeholder faces on real teams count as sample data? If yes, use `L10Avatar(name:)` with no picture, as `TeamLiveViews.swift:704` does.
 - L10: a guest who opens a team invite link loses the code. The look-up runs only when signed in (`MyTeamsView.swift:174-176`). Is this accepted design?
+- L09 `EventOpsScreen.swift:732-734`: a live 日期清单 row tap only shows "时间 · 状态" as a toast. Is an echo toast on a row a dead row?
+- L09 `GovernanceScreen.swift:474`: a live 我的平台工单 row tap only shows "类型 · 状态". Same question.
+- L09 `EventOpsScreen.swift:611-619`: 当前时区暂不能新建或修改排期 with no form, while the server's time-zone switch is off. Is a phone outside China time an accepted stated reason?
