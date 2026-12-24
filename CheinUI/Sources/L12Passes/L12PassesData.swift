@@ -337,7 +337,13 @@ public extension L12PassesData {
 // MARK: - Mapping into the lane's display types
 
 enum L12Live {
-    @MainActor static var data: L12PassesData? { CheinData.resolve(L12PassesData.self) }
+    @MainActor static var data: L12PassesData? {
+        #if DEBUG
+        // CheinHost pictures of the live participation pages (`L12LiveSample`); nil everywhere else.
+        if let sample = L12LiveSample.data { return sample }
+        #endif
+        return CheinData.resolve(L12PassesData.self)
+    }
 
     /// QA-218 OWNER RULE: iOS v1 sells no passes. The live pass detail shows 通行证暂未开放: no price, no 购买 or
     /// 登录后购买, and no product read, whatever the server answers.

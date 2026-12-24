@@ -92,7 +92,22 @@ public struct L11CheckoutRoot: View {
         self.params = params
     }
 
+    @ViewBuilder
     public var body: some View {
+        #if DEBUG
+        if L11LiveSample.handles(pageID, state) {
+            // CheinHost pictures of the page Release draws, with scripted answers (`L11LiveSample`).
+            L11LiveSample.root(pageID: pageID, state: state)
+        } else {
+            main
+        }
+        #else
+        main
+        #endif
+    }
+
+    @ViewBuilder
+    private var main: some View {
         if previewEnabled {
             preview
         } else if L11LiveDetailRoute.isLive(pageID), let data = CheinData.resolve(L11CheckoutData.self) {
