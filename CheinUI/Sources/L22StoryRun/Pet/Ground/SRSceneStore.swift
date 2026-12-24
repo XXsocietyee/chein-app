@@ -37,7 +37,8 @@ import SwiftUI
             for wait in [0, 1, 3, 8, 20, 60] {
                 if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
                 guard let self, !Task.isCancelled else { return }
-                guard await self.fetch(scene.files(part)) else { continue }
+                // 存不下（手机满了）也照样往下走：下面会直接下载来用
+                _ = await self.fetch(scene.files(part))
                 var images: [CGImage] = []
                 for file in scene.files(part) {
                     guard let url = URL(string: file), let image = await SRPetArtLoader.image(url, detail: .full) else { break }
