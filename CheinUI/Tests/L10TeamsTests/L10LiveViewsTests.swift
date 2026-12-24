@@ -1,0 +1,73 @@
+import CheinDesign
+import Foundation
+import CheinRoute
+import Testing
+@testable import L10Teams
+
+// The live team pages read against the approved HTML (clubs-b/team.js, zz-invite-1219d.js, zz-bets-clubs/pickup.js).
+
+@Suite struct L10LiveMyTeamsTests {
+    private let shanghai: TimeZone = TimeZone(identifier: "Asia/Shanghai")!
+    private let newYork: TimeZone = TimeZone(identifier: "America/New_York")!
+
+    private func row(_ group: L10TeamGroupKind, subtitle: String = "", leader: String? = nil, avatar: URL? = nil,
+                     start: Date? = nil) -> L10TeamRowData {
+        L10TeamRowData(id: 1, group: group, title: "t", subtitle: subtitle, joinedCount: 2, maxMembers: 4,
+                       pendingApplicants: nil, applicantsUnread: false, leaderName: leader, leaderAvatar: avatar, start: start)
+    }
+
+    @Test func aServerTimeWithoutZoneIsChinaTime() {
+        let date: Date? = L10ServerTime.date("2026-10-20 10:00:00")
+        #expect(date == Date(timeIntervalSince1970: 1_792_461_600))
+        #expect(L10ServerTime.date("2026-10-20T10:00") == date)
+        #expect(L10ServerTime.date("2026-10-20T02:00:00Z") == date)
+        // A day without a time of day is no time: it never becomes 00:00.
+        #expect(L10ServerTime.date("2026-10-20") == nil)
+        #expect(L10ServerTime.date("-") == nil)
+        #expect(L10ServerTime.date(nil) == nil)
+    }
+
+    @Test func aTeamsStartReadsAsTheHTMLInThePhonesZone() {
+        let start: Date? = L10ServerTime.date("2026-10-20 10:00:00")
+        let line: CheinCopy = L10LiveCopy.myTeamsLine(row(.ok, start: start), zone: shanghai)
+        #expect(line == CheinCopy(zh: "10/20 10:00 开始", en: "Starts Oct 20 10:00"))
+        // A phone in New York shows the same moment in its own zone.
+        #expect(L10LiveCopy.myTeamsLine(row(.lead, start: start), zone: newYork).zh == "10/19 22:00 开始")
+        // No start: no line, never a dash.
+        #expect(L10LiveCopy.myTeamsLine(row(.lead), zone: shanghai).zh.isEmpty)
+    }
+
+    @Test func applicationsShowTheSessionElseTheLeaderRefusedOnesTheHTMLLine() {
+        #expect(L10LiveCopy.myTeamsLine(row(.wait, subtitle: "苏州河夜航", leader: "周一一")).zh == "苏州河夜航")
+        #expect(L10LiveCopy.myTeamsLine(row(.wait, leader: "周一一")) == CheinCopy(zh: "队长 周一一", en: "Captain 周一一"))
+        #expect(L10LiveCopy.myTeamsLine(row(.wait)).zh.isEmpty)
+        #expect(L10LiveCopy.myTeamsLine(row(.bad, subtitle: "苏州河夜航")).zh == "不能再申请这支队伍")
+    }
+
+    @Test func anUnnamedPersonIsAChienPlayer() {
+        #expect(L10LiveCopy.person("") == CheinCopy(zh: "城瘾玩家", en: "Chein player"))
+        #expect(L10LiveCopy.person(" — ") == CheinCopy(zh: "城瘾玩家", en: "Chein player"))
+        #expect(L10LiveCopy.person(nil).en == "Chein player")
+        #expect(L10LiveCopy.person("小鹿").en == "小鹿")
+    }
+
+    @Test func nearbyDistanceIsMetresOrKilometresInBothLanguages() {
+        let line: CheinCopy = L10LiveCopy.teamedNear(joined: 2, max: 4, meters: 1240)
+        #expect(line == CheinCopy(zh: "已组 2/4 · 1.2 km", en: "Teamed 2/4 · 1.2 km"))
+        #expect(L10LiveCopy.teamedNear(joined: 2, max: 4, meters: nil).zh == "已组 2/4")
+    }
+
+    @Test func theApplicationLeadersPictureIsKept() {
+        let url: URL = URL(string: "https://img.example/a.jpg")!
+        let kept: L10TeamRowData = row(.wait, leader: "周一一", avatar: url)
+        #expect(kept.leaderAvatar == url)
+        #expect(row(.wait, leader: "周一一", avatar: URL(string: "http://img.example/a.jpg")).leaderAvatar == nil)
+        // A picture is drawn also for a leader the row does not name.
+        #expect(L10FaceMark.live(count: 1, names: [], pictures: [url.absoluteString]) == [.picture(url.absoluteString, name: "")])
+    }
+
+    @Test func aRefusedWriteSaysOurOwnWords() {
+        let copy: CheinCopy = L10LiveCopy.writeFailure(.rejected(message: "服务器繁忙"))
+        #expect(copy == CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later."))
+    }
+}

@@ -396,10 +396,11 @@ struct MyTeamsView: View {
                 session.say(CheinCopy(zh: "队伍已满", en: "Team is full"), lang)
             case .ended:
                 session.feel(.warning)
-                session.say(CheinCopy(zh: "活动已结束", en: "The event has ended"), lang)
-            case .rejected(let message):
+                session.say(CheinCopy(zh: "队伍已结束", en: "Team has ended"), lang)
+            case .rejected:
+                // Our own words, never the server's sentence.
                 session.feel(.error)
-                session.say(CheinCopy(zh: message ?? "暂时不能加入，请稍后再试", en: message ?? "Can't join right now. Try again later."), lang)
+                session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later."), lang)
             case .notSent:
                 session.feel(.error)
                 session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later."), lang)
@@ -1027,7 +1028,9 @@ struct MyTeamsView: View {
                     faceStack(row.faces)
                     VStack(alignment: .leading, spacing: 2) {
                         L10Text(copy: row.name, style: .subhead, weight: .bold)
-                        L10Text(copy: row.subtitle, style: .footnote, color: CheinPaper.ink2)
+                        if !row.subtitle.text(lang).isEmpty {
+                            L10Text(copy: row.subtitle, style: .footnote, color: CheinPaper.ink2)
+                        }
                     }
                     Spacer(minLength: 0)
                     L10DotWord(text: row.badge.text(lang), color: dotColor(row.tone), style: .subhead)
@@ -1341,13 +1344,14 @@ private struct MyTeam: Identifiable, Equatable {
     static func live(_ row: L10TeamRowData) -> MyTeam {
         var team: MyTeam = liveRow(row)
         // The leader's letter when the row names the leader (an application); every other member a neutral face.
-        team.liveFaces = L10FaceMark.live(count: row.joinedCount, names: row.leaderName.map { [$0] } ?? [])
+        team.liveFaces = L10FaceMark.live(count: row.joinedCount, names: row.leaderName.map { [$0] } ?? [],
+                                          pictures: [row.leaderAvatar?.absoluteString])
         return team
     }
 
     private static func liveRow(_ row: L10TeamRowData) -> MyTeam {
         let name = CheinCopy(zh: row.title, en: row.title)
-        let subtitle = CheinCopy(zh: row.subtitle, en: row.subtitle)
+        let subtitle: CheinCopy = L10LiveCopy.myTeamsLine(row)
         let members: CheinCopy = L10LiveCopy.teamed(joined: row.joinedCount, max: row.maxMembers)
         let faces: Int = max(1, row.joinedCount ?? 1)
         switch row.group {
@@ -1370,8 +1374,7 @@ private struct MyTeam: Identifiable, Equatable {
                           members: members, action: CheinCopy(zh: "撤回申请", en: "Withdraw request"),
                           kind: .withdraw, faceCount: faces)
         case .bad:
-            return MyTeam(id: row.id, name: name,
-                          subtitle: row.subtitle.isEmpty ? CheinCopy(zh: "不能再申请这支队伍", en: "You can't apply to this team again") : subtitle,
+            return MyTeam(id: row.id, name: name, subtitle: subtitle,
                           badge: CheinCopy(zh: "未通过", en: "Not approved"), tone: .danger,
                           members: members, action: CheinCopy(zh: "看附近队伍", en: "See nearby teams"),
                           kind: .nearby, faceCount: faces)
@@ -1489,15 +1492,11 @@ private struct NearbyTeam: Identifiable {
     init(live row: L10NearbyTeamData) {
         id = row.id
         name = CheinCopy(zh: row.title, en: row.title)
-        subtitle = row.leaderName.isEmpty
-            ? CheinCopy(zh: "队长", en: "Captain")
-            : CheinCopy(zh: "队长 \(row.leaderName)", en: "Captain \(row.leaderName)")
-        let count: CheinCopy = L10LiveCopy.teamed(joined: row.joinedCount, max: row.maxMembers)
-        if let distance = L10LiveCopy.distance(row.distanceMeters), let near = L10LiveCopy.distance(row.distanceMeters, lang: .zh) {
-            members = CheinCopy(zh: "\(count.zh) · \(near)", en: "\(count.en) · \(distance)")
-        } else {
-            members = count
-        }
+        // team.js `队长 小鹿`; a leader without a name is 城瘾玩家.
+        let leader: CheinCopy = L10LiveCopy.person(row.leaderName)
+        subtitle = CheinCopy(zh: "队长 \(leader.zh)", en: "Captain \(leader.en)")
+        // team.js `已组 2/4 · 1.2 km`: the distance in m / km in both languages.
+        members = L10LiveCopy.teamedNear(joined: row.joinedCount, max: row.maxMembers, meters: row.distanceMeters)
         applied = row.applied
         canApply = row.canApply
         needsTicket = row.needsTicket

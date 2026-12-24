@@ -73,19 +73,21 @@ final class L10TeamsLive: L10TeamsData {
                 case .unread: unread = true
                 }
             }
-            let start: String = NearbyTeamPresentation.startText(team.expireTime) ?? ""
+            // `expireTime` is China time when it carries no zone; the page writes it in the phone's zone.
             return L10TeamRowData(
                 id: team.id,
                 group: group,
                 title: team.title,
-                subtitle: start,
+                subtitle: "",
                 joinedCount: team.joinedCount,
                 maxMembers: team.maxMembers,
                 pendingApplicants: pending,
-                applicantsUnread: unread
+                applicantsUnread: unread,
+                start: L10ServerTime.date(team.expireTime)
             )
         case .application(let application):
-            let subtitle: String = !application.activityName.isEmpty ? application.activityName : application.leaderName
+            // The session's name; without one the page writes 队长 and the leader.
+            let subtitle: String = application.activityName
             return L10TeamRowData(
                 id: application.id.rawValue,
                 group: group,
@@ -95,7 +97,8 @@ final class L10TeamsLive: L10TeamsData {
                 maxMembers: application.maxMembers,
                 pendingApplicants: nil,
                 applicantsUnread: false,
-                leaderName: application.leaderName
+                leaderName: application.leaderName,
+                leaderAvatar: application.leaderAvatar.isEmpty ? nil : URL(string: application.leaderAvatar)
             )
         }
     }
@@ -126,7 +129,8 @@ final class L10TeamsLive: L10TeamsData {
                 needsTicket: !team.viewerHasTicket,
                 activityID: team.activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil },
                 activityName: team.activityName.isEmpty ? nil : team.activityName,
-                start: team.startDate?.date(),
+                // A server text without a zone is China time.
+                start: team.startDate?.date(timeZone: CheinZone.beijing),
                 leaderAvatar: team.leaderAvatar.isEmpty ? nil : URL(string: team.leaderAvatar)
             )
         }
@@ -402,11 +406,11 @@ final class L10TeamsLive: L10TeamsData {
         ))
     }
 
-    /// `session` of /api/team/info; `startDate` read exactly as /api/team/nearby rows are (same format and zone). Nil when
-    /// the server sent none.
+    /// `session` of /api/team/info; `startDate` read exactly as /api/team/nearby rows are (same format, China time when the
+    /// text has no zone). Nil when the server sent none.
     static func session(_ facts: TeamSessionFacts?) -> L10TeamSessionData? {
         guard let facts else { return nil }
-        let start: Date? = facts.startDate?.date()
+        let start: Date? = facts.startDate?.date(timeZone: CheinZone.beijing)
         return L10TeamSessionData(activityID: facts.activityID, name: facts.name, start: start, placeName: facts.placeName)
     }
 

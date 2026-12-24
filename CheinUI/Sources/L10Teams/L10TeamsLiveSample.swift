@@ -1,4 +1,5 @@
 #if DEBUG
+import CheinAssets
 import CheinRoute
 import Foundation
 import SwiftUI
@@ -46,13 +47,19 @@ private final class L10TeamsLiveScript: L10TeamsData {
     let isSignedIn: Bool
     let opensTeamChat = false
 
-    /// The session the nearby teams play: 外滩夜行, the day after tomorrow at 19:30.
+    /// The session the nearby teams play: 外滩夜行, the day after tomorrow at 19:30 China time.
     static let session = "外滩夜行"
-    static let start: Date? = {
-        let calendar = Calendar(identifier: .gregorian)
-        guard let day = calendar.date(byAdding: .day, value: 2, to: Date()) else { return nil }
-        return calendar.date(bySettingHour: 19, minute: 30, second: 0, of: day)
-    }()
+    static let start: Date? = shanghai(days: 2, hour: 19, minute: 30)
+
+    /// `days` from today at `hour:minute`, Asia/Shanghai: the scripted answers carry the zone the server writes in.
+    static func shanghai(days: Int, hour: Int, minute: Int) -> Date? {
+        let calendar: Calendar = CheinZone.calendar(CheinZone.beijing)
+        guard let day = calendar.date(byAdding: .day, value: days, to: Date()) else { return nil }
+        return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day)
+    }
+
+    /// A bundled picture standing in for a server address (DEBUG only; `L10LiveURL` takes file addresses there).
+    static func picture(_ path: String) -> URL? { CheinVendorFile.url(path) }
 
     init(signedIn: Bool) {
         isSignedIn = signedIn
@@ -62,12 +69,19 @@ private final class L10TeamsLiveScript: L10TeamsData {
         await pause()
         guard isSignedIn else { return .failed(message: L10TeamsDataMessage.signedOut) }
         return .loaded([
-            L10TeamRowData(id: Self.ledTeam, group: .lead, title: "探索者的队伍", subtitle: "12月26日 周六 19:30 · 外滩夜行 · 霓虹拾光",
-                           joinedCount: 2, maxMembers: 4, pendingApplicants: 2, applicantsUnread: false),
-            L10TeamRowData(id: 2954, group: .ok, title: "苏州河慢走组", subtitle: "12月27日 周日 14:00 · 苏州河摄影漫步",
-                           joinedCount: 3, maxMembers: 3, pendingApplicants: nil, applicantsUnread: false),
-            L10TeamRowData(id: 3011, group: .wait, title: "老码头集合", subtitle: "队长 周一一 · 12月26日 周六 19:30",
-                           joinedCount: 2, maxMembers: 4, pendingApplicants: nil, applicantsUnread: false, leaderName: "周一一")
+            // As the adapter maps /api/team/my: no line of its own, the start (China time) for 10/20 10:00 开始.
+            L10TeamRowData(id: Self.ledTeam, group: .lead, title: "探索者的队伍", subtitle: "",
+                           joinedCount: 2, maxMembers: 4, pendingApplicants: 2, applicantsUnread: false,
+                           start: Self.shanghai(days: 2, hour: 19, minute: 30)),
+            L10TeamRowData(id: 2954, group: .ok, title: "苏州河慢走组", subtitle: "",
+                           joinedCount: 3, maxMembers: 3, pendingApplicants: nil, applicantsUnread: false,
+                           start: Self.shanghai(days: 3, hour: 14, minute: 0)),
+            // Applications: the session's name, the leader's picture; one without a session or a picture.
+            L10TeamRowData(id: 3011, group: .wait, title: "老码头集合", subtitle: "苏州河夜航",
+                           joinedCount: 2, maxMembers: 4, pendingApplicants: nil, applicantsUnread: false, leaderName: "周一一",
+                           leaderAvatar: Self.picture("clubs-b/memoji-3.webp")),
+            L10TeamRowData(id: 3012, group: .wait, title: "江边集合", subtitle: "",
+                           joinedCount: 1, maxMembers: 4, pendingApplicants: nil, applicantsUnread: false, leaderName: "")
         ])
     }
 
@@ -76,12 +90,14 @@ private final class L10TeamsLiveScript: L10TeamsData {
         guard isSignedIn else { return .failed(message: L10TeamsDataMessage.nearbySignedOut) }
         return .loaded([
             L10NearbyTeamData(id: 3120, title: "慢慢走拍照队", leaderName: "小鹿", joinedCount: 2, maxMembers: 4,
-                              distanceMeters: 320, applied: false, canApply: true, activityID: 1207, activityName: Self.session, start: Self.start),
+                              distanceMeters: 320, applied: false, canApply: true, activityID: 1207, activityName: Self.session, start: Self.start,
+                              leaderAvatar: Self.picture("clubs-b/memoji-1.webp")),
             L10NearbyTeamData(id: 3121, title: "冲榜小分队", leaderName: "Leo", joinedCount: 3, maxMembers: 4,
-                              distanceMeters: 450, applied: true, canApply: false, activityID: 1207, activityName: Self.session, start: Self.start),
+                              distanceMeters: 450, applied: true, canApply: false, activityID: 1207, activityName: Self.session, start: Self.start,
+                              leaderAvatar: Self.picture("clubs-b/memoji-2.webp")),
             L10NearbyTeamData(id: 3122, title: "下班顺路组", leaderName: "豆豆", joinedCount: 2, maxMembers: 3,
                               distanceMeters: 600, applied: false, canApply: false, needsTicket: true, activityID: 1207, activityName: Self.session, start: Self.start),
-            L10NearbyTeamData(id: 3123, title: "就两个人", leaderName: "阿哲", joinedCount: 1, maxMembers: 2,
+            L10NearbyTeamData(id: 3123, title: "就两个人", leaderName: "", joinedCount: 1, maxMembers: 2,
                               distanceMeters: 780, applied: false, canApply: true, activityID: 1207, activityName: Self.session, start: Self.start),
             L10NearbyTeamData(id: 3124, title: "外滩集合", leaderName: "Momo", joinedCount: 4, maxMembers: 4,
                               distanceMeters: 1240, applied: false, canApply: false, activityID: 1207, activityName: Self.session, start: Self.start)

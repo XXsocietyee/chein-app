@@ -94,11 +94,12 @@ enum L10FaceMark: Equatable, Sendable {
         let named: [String] = names.map { (name: String) -> String in name.trimmingCharacters(in: .whitespacesAndNewlines) }
         let shown: Int = min(most, max(count ?? named.count, named.isEmpty ? 1 : named.count, 1))
         return (0..<shown).map { (index: Int) -> L10FaceMark in
-            guard index < named.count, !named[index].isEmpty else { return .person }
+            let name: String = index < named.count ? named[index] : ""
+            // The member's own picture also when the row has no name for them.
             if index < pictures.count, let picture = pictures[index], !picture.isEmpty {
-                return .picture(picture, name: named[index])
+                return .picture(picture, name: name)
             }
-            return .letter(named[index])
+            return name.isEmpty ? .person : .letter(name)
         }
     }
 
