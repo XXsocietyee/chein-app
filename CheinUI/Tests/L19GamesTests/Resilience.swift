@@ -289,7 +289,7 @@ struct L19ResilienceTests {
         for recovery in L19Recovery.allCases {
             #expect(play.states.contains(recovery.rawValue), "\(recovery.rawValue)")
         }
-        for page in ["monopoly", "city-fog", "orienteering"] {
+        for page in L19Recovery.webPages.sorted() {
             let spec = try #require(L19Games.pages.first { $0.id == page })
             #expect(spec.states.contains(L19Recovery.web.rawValue), "\(page)")
         }
