@@ -30,6 +30,32 @@ import XCTest
         XCTAssertEqual(PrivacyAnalyticsReply.classify(envelope: nil, status: 404), .notOffered)
     }
 
+    /// QA-443: the server's real answer has the time as text. `/state` and `/set` answer the same way.
+    func testDateTextForTheTimeIsStillAnAnswer() {
+        let real = #"{"msg":"操作成功","code":200,"data":{"enabled":true,"changedAt":"2026-12-24T22:39:45.000+08:00","source":"MEMBER"}}"#
+        XCTAssertEqual(PrivacyAnalyticsReply.classify(envelope: envelope(real), status: 200),
+                       .state(.init(enabled: true, changedAt: nil, source: .member)))
+        for odd in [#""""#, "-1", "{}", "true"] {
+            let json = #"{"code":200,"data":{"enabled":false,"changedAt":"# + odd + #","source":"MEMBER"}}"#
+            XCTAssertEqual(PrivacyAnalyticsReply.classify(envelope: envelope(json), status: 200),
+                           .state(.init(enabled: false, changedAt: nil, source: .member)), odd)
+        }
+    }
+
+    func testAFailedOffNeverBringsAnEarlierOnBack() {
+        let gate = PrivacyAnalyticsGate(defaults: defaults())
+        gate.recordServer(.init(enabled: true, changedAt: nil, source: .member), accountID: 7)
+        gate.recordServer(.init(enabled: false, changedAt: nil, source: .member), accountID: 7) // off stops at once
+        gate.setFailed(wanted: false, previous: true, accountID: 7)
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: fixture)); XCTAssertFalse(gate.mayFlush(accountID: 7, baseURL: fixture))
+        gate.setFailed(wanted: true, previous: false, accountID: 7)
+        XCTAssertFalse(gate.mayTrack(accountID: 7, baseURL: fixture))
+        gate.setFailed(wanted: true, previous: nil, accountID: 7)
+        XCTAssertNil(gate.memberChoice(7))
+        gate.setFailed(wanted: true, previous: true, accountID: 7)
+        XCTAssertTrue(gate.mayTrack(accountID: 7, baseURL: fixture))
+    }
+
     func testErrorCodes() {
         XCTAssertEqual(PrivacyAnalyticsReply.classify(envelope: envelope(#"{"code":401,"errorCode":"ANALYTICS_LOGIN_REQUIRED"}"#), status: 200), .loginRequired)
         XCTAssertEqual(PrivacyAnalyticsReply.classify(envelope: envelope(#"{"code":400,"errorCode":"ANALYTICS_PREFERENCE_UNAVAILABLE"}"#), status: 200), .tryAgain)
