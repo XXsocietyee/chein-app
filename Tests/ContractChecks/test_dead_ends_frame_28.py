@@ -70,6 +70,10 @@ class DeadEndsFrame28(unittest.TestCase):
         gate = checkin.index('if CheinCityStampGate.isOpen {')
         self.assertGreater(checkin.index('push("p3-stamp-camera")'), gate)
 
+    def test_anniversary_read_more_only_with_a_next_page(self):
+        tools = read('CheinUI/Sources/L04Passport/ToolsPages.swift')
+        self.assertIn('if liveCursor != nil {\n                        L04Hit(haptic: .selection) { if let data = liveData { loadMoreLive(data) } }', tools)
+
 
 if __name__ == '__main__':
     unittest.main()
