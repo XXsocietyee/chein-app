@@ -301,7 +301,7 @@ struct UserProfileScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let city = cityCopy {
-                    Label(hub.text(city), systemImage: "mappin.circle.fill")
+                    Label(hub.text(city), systemImage: "mappin")
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textPrimary.opacity(0.67))
                 }
