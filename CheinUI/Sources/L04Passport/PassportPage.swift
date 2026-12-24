@@ -19,7 +19,8 @@ struct PassportPage: View {
         _mode = State(initialValue: live && state == "normal" ? "loading" : state)
     }
 
-    private func loadLive() async {
+    /// `refreshing`: a pull to refresh; a failed read keeps the shown passport and says 加载失败 once.
+    private func loadLive(refreshing: Bool = false) async {
         guard let data = l04Live(L04PassportData.self) else { return }
         guard data.l04SignedIn else {
             mode = "signed-out"
@@ -36,7 +37,11 @@ struct PassportPage: View {
             live = L04LiveSummary(trips: 0, shops: 0, days: 0, kilometers: 0)
             withAnimation(CheinMotion.push) { mode = "normal" }
         case .failed:
-            mode = "error"
+            if refreshing && live != nil && mode == "normal" {
+                session.say(L04Copy.refreshFailed)
+            } else {
+                mode = "error"
+            }
         case .loading:
             break
         }
@@ -94,6 +99,8 @@ struct PassportPage: View {
         }
         .background(CheinAmbientGround())
         .task(id: liveTick) { await loadLive() }
+        // Native behaviour 7: live totals read again on a pull; previews have nothing to read.
+        .refreshable { if isLive { await loadLive(refreshing: true) } }
     }
 
     // MARK: seal book
