@@ -49,6 +49,16 @@ struct L02SavedPaging: Equatable {
 
     var hasMore: Bool { !ended }
 
+    /// With no row on screen (the last one was removed) the page may say the list is empty only once it has ended;
+    /// before that it reads on (`resumeWhenNothingShows`) and shows the loading row.
+    var showsEmpty: Bool { ended }
+
+    /// No row is on screen but the list has not ended: forget a failed read so the next `begin()` reads on.
+    mutating func resumeWhenNothingShows() {
+        guard !ended else { return }
+        failed = false
+    }
+
     /// The page that holds the next unread row.
     var nextPage: Int { ids.count / size + 1 }
 
