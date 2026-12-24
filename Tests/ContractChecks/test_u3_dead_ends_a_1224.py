@@ -134,5 +134,24 @@ class MarketPassDaysLeft(unittest.TestCase):
         self.assertIn("sub: feed == nil ? L12Copy.memberLeft.text(lang) : feed?.memberLine.map", page)
 
 
+class MarketRowsWithoutAPage(unittest.TestCase):
+    """market: live order rows without a page and sent-gift rows are plain; no tap that repeats the status."""
+
+    def setUp(self):
+        self.page = read(L12 + "MarketScreen.swift")
+
+    def test_no_status_echo_toast(self):
+        self.assertNotIn("session.report(L12Live.copy(order.status)", self.page)
+        self.assertNotIn("session.report(L12Live.copy(gift.status)", self.page)
+
+    def test_rows_without_action_have_no_chevron(self):
+        for fn in ("private func orderRow(", "private func giftRow("):
+            body = between(self.page, fn, "\n    }\n")
+            self.assertIn("action: (() -> Void)?", body)
+            self.assertIn("chevron: action != nil,", body)
+        self.assertIn("action: order.opensPassOrder ? {", self.page)
+        self.assertIn("giftRow(gift.name, status: gift.status, date: gift.date, divider: index > 0, action: nil)", self.page)
+
+
 if __name__ == "__main__":
     unittest.main()
