@@ -40,9 +40,12 @@ struct L17InfoGuide: View {
     private var games: [L17Game] { provider == nil ? L17Data.guideTemplates : liveGames }
     private var docList: [L17Doc] { provider == nil ? L17Data.docs : liveDocs }
 
-    private func loadGames() async {
-        guard let provider else { return }
-        gamesPhase = "loading"
+    /// A pull to refresh (`refresh`) keeps the section on screen while it reads and after a failed read.
+    /// True when the server answered.
+    @discardableResult
+    private func loadGames(refresh: Bool = false) async -> Bool {
+        guard let provider else { return false }
+        if !refresh { gamesPhase = "loading" }
         let result = await provider.l17GuideGames()
         switch result {
         case .loaded(let rows):
@@ -50,19 +53,23 @@ struct L17InfoGuide: View {
             liveGames = mapped
             L17LiveCache.guideTemplates = mapped
             gamesPhase = mapped.isEmpty ? "empty" : "normal"
+            return true
         case .empty:
             liveGames = []
             gamesPhase = "empty"
+            return true
         case .failed:
-            gamesPhase = "error"
+            if !refresh { gamesPhase = "error" }
+            return false
         case .loading:
-            break
+            return false
         }
     }
 
-    private func loadDocs() async {
-        guard let provider else { return }
-        docsPhase = "loading"
+    @discardableResult
+    private func loadDocs(refresh: Bool = false) async -> Bool {
+        guard let provider else { return false }
+        if !refresh { docsPhase = "loading" }
         let result = await provider.l17GuideDocs()
         switch result {
         case .loaded(let rows):
@@ -70,13 +77,16 @@ struct L17InfoGuide: View {
             liveDocs = mapped
             L17LiveCache.docs = mapped
             docsPhase = mapped.isEmpty ? "empty" : "normal"
+            return true
         case .empty:
             liveDocs = []
             docsPhase = "empty"
+            return true
         case .failed:
-            docsPhase = "error"
+            if !refresh { docsPhase = "error" }
+            return false
         case .loading:
-            break
+            return false
         }
     }
 
@@ -107,6 +117,15 @@ struct L17InfoGuide: View {
             await loadGames()
             await loadDocs()
         }
+        .refreshable { await refresh() }
+    }
+
+    /// Pull to refresh: both sections re-read and stay on screen; a failed read says 加载失败 once.
+    private func refresh() async {
+        guard provider != nil else { return }
+        let games = await loadGames(refresh: true)
+        let docs = await loadDocs(refresh: true)
+        if !(games && docs), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
     }
 
     private func mode(_ title: CheinCopy, _ line: CheinCopy, _ symbol: String, index: Int, action: @escaping () -> Void) -> some View {
@@ -241,20 +260,23 @@ struct L17InfoDetail: View {
 
     private var doc: L17Doc { L17Data.doc(provider == nil ? session.docID : docID) }
 
-    private func load() async {
-        guard let provider else { return }
-        if L17LiveCache.docs == nil {
-            livePhase = "loading"
+    /// A pull to refresh (`refresh`) re-reads past the cache and keeps the article on screen while it reads and
+    /// after a failed read. True when the server answered.
+    @discardableResult
+    private func load(refresh: Bool = false) async -> Bool {
+        guard let provider else { return false }
+        if refresh || L17LiveCache.docs == nil {
+            if !refresh { livePhase = "loading" }
             switch await provider.l17GuideDocs() {
             case .loaded(let rows):
                 L17LiveCache.docs = rows.map { L17Live.doc($0) }
             case .empty:
                 L17LiveCache.docs = []
             case .failed:
-                livePhase = "error"
-                return
+                if !refresh { livePhase = "error" }
+                return false
             case .loading:
-                return
+                return false
             }
         }
         let docs: [L17Doc] = L17LiveCache.docs ?? []
@@ -263,6 +285,7 @@ struct L17InfoDetail: View {
         } else {
             livePhase = docs.contains(where: { $0.id == docID }) ? "normal" : "unavailable"
         }
+        return true
     }
 
     var body: some View {
@@ -316,6 +339,9 @@ struct L17InfoDetail: View {
         .l17InlineTitle()
         .toolbar { toolbarItems }
         .task { await load() }
+        .refreshable {
+            if provider != nil, !(await load(refresh: true)), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+        }
     }
 
     /// proto `ifd.nav`: no bar title at rest (the article title is the page's own 28 pt heading), share on the right.

@@ -133,7 +133,7 @@ struct PrivacyYourDataGroup: View {
                     }
                 }
                 if model.consentOffered {
-                    AccountRow(title: C("同意记录", "Consent history"), systemImage: "doc.badge.checkmark", tint: PrivacyYourDataStyle.well) {
+                    AccountRow(title: C("同意记录", "Consent history"), systemImage: "checkmark.rectangle.portrait", tint: PrivacyYourDataStyle.well) {
                         hub.go("consent-record")
                     }
                 }

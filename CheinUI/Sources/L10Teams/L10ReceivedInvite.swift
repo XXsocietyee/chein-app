@@ -30,16 +30,26 @@ struct L10ReceivedInvite: Identifiable, Equatable {
     var sentText: String?
     var cover: String = "fe-night.jpg"
     var status: Status = .open
-    /// The session the invitation is for, so 去买这一场的票 can open it. The live invite preview does not send it yet
-    /// (`/api/team/invite` preview has no `activityId`): nil, no ticket button.
+    /// The session the invitation is for, so 去买这一场的票 can open activity-detail. Live: `team.activityId` of the
+    /// preview; an older server sends none: nil, no such button.
     var activityID: Int?
 
-    /// 林夏邀请你加入 (fixture) / 邀请你加入「队名」 (live, inviter unknown).
+    /// 林夏邀请你加入 (fixture) / 邀请你加入 (live, inviter unknown): the row's second line names the team.
     var headline: CheinCopy {
         if let inviterName {
             return CheinCopy(zh: "\(inviterName)邀请你加入", en: "\(inviterName) invited you")
         }
-        return CheinCopy(zh: "邀请你加入「\(teamTitle)」", en: "Invited to join \(teamTitle)")
+        return CheinCopy(zh: "邀请你加入", en: "You’re invited")
+    }
+
+    /// The received sheet's opening height, without the bottom safe area (`zz-invite-1219d.js`: "inviter, team stamp and
+    /// the two answers visible"): bar, face, stamp and buttons keep their size, each text line takes `line`.
+    func openingHeight(line: CGFloat, hasCaption: Bool) -> CGFloat {
+        var height: CGFloat = 383 + line
+        if inviterName != nil { height += line + 8 }
+        if message != nil { height += line + 38 }
+        if hasCaption { height += line + 12 }
+        return height
     }
 
     var rowSubtitle: String {
@@ -66,7 +76,8 @@ struct L10ReceivedInvite: Identifiable, Equatable {
             capacity: found.maxMembers,
             expiresText: found.inviteExpiresText,
             cover: "clubs-a/club_cover_default.jpg",
-            status: status
+            status: status,
+            activityID: found.activityID
         )
     }
 
@@ -173,7 +184,15 @@ struct L10ReceivedInviteSheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var line: CGFloat = 22
     @State private var shown = false
+
+    /// Opens with the whole stamp above the two answers, drags to large; accessibility sizes open large.
+    private var detents: Set<PresentationDetent> {
+        if typeSize.isAccessibilitySize { return [.large] }
+        return [.height(invite.openingHeight(line: line, hasCaption: caption != nil)), .large]
+    }
 
     var body: some View {
         NavigationStack {
@@ -236,7 +255,7 @@ struct L10ReceivedInviteSheet: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { dock }
         }
         .cheinOwnsNavigation()
-        .presentationDetents([.medium, .large])
+        .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinPaper.ground)
         .onAppear {

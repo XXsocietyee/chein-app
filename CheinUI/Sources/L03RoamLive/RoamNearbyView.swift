@@ -385,7 +385,7 @@ struct RoamNearbyPage: View {
                     }
                 }
             }
-            .scrollClipDisabled()
+            // Pictures 27: the chips are clipped at the switch, so at larger text they scroll and never run under it.
             modeSwitch
         }
         .padding(.horizontal, CheinSpace.side)
@@ -466,8 +466,10 @@ struct RoamNearbyPage: View {
                 .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary.opacity(0.6))
                 .frame(width: 34, height: 31)
                 .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
+                // `.xcxn-mode`: two 34 pt thumbs, so the four chips fit beside it (pictures 27: 商家 lay under the
+                // switch). The target stays 44 x 44: the height through the frame, the width through the shape.
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle().inset(by: -(CheinHit.minimum - 34) / 2))
         }
         .buttonStyle(L03L03MapPressStyle())
         .accessibilityLabel(label.text(lang))
@@ -1183,6 +1185,8 @@ struct RoamNearbyPage: View {
                 .onChange(of: applyNote) { _, next in
                     if next.count > 200 { applyNote = String(next.prefix(200)) }
                 }
+                // Native behaviour 4: the field's name, not its long placeholder.
+                .accessibilityLabel(Text(L03NearbyLive.applyNoteName.text(lang)))
             CheinButton(joining ? L03Text.processing.text(lang) : L03NearbyLive.submitApply.text(lang), enabled: !joining) {
                 submitApply(team)
             }
@@ -1190,6 +1194,8 @@ struct RoamNearbyPage: View {
         .padding(CheinSpace.side)
         .frame(maxWidth: .infinity, alignment: .leading)
         .l03SheetBody(L03NearbyLive.applyTitle.text(lang)) { sheet = .team(team.id) }
+        // Native behaviour 6: scrolling the sheet puts the keyboard away.
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private func submitApply(_ team: L03Team) {
@@ -1294,6 +1300,7 @@ enum L03NearbyLive {
     static let declined = CheinCopy(zh: "已拒绝申请", en: "Request declined")
     static let agreed = CheinCopy(zh: "已同意", en: "Agreed")
     static let applyTitle = CheinCopy(zh: "申请加入这支队伍", en: "Apply to join this team")
+    static let applyNoteName = CheinCopy(zh: "给队长的话", en: "Note for the leader")
     static let applyHint = CheinCopy(zh: "想跟队长说一句（可选）：同场打算、几个人…", en: "A note for the leader (optional)")
     static let submitApply = CheinCopy(zh: "提交申请", en: "Submit request")
 

@@ -21,6 +21,7 @@ struct CityStampPage: View {
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var note = ""
+    @FocusState private var noteFocused: Bool
     @State private var drag: CGSize = .zero
     @State private var armed = false
     @State private var dropTick = 0
@@ -362,27 +363,39 @@ struct CityStampPage: View {
         }
     }
 
+    /// Back, title and subtitle stand in the navigation bar, as on the other L04 pages (`L04Header`): the system back
+    /// (or the lane's `CheinBackButton`) gets the bar's glass (pictures 27: the back had no disc here). In the content
+    /// only a 12 pt gap stays above the first card.
     private var stampNav: some View {
-        HStack(spacing: CheinSpace.side) {
-            if hasSystemBack {
-                Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-            } else {
-                CheinBackButton { session.pop() }
+        let title = (params["kind"] == "sticker" ? L04Copy.citySticker : L04Copy.cityStamp).text(lang)
+        return Color.clear
+            .frame(height: CheinRadius.s)
+            .accessibilityHidden(true)
+            .navigationTitle(title)
+            .l04InlineTitle()
+            .toolbar {
+                if !hasSystemBack {
+                    ToolbarItem(placement: .l04Lead) {
+                        CheinBackButton { session.pop() }
+                    }
+                }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: CheinRadius.xs / 2) {
+                        Text(title)
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            // native-ok: a navigation bar title has one line; the full title is the page's title.
+                            .lineLimit(1)
+                        Text(navLine)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            // native-ok: the bar's subtitle (date and place) has one line, VoiceOver reads it whole.
+                            .lineLimit(1)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                }
             }
-            VStack(spacing: CheinRadius.xs / 2) {
-                Text((params["kind"] == "sticker" ? L04Copy.citySticker : L04Copy.cityStamp).text(lang))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l04Wrap(.center)
-                Text(navLine)
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l04Wrap(.center)
-            }
-            .frame(maxWidth: .infinity)
-            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
-        }
-        .padding(.horizontal, CheinSpace.side)
     }
 
     private var noteCard: some View {
@@ -403,7 +416,8 @@ struct CityStampPage: View {
                     shotPhoto
                         .frame(width: CheinSpace.titleToContent + CheinRadius.s, height: CheinSpace.titleToContent + CheinRadius.s)
                         .clipShape(CheinRadius.continuous(CheinRadius.xs / 2))
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        // Pictures 27: the photo's top edge on the line of 给下一个来这里的人留一句; the 44 pt target stays.
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum, alignment: .topTrailing)
                 }
                 .accessibilityLabel(Text(L04Copy.retake.text(lang)))
             }
@@ -414,7 +428,15 @@ struct CityStampPage: View {
                 .frame(minHeight: CheinSpace.titleToContent + CheinRadius.s, alignment: .top)
                 .foregroundStyle(ink)
                 .tint(ink)
+                // Native behaviour 6: the note is one line; return closes the keyboard instead of starting a new line.
+                .focused($noteFocused)
+                .submitLabel(.done)
                 .onChange(of: note) { old, next in
+                    if let line = L04NoteLine.oneLine(next) {
+                        note = line
+                        noteFocused = false
+                        return
+                    }
                     if seeded && old.isEmpty == false { edited = true }
                     guard next.count > limit else { return }
                     note = String(next.prefix(limit))
@@ -1077,4 +1099,13 @@ private enum L04CityCam {
     static let radius: CGFloat = 22
     static let shutter: CGFloat = 62
     static let close: CGFloat = 32
+}
+
+/// Native behaviour 6: the 城市签 note is one line. A return typed into it (the vertical field takes it as a new line)
+/// closes the keyboard; the answer is the note without it, or nil when there is none.
+enum L04NoteLine {
+    static func oneLine(_ text: String) -> String? {
+        guard text.contains(where: \.isNewline) else { return nil }
+        return String(text.filter { !$0.isNewline })
+    }
 }

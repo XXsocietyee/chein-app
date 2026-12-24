@@ -79,6 +79,7 @@ struct L16BountyCampaignLink: Equatable {
 /// proto/pages/member/growth.js `video-bounty`.
 struct VideoBountyPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
@@ -154,11 +155,12 @@ struct VideoBountyPage: View {
 
     /// With an ops-link campaign the live page shows the submit form; without one it is the list only
     /// (`missing-param`, as the app page opened without a campaign).
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
         live = true
         guard data.isSignedIn else { phase = "signed-out"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.bounties()
         guard !Task.isCancelled else { return }
         switch result {
@@ -177,6 +179,10 @@ struct VideoBountyPage: View {
             liveAccruals = []
             phase = link == nil ? "empty" : "normal"
         case .failed(let message):
+            if refreshing, L16Network.keepsPage(message) {
+                bus.say(L16Network.refreshFailed, lang: lang)
+                return
+            }
             phase = message == "signed-out" ? "signed-out" : "error"
         case .loading:
             break
@@ -227,7 +233,6 @@ struct VideoBountyPage: View {
             case "loading", "error", "empty", "missing-param", "submitting", "normal", "invalid", "submit-error", "appeal":
                 if phase != "missing-param" && !(live && link == nil) {
                     form.l16GrowRise(0)
-                        .padding(.top, -4)
                 }
                 L16BountyTabs(titles: [
                     CheinCopy(zh: "我的投稿", en: "My submissions"),
@@ -249,7 +254,10 @@ struct VideoBountyPage: View {
                 EmptyView()
             }
         }
-        .padding(.top, -6)
+        // Submissions come from the server: pull to read them again (not while one is being sent).
+        .refreshable { if phase != "submitting" { await loadLive(refreshing: true) } }
+        // The link and group fields: a scroll closes the keyboard.
+        .scrollDismissesKeyboard(.interactively)
         .l16Sheet(isPresented: $rules) {
             L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules"), fits: true, onConfirm: { rules = false }) {
                 Text(CheinCopy(zh: "拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。", en: "Shoot a short video of the theme route and post it publicly, then submit the video page link. After approval, rewards are calculated from valid views in the stats window. If the same original video is posted on several platforms, enter the same group.").text(lang))
@@ -457,6 +465,7 @@ struct VideoBountyPage: View {
             #if os(iOS)
             .textInputAutocapitalization(.never)
             .keyboardType(field == .url ? .URL : .default)
+            .textContentType(field == .url ? .URL : nil)
             #endif
             .autocorrectionDisabled()
             .focused($focus, equals: field)
@@ -519,7 +528,10 @@ struct VideoBountyPage: View {
     }
 
     private func submissionRow(_ sub: BountySub, divider: Bool) -> some View {
-        HStack(alignment: .center, spacing: CheinRadius.s) {
+        // At the accessibility sizes 申诉 / 取消投稿 go under the text.
+        (typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.s))) {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 Text("\(sub.platform) · \(sub.status.text(lang))")
                     .font(.chein(.body, weight: .medium))
@@ -593,13 +605,8 @@ struct VideoBountyPage: View {
     /// 申诉 note sheet (app VideoBountyAppealSheet: required, at most 140 characters).
     private var appealSheet: some View {
         let trimmed = appealNote.trimmingCharacters(in: .whitespacesAndNewlines)
-        return L16Sheet(
-            title: CheinCopy(zh: "申诉", en: "Appeal"),
-            fits: true,
-            ready: !trimmed.isEmpty && !appealBusy,
-            missing: CheinCopy(zh: "请写下申诉理由", en: "Write the reason for your appeal").text(lang),
-            onConfirm: { sendAppeal() }
-        ) {
+        // The approved sheet (`vbAppeal`) has one action, the 提交 button under the field: no ✓ in the head.
+        return L16Sheet(title: CheinCopy(zh: "申诉", en: "Appeal"), fits: true) {
             Text(CheinCopy(zh: "平台会重新审核这条投稿，结果以站内消息通知", en: "The platform will re-review this submission and notify you of the result by in-app message").text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
@@ -617,6 +624,8 @@ struct VideoBountyPage: View {
                 sendAppeal()
             }
         }
+        // No pull down while the appeal is being sent.
+        .interactiveDismissDisabled(appealBusy)
     }
 
     private func sendAppeal() {

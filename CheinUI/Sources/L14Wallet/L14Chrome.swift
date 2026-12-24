@@ -58,10 +58,27 @@ struct L14Page<Content: View, Footer: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .modifier(L14PullToRefresh(session: session))
+        // Native rule (as `CheinFormPage`): dragging the page drops the keyboard (invoice-title-edit).
+        .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // QA-150: a bare `EmptyView` as the inset takes the whole height, so a page without a footer scrolled one
             // blank screen past its last row. Inside a stack it takes none.
             VStack(spacing: 0) { footer() }
+        }
+    }
+}
+
+/// Native rule: the live server pages refresh on a pull, awaiting their real read (`L14Session.livePull`).
+/// Other pages, samples and peeks get no refresh control.
+struct L14PullToRefresh: ViewModifier {
+    @ObservedObject var session: L14Session
+
+    func body(content: Content) -> some View {
+        if session.l14Pulls {
+            content.refreshable { await session.livePull() }
+        } else {
+            content
         }
     }
 }
@@ -768,6 +785,7 @@ struct L14KV: View {
     /// Draws the hairline above this row (every row after the first in a group).
     var rule = false
     var action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 0) {
@@ -782,7 +800,12 @@ struct L14KV: View {
     }
 
     private var label: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+        // Largest text: the value goes under the label at full width (as `L14InvoiceRow`).
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.s))
+        return layout {
             Text(key)
                 .font(.chein(.body, weight: strong ? .bold : .regular))
                 .foregroundStyle(strong ? CheinColor.textPrimary : CheinColor.textSecondary)
@@ -793,7 +816,7 @@ struct L14KV: View {
                     .font(.chein(.body, weight: strong ? .bold : .regular))
                     .foregroundStyle(strong ? CheinColor.textPrimary : valueColor)
                     .monospacedDigit()
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(stacked ? .leading : .trailing)
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(rolls ? .numericText() : .identity)
                 if showsCopy {
@@ -803,8 +826,9 @@ struct L14KV: View {
                         .foregroundStyle(CheinColor.textSecondary)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
         }
+        .padding(.vertical, stacked ? CheinRadius.xs : 0)
         .frame(maxWidth: .infinity, minHeight: rolls ? 46 : CheinSpace.rowHeight, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
         .contentShape(Rectangle())

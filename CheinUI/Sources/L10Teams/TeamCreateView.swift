@@ -568,9 +568,19 @@ struct L10TeamLockedField: View {
 
     @Environment(\.cheinPalette) private var palette
     @Environment(\.cheinSheetDepth) private var depth
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 10) {
+        // Accessibility sizes: 已锁定 goes under the lines and the capsule becomes a rounded field, so its ends do not
+        // crowd tall text. The normal size is unchanged.
+        let stacked: Bool = typeSize.isAccessibilitySize
+        let layout: AnyLayout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 10))
+        let shape: AnyShape = stacked
+            ? AnyShape(RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
+            : AnyShape(Capsule(style: .continuous))
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.chein(.body)).foregroundStyle(palette.textPrimary)
                 Text(subtitle).font(.chein(.footnote)).foregroundStyle(palette.textSecondary)
@@ -582,9 +592,9 @@ struct L10TeamLockedField: View {
         }
         .padding(.leading, CheinFormMetrics.fieldInset)
         .padding(.trailing, CheinFormMetrics.fieldInset)
-        .padding(.vertical, 8)
+        .padding(.vertical, stacked ? 12 : 8)
         .frame(minHeight: CheinFormMetrics.fieldHeight)
-        .background(palette.fieldRest(inSheet: depth > 0), in: Capsule(style: .continuous))
+        .background(palette.fieldRest(inSheet: depth > 0), in: shape)
         .accessibilityElement(children: .combine)
     }
 }

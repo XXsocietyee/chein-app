@@ -49,7 +49,7 @@ struct MonthlyPage: View {
         return table.map { $0[kind] }
     }
 
-    private func loadLive() async {
+    private func loadLive(refreshing: Bool = false) async {
         guard let data = liveData else { return }
         // The live months come first, so even the signed-out month bar never shows the prototype's months.
         if liveMonths.isEmpty { liveMonths = data.l04RecapMonths() }
@@ -58,8 +58,12 @@ struct MonthlyPage: View {
             return
         }
         guard let key = liveMonth, let recapKind = L04LiveRecapKind(rawValue: kind) else { return }
-        liveRecap = nil
-        mode = "loading"
+        // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
+        let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
+        if !keeps {
+            liveRecap = nil
+            mode = "loading"
+        }
         let result: CheinLoad<L04LiveRecap> = await data.l04MonthlyRecap(month: key, kind: recapKind, beforeID: nil)
         if Task.isCancelled { return }
         switch result {
@@ -68,10 +72,11 @@ struct MonthlyPage: View {
             extra = value.nextBeforeID == nil
             withAnimation(CheinMotion.push) { mode = "normal" }
         case .empty:
+            liveRecap = nil
             extra = true
             mode = "empty"
         case .failed:
-            mode = "error"
+            if keeps { session.say(L04Copy.refreshFailed) } else { mode = "error" }
         case .loading:
             break
         }
@@ -140,6 +145,8 @@ struct MonthlyPage: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        // On the page's own scroll view, so the date wheels in the sheet over it never start a refresh.
+        .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
         .l04Fill(CheinColor.ground)
         .task(id: "\(month)-\(kind)-\(liveTick)") { await loadLive() }
     }
@@ -531,13 +538,15 @@ struct GoalsPage: View {
         return liveGoals.first(where: { $0.id == goal.id })?.cancellable ?? false
     }
 
-    private func loadLive() async {
+    private func loadLive(refreshing: Bool = false) async {
         guard let data = liveData else { return }
         guard data.l04SignedIn else {
             mode = "signed-out"
             return
         }
         livePeriods = data.l04GoalPeriods()
+        // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
+        let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
         if liveGoals == nil { mode = "loading" }
         let result: CheinLoad<[L04LiveGoal]> = await data.l04Goals()
         if Task.isCancelled { return }
@@ -553,7 +562,7 @@ struct GoalsPage: View {
         case .failed:
             // Never show the prototype goals g1 / g2 under a live read failure.
             if liveGoals == nil { goals = [] }
-            mode = "error"
+            if keeps && liveGoals != nil { session.say(L04Copy.refreshFailed) } else { mode = "error" }
         case .loading:
             break
         }
@@ -655,6 +664,8 @@ struct GoalsPage: View {
             }
             .padding(.bottom, L04Metric.tile)
         }
+        // On the page's own scroll view, so the date wheels in the sheet over it never start a refresh.
+        .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
         .l04Fill(CheinColor.ground)
         .overlay(alignment: .bottomTrailing) {
             // Signed out there is nothing to create a goal for (and no live periods): no 定一个新目标.
@@ -1057,14 +1068,16 @@ struct AnniversaryPage: View {
 
     private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
 
-    private func loadLive() async {
+    private func loadLive(refreshing: Bool = false) async {
         guard let data = liveData else { return }
         guard data.l04SignedIn else {
             mode = "signed-out"
             return
         }
         let pair = monthDay
-        mode = "loading"
+        // Native behaviour 7: a pull to refresh keeps the shown page while it reads and when the read fails.
+        let keeps = refreshing && (mode == "normal" || mode == "empty" || mode == "pending")
+        if !keeps { mode = "loading" }
         let result: CheinLoad<L04LiveAnniversary> = await data.l04Anniversary(
             month: livePicked ? pair.0 : nil, day: livePicked ? pair.1 : nil, cursor: nil)
         if Task.isCancelled { return }
@@ -1084,7 +1097,7 @@ struct AnniversaryPage: View {
             liveCursor = nil
             mode = "empty"
         case .failed:
-            mode = "error"
+            if keeps { session.say(L04Copy.refreshFailed) } else { mode = "error" }
         case .loading:
             break
         }
@@ -1213,6 +1226,8 @@ struct AnniversaryPage: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        // On the page's own scroll view, so the date wheels in the sheet over it never start a refresh.
+        .refreshable { if liveData != nil { await loadLive(refreshing: true) } }
         .l04Fill(CheinColor.ground)
         .overlay {
             if picking {

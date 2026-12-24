@@ -5,6 +5,7 @@ roam-session@live
 roam-session@live-route
 poi-detail@live
 place-card@live
+place-card@missing
 poi-detail@live-review
 poi-detail@live-report
 poi-detail@live-photo

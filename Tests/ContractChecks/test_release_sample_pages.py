@@ -88,8 +88,12 @@ class ReleaseSampleGates(unittest.TestCase):
             self.assertIn(needle, live)
 
     def test_director_hidden_in_live(self):
+        # The live console is in 1.0 (#1042, #1034): a signed-in club shows 活动导演台 only while this build reads the console.
         club = strip_comments(read('CheinUI/Sources/L08Clubs/ClubDetail.swift'))
-        self.assertIn('live == nil', club.split('活动导演台', 1)[0][-600:])
+        self.assertIn('L08DirectorEntry.shows(director: perms.director, game: isGame(event), live: live != nil, canRead: CheinDirector.canRead)',
+                      club.split('活动导演台', 1)[0][-600:])
+        entry = strip_comments(read('CheinUI/Sources/L08Clubs/L08DirectorEntry.swift'))
+        self.assertIn('director && game && (!live || canRead)', entry)
 
 
 if __name__ == '__main__':

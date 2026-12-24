@@ -217,7 +217,7 @@ struct L14SheetRouter: View {
                 L14FootNote(text: session.t(L14Copy.failReason))
             }
             primaryButton
-            CheinButton(session.t(L14Copy.questionWithdraw), kind: .secondary) { session.present(.support) }
+            CheinButton(session.t(L14Copy.questionWithdraw), kind: .secondary) { session.replaceSheets(with: .support) }
         }
     }
 

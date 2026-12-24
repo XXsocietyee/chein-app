@@ -697,6 +697,7 @@ private struct G1CMIRow: Identifiable {
 
 /// `.a1-list` on the light side: card rows with hairlines inset past the leading media.
 private struct G1CMIList: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let rows: [G1CMIRow]
     init(_ rows: [G1CMIRow]) { self.rows = rows }
 
@@ -754,12 +755,12 @@ private struct G1CMIList: View {
                 Text(row.title)
                     .font(.chein(.body, weight: row.plainTitle ? .regular : .semibold))
                     .foregroundStyle(m.textPrimary)
-                    .lineLimit(2)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 if let subtitle = row.subtitle {
                     Text(subtitle)
                         .font(.chein(.subhead))
                         .foregroundStyle(m.textSecondary)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }
                 if row.dotBelow, let dot = row.dot { G1CMIDot(word: dot.0, tone: dot.1) }
             }

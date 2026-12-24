@@ -670,6 +670,8 @@ enum AccountTint {
     static let photoGround = Color(red: 229 / 255, green: 229 / 255, blue: 234 / 255)
 }
 
+/// A bar button: every caller puts it in a `ToolbarItem` (through `AccountNav`), where the system draws the glass
+/// button around it. A plain symbol, as `L04Header` does it; a disc of its own would be a second ring (pictures 27).
 struct AccountIconButton: View {
     @EnvironmentObject private var hub: AccountHub
     let systemImage: String
@@ -683,15 +685,8 @@ struct AccountIconButton: View {
             action()
         } label: {
             Image(systemName: systemImage)
-                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                // proto .glass-btn: 44 pt glass circle with a 0.5 pt edge (bare only for the back chevron).
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
-                .contentShape(Circle())
         }
-        .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(hub.text(label)))
         .cheinHaptic(.light, trigger: taps)
     }
@@ -704,6 +699,8 @@ struct AccountNav: View {
     var showsBack: Bool = true
     var title: CheinCopy? = nil
     var trailing: AnyView? = nil
+    /// `trailing` is a status, not a button (support request 处理中): no system glass behind it.
+    var trailingIsStatus: Bool = false
     /// Clear bar over a hero: the inline title appears once the hero name scrolls past.
     var hero: Bool = false
 
@@ -740,9 +737,26 @@ struct AccountNav: View {
                 }
                 if let trailing {
                     ToolbarItem(placement: .l15Trail) { trailing }
+                        .l15BareStatus(trailingIsStatus)
                 }
             }
             .modifier(AccountBackVisibility(hidden: !showsBack))
+    }
+}
+
+extension ToolbarContent {
+    /// A status in the bar is no button: iOS 26 draws no glass behind it (as `l13OwnGlass` in L13Orders).
+    @ToolbarContentBuilder
+    func l15BareStatus(_ bare: Bool) -> some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            if bare {
+                self.sharedBackgroundVisibility(.hidden)
+            } else {
+                self
+            }
+        } else {
+            self
+        }
     }
 }
 
@@ -961,7 +975,9 @@ struct AccountRow: View {
     }
 
     private var content: some View {
-            // QA-387: stacked at accessibility sizes, the title on the whole width.
+        // Pictures 27 (settings@en-ax5): the chevron stays at the trailing edge, centred on the row; at accessibility
+        // sizes only icon, title and value stack (QA-387: the title on the whole width left of the chevron).
+        HStack(alignment: .center, spacing: 12) {
             AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
                 if let systemImage {
                     Image(systemName: systemImage)
@@ -992,18 +1008,19 @@ struct AccountRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                 }
-                if showsChevron {
-                    Image(systemName: "chevron.right")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinPaper.ink3)
-                        .accessibilityHidden(true)
-                }
             }
-            // `.r5a .cell`: 56 pt rows, 12 / 18 padding (64 pt with a 40 pt tile).
-            .padding(.vertical, AccountMetrics.tight)
-            .frame(minHeight: 56)
-            .padding(.horizontal, 18)
-            .contentShape(Rectangle())
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink3)
+                    .accessibilityHidden(true)
+            }
+        }
+        // `.r5a .cell`: 56 pt rows, 12 / 18 padding (64 pt with a 40 pt tile).
+        .padding(.vertical, AccountMetrics.tight)
+        .frame(minHeight: 56)
+        .padding(.horizontal, 18)
+        .contentShape(Rectangle())
     }
 }
 
@@ -1221,6 +1238,7 @@ struct AccountStateButton: View {
     let title: CheinCopy
     let action: () -> Void
     @State private var taps = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button {
@@ -1230,7 +1248,9 @@ struct AccountStateButton: View {
             Text(hub.text(title))
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.primaryText)
-                .lineLimit(1)
+                // One line as drawn; at the accessibility sizes the whole title wraps instead of being cut.
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .multilineTextAlignment(.center)
                 .padding(.horizontal, CheinRadius.card + 2)
                 .frame(minWidth: AccountMetrics.stateButton, minHeight: CheinHit.minimum)
                 .background(CheinColor.primaryFill, in: Capsule())
@@ -1417,8 +1437,9 @@ struct AccountTabs: View {
                         .frame(maxWidth: .infinity, minHeight: AccountMetrics.segButton)
                         .background {
                             if selection == index {
+                                // One thumb colour with `L16PillTabs` (pictures 27): `CheinColor.strong`.
                                 RoundedRectangle(cornerRadius: AccountMetrics.segThumbRadius, style: .continuous)
-                                    .fill(CheinPaper.segThumb)
+                                    .fill(CheinColor.strong)
                                     .shadow(color: Color.black.opacity(0.25), radius: AccountMetrics.segInset * 3, y: AccountMetrics.segInset)
                                     .matchedGeometryEffect(id: "thumb", in: mark)
                             }

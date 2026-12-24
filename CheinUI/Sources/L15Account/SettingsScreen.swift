@@ -903,6 +903,8 @@ private struct GovernanceSheet: View {
             }
             .padding(.bottom, CheinSpace.side)
         }
+        // The appeal reason field: a scroll closes the keyboard.
+        .scrollDismissesKeyboard(.interactively)
         .cheinSheetBar(hub.text(C("帖文处置与申诉", "Post actions & appeals")), close: dismiss)
         .task { await loadLive() }
     }

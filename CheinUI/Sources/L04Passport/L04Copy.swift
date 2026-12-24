@@ -93,6 +93,8 @@ enum L04Copy {
     static func routeCount(_ n: Int) -> CheinCopy { n == 6 ? routes6 : c("\(n) 条路线", "\(n) routes") }
 
     static let readingHistory = c("正在读取漫游记录…", "Loading Roam records…")
+    /// Native behaviour 7: a pull to refresh whose read failed; the page keeps what it shows.
+    static let refreshFailed = c("刷新失败，请重试", "Couldn't refresh. Try again")
     static let historyFailed = c("漫游记录加载失败", "Couldn’t load Roam history")
     static let partialBanner = c(
         "漫游记录读取失败，当前仅显示已读取记录。点此重试",

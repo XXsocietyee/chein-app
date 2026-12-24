@@ -214,9 +214,14 @@ struct G1BStat: Identifiable {
 
 struct G1BStats: View {
     let items: [G1BStat]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s) {
+        // At accessibility sizes the stats stack, one per line, and the value is never cut (audit 14).
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinRadius.s))
+        layout {
             ForEach(items) { item in
                 if let action = item.action {
                     Button(action: action) { cell(item) }
@@ -236,8 +241,8 @@ struct G1BStats: View {
             Text(item.value)
                 .font(.chein(.title1, weight: .bold))
                 .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.6)
                 .foregroundStyle(CheinColor.textPrimary)
             L01Text(item.label)
                 .font(.chein(.footnote))
@@ -258,6 +263,7 @@ struct G1BDailyChart: View {
     var grown = true
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var walked: Int { daily.filter { $0 > 0 }.count }
 
@@ -277,11 +283,15 @@ struct G1BDailyChart: View {
             bars
                 .frame(height: G1BMetrics.barsHeight)
                 .background(alignment: .top) { grid }
-            HStack {
+            // At accessibility sizes the date line stacks (audit 14).
+            let dates = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                : AnyLayout(HStackLayout())
+            dates {
                 L01Text(start)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 L01Text(CheinCopy(zh: "今天", en: "Today"))
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 L01Text(end)
             }
             .font(.chein(.caption, weight: .medium))

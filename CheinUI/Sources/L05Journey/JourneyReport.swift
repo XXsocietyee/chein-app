@@ -298,6 +298,14 @@ struct JourneyReportPage: View {
                 }
             }
             .coordinateSpace(name: JourneyReportScrollKey.space)
+            // A running report changes on the server: pull to read it again. The shown report stays while reading,
+            // and a failure says so once (`refreshNow`).
+            .refreshable {
+                guard isLive, report != nil, !refreshing else { return }
+                refreshing = true
+                await refreshNow()
+                refreshing = false
+            }
             .onPreferenceChange(JourneyReportScrollKey.self) { top in
                 let past = hero != nil && top < -(JourneyReportHero.mapHeight - CheinSpace.hit * 2)
                 if past != pastHero { pastHero = past }

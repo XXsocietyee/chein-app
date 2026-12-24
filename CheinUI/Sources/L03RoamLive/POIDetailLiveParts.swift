@@ -290,6 +290,8 @@ struct L03LiveProgressSection: View {
                 sheet = nil
                 progress.disarmReverify()
             }
+            // Native behaviour 6: scrolling the sheet puts the keyboard away.
+            .scrollDismissesKeyboard(.interactively)
         case .choice:
             VStack(alignment: .leading, spacing: L03Measure.tight) {
                 ForEach(rule.options) { option in
@@ -631,5 +633,7 @@ struct L03LiveExtrasSection: View {
         }
         .padding(CheinSpace.side)
         .l03SheetBody(L03Text.rate.text(lang)) { writing = false }
+        // Native behaviour 6: scrolling the sheet puts the keyboard away.
+        .scrollDismissesKeyboard(.interactively)
     }
 }

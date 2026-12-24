@@ -105,6 +105,8 @@ struct L11LiveDetailPage: View {
     @State private var readAsSignedIn: Bool?
     @State private var tool: L11LiveTool?
     @State private var placeOpen = false
+    /// Native audit 1224 #21: the sentence after a failed pull, in the L11 banner; cleared after two seconds.
+    @State private var refreshNote: String?
 
     private var isOfficial: Bool { pageID == "official-detail" }
     private var stateWord: String { isOfficial ? official.stateWord : activity.stateWord }
@@ -113,6 +115,17 @@ struct L11LiveDetailPage: View {
     var body: some View {
         L11Scroll {
             content
+        }
+        // #21: pulling down reads the event again; what is shown stays while it reads and after a failed read.
+        .refreshable { await pullRefresh() }
+        .overlay(alignment: .bottom) {
+            if let refreshNote { L11ToastBanner(text: refreshNote) }
+        }
+        .task(id: refreshNote) {
+            guard let note = refreshNote else { return }
+            AccessibilityNotification.Announcement(note).post()
+            try? await Task.sleep(for: .seconds(2))
+            if refreshNote == note { refreshNote = nil }
         }
         // K3 (#1035): every dock is the kit bar `L11Dock` (padding, then `cheinBottomFade(overlapping: 14)`); a
         // VStack(spacing: 0) holds a bar that can be absent.
@@ -175,6 +188,31 @@ struct L11LiveDetailPage: View {
         }
         readAsSignedIn = signedIn
         reloading = false
+    }
+
+    /// #21: what a pull leaves on the page. A failed read keeps what is shown (nil); any answer replaces it.
+    static func pulled<V: Sendable & Equatable>(_ result: L11LiveRead<V>) -> L11LivePhase<V>? {
+        if case .failed = result { return nil }
+        return .read(result)
+    }
+
+    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+
+    /// #21: the pull's read, the same one the page opens with (`data.activity` / `data.officialEvent`).
+    private func pullRefresh() async {
+        guard let id, stateWord != "loading" else { return }
+        let signedIn = data.isSignedIn
+        let next: Bool
+        if isOfficial {
+            let result = await data.officialEvent(id: id)
+            guard !Task.isCancelled else { return }
+            if let phase = Self.pulled(result) { official = phase; next = true } else { next = false }
+        } else {
+            let result = await data.activity(id: id)
+            guard !Task.isCancelled else { return }
+            if let phase = Self.pulled(result) { activity = phase; next = true } else { next = false }
+        }
+        if next { readAsSignedIn = signedIn } else { refreshNote = Self.refreshFailed.text(lang) }
     }
 
     /// Reads the official event again without leaving the page: after a sign-in and after a settled sign-up.
@@ -395,7 +433,8 @@ struct L11LiveActivityBody: View {
             L11PaperHero(picture: "", seal: L11LiveStageWord.seal(activity.name), title: activity.name, sub: activity.dateText,
                          coverURL: activity.coverURL) {
                 L11Kicker(status: L11LiveStageWord.word(activity.stage, server: activity.statusText, lang: lang),
-                          tone: L11LiveStageWord.tone(activity.stage), words: [activity.category].compactMap { $0 })
+                          tone: L11LiveStageWord.tone(activity.stage), words: [activity.category].compactMap { $0 },
+                          stacksAtAccessibilitySize: true)
             } meta: {
                 EmptyView()
             }
@@ -531,7 +570,8 @@ struct L11LiveOfficialBody: View {
                          coverURL: event.coverURL) {
                 L11Kicker(status: showsSignedUp ? t("已报名", "Signed up") : L11LiveStageWord.word(event.stage, server: nil, lang: lang),
                           tone: showsSignedUp ? CheinPaper.coral : L11LiveStageWord.tone(event.stage),
-                          words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 })
+                          words: [t("城瘾官方", "Chein official")] + [event.category].compactMap { $0 },
+                          stacksAtAccessibilitySize: true)
             } meta: {
                 // HTML zzz-r2-1219f.js :196-197: kicker 状态 · 城瘾官方 · 分类; the date and the pin city in the meta row.
                 if event.dateText != nil || event.city != nil {

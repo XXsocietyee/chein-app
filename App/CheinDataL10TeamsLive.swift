@@ -94,14 +94,15 @@ final class L10TeamsLive: L10TeamsData {
                 joinedCount: application.joinedCount,
                 maxMembers: application.maxMembers,
                 pendingApplicants: nil,
-                applicantsUnread: false
+                applicantsUnread: false,
+                leaderName: application.leaderName
             )
         }
     }
 
     func nearbyTeams() async -> CheinLoad<[L10NearbyTeamData]> {
         guard let session else { return .failed(message: "nearby.unconfigured") }
-        guard session.account != nil else { return .failed(message: "nearby.signIn") }
+        guard session.account != nil else { return .failed(message: L10TeamsDataMessage.nearbySignedOut) }
         guard let area = session.nearbyTeamQueryContext else { return .failed(message: L10TeamsDataMessage.locationNeeded) }
         // my-teams reads its 附近招募 rows at a fixed 3 km (NearbyTeamPresentation.recruitingRadius).
         let context = NearbyQueryContext(latitude: area.latitude, longitude: area.longitude,
@@ -110,6 +111,7 @@ final class L10TeamsLive: L10TeamsData {
         nearby.bind(session.nearbyTeamSession)
         nearby.resume()
         await nearby.loadNearby(context)
+        if nearby.messageKey == "nearby.signIn" { return .failed(message: L10TeamsDataMessage.nearbySignedOut) }
         if let key = nearby.messageKey, key != "nearby.stale" { return .failed(message: key) }
         let rows: [L10NearbyTeamData] = nearby.teams.map { team in
             L10NearbyTeamData(
@@ -124,7 +126,8 @@ final class L10TeamsLive: L10TeamsData {
                 needsTicket: !team.viewerHasTicket,
                 activityID: team.activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil },
                 activityName: team.activityName.isEmpty ? nil : team.activityName,
-                start: team.startDate?.date()
+                start: team.startDate?.date(),
+                leaderAvatar: team.leaderAvatar.isEmpty ? nil : URL(string: team.leaderAvatar)
             )
         }
         return rows.isEmpty ? .empty : .loaded(rows)
@@ -229,7 +232,8 @@ final class L10TeamsLive: L10TeamsData {
             inviteExpiresText: expiresText,
             status: status,
             ticketRequired: blocker == "team.blocker.TICKET_REQUIRED",
-            expired: expired
+            expired: expired,
+            activityID: detail.team.activityID
         )
     }
 
@@ -393,8 +397,17 @@ final class L10TeamsLive: L10TeamsData {
             pendingApplications: detail.seats?.pendingApplications,
             canDisband: TeamAction.disband(teamID: id).isAllowed(detail: detail),
             canChangeJoinMode: TeamAction.changeJoinMode(teamID: id, mode: detail.team.joinMode == .publicApplication ? .invitation : .publicApplication).isAllowed(detail: detail),
-            activityID: detail.team.ownerType == 2 ? detail.team.ownerID.flatMap { (owner: Int) -> Int? in owner > 0 ? owner : nil } : nil
+            activityID: detail.team.ownerType == 2 ? detail.team.ownerID.flatMap { (owner: Int) -> Int? in owner > 0 ? owner : nil } : nil,
+            session: Self.session(detail.session)
         ))
+    }
+
+    /// `session` of /api/team/info; `startDate` read exactly as /api/team/nearby rows are (same format and zone). Nil when
+    /// the server sent none.
+    static func session(_ facts: TeamSessionFacts?) -> L10TeamSessionData? {
+        guard let facts else { return nil }
+        let start: Date? = facts.startDate?.date()
+        return L10TeamSessionData(activityID: facts.activityID, name: facts.name, start: start, placeName: facts.placeName)
     }
 
     static func phase(_ status: TeamStatus) -> L10TeamPhase? {

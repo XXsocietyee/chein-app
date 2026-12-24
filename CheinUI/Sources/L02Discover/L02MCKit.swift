@@ -121,30 +121,42 @@ struct L02MCSheet<Content: View>: View {
 
     var body: some View {
         CheinSheetHost(kind: detent == .full ? .tall : .medium, onClose: onClose) {
-            VStack(spacing: 0) {
-                Text(title)
-                    .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, CheinHit.minimum)
-                    .padding(.top, CheinSpace.side + CheinRadius.xs)
-                    .padding(.bottom, CheinSpace.side + 2)
-                    .accessibilityAddTraits(.isHeader)
-                if detent == .fit {
+            L02MCSheetBody(title: title, detent: detent, content: content)
+        }
+        .onChange(of: closeToken) { onClose() }
+    }
+}
+
+/// The inside of an `L02MCSheet` (title, then the content), for a page that presents one sheet at a time from its
+/// own `.sheet(item:)` and applies `cheinPresentation` itself.
+struct L02MCSheetBody<Content: View>: View {
+    let title: String
+    var detent: L02MCDetent = .medium
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l02Wrap()
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, CheinHit.minimum)
+                .padding(.top, CheinSpace.side + CheinRadius.xs)
+                .padding(.bottom, CheinSpace.side + 2)
+                .accessibilityAddTraits(.isHeader)
+            if detent == .fit {
+                content()
+                    .padding(.bottom, CheinSpace.titleToContent + 2)
+                Spacer(minLength: 0)
+            } else {
+                ScrollView {
                     content()
                         .padding(.bottom, CheinSpace.titleToContent + 2)
-                    Spacer(minLength: 0)
-                } else {
-                    ScrollView {
-                        content()
-                            .padding(.bottom, CheinSpace.titleToContent + 2)
-                    }
                 }
             }
         }
-        .onChange(of: closeToken) { onClose() }
     }
 }
 
@@ -526,6 +538,8 @@ struct L02MCAddressSheet: View {
     var showsMap = true
     /// The place's point as the server sent it (#1062): each map app then opens the place itself; nil searches the text.
     var point: CheinMapPoint? = nil
+    /// false: the caller presents it (one sheet at a time) and applies `cheinPresentation(.medium)`.
+    var hosted = true
     let onClose: () -> Void
     let onOutcome: (CheinCopy) -> Void
     @Environment(\.cheinLang) private var lang
@@ -543,38 +557,46 @@ struct L02MCAddressSheet: View {
     }
 
     var body: some View {
-        L02MCSheet(title: name, detent: .medium, onClose: onClose) {
-            VStack(alignment: .leading, spacing: CheinRadius.s) {
-                // The drawn map is sample art with fixed street names: never under a real address.
-                if showsMap, CheinData.samplesAllowed { miniMap }
-                HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
-                    Image(systemName: "mappin")
-                        .font(.chein(.caption))
-                        .accessibilityHidden(true)
-                    Text(CheinMapApp.usable(address) ?? L02MCCopy.noAddress.l02(lang))
-                        .l02Wrap()
-                }
-                .font(.chein(.footnote))
-                .foregroundStyle(CheinColor.textSecondary)
-                VStack(spacing: 0) {
-                    ForEach(apps, id: \.self) { app in
-                        cell(Self.symbol(app), app.title) { open(app) }
-                    }
-                    if let text = CheinMapApp.usable(address) {
-                        cell("doc.on.doc", CheinCopy(zh: "复制地址", en: "Copy address")) {
-                            // The address shown above, written before the message says it was copied.
-                            CheinShareTargets.copy(text)
-                            onOutcome(CheinCopy(zh: "地址已复制", en: "Address copied"))
-                        }
-                    }
-                }
-                .padding(.vertical, CheinRadius.xs - 2)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        Group {
+            if hosted {
+                L02MCSheet(title: name, detent: .medium, onClose: onClose) { rows }
+            } else {
+                L02MCSheetBody(title: name, detent: .medium) { rows }
             }
-            .padding(.horizontal, CheinSpace.side + 2)
         }
         .cheinHaptic(.light, trigger: taps)
         .onAppear { apps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed() }
+    }
+
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: CheinRadius.s) {
+            // The drawn map is sample art with fixed street names: never under a real address.
+            if showsMap, CheinData.samplesAllowed { miniMap }
+            HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
+                Image(systemName: "mappin")
+                    .font(.chein(.caption))
+                    .accessibilityHidden(true)
+                Text(CheinMapApp.usable(address) ?? L02MCCopy.noAddress.l02(lang))
+                    .l02Wrap()
+            }
+            .font(.chein(.footnote))
+            .foregroundStyle(CheinColor.textSecondary)
+            VStack(spacing: 0) {
+                ForEach(apps, id: \.self) { app in
+                    cell(Self.symbol(app), app.title) { open(app) }
+                }
+                if let text = CheinMapApp.usable(address) {
+                    cell("doc.on.doc", CheinCopy(zh: "复制地址", en: "Copy address")) {
+                        // The address shown above, written before the message says it was copied.
+                        CheinShareTargets.copy(text)
+                        onOutcome(CheinCopy(zh: "地址已复制", en: "Address copied"))
+                    }
+                }
+            }
+            .padding(.vertical, CheinRadius.xs - 2)
+            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        }
+        .padding(.horizontal, CheinSpace.side + 2)
     }
 
     private func open(_ app: CheinMapApp) {

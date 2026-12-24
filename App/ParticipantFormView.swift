@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// View-local PII disappears with the form; the injected coordinator retains only the
 /// operation lock/readback needed to prevent a dismissed request from being sent twice.
@@ -26,6 +27,11 @@ final class ParticipantFormModel: ObservableObject {
     private var originalRetryIsActive = true
     /// mp-states r3: MP addressinfo.wxml:44 titles a rejected save 参与人信息没有保存 · 重试保存; a rejected delete keeps the shared title.
     @Published private(set) var lastMutationIsDelete = false
+    /// ui-3 review 12-24 (#5): whether the form's root is on screen. Plain on purpose (no redraw): root `onAppear`
+    /// sets it, root `onDisappear` clears it. A pop shows the root before the popped list disappears.
+    var rootShown = false
+    /// True after `disappear()` until the next `load()`, so a second clean-up is skipped.
+    private(set) var hasLeft = false
 
     init(id: Int?, reader: any ProfileReading, coordinator: ParticipantMutationCoordinator) {
         self.id = id; self.reader = reader; self.coordinator = coordinator
@@ -66,6 +72,7 @@ final class ParticipantFormModel: ObservableObject {
         coordinator.leaveScreen(confirmation: confirmation ?? originalCreateRetry?.confirmation)
         confirmation = nil; originalCreateRetry = nil; confirmationSummary = ""; showConfirmation = false
         generation &+= 1
+        hasLeft = false
         let stamp = generation
         loaded = false; loading = true; issue = nil; openFailure = nil; draft = ParticipantFormDraft()
         validationReview = ProfileParticipantValidationReview()
@@ -194,6 +201,7 @@ final class ParticipantFormModel: ObservableObject {
         issue = ParticipantScreenIssue.feedback(for: result)
     }
     func disappear() {
+        hasLeft = true
         generation &+= 1
         coordinator.leaveScreen(confirmation: confirmation ?? originalCreateRetry?.confirmation)
         originalCreateRetry = nil
@@ -212,6 +220,8 @@ struct ParticipantFormView: View {
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    /// Set by the kit guard (`cheinDirtyGuard`) when the presenter wraps this form in one: × asks first while dirty.
+    @Environment(\.cheinRequestDismiss) private var requestDismiss
     @StateObject private var model: ParticipantFormModel
     @FocusState private var focusedField: ProfileParticipantValidationField?
     let onSaved: () -> Void
@@ -222,6 +232,13 @@ struct ParticipantFormView: View {
     let boundPhoneLoader: (() async -> String?)?
     @State private var boundPhone: ProfileParticipantPhone?
     @State private var ownPhone = false
+    /// Native audit 1224 #4: the presenter's guard flag. True only while the draft differs from what was loaded
+    /// (the blank form, or the bound phone) and nothing has been saved, so an untouched form closes without asking.
+    let isDirty: Binding<Bool>?
+    @State private var baseline: ParticipantFormDraft?
+    /// #5: the sign-up's form pushes the +86 list inside its own `NavigationStack`; other hosts keep today's way.
+    let pushesCountryList: Bool
+    @State private var countryRequest: PhoneCountryPushRequest?
 
     /// addressinfo.js validateForm: empty name, empty phone, and a non-empty invalid phone are different sentences.
     private func addressInfoFieldErrorKey(_ field: ProfileParticipantValidationField) -> String {
@@ -242,20 +259,66 @@ struct ParticipantFormView: View {
     init(id: Int? = nil, reader: any ProfileReading, coordinator: ParticipantMutationCoordinator,
          onSaved: @escaping () -> Void = {},
          onCreated: @escaping (ProfileParticipant, ProfileReadIdentity) -> Void = { _, _ in },
-         boundPhoneLoader: (() async -> String?)? = nil) {
+         boundPhoneLoader: (() async -> String?)? = nil,
+         isDirty: Binding<Bool>? = nil,
+         pushesCountryList: Bool = false) {
         _model = StateObject(wrappedValue: ParticipantFormModel(id: id, reader: reader, coordinator: coordinator))
         self.onSaved = onSaved; self.onCreated = onCreated; self.boundPhoneLoader = boundPhoneLoader
+        self.isDirty = isDirty
+        self.pushesCountryList = pushesCountryList
+    }
+
+    /// Typed input that a swipe down or × would lose (#4). Pure, so the rule is pinned by a contract check.
+    static func hasUnsavedInput(draft: ParticipantFormDraft, baseline: ParticipantFormDraft?, saved: Bool) -> Bool {
+        guard let baseline, !saved else { return false }
+        return draft != baseline
+    }
+
+    /// ui-3 review 12-24 (#5 follow-up): the root disappears while the +86 list is pushed; that is not a close.
+    static func cleansUpOnDisappear(listOpen: Bool) -> Bool { !listOpen }
+
+    /// The pushed list left. It closes the form only when the root did not come back and nothing cleaned up yet:
+    /// back or edge swipe (flag set or cleared) shows the root first; a sheet closed over the open list does not.
+    static func listLeavingClosesForm(rootShown: Bool, cleanedUp: Bool) -> Bool { !rootShown && !cleanedUp }
+
+    /// Only hosts that push the list skip a reload, and only for a form already loaded for the current account.
+    static func keepsLoadedForm(pushesCountryList: Bool, loaded: Bool, current: Bool) -> Bool {
+        pushesCountryList && loaded && current
+    }
+
+    private func reportDirty() {
+        guard let isDirty else { return }
+        let value = Self.hasUnsavedInput(draft: model.draft, baseline: baseline, saved: savedTick > 0)
+        if isDirty.wrappedValue != value { isDirty.wrappedValue = value }
+    }
+
+    /// Typed separately so the field call type-checks: nil keeps the field's own sheet.
+    private var countryPusher: ((PhoneCountryPushRequest) -> Void)? {
+        guard pushesCountryList else { return nil }
+        let push: (PhoneCountryPushRequest) -> Void = { request in countryRequest = request }
+        return push
     }
 
     /// MP addressinfo.js:59-72 `loadBoundPhone` + :107 `ownPhone`: a valid bound phone fills the form and
     /// locks the row, unless the participant being edited already carries its own valid number.
-    private func loadBoundPhone() async {
-        guard model.loaded, boundPhone == nil, let boundPhoneLoader else { return }
+    /// Returns the number it put into the draft (nil when it put none), so the form's starting point takes it over.
+    @discardableResult
+    private func loadBoundPhone() async -> String? {
+        guard model.loaded, boundPhone == nil, let boundPhoneLoader else { return nil }
         let own = model.id != nil && ProfileParticipantPhone(source: model.draft.mobilePhone) != nil
-        guard let raw = await boundPhoneLoader(), let phone = ProfileParticipantPhone(source: raw) else { return }
+        guard let raw = await boundPhoneLoader(), let phone = ProfileParticipantPhone(source: raw) else { return nil }
         ownPhone = own
         boundPhone = phone
-        if !own { model.draft.mobilePhone = phone.text }
+        if !own { model.draft.mobilePhone = phone.text; return phone.text }
+        return nil
+    }
+
+    /// ui-3 review 12-24 (#4): the starting point is the loaded draft; the bound-phone read afterwards changes only the
+    /// phone in it, so a name typed while that read runs still counts as unsaved.
+    static func baselineAfterBoundPhone(_ baseline: ParticipantFormDraft?, boundPhone: String?) -> ParticipantFormDraft? {
+        guard var value = baseline, let boundPhone else { return baseline }
+        value.mobilePhone = boundPhone
+        return value
     }
 
     /// r9 A6-02: the alert stays only for a non-save (delete) confirmation.
@@ -324,7 +387,8 @@ struct ParticipantFormView: View {
                             identifier: "participant.form.phone",
                             focus: $focusedField,
                             equals: .phone,
-                            errorMessage: validationMessage(for: .phone)
+                            errorMessage: validationMessage(for: .phone),
+                            pushCountry: countryPusher
                         )
                         .submitLabel(.done)
                         .onSubmit {
@@ -467,14 +531,30 @@ struct ParticipantFormView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button { model.disappear(); dismiss() } label: {
+                Button {
+                    // #4: inside the kit guard × asks 放弃修改 / 继续编辑 while dirty; elsewhere it closes as before.
+                    if let requestDismiss { requestDismiss() } else { model.disappear(); dismiss() }
+                } label: {
                     Image(systemName: "xmark").accessibilityLabel(Text("action.cancel"))
                 }
                 .disabled(model.busy).accessibilityIdentifier("participant.form.cancel")
             }
         }
         .interactiveDismissDisabled(model.busy)
-        .sensoryFeedback(.success, trigger: savedTick)
+        // #5: on the body, which is always drawn (not inside the form's conditions).
+        // ui-3 review 12-24: `item:` gives the page its own request while it slides away.
+        .navigationDestination(item: $countryRequest) { request in
+            PhoneCountryPickPage(request: request)
+                // ui-3 review 12-24: decided by whether the root came back, not by the flag. A pop (row, back,
+                // edge swipe) shows the root first; a sheet closed over the open list never shows it again.
+                .onDisappear {
+                    guard Self.listLeavingClosesForm(rootShown: model.rootShown, cleanedUp: model.hasLeft) else { return }
+                    self.countryRequest = nil
+                    model.disappear()
+                }
+        }
+        // Native audit 1224 #20: through HapticsService, so 设置 › 触感反馈 off is obeyed.
+        .cyHaptic(.success, trigger: savedTick)
         .cyDialogSheet("participant.form.confirmSave", isPresented: deleteConfirmationShown) {
             Button("participant.form.save") {
                 Task { await commitMutation() }
@@ -483,12 +563,30 @@ struct ParticipantFormView: View {
         } message: {
             Text("participant.form.confirmSaveHint") + Text(verbatim: "\n\(model.confirmationSummary)")
         }
-        .task(id: model.reader.identity) { await model.load(); await loadBoundPhone() }
+        .task(id: model.reader.identity) {
+            // ui-3 review 12-24: coming back from the pushed +86 list re-runs this task; a form already loaded for
+            // this account keeps its draft, validation, bound phone and dirty flag. An account change reloads.
+            if Self.keepsLoadedForm(pushesCountryList: pushesCountryList, loaded: model.loaded,
+                                    current: model.hasCurrentProjection) { return }
+            baseline = nil; reportDirty()
+            await model.load()
+            baseline = model.loaded ? model.draft : nil; reportDirty()
+            let filled = await loadBoundPhone()
+            baseline = Self.baselineAfterBoundPhone(baseline, boundPhone: filled); reportDirty()
+        }
+        .onChange(of: model.draft) { _, _ in reportDirty() }
+        .onChange(of: savedTick) { _, _ in reportDirty() }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { model.resumeOriginalCreateRetry() }
             else { model.suspendOriginalCreateRetry() }
         }
-        .onDisappear { model.disappear() }
+        // ui-3 review 12-24: pushing the +86 list hides this root without closing the form; clean up only on a
+        // real close (×, swipe down, saved, sign-in from the sheet).
+        .onAppear { model.rootShown = true }
+        .onDisappear {
+            model.rootShown = false
+            if Self.cleansUpOnDisappear(listOpen: countryRequest != nil) { model.disappear() }
+        }
     }
 }
 
