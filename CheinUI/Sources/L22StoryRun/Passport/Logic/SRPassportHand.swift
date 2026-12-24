@@ -7,7 +7,7 @@ struct SRPassportHand {
     struct Sheet {
         var turn = 0.0, speed = 0.0, bend = 0.0, twist = 0.0, goal = 0.0, isHeld = false
         /// 自己翻过去的那一下：走了多久、从几度起、往哪边。
-        var run: (at: Double, from: Double, way: Double)?
+        var run: (at: Double, from: Double, way: Double, long: Double)?
         var isMoving: Bool { isHeld || run != nil || turn != goal }
     }
     /// 一根手指。sheet 是捏着的那张；lead 是外沿往哪边走在前面；grip 是捏在离中缝多远。
@@ -150,12 +150,12 @@ struct SRPassportHand {
     private func pick(_ way: Double) -> Int? { way > 0 ? page : page > 0 ? page - 1 : nil }
 
     /// 点一下翻一页。翻到头了只掀起一点再落回去。
-    mutating func go(_ way: Double) {
+    mutating func go(_ way: Double, long: Double = SRPassportTimes.tap) {
         guard let i = pick(way) else { bookSpeed = 130; return }
         if i == end { sheets[i] = Sheet(turn: 0.4, speed: 105, bend: 0.3); return }
         let goal = way > 0 ? Self.top : 0
         if sheets[i].run != nil, sheets[i].goal == goal { return }
-        sheets[i].goal = goal; sheets[i].run = (0, sheets[i].turn, way)
+        sheets[i].goal = goal; sheets[i].run = (0, sheets[i].turn, way, long)
     }
     /// 不翻，直接换过去（减弱动态）。
     mutating func jump(_ way: Double) {
@@ -192,7 +192,7 @@ struct SRPassportHand {
         }
         if var run = q.run {
             run.at += dt * 1000; q.run = run
-            let u = E.clamp(run.at / SRPassportTimes.tap)
+            let u = E.clamp(run.at / run.long)
             q.turn = E.mix(run.from, q.goal, E.lift(u)); q.speed = (q.turn - from) / max(dt, 0.001)
             q.bend = 1.15 * sin(2 * .pi * pow(u, 0.9)) * run.way
             if u >= 1 { land(&q, i) }
