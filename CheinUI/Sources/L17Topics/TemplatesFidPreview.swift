@@ -9,7 +9,10 @@ struct L17TopicPreview: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var systemSize
     @ObservedObject private var reading = L17Reading.shared
-    @State private var flip: Int?
+    /// The chapter whose card is open, by id: a refresh can put another chapter at the same place.
+    @State private var flip: String?
+    /// Where that chapter is now; nil when a refresh took it away (no card open).
+    private var flipIndex: Int? { flip.flatMap { id in L17Data.chapters.firstIndex(where: { $0.id == id }) } }
     /// 开始这一章 of a chapter card. A template has no play of its own: play-session needs `topicId` / `activityId`,
     /// else a real play shows 链接已失效, so live leaves the button out; previews push the sample play.
     private var chapterPlay: (() -> Void)? {
@@ -86,11 +89,11 @@ struct L17TopicPreview: View {
             default:
                 ZStack {
                     page
-                        .accessibilityHidden(flip != nil)
-                    if let flip {
+                        .accessibilityHidden(flipIndex != nil)
+                    if let flipIndex {
                         L17TplFlipCard(
                             chapters: deck,
-                            index: flip,
+                            index: flipIndex,
                             onClose: { self.flip = nil },
                             onStart: chapterPlay
                         )
@@ -98,7 +101,7 @@ struct L17TopicPreview: View {
                         .transition(.identity)
                     }
                 }
-                .l17TplHidesNavBar(flip != nil)
+                .l17TplHidesNavBar(flipIndex != nil)
             }
         }
         // Inside `l17Chrome`, so its sheets do not inherit the pull.
@@ -143,7 +146,7 @@ struct L17TopicPreview: View {
             if !chapters.isEmpty {
                 L17TplSection(L17Copy("章节", "Chapters"))
                 L17TplTimeline(items: chapters.map { L17TplTimeline.Item(title: $0.title, detail: $0.story) }) { index in
-                    flip = index
+                    flip = chapters.indices.contains(index) ? chapters[index].id : nil
                 }
             }
             Color.clear.frame(height: CheinSpace.titleToContent)

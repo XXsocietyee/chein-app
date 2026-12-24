@@ -684,9 +684,10 @@ struct L17TopicDetail: View {
 
     private var overlays: some View {
         ZStack {
-            if let flip {
+            // A chapter a refresh took away shows no card.
+            if let flip, let index = L17Data.chapters.firstIndex(where: { $0.id == flip.chapterID }) {
                 // Live: play-session reads a real play only with `topicId`, and only a ticket holder has one to play.
-                L17TdChapterFlip(index: flip.index, source: flip.rect, onClose: { self.flip = nil },
+                L17TdChapterFlip(index: index, source: flip.rect, onClose: { self.flip = nil },
                                  onStart: chapterPlay.map { params -> () -> Void in { session.go(CheinLink.to("play-session"), params: params) } })
                 .id(flip.id)
             }
@@ -1901,7 +1902,7 @@ struct L17TopicDetail: View {
 
     private func openFlip(index: Int, key: Int) {
         guard flip == nil, L17Data.chapters.indices.contains(index) else { return }
-        flip = L17TdFlipRequest(id: key, index: index, rect: frameBox.frames[key] ?? .zero)
+        flip = L17TdFlipRequest(id: key, chapterID: L17Data.chapters[index].id, rect: frameBox.frames[key] ?? .zero)
     }
 
     private func storyCard(_ index: Int, _ chapter: L17Chapter) -> some View {
@@ -3290,7 +3291,10 @@ struct L17LoginHintSheet: View {
 
 struct L17TopicTickets: View {
     @Binding var session: L17Session
-    @State private var open: Int?
+    /// The open ticket by id: after a refresh the same place can be another topic, and a ticket that is gone is not open.
+    @State private var open: String?
+    /// topic.js preset (`normal` the first ticket, `open` the second) by place, until a read or a tap names a ticket.
+    @State private var openAt: Int?
     @State private var retrying = false
     @State private var pulse = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -3303,7 +3307,7 @@ struct L17TopicTickets: View {
     init(session: Binding<L17Session>) {
         _session = session
         // topic.js: `normal` opens the first ticket, `open` the second.
-        _open = State(initialValue: session.wrappedValue.pageState == "open" ? 1 : 0)
+        _openAt = State(initialValue: session.wrappedValue.pageState == "open" ? 1 : 0)
     }
 
     /// The live provider, only for the normal prototype state (other states stay previews).
@@ -3327,6 +3331,11 @@ struct L17TopicTickets: View {
             var order: [String] = []
             for row in rows { order.append(L17Live.remember(row).id) }
             L17LiveCache.topicOrder = order
+            // The preset place becomes the id of the ticket there now; later reads keep that id.
+            if let at = openAt {
+                open = cards.indices.contains(at) ? cards[at].id : nil
+                openAt = nil
+            }
             livePhase = order.isEmpty ? "empty" : "normal"
             return true
         case .empty:
@@ -3496,9 +3505,13 @@ struct L17TopicTickets: View {
     /// `.r2a-tk`: the 22 pt card with the stamp across its top (16:7 folded, 16:9 open), the serif name with the
     /// place and a chevron, and for the open ticket the blurb, four stats and 选择这张.
     private func ticket(_ topic: L17TicketCard, index: Int) -> some View {
-        let on = open == index && topic.opens
+        let on = topic.opens && (open.map { $0 == topic.id } ?? (openAt == index))
         return VStack(alignment: .leading, spacing: 0) {
-            Button(action: { if topic.opens { open = on ? nil : index } }) {
+            Button(action: {
+                guard topic.opens else { return }
+                openAt = nil
+                open = on ? nil : topic.id
+            }) {
                 VStack(alignment: .leading, spacing: 0) {
                     L17TkStamp(ratio: on ? 16 / 9 : 16 / 7) {
                         L17TdArt(symbol: topic.symbol, picture: topic.cover, showsSymbol: false)

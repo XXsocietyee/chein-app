@@ -220,5 +220,34 @@ class HeroStatsStack(unittest.TestCase):
         self.assertIn(".lineLimit(stacked ? nil : 1)", stats)
 
 
+class RefreshKeepsChoicesById(unittest.TestCase):
+    """32 (review rule 2): what is chosen on a refreshed page is kept by id; a chosen id that is gone chooses nothing."""
+
+    def test_open_ticket_is_an_id(self):
+        page = tickets_page()
+        self.assertIn("@State private var open: String?", page)
+        self.assertNotIn("@State private var open: Int?", page)
+        self.assertIn("open.map { $0 == topic.id }", page)
+        self.assertIn("open = on ? nil : topic.id", page)
+        self.assertIn("open = cards.indices.contains(at) ? cards[at].id : nil", page)
+
+    def test_chapter_cards_are_ids(self):
+        for rel, start, end in (
+            ("Templates.swift", "struct L17TopicTemplateDetail: View {", "struct L17ChapterDeck: View {"),
+            ("TemplatesFidPreview.swift", "struct L17TopicPreview: View {", "private var page: some View {"),
+        ):
+            with self.subTest(page=start):
+                page = between(read(L17 + rel), start, end)
+                self.assertIn("@State private var flip: String?", page)
+                self.assertIn("L17Data.chapters.firstIndex(where: { $0.id == id })", page)
+                self.assertIn("index: flipIndex,", page)
+                self.assertNotIn("flip = index", page)
+        request = between(read(L17 + "TopicsFidKit.swift"), "struct L17TdFlipRequest", "\n}\n")
+        self.assertIn("let chapterID: String", request)
+        self.assertNotIn("let index: Int", request)
+        detail = read(L17 + "Topics.swift")
+        self.assertIn("L17Data.chapters.firstIndex(where: { $0.id == flip.chapterID })", detail)
+
+
 if __name__ == "__main__":
     unittest.main()
