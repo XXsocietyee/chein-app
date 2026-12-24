@@ -117,14 +117,26 @@ def table_pages():
         found.append((page, set(re.findall(r'"([A-Za-z]+)":', params))))
     for page in re.findall(r'fallback: "([a-z0-9-]+)"', body):
         found.append((page, set()))
-    for key, page, param in re.findall(r'Detail\(key: "([A-Za-z]+)", page: "([a-z0-9-]+)"(?:, param: "([A-Za-z]+)")?(?:, check: \.[A-Za-z]+)?\)', body):
-        found.append((page, {param} if param else set()))
+    detail = r'Detail\(key: "([A-Za-z]+)", page: "([a-z0-9-]+)"(?:, param: "([A-Za-z]+)")?(?:, also: \[([^\]]*)\])?(?:, check: \.[A-Za-z]+)?\)'
+    for key, page, param, also in re.findall(detail, body):
+        # club-links-1224: `also` names more ids the detail needs (param name -> query key).
+        found.append((page, ({param} if param else set()) | set(re.findall(r'"([A-Za-z]+)":', also))))
     for page, params in re.findall(r'CheinOpenRequest\(page: "([a-z0-9-]+)"(?:, params: \[([^\]]*)\])?', body):
         found.append((page, set(re.findall(r'"([A-Za-z]+)":', params))))
     return found
 
 
 class LinksOpenNativePagesTests(unittest.TestCase):
+    def test_every_detail_of_the_table_is_read(self):
+        # club-links-1224: a Detail the regex above cannot read would escape the root-filter check.
+        body = table()
+        rows = block(body, 'static let rows: [String: Row] = [', '\n    ]\n')
+        details = [(page, params) for page, params in table_pages()]
+        self.assertEqual(rows.count('Detail(key:'), len(re.findall(r'Detail\(key: "([A-Za-z]+)", page: "([a-z0-9-]+)"(?:, param: "([A-Za-z]+)")?(?:, also: \[([^\]]*)\])?(?:, check: \.[A-Za-z]+)?\)', rows)))
+        self.assertIn(('club-customer-detail', {'clubId', 'memberId'}), details)
+        self.assertIn(('club-checkin', {'clubId', 'registrationId'}), details)
+        self.assertIn(('club-event-ops', {'clubId', 'activityId'}), details)
+
     def test_every_reviewed_path_with_a_live_native_page_has_a_row(self):
         live = native_when_live()
         mapping = lane_map()

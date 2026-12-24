@@ -173,11 +173,10 @@ enum NativeSessionLinkPage {
             guard link.query["photo"] == nil, let id = canonicalID(link.query["poiId"]) else { return nil }
             return CheinOpenRequest(page: "poi-challenge", params: ["poiId": String(id)])
         case ClubShareLink.page:
-            // QA-310: opens the same page and id as chein://club/<id>.
-            guard link.query.keys.allSatisfy({ !clubDetailReviewedOnlyKeys.contains($0) }),
-                  let raw = link.query["id"], let id = Int(raw), String(id) == raw,
-                  let target = NativeContentTarget(kind: .club, id: id) else { return nil }
-            return request(target)
+            // QA-310: opens the same page and id as chein://club/<id>. club-links-1224: an owner link (`owner=1`,
+            // `tab=manage`) opens the same club page, whose role decides what it shows; without an id, 我的俱乐部.
+            guard link.query.keys.allSatisfy({ !clubDetailReviewedOnlyKeys.contains($0) }) else { return nil }
+            return NotificationTapPage.clubDetail(link.query)
         default:
             // links-native-1224: every other reviewed page asks the one table (`NotificationTapPage.page`), which
             // notification taps, the scan page and island links use too. Nil keeps the reviewed sheet.
@@ -224,8 +223,9 @@ enum NativeSessionLinkPage {
     }
 
     /// Link keys of `pages/club/detail/index` that the native club page (L08 `club-detail`) has no entry for. It reads
-    /// only `id`: `tab` and `postId` are dropped (the page opens on its own default tab), and a `scan` / `owner` /
-    /// `scope` link (owner 扫码核销, owned-club picker) keeps the reviewed page, which owns those flows.
-    static let clubDetailUnsupportedKeys: Set<String> = ["tab", "postId", "topicId"]
-    static let clubDetailReviewedOnlyKeys: Set<String> = ["scan", "owner", "scope"]
+    /// only `id`: `tab` and `postId` are dropped (the page opens on its own default tab), and a `scan` / `scope` link
+    /// (owner 扫码核销) keeps the reviewed page, which owns that flow. club-links-1224: `owner` is no longer kept there
+    /// (`NotificationTapPage.clubDetail`).
+    static let clubDetailUnsupportedKeys: Set<String> = ["tab", "postId", "topicId", "owner"]
+    static let clubDetailReviewedOnlyKeys: Set<String> = ["scan", "scope"]
 }
