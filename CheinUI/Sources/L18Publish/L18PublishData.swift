@@ -842,8 +842,10 @@ public enum L18PublishWriteResult: Sendable, Equatable {
     case denied(reason: String?)
     /// Not sent or rejected; `message` is the server / local reason when there is one.
     case failed(message: String?)
-    /// Sent but the outcome is unknown (the old screen's 刷新发布结果 path).
+    /// Sent, no clear answer. Sending again is safe: the server stores the event once.
     case unknown
+    /// An earlier send, whose answer was lost, has stored its event; this form was not stored.
+    case earlierCreated
 }
 
 /// The answer of the club-creation check. `unknown`: the check failed or there is none; that is not `closed`.
