@@ -1083,8 +1083,10 @@ extension L19GamesLive {
                 last = self?.session?.playExperience(for: Self.core(scope))?.snapshot ?? last
                 guard let snapshot = last, let node = snapshot.visibleNodes.first(where: { $0.id == stationID }),
                       let latitude = node.latitude, let longitude = node.longitude, latitude.isFinite, longitude.isFinite else { return nil }
-                let next = PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: 0, heading: heading.heading, fix: tracker.freshFix(maxAge: 10))
-                return L19StopSpot(meters: next.distanceMeters.map { Int($0.rounded()) }, bearing: next.arrowDegrees, latitude: latitude, longitude: longitude)
+                let fix = tracker.freshFix(maxAge: 10), here = PlayHUDReading.gcj02(fix)
+                let next = PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: 0, heading: heading.heading, fix: fix)
+                return L19StopSpot(meters: next.distanceMeters.map { Int($0.rounded()) }, bearing: next.arrowDegrees, latitude: latitude, longitude: longitude,
+                                   player: here.map { .init(latitude: $0.latitude, longitude: $0.longitude) }, heading: heading.heading)
             })
     }
 }

@@ -17,8 +17,16 @@ public typealias L19RunRequest = RunRequest
 /// 某一站此刻在哪。`bearing`：手机正前方的哪边，度，顺时针。
 public struct L19StopSpot: Sendable, Equatable {
     public var meters: Int?, bearing: Double?, latitude: Double, longitude: Double
-    public init(meters: Int?, bearing: Double?, latitude: Double, longitude: Double) {
-        self.meters = meters; self.bearing = bearing; self.latitude = latitude; self.longitude = longitude
+    /// 玩家在哪，和站点同一套坐标。没有定位是 nil。
+    public var player: Point?
+    /// 手机朝着哪边：度，正北是 0。
+    public var heading: Double?
+    public struct Point: Sendable, Equatable {
+        public var latitude: Double, longitude: Double
+        public init(latitude: Double, longitude: Double) { self.latitude = latitude; self.longitude = longitude }
+    }
+    public init(meters: Int?, bearing: Double?, latitude: Double, longitude: Double, player: Point? = nil, heading: Double? = nil) {
+        self.meters = meters; self.bearing = bearing; self.latitude = latitude; self.longitude = longitude; self.player = player; self.heading = heading
     }
 }
 
@@ -396,6 +404,14 @@ private struct L19RunWire: RunTransport {
         return spot(stop)?.meters
     }
     func bearing(_ stop: Int) -> Double? { spot(stop)?.bearing }
+    /// 这一段路的线手上没有，不为它去请求。
+    func radar(_ stop: Int) -> StoryRadarSpot? {
+        _ = steps
+        return spot(stop).map { one in
+            StoryRadarSpot(player: one.player.map { StoryGeo(latitude: $0.latitude, longitude: $0.longitude) },
+                           stop: StoryGeo(latitude: one.latitude, longitude: one.longitude), heading: one.heading)
+        }
+    }
 
     func look() {
         let now = store.run.flatMap { spot($0.road.now)?.meters }

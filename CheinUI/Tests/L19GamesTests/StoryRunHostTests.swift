@@ -306,7 +306,7 @@ final class StoryRunHostTests: XCTestCase {
 
     func testDistanceAndBearing() async throws {
         let game = Game(read([station(9001), station(9002), station(9003), station(9004)]))
-        game.spots = [9001: L19StopSpot(meters: 140, bearing: 45, latitude: 1, longitude: 1), 9002: L19StopSpot(meters: 90, bearing: nil, latitude: 1, longitude: 1),
+        game.spots = [9001: L19StopSpot(meters: 140, bearing: 45, latitude: 1, longitude: 1, player: .init(latitude: 1, longitude: 0.999), heading: 45), 9002: L19StopSpot(meters: 90, bearing: nil, latitude: 1, longitude: 1),
                       9003: L19StopSpot(meters: nil, bearing: nil, latitude: 1, longitude: 1)]
         let host = try await started(game)
         XCTAssertEqual(host.metersLeft(1), 140)
@@ -318,6 +318,9 @@ final class StoryRunHostTests: XCTestCase {
         XCTAssertNil(host.metersLeft(4), "站没有坐标")
         XCTAssertNil(host.bearing(4))
         XCTAssertNil(host.metersLeft(9), "没有这一站")
+        XCTAssertEqual(host.radar(1), StoryRadarSpot(player: StoryGeo(latitude: 1, longitude: 0.999), stop: StoryGeo(latitude: 1, longitude: 1), heading: 45))
+        XCTAssertEqual(host.radar(3)?.isReady, false, "没有定位，点罗盘直接开地图")
+        XCTAssertNil(host.radar(4))
     }
 
     // MARK: 样例
