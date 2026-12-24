@@ -331,3 +331,26 @@ private func flow() -> L09EventOpsSubmit {
 @MainActor private final class EventOpsNoWrites: L09EventOpsData {
     func l09EventOpsHub(clubID: Int, activityID: Int?) async -> CheinLoad<L09EventOpsHub> { .empty }
 }
+
+// MARK: a date opens its session
+
+@Test func eventOpsDateOpensItsSession() {
+    #expect(L09EventOpsSession.target(activityID: 8001, open: nil) == 8001)
+    #expect(L09EventOpsSession.target(activityID: 8001, open: 8002) == 8001)
+    // The session already open, and a date without an activity, open nothing.
+    #expect(L09EventOpsSession.target(activityID: 8001, open: 8001) == nil)
+    #expect(L09EventOpsSession.target(activityID: nil, open: nil) == nil)
+    #expect(L09EventOpsSession.target(activityID: 0, open: nil) == nil)
+
+    let page = "club-event-ops" + L09EventOpsSession.query(clubID: 12, activityID: 8001, when: "12月13日 周六 19:30 & 1=1")
+    let params = OfficeRoutes.params(page)
+    #expect(OfficeRoutes.parse(page).id == "club-event-ops")
+    #expect(L09Params.clubID(params) == 12)
+    #expect(L09Params.int(params, "activityId") == 8001)
+    #expect(params["when"] == "12月13日 周六 19:30   1 1")
+    // One session is a pushed page; the hub stays a modal task.
+    #expect(!OfficeRoutes.opensModally(page))
+    #expect(OfficeRoutes.opensModally("club-event-ops"))
+    #expect(OfficeRoutes.opensModally("club-event-ops?clubId=12"))
+    #expect(!OfficeRoutes.opensModally("club-customers?clubId=12"))
+}

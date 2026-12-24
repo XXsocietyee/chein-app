@@ -53,9 +53,12 @@ public struct U3ChannelLiveChat: Sendable, Equatable, Identifiable {
     public let peerID: Int?
     public let canMute: Bool
     public let canRemove: Bool
+    /// The last message as the row's second line (the app's one rule); nil = no second line.
+    public let line: U3ChannelLiveLine?
 
     public init(id: Int, kind: Kind, title: String, clubID: String? = nil, isClubMain: Bool = false, at: Date?, unread: Int,
-                muted: Bool, avatar: URL? = nil, peerID: Int? = nil, canMute: Bool = true, canRemove: Bool = false) {
+                muted: Bool, avatar: URL? = nil, peerID: Int? = nil, canMute: Bool = true, canRemove: Bool = false,
+                line: U3ChannelLiveLine? = nil) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -68,7 +71,29 @@ public struct U3ChannelLiveChat: Sendable, Equatable, Identifiable {
         self.peerID = peerID
         self.canMute = canMute
         self.canRemove = canRemove
+        self.line = line
     }
+}
+
+/// The last message of a chat as one line, for the device block list (`CheinBlocked`) and a language. The app hands
+/// the rule in; the page only calls it, so a block changes the row on the next draw without a new read.
+/// `key` says when two lines are the same (it is an in-memory hash, never the text).
+public struct U3ChannelLiveLine: Sendable, Equatable {
+    public let key: Int
+    private let resolve: @Sendable (_ blocked: Set<Int>, _ zh: Bool) -> String?
+
+    public init(key: Int, _ resolve: @escaping @Sendable (_ blocked: Set<Int>, _ zh: Bool) -> String?) {
+        self.key = key
+        self.resolve = resolve
+    }
+
+    /// Both languages, or nil when the rule gives no line.
+    public func copy(blocked: Set<Int>) -> CheinCopy? {
+        guard let zh = resolve(blocked, true), let en = resolve(blocked, false) else { return nil }
+        return CheinCopy(zh: zh, en: en)
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool { lhs.key == rhs.key }
 }
 
 public enum U3ChannelLiveRead<Value: Sendable & Equatable>: Sendable, Equatable {
@@ -135,11 +160,18 @@ enum U3ChannelLiveRules {
         chats.reduce(0) { $0 + ($1.muted ? 0 : $1.unread) }
     }
 
-    static func matches(_ chat: U3ChannelLiveChat, _ query: String) -> Bool {
+    static func matches(_ chat: U3ChannelLiveChat, _ query: String, blocked: Set<Int> = []) -> Bool {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return true }
         let (title, kind) = (title(chat), kindLine(chat.kind))
-        return [title.zh, title.en, kind.zh, kind.en].contains { $0.localizedCaseInsensitiveContains(needle) }
+        let line = chat.line?.copy(blocked: blocked)
+        return [title.zh, title.en, kind.zh, kind.en, line?.zh ?? "", line?.en ?? ""]
+            .contains { $0.localizedCaseInsensitiveContains(needle) }
+    }
+
+    /// The row's second line: the last message, or empty (no line). Never the kind of chat.
+    static func line(_ chat: U3ChannelLiveChat, blocked: Set<Int>) -> CheinCopy {
+        chat.line?.copy(blocked: blocked) ?? CheinCopy(zh: "", en: "")
     }
 
     static func title(_ chat: U3ChannelLiveChat) -> CheinCopy {

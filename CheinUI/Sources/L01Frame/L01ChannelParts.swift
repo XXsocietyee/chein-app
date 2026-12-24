@@ -433,14 +433,18 @@ struct L01ChanMessageRow: View {
                         .foregroundStyle(CheinColor.textTertiary)
                         .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
                 }
-                detail {
-                    Text(item.body.text(lang))
-                        .font(.chein(.footnote))
-                        .lineSpacing(1.5)
-                        .foregroundStyle(count > 0 ? CheinColor.textSecondary : CheinColor.textTertiary)
-                        .lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    trailing
+                // An empty body is a row with no second line: the title centres, the row keeps its 64 pt; an unread
+                // count still sits on the second line, where `.msgx-row .bt` puts it.
+                if !item.body.text(lang).isEmpty || hasTrailing {
+                    detail {
+                        Text(item.body.text(lang))
+                            .font(.chein(.footnote))
+                            .lineSpacing(1.5)
+                            .foregroundStyle(count > 0 ? CheinColor.textSecondary : CheinColor.textTertiary)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        trailing
+                    }
                 }
             }
         }
@@ -448,6 +452,13 @@ struct L01ChanMessageRow: View {
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private var hasTrailing: Bool {
+        switch item.kind {
+        case .conv, .note: count > 0
+        default: status != nil
+        }
     }
 
     @ViewBuilder
