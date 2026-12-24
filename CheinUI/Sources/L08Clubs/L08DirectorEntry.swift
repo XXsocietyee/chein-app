@@ -66,6 +66,30 @@ enum L08DirectorEntry {
         ["clubId": clubID, "topicId": topicID, "activityId": String(activityID)]
     }
 
+    /// The sessions of several themes as one list, each session once. A theme whose read failed makes the whole a
+    /// failure only while no other theme has a session to show.
+    static func merged(_ loads: [CheinLoad<[L08DirectorSession]>]) -> CheinLoad<[L08DirectorSession]> {
+        var rows: [L08DirectorSession] = []
+        var failed = false
+        for load in loads {
+            switch load {
+            case .loaded(let part):
+                for row in part where !rows.contains(where: { (known: L08DirectorSession) -> Bool in known.id == row.id }) { rows.append(row) }
+            case .empty: break
+            case .failed, .loading: failed = true
+            }
+        }
+        if !rows.isEmpty { return .loaded(rows) }
+        return failed ? .failed(message: "") : .empty
+    }
+
+    /// The link of a session's 本场名册: the club, the session and its date line when the server sent one.
+    static func rosterParams(clubID: String, activityID: Int, rows: [L08DirectorSession]) -> [String: String] {
+        var params: [String: String] = ["clubId": clubID, "activityId": String(activityID)]
+        if let time = rows.first(where: { (row: L08DirectorSession) -> Bool in row.id == activityID })?.timeText { params["when"] = time }
+        return params
+    }
+
     /// 12月26日 19:30 · 已开始 · 12 人在场 (each part only when the server sent it).
     static func subtitle(_ session: L08DirectorSession) -> (zh: String, en: String)? {
         var zh: [String] = []
