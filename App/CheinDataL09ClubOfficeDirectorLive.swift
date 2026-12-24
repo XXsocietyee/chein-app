@@ -21,18 +21,35 @@ import SwiftUI
     private var fallback: [Int: PlayPlanFallbackStatus] = [:]
     /// Per activity: a 默认结局 write whose answer got lost (the command has no receipt read of its own).
     private var fallbackUnknown: Set<Int> = []
-    private let path = L09DirectorPath()
+    private let path: L09DirectorPath?
+    /// The retained coordinator for an activity (`AppSession.playDirector`); tests pass one on a fake transport.
+    private let director: (Int) -> PlayDirectorCoordinator?
+    private let isSignedIn: () -> Bool
 
     init(session: AppSession) {
         self.session = session
+        path = L09DirectorPath()
+        director = { [weak session] (activityID: Int) -> PlayDirectorCoordinator? in session?.playDirector(activityID: activityID) }
+        isSignedIn = { [weak session] () -> Bool in
+            guard let session else { return false }
+            return session.token != nil && session.clubIdentity.isSignedIn
+        }
+    }
+
+    /// Tests: the coordinator without an `AppSession` (no default-ending reads, no network path).
+    init(director: @escaping (Int) -> PlayDirectorCoordinator?, signedIn: @escaping () -> Bool) {
+        session = nil
+        path = nil
+        self.director = director
+        isSignedIn = signedIn
     }
 
     // MARK: L09DirectorData
 
     func l09Director(activityID: Int) async -> L09DirLiveState {
         guard activityID > 0 else { return L09DirLiveState(desk: nil, failure: .missingParam, write: .idle) }
-        guard let session, signedIn(session) else { return L09DirLiveState(desk: nil, failure: .signedOut, write: .idle) }
-        guard let model = session.playDirector(activityID: activityID) else {
+        guard isSignedIn() else { return L09DirLiveState(desk: nil, failure: .signedOut, write: .idle) }
+        guard let model = director(activityID) else {
             return L09DirLiveState(desk: nil, failure: .error, write: .idle)
         }
         await model.load()
@@ -41,10 +58,13 @@ import SwiftUI
     }
 
     func l09DirectorSend(activityID: Int, _ intent: L09DirIntent) async -> L09DirLiveState {
-        guard let session, signedIn(session), let model = session.playDirector(activityID: activityID) else {
+        guard isSignedIn(), let model = director(activityID) else {
             return L09DirLiveState(desk: nil, failure: .signedOut, write: .idle)
         }
-        if case .fallback(let reason) = intent { return await sendFallback(activityID: activityID, reason: reason, model: model, session: session) }
+        if case .fallback(let reason) = intent {
+            guard let session else { return state(model, activityID: activityID, write: .rejected) }
+            return await sendFallback(activityID: activityID, reason: reason, model: model, session: session)
+        }
         guard model.phase == "ready", model.pending == nil, let projection = model.projection,
               Self.writesOpen(model), let command = L09DirectorMap.command(intent, projection: projection),
               projection.allows(command) else {
@@ -58,7 +78,7 @@ import SwiftUI
     }
 
     func l09DirectorSettle(activityID: Int) async -> L09DirLiveState {
-        guard let session, signedIn(session), let model = session.playDirector(activityID: activityID) else {
+        guard isSignedIn(), let model = director(activityID) else {
             return L09DirLiveState(desk: nil, failure: .signedOut, write: .idle)
         }
         if fallbackUnknown.contains(activityID) {
@@ -86,7 +106,7 @@ import SwiftUI
     }
 
     func l09DirectorRecapExport(activityID: Int) async -> String? {
-        guard let session, signedIn(session), let model = session.playDirector(activityID: activityID) else { return nil }
+        guard isSignedIn(), let model = director(activityID) else { return nil }
         return await model.exportRecap()
     }
 
@@ -154,10 +174,6 @@ import SwiftUI
 
     // MARK: State
 
-    private func signedIn(_ session: AppSession) -> Bool {
-        session.token != nil && session.clubIdentity.isSignedIn
-    }
-
     /// The coordinator in the page's words. `write` nil: what the coordinator's phase says on its own.
     private func state(_ model: PlayDirectorCoordinator, activityID: Int, write: L09DirWrite?) -> L09DirLiveState {
         let phaseWrite: L09DirWrite
@@ -173,12 +189,11 @@ import SwiftUI
         let shown: L09DirWrite
         if case .unknown = phaseWrite { shown = phaseWrite } else { shown = write ?? phaseWrite }
         if model.phase == "stale" {
-            let signed = session.map(signedIn) ?? false
-            return L09DirLiveState(desk: nil, failure: signed ? .error : .signedOut, write: .idle)
+            return L09DirLiveState(desk: nil, failure: isSignedIn() ? .error : .signedOut, write: .idle)
         }
         guard let projection = model.projection else {
             if model.phase == "loading" || model.phase == "idle" { return .loading }
-            return L09DirLiveState(desk: nil, failure: Self.failure(model.issue, offline: path.offline), write: .idle)
+            return L09DirLiveState(desk: nil, failure: Self.failure(model.issue, offline: path?.offline ?? false), write: .idle)
         }
         let desk = L09DirectorMap.desk(projection, writesOpen: Self.writesOpen(model), fallback: fallback[activityID],
                                        recapReady: model.phase == "ready")

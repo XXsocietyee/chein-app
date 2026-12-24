@@ -11,7 +11,9 @@ import SwiftUI
 /// running console; f-empty … f-loading are the 邀请商家 kit form and merchant-confirm is that form with the centred
 /// confirm card up. Old links keep working through the prototype's aliases (live / normal → running, not-started →
 /// confirmed, offline → network); paused → running and no-permission → error. Pop-ups are the kit's: A
-/// alerts for the confirms, C / D sheets, toasts through `office.report`. Sample data only — there is no live provider yet.
+/// alerts for the confirms, C / D sheets, toasts through `office.report`. With `L09DirectorData` registered (a
+/// signed-in leader) the page is `DirectorLiveScreen`: the same parts with the session's data; the samples below stay
+/// for the review host. DEBUG `live-*` states show the live page with scripted answers (`L09DirectorLiveSample`).
 struct DirectorScreen: View {
     static let states: [String] = [
         "running", "confirmed", "selfrun", "ended", "preparing", "recap", "series", "loading", "error", "network", "empty",
@@ -30,6 +32,9 @@ struct DirectorScreen: View {
     }
 
     @State private var state: String
+    /// The state as linked, before the prototype's aliases (`live-*`, `recap` for the live D9 push).
+    private let requested: String
+    private let activityID: Int?
     @State private var boardOn = true
     /// The prototype's `D`: 向导 picked, 现场事件 on 暂停本站, 定向广播 to 三队, the four switches.
     @State private var role = 1
@@ -59,7 +64,9 @@ struct DirectorScreen: View {
     }
     @Environment(\.cheinLang) private var lang
 
-    init(state: String) {
+    init(state: String, activityID: Int? = nil) {
+        requested = state
+        self.activityID = activityID
         let start = DirectorScreen.canonical(state)
         let known = DirectorScreen.states.contains(start)
         let page = known ? start : "running"
@@ -95,8 +102,31 @@ struct DirectorScreen: View {
 
     private var isActivityPage: Bool { ["confirmed", "running", "selfrun", "paused", "ended"].contains(state) }
 
+    /// The live console's data: the app's provider, or in DEBUG the scripted one for the `live-*` picture states.
+    @MainActor private var liveData: L09DirectorData? {
+        #if DEBUG
+        if requested.hasPrefix("live") { return L09DirectorLiveSample.shared(for: requested) }
+        #endif
+        return CheinData.resolve(L09DirectorData.self)
+    }
+
+    /// The session the live console reads: the link's `activityId` (the scripted session in the DEBUG picture states).
+    private var liveActivityID: Int? {
+        #if DEBUG
+        if requested.hasPrefix("live") { return L09DirectorLiveSample.activityID }
+        #endif
+        return activityID ?? L09Params.int(params, "activityId")
+    }
+
     var body: some View {
-        if isForm {
+        if let liveData {
+            DirectorLiveScreen(
+                data: liveData,
+                activityID: liveActivityID,
+                recapPage: requested == "recap" || requested == "live-recap",
+                recapState: requested.hasPrefix("live") ? "live-recap" : "recap"
+            )
+        } else if isForm {
             L09DirInviteForm(
                 initial: state,
                 asPage: true,
@@ -773,6 +803,8 @@ struct DirectorScreen: View {
             office.report(CheinCopy(zh: "主题已结束", en: "Theme ended"), .success)
         case .notReady:
             sheet = .merchants
+        case .pauseStation, .fallback:
+            break
         }
     }
 

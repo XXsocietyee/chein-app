@@ -54,7 +54,7 @@ let package = Package(
         .testTarget(name: "L07DiscordTests", dependencies: ["L07Discord"], path: "Tests/L07DiscordTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L08Clubs", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L08Clubs", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L08ClubsTests", dependencies: ["L08Clubs"], path: "Tests/L08ClubsTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "L09ClubOffice", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L09ClubOffice", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L09ClubOffice", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L09ClubOffice", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L09ClubOfficeTests", dependencies: ["L09ClubOffice"], path: "Tests/L09ClubOfficeTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L10Teams", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L10Teams", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L10TeamsTests", dependencies: ["L10Teams"], path: "Tests/L10TeamsTests", swiftSettings: [.swiftLanguageMode(.v5)]),

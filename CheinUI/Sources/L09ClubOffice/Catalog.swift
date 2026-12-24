@@ -95,6 +95,8 @@ public enum L09ClubOffice {
         "station-codes",
         "club-event-ops", "club-governance", "club-payout", "club-live-board"
         , "lead-group"
+        // 活动导演台: the approved page reads `L09DirectorData` (no `CheinDirectorDesk` any more for this id).
+        , "club-director"
     ]
 
     /// Re-select real records in the host. Only the host may decide whether settlement is available.
@@ -135,7 +137,7 @@ public enum L09ClubOffice {
         case "club-governance":
             GovernanceScreen(state: state)
         case "club-director":
-            DirectorScreen(state: state)
+            DirectorScreen(state: state, activityID: L09Params.int(params, "activityId"))
         case "invite-log":
             InviteLogScreen(state: state, topicID: L09Params.int(params, "topicId"))
         case "club-live-board":
@@ -171,11 +173,7 @@ private struct OfficeEntry: View {
             }
             .environment(\.officeParams, params)
         } else if let sessionPage {
-            if id == "club-director",
-               let activityID = params["activityId"].flatMap(Int.init), activityID > 0,
-               let desk = CheinData.resolve(CheinDirectorDesk.self) {
-                desk.page(activityID: activityID)
-            } else if let destination = L09ClubOffice.hostedDestination(for: id),
+            if let destination = L09ClubOffice.hostedDestination(for: id),
                let path = CheinSessionPage.path(for: destination) {
                 sessionPage(path)
             } else {

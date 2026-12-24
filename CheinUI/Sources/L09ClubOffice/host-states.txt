@@ -1,0 +1,4 @@
+club-director@live-before
+club-director@live-running
+club-director@live-paused
+club-director@live-ended
