@@ -31,5 +31,26 @@ class SignedOutStatusWord(unittest.TestCase):
         self.assertNotIn("登录后", line)
 
 
+class StatusLineSpacing(unittest.TestCase):
+    """2: template-detail stars -> status -> numbers follow .r2-hero-meta{margin-top:14px}, .r2a-status{margin:18px 20px 0}
+    and margin-top:26px; the 44 pt hit areas of the rating and the status link do not add to the line height."""
+
+    def test_status_link_does_not_grow_the_row(self):
+        line = between(read(L17 + "TemplatesFidKit.swift"), "struct L17TplStatusLine: View {", "\n}\n")
+        self.assertNotIn("minHeight", line)
+        self.assertIn(".padding(.vertical, L17TplHit.outset)\n                        .contentShape(Rectangle())\n                        .padding(.vertical, -L17TplHit.outset)", line)
+        self.assertIn(".padding(.top, 18)", line)
+
+    def test_rating_meta_keeps_its_line_height(self):
+        meta = between(read(L17 + "Templates.swift"), "private var heroMeta: some View {", "private var stats:")
+        self.assertNotIn("minHeight", meta)
+        self.assertIn(".padding(.vertical, -L17TplHit.outset)", meta)
+        self.assertIn(".padding(.top, 14)", meta)
+
+    def test_numbers_sit_26_under_the_status(self):
+        page = between(read(L17 + "Templates.swift"), "private var content: some View {", "private var publisher:")
+        self.assertLess(page.index("statusLine"), page.index("L17TplStats(items: stats)\n                    .padding(.top, 26)"))
+
+
 if __name__ == "__main__":
     unittest.main()
