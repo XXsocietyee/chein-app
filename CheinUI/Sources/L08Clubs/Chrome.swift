@@ -522,11 +522,14 @@ public struct L08Screen: View {
     private let pageID: String
     private let state: String
     private let clubID: String?
+    /// The params the lane was opened with: the root page reads them (`L08Launch`); pushed pages get their own.
+    private let params: [String: String]
     @Environment(\.cheinSessionPage) private var sessionPage
     @StateObject private var session = L08Session()
 
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
+        self.params = params
         #if DEBUG
         // `<page>@live`: the live view with scripted answers (L08LiveSample), on the club it opens.
         if L08LiveSample.isLive(state) {
@@ -560,7 +563,7 @@ public struct L08Screen: View {
 
     private func preview(state: String) -> some View {
         CheinLaneStack(path: $session.path) {
-            L08PageBody(pageID: pageID, state: state, clubID: clubID)
+            L08PageBody(pageID: pageID, state: state, clubID: clubID, params: params, root: true)
                 .l08PushIn()
                 .modifier(L08RootBack())
             .environment(\.l08Root, true)
@@ -602,6 +605,9 @@ struct L08PageBody: View {
     let state: String
     var clubID: String? = nil
     var params: [String: String] = [:]
+    /// The lane's root page, opened from outside: its params are the link's, and it reads no hand-over of the lane
+    /// (`L08OpLaunch`, `L08AdminLaunch`), which belongs to pages pushed inside it.
+    var root: Bool = false
     @Environment(\.cheinSessionPage) private var sessionPage
 
     var body: some View {
@@ -637,12 +643,17 @@ struct L08PageBody: View {
         case "club-roles": ClubRolesPage(state: state, clubID: clubID)
         case "club-group-code":
             if let admin = CheinData.resolve(L08ClubAdminData.self) {
-                ClubGroupCodePage(state: state, live: L08GroupCodeLive(data: admin, clubID: clubID,
-                                                                         topicID: L08AdminLaunch.topicID, activityID: L08AdminLaunch.activityID))
+                // A topic with no club works too: the code is issued for the theme.
+                let topic: String? = L08Launch.pick("topicId", params: params, root: root, handOver: L08AdminLaunch.topicID)
+                let activity: String? = L08Launch.pick("activityId", params: params, root: root,
+                                                       handOver: L08AdminLaunch.activityID)
+                ClubGroupCodePage(state: state, live: L08GroupCodeLive(data: admin, clubID: clubID, topicID: topic,
+                                                                       activityID: activity),
+                                  handOver: !root)
             } else {
-                ClubGroupCodePage(state: state)
+                ClubGroupCodePage(state: state, handOver: !root)
             }
-        case "club-notify": ClubNotifyPage(state: state, clubID: clubID)
+        case "club-notify": ClubNotifyPage(state: state, clubID: clubID, root: root, params: params)
         case "club-transfer": ClubTransferPage(state: state)
         case "club-ai-plan":
             if let admin = CheinData.resolve(L08ClubAdminData.self), admin.offersAIPlan {
@@ -650,7 +661,7 @@ struct L08PageBody: View {
             } else {
                 L08UnavailablePage()
             }
-        case "club-event": ClubEventPage(state: state, clubID: clubID, params: params)
+        case "club-event": ClubEventPage(state: state, clubID: clubID, params: params, strictIDs: root)
         case "club-calendar": ClubCalendarPage(state: state, clubID: clubID)
         case "meetup-checkin": MeetupCheckinPage(state: state, clubID: clubID)
         case "meetup-album": MeetupAlbumPage(state: state, clubID: clubID, params: params)
