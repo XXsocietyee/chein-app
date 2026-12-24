@@ -25,7 +25,8 @@ import UIKit
                       approvalActive: @escaping @MainActor () -> Bool = { true },
                       extraCapabilities: Set<PlayExperienceCapability> = [],
                       approvalIssuance: (@MainActor () -> UUID)? = nil,
-                      recovery: PlayRecoveryConstruction? = nil) throws -> AppCompositionRoot {
+                      recovery: PlayRecoveryConstruction? = nil,
+                      journeyReads: Bool = false, journeyChecks: Bool = false) throws -> AppCompositionRoot {
         let deployment = try deployment(rootRead: rootRead)
         let endpoints = try OperationEndpointApproval(baseURL: base, namespace: deployment.storageScope.service, accountID: accountID, paths: paths)
         let stableIssuance = readIssuance
@@ -42,6 +43,7 @@ import UIKit
                 // but the reviewed authority owns a stable issuance for its lifetime.
                 guard approvalActive() else { return .dormant }
                 return .init(configuration: .init(market: .china, endpoints: endpoints, play: capabilities,
+                    journeyReads: journeyReads, journeyChecks: journeyChecks,
                     playReadApprovalID: approvalIssuance?() ?? stableIssuance))
             })
     }
@@ -302,6 +304,66 @@ import UIKit
         let coordinator = try XCTUnwrap(session.playExperience(for: .activity(41))); await coordinator.load()
         XCTAssertNotNil(coordinator.snapshot); XCTAssertFalse(coordinator.canWrite)
     }
+    /// games-1223 #1/#3: the live player configuration leaves journey reads and checks off, so the stop gets no
+    /// journey check (it falls back to PlayCheckRuntimeSection) and no 问答 row; with them on, both are built.
+    func testJourneyCheckAndNarrativeFollowAcceptedJourneyCapabilities() async throws {
+        let live = try root(PlayReadWire()).makeSession(); try await login(live)
+        XCTAssertNil(live.journeyCheck(scope: .activity(41), topicID: 71, nodeID: 701))
+        XCTAssertNil(live.journeyNarrative(scope: .activity(41), topicID: 71, query: .questions(nodeID: 701)))
+        let readsOnly = try root(PlayReadWire(), journeyReads: true).makeSession(); try await login(readsOnly)
+        XCTAssertNil(readsOnly.journeyCheck(scope: .activity(41), topicID: 71, nodeID: 701))
+        XCTAssertNotNil(readsOnly.journeyNarrative(scope: .activity(41), topicID: 71, query: .questions(nodeID: 701)))
+        let checksOnly = try root(PlayReadWire(), journeyChecks: true).makeSession(); try await login(checksOnly)
+        XCTAssertNil(checksOnly.journeyCheck(scope: .activity(41), topicID: 71, nodeID: 701))
+        XCTAssertNil(checksOnly.journeyNarrative(scope: .activity(41), topicID: 71, query: .questions(nodeID: 701)))
+        let journey = try root(PlayReadWire(), journeyReads: true, journeyChecks: true).makeSession(); try await login(journey)
+        XCTAssertNotNil(journey.journeyCheck(scope: .activity(41), topicID: 71, nodeID: 701))
+        XCTAssertNotNil(journey.journeyNarrative(scope: .activity(41), topicID: 71, query: .questions(nodeID: 701)))
+    }
+    /// games-1223 #2: the stop page's check loader starts from "nothing loaded" (no binding while the topic is unknown)
+    /// and its task id changes when the binding arrives, even with no route session; the loader then asks the server.
+    func testLiveStopCheckLoaderStartsEmptyAndRunsAgainWhenTheBindingArrives() async throws {
+        let session = try root(PlayReadWire()).makeSession(); try await login(session)
+        XCTAssertNil(PlayRuntimeGapBridge.binding(session: session, scope: .activity(41), topicID: nil))
+        let before = PlayCheckRuntimeLoader.id(nodeID: 701, routeSessionID: nil, binding: nil)
+        let nothing = await PlayCheckRuntimeLoader.load(binding: nil, nodeID: 701, routeSessionID: nil, nodeDone: false)
+        XCTAssertNil(nothing)
+        let calls = LiveStopLoaderCalls()
+        let skipped: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, encounter: nil, make: { _ in calls.made += 1; return 1 })
+        XCTAssertNil(skipped); XCTAssertEqual(calls.made, 0)
+        let binding = try XCTUnwrap(PlayRuntimeGapBridge.binding(session: session, scope: .activity(41), topicID: 71))
+        let after = PlayCheckRuntimeLoader.id(nodeID: 701, routeSessionID: nil, binding: binding)
+        XCTAssertNotEqual(before, after)
+        XCTAssertEqual(after, PlayCheckRuntimeLoader.id(nodeID: 701, routeSessionID: nil,
+                                                       binding: PlayRuntimeGapBridge.binding(session: session, scope: .activity(41), topicID: 71)))
+        let none: Int? = await PlayCheckRuntimeLoader.load(nodeDone: false, encounter: { calls.encounters += 1; return nil },
+                                                          make: { _ in calls.made += 1; return 1 })
+        XCTAssertNil(none); XCTAssertEqual(calls.encounters, 1); XCTAssertEqual(calls.made, 0)
+        let done: Int? = await PlayCheckRuntimeLoader.load(nodeDone: true, encounter: { calls.encounters += 1; return nil },
+                                                          make: { _ in calls.made += 1; return 1 })
+        XCTAssertNil(done); XCTAssertEqual(calls.encounters, 1)
+    }
+    /// games-1223 #4: the appeal host starts with no flow, its load key changes when the gap service arrives, and a
+    /// second load for the same owner keeps the one flow (the server alone decides eligibility and the submitted state).
+    func testGuardAppealHostLoadsFromNothingAndAgainWhenTheServiceArrives() async throws {
+        let suite = "guard-appeal-host-" + UUID().uuidString, defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let host = PlayGuardAppealHost()
+        XCTAssertNil(host.flow); XCTAssertFalse(host.composing)
+        let before = PlayGuardAppealHost.loadKey(service: nil, scope: .activity(41), reference: nil)
+        await host.load(service: nil, scope: .activity(41), reference: nil, store: PlayCreatorTailDefaultsStore(defaults: defaults))
+        XCTAssertNil(host.flow)
+        let wire = PlayReadWire()
+        let service = PlayerGapService(baseURL: base, accountID: 7, token: { "synthetic-7" }, transport: wire)
+        let after = PlayGuardAppealHost.loadKey(service: service, scope: .activity(41), reference: nil)
+        XCTAssertNotEqual(before, after)
+        await host.load(service: service, scope: .activity(41), reference: nil, store: PlayCreatorTailDefaultsStore(defaults: defaults))
+        let first = try XCTUnwrap(host.flow)
+        XCTAssertNil(first.entry); XCTAssertFalse(first.canSubmit)
+        await host.load(service: service, scope: .activity(41), reference: nil, store: PlayCreatorTailDefaultsStore(defaults: defaults))
+        XCTAssertTrue(host.flow === first)
+        XCTAssertTrue(wire.requests.isEmpty)
+    }
     func testMissingExplicitPlayIssuanceCannotDispatch() async throws {
         let wire = PlayReadWire(), transport = try direct(wire), deployment = try deployment()
         let config = RuntimeDependencyConfiguration(market: .china,
@@ -547,3 +609,6 @@ private actor PlayReadCiphertexts: ContentDraftCiphertextStore {
     func removeDurably(name: String) { values[name] = nil }
     func corrupt() { for name in values.keys { values[name] = Data([0]) } }
 }
+
+/// games-1223: counts the live stop loader's calls.
+@MainActor private final class LiveStopLoaderCalls { var encounters = 0; var made = 0 }

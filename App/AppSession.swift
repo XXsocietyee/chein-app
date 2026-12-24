@@ -1465,8 +1465,9 @@ final class AppSession: ObservableObject {
             try self.templateAuthoringSecureStorage.write(data, key: key)
         })
     func journeyNarrative(scope: PlaySessionScope, topicID: Int?, query: JourneyNarrativeQuery) -> JourneyNarrativeCoordinator? {
+        // games-1223 #3: with journey reads off every narrative read answers .disabled, so no entry is drawn.
         guard let topicID, let target = try? JourneyNarrativeScope(scope: scope, topicID: topicID),
-              let factory = runtimeDependencyFactory else { return nil }
+              let factory = runtimeDependencyFactory, factory.accepted?.journeyReads == true else { return nil }
         let key = playRuntimeKey(scope, suffix: "journey-narrative:\(topicID):\(query.key)")
         if let model = retainedJourneyNarratives[key] { model.synchronize(); return model }
         let model = JourneyNarrativeCoordinator(scope: target, query: query, service: factory.journeyNarrativeService(),
@@ -1496,7 +1497,11 @@ final class AppSession: ObservableObject {
         return runtimeDependencyFactory?.journeyService()
     }
     func journeyCheck(scope: PlaySessionScope, topicID: Int?, nodeID: Int) -> JourneyCheckCoordinator? {
-        guard scope.isValid, let topicID, topicID > 0, nodeID > 0, let service = dormantJourneyService() else { return nil }
+        // games-1223 #1: the check needs both journey reads and checks in the accepted configuration (the one the
+        // dependency factory builds the service from). Otherwise nil, so the stop falls back to PlayCheckRuntimeSection.
+        guard scope.isValid, let topicID, topicID > 0, nodeID > 0,
+              let accepted = runtimeDependencyFactory?.accepted, accepted.journeyReads, accepted.journeyChecks,
+              let service = dormantJourneyService() else { return nil }
         let key = playRuntimeKey(scope, suffix: "journey:\(topicID):\(nodeID)")
         if let model = retainedJourneyChecks[key] { model.synchronize(); return model }
         let model = JourneyCheckCoordinator(scope: scope, topicID: topicID, nodeID: nodeID, service: service,
