@@ -10,6 +10,7 @@ import UIKit
     func setHeat(_ value: Double)
     /// 压灭。
     func dim()
+    func light(_ outcome: DGDieLight)
     func hop(_ height: Double)
 }
 extension SRDieRivalController: SRWinRival {}
@@ -41,6 +42,8 @@ extension SRPetController: SRWinPetSpot {
         var petLight = 0.0, petDim = 0.0, petFlip = false
         /// 宠物身上的光由画布照着它的轮廓画；不然只能整个提亮一点。
         var isPetPainted = false
+        /// 纸本远处那座城站在地平线上面，这一层够不着它，由地面自己压暗。
+        var townDim = 0.0
     }
     @Published private(set) var outside = Outside()
     /// 正在演，还没到能往下走的时候；这时点一下交给 tap()。
@@ -65,7 +68,9 @@ extension SRPetController: SRWinPetSpot {
 
     /// 此刻画什么；nil 是没在演。
     private(set) var light: SRWinLight?
-    /// 每一格：x、多远、第几格。
+    /// 地上那一层要跟着荡一圈波的时候叫：哪里、多大劲。
+    var onRipple: ((DGGround, Double) -> Void)?
+    /// 每一格：x、多远、第几格、多高（0 是平躺在地上）。
     private(set) var stones: [SIMD4<Float>] = []
     private(set) var slots = [SIMD4<Float>](repeating: .zero, count: SRWinShader.slots)
     private(set) var cells: [SRWinCell] = []
@@ -171,7 +176,7 @@ extension SRPetController: SRWinPetSpot {
         moveBack(now.petSlide)
         die?.setHeat(now.dieHeat)
         if run.plan.tier == .lucky ? now.isGold : run.time >= run.plan.release { die?.light(outcome(run.plan.tier)) }
-        if now.isRivalOut { rival?.dim() } else { rival?.setHeat(now.rivalHeat) }
+        lightRival(now, isResult: run.time >= run.plan.release)
         publish(now)
         redraw()
         keepUp()
@@ -194,14 +199,15 @@ extension SRPetController: SRWinPetSpot {
             his = Spot(x: p.x, y: p.y, radius: p.scale, ground: ground, height: 0.8, size: 1)
         }
         cells = SRWinPath.make(from: (mine.x, mine.y, mine.radius), to: (his.x, his.y, his.radius), need: plan.cells, camera: camera, petX: camera.project(home).x)
-        stones = cells.enumerated().map { SIMD4(Float($1.ground.x), Float($1.ground.distance), Float($0), 0) }
         var length = 0.0
         for (a, b) in zip(cells, cells.dropFirst()) { length += hypot(a.x - b.x, a.y - b.y) }
         let gap = cells.count > 1 ? length / Double(cells.count - 1) : 8
+        cells += SRWinPath.past(plan.past, over: his.ground, height: his.height, size: his.size, step: gap, camera: camera, petX: camera.project(home).x)
+        stones = cells.enumerated().map { SIMD4(Float($1.ground.x), Float($1.ground.distance), Float($0), Float($1.height)) }
         let dx = home.x - mine.ground.x, dz = home.distance - mine.ground.distance, away = max(hypot(dx, dz), 0.001)
         run = Run(plan: plan, kind: kind, full: tier == .lucky && (luck ?? receipt.after.luck) >= 5, distance: away,
                   cues: SRWinPetCue.make(plan: plan, kind: kind, distance: away, full: tier == .lucky && (luck ?? receipt.after.luck) >= 5), home: home, away: (dx / away, dz / away),
-                  dieIsRight: his.ground.x > home.x, hasRival: rival != nil, stone: min(11, max(4.6, gap * 0.82)))
+                  dieIsRight: his.ground.x > home.x, hasRival: rival != nil, stone: min(11.5, max(5, gap * 0.8)))
         lens.reset()
         light = SRWinLight.at(0, plan: plan, kind: kind, full: run?.full ?? false, distance: away, look: look, pale: pale)
         moveBack(0)
@@ -221,12 +227,19 @@ extension SRPetController: SRWinPetSpot {
         self.run?.plan = plan; self.run?.next = run.cues.count
         light = now
         die?.light(outcome(plan.tier)); die?.setHeat(now.dieHeat)
-        if now.isRivalOut { rival?.dim() } else { rival?.setHeat(now.rivalHeat) }
+        lightRival(now, isResult: true)
         pet?.play(plan.tier.passed ? .sad : .cheer, duration: nil)
         feel?.buzz(plan.tier.passed ? .reducedWin : .reducedLose)
         publish(now)
         redraw()
         keepUp()
+    }
+
+    /// 停在一刻的时候，宠物那颗该是什么样：压灭、跟着一起亮，还是照旧。
+    private func lightRival(_ now: SRWinLight, isResult: Bool) {
+        if now.isRivalOut { rival?.dim(); return }
+        if now.isRivalLit, isResult { rival?.light(.passed) }
+        rival?.setHeat(now.rivalHeat)
     }
 
     /// 停在一刻不走钟的时候，宠物那张图可能过一会儿才到：到了影子才换成真的轮廓。
@@ -323,7 +336,10 @@ extension SRPetController: SRWinPetSpot {
         if at(plan.release) {
             if tier != .lucky { die?.light(outcome(tier)) }
             feel?.buzz(buzz(tier))
+            if tier == .edge { rival?.light(.passed); rival?.hop(4) }
+            if plan.past > 0 { onRipple?(his.ground, 1) }
         }
+        if tier == .edge, at(plan.touch) { onRipple?(his.ground, 1) }
         if tier == .crit, at(go + 0.62) { pet?.squash(-3); feel?.buzz(.secondTwenty) }
         if run.full, at(go + 0.5) { pet?.squash(-2.4); feel?.buzz(.secondLucky) }
         // 每亮一格轻轻一下；最后两格慢，也重一点。太密的不震。幸运先输掉那一段不震，光倒着流回来才一格一格震。
@@ -371,7 +387,7 @@ extension SRPetController: SRWinPetSpot {
             if cue.clip == .sniff { next.petFlip = cue.towardDie == run.dieIsRight }
             if cue.clip == .poke { next.petFlip = !run.dieIsRight }
         }
-        next.isPetPainted = paintsPet(now)
+        next.isPetPainted = paintsPet(now); next.townDim = min(0.85, max(0, now.dim * 1.05))
         if next != outside { outside = next }
     }
 
@@ -415,10 +431,10 @@ extension SRPetController: SRWinPetSpot {
         slots[2] = f(l.gold, l.goldReach, l.goldWave, l.isFull ? 1 : 0); slots[3] = f(kind, CACurrentMediaTime().truncatingRemainder(dividingBy: 900), camera.width, camera.height)
         slots[4] = f(mine.ground.x, -mine.ground.distance, mine.height, mine.radius); slots[5] = f(his.ground.x, -his.ground.distance, his.height, his.size)
         slots[6] = f(spot.x, -spot.distance, tall, pet == nil ? 0 : 1)
-        slots[7] = with(l.isGold ? ink.goldBright : ink.bright, l.spread); slots[8] = with(l.isGold ? ink.goldBase : ink.base, 0); slots[9] = with(ink.rival, l.core)
+        slots[7] = with(l.isGold ? ink.goldBright : ink.bright, l.spread); slots[8] = with(l.isGold ? ink.goldBase : ink.base, l.isTwenty ? 1 : 0); slots[9] = with(ink.rival, l.core)
         slots[10] = f(mine.x, mine.y, l.veil, l.rim); slots[11] = f(l.fanTime, l.fanSpin, camera.push, camera.pan)
         slots[12] = f(camera.horizon, pixelsPerPoint, camera.focal, SRWinSurface.bleed); slots[13] = f(l.head, l.back, l.missingFrom, l.ember)
-        slots[14] = f(l.steps, l.bright, Double(cells.count), run.stone); slots[15] = f(l.few, l.dust, DGCamera.eye, SRGroundTexture.melt)
+        slots[14] = f(l.steps, l.bright, Double(run.plan.cells), run.stone); slots[15] = f(pale > 0.6 ? 1 : 0, l.dust, DGCamera.eye, SRGroundTexture.melt)
         slots[16] = f(l.rivalPuff, l.petPuff, 0, 0); slots[17] = ink.ground
         let handle = pet as? any SRWinPetSpot, pose = handle?.pose ?? Self.plain(pet, tall: tall)
         let isTurned = turnsPet && outside.petFlip && handle?.canTurn == true

@@ -38,18 +38,21 @@ struct SRDieLayer: View {
     var onHold: (Bool) -> Void = { _ in }
     /// 松手扔出去了，外面这时去问服务器要点数。给了它，旁白里也能一下掷出去。
     var onToss: (() -> Void)?
+    /// 点在骰子外面。
+    var onMiss: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @GestureState private var touching = false
     @State private var hand: SRDieHand?
 
-    init(stage: SRDieStage, enabled: Bool = true, onHold: @escaping (Bool) -> Void = { _ in }, onToss: (() -> Void)? = nil) {
+    init(stage: SRDieStage, enabled: Bool = true, onHold: @escaping (Bool) -> Void = { _ in }, onToss: (() -> Void)? = nil, onMiss: @escaping () -> Void = {}) {
         self.stage = stage
         player = stage.player
         self.enabled = enabled
         self.onHold = onHold
         self.onToss = onToss
+        self.onMiss = onMiss
     }
 
     var body: some View {
@@ -103,7 +106,7 @@ struct SRDieLayer: View {
                 }
             }
             .onEnded { g in
-                guard let h = hand else { if player.motion.flying { player.skip() }; return }
+                guard let h = hand else { if player.motion.flying { player.skip() } else { onMiss() }; return }
                 hand = nil
                 onHold(false)
                 let v = h.velocity(at: g.time.timeIntervalSinceReferenceDate)
@@ -120,7 +123,7 @@ struct SRDieStill: View {
     var body: some View {
         Canvas { c, _ in
             _ = stage.revision
-            if let r = stage.rival?.motion { draw(c, r.position, r.rotation, r.radius, r.body) }
+            if let r = stage.rival?.motion, r.size > 0.001 { draw(c, r.position, r.rotation, r.radius, r.body) }
             let p = stage.player.motion
             if p.visible { draw(c, p.position, p.rotation, SRDieMotion.radius, p.body) }
         }

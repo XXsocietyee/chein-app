@@ -71,12 +71,13 @@ struct SRWinPlain: View {
         pool(context, stage.mine.ground, 7, ink.bright.color, 0.5 * min(1, l.mineFloor))
         pool(context, stage.his.ground, 7, SRWinInk.rival.color, 0.5 * min(1, l.petFloor))
         guard l.steps > 0.004 else { return }
+        let need = Double(stage.cells.count { $0.height == 0 })
         for (i, cell) in stage.cells.enumerated() {
-            let n = Double(i), on = max(min(1, max(0, l.head - n)), min(1, max(0, n + 1 - (Double(stage.cells.count) - l.back))))
-            let isMissing = n + 0.5 >= l.missingFrom, scale = camera.scale(at: cell.ground.distance)
-            let w = min(4.5, max(2.4, 0.2 * scale)) * (isMissing ? 1 + l.few * l.ember : 1), box = CGRect(x: cell.x - w, y: cell.y - w * 0.7, width: w * 2, height: w * 1.4)
+            let n = Double(i), on = max(min(1, max(0, l.head - n)), min(1, max(0, n + 1 - (need - l.back)))), isPast = n > need - 0.5
+            let isMissing = n + 0.5 >= l.missingFrom && !isPast, scale = camera.scale(at: cell.ground.distance)
+            let w = min(4.5, max(2.4, 0.2 * scale)) * (isMissing ? 1 + 0.22 * l.ember : 1), box = CGRect(x: cell.x - w, y: cell.y - w * 0.7, width: w * 2, height: w * 1.4)
             let shape = stage.look == .paper || stage.look == .cyber ? Path(box) : Path(ellipseIn: box)
-            context.stroke(shape, with: .color((isMissing && l.ember > 0.3 ? SRWinInk.missing.color : .white).opacity(0.6 * (1 - on) * l.steps)), lineWidth: 1)
+            if !isPast { context.stroke(shape, with: .color((isMissing && l.ember > 0.3 ? SRWinInk.missing.color : .white).opacity(0.6 * (1 - on) * l.steps)), lineWidth: 1) }
             context.fill(shape, with: .color(ink.bright.color.opacity(on * l.steps * min(1, l.bright))))
         }
     }
@@ -108,6 +109,16 @@ private struct SRWinLensModifier: ViewModifier {
     @ObservedObject var stage: SRWinStage
     func body(content: Content) -> some View {
         content.scaleEffect(stage.outside.zoom, anchor: stage.outside.focus).offset(y: stage.outside.shake)
+    }
+}
+/// 掷骰那一场的地：跟着输赢那一下一起暗。
+struct SRWinGround: View {
+    @ObservedObject var stage: SRWinStage
+    let look: DGLook, palette: DGPalette, scene: SRDuelScene
+    var body: some View {
+        var light = scene.light
+        light.townDim = stage.outside.townDim
+        return SRGroundView(look: look, palette: palette, camera: scene.camera, scroll: SRGroundScroll(), light: light).winLens(stage)
     }
 }
 private struct SRWinPetModifier: ViewModifier {

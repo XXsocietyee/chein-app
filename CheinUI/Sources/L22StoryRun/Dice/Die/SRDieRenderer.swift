@@ -128,7 +128,7 @@ import UIKit
             count += 1
         }
         // 宠物那颗在后面，先画。
-        if let r = stage.rival { load(r.motion.body.uniform(position: r.motion.position, rotation: r.motion.rotation, scale: r.motion.radius, camera: stage.camera, slot: glyphs.slot)) }
+        if let r = stage.rival, r.motion.size > 0.001 { load(r.motion.body.uniform(position: r.motion.position, rotation: r.motion.rotation, scale: r.motion.radius, camera: stage.camera, slot: glyphs.slot)) }
         let p = stage.player.motion
         if p.visible { load(p.body.uniform(position: p.position, rotation: p.rotation, scale: SRDieMotion.radius, camera: stage.camera, slot: glyphs.slot)) }
         e.setFrontFacing(.counterClockwise)

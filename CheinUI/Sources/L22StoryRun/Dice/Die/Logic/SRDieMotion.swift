@@ -57,11 +57,12 @@ struct SRDieMotion: Sendable {
 
     init(skin: SRDieSkin, camera: DGCamera, luck: Int = 0) {
         self.camera = camera
-        body = SRDieBody(skin: skin)
+        body = SRDieBody(skin: skin, isOwn: true)
         body.setLuck(luck, duration: 0, burn: false)
         stand = luck > 0 ? SRDieGeometry.restCap(azimuth: 0) : SRDieGeometry.rest(face: 20, azimuth: 0)
         rotation = stand
         position = DGVec3(0, Self.floor, -camera.distance(atScreenY: camera.line(0.93)))
+        body.sway(0.001, position: position, rotation: rotation)
     }
 
     var home: DGVec3 { DGVec3(0, Self.floor, -camera.distance(atScreenY: camera.line(0.93))) }
@@ -138,10 +139,10 @@ struct SRDieMotion: Sendable {
         guard mode == .held || canGrab else { return }
         endBeckon()
         if turning != nil { turning = nil; beats.append(.turned) }
-        let warm = carry?.heat ?? 0
         carry = nil
         body.darken()
-        body.want(.heat, 0.3 + warm * 0.5, 5)
+        body.want(.heat, 0.78, 22)
+        body.kick(1)
         flight = 0; hit = 0; bounces = 0; slowed = false; hurry = false; joined = nil; plan = nil; quiet = 0
         let l = SRDieLoop(throwing: SRDieThrow(velocityX: velocityX, velocityY: velocityY, start: position, rotation: rotation), camera: camera, seed: seed)
         loop = l
@@ -183,6 +184,7 @@ struct SRDieMotion: Sendable {
         quiet = 0
         body.turn(to: face)
         body.settle(quick: reduced)
+        if face == 20 { body.want(.twenty, 1, 60) }
         if reduced { body.finish() }
         beats.append(.settled(face: face))
     }
@@ -249,10 +251,10 @@ struct SRDieMotion: Sendable {
         case .hidden: break
         }
         body.tick(dt)
+        body.sway(dt, position: position, rotation: rotation, still: reduced)
     }
 
     private mutating func stepFlight(_ dt: Double) {
-        if let heat { body.want(.heat, heat, 9) }
         flight += dt
         if mode == .looping, let j = joined, flight >= j.at {
             // 差的那一小段时间算到计划里，接缝两边才连得上。
@@ -268,9 +270,11 @@ struct SRDieMotion: Sendable {
             ring(p.hits)
             if !slowed && flight >= p.slowAt {
                 slowed = true
-                body.want(.heat, 0.12, 5); body.want(.dim, 0.4, 4)
+                body.want(.heat, 0.5, 3)
                 beats.append(.slow(near: p.near))
             }
+            // 差一点就停稳：20 那一面先压黑，数字已经亮着。
+            if p.face == 20 && flight > p.duration - 0.13 { body.turn(to: 20); body.want(.twenty, 1, 30) }
             if flight >= p.duration { land(p.face, p.pose(at: p.duration)) }
         } else if let l = loop {
             let s = l.pose(at: flight)
@@ -298,7 +302,7 @@ struct SRDieMotion: Sendable {
         position = carry!.position
         if !reduced { rotation = carry!.rotation }
         let h = max(heat ?? 0, carry!.heat)
-        body.want(.heat, h, 12); body.want(.seam, h * 0.8, 10)
+        body.want(.heat, 0.10 + 0.30 * h, 12); body.want(.seam, 0.22 * h, 10)
     }
 
     private mutating func stepDrop(_ dt: Double) {
@@ -366,7 +370,10 @@ struct SRDieMotion: Sendable {
 
 /// 宠物那颗：放在它脚边，亮着、蹦一下、原地滚出一个新数。
 struct SRDieRivalMotion: Sendable {
-    let radius: Double
+    private let full: Double
+    /// 收走的时候缩小，零就不画。
+    private(set) var size = 1.0
+    var radius: Double { full * size }
     private(set) var position: DGVec3
     private(set) var rotation: SRQuat
     private(set) var number: Int
@@ -384,7 +391,7 @@ struct SRDieRivalMotion: Sendable {
         self.camera = camera
         self.spot = spot
         self.number = number
-        radius = SRDieGeometry.radius * scale
+        full = SRDieGeometry.radius * scale
         let face = number > 20 ? 20 : max(1, number)
         position = DGVec3(spot.x, SRDieGeometry.inner * SRDieGeometry.radius * scale, -spot.distance)
         rotation = SRDieGeometry.rest(face: face, azimuth: atan2(-spot.x, spot.distance))
@@ -427,6 +434,8 @@ struct SRDieRivalMotion: Sendable {
         if outcome != .none { body.light(outcome, quick: true); body.want(.fill, 0.7); body.kick(0.8) } else { body.light(.none, quick: true); body.settle(quick: true) }
         if reduced { body.finish() }
     }
+
+    mutating func shrink(_ size: Double) { quiet = 0; self.size = min(1, max(0, size)) }
 
     mutating func dim() {
         quiet = 0
@@ -502,5 +511,6 @@ struct SRDieRivalMotion: Sendable {
         }
         if heat > 0 && !reduced { body.kick(heat * 0.5) }
         body.tick(dt)
+        body.sway(dt, position: position, rotation: rotation, still: reduced)
     }
 }

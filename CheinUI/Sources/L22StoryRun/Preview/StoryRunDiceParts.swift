@@ -1,4 +1,5 @@
 #if DEBUG && canImport(UIKit)
+import Combine
 import SRCore
 import SwiftUI
 
@@ -22,11 +23,14 @@ private extension PartContext {
     var backdrop: SkinBackdrop { SkinBackdrop(skin: skin, reducedMotion: reducedMotion, place: BackdropPlace(credited: false)) }
 }
 
-/// 恢复球。球不等人，到了那一步把它停住，话也留着。
+/// 恢复球。照 `StoryRunStop` 走，用球自己的钟；到了那一步把球和宠物一起停住。
 private struct StoryRunHeal: View {
     let id: String, context: PartContext
+    @Environment(\.storyRunHalt) private var given
     @State private var game: SRHealGame?
     @State private var pet: SRPetController?
+    @State private var halt = StoryRunHalt()
+    @State private var watch: AnyCancellable?
 
     var body: some View {
         GeometryReader { g in
@@ -39,8 +43,8 @@ private struct StoryRunHeal: View {
             .onAppear { make(g.size) }
         }
         .ignoresSafeArea()
+        .background { StoryRunProbe(halt: given ?? halt) }
         .background { context.backdrop }
-        .task { await play() }
     }
 
     private func make(_ size: CGSize) {
@@ -54,52 +58,41 @@ private struct StoryRunHeal: View {
         next.pet = body
         pet = body
         game = next
+        follow(next, body)
     }
 
-    private func play() async {
-        try? await Task.sleep(for: .milliseconds(50))
-        guard let game, let pet else { return }
-        if context.reducedMotion { game.reduced = true; pet.reduced = true }
-        let stats = game.world.config.stats
-        switch id {
-        case "heal-fill":
+    private func follow(_ game: SRHealGame, _ pet: SRPetController) {
+        let halt = given ?? self.halt, still = context.reducedMotion
+        let walk = StoryRunWalk(id, met: { mark in
+            switch mark {
+            case .full: game.marks.contains { $0.fullAt != nil }
+            case .finished: game.world.finished
+            case .healed: game.marks.allSatisfy(\.landed)
+            default: false
+            }
+        }, act: { hand in
             // 球是从外面推不准的，让宠物踢：踢中一次算两下，两次撞满。
-            await kick(game) { game.marks.contains { $0.fullAt != nil } }
-            await pause(0.12)
-        case "heal-hand":
-            guard await until({ game.time > 5.2 }) else { return }
-            pet.say("按住屏幕，来回晃！", duration: nil)
-        case "heal-done":
-            await kick(game) { game.world.finished }
-            guard await until({ game.marks.allSatisfy(\.landed) }) else { return }
-            await pause(0.2)
-            pet.say(SRHealGame.line(stats, done: true), duration: nil)
-        default:
-            guard await until({ game.time > 1.1 }) else { return }
-            pet.say(SRHealGame.line(stats, done: false), duration: nil)
+            if case .kick = hand { game.help() }
+        })
+        var last = 0.0
+        // 它每走完一帧就动一下 frame，这时候 time 已经是新的了。
+        watch = game.$frame.dropFirst().sink { _ in
+            if still, !game.reduced { game.reduced = true; pet.reduced = true }
+            let now = game.time, dt = now - last
+            last = now
+            guard !halt.isStopped, walk.tick(now: now, dt: dt) else { return }
+            game.stop()
+            halt.stop(settle: { pet.look(at: nil) })
         }
-        game.stop()
     }
-
-    private func kick(_ game: SRHealGame, until done: () -> Bool) async {
-        await pause(1.2)
-        while !done(), !Task.isCancelled { game.help(); _ = await until(done, within: 1) }
-    }
-    private func until(_ ready: () -> Bool, within seconds: Double = 40) async -> Bool {
-        for _ in 0..<Int(seconds / 0.01) {
-            if ready() { return true }
-            if Task.isCancelled { return false }
-            await pause(0.01)
-        }
-        return false
-    }
-    private func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
 }
 
 /// 掉一颗、得一颗。碎到一半停住，用它自己的 `freeze`；停着时不画顶上那一排，另铺一层让那一排一直在。
 private struct StoryRunFeel: View {
     let id: String, context: PartContext
     @StateObject private var stage: SRFeelStage
+    @Environment(\.storyRunHalt) private var given
+    @State private var halt = StoryRunHalt()
 
     init(id: String, context: PartContext) {
         self.id = id
@@ -111,8 +104,8 @@ private struct StoryRunFeel: View {
     private var frozen: (scene: SRFeelScene, time: Double)? {
         guard !context.reducedMotion else { return nil }
         return switch id {
-        case "feel-lose": (SRFeelScene(kind: .lose(from: 5, to: 4), look: context.dgLook, slot: SRFeelStrip.place(4)), 0.78)
-        case "feel-luck": (SRFeelScene(kind: .gain(.luck, from: 2, to: 3), look: context.dgLook, slot: SRFeelStrip.place(2)), 0.42)
+        case "feel-lose": (SRFeelScene(kind: .lose(from: 5, to: 4), look: context.dgLook, slot: SRFeelStrip.place(4)), StoryRunStop.last(id))
+        case "feel-luck": (SRFeelScene(kind: .gain(.luck, from: 2, to: 3), look: context.dgLook, slot: SRFeelStrip.place(2)), StoryRunStop.last(id))
         default: nil
         }
     }
@@ -125,12 +118,20 @@ private struct StoryRunFeel: View {
             if let frozen { SRFeelOverlay(stage: stage, ink: ink, freeze: frozen) }
         }
         .ignoresSafeArea()
+        .background { StoryRunProbe(halt: given ?? halt) }
         .background { context.backdrop }
         .task {
             try? await Task.sleep(for: .milliseconds(300))
+            // 这一层没有自己的钟，只认墙上的钟。碎掉的那颗早就停好了，这里等的是顶上那一排。
+            let halt = given ?? self.halt, seconds = StoryRunStop.last(id)
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
+                halt.stop()
+            }
             guard id != "feel-last" else { return stage.lose(from: 2, to: 1) }   // 只剩一颗时那一排自己就留着
-            // 「满了还得」只把那一排叫出来，不演别的；每秒叫一次，它就一直在。
+            // 「满了还得」只把那一排叫出来，不演别的；每秒叫一次，它就一直在。当成减弱动态来叫，它才不会每秒蹦一下。
             let (stat, count): (DGStat, Int) = id == "feel-luck" ? (.luck, context.reducedMotion ? 3 : 2) : (.hp, 4)
+            stage.reduced = true
             while !Task.isCancelled {
                 stage.gain(stat, from: count, to: count)
                 try? await Task.sleep(for: .seconds(1))

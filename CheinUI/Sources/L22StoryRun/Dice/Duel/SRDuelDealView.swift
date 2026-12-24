@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: 分点
 
-/// 三个大数字，一条横杠，两个把手。
+/// 三个大数字各站在自己那一段上面，底下是光点排成的一条和两个把手。光点画在 SRDuelGrainLayer 上，这里只有数字、把手和能按的地方。
 struct SRDuelDealView: View {
     @ObservedObject var director: SRDuelDirector
     let deal: SRDuelDirector.Deal
@@ -11,53 +11,61 @@ struct SRDuelDealView: View {
     @State private var grabbed: Int?
     /// 外接键盘现在管哪个把手；手拨过哪个就是哪个。
     @FocusState private var focused: Int?
-    @ScaledMetric(relativeTo: .largeTitle) private var figure: CGFloat = 44
+    @ScaledMetric(relativeTo: .largeTitle) private var figure: CGFloat = 52
     @ScaledMetric(relativeTo: .subheadline) private var label: CGFloat = 14
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 8) {
             numbers
             bar
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SRDuelSpace.name)) } action: { director.dealFrame = $0 }
         .onChange(of: isTouching) { _, on in
-            director.isTouchingBar = on
-            if !on { grabbed = nil }
+            guard !on else { return }
+            grabbed = nil
+            director.releaseHandle()
         }
-    }
-
-    private var shown: DGStats {
-        guard let t = deal.poured else { return deal.stats }
-        return SRDuelBar.counted(deal.bar.landed(at: t), deal.stats)
     }
 
     private var numbers: some View {
-        HStack(alignment: .bottom, spacing: 0) {
-            ForEach(DGStat.allCases, id: \.self) { stat in
-                VStack(spacing: 7) {
-                    Text("\(shown[stat])").font(.system(size: min(figure, 76), weight: .heavy)).monospacedDigit().tracking(min(figure, 76) * -0.03).duelLine(min(figure, 76))
-                    HStack(spacing: 5) {
-                        SRDuelStatIcon(stat: stat).frame(width: 17, height: 17)
-                        Text(Self.name(stat)).font(.system(size: label, weight: .semibold)).duelLine(label)
-                    }
-                }
-                .lineLimit(1).minimumScaleFactor(0.5)
-                .frame(maxWidth: .infinity)
+        let x = deal.bar.tags(deal.stats), shown = deal.counted ?? deal.stats
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(DGStat.allCases.enumerated()), id: \.element) { i, stat in
+                // 第一点拼好了，那个数才出来；一点都没分到的淡着。
+                tag(stat, shown[stat])
+                    .opacity(shown[stat] > 0 ? 1 : deal.isReady ? 0.45 : 0)
+                    .animation(reduceMotion ? nil : .duelEase(0.2), value: shown[stat] > 0)
+                    .frame(width: 92)
+                    .offset(x: CGFloat(x[i]) - 46)
+                    .animation(reduceMotion ? nil : Self.follow, value: deal.stats)
             }
         }
-        .foregroundStyle(Color(duel: director.ink.ink))
+        .frame(width: CGFloat(deal.bar.width), height: 86, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(SRDuelLines.spoken(deal.stats))
     }
 
-    private var bar: some View {
-        let shape = deal.bar, ends = shape.handles(deal.stats)
-        return ZStack(alignment: .topLeading) {
-            ForEach(0..<shape.points, id: \.self) { cell($0) }
-            ForEach(0..<2, id: \.self) { j in handle(j, at: j == 0 ? ends.first : ends.second) }
+    private func tag(_ stat: DGStat, _ value: Int) -> some View {
+        let light = director.ink.isLight, tint = SRDuelInk.tint(stat, isLight: light), size = min(figure, 60)
+        return VStack(spacing: 8) {
+            Text("\(value)").font(.system(size: size, weight: .heavy)).monospacedDigit().tracking(size * -0.03).duelLine(size)
+                .foregroundStyle(Color(duel: light ? tint.main : tint.bright))
+                .modifier(SRDuelInked(isOn: light, width: 1.5))
+            HStack(spacing: 5) {
+                SRDuelStatShape(stat: stat).fill(Color(duel: tint.main))
+                    .background { if light { SRDuelStatShape(stat: stat).stroke(Color(duel: SRDuelInk.edge), style: StrokeStyle(lineWidth: 2.4, lineJoin: .round)) } }
+                    .frame(width: 17, height: 17)
+                Text(Self.name(stat)).font(.system(size: label, weight: .semibold)).duelLine(label).foregroundStyle(Color(duel: director.ink.ink))
+            }
         }
-        .frame(width: shape.width, height: 56, alignment: .topLeading)
+        .lineLimit(1).minimumScaleFactor(0.5)
+    }
+
+    private var bar: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<2, id: \.self) { j in SRDuelHandle(grains: director.grains, j: j, ink: director.ink, isHeld: deal.held == j).modifier(handled(j)) }
+        }
+        .frame(width: CGFloat(deal.bar.width), height: CGFloat(SRDuelBar.height), alignment: .topLeading)
         .contentShape(Rectangle())
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SRDuelSpace.name)) } action: { director.barFrame = $0 }
         .gesture(drag, including: director.canDeal ? .all : .none)
@@ -67,41 +75,75 @@ struct SRDuelDealView: View {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .updating($isTouching) { _, on, _ in on = true }
             .onChanged { g in
-                let j = grabbed ?? deal.bar.nearest(to: Double(g.startLocation.x), stats: deal.stats)
-                if grabbed == nil { grabbed = j; focused = j }
-                // 光按住不算拨，挪了才动。
-                if g.translation != .zero { director.moveHandle(j, to: deal.bar.value(at: Double(g.location.x))) }
+                if grabbed == nil { grabbed = director.grabHandle(at: Double(g.startLocation.x)); focused = grabbed }
+                if let grabbed { director.pullHandle(grabbed, to: Double(g.location.x)) }
             }
-            .onEnded { _ in grabbed = nil }
+            .onEnded { _ in grabbed = nil; director.releaseHandle() }
     }
 
-    @ViewBuilder private func cell(_ i: Int) -> some View {
-        let shape = deal.bar, x = shape.left + Double(i) * shape.unit + 1, wide = max(1, shape.unit - 2), color = Color(duel: SRDuelInk.bar(SRDuelBar.stat(i, deal.stats)))
-        let die = director.die.onScreen
-        let dx = die.x - (Double(director.barFrame.minX) + x - 1 + shape.unit / 2), dy = die.y - (Double(director.barFrame.minY) + 28)
-        if let pose = shape.pose(i, at: deal.poured ?? .infinity, dx: dx, dy: dy) {
-            let isFlying = pose.y != 0
-            RoundedRectangle(cornerRadius: isFlying ? 9 : 3).fill(color)
-                .frame(width: wide, height: 28)
-                .shadow(color: isFlying ? color : .clear, radius: isFlying ? 7 : 0)
-                .animation(reduceMotion ? nil : .duelEase(0.12), value: deal.stats)
-                .scaleEffect(x: pose.scaleX, y: pose.scaleY)
-                .offset(x: x + pose.x, y: 14 + pose.y)
-                .accessibilityHidden(true)
+    private func handled(_ j: Int) -> SRDuelHandleKeys { SRDuelHandleKeys(director: director, deal: deal, j: j, focused: $focused) }
+
+    fileprivate static let follow = Animation.timingCurve(0.2, 0.8, 0.3, 1, duration: 0.16)
+    private static func name(_ stat: DGStat) -> String { switch stat { case .hp: "生命"; case .stamina: "体力"; case .luck: "幸运" } }
+}
+
+/// 字外面一圈深墨：亮底上才有。
+private struct SRDuelInked: ViewModifier {
+    let isOn: Bool, width: CGFloat
+    func body(content: Content) -> some View {
+        content.background {
+            if isOn {
+                ZStack {
+                    ForEach(0..<12, id: \.self) { i in
+                        let a = Double(i) / 12 * 2 * .pi
+                        content.offset(x: width * CGFloat(cos(a)), y: width * CGFloat(sin(a)))
+                    }
+                }
+                .compositingGroup().colorMultiply(.black).accessibilityHidden(true)
+            }
         }
     }
+}
 
-    private func handle(_ j: Int, at x: Double) -> some View {
-        let slide = (director.hint.map { SRDuelLayout.hintSlide($0) } ?? 0) * (j == 0 ? 1 : -1)
-        return Capsule().fill(Color(duel: director.ink.ink))
-            .frame(width: 14, height: 48)
-            .background { Capsule().fill(Color(duel: director.ink.sky)).padding(-3) }
-            // 不会动就一直亮一圈，说的是同一件事：拨我。
-            .overlay { if reduceMotion, deal.isReady { Capsule().strokeBorder(Color(duel: director.ink.accent), lineWidth: 3).padding(-4) } }
-            .frame(width: 44, height: 56)
+/// 一个把手：中间一根柱，两边的小箭头说「能往左右拨」。
+private struct SRDuelHandle: View {
+    @ObservedObject var grains: SRDuelGrainModel
+    let j: Int, ink: SRDuelInk, isHeld: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let x = grains.value?.handleX(j) ?? 0
+        ZStack {
+            Path { p in
+                p.move(to: CGPoint(x: 11, y: 33.5)); p.addLine(to: CGPoint(x: 7, y: 38)); p.addLine(to: CGPoint(x: 11, y: 42.5))
+                p.move(to: CGPoint(x: 33, y: 33.5)); p.addLine(to: CGPoint(x: 37, y: 38)); p.addLine(to: CGPoint(x: 33, y: 42.5))
+            }
+            .stroke(Color(duel: ink.ink).opacity(0.75), style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+            RoundedRectangle(cornerRadius: 7).fill(Color(duel: ink.ink)).frame(width: 14, height: 68).scaleEffect(x: isHeld ? 1.25 : 1)
+            Path { p in for x in [20.0, 24] { p.move(to: CGPoint(x: x, y: 32)); p.addLine(to: CGPoint(x: x, y: 44)) } }
+                .stroke(Color(duel: ink.bg).opacity(0.55), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+        }
+        .frame(width: 44, height: 76)
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.47), radius: 2.5, y: 1)
+        .offset(x: CGFloat(x) - 22)
+        // 拎着的跟手，没拎的那个让开时滑过去。
+        .animation(reduceMotion || isHeld ? nil : SRDuelDealView.follow, value: grains.value?.stats)
+    }
+}
+
+/// 把手的键盘、读屏，和什么时候看得见。
+private struct SRDuelHandleKeys: ViewModifier {
+    @ObservedObject var director: SRDuelDirector
+    let deal: SRDuelDirector.Deal, j: Int
+    var focused: FocusState<Int?>.Binding
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
             .contentShape(Rectangle())
             .focusable(director.canDeal)
-            .focused($focused, equals: j)
+            .focused(focused, equals: j)
             .onKeyPress(keys: [.leftArrow, .rightArrow], phases: [.down, .repeat]) { press in
                 director.nudgeHandle(j, by: press.key == .rightArrow ? 1 : -1)
                 return .handled
@@ -116,12 +158,91 @@ struct SRDuelDealView: View {
                 @unknown default: break
                 }
             }
-            .opacity(deal.isReady ? 1 : 0)
-            .animation(reduceMotion ? nil : .duelEase(0.18), value: deal.isReady)
-            .offset(x: x - 22 + slide)
+            .opacity(director.canDeal ? 1 : 0)
+            .animation(reduceMotion ? nil : .duelEase(0.2), value: director.canDeal)
+    }
+}
+
+// MARK: 光点
+
+@MainActor final class SRDuelGrainModel: ObservableObject {
+    @Published var value: SRDuelGrains?
+    /// 画面用的钟，光点一闪一闪照它走。
+    var now = 0.0
+
+    /// 从三个小图标里各挑一把点。
+    static func shapes(_ count: Int) -> [DGStat: [(x: Double, y: Double)]] {
+        var out: [DGStat: [(x: Double, y: Double)]] = [:]
+        for stat in DGStat.allCases {
+            let path = SRDuelStatShape(stat: stat).path(in: CGRect(x: 0, y: 0, width: 48, height: 48))
+            out[stat] = SRDuelGlyph.points(count) { path.contains(CGPoint(x: Double($0) + 0.5, y: Double($1) + 0.5)) }
+        }
+        return out
+    }
+}
+
+/// 所有光点画在这一整张上，铺满全屏。
+struct SRDuelGrainLayer: View {
+    @ObservedObject var grains: SRDuelGrainModel
+    let isLight: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Canvas { context, _ in
+            guard let g = grains.value, g.isBroken, g.gone < 1 else { return }
+            if isLight { seal(context, g) }
+            var layer = context
+            layer.blendMode = isLight ? .normal : .plusLighter
+            var spots: [DGStat: GraphicsContext.ResolvedImage] = [:]
+            for stat in DGStat.allCases { if let image = SRDuelSpark.image(stat, isLight: isLight) { spots[stat] = context.resolve(Image(decorative: image, scale: 1)) } }
+            for grain in g.grains where grain.state != .waiting {
+                let look = g.look(grain, at: grains.now, isStill: reduceMotion)
+                guard look.opacity > 0.01, let spot = spots[grain.stat] else { continue }
+                layer.opacity = look.opacity
+                layer.draw(spot, in: CGRect(x: grain.x - look.radius, y: grain.y - look.radius, width: look.radius * 2, height: look.radius * 2))
+            }
+        }
     }
 
-    private static func name(_ stat: DGStat) -> String { switch stat { case .hp: "生命"; case .stamina: "体力"; case .luck: "幸运" } }
+    /// 亮纸上：每个小图形底下垫一个同色的实心，外面一圈深墨，颜色没动，靠这圈墨和纸分开。
+    private func seal(_ context: GraphicsContext, _ g: SRDuelGrains) {
+        let size = g.bar.figure, wide = size < 18 ? 1.7 : 2.2
+        for isFill in [false, true] {
+            for i in 0..<g.bar.points where g.ink[i] > 0 {
+                let stat = SRDuelBar.stat(i, g.stats), at = g.seat(i)
+                // 图标本身没有占满 24 格，照它自己的长边放大。
+                let raw = SRDuelStatShape(stat: stat).path(in: CGRect(x: 0, y: 0, width: 24, height: 24)), box = raw.boundingRect, k = size / max(1, Double(max(box.width, box.height)))
+                let path = raw.applying(CGAffineTransform(translationX: at.x, y: at.y).scaledBy(x: k, y: k).translatedBy(x: -box.midX, y: -box.midY))
+                var layer = context
+                layer.opacity = g.ink[i] * (1 - g.gone)
+                if isFill { layer.fill(path, with: .color(Color(duel: SRDuelInk.tint(stat, isLight: true).main))) } else {
+                    layer.stroke(path, with: .color(Color(duel: SRDuelInk.edge)), style: StrokeStyle(lineWidth: wide * 2, lineJoin: .round))
+                }
+            }
+        }
+    }
+}
+
+/// 一粒光：中间亮、边上化开。亮底上是实的一点。画一次，留着用。
+@MainActor private enum SRDuelSpark {
+    private static var made: [String: CGImage] = [:]
+
+    static func image(_ stat: DGStat, isLight: Bool) -> CGImage? {
+        let key = "\(stat.rawValue)\(isLight)"
+        if let old = made[key] { return old }
+        let n = 32, tint = SRDuelInk.tint(stat, isLight: isLight), main = SRGroundRGB(hex: tint.main), bright = SRGroundRGB(hex: tint.bright)
+        func stop(_ c: SRGroundRGB, _ a: Double) -> CGColor { CGColor(srgbRed: c.r / 255, green: c.g / 255, blue: c.b / 255, alpha: a) }
+        let stops: [(Double, CGColor)] = isLight
+            ? [(0, stop(bright, 1)), (0.42, stop(main, 1)), (0.56, stop(main, 1)), (0.72, stop(main, 0)), (1, stop(main, 0))]
+            : [(0, stop(bright, 1)), (0.22, stop(bright, 1)), (0.34, stop(main, 0.816)), (0.6, stop(main, 0.188)), (1, stop(main, 0))]
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let gradient = CGGradient(colorsSpace: space, colors: stops.map(\.1) as CFArray, locations: stops.map { CGFloat($0.0) }),
+              let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let middle = CGPoint(x: n / 2, y: n / 2)
+        c.drawRadialGradient(gradient, startCenter: middle, startRadius: 0, endCenter: middle, endRadius: CGFloat(n) / 2, options: [])
+        let image = c.makeImage()
+        made[key] = image
+        return image
+    }
 }
 
 // MARK: 纸条

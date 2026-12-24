@@ -12,7 +12,7 @@ enum SRDieShader {
     struct U {
         float4 place, turn, lens, eye, look, front;
         float4 base, ink, edge, glow, result, warm, gold;
-        float4 lamps, luck, text, shade, floorGlow, ground;
+        float4 lamps, luck, text, shade, floorGlow, ground, core;
     };
     struct V { packed_float3 p; packed_float3 n; packed_float2 q; float number; float seam; };
     struct Mid {
@@ -70,7 +70,7 @@ enum SRDieShader {
 
     fragment float4 srDieFragment(Mid in [[stage_in]], constant U& u [[buffer(1)]], texture2d_array<float> map [[texture(0)]], sampler smp [[sampler(0)]]) {
         const float t = u.eye.w, face = u.look.w, kind = u.front.w, dk = u.base.w, h = u.ink.w, lit = u.edge.w, sm = u.glow.w, fill = u.result.w, front = u.warm.w, dimN = u.gold.w;
-        const float gold = u.lamps.x, gild = u.lamps.y, ash = u.lamps.z, lw = u.lamps.w, lk = u.luck.x, cv = u.luck.y, au = u.luck.z, burn = u.luck.w, cool = u.text.x;
+        const float gold = u.lamps.x, gild = u.lamps.y, ash = u.lamps.z, lw = u.lamps.w, lk = u.luck.x, cv = u.luck.y, au = u.luck.z, burn = u.luck.w, cool = u.text.x, own = u.core.w, cr = u.ground.z, sw = u.ground.w;
         const float3 fn = u.front.xyz, base = u.base.xyz, ink = u.ink.xyz, edge = u.edge.xyz, glow = u.glow.xyz, res = u.result.xyz, lc = u.warm.xyz, gm = u.gold.xyz;
         const float3 grey = float3(0.3, 0.59, 0.11);
         const float3 o = in.o; const float2 q = in.q; const float f = in.number;
@@ -85,6 +85,8 @@ enum SRDieShader {
             kp = smoothstep(bf, bf + 0.05, bn);
             em = exp(-abs(bn - bf - 0.02) * 26.0) * (1.0 - smoothstep(0.8, 1.0, burn));
         }
+        /* 刻痕：你那颗从头到尾都是这一套暗刻字，亮的只有停稳后朝人的那一面。换的是灯，不是字 */
+        float cut = clamp(dimN * (1.0 - me * mix(1.0, lit, own)) * (1.0 - own * la * (1.0 - lit)), 0.0, 1.0);
         float bloom = la * (1.0 - la) * 4.0, A = max(au * kp, me * lw), gs = max(au * kp * gild, lw);
         la = max(la * kp, me * lw) * (1.0 - 0.35 * dimN * (1.0 - me));
         float3 RV = reflect(-VW, W), G = mix(mix(glow, gm, gs * 0.8), res, go);
@@ -129,20 +131,40 @@ enum SRDieShader {
             I = (mix(G, float3(1.0), 0.55) * (1.0 - smoothstep(0.045, 0.10, b)) * 0.9 + G * exp(-b * 5.5) * 0.55) * al * mix(1.0, fl, step(h, 0.6));
         }
 
-        /* 外壳 */
+        /* 灯在肚子里的哪儿：滚的时候被甩来甩去，停下来靠住朝人的那一面 */
+        float3 lp = u.core.xyz, lq = o + rd * 0.42 - lp;
+        float ld = dot(lq, lq), near = exp(-dot(o - lp, o - lp) * 1.15);
+        I = I * (0.42 + 1.25 * exp(-ld * 1.5)) + mix(G, float3(1.0, 0.98, 0.94), 0.4) * exp(-ld * (kind > 2.5 ? 9.0 : 5.5)) * (kind < 0.5 ? 0.85 : kind < 1.5 ? 0.95 : kind < 2.5 ? 0.55 : 0.7);
+
+        /* 外壳：掷前掷后都是这一层。暗石头，倒角，一处高光；点没点着只差里面那盏灯 */
         float lm = dot(base, grey);
         float3 B = mix(base, edge, E * 0.42 * (1.0 - 0.55 * lm));
         float sh = 0.40 + 0.34 * hm + 0.42 * d;
         if (kind > 0.5 && kind < 1.5) B *= 0.93 + 0.12 * noise3(o * float3(26.0, 7.0, 26.0));
         if (kind > 1.5 && kind < 2.5) B *= 0.72 + 0.5 * noise3(o * 7.0) * noise3(o * 19.0 + 3.0) + 0.12;
         float3 C = B * sh * mix(1.0, dk, lm);
-        C *= 1.0 - (kind < 1.5 ? 0.46 : 0.30) * lit;
         float tr = kind < 0.5 ? 0.86 : kind < 1.5 ? 0.42 : kind < 2.5 ? 0.55 : 0.35;
-        C *= 1.0 - tr * clamp(h, 0.0, 1.0);
-        C += I * h;
+        C *= (kind < 1.5 ? 0.50 : 0.60) * (1.0 - tr * clamp(max(h, 0.32), 0.0, 1.0));
+        /* 四种料：星尘是透光的黑曜石，纸是压出来的纤维，雪地是挂霜的石头，城市是磨过的石板 */
+        if (kind > 0.5 && kind < 1.5) C *= 0.86 + 0.34 * noise3(o * float3(9.0, 34.0, 9.0) + 2.0) * noise3(o * float3(40.0, 7.0, 40.0));
+        else if (kind > 1.5 && kind < 2.5) {
+            float fz = smoothstep(0.50, 0.72, noise3(o * 2.7 + 5.0) * 0.62 + noise3(o * 12.0) * 0.30 + E * 0.20 + 0.10 * W.y);
+            C = mix(C, float3(0.70, 0.78, 0.88) * (0.20 + 0.42 * hm + 0.22 * d), fz * 0.62);
+            C += float3(0.9, 0.95, 1.0) * step(0.985, hash1(floor(o * 30.0))) * fz * 0.35 * (0.4 + d);
+        } else if (kind > 2.5) {
+            float sp = hash1(floor(o * 46.0));
+            C *= 0.78 + 0.30 * noise3(o * 5.0) + 0.26 * step(0.86, sp) - 0.18 * step(sp, 0.12);
+        }
+        C += I * h * (1.0 - 0.90 * me * lit);
         float3 Hh = normalize(L + VW);
-        float gl = (1.0 - 0.9 * me * max(lit, h)) * (1.0 - 0.45 * lit) * (kind < 0.5 ? 0.8 : kind < 1.5 ? 0.16 : kind < 2.5 ? 0.22 : 1.15);
+        float gl = (1.0 - 0.9 * me * max(lit, h)) * 0.62 * (kind < 0.5 ? 0.8 : kind < 1.5 ? 0.16 : kind < 2.5 ? 0.22 : 1.15);
         C += gl * (pow(max(dot(W, Hh), 0.0), kind > 2.5 ? 120.0 : 70.0) * 0.55 + fr * (0.16 + 0.2 * W.y));
+        /* 每条棱同一套倒角：背光也有一道底，朝光的更亮 */
+        {
+            float bv = smoothstep(0.12, 0.85, E), fa = clamp(0.5 + 0.5 * dot(W, normalize(L + VW * 0.35)), 0.0, 1.0);
+            float3 ec = edge * 0.85 + 0.22 * dot(edge, float3(0.33));
+            C += ec * bv * (0.085 + 0.30 * fa * fa) * (kind > 0.5 && kind < 1.5 ? 0.72 : 1.0);
+        }
 
         /* 棱上的金：每套一种长法 */
         float nk = 0.0;
@@ -180,8 +202,9 @@ enum SRDieShader {
             float2 k = float2(-0.007, 0.007);
             float bev = clamp((carved(map, smp, u, f, q + k) - carved(map, smp, u, f, q - k)) * 2.6, -1.0, 1.0);
             float rim = 1.0 - smoothstep(0.0, 0.22, abs(s));
-            float3 nc = ink * (0.62 + 0.5 * hm);
-            if (kind > 0.5 && kind < 1.5) nc = mix(nc, base * 0.05, smoothstep(0.06, 0.34, h) * 0.97 * (1.0 - lit * me));
+            float il = dot(ink, grey), em0 = clamp(0.44 + 1.1 * h, 0.0, 1.0);
+            float3 ig = mix(mix(ink, G, il < 0.4 ? 1.0 : 0.35), float3(1.0), 0.12);
+            float3 nc = mix(C * 0.45, ig, em0 * (0.78 + 0.22 * smoothstep(0.0, 0.3, s)));
             nc = mix(nc, float3(dot(nc, grey)) * float3(0.97, 1.0, 1.06), cool * kp * (1.0 - lit * me));
             float3 ll = lc * (0.72 + 0.36 * hm) * (1.0 + 0.35 * h), mg = metalSheen(RV, q, gm, t);
             if (kind > 0.5 && kind < 1.5) mg *= 0.92 + 0.20 * noise3(float3(q * 30.0, 2.0));
@@ -226,12 +249,13 @@ enum SRDieShader {
                 C += lc * bloom * 0.25;
             }
             C += float3(1.0, 0.42, 0.10) * em * step(0.002, max(clamp(lk - f + 1.0, 0.0, 1.0) * step(f, 5.5), au * 0.5)) * 1.1;
-            float con = abs(lm - dot(ink, grey));
-            C *= 1.0 - (0.34 * smoothstep(-0.16, 0.0, s) * (1.0 - inn)) * (con < 0.35 ? 1.0 : 0.45);
-            if (kind > 0.5 && kind < 1.5) rim *= 1.0 - smoothstep(0.06, 0.34, h);
-            else C *= 1.0 - 0.62 * h * (1.0 - lit) * (1.0 - inn) * smoothstep(-0.62, -0.04, s) * step(0.35, dot(ink, float3(0.33)));
-            C = mix(C, mix(nc, C * 0.55, clamp(dimN * (1.0 - me), 0.0, 1.0)), inn);
-            C += rim * bev * 0.20 * (1.0 - 0.7 * lit * me);
+            C += G * exp(-clamp(-s, 0.0, 1.0) * 9.0) * (0.05 + 0.16 * h) * (1.0 - inn) * (1.0 - dimN) * (1.0 - la);
+            /* 刻痕边上的一点余光，只有你那颗有 */
+            C += mix(G, float3(1.0), 0.15) * exp(-abs(s) * 24.0) * (kind < 0.5 ? 1.35 : kind < 1.5 ? 1.0 : kind < 2.5 ? 2.1 : 1.7) * (0.13 + 0.42 * h) * (1.0 - lit) * own * (1.0 - la);
+            C *= 1.0 - 0.34 * smoothstep(-0.16, 0.0, s) * (1.0 - inn);
+            C *= 1.0 - 0.62 * h * (1.0 - lit) * (1.0 - inn) * smoothstep(-0.62, -0.04, s) * step(0.35, dot(ink, float3(0.33))) * (1.0 - own * dimN);
+            C = mix(C, mix(nc, C * 0.55, cut), inn);
+            C += rim * bev * 0.26 * (1.0 - 0.7 * lit * me);
             if (me > 0.5 && lit > 0.001) {
                 float hot = smoothstep(-0.02, 0.34, s);
                 float gr = kind < 0.5 ? 0.84 + 0.32 * noise3(float3(q * 34.0, t * 0.8)) : kind < 1.5 ? 0.86 + 0.22 * noise3(float3(q * float2(60.0, 16.0), 1.0)) : kind < 2.5 ? 0.74 + 0.5 * noise3(float3(q * 20.0, t * 1.1)) : 1.0;
@@ -249,9 +273,22 @@ enum SRDieShader {
             }
         }
         /* 缝：光先从棱里漏出来，靠近那一面的最亮 */
-        float se = pow(E, kind > 2.5 ? 2.4 : 1.5) * sm * (0.16 + 0.84 * fo);
+        float se = pow(E, kind > 2.5 ? 2.4 : 1.5) * (sm * (0.16 + 0.84 * fo) * (1.0 - 0.75 * clamp(h * 1.4 - 0.3, 0.0, 1.0) * (1.0 - lit)) + h * near * (1.0 - lit) * 0.95);
         C += mix(G, float3(1.0), kind > 2.5 ? 0.55 * smoothstep(0.7, 1.0, E) : 0.18 * E) * se * (kind > 2.5 ? 1.05 : 0.62);
         C = mix(C, float3(dot(C, grey)) * 0.62, ash);
+        /* 掷出 20（cr）：朝人的那一面压黑，数字自己亮、笔画粗一点、边上不带晕；光从那一面的三条边往外漏到旁边几面。
+           sw 是扫过去的那道亮，只走别的面和棱。这一段盖在最后，前面任何光都碰不到数字 */
+        if (cr > 0.001) {
+            float glint = pow(E, 1.3);
+            float3 wt = mix(G, float3(1.0), 0.72);
+            if (me > 0.5) {
+                float s2 = s + 0.05, aa = max(aw, 0.004) * 0.75, inn = smoothstep(-aa, aa, s2);
+                C = mix(C, mix(base * 0.045 + G * (0.012 + 0.10 * smoothstep(0.20, 0.30, ed)), mix(G, float3(1.0), 0.24 + 0.62 * smoothstep(0.03, 0.34, s2)), inn), cr);
+            } else {
+                float nr = exp(-max(rad - 0.42, 0.0) * 4.5), band = (abs(dot(o, normalize(cross(fn, float3(0.3, 0.9, 0.1)))) - (sw * 3.0 - 1.5))) / 0.24, bd = exp(-band * band);
+                C = mix(C, C * 0.8 + G * nr * 0.75 + wt * (glint * (0.25 + 1.1 * nr) + bd * (0.30 + 0.7 * glint)), cr);
+            }
+        }
         return float4(clamp(C, 0.0, 1.0), 1.0);
     }
 
@@ -266,6 +303,8 @@ enum SRDieShader {
         float r = length(in.p), y = u.ground.x, a = 1.0 + y * 0.5, k = u.floorGlow.w;
         if (r > 4.0) return float4(0.0);
         float sh = u.shade.w * (exp(-r * r / (0.62 * a * a)) * 0.75 + exp(-r * r / (1.5 * a * a)) * 0.35) / (a * a);
+        /* 贴着地的时候，脚底下那一块压实 */
+        sh = max(sh, min(1.0, u.shade.w * 1.45) * exp(-pow(r / 0.80, 5.0)) * (1.0 - smoothstep(0.0, 0.55, y)));
         float z = 0.75 + y, l = z / pow(z * z + r * r, 1.5) * 0.66 * (1.0 - smoothstep(1.6, 4.0, r)) * (0.25 + 0.75 * smoothstep(0.45, 1.15, r)) * k;
         return float4(u.shade.xyz * sh + u.floorGlow.xyz * l, clamp(sh + l * u.ground.y, 0.0, 1.0));
     }

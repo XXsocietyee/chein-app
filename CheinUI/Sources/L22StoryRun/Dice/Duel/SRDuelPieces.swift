@@ -66,14 +66,10 @@ enum SRDuelIcon {
         return p.applying(CGAffineTransform(translationX: rect.midX - 12 * k, y: rect.midY - 12 * k).scaledBy(x: k, y: k))
     }
 }
-struct SRDuelStatIcon: View {
+struct SRDuelStatShape: Shape {
     let stat: DGStat
-    var body: some View {
-        switch stat {
-        case .hp: SRDuelHeart().fill(Color(duel: SRDuelInk.hp))
-        case .stamina: SRDuelBolt().fill(Color(duel: "#e8a800"))
-        case .luck: SRDuelStar().fill(Color(duel: "#2fb255"))
-        }
+    func path(in rect: CGRect) -> Path {
+        switch stat { case .hp: SRDuelHeart().path(in: rect); case .stamina: SRDuelBolt().path(in: rect); case .luck: SRDuelStar().path(in: rect) }
     }
 }
 
@@ -86,10 +82,12 @@ struct SRDuelRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let isMany = director.bonuses.count > 8
-        HStack(spacing: isMany ? 2 : 7) {
+        let count = director.bonuses.count, gap = SRDuelType.rowGap(count)
+        let natural = director.bonuses.map { SRDuelType.rowPiece($0.kind, count: count, hasSlip: !director.input.clue.isEmpty) }
+        let slots = SRDuelLayout.rowWidths(natural, gap: gap, available: director.camera.width - 48)
+        HStack(spacing: CGFloat(gap)) {
             ForEach(Array(director.bonuses.enumerated()), id: \.offset) { i, bonus in
-                piece(bonus, isMany: isMany)
+                piece(bonus, natural: natural[i], slot: slots[i])
                     .modifier(SRDuelFlying(pose: flights.pieces.indices.contains(i) ? flights.pieces[i] : .init()))
                     // 量的是它原来的格子，飞起来也不变。
                     .background {
@@ -105,15 +103,16 @@ struct SRDuelRow: View {
         .accessibilityHidden(true)   // 骰子那一格会念
     }
 
-    private func piece(_ bonus: DGBonus, isMany: Bool) -> some View {
+    private func piece(_ bonus: DGBonus, natural: Double, slot: Double) -> some View {
         Group {
             switch bonus.kind {
             case .hp: SRDuelHeart().fill(Color(duel: SRDuelInk.hp)).frame(width: 28, height: 28)
             case .clue where !director.input.clue.isEmpty: slip
-            default: art(bonus, edge: isMany ? 36 : 42)
+            default: art(bonus, edge: CGFloat(natural))
             }
         }
-        .frame(minWidth: 28, minHeight: 44)
+        // 格子收窄了，图不缩，从格子左边起往右压过去，和网页一样。
+        .frame(width: CGFloat(slot), height: 44, alignment: slot < natural ? .leading : .center)
         .overlay(alignment: .bottomTrailing) {
             if bonus.value > 1 {
                 Text("+\(bonus.value)").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color(duel: director.ink.ink)).fixedSize().duelLine(13).offset(x: 5, y: 1)
@@ -200,7 +199,7 @@ struct SRDuelFlightLayer: View {
     }
 
     private static func tail(_ c: GraphicsContext, _ t: SRDuelFlightModel.Trail, _ now: Double, _ look: DGLook, _ ink: Color, _ accent: Color) {
-        let u = SRDuelLayout.clamp((now - t.born) / SRDuelFlightModel.trailLife, 0, 1), e = 1 - (1 - u) * (1 - u), k = 1 - 0.8 * e
+        let u = SRDuelLayout.clamp((now - t.born) / SRDuelFlightModel.trailLife, 0, 1), e = SRDuelLead.curve(u, 0, 0, 0.58, 1), k = 1 - 0.8 * e
         var g = c
         g.opacity = 0.6 * (1 - e)
         g.translateBy(x: t.x, y: t.y)
@@ -208,7 +207,7 @@ struct SRDuelFlightLayer: View {
         switch look {
         case .stardust: g.fill(Path(ellipseIn: CGRect(x: -3.5, y: -3.5, width: 7, height: 7)), with: .color(ink))
         case .paper:
-            g.rotate(by: .degrees(30))
+            g.rotate(by: .degrees(30 * (1 - e)))
             g.fill(Path(roundedRect: CGRect(x: -3.5, y: -3.5, width: 7, height: 7), cornerRadius: 1), with: .color(accent))
         case .survival: g.fill(Path(CGRect(x: -1, y: -6, width: 2, height: 12)), with: .color(ink))
         case .cyber: g.fill(Path(CGRect(x: -4.5, y: -1.5, width: 9, height: 3)), with: .color(accent))
