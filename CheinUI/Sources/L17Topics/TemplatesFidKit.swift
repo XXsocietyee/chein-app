@@ -807,6 +807,11 @@ struct L17TplStateBlock: View {
     }
 }
 
+/// A text link that keeps a 44 pt hit area without adding to the line's height (proto `.r2a-status button`, `.r2-hero-meta`).
+enum L17TplHit {
+    static var outset: CGFloat { CheinRadius.s }
+}
+
 /// `.r2a-status`: a dot + word, and a trailing accent link.
 struct L17TplStatusLine: View {
     let tint: Color
@@ -823,10 +828,12 @@ struct L17TplStatusLine: View {
             Spacer(minLength: 0)
             if let link, let action {
                 Button(action: action) {
+                    // proto .r2a-status: the row is as tall as its 15 pt line; the 44 pt hit area reaches past it.
                     Text(link.text(lang))
                         .foregroundStyle(CheinColor.accent)
-                        .frame(minHeight: CheinHit.minimum)
+                        .padding(.vertical, L17TplHit.outset)
                         .contentShape(Rectangle())
+                        .padding(.vertical, -L17TplHit.outset)
                 }
                 .buttonStyle(L17PressStyle())
             }

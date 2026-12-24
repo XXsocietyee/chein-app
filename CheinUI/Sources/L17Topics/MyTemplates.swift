@@ -644,7 +644,7 @@ struct L17MyTemplates: View {
                 let laneID = "live-\(live.kind)-\(live.id)"
                 L17LiveCache.projectRefs[laneID] = (live.kind, live.id)
                 return L17MyTplRow(
-                    id: laneID, gameID: laneID, title: L17Live.copy(live.title), cover: nil, symbol: "sparkles",
+                    id: laneID, gameID: laneID, title: L17Live.copy(live.title), cover: L17Pic.liveRowCover(live.title), symbol: "sparkles",
                     status: Self.status(live),
                     note: live.state == "offline" ? L17Copy("已下架 · 可以重新发布", "Taken down · You can publish again") : L17Live.copy(live.when),
                     live: true, serverState: live.state, serverID: live.kind == "template" ? live.id : nil
