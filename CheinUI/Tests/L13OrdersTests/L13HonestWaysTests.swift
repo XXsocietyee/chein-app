@@ -83,3 +83,10 @@ import Testing
     #expect(!L13CouponDetailView.showsNoCode(phase: .ready, live: true))
     #expect(!L13CouponDetailView.showsNoCode(phase: .serviceDisabled, live: true))
 }
+
+/// ticket-detail (ui-3, 12-24): no offline code in 1.0; live never shows 离线码 or the cached-content banner.
+@MainActor @Test func liveNeverMentionsAnOfflineCode() {
+    #expect(!L13TicketDetailView.showsOffline("offline", hasData: true))
+    #expect(L13TicketDetailView.showsOffline("offline", hasData: false))
+    #expect(!L13TicketDetailView.showsOffline("normal", hasData: false))
+}

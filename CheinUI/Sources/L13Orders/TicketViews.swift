@@ -1469,6 +1469,14 @@ struct L13TicketDetailView: View {
         _land = State(initialValue: state == "landscape")
     }
 
+    /// The sample `offline` picture (cached content, 离线码). Live has no offline code: codes are issued by the server
+    /// and kept in memory, so without a network the page shows its error block with 重试 (ui-3, 12-24).
+    private var offline: Bool { Self.showsOffline(live, hasData: session.data != nil) }
+
+    static func showsOffline(_ live: String, hasData: Bool) -> Bool {
+        !hasData && live == "offline"
+    }
+
     /// This ticket's order. QA-384: live, nil until it is read (`readOrder`), never a sample or another order; its
     /// facts are left out until then.
     private var order: L13Order? { session.order(id: ticket.orderID) }
@@ -1549,7 +1557,7 @@ struct L13TicketDetailView: View {
     private var present: some View {
         ScrollView {
             VStack(spacing: 0) {
-                if live == "offline" {
+                if offline {
                     L13ErrBanner(copy: L13Copy.offlineBanner)
                         .padding(.bottom, CheinRadius.s)
                 }
@@ -1724,7 +1732,7 @@ struct L13TicketDetailView: View {
                     }
                     .padding(12)
                     .rotationEffect(.degrees(land && typeSize > .large ? 90 : 0))
-                    .overlay { if live != "offline" { L13ScanBand() } }
+                    .overlay { if !offline { L13ScanBand() } }
                 }
                 .buttonStyle(L13PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: "入场码，轻点刷新", en: "Entry code, tap to refresh").text(lang)))
@@ -1762,7 +1770,7 @@ struct L13TicketDetailView: View {
     private var countdown: some View {
         VStack(spacing: 8) {
             Group {
-                if live == "offline" {
+                if offline {
                     Text(L13Copy.offlineCode.text(lang))
                 } else if live == "error" {
                     Text(L13Copy.codeMissing.text(lang))
@@ -1776,7 +1784,7 @@ struct L13TicketDetailView: View {
             .font(.chein(.footnote))
             .foregroundStyle(CheinPaper.ink2)
             .multilineTextAlignment(.center)
-            if live != "error" && live != "offline" {
+            if live != "error" && !offline {
                 Capsule()
                     .fill(CheinPaper.fill)
                     .frame(width: 120, height: 4)
@@ -2034,7 +2042,7 @@ struct L13TicketDetailView: View {
 
     private func tick() async {
         guard live == "normal" || live == "landscape" || live == "offline" else { return }
-        let spoken = live != "offline"
+        let spoken = !offline
         var silent = 0
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
