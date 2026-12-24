@@ -79,6 +79,8 @@ struct TemplateEditorScreen: View {
     /// Live: the signed-in account the local copy belongs to.
     private var account: String? { liveBuild ? CheinData.resolve(Studio2Account.self)?.id() : nil }
     @State private var restored = false
+    /// The own template was read into the form; appearing again (back from a pushed page) doesn't read it again.
+    @State private var ownLoaded = false
     /// One editor visit = one template on the server (`l18SaveTemplate`'s coordinator).
     @State private var visit = UUID()
     /// Opened from a story (`from=story`): 完成 checks only the title and the game, saves, and hands the template back.
@@ -281,6 +283,15 @@ struct TemplateEditorScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             if !draft.modules.contains("finish"), let message = errors["finish"] {
                 L18ErrorLine(copy: zh(message)).padding(.horizontal, CheinSpace.side).padding(.top, CheinSpace.cardGap).id("finish")
+            }
+            if draft.gameLocked {
+                // An own template whose game part this form can't show: name, cover, 类别, 奖励 and 剧情 stay editable.
+                sectionHead(CheinCopy(zh: "玩法", en: "Games"))
+                L18Label(copy: CheinCopy(zh: "此玩法部分内容无法在此编辑", en: "Parts of this game can’t be edited here"),
+                         style: .subhead, color: CheinColor.textSecondary)
+                    .padding(CheinSpace.side)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .l18Card(radius: CheinRadius.card)
             }
             ForEach(draft.modules, id: \.self) { key in
                 if key == "finish" { finishSections.transition(.l18TplInsert) }
@@ -901,7 +912,7 @@ struct TemplateEditorScreen: View {
 
     @ViewBuilder
     private var addModuleButton: some View {
-        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) && !(liveBuild && $0.key == "voice") }
+        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) && !(liveBuild && $0.key == "voice") && !(draft.gameLocked && $0.key == "finish") }
         if draft.modules.isEmpty {
             VStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: "tray").font(.chein(.title2)).foregroundStyle(CheinColor.textSecondary).frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -1101,7 +1112,7 @@ struct TemplateEditorScreen: View {
         guard !reloading else { return }
         reloading = true
         if editID != nil {
-            Task { @MainActor in await loadOwnTemplate() }
+            Task { @MainActor in await loadOwnTemplate(again: true) }
             return
         }
         Task { @MainActor in
@@ -1122,12 +1133,14 @@ struct TemplateEditorScreen: View {
         case .cats: catSheet
         case .add: addSheet
         case .more:
-            L18MenuSheet(title: L18Copy.more, items: [
+            // Editing an own template: no 保存草稿 (a draft write on a published template is not confirmed safe).
+            let moreItems: [L18MenuItem?] = [
                 L18MenuItem(id: "preview", title: CheinCopy(zh: "查看预览", en: "View preview")),
-                L18MenuItem(id: "draft", title: CheinCopy(zh: "保存草稿", en: "Save draft")),
+                editID == nil ? L18MenuItem(id: "draft", title: CheinCopy(zh: "保存草稿", en: "Save draft")) : nil,
                 L18MenuItem(id: "share", title: CheinCopy(zh: "分享给合作者", en: "Share with collaborators")),
                 L18MenuItem(id: "discard", title: CheinCopy(zh: "放弃编辑", en: "Discard edits"), destructive: true)
-            ]) { item in
+            ]
+            L18MenuSheet(title: L18Copy.more, items: moreItems.compactMap { $0 }) { item in
                 overlay = nil
                 // Prototype preview2 / share: the action sheet closes first, the next sheet rises 0.32 s later.
                 if item.id == "preview" || item.id == "share" {
@@ -1416,7 +1429,7 @@ struct TemplateEditorScreen: View {
     }
 
     private var addSheet: some View {
-        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) && !(liveBuild && $0.key == "voice") }
+        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) && !(liveBuild && $0.key == "voice") && !(draft.gameLocked && $0.key == "finish") }
         return pickerSheet(L18SheetHeader(title: CheinCopy(zh: "添加模块", en: "Add module"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 if left.isEmpty {
@@ -2466,7 +2479,7 @@ struct TemplateEditorScreen: View {
         }
         if mode == .publish {
             if trimmed(draft.highlights).isEmpty { found["desc"] = "请填写玩法看点" }
-            if draft.categories.isEmpty { found["cats"] = "请选择至少一个玩法类别" }
+            if draft.categories.isEmpty && draft.categoryIDs.isEmpty { found["cats"] = "请选择至少一个玩法类别" }
             if !draft.rules.contains(where: { !trimmed($0).isEmpty }) { found["rules"] = "请至少写一步玩法规则" }
             if let game = gameIssue(draft) { found["finish"] = game }
             if draft.modules.contains("reward") {
@@ -2484,6 +2497,8 @@ struct TemplateEditorScreen: View {
 
     /// A chosen game and the fields that game cannot do without.
     static func gameIssue(_ draft: L18TemplateDraft) -> String? {
+        // A locked game part is sent back as the server has it.
+        if draft.gameLocked { return nil }
         if !draft.modules.contains("finish") || draft.game.isEmpty { return "请添加「玩法」并选一个玩法，这是节点体验的核心" }
         if draft.game == "qaText", trimmed(draft.question).isEmpty || trimmed(draft.answer).isEmpty { return "请填写问题和正确答案" }
         if draft.game == "qaPick" {
@@ -2563,8 +2578,8 @@ struct TemplateEditorScreen: View {
 
     /// Live, editing one of the author's own templates: the server's template into the form. A failed read is the
     /// page's error state (重新加载 reads again); another account's template its no-access state.
-    private func loadOwnTemplate() async {
-        guard let editID, let data = CheinData.resolve(L18PublishData.self) else { return }
+    private func loadOwnTemplate(again: Bool = false) async {
+        guard let editID, again || !ownLoaded, let data = CheinData.resolve(L18PublishData.self) else { return }
         guard data.l18SignedIn else {
             reloading = false
             live = "signed-out"
@@ -2575,6 +2590,7 @@ struct TemplateEditorScreen: View {
         reloading = false
         switch result {
         case .loaded(let form):
+            ownLoaded = true
             draft = EditorDraft(wire: form)
             dirty = false
             errors = [:]
@@ -3694,6 +3710,8 @@ private struct EditorDraft: Equatable, Codable {
     var hint3 = ""
     var tools: [String] = []
     var materials = ""
+    /// An own template whose game part the form can't show (`L18TemplateDraft.gameLocked`).
+    var gameLocked = false
 
     /// The form as plain values for `l18SaveTemplate`.
     var wire: L18TemplateDraft {
@@ -3710,7 +3728,7 @@ private struct EditorDraft: Equatable, Codable {
             rewardCoupon: rwCoupon, coupon: coupon, rewardMedal: rwMedal, medalImage: medalImg, medalName: medalName,
             medalStyle: medalStyle, voice: voice, tries: tries, revealAnswer: reveal == "yes", hints: hint,
             hint1: hint1, hint2: hint2, hint3: hint3, tools: tools
-        )
+        ).locked(gameLocked)
     }
 
     static let errorOrder = ["title", "finish", "story", "rules", "desc", "cats", "reward", "voice"]
@@ -3835,6 +3853,7 @@ extension EditorDraft {
         hint2 = form.hint2
         hint3 = form.hint3
         tools = form.tools
+        gameLocked = form.gameLocked
     }
 }
 
@@ -4390,4 +4409,12 @@ struct TemplateBasicsForm: View {
 
 #Preview("template-editor · load-op") {
     NavigationStack { TemplateEditorScreen(state: "load-op") }
+}
+
+private extension L18TemplateDraft {
+    func locked(_ on: Bool) -> L18TemplateDraft {
+        var copy = self
+        copy.gameLocked = on
+        return copy
+    }
 }

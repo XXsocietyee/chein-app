@@ -231,6 +231,9 @@ public struct L18TemplateDraft: Sendable, Equatable {
     public var hint3: String
     /// Game tools: `cost`, `reward`, `clue`, `uses`, `vote`, `voice`, `music`.
     public var tools: [String]
+    /// An own template whose game part the form can't show (two games, a game the form has none for, an old question in
+    /// the root fields): the game part is not editable and nothing of it is sent changed.
+    public var gameLocked: Bool = false
 
     public init(title: String = "", cover: String = "", highlights: String = "", categories: [String] = [],
                 categoryIDs: [Int] = [], materials: String = "", rules: [String] = [], modules: [String] = ["finish", "reward"], game: String = "",
