@@ -682,6 +682,8 @@ struct L05ShareSheet: View {
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinSpace.sectionTop)
         .frame(maxWidth: .infinity, alignment: .top)
+        // The kit body: the medium sheet is as tall as the share row, not half the screen.
+        .cheinSheetBody()
     }
 }
 

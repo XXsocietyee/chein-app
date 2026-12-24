@@ -54,6 +54,27 @@ class DragsLeaveTheLeadingEdge(unittest.TestCase):
         text = read(L05 / "JourneyReportScrubber.swift")
         self.assertIn("locked = value.startLocation.x < CheinSpace.sectionTop ? .vertical", text)
 
+    def test_badge_3d_stage(self) -> None:
+        text = read(L05 / "AlbumBadges.swift")
+        target = text[text.index("@ViewBuilder private var target: some View"):]
+        target = target[:target.index("private var face")]
+        self.assertIn(".contentShape(Rectangle())\n            // The turn starts away from the screen edges", target)
+        self.assertIn(".padding(.horizontal, CheinSpace.sectionTop)", target)
+
+
+class SheetsFollowTheirContent(unittest.TestCase):
+    """Check 2: short sheets hug their content through the kit and have their close in the kit's place."""
+
+    def test_l05_share_sheet_uses_the_kit_body(self) -> None:
+        text = read(L05 / "Chrome.swift")
+        body = text[text.index("struct L05ShareSheet: View"):text.index("struct L05Cover: Identifiable")]
+        self.assertIn(".cheinSheetBody()", body)
+
+    def test_badge_3d_share_has_the_bar_close(self) -> None:
+        text = read(L05 / "AlbumBadges.swift")
+        self.assertIn('L05DragSheet(full: false, title: CheinCopy(zh: "分享", en: "Share"), onDismiss: { share = false })', text)
+        self.assertNotIn('L05SheetHost(full: false, token: "share"', text)
+
 
 if __name__ == "__main__":
     unittest.main()

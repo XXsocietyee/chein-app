@@ -393,7 +393,8 @@ struct Badge3DPage: View {
         }
         .overlay {
             if share {
-                L05SheetHost(full: false, token: "share", onDismiss: { share = false }) {
+                // The bar sheet: Close where the kit puts it, as on the promo and report share sheets.
+                L05DragSheet(full: false, title: CheinCopy(zh: "分享", en: "Share"), onDismiss: { share = false }) {
                     L05ShareSheet { outcome in
                         share = false
                         toast = outcome
@@ -528,6 +529,8 @@ private struct L05AlbMedalStage: View {
         let stage = medal
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
+            // The turn starts away from the screen edges, so the edge swipe back stays the system's.
+            .padding(.horizontal, CheinSpace.sectionTop)
         if still {
             Button { flip() } label: { stage }
                 .buttonStyle(L05AlbPress())
