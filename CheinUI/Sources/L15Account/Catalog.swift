@@ -15,7 +15,7 @@ public enum L15Account {
         CheinPageSpec(id: "login-password", title: "登录密码", states: ["normal"] + LoginPasswordSample.pageStates),
         CheinPageSpec(id: "about", title: "关于", states: ["normal", "update"]),
         CheinPageSpec(id: "marketing", title: "营销消息与优惠券", states: ["normal", "loading", "empty", "error", "failed", "signed-out"]),
-        CheinPageSpec(id: "privacy", title: "隐私保护", states: ["normal", "pending", "submitting", "error", "media-empty", "signed-out", "agree-error", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied"]),
+        CheinPageSpec(id: "privacy", title: "隐私保护", states: ["normal", "pending", "submitting", "error", "media-empty", "signed-out", "agree-error", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied", "live"]),
         CheinPageSpec(id: "consent-record", title: "同意记录", states: ["normal", "loading", "loading-more", "end", "empty", "error", "signed-out"]),
         CheinPageSpec(id: "legal", title: "用户服务协议", states: ["normal", "deregister", "loading", "error"]),
         CheinPageSpec(id: "deregister", title: "账号注销", states: ["normal", "wechat", "submitting", "pending", "cooling-ended", "blocked", "loading", "error", "signed-out", "no-permission", "verify-unavailable", "sms-error", "apply-error", "cancel-error", "unknown"]),

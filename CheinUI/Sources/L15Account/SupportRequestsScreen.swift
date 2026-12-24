@@ -208,15 +208,15 @@ private struct SupportRequestsWriteButton: View {
         }
         .buttonStyle(AccountPressStyle())
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 28)
+        .padding(.top, Self.barTop)
         .padding(.bottom, 8)
-        .background(
-            LinearGradient(stops: [.init(color: SupportRequestsPalette.ground.opacity(0), location: 0),
-                                   .init(color: SupportRequestsPalette.ground, location: 0.32)],
-                           startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
-        )
+        // The kit fade, as 账号注销's bar: rows end above it and are never readable beside or below the button.
+        // Both callers put this bar in `.safeAreaInset(edge: .bottom, spacing: 0)`.
+        .cheinBottomFade(overlapping: Self.barTop)
     }
+
+    /// The bar's own top padding, which the fade covers first.
+    private static let barTop: CGFloat = 28
 }
 
 /// `.tk`: date + state label on one line, the subject in two lines below.

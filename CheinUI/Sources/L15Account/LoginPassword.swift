@@ -142,7 +142,13 @@ public struct L15LoginPasswordForm: View {
         self.save = save
     }
 
-    private var canSave: Bool { code.wrappedValue.count == 6 && !password.wrappedValue.isEmpty && !saving && !sending }
+    /// A password the rules refused (too simple, too long) keeps 保存 disabled until it is edited, as in the HTML.
+    /// A network or server error does not: 保存 is the retry.
+    private var passwordRefused: Bool { passwordError == LoginPasswordCopy.tooSimple || passwordError == LoginPasswordCopy.tooLong }
+
+    private var canSave: Bool {
+        code.wrappedValue.count == 6 && !password.wrappedValue.isEmpty && !passwordRefused && !saving && !sending
+    }
 
     public var body: some View {
         ScrollView {
