@@ -67,7 +67,7 @@ final class ImageTests: XCTestCase {
     /// 点了一张没圈：两秒没动把那一张圈给他看，不交；一共最多两次，手一碰就收。
     func testATapThenTwoStillSecondsCirclesThatPhoto() {
         for width in [320.0, 375, 390, 430] { for look in Look.allCases {
-            let ar = [1.33, 0.75, 1, 1.5]; var b = QZImageBoard(items: ar.indices.map { QZItem(id: "o\($0)", text: "") }, layout: QZImageLayout(ratios: ar, context: QZContext(look: look, width: width)), look: look, reduced: false)
+            let ar = [1.33, 0.75, 1, 1.5]; var b = QZImageBoard(items: ar.indices.map { QZItem(id: "o\($0)", text: "") }, layout: QZImageLayout(ratios: ar, context: QZContext(look: look, width: width)), look: look, reduced: false); b.isDice = true
             let p = b.layout.photos[2]
             b.down(x: p.x, y: p.y); b.up(); run(&b, 1.9); XCTAssertFalse(b.isDemonstrating, "\(look) \(width)")
             run(&b, 1.1); XCTAssertTrue(b.isDemonstrating); let m = b.stroke.reduce(QZPoint(0, 0)) { QZPoint($0.x + $1.x / Double(b.stroke.count), $0.y + $1.y / Double(b.stroke.count)) }
@@ -75,6 +75,7 @@ final class ImageTests: XCTestCase {
             b.down(x: p.x, y: p.y); XCTAssertFalse(b.isDemonstrating, "手一碰就收"); b.up(); var third = false; for _ in 0..<540 { b.step(1 / 60); third = third || b.isDemonstrating }
             XCTAssertFalse(third, "最多两次"); XCTAssertEqual(submits(b.takeCues()), [])
         } }
+        var off = board(); let p = off.layout.photos[2]; off.down(x: p.x, y: p.y); off.up(); var shown = false; for _ in 0..<540 { off.step(1 / 60); shown = shown || off.isDemonstrating }; XCTAssertFalse(shown, "没开掷骰照旧")
     }
     func testDemoTakesTurnsAndNeverAnswers() {
         var b = board(); XCTAssertTrue(b.isDemonstrating); XCTAssertEqual(submits(run(&b, 5)), []); XCTAssertFalse(b.isDemonstrating); XCTAssertTrue(b.stroke.isEmpty); run(&b, 4.4); XCTAssertTrue(b.isDemonstrating, "五秒没动再来一次")

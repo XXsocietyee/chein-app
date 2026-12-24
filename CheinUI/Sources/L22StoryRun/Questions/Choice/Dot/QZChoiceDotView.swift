@@ -23,7 +23,10 @@ public extension EnvironmentValues {
 public struct QZChoiceDotView: View {
     public static let petCue: QZPetCue = QZChoiceDotPet.cue
 
-    private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
+    private let question: QZQuestion, phase: QZSession.Phase, given: QZContext, onEvent: (QZEvent) -> Void
+    @Environment(\.feelIsDice) private var isDice
+    /// 外壳给的，加上这一局开没开掷骰。
+    private var context: QZContext { var c = given; c.isDice = c.isDice || isDice; return c }
     @State private var model = QZChoiceDotModel()
     @GestureState private var pressing = false
     @Environment(\.qzChoiceDotStory) private var story
@@ -31,7 +34,7 @@ public struct QZChoiceDotView: View {
     @Environment(\.qzStoryScope) private var scope
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
-        self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
+        self.question = question; self.phase = phase; given = context; self.onEvent = onEvent
     }
 
     /// 答错时宠物站哪。

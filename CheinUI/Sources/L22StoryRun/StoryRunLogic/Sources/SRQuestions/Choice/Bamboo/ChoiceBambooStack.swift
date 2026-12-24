@@ -41,6 +41,8 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     private var hintAt: Double?, hintBoth = true, hintSide = (true, true), idle = 0.0, demos = 0, isTouched = false
     /// 刚点过哪一句、什么时候点的：只点没推，多半是不知道要把别的压掉。
     private var tapped: (index: Int, at: Double)?
+    /// 开了掷骰才有上面这一次示范。
+    public var isDice = false
     let look: Look, reduced: Bool, layout: QZChoiceBambooLayout
 
     static let flat = QZChoiceBambooLayout.flat, idleSeconds = 5.0
@@ -210,7 +212,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     private mutating func lean(at y: Double) {
         let i = slats.firstIndex { y < $0.top + $0.height } ?? slats.count - 1
         startHint(after: 0, both: false, side: (i > 0, i < slats.count - 1))
-        tapped = slats[i].isBroken ? nil : (i, time)
+        tapped = !isDice || slats[i].isBroken ? nil : (i, time)
     }
 
     private mutating func stepHint(_ dt: Double) {

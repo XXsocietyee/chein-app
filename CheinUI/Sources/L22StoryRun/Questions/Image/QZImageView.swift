@@ -13,7 +13,10 @@ public struct QZImageView: View {
         return QZImagePet.petSpot(QZImageLayout(ratios: items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }, context: context), screen: height)
     }
 
-    private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
+    private let question: QZQuestion, phase: QZSession.Phase, given: QZContext, onEvent: (QZEvent) -> Void
+    @Environment(\.feelIsDice) private var isDice
+    /// 外壳给的，加上这一局开没开掷骰。
+    private var context: QZContext { var c = given; c.isDice = c.isDice || isDice; return c }
     @State private var model = QZImageModel()
     @State private var hasEnded = false
     @GestureState private var isPressing = false
@@ -21,7 +24,7 @@ public struct QZImageView: View {
     @Environment(\.displayScale) private var displayScale
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
-        self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
+        self.question = question; self.phase = phase; given = context; self.onEvent = onEvent
     }
 
     public var body: some View {

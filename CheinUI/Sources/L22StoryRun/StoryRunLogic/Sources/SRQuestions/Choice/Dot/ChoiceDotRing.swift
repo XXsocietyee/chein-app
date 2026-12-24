@@ -32,6 +32,8 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     private var hold: Hold?, turnV = 0.0, scaleV = 0.0, tiltV = 0.0, since = 0.0, idle = 0.0, isTouched = false, tick = 0, from = 0.0, turning = 0.0, verdict: QZVerdict?, regroup = -9.0, sag = 0.0, sagV = 0.0, burst: QZChoiceDotLayout.Disc?, note = "", isLast = false
     /// 刚点过哪一个：只点没拨，多半是不知道要拨到底下去。`shows` 是示范过几次。
     private var tapped: Int?, shows = 0
+    /// 开了掷骰才有点了以后那一次示范。
+    public var isDice = false
     /// 停住了，不用再画。
     public private(set) var isStopped = false
     let layout: QZChoiceDotLayout, look: Look, reduced: Bool
@@ -121,7 +123,7 @@ public struct QZChoiceDotRing: Equatable, Sendable {
     public mutating func up(cancelled: Bool = false) {
         guard let h = hold else { return }
         if many != nil { hold = nil; idle = 0; if !cancelled { toggle(h.index) }; return }
-        hold = nil; idle = 0; tapped = !cancelled && abs(h.wound - h.begin) < 0.06 ? h.index : nil
+        hold = nil; idle = 0; tapped = isDice && !cancelled && abs(h.wound - h.begin) < 0.06 ? h.index : nil
         if isAtBottom, !cancelled { choose(h.index) }; isAtBottom = false
     }
     /// 旁白：直接选这个。多选是点亮、灭掉。

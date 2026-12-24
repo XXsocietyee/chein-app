@@ -29,6 +29,8 @@ public struct QZImageBoard: Equatable, Sendable {
     private var hand: Hand?, demo: Demo, fading = false, idle = 0.0, since = 0.0, turn = 0, isTouched = false, end = Camera()
     /// 刚点过哪一张：只点没圈，多半是不知道要圈起来。
     private var tapped: Int?
+    /// 开了掷骰才有点了以后那一次示范。
+    public var isDice = false
     let layout: QZImageLayout, look: Look, reduced: Bool, optionIDs: [String]
     private(set) var replyHeight: Double
 
@@ -79,7 +81,7 @@ public struct QZImageBoard: Equatable, Sendable {
             // 差一点没合上也算。
             if !cancelled, !h.spoiled, case let .one(i, from) = QZLoop.find(h.points, layout.photos, need: 4.95, inner: 0.42) { shut(i, h.points, from) } else { fading = true }
         } else if time - h.at < 0.26, h.length < 12, !cancelled {
-            if let i = layout.hit(h.start) { open(h.start); tapped = spoiled[i] > 0 ? nil : i }; lens.hold = time + 1.3
+            if let i = layout.hit(h.start) { open(h.start); tapped = !isDice || spoiled[i] > 0 ? nil : i }; lens.hold = time + 1.3
         } else { lens.to = 0 }
     }
     /// 旁白：圈第几张。

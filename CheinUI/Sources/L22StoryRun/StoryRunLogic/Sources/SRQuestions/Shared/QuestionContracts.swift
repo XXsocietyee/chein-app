@@ -209,6 +209,8 @@ public struct QZContext: Equatable, Sendable {
     public var lastPick: Int?
     /// 同上，多选找回来的那几项。
     public var lastPicks: [String] = []
+    /// 这一局开了掷骰。没开的主题共用这几种题，样子和节奏都不许变，所以掷骰这边新改的先看它。
+    public var isDice = false
     public init(look: Look, palette: Palette = .standard, pet: Pet = .peng, reduced: Bool = false,
                 width: Double = 390, top: Double = 150, bottom: Double = 800) {
         self.look = look; self.palette = palette; self.pet = pet; self.reduced = reduced

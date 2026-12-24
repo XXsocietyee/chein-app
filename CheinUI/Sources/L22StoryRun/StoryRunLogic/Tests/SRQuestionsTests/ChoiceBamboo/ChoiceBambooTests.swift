@@ -119,6 +119,7 @@ final class ChoiceBambooTests: XCTestCase {
         for width in [320.0, 375, 390, 430] {
             for look in Look.allCases {
                 var s = QZChoiceBambooStack(layout: layout(texts(QZSamples.short(.choice)), QZContext(look: look, width: width)), look: look, reduced: false)
+                s.isDice = true
                 run(&s, 6, until: { $0.stage == .free }); run(&s, 1.5)   // 开场那一次演完
                 s.down(1, y: s.slats[0].top + 10); s.up(1); run(&s, 1.6)
                 XCTAssertEqual(s.slats[2].squash, 0, accuracy: 0.01, "\(look) \(width) 还没到两秒")
@@ -132,9 +133,17 @@ final class ChoiceBambooTests: XCTestCase {
         }
     }
     func testTheDemonstrationAfterATapStopsAsSoonAsAHandComesDown() {
-        var s = ready(); run(&s, 1.5); s.down(1, y: s.slats[0].top + 10); s.up(1); run(&s, 2.25)
+        var s = ready(); s.isDice = true; run(&s, 1.5); s.down(1, y: s.slats[0].top + 10); s.up(1); run(&s, 2.25)
         XCTAssertGreaterThan(s.below.nudge, 0); s.down(1, y: s.slats[1].top + 10); XCTAssertEqual(s.below.nudge, 0)
         run(&s, 4); XCTAssertEqual(s.slats[2].squash, 0, accuracy: 0.01, "手还按着，不示范")
+    }
+    /// 没开掷骰的主题用的是同一套题，照旧：点一下只靠一靠，之后不再示范。
+    func testWithoutDiceATapStillOnlyLeans() {
+        XCTAssertFalse(QZContext(look: .paper).isDice)
+        for look in Look.allCases {
+            var s = ready(look); run(&s, 1.5); s.down(1, y: s.slats[0].top + 10); s.up(1); run(&s, 1)
+            var low = 0.0; run(&s, 10) { low = max(low, $0.slats[2].squash); return false }; XCTAssertEqual(low, 0, accuracy: 0.01, "\(look)")
+        }
     }
     func testCannotCrushEverything() {
         var s = ready(); push(&s, upper: true, 2000, release: false)

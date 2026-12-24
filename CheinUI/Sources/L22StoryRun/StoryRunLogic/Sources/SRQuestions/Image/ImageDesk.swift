@@ -18,6 +18,7 @@ public struct QZImageDesk: Sendable {
     public init(items: [QZItem], ratios: [Double], context: QZContext, height: Double, phase: QZSession.Phase) {
         self.items = items; self.context = context; self.phase = phase; refusals = context.refusals
         board = QZImageBoard(items: items, layout: QZImageLayout(ratios: ratios, context: context), look: context.look, reduced: context.reduced)
+        board.isDice = context.isDice
         field = QZImageField(width: Int(context.width.rounded(.up)), height: Int(max(context.bottom, height).rounded(.up)), look: context.look, reduced: context.reduced)
     }
 
