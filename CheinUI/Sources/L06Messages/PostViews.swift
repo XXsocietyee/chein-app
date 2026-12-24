@@ -1165,7 +1165,7 @@ struct PostDetailView: View {
 
     // MARK: - Live data
 
-    /// `keepShown` (pull to refresh): the post on screen stays after a failed read, with one line 加载失败.
+    /// `keepShown` (pull to refresh): the post on screen stays after a failed read, with one line 刷新失败，请重试.
     private func loadLive(_ id: Int, keepShown: Bool = false) async {
         guard let data = L06Live.data else { return }
         let community = context["generation"] != "legacy"
@@ -1174,7 +1174,7 @@ struct PostDetailView: View {
         switch result {
         case .failed(let failure):
             if keepShown, livePost != nil, failure == .network {
-                session.toast("加载失败", "Couldn't load", haptic: .warning)
+                session.toast("刷新失败，请重试", "Couldn't refresh. Try again", haptic: .warning)
                 return
             }
             let next: String
@@ -1200,6 +1200,8 @@ struct PostDetailView: View {
             // A pull keeps the replies in place; a first read reveals them.
             if !keepShown { appeared = false }
             replies = rows
+            // The reply being answered is kept by its id; if a read dropped it, nothing is chosen.
+            if let replyTarget, !rows.contains(where: { $0.id == replyTarget }) { self.replyTarget = nil }
             let next: String
             if detail.commentsFailed && rows.isEmpty {
                 next = "comments-error"

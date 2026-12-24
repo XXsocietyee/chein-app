@@ -160,7 +160,7 @@ class PullToRefreshTests(unittest.TestCase):
         refresh = body(page, 'private func refresh() async {', 'private var dateLine')
         self.assertIn('await provider.l01Month()', refresh)
         self.assertIn('case .some(.loaded), .some(.empty):', refresh)
-        self.assertIn('session.toast(CheinCopy(zh: "加载失败", en: "Couldn\'t load"))', refresh)
+        self.assertIn('session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again"))', refresh)
         self.assertNotIn('live = .loading', refresh)
 
     def test_post_detail_pull_keeps_the_post(self):
@@ -171,7 +171,9 @@ class PullToRefreshTests(unittest.TestCase):
         live = body(post, 'private func loadLive(_ id: Int, keepShown: Bool = false) async {', 'private static func makeLivePost')
         failed = live[live.index('case .failed(let failure):'):live.index('let next: String')]
         self.assertIn('if keepShown, livePost != nil, failure == .network {', failed)
-        self.assertIn('session.toast("加载失败", "Couldn\'t load", haptic: .warning)', failed)
+        self.assertIn('session.toast("刷新失败，请重试", "Couldn\'t refresh. Try again", haptic: .warning)', failed)
+        # A choice is kept by id: the reply being answered goes when a read drops it.
+        self.assertIn('if let replyTarget, !rows.contains(where: { $0.id == replyTarget }) { self.replyTarget = nil }', live)
 
 
 if __name__ == '__main__':

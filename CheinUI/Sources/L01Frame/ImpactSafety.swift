@@ -473,7 +473,7 @@ struct ImpactMonthPage: View {
     }
 
     /// Pull to refresh (audit 21): the same live read. The month on screen stays while it reads, and after a failed
-    /// read it stays too, with the page's one-line 加载失败.
+    /// read it stays too, with the app's one line 刷新失败，请重试.
     private func refresh() async {
         guard let provider = L01Live.provider else { return }
         liveSignedIn = provider.l01IsSignedIn
@@ -486,7 +486,7 @@ struct ImpactMonthPage: View {
         if case .failed = result {
             switch live {
             case .some(.loaded), .some(.empty):
-                session.toast(CheinCopy(zh: "加载失败", en: "Couldn't load"))
+                session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
                 return
             default:
                 break
