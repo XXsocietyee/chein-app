@@ -4,11 +4,14 @@ import SwiftUI
 
 /// L11: play-session for a real play. Stations, arrival and answers come from the server-authoritative runtime
 /// (`L19GamesData`); nothing on this page scores, unlocks or completes locally. Layout follows the play-session
-/// `normal` stream (node cards) with the server's stations in place of the theme-world sample.
+/// `normal` stream (`stream(ci)`: top bar, the current chapter, node cards) with the server's stations in place of the
+/// theme-world sample. Parts without server data are left out (L19LivePlayParts.swift).
 struct L19LivePlay: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinSystemBack) private var systemBack
+    /// CheinHost samples only (L19LiveSamples): a bundled picture for the current chapter.
+    var samplePicture: String? = nil
 
     var body: some View {
         if let read = model.livePlay {
@@ -16,16 +19,11 @@ struct L19LivePlay: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     // QA-097: while the run asks before leaving, the bar's Close (L19RunClose) is the only way out, so
                     // the page's own back steps aside (`cheinSystemBack` hides it, as on a pushed page).
-                    L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, back: { model.back() })
+                    // play-session.js `hud`: round back, centred title, the progress pill; pull to refresh reads again.
+                    L19LiveTopBar(title: read.barTitle, done: read.doneCount, total: read.stations.count, back: { model.back() })
                         .environment(\.cheinSystemBack, read.asksBeforeLeaving ? true : systemBack)
-                    VStack(alignment: .leading, spacing: CheinSpace.side) {
-                        L19Text(text: "\(L19LiveCopy.lit.text(lang)) \(read.doneCount)/\(read.stations.count)", style: .title2, weight: .bold)
-                            .accessibilityIdentifier("play.live.progress")
-                        if !read.summary.isEmpty {
-                            L19Text(text: read.summary, style: .footnote, color: CheinColor.textSecondary, lines: 3)
-                        }
-                    }
-                    .padding(.horizontal, CheinSpace.side)
+                    L19LiveOpening(read: read, samplePicture: samplePicture)
+                        .padding(.horizontal, CheinSpace.side)
                     if let submission = read.submission {
                         submissionBanner(submission)
                             .padding(.horizontal, CheinSpace.side)
@@ -39,7 +37,9 @@ struct L19LivePlay: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                     ForEach(read.stations, id: \.id) { station in
-                        stationCard(station, submission: read.submission)
+                        L19LiveStationFrame(station: station) {
+                            stationCard(station, submission: read.submission)
+                        }
                     }
                     .padding(.horizontal, CheinSpace.side)
                     // ui-1 play-chapter: the chapters to read again, and the locked ones ahead.
@@ -108,7 +108,7 @@ struct L19LivePlay: View {
                 }
             }
         case .confirmed:
-            L19Banner(text: L19LiveCopy.confirmed.text(lang), tone: CheinColor.success, icon: "checkmark.seal")
+            L19Banner(text: L19LiveCopy.confirmed.text(lang), tone: CheinColor.textSecondary, icon: "checkmark.seal")
                 .accessibilityIdentifier("play.live.confirmed")
         case .failed(_, let message):
             L19Banner(text: message.isEmpty ? L19LiveCopy.rejected.text(lang) : message, tone: CheinColor.destructive, icon: "exclamationmark.triangle")
@@ -125,19 +125,12 @@ struct L19LivePlay: View {
                     .foregroundStyle(station.done ? CheinColor.success : CheinColor.textPrimary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CheinSpace.side / 2) {
-                    L19Text(text: station.name, style: .body, weight: .bold)
-                    if !station.address.isEmpty {
-                        L19Text(text: station.address, style: .footnote, color: CheinColor.textSecondary, lines: 2)
-                    }
-                    L19Text(text: status(station, submission: submission), style: .caption, weight: .semibold,
-                            color: station.done ? CheinColor.success : CheinColor.textSecondary)
-                }
+                // `.gameplay-nx .b`; the card's ground, map and 开始导航 are L19LiveStationFrame's.
+                L19LiveStationText(station: station, status: status(station, submission: submission))
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
-            .opacity(station.locked ? 0.6 : 1)
+            .contentShape(Rectangle())
         }
         .buttonStyle(L19Press())
         .accessibilityIdentifier(station.done ? "play.live.station.done" : "play.live.station")
@@ -178,7 +171,14 @@ struct L19LiveStopSheet: View {
                     Spacer()
                 }
                 if let station = model.liveStation(stationID) {
-                    L19Text(text: station.name, style: .title3, weight: .bold)
+                    // play-session.js stop sheet: 第 n 站 · 就在前方, then the name.
+                    VStack(alignment: .leading, spacing: CheinSpace.side / 2) {
+                        L19Text(text: L19LiveCopy.sheetMark(model.livePlay?.number(of: station) ?? 1, station: station, lang: lang),
+                                style: .subhead, weight: .semibold, color: CheinColor.textSecondary)
+                        L19Text(text: station.name, style: .title3, weight: .bold)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
                     if !station.address.isEmpty {
                         L19Text(text: station.address, style: .footnote, color: CheinColor.textSecondary)
                     }
@@ -205,12 +205,12 @@ struct L19LiveStopSheet: View {
     @ViewBuilder
     private func actions(_ station: L19PlayStation) -> some View {
         if let notice = model.liveNotice, !station.done {
-            L19Banner(text: notice.text.text(lang), tone: notice.failed ? CheinColor.destructive : CheinColor.success,
+            L19Banner(text: notice.text.text(lang), tone: notice.failed ? CheinColor.destructive : CheinColor.textSecondary,
                       icon: notice.failed ? "exclamationmark.triangle" : "checkmark.circle")
                 .accessibilityIdentifier("play.live.notice")
         }
         if station.done {
-            L19Banner(text: L19LiveCopy.done.text(lang), tone: CheinColor.success, icon: "checkmark.seal")
+            L19Banner(text: L19LiveCopy.done.text(lang), tone: CheinColor.textSecondary, icon: "checkmark.seal")
                 .accessibilityIdentifier("play.live.stopDone")
             if !station.passed.isEmpty {
                 L19Text(text: station.passed, color: CheinColor.textSecondary)
@@ -258,7 +258,8 @@ struct L19LiveStopSheet: View {
 
     private func arrival(_ station: L19PlayStation) -> some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            CheinButton(L19LiveCopy.arrive.text(lang), enabled: !busy, haptic: .light, identifier: "play.live.arrive") {
+            // play-session.js: 还在路上 (closes, the quiet one) beside 我到了 (the arrive command).
+            L19LiveArriveRow(busy: busy, notYet: { model.liveStop = nil }) {
                 Task { await model.liveArrive(station.id) }
             }
             codeEntry(station)

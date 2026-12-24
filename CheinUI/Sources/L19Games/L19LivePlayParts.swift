@@ -322,6 +322,28 @@ struct L19LiveNavButton: View {
     }
 }
 
+// MARK: - Station sheet
+
+/// The stop sheet's two buttons: 还在路上 (secondary, closes the sheet) and 我到了 (sends the arrive command).
+/// Side by side, stacked at accessibility sizes.
+struct L19LiveArriveRow: View {
+    let busy: Bool
+    let notYet: () -> Void
+    let arrive: () -> Void
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: CheinSpace.side))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CheinSpace.side))
+        layout {
+            CheinButton(L19Copy.stillOnTheWay.text(lang), kind: .secondary, haptic: .light, identifier: "play.live.notYet", action: notYet)
+            CheinButton(L19LiveCopy.arrivedHere.text(lang), enabled: !busy, haptic: .light, identifier: "play.live.arrive", action: arrive)
+        }
+    }
+}
+
 // MARK: - Gates
 
 /// `ui.error` under the page's bar: the play's title when the page knows it, the error title, one short line,
