@@ -118,7 +118,9 @@ struct PublishActivityScreen: View {
 
     init(state: String) {
         self.state = state
-        _live = State(initialValue: state)
+        // One rule at the page itself, whichever link or button led here; the form is never drawn first.
+        let closed = state == "normal" && !CheinSessionPage.activityPublishShown && CheinData.resolve(L18PublishData.self) != nil
+        _live = State(initialValue: closed ? "region" : state)
         let seeded = Self.seed(state)
         _name = State(initialValue: seeded.name)
         _place = State(initialValue: seeded.place)
@@ -194,7 +196,7 @@ struct PublishActivityScreen: View {
         .navigationTitle(wizardStates.contains(live) ? Self.stepTitles[0].text(lang) : "")
         // The state screens have no title, so no empty large-title band above them (12-21 pairs: ~30 pt low).
         .l18TitleMode(large: wizardStates.contains(live))
-        .l18EditorCancel(dirty: editing && dirty, shell: live == "checking" || L18EditorShell.states.contains(live)) { back() }
+        .l18EditorCancel(dirty: editing && dirty, shell: live == "checking" || live == "region" || L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
         .photosPicker(isPresented: $coverPicking, selection: $coverItem, matching: .images)
         .onChange(of: coverItem) { _, item in
@@ -248,6 +250,11 @@ struct PublishActivityScreen: View {
             }
         case "no-permission":
             permission
+        case "region":
+            // A US account (`activityPublishShown`): event tickets are priced in CNY. No form, no request, no action.
+            ScrollView {
+                L18Cuv(icon: "globe", title: CheinCopy(zh: "当前地区不支持发布活动", en: "Event publishing isn't available in your region"))
+            }
         case "success", "review", "updated":
             result
         case "load-error":
@@ -1788,6 +1795,7 @@ struct PublishActivityScreen: View {
     /// Only the plain `normal` entry checks; prototype states keep their samples.
     private func loadLive() async {
         guard let data = liveData, state == "normal" else { return }
+        guard live != "region" else { return }
         // Prototype `checking`: the identity / permission precheck; then `loading` while the pickers load.
         live = "checking"
         let access = await data.l18ActivityAccess()
