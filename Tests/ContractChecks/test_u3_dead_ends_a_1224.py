@@ -125,5 +125,14 @@ class MarketRedeemButton(unittest.TestCase):
         self.assertIn("trailingAction: feed?.redeemEnabled == false ? nil : { openCode() }", nav)
 
 
+class MarketPassDaysLeft(unittest.TestCase):
+    """L12-4: a live pass row never falls back to the sample 剩余 18 天."""
+
+    def test_member_line_has_no_sample_fallback_live(self):
+        page = read(L12 + "MarketScreen.swift")
+        self.assertNotIn("?? L12Copy.memberLeft", page)
+        self.assertIn("sub: feed == nil ? L12Copy.memberLeft.text(lang) : feed?.memberLine.map", page)
+
+
 if __name__ == "__main__":
     unittest.main()

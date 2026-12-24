@@ -220,7 +220,8 @@ struct MarketScreen: View {
                     CheinPaperA1Row(
                         lead: .seal("证", angle: -4),
                         title: L12Copy.memberName.text(lang),
-                        sub: (feed?.memberLine.map(L12Live.copy) ?? L12Copy.memberLeft).text(lang),
+                        // Live: the server's day count or no line; the fixed 剩余 18 天 is the sample's.
+                        sub: feed == nil ? L12Copy.memberLeft.text(lang) : feed?.memberLine.map { L12Live.copy($0).text(lang) },
                         action: { session.open(CheinLink.to("market-membership")) }
                     )
                     .accessibilityIdentifier("market.membership")
