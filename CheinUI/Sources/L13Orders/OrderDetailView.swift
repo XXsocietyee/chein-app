@@ -964,10 +964,10 @@ struct L13OrderDetailPage: View {
             return steps
         }
         steps.append(L13TimelineStep(id: "paid", title: order.free ? L13Copy.stepSignedUp : L13Copy.paidOk, time: L13Fixtures.createdOf(order, plus: 1), phase: .done))
-        let start = whenCopy.zh.components(separatedBy: " – ").first ?? ""
-        let startsWithDigit = start.first?.isNumber == true
+        // Each language from its own half of `whenCopy` (ui-3: no Chinese date in English).
+        let startsWithDigit = L13PageDate.start(whenCopy.zh).first?.isNumber == true
         if live == "in-progress" || live == "done" || walletExpired {
-            let scanned = startsWithDigit ? CheinCopy(zh: start, en: start) : CheinCopy(zh: "12月12日 19:31", en: "Dec 12, 19:31")
+            let scanned = startsWithDigit ? L13PageDate.stepStart(whenCopy) : CheinCopy(zh: "12月12日 19:31", en: "Dec 12, 19:31")
             steps.append(L13TimelineStep(id: "scan", title: L13Copy.stepFirstScan, time: scanned, phase: .done))
         }
         switch status {
@@ -982,18 +982,16 @@ struct L13OrderDetailPage: View {
             steps.append(L13TimelineStep(id: "check", title: L13Copy.supportChecking, time: nil, phase: .current, sub: L13Copy.stepMessageLater))
         case .completed:
             if live == "done" {
-                let end = whenCopy.zh.components(separatedBy: " – ")
-                let day = (end.first ?? "").components(separatedBy: " ").first ?? ""
-                let stamp = startsWithDigit ? "\(day) \(end.count > 1 ? end[1] : "")" : "12月12日 21:02"
-                steps.append(L13TimelineStep(id: "all", title: L13Copy.stepAllChecked, time: CheinCopy(zh: stamp, en: stamp), phase: .done))
+                let stamp = startsWithDigit ? L13PageDate.stepEnd(whenCopy) : CheinCopy(zh: "12月12日 21:02", en: "Dec 12, 21:02")
+                steps.append(L13TimelineStep(id: "all", title: L13Copy.stepAllChecked, time: stamp, phase: .done))
             } else {
                 steps.append(L13TimelineStep(id: "done", title: L13Copy.stepCompleted, time: CheinCopy(zh: "12月17日 23:40", en: "Dec 17, 23:40"), phase: .done))
             }
         case .inProgress:
             steps.append(L13TimelineStep(id: "play", title: L13Copy.stepPlaying, time: nil, phase: .current))
         default:
-            let day = whenCopy.zh.components(separatedBy: " ").first ?? ""
-            steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: day.isEmpty ? nil : CheinCopy(zh: day, en: day), phase: .todo))
+            let day = L13PageDate.stepDay(whenCopy)
+            steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: day.zh.isEmpty ? nil : day, phase: .todo))
         }
         return steps
     }

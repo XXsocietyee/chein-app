@@ -122,3 +122,21 @@ import Testing
     }
     #expect(!L13TicketWalletView.offersFullScreen(completed: true, qr: "ready"))
 }
+
+/// order-detail timeline (ui-3, 12-24): every English step text comes from the English half, no Chinese character.
+@Test func timelineStepsInEnglishHoldNoChinese() {
+    func hasChinese(_ text: String) -> Bool { text.unicodeScalars.contains { (0x4E00...0x9FFF).contains($0.value) } }
+    for raw in ["12.12 19:30 – 21:30", "12.12 19:30 – 12.13 01:00", "12.09 09:00 – 01.09 23:59", "12.20", "—"] {
+        let when = L13PageDate.copy(CheinCopy(zh: raw, en: raw))
+        for step in [L13PageDate.stepStart(when), L13PageDate.stepEnd(when), L13PageDate.stepDay(when)] {
+            #expect(!hasChinese(step.en), "\(raw): \(step.en)")
+        }
+    }
+    let when = L13PageDate.copy(CheinCopy(zh: "12.12 19:30 – 21:30", en: "12.12 19:30 – 21:30"))
+    #expect(L13PageDate.stepStart(when).en == "Dec 12, 19:30")
+    #expect(L13PageDate.stepEnd(when).en == "Dec 12, 21:30")
+    #expect(L13PageDate.stepEnd(when).zh == "12月12日 21:30")
+    #expect(L13PageDate.stepDay(when).en == "Dec 12")
+    #expect(L13PageDate.stepDay(when).zh == "12月12日")
+    #expect(L13PageDate.stepEnd(L13PageDate.copy(CheinCopy(zh: "12.12 19:30 – 12.13 01:00", en: "12.12 19:30 – 12.13 01:00"))).en == "Dec 13, 01:00")
+}
