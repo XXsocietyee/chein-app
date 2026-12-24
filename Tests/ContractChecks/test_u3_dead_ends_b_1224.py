@@ -33,3 +33,12 @@ class PostDetailShareTests(unittest.TestCase):
         self.assertEqual(post.count('canShare ? L06MenuItem("分享", "Share"'), 2)
         self.assertNotIn('L06MenuItem("分享", "Share") { stageShare() }', post)
         self.assertIn('if canShare {', body(post, 'private var shareAct: some View', 'private func actionLabel'))
+
+
+class PostDetailExpandEditorTests(unittest.TestCase):
+    def test_a_live_post_draws_no_expand_editor(self):
+        post = read(L06 + 'PostViews.swift')
+        expand = post.index('CheinCopy(zh: "展开编辑", en: "Expand to edit")')
+        gate = post.rfind('if livePost == nil {', 0, expand)
+        self.assertGreater(gate, post.rfind('TextField(placeholder', 0, expand))
+        self.assertEqual(post.count('"展开编辑"'), 1)

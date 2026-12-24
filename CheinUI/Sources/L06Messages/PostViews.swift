@@ -539,15 +539,20 @@ struct PostDetailView: View {
                         .onSubmit(sendReply)
                         .accessibilityLabel(Text(CheinCopy(zh: "添加回复", en: "Add a reply").text(lang)))
                 }
-                HStack(spacing: CheinRadius.xs) {
-                    // Photo / GIF only toast; live sessions keep the full editor entry alone.
-                    if CheinData.samplesAllowed {
-                        barIcon("photo", CheinCopy(zh: "图片", en: "Image")) { session.toast("打开相册", "Open Photos", haptic: .selection) }
-                        barIcon("GIF", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs", haptic: .selection) }
+                // Without the icons the field takes their width and keeps the leading inset at its end.
+                .padding(.trailing, livePost == nil ? 0 : CheinRadius.xs)
+                // Photo / GIF only toast. 展开编辑 opens a new post, not a reply, so a live post draws neither: the
+                // typed reply stays in the field.
+                if livePost == nil {
+                    HStack(spacing: CheinRadius.xs) {
+                        if CheinData.samplesAllowed {
+                            barIcon("photo", CheinCopy(zh: "图片", en: "Image")) { session.toast("打开相册", "Open Photos", haptic: .selection) }
+                            barIcon("GIF", CheinCopy(zh: "GIF", en: "GIF")) { session.toast("搜索 GIF", "Search GIFs", haptic: .selection) }
+                        }
+                        barIcon("arrow.down.left.and.arrow.up.right", CheinCopy(zh: "展开编辑", en: "Expand to edit")) { open("post-compose") }
                     }
-                    barIcon("arrow.down.left.and.arrow.up.right", CheinCopy(zh: "展开编辑", en: "Expand to edit")) { open("post-compose") }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             .padding(.leading, CheinRadius.xs)
             .frame(minHeight: CheinHit.minimum + CheinRadius.xs / 2)
