@@ -41,7 +41,17 @@ enum L08LiveSample {
             CheinData.register(CheinDirectorAccess.self, entry)
             opensDirectorPick = true
         }
+        if state == "live-roster-partial" {
+            // 管理 → 现场名册与核销: the first theme's sessions read, every other theme's read fails.
+            let entry = L08LiveDirectorEntry(failsOtherThemes: true)
+            CheinData.register(L08DirectorEntryData.self, entry)
+            CheinData.register(CheinDirectorAccess.self, entry)
+            opensRosterPick = true
+        }
     }
+
+    /// `club-detail@live-roster-partial` opens 选择场次 for 现场名册与核销 once the themes are read.
+    static var opensRosterPick = false
 
     /// `club-detail@live-director-pick` opens 选择场次 once the game themes are read.
     static var opensDirectorPick = false
@@ -55,11 +65,18 @@ enum L08LiveSample {
 @MainActor
 private final class L08LiveDirectorEntry: L08DirectorEntryData, CheinDirectorAccess {
     let canReadDirector = true
+    /// `live-roster-partial`: only the first theme answers.
+    private let failsOtherThemes: Bool
+
+    init(failsOtherThemes: Bool = false) {
+        self.failsOtherThemes = failsOtherThemes
+    }
 
     func l08GameTopicIDs(clubID: String) async -> Set<String>? { [L08LiveSample.directorTopicID] }
 
     func l08DirectorSessions(clubID: String, topicID: String) async -> CheinLoad<[L08DirectorSession]> {
         try? await Task.sleep(for: .milliseconds(400))
+        if failsOtherThemes && topicID != L08LiveSample.directorTopicID { return .failed(message: "") }
         return .loaded([
             L08DirectorSession(id: 4101, title: "外滩夜色定向赛 · 周五场", timeText: "12月26日 19:30", statusText: "进行中", onSite: nil),
             L08DirectorSession(id: 4102, title: "外滩夜色定向赛 · 周六场", timeText: "12月27日 14:00", statusText: "未开始", onSite: nil),
