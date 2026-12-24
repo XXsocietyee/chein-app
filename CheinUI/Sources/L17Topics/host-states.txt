@@ -1,0 +1,5 @@
+my-projects@live
+project-detail@live
+earnings@live
+income-detail@live
+earnings-analysis@live

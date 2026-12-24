@@ -83,17 +83,17 @@ public enum L18Publish {
         CheinPageSpec(
             id: "topic-pricing-partner",
             title: "合作方",
-            states: ["normal", "loading", "error", "missing-param"]
+            states: ["normal", "loading", "error", "missing-param", "live"]
         ),
         CheinPageSpec(
             id: "topic-merchant-info",
             title: "主题",
-            states: ["normal", "loading", "error", "missing-param", "signed-out", "no-permission", "done", "closed", "rejected"]
+            states: ["normal", "loading", "error", "missing-param", "signed-out", "no-permission", "done", "closed", "rejected", "live"]
         ),
         CheinPageSpec(
             id: "topic-merchant-apply",
             title: "商家报名",
-            states: ["normal", "loading", "error", "signed-out", "not-merchant", "missing-param", "submitting", "success", "review"]
+            states: ["normal", "loading", "error", "signed-out", "not-merchant", "missing-param", "submitting", "success", "review", "live"]
         ),
         CheinPageSpec(
             id: "game-import",
@@ -119,9 +119,14 @@ public struct L18PublishScreen: View {
     private let params: [String: String]
 
     public init(pageID: String, state: String, params: [String: String] = [:]) {
-        self.params = params
+        var start: (state: String, params: [String: String]) = (state, params)
+        #if DEBUG
+        // `<page>@live` (host-states.txt): the signed-in app's own view with scripted answers.
+        if let live = L18LiveSample.install(pageID: pageID, state: state, params: params) { start = live }
+        #endif
+        self.params = start.params
         self.pageID = pageID
-        self.state = state
+        self.state = start.state
     }
 
     public var body: some View {

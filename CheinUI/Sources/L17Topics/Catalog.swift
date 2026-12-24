@@ -15,13 +15,13 @@ public enum L17Topics {
     }
 
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "my-projects", title: "我的项目", states: ["normal", "templates", "activities", "activities-plain", "loading", "empty", "error", "refreshing", "capped", "signed-out", "no-permission", "tpl-loading", "tpl-error", "tpl-denied"]),
-        CheinPageSpec(id: "project-detail", title: "项目主页", states: ["normal", "review", "rejected", "draft", "loading", "error", "empty", "no-permission"]),
+        CheinPageSpec(id: "my-projects", title: "我的项目", states: ["normal", "templates", "activities", "activities-plain", "loading", "empty", "error", "refreshing", "capped", "signed-out", "no-permission", "tpl-loading", "tpl-error", "tpl-denied", "live"]),
+        CheinPageSpec(id: "project-detail", title: "项目主页", states: ["normal", "review", "rejected", "draft", "loading", "error", "empty", "no-permission", "live"]),
         CheinPageSpec(id: "info-guide", title: "城瘾玩法", states: ["normal", "loading", "empty", "error", "tpl-error", "docs-error", "tpl-empty", "docs-empty"]),
         CheinPageSpec(id: "info-detail", title: "玩法详情", states: ["normal", "loading", "missing-param", "unavailable", "error"]),
-        CheinPageSpec(id: "earnings", title: "账户收益", states: ["normal", "loading", "empty", "error", "signed-out", "no-permission"]),
-        CheinPageSpec(id: "income-detail", title: "收益明细", states: ["normal", "brand", "empty", "error", "capsule-empty", "loading", "signed-out", "no-permission", "profit-empty", "profit-denied", "profit-error", "profit-login"]),
-        CheinPageSpec(id: "earnings-analysis", title: "分析", states: ["normal", "loading", "empty", "error", "signed-out"]),
+        CheinPageSpec(id: "earnings", title: "账户收益", states: ["normal", "loading", "empty", "error", "signed-out", "no-permission", "live"]),
+        CheinPageSpec(id: "income-detail", title: "收益明细", states: ["normal", "brand", "empty", "error", "capsule-empty", "loading", "signed-out", "no-permission", "profit-empty", "profit-denied", "profit-error", "profit-login", "live"]),
+        CheinPageSpec(id: "earnings-analysis", title: "分析", states: ["normal", "loading", "empty", "error", "signed-out", "live"]),
         CheinPageSpec(id: "template-detail", title: "玩法", states: ["normal", "loading", "error", "missing-param", "signed-out", "mine", "off-shelf", "rejected", "report"]),
         CheinPageSpec(id: "topic-preview", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
         CheinPageSpec(id: "topic-template-detail", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
@@ -60,7 +60,12 @@ public struct L17TopicsScreen: View {
     /// Entry with the prototype's push `params` (id, host, mine …), for routers that carry them.
     public init(pageID: String, state: String, params: [String: String]) {
         self.pageID = pageID
-        _session = State(initialValue: L17Session(pageState: state, params: params))
+        var start: (state: String, params: [String: String]) = (state, params)
+        #if DEBUG
+        // `<page>@live` (host-states.txt): the signed-in app's own view with scripted answers.
+        if let live = L17LiveSample.install(pageID: pageID, state: state, params: params) { start = live }
+        #endif
+        _session = State(initialValue: L17Session(pageState: start.state, params: start.params))
     }
 
     public var body: some View {
