@@ -8,7 +8,7 @@ struct SREntranceCyber: SREntranceScene {
     static func pose(at ms: Double, in size: CGSize) -> SREntrancePose {
         guard SREntranceCyberKit.shared != nil else { return SREntrancePose() }
         let lens = SREntranceCyberPath.lens(at: ms, size: size)
-        return SREntrancePose(scale: lens.scale, y: lens.y)
+        return SREntrancePose(scale: lens.scale, y: lens.y, eye: lens.eye)
     }
     /// 着色器现编、街现盖、料现画，票夹停着的时候先在后台做好。
     static func warm() { Task.detached(priority: .userInitiated) { _ = SREntranceCyberKit.shared } }

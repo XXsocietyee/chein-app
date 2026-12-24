@@ -146,13 +146,13 @@ enum SREntranceCyberPath {
     }
 
     /// 真的掷骰屏缩到多小、挪到哪，阿蓬的脚才正好踩在街上它该在的地方。以屏幕正中为准，单位是点。
-    struct Lens: Equatable { var scale = 1.0, y = 0.0 }
+    struct Lens: Equatable { var scale = 1.0, y = 0.0, eye: Double? }
     static func lens(at t: Double, size: CGSize) -> Lens {
         guard t < rest else { return Lens() }
         let camera = DGCamera(width: Double(size.width), height: Double(size.height))
         let a = air(at: t, walk: Walk(size: size, ticket: ticket(in: size)), camera: camera)
         let home = camera.distance(atScreenY: camera.line(0.4)), away = home - units * a.y, scale = home / away
         let half = camera.height / 2, horizon = half - a.rise
-        return Lens(scale: scale, y: horizon + scale * (half - camera.horizon) - half + units * a.bob * camera.focal / away)
+        return Lens(scale: scale, y: horizon + scale * (half - camera.horizon) - half + units * a.bob * camera.focal / away, eye: DGCamera.eye + units * a.bob)
     }
 }
