@@ -148,11 +148,11 @@ struct SRPassportCyber: SRPassportArt {
     func back() -> CGImage { glass.shell(shell, nil) }
     func desk(_ size: CGSize) -> CGImage { glass.road(size) }
 
-    /// 圆章：一块透明的塑料，隔着它看得见底面的荧光墨。侧面是一圈圈叠上去的边，顶上一道反光。
+    /// 圆章，边长是印的半径的 2.1 倍：一块透明的塑料，隔着它看得见底面的荧光墨。侧面是一圈圈叠上去的边，顶上一道反光。
     func seal() -> CGImage {
-        let w = spread.page.width, side = Fig.seal.r * 2 * w * 200 / 144, r = Fig.seal.r * w * 1.085, z = Fig.seal.r * 2 * w / 0.96, green = lines.seal(z), tint = SRPassportCyberGlass.tint
+        let side = Fig.seal.r * 2.1 * spread.page.width, r = side * 0.475, z = side * 0.91, high = side * 0.04, green = lines.seal(z), tint = SRPassportCyberGlass.tint
         return Kit.picture(CGSize(width: side, height: side), spread.scale) { x in
-            x.translateBy(x: side / 2, y: side / 2 + 3)
+            x.translateBy(x: side / 2, y: side / 2 + high / 2)
             x.setFillColor(CGColor(srgbRed: CGFloat(tint.x) * 0.33, green: CGFloat(tint.y) * 0.33, blue: CGFloat(tint.z) * 0.33, alpha: 0.30)); Kit.dot(.zero, r, in: x)
             if let green {
                 x.beginTransparencyLayer(auxiliaryInfo: nil); Kit.put(green, CGRect(x: -z / 2, y: -z / 2, width: z, height: z), in: x)
@@ -163,12 +163,12 @@ struct SRPassportCyber: SRPassportArt {
                 x.saveGState(); x.addEllipse(in: box); x.setLineWidth(1.2); x.replacePathWithStrokedPath(); x.clip()
                 Kit.linear([Kit.rgb(168, 242, 250, high), Kit.rgb(168, 242, 250, low)], [0, 1], from: CGPoint(x: -r * 0.34, y: y - r * 0.94), to: CGPoint(x: 0, y: y), in: x); x.restoreGState()
             }
-            for i in 0..<10 { ring(-CGFloat(i) * 0.6, 0.05, 0.39) }
-            ring(-6, 0.16, 0.96)
-            x.addEllipse(in: CGRect(x: -r, y: -6 - r, width: r * 2, height: r * 2)); x.clip()
-            x.setFillColor(Kit.rgb(184, 235, 255, 0.035)); x.fill(CGRect(x: -side / 2, y: -side / 2 - 6, width: side, height: side))
+            for i in 0..<10 { ring(-CGFloat(i) / 10 * high, 0.05, 0.39) }
+            ring(-high, 0.16, 0.96)
+            x.addEllipse(in: CGRect(x: -r, y: -high - r, width: r * 2, height: r * 2)); x.clip()
+            x.setFillColor(Kit.rgb(184, 235, 255, 0.035)); x.fill(CGRect(x: -side / 2, y: -side / 2 - high, width: side, height: side))
             // 斜着的一条灯管
-            x.rotate(by: atan2(0.78, 0.62)); x.setFillColor(Kit.rgb(184, 235, 255, 0.10)); x.fill(CGRect(x: -w * 0.215, y: -side, width: w * 0.15, height: side * 2))
+            x.rotate(by: atan2(0.78, 0.62)); x.setFillColor(Kit.rgb(184, 235, 255, 0.10)); x.fill(CGRect(x: -side * 0.455, y: -side, width: side * 0.32, height: side * 2))
         }
     }
 }

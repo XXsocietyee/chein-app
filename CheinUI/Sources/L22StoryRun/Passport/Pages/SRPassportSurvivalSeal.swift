@@ -4,16 +4,15 @@ import Foundation
 private typealias Kit = SRPassportSurvivalKit
 
 /// 盖章用的铁章：刷过漆又磕掉的铁座，四颗螺栓，一根螺杆，胶皮握柄上缠了一圈颜色。
-/// 网页 seal.js 的 TOOL.survival：立体是算出来的，从上往下斜 24 度看，灯在左上。单位照网页，印面约 144 宽，图是 200 见方，正中是落点。
+/// 网页 seal.js 的 TOOL.survival：立体是算出来的，从上往下斜 24 度看，灯在左上。单位照网页，印面约 144 宽；图裁到 150 见方，正中是落点。
 enum SRPassportSurvivalSeal {
     private typealias V = SIMD3<Float>
     private struct Look { var color: V, metal: Float = 0, gloss: Float, sharp: Float, bump = V(repeating: 0) }
     private static let sa = sin(Float(24) * .pi / 180), ca = cos(Float(24) * .pi / 180), lamp = V(-0.46, -0.62, 0.636)
 
-    /// side 是 200 那一格画多大。
     static func picture(_ side: CGFloat, _ scale: CGFloat) -> CGImage {
-        let k = 200 / Float(side), px = k / Float(scale)
-        return Kit.pixels(CGSize(width: side, height: side), scale) { x, y in shade(x * k - 100, y * k - 100, px) }
+        let k = 150 / Float(side), px = k / Float(scale)
+        return Kit.pixels(CGSize(width: side, height: side), scale) { x, y in shade(x * k - 75, y * k - 75, px) }
     }
 
     // MARK: 形状

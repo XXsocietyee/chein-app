@@ -87,15 +87,15 @@ struct SRPassportCyberGlass {
         }
     }
 
-    /// 自己发光的：路线和它的光晕。印里头那一截收暗，字才读得清。
+    /// 自己发光的：路线和它的光晕。翻页那边是加在纸面上的，所以骰子上的数字留空，露出底下的深色。印里头那一截收暗，字才读得清。
     func glow(_ route: Etching, _ halo: Halo, upper: Bool) -> CGImage {
         let w = Float(page.width), top = upper ? Float(page.height) : 0, seal = (x: Float(Fig.seal.x) * w, y: Float(Fig.seal.y * page.height), r: Float(Fig.seal.r) * w)
         let line = Kit.blend(Self.ink, SIMD3(1, 1, 0.86), 0.45)
         return Kit.pixels(page, scale) { px, py in
             let y = py - top, g = route.at(px, py), dim = 1 - 0.72 * (1 - Kit.step(0.90, 0.95, hypot(px - seal.x, y - seal.y) / seal.r))
-            let around = min(1, halo.at(px, y)) * 0.44 * dim, core = g.x * dim, alpha = max(1 - (1 - around) * (1 - core), g.z)
+            let around = min(1, halo.at(px, y)) * 0.44 * dim, core = g.x * dim, alpha = (1 - (1 - around) * (1 - core)) * (1 - g.z)
             guard alpha > 0 else { return SIMD4(repeating: 0) }
-            return SIMD4(Kit.blend(Kit.blend(Self.ink, line, core), SIMD3(0.03, 0.075, 0.07), g.z), alpha)
+            return SIMD4(Kit.blend(Self.ink, line, core), alpha)
         }
     }
     /// 光扫过才亮的：斜网和骰子纹，横的青，竖的黄。
