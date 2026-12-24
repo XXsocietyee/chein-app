@@ -44,7 +44,7 @@ test('边上不露底：四边、层和层之间', () => { for (const c of V.cas
   for (const i of [0, 1]) assert.ok(b[i][1] + b[i][3] > b[i + 1][1] + 20, m + ' 缝'); n++; } });
 test('四套外观五种配色都有图', () => { const all = ['default', 'red', 'yellow', 'blue', 'white']; assert.deepEqual(Object.keys(SETS).sort(), [...LOOKS].sort()); for (const l of LOOKS) assert.deepEqual(Object.keys(SETS[l].paints).sort(), [...all].sort());
   assert.deepEqual(LOOKS.flatMap(l => Object.entries(SETS[l].paints).filter(([, p]) => !p.story).map(([p]) => l + '-' + p)), ['survival-white']); });
-test('包里的小图都在，每张几 KB', () => { for (const l of LOOKS) for (const p of Object.keys(SETS[l].paints)) assert.ok(fs.statSync(`${SRC}CheinAssets/assets/story-run/scene/${l}-${p}.jpg`).size < 6000); for (const l of LOOKS.filter(l => SETS[l].wet)) assert.ok(fs.statSync(`${SRC}CheinAssets/assets/story-run/scene/${l}-wet.webp`).size < 6000); });
+test('包里的小图都在，每张几 KB', () => { for (const l of LOOKS) for (const p of Object.keys(SETS[l].paints)) assert.ok(fs.statSync(`${SRC}CheinAssets/assets/story-run/scene/${l}-${p}.png`).size < 6000); for (const l of LOOKS.filter(l => SETS[l].wet)) assert.ok(fs.statSync(`${SRC}CheinAssets/assets/story-run/scene/${l}-wet.webp`).size < 6000); });
 test('没开掷骰不取图、不换图', () => {
   const walk = d => fs.readdirSync(d, {withFileTypes: true}).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : e.name.endsWith('.swift') ? [d + '/' + e.name] : []), using = r => walk(SRC.replace(/\/$/, '')).filter(f => r.test(fs.readFileSync(f, 'utf8'))).map(f => f.slice(SRC.length)).sort();
   assert.deepEqual(using(/SRSceneStore|SRScenePlate\(/), ['L22StoryRun/Pet/Ground/SRGroundView.swift', 'L22StoryRun/Pet/Ground/SRSceneStore.swift', 'L22StoryRun/Skins/SkinBackdrop.swift']);

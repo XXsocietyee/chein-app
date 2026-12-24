@@ -82,13 +82,15 @@ final class SRSceneTests: XCTestCase {
         XCTAssertEqual(SRScenePictures.scene(for: .road(.stardust), worn: (.stardust, .red))?.palette, .red)
     }
 
-    func testSwapsOnlyWhenStill() {
+    func testSwapsWhenStillButNeverWaitsLong() {
         var calm = SRSceneCalm()
-        XCTAssertTrue(calm.isCalm(at: 0))
+        XCTAssertTrue(calm.isCalm(at: 0, since: 0))
         calm.move(at: 10)
-        XCTAssertFalse(calm.isCalm(at: 10.49)); XCTAssertTrue(calm.isCalm(at: 10.5))
+        XCTAssertFalse(calm.isCalm(at: 10.49, since: 10)); XCTAssertTrue(calm.isCalm(at: 10.5, since: 10))
+        // 一直在动：每一帧都动，等满就换
+        for i in 0...20 { calm.move(at: 10 + Double(i) * 0.1); XCTAssertEqual(calm.isCalm(at: 10 + Double(i) * 0.1, since: 10), i >= 15, "\(i)") }
         calm.isEntering = true
-        XCTAssertFalse(calm.isCalm(at: 99))
+        XCTAssertFalse(calm.isCalm(at: 99, since: 98)); XCTAssertTrue(calm.isCalm(at: 99, since: 97))
     }
 
     /// 没人来用就什么都不取；最后一个走了才放。

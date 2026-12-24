@@ -3,7 +3,7 @@ import CheinAssets
 import QuartzCore
 import SwiftUI
 
-/// 场景图的取、解、换、放。先把图存到手机里（不解），台上静够半秒才解，解完再静够半秒才换上；没人用了就放掉。
+/// 场景图的取、解、换、放。先把图存到手机里，在后台解好，挑台上静的半秒换上，等不到最多等 1.5 秒；没人用了就放掉。
 /// 取不到就一直用包里那张小图，不报错；下次再用到时重新取。
 @MainActor final class SRSceneStore: ObservableObject {
     static let shared = SRSceneStore()
@@ -38,16 +38,14 @@ import SwiftUI
                 if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
                 guard let self, !Task.isCancelled else { return }
                 guard await self.fetch(scene.files(part)) else { continue }
-                await self.settle()
-                guard !Task.isCancelled else { return }
                 var images: [CGImage] = []
                 for file in scene.files(part) {
                     guard let url = URL(string: file), let image = await SRPetArtLoader.image(url, detail: .full) else { break }
                     images.append(image)
-                    await self.settle()
-                    guard !Task.isCancelled else { return }
                 }
                 guard images.count == scene.files(part).count else { continue }
+                await self.settle()
+                guard !Task.isCancelled else { return }
                 self.shown[slot] = images; self.loads[slot] = nil
                 // 故事和掷骰是同一个地方，另一份也先存着
                 self.early(scene)
@@ -68,7 +66,8 @@ import SwiftUI
 
     private static func slot(_ scene: SRScenePictures.Scene, _ part: SRScenePictures.Part) -> Slot { Slot(look: scene.look, palette: scene.palette, part: part) }
     private func settle() async {
-        while !Task.isCancelled, !calm.isCalm(at: CACurrentMediaTime()) { try? await Task.sleep(for: .milliseconds(120)) }
+        let since = CACurrentMediaTime()
+        while !Task.isCancelled, !calm.isCalm(at: CACurrentMediaTime(), since: since) { try? await Task.sleep(for: .milliseconds(120)) }
     }
     /// 一张地址同时只取一次。
     private func fetch(_ files: [String]) async -> Bool {

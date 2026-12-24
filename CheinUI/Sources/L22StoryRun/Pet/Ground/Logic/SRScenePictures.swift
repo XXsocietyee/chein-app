@@ -78,7 +78,7 @@ enum SRScenePictures {
             }
         }
         /// 包里的小图，没取到以前顶着；湿的地方在哪，没有湿地的是 nil。
-        var small: String { "\(SRScenePictures.bag)\(look.rawValue)-\(palette.rawValue).jpg" }
+        var small: String { "\(SRScenePictures.bag)\(look.rawValue)-\(palette.rawValue).png" }
         var puddles: String? { wet > 0 ? "\(SRScenePictures.bag)\(look.rawValue)-wet.webp" : nil }
     }
 
@@ -146,12 +146,14 @@ enum SRScenePictures {
 
 /// 台上静了多久。解图、换图都要静够半秒，不赶在骰子滚着、镜头动着的时候。
 struct SRSceneCalm: Equatable, Sendable {
-    static let wait = 0.5
+    /// 台上几乎总有东西在动（它在喘气，骰子一明一暗），所以最多等 most 秒就换：换一次只是把解好的图贴上去。
+    static let wait = 0.5, most = 1.5
     private var moved = -Double.infinity
     /// 进场还在走。
     var isEntering = false
     mutating func move(at now: Double) { moved = now }
-    func isCalm(at now: Double) -> Bool { !isEntering && now - moved >= Self.wait }
+    /// since：从什么时候开始等的。
+    func isCalm(at now: Double, since: Double) -> Bool { now - since >= Self.most || !isEntering && now - moved >= Self.wait }
 }
 
 /// 哪几张解好的图还有人在用。没人用的才放，所以同时只留屏幕上那一套那一色。
