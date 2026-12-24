@@ -73,13 +73,13 @@ for (const m of code(words).matchAll(/"([^"]+)": \[((?:\.\w+: "[^"]+",? ?)+)\]/g
 assert.equal(Object.keys(own).length, 6);
 const Q = 'StoryRunLogic/Sources/SRQuestions/', cueLines = ['Spell/SpellDesk', 'Sorting/SortingMaterial', 'Match/MatchDesk', 'Image/ImageScene', 'Choice/Dot/ChoiceDotPaint', 'Choice/Bamboo/ChoiceBambooPaint', 'Order/OrderMaterial'].map(f => ({f, all: quoted(between(src(Q + f + '.swift'), 'QZPetCue(right:', 'waitRight'))}));
 for (const c of cueLines) assert.ok(c.all.length >= 6, c.f);
-const allCue = [...cueLines.flatMap(c => c.all), '我闻到一条线索', '只剩一颗心了，慢慢来。'];
+const allCue = [...cueLines.flatMap(c => c.all), '我闻到一条线索', 'HP 只剩 1 了，慢慢来。'];
 const mode = between(code(src('Pet/Mode/Logic/SRPetModeLines.swift')), 'static func lines', 'static func near(object: String, pet'), fillIn = t => t.replace('{object}', '老式留声机').replace('{verb}', '把它修好').replace('{m}', '1280');
 const heal = code(src('Heal/SRHealView.swift')), long40 = '我刚才在抽屉最里面看见一张旧车票，上面的字都快磨没了，你帮我认认，是不是那天的？';
 assert.equal([...long40].length, 40);
 const author = ['掷到 11，我给你看样东西。', '砸到我了！要不要看看写的什么？', '这回，我可不让你。', '给阿蓬的，拿着。', '我替人看门的。', '记不清了。', '里面好像有人。', long40, '柜台后面那个人说「失物都在这儿了」，可我数来数去，总觉得还差一件，你再看看？'];
 const base = [...quoted(mode).filter(t => t.length > 1).map(fillIn), ...quoted(code(between(src('Pet/Body/Logic/SRPetTouch.swift'), 'struct SRPetTouchTalk', 'mutating func line'))), ...quoted(code(between(src('Pet/Body/Logic/SRPetVisit.swift'), 'struct Words', 'private enum Scene'))),
-  ...quoted(code(src('Dice/Duel/Logic/SRDuelLines.swift')).split('落定以后')[0]).filter(t => !t.includes('掷出') && !t.includes('生命')).map(t => t.replace(/\\\(\w+\)/g, '12').replace('\\n', '\n')), ...quoted(between(heal, 'static func line(', 'private func handle')), '按住屏幕，来回晃！', '没送到。点一下，再试一次。',
+  ...quoted(code(src('Dice/Duel/Logic/SRDuelLines.swift')).split('落定以后')[0]).filter(t => !t.includes('掷出') && !t.includes('HP \\(')).map(t => t.replace(/\\\(\w+\)/g, '12').replace('\\n', '\n')), ...quoted(between(heal, 'static func line(', 'private func handle')), '按住屏幕，来回晃！', '没送到。点一下，再试一次。',
   ...quoted(between(src('Pet/Play/Logic/SRPetPlayAsk.swift'), 'enum SRPetPlayWay', 'struct SRPetPlayReply')), ...allCue, ...author];
 const spoken = pet => [...new Set(base)].map(t => (own[t]?.[pet] ?? t).replaceAll('{pet}', pets[pet]));
 const looks = ['paper', 'survival', 'cyber', 'stardust'], screens = [360, 390, 407, 430], tall = {360: 780, 390: 844, 407: 880, 430: 932}, types = {标准: {callout: 1, sub: 1}, 最大: {callout: 51 / 16, sub: 49 / 15}};

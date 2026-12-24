@@ -27,10 +27,3 @@ struct SRFeelScene: Equatable, Sendable {
         }
     }
 }
-
-/// 题面不再让开了。`Questions/Shell/QZQuestionModel` 的 flinch 还拿这三个数让题面退到两成，那边删掉那三行，这一段就一起删。
-/// 在那以前只退 0.03 秒，慢慢变的 0.25 秒才走了一点点，看不出来。
-extension SRFeelScene {
-    static let wait = 0.0, fly = 0.0
-    static func breaking(_ look: DGLook) -> Double { 0.05 }
-}

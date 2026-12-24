@@ -78,7 +78,7 @@ public struct QZPetVisit: Equatable, Sendable {
 
 public enum QZShellPet {
     public static let hintLine = "我闻到一条线索"
-    public static let lastHeartLine = "只剩一颗心了，慢慢来。"
+    public static let lastHeartLine = "HP 只剩 1 了，慢慢来。"
     /// 工具拿回去以后多久抬头（kinds/order/pet.js:15，每 0.1 秒看一眼）。换了图头就起来，前后约 0.2 秒。
     public static let lookUpDelay = 0.1
     /// 底下不够这么高就缩小；缩到多小（kinds/match/pet.js:10、pet.css:2）。

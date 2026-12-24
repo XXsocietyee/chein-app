@@ -59,7 +59,7 @@ const V = read('Feel/SRFeelMeterView.swift'); assert.ok(V.includes('SRFeelIsDice
 for (const q of ['LinearKeyframe(-1, duration: 0.038)', 'LinearKeyframe(0, duration: 0.115)', 'x: v * 8, y: -abs(v) * 2.4']) assert.ok(O.includes(q), '没开掷骰的抖法变了：' + q);
 
 /* ---- 查全：掷骰这一局的源码里不再写死旧名字。和 HPNameTests 同一份名单 ---- */
-const OTHERS = {'Dice/Duel/Logic/SRDuelLines.swift': 'b10-points', 'Dice/Duel/SRDuelDealView.swift': 'b10-points'}, PLAIN = ['Story/Tools/StoryToolsPreviews.swift'], ONLY = 'StoryRunLogic/Sources/SRStory/Bar/StoryHPName.swift', bad = []; let seen = 0; const left = [];
+const OTHERS = {}, PLAIN = ['Story/Tools/StoryToolsPreviews.swift'], ONLY = 'StoryRunLogic/Sources/SRStory/Bar/StoryHPName.swift', bad = []; let seen = 0; const left = [];
 const walk = d => fs.readdirSync(L22 + d, {withFileTypes: true}).forEach(e => { const f = d + e.name; if (e.isDirectory()) return f === 'StoryRunLogic/Tests' || e.name === '.build' ? 0 : walk(f + '/'); if (!f.endsWith('.swift') || PLAIN.includes(f)) return; seen++;
   read(f).split('\n').forEach((l, i) => { if (l.replace(/\/\/.*$/, '').includes('生命') && f !== ONLY) (OTHERS[f] ? left : bad).push(`${f}:${i + 1}`); }); }); walk('');
 assert.deepEqual(bad, []); assert.ok(seen > 200); console.log(`查全：${seen} 个 Swift 文件里没有写死的旧名字；别的代理那边还剩 ${left.length} 处：${left.join('、')}`);

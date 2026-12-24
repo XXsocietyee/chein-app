@@ -388,8 +388,6 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             .frame(maxHeight: layout.questionMaxHeight, alignment: .topLeading)
             .offset(x: QZShellLayout.side, y: layout.questionTop)
             .opacity(titleShown ? 1 : 0)
-            .opacity(model.isHushed ? 0.2 : 1)
-            .animation(.easeInOut(duration: 0.25), value: model.isHushed)
             // 选图圈对了，图要推近，题面先让开
             .opacity(isFramed ? 0 : 1)
             .animation(reduced ? nil : .easeInOut(duration: 0.4).delay(0.5), value: isFramed)

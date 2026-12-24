@@ -51,7 +51,6 @@ final class QZQuestionModel {
     private(set) var petIsIn = false
     private(set) var petSpeaks = false
     private(set) var feelNow: QZShellFeel?
-    private(set) var isHushed = false
     /// 句号的「提示」等几个圆排好了才出来，别的题一开始就在。
     private(set) var isHintOpen = true
     /// 字开始变成题的时刻；变完了是 nil。
@@ -183,9 +182,9 @@ final class QZQuestionModel {
             case let .feel(cue): host.feel(cue)
             case let .lockBack(on): host.lockBack(on)
             case let .announce(text): AccessibilityNotification.Announcement(text).post()
-            case let .missed(misses) where rest > 0: after(rest) { $0.feelNow = .missed(misses: misses); $0.flinch() }
+            case let .missed(misses) where rest > 0: after(rest) { $0.feelNow = .missed(misses: misses) }
             case let .petWrong(misses) where rest > 0: after(rest) { $0.petWrong(misses) }
-            case let .missed(misses): feelNow = .missed(misses: misses); flinch()
+            case let .missed(misses): feelNow = .missed(misses: misses)
             case let .petWrong(misses): petWrong(misses)
             case let .petRight(first): petRight(first)
             case .star: after(context.reduced ? 0 : QZShellTime.star) { $0.feelNow = .star }
@@ -217,13 +216,6 @@ final class QZQuestionModel {
             now = Self.clock()
             run(shell.hinted(text, now: now))
         }
-    }
-
-    private func flinch() {
-        guard hearts != nil, !context.reduced else { return }
-        let from = SRFeelScene.wait + SRFeelScene.fly
-        after(from) { $0.isHushed = true }
-        after(from + SRFeelScene.breaking(DGLook(context.look)) * 0.6) { $0.isHushed = false }
     }
 
     private func wake(at time: Double?) {

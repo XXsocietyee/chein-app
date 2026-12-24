@@ -197,7 +197,7 @@ private struct SRDuelHandleKeys: ViewModifier {
                 return .handled
             }
             .accessibilityElement()
-            .accessibilityLabel(j == 0 ? "生命和体力之间" : "体力和幸运之间")
+            .accessibilityLabel(j == 0 ? "HP 和体力之间" : "体力和幸运之间")
             .accessibilityValue(SRDuelLines.spoken(deal.stats))
             .accessibilityAdjustableAction { way in
                 switch way {

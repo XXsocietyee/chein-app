@@ -197,10 +197,10 @@ private struct SRDuelActions: View {
         } else if director.paper?.isMine == true {
             wide("收进背包") { director.keepClue() }
         } else if let deal = director.deal {
-            // 按下去马上没了；没交成再还回来。
-            if director.phase == .dealing, !director.isBusy {
+            // 按下去还在原处，交上了才走；没交成写「再试一次」。
+            if director.phase == .dealing {
                 // 东西都停住了它才浮上来。
-                if deal.canGo { wide("出发") { director.setOff() }.modifier(SRDuelRise()) } else { Color.clear.frame(height: 54).allowsHitTesting(false) }
+                if deal.canGo { wide(director.goTitle) { director.setOff() }.scaleEffect(director.isBusy ? 0.97 : 1).modifier(SRDuelRise()) } else { Color.clear.frame(height: 54).allowsHitTesting(false) }
             } else {
                 SRDuelWaiting(isBusy: director.isBusy, color: director.ink.ink)
             }

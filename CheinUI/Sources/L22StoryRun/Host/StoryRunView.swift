@@ -154,6 +154,7 @@ public struct StoryRunView: View {
         }
         .onChange(of: phase) { _, now in if now == .active, host.stage != .flight { Task { await reload(); host.changed(run) } } }
         .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
+        .onChange(of: page.tools?.names, initial: true) { _, names in feel.know(names ?? StoryStatNames(), caps: run?.caps) }
         .onChange(of: host.stage, initial: true) { _, _ in accompany() }
         .onChange(of: run?.stateVersion) { _, _ in accompany() }
         .onChange(of: run.flatMap { source.metersLeft($0.road.now) }) { _, _ in accompany() }
@@ -410,7 +411,7 @@ public struct StoryRunView: View {
 
     private var coverLayer: AnyView? {
         if host.cover == .heal, let run {
-            return AnyView(StoryHostHeal(run: run, store: store, look: look, skin: skin, pet: pet, feel: feel.haptics, misses: run.tally.wrong) { host.closed(store.run) })
+            return AnyView(StoryHostHeal(run: run, store: store, look: look, skin: skin, pet: pet, feel: feel.haptics, misses: run.tally.wrong, hpName: page.tools?.names.hp ?? StoryHPName.plain) { host.closed(store.run) })
         }
         guard let opened else { return nil }
         let isShown = host.cover == .stop(opened.stop) || opened.stop == 0 && host.cover == .side

@@ -39,13 +39,13 @@ final class HPNameTests: XCTestCase {
     /// 掷骰这一局的源码里，除了 `StoryHPName` 那一处，不再有写死的两个旧名字。注释不算。
     func testNoOldNameIsLeft() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        // 别的代理正在改的两份（b9-duel、b10-points），改完了把它们从这里删掉；最后一份是没开掷骰的样例，照旧。
-        let others = ["Dice/Duel/Logic/SRDuelLines.swift", "Dice/Duel/SRDuelDealView.swift"], plain = ["Story/Tools/StoryToolsPreviews.swift"]
+        // 没开掷骰的样例，照旧。
+        let plain = ["Story/Tools/StoryToolsPreviews.swift"]
         let only = "StoryRunLogic/Sources/SRStory/Bar/StoryHPName.swift"
         var bad: [String] = [], seen = 0, hasName = false
         for case let file as URL in try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)) where file.pathExtension == "swift" {
             let path = String(file.path.dropFirst(root.path.count + 1))
-            if path.hasPrefix("StoryRunLogic/Tests/") || path.contains("/.build/") || others.contains(path) || plain.contains(path) { continue }
+            if path.hasPrefix("StoryRunLogic/Tests/") || path.contains("/.build/") || plain.contains(path) { continue }
             seen += 1
             for (i, line) in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n").enumerated() {
                 let code = line.range(of: "//").map { String(line[..<$0.lowerBound]) } ?? line
