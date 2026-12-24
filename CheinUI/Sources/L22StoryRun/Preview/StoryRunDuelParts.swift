@@ -2,7 +2,183 @@
 import SRCore
 import SRSamples
 import SRSkins
+import SRStory
+import MetalKit
 import SwiftUI
+
+// MARK: 停在哪一刻
+
+/// 画面走到了哪儿。左边是网页等的那一样，写在 `Checks/dice/node/Stop.mjs` 里一条对一条。
+enum StoryRunMark {
+    case waiting, summing, verdict, asking, spent, told, clue, points, used, leaping, handed, back, full, finished, healed
+}
+/// 替玩家动的手。
+enum StoryRunHand { case cast, grab, drag, reroll, keep, less, kick }
+/// 一步：等到了、再过几毫秒、动一下手、踢到什么时候为止、同样几步做几遍。
+indirect enum StoryRunStep {
+    case until(StoryRunMark), ms(Int), hand(StoryRunHand), kick(StoryRunMark), again(Int, [StoryRunStep])
+}
+
+/// 40 格各停在哪一刻，照 `checks/shots.json` 里 `web` 那一条抄；从这一场打开的那一刻算起，之前翻故事页的时间不算。
+/// 一格一行，`Stop.mjs` 逐行读它和网页核对：改格式要两边一起改。
+enum StoryRunStop {
+    typealias Row = (id: String, steps: [StoryRunStep])
+    static func steps(_ id: String) -> [StoryRunStep] { table.first { $0.id == id }?.steps ?? [] }
+    /// 最后停的那几毫秒，换成秒。
+    static func last(_ id: String) -> Double { if case .ms(let n)? = steps(id).last { Double(n) / 1000 } else { 0 } }
+
+    static let table: [Row] = [
+        ("dice-lead", [.ms(1500)]),
+        ("dice-ready", [.until(.waiting), .ms(700)]),
+        ("dice-held", [.until(.waiting), .ms(300), .hand(.grab), .again(8, [.hand(.drag), .ms(40)])]),
+        ("dice-rolling", [.until(.waiting), .hand(.cast), .ms(800)]),
+        ("dice-start-big", [.until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-start-edge", [.until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-start-crit", [.until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-start-lost", [.until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-clue", [.until(.waiting), .hand(.cast), .until(.clue), .ms(500)]),
+        ("dice-tuck", [.until(.waiting), .hand(.cast), .until(.told), .ms(120)]),
+        ("dice-share", [.until(.waiting), .hand(.cast), .until(.told), .ms(420)]),
+        ("dice-points", [.until(.waiting), .hand(.cast), .until(.points), .ms(2200)]),
+        ("dice-points-gold", [.until(.waiting), .hand(.cast), .until(.clue), .hand(.keep), .until(.points), .ms(1900), .again(6, [.hand(.less), .ms(60)]), .ms(600)]),
+        ("dice-mid-fly", [.ms(330)]),
+        ("dice-mid-ready", [.until(.waiting), .ms(700)]),
+        ("dice-mid-bonus", [.until(.waiting), .hand(.cast), .until(.summing), .until(.used)]),
+        ("dice-mid-leap", [.until(.waiting), .hand(.cast), .until(.summing), .until(.leaping), .ms(120)]),
+        ("dice-mid-edge", [.until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-mid-crit", [.until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-mid-lucky", [.until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-mid-ask", [.until(.waiting), .hand(.cast), .until(.asking), .ms(900)]),
+        ("dice-burn", [.until(.waiting), .hand(.cast), .until(.asking), .ms(500), .hand(.reroll), .until(.spent), .ms(260)]),
+        ("dice-reroll-won", [.until(.waiting), .hand(.cast), .until(.asking), .ms(400), .hand(.reroll), .ms(300), .until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-reroll-lost", [.until(.waiting), .hand(.cast), .until(.asking), .ms(400), .hand(.reroll), .ms(300), .until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-no-luck", [.until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-back", [.until(.waiting), .hand(.cast), .until(.handed), .ms(160)]),
+        ("dice-end-ready", [.until(.waiting), .ms(500)]),
+        ("dice-end-whole", [.until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-end-regret", [.until(.waiting), .hand(.cast), .until(.verdict), .ms(260)]),
+        ("dice-end-direct", [.until(.waiting), .ms(500)]),
+        ("dice-still", [.until(.waiting), .hand(.cast), .until(.asking), .ms(500)]),
+        ("dice-offline", [.until(.waiting), .hand(.cast), .until(.back), .ms(700)]),
+        ("feel-lose", [.ms(780)]),
+        ("feel-last", [.ms(2600)]),
+        ("feel-luck", [.ms(420)]),
+        ("heal-hp", [.ms(900)]),
+        ("heal-sta", [.ms(900)]),
+        ("heal-fill", [.ms(1200), .kick(.full), .ms(120)]),
+        ("heal-hand", [.ms(5200)]),
+        ("heal-done", [.ms(900), .kick(.finished), .until(.healed), .ms(200)]),
+    ]
+}
+
+/// 照表一步步走。时间是演出自己的钟（每帧的 dt 累加），机器慢就走得慢，停下来的那一刻不变。
+@MainActor final class StoryRunWalk {
+    private var steps: ArraySlice<StoryRunStep>, base = 0.0, kickedAt = -Double.infinity
+    private let met: (StoryRunMark) -> Bool, act: (StoryRunHand) -> Void
+
+    init(_ id: String, met: @escaping (StoryRunMark) -> Bool, act: @escaping (StoryRunHand) -> Void) {
+        steps = Self.flat(StoryRunStop.steps(id))[...]
+        self.met = met; self.act = act
+    }
+    private static func flat(_ list: [StoryRunStep]) -> [StoryRunStep] {
+        list.flatMap { step -> [StoryRunStep] in
+            if case .again(let n, let inner) = step { return (0..<n).flatMap { _ in flat(inner) } }
+            return [step]
+        }
+    }
+
+    /// 每一帧叫一次；true 是到了，该停。
+    func tick(now: Double, dt: Double) -> Bool {
+        while let step = steps.first {
+            switch step {
+            case .ms(let n):
+                // 停在离那一刻最近的一帧，最多差半帧；差的不往后攒。
+                let due = base + Double(n) / 1000
+                guard now + dt / 2 >= due else { return false }
+                base = due
+            case .until(let mark):
+                guard met(mark) else { return false }
+                // 「在飞」要动了一帧才看得出来，把那一帧还回去。
+                base = mark == .leaping ? now - dt : now
+            case .kick(let mark):
+                guard met(mark) else {
+                    if now - kickedAt >= 1 { kickedAt = now; act(.kick) }
+                    return false
+                }
+                base = now
+            case .hand(let hand): act(hand)
+            case .again: break   // 开头已经摊平了
+            }
+            steps.removeFirst()
+        }
+        return true
+    }
+}
+
+// MARK: 定住
+
+/// 把整块画面停在这一刻，停稳了举一下「好了」。画图程序看见 `isReady` 就存图。
+/// 只用各层已有的停法；停不住的几处写在 PR 里。
+@MainActor final class StoryRunHalt: NSObject {
+    private(set) var isReady = false, isStopped = false
+    fileprivate weak var probe: UIView?
+    private var link: CADisplayLink?, beats = 0, redraw: () -> Void = {}
+
+    /// settle：停下来以后让宠物照现在的样子再摆一次。redraw：画出来以前再画一次。
+    func stop(settle: () -> Void = {}, redraw: @escaping () -> Void = {}) {
+        guard !isStopped else { return }
+        isStopped = true
+        self.redraw = redraw
+        still()
+        settle()
+        still()
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    /// 图晚到、界面重算都会把某一层叫醒：每一帧再按一次。叫醒后的头一帧它们走的是 0 秒，所以画面不动。
+    @objc private func tick() {
+        guard probe?.window != nil else { link?.invalidate(); link = nil; return }
+        still()
+        beats += 1
+        // 显卡忙的时候那一层会跳过不画，所以补两次；最后画的那一下过一帧才真的在屏幕上。
+        if beats <= 2 { redraw() }
+        if beats == 4 { isReady = true }
+    }
+
+    private func still() { if let root = probe?.window { still(root) } }
+    private func still(_ view: UIView) {
+        if let pet = view as? SRPetCanvas { pet.stop() }
+        if let canvas = view as? MTKView {
+            if canvas.delegate is SRDieRenderer {
+                canvas.draw()          // 镜头刚动过，骰子跟上这一帧
+                canvas.delegate = nil  // 和它自己 stop() 里做的一样；只停表的话，谁一碰它又跑起来
+            }
+            canvas.isPaused = true
+            canvas.enableSetNeedsDisplay = false
+        }
+        view.subviews.forEach(still)
+    }
+}
+/// 垫在底下，只为了知道这一格在哪个窗口里。
+struct StoryRunProbe: UIViewRepresentable {
+    let halt: StoryRunHalt
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        halt.probe = view
+        return view
+    }
+    func updateUIView(_ view: UIView, context: Context) { halt.probe = view }
+}
+private struct StoryRunHaltKey: EnvironmentKey { static let defaultValue: StoryRunHalt? = nil }
+extension EnvironmentValues {
+    /// 画图程序放进来的那一个；画廊里没有，各格自己建。
+    var storyRunHalt: StoryRunHalt? { get { self[StoryRunHaltKey.self] } set { self[StoryRunHaltKey.self] = newValue } }
+}
+
+// MARK: 掷骰的 32 格
 
 /// 掷骰的一格：从哪儿开始、依次掷出几、站到哪一步。点数、加成和 `checks/shots.json` 里网页那条一样。
 struct StoryRunDuelCell {
@@ -14,18 +190,8 @@ struct StoryRunDuelCell {
         /// 结尾：四颗心、一件事、支线，共 +7。spent 是幸运在路上烧光了；direct 是绕过骰子那一站，只有四颗心。
         case end, endSpent, endDirect
     }
-    enum Pose {
-        /// 自己就停得住，不用管：直接是正式的 `SRRunScene`。
-        case rest
-        /// 比出高下以后不放行，光、宠物、数字都留着。
-        case verdict
-        /// 演到半路，停导演的钟。
-        case freeze
-        /// 要替玩家按一下、拎一下，然后就停得住。
-        case hand
-    }
-    let id: String, start: Start, faces: [Int], pose: Pose
-    /// 从打开到能截图，留了富余。
+    let id: String, start: Start, faces: [Int]
+    /// 最长等多久。停在哪一刻看 `StoryRunStop`。
     let seconds: Double
 
     var spot: RollSpot { switch start { case .first: .start; case .mid, .midPlain: .mid; case .end, .endSpent, .endDirect: .end } }
@@ -33,38 +199,38 @@ struct StoryRunDuelCell {
     var showsPage: Bool { id == "dice-mid-fly" || id == "dice-back" }
 
     static let all: [StoryRunDuelCell] = [
-        .init(id: "dice-lead", start: .first, faces: [], pose: .rest, seconds: 3),
-        .init(id: "dice-ready", start: .first, faces: [], pose: .rest, seconds: 3),
-        .init(id: "dice-held", start: .first, faces: [], pose: .hand, seconds: 4),
-        .init(id: "dice-rolling", start: .first, faces: [12], pose: .rest, seconds: 4),
-        .init(id: "dice-start-big", start: .first, faces: [18], pose: .verdict, seconds: 10),
-        .init(id: "dice-start-edge", start: .first, faces: [11], pose: .verdict, seconds: 10),
-        .init(id: "dice-start-crit", start: .first, faces: [20], pose: .verdict, seconds: 10),
-        .init(id: "dice-start-lost", start: .first, faces: [9], pose: .verdict, seconds: 10),
-        .init(id: "dice-clue", start: .first, faces: [18], pose: .rest, seconds: 15),
-        .init(id: "dice-tuck", start: .first, faces: [9], pose: .freeze, seconds: 11),
-        .init(id: "dice-share", start: .first, faces: [3], pose: .freeze, seconds: 11),
-        .init(id: "dice-points", start: .first, faces: [9], pose: .rest, seconds: 14),
-        .init(id: "dice-points-gold", start: .first, faces: [14], pose: .hand, seconds: 18),
-        .init(id: "dice-mid-fly", start: .mid, faces: [], pose: .freeze, seconds: 3),
-        .init(id: "dice-mid-ready", start: .mid, faces: [], pose: .rest, seconds: 4),
-        .init(id: "dice-mid-bonus", start: .mid, faces: [9], pose: .freeze, seconds: 8),
-        .init(id: "dice-mid-leap", start: .mid, faces: [9], pose: .freeze, seconds: 9),
-        .init(id: "dice-mid-edge", start: .mid, faces: [9], pose: .verdict, seconds: 11),
-        .init(id: "dice-mid-crit", start: .mid, faces: [20], pose: .verdict, seconds: 11),
-        .init(id: "dice-mid-lucky", start: .mid, faces: [2], pose: .verdict, seconds: 11),
-        .init(id: "dice-mid-ask", start: .mid, faces: [7], pose: .rest, seconds: 12),
-        .init(id: "dice-burn", start: .mid, faces: [7], pose: .freeze, seconds: 12),
-        .init(id: "dice-reroll-won", start: .mid, faces: [7, 12], pose: .verdict, seconds: 21),
-        .init(id: "dice-reroll-lost", start: .mid, faces: [7, 3], pose: .verdict, seconds: 21),
-        .init(id: "dice-no-luck", start: .midPlain, faces: [3], pose: .verdict, seconds: 11),
-        .init(id: "dice-back", start: .mid, faces: [9], pose: .hand, seconds: 13),
-        .init(id: "dice-end-ready", start: .end, faces: [], pose: .rest, seconds: 4),
-        .init(id: "dice-end-whole", start: .end, faces: [16], pose: .verdict, seconds: 12),
-        .init(id: "dice-end-regret", start: .endSpent, faces: [7], pose: .verdict, seconds: 12),
-        .init(id: "dice-end-direct", start: .endDirect, faces: [], pose: .rest, seconds: 4),
-        .init(id: "dice-still", start: .mid, faces: [7], pose: .rest, seconds: 5),
-        .init(id: "dice-offline", start: .first, faces: [], pose: .rest, seconds: 8),
+        .init(id: "dice-lead", start: .first, faces: [], seconds: 3),
+        .init(id: "dice-ready", start: .first, faces: [], seconds: 3),
+        .init(id: "dice-held", start: .first, faces: [], seconds: 4),
+        .init(id: "dice-rolling", start: .first, faces: [12], seconds: 4),
+        .init(id: "dice-start-big", start: .first, faces: [18], seconds: 10),
+        .init(id: "dice-start-edge", start: .first, faces: [11], seconds: 10),
+        .init(id: "dice-start-crit", start: .first, faces: [20], seconds: 10),
+        .init(id: "dice-start-lost", start: .first, faces: [9], seconds: 10),
+        .init(id: "dice-clue", start: .first, faces: [18], seconds: 15),
+        .init(id: "dice-tuck", start: .first, faces: [9], seconds: 11),
+        .init(id: "dice-share", start: .first, faces: [3], seconds: 11),
+        .init(id: "dice-points", start: .first, faces: [9], seconds: 14),
+        .init(id: "dice-points-gold", start: .first, faces: [14], seconds: 18),
+        .init(id: "dice-mid-fly", start: .mid, faces: [], seconds: 3),
+        .init(id: "dice-mid-ready", start: .mid, faces: [], seconds: 4),
+        .init(id: "dice-mid-bonus", start: .mid, faces: [9], seconds: 8),
+        .init(id: "dice-mid-leap", start: .mid, faces: [9], seconds: 9),
+        .init(id: "dice-mid-edge", start: .mid, faces: [9], seconds: 11),
+        .init(id: "dice-mid-crit", start: .mid, faces: [20], seconds: 11),
+        .init(id: "dice-mid-lucky", start: .mid, faces: [2], seconds: 11),
+        .init(id: "dice-mid-ask", start: .mid, faces: [7], seconds: 12),
+        .init(id: "dice-burn", start: .mid, faces: [7], seconds: 12),
+        .init(id: "dice-reroll-won", start: .mid, faces: [7, 12], seconds: 21),
+        .init(id: "dice-reroll-lost", start: .mid, faces: [7, 3], seconds: 21),
+        .init(id: "dice-no-luck", start: .midPlain, faces: [3], seconds: 11),
+        .init(id: "dice-back", start: .mid, faces: [9], seconds: 13),
+        .init(id: "dice-end-ready", start: .end, faces: [], seconds: 4),
+        .init(id: "dice-end-whole", start: .end, faces: [16], seconds: 12),
+        .init(id: "dice-end-regret", start: .endSpent, faces: [7], seconds: 12),
+        .init(id: "dice-end-direct", start: .endDirect, faces: [], seconds: 4),
+        .init(id: "dice-still", start: .mid, faces: [7], seconds: 5),
+        .init(id: "dice-offline", start: .first, faces: [], seconds: 8),
     ]
 
     /// 用假服务器从开局真的走到这一格，状态不自己编。
@@ -93,14 +259,11 @@ struct StoryRunDuelCell {
     }
 }
 
-/// 场地问的几件事，走法和主机里那个一样，都经过 `RunStore`。多一样：可以一直不回话。
+/// 场地问的几件事，走法和主机里那个一样，都经过 `RunStore`。
 @MainActor final class StoryRunDuelServer: SRDuelServer {
     let store: RunStore, spot: RollSpot, pet: Pet
-    /// 问了就不回话，骰子一直滚。
-    var isSilent = false
     /// 回话前等几秒。
     var delay = 0.0
-    private(set) var asked = 0
     init(_ store: RunStore, _ spot: RollSpot, _ pet: Pet) { self.store = store; self.spot = spot; self.pet = pet }
 
     func roll() async throws -> DGReceipt { try await ask(spot == .start ? .start(pet: pet) : .roll(spot)) }
@@ -112,14 +275,12 @@ struct StoryRunDuelCell {
         return store.run?.stat.map { DGStats($0) } ?? s
     }
     func current() async throws -> DGReceipt? {
-        if isSilent { try await Task.sleep(for: .seconds(3600)) }
         await store.reload()
         if let failure = store.failure { throw failure }
         return receipt
     }
     private func ask(_ act: RunAct) async throws -> DGReceipt {
-        asked += 1
-        try await Task.sleep(for: .seconds(isSilent ? 3600 : delay))
+        if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
         await store.send(act)
         if let failure = store.failure { throw failure }
         guard let receipt else { throw RunFailure.unreadable }
@@ -133,28 +294,71 @@ struct StoryRunDuelCell {
     }
 }
 
-/// 输赢照正式的演完，然后不说「演完了」：画面就停在这一刻。还能重掷的那一次照常放行。
-@MainActor private final class StoryRunHeldVerdict: SRDuelVerdict {
-    private let real: SRRunVerdict
-    private var waiting: CheckedContinuation<Void, Never>?
-    init(_ real: SRRunVerdict) { self.real = real }
+/// 定住以后替宠物站在输赢那一层前面：样子照给，谁叫它动都不动。
+@MainActor private final class StoryRunStillPet: SRWinPetSpot {
+    private let real: SRPetController
+    /// 光从哪儿比起要看它比之前站的地方；摆好以后换回现在站的地方。
+    var start: DGGround?
+    init(_ real: SRPetController, start: DGGround) { self.real = real; self.start = start }
+
+    var pet: DGPet { real.pet }
+    var spot: DGGround { start ?? real.spot }
+    var headOnScreen: (x: Double, y: Double) { real.headOnScreen }
+    var pose: SRWinPetPose { real.pose }
+    var picture: [SRPetPlayer.Layer] { real.picture }
+    var canTurn: Bool { real.canTurn }
+    func play(_ clip: DGPetClip, duration: Double?) {}
+    func hold(_ clip: DGPetClip, frame: Int) {}
+    func walk(to spot: DGGround, speed: Double) {}
+    func hop(_ height: Double) {}
+    func squash(_ amount: Double) {}
+    func lean(_ amount: Double) {}
+    func say(_ text: String?, duration: Double?) {}
+    func put(at spot: DGGround) {}
+    func bounce(_ height: Double) {}
+}
+
+/// 输赢照正式的演；叫停以后不说「演完了」，光用它自己的 `freeze` 停在那一刻。
+@MainActor private final class StoryRunVerdict: SRDuelVerdict {
+    private let real: SRRunVerdict, pet: SRPetController
+    weak var clock: SRDuelClock?
+    private var shown: (input: SRDuelVerdictInput, at: Double, spot: DGGround)?
+    private var isStopped = false, waiting: CheckedContinuation<Void, Never>?, still: StoryRunStillPet?
+    /// 比出高下的那一段开始了，还没收光。
+    var isOn: Bool { shown != nil }
+
+    init(_ real: SRRunVerdict, pet: SRPetController) { self.real = real; self.pet = pet }
 
     func play(_ input: SRDuelVerdictInput) async {
+        var input = input
+        input.elapsed = 0   // 网页截图时一直把落定的时刻往后推，交到这里永远是刚落定
+        shown = (input, clock?.now ?? 0, pet.spot)
         await real.play(input)
-        guard !input.receipt.canReroll, !Task.isCancelled else { return }
+        guard isStopped, !Task.isCancelled else { return }
         await withCheckedContinuation { waiting = $0 }
     }
     func hurry() { real.hurry() }
     func leave() {
+        shown = nil
         waiting?.resume()
         waiting = nil
         real.leave()
     }
+
+    func stop(at now: Double) {
+        isStopped = true
+        guard let shown, real.win.light != nil else { return }
+        let r = shown.input.receipt, still = StoryRunStillPet(pet, start: shown.spot)
+        self.still = still
+        real.win.pet = still
+        real.win.freeze(at: now - shown.at, receipt: r, need: shown.input.need, kind: shown.input.kind, elapsed: shown.input.elapsed, canReroll: r.canReroll && !r.rerolled)
+        still.start = nil   // 影子和身上的光照现在站的地方画，等 StoryRunHalt 补画那两次
+    }
 }
 
-/// 一格正在演的那一场。零件是正式的 `SRRunKit`，这里只替玩家动手，到了那一步停住。
+/// 一格正在演的那一场。零件是正式的 `SRRunKit`，摆法和 `SRRunScene` 一样；整场那个 View 不把导演交出来，停不住，所以在这里自己拿着。
 @MainActor final class StoryRunDuelRun: ObservableObject {
-    let cell: StoryRunDuelCell, context: PartContext, server: StoryRunDuelServer
+    let cell: StoryRunDuelCell, context: PartContext, server: StoryRunDuelServer, halt: StoryRunHalt
     @Published private(set) var kit: SRRunKit?
     @Published private(set) var director: SRDuelDirector?
     @Published fileprivate(set) var mark = SRRunMarkState.away
@@ -162,33 +366,31 @@ struct StoryRunDuelCell {
     @Published private(set) var fold = 1.0
     @Published fileprivate(set) var isGone = false
     private let local: LocalRunServer, run: RunState
+    private var verdict: StoryRunVerdict?, walk: StoryRunWalk?
+    private var handedAt: Double?, hasThrown = false, drags = 0, held = (x: 0.0, y: 0.0)
 
-    /// 减弱动态时一律走能自己传「减弱」的那条路，正式的那个只看系统开关。
-    var isReal: Bool { cell.pose == .rest && !context.reducedMotion }
-
-    init(_ cell: StoryRunDuelCell, _ context: PartContext) async throws {
-        self.cell = cell; self.context = context
+    init(_ cell: StoryRunDuelCell, _ context: PartContext, _ halt: StoryRunHalt) async throws {
+        self.cell = cell; self.context = context; self.halt = halt
         local = try await cell.server(pet: context.pet)
         let store = RunStore(service: local)
         await store.reload()
         guard let run = store.run else { throw store.failure ?? .unreadable }
         self.run = run
         server = StoryRunDuelServer(store, cell.spot, context.pet)
-        server.isSilent = cell.id == "dice-rolling"
         if cell.id == "dice-offline" {
             server.delay = 1
             await local.fail(.dropped, .dropped)
         }
-        if cell.id == "dice-mid-fly", !context.reducedMotion { fold = 0.33 / SRGroundFold.fallDuration }
+        if cell.id == "dice-mid-fly", !context.reducedMotion { fold = min(1, StoryRunStop.last(cell.id) / SRGroundFold.fallDuration) }
     }
 
     /// 交给正式那一场的东西，和主机里交的一样。origin 是整屏坐标。
-    func scene(origin: CGRect?, isHolding: Binding<Bool>, shake: Int = 0) -> SRRunScene {
+    func scene(origin: CGRect?, isHolding: Binding<Bool>) -> SRRunScene {
         let spot = cell.spot, kind = DGRollKind(spot), pet = DGPet(server: context.pet.rawValue), need = run.need[spot]
         let say = switch spot { case .start: run.say.start; case .mid: run.say.mid; case .end: run.say.end }
         return SRRunScene(pet: pet, look: DGLook(context.look), palette: DGPalette(rawValue: context.palette.rawValue)!, kind: kind, need: need,
                           bonuses: Self.pieces(RunRules.bonus(spot, in: run)), stats: run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0), clue: run.clue ?? "?",
-                          lines: .make(kind: kind, pet: pet, need: need, lead: run.say.lead, say: say), server: server, origin: origin, isHolding: isHolding, shake: shake,
+                          lines: .make(kind: kind, pet: pet, need: need, lead: run.say.lead, say: say), server: server, origin: origin, isHolding: isHolding,
                           hapticsEnabled: { false },
                           onLanded: { [weak self] in self?.mark = .result(SRRunMarkState.mark($0)) }, title: "最后一件失物",
                           onFinish: { [weak self] in self?.finished($0) }, onGone: { [weak self] in self?.isGone = true })
@@ -203,7 +405,8 @@ struct StoryRunDuelCell {
 
     private func finished(_ receipt: DGReceipt) {
         mark = .returning(SRRunMarkState.mark(receipt))
-        withAnimation(.linear(duration: context.reducedMotion ? 0 : SRGroundFold.riseDuration)) { fold = 0 }
+        handedAt = director?.clock.now ?? 0
+        if context.reducedMotion { fold = 0 }   // 平常跟着导演的钟立起来，见 frame
     }
 
     // MARK: 自己拿着零件演
@@ -211,28 +414,41 @@ struct StoryRunDuelCell {
     func open(screen: CGSize, origin: CGRect?, isHolding: Binding<Bool>) async {
         guard kit == nil else { return }
         let still = context.reducedMotion, scene = self.scene(origin: origin, isHolding: isHolding)
-        // 正式的导演只看系统的减弱开关，也不能换输赢那一头；这两种情况用同样的零件另起一个导演。
-        let holds = cell.pose == .verdict || still && cell.pose == .freeze && cell.spot != .start
+        // 正式的导演只看系统的减弱开关，也不能换输赢那一头；要减弱、要掷的，用同样的零件另起一个导演。
+        let own = still || !cell.faces.isEmpty
         let from = origin.map { (x: Double($0.midX), y: Double($0.midY), width: Double($0.width)) }
-        let kit = SRRunKit(scene, screen: screen, origin: from, reduced: still || holds)
+        let kit = SRRunKit(scene, screen: screen, origin: from, reduced: own)
         var director = kit.director
-        if still || holds {
+        if own {
             let input = SRRunSetup.input(pet: scene.pet, kind: scene.kind, need: scene.need, bonuses: scene.bonuses, stats: scene.stats, clue: scene.clue, lines: scene.lines, reduced: still)
-            let verdict: SRDuelVerdict = holds ? StoryRunHeldVerdict(kit.verdict) : kit.verdict
+            let verdict = StoryRunVerdict(kit.verdict, pet: kit.pet)
             director = SRDuelDirector(input: input, look: scene.look, palette: scene.palette, camera: SRRunScene.camera(screen), server: server, die: kit.dice.player, rival: kit.dice.rival,
                                       pet: kit.pet, verdict: verdict, feel: nil, origin: from)
+            verdict.clock = director.clock
+            self.verdict = verdict
             director.drive(kit.dice, pet: kit.pet)
             let both = director.onCamera
             director.onCamera = { [weak win = kit.win] in both($0); win?.camera = $0 }
-            director.onFinish = { [weak self] in self?.finished($0); self?.mark = .result(SRRunMarkState.mark($0)) }
-            director.onGone = { [weak self] in self?.isGone = true }
+            director.onFinish = { [weak self] in self?.finished($0) }
+            director.onGone = { [weak self] in
+                guard let self else { return }
+                if case .returning(let shown) = mark { mark = .result(shown) }
+                isGone = true
+            }
         }
         self.kit = kit; self.director = director
-        if still {   // 各层一上来会照系统开关设一次，等它们设完
-            try? await Task.sleep(for: .milliseconds(80))
-            kit.dice.reduced = true; kit.pet.reduced = true; kit.win.reduced = true
+        walk = StoryRunWalk(cell.id, met: { [weak self] in self?.met($0) ?? false }, act: { [weak self] in self?.act($0) })
+        // 界面量好大小、导演开了钟，才接得上它的每一帧。
+        while director.clock.onFrame == nil {
+            guard !Task.isCancelled else { return }
+            try? await Task.sleep(for: .milliseconds(2))
         }
-        await play(director, kit)
+        if still { kit.dice.reduced = true; kit.pet.reduced = true; kit.win.reduced = true }   // 各层一上来照系统开关设过一次，盖掉它
+        let drive = director.clock.onFrame
+        director.clock.onFrame = { [weak self] dt in
+            drive?(dt)
+            self?.frame(dt)
+        }
     }
 
     func close() {
@@ -240,60 +456,61 @@ struct StoryRunDuelCell {
         kit?.close()
     }
 
-    private func play(_ d: SRDuelDirector, _ kit: SRRunKit) async {
-        let flights = d.flights, die = kit.dice.player
-        if cell.id == "dice-mid-fly" { return await freeze(d, after: 0.33) { flights.chip != nil } }
-        guard await until({ d.phase == .waiting && die.motion.canGrab }) else { return }
-        await pause(0.3)
-        if cell.id == "dice-held" {
-            let p = die.onScreen
-            die.grab(); d.held(true)
-            for i in 1..<9 { die.carry(to: p.x + Double(i) * 5, p.y - Double(i) * 16); await pause(0.04) }
-            return
-        }
-        // 只看「等你扔」的几格。结尾、路上掷出几都写在 faces 里。
-        guard !cell.faces.isEmpty || cell.id == "dice-offline" else { return }
-        d.throwByButton()
-        switch cell.id {
-        case "dice-tuck": await freeze(d, after: 0.2) { flights.card != nil }
-        case "dice-share": await freeze(d, after: 0.16) { !flights.loose.isEmpty }
-        case "dice-mid-bonus": await freeze(d, after: 0) { flights.pieces.contains(where: \.isUsed) }
-        case "dice-mid-leap": await freeze(d, after: 0.12) { flights.pieces.contains(where: \.isLeaping) }
-        case "dice-burn":
-            guard await until({ d.askLuck != nil }) else { return }
-            await pause(0.5)
-            d.rerollTapped()
-            await freeze(d, after: 0.26) { !flights.loose.isEmpty }
-        case "dice-reroll-won", "dice-reroll-lost":
-            guard await until({ d.askLuck != nil }) else { return }
-            await pause(0.4)
-            d.rerollTapped()
-            guard await until({ d.phase == .waiting }) else { return }
-            await pause(0.9)   // 等它把 20 那一面转回来
-            d.throwByButton()
-        case "dice-points-gold":
-            guard await until({ d.paper?.isMine == true }) else { return }
-            d.keepClue()
-            guard await until({ d.deal?.isReady == true }), let deal = d.deal else { return }
-            d.moveHandle(1, to: deal.bar.points - DGStat.luck.cap)
-        default: break
-        }
+    /// 接在导演每一帧的后面，用它的钟。
+    private func frame(_ dt: Double) {
+        guard let kit, let director, let walk else { return }
+        let now = director.clock.now
+        if let handedAt, !context.reducedMotion { fold = max(0, 1 - (now - handedAt) / SRGroundFold.riseDuration) }
+        guard walk.tick(now: now, dt: dt) else { return }
+        director.clock.stop()
+        halt.stop(settle: { kit.pet.look(at: nil) }, redraw: { [weak win = kit.win] in win?.redraw() })
+        verdict?.stop(at: now)   // 放在最后：它顺手会碰骰子，那时骰子已经不画了
     }
 
-    /// 等到了，再过几秒，停钟。减弱动态时这些一闪就到头，等不到，留在它停的地方。
-    private func freeze(_ d: SRDuelDirector, after seconds: Double, _ ready: @escaping () -> Bool) async {
-        guard !context.reducedMotion, await until(ready) else { return }
-        await pause(seconds)
-        d.clock.stop()
-    }
-    private func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
-    private func until(_ ready: () -> Bool) async -> Bool {
-        for _ in 0..<2500 {
-            if ready() { return true }
-            if Task.isCancelled { return false }
-            await pause(0.008)
+    private func met(_ mark: StoryRunMark) -> Bool {
+        guard let kit, let d = director else { return false }
+        return switch mark {
+        case .waiting: d.phase == .waiting && !d.isBusy
+        case .summing: d.phase == .summing
+        case .verdict: verdict?.isOn == true
+        case .asking: d.askLuck != nil
+        case .spent: d.phase == .spent
+        case .told: d.phase == .dealing && d.deal == nil && kit.pet.bubble != nil
+        case .clue: d.paper?.isMine == true
+        case .points: d.deal != nil
+        case .used: d.flights.pieces.contains(where: \.isUsed)
+        case .leaping: isLeaping(d)
+        case .handed: handedAt != nil
+        case .back: hasThrown && d.phase == .waiting && kit.dice.player.motion.mode == .idle
+        case .full, .finished, .healed: false   // 恢复球的
         }
-        return false
+    }
+    /// 越过门槛的那一颗离开原来的格子了。
+    private func isLeaping(_ d: SRDuelDirector) -> Bool {
+        guard let receipt = d.shownReceipt,
+              let i = SRDuelTimeline.make(receipt: receipt, bonuses: d.bonuses, need: d.input.need, kind: d.input.kind, reduced: d.clock.reduced).leapIndex,
+              d.flights.pieces.indices.contains(i) else { return false }
+        let piece = d.flights.pieces[i]
+        return !piece.isUsed && (piece.x != 0 || piece.y != 0)
+    }
+
+    private func act(_ hand: StoryRunHand) {
+        guard let kit, let d = director else { return }
+        let die = kit.dice.player
+        switch hand {
+        case .cast: hasThrown = true; d.throwByButton()
+        case .grab:
+            let at = die.onScreen
+            held = (at.x, at.y)
+            die.grab(); d.held(true)
+        case .drag:
+            drags += 1
+            die.carry(to: held.x + Double(drags) * 5, held.y - Double(drags) * 16)
+        case .reroll: d.rerollTapped()
+        case .keep: d.keepClue()
+        case .less: d.nudgeHandle(1, by: -1)
+        case .kick: break
+        }
     }
 }
 
@@ -302,6 +519,7 @@ struct StoryRunDuelView: View {
     typealias Layers = @MainActor (StoryRunDuelRun, SRRunKit, SRDuelDirector, Binding<Bool>) -> AnyView
     let cell: StoryRunDuelCell, context: PartContext
     var layers: Layers?
+    @Environment(\.storyRunHalt) private var given
     @State private var run: StoryRunDuelRun?
     @State private var trouble: String?
 
@@ -317,7 +535,7 @@ struct StoryRunDuelView: View {
         .background { SkinBackdrop(skin: context.skin, reducedMotion: context.reducedMotion, place: BackdropPlace(credited: false)) }
         .task {
             guard run == nil else { return }
-            do { run = try await StoryRunDuelRun(cell, context) } catch { trouble = "没走到这一步：\(error)" }
+            do { run = try await StoryRunDuelRun(cell, context, given ?? StoryRunHalt()) } catch { trouble = "没走到这一步：\(error)" }
         }
     }
 
@@ -355,31 +573,48 @@ struct StoryRunDuelPet: View {
     }
 }
 
+/// 左上角的返回和题目，摆法和 `SRRunScene` 里那条一样（那边是私有的，改了要跟着改）。
+private struct StoryRunDuelBar: View {
+    @ObservedObject var director: SRDuelDirector
+
+    var body: some View {
+        HStack(spacing: StoryBarLayout.gap) {
+            Button { director.retreat(to: nil) } label: {
+                Image(systemName: "chevron.backward").font(.system(size: 17, weight: .semibold))
+                    .frame(width: StoryBarLayout.hit, height: StoryBarLayout.hit)
+                    .modifier(StoryBarGlass(shape: Circle(), touch: true))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("返回")
+            Text("最后一件失物").font(.custom("PingFangSC-Semibold", fixedSize: 14.5)).lineLimit(1).accessibilityAddTraits(.isHeader)
+        }
+        .foregroundStyle(Color(duel: director.ink.ink))
+        .padding(.horizontal, StoryBarLayout.side)
+        .padding(.top, StoryBarLayout.above)
+        .opacity(director.isOut ? 0 : 1)
+        .allowsHitTesting(!director.isOut)
+    }
+}
+
 private struct StoryRunDuelBench: View {
     @ObservedObject var run: StoryRunDuelRun
     let screen: CGSize, top: CGFloat, layers: StoryRunDuelView.Layers?
     @State private var isHolding = false
-    @State private var shake = 0
     @State private var word: CGRect?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             if run.cell.showsPage { page.groundFold(run.fold, look: DGLook(run.context.look), camera: SRRunScene.camera(screen)).offset(y: -top) }
-            if !run.isGone {
-                if run.isReal, layers == nil {
-                    run.scene(origin: origin, isHolding: $isHolding, shake: shake)
-                } else if let kit = run.kit, let director = run.director {
-                    (layers ?? StoryRunDuelView.real)(run, kit, director, $isHolding)
-                }
+            if !run.isGone, let kit = run.kit, let director = run.director {
+                (layers ?? StoryRunDuelView.real)(run, kit, director, $isHolding)
+                StoryRunDuelBar(director: director)
             }
         }
+        .background { StoryRunProbe(halt: run.halt) }
         .task {
             for _ in 0..<50 where run.cell.showsPage && word == nil { try? await Task.sleep(for: .milliseconds(20)) }
-            guard run.isReal, layers == nil else { return await run.open(screen: screen, origin: origin, isHolding: $isHolding) }
-            guard !run.cell.faces.isEmpty || run.cell.id == "dice-offline" else { return }
-            // 正式的那一场只从外面摇一摇来扔。骰子掉下来要弹两下，等它停稳。
-            try? await Task.sleep(for: .seconds(2))
-            while run.server.asked == 0, !Task.isCancelled { shake += 1; try? await Task.sleep(for: .milliseconds(250)) }
+            await run.open(screen: screen, origin: origin, isHolding: $isHolding)
         }
         .onDisappear { run.close() }
     }
