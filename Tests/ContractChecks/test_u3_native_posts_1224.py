@@ -86,12 +86,17 @@ class PostViewerCoverTests(unittest.TestCase):
 
 
 class PostDetailVoiceOverTests(unittest.TestCase):
-    """17: the like button reads its count and state."""
+    """17, 18: the like button reads its count and state; a reply's menu has a VoiceOver action."""
 
     def test_like_reads_count_and_state(self):
         like = body(read(L06 + 'PostViews.swift'), 'private var likeAct: some View', 'private var replyAct')
         self.assertIn('.accessibilityValue(Text(countText(likeCount)))', like)
         self.assertIn('.accessibilityAddTraits(liked ? .isSelected : [])', like)
+
+    def test_reply_menu_is_a_voiceover_action(self):
+        post = read(L06 + 'PostViews.swift')
+        row = post[post.rfind('Text(L06PostRich.text(reply.text.text(lang)))'):post.index('.l06Hold { replyMenu(reply) }')]
+        self.assertIn('.accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { replyMenu(reply) }', row)
 
 
 if __name__ == '__main__':

@@ -451,6 +451,8 @@ struct PostDetailView: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinPaper.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    // The long-press menu (复制 / 举报 / 删除) as a VoiceOver action (audit 18).
+                    .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { replyMenu(reply) }
                 if livePost == nil {
                     HStack(spacing: 0) {
                         Button { likeReply(reply.id) } label: {
