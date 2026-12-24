@@ -1305,8 +1305,11 @@ struct TopicEditorScreen: View {
                 L18TopicEdPill(title: c("查看项目", "View project"), kind: .secondary, small: true) {
                     openPage("project-detail", params: ["id": projectID])
                 }
-                L18TopicEdPill(title: L18Copy.share, kind: .secondary, small: true) {
-                    share = c(form.name.isEmpty ? "未命名主题" : form.name, Self.english[form.name] ?? (form.name.isEmpty ? "Untitled theme" : form.name))
+                // Live, the theme's own link is shared from the project page.
+                if !livePublish {
+                    L18TopicEdPill(title: L18Copy.share, kind: .secondary, small: true) {
+                        share = c(form.name.isEmpty ? "未命名主题" : form.name, Self.english[form.name] ?? (form.name.isEmpty ? "Untitled theme" : form.name))
+                    }
                 }
             }
             .padding(.top, 4)
@@ -1481,7 +1484,8 @@ struct TopicEditorScreen: View {
                         go("normal")
                     } else {
                         closeSheet()
-                        report(c("故事流已保存", "Story flow saved"))
+                        // Live: the story is saved with the route (保存草稿, 发布), not by closing the sheet.
+                        if !livePublish { report(c("故事流已保存", "Story flow saved")) }
                     }
                 }
             }
@@ -2946,14 +2950,17 @@ struct TopicEditorScreen: View {
                         }
                     }
                 }
-                group {
-                    navRow(icon: "location", title: c("到达与引导", "Arrival and guidance"), value: c("导航到地点", "Navigate to location")) {
-                        report(c("到达后自动打开玩法", "Auto-open the game on arrival"))
+                // 到达与引导 and 下一站 have no field the page sends either: not offered in a live build.
+                if !livePublish {
+                    group {
+                        navRow(icon: "location", title: c("到达与引导", "Arrival and guidance"), value: c("导航到地点", "Navigate to location")) {
+                            report(c("到达后自动打开玩法", "Auto-open the game on arrival"))
+                        }
+                        L18TopicEdSeparator()
+                        navRow(icon: "flag", title: c("下一站", "Next stop"), value: Self.nextStops[form.nextStop].0) { menu = .nextStop }
                     }
-                    L18TopicEdSeparator()
-                    navRow(icon: "flag", title: c("下一站", "Next stop"), value: Self.nextStops[form.nextStop].0) { menu = .nextStop }
+                    .padding(.bottom, CheinRadius.s)
                 }
-                .padding(.bottom, CheinRadius.s)
                 if nodeIndex >= 0 {
                     dangerButton(c("删除节点", "Delete node")) { askDeleteNode() }
                 }
@@ -4117,7 +4124,7 @@ struct TopicEditorScreen: View {
                     L18MenuItem(id: "detail", title: c("查看项目详情", "View project details")),
                     L18MenuItem(id: "cancel", title: c("取消发布", "Unpublish"), destructive: true),
                     L18MenuItem(id: "off", title: c("下架", "Unlist"), destructive: true)
-                ].filter { liveSend == nil || !["cancel", "off", "detail"].contains($0.id) }
+                ].filter { liveSend == nil || !["cancel", "off", "detail", "share"].contains($0.id) }
                 : [
                     L18MenuItem(id: "preview", title: c("预览", "Preview")),
                     L18MenuItem(id: "draft", title: c("保存草稿", "Save draft")),

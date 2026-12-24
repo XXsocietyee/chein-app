@@ -5,7 +5,7 @@ ROOT=Path(__file__).resolve().parents[2]
 class RecoveredModuleIntegrationTests(unittest.TestCase):
  def text(self,name):return (ROOT/name).read_text()
  def test_play_navigation_observes_session(self):
-  s=self.text('App/ActivityDetailView.swift'); self.assertIn('SessionPlayRuntimeView(session: session, destination: .journey(.activity(id)))',s);self.assertIn('destination: .director(id)',s)
+  s=self.text('App/ActivityDetailView.swift'); self.assertIn('SessionPlayRuntimeView(session: session, destination: .journey(.activity(id)))',s);self.assertNotIn('destination: .director(id)',s)
   s=self.text('App/SessionPlayRuntimeView.swift');self.assertIn('@ObservedObject var session',s);self.assertIn('.id(session.sessionRevision)',s)
  def test_production_play_capabilities_remain_empty(self):
   s=self.text('App/AppSession.swift');self.assertIn('runtimeDependencyFactory?.playService()',s);self.assertIn('retainedDependencies = injectedRuntimeDependencies ?? composition.sessionDependencies(context)',s);self.assertIn('enabled: accepted?.play ?? []',self.text('Core/RuntimeDependencyConfiguration.swift'));self.assertNotIn('enabled: [.reads',s)

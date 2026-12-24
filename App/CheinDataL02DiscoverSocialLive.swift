@@ -123,30 +123,61 @@ import L02Discover
         let reader = session.profileFavoritesReader
         guard reader.isConfigured else { return .failed(message: "") }
         let scope = reader.scope
+        let size = L02LiveSaved.pageSize
         do {
-            async let postsRead = reader.favoritePosts(pageNumber: 1, pageSize: 20)
-            async let topicsRead = reader.favoriteTopics(pageNumber: 1, pageSize: 20)
+            async let postsRead = reader.favoritePosts(pageNumber: 1, pageSize: size)
+            async let topicsRead = reader.favoriteTopics(pageNumber: 1, pageSize: size)
             let posts: AccountCollectionPostPage = try await postsRead
             let topics: TopicPage = try await topicsRead
+            // The account changed while the pages were read: nothing of either is shown.
+            guard reader.scope == scope else { return .failed(message: "") }
             savedScope = scope
             savedPosts = [:]
             for row in posts.rows { savedPosts[row.id] = row }
-            let postRows: [L02LiveSavedPost] = posts.rows.map { row in
-                L02LiveSavedPost(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
-                                 text: row.contents ?? "", likes: row.likeCount ?? 0, comments: row.commentCount ?? 0,
-                                 imageURL: row.images.first, authorAvatar: Self.picture(row.avatar),
-                                 legacy: row.generation == .legacySquare)
-            }
-            let topicRows: [L02LiveSavedTopic] = topics.rows.map { row in
-                let detail: String = row.favoriteCategoryText ?? row.addressName ?? ""
-                return L02LiveSavedTopic(id: String(row.id), name: row.name, detail: detail, imageURL: row.imageURL)
-            }
+            let postRows: [L02LiveSavedPost] = posts.rows.map { Self.savedPost($0) }
+            let topicRows: [L02LiveSavedTopic] = topics.rows.map { Self.savedTopic($0) }
             if postRows.isEmpty && topicRows.isEmpty { return .empty }
-            // One page of 20 each: the page says 已加载全部 only when the server says nothing more is there.
-            return .loaded(L02LiveSaved(posts: postRows, topics: topicRows, postsHaveMore: posts.hasMore, topicsHaveMore: topics.hasMore))
+            // The page says 已加载全部 only when the server says nothing more is there; further pages: `savedPage`.
+            return .loaded(L02LiveSaved(posts: postRows, topics: topicRows, postsHaveMore: posts.hasMore, topicsHaveMore: topics.hasMore,
+                                        scope: scope.uuidString, postsTotal: nil, topicsTotal: topics.total))
         } catch {
             return .failed(message: "")
         }
+    }
+
+    /// 我的收藏 加载更多: the same readers as `saved()`, page 2 on. The answer names the account it was read for, so
+    /// the page never merges rows of another one; the saved posts kept for 取消收藏 grow with each page.
+    func savedPage(kind: String, page: Int, size: Int) async -> CheinLoad<L02LiveSavedPage> {
+        guard session.account != nil, page > 1, size > 0 else { return .failed(message: "") }
+        let reader = session.profileFavoritesReader
+        guard reader.isConfigured else { return .failed(message: "") }
+        let scope = reader.scope
+        do {
+            if kind == "topic" {
+                let topics: TopicPage = try await reader.favoriteTopics(pageNumber: page, pageSize: size)
+                guard reader.scope == scope else { return .loaded(L02LiveSavedPage(scope: reader.scope.uuidString)) }
+                return .loaded(L02LiveSavedPage(topics: topics.rows.map { Self.savedTopic($0) }, total: topics.total, scope: scope.uuidString))
+            }
+            guard kind == "post" else { return .failed(message: "") }
+            let posts: AccountCollectionPostPage = try await reader.favoritePosts(pageNumber: page, pageSize: size)
+            guard reader.scope == scope, savedScope == scope else { return .loaded(L02LiveSavedPage(scope: reader.scope.uuidString)) }
+            for row in posts.rows where savedPosts[row.id] == nil { savedPosts[row.id] = row }
+            return .loaded(L02LiveSavedPage(posts: posts.rows.map { Self.savedPost($0) }, more: posts.serverHasMore, scope: scope.uuidString))
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    private static func savedPost(_ row: SquarePost) -> L02LiveSavedPost {
+        L02LiveSavedPost(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
+                         text: row.contents ?? "", likes: row.likeCount ?? 0, comments: row.commentCount ?? 0,
+                         imageURL: row.images.first, authorAvatar: Self.picture(row.avatar),
+                         legacy: row.generation == .legacySquare)
+    }
+
+    private static func savedTopic(_ row: TopicSummary) -> L02LiveSavedTopic {
+        let detail: String = row.favoriteCategoryText ?? row.addressName ?? ""
+        return L02LiveSavedTopic(id: String(row.id), name: row.name, detail: detail, imageURL: row.imageURL)
     }
 
     func unsave(kind: String, id: String) async -> L02LiveWrite {

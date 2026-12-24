@@ -207,6 +207,7 @@
         "K40NotificationLeaseTests",
         "K40RoamOfficialTasksCompositionTests",
         "L01ProfileReadTests",
+        "L09DirectorLiveTests",
         "L12OwnedPassReadTests",
         "L18TemplateEditTests",
         "L18TemplateSaveTests",

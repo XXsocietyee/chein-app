@@ -201,25 +201,36 @@ public struct PlayDirectorCommand: Equatable {
     }
     var json: [String: PlayWireValue] { ["activityId": .int(activityID), "nodeId": nodeID.map(PlayWireValue.int) ?? .null, "expectedRevision": .int(expectedRevision), "requestId": .string(requestID), "action": .string(action.rawValue), "payload": .object(payload)] }
 }
+/// A refused director call (HTTP 200, envelope `code` ≠ 200) with the server's `data.reasonCode`
+/// (GAME_FORBIDDEN_SCOPE, GAME_STATE_CONFLICT, GAME_SESSION_NOT_PREPARED …). `PlayDirectorCoordinator` turns it into the
+/// same `issue` as before (`.rejected(code, message)`) and keeps `reasonCode` as `refusalReason`.
+public struct PlayDirectorRefusal: Error, Equatable {
+    public let code: Int
+    public let message: String?
+    public let reasonCode: String?
+    public init(code: Int, message: String?, reasonCode: String?) { self.code = code; self.message = message; self.reasonCode = reasonCode }
+}
 public struct PlayDirectorReceipt: Equatable {
     public let outcome: String; public let revision: Int; public let result: PlayWireValue
+    /// The top-level `reasonCode` of a FAILED receipt (nil otherwise).
+    public let reasonCode: String?
     public init(_ raw: PlayWireValue, command: PlayDirectorCommand) throws {
         guard raw["activityId"].integer == command.activityID, raw["requestId"].text == command.requestID, raw["action"].text == command.action.rawValue,
               let outcome = raw["outcome"].text, ["PENDING", "APPLIED", "FAILED"].contains(outcome), let revision = raw["revision"].integer, revision >= 0,
               (raw["receiptId"] == .null || (raw["receiptId"].integer ?? 0) > 0), outcome == "PENDING" || (raw["receiptId"].integer ?? 0) > 0 else { throw PlayExperienceError.malformed }
-        self.outcome = outcome; self.revision = revision; result = raw["result"]
+        self.outcome = outcome; self.revision = revision; result = raw["result"]; reasonCode = raw["reasonCode"].text
     }
 }
 extension PlayExperienceService {
     public func directorProjection(activityID: Int, token: String) async throws -> PlayDirectorProjection {
-        try PlayDirectorProjection(await request("api/game/session/view", query: ["activityId": String(activityID), "perspective": "CLUB"], capability: .reads, token: token), activityID: activityID)
+        try PlayDirectorProjection(await directorRequest("api/game/session/view", query: ["activityId": String(activityID), "perspective": "CLUB"], capability: .reads, token: token), activityID: activityID)
     }
     public func directorCommand(_ command: PlayDirectorCommand, token: String) async throws -> PlayDirectorReceipt {
         guard let capability = PlayDirectorGate.capability(for: command.action, enabled: enabled) else { throw PlayExperienceError.disabled }
-        return try PlayDirectorReceipt(await request("api/game/session/command", json: command.json, capability: capability, token: token), command: command)
+        return try PlayDirectorReceipt(await directorRequest("api/game/session/command", json: command.json, capability: capability, token: token), command: command)
     }
     public func directorReceipt(_ command: PlayDirectorCommand, token: String) async throws -> PlayDirectorReceipt {
-        try PlayDirectorReceipt(await request("api/game/session/receipt", query: ["activityId": String(command.activityID), "requestId": command.requestID], capability: .reads, token: token), command: command)
+        try PlayDirectorReceipt(await directorRequest("api/game/session/receipt", query: ["activityId": String(command.activityID), "requestId": command.requestID], capability: .reads, token: token), command: command)
     }
 }
 @available(macOS 14.0, *)
@@ -230,6 +241,9 @@ extension PlayExperienceService {
     public private(set) var receipt: PlayDirectorReceipt?
     public private(set) var phase = "idle"
     public private(set) var issue: PlayExperienceError?
+    /// The server's `reasonCode` for the last refused read or write (`PlayDirectorRefusal`), or of a FAILED receipt;
+    /// cleared at the start of every read and write.
+    public private(set) var refusalReason: String?
     let service: PlayExperienceService
     let currentSession: () -> PlayExperienceSession?
     private var owner: PlayExperienceSession?
@@ -238,7 +252,7 @@ extension PlayExperienceService {
     public func load() async {
         guard phase != "submitting", let session = currentSession() else { return }
         if let owner, owner != session { projection = nil; receipt = nil; phase = "stale"; return }
-        owner = session; generation &+= 1; let generation = generation; phase = "loading"; issue = nil
+        owner = session; generation &+= 1; let generation = generation; phase = "loading"; issue = nil; refusalReason = nil
         do { let value = try await service.directorProjection(activityID: activityID, token: session.token); try check(session, generation); projection = value; phase = pending == nil ? "ready" : "unknown" }
         catch { fail(error, session, generation) }
     }
@@ -248,13 +262,13 @@ extension PlayExperienceService {
     }
     private func sendExact() async {
         guard let pending, let session = owner, session == currentSession() else { return }
-        let generation = generation; phase = "submitting"
+        let generation = generation; phase = "submitting"; refusalReason = nil
         do { let receipt = try await service.directorCommand(pending, token: session.token); try await accept(receipt, session, generation) }
         catch { fail(error, session, generation) }
     }
     public func recover() async {
         guard phase == "unknown", let pending, let session = owner, session == currentSession() else { return }
-        let generation = generation; phase = "loading"; issue = nil
+        let generation = generation; phase = "loading"; issue = nil; refusalReason = nil
         do { let receipt = try await service.directorReceipt(pending, token: session.token); try await accept(receipt, session, generation) }
         catch { fail(error, session, generation) }
     }
@@ -274,7 +288,7 @@ extension PlayExperienceService {
     private func accept(_ receipt: PlayDirectorReceipt, _ session: PlayExperienceSession, _ generation: UInt64) async throws {
         try check(session, generation); self.receipt = receipt
         if receipt.outcome == "PENDING" { phase = "unknown"; return }
-        if receipt.outcome == "FAILED" { pending = nil; phase = "rejected"; return }
+        if receipt.outcome == "FAILED" { pending = nil; refusalReason = receipt.reasonCode; phase = "rejected"; return }
         let value = try await service.directorProjection(activityID: activityID, token: session.token); try check(session, generation)
         guard value.revision >= receipt.revision, projection?.sessionID == nil || value.sessionID == projection?.sessionID else { throw PlayExperienceError.malformed }
         projection = value; pending = nil; phase = "ready"
@@ -283,6 +297,11 @@ extension PlayExperienceService {
     private func fail(_ error: Error, _ session: PlayExperienceSession, _ generation: UInt64) {
         guard self.generation == generation else { return }
         guard currentSession() == session else { projection = nil; receipt = nil; phase = "stale"; return }
+        if let refusal = error as? PlayDirectorRefusal {
+            // The same issue as before, with the server's reason kept beside it.
+            issue = .rejected(refusal.code, refusal.message); refusalReason = refusal.reasonCode
+            pending = nil; phase = "rejected"; return
+        }
         issue = error as? PlayExperienceError ?? .unknownResult
         if case PlayExperienceError.rejected = error { pending = nil; phase = "rejected" }
         else if case PlayExperienceError.disabled = error { pending = nil; phase = "disabled" }

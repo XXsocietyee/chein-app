@@ -233,13 +233,24 @@ struct ClubDetailPage: View {
     private func profile(_ name: CheinCopy) {
         // Live: friend-profile by name finds nobody (没有找到这位玩家); open the member's own page when the roster has them.
         if live != nil {
-            if let person = peopleRows.first(where: { (row: L08Person) -> Bool in row.name.zh == name.zh && Int(row.id).map({ $0 > 0 }) == true }) {
+            if let person = rosterMember(name) {
                 pushToken += 1
                 pushed = L08DtPush(page: "member-profile", state: "normal", params: ["id": person.id], token: pushToken)
             }
             return
         }
         go("friend-profile", params: ["name": name.zh])
+    }
+
+    /// The roster row with this name and a real member id; the live roster is read for members only.
+    private func rosterMember(_ name: CheinCopy) -> L08Person? {
+        peopleRows.first(where: { (row: L08Person) -> Bool in row.name.zh == name.zh && Int(row.id).map({ $0 > 0 }) == true })
+    }
+
+    /// 主理人 opens the leader's own page. Live without a roster row there is no page to open: a plain fact.
+    private var leaderTap: (() -> Void)? {
+        if live != nil, rosterMember(club.leader) == nil { return nil }
+        return { profile(club.leader) }
     }
 
     private func profile(of person: L08Person) {
@@ -321,6 +332,10 @@ struct ClubDetailPage: View {
     @State private var removedAcked = false
     /// The game topic whose sessions sheet 选择场次 lists (N2).
     @State private var directorTopic = "a3"
+    /// Live: the sessions of `directorTopic` (nil until read), the theme being read, and the club's game themes.
+    @State private var directorSessions: CheinLoad<[L08DirectorSession]>?
+    @State private var directorBusy: String?
+    @State private var gameTopics: Set<String>?
 
     private let club: L08Club
     /// Live mode (`L08ClubsData` registered): real members / events and writes through the provider. Nil = fixtures.
@@ -1586,10 +1601,8 @@ struct ClubDetailPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: club.intro.zh.isEmpty ? CheinCopy(zh: "暂无简介", en: "No bio yet") : club.intro, style: .body, color: CheinPaper.ink2)
             HStack(spacing: CheinRadius.xs) {
-                fact(club.leader, CheinCopy(zh: "主理人", en: "Host")) { profile(club.leader) }
-                fact(club.type, CheinCopy(zh: "俱乐部类型", en: "Club type")) {
-                    session.say(CheinCopy(zh: "俱乐部类型：\(club.type.zh)", en: "Club type: \(club.type.en)"))
-                }
+                fact(club.leader, CheinCopy(zh: "主理人", en: "Host"), action: leaderTap)
+                fact(club.type, CheinCopy(zh: "俱乐部类型", en: "Club type"))
                 fact(club.city, CheinCopy(zh: "所在城市", en: "City"))
             }
             if role.joined && badgesShown {
@@ -1909,7 +1922,7 @@ struct ClubDetailPage: View {
             Button(action: action) { factBody(title, subtitle) }
                 .buttonStyle(L08PressStyle())
         } else {
-            // Not tappable (所在城市: a club's city is not changed here).
+            // Not tappable (俱乐部类型, 所在城市: nothing opens from them).
             factBody(title, subtitle)
                 .accessibilityElement(children: .combine)
         }
@@ -2230,6 +2243,8 @@ struct ClubDetailPage: View {
             }
             if !hideProjects {
             L08Text(copy: CheinCopy(zh: "项目", en: "Project"), style: .footnote, weight: .semibold, color: CheinPaper.ink2)
+                // Again after every read of the club (its events) and each time 管理 shows, until one succeeds.
+                .task(id: "\(live?.clubID ?? "")|\(eventRows.map(\.id).joined(separator: ","))") { await loadGameTopics() }
             VStack(spacing: 0) {
                 ForEach(eventRows) { event in
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -2262,10 +2277,14 @@ struct ClubDetailPage: View {
                         }
                         .buttonStyle(L08PressStyle())
                         HStack(spacing: CheinSpace.side) {
-                            // The director console has no live provider; a live club hides the entry.
-                            if perms.director && event.game && live == nil {
+                            // 活动导演台: a manager with 导演台 on a game theme; live only while this build reads the console.
+                            if L08DirectorEntry.shows(director: perms.director, game: isGame(event), live: live != nil, canRead: CheinDirector.canRead) {
                                 miniCapsule(CheinCopy(zh: "活动导演台", en: "Event director desk")) {
                                     openDirector(event)
+                                }
+                                .disabled(directorBusy != nil)
+                                .overlay(alignment: .trailing) {
+                                    if directorBusy == event.id { ProgressView().padding(.trailing, CheinRadius.xs) }
                                 }
                             }
                             if perms.events || perms.activities || perms.director {
@@ -2409,10 +2428,55 @@ struct ClubDetailPage: View {
         scrollTarget = "fold-\(key)"
     }
 
-    /// 活动导演台 on a game project (fixtures only): sheet 选择场次 → `club-director`.
+    /// 活动导演台 on a game project: the review host opens the sample 选择场次. Live: the theme's sessions are read
+    /// (the row is busy meanwhile); one opens the page, several open 选择场次, none / a failed read show in the sheet.
     private func openDirector(_ event: L08Event) {
         directorTopic = event.id
-        sheet = .directorPick
+        guard live != nil else {
+            sheet = .directorPick
+            return
+        }
+        Task { @MainActor in await readDirectorSessions(topic: event.id, opensSheet: true) }
+    }
+
+    private func readDirectorSessions(topic: String, opensSheet: Bool) async {
+        guard directorBusy == nil, let data = CheinData.resolve(L08DirectorEntryData.self), !club.id.isEmpty, !topic.isEmpty else { return }
+        directorBusy = topic
+        let load: CheinLoad<[L08DirectorSession]> = await data.l08DirectorSessions(clubID: club.id, topicID: topic)
+        directorBusy = nil
+        switch L08DirectorEntry.next(load) {
+        case .open(let activityID):
+            goAfterSheet("club-director", params: L08DirectorEntry.params(clubID: club.id, topicID: topic, activityID: activityID))
+        case .pick(let rows):
+            directorSessions = .loaded(rows)
+            if opensSheet { sheet = .directorPick }
+        case .none:
+            directorSessions = .empty
+            if opensSheet { sheet = .directorPick }
+        case .failed:
+            directorSessions = .failed(message: "")
+            if opensSheet { sheet = .directorPick }
+        }
+    }
+
+    /// The game module of a project: the sample's own flag; live, the server's `gameModuleEnabled` (`gameTopics`).
+    private func isGame(_ event: L08Event) -> Bool {
+        guard live != nil else { return event.game }
+        return gameTopics?.contains(event.id) ?? false
+    }
+
+    /// Live: which themes have the game module on, read once per club for a manager holding 导演台.
+    private func loadGameTopics() async {
+        guard let live, role.perms.director, CheinDirector.canRead, gameTopics == nil,
+              let data = CheinData.resolve(L08DirectorEntryData.self), !live.clubID.isEmpty else { return }
+        gameTopics = await data.l08GameTopicIDs(clubID: live.clubID)
+        #if DEBUG
+        // `club-detail@live-director-pick`: the sheet with the scripted theme's sessions.
+        if L08LiveSample.opensDirectorPick, let first = eventRows.first(where: { isGame($0) }) {
+            L08LiveSample.opensDirectorPick = false
+            openDirector(first)
+        }
+        #endif
     }
 
     /// `.clubs-a-pool`: 圣诞颂歌 · 城市夜游 (开放承接) with 申请带队 → 提交中… → 查看申请.
@@ -2687,7 +2751,11 @@ struct ClubDetailPage: View {
                 case .holdEvent(let id): L08DtMenuList(title: nil, items: eventHoldItems(id), close: { sheet = nil }, cancels: false)
                 case .photoMore: photoMoreMenu
                 case .directorPick:
-                    L08DirectorPick { activityID, next in
+                    L08DirectorPick(
+                        sessions: live == nil ? nil : (directorSessions ?? .loading),
+                        onRetry: live == nil ? nil : { Task { @MainActor in await readDirectorSessions(topic: directorTopic, opensSheet: false) } },
+                        busy: directorBusy != nil
+                    ) { activityID, next in
                         sheet = nil
                         go("club-director", state: next, params: ["clubId": club.id, "topicId": directorTopic, "activityId": activityID])
                     }

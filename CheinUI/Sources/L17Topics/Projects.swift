@@ -1244,14 +1244,19 @@ struct L17ProjectDetail: View {
                     .accessibilityHidden(!titleInBar)
             }
         }
-        ToolbarItem(placement: .l17Trail) {
-            L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
-                session.show(.share(shareText))
+        if canShare {
+            ToolbarItem(placement: .l17Trail) {
+                L17IconButton(name: "square.and.arrow.up", label: L17Copy("分享", "Share")) {
+                    session.show(.share(shareText, friend: liveShare))
+                }
             }
         }
-        ToolbarItem(placement: .l17Trail) {
-            L17ProjMenu(actions: moreActions)
-                .disabled(writing)
+        // Live: no menu over a project that is not shown (加载失败, 这个项目不属于你).
+        if showsContent || !L17Live.isLive {
+            ToolbarItem(placement: .l17Trail) {
+                L17ProjMenu(actions: moreActions)
+                    .disabled(writing)
+            }
         }
     }
 
@@ -1805,6 +1810,7 @@ struct L17ProjectDetail: View {
             switch action.id {
             case "detail-edit": return liveEdit(action)
             case "detail-price": return nil
+            case "detail-share": return canShare ? action : nil
             case "detail-off":
                 guard L17Live.projectWrites else { return nil }
                 guard status == "已下架" else { return action }
@@ -1872,7 +1878,7 @@ struct L17ProjectDetail: View {
             L17ProjAction(id: "detail-edit", title: L17Copy("编辑", "Edit"), symbol: "pencil") { openEdit() },
             L17ProjAction(id: "detail-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail", params: ["id": playerTopicID]) },
             L17ProjAction(id: "detail-price", title: L17Copy("定价", "Pricing"), symbol: "yensign.circle") { session.go("topic-pricing", params: ["id": project.id]) },
-            L17ProjAction(id: "detail-share", title: L17Copy("分享", "Share"), symbol: "square.and.arrow.up") { session.show(.share(shareText)) },
+            L17ProjAction(id: "detail-share", title: L17Copy("分享", "Share"), symbol: "square.and.arrow.up") { session.show(.share(shareText, friend: liveShare)) },
             L17ProjAction(id: "detail-audit", title: L17Copy("审核记录", "Review history"), symbol: "clock") { session.show(.audit(project.id)) },
             L17ProjAction(id: "detail-off", title: L17Copy("下架", "Unpublish"), symbol: "arrow.down.circle", destructive: true) {
                 session.ask(L17Dialog(
@@ -1895,6 +1901,15 @@ struct L17ProjectDetail: View {
             L17ProjAction(id: "qa-player", title: L17Copy("查看玩家视角", "View player view"), symbol: "eye") { session.go("topic-detail", params: ["id": playerTopicID]) }
         ]
     }
+
+    /// A live theme that players can open shares its own link and card, as `topic-detail` does, never the app's start
+    /// page. A draft, a theme under review and an unlisted one have no 分享.
+    private var liveShare: CheinSendToChatRequest? {
+        guard liveMode, showsContent, ["进行中", "报名中", "已上架"].contains(status), let ref = liveRef, ref.kind == "topic" else { return nil }
+        return L17SendToChat.request(serverID: ref.id, title: project.title.text(lang), line: project.when.text(lang), picture: nil)
+    }
+
+    private var canShare: Bool { !L17Live.isLive || liveShare != nil }
 
     private var shareText: String {
         let brand = lang == .en ? "Chein" : "城瘾"

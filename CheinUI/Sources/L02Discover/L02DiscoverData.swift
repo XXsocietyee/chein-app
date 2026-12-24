@@ -319,7 +319,9 @@ enum L02Live {
     /// Pages in this part that show their own native page with live data once a provider is registered.
     static let nativePages: Set<String> = ["home-feed", "topic-list", "activity-list", "search", "search-results", "search-map"]
 
-    static func copy(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: text) }
+    /// A server text in both languages. The server sends one name; a name `L02ProtoEnglish.pair` knows (the app's
+    /// own category words, QA-389) gets its English, any other stays as the server sent it.
+    static func copy(_ text: String) -> CheinCopy { CheinCopy(zh: text, en: L02ProtoEnglish.pair[text] ?? text) }
 
     static func state<Value: Sendable>(_ load: CheinLoad<Value>) -> String {
         switch load {

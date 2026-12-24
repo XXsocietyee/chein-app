@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 // MARK: - Club roles (N2, owner review pending)
@@ -106,7 +107,12 @@ struct L08StageLine: View {
 }
 
 /// Sheet 选择场次 (`data-ca="director"`): a game topic with several sessions; each opens `club-director`.
+/// `sessions` nil: the review host's two sample rows. Live: the server's rows, or 还没有场次 / 场次加载失败 · 重试.
 struct L08DirectorPick: View {
+    var sessions: CheinLoad<[L08DirectorSession]>? = nil
+    var onRetry: (() -> Void)? = nil
+    /// 重试 is reading: shows it and takes no second tap.
+    var busy = false
     let onPick: (_ activityID: String, _ state: String) -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -114,28 +120,57 @@ struct L08DirectorPick: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: CheinCopy(zh: "选择场次", en: "Choose a session"), style: .title3, weight: .bold)
                 .frame(maxWidth: .infinity)
-            L08Text(
-                copy: CheinCopy(zh: "这个主题有多场活动，选一场进入导演台", en: "This theme has several sessions. Pick one to open the director desk"),
-                style: .footnote,
-                color: CheinPaper.ink2
-            )
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            L08Group {
-                CheinRow(
-                    CheinCopy(zh: "今天 14:00 · 已开始", en: "Today 14:00 · Started").text(lang),
-                    subtitle: CheinCopy(zh: "12 人在场", en: "12 people on site").text(lang)
-                ) {
-                    onPick("s1", "live")
+            switch sessions {
+            case .none:
+                caption
+                L08Group {
+                    CheinRow(
+                        CheinCopy(zh: "今天 14:00 · 已开始", en: "Today 14:00 · Started").text(lang),
+                        subtitle: CheinCopy(zh: "12 人在场", en: "12 people on site").text(lang)
+                    ) {
+                        onPick("s1", "live")
+                    }
+                    CheinRow(
+                        CheinCopy(zh: "12月20日 19:30 · 未开始", en: "Dec 20 19:30 · Not started").text(lang),
+                        subtitle: CheinCopy(zh: "还没有人到场", en: "No one has arrived yet").text(lang)
+                    ) {
+                        onPick("s2", "not-started")
+                    }
                 }
-                CheinRow(
-                    CheinCopy(zh: "12月20日 19:30 · 未开始", en: "Dec 20 19:30 · Not started").text(lang),
-                    subtitle: CheinCopy(zh: "还没有人到场", en: "No one has arrived yet").text(lang)
-                ) {
-                    onPick("s2", "not-started")
+            case .loaded(let rows)?:
+                caption
+                L08Group {
+                    ForEach(rows) { row in
+                        let line = L08DirectorEntry.subtitle(row)
+                        CheinRow(row.title, subtitle: line.map { lang == .en ? $0.en : $0.zh }) {
+                            onPick(String(row.id), "normal")
+                        }
+                    }
+                }
+            case .empty?:
+                L08Text(copy: CheinCopy(zh: "还没有可管理的活动场次", en: "No sessions to manage yet"), style: .body, color: CheinPaper.ink2)
+                    .frame(maxWidth: .infinity)
+            case .failed?, .loading?:
+                L08Text(copy: CheinCopy(zh: "场次加载失败", en: "Couldn't load the sessions"), style: .body, color: CheinPaper.ink2)
+                    .frame(maxWidth: .infinity)
+                if let onRetry {
+                    HStack(spacing: CheinRadius.xs) {
+                        CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary, enabled: !busy, haptic: .light) { onRetry() }
+                        if busy { ProgressView() }
+                    }
                 }
             }
         }
+    }
+
+    private var caption: some View {
+        L08Text(
+            copy: CheinCopy(zh: "这个主题有多场活动，选一场进入导演台", en: "This theme has several sessions. Pick one to open the director desk"),
+            style: .footnote,
+            color: CheinPaper.ink2
+        )
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
     }
 }
 
