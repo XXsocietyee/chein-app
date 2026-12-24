@@ -353,14 +353,15 @@ public enum CheinTopic {
 }
 
 /// Letter circles of people, clubs and roles (owner 12-22): like icons, they keep their own colours. Each one carries a
-/// white letter at 3:1 or more (`test_letter_circle_contrast.py`). A page lists them by name in its own order.
+/// white letter at 4.5:1 or more (`test_letter_circle_contrast.py`). A page lists them by name in its own order.
+/// Pictures 27: all seven on one muted level (lightness about 0.35, saturation under 0.55); violet and pink were bright.
 public enum CheinLetterColor {
     public static let green = Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
     public static let blue = Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255)
     public static let wine = Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255)
     public static let brown = Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255)
-    public static let violet = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
-    public static let pink = Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255)
+    public static let violet = Color(red: 73 / 255, green: 57 / 255, blue: 121 / 255)
+    public static let pink = Color(red: 121 / 255, green: 57 / 255, blue: 84 / 255)
     public static let grey = Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
 }
 
