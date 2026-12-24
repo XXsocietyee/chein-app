@@ -467,7 +467,9 @@ final class L01FrameLive: L01FrameData {
         if let page: ProfileOrderPage = read.orders {
             let now = Date()
             orders = page.rows.prefix(6).map { row in
-                let (status, tone) = L01FrameLive.orderStatus(row.historyState(now: now))
+                let (state, tone) = L01FrameLive.orderStatus(row.historyState(now: now))
+                // The word of the order page and the ticket (QA-442): a play pass that can be used is not 未开始.
+                let status: CheinCopy = L13LiveMap.statusTag(row.historyTagKey(now: now)) ?? state
                 return L01LiveOrderCard(
                     id: String(row.id),
                     title: L01FrameLive.nonempty(row.title) ?? "",
