@@ -12,7 +12,7 @@ public struct L19CityInviteNotice: View {
     /// "你在木木的队里了" for a moment, once the server confirmed the join.
     @State private var joinedWith: String?
     /// ✓ was tapped: the inviter's name and `play.joined` at the tap. Shown only when `joined` moves; dropped otherwise.
-    @State private var pendingJoin: (name: String, mark: Int)?
+    @State private var pendingJoin: L19CityJoinWait?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(visit: CheinCityShell.Visit) {
@@ -88,7 +88,7 @@ public struct L19CityInviteNotice: View {
     private func accept(_ invite: L19CityInvite, leavingCurrent: Bool = false) {
         guard play.available, !play.busy else { return }
         joinedWith = nil
-        pendingJoin = (invite.fromNickname, play.joined)
+        pendingJoin = L19CityJoinWait(name: invite.fromNickname, mark: play.joined)
         play.accept(invite, leavingCurrent: leavingCurrent)
         // Nothing was sent: no name waits for a later answer.
         if !play.busy { pendingJoin = nil }
@@ -97,12 +97,34 @@ public struct L19CityInviteNotice: View {
     /// The accept is answered: in a new team (`joined` moved) the pill shows; any other answer drops the name.
     private func settleJoin() {
         guard let pending = pendingJoin else { return }
-        if play.joined != pending.mark {
+        switch pending.settle(joined: play.joined, busy: play.busy) {
+        case .wait:
+            break
+        case .show(let name):
             pendingJoin = nil
-            joinedWith = pending.name
-        } else if !play.busy {
+            joinedWith = name
+        case .drop:
             pendingJoin = nil
         }
+    }
+}
+
+/// The joined pill waits for the server: `L19CityPlay.joined` moves only when an answer put the player in a new team.
+/// Pure, tested in L19GamesTests/CityPlayTests.
+struct L19CityJoinWait: Equatable, Sendable {
+    let name: String
+    /// `joined` at the tap.
+    let mark: Int
+
+    enum Outcome: Equatable, Sendable {
+        case wait
+        case show(String)
+        case drop
+    }
+
+    func settle(joined: Int, busy: Bool) -> Outcome {
+        if joined != mark { return .show(name) }
+        return busy ? .wait : .drop
     }
 }
 

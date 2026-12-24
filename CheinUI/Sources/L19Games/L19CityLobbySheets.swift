@@ -192,7 +192,7 @@ struct L19CityTeamSheet: View {
             }
             if L19CityLobbyRules.showsCode(team), let code = team.code {
                 ShareLink(item: L19CityLobbyCopy.shareText(code: code).text(lang)) {
-                    tileLabel(L19CityLobbyCopy.share, symbol: "square.and.arrow.up")
+                    rowLabel(L19CityLobbyCopy.share, symbol: "square.and.arrow.up")
                 }
                 .buttonStyle(.cheinPill)
             }
@@ -277,17 +277,17 @@ struct L19CityInviteSheet: View {
                     .buttonStyle(.cheinRow)
             }
         } else {
-            Button { play.createTeam() } label: { tileLabel(L19CityLobbyCopy.createTeam, symbol: "person.badge.plus") }
+            Button { play.createTeam() } label: { rowLabel(L19CityLobbyCopy.createTeam, symbol: "person.badge.plus") }
                 .buttonStyle(.cheinRow)
                 .disabled(play.busy)
         }
     }
 
     private var shareLabel: some View {
-        tileLabel(L19CityLobbyCopy.share, symbol: "square.and.arrow.up")
+        rowLabel(L19CityLobbyCopy.share, symbol: "square.and.arrow.up")
     }
 
-    private func tileLabel(_ title: CheinCopy, symbol: String) -> some View {
+    private func rowLabel(_ title: CheinCopy, symbol: String) -> some View {
         Label(title.text(lang), systemImage: symbol)
             .font(.chein(.subhead, weight: .medium))
             .foregroundStyle(CheinColor.textPrimary)
