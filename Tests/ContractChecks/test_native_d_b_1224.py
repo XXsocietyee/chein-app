@@ -61,6 +61,31 @@ class DragsLeaveTheLeadingEdge(unittest.TestCase):
         self.assertIn(".contentShape(Rectangle())\n            // The turn starts away from the screen edges", target)
         self.assertIn(".padding(.horizontal, CheinSpace.sectionTop)", target)
 
+    def test_l16_badge_3d_coin(self) -> None:
+        text = read(L16 / "BadgesPage.swift")
+        self.assertIn(""".gesture(rotate, including: phase == "loading" ? GestureMask.subviews : GestureMask.all)
+        // The turn starts away from the screen edges, so the edge swipe back stays the system's.
+        .padding(.horizontal, CheinSpace.sectionTop)""", text)
+
+
+class SheetCloseIsLeading(unittest.TestCase):
+    """Check 1: the sheets of L16 have their Close leading, where the kit's sheet bar puts it."""
+
+    def _header(self, text: str, start: str) -> str:
+        body = text[text.index(start):]
+        return body[:body.index(".padding(.top, CheinSpace.side)")]
+
+    def test_l16_sheet(self) -> None:
+        header = self._header(read(L16 / "L16Chrome.swift"), "HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {\n                // UI-STANDARD")
+        self.assertLess(header.index('systemName: "xmark"'), header.index("Text(title.text(lang))"))
+        self.assertEqual(header.count('systemName: "xmark"'), 1)
+
+    def test_l16_headed_sheet_has_a_close(self) -> None:
+        text = read(L16 / "ReportPages.swift")
+        sheet = text[text.index("struct L16HeadedSheet"):text.index("private struct L16Settle")]
+        self.assertIn("@Environment(\\.dismiss) private var dismiss", sheet)
+        self.assertLess(sheet.index('systemName: "xmark"'), sheet.index("Text(title.text(lang))"))
+
 
 class SheetsFollowTheirContent(unittest.TestCase):
     """Check 2: short sheets hug their content through the kit and have their close in the kit's place."""

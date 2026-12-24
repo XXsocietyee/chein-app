@@ -1014,6 +1014,8 @@ struct L16Sheet<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
+                // UI-STANDARD §7, as the kit's sheet bar: Close leading, the confirm trailing.
+                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
                 Text(title.text(lang))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -1024,7 +1026,6 @@ struct L16Sheet<Content: View>: View {
                 if let onConfirm {
                     CheinFormConfirm(isComplete: ready ?? true, missing: missing ?? "", action: onConfirm)
                 }
-                CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { dismiss() }
             }
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinSpace.side)
