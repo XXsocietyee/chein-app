@@ -6,6 +6,7 @@ import SwiftUI
 struct ParticipationListScreen: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var session: L12Session
     let state: String
     let showsBack: Bool
@@ -188,12 +189,15 @@ struct ParticipationListScreen: View {
                     Text(record.name.text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+                    // Largest text: name and `type · date` are whole, never "…".
                     Text([record.type.text(lang), record.date.text(lang)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                     CheinStatusDot(record.status.text(lang), tone: tone(record))
                         .padding(.top, 7)
                 }

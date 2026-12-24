@@ -127,6 +127,7 @@ struct L14InvoiceList: View {
 /// 暂不可申请 dimmed with its foot; 开票金额 summary; docked 提交申请. Write outcomes show a banner on top.
 struct L14InvoiceApply: View {
     @ObservedObject var session: L14Session
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let state = session.route.state
@@ -231,6 +232,12 @@ struct L14InvoiceApply: View {
         }
     }
 
+    private var orderText: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+    }
+
     private func groupBlock(_ group: L14ApplyGroup) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             L14Heading(text: group.blocked ? session.t(L14Copy.cannotApplyYet) : session.t(group.name ?? L14Copy.issuer)) {
@@ -250,16 +257,19 @@ struct L14InvoiceApply: View {
                                 .symbolRenderingMode(.monochrome)
                                 .contentTransition(.symbolEffect(.replace))
                                 .foregroundStyle(on ? CheinColor.success : CheinColor.textTertiary)
-                            Text(session.t(row.name))
-                                .font(.chein(.body, weight: .semibold))
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(L14Money.trim(row.amount))
-                                .font(.chein(.body, weight: .semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(CheinColor.textPrimary)
-                                .fixedSize(horizontal: true, vertical: true)
+                            // Largest text: the amount goes under the order name (as `L14Row`).
+                            orderText {
+                                Text(session.t(row.name))
+                                    .font(.chein(.body, weight: .semibold))
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text(L14Money.trim(row.amount))
+                                    .font(.chein(.body, weight: .semibold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(CheinColor.textPrimary)
+                                    .fixedSize(horizontal: true, vertical: true)
+                            }
                         }
                         .opacity(group.blocked ? 0.45 : 1)
                         .padding(.vertical, CheinRadius.s)
@@ -643,6 +653,8 @@ struct L14InvoiceTitleEdit: View {
     /// A longer saved name is never cut by the 50 counter.
     @State private var nameCap = 50
     @FocusState private var nameFocus: Bool
+    @FocusState private var taxFocus: Bool
+    @FocusState private var emailFocus: Bool
 
     /// The states that draw the form: the page's own (normal → f-empty, edit → f-filled, submitting → f-loading in the
     /// proto forms-1219g map) and the kit's f-* states.
@@ -669,6 +681,8 @@ struct L14InvoiceTitleEdit: View {
                 L14Footer(bottomPadding: 0) {
                     CheinCapsuleButton(session.t(L14Copy.save), isLoading: state == "submitting" || state == "f-loading") {
                         nameFocus = false
+                        taxFocus = false
+                        emailFocus = false
                         session.beginTitleSave(name: name, tax: tax, company: company, isDefault: isDefault, missing: missing)
                     }
                     .disabled((missing != nil || locked) && state != "f-loading")
@@ -702,6 +716,9 @@ struct L14InvoiceTitleEdit: View {
     }
 
     private var locked: Bool { session.invoiceWriteLocked }
+
+    /// 名称 is the last text field when 税号 is not drawn (个人) and 接收邮箱 is hidden (live): its return key says Done.
+    private var nameIsLast: Bool { !company && session.isLive }
 
     private func form(_ state: String) -> some View {
         // proto forms-1219g: 发票抬头 + 开票时选用，可设一个默认 → 单位 / 个人 → 名称 (2–50) → 税号 (单位) → 接收邮箱（选填）
@@ -741,7 +758,18 @@ struct L14InvoiceTitleEdit: View {
                     helper: company ? session.t(L14Copy.companyHintShort) : session.t(L14Copy.personalHint),
                     limit: nameCap,
                     rule: CheinFieldRule(minLength: 2, maxLength: nameCap),
-                    focus: $nameFocus
+                    submitLabel: nameIsLast ? .done : .next,
+                    focus: $nameFocus,
+                    onSubmit: {
+                        // Return moves on to the next drawn field: 税号 (单位), else 接收邮箱 (samples only).
+                        if company {
+                            taxFocus = true
+                        } else if !session.isLive {
+                            emailFocus = true
+                        } else {
+                            nameFocus = false
+                        }
+                    }
                 )
 
                 if company {
@@ -751,7 +779,12 @@ struct L14InvoiceTitleEdit: View {
                         helper: session.t(session.editingTitle && tax.isEmpty ? L14Copy.taxPlaceholderEdit : L14Copy.taxHintShort),
                         rule: CheinFieldRule(required: false, pattern: .taxID),
                         error: taxError,
-                        keyboard: .capitals
+                        keyboard: .capitals,
+                        submitLabel: session.isLive ? .done : .next,
+                        focus: $taxFocus,
+                        onSubmit: {
+                            if session.isLive { taxFocus = false } else { emailFocus = true }
+                        }
                     )
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
@@ -765,7 +798,8 @@ struct L14InvoiceTitleEdit: View {
                         helper: session.t(L14Copy.receiveEmailHint),
                         rule: CheinFieldRule(required: false, pattern: .email),
                         keyboard: .email,
-                        submitLabel: .done
+                        submitLabel: .done,
+                        focus: $emailFocus
                     )
                 }
 
