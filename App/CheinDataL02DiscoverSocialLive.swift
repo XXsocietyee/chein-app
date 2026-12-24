@@ -199,7 +199,11 @@ import L02Discover
             for row in rows { byID[row.id] = row }
             noticeRows = byID
             if rows.isEmpty { return .empty }
-            return .loaded(rows.map { row in Self.notice(row) })
+            // The device block list of the signed-in account, as the chat uses it; read now, no request.
+            let safety = session.makeUGCSafetyContext()
+            _ = safety.isBlocked(memberID: nil)
+            let blocked = safety.blockedStore.blockedMemberIDs
+            return .loaded(rows.map { row in Self.notice(row, blocked: blocked) })
         } catch {
             return .failed(message: "")
         }
@@ -207,7 +211,7 @@ import L02Discover
 
     /// An inbox conversation as a notice row. Every row opens its own conversation (L06 `im-chat` with
     /// `params["conversation"]`, which shows the session's live chat).
-    private static func notice(_ row: MessagingConversation) -> L02LiveNotice {
+    static func notice(_ row: MessagingConversation, blocked: Set<Int>) -> L02LiveNotice {
         let kind: Int
         let symbol: String
         switch row.kind {
@@ -224,15 +228,9 @@ import L02Discover
             kind = 3
             symbol = "megaphone"
         }
-        // QA-156: the list read drops the last-message text on purpose (it can retain recalled text, see
-        // MessagingConversation), so the preview line names the conversation kind instead of staying blank.
-        let preview: (zh: String, en: String)
-        switch row.kind {
-        case .direct: preview = ("私信", "Direct message")
-        case .group: preview = ("群聊消息", "Group chat")
-        case .merchant: preview = ("商家消息", "Merchant message")
-        case .system, .unknown: preview = ("系统通知", "System notice")
-        }
+        // The second line is the last message through Core's one rule; no line is an empty body, never the kind of chat.
+        let zh = MessagingConversationLine.line(for: row, blockedMemberIDs: blocked, language: .zh)
+        let en = MessagingConversationLine.line(for: row, blockedMemberIDs: blocked, language: .en)
         // A conversation without a name is titled by its kind, as im-list does (U3ImListView.liveConv).
         let fallback: (zh: String, en: String)
         switch row.kind {
@@ -242,14 +240,13 @@ import L02Discover
         case .direct, .unknown: fallback = ("城瘾玩家", "Chein player")
         }
         let nickname = row.counterparty?.nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let text = row.lastMessageText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let moment = L02NoticeTime.parse(row.lastMessageAt)
         return L02LiveNotice(id: "im-\(row.id)", kind: kind, unread: (row.unread ?? 0) > 0, symbol: symbol,
-                             title: nickname.isEmpty ? fallback.zh : nickname, body: text.isEmpty ? preview.zh : text,
+                             title: nickname.isEmpty ? fallback.zh : nickname, body: zh ?? "",
                              when: moment.map { L02NoticeTime.text($0, english: false) } ?? "",
                              page: "im-chat", param: String(row.id),
                              whenEN: moment.map { L02NoticeTime.text($0, english: true) },
-                             bodyEN: text.isEmpty ? preview.en : text,
+                             bodyEN: en ?? "",
                              titleEN: nickname.isEmpty ? fallback.en : nickname)
     }
 
