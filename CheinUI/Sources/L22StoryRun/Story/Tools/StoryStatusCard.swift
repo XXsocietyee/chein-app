@@ -6,13 +6,15 @@ import SwiftUI
 /// 我的状态：五角的图、三条、走过几站和一次答对几题、最近几次变化。
 struct StoryStatusCard: View {
     let status: StoryStatusView
+    /// 几个数叫什么，作者起过名字的照作者的。
+    var names = StoryStatNames()
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
     var body: some View {
         VStack(spacing: 0) {
-            StoryRadar(parts: status.radar).frame(width: 170, height: 170).padding(.bottom, 6)
+            StoryRadar(parts: status.radar, names: names).frame(width: 170, height: 170).padding(.bottom, 6)
             ForEach(status.bars) { row($0) }
             HStack(alignment: .top, spacing: 8) {
                 StoryToolsFact(value: "\(status.done)/\(status.all)", name: StoryToolsCopy.walked.text(lang), size: 19, side: 6)
@@ -33,7 +35,7 @@ struct StoryStatusCard: View {
     }
 
     private func row(_ bar: StoryStatusView.Bar) -> some View {
-        let tint = Color(StoryToolsFace.tint(bar.kind)), name = StoryToolsCopy.stat(bar.kind).text(lang)
+        let tint = Color(StoryToolsFace.tint(bar.kind)), name = StoryToolsCopy.stat(bar.kind, names).text(lang)
         return HStack(spacing: 10) {
             StoryVitalGlyph(vital: bar.kind).fill(tint).frame(width: 18, height: 18)
             Text(verbatim: name).font(StorySkin.ui(14 * unit, .semibold)).foregroundStyle(skin.ink).lineLimit(1).minimumScaleFactor(0.7).frame(width: 52 * unit, alignment: .leading)
@@ -69,7 +71,7 @@ struct StoryToolsFact: View {
 
 /// 五角的图。三圈灰线，一块重点色。
 private struct StoryRadar: View {
-    let parts: [Double]
+    let parts: [Double], names: StoryStatNames
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
 
@@ -83,7 +85,7 @@ private struct StoryRadar: View {
             GeometryReader { box in
                 ForEach(Array(StoryStatusView.Axis.allCases.enumerated()), id: \.offset) { i, axis in
                     let at = StoryStatusView.corner(i, 1.22)
-                    Text(StoryToolsCopy.axis(axis).text(lang)).font(StorySkin.ui(11.9, .semibold)).foregroundStyle(Color(skin.base.mute)).lineLimit(1).fixedSize()
+                    Text(StoryToolsCopy.axis(axis, names).text(lang)).font(StorySkin.ui(11.9, .semibold)).foregroundStyle(Color(skin.base.mute)).lineLimit(1).fixedSize()
                         .position(x: box.size.width * at.x / 100, y: box.size.height * at.y / 100)
                 }
             }

@@ -49,7 +49,7 @@ struct StoryRecapCard: View {
                 StoryToolsHead(StoryToolsCopy.medals)
                 StoryToolsFlow(spacing: 8) {
                     ForEach(Array(trip.chips.enumerated()), id: \.offset) { _, chip in
-                        Text(StoryToolsCopy.chip(chip).text(lang)).font(StorySkin.ui(13 * unit, .semibold)).foregroundStyle(skin.ink).frame(minHeight: 13 * unit)
+                        Text(StoryToolsCopy.chip(chip, data.names).text(lang)).font(StorySkin.ui(13 * unit, .semibold)).foregroundStyle(skin.ink).frame(minHeight: 13 * unit)
                             .padding(.horizontal, 12).padding(.vertical, 6).background(Color(StoryToolsFace.tabs), in: RoundedRectangle(cornerRadius: 14))
                     }
                 }

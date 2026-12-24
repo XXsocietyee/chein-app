@@ -1375,7 +1375,7 @@
   {
    "id": "feel-lose",
    "owner": "dice",
-   "name": "掉一颗心",
+   "name": "HP 扣一点",
    "web": "ask(L,P,'spell');await up(()=>JN.X()&&JN.X().ph==='play');await zz(500);S.wrong++;await zz(780)",
    "webNeed": ".fl",
    "sample": "走故事",
@@ -1387,12 +1387,12 @@
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false, true],
-   "see": "心从那一排飞到中间，按材料碎掉"
+   "see": "顶上一颗实心的心加「HP 4/5」，正裂开一道；题不抖、不让开"
   },
   {
    "id": "feel-last",
    "owner": "dice",
-   "name": "只剩一颗",
+   "name": "HP 只剩 1",
    "web": "ask(L,P,'spell');await up(()=>JN.X()&&JN.X().ph==='play');ST().hp=2;S.wrong++;await zz(2600)",
    "webNeed": ".fl-h.last,.last",
    "sample": "没体力了",
@@ -1404,12 +1404,12 @@
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false, true],
-   "see": "剩下那颗一直跳；宠物换一句话"
+   "see": "「HP 1/5」那颗跳得快；宠物换一句话"
   },
   {
    "id": "feel-luck",
    "owner": "dice",
-   "name": "一次答对得一颗",
+   "name": "一次答对得幸运",
    "web": "ask(L,P,'spell');await up(()=>JN.X()&&JN.X().ph==='play');ST().luck=2;FEEL.gain('luck',2,3);await zz(420)",
    "webNeed": ".fl",
    "sample": "走故事",
@@ -1421,7 +1421,7 @@
    "widths": [393],
    "type": ["standard"],
    "reducedMotion": [false, true],
-   "see": "碎掉倒着放，拼好落回去；满五颗不再加"
+   "see": "一颗星加「幸运 3/5」，胀一下、亮一下、转半圈；满了只胀一下"
   },
   {
    "id": "heal-hp",

@@ -39,7 +39,7 @@ struct StoryBagCard: View {
             ForEach(bag.zero, id: \.self) { kind in
                 HStack(spacing: 12) {
                     StoryVitalGlyph(vital: kind).stroke(skin.ink, lineWidth: 2).frame(width: 24, height: 24).accessibilityHidden(true)
-                    Text(StoryToolsCopy.zero(kind).text(lang)).font(.body.weight(.semibold)).foregroundStyle(skin.ink).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(StoryToolsCopy.zero(kind, data.names).text(lang)).font(.body.weight(.semibold)).foregroundStyle(skin.ink).frame(maxWidth: .infinity, alignment: .leading)
                     StoryToolsButton(StoryToolsCopy.recover, isPrimary: true) { onAct(.recover) }
                 }
                 .padding(14)
@@ -82,7 +82,7 @@ struct StoryBagCard: View {
     private func act(_ what: StoryToolsAct, _ thing: StoryThing) {
         if let why = StoryBagView.block(what, in: data) {
             refused = (thing.source, why)
-            AccessibilityNotification.Announcement(StoryToolsCopy.block(why).text(lang)).post()
+            AccessibilityNotification.Announcement(StoryToolsCopy.block(why, data.names).text(lang)).post()
         } else { refused = nil; onAct(what) }
     }
 
@@ -91,10 +91,10 @@ struct StoryBagCard: View {
     private func stats(_ stats: [StoryBagView.Stat]) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: min(3, stats.count)), spacing: 8) {
             ForEach(stats) { stat in
-                let name = stat.kind.map { StoryToolsCopy.stat($0).text(lang) } ?? stat.name ?? "", tint = stat.kind.map(tint) ?? skin.accent
+                let name = stat.kind.map { StoryToolsCopy.stat($0, data.names).text(lang) } ?? stat.name ?? ""
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        if let kind = stat.kind { StoryVitalGlyph(vital: kind).fill(tint).frame(width: 17, height: 17) }
+                        if let kind = stat.kind { figure(kind) }
                         Text(verbatim: stat.value).font(StorySkin.ui(19 * unit, .bold).monospacedDigit()).foregroundStyle(skin.ink).contentTransition(.numericText())
                     }
                     Text(verbatim: name).font(StorySkin.ui(12 * unit, .medium)).foregroundStyle(quiet).lineLimit(2)
@@ -116,6 +116,15 @@ struct StoryBagCard: View {
             }
         }
         .animation(reduceMotion ? nil : .snappy, value: stats)
+    }
+
+    /// 掷骰局的小图：和顶上那一颗、分点那一屏同一份实心材质。占的地方还是 17 见方，光和影子伸在外面。
+    @ViewBuilder private func figure(_ kind: StatKind) -> some View {
+        #if canImport(UIKit)
+        SRSolidFigure(stat: DGStat(kind), size: 17, look: DGLook(skin.look), isLight: skin.isLight).frame(width: 17, height: 17)
+        #else
+        StoryVitalGlyph(vital: kind).fill(tint(kind)).frame(width: 17, height: 17)
+        #endif
     }
 
     private func tint(_ kind: StatKind) -> Color { Color(StoryToolsFace.tint(kind)) }
@@ -174,7 +183,7 @@ struct StoryBagCard: View {
                             StoryThingArt(thing: thing, size: 44)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: thing.name).font(StorySkin.ui(14.5 * unit, .semibold)).foregroundStyle(skin.ink)
-                                if let effect = StoryToolsCopy.effect(thing.effect) { Text(effect.text(lang)).font(StorySkin.ui(12.5 * unit, .medium)).foregroundStyle(quiet) }
+                                if let effect = StoryToolsCopy.effect(thing.effect, data.names) { Text(effect.text(lang)).font(StorySkin.ui(12.5 * unit, .medium)).foregroundStyle(quiet) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             StoryToolsButton(StoryToolsCopy.take, isBusy: busy == thing.source) { act(.take(thing.source), thing) }
@@ -229,13 +238,13 @@ struct StoryBagCard: View {
 
     @ViewBuilder private func reason(_ thing: StoryThing) -> some View {
         if let refused, refused.at == thing.source {
-            Text(StoryToolsCopy.block(refused.why).text(lang)).font(.footnote.weight(.semibold)).foregroundStyle(skin.ink)
+            Text(StoryToolsCopy.block(refused.why, data.names).text(lang)).font(.footnote.weight(.semibold)).foregroundStyle(skin.ink)
                 .frame(maxWidth: .infinity, alignment: .trailing).transition(.opacity)
         }
     }
 
     private func detail(_ thing: StoryThing) -> some View {
-        let facts: [(CheinCopy, String)] = [StoryToolsCopy.effect(thing.effect).map { (StoryToolsCopy.effect, $0.text(lang)) }, (StoryToolsCopy.slots, "\(thing.slots)"),
+        let facts: [(CheinCopy, String)] = [StoryToolsCopy.effect(thing.effect, data.names).map { (StoryToolsCopy.effect, $0.text(lang)) }, (StoryToolsCopy.slots, "\(thing.slots)"),
                                             thing.from.map { (StoryToolsCopy.from, $0) }].compactMap { $0 }
         return VStack(spacing: 0) {
             StoryThingArt(thing: thing, size: 72).padding(.top, 6)

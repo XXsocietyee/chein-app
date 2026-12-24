@@ -106,9 +106,9 @@
 | dice-end-direct | 结尾：没有支线的加成 | 绕过骰子那一站，直接掷结尾 | `SRRunScene` | 全部 | 默认 | 减弱 | 只列服务器给的加成。App 等 4 秒 |
 | dice-still | 减弱动态 | 路上没过，问要不要重掷 | `SRRunScene` | 全部 | 默认 | 只看减弱 | 直接出结果，一步不少，差几格看得清。App 等 5 秒 |
 | dice-offline | 点数没回来（只看 App） | 还没掷开局 | `SRRunScene` | 全部 | 默认 | 减弱 | 断网：骰子回到手里，可以再扔，不会算两遍；网页没有服务器。App 等 8 秒 |
-| feel-lose | 掉一颗心 | 走故事 | `SRFeelOverlay` | 全部 | 默认 | 减弱 | 心从那一排飞到中间，按材料碎掉。App 等 1 秒 |
-| feel-last | 只剩一颗 | 没体力了 | `SRFeelOverlay` | 全部 | 默认 | 减弱 | 剩下那颗一直跳；宠物换一句话。App 等 3 秒 |
-| feel-luck | 一次答对得一颗 | 走故事 | `SRFeelOverlay` | 全部 | 默认 | 减弱 | 碎掉倒着放，拼好落回去；满五颗不再加。App 等 1 秒 |
+| feel-lose | HP 扣一点 | 走故事 | `SRFeelOverlay` | 全部 | 默认 | 减弱 | 顶上一颗实心的心加「HP 4/5」，正裂开一道；题不抖、不让开。App 等 1 秒 |
+| feel-last | HP 只剩 1 | 没体力了 | `SRFeelOverlay` | 全部 | 默认 | 减弱 | 「HP 1/5」那颗跳得快；宠物换一句话。App 等 3 秒 |
+| feel-luck | 一次答对得幸运 | 走故事 | `SRFeelOverlay` | 全部 | 默认 | 减弱 | 一颗星加「幸运 3/5」，胀一下、亮一下、转半圈；满了只胀一下。App 等 1 秒 |
 | heal-hp | 没心了 | 没心了 | `SRHealView` | 全部 | 默认 | 减弱 | 字退下去，页面还是那页；两颗空心；「没心了。摇一摇，撞回来！」。App 等 2 秒 |
 | heal-sta | 没体力了 | 没体力了 | `SRHealView` | 全部 | 默认 | 减弱 | 三格闪电；球是这主题的圆点。App 等 2 秒 |
 | heal-fill | 撞满一格 | 没心了 | `SRHealView` | 全部 | 默认 | 减弱 | 四种填法；每格三下；一格格飞回顶上。App 等 6 秒 |

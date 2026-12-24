@@ -1,4 +1,5 @@
 #if canImport(UIKit)
+import SRStory
 import SwiftUI
 import UIKit
 
@@ -21,6 +22,8 @@ import UIKit
     private(set) var shift = CGSize.zero
     private(set) var squash = 0.0, squashAngle = 0.0, time = 0.0
     var reduced = false
+    /// HP 叫什么。
+    var hpName = StoryHPName.plain
     var onClose: () -> Void = {}
     weak var pet: DGPetHandle?
     weak var feel: DGFeelSink?
@@ -74,6 +77,11 @@ import UIKit
     /// 旁白用：往哪边推一把。
     func push(x: Double, y: Double) { shove = (x, y); touched = true }
     func help() { handle(world.help()) }
+    /// 读屏：要撞满哪几样。
+    var goal: String {
+        let hp = stats.contains(.hp), sta = stats.contains(.stamina)
+        return StoryHPName.line(hp && sta ? "把{hp}和体力撞满" : hp ? "把{hp}撞满" : "把体力撞满", hpName)
+    }
     var spoken: String { world.finished ? "撞满了" : "还差 \(world.hitsLeft) 下" }
 
     // MARK: 一帧
@@ -117,14 +125,14 @@ import UIKit
     private func hop(_ height: Double) { if let own = pet as? SRPetController { own.bounce(height) } else { pet?.hop(height) } }
 
     private func talk() {
-        if told == 0, time > 0.5 { told = 1; let line = Self.line(stats, done: false); pet?.say(line, duration: SRHealBeat.talk(line)) }
+        if told == 0, time > 0.5 { told = 1; let line = Self.line(stats, done: false, hp: hpName); pet?.say(line, duration: SRHealBeat.talk(line)) }
         // 一直没人动：再说一句最省事的玩法。
         if told == 1, time > SRHealBeat.hintAt, !touched, !sensed, !world.finished { told = 2; let line = "按住屏幕，来回晃！"; pet?.play(.talk, duration: 1.2); pet?.say(line, duration: SRHealBeat.talk(line)) }
     }
-    static func line(_ stats: [DGStat], done: Bool) -> String {
+    static func line(_ stats: [DGStat], done: Bool, hp: String) -> String {
         let both = stats.contains(.hp) && stats.contains(.stamina)
         if done { return stats.contains(.hp) ? "活过来了！" : "有劲了，走！" }
-        return both ? "没心了，也走不动了。摇一摇，撞回来！" : stats.contains(.hp) ? "没心了。摇一摇，撞回来！" : "走不动了。摇一摇，撞回来！"
+        return StoryHPName.line(both ? "没{hp}了，也走不动了。摇一摇，撞回来！" : stats.contains(.hp) ? "没{hp}了。摇一摇，撞回来！" : "走不动了。摇一摇，撞回来！", hp)
     }
 
     private func handle(_ events: [SRHealEvent]) {
@@ -159,7 +167,7 @@ import UIKit
         if slots.indices.contains(marks[i].slot) { slots[marks[i].slot].full = true; slots[marks[i].slot].landedAt = reduced ? nil : time }
         feel?.buzz(.healLand)
         guard marks.allSatisfy(\.landed) else { return }
-        pet?.play(.cheer, duration: 1.8); let line = Self.line(stats, done: true); pet?.say(line, duration: SRHealBeat.talk(line))
+        pet?.play(.cheer, duration: 1.8); let line = Self.line(stats, done: true, hp: hpName); pet?.say(line, duration: SRHealBeat.talk(line))
         UIAccessibility.post(notification: .announcement, argument: "撞满了")
         ending = Task { [weak self] in
             try? await Task.sleep(for: .seconds(self?.reduced == true ? 0.7 : 1.5))
@@ -222,7 +230,7 @@ struct SRHealView<Pet: View>: View {
             Color.clear.contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { game.touch($0.location, start: $0.startLocation) }.onEnded { _ in game.release() })
                 .accessibilityElement()
-                .accessibilityLabel("把空着的撞满")
+                .accessibilityLabel(Text(verbatim: game.goal))
                 .accessibilityValue(game.needsRetry ? "没送到" : game.spoken)
                 .accessibilityAction { game.needsRetry ? game.retry() : game.help() }
                 .accessibilityAction(named: "帮我") { game.help() }

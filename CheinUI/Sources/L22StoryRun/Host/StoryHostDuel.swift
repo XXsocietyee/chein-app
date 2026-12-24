@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import SRCore
+import SRStory
 import SwiftUI
 
 /// 一场掷骰，接到服务器。画面全在 app-dice 的 `SRRunScene` 里。
@@ -97,11 +98,11 @@ extension DGRollKind { init(_ spot: RollSpot) { self = switch spot { case .start
 extension RunState.Need { subscript(spot: RollSpot) -> Int { switch spot { case .start: start; case .mid: mid; case .end: end } } }
 
 private extension [RunBonus] {
-    /// 一颗心飞一次，其余一样飞一次。
+    /// HP 一点飞一次，其余一样飞一次。
     func pieces(_ made: [RunMade]) -> [DGBonus] {
         flatMap { b -> [(DGBonus.Kind, Int, String, String?)] in
             switch b.k {
-            case .hp: Array<(DGBonus.Kind, Int, String, String?)>(repeating: (.hp, 1, "一颗心，加 1", nil), count: b.n)
+            case .hp: Array<(DGBonus.Kind, Int, String, String?)>(repeating: (.hp, 1, "\(StoryHPName.plain)，加 1", nil), count: b.n)
             case .deed:
                 made.first { $0.stop == b.stop }.map { m in [(.deed, b.n, "\(StoryHostKeepsake.name(m) ?? "一起做成的事")，加 \(b.n)", StoryHostKeepsake.key(m))] } ?? [(.deed, b.n, "一起做成的事，加 \(b.n)", nil)]
             case .clue: [(.clue, b.n, "开局赢来的线索，加 \(b.n)", nil)]

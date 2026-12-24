@@ -131,7 +131,7 @@ public struct StoryToolsSheet: View {
         case .rewards: rewards(StoryRewardRow.rows(data))
         case .record: record(data)
         case .recap: StoryRecapCard(data: data)
-        case .status: if let status = StoryStatusView(data) { StoryStatusCard(status: status) }
+        case .status: if let status = StoryStatusView(data) { StoryStatusCard(status: status, names: data.names) }
         case .cast: people(data.people)
         case .settings: StoryToolsRows(data.settings) { one in StoryToolsSwitch(setting: one) { onAct(.set(one.kind, !one.isOn)) } }
         }
