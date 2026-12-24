@@ -187,5 +187,16 @@ class SegmentBarStacksAtLargestTextTests(unittest.TestCase):
             self.assertIn('L13SegmentBar(tabs: tabs', read(page), page)
 
 
+class RefundTicketLineWrapsTests(unittest.TestCase):
+    """No. 14: refund's ticket line is whole at accessibility sizes, one line below them."""
+
+    def test_the_ticket_line_has_no_limit_at_largest_text(self):
+        card = body(read('RefundView.swift'), '    private var summary: some View {', '.scaleEffect(settle)')
+        line = body(card, 'Text(L13Copy.ticketLine(', 'Text(L13Copy.paidLine(')
+        self.assertIn('.lineLimit(typeSize.isAccessibilitySize ? nil : 1)', line)
+        self.assertIn('.fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)', line)
+        self.assertNotIn('.lineLimit(1)', line)
+
+
 if __name__ == '__main__':
     unittest.main()

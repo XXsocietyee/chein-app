@@ -82,6 +82,7 @@ struct L13RefundPage: View {
     let state: String
     @EnvironmentObject private var session: L13Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var live: String
     /// `RF.why`: the first reason is picked when the page opens.
     @State private var reason = 0
@@ -261,10 +262,12 @@ struct L13RefundPage: View {
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, 2)
+                    // Largest text: the whole line (type × qty · date and time), as the title above.
                     Text(L13Copy.ticketLine(order.ticket.text(lang), order.qty, order.when.text(lang)).text(lang))
                         .font(.chein(.footnote))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                     Text(L13Copy.paidLine(L13Money.exact(order.wechat), order.points).text(lang))
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
