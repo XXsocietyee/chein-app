@@ -58,8 +58,8 @@ import SwiftUI
         .padding(CYSpacing.md)
         // §6.7: theme play cards carry no outline; the tinted fill alone marks the notice.
         .background(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).fill(base.opacity(light ? 0.12 : 0.16)))
+        // VoiceOver reads the seconds when the player reaches the line, not on every tick.
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier("playkit.cooldown")
     }
 }
