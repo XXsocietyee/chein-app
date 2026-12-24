@@ -13,10 +13,13 @@ import SwiftUI
 public struct L09OwnedClub: Sendable, Equatable, Identifiable {
     public let id: Int
     public let name: String
+    /// The club's member count when the read carries it (主理人 · n 名成员 on the picker).
+    public let memberCount: Int?
 
-    public init(id: Int, name: String) {
+    public init(id: Int, name: String, memberCount: Int? = nil) {
         self.id = id
         self.name = name
+        self.memberCount = memberCount
     }
 }
 

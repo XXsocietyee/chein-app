@@ -101,7 +101,9 @@ class AgeRangeSessionOnly(unittest.TestCase):
 
     def test_every_request_passes_the_gate_first(self):
         text = self.files["Core/ChinaReviewedRouteCapability.swift"]
-        self.assertRegex(text, r"func refuseUnwiredChinaProduction\(_ request: URLRequest\) throws \{\s*try AgeSessionGate\.shared\.refuse\(request\)")
+        # Only the check for the AI features that are off in 1.0 may stand before it; both count for every host.
+        self.assertRegex(text, r"func refuseUnwiredChinaProduction\(_ request: URLRequest\) throws \{\s*"
+                               r"(?:try AIFeatureRoutes\.refuse\(request\)[^\n]*\n\s*)?try AgeSessionGate\.shared\.refuse\(request\)")
 
     def test_a_closed_tap_opens_the_page(self):
         """No page may ask `featureAllowed` and return silently: a tap uses `enter`."""
