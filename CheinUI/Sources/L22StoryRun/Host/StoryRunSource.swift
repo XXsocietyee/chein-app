@@ -3,6 +3,7 @@ import Foundation
 import SRCore
 import SRQuestions
 import SRStory
+import SwiftUI
 
 /// 总入口要的、掷骰接口以外的东西：主题的正文、现有的走站和答题。App 用现有的数据和接口实现它，要能被观察（`@Observable`）。
 @MainActor public protocol StoryRunSource: AnyObject {

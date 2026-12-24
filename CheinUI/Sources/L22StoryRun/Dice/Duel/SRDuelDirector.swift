@@ -14,7 +14,7 @@ import SwiftUI
     }
     struct Deal: Equatable {
         /// counted：光点还在落的时候三个数各数到几，落完是 nil。canGo：「出发」出来了没有。held：正拎着哪个把手。
-        var stats: DGStats, bar: SRDuelBar, counted: DGStats?, canGo = false, held: Int?
+        var stats: DGStats, bar: SRDuelBar, counted: DGStats?, canGo = false, held: Int? = nil
         var isReady: Bool { counted == nil }
     }
 
