@@ -170,6 +170,17 @@ final class SRDuelTests: XCTestCase {
         XCTAssertEqual(m.send(.ready), [.openDeal(points: 14, DGStats(hp: 4, stamina: 6, luck: 4))])
     }
 
+    /// 掷完没点「出发」就退出，再进回到分点：不重掷，调过的分法留着；和点数对不上的不用。
+    func testResumeKeepsTheSplit() {
+        for (split, shown) in [(DGStats(hp: 5, stamina: 8, luck: 1), DGStats(hp: 5, stamina: 8, luck: 1)), (DGStats(hp: 5, stamina: 8, luck: 2), DGStats(hp: 4, stamina: 6, luck: 4))] {
+            var how = input(.first); how.split = split
+            var m = SRDuelMachine(input: how)
+            XCTAssertEqual(m.send(.stateFetched(card(14, need: 11, kind: .first))), [])
+            XCTAssertEqual(m.send(.ready), [.openDeal(points: 14, shown)])
+            XCTAssertEqual(m.phase, .dealing)
+        }
+    }
+
     func testAcceptOffline() {
         var m = rolling(); _ = m.send(.receipt(card(5, luck: 2))); _ = m.send(.landed); _ = m.send(.bonusesDone); _ = m.send(.verdictDone)
         XCTAssertEqual(m.send(.accept), [.acceptResult])

@@ -123,6 +123,8 @@ final class SRWinSurface: MTKView {
             encoder.setRenderPipelineState(kit.fan)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }
+        // 掷出 20：光从骰子后面往外散，不盖数字。
+        if light.isTwenty { air(encoder, light) }
     }
 
     private func front(_ encoder: MTLRenderCommandEncoder, _ stage: SRWinStage, _ light: SRWinLight) {
@@ -139,10 +141,13 @@ final class SRWinSurface: MTKView {
             encoder.setVertexBuffer(grains.buffer, offset: 0, index: 1)
             encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: grains.count)
         }
-        if light.core > 0.004 || light.veil > 0.004 {
-            encoder.setRenderPipelineState(kit.air)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        }
+        if !light.isTwenty { air(encoder, light) }
+    }
+
+    private func air(_ encoder: MTLRenderCommandEncoder, _ light: SRWinLight) {
+        guard light.core > 0.004 || light.veil > 0.004 else { return }
+        encoder.setRenderPipelineState(kit.air)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 }
 

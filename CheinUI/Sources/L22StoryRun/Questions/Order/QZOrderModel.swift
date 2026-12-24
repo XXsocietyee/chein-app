@@ -193,9 +193,9 @@ final class QZOrderModel {
     }
 
     private func moveTool(_ dt: Double) {
-        let lead = max(board.front, layout.top + 30), leashed = board.stage == .play && board.front > layout.top && board.trace >= 1
-        let goal = min(leashed ? min(board.toolY, lead) : board.toolY, context.bottom + 62)
-        toolY = context.reduced ? goal : toolY + max(-2200 * dt, min(2200 * dt, goal - toolY))
+        // 手到哪工具到哪，墨在后面追
+        let goal = min(board.toolY, context.bottom + 62)
+        toolY = context.reduced || (board.isDragging && held == nil) ? goal : toolY + max(-2200 * dt, min(2200 * dt, goal - toolY))
     }
 
     private func swept(from: Double, to: Double, _ dt: Double) {
@@ -223,7 +223,7 @@ final class QZOrderModel {
                 send(.feel(look == .survival ? .snap : .tick))
                 if look == .survival { jolt = 1 }
                 let at = layout.top + (Double(heldSlot ?? 0) + 0.5) * layout.row
-                if look == .survival { dust(middle, at + layout.row / 2, 7, layout.width * 0.8) }
+                if look == .survival { dust(middle, at, 7, layout.width * 0.8) }
                 if look == .stardust { ring(middle, at, 0.5) }
             case .wipe:
                 askedAt = nil

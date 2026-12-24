@@ -93,7 +93,7 @@ public struct StoryPageView: View {
             ZStack(alignment: .top) {
                 (skin.isLight ? skin.ground : StoryPaint.dark).ignoresSafeArea()
                 StoryPageBackdrop(model: model, chapter: chapter.number, still: reduced, paused: covered || scene != .active)
-                    .opacity(raised ? StoryPageOpening.dim : 1)
+                    .opacity(raised ? StoryPageOpening.dim(skin.look) : 1)
                     .animation(raised ? nil : .timingCurve(0.4, 0, 0.2, 1, duration: StoryPageOpening.backdropSeconds), value: raised)
                 StoryPageShadeView(isOn: page.overlay != nil)
                 scroll(layout)
@@ -429,8 +429,8 @@ public struct StoryPageView: View {
         reach.seen = layout.seen
         reach.die = { model.dieSpot == .zero ? nil : model.dieSpot }
         reach.mark = { id in
-            // 写过的那句整宽留着，没有小记号
-            if let stop = Self.stop(id, in: chapter), page.stop(stop).keepsake != nil { return nil }
+            // 写过的那句整宽留着：没有小记号，成品就落在它自己那一行上
+            let isWhole = Self.stop(id, in: chapter).map { page.stop($0).keepsake != nil } ?? false
             guard let block = Self.marked(id, in: chapter) else { return nil }
             let size = StoryEchoMetrics.markSize, unit = layout.type
             @MainActor func target() -> Double? { model.frame(block).map { model.reachable($0.top - StoryPageLayout.backTop, height: layout.height) } }
@@ -443,7 +443,7 @@ public struct StoryPageView: View {
             }
             if id > 0 { comeBack(to: id, proxy, layout) }
             return model.frame(block).map {
-                CGRect(x: layout.margin + StoryEchoMetrics.markX, y: $0.top - model.offset + StoryEchoMetrics.markY(scale: unit), width: size, height: size)
+                isWhole ? CGRect(x: 0, y: $0.top - model.offset, width: layout.width, height: 1) : CGRect(x: layout.margin + StoryEchoMetrics.markX, y: $0.top - model.offset + StoryEchoMetrics.markY(scale: unit), width: size, height: size)
             }
         }
     }
@@ -623,7 +623,7 @@ public struct StoryPageView: View {
                 .padding(.bottom, StoryImageView.below)
         case .stop(let stop):
             if case .done = stop.state {
-                if let kept = page.stop(stop).keepsake { kept.padding(.bottom, 24) } else { StoryStopMark(stop: stop).padding(.bottom, 24) }
+                if let kept = page.stop(stop).keepsake { kept.padding(.horizontal, -layout.margin).padding(.bottom, 24) } else { StoryStopMark(stop: stop).padding(.bottom, 24) }
             } else {
                 stopRow(stop, target)
             }

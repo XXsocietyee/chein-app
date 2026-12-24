@@ -28,8 +28,8 @@ struct QZShellEnterView: View {
         ctx.opacity = QZGait.alpha(t, look)
         let shake = QZGait.shake(t, look)
         if shake > 0 { ctx.translateBy(x: Double.random(in: -0.5...0.5) * shake, y: Double.random(in: -0.5...0.5) * shake) }
-        // 原型 shadowBlur 14 是两倍图上的，等于 7 点
-        if QZGait.glows(look) { ctx.addFilter(.shadow(color: Color(context.skin.accent), radius: 7)) }
+        // 原型 shadowBlur 14 是两倍图上的，散开 3.5 点
+        if QZGait.glows(look) { ctx.addFilter(.shadow(color: Color(context.skin.accent), radius: 3.5)) }
         ctx.drawLayer { layer in
             paint(layer, frame, size)
         }
@@ -76,13 +76,13 @@ struct QZShellEnterView: View {
 
     private func write(_ ctx: GraphicsContext, _ marks: [QZGlyphMark]) {
         var ready: [String: GraphicsContext.ResolvedText] = [:]
-        let box = CGSize(width: 400, height: 400)
+        let box = CGSize(width: 400, height: 400), ink = context.look == .paper ? 1 : 0.86
         for mark in marks {
             let g = enter.glyphs[mark.index], key = "\(g.char)\(g.size)"
             let text = ready[key] ?? ctx.resolve(Text(g.char).font(font(g.size, .regular)).foregroundColor(Color(context.skin.ink)))
             ready[key] = text
             var c = ctx
-            c.opacity *= mark.alpha
+            c.opacity *= mark.alpha * ink // 故事正文多深就多深，不然开头会跳一下
             c.translateBy(x: mark.x, y: mark.y)
             if mark.angle != 0 { c.rotate(by: .radians(mark.angle)) }
             c.scaleBy(x: mark.scaleX, y: mark.scaleY)

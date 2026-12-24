@@ -97,7 +97,7 @@ public struct QZKit: Equatable, Sendable {
         isTyped = typed
         missedBefore = kit != "branch" && (c["attempts"].whole ?? 0) > 0 && c["passed"].flag != true
         if case let .story(step) = body {
-            passed = step.terminal ? QZVerdict(.ended, reply: step.text) : nil
+            passed = step.terminal ? QZVerdict(.ended, reply: Self.ending(step)) : nil
         } else if let v = Self.verdict(c), v.outcome != .wrong {
             passed = v; answer = Self.last(c, body)
         }
@@ -125,8 +125,10 @@ public struct QZKit: Equatable, Sendable {
     public static func next(_ c: JSONValue) -> QZVerdict? {
         let s = step(c["currentStep"])
         guard !s.id.isEmpty else { return nil }
-        return s.terminal ? QZVerdict(.ended, reply: s.text) : QZVerdict(.next(s))
+        return s.terminal ? QZVerdict(.ended, reply: ending(s)) : QZVerdict(.next(s))
     }
+    /// 结局：标题自己一行，下面是正文。
+    private static func ending(_ s: QZStoryStep) -> String { [s.title, s.text].filter { !$0.allSatisfy(\.isWhitespace) }.joined(separator: "\n") }
 
     /// 玩家的作答 → 现有接口。没做完、对不上题面回 nil。
     public func whole(_ payload: QZPayload) -> Write? {

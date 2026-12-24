@@ -50,7 +50,7 @@ ok('四套主题各有一个着色器', Object.keys(SOFT).every(l => metal.inclu
 // 着色器读的每一格，Swift 都按同样的次序放
 const put = [...find('StoryChoicePlate.swift').matchAll(/put\((\d+), \[(.*)\]\)/g)].map(m => { let n = 1, d = 0; for (const c of m[2]) { if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--; else if (c === ',' && !d) n++; } return [+m[1], n]; }), have = new Set(put.flatMap(([a, n]) => Array.from({ length: n }, (_, i) => a + i)));
 const want = [...metal.matchAll(/\bu\[(\d+)\]/g)].map(m => +m[1]).filter(i => i < 26); ok(`着色器读的 ${new Set(want).size} 格 Swift 都放了，不重不漏`, want.every(i => have.has(i)) && put.reduce((s, [, n]) => s + n, 0) === have.size && have.size === 26);
-ok('颜色的次序：底、字、重墨、金、灯管、提示', /ground.*ink.*deep.*gild.*neon.*textHint/.test(art) && Object.keys(SOFT).every(l => new RegExp(`qz_story_${l}\\(float2 at, half4 color, QZ_IN, half4 cb, half4 ci, half4 ck, half4 ca, half4 cn, half4 ch\\)`).test(metal)));
+ok('颜色的次序：底、字、重墨、金、灯管、提示', /ground.*ink.*deep.*gild.*neon.*gild\.mixed\(skin\.ink, 0\.25\)/.test(art) && Object.keys(SOFT).every(l => new RegExp(`qz_story_${l}\\(float2 at, half4 color, QZ_IN, half4 cb, half4 ci, half4 ck, half4 ca, half4 cn, half4 ch\\)`).test(metal)));
 ok('纯逻辑只引 Foundation、SRCore、SRSkins', pure.every(([, s]) => [...s.matchAll(/^import (\w+)/gm)].every(m => ['Foundation', 'SRCore', 'SRSkins'].includes(m[1]))));
 ok('界面不联网、不直接震动、不放声音', ui.every(([, s]) => !/URLSession|UIImpact|UINotificationFeedback|CoreHaptics|sensoryFeedback|AVAudio/.test(s)));
 ok('没有写死宠物名', product.every(([, s]) => !/阿蓬|豆芽|咕嘟|麻薯|绵绵/.test(s)));

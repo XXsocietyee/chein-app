@@ -103,6 +103,9 @@ public enum StoryCarry {
     }
     public static let duration = 0.76
     public static let curve = (0.5, 0.0, 0.15, 1.0)
+    /// 第一章：从封面走到标题，网页是 .62 秒。
+    public static let gateDuration = 0.62
+    public static let gateCurve = (0.6, 0.0, 0.2, 1.0)
     /// 名字当时不在屏幕里（例如旁白直接点进来），或减弱动态，就不走，直接到位。
     public static func start(from y: Double?, to lead: Double, height: Double, reduced: Bool) -> Double {
         guard let y, !reduced, y > 60, y < height - 44 else { return 0 }

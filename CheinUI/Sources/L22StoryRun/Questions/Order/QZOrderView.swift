@@ -89,7 +89,7 @@ private struct QZOrderScene: View {
             if model.board.stage != .settled {
                 ForEach(model.board.strips, id: \.id) { strip in
                     QZOrderStripView(model: model, strip: strip, isUnsent: isUnsent)
-                        .zIndex(model.held == strip.index ? 20 : strip.lift >= 0.05 ? 10 : 0)
+                        .zIndex(model.held == strip.index ? 20 : strip.lift >= 0.05 ? 10 : Double(strip.slot) * 0.01)
                 }
             }
             if isWhole { whole.zIndex(30) }
@@ -193,7 +193,7 @@ private struct QZOrderScene: View {
         case .fuse, .settled: 0
         }
         var x = board.toolX, y = model.toolY
-        if look == .survival, !context.reduced { y -= 7 * (1 - min(1, model.hit)) * (works ? 1 : 0.4) }
+        if look == .survival, !context.reduced { y -= 7 * (1 - min(1, model.hit)) * (works && board.stage != .show ? 1 : 0.4) }
         // 等回执：停在最底下，手没闲着
         if waits, !context.reduced {
             x += look == .cyber ? 0 : sin(time * 5) * 5
@@ -210,7 +210,7 @@ private struct QZOrderScene: View {
             }
         }
         .frame(width: art.width, height: QZOrderToolArt.height)
-        .rotationEffect(.degrees(isUnsent ? -7 : 0), anchor: UnitPoint(x: 0.5, y: QZOrderToolArt.contact / QZOrderToolArt.height))
+        .rotationEffect(.radians(isUnsent ? -0.122 : look == .paper && !context.reduced ? max(-0.12, min(0.12, board.toolLag * 0.01)) : 0), anchor: UnitPoint(x: 0.5, y: QZOrderToolArt.contact / QZOrderToolArt.height))
         .opacity(seen * (isUnsent ? 0.6 : 1))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
@@ -231,11 +231,13 @@ private struct QZOrderStripView: View {
     var body: some View {
         let context = model.context, look = context.look, layout = model.layout, board = model.board, skin = context.skin, ink = QZOrderInk(skin)
         let pad = QZOrderLayout.pad, wide = layout.width + pad * 2, tall = layout.row + pad * 2, shift = board.shift(strip)
+        let last = max(board.wordAt, model.trace.rows[strip.index].filter { $0 < QZOrderTrace.never }.max() ?? 0)
+        let flick = board.time - last < 0.3 && !context.reduced ? 0.6 + 0.4 * sin(board.time * 50) : 1
         let rows = model.trace.rows[strip.index].count, touched = model.trace.rows[strip.index].contains { $0 < QZOrderTrace.never }
         let shows = board.wordAt >= 0, shape = QZOrderShape(look: look, width: layout.width, height: layout.row)
         ZStack {
             if look != .cyber {
-                shape.fill(Color.black).blur(radius: 4.5)
+                shape.fill(Color.black).blur(radius: 9)
                     .opacity((look == .paper ? 0.13 : look == .survival ? 0.34 : 0.36) + strip.lift * 0.2)
                     .offset(x: strip.lift * 3, y: 2 + strip.lift * 8)
             }
@@ -250,7 +252,7 @@ private struct QZOrderStripView: View {
             if look == .cyber, shows, touched, !strip.dead {
                 QZOrderHalo(word: model.word, layout: layout, height: layout.row, shift: shift, color: ink.tube).equatable()
                     .blendMode(.plusLighter)
-                    .opacity(0.75 * min(1, max(0, (board.front - strip.y) / layout.row)) * min(1, max(0, (board.time - board.wordAt) / 0.35)))
+                    .opacity(0.75 * flick * min(1, max(0, (board.front - strip.y) / layout.row)) * min(1, max(0, (board.time - board.wordAt) / 0.35)))
             }
             QZOrderWords(rows: [layout.lines[strip.index]], look: look, layout: layout, color: ink.text).equatable()
             if look == .cyber, strip.lift > 0.01 { shape.stroke(Color(skin.ink).opacity(0.7 * strip.lift), lineWidth: 1.4) }

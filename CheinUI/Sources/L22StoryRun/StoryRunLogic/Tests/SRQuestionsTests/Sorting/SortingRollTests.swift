@@ -74,8 +74,8 @@ final class SortingRollTests: XCTestCase {
         // 错在第七句：裂口走到那儿，纸也走到那儿；线退回去以后线头还在屏上
         b.receive(QZVerdict(.wrong, wrongIDs: [b.rows[6].id])); b.pullApart()
         for _ in 0..<240 where b.stage != .held { b.step(frame) }
-        XCTAssertEqual(b.stage, .held); XCTAssertTrue(isShown(b, 6))
-        wait(&b, 2.5); XCTAssertEqual(b.stage, .draw)
+        XCTAssertEqual(b.stage, .held); wait(&b, 0.15); XCTAssertTrue(isShown(b, 6), "纸最多晚到 0.15 秒")
+        wait(&b, 2.4); XCTAssertEqual(b.stage, .draw)
         XCTAssertGreaterThan(b.tip.y - b.roll.y, top); XCTAssertLessThan(b.tip.y - b.roll.y, b.sheet.view)
     }
     func testVoiceFocusBringsEverySentenceIntoView() {

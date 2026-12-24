@@ -1,7 +1,7 @@
 #if canImport(UIKit)
 import SwiftUI
 
-// 开局后面那两屏：宠物交出线索（或者收着、或者分你几点），点数落成横杠分成三份。
+// 开局后面那两屏：宠物交出线索（或者收着、或者分你几点），骰子碎成光点，分成三份。
 extension SRDuelDirector {
     /// 屏幕底下留给按钮的那一条，和 SRDuelStage 里排的一样。
     var footPadding: Double { max(34, bottomInset) }
@@ -13,8 +13,15 @@ extension SRDuelDirector {
         setGlow(die: 0.4)
         speak(nil)
         paper = Paper(text: text)
-        // 等一拍，界面把纸量好。
-        clock.after(0.05, exact: true) { [weak self] in self?.pushPaper() }
+        whenMeasured({ $0.paperSize.height > 0 }) { $0.pushPaper() }
+    }
+
+    /// 界面一量好就往下走，一般只差一帧；最多等三帧，不会卡住。
+    private func whenMeasured(_ isReady: @escaping (SRDuelDirector) -> Bool, tries: Int = 3, _ run: @escaping (SRDuelDirector) -> Void) {
+        clock.after(1 / 60, exact: true) { [weak self] in
+            guard let self else { return }
+            if isReady(self) || tries <= 1 { run(self) } else { whenMeasured(isReady, tries: tries - 1, run) }
+        }
     }
 
     private func pushPaper() {
@@ -25,7 +32,6 @@ extension SRDuelDirector {
         let endY = camera.height - footPadding - 72 - size.height / 2
         let start = pet.spot
         let path = SRDuelCluePath(camera: camera, home: home, from: start, die: dieSpot ?? DGGround(distance: 14.1, x: 0), dieRadius: SRDieGeometry.radius, paper: size, endY: endY)
-        cluePan = path.pan
         aim(back: path.back, pan: path.pan)
         guard !clock.reduced else { return paperArrived(endY) }
 
@@ -55,9 +61,9 @@ extension SRDuelDirector {
                             me.everyFrame = nil
                             me.paperArrived(endY)
                             me.later(0.62) { me in
-                                // 已经按了「出发」就别再抢它的动作。
-                                guard me.setOffAt == nil else { return }
-                                me.walk(to: me.home, seconds: 0.7) { if $0.setOffAt == nil { $0.petPlay(.sad) } }
+                                // 已经在分点了就别再抢它的动作。
+                                guard me.deal == nil else { return }
+                                me.walk(to: me.home, seconds: 0.7) { if $0.deal == nil { $0.petPlay(.sad) } }
                             }
                         })
                     }
@@ -74,14 +80,13 @@ extension SRDuelDirector {
         UIAccessibility.post(notification: .announcement, argument: next.text)
     }
 
-    /// 「收进背包」：纸折起来往下落，横杠同时出来。
+    /// 「收进背包」：纸折起来往下落，收干净了骰子才碎。
     func keepClue() {
         guard phase == .clue, let start = paper, start.isMine else { return }
         buzz(web: .clueKeep)
         var folded = start
         folded.isMine = false
         paper = folded
-        send(.clueTaken)
         clock.tween(0.3, { [weak self] u in
             let k = u * u
             folded.y = start.y + k * 330
@@ -89,7 +94,10 @@ extension SRDuelDirector {
             folded.scale = 1 - k * 0.45
             folded.scaleY = 1 - 0.5 * min(1, u * 2)
             self?.paper = folded
-        }, done: { [weak self] in self?.paper = nil })
+        }, done: { [weak self] in
+            self?.paper = nil
+            self?.send(.clueTaken)
+        })
     }
 
     /// 说好几秒走到，到时间就往下走：不靠宠物那边报信，免得卡住。赶路的时候后面那段从它当时站的地方接着走。
@@ -162,44 +170,99 @@ extension SRDuelDirector {
         }
     }
 
-    // MARK: 点数落成一条横杠，两个把手拨开三份
+    // MARK: 骰子碎成光点，落下来排成一条，两个把手拨开三份
 
+    /// 你那颗碎掉，它那颗收走，台上只剩它和这一条。
     func openDeal(points: Int, stats: DGStats) {
-        let bar = SRDuelBar(points: points, available: camera.width - 48)
-        setGlow(die: clock.reduced ? 0.1 : 1)
-        deal = Deal(stats: stats, bar: bar, poured: clock.reduced ? nil : 0)
+        let bar = SRDuelBar(points: points, available: camera.width - 48), at = die.onScreen, spot = dieSpot
+        speak(nil)
+        aim(back: 1.2, pan: 0)
+        centrePet()
+        setGlow(die: 1)
+        grains.value = SRDuelGrains(bar: bar, stats: stats, isLight: ink.isLight, shapes: SRDuelGrainModel.shapes(bar.grains), seed: .random(in: .min ... .max))
+        deal = Deal(stats: stats, bar: bar, counted: clock.reduced ? nil : DGStats(hp: 0, stamina: 0, luck: 0), canGo: clock.reduced)
         UIAccessibility.post(notification: .announcement, argument: "一共 \(points) 点。\(SRDuelLines.spoken(stats))")
-        clock.after(0.05, exact: true) { [weak self] in self?.pour() }
+        guard !clock.reduced else {
+            die.hide(); rival?.shrink(0)
+            grains.value?.settle()
+            return whenMeasured({ $0.barFrame.height > 0 }) { me in me.placeGrains(); me.grains.value?.place() }
+        }
+        clock.tween(0.35) { [weak self] u in self?.rival?.shrink(1 - SRDuelLayout.ease(SRDuelLayout.clamp((u * 0.35 - 0.05) / 0.3, 0, 1))) }
+        later(0.13) { me in
+            me.whenMeasured({ $0.barFrame.height > 0 }) { me in
+                me.placeGrains()
+                me.die.hide()
+                me.grains.value?.burst(x: at.x, y: at.y, radius: at.radius)
+                me.buzz(web: .dieBreak)
+                if let spot { me.dust(at: spot, 4) }
+                me.pet.squash(-3)
+            }
+        }
     }
 
-    private func pour() {
-        guard phase == .dealing, let now = deal else { return }
-        let top = dealFrame.height > 0 ? Double(dealFrame.minY) : camera.height - footPadding - 64 - 156
-        aim(back: SRDuelLayout.pullBack(camera: camera, dieDistance: dieSpot?.distance ?? 14.1, dieRadius: SRDieGeometry.radius, top: top), pan: cluePan)
-        guard now.poured != nil else { return showLuck(now.stats.luck, 0.01) }
-        // 骰子里的光一点一点漏下来，光漏完，骰子就暗了。
-        let total = now.bar.pourTime, points = now.bar.points
-        var landed = 0
-        clock.tween(total, { [weak self] u in
-            guard let self, deal != nil else { return }
-            let t = u * total, count = now.bar.landed(at: t)
-            deal?.poured = t
-            guard count > landed else { return }
-            let luck = SRDuelBar.counted(count, now.stats).luck
-            if luck > SRDuelBar.counted(landed, now.stats).luck { showLuck(luck, 0.15) }
-            landed = count
-            setGlow(die: 1 - 0.92 * Double(count) / Double(points))
-            buzz(web: .barDrip)
-        }, done: { [weak self] in
-            self?.deal?.poured = nil
-            self?.clock.calm()
-        })
+    private func centrePet() {
+        let spot = DGGround(distance: home.distance - 0.4, x: 0)
+        post = spot
+        if let walker = pet as? any SRDuelPetWalker { walker.slide(to: spot, quick: 5) } else { pet.walk(to: spot, speed: 9) }
     }
 
-    /// 幸运有几颗，台上那颗就有几个数变暖；转过来给你看，拖满就是金的。
-    private func showLuck(_ count: Int, _ seconds: Double) {
-        die.setLuck(count, duration: seconds, burn: false)
-        turnDie(count, seconds + 0.09)
+    private func placeGrains() { grains.value?.origin = (x: Double(barFrame.minX), y: Double(barFrame.minY)) }
+
+    /// 每一帧推光点。一帧太长就切成几小步，掉帧时也落在同一个地方。
+    func stepGrains(_ dt: Double) {
+        guard var g = grains.value, g.isBroken, deal != nil else { return }
+        g.origin = (x: Double(barFrame.minX), y: Double(barFrame.minY))
+        if clock.reduced {   // 半路上才开的减弱动态也直接摆好
+            if g.isLeaving, canDeal { g.comeBack() } else if g.isLive, let old = grains.value, old.origin == g.origin { return }
+            if g.isLive { g.place() } else { g.settle(); deal?.counted = nil; deal?.canGo = true }
+            grains.value = g
+            return
+        }
+        if g.isLeaving, canDeal { g.comeBack() }   // 没交成，把手和光点还回来
+        let wasLive = g.isLive
+        var left = min(0.25, dt * (clock.rushing ? 5 : 1)), formed = 0
+        while left > 1e-6 { let h = min(left, 1.0 / 120); formed += g.step(h); left -= h }
+        grains.now = clock.now
+        grains.value = g
+        guard !wasLive else { return }
+        if formed > 0 { buzz(web: .barDrip); deal?.counted = g.counted }
+        guard g.isLive else { return }
+        deal?.counted = nil
+        // 光点全落定、数字停住了，按钮才出来；在那以前那块地方是空的。
+        clock.after(0.32) { [weak self] in
+            guard let self, !isOver else { return }
+            clock.calm()
+            deal?.canGo = true
+        }
+    }
+
+    // MARK: 拨
+
+    /// 按下去：近的那个把手归你。按在把手边上就从原地拨，按得远它跳到手指底下。
+    func grabHandle(at x: Double) -> Int? {
+        guard canDeal, let now = deal, let g = grains.value else { return nil }
+        let j = now.bar.nearest(to: x, stats: now.stats), at = g.handleX(j)
+        grip = abs(x - at) < 26 ? x - at : 0
+        grains.value?.hold(j, at: at)
+        deal?.held = j
+        return j
+    }
+
+    func pullHandle(_ j: Int, to x: Double) {
+        guard canDeal, let now = deal else { return }
+        let bar = now.bar, want = SRDuelLayout.clamp(x - grip, bar.left, bar.width - bar.left)
+        moveHandle(j, to: bar.value(at: want, handle: j))
+        guard let after = deal else { return }
+        let h = bar.handles(after.stats), at = j == 0 ? h.first : h.second
+        grains.value?.hold(j, at: SRDuelLayout.clamp(want, at - bar.unit * 0.62, at + bar.unit * 0.62))
+        if clock.reduced { grains.value?.place() }
+    }
+
+    func releaseHandle() {
+        guard deal?.held != nil else { return }
+        deal?.held = nil
+        grains.value?.letGo()
+        if clock.reduced { grains.value?.place() }
     }
 
     func moveHandle(_ handle: Int, to value: Int) {
@@ -207,26 +270,27 @@ extension SRDuelDirector {
         let next = SRDeal.move(handle: handle, to: value, stats: now.stats, points: now.bar.points)
         guard next != now.stats else { return }
         deal?.stats = next
+        onSplit(next)
+        grains.value?.deal(next, isStill: clock.reduced)
         buzz(web: .barStep)
-        if next.luck != now.stats.luck { showLuck(next.luck, 0.17) }
     }
 
     /// 键盘左右键、读屏上下划：拨一格。
     func nudgeHandle(_ handle: Int, by step: Int) {
         guard let now = deal else { return }
-        // 当成碰了一下，示范停掉，五秒重新数。
-        isTouchingBar = true
-        later(0.05) { $0.isTouchingBar = false }
+        grains.value?.touch()
         moveHandle(handle, to: (handle == 0 ? now.stats.hp : now.stats.hp + now.stats.stamina) + step)
     }
 
     func setOff() {
-        guard canDeal, let now = deal else { return }
+        guard canDeal, let now = deal, now.canGo else { return }
         buzz(.tap)
         // 不等服务器，按下去它就跳。
         petPlay(.poke, 0.9)
         pet.hop(1)
         setOffAt = clock.now
+        releaseHandle()
+        grains.value?.leave(isStill: clock.reduced)
         send(.dealt(now.stats))
     }
 }

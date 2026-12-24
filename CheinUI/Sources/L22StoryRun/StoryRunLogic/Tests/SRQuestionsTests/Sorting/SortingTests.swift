@@ -65,6 +65,15 @@ final class SortingTests: XCTestCase {
             draw(&b, [1, -1, 1, -1]); XCTAssertEqual(submits(pull(&b)), [.round(bin: "b1", rows: ["i1", "i2", "i3", "i4"], inside: ["i1", "i3"])]); b.receive(QZVerdict(.right)); run(&b, 5); XCTAssertEqual(b.stage, .settled)
         }
     }
+    /// 分错以后，那句以上撕开的口子还开着，从拽住的那句接着拉。
+    func testWhatWasTornStaysTorn() {
+        for look in Look.allCases {
+            var b = board(look); run(&b, 0.6); draw(&b, [1, -1, -1, -1]); pull(&b, 60); b.receive(QZVerdict(.wrong, wrongIDs: ["i3"])); run(&b, 3)
+            XCTAssertEqual(b.stage, .draw, "\(look)"); XCTAssertGreaterThan(b.front, 40, "\(look)")
+            XCTAssertGreaterThan(b.frontY, b.rows[1].top, "\(look)"); XCTAssertLessThan(b.frontY, b.rows[2].bottom, "\(look)")
+            var c = board(look); run(&c, 0.6); draw(&c, [1, 1, 1, 1]); pull(&c); c.receive(QZVerdict(.wrong)); run(&c, 2); XCTAssertEqual(c.front, 0, "\(look) 没说是哪句就全合上")
+        }
+    }
     func testWrongWithoutANameBlamesNobody() { var b = board(); run(&b, 0.6); draw(&b, [1, 1, 1, 1]); pull(&b); b.receive(QZVerdict(.wrong)); run(&b, 2); XCTAssertEqual(b.stage, .draw); XCTAssertFalse(b.rows.contains { $0.scarred }); XCTAssertEqual(b.rows[0].side, 0) }
     func testThreeBinsTakeTwoRounds() {
         var b = board(bins: bins3); run(&b, 0.6); draw(&b, [1, -1, -1, -1]); pull(&b); b.receive(QZVerdict(.step)); let c = run(&b, 3)

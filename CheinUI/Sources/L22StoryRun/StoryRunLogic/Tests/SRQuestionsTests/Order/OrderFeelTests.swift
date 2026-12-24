@@ -58,7 +58,7 @@ final class OrderFeelTests: XCTestCase {
             var cues = wipe(&b, to: bottom(b))
             b.receive(QZVerdict(.wrong, wrongIDs: ["b", "d"]))
             for _ in 0..<120 where b.cracks.isEmpty { b.step(1.0 / 60) }
-            XCTAssertEqual(b.stage, .play, "\(look)"); XCTAssertEqual(Array(b.cracks.keys), [1], "\(look) 从上往下裂")
+            XCTAssertEqual(b.stage, .fallen, "\(look)"); XCTAssertEqual(b.cracks.keys.sorted(), [1, 3], "\(look) 错的缝一起裂"); XCTAssertEqual(Set(b.cracks.values).count, 1, "\(look) 同一刻")
             b.down(x: 60, y: b.strips[0].y + 5)
             XCTAssertTrue(b.isDragging, "\(look)"); XCTAssertTrue(b.cracks.isEmpty)
             b.up(); cues += run(&b, 3)

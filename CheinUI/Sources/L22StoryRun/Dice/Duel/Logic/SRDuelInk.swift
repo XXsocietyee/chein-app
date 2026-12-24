@@ -5,16 +5,27 @@ struct SRDuelInk: Equatable, Sendable {
     var look: DGLook
     /// 字、最显眼的按钮底；bg 是压在最显眼按钮上的字；panel 是旁边那个按钮的底。
     var ink: String, bg: String, panel: String, accent: String
-    /// 远处那一段底。把手外面那一圈用它，和两边的格子隔开。
+    /// 远处那一段底。
     var sky: String
+    /// 地是不是亮的。
+    var isLight: Bool
 
-    static let hp = "#ff453a", stamina = "#f0b414", luck = "#34c759"
+    static let hp = "#ff453a", luck = "#34c759"
     static let paper = "#fbf4e2", paperInk = "#241a10", spark = "#fff6d8"
-    static func bar(_ stat: DGStat) -> String { switch stat { case .hp: hp; case .stamina: stamina; case .luck: luck } }
+    /// 亮底上，数字、小图标和那一条外面的一圈深墨。
+    static let edge = "#1a1008"
+    /// 分点那一屏三样东西的颜色：main 是它本来的，bright 是光点中间和数字。
+    static func tint(_ stat: DGStat, isLight: Bool) -> (main: String, bright: String) {
+        switch stat {
+        case .hp: isLight ? ("#b23a2e", "#c9503f") : ("#ff8d7e", "#ffe3dc")
+        case .stamina: isLight ? ("#94660a", "#ad7c18") : ("#f5c66a", "#fff1cf")
+        case .luck: isLight ? ("#1d7a45", "#2f9158") : ("#7fdca0", "#e2ffe9")
+        }
+    }
 
     static func make(look: DGLook, palette: DGPalette) -> SRDuelInk {
         let tone = SRGroundTone.make(look: look, palette: palette), c = plate(look, palette)
-        return SRDuelInk(look: look, ink: tone.ink, bg: c.bg, panel: c.panel, accent: tone.accent, sky: tone.sky)
+        return SRDuelInk(look: look, ink: tone.ink, bg: c.bg, panel: c.panel, accent: tone.accent, sky: tone.sky, isLight: tone.isLight)
     }
 
     private static func plate(_ look: DGLook, _ palette: DGPalette) -> (bg: String, panel: String) {

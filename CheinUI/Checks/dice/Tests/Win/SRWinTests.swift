@@ -59,7 +59,7 @@ final class SRWinTests: XCTestCase {
             } else {
                 XCTAssertLessThan(values.max()!, Double(need), "输了一定不到头")
                 XCTAssertEqual(plan.lit(at: plan.touch - 1e-6), Double(total), accuracy: 0.02)
-                XCTAssertEqual(values.last!, reroll ? Double(total) * 0.42 : 0, accuracy: 1e-6)
+                XCTAssertEqual(values.last!, Double(total), accuracy: 1e-6, "断在那儿，不退")
             }
         }
     }
@@ -108,7 +108,7 @@ final class SRWinTests: XCTestCase {
         for tier in SRWinTier.allCases {
             let total = tier.passed ? tier == .lucky ? 2 : 16 : 12
             let plan = SRWinPlan.make(tier: tier, kind: .mid, total: total, need: 16, elapsed: 0.4, canReroll: false, reduced: true)
-            XCTAssertEqual(plan.release, 0); XCTAssertGreaterThanOrEqual(plan.duration, 1.3)
+            XCTAssertEqual(plan.release, 0); XCTAssertGreaterThanOrEqual(plan.duration, 1.7)
             XCTAssertEqual(plan.lit(at: 0), tier.passed ? 16 : 12)
             XCTAssertEqual(SRWinPetCue.make(plan: plan, kind: .mid, distance: 14).map(\.clip), [tier.passed ? .sad : .cheer])
         }

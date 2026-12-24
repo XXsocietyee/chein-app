@@ -59,24 +59,45 @@ final class SRDuelLayoutTests: XCTestCase {
     func testBar() {
         for c in cameras { for points in 6...20 {
             let bar = SRDuelBar(points: points, available: c.width - 48)
-            XCTAssertLessThanOrEqual(bar.left * 2 + bar.unit * Double(points), bar.width + 1e-9); XCTAssertGreaterThanOrEqual(bar.left, 0)
+            XCTAssertLessThanOrEqual(bar.left * 2 + bar.unit * Double(points) + SRDuelBar.gap * 2, bar.width + 1e-9); XCTAssertGreaterThanOrEqual(bar.left, -1e-9)
             for hp in 1...5 { for stamina in 1...10 where (0...5).contains(points - hp - stamina) {
-                let s = DGStats(hp: hp, stamina: stamina, luck: points - hp - stamina), h = bar.handles(s)
-                XCTAssertGreaterThanOrEqual(h.second - h.first, 26 - 1e-9); XCTAssertGreaterThanOrEqual(h.first, 0); XCTAssertLessThanOrEqual(h.second, bar.width)
-                XCTAssertEqual(bar.value(at: bar.left + Double(hp) * bar.unit), hp)
-                XCTAssertEqual(bar.nearest(to: h.first - 1, stats: s), 0); XCTAssertEqual(bar.nearest(to: h.second + 1, stats: s), 1)
-                XCTAssertEqual(SRDuelBar.counted(points, s), s)
-                for n in 0...points { let k = SRDuelBar.counted(n, s); XCTAssertEqual(k.hp + k.stamina + k.luck, n) }
+                let s = DGStats(hp: hp, stamina: stamina, luck: points - hp - stamina), h = bar.handles(s), tags = bar.tags(s)
+                XCTAssertGreaterThanOrEqual(h.second - h.first, 44, "两个把手各占 44，不叠"); XCTAssertGreaterThanOrEqual(h.first, 22); XCTAssertLessThanOrEqual(h.second, bar.width - 20)
+                XCTAssertEqual(bar.value(at: h.first, handle: 0), hp); XCTAssertEqual(bar.value(at: h.second, handle: 1), hp + stamina)
+                XCTAssertEqual(bar.nearest(to: h.first, stats: s), 0); XCTAssertEqual(bar.nearest(to: h.second, stats: s), 1)
+                XCTAssertGreaterThan(tags[1] - tags[0], 80); XCTAssertGreaterThan(tags[2] - tags[1], 80); XCTAssertGreaterThanOrEqual(tags[0], 33); XCTAssertLessThanOrEqual(tags[2], bar.width - 33)
+                // 图形不压在把手的柱子上。
+                for i in 0..<points { for x in [h.first, h.second] { XCTAssertGreaterThan(abs(bar.center(i, s).x - x), 21) } }
             } }
-            XCTAssertEqual(bar.landed(at: 0), 0); XCTAssertEqual(bar.landed(at: bar.pourTime), points)
-            XCTAssertLessThan(bar.pourTime, 0.96)
-            for i in 0..<points {
-                XCTAssertNil(bar.pose(i, at: bar.leaves(i) - 0.001, dx: 40, dy: -200))
-                let first = bar.pose(i, at: bar.leaves(i), dx: 40, dy: -200)!, last = bar.pose(i, at: .infinity, dx: 40, dy: -200)!
-                XCTAssertEqual(first.x, 40, accuracy: 1e-9); XCTAssertEqual(first.y, -200, accuracy: 1e-9)
-                XCTAssertEqual(last.x, 0); XCTAssertEqual(last.y, 0); XCTAssertEqual(last.scaleX, 1); XCTAssertEqual(last.scaleY, 1)
-            }
         } }
+        XCTAssertEqual(SRDuelBar.sway(0), 0); XCTAssertEqual(SRDuelBar.sway(0.5), 0, accuracy: 1e-9); XCTAssertEqual(SRDuelBar.sway(3), 0)
+        XCTAssertGreaterThan(SRDuelBar.sway(0.5 + 1.3 * 0.35), 5)
+    }
+
+    /// 骰子碎开到全部落定不超过一秒半；三个数加起来一直等于落下来几点；拨了以后光点流到新的位置。
+    func testGrains() {
+        let square = SRDuelGlyph.points(46) { (8..<40).contains($0) && (8..<40).contains($1) }
+        XCTAssertEqual(square.count, 46); XCTAssertTrue(square.allSatisfy { abs($0.x) <= 0.5 && abs($0.y) <= 0.5 })
+        let shapes = [DGStat.hp: square, .stamina: square, .luck: square]
+        for points in [6, 9, 13, 20] {
+            let stats = SRDeal.initial(points: points), bar = SRDuelBar(points: points, available: 342)
+            var g = SRDuelGrains(bar: bar, stats: stats, isLight: false, shapes: shapes, seed: 5), t = 0.0, formed = 0
+            g.origin = (24, 640)
+            XCTAssertEqual(g.step(0.1), 0, "没碎以前不动")
+            g.burst(x: 195, y: 560, radius: 66)
+            while !g.isLive, t < 3 {
+                formed += g.step(1.0 / 120); t += 1.0 / 120
+                XCTAssertEqual(g.counted.hp + g.counted.stamina + g.counted.luck, formed)
+            }
+            XCTAssertLessThan(t, 1.5); XCTAssertGreaterThan(t, 0.6); XCTAssertEqual(g.counted, stats); XCTAssertEqual(formed, points)
+            for _ in 0..<240 { _ = g.step(1.0 / 120) }
+            let next = SRDeal.move(handle: 0, to: stats.hp + 1, stats: stats, points: points)
+            g.touch(); g.deal(next, isStill: false)
+            for _ in 0..<240 { _ = g.step(1.0 / 120) }
+            for grain in g.grains { let to = g.home(grain); XCTAssertEqual(grain.x, to.x, accuracy: 0.5); XCTAssertEqual(grain.y, to.y, accuracy: 0.5); XCTAssertEqual(grain.stat, SRDuelBar.stat(grain.point, next)) }
+            g.leave(isStill: false); for _ in 0..<40 { _ = g.step(1.0 / 120) }
+            XCTAssertEqual(g.gone, 1); g.comeBack(); XCTAssertEqual(g.gone, 0)
+        }
     }
 
     func testLeadAndFlights() {
@@ -86,7 +107,6 @@ final class SRDuelLayoutTests: XCTestCase {
         for x in stride(from: 0.0, through: 1, by: 0.05) { XCTAssertLessThanOrEqual(SRDuelLead.curve(x), SRDuelLead.curve(min(1, x + 0.05)) + 1e-9) }
         let a = SRDuelLayout.arrive(1, from: (300, 400, 34), to: (190, 660)); XCTAssertEqual(a.x, 190); XCTAssertEqual(a.y, 660, accuracy: 1e-9); XCTAssertEqual(a.scale, 1, accuracy: 1e-9)
         let b = SRDuelLayout.depart(1, from: (190, 660, 66), to: (300, 400, 34)); XCTAssertEqual(b.x, 300); XCTAssertEqual(b.y, 400, accuracy: 1e-9); XCTAssertEqual(b.scale, 34.0 / 140, accuracy: 1e-9)
-        XCTAssertEqual(SRDuelLayout.hintSlide(0), 0); XCTAssertEqual(SRDuelLayout.hintSlide(SRDuelLayout.hintLength), 0, accuracy: 1e-9)
     }
 
     func testStrayDieIsBroughtBack() {
@@ -131,6 +151,31 @@ final class SRDuelLayoutTests: XCTestCase {
         XCTAssertEqual(SRDuelLayout.pace(5, distance: 3), 20)
         XCTAssertEqual(SRDuelLead.back(0), 0); XCTAssertEqual(SRDuelLead.back(1), 1)
         XCTAssertLessThan(SRDuelLead.back(0.2), SRDuelLead.curve(0.2))
+    }
+
+    /// 加成排不下时每格收多窄：网页在浏览器里量的，见 vectors/Duel.json 的 rows。
+    func testCrowdedRowShrinksLikeTheWeb() {
+        func widths(_ hearts: Int, _ deeds: Int, _ width: Double) -> [Double] {
+            let kinds = Array(repeating: DGBonus.Kind.hp, count: hearts) + Array(repeating: .deed, count: deeds) + [.clue], n = kinds.count
+            return SRDuelLayout.rowWidths(kinds.map { SRDuelType.rowPiece($0, count: n, hasSlip: true) }, gap: SRDuelType.rowGap(n), available: width - 48)
+        }
+        XCTAssertEqual(widths(4, 1, 390), [28, 28, 28, 28, 42, 46], "放得下就不动")
+        let web: [(Int, Int, Double, Double, Double)] = [(3, 4, 390, 41.02, 44.92), (5, 4, 390, 34.86, 44.55), (5, 5, 390, 28.98, 37.05), (4, 3, 375, 40.53, 44.39), (5, 4, 375, 32.02, 40.92), (5, 5, 375, 28, 28)]
+        for (hearts, deeds, width, deed, clue) in web {
+            let got = widths(hearts, deeds, width)
+            XCTAssertEqual(got[0], 28); XCTAssertEqual(got[hearts], deed, accuracy: 0.05, "\(width) \(hearts) \(deeds)"); XCTAssertEqual(got[hearts + deeds], clue, accuracy: 0.05, "\(width) \(hearts) \(deeds)")
+        }
+        XCTAssertEqual(SRDuelLayout.rowWidths([], gap: 7, available: 342), [])
+    }
+
+    /// 刚进来那半秒：东西先低一截、宠物小一半，收好以后一点不剩。
+    func testEntrySettles() {
+        XCTAssertEqual(SRDuelLayout.entry(0), 1); XCTAssertEqual(SRDuelLayout.entry(0.06), 1); XCTAssertEqual(SRDuelLayout.entry(0.84), 0.0299, accuracy: 0.0001); XCTAssertEqual(SRDuelLayout.entry(2), 0)
+        XCTAssertEqual(SRDuelLayout.entryDrop(1, height: 844), 49.4, accuracy: 1e-9)
+        let camera = DGCamera(width: 390, height: 844), tall = 186 / camera.scale(at: SRDuelLayout.home(camera).distance)
+        XCTAssertEqual(SRDuelLayout.entryScale(1, height: 844, tall: tall), 0.4737, accuracy: 0.001); XCTAssertEqual(SRDuelLayout.entryScale(0, height: 844, tall: tall), 1)
+        // 网页量到脚低 22 点那一帧，身高是 139.3。
+        XCTAssertEqual(SRDuelLayout.entryScale(22 / 49.4, height: 844, tall: tall) * 186 * 0.98, 139.3, accuracy: 1)
     }
 
     /// 按钮上的字 ≥ 4.5，五色乘四套全过。

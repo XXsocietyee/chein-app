@@ -108,7 +108,7 @@ public struct QZImageDesk: Sendable {
     }
 
     public func scene(tones: [QZImageTone], map: QZImageAtlasMap, height: Double, pixel: Double) -> QZImageScene {
-        var camera = board.camera; camera.y += QZImageStill.drop(board, context)
+        let camera = board.camera
         let u = min(1, max(0, (board.won - 0.1) / 0.8)), healed = u * u * (3 - 2 * u), light = spark
         let marks = board.spoiled.enumerated().map { $0.offset == board.picked && board.won > 0 ? $0.element * (1 - healed) : $0.element }
         return QZImageScene(photos: board.layout.photos, spoiled: marks, tones: tones, map: map, spots: Array(board.layout.photos.indices), field: field, time: board.time, ink: ink,
@@ -118,7 +118,7 @@ public struct QZImageDesk: Sendable {
     /// 圈对了的那一圈，留给故事里的成品。
     public var loop: QZImageLoop? {
         guard board.stage == .right || board.stage == .settled, let i = board.picked else { return nil }
-        return QZImageLoop(optionID: items[i].id, index: i, photo: board.layout.photos[i], stroke: board.stroke)
+        return QZImageLoop(optionID: items[i].id, index: i, photo: board.layout.photos[i], stroke: board.stroke, reply: board.replyHeight > 0 ? board.replyHeight : nil)
     }
 
     // MARK: 旁白

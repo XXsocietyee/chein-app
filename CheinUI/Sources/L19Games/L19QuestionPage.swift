@@ -473,15 +473,19 @@ struct L19QuestionPage: View {
     }
 
     private func back(_ skin: StorySkin) -> some View {
+        // 一样一样写清类型：连成一串编译器推不完
         let face = L19QuestionBack(look: look, palette: palette)
+        let ink: Color = bar.map { Color(.sRGB, red: $0.ink.r, green: $0.ink.g, blue: $0.ink.b, opacity: $0.ink.a) } ?? skin.ink
+        let inset: CGFloat = (CGFloat(CheinHit.minimum) - CGFloat(L19QuestionBack.size)) / 2
+        let left: CGFloat = CGFloat(L19QuestionBack.left) - inset, top: CGFloat = CGFloat(L19QuestionBack.top) - inset
         return Button { model.leaveQuestion() } label: {
-            StoryBackMark(face: face, ink: bar.map { Color($0.ink) } ?? skin.ink, bare: bar != nil)
+            StoryBackMark(face: face, ink: ink, bare: bar != nil)
                 .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.leading, L19QuestionBack.left - (CheinHit.minimum - L19QuestionBack.size) / 2)
-        .padding(.top, L19QuestionBack.top - (CheinHit.minimum - L19QuestionBack.size) / 2)
+        .padding(.leading, left)
+        .padding(.top, top)
         .accessibilityLabel(Text(CheinCopy(zh: "返回", en: "Back").text(lang)))
         .accessibilityIdentifier("play.question.back")
     }

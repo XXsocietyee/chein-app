@@ -9,11 +9,20 @@ public struct QZSpellTubes: Equatable, Sendable {
         var px: [Int], reach: [Float] = [], speed = 420.0, end = 0.0, start = -999.0, die = -1.0
         /// 断在空缺口上；有一截在缺口里。
         var isOpen = false, isInside = true
+        /// 落在缺口里的有几点；没有残字的缺口整格都算。
+        var inner = 0
         var isOn: Bool { start > -100 }
     }
     /// 字那一块（一格 2 像素）、整个画面（一格 8 像素）。
     let width: Int, height: Int, columns: Int, rows: Int, left: Int, top: Int
     private(set) var cells: [[Part]]
+
+    /// 缺口里的管子通了电的占几成。碰到一点整段就算；一根管子都没有就算满。
+    func lit(_ i: Int) -> Double {
+        guard cells.indices.contains(i) else { return 1 }
+        let all = cells[i].reduce(0) { $0 + $1.inner }
+        return all == 0 ? 1 : Double(cells[i].reduce(0) { $0 + ($1.isOn ? $1.inner : 0) }) / Double(all)
+    }
 
     public init(plate: QZSpellPlate) {
         let size = QZSpellDesk.frameSize(plate.layout, .cyber)
@@ -50,9 +59,10 @@ public struct QZSpellTubes: Equatable, Sendable {
             }
             guard px.count >= 26 else { continue }
             var part = Part(px: px.map { ($0 / half + y0 / 2) * width + $0 % half + x0 / 2 })
+            part.inner = px.count
             if let gap = inside {
                 part.isOpen = isEmpty && px.contains { isNear($0 % half, $0 / half, gap) }
-                part.isInside = px.contains { gap[$0 / half * 2 * side + $0 % half * 2] }
+                part.inner = px.filter { gap[$0 / half * 2 * side + $0 % half * 2] }.count; part.isInside = part.inner > 0
                 if !part.isOpen, part.px.filter({ lit.contains($0) }).count * 2 > px.count { part.start = max(0, now - 9) }
             }
             parts.append(part)

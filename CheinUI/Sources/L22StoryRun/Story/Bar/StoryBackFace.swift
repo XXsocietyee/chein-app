@@ -32,20 +32,22 @@ public struct StoryBackMark: View {
             .foregroundStyle(ink)
             .frame(width: StoryBackFace.size, height: StoryBackFace.size)
             .background {
-                if !bare { StoryFaceGround(shape: face.shape, fill: face.fill, solid: Color(Skin.of(face.look, face.palette).ground)) }
+                if !bare { StoryFaceGround(shape: face.shape, fill: face.fill, solid: Color(Skin.of(face.look, face.palette).ground), isLight: Skin.of(face.look, face.palette).isLight) }
             }
     }
 }
 
 /// 顶上那几个圆的底：糊住后面，再盖一层主题的色。「降低透明度」时先垫实底。
 struct StoryFaceGround: View {
-    let shape: AnyShape, fill: Color, solid: Color
+    let shape: AnyShape, fill: Color, solid: Color, isLight: Bool
     @Environment(\.accessibilityReduceTransparency) private var isSolid
     var body: some View {
         ZStack {
             if isSolid { shape.fill(solid) } else { shape.fill(.ultraThinMaterial) }
             shape.fill(fill)
         }
+        // 磨砂跟主题走，不跟手机：手机开着浅色时，深色主题里会变成白底白箭头
+        .environment(\.colorScheme, isLight ? .light : .dark)
     }
 }
 

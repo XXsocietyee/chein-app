@@ -3,11 +3,12 @@ import Foundation
 
 /// 地面的着色器，照 stage.js 的 FSH 翻过来。写成字符串，运行时编译，不加 .metal 文件。
 /// 常量一律四个一组，免得两边对齐方式不一样：
-///  0 k t pool patchAlpha ｜ 1 wet rain snow sun ｜ 2 neon light tooth hasPaper ｜ 3 patchColor creaseDepth
+///  0 k t pool patchAlpha ｜ 1 wet rain snow sun ｜ 2 neon light tooth _ ｜ 3 patchColor _
 ///  4 lit push ｜ 5 ink pan ｜ 6 accent width ｜ 7 accent2 height ｜ 8 die.xz pet.xz ｜ 9 paperOrigin.xz scroll focal
-/// 10–13 四圈波 x z age strength ｜ 14 horizon pixelsPerPoint eye melt ｜ 15、16 车辙 x half sway phase ｜ 17 车辙 bend、字底下压多少（在 w）、z 是纸的竖折痕
+/// 10–13 四圈波 x z age strength ｜ 14 horizon pixelsPerPoint eye melt ｜ 15、16 车辙 x half sway phase ｜ 17 车辙 bend _ _ 字底下压多少
+/// 18 纸的本色 _ ｜ 19 远处的底色、纸城暗下去多少
 enum SRGroundShader {
-    static let slots = 18
+    static let slots = 20
     static let source = """
     #include <metal_stdlib>
     using namespace metal;
@@ -80,8 +81,9 @@ enum SRGroundShader {
     }
 
     fragment float4 srGroundFragment(GroundOut in [[stage_in]], constant float4 *v [[buffer(0)]],
-                                     texture2d<float> paper [[texture(0)]], texture2d<float> signs [[texture(1)]]) {
+                                     texture2d<float> paper [[texture(0)]], texture2d<float> signs [[texture(1)]], texture2d<float> strands [[texture(2)]]) {
         constexpr sampler sheet(address::mirrored_repeat, filter::linear, mip_filter::linear, max_anisotropy(8));
+        constexpr sampler tile(address::repeat, filter::linear, mip_filter::linear, max_anisotropy(8));
         constexpr sampler strip(address::clamp_to_edge, filter::linear);
         float2 px = in.position.xy / v[14].y;
         float k = v[0].x, t = v[0].y, pool = v[0].z, wet = v[1].x, rain = v[1].y, snow = v[1].z, sun = v[1].w, neon = v[2].x, light = v[2].y;
@@ -96,16 +98,47 @@ enum SRGroundShader {
             A = over(A, lit, pl * pool);
             A = over(A, ink, rg * 0.16);
         } else if (k < 1.5) {
+            // 一张压一张的手撕纸。每张有自己的明暗和折出来的面；撕开的边露出里面的长纤维，光从左边斜着照，边的右下有一道薄影
+            bool pale = light > 0.5;
             float2 u = float2(c.x * 62.2 / 410.0 + 0.5, 1.0 - c.y * 62.2 / 864.0);
-            float3 b = paper.sample(sheet, u).rgb + (H(floor(u * float2(410.0, 864.0))) - 0.5) * v[2].z / 255.0;
-            float cr = c.x * 62.2 / 410.0 + 0.5, a = fract(cr + 0.5) - 0.5, b2 = fract(c.y / v[3].w + 0.5) - 0.5;
-            float sheetFold = v[17].z * ((a > 0.0 ? smoothstep(0.0, 0.004, a) * (1.0 - smoothstep(0.0, 0.06, a)) : 0.0) - (a < 0.0 ? smoothstep(0.0, 0.004, -a) * (1.0 - smoothstep(0.0, 0.06, -a)) : 0.0));
-            float crease = 0.22 * ((b2 > 0.0 ? smoothstep(0.0, 0.003, b2) * (1.0 - smoothstep(0.0, 0.07, b2)) : 0.0) - (b2 < 0.0 ? smoothstep(0.0, 0.003, -b2) * (1.0 - smoothstep(0.0, 0.07, -b2)) : 0.0));
-            float fo = sheetFold + crease;
-            A = over(A, b, v[2].w);
-            A = over(A, lit, pl * pool * (1.0 + 0.25 * N(p * 3.0)));
-            A = over(A, fo > 0.0 ? float3(1.0) : float3(0.0), abs(fo) * (light > 0.5 ? 0.10 : 0.13));
-            A = over(A, float3(0.0), (1.0 - pl) * (light > 0.5 ? 0.035 : 0.10));
+            float3 pb = v[18].rgb, tx0 = paper.sample(sheet, u).rgb + (H(floor(u * float2(410.0, 864.0))) - 0.5) * v[2].z / 255.0, col = float3(0.0);
+            float D = max(1.0, length(c + float2(0.0, -9.7))), pz = D * D / 5788.0, up = 1.0;
+            // 地是平的，一个像素跨多少直接算得出来，不用在循环里问显卡
+            float2 stepX = float2(z / v[9].w, 0.0) / v[14].y, stepY = float2(-sx * z, z) / (max(below, 0.5) * v[14].y);
+            // 从最上面一张往下找，找到踩着的那张就停，上面几张的影子先记着
+            for (int j = 0; j < 6; j++) {
+                int i = 5 - j;
+                float fi = float(i), y0 = i == 0 ? 99.0 : i == 1 ? -3.2 : i == 2 ? -9.5 : i == 3 ? -19.0 : i == 4 ? -33.0 : -52.0;
+                float sl = i == 1 ? 0.20 : i == 2 ? -0.30 : i == 3 ? 0.16 : i == 4 ? -0.12 : 0.22;
+                float tn = (N(float2(p.x * 0.42 + fi * 9.0, fi)) - 0.5) * 2.2 + (N(float2(p.x * 1.7, fi * 3.0 + 1.0)) - 0.5) * 0.7 + (N(float2(p.x * 7.0, fi * 5.0)) - 0.5) * 0.22 * (1.0 + pz);
+                float s = i == 0 ? 9.0 : y0 - c.y + sl * c.x + tn * (0.55 + pz * 1.6);
+                if (s < 0.0) { up *= 1.0 - (0.62 * exp(s / (6.0 * pz + 0.16)) + 0.20 * exp(s / (20.0 * pz + 0.6))) * (pale ? 0.55 : 0.85); continue; }
+                // 这一张自己的面：斜着折过几道，每一面朝光多少不一样
+                float a = 0.5 + fi * 1.13, ca = cos(a), sa = sin(a);
+                float2 e = float2(11.0, 15.0), q = float2(ca * c.x + sa * c.y, ca * c.y - sa * c.x) / e + fi * 3.7, fq = fract(q) - 0.5;
+                float2 fw = abs(float2(ca * stepX.x + sa * stepX.y, ca * stepX.y - sa * stepX.x) / e) + abs(float2(ca * stepY.x + sa * stepY.y, ca * stepY.y - sa * stepY.x) / e);
+                float fc = H(floor(q) + fi) - 0.5, lx = (0.5 - abs(fq.x)) / max(fw.x, 0.0001), ly = (0.5 - abs(fq.y)) / max(fw.y, 0.0001), sx1 = fq.x > 0.0 ? 1.0 : -1.0, sy1 = fq.y > 0.0 ? 1.0 : -1.0;
+                float cr = (exp(-lx * 0.7) * sx1 + exp(-ly * 0.7) * sy1) * 0.5, soft = (exp(-lx * 0.09) * sx1 + exp(-ly * 0.09) * sy1) * 0.5;
+                float tone = 0.72 + 0.52 * H(float2(fi, 7.0)) + fc * 0.30 + soft * 0.16, wr = 1.0 - abs(2.0 * N(p * 0.9 + fi * 5.0) - 1.0);
+                wr = smoothstep(0.93, 1.0, wr) * (0.4 + 0.6 * N(p * 0.3));
+                float3 b = mix(pb, tx0, pale ? 0.75 : 0.25);
+                b = pale ? b * (0.80 + 0.26 * tone) + cr * 0.10 - wr * 0.035 : (b * 1.55 + float3(0.030, 0.022, 0.012)) * (0.62 + 0.62 * tone) + float3(1.0, 0.86, 0.66) * (cr * 0.055 + wr * 0.03);
+                // 撕边：里面的纸芯是浅的，毛的
+                float w = 2.6 * pz + 0.07, fr = N(float2(p.x * 9.0, s / pz * 0.35 + fi)) * 0.6 + N(float2(p.x * 26.0, fi)) * 0.4;
+                float rim = i == 0 ? 0.0 : 1.0 - smoothstep(w * (0.05 + 0.5 * fr), w * (0.45 + 1.1 * fr), s);
+                b = mix(b, pale ? min(float3(1.0), pb * 1.10 + 0.05) : pb * 1.2 + float3(0.36, 0.31, 0.235), rim * (pale ? 0.85 : 0.72));
+                if (i > 0) b *= 1.0 + 0.18 * exp(-s / (9.0 * pz + 0.4));
+                col = b * up;
+                break;
+            }
+            float4 fb = strands.sample(tile, float2(c.x / 8.6, -c.y / 12.0));
+            col = mix(col, fb.rgb / max(fb.a, 0.01), fb.a * (pale ? 0.75 : 0.62) * (1.0 - smoothstep(16.0, 75.0, D)));
+            col *= (pale ? 1.03 : 1.16) - (pale ? 0.10 : 0.34) * smoothstep(-0.4, 0.45, sx); // 斜光：左边亮，往右下暗
+            A = over(A, col, 1.0);
+            A = over(A, lit, pl * pool * (pale ? 0.8 : 0.62) * (1.0 + 0.25 * N(p * 3.0)));
+            // 宠物踩在纸上：脚底一块实影，顺着光往右下拖一条薄影
+            float2 f0 = (p - v[8].zw - float2(0.2, 0.35)) / float2(3.6, 1.3), f1 = (p - v[8].zw - float2(2.6, 1.7)) / float2(4.6, 2.3);
+            A = over(A, float3(0.05, 0.025, 0.0), max(exp(-dot(f0, f0) * 1.2) * 0.62, exp(-dot(f1, f1) * 1.3) * 0.34) * (pale ? 0.62 : 0.9));
         } else if (k < 2.5) {
             float r1 = (p.x - v[15].x - v[15].z * sin(-p.y * v[17].x + v[15].w)) / v[15].y, r2 = (p.x - v[16].x - v[16].z * sin(-p.y * v[17].x + v[16].w)) / v[16].y;
             float rut = max(exp(-r1 * r1 * r1 * r1), exp(-r2 * r2 * r2 * r2)) * (0.55 + 0.45 * N(p * float2(2.2, 0.9)));
@@ -162,6 +195,37 @@ enum SRGroundShader {
         A = over(A, float3(v[17].w < 0.0 ? 1.0 : 0.0), abs(v[17].w) * smoothstep(0.75, 0.83, px.y / v[7].w));
         float a = A.a * (below > 0.0 ? meltAt(below, v) : 0.0);
         return float4(A.rgb * a, a);
+    }
+
+    // 纸本远处那座折纸的城。每个角两组数：x 高 远近 哪一面亮 ｜ 沿纸走了多远 这一处纸多高 编号 第几排
+    struct TownOut { float4 position [[position]]; float4 paper; float2 kind; };
+    vertex TownOut srGroundTownVertex(uint id [[vertex_id]], constant float4 *v [[buffer(0)]], constant float4 *corners [[buffer(1)]]) {
+        float4 m = corners[id * 2], n = corners[id * 2 + 1];
+        float far = max(m.z - v[4].w, 0.5), k = v[9].w / far;
+        float2 at = float2(v[6].w * 0.5 + (m.x - v[5].w) * k, v[14].x + (v[14].z - m.y) * k);
+        TownOut o;
+        o.position = float4((at.x / v[6].w * 2.0 - 1.0) * far, (1.0 - at.y / v[7].w * 2.0) * far, 0.0, far);
+        o.paper = float4(n.x, m.y, n.y, m.w); o.kind = n.zw;
+        return o;
+    }
+    fragment float4 srGroundTownFragment(TownOut in [[stage_in]], constant float4 *v [[buffer(0)]], texture2d<float> strands [[texture(2)]]) {
+        constexpr sampler tile(address::repeat, filter::linear, mip_filter::linear, max_anisotropy(8));
+        bool pale = v[2].y > 0.5;
+        float2 q = in.paper.xy;
+        float top = in.paper.z - q.y, n = in.paper.w, id = floor(in.kind.x + 0.001), k = in.kind.y;
+        float3 pb = v[18].rgb, bg = v[19].rgb, c = pale ? pb * mix(0.74, 0.97, n) : (pb * 1.7 + float3(0.03, 0.022, 0.012)) * mix(0.62, 1.45, n);
+        float4 f = strands.sample(tile, float2(q.x / 14.0 + id * 0.37, -(q.y / 14.0 + id * 0.37)));
+        c = mix(c, f.rgb / max(f.a, 0.01), f.a * 0.35);
+        c *= mix(pale ? 0.86 : 0.6, 1.06, smoothstep(0.0, 9.0, q.y));
+        float px = fwidth(q.y), e = 1.0 - smoothstep(px * 0.8, px * 2.2 + 0.05, top); // 上沿露出纸的厚薄
+        c = mix(c, pale ? min(float3(1.0), pb * 1.08 + 0.06) : pb * 1.3 + float3(0.30, 0.25, 0.18), e * (0.5 + 0.4 * n));
+        float2 g = float2(q.x / 1.25, q.y / 1.9), i = floor(g), w = abs(fract(g) - 0.5); // 窗是剪出来的
+        float on = step(0.74, H(i + id * 3.1)) * step(w.x, 0.24) * step(w.y, 0.30) * step(1.6, top) * step(1.5, q.y);
+        float3 wc = pale ? pb * 0.52 : mix(pb * 0.4, float3(0.86, 0.60, 0.28), step(0.62, H(i + id * 7.7)) * 0.62);
+        c = mix(c, wc, on * 0.8);
+        c = mix(c, bg, (k < 0.5 ? 0.66 : k < 1.5 ? 0.40 : 0.12) * (pale ? 0.9 : 1.0));
+        c = mix(c, bg, smoothstep(12.0, 24.0, q.y) * 0.5);
+        return float4(c * (1.0 - v[19].w), 1.0);
     }
 
     // 一粒一粒的：尘、雪的闪光、空中飘的、脚印。每粒三组数：x 远近 半径 相位 ｜ 出现的门槛 多亮 快慢 种类 ｜ 高 循环多长 _ _

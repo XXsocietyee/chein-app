@@ -28,15 +28,17 @@ public struct QZSortingLayout: Equatable, Sendable {
         let n = Double(max(1, items.count)), all = context.bottom - top, gap = 21.0
         var size = items.count < 4 ? 20.0 : 18, set: [(lines: [String], width: Double)] = [], total = 0.0
         var head = Self.headSize, headRows = fold(Self.headSize), headTall = tall(headRows, Self.headSize)
-        // 先用窄一点的行宽，能少折行才用宽的。放不下：句子先缩到 12（原型到这里为止），再把类名从 15 缩到 12，还不够句子接着缩。
+        // 先用窄一点的行宽，放得下就用它；放不下再看宽一点的能不能少折行。放不下：句子先缩到 12（原型到这里为止），再把类名从 15 缩到 12，还不够句子接着缩。
         while true {
             total = .infinity
-            for width in [context.width - 158, context.width - 149] {
+            var fits = false
+            for width in [context.width - 158, context.width - 149] where !fits {
                 let next = items.map { Self.wrap($0.text, width) { measure($0, size, false) } }
                 let sum = next.reduce(0) { $0 + Double($1.lines.count) * size * 1.4 }
                 if sum < total { set = next; total = sum }
+                fits = headTall + total + (size > 12 ? gap : 12) * (n + 1) <= all
             }
-            if headTall + total + (size > 12 ? gap : 12) * (n + 1) <= all { break }
+            if fits { break }
             if size <= 12, head > Self.headLeast {
                 head -= 0.5; headRows = fold(head); headTall = tall(headRows, head)
             } else if size <= 8 { break } else { size -= 0.5 }
@@ -66,7 +68,7 @@ public struct QZSortingLayout: Equatable, Sendable {
         }
         // 最挤的时候纸边收窄一点，不伸到「继续」底下
         let end = y - space
-        bottom = isLong ? end + 20 : min(end + max(12, min(20, space * 0.7)), max(end + 6, context.bottom))
+        bottom = isLong ? end + 20 : min(end + max(20, space * 0.7), max(end + 6, context.bottom))
         view = isLong ? min(bottom, context.bottom) : bottom
     }
 

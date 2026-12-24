@@ -53,6 +53,7 @@ public struct StoryRunView: View {
     @State private var gateTitle = CGRect.zero
     @State private var walk: (from: CGRect, to: CGRect?)?
     @State private var screen = CGSize(width: 402, height: 874)
+    @State private var insets = EdgeInsets()
     @State private var sideTries: [String: Int] = [:]
     /// 没有掷骰的局，打开着的那道题。
     @State private var desks: [Int: QZStepDesk] = [:]
@@ -110,6 +111,7 @@ public struct StoryRunView: View {
             if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink), tint: dotTint, hasStrip: isAsking).ignoresSafeArea() }
         }
         .background { GeometryReader { g in Color.clear.onAppear { screen = g.size }.onChange(of: g.size) { _, new in screen = new } }.ignoresSafeArea() }
+        .background { GeometryReader { g in Color.clear.onChange(of: g.safeAreaInsets, initial: true) { _, new in insets = new } } }
         .environment(\.storySkin, StorySkin(look, palette))
         .preferredColorScheme(isPale ? .light : .dark)
         // 主机读过一次才进来的，不再读第二次
@@ -236,7 +238,7 @@ public struct StoryRunView: View {
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
                 // 掷骰时这一页往后倒，成了场地
-                .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen))
+                .duelPage(isRolling: isRolling && !isStanding, look: DGLook(look), camera: SRRunScene.camera(screen), insets: insets)
             if let buddy { StoryHostPetFace(stage: buddy.stage, isOpen: $isWithPet) }
         }
     }
@@ -285,7 +287,8 @@ public struct StoryRunView: View {
 
     private func duel(_ spot: RollSpot) -> some View {
         StoryHostDuel(spot: spot, store: store, look: look, palette: palette, pet: pet, haptics: { haptics }, origin: host.stage == .story ? reach.dieFrame() : nil,
-                      title: page.title, home: { reach.dieFrame() }, isHolding: $isDragging, onFinish: { isStanding = true }, onGone: gone, onBack: retreat)
+                      title: page.title, home: { reach.dieFrame() }, isHolding: $isDragging, onFinish: { isStanding = true }, onGone: gone, onBack: retreat,
+                      split: placeScope.flatMap { StorySplitDefaults().load($0) }, onSplit: { if let placeScope { StorySplitDefaults().save($0, placeScope) } })
     }
 
     private func gone() {
@@ -293,6 +296,7 @@ public struct StoryRunView: View {
         isStanding = false; isRetreating = false
         guard host.stage == .opening else { return hasLeft ? host.back(run) : host.closed(run) }
         host.opened(run)
+        if host.stage != .opening, let placeScope { StorySplitDefaults().remove(placeScope) }
         // 没分完点就收了：不往下走，这一局留着
         if host.stage == .opening, !hasLeft { actions.leave() }
     }

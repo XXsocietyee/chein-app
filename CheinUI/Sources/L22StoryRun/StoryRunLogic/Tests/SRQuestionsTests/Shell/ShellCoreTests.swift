@@ -39,7 +39,7 @@ final class QuestionShellCoreTests: XCTestCase {
             if kind != .story {
                 let wrong = s.receive(.verdict(.init(.wrong, reply: "再想想", cooldown: 2)), for: "a", now: 2)
                 XCTAssertTrue(wrong.contains(.erase(requestID: "a")), tag); XCTAssertTrue(wrong.contains(.missed(misses: 1)), tag)
-                XCTAssertEqual(s.messageText(2.1), "", tag + " 先让人看出错，再说话"); XCTAssertEqual(s.messageText(2.71), "再想想", tag)
+                XCTAssertEqual(s.messageText(2.1), "", tag + " 先让人看出错，再说话"); XCTAssertEqual(s.messageText(2.01 + QZShellTime.wrongReplyDelay(kind, s.look)), "再想想", tag)
                 XCTAssertFalse(s.canTouch(3), tag); XCTAssertEqual(s.coolingShare(3), 0.5, accuracy: 0.001, tag)
                 XCTAssertNil(sent(s.handle(.submit(answer), now: 3, id: "c")), tag + " 冷却没完")
                 XCTAssertTrue(s.canTouch(4), tag)
@@ -246,6 +246,15 @@ final class QuestionShellCoreTests: XCTestCase {
         let saved = QZSavedRequest(.init(id: "a", questionID: QZSamples.short(.sorting).id, payload: round, seq: 0), scope: "局1", stepID: nil)
         let back = try JSONDecoder().decode(QZSavedRequest.self, from: JSONEncoder().encode(saved)); XCTAssertEqual(back.payload, round); XCTAssertEqual(back.seq, 0)
         XCTAssertEqual(QZShell(question: QZSamples.short(.sorting), scope: "局1", saved: back).answer, .placement([ids[0]: bins[0].id]))
+    }
+
+    /// 出错的样子演完才说话，每种题长短不一。
+    func testWordsWaitForTheMistakeToShow() {
+        for (kind, look, wait) in [(QZKind.match, Look.survival, 0.6), (.sorting, .paper, 0.5), (.image, .stardust, 0.85), (.spell, .paper, 0.7), (.spell, .cyber, 1.1), (.order, .cyber, 0.55), (.order, .paper, 1.35)] {
+            var s = live(kind); s.look = look
+            _ = s.handle(.submit(QZSamples.answer(s.question.body)), now: 0, id: "a"); _ = s.receive(.verdict(.init(.wrong, reply: "不对")), for: "a", now: 1)
+            XCTAssertEqual(s.message?.showAt ?? 0, 1 + wait, accuracy: 1e-9, "\(kind) \(look)")
+        }
     }
 
     private func timed(_ kind: QZKind, _ limit: Double = 10) -> QZShell {

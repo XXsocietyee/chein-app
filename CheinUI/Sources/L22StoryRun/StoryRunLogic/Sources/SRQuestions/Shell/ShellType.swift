@@ -45,7 +45,7 @@ public struct QZShellType: Equatable, Sendable {
                 if measure(rows[i]) > width, QZText.neverFirst.contains(rows[i].last ?? " "), rows[i].count > 2 {
                     if i + 1 == rows.count { rows.append("") }
                     give(&rows, i)
-                    let rest = QZText.wrap(rows[i + 1...].joined(), width, measure)
+                    let rest = QZText.wrap(rows[(i + 1)...].joined(), width, measure)
                     rows.replaceSubrange((i + 1)..., with: rest)
                 }
                 i += 1

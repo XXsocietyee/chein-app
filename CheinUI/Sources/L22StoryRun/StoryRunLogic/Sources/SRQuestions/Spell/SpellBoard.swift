@@ -15,8 +15,8 @@ public struct QZRubField: Equatable, Sendable {
         columns = max(1, Int((width / Self.grain).rounded(.up))); rows = max(1, Int((height / Self.grain).rounded(.up))); self.look = look
         shown = [Float](repeating: 0, count: columns * rows); wet = shown
     }
-    /// 手指多粗（半径，点）。
-    public static func radius(_ look: Look) -> Double { switch look { case .survival: 16.5; case .paper: 12; case .stardust: 25; case .cyber: 17 } }
+    /// 手指多粗（半径，点）。照 mat.js 的 r：那里一格 4 像素、画布两倍，半径除以 2 是格数，再乘 2 点正好还是这个数。
+    public static func radius(_ look: Look) -> Double { switch look { case .survival: 33; case .paper: 24; case .stardust: 50; case .cyber: 17 } }
 
     /// 从一点摸到另一点，每 9 点落一下。坐标从画面左上角算。
     public mutating func line(_ a: QZPoint, _ b: QZPoint) {
@@ -33,7 +33,8 @@ public struct QZRubField: Equatable, Sendable {
             case .survival: shown[i] += (1 - shown[i]) * z * 0.24
             // 灯管是一碰就通电，不分轻重。
             case .cyber: shown[i] = 1
-            case .paper: wet[i] = min(1, wet[i] + z * 0.3)
+            // 最外一圈不参与晾干，沾了水就永远湿着，旁边也干不了
+            case .paper: if k > 0, k < columns - 1, j > 0, j < rows - 1 { wet[i] = min(1, wet[i] + z * 0.3) }
             case .stardust: wet[i] = min(1, wet[i] + z * 0.2)
             }
         } }
@@ -108,6 +109,8 @@ public struct QZSpellBoard: Equatable, Sendable {
     public private(set) var filled: [Int: Int] = [:], drag: Drag?
     /// 示范那只手在哪，nil 就不显示。
     public private(set) var hint: QZPoint?
+    /// 城市：每一格缺口里的灯管亮了几成。没有灯管时看手擦过的面积。
+    var lit: [Double]?
     /// 那只手多实，0 到 1。
     public private(set) var hintShown = 0.0
     private var hintOff: Double?
@@ -179,13 +182,14 @@ public struct QZSpellBoard: Equatable, Sendable {
         idle = 0
         switch hold {
         case .rub?:
-            let l = hypot(x - last.x, y - last.y); guard l >= 1.5 else { return }
+            let l = hypot(x - last.x, y - last.y); guard l >= 3 else { return }
             moved += l
             if moved > 7 { rub.line(local(last.x, last.y), local(x, y)); dirty = true; if let c = layout.cell(x: x, y: y), layout.cells[c].isGap { target = c } }
             last = QZPoint(x, y)
         case let .tile(i, x0, y0)?:
             if drag == nil, hypot(x - x0, y - y0) > 6, !isUsed(i) { drag = Drag(tile: i, x: x, y: y); cues.append(.grab) }
-            if drag != nil { drag = Drag(tile: i, x: x, y: y - 26) }
+            // 抓在哪就还在哪，只往上抬 26 点，不把字块的正中跳到手指上
+            if drag != nil { let f = layout.tiles[i]; drag = Drag(tile: i, x: f.x + f.width / 2 + x - x0, y: f.y + f.height / 2 + y - y0 - 26) }
         case nil: break
         }
     }
@@ -250,11 +254,13 @@ public struct QZSpellBoard: Equatable, Sendable {
 
     // MARK: 每一帧
 
-    /// 全部填上、每个缺口都摸出一半以上（灯管碰到一截就整段亮，少一些就算）、手抬着、停了一会，就交。同一份错的不交第二次。
+    /// 全部填上、每个缺口都摸出一半以上（城市数亮着的灯管，碰到一截就整段亮）、手抬着、停了一会，就交。同一份错的不交第二次。
     private mutating func ask() {
         guard stage == .play, asked == nil, dirty, hold == nil, idle >= (look == .cyber ? 0.8 : 0.3), !gaps.isEmpty, gaps.allSatisfy({ filled[$0] != nil }) else { return }
         let a = answer; guard a != refusedAnswer else { return }
-        for i in gaps where rubbedOut(i) <= (look == .cyber ? 0.3 : 0.55) { return }
+        for i in gaps {
+            if let lit { if lit[i] <= 0.55 { return } } else if rubbedOut(i) <= (look == .cyber ? 0.3 : 0.55) { return }
+        }
         asked = a; dirty = false; cues.append(.submit(a))
     }
 

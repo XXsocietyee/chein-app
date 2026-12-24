@@ -115,7 +115,7 @@ private struct SRDuelBench: View {
         } pet: { _ in
             SRPetView(controller: kit.pet)
         } die: { _ in
-            SRDieLayer(stage: kit.stage, enabled: kit.director.canTouchDie, onHold: { kit.director.held($0) }, onToss: { kit.director.tossed() })
+            SRDieLayer(stage: kit.stage, enabled: kit.director.canTouchDie, onHold: { kit.director.held($0) }, onToss: { kit.director.tossed() }, onMiss: { kit.director.tap() })
         }
     }
 

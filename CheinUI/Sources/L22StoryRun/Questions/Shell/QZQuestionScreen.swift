@@ -115,7 +115,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var textScale: Double { hundred / 100 }
     private var titleType: QZShellType { isTitleTight ? .tightTitle : .title }
     /// 剧情选择的标题比别的题面粗一档，和网页一样（600，别的 500）。
-    private var titleWeight: Font.Weight { shell.question.body.kind == .story ? .semibold : .regular }
+    private var titleWeight: Font.Weight { shell.question.body.kind == .story ? .semibold : .medium }
 
     /// 题面底下现在写着的那句话多高；「再交一次」也占这一处，各题本来就给它留着地方。
     private var wordsHeight: Double { isCovered || shell.phase == .unsent || shell.feedback(model.now).isEmpty ? 0 : messageHeight }
@@ -171,7 +171,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         ZStack(alignment: .topLeading) {
             veil
             ZStack(alignment: .topLeading) {
-                if !isReading { live.transition(.opacity) }
+                if !isReading { live.feelShake(model.shakes).transition(.opacity) }
             }
             .frame(width: layout.width, height: layout.height, alignment: .topLeading)
             .clipShape(QZUnfoldShape(center: unfoldFrom, radius: unfold))
@@ -313,7 +313,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         let share: Double = look == .cyber ? 0.88 : look == .survival ? (context.skin.isLight ? 0.65 : 0.6) : 0
         return ground.opacity(veiled && !ending ? share : 0)
             .contentShape(Rectangle())
-            .animation(reduced ? nil : .easeOut(duration: QZShellTime.leave), value: veiled && !ending)
+            .animation(reduced ? nil : .easeOut(duration: ending ? QZShellTime.endFade : QZShellTime.leave), value: veiled && !ending)
             .accessibilityHidden(true)
     }
 
@@ -368,7 +368,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     }
 
     private var title: some View {
-        // 网页写的是 500，画出来是细的；App 的 .medium 比它粗，用 .regular 才一样（组长并排量的）
+        // 网页写 500，手机上就是 .medium。Mac 画图会自己加粗，别拿没关加粗的图来调（见 mac-draw/shader/drive.swift 的 fonts）
         QZShellText(text: titleType.rows(shell.question.title, width: layout.width - QZShellLayout.side * 2, scale: textScale).joined(separator: "\n"), type: titleType, scale: textScale, font: font(titleType.size, titleWeight))
             .minimumScaleFactor(0.6)
             .foregroundStyle(ink)
@@ -377,11 +377,18 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             .frame(maxHeight: layout.questionMaxHeight, alignment: .topLeading)
             .offset(x: QZShellLayout.side, y: layout.questionTop)
             .opacity(titleShown ? 1 : 0)
+            .opacity(model.isHushed ? 0.2 : 1)
+            .animation(.easeInOut(duration: 0.25), value: model.isHushed)
+            // 选图圈对了，图要推近，题面先让开
+            .opacity(isFramed ? 0 : 1)
+            .animation(reduced ? nil : .easeInOut(duration: 0.4).delay(0.5), value: isFramed)
             .allowsHitTesting(false)
             .accessibilityAddTraits(.isHeader)
             .accessibilityHidden(shell.question.title.isEmpty)
             .onPreferenceChange(QZTitleHeight.self) { titleHeight = shell.question.title.isEmpty ? 0 : $0 }
     }
+
+    private var isFramed: Bool { if case .right = shell.phase { shell.question.body.kind == .image } else { false } }
 
     private func wording(_ tone: QZShell.Message.Tone) -> Color {
         switch tone {
@@ -444,7 +451,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     /// 限时：和「提示」同一行，靠右。
     private func countdown(_ left: Int) -> some View {
-        QZShellText(text: "限时 \(left)s", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .regular))
+        QZShellText(text: "限时 \(left)s", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .medium))
             .monospacedDigit().foregroundStyle(topInk)
             .frame(width: layout.width - QZShellLayout.side, height: 44, alignment: .trailing)
             .opacity(titleShown ? 1 : 0)
@@ -454,13 +461,18 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             .accessibilityLabel("还剩 \(left) 秒")
     }
 
+    /// 做对那一下「提示」就没了，不等回应出来（spell、sorting、choice 的 .won）。
+    private var isWon: Bool { [.spell, .sorting, .choice].contains(shell.question.body.kind) && shell.session.phase.isOver }
+
     private var hintButton: some View {
         Button { model.handle(.hint) } label: {
-            QZShellText(text: "提示", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .regular)).foregroundStyle(topInk).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
+            QZShellText(text: "提示", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .medium)).foregroundStyle(topInk).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain)
         .disabled(!shell.canHint)
-        .opacity(titleShown ? (shell.canHint ? 1 : 0.35) : 0)
+        .opacity(titleShown ? 1 : 0)
+        .opacity(model.isHintOpen && !isWon ? 1 : 0)
+        .animation(reduced ? nil : .easeOut(duration: 0.25), value: model.isHintOpen)
         .offset(x: layout.hintX, y: layout.hintY)
     }
 
@@ -482,7 +494,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var item: QZRect {
         QZRect(x: 0, y: QZKeepsake.top(question: shell.answered, answer: shell.answer, context: context, scope: model.scope) ?? context.top + max(0, (layout.bodyBottom - context.top - itemHeight) / 2), width: layout.width, height: itemHeight)
     }
-    private var rest: QZShellLayout.Reading { layout.reading(item: item, replyHeight: replies.isEmpty ? 0 : replyHeight + QZShellType.replyGap) }
+    private var rest: QZShellLayout.Reading { layout.reading(item: item, replyHeight: replies.isEmpty ? 0 : replyHeight + QZShellType.replyGap,
+                                                                       art: QZKeepsake.artWidth(question: shell.answered, answer: shell.answer, context: context)) }
     /// 剧情选择停好以后每一行字在哪，宠物据此找地方坐。
     private var storyLines: [QZRect] {
         guard shell.stage == .reading, shell.question.body.kind == .story else { return [] }
@@ -527,7 +540,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: QZShellType.replyGap) {
                 ForEach(Array(replies.enumerated()), id: \.offset) { index, line in
-                    QZShellText(text: line, type: .reply, scale: textScale, font: font(QZShellType.reply.size, .regular))
+                    QZShellText(text: line, type: .reply, scale: textScale,
+                                font: font(QZShellType.reply.size, index == 0 && replies.count > 1 && shell.question.body.kind == .story ? .semibold : .regular))
                         .foregroundStyle(ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .opacity(replyShown && !ending ? 1 : 0)
@@ -544,6 +558,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .onPreferenceChange(QZReplyHeight.self) { height in
             replyHeight = height
             model.replyBottom = replies.isEmpty ? nil : top + min(room, height)
+            model.textScale = textScale
         }
     }
 
@@ -592,8 +607,10 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     @ViewBuilder private var petLayer: some View {
         if let visit = model.visit {
-            let side = visit.entrance == .fromRight, spot = visit.spot, inside = model.petIsIn
-            let dx: Double = inside || !side ? 0 : 190 * spot.scale
+            // 选字的字块占着底下，答错时从右边滑进来（spell/pet.css）
+            let slides = visit.entrance == .fromBelow && visit.kind == .spell
+            let side = visit.entrance == .fromRight || slides, spot = visit.spot, inside = model.petIsIn
+            let dx: Double = inside || !side ? 0 : (slides ? 260 : 190) * spot.scale
             let dy: Double = side ? 0 : (inside ? spot.sink : 170) * spot.scale
             petSlot(visit, model.petSpeaks)
                 .onTapGesture { model.petTapped() }
@@ -601,14 +618,15 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                 .scaleEffect(spot.scale, anchor: .bottomTrailing)
                 .offset(x: dx - spot.edge, y: dy - spot.bottom)
                 .frame(width: layout.width, height: layout.height, alignment: .bottomTrailing)
-                .animation(reduced ? nil : petMotion(side: side, inside: inside), value: inside)
+                .animation(reduced ? nil : petMotion(side: side && !slides, slides: slides, inside: inside), value: inside)
                 .allowsHitTesting(inside && visit.offersHint)
                 .accessibilityHidden(!inside)
                 .opacity(reduced && !inside ? 0 : 1)
         }
     }
 
-    private func petMotion(side: Bool, inside: Bool) -> Animation {
+    private func petMotion(side: Bool, slides: Bool, inside: Bool) -> Animation {
+        if slides { return inside ? .timingCurve(0.3, 0.9, 0.4, 1, duration: 0.5) : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.45) }
         if side { return .linear(duration: shell.question.body.kind == .story ? 1.15 : 0.62) }
         return inside ? .timingCurve(0.2, 1.2, 0.4, 1, duration: 0.5) : .timingCurve(0.5, 0, 0.8, 0.6, duration: 0.42)
     }

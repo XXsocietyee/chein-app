@@ -2,13 +2,15 @@ import Foundation
 
 /// 骰子身上的灯。每一盏有目标值和快慢，改目标，它自己走过去。时间从外面传进来。
 struct SRDieBody: Sendable {
-    /// 肚子里、朝人那面、棱缝、那面的底、别的面暗下去、发白的金、金面、灰掉、翻盘的金。
-    enum Lamp: Int, CaseIterable, Sendable { case heat, lit, seam, fill, dim, gold, gild, ash, lucky }
+    /// 肚子里、朝人那面、棱缝、那面的底、别的面暗下去、发白的金、金面、灰掉、翻盘的金、掷出 20 压黑的那一面。
+    enum Lamp: Int, CaseIterable, Sendable { case heat, lit, seam, fill, dim, gold, gild, ash, lucky, twenty }
     private struct Step: Sendable { var wait: Double, wants: [(Lamp, Double, Double)], tint: String?, kick: Double }
 
     let skin: SRDieSkin
-    private var value = [Double](repeating: 0, count: 9), goal = [Double](repeating: 0, count: 9)
-    private var rate: [Double] = [6, 9, 9, 4, 5, 5, 5, 16, 9]
+    /// 玩家那颗：从头到尾都是暗刻字，只有停稳后朝人那面亮。宠物那颗一直亮着。
+    let isOwn: Bool
+    private var value = [Double](repeating: 0, count: 10), goal = [Double](repeating: 0, count: 10)
+    private var rate: [Double] = [6, 9, 9, 4, 5, 5, 5, 16, 9, 30]
     private var steps: [Step] = [], kicked = 0.0
     private(set) var clock: Double
     /// 朝人的那一面是几号。
@@ -26,14 +28,22 @@ struct SRDieBody: Sendable {
     private(set) var oldText: String?
     private var morph = 1.0, morphTime = 0.0
 
+    /// 灯吊在肚子里，骰子一停一转它才跟上来。
+    private var swing = Swing()
+    /// 掷出 20 时扫过棱的那道亮，走完停在 1。
+    private var sweep = 0.0
+    /// 灯在哪儿，骰子自己的方向。
+    private(set) var lamp = DGVec3(0, 0, 0)
+
     /// 现在朝人那面亮的是什么颜色，静态画法用。
     private(set) var tone: String
 
     // 颜色先换成数，每一帧不再拆字符串。
     private let base: SIMD3<Double>, ink: SIMD3<Double>, edge: SIMD3<Double>, gold: SIMD3<Double>, shade: SIMD3<Double>, warms: [SIMD3<Double>], cool: Double
 
-    init(skin: SRDieSkin, clock: Double = 0) {
+    init(skin: SRDieSkin, clock: Double = 0, isOwn: Bool = false) {
         self.skin = skin
+        self.isOwn = isOwn
         self.clock = clock
         tone = skin.glow
         base = SRDieSkin.rgb(skin.base); ink = SRDieSkin.rgb(skin.ink); edge = SRDieSkin.rgb(skin.edge)
@@ -42,6 +52,7 @@ struct SRDieBody: Sendable {
         // 原来就偏黄的数字让一让，把暖色留给幸运。
         cool = SRDieMath.clamp((ink.x - ink.z) * 1.6, 0, 1) * 0.85
         value[Lamp.gild.rawValue] = 1; goal[Lamp.gild.rawValue] = 1
+        value[Lamp.dim.rawValue] = 0.85; goal[Lamp.dim.rawValue] = 0.85
     }
 
     subscript(_ l: Lamp) -> Double { value[l.rawValue] }
@@ -58,13 +69,14 @@ struct SRDieBody: Sendable {
         want(.ash, 0, 16)
         if quick { want([(.seam, 0.55, 30), (.lit, 1, 30), (.fill, 0.7, 30), (.dim, 0.8, 30), (.heat, 0.3, 30)]); return }
         want([(.heat, 0.22, 5), (.seam, 1, 8), (.dim, 0.85, 5)])
-        steps = [Step(wait: 0.15, wants: [(.lit, 1, 7)], tint: nil, kick: 0), Step(wait: 0.43, wants: [(.fill, 0.8, 5)], tint: nil, kick: 0),
+        steps = [Step(wait: 0.05, wants: [(.lit, 1, 11)], tint: nil, kick: 0), Step(wait: 0.43, wants: [(.fill, 0.8, 5)], tint: nil, kick: 0),
                  Step(wait: 0.62, wants: [(.seam, 0.55, 3), (.heat, 0.34, 3)], tint: nil, kick: 0)]
     }
 
     mutating func darken() {
         steps = []
-        want([(.ash, 0, 16), (.lucky, 0, 7), (.gild, 1, 5), (.gold, 0, 5), (.seam, 0, 7), (.lit, 0, 7), (.fill, 0, 6), (.dim, 0, 5), (.heat, 0, 4)])
+        want([(.ash, 0, 16), (.lucky, 0, 7), (.gild, 1, 5), (.gold, 0, 5), (.seam, 0, 7), (.lit, 0, 7), (.fill, 0, 6), (.dim, 0.85, 5), (.heat, 0, 4), (.twenty, 0, 9)])
+        sweep = 0
         tint(nil, 0)
         text = nil; oldText = nil; morph = 1
     }
@@ -88,6 +100,7 @@ struct SRDieBody: Sendable {
                   (.fill, good ? 0.9 : 0.45, 5), (.heat, good ? 0.34 : 0.12, 4), (.seam, good ? 0.7 : 0.28, 4)])
             tint(crit ? skin.critical : good ? skin.passed : skin.failed, good ? 0.56 : 0.9)
             kick(good ? 1 : 0.35)
+            if crit, isOwn, !quick { sweep = 0.01 }
         }
     }
 
@@ -135,6 +148,7 @@ struct SRDieBody: Sendable {
 
     /// 还有哪盏灯没走到。
     var moving: Bool {
+        if swing.isMoving || sweep > 0 && sweep < 1 { return true }
         if !steps.isEmpty || kicked > 0.01 || luckTime > 0 || morph < 1 || frontSpeed > 0 { return true }
         for i in value.indices where abs(value[i] - goal[i]) > 0.004 { return true }
         return false
@@ -165,6 +179,14 @@ struct SRDieBody: Sendable {
         }
         if morph < 1 { morph = min(1, morph + dt / morphTime); if morph >= 1 && text == nil { oldText = nil } }
         if frontSpeed > 0 { front += dt * frontSpeed; if front > 2.5 { frontSpeed = 0 } }
+        if sweep > 0 { sweep = min(1, sweep + dt * 1.9) }
+    }
+
+    /// 灯跟着骰子晃一步。每一帧在 tick 后面叫；still 是减弱动态，直接到位。
+    mutating func sway(_ dt: Double, position: DGVec3, rotation: SRQuat, still: Bool = false) {
+        let home = goal[Lamp.lit.rawValue] > 0 ? rotation.rotate(SRDieMath.scale(SRDieGeometry.byNumber[face].normal, 0.34)) : nil
+        swing.step(dt, position: position, rotation: rotation, home: home, clock: clock, still: still)
+        lamp = rotation.inverse.rotate(swing.at)
     }
 
     /// 交给着色器的那一包。slot：把一个字换成贴图里第几格，负数是没有。
@@ -188,7 +210,44 @@ struct SRDieBody: Sendable {
                             warm: f4(warm, front), gold: f4(gold, self[.dim]), lamps: f4(self[.gold], self[.gild], self[.ash], self[.lucky]),
                             luck: f4(warmth, carve, au, burn), text: f4(M.clamp(warmth, 0, 1) * cool, M.ease(morph), Double(slotA), Double(slotB)),
                             shade: f4(shade, skin.shadeStrength), floor: f4(floor, shine),
-                            ground: f4(max(0, p.y - SRDieGeometry.inner * k) / k, skin.floorLift, 0, 0))
+                            ground: f4(max(0, p.y - SRDieGeometry.inner * k) / k, skin.floorLift, self[.twenty], sweep),
+                            core: f4(lamp.x, lamp.y, lamp.z, isOwn ? 1 : 0))
+    }
+
+    /// 肚子里吊着的那盏灯：骰子一停一转，它才甩过去再荡回来。
+    private struct Swing: Sendable {
+        private(set) var at = DGVec3(0, 0, 0)
+        private var speed = DGVec3(0, 0, 0), was: (position: DGVec3, rotation: SRQuat, speed: DGVec3)?
+
+        var isMoving: Bool { SRDieMath.length(speed) > 0.02 }
+
+        /// home 是朝人那面亮着时它靠住的地方；没亮就垂在底下，转得越快荡得越开。
+        mutating func step(_ dt: Double, position: DGVec3, rotation: SRQuat, home: DGVec3?, clock: Double, still: Bool) {
+            typealias M = SRDieMath
+            if still { at = home ?? DGVec3(0, -0.10, 0); speed = DGVec3(0, 0, 0); was = nil; return }
+            let gap = max(0.004, dt), old = was ?? (position, rotation, DGVec3(0, 0, 0))
+            var now = M.scale(M.sub(position, old.position), 1 / gap)
+            // 一下子挪很远是摆位置，不是甩。
+            let isJump = M.length(now) > 160
+            if isJump { now = DGVec3(0, 0, 0) } else {
+                speed.x -= (now.x - old.speed.x) * 0.09
+                speed.y -= (now.y - old.speed.y) * 0.075
+                speed.z -= (now.z - old.speed.z) * 0.09
+            }
+            let a = old.rotation, b = rotation, dot = abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w), turning = 2 * acos(min(1, dot)) / gap
+            was = (position, rotation, now)
+            let wide = min(0.42, turning * 0.028), phase = clock * 7.3
+            let goal = home ?? DGVec3(cos(phase) * wide, -0.10 - wide * 0.3, sin(phase * 1.31) * wide)
+            let pull = home == nil ? 95.0 : 130, drag = home == nil ? 6.5 : 13, count = max(1, Int((dt / 0.008).rounded(.up))), s = dt / Double(count)
+            for _ in 0..<count {
+                speed.x += ((goal.x - at.x) * pull - speed.x * drag) * s
+                speed.y += ((goal.y - at.y) * pull - speed.y * drag) * s
+                speed.z += ((goal.z - at.z) * pull - speed.z * drag) * s
+                at = DGVec3(at.x + speed.x * s, at.y + speed.y * s, at.z + speed.z * s)
+            }
+            let far = M.length(at)
+            if far > 0.66 { at = M.scale(at, 0.66 / far); speed = M.scale(speed, 0.6) }
+        }
     }
 
     private static let carve = [0, 0.22, 0.42, 0.62, 0.82, 1.1]
@@ -198,5 +257,5 @@ struct SRDieBody: Sendable {
 struct SRDieUniform: Sendable {
     var place: SIMD4<Float>, turn: SIMD4<Float>, lens: SIMD4<Float>, eye: SIMD4<Float>, look: SIMD4<Float>, front: SIMD4<Float>
     var base: SIMD4<Float>, ink: SIMD4<Float>, edge: SIMD4<Float>, glow: SIMD4<Float>, result: SIMD4<Float>, warm: SIMD4<Float>, gold: SIMD4<Float>
-    var lamps: SIMD4<Float>, luck: SIMD4<Float>, text: SIMD4<Float>, shade: SIMD4<Float>, floor: SIMD4<Float>, ground: SIMD4<Float>
+    var lamps: SIMD4<Float>, luck: SIMD4<Float>, text: SIMD4<Float>, shade: SIMD4<Float>, floor: SIMD4<Float>, ground: SIMD4<Float>, core: SIMD4<Float>
 }

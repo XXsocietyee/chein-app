@@ -36,6 +36,8 @@ public struct SRGroundTexture: Equatable, Sendable {
     public static let near = 6.0, sheetWidth = 410.0, sheetHeight = 864.0
     /// 离地平线这么多点以内慢慢化掉，所以多亮都没有硬边。
     public static let melt = 170.0
+    /// 纸铺到折纸城脚下，近了才化。
+    public static let paperMelt = 34.0
 
     public var look: DGLook, seed: UInt64
     public var marks: [SRGroundMark] = [], ruts: [SRGroundRut] = [], streaks: [SRGroundStreak] = []

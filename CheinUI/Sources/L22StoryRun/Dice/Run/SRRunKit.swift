@@ -11,7 +11,8 @@ import SwiftUI
     /// screen 是整屏多大；origin 已经换成从整屏左上角量起。
     init(_ scene: SRRunScene, screen: CGSize, origin: (x: Double, y: Double, width: Double)?, reduced: Bool) {
         let camera = SRRunScene.camera(screen), look = scene.look, palette = scene.palette
-        let input = SRRunSetup.input(pet: scene.pet, kind: scene.kind, need: scene.need, bonuses: scene.bonuses, stats: scene.stats, clue: scene.clue, lines: scene.lines, reduced: false)
+        var input = SRRunSetup.input(pet: scene.pet, kind: scene.kind, need: scene.need, bonuses: scene.bonuses, stats: scene.stats, clue: scene.clue, lines: scene.lines, reduced: false)
+        input.split = scene.split
         let feel = SRFeelHaptics(isEnabled: scene.hapticsEnabled)
         let dice = SRDieStage(look: look, palette: palette, camera: camera, luck: SRRunSetup.luck(kind: scene.kind, stats: scene.stats), rival: scene.need)
         // 宠物自己不报震动：等你扔的时候它隔两三秒蹦一下，网页那一下是不震的；该震的由导演和输赢报。
@@ -28,6 +29,8 @@ import SwiftUI
         self.feel = feel; self.dice = dice; self.pet = pet; self.win = win; self.verdict = verdict
 
         director.drive(dice, pet: pet)
+        // 光冲过去、刚好够到的那一下，地上跟着荡一圈。
+        win.onRipple = { [weak director] in director?.ripple($0, $1) }
         let both = director.onCamera
         director.onCamera = { [weak win] in both($0); win?.camera = $0 }
 
@@ -43,6 +46,7 @@ import SwiftUI
             if isFlying, !director.clock.reduced { director.clock.after(SRRunLedger.flyBack, exact: true) { [weak self] in self?.land() } } else { land() }
         }
         director.onBack = scene.onBack
+        director.onSplit = scene.onSplit
         director.onGone = { [weak self] in
             self?.land()
             onGone()

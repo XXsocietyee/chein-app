@@ -210,6 +210,7 @@ public struct QZSpellDesk: Equatable, Sendable {
         let showing = board.stage == .show
         // 外壳没接这一份（没变成等回执）：半秒后松开，不让它一直等。要在推进之前查：推进时才交出去的那份，交的时刻还没记。
         if board.isWaiting, !sawSending, board.time - sentAt > 0.5 { board.release() }
+        if let tubes { board.lit = tubes.cells.indices.map(tubes.lit) }
         guard board.step(dt) else { ripples = []; return drain() }
         let now = board.time
         if board.stage == .show, let p = board.hint { stroke(p, p) }

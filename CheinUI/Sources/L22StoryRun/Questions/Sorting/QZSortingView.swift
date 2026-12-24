@@ -100,7 +100,7 @@ private struct QZSortingScene: View {
                 paper(picture)
                     // 没送到：颜色褪掉、变淡，两半绷着不动
                     .saturation(isUnsent ? 0 : 1)
-                    .opacity(isUnsent ? 0.5 : 1)
+                    .opacity(model.leaving != nil ? 0 : isUnsent ? 0.5 : 1)
                     .accessibilityHidden(true)
                 if context.reduced { guide }
                 voices
@@ -130,12 +130,12 @@ private struct QZSortingScene: View {
         }
     }
 
-    /// 划走的那一张往左退、淡掉（kind.css 的 .cut.off）。
+    /// 划走的那一张往左退、淡掉（kind.css 的 .cut.off）；最后一张原地淡掉。
     private func depart(_ picture: QZSortingPicture) -> some View {
         let t = max(0, model.time - model.leftAt), slide = min(1, t / QZSortingModel.leaveTime), fade = min(1, t / 0.34)
         return paper(picture)
             .opacity(1 - fade)
-            .offset(x: -46 * slide * slide * slide)
+            .offset(x: model.ending != nil ? 0 : -46 * slide * slide * slide)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

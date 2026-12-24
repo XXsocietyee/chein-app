@@ -48,6 +48,12 @@ final class SpellTests: XCTestCase {
         for _ in 0..<5 { for i in 0..<12 { b.move(x: i % 2 == 0 ? f.x + f.width : f.x, y: f.y + f.height * Double(i) / 12) } }
         XCTAssertEqual(submits(run(&b, 2)), []); b.up(x: f.x, y: f.y); XCTAssertEqual(submits(run(&b, 1)).count, 1)
     }
+    /// 抓在边角上，字块不往手指上跳，只抬 26 点。
+    func testTheTileStaysWhereItWasGrabbed() {
+        var b = board(); run(&b, 2.2); let t = b.layout.tiles[2]
+        b.down(x: t.x + 3, y: t.y + 5); b.move(x: t.x + 13, y: t.y - 15)
+        XCTAssertEqual(b.drag?.tile, 2); XCTAssertEqual(b.drag?.x ?? 0, t.x + t.width / 2 + 10, accuracy: 0.001); XCTAssertEqual(b.drag?.y ?? 0, t.y + t.height / 2 - 20 - 26, accuracy: 0.001)
+    }
     func testDragDropSwapAndTakeBack() {
         var b = board(); run(&b, 2.2); let t = b.layout.tiles[2], g = gap(b)
         b.down(x: t.x + 10, y: t.y + 10); b.move(x: t.x, y: t.y - 60); XCTAssertEqual(b.drag?.tile, 2); XCTAssertTrue(b.isUsed(2)); b.up(x: 5, y: b.layout.canvas.y + 2); XCTAssertNil(b.drag); XCTAssertNil(b.text(2), "没放准就回去")
@@ -89,5 +95,7 @@ final class SpellTests: XCTestCase {
     func testWaterSpreadsAndDries() {
         var f = QZRubField(width: 100, height: 100, look: .paper); f.line(QZPoint(20, 50), QZPoint(80, 50)); let c = QZRect(x: 20, y: 40, width: 60, height: 20), before = f.cover(c); for _ in 0..<40 { f.step(1 / 60) }
         XCTAssertGreaterThan(f.cover(c), before); for _ in 0..<900 { f.step(1 / 60) }; XCTAssertFalse(f.isMoving); f.clear(c); XCTAssertEqual(f.cover(c), 0)
+        var edge = QZRubField(width: 100, height: 100, look: .paper); edge.line(QZPoint(0, 0), QZPoint(100, 100)); for _ in 0..<1000 { edge.step(1 / 60) }
+        XCTAssertFalse(edge.isMoving, "擦到边上也要干"); XCTAssertLessThan(edge.wet.max() ?? 1, 0.03)
     }
 }

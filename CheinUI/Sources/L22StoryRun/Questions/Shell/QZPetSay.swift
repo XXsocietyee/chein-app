@@ -37,7 +37,7 @@ private struct QZPetSay: View {
 
     private func shape(_ b: QZPetBubble) -> UnevenRoundedRectangle {
         UnevenRoundedRectangle(topLeadingRadius: b.round, bottomLeadingRadius: b.tip == .bottomLeft ? b.sharp : b.round,
-                               bottomTrailingRadius: b.tip == .bottomRight ? b.sharp : b.round, topTrailingRadius: b.tip == .topRight ? b.sharp : b.round, style: .circular)
+                               bottomTrailingRadius: b.tip == .bottomRight ? b.sharp : b.round, topTrailingRadius: b.round, style: .circular)
     }
 }
 

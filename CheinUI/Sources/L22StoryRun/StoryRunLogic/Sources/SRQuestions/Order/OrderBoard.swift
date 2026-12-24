@@ -3,7 +3,7 @@ import SRCore
 
 /// 排序：拖着换位置，排好拿工具从上一路捋到下。照 kinds/order/kind.js。
 /// 捋到底才交，一次捋只交一次；半路松手，工具停在原处，不交，接着捋就行。工具在最底下等回执，看不出对错。
-/// 回来以后：接不上的缝从上往下一条条裂开；全接上就词显出来、整张长合。
+/// 回来以后：接不上的缝同一刻一起裂开；全接上就词显出来、整张长合。
 public struct QZOrderBoard: Equatable, Sendable {
     /// enter 落下来，show 工具自己捋一下示范，play 可以动，fallen 有缝裂了、工具掉下去等着，over 没做对就结束，停在裂开的样子，fuse 长合。
     public enum Stage: Equatable, Sendable { case enter, show, play, fallen, over, right, fuse, settled }
@@ -20,6 +20,8 @@ public struct QZOrderBoard: Equatable, Sendable {
     }
     public private(set) var strips: [Strip], stage: Stage, cues: [Cue] = [], time = 0.0
     /// 工具在哪；捋到哪了（从屏幕算）；捋过的痕迹还剩多少；长合到几成。
+    /// 工具还差多少才到手的横位置，排笔跟着歪。
+    public var toolLag: Double { toolGoal - toolX }
     public private(set) var toolX: Double, toolY: Double, front: Double, trace = 1.0, fused = 0.0
     /// 裂开的缝：第几条上面 → 什么时候裂的。
     public private(set) var cracks: [Int: Double] = [:]
@@ -173,7 +175,7 @@ public struct QZOrderBoard: Equatable, Sendable {
         case .play, .fallen: moveTool(dt)
         case .over:
             moveTool(dt)
-            // 最后一条缝也裂开了再报
+            // 缝开完了再报
             if t > (reduced ? 0.05 : max(0.9, feel.wait)) { isClosed = true; cues.append(.settled) }
         case .right: if t > (reduced ? 0.05 : feel.wait), wordDue == nil, time >= bloomed { stage = .fuse; since = time }
         case .fuse: fused = reduced ? 1 : clamp(t / feel.fuse); if fused >= 1 { stage = .settled; cues.append(.settled) }
@@ -219,15 +221,12 @@ public struct QZOrderBoard: Equatable, Sendable {
         auto = false; hold = nil; asked = true; verdict = nil; cues.append(.submit(order))
     }
 
-    /// 回执到了：对就停一下再长合；错就等错位的字浮出来，再按捋的快慢从上往下裂。
+    /// 回执到了：对就停一下再长合；错就等错位的字浮出来，所有接不上的缝同一刻一起裂。
     private mutating func judge() {
         guard asked, stage == .play, let v = verdict else { return }
         guard isMiss else { stage = .right; since = time; cues.append(.right); return }
-        let gone = time - max(judgedAt, bloomed)
-        guard gone >= 0 else { return }
-        let reach = reduced ? layout.height : gone * feel.speed
-        for k in broken.sorted() where cracks[k] == nil && reach >= Double(k) * layout.row { cracks[k] = time; cues.append(.cracked(k)) }
-        guard reach >= layout.height else { return }
+        guard time >= max(judgedAt, bloomed) else { return }
+        for k in broken.sorted() { cracks[k] = time; cues.append(.cracked(k)) }
         stage = v.outcome == .ended ? .over : .fallen; since = time; cues.append(.refused)
     }
 
@@ -257,7 +256,7 @@ public struct QZOrderBoard: Equatable, Sendable {
             if since != nil { drop += f.gap * a * (look == .survival ? 1 : a * (2 - a)); dead = true }
             let q = stage == .fuse ? 0 : drop
             strips[i].dropY += (q - strips[i].dropY) * (reduced ? 1 : look == .survival ? 0.6 : 1 - exp(-dt * 9))
-            strips[i].dropX += ((look == .survival && dead ? (k % 2 == 1 ? 2 : -6) * max(a, since == nil ? 1 : a) : 0) - strips[i].dropX) * (reduced ? 1 : 0.5)
+            strips[i].dropX += ((look == .survival && dead ? (k % 2 == 1 ? 2 : -6) * a : 0) - strips[i].dropX) * (reduced ? 1 : 0.5)
             strips[i].tornTop = open(since, 0.7); strips[i].tornBottom = open(cracks[k + 1], 0.7); strips[i].dead = dead
         }
     }

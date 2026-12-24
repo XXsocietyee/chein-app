@@ -17,6 +17,8 @@ struct StoryHostDuel: View {
     let onFinish: () -> Void, onGone: () -> Void
     /// 没掷完就按了返回：故事立起来，那颗小骰子留着；收干净照样叫 onGone。
     var onBack: () -> Void = {}
+    /// 开局分到一半的分法：上次留下的，和每拨一格。
+    var split: RunStats?, onSplit: (RunStats) -> Void = { _ in }
     @State private var start: Start?
 
     /// 开场那一刻的样子。掷的过程里 `run` 会变，场地不能跟着变。
@@ -41,7 +43,8 @@ struct StoryHostDuel: View {
         return SRRunScene(pet: who, look: DGLook(look), palette: DGPalette(rawValue: palette.rawValue)!, kind: kind, need: need,
                           bonuses: (known?.bonus ?? RunRules.bonus(spot, in: run)).pieces(run.made ?? []), stats: run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0), clue: run.clue ?? "?",
                           lines: .make(kind: kind, pet: who, need: need, lead: run.say.lead.isEmpty ? nil : run.say.lead, say: say), server: at.server, origin: origin, known: at.known,
-                          isHolding: $isHolding, shake: shake, hapticsEnabled: haptics, picture: StoryHostKeepsake.image, title: title, home: home, onFinish: { _ in onFinish() }, onBack: onBack, onGone: onGone)
+                          isHolding: $isHolding, shake: shake, hapticsEnabled: haptics, picture: StoryHostKeepsake.image, title: title, home: home, onFinish: { _ in onFinish() }, onBack: onBack,
+                          split: split.map { DGStats($0) }, onSplit: { onSplit(RunStats(hp: $0.hp, sta: $0.stamina, luck: $0.luck)) }, onGone: onGone)
     }
 }
 

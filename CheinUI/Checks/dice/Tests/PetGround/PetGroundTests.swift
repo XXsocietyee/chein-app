@@ -157,6 +157,15 @@ final class PetGroundTests: XCTestCase {
         }
     }
 
+    /// 几个数抄自网页跑出来的那一份（vectors/Paper.json），全部角和纤维由 node/Paper.mjs 比。
+    func testPaperTownIsTheSameCity() {
+        XCTAssertEqual(SRGroundTown.corners.count, 276)
+        let c = SRGroundTown.corners[100], s = SRGroundStrand.all(isLight: true)[7]
+        for (got, want) in [(c.x, 39.021391), (c.y, 19.828444), (c.distance, 92.386968), (c.u, 4.792773), (c.top, 19.828444), (c.id, 28.281121), (Double(c.row), 0.0), (s.x, 523.236695), (s.y, 533.658079), (s.width, 1.323388)] { XCTAssertEqual(got, want, accuracy: 1e-5) }
+        for look in DGLook.allCases { for palette in DGPalette.allCases { XCTAssertEqual(SRGroundTone.make(look: look, palette: palette).isPaved, look == .paper) } }
+        XCTAssertFalse(SRGroundTone.road(.paper).isPaved)
+    }
+
     func testTextureRepeatsAndStaysInside() {
         for look in DGLook.allCases { for palette in DGPalette.allCases {
             let a = SRGroundTexture.make(look: look, palette: palette, seed: 7)

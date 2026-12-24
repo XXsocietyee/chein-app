@@ -19,7 +19,7 @@ public struct StoryGateTimeline: Equatable, Sendable {
     /// 章号、章名、简介、按钮开始出现的时刻。
     public let caption: Double
 
-    public static let enter = 1.0, leave = 0.8
+    public static let enter = 1.0, leave = 0.9
     /// 第一章的封面不放按钮：字出来以后停这么久，自己接着走。画没演完就等它演完。
     public static let stay = 1.6
     public var openAt: Double { max(end, caption + Self.stay) }

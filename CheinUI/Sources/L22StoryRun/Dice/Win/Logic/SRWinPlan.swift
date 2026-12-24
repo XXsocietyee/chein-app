@@ -19,10 +19,13 @@ enum SRWinTier: String, CaseIterable, Sendable {
 struct SRWinPlan: Equatable, Sendable {
     /// 骰子落定到能点下一步，最多这么久。
     static let limit = 3.85
+    /// 减弱动态：结果直接摆出来，留这么久。
+    static let still = 1.7
     /// 结果至少留这么久，够看清差几格。
     static let shortestTail = 0.5
 
-    var tier: SRWinTier, cells: Int, reached: Int
+    /// past：冲过去几格，从它那颗头顶穿出来。
+    var tier: SRWinTier, cells: Int, reached: Int, past = 0
     var run: Double, last: Double, lose = 0.0, pull = 0.0, still = 0.0, reach = 0.0, release: Double, stop = 0.0, ebb = 0.0, tail: Double
     var duration: Double, continueAt: Double
     /// 还能重掷：光退回来留一点，不灭。
@@ -35,7 +38,8 @@ struct SRWinPlan: Equatable, Sendable {
     static func make(tier: SRWinTier, kind: DGRollKind, total: Int, need: Int, elapsed: Double, canReroll: Bool, reduced: Bool, leaped: Bool = false) -> SRWinPlan {
         let cells = max(1, need), // 掷出 20 一定赢，哪怕门槛比 20 高：赢了光就要走到头，不能停在半路。
             reached = tier == .crit ? cells : min(cells, max(0, total)), elapsed = max(0, elapsed)
-        var plan = SRWinPlan(tier: tier, cells: cells, reached: reached, run: 0, last: 0, release: 0, tail: 1.3, duration: 1.3, continueAt: 0, keepsGlow: canReroll, reduced: reduced)
+        var plan = SRWinPlan(tier: tier, cells: cells, reached: reached, run: 0, last: 0, release: 0, tail: still, duration: still, continueAt: 0, keepsGlow: canReroll, reduced: reduced)
+        plan.past = switch tier { case .win, .big: min(11, max(2, total - need)); case .crit: 11; default: 0 }
         if !reduced {
             let t = times[tier]!, pace = [DGRollKind.first: 1, .mid: 0.74, .end: 0.86][kind]! * (leaped ? 0.66 : 1)
             let tail = canReroll && !tier.passed ? 0.95 : tails[kind]![tier]!
@@ -61,7 +65,7 @@ struct SRWinPlan: Equatable, Sendable {
     /// 除了最后留着看，一共动多久。
     private var moving: Double { touch + lose + pull + still + reach + stop + ebb }
 
-    /// 此刻亮到第几格（可以是小数）。赢：走到头停住。输：走到掷出的点数，伸一下够不着，退回去。
+    /// 此刻亮到第几格（可以是小数）。赢：走到头停住。输：走到掷出的点数，伸一下够不着，就断在那儿，前面差几点空几格。
     /// 幸运：先走自己那几格、灭掉，再从对面一格一格亮回来。
     func lit(at time: Double) -> Double {
         let full = Double(reached)
@@ -79,8 +83,7 @@ struct SRWinPlan: Equatable, Sendable {
             let k = (t - touch) / max(reach, 1e-6)
             return full + 0.62 * sin(min(1, k * 1.25) * .pi / 2) * (1 - Self.smooth((k - 0.8) / 0.2))
         }
-        let back = 1 - Self.smooth((t - release) / max(ebb, 1e-6))
-        return full * (keepsGlow ? 0.42 + 0.58 * back : back)
+        return full
     }
 
     private func head(_ t: Double) -> Double {
@@ -103,7 +106,7 @@ struct SRWinPlan: Equatable, Sendable {
         .near: Times(run: 0.42, last: 0.23, reach: 0.46, ebb: 0.62), .far: Times(run: 0.38, reach: 0.09, ebb: 0.76),
         .lucky: Times(run: 0.28, lose: 0.26, pull: 0.32, still: 0.2, stop: 0.11)]
     private static let tails: [DGRollKind: [SRWinTier: Double]] = [
-        .first: [.edge: 1.625, .win: 1.27, .big: 0.88, .crit: 2.015, .near: 0.85, .far: 0.85, .lucky: 1.7],
+        .first: [.edge: 1.625, .win: 1.27, .big: 0.88, .crit: 2.015, .near: 1.25, .far: 1.15, .lucky: 1.7],
         .mid: [.edge: 1.38, .win: 1.15, .big: 0.96, .crit: 1.85, .near: 0.88, .far: 0.88, .lucky: 1.6],
         .end: [.edge: 2.15, .win: 1.7, .big: 1.3, .crit: 2.5, .near: 1.5, .far: 1.75, .lucky: 2]]
 }

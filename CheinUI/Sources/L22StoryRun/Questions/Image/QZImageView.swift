@@ -186,6 +186,9 @@ public struct QZImageKeepsake: View {
         return QZImageLoop(optionID: items[index].id, index: index, photo: photo, stroke: QZLoop.around(photo, index, look: context.look))
     }
 
+    /// 成品在屏幕上的那一块。
+    var place: QZRect? { items.indices.contains(index) ? QZImageStill.place(traced, context: context) : nil }
+
     public var body: some View {
         if items.indices.contains(index) {
             let item = items[index], still = art?.still ?? QZImageStill(traced, context: context)

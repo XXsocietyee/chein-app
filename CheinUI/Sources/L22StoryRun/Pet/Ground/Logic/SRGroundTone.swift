@@ -172,6 +172,8 @@ public struct SRGroundTone: Equatable, Sendable {
     }
 
     /// 有没有自己会动的东西。纸和城市的地不会动，画一次就停。
+    /// 掷骰那一场的纸地：几张手撕的纸压着，远处立着折纸的城。
+    public var isPaved: Bool { sheet != nil && road == nil }
     public var isAlive: Bool { look == .stardust || wet > 0 && look == .survival || snow > 0 || sun > 0 }
 }
 
