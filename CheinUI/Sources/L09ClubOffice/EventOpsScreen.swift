@@ -336,7 +336,10 @@ struct EventOpsScreen: View {
                 OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "活动运营暂时不可用", en: "Event operations are unavailable right now"), detail: CheinCopy(zh: "活动权限暂时不可用，请稍后重试", en: "Event permissions are temporarily unavailable. Please try again later"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
             case "offline":
                 VStack(alignment: .leading, spacing: 0) {
-                    OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
+                    // Only the prototype has a cached copy to keep showing.
+                    if live == nil {
+                        OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
+                    }
                     OfficeStatus(symbol: "wifi.slash", title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"), detail: CheinCopy(zh: "网络没有连上", en: "Couldn’t connect to the network"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
                 }
             case "signed-out":
