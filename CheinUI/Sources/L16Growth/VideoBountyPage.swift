@@ -155,11 +155,12 @@ struct VideoBountyPage: View {
 
     /// With an ops-link campaign the live page shows the submit form; without one it is the list only
     /// (`missing-param`, as the app page opened without a campaign).
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
         live = true
         guard data.isSignedIn else { phase = "signed-out"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.bounties()
         guard !Task.isCancelled else { return }
         switch result {
@@ -178,6 +179,10 @@ struct VideoBountyPage: View {
             liveAccruals = []
             phase = link == nil ? "empty" : "normal"
         case .failed(let message):
+            if refreshing, message != "signed-out", message != "not-open" {
+                bus.say(L16Network.loadFailed, lang: lang)
+                return
+            }
             phase = message == "signed-out" ? "signed-out" : "error"
         case .loading:
             break
@@ -250,6 +255,8 @@ struct VideoBountyPage: View {
                 EmptyView()
             }
         }
+        // Submissions come from the server: pull to read them again (not while one is being sent).
+        .refreshable { if phase != "submitting" { await loadLive(refreshing: true) } }
         // The link and group fields: a scroll closes the keyboard.
         .scrollDismissesKeyboard(.interactively)
         .padding(.top, -6)
