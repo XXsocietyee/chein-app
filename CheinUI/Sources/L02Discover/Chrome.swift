@@ -381,11 +381,20 @@ struct L02SharePanel: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     .accessibilityAddTraits(.isHeader)
-                row(L02Copy.wechat, L02Copy.sentWechat, "bubble.left")
-                row(L02Copy.moments, L02Copy.sentMoments, "sparkles")
-                row(L02Copy.copyLink, L02Copy.linkCopied, "link")
-                row(L02Copy.poster, L02Copy.posterMade, "photo")
-                row(L02Copy.saveImage, L02Copy.savedPhotos, "arrow.down")
+                if !CheinData.samplesAllowed {
+                    // Release and live sessions: the system share sheet and a real copy; the toast-only rows stay in previews.
+                    let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+                    CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+                        onPick(CheinShareTargets.copied)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    row(L02Copy.wechat, L02Copy.sentWechat, "bubble.left")
+                    row(L02Copy.moments, L02Copy.sentMoments, "sparkles")
+                    row(L02Copy.copyLink, L02Copy.linkCopied, "link")
+                    row(L02Copy.poster, L02Copy.posterMade, "photo")
+                    row(L02Copy.saveImage, L02Copy.savedPhotos, "arrow.down")
+                }
             }
             .padding(CheinSpace.side)
         }
@@ -394,8 +403,7 @@ struct L02SharePanel: View {
     private func row(_ title: CheinCopy, _ outcome: CheinCopy, _ icon: String) -> some View {
         Button {
             taps += 1
-            // F10: no real share target behind these rows; outside previews say so instead of a fake success.
-            onPick(CheinData.samplesAllowed ? outcome : CheinCopy(zh: "暂时不能分享", en: "Sharing isn't available right now"))
+            onPick(outcome)
         } label: {
             HStack(spacing: CheinSpace.side) {
                 Image(systemName: icon)
@@ -563,6 +571,8 @@ struct L02AddressPanel: View {
                     onOutcome(CheinCopy(zh: "正在打开腾讯地图", en: "Opening Tencent Maps"))
                 }
                 CheinRow(CheinCopy(zh: "复制地址", en: "Copy address").text(lang)) {
+                    // The address shown above, written before the message says it was copied.
+                    CheinShareTargets.copy(address)
                     onOutcome(CheinCopy(zh: "地址已复制", en: "Address copied"))
                 }
             }

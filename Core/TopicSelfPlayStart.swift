@@ -244,6 +244,7 @@ public enum TopicSelfPlayStartResult: Equatable, Sendable {
     }
 
     public func start(topicID: Int) async -> TopicSelfPlayStartResult {
+        guard AgeSessionGate.shared.enter(.eventRegistration) else { return .ignored }
         guard gate.acquire() else { return .ignored }
         defer { gate.release() }
         guard let owner = client.owner, let topic = SelfPlayTopicID(rawValue: topicID) else { return .failed }

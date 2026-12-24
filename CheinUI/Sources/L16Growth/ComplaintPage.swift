@@ -286,6 +286,8 @@ struct ComplaintPage: View {
             actions: [
                 CheinPopupAction(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang)) {
                     historyItem = nil
+                    // The row's own note, written before the message says it was copied.
+                    CheinShareTargets.copy(row.note.text(lang))
                     bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
                 },
                 CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang)) {

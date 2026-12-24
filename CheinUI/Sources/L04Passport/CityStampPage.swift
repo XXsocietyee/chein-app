@@ -915,6 +915,13 @@ struct CityStampPage: View {
             }
             return
         }
+        // Release and live sessions without the live writer: nothing would be saved, so the lane's own failure.
+        guard CheinData.samplesAllowed else {
+            saving = false
+            session.warn()
+            session.say(L04Copy.saveFailed)
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
             session.succeed()
