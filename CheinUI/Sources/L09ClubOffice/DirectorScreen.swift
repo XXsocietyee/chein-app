@@ -54,6 +54,8 @@ struct DirectorScreen: View {
     @State private var asking = false
     @State private var blocked = 0
     @State private var cancelled = false
+    /// 定向广播 opened from 成员: the HTML's second layer (no 范围 label, 发送).
+    @State private var broadcastLayer = false
     @Environment(\.office) private var office
     @Environment(\.officeParams) private var params
 
@@ -477,7 +479,9 @@ struct DirectorScreen: View {
         case .broadcast:
             // D7 定向广播: 范围 chips and their list, 内容, 发送前预览, 确认发送.
             OfficeTallSheet(title: L09DirPill.broadcast.title) {
-                L09DirGroupTitle(copy: CheinCopy(zh: "范围", en: "Scope"), inset: false)
+                if !broadcastLayer {
+                    L09DirGroupTitle(copy: CheinCopy(zh: "范围", en: "Scope"), inset: false)
+                }
                 chipRow(L09DirSheetFixture.scopes, selected: $scope)
                 VStack(spacing: 0) {
                     ForEach(scopeRows) { row in
@@ -497,16 +501,28 @@ struct DirectorScreen: View {
             } dock: {
                 // The sample broadcast reaches nobody, so 确认发送 (and its 已发送给 n 人) stays in previews only.
                 if CheinData.samplesAllowed {
-                    CheinButton(CheinCopy(zh: "确认发送", en: "Confirm and send").text(lang), haptic: .success) { sendBroadcast() }
+                    // `dock(…, !ready)`: off until someone is chosen and the message has text.
+                    CheinButton(broadcastLayer ? CheinCopy(zh: "发送", en: "Send").text(lang) : CheinCopy(zh: "确认发送", en: "Confirm and send").text(lang),
+                                enabled: receivers != nil && !broadcast.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                haptic: .success) { sendBroadcast() }
                 }
             }
         case .members:
             // C1 成员: counts, filter chips, the members (phone + copy, status), then 定向广播.
             OfficeTallSheet(title: L09DirPill.members.title) {
-                OfficeText(copy: L09DirSheetFixture.counts, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
-                OfficeWrap(spacing: OfficeFilterChip.spacing) {
-                    ForEach(L09DirSheetFixture.memberFilters, id: \.0) { filter in
-                        OfficeFilterChip(filter.1.text(lang), isOn: memberFilter == filter.0) { memberFilter = filter.0 }
+                memberCounts
+                // `chips(FILTERS, …, true)`: the four filters as one row of equal cells; wrapped chips when large text
+                // no longer fits one row.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        ForEach(L09DirSheetFixture.memberFilters, id: \.0) { filter in
+                            fillChip(filter.1.text(lang), on: memberFilter == filter.0) { memberFilter = filter.0 }
+                        }
+                    }
+                    OfficeWrap(spacing: OfficeFilterChip.spacing) {
+                        ForEach(L09DirSheetFixture.memberFilters, id: \.0) { filter in
+                            OfficeFilterChip(filter.1.text(lang), isOn: memberFilter == filter.0) { memberFilter = filter.0 }
+                        }
                     }
                 }
                 let shown: [L09DirMember] = L09DirSheetFixture.members.filter { memberFilter == "all" || $0.tag == memberFilter }
@@ -517,14 +533,17 @@ struct DirectorScreen: View {
                 } else {
                     ForEach(shown) { person in memberRow(person) }
                 }
-                OfficeCard {
-                    OfficeLine(
-                        title: L09DirPill.broadcast.title.text(lang),
-                        subtitle: CheinCopy(zh: "选队伍发一条现场通知", en: "Send a notice to chosen teams").text(lang),
-                        showsChevron: true
-                    ) {
-                        sheet = .broadcast
-                    }
+                // `.cdirect-band` and `.cdirect-entry`: the broadcast opens as the second layer (`broadcastLayer`).
+                Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(height: 0.5)
+                    .padding(.top, CheinSpace.side)
+                    .accessibilityHidden(true)
+                OfficeLine(
+                    title: L09DirPill.broadcast.title.text(lang),
+                    subtitle: CheinCopy(zh: "选队伍发一条现场通知。", en: "Send an on-site notice to chosen teams.").text(lang),
+                    showsChevron: true
+                ) {
+                    broadcastLayer = true
+                    sheet = .broadcast
                 }
                 .padding(.horizontal, -CheinSpace.side)
             } dock: {
@@ -589,20 +608,24 @@ struct DirectorScreen: View {
                     (CheinCopy(zh: "只对成员可见", en: "Members only"), $membersOnly)
                 ])
                 if CheinData.samplesAllowed {
+                // `.cdirect-band` then `.cdirect-end`: a hairline, then the left-aligned danger title and its line.
+                Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(height: 0.5)
+                    .padding(.top, CheinSpace.side)
+                    .accessibilityHidden(true)
                 Button {
                     sheet = nil
                     present(.endTheme)
                 } label: {
-                    VStack(spacing: 2) {
-                        OfficeText(copy: CheinCopy(zh: "结束主题", en: "End theme"), style: .body, weight: .semibold, color: CheinColor.destructive, alignment: .center)
-                        OfficeText(copy: CheinCopy(zh: "未核销的票原价退回", en: "Unredeemed tickets are refunded in full"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                    VStack(alignment: .leading, spacing: 4) {
+                        OfficeText(copy: CheinCopy(zh: "结束主题", en: "End theme"), style: .body, weight: .bold, color: CheinColor.destructive)
+                        OfficeText(copy: CheinCopy(zh: "未核销的票原价退回", en: "Unredeemed tickets are refunded in full"), style: .footnote, color: CheinColor.textSecondary)
                     }
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(OfficePressStyle())
-                .padding(.top, CheinSpace.side)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
                 }
             } dock: {
                 EmptyView()
@@ -759,7 +782,35 @@ struct DirectorScreen: View {
 
     private func open(_ pill: L09DirPill) {
         guard !offline else { return }
+        broadcastLayer = false
         sheet = pill
+    }
+
+    /// `.cdirect-chips.fill .cdirect-chip`: an equal cell of the 成员 filter row.
+    private func fillChip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.subhead, weight: on ? .semibold : .regular))
+                .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textSecondary)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, CheinRadius.xs)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.hit - CheinRadius.xs)
+                .background(on ? CheinColor.primaryFill : CheinColor.textPrimary.opacity(0.08), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(OfficePressStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// `.cdirect-counts`: 已售 · 待核销 (warning) · 已核销 (success).
+    private var memberCounts: some View {
+        HStack(spacing: CheinRadius.s) {
+            ForEach(Array(L09DirSheetFixture.countParts.enumerated()), id: \.offset) { _, part in
+                OfficeText(copy: part.0, style: .footnote, color: part.1 == .plain ? CheinColor.textTertiary : part.1.color)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func present(_ item: L09DirAsk) {
@@ -783,24 +834,24 @@ struct DirectorScreen: View {
             withAnimation(CheinMotion.push) { state = "preparing" }
         case .start:
             withAnimation(CheinMotion.push) { state = "running" }
-            office.report(CheinCopy(zh: "活动已开始", en: "Event started"), .success)
+            if CheinData.samplesAllowed { office.report(CheinCopy(zh: "活动已开始", en: "Event started"), .success) }
         case .pauseRun:
             withAnimation(CheinMotion.push) { state = "paused" }
-            office.report(CheinCopy(zh: "本局已暂停", en: "This session is paused"), .warning)
+            if CheinData.samplesAllowed { office.report(CheinCopy(zh: "本局已暂停", en: "This session is paused"), .warning) }
         case .resume:
             withAnimation(CheinMotion.push) { state = "running" }
-            office.report(CheinCopy(zh: "本局已继续", en: "This session has resumed"), .success)
+            if CheinData.samplesAllowed { office.report(CheinCopy(zh: "本局已继续", en: "This session has resumed"), .success) }
         case .end:
             withAnimation(CheinMotion.push) { state = "ended" }
         case .hideBoard, .showBoard:
             boardOn.toggle()
         case .offline:
-            office.report(CheinCopy(zh: "已开始离线记录", en: "Offline notes started"), .success)
+            if CheinData.samplesAllowed { office.report(CheinCopy(zh: "已开始离线记录", en: "Offline notes started"), .success) }
         case .cancelSession:
             // HTML `dirCancelOk`: the row turns 已取消, no toast.
             cancelled = true
         case .endTheme:
-            office.report(CheinCopy(zh: "主题已结束", en: "Theme ended"), .success)
+            if CheinData.samplesAllowed { office.report(CheinCopy(zh: "主题已结束", en: "Theme ended"), .success) }
         case .notReady:
             sheet = .merchants
         case .pauseStation, .fallback:
