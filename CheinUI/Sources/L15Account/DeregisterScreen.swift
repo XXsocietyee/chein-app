@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DeregisterScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinRootTab) private var rootTab
     @StateObject private var deck = LaneDeck()
     let state: String
@@ -617,7 +618,10 @@ struct DeregisterScreen: View {
                         retryForm(to: "normal")
                     }
                 }
-                HStack(alignment: .top, spacing: AccountMetrics.tight) {
+                // At the accessibility sizes 获取验证码 goes under the field, as on 登录密码.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: AccountMetrics.tight))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: AccountMetrics.tight))) {
                     // Kit field (capsule, floating label, ⓧ clear) beside the 获取验证码 pill, as the prototype draws it.
                     CheinTextField(hub.text(C("短信验证码", "SMS verification code")), text: $code, keyboard: .oneTimeCode, submitLabel: .done)
                         .onChange(of: code) { _, newValue in
