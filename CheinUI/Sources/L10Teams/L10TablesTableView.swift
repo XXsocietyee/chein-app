@@ -74,7 +74,7 @@ struct L10TablesTableView: View {
         switch center {
         case .title(let title):
             Text(verbatim: title)
-                .font(.chein(big ? .title2 : .callout, weight: .semibold))
+                .font(.chein(big ? .title2 : .subhead, weight: .semibold))
                 .foregroundStyle(Color.white)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
