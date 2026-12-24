@@ -1,10 +1,11 @@
 # Batch 27 parity review (pictures of 12-22)
 
-Left half = approved HTML, right half = app in simulator (system appearance dark). Status: done for parts 1 and 2.
+Left half = approved HTML, right half = app in simulator (system appearance dark). Status: parts 1 and 2 done; part 3 in progress.
 
 - Part 1: `parity-pairs/ui/batch-1222-b27` @ b359bb9feb2d1d02f59583b4135a56cb8a201c0c
 - Part 2: `parity-pairs/ui/batch-1222-b27-p2` @ 221f4d0fbe9ca9d9950c353a7bd3400668c62dfa
-- Parts 3 and 4: not published at the start nor at the final check (still only b27 and b27-p2)
+- Part 3: `parity-pairs/ui/batch-1222-b27-p3` @ 9ee49d5a86bf4ab0b3978a4410a9e50bb8a8d2fa (pictures of ui/batch-1222-b27-p3 @ 389ad6f1)
+- Part 4: not published at the start of the part 3 run
 - HTML source checked for texts: `proto/studio-1221` @ f90cb11e8777fe25e85361f6548d1ebf576372ed
 
 ## Part 1
@@ -232,6 +233,49 @@ Selection: every @live picture with the normal picture of its page as layout ref
 | topic-tickets@live-error | live | doubtful | Error view is only a small grey line 门票加载失败 and 重试, no icon or bold title like the other error views; text not found in source. |
 | withdraw-apply | no live | FAIL | Contact changed from 城瘾客服 to a club host (阿柚); steps and button read 主理人 (联系主理人提现) where HTML and source say 客服 (联系客服提现). |
 | withdraw-history | no live | pass | Totals, list rows, statuses (shape marks) match; other fixture amounts. |
+
+## Part 3
+
+Selection: every @live* picture (including impact-month@empty-live), with the normal picture of each @live page as layout reference (judged too, `live ref`); all states of the pages without an @live state (`no live`); all states of pages that looked doubtful (`doubtful page`). Sample: the 35 other states of pages with @live, sorted by name, every fifth (`sample`). Skipped by rule: sc-collection, sc-collection@empty, sc-find, sc-item, sc-make, sc-merchant-home. In this part most @live pictures have no left half (white); where the left half exists it is the live reference.
+
+| Page@state | Why chosen | Verdict | What is different |
+|---|---|---|---|
+| channel | live ref | pass | Server banner, four action tiles, level bar, channel search, 信息 / 聊天 / 语音 groups and voice members match. Unread badges white instead of red (allowed). |
+| channel@live | live | FAIL | design: 搜索 action tile, the 俱乐部等级 bar and the + next to 搜索频道 are missing; the online count is gone from the header line. script: only one channel group (聊天) is sent, so the missing 信息 / 语音 groups say nothing; send all three groups and an online count. |
+| channel@live-dm | live | FAIL | design: search field reads 搜索消息, HTML and source say 搜索消息、通知和联系人. Rows have no action badges on the avatars. script: rows carry only 私信 / 队伍频道 as preview and no last message; send last messages and invite rows. |
+| channel@live-empty | live | FAIL | No left half. Empty view shows only 还没有消息; the source detail line 私信、通知、互动和你发出的邀请都会出现在这里 is missing. Same placeholder 搜索消息. |
+| channel@live-error | live | pass | No left half. 加载失败 with 重试 inside the message pane; nothing cut. |
+| channel@live-signed-out | live | pass | No left half. Real-looking sign-in view 登录后查看 with 登录. |
+| channel-chat | live ref | FAIL | Composer has + , field, emoji and send, but no voice (microphone) button; HTML and source have 切换到语音. Rest of the messages, location card, picture and highlighted @ mention match. |
+| channel-chat@live | live | FAIL | design: same missing voice button. Rest matches the live reference (welcome line, messages, location card, picture, mention). Letter circles coloured (allowed). |
+| clubs | live ref | pass | Title, search and +, three tabs, club cards with seal, members, events, 免费加入 match. |
+| clubs@live | live | retake | No left half. Layout matches normal. script: every club gets the same generic 一起玩 placeholder cover; send a cover picture per club. |
+| home | live ref | pass | City pill, stamp card 5 / 12 with two rows, 下一枚 row, 开始探索, 我的票夹 and 推荐主题 stamps match. |
+| home@live | live | retake | No left half. Layout matches normal. script: 推荐主题 stamps are grey boxes with only the name (no cover), stamp card has no total and no next stamp (去漫游收集印章 instead of 下一枚); send covers, total and next stop. |
+| im-chat | live ref | FAIL | Composer lacks the voice (microphone) button (source: 切换到语音). Messages, route card with picture, location card and 已送达 match. |
+| im-chat@live | live | FAIL | design: same missing voice button. script: route card has no picture and the header no 在线 line; send a cover and presence. |
+| im-list | live ref | FAIL | Other structure: HTML and source have segmented 收件箱 9 / 发件箱 tabs; app has no tabs and shows a 私信请求 row plus the merged activity list of the channel inbox. Back and pencil/more in capsules (allowed). |
+| im-list@live | live | FAIL | No left half. design: same missing 收件箱 / 发件箱 tabs, extra 私信请求 row. script: previews are only 私信 / 群聊 / 系统通知; send last messages. |
+| im-list@live-empty | live | FAIL | No left half. 还没有消息 with 去发现找人 matches the source, but the 收件箱 / 发件箱 tabs are missing. |
+| im-list@live-error | live | FAIL | No left half. 加载失败 / 消息加载失败，请重试 matches the source; tabs missing as above. |
+| im-new | live ref | FAIL | 扫码添加好友 row (in HTML and source) is missing; only 新建群聊 remains. Search, 好友 group and rows match. |
+| im-new@live | live | FAIL | No left half. design: 新建群聊 and 扫码添加好友 rows are both missing; group header reads 最近私信 (not in source; HTML 好友). script: rows are grey letter circles with 私信 as subtitle; send avatars and club lines. |
+| im-new@live-empty | live | FAIL | No left half. 新建群聊 / 扫码添加好友 rows missing; 最近私信 header (not in source) over 还没有私信. |
+| im-new@live-error | live | FAIL | No left half. Same missing rows and 最近私信 header; 加载失败 / 重试 fine. |
+| impact-memory | live ref | pass | Title, info button, map with pins and year card, legend, era tabs, three stats and 上海的年轮 chart match. Map pins grey instead of red (allowed). |
+| impact-memory@live | live | retake | No left half. script: answer has no years, so only the empty view 还没有贡献年份 / 去发现 shows (matches source); send years and pins. The info button is absent in this view. |
+| impact-month | live ref | pass | Month line, 23.4 km, 光顾了 4 家独立小店, daily chart, three stats, 独立小店 row and 分享足迹卡 match; bars white instead of red (allowed). |
+| impact-month@empty-live | live | pass | No left half. Real-looking empty view 这个月还没有出门 / 开始漫游 under the month line. |
+| me | live ref | pass | Header, avatar with seal, level line, four stats, season stamp strip, 票夹, tabs, 订单 and 项目 match. |
+| me@live | live | retake | No left half. script: default avatar, no season stamps (the strip card is missing) and the order has a grey ticket icon; send avatar, season stamps and order cover. Header right icon is a scan mark, normal a QR mark: check. |
+| play-session | live ref | FAIL | Header lacks the 广播 button; hero lacks 开始导航; the 更多 button at the bottom is missing; an extra people button floats on the right. Hero, stats, 11 人正在玩 card and theme stack match. |
+| play-session@live | live | FAIL | No left half. Black page with only the status bar. |
+| play-session@live-ended | live | doubtful | No left half. Poster, 保存图片 / 分享, date, title, 已结束 and 3/8 点亮站点; a large empty band between title and 3/8, and an ended run still offers 继续. |
+| play-session@live-error | live | pass | No left half. 加载失败 / 请检查网络后重试 with 重新加载 and 返回. |
+| play-session@live-finish | live | FAIL | No left half. The 本局结局 card is cut under 查看成绩 / 继续; same empty band above 8/8. |
+| play-session@live-pending | live | FAIL | No left half. Black page with only the status bar. |
+| play-session@live-readonly | live | FAIL | No left half. Black page with only the status bar. |
+| play-session@live-stop | live | FAIL | No left half. Black page with only the status bar. |
 
 ## Shared faults
 
