@@ -139,3 +139,31 @@ import Testing
     #expect(L01FrameStack.fit([a], to: ["settings"], params: [:], states: ["settings": "live"])
         == [L01StackEntry(id: "settings", params: [:], state: "live")])
 }
+
+/// An account that ends signs the frame out: every pushed page closes, and with it every entry of the old account.
+@MainActor @Test func anAccountChangeLeavesNoOldEntry() {
+    let session = L01Session()
+    session.boot(page: "post-feed", state: "normal")
+    session.open("post-detail", params: ["id": "A"])
+    session.open("post-detail", params: ["id": "B"])
+    #expect(session.entries.count == 2)
+    session.accountChanged(from: .signedIn(L01CurrentAccount(id: 7, nickname: "a")), to: .signedOut)
+    #expect(session.stack.isEmpty)
+    #expect(session.entries.isEmpty)
+    #expect(session.entryParams(at: 0).isEmpty)
+}
+
+/// A hosted frame's first page keeps its own entry under the pages it opens; a tab page keeps its per-id values.
+@MainActor @Test func aHostedFirstPageAndATabKeepTheirValues() {
+    let hosted = L01FrameShell.l01Preboot(page: "impact-month", state: "first-month", hosted: true)
+    hosted.open("impact-month")
+    hosted.setState("impact-month", "error")
+    #expect(hosted.entryState(at: 1) == "error")
+    #expect(hosted.entryState(at: 0) == "first-month")
+    hosted.systemPath([])
+    #expect(hosted.stack == ["impact-month"] && hosted.entryState(at: 0) == "first-month")
+    let tab = L01Session()
+    tab.boot(page: "roam", state: "map")
+    tab.open("post-detail", params: ["id": "A"])
+    #expect(tab.state(for: "roam") == "map")
+}
