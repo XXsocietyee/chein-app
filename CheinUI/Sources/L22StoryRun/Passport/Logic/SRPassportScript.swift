@@ -10,7 +10,9 @@ struct SRPassportPose: Equatable {
         static func falling(_ high: Double, _ opacity: Double) -> Drop { Drop(y: -high * 0.2, z: high * 260, opacity: opacity) }
     }
     /// 盖章的那个章：离印的中心多远、离纸多高、多大（印的几倍）。
-    struct Tool: Equatable { var x = 0.0, y = 0.0, z = 0.0, size = 1.0, opacity = 0.0, shadow = 0.0, high = 0.0 }
+    struct Tool: Equatable { var x = 0.0, y = 0.0, z = 0.0, size = 1.0, opacity = 0.0, shadow = 0.0, high = 0.0
+        /// 木章、铁章抬了多高（网页 tool.set 的那个数，柄跟着歪）；星尘的刻线烧得多亮。
+        var lift = 0.0, hot = 0.0 }
 
     // 镜头
     /// 镜头 0 是合着的样子，1 是摊开的样子。
@@ -38,6 +40,8 @@ struct SRPassportPose: Equatable {
 
     // 印
     var isStamped = true, ink = 99.0, wet = 0.0, tool = Tool()
+    /// 墨吃进纸里几成（1 是晾干了）；碰到纸那一下还剩多少：末世是纸陷下去的一圈，城市是边上的灯。
+    var soak = 1.0, dent = 0.0
 
     // 背景：落下、合到底以后过了几毫秒，没到是 nil；那口气走到哪。
     var landed: Double? = 1e6, closed: Double?, breath = 0.0
@@ -238,9 +242,11 @@ struct SRPassportScript {
             let f = pow(E.part(t, 230, hit), 3), l = E.part(t, up, gone), away = l * l * (1.7 - 0.7 * l), j = E.jolt(t, at: hit, 85), c = isHit ? j * cos(g / 27) : 0
             p.tool.high = isHit ? away * 1.4 : 1 - pow(E.part(t, 0, hit), 2)
             if isHit {
+                p.tool.lift = g < 60 ? 0 : 2.8 * away
                 p.tool.x = 30 * away; p.tool.y = 7 * c - 420 * away; p.tool.size = small * (1 + 0.45 * away)
                 p.tool.opacity = away < 1 ? 1 - E.part(away, 0.6, 1) : 0; p.tool.shadow = t < gone ? 0.95 * (1 - away) : 0
             } else {
+                p.tool.lift = 2.2 * (1 - f)
                 p.tool.x = 40 * (1 - f); p.tool.y = -330 * (1 - f); p.tool.size = small * E.mix(1.5, 1, f)
                 p.tool.opacity = E.part(t, 230, 300); p.tool.shadow = E.part(t, 0, 200) * E.mix(0.62, 0.95, 1 - p.tool.high)
             }
@@ -253,6 +259,7 @@ struct SRPassportScript {
                     p.wet = 1 - E.inOut(E.part(t, 1000, 1660))
                 } else {
                     p.ink = E.mix(small, 1.35, E.out2(E.part(g, 60, 360))); p.wet = 1 - E.smooth(380, 890, g)
+                    if g < 890 { p.soak = 0.12 + 0.87 * E.out2(E.part(g, 60, 700)); p.dent = exp(-max(0, g - 130) / 170) }
                 }
             }
             p.y = 8 * c * (look == .survival ? 1.5 : 1); p.zoom = 1 - 0.016 * j
@@ -262,7 +269,7 @@ struct SRPassportScript {
             let far = camera.width * camera.open.scale, off = isHit ? away : 1 - f
             p.tool.x = far * 1.05 * off; p.tool.y = far * (isHit ? 0.2 : 0.22) * off; p.tool.z = 1 + 260 * off; p.tool.opacity = t < 300 || t > gone ? 0 : 1
             p.tool.shadow = isHit ? 1 - E.smooth(0.2, 1, away) : E.smooth(0, 200, t); p.tool.high = isHit ? min(1.1, away * 2.2) : 1 - pow(E.part(t, 0, hit), 2)
-            p.burst = isHit ? exp(-pow(j / 0.27, 1.5)) : 0
+            p.burst = isHit ? exp(-pow(j / 0.27, 1.5)) : 0; p.tool.hot = isHit ? exp(-j * 9) : 0.25 * f
             p.x = sin(j * 95) * 1.6 * J; p.y = cos(j * 80) * 4.2 * J; p.zoom = 1 - 0.011 * J
         case .cyber:
             if isHit {
@@ -270,9 +277,9 @@ struct SRPassportScript {
                 p.tool.z = 90 * away; p.tool.high = 0.75 * away; p.tool.opacity = left; p.tool.shadow = left
             } else {
                 p.tool.z = 420 * (1 - pow(E.part(t, 210, hit), 2.1)); p.tool.high = 0.7 * (1 - pow(E.part(t, 0, hit), 2))
-                p.tool.opacity = E.smooth(210, 330, t); p.tool.shadow = E.smooth(0, 150, t)
+                p.tool.opacity = E.smooth(210, 330, t); p.tool.shadow = E.smooth(0, 150, t) * (1.45 - 0.45 * E.part(t, 0, hit))
             }
-            if isHit { p.wet = 1 - E.smooth(120, 800, g); p.y = 4.5 * exp(-g / 65) * cos(g / 17) }
+            if isHit { p.wet = 1 - E.smooth(120, 800, g); p.dent = exp(-g / 90); p.y = 4.5 * exp(-g / 65) * cos(g / 17) }
         }
         return p
     }

@@ -51,7 +51,23 @@ enum SRPassportStardustCover {
         Kit.stroke(c, Kit.line(Kit.hexagon.map { CGPoint(x: x + $0.x * z, y: y + $0.y * z) }, closed: true), foil(1), 1.15)
         Kit.fill(c, Kit.paw(x, y, z * 0.46), foil(1))
         for (text, at) in [(year.0, 0.105), (year.1, 0.895)] { Kit.write(c, text, W * at + e, y + W * 0.004, W * 0.085, .black, foil(1), align: 0.5) }
-        return leather(c, W, H, scale)
+        return edged(c, scale)
+    }
+
+    /// 封皮只交出版：绿是箔，红是箔边朝不朝光（0.5 是平的）。网页在着色器里为它多取四次，这里先算好。
+    private static func edged(_ plate: CGContext, _ scale: Double) -> CGImage {
+        let from = plate.data!.assumingMemoryBound(to: UInt8.self), row = plate.bytesPerRow, wide = plate.width, tall = plate.height, out = Kit.canvas(Double(wide), Double(tall), 1)
+        func one(_ x: Int, _ y: Int) -> Double { Double(from[min(tall - 1, max(0, y)) * row + min(wide - 1, max(0, x)) * 4 + 1]) / 255 }
+        func foil(_ x: Double, _ y: Double) -> Double {
+            let i = Int(x.rounded(.down)), j = Int(y.rounded(.down)), u = x - Double(i), v = y - Double(j)
+            return Kit.mix(Kit.mix(one(i, j), one(i + 1, j), u), Kit.mix(one(i, j + 1), one(i + 1, j + 1), u), v)
+        }
+        let ex = 0.0016 * Double(wide), ey = 0.0016 * 1.6 * Double(tall)
+        Kit.shade(out) { px, py in
+            let x = Double(px), y = Double(py), gx = foil(x + ex, y) - foil(x - ex, y), gy = foil(x, y + ey) - foil(x, y - ey)
+            return SIMD4(0.5 + 0.5 * max(-1, min(1, (-gx * 0.6 - gy * 0.8) * 1.2)), one(px, py), 0, 1)
+        }
+        return out.makeImage()!
     }
 
     static func back(_ W: Double, _ H: Double, _ scale: Double) -> CGImage {
