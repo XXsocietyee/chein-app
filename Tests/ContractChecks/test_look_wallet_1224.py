@@ -38,6 +38,26 @@ class LookWallet1224(unittest.TestCase):
         self.assertRegex(body, r"\.compositingGroup\(\)\s*\n\s*\.opacity\(enabled \|\| busy \? 1 : 0\.4\)")
         self.assertNotIn("0.35", body)
 
+    def test_2_invoice_detail_issuer_opens_nothing_without_a_club_id(self):
+        # The approved 开票单位 row opens club-detail only when the issuer is a known club (`orgRow`). The invoice answer
+        # (InvoiceLaunchApplication) carries `issuerName` only; an order's `issuerId` is the invoicing entity, not a
+        # club. So the row stays plain: no chevron, no action, never a sample club. When the server adds a club id,
+        # pass it through and give the row its chevron; this check then needs the id to be the condition.
+        contract = read(ROOT / "Core/InvoiceLaunchContracts.swift")
+        application = contract[contract.index("public struct InvoiceLaunchApplication"):]
+        application = application[:application.index("public init(from decoder")]
+        has_club = re.search(r"\b(club|organization|org)Id\b", application, re.I) is not None
+        invoices = read(WALLET / "L14Invoices.swift")
+        row = re.search(r"if issuerShown \{\n(.*?)\n\s*\}\n", invoices, re.S)
+        self.assertIsNotNone(row, "issuer row moved")
+        if has_club:
+            self.assertIn("club-detail", row.group(1), "the answer has a club id: the row opens the club")
+            self.assertIn("chevron: true", row.group(1))
+        else:
+            self.assertNotIn("chevron", row.group(1), "no club id in the answer: the 开票单位 row opens nothing")
+            self.assertNotIn("session.go", row.group(1))
+            self.assertNotIn("{", row.group(1).split("L14InvoiceRow(", 1)[1], "no action closure on the issuer row")
+
 
 if __name__ == "__main__":
     unittest.main()
