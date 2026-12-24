@@ -198,13 +198,13 @@ struct L13OrderListView: View {
             ) {
                 L13ValueColumn(
                     amount: price,
-                    dot: L13StatusDot(title: order.status.text.text(lang), color: tone.color, live: tone.live)
+                    dot: L13StatusDot(title: order.statusText.text(lang), color: tone.color, live: tone.live)
                 )
             }
         }
         .buttonStyle(L13RowPressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(order.title.text(lang))，\(order.when.text(lang))，\(price)，\(order.status.text.text(lang))"))
+        .accessibilityLabel(Text("\(order.title.text(lang))，\(order.when.text(lang))，\(price)，\(order.statusText.text(lang))"))
         .accessibilityAddTraits(.isButton)
         .contextMenu {
             Button { open(order) } label: {

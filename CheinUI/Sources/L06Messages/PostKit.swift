@@ -344,11 +344,16 @@ struct L06PostViewer: View {
                             .contentTransition(.numericText())
                             .animation(CheinMotion.glass, value: index)
                         Spacer()
-                        L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
-                            menu = L06Menu(title: nil, items: more())
-                            session.bump(.medium)
+                        if more().isEmpty {
+                            // One's own photo has nothing to report: the counter keeps its place.
+                            Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        } else {
+                            L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More")) {
+                                menu = L06Menu(title: nil, items: more())
+                                session.bump(.medium)
+                            }
+                            .cheinMenuSource()
                         }
-                        .cheinMenuSource()
                     }
                     .padding(.horizontal, CheinSpace.side)
                     .opacity(fade)

@@ -452,7 +452,19 @@ enum L13LiveMap {
             paymentLabel: row.paymentTypeLabel.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 },
             coverURL: row.coverURL ?? "",
             play: playParams(row),
-            clubID: row.club.flatMap { $0.id > 0 ? String($0.id) : nil })
+            clubID: row.club.flatMap { $0.id > 0 ? String($0.id) : nil },
+            statusTag: statusTag(row.historyTagKey(now: now)))
+    }
+
+    /// QA-442: the order says what its ticket says. These four words share a state with another one.
+    static func statusTag(_ key: String) -> CheinCopy? {
+        switch key {
+        case "orderLifecycle.state.passReady": return CheinCopy(zh: "可使用", en: "Ready to use")
+        case "orderLifecycle.state.passEnded": return CheinCopy(zh: "已结束", en: "Ended")
+        case "playerJourney.parity.state.activityCancelled": return CheinCopy(zh: "活动已取消", en: "Event canceled")
+        case "profile.orderParity.refundApplication.review": return CheinCopy(zh: "退款审核中", en: "Under review")
+        default: return nil
+        }
     }
 
     /// QA-385: the play 查看记录 opens, by the same rule as the old order detail (`ProfileOrderRecordSection.scope(for:)`,

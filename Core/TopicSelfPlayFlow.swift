@@ -69,7 +69,7 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
         let attributed = ticketAttribution?.topicID == topic.id ? ticketAttribution : nil
         guard canCreate, consented, let session = openedSession, let document,
               let topicID = SelfPlayTopicID(rawValue: topic.id), let price = topic.selfPlayPrice, price >= 0,
-              let intent = try? TopicSelfPlayIntent(topic: topicID, realName: realName, phone: phone, requestID: "app-" + UUID().uuidString, sourceClubId: attributed?.sourceClubId ?? topic.clubID, sourceChannelCode: attributed?.clubCode) else {
+              let intent = try? TopicSelfPlayIntent(topic: topicID, realName: realName, phone: phone, requestID: "app-" + UUID().uuidString, sourceClubId: attributed?.sourceClubId ?? topic.clubID, sourceChannelCode: attributed?.clubCode, free: price == 0) else {
             messageKey = !consented ? "contextSelfPlay.consentRequired" : "contextSelfPlay.invalid"; onChange?(); return false
         }
         review = TopicSelfPlayReview(id: UUID(), session: session, intent: intent, price: price, document: document)

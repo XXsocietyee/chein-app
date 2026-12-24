@@ -232,6 +232,9 @@ private struct CheinSystemPopupHost: View {
         // "topmost controller" presenter silently failed in the app's window setup, so LaneDeck menus/dialogs
         // (清除缓存, 联系我们, order ⋯, inbox ⋯) never showed while screen-level `.confirmationDialog`s did.
         let binding = Binding(get: { presented }, set: { value in
+            // The system says "closed" again when the old menu has left the screen. By then the host holds the menu that
+            // a row opened: a second false must not run that menu's `onClose`, which would clear it (QA-386).
+            guard value != presented else { return }
             presented = value
             guard !value else { return }
             // Closing without choosing an action (Cancel, tap outside) reports back; an action reports itself.
@@ -242,6 +245,7 @@ private struct CheinSystemPopupHost: View {
             CheinPopupAction(item.title, role: item.role) {
                 mount.chose = true
                 mount.acted = true
+                CheinSystemPopupGate.rowChosen()
                 // A menu that this item opens (a reason list after 举报) opens at the same control.
                 if let source { CheinMenuSource.mark(source) }
                 item.action()
@@ -315,8 +319,14 @@ private struct CheinSystemPopupHost: View {
     static let step: UInt64 = 50_000_000
     /// After about two more seconds the next pop-up opens anyway, so a menu is never lost for good.
     static let steps = 40
+    /// A chosen row runs before or while its menu closes, when the system may not show it as on screen any more.
+    static let afterRow: TimeInterval = 0.5
+    private static var chosenAt = Date.distantPast
+
+    static func rowChosen() { chosenAt = Date() }
 
     public static var isBusy: Bool {
+        if abs(chosenAt.timeIntervalSinceNow) < afterRow { return true }
         #if canImport(UIKit) && !os(watchOS)
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.flatMap(\.windows).contains { window in
