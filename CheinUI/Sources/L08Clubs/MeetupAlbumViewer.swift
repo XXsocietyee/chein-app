@@ -258,7 +258,7 @@ struct MeetupAlbumRemoveSheet: View {
                 MeetupAlbumSheetLead(picture: photo.preview,
                                      lines: kind.sheetLines(photographer: photographer).map { $0.text(lang) })
                 if failure != nil {
-                    Label(CheinCopy(zh: "操作失败，请重试", en: "That didn't work. Try again.").text(lang),
+                    Label(CheinCopy(zh: "未成功，请重试", en: "Didn't go through. Try again.").text(lang),
                           systemImage: "exclamationmark.triangle")
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)

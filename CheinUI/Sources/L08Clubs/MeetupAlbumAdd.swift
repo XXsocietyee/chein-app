@@ -179,7 +179,7 @@ struct MeetupAlbumAdd: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinFormMetrics.buttonGap) {
                 let failed = queue.failedIDs.count
-                Text(failed > 0 ? CheinCopy(zh: "有 \(failed) 张\n没传上", en: "\(failed) didn't\nupload").text(lang)
+                Text(failed > 0 ? CheinCopy(zh: "上传失败\n\(failed) 张", en: "Upload failed\n\(failed)").text(lang)
                                 : CheinCopy(zh: "正在加\n\(queue.items.count) 张", en: "Adding\n\(queue.items.count)").text(lang))
                     .font(.chein(.largeTitle, weight: .bold))
                     .foregroundStyle(CheinPaper.ink)
