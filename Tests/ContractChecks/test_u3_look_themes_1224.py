@@ -92,5 +92,18 @@ class TicketStatesUseTheModuleStateView(unittest.TestCase):
         self.assertNotIn("stateBox", empty)
 
 
+class InfoDetailPointsFollowAt36(unittest.TestCase):
+    """5: info-detail list points: 28 pt lines (17/1.65) with li{margin:0 0 8px}; a two-line point keeps its leading."""
+
+    def test_point_pitch(self):
+        bullets = between(read(L17 + "Info.swift"), "case .bullets(let items):", "case .link(let copy, let page):")
+        self.assertIn("VStack(alignment: .leading, spacing: L17Metric.tight)", bullets)
+        self.assertIn(".lineSpacing(L17Metric.tight)", bullets)
+        row = bullets.index("HStack(alignment: .firstTextBaseline")
+        half = bullets.index(".padding(.vertical, L17Metric.tight / 2)")
+        self.assertLess(row, half)
+        self.assertNotIn("frame(height", bullets)
+
+
 if __name__ == "__main__":
     unittest.main()
