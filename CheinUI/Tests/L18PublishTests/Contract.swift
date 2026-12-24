@@ -52,3 +52,19 @@ enum L18PublishContract {
     #expect(!L18Publish.isEditor("game-import"))
     #expect(!L18Publish.isEditor("ar-import"))
 }
+
+@Test func templateEditorRoutesOwnTemplatesAndCopies() {
+    #expect(L18PublishScreen.ownTemplateID(["id": "12", "scope": "my"]) == 12)
+    #expect(L18PublishScreen.ownTemplateID(["id": "live-template-12", "scope": "my"]) == 12)
+    #expect(L18PublishScreen.ownTemplateID(["id": "12"]) == nil)
+    #expect(L18PublishScreen.ownTemplateID(["id": "12", "scope": "my", "from": "9"]) == nil)
+    #expect(L18PublishScreen.adoptsTemplate(["from": "9"]))
+    #expect(L18PublishScreen.adoptsTemplate(["game": "import"]))
+    #expect(!L18PublishScreen.adoptsTemplate([:]))
+}
+
+@Test func projectEditReadsLiveTopicIDs() {
+    #expect(L18PublishScreen.editTopicID(["topicId": "7"]) == 7)
+    #expect(L18PublishScreen.editTopicID(["id": "live-topic-12"]) == 12)
+    #expect(L18PublishScreen.editTopicID(["id": "pj1"]) == nil)
+}

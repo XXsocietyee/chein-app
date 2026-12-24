@@ -65,6 +65,11 @@ struct PublishActivityScreen: View {
     @State private var liveCats: [L18PublishOption]?
     @State private var liveGames: [L18PublishOption]?
     @State private var livePeople: [L18PublishOption]?
+    /// A live read of that list failed (加载失败 + 重试 in its sheet, not an empty list).
+    @State private var catsFailed = false
+    @State private var gamesFailed = false
+    @State private var peopleFailed = false
+    @State private var optionsRetrying = false
     /// Live 活动地点 search (`L18PublishData.l18SearchPlaces`): the typed query and its last result.
     @State private var placeQuery = ""
     @State private var placeResults: CheinLoad<[L18PublishPlace]>?
@@ -263,7 +268,7 @@ struct PublishActivityScreen: View {
             L18Cuv(
                 icon: "lock.fill",
                 title: CheinCopy(zh: "需要主理人身份", en: "Club directors only"),
-                detail: denyReason.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "主理人才能发布单场活动", en: "Only directors can publish events"),
+                detail: denyReason.map { CheinCopy(zh: $0, en: "Only directors can publish events") } ?? CheinCopy(zh: "主理人才能发布单场活动", en: "Only directors can publish events"),
                 button: CheinCopy(zh: "申请成为主理人", en: "Become a director")
             ) {
                 pushPage("club-apply")
@@ -549,6 +554,8 @@ struct PublishActivityScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.side)
                 .padding(.bottom, CheinRadius.m + 2)
+            // With live data the publish request carries no real name or ID number: the page asks for neither.
+            if liveData == nil {
             L18Label(copy: CheinCopy(zh: "发布者实名", en: "Publisher's real name"), style: .subhead, weight: .bold)
                 .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                 .padding(.top, CheinSpace.side + CheinRadius.xs * 0.75)
@@ -576,6 +583,7 @@ struct PublishActivityScreen: View {
                         .accessibilityLabel(Text(CheinCopy(zh: "身份证号，必填", en: "ID number, required").text(lang)))
                 }
                 consentRow
+            }
             }
             if live == "failed" || live == "net-fail" { failedBanner }
         }
@@ -730,7 +738,7 @@ struct PublishActivityScreen: View {
             Button { stepNumber(id, key: key, err: err, delta: -1) } label: {
                 Text("−")
                     .font(.chein(.title3))
-                    .frame(width: CheinSpace.hit - CheinRadius.xs / 2 - 2, height: CheinHit.minimum)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
             .buttonStyle(L18PressStyle(scale: 0.88))
@@ -747,7 +755,7 @@ struct PublishActivityScreen: View {
             Button { stepNumber(id, key: key, err: err, delta: 1) } label: {
                 Text("+")
                     .font(.chein(.title3))
-                    .frame(width: CheinSpace.hit - CheinRadius.xs / 2 - 2, height: CheinHit.minimum)
+                    .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     .contentShape(Rectangle())
             }
             .buttonStyle(L18PressStyle(scale: 0.88))
@@ -1045,9 +1053,9 @@ struct PublishActivityScreen: View {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     case .empty:
-                        placeNote(CheinCopy(zh: "没有找到这个地点，换个关键词试试", en: "No place found. Try other words"))
+                        placeNote(CheinCopy(zh: "未找到相关地点", en: "No matching places"))
                     case .failed:
-                        placeNote(CheinCopy(zh: "地点搜索暂时用不了，请稍后再试", en: "Place search isn't available right now. Try again later"))
+                        placeNote(CheinCopy(zh: "地点搜索失败，请重试", en: "Place search failed. Try again."))
                     case nil:
                         placeNote(CheinCopy(zh: "输入地点名称或地址开始搜索", en: "Type a place name or address to search"))
                     }
@@ -1121,6 +1129,19 @@ struct PublishActivityScreen: View {
                     .frame(maxWidth: .infinity)
                     .contentTransition(.numericText())
                     .animation(CheinMotion.glass, value: catPick.count)
+                if liveData != nil, catList.isEmpty {
+                    // Live: a failed read can be read again; an empty one says so.
+                    L18PAStateBox(
+                        icon: catsFailed ? "exclamationmark.triangle" : "tray",
+                        title: catsFailed ? CheinCopy(zh: "加载失败", en: "Couldn’t load") : CheinCopy(zh: "暂无活动类型", en: "No event types"),
+                        detail: nil,
+                        button: catsFailed ? L18Copy.retry : L18Copy.back,
+                        busy: optionsRetrying,
+                        primary: catsFailed
+                    ) {
+                        if catsFailed { retryOptions() } else { sheet = nil }
+                    }
+                }
                 L18Flow(spacing: CheinRadius.s - 2) {
                     ForEach(catList, id: \.zh) { item in
                         let on = catPick.contains(item.zh)
@@ -1205,7 +1226,8 @@ struct PublishActivityScreen: View {
             }
             .padding(.bottom, CheinSpace.side)
         }
-        .scrollDisabled(true)
+        // Scrolls only when large type makes it taller than the sheet, so 下一步 / 完成 stays reachable.
+        .scrollBounceBehavior(.basedOnSize)
         .l18Sheet(full: false)
     }
 
@@ -1266,6 +1288,14 @@ struct PublishActivityScreen: View {
                 if live == "tpl-loading" {
                     L18PASkeletonCard()
                         .padding(.horizontal, CheinSpace.side)
+                } else if liveData != nil, gamesFailed, gameList.isEmpty {
+                    L18PAStateBox(
+                        icon: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn’t load"),
+                        detail: nil,
+                        button: L18Copy.retry,
+                        busy: optionsRetrying
+                    ) { retryOptions() }
                 } else if live == "tpl-error" {
                     L18PAStateBox(
                         icon: "exclamationmark.triangle",
@@ -1395,7 +1425,15 @@ struct PublishActivityScreen: View {
                     L18Label(copy: CheinCopy(zh: "更多合作者加载失败", en: "Couldn't load more collaborators"), style: .footnote, color: CheinColor.destructive)
                         .padding(.horizontal, CheinSpace.side)
                 }
-                if live == "collab-error" {
+                if liveData != nil, peopleFailed, peopleList.isEmpty {
+                    L18PAStateBox(
+                        icon: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn’t load"),
+                        detail: nil,
+                        button: L18Copy.retry,
+                        busy: optionsRetrying
+                    ) { retryOptions() }
+                } else if live == "collab-error" {
                     L18PAStateBox(
                         icon: "exclamationmark.triangle",
                         title: CheinCopy(zh: "合作者列表加载失败", en: "Couldn't load the collaborator list"),
@@ -1453,7 +1491,10 @@ struct PublishActivityScreen: View {
                         }
                     }
                     dirty = true
-                    report(on ? CheinCopy(zh: "已取消邀请", en: "Invite canceled") : CheinCopy(zh: "已邀请", en: "Invited"))
+                    // Live: the invitation goes out with the publish, so nothing claims it was sent now.
+                    if liveData == nil {
+                        report(on ? CheinCopy(zh: "已取消邀请", en: "Invite canceled") : CheinCopy(zh: "已邀请", en: "Invited"))
+                    }
                 }
             }
         }
@@ -1466,10 +1507,13 @@ struct PublishActivityScreen: View {
     private var coverMenu: some View {
         L18ActionList(
             title: CheinCopy(zh: "活动封面", en: "Event cover"),
-            items: [
-                L18MenuItem(id: "fe-night.jpg", title: CheinCopy(zh: "拍照", en: "Take photo")),
-                L18MenuItem(id: "shanghai-slice.jpg", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"))
-            ],
+            // Live opens the photo library only: no 拍照 item that would open it too.
+            items: liveData != nil
+                ? [L18MenuItem(id: "shanghai-slice.jpg", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"))]
+                : [
+                    L18MenuItem(id: "fe-night.jpg", title: CheinCopy(zh: "拍照", en: "Take photo")),
+                    L18MenuItem(id: "shanghai-slice.jpg", title: CheinCopy(zh: "从相册选择", en: "Choose from Photos"))
+                ],
             onPick: { item in
                 if liveData != nil {
                     // Live: the real photo picker, then the activity cover upload (old ActivityCoverAuthoringOwner).
@@ -1562,6 +1606,7 @@ struct PublishActivityScreen: View {
             if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { next["name"] = CheinCopy(zh: "请填写活动标题", en: "Enter an event title") }
             if place.isEmpty { next["addr"] = CheinCopy(zh: "请填写活动地点", en: "Enter an event location") }
             if start == nil { next["date"] = CheinCopy(zh: "请选择开始日期", en: "Choose a start date") }
+            else if let start, L18PAClock.isPast(start) { next["date"] = CheinCopy(zh: "开始时间不能早于现在", en: "The start can’t be in the past") }
             else if end == nil { next["date"] = CheinCopy(zh: "请选择结束日期", en: "Choose an end date") }
             if cats.isEmpty { next["cats"] = CheinCopy(zh: "请选择至少一个活动类型", en: "Choose at least one event type") }
         } else if step == 1 {
@@ -1573,7 +1618,7 @@ struct PublishActivityScreen: View {
                 if Double(ticket.price) == nil || (Double(ticket.price) ?? -1) < 0 { next["tp\(index)"] = CheinCopy(zh: "请填写不小于 0 的有效票价", en: "Enter a valid ticket price of 0 or more") }
                 if (Double(ticket.stock) ?? 0) <= 0 { next["ts\(index)"] = CheinCopy(zh: "请填写有效的库存数量", en: "Enter a valid stock quantity") }
             }
-            if !registered {
+            if !registered, liveData == nil {
                 if realName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { next["realName"] = CheinCopy(zh: "请填写真实姓名", en: "Enter your real name") }
                 if !Self.validID(idCard) { next["idCard"] = CheinCopy(zh: "请填写 18 位身份证号", en: "Enter your 18-digit ID number") }
                 if !consent { next["consent"] = CheinCopy(zh: "请先同意实名核验说明", en: "Please agree to the real-name verification notice first") }
@@ -1711,7 +1756,8 @@ struct PublishActivityScreen: View {
         case .failed(let message):
             warnTick += 1
             if let message, !message.isEmpty {
-                report(CheinCopy(zh: message, en: message))
+                // The server's reason is Chinese only: an English reader gets our own line.
+                report(CheinCopy(zh: message, en: "Cover upload failed. Try again."))
             } else {
                 report(CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again."))
             }
@@ -1774,9 +1820,32 @@ struct PublishActivityScreen: View {
 
     /// A failed or empty read leaves the picker empty (its own empty state), never the samples.
     private func loadOptions(_ data: L18PublishData) async {
-        liveCats = Self.rows(await data.l18Options(.activityCategories))
-        liveGames = Self.rows(await data.l18Options(.templates(keyword: "")))
-        livePeople = Self.rows(await data.l18Options(.collaborators(keyword: "")))
+        let catsRead: CheinLoad<[L18PublishOption]> = await data.l18Options(.activityCategories)
+        liveCats = Self.rows(catsRead)
+        catsFailed = Self.failed(catsRead)
+        let gamesRead: CheinLoad<[L18PublishOption]> = await data.l18Options(.templates(keyword: ""))
+        liveGames = Self.rows(gamesRead)
+        gamesFailed = Self.failed(gamesRead)
+        let peopleRead: CheinLoad<[L18PublishOption]> = await data.l18Options(.collaborators(keyword: ""))
+        livePeople = Self.rows(peopleRead)
+        peopleFailed = Self.failed(peopleRead)
+    }
+
+    /// 重试 in a sheet whose live list did not load: the three lists are read again.
+    private func retryOptions() {
+        guard let data = liveData, !optionsRetrying else { return }
+        optionsRetrying = true
+        Task { @MainActor in
+            await loadOptions(data)
+            optionsRetrying = false
+        }
+    }
+
+    private static func failed(_ load: CheinLoad<[L18PublishOption]>) -> Bool {
+        switch load {
+        case .failed, .loading: return true
+        case .loaded, .empty: return false
+        }
     }
 
     private static func rows(_ load: CheinLoad<[L18PublishOption]>) -> [L18PublishOption] {
@@ -1821,7 +1890,8 @@ struct PublishActivityScreen: View {
             denyReason = reason
             live = "no-permission"
         case .failed(let message):
-            failNote = message.map { CheinCopy(zh: $0, en: $0) }
+            // The server's reason is Chinese only: an English reader gets our own line.
+            failNote = message.map { CheinCopy(zh: $0, en: "Couldn’t publish the event. Try again.") }
             warnTick += 1
             live = "failed"
         case .unknown:
@@ -1864,6 +1934,11 @@ struct PublishActivityScreen: View {
 
     /// `tpok`: from 开始 it suggests 结束 = start + 3 h and unlocks it; 完成 checks the order.
     private func confirmTime() {
+        if time.active == "start", L18PAClock.isPast(time.start) {
+            warnTick += 1
+            report(CheinCopy(zh: "开始时间不能早于现在", en: "The start can’t be in the past"))
+            return
+        }
         if time.active == "start" {
             withAnimation(CheinMotion.glass) {
                 if !time.unlocked || time.end == nil {
@@ -2127,9 +2202,15 @@ fileprivate enum L18PAClock {
         return calendar
     }
 
-    private static let origin: Date = {
-        calendar.date(from: DateComponents(year: 2026, month: 12, day: 11)) ?? Date()
-    }()
+    /// Day 0 of the wheel: today on the device for a live session; the prototype's fixed day for samples, so
+    /// pictures stay comparable.
+    private static var origin: Date {
+        if CheinData.samplesAllowed {
+            return calendar.date(from: DateComponents(year: 2026, month: 12, day: 11)) ?? Date()
+        }
+        let today: DateComponents = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        return calendar.date(from: DateComponents(year: today.year, month: today.month, day: today.day)) ?? Date()
+    }
 
     private static let weekSource = "日一二三四五六"
     private static let weekZH = [""] + weekSource.map(String.init)
@@ -2137,6 +2218,14 @@ fileprivate enum L18PAClock {
     private static let months = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
     static func key(_ stamp: Stamp) -> Int { stamp.day * 10000 + stamp.hour * 100 + stamp.minute }
+
+    /// A live start before now (the device's clock). Samples sit on the prototype's fixed day and are never past.
+    static func isPast(_ stamp: Stamp) -> Bool {
+        if CheinData.samplesAllowed { return false }
+        let now: DateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: Date())
+        let current: String = String(format: "%04d-%02d-%02d %02d:%02d", now.year ?? 0, now.month ?? 0, now.day ?? 0, now.hour ?? 0, now.minute ?? 0)
+        return wire(stamp) <= current
+    }
 
     /// `yyyy-MM-dd HH:mm` for the publish request.
     static func wire(_ stamp: Stamp) -> String {

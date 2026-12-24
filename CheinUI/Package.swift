@@ -72,7 +72,7 @@ let package = Package(
         .testTarget(name: "L16GrowthTests", dependencies: ["L16Growth"], path: "Tests/L16GrowthTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L17Topics", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L17Topics", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L17TopicsTests", dependencies: ["L17Topics"], path: "Tests/L17TopicsTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "L18Publish", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L18Publish", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L18Publish", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L18Publish", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L18PublishTests", dependencies: ["L18Publish"], path: "Tests/L18PublishTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L19Games", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L19Games", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L19GamesTests", dependencies: ["L19Games"], path: "Tests/L19GamesTests", swiftSettings: [.swiftLanguageMode(.v5)]),

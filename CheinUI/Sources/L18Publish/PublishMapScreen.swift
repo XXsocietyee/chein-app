@@ -1,4 +1,5 @@
 import SwiftUI
+import MapKit
 import CheinDesign
 import CheinAssets
 import CheinRoute
@@ -8,6 +9,8 @@ struct L18MapDraft {
     @Binding var selection: Int
     let title: @MainActor (TopicEditorScreen.Chapter, Int) -> CheinCopy
     let copy: @MainActor (String) -> CheinCopy
+    /// The route's own name, as the editor has it when the map opens.
+    let name: CheinCopy
 }
 
 private enum L18MapDraftKey: EnvironmentKey {
@@ -23,8 +26,8 @@ extension EnvironmentValues {
 
 /// 地图 (proto r2 `publish-map`, zzz-r2-1219f-b.js): the dark map full bleed, the route as a coral dotted line, each stop
 /// a numbered 朱印 seal with its name under it, and one glass card at the bottom that names the route (N 章 · M 站).
-/// No title, no search, no FAB and no save / next bar. Seals still follow the finger (lift 1.3×, the route redraws
-/// live) and a drop saves with "已移动节点位置"; a tap without movement says which stop it is.
+/// No title, no search, no FAB and no save / next bar. With live data the map is MapKit at the places' coordinates and
+/// seals only select; on the review host's picture they still follow the finger (lift 1.3×) and a drop says "已移动节点位置".
 /// The editor supplies the current chapters. A standalone map starts empty.
 struct PublishMapScreen: View {
     @Environment(\.l18HasSystemBack) private var hasSystemBack
@@ -53,6 +56,9 @@ struct PublishMapScreen: View {
         var game: CheinCopy
         var x: CGFloat
         var y: CGFloat
+        /// The picked place of the stop (live map); nil when no place was picked.
+        var latitude: Double? = nil
+        var longitude: Double? = nil
     }
 
     init(state: String) {
@@ -61,6 +67,22 @@ struct PublishMapScreen: View {
     }
 
     private func loadRoute() {
+        #if DEBUG
+        if state == "live", draft == nil {
+            // `publish-map@live`: the editor's route as a live author has it, each stop at its picked place.
+            var route = TopicEditorScreen.Chapter.route
+            for ci in route.indices {
+                for ni in route[ci].nodes.indices {
+                    let point = L18PublishLiveSample.places[route[ci].nodes[ni].name]
+                    route[ci].nodes[ni].latitude = point?.latitude
+                    route[ci].nodes[ni].longitude = point?.longitude
+                }
+            }
+            let copy: @MainActor (String) -> CheinCopy = { CheinCopy(zh: $0, en: TopicEditorScreen.english[$0] ?? $0) }
+            _ = build(route, title: { chapter, _ in copy(chapter.title) }, copy: copy)
+            return
+        }
+        #endif
         guard let draft else {
             // CheinHost catalogue without a live source: the prototype's pj1 route (城市线索路线, 3 章 · 6 站), as the
             // reference renders `publish-map`. The live app opens the map only from the editor, which supplies a draft.
@@ -93,11 +115,13 @@ struct PublishMapScreen: View {
                 let stop = route[ci].nodes[ni]
                 let point = stop.mapPoint ?? Self.position(stop.name, nodes.count, span)
                 route[ci].nodes[ni].mapPoint = point
+                let placed: Bool = L18TopicPlaces.usable(latitude: stop.latitude, longitude: stop.longitude)
                 nodes.append(MapStop(id: stop.id,
                     name: stop.name == "新节点" ? CheinCopy(zh: "新节点", en: "New stop") : copy(stop.name),
                     chapter: chapters[ci],
                     place: stop.addr.isEmpty ? CheinCopy(zh: "还没选地点", en: "No place picked yet") : copy(stop.addr),
-                    game: copy(stop.game.isEmpty ? "细节观察" : stop.game), x: point.x, y: point.y))
+                    game: copy(stop.game.isEmpty ? "细节观察" : stop.game), x: point.x, y: point.y,
+                    latitude: placed ? stop.latitude : nil, longitude: placed ? stop.longitude : nil))
             }
         }
         return route
@@ -106,13 +130,32 @@ struct PublishMapScreen: View {
     /// `empty` renders no pins even though the draft still holds its chapters (proto: `state === 'empty' ? [] : mapNodes(S)`).
     private var shown: [MapStop] { live == "empty" ? [] : nodes }
 
+    /// The editor's route with live data: a real map (MapKit) at the places' coordinates. The review host keeps the
+    /// prototype's picture.
+    private var liveMap: Bool { (draft != nil || state == "live") && CheinData.resolve(L18PublishData.self) != nil }
+
+    /// Stops of the live map that have a picked place, with their number on the whole route.
+    private var placed: [(number: Int, stop: MapStop, coordinate: CLLocationCoordinate2D)] {
+        var out: [(number: Int, stop: MapStop, coordinate: CLLocationCoordinate2D)] = []
+        for (offset, stop) in shown.enumerated() {
+            guard let latitude = stop.latitude, let longitude = stop.longitude else { continue }
+            out.append((number: offset + 1, stop: stop, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude)))
+        }
+        return out
+    }
+
+    /// Live map: stops still without a place (not drawn).
+    private var unplacedCount: Int { liveMap ? shown.count - placed.count : 0 }
+
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                route(in: geo.size)
-                    .allowsHitTesting(false)
-                ForEach(Array(shown.enumerated()), id: \.element.id) { index, stop in
-                    pin(index: index, stop: stop, size: geo.size)
+                if !liveMap {
+                    route(in: geo.size)
+                        .allowsHitTesting(false)
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, stop in
+                        pin(index: index, stop: stop, size: geo.size)
+                    }
                 }
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -128,7 +171,13 @@ struct PublishMapScreen: View {
             .clipped()
         }
         // The map runs full bleed under the status bar and the clear nav (the pin layer stays clipped to the safe area).
-        .background { L18MapBackdrop().ignoresSafeArea() }
+        .background {
+            if liveMap {
+                liveRouteMap.ignoresSafeArea()
+            } else {
+                L18MapBackdrop().ignoresSafeArea()
+            }
+        }
         #if os(iOS)
         .toolbarBackground(.hidden, for: .navigationBar)
         #endif
@@ -212,6 +261,49 @@ struct PublishMapScreen: View {
             .zIndex(lifted ? 2 : 0)
     }
 
+    /// Live: dark grey MapKit map, the dotted route in the order of the stops, one seal per placed stop at its
+    /// coordinate, the camera fitted to all of them (`.automatic`). Seals don't move by hand; a tap selects.
+    private var liveRouteMap: some View {
+        let points: [(number: Int, stop: MapStop, coordinate: CLLocationCoordinate2D)] = placed
+        return Map(initialPosition: .automatic, interactionModes: [.pan, .zoom]) {
+            if points.count > 1 {
+                MapPolyline(coordinates: points.map { $0.coordinate })
+                    .stroke(CheinColor.accent.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [2, 7]))
+            }
+            ForEach(points, id: \.stop.id) { point in
+                Annotation("", coordinate: point.coordinate, anchor: .center) {
+                    livePin(number: point.number, stop: point.stop)
+                }
+            }
+        }
+        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
+        .saturation(0) // the author look is black, white and grey only
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func livePin(number: Int, stop: MapStop) -> some View {
+        let tilt: [Double] = [-5, 3, -2, 6]
+        let name = stop.name.zh.isEmpty ? CheinCopy(zh: "未命名节点", en: "Untitled stop") : stop.name
+        return Button { select(number - 1) } label: {
+            CheinPaperSeal("\(number)", size: 30, angle: tilt[(number - 1) % tilt.count])
+                .shadow(color: Color.black.opacity(0.45), radius: 6, y: 4)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .overlay(alignment: .top) {
+                    Text(name.text(lang))
+                        .font(.chein(.caption, weight: .semibold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .shadow(color: Color.black, radius: 1.5, y: 1)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .offset(y: CheinHit.minimum - 3)
+                        .allowsHitTesting(false)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(lang == .en ? "Stop \(number) \(name.en)" : "第 \(number) 站 \(name.zh)"))
+    }
+
     /// pointerdown captures the pin; any movement moves it (no threshold), pointerup saves or selects.
     private func drag(stopID: String, index: Int, in size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named("l18map"))
@@ -248,7 +340,10 @@ struct PublishMapScreen: View {
                         }
                     }
                     dropTick += 1
-                    report(CheinCopy(zh: "已移动节点位置", en: "Stop moved"))
+                    // The pin's point is not part of what the route sends: with live data nothing claims it was kept.
+                    if CheinData.resolve(L18PublishData.self) == nil {
+                        report(CheinCopy(zh: "已移动节点位置", en: "Stop moved"))
+                    }
                 } else {
                     select(index)
                 }
@@ -286,9 +381,13 @@ struct PublishMapScreen: View {
                         .background(CheinColor.secondaryFill, in: CheinRadius.continuous(CheinRadius.s - 2))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        L18Label(copy: CheinCopy(zh: "城市线索路线", en: "City clue route"), style: .body, weight: .semibold)
+                        // The editor's route name; the sample route's name only without a draft (CheinHost catalogue).
+                        L18Label(copy: draft?.name ?? CheinCopy(zh: "城市线索路线", en: "City clue route"), style: .body, weight: .semibold)
                         L18Label(
-                            copy: CheinCopy(zh: "\(chapters.count) 章 · \(shown.count) 站", en: "\(chapters.count) chapters · \(shown.count) stops"),
+                            copy: unplacedCount > 0
+                                ? CheinCopy(zh: "\(chapters.count) 章 · \(shown.count) 站 · \(unplacedCount) 站未选地点",
+                                            en: "\(chapters.count) chapters · \(shown.count) stops · \(unplacedCount) without a place")
+                                : CheinCopy(zh: "\(chapters.count) 章 · \(shown.count) 站", en: "\(chapters.count) chapters · \(shown.count) stops"),
                             style: .subhead,
                             color: CheinColor.textSecondary
                         )

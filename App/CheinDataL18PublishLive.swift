@@ -1043,7 +1043,7 @@ enum L18TemplateWire {
     ]
 
     /// 作答规则 次数上限 has a place only in these sections.
-    private static let triesSections: Set<String> = ["qa", "pricePair", "hiddenObject"]
+    static let triesSections: Set<String> = ["qa", "pricePair", "hiddenObject"]
 
     static func trim(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -1161,6 +1161,8 @@ enum L18TemplateWire {
         if mode == .publish {
             for issue in d.publishIssues {
                 let key = String(issue.split(separator: ".").last ?? "")
+                // A locked game part (own template) goes back as the server has it; its checks are the server's.
+                if form.gameLocked, ["finish", "answer", "question", "choices", "correctAnswer"].contains(key) { continue }
                 switch key {
                 case "duration": lost("minutes")
                 case "category": lost("categories")
@@ -1205,7 +1207,8 @@ enum L18TemplateWire {
             }))
         case "photoCheck", "objectCard":
             // The editor's only field is the photo requirement; the game's title is the template's title.
-            text("title", form.title); text("requirement", form.photoPrompt)
+            // An own photo game keeps its own title when it has one (`gameTitle`).
+            text("title", form.gameTitle.isEmpty ? form.title : form.gameTitle); text("requirement", form.photoPrompt)
             text("mode", form.game == "objectCard" ? "CARD" : "")
         case "coin":
             text("kicker", form.question)
@@ -1247,8 +1250,14 @@ struct L18TemplateWrite: Equatable {
     let requestID: UUID
     let body: [String: TemplateAuthoringJSON]
 
-    static func make(_ draft: TemplateAuthoringDraft, mode: L18TemplateSaveMode, requestID: UUID, templateID: Int?) throws -> Self {
+    static func make(_ draft: TemplateAuthoringDraft, mode: L18TemplateSaveMode, requestID: UUID, templateID: Int?,
+                     edit: L18TemplateEdit? = nil) throws -> Self {
         var body = try TemplateAuthoringContract.payload(draft)
+        if let edit {
+            // One of the author's own templates: the server's template, with only what the form changed.
+            let before: [String: TemplateAuthoringJSON] = try TemplateAuthoringContract.payload(edit.loaded)
+            body = L18TemplateEdit.patch(base: edit.base, before: before, after: body)
+        }
         body["requestId"] = .string(requestID.uuidString.lowercased())
         if mode != .publish { body["status"] = .number(0) }
         if let templateID { body["id"] = .number(Double(templateID)) }
@@ -1311,6 +1320,8 @@ final class L18TemplateSaver {
         var refused = false
         var saved: L18TemplateSaveResult?
         var busy = false
+        /// Editing one of the author's own templates (`l18LoadTemplate`): the template as the server sent it.
+        var edit: L18TemplateEdit?
     }
 
     private let owner: () -> String?
@@ -1325,6 +1336,18 @@ final class L18TemplateSaver {
     }
 
     func end(_ visit: UUID) { visits[visit] = nil }
+
+    /// A visit that edits one of the author's own templates: its id, the server's fields and the form as it was read.
+    /// False when no account is signed in.
+    func prime(_ id: UUID, templateID: Int, edit: L18TemplateEdit) -> Bool {
+        guard let current = owner() else { return false }
+        drop(except: current)
+        var visit = Visit(owner: current)
+        visit.templateID = templateID
+        visit.edit = edit
+        visits[id] = visit
+        return true
+    }
 
     private func drop(except owner: String?) {
         for (id, visit) in visits where visit.owner != owner {
@@ -1365,7 +1388,8 @@ final class L18TemplateSaver {
             // 完成 again after a refusal with nothing changed: the same requestId.
             write = previous
         } else {
-            guard let made = try? L18TemplateWrite.make(mapped.draft, mode: mode, requestID: UUID(), templateID: visit.templateID) else { return .notSent }
+            guard let made = try? L18TemplateWrite.make(mapped.draft, mode: mode, requestID: UUID(), templateID: visit.templateID,
+                                                        edit: visit.edit) else { return .notSent }
             write = made
         }
         visits[id]?.form = mapped.draft
@@ -1437,3 +1461,440 @@ extension L18PublishLive {
         }
     }
 }
+
+/// Editing one of the author's own templates: the template as `api/template/author-myinfo` sent it (its own fields
+/// only), and the form as it was read, mapped. A save sends `base` with what the form changed since, field by field
+/// (three-way, `merge`): every other field — 人数, 时长, 难度, 使用地点, 题目图片 / 音频, 拍照审核, 反馈, 优惠券, 剧情图片,
+/// 音频时长, an option's `fb`, an item's `weight` / `content`, and the `advancedConfigJson` sections and keys no native
+/// game writes — goes back exactly as the server had it.
+struct L18TemplateEdit: Equatable {
+    let base: [String: TemplateAuthoringJSON]
+    let loaded: TemplateAuthoringDraft
+
+    /// The template's own fields (`TemplateAuthoringContract` remote-writable keys); the server's bookkeeping
+    /// (status, times, counts, owner) is not sent back.
+    static let templateFields: Set<String> = [
+        "title", "description", "imgUrl", "players", "usageLocation", "requiredMaterials", "difficulty",
+        "ruleInstructions", "activityCategoryids", "questionName", "questionImg", "questionAudio", "questionAnswer", "questionA",
+        "questionB", "questionC", "questionD", "correctAnswer", "questionOptionMediaJson", "hint1", "hint2", "answerReveal",
+        "photoRequireDesc", "advancedConfigJson", "feedbackText", "medalImg", "medalName", "medalStyle", "storyText", "storyImg",
+        "storyJson", "audioUrl", "originalTemplateId", "categoryId", "duration", "isSync", "validationMethod", "photoReview",
+        "couponId", "audioDuration"
+    ]
+
+    /// Fields whose value is JSON in a string: merged inside, then written back as a string.
+    static let embeddedFields: Set<String> = ["advancedConfigJson", "storyJson"]
+
+    init(base raw: [String: TemplateAuthoringJSON], loaded: TemplateAuthoringDraft) {
+        base = raw.filter { (entry: (key: String, value: TemplateAuthoringJSON)) -> Bool in
+            Self.templateFields.contains(entry.key) && entry.value != .null
+        }
+        self.loaded = loaded
+    }
+
+    /// `base` with what changed between the read form's payload (`before`) and the saved form's (`after`).
+    static func patch(base: [String: TemplateAuthoringJSON], before: [String: TemplateAuthoringJSON],
+                      after: [String: TemplateAuthoringJSON]) -> [String: TemplateAuthoringJSON] {
+        var body: [String: TemplateAuthoringJSON] = base
+        var cleared: [String] = []
+        let keys: Set<String> = Set(before.keys).union(after.keys)
+        for key in keys.sorted() where before[key] != after[key] {
+            var value: TemplateAuthoringJSON?
+            if embeddedFields.contains(key) {
+                value = embedded(base: base[key], before: before[key], after: after[key])
+            } else {
+                value = merge(base: base[key], before: before[key], after: after[key])
+            }
+            // The server updates only the fields it receives (CmsMemberTemplateMapper `<if test="x != null">`): a part
+            // the author removed is sent empty, as the mini-program does (temp/index.js:3120-3170).
+            if value == nil, let old = base[key] {
+                if key == "storyImg" {
+                    // Emptied through `clearFields` (template-author-fields.js:3, :16); the only name sent there.
+                    cleared.append(key)
+                } else if key == "couponId" {
+                    value = .number(0)
+                } else if old.string != nil {
+                    value = .string("")
+                } else {
+                    // Other numbers keep the server's value.
+                    value = old
+                }
+            }
+            body[key] = value
+        }
+        // The story was removed: its picture goes with it, through `clearFields` as well.
+        let hadStory: Bool = before["storyJson"] != nil || before["storyText"] != nil
+        let hasStory: Bool = after["storyJson"] != nil || after["storyText"] != nil
+        if hadStory, !hasStory, base["storyImg"]?.string?.isEmpty == false, !cleared.contains("storyImg") {
+            cleared.append("storyImg")
+            body["storyImg"] = nil
+        }
+        if !cleared.isEmpty { body["clearFields"] = .array(cleared.map { (name: String) -> TemplateAuthoringJSON in .string(name) }) }
+        // The write's own required fields, only where the server's template has none.
+        for key in ["title", "description", "isSync"] where body[key] == nil { body[key] = after[key] }
+        return body
+    }
+
+    /// Three-way merge of one value: unchanged between `before` and `after` keeps `base`; objects merge key by key;
+    /// arrays item by item (matched by `id` / `key`, else by position), so an item keeps the fields the form doesn't
+    /// write; anything else takes `after` (nil removes it).
+    static func merge(base: TemplateAuthoringJSON?, before: TemplateAuthoringJSON?, after: TemplateAuthoringJSON?) -> TemplateAuthoringJSON? {
+        if before == after { return base }
+        if let old = before?.object, let new = after?.object {
+            var result: [String: TemplateAuthoringJSON] = base?.object ?? [:]
+            let keys: Set<String> = Set(old.keys).union(new.keys)
+            for key in keys {
+                result[key] = merge(base: result[key], before: old[key], after: new[key])
+            }
+            // An answer stored as an item's key names the kept item's own key, not the form's A / B / C.
+            if let answer = new["answerKey"]?.string, !answer.isEmpty, let written = new["options"]?.array,
+               let merged = result["options"]?.array,
+               let index = written.firstIndex(where: { (row: TemplateAuthoringJSON) -> Bool in row.object?["key"]?.string == answer }),
+               merged.indices.contains(index), let own = merged[index].object?["key"] {
+                result["answerKey"] = own
+            }
+            return .object(result)
+        }
+        if let old = before?.array, let new = after?.array {
+            let kept: [TemplateAuthoringJSON] = base?.array ?? []
+            let pairs: [Int?] = pairing(new, old)
+            var rows: [TemplateAuthoringJSON] = []
+            var taken: Set<String> = Set(kept.compactMap { (row: TemplateAuthoringJSON) -> String? in identity(row).map { token($0.value) } })
+            for (index, row) in new.enumerated() {
+                if let position = pairs[index] {
+                    let original: TemplateAuthoringJSON? = kept.indices.contains(position) ? kept[position] : nil
+                    var merged: TemplateAuthoringJSON = merge(base: original, before: old[position], after: row) ?? row
+                    // The item keeps the server's own id / key (the form numbers its rows by position).
+                    if let own = original.flatMap(identity), var object = merged.object {
+                        object[own.field] = own.value
+                        merged = .object(object)
+                    }
+                    rows.append(merged)
+                } else {
+                    // A new row takes nothing from an old one, and an id / key that isn't in use.
+                    var fresh: TemplateAuthoringJSON = row
+                    if let mine = identity(row), var object = row.object {
+                        let stem: String = token(mine.value)
+                        var candidate: String = stem
+                        var counter: Int = 1
+                        while taken.contains(candidate) {
+                            counter += 1
+                            candidate = stem + "_" + String(counter)
+                        }
+                        object[mine.field] = .string(candidate)
+                        fresh = .object(object)
+                        taken.insert(candidate)
+                    }
+                    rows.append(fresh)
+                }
+            }
+            return .array(rows)
+        }
+        return after
+    }
+
+    /// For each row of `new`, the row of `old` it continues: the same visible text (label / name) not used yet,
+    /// then the same position among the rows still unmatched. Nil: a new row.
+    static func pairing(_ new: [TemplateAuthoringJSON], _ old: [TemplateAuthoringJSON]) -> [Int?] {
+        func text(_ row: TemplateAuthoringJSON) -> String? {
+            let value: String? = row.object?["label"]?.string ?? row.object?["name"]?.string
+            guard let value, !value.isEmpty else { return nil }
+            return value
+        }
+        var pairs: [Int?] = Array(repeating: nil, count: new.count)
+        var used: Set<Int> = []
+        for (index, row) in new.enumerated() {
+            guard let label = text(row) else { continue }
+            if let match = old.indices.first(where: { (other: Int) -> Bool in !used.contains(other) && text(old[other]) == label }) {
+                pairs[index] = match
+                used.insert(match)
+            }
+        }
+        for index in new.indices where pairs[index] == nil && old.indices.contains(index) && !used.contains(index) {
+            pairs[index] = index
+            used.insert(index)
+        }
+        return pairs
+    }
+
+    /// A row's own `id` (or `key`), text or number.
+    static func identity(_ row: TemplateAuthoringJSON) -> (field: String, value: TemplateAuthoringJSON)? {
+        for field in ["id", "key"] {
+            if let value = row.object?[field], value != .null { return (field, value) }
+        }
+        return nil
+    }
+
+    static func token(_ value: TemplateAuthoringJSON) -> String {
+        if let text = value.string { return text }
+        if let number = value.number { return String(number) }
+        return ""
+    }
+
+    /// `merge` inside a JSON string field. A value that doesn't read as JSON is taken from `after` whole.
+    static func embedded(base: TemplateAuthoringJSON?, before: TemplateAuthoringJSON?, after: TemplateAuthoringJSON?) -> TemplateAuthoringJSON? {
+        func parse(_ value: TemplateAuthoringJSON?) -> (ok: Bool, value: TemplateAuthoringJSON?) {
+            guard let text = value?.string, !text.isEmpty else { return (true, nil) }
+            guard let json = try? JSONDecoder().decode(TemplateAuthoringJSON.self, from: Data(text.utf8)) else { return (false, nil) }
+            return (true, json)
+        }
+        let old = parse(before), new = parse(after), kept = parse(base)
+        guard old.ok, new.ok, kept.ok else { return after }
+        guard let merged = merge(base: kept.value, before: old.value, after: new.value) else { return nil }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(merged), let text = String(data: data, encoding: .utf8) else { return after }
+        return .string(text)
+    }
+}
+
+/// `api/template/author-myinfo` → the 创建玩法 form: the reverse of `L18TemplateWire.map`, field by field and game by
+/// game. A game part the form can't show (two games, a game the form has none for, an old question in the root fields)
+/// is locked: the form shows none of it and sends none of it changed.
+enum L18TemplateRead {
+    /// Still a draft (`draftStatus` 0, as `TemplateAuthoringShelf`'s personal status reads it): 保存草稿 is safe. A
+    /// published template or one in review is not saved as a draft (`/api/template/draft` would take it offline).
+    static func isDraft(_ f: [String: TemplateAuthoringJSON]) -> Bool {
+        if let value = f["draftStatus"]?.integer { return value == 0 }
+        return f["draftStatus"]?.string == "0"
+    }
+
+    static func form(_ f: [String: TemplateAuthoringJSON]) -> L18TemplateDraft {
+        func text(_ key: String) -> String { f[key]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+        var form = L18TemplateDraft(modules: [])
+        form.title = text("title")
+        form.highlights = text("description")
+        if L18TemplateWire.remote(text("imgUrl")) { form.cover = text("imgUrl") }
+        let ids: [Int] = text("activityCategoryids").split(separator: ",")
+            .compactMap { (part: Substring) -> Int? in Int(part.trimmingCharacters(in: .whitespaces)) }
+            .filter { $0 > 0 }
+        if !ids.isEmpty {
+            form.categoryIDs = ids
+        } else if let id = f["categoryId"]?.integer, id > 0 {
+            form.categoryIDs = [id]
+        }
+        form.materials = text("requiredMaterials")
+        form.rules = text("ruleInstructions").split(separator: "\n")
+            .map { (line: Substring) -> String in line.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let method: Int = f["validationMethod"]?.integer ?? -1
+        switch method {
+        case TemplateAuthoringMethod.scan.rawValue: form.join = "scan"
+        case TemplateAuthoringMethod.gps.rawValue: form.join = "gps"
+        default: form.join = "direct"
+        }
+        // An old question in the root fields (文字 / 选择 / 拍照 completion) has no place in this form.
+        let legacy: Bool = !text("questionName").isEmpty
+            || [TemplateAuthoringMethod.text.rawValue, TemplateAuthoringMethod.choice.rawValue, TemplateAuthoringMethod.photo.rawValue].contains(method)
+        let advanced: TemplateAdvancedDraft? = try? TemplateAdvancedDraft(raw: f["advancedConfigJson"]?.string)
+        if f["advancedConfigJson"]?.string?.isEmpty == false, advanced == nil {
+            form.gameLocked = true
+        } else if let advanced {
+            if legacy {
+                form.gameLocked = true
+            } else {
+                form.gameLocked = !game(advanced, into: &form)
+            }
+            if !form.gameLocked {
+                form.present = advanced.value["present"]?.string == "fullscreen" ? "fullscreen" : "inline"
+                if form.join == "scan" {
+                    form.scanReply = advanced.text("scan", "kind") == "TEXT"
+                    form.scanText = advanced.text("scan", "reply")
+                }
+                let rules: [String: TemplateAuthoringJSON] = advanced.value["outcomeRules"]?.object ?? [:]
+                if let pass = rules["pass"]?.object?["reply"]?.string, !pass.isEmpty {
+                    form.feedbackPass = true
+                    form.feedbackPassText = pass
+                }
+                if let fail = rules["fail"]?.object?["reply"]?.string, !fail.isEmpty {
+                    form.feedbackFail = true
+                    form.feedbackFailText = fail
+                }
+            }
+        } else if legacy {
+            form.gameLocked = true
+        }
+        if form.gameLocked {
+            form.game = ""
+        } else if !form.game.isEmpty {
+            form.modules.append("finish")
+            let hint1: String = text("hint1")
+            let hint2: String = text("hint2")
+            if !hint1.isEmpty || !hint2.isEmpty {
+                form.hints = true
+                form.hint1 = hint1
+                form.hint2 = hint2
+            }
+        }
+        let medalName: String = text("medalName")
+        let medalImage: String = text("medalImg")
+        if !medalName.isEmpty || L18TemplateWire.remote(medalImage) {
+            form.modules.append("reward")
+            form.rewardMedal = true
+            form.medalName = medalName
+            if L18TemplateWire.remote(medalImage) { form.medalImage = medalImage }
+            form.medalStyle = text("medalStyle") == "enamel" ? "enamel" : "glow"
+        }
+        if let raw = f["storyJson"]?.string,
+           let rows = try? JSONDecoder().decode([TemplateAuthoringJSON].self, from: Data(raw.utf8)) {
+            let beats: [L18TemplateBeat] = rows.compactMap { (row: TemplateAuthoringJSON) -> L18TemplateBeat? in
+                guard let item = row.object else { return nil }
+                let images: [String] = (item["imgs"]?.array ?? []).compactMap { (image: TemplateAuthoringJSON) -> String? in image.string }
+                return L18TemplateBeat(text: item["text"]?.string ?? "", tag: item["tag"]?.string ?? "", images: images)
+            }
+            if !beats.isEmpty {
+                form.modules.append("story")
+                form.beats = beats
+            }
+        }
+        return form
+    }
+
+    /// Sections the form never treats as a game.
+    private static let notGames: Set<String> = ["scan", "timer", "present", "outcomeRules", "interactionRules", "interactionTools", "schemaVersion"]
+
+    /// The one game the template plays, decided by its section and the section's own `mode`, with every field
+    /// `L18TemplateWire.game` writes. False when the form can't show it (no single game it has a key for).
+    private static func game(_ a: TemplateAdvancedDraft, into form: inout L18TemplateDraft) -> Bool {
+        let enabled: [String] = a.value.keys.filter { (key: String) -> Bool in !notGames.contains(key) && a.enabled(key) }.sorted()
+        guard !enabled.isEmpty else { return true }
+        guard enabled.count == 1, let section = enabled.first else { return false }
+        func field(_ key: String) -> TemplateAuthoringJSON? { a.value[section]?.object?[key] }
+        func text(_ key: String) -> String { a.text(section, key) }
+        func number(_ key: String) -> Int? { field(key)?.integer }
+        func rows(_ key: String) -> [[String: TemplateAuthoringJSON]] {
+            (field(key)?.array ?? []).compactMap { (row: TemplateAuthoringJSON) -> [String: TemplateAuthoringJSON]? in row.object }
+        }
+        let key: String
+        switch section {
+        case "qa":
+            switch text("mode") {
+            case "TYPE": key = "qaText"
+            case "PICK": key = "qaPick"
+            case "SHOT": key = "qaShot"
+            default: return false
+            }
+        case "diceRoll":
+            key = text("mode") == "d20" ? "d20" : "dice"
+        case "photoCheck":
+            key = text("mode") == "CARD" ? "objectCard" : "photoCheck"
+        default:
+            let keys: [String] = L18TemplateWire.sections.filter { $0.value == section }.map { $0.key }
+            guard keys.count == 1, let only = keys.first else { return false }
+            key = only
+        }
+        form.game = key
+        // The form's list must hold every row the server has: a row the write leaves out (no label, past the form's
+        // limit) would shift the others' own fields. Such a game part is locked.
+        func complete(_ field: String, limit: Int) -> Bool {
+            let all = rows(field)
+            return all.count <= limit && all.allSatisfy { (row: [String: TemplateAuthoringJSON]) -> Bool in
+                !((row["label"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        switch key {
+        case "qaPick": guard complete("options", limit: Int.max) else { return false }
+        case "blindTaste": guard complete("options", limit: 6) else { return false }
+        case "predict": guard complete("options", limit: 4) else { return false }
+        case "random":
+            guard complete("items", limit: Int.max) else { return false }
+            // The write sends each card's label as its content: a card with its own content is not shown here.
+            let own: Bool = rows("items").contains { (row: [String: TemplateAuthoringJSON]) -> Bool in
+                guard let content = row["content"]?.string, !content.isEmpty else { return false }
+                return content != (row["label"]?.string ?? "")
+            }
+            guard !own else { return false }
+        case "photoCheck", "objectCard":
+            let title: String = text("title")
+            if !title.isEmpty, title != form.title { form.gameTitle = title }
+        default:
+            break
+        }
+        switch key {
+        case "qaText":
+            form.question = text("title"); form.answer = text("answerText")
+            form.revealAnswer = field("reveal")?.bool ?? false
+        case "qaPick":
+            form.question = text("title")
+            form.revealAnswer = field("reveal")?.bool ?? false
+            form.options = rows("options").map { (row: [String: TemplateAuthoringJSON]) -> L18TemplateOption in
+                L18TemplateOption(text: row["label"]?.string ?? "", correct: row["correct"]?.bool ?? false)
+            }
+        case "qaShot":
+            form.question = text("title"); form.answer = text("answerText"); form.photoPrompt = text("shotNote")
+        case "blindTaste":
+            form.question = text("title")
+            let answer: String = text("answerKey")
+            form.options = rows("options").map { (row: [String: TemplateAuthoringJSON]) -> L18TemplateOption in
+                L18TemplateOption(text: row["label"]?.string ?? "", correct: !answer.isEmpty && row["key"]?.string == answer)
+            }
+        case "predict":
+            form.question = text("question")
+            form.options = rows("options").map { (row: [String: TemplateAuthoringJSON]) -> L18TemplateOption in
+                L18TemplateOption(text: row["label"]?.string ?? "", correct: false)
+            }
+        case "photoCheck", "objectCard":
+            form.photoPrompt = text("requirement")
+        case "coin":
+            form.question = text("kicker")
+            form.heads = field("heads")?.object?["action"]?.string ?? ""
+            form.tails = field("tails")?.object?["action"]?.string ?? ""
+        case "dice":
+            form.question = text("kicker")
+            var faces: [String] = (field("faces")?.array ?? []).prefix(6).map { (face: TemplateAuthoringJSON) -> String in face.string ?? "" }
+            while faces.count < 6 { faces.append("") }
+            form.faces = faces
+        case "d20":
+            form.question = text("kicker")
+            form.dc = number("dc") ?? form.dc
+            form.bonus = number("modifier") ?? form.bonus
+            let roll: String = text("rollMode")
+            form.roll = ["advantage", "disadvantage"].contains(roll) ? roll : "normal"
+            form.passText = text("successText"); form.failText = text("failText")
+        case "check":
+            let tier: String = text("tier")
+            form.tier = ["easy", "hard"].contains(tier) ? tier : "medium"
+            form.passText = text("successText"); form.failText = text("failText")
+        case "random":
+            let cards: [String] = rows("items").map { (row: [String: TemplateAuthoringJSON]) -> String in row["label"]?.string ?? "" }
+            if !cards.isEmpty { form.cards = cards }
+        case "estimate":
+            form.question = text("title")
+            if field("answer")?.number != nil { form.guess = text("answer") }
+        default:
+            break
+        }
+        if section == "qa" {
+            let image: String = text("imageUrl")
+            if L18TemplateWire.remote(image) { form.questionImage = image }
+        }
+        if L18TemplateWire.triesSections.contains(section), let tries = number("maxTries"), tries > 0 { form.tries = tries }
+        return true
+    }
+}
+
+extension L18PublishLive {
+    func l18LoadTemplate(id: Int, visit: UUID) async -> L18TemplateLoadResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard id > 0, let client = session.playerCapabilityClient() else { return .failed }
+        let raw: SquareGovernanceJSON
+        do {
+            raw = try await TemplateAdoptionService(client: client).authorDetail(templateID: id, myScope: "my")
+        } catch let failure as PlayerCapabilityFailure {
+            switch failure {
+            case .signedOut: return .signedOut
+            case .rejected: return .notOwn
+            default: return .failed
+            }
+        } catch {
+            return .failed
+        }
+        guard let bytes = try? JSONEncoder().encode(raw),
+              let fields = try? JSONDecoder().decode([String: TemplateAuthoringJSON].self, from: bytes) else { return .failed }
+        let form: L18TemplateDraft = L18TemplateRead.form(fields)
+        let loaded: TemplateAuthoringDraft = L18TemplateWire.map(form, mode: .draft).draft
+        guard l18TemplateSaver.prime(visit, templateID: id, edit: L18TemplateEdit(base: fields, loaded: loaded)) else { return .signedOut }
+        return .loaded(form, isDraft: L18TemplateRead.isDraft(fields))
+    }
+}
+
