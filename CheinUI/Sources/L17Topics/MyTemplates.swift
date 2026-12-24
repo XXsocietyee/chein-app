@@ -227,7 +227,7 @@ struct L17MyTemplates: View {
                 .padding(.horizontal, L17Metric.inset)
                 .padding(.bottom, L17Metric.block)
         }
-        .l17BottomBar { dock }
+        .l17BottomBar(overlapping: CheinRadius.xs + CheinRadius.xs / 4) { dock }
         .overlay(alignment: .bottom) { undoLayer }
         .task { await loadMine() }
         .cheinActions(

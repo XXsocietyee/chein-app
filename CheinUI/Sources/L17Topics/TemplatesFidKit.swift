@@ -281,7 +281,8 @@ struct L17TplPage<Trailing: View, Content: View, Dock: View>: View {
     @ViewBuilder
     private func docked<V: View>(_ view: V) -> some View {
         if hasDock {
-            view.l17BottomBar { dock }
+            // Every template dock (`L17TplDock`, the preview dock) has a 10 pt top padding.
+            view.l17BottomBar(overlapping: 10) { dock }
         } else {
             view
         }
