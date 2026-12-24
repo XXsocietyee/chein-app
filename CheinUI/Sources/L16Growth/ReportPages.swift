@@ -307,6 +307,9 @@ fileprivate struct L16RepPill: View {
         }
         .buttonStyle(L16Press())
         .disabled(!enabled || busy)
+        // The whole pill at 38 %, flattened first: without the group the dark text and the white fill fade apart and
+        // the fill shows through the text (pictures 27, 下一步 hardly readable).
+        .compositingGroup()
         .opacity(enabled && !dim ? 1 : 0.38)
         .animation(CheinMotion.glass, value: dim)
         .cheinHaptic(haptic, trigger: taps)
