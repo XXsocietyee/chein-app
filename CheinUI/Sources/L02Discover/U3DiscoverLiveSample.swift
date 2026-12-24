@@ -28,7 +28,8 @@ enum U3DiscoverLive {
         "activity-list": ["live"],
         "search": ["live"],
         "search-results": ["live"],
-        "my-likes": ["live", "live-empty"],
+        // `live-more`: more saved posts and themes than one page (加载更多 on scroll, then 已加载全部).
+        "my-likes": ["live", "live-empty", "live-more"],
         "notifications": ["live", "live-empty"],
         "notify-settings": ["live"]
     ]
@@ -46,6 +47,7 @@ enum U3DiscoverLive {
         let picked = Self.mode(state)
         U3DiscoverLiveSample.shared.mode = picked
         U3DiscoverSocialLiveSample.shared.mode = picked
+        U3DiscoverSocialLiveSample.shared.more = state == "live-more"
         CheinData.register(L02DiscoverData.self, U3DiscoverLiveSample.shared)
         CheinData.register(L02DiscoverSocialData.self, U3DiscoverSocialLiveSample.shared)
     }
@@ -285,6 +287,8 @@ final class U3DiscoverSocialLiveSample: L02DiscoverSocialData {
     static let shared = U3DiscoverSocialLiveSample()
 
     var mode: U3DiscoverLive.Mode = .filled
+    /// `my-likes@live-more`: the saved lists run over more than one page.
+    var more = false
     let isSignedIn = true
 
     private var post = L02LiveSquarePost(
@@ -394,14 +398,47 @@ final class U3DiscoverSocialLiveSample: L02DiscoverSocialData {
         case .failed: return .failed(message: "")
         case .empty: return .empty
         case .filled:
+            if more {
+                let size = L02LiveSaved.pageSize
+                return .loaded(L02LiveSaved(posts: Array(morePosts.prefix(size)), topics: Array(moreTopics.prefix(size)),
+                                            postsHaveMore: morePosts.count > size, topicsHaveMore: moreTopics.count > size,
+                                            scope: "sample", topicsTotal: moreTopics.count))
+            }
             if savedPosts.isEmpty && savedTopics.isEmpty { return .empty }
             return .loaded(L02LiveSaved(posts: savedPosts, topics: savedTopics))
         }
     }
 
+    /// Numbered pages over the `live-more` lists, as the app's readers page them (posts without a total).
+    func savedPage(kind: String, page: Int, size: Int) async -> CheinLoad<L02LiveSavedPage> {
+        guard more, mode == .filled, page > 1, size > 0 else { return .failed(message: "") }
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        let start = (page - 1) * size
+        if kind == "topic" {
+            let rows = Array(moreTopics.dropFirst(start).prefix(size))
+            return .loaded(L02LiveSavedPage(topics: rows, total: moreTopics.count, scope: "sample"))
+        }
+        return .loaded(L02LiveSavedPage(posts: Array(morePosts.dropFirst(start).prefix(size)), scope: "sample"))
+    }
+
+    /// 46 saved posts and 23 themes: three pages and two.
+    private lazy var morePosts: [L02LiveSavedPost] = (0..<46).map { index in
+        let base = savedPosts.isEmpty ? nil : savedPosts[index % savedPosts.count]
+        return L02LiveSavedPost(id: String(8900 - index), author: base?.author ?? "阿柚",
+                                when: U3DiscoverLive.stamp(minutesAgo: Double(60 * (index + 1) * 5)),
+                                text: base?.text ?? "", likes: 12 + index * 3, comments: index % 9,
+                                imageURL: index % 3 == 2 ? nil : base?.imageURL, authorAvatar: base?.authorAvatar)
+    }
+
+    private lazy var moreTopics: [L02LiveSavedTopic] = (0..<23).map { index in
+        let base = savedTopics.isEmpty ? nil : savedTopics[index % savedTopics.count]
+        return L02LiveSavedTopic(id: String(4200 + index), name: "\(base?.name ?? "主题") \(index + 1)", detail: base?.detail ?? "",
+                                 imageURL: base?.imageURL)
+    }
+
     func unsave(kind: String, id: String) async -> L02LiveWrite {
-        if kind == "post" { savedPosts.removeAll { $0.id == id } }
-        if kind == "topic" { savedTopics.removeAll { $0.id == id } }
+        if kind == "post" { savedPosts.removeAll { $0.id == id }; if more { morePosts.removeAll { $0.id == id } } }
+        if kind == "topic" { savedTopics.removeAll { $0.id == id }; if more { moreTopics.removeAll { $0.id == id } } }
         return .done
     }
 
