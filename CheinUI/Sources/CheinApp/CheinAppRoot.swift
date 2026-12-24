@@ -209,11 +209,14 @@ enum L04RootParams {
 /// Which push params reach an L18 page from the root router: publish-topic's seed (name / color / club-ai-plan
 /// desc), and the topic / node / partner ids the live merchant and pricing pages need (wave 3 L18-merchant).
 /// play-session's scope from the pushing lane (票夹 开始游戏: the vetted `topicId` / `activityId`). Without it the
-/// live play has nothing to read and shows 链接已失效.
+/// live play has nothing to read and shows 链接已失效. A `registrationId` (plain digits) comes along only with a scope:
+/// the finish page hands it to journey-report for its 同行席位 row; it never opens or selects a play.
 enum L19RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         guard id == "play-session" else { return [:] }
-        return params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId"].contains(entry.key) }
+        let scope = params.filter { (entry: (key: String, value: String)) -> Bool in ["activityId", "topicId"].contains(entry.key) }
+        guard !scope.isEmpty else { return [:] }
+        return scope.merging(L05SeatsAsk.params(params)) { kept, _ in kept }
     }
 }
 
