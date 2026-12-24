@@ -163,9 +163,17 @@ import Testing
         #expect(L02SMLogic.destination(event) == .event("42"))
     }
 
+    @Test func shopsAndPlacesAreNoButtonWhileThePlaceCardGetsNoParams() {
+        #expect(!L02SMLogic.placeCardTakesParams)
+        let shop = Self.places([Self.point("77", merchant: true)])[0]
+        let place = Self.places([Self.point("78", place: true)])[0]
+        #expect(L02SMLogic.destination(shop) == nil)
+        #expect(L02SMLogic.destination(place) == nil)
+    }
+
     @Test func shopsAndPlacesOpenThePlaceCardWithTheirNode() {
         let shop = Self.places([Self.point("77", merchant: true, address: "南苏州路 1247 号", cover: "https://img.example.invalid/a.jpg")])[0]
-        guard case .placeCard(let params) = L02SMLogic.destination(shop) else { Issue.record("no place card"); return }
+        guard case .placeCard(let params) = L02SMLogic.destination(shop, placeCard: true) else { Issue.record("no place card"); return }
         #expect(params["name"] == "地点 77")
         #expect(params["lat"] == "31.2304")
         #expect(params["lng"] == "121.4737")
@@ -173,7 +181,7 @@ import Testing
         #expect(params["poi"] == "77")
         #expect(params["photo"] == "https://img.example.invalid/a.jpg")
         let place = Self.places([Self.point("78", place: true, cover: "http://img.example.invalid/b.jpg")])[0]
-        guard case .placeCard(let other) = L02SMLogic.destination(place) else { Issue.record("no place card"); return }
+        guard case .placeCard(let other) = L02SMLogic.destination(place, placeCard: true) else { Issue.record("no place card"); return }
         #expect(other["addr"] == nil)
         #expect(other["photo"] == nil)
     }

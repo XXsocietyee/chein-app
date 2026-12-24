@@ -188,15 +188,20 @@ enum L02SMLogic {
         return out
     }
 
+    /// The live `place-card` gets its params from another lane. False while `CheinLane.screen` (CheinApp/CheinAppRoot.swift)
+    /// opens the roam lane without params: the card would only say there is no place. `poi-detail` is no way either:
+    /// live it never finds a shop. Until then shop and place cards are no button (PR "Shared entries").
+    static let placeCardTakesParams = false
+
     /// Where a card leads: events open `activity-detail`; shops and places open the live `place-card`, which takes
-    /// the city node id. Nothing to open: the card is no button.
-    static func destination(_ place: L02SMPlace) -> L02SMDestination? {
+    /// the city node id, once it gets params. Nothing to open: the card is no button.
+    static func destination(_ place: L02SMPlace, placeCard: Bool = L02SMLogic.placeCardTakesParams) -> L02SMDestination? {
         guard !place.serverID.isEmpty else { return nil }
         switch place.kind {
         case .event:
             return .event(place.serverID)
         case .shop, .place:
-            guard !place.name.isEmpty, usable(latitude: place.latitude, longitude: place.longitude) else { return nil }
+            guard placeCard, !place.name.isEmpty, usable(latitude: place.latitude, longitude: place.longitude) else { return nil }
             // PlaceCardPlace.Key (L03RoamLive/PlaceCardModel.swift); lanes cannot import that module.
             var params = ["name": place.name, "lat": String(place.latitude), "lng": String(place.longitude)]
             if !place.address.isEmpty { params["addr"] = place.address }

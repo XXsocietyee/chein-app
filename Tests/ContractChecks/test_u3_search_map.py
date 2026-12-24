@@ -86,6 +86,13 @@ class SearchMapLiveTests(unittest.TestCase):
         self.assertIn('session.open(CheinLink.to("activity-detail"), item: id)', live)
         self.assertNotIn('"poi-detail"', live)
 
+    def test_place_card_only_once_the_roam_lane_gets_params(self):
+        root = read(ROOT / 'CheinUI/Sources/CheinApp/CheinAppRoot.swift')
+        drops = 'case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))' in root
+        live = strip_comments(read(LIVE))
+        if drops:
+            self.assertIn('static let placeCardTakesParams = false', live)
+
     def test_location_only_after_a_tap(self):
         live = strip_comments(read(LIVE))
         self.assertEqual(live.count('l02Locate()'), 1)
