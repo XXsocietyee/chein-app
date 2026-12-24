@@ -2,8 +2,6 @@ import SwiftUI
 import CheinDesign
 import CheinAssets
 
-private let xmasRed = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
-
 // Shared pieces for journey-xmas / journey-xmas-city (prototype lane CSS: §snow §knit §xr §mapwrap §rt-x §rt-start §pill).
 
 /// Spacing derived from the prototype's lane CSS, expressed as token math.
@@ -26,6 +24,9 @@ enum L05XmsTheme {
     private static func rgb(_ hex: UInt32) -> Color {
         Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
+
+    /// The red of the knitted band (#FF453A, the old seal ink; the theme keeps it).
+    static let knitRed = rgb(0xFF453A)
 
     /// Route colours A–D: #7CC8FF (the blue of route A), #FF8FB1, #B9A2FF, #7FE3C4.
     static let routes: [Color] = [rgb(0x7CC8FF), rgb(0xFF8FB1), rgb(0xB9A2FF), rgb(0x7FE3C4)]
@@ -317,7 +318,7 @@ struct L05XmsKnit: View {
     var body: some View {
         Canvas { context, size in
             let whole = Path(CGRect(origin: .zero, size: size))
-            context.fill(whole, with: .color(xmasRed))
+            context.fill(whole, with: .color(L05XmsTheme.knitRed))
             context.fill(whole, with: .color(CheinColor.primaryText.opacity(0.52)))
             let band = (CheinRadius.xs + CheinRadius.s) / 2 * CGFloat(2).squareRoot()
             var start = -size.height
