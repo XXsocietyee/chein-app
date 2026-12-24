@@ -445,7 +445,7 @@ struct L13OrderDetailPage: View {
             .padding(.top, 4)
             .accessibilityElement(children: .combine)
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                L13StatusDot(title: status.text.text(lang), color: tone.color, live: tone.live, style: .subhead, emphasized: true)
+                L13StatusDot(title: (session.data != nil ? order.statusText : status.text).text(lang), color: tone.color, live: tone.live, style: .subhead, emphasized: true)
                 if let line = statusLine {
                     Text(line.text(lang))
                         .font(.chein(.subhead))
@@ -493,6 +493,8 @@ struct L13OrderDetailPage: View {
             // The status itself already says 待支付.
             return nil
         case .notStarted:
+            // A pass that can be used has no start to wait for.
+            if order.free, order.statusTag != nil { return nil }
             if order.free { return CheinCopy(zh: "免费报名 · 开场前可取消", en: "Free · cancel before the start") }
             if session.data == nil { return CheinCopy(zh: "可申请退款至 12月11日 19:30", en: "Refundable until Dec 11, 19:30") }
             guard let line = order.facts?.refundDeadline?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty else { return nil }
@@ -501,8 +503,10 @@ struct L13OrderDetailPage: View {
             return CheinCopy(zh: "已首次扫码", en: "First check-in done")
         case .completed:
             if walletExpired { return L13Copy.expiredWallet }
+            if order.statusTag != nil { return nil }
             return CheinCopy(zh: "本次路线已结束", en: "This route has ended")
         case .refunding:
+            if order.statusTag != nil { return CheinCopy(zh: "1–3 个工作日", en: "1–3 days") }
             return CheinCopy(zh: "退款审核中 · 1–3 个工作日", en: "Refund under review · 1–3 days")
         case .refunded:
             return CheinCopy(zh: "已原路退回微信", en: "Refunded to WeChat")

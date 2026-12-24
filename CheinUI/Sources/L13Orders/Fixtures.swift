@@ -129,13 +129,16 @@ public struct L13Order: Identifiable, Sendable {
     public var seatsRegistration: String?
     /// Live only: the organiser's club id from the order read (`club.id`); nil when the order names none. Sample nil.
     var clubID: String?
+    /// Live only: the exact word where one state has several (可使用, 已结束, 活动已取消, 退款审核中). Nil: the state's own.
+    var statusTag: CheinCopy?
 
     public init(id: String, title: CheinCopy, mode: CheinCopy, modeTone: L13Tone, when: CheinCopy, address: CheinCopy?,
                 status: L13OrderStatus, price: Double, qty: Int, points: Int, pointYuan: Double, number: String,
                 ticket: CheinCopy, org: CheinCopy, team: Bool, free: Bool, reason: CheinCopy?,
                 transactionID: String? = nil, canRefund: Bool? = nil, facts: L13OrderFacts? = nil,
                 paymentLabel: String? = nil, coverURL: String? = nil, invoice: L13InvoiceStatus? = nil,
-                play: [String: String] = [:], clubID: String? = nil) {
+                play: [String: String] = [:], clubID: String? = nil, statusTag: CheinCopy? = nil) {
+        self.statusTag = statusTag
         self.id = id; self.title = title; self.mode = mode; self.modeTone = modeTone; self.when = when
         self.address = address; self.status = status; self.price = price; self.qty = qty; self.points = points
         self.pointYuan = pointYuan; self.number = number; self.ticket = ticket; self.org = org; self.team = team
@@ -144,6 +147,7 @@ public struct L13Order: Identifiable, Sendable {
         self.play = play; self.clubID = clubID
     }
 
+    var statusText: CheinCopy { statusTag ?? status.text }
     var gross: Double { price * Double(qty) }
     var wechat: Double { gross - pointYuan }
     var family: Bool { ticket.zh.contains("亲子") }
