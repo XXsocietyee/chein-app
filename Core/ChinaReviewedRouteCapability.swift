@@ -938,6 +938,7 @@ public enum ChinaReviewedRouteCapability {
     /// Other hosts, including every test double, are unchanged.
     /// The age range check comes first and counts for every host (`AgeSessionGate`).
     public static func refuseUnwiredChinaProduction(_ request: URLRequest) throws {
+        try AIFeatureRoutes.refuse(request) // every host
         try AgeSessionGate.shared.refuse(request)
         guard let url = request.url, targetsChinaProduction(url) else { return }
         // The order-list path is a player read. A write on that path is not admitted.
