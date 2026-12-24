@@ -1298,7 +1298,7 @@ struct L17ProjectDetail: View {
                     .padding(.top, 20)
                     .l17ProjRise(1)
                 // A row with only 更多 (a live route) repeats the bar's menu: no row and no gap then.
-                if quickCount >= 2 {
+                if L17ProjTools.drawsRow(tools) {
                     quickActions
                         .padding(.top, 26)
                         .l17ProjRise(2)
@@ -1309,9 +1309,11 @@ struct L17ProjectDetail: View {
                     progress.l17ProjRise(5)
                     auditPreview.l17ProjRise(6)
                 }
-                playerRow
-                    .padding(.top, 28)
-                    .l17ProjRise(7)
+                if !liveMode || livePlayerPage != nil {
+                    playerRow
+                        .padding(.top, 28)
+                        .l17ProjRise(7)
+                }
                 rules
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.top, L17Metric.stack)
@@ -1479,14 +1481,11 @@ struct L17ProjectDetail: View {
     /// target (`L17ProjTools.live`), the review host its sample sheets.
     private var tools: [L17ProjTool] {
         if liveMode, let ref = liveRef {
-            return L17ProjTools.live(kind: ref.kind, serverID: ref.id, link: liveShare?.link)
+            return L17ProjTools.live(kind: ref.kind, serverID: ref.id, link: liveShare?.link, more: !editActions.isEmpty)
         }
         if liveMode { return [.more] }
         return L17ProjTools.sample(samplesAllowed: CheinData.samplesAllowed)
     }
-
-    /// The items `quickActions` draws.
-    private var quickCount: Int { tools.count }
 
     /// `.r2a-acts`: five 56 pt round actions over 13 pt labels, equal columns.
     private var quickActions: some View {
@@ -1637,10 +1636,18 @@ struct L17ProjectDetail: View {
     }
 
     /// The player-view row: cover thumb, title, 查看玩家视角, chevron.
+    /// 查看玩家视角. Live: the row's own player page, only while players can open it (`playerRowShown`).
     private var playerRow: some View {
         L17ProjGroup {
             L17ProjRow(title: project.title, subtitle: L17Copy("查看玩家视角", "See the player view"), action: {
-                session.go("topic-detail", params: ["id": playerTopicID, "host": "1"])
+                if liveMode {
+                    guard let target = livePlayerPage else { return }
+                    var params: [String: String] = target.params
+                    if target.page == "topic-detail" { params["host"] = "1" }
+                    session.go(target.page, params: params)
+                } else {
+                    session.go("topic-detail", params: ["id": playerTopicID, "host": "1"])
+                }
             }) {
                 L17ProjThumb(symbol: project.symbol, picture: project.cover)
             }
@@ -1852,6 +1859,7 @@ struct L17ProjectDetail: View {
             switch action.id {
             case "detail-edit": return liveEdit(action)
             case "detail-price": return nil
+            case "detail-player": return livePlayer(action)
             case "detail-share": return canShare ? action : nil
             case "detail-off":
                 guard L17Live.projectWrites else { return nil }
@@ -1888,11 +1896,14 @@ struct L17ProjectDetail: View {
 
     private var editActions: [L17ProjAction] {
         guard liveMode else { return sampleEditActions }
+        guard let ref = liveRef else { return [] }
+        let kept: [String] = L17ProjTools.liveMoreIDs(kind: ref.kind, serverID: ref.id, status: status)
         return sampleEditActions.compactMap { (action: L17ProjAction) -> L17ProjAction? in
+            guard kept.contains(action.id) else { return nil }
             switch action.id {
             case "qa-edit": return liveEdit(action)
-            case "qa-price": return nil
-            default: return action
+            case "qa-player": return livePlayer(action)
+            default: return nil
             }
         }
     }
@@ -1908,6 +1919,19 @@ struct L17ProjectDetail: View {
     }
 
     /// The route's own edit (`openEdit`); an event has no edit page (nil).
+    /// 查看玩家视角 of a live row: its own player page (`L17ProjTools.playerPage`), never the sample theme.
+    private func livePlayer(_ action: L17ProjAction) -> L17ProjAction? {
+        guard let target = livePlayerPage else { return nil }
+        var opened: L17ProjAction = action
+        opened.run = { session.go(target.page, params: target.params) }
+        return opened
+    }
+
+    private var livePlayerPage: (page: String, params: [String: String])? {
+        guard let ref = liveRef else { return nil }
+        return L17ProjTools.playerPage(kind: ref.kind, serverID: ref.id, status: status)
+    }
+
     private func liveEdit(_ action: L17ProjAction) -> L17ProjAction? {
         guard let ref = liveRef, ref.kind == "topic" else { return nil }
         var opened: L17ProjAction = action
@@ -2024,12 +2048,41 @@ enum L17ProjTools {
         }
     }
 
-    /// The tools of a live row: those with a real target, then 更多.
-    static func live(kind: String, serverID: Int, link: String?) -> [L17ProjTool] {
+    /// The tools of a live row: those with a real target, then 更多 while its menu has an item.
+    static func live(kind: String, serverID: Int, link: String?, more: Bool = true) -> [L17ProjTool] {
         let real: [L17ProjTool] = L17ProjTool.allCases.filter { (tool: L17ProjTool) -> Bool in
             liveTarget(tool, kind: kind, serverID: serverID, link: link) != nil
         }
-        return real + [.more]
+        return more ? real + [.more] : real
+    }
+
+    /// The row is drawn only with a tool besides 更多 (更多 alone repeats the bar's menu).
+    static func drawsRow(_ tools: [L17ProjTool]) -> Bool {
+        tools.contains { (tool: L17ProjTool) -> Bool in tool != .more }
+    }
+
+    /// The statuses in which players can open a live theme or event (as 分享).
+    static let playerStatuses: Set<String> = ["进行中", "报名中", "已上架"]
+
+    /// 查看玩家视角 of a live row: a theme opens `topic-detail`, an event `activity-detail`, each with its server id in
+    /// `id` (the param both pages read). Nil while players can't open it (draft, in review, unlisted) or without an id.
+    static func playerPage(kind: String, serverID: Int, status: String) -> (page: String, params: [String: String])? {
+        guard serverID > 0, playerStatuses.contains(status) else { return nil }
+        switch kind {
+        case "topic": return ("topic-detail", ["id": String(serverID)])
+        case "activity": return ("activity-detail", ["id": String(serverID)])
+        default: return nil
+        }
+    }
+
+    /// The items 更多 keeps for a live row: 编辑 for a theme (its own edit page), 查看玩家视角 where players can open
+    /// it. 定价 has no live read or write; 票种 (`topic-tickets`) reads the public theme list, not this theme's
+    /// ticket types, so neither is offered.
+    static func liveMoreIDs(kind: String, serverID: Int, status: String) -> [String] {
+        var ids: [String] = []
+        if kind == "topic" { ids.append("qa-edit") }
+        if playerPage(kind: kind, serverID: serverID, status: status) != nil { ids.append("qa-player") }
+        return ids
     }
 
     /// The review host: the sample sheets, the sample QR where samples are allowed, 更多.

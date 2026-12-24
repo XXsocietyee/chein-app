@@ -59,4 +59,62 @@ import Testing
     @Test func theQRIsDrawnFromTheLink() {
         #expect(L17ThemeQR.image(for: "") == nil)
     }
+
+    // 更多 on a live row: 编辑 for a theme, 查看玩家视角 only where players can open it, never 定价 or 票种.
+
+    @Test func aLiveThemeOnSale() {
+        let more: [String] = L17ProjTools.liveMoreIDs(kind: "topic", serverID: 12, status: "进行中")
+        #expect(more == ["qa-edit", "qa-player"])
+        #expect(!more.contains("qa-tickets"))
+        #expect(!more.contains("qa-price"))
+        let player = L17ProjTools.playerPage(kind: "topic", serverID: 12, status: "进行中")
+        #expect(player?.page == "topic-detail")
+        #expect(player?.params == ["id": "12"])
+        let tools: [L17ProjTool] = L17ProjTools.live(kind: "topic", serverID: 12, link: link, more: !more.isEmpty)
+        #expect(tools == [.merchants, .qr, .more])
+        #expect(L17ProjTools.drawsRow(tools))
+    }
+
+    @Test func aLiveThemeUnderReview() {
+        let more: [String] = L17ProjTools.liveMoreIDs(kind: "topic", serverID: 12, status: "审核中")
+        #expect(more == ["qa-edit"])
+        #expect(L17ProjTools.playerPage(kind: "topic", serverID: 12, status: "审核中")?.page == nil)
+        // Under review there is no share link, so no QR.
+        let tools: [L17ProjTool] = L17ProjTools.live(kind: "topic", serverID: 12, link: nil, more: !more.isEmpty)
+        #expect(tools == [.merchants, .more])
+        #expect(L17ProjTools.drawsRow(tools))
+    }
+
+    @Test func aLiveEventOnSale() {
+        let more: [String] = L17ProjTools.liveMoreIDs(kind: "activity", serverID: 411, status: "报名中")
+        #expect(more == ["qa-player"])
+        let player = L17ProjTools.playerPage(kind: "activity", serverID: 411, status: "报名中")
+        #expect(player?.page == "activity-detail")
+        #expect(player?.params == ["id": "411"])
+        // An event has no merchant page and no QR here: only 更多, so no row.
+        let tools: [L17ProjTool] = L17ProjTools.live(kind: "activity", serverID: 411, link: nil, more: !more.isEmpty)
+        #expect(tools == [.more])
+        #expect(!L17ProjTools.drawsRow(tools))
+    }
+
+    @Test func aLiveEventDraft() {
+        let more: [String] = L17ProjTools.liveMoreIDs(kind: "activity", serverID: 411, status: "草稿")
+        #expect(more.isEmpty)
+        #expect(L17ProjTools.playerPage(kind: "activity", serverID: 411, status: "草稿")?.page == nil)
+        // An empty menu: no 更多, and with no tool left no row.
+        let tools: [L17ProjTool] = L17ProjTools.live(kind: "activity", serverID: 411, link: nil, more: !more.isEmpty)
+        #expect(tools.isEmpty)
+        #expect(!L17ProjTools.drawsRow(tools))
+    }
+
+    @Test func theSampleThemeIsNeverAPlayerPageOfALiveRow() {
+        for kind in ["topic", "activity", "template"] {
+            for status in ["进行中", "报名中", "已上架", "已下架", "审核中", "未通过", "草稿"] {
+                let player = L17ProjTools.playerPage(kind: kind, serverID: 7, status: status)
+                #expect(player?.params["id"] != "t1")
+            }
+        }
+        #expect(L17ProjTools.playerPage(kind: "topic", serverID: 0, status: "进行中")?.page == nil)
+        #expect(L17ProjTools.playerPage(kind: "template", serverID: 7, status: "进行中")?.page == nil)
+    }
 }
