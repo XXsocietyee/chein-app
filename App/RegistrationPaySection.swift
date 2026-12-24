@@ -413,8 +413,9 @@ extension EnvironmentValues {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("registration.pay.submitting")
-        case .blocked(let reason, _):
-            Text(verbatim: blockedCopy(reason))
+        case .blocked(let reason, let message):
+            // A refusal says why (ui-3 review 12-24): the server's sentence, else the fixed copy.
+            Text(verbatim: Self.sentence(message) ?? blockedCopy(reason))
                 .cyText(.body)
                 .foregroundStyle(CheinPaper.ink2)
                 .accessibilityIdentifier("registration.pay.blocked")
@@ -435,9 +436,9 @@ extension EnvironmentValues {
                     .accessibilityIdentifier("registration.pay.rebuild")
                 }
             }
-        case .rejected:
+        case .rejected(_, let message):
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: s("registration.pay.r3.unavailable"))
+                Text(verbatim: Self.sentence(message) ?? s("registration.pay.r3.unavailable"))
                     .cyText(.body)
                     .foregroundStyle(CheinPaper.ink2)
                     .accessibilityIdentifier("registration.pay.rejected")
@@ -458,6 +459,12 @@ extension EnvironmentValues {
             }
             .preference(key: RegistrationPayUnknownKey.self, value: true)
         }
+    }
+
+    /// A non-empty server sentence of a refusal; nil falls back to the fixed copy.
+    static func sentence(_ message: String?) -> String? {
+        guard let text = message?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
     }
 
     private func blockedCopy(_ reason: RegistrationPayBlockReason) -> String {

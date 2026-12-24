@@ -432,12 +432,16 @@ public struct L11LiveConsentLine: View {
 /// One short line in the dock above the button (the reason it cannot act yet, 商家暂停营业 …).
 public struct L11LiveDockLine: View {
     private let text: String
+    private let detail: String?
     private let symbol: String
     private let actionTitle: String?
     private let action: (() -> Void)?
 
-    public init(_ text: String, symbol: String = "info.circle", actionTitle: String? = nil, action: (() -> Void)? = nil) {
+    /// `detail`: the one line under a short title, e.g. the server's reason for a refusal (ui-3 review 12-24).
+    public init(_ text: String, detail: String? = nil, symbol: String = "info.circle", actionTitle: String? = nil,
+                action: (() -> Void)? = nil) {
         self.text = text
+        self.detail = detail
         self.symbol = symbol
         self.actionTitle = actionTitle
         self.action = action
@@ -447,9 +451,16 @@ public struct L11LiveDockLine: View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
                 .accessibilityHidden(true)
-            Text(text)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail, !detail.isEmpty {
+                    Text(detail)
+                        .foregroundStyle(CheinPaper.ink3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
                     .font(.chein(.caption, weight: .semibold))

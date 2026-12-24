@@ -109,5 +109,30 @@ class PictureStateTests(unittest.TestCase):
         self.assertIn("CheinData.samplesAllowed", sample)
 
 
+class RefusalTests(unittest.TestCase):
+    """ui-3 review 12-24 point 1: a failed load gets the fixed line and 重试; a refusal says why in one line."""
+
+    def test_dock_refusal_line_carries_the_server_sentence_and_its_action(self):
+        sheet = read(SHEET)
+        banner = sheet.split("@ViewBuilder private var submitFailureBanner: some View {")[1].split("/// MP `handlePayment`")[0]
+        self.assertIn("detail: failure.subtitle.map { CoreLoopCopy(locale: locale).tr($0) }", banner)
+        self.assertIn("return quoteRetryOffered ? appLocalized(\"registration.sheet.refetchPrice\", locale: locale) : nil", banner)
+        self.assertIn("if failure.quoteRefusal { return quoteRetryAction() }", banner)
+
+    def test_fee_card_adds_no_second_message_for_a_refusal(self):
+        sheet = read(SHEET)
+        unavailable = sheet.split("case .unavailable:\n                    // A failed load")[1].split("case .idle, .loading:")[0]
+        self.assertIn("if !quoteRefused {", unavailable)
+
+    def test_promo_and_payment_refusals_say_why(self):
+        sheet = read(SHEET)
+        self.assertIn("return TopicPurchaseCheckout.playerRefusal(message) ?? PlayCloseCopy.text(\"优惠码无效或已过期\"", sheet)
+        pay = read("App/RegistrationPaySection.swift")
+        self.assertIn("Text(verbatim: Self.sentence(message) ?? blockedCopy(reason))", pay)
+        self.assertIn("Text(verbatim: Self.sentence(message) ?? s(\"registration.pay.r3.unavailable\"))", pay)
+        alipay = read("App/RegistrationAlipayPayRows.swift")
+        self.assertIn("if let text = RegistrationPaySection.sentence(message) {", alipay)
+
+
 if __name__ == "__main__":
     unittest.main()

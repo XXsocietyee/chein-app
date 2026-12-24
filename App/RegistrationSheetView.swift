@@ -1112,7 +1112,8 @@ struct RegistrationSheetView: View {
         return nil
     }
 
-    /// The title only (暂不可报名 / 这次报名还没完成): no server sentence on screen (standard C).
+    /// The short title (暂不可报名 / 这次报名还没完成). A refusal is a business answer: its server sentence is the one
+    /// line under the title (ui-3 review 12-24, as the mini-program); a failed load keeps the fixed line and 重试.
     private func submitFailureTitle(_ failure: RegistrationSubmitFailure) -> String {
         let key: String.LocalizationValue = failure.quoteRefusal ? "mpfresh.registration.submitRefused" : "mpfresh.registration.submitIncomplete"
         return String(localized: LocalizedStringResource(key, table: "MpFresh", locale: locale))
@@ -1122,14 +1123,23 @@ struct RegistrationSheetView: View {
     /// otherwise 重新提交 runs the same path as before (`resubmitRegistration`).
     @ViewBuilder private var submitFailureBanner: some View {
         if let failure = submitFailure {
-            L11LiveDockLine(submitFailureTitle(failure), symbol: "exclamationmark.triangle",
-                            actionTitle: failure.quoteRefusal ? nil : String(localized: LocalizedStringResource("mpfresh.registration.resubmit", table: "MpFresh", locale: locale)),
+            L11LiveDockLine(submitFailureTitle(failure), detail: failure.subtitle.map { CoreLoopCopy(locale: locale).tr($0) },
+                            symbol: "exclamationmark.triangle",
+                            actionTitle: submitFailureActionTitle(failure),
                             action: resubmitAction(failure))
                 .accessibilityIdentifier("registration.form.submitError")
         }
     }
+    /// 重新提交 for a sign-up that did not finish; a refused price keeps 重新获取价格 when the notice offers it (the
+    /// reason line it rode on is not drawn while this line already says why).
+    private func submitFailureActionTitle(_ failure: RegistrationSubmitFailure) -> String? {
+        if failure.quoteRefusal {
+            return quoteRetryOffered ? appLocalized("registration.sheet.refetchPrice", locale: locale) : nil
+        }
+        return String(localized: LocalizedStringResource("mpfresh.registration.resubmit", table: "MpFresh", locale: locale))
+    }
     private func resubmitAction(_ failure: RegistrationSubmitFailure) -> (() -> Void)? {
-        guard !failure.quoteRefusal else { return nil }
+        if failure.quoteRefusal { return quoteRetryAction() }
         return { resubmitRegistration() }
     }
 
@@ -1509,14 +1519,21 @@ struct RegistrationSheetView: View {
                     }
                     if !quote.isUsableForCreate { Text(verbatim: PlayCloseCopy.text("报价加载失败", "Couldn’t load the price", locale)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2) }
                 case .unavailable:
-                    // Quote failed: one line and 重试 (no server sentence on screen); the request reference stays (RM-02).
-                    quoteRetryRow(PlayCloseCopy.text("报价加载失败", "Couldn’t load the price", locale))
-                    if let row = RequestReferenceRow(pathFragment: "/api/registration/quote") { row }
+                    // A failed load: the fixed line and 重试; the request reference stays (RM-02). A refusal is said once,
+                    // in the dock with the server's sentence, so the card adds no second message (ui-3 review 12-24).
+                    if !quoteRefused {
+                        quoteRetryRow(PlayCloseCopy.text("报价加载失败", "Couldn’t load the price", locale))
+                        if let row = RequestReferenceRow(pathFragment: "/api/registration/quote") { row }
+                    }
                 case .idle, .loading:
                     quoteRetryRow(appLocalized("registration.form.quoteNeeded", locale: locale))
                 }
             }
         } header: { Text(verbatim: PlayCloseCopy.text("费用", "Price", locale)) }
+    }
+    private var quoteRefused: Bool {
+        if case .refused = flow.quotePhase { return true }
+        return false
     }
     /// One line with 重试 that reads the quote again (same request as before, `flow.requestQuote()`).
     private func quoteRetryRow(_ text: String) -> some View {
@@ -1672,9 +1689,9 @@ struct RegistrationSheetView: View {
         switch flow.promoIssue {
         case .none: return nil
         case .empty?: return appLocalized("topicPurchase.promoRequired", locale: locale)
-        case .notApplied?:
-            // No server sentence on screen: the approved line 优惠码无效或已过期.
-            return PlayCloseCopy.text("优惠码无效或已过期", "Invalid or expired code", locale)
+        case .notApplied(let message)?:
+            // A refusal: the server's reason when it gives one, else the approved line 优惠码无效或已过期.
+            return TopicPurchaseCheckout.playerRefusal(message) ?? PlayCloseCopy.text("优惠码无效或已过期", "Invalid or expired code", locale)
         case .network?: return appLocalized("pqsocial.registration.promo.network", locale: locale)
         }
     }

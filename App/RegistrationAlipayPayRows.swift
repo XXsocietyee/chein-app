@@ -200,8 +200,12 @@ extension EnvironmentValues {
 
     @ViewBuilder private func rejectedRows(_ message: String?) -> some View {
         Group {
-            // ui-3: no server sentence on screen.
-            Text("alipay.pay.rejected")
+            // A refusal says why (ui-3 review 12-24): the server's sentence, else the fixed line.
+            if let text = RegistrationPaySection.sentence(message) {
+                Text(verbatim: text)
+            } else {
+                Text("alipay.pay.rejected")
+            }
         }
         .foregroundStyle(CheinPaper.ink2)
         .accessibilityIdentifier("registration.pay.alipay.rejected")
