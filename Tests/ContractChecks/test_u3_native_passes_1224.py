@@ -76,6 +76,17 @@ class Row27PassPagesPullToRefresh(unittest.TestCase):
             i = text.index(".refreshable { await pull() }")
             self.assertNotIn("Lazy", text[max(0, i - 200):i], name)
 
+    def test_a_stale_or_cancelled_read_says_nothing(self):
+        library = read(L12 + "LibraryScreen.swift")
+        load = between(library, "private func loadLive(quiet: Bool = false) async -> Bool {", "private func pull() async {")
+        self.assertIn("let kind = libraryKind", load)
+        after = load[load.index("await data.library(kind: kind)"):]
+        self.assertLess(after.index("guard kind == libraryKind else { return true }"), after.index("switch result {"))
+        for name, call in (("MarketScreen.swift", "await data.market()"), ("MembershipScreen.swift", "await data.membership()")):
+            load = read(L12 + name)
+            after = load[load.index(call):]
+            self.assertLess(after.index("guard !Task.isCancelled else { return true }"), after.index("switch result {"), name)
+
 
 class Row31WalletPullToRefresh(unittest.TestCase):
     """31: the live wallet server pages refresh on a pull; a failed pull keeps the rows and says 加载失败."""

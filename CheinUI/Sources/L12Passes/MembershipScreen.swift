@@ -72,6 +72,8 @@ struct MarketMembershipScreen: View {
         guard let data = L12Live.data else { return true }
         if !quiet { live = "loading" }
         let result = await data.membership()
+        // Left the page during the read: no state change and no message.
+        guard !Task.isCancelled else { return true }
         switch result {
         case .loaded(let value):
             feed = value

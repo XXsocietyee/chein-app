@@ -52,14 +52,19 @@ struct MarketLibraryScreen: View {
         .task(id: tab) { await loadLive() }
     }
 
+    /// The server `kind` of the tab now shown.
+    private var libraryKind: String { tab == 1 ? "city" : tab == 2 ? "free" : "all" }
+
     /// False only when the read failed. A quiet read (pull to refresh) keeps the themes already on screen.
     @discardableResult
     private func loadLive(quiet: Bool = false) async -> Bool {
         guard let data = L12Live.data else { return true }
-        let kind = tab == 1 ? "city" : tab == 2 ? "free" : "all"
+        let kind = libraryKind
         if !quiet { live = "loading" }
         let result = await data.library(kind: kind)
         guard !Task.isCancelled else { return true }
+        // The tab changed during the read (a pull keeps running): its answer is for another tab, drop it.
+        guard kind == libraryKind else { return true }
         switch result {
         case .loaded(let values):
             feed = values.map(L12Live.theme)

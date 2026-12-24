@@ -163,6 +163,8 @@ struct MarketScreen: View {
         }
         if !quiet { live = "loading" }
         let result = await data.market()
+        // Left the page during the read: no state change and no message.
+        guard !Task.isCancelled else { return true }
         switch result {
         case .loaded(let value):
             feed = value
