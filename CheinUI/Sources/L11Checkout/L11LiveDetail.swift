@@ -250,7 +250,8 @@ struct L11LiveDetailPage: View {
         case "error":
             L11Status(
                 systemImage: "wifi.slash",
-                title: t("活动没能打开", "Couldn’t open this event"),
+                // HTML zzz-r2-1219f.js :84 (activity) and :184 (official): the official page says what failed.
+                title: isOfficial ? t("活动详情加载失败", "Couldn’t load this event") : t("活动没能打开", "Couldn’t open this event"),
                 detail: t("检查网络后重试", "Check your connection and try again"),
                 actionTitle: t("重试", "Try again"),
                 busy: reloading,

@@ -115,5 +115,23 @@ class SweepSwitchedOffButtons(unittest.TestCase):
         self.assertNotIn("0.6)", pill)
 
 
+class SweepErrorStates(unittest.TestCase):
+    """Sweep: an error says what failed, then 检查网络后重试, then 重试 (R2.error)."""
+
+    def test_live_official_error_says_what_failed(self):
+        live = read("L11LiveDetail.swift")
+        error = live[live.index('case "error":\n            L11Status('):live.index('case "empty" where isOfficial:')]
+        self.assertIn('isOfficial ? t("活动详情加载失败", "Couldn’t load this event")', error)
+        self.assertIn('detail: t("检查网络后重试", "Check your connection and try again")', error)
+        self.assertIn('actionTitle: t("重试", "Try again")', error)
+
+    def test_live_participant_error_has_the_line(self):
+        pick = read("LiveParticipantPick.swift")
+        failed = pick[pick.index("case .failed:"):pick.index("case .ready:")]
+        self.assertIn('title: t("参与人加载失败"', failed)
+        self.assertIn('detail: t("检查网络后重试", "Check your connection and try again")', failed)
+        self.assertIn('actionTitle: t("重试", "Try again")', failed)
+
+
 if __name__ == "__main__":
     unittest.main()
