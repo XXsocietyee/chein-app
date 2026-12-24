@@ -144,15 +144,21 @@ enum L02SMLogic {
         return MKCoordinateRegion(center: point, latitudinalMeters: nearMeters, longitudinalMeters: nearMeters)
     }
 
-    /// 搜索这片区域 shows once the player moved the map a quarter of the view away from what was searched, or zoomed
-    /// out to more than twice the area.
-    /// Only a move by the player counts (`byUser`, `MapCameraPosition.positionedByUser`); `searched` is the region the
-    /// camera really showed once it settled after the app's own move, never the region the app asked for (a phone
-    /// shows a square request about twice as tall).
-    static func showsAreaButton(byUser: Bool, searched: MKCoordinateRegion?, now: MKCoordinateRegion) -> Bool {
-        byUser && movedAway(from: searched, to: now)
+    /// What one settled camera does. `byUser`: `MapCameraPosition.positionedByUser`. After the app's own move
+    /// (`settling`) the region the map really shows becomes what was searched, never the region the app asked for (a
+    /// phone shows a square request about twice as tall). A player's move ends the settling: it is compared with what
+    /// was searched, or, when nothing is stored yet (the first load was interrupted), becomes the base for the next pan.
+    static func settle(byUser: Bool, settling: Bool, searched: MKCoordinateRegion?,
+                       now: MKCoordinateRegion) -> (searched: MKCoordinateRegion?, settling: Bool, showsArea: Bool) {
+        guard byUser else {
+            let base: MKCoordinateRegion? = settling ? Optional(now) : searched
+            return (base, false, false)
+        }
+        guard let searched else { return (now, false, false) }
+        return (searched, false, movedAway(from: searched, to: now))
     }
 
+    /// The map was moved a quarter of the view away from `searched`, or zoomed out to more than twice its area.
     static func movedAway(from searched: MKCoordinateRegion?, to now: MKCoordinateRegion) -> Bool {
         guard let searched else { return false }
         let dLat = abs(now.center.latitude - searched.center.latitude)
@@ -396,17 +402,10 @@ struct L02SearchMapLive: View {
             .environment(\.colorScheme, .dark)
             .onMapCameraChange(frequency: .onEnd) { context in
                 camera = context.region
-                guard position.positionedByUser else {
-                    // The app's own move (a search, 定位, a selected pin): the first settled region after a search is
-                    // what was searched; nothing here shows 搜索这片区域.
-                    if settling {
-                        searched = context.region
-                        settling = false
-                    }
-                    return
-                }
-                if phase == .ready || phase == .empty, script == nil, !showArea,
-                   L02SMLogic.showsAreaButton(byUser: true, searched: searched, now: context.region) {
+                let next = L02SMLogic.settle(byUser: position.positionedByUser, settling: settling, searched: searched, now: context.region)
+                searched = next.searched
+                settling = next.settling
+                if next.showsArea, phase == .ready || phase == .empty, script == nil, !showArea {
                     showArea = true
                 }
             }
@@ -975,8 +974,9 @@ struct L02SearchMapLive: View {
         listID = places.first?.id
         dropToken += 1
         if moveCamera, let region = L02SMLogic.region(places, centre: centre) {
+            // If the camera does not move (the same region again), what it shows now stays what was searched.
             settling = true
-            searched = nil
+            searched = camera
             withAnimation(motion) { position = .region(region) }
         } else if let camera {
             searched = camera
@@ -1074,7 +1074,7 @@ struct L02SearchMapLive: View {
                 area = nil
                 let point = CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude)
                 settling = true
-                searched = nil
+                searched = camera
                 withAnimation(motion) { position = .region(L02SMLogic.region(around: point, span: nil)) }
                 await load(moveCamera: false)
             case .denied:
@@ -1212,7 +1212,7 @@ private struct L02SMCard: View {
 
 // MARK: - Address sheet (00-shared.js `hs-addr`)
 
-/// `hs-addr` with live values (no small map in the sheet, owner 12-24): the place as title, the address, then 苹果地图 (opens
+/// `hs-addr` with live values (no small map in the sheet, ui-3 12-24): the place as title, the address, then 苹果地图 (opens
 /// Apple Maps at the place with `MKMapItem`) and 复制地址 (the real address on the pasteboard; 地址已复制 only after
 /// the pasteboard holds it). Only opened for a place with an address.
 private struct L02SMAddressSheet: View {

@@ -124,23 +124,54 @@ import Testing
         #expect(!L02SMLogic.movedAway(from: nil, to: moved))
     }
 
+    private static let centre = CLLocationCoordinate2D(latitude: 31.2304, longitude: 121.4737)
+    /// Asked for 16 × 16 km; the phone shows 16 km wide and about 35 km high.
+    private static let asked = MKCoordinateRegion(center: centre, latitudinalMeters: 16_000, longitudinalMeters: 16_000)
+    private static let shown = MKCoordinateRegion(center: centre, latitudinalMeters: 35_000, longitudinalMeters: 16_000)
+    private static let panned = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 31.33, longitude: 121.4737), span: shown.span)
+
     @Test func aTallPhoneMapShowsNoButtonUntilThePlayerMoves() {
-        let centre = CLLocationCoordinate2D(latitude: 31.2304, longitude: 121.4737)
-        // Asked for 16 × 16 km; the phone shows 16 km wide and about 35 km high.
-        let asked = MKCoordinateRegion(center: centre, latitudinalMeters: 16_000, longitudinalMeters: 16_000)
-        let shown = MKCoordinateRegion(center: centre, latitudinalMeters: 35_000, longitudinalMeters: 16_000)
-        // The settled region is what was searched: not moved, no button, whoever moved the camera.
-        #expect(!L02SMLogic.showsAreaButton(byUser: false, searched: shown, now: shown))
-        #expect(!L02SMLogic.showsAreaButton(byUser: true, searched: shown, now: shown))
-        // Before it settles there is nothing to compare with.
-        #expect(!L02SMLogic.showsAreaButton(byUser: true, searched: nil, now: shown))
-        // The app's own move (a selected pin near the edge) never shows it.
-        let pinMove = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 31.33, longitude: 121.4737), span: shown.span)
-        #expect(!L02SMLogic.showsAreaButton(byUser: false, searched: shown, now: pinMove))
-        // The player's own pan does.
-        #expect(L02SMLogic.showsAreaButton(byUser: true, searched: shown, now: pinMove))
+        // The app's move settled on the tall region: that is what was searched, no button.
+        let settled = L02SMLogic.settle(byUser: false, settling: true, searched: Self.asked, now: Self.shown)
+        #expect(!settled.showsArea)
+        #expect(!settled.settling)
+        #expect(settled.searched?.span.latitudeDelta == Self.shown.span.latitudeDelta)
+        // Not moved: no button.
+        #expect(!L02SMLogic.settle(byUser: true, settling: false, searched: Self.shown, now: Self.shown).showsArea)
         // The asked square alone would have misfired against the tall view.
-        #expect(L02SMLogic.movedAway(from: asked, to: shown))
+        #expect(L02SMLogic.movedAway(from: Self.asked, to: Self.shown))
+    }
+
+    @Test func anAppMoveNeverShowsTheButton() {
+        // A selected pin near the edge moves the centre; the search base stays.
+        let pin = L02SMLogic.settle(byUser: false, settling: false, searched: Self.shown, now: Self.panned)
+        #expect(!pin.showsArea)
+        #expect(pin.searched?.center.latitude == Self.shown.center.latitude)
+    }
+
+    @Test func noCameraChangeThenAPanStillCounts() {
+        // The search asked for the region already shown: no camera change, settling stays, searched is the shown one.
+        let pan = L02SMLogic.settle(byUser: true, settling: true, searched: Self.shown, now: Self.panned)
+        #expect(pan.showsArea)
+        #expect(!pan.settling)
+    }
+
+    @Test func aPanDuringTheAppsMoveIsComparedWithWhatWasShown() {
+        let pan = L02SMLogic.settle(byUser: true, settling: true, searched: Self.shown, now: Self.panned)
+        #expect(pan.showsArea)
+        #expect(!pan.settling)
+        #expect(pan.searched?.center.latitude == Self.shown.center.latitude)
+    }
+
+    @Test func anInterruptedFirstLoadMakesTheNextPanCount() {
+        // Nothing stored yet: the player's region becomes the base, no button yet.
+        let first = L02SMLogic.settle(byUser: true, settling: true, searched: nil, now: Self.shown)
+        #expect(!first.showsArea)
+        #expect(!first.settling)
+        #expect(first.searched != nil)
+        // The next pan counts.
+        let next = L02SMLogic.settle(byUser: true, settling: first.settling, searched: first.searched, now: Self.panned)
+        #expect(next.showsArea)
     }
 
     // MARK: pin spacing (44 pt)

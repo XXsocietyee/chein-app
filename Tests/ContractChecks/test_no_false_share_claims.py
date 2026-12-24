@@ -56,6 +56,7 @@ REVIEWED = {
     'CheinRoute/CheinPhoneLinkEntry.swift': (1, 'Kit constant CheinPhoneLinkText.copied; every use site is checked where it is said.'),
     # Copy tables: a constant is not a message; its use sites (Type.name) are checked like literals.
     'L02Discover/Session.swift': (5, 'L02Copy table; uses checked by name.'),
+    'L02Discover/L02SearchMapLive.swift': (1, 'L02SMCopy table; L02SMCopy.copied is said only after UIPasteboard.general holds the address.'),
     'L03RoamLive/L03Model.swift': (6, 'L03Text table; uses checked by name.'),
     'L03RoamLive/L03NearbyStates.swift': (1, 'L03NearbyStateCopy table; uses checked by name.'),
     'L03RoamLive/L03Replay.swift': (1, 'L03ReplayText table; uses checked by name.'),
