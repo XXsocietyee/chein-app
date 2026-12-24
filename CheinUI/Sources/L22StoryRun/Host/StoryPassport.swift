@@ -10,16 +10,26 @@ import SwiftUI
 
     /// 不等图：手上有几张印几张，late 是第几版，图又来了就再叫一次。cover 是主题封面。
     static func content(_ page: StoryRunPage, _ run: RunState?, ending: StoryEnding, spot: (Int) -> StoryGeo?, pet: CGImage?, cover: CGImage?, pictures: [URL: CGImage], late: Int) -> SRPassportContent {
-        let stops = page.chapters.flatMap { chapter in held(chapter).map { (stop: $0, chapter: picture(chapter, page)) } }
+        let stops = page.chapters.flatMap { chapter -> [(stop: StoryStop, urls: [URL])] in
+            let common = picture(chapter, page)
+            return held(chapter).map { one in (stop: one.stop, urls: [one.picture, common].compactMap { $0 }) }
+        }
         let home = stops.lazy.compactMap { spot($0.stop.id) }.first
         let photos = Dictionary((page.tools?.stops ?? []).map { ($0.id, $0.photo.flatMap { pictures[$0] }) }, uniquingKeysWith: { $0 ?? $1 })
+        // 图的先后：玩家拍的、这站配图、这一章的图、主题封面。几点到的，走站接口现在没给，不编
+        let walked = stops.map { one -> SRPassportContent.Stop in
+            let at = spot(one.stop.id), point = home.flatMap { h in at.map { metres($0, from: h) } }
+            return SRPassportContent.Stop(name: one.stop.name, day: "", photo: photos[one.stop.id] ?? nil, point: point, picture: one.urls.compactMap { pictures[$0] }.first ?? cover)
+        }
+        let items = things(page, run).map { one -> SRPassportContent.Item in
+            let picture = one.url.flatMap { pictures[$0] } ?? one.keepsake.flatMap(keepsake)
+            return SRPassportContent.Item(name: one.name, picture: picture)
+        }
         var content = SRPassportContent(
             title: page.title, city: page.card.place ?? "", number: run?.card?.serial ?? page.card.serial ?? "",
             date: (run?.card?.completedAt ?? page.card.date).map { String($0.prefix(10)).replacingOccurrences(of: "-", with: ".") } ?? "",
             echo: page.said?.text ?? "", start: [], end: [], kilometres: page.tools?.kilometres.flatMap { Double($0.filter { $0.isNumber || $0 == "." }) },
-            // 几点到的，走站接口现在没给，不编
-            stops: stops.map { s in .init(name: s.stop.name, day: "", photo: photos[s.stop.id] ?? nil, point: home.flatMap { h in spot(s.stop.id).map { metres($0, from: h) } }, picture: s.chapter.flatMap { pictures[$0] } ?? cover) },
-            items: things(page, run).map { one in .init(name: one.name, picture: one.url.flatMap { pictures[$0] } ?? one.keepsake.flatMap(keepsake)) },
+            stops: walked, items: items,
             dice: [run?.start, run?.mid, run?.end].compactMap { $0?.n }, ending: ending.name, sticker: pet,
             walked: SRPassportWords.walked(stops.map { if case .done = $0.stop.state { true } else { false } }), clues: clues(page, run),
             key: StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run)?.key)
@@ -35,10 +45,23 @@ import SwiftUI
         drawn[key] = image
         return image
     }
-    private static func held(_ chapter: StoryChapter) -> [StoryStop] { chapter.blocks.compactMap { if case .stop(let s) = $0.kind { s } else { nil } } }
-    /// 这一章的图：背包、收藏那边用的那张，没有就用正文里的第一张。
+    /// 一章里的站，和跟在它后面的那张配图（做完的站正文里放的那张）。
+    private static func held(_ chapter: StoryChapter) -> [(stop: StoryStop, picture: URL?)] {
+        var all: [(stop: StoryStop, picture: URL?)] = []
+        for block in chapter.blocks {
+            if case .stop(let stop) = block.kind { all.append((stop: stop, picture: nil)) }
+            if case .image(let url, _, _) = block.kind, !all.isEmpty, all[all.count - 1].picture == nil { all[all.count - 1].picture = url }
+        }
+        return all
+    }
+    /// 这一章的图：背包、收藏那边用的那张，没有就用正文里第一站以前的那张。
     private static func picture(_ chapter: StoryChapter, _ page: StoryRunPage) -> URL? {
-        page.tools?.covers[chapter.id] ?? chapter.blocks.lazy.compactMap { if case .image(let url, _, _) = $0.kind { url } else { nil } }.first
+        if let url = page.tools?.covers[chapter.id] { return url }
+        for block in chapter.blocks {
+            if case .stop = block.kind { return nil }
+            if case .image(let url?, _, _) = block.kind { return url }
+        }
+        return nil
     }
 
     /// 背包那一屏格子里的东西，再加做出来的纪念物，最多 12 件。待领取的还没到手，不算。
@@ -72,12 +95,12 @@ import SwiftUI
     }
     static func draw(_ view: some View) -> CGImage? { let r = ImageRenderer(content: view); r.scale = 3; return r.cgImage }
 
-    /// 要下载的图：玩家拍的在前，再是各章的图、东西的图。来一张给一张，取不到的不给。
+    /// 要下载的图：玩家拍的在前，再是各站的配图、各章的图、东西的图。来一张给一张，取不到的不给。
     static func pictures(_ page: StoryRunPage, _ run: RunState?, but known: Set<URL>, got: (URL, CGImage) -> Void) async {
         var urls: [URL] = [], seen = known
-        for url in (page.tools?.stops ?? []).map(\.photo) + page.chapters.filter({ !held($0).isEmpty }).map({ picture($0, page) }) + things(page, run).map(\.url) {
-            if let url, seen.insert(url).inserted { urls.append(url) }
-        }
+        let chapters = page.chapters.filter { !held($0).isEmpty }
+        let photos = (page.tools?.stops ?? []).map(\.photo), stops = chapters.flatMap { held($0).map(\.picture) }, others = chapters.map { picture($0, page) } + things(page, run).map(\.url)
+        for url in (photos + stops + others).compactMap({ $0 }) where seen.insert(url).inserted { urls.append(url) }
         let all = urls
         let came = AsyncStream<(URL, CGImage)> { stream in
             let task = Task {
