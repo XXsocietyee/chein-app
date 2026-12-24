@@ -175,10 +175,11 @@ struct L03NearbyPlaceCard: View {
     var onStage: (String) -> Void
     var onGoHere: () -> Void
     var onStart: () -> Void
+    /// 导航: the page closes the card and hands the place to `L03Chrome.maps` (the kit's map-app rows).
+    var onNavigate: () -> Void
     var say: (CheinCopy) -> Void
     var onClose: () -> Void
     @Environment(\.cheinLang) private var lang
-    @State private var askNav = false
 
     private var showsGame: Bool { game && (stage == "poi-game" || stage == "poi-hint") }
     private var expanded: Bool { stage != "poi" && stage != "poi-back" }
@@ -201,10 +202,6 @@ struct L03NearbyPlaceCard: View {
                 }
             }
         }
-    }
-
-    private var navTitle: String {
-        lang == .en ? "Navigate to \(place.name.en)" : "导航到\(place.name.zh)"
     }
 
     // MARK: Front (`poi`)
@@ -339,13 +336,7 @@ struct L03NearbyPlaceCard: View {
             }
             .padding(.top, L03Measure.tight)
             if showsGame {
-                CheinButton(L03Text.navigate.text(lang), kind: .secondary) { askNav = true }
-                    .confirmationDialog(navTitle, isPresented: $askNav, titleVisibility: .visible) {
-                        Button(L03Text.apple.text(lang)) { onClose(); say(L03Text.openApple) }
-                        Button(L03Text.amap.text(lang)) { onClose(); say(L03Text.openAmap) }
-                        Button(L03Text.tencent.text(lang)) { onClose(); say(L03Text.openTencent) }
-                        Button(L03Text.cancel.text(lang), role: .cancel) {}
-                    }
+                CheinButton(L03Text.navigate.text(lang), kind: .secondary, action: onNavigate)
             }
         } else {
             footer

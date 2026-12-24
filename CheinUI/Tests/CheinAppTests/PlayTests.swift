@@ -54,6 +54,8 @@ import Testing
     let pushed = ["id": "42", "name": "河畔咖啡"]
     #expect(L03RootParams.filter("poi-detail", pushed) == ["id": "42"])
     #expect(L03RootParams.filter("poi-detail", ["poiId": "7", "name": "x"]) == ["poiId": "7"])
+    // std-poi-parts-1224: a shop id from search rows crosses too; the page lets `id` / `poiId` win.
+    #expect(L03RootParams.filter("poi-detail", ["merchantId": "12", "name": "x"]) == ["merchantId": "12"])
     #expect(L03RootParams.filter("roam-start", pushed) == ["id": "42"])
     #expect(L03RootParams.filter("official-route", pushed) == ["id": "42"])
     #expect(L03RootParams.filter("roam-map", pushed).isEmpty)

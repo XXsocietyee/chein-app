@@ -6,7 +6,8 @@ import SwiftUI
 /// `tasks` overlay) and the R4 护照 segment (`zzzz-r4-1219f.js`, `P.roamPassport` in the 漫游 tab).
 enum L01RoamIntroStates {
     /// States drawn on the 漫游护照 segment.
-    static let passportTab: Set<String> = ["passport", "passport-loading", "passport-error", "tasks"]
+    /// `signed-out` too: `intro('signed-out')` selects 漫游护照 (`sel = 1`); 开始漫游 can still be picked.
+    static let passportTab: Set<String> = ["passport", "passport-loading", "passport-error", "tasks", "signed-out"]
     /// States drawn on the 开始漫游 segment (band, tickets and the entry sheets over them).
     static let startTab: Set<String> = [
         "city", "fold", "locate", "loc-error", "continue", "teams-live", "card-map", "card-teams",

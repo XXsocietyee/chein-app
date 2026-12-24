@@ -23,7 +23,7 @@ ALL_PARAMS = {'L06Messages', 'L08Clubs', 'L11Checkout', 'L12Passes', 'L15Account
 NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord', 'L14Wallet'}
 # Filtered lanes: page id -> the keys its root filter lets through (checked against the source below).
 FILTERED = {
-    'L03RoamLive': {'poi-detail': {'id', 'poiId'}, 'roam-start': {'id'}, 'official-route': {'id'}},
+    'L03RoamLive': {'poi-detail': {'id', 'poiId', 'merchantId'}, 'roam-start': {'id'}, 'official-route': {'id'}},
     'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}},
     'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
@@ -139,7 +139,7 @@ class LinksOpenNativePagesTests(unittest.TestCase):
 
     def test_the_filter_model_matches_the_source(self):
         root = read(APP_ROOT)
-        self.assertIn('case "poi-detail": keys = ["id", "poiId"]', root)
+        self.assertIn('case "poi-detail": keys = ["id", "poiId", "merchantId"]', root)
         self.assertIn('case "citynode-code": keys = ["poiId"]', root)
         self.assertIn('case "poi-challenge": keys = ["poiId"]', root)
         self.assertIn('if id == "ticket-wallet" {\n            return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "focusId" }', root)
