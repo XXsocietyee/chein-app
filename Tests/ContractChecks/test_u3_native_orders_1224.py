@@ -374,14 +374,16 @@ class LiveAdapterReturnsUnreachableTests(unittest.TestCase):
         live = (ROOT / 'App/CheinDataL13OrdersLive.swift').read_text(encoding='utf-8')
         self.assertIn('return Self.entryCode(from: coordinator)', live)
         mapping = body(live, 'static func entryCode(from coordinator: VerificationCodeCoordinator) -> L13EntryCode {', '\n    }\n')
-        unreachable = mapping.index('case .failed where coordinator.serverMessage == nil && !coordinator.seatVerified:\n            return .unreachable')
+        unreachable = mapping.index('case .failed where !coordinator.seatVerified\n'
+                                    '            && (coordinator.serverMessage ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:\n'
+                                    '            return .unreachable')
         self.assertLess(unreachable, mapping.index('TicketEntryRefusal.classify('))
         self.assertIn('case .retryable(let message): return .failed(message: message ?? L13LiveText.codeFailed)', mapping)
 
     def test_app_tests_cover_the_three_answers(self):
         tests = (ROOT / 'Tests/AppUnitTests/VerificationPresentationAppTests.swift').read_text(encoding='utf-8')
         for name in ('func testTicketCodeWithoutConnectionIsUnreachable()', 'func testTicketCodeAfterHTTP500IsUnreachable()',
-                     'func testTicketCodeRefusedByTheServerKeepsItsSentence()'):
+                     'func testTicketCodeRefusedByTheServerKeepsItsSentence()', 'func testTicketCodeForAnAlreadyUsedTicketIsAlreadyUsed()'):
             self.assertIn(name, tests)
         self.assertIn('URLError(.notConnectedToInternet)', tests)
         self.assertIn('issueStatus: 500', tests)

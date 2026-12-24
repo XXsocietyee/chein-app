@@ -79,6 +79,12 @@ import L13Orders
         guard case .failed(let message) = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .failed") }
         XCTAssertEqual(message, "该票已退款，入场码不可用")
     }
+    func testTicketCodeForAnAlreadyUsedTicketIsAlreadyUsed() async throws {
+        let model = try entryCodeModel(EntryCodeWire(issueBody: #"{"code":500,"msg":"该票已核销"}"#))
+        await model.present()
+        XCTAssertEqual(model.phase, .failed)
+        guard case .alreadyUsed = L13OrdersLive.entryCode(from: model) else { return XCTFail("expected .alreadyUsed") }
+    }
     private func entryCodeModel(_ wire: EntryCodeWire) throws -> VerificationCodeCoordinator {
         let base = try XCTUnwrap(URL(string: "https://example.test/entry-code/"))
         let context = RuntimeDependencyContext(market: .china, baseURL: base, role: "PLAYER",

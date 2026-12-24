@@ -155,7 +155,9 @@ final class L13OrdersLive: L13OrdersData {
             return .chooseSeat(count: coordinator.seatCount)
         case .login:
             return .needsSignIn
-        case .failed where coordinator.serverMessage == nil && !coordinator.seatVerified:
+        // A scanned seat (`seatVerified`) still ends as 已签到 through the classification below.
+        case .failed where !coordinator.seatVerified
+            && (coordinator.serverMessage ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
             return .unreachable
         default:
             // O8: an already-scanned ticket shows 已签到, not a retryable error (duplicate check-in refused).
