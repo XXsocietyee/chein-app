@@ -83,7 +83,9 @@ struct JourneySettleLivePage: View {
 
     private var live: L05SettleLive {
         guard ask != nil else { return .missing }
-        return run?.l05Live ?? .loading
+        if let run { return run.l05Live }
+        // The run could not be opened (no reader in this build): 结算暂未加载 · 重新加载, never a loading for ever.
+        return openedEpoch == nil ? .loading : .failed
     }
 
     private var rank: L05SettleRank { run?.l05Rank ?? L05SettleRank() }
@@ -91,14 +93,14 @@ struct JourneySettleLivePage: View {
     private var signInShown: Bool { run?.l05SignInShown ?? false }
 
     var body: some View {
-        L05Screen(title: CheinCopy(zh: "结算", en: "Checkout")) {
+        L05Screen(title: CheinCopy(zh: "结算", en: "Results")) {
             if case .ready(let content) = live {
                 ScrollView {
                     readyBody(content)
                         .padding(.top, 4)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .modifier(L05SettleRankRefresh(on: step == .rank) { await run?.l05RefreshRank() })
+                .modifier(L05SettleRankRefresh(on: step == .rank) { await refreshRank() })
                 .safeAreaInset(edge: .bottom, spacing: 0) { cta(content) }
             } else {
                 ScrollView { blockedBody }
@@ -128,6 +130,8 @@ struct JourneySettleLivePage: View {
         .onAppear { open(epoch: provider.l05SettleAccountEpoch) }
         // Another account (or a sign-out): nothing of the last one stays on screen; the run is read again.
         .onChange(of: provider.l05SettleAccountEpoch) { _, epoch in open(epoch: epoch) }
+        // The same person is back after an expired sign-in: the step and the rating draft stay; the run is read again.
+        .onChange(of: provider.l05SettleReadAgain) { _, _ in reload() }
         // As the old screen: once the sign-in sheet closes, the run is read again (signed in or not).
         .onChange(of: signInShown) { was, now in
             if was && !now { run?.l05Load() }
@@ -155,6 +159,16 @@ struct JourneySettleLivePage: View {
         guard let ask else { run = nil; return }
         run = provider.l05OpenSettle(ask)
         run?.l05Load()
+    }
+
+    /// 重新加载: the run again, or a new open when the first one could not be made.
+    private func reload() {
+        if let run {
+            run.l05Load()
+        } else if let ask {
+            run = provider.l05OpenSettle(ask)
+            run?.l05Load()
+        }
     }
 
     private func clearDraft() {
@@ -204,14 +218,14 @@ struct JourneySettleLivePage: View {
         case .missing:
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case .signedOut:
-            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to view settlements"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { run?.l05SignIn() }
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看结算", en: "Log in to see your results"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { run?.l05SignIn() }
         case .notFinished:
             L05Status(symbol: "clock", title: CheinCopy(zh: "这一局还没结束", en: "This game isn't over yet"), boxed: true)
         case .gone:
             // No HTML state: the report's own sentence and one way back.
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "这一局不存在或无权查看", en: "This run doesn't exist or you can't view it"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case .failed:
-            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "结算暂未加载", en: "Settlement hasn’t loaded yet"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true) { run?.l05Load() }
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "结算暂未加载", en: "Couldn't load your results"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true) { reload() }
         }
     }
 
@@ -263,7 +277,7 @@ struct JourneySettleLivePage: View {
             items.append(L05RptStatItem(value: nodes, label: CheinCopy(zh: "节点", en: "Stops")))
         }
         if let place = content.rank, place > 0 {
-            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: "th"), label: CheinCopy(zh: "本关", en: "This level")) { go(.rank) })
+            items.append(L05RptStatItem(value: "\(place)", unit: CheinCopy(zh: "名", en: L05Ordinal.suffix(place)), label: CheinCopy(zh: "本关", en: "This level")) { go(.rank) })
         }
         return items
     }
@@ -374,14 +388,32 @@ struct JourneySettleLivePage: View {
         .l05RptStagger(0)
     }
 
-    private static func boardKey(_ rank: L05SettleRank) -> String {
+    static func boardKey(_ rank: L05SettleRank) -> String {
         "\(rank.scope?.rawValue ?? "-")|\(rank.period.rawValue)"
     }
 
-    /// The board shown before this read, for the same tab and period (pull to refresh keeps the content).
+    /// The board shown before this read, for the same tab and period: kept while it reads and when the read fails
+    /// (a failed refresh keeps what is shown). A first read that fails has nothing kept and shows the error box.
     private var keptEntries: [L05SettleRankEntry]? {
-        guard rank.phase == .loading, let lastBoard, lastBoard.key == Self.boardKey(rank) else { return nil }
-        return lastBoard.entries
+        Self.kept(rank, last: lastBoard)
+    }
+
+    static func kept(_ rank: L05SettleRank, last: (key: String, entries: [L05SettleRankEntry])?) -> [L05SettleRankEntry]? {
+        guard rank.phase == .loading || rank.phase == .failed, let last, last.key == boardKey(rank) else { return nil }
+        return last.entries
+    }
+
+    /// Pull to refresh: a failed read says so once; a sign-in that is gone reads the run again (登录后查看结算).
+    private func refreshRank() async {
+        guard let run else { return }
+        switch await run.l05RefreshRank() {
+        case .done: break
+        case .failed:
+            toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+            warnings += 1
+        case .signedOut:
+            run.l05Load()
+        }
     }
 
     private func keepBoard(_ now: L05SettleRank) {
@@ -604,6 +636,8 @@ struct JourneySettleLivePage: View {
                         text: review)
     }
 
+    static func submitBlocked(_ rate: L05SettleRate) -> Bool { rate == .failed(.blocked) }
+
     /// `rateSubmit`: 先选星级, then 写一句再提交; one write at a time; a rated run only shows 谢谢 again.
     private func submit() {
         if rate == .thanks { thanksShown = true; return }
@@ -673,14 +707,22 @@ struct JourneySettleLivePage: View {
 
     /// 分享: the link is issued on the tap (it carries a referral token) and goes straight into the sheet.
     private func share() {
-        guard !issuing else { return }
+        guard !issuing, let asked = run else { return }
         issuing = true
+        let epoch = openedEpoch
         Task { @MainActor in
-            let link = await run?.l05IssueShareLink()
+            let link = await asked.l05IssueShareLink()
             issuing = false
+            // Only for the run, account and step it was asked on: a link of an earlier account or run is dropped.
+            guard Self.shareStillWanted(askedOn: epoch, asked: ObjectIdentifier(asked), now: openedEpoch,
+                                        run: run.map { ObjectIdentifier($0) }, step: step) else { return }
             issued = link
             covers.append(L05Cover(kind: "share", full: false, title: CheinCopy(zh: "分享", en: "Share")))
         }
+    }
+
+    static func shareStillWanted(askedOn epoch: Int?, asked: ObjectIdentifier, now: Int?, run: ObjectIdentifier?, step: Step) -> Bool {
+        epoch == now && run == asked && step == .share
     }
 
     @ViewBuilder
@@ -736,17 +778,20 @@ struct JourneySettleLivePage: View {
             }
         case .rate:
             L05RptCTA {
+                // 这一局暂时不能评价: the whole button at 38 % and no tap; 跳过 stays.
                 L05RptPrimary(
                     title: CheinCopy(zh: "提交", en: "Submit"),
                     busyTitle: CheinCopy(zh: "正在提交", en: "Submitting"),
                     busy: rate == .busy
                 ) { submit() }
+                .disabled(Self.submitBlocked(rate))
+                .opacity(Self.submitBlocked(rate) ? 0.38 : 1)
                 L05LinkButton(title: CheinCopy(zh: "跳过", en: "Skip")) { go(.share) }
             }
         case .share:
             L05RptCTA(vertical: false) {
-                // The sample page's button; a second tap while the link is being issued does nothing (`share()`).
-                CheinButton(CheinCopy(zh: "分享", en: "Share").text(lang)) { share() }
+                // Busy while the link is issued (it can take seconds); a second tap does nothing.
+                L05RptPrimary(title: CheinCopy(zh: "分享", en: "Share"), busy: issuing) { share() }
                 CheinButton(CheinCopy(zh: "完成", en: "Done").text(lang), kind: .secondary) { l05.back() }
             }
         case .normal:
@@ -1152,5 +1197,19 @@ private struct L05SettleAvatar: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// English place endings: 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st, 102nd.
+enum L05Ordinal {
+    static func suffix(_ n: Int) -> String {
+        let tens = abs(n) % 100
+        if (11...13).contains(tens) { return "th" }
+        switch abs(n) % 10 {
+        case 1: return "st"
+        case 2: return "nd"
+        case 3: return "rd"
+        default: return "th"
+        }
     }
 }

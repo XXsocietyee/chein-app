@@ -739,7 +739,7 @@ struct JourneyReportPage: View {
             } else if isLive {
                 // batch 28: 结算 opens the live journey-settle of this run (its ids only), once the run has ended.
                 if let settle = settleLink {
-                    Button(CheinCopy(zh: "结算", en: "Settle").text(lang)) {
+                    Button(CheinCopy(zh: "结算", en: "Results").text(lang)) {
                         l05.open(CheinLink.to(settle))
                     }
                     .buttonStyle(JourneyReportCapsuleStyle(prominent: false))
@@ -751,7 +751,7 @@ struct JourneyReportPage: View {
                     .buttonStyle(JourneyReportCapsuleStyle(prominent: true))
                 }
             } else {
-                Button(CheinCopy(zh: "结算", en: "Settle").text(lang)) {
+                Button(CheinCopy(zh: "结算", en: "Results").text(lang)) {
                     l05.open(CheinLink.to("journey-settle"))
                 }
                 .buttonStyle(JourneyReportCapsuleStyle(prominent: false))

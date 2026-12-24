@@ -9,6 +9,7 @@ import CheinRoute
 
 @MainActor private final class StubSettle: L05JourneySettleData {
     let l05SettleAccountEpoch = 0
+    let l05SettleReadAgain = 0
     func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)? { nil }
 }
 
@@ -120,6 +121,67 @@ struct JourneySettleLiveTests {
         #expect(top?.2.id == "c")
         #expect(L05SettleRankBoard.podium([row("a", 1), row("b", 2)]) == nil)
         #expect(L05SettleRankBoard.podium([row("a", 1), row("b", nil), row("c", 3)]) == nil)
+    }
+
+    // Review 12-24 (ui-1)
+
+    @Test func expiredSignInKeepsThePageAndItsDraft() {
+        // Expiry: account 7 goes away while its pages are held.
+        #expect(L05SettleAccountChange.decide(old: 7, new: nil, held: true) == .keep)
+        // The same person signs in again: the draft stays, the run is read again.
+        #expect(L05SettleAccountChange.decide(old: nil, new: 7, held: true) == .readAgain)
+        // A real sign-out (the hold is released first), another account, a first sign-in: the page is cleared.
+        #expect(L05SettleAccountChange.decide(old: 7, new: nil, held: false) == .clear)
+        #expect(L05SettleAccountChange.decide(old: 7, new: 8, held: false) == .clear)
+        #expect(L05SettleAccountChange.decide(old: nil, new: 8, held: false) == .clear)
+        #expect(L05SettleAccountChange.decide(old: 7, new: 7, held: false) == .keep)
+    }
+
+    @Test func aFailedRefreshKeepsTheShownBoard() {
+        let rows = [L05SettleRankEntry(id: "a", place: 1, name: "阿青", avatarURL: nil, score: "990", mine: false)]
+        let shown = L05SettleRank(tabs: [.everyone, .team], scope: .everyone, period: .all, phase: .ready(rows))
+        let last = (key: JourneySettleLivePage.boardKey(shown), entries: rows)
+        var now = shown
+        now.phase = .loading
+        #expect(JourneySettleLivePage.kept(now, last: last) == rows)
+        now.phase = .failed
+        #expect(JourneySettleLivePage.kept(now, last: last) == rows)
+        // A first read that fails keeps nothing: the error box shows.
+        #expect(JourneySettleLivePage.kept(now, last: nil) == nil)
+        // Another tab or period is another board.
+        now.period = .week
+        #expect(JourneySettleLivePage.kept(now, last: last) == nil)
+        now.period = .all
+        now.scope = .team
+        #expect(JourneySettleLivePage.kept(now, last: last) == nil)
+    }
+
+    @Test func submitIsOffOnlyWhenTheRunCannotBeRated() {
+        #expect(JourneySettleLivePage.submitBlocked(.failed(.blocked)))
+        #expect(!JourneySettleLivePage.submitBlocked(.failed(.kept)))
+        #expect(!JourneySettleLivePage.submitBlocked(.failed(.denied)))
+        #expect(!JourneySettleLivePage.submitBlocked(.idle))
+        #expect(!JourneySettleLivePage.submitBlocked(.thanks))
+    }
+
+    @Test func aShareLinkOnlyForTheRunAndStepItWasAskedOn() {
+        final class Run {}
+        let first = Run(), second = Run()
+        let a = ObjectIdentifier(first), b = ObjectIdentifier(second)
+        typealias Page = JourneySettleLivePage
+        #expect(Page.shareStillWanted(askedOn: 1, asked: a, now: 1, run: a, step: .share))
+        #expect(!Page.shareStillWanted(askedOn: 1, asked: a, now: 2, run: a, step: .share))
+        #expect(!Page.shareStillWanted(askedOn: 1, asked: a, now: 1, run: b, step: .share))
+        #expect(!Page.shareStillWanted(askedOn: 1, asked: a, now: 1, run: nil, step: .share))
+        #expect(!Page.shareStillWanted(askedOn: 1, asked: a, now: 1, run: a, step: .normal))
+    }
+
+    @Test func englishPlaceEndings() {
+        let cases: [(Int, String)] = [(1, "st"), (2, "nd"), (3, "rd"), (4, "th"), (11, "th"), (12, "th"), (13, "th"),
+                                      (21, "st"), (22, "nd"), (23, "rd"), (101, "st"), (111, "th"), (112, "th")]
+        for (n, ending) in cases {
+            #expect(L05Ordinal.suffix(n) == ending, "\(n)")
+        }
     }
 
     @Test func periodOnlyForEveryone() {

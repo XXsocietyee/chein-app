@@ -78,7 +78,7 @@ class JourneySettleLiveTests(unittest.TestCase):
         flow = code(FLOW)
         self.assertIn('case "journey-settle": JourneySettleAsk.params(link)', flow)
         self.assertIn('JourneySettleLivePage(provider: settle, ask: JourneySettleAsk.from(params)', flow)
-        self.assertIn('L05JourneySettleLive.accountChanged()', code(INTAKE))
+        self.assertIn('L05JourneySettleLive.accountChanged(from: old, to: new, held: session.expiredPages.isHeld)', code(INTAKE))
 
     def test_the_ways_in_are_switched(self):
         flow = code(FLOW)
@@ -91,6 +91,32 @@ class JourneySettleLiveTests(unittest.TestCase):
         self.assertIn('report.finished, !report.inProgress', report)
         root = code('CheinUI/Sources/CheinApp/CheinAppRoot.swift')
         self.assertIn('case .journey where id == "journey-settle": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))', root)
+
+    def test_review_1224(self):
+        page = code(PAGE)
+        # A failed refresh keeps the rows and says so once; a gone sign-in reads the run again.
+        self.assertIn('rank.phase == .loading || rank.phase == .failed', page)
+        self.assertIn('刷新失败，请重试', page)
+        refresh = code(ADAPTER).split('func l05RefreshRank() async -> L05SettleRefresh {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('guard signedIn() else { return .signedOut }', refresh)
+        # The draft is cleared only by a new epoch, never by a read again.
+        again = page.split('.onChange(of: provider.l05SettleReadAgain)', 1)[1].split('\n', 1)[0]
+        self.assertIn('reload()', again)
+        self.assertNotIn('clearDraft', again)
+        # 提交 is off while the run cannot be rated, here and on the sample page.
+        self.assertIn('.disabled(Self.submitBlocked(rate))', page)
+        self.assertIn('.disabled(state == "rate-blocked")', code('CheinUI/Sources/L05Journey/JourneySettle.swift'))
+        # 分享 is busy while the link is issued, and the sheet opens only for the run and step it was asked on.
+        self.assertIn('busy: issuing) { share() }', page)
+        self.assertIn('guard Self.shareStillWanted(', page)
+        # No endless loading when the run cannot be opened.
+        self.assertIn('return openedEpoch == nil ? .loading : .failed', page)
+        # English: results, never a checkout; place endings.
+        for path in (PAGE, 'CheinUI/Sources/L05Journey/JourneySettle.swift', 'CheinUI/Sources/L05Journey/JourneyReport.swift'):
+            body = code(path)
+            self.assertNotIn('en: "Checkout"', body, path)
+            self.assertNotIn('en: "th"', body, path)
+            self.assertNotIn('en: "Settle"', body, path)
 
     def test_pull_to_refresh_only_on_the_board(self):
         page = code(PAGE)

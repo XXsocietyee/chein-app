@@ -15,8 +15,10 @@ import L05Journey
     @ObservationIgnored private weak var session: AppSession?
     /// One source per session, as `mpParityPlayerReads()` keeps one for the old screens.
     @ObservationIgnored private var source: JourneyLoopSource?
-    /// Observed by the open page: another account, or a sign-out, reads the run again.
+    /// Observed by the open page: another account, or a real sign-out, clears it and reads the run again.
     private(set) var l05SettleAccountEpoch = 0
+    /// Observed by the open page: the same person back after an expired sign-in; the draft stays.
+    private(set) var l05SettleReadAgain = 0
 
     init(session: AppSession) {
         self.session = session
@@ -42,13 +44,22 @@ import L05Journey
         guard let session, let source = journeySource() else { return nil }
         // Exactly what `fillingPlayerJourneyReads` builds for the old screen, without the pass reader (no offer).
         let model = PlayerJourneySettleModel(scope: Self.scope(ask), source: source, token: { [weak session] in session?.token })
-        return L05SettleRunLive(model: model)
+        return L05SettleRunLive(model: model, signedIn: { [weak session] in
+            guard let token = session?.token else { return false }
+            return AuthRequestBuilder.isValidToken(token)
+        })
     }
 
-    /// `NativeSessionLinkIntake`, when the account id changes.
-    static func accountChanged() {
+    /// `NativeSessionLinkIntake`, when the account id changes. `held` is `session.expiredPages.isHeld` (as
+    /// `CheinDataL19CityPetLive` reads it): an expired sign-in keeps the page and its draft; the same person signing in
+    /// again reads the run again with the draft kept; only a real sign-out or another account clears the page.
+    static func accountChanged(from old: Int?, to new: Int?, held: Bool) {
         guard let settle = CheinData.resolve(L05JourneySettleData.self) as? L05JourneySettleLive else { return }
-        settle.l05SettleAccountEpoch += 1
+        switch L05SettleAccountChange.decide(old: old, new: new, held: held) {
+        case .keep: break
+        case .readAgain: settle.l05SettleReadAgain += 1
+        case .clear: settle.l05SettleAccountEpoch += 1
+        }
     }
 
     /// `NativeSessionLinkIntake`: the native page for a settle link (ids only, digits only); nil keeps the old screen
@@ -78,9 +89,11 @@ import L05Journey
 /// property of the model, so the page redraws whenever the model changes.
 @MainActor final class L05SettleRunLive: L05SettleRun {
     private let model: PlayerJourneySettleModel
+    private let signedIn: () -> Bool
 
-    init(model: PlayerJourneySettleModel) {
+    init(model: PlayerJourneySettleModel, signedIn: @escaping () -> Bool) {
         self.model = model
+        self.signedIn = signedIn
     }
 
     var l05Live: L05SettleLive { L05SettleMapping.live(model.phase, topicName: model.topicName, canShare: model.shareURL != nil) }
@@ -103,14 +116,21 @@ import L05Journey
         model.selectRankPeriod(period == .week ? .week : .all)
     }
 
-    /// The model reads in its own task; this waits for the answer (at most 15 s) so pull to refresh ends with it.
-    func l05RefreshRank() async {
+    /// The model reads in its own task; this waits for the answer (at most 15 s) so pull to refresh ends with it and
+    /// says whether it came back. A sign-in that is gone is a refusal (`signedOut`), not a failed refresh.
+    func l05RefreshRank() async -> L05SettleRefresh {
+        guard signedIn() else { return .signedOut }
         model.loadRank()
         for _ in 0..<150 {
-            if model.rank.phase != .loading { return }
+            switch model.rank.phase {
+            case .loading: break
+            case .failed: return signedIn() ? .failed : .signedOut
+            case .empty, .ready, .refreshing: return .done
+            }
             try? await Task.sleep(nanoseconds: 100_000_000)
-            if Task.isCancelled { return }
+            if Task.isCancelled { return .failed }
         }
+        return .failed
     }
 
     /// Only from the 提交 tap, never while one is on its way. The model sends nothing again once a rating was accepted,

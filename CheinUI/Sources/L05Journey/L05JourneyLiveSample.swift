@@ -367,6 +367,7 @@ import Observation
 @MainActor private final class L05SettleLiveSampleData: L05JourneySettleData {
     let state: String
     let l05SettleAccountEpoch = 0
+    let l05SettleReadAgain = 0
 
     init(state: String) { self.state = state }
 
@@ -432,9 +433,10 @@ import Observation
         l05LoadRank()
     }
 
-    func l05RefreshRank() async {
+    func l05RefreshRank() async -> L05SettleRefresh {
         l05LoadRank()
         await L05LiveSample.late()
+        return .done
     }
 
     func l05Submit(_ review: L05SettleReview) {

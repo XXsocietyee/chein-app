@@ -260,8 +260,8 @@ public enum L05SettleRate: Sendable, Equatable {
     func l05LoadRank()
     func l05SelectRankScope(_ kind: L05SettleRankKind)
     func l05SelectRankPeriod(_ period: L05SettleRankPeriod)
-    /// Reads the board again and returns once the answer is in (pull to refresh).
-    func l05RefreshRank() async
+    /// Reads the board again and returns once the answer is in (pull to refresh): whether it came back.
+    func l05RefreshRank() async -> L05SettleRefresh
     /// Sends the rating. Only from the player's tap on 提交.
     func l05Submit(_ review: L05SettleReview)
     /// Issues the share link for this run on the player's tap; nil when none can be issued (the picture is shared
@@ -272,7 +272,41 @@ public enum L05SettleRate: Sendable, Equatable {
 @MainActor public protocol L05JourneySettleData: AnyObject {
     /// Opens the settle of one run. Nil only when this build cannot read runs.
     func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)?
-    /// Changes whenever the signed-in account changes (read in the page's body, Observation): the open page then
-    /// drops what it shows and reads the run again for the new account.
+    /// Changes on a real sign-out or another account (read in the page's body, Observation): the open page then
+    /// drops what it shows, the rating draft included, and reads the run again for the new account.
     var l05SettleAccountEpoch: Int { get }
+    /// Changes when the same person signs in again after an expired sign-in: the open page keeps its step and the
+    /// rating draft and only reads the run again.
+    var l05SettleReadAgain: Int { get }
+}
+
+/// How a pull to refresh of the board ended.
+public enum L05SettleRefresh: Sendable, Equatable {
+    /// The board came back (rows or empty).
+    case done
+    /// No answer, or a failed one: the shown rows stay and the page says 刷新失败，请重试 once.
+    case failed
+    /// The sign-in is gone: a refusal, not a failed refresh. The page reads the run again (登录后查看结算).
+    case signedOut
+}
+
+/// What an account change does to an open settle page (the app reads `held` from its expired-page hold).
+public enum L05SettleAccountChange: Sendable, Equatable {
+    /// The sign-in expired: the page stays as it is, with the rating draft.
+    case keep
+    /// The same person signed in again after the expiry: keep the draft, read the run again.
+    case readAgain
+    /// A real sign-out, another account, or a first sign-in: clear the page and read again.
+    case clear
+
+    /// `held`: the app still holds the open pages of an expired sign-in (it is released by a sign-out or another
+    /// account, and kept when the same account signs in again).
+    public static func decide(old: Int?, new: Int?, held: Bool) -> L05SettleAccountChange {
+        guard old != new else { return .keep }
+        if held {
+            // Expired: the account went away but its pages are held. Back: the held account signed in again.
+            return new == nil ? .keep : (old == nil ? .readAgain : .clear)
+        }
+        return .clear
+    }
 }
