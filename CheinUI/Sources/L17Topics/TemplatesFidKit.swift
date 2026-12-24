@@ -807,12 +807,12 @@ struct L17TplStateBlock: View {
     }
 }
 
-/// `.r2a-status`: a dot + word, and a trailing accent link.
 /// A text link that keeps a 44 pt hit area without adding to the line's height (proto `.r2a-status button`, `.r2-hero-meta`).
 enum L17TplHit {
     static var outset: CGFloat { CheinRadius.s }
 }
 
+/// `.r2a-status`: a dot + word, and a trailing accent link.
 struct L17TplStatusLine: View {
     let tint: Color
     let word: CheinCopy
