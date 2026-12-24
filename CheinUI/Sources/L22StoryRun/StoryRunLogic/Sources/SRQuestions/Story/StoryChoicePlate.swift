@@ -26,8 +26,8 @@ public struct QZStoryStroke: Equatable, Sendable {
 
 /// 着色器只收一张图，所以噪点、晕、印刷体、手写体拼在一起。这里定怎么拼。
 public struct QZStoryMap: Equatable, Sendable {
-    /// 印刷体按三倍画，手写体按两倍画，晕一格 2 点。
-    public static let printScale = 3, handScale = 2, bloomY = 516
+    /// 印刷体、手写体都按三倍画（手机屏的真倍数），晕一格 2 点。
+    public static let printScale = 3, handScale = 3, bloomY = 516
     /// 手写体往上下各多画这么多点。
     public static let bleed = 12.0
     /// 图从页面的哪个高度起；晕和那份小数据几列几行；没写的选项从哪个高度起（上面的都是故事的字）。
