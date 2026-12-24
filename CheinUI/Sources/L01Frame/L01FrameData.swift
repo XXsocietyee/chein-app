@@ -279,6 +279,8 @@ public protocol L01FrameData: AnyObject {
     func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals>
     /// 主页 › 帖文: the signed-in player's own published posts (the reader of 个人主页's posts).
     func l01OwnPosts() async -> CheinLoad<[L01LivePost]>
+    /// False when the 帮助与反馈 page `route` ("report-list" / "appeal") cannot load; its entries are hidden.
+    func l01HelpEntryOpen(_ route: String) -> Bool
 }
 
 public extension L01FrameData {
@@ -292,6 +294,7 @@ public extension L01FrameData {
     func l01StampTotal() async -> CheinLoad<Int> { .failed(message: "") }
     func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals> { .failed(message: "") }
     func l01OwnPosts() async -> CheinLoad<[L01LivePost]> { .failed(message: "") }
+    func l01HelpEntryOpen(_ route: String) -> Bool { false }
 }
 
 /// 首页 印章册: stamps the player really has (album rows, newest first) and the album total.
@@ -497,6 +500,12 @@ enum L01Live {
     @MainActor static var isGuest: Bool { provider?.l01IsSignedIn == false }
 
     @MainActor static var provider: L01FrameData? { CheinData.resolve(L01FrameData.self) }
+
+    /// Decision 13 (12-24): an entry to 我的举报 (`report-list`) or 我的申诉 (`appeal`) shows only while that page can
+    /// load: the same check as 设置's rows (`L15SettingsData.settingsHelpAvailable`). Without a provider: previews only.
+    @MainActor static func helpEntryOpen(_ route: String) -> Bool {
+        provider?.l01HelpEntryOpen(route) ?? CheinData.samplesAllowed
+    }
 
     /// "2026-12-17 09:30:00" → "12-17 09:30"; anything else is shown as sent.
     static func shortTime(_ raw: String) -> String {

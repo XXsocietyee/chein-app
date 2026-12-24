@@ -289,6 +289,12 @@ final class L01FrameLive: L01FrameData {
 
     var l01HomeReady: Bool { session?.restorationFinished != false }
 
+    /// Decision 13: the same check as 设置's 我的申诉 / 我的举报 rows (`L15SettingsLive.helpAvailable`).
+    func l01HelpEntryOpen(_ route: String) -> Bool {
+        guard let session else { return false }
+        return L15SettingsLive.helpAvailable(route, session: session)
+    }
+
     /// 首页 without a chosen city: the located city, only where nothing has to be asked. The system permission must be
     /// granted already, the 首页 location consent (MP `getHomeCityLocation`) on record and not declined here; then one
     /// foreground fix is matched on the device to the nearest supported city (the coordinate is never sent).
