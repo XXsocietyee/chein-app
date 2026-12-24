@@ -51,6 +51,14 @@ class SavedPagingTests(unittest.TestCase):
         self.assertIn('ScrollView {\n            LazyVStack(alignment: .leading, spacing: 0) {\n                CheinPaperSegmented', re.sub(r'\n\s*//[^\n]*', '', read(L02 / 'SavedNotify.swift')))
         self.assertIn('LazyVStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {\n                if tab == 0 {', likes)
 
+    def test_late_rows_show_at_once(self):
+        # ui-3 (12-24): a lazy row from index 9 on shows at once while scrolling; the first nine keep the entrance.
+        kit = strip_comments(read(L02 / 'L02SNKit.swift'))
+        rise = kit.split('struct L02SNRise:', 1)[1].split('\nextension View', 1)[0]
+        self.assertIn('static let entering = 9', rise)
+        self.assertIn('private var shown: Bool { on || reduceMotion || index >= Self.entering }', rise)
+        self.assertIn('guard !on, index < Self.entering else { return }', rise)
+
     def test_live_more_picture_is_debug_only(self):
         sample = read(L02 / 'U3DiscoverLiveSample.swift').strip()
         self.assertTrue(sample.startswith('#if DEBUG'))
