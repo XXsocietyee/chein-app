@@ -63,5 +63,23 @@ class LiveHeroDarkStandIn(unittest.TestCase):
             self.assertNotIn(light, hero + cover)
 
 
+class LiveOfficialCountAndMeta(unittest.TestCase):
+    """official-detail@live: 参与 is written 1,284 like the sample page; the date row has the approved gap above it."""
+
+    def test_grouped_count(self):
+        live = body(read("L11LiveDetail.swift"), "struct L11LiveOfficialBody: View {")
+        self.assertIn('CheinPaperStat(t("参与", "Joined"), value: L11Count.grouped(joined))', live)
+        self.assertNotIn('value: "\\(joined)"', live)
+        count = body(read("Fixtures.swift"), "enum L11Count {")
+        self.assertIn('.grouping(.automatic).locale(Locale(identifier: "en_US"))', count)
+        self.assertIn('value: "1,284"', read("OfficialDetailView.swift"))
+
+    def test_meta_row_gap(self):
+        live = body(read("L11LiveDetail.swift"), "struct L11LiveOfficialBody: View {")
+        meta = live[live.index("} meta: {"):live.index("if let recovery { recovery }")]
+        self.assertIn(".padding(.top, 18)", meta)
+        self.assertNotIn(".padding(.top, 10)", meta)
+
+
 if __name__ == "__main__":
     unittest.main()

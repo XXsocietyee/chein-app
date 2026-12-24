@@ -575,7 +575,9 @@ struct L11LiveOfficialBody: View {
                     }
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(CheinPaper.ink)
-                    .padding(.top, 10)
+                    // `.r2-hero-meta{margin-top:14px}`: 10 sat 8 pt closer to the line above than the approved page (and
+                    // the sample page, whose row centres in its 44 pt tap height).
+                    .padding(.top, 18)
                 }
             }
             if let recovery { recovery }
@@ -617,7 +619,7 @@ struct L11LiveOfficialBody: View {
 
     private var stats: [CheinPaperStat] {
         var items: [CheinPaperStat] = []
-        if let joined = event.participants { items.append(CheinPaperStat(t("参与", "Joined"), value: "\(joined)")) }
+        if let joined = event.participants { items.append(CheinPaperStat(t("参与", "Joined"), value: L11Count.grouped(joined))) }
         if !event.missions.isEmpty { items.append(CheinPaperStat(t("任务", "Tasks"), value: "\(event.missions.count)")) }
         return items
     }
