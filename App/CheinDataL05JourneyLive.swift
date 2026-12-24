@@ -288,8 +288,38 @@ import L05Journey
         CheinData.register(JourneyReportData.self, L05JourneyReportLive(session: session))
         // batch 28: journey-landing on live data (App/CheinDataL05JourneyInviteLive.swift).
         L05JourneyInviteLiveRegistration.register(session)
+        // batch 28: journey-settle on live data (App/CheinDataL05JourneySettleLive.swift).
+        L05JourneySettleLiveRegistration.register(session)
         // batch 28: journey-seats on live data (App/CheinDataL05JourneySeatsLive.swift).
         L05JourneySeatsLiveRegistration.register(session)
+    }
+}
+
+// MARK: - journey-report links (journey-ways-in-1224)
+
+extension L05JourneyReportLive {
+    static let linkPage = "subpackageJourney/pages/report/index"
+
+    /// journey-ways-in-1224: a report link (`subpackageJourney/pages/report/index?activityId=&topicId=&runId=&registrationId=`)
+    /// opens the native 本局战报 while its provider is registered, instead of the old report sheet. Only the keys the
+    /// page reads come along (`JourneyReportAsk.paramKeys`), each as canonical digits; `topicName` (free text) never
+    /// does. A key with letters (or `07`, `-7`) refuses the whole link, as the old route did (`MPParityRoute`): nil
+    /// keeps the old way. Without an activity or topic the page shows its own 链接已失效.
+    static func request(query: [String: String], open: Bool) -> CheinOpenRequest? {
+        guard open else { return nil }
+        var params: [String: String] = [:]
+        for key in JourneyReportAsk.paramKeys {
+            guard let raw = query[key]?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { continue }
+            guard let id = NativeSessionLinkPage.canonicalID(raw) else { return nil }
+            params[key] = String(id)
+        }
+        return CheinOpenRequest(page: "journey-report", params: params)
+    }
+
+    /// `NativeSessionLinkPage`: the native report for a report link; nil for any other page or without the provider.
+    static func request(for link: MiniProgramPageLink) -> CheinOpenRequest? {
+        guard link.page == linkPage else { return nil }
+        return request(query: link.query, open: CheinData.resolve(JourneyReportData.self) != nil)
     }
 }
 

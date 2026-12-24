@@ -289,12 +289,15 @@ struct SettingsScreen: View {
                     .accessibilityIdentifier("settings.switchToMerchant")
             }
         } else {
-            ZStack(alignment: .trailing) {
-                AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag.fill", action: openClubApply)
-                if clubBusy {
-                    AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
-                        .padding(.trailing, CheinSpace.side + CheinHit.minimum)
-                        .allowsHitTesting(false)
+            // club-links-1224: where a club can be neither applied for nor created (US market), no row.
+            if clubHostingOffered {
+                ZStack(alignment: .trailing) {
+                    AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag.fill", action: openClubApply)
+                    if clubBusy {
+                        AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m + 2)
+                            .padding(.trailing, CheinSpace.side + CheinHit.minimum)
+                            .allowsHitTesting(false)
+                    }
                 }
             }
             // QA-160 (OWNER-DECISIONS-1219 #3): 成为商家 opens the intro that links to the mini-program (merchant-intro).
@@ -304,6 +307,19 @@ struct SettingsScreen: View {
                     .accessibilityIdentifier("settings.becomeMerchant")
             }
         }
+    }
+
+    /// club-links-1224: 成为俱乐部主理人 leads to applying (`club-apply`) or creating (`club-create`); the live adapter
+    /// answers false for both where they are closed (US market). Without a provider: as drawn.
+    private var clubHostingOffered: Bool {
+        Self.clubHostingOffered(apply: Self.clubPageOpen("club-apply"), create: Self.clubPageOpen("club-create"))
+    }
+
+    /// The row leads to applying first, then to creating: it stays while either is open.
+    static func clubHostingOffered(apply: Bool, create: Bool) -> Bool { apply || create }
+
+    @MainActor static func clubPageOpen(_ page: String) -> Bool {
+        L15SettingsSource.data?.settingsHelpAvailable(page) ?? true
     }
 
     /// The merchant intro leads to the mini-program; the live adapter answers false for a US player.
@@ -500,11 +516,23 @@ struct SettingsScreen: View {
     }
 
     private func goClub(_ route: L15SettingsClubRoute) {
+        if case .failed(let message) = route {
+            hub.say(C(message, message), haptic: .warning)
+            return
+        }
+        guard let target = Self.clubTarget(route, createOpen: Self.clubPageOpen("club-create"),
+                                           applyOpen: Self.clubPageOpen("club-apply")) else { return }
+        hub.go(CheinLink.to(target.page), params: target.params)
+    }
+
+    /// club-links-1224: where creating (or applying) is closed, the route opens 我的俱乐部 instead of a closed page;
+    /// 我的俱乐部 itself hides its 创建俱乐部. nil only for `.failed` (a message, no page).
+    static func clubTarget(_ route: L15SettingsClubRoute, createOpen: Bool, applyOpen: Bool) -> (page: String, params: [String: String])? {
         switch route {
-        case .manage(let clubID): hub.go(CheinLink.to("club-detail"), params: ["id": clubID])
-        case .create: hub.go(CheinLink.to("club-create"))
-        case .apply: hub.go(CheinLink.to("club-apply"))
-        case .failed(let message): hub.say(C(message, message), haptic: .warning)
+        case .manage(let clubID): return ("club-detail", ["id": clubID])
+        case .create: return createOpen ? ("club-create", [:]) : ("club-mine", [:])
+        case .apply: return applyOpen ? ("club-apply", [:]) : ("club-mine", [:])
+        case .failed: return nil
         }
     }
 

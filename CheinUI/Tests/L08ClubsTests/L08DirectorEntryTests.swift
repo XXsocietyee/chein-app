@@ -91,3 +91,66 @@ private func session(_ id: Int) -> L08DirectorSession {
     #expect(L08DirectorEntry.shows(director: role.perms.director, game: true, live: true, canRead: true))
 }
 #endif
+
+// 现场名册与核销 (PR #1078 review): one theme failing keeps the picker with the others' sessions; all failing is the
+// failure; the themes are read at the same time, a few at once, in a stable order.
+
+@Test func rosterOneThemeFailingShowsThePicker() {
+    let loads: [CheinLoad<[L08DirectorSession]>] = [.failed(message: ""), .loaded([session(4101)])]
+    #expect(L08DirectorEntry.partlyFailed(loads))
+    // A single session from the others does not open at once: the picker shows it with 部分场次加载失败.
+    #expect(L08DirectorEntry.rosterNext(loads) == .pick([session(4101)]))
+    let more: [CheinLoad<[L08DirectorSession]>] = [.loaded([session(4101)]), .failed(message: ""), .loaded([session(4201)])]
+    #expect(L08DirectorEntry.rosterNext(more) == .pick([session(4101), session(4201)]))
+    // Every theme read: a single session opens at once, as before.
+    #expect(!L08DirectorEntry.partlyFailed([.loaded([session(4101)]), .empty]))
+    #expect(L08DirectorEntry.rosterNext([.loaded([session(4101)]), .empty]) == .open(4101))
+}
+
+@Test func rosterAllThemesFailingIsTheFailure() {
+    let loads: [CheinLoad<[L08DirectorSession]>] = [.failed(message: ""), .failed(message: "")]
+    #expect(!L08DirectorEntry.partlyFailed(loads))
+    #expect(L08DirectorEntry.rosterNext(loads) == .failed)
+    // A failure next to themes without sessions: still the failure, never 还没有可管理的活动场次.
+    #expect(L08DirectorEntry.rosterNext([.empty, .failed(message: "")]) == .failed)
+}
+
+@MainActor private final class RosterReads {
+    var running = 0
+    var most = 0
+    var asked: [String] = []
+
+    func read(_ topic: String) async -> CheinLoad<[L08DirectorSession]> {
+        asked.append(topic)
+        running += 1
+        most = max(most, running)
+        // The later themes answer first, so the order of the answers is not the order of the reads.
+        let wait: Int = 40 - (Int(topic) ?? 0) * 5
+        try? await Task.sleep(for: .milliseconds(max(1, wait)))
+        running -= 1
+        if topic == "3" { return .failed(message: "") }
+        return .loaded([L08DirectorSession(id: (Int(topic) ?? 0) * 100, title: topic, timeText: nil, statusText: nil, onSite: nil)])
+    }
+}
+
+@MainActor @Test func rosterThemesAreReadAtTheSameTimeInAStableOrder() async {
+    let reads = RosterReads()
+    let topics: [String] = L08DirectorEntry.uniqueTopics(["1", "2", "3", "2", "4", "5", "6", ""])
+    #expect(topics == ["1", "2", "3", "4", "5", "6"])
+    let loads: [CheinLoad<[L08DirectorSession]>] = await L08DirectorEntry.readAll(topics, limit: 3) { (topic: String) in
+        await reads.read(topic)
+    }
+    #expect(reads.asked.count == 6)
+    #expect(reads.most > 1)
+    #expect(reads.most <= 3)
+    // In the themes' order, whatever answered first.
+    let merged: CheinLoad<[L08DirectorSession]> = L08DirectorEntry.merged(loads)
+    if case .loaded(let rows) = merged {
+        #expect(rows.map(\.id) == [100, 200, 400, 500, 600])
+    } else {
+        Issue.record("expected sessions")
+    }
+    #expect(L08DirectorEntry.partlyFailed(loads))
+    let none: [CheinLoad<[L08DirectorSession]>] = await L08DirectorEntry.readAll([], limit: 3) { (_: String) in .empty }
+    #expect(none.isEmpty)
+}

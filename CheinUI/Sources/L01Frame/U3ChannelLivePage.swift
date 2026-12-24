@@ -601,10 +601,16 @@ struct U3ChannelLiveRoot: View {
             open: { session.open($0, params: $1) },
             signIn: { session.open("login") },
             discover: { session.open("clubs") },
-            create: { session.open("club-create") },
+            // club-links-1224: no 创建俱乐部 on the rail where creating a club is closed.
+            create: Self.create(open: L01Live.clubHostingOpen) { session.open("club-create") },
             bottom: CheinSpace.rowHeight * 2
         ))
         // The lists scroll inside the page, so the tab bar and the title stay.
         .onAppear { session.updateScroll(0) }
+    }
+
+    /// The rail's 创建俱乐部: `run` while hosting is open (`L01FrameData.l01ClubHostingOpen`), nil (no button) where closed.
+    static func create(open: Bool, _ run: @escaping () -> Void) -> (() -> Void)? {
+        open ? run : nil
     }
 }

@@ -338,6 +338,8 @@ struct ClubDetailPage: View {
     /// 选择场次 is open for 现场名册与核销 (else for 活动导演台), with the sessions of these themes.
     @State private var picksRoster = false
     @State private var rosterTopics: [String] = []
+    /// 现场名册与核销: a theme could not be read while others have sessions (部分场次加载失败 with 重试).
+    @State private var rosterPartlyFailed = false
     /// The theme of the project card whose 场次工具 is open.
     @State private var toolsTopic = ""
     @State private var gameTopics: Set<String>?
@@ -2465,7 +2467,8 @@ struct ClubDetailPage: View {
         }
         guard directorBusy == nil else { return }
         picksRoster = true
-        rosterTopics = topics
+        rosterTopics = L08DirectorEntry.uniqueTopics(topics)
+        rosterPartlyFailed = false
         directorSessions = .loading
         sheet = .directorPick
         Task { @MainActor in await readRosterSessions() }
@@ -2478,17 +2481,17 @@ struct ClubDetailPage: View {
             return
         }
         directorBusy = "roster"
-        var loads: [CheinLoad<[L08DirectorSession]>] = []
-        for topic in rosterTopics {
-            let load: CheinLoad<[L08DirectorSession]> = await data.l08DirectorSessions(clubID: club.id, topicID: topic)
-            loads.append(load)
+        let clubID: String = club.id
+        // The themes at the same time (a few at once), the answers in the themes' order.
+        let loads: [CheinLoad<[L08DirectorSession]>] = await L08DirectorEntry.readAll(rosterTopics) { (topic: String) in
+            await data.l08DirectorSessions(clubID: clubID, topicID: topic)
         }
         directorBusy = nil
         // Closed meanwhile: nothing opens by itself.
         guard picksRoster, sheet?.id == L08DetailSheet.directorPick.id else { return }
-        let all: CheinLoad<[L08DirectorSession]> = L08DirectorEntry.merged(loads)
-        directorSessions = all
-        if case .open(let activityID) = L08DirectorEntry.next(all) { openRosterSession(activityID) }
+        directorSessions = L08DirectorEntry.merged(loads)
+        rosterPartlyFailed = L08DirectorEntry.partlyFailed(loads)
+        if case .open(let activityID) = L08DirectorEntry.rosterNext(loads) { openRosterSession(activityID) }
     }
 
     /// `club-event-ops` with the session: 本场名册 and 本场管理.
@@ -2534,6 +2537,11 @@ struct ClubDetailPage: View {
         if L08LiveSample.opensDirectorPick, let first = eventRows.first(where: { isGame($0) }) {
             L08LiveSample.opensDirectorPick = false
             openDirector(first)
+        }
+        // `club-detail@live-roster-partial`: 现场名册与核销 with one theme read and the others failed.
+        if L08LiveSample.opensRosterPick, !eventRows.isEmpty {
+            L08LiveSample.opensRosterPick = false
+            openRoster(eventRows.map(\.id))
         }
         #endif
     }
@@ -2818,7 +2826,8 @@ struct ClubDetailPage: View {
                             }
                         },
                         busy: directorBusy != nil,
-                        roster: picksRoster
+                        roster: picksRoster,
+                        partlyFailed: picksRoster && rosterPartlyFailed
                     ) { activityID, next in
                         if picksRoster, let session = Int(activityID) {
                             openRosterSession(session)

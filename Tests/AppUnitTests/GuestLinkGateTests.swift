@@ -30,13 +30,28 @@ import CheinRoute
         XCTAssertTrue(NativeSessionLinkPage.clubDetailUnsupportedKeys.isSuperset(of: ["tab", "postId"]))
     }
 
-    func testClubOwnerAndScanLinksKeepTheReviewedPage() throws {
-        for raw in ["chein://mp/pages/club/detail/index?id=7006&scan=1", "chein://mp/pages/club/detail/index?owner=1",
+    func testClubScanLinksKeepTheReviewedPage() throws {
+        // club-links-1224: `owner=1` opens the native page now (`testClubOwnerLinksOpenTheNativePages`); 扫码核销 stays.
+        for raw in ["chein://mp/pages/club/detail/index?id=7006&scan=1", "chein://mp/pages/club/detail/index?id=7006&scope=club",
                     "chein://mp/pages/club/detail/index"] {
             if let link = MiniProgramPageLink(cheinURL: try XCTUnwrap(URL(string: raw))) {
                 XCTAssertNil(NativeSessionLinkPage.request(link), raw)
             }
         }
+    }
+
+    /// club-links-1224: an owner link opens the club page (its role from the server decides what it shows), or
+    /// 我的俱乐部 without an id. The link grants nothing.
+    func testClubOwnerLinksOpenTheNativePages() throws {
+        let owned = try XCTUnwrap(clubRequest("chein://mp/pages/club/detail/index?id=7006&owner=1&tab=manage"))
+        XCTAssertEqual(owned.page, "club-detail")
+        XCTAssertEqual(owned.params, ["id": "7006"])
+        let mine = try XCTUnwrap(clubRequest("chein://mp/pages/club/detail/index?owner=1"))
+        XCTAssertEqual(mine.page, "club-mine")
+        XCTAssertEqual(mine.params, [:])
+        let manage = try XCTUnwrap(clubRequest("chein://mp/pages/club/detail/index?tab=manage"))
+        XCTAssertEqual(manage.page, "club-mine")
+        XCTAssertNil(clubRequest("chein://mp/pages/club/detail/index?tab=overview"))
     }
 
     func testOtherMiniProgramPagesAreNotRoutedAsClubs() throws {
