@@ -259,6 +259,7 @@ struct L05Cell: View {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, CheinSpace.side)

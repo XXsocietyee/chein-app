@@ -132,5 +132,31 @@ class KeyboardCloses(unittest.TestCase):
         self.assertIn(".textContentType(field == .url ? .URL : nil)", read(L16 / "VideoBountyPage.swift"))
 
 
+class VoiceOverNamesAndDecoration(unittest.TestCase):
+    """Check 4: cards say what they show, decoration is hidden, state is not only a colour."""
+
+    def test_l05_cell_chevron_hidden(self) -> None:
+        text = read(L05 / "Chrome.swift")
+        self.assertIn(""".foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, CheinSpace.side)""", text)
+
+    def test_xmas_city_card_says_lit_count(self) -> None:
+        text = read(L05 / "JourneyXmas.swift")
+        self.assertIn(".accessibilityLabel(Text(cityLabel(city, index: index)))", text)
+        self.assertIn('"\\(base)，已点亮 \\(lit)"', text)
+
+    def test_xmas_route_row_says_its_facts(self) -> None:
+        text = read(L05 / "JourneyXmas.swift")
+        self.assertIn("[head, L05Format.routeLine(item, lang), item.fit.text(lang)]", text)
+
+    def test_badge_wall_chevron_hidden(self) -> None:
+        text = read(L05 / "AlbumBadges.swift")
+        self.assertIn(""".font(.chein(.footnote, weight: .semibold))
+                                .accessibilityHidden(true)""", text)
+
+
 if __name__ == "__main__":
     unittest.main()
