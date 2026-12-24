@@ -538,17 +538,20 @@ struct L13TicketWalletView: View {
     /// After a re-read the deck stays on the ticket it showed, found by id. When that ticket is gone nothing stays
     /// chosen: the first card, front side, no code.
     private func keepTicket(_ id: String?) {
-        guard let id else {
-            index = min(index, max(tickets.count - 1, 0))
-            return
-        }
-        if let at = tickets.firstIndex(where: { $0.id == id }) {
+        if let at = Self.keptIndex(tickets, id: id, index: index) {
             index = at
         } else {
             index = 0
             flipped = false
             qr = "idle"
         }
+    }
+
+    /// Where the deck stands after a re-read: on the card with this id (tickets and companion seats alike; a seat's
+    /// prefixed id never matches a ticket), nil when it is gone. Without an id the same place, inside the deck.
+    static func keptIndex(_ tickets: [L13Ticket], id: String?, index: Int) -> Int? {
+        guard let id else { return min(index, max(tickets.count - 1, 0)) }
+        return tickets.firstIndex(where: { $0.id == id })
     }
 
     /// Live pull-to-refresh: the same read as coming back, without the skeleton; a failed pull keeps the deck and
