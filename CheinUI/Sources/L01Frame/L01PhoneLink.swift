@@ -36,6 +36,7 @@ public enum L01PhoneLinkCopy {
     public static let network = CheinCopy(zh: "网络错误，请重试", en: "Network error. Try again.")
     public static let invalidPhone = CheinCopy(zh: "请输入 11 位手机号", en: "Enter an 11-digit mobile number")
     public static let tooSoon = CheinCopy(zh: "操作过于频繁，请稍后重试", en: "Too many requests. Try again shortly.")
+    public static let codeNotSent = CheinCopy(zh: "验证码发送失败，请稍后重试", en: "Couldn't send the code. Try again later.")
     public static let busy = CheinCopy(zh: "账号正在处理，请稍后重新验证", en: "Your account is busy. Verify again in a moment.")
     public static let refused = CheinCopy(zh: "操作失败，请稍后重试", en: "Request failed. Try again later.")
     public static let storage = CheinCopy(zh: "无法保存登录，请重新登录", en: "Your sign-in couldn't be saved. Sign in again.")

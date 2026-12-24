@@ -124,10 +124,7 @@ struct HomePage: View {
                 // No city yet (none chosen, none located): 选择城市 opens the full city list.
                 if cityKey == nil { session.open("city-picker") } else { citySheet = true }
             } label: {
-                ViewThatFits(in: .horizontal) {
-                    cityLabel(pin: true)
-                    cityLabel(pin: false)
-                }
+                cityLabel(pin: typeSize < .xLarge)
             }
             .buttonStyle(CheinPaperGlassStyle(.capsule))
             .accessibilityShowsLargeContentViewer { Label { Text(cityName ?? L01HomeCity.choose.text(lang)) } icon: { L01APin(style: .body) } }
@@ -185,14 +182,15 @@ struct HomePage: View {
         .padding(.bottom, 6)
     }
 
-    /// The city on one line; with large text the pin goes first, then the name gets a little smaller.
+    /// The city on one line; with large text the pin goes first, then the name gets a little smaller. Not `ViewThatFits`:
+    /// it measured the label with the pin and then drew the one without it, in a capsule too wide for it.
     private func cityLabel(pin: Bool) -> some View {
         HStack(spacing: 6) {
             if pin { L01APin(style: .footnote) } // the HTML's filled drop pin, as on onb-hero
             Text(cityName ?? L01HomeCity.choose.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .lineLimit(1)
-                .minimumScaleFactor(pin ? 1 : 0.7)
+                .minimumScaleFactor(0.7)
             Image(systemName: "chevron.down").font(.chein(.caption, weight: .semibold))
         }
     }

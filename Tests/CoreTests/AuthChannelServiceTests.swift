@@ -119,8 +119,17 @@ final class AuthChannelServiceTests: XCTestCase {
         let rejected = AuthChannelFixtureTransport([(#"{"code":500,"msg":"验证码错误或已过期"}"#, 200)])
         do { _ = try await service(rejected).loginWithPhone(phone: "10000000000", code: "123456"); XCTFail("Must fail") }
         catch { XCTAssertEqual(error as? AuthChannelError, .codeRejected) }
-        let frozen = AuthChannelFixtureTransport([(#"{"code":500,"msg":"账号已被冻结"}"#, 200)])
-        do { _ = try await service(frozen).loginWithPhone(phone: "10000000000", code: "123456"); XCTFail("Must fail") }
+        for (message, expected) in [("账号已被冻结", AuthChannelError.accountFrozen), ("账号已删除", .accountDeleted)] {
+            let body = #"{"code":500,"msg":""# + message + #""}"#
+            do { _ = try await service(AuthChannelFixtureTransport([(body, 200)])).loginWithPhone(phone: "10000000000", code: "123456"); XCTFail("Must fail") }
+            catch { XCTAssertEqual(error as? AuthChannelError, expected) }
+            do { _ = try await service(AuthChannelFixtureTransport([(body, 200)])).loginWithApple(identityToken: "synthetic.apple.token"); XCTFail("Must fail") }
+            catch { XCTAssertEqual(error as? AuthChannelError, expected) }
+            do { try await service(AuthChannelFixtureTransport([(body, 200)])).sendSMSCode(phone: "10000000000"); XCTFail("Must fail") }
+            catch { XCTAssertEqual(error as? APIError, .businessCode(500)) }
+        }
+        let other = AuthChannelFixtureTransport([(#"{"code":500,"msg":"注册失败"}"#, 200)])
+        do { _ = try await service(other).loginWithPhone(phone: "10000000000", code: "123456"); XCTFail("Must fail") }
         catch { XCTAssertEqual(error as? APIError, .businessCode(500)) }
         let sms = AuthChannelFixtureTransport([(#"{"code":500,"msg":"验证码错误或已过期"}"#, 200)])
         do { try await service(sms).sendSMSCode(phone: "10000000000"); XCTFail("Must fail") }

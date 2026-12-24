@@ -187,8 +187,8 @@ struct L03ReviewReportSheet: View {
                         .padding(.horizontal, CheinSpace.side)
                 }
                 VStack(spacing: CheinRadius.xs) {
-                    CheinButton(L03SafetyCopy.submit.text(lang), enabled: pick != nil && !busy,
-                                disabledReason: pick == nil ? L03SafetyCopy.pickFirst.text(lang) : nil, haptic: .light) { submit() }
+                    // The reason is the centred line below, as in the HTML; the button draws none of its own.
+                    CheinButton(L03SafetyCopy.submit.text(lang), enabled: pick != nil && !busy, haptic: .light) { submit() }
                     if pick == nil {
                         Text(L03SafetyCopy.pickFirst.text(lang))
                             .font(.chein(.footnote))

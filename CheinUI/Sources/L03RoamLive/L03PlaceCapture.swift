@@ -311,10 +311,9 @@ struct L03PhotoCapturePage: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            CheinButton((denied ? L03CaptureCopy.openSettings : L03CaptureCopy.retry).text(lang), kind: .secondary, haptic: .light) {
+            CheinButton((denied ? L03CaptureCopy.openSettings : L03CaptureCopy.retry).text(lang), kind: .secondary, fitted: true, haptic: .light) {
                 if denied { engine.openSettings() } else { shoot() }
             }
-            .fixedSize()
         }
         .padding(CheinSpace.titleToContent)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -681,8 +680,7 @@ struct L03ScannerPage: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if let action, let run {
-                    CheinButton(action.text(lang), action: run)
-                        .fixedSize()
+                    CheinButton(action.text(lang), fitted: true, action: run)
                         .padding(.top, CheinRadius.xs)
                 }
             }

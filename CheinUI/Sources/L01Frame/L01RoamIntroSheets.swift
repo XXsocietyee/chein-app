@@ -703,8 +703,7 @@ struct L01RoamIntroEntrySheet: View {
         VStack(alignment: .leading, spacing: 0) {
             heading(CheinCopy(zh: "山阴路", en: "Shanyin Road"))
             HStack(spacing: 10) {
-                Image(systemName: "mappin")
-                    .font(.chein(.footnote, weight: .semibold))
+                L01APin(style: .footnote)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: L01RoamIntroMetric.pinDisc, height: L01RoamIntroMetric.pinDisc)
                     .background(CheinColor.secondaryFill, in: Circle())
