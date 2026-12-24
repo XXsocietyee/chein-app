@@ -51,6 +51,24 @@ final class ShellPetBubbleTests: XCTestCase {
         }
         XCTAssertEqual(low(720).line, "", "没地方就不说"); XCTAssertTrue(low(720).asideButton)
         let two = String(repeating: "长", count: 30)
-        XCTAssertEqual(low(675, two).line, two, "一行放不下折成两行"); XCTAssertEqual(low(690, two).line, ""); XCTAssertEqual(low(640, String(repeating: "长", count: 70)).line, "")
+        XCTAssertEqual(low(675, two).line, two, "一行放不下折成两行"); XCTAssertEqual(low(690, two).line, ""); XCTAssertEqual(low(600, String(repeating: "长", count: 40)).line.count, 40, "四十个字也说得出来"); XCTAssertEqual(low(560, String(repeating: "长", count: 90)).line, "", "过了四行不说")
+    }
+    /// 每种题的气泡：字在屏幕上不小于 13，另一头不出屏。
+    func testLettersStayReadableAndOnScreen() {
+        for screen in [360.0, 390, 407, 430] { for scale in [1.0, 1.3] {
+            let kinds: [(spot: QZPetSpot, kind: QZKind)] = [
+                (QZPetSpot(scale: 0.44, sink: 0), .spell), (QZPetSpot(right: screen + 32 - 118), .order), (QZPetSpot(), .match), (QZPetSpot(scale: 0.54), .match),
+                (QZPetSpot(), .sorting), (QZPetSpot(), .choice), (QZPetSpot(right: 8, scale: 0.72, sink: 50), .image),
+            ]
+            let dot = QZPetSpot(right: -22, bottom: -6)
+            var spots: [(spot: QZPetSpot, bubble: QZPetBubble)] = kinds.map { (spot: $0.spot, bubble: wrong($0.kind, $0.spot)) }
+            spots.append((spot: dot, bubble: wrong(.choice, isDot: true, dot)))
+            for (spot, b) in spots {
+                let k = spot.scale * b.grow, letter = b.type.size * scale * b.lift(spot: spot, scale: scale), widest = b.widest(spot: spot, screen: screen), box = (widest + b.padX * 2) * k
+                XCTAssertGreaterThanOrEqual(letter * k, 12.999)
+                XCTAssertGreaterThanOrEqual(widest / letter, 7, "一行至少七个字，四行放得下")
+                if let left = b.left { XCTAssertEqual(screen - spot.edge + left * spot.scale + box, screen - 14, accuracy: 0.001) } else { XCTAssertEqual(screen - spot.edge - b.right * spot.scale - box, 14, accuracy: 0.001) }
+            }
+        } }
     }
 }

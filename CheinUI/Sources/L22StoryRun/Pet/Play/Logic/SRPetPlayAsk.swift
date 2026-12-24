@@ -96,6 +96,9 @@ struct SRPetPlayAsk: Equatable, Sendable {
     /// 一句话要说多久。
     static func seconds(_ say: String) -> Double { min(3.4, max(1.1, Double(say.count) * 0.12)) }
 
+    /// 聊天框 250 高，上面 22 是渐隐，一句话的框上下各 9：里面一次露得出几行。
+    static func rows(letter: Double) -> Int { min(SRPetTalk.rows, max(1, Int((250 - 22 - 18) / (letter * 1.3)))) }
+
     /// 东西在上半屏，宠物坐旁边听。width、height、scale 是那件东西自己的。
     static func stage(_ camera: DGCamera, thing: SRPetModeThing.Size) -> (prop: DGGround, scale: Double, pet: DGGround, tall: Double) {
         let short = camera.height < 700, d = camera.distance(atScreenY: camera.line(short ? 0.3 : 0.37)), unit = d / camera.focal, px = camera.height * (short ? 0.23 : 0.27)

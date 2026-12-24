@@ -16,6 +16,11 @@ import UIKit
     weak var feel: DGFeelSink?
     private var rule: SRPetModeCorner, talk = SRPetModeTalk(), hiding: Task<Void, Never>?
 
+    /// 屏幕多宽，画面量好了告诉它。框离右边 20，左边至少留 14。
+    var width = 390.0
+    static let words = SRPetPlace.Say(most: 164)
+    var widest: Double { width - 20 - SRPetTalk.margin - Self.words.side * 2 }
+
     init(pet: DGPet) { self.pet = pet; player = SRPetPlayer(pet: pet, size: .stage); rule = SRPetModeCorner(now: Self.now()) }
     static func now() -> Double { ProcessInfo.processInfo.systemUptime }
 
@@ -49,7 +54,7 @@ import UIKit
         guard !isTucked else { return }
         line = text; UIAccessibility.post(notification: .announcement, argument: "\(pet.name)：\(text)")
         hiding?.cancel()
-        hiding = Task { [weak self] in try? await Task.sleep(for: .seconds(2.8)); if !Task.isCancelled { self?.line = nil } }
+        hiding = Task { [weak self] in try? await Task.sleep(for: .seconds(max(2.8, SRPetBubble.hold(text, say: Self.words, widest: self?.widest)))); if !Task.isCancelled { self?.line = nil } }
     }
     private func play(_ clip: DGPetClip, _ seconds: Double) { player.set(clip); rule.busy(until: Self.now() + seconds) }
 
@@ -96,7 +101,7 @@ struct SRPetModeCornerView: View {
             ZStack(alignment: .bottomTrailing) {
                 pet
                 if let line = corner.line, !corner.isTucked {
-                    SRPetBubble(text: line, tail: 40).frame(maxWidth: 200, alignment: .trailing).fixedSize(horizontal: false, vertical: true)
+                    SRPetBubble(text: line, tail: 40, say: SRPetModeCornerStage.words, widest: corner.widest)
                         .padding(.trailing, 20).padding(.bottom, 128)
                         .transition(reduced ? .opacity : .scale(scale: 0.94, anchor: .bottomTrailing).combined(with: .opacity))
                         .allowsHitTesting(false).accessibilityHidden(true)
@@ -104,6 +109,7 @@ struct SRPetModeCornerView: View {
             }
             .animation(reduced ? nil : .easeOut(duration: 0.24), value: corner.line)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { corner.width = $0 }
             .task(id: stage.stop.leg) { if walksIn { await corner.walkIn(reduced: reduced) }; await corner.follow(stop: stage.stop) }
             .onDisappear { corner.stop() }
         }

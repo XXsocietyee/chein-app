@@ -208,6 +208,9 @@ private struct SRPetPlayTalk: View {
     @ObservedObject var stage: SRPetPlayStage
     let ask: SRPetPlayAsk
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @ScaledMetric(relativeTo: .callout) private var grown = 1.0
+    @ScaledMetric(relativeTo: .subheadline) private var nameGrown = 1.0
+    private var room: Double { stage.camera.width - 32 }
     private var colors: SRPetModeColors { stage.colors }
     var body: some View {
         VStack(spacing: 10) {
@@ -224,7 +227,8 @@ private struct SRPetPlayTalk: View {
                     withAnimation(reduced ? nil : .easeOut(duration: 0.25)) { if now.isWaiting { reader.scrollTo("dots", anchor: .bottom) } else if !now.log.isEmpty { reader.scrollTo(now.log.count - 1, anchor: .bottom) } }
                 }
             }.frame(maxHeight: 250)
-            choices.disabled(ask.isWaiting).opacity(ask.isWaiting ? 0.45 : 1)
+            // 字很大、话又长的时候最多占小半屏，里面能上下滚；平时有多高就多高
+            SRPetAtMost(height: stage.camera.height * 0.42) { ScrollView { choices }.scrollBounceBehavior(.basedOnSize) }.disabled(ask.isWaiting).opacity(ask.isWaiting ? 0.45 : 1)
         }
     }
     @ViewBuilder private var choices: some View {
@@ -233,20 +237,27 @@ private struct SRPetPlayTalk: View {
         } else {
             VStack(spacing: 8) {
                 if !ask.things.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(ask.things) { t in
-                                Button { stage.showThing(t.id) } label: {
-                                    HStack(spacing: 6) { SRPetPlayPicture(thing: t, colors: colors).frame(width: 36, height: 36); Text(t.name).font(.subheadline.weight(.medium)) }
-                                        .foregroundStyle(colors.ink.color).padding(.leading, 5).padding(.trailing, 14).frame(minHeight: 44).background(colors.panel.color, in: Capsule())
-                                }.buttonStyle(.storyPressSilent).accessibilityLabel("把\(t.name)给它看")  // 点了自己会震
-                            }
-                        }
+                    // 两行摆得下就全摆出来；背包里东西多到两行也摆不下，才是一长串，横着滑
+                    if fitsTwoRows { SRPetFlow() { thingButtons }.frame(maxWidth: .infinity, alignment: .leading) } else {
+                        ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: SRPetTalk.chipGap) { thingButtons } }
                     }
                 }
                 ForEach(ask.questions) { f in SRPetModeAction(title: f.ask ?? "", colors: colors, isPrimary: false, isSilent: true) { stage.question(f.id) } }
                 if ask.canFinish { SRPetModeAction(title: "聊完了", colors: colors, isPrimary: true) { stage.finishAsk() } }
             }
+        }
+    }
+    private var nameLetter: Double { SRPetTalk.letter(15, grown: nameGrown) }
+    private var fitsTwoRows: Bool {
+        let widths = ask.things.map { SRPetRuler.width($0.name, letter: nameLetter, weight: .medium) + 62 }   // 图 36，左 5，中间 6，右 14，再留 1
+        return widths.allSatisfy { $0 <= room } && SRPetTalk.flow(widths, room: room, gap: SRPetTalk.chipGap).count <= 2
+    }
+    private var thingButtons: some View {
+        ForEach(ask.things) { t in
+            Button { stage.showThing(t.id) } label: {
+                HStack(spacing: 6) { SRPetPlayPicture(thing: t, colors: colors).frame(width: 36, height: 36); Text(t.name).font(.system(size: nameLetter, weight: .medium)).fixedSize() }
+                    .foregroundStyle(colors.ink.color).padding(.leading, 5).padding(.trailing, 14).frame(minHeight: 44).background(colors.panel.color, in: Capsule())
+            }.buttonStyle(.storyPressSilent).accessibilityLabel("把\(t.name)给它看")  // 点了自己会震
         }
     }
     @ViewBuilder private func line(_ l: SRPetPlayAsk.Line) -> some View {
@@ -256,10 +267,19 @@ private struct SRPetPlayTalk: View {
         case .shown(let t): SRPetPlayPicture(thing: t, colors: colors).frame(width: 84, height: 84).padding(8).background(colors.panel.color, in: RoundedRectangle(cornerRadius: 18)).frame(maxWidth: .infinity, alignment: .trailing).accessibilityElement().accessibilityLabel("给它看：\(t.name)")
         case .road(let t):
             let word = colors.accent.contrast(with: .black) >= colors.accent.contrast(with: .white) ? Color.black : Color.white
-            HStack(spacing: 10) { Text("多了一条路").bold(); Text(t) }.font(.subheadline).foregroundStyle(word).padding(.horizontal, 16).padding(.vertical, 12).background(colors.accent.color, in: RoundedRectangle(cornerRadius: 18)).accessibilityElement(children: .combine)
+            ViewThatFits(in: .horizontal) { HStack(spacing: 10) { Text("多了一条路").bold(); Text(t) }; VStack(alignment: .leading, spacing: 4) { Text("多了一条路").bold(); Text(t).fixedSize(horizontal: false, vertical: true) } }.font(.subheadline).foregroundStyle(word).padding(.horizontal, 16).padding(.vertical, 12).background(colors.accent.color, in: RoundedRectangle(cornerRadius: 18)).accessibilityElement(children: .combine)
         }
     }
-    private func bubble(_ text: String, _ back: Color, _ ink: Color) -> some View { Text(text).font(.callout).foregroundStyle(ink).padding(.horizontal, 14).padding(.vertical, 9).background(back, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).frame(maxWidth: 270, alignment: back == colors.ink.color ? .trailing : .leading) }
+    /// 一句最多四行，聊天框矮就再少一行，整句都露得出来；更长的拆成几个框，一个接一个。
+    private func bubble(_ text: String, _ back: Color, _ ink: Color) -> some View {
+        let letter = SRPetTalk.letter(16, grown: grown), rows = SRPetPlayAsk.rows(letter: letter)
+        let parts = SRPetRuler.parts(text, letter: letter, weight: .regular, most: min(room - 28, 242 * max(1, grown)), widest: room - 28, comfy: .infinity, rows: rows)
+        return VStack(alignment: back == colors.ink.color ? .trailing : .leading, spacing: 4) {
+            ForEach(parts.indices, id: \.self) { i in
+                Text(parts[i].joined(separator: "\n")).font(.system(size: letter)).foregroundStyle(ink).fixedSize().padding(.horizontal, 14).padding(.vertical, 9).background(back, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+        }
+    }
 }
 /// 背包里的一样东西：认识的画零件，不认识的画成写着名字的吊牌。
 private struct SRPetPlayPicture: View {

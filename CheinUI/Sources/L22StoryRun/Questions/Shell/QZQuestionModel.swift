@@ -290,7 +290,7 @@ final class QZQuestionModel {
             // 至少等一拍，让回应先量好高度
             try? await Task.sleep(for: .seconds(max(0.05, delay)))
             guard !Task.isCancelled, let self, var next = make(self) else { return }
-            next.kind = self.shell.question.body.kind; next.isDot = QZShell.isCovered(self.shell.question, self.context.look)
+            next.kind = self.shell.question.body.kind; next.isDot = QZShell.isCovered(self.shell.question, self.context.look); next.screen = self.layout.width
             self.visit = next
             try? await Task.sleep(for: .seconds(0.03))
             guard !Task.isCancelled else { return }

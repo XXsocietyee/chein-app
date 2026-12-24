@@ -243,7 +243,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     }
     private func speak(_ topic: SRPetModeTopic) { if let line = stage?.line(topic) { say(line: line) } }
     func say(line: String) {
-        saidAt = time; speechUntil = time + SRPetModeTalk.seconds(line); speech = .line(line)
+        saidAt = time; speechUntil = time + max(SRPetModeTalk.seconds(line), SRPetBubble.hold(line, widest: speechWidest)); speech = .line(line)
         UIAccessibility.post(notification: .announcement, argument: "\(pet.pet.name)：\(line)")
     }
     /// 点了一句快捷话：先想一下，再开口。
@@ -480,6 +480,8 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     private var lift: Double { let p = pet.place; return max(0, (p.ground.y - (p.cell.y + p.cell.height * (1 - SRPetPlace.foot))) / camera.scale(at: pet.spot.distance)) }
     private var crown: Double { pet.tall * pet.shape.tall / 0.98 }
     private var showsCard: Bool { !isPlaying && !holdsPart && job != .back }
+    /// 气泡里的字最宽能到多少。
+    var speechWidest: Double { SRPetTalk.widest(screen: camera.width, side: SRPetPlace.Say().side) }
     /// 气泡指着哪儿：头顶那张纸、那块东西的上面。
     var speechPoint: (x: Double, y: Double) {
         let head = pet.place.speech

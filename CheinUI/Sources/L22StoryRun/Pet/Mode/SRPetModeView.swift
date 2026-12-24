@@ -9,7 +9,8 @@ struct SRPetModeAction: View {
     init(title: String, colors: SRPetModeColors, isPrimary: Bool, isSilent: Bool = false, action: @escaping () -> Void) { self.title = title; self.colors = colors; self.isPrimary = isPrimary; self.isSilent = isSilent; self.action = action }
     var body: some View {
         Button(action: action) {
-            Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 12)
+            // 放不下就换行，按钮跟着长高，字不缩
+            Text(title).font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 12).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 52)
                 .foregroundStyle((isPrimary ? colors.ground : colors.ink).color)
                 .background((isPrimary ? colors.ink : colors.panel).color, in: RoundedRectangle(cornerRadius: colors.look == .paper || colors.look == .cyber ? 8 : 26, style: .continuous))
@@ -25,6 +26,7 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
     private let ground: Ground, pet: Pet
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
+    @ScaledMetric(relativeTo: .subheadline) private var chipGrown = 1.0
     private var colors: SRPetModeColors { stage.colors }
 
     init(stage: SRPetModeStage, scene: SRPetModeScene, @ViewBuilder ground: () -> Ground, @ViewBuilder pet: () -> Pet) {
@@ -115,7 +117,15 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
             }
         }
     }
+    /// 玩小游戏时整条都不在。底下那一排不动，放不下的快捷话往上添行。
     private var tray: some View {
+        let seats = chips
+        return VStack(alignment: .leading, spacing: SRPetTalk.chipGap) {
+            ForEach(seats.above, id: \.self) { chipRow($0) }.disabled(scene.speech == .dots)
+            things(seats.inside)
+        }
+    }
+    private func things(_ inside: [Int]) -> some View {
         HStack(spacing: 10) {
             SRPetModeThrow(tap: { scene.aim = nil; stage.send(.throwBall) }, drag: { _ in }, drop: { g in
                 guard SRPetModeBall.isThrow(tapped: false, rise: -g.translation.height) else { return false }
@@ -134,30 +144,29 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
                         .overlay(alignment: .topTrailing) { Text("\(stage.machine.cookies)").font(.caption.weight(.bold)).foregroundStyle(colors.ground.color).padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20).background(colors.ink.color, in: Capsule()).offset(x: 3, y: -3) }
                 }.accessibilityLabel("喂一块饼干，还有 \(stage.machine.cookies) 块")
             }
-            questions
+            chipRow(inside).frame(maxWidth: .infinity, alignment: .leading).disabled(scene.speech == .dots)
             // 收下了、还没装上，才在这儿。做成以后就没了。
-            if stage.machine.hasPart, !stage.machine.isDone, stage.machine.canStart || stage.machine.phase == .carrying {
+            if hasPartButton {
                 SRPetModePartButton(stage: stage, isReady: stage.machine.canStart) {
                     if stage.machine.canStart { stage.send(.pick) } else { stage.feel?.feel(.tap, strength: 1); scene.say(.far) }
                 }
             }
         }.frame(minHeight: 64)
     }
-    /// 快捷话排在饼干和零件中间，不加高。玩小游戏时整条都不在。
-    private var questions: some View {
+    /// 这时候能问的几句，和它们各多宽。一屏全看得见：中间放不下的排到上面一行，不横着滑，不缩。
+    private var asks: [SRPetModeAsk] { SRPetModeAsk.open(stage.machine.leg) }
+    private var hasPartButton: Bool { stage.machine.hasPart && !stage.machine.isDone && (stage.machine.canStart || stage.machine.phase == .carrying) }
+    private var chips: (above: [[Int]], inside: [Int]) {
+        let letter = SRPetTalk.chipLetter(grown: chipGrown), room = scene.camera.width - 32
+        let widths = asks.map { SRPetRuler.width(SRPetModeLines.ask[$0] ?? "", letter: letter, weight: .medium) + SRPetTalk.chipSide * 2 + 1 }
+        return SRPetTalk.chips(widths, room: room, slot: room - 62 - (stage.machine.cookies > 0 ? 62 : 0) - (hasPartButton ? 74 : 0))
+    }
+    private func chipRow(_ row: [Int]) -> some View { HStack(spacing: SRPetTalk.chipGap) { ForEach(row.map { asks[$0] }, id: \.self) { chip($0) } } }
+    private func chip(_ q: SRPetModeAsk) -> some View {
         let shape = RoundedRectangle(cornerRadius: stage.look == .paper ? 6 : stage.look == .cyber ? 8 : 26, style: .continuous)
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(SRPetModeAsk.open(stage.machine.leg), id: \.self) { q in
-                    Button { scene.ask(q) } label: {
-                        Text(SRPetModeLines.ask[q] ?? "").font(.subheadline.weight(.medium)).lineLimit(1).padding(.horizontal, 12).frame(minHeight: 44).foregroundStyle(colors.ink.color).background(colors.panel.color, in: shape).contentShape(shape)
-                    }.buttonStyle(.storyPressSilent)  // 点了自己会震
-                }
-            }
-        }
-        // 不限住就会撑满整屏的高，把球、饼干、零件一起顶到半空
-        .fixedSize(horizontal: false, vertical: true)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal).disabled(scene.speech == .dots)
+        return Button { scene.ask(q) } label: {
+            Text(SRPetModeLines.ask[q] ?? "").font(.system(size: SRPetTalk.chipLetter(grown: chipGrown), weight: .medium)).fixedSize().padding(.horizontal, SRPetTalk.chipSide).frame(minHeight: 44).foregroundStyle(colors.ink.color).background(colors.panel.color, in: shape).contentShape(shape)
+        }.buttonStyle(.storyPressSilent)  // 点了自己会震
     }
 
     /// 动手模块做成以后的奖励和按钮，和小游戏的一样。
@@ -233,10 +242,10 @@ private struct SRPetModeSpeech: View {
             switch scene.speech {
             case .none: EmptyView()
             case .dots: SRPetModeDots(tail: at.tail, reduced: reduced).background(ruler).transition(pop)
-            case .line(let text): SRPetBubble(text: text, tail: at.tail).background(ruler).id(text).transition(pop)
+            case .line(let text): SRPetBubble(text: text, tail: at.tail, widest: scene.speechWidest).background(ruler).id(text).transition(pop)
             }
         }
-        .frame(maxWidth: 270).fixedSize(horizontal: false, vertical: true)
+        .fixedSize()
         .position(x: at.x, y: at.y)
         .animation(reduced ? nil : .timingCurve(0.2, 0.9, 0.3, 1.2, duration: 0.26), value: scene.speech)
         .allowsHitTesting(false).accessibilityHidden(true)   // 说的时候已经念过一遍
