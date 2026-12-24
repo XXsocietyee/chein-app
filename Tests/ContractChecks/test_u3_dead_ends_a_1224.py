@@ -57,6 +57,16 @@ class TemplateDetailLiveSections(unittest.TestCase):
             self.assertIn(field, adapter)
         self.assertIn('marks.formUnion(["\\r\\n", "\\r"])', adapter)
 
+    def test_known_place_types_have_their_english_name(self):
+        adapter = read("App/CheinDataL17TopicsLive.swift")
+        english = between(adapter, "static func sceneEnglish(_ raw: String) -> String {", "\n    }\n")
+        self.assertIn("guard let choice = MerchantTemplateVenueChoice(rawValue: raw) else { return raw }", english)
+        self.assertIn("choice.titleKey", english)
+        self.assertIn('locale: Locale(identifier: "en_US")', english)
+        self.assertIn("scenesEN: scenes.map(sceneEnglish)", adapter)
+        live = between(read(L17 + "L17TopicsData.swift"), "nonisolated static func detail(_ live: L17LiveGame)", "nonisolated static func game(")
+        self.assertIn("return L17Copy(zh, en.isEmpty ? zh : en)", live)
+
 
 class TopicTemplateStopRows(unittest.TestCase):
     """L17-1: a stop without a game id is a plain row; it never opens template-detail with an empty id."""

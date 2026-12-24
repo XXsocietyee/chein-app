@@ -482,7 +482,8 @@ enum L17TopicsLiveFormat {
     }
 
     static func game(_ row: DiscoveryPlayTemplate, rating: String? = nil) -> L17LiveGame {
-        L17LiveGame(id: row.id,
+        let scenes = lines(row.usageLocation, splitOn: "\n,，、;；")
+        return L17LiveGame(id: row.id,
                     title: row.title.trimmingCharacters(in: .whitespacesAndNewlines),
                     summary: (row.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
                     minutes: row.durationMinutes ?? 0,
@@ -493,7 +494,8 @@ enum L17TopicsLiveFormat {
                     rules: lines(row.ruleInstructions, splitOn: "\n"),
                     method: verification(row.verification),
                     question: optionalText(row.questionName),
-                    scenes: lines(row.usageLocation, splitOn: "\n,，、;；"),
+                    scenes: scenes,
+                    scenesEN: scenes.map(sceneEnglish),
                     materials: lines(row.requiredMaterials, splitOn: "\n,，、;；"))
     }
 
@@ -505,6 +507,13 @@ enum L17TopicsLiveFormat {
         return (raw ?? "").split(whereSeparator: { marks.contains($0) })
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
+    }
+
+    /// A place type the app knows (`MerchantTemplateVenueChoice`) in English, from its catalog entry; any other
+    /// value as the server sent it.
+    static func sceneEnglish(_ raw: String) -> String {
+        guard let choice = MerchantTemplateVenueChoice(rawValue: raw) else { return raw }
+        return appLocalized(String.LocalizationValue(stringLiteral: choice.titleKey), locale: Locale(identifier: "en_US"))
     }
 
     static func optionalText(_ raw: String?) -> String? {

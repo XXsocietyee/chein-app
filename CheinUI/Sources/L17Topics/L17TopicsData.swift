@@ -148,10 +148,13 @@ public struct L17LiveGame: Sendable, Identifiable {
     public let question: String?
     /// Scenes (`usageLocation`) and materials (`requiredMaterials`).
     public let scenes: [String]
+    /// English names of `scenes`, item by item; an empty or missing item shows the server value.
+    public let scenesEN: [String]
     public let materials: [String]
 
     public init(id: Int, title: String, summary: String, minutes: Int, players: String, difficulty: String, uses: Int, rating: String? = nil,
-                rules: [String] = [], method: String? = nil, question: String? = nil, scenes: [String] = [], materials: [String] = []) {
+                rules: [String] = [], method: String? = nil, question: String? = nil, scenes: [String] = [], scenesEN: [String] = [],
+                materials: [String] = []) {
         self.id = id
         self.title = title
         self.summary = summary
@@ -164,6 +167,7 @@ public struct L17LiveGame: Sendable, Identifiable {
         self.method = method
         self.question = question
         self.scenes = scenes
+        self.scenesEN = scenesEN
         self.materials = materials
     }
 }
@@ -685,6 +689,15 @@ enum L17LiveCache {
         func clean(_ list: [String]) -> [CheinCopy] {
             list.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.map(copy)
         }
+        // Chinese is the server value (the shelf filters by it); English is the place type's own name when known.
+        func scenes(_ live: L17LiveGame) -> [CheinCopy] {
+            live.scenes.enumerated().compactMap { index, raw -> CheinCopy? in
+                let zh = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !zh.isEmpty else { return nil }
+                let en = index < live.scenesEN.count ? live.scenesEN[index].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+                return L17Copy(zh, en.isEmpty ? zh : en)
+            }
+        }
         let method = (live.method ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let question = (live.question ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return L17GameDetail(
@@ -694,7 +707,7 @@ enum L17LiveCache {
             methodName: copy(method),
             question: question.isEmpty ? nil : copy(question),
             options: [],
-            scenes: clean(live.scenes),
+            scenes: scenes(live),
             sceneIcons: [],
             materials: clean(live.materials),
             rating: live.rating ?? "",
