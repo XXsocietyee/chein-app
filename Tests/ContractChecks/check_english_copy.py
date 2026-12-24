@@ -34,10 +34,9 @@ HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 # (file name, exact English text, or the Chinese text when the English is empty): reason
 ALLOWED = {
     # 城瘾 is the WeChat mini-program's name: people have to search for exactly these characters.
-    ("Merchant.swift", "In WeChat, search for the 城瘾 mini program and go to Me › Settings › Become a merchant to apply. "
-     "Once approved, you run your shop from the mini program's merchant side."): "mini-program name",
-    ("Merchant.swift", "Copied 城瘾. WeChat didn't open; open WeChat and search for it."): "mini-program name",
-    ("Merchant.swift", "Copied 城瘾. Paste it into WeChat search."): "mini-program name",
+    # The player app's 成为商家 (G1CMerchantIntro `release`) copies the name and says so.
+    ("G1CMerchantIntro.swift", "Copied 城瘾. WeChat didn't open; open WeChat and search for it."): "mini-program name",
+    ("G1CMerchantIntro.swift", "Copied 城瘾. Paste it into WeChat search."): "mini-program name",
     # One carved character on a red seal is a picture, like the seal on a scroll; it is the same in every language.
     ("Copy.swift", "城"): "stamp mark",
     ("L04Copy.swift", "签"): "stamp mark",

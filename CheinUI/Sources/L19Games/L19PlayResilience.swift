@@ -38,7 +38,7 @@ public enum L19Recovery: String, CaseIterable, Sendable {
     case sharingOff = "sharing-off"
 
     /// Recovery states every embedded game page carries (the web wrapper's crash / load failure).
-    static let webPages: Set<String> = ["monopoly", "city-fog", "orienteering", "play-session"]
+    static let webPages: Set<String> = ["monopoly", "city-fog", "orienteering", "orient-world", "play-session"]
 
     static func of(_ state: String) -> L19Recovery? { L19Recovery(rawValue: state) }
 }
@@ -157,6 +157,8 @@ enum L19RecoveryCopy {
     static let useCode = CheinCopy(zh: "改用现场编号", en: "Use the on-site number")
     static let continueWithout = CheinCopy(zh: "不用它继续", en: "Continue without it")
     static let reloadGame = CheinCopy(zh: "重新载入游戏", en: "Reload the game")
+    /// recover-web without a play scope: nothing is known about progress.
+    static let reloadShort = CheinCopy(zh: "重新载入", en: "Reload")
     static let otherStop = CheinCopy(zh: "换一站", en: "Pick another stop")
     static let skipSafely = CheinCopy(zh: "安全跳过这一站", en: "Skip this stop safely")
     static let continueSolo = CheinCopy(zh: "自己继续", en: "Continue on my own")
@@ -171,36 +173,36 @@ enum L19RecoveryCopy {
         case .version: return CheinCopy(zh: "这一局更新了版本", en: "This game has a new version")
         case .permission: return CheinCopy(zh: "权限未开启", en: "Permission is off")
         case .model: return CheinCopy(zh: "识别暂不可用", en: "Recognition unavailable")
-        case .web: return CheinCopy(zh: "游戏加载失败", en: "Game didn't load")
+        case .web: return L19Copy.gameFailed
         case .closed: return CheinCopy(zh: "本站暂不可前往", en: "This stop is closed for now")
         case .sharingOff: return CheinCopy(zh: "已停止共享位置", en: "Location sharing stopped")
         }
     }
 
+    /// At most one short fact, or none (empty: the screen draws no line). `.model` and `.closed` are also read alone
+    /// (L19LivePlay, L19LivePlayGate), so they keep a fact.
     static func detail(_ recovery: L19Recovery) -> CheinCopy {
         switch recovery {
         case .pending:
-            return CheinCopy(zh: "可再核对一次，或重新发送同一答案，不会重复计分。",
-                             en: "Check again or resend the same answer. It won't score twice.")
+            return CheinCopy(zh: "重发不会重复计分。", en: "Resending won't score twice.")
         case .resumed:
-            return CheinCopy(zh: "计时和现场任务已暂停。",
-                             en: "The timer and on-site tasks are paused.")
+            return CheinCopy(zh: "计时和现场任务已暂停。", en: "The timer and on-site tasks are paused.")
         case .account:
-            return CheinCopy(zh: "上一个账号的进度不会显示，也不会用这个账号提交。", en: "The other account's progress isn't shown, and nothing is sent as this account.")
+            return CheinCopy(zh: "不显示上一个账号的进度。", en: "The other account's progress isn't shown.")
         case .version:
             return CheinCopy(zh: "已完成的站点会保留。", en: "Finished stops are kept.")
-        case .permission:
-            return CheinCopy(zh: "去设置打开，或改用现场编号。", en: "Turn it on in Settings, or use the on-site number.")
+        case .permission, .web:
+            return noDetail
         case .model:
-            return CheinCopy(zh: "请改用现场编号或手动作答。", en: "Use the on-site number or type the answer.")
-        case .web:
-            return CheinCopy(zh: "进度已保存在本机。可以重新载入，或保存后退出。", en: "Your progress is saved on this phone. Reload, or save and exit.")
+            return CheinCopy(zh: "可以手动作答。", en: "You can type the answer.")
         case .closed:
-            return CheinCopy(zh: "场地已打烊或暂不安全。不要进入，换一站或保存后退出。", en: "The place is closed or unsafe now. Don't go in; pick another stop or save and exit.")
+            return CheinCopy(zh: "场地已打烊或暂不安全。", en: "The place is closed or unsafe now.")
         case .sharingOff:
             return CheinCopy(zh: "队友不会再收到你的新位置。", en: "Your teammates won't get your new position anymore.")
         }
     }
+
+    private static let noDetail = CheinCopy(zh: "", en: "")
 
     static func icon(_ recovery: L19Recovery) -> String {
         switch recovery {
@@ -234,7 +236,10 @@ struct L19PlayRecoveryView: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
                 L19Text(text: L19RecoveryCopy.title(recovery).text(lang), style: .title3, weight: .bold, align: .center)
-                L19Text(text: L19RecoveryCopy.detail(recovery).text(lang), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                let detail = L19RecoveryCopy.detail(recovery).text(lang)
+                if !detail.isEmpty {
+                    L19Text(text: detail, style: .footnote, color: CheinColor.textSecondary, align: .center)
+                }
                 actions
             }
             .padding(CheinSpace.side)
@@ -253,6 +258,9 @@ struct L19PlayRecoveryView: View {
     }
 
     private var busy: Bool { model.liveBusy != nil }
+
+    /// A real play: the server keeps its progress. Without one (本地试玩, the city games) nothing is known about progress.
+    private var scoped: Bool { model.livePlay?.scope != nil || L19PlayScope.from(params: model.routeParams) != nil }
 
     @ViewBuilder
     private var actions: some View {
@@ -291,8 +299,16 @@ struct L19PlayRecoveryView: View {
             CheinButton(L19RecoveryCopy.continueWithout.text(lang), haptic: .light, identifier: "play.recover.without") { model.continueRun(reopenStop: true) }
             saveAndExit
         case .web:
-            CheinButton(L19RecoveryCopy.reloadGame.text(lang), haptic: .light, identifier: "play.recover.reloadGame") { model.reloadGame() }
-            saveAndExit
+            if scoped {
+                CheinButton(L19RecoveryCopy.reloadGame.text(lang), haptic: .light, identifier: "play.recover.reloadGame") { model.reloadGame() }
+                saveAndExit
+            } else {
+                CheinButton(L19RecoveryCopy.reloadShort.text(lang), haptic: .light, identifier: "play.recover.reloadGame") { model.reloadGame() }
+                // Leaves quietly: L19Session.saveAndExit says nothing without a scope.
+                CheinButton(L19RecoveryCopy.exit.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.recover.exit") {
+                    Task { await model.saveAndExit() }
+                }
+            }
             L19GameReportButton(pageID: model.pageID) // G6
         case .closed:
             if model.closedStationSkippable {

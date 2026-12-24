@@ -37,6 +37,9 @@ struct ClubArrivalInvite: Equatable {
     var replyPlace: ClubArrivalReplyPlace = .here
     /// The text the system share sheet sends (title and the existing share link). Nil: no invitation link, no 邀请好友.
     var share: String?
+    /// The server's `clubRsvp` switch. Off: no 我去 / 不去, no own answer, no count or faces (and no gap where they
+    /// were); name, time, place and 查看活动 stay.
+    var replies: Bool = true
 }
 
 enum ClubArrivalInviteAction: Equatable {
@@ -122,9 +125,13 @@ struct ClubArrivalInvitationView: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text(CheinCopy(zh: "在地图中打开", en: "Opens in Maps").text(lang)))
-            who
-                .padding(.top, 6)
-                .padding(.bottom, 14)
+            if invite.replies {
+                who
+                    .padding(.top, 6)
+                    .padding(.bottom, 14)
+            } else {
+                Color.clear.frame(height: 14)
+            }
             actions
         }
         .padding(.horizontal, 18)
@@ -237,7 +244,10 @@ struct ClubArrivalInvitationView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 10)
             }
-            if invite.over != nil {
+            if !invite.replies && invite.over == nil {
+                // RSVP is switched off: the event's own page, where the registration lives.
+                primary(CheinCopy(zh: "查看活动", en: "View event"), .going)
+            } else if invite.over != nil {
                 primary(CheinCopy(zh: "看下一场", en: "See the next one"), .next)
                 if invite.over == .ended && invite.album {
                     Button { act(.album) } label: { Text(CheinCopy(zh: "看相册", en: "View album").text(lang)) }

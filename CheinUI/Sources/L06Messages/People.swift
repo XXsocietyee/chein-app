@@ -176,6 +176,11 @@ enum L06Lists {
         Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
         Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
     ]
+
+    /// One person, one colour (ui-3, batch 25): a member's letter circle by the member id, the same in 消息, the channel
+    /// page (`L01ChanLook.person`, the same palette, kept equal by test_person_letter_colours.py) and the chat.
+    static func personColorIndex(memberID: Int) -> Int { Int(memberID.magnitude % UInt(groupColors.count)) }
+    static func personColor(memberID: Int) -> Color { groupColors[personColorIndex(memberID: memberID)] }
 }
 
 

@@ -27,6 +27,18 @@ final class L08ClubsLive: L08ClubsData {
 
     var isSignedIn: Bool { session?.account != nil }
 
+    // MARK: club-detail 进入频道
+
+    /// The club's group chat through the session's `ClubChatCoordinator`, which also checks that the conversation is
+    /// this club's group (same as `L06MessagesLive.clubChat(clubID:)`). nil when nothing came back.
+    func clubConversationID(clubID: String) async -> Int? {
+        guard let id = Int(clubID), id > 0, String(id) == clubID, let session, let account = session.account?.id,
+              let owner = session.clubChatCoordinator(clubID: id), owner.canEnter else { return nil }
+        await owner.enter()
+        guard session.account?.id == account, case .ready(let conversation) = owner.visiblePhase, conversation.id > 0 else { return nil }
+        return conversation.id
+    }
+
     // MARK: club-apply
 
     func hostStatus() async -> CheinLoad<L08HostStatus> {
@@ -40,7 +52,9 @@ final class L08ClubsLive: L08ClubsData {
             let value = snapshot.value
             let allowance = ClubHostApplyCount.parse(value["allowance"]).literal
             guard case .bool(let registered) = value["registered"] else { return .failed(message: "club.gov.unknownValue") }
-            guard registered else { return .empty }
+            // Not registered yet: the form opens and the application creates the profile (mini-program
+            // pages/club/apply/index.js; only a failed read shows 暂时无法确认当前账号的主理人资格).
+            guard registered else { return .loaded(L08HostStatus(role: .player, allowance: allowance)) }
             switch value["accountRole"].string {
             case "player"?:
                 return .loaded(L08HostStatus(role: .player, allowance: allowance))

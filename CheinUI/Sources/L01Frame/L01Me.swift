@@ -53,7 +53,7 @@ struct MeRoot: View {
                 } else if state == "error" {
                     CheinPaperUnavailable(
                         symbol: "wifi.slash",
-                        title: t("主页没有加载出来", "Profile didn’t load"),
+                        title: t("加载失败", "Couldn't load"),
                         detail: t("检查网络后重试", "Check your connection and retry"),
                         actionTitle: t("重试", "Retry")
                     ) { session.setState("me", "normal") }

@@ -68,7 +68,7 @@ struct MyTeamsView: View {
         let codeState = live == nil && (state == "join-code" || state == "join-code-error")
         _joinCodeShown = State(initialValue: joinCode || codeState)
         _joinCode = State(initialValue: live == nil && state == "join-code-error" ? "TEAM-0000" : "")
-        _joinCodeError = State(initialValue: live == nil && state == "join-code-error" ? Self.wrongCode : nil)
+        _joinCodeError = State(initialValue: live == nil && state == "join-code-error" ? Self.wrongCode.zh : nil)
         let sheetState = previewStatus != nil || codeState || state == "invites"
         let previewTeams = live == nil && state != "normal" && !sheetState
         _phase = State(initialValue: sheetState || state == "teams" ? "normal" : (state == "recruit-guest" ? "recruit" : state))
@@ -130,7 +130,7 @@ struct MyTeamsView: View {
         }) {
             L10JoinCodeSheet(
                 code: $joinCode,
-                error: joinCodeError,
+                error: joinCodeError == Self.wrongCode.zh ? Self.wrongCode.text(lang) : joinCodeError,
                 busy: joinCodeBusy,
                 onPaste: pasteJoinCode,
                 onFind: findJoinCode
@@ -195,7 +195,7 @@ struct MyTeamsView: View {
         }
     }
 
-    private static let wrongCode = CheinCopy(zh: "加入码不对，检查一下再试", en: "That code didn’t match — check it and try again").text(.zh)
+    private static let wrongCode = CheinCopy(zh: "加入码不正确", en: "Incorrect code")
 
     private static func previewInviteStatus(_ state: String) -> L10ReceivedInvite.Status? {
         switch state {
@@ -237,7 +237,7 @@ struct MyTeamsView: View {
                 foundInvite = invite
                 joinCodeShown = false
             } else {
-                joinCodeError = CheinCopy(zh: "加入码不对，检查一下再试", en: "That code didn’t match — check it and try again").text(lang)
+                joinCodeError = Self.wrongCode.text(lang)
                 session.feel(.error)
             }
             return
@@ -256,7 +256,7 @@ struct MyTeamsView: View {
                 foundInvite = invite
                 joinCodeShown = false
             case .wrongCode(let message):
-                joinCodeError = message ?? CheinCopy(zh: "加入码不对，检查一下再试", en: "That code didn’t match — check it and try again").text(lang)
+                joinCodeError = message ?? Self.wrongCode.text(lang)
                 session.feel(.error)
             case .signedOut:
                 joinCodeShown = false

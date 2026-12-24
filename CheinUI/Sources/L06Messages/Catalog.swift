@@ -73,6 +73,15 @@ public struct L06MessagesScreen: View {
     private let root: L06Route
 
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
+        #if DEBUG
+        // `@live` picture states draw the live view with scripted answers; every other screen reads the real source.
+        if let sample = L06LiveSample.make(pageID: pageID, state: state) {
+            L06Live.sample = sample
+            root = L06Route(pageID: pageID, state: "normal", params: params.merging(L06LiveSample.params(pageID: pageID)) { $1 })
+            return
+        }
+        L06Live.sample = nil
+        #endif
         root = L06Route(pageID: pageID, state: state, params: params)
     }
 
