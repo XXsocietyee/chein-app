@@ -582,15 +582,6 @@ private struct HowToSheet: View {
     @EnvironmentObject private var hub: AccountHub
     @Environment(\.laneDismiss) private var dismiss
 
-    private var stepToasts: [CheinCopy] {
-        [
-            C("第 1 步：选一条路线", "Step 1: Pick a route"),
-            C("第 2 步：报名拿票", "Step 2: Get a ticket"),
-            C("第 3 步：到点打卡", "Step 3: Check in"),
-            C("第 4 步：盖下城市印章", "Step 4: Collect city stamps")
-        ]
-    }
-
     private var steps: [(String, CheinCopy, CheinCopy)] {
         [
             ("point.topleft.down.to.point.bottomright.curvepath", C("选一条路线", "Pick a route"), C("主题或附近活动", "Themes or nearby events")),
@@ -605,28 +596,23 @@ private struct HowToSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(steps.indices, id: \.self) { index in
                 let step = steps[index]
-                Button {
-                    dismiss()
-                    hub.say(stepToasts[index])
-                } label: {
-                    HStack(spacing: 12) {
-                        CheinPaperLeadIcon(step.0, tint: CheinPaper.ink2)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(hub.text(step.1))
-                                .font(.chein(.body, weight: .bold))
-                                .foregroundStyle(CheinPaper.ink)
-                            Text(hub.text(step.2))
-                                .font(.chein(.footnote))
-                                .foregroundStyle(CheinPaper.ink2)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                // A step tile says what to do; it is no button (a tap only closed the sheet and repeated the title).
+                HStack(spacing: 12) {
+                    CheinPaperLeadIcon(step.0, tint: CheinPaper.ink2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(hub.text(step.1))
+                            .font(.chein(.body, weight: .bold))
+                            .foregroundStyle(CheinPaper.ink)
+                        Text(hub.text(step.2))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinPaper.ink2)
                     }
-                    .padding(12)
-                    .contentShape(Rectangle())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(LanePressStyle())
+                .padding(12)
+                .accessibilityElement(children: .combine)
                 .padding(.horizontal, 8)
             }
             CheinButton(hub.text(C("开始探索", "Start exploring"))) {
@@ -1179,10 +1165,7 @@ private struct PrivacyLocationSheet: View {
                         actionTitle: C("重试", "Retry"),
                         busy: busy == "presence-retry"
                     ) {
-                        run("presence-retry") {
-                            presenceError = false
-                            hub.say(C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
-                        }
+                        closePresence()
                     }
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
@@ -1208,10 +1191,7 @@ private struct PrivacyLocationSheet: View {
                         actionTitle: C("重试", "Retry"),
                         busy: busy == "roam-retry"
                     ) {
-                        run("roam-retry") {
-                            roamError = false
-                            hub.say(C("已撤回漫游定位同意", "Roam location consent withdrawn"))
-                        }
+                        withdrawRoam()
                     }
                 }
             }
@@ -1240,41 +1220,52 @@ private struct PrivacyLocationSheet: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
+    /// Live: `privacyDisableNearby()` on the server; 已关闭 only when it confirmed, else the banner says it failed and
+    /// nothing changes. Previews and the review host keep the timed sample.
     private func closePresence() {
-        if presenceError {
-            run("presence-retry") {
-                presenceError = false
+        let id: String = presenceError ? "presence-retry" : "presence"
+        run(id, write: { data in await data.privacyDisableNearby() }) { done in
+            presenceError = !done
+            if done {
                 hub.say(C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
             }
-            return
-        }
-        run("presence") {
-            hub.say(C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
         }
     }
 
+    /// Live: `privacyWithdrawRoam()`, as the privacy page does; 已撤回 only when the server confirmed and tracking stopped.
     private func withdrawRoam() {
-        if roamError {
-            run("roam-retry") {
-                roamError = false
+        let id: String = roamError ? "roam-retry" : "roam"
+        run(id, write: { data in await data.privacyWithdrawRoam() }) { done in
+            roamError = !done
+            if done {
                 hub.say(C("已撤回漫游定位同意", "Roam location consent withdrawn"))
             }
-            return
-        }
-        run("roam") {
-            hub.say(C("已撤回漫游定位同意", "Roam location consent withdrawn"))
         }
     }
 
-    private func run(_ id: String, _ done: @escaping () -> Void) {
+    /// Busy while the write runs; `done` gets true only when the server confirmed. Without live data (previews,
+    /// review host) the sample timer stands in and always succeeds.
+    private func run(
+        _ id: String,
+        write: @escaping @MainActor (L15SettingsData) async -> Bool,
+        _ done: @escaping (Bool) -> Void
+    ) {
         guard busy == nil else { return }
         busy = id
         hub.pulse(.light)
+        let live: L15SettingsData? = L15SettingsSource.data
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.8))
+            let confirmed: Bool
+            if let live {
+                confirmed = await write(live)
+            } else {
+                try? await Task.sleep(for: .seconds(0.8))
+                confirmed = true
+            }
             guard busy == id else { return }
             busy = nil
-            done()
+            if !confirmed { hub.pulse(.warning) }
+            done(confirmed)
         }
     }
 }
