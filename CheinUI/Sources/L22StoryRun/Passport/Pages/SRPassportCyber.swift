@@ -19,7 +19,7 @@ struct SRPassportCyber: SRPassportArt {
     var count: Int { spread.book.count }
 
     /// 一面板子刻了什么；over 是夹在里头的东西。
-    private struct Side { var plate: SRPassportCyberGlass.Plate, over: CGImage? }
+    private struct Side { var plate: SRPassportCyberGlass.Plate, over: CGImage? = nil }
 
     func sheet(_ index: Int) -> SRPassportSheet {
         let s = side(index), p = s.plate, upper = spread.face(at: index).upper

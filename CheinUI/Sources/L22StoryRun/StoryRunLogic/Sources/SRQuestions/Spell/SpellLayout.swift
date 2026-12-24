@@ -21,7 +21,9 @@ public struct QZSpellLayout: Equatable, Sendable {
         // 匾：五个字以内一行，再多分两行。
         let top = context.top + 46, H = max(80, trayY - 12 - top), co = n <= 5 ? n : (n + 1) / 2, ro = (n + co - 1) / co
         let framed = context.look == .paper || context.look == .stardust
-        let wide = (min(168, (W - 28 - (framed ? 58 : 36)) / Double(co))).rounded(.down), room = (H - 84) / Double(ro)
+        // 灯牌：手要从第一个字左边起笔，左右各让出 `reach`，不碰系统从左边划回去的那一条
+        let isLamp = context.isDice && context.look == .cyber, aside: Double = isLamp ? Self.reach * 2 : framed ? 86 : 64
+        let wide = (min(168, (W - aside) / Double(co))).rounded(.down), room = (H - 84) / Double(ro)
         // 整块匾都是英文数字：格子高 1.75 倍（kind.js 的 tall）
         let latin = Self.isLatin(shown, pool), high = max(20, min(190, latin ? wide * 1.75 : 190, room).rounded(.down)), cell = max(20, latin ? wide : min(wide, high)), line = latin ? high : cell
         let bw = Double(co) * cell + 36, bh = Double(ro) * line + 26, bx = ((W - bw) / 2).rounded(), by = (top + (H - bh) / 2).rounded(), roomY = by - top
@@ -36,6 +38,8 @@ public struct QZSpellLayout: Equatable, Sendable {
             return Cell(index: slot.index, isGap: slot.isFillable, frame: QZRect(x: bx + 18 + Double(rightToLeft ? co - 1 - k : k) * cell, y: by + 13 + Double(r) * line, width: cell, height: line), stub: slot.isFillable ? slot.stub : nil)
         }
     }
+    /// 灯牌第一个字离屏边多远：系统返回占 20 点，题里自己认的左边缘是 24，再留 20 点起笔。
+    public static let reach = 44.0
     /// 缺的字手机不知道，看写着的字和候选字是不是全是英文数字。
     static func isLatin(_ shown: [QZSlot], _ pool: [String]) -> Bool {
         let all = (shown.map(\.char) + pool).joined().unicodeScalars

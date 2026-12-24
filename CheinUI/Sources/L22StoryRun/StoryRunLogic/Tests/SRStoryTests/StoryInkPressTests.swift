@@ -99,8 +99,46 @@ final class StoryInkPressTests: XCTestCase {
         let made = layout(), map = StoryInkMap(made, cut: true)
         XCTAssertEqual(map.top, 256); XCTAssertEqual(map.columns, 195); XCTAssertEqual(map.width, 1030)
         XCTAssertEqual(map.printY, map.handY + map.rows * 4 + 2); XCTAssertEqual(map.height, map.printY + map.rows * 4)
-        XCTAssertEqual(StoryInkMap(made, cut: false).printY, 0); XCTAssertEqual(map.uniforms(seconds: 1, isLight: true).count, 11)
+        XCTAssertEqual(StoryInkMap(made, cut: false).printY, 0); XCTAssertEqual(map.uniforms(seconds: 1, isLight: true).count, 12)
         let wide = StoryInkLayout(text: String(repeating: "字", count: 12), fontSize: 50, width: 700)
         XCTAssertGreaterThanOrEqual(StoryInkMap(wide, cut: false).width, StoryInkMap(wide, cut: false).columns * 4)
+    }
+
+    // MARK: 跟着屏幕的倍数
+
+    func testDensityFollowsTheScreen() {
+        XCTAssertEqual([1.0, 2, 3, 3.6].map(StoryInkMap.density), [2, 2, 3, 4], "分享图是 3.6 倍")
+        let made = layout(), two = StoryInkMap(made, cut: true), three = StoryInkMap(made, cut: true, density: 3)
+        XCTAssertEqual(StoryInkMap(made, cut: true, density: 2), two, "两倍屏一个数都不变")
+        XCTAssertEqual([three.columns, three.rows], [two.columns, two.rows]); XCTAssertEqual([three.sheetWidth, three.sheetHeight], [two.sheetWidth, two.sheetHeight])
+        XCTAssertEqual(three.width, max(1030, three.columns * 6)); XCTAssertEqual(three.printY, three.handY + three.rows * 6 + 2); XCTAssertEqual(three.height, three.printY + three.rows * 6)
+        XCTAssertEqual(three.uniforms(seconds: 1, isLight: true)[11], 3); XCTAssertEqual(two.uniforms(seconds: 1, isLight: true)[11], 2)
+    }
+    /// 一条 4 点宽的横线，两倍和三倍画出来一样粗、在一样的地方。
+    func testStrokeKeepsItsWeight() {
+        for look in Look.allCases {
+            let made = layout(), sums = [2, 3].map { d -> Double in
+                let map = StoryInkMap(made, cut: false, density: d), wide = map.columns * 2 * d, tall = map.rows * 2 * d
+                var hand = [UInt8](repeating: 0, count: wide * tall)
+                let top = Int(StoryInkMap.line - map.top + 14) * d
+                for y in top..<top + 4 * d { for x in 40 * d..<100 * d { hand[y * wide + x] = 255 } }
+                let plate = StoryInkPlate(map, look: look, cloud: cloud, speck: speck, hand: hand, print: nil), timeline = StoryInkTimeline(length: made.length, count: text.count, dwell: [])
+                let field = StoryInkField(made, map: map, look: look, timeline: timeline, elapsed: nil), tints = StoryInkPress.Tints(ground: black, print: white, ink: white, neon: white, isLight: false)
+                let image = StoryInkPress.image(plate, field: field, look: look, tints: tints)
+                XCTAssertEqual(image.width, Int(map.sheetWidth) * d)
+                let alpha = stride(from: 3, to: image.bytes.count, by: 4).reduce(0.0) { $0 + Double(image.bytes[$1]) }
+                return alpha / 255 / Double(d * d)
+            }
+            XCTAssertGreaterThan(sums[0], 10, look.rawValue); XCTAssertEqual(sums[1] / sums[0], 1, accuracy: 0.03, look.rawValue)
+        }
+    }
+    /// 封面的照片、写回去的答案都不许再写死倍数。
+    func testNothingInTheStoryPinsTheScale() throws {
+        var root = URL(fileURLWithPath: #filePath); for _ in 0..<4 { root.deleteLastPathComponent() }
+        for file in ["Story/Front/StoryChapterGate.swift", "Story/Echo/StoryInkPaint.swift", "Story/Echo/StoryInkView.swift"] {
+            let source = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertFalse(source.contains("scale: 2)"), file); XCTAssertFalse(source.contains("handScale"), file)
+        }
+        XCTAssertTrue(try String(contentsOf: root.appendingPathComponent("Story/Front/StoryChapterGate.swift"), encoding: .utf8).contains("scale: displayScale)"))
     }
 }

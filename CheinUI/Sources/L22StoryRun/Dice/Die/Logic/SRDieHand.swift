@@ -16,6 +16,13 @@ struct SRDieHand: Sendable {
         hypot(x - die.x, y - die.y) < max(reach, die.radius)
     }
 
+    /// 跳着的时候从原处到半空这一整段都算：离「脚下」到「现在」那条线够近就行。foot 是它正下方落地时画在哪。
+    static func touches(x: Double, y: Double, die: (x: Double, y: Double, radius: Double), foot: (x: Double, y: Double, radius: Double)) -> Bool {
+        let dx = die.x - foot.x, dy = die.y - foot.y, long = dx * dx + dy * dy
+        let u = long > 0 ? SRDieMath.clamp(((x - foot.x) * dx + (y - foot.y) * dy) / long, 0, 1) : 1
+        return touches(x: x, y: y, die: (foot.x + dx * u, foot.y + dy * u, max(die.radius, foot.radius)))
+    }
+
     /// 屏幕上这一点对应手里那颗该在哪：在站的地方那一竖面上移动，不钻地、不出边。
     static func hold(x: Double, y: Double, camera: DGCamera, distance d: Double) -> DGVec3 {
         let k = camera.scale(at: d), side = max(40, camera.width / 2 - 45) / k

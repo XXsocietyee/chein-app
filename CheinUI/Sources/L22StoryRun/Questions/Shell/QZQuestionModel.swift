@@ -168,6 +168,8 @@ final class QZQuestionModel {
         if event == .touched { petLooksUp() }
     }
     func resend() { run(shell.resend()) }
+    /// 网好了：没送到的那份自己交一次。
+    func netBack() { run(shell.netBack()) }
     func proceed() { petLeaves(); run(shell.proceed()) }
     func landed() { run(shell.landed()) }
     func leave() { run(shell.left()) }

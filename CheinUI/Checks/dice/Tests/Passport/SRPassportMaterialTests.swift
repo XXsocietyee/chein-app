@@ -62,7 +62,7 @@ final class SRPassportMaterialTests: XCTestCase {
         let l = SRPassportLathe.layers
         XCTAssertEqual(l.count, 78); XCTAssertEqual(l[0].radius, 0.985, accuracy: 1e-9); XCTAssertEqual(l.map(\.radius).max() ?? 0, 1, accuracy: 1e-9)
         XCTAssertTrue(l[77].isTop); XCTAssertEqual(l[77].next, 0); XCTAssertEqual(l[20].radius, 0.40, accuracy: 1e-9)
-        for (a, b) in zip(l, l.dropFirst()) { XCTAssertEqual(a.next, b.radius); XCTAssertEqual(a.isTop, b.radius < a.radius - 0.012) }
+        for (a, b) in zip(l, l.dropFirst()) { XCTAssertEqual(a.next, b.radius, accuracy: 1e-9); XCTAssertEqual(a.isTop, b.radius < a.radius - 0.012) }
     }
 
     /// 座、颈、柄上的一点 (12, -40)，抬 0、1、2.2 时在哪，是拿 seal.js 的 set(h) 算出来的。

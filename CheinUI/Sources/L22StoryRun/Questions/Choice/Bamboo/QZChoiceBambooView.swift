@@ -6,7 +6,10 @@ import SwiftUI
 /// 选择题的竹简：几句话叠成一张，推上面、推下面把别的压扁，压到只剩一句再松手就是选它，全部重量落在它身上等结果。
 /// 坐标从屏幕左上角算，和 `QZContext` 的 top、bottom 一致。
 public struct QZChoiceBambooView: View {
-    private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
+    private let question: QZQuestion, phase: QZSession.Phase, given: QZContext, onEvent: (QZEvent) -> Void
+    @Environment(\.feelIsDice) private var isDice
+    /// 外壳给的，加上这一局开没开掷骰。
+    private var context: QZContext { var c = given; c.isDice = c.isDice || isDice; return c }
     @State private var model: QZChoiceBambooModel?
     @Environment(\.qzQuestionReady) private var ready
     /// 外壳写在题面底下的提示：竹简要给它让地方。
@@ -18,7 +21,7 @@ public struct QZChoiceBambooView: View {
     }
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
-        self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
+        self.question = question; self.phase = phase; given = context; self.onEvent = onEvent
     }
 
     public static let petCue: QZPetCue = QZChoiceBambooPet.cue
@@ -181,7 +184,7 @@ public struct QZChoiceBambooKeepsake: View {
         guard case let .choice(items) = question.body, (1...6).contains(items.count), let index = Self.index(answer, items) else { return nil }
         let texts = items.map(\.text), layout = QZChoiceBambooFace.layout(texts, context, hintLines: QZChoiceBambooFace.hintLines(question, texts))
         let stack = QZChoiceBambooStack.finished(index, layout: layout, look: context.look)
-        return Finished(stack: stack, frame: QZChoiceBambooFrame(stack: stack), layout: layout, map: QZChoiceBambooMap(layout: layout, context: context))
+        return Finished(stack: stack, frame: QZChoiceBambooFrame(stack: stack), layout: layout, map: QZChoiceBambooMap(layout: layout, context: context, density: QZChoiceBambooArt.density))
     }
 
     public var body: some View {

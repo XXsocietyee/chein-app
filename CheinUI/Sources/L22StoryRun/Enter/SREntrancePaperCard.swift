@@ -63,6 +63,26 @@ struct SREntrancePaperDye {
     }
 }
 
+/// 剪这张卡用的随机数。样子（树冠、山脊）一直用同一个种子；哪扇窗亮照网页，种子从这条路线的编号来（in-paper.js 的 `(T.seed || 7) + 5`）。
+/// 两串一起往前走，每一样东西取第几个数和网页对得上。
+struct SREntrancePaperDice {
+    private var shape = SRGroundDice(12), lamp: SRGroundDice
+    init(route: String) { lamp = SRGroundDice(Self.seed(route)) }
+
+    mutating func roll() -> Double { _ = lamp.roll(); return shape.roll() }
+    mutating func isLit() -> Bool { _ = shape.roll(); return lamp.roll() < 0.72 }
+
+    /// 网页的 hash()：FNV-1a，一个 UTF-16 一步。编号是空的就是 7。
+    static func seed(_ route: String) -> UInt32 {
+        guard !route.isEmpty else { return 12 }
+        let made = route.utf16.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
+        return (made == 0 ? 7 : made) &+ 5
+    }
+}
+protocol SREntrancePaperRoll { mutating func roll() -> Double }
+extension SREntrancePaperDice: SREntrancePaperRoll {}
+extension SRGroundDice: SREntrancePaperRoll {}
+
 /// 那张立体贺卡：山、树、房子、电线、云、门。照 in-paper.js 的 sheet() 和 card() 一片一片剪出来。
 /// 一个角三组数：x、离折线 b、高 a、前后 n ｜ 竖片离竖边多远（贴着背页的片是跟着晃多少）、折得多开、贴图 u v ｜ 颜色、种类。b 平铺在底页上的 a 记 -99。
 struct SREntrancePaperCard {
@@ -72,11 +92,16 @@ struct SREntrancePaperCard {
 
     private(set) var corners: [SIMD4<Float>] = []
     private let dye: SREntrancePaperDye
-    private var dice = SRGroundDice(12)
+    private var dice: SREntrancePaperDice
+    /// 每扇窗亮不亮，照剪的先后。
+    private(set) var windows: [Bool] = []
 
-    /// radius 是票的圆角，用卡的单位。
-    init(dye: SREntrancePaperDye, radius: Double) {
-        self.dye = dye
+    /// 网页样例《最后一件失物》的编号。外面还没把这一局的编号传进来时用它，窗和网页那张样例一样。
+    static let sample = "9900001"
+
+    /// radius 是票的圆角，用卡的单位。route 是这条路线的编号，只管哪扇窗亮。
+    init(dye: SREntrancePaperDye, radius: Double, route: String = Self.sample) {
+        self.dye = dye; dice = SREntrancePaperDice(route: route)
         corners.reserveCapacity(90_000)
         backdrop(radius)
         hills()
@@ -160,7 +185,7 @@ struct SREntrancePaperCard {
     private func tint(_ c: Colour, _ much: Double) -> Colour { c + (dye.snow - c) * much }
     private func soft(_ c: Colour, _ much: Double) -> Colour { c + (dye.cream - c) * much }
 
-    private static func wobble(_ r: inout SRGroundDice, _ size: Double) -> (Double) -> Double {
+    private static func wobble(_ r: inout some SREntrancePaperRoll, _ size: Double) -> (Double) -> Double {
         var waves: [SIMD3<Double>] = []
         for _ in 0..<4 { let p = r.roll() * 6.28, f = 1.1 + r.roll() * 3.4; waves.append(SIMD3(p, f, size * (0.4 + r.roll() * 0.6))) }
         return { x in waves.reduce(0) { $0 + sin(x * $1.y + $1.x) * $1.z } }
@@ -176,7 +201,7 @@ struct SREntrancePaperCard {
         return [SIMD2(x0, 0)] + top + [SIMD2(x1, 0)]
     }
     /// 一片树叶子的轮廓：一圈手剪的弧。
-    private static func crown(_ r: inout SRGroundDice, _ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ n: Int) -> [Point] {
+    private static func crown(_ r: inout some SREntrancePaperRoll, _ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ n: Int) -> [Point] {
         let turn = r.roll() * 6
         var lobes: [Double] = []
         for _ in 0..<n { lobes.append(0.9 + r.roll() * 0.2) }
@@ -213,7 +238,8 @@ let low = arc(-w + r, r, r, r, .pi, .pi * 1.5, 8), side = arc(w - r, r, r, r, -.
         let rows = max(1, Int(h / 0.95))
         for j in 0..<rows {
             for i in 0..<2 {
-                let at = SIMD2(l + w / 2 * (Double(i) + 0.5), (Double(j) + 0.28) * h / Double(rows)), half = SIMD2(min(0.2, w / 2 * 0.28), min(0.25, h / Double(rows) * 0.3)), top = at.y + half.y * 1.2, isLit = dice.roll() < 0.72
+                let at = SIMD2(l + w / 2 * (Double(i) + 0.5), (Double(j) + 0.28) * h / Double(rows)), half = SIMD2(min(0.2, w / 2 * 0.28), min(0.25, h / Double(rows) * 0.3)), top = at.y + half.y * 1.2, isLit = dice.isLit()
+                windows.append(isLit)
                 var pane = Cut(b: b, colour: isLit ? SIMD3(1, 0.70, 0.30) : tint(dye.deep, 0.1), kind: isLit ? .window : .card, n0: n0 + 0.058, t: 0.016)
                 pane.uv = { ($0 - at) / half }
                 cut([SIMD2(at.x - half.x, at.y), SIMD2(at.x + half.x, at.y), SIMD2(at.x + half.x, top)] + Self.arc(at.x, top, half.x, half.x * 0.8, 0, .pi, 7) + [SIMD2(at.x - half.x, top)], pane)

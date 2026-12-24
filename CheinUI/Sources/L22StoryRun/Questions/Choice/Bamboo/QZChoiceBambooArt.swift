@@ -80,6 +80,14 @@ enum QZChoiceBambooFace {
 struct QZChoiceBambooArt {
     let map: QZChoiceBambooMap, look: Look, image: CGImage
 
+    /// 这台手机一点有几个像素，字照它画。
+    static let density: Int = {
+        #if canImport(UIKit)
+        max(2, Int(UITraitCollection.current.displayScale.rounded()))
+        #else
+        2
+        #endif
+    }()
     @MainActor private static var recent: [QZChoiceBambooArt] = []
     @MainActor static func cached(_ map: QZChoiceBambooMap, _ look: Look) -> QZChoiceBambooArt? {
         recent.first { $0.look == look && $0.map == map }
@@ -113,7 +121,7 @@ struct QZChoiceBambooArt {
                 }
             }
             for y in 0..<map.inkHeight { for x in 0..<map.inkWidth { put(x, map.inkY + y, ink[y * map.inkWidth + x]) } }
-            let glow = QZChoiceBambooMap.glows(ink, width: map.inkWidth, height: map.inkHeight)
+            let glow = QZChoiceBambooMap.glows(ink, width: map.inkWidth, height: map.inkHeight, density: map.density)
             for y in 0..<map.glowHeight {
                 for x in 0..<map.glowWidth {
                     put(x, map.glowY + y, glow.near[y * map.glowWidth + x])
@@ -130,7 +138,7 @@ struct QZChoiceBambooArt {
     }
 
     private nonisolated static func letters(_ map: QZChoiceBambooMap, _ look: Look) -> [UInt8]? {
-        let w = map.inkWidth, h = map.inkHeight, scale = QZChoiceBambooMap.scale
+        let w = map.inkWidth, h = map.inkHeight, scale = Double(map.density)
         var bytes = [UInt8](repeating: 0, count: w * h)
         let drawn: Bool = bytes.withUnsafeMutableBytes { raw in
             guard let context = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,

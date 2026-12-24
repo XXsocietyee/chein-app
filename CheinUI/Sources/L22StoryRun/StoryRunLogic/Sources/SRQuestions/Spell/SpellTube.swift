@@ -161,6 +161,15 @@ public struct QZSpellTubes: Equatable, Sendable {
             if hit.distance < 34 { cells[c][k] = run(cells[c][k], from: hit.index, at: now) }
         } }
     }
+    /// 离这一点最近、还没亮的那段灯管里，近旁的一小截，由近到远。只给示范画一下，不通电。
+    func near(_ cell: Int, x: Double, y: Double, reach: Double) -> [Int] {
+        guard cells.indices.contains(cell) else { return [] }
+        var best: (part: Part, distance: Double)?
+        for p in cells[cell] where !p.isOn && p.isInside { let d = nearest(p, x, y).distance; if d < best?.distance ?? .infinity { best = (p, d) } }
+        guard let best else { return [] }
+        return best.part.px.map { (px: $0, far: hypot(Double($0 % width + left) * 2 - x, Double($0 / width + top) * 2 - y)) }
+            .filter { $0.far < best.distance + reach }.sorted { $0.far < $1.far }.map(\.px)
+    }
     /// 答对：还没亮的从手指那儿由近到远全亮。
     public mutating func strikeAll(x: Double, y: Double, now: Double) {
         for c in cells.indices { for k in cells[c].indices {
@@ -191,7 +200,7 @@ public struct QZSpellTubes: Equatable, Sendable {
     public func isMoving(_ now: Double) -> Bool { cells.contains { $0.contains { $0.isOn && (now - $0.start < $0.end + 0.5 || $0.die >= 0) } } }
 
     /// 这一刻的亮度：先是灯管，再是近处、远处两层光晕。
-    public func frame(_ now: Double) -> [UInt8] {
+    public func frame(_ now: Double, also: ArraySlice<Int> = []) -> [UInt8] {
         let lit = width * height, wide = columns * rows
         var out = [UInt8](repeating: 0, count: lit + wide * 2), glow = [Float](repeating: 0, count: wide)
         for c in cells.indices { for (k, p) in cells[c].enumerated() where p.isOn {
@@ -215,6 +224,11 @@ public struct QZSpellTubes: Equatable, Sendable {
                 if gx < columns, gy < rows { glow[gy * columns + gx] += Float(b) }
             }
         } }
+        for q in also where q < lit {
+            out[q] = 255
+            let gx = (q % width + left) >> 2, gy = (q / width + top) >> 2
+            if gx < columns, gy < rows { glow[gy * columns + gx] += 1 }
+        }
         let near = QZSpellPlate.blur(glow.map { min(1, $0 / 7) }, columns, rows, radius: 2, times: 2), far = QZSpellPlate.blur(near, columns, rows, radius: 9, times: 2)
         for i in 0..<wide { out[lit + i] = UInt8(min(255, max(0, near[i] * 330))); out[lit + wide + i] = UInt8(min(255, max(0, far[i] * 560))) }
         return out

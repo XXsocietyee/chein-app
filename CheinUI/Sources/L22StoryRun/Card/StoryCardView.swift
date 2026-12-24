@@ -207,13 +207,15 @@ enum StoryCardPicture {
     @MainActor
     static func make(_ card: StoryCardFront, title: String, skin: StorySkin, lang: CheinLang) -> State {
         // ImageRenderer 不继承环境：皮肤、语言、字号都在这里给定。
+        let scale = pixelWidth / StoryCardLayout.cardWidth
         let renderer = ImageRenderer(content: card
             .background(skin.ground)
             .dynamicTypeSize(.large)  // 验收放行 S10：分享图是一张固定尺寸的图片
             .environment(\.storySkin, skin)
             .environment(\.cheinLang, lang)
+            .environment(\.displayScale, CGFloat(scale))
             .environment(\.colorScheme, skin.isLight ? .light : .dark))
-        renderer.scale = pixelWidth / StoryCardLayout.cardWidth
+        renderer.scale = scale
         renderer.isOpaque = true
         #if os(iOS)
         guard let png = renderer.uiImage?.pngData(), let clean = UIImage(data: png) else { return .failed }

@@ -51,7 +51,7 @@ import SwiftUI
             await QZStoryArt.ready(desk.scene.runs, look: look, width: context.width)
         case .choice(let items) where look.choiceStyle != .dot:
             let texts = items.map(\.text), layout = QZChoiceBambooFace.layout(texts, context, hintLines: question.isMulti ? 0 : QZChoiceBambooFace.hintLines(question, texts), isMulti: question.isMulti)
-            _ = await QZChoiceBambooArt.load(QZChoiceBambooMap(layout: layout, context: context, left: question.isMulti ? QZChoiceBambooMulti.left : 44), look)
+            _ = await QZChoiceBambooArt.load(QZChoiceBambooMap(layout: layout, context: context, left: question.isMulti ? QZChoiceBambooMulti.left : 44, density: QZChoiceBambooArt.density), look)
         case .choice, .sorting, .order: break
         }
     }

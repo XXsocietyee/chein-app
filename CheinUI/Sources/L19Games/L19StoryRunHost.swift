@@ -59,6 +59,8 @@ private struct L19RunWire: RunTransport {
 
     let key: String
     let store: RunStore
+    /// 主题的编号；活动没有。
+    private(set) var route: String?
     let finder: L19StopFinder?
     let outbox = L19QuestionDesk.makeOutbox()
     @ObservationIgnored var lang = CheinLang.zh
@@ -75,6 +77,8 @@ private struct L19RunWire: RunTransport {
 
     @ObservationIgnored private weak var model: L19Session?
     private let account: String?
+    /// 这一次进来，题的收尾说过的那句，键是第几站。故事里不再说第二遍。只有开了掷骰的局用。
+    @ObservationIgnored private var heard: [Int: String] = [:]
     /// 特殊玩法那道题已经走完的站。
     @ObservationIgnored private var played: Set<Int> = []
     /// 刚被退回过一次的站。
@@ -86,6 +90,7 @@ private struct L19RunWire: RunTransport {
         key = L19StoryToolsPlan.key(account: account, scope: scope)
         self.account = account; self.model = model
         store = Self.store(scope, account, pet: model.livePlay?.pet)
+        if case .topic(let id) = scope { route = String(id) }
         finder = CheinData.resolve(L19GamesData.self)?.l19StopFinder(scope: scope)
     }
 
@@ -186,7 +191,7 @@ private struct L19RunWire: RunTransport {
         for station in play.stations {
             // 没写章的站跟着上一站。
             at = chapters.firstIndex { $0.id == station.chapterID.map { String($0) } } ?? at
-            chapters[at].blocks += blocks(station, number: numbers[station.id] ?? 0, chapter: chapters[at].id, run: run)
+            chapters[at].blocks += blocks(station, number: numbers[station.id] ?? 0, chapter: chapters[at].id, run: run, shown: body.first { String($0.id) == chapters[at].id }?.pictureURL)
         }
         let echoes = run?.echo ?? []
         let said = { (echo: RunState.Echo) in StorySaid(text: echo.text, after: echo.after.joined(separator: "\n")) }
@@ -225,12 +230,15 @@ private struct L19RunWire: RunTransport {
         return picture + chapter.paragraphs.enumerated().map { StoryBlock(id: StoryWeave.blockID(chapter: id, key: "p\($0.offset)"), kind: .text($0.element)) }
     }
 
-    private func blocks(_ station: L19PlayStation, number: Int, chapter: String, run: RunState?) -> [StoryBlock] {
+    /// 做完的站放一张配图，和这一章顶上那张相同就不再放。没开掷骰的主题照旧不放。
+    static func picture(_ station: L19PlayStation, dice: Bool, shown: URL?) -> URL? { dice && station.pictureURL != shown ? station.pictureURL : nil }
+
+    private func blocks(_ station: L19PlayStation, number: Int, chapter: String, run: RunState?, shown: URL?) -> [StoryBlock] {
         func block(_ key: String, _ kind: StoryBlock.Kind) -> StoryBlock { StoryBlock(id: StoryWeave.blockID(chapter: chapter, key: "\(station.id).\(key)"), kind: kind) }
         let stop = block("stop", .stop(StoryStop(id: number, name: station.name, state: state(station, number: number, run: run))))
         // 做完以前，这一站自己的话由 `stopExtra` 在到了以后说。
         guard station.done else { return [stop] }
-        return [stop] + [("story", station.story), ("passed", station.passed)].compactMap { key, text in L19StoryToolsPlan.clean(text).map { block(key, .text($0)) } }
+        return [stop] + (Self.picture(station, dice: run != nil, shown: shown).map { [block("picture", .image($0, alt: station.name, aspect: 4.0 / 3))] } ?? []) + [("story", station.story), ("passed", station.passed)].compactMap { key, text in L19StoryToolsPlan.clean(text).map { block(key, .text($0)) } }
     }
 
     private func state(_ station: L19PlayStation, number: Int, run: RunState?) -> StoryStop.State {
@@ -251,7 +259,8 @@ private struct L19RunWire: RunTransport {
 
     func stopExtra(_ stop: StoryStop) -> StoryStopExtra {
         guard let station = station(stop.id) else { return StoryStopExtra() }
-        return StoryStopExtra(detail: StoryStopDetail(number: stop.id, address: L19StoryToolsPlan.clean(station.address)), lines: L19PlayChapter.paragraphs(station.story))
+        return StoryStopExtra(detail: StoryStopDetail(number: stop.id, address: L19StoryToolsPlan.clean(station.address)), lines: L19PlayChapter.paragraphs(station.story),
+                              heard: store.run == nil ? nil : heard[stop.id])
     }
 
     // MARK: 读
@@ -396,7 +405,9 @@ private struct L19RunWire: RunTransport {
         let answer = await open.desk.submit(request)
         var trouble = answer.trouble
         switch answer.result {
-        case .verdict: returned.remove(id)
+        case .verdict(let verdict):
+            returned.remove(id)
+            if verdict.outcome == .right { heard[stop] = verdict.reply }
         case .offline: break
         case .refused(let retryAt):
             guard trouble == nil, retryAt <= 0 else { break }
@@ -564,10 +575,13 @@ struct L19StoryRunFork: ViewModifier {
     enum Shows: Equatable { case dice, plain, waiting, failed }
 
     @EnvironmentObject private var model: L19Session
+    @Environment(\.scenePhase) private var phase
     @StateObject private var entrance = L19Entrance()
     @State private var host: L19StoryRunHost?
     @State private var said: L19StoryRunHost.Answer?
     @State private var round = 0
+    /// 没问到时才听网：好了自己再问一次。
+    @State private var net = StoryNetMonitor()
 
     private struct Ask: Equatable {
         var account: String?, scope: L19PlayScope, isReady: Bool, round: Int
@@ -622,6 +636,19 @@ struct L19StoryRunFork: ViewModifier {
             // 上次没开，老页面已经放出来了：刚开的掷骰下次进来再用，不把读着的正文盖掉。
             said = known == false && answer == .dice ? .plain : answer
         }
+        .onChange(of: said == .unknown, initial: true) { _, isLost in if isLost { net.start() } else { net.stop() } }
+        .onChange(of: net.backs) { askAgain() }
+        // 老页面自己读出来了，说明网好了：不等玩家点「重新加载」
+        .onChange(of: model.liveRun) { _, isLive in if isLive { askAgain() } }
+        .onChange(of: phase) { _, now in if now == .active { net.look() } }
+        .onAppear { if said == .unknown { net.start() } }
+        .onDisappear { net.stop() }
+    }
+
+    /// 开过掷骰的已经在新画面里，那边自己会读；没开过的照旧，不问。
+    private func askAgain() {
+        guard said == .unknown, let ask, L19StoryRunHost.Memory.read(ask.key) == nil else { return }
+        round += 1
     }
 }
 
@@ -674,7 +701,7 @@ private struct L19StoryRunScreen: View {
     var body: some View {
         let (look, palette) = host.looks
         StoryRunView(source: host, store: host.store, look: look, palette: palette, picked: model.livePlay?.pet, outbox: host.outbox,
-                     launch: shot.map { StoryRunLaunch(page: $0.page, cover: $0.cover, ticket: $0.ticket, size: $0.size, scale: $0.scale) },
+                     launch: shot.map { StoryRunLaunch(page: $0.page, cover: $0.cover, ticket: $0.ticket, size: $0.size, scale: $0.scale, route: host.route) },
                      actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, home: { CheinGameLaunch.shared.quietly { model.back(quietly: true) } }, bag: { isBagOpen = true }))
             .petBubbles(look)
             .cheinHidesSystemBar()

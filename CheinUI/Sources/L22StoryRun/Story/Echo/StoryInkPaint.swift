@@ -17,13 +17,15 @@ struct StoryInkSheet: View {
     let isLive: Bool, began: Date?, hurry: Bool, isOver: Bool
 
     @Environment(\.storySkin) private var skin
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var isStill: Bool { reduceMotion || hurry }
 
     var body: some View {
-        let art = memo.art(layout, look: skin.look, face: skin.bodyFont, cut: cut), map = art.plate.map
+        let wantsFilm = isLive && StoryInkBrush.isReady(skin.look)
+        let art = memo.art(layout, look: skin.look, face: skin.bodyFont, cut: cut, density: StoryInkMap.density(Double(displayScale)), film: wantsFilm), map = art.plate.map
         Group {
-            if isLive, StoryInkBrush.isReady(skin.look), let picture = art.picture {
+            if wantsFilm, let picture = art.picture {
                 TimelineView(.animation(paused: isStill || isOver)) { clock in
                     film(art.plate.map, picture, seconds: seconds(clock.date))
                 }
@@ -61,7 +63,7 @@ struct StoryInkSheet: View {
 
     @ViewBuilder private func still(_ plate: StoryInkPlate, blank: Bool) -> some View {
         if let image = memo.still(plate, layout: layout, timeline: timeline, skin: skin, blank: blank) {
-            Image(decorative: image, scale: CGFloat(StoryInkMap.handScale)).resizable()
+            Image(decorative: image, scale: CGFloat(plate.map.density)).resizable()
         }
     }
 
@@ -110,17 +112,18 @@ enum StoryInkBrush {
 struct StoryInkArt {
     let plate: StoryInkPlate, picture: CGImage?
 
-    static func make(_ layout: StoryInkLayout, look: Look, face: String?, cut: Bool) -> StoryInkArt {
-        let map = StoryInkMap(layout, cut: cut), grain = QZSpellGrain.shared
-        let empty = [UInt8](repeating: 0, count: map.columns * 4 * map.rows * 4)
+    /// `film`：要当着面写，着色器才用得上那张三通道的图；早就写好的不做，省一大块内存。
+    static func make(_ layout: StoryInkLayout, look: Look, face: String?, cut: Bool, density: Int, film: Bool) -> StoryInkArt {
+        let map = StoryInkMap(layout, cut: cut, density: density), grain = QZSpellGrain.shared
+        let empty = [UInt8](repeating: 0, count: map.columns * 2 * density * map.rows * 2 * density)
         let plate = StoryInkPlate(map, look: look, cloud: grain.cloud, speck: grain.speck, hand: hand(layout, map, isNeon: look == .cyber) ?? empty,
                                   print: cut ? print(layout, map, face: face) ?? empty : nil)
-        return StoryInkArt(plate: plate, picture: picture(plate))
+        return StoryInkArt(plate: plate, picture: film ? picture(plate) : nil)
     }
 
-    /// 手写体，两倍大。灯管先按四倍画，收成管子再缩回两倍。
+    /// 手写体，一点 `density` 个像素。灯管先按四倍画，收成管子再落到这个倍数上，粗细不变。
     private static func hand(_ layout: StoryInkLayout, _ map: StoryInkMap, isNeon: Bool) -> [UInt8]? {
-        let scale = isNeon ? 4 : 2, width = map.columns * 2 * scale, height = map.rows * 2 * scale
+        let scale = isNeon ? 4 : map.density, width = map.columns * 2 * scale, height = map.rows * 2 * scale
         let flat = QZStoryArt.draw(width: width, height: height, scale: Double(scale)) { context in
             each(layout, map) { glyph, x, y in
                 let size = layout.fontSize * glyph.scale, line = QZStoryFace.line(glyph.text, QZStoryFace.hand(size))
@@ -134,13 +137,13 @@ struct StoryInkArt {
             }
         }
         guard let flat else { return nil }
-        return isNeon ? QZStoryPlate.tube(flat, width: width, height: height) : flat
+        return isNeon ? QZStoryPlate.tube(flat, width: width, height: height, density: map.density) : flat
     }
 
-    /// 墨不够时没写成的那几个字，两倍大的印刷体。
+    /// 墨不够时没写成的那几个字，一样清楚的印刷体。
     private static func print(_ layout: StoryInkLayout, _ map: StoryInkMap, face: String?) -> [UInt8]? {
         let font = QZStoryFace.printed(face == nil ? .stardust : .paper, layout.fontSize)
-        return QZStoryArt.draw(width: map.columns * 4, height: map.rows * 4, scale: 2) { context in
+        return QZStoryArt.draw(width: map.columns * 2 * map.density, height: map.rows * 2 * map.density, scale: Double(map.density)) { context in
             each(layout, map) { glyph, x, y in
                 let line = QZStoryFace.line(glyph.text, font), wide = Double(CTLineGetTypographicBounds(line, nil, nil, nil))
                 context.textPosition = CGPoint(x: x - wide / 2, y: y - 1 - layout.fontSize * QZStoryArt.drop)
@@ -181,7 +184,7 @@ extension StoryInkPress.Tints {
 
 /// 算过的图留几张：滑走又回来、出分享图，不用再算。
 final class StoryInkShelf: @unchecked Sendable {
-    struct Key: Equatable { var layout: StoryInkLayout, end: Double, dwell: [Int], look: Look, tints: StoryInkPress.Tints, cut: Bool, blank: Bool }
+    struct Key: Equatable { var layout: StoryInkLayout, end: Double, dwell: [Int], look: Look, tints: StoryInkPress.Tints, cut: Bool, blank: Bool, density: Int }
     static let shared = StoryInkShelf()
     private let lock = NSLock()
     private var made: [(key: Key, image: CGImage)] = []

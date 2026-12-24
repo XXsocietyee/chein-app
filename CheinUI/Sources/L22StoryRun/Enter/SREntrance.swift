@@ -1,7 +1,10 @@
 import SwiftUI
 
 /// 进场要的东西：票夹那一页的样子，和这张票。ticket 是票在页里的位置，单位是点。
-struct SREntranceInput { var page: CGImage, cover: CGImage, ticket: CGRect, size: CGSize, scale: CGFloat }
+struct SREntranceInput { var page: CGImage, cover: CGImage, ticket: CGRect, size: CGSize, scale: CGFloat
+    /// 这条路线的编号，纸本那座城哪几扇窗亮照它定。
+    var route: String?
+}
 /// 一套进场分两层，真的宠物和骰子夹在中间。back 是后面的景，叠在真的地上面；front 是前面的纸和票。
 /// whole 是掷骰那一屏还没备好时，两层先画在一张上。
 enum SREntranceLayer { case back, front, whole

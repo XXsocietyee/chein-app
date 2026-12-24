@@ -138,7 +138,7 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
                 SRPetModeThrow(tap: { stage.send(.feed) }, drag: { scene.lure($0) }, drop: { g in
                     // 递到它嘴边才算喂，半路松手就回来。
                     guard scene.isNearMouth(g.location) else { return false }
-                    stage.send(.feed)
+                    scene.isAtMouth = true; stage.send(.feed)
                     return true
                 }) {
                     Canvas { c, size in SRPetModePaint.cookie(c, center: CGPoint(x: size.width / 2, y: size.height / 2), radius: 23) }.frame(width: 52, height: 52)

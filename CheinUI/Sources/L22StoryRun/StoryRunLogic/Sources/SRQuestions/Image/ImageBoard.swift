@@ -1,6 +1,12 @@
 import Foundation
 import SRCore
 
+/// 照片题进来以前等照片。
+public enum QZImageWait {
+    /// 最多等多久。故事页收走站卡以后 1.5 秒题没开就把卡放回来（`StoryPageView.tell`），要比它短。
+    public static let limit = 1.2
+}
+
 /// 选图：手指贴着图看，镜片在手指上方打开；绕一张图画一圈，圈合上就是回答。照 kinds/image/kind.js。
 /// 圈合上以后等回执：圈稳稳留着，慢慢呼吸，对错都看不出来。
 public struct QZImageBoard: Equatable, Sendable {
@@ -27,6 +33,10 @@ public struct QZImageBoard: Equatable, Sendable {
     private struct Hand: Equatable, Sendable { var mode: Mode, start: QZPoint, at: Double, length = 0.0, spoiled = false, points: [QZLoop.Dot] }
     private enum Demo: Equatable, Sendable { case none, lens(Double), pen(Double) }
     private var hand: Hand?, demo: Demo, fading = false, idle = 0.0, since = 0.0, turn = 0, isTouched = false, end = Camera()
+    /// 刚点过哪一张：只点没圈，多半是不知道要圈起来。
+    private var tapped: Int?
+    /// 开了掷骰才有点了以后那一次示范。
+    public var isDice = false
     let layout: QZImageLayout, look: Look, reduced: Bool, optionIDs: [String]
     private(set) var replyHeight: Double
 
@@ -50,7 +60,7 @@ public struct QZImageBoard: Equatable, Sendable {
         // 错的那一下还没演完，手已经画下一笔：让手先走。
         if stage == .wrong, !isEnded, time - since > 0.8 { rest() }
         guard stage == .play, hand == nil else { return }
-        stopDemo(); idle = 0; isTouched = true; let p = QZPoint(x, y), i = layout.hit(p); tip = p
+        stopDemo(); idle = 0; isTouched = true; tapped = nil; let p = QZPoint(x, y), i = layout.hit(p); tip = p
         hand = Hand(mode: i.map { layout.photos[$0].reach(p) < 0.8 } == true ? .look : .undecided, start: p, at: time, points: [.init(x, y, QZLoop.width(look, speed: 0, at: 0))])
         if hand!.mode == .look { open(p) }
     }
@@ -77,14 +87,14 @@ public struct QZImageBoard: Equatable, Sendable {
             // 差一点没合上也算。
             if !cancelled, !h.spoiled, case let .one(i, from) = QZLoop.find(h.points, layout.photos, need: 4.95, inner: 0.42) { shut(i, h.points, from) } else { fading = true }
         } else if time - h.at < 0.26, h.length < 12, !cancelled {
-            if layout.hit(h.start) != nil { open(h.start) }; lens.hold = time + 1.3
+            if let i = layout.hit(h.start) { open(h.start); tapped = !isDice || spoiled[i] > 0 ? nil : i }; lens.hold = time + 1.3
         } else { lens.to = 0 }
     }
     /// 旁白：圈第几张。
     public mutating func choose(_ i: Int) {
         if stage == .wrong, !isEnded { rest() }
         guard stage == .play, layout.photos.indices.contains(i) else { return }
-        stopDemo(); hand = nil; shut(i, QZLoop.around(layout.photos[i], i, look: look), 0)
+        stopDemo(); tapped = nil; hand = nil; shut(i, QZLoop.around(layout.photos[i], i, look: look), 0)
     }
 
     private mutating func open(_ p: QZPoint) {
@@ -99,7 +109,7 @@ public struct QZImageBoard: Equatable, Sendable {
         let Q = QZLoop.close(points, from: from, around: layout.photos[i]); hand = nil; lens.to = 0; lens.hold = 0; wipe()
         stroke = Q; isClosed = true; picked = i; join = QZPoint(points[from].x, points[from].y); stage = .asking; since = time; cues.append(.submit(i))
     }
-    private mutating func stopDemo() { if demo != .none { demo = .none; lens.to = 0; if !stroke.isEmpty { fading = true }; if reduced { turn += 1 } } }
+    private mutating func stopDemo() { if demo != .none { demo = .none; lens.to = 0; if !stroke.isEmpty { fading = true }; turn += 1 } }
 
     // MARK: 问服务器
 
@@ -154,6 +164,8 @@ public struct QZImageBoard: Equatable, Sendable {
         switch demo {
         case .none:
             idle += dt; if idle > 5, reduced || !isTouched && turn < QZStill.demos, !fading, lens.to == 0, !layout.photos.isEmpty { demo = reduced ? .lens(0) : .pen(0) }
+            // 点了一张停在那儿：两秒后把那一张圈给他看，还是最多两次。
+            else if tapped != nil, !reduced, idle >= QZStill.puzzled, turn < QZStill.demos, !fading, lens.to == 0 { demo = .pen(0) }
         case let .lens(t0):
             let t = t0 + dt; demo = .lens(t)
             // 减弱动态：大半圈直接摆着，手碰上才退掉；手放开五秒没动，再摆下一张。
@@ -161,10 +173,10 @@ public struct QZImageBoard: Equatable, Sendable {
             guard t > 0.55 else { return }
             if t < 2.05 { let a = layout.photos[0], b = layout.photos[1], u = smooth(0.25, 1.3, t - 0.55); open(QZPoint(a.x - a.halfWidth * 0.3 + (b.x + b.halfWidth * 0.2 - a.x + a.halfWidth * 0.3) * u, a.y + (b.y - a.y) * u)) } else { lens.to = 0; demo = .pen(0) }
         case let .pen(t0):
-            let t = t0 + dt, i = turn % layout.photos.count; demo = .pen(t); if t0 == 0 { wipe() }
+            let t = t0 + dt, i = tapped ?? turn % layout.photos.count; demo = .pen(t); if t0 == 0 { wipe() }
             let k = Int(smooth(-0.15, 1.2, t) * 64); stroke = Array(QZLoop.around(layout.photos[i], i, look: look).prefix(k + 1))
             if let p = stroke.last { tip = p.p; touch = max(touch, 0.4) }
-            if t > 1.45 { demo = .none; fading = true; turn += 1; idle = 0 }
+            if t > 1.45 { demo = .none; tapped = nil; fading = true; turn += 1; idle = 0 }
         }
     }
     private func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double { let u = min(1, max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u) }

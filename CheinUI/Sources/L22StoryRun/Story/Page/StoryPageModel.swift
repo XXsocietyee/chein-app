@@ -41,6 +41,8 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     @ObservationIgnored var nameHeight: Double?
     /// 上面盖着题目或别的东西。过一会儿再问时要最新的，所以记在这里。
     @ObservationIgnored var isCovered = false
+    /// 从题里回来以后，还要让哪一行看得见。文字后到，跟着换。
+    @ObservationIgnored var ahead: String?
     @ObservationIgnored let hand = StoryHand()
     @ObservationIgnored private var way = StoryPageWay(openedAt: 0, pending: nil)
     @ObservationIgnored private var frames: [String: [String: StoryRowFrame]] = [:]
@@ -105,6 +107,12 @@ struct StoryPageMeasure: Equatable, Sendable { var offset: Double, content: Doub
     func restored() { keeper.restored() }
     /// 滚得到的位置：不超过一章的头和尾。
     func reachable(_ y: Double, height: Double) -> Double { min(max(0, y), max(0, content - height)) }
+
+    /// 做完那一站回来该停在哪。题还盖着时只对记号，成品要往那里飞。
+    func back(mark: StoryRowFrame, leads: Bool, layout: StoryPageLayout) -> Double {
+        let next = leads && !isCovered ? ahead : nil
+        return reachable(StoryPageBack.offset(mark: mark.top, ahead: next.flatMap { frame($0) }, isNext: next == Self.nextID, end: max(0, content - layout.height), layout: layout), height: layout.height)
+    }
 
     func tick(auto: Bool) -> StoryPageWay.Outcome? { note(way.tick(touch: hand.touch, auto: auto, at: now)) }
     func tap() -> StoryPageWay.Outcome? { note(way.tap(at: now)) }

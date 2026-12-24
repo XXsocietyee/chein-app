@@ -36,6 +36,10 @@ public struct StoryImageSight: Equatable, Sendable {
     }
 
     public var onScreen: Bool { top < viewport && top + height > 0 }
+
+    /// 页面停在这里不动了，`held` 是已经翻到的：翻开了一半的要自己翻完。
+    /// 滚到底时图可能永远到不了 48% 那条线，退出再进也可能正好停在半路，都靠这一下。
+    public func finishes(held: Double) -> Bool { onScreen && held > 0 && held < 1 }
 }
 
 /// 四种揭开的几何。纵向都从下往上量，0 是下沿，1 是上沿；横向从左往右。
@@ -48,6 +52,8 @@ public enum StoryImageReveal {
     /// 图的下沿渐隐从 72% 处开始（从上往下量）。
     public static let bottomFade = 0.72
     public static let slats = 9
+    /// 页面停多久算停住了：翻到一半的图这时自己翻完。追满要 0.36 秒，合起来不到 0.6 秒，和小程序同一组数。
+    public static let rest = 0.2
     static let meltPoints = 61
 
     static func unit(_ v: Double) -> Double { v.isNaN ? 0 : min(1, max(0, v)) }

@@ -54,7 +54,7 @@ import UIKit
         self.seed = seed; random = DGRandom(seed: seed)
         let body = SRPetController(pet: pet, camera: camera)
         self.pet = body; world = SRPetPlayWorld(light: SRGroundLight(die: nil, pet: body.spot, air: true))
-        body.wet = self.tone.wet; body.shade = SRPetPlace.shade(tone.look); body.dust = SRGroundRoad.of(tone.look).near
+        body.wet = self.tone.wet; body.scene = SRScenePictures.scene(tone.look, palette); body.shade = SRPetPlace.shade(tone.look); body.dust = SRGroundRoad.of(tone.look).near
         body.onMove = { [weak world] spot in world?.light.pet = spot }
         body.player.warm([.cheer, .sad, .poke, .sniff])
     }

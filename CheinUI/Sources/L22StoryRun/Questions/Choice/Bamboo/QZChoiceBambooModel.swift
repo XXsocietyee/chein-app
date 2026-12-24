@@ -70,10 +70,11 @@ final class QZChoiceBambooModel {
         guard key != made else { waiting = nil; return }
         if isBusy { waiting = context; return }
         waiting = nil
-        let layout = QZChoiceBambooFace.layout(texts, context, hintLines: hintLines), map = QZChoiceBambooMap(layout: layout, context: context)
+        let layout = QZChoiceBambooFace.layout(texts, context, hintLines: hintLines), map = QZChoiceBambooMap(layout: layout, context: context, density: QZChoiceBambooArt.density)
         guard let art = await QZChoiceBambooArt.load(map, context.look), !Task.isCancelled else { return }
         if isBusy { waiting = context; return }
         var stack = QZChoiceBambooStack(layout: layout, look: context.look, reduced: context.reduced)
+        stack.isDice = context.isDice
         var isFresh = true
         if let last = context.lastPick, bench == nil || isPutBack, stack.pickUp(last, phase: phase) {
             // 杀掉重进：上次选的那一句先压回去，回执来了就在它身上演
@@ -118,7 +119,8 @@ final class QZChoiceBambooModel {
     /// 「重新来过」：坏掉的几句都复原，从开场再来。
     private func startOver() {
         guard let old = bench else { return }
-        let stack = QZChoiceBambooStack(layout: old.layout, look: old.art.look, reduced: old.reduced)
+        var stack = QZChoiceBambooStack(layout: old.layout, look: old.art.look, reduced: old.reduced)
+        stack.isDice = old.stack.isDice
         fingers = [:]; edged = []; isDragging = false; hasTouched = false; isPutBack = false; toldSettled = false; askedAt = nil; last = nil
         isUnsent = false; isStill = false; isQuiet = false
         bench = Bench(stack: stack, frame: QZChoiceBambooFrame(stack: stack), layout: old.layout, art: old.art, reduced: old.reduced)

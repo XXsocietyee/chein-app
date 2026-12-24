@@ -279,7 +279,7 @@ public struct QZChoiceBambooMulti: Equatable, Sendable {
         guard n > 0, n <= 6 else { return u.map { Float($0) } }
         func y(_ v: Double) -> Double { (v - map.origin) * d }
         let seams = jaws, size = layout.slats[0].lines.first?.font.size ?? 20
-        u[0] = Double(map.inkWidth); u[1] = Double(map.inkHeight)
+        u[0] = Double(map.pageWidth); u[1] = Double(map.pageHeight)
         u[2] = (12 + Self.inset) * d; u[3] = y(top); u[4] = (map.width - 24 - Self.inset * 2) * d; u[5] = (bottom - top) * d
         u[6] = y(seams.upper); u[7] = y(seams.lower)
         u[8] = reduced ? 0 : time; u[9] = shown; u[10] = light ? 1 : 0; u[11] = clamp((size - 12) / 24)

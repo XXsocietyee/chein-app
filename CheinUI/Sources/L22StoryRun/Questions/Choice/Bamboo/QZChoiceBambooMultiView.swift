@@ -204,7 +204,7 @@ final class QZChoiceBambooMultiModel {
         if isBusy { waiting = context; return }
         waiting = nil
         let layout = QZChoiceBambooFace.layout(texts, context, hintLines: 0, isMulti: true)
-        let map = QZChoiceBambooMap(layout: layout, context: context, left: QZChoiceBambooMulti.left)
+        let map = QZChoiceBambooMap(layout: layout, context: context, left: QZChoiceBambooMulti.left, density: QZChoiceBambooArt.density)
         guard let art = await QZChoiceBambooArt.load(map, context.look), !Task.isCancelled else { return }
         if isBusy { waiting = context; return }
         let old = bench?.stack
@@ -384,7 +384,7 @@ struct QZChoiceBambooMultiKeepsake: View {
         let on = items.indices.filter { ids.contains(items[$0].id) }
         guard !on.isEmpty else { return nil }
         let layout = QZChoiceBambooFace.layout(items.map(\.text), context, hintLines: 0, isMulti: true)
-        return Finished(stack: .finished(on, layout: layout, look: context.look), layout: layout, map: QZChoiceBambooMap(layout: layout, context: context, left: QZChoiceBambooMulti.left))
+        return Finished(stack: .finished(on, layout: layout, look: context.look), layout: layout, map: QZChoiceBambooMap(layout: layout, context: context, left: QZChoiceBambooMulti.left, density: QZChoiceBambooArt.density))
     }
 
     var body: some View {

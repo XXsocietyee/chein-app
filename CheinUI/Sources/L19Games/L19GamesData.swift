@@ -115,11 +115,13 @@ public struct L19PlayStation: Sendable, Equatable {
     /// 这一站的特殊玩法里有七种题之一时，那一段配置的名字（`qa`、`hangman`、`sort`、`match`、`classify`、`branch`）。
     /// 只看站点配置，不开局。nil：没有，或主机还没给，照旧走站点页。
     public let questionKit: String?
+    /// 这一站的配图（只收 https）。没到过的站、服务器说要藏的，都是 nil。
+    public let pictureURL: URL?
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
                 task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
                 closed: Bool = false, closedReason: String = "", skippable: Bool = false,
-                fork: Bool = false, chapterID: Int? = nil, forkOpen: Bool = false, questionKit: String? = nil) {
+                fork: Bool = false, chapterID: Int? = nil, forkOpen: Bool = false, questionKit: String? = nil, picture: String? = nil) {
         self.id = id
         self.name = name
         self.address = address
@@ -141,7 +143,11 @@ public struct L19PlayStation: Sendable, Equatable {
         self.chapterID = chapterID
         self.forkOpen = forkOpen
         self.questionKit = questionKit
+        self.pictureURL = Self.picture(picture, reached: done || arrived)
     }
+
+    /// 到过才给：站点的图可能露出地方在哪、长什么样。
+    static func picture(_ raw: String?, reached: Bool) -> URL? { reached ? L19PlayChapter.https(raw) : nil }
 
     /// The same station once its branch kit has ended (no fork card, no entry card; the station page and its base
     /// task follow).

@@ -63,7 +63,11 @@ static QZB qzbPull(QZ_U QZB g) {
 // 图里：左上是连着的噪点，右边是一粒一粒的，下面是字，再下面是字的两圈晕。
 static float qzbF(texture2d<half> t, QZB g, float2 q) { return QZ_TEX(t, (fract(q / 512.0) * 512.0 + 1.0) / g.atlas); }
 static float qzbW(texture2d<half> t, QZB g, float2 q) { return QZ_TEX(t, (floor(fract(floor(q) / 512.0) * 512.0 + 0.25) + 0.5 + float2(515.0, 1.0)) / g.atlas); }
-static float qzbInk(texture2d<half> t, QZB g, float2 o) { return QZ_TEX(t, (clamp(o, float2(0.5, 0.5), g.S - 0.5) + float2(0.0, g.inkY)) / g.atlas); }
+// 字按屏幕的倍数画，别的按两倍的点算：k 是差几倍
+static float qzbInk(texture2d<half> t, QZB g, float2 o) {
+    float k = (g.glowY - g.inkY - 1.0) / g.S.y;
+    return QZ_TEX(t, (clamp(o * k, float2(0.5, 0.5), g.S * k - 0.5) + float2(0.0, g.inkY)) / g.atlas);
+}
 static float qzbTx(texture2d<half> t, QZB g, float2 o) {
     if (g.ST.x > 1.5 || g.ID < 0.0) { return 0.0; }
     if (g.rr < 1.35) { return qzbInk(t, g, o); }

@@ -7,7 +7,7 @@ const {fs: frag, GF} = need(D + 'engine/shader.js'), {single} = need(D + 'engine
 
 /* ---------- 两份着色器 ---------- */
 const lit = s => s.replace(/(?<![\w.])(\d+\.\d*|\.\d+)(?![\w.])/g, '$1f'), made = s => s.replace(/\b(?:float|vec)([234])\(/g, 'mk$1(');
-const src = L.read('Logic/SRDieShader.swift').split('"""')[1], app = made(lit(src.replace(/^.*#include.*$|^.*using namespace.*$/gm, ''))).replace(/\[\[[^\]]*\]\]/g, '').replace(/\bconstant (\w)/g, 'const $1').replace(/^(\s*)(vertex|fragment) /gm, '$1static ').replace('static float noise3(float3 p) {', '$& work[0]++;').replace('static float hash1(float3 a) {', '$& work[2]++;');
+const src = L.read('Logic/SRDieShader.swift').split('"""')[1], app = made(lit(src.replace(/^.*#include.*$|^.*using namespace.*$/gm, ''))).replace(/\[\[[^\]]*\]\]/g, '').replace(/constexpr sampler (\w+)\([^;]*\);/g, 'static sampler $1;').replace(/\bconstant (\w)/g, 'const $1').replace(/^(\s*)(vertex|fragment) /gm, '$1static ').replace('static float noise3(float3 p) {', '$& work[0]++;').replace('static float hash1(float3 a) {', '$& work[2]++;');
 fs.writeFileSync(at('metal.inc'), app);
 const body = frag(true).split('\n').slice(3).join('\n').replace(/varying [^;]*;/g, ''), names = {float: [], vec3: []}; let gl = body.replace(/uniform (sampler2D|float|vec3) ([^;]*);/g, (m, t, l) => { if (t !== 'sampler2D') names[t].push(...l.split(',').map(x => x.trim())); return ''; });
 gl = made(lit(gl)).replace(/\bvec([23])\b/g, 'float$1').replace(/void main\(\)/, 'void main_()').replace('float H(float3 p){', '$&work[2]++;').replace('float N3(float3 p){', '$&work[0]++;');

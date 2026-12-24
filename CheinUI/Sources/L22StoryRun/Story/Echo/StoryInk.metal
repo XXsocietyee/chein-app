@@ -3,7 +3,7 @@ using namespace metal;
 
 // 玩家写过的话，四种材料。照网页 kinds/story 的 SH 翻，常数一个不改；网页重写这一句时「退掉」「金线」「水纹」都是 0，那几项不写。
 // 坐标是网页那一页上的点：字从 (28, 282) 起，所以同一句的纹路和网页落在同一处。
-// u：0 几列 1 几行（一格 2 点）· 2 图多大 · 4 手写体、5 印刷体从图的第几行起（没有是 0）· 6 图从页面哪里起 · 7 这一块的左上角在页面哪里 · 9 写了几秒 · 10 浅底
+// u：0 几列 1 几行（一格 2 点）· 2 图多大 · 4 手写体、5 印刷体从图的第几行起（没有是 0）· 6 图从页面哪里起 · 7 这一块的左上角在页面哪里 · 9 写了几秒 · 10 浅底 · 11 字一点几个像素
 // raw 是 StoryInkField，t 是 StoryInkPlate 拼的灰图。写好的样子另有一份 Swift（StoryInkPress），改这里要一起改；
 // 中间一段只用 Metal 和 GLSL 都有的写法，好拿到网页里逐像素比。
 
@@ -25,8 +25,8 @@ static float inkPlane(INK_A float2 q, float scale, float2 from) {
     if (v.x < 0.0 || v.y < 0.0 || v.x > size.x || v.y > size.y) { return 0.0; }
     return INK_TEX((from + clamp(v * scale, float2(0.5, 0.5), size * scale - 0.5)) / float2(u[2], u[3]));
 }
-static float inkHand(INK_A float2 q) { return inkPlane(INK_G q, 2.0, float2(0.0, u[4])); }
-static float inkPrint(INK_A float2 q) { return u[5] > 0.5 ? inkPlane(INK_G q, 2.0, float2(0.0, u[5])) : 0.0; }
+static float inkHand(INK_A float2 q) { return inkPlane(INK_G q, u[11], float2(0.0, u[4])); }
+static float inkPrint(INK_A float2 q) { return u[5] > 0.5 ? inkPlane(INK_G q, u[11], float2(0.0, u[5])) : 0.0; }
 static float inkNear(INK_A float2 q) { return inkPlane(INK_G q, 0.5, float2(0.0, 516.0)); }
 static float inkFar(INK_A float2 q) { return inkPlane(INK_G q, 0.5, float2(u[0] + 2.0, 516.0)); }
 static float inkPrintGlow(INK_A float2 q) { return inkPlane(INK_G q, 0.5, float2(u[0] * 2.0 + 4.0, 516.0)); }

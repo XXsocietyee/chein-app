@@ -201,12 +201,12 @@ final class SRPassportSurface: MTKView {
         // 章在最上面，四套各是各的一件
         guard o.tool.opacity > 0 else { return }
         low(); slots[4].x += Float(o.tool.x); slots[4].y += Float(o.tool.y)
-        let R = SRPassportCamera.seal.r * W, at = (x: (SRPassportCamera.seal.x - 0.5) * W, v: SRPassportCamera.seal.y * H)
+        let R = SRPassportCamera.seal.r * W, spot = (x: (SRPassportCamera.seal.x - 0.5) * W, v: SRPassportCamera.seal.y * H)
         e.setRenderPipelineState(kit.state(.tool)); e.setFragmentTexture(store.seal ?? store.blank, index: 0)
         /// 一片。a、b、c 是哪一片要的三个数，写在各套的 tool 开头。
         func piece(_ a: Double, _ b: Double, _ c: Double, x: Double = 0, v: Double = 0, z: Double, width: Double, height: Double, scale: Double = 1, glow: Double = 0) {
             set(7, 0, 0, z, 1); set(18, a, b, c, o.tool.opacity); slots[19].x = Float(glow)
-            set(24, at.x + x, at.v + v, 0, scale); set(27, width, height, 1, 0)
+            set(24, spot.x + x, spot.v + v, 0, scale); set(27, width, height, 1, 0)
             send(); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 360)
         }
         switch look {

@@ -51,3 +51,6 @@ inline float3 fwidth(float3 v) { float x = fwidth(v.x), y = fwidth(v.y), z = fwi
 struct texel { float r; };
 struct sampler {}; struct level { float l; level(float x) : l(x) {} };
 template <class T> struct texture2d_array { texel sample(sampler, float2 c, uint cell, level) const { work[1]++; return {glyphs.at((int)cell, c)}; } };
+#ifndef DICE_TEX   // 水里那颗要看的水洼图，这里不画，占个位；win/shim.h 里有真的
+template <class T> struct texture2d { float4 sample(sampler, float2, level) const { return mk4(0.f); } };
+#endif

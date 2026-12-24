@@ -101,22 +101,29 @@ public struct StoryInkLook: Equatable, Sendable {
 
 /// 一句写在网页那一页的 (28, 282)，四边各多画 18 点。纹路按这个位置取，和网页落在同一处。一格 2 点。
 public struct StoryInkMap: Equatable, Sendable {
-    public static let left = 28.0, line = 282.0, pad = 18.0, bloomY = 516, handScale = 2
+    public static let left = 28.0, line = 282.0, pad = 18.0, bloomY = 516
     static let spread = 20.0, margin = 26.0, grain = 512
+    /// 字一点画几个像素：跟着屏幕走，三倍屏就是 3。纹路、晕、撕边都按点算，不跟着变。
+    public let density: Int
     public let columns: Int, rows: Int, top: Double, width: Int, height: Int, handY: Int
     /// 印刷体从图的第几行起；整句都写成的没有这一块，是 0。
     public let printY: Int
     /// 这一块多宽多高（点）。
     public let sheetWidth: Double, sheetHeight: Double
 
-    public init(_ layout: StoryInkLayout, cut: Bool) {
+    /// 屏幕（或者分享图）的倍数取整。不到 2 按 2，分享图是 3.6，按 4。
+    public static func density(_ scale: Double) -> Int { scale.isFinite ? Int(min(4, max(2, (scale - 0.01).rounded(.up)))) : 2 }
+
+    public init(_ layout: StoryInkLayout, cut: Bool, density: Int = 2) {
+        self.density = density
+        let fine = density * 2   // 一格 2 点有几个像素
         top = 2 * ((Self.line - Self.margin) / 2).rounded(.down)
         columns = max(195, Int(((Self.left + layout.width + 34) / 2).rounded(.up)))
         rows = max(1, Int(((Self.line + layout.height + Self.margin - top) / 2).rounded(.up)))
-        width = max(Self.grain * 2 + 6, columns * 4)
+        width = max(Self.grain * 2 + 6, columns * fine)
         handY = Self.bloomY + rows + 2
-        printY = cut ? handY + rows * 4 + 2 : 0
-        height = handY + rows * 4 * (cut ? 2 : 1) + (cut ? 2 : 0)
+        printY = cut ? handY + rows * fine + 2 : 0
+        height = handY + rows * fine * (cut ? 2 : 1) + (cut ? 2 : 0)
         sheetWidth = (layout.width + Self.pad * 2).rounded(.up)
         sheetHeight = (layout.height + Self.pad * 2).rounded(.up)
     }
@@ -124,7 +131,7 @@ public struct StoryInkMap: Equatable, Sendable {
     /// 给着色器的几个数，次序见 StoryInk.metal。
     public func uniforms(seconds: Double, isLight: Bool) -> [Float] {
         let all: [Double] = [Double(columns), Double(rows), Double(width), Double(height), Double(handY), Double(printY), top,
-                             Self.left - Self.pad, Self.line - Self.pad, seconds, isLight ? 1 : 0]
+                             Self.left - Self.pad, Self.line - Self.pad, seconds, isLight ? 1 : 0, Double(density)]
         return all.map { Float($0) }
     }
 }
@@ -192,10 +199,10 @@ public struct StoryInkField: Equatable, Sendable {
 public struct StoryInkPlate: Equatable, Sendable {
     public let map: StoryInkMap, gray: [UInt8]
 
-    /// `cloud`、`speck`：512 见方、0 到 1 的两种噪点。`hand`、`print`：两倍大的字，宽 `columns * 4`、高 `rows * 4`，从页面的 (0, top) 起。
+    /// `cloud`、`speck`：512 见方、0 到 1 的两种噪点。`hand`、`print`：一点 `density` 个像素的字，宽 `columns * 2 * density`、高 `rows * 2 * density`，从页面的 (0, top) 起。
     public init(_ map: StoryInkMap, look: Look, cloud: [Float], speck: [Float], hand: [UInt8], print: [UInt8]?) {
         self.map = map
-        let w = map.width, n = StoryInkMap.grain, C = map.columns, R = map.rows, wide = C * 4
+        let w = map.width, n = StoryInkMap.grain, C = map.columns, R = map.rows, fine = map.density * 2, wide = C * fine
         var gray = [UInt8](repeating: 0, count: w * map.height)
         for y in 0..<n + 2 {
             let from = ((y + n - 1) % n) * n, to = y * w
@@ -205,13 +212,13 @@ public struct StoryInkPlate: Equatable, Sendable {
                 gray[to + n + 2 + x] = UInt8(min(255, max(0, speck[i] * 255)))
             }
         }
-        for y in 0..<R * 4 {
+        for y in 0..<R * fine {
             gray.replaceSubrange((map.handY + y) * w..<(map.handY + y) * w + wide, with: hand[y * wide..<(y + 1) * wide])
             if let print, map.printY > 0 { gray.replaceSubrange((map.printY + y) * w..<(map.printY + y) * w + wide, with: print[y * wide..<(y + 1) * wide]) }
         }
-        let isNeon = look == .cyber, small = Self.shrink(hand, C, R)
+        let isNeon = look == .cyber, small = Self.shrink(hand, C, R, fine)
         var glows: [(plane: [Float], gain: Float)] = [(Self.blur(small, C, R, radius: 1, times: 1), isNeon ? 520 : 290), (Self.blur(small, C, R, radius: 3, times: 3), isNeon ? 760 : 400)]
-        if let print, map.printY > 0 { glows.append((Self.blur(Self.shrink(print, C, R), C, R, radius: 2, times: 2), 400)) }
+        if let print, map.printY > 0 { glows.append((Self.blur(Self.shrink(print, C, R, fine), C, R, radius: 2, times: 2), 400)) }
         for (i, glow) in glows.enumerated() {
             for y in 0..<R {
                 let to = (StoryInkMap.bloomY + y) * w + i * (C + 2)
@@ -221,13 +228,14 @@ public struct StoryInkPlate: Equatable, Sendable {
         self.gray = gray
     }
 
-    /// 四格像素并成一格。
-    private static func shrink(_ from: [UInt8], _ w: Int, _ h: Int) -> [Float] {
+    /// `k` 见方的像素并成一格。
+    private static func shrink(_ from: [UInt8], _ w: Int, _ h: Int, _ k: Int) -> [Float] {
+        let full = Float(k * k * 255)
         var out = [Float](repeating: 0, count: w * h)
         for y in 0..<h { for x in 0..<w {
             var sum = 0
-            for v in 0..<4 { let i = (y * 4 + v) * w * 4 + x * 4; sum += Int(from[i]) + Int(from[i + 1]) + Int(from[i + 2]) + Int(from[i + 3]) }
-            out[y * w + x] = Float(sum) / 4080
+            for v in 0..<k { let i = (y * k + v) * w * k + x * k; for u in 0..<k { sum += Int(from[i + u]) } }
+            out[y * w + x] = Float(sum) / full
         } }
         return out
     }
@@ -279,9 +287,9 @@ public struct StoryInkPress {
     let look: Look, tints: Tints, map: StoryInkMap
     let gray: UnsafeBufferPointer<UInt8>, field: UnsafeBufferPointer<UInt8>
 
-    /// 一点 `scale` 个像素，预乘的 RGBA，宽 `sheetWidth * scale`。
-    public static func image(_ plate: StoryInkPlate, field: StoryInkField, look: Look, tints: Tints, scale: Int = 2) -> (bytes: [UInt8], width: Int, height: Int) {
-        let map = plate.map, w = Int(map.sheetWidth) * scale, h = Int(map.sheetHeight) * scale
+    /// 一点 `map.density` 个像素，预乘的 RGBA，宽 `sheetWidth * density`。
+    public static func image(_ plate: StoryInkPlate, field: StoryInkField, look: Look, tints: Tints) -> (bytes: [UInt8], width: Int, height: Int) {
+        let map = plate.map, scale = map.density, w = Int(map.sheetWidth) * scale, h = Int(map.sheetHeight) * scale
         var bytes = [UInt8](repeating: 0, count: w * h * 4)
         plate.gray.withUnsafeBufferPointer { gray in
             field.bytes.withUnsafeBufferPointer { cells in
@@ -341,8 +349,8 @@ public struct StoryInkPress {
         let px: Double = min(w * scale - 0.501, max(0.5, x * scale)), py: Double = min(h * scale - 0.501, max(0.5, v * scale))
         return tex(Double(fromX) + px, Double(fromY) + py)
     }
-    func hand(_ x: Double, _ y: Double) -> Double { return plane(x, y, 2, 0, map.handY) }
-    func print(_ x: Double, _ y: Double) -> Double { return map.printY > 0 ? plane(x, y, 2, 0, map.printY) : 0 }
+    func hand(_ x: Double, _ y: Double) -> Double { return plane(x, y, Double(map.density), 0, map.handY) }
+    func print(_ x: Double, _ y: Double) -> Double { return map.printY > 0 ? plane(x, y, Double(map.density), 0, map.printY) : 0 }
     func near(_ x: Double, _ y: Double) -> Double { return plane(x, y, 0.5, 0, 516) }
     func far(_ x: Double, _ y: Double) -> Double { return plane(x, y, 0.5, map.columns + 2, 516) }
     func printGlow(_ x: Double, _ y: Double) -> Double { return map.printY > 0 ? plane(x, y, 0.5, map.columns * 2 + 4, 516) : 0 }
