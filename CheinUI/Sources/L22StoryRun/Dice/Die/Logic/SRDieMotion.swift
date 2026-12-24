@@ -80,6 +80,8 @@ struct SRDieMotion: Sendable {
     var size: Double { lens.size(camera, z: position.z) }
     /// 画在哪：画小了还贴着地，拎起来就回到手指那儿。
     var middle: DGVec3 { DGVec3(position.x, position.y - SRDieLens.sink(size: size, y: position.y), position.z) }
+    /// 正下方落到地上时在哪：跳着的时候它就是「原处」。
+    var foot: DGVec3 { DGVec3(position.x, Self.floor, position.z) }
     var flying: Bool { mode == .looping || mode == .rolling }
     /// 落地还在弹的时候也抓得到、转得动，不让人等它停稳。
     var canGrab: Bool { mode == .idle || mode == .resting || mode == .dropping }

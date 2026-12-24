@@ -205,8 +205,10 @@ import UIKit
     }
 
     /// 骰子画小了，能按的地方不跟着小：原来那一圈照旧，再加上现在画着的这一圈。
+    /// 还在弹的时候从原处往上甩也认：脚下到现在这一整段都抓得到。
     func canGrab(atX x: Double, y: Double) -> Bool {
-        canBeThrown && (SRDieHand.touches(x: x, y: y, die: onScreen) || SRDieHand.touches(x: x, y: y, die: Self.onScreen(motion.position, SRDieMotion.radius, motion.camera)))
+        let full = Self.onScreen(motion.position, SRDieMotion.radius, motion.camera), foot = Self.onScreen(motion.foot, SRDieMotion.radius, motion.camera)
+        return canBeThrown && (SRDieHand.touches(x: x, y: y, die: onScreen, foot: foot) || SRDieHand.touches(x: x, y: y, die: full, foot: foot))
     }
 
     static func onScreen(_ p: DGVec3, _ radius: Double, _ camera: DGCamera) -> (x: Double, y: Double, radius: Double) {
