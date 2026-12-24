@@ -1713,7 +1713,7 @@ struct ClubDetailPage: View {
                                 VStack(spacing: 4) {
                                     L08Face(path: person.avatar, side: CheinSpace.cta)
                                     L08Text(copy: person.name, style: .caption)
-                                        .lineLimit(1)
+                                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                                     if person.role == "owner" || person.role == "admin" {
                                         L08Text(
                                             copy: person.role == "owner" ? L08Strings.host : L08Strings.admin,
