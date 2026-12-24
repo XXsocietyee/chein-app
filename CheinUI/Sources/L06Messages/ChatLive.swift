@@ -77,8 +77,9 @@ extension L06ChatView {
     // MARK: - Channel header
 
     /// The server's name for the group. No second line and no settings page behind it.
+    /// At the largest text sizes it sits on its own line under the bar and wraps instead of being cut.
     var liveRoomTitle: some View {
-        HStack(spacing: CheinRadius.xs / 2) {
+        HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: CheinRadius.xs / 2) {
             Image(systemName: channelIcon(model.channelType))
                 .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                 .font(.chein(.subhead, weight: .semibold))
@@ -87,8 +88,9 @@ extension L06ChatView {
             Text(model.channelName.text(lang))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.75)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
         }
         .frame(minHeight: CheinHit.minimum, alignment: .leading)
         .accessibilityElement(children: .combine)

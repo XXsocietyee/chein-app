@@ -107,5 +107,15 @@ class BlockedRowStacksTests(unittest.TestCase):
         self.assertIn('@Environment(\\.dynamicTypeSize) private var typeSize', blocked)
 
 
+class LiveRoomNameWrapsTests(unittest.TestCase):
+    """15: at the largest text sizes the group name in a room chat wraps; it is not cut with an ellipsis."""
+
+    def test_the_live_room_title_has_no_line_limit_at_accessibility_sizes(self):
+        title = body(read(L06 + 'ChatLive.swift'), 'var liveRoomTitle: some View {', 'var liveRoomTrailing')
+        self.assertIn('.lineLimit(typeSize.isAccessibilitySize ? nil : 1)', title)
+        self.assertIn('.minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.75)', title)
+        self.assertNotIn('.lineLimit(1)', title)
+
+
 if __name__ == '__main__':
     unittest.main()
