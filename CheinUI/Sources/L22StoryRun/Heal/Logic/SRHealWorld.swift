@@ -240,3 +240,13 @@ enum SRHealBeat {
     /// 一下都没碰过、手机也没动过，到 4.6 秒说最省事的玩法。
     static let hintAt = 4.6
 }
+
+/// 末世黄、红、蓝的天顶偏亮，返回和上面那排心背后压一层暗，字才看得清。数照 ball.js 的 HIGH。
+enum SRHealShade {
+    /// 从屏幕顶上起一共多高；到 solid 为止一样浓，再往下淡没。
+    static let height = 230.0, solid = 165.0
+    static func high(look: DGLook, palette: DGPalette) -> Double {
+        guard look == .survival else { return 0 }
+        return switch palette { case .yellow: 0.22; case .red: 0.34; case .blue: 0.46; case .standard, .white: 0 }
+    }
+}

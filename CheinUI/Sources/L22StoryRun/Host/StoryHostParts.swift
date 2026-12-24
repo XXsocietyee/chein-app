@@ -95,7 +95,7 @@ struct StoryHostHeal: View {
         GeometryReader { box in
             ZStack {
                 Color.clear
-                if let game, let body3 { SRHealView(game: game, look: DGLook(look), ink: Color(skin.ink), misses: misses, clean: clean) { SRPetView(controller: body3) } }
+                if let game, let body3 { SRHealView(game: game, look: DGLook(look), ink: Color(skin.ink), misses: misses, clean: clean, palette: DGPalette(rawValue: skin.palette.rawValue)!) { SRPetView(controller: body3) } }
             }
             .onAppear { make(box.size) }
         }

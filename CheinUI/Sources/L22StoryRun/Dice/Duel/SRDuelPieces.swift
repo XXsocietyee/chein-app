@@ -75,19 +75,20 @@ struct SRDuelStatShape: Shape {
 
 // MARK: 加成那一排
 
+/// 贴着自己那颗骰子的下沿排一行，一样大，底下写着各给几点。
 struct SRDuelRow: View {
     @ObservedObject var flights: SRDuelFlightModel
     @ObservedObject var director: SRDuelDirector
-    let picture: (String) -> Image?
+    let size: CGSize, picture: (String) -> Image?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let count = director.bonuses.count, gap = SRDuelType.rowGap(count)
-        let natural = director.bonuses.map { SRDuelType.rowPiece($0.kind, count: count, hasSlip: !director.input.clue.isEmpty) }
-        let slots = SRDuelLayout.rowWidths(natural, gap: gap, available: director.camera.width - 48)
-        HStack(spacing: CGFloat(gap)) {
-            ForEach(Array(director.bonuses.enumerated()), id: \.offset) { i, bonus in
-                piece(bonus, natural: natural[i], slot: slots[i])
+        let pieces = director.pieces, slot = SRDuelRowRule.slot(count: pieces.count, width: Double(size.width))
+        // 轮到玩家动手才亮出来，之前先收着。
+        let isTucked = director.phase == .enter
+        HStack(spacing: 0) {
+            ForEach(pieces.indices, id: \.self) { i in
+                piece(pieces[i], slot: slot)
                     .modifier(SRDuelFlying(pose: flights.pieces.indices.contains(i) ? flights.pieces[i] : .init()))
                     // 量的是它原来的格子，飞起来也不变。
                     .background {
@@ -95,50 +96,55 @@ struct SRDuelRow: View {
                     }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
-        .opacity(director.row == .shown ? 1 : director.row == .hushed ? 0.32 : 0)
-        .offset(y: director.row == .shown ? 0 : director.row == .hushed ? 5 : 14)
+        .frame(width: size.width, height: CGFloat(SRDuelRowRule.height))
+        .scaleEffect(isTucked ? 0.94 : 1)
+        .opacity(isTucked ? 0 : director.row == .shown ? 1 : director.row == .hushed ? 0.3 : 0)
+        .offset(y: isTucked ? -10 : director.row == .gone ? 14 : 0)
         .animation(reduceMotion ? nil : .duelEase(0.22), value: director.row)
+        .animation(reduceMotion ? nil : .duelEase(0.22), value: isTucked)
+        .offset(y: CGFloat(SRDuelRowRule.seat(width: Double(size.width), height: Double(size.height))))
         .allowsHitTesting(false)
         .accessibilityHidden(true)   // 骰子那一格会念
     }
 
-    private func piece(_ bonus: DGBonus, natural: Double, slot: Double) -> some View {
-        Group {
-            switch bonus.kind {
-            case .hp: SRDuelHeart().fill(Color(duel: SRDuelInk.hp)).frame(width: 28, height: 28)
-            case .clue where !director.input.clue.isEmpty: slip
-            default: art(bonus, edge: CGFloat(natural))
-            }
+    private func piece(_ piece: SRDuelPiece, slot: Double) -> some View {
+        VStack(spacing: CGFloat(SRDuelRowRule.gap)) {
+            icon(piece)
+                .frame(width: CGFloat(SRDuelRowRule.box), height: CGFloat(SRDuelRowRule.box))
+                // 同一块小底，暗图也看得见。
+                .background(RoundedRectangle(cornerRadius: 14, style: .circular).fill(Color(duel: director.ink.ink).opacity(0.13)))
+            Text("+\(piece.value)").font(.system(size: 17, weight: .heavy)).monospacedDigit()
+                .foregroundStyle(Color(duel: director.ink.ink)).fixedSize().duelLine(17)
         }
-        // 格子收窄了，图不缩，从格子左边起往右压过去，和网页一样。
-        .frame(width: CGFloat(slot), height: 44, alignment: slot < natural ? .leading : .center)
-        .overlay(alignment: .bottomTrailing) {
-            if bonus.value > 1 {
-                Text("+\(bonus.value)").font(.system(size: 13, weight: .heavy)).foregroundStyle(Color(duel: director.ink.ink)).fixedSize().duelLine(13).offset(x: 5, y: 1)
-            }
-        }
+        .fixedSize()
+        .scaleEffect(CGFloat(SRDuelRowRule.shrink(slot: slot)))
+        .frame(width: CGFloat(slot), height: CGFloat(SRDuelRowRule.height))
     }
 
-    @ViewBuilder private func art(_ bonus: DGBonus, edge: CGFloat) -> some View {
-        if let image = bonus.art.flatMap(picture) {
-            image.resizable().scaledToFit().frame(width: edge, height: edge)
-        } else {
-            // 图没到：一枚印记，还是数得清有几件。
-            SRDuelStar().fill(Color(duel: director.ink.accent)).frame(width: 28, height: 28)
+    @ViewBuilder private func icon(_ piece: SRDuelPiece) -> some View {
+        switch piece.kind {
+        case .hp: SRDuelHeart().fill(Color(duel: SRDuelInk.hp)).frame(width: 32, height: 32)
+        case .clue where !director.input.clue.isEmpty: slip
+        default:
+            if let image = piece.art.flatMap(picture) {
+                image.resizable().scaledToFit().frame(width: 34, height: 34)
+            } else {
+                // 图没到：一枚印记，还是数得清有几件。
+                SRDuelStar().fill(Color(duel: director.ink.accent)).frame(width: 32, height: 32)
+            }
         }
     }
 
     /// 开局赢来的那张纸条，缩成一小张带在身边。
     private var slip: some View {
-        // 网页是一张 290 宽、字号 34 的纸缩到 0.159 倍。
+        // 网页是一张 290 宽、字号 34 的纸缩到 0.138 倍。
         SRDuelAtMost(height: .infinity) {
-            Text(director.input.clue).font(.system(size: 5.4, weight: .semibold)).multilineTextAlignment(.center)
-                .lineSpacing(SRDuelFont.spacing(5.4, SRDuelType.slip)).duelLine(5.4, SRDuelType.slip)
+            Text(director.input.clue).font(.system(size: 4.69, weight: .semibold)).multilineTextAlignment(.center)
+                .lineSpacing(SRDuelFont.spacing(4.69, SRDuelType.slip)).duelLine(4.69, SRDuelType.slip)
                 .foregroundStyle(Color(duel: SRDuelInk.paperInk))
         }
-            .padding(.horizontal, 2.86).padding(.top, 4.45)
-            .frame(width: 46, height: 30, alignment: .top)
+            .padding(.horizontal, 2.48).padding(.top, 3.86)
+            .frame(width: 40, height: 26, alignment: .top)
             .background { Color(duel: SRDuelInk.paper) }
             .clipped()
             .compositingGroup()
@@ -160,12 +166,29 @@ private struct SRDuelFlying: ViewModifier {
 
 // MARK: 正在飞的
 
-/// 尾巴、尘、星、光点、宠物手里晃的小纸，一张画布画完。
+/// 尾巴、尘、星、光点、宠物手里晃的小纸，一张画布画完；骰子肩上的「+N」叠在最上面。
 struct SRDuelFlightLayer: View {
     @ObservedObject var flights: SRDuelFlightModel
     let ink: SRDuelInk
 
     var body: some View {
+        ZStack(alignment: .topLeading) {
+            canvas
+            if let plus = flights.plus {
+                let back = Color(duel: ink.bg)
+                Text("+\(plus.value)").font(.system(size: 38, weight: .heavy)).monospacedDigit().kerning(-1.14)
+                    .foregroundStyle(Color(duel: ink.ink)).fixedSize()
+                    .shadow(color: back, radius: 1.5, y: 1).shadow(color: back, radius: 7)
+                    .scaleEffect(CGFloat(plus.scale))
+                    .opacity(plus.opacity)
+                    .position(x: plus.x, y: plus.y)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var canvas: some View {
         Canvas { c, _ in
             let word = Color(duel: ink.ink), accent = Color(duel: ink.accent)
             for d in flights.dust { Self.puff(c, d, flights.now, word) }
@@ -194,8 +217,6 @@ struct SRDuelFlightLayer: View {
                 }
             }
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private static func tail(_ c: GraphicsContext, _ t: SRDuelFlightModel.Trail, _ now: Double, _ look: DGLook, _ ink: Color, _ accent: Color) {

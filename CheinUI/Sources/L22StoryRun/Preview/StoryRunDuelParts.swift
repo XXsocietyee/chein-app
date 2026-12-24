@@ -485,14 +485,8 @@ struct StoryRunDuelCell {
         case .full, .finished, .healed: false   // 恢复球的
         }
     }
-    /// 越过门槛的那一颗离开原来的格子了。
-    private func isLeaping(_ d: SRDuelDirector) -> Bool {
-        guard let receipt = d.shownReceipt,
-              let i = SRDuelTimeline.make(receipt: receipt, bonuses: d.bonuses, need: d.input.need, kind: d.input.kind, reduced: d.clock.reduced).leapIndex,
-              d.flights.pieces.indices.contains(i) else { return false }
-        let piece = d.flights.pieces[i]
-        return !piece.isUsed && (piece.x != 0 || piece.y != 0)
-    }
+    /// 靠加成过的那一把：「+N」开始往骰子里钻了。
+    private func isLeaping(_ d: SRDuelDirector) -> Bool { d.leaped && d.flights.plus.map { $0.scale < 1 } == true }
 
     private func act(_ hand: StoryRunHand) {
         guard let kit, let d = director else { return }

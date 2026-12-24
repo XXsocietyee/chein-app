@@ -37,3 +37,8 @@ console.log(`恢复球的物理对上：${V.cases.length} 场 ${n} 个数，最�
 /* ---------- 不动手、平放在桌上、歪着，都过得去 ---------- */
 let seed = 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 for (const [name, tilt] of [['不动手', () => null], ['平放', () => [0, 0]], ['歪着晃', t => [Math.sin(t * 2.4) * .6, .5 + .5 * Math.sin(t * 1.7)]]]) for (const count of [2, 3]) { const times = []; for (let s = 1; s <= 60; s++) { seed = s * 7919; const [W, H] = [[375, 667], [390, 844], [402, 874], [440, 956]][s % 4], w = new World(count, W, H, rnd); while (!w.done && w.time < 240) { w.tilt = tilt(w.time); w.tick([]); } assert.ok(w.done, `${name} ${count} 格过不去`); times.push(w.time); } times.sort((a, b) => a - b); console.log(`${name} ${count} 格：60 局都过得去，中位 ${times[30].toFixed(0)} 秒，最慢 ${times[59].toFixed(0)} 秒`); }
+
+/* ---------- 末世天顶压多暗：网页 ball.js 的 HIGH，样式在 run.css 的 .bb::before ---------- */
+{ const swift = fs.readFileSync(fileURLToPath(new URL('../../../Sources/L22StoryRun/Heal/Logic/SRHealWorld.swift', import.meta.url)), 'utf8'), view = fs.readFileSync(fileURLToPath(new URL('../../../Sources/L22StoryRun/Heal/SRHealView.swift', import.meta.url)), 'utf8');
+  for (const t of ['guard look == .survival else { return 0 }', 'case .yellow: 0.22; case .red: 0.34; case .blue: 0.46; case .standard, .white: 0', 'height = 230.0, solid = 165.0']) assert.ok(swift.includes(t), t);
+  for (const t of ['red: 8 / 255, green: 14 / 255, blue: 24 / 255', '.background(alignment: .top) { shade }']) assert.ok(view.includes(t), t); console.log('末世天顶压暗：黄 .22、红 .34、蓝 .46，别的是 0'); }

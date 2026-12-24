@@ -158,4 +158,13 @@ final class SRHealTests: XCTestCase {
         let c = SRHealConfig.standard([.hp, .stamina], width: 390, height: 844)
         XCTAssertEqual(c.hits, 3); XCTAssertEqual(c.stats.filter { $0 == .hp }.count, 2, "活过来回到 2 颗心"); XCTAssertEqual(c.stats.filter { $0 == .stamina }.count, 3, "回到 3 格体力")
     }
+
+    /// 只有末世的黄、红、蓝压暗天顶，数照网页 ball.js 的 HIGH。
+    func testShadeOnlyOnBrightSurvivalSkies() {
+        for look in DGLook.allCases { for palette in DGPalette.allCases {
+            let want = look != .survival ? 0 : [DGPalette.yellow: 0.22, .red: 0.34, .blue: 0.46][palette] ?? 0
+            XCTAssertEqual(SRHealShade.high(look: look, palette: palette), want, "\(look) \(palette)")
+        } }
+        XCTAssertEqual(SRHealShade.height, 230); XCTAssertEqual(SRHealShade.solid, 165)
+    }
 }
