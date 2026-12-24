@@ -658,7 +658,7 @@ struct CrewDiaryPage: View {
             L05Status(
                 symbol: "person",
                 title: CheinCopy(zh: "登录后查看城市日记", en: "Sign in to see the city diary"),
-                detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
+                detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your ticket wallet, clubs, and city stamps"),
                 actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                 boxed: true
             ) { l05.open("login") }
@@ -668,7 +668,7 @@ struct CrewDiaryPage: View {
     }
 
     private var subtitle: some View {
-        Text(t("12月14日 – 12月20日 · 第 51 周", "Dec 14 – Dec 20 · week 51"))
+        Text(t("12月14日 – 12月20日 · 第 51 周", "Dec 14 – Dec 20 · Week 51"))
             .font(.chein(.subhead))
             .foregroundStyle(CheinColor.textSecondary)
     }

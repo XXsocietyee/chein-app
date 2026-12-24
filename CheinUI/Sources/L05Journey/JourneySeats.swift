@@ -35,7 +35,7 @@ struct JourneySeatsPage: View {
         case "invite-unknown":
             return CheinCopy(zh: "结果还没确认，请稍后查询", en: "The result isn't confirmed yet. Check again shortly.")
         case "invite-fail":
-            return CheinCopy(zh: "邀请失败", en: "Invite failed")
+            return CheinCopy(zh: "邀请失败", en: "Couldn't send invite")
         case "revoke-fail":
             return CheinCopy(zh: "撤销失败", en: "Couldn't undo that")
         default:
@@ -114,7 +114,7 @@ struct JourneySeatsPage: View {
             L05Status(symbol: "lock", title: CheinCopy(zh: "席位管理仅购票人可看", en: "Seat management is visible only to the ticket buyer"), boxed: true)
         case "signed-out":
             // State-gap lane (play): the lobby link is shared; seats, invites and transfers belong to an account.
-            L05Status(symbol: "person", title: CheinCopy(zh: "登录后进入开局大厅", en: "Log in to enter the lobby"), detail: CheinCopy(zh: "席位、邀请和转赠都跟着账号走", en: "Seats, invites and transfers stay with your account"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后进入开局大厅", en: "Sign in to enter the lobby"), detail: CheinCopy(zh: "席位、邀请和转赠都跟着账号走", en: "Seats, invites and transfers stay with your account"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "error":
             L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "席位暂未加载", en: "Seats haven't loaded yet"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) { state = "normal" }
         default:
@@ -125,7 +125,7 @@ struct JourneySeatsPage: View {
     private var live: some View {
         VStack(alignment: .leading, spacing: 0) {
             cover
-            L05HitButton { present("editme", full: true, title: CheinCopy(zh: "以谁的身份游玩", en: "Play as whom")) } label: {
+            L05HitButton { present("editme", full: true, title: CheinCopy(zh: "以谁的身份游玩", en: "Play as")) } label: {
                 L05Group {
                     L05Cell(title: CheinCopy(zh: "以 探索者 身份游玩", en: "Play as Explorer"), value: CheinCopy(zh: "编辑", en: "Edit"))
                         .padding(.vertical, 6)
@@ -226,9 +226,9 @@ struct JourneySeatsPage: View {
                         .font(.chein(.body, weight: .bold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .frame(width: CheinSpace.side + CheinRadius.xs / 4, alignment: .leading)
-                    L05Text(copy: CheinCopy(zh: "可转赠", en: "Can be gifted"), style: .body, weight: .medium)
+                    L05Text(copy: CheinCopy(zh: "可转赠", en: "Transferable"), style: .body, weight: .medium)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Give to a companion")) {
+                    L05LinkButton(title: CheinCopy(zh: "转赠给同伴", en: "Transfer to a companion")) {
                         present("transfer", full: true, title: CheinCopy(zh: "转赠第 4 席", en: "Transfer seat 4"))
                     }
                 }
@@ -381,8 +381,8 @@ struct TransferSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 L05InsetField(
-                    title: CheinCopy(zh: "称呼", en: "Name to address you"),
-                    prompt: CheinCopy(zh: "对方怎么称呼", en: "What should you call them"),
+                    title: CheinCopy(zh: "称呼", en: "Name"),
+                    prompt: CheinCopy(zh: "对方怎么称呼", en: "What to call them"),
                     text: $name,
                     limit: 20
                 )
@@ -393,14 +393,14 @@ struct TransferSheet: View {
                     limit: 11,
                     digits: true,
                     error: phoneError,
-                    hint: phoneError ? CheinCopy(zh: "手机号格式不对", en: "Phone number format is wrong") : nil
+                    hint: phoneError ? CheinCopy(zh: "手机号格式不对", en: "Enter a valid phone number") : nil
                 )
                 if let pendingNote {
                     L05NoteBanner(copy: pendingNote)
                 }
                 Button(action: submit) {
                     HStack(spacing: CheinRadius.xs) {
-                        Text(CheinCopy(zh: "确认转赠", en: "Confirm gift").text(lang))
+                        Text(CheinCopy(zh: "确认转赠", en: "Confirm transfer").text(lang))
                             .font(.chein(.body, weight: .semibold))
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -433,7 +433,7 @@ struct TransferSheet: View {
         taps += 1
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             warned += 1
-            notice(CheinCopy(zh: "请填写称呼", en: "Enter a form of address"))
+            notice(CheinCopy(zh: "请填写称呼", en: "Enter a name"))
             return
         }
         guard phoneOK else {
@@ -447,7 +447,7 @@ struct TransferSheet: View {
             try? await Task.sleep(nanoseconds: 900_000_000)
             sent += 1
             dismissSheet()
-            onDone(CheinCopy(zh: "已转赠，对方会收到短信", en: "Gifted; they'll get a text message"))
+            onDone(CheinCopy(zh: "已转赠，对方会收到短信", en: "Transferred. They'll get a text"))
         }
     }
 }

@@ -57,8 +57,8 @@ struct QuestCertView: View {
 
 enum QuestCertCopy {
     static let title = CheinCopy(zh: "通关凭证", en: "Certificate")
-    static let onlyYou = CheinCopy(zh: "仅自己可见", en: "Only you")
-    static let onlyYouList = CheinCopy(zh: "仅自己可见", en: "Only you")
+    static let onlyYou = CheinCopy(zh: "仅自己可见", en: "Private")
+    static let onlyYouList = CheinCopy(zh: "仅自己可见", en: "Private")
     static let hold = CheinCopy(zh: "长按收藏", en: "Hold to collect")
     static let keep = CheinCopy(zh: "收藏", en: "Collect")
     static let keepAsk = CheinCopy(zh: "收藏这张凭证？", en: "Collect this certificate?")

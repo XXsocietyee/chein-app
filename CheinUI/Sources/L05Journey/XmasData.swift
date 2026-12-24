@@ -54,7 +54,7 @@ enum L05Xmas {
                     rests: 3,
                     from: CheinCopy(zh: "上海半岛酒店大堂", en: "The Peninsula Shanghai lobby"),
                     fit: CheinCopy(zh: "路最短 · 适合带老人小孩", en: "Shortest route · Good for seniors and kids"),
-                    paid: [CheinCopy(zh: "外滩源 预售30—38元，现场40—48元", en: "Rockbund Presale 30–38, on site 40–48")],
+                    paid: [CheinCopy(zh: "外滩源 预售30—38元，现场40—48元", en: "Rockbund presale ¥30–38, on site ¥40–48")],
                     stops: [2, 1, 4]
                 ),
             ]
@@ -134,7 +134,7 @@ enum L05Xmas {
         L05City(
             id: "mo",
             name: CheinCopy(zh: "澳门", en: "Macau"),
-            blurb: CheinCopy(zh: "议事亭前地的方块童话树，路氹度假村一路比巨树", en: "The block fairy-tale tree at Council Pavilion Square, a giant tree all the way along the Cotai resorts"),
+            blurb: CheinCopy(zh: "议事亭前地的方块童话树，路氹度假村一路比巨树", en: "The block fairy-tale tree at Council Pavilion Square, then giant trees along the Cotai resorts"),
             best: CheinCopy(zh: "17:00 出发，前地亮灯后转路氹", en: "Leave at 17:00; after the square lights up, head on to Cotai"),
             trees: [
                 L05Tree(name: CheinCopy(zh: "议事亭前地", en: "Council Pavilion Square"), address: CheinCopy(zh: "澳门议事亭前地", en: "Senado Square, Macau"), paid: false),

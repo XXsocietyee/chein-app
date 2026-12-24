@@ -123,7 +123,7 @@ struct ObjectCardsPage: View {
         case .failed(let message):
             let failed: String = L05JourneyLive.failedState(message)
             if refreshing, liveObjects != nil, failed == "error" {
-                toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+                toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
                 return
             }
             state = failed
@@ -164,7 +164,7 @@ struct ObjectCardsPage: View {
                         .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel(Text(CheinCopy(zh: "聚成一团", en: "Huddle up").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "聚成一团", en: "Gather").text(lang)))
                 .accessibilityAddTraits(state == "gathered" ? .isSelected : [])
             }
         }
@@ -175,7 +175,7 @@ struct ObjectCardsPage: View {
         switch state {
         case "signed-out":
             ScrollView {
-                L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看自己的册子", en: "Log in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Log in"), boxed: true) {
+                L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看自己的册子", en: "Sign in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Sign in"), boxed: true) {
                     l05.open(CheinLink.to("login"))
                 }
             }

@@ -53,7 +53,7 @@ struct JourneyPromoPage: View {
             // A refusal changes the page as the first read does; only a connection or server failure keeps it.
             let failed: String = L05JourneyLive.failedState(message)
             if failed == "error" {
-                toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+                toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
             } else {
                 state = failed == "no-permission" ? "error" : failed
             }
@@ -103,14 +103,14 @@ struct JourneyPromoPage: View {
     }
 
     private static func countText(_ value: Int?) -> CheinCopy {
-        guard let value else { return CheinCopy(zh: "未知", en: "unknown") }
+        guard let value else { return CheinCopy(zh: "未知", en: "Unknown") }
         return CheinCopy(zh: "\(value)", en: "\(value)")
     }
 
     private static func amount(_ bucket: L05JourneyPromoBucket) -> CheinCopy {
         if let amount = bucket.amount { return CheinCopy(zh: amount, en: amount) }
         if bucket.multiCurrency { return CheinCopy(zh: "多币种暂不合计", en: "Not summed across currencies") }
-        return CheinCopy(zh: "未知", en: "unknown")
+        return CheinCopy(zh: "未知", en: "Unknown")
     }
 
     /// MP promo wxml:19 — 来源 N · 已付 M (· 退款 K); a count the server did not send reads 未知.
@@ -151,14 +151,14 @@ struct JourneyPromoPage: View {
                     }
                     if let held = value.heldOrders {
                         L05Cell(
-                            title: CheinCopy(zh: "待核算", en: "To be reconciled"),
-                            value: CheinCopy(zh: "\(held) 笔待核算", en: "\(held) to reconcile")
+                            title: CheinCopy(zh: "待核算", en: "Under review"),
+                            value: CheinCopy(zh: "\(held) 笔待核算", en: "\(held) under review")
                         )
                     }
                 }
             }
             if !value.deals.isEmpty {
-                PromoGroupTitle(title: CheinCopy(zh: "成交", en: "Deal"))
+                PromoGroupTitle(title: CheinCopy(zh: "成交", en: "Sales"))
                 PromoGroup {
                     ForEach(value.deals) { deal in
                         L05Cell(
@@ -214,7 +214,7 @@ struct JourneyPromoPage: View {
         case "loading":
             L05InvSkeleton(kind: .list)
         case "signed-out":
-            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看", en: "Log in to view"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) {
+            L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看", en: "Sign in to view"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) {
                 l05.open(CheinLink.to("login"))
             }
         case "error":
@@ -248,12 +248,12 @@ struct JourneyPromoPage: View {
                     value: CheinCopy(zh: "¥ 12.00", en: "¥ 12.00"),
                     strong: true
                 )
-                L05Cell(title: CheinCopy(zh: "待核算", en: "Awaiting calculation"), value: CheinCopy(zh: "¥ 8.00", en: "¥ 8.00"))
+                L05Cell(title: CheinCopy(zh: "待核算", en: "Under review"), value: CheinCopy(zh: "¥ 8.00", en: "¥ 8.00"))
             }
-            PromoGroupTitle(title: CheinCopy(zh: "成交", en: "Deal"))
+            PromoGroupTitle(title: CheinCopy(zh: "成交", en: "Sales"))
             PromoGroup {
-                L05Cell(title: CheinCopy(zh: "外滩夜行 · 圣诞颂歌", en: "Bund Night Walk · Christmas Carol"), subtitle: CheinCopy(zh: "来源 5 · 已付 3 · 退款 1", en: "Sources 5 · Paid 3 · Refunded 1"))
-                L05Cell(title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), subtitle: CheinCopy(zh: "来源 2 · 已付 1", en: "Sources 2 · Paid 1"))
+                L05Cell(title: CheinCopy(zh: "外滩夜行 · 圣诞颂歌", en: "Bund Night Walk · Christmas Carol"), subtitle: CheinCopy(zh: "来源 5 · 已付 3 · 退款 1", en: "5 referrals · 3 paid · 1 refunded"))
+                L05Cell(title: CheinCopy(zh: "街头寻味猎人", en: "Street Food Hunter"), subtitle: CheinCopy(zh: "来源 2 · 已付 1", en: "2 referrals · 1 paid"))
             }
             PromoGroupTitle(title: CheinCopy(zh: "我的邀请链接", en: "My invite link"))
             PromoGroup {

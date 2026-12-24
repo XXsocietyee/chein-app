@@ -1028,7 +1028,7 @@ enum L05Format {
 enum L05Outside {
     static func title(_ id: String) -> CheinCopy {
         switch id {
-        case "login": CheinCopy(zh: "登录", en: "Log in")
+        case "login": CheinCopy(zh: "登录", en: "Sign in")
         case "home": CheinCopy(zh: "首页", en: "Home")
         case "friend-profile": CheinCopy(zh: "主页", en: "Profile")
         case "play-session": CheinCopy(zh: "游玩", en: "Play")

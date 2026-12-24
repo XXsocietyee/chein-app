@@ -40,12 +40,12 @@ struct AlbumChips<Tools: View>: View {
 
     private var segments: some View {
         CheinSegmentedChoice(
-            CheinCopy(zh: "收集册", en: "Collection").text(lang),
+            CheinCopy(zh: "收集册", en: "Collectibles").text(lang),
             selection: Binding(get: { active }, set: { pick($0) }),
             options: [
                 ("medal", CheinCopy(zh: "勋章", en: "Badges").text(lang)),
                 ("stamp", CheinCopy(zh: "邮票", en: "Stamps").text(lang)),
-                ("object", CheinCopy(zh: "藏品", en: "Collection").text(lang))
+                ("object", CheinCopy(zh: "藏品", en: "Collectibles").text(lang))
             ]
         )
         .frame(maxWidth: segmentWidth)

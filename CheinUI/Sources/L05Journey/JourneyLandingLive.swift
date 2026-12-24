@@ -111,7 +111,7 @@ struct JourneyLandingLivePage: View {
         case .missing:
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接已失效", en: "Link has expired"), actionTitle: CheinCopy(zh: "返回", en: "Back"), boxed: true) { l05.back() }
         case .failed:
-            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接暂未读取", en: "Link not read yet"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true) { landing?.l05Load() }
+            L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "链接暂未读取", en: "Couldn't load link"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), boxed: true) { landing?.l05Load() }
         case .expired:
             L05Status(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: CheinCopy(zh: "邀请已过期", en: "Invite expired"), boxed: true)
         case .giftClaimed:
@@ -122,9 +122,9 @@ struct JourneyLandingLivePage: View {
         case .ready(let content):
             // Signed out and the button would claim: the approved signed-out states. 登录 opens sign-in only.
             if content.kind == .gift {
-                L05Status(symbol: "gift", title: CheinCopy(zh: "登录后领取礼物", en: "Sign in to claim the gift"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Log in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { landing?.l05SignIn() }
+                L05Status(symbol: "gift", title: CheinCopy(zh: "登录后领取礼物", en: "Sign in to claim the gift"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Sign in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { landing?.l05SignIn() }
             } else {
-                L05Status(symbol: "person", title: CheinCopy(zh: "登录后领取同行席位", en: "Log in to claim your seat"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Log in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { landing?.l05SignIn() }
+                L05Status(symbol: "person", title: CheinCopy(zh: "登录后领取同行席位", en: "Sign in to claim your seat"), detail: CheinCopy(zh: "登录后回到这里领取", en: "Sign in and come back here to claim it"), actionTitle: CheinCopy(zh: "登录", en: "Sign in"), boxed: true) { landing?.l05SignIn() }
             }
         }
     }
@@ -231,9 +231,9 @@ struct JourneyLandingLivePage: View {
         case .view: CheinCopy(zh: "去看看", en: "Take a look")
         case .claimGift: CheinCopy(zh: "领取礼物", en: "Claim gift")
         case .claimSeat: CheinCopy(zh: "领取同行席位", en: "Claim companion seat")
-        case .checkResult: CheinCopy(zh: "查询领取结果", en: "Check the claim result")
+        case .checkResult: CheinCopy(zh: "查询领取结果", en: "Check claim status")
         case .buyOwn: CheinCopy(zh: "自己购买", en: "Buy it yourself")
-        case .enterRun: CheinCopy(zh: "进入本局", en: "Enter the run")
+        case .enterRun: CheinCopy(zh: "进入本局", en: "Enter this round")
         }
     }
 

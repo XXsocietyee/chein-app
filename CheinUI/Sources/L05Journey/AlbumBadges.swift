@@ -66,7 +66,7 @@ struct BadgeWallPage: View {
             // p3-badge-wall has no `no-permission` state: show the error box instead of the sample wall.
             let failed: String = L05JourneyLive.failedState(message)
             if refreshing, live != nil, failed == "error" {
-                l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."))
+                l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
                 return
             }
             state = failed == "no-permission" ? "error" : failed
@@ -97,19 +97,19 @@ struct BadgeWallPage: View {
             .scrollDisabled(true)
         case "signed-out":
             ScrollView {
-                L05AlbArt(title: CheinCopy(zh: "登录后查看我的勋章", en: "Log in to view my badges"), symbol: "person", actionTitle: CheinCopy(zh: "登录", en: "Log in")) {
+                L05AlbArt(title: CheinCopy(zh: "登录后查看我的勋章", en: "Sign in to view your badges"), symbol: "person", actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                     l05.open(CheinLink.to("login"))
                 }
             }
         case "error":
             ScrollView {
-                L05AlbArt(title: CheinCopy(zh: "勋章数据没有到达", en: "Badge data didn't arrive"), symbol: "exclamationmark.triangle", actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                L05AlbArt(title: CheinCopy(zh: "勋章数据没有到达", en: "Couldn't load badges"), symbol: "exclamationmark.triangle", actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                     retry()
                 }
             }
         case "partial":
             ScrollView {
-                L05AlbArt(title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badge data didn't arrive, so the result is incomplete"), symbol: "exclamationmark.triangle", actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
+                L05AlbArt(title: CheinCopy(zh: "部分勋章数据未到达，当前结果不完整", en: "Some badges couldn't load, so this list is incomplete"), symbol: "exclamationmark.triangle", actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: true) {
                     retry()
                 }
             }
