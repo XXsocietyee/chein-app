@@ -1,7 +1,8 @@
 import Foundation
 
-// fix/1128c-ai-npc-guide: the player AI features the planning audit found dormant in Release, switched on in the
-// reviewed China composition. Kept out of AppSession.swift / AppCompositionRoot.swift (line-ratcheted).
+// fix/1128c-ai-npc-guide: the player AI features of the reviewed China composition. They follow
+// `PlayerLaunch.aiFeaturesEnabled`; the hints and a person's own chat records do not.
+// Kept out of AppSession.swift / AppCompositionRoot.swift (line-ratcheted).
 // The backend still decides: `feature.flag.shopNpcChat` (shop NPC text + voice) and its ASR provider. When a flag
 // is off the app sends, and renders the server's own refusal message (ShopNPCFailure.server).
 
@@ -15,10 +16,12 @@ extension ReviewedProductionGateLeases {
         "api/ai/npc/chat/data/delete"
     ]
 
-    /// The Release shop NPC grants. Text and voice transmission are on; reply audio playback stays off because the
+    /// The Release shop NPC grants; none while AI is off.
+    /// Text and voice transmission are on; reply audio playback stays off because the
     /// backend `audioUrl` belongs to the deferred merchant voice clone (P2). Read-aloud is on-device TTS instead.
     nonisolated static func releaseShopNPCGrants() -> ShopNPCGrants {
         var grants = ShopNPCGrants()
+        guard PlayerLaunch.aiFeaturesEnabled else { return grants }
         grants.server = true
         grants.provider = true
         grants.legal = true

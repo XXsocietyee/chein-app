@@ -86,15 +86,14 @@ class ReviewedHookWiring2Base: XCTestCase {
     }
 }
 
-/// Item 1: merchant marketing home (30-day window) + AI insight reads. Settlement, subscription, commerce and the
+/// Item 1: merchant marketing home (30-day window) read. The AI insight is closed in version 1.0. Settlement, subscription, commerce and the
 /// prediction inbox stay off.
 @MainActor
 final class ReviewedMerchantMarketingWiringTests: ReviewedHookWiring2Base {
     private func exactRequests() -> [(String, URLRequest)] {
         let b = Self.base
         return [
-            ("marketing-home", request("POST", b + "/api/merchant/marketing-home?windowDays=30", contentType: nil)),
-            ("insight", request("POST", b + "/api/ai/merchant/insight", contentType: nil))
+            ("marketing-home", request("POST", b + "/api/merchant/marketing-home?windowDays=30", contentType: nil))
         ]
     }
     private func neighbours() -> [(String, URLRequest)] {
@@ -107,6 +106,8 @@ final class ReviewedMerchantMarketingWiringTests: ReviewedHookWiring2Base {
             ("home-other-key", request("POST", b + "/api/merchant/marketing-home?days=30", contentType: nil)),
             ("home-get", request("GET", b + "/api/merchant/marketing-home?windowDays=30", contentType: nil)),
             ("home-body", request("POST", b + "/api/merchant/marketing-home?windowDays=30", body: "{}")),
+            // Version 1.0 has no AI features (`PlayerLaunch.aiFeaturesEnabled`): the shared route gate refuses the insight itself.
+            ("insight", request("POST", b + "/api/ai/merchant/insight", contentType: nil)),
             ("insight-query", request("POST", b + "/api/ai/merchant/insight?x=1", contentType: nil)),
             ("insight-body", request("POST", b + "/api/ai/merchant/insight", body: "{}")),
             ("insight-get", request("GET", b + "/api/ai/merchant/insight", contentType: nil)),
@@ -149,7 +150,7 @@ final class ReviewedMerchantMarketingWiringTests: ReviewedHookWiring2Base {
         XCTAssertTrue(gates.reads); XCTAssertTrue(gates.insight); XCTAssertTrue(gates.settlement)
     }
 
-    func testReviewedChinaCompositionAllowsExactlyTheTwoRoutesForMerchantsOnly() async throws {
+    func testReviewedChinaCompositionAllowsExactlyTheMarketingHomeForMerchantsOnly() async throws {
         let wire = Wire()
         let transport = try composition(gates: true, wire: wire).transport()
         transport.current = { self.viewer(role: "merchant") }
@@ -187,9 +188,9 @@ final class ReviewedMerchantMarketingWiringTests: ReviewedHookWiring2Base {
         // Settlement also needs a lock store; this service has none, so it still cannot settle.
         XCTAssertTrue(service.permitsReads); XCTAssertTrue(service.permitsInsight); XCTAssertFalse(service.permitsSettlement)
         _ = try await service.home()
-        _ = try await service.insight()
+        do { _ = try await service.insight(); XCTFail("AI insight is closed") } catch {}
         XCTAssertEqual(fixture.requests.compactMap { $0.url?.path },
-                       ["/api/merchant/access/me", "/api/merchant/marketing-home", "/api/ai/merchant/insight"])
+                       ["/api/merchant/access/me", "/api/merchant/marketing-home"])
         do { _ = try await service.subscriptions(); XCTFail("subscription is not wired") } catch {}
         do { _ = try await service.inbox(); XCTFail("prediction inbox is not wired") } catch {}
         // inbox() reads access/me first (admitted); neither the subscription nor the prediction-inbox route reaches the wire.

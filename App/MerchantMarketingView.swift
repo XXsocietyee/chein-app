@@ -52,7 +52,7 @@ import SwiftUI
     /// MC7-11-5 (ai-insight/index.wxml:5): 店铺参谋 shows only for marketing readers.
     private var surfaces: [MerchantMarketingCoordinator.Surface] {
         MerchantMarketingCoordinator.Surface.allCases.filter { item in
-            if item == .insight { return model.homeAccess?.canReadMarketing != false }
+            if item == .insight { return PlayerLaunch.aiFeaturesEnabled && model.homeAccess?.canReadMarketing != false }
             // MC7-18-4: one prediction inbox (pages/merchant/predict) owns selection and settlement; the 营销 copy
             // of it is dropped wherever the inbox entry is available.
             if item == .predictions { return predictionEntry == nil }

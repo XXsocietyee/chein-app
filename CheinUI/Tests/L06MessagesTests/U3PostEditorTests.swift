@@ -96,8 +96,8 @@ import Testing
 }
 
 @Test func theFailedLineSaysOneReason() {
-    #expect(U3PostEditorLayout.failedText(reason: nil).zh == "发布失败：网络开小差了")
-    #expect(U3PostEditorLayout.failedText(reason: "  ").zh == "发布失败：网络开小差了")
+    #expect(U3PostEditorLayout.failedText(reason: nil).zh == "发布失败，请检查网络")
+    #expect(U3PostEditorLayout.failedText(reason: "  ").zh == "发布失败，请检查网络")
     #expect(U3PostEditorLayout.failedText(reason: "第 2 张图片上传失败").zh == "发布失败：第 2 张图片上传失败")
     #expect(U3PostEditorLayout.failedText(reason: "Photo 2 didn't upload").en == "Couldn't post: Photo 2 didn't upload")
 }

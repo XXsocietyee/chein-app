@@ -50,7 +50,10 @@ final class DeletedAccountLocalDataTests: XCTestCase {
         let defaults = try suite(), key = LeadGroupOutboxStore.prefix + "7.1"
         defaults.set(Data("[]".utf8), forKey: key)
         defaults.set(true, forKey: "unrelated")
+        let chats = NPCChatRecordsAnswer(defaults: defaults)
+        chats.save(true, namespace: "cn", accountID: 7)
         DeletedAccountLocalData.remove(7, root: try temporaryRoot(), defaults: defaults)
+        XCTAssertNil(chats.last(namespace: "cn", accountID: 7))
         XCTAssertNil(defaults.object(forKey: key))
         XCTAssertTrue(defaults.bool(forKey: "unrelated"))
     }
