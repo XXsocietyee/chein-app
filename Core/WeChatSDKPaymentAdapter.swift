@@ -63,7 +63,18 @@ public struct WeChatSDKPaymentRequest {
               ["player", "club"].contains(context.role), configuration != nil, driver?.isLinked == true else { return false }
         return true
     }
+    /// Configured and the WeChat app on this device is installed and new enough to take an order.
+    public var canOpenWeChat: Bool {
+        guard isConfigured, driver?.isInstalledAndSupported == true else { return false }
+        return true
+    }
     public var pendingRegistrationID: Int? { pending?.registrationID }
+    /// `nil` when WeChat is missing or too old: nothing left the app, so the order was not started (never `.unknown`).
+    /// Everything that did go to WeChat keeps the answers of `pay`, `.unknown` included.
+    public func payIfWeChatOpens(registrationID: Int, parameters: [String: String]) async -> TopicSelfPlayProviderReturn? {
+        guard canOpenWeChat else { return nil }
+        return await pay(registrationID: registrationID, parameters: parameters)
+    }
     public func pay(registrationID: Int, parameters: [String: String]) async -> TopicSelfPlayProviderReturn {
         guard pending == nil, registrationID > 0, isConfigured, !Task.isCancelled,
               let captured = context(), let configuration, let driver,
