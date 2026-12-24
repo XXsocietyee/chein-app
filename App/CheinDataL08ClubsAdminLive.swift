@@ -196,9 +196,7 @@ extension L08ClubsLive {
             adminState.notifyReview = review
             return .ready(recipients: ClubOpsNotifyPresentation.previewCount(review.snapshot.value))
         } catch let failure as ClubGovernanceFailure {
-            if failure == .signedOut { return .signedOut }
-            if failure == .outcomeLocked { return .unconfirmed }
-            return .failed(message: failure.message)
+            return Self.previewFailure(failure)
         } catch {
             return .failed(message: nil)
         }
@@ -312,13 +310,29 @@ extension L08ClubsLive {
         let coordinator = session.clubGovernanceCoordinator
         let settlement: ClubGovernanceSettlement = await coordinator.settleUnconfirmed(command)
         if case .applied = settlement { adminState.notifyUnconfirmed = nil }
-        return Self.notifyCheck(settlement, receipt: coordinator.settledReceipt)
+        return Self.notifyCheck(settlement, receipt: coordinator.settledReceipt,
+                                formMatches: Self.notifyFormMatches(command, audience: audience, title: title, content: content))
+    }
+
+    /// The form still holds the notice that was sent: same audience, title and text.
+    static func notifyFormMatches(_ command: ClubGovernanceCommand, audience: String, title: String, content: String) -> Bool {
+        command.fields["audienceType"]?.string == audience
+            && command.fields["title"]?.string == title.trimmingCharacters(in: .whitespacesAndNewlines)
+            && command.fields["content"]?.string == content.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// A preview that can't open: the lock of an unconfirmed notice (after leaving the page or a restart) is 未确认.
+    static func previewFailure(_ failure: ClubGovernanceFailure) -> L08NotifyPreview {
+        if failure == .signedOut { return .signedOut }
+        if failure == .outcomeLocked { return .unconfirmed }
+        return .failed(message: failure.message)
     }
 
     /// 查看结果's answer: this form's notice (same requestId) is painted; an earlier one is only named.
-    static func notifyCheck(_ settlement: ClubGovernanceSettlement, receipt: ClubGovernanceValue?) -> L08NotifyCheck {
+    /// `formMatches` false: the form was edited since, so the notice sent is an earlier one for this page.
+    static func notifyCheck(_ settlement: ClubGovernanceSettlement, receipt: ClubGovernanceValue?, formMatches: Bool = true) -> L08NotifyCheck {
         guard case .applied(let own) = settlement else { return .noResult }
-        guard own else { return .earlierSent }
+        guard own, formMatches else { return .earlierSent }
         if let receipt, let campaign = campaign(receipt) { return .sent(.sent(campaign)) }
         return .sent(.sentUnread)
     }

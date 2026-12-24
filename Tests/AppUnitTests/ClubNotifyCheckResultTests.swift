@@ -19,6 +19,30 @@ import L08Clubs
         XCTAssertEqual(L08ClubsLive.notifyCheck(.applied(ownRequest: false), receipt: nil), .earlierSent)
     }
 
+    /// Same request, but the form was edited since: the text sent is an earlier one. Unchanged: the campaign.
+    func testAnEditedFormMakesTheSentNoticeAnEarlierOne() throws {
+        let sent = try ClubGovernanceFixtures.command(.sendNotification)
+        let audience = try XCTUnwrap(sent.fields["audienceType"]?.string)
+        XCTAssertTrue(L08ClubsLive.notifyFormMatches(sent, audience: audience, title: "Fixture title", content: "Fixture content"))
+        XCTAssertFalse(L08ClubsLive.notifyFormMatches(sent, audience: audience, title: "Corrected title", content: "Fixture content"))
+        XCTAssertFalse(L08ClubsLive.notifyFormMatches(sent, audience: audience, title: "Fixture title", content: "Corrected"))
+        XCTAssertFalse(L08ClubsLive.notifyFormMatches(sent, audience: "INACTIVE", title: "Fixture title", content: "Fixture content"))
+        let changed = L08ClubsLive.notifyFormMatches(sent, audience: audience, title: "Corrected title", content: "Fixture content")
+        XCTAssertEqual(L08ClubsLive.notifyCheck(.applied(ownRequest: true), receipt: receipt, formMatches: changed), .earlierSent)
+        let same = L08ClubsLive.notifyFormMatches(sent, audience: audience, title: "Fixture title", content: "Fixture content")
+        guard case .sent(.sent(let campaign)) = L08ClubsLive.notifyCheck(.applied(ownRequest: true), receipt: receipt, formMatches: same) else {
+            return XCTFail("unchanged text shows the campaign")
+        }
+        XCTAssertEqual(campaign.id, "131")
+    }
+
+    /// After leaving the page or a restart, 预览受众 meets the lock: 未确认 with 查看结果, not 受众预览不可用.
+    func testAPreviewThatMeetsTheLockIsUnconfirmed() {
+        XCTAssertEqual(L08ClubsLive.previewFailure(.outcomeLocked), .unconfirmed)
+        XCTAssertEqual(L08ClubsLive.previewFailure(.signedOut), .signedOut)
+        XCTAssertEqual(L08ClubsLive.previewFailure(.forbidden), .failed(message: ClubGovernanceFailure.forbidden.message))
+    }
+
     func testNoAnswerIsNoResult() {
         for settlement: ClubGovernanceSettlement in [.unknown, .current(changed: false), .absent] {
             XCTAssertEqual(L08ClubsLive.notifyCheck(settlement, receipt: receipt), .noResult, "\(settlement)")

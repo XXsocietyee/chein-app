@@ -245,7 +245,7 @@ fileprivate extension CheinLoad {
 
 /// 查看结果 on the broadcast page: an earlier notice is named and its card left out; no answer says so.
 @Test func l08NotifyCheckLinesAndCard() {
-    #expect(L08NotifyCheckCopy.line(.earlierSent) == CheinCopy(zh: "上一条通知已发送", en: "Your earlier notice was sent"))
+    #expect(L08NotifyCheckCopy.line(.earlierSent) == CheinCopy(zh: "上一条通知已发出", en: "Your earlier notice was sent"))
     #expect(L08NotifyCheckCopy.line(.noResult) == CheinCopy(zh: "暂未收到结果，请稍后再查看", en: "No result yet. Check again later."))
     #expect(L08NotifyCheckCopy.line(.sent(.sentUnread)) == nil)
     #expect(L08NotifyCheckCopy.showsDeliveryCard(.sent(.sentUnread)))

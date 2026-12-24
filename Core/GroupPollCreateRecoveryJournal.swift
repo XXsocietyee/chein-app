@@ -7,9 +7,13 @@ import CryptoKit
     private let storage: any ProjectEditDataStorage
     private let owner: String
     private let conversationID: Int
-    private struct Record: Codable { let schema: Int, owner: String, draft: GroupPollDraft }
+    /// `sentAt`: when the original was first stored (epoch milliseconds); older records have none.
+    private struct Record: Codable { let schema: Int, owner: String, draft: GroupPollDraft; var sentAt: Int64? = nil }
     private var key: String { "im-poll-create-payload.v1."+Data((owner+"|"+String(conversationID)).utf8).base64EncodedString() }
-    public init(storage: any ProjectEditDataStorage,namespace: String,realm: URL,accountID: Int,conversationID: Int) throws {
+    private let now: () -> Date
+    public init(storage: any ProjectEditDataStorage,namespace: String,realm: URL,accountID: Int,conversationID: Int,
+                now: @escaping () -> Date = Date.init) throws {
+        self.now=now
         guard !namespace.isEmpty,accountID > 0,conversationID > 0 else { throw APIError.invalidRequest };_ = try APIConfiguration(baseURL:realm)
         self.storage=storage;self.conversationID=conversationID
         owner=[namespace,realm.absoluteString,String(accountID)].map { "\($0.utf8.count):\($0)" }.joined(separator:"|")
@@ -28,9 +32,25 @@ import CryptoKit
         else { throw APIError.malformedResponse }
         return draft // An expired original remains readable; never renew or replace it.
     }
+    /// When the stored original was first saved; nil for none stored or a record from before this field.
+    public func sentAt() throws -> Date? {
+        guard try restore() != nil, let bytes=try storage.read(key) else { return nil }
+        let row=try JSONDecoder().decode(Record.self,from:bytes)
+        return row.sentAt.map { Date(timeIntervalSince1970: Double($0) / 1000) }
+    }
+    /// The time of the first send. A record from an older build has none: it gets `now`, once, and keeps it.
+    public func firstSent(now: Date) throws -> Date? {
+        if let sent=try sentAt() { return sent }
+        guard let draft=try restore() else { return nil }
+        let stamp=Int64((now.timeIntervalSince1970*1000).rounded(.down))
+        try storage.write(JSONEncoder().encode(Record(schema:1,owner:owner,draft:draft,sentAt:stamp)),key:key)
+        guard try restore() == draft else { throw APIError.malformedResponse }
+        return Date(timeIntervalSince1970: Double(stamp) / 1000)
+    }
     public func save(_ draft: GroupPollDraft) throws {
         if let existing=try restore() { guard existing == draft else { throw APIError.invalidRequest };return }
-        try storage.write(JSONEncoder().encode(Record(schema:1,owner:owner,draft:draft)),key:key)
+        let sent=Int64((now().timeIntervalSince1970*1000).rounded(.down))
+        try storage.write(JSONEncoder().encode(Record(schema:1,owner:owner,draft:draft,sentAt:sent)),key:key)
         guard try restore() == draft else { throw APIError.malformedResponse }
     }
     public func clear(_ draft: GroupPollDraft) throws {

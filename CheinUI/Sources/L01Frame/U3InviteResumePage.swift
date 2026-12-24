@@ -468,7 +468,7 @@ enum U3InviteResumeFixtures {
                 try? await Task.sleep(nanoseconds: 520_000_000)
                 switch invite.link.kind {
                 case .team: return .open(page: "team-detail", params: ["id": "tm1"])
-                case .event: return .open(page: "club-event", params: ["eventId": "7301", "clubId": "9001"])
+                case .event: return .open(page: "club-event", params: ["activityId": "7301", "clubId": "9001"])
                 case .theme: return .open(page: "topic-detail", params: ["id": "t1"])
                 }
             },
