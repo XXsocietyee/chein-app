@@ -460,7 +460,7 @@ struct L01HomeFeed: View {
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.88))
                     .padding(.top, 6)
                 HStack(spacing: CheinRadius.s) {
-                    Text(CheinCopy(zh: "\(city.trees) 棵树", en: "\(city.trees) trees").text(lang))
+                    Text(CheinCopy(zh: "\(city.trees) 棵树", en: "\(city.trees) \(city.trees == 1 ? "tree" : "trees")").text(lang))
                     Text(city.best.text(lang))
                 }
                 .font(.chein(.caption, weight: .semibold))

@@ -212,7 +212,7 @@ private struct L05AlbBadgeWall: View {
         .padding(.top, CheinRadius.xs * 0.75)
         .padding(.bottom, CheinRadius.xs)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) badges lit" : "已点亮 \(lit) 枚，共 \(total) 枚"))
+        .accessibilityLabel(Text(lang == .en ? "\(lit) of \(total) \(total == 1 ? "badge" : "badges") lit" : "已点亮 \(lit) 枚，共 \(total) 枚"))
     }
 
     private func cell(_ item: L05Badge, index: Int) -> some View {

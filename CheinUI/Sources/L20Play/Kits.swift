@@ -1879,7 +1879,7 @@ struct WalkKit: View {
                 .animation(CheinMotion.push, value: left)
                 .shadow(color: CheinColor.warning.opacity(0.8), radius: CheinSpace.cardGap * 0.75)
                 .background(KitPaint.stepsGround, in: CheinRadius.continuous(CheinRadius.m))
-                .accessibilityLabel(Text(lang == .en ? "\(left) steps to go" : "还差 \(left) 步"))
+                .accessibilityLabel(Text(lang == .en ? "\(left) \(left == 1 ? "step" : "steps") to go" : "还差 \(left) 步"))
             Txt("目标是商家配的，玩家改不得 · 低碳 +12 g", style: .footnote, role: .secondary, align: .center)
                 .frame(maxWidth: .infinity)
             if done {
@@ -2517,7 +2517,7 @@ enum KitClassify {
         }
         let title = rows.count == 1
             ? L20Copy.s("有一条分错了")
-            : L20Copy.both("有 \(rows.count) 条分错了", "\(rows.count) are in the wrong group")
+            : L20Copy.both("有 \(rows.count) 条分错了", "\(rows.count) \(rows.count == 1 ? "is" : "are") in the wrong group")
         let zh = rows.map { "「\($0.zh)」" }.joined(separator: "和")
         let en = rows.map { "“\($0.en)”" }.joined(separator: " and ")
         return (title, L20Copy.both("再看看\(zh)该归谁。", "Look again at who \(en) \(rows.count == 1 ? "belongs" : "belong") to."))

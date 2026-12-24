@@ -272,7 +272,7 @@ struct InvitePage: View {
     /// trust.js month total: `N 人` while syncing or when nobody in the month was paid, else the month's reward.
     private func monthTotal(_ month: L16InviteMonth) -> String {
         let paid = month.people.contains { !$0.muted && !$0.syncing }
-        if syncing || !paid { return CheinCopy(zh: "\(month.people.count) 人", en: "\(month.people.count) people").text(lang) }
+        if syncing || !paid { return CheinCopy(zh: "\(month.people.count) 人", en: "\(month.people.count) \(month.people.count == 1 ? "person" : "people")").text(lang) }
         return month.reward.text(lang)
     }
 

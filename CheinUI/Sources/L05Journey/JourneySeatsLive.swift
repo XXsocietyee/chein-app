@@ -639,9 +639,9 @@ struct L05SeatsInviteCard: View {
 
     var line: CheinCopy {
         if let me = content.meName {
-            return CheinCopy(zh: "\(me) 邀请你 · 剩 \(content.openCount) 席", en: "\(me) invites you · \(content.openCount) spots left")
+            return CheinCopy(zh: "\(me) 邀请你 · 剩 \(content.openCount) 席", en: "\(me) invites you · \(content.openCount) \(content.openCount == 1 ? "spot" : "spots") left")
         }
-        return CheinCopy(zh: "还有 \(content.openCount) 个席位", en: "\(content.openCount) spots left")
+        return CheinCopy(zh: "还有 \(content.openCount) 个席位", en: "\(content.openCount) \(content.openCount == 1 ? "spot" : "spots") left")
     }
 
     var title: CheinCopy {

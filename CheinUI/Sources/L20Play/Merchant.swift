@@ -548,7 +548,7 @@ struct MerchantRateSheet: View {
                             .foregroundStyle(CheinColor.warning)
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
-                    .accessibilityLabel(Text(L20Copy.both("\(star) 星", "\(star) stars").text(lang)))
+                    .accessibilityLabel(Text(L20Copy.both("\(star) 星", "\(star) \(star == 1 ? "star" : "stars")").text(lang)))
                 }
             }
             .frame(maxWidth: .infinity)

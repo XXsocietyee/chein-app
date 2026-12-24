@@ -1349,7 +1349,7 @@ struct ImpactMemoryPage: View {
             popCard(
                 year: dot.year,
                 title: CheinCopy(zh: "其他玩家的发现", en: "Found by other players"),
-                detail: CheinCopy(zh: "\(dot.count) 位玩家确认", en: "Confirmed by \(dot.count) players"),
+                detail: CheinCopy(zh: "\(dot.count) 位玩家确认", en: "Confirmed by \(dot.count) \(dot.count == 1 ? "player" : "players")"),
                 mine: false
             )
             .id(id)

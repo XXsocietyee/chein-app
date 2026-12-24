@@ -85,12 +85,12 @@ enum L04Copy {
     static let stamps7 = c("7 张本机邮票", "7 stamps on this device")
     static let stampsUnread = c("本机邮票暂不可读", "Stamps on this device can't be read right now")
     static let routes6 = c("6 条路线", "6 routes")
-    static func journeysDone(_ n: Int) -> CheinCopy { n == 4 ? journeys4 : c("\(n) 次已完成旅程", "\(n) journeys completed") }
+    static func journeysDone(_ n: Int) -> CheinCopy { n == 4 ? journeys4 : c("\(n) 次已完成旅程", "\(n) \(n == 1 ? "journey" : "journeys") completed") }
     static func deviceStamps(_ n: Int?) -> CheinCopy {
         guard let n else { return stampsUnread }
-        return n == 7 ? stamps7 : c("\(n) 张本机邮票", "\(n) stamps on this device")
+        return n == 7 ? stamps7 : c("\(n) 张本机邮票", "\(n) \(n == 1 ? "stamp" : "stamps") on this device")
     }
-    static func routeCount(_ n: Int) -> CheinCopy { n == 6 ? routes6 : c("\(n) 条路线", "\(n) routes") }
+    static func routeCount(_ n: Int) -> CheinCopy { n == 6 ? routes6 : c("\(n) 条路线", "\(n) \(n == 1 ? "route" : "routes")") }
 
     static let readingHistory = c("正在读取漫游记录…", "Loading roam history…")
     /// Native behaviour 7: a pull to refresh whose read failed; the page keeps what it shows.
@@ -364,7 +364,7 @@ enum L04Copy {
     static let nextMonth = c("下个月", "Next month")
     static func weekLabel(_ n: Int) -> CheinCopy { c("第\(n)周", "Week \(n)") }
     static func weekToast(_ n: Int, _ count: Int) -> CheinCopy {
-        c("第\(n)周 · \(count) 次", "Week \(n) · \(count) times")
+        c("第\(n)周 · \(count) 次", "Week \(n) · \(count) \(count == 1 ? "time" : "times")")
     }
     static func weekly(_ kind: CheinCopy, lang: CheinLang) -> String {
         lang == .en ? "Weekly \(kind.en.lowercased())" : "每周\(kind.zh)"

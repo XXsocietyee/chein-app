@@ -636,7 +636,7 @@ struct POIDetailPage: View {
                             .frame(width: CheinHit.minimum, height: CheinHit.minimum)
                     }
                     .buttonStyle(L03L03MapPressStyle())
-                    .accessibilityLabel(lang == .en ? "\(index) Star" : "\(index)星")
+                    .accessibilityLabel(lang == .en ? "\(index) \(index == 1 ? "star" : "stars")" : "\(index)星")
                 }
             }
             TextField(L03Text.reviewHint.text(lang), text: $reviewText, axis: .vertical)

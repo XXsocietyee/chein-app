@@ -528,7 +528,7 @@ struct RoamNearbyPage: View {
         if shown == "loading" { return L03NearbyCopy.nearby.text(lang) }
         let count = stripTeams.count
         if count == 0 { return L03NearbyCopy.zeroNodes.text(lang) }
-        return lang == .en ? "Nearby · \(count) teams" : "附近 · \(count) 支队伍"
+        return lang == .en ? "Nearby · \(count) \(count == 1 ? "team" : "teams")" : "附近 · \(count) 支队伍"
     }
 
     /// `.xcxn-strip`: team cards (350 × 139 photo cards) or the empty card.

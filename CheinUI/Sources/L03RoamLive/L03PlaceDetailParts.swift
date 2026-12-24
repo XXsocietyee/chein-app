@@ -396,7 +396,7 @@ enum L03PartsCopy {
     }
 
     static func stars(_ count: Int) -> CheinCopy {
-        CheinCopy(zh: "\(count) 星", en: "\(count) stars")
+        CheinCopy(zh: "\(count) 星", en: "\(count) \(count == 1 ? "star" : "stars")")
     }
 
     static func meters(_ value: Int) -> CheinCopy {

@@ -149,7 +149,7 @@ struct ChannelRoot: View {
 
     private func railLabel(_ server: L01Fixtures.Server, _ totals: (unread: Int, mention: Int)) -> CheinCopy {
         if totals.mention > 0 {
-            return CheinCopy(zh: "\(server.name.zh)，\(totals.mention) 条提及", en: "\(server.name.en), \(totals.mention) mentions")
+            return CheinCopy(zh: "\(server.name.zh)，\(totals.mention) 条提及", en: "\(server.name.en), \(totals.mention) \(totals.mention == 1 ? "mention" : "mentions")")
         }
         if totals.unread > 0 {
             return CheinCopy(zh: "\(server.name.zh)，有未读", en: "\(server.name.en), unread")
@@ -410,7 +410,7 @@ struct ChannelRoot: View {
             muted: session.mutedRooms.contains(room.id),
             unread: roomUnread(room),
             count: roomMention(room),
-            countLabel: CheinCopy(zh: "\(roomMention(room)) 条提及", en: "\(roomMention(room)) mentions")
+            countLabel: CheinCopy(zh: "\(roomMention(room)) 条提及", en: "\(roomMention(room)) \(roomMention(room) == 1 ? "mention" : "mentions")")
         )
     }
 
