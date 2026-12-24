@@ -38,7 +38,7 @@ private struct SREntranceStardustPlain: View {
                 sheet.opacity = 1 - path.smooth(2450, 2600, ms)
                 sheet.draw(Image(decorative: input.page, scale: input.scale), in: all)
             } else {
-                let wide = path.mix(drop.tall * 0.9, hypot(Double(size.width), Double(size.height)) * 2.2 * drop.scale, path.smooth(4500, 5100, drop.tempo))
+                let wide = path.window(drop, in: size)
                 context.fill(Path(all), with: .radialGradient(Gradient(colors: [.clear, .black]), center: lamp, startRadius: wide * 0.6, endRadius: wide))
             }
             let r = 26 + drop.tall * 0.8, light = Color(red: 1, green: 0.42, blue: 0.08).opacity(ms < hand ? path.smooth(150, 700, ms) : 1 - drop.known)

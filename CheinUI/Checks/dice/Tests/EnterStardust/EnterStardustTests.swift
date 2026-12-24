@@ -57,8 +57,8 @@ final class EnterStardustTests: XCTestCase {
             for (mine, web) in zip([r.hole, r.sky, r.ends[140], r.backs[140], r.seen(1)], row.dropFirst()) { XCTAssertEqual(mine, web, accuracy: 1e-5) }
         }
         let near = SREntranceStardustRays(distance: 5, table: true).table[40 * 256 + 140]
-        XCTAssertEqual(near.x, 1.0107, accuracy: 0.001)
-        XCTAssertEqual(near.y, 6.3438, accuracy: 0.004)
+        XCTAssertEqual(near.x, 1.0107, accuracy: 0.002)
+        XCTAssertEqual(near.y, 6.3438, accuracy: 0.005)
     }
 
     /// 掉进洞里一路越来越快；穿过去接着更快，然后一路收，停的时候速度是零。

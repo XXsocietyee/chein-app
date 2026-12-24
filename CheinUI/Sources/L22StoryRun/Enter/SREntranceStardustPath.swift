@@ -124,6 +124,12 @@ enum SREntranceStardustPath {
                                       horizon: y - camera.focal * eye / (home.distance + ahead), eye: eye)
     }
 
+    /// 露出真的掷骰屏的那一圈有多大：远的时候只圈住阿蓬，快到了才一倍一倍张开，屏幕最后都在圈里。早张开会看见缩小的那一屏的方框。
+    static func window(_ drop: SREntranceStardustDrop, in size: CGSize) -> Double {
+        let near = drop.tall * 0.9, all = hypot(Double(size.width), Double(size.height)) * 2.2 * drop.scale
+        return near * pow(all / near, smooth(4800, 5400, drop.tempo))
+    }
+
     /// 真的掷骰屏从屏幕正中缩放，再挪 x、y 点，脚正好落在 drop 的脚上。还在洞里时它是黑的。
     static func pose(at ms: Double, in size: CGSize) -> SREntrancePose {
         guard ms < touch else { return SREntrancePose() }
