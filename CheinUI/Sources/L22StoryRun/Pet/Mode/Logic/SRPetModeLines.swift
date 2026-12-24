@@ -78,14 +78,14 @@ public enum SRPetModeLines {
     // MARK: 问它
 
     /// 网页聊天那一面底下的三句快捷话，和它写好的回答。{} 里的字到时候再填。
-    static let ask: [SRPetModeAsk: String] = [.ahead: "前面是什么？", .far: "还有多远？", .spin: "转个圈"]
-    static let ahead = "{object}！到了咱俩{verb}。", farLong = "还有 {m} 米。慢慢走，我不急。", farShort = "还有 {m} 米，我闻到了。", spin = "看好了！"
+    static let ask: [SRPetModeAsk: String] = [.ahead: "前面是什么？", .far: "还有多远？", .spin: "转个圈", .who: "你是谁？", .tired: "走累了"]
+    static let ahead = "{object}！到了咱俩{verb}。", aheadHere = "{object}！来，{verb}。", farHere = "就是这儿！", who = "我叫{pet}。", tired = "那就坐会儿，我也趴一下。", farLong = "还有 {m} 米。慢慢走，我不急。", farShort = "还有 {m} 米，我闻到了。", spin = "看好了！"
 
     static func near(object: String, pet: DGPet) -> String? { near(object: object).map { own($0, pet: pet) } }
 
     public static var all: [String] {
         SRPetModeTopic.allCases.flatMap(lines) + SRPetModeThing.allCases.compactMap { near(object: $0.rawValue) } + SRPetWords.own.values.flatMap(\.values).sorted()
-            + SRPetModeAsk.allCases.compactMap { ask[$0] } + [ahead, farLong, farShort, spin]
+            + SRPetModeAsk.allCases.compactMap { ask[$0] } + [ahead, aheadHere, farHere, farLong, farShort, spin, who, tired]
     }
 
     /// 第 count 次说这个话题该说哪一句，从 0 数。轮着来，挨着的两次不会一样（只有一句的除外）。
@@ -125,31 +125,33 @@ extension SRPetModeTopic {
     var mouth: Double? { switch self { case .hello, .back, .walk: 1.9; default: nil } }
 }
 
-/// 点一下就能问的三句。没有输入框，也不接 AI，回答全是写好的。
+/// 点一下就能问的几句。没有输入框，也不接 AI，回答全是写好的。
 public enum SRPetModeAsk: String, CaseIterable, Sendable {
-    case ahead, far, spin
+    case ahead, far, spin, who, tired
     /// 点了以后它想这么久才开口。
     static let think = 0.45
     struct Answer: Equatable, Sendable { var line: String, clip: DGPetClip, seconds: Double, hop = 0.0 }
 
-    /// 现在问得出答案的才露出来：前面什么都没立就不问前面，没有定位就不问多远，到了三句都收起。
-    static func open(_ leg: SRPetModeLeg, isHere: Bool) -> [SRPetModeAsk] {
-        guard !isHere else { return [] }
-        return allCases.filter { switch $0 { case .ahead: leg.object != nil; case .far: leg.metersLeft != nil; case .spin: true } }
+    /// 现在问得出答案的才露出来：前面什么都没立就不问前面，没有定位就不问多远。到了也留着，玩小游戏时才收起。
+    static func open(_ leg: SRPetModeLeg) -> [SRPetModeAsk] {
+        allCases.filter { switch $0 { case .ahead: leg.object != nil; case .far: leg.metersLeft != nil; case .spin, .who, .tired: true } }
     }
     /// object 是前面那件东西叫什么。
-    func answer(_ leg: SRPetModeLeg, object: String?, pet: DGPet) -> Answer? {
+    func answer(_ leg: SRPetModeLeg, isHere: Bool, object: String?, pet: DGPet) -> Answer? {
         switch self {
         case .ahead:
             guard let key = leg.object, let object else { return nil }
             let line: String
-            if let verb = leg.playable?.verb { line = SRPetModeLines.ahead.replacingOccurrences(of: "{object}", with: object).replacingOccurrences(of: "{verb}", with: verb) }
+            if let verb = leg.playable?.verb { line = (isHere ? SRPetModeLines.aheadHere : SRPetModeLines.ahead).replacingOccurrences(of: "{object}", with: object).replacingOccurrences(of: "{verb}", with: verb) }
             else { line = SRPetModeLines.near(object: key, pet: pet) ?? object + "！" }   // 这一站没有玩法，不说「到了咱俩」
             return Answer(line: line, clip: .talk, seconds: Self.mouth(line))
         case .far:
             guard let m = leg.metersLeft else { return nil }
+            if isHere { return Answer(line: SRPetModeLines.farHere, clip: .talk, seconds: 2) }
             return Answer(line: (m > 150 ? SRPetModeLines.farLong : SRPetModeLines.farShort).replacingOccurrences(of: "{m}", with: "\(m)"), clip: m <= 150 ? .sniff : .talk, seconds: 2)
         case .spin: return Answer(line: SRPetModeLines.spin, clip: .cheer, seconds: 1.9, hop: 4)
+        case .who: let line = SRPetModeLines.who.replacingOccurrences(of: "{pet}", with: pet.name); return Answer(line: line, clip: .talk, seconds: Self.mouth(line))
+        case .tired: return Answer(line: SRPetModeLines.tired, clip: .sleep, seconds: 5)
         }
     }
     static func mouth(_ line: String) -> Double { min(3.6, max(1.2, Double(line.count) * 0.13)) }

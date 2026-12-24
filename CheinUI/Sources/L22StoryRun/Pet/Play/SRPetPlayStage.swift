@@ -24,6 +24,8 @@ import UIKit
     var onWin: () -> Void = {}
     /// 不玩了；回到故事；没记上，再试一次。
     var onLeave: () -> Void = {}, onStory: () -> Void = {}, onRetry: () -> Void = {}
+    /// 「问」里点了第几句。
+    var onAsk: (Int) -> Void = { _ in }
     @Published var gift: SRPetModeGift?
     @Published var needsRetry = false
 
@@ -46,9 +48,9 @@ import UIKit
     private var nudge = DGNudge(), lastCue: SRPetModeCue?, cueUntil = 0.0, later: [(at: Double, what: () -> Void)] = []
     private var link: CADisplayLink?, last = 0.0, random: DGRandom, seed: UInt64
 
-    /// person 写了就是「问」：跟立着的那件东西聊；没写就照这一站配的玩法。isDone：这一站以前赢过。
+    /// person 写了、或者这一站配的是「问」：跟立着的那件东西聊；不然就照这一站配的玩法。isDone：这一站以前赢过。
     init(stop: SRPetModeStop, pet: DGPet, tone: SRGroundTone, palette: DGPalette, level: Int = 0, isDone: Bool = false, person: SRPetPlayPerson? = nil, camera: DGCamera = DGCamera(width: 393, height: 852), seed: UInt64 = .random(in: 1...UInt64.max), art: SRPetArtStore? = nil) {
-        self.art = art ?? SRPetArtStore(look: tone.look); self.stop = stop; self.tone = .road(tone.look); colors = SRPetModeColors(self.tone); skin = .make(look: tone.look, palette: palette); self.level = level; self.isDone = isDone; self.person = person; self.camera = camera
+        self.art = art ?? SRPetArtStore(look: tone.look); self.stop = stop; self.tone = .road(tone.look); colors = SRPetModeColors(self.tone); skin = .make(look: tone.look, palette: palette); self.level = level; self.isDone = isDone; self.person = person ?? (stop.leg.playable == .ask ? stop.talk : nil); self.camera = camera
         self.seed = seed; random = DGRandom(seed: seed)
         let body = SRPetController(pet: pet, camera: camera)
         self.pet = body; world = SRPetPlayWorld(light: SRGroundLight(die: nil, pet: body.spot, air: true))
@@ -214,7 +216,11 @@ import UIKit
         let s = SRPetPlayAsk.seconds(line)
         rig?.talk(reduced ? 0 : s); pet.play(.sniff, duration: s); feel?.feel(.tap, strength: 1); announce(line)
     }
-    func question(_ id: String) { wait(ask?.ask(id)) }
+    func question(_ id: String) {
+        let wait = ask?.ask(id)
+        if wait != nil, let line = Int(id) { onAsk(line) }
+        self.wait(wait)
+    }
     func showThing(_ id: String) { wait(ask?.show(id)) }
     func reply(_ i: Int) { wait(ask?.reply(i)) }
     private func wait(_ seconds: Double?) {

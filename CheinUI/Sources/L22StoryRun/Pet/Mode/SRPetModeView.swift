@@ -110,11 +110,8 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
     private var walking: some View {
         VStack(spacing: 12) {
             tray
-            questions
             if stage.machine.phase == .arrived {
                 SRPetModeAction(title: "回到故事", colors: colors, isPrimary: !stage.machine.canStart || stage.machine.isDone) { stage.backToStory() }
-            } else if !stage.machine.hasLocation {
-                SRPetModeAction(title: "我到了", colors: colors, isPrimary: true) { stage.send(.arrive) }
             }
         }
     }
@@ -137,7 +134,7 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
                         .overlay(alignment: .topTrailing) { Text("\(stage.machine.cookies)").font(.caption.weight(.bold)).foregroundStyle(colors.ground.color).padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20).background(colors.ink.color, in: Capsule()).offset(x: 3, y: -3) }
                 }.accessibilityLabel("喂一块饼干，还有 \(stage.machine.cookies) 块")
             }
-            Spacer(minLength: 0)
+            questions
             // 收下了、还没装上，才在这儿。做成以后就没了。
             if stage.machine.hasPart, !stage.machine.isDone, stage.machine.canStart || stage.machine.phase == .carrying {
                 SRPetModePartButton(stage: stage, isReady: stage.machine.canStart) {
@@ -146,20 +143,18 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
             }
         }.frame(minHeight: 64)
     }
-    /// 三句快捷话。网页在打字那一面的底下，这里没有那一面，放在托盘下面。
-    @ViewBuilder private var questions: some View {
-        let open = SRPetModeAsk.open(stage.machine.leg, isHere: stage.machine.isArrived)
-        if !open.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(open, id: \.self) { q in
-                        Button { scene.ask(q) } label: {
-                            Text(SRPetModeLines.ask[q] ?? "").font(.subheadline).lineLimit(1).padding(.horizontal, 15).frame(minHeight: 44).foregroundStyle(colors.ink.color).background(colors.panel.color, in: Capsule()).contentShape(Capsule())
-                        }.buttonStyle(SRPetModePress())
-                    }
+    /// 快捷话排在饼干和零件中间，不加高。玩小游戏时整条都不在。
+    private var questions: some View {
+        let shape = RoundedRectangle(cornerRadius: stage.look == .paper ? 6 : stage.look == .cyber ? 8 : 26, style: .continuous)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(SRPetModeAsk.open(stage.machine.leg), id: \.self) { q in
+                    Button { scene.ask(q) } label: {
+                        Text(SRPetModeLines.ask[q] ?? "").font(.subheadline.weight(.medium)).lineLimit(1).padding(.horizontal, 12).frame(minHeight: 44).foregroundStyle(colors.ink.color).background(colors.panel.color, in: shape).contentShape(shape)
+                    }.buttonStyle(SRPetModePress())
                 }
-            }.scrollBounceBehavior(.basedOnSize, axes: .horizontal).disabled(scene.speech == .dots)
-        }
+            }
+        }.scrollBounceBehavior(.basedOnSize, axes: .horizontal).disabled(scene.speech == .dots)
     }
 
     /// 动手模块做成以后的奖励和按钮，和小游戏的一样。
@@ -303,6 +298,7 @@ private struct SRPetModePartButton: View {
     private var words: String {
         let part = stage.stop.partName, verb = stage.stop.leg.playable?.verb ?? "开始"
         guard stage.machine.canStart else { return part ?? "收着的东西" }
+        if stage.stop.leg.playable == .ask, let name = stage.stop.objectName { return "跟\(name)聊聊" }
         if let part { return "把\(part)装上去，\(verb)" }
         return verb
     }

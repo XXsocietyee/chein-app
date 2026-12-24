@@ -6,6 +6,8 @@ import UIKit
 @MainActor protocol SRPetModeServer: AnyObject {
     func deed(stop: Int) async throws -> SRPetModeRecord
     func state() async throws -> SRPetModeRecord
+    /// 「问」里点了第几句。
+    func asked(stop: Int, line: Int)
 }
 struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetModeGift] }
 
@@ -54,8 +56,10 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         guard next.number != stop.number else { return }
         let done = deeds.contains(next.number)
         work?.cancel(); stop = next; gift = nil; needsRetry = false
-        session = SRPetModeDeed(stop: next.number, isRecorded: done); machine.move(to: next.leg, hasPart: done, isDone: done)
+        session = SRPetModeDeed(stop: next.number, isRecorded: done)
+        let effects = machine.move(to: next.leg, hasPart: done, isDone: done)
         scene?.changeLeg(next, machine: machine)
+        for effect in effects { run(effect) }
     }
 
     /// 「回到故事」那个大按钮。左上角的「故事」只是回去接着读，不开题。
@@ -244,7 +248,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     }
     /// 点了一句快捷话：先想一下，再开口。
     func ask(_ question: SRPetModeAsk) {
-        guard speech != .dots, !isPlaying, let answer = question.answer(machine.leg, object: stop.objectName, pet: pet.pet) else { return }
+        guard speech != .dots, !isPlaying, let answer = question.answer(machine.leg, isHere: machine.isArrived, object: stop.objectName, pet: pet.pet) else { return }
         feel?.feel(.tap, strength: 1); speech = .dots
         after(SRPetModeAsk.think) { [weak self] in
             guard let self, !self.isPlaying else { return }
@@ -316,6 +320,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
             play.feel = feel; play.gift = stage.gift; play.needsRetry = stage.needsRetry
             play.onLeave = { [weak stage] in stage?.send(.leave) }
             play.onStory = { [weak stage] in stage?.backToStory() }
+            play.onAsk = { [weak stage] in if let stage { stage.server?.asked(stop: stage.stop.number, line: $0) } }
             play.onRetry = { [weak stage] in stage?.retry() }
             game = play
         }
@@ -352,7 +357,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         if let prop = standing {
             let size = SRPetModeProp(stop).size, p = camera.project(prop.spot), h = size.height * prop.scale * p.scale, w = max(30, size.width * prop.scale * p.scale / 2)
             if abs(at.x - p.x) < w, at.y > p.y - h - 12, at.y < p.y + 14 {
-                if isHere { feel?.feel(.tap, strength: 1); stage?.send(.pick) } else if !machine.hasLocation { stage?.send(.arrive) } else { say(.far) }
+                if isHere { feel?.feel(.tap, strength: 1); stage?.send(.pick) } else { say(.far) }
                 return
             }
         }
