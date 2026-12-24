@@ -31,7 +31,9 @@ import XCTest
         }
     }
 
-    /// Guide and report-list links open the live CheinUI page; a page without one keeps the parity screen.
+    /// Guide and report-list links open the live CheinUI page. Since 54ce074f6 (one table; the paths without an id open
+    /// their native page) the pass shop opens the native 通行证 page too (row table below, `market`); a key that must stay
+    /// on the reviewed sheet is covered by the `reviewedOnly` test.
     func testGuideAndReportLinksOpenTheNativePage() {
         func request(_ path: String, _ query: [String: String] = [:]) -> CheinOpenRequest? {
             MiniProgramPageLink(path: path, query: query).flatMap { NativeSessionLinkPage.request($0) }
@@ -41,7 +43,9 @@ import XCTest
         let article = request("subpackageA/pages/infomationdetail/infomationdetail", ["id": "12"])
         XCTAssertEqual(article?.page, "info-detail")
         XCTAssertEqual(article?.params, ["id": "12"])
-        XCTAssertNil(request("subpackageMember/market/passes/index"))
+        let passes = request("subpackageMember/market/passes/index")
+        XCTAssertEqual(passes?.page, "market")
+        XCTAssertEqual(passes?.params, [:])
     }
 
     /// std-poi-detail-1223: a place link (share link or MP page) opens the native poi-detail with the node id, a challenge
