@@ -11,6 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ROOT / "CheinUI" / "Sources"
 L15 = SOURCES / "L15Account"
+L05 = SOURCES / "L05Journey"
+L16 = SOURCES / "L16Growth"
+L20 = SOURCES / "L20Play"
 
 
 def read(path: Path) -> str:
@@ -42,6 +45,14 @@ class HiddenBarKeepsTheSwipeBack(unittest.TestCase):
         text = read(L15 / "CropScreen.swift")
         self.assertIn(".accountBarHidden()\n                    // The bar is hidden", text)
         self.assertIn('.cheinSystemSwipeBack(phase != "submitting")', text)
+
+
+class DragsLeaveTheLeadingEdge(unittest.TestCase):
+    """Check 1: a drag on the page does not start at the leading edge, where the system swipe back lives."""
+
+    def test_journey_report_ruler(self) -> None:
+        text = read(L05 / "JourneyReportScrubber.swift")
+        self.assertIn("locked = value.startLocation.x < CheinSpace.sectionTop ? .vertical", text)
 
 
 if __name__ == "__main__":

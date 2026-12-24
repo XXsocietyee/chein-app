@@ -422,7 +422,9 @@ struct JourneyReportRuler: View {
             DragGesture(minimumDistance: 4)
                 .updating($axis) { value, locked, _ in
                     if locked == nil {
-                        locked = abs(value.translation.width) >= abs(value.translation.height) ? .horizontal : .vertical
+                        // A drag that starts at the leading edge belongs to the system swipe back.
+                        locked = value.startLocation.x < CheinSpace.sectionTop ? .vertical
+                            : (abs(value.translation.width) >= abs(value.translation.height) ? .horizontal : .vertical)
                     }
                     guard locked == .horizontal else { return }
                     model.dragChanged(translation: value.translation.width, spacing: spacing)
