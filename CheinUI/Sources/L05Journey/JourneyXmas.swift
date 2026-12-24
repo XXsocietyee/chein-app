@@ -51,6 +51,8 @@ struct JourneyXmasPage: View {
                     )
                 }
                 .coordinateSpace(name: "xmas")
+                // City counts come from the server: pull to read them again (the grid stays while reading).
+                .refreshable { await load() }
                 .onPreferenceChange(L05XmsOffsetKey.self) { offset = $0 }
                 .ignoresSafeArea(edges: .top)
                 L05XmsNav(title: CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt"), past: past, top: top) { l05.back() }
@@ -76,8 +78,9 @@ struct JourneyXmasPage: View {
             // The server publishes no hunt topic: the season is over. An old link opens 首页, not a dead page.
             L05XmasSeason.leave(rootTab: rootTab, l05: l05)
         case .failed:
-            // A failed read is not "season over": 暂时无法查看圣诞路线 with 重试.
-            unavailable = true
+            // A failed read is not "season over": 暂时无法查看圣诞路线 with 重试. A failed pull to refresh keeps the
+            // grid on screen and says so once.
+            if liveCities == nil { unavailable = true } else { l05.notice(CheinCopy(zh: "加载失败", en: "Couldn't load")) }
         case .loading:
             break
         }
