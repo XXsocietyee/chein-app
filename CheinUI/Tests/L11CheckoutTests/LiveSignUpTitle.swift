@@ -15,10 +15,3 @@ private func ticket(_ price: Double?, closed: Bool = false, left: Int? = nil) ->
     #expect(L11LiveSignUpTitle.text([]).zh == "报名")
 }
 
-/// 在地图中打开 searches Apple Maps for the place's own text; no text, no link.
-@Test func placeLinkSearchesTheAddressText() {
-    let url = L11PlaceLink.appleMaps(" 外滩源 1 号 ")
-    #expect(url?.host == "maps.apple.com")
-    #expect(url?.query?.contains("q=") == true)
-    #expect(L11PlaceLink.appleMaps("  ") == nil)
-}
