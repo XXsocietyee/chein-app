@@ -121,5 +121,16 @@ class ChannelSystemMenuTests(unittest.TestCase):
         self.assertEqual(parts.count('L01ChanGlassMenu(symbol: "ellipsis"'), 2)
 
 
+class ChannelBannerTests(unittest.TestCase):
+    """13: at accessibility sizes the club banner grows with its text; only the picture layers are clipped."""
+
+    def test_banner_height_is_fixed_only_below_accessibility_sizes(self):
+        banner = body(read(L01 + 'L01ChannelParts.swift'), 'struct L01ChanServerBanner<Picture: View>: View {', 'private var title: some View')
+        self.assertIn('.frame(height: typeSize.isAccessibilitySize ? nil : L01ChanMetric.banner, alignment: .bottomLeading)', banner)
+        self.assertIn('minHeight: L01ChanMetric.banner', banner)
+        self.assertNotRegex(banner, r'\.frame\(height: L01ChanMetric\.banner\)')
+        self.assertLess(banner.index('.background(alignment: .bottomLeading) {'), banner.index('picture()'))
+
+
 if __name__ == '__main__':
     unittest.main()

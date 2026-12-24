@@ -164,36 +164,42 @@ struct L01ChanServerBanner<Picture: View>: View {
     @ViewBuilder let picture: () -> Picture
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            // `.dc-banner{background:center 30%/cover}` over the raised fill, then its ::before 5% → 72% scrim.
-            tint.opacity(0.35)
-            picture()
-                .accessibilityHidden(true)
-            LinearGradient(colors: [CheinColor.ground.opacity(0.05), CheinColor.ground.opacity(0.72)], startPoint: .top, endPoint: .bottom)
-            HStack(alignment: .bottom, spacing: CheinRadius.xs) {
-                if let tap {
-                    Button(action: tap) { title }
-                        .buttonStyle(L01PressStyle(scale: 0.97))
-                        .accessibilityLabel(Text(CheinCopy(zh: "服务器信息", en: "Server info").text(lang)))
-                        .accessibilityValue(Text(name.text(lang)))
-                } else {
-                    title.accessibilityElement(children: .combine)
-                }
-                if let items, !items.isEmpty {
-                    L01ChanGlassMenu(symbol: "ellipsis", label: CheinCopy(zh: "服务器菜单", en: "Server menu"), items: items)
-                } else if let menu {
-                    L01ChanAnchor { frame in
-                        L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "服务器菜单", en: "Server menu")) { menu(frame()) }
-                    }
+        // At accessibility sizes the banner grows with its name and member line (audit 13); only the picture layers
+        // are clipped. At other sizes it keeps its fixed 128 pt.
+        HStack(alignment: .bottom, spacing: CheinRadius.xs) {
+            if let tap {
+                Button(action: tap) { title }
+                    .buttonStyle(L01PressStyle(scale: 0.97))
+                    .accessibilityLabel(Text(CheinCopy(zh: "服务器信息", en: "Server info").text(lang)))
+                    .accessibilityValue(Text(name.text(lang)))
+            } else {
+                title.accessibilityElement(children: .combine)
+            }
+            if let items, !items.isEmpty {
+                L01ChanGlassMenu(symbol: "ellipsis", label: CheinCopy(zh: "服务器菜单", en: "Server menu"), items: items)
+            } else if let menu {
+                L01ChanAnchor { frame in
+                    L01ChanGlassButton(symbol: "ellipsis", label: CheinCopy(zh: "服务器菜单", en: "Server menu")) { menu(frame()) }
                 }
             }
-            .padding(.leading, CheinSpace.side)
-            .padding(.trailing, CheinRadius.s)
-            .padding(.vertical, CheinRadius.s)
         }
-        .frame(height: L01ChanMetric.banner)
+        .padding(.leading, CheinSpace.side)
+        .padding(.trailing, CheinRadius.s)
+        .padding(.vertical, CheinRadius.s)
+        .frame(maxWidth: .infinity, minHeight: L01ChanMetric.banner, alignment: .bottomLeading)
+        .frame(height: typeSize.isAccessibilitySize ? nil : L01ChanMetric.banner, alignment: .bottomLeading)
+        .background(alignment: .bottomLeading) {
+            ZStack(alignment: .bottomLeading) {
+                // `.dc-banner{background:center 30%/cover}` over the raised fill, then its ::before 5% → 72% scrim.
+                tint.opacity(0.35)
+                picture()
+                    .accessibilityHidden(true)
+                LinearGradient(colors: [CheinColor.ground.opacity(0.05), CheinColor.ground.opacity(0.72)], startPoint: .top, endPoint: .bottom)
+            }
+        }
         .clipped()
         .animation(reduce ? nil : CheinMotion.pop, value: muted)
     }
