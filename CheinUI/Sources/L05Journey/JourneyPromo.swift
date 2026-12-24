@@ -101,14 +101,14 @@ struct JourneyPromoPage: View {
                 PromoGroup {
                     ForEach(value.buckets) { bucket in
                         if bucket.kind == "paid" {
-                            // Prototype: 已到账 row pushes withdraw-history (navigation only, no payout action).
+                            // Live: no arrow and no tap. withdraw-history lists the wallet's withdrawals only, never
+                            // invitation income; the sample 已到账 row keeps its arrow as the approved HTML has it.
                             L05Cell(
                                 title: Self.bucketTitle(bucket.kind),
                                 subtitle: bucket.count.map { CheinCopy(zh: "\($0) 笔", en: $0 == 1 ? "1 payout" : "\($0) payouts") },
                                 value: Self.amount(bucket),
-                                strong: true,
-                                chevron: true
-                            ) { l05.open(CheinLink.to("withdraw-history")) }
+                                strong: true
+                            )
                         } else {
                             L05Cell(
                                 title: Self.bucketTitle(bucket.kind),

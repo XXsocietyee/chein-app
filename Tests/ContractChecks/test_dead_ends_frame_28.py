@@ -80,6 +80,13 @@ class DeadEndsFrame28(unittest.TestCase):
         self.assertIn('if session.state == "too-far" {\n                            tooFar', quiz)
         self.assertIn('live.step = current == "wrong" ? "quiz" : current', poi)
 
+    def test_journey_promo_live_paid_row_has_no_tap(self):
+        promo = read('CheinUI/Sources/L05Journey/JourneyPromo.swift')
+        live = between(promo, 'private func liveBody(', 'private var blockedBody: some View {')
+        self.assertNotIn('CheinLink.to("withdraw-history")', live)
+        # The sample page keeps the approved 已到账 arrow.
+        self.assertIn('l05.open(CheinLink.to("withdraw-history"))', between(promo, 'private var live: some View {', '\n}\n'))
+
 
 if __name__ == '__main__':
     unittest.main()
