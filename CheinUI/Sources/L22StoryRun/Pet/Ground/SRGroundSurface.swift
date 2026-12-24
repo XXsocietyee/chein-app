@@ -1,11 +1,12 @@
 #if canImport(UIKit)
+import CheinAssets
 import MetalKit
 import SwiftUI
 import UIKit
 
 /// 编译好的着色器，整个 App 只编一次。编不出来就是 nil，界面退到二维画法。
 final class SRGroundKit: @unchecked Sendable {
-    let device: MTLDevice, queue: MTLCommandQueue, ground: MTLRenderPipelineState, town: MTLRenderPipelineState, marks: MTLRenderPipelineState
+    let device: MTLDevice, queue: MTLCommandQueue, ground: MTLRenderPipelineState, town: MTLRenderPipelineState, marks: MTLRenderPipelineState, scene: MTLRenderPipelineState
     static let format = MTLPixelFormat.bgra8Unorm
     static let shared: SRGroundKit? = SRGroundKit()
 
@@ -23,8 +24,8 @@ final class SRGroundKit: @unchecked Sendable {
             color.destinationRGBBlendFactor = .oneMinusSourceAlpha; color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             return try? device.makeRenderPipelineState(descriptor: d)
         }
-        guard let ground = pipeline("srGroundVertex", "srGroundFragment"), let town = pipeline("srGroundTownVertex", "srGroundTownFragment"), let marks = pipeline("srGroundMarkVertex", "srGroundMarkFragment") else { return nil }
-        self.device = device; self.queue = queue; self.ground = ground; self.town = town; self.marks = marks
+        guard let ground = pipeline("srGroundVertex", "srGroundFragment"), let town = pipeline("srGroundTownVertex", "srGroundTownFragment"), let marks = pipeline("srGroundMarkVertex", "srGroundMarkFragment"), let scene = pipeline("srGroundVertex", "srGroundSceneFragment") else { return nil }
+        self.device = device; self.queue = queue; self.ground = ground; self.town = town; self.marks = marks; self.scene = scene
     }
 }
 
@@ -113,14 +114,32 @@ final class SRGroundAssets: @unchecked Sendable {
     }
 }
 
+/// 湿的地方在哪，和场景图对着用的一张小图。没有水洼的那一套给一张空的。
+enum SRGroundPuddles {
+    static func texture(_ kit: SRGroundKit, _ image: CGImage?) -> MTLTexture? {
+        let w = image?.width ?? 1, h = image?.height ?? 1, d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: h, mipmapped: false)
+        d.usage = .shaderRead
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let out = kit.device.makeTexture(descriptor: d) else { return nil }
+        if let image { context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }
+        guard let bytes = context.data else { return nil }
+        out.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: context.bytesPerRow)
+        return out
+    }
+}
+
 /// 透明的一层。会动的时候才按帧画；不动就画一次停住；离开画面全部放掉。
 final class SRGroundSurface: MTKView {
     struct Input: Equatable {
         var tone: SRGroundTone, seed: UInt64, camera: DGCamera, scroll: SRGroundScroll, light: SRGroundLight, reduced: Bool, active: Bool
+        /// 底下铺着场景图：花纹不画，只叠影子、光和落水的一圈。宠物多高、此刻露出几成。
+        var scene: SRScenePictures.Scene?, petHeight = 11.0, petSeen = 1.0
     }
 
     private let kit: SRGroundKit
-    private var input: Input?, assets: SRGroundAssets?, loading: Task<Void, Never>?
+    private var input: Input?, assets: SRGroundAssets?, puddles: MTLTexture?, loading: Task<Void, Never>?
+    private var sceneSlots = [SIMD4<Float>](repeating: .zero, count: SRGroundShader.sceneSlots)
     private var follow = SRGroundFollow(), last: CFTimeInterval = 0, isWalking = false
     private var slots = [SIMD4<Float>](repeating: .zero, count: SRGroundShader.slots)
     private var prints = [SIMD4<Float>](repeating: .zero, count: SRGroundScroll.printLimit * 3)
@@ -150,14 +169,14 @@ final class SRGroundSurface: MTKView {
         let old = input
         isWalking = old.map { $0.scroll.offset != next.scroll.offset } ?? false
         input = next
-        if old?.tone != next.tone || old?.seed != next.seed { load(next) }
+        if old?.tone != next.tone || old?.seed != next.seed || old?.scene != next.scene { load(next) }
         if old?.tone != next.tone || old?.light.dieLuminance != next.light.dieLuminance || old?.camera != next.camera { mix(next) }
         wake()
     }
 
     func stop() {
         loading?.cancel(); loading = nil
-        isPaused = true; assets = nil; input = nil; last = 0
+        isPaused = true; assets = nil; puddles = nil; input = nil; last = 0
         releaseDrawables()
     }
 
@@ -167,7 +186,12 @@ final class SRGroundSurface: MTKView {
     }
 
     private func load(_ next: Input) {
-        loading?.cancel()
+        loading?.cancel(); loading = nil
+        if let scene = next.scene {   // 有图：花纹那几张贴图一张都不做
+            assets = nil; puddles = SRGroundPuddles.texture(kit, scene.puddles.flatMap { CheinAssets.uiImage($0)?.cgImage })
+            return
+        }
+        puddles = nil
         let kit = self.kit, tone = next.tone, seed = next.seed
         loading = Task { [weak self] in
             let made = await Task.detached(priority: .userInitiated) { SRGroundAssets(kit: kit, tone: tone, seed: seed) }.value
@@ -205,6 +229,7 @@ final class SRGroundSurface: MTKView {
 
     private func isMoving(_ input: Input, now: Double, settling: Bool) -> Bool {
         guard !input.reduced else { return false }
+        if input.scene != nil { return settling || input.light.rings.contains { $0.age(now: now) < 1 } }
         return input.tone.isAlive || input.light.air || settling || !input.scroll.prints.isEmpty && fading(input, now) || input.light.ripples.contains { $0.age(now: now) < 1 }
     }
 
@@ -213,15 +238,35 @@ final class SRGroundSurface: MTKView {
     }
 
     override func draw(_ rect: CGRect) {
-        guard let input, let assets, bounds.width > 1, bounds.height > 1, let pass = currentRenderPassDescriptor, let drawable = currentDrawable,
+        guard let input, assets != nil || puddles != nil, bounds.width > 1, bounds.height > 1, let pass = currentRenderPassDescriptor, let drawable = currentDrawable,
               let buffer = kit.queue.makeCommandBuffer(), let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         let now = CACurrentMediaTime(), dt = last == 0 ? 0 : min(0.05, now - last)
         last = now
-        let wanted = input.light.dieRests && input.light.die != nil ? paint.patchAlpha : 0
+        let wanted = input.light.dieRests && input.light.die != nil ? (input.scene == nil ? paint.patchAlpha : 1) : 0
         // 减弱动态：光直接到位，不慢慢追。
         let settling = follow.step(input.reduced ? 100 : dt, die: input.light.die, patch: wanted)
         fill(input, assets, now)
+        if let scene = input.scene { paintScene(input, scene, encoder) } else if let assets { paintGround(input, assets, now, encoder) }
+        encoder.endEncoding()
+        buffer.present(drawable)
+        buffer.commit()
+        if !isPaused, !isMoving(input, now: now, settling: settling) { isPaused = true; enableSetNeedsDisplay = true; last = 0 }
+    }
 
+    private func paintScene(_ input: Input, _ scene: SRScenePictures.Scene, _ encoder: MTLRenderCommandEncoder) {
+        let whole = SRScenePictures.place(scene.layers, camera: input.camera, still: input.reduced).whole, sun = scene.sun, floor = scene.paint.floor, glow = SRScenePictures.glow / 255
+        sceneSlots[0] = SIMD4(Float(whole.x), Float(whole.y), Float(whole.width), Float(whole.height))
+        sceneSlots[1] = SIMD4(Float(sun.x), Float(sun.far), Float(sun.long), Float(sun.dark))
+        sceneSlots[2] = SIMD4(Float(sun.soft), Float(input.petHeight), Float(input.petSeen), Float(SRDieGeometry.radius))
+        sceneSlots[3] = SIMD4(Float(floor.r * glow), Float(floor.g * glow), Float(floor.b * glow), scene.puddles == nil ? 0 : 1)
+        encoder.setRenderPipelineState(kit.scene)
+        encoder.setFragmentBytes(slots, length: slots.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
+        encoder.setFragmentBytes(sceneSlots, length: sceneSlots.count * MemoryLayout<SIMD4<Float>>.stride, index: 1)
+        encoder.setFragmentTexture(puddles, index: 0)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    }
+
+    private func paintGround(_ input: Input, _ assets: SRGroundAssets, _ now: Double, _ encoder: MTLRenderCommandEncoder) {
         encoder.setRenderPipelineState(kit.ground)
         encoder.setFragmentBytes(slots, length: slots.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
         encoder.setFragmentTexture(assets.paper, index: 0)
@@ -248,14 +293,10 @@ final class SRGroundSurface: MTKView {
             encoder.setVertexBuffer(marks, offset: 0, index: 1)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: count)
         }
-        encoder.endEncoding()
-        buffer.present(drawable)
-        buffer.commit()
-        if !isPaused, !isMoving(input, now: now, settling: settling) { isPaused = true; enableSetNeedsDisplay = true; last = 0 }
     }
 
-    private func fill(_ input: Input, _ assets: SRGroundAssets, _ now: Double) {
-        let tone = assets.tone, camera = input.camera, light = input.light, scroll = input.scroll.offset
+    private func fill(_ input: Input, _ assets: SRGroundAssets?, _ now: Double) {
+        let tone = assets?.tone ?? input.tone, ripples = input.scene == nil ? input.light.ripples : input.light.rings, camera = input.camera, light = input.light, scroll = input.scroll.offset
         func f(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> SIMD4<Float> { SIMD4(Float(a), Float(b), Float(c), Float(d)) }
         func with(_ c: SIMD4<Float>, _ w: Double) -> SIMD4<Float> { SIMD4(c.x, c.y, c.z, Float(w)) }
         let kind: Double
@@ -269,12 +310,12 @@ final class SRGroundSurface: MTKView {
         slots[8] = f(follow.x, -(follow.distance + scroll), light.pet.x, -(light.pet.distance + scroll))
         slots[9] = f(0, -9.7, scroll, camera.focal)
         for i in 0..<4 {
-            guard !input.reduced, i < light.ripples.count, light.ripples[i].age(now: now) <= 1 else { slots[10 + i] = f(0, 0, -1, 0); continue }
-            let r = light.ripples[i]
+            guard !input.reduced, i < ripples.count, ripples[i].age(now: now) <= 1 else { slots[10 + i] = f(0, 0, -1, 0); continue }
+            let r = ripples[i]
             slots[10 + i] = f(r.spot.x, -(r.spot.distance + scroll), r.age(now: now), r.strength)
         }
         slots[14] = f(camera.horizon, Double(drawableSize.height / bounds.height), DGCamera.eye + camera.lift, tone.isPaved ? SRGroundTexture.paperMelt : SRGroundTexture.melt)
-        let ruts = assets.texture.ruts
+        let ruts = assets?.texture.ruts ?? []
         for i in 0..<2 { slots[15 + i] = i < ruts.count ? f(ruts[i].x, ruts[i].half, ruts[i].sway, ruts[i].phase) : f(0, 1, 0, 0) }
         slots[17] = f(ruts.first?.bend ?? 0, 0, 0, 0)
         slots[18] = paint.paper; slots[19] = with(paint.sky, input.light.townDim)

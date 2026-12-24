@@ -17,6 +17,8 @@ public struct SRGroundTone: Equatable, Sendable {
     public var sheet: SRGroundSheet?
     /// 宠物模式走的那条路；别处是 nil。
     public var road: SRGroundRoad?
+    /// 五种配色里的哪一种；发布者自己配的颜色是 nil。场景图按它找。
+    public internal(set) var palette: DGPalette?
 
     private struct Cell { var sky: String, ground: String, ink: String, accent: String, accent2: String, die: Double }
 
@@ -69,6 +71,9 @@ public struct SRGroundTone: Equatable, Sendable {
             case .white: tone.neon = 0.18; tone.wet = 0.2          // 白天
             }
         }
+        tone.palette = palette
+        // 换成图以后水洼就在图上，每种配色都有：宠物脚下也要照得出来。
+        if let scene = SRScenePictures.scene(look, palette) { tone.wet = max(tone.wet, scene.wet) }
         return tone
     }
 

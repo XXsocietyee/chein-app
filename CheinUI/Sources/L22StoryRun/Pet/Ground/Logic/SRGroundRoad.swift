@@ -29,7 +29,8 @@ public extension SRGroundTone {
         let r = SRGroundRoad.of(look)
         var tone = SRGroundTone.make(look: look, base: r.back, ink: r.ink)
         tone.sky = r.sky; tone.haze = r.sky; tone.ink = r.ink; tone.accent = r.mark; tone.accent2 = r.accent
-        tone.wet = 0; tone.rain = 0; tone.sun = 0; tone.neon = 0; tone.sheet = nil
+        // 铺了场景图的，水洼在图上，照得出它的倒影
+        tone.wet = SRScenePictures.scene(look, .standard)?.wet ?? 0; tone.rain = 0; tone.sun = 0; tone.neon = 0; tone.sheet = nil
         tone.snow = r.kind == .snow ? 1 : 0
         tone.shadow = r.shadow; tone.shadowOpacity = r.shadowOpacity
         tone.road = r

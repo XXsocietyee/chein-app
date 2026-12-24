@@ -17,6 +17,7 @@ struct BackdropPlace: Equatable {
     var isBare = false
 }
 
+/// 掷骰这一局里、清单（SRScenePictures）里有故事底的外观和配色，铺压暗的场景图，和掷骰那一屏是同一个地方；别处照旧。
 /// 整屏背景：星尘的星空、纸本的五种纸、末世的五种天、城市的街。减弱动态时停住，减弱透明时只剩底色。
 struct SkinBackdrop: View {
     let skin: Skin
@@ -28,6 +29,11 @@ struct SkinBackdrop: View {
     @State private var plates: SkinPlates?
     @State private var stoppedAt: Double?
     @State private var away = 0.0
+    #if canImport(UIKit)
+    /// 只有掷骰这一局的总入口会给。普通主题的题面也用这个背景（StoryScreenBackdrop），那里没有它，一个像素都不变。
+    @Environment(\.srEntrance) private var game
+    @Environment(\.srHushed) private var isEntering
+    #endif
     /// 最近画好的那一份。封面淡掉、故事页接上时直接用，云和纸纹不会先空一下。
     @MainActor private static var last: (key: Plate, plates: SkinPlates)?
     #if os(iOS)
@@ -42,7 +48,7 @@ struct SkinBackdrop: View {
             let key = Plate(look: skin.look, palette: skin.palette, size: box.size), plates = self.plates ?? (Self.last?.key == key ? Self.last?.plates : nil)
             ZStack {
                 Color(skin.ground)
-                if !solid {
+                if !solid, hasScene { picture(box.size) } else if !solid {
                     switch skin.look {
                     case .cyber: SkinStreet(palette: skin.palette, chapter: place.chapter, moves: !reducedMotion, isPaused: isPaused || place.isBare)
                         .opacity(place.isBare ? 0 : 1).animation(reducedMotion ? nil : .easeInOut(duration: 0.4), value: place.isBare)
@@ -52,7 +58,7 @@ struct SkinBackdrop: View {
                 }
             }
             .task(id: key) {
-                guard !solid, skin.look != .cyber, box.size.width > 0 else { return }
+                guard !solid, !hasScene, skin.look != .cyber, box.size.width > 0 else { return }
                 if let last = Self.last, last.key == key { self.plates = last.plates; return }
                 let skin = skin, w = box.size.width, h = box.size.height
                 self.plates = nil
@@ -63,9 +69,13 @@ struct SkinBackdrop: View {
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+        #if canImport(UIKit)
+        // 一进这一局就先把掷骰和故事的图存到手机里，不解
+        .onAppear { if let worn, let all = SRScenePictures.scene(worn.look, worn.palette) { SRSceneStore.shared.early(all) } }
+        #endif
         #if os(iOS)
         // 手机歪一点，星星、云、纸跟着挪一点；城市是一段片子，不挪
-        .onChange(of: reducedMotion || isPaused || skin.look == .cyber, initial: true) { _, still in still ? lean.stop() : lean.start() }
+        .onChange(of: reducedMotion || isPaused || hasScene || skin.look == .cyber, initial: true) { _, still in still ? lean.stop() : lean.start() }
         .onDisappear { lean.stop() }
         #endif
         .onChange(of: isPaused, initial: true) { _, paused in
@@ -73,7 +83,7 @@ struct SkinBackdrop: View {
             if paused { stoppedAt = now } else if let at = stoppedAt { away += now - at; stoppedAt = nil }
         }
         .overlay(alignment: .bottomTrailing) {
-            if skin.look == .cyber, place.credited, !place.isBare, !solid {
+            if skin.look == .cyber, place.credited, !place.isBare, !solid, !hasScene {
                 Text(verbatim: SkinScene.Street.credit)
                     .font(.system(size: 9))
                     .foregroundStyle(.white.opacity(0.5))
@@ -83,6 +93,29 @@ struct SkinBackdrop: View {
             }
         }
     }
+
+    #if canImport(UIKit)
+    private var worn: (look: DGLook, palette: DGPalette)? {
+        guard game != nil, let look = DGLook(rawValue: skin.look.rawValue), let palette = DGPalette(rawValue: skin.palette.rawValue) else { return nil }
+        return (look, palette)
+    }
+    private var scene: SRScenePictures.Scene? { worn.flatMap { SRScenePictures.story($0.look, $0.palette) } }
+    private var hasScene: Bool { scene != nil }
+    /// 掷骰那一屏前面自己铺着地：这里只留底色，进场收尾时不透出别的图。
+    @ViewBuilder private func picture(_ size: CGSize) -> some View {
+        if let scene, size.width > 0 {
+            SRScenePlate(scene: scene, part: .story, camera: DGCamera(width: size.width, height: size.height), still: reducedMotion, isOn: !place.isBare)
+                .clipped()
+                .opacity(place.isBare ? 0 : 1).animation(reducedMotion ? nil : .easeInOut(duration: 0.4), value: place.isBare)
+                // 正文在滚、进场还在走，都不解图、不换图
+                .onChange(of: place.scrolled) { _, _ in SRSceneStore.shared.busy() }
+                .onChange(of: isEntering, initial: true) { _, on in SRSceneStore.shared.entrance(on) }
+        }
+    }
+    #else
+    private var hasScene: Bool { false }
+    private func picture(_ size: CGSize) -> some View { EmptyView() }
+    #endif
 
     private var leaned: BackdropPlace { var p = place; p.tilt = tilt; return p }
 

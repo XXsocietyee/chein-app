@@ -34,6 +34,9 @@ public struct SRGroundLight: Equatable, Sendable {
         if ripples.count > 4 { ripples.removeFirst(ripples.count - 4) }
     }
 
+    /// 落一下只出一圈：同一刻砸出来的几圈只留头一圈。场景图上用。
+    public var rings: [SRGroundRipple] { ripples.enumerated().filter { i, r in !ripples[..<i].contains { $0.born == r.born } }.map(\.element) }
+
     /// 末世那一页拍到地上，溅两圈。
     public mutating func pageLanded(now: Double) {
         ripple(SRGroundRipple(spot: DGGround(distance: 28, x: 0), strength: 1, born: now))
