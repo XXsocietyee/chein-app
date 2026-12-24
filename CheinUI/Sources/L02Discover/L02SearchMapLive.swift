@@ -1191,7 +1191,7 @@ private struct L02SMCard: View {
 
 // MARK: - Address sheet (00-shared.js `hs-addr`)
 
-/// `hs-addr` with live values: the place as title, a small real map with its pin, the address, then 苹果地图 (opens
+/// `hs-addr` with live values (no small map in the sheet, owner 12-24): the place as title, the address, then 苹果地图 (opens
 /// Apple Maps at the place with `MKMapItem`) and 复制地址 (the real address on the pasteboard; 地址已复制 only after
 /// the pasteboard holds it). Only opened for a place with an address.
 private struct L02SMAddressSheet: View {
@@ -1205,7 +1205,6 @@ private struct L02SMAddressSheet: View {
     var body: some View {
         L02MCSheet(title: place.name, detent: .medium, onClose: onClose) {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                miniMap
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                     Image(systemName: "mappin")
                         .font(.chein(.caption))
@@ -1227,23 +1226,6 @@ private struct L02SMAddressSheet: View {
         }
         .cheinHaptic(.light, trigger: taps)
         .cheinHaptic(.success, trigger: copied)
-    }
-
-    private var miniMap: some View {
-        Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 600, longitudinalMeters: 600)),
-            interactionModes: []) {
-            Annotation(place.name, coordinate: place.coordinate, anchor: .bottom) {
-                G1DMapDiamond(symbol: "mappin")
-            }
-            .annotationTitles(.hidden)
-        }
-        .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
-        .environment(\.colorScheme, .dark)
-        .frame(height: L02MCMetric.miniMap)
-        .clipShape(CheinRadius.continuous(CheinRadius.m))
-        .allowsHitTesting(false)
-        .accessibilityElement()
-        .accessibilityLabel(Text(place.address))
     }
 
     private func openMaps() {
