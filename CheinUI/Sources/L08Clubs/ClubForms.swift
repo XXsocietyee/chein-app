@@ -1901,7 +1901,6 @@ struct ClubCreatePage: View {
     @State private var nameTaken: Bool
     @State private var review: Bool
     @State private var submitting: Bool
-    @State private var cityPicking = false
     @State private var sheet: String?
     @State private var heldSheet = "cover"
     @State private var pop: L08Dialog?
@@ -1973,7 +1972,6 @@ struct ClubCreatePage: View {
         case 3:
             let trimmed = name.trimmingCharacters(in: .whitespaces)
             return trimmed.count >= 2 && trimmed.count <= 20 && about.count <= 200 && nameError == nil
-                && !city.trimmingCharacters(in: .whitespaces).isEmpty
         case 4: return !city.trimmingCharacters(in: .whitespaces).isEmpty
         default: return true
         }
@@ -2104,17 +2102,6 @@ struct ClubCreatePage: View {
         .overlay {
             L08DragSheet(presented: sheet != nil, onDismiss: { sheet = nil }) {
                 imageSheet(heldSheet)
-            }
-        }
-        .sheet(isPresented: $cityPicking) {
-            CheinSearchSheet(
-                title: CheinCopy(zh: "选择城市", en: "Choose a city").text(lang),
-                options: L08ClubCopy.cities.map { CheinPickerOption(title: $0.text(lang)) },
-                selectedID: city,
-                searchable: false
-            ) { option in
-                city = option.title
-                withAnimation(CheinMotion.pop) { cityError = nil }
             }
         }
     }
@@ -2339,11 +2326,7 @@ struct ClubCreatePage: View {
                 submitLabel: .done
             )
             .l08FmRise(3)
-            CheinPickerField(CheinCopy(zh: "城市", en: "City").text(lang), value: city, error: cityError?.text(lang)) {
-                nameFocused = false
-                cityPicking = true
-            }
-            .l08FmRise(4)
+            // The city is asked once, in step 4 (forms.js): free text like the mini-program, so any city anywhere works.
         } else {
             L08FmLabeled(label: CheinCopy(zh: "城市", en: "City"), text: $city, placeholder: CheinCopy(zh: "如 上海", en: "e.g. Shanghai"), required: true, error: cityError, limit: 20, insetLabel: true)
                 .padding(.horizontal, -CheinSpace.side)
@@ -2725,7 +2708,6 @@ struct ClubEditPage: View {
     @State private var failOnce: Bool
     @State private var nameError: CheinCopy?
     @State private var cityError: CheinCopy?
-    @State private var cityPicking = false
     @State private var sheet: L08EditSheet?
     @State private var heldSheet: L08EditSheet = .dissolve
     @State private var pop: L08Dialog?
@@ -3021,17 +3003,6 @@ struct ClubEditPage: View {
         .cheinFormDock {
             L08ReadyButton(title: CheinCopy(zh: "保存修改", en: "Save changes"), ready: formValid, busy: saving) { save() }
         }
-        .sheet(isPresented: $cityPicking) {
-            CheinSearchSheet(
-                title: CheinCopy(zh: "选择城市", en: "Choose a city").text(lang),
-                options: L08ClubCopy.cities.map { CheinPickerOption(title: $0.text(lang)) },
-                selectedID: city,
-                searchable: false
-            ) { option in
-                city = option.title
-                withAnimation(CheinMotion.pop) { cityError = nil }
-            }
-        }
     }
 
     @ViewBuilder private var profileSections: some View {
@@ -3055,8 +3026,16 @@ struct ClubEditPage: View {
         .onChange(of: name) { _, _ in
             if nameError != nil { withAnimation(CheinMotion.pop) { nameError = nil } }
         }
-        CheinPickerField(CheinCopy(zh: "城市", en: "City").text(lang), value: city, error: cityError?.text(lang)) {
-            cityPicking = true
+        // Free text like club-create step 4: the five-city picker left out every city outside China.
+        CheinTextField(
+            CheinCopy(zh: "城市", en: "City").text(lang),
+            text: $city,
+            limit: 20,
+            rule: CheinFieldRule(required: true, maxLength: 20),
+            error: cityError?.text(lang)
+        )
+        .onChange(of: city) { _, _ in
+            if cityError != nil { withAnimation(CheinMotion.pop) { cityError = nil } }
         }
         VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
             CheinSplitFields {
