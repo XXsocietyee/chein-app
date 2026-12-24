@@ -255,6 +255,9 @@ struct JourneyXmasCityPage: View {
     @State private var toastTick = 0
     @State private var paneTick = 0
     @State private var paneHeight: CGFloat = 0
+    /// The route letter and the stop number grow with their text (same sizes at the default text size).
+    @ScaledMetric(relativeTo: .footnote) private var letterSide: CGFloat = CheinRadius.l
+    @ScaledMetric(relativeTo: .caption) private var stopSide: CGFloat = CheinSpace.titleToContent
     /// Live: the trees lit in this city, from the same read as the city grid (nil until it answers).
     @State private var liveLit: Int?
 
@@ -545,7 +548,7 @@ struct JourneyXmasCityPage: View {
         Text(L05XmsLetter.of(index))
             .font(.chein(.footnote, weight: .bold))
             .foregroundStyle(CheinColor.primaryText)
-            .frame(width: CheinRadius.l, height: CheinRadius.l)
+            .frame(width: letterSide, height: letterSide)
             .background(L05XmsSwatch(index: index).clipShape(Circle()))
     }
 
@@ -639,7 +642,7 @@ struct JourneyXmasCityPage: View {
             Text("\(index + 1)")
                 .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)
-                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                .frame(width: stopSide, height: stopSide)
                 .background(L05XmsSwatch(index: routeIndex).clipShape(Circle()))
             VStack(alignment: .leading, spacing: 0) {
                 L05Text(copy: tree.name, style: .footnote, weight: .bold)
@@ -657,8 +660,8 @@ struct JourneyXmasCityPage: View {
                     .fill(CheinColor.textPrimary.opacity(0.15))
                     .frame(width: L05XmsGap.hair)
                     .frame(maxHeight: .infinity)
-                    .padding(.top, CheinSpace.titleToContent)
-                    .padding(.leading, (CheinSpace.titleToContent - L05XmsGap.hair) / 2)
+                    .padding(.top, stopSide)
+                    .padding(.leading, (stopSide - L05XmsGap.hair) / 2)
             }
         }
         .accessibilityElement(children: .combine)

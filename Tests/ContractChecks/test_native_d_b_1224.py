@@ -205,6 +205,13 @@ class RowsStackAtLargestText(unittest.TestCase):
     def test_journey_report_row(self) -> None:
         self._assert_stacks(read(L05 / "JourneyReportScrubber.swift"), "struct JourneyReportRow: View", "struct JourneyReportNodeRow")
 
+    def test_xmas_city_dots_grow_with_text(self) -> None:
+        text = read(L05 / "JourneyXmas.swift")
+        self.assertIn("@ScaledMetric(relativeTo: .footnote) private var letterSide: CGFloat = CheinRadius.l", text)
+        self.assertIn("@ScaledMetric(relativeTo: .caption) private var stopSide: CGFloat = CheinSpace.titleToContent", text)
+        self.assertNotIn(".frame(width: CheinRadius.l, height: CheinRadius.l)", text)
+        self.assertNotIn(".frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)", text)
+
     def test_l05_cell(self) -> None:
         self._assert_stacks(read(L05 / "Chrome.swift"), "struct L05Cell: View", "if let action {")
 
