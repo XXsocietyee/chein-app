@@ -128,8 +128,10 @@ struct L19GameShell: View {
         orientGame && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
     }
 
-    /// A play scope with the live team provider, or the review app's sample team.
+    /// A play scope with the live team provider, or the review app's sample team. Never on orient-world (the start page):
+    /// the button would cover its first card.
     private var hasTeam: Bool {
+        if model.pageID == "orient-world" { return false }
         if !CheinData.samplesAllowed {
             return L19PlayScope.from(params: model.routeParams) != nil && CheinData.resolve(L19TeamPanelData.self) != nil
         }

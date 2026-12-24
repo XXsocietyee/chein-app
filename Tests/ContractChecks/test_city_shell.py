@@ -57,6 +57,8 @@ class CityShell(unittest.TestCase):
         team = body(code(SHELL), 'private var hasTeam: Bool')
         self.assertIn('L19PlayScope.from(params: model.routeParams) != nil', team)
         self.assertIn('L19TeamPanelInfo.current(state: model.state).team != nil', team)
+        # the start page never shows the 队伍 button, with or without samples; the channel button is not affected
+        self.assertLess(team.index('if model.pageID == "orient-world" { return false }'), team.index('CheinData.samplesAllowed'))
 
     def test_the_channel_is_a_full_page_that_pauses_the_game(self):
         button = code(BUTTON)
