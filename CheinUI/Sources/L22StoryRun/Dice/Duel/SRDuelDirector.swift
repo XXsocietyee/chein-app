@@ -366,7 +366,7 @@ import SwiftUI
         petPlay(.talk, 1.3)
         if input.kind != .first {
             isAsking = true; asked += 1
-            later(1.3 + Double(input.lines.say.count) * 0.12) { [asked] me in if me.asked == asked { me.heard() } }
+            later(1.3 + Double(input.lines.say.count) * 0.12) { [turn = asked] me in if me.asked == turn { me.heard() } }
         }
         // 幸运是哪几面，先转过来给你看。
         if input.kind != .first, !hasPrompted, input.stats.luck > 0 { turnDie(input.stats.luck, 0.46) }
