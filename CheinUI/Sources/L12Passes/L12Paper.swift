@@ -435,18 +435,36 @@ struct L12Unavailable: View {
 }
 
 /// `.r2-btn.tinted`: accent at 16 % behind accent text, 44 pt tall, 15 pt semibold, 20 pt sides.
+/// Largest text (as the kit's `CheinDockLines`): no line limit, centred, never "…".
 struct L12TintedPillStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.chein(.subhead, weight: .semibold))
             .foregroundStyle(CheinPaper.accent)
-            .lineLimit(1)
+            .modifier(L12TintedPillLines())
             .padding(.horizontal, 20)
             .frame(minHeight: CheinHit.minimum)
             .background(CheinPaper.accent.opacity(0.16), in: Capsule())
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// One line at normal sizes; at accessibility sizes the whole label wraps, centred, with room above and below.
+private struct L12TintedPillLines: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            content
+                .lineLimit(nil)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 8)
+        } else {
+            content.lineLimit(1)
+        }
     }
 }
 

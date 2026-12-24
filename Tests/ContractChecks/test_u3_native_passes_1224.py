@@ -149,5 +149,20 @@ class Row05SegmentWholeLabels(unittest.TestCase):
         self.assertIn(".fixedSize(horizontal: whole, vertical: false)", track)
 
 
+class Row06TintedPillWraps(unittest.TestCase):
+    """6: the tinted pill under empty, error and signed-out states wraps whole at accessibility sizes."""
+
+    def test_pill_has_no_line_limit_at_accessibility_sizes(self):
+        paper = read(L12 + "L12Paper.swift")
+        style = between(paper, "struct L12TintedPillStyle: ButtonStyle {", "\n}\n")
+        self.assertIn(".modifier(L12TintedPillLines())", style)
+        self.assertNotIn(".lineLimit(1)", style)
+        lines = between(paper, "private struct L12TintedPillLines: ViewModifier {", "\n}\n")
+        self.assertIn("if typeSize.isAccessibilitySize {", lines)
+        self.assertIn(".lineLimit(nil)", lines)
+        self.assertIn(".multilineTextAlignment(.center)", lines)
+        self.assertIn("content.lineLimit(1)", lines)
+
+
 if __name__ == "__main__":
     unittest.main()
