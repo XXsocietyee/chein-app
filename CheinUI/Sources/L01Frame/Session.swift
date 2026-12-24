@@ -43,6 +43,13 @@ enum L01Presence: String, CaseIterable, Identifiable {
     }
 }
 
+/// The thing a 分享 sheet sends: its name, a short text and its own public link (nil without a share base).
+struct L01ShareTarget: Equatable {
+    let name: String
+    let text: String
+    let link: String?
+}
+
 enum L01Sheet: Identifiable, Equatable {
     case qr
     case share
@@ -227,6 +234,8 @@ final class L01Session: ObservableObject {
     @Published var seeBattery = true
     @Published var seeETA = true
     @Published var sharing = false
+    /// What the 分享 sheet shares; nil is the app itself (name and base link).
+    @Published var shareTarget: L01ShareTarget?
     @Published var shareEnds: Date?
     @Published var shareStops = 0
     @Published var nearbyWho = 0
@@ -387,12 +396,44 @@ final class L01Session: ObservableObject {
 
     func switchRoot(_ id: String, _ state: String?, _ message: CheinCopy?) {
         guard L01Frame.rootIDs.contains(id) else { return }
+        if id == "me", state == "signed-out" {
+            // 设置 › 退出登录 lands here: the same path as a sign-out from anywhere else.
+            signedOut()
+            if let message { toast(message) }
+            return
+        }
         closeSheets()
-        if id == "me", state == "signed-out" { posts = CheinPostSession() }
         if id == "roam" { roamTab = 0 }
         if let state { states[id] = state }
         open(id)
         if let message { toast(message) }
+    }
+
+    /// Decision 5 (12-24): the one sign-out path, for 退出登录 and for an account that ended anywhere else (token
+    /// expired, signed in on another device, account deleted): every sheet, menu and pushed page closes, the player's
+    /// cached personal data goes, and 我的 opens signed out. A hosted frame leaves this to the app's own frame.
+    func signedOut() {
+        closeSheets()
+        menu = nil
+        ask = nil
+        undo = nil
+        statusOpen = false
+        posts = CheinPostSession()
+        liked = []
+        followed = []
+        reposted = []
+        shareTarget = nil
+        loginPhone = ""
+        loginCode = ""
+        states["me"] = "signed-out"
+        open("me")
+    }
+
+    /// The host's account changed. Only a signed-in account that became nil signs the frame out; signing in, and
+    /// the prototype's unbound account, change nothing here.
+    func accountChanged(from old: L01AccountSource, to new: L01AccountSource) {
+        guard !hosted, case .signedIn = old, case .signedOut = new else { return }
+        signedOut()
     }
 
     func back() {
@@ -523,7 +564,11 @@ final class L01Session: ObservableObject {
 
     func toast(_ copy: CheinCopy) { outcome = copy }
 
-    func presentShare() { presentSheet(.share) }
+    /// 分享: `target` is what the sheet shares (a post's own name and link); nil shares the app.
+    func presentShare(_ target: L01ShareTarget? = nil) {
+        shareTarget = target
+        presentSheet(.share)
+    }
 
     func askConfirm(_ ask: L01Ask) { self.ask = ask }
 

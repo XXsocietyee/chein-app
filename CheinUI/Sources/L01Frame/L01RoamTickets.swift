@@ -314,7 +314,7 @@ struct RoamTicketCard: View {
                     .accessibilityHidden(true)
             }
             Text(verbatim: ticket.numberText)
-                .font(.caption2.weight(.bold))
+                .font(.chein(.caption, weight: .bold))
                 .tracking(0.4)
                 .foregroundStyle(RoamTabTokens.ink)
                 .shadow(color: RoamTabTokens.ground.opacity(0.7), radius: 1.5, y: 1)

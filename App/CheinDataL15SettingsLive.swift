@@ -32,7 +32,10 @@ import UIKit
     var settingsChatsLast: Bool? { L15SettingsChatsLive.last(session) }
 
     /// 我的申诉 / 我的举报 read only through supplied leases (L16GrowthLive.appeals / reports); without one they cannot load.
-    func settingsHelpAvailable(_ route: String) -> Bool {
+    func settingsHelpAvailable(_ route: String) -> Bool { Self.helpAvailable(route, session: session) }
+
+    /// The one check for 我的申诉 / 我的举报 entries, shared with the frame's channel and safety pages (L01FrameLive).
+    static func helpAvailable(_ route: String, session: AppSession) -> Bool {
         switch route {
         case "appeal":
             guard let context = session.memberScoreReadIdentity.context else { return false }

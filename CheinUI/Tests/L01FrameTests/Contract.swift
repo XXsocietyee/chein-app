@@ -150,6 +150,16 @@ enum L01FrameContract {
     #expect(L01HomeCity.selected("") == L01HomeCity.fallback)
 }
 
+/// Decision 1 (12-24): the live home never invents a city. Nothing stored means nil (the bar says 选择城市).
+@Test func liveHomeCityIsOnlyAStoredOrLocatedCity() {
+    #expect(L01HomeCity.chosen("") == nil)
+    #expect(L01HomeCity.chosen("  ") == nil)
+    #expect(L01HomeCity.chosen("宁波") == "宁波市")
+    #expect(L01HomeCity.chosen("杭州市") == "杭州市")
+    #expect(L01HomeCity.choose.zh == "选择城市")
+    #expect(L01HomeCity.choose.en == "Choose a city")
+}
+
 /// QA-259: the 漫游护照 官方活动 play (id-less `official-detail`) opens the host's roam official-event entry.
 @Test func passportOfficialEventOpensTheHostedRoamEntry() {
     #expect(L01Fixtures.passportPlays.first { $0.id == "event" }?.page == "official-detail")

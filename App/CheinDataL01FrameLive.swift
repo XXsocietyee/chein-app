@@ -1,5 +1,6 @@
 import CheinDesign
 import CheinRoute
+import CoreLocation
 import Foundation
 import L01Frame
 
@@ -89,25 +90,42 @@ final class L01FrameLive: L01FrameData {
         let viewer: Int? = session.account?.id
         let posts: [L01LivePost] = page.items
             .filter { !$0.showsSelfOnlyRejection }
-            .map { post in
-                L01LivePost(
-                    id: String(post.id),
-                    author: L01FrameLive.nonempty(post.nickname) ?? "",
-                    topic: L01FrameLive.nonempty(post.clubName) ?? L01FrameLive.nonempty(post.address),
-                    createTime: post.createTime,
-                    body: post.contents ?? "",
-                    likes: post.likeCount,
-                    comments: post.commentCount,
-                    reposts: post.repostCount,
-                    verified: post.verified,
-                    photoURLs: post.images.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
-                    avatarURL: L01FrameLive.nonempty(post.avatar),
-                    authorID: post.memberID > 0 ? post.memberID : nil,
-                    mine: viewer.map { $0 > 0 && $0 == post.memberID } ?? false,
-                    liked: post.isLiked == 1
-                )
-            }
+            .map { L01FrameLive.livePost($0, viewer: viewer) }
         return posts.isEmpty ? .empty : .loaded(posts)
+    }
+
+    private static func livePost(_ post: SquarePost, viewer: Int?) -> L01LivePost {
+        L01LivePost(
+            id: String(post.id),
+            author: L01FrameLive.nonempty(post.nickname) ?? "",
+            topic: L01FrameLive.nonempty(post.clubName) ?? L01FrameLive.nonempty(post.address),
+            createTime: post.createTime,
+            body: post.contents ?? "",
+            likes: post.likeCount,
+            comments: post.commentCount,
+            reposts: post.repostCount,
+            verified: post.verified,
+            photoURLs: post.images.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+            avatarURL: L01FrameLive.nonempty(post.avatar),
+            authorID: post.memberID > 0 ? post.memberID : nil,
+            mine: viewer.map { $0 > 0 && $0 == post.memberID } ?? false,
+            liked: post.isLiked == 1
+        )
+    }
+
+    /// 主页 › 帖文 (decision 7, 12-24): the same reader as 个人主页's own posts (`L15AccountProfileLive.selfPosts`,
+    /// `ProfileAuthorPostsRefreshController`), drawn with the feed's card.
+    func l01OwnPosts() async -> CheinLoad<[L01LivePost]> {
+        guard let session, let owner = session.account?.id, owner > 0 else { return .failed(message: L01LiveFail.signedOut) }
+        let accountReader: SocialAccountSessionReader = session.socialAccountReader
+        let squareReader = session.squareReader
+        let controller = ProfileAuthorPostsRefreshController()
+        await controller.refresh(memberID: owner, accountReader: accountReader, squareReader: squareReader)
+        guard controller.error == nil, session.account?.id == owner else { return .failed(message: "") }
+        let context = ProfileAuthorPostsContext(memberID: owner, accountReader: accountReader, squareReader: squareReader)
+        let posts: [SquarePost] = controller.visibleRows(for: context)
+        let rows = posts.map { L01FrameLive.livePost($0, viewer: owner) }
+        return rows.isEmpty ? .empty : .loaded(rows)
     }
 
     // MARK: 模板
@@ -270,6 +288,30 @@ final class L01FrameLive: L01FrameData {
     }
 
     var l01HomeReady: Bool { session?.restorationFinished != false }
+
+    /// Decision 13: the same check as 设置's 我的申诉 / 我的举报 rows (`L15SettingsLive.helpAvailable`).
+    func l01HelpEntryOpen(_ route: String) -> Bool {
+        guard let session else { return false }
+        return L15SettingsLive.helpAvailable(route, session: session)
+    }
+
+    /// 首页 without a chosen city: the located city, only where nothing has to be asked. The system permission must be
+    /// granted already, the 首页 location consent (MP `getHomeCityLocation`) on record and not declined here; then one
+    /// foreground fix is matched on the device to the nearest supported city (the coordinate is never sent).
+    func l01LocatedCity() async -> String? {
+        guard let session, UsageConsentEnvironment.policy.granted else { return nil }
+        let status = CLLocationManager().authorizationStatus
+        guard status == .authorizedWhenInUse || status == .authorizedAlways,
+              !HomeCityLocationDeclineStore.read(),
+              let account = session.account, account.id > 0, session.token != nil,
+              session.composition.isAccountComplianceEnabled,
+              let coordinator = session.accountComplianceCoordinator,
+              let baseline = try? await coordinator.latestHomeCityLocationConsent(),
+              !HomeCityLocationConsentRecord.isRevoked(baseline),
+              !HomeCityLocationConsentRecord.shouldAsk(baseline) else { return nil }
+        guard let fix = try? await session.cityCaptureFix()() else { return nil }
+        return HomeCityCentre.nearest(to: fix.coordinate)
+    }
 
     /// QA-197: a read cancelled by a session change or a newer load is not a failure the home should report.
     static func homeLoadIsCancelled(_ error: Error) -> Bool {
@@ -451,6 +493,25 @@ final class L01FrameLive: L01FrameData {
     func l01StampTotal() async -> CheinLoad<Int> {
         guard let total = await stampTotal() else { return .failed(message: "") }
         return .loaded(total)
+    }
+
+    /// 首页 印章册 (decision 2, 12-24): the newest visible stamps of the same album the passport's 集邮册 lists (reader
+    /// choice as `stampTotal`), with the server total. `.empty` when the account has none; `.failed` when signed out or
+    /// the read failed.
+    func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals> {
+        guard let session, let owner = session.account?.id, owner > 0 else { return .failed(message: "") }
+        let reader: any RoamExperienceReading
+        if session.roamAlbumMetadataReader.isConfigured {
+            reader = session.roamAlbumMetadataReader
+        } else {
+            reader = session.roamExperienceReader
+        }
+        guard reader.identity != nil, reader.isConfigured,
+              let page: RoamAlbumPage = try? await reader.album(page: 1, pageSize: min(max(limit, 1), 100)),
+              session.account?.id == owner else { return .failed(message: "") }
+        let captions = page.list.filter { $0.isVisible }.map { $0.caption ?? "" }
+        if page.total == 0 && captions.isEmpty { return .empty }
+        return .loaded(L01LiveStampSeals(total: page.total, captions: captions))
     }
 
     /// QA-183: 首页 read this month's recap count (0 in a quiet month) and 主页 read the season book, which is not served

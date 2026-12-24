@@ -268,9 +268,19 @@ public protocol L01FrameData: AnyObject {
     func l01HomeCounts() async -> L01LiveHomeCounts
     /// QA-197: false until the host session has restored (reads are not authorised yet); the home waits instead of failing.
     var l01HomeReady: Bool { get }
+    /// 首页 city when the player chose none: the city of the device's location, ONLY when the location permission (and
+    /// the app's own location consent) was given already; never asks. nil: no permission, no fix or no supported city.
+    func l01LocatedCity() async -> String?
     /// The account's stamp total (QA-183): the server `total` of the stamp album the passport opens (集邮册,
     /// `api/roam/stamp/list`), the same count on 首页 and 主页. Not month-scoped.
     func l01StampTotal() async -> CheinLoad<Int>
+    /// 首页 印章册: the account's newest stamps from the same album (the passport's 集邮册, `api/roam/stamp/list`), at
+    /// most `limit`, with the album's total. `.empty` when the player has none.
+    func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals>
+    /// 主页 › 帖文: the signed-in player's own published posts (the reader of 个人主页's posts).
+    func l01OwnPosts() async -> CheinLoad<[L01LivePost]>
+    /// False when the 帮助与反馈 page `route` ("report-list" / "appeal") cannot load; its entries are hidden.
+    func l01HelpEntryOpen(_ route: String) -> Bool
 }
 
 public extension L01FrameData {
@@ -280,7 +290,23 @@ public extension L01FrameData {
     func l01HomeFeed(activities: Bool, page: Int) async -> CheinLoad<L01LiveHomePage> { .failed(message: "") }
     func l01HomeCounts() async -> L01LiveHomeCounts { L01LiveHomeCounts(unread: nil, tickets: nil) }
     var l01HomeReady: Bool { true }
+    func l01LocatedCity() async -> String? { nil }
     func l01StampTotal() async -> CheinLoad<Int> { .failed(message: "") }
+    func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals> { .failed(message: "") }
+    func l01OwnPosts() async -> CheinLoad<[L01LivePost]> { .failed(message: "") }
+    func l01HelpEntryOpen(_ route: String) -> Bool { false }
+}
+
+/// 首页 印章册: stamps the player really has (album rows, newest first) and the album total.
+public struct L01LiveStampSeals: Sendable, Equatable {
+    public let total: Int
+    /// One caption per stamp (may be empty); the seal shows its first character, else 印.
+    public let captions: [String]
+
+    public init(total: Int, captions: [String]) {
+        self.total = total
+        self.captions = captions
+    }
 }
 
 /// 首页 rails read through the same home-feed reader as the old home (`HomeFeedSection`).
@@ -474,6 +500,12 @@ enum L01Live {
     @MainActor static var isGuest: Bool { provider?.l01IsSignedIn == false }
 
     @MainActor static var provider: L01FrameData? { CheinData.resolve(L01FrameData.self) }
+
+    /// Decision 13 (12-24): an entry to 我的举报 (`report-list`) or 我的申诉 (`appeal`) shows only while that page can
+    /// load: the same check as 设置's rows (`L15SettingsData.settingsHelpAvailable`). Without a provider: previews only.
+    @MainActor static func helpEntryOpen(_ route: String) -> Bool {
+        provider?.l01HelpEntryOpen(route) ?? CheinData.samplesAllowed
+    }
 
     /// "2026-12-17 09:30:00" → "12-17 09:30"; anything else is shown as sent.
     static func shortTime(_ raw: String) -> String {
