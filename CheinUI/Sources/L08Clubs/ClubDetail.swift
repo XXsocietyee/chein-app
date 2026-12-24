@@ -233,13 +233,24 @@ struct ClubDetailPage: View {
     private func profile(_ name: CheinCopy) {
         // Live: friend-profile by name finds nobody (没有找到这位玩家); open the member's own page when the roster has them.
         if live != nil {
-            if let person = peopleRows.first(where: { (row: L08Person) -> Bool in row.name.zh == name.zh && Int(row.id).map({ $0 > 0 }) == true }) {
+            if let person = rosterMember(name) {
                 pushToken += 1
                 pushed = L08DtPush(page: "member-profile", state: "normal", params: ["id": person.id], token: pushToken)
             }
             return
         }
         go("friend-profile", params: ["name": name.zh])
+    }
+
+    /// The roster row with this name and a real member id; the live roster is read for members only.
+    private func rosterMember(_ name: CheinCopy) -> L08Person? {
+        peopleRows.first(where: { (row: L08Person) -> Bool in row.name.zh == name.zh && Int(row.id).map({ $0 > 0 }) == true })
+    }
+
+    /// 主理人 opens the leader's own page. Live without a roster row there is no page to open: a plain fact.
+    private var leaderTap: (() -> Void)? {
+        if live != nil, rosterMember(club.leader) == nil { return nil }
+        return { profile(club.leader) }
     }
 
     private func profile(of person: L08Person) {
@@ -1589,10 +1600,8 @@ struct ClubDetailPage: View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L08Text(copy: club.intro.zh.isEmpty ? CheinCopy(zh: "暂无简介", en: "No bio yet") : club.intro, style: .body, color: CheinPaper.ink2)
             HStack(spacing: CheinRadius.xs) {
-                fact(club.leader, CheinCopy(zh: "主理人", en: "Host")) { profile(club.leader) }
-                fact(club.type, CheinCopy(zh: "俱乐部类型", en: "Club type")) {
-                    session.say(CheinCopy(zh: "俱乐部类型：\(club.type.zh)", en: "Club type: \(club.type.en)"))
-                }
+                fact(club.leader, CheinCopy(zh: "主理人", en: "Host"), action: leaderTap)
+                fact(club.type, CheinCopy(zh: "俱乐部类型", en: "Club type"))
                 fact(club.city, CheinCopy(zh: "所在城市", en: "City"))
             }
             if role.joined && badgesShown {
@@ -1912,7 +1921,7 @@ struct ClubDetailPage: View {
             Button(action: action) { factBody(title, subtitle) }
                 .buttonStyle(L08PressStyle())
         } else {
-            // Not tappable (所在城市: a club's city is not changed here).
+            // Not tappable (俱乐部类型, 所在城市: nothing opens from them).
             factBody(title, subtitle)
                 .accessibilityElement(children: .combine)
         }
