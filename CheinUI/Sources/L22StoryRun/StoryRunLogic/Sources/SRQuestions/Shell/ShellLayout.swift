@@ -79,6 +79,8 @@ public enum QZShellTime {
         case .sorting: 0.5
         case .image: 0.85
         case .spell where look == .cyber: 1.1
+        // 裂缝先开完
+        case .order: switch look { case .paper: 1.35; case .stardust: 1.3; case .cyber: 0.55; case .survival: 0.3 }
         default: wrongReplyDelay
         }
     }

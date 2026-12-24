@@ -270,7 +270,7 @@ public struct QZMatchBoard: Equatable, Sendable {
     /// 最上面还没贴上的那条自己往撕口挪一下。开场一次，之后五秒没动再来；咬上过一条（对错都算）就会了，不再教。
     private mutating func demonstrate(_ dt: Double) {
         if let n = nudge, time > n.until { nudge = nil }
-        if rows.contains(where: { $0.strip != nil }) { isTaught = true }
+        if rows.contains(where: { $0.bond != .open }) { isTaught = true }
         guard !reduced, !isTaught, finaleRow == nil, !isEnded, !touching, selected == nil, asking == nil, autoRow == nil else { idle = 0; return }
         idle += dt
         if idle > (shown ? 5 : 2.2), let i = strips.indices.filter({ !strips[$0].done }).min(by: { strips[$0].slot < strips[$1].slot }) { nudge = (i, time + 0.38); idle = 0; shown = true }

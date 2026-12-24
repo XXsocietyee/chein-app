@@ -210,7 +210,7 @@ private struct QZOrderScene: View {
             }
         }
         .frame(width: art.width, height: QZOrderToolArt.height)
-        .rotationEffect(.degrees(isUnsent ? -7 : 0), anchor: UnitPoint(x: 0.5, y: QZOrderToolArt.contact / QZOrderToolArt.height))
+        .rotationEffect(.radians(isUnsent ? -0.122 : look == .paper && !context.reduced ? max(-0.12, min(0.12, board.toolLag * 0.01)) : 0), anchor: UnitPoint(x: 0.5, y: QZOrderToolArt.contact / QZOrderToolArt.height))
         .opacity(seen * (isUnsent ? 0.6 : 1))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)

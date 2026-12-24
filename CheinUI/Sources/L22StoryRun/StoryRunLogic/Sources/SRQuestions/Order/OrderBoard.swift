@@ -20,6 +20,8 @@ public struct QZOrderBoard: Equatable, Sendable {
     }
     public private(set) var strips: [Strip], stage: Stage, cues: [Cue] = [], time = 0.0
     /// 工具在哪；捋到哪了（从屏幕算）；捋过的痕迹还剩多少；长合到几成。
+    /// 工具还差多少才到手的横位置，排笔跟着歪。
+    public var toolLag: Double { toolGoal - toolX }
     public private(set) var toolX: Double, toolY: Double, front: Double, trace = 1.0, fused = 0.0
     /// 裂开的缝：第几条上面 → 什么时候裂的。
     public private(set) var cracks: [Int: Double] = [:]

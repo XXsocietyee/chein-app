@@ -149,6 +149,7 @@ private struct QZSpellLive: View {
                         let f = layout.tiles[k]
                         QZSpellTile(char: model.pool[k], side: f.width, tint: tint, look: desk.look)
                             .scaleEffect(model.pressed == k ? 0.95 : 1)
+                            .animation(desk.reduced ? nil : .easeOut(duration: 0.12), value: model.pressed == k)
                             .opacity(desk.board.isUsed(k) ? 0.13 : 1)
                             .animation(desk.reduced ? nil : .easeOut(duration: 0.16), value: desk.board.isUsed(k))
                             .offset(x: f.x, y: f.y - desk.hop(k))
@@ -162,7 +163,7 @@ private struct QZSpellLive: View {
                 if let hand = desk.hand { QZSpellHand(look: desk.look, ink: Color(skin.deep)).opacity(desk.handShown).position(x: hand.x, y: hand.y) }
                 if let drag = desk.board.drag, layout.tiles.indices.contains(drag.tile) {
                     QZSpellTile(char: model.pool[drag.tile], side: layout.tiles[drag.tile].width, tint: tint, look: desk.look)
-                        .shadow(color: .black.opacity(0.3), radius: 11, y: 10)
+                        .shadow(color: .black.opacity(desk.look == .paper ? 0 : 0.3), radius: 11, y: 10) // 纸本的块照网页裁了边，影子也裁掉了
                         .scaleEffect(1.12)
                         .position(x: drag.x, y: drag.y)
                 }

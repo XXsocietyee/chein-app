@@ -121,7 +121,7 @@ private extension PartContext {
         picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
     }
 }
-private struct StoryRunProbe: UIViewRepresentable {
+private struct StoryRunPetProbe: UIViewRepresentable {
     let freeze: StoryRunFreeze
     func makeUIView(context: Context) -> UIView { let v = UIView(); v.isUserInteractionEnabled = false; freeze.probe = v; return v }
     func updateUIView(_ view: UIView, context: Context) { freeze.probe = view }
@@ -129,7 +129,7 @@ private struct StoryRunProbe: UIViewRepresentable {
 private struct StoryRunFrozen: ViewModifier {
     @ObservedObject var freeze: StoryRunFreeze
     func body(content: Content) -> some View {
-        content.background { StoryRunProbe(freeze: freeze) }
+        content.background { StoryRunPetProbe(freeze: freeze) }
             .overlay {
                 // 有了这一张就可以截了。
                 if let picture = freeze.picture { Image(uiImage: picture).resizable().ignoresSafeArea().accessibilityIdentifier("storyrun.held") }
