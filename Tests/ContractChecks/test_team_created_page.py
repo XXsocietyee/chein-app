@@ -77,10 +77,12 @@ class TeamCreateFormTests(unittest.TestCase):
 
     def test_both_pages_use_the_kit_session_sheet_with_start_time(self):
         self.assertEqual(self.create.count("L10TeamCreateFields.sessionOption("), 1)
-        self.assertIn("L10TeamCreateFields.sessionOption(id: String(row.id), title: row.title, start: row.start)", self.live)
+        # The start as the sample writes it, in the phone's zone (`L10LiveCopy.registrationStart`).
+        self.assertIn("start: L10LiveCopy.registrationStart(row, lang: lang))", self.live)
         self.assertIn("when: pickedStart,", self.live)
         data = code(ROOT / "App/CheinDataL10TeamsLive.swift")
-        self.assertIn("started: row.teamStartedNow, start: start)", data)
+        self.assertIn("started: row.teamStartedNow, start: start,", data)
+        self.assertIn("startsAt: startsAt)", data)
 
     def test_both_empty_cases_are_no_ticket(self):
         self.assertIn('L10TeamCreateNoTicket { router.to(CheinLink.to("activity-list")) }', self.live)

@@ -32,6 +32,11 @@ public struct L10TeamRowData: Sendable, Equatable, Identifiable {
     public let applicantsUnread: Bool
     /// The leader's name when the row's read has it (an application row); nil otherwise. The first face of the row.
     public let leaderName: String?
+    /// The leader's own picture (`leaderAvatar` of an application row), an https address; nil when the row has none.
+    public let leaderAvatar: URL?
+    /// A team the viewer leads or joined: when it starts (`expireTime`, read as China time); nil when not sent or not a
+    /// time of day. The page writes it in the phone's zone.
+    public let start: Date?
 
     public init(
         id: Int,
@@ -42,7 +47,9 @@ public struct L10TeamRowData: Sendable, Equatable, Identifiable {
         maxMembers: Int?,
         pendingApplicants: Int?,
         applicantsUnread: Bool,
-        leaderName: String? = nil
+        leaderName: String? = nil,
+        leaderAvatar: URL? = nil,
+        start: Date? = nil
     ) {
         self.id = id
         self.group = group
@@ -53,6 +60,52 @@ public struct L10TeamRowData: Sendable, Equatable, Identifiable {
         self.pendingApplicants = pendingApplicants
         self.applicantsUnread = applicantsUnread
         self.leaderName = leaderName.flatMap { (name: String) -> String? in name.isEmpty ? nil : name }
+        self.leaderAvatar = L10LiveURL.accepted(leaderAvatar)
+        self.start = start
+    }
+}
+
+/// A picture address a live row may load: https only. DEBUG builds also take a bundled file, for the scripted `@live`
+/// picture states.
+enum L10LiveURL {
+    static func accepted(_ url: URL?) -> URL? {
+        guard let url, let scheme = url.scheme?.lowercased() else { return nil }
+        if scheme == "https" { return url }
+        #if DEBUG
+        if scheme == "file" { return url }
+        #endif
+        return nil
+    }
+
+    static func accepted(_ text: String?) -> URL? {
+        guard let text, !text.isEmpty else { return nil }
+        return accepted(URL(string: text))
+    }
+}
+
+/// A server time text. Without its own offset it is China time (`yyyy-MM-dd HH:mm[:ss]`, with `T` or `/` too); an ISO
+/// text with an offset keeps it. A day without a time of day, and anything unreadable, is no time (nil): it never
+/// becomes 00:00.
+public enum L10ServerTime {
+    public static func date(_ raw: String?) -> Date? {
+        guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = iso.date(from: text) { return date }
+        iso.formatOptions = [.withInternetDateTime]
+        if let date = iso.date(from: text) { return date }
+        let read = DateFormatter()
+        read.locale = Locale(identifier: "en_US_POSIX")
+        read.calendar = Calendar(identifier: .gregorian)
+        read.timeZone = CheinZone.beijing
+        read.isLenient = false
+        let patterns: [String] = ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm",
+                                  "yyyy/MM/dd HH:mm:ss", "yyyy/MM/dd HH:mm"]
+        for pattern in patterns {
+            read.dateFormat = pattern
+            if let date = read.date(from: text) { return date }
+        }
+        return nil
     }
 }
 
@@ -104,7 +157,7 @@ public struct L10NearbyTeamData: Sendable, Equatable, Identifiable {
         self.activityID = activityID
         self.activityName = activityName
         self.start = start
-        self.leaderAvatar = leaderAvatar.flatMap { (url: URL) -> URL? in url.scheme?.lowercased() == "https" ? url : nil }
+        self.leaderAvatar = L10LiveURL.accepted(leaderAvatar)
     }
 }
 
@@ -134,6 +187,10 @@ public struct L10InvitePreviewData: Sendable, Equatable {
     public let expired: Bool
     /// `team.activityId` of the preview: the session 去买这一场的票 opens. Nil when an older server sends none.
     public let activityID: Int?
+    /// `invite.expiresAt` read as a time (China time without a zone); the sheet counts down to it (`23 小时后过期`).
+    public let inviteExpires: Date?
+    /// The preview's members (`members[]` without ids for a non-member): name and picture of each, in the server's order.
+    public let members: [L10InviteMemberData]
 
     public init(
         teamID: Int,
@@ -146,7 +203,9 @@ public struct L10InvitePreviewData: Sendable, Equatable {
         status: L10InviteStatus,
         ticketRequired: Bool,
         expired: Bool,
-        activityID: Int? = nil
+        activityID: Int? = nil,
+        inviteExpires: Date? = nil,
+        members: [L10InviteMemberData] = []
     ) {
         self.teamID = teamID
         self.code = code
@@ -159,6 +218,19 @@ public struct L10InvitePreviewData: Sendable, Equatable {
         self.ticketRequired = ticketRequired
         self.expired = expired
         self.activityID = activityID.flatMap { (id: Int) -> Int? in id > 0 ? id : nil }
+        self.inviteExpires = inviteExpires
+        self.members = members
+    }
+}
+
+/// One member of an invitation preview: the server's name and picture, either may be missing.
+public struct L10InviteMemberData: Sendable, Equatable {
+    public let name: String
+    public let avatar: URL?
+
+    public init(name: String, avatar: URL?) {
+        self.name = name
+        self.avatar = L10LiveURL.accepted(avatar)
     }
 }
 
@@ -176,7 +248,8 @@ public enum L10TeamJoinResult: Sendable, Equatable {
     case ticketRequired
     case full
     case ended
-    case rejected(message: String?)
+    /// `code`: the server's machine code when it sent one; the page says the reason (`L10Refusal`), never `message` as sent.
+    case rejected(message: String?, code: String? = nil)
     /// Writes are closed for this build or the request never left the device.
     case notSent
     /// The request was sent but its outcome is not known yet.
@@ -186,7 +259,8 @@ public enum L10TeamJoinResult: Sendable, Equatable {
 
 public enum L10TeamWriteResult: Sendable, Equatable {
     case done
-    case rejected(message: String?)
+    /// `code`: the server's machine code when it sent one; the page says the reason (`L10Refusal`), never `message` as sent.
+    case rejected(message: String?, code: String? = nil)
     case notSent
     case unknown
     case signedOut
@@ -204,14 +278,19 @@ public struct L10TeamRegistrationData: Sendable, Equatable, Identifiable {
     public let started: Bool
     /// Start time alone, shown at the trailing edge of 场次. Empty when the server sent none.
     public let start: String
+    /// The session's start (China time without a zone); the page writes it as `12月13日 19:30` in the phone's zone.
+    /// When present it is shown instead of `start`.
+    public let startsAt: Date?
 
-    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool, start: String = "") {
+    public init(id: Int, activityID: Int, title: String, subtitle: String, started: Bool, start: String = "",
+                startsAt: Date? = nil) {
         self.id = id
         self.activityID = activityID
         self.title = title
         self.subtitle = subtitle
         self.started = started
         self.start = start
+        self.startsAt = startsAt
     }
 }
 
@@ -227,7 +306,8 @@ public enum L10TeamCreationLoad: Sendable, Equatable {
 public enum L10TeamCreateResult: Sendable, Equatable {
     /// `inviteCode` is nil and `title` empty when the follow-up team read did not return them.
     case created(teamID: Int, inviteCode: String?, title: String = "")
-    case rejected(message: String?)
+    /// `code`: the server's machine code when it sent one; the page says the reason (`L10Refusal`), never `message` as sent.
+    case rejected(message: String?, code: String? = nil)
     case notSent
     case unknown
     case signedOut
@@ -237,14 +317,17 @@ public struct L10TeamMemberData: Sendable, Equatable, Identifiable {
     public let id: Int
     public let name: String
     public let captain: Bool
-    /// This member is the signed-in account. False until the live source compares the member id with the account.
+    /// This member is the signed-in account (the live source knows it for the captain when the viewer leads).
     public let isMe: Bool
+    /// The member's own picture (`members[].avatar`), an https address; nil when the server sent none.
+    public let avatar: URL?
 
-    public init(id: Int, name: String, captain: Bool, isMe: Bool = false) {
+    public init(id: Int, name: String, captain: Bool, isMe: Bool = false, avatar: URL? = nil) {
         self.id = id
         self.name = name
         self.captain = captain
         self.isMe = isMe
+        self.avatar = L10LiveURL.accepted(avatar)
     }
 }
 
@@ -276,6 +359,10 @@ public struct L10TeamDetailData: Sendable, Equatable {
     public let activityID: Int?
     /// `session` of /api/team/info (members and the leader): the event line. Nil when the server sends none.
     public let session: L10TeamSessionData?
+    /// `invite.expiresAt` (China time without a zone); nil when not sent or unreadable.
+    public let inviteExpires: Date?
+    /// `invite.expired` / `invite.available == false`: the team's invitation can no longer be used.
+    public let inviteExpired: Bool
 
     /// 回到游戏: the session's own id, else the team's activity when the server sent no session id.
     public var playActivityID: Int? { session?.activityID ?? activityID }
@@ -285,7 +372,7 @@ public struct L10TeamDetailData: Sendable, Equatable {
                 phase: L10TeamPhase? = nil, publicRecruitment: Bool? = nil,
                 validTickets: Int? = nil, pendingApplications: Int? = nil,
                 canDisband: Bool = false, canChangeJoinMode: Bool = false, activityID: Int? = nil,
-                session: L10TeamSessionData? = nil) {
+                session: L10TeamSessionData? = nil, inviteExpires: Date? = nil, inviteExpired: Bool = false) {
         self.id = id
         self.title = title
         self.joinedCount = joinedCount
@@ -302,6 +389,8 @@ public struct L10TeamDetailData: Sendable, Equatable {
         self.canChangeJoinMode = canChangeJoinMode
         self.activityID = activityID
         self.session = session
+        self.inviteExpires = inviteExpires
+        self.inviteExpired = inviteExpired
     }
 }
 
@@ -376,7 +465,8 @@ public enum L10TeamChat {
     public static func key(teamID: Int) -> String { "team_\(teamID)" }
 
     /// The pages a live team page opens with a server activity id, and the key each reads it from.
-    static let activityKeys: [String: String] = ["activity-detail": "id", "play-session": "activityId"]
+    /// `user-profile` reads a member's id (`members[].memberId`, an applicant's `memberId`) as `id`.
+    static let activityKeys: [String: String] = ["activity-detail": "id", "play-session": "activityId", "user-profile": "id"]
 
     /// The id of the team's group conversation. Nil when there is none, or when two different rows claim the team.
     public static func conversationID(teamID: Int, rows: [Row]) -> Int? {
@@ -394,7 +484,7 @@ public enum L10TeamChat {
 
     /// What a live page passes on to another lane's page: the three keys of `params(conversationID:teamID:name:)`
     /// for `channel-chat` with positive ids; the server's activity id for `activity-detail` (`id`) and `play-session`
-    /// (`activityId`); nothing for any other page or key.
+    /// (`activityId`); a member's id for `user-profile` (`id`); nothing for any other page or key.
     public static func forwarded(pageID: String, params: [String: String]) -> [String: String] {
         if let key = activityKeys[pageID] {
             guard let id = params[key].flatMap({ Int($0) }), id > 0 else { return [:] }
@@ -461,7 +551,7 @@ public struct L10TeamApplicantData: Sendable, Equatable, Identifiable {
     public init(id: Int, name: String, avatar: URL?, message: String?, appliedAt: Date?) {
         self.id = id
         self.name = name
-        self.avatar = avatar
+        self.avatar = L10LiveURL.accepted(avatar)
         self.message = message
         self.appliedAt = appliedAt
     }
