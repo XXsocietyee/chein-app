@@ -273,9 +273,15 @@ struct L13CouponDetailView: View {
                     session.back()
                 }
             case "not-started":
-                L13BusyStatus(title: L13Copy.notYet, detail: notYetLine, symbol: "clock", actionTitle: L13Copy.fetchAgain, waits: codeSession == nil) {
+                // Live without a code session: read the coupon again and show what the server answers (no fixed wait).
+                L13BusyStatus(title: L13Copy.notYet, detail: notYetLine, symbol: "clock", actionTitle: L13Copy.fetchAgain,
+                              waits: codeSession == nil && session.data == nil) {
                     if codeSession != nil {
                         liveRetry()
+                    } else if session.data != nil {
+                        session.pulse(.light)
+                        live = "loading"
+                        Task { @MainActor in await reloadLive() }
                     } else {
                         session.toast(L13Copy.notYet, haptic: .warning)
                     }

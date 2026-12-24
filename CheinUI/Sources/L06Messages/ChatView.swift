@@ -220,30 +220,41 @@ struct L06ChatView: View {
         }
     }
 
+    /// The name opens the profile; a live chat without a member id draws it as plain text.
+    @ViewBuilder
     var hero: some View {
-        Button { openProfile(model.peer) } label: {
-            VStack(spacing: 2) {
-                HStack(spacing: CheinRadius.xs / 2) {
-                    L06Label(peerName, style: .body, weight: .bold)
-                    if model.official {
-                        L06Label(CheinCopy(zh: "官方", en: "Official"), style: .caption, weight: .bold, color: CheinColor.primaryText)
-                            .padding(.horizontal, CheinRadius.xs / 2 + 2)
-                            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs / 2))
-                    }
-                }
-                if let statusLine {
-                    L06Label(statusLine, style: .caption, color: model.typing ? CheinColor.success : L06ChatInk.muted)
-                        .id(statusLine.zh)
-                        .transition(.opacity)
+        let label = Text([peerName.text(lang), statusLine?.text(lang)].compactMap { $0 }.joined(separator: ", "))
+        if live.isOn && liveMember(model.peer) == nil {
+            heroName
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+        } else {
+            Button { openProfile(model.peer) } label: { heroName }
+                .buttonStyle(.plain)
+                .accessibilityLabel(label)
+        }
+    }
+
+    private var heroName: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: CheinRadius.xs / 2) {
+                L06Label(peerName, style: .body, weight: .bold)
+                if model.official {
+                    L06Label(CheinCopy(zh: "官方", en: "Official"), style: .caption, weight: .bold, color: CheinColor.primaryText)
+                        .padding(.horizontal, CheinRadius.xs / 2 + 2)
+                        .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs / 2))
                 }
             }
-            .animation(CheinMotion.glass, value: statusLine?.zh)
-            .frame(maxWidth: .infinity)
-            .padding(.bottom, CheinRadius.s)
-            .contentShape(Rectangle())
+            if let statusLine {
+                L06Label(statusLine, style: .caption, color: model.typing ? CheinColor.success : L06ChatInk.muted)
+                    .id(statusLine.zh)
+                    .transition(.opacity)
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text([peerName.text(lang), statusLine?.text(lang)].compactMap { $0 }.joined(separator: ", ")))
+        .animation(CheinMotion.glass, value: statusLine?.zh)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, CheinRadius.s)
+        .contentShape(Rectangle())
     }
 
     /// The server sends no presence: a real chat says only what it knows.
