@@ -104,5 +104,16 @@ class OrganizerNoteTwoRows(unittest.TestCase):
         self.assertNotIn("lineLimit(1...", note)
 
 
+class SweepSwitchedOffButtons(unittest.TestCase):
+    """Sweep: the inbox 拒绝 / 接受职责 pills faded their label and fill one by one to 60 %."""
+
+    def test_inbox_pill_fades_once(self):
+        ops = read("L11OfficialOps.swift")
+        pill = ops[ops.index("private func pill("):ops.index("private enum Action")]
+        self.assertIn(".compositingGroup()\n        .opacity(enabled ? 1 : L11DockButton.offOpacity)", pill)
+        self.assertEqual(pill.count(".opacity("), 1)
+        self.assertNotIn("0.6)", pill)
+
+
 if __name__ == "__main__":
     unittest.main()

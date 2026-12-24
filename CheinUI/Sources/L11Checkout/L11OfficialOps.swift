@@ -420,10 +420,12 @@ struct OfficialInboxView: View {
                 .foregroundStyle(ink)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(fill, in: Capsule())
-                .opacity(enabled ? 1 : 0.6)
         }
         .buttonStyle(CheinPressStyle(.pill))
         .disabled(!enabled)
+        // `.r2-btn[disabled]{opacity:.4}`: the finished pill fades once, as one picture (CheinPressStyle adds none).
+        .compositingGroup()
+        .opacity(enabled ? 1 : L11DockButton.offOpacity)
     }
 
     private enum Action { case accept, decline, withdraw }
