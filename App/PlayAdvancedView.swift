@@ -92,7 +92,6 @@ import SwiftUI
     private var currentContent: some View {
         List {
             Section {
-                LabeledContent("playx.state") { PlayRuntimePhaseText(phase: model.phase) }
                 if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
                 if model.state == nil && model.phase == "loading" {
                     // MP advanced-game `ag__loading`.
@@ -201,7 +200,15 @@ import SwiftUI
                     Section {
                         Text(verbatim: state.playKit[kind]["title"].text ?? kind).cyText(.cardTitle)
                         if let description = state.playKit[kind]["description"].text { Text(verbatim: description) }
-                        Text("playx.advanced.specialGate").cyText(.bodyCompact)
+                        // Same as the stop page: a task this app cannot run is never a dead end.
+                        Text("playx.stop.cannotComplete").cyText(.bodyCompact)
+                            .accessibilityIdentifier("playx.stop.cannotComplete")
+                        CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") {
+                            Task { await model.refreshAuthoritative() }
+                        }
+                        .listRowBackground(Color.clear)
+                        .disabled(model.pending != nil)
+                        .accessibilityIdentifier("playx.stop.refresh")
                     }
                 }
                 if state.isMultiplayer {

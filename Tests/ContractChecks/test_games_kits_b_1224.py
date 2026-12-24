@@ -56,9 +56,50 @@ class SensorKitRefusedMicrophone(unittest.TestCase):
 class CompassDialLargeText(unittest.TestCase):
     def test_fixed_dial_caps_text_size(self):
         source = read(SENSOR)
-        dial = source[source.index('private var radarDial'):source.index('private var radialAura')]
+        dial = source[source.index('struct NativeCompassDial'):source.index('private var northMark')]
         self.assertIn('.dynamicTypeSize(...DynamicTypeSize.xxxLarge)', dial)
         self.assertLess(dial.index('.dynamicTypeSize('), dial.index('.frame(width: Self.dialSize, height: Self.dialSize)'))
+
+
+class CompassDrawnAsTheApprovedHTML(unittest.TestCase):
+    """Games lead 12-24, item 1: `K.compass` — 200 pt ring, 2 pt at 30 % white, N, two-tone needle, no colour."""
+
+    def dial(self):
+        source = read(SENSOR)
+        return source[source.index('struct NativeCompassDial'):source.index('/// MP `cy-play-calibrate`')]
+
+    def test_ring_needle_and_north(self):
+        dial = self.dial()
+        self.assertIn('private static let dialSize: CGFloat = 200', dial)
+        self.assertIn('.strokeBorder(Color.primary.opacity(aligned ? 1 : 0.3), lineWidth: 2)', dial)
+        self.assertIn('Text(verbatim: "N")', dial)
+        self.assertIn('Rectangle().fill(Color.primary)', dial)
+        self.assertIn('Rectangle().fill(Color.gray)', dial)
+        self.assertIn('.frame(width: 4, height: Self.needleLength)', dial)
+
+    def test_no_colour_glow_or_glass(self):
+        dial = self.dial()
+        for banned in ('NativeSensorTone', 'amber', '.blur(', '.shadow(', 'cyGlass', 'RadialGradient', 'LinearGradient'):
+            self.assertNotIn(banned, dial)
+        source = read(SENSOR)
+        board = source[source.index('private var compassBoard'):source.index('/// MP `g-figure` for the audio kits')]
+        self.assertNotIn('NativeSensorTone', board)
+        stage = source[source.index('private var compassUnavailableStage'):source.index('private var retry:')]
+        self.assertNotIn('cyGlass', stage)
+        self.assertNotIn('NativeSensorTone', stage)
+
+    def test_reduce_motion_and_one_voiceover_element(self):
+        dial = self.dial()
+        self.assertEqual(dial.count('.animation(reduceMotion ? nil : CYMotion.track'), 2)
+        self.assertIn('.accessibilityElement(children: .ignore)', dial)
+        self.assertIn('.accessibilityLabel(Text("playkit.compass.dial"))', dial)
+
+    def test_aligned_haptic_kept(self):
+        self.assertIn('.cyHapticEvent(.sensorCompassAlign, trigger: kind == .compass && stage.compass.aligned', read(SENSOR))
+
+    def test_html_line(self):
+        self.assertEqual(catalogue_value('playkit.compass.safe', 'zh-Hans'), '转动手机 · 注意脚下和车辆')
+        self.assertEqual(catalogue_value('playkit.compass.safe', 'en'), 'Turn your phone · Watch your step and traffic')
 
 
 class CameraKitsHaptics(unittest.TestCase):
@@ -91,9 +132,9 @@ class PhotoCaptureBarLargeText(unittest.TestCase):
 
 class PlayTaskCopy(unittest.TestCase):
     def test_compass_line_names_no_colour(self):
-        # The native needle is amber (green once aligned), never red.
-        self.assertEqual(catalogue_value('playkit.compass.how', 'zh-Hans'), '把箭头转到顶上的白线')
-        self.assertEqual(catalogue_value('playkit.compass.how', 'en'), 'Turn until the arrow meets the line at the top')
+        # The needle is white and grey; there is no line at the top of the ring.
+        self.assertEqual(catalogue_value('playkit.compass.how', 'zh-Hans'), '把箭头转到正上方')
+        self.assertEqual(catalogue_value('playkit.compass.how', 'en'), 'Turn until the arrow points straight up')
 
     def test_timed_round_has_no_server_word(self):
         self.assertEqual(catalogue_value('playkit.timedRound', 'zh-Hans'), '限时挑战')
@@ -114,6 +155,98 @@ class SpatialTitleLargeText(unittest.TestCase):
         bar = source[source.index('private var topBar'):source.index('private var statusCard')]
         self.assertNotIn('.lineLimit(1)', bar)
         self.assertIn('.lineLimit(2)', bar)
+
+
+class ScanViewfinder(unittest.TestCase):
+    """Games lead 12-24, items 2 and 3."""
+
+    def test_viewfinder_box_above_scan_button(self):
+        source = read(CAMERA)
+        box = source[source.index('private struct CameraScanViewfinder'):source.index('private struct CameraScanBubble')]
+        self.assertIn('private static let height: CGFloat = 240', box)
+        self.assertEqual(box.count('RoundedRectangle(cornerRadius: 22, style: .continuous)'), 3)
+        self.assertIn('.fill(Color.black)', box)
+        self.assertIn('.frame(width: 170, height: 170)', box)
+        self.assertIn('Rectangle().fill(Color.white)', box)
+        self.assertIn('.accessibilityHidden(true)', box)
+        self.assertIn('.onAppear { sweep(!reduceMotion) }', box)
+        self.assertIn('withTransaction(still) { sweeping = false }', box)
+        scan = source[source.index('struct CameraScanInput'):source.index('// MARK: - Album')]
+        body = scan[scan.index('var body: some View'):]
+        self.assertLess(body.index('CameraScanViewfinder()'), body.index('scanButton.buttonStyle('))
+
+    def test_no_camera_has_a_way_on(self):
+        source = read(CAMERA)
+        way = source[source.index('private var noCameraWayOn'):source.index('var body: some View {\n        // One row carries the cover')]
+        self.assertIn('Label("playkit.camera.gated", systemImage: "camera")', way)
+        self.assertLess(way.index('CameraKitSettings.cameraRefused'), way.index('Button("playx.refresh", action: refresh)'))
+        self.assertIn('Button("playkit.scan.goSettings") { openURL(url) }', way)
+        self.assertIn('return status == .denied || status == .restricted', source)
+        self.assertIn('import AVFoundation', source)
+        self.assertIn('refresh: { Task { await model.refreshAuthoritative() } },', source)
+        self.assertNotIn('Section { Label("playkit.camera.gated", systemImage: "camera") }\n        }\n    }\n    @ViewBuilder private func cameraPhotoInput', source)
+
+
+class SpatialPurposeAndHaptic(unittest.TestCase):
+    """Games lead 12-24, items 4 and 5."""
+
+    def test_purpose_is_one_short_sentence(self):
+        zh = catalogue_value('playkitSpatial.purposeDetail', 'zh-Hans')
+        en = catalogue_value('playkitSpatial.purposeDetail', 'en')
+        self.assertEqual(zh, '相机用来把作品放进眼前的画面。')
+        self.assertEqual(en, 'The camera places the artwork in your view.')
+        self.assertNotIn('上传', zh)
+        self.assertEqual(zh.count('。'), 1)
+
+    def test_haptic_after_the_camera_cover_closed(self):
+        source = read(SPATIAL)
+        host = source[source.index('struct PlayKitSpatialSurfaceHost'):source.index('private var topBar')]
+        self.assertNotIn('cyHaptic', host)
+        self.assertIn('if next == .placed { onPlaced?() }', host)
+        button = source[source.index('struct PlayKitSpatialRevealButton'):source.index('enum PlayKitSpatialCamera')]
+        dismiss = button[button.index('.cyFullScreenCover(item: $prepared, onDismiss: {'):button.index('}) { item in')]
+        self.assertIn('guard placedInSession else { return }', dismiss)
+        self.assertIn('CYHaptics.success.play()', dismiss)
+        self.assertIn('onPlaced: { placedInSession = true }', button)
+
+
+class StopPackWayOn(unittest.TestCase):
+    """Games lead 12-24, item 6."""
+
+    def test_no_phase_row_and_unknown_kit_refresh(self):
+        source = read(ADVANCED)
+        self.assertNotIn('LabeledContent("playx.state")', source)
+        self.assertNotIn('playx.advanced.specialGate', source)
+        unknown = source[source.index('PlayAdvancedKitSheet.ownKeys.contains($0)'):source.index('if state.isMultiplayer')]
+        self.assertIn('Text("playx.stop.cannotComplete")', unknown)
+        self.assertIn('CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise")', unknown)
+        self.assertIn('Task { await model.refreshAuthoritative() }', unknown)
+
+
+class BallShakeNotices(unittest.TestCase):
+    """Games lead 12-24, item 7: no 重新开始会重新校准 explanations."""
+
+    def test_notices_are_short(self):
+        expected = {
+            'playkit.ball.notice.interrupted': ('本次已中断', 'This run was interrupted'),
+            'playkit.ball.notice.readLost': ('动作读取已中断', 'Motion reading stopped'),
+            'playkit.ball.notice.unavailable': ('无法读取手机动作', "Can't read the phone's motion"),
+        }
+        for key, (zh, en) in expected.items():
+            self.assertEqual(catalogue_value(key, 'zh-Hans'), zh)
+            self.assertEqual(catalogue_value(key, 'en'), en)
+        source = read(SENSOR)
+        self.assertNotIn('重新校准', source)
+        self.assertNotIn('recalibrates', source)
+        self.assertIn('locale.pick("动作读取未能开始", "Motion reading couldn’t start")', source)
+
+
+class AlbumClosesItself(unittest.TestCase):
+    """Games lead 12-24, item 8: the 1.2 s self-close stays."""
+
+    def test_self_close_kept(self):
+        source = read(CAMERA)
+        self.assertIn('try? await Task.sleep(for: .milliseconds(1200))', source)
 
 
 if __name__ == '__main__':

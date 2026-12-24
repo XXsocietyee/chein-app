@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import CoreMotion
 import UIKit
 import VisionKit
@@ -11,6 +12,11 @@ import VisionKit
 
 @MainActor private enum CameraKitSettings {
     static var url: URL? { URL(string: UIApplication.openSettingsURLString) }
+    /// The player (or a device policy) turned the camera off for this app.
+    static var cameraRefused: Bool {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        return status == .denied || status == .restricted
+    }
 }
 
 // MARK: - Photo capture (photocheck, objectcard capture)
@@ -297,6 +303,8 @@ import VisionKit
     @Environment(\.locale) private var locale
     let identity: String
     let enabled: Bool
+    /// The way on when this phone has neither a camera nor a live scanner (and the camera was not refused): 刷新.
+    var refresh: (() -> Void)? = nil
     let onDirty: () -> Void
     let onCode: (String) -> Void
     @State private var purpose = false
@@ -329,13 +337,28 @@ import VisionKit
         .disabled(!enabled || model.busy || (!liveScannerAvailable && !model.supports(.scan)))
         .accessibilityIdentifier("playkit.scan.capture")
     }
+    /// 相机暂不可用 is never a dead end: 去设置 when the camera was refused, otherwise 刷新.
+    @ViewBuilder private var noCameraWayOn: some View {
+        Label("playkit.camera.gated", systemImage: "camera")
+        if CameraKitSettings.cameraRefused, let url = CameraKitSettings.url {
+            Button("playkit.scan.goSettings") { openURL(url) }
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("playkit.scan.gatedSettings")
+        } else if let refresh {
+            Button("playx.refresh", action: refresh)
+                .buttonStyle(.cy(.secondary))
+                .accessibilityIdentifier("playkit.scan.refresh")
+        }
+    }
     var body: some View {
         // One row carries the cover, dialog and lifecycle (see `CameraPhotoInput`).
         Section {
             VStack(alignment: .leading, spacing: 12) {
+                // Approved HTML `K.scan`: the viewfinder box above 扫码 (a picture, hidden from VoiceOver).
+                CameraScanViewfinder()
                 // One white primary at a time: 扫码 until a code is captured, then 提交 below.
                 scanButton.buttonStyle(.cy(code == nil ? .primary : .secondary))
-                if !liveScannerAvailable, !model.supports(.scan) { Label("playkit.camera.gated", systemImage: "camera") }
+                if !liveScannerAvailable, !model.supports(.scan) { noCameraWayOn }
                 if model.busy { ProgressView("playkit.scan.working") }
                 if let code {
                     Label("playkit.scan.captured", systemImage: "qrcode")
@@ -714,6 +737,47 @@ import VisionKit
     func stop() {
         manager.stopDeviceMotionUpdates()
         pitch = 0; roll = 0; base = nil
+    }
+}
+
+/// Approved HTML `K.scan` viewfinder: 240 pt high, 22 pt corners, dark, a 170 pt white frame and one white line moving
+/// between 30 % and 70 % of the height. Reduce Motion: the line stands still. A picture: hidden from VoiceOver.
+private struct CameraScanViewfinder: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var sweeping = false
+    private static let height: CGFloat = 240
+    /// 30 % → 70 % of the height, measured from the centre.
+    private static let travel: CGFloat = height * 0.2
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.black)
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.8), lineWidth: 3)
+                    .frame(width: 170, height: 170)
+            }
+            .overlay {
+                Rectangle().fill(Color.white)
+                    .frame(height: 2)
+                    .padding(.horizontal, 56)
+                    .offset(y: sweeping ? Self.travel : -Self.travel)
+            }
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.height)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityHidden(true)
+        .onAppear { sweep(!reduceMotion) }
+        .onChange(of: reduceMotion) { _, reduce in sweep(!reduce) }
+    }
+
+    private func sweep(_ on: Bool) {
+        if on {
+            withAnimation(.linear(duration: 1.5).repeatForever(autoreverses: true)) { sweeping = true }
+        } else {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { sweeping = false }
+        }
     }
 }
 
@@ -1115,11 +1179,18 @@ extension PlayKitScreen {
                 }
             }
         } else if let device {
-            CameraScanInput(model: device, identity: cameraEvidenceIdentity, enabled: enabled, onDirty: { dirty = true }) { code in
+            CameraScanInput(model: device, identity: cameraEvidenceIdentity, enabled: enabled,
+                            refresh: { Task { await model.refreshAuthoritative() } },
+                            onDirty: { dirty = true }) { code in
                 nativePrepare("SUBMIT_SCAN", ["code": .string(code)])
             }
         } else {
-            Section { Label("playkit.camera.gated", systemImage: "camera") }
+            Section {
+                Label("playkit.camera.gated", systemImage: "camera")
+                Button("playx.refresh") { Task { await model.refreshAuthoritative() } }
+                    .buttonStyle(.cy(.secondary))
+                    .accessibilityIdentifier("playkit.scan.refresh")
+            }
         }
     }
     @ViewBuilder private func cameraPhotoInput(frame: PlayKitPhotoFrame? = nil, continueWithout: (() -> Void)? = nil,

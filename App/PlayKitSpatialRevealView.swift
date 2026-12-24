@@ -17,6 +17,8 @@ import simd
     @State private var issue: PlayKitSpatialError?
     @State private var prepared: Prepared?
     @State private var failedThisVisit = false
+    /// The artwork was placed in this AR visit; the success haptic waits until the camera cover has closed (§3.9).
+    @State private var placedInSession = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
@@ -53,10 +55,15 @@ import simd
                 purpose = false
             }
         )
-        .cyFullScreenCover(item: $prepared) { item in
+        .cyFullScreenCover(item: $prepared, onDismiss: {
+            // NATIVE-RULES §3.9: no haptics while the camera runs. The cover is gone, so the AR session has ended.
+            guard placedInSession else { return }
+            placedInSession = false
+            CYHaptics.success.play()
+        }) { item in
             PlayKitSpatialSurfaceHost(prepared: item, reduceMotion: reduceMotion, close: { prepared = nil }, fallback: {
                 prepared = nil; failedThisVisit = true; issue = .deviceUnavailable
-            }).privacySensitive()
+            }, onPlaced: { placedInSession = true }).privacySensitive()
         }
         .onChange(of: identity) { _, _ in cancel(); failedThisVisit = false; issue = nil }
         .onChange(of: active) { _, value in if !value { cancel() } }
@@ -70,7 +77,7 @@ import simd
     private func prepare() {
         guard active, !working, !failedThisVisit, let configuration, ARWorldTrackingConfiguration.isSupported,
               let purpose = Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String, !purpose.isEmpty else { return }
-        generation = UUID(); let token = generation; working = true; issue = nil
+        generation = UUID(); let token = generation; working = true; issue = nil; placedInSession = false
         loadTask = Task {
             do {
                 let image = try await PlayKitSpatialAssets.loadImage(configuration.imageURL, approvedHosts: approval.artworkHosts)
@@ -133,6 +140,8 @@ import simd
     let close: () -> Void; let fallback: () -> Void
     /// The creator's 在 AR 里试放 never falls back on its own: there is no overlay to fall back to.
     var givesUp = true
+    /// Told once the artwork is placed. The host plays no haptic while the camera runs (NATIVE-RULES §3.9).
+    var onPlaced: (() -> Void)? = nil
     @State private var phase = PlayKitSpatialPlacement.Phase.searching
     @State private var coaching = true
     @State private var limited: String?
@@ -162,7 +171,9 @@ import simd
         .cyPlainPlayer()
         .cyMotion(.smooth, value: phase)
         .cyMotion(.smooth, value: coaching)
-        .cyHaptic(.success, trigger: phase == .placed, where: CYHapticTransition.turnedOn)
+        .onChange(of: phase) { (_: PlayKitSpatialPlacement.Phase, next: PlayKitSpatialPlacement.Phase) in
+            if next == .placed { onPlaced?() }
+        }
         .task {
             // MP `AR_GIVE_UP_MS`: 15 s without a placement falls back to the screen overlay.
             guard givesUp else { return }

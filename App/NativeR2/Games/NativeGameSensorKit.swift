@@ -235,10 +235,10 @@ import SwiftUI
             }
         }
         // MP `bl__notice`: hidden while a team challenge is closed.
-        // A start failure (`holdAccelerometer` fail) is 动作读取未能开始，重新开始会重新校准。
+        // A start failure (`holdAccelerometer` fail) is 动作读取未能开始 (no explanation after it).
         if let issue = stage.issue, challenge["success"].bool != true, (challenge["disabledReason"].text ?? "").isEmpty {
             if issue == .sensorUnavailable {
-                Text(verbatim: locale.pick("动作读取未能开始，重新开始会重新校准。", "Motion reading could not start. Starting again recalibrates."))
+                Text(verbatim: locale.pick("动作读取未能开始", "Motion reading couldn’t start"))
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("playkit.sensor.issue")
             } else if let key = issueKey(issue) {
                 Text(key).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("playkit.sensor.issue")
@@ -418,20 +418,20 @@ import SwiftUI
                 .cyText(.dataXL)
                 .monospacedDigit()
                 .contentTransition(.numericText())
-                .foregroundStyle(stage.compass.aligned ? NativeSensorTone.ok : (skin?.ink.swiftUIColor ?? .primary))
+                .foregroundStyle(skin?.ink.swiftUIColor ?? .primary)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(Text("playkit.compass.heading"))
                 .accessibilityValue(Text(verbatim: "\(Int(heading.rounded()) % 360)°"))
         }
         compassStatus(noData: noData)
         if stage.phase == .running, stage.compass.heading != nil, stage.compass.lowAccuracy {
-            Text("playkit.compass.lowAccuracy").foregroundStyle(NativeSensorTone.caution).frame(maxWidth: .infinity)
+            Text("playkit.compass.lowAccuracy").foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
         if stage.phase == .running, stage.compass.driftHint, !noData {
             let canSkip = segment["canSkip"].bool == true
             VStack(spacing: 8) {
                 Text(LocalizedStringKey(canSkip ? "playkit.compass.drift.skip" : "playkit.compass.drift.retry"))
-                    .foregroundStyle(NativeSensorTone.caution)
+                    .foregroundStyle(.secondary)
                 if canSkip, segment["done"].bool != true {
                     // MP `onDriftSkip`: stop the run, then ask the server to skip.
                     Button("playkit.compass.drift.skipButton") { stage.interrupt(.interrupted); askSkip() }
@@ -445,9 +445,9 @@ import SwiftUI
         if segment["done"].bool == true, !skipped {
             Label("playkit.compass.doneMark", systemImage: "checkmark")
                 .font(.headline.weight(.heavy))
-                .foregroundStyle(NativeSensorTone.ok)
+                .foregroundStyle(.primary)
                 .padding(.horizontal, 22).frame(minHeight: 52)
-                .overlay(Capsule().strokeBorder(NativeSensorTone.ok.opacity(0.6), lineWidth: 1.5))
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.6), lineWidth: 1.5))
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(Text("playkit.compass.doneA11y"))
         }
@@ -464,7 +464,7 @@ import SwiftUI
             if stage.phase == .running, stage.compass.aligned {
                 Text("playkit.compass.holdLeft \(decimal(max(0, stage.compass.holdSeconds - stage.compass.heldSeconds)))")
                     .font(.title3.weight(.heavy)).monospacedDigit()
-                    .foregroundStyle(NativeSensorTone.ok)
+                    .foregroundStyle(.primary)
             } else if noData {
                 Text("playkit.compass.noData").foregroundStyle(.secondary).accessibilityIdentifier("playkit.sensor.issue")
             } else if stage.phase == .measured, !done {
@@ -564,58 +564,31 @@ import SwiftUI
         }
     }
 
+    /// No heading sensor: the dimmed ring, the target bearing and the reason. Plain content, no glass (R5).
     private var compassUnavailableStage: some View {
         VStack(spacing: CYDS.Space.x4) {
             NativeCompassDial(compass: stage.compass, running: false, reduceMotion: reduceMotion, dimmed: true)
             if stage.compass.target > 0 {
-                HStack(spacing: CYDS.Space.x2) {
-                    Image(systemName: "scope")
-                        .cyText(.caption, weight: .semibold)
-                        .foregroundStyle(NativeSensorTone.caution)
-                        .accessibilityHidden(true)
-                    Text("playkit.compass.target")
-                        .cyText(.caption, weight: .medium)
-                        .foregroundStyle(CYDS.Tone.text2)
-                    Text(verbatim: "\(Int(stage.compass.target))°")
-                        .cyText(.caption, weight: .bold, monospacedDigit: true)
-                        .foregroundStyle(CYDS.Tone.text)
+                LabeledContent {
+                    Text(verbatim: "\(Int(stage.compass.target))°").monospacedDigit()
+                } label: {
+                    Label("playkit.compass.target", systemImage: "scope")
                 }
-                .padding(.horizontal, CYDS.Space.x3)
-                .padding(.vertical, CYDS.Space.x1 + 2)
-                .cyGlass(in: Capsule(style: .continuous))
-                .overlay(Capsule(style: .continuous).strokeBorder(CYDS.Tone.text.opacity(0.14), lineWidth: 1))
+                .foregroundStyle(.secondary)
             }
             VStack(spacing: CYDS.Space.x1) {
                 Label("nativeGames.permission.sensor", systemImage: "sensor")
                     .cyText(.cardTitle)
-                    .foregroundStyle(CYDS.Tone.text)
+                    .foregroundStyle(.primary)
                 Text("playkit.sensor.error.configurationUnavailable")
                     .cyText(.bodyCompact)
-                    .foregroundStyle(CYDS.Tone.text2)
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            .padding(.horizontal, CYDS.Space.x3)
             .accessibilityIdentifier("playkit.sensor.issue")
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, CYDS.Space.x5)
-        .padding(.horizontal, CYDS.Space.x4)
-        .background(
-            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                .fill(CYDS.Tone.card)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [CYDS.Tone.text.opacity(0.18), CYDS.Tone.text.opacity(0.04)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 1
-                )
-        )
-        .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
+        .padding(.vertical, CYDS.Space.x4)
     }
 
     private var retry: (() -> Void)? {
@@ -800,238 +773,65 @@ extension NativeGameVerdictLine {
 }
 
 
-/// MP `cp__dial`: the dial is the phone's facing (top = where you face). The rose turns with the heading, the white
-/// Spatial dark radar dial stage (`220×220pt`): concentric radar rings, 24 radial tick marks,
-/// crisp N/E/S/W cardinal indicators, glowing amber/green target sector arc, and animated compass needle.
-/// Supports a stylized dimmed instrument state when the sensor is unavailable.
+/// Approved HTML `K.compass` (proto/pages/gameplay/kits.js): a 200 pt ring (2 pt, white 30 %), N at the top of the
+/// rose, a two-tone needle (white tip, grey tail; `.primary` is white in the player's dark scheme and stays visible on a
+/// light theme look). No colour, glow or glass. The needle points at the target relative to
+/// where the phone faces (up = facing it); the rose turns with the heading so N keeps pointing north once a heading
+/// exists. Aligned: the ring turns solid white. Reduce Motion: needle and rose jump without animation.
 @MainActor struct NativeCompassDial: View {
     let compass: PlayKitCompassRun
     let running: Bool
     let reduceMotion: Bool
     var dimmed: Bool = false
 
-    private static let dialSize: CGFloat = 220
-    private static let amberGlow = NativeSensorTone.caution
-
+    private static let dialSize: CGFloat = 200
+    private static let needleLength: CGFloat = 80
     private var hasHeading: Bool { compass.heading != nil }
-    private var sectorColor: Color { compass.aligned ? NativeSensorTone.ok : Self.amberGlow }
-    private var needleTone: Color { compass.aligned ? NativeSensorTone.ok : Self.amberGlow }
-    private var needleAngle: Double {
-        if hasHeading { return compass.needleDegrees }
-        return dimmed ? -28 : 0
-    }
+    private var aligned: Bool { running && compass.aligned && !dimmed }
 
     var body: some View {
-        Group {
-            if dimmed {
-                radarDial
-            } else {
-                radarDial
-                    .padding(.vertical, CYDS.Space.x5)
-                    .padding(.horizontal, CYDS.Space.x4)
-                    .frame(maxWidth: .infinity)
-                    .background(
-                        RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                            .fill(CYDS.Tone.card)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [CYDS.Tone.text.opacity(0.18), CYDS.Tone.text.opacity(0.04)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                ),
-                                lineWidth: 1
-                            )
-                    )
-                    .cyGlass(in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-            }
+        ZStack {
+            Circle()
+                .strokeBorder(Color.primary.opacity(aligned ? 1 : 0.3), lineWidth: 2)
+            northMark
+                .rotationEffect(.degrees(hasHeading ? compass.roseDegrees : 0))
+                .animation(reduceMotion ? nil : CYMotion.track, value: compass.roseDegrees)
+            needle
+                .rotationEffect(.degrees(hasHeading ? compass.needleDegrees : 0))
+                .animation(reduceMotion ? nil : CYMotion.track, value: compass.needleDegrees)
         }
+        .opacity(dimmed ? 0.5 : 1)
+        .animation(reduceMotion ? nil : CYMotion.fade, value: aligned)
+        // The N letter sits in a fixed 200 pt ring (the dial is one VoiceOver element): past xxxLarge it would
+        // cover the needle, so the dial stops growing there.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .frame(width: Self.dialSize, height: Self.dialSize)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CYDS.Space.x2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("playkit.compass.dial"))
     }
 
-    private var radarDial: some View {
-        ZStack {
-            radialAura
-            concentricRings
-            targetSectorArc
-            if running, compass.aligned {
-                Circle()
-                    .trim(from: 0, to: min(1, compass.heldSeconds / max(0.1, compass.holdSeconds)))
-                    .stroke(NativeSensorTone.ok, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(3)
-            }
-            radarRose
-                .rotationEffect(.degrees(hasHeading ? compass.roseDegrees : 0))
-                .animation(reduceMotion ? nil : CYMotion.track, value: compass.roseDegrees)
-            lubberMark
-            needle
-                .rotationEffect(.degrees(needleAngle))
-                .animation(reduceMotion ? nil : CYMotion.track, value: compass.needleDegrees)
-                .opacity(dimmed ? 0.65 : (hasHeading ? 1 : 0.72))
-            centerPivot
+    /// HTML `<b style="position:absolute;top:8px">N</b>`.
+    private var northMark: some View {
+        VStack {
+            Text(verbatim: "N")
+                .cyText(.label, weight: .bold)
+                .foregroundStyle(Color.primary)
+            Spacer(minLength: 0)
         }
-        // The N/E/S/W letters and the needle sit in a fixed 220 pt dial (hidden from VoiceOver as one element):
-        // past xxxLarge they would cover the rings, so the dial stops growing there.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.top, 8)
         .frame(width: Self.dialSize, height: Self.dialSize)
-        .frame(maxWidth: .infinity)
     }
 
-    private var radialAura: some View {
-        Circle()
-            .fill(
-                RadialGradient(
-                    colors: [
-                        sectorColor.opacity(dimmed ? 0.14 : (compass.aligned ? 0.28 : 0.20)),
-                        Color.white.opacity(dimmed ? 0.03 : 0.05),
-                        Color.clear
-                    ],
-                    center: .center,
-                    startRadius: 10,
-                    endRadius: 112
-                )
-            )
-            .frame(width: Self.dialSize, height: Self.dialSize)
-    }
-
-    private var concentricRings: some View {
-        ZStack {
-            Circle()
-                .fill(NativeSensorTone.field.opacity(0.88))
-            Circle()
-                .strokeBorder(Color.white.opacity(dimmed ? 0.16 : 0.24), lineWidth: 1.5)
-            Circle()
-                .strokeBorder(Color.white.opacity(dimmed ? 0.09 : 0.13), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                .frame(width: 152, height: 152)
-            Circle()
-                .strokeBorder(Color.white.opacity(dimmed ? 0.08 : 0.11), lineWidth: 1)
-                .frame(width: 88, height: 88)
-            Rectangle()
-                .fill(Color.white.opacity(0.06))
-                .frame(width: Self.dialSize - 24, height: 1)
-            Rectangle()
-                .fill(Color.white.opacity(0.06))
-                .frame(width: 1, height: Self.dialSize - 24)
-        }
-    }
-
-    private var targetSectorArc: some View {
-        let span = min(1, max(0.06, compass.tolerance / 180))
-        let startDeg = -90 - max(10, compass.tolerance)
-        return ZStack {
-            Circle()
-                .trim(from: 0, to: span)
-                .stroke(sectorColor.opacity(dimmed ? 0.22 : 0.34), style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                .rotationEffect(.degrees(startDeg))
-                .padding(10)
-                .blur(radius: 4)
-            Circle()
-                .trim(from: 0, to: span)
-                .stroke(
-                    LinearGradient(
-                        colors: [Color.white.opacity(dimmed ? 0.55 : 0.9), sectorColor.opacity(dimmed ? 0.6 : 0.95)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    ),
-                    style: StrokeStyle(lineWidth: 4, lineCap: .round)
-                )
-                .rotationEffect(.degrees(startDeg))
-                .padding(10)
-        }
-    }
-
-    private var radarRose: some View {
-        ZStack {
-            ForEach(0..<24, id: \.self) { index in
-                let isCardinal = index % 6 == 0
-                let isMid = index % 2 == 0
-                VStack {
-                    Capsule()
-                        .fill(
-                            isCardinal
-                                ? Color.white.opacity(dimmed ? 0.55 : 0.85)
-                                : Color.white.opacity(isMid ? (dimmed ? 0.24 : 0.42) : (dimmed ? 0.14 : 0.22))
-                        )
-                        .frame(width: isCardinal ? 2 : 1.25, height: isCardinal ? 11 : (isMid ? 7 : 4.5))
-                    Spacer()
-                }
-                .padding(.top, 14)
-                .rotationEffect(.degrees(Double(index) * 15))
-            }
-            cardinalLabel("playkit.compass.north", degrees: 0, isNorth: true)
-            cardinalLabel("playkit.compass.east", degrees: 90, isNorth: false)
-            cardinalLabel("playkit.compass.south", degrees: 180, isNorth: false)
-            cardinalLabel("playkit.compass.west", degrees: 270, isNorth: false)
-        }
-    }
-
-    private func cardinalLabel(_ key: LocalizedStringKey, degrees: Double, isNorth: Bool) -> some View {
-        VStack {
-            Text(key)
-                .cyText(.caption, weight: .bold)
-                .foregroundStyle(isNorth ? Self.amberGlow.opacity(dimmed ? 0.72 : 1) : Color.white.opacity(dimmed ? 0.52 : 0.78))
-                .rotationEffect(.degrees(-degrees))
-            Spacer()
-        }
-        .padding(.top, 29)
-        .rotationEffect(.degrees(degrees))
-    }
-
-    private var lubberMark: some View {
-        VStack {
-            Capsule()
-                .fill(Color.white.opacity(dimmed ? 0.55 : 0.92))
-                .frame(width: 2.5, height: 14)
-            Spacer()
-        }
-        .padding(.top, 2)
-    }
-
+    /// HTML `.gameplay-needle`: 4 × 80 pt, two tones split in the middle (white towards the target, grey behind).
     private var needle: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 2) {
-                Image(systemName: "arrowtriangle.up.fill")
-                    .cyText(.label)
-                    .foregroundStyle(needleTone)
-                    .shadow(color: needleTone.opacity(0.65), radius: 5)
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [needleTone, Color.white.opacity(0.65)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .frame(width: 2.5, height: 42)
-            }
-            .padding(.top, 46)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-
-            VStack(spacing: 0) {
-                Capsule()
-                    .fill(Color.white.opacity(0.24))
-                    .frame(width: 2, height: 24)
-                Spacer()
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
+            Rectangle().fill(Color.primary)
+            Rectangle().fill(Color.gray)
         }
-        .accessibilityHidden(true)
-    }
-
-    private var centerPivot: some View {
-        ZStack {
-            Circle()
-                .fill(Color.white.opacity(dimmed ? 0.75 : 0.95))
-                .frame(width: 11, height: 11)
-                .shadow(color: needleTone.opacity(0.45), radius: 4)
-            Circle()
-                .fill(CYDS.Tone.bg)
-                .frame(width: 4, height: 4)
-        }
+        .frame(width: 4, height: Self.needleLength)
+        .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
     }
 }
 
