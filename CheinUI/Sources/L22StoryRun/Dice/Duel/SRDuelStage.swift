@@ -172,7 +172,7 @@ private struct SRDuelActions: View {
             HStack(spacing: CGFloat(SRDuelAskType.gap)) {
                 Button { director.acceptTapped() } label: {
                     SRDuelLabel(text: "认了", size: 16, weight: .medium, isBusy: director.isBusy, color: director.ink.ink)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, CGFloat(SRDuelAskType.inset))
                         .frame(width: CGFloat(part.quit), height: CGFloat(SRDuelAskType.height))
                         .background(SRDuelAskType.plate.fill(Color(duel: director.ink.panel)))
                 }
@@ -247,12 +247,12 @@ private struct SRDuelWaiting: View {
 
 /// 「认了」和「再掷」那一排的尺寸，照网页 .is-ask 最后生效的那几条。
 enum SRDuelAskType {
-    static let height = 76.0, gap = 10.0, side = 24.0, word = 17.0, wordGap = 8.0, costGap = 7.0, starGap = 1.0, arrow = 8.0
+    static let height = 76.0, gap = 10.0, side = 24.0, inset = 6.0, word = 17.0, wordGap = 8.0, costGap = 7.0, starGap = 1.0, arrow = 8.0
     static var plate: RoundedRectangle { RoundedRectangle(cornerRadius: 26) }
-    /// 左边占 1 份，右边占 2.2 份。
+    /// 左边占 1 份，右边占 2.2 份；网页是先扣掉「认了」两边的空再分，所以它实际宽一点。
     static func widths(_ screen: Double) -> (quit: Double, again: Double) {
-        let one = max(0, screen - side * 2 - gap) / 3.2
-        return (one, one * 2.2)
+        let one = max(0, screen - side * 2 - gap - inset * 2) / 3.2
+        return (one + inset * 2, one * 2.2)
     }
     /// 四颗、五颗时小一号，375 宽才放得下。
     static func edge(_ luck: Int) -> Double { luck > 3 ? 17 : 20 }
