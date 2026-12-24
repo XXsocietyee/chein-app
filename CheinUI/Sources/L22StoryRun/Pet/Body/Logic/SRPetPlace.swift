@@ -39,6 +39,14 @@ struct SRPetPlace: Equatable, Sendable {
     static func == (a: Self, b: Self) -> Bool { a.cell == b.cell && a.shadow == b.shadow && a.scaleX == b.scaleX && a.scaleY == b.scaleY && a.shear == b.shear && a.head == b.head && a.speech == b.speech }
 
     /// 气泡中间放在哪：跟着头，但不出屏；尾巴再往回挪，始终指着头。
+    /// 屏幕窄、矮的时候气泡缩一号，网页同一套尺寸。letter 字多大，line 一行多高，above、side 是字到边，most 是字最宽多少，top 是最高到哪。
+    struct Say: Equatable, Sendable { var letter = 16.0, line = 24.0, above = 13.0, side = 18.0, most = 234.0, top = 112.0 }
+    static func say(width: Double, height: Double) -> Say {
+        let narrow = width < 350, low = height < 620, side = narrow || low ? 14.0 : 18, most = min(270, width - 28) - side * 2
+        if low { return Say(letter: 13, line: 18, above: 6, side: side, most: most, top: 98) }
+        return narrow ? Say(letter: 14, line: 21, above: 9, side: side, most: most) : Say(most: most)
+    }
+
     static func bubble(head: (x: Double, y: Double), width: Double, height: Double, screen: Double, top: Double, shift: Double = 18, gap: Double = 12) -> (x: Double, y: Double, tail: Double) {
         let margin = 14.0, x = min(max(head.x + shift, width / 2 + margin), max(width / 2 + margin, screen - width / 2 - margin))
         let reach = max(0, width / 2 - 22)

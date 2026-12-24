@@ -36,6 +36,10 @@ final class SRPetPlaceTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(b.x - w / 2, 13.9); XCTAssertLessThanOrEqual(b.x + w / 2, screen - 13.9); XCTAssertGreaterThanOrEqual(b.y - 24, 60)
             XCTAssertLessThanOrEqual(abs(b.tail), max(0, w / 2 - 22))
         } } }
+        // 窄屏、矮屏缩一号，照网页 is-nar、is-low。
+        XCTAssertEqual(SRPetPlace.say(width: 390, height: 844), .init())
+        XCTAssertEqual(SRPetPlace.say(width: 320, height: 700), .init(letter: 14, line: 21, above: 9, side: 14, most: 242))
+        XCTAssertEqual(SRPetPlace.say(width: 320, height: 568), .init(letter: 13, line: 18, above: 6, side: 14, most: 242, top: 98))
         XCTAssertEqual(SRPetPlace.bubble(head: (190, 400), width: 120, height: 48, screen: 390, top: 60).tail, -18)
     }
     /// 八个单位以内脚不打滑：一秒走多远，正好是脚迈出去那么远。

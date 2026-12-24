@@ -139,7 +139,7 @@ struct SRDuelRow: View {
     private var slip: some View {
         // 网页是一张 290 宽、字号 34 的纸缩到 0.138 倍。
         SRDuelAtMost(height: .infinity) {
-            Text(director.input.clue).font(.system(size: 4.69, weight: .semibold)).multilineTextAlignment(.center)
+            Text(SRWrap.fold(director.input.clue, per: 7.4)).font(.system(size: 4.69, weight: .semibold)).multilineTextAlignment(.center)
                 .lineSpacing(SRDuelFont.spacing(4.69, SRDuelType.slip)).duelLine(4.69, SRDuelType.slip)
                 .foregroundStyle(Color(duel: SRDuelInk.paperInk))
         }

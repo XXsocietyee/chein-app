@@ -424,8 +424,9 @@ struct SRPetView: View {
                 Button(controller.pet.name, action: onTap).buttonStyle(SRPetHit()).frame(width: t.width, height: t.height).offset(x: t.x, y: t.y)
             }
             if let bubble = controller.bubble {
-                let at = SRPetPlace.bubble(head: (bubble.x, bubble.y), width: size.width, height: size.height, screen: controller.camera.width, top: top)
-                SRPetBubble(text: bubble.text, tail: at.tail)
+                let say = SRPetPlace.say(width: controller.camera.width, height: controller.camera.height)
+                let at = SRPetPlace.bubble(head: (bubble.x, bubble.y), width: size.width, height: size.height, screen: controller.camera.width, top: min(top, say.top))
+                SRPetBubble(text: bubble.text, tail: at.tail, say: say)
                     .fixedSize()
                     .background { GeometryReader { g in Color.clear.onChange(of: g.size, initial: true) { _, now in size = now } } }
                     .position(x: at.x, y: at.y)
@@ -443,9 +444,10 @@ private struct SRPetHit: ButtonStyle { func makeBody(configuration: Configuratio
 
 /// 一行放得下就包紧，放不下就折行，框撑满 270（字占 234）。
 private struct SRPetBubbleFold: Layout {
+    let widest: Double
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let text = subviews.first else { return .zero }
-        let most = min(234, proposal.width ?? 234), one = text.sizeThatFits(.unspecified)
+        let most = min(widest, proposal.width ?? widest), one = text.sizeThatFits(.unspecified)
         return one.width <= most ? one : CGSize(width: most, height: text.sizeThatFits(ProposedViewSize(width: most, height: nil)).height)
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -456,16 +458,17 @@ private struct SRPetBubbleFold: Layout {
 /// 白底黑字的一句话，尾巴指着头。
 struct SRPetBubble: View {
     let text: String
-    var tail = 0.0, underlined = false
-    @ScaledMetric(relativeTo: .callout) private var letter = 16.0
+    var tail = 0.0, underlined = false, say = SRPetPlace.Say()
+    @ScaledMetric(relativeTo: .callout) private var grown = 1.0
     var body: some View {
-        SRPetBubbleFold {
-            Text(SRPetWords.fold(text, room: 234 / letter))
-                .font(.callout.weight(.medium)).underline(underlined)
+        let letter = say.letter * grown
+        SRPetBubbleFold(widest: say.most) {
+            Text(SRWrap.fold(text, per: min(SRWrap.say, say.most / letter)))
+                .font(.system(size: letter, weight: .medium)).underline(underlined)
                 .foregroundStyle(Color(white: 0.07))
-                .multilineTextAlignment(.leading).lineSpacing(5)
+                .multilineTextAlignment(.leading).lineSpacing(max(0, say.line - say.letter * 1.193))
         }
-            .padding(.vertical, 15.5).padding(.horizontal, 18)
+            .padding(.vertical, say.above + max(0, say.line - say.letter * 1.193) / 2).padding(.horizontal, say.side)
             .background {
                 RoundedRectangle(cornerRadius: 22, style: .circular).fill(.white)
                     .overlay(alignment: .bottom) {

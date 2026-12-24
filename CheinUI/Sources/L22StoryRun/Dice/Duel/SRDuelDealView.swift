@@ -259,7 +259,7 @@ struct SRDuelPaper: View {
         // 示范：轻轻颠一下，说「收下我」。
         let nudge = paper.isMine ? max(0, sin((director.hint ?? 0) / SRDuelLayout.hintLength * .pi)) * 6 : 0
         SRDuelAtMost(height: size.height * 0.46) {
-            Text(paper.text).font(.system(size: type, weight: .semibold)).lineSpacing(SRDuelFont.spacing(type, SRDuelType.clue)).multilineTextAlignment(.center)
+            Text(SRWrap.fold(paper.text, per: (wide - 44) / type)).font(.system(size: type, weight: .semibold)).lineSpacing(SRDuelFont.spacing(type, SRDuelType.clue)).multilineTextAlignment(.center)
                 .minimumScaleFactor(0.4)
                 .duelLine(type, SRDuelType.clue)
                 .foregroundStyle(Color(duel: SRDuelInk.paperInk))
