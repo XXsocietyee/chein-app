@@ -53,6 +53,52 @@ private final class ToolBox: @unchecked Sendable {
     }
 }
 
+@MainActor private final class SafetySpy: CheinSafetyData {
+    let isSignedIn: Bool
+    var viewerID: Int? { nil }
+    private(set) var targets: [CheinReportTarget] = []
+    private(set) var reasons: [String] = []
+
+    init(signedIn: Bool) { isSignedIn = signedIn }
+
+    func report(_ target: CheinReportTarget, reason: String, note: String) async -> CheinSafetyResult {
+        targets.append(target)
+        reasons.append(reason)
+        return .done
+    }
+
+    func block(memberID: Int, name: String) async -> CheinSafetyResult { .failed(message: nil) }
+    func unblock(memberID: Int) async -> CheinSafetyResult { .failed(message: nil) }
+    func blockedMembers() async -> CheinLoad<CheinBlockedList> { .empty }
+}
+
+@MainActor @Test func reportingOpensTheReasonsForAMemberAndSignInForAGuest() {
+    #expect(L11LiveReport.step(SafetySpy(signedIn: true)) == .report)
+    #expect(L11LiveReport.step(SafetySpy(signedIn: false)) == nil)
+}
+
+@MainActor @Test func eachReasonSendsOneReportForTheEvent() async {
+    for reason in L11LiveTools.reportReasons {
+        let safety = SafetySpy(signedIn: true)
+        let result = await L11LiveReport.send(reason, id: "992031", safety: safety)
+        #expect(result == .done)
+        #expect(safety.targets == [.activity(id: 992031)])
+        #expect(safety.reasons == [reason.zh])
+    }
+}
+
+@MainActor @Test func aReportThatCannotBeSentIsAFailure() async {
+    let safety = SafetySpy(signedIn: true)
+    let ids: [String?] = [nil, "", "a1", "0"]
+    for id in ids {
+        let result = await L11LiveReport.send(L11LiveTools.reportReasons[0], id: id, safety: safety)
+        #expect(result == .failed(message: nil))
+    }
+    #expect(safety.targets.isEmpty)
+    let alone = await L11LiveReport.send(L11LiveTools.reportReasons[0], id: "992031", safety: nil)
+    #expect(alone == .failed(message: nil))
+}
+
 @Test func aLiveEventHasNoThemeUnlessTheServerSendsOne() {
     #expect(activity().topicID == nil)
 }
