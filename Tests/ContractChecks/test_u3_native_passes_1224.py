@@ -189,5 +189,18 @@ class Row08RecordRowsWhole(unittest.TestCase):
         self.assertNotIn(".lineLimit(1)", row)
 
 
+class Row09PlanPriceUnderName(unittest.TestCase):
+    """9: the Apple plan row puts the price under the name at accessibility sizes."""
+
+    def test_price_moves_under_the_name(self):
+        picker = between(read(L12 + "PassShop.swift"), "struct L12PassPlanPicker: View {", "struct L12PassShopDock: View {")
+        row = between(picker, "private func row(_ plan: L12PassPlan, divider: Bool) -> some View {", ".buttonStyle(")
+        self.assertIn("if typeSize.isAccessibilitySize { price(plan) }", row)
+        self.assertIn("if !typeSize.isAccessibilitySize {", row)
+        self.assertLess(row.index("if typeSize.isAccessibilitySize { price(plan) }"), row.index(".multilineTextAlignment(.leading)"))
+        self.assertEqual(row.count("Text(verbatim: plan.price)"), 0)
+        self.assertIn("Text(verbatim: plan.price)", picker)
+
+
 if __name__ == "__main__":
     unittest.main()
