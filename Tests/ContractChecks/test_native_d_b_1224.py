@@ -248,6 +248,29 @@ class RowsStackAtLargestText(unittest.TestCase):
         self.assertIn(".dynamicTypeSize(...DynamicTypeSize.xLarge)", mark)
         self.assertIn(".accessibilityHidden(true)", mark)
 
+    def test_report_bar_stacks(self) -> None:
+        text = read(L16 / "ReportPages.swift")
+        self.assertIn("@Environment(\\.dynamicTypeSize) private var typeSize", text[text.index("struct ReportPage: View"):])
+        bar = text[text.index("private var bar: some View"):]
+        self.assertIn("AnyLayout(VStackLayout(spacing: CheinRadius.s))", bar[:600])
+
+    def test_bounty_submission_row_stacks(self) -> None:
+        text = read(L16 / "VideoBountyPage.swift")
+        row = text[text.index("private func submissionRow"):][:400]
+        self.assertIn("typeSize.isAccessibilitySize", row)
+
+    def test_poi_photo_buttons_stack(self) -> None:
+        self._assert_stacks(read(L20 / "L20PoiLive.swift"), "struct L20PoiLivePhoto: View", ".padding(.top, CheinSpace.cardGap / 4)")
+
+    def test_growth_and_complaint_texts_are_not_cut(self) -> None:
+        growth = read(L16 / "GrowthPages.swift")
+        self.assertNotIn(".lineLimit(1)\n                    .minimumScaleFactor(0.8)", growth)
+        badge = growth[growth.index("L16BadgeSeal(badge: badge, rotation:"):][:900]
+        self.assertNotIn(".lineLimit(1)", badge)
+        complaint = read(L16 / "ComplaintPage.swift")
+        self.assertNotIn(".truncationMode(.middle)", complaint)
+        self.assertNotIn("item.note.text(lang)])\n                        .lineLimit(1)", complaint)
+
     def test_l05_cell(self) -> None:
         self._assert_stacks(read(L05 / "Chrome.swift"), "struct L05Cell: View", "if let action {")
 

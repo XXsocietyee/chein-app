@@ -357,14 +357,17 @@ struct GrowthCenterPage: View {
         } label: {
             VStack(spacing: CheinRadius.xs) {
                 L16BadgeSeal(badge: badge, rotation: [-5, 3, -2, 6][index % 4])
+                // Name and date in full: they wrap instead of being cut (largest text).
                 Text(badge.name.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(badge.earned?.text(lang) ?? "")
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -733,15 +736,17 @@ struct LeaderboardPage: View {
                             .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
                     }
                     .padding(.bottom, CheinRadius.xs / 2)
+                // Name and score in full: they wrap instead of being cut (largest text).
                 Text(row.name.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("\(L16Format.grouped(score(row.points))) \(unit)")
                     .font(.chein(.footnote).monospacedDigit())
                     .foregroundStyle(CheinColor.textSecondary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.numericText())
             }
             .frame(maxWidth: .infinity)
