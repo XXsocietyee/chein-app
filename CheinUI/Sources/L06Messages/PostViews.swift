@@ -1340,7 +1340,7 @@ struct PostDetailView: View {
 
     private func likeLive(_ id: Int) {
         if asksSignIn() { return }
-        guard let community = CheinCommunity.data, !sending else {
+        guard let community, !sending else {
             session.toast("暂时无法点赞", "Liking isn't available right now", haptic: .warning)
             return
         }
@@ -1363,7 +1363,7 @@ struct PostDetailView: View {
     }
 
     private func commentLive(_ id: Int, text: String) {
-        guard let community = CheinCommunity.data, !sending else {
+        guard let community, !sending else {
             session.toast("暂时无法评论", "Commenting isn't available right now", haptic: .warning)
             return
         }
@@ -1444,7 +1444,7 @@ struct PostDetailView: View {
     }
 
     private func deleteLive(_ id: Int) {
-        guard let community = CheinCommunity.data else { return }
+        guard let community else { return }
         Task { @MainActor in
             let result = await community.delete(postID: id)
             guard liveID == id else { return }
