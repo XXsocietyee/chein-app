@@ -55,7 +55,6 @@ enum L03WalkText {
     static let shops = CheinCopy(zh: "探店", en: "Shops")
     static let medal = CheinCopy(zh: "本次勋章", en: "Medal")
     static let background = CheinCopy(zh: "后台持续记录中", en: "Recording in the background")
-    static let routeFailed = CheinCopy(zh: "线路未能加载，本次为自由漫游", en: "Couldn't load the route. This is a free roam")
 
     /// V54: MP pages/roam/index.wxml `.zc-far` 「还差 N 米才能打卡」 under a too-far (greyed) 打卡.
     static func farHint(_ meters: Int, _ lang: CheinLang) -> String {
@@ -146,6 +145,8 @@ struct L03WalkLivePage: View {
     @State private var plannedRoute: L03WalkRoute?
     /// GO was tapped before the route read answered: the route is handed to that walk when it arrives.
     @State private var routeAwaited = false
+    /// The route read failed: one line, 线路加载失败 with 重试; the walk meanwhile is a free walk.
+    @State private var routeReadFailed = false
 
     private var snap: L03WalkSnapshot { model.snap }
     /// The walk's own route; before the walk exists, the picked one (`L03WalkRouteRule`).
@@ -208,9 +209,11 @@ struct L03WalkLivePage: View {
     }
 
     /// The picked route through the official-route read (the same read official-route shows); no read, no route.
-    /// A failed read is said once; the walk is then a free walk.
+    /// A failed read shows 线路加载失败 with 重试 (one line); the walk meanwhile is a free walk, and a route read on retry
+    /// still joins the walk GO started.
     private func loadPlannedRoute() async {
         guard let routeID, !routeID.isEmpty, let live = L03Wire.data else { return }
+        routeReadFailed = false
         let result: CheinLoad<L03LiveRouteDetail> = await live.officialRoute(id: routeID)
         guard !Task.isCancelled else { return }
         switch result {
@@ -221,10 +224,7 @@ struct L03WalkLivePage: View {
             break
         case .empty, .failed:
             let beforeGo: Bool = snap.phase == .ready || snap.phase == .acquiring || snap.phase == .locationDenied
-            if L03WalkRouteHandover.saysFailure(awaitingOrBeforeGo: routeAwaited || beforeGo, walkHasRoute: snap.route != nil) {
-                chrome.say(L03WalkText.routeFailed, lang)
-            }
-            routeAwaited = false
+            routeReadFailed = L03WalkRouteHandover.saysFailure(awaitingOrBeforeGo: routeAwaited || beforeGo, walkHasRoute: snap.route != nil)
         }
     }
 
@@ -410,6 +410,10 @@ struct L03WalkLivePage: View {
     }
 
     @ViewBuilder private var banners: some View {
+        if routeReadFailed && snap.route == nil {
+            L03Banner(text: L03Text.routeFail.text(lang), symbol: "exclamationmark.triangle", tone: .warning,
+                      actionTitle: L03Text.retry.text(lang), action: { Task { await loadPlannedRoute() } })
+        }
         if snap.issue == .offline {
             L03Banner(text: L03Text.offlineTrack.text(lang), symbol: "wifi.slash", tone: .error)
         } else if snap.issue == .foregroundRequired {

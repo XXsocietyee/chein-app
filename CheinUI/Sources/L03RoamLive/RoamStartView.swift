@@ -23,8 +23,9 @@ struct RoamStartPage: View {
     @State private var liveWalkMeters: Double?
 
     private var isLive: Bool { L03Wire.data != nil }
-    private var choices: [L03StartChoice] { liveChoices ?? L03Data.choices }
-    private var shown: String { mode ?? state }
+    /// Live never falls back to the sample routes: until the read answers there are none, and the page shows loading.
+    private var choices: [L03StartChoice] { L03StartLive.choices(live: liveChoices, isLive: isLive) }
+    private var shown: String { mode ?? L03StartLive.firstState(state, isLive: isLive, loaded: liveChoices != nil) }
     private var blocked: Bool { shown == "no-permission" }
 
     var body: some View {
@@ -330,6 +331,16 @@ enum StartSheet: Identifiable, Equatable {
 enum L03StartLive {
     /// The live walk follows an official route (`L03RoamWalkData.start(presence:route:)`, drawn on this phone only).
     static let walkFollowsRoutes = true
+
+    /// The route rows: the live ones once read, none before that on live data, the sample rows otherwise.
+    static func choices(live: [L03StartChoice]?, isLive: Bool) -> [L03StartChoice] {
+        live ?? (isLive ? [] : L03Data.choices)
+    }
+
+    /// The first frame of a live page before its read: loading (never the sample form).
+    static func firstState(_ state: String, isLive: Bool, loaded: Bool) -> String {
+        isLive && !loaded ? "loading" : state
+    }
 
     /// roam-session's params for GO: the picked official route, none for 自由漫游 or sample data.
     static func sessionParams(isLive: Bool, picked: String?) -> [String: String] {

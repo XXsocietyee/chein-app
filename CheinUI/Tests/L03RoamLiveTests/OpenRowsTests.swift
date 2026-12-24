@@ -156,13 +156,26 @@ private func routeDetail(_ stops: [(Double?, Double?)]) -> L03LiveRouteDetail {
     #expect(!L03WalkRouteHandover.accepts(started: "k1", current: nil, following: false))
 }
 
-/// Review 12-24: a failed route read leaves a free walk and is said once, in one short line.
-@Test func failedRouteReadIsSaidOnce() throws {
+/// Review 12-24: a failed route read leaves a free walk and shows one line, 线路加载失败 with 重试; the retry reads the
+/// route again, and a route read then still joins the walk GO started.
+@Test func failedRouteReadShowsRetry() throws {
     #expect(L03WalkRouteHandover.saysFailure(awaitingOrBeforeGo: true, walkHasRoute: false))
     #expect(!L03WalkRouteHandover.saysFailure(awaitingOrBeforeGo: false, walkHasRoute: false))
     #expect(!L03WalkRouteHandover.saysFailure(awaitingOrBeforeGo: true, walkHasRoute: true))
-    #expect(L03WalkText.routeFailed.zh == "线路未能加载，本次为自由漫游")
+    #expect(L03Text.routeFail.zh == "线路加载失败")
     let page = try l03Source("RoamWalkLiveView.swift")
-    // One place says it, in the failed-read branch only.
-    #expect(page.components(separatedBy: "chrome.say(L03WalkText.routeFailed, lang)").count == 2)
+    #expect(page.contains("L03Banner(text: L03Text.routeFail.text(lang)"))
+    #expect(page.contains("actionTitle: L03Text.retry.text(lang), action: { Task { await loadPlannedRoute() } })"))
+    // The failed branch keeps waiting for the route, so a successful retry can still hand it over.
+    #expect(!page.contains("chrome.say(L03WalkText.routeFailed"))
+}
+
+/// Review 12-24 (#1060): the live roam-start never shows the sample routes, not even for the first frame.
+@Test func roamStartLiveNeverShowsSampleRoutes() {
+    #expect(L03StartLive.choices(live: nil, isLive: true).isEmpty)
+    #expect(L03StartLive.choices(live: [L03StartLive.free], isLive: true).map(\.id) == [L03StartLive.free.id])
+    #expect(L03StartLive.choices(live: nil, isLive: false).count == L03Data.choices.count)
+    #expect(L03StartLive.firstState("normal", isLive: true, loaded: false) == "loading")
+    #expect(L03StartLive.firstState("normal", isLive: true, loaded: true) == "normal")
+    #expect(L03StartLive.firstState("offline", isLive: false, loaded: false) == "offline")
 }
