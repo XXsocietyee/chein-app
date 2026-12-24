@@ -152,4 +152,23 @@ struct L02SavedPagingTests {
         #expect(paging.hasMore)
         #expect(paging.begin()?.page == 1)
     }
+
+    @Test func bothListsLoadToTheEndWhenThemesOpenDuringAPostRead() {
+        // Review point 4: 主题 opens while posts are being read; each list has its own read.
+        let postsServer = (0..<45).map { "p\($0)" }
+        let themesServer = (0..<27).map { "t\($0)" }
+        func page(_ all: [String], _ number: Int) -> [String] { Array(all.dropFirst((number - 1) * 20).prefix(20)) }
+        var posts = L02SavedPaging(size: 20, scope: "a", first: page(postsServer, 1))
+        var themes = L02SavedPaging(size: 20, scope: "a", first: page(themesServer, 1), total: 27)
+        guard let postRead = posts.begin() else { Issue.record("no post read"); return }
+        // The posts' answer has not come; the themes still get their read.
+        guard let themeRead = themes.begin() else { Issue.record("theme read blocked"); return }
+        _ = themes.receive(ticket: themeRead.ticket, scope: "a", rows: page(themesServer, themeRead.page), total: 27)
+        _ = posts.receive(ticket: postRead.ticket, scope: "a", rows: page(postsServer, postRead.page))
+        while let next = posts.begin() { _ = posts.receive(ticket: next.ticket, scope: "a", rows: page(postsServer, next.page)) }
+        while let next = themes.begin() { _ = themes.receive(ticket: next.ticket, scope: "a", rows: page(themesServer, next.page)) }
+        #expect(posts.ids == postsServer)
+        #expect(themes.ids == themesServer)
+        #expect(posts.ended && themes.ended)
+    }
 }

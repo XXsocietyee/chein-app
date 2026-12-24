@@ -64,7 +64,9 @@ struct L02MyLikes: View {
 
     private var scroll: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            // Lazy from the scroll view down to the cards: a card's `.onAppear` (加载更多) fires when it scrolls into
+            // view, not on the first layout of the whole list.
+            LazyVStack(alignment: .leading, spacing: 0) {
                 CheinPaperSegmented(tabs, selection: $tab)
                     .padding(.horizontal, L02A1.side)
                     .padding(.top, CheinRadius.xs)
@@ -193,7 +195,7 @@ struct L02MyLikes: View {
         if currentIDs.isEmpty {
             L02SNStateBox(symbol: "tray", title: emptyTitle.text(lang))
         } else {
-            VStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
+            LazyVStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
                 if tab == 0 {
                     let posts = visiblePosts
                     ForEach(Array(posts.enumerated()), id: \.element.id) { index, post in
@@ -511,9 +513,10 @@ struct L02MyLikes: View {
         }
     }
 
-    /// Reads the next page of `kind` ("post" / "topic") when the paging allows it: one read at a time on this page.
+    /// Reads the next page of `kind` ("post" / "topic") when its paging allows it. Each list has its own read (one at
+    /// a time per list), so opening 主题 while posts are read still loads the themes.
     private func loadMore(_ kind: String) {
-        guard let data = L02SocialLive.data, postPaging?.reading == nil, topicPaging?.reading == nil else { return }
+        guard let data = L02SocialLive.data else { return }
         var paging = kind == "post" ? postPaging : topicPaging
         guard let read = paging?.begin() else { return }
         store(paging, kind)

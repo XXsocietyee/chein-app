@@ -42,7 +42,14 @@ class SavedPagingTests(unittest.TestCase):
                      '.removed(id)', 'case .accountChanged:', 'data.savedPage(kind: kind, page: read.page'):
             self.assertIn(part, likes, part)
         self.assertIn('CheinCopy(zh: "加载失败"', likes)
-        self.assertIn('postPaging?.reading == nil, topicPaging?.reading == nil', likes)
+        # Review point 4: each list has its own read; one list's read never blocks the other.
+        load = likes.split('private func loadMore(_ kind: String) {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertNotIn('topicPaging?.reading == nil', load)
+        self.assertNotIn('postPaging?.reading == nil', load)
+        self.assertIn('guard let read = paging?.begin() else { return }', load)
+        # Review point 3: lazy stacks from the scroll view to the cards, so .onAppear means on screen.
+        self.assertIn('ScrollView {\n            LazyVStack(alignment: .leading, spacing: 0) {\n                CheinPaperSegmented', re.sub(r'\n\s*//[^\n]*', '', read(L02 / 'SavedNotify.swift')))
+        self.assertIn('LazyVStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {\n                if tab == 0 {', likes)
 
     def test_live_more_picture_is_debug_only(self):
         sample = read(L02 / 'U3DiscoverLiveSample.swift').strip()
