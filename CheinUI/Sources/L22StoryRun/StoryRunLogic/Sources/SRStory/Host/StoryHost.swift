@@ -1,10 +1,10 @@
 import SRCore
 
-/// 一局从出发到纪念卡走到哪一屏。只看服务器给的状态决定下一屏，不算点数和输赢。
-/// 进游戏的飞行 → 开局掷骰和分点 → 路线地图 → 第一章的封面 → 故事（路上那一掷、支线、恢复球、题都盖在故事上）→ 结尾那一掷 → 结局 → 纪念卡。
+/// 一局从出发到护照走到哪一屏。只看服务器给的状态决定下一屏，不算点数和输赢。
+/// 进游戏的飞行 → 开局掷骰和分点 → 路线地图 → 第一章的封面 → 故事（路上那一掷、支线、恢复球、题都盖在故事上）→ 结尾那一掷 → 结局 → 走过的路线 → 护照。
 /// 没开掷骰的主题少了掷骰，其余一样。故事页以前的先后只由 `entry` 定：开场没放完，故事页不出来。
 public struct StoryHost: Equatable, Sendable {
-    public enum Stage: Equatable, Sendable { case flight, opening, route, gate, story, ending, card }
+    public enum Stage: Equatable, Sendable { case flight, opening, route, gate, story, ending, road, passport, card }
     /// 盖在故事页上的一层，一次只有一层。
     public enum Cover: Equatable, Sendable { case roll(RollSpot), stop(Int), side, heal }
 
@@ -110,6 +110,10 @@ public struct StoryHost: Equatable, Sendable {
         if run?.phase == .start || run?.phase == .points { stage = .opening; cover = nil; isResting = false } else { heal(run) }
     }
 
+    /// 结局读完：先看走过的整条路，再翻护照。没有真地图就直接翻护照。
+    public mutating func endingRead() { if stage == .ending { stage = hasRoute ? .road : .passport } }
+    public mutating func roadSeen() { if stage == .road { stage = .passport } }
+    /// 纪念卡现在没有接，留着。
     public mutating func openCard() { if stage == .ending { stage = .card } }
     /// 再走一次、换了账号：从头读。
     public mutating func reset() { self = StoryHost() }

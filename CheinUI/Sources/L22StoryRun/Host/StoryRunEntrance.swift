@@ -1,6 +1,7 @@
 #if canImport(UIKit)
 import SRCore
 import SRSkins
+import SRStory
 import SwiftUI
 
 /// 点「开始游戏」那一刻票夹那一屏：整屏的图、票上那张图、票在哪。单位是点。有它才有进场。
@@ -10,13 +11,14 @@ public struct StoryRunLaunch {
         input = SREntranceInput(page: page, cover: cover, ticket: ticket, size: size, scale: scale)
     }
     /// 票停在屏上时先备好着色器，点下去不卡。
-    @MainActor public static func warm(_ look: Look) { StoryEntrancePlan(look, reduced: false).warm() }
+    @MainActor public static func warm(_ look: Look, _ palette: Palette) { StoryEntrancePlan(look, palette, reduced: false).warm() }
 }
 
 /// 四套进场各有多长、几时开始露出底下那一屏。
 struct StoryEntrancePlan {
-    let look: Look, reduced: Bool
-    init(_ look: Look, reduced: Bool) { self.look = look; self.reduced = reduced }
+    let look: Look, palette: Palette, pet: Pet, reduced: Bool
+    init(_ look: Look, _ palette: Palette, pet: Pet = .peng, reduced: Bool) { self.look = look; self.palette = palette; self.pet = pet; self.reduced = reduced }
+    private var ground: DGPalette { DGPalette(rawValue: palette.rawValue) ?? .standard }
 
     var length: Double {
         if reduced { return 200 }
@@ -24,7 +26,7 @@ struct StoryEntrancePlan {
         case .stardust: SREntranceStardust.length
         case .survival: SREntranceSurvival.length
         case .cyber: SREntranceCyber.length
-        case .paper: 200
+        case .paper: SREntrancePaper.length
         }
     }
     /// 底下那一屏还没备好，就停在这一刻等：再往后它就露出来了。
@@ -34,7 +36,7 @@ struct StoryEntrancePlan {
         case .stardust: SREntranceStardustPath.hand
         case .survival: SREntranceSurvivalPath.near
         case .cyber: SREntranceCyberPath.join
-        case .paper: 0
+        case .paper: SREntrancePaperPath.stand
         }
     }
     func pose(at ms: Double, in size: CGSize) -> SREntrancePose {
@@ -43,7 +45,7 @@ struct StoryEntrancePlan {
         case .stardust: SREntranceStardust.pose(at: ms, in: size)
         case .survival: SREntranceSurvival.pose(at: ms, in: size)
         case .cyber: SREntranceCyber.pose(at: ms, in: size)
-        case .paper: SREntrancePose()
+        case .paper: SREntrancePaper.pose(at: ms, in: size)
         }
     }
     @ViewBuilder func scene(_ input: SREntranceInput, _ ms: Double) -> some View {
@@ -52,9 +54,14 @@ struct StoryEntrancePlan {
             case .stardust: SREntranceStardust(input: input, ms: ms)
             case .survival: SREntranceSurvival(input: input, ms: ms)
             case .cyber: SREntranceCyber(input: input, ms: ms)
-            case .paper: fade(input, ms)
+            case .paper: paper(input, ms)
             }
         }
+    }
+    private func paper(_ input: SREntranceInput, _ ms: Double) -> some View {
+        var s = SREntrancePaper(input: input, ms: ms)
+        s.palette = ground; s.pet = DGPet(server: pet.rawValue)
+        return s
     }
     private func fade(_ input: SREntranceInput, _ ms: Double) -> some View {
         Image(decorative: input.page, scale: input.scale).resizable().frame(width: input.size.width, height: input.size.height).opacity(1 - ms / length)
@@ -64,22 +71,8 @@ struct StoryEntrancePlan {
         case .stardust: SREntranceStardust.warm()
         case .survival: SREntranceSurvival.warm()
         case .cyber: SREntranceCyber.warm()
-        case .paper: break
+        case .paper: SREntrancePaper.warm(ground)
         }
-    }
-}
-
-/// 进场走到第几毫秒。切后台不走，回来接着；底下那一屏没备好就停在 `hold`。
-struct StoryEntranceTime: Equatable {
-    let length: Double, hold: Double
-    private(set) var ms = 0.0
-    var isDone: Bool { ms >= length }
-    var isHeld: Bool { ms >= hold }
-    init(_ plan: StoryEntrancePlan) { length = plan.length; hold = plan.hold }
-    /// 卡了一下、从后台回来，都只当过了一帧。
-    mutating func pass(_ seconds: Double, canReveal: Bool) {
-        let next = ms + min(0.05, max(0, seconds)) * 1000
-        ms = min(length, canReveal || ms > hold ? next : min(next, hold))
     }
 }
 
@@ -135,7 +128,7 @@ struct StoryEntranceView: View {
 
     init(_ plan: StoryEntrancePlan, _ size: CGSize, _ lens: StoryEntranceLens) {
         self.plan = plan; self.size = size; self.lens = lens
-        time = StoryEntranceTime(plan)
+        time = StoryEntranceTime(length: plan.length, hold: plan.hold)
         lens.pose = plan.pose(at: 0, in: size)
     }
 

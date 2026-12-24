@@ -6,7 +6,7 @@ import UIKit
 /// 护照要用的图：画在后台一条线上，搬到显卡上；页只留眼前要看的几面，翻过去的就放掉。
 /// 除了 art 和画图（只在 queue 上），别的都只在主线程上碰。
 final class SRPassportStore: @unchecked Sendable {
-    struct Face { var ink: MTLTexture, stamped: MTLTexture?, glow: MTLTexture?, shine: MTLTexture? }
+    struct Face { var ink: MTLTexture; var stamped: MTLTexture?; var glow: MTLTexture?; var shine: MTLTexture? }
     struct Thing { var place: SRPassportThing, name: String, note: String, picture: CGImage, texture: MTLTexture }
 
     private(set) var faces: [Int: Face] = [:], count = 0
@@ -30,7 +30,7 @@ final class SRPassportStore: @unchecked Sendable {
             self.art = art
             let count = art.count
             let desk = kit.texture(art.desk(CGSize(width: camera.screen.width, height: camera.screen.height))), cover = kit.texture(art.cover())
-            let seal = kit.texture(art.seal()), things = Self.things(content, camera: camera, scale: scale, kit: kit)
+            let seal = kit.texture(art.seal()), things = Self.things(content, art: art, camera: camera, scale: scale, kit: kit)
             DispatchQueue.main.async { [self] in
                 self.count = count; self.desk = desk; self.cover = cover; self.seal = seal; self.things = things
                 changed()
@@ -62,38 +62,22 @@ final class SRPassportStore: @unchecked Sendable {
         }
     }
 
-    /// 照片和贴纸贴在第一页，走过的站和收到的东西落在清点那两页。没有图的就没有。
-    private static func things(_ content: SRPassportContent, camera: SRPassportCamera, scale: CGFloat, kit: SRPassportKit) -> [Thing] {
-        let shot = content.stops.filter { $0.photo != nil }, photos = Array(shot.suffix(2)), items = content.items.filter { $0.picture != nil }
+    /// 照片和贴纸贴在第一页，走过的站和收到的东西落在清点那两页，每样怎么画归那一套外观。
+    private static func things(_ content: SRPassportContent, art: any SRPassportArt, camera: SRPassportCamera, scale: CGFloat, kit: SRPassportKit) -> [Thing] {
         let ratio = content.sticker.map { Double($0.width) / Double(max(1, $0.height)) }
-        let all = SRPassportLayout.front(photos: photos.count, stickerRatio: ratio, width: camera.width)
-            + SRPassportLayout.tally(stops: shot.count, items: items.count, hasDice: !content.dice.isEmpty, width: camera.width, height: camera.height)
+        let all = SRPassportLayout.front(photos: min(2, content.stops.filter { $0.photo != nil }.count), stickerRatio: ratio, width: camera.width)
+            + SRPassportLayout.tally(stops: content.stops.count, items: content.items.count, hasDice: !content.dice.isEmpty, width: camera.width, height: camera.height)
         return all.compactMap { place in
-            let name: String, note: String, picture: CGImage?
+            let size = CGSize(width: place.width, height: place.height), name: String, note: String, picture: CGImage?
             switch place.kind {
-            case .photo(let i): name = photos[i].name; note = photos[i].day; picture = photos[i].photo.flatMap { frame($0, place, scale) }
-            case .stop(let i): name = shot[i].name; note = shot[i].day; picture = shot[i].photo.flatMap { frame($0, place, scale) }
-            case .item(let i): name = items[i].name; note = ""; picture = items[i].picture
+            case .photo(let i): name = ""; note = ""; picture = art.photo(i, size)
+            case .stop(let i): name = content.stops[i].name; note = content.stops[i].day; picture = art.stop(i, size)
+            case .item(let i): name = content.items[i].name; note = ""; picture = art.item(i, size)
             case .sticker: name = ""; note = ""; picture = content.sticker
             }
             guard let picture, let texture = kit.texture(picture) else { return nil }
             return Thing(place: place, name: name, note: note, picture: picture, texture: texture)
         }
-    }
-
-    /// 米白边的一张照片（book.js 的 print）。画大一倍，点开来看不糊。
-    private static func frame(_ image: CGImage, _ place: SRPassportThing, _ scale: CGFloat) -> CGImage? {
-        let k = scale * 2, w = CGFloat(place.width), h = CGFloat(place.height), edge = w / 16
-        guard let c = CGContext(data: nil, width: Int(w * k), height: Int(h * k), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        c.scaleBy(x: k, y: k); c.interpolationQuality = .high
-        c.setFillColor(red: 240 / 255, green: 235 / 255, blue: 229 / 255, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        let inner = CGRect(x: edge, y: edge, width: w - edge * 2, height: h - edge * 2), z = max(inner.width / CGFloat(image.width), inner.height / CGFloat(image.height))
-        let size = CGSize(width: CGFloat(image.width) * z, height: CGFloat(image.height) * z)
-        c.saveGState(); c.clip(to: inner)
-        c.draw(image, in: CGRect(x: inner.midX - size.width / 2, y: inner.midY - size.height / 2, width: size.width, height: size.height))
-        c.restoreGState()
-        c.setStrokeColor(red: 40 / 255, green: 30 / 255, blue: 50 / 255, alpha: 0.18); c.setLineWidth(0.5); c.stroke(inner)
-        return c.makeImage()
     }
 }
 #endif

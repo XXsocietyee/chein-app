@@ -17,8 +17,8 @@ struct SRPassportPaper: SRPassportArt {
     init(content: SRPassportContent, page: CGSize, scale: CGFloat) {
         // 线索条上的楷体要先登记
         _ = SkinFont.body(.paper)
-        t = content; W = Double(page.width); H = Double(page.height); self.scale = Double(scale)
-        seed = Kit.seed(content.title); visas = Kit.visas(content, W, H); trail = Kit.trail(content, W, H)
+        t = content.downward; W = Double(page.width); H = Double(page.height); self.scale = Double(scale)
+        seed = Kit.seed(content.title); visas = Kit.visas(t, W, H); trail = Kit.trail(t, W, H)
     }
 
     /// 双数是上面那面，单数是下面那面。六个跨页盖着走过的站，然后是照片和章、空白、结局、清点。

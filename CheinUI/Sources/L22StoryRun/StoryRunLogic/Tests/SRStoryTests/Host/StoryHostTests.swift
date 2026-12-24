@@ -128,7 +128,10 @@ final class StoryHostTests: XCTestCase {
             host.closed(local.run); XCTAssertEqual(host.stage, .ending)
             let ending = StoryWeave.ending(StorySample.plainEnding(), run: local.run)
             XCTAssertEqual(ending.perfect, local.run.end!.ok)
-            host.openCard(); XCTAssertEqual(host.stage, .card)
+            var plain = host; plain.endingRead(); XCTAssertEqual(plain.stage, .passport, "没有真地图就直接翻护照")
+            host.hasRoute = true
+            host.endingRead(); XCTAssertEqual(host.stage, .road)
+            host.roadSeen(); XCTAssertEqual(host.stage, .passport)
         }
     }
 

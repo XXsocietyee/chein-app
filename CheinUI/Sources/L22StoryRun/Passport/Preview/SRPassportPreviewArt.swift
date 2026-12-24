@@ -52,6 +52,9 @@ struct SRPassportPreviewArt: SRPassportArt {
     }
     func back() -> CGImage { cover() }
     func desk(_ size: CGSize) -> CGImage { draw(size) { c in UIColor(red: 0.42, green: 0.05, blue: 0.09, alpha: 1).setFill(); c.fill(CGRect(origin: .zero, size: size)) } }
+    func photo(_ index: Int, _ size: CGSize) -> CGImage? { content.stops.compactMap(\.photo).dropFirst(index).first }
+    func stop(_ index: Int, _ size: CGSize) -> CGImage { content.stops[index].photo ?? cover() }
+    func item(_ index: Int, _ size: CGSize) -> CGImage { content.items[index].picture ?? cover() }
     func seal() -> CGImage { draw(CGSize(width: sealSize * 2, height: sealSize * 2)) { c in ring(c, CGPoint(x: sealSize, y: sealSize), sealSize * 0.95, content.city) } }
 }
 

@@ -299,7 +299,7 @@ enum SRPassportPaperKit {
         "S": "M4 .9Q4 0 3 0H1Q0 0 0 1.4Q0 2.6 1 2.8L3 3.2Q4 3.4 4 4.6Q4 6 3 6H1Q0 6 0 5.1", "T": "M0 0H4M2 0V6"
     ]
 
-    /// 走过的路。北在上，方位不变，整条缩进右边那一栏，不压左边的字。不到两个点就没有。
+    /// 走过的路（`downward` 以后的点）。北在上，方位不变，整条缩进右边那一栏，不压左边的字。不到两个点就没有。
     static func trail(_ t: SRPassportContent, _ W: Double, _ H: Double) -> [CGPoint] {
         let xs = t.stops.compactMap { $0.point.map { Double($0.x) } }, ys = t.stops.compactMap { $0.point.map { Double($0.y) } }
         guard xs.count == t.stops.count, let a = xs.min(), let b = xs.max(), let c = ys.min(), let d = ys.max(), b - a + d - c > 0 else { return [] }
@@ -423,5 +423,14 @@ enum SRPassportPaperKit {
                 else { write(c, letter, w / 2 + place * z * across, h / 2 + lane * z * down, z, .serif, ink, align: 0.5) }
             }
         }
+    }
+}
+
+extension SRPassportContent {
+    /// 画布的 y 往下，点是往北为正，倒一次。
+    var downward: SRPassportContent {
+        var c = self
+        for i in c.stops.indices { if let p = c.stops[i].point { c.stops[i].point = CGPoint(x: p.x, y: -p.y) } }
+        return c
     }
 }

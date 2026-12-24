@@ -6,7 +6,7 @@ import SRSkins
 import SRStory
 import SwiftUI
 
-/// 掷骰一局的总入口：进游戏的飞行 → 开局 → 路线地图 → 第一章的封面 → 故事（题、路上那一掷、支线、恢复球都盖在上面）→ 结尾 → 结局 → 纪念卡。
+/// 掷骰一局的总入口：票夹那一屏起的进场（不是从票夹来的是飞行） → 开局 → 路线地图 → 第一章的封面 → 故事（题、路上那一掷、支线、恢复球都盖在上面）→ 结尾 → 结局 → 走过的路线 → 护照。
 /// 一个账号的一局用一个，换账号、换局加 `.id`。没开掷骰的主题同样能走，只是没有骰子那几步。
 /// 自己不联网、不算输赢：骰子问 `store`，走站和答题问 `source`。
 public struct StoryRunView: View {
@@ -50,6 +50,10 @@ public struct StoryRunView: View {
     /// 骰子备过了（没有显卡也算）。开局前先等它，落地就能掷。
     @State private var isWarm = false
     @State private var isReading = false
+    /// 护照里写什么，结局一出来就开始备。
+    @State private var passport: SRPassportContent?
+    /// 护照合上了，票夹那一屏正盖回来。
+    @State private var isGoingHome = false
     /// 第一章的封面正在淡出；故事已经在它底下。
     @State private var isGateLeaving = false
     /// 封面正盖上来，地图还在它底下；盖满了再撤。
@@ -100,13 +104,23 @@ public struct StoryRunView: View {
     private var rolls: [DieResult] { [run?.start, run?.mid, run?.end].compactMap { $0 } }
 
     public var body: some View {
+        guided
+        .task(id: isEnded) { await pack() }
+        .onDisappear { feel.stop(); buddy?.stage.shutdown() }
+    }
+    /// 进场盖在最上面，底下那一屏早早备着。
+    private var stacked: some View {
         ZStack {
             screens.environment(\.srHushed, isEntering).accessibilityHidden(isEntering).modifier(StoryEntrancePose(lens: lens))
             if isEntering, let launch {
-                StoryEntranceView(input: launch.input, plan: StoryEntrancePlan(look, reduced: reduced || voiceOver), lens: lens, skin: skin, canReveal: host.stage != .flight && isSettled,
+                StoryEntranceView(input: launch.input, plan: StoryEntrancePlan(look, palette, pet: pet, reduced: reduced || voiceOver), lens: lens, skin: skin, canReveal: host.stage != .flight && isSettled,
                                   failed: isFailed, retry: { Task { await enter() } }, leave: actions.leave) { hasEntered = true }
             }
+            if isGoingHome { homeward }
         }
+    }
+    private var guided: some View {
+        stacked
         .background { GeometryReader { g in Color.clear.onAppear { screen = g.size }.onChange(of: g.size) { _, new in screen = new } }.ignoresSafeArea() }
         .background { GeometryReader { g in Color.clear.onChange(of: g.safeAreaInsets, initial: true) { _, new in insets = new } } }
         .environment(\.storySkin, StorySkin(look, palette))
@@ -126,9 +140,22 @@ public struct StoryRunView: View {
         .onChange(of: host.stage, initial: true) { _, _ in accompany() }
         .onChange(of: run?.stateVersion) { _, _ in accompany() }
         .onChange(of: run.flatMap { source.metersLeft($0.road.now) }) { _, _ in accompany() }
-        .onDisappear { feel.stop(); buddy?.stage.shutdown() }
     }
 
+    /// 票夹那一屏。不是从票夹来的就是黑的。
+    @ViewBuilder private var homeward: some View {
+        Group {
+            if let one = launch?.input { Image(decorative: one.page, scale: one.scale).resizable().frame(width: one.size.width, height: one.size.height) } else { Color.black }
+        }
+        .ignoresSafeArea().transition(.opacity)
+    }
+    private func pack() async {
+        guard isEnded, passport == nil else { return }
+        let still = StoryPassport.draw(StoryHostPetFrame(pets: pets, sheet: PetSheet(pet, .cheer, .stage), reduced: true).frame(width: 110))
+        passport = await StoryPassport.content(page, run, ending: ending, spot: { source.radar($0)?.stop }, pet: still)
+    }
+
+    private var isEnded: Bool { [.ending, .road, .passport].contains(host.stage) }
     private var isEntering: Bool { launch != nil && !hasEntered }
     private var isFailed: Bool { !isReading && (store.snapshot == nil || page.chapters.isEmpty) }
 
@@ -166,6 +193,13 @@ public struct StoryRunView: View {
         case .story: story
         case .ending:
             StoryEndingView(ending: ending, said: page.said, roll: run?.end, title: page.title, take: page.card.heading, titleSpace: titles, onEvent: handle)
+        case .road:
+            if let road = page.endRoute { road { host.roadSeen() } }
+        case .passport:
+            ZStack {
+                Color.black.ignoresSafeArea()
+                if let passport { SRPassportView(content: passport, look: look, feel: haptics ? feel.haptics : nil, onDone: goHome) }
+            }
         case .card:
             StoryCardView(title: page.title, ending: ending, said: page.said, sideSaid: page.sideSaid, rolls: rolls, pet: pet, extras: card, onAgain: actions.again, onRecord: actions.record, titleSpace: titles, onEvent: handle)
         }
@@ -243,6 +277,12 @@ public struct StoryRunView: View {
             try? await Task.sleep(for: .seconds(StoryGateTimeline.leave))
             isGateLeaving = false
         }
+    }
+
+    /// 书退到票背后，票夹那一屏盖回来，再不带动画地换页：底下就是同一页。
+    private func goHome() {
+        guard !isGoingHome else { return }
+        withAnimation(.linear(duration: 0.25)) { isGoingHome = true } completion: { (actions.home ?? actions.leave)() }
     }
 
     // MARK: 故事
@@ -545,7 +585,7 @@ public struct StoryRunView: View {
         case .openSide: openSide()
         case .roll: host.openRoll(run)
         case .nextChapter: host.next(run, chapters: chapters, finished: page.isFinished)
-        case .openCard: withAnimation(reduced ? nil : StoryHeadingMove.animation) { host.openCard() }
+        case .openCard: withAnimation(reduced ? nil : .easeInOut(duration: 0.35)) { host.endingRead() }
         case .feel(let name): feel.play(name)
         }
     }

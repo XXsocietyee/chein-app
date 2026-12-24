@@ -4,7 +4,9 @@ import SRCore
 
 /// 护照里写什么。空的就不写，不留「暂无」。
 struct SRPassportContent {
-    struct Stop { var name: String, day: String, photo: CGImage?, point: CGPoint? }
+    struct Stop { var name: String, day: String, photo: CGImage?
+        /// 往东、往北各几米。
+        var point: CGPoint? }
     struct Item { var name: String, picture: CGImage? }
     var title: String, city: String, number: String, date: String, echo: String
     var start: [Int], end: [Int], kilometres: Double?
@@ -22,4 +24,8 @@ protocol SRPassportArt {
     func back() -> CGImage
     func desk(_ size: CGSize) -> CGImage
     func seal() -> CGImage
+    /// 会落下来的单件：贴在上页的两张照片、走过的一站（没照片的排站名）、收到的一样东西。影子和位置归翻书那边。
+    func photo(_ index: Int, _ size: CGSize) -> CGImage?
+    func stop(_ index: Int, _ size: CGSize) -> CGImage
+    func item(_ index: Int, _ size: CGSize) -> CGImage
 }

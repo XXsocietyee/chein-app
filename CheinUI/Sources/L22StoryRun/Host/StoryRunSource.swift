@@ -80,6 +80,8 @@ public struct StoryRunPage {
     /// 整条路线的真地图，掷完骰子、章节封面以前放。点亮最多 4 秒，点一下跳过；玩家点「进入第一章」时叫给它的那个闭包。
     /// 没有真路线就是 nil，直接到封面。换地图只换这一处。
     public var route: (@MainActor (@escaping () -> Void) -> AnyView)?
+    /// 结局讲完、翻护照以前的那一次，和上面同一张。
+    public var endRoute: (@MainActor (@escaping () -> Void) -> AnyView)?
 
     public init(title: String, subtitle: String = "", kicker: String = "", facts: [StoryFact] = [], firstStop: StoryFirstStop? = nil, greeting: CheinCopy? = nil,
                 chapterImages: [URL] = [], summary: String = "", chapters: [StoryChapter], ending: StoryEnding? = nil, said: StorySaid? = nil, sideSaid: StorySaid? = nil,
@@ -95,10 +97,12 @@ public struct StoryRunActions {
     public var leave: () -> Void, menu: () -> Void, map: (Int) -> Void, notice: (CheinCopy) -> Void
     /// 结局后「再走一次」、纪念卡存下来。不给就没有那个按钮。
     public var again: (() -> Void)?, record: (() -> Void)?
+    /// 护照合上，回票夹：不带换页的动画，底下就是票夹。不给就用 leave。
+    public var home: (() -> Void)?
     /// 打开背包那张卡（和游玩菜单里的背包同一张）。不给，顶栏上就没有背包按钮。
     public var bag: (() -> Void)?
     public init(leave: @escaping () -> Void, menu: @escaping () -> Void = {}, map: @escaping (Int) -> Void = { _ in }, notice: @escaping (CheinCopy) -> Void = { _ in },
-                again: (() -> Void)? = nil, record: (() -> Void)? = nil, bag: (() -> Void)? = nil) {
-        self.leave = leave; self.menu = menu; self.map = map; self.notice = notice; self.again = again; self.record = record; self.bag = bag
+                again: (() -> Void)? = nil, record: (() -> Void)? = nil, home: (() -> Void)? = nil, bag: (() -> Void)? = nil) {
+        self.leave = leave; self.menu = menu; self.map = map; self.notice = notice; self.again = again; self.record = record; self.home = home; self.bag = bag
     }
 }

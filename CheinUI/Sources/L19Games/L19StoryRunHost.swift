@@ -190,12 +190,32 @@ private struct L19RunWire: RunTransport {
         }
         let echoes = run?.echo ?? []
         let said = { (echo: RunState.Echo) in StorySaid(text: echo.text, after: echo.after.joined(separator: "\n")) }
-        return StoryRunPage(title: play.title, facts: [StoryFact(.stops, Double(play.stations.count))],
+        var page = StoryRunPage(title: play.title, facts: [StoryFact(.stops, Double(play.stations.count))],
                             firstStop: play.stations.first.map { StoryFirstStop(name: $0.name, address: $0.address) },
                             chapterImages: body.compactMap(\.pictureURL), summary: play.summary, chapters: chapters, ending: ending,
                             said: echoes.last { $0.stop != 0 }.map(said), sideSaid: echoes.last { $0.stop == 0 }.map(said),
                             isFinished: play.availability == .completed, account: account, run: run?.sessionId ?? key,
                             card: StoryCardExtras(date: run?.card?.completedAt, chapters: chapters.map(\.name)), tools: toolsRead)
+        #if canImport(UIKit)
+        // 坐标是走站接口给的；没有坐标的站只写站名，不编位置
+        let stops = play.stations.map { one -> SRRouteStop in
+            let number = numbers[one.id] ?? 0, at = finder?.read(one.id)
+            return SRRouteStop(id: number, name: one.name, latitude: at?.latitude, longitude: at?.longitude, isDone: one.done, hasRoll: run?.place.afterStop == number)
+        }
+        if stops.contains(where: { $0.latitude != nil }) {
+            let (look, palette) = looks, title = play.title
+            page.route = { done in AnyView(SRRouteView(stops: stops, title: title, moment: .start, look: look, palette: palette, onDone: done)) }
+            page.endRoute = { done in AnyView(SRRouteView(stops: stops, title: title, moment: .end, look: look, palette: palette, onDone: done)) }
+        }
+        #endif
+        return page
+    }
+
+    /// 这一局是哪一套、什么配色。还没读到时用上次记的，进场从头到尾是同一套。
+    var looks: (Look, Palette) {
+        let play = model?.livePlay, known = Memory.look(key), mine = model?.look
+        let look = L19QuestionLook.look(play?.lookFamily ?? known?.family ?? mine?.family ?? "")
+        return (look, L19QuestionLook.palette(play?.lookPalette ?? (play == nil ? known?.palette : nil) ?? mine?.palette ?? "", look: look))
     }
 
     /// `L19PlayRead` 没带服务器的段落 key，这里按第几段起名；骰子的位置就照「第几站之后第几段」找。
@@ -517,7 +537,8 @@ private struct L19RunWire: RunTransport {
             L19StoryRunHost.Memory.save(key, true)
             guard let look = L19StoryRunHost.Memory.look(key) else { return nil }
             #if canImport(UIKit)
-            StoryRunLaunch.warm(L19QuestionLook.look(look.family))
+            let kind = L19QuestionLook.look(look.family)
+            StoryRunLaunch.warm(kind, L19QuestionLook.palette(look.palette ?? "", look: kind))
             #endif
             return true
         }
@@ -649,13 +670,10 @@ private struct L19StoryRunScreen: View {
     @State private var isBagOpen = false
 
     var body: some View {
-        // 还没读到这一局时用上次记的，进场从头到尾是同一套
-        let known = L19StoryRunHost.Memory.look(host.key)
-        let look = L19QuestionLook.look(model.livePlay?.lookFamily ?? known?.family ?? model.look.family)
-        let palette = L19QuestionLook.palette(model.livePlay.map(\.lookPalette) ?? known?.palette ?? model.look.palette, look: look)
+        let (look, palette) = host.looks
         StoryRunView(source: host, store: host.store, look: look, palette: palette, picked: model.livePlay?.pet, outbox: host.outbox,
                      launch: shot.map { StoryRunLaunch(page: $0.page, cover: $0.cover, ticket: $0.ticket, size: $0.size, scale: $0.scale) },
-                     actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, bag: { isBagOpen = true }))
+                     actions: StoryRunActions(leave: { model.leaveGame() }, menu: { model.sheet = .tools }, map: openMap, notice: { model.report($0) }, home: { CheinGameLaunch.shared.quietly { model.back(quietly: true) } }, bag: { isBagOpen = true }))
             .cheinHidesSystemBar()
             .cheinHidesSystemBack()
             .sheet(isPresented: $isBagOpen) {
