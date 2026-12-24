@@ -528,7 +528,7 @@ struct EventOpsScreen: View {
     /// The answer of the last series write, above the button. The typed values stay.
     @ViewBuilder private var flowNote: some View {
         switch flow.phase {
-        case .refused(let message):
+        case .refused:
             OfficeInlineError(
                 title: CheinCopy(zh: "提交没有完成", en: "Not submitted"),
                 // Our own words: the server's sentence is never shown.
