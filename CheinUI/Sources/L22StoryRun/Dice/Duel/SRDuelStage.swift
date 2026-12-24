@@ -13,6 +13,8 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
     var picture: (String) -> Image?
     private let ground: (SRDuelScene) -> Ground, win: (SRDuelScene) -> Win, pet: (SRDuelScene) -> Pet, die: (SRDuelScene) -> Die
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 整场亮起来了没有：故事那一页先倒下去一截，它才出来。
+    @State private var isIn = false
 
     init(director: SRDuelDirector, isHolding: Binding<Bool>, shake: Int = 0, picture: @escaping (String) -> Image? = { _ in nil },
          @ViewBuilder ground: @escaping (SRDuelScene) -> Ground, @ViewBuilder win: @escaping (SRDuelScene) -> Win,
@@ -36,10 +38,12 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
                 // 飞进来、飞回故事里的那颗不跟着淡。
                 SRDuelChipLayer(flights: director.flights, skin: director.skin)
             }
+            .opacity(isIn || reduceMotion ? 1 : 0)
+            .animation(reduceMotion ? nil : .linear(duration: SRDuelLayout.enterFade).delay(SRDuelLayout.enterWait), value: isIn)
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .coordinateSpace(.named(SRDuelSpace.name))
             .offset(x: -edge.leading, y: -edge.top)
-            .onAppear { begin(size, edge.bottom) }
+            .onAppear { begin(size, edge.bottom); isIn = true }
             .onChange(of: size) { _, now in begin(now, edge.bottom) }
         }
         .onChange(of: reduceMotion) { _, on in director.setReduced(on) }
@@ -92,9 +96,10 @@ private struct SRDuelFront: View {
                     .allowsHitTesting(false)
             }
             foot
-            SRDuelArrow(die: director.die, isPaper: director.look == .paper)
-                .opacity(director.phase == .waiting && !director.isHeld ? 1 : 0)
-                .animation(.linear(duration: reduceMotion ? 0 : 0.25), value: director.phase == .waiting && !director.isHeld)
+            let pointing = director.phase == .waiting && !director.isHeld
+            SRDuelArrow(die: director.die, isPaper: director.look == .paper, camera: director.camera)
+                .opacity(pointing ? 1 : 0)
+                .animation(.linear(duration: reduceMotion ? 0 : pointing ? SRDuelLayout.arrowIn : SRDuelLayout.arrowOut), value: pointing)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             if let paper = director.paper { SRDuelPaper(paper: paper, ink: director.ink, director: director, size: size) }
@@ -105,7 +110,7 @@ private struct SRDuelFront: View {
     }
 
     private var foot: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: SRDuelType.gap) {
             if let deal = director.deal {
                 SRDuelDealView(director: director, deal: deal).padding(.bottom, 18)
             } else {
@@ -165,7 +170,7 @@ private struct SRDuelActions: View {
                 }
             }
             .frame(minHeight: 88)
-            .padding(.top, -24)
+            .padding(.top, SRDuelType.askLift - SRDuelType.gap)
         } else if director.paper?.isMine == true {
             wide("收进背包") { director.keepClue() }
         } else if let deal = director.deal {
@@ -275,7 +280,7 @@ struct SRDuelLabel: View {
     }
 
     var body: some View {
-        Text(text).font(.system(size: size, weight: weight)).lineLimit(1).minimumScaleFactor(0.5)
+        Text(text).font(.system(size: size, weight: weight)).lineLimit(1).minimumScaleFactor(0.5).duelLine(size)
             .foregroundStyle(Color(duel: color))
             .opacity(isBusy ? 0 : 1)
             .overlay {

@@ -6,9 +6,10 @@ import SRSkins
 import SRStory
 import SwiftUI
 
-/// 读一局的时候：宠物站着等。读不到就给一个重来。
-struct StoryHostLoading: View {
-    let failed: Bool, pets: PetSheetStore, pet: Pet, skin: Skin, reduced: Bool, retry: () -> Void
+/// 进游戏的飞行。网页那四套定下来以前先是落点：掷骰的那块地，宠物已经在那儿等。
+/// 没备好就一直飞，备好了才落地；读不到给一个重来。
+struct StoryHostFlight: View {
+    let isReady: Bool, failed: Bool, pets: PetSheetStore, pet: Pet, skin: Skin, reduced: Bool, retry: () -> Void, onLanded: () -> Void
     var body: some View {
         VStack(spacing: 24) {
             StoryHostPetFrame(pets: pets, sheet: PetSheet(pet, failed ? .sad : .idle, .stage), reduced: reduced).frame(width: 180)
@@ -22,6 +23,7 @@ struct StoryHostLoading: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: isReady, initial: true) { _, now in if now { onLanded() } }
     }
 }
 
@@ -62,15 +64,9 @@ struct StoryHostPetFrame: View {
 struct StoryHostPetVisit: View {
     let visit: QZPetVisit, speaks: Bool, pet: Pet, pets: PetSheetStore, reduced: Bool
     var body: some View {
-        HStack(alignment: .top, spacing: -14) {
-            if speaks, !visit.line.isEmpty {
-                SRPetBubble(text: visit.line, tail: 0, underlined: visit.offersHint)
-                    .frame(maxWidth: 210, alignment: .trailing).fixedSize(horizontal: false, vertical: true)
-                    .transition(.scale(scale: 0.94, anchor: .bottomTrailing).combined(with: .opacity))
-            }
-            StoryHostPetFrame(pets: pets, sheet: PetSheet(pet, visit.act, .stage), reduced: reduced).frame(width: 150, height: 159)
-        }
-        .animation(reduced ? nil : .easeOut(duration: 0.25), value: speaks)
+        StoryHostPetFrame(pets: pets, sheet: PetSheet(pet, visit.act, .stage), reduced: reduced).frame(width: 150, height: 159)
+            .qzPetMove(visit, reduced: reduced)
+            .qzPetSays(visit, speaks: speaks, reduced: reduced)
     }
 }
 

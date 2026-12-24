@@ -29,6 +29,10 @@ import SRStory
     func metersLeft(_ stop: Int) -> Int?
     /// 这一站在手机正前方的哪边：度，顺时针。只在已经有定位、有朝向时给；没有给 nil，不为它多要权限。
     func bearing(_ stop: Int) -> Double?
+    /// 小雷达要的：玩家和这一站的坐标、这一段路、手机朝向。只给手上已经有的，不为它要权限、定位、请求路线；坐标用现有地图直接能画的那一套，雷达不再换。
+    func radar(_ stop: Int) -> StoryRadarSpot?
+    /// 点小雷达那张导航卡要的：下一个转弯、剩余米数、分钟、站名。只给手上已经有的，不为它定位、请求路线；没有的那几样给 nil，不编。
+    func guide(_ stop: Int) -> StoryNavGuide?
 }
 
 public extension StoryRunSource {
@@ -37,6 +41,8 @@ public extension StoryRunSource {
     func stopExtra(_ stop: StoryStop) -> StoryStopExtra { StoryStopExtra() }
     func metersLeft(_ stop: Int) -> Int? { nil }
     func bearing(_ stop: Int) -> Double? { nil }
+    func radar(_ stop: Int) -> StoryRadarSpot? { nil }
+    func guide(_ stop: Int) -> StoryNavGuide? { nil }
 }
 
 public struct StoryRunQuestion {
@@ -70,6 +76,9 @@ public struct StoryRunPage {
     public var card: StoryCardExtras
     /// 背包、线索、提示这些现有接口读到的东西：拿到东西的提示、盖印飞进背包都看它。游玩菜单里的七张卡用 `StoryToolsSheet`。
     public var tools: StoryToolsRead?
+    /// 整条路线的真地图，掷完骰子、章节封面以前放。点亮最多 4 秒，点一下跳过；玩家点「进入第一章」时叫给它的那个闭包。
+    /// 没有真路线就是 nil，直接到封面。换地图只换这一处。
+    public var route: (@MainActor (@escaping () -> Void) -> AnyView)?
 
     public init(title: String, subtitle: String = "", kicker: String = "", facts: [StoryFact] = [], firstStop: StoryFirstStop? = nil, greeting: CheinCopy? = nil,
                 chapterImages: [URL] = [], summary: String = "", chapters: [StoryChapter], ending: StoryEnding? = nil, said: StorySaid? = nil, sideSaid: StorySaid? = nil,

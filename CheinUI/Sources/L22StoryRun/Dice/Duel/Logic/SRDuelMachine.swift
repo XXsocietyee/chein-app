@@ -111,7 +111,13 @@ struct SRDuelMachine: Sendable {
     private mutating func rolling(_ event: SRDuelEvent) -> [SRDuelEffect] {
         switch event {
         case .tap: return [.hurry]
-        case .receipt(let new): return take(new)
+        case .receipt(let new):
+            guard isWaitingForServer else { return [] }
+            if answersThisThrow(new) { return take(new) }
+            // 重掷没算上（两台手机撞上了、网断过），回来的还是上一张：再问一次，不能让骰子一直转。
+            if isRefetching { return [] }
+            isRefetching = true
+            return [.refetchState]
         case .stateFetched(let found):
             guard isWaitingForServer else { return [] }
             if let found, answersThisThrow(found) { return take(found) }
@@ -183,7 +189,6 @@ struct SRDuelMachine: Sendable {
     private func answersThisThrow(_ candidate: DGReceipt) -> Bool { !isReroll || candidate.rerolled || candidate.settled && !candidate.canReroll }
 
     private mutating func take(_ new: DGReceipt) -> [SRDuelEffect] {
-        guard isWaitingForServer, answersThisThrow(new) else { return [] }
         isWaitingForServer = false; isRefetching = false; receipt = new
         return [.settle(new)]
     }

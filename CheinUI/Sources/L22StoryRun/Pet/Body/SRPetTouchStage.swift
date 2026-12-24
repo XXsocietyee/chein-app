@@ -65,13 +65,20 @@ import UIKit.UIGestureRecognizerSubclass
         let p = controller.locate(x: at.x, y: at.y)
         controller.release()
         run(hand.up(u: p.u, v: p.v, scale: controller.camera.scale(at: controller.spot.distance), now: Self.now()))
-        _ = roam.touched(now: Self.now()); settlePace()
+        _ = roam.touched(now: Self.now()); resumeHome(); settlePace()
     }
     /// 来电话、切后台、手指归了页面。
     func cancel() {
         guard hand.isDown else { return }
-        controller.release(); run(hand.cancel()); _ = roam.touched(now: Self.now()); settlePace()
+        controller.release(); run(hand.cancel()); _ = roam.touched(now: Self.now()); resumeHome(); settlePace()
     }
+    /// 走回家的半路被碰了一下：手一拿开，演完这一下接着走。会溜达的那种由 roam 管。
+    private func resumeHome() {
+        guard !roams, flight == nil, backAt == nil, gap > 0.3 else { return }
+        backAt = Self.now() + 1.3
+    }
+    /// 离它该站的地方多远。
+    private var gap: Double { hypot(controller.spot.x - home.x, controller.spot.distance - home.distance) }
 
     private func run(_ acts: [SRPetTouch.Act]) {
         let at = hand.point, now = Self.now()
@@ -101,7 +108,6 @@ import UIKit.UIGestureRecognizerSubclass
         let show = SRPetFlight.show(topic), now = Self.now()
         controller.play(show.clip, duration: show.seconds); say(topic)
         _ = roam.touched(now: now); roam.busy(until: now + max(1, show.seconds)); backAt = roams ? nil : now + max(1, show.seconds)
-        let gap = hypot(controller.spot.x - home.x, controller.spot.distance - home.distance)
         if gap > SRPetFlight.strays, !controller.reduced { backAt = nil; controller.walkHome(to: home) }
         settlePace()
     }
@@ -122,7 +128,7 @@ import UIKit.UIGestureRecognizerSubclass
             // 不溜达的那种，扔远了也得自己走回来。
             guard now >= at else { return }
             backAt = nil; settlePace()
-            if hypot(controller.spot.x - home.x, controller.spot.distance - home.distance) > 0.3 { controller.walk(to: home, speed: 24) }
+            if gap > 0.3 { controller.walk(to: home, speed: 24) }
         } else if !hand.isDown, roams, isEnabled {
             switch roam.tick(now: now, dt: dt, spot: controller.spot, home: home, isWalking: controller.walk.isWalking, reduced: controller.reduced, using: &random) {
             case .walk(let to, let speed)?: if to == home { controller.walkHome(to: home) } else { controller.walk(to: to, speed: speed) }

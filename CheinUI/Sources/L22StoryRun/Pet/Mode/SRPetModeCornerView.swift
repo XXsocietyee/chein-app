@@ -87,7 +87,7 @@ struct SRPetModeCornerView: View {
         return ZStack(alignment: .topLeading) {
             Ellipse().fill(RadialGradient(colors: [.black.opacity(0.34), .black.opacity(0)], center: .center, startRadius: 0, endRadius: 60)).frame(width: 96, height: 15).offset(x: 30, y: h - 14)
             SRPetPicture(player: corner.player, reduced: reduced).frame(width: w, height: h)
-            Canvas { c, size in c.translateBy(x: size.width / 2, y: size.height / 2); c.rotate(by: .degrees(-5)); SRPetModePaint.paper(stage.stop.carry, mark: stage.machine.isDone ? stage.stop.number : 0, c, unit: 21) }
+            SRPetArtIcon(code: SRPetArtSource.item(stage.stop.carry.rawValue), mark: stage.machine.isDone ? stage.stop.number : 0).rotationEffect(.degrees(-5))
                 .frame(width: 52, height: 44).offset(x: w / 2 - 26, y: -6)
             Button { if !isSwiping { stage.send(corner.isTucked ? .unstow : .open) } } label: { Color.clear.contentShape(Rectangle()) }
                 .buttonStyle(.plain)

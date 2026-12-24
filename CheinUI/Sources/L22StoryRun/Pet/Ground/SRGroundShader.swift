@@ -44,6 +44,36 @@ enum SRGroundShader {
     }
     static float meltAt(float below, constant float4 *v) { float q = clamp(below / v[14].w, 0.0, 1.0); return q * q * (3.0 - 2.0 * q); }
 
+    // 宠物模式那条路，照 play3d.js 的 GFS 一句一句翻。kind：0 纸 1 石板 2 雪 3 太空。
+    static float B(float2 p) { return N(p) * 0.5 + N(p * 2.1 + 7.0) * 0.3 + N(p * 4.3 + 3.0) * 0.2; }
+    static float ln(float x, float q, float wd) { return (1.0 - smoothstep(wd, wd + q * 1.2, x)) * clamp(wd * 2.4 / max(q, 0.0001), 0.0, 1.0); }
+    static float ridge(float a, float w) { return (a > 0.0 ? smoothstep(0.0, 0.004, a) * (1.0 - smoothstep(0.0, w, a)) : 0.0) - (a < 0.0 ? smoothstep(0.0, 0.004, -a) * (1.0 - smoothstep(0.0, w, -a)) : 0.0); }
+    static float3 road(float2 p, float d, float below, float t, float kind, float3 g1, float3 g2, float3 sky) {
+        // 求变化率的几句不能放在分支里。
+        float r = floor(p.y / 3.0);
+        float2 q = float2(p.x / 4.5 + (r - 2.0 * floor(r / 2.0)) * 0.5, p.y / 3.0), w = float2(fwidth(p.x / 4.5) * 4.5, fwidth(q.y) * 3.0);
+        if (below <= 0.0 || kind > 2.5) return sky;
+        float far = smoothstep(14.0, 150.0, d);
+        float3 c;
+        if (kind < 0.5) {
+            float n = B(p * 0.35), fb = N(float2(p.x * 9.0 + N(p) * 3.0, p.y * 1.6)) * N(float2(p.x * 2.0, p.y * 11.0));
+            c = mix(g1, g2, 0.18 + 0.30 * n * 0.6 + far * 0.4) - fb * 0.05 * (1.0 - far);
+            c += 0.045 * ridge(fract(p.x / 34.0 + 0.5) - 0.5, 0.10) + 0.045 * ridge(fract(p.y / 46.0 + 0.5) - 0.5, 0.08);
+        } else if (kind < 1.5) {
+            float h = H(float2(floor(q.x), r));
+            c = mix(g1, g2, 0.12 + 0.34 * h + far * 0.55) + (N(p * 5.0) - 0.5) * 0.022 * (1.0 - far);
+            float2 f = abs(fract(q - 0.5) - 0.5) * float2(4.5, 3.0), e = abs(fract(q + float2(0.022, 0.03) - 0.5) - 0.5) * float2(4.5, 3.0);
+            float j = max(ln(f.x, w.x, 0.055), ln(f.y, w.y, 0.055)), hi = max(ln(e.x, w.x, 0.03), ln(e.y, w.y, 0.03));
+            c = mix(c, g2 * 0.75, j * 0.85) + hi * 0.05 * (1.0 - j);
+        } else {
+            float e = 0.35, n = B(p * 0.16), nx = B(p * 0.16 + float2(e * 0.16, 0.0)) - n, nz = B(p * 0.16 + float2(0.0, e * 0.16)) - n;
+            c = mix(mix(g2, g1, clamp(0.62 + nx * -9.0 + nz * 7.0, 0.0, 1.0)), g2, far * 0.35);
+            float2 s = floor(p * 7.0);
+            c += step(0.9965, H(s)) * (0.5 + 0.5 * sin(t * 2.0 + H(s + 3.0) * 40.0)) * 0.5 * (1.0 - smoothstep(10.0, 45.0, d));
+        }
+        return mix(sky, clamp(c, 0.0, 1.0), 1.0 - smoothstep(70.0, 250.0, d));
+    }
+
     struct GroundOut { float4 position [[position]]; };
     vertex GroundOut srGroundVertex(uint id [[vertex_id]]) {
         GroundOut o; o.position = float4(id == 1 ? 3.0 : -1.0, id == 2 ? 3.0 : -1.0, 0.0, 1.0); return o;
@@ -58,6 +88,7 @@ enum SRGroundShader {
         float3 lit = v[4].rgb, ink = v[5].rgb, ac = v[6].rgb, ac2 = v[7].rgb;
         float below = px.y - v[14].x, z = v[14].z * v[9].w / max(below, 0.5), sx = (px.x - v[6].w * 0.5) / v[9].w;
         float2 p = float2(sx * z + v[5].w, -(z + v[4].w) - v[9].z), c = p - v[9].xy;
+        if (k > 3.5) return float4(road(p, length(float3(sx * z, v[14].z, z)), below, t, k - 4.0, v[4].rgb, v[5].rgb, v[3].rgb), 1.0);
         float pl = glow(p, v), rg = rings(p, v);
         float2 e1 = (p - v[8].xy - float2(0.0, -1.6)) / float2(3.3, 5.4);
         float4 A = float4(0.0);
@@ -140,6 +171,15 @@ enum SRGroundShader {
         float kind = n.w, t = v[0].y, d = m.y, x = m.x, y = 0.0;
         if (g.y > 0.0) { float w = m.y - 6.0 - v[9].z; d = 6.0 + w - g.y * floor(w / g.y); }
         if (kind > 1.5 && kind < 2.5) { float w = g.x + t * n.z; y = w - 24.0 * floor(w / 24.0); x += sin(t / 1.3 + m.w) * 1.43; }
+        if (kind > 4.5) {
+            float a = m.x + t / 90.0, flat = sqrt(max(0.0, 1.0 - g.x * g.x)), away = -sin(a) * flat * m.y;
+            float2 mid = float2(v[6].w * 0.5 + cos(a) * flat * m.y * v[9].w / max(away, 1.0), v[14].x + (v[14].z - g.x * m.y) * v[9].w / max(away, 1.0));
+            float2 corner = float2((id & 1) == 0 ? -1.0 : 1.0, id < 2 ? -1.0 : 1.0), at = mid + corner * m.z * v[7].w * 0.5 / max(away, 1.0);
+            MarkOut o;
+            o.position = away < 1.0 ? float4(2.0, 2.0, 0.0, 1.0) : float4(at.x / v[6].w * 2.0 - 1.0, 1.0 - at.y / v[7].w * 2.0, 0.0, 1.0);
+            o.uv = corner; o.color = float4(n.y * (0.8 + n.x * 0.2), n.y * 0.88, n.y * (1.1 - n.x * 0.25), 1.0); o.ring = kind;
+            return o;
+        }
         float far = d - v[4].w, k = v[9].w / max(far, 0.5);
         float2 at = float2(v[6].w * 0.5 + (x - v[5].w) * k, v[14].x + (v[14].z - y) * k);
         float2 p = float2(x, -d - v[9].z);
@@ -150,7 +190,7 @@ enum SRGroundShader {
             float pl = glow(p, v), thin = clamp((r * r) / (seen * seen) * 3.0, 0.0, 1.0), D = clamp(pl * 1.25 + 0.16, 0.0, 1.0);
             alpha *= thin * (0.55 + 0.45 * sin(t * n.z + m.w)) * (1.0 - smoothstep(0.8, 1.0, (d - 6.0) / g.y));
             if (kind < 0.5) { c = v[5].rgb; alpha = n.x > D ? 0.0 : clamp(alpha * (0.5 + pl * 0.75) * (1.0 + rings(p, v) * 3.0), 0.0, 0.95); } else { alpha *= v[1].z; }
-        } else if (kind < 2.5) { c = v[0].x > 0.5 && v[0].x < 1.5 ? float3(1.0, 0.98, 0.94) : v[0].x < 0.5 ? float3(0.81, 0.84, 1.0) : float3(1.0); }
+        } else if (kind < 2.5) { float look = v[0].x; c = (look > 0.5 && look < 1.5) || (look > 3.5 && look < 4.5) ? float3(1.0, 0.98, 0.94) : look < 0.5 || look > 6.5 ? float3(0.81, 0.84, 1.0) : float3(1.0); }
         else { size = float2(m.z * k, m.z * v[14].z * v[9].w / (max(far, 0.5) * max(far, 0.5))); c = kind > 3.5 ? v[6].rgb : float3(g.z, g.w, n.x); }
         if (kind < 1.5 || kind > 2.5) alpha *= meltAt(at.y - v[14].x, v);
         if (far < 0.8) alpha = 0.0;
@@ -164,6 +204,7 @@ enum SRGroundShader {
     }
     fragment float4 srGroundMarkFragment(MarkOut in [[stage_in]]) {
         float r = length(in.uv), a;
+        if (in.ring > 4.5) { return float4(in.color.rgb * exp(-r * r * 4.0) * (1.0 - smoothstep(0.8, 1.0, r)), 0.0); } // 加上去的光
         if (in.ring > 3.5) { a = smoothstep(0.84, 0.90, r) * (1.0 - smoothstep(0.98, 1.05, r)); }
         else if (in.ring > 2.5) { a = 1.0 - smoothstep(0.88, 1.08, r); }
         else { a = exp(-r * r * 1.6); }

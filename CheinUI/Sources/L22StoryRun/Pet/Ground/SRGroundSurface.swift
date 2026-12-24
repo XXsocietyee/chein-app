@@ -157,6 +157,10 @@ final class SRGroundSurface: MTKView {
         // 雾天的水光是白的，不是黑字的颜色
         paint.ink = color(tone.look == .survival && tone.isLight ? .white : SRGroundRGB(hex: tone.ink))
         paint.shadow = color(SRGroundRGB(hex: tone.shadow))
+        if let road = tone.road {   // 这一层自己就是整块底：近处、远处、天
+            paint.lit = color(SRGroundRGB(hex: road.near)); paint.ink = color(SRGroundRGB(hex: road.far)); paint.patch = color(SRGroundRGB(hex: road.sky)); paint.patchAlpha = 0; paint.word = 0
+            return
+        }
         paint.patch = color(patch.color); paint.patchAlpha = patch.alpha
         // 按骰子平时停的地方算，骰子滚走时字底下不跟着忽明忽暗。
         let word = tone.wordShade(camera: next.camera, dieLuminance: next.light.dieLuminance)
@@ -223,7 +227,7 @@ final class SRGroundSurface: MTKView {
         func with(_ c: SIMD4<Float>, _ w: Double) -> SIMD4<Float> { SIMD4(c.x, c.y, c.z, Float(w)) }
         let kind: Double
         switch tone.look { case .stardust: kind = 0; case .paper: kind = 1; case .survival: kind = 2; case .cyber: kind = 3 }
-        slots[0] = f(kind, input.reduced ? 0 : now.truncatingRemainder(dividingBy: 900), tone.pool, follow.patch)
+        slots[0] = f(tone.road.map { Double(4 + $0.kind.rawValue) } ?? kind, input.reduced ? 0 : now.truncatingRemainder(dividingBy: 900), tone.pool, follow.patch)
         slots[1] = f(tone.wet, tone.rain, tone.snow, tone.sun)
         slots[2] = f(tone.neon, tone.isLight ? 1 : 0, tone.sheet?.tooth ?? 0, tone.sheet == nil ? 0 : 1)
         slots[3] = with(paint.patch, max(1, assets.texture.crease))

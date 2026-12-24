@@ -133,7 +133,7 @@ import UIKit
 
     func say(_ text: String?, duration: Double?) {
         guard let text = text.map(pet.fill), !text.isEmpty else { bubble = nil; bubbleLeft = nil; return }
-        let head = place.head
+        let head = place.speech
         bubble = Bubble(text: text, x: head.x, y: head.y); bubbleLeft = duration
         UIAccessibility.post(notification: .announcement, argument: "\(pet.name)：\(text)")
         canvas?.wake()
@@ -154,7 +154,7 @@ import UIKit
     }
     private func follow() {
         guard var next = bubble else { return }
-        let head = place.head
+        let head = place.speech
         if abs(next.x - head.x) + abs(next.y - head.y) > 0.3 { next.x = head.x; next.y = head.y; bubble = next }
     }
 
@@ -455,14 +455,14 @@ struct SRPetBubble: View {
     @ScaledMetric(relativeTo: .callout) private var letter = 16.0
     var body: some View {
         SRPetBubbleFold {
-            Text(SRPetFold.fold(text, room: 234 / letter))
+            Text(SRPetWords.fold(text, room: 234 / letter))
                 .font(.callout.weight(.medium)).underline(underlined)
                 .foregroundStyle(Color(white: 0.07))
                 .multilineTextAlignment(.leading).lineSpacing(5)
         }
             .padding(.vertical, 15.5).padding(.horizontal, 18)
             .background {
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white)
+                RoundedRectangle(cornerRadius: 22, style: .circular).fill(.white)
                     .overlay(alignment: .bottom) {
                         RoundedRectangle(cornerRadius: 3).fill(.white).frame(width: 14, height: 14).rotationEffect(.degrees(45)).offset(x: tail, y: 5)
                     }

@@ -38,9 +38,11 @@ struct SRPetPlayPhoto { var image: Image?, tilt = 0.0 }
 /// 小游戏的台面。纸、零件、垫子、影子、手势用 SRPetModePaint 画好的；会动的东西、骰子、大字、长短条、表盘、拍立得、灰和水花在这里。
 @MainActor struct SRPetPlayPaint {
     let camera: DGCamera, tone: SRGroundTone, colors: SRPetModeColors, skin: SRDieSkin, base: SRPetModePaint
+    /// 立体东西的图；没有图的（吊牌、大字、骰子、灰）还是自己画。
+    let art: SRPetArtPaint?
 
-    init(camera: DGCamera, tone: SRGroundTone, colors: SRPetModeColors, skin: SRDieSkin, time: Double, ghost: Image?) {
-        self.camera = camera; self.tone = tone; self.colors = colors; self.skin = skin
+    init(camera: DGCamera, tone: SRGroundTone, colors: SRPetModeColors, skin: SRDieSkin, time: Double, ghost: Image?, art: SRPetArtPaint?) {
+        self.art = art; self.camera = camera; self.tone = tone; self.colors = colors; self.skin = skin
         base = SRPetModePaint(camera: camera, colors: colors, time: time, ghost: ghost)
     }
 
@@ -50,6 +52,10 @@ struct SRPetPlayPhoto { var image: Image?, tilt = 0.0 }
     func prop(_ item: SRPetModeItem, rig: SRPetPlayRig?, _ context: GraphicsContext) {
         let p = camera.project(item.spot, height: item.height), k = p.scale * item.scale
         guard item.spot.distance > 1, k.isFinite, k > 0 else { return }
+        if let art, let picture = SRPetArtItem(item, rig: rig, look: colors.look) { art.shadows([picture], context); art.draw(picture, context); return }
+        // 七十以外慢慢融进天色，走近了才清楚。有图的自己算过了。
+        var context = context
+        context.opacity *= 1 - min(0.8, max(0, (item.spot.distance - 70) / 230))
         switch item.art {
         case .thing(let thing):
             shadow(context, item.spot, width: thing.size.width * item.scale)
@@ -73,11 +79,20 @@ struct SRPetPlayPhoto { var image: Image?, tilt = 0.0 }
             case .thing: prop(item, rig: nil, context)
             case .dash(let long): self.dash(item, long, size: dashes.size.indices.contains(dash) ? dashes.size[dash] : 1, context); dash += 1
             case .clock(let angle, let tolerance, let radius): clock(item, angle, tolerance, radius, context)
-            case .paper, .part, .drop:
-                fallen(item, context); base.draw([item], context)
-            default: base.draw([item], context)
+            default: small([item], context)
             }
         }
+    }
+    /// 零件、纸、球、饼干：有图用图，别的自己画。
+    func small(_ items: [SRPetModeItem], _ context: GraphicsContext) {
+        for item in items {
+            if let art, let picture = SRPetArtItem(item, look: colors.look) { art.draw(picture, context) } else { base.draw([item], context) }
+        }
+    }
+    /// 天上掉的、地上滚的，影子在宠物底下那一层先画，看得出会落在哪。
+    func shadows(_ items: [SRPetModeItem], _ context: GraphicsContext) {
+        guard let art else { return }
+        art.shadows(items.compactMap { SRPetArtItem($0, look: colors.look, falls: true) }, context)
     }
     private func shadow(_ c: GraphicsContext, _ spot: DGGround, width: Double, strength: Double = 1) {
         guard colors.shadowAlpha > 0 else { return }
@@ -85,11 +100,6 @@ struct SRPetPlayPhoto { var image: Image?, tilt = 0.0 }
         var s = c
         s.translateBy(x: p.x, y: p.y); s.scaleBy(x: 1, y: squash)
         s.fill(Path(ellipseIn: CGRect(x: -rx, y: -rx, width: rx * 2, height: rx * 2)), with: .radialGradient(Gradient(colors: [colors.shadow.color.opacity(colors.shadowAlpha * strength), colors.shadow.color.opacity(0)]), center: .zero, startRadius: rx * 0.2, endRadius: rx))
-    }
-    /// 天上掉的：地上先有影子，越近越大，看得出会落在哪。
-    private func fallen(_ item: SRPetModeItem, _ c: GraphicsContext) {
-        guard item.height > 0.3 else { return }
-        shadow(c, item.spot, width: 1.9 * min(1.2, max(0.3, 1.3 - item.height / 16)), strength: 0.8)
     }
 
     // MARK: 立着的大字
@@ -188,7 +198,7 @@ struct SRPetPlayPhoto { var image: Image?, tilt = 0.0 }
         c.translateBy(x: p.x, y: p.y); c.rotate(by: .radians(s.angle))
         let unit = p.scale * s.scale * SRPetPlayStamp.fit(width: wide, camera: camera), w = wide * unit, h = (paper.isTall ? 1.7 : 1.3) * unit
         c.fill(Path(roundedRect: CGRect(x: -w / 2 + 3, y: -h / 2 + 9, width: w, height: h), cornerRadius: 3), with: .color(.black.opacity(0.24)))
-        SRPetModePaint.paper(paper, mark: s.isMarked ? mark : 0, c, unit: unit)
+        art?.loose(SRPetArtSource.item(paper.rawValue), unit: unit, mark: s.isMarked ? mark : 0, c)
     }
 }
 #endif

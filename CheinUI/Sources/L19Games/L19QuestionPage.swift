@@ -67,8 +67,20 @@ struct L19OpenQuestion: Identifiable {
     let judge: QZJudge?
     let scope: String
     let desk: L19QuestionDesk
+    /// 限时的局到这一刻收题。用不会被改的钟，睡着了也照走。
+    var closesAt: ContinuousClock.Instant?
 
     var kind: QZKind { kit.question.body.kind }
+    /// 现在打开的话，题面和还剩的秒数。
+    var question: QZQuestion {
+        var q = kit.question
+        if let closesAt {
+            let left = ContinuousClock.now.duration(to: closesAt).components
+            q.limit = max(0, Double(left.seconds) + Double(left.attoseconds) / 1e18)
+        }
+        return q
+    }
+    static func closing(_ secondsLeft: Int?) -> ContinuousClock.Instant? { secondsLeft.map { ContinuousClock.now + .seconds($0) } }
 }
 
 /// 服务器的回话翻成新画面认得的。`trouble` 不是 nil：新画面交不了，回原来那条路，写明原因。
@@ -210,6 +222,7 @@ final class L19QuestionDesk {
                 log(station.questionKit ?? "", "没有取到题")
                 return .old
             }
+            let closesAt = L19OpenQuestion.closing(read.secondsLeft)
             guard let config = L19QuestionWords.json(read.config),
                   let kit = QZKit(read.kit, config: config, id: "\(read.run.isEmpty ? run : read.run)-\(stationID).\(read.kit)", title: read.title, canHint: read.canHint) else {
                 log(read.kit, "不认得")
@@ -226,15 +239,15 @@ final class L19QuestionDesk {
                 return .old
             }
             return make(stationID, source, read.kit, kit, stepwise: read.stepwise, judge: read.stepwise ? read.judge.flatMap(L19QuestionWords.judge) : nil,
-                        model: model, outbox: outbox, scope: scope)
+                        closesAt: closesAt, model: model, outbox: outbox, scope: scope)
         }
     }
 
     private static func make(_ stationID: Int, _ source: L19QuestionRoute.Source, _ name: String, _ kit: QZKit, stepwise: Bool = false, unsettled: Bool = false,
-                             judge: QZJudge? = nil, model: L19Session, outbox: any QZOutbox, scope: String) -> Found {
+                             judge: QZJudge? = nil, closesAt: ContinuousClock.Instant? = nil, model: L19Session, outbox: any QZOutbox, scope: String) -> Found {
         let desk = L19QuestionDesk(stationID: stationID, source: source, kitName: name, kit: kit, stepwise: stepwise, unsettled: unsettled,
                                    model: model, outbox: outbox, scope: scope)
-        return .question(L19OpenQuestion(stationID: stationID, source: source, kit: kit, judge: judge, scope: scope, desk: desk))
+        return .question(L19OpenQuestion(stationID: stationID, source: source, kit: kit, judge: judge, scope: scope, desk: desk, closesAt: closesAt))
     }
 
     // 题的编号是「局号-站号.玩法」：选图的轮廓、写到一半的字按它存在本机，重玩不能看到上一局的。
@@ -419,9 +432,9 @@ struct L19QuestionPage: View {
 
     var body: some View {
         let skin = StorySkin(look, palette)
-        QZQuestionScreen(question: open.kit.question, scope: open.scope, look: look, palette: palette, pet: pet,
+        QZQuestionScreen(question: open.question, scope: open.scope, look: look, palette: palette, pet: pet,
                          missedBefore: open.kit.missedBefore, judge: open.judge, outbox: open.desk.outbox, host: host,
-                         petVisit: { visit, speaks in L19QuestionPet(pet: pet, line: speaks ? visit.line : "", skin: skin) },
+                         petVisit: { visit, speaks in L19QuestionPet(pet: pet, visit: visit, speaks: speaks) },
                          feel: { _ in EmptyView() })
             .background { StoryScreenBackdrop(look: look, palette: palette) }
             .overlay(alignment: .topLeading) { back(skin) }
@@ -476,31 +489,18 @@ struct L19QuestionPage: View {
 
 /// 来说一句话的宠物，静止的一张。app-dice 组的 `SRPetVisitView` 合进来、公开以后换成它，只有这一处。
 private struct L19QuestionPet: View {
-    let pet: Pet
-    let line: String
-    let skin: StorySkin
+    let pet: Pet, visit: QZPetVisit, speaks: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
-        HStack(alignment: .top, spacing: -14) {
-            if !line.isEmpty {
-                Text(line)
-                    .font(.system(.subheadline))
-                    .foregroundStyle(skin.ground)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(skin.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .frame(maxWidth: 210, alignment: .trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            AsyncImage(url: PetSheet.still(pet, .small)) { image in
-                image.resizable().scaledToFit()
-            } placeholder: {
-                Color.clear
-            }
-            .frame(width: 150, height: 159)
-            .accessibilityHidden(true)
+        AsyncImage(url: PetSheet.still(pet, .small)) { image in
+            image.resizable().scaledToFit()
+        } placeholder: {
+            Color.clear
         }
+        .frame(width: 150, height: 159)
+        .qzPetSays(visit, speaks: speaks, reduced: reduced)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(line.isEmpty ? pet.name : pet.name + "：" + line))
+        .accessibilityLabel(Text(speaks && !visit.line.isEmpty ? pet.name + "：" + visit.line : pet.name))
     }
 }

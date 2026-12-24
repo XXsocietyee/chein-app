@@ -20,8 +20,14 @@ struct SkinBackdrop: View {
     let skin: Skin
     let reducedMotion: Bool
     var place = BackdropPlace()
+    /// 上面盖着东西、不在前台：停在这一刻，回来从这一刻接着，不从头来。
+    var isPaused = false
     @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var plates: SkinPlates?
+    @State private var stoppedAt: Double?
+    @State private var away = 0.0
+    /// 最近画好的那一份。封面淡掉、故事页接上时直接用，云和纸纹不会先空一下。
+    @MainActor private static var last: (key: Plate, plates: SkinPlates)?
     #if os(iOS)
     @StateObject private var lean = StoryCardTilt()
     private var tilt: CGSize { reducedMotion ? place.tilt : CGSize(width: lean.x, height: lean.y) }
@@ -31,30 +37,38 @@ struct SkinBackdrop: View {
 
     var body: some View {
         GeometryReader { box in
+            let key = Plate(look: skin.look, palette: skin.palette, size: box.size), plates = self.plates ?? (Self.last?.key == key ? Self.last?.plates : nil)
             ZStack {
                 Color(skin.ground)
                 if !solid {
                     switch skin.look {
-                    case .cyber: SkinStreet(palette: skin.palette, chapter: place.chapter, moves: !reducedMotion)
+                    case .cyber: SkinStreet(palette: skin.palette, chapter: place.chapter, moves: !reducedMotion, isPaused: isPaused)
                     case .paper: PaperSheet(image: plates?.images.first, scrolled: place.scrolled, tilt: tilt, isLight: skin.isLight)
-                    case .stardust, .survival: sky
+                    case .stardust, .survival: sky(plates)
                     }
                 }
             }
-            .task(id: Plate(look: skin.look, palette: skin.palette, size: box.size)) {
+            .task(id: key) {
                 guard !solid, skin.look != .cyber, box.size.width > 0 else { return }
+                if let last = Self.last, last.key == key { self.plates = last.plates; return }
                 let skin = skin, w = box.size.width, h = box.size.height
-                plates = nil
-                plates = await Task.detached(priority: .userInitiated) { SkinPlates.draw(skin, width: w, height: h) }.value
+                self.plates = nil
+                let drawn = await Task.detached(priority: .userInitiated) { SkinPlates.draw(skin, width: w, height: h) }.value
+                Self.last = (key, drawn)
+                self.plates = drawn
             }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
         #if os(iOS)
         // 手机歪一点，星星、云、纸跟着挪一点；城市是一段片子，不挪
-        .onChange(of: reducedMotion || skin.look == .cyber, initial: true) { _, still in still ? lean.stop() : lean.start() }
+        .onChange(of: reducedMotion || isPaused || skin.look == .cyber, initial: true) { _, still in still ? lean.stop() : lean.start() }
         .onDisappear { lean.stop() }
         #endif
+        .onChange(of: isPaused, initial: true) { _, paused in
+            let now = Date.timeIntervalSinceReferenceDate
+            if paused { stoppedAt = now } else if let at = stoppedAt { away += now - at; stoppedAt = nil }
+        }
         .overlay(alignment: .bottomTrailing) {
             if skin.look == .cyber, place.credited, !solid {
                 Text(verbatim: SkinScene.Street.credit)
@@ -71,10 +85,10 @@ struct SkinBackdrop: View {
 
     private struct Plate: Hashable { var look: Look, palette: Palette, size: CGSize }
 
-    private var sky: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reducedMotion)) { timeline in
+    private func sky(_ plates: SkinPlates?) -> some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reducedMotion || isPaused)) { timeline in
             // 取余：时间戳太大，直接乘会丢小数
-            let place = leaned, time = reducedMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 7200)
+            let place = leaned, time = reducedMotion ? 0 : ((stoppedAt ?? timeline.date.timeIntervalSinceReferenceDate) - away).truncatingRemainder(dividingBy: 7200)
             Canvas(opaque: true) { context, size in
                 let paint = SkyPaint(skin: skin, place: place, plates: plates?.images ?? [], w: size.width, h: size.height, time: time, still: reducedMotion)
                 if let weather = SkinScene.weather(skin) { paint.weather(&context, weather) } else { paint.stars(&context) }
@@ -113,13 +127,13 @@ private struct PaperSheet: View {
 
 /// 街：先是这一章的那张图，能动就换成循环片。上面压暗，正中读字的一栏更暗，两边留着街。
 private struct SkinStreet: View {
-    var palette: Palette, chapter: Int, moves: Bool
+    var palette: Palette, chapter: Int, moves: Bool, isPaused = false
 
     var body: some View {
         let veil = SkinScene.Street.veil(palette), night = Color(RGBA(0x04060C))
         ZStack {
             CheinRemotePicture(url: SkinScene.Street.still(palette, chapter: chapter), exactPixels: false) { _ in Color.clear }
-            if moves { StreetLoop(url: SkinScene.Street.loop(palette)) }
+            if moves { StreetLoop(url: SkinScene.Street.loop(palette), isPaused: isPaused) }
             night.opacity(veil.all)
             LinearGradient(stops: [.init(color: night.opacity(0), location: 0), .init(color: night.opacity(veil.column), location: 0.14),
                                    .init(color: night.opacity(veil.column), location: 0.86), .init(color: night.opacity(0), location: 1)], startPoint: .leading, endPoint: .trailing)

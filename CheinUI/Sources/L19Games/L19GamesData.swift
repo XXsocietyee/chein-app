@@ -329,9 +329,11 @@ public struct L19QuestionRead: Sendable, Equatable {
     public let canHint: Bool
     /// 这一局的编号，重玩会换。题在本机存的东西按它分开。
     public let run: String
+    /// 限时的局取题那一刻还剩几秒，按服务器的钟算。不限时、服务器没给钟都是 nil。
+    public let secondsLeft: Int?
 
-    public init(kit: String, config: Data, title: String = "", stepwise: Bool = false, judge: Data? = nil, unsettled: Bool = false, canHint: Bool = false, run: String = "") {
-        self.run = run
+    public init(kit: String, config: Data, title: String = "", stepwise: Bool = false, judge: Data? = nil, unsettled: Bool = false, canHint: Bool = false, run: String = "", secondsLeft: Int? = nil) {
+        self.run = run; self.secondsLeft = secondsLeft
         self.kit = kit; self.config = config; self.title = title; self.stepwise = stepwise
         self.judge = judge; self.unsettled = unsettled; self.canHint = canHint
     }
@@ -437,6 +439,12 @@ public protocol L19GamesData: AnyObject {
     func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<StoryToolsRead>
     /// 卡上按了什么。`.reload` 不会来这里，界面自己重读。
     func l19StoryToolsAct(scope: L19PlayScope, act: StoryToolsAct) async -> L19StoryToolsReply
+    /// 读掷骰状态：请求原样发出去，交回原文，HTTP 不是 200 也交。没送到是 nil。活动局页面不知道 `topicId`，空着的由主机补。
+    func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data?
+    /// 发掷骰动作，同上。只发一次；没登记的路径会被拦下，也是 nil。
+    func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data?
+    /// 离某一站几米、在手机正前方哪边。不为它要权限。
+    func l19StopFinder(scope: L19PlayScope) -> L19StopFinder?
 }
 
 extension L19GamesData {
@@ -453,4 +461,7 @@ extension L19GamesData {
     public func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String? { nil }
     public func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<StoryToolsRead> { .empty }
     public func l19StoryToolsAct(scope: L19PlayScope, act: StoryToolsAct) async -> L19StoryToolsReply { .unavailable }
+    public func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data? { nil }
+    public func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data? { nil }
+    public func l19StopFinder(scope: L19PlayScope) -> L19StopFinder? { nil }
 }

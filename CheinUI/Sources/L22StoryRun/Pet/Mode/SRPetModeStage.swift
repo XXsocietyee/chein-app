@@ -33,9 +33,9 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
 
     private var session: SRPetModeDeed, talk = SRPetModeTalk(), work: Task<Void, Never>?
 
-    /// deeds：服务器记着的、已经和它一起做成的站。
+    /// tone 是故事页那块地，只拿来认主题和配色；这一面走的是主题自己的路。deeds：服务器记着的、已经和它一起做成的站。
     init(stop: SRPetModeStop, pet: DGPet, tone: SRGroundTone, palette: DGPalette? = nil, level: Int = 0, deeds: [Int] = [], isStowed: Bool = false) {
-        self.stop = stop; self.pet = pet; look = tone.look; self.tone = tone; colors = SRPetModeColors(tone); self.level = level
+        self.stop = stop; self.pet = pet; look = tone.look; self.tone = .road(tone.look); colors = SRPetModeColors(self.tone); self.level = level
         // 二十面骰的颜色要知道是哪一格配色；没说就照脚下那块地认。
         self.palette = palette ?? DGPalette.allCases.first { SRGroundTone.make(look: tone.look, palette: $0).ground == tone.ground } ?? .standard
         let done = deeds.contains(stop.number)
@@ -141,6 +141,8 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     private let look: DGLook, level: Int
     let skin: SRDieSkin
     let pet: SRPetController, hands: SRPetTouchStage, world: SRPetModeWorld
+    /// 立着的东西、零件、纸、球的图，和网页同一批。
+    let art: SRPetArtStore
     weak var feel: DGFeelSink? { didSet { pet.feel = feel; game?.feel = feel } }
     /// 正在玩的那一局。有它的时候整个画面归它。
     @Published private(set) var game: SRPetPlayStage?
@@ -168,7 +170,8 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         self.stage = stage; look = stage.look; level = stage.level; machine = stage.machine; stop = stage.stop
         skin = .make(look: stage.look, palette: stage.palette); rig = stage.stop.thing.map { SRPetPlayRig($0) }
         let body = SRPetController(pet: stage.pet, camera: DGCamera(width: 393, height: 852))
-        body.wet = stage.tone.wet; body.dust = stage.colors.ground.mixed(.white, 0.4).hex
+        body.wet = stage.tone.wet; body.dust = SRGroundRoad.of(stage.look).near
+        art = SRPetArtStore(look: stage.look)
         pet = body; hands = SRPetTouchStage(controller: body, home: body.spot, look: stage.look)
         world = SRPetModeWorld(light: SRGroundLight(die: nil, pet: body.spot, air: true))
         pet.onMove = { [weak world] spot in world?.light.pet = spot }
@@ -176,6 +179,11 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         // 头上顶着东西的时候，点它、拎它都是收下那块。
         hands.onTap = { [weak self] _, _ in self?.takeFromHead() ?? false }
         hands.onLift = { [weak self] in self?.takeFromHead() ?? false }
+        warmArt()
+    }
+    /// 这一站马上要用的几张先下好。
+    private func warmArt() {
+        art.warm([stop.part.map { SRPetArtSource.item($0.rawValue) }, SRPetArtSource.item(stop.carry.rawValue), SRPetArtSource.ball(look), SRPetArtSource.cookie].compactMap { $0 })
     }
 
     // MARK: 尺寸和站位
@@ -205,6 +213,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     func sync(_ next: SRPetModeMachine) { machine = next }
     func changeLeg(_ next: SRPetModeStop, machine: SRPetModeMachine) {
         stopGame(); stop = next; self.machine = machine; rig = next.thing.map { SRPetPlayRig($0) }; shown = Self.road * machine.walked; holdsPart = false; owesPart = false; partFly = nil; job = .none
+        warmArt()
     }
 
     // MARK: 开和关
@@ -217,7 +226,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         l.add(to: .main, forMode: .common); link = l
     }
     func pause() { link?.invalidate(); link = nil; hands.cancel() }
-    func close() { pause(); later = []; game?.close(); game = nil; kit = nil; kitWon = nil; speech = .none; hands.close(); pet.onMove = { _ in } }
+    func close() { pause(); later = []; game?.close(); game = nil; kit = nil; kitWon = nil; speech = .none; hands.close(); art.close(); pet.onMove = { _ in } }
 
     // MARK: 说话和动作
 
@@ -303,7 +312,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         guard !isReplaying, let stage else { return }
         ball = nil; isBallOut = false; holdsPart = false; owesPart = false; partFly = nil; eating = nil; later = []; speech = .none; kitWon = nil; stampFrom = nil
         if kind.isKit { kit = stop.kit } else {
-            let play = SRPetPlayStage(stop: stop, pet: stage.pet, tone: stage.tone, palette: stage.palette, level: level, isDone: stage.machine.isDone, camera: camera)
+            let play = SRPetPlayStage(stop: stop, pet: stage.pet, tone: stage.tone, palette: stage.palette, level: level, isDone: stage.machine.isDone, camera: camera, art: art)
             play.feel = feel; play.gift = stage.gift; play.needsRetry = stage.needsRetry
             play.onLeave = { [weak stage] in stage?.send(.leave) }
             play.onStory = { [weak stage] in stage?.backToStory() }
@@ -468,15 +477,19 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
     private var showsCard: Bool { !isPlaying && !holdsPart && job != .back }
     /// 气泡指着哪儿：头顶那张纸、那块东西的上面。
     var speechPoint: (x: Double, y: Double) {
-        let head = pet.place.head
-        return (head.x, head.y - crown * (holdsPart ? 0.62 : showsCard ? 0.24 : 0) * camera.scale(at: pet.spot.distance))
+        let head = pet.place.speech
+        return (head.x, head.y - pet.tall * (holdsPart ? 0.62 : showsCard ? 0.24 : 0) * camera.scale(at: pet.spot.distance))
     }
     /// 头上那张纸插在头后面，下沿被毛挡住，和网页一样；所以画在宠物底下那一层。
-    var card: SRPetModeItem? {
-        guard showsCard, !isPlaying else { return nil }
-        let p = pet.place, lean = (p.head.x - p.ground.x) / camera.scale(at: pet.spot.distance)
-        return SRPetModeItem(.paper(stop.carry, mark: machine.isDone ? stop.number : 0), DGGround(distance: pet.spot.distance + 0.3, x: pet.spot.x + lean),
-                             height: SRPetPlace.paperHeight(shape: pet.shape, body: pet.body) * pet.tall + lift, scale: 0.2 * pet.tall, angle: reduced ? 0 : SRPetPlace.paperTilt(body: pet.body, time: time))
+    var card: SRPetArtItem? {
+        guard showsCard else { return nil }
+        return SRPetArtCap.place(tall: pet.shape.tall, fur: pet.body.fur.v, swing: pet.body.swing, time: time, still: reduced)
+            .item(SRPetArtSource.item(stop.carry.rawValue), at: pet.spot, size: pet.tall, lift: lift, mark: machine.isDone ? stop.number : 0)
+    }
+    /// 自己在滚的球；叼在嘴里的不算。
+    var rolling: SRPetModeItem? {
+        guard !isPlaying, job != .back, let ball else { return nil }
+        return SRPetModeItem(.ball, ball.spot, height: ball.height - SRPetModeBall.radius, angle: ball.turn)
     }
     /// 宠物前面的一层。
     var items: [SRPetModeItem] {
@@ -488,7 +501,7 @@ struct SRPetModeRecord: Equatable, Sendable { var deeds: [Int], gifts: [SRPetMod
         let age = min(1, (time - foundAt) / 0.35), pop = reduced ? 1 : age * (2.4 - 1.4 * age), high = crown * 1.12 + up + 0.5 + (reduced ? 0 : sin(time * 2.6) * 0.12)
         if holdsPart, let part = stop.part { out.append(SRPetModeItem(.part(part), top, height: high, scale: 1.15 * pop, spin: reduced ? 0 : time / 0.9)) }
         else if holdsPart, let name = stop.leg.part { out.append(SRPetModeItem(.tag(name), top, height: high - 0.5, scale: 0.3 * pop)) }
-        if let b = ball { out.append(job == .back ? SRPetModeItem(.ball, near, height: crown * 0.4 + up) : SRPetModeItem(.ball, b.spot, height: b.height - SRPetModeBall.radius, angle: b.turn)) }
+        if let b = rolling { out.append(b) } else if ball != nil { out.append(SRPetModeItem(.ball, near, height: crown * 0.4 + up)) }
         if let e = eating { let a = min(1, (time - e) / 0.5); out.append(SRPetModeItem(.cookie, near, height: crown * 0.45 + up + sin(a * .pi) * 2.4, scale: a < 1 ? 1 : max(0.05, 1 - (time - e - 0.5) / 0.5))) }
         return out
     }

@@ -190,7 +190,7 @@ struct StoryRunDuelCell {
                           bonuses: Self.pieces(RunRules.bonus(spot, in: run)), stats: run.stat.map { DGStats($0) } ?? DGStats(hp: 0, stamina: 0, luck: 0), clue: run.clue ?? "?",
                           lines: .make(kind: kind, pet: pet, need: need, lead: run.say.lead, say: say), server: server, origin: origin, isHolding: isHolding, shake: shake,
                           hapticsEnabled: { false },
-                          onLanded: { [weak self] in self?.mark = .result(SRRunMarkState.mark($0)) },
+                          onLanded: { [weak self] in self?.mark = .result(SRRunMarkState.mark($0)) }, title: "最后一件失物",
                           onFinish: { [weak self] in self?.finished($0) }, onGone: { [weak self] in self?.isGone = true })
     }
 

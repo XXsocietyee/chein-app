@@ -126,8 +126,8 @@ final class SRDuelTests: XCTestCase {
         XCTAssertEqual(m.send(.reroll), [])
         XCTAssertEqual(m.send(.ready), [.prompt])
         XCTAssertEqual(m.send(.release(vx: 0, vy: 0)).last, .requestReroll)
-        XCTAssertEqual(m.send(.receipt(card(5, luck: 2))), [], "上一次的结果不算这一次")
-        _ = m.send(.networkFailed)
+        XCTAssertEqual(m.send(.receipt(card(5, luck: 2))), [.refetchState], "上一次的结果不算这一次；再问一次，不能一直转")
+        XCTAssertEqual(m.send(.receipt(card(5, luck: 2))), [])
         XCTAssertEqual(m.send(.stateFetched(card(5, luck: 2))), [.returnToHand, .prompt])
         _ = m.send(.release(vx: 0, vy: 0))
         let second = card(6, rerolled: true)
@@ -145,6 +145,16 @@ final class SRDuelTests: XCTestCase {
         var final = card(5, luck: 2); final.canReroll = false; final.settled = true
         var a = thrown(); XCTAssertEqual(a.send(.receipt(final)), [.settle(final)])
         var b = thrown(); XCTAssertEqual(b.send(.networkFailed), [.refetchState]); XCTAssertEqual(b.send(.stateFetched(card(5, luck: 2))), [.returnToHand, .prompt])
+    }
+
+    /// 正要重掷，另一台手机已经认了：照那一张收场，不再让人扔。
+    func testRerollAfterAcceptedElsewhere() {
+        var m = rolling(); _ = m.send(.receipt(card(5, luck: 2))); _ = m.send(.landed); _ = m.send(.bonusesDone); _ = m.send(.verdictDone)
+        _ = m.send(.reroll); _ = m.send(.ready); _ = m.send(.release(vx: 0, vy: 0))
+        var kept = card(5, luck: 2); kept.canReroll = false; kept.settled = true
+        XCTAssertEqual(m.send(.receipt(kept)), [.settle(kept)])
+        _ = m.send(.landed); _ = m.send(.bonusesDone)
+        XCTAssertEqual(m.send(.verdictDone), [.finish(kept)])
     }
 
     func testNoLuckNoReroll() {

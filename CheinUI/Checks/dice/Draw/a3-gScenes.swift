@@ -31,11 +31,14 @@ import UIKit
         A3GSheets.seed()
         let context = PartContext(look: look, palette: palette, pet: pet, run: Samples.run(shot.sample, pet: pet), reducedMotion: shot.still, send: { _ in })
         guard let cell = StoryRunDuelCell.all.first(where: { $0.id == shot.id }) else { return StoryRunGallery.dice(shot, context) ?? AnyView(Color.red) }
-        return AnyView(StoryRunDuelView(cell: cell, context: context, layers: layers))
+        return AnyView(StoryRunDuelView(cell: cell, context: context, layers: isFallback ? plain : nil))
     }
 
+    /// 平时就是产品那一整场，返回栏也在。只有带 `FALLBACK` 才换成退路画法，存出来的文件名带「退路」。
+    private static let isFallback = ProcessInfo.processInfo.environment["FALLBACK"] != nil
+
     /// 四层里换掉三层画法，都是产品自己在没有 Metal 时用的那几个，读的是同一份数。宠物是真的。
-    private static let layers: StoryRunDuelView.Layers = { run, kit, director, isHolding in
+    private static let plain: StoryRunDuelView.Layers = { run, kit, director, isHolding in
         let tone = SRGroundTone.make(look: DGLook(run.context.look), palette: DGPalette(rawValue: run.context.palette.rawValue)!)
         return AnyView(SRDuelStage(director: director, isHolding: isHolding) { scene in
             ZStack(alignment: .topLeading) {

@@ -11,6 +11,14 @@ public struct StoryHud {
         /// 下一站在手机正前方的哪边。只在罗盘里问，朝向变了只重画罗盘。
         var bearing: () -> Double?
         var onMap: () -> Void
+        /// 下一站是全程的第几站，写在雷达的针上。
+        var number: Int?
+        /// 小雷达要的坐标。只在罗盘里问，和朝向一样。
+        var radar: () -> StoryRadarSpot? = { nil }
+        /// 点雷达出导航卡，带上雷达那个圆在屏幕哪里。没有这张卡是 nil，走 `onMap`。
+        var onSheet: ((CGRect) -> Void)?
+        /// 卡关掉一次加一，旁白的焦点回到雷达。
+        var returns = 0
     }
     var nav: Nav?
     var progress: StoryHudProgress?
@@ -21,6 +29,8 @@ public struct StoryHud {
     var onPet: () -> Void = {}
     /// 一行放不下，进度挪到按钮下面。
     var isStacked = false
+    /// 雷达开着时放不放得下。
+    var isStackedByRadar = false
 
     public init() {}
 }
@@ -28,6 +38,10 @@ public struct StoryHud {
 /// 左边罗盘和距离，右边进度、背包、宠物、「…」。
 struct StoryHudRow: View {
     let hud: StoryHud, layout: StoryHudLayout
+    /// 这一排收着、不在前台。
+    let isPaused: Bool
+    @Binding var isRadarOpen: Bool
+    @Binding var isRadarShown: Bool
     let onEvent: (StoryEvent) -> Void
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
@@ -35,21 +49,23 @@ struct StoryHudRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            if let nav = hud.nav { StoryHudCompass(nav: nav, layout: layout, onEvent: onEvent) }
+            if let nav = hud.nav { StoryHudCompass(nav: nav, layout: layout, isPaused: isPaused, isOpen: $isRadarOpen, isShown: $isRadarShown, onEvent: onEvent) }
             Spacer(minLength: StoryHudLayout.gap)
             VStack(alignment: .trailing, spacing: StoryHudLayout.gap - 1) {
                 HStack(spacing: 0) {
-                    if !hud.isStacked { pill.padding(.trailing, StoryHudLayout.gap - 1) }
+                    if !isStacked { pill.padding(.trailing, StoryHudLayout.gap - 1) }
                     // 看得见的 42，点得到的 44，所以相隔少 2
                     HStack(spacing: StoryHudLayout.gap - 2) { buttons }
                 }
-                if hud.isStacked { pill.padding(.trailing, 1) }
+                if isStacked { pill.padding(.trailing, 1) }
             }
             .padding(.top, -1)
         }
         .padding(.leading, StoryBarLayout.side)
         .padding(.trailing, StoryBarLayout.side - 1)
     }
+
+    private var isStacked: Bool { isRadarShown ? hud.isStackedByRadar : hud.isStacked }
 
     @ViewBuilder private var pill: some View {
         if let progress = hud.progress {
@@ -132,24 +148,44 @@ private struct StoryHudLanding: ViewModifier {
     }
 }
 
-/// 罗盘：N、中间一点、指着下一站的小三角；下面一行是还有多远。整块点开地图。
+/// 罗盘：N、中间一点、指着下一站的小三角；下面一行是还有多远。点一下原地长成小雷达，再点开地图；没有坐标就直接开地图。
 private struct StoryHudCompass: View {
-    let nav: StoryHud.Nav, layout: StoryHudLayout
+    let nav: StoryHud.Nav, layout: StoryHudLayout, isPaused: Bool
+    @Binding var isOpen: Bool
+    @Binding var isShown: Bool
     let onEvent: (StoryEvent) -> Void
     @State private var angle = StoryCompass.rest
     @State private var isAimed = false
+    /// 罗盘或雷达那个圆，整个屏幕的坐标。
+    @State private var circle = CGRect.zero
+    @AccessibilityFocusState private var isFocused: Bool
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        let bearing = nav.bearing()
+        let bearing = nav.bearing(), spot = nav.radar()
+        let scene = isOpen ? spot.flatMap { StoryRadarScene($0) } : nil, isRadar = scene != nil
+        let side = isRadar ? StoryRadarLayout.size : StoryHudLayout.compass
+        let hint = StoryRadarRule.tap(isOpen: isOpen, spot: spot) == .grow ? CheinCopy(zh: "展开小地图", en: "Show the small map").text(lang) : map
         Button {
             onEvent(.feel("tap"))
-            nav.onMap()
+            switch StoryRadarRule.tap(isOpen: isOpen, spot: nav.radar(), hasSheet: nav.onSheet != nil) {
+            case .grow: isOpen = true
+            case .sheet: nav.onSheet?(circle)
+            case .map: nav.onMap()
+            }
         } label: {
             VStack(spacing: StoryHudLayout.labelGap) {
-                dial
+                ZStack(alignment: .topLeading) {
+                    if let scene {
+                        StoryRadarView(scene: scene, number: nav.number, isPaused: isPaused)
+                            .transition(.scale(scale: StoryRadarLayout.from, anchor: .topLeading).combined(with: .opacity))
+                    } else {
+                        dial.transition(.opacity)
+                    }
+                }
+                .frame(width: side, height: side, alignment: .topLeading)
                 if let label = nav.label {
                     Text(label.text(english: lang == .en))
                         .font(.system(size: layout.labelSize, weight: .bold).monospacedDigit())
@@ -163,16 +199,42 @@ private struct StoryHudCompass: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(StoryBarPress())
-        .onChange(of: bearing, initial: true) { _, now in aim(now) }
-        .accessibilityLabel(Text(nav.label?.spoken(english: lang == .en) ?? map))
-        .accessibilityHint(Text(nav.label == nil ? "" : map))
+        .accessibilityLabel(Text(isRadar ? StoryRadarRule.spoken(nav.label, english: lang == .en) : nav.label?.spoken(english: lang == .en) ?? hint))
+        .accessibilityHint(Text(nav.label == nil && !isRadar ? "" : hint))
         #if os(iOS)
-        .accessibilityShowsLargeContentViewer { Text(nav.label?.text(english: lang == .en) ?? map) }
+        .accessibilityShowsLargeContentViewer { Text(nav.label?.text(english: lang == .en) ?? hint) }
         #endif
-        .accessibilityIdentifier("story.bar.compass")
+        .accessibilityIdentifier(isRadar ? "story.bar.radar" : "story.bar.compass")
+        .accessibilityFocused($isFocused)
+        // 在按钮外面量：按下去缩的那一点不算进去
+        .background(alignment: .topLeading) {
+            Color.clear.frame(width: side, height: side)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { circle = $0 }
+        }
+        .task(id: nav.returns) {
+            // 等这一排重新让旁白念得到
+            guard nav.returns > 0, (try? await Task.sleep(for: .milliseconds(120))) != nil else { return }
+            isFocused = true
+        }
+        .overlay(alignment: .topLeading) {
+            if isRadar {
+                StoryRadarFold {
+                    onEvent(.feel("tap"))
+                    isOpen = false
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(still ? nil : grow, value: isRadar)
+        .onChange(of: bearing, initial: true) { _, now in aim(now) }
+        .onChange(of: isRadar, initial: true) { _, now in isShown = now }
     }
 
     private var map: String { CheinCopy(zh: "打开地图", en: "Open the map").text(lang) }
+    private var grow: Animation {
+        let c = StoryRadarLayout.curve
+        return .timingCurve(c.0, c.1, c.2, c.3, duration: StoryRadarLayout.seconds)
+    }
 
     private var dial: some View {
         ZStack(alignment: .top) {
@@ -274,13 +336,13 @@ private struct StoryHudSample: View {
     }
     private var hud: StoryHud {
         var hud = StoryHud()
-        hud.nav = StoryHud.Nav(label: .metres(140), bearing: { bearing }, onMap: { bearing = bearing == 350 ? 10 : 350 })
+        hud.nav = StoryHud.Nav(label: .metres(140), bearing: { bearing }, onMap: { bearing = bearing == 350 ? 10 : 350 }, number: 3, radar: { .sample(heading: bearing) })
         hud.progress = StoryHudProgress(done: 3, total: 8); hud.bag = bag; hud.pet = pet
         return hud
     }
 }
 
-#Preview("四个主题，点罗盘转 20 度") { VStack(spacing: 0) { ForEach(Look.allCases, id: \.self) { StoryHudSample(look: $0) } } }
+#Preview("四个主题，点罗盘出雷达，再点转 20 度") { VStack(spacing: 0) { ForEach(Look.allCases, id: \.self) { StoryHudSample(look: $0) } } }
 #Preview("浅色") { VStack(spacing: 0) { ForEach(Look.allCases, id: \.self) { StoryHudSample(look: $0, pal: .white) } } }
 #Preview("五只宠物，没有背包") { VStack(spacing: 0) { ForEach(Pet.allCases, id: \.self) { StoryHudSample(pet: $0, bag: nil) } } }
 #Preview("最大字号") { StoryHudSample().environment(\.dynamicTypeSize, .accessibility5) }

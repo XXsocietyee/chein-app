@@ -111,6 +111,12 @@ struct SRGroundPlain: View {
     var body: some View {
         Canvas { context, size in
             guard let texture else { return }
+            if let road = tone.road {
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(SRGroundRGB(hex: road.sky).color))
+                context.fill(Path(CGRect(x: 0, y: camera.horizon, width: size.width, height: size.height - camera.horizon)),
+                             with: .linearGradient(Gradient(colors: [SRGroundRGB(hex: road.sky).color, SRGroundRGB(hex: road.far).color, SRGroundRGB(hex: road.near).color]), startPoint: CGPoint(x: 0, y: camera.horizon), endPoint: CGPoint(x: 0, y: size.height)))
+                return
+            }
             let ink = SRGroundRGB(hex: tone.ink).color, lit = SRGroundRGB(hex: tone.lit).color
             if tone.look == .paper { lines(texture, context) }
             if tone.look == .cyber { slabs(context); signs(texture, context) }

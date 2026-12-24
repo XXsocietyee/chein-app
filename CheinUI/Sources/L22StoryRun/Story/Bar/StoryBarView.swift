@@ -31,6 +31,10 @@ public struct StoryBarView: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var asking = false
     @State private var left = false
+    /// 玩家把罗盘点开了；换章、换站、题开着都不关。没有坐标时先画成罗盘。
+    @State private var isRadarOpen = false
+    @State private var isRadarShown = false
+    @Environment(\.scenePhase) private var scene
 
     /// `asked`：题开着、宠物那一面开着、整屏盖着。标题和下面一排收掉，也不接手指，只剩返回。`bare`：返回钮不要底。
     /// `hud`：下面一排画什么；不给就只有「…」。
@@ -47,12 +51,14 @@ public struct StoryBarView: View {
         VStack(alignment: .leading, spacing: StoryHudLayout.below - StoryBarLayout.hit + 1) {
             HStack(spacing: 0) {
                 back
-                name.modifier(StoryBarAway(isAway: asked))
+                name
+                    .modifier(StoryBarStepAside(isAside: isRadarShown))
+                    .modifier(StoryBarAway(isAway: asked))
             }
             // 看得见的返回钮是 42，点得到的是 44，两边各多 1
             .padding(.leading, StoryBackFace.left - 1)
             .padding(.trailing, StoryBarLayout.side)
-            StoryHudRow(hud: hud, layout: StoryHudLayout(scale: scale), onEvent: onEvent)
+            StoryHudRow(hud: hud, layout: StoryHudLayout(scale: scale), isPaused: asked || scene != .active, isRadarOpen: $isRadarOpen, isRadarShown: $isRadarShown, onEvent: onEvent)
                 .modifier(StoryBarAway(isAway: asked))
         }
         .padding(.top, StoryBackFace.top - 1)
@@ -126,6 +132,20 @@ private struct StoryBarAway: ViewModifier {
     let isAway: Bool
     func body(content: Content) -> some View {
         content.opacity(isAway ? 0 : 1).allowsHitTesting(!isAway).accessibilityHidden(isAway)
+    }
+}
+
+/// 雷达开着：标题往上让 8，淡掉。
+private struct StoryBarStepAside: ViewModifier {
+    let isAside: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View {
+        content
+            .opacity(isAside ? 0 : 1)
+            .animation(still ? nil : .timingCurve(0.25, 0.1, 0.25, 1, duration: 0.25), value: isAside)
+            .offset(y: isAside ? -8 : 0)
+            .animation(still ? nil : .timingCurve(0.3, 0.7, 0.3, 1, duration: 0.35), value: isAside)
+            .accessibilityHidden(isAside)
     }
 }
 
