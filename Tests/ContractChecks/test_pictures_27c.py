@@ -47,5 +47,30 @@ class PrivacySheetHasNoAISentence(unittest.TestCase):
         self.assertIn(self.ZH, read('App/UsageConsentGateView.swift'))
 
 
+class SealsUseTheKitSerif(unittest.TestCase):
+    """Point 3: home and me seals and the onboarding stamp glyphs use the kit's bundled black serif."""
+
+    def test_l01_a1_seal_is_the_kit_seal(self):
+        text = read('CheinUI/Sources/L01Frame/L01MeA1.swift')
+        body = text[text.index('struct L01A1Seal: View {'):text.index('enum L01MeA1 {')]
+        self.assertIn('CheinSeal(glyph, size: size, rotation: rotation, off: off, grid: grid)', body)
+        self.assertIn('.dynamicTypeSize(...DynamicTypeSize.large)', body)
+        self.assertNotIn('NotoSerifSC-Bold', body)
+        self.assertNotIn('.custom(', body)
+
+    def test_kit_seal_keeps_the_tile(self):
+        kit = read('CheinUI/Sources/CheinDesign/CheinSealKit.swift')
+        seal = kit[kit.index('public struct CheinSeal: View {'):kit.index('public struct CheinPerforatedPaper')]
+        for part in ['let corner = size * 0.12', 'dash: off ? [3, 2] : []', '.padding(size * 0.08)',
+                     '.font(.cheinSeal(size: size * 0.56))', '.minimumScaleFactor(0.5)', '.frame(width: size, height: size)',
+                     '.shadow(color: off ? .clear : Color.black.opacity(0.08), radius: 0, y: 1)', '.rotationEffect(.degrees(rotation))']:
+            self.assertIn(part, seal)
+
+    def test_onboarding_has_no_system_serif(self):
+        text = read('CheinUI/Sources/L01Frame/Onboarding.swift')
+        self.assertNotIn('.fontDesign(.serif)', text)
+        self.assertGreaterEqual(text.count('.font(.cheinSeal(size:'), 4)
+
+
 if __name__ == '__main__':
     unittest.main()

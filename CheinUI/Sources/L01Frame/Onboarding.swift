@@ -478,8 +478,8 @@ fileprivate struct L01OnbInk: View {
                 .overlay(shape.stroke(CheinColor.primaryText.opacity(0.28), lineWidth: 4).blur(radius: 4).clipShape(shape))
                 .padding(paperEdge ? 3 : 0)
             Text(glyph)
-                .font(.chein(size > 50 ? .title1 : .title2, weight: .black))
-                .fontDesign(.serif)
+                // The kit's seal face (bundled Noto Serif SC Black): the system serif design has no Chinese serif.
+                .font(.cheinSeal(size: size > 50 ? 28 : 22))
                 .foregroundStyle(CheinColor.primaryFill)
         }
         .frame(width: size, height: size)
@@ -2106,8 +2106,7 @@ fileprivate struct L01OnbHoldSeal: View {
                 ghost.stroke(CheinColor.textPrimary.opacity(0.75), style: StrokeStyle(lineWidth: 2.5, dash: [6, 4]))
                     .padding(1.25)
                 Text(glyph)
-                    .font(.chein(.largeTitle, weight: .black))
-                    .fontDesign(.serif)
+                    .font(.cheinSeal(size: 34)) // the kit's seal face, as the HTML's heavy serif
                     .foregroundStyle(CheinColor.primaryFill.opacity(0.82))
                     .scaleEffect(1.25)
             }
@@ -2189,8 +2188,7 @@ fileprivate struct L01OnbSealFace: View {
                 .overlay(ink.stroke(CheinColor.primaryText.opacity(0.3), lineWidth: 8).blur(radius: 8).clipShape(ink))
                 .padding(5)
             Text(glyph)
-                .font(.chein(.largeTitle, weight: .black))
-                .fontDesign(.serif)
+                .font(.cheinSeal(size: 34)) // the kit's seal face, as the HTML's heavy serif
                 .foregroundStyle(CheinColor.primaryFill)
                 .scaleEffect(1.8)
                 .offset(y: -6)
