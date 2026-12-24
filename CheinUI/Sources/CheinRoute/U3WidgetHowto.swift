@@ -8,8 +8,9 @@ import SwiftUI
 // previews of the widgets that ship are on 小组件 (`widgets-gallery`), whose capsule opens this sheet.
 //
 // A system sheet presented from 设置 and from the 添加小组件 capsule of 小组件 (U3WidgetsGallery.swift).
-// ✕ at the leading edge (.cancellationAction) · 添加小组件 · three steps, each one line, one grey line and one small
-// picture · 知道了. Medium detent, large on drag; the steps scroll at large text sizes while 知道了 stays pinned.
+// ✕ at the leading edge (.cancellationAction) · 添加小组件 · three steps, each one line and one small picture · 完成.
+// The first detent is as tall as the bar, the three steps and the pinned 完成 (measured, so 完成 never covers step 3 on
+// any iPhone, SE included); large on drag. At large text sizes the steps scroll while 完成 stays pinned.
 // Motion: the small icons of step 1 jiggle; under Reduce Motion they stand still. No sound.
 //
 // It lives in CheinRoute (u3 12-22, was L15Account) because two lanes present it: 设置 (L15Account) and the widget
@@ -30,8 +31,30 @@ extension View {
 public struct U3WidgetHowtoSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.cheinLang) private var lang
+    /// Measured parts of the first detent: the bar (the scroll view's top inset), the steps and the pinned 完成.
+    @State private var bar: CGFloat = 0
+    @State private var steps: CGFloat = 0
+    @State private var dock: CGFloat = 0
+    @State private var detent: PresentationDetent = .medium
 
     public init() {}
+
+    /// Bar, steps and 完成, without the bottom safe area (as the kit's fitting sheet counts it); nil until measured.
+    private var fitted: CGFloat? {
+        guard steps > 0, dock > 0 else { return nil }
+        return bar + steps + dock
+    }
+
+    private var detents: Set<PresentationDetent> {
+        guard let fitted else { return [.medium, .large] }
+        return [.height(fitted), .large]
+    }
+
+    /// Opens on the fitted height once it is known; a sheet the person pulled to large stays large.
+    private func fit() {
+        guard let fitted, detent != .large else { return }
+        detent = .height(fitted)
+    }
 
     public var body: some View {
         CheinNavigationRoot {
@@ -42,14 +65,17 @@ public struct U3WidgetHowtoSheet: View {
                     }
                 }
                 .padding(.top, 10)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { steps = $0; fit() }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { bar = $0; fit() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 CheinCapsuleButton(U3WidgetHowtoCopy.done.text(lang), haptic: .light) { dismiss() }
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, 12)
                     .padding(.bottom, 8)
                     .background(CheinColor.surface)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { dock = $0; fit() }
             }
             .navigationTitle(U3WidgetHowtoCopy.title.text(lang))
             .u3WidgetHowtoInlineTitle()
@@ -63,7 +89,7 @@ public struct U3WidgetHowtoSheet: View {
             }
             .background { CheinColor.surface.ignoresSafeArea() }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(detents, selection: $detent)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(CheinRadius.sheet)
         .presentationBackground(CheinColor.surface)

@@ -253,6 +253,14 @@ struct L13CouponDetailView: View {
     }
     private var counting: Bool { live == "normal" || live == "landscape" || live == "poll-error" }
 
+    /// Live, codes are off for this build or market (`.off`, no request sent): the page shows the coupon's facts
+    /// only, with no code well, countdown or line that promises a way to redeem (ui-3, 12-24).
+    private var codesOff: Bool { Self.showsNoCode(phase: code.phase, live: session.data != nil) }
+
+    static func showsNoCode(phase: L13CouponCodePhase, live: Bool) -> Bool {
+        live && phase == .off
+    }
+
     var body: some View {
         Group {
             switch live {
@@ -414,7 +422,7 @@ struct L13CouponDetailView: View {
                     .padding(.vertical, rotateCard ? L13PresentMetrics.landMargin : 0)
                     .animation(CheinMotion.push, value: land)
                     .padding(.top, 4)
-                if counting {
+                if counting && !codesOff {
                     countdown
                         .padding(.top, 14)
                 }
@@ -494,37 +502,45 @@ struct L13CouponDetailView: View {
             .padding(.top, 30)
             .padding(.horizontal, 22)
             .padding(.bottom, 18)
-            L13Dash(color: CheinPaper.ink.opacity(0.14))
-                .padding(.horizontal, 18)
-                .overlay {
-                    HStack {
-                        Circle().fill(CheinPaper.ground).frame(width: 24, height: 24).offset(x: -12)
-                        Spacer()
-                        Circle().fill(CheinPaper.ground).frame(width: 24, height: 24).offset(x: 12)
-                    }
-                    .accessibilityHidden(true)
-                }
-            VStack(spacing: 10) {
-                qrBlock
-                if live == "loading" {
-                    Text(L13Copy.generating.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink2)
-                        .multilineTextAlignment(.center)
-                } else if live != "error" {
-                    Text(L13ParityCopy.showStaff.text(lang))
-                        .font(.chein(.footnote))
-                        .foregroundStyle(CheinPaper.ink2)
-                        .multilineTextAlignment(.center)
-                }
+            if !codesOff {
+                codeStub
             }
-            .frame(maxWidth: .infinity, minHeight: 250)
-            .padding(.top, 18)
-            .padding(.horizontal, 22)
-            .padding(.bottom, 22)
         }
         .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    /// The perforation and the code well under the coupon's facts.
+    @ViewBuilder
+    private var codeStub: some View {
+        L13Dash(color: CheinPaper.ink.opacity(0.14))
+            .padding(.horizontal, 18)
+            .overlay {
+                HStack {
+                    Circle().fill(CheinPaper.ground).frame(width: 24, height: 24).offset(x: -12)
+                    Spacer()
+                    Circle().fill(CheinPaper.ground).frame(width: 24, height: 24).offset(x: 12)
+                }
+                .accessibilityHidden(true)
+            }
+        VStack(spacing: 10) {
+            qrBlock
+            if live == "loading" {
+                Text(L13Copy.generating.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .multilineTextAlignment(.center)
+            } else if live != "error" {
+                Text(L13ParityCopy.showStaff.text(lang))
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 250)
+        .padding(.top, 18)
+        .padding(.horizontal, 22)
+        .padding(.bottom, 22)
     }
 
     private func couponFact(_ label: CheinCopy, _ value: String) -> some View {
@@ -630,7 +646,6 @@ struct L13CouponDetailView: View {
 
     private var liveCodeLine: CheinCopy {
         switch code.phase {
-        case .off: return L13LiveCopy.couponCodeLater
         case .paused: return L13LiveCopy.couponCodePaused
         case .serviceDisabled: return L13LiveCopy.couponServiceOff
         default: return L13LiveCopy.couponCodeLoading

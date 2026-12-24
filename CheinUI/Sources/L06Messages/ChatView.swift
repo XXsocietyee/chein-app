@@ -68,6 +68,8 @@ struct L06ChatView: View {
     @State var viewerStart: Int?
     @State var plusTurn = false
     @State var atBottom = true
+    /// The message scroll's visible height: a short conversation fills it from the top.
+    @State var viewportHeight: CGFloat = 0
     @State var retrying = false
     @FocusState var fieldFocused: Bool
 
@@ -209,7 +211,7 @@ struct L06ChatView: View {
         } else {
             HStack(spacing: CheinRadius.xs) {
                 if !isSystem, !live.isOn || liveMember(model.peer) != nil {
-                    L06IconButton(systemName: "person", label: CheinCopy(zh: "查看主页", en: "View profile"), glass: true) { openProfile(model.peer) }
+                    L06IconButton(systemName: "person.fill", label: CheinCopy(zh: "查看主页", en: "View profile"), glass: true) { openProfile(model.peer) }
                 }
                 if !live.isOn || !liveMoreItems.isEmpty {
                     L06IconButton(systemName: "ellipsis", label: CheinCopy(zh: "更多", en: "More"), glass: true) { more() }
@@ -326,7 +328,11 @@ struct L06ChatView: View {
                         .onDisappear { atBottom = false }
                 }
                 .padding(.top, kind == .room ? 0 : CheinRadius.xs)
+                // A short conversation starts under the title, as in chat.js; the bottom anchor below only decides
+                // where a long one opens. Without this it sat at the bottom with empty space above (im-chat@live).
+                .frame(minHeight: viewportHeight, alignment: .top)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
             .defaultScrollAnchor(isSystem || model.phase == "empty" ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
             .overlay(alignment: .bottom) {
@@ -423,7 +429,7 @@ struct L06ChatView: View {
     @ViewBuilder
     var historyControl: some View {
         if model.loadFailed {
-            inlineBanner(icon: "exclamationmark.triangle.fill", text: CheinCopy(zh: "更早消息没有加载", en: "Earlier messages weren't loaded"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
+            inlineBanner(icon: "exclamationmark.triangle.fill", text: CheinCopy(zh: "更早消息加载失败", en: "Couldn't load earlier messages"), actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                 withAnimation(CheinMotion.pop) { model.loadFailed = false }
                 if model.phase == "load-more" { model.phase = "normal" }
                 loadEarlier()
@@ -1319,7 +1325,7 @@ struct L06ChatView: View {
         L06ChatStateBox(
             icon: "exclamationmark.triangle",
             title: room ? CheinCopy(zh: "频道消息加载失败", en: "Couldn't load channel messages") : CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
-            detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Try again later."),
+            detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
             actionTitle: CheinCopy(zh: "重试", en: "Retry"),
             busy: busy,
             action: retry
@@ -1532,7 +1538,8 @@ struct L06ChatView: View {
             if let reply = model.messages.first(where: { $0.id == model.replyID }) {
                 replyBar(reply)
             }
-            HStack(alignment: .bottom, spacing: 6) {
+            // channel/_shared.js:114 `.channel-composer .bar{gap:8px}` between ＋ and the field.
+            HStack(alignment: .bottom, spacing: 8) {
                 if !live.isOn || !livePlusItems.isEmpty {
                     plusButton
                         .dynamicTypeSize(composerIconSize)
@@ -1550,6 +1557,10 @@ struct L06ChatView: View {
                 }
             }
             .animation(CheinMotion.glass, value: model.voice)
+            // The HTML draws line icons here (☺ is an outline). A filled variant set above the composer, as a tab or
+            // bar container does, turned face.smiling into a white filled face. `.symbolVariant(.none)` has no effect
+            // (Apple: set the environment value to ignore a variant set further up), so the value is reset here.
+            .environment(\.symbolVariants, .none)
             if model.phase == "keyboard" { keyboard }
         }
         .padding(.horizontal, CheinRadius.s)
@@ -1950,8 +1961,8 @@ struct L06ChatView: View {
             L06Label(CheinCopy(zh: "原因：含广告", en: "Reason: contains advertising"), style: .footnote, color: CheinColor.textSecondary)
             L06Label(CheinCopy(zh: "联系客服并提供任务编号", en: "Contact support and give the task number"), style: .footnote, color: CheinColor.textSecondary)
             if model.phase == "review-error" {
-                L06Banner(text: CheinCopy(zh: "审核记录没有加载", en: "The review record didn't load"))
-                L06Label(CheinCopy(zh: "网络异常，审核记录没有加载", en: "Network error. The review record didn't load"), style: .footnote, color: CheinColor.destructive)
+                L06Banner(text: CheinCopy(zh: "审核记录加载失败", en: "Couldn't load the review record"))
+                L06Label(CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), style: .footnote, color: CheinColor.destructive)
                 CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { model.phase = "review" }
             }
         }
@@ -1997,7 +2008,7 @@ struct L06ChatView: View {
                     ProgressView().tint(CheinColor.textSecondary)
                     L06Label(CheinCopy(zh: "正在加载路线", en: "Loading routes"), style: .footnote, color: CheinColor.textSecondary)
                 } else if model.phase == "routes-error" {
-                    L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线没有加载", en: "Routes didn't load"), detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"))
+                    L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."))
                     CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { model.phase = "normal"; sheet = nil }
                 } else {
                 L06Search(prompt: CheinCopy(zh: "搜索路线", en: "Search routes"), text: $sheetQuery)

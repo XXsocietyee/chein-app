@@ -1184,7 +1184,10 @@ struct ClubApplyPage: View {
             CheinCopy(zh: "先认识一下你", en: "Let's get to know you"),
             CheinCopy(zh: "你带过多少场？", en: "How many sessions have you led?"),
             CheinCopy(zh: "你能自己做哪些？", en: "What can you do on your own?"),
-            CheinCopy(zh: "有资质就传一份", en: "Upload one if you have credentials")
+            // Live: step 4 has no upload grid, so its title does not ask for an upload.
+            data == nil
+                ? CheinCopy(zh: "有资质就传一份", en: "Upload one if you have credentials")
+                : CheinCopy(zh: "资质情况", en: "Credentials")
         ]
     }
 
@@ -1198,9 +1201,9 @@ struct ClubApplyPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "主理人资格未确认", en: "Club manager qualification unconfirmed"),
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                         detail: CheinCopy(zh: "暂时无法确认当前账号的主理人资格，请重试", en: "Couldn't confirm this account can lead a club. Try again."),
-                        primary: CheinCopy(zh: "重新检查", en: "Recheck"),
+                        primary: L08Strings.retry,
                         primaryBusy: checking,
                         onPrimary: recheck
                     )
@@ -1418,7 +1421,10 @@ struct ClubApplyPage: View {
                 if data == nil || !leaderName.isEmpty {
                     kv(CheinCopy(zh: "主理人", en: "Host"), CheinCopy(zh: leaderName.isEmpty ? "阿柚" : leaderName, en: leaderName.isEmpty ? "A-You" : leaderName))
                 }
-                kv(CheinCopy(zh: "可建俱乐部", en: "Can create clubs"), CheinCopy(zh: "最多 \(allowance ?? 2) 个", en: "Up to \(allowance ?? 2)"))
+                // Live: only the server's own allowance, never the sample's 2.
+                if data == nil || allowance != nil {
+                    kv(CheinCopy(zh: "可建俱乐部", en: "Can create clubs"), CheinCopy(zh: "最多 \(allowance ?? 2) 个", en: "Up to \(allowance ?? 2)"))
+                }
             }
             .padding(CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1691,7 +1697,8 @@ struct ClubApplyPage: View {
         nameError = nil
         phoneError = nil
         expError = nil
-        if leaderName.trimmingCharacters(in: .whitespaces) == "商家" {
+        // Prototype rule (a sample name); a live merchant account is told by the host status read.
+        if data == nil && leaderName.trimmingCharacters(in: .whitespaces) == "商家" {
             say(CheinCopy(zh: "商家账号不能申请主理人", en: "A merchant account can't apply to lead a club"))
             return
         }
@@ -1818,7 +1825,7 @@ struct ClubApplyPage: View {
             failTicks += 1
             submitUnknown = true
             withAnimation(CheinMotion.pop) {
-                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                submitError = message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Result not confirmed. Check again later.") }
                     ?? CheinCopy(zh: "提交结果还没确认，请稍后回到这里查看", en: "We couldn't confirm the result yet. Check back here in a moment")
             }
         }
@@ -1894,7 +1901,6 @@ struct ClubCreatePage: View {
     @State private var nameTaken: Bool
     @State private var review: Bool
     @State private var submitting: Bool
-    @State private var cityPicking = false
     @State private var sheet: String?
     @State private var heldSheet = "cover"
     @State private var pop: L08Dialog?
@@ -1966,7 +1972,6 @@ struct ClubCreatePage: View {
         case 3:
             let trimmed = name.trimmingCharacters(in: .whitespaces)
             return trimmed.count >= 2 && trimmed.count <= 20 && about.count <= 200 && nameError == nil
-                && !city.trimmingCharacters(in: .whitespaces).isEmpty
         case 4: return !city.trimmingCharacters(in: .whitespaces).isEmpty
         default: return true
         }
@@ -1992,8 +1997,8 @@ struct ClubCreatePage: View {
                 blocked(
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "创建资格未确认", en: "Creation eligibility not confirmed"),
-                        primary: CheinCopy(zh: "重新检查", en: "Recheck"),
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        primary: L08Strings.retry,
                         primaryBusy: checking,
                         onPrimary: recheck,
                         secondary: CheinCopy(zh: "返回上一页", en: "Back to previous page"),
@@ -2020,6 +2025,15 @@ struct ClubCreatePage: View {
                         onSecondary: { session.leaveForm() }
                     )
                 )
+            } else if shown == "closed" {
+                blocked(
+                    L08FmStateBox(
+                        symbol: "lock",
+                        title: CheinCopy(zh: "暂不能创建俱乐部", en: "Clubs can't be created right now"),
+                        primary: CheinCopy(zh: "返回上一页", en: "Back to previous page"),
+                        onPrimary: { session.leaveForm() }
+                    )
+                )
             } else if shown == "limit" {
                 blocked(
                     L08FmStateBox(
@@ -2027,7 +2041,8 @@ struct ClubCreatePage: View {
                         title: CheinCopy(zh: "已达创建上限", en: "Creation limit reached"),
                         detail: CheinCopy(zh: "每位主理人最多创建 2 个俱乐部", en: "Each club manager can create up to 2 clubs"),
                         primary: CheinCopy(zh: "管理我的俱乐部", en: "Manage my clubs"),
-                        onPrimary: { session.leaveForm(to: CheinLink.to("club-detail"), state: "owner") },
+                        // Live: no club id here, so the list of the owner's clubs (club-detail without an id is 已失效).
+                        onPrimary: { session.leaveForm(to: CheinLink.to(data == nil ? "club-detail" : "club-mine"), state: data == nil ? "owner" : "normal") },
                         secondary: CheinCopy(zh: "返回上一页", en: "Back to previous page"),
                         onSecondary: { session.leaveForm() }
                     )
@@ -2087,17 +2102,6 @@ struct ClubCreatePage: View {
         .overlay {
             L08DragSheet(presented: sheet != nil, onDismiss: { sheet = nil }) {
                 imageSheet(heldSheet)
-            }
-        }
-        .sheet(isPresented: $cityPicking) {
-            CheinSearchSheet(
-                title: CheinCopy(zh: "选择城市", en: "Choose a city").text(lang),
-                options: L08ClubCopy.cities.map { CheinPickerOption(title: $0.text(lang)) },
-                selectedID: city,
-                searchable: false
-            ) { option in
-                city = option.title
-                withAnimation(CheinMotion.pop) { cityError = nil }
             }
         }
     }
@@ -2224,14 +2228,20 @@ struct ClubCreatePage: View {
             symbol: "checkmark",
             tint: CheinColor.success,
             title: review
-                ? CheinCopy(zh: "已重新提交，等待审核", en: "Resubmitted, awaiting review")
+                ? (data == nil
+                    ? CheinCopy(zh: "已重新提交，等待审核", en: "Resubmitted, awaiting review")
+                    : CheinCopy(zh: "已提交，等待审核", en: "Submitted, awaiting review"))
                 : CheinCopy(zh: "俱乐部已创建", en: "Club created"),
             detail: CheinCopy(zh: "\(name) · \(city)", en: "\(name) · \(city)"),
             primary: CheinCopy(zh: "进入俱乐部管理", en: "Open club management"),
             onPrimary: {
                 if data != nil {
                     session.toast = nil
-                    session.open(CheinLink.to("club-detail"), state: "owner", clubID: createdClubID)
+                    if let createdClubID {
+                        session.open(CheinLink.to("club-detail"), state: "owner", clubID: createdClubID)
+                    } else {
+                        session.open(CheinLink.to("club-mine"))
+                    }
                 } else {
                     session.leaveForm(to: CheinLink.to("club-detail"), state: "owner")
                 }
@@ -2316,11 +2326,7 @@ struct ClubCreatePage: View {
                 submitLabel: .done
             )
             .l08FmRise(3)
-            CheinPickerField(CheinCopy(zh: "城市", en: "City").text(lang), value: city, error: cityError?.text(lang)) {
-                nameFocused = false
-                cityPicking = true
-            }
-            .l08FmRise(4)
+            // The city is asked once, in step 4 (forms.js): free text like the mini-program, so any city anywhere works.
         } else {
             L08FmLabeled(label: CheinCopy(zh: "城市", en: "City"), text: $city, placeholder: CheinCopy(zh: "如 上海", en: "e.g. Shanghai"), required: true, error: cityError, limit: 20, insetLabel: true)
                 .padding(.horizontal, -CheinSpace.side)
@@ -2470,7 +2476,7 @@ struct ClubCreatePage: View {
             pop = L08Dialog(
                 title: CheinCopy(zh: "放弃创建俱乐部？", en: "Discard club creation?"),
                 message: CheinCopy(zh: "已填写的信息和上传的图片不会保留。", en: "What you entered and the photos you uploaded won't be kept."),
-                confirmTitle: CheinCopy(zh: "放弃", en: "Give up"),
+                confirmTitle: CheinCopy(zh: "放弃", en: "Leave"),
                 cancelTitle: CheinCopy(zh: "继续填写", en: "Continue filling out"),
                 destructive: true,
                 onConfirm: { session.leaveForm() }
@@ -2520,7 +2526,7 @@ struct ClubCreatePage: View {
                 submitting = false
                 if case .taken(let message) = result {
                     failTicks += 1
-                    withAnimation(CheinMotion.pop) { nameError = CheinCopy(zh: message, en: message) }
+                    withAnimation(CheinMotion.pop) { nameError = L08LiveMap.server(message, english: "That name is already taken.") }
                     return
                 }
                 withAnimation(CheinMotion.push) { step = 4 }
@@ -2612,8 +2618,8 @@ struct ClubCreatePage: View {
             case .signedOut:
                 live = "signed-out"
             case .closed:
-                if !first { failTicks += 1 }
-                live = "error"
+                // Creation is closed for this build: no 重新检查 that can never pass, only the way back.
+                live = "closed"
             }
         case .loading:
             break
@@ -2635,7 +2641,7 @@ struct ClubCreatePage: View {
         case .nameTaken(let message):
             failTicks += 1
             withAnimation(CheinMotion.pop) {
-                nameError = message.map { CheinCopy(zh: $0, en: $0) } ?? taken
+                nameError = message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "That name is already taken.") } ?? taken
                 submitError = nameError
                 nameTaken = true
             }
@@ -2646,13 +2652,13 @@ struct ClubCreatePage: View {
         case .rejected(let message), .notSent(let message):
             failTicks += 1
             withAnimation(CheinMotion.pop) {
-                submitError = message.map { CheinCopy(zh: $0, en: $0) } ?? L08ClubCopy.hiccup
+                submitError = message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Couldn't create the club. Try again.") } ?? L08ClubCopy.hiccup
             }
         case .unknown(let message):
             failTicks += 1
             createUnknown = true
             withAnimation(CheinMotion.pop) {
-                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                submitError = message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Result not confirmed. Check again later.") }
                     ?? CheinCopy(zh: "创建结果还没确认，请稍后在我的俱乐部查看", en: "We couldn't confirm the result yet. Check My clubs in a moment")
             }
         }
@@ -2702,7 +2708,6 @@ struct ClubEditPage: View {
     @State private var failOnce: Bool
     @State private var nameError: CheinCopy?
     @State private var cityError: CheinCopy?
-    @State private var cityPicking = false
     @State private var sheet: L08EditSheet?
     @State private var heldSheet: L08EditSheet = .dissolve
     @State private var pop: L08Dialog?
@@ -2998,17 +3003,6 @@ struct ClubEditPage: View {
         .cheinFormDock {
             L08ReadyButton(title: CheinCopy(zh: "保存修改", en: "Save changes"), ready: formValid, busy: saving) { save() }
         }
-        .sheet(isPresented: $cityPicking) {
-            CheinSearchSheet(
-                title: CheinCopy(zh: "选择城市", en: "Choose a city").text(lang),
-                options: L08ClubCopy.cities.map { CheinPickerOption(title: $0.text(lang)) },
-                selectedID: city,
-                searchable: false
-            ) { option in
-                city = option.title
-                withAnimation(CheinMotion.pop) { cityError = nil }
-            }
-        }
     }
 
     @ViewBuilder private var profileSections: some View {
@@ -3032,8 +3026,16 @@ struct ClubEditPage: View {
         .onChange(of: name) { _, _ in
             if nameError != nil { withAnimation(CheinMotion.pop) { nameError = nil } }
         }
-        CheinPickerField(CheinCopy(zh: "城市", en: "City").text(lang), value: city, error: cityError?.text(lang)) {
-            cityPicking = true
+        // Free text like club-create step 4: the five-city picker left out every city outside China.
+        CheinTextField(
+            CheinCopy(zh: "城市", en: "City").text(lang),
+            text: $city,
+            limit: 20,
+            rule: CheinFieldRule(required: true, maxLength: 20),
+            error: cityError?.text(lang)
+        )
+        .onChange(of: city) { _, _ in
+            if cityError != nil { withAnimation(CheinMotion.pop) { cityError = nil } }
         }
         VStack(alignment: .leading, spacing: CheinFormMetrics.helperGap) {
             CheinSplitFields {
@@ -3359,7 +3361,7 @@ struct ClubEditPage: View {
         case .rejected(let message):
             failTicks += 1
             withAnimation(CheinMotion.pop) { saveError = true }
-            if let message, !message.isEmpty { say(CheinCopy(zh: message, en: message)) }
+            if let message, !message.isEmpty { say(L08LiveMap.server(message, english: "Couldn't save. Try again.")) }
         case .notSent:
             failTicks += 1
             withAnimation(CheinMotion.pop) { saveError = true }
@@ -3432,7 +3434,8 @@ struct ClubEditPage: View {
     private func liveHandle(_ row: L08DissolveBlocker) {
         guard let live else { return }
         sheet = nil
-        let page: String = row.settlement ? "club-settlement" : "club-workbench"
+        // Payouts are off in 1.0 (no club-settlement entry): a settlement blocker is handled from the workbench too.
+        let page: String = "club-workbench"
         let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
@@ -3780,7 +3783,13 @@ struct ClubEditPage: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
             guard ticket == token else { return }
-            session.leaveForm(to: CheinLink.to("club-governance"))
+            if let live {
+                // The governance page reads the club from `clubId`; without it an owner of several clubs gets another club.
+                session.toast = nil
+                session.open(CheinLink.to("club-governance"), params: ["clubId": live.profile.clubID])
+            } else {
+                session.leaveForm(to: CheinLink.to("club-governance"))
+            }
         }
     }
 

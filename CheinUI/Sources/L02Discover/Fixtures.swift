@@ -256,7 +256,7 @@ enum L02Results {
         }
         let key = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         if key.isEmpty || key == "路线" { return true }
-        if key == "zzz" || key == "xyz" || key == "无" { return false }
+        if key == "冰雕" || key == "zzz" || key == "xyz" || key == "无" { return false }
         let blob = item.title.zh + item.title.en + item.detail.zh + item.detail.en + item.tags.map(\.zh).joined()
         return blob.localizedCaseInsensitiveContains(key)
     }

@@ -112,7 +112,7 @@ class GamesKeep(unittest.TestCase):
     def test_every_way_into_a_game_asks_before_ending_a_paused_one(self):
         # Links and tickets do not go through the list in About, so the page itself asks, before the new game is built.
         root = (ROOT / 'CheinUI/Sources/L19Games/L19Root.swift').read_text(encoding='utf-8')
-        self.assertRegex(root, r'L19PausedGameGate \{ L19LanguageNoticeGate \{ L19GameShell\(\) \} \}\s+\.id\(model\.pageID\)')
+        self.assertRegex(root, r'L19LanguageNoticeGate \{ L19PausedGameGate \{ L19GameShell\(\) \} \}\s+\.id\(model\.pageID\)')
         gate = (ROOT / 'CheinUI/Sources/L19Games/L19PausedGameGate.swift').read_text(encoding='utf-8')
         self.assertIn('CheinGamePause.switchPrompt(opening: model.pageID, paused: L19GameKeeper.shared.keptPage)', gate)
 
