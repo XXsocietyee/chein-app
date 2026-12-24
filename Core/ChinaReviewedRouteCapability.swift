@@ -1808,6 +1808,8 @@ public enum ChinaReviewedRouteCapability {
         "/api/points/result_list": .liveInProduction,
         "/api/preset/route/info": .liveInProduction,
         "/api/preset/route/list": .liveInProduction,
+        "/api/privacy/analytics/set": .liveInProduction, // 12-24: chengyin master 7695a38b (server #469) ApiPrivacyAnalyticsController @RequestMapping("/api/privacy/analytics") @PostMapping("/set"); was TEST host only, unmarked
+        "/api/privacy/analytics/state": .liveInProduction, // 12-24: chengyin master 7695a38b (server #469) ApiPrivacyAnalyticsController @RequestMapping("/api/privacy/analytics") @PostMapping("/state"); was TEST host only, unmarked
         "/api/privacy/progress": .missing, // G7-routes: no controller on chengyin master (prod jar 0b535f5d) or feature/wave2-integrated-1130
         "/api/product/info": .liveInProduction,
         "/api/product/list": .liveInProduction,

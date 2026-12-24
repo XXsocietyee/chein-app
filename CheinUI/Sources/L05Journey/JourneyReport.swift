@@ -450,7 +450,7 @@ struct JourneyReportPage: View {
         await loadParts(provider, ask: ask, report: value, account: account, keepOnFailure: true)
     }
 
-    private static let refreshFailed = CheinCopy(zh: "刷新失败，仍显示上次的结果", en: "Couldn't refresh. Showing the last result.")
+    private static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
 
     /// The memory sheet's 重试: reads only the memory again.
     private func retryMemory() {

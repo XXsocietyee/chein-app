@@ -259,6 +259,9 @@ struct U3WidgetHowtoSearchArt: View {
                     .monospacedDigit()
                     .foregroundStyle(Color.white)
             }
+            // The 52 pt drawing leaves 38 pt inside: the figure and the city get smaller to stand whole (it showed `17…`).
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .padding(7)
             .frame(width: 52, height: 52, alignment: .topLeading)
             .background(Color.black, in: RoundedRectangle(cornerRadius: 12, style: .continuous))

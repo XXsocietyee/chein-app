@@ -167,7 +167,7 @@ private struct SupportRequestListScreen: View {
         case .off, .missing: rows = []; phase = .off
         case .failed:
             // A failed refresh keeps the rows already shown.
-            if rows.isEmpty { phase = .error } else { hub.say(C("刷新失败，请稍后重试", "Couldn’t refresh. Try again later"), haptic: .warning) }
+            if rows.isEmpty { phase = .error } else { hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning) }
         }
     }
 
@@ -359,7 +359,7 @@ private struct SupportRequestDetailScreen: View {
         case .signedOut: detail = nil; phase = .signedOut
         case .off: detail = nil; phase = .off
         case .missing: detail = nil; phase = .missing
-        case .failed: if detail == nil { phase = .error } else { hub.say(C("刷新失败，请稍后重试", "Couldn’t refresh. Try again later"), haptic: .warning) }
+        case .failed: if detail == nil { phase = .error } else { hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning) }
         }
     }
 }
