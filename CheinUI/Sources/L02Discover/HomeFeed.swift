@@ -1162,7 +1162,7 @@ fileprivate struct L02HFErrBanner: View {
                         if busy {
                             ProgressView()
                                 .controlSize(.small)
-                                .tint(CheinColor.destructive)
+                                .tint(CheinColor.textPrimary)
                         }
                     }
                     .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
