@@ -325,3 +325,13 @@ private func nearby(_ id: Int, joined: Int?, max: Int?) -> L10NearbyTeamData {
     #expect(L10TablesCode.fromScan("https://chengyinhub.com.evil.com/team/join?code=7K3Q9M") == nil)
     #expect(L10TablesCode.fromScan("https://evil.com/pages/team/join/index?code=7K3Q9M") == nil)
 }
+
+// The six-cell code page keeps letters and digits only, upper case, six at most; a pasted message gives its one code.
+@Test func typedCodeKeepsSixCleanCharacters() {
+    #expect(L10TablesCode.typed("abc-123 ") == "ABC123")
+    #expect(L10TablesCode.typed("k7q") == "K7Q")
+    #expect(L10TablesCode.typed("加入码是 K7Q2MX，快来") == "K7Q2MX")
+    #expect(L10TablesCode.typed("join with code r4n8tb today") == "R4N8TB")
+    #expect(L10TablesCode.typed("AB12CD and EF34GH") == "AB12CD")
+    #expect(L10TablesCode.typed("abcdefghij") == "ABCDEF")
+}

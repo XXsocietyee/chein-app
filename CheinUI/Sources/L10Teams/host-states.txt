@@ -1,1 +1,6 @@
 club-topic-detail@reviewing
+my-teams@live
+team-join@live
+team-create@live
+team-detail@live
+pickup-teams@live

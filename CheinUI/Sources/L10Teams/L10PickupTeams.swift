@@ -2,6 +2,9 @@ import CheinAssets
 import CheinDesign
 import CheinRoute
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 #if canImport(CoreImage)
 import CoreImage
 import CoreImage.CIFilterBuiltins
@@ -29,7 +32,11 @@ struct L10PickupTeam: Identifiable, Equatable {
     var verified: Bool?
     var applied = false
     var canApply = true
+    var needsTicket = false
     var distance: String?
+    /// The team's session (nil when the server sent no `activityId`) and its line.
+    var activityID: Int?
+    var sessionLine: String?
 
     var full: Bool { have >= size }
 }
@@ -59,6 +66,8 @@ enum L10PickupFixture {
 private enum L10PickupSheet: String, Identifiable {
     case create, code, safety, share
     var id: String { rawValue }
+    /// zzz-pickup-teams.js: 输入加入码 and 创建队伍 are full pages, the rest are sheets.
+    var isPage: Bool { self == .create || self == .code }
 }
 
 struct PickupTeamsView: View {
@@ -69,6 +78,7 @@ struct PickupTeamsView: View {
 
     @EnvironmentObject private var session: L10Session
     @Environment(\.l10Router) private var router
+    @Environment(\.openURL) private var openURL
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinPushedPage) private var pushed
 
@@ -105,7 +115,17 @@ struct PickupTeamsView: View {
             }
             .task { await load() }
             .refreshable { await load() }
-            .sheet(item: $sheet) { item in sheetBody(item).environmentObject(session) }
+            .sheet(item: Binding<L10PickupSheet?>(get: { sheet?.isPage == false ? sheet : nil }, set: { sheet = $0 })) { item in
+                sheetBody(item).environmentObject(session)
+            }
+            #if os(iOS)
+            .fullScreenCover(item: Binding<L10PickupSheet?>(get: { sheet?.isPage == true ? sheet : nil }, set: { sheet = $0 })) { item in
+                sheetBody(item)
+                    .environmentObject(session)
+                    .environment(\.colorScheme, .dark)
+                    .cheinOwnsNavigation()
+            }
+            #endif
             .environment(\.colorScheme, .dark)
             .cheinPageColorScheme(.dark)
             .cheinRoleBoundary(fixed: .dark)
@@ -136,7 +156,7 @@ struct PickupTeamsView: View {
         if liveTeams.isEmpty { shown = "loading" }
         switch await live.nearbyTeams() {
         case .loaded(let rows):
-            liveTeams = rows.map(Self.team)
+            liveTeams = rows.map { (row: L10NearbyTeamData) -> L10PickupTeam in Self.team(row, lang: lang) }
             shown = liveTeams.contains(where: { !$0.full }) ? "normal" : "all-full"
         case .empty:
             liveTeams = []
@@ -148,7 +168,7 @@ struct PickupTeamsView: View {
         }
     }
 
-    private static func team(_ row: L10NearbyTeamData) -> L10PickupTeam {
+    private static func team(_ row: L10NearbyTeamData, lang: CheinLang) -> L10PickupTeam {
         let size = row.maxMembers ?? L10TeamLimits.maxMembers
         return L10PickupTeam(
             id: row.id,
@@ -161,7 +181,10 @@ struct PickupTeamsView: View {
             verified: nil,
             applied: row.applied,
             canApply: row.canApply,
-            distance: L10LiveCopy.distance(row.distanceMeters)
+            needsTicket: row.needsTicket,
+            distance: L10LiveCopy.distance(row.distanceMeters, lang: lang),
+            activityID: row.activityID,
+            sessionLine: row.activityID == nil ? nil : L10LiveCopy.sessionLine(name: row.activityName, start: row.start, lang: lang)
         )
     }
 
@@ -186,15 +209,26 @@ struct PickupTeamsView: View {
                         stateBox(symbol: "exclamationmark.triangle", CheinCopy(zh: "加载失败", en: "Couldn't load"), nil,
                               action: CheinCopy(zh: "重试", en: "Retry")) { Task { await load() } }
                     case "no-area":
-                        stateBox(symbol: "location", CheinCopy(zh: "先开始漫游", en: "Start a roam first"), nil,
-                              action: CheinCopy(zh: "去漫游", en: "Go roam")) { router.to("roam") }
+                        // zzz-pickup-teams.js:119 — 无法获取位置: 打开定位 (the system settings) and 输入加入码.
+                        stateBox(symbol: "location", CheinCopy(zh: "无法获取位置", en: "Location unavailable"), nil,
+                              action: CheinCopy(zh: "打开定位", en: "Turn on location")) { openSettings() }
+                        Button { sheet = .code } label: {
+                            Text(CheinCopy(zh: "输入加入码", en: "Enter join code").text(lang))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink)
+                                .frame(minHeight: CheinHit.minimum)
+                                .padding(.horizontal, CheinSpace.side)
+                        }
+                        .buttonStyle(L10Press())
+                        .frame(maxWidth: .infinity)
                     default:
                         if sample { game }
+                        // 去报名 needs the session's topic id; the live nearby read carries none, so live has no button
+                        // (never topic-detail without its id). The review host keeps the sample link.
                         stateBox(symbol: "ticket", CheinCopy(zh: "先报名这一场", en: "Sign up for this session first"),
                               CheinCopy(zh: "持本场票才能找队友", en: "Hold a ticket for this session to find teammates"),
-                              action: CheinCopy(zh: "去报名", en: "Sign up")) {
-                            router.to("topic-detail", state: "club-session", params: ["via": "session"])
-                        }
+                              action: sample ? CheinCopy(zh: "去报名", en: "Sign up") : nil,
+                              run: signUpAction)
                     }
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
@@ -212,17 +246,25 @@ struct PickupTeamsView: View {
     /// refused, joined).
     private var tables: some View {
         L10TablesFloor(teams: tableTeams,
-                       subtitle: sample ? CheinCopy(zh: "外滩夜行 · 周五 19:30", en: "Bund Night Walk · Fri 19:30") : nil,
+                       subtitle: sample ? CheinCopy(zh: "外滩夜行 · 周五 19:30", en: "Bund Night Walk · Fri 19:30") : liveGameLine,
                        live: live, sample: sample, state: current, verified: current != "unverified",
                        loading: current == "loading", onStart: { createTeam() }, onLeading: { leading = $0 },
                        onReload: { await load() }, onAccountChange: { restart() })
+    }
+
+    /// The head's game line (live): the one session every listed team with an `activityId` plays; none when the
+    /// teams play different sessions or none sent one.
+    private var liveGameLine: CheinCopy? {
+        let sessions: Set<Int> = Set(liveTeams.compactMap(\.activityID))
+        guard sessions.count == 1, let line = liveTeams.first(where: { $0.activityID != nil })?.sessionLine else { return nil }
+        return CheinCopy(zh: line, en: line)
     }
 
     private var tableTeams: [L10TablesTeam] {
         if sample { return current == "empty" ? [] : L10TablesSample.teams(lang, allFull: current == "all-full") }
         return liveTeams.map { team in
             L10TablesTeam(id: team.id, title: team.name.text(lang), leader: team.lead.text(lang), taken: team.have, size: team.size,
-                          distance: team.distance, applied: team.applied, canApply: team.canApply)
+                          distance: team.distance, applied: team.applied, canApply: team.canApply, needsTicket: team.needsTicket)
         }
     }
 
@@ -239,6 +281,19 @@ struct PickupTeamsView: View {
         if sample { return "1:46 · 3.2 km" }
         #endif
         return nil
+    }
+
+    private func openSettings() {
+        #if canImport(UIKit)
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        #endif
+    }
+
+    /// Samples only: the review host's 去报名 (live has no topic id to open).
+    private var signUpAction: (() -> Void)? {
+        guard sample else { return nil }
+        let router = router
+        return { router.to("topic-detail", state: "club-session", params: ["via": "session"]) }
     }
 
     private func stateBox(symbol: String, _ title: CheinCopy, _ detail: CheinCopy?, action: CheinCopy?, run: (() -> Void)?) -> some View {
@@ -308,6 +363,7 @@ struct PickupTeamsView: View {
         case .code:
             L10PickupCodeSheet(live: live, onClose: { sheet = nil }, onJoined: { joinedID in
                 sheet = nil
+                session.feel(.success)
                 if let joinedID {
                     router.to("team-detail", state: "member", params: ["teamId": String(joinedID)])
                 } else {
@@ -377,23 +433,59 @@ private struct L10PickupCodeSheet: View {
     @State private var scanMiss = false
     @State private var signedOut = false
 
+    @FocusState private var focused: Bool
+
+    /// zzz-pickup-teams.js:177 `codeHTML`: a full page — back, the big line (输入加入码 / 加入码错误), six cells,
+    /// then 加入 and 扫码 at the bottom.
     var body: some View {
-        L10PickupSheetFrame(title: CheinCopy(zh: "输入加入码", en: "Enter join code"), onClose: onClose) {
-            CheinTextField(CheinCopy(zh: "6 位加入码", en: "6-character join code").text(lang),
-                           text: $code, error: error, keyboard: .capitals, submitLabel: .join, onSubmit: submit)
-            if signedOut, let onSignIn {
-                CheinButton(CheinCopy(zh: "登录", en: "Sign in").text(lang), action: onSignIn)
-            } else {
-                CheinButton(busy ? CheinCopy(zh: "加入中…", en: "Joining…").text(lang) : CheinCopy(zh: "加入", en: "Join").text(lang),
-                            enabled: !busy && L10TablesCode.exact(code) != nil, action: submit)
-                    .onAppear { if error == nil, let initialError { error = initialError } }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                CheinBackButton { onClose() }
+                    .environment(\.cheinSystemBack, false)
+                Spacer(minLength: 0)
             }
-            if L10PickupScanner.isReady {
-                CheinButton(CheinCopy(zh: "扫码", en: "Scan").text(lang), kind: .secondary, haptic: .light) {
-                    scanMiss = false
-                    scanning = true
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text((error == nil ? CheinCopy(zh: "输入加入码", en: "Enter join code") : CheinCopy(zh: "加入码错误", en: "Wrong join code")).text(lang))
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    cells
+                    if let error {
+                        Text(error)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.destructive)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, 24)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            VStack(spacing: 10) {
+                if signedOut, let onSignIn {
+                    CheinButton(CheinCopy(zh: "登录", en: "Sign in").text(lang), action: onSignIn)
+                } else {
+                    CheinButton(busy ? CheinCopy(zh: "加入中…", en: "Joining…").text(lang) : CheinCopy(zh: "加入", en: "Join").text(lang),
+                                enabled: !busy && L10TablesCode.exact(code) != nil, action: submit)
+                }
+                if L10PickupScanner.isReady {
+                    CheinButton(CheinCopy(zh: "扫码", en: "Scan").text(lang), kind: .secondary, haptic: .light) {
+                        scanMiss = false
+                        scanning = true
+                    }
                 }
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, 12)
+        }
+        .background(CheinPaper.ground.ignoresSafeArea())
+        .onAppear {
+            if error == nil, let initialError { error = initialError }
+            focused = true
         }
         #if os(iOS)
         .fullScreenCover(isPresented: $scanning) {
@@ -436,6 +528,50 @@ private struct L10PickupCodeSheet: View {
             }
         }
         #endif
+    }
+
+    /// Six cells over one hidden field: the field takes the typing (and paste), the cells show it.
+    private var cells: some View {
+        let chars: [Character] = Array(code.uppercased().prefix(6))
+        return ZStack {
+            TextField("", text: $code)
+                .focused($focused)
+                #if os(iOS)
+                .textInputAutocapitalization(.characters)
+                .keyboardType(.asciiCapable)
+                #endif
+                .autocorrectionDisabled()
+                .submitLabel(.join)
+                .onSubmit(submit)
+                .onChange(of: code) { _, next in
+                    // Letters and digits only, upper case, six at most; a pasted message gives its one code.
+                    let kept: String = L10TablesCode.typed(next)
+                    if kept != next { code = kept }
+                }
+                .opacity(0.02)
+                .accessibilityLabel(Text(CheinCopy(zh: "六位加入码", en: "Six-character join code").text(lang)))
+            HStack(spacing: 8) {
+                ForEach(0..<6, id: \.self) { index in
+                    Text(index < chars.count ? String(chars[index]) : "")
+                        .font(.chein(.title2, weight: .bold))
+                        .monospaced()
+                        // Large type: one letter per cell, scaled down rather than widening the row past the page.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .foregroundStyle(CheinPaper.ink)
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 56)
+                        .background(CheinPaper.card, in: CheinRadius.continuous(12))
+                        .overlay(
+                            CheinRadius.continuous(12)
+                                .strokeBorder(error != nil ? CheinColor.destructive : (index == chars.count && focused ? CheinPaper.ink3 : Color.clear), lineWidth: 1.5)
+                        )
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
     }
 
     private func submit() {
