@@ -54,11 +54,11 @@ enum SRScenePictures {
             layers: [Layer(top: 0, height: 1045, shift: 3), Layer(top: 904, height: 1158, shift: 7), Layer(top: 1908, height: 1192, shift: 12)],
             sun: Sun(x: 0.97, far: -0.24, long: 1.5, dark: 0.42, soft: 60), wet: 0,
             paints: [
-                .standard: Paint(far: "0eeef330", mid: "6c029e7b", near: "ff4b83fd", story: "f59b5bad", top: .init(43, 38, 33), floor: .init(97, 82, 65)),
-                .red: Paint(far: "79d74961", mid: "f0f3963d", near: "1e33e3c5", story: "ae71c58f", top: .init(193, 184, 164), floor: .init(219, 209, 186)),
-                .yellow: Paint(far: "e5034a5a", mid: "a0856093", near: "4d3a2120", story: "2fa1b6b8", top: .init(178, 159, 123), floor: .init(204, 182, 141)),
-                .blue: Paint(far: "359da815", mid: "ae1066b9", near: "c79f113d", story: "237c7c21", top: .init(165, 135, 94), floor: .init(191, 157, 108)),
-                .white: Paint(far: "745f7214", mid: "dedf7240", near: "02c24607", story: "6ce117a7", top: .init(199, 195, 180), floor: .init(225, 219, 201))
+                .standard: Paint(far: "0eeef330", mid: "d107f679", near: "6518b434", story: "0c2cc073", top: .init(43, 38, 33), floor: .init(97, 82, 65)),
+                .red: Paint(far: "3a4b764c", mid: "b999460e", near: "aedf2965", story: "c8aea7f1", top: .init(195, 187, 169), floor: .init(205, 194, 170)),
+                .yellow: Paint(far: "c9027d60", mid: "4029de65", near: "cf1ffc48", story: "3f5a7474", top: .init(192, 174, 136), floor: .init(203, 180, 137)),
+                .blue: Paint(far: "3889e396", mid: "6a90b14e", near: "4e7a74b9", story: "fc852bdd", top: .init(190, 160, 117), floor: .init(199, 165, 118)),
+                .white: Paint(far: "f0acb125", mid: "09a971f6", near: "770b3ce7", story: "b471de9d", top: .init(195, 196, 196), floor: .init(205, 204, 200))
             ])
     ]
 
