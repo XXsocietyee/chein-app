@@ -690,7 +690,7 @@ struct L10InviteSendSheet: View {
         return VStack(spacing: 12) {
             L10Avatar(name: data.senderName.text(lang), diameter: 56, picture: data.senderAvatar)
                 .padding(3)
-                .overlay(Circle().strokeBorder(CheinPaper.seal, lineWidth: 2))
+                .overlay(Circle().strokeBorder(CheinPaper.ink, lineWidth: 2))
             VStack(spacing: 3) {
                 Text(data.senderName.text(lang))
                     .font(.chein(.body, weight: .bold))

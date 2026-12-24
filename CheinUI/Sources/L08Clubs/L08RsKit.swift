@@ -387,14 +387,14 @@ struct L08RsSearchField: View {
 
     @ViewBuilder private var field: some View {
         if let focused {
-            TextField(placeholder.text(lang), text: $text)
+            TextField(placeholder.text(lang), text: $text, prompt: Text.cheinPrompt(placeholder.text(lang)))
                 .focused(focused)
                 .font(.chein(.body))
                 .foregroundStyle(CheinPaper.ink)
                 .submitLabel(.search)
                 .accessibilityLabel(Text(placeholder.text(lang)))
         } else {
-            TextField(placeholder.text(lang), text: $text)
+            TextField(placeholder.text(lang), text: $text, prompt: Text.cheinPrompt(placeholder.text(lang)))
                 .font(.chein(.body))
                 .foregroundStyle(CheinPaper.ink)
                 .submitLabel(.search)
@@ -818,7 +818,7 @@ struct L08RsField: View {
                     .frame(minHeight: CheinSpace.rowHeight + CheinSpace.cta - CheinRadius.xs / 2)
             }
         } else {
-            TextField(placeholder.text(lang), text: $text)
+            TextField(placeholder.text(lang), text: $text, prompt: Text.cheinPrompt(placeholder.text(lang)))
                 .font(.chein(.body))
                 .foregroundStyle(CheinPaper.ink)
                 .padding(.horizontal, CheinRadius.m + CheinRadius.xs / 4)

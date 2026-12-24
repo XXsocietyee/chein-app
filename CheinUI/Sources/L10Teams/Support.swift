@@ -841,17 +841,17 @@ struct L10DangerButton: View {
             ZStack {
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
-                    .foregroundStyle(CheinPaper.ink)
+                    .foregroundStyle(CheinColor.destructive)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .opacity(busy ? 0 : 1)
                 if busy {
                     ProgressView()
-                        .tint(CheinPaper.ink)
+                        .tint(CheinColor.destructive)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-            .background(CheinColor.destructive, in: Capsule())
+            .background(CheinColor.destructive.opacity(0.16), in: Capsule())
         }
         .buttonStyle(L10Press())
         .allowsHitTesting(!busy)
@@ -1593,7 +1593,7 @@ struct L10PosterSheet: View {
                     .padding(.vertical, CheinRadius.xs)
                     .background(night ? CheinPaper.ink : CheinPaper.onPrimary, in: Capsule())
                 Spacer(minLength: CheinRadius.xs)
-                L10Text(copy: CheinCopy(zh: "城瘾 · CITY SEAL", en: "Chein · CITY SEAL"), style: .caption, color: CheinPaper.ink2)
+                L10Text(copy: CheinCopy(zh: "城瘾 · CITY SEAL", en: "Chein · CITY SEAL"), style: .caption, color: ink.opacity(0.7))
             }
             L10Text(copy: L10Word.comeTeam, style: .title2, weight: .bold, color: ink)
             if samples {
@@ -1612,19 +1612,19 @@ struct L10PosterSheet: View {
                         L10Text(
                             copy: CheinCopy(zh: "扫码查看主题，一起走一趟", en: "Scan to see the theme and walk it together"),
                             style: .caption,
-                            color: CheinPaper.ink2
+                            color: ink.opacity(0.7)
                         )
                         L10Text(
                             copy: CheinCopy(zh: "探索者 邀请你 · 新人首单立减 10 元", en: "Explorer Invited by you · ¥10 off a new user's first order"),
                             style: .caption,
-                            color: CheinPaper.ink3
+                            color: ink.opacity(0.6)
                         )
                     }
                     Text("印")
                         .font(.chein(.title3, weight: .heavy))
-                        .foregroundStyle(CheinColor.sealInk)
+                        .foregroundStyle(ink)
                         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                        .overlay(CheinRadius.continuous(CheinRadius.s).strokeBorder(CheinColor.sealInk))
+                        .overlay(CheinRadius.continuous(CheinRadius.s).strokeBorder(ink))
                         .rotationEffect(.degrees(-12))
                         .accessibilityHidden(true)
                 }
@@ -1637,7 +1637,7 @@ struct L10PosterSheet: View {
         .onAppear { withAnimation(CheinMotion.push) { risen = true } }
         .overlay {
             if style == 2 {
-                CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinColor.sealInk)
+                CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinPaper.onPrimary)
                     .padding(CheinRadius.s)
             }
         }

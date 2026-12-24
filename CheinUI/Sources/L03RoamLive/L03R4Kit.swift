@@ -8,7 +8,7 @@ import CheinAssets
 // chevron always); the R4 pages need the `todo` / `next` seal states, 16 pt sides, 26 pt group corner,
 // 60 / 72 pt rows with an optional value and no chevron, and the stat row. Built here until the kit has them.
 
-/// `R4.seal` states: `on` cinnabar tile (−2°), `next` dashed accent outline, `todo` hairline outline.
+/// `R4.seal` states: `on` lit tile (−2°), `next` dashed white outline, `todo` unlit tile (`CheinMarkTone`).
 enum L03SealState {
     case on, next, todo
 }
@@ -25,16 +25,16 @@ struct L03R4Seal: View {
             switch state {
             case .on:
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .fill(CheinSealTone.seal)
+                    .fill(CheinMarkTone.litTile)
                 RoundedRectangle(cornerRadius: size * 0.08, style: .continuous)
-                    .strokeBorder(CheinSealTone.onSeal.opacity(0.55), lineWidth: max(1, size * 0.035))
+                    .strokeBorder(CheinMarkTone.litGlyph.opacity(0.55), lineWidth: max(1, size * 0.035))
                     .padding(size * 0.07)
             case .next:
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .strokeBorder(CheinColor.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    .strokeBorder(CheinMarkTone.nextLine, style: StrokeStyle(lineWidth: 1.5, dash: CheinMarkTone.nextDash))
             case .todo:
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .strokeBorder(CheinColor.separator, lineWidth: 1.5)
+                    .fill(CheinMarkTone.unlitTile).overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(CheinMarkTone.unlitLine, lineWidth: 1.5))
             }
             Text(verbatim: glyph)
                 .font(.cheinSeal(size: size * 0.56))
@@ -50,9 +50,9 @@ struct L03R4Seal: View {
 
     private var ink: Color {
         switch state {
-        case .on: CheinSealTone.onSeal
-        case .next: CheinColor.accent
-        case .todo: CheinColor.textSecondary
+        case .on: CheinMarkTone.litGlyph
+        case .next: CheinMarkTone.nextGlyph
+        case .todo: CheinMarkTone.unlitGlyph
         }
     }
 }

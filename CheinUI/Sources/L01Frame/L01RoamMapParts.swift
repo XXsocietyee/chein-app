@@ -23,13 +23,15 @@ enum L01RoamWalkTone {
     /// White search pill, bar discs and shop card (`#fff`, ink `#111`).
     static let paper = CheinCityStamp.paper
     static let ink = CheinColor.ground
-    /// `.xcx-pact.main.go` green / `.xcx-pact.main` orange.
+    /// `.xcx-face` ring (was green).
     static let go = CheinPaper.roamGreen
-    static let run = CheinColor.warning
-    /// `.xcx-pact b{color:#99A1AF}`.
-    static let barLabel = CheinColor.textTertiary
-    /// `.xcx-risk{color:#ffb340}`.
-    static let risk = CheinColor.exploreQueue
+    /// `.xcx-pact.main` (was green / orange): review 12-23, a grey disc read as switched off, so the main button is a
+    /// black disc with a white symbol and a black label on the light map, both when running and when paused.
+    static let main = CheinColor.ground
+    /// `.xcx-pact b` side labels (更多, 拍照 / 打卡) on the light map: #3A3A3C, about 10:1.
+    static let barLabel = CheinColor.strong
+    /// `.xcx-risk` (was orange #ffb340): a warning is white, semibold, with the warning symbol.
+    static let risk = CheinColor.textPrimary
     /// `.xcx-me` location dot and `.xcx-ac .tag`.
     static let me = CheinPaper.roamBlue
     static let tag = CheinPaper.roamTag
@@ -232,10 +234,14 @@ struct L01RoamTopCard: View {
                     .accessibilityLabel(Text(CheinCopy(zh: "关闭官方活动提示", en: "Close the official event tip").text(lang)))
             }
             if state == "event-paused" {
-                L01Text(CheinCopy(zh: "活动暂停：等待运营处理", en: "Event paused: waiting for the organisers"))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(L01RoamWalkTone.risk)
-                    .padding(.top, 6)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .accessibilityHidden(true)
+                    L01Text(CheinCopy(zh: "活动暂停：等待运营处理", en: "Event paused: waiting for the organisers"))
+                }
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(L01RoamWalkTone.risk)
+                .padding(.top, 6)
             } else {
                 L01Text(CheinCopy(zh: "报名后的到达才计入活动", en: "Only arrivals after signing up count"))
                     .font(.chein(.footnote))
@@ -488,9 +494,13 @@ struct L01RoamPaceSheet: View {
                         .padding(.top, 4)
                     }
                     if err {
-                        L01Text(CheinCopy(zh: "先移动一小段，建立本次漫游记录后再确认地点。", en: "Walk a little first to start this roam's record, then confirm the place."))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(L01RoamWalkTone.risk)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .accessibilityHidden(true)
+                            L01Text(CheinCopy(zh: "先移动一小段，建立本次漫游记录后再确认地点。", en: "Walk a little first to start this roam's record, then confirm the place."))
+                        }
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(L01RoamWalkTone.risk)
                         CheinCapsuleButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) {
                             setState("pace")
                         }

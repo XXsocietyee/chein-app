@@ -639,7 +639,7 @@ struct TopicEditorScreen: View {
     private var titleField: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             groupLabel(c("主题名称", "Topic name"))
-            TextField(c("未命名主题", "Untitled topic").text(lang), text: nameBinding, axis: .vertical)
+            TextField(c("未命名主题", "Untitled topic").text(lang), text: nameBinding, prompt: Text.cheinPrompt(c("未命名主题", "Untitled topic").text(lang)), axis: .vertical)
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1...4)
@@ -1580,13 +1580,13 @@ struct TopicEditorScreen: View {
             .padding(.horizontal, CheinSpace.side + 4)
             .padding(.bottom, CheinSpace.titleToContent - 2)
             .accessibilityLabel(c(chapter.cover == nil ? "添加封面" : "更换封面", chapter.cover == nil ? "Add cover" : "Change cover").text(lang))
-            TextField(c("章节名称", "Chapter name").text(lang), text: chapterTitleBinding(index))
+            TextField(c("章节名称", "Chapter name").text(lang), text: chapterTitleBinding(index), prompt: Text.cheinPrompt(c("章节名称", "Chapter name").text(lang)))
                 .font(.chein(.title2, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .padding(.horizontal, CheinSpace.side + 4)
                 .padding(.bottom, CheinRadius.xs + 2)
                 .accessibilityLabel(c("章节名称", "Chapter name").text(lang))
-            TextField(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang), text: chapterStoryBinding(index), axis: .vertical)
+            TextField(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang), text: chapterStoryBinding(index), prompt: Text.cheinPrompt(c("开场白：玩家进入本章先看到的话", "Opening line: what players see first when entering this chapter").text(lang)), axis: .vertical)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineLimit(1...)
@@ -1622,7 +1622,7 @@ struct TopicEditorScreen: View {
             if !livePublish {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L18Label(copy: c("章节结束", "Chapter end"), style: .caption, weight: .semibold, color: CheinColor.textTertiary)
-                TextField(c("结语：本章完成时弹窗里的话", "Epilogue: the words in the popup when the chapter completes").text(lang), text: chapterOutroBinding(index), axis: .vertical)
+                TextField(c("结语：本章完成时弹窗里的话", "Epilogue: the words in the popup when the chapter completes").text(lang), text: chapterOutroBinding(index), prompt: Text.cheinPrompt(c("结语：本章完成时弹窗里的话", "Epilogue: the words in the popup when the chapter completes").text(lang)), axis: .vertical)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
                     .lineLimit(1...)
@@ -1649,7 +1649,7 @@ struct TopicEditorScreen: View {
     @ViewBuilder
     private func blockView(_ ci: Int, _ bi: Int, _ block: Block) -> some View {
         if block.type == "text" {
-            TextField(bi == 0 ? c("开始撰写…", "Start writing…").text(lang) : c("继续写…", "Keep writing…").text(lang), text: blockTextBinding(ci, bi), axis: .vertical)
+            TextField(bi == 0 ? c("开始撰写…", "Start writing…").text(lang) : c("继续写…", "Keep writing…").text(lang), text: blockTextBinding(ci, bi), prompt: Text.cheinPrompt(bi == 0 ? c("开始撰写…", "Start writing…").text(lang) : c("继续写…", "Keep writing…").text(lang)), axis: .vertical)
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .lineLimit(1...)
@@ -1724,7 +1724,7 @@ struct TopicEditorScreen: View {
             }
             // The story contract carries no caption on a picture: a live build does not offer one.
             if !livePublish {
-            TextField(c("图片说明（选填）", "Caption (optional)").text(lang), text: blockTextBinding(ci, bi), axis: .vertical)
+            TextField(c("图片说明（选填）", "Caption (optional)").text(lang), text: blockTextBinding(ci, bi), prompt: Text.cheinPrompt(c("图片说明（选填）", "Caption (optional)").text(lang)), axis: .vertical)
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .lineLimit(1...)
@@ -1988,7 +1988,7 @@ struct TopicEditorScreen: View {
     }
 
     private func formField(_ placeholder: CheinCopy, text: Binding<String>) -> some View {
-        TextField(placeholder.text(lang), text: text)
+        TextField(placeholder.text(lang), text: text, prompt: Text.cheinPrompt(placeholder.text(lang)))
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .padding(.horizontal, CheinSpace.side)
@@ -1998,7 +1998,7 @@ struct TopicEditorScreen: View {
     }
 
     private func areaField(_ placeholder: CheinCopy, text: Binding<String>, lines: Int = 3) -> some View {
-        TextField(placeholder.text(lang), text: text, axis: .vertical)
+        TextField(placeholder.text(lang), text: text, prompt: Text.cheinPrompt(placeholder.text(lang)), axis: .vertical)
             .font(.chein(.body))
             .foregroundStyle(CheinColor.textPrimary)
             .lineLimit(lines...)
@@ -2011,7 +2011,7 @@ struct TopicEditorScreen: View {
     private func searchField(_ placeholder: CheinCopy, text: Binding<String>) -> some View {
         HStack(spacing: CheinRadius.xs) {
             Image(systemName: "magnifyingglass").font(.chein(.subhead)).foregroundStyle(CheinColor.textTertiary)
-            TextField(placeholder.text(lang), text: text)
+            TextField(placeholder.text(lang), text: text, prompt: Text.cheinPrompt(placeholder.text(lang)))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityLabel(placeholder.text(lang))
@@ -5773,8 +5773,16 @@ extension TopicEditorScreen {
         (games.first { $0.title == title } ?? games[0]).cover
     }
 
-    static let face: [Color] = [CheinColor.warning, CheinColor.accent, CheinColor.success, CheinColor.destructive, CheinColor.sealInk, CheinColor.textSecondary]
-    static let paletteColor: [Color] = [CheinColor.sealInk, CheinColor.warning, CheinColor.accent, CheinColor.textSecondary, CheinColor.destructive]
+    /// Letter circles of the roles: the fixed letter-circle colours of #903 (L06Lists.groupColors).
+    static let face: [Color] = [
+        CheinLetterColor.brown,
+        CheinLetterColor.blue,
+        CheinLetterColor.green,
+        CheinLetterColor.pink,
+        CheinLetterColor.wine,
+        CheinLetterColor.grey
+    ]
+    static let paletteColor: [Color] = [CheinColor.swipePin, CheinColor.warning, CheinColor.accent, CheinColor.textSecondary, CheinPaper.seal]
     static let styleNames: [CheinCopy] = [
         CheinCopy(zh: "星尘", en: "Stardust"),
         CheinCopy(zh: "纸本", en: "Paper"),

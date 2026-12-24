@@ -877,7 +877,7 @@ struct L04Seal: View {
             VStack(spacing: CheinSpace.side) {
                 ZStack {
                     CheinRadius.continuous(CheinRadius.card)
-                        .fill(CheinColor.sealInk)
+                        .fill(CheinPaper.seal)
                         .frame(width: L04Metric.seal, height: L04Metric.seal)
                     Text(L04Copy.sealGlyph.zh)
                         .font(L04Font(.largeTitle, weight: .heavy))

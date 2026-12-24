@@ -355,14 +355,7 @@ struct PublishActivityScreen: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side - 2)
         .padding(.bottom, CheinRadius.xs)
-        .background {
-            LinearGradient(
-                stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.36)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        }
+        .cheinBottomFade(overlapping: CheinSpace.side - 2)
         .animation(CheinMotion.glass, value: busy)
     }
 
@@ -2711,9 +2704,9 @@ fileprivate enum L18PAData {
     static func face(_ name: String) -> Color {
         let wells: [Color] = [
             CheinColor.warning.opacity(0.55),
-            CheinColor.accent.opacity(0.55),
-            CheinColor.success.opacity(0.5),
-            CheinColor.sealInk.opacity(0.5),
+            CheinColor.accent.opacity(0.4),
+            CheinColor.success.opacity(0.3),
+            CheinColor.textTertiary.opacity(0.5),
             CheinColor.secondaryFill
         ]
         var hash = 0

@@ -478,7 +478,7 @@ struct U3ChannelLivePage: View {
                                    fill: CheinColor.swipeMute) { mute(chat, !chat.muted) })
         }
         if chat.canRemove {
-            acts.append(L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.destructive) { askRemove(chat) })
+            acts.append(L01ChanAct(title: CheinCopy(zh: "删除", en: "Delete"), symbol: "trash.fill", fill: CheinColor.swipeDelete) { askRemove(chat) })
         }
         return acts
     }

@@ -62,24 +62,17 @@ struct TeamDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Prototype team.js:133 — status 2 shows a sticky `.clubs-b-cta` 回到游戏. play-session needs the vetted
             // `activityId` or `topicId` (L19RootParams); this page has neither, so there is no button without one.
-            if status == 2, let playScope, !playScope.isEmpty {
-                CheinButton(CheinCopy(zh: "回到游戏", en: "Back to game").text(lang)) {
-                    router.to(CheinLink.to("play-session"), params: playScope)
-                }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.s)
-                .padding(.bottom, CheinRadius.xs)
-                .frame(maxWidth: .infinity)
-                .background {
-                    LinearGradient(
-                        stops: [
-                            .init(color: CheinPaper.ground.opacity(0), location: 0),
-                            .init(color: CheinPaper.ground, location: 0.4)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .ignoresSafeArea(edges: .bottom)
+            // QA-150: inside a stack the absent bar of the other states takes no height.
+            VStack(spacing: 0) {
+                if status == 2, let playScope, !playScope.isEmpty {
+                    CheinButton(CheinCopy(zh: "回到游戏", en: "Back to game").text(lang)) {
+                        router.to(CheinLink.to("play-session"), params: playScope)
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.s)
+                    .padding(.bottom, CheinRadius.xs)
+                    .frame(maxWidth: .infinity)
+                    .cheinBottomFade(overlapping: CheinRadius.s)
                 }
             }
         }

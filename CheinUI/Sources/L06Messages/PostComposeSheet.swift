@@ -275,10 +275,7 @@ struct PostComposeView: View {
         VStack(alignment: .leading, spacing: 0) {
             U3PostWhoRow(name: identityName, target: extras.targetTitle, showsTarget: layout.target) { sheet = .topic }
                 .disabled(busy)
-            // The placeholder in the secondary text colour (ui-3 review: the system placeholder was too faint).
-            TextField(CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang), text: $text,
-                      prompt: Text(CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang)).foregroundColor(CheinColor.textSecondary),
-                      axis: .vertical)
+            TextField(CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang), text: $text, prompt: Text.cheinPrompt(CheinCopy(zh: "有什么新鲜事？", en: "What's new?").text(lang)), axis: .vertical)
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
                 .tint(CheinColor.textPrimary)

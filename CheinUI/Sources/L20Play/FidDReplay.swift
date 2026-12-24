@@ -381,7 +381,7 @@ fileprivate struct FidDSealChip: View {
             .fontDesign(.serif)
             .foregroundStyle(CheinColor.primaryFill)
             .frame(width: side, height: side)
-            .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs + 1))
+            .background(CheinPaper.seal, in: CheinRadius.continuous(CheinRadius.xs + 1))
             .overlay {
                 CheinRadius.continuous(CheinRadius.xs - 2)
                     .inset(by: 3)
@@ -439,7 +439,7 @@ fileprivate struct FidDRouteLayer: View {
                         .fontDesign(.serif)
                         .foregroundStyle(CheinColor.primaryFill)
                         .frame(width: CheinSpace.titleToContent - 2, height: CheinSpace.titleToContent - 2)
-                        .background(CheinColor.sealInk, in: CheinRadius.continuous(CheinRadius.xs - 3))
+                        .background(CheinPaper.seal, in: CheinRadius.continuous(CheinRadius.xs - 3))
                         .overlay { CheinRadius.continuous(CheinRadius.xs - 3).stroke(CheinColor.primaryFill, lineWidth: 2) }
                         .rotationEffect(.degrees(-6))
                         .scaleEffect(popped.0)

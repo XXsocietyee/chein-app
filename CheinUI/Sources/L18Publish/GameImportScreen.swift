@@ -1249,18 +1249,8 @@ struct GameImportDock<Buttons: View>: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side + 2)
             .padding(.bottom, CheinRadius.xs)
-            .background {
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.ground.opacity(0), location: 0),
-                        .init(color: CheinColor.ground.opacity(0.92), location: 0.3),
-                        .init(color: CheinColor.ground, location: 0.55)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
-            }
+            // K3: the kit fade (clear over 36 pt, solid below) instead of an own gradient solid only from 55%.
+            .cheinBottomFade(overlapping: CheinSpace.side + 2)
     }
 }
 

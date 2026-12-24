@@ -116,6 +116,7 @@ struct L18ConfirmItem: ToolbarContent {
                     .frame(minHeight: CheinHit.minimum)
                     .background(L18ConfirmFill())
                     .contentShape(Capsule())
+                    .compositingGroup()
                     .opacity(disabled ? CheinButton.disabledOpacity : 1)
             }
             .buttonStyle(L18PressStyle())

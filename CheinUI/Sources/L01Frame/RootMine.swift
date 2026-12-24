@@ -30,7 +30,7 @@ struct L01SwipeDelete<Content: View>: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(width: CheinSpace.rowHeight)
-            .background(CheinColor.destructive)
+            .background(CheinColor.swipeDelete)
             content()
                 .offset(x: offset)
                 .gesture(

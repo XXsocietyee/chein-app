@@ -969,7 +969,7 @@ struct L05NoteBanner: View {
 enum L05Tone {
     static func color(_ index: Int) -> Color {
         switch index % 4 {
-        case 0: CheinColor.destructive
+        case 0: CheinColor.textSecondary
         case 1: CheinColor.success
         case 2: CheinColor.accent
         default: CheinColor.warning

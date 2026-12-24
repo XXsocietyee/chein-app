@@ -233,19 +233,18 @@ public enum CheinColor {
     /// Note tint and the rarity dot (shape, 3:1 on the grounds); its title reads in `exploreNoteTitle`.
     public static let exploreNote = Color(red: 0x8E / 255, green: 0x8E / 255, blue: 0x93 / 255)
     public static let exploreNoteTitle = p.textSecondary
-    // Game and printed-stamp artwork below (d20*, collectionPaper, collectionInk, sealInk): left coloured on purpose.
+    // Game die and printed-stamp tokens below (d20*, collectionPaper, collectionInk): neutral (owner 12-22), shading kept.
     // gameplay/_common.js · GP.d20
-    public static let d20Light = Color(red: 246 / 255, green: 197 / 255, blue: 68 / 255)
-    public static let d20Gold = Color(red: 219 / 255, green: 140 / 255, blue: 26 / 255)
-    public static let d20Ink = Color(red: 58 / 255, green: 35 / 255, blue: 0 / 255)
+    public static let d20Light = Color(red: 229 / 255, green: 229 / 255, blue: 234 / 255)
+    public static let d20Gold = Color(red: 174 / 255, green: 174 / 255, blue: 178 / 255)
+    public static let d20Ink = Color(red: 28 / 255, green: 28 / 255, blue: 30 / 255)
     public static let d20Rim = Color.white.opacity(0.35)
     public static let d20Shadow = d20Gold.opacity(0.35)
     public static let d20Seam = Color.black.opacity(0.22)
     public static let d20Facet = Color.black.opacity(0.12)
     public static let d20Lost = Color(white: 0.7)
-    public static let collectionPaper = Color(red: 244 / 255, green: 238 / 255, blue: 226 / 255)
-    public static let collectionInk = Color(red: 200 / 255, green: 16 / 255, blue: 46 / 255)
-    public static let sealInk = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
+    public static let collectionPaper = Color(red: 229 / 255, green: 229 / 255, blue: 234 / 255)
+    public static let collectionInk = Color(red: 58 / 255, green: 58 / 255, blue: 60 / 255)
     public static let textPrimary = p.textPrimary
     public static let textSecondary = p.textSecondary
     public static let textTertiary = p.textTertiary
@@ -350,32 +349,49 @@ public enum CheinProfile {
 public enum CheinTopic {
     public static let welcomeTop: CGFloat = 108
     public static let routeTop: CGFloat = 300
-    public static let mapGround = Color(red: 13 / 255, green: 18 / 255, blue: 32 / 255)
+    public static let mapGround = Color(red: 18 / 255, green: 18 / 255, blue: 20 / 255)
+}
+
+/// Letter circles of people, clubs and roles (owner 12-22): like icons, they keep their own colours. Each one carries a
+/// white letter at 3:1 or more (`test_letter_circle_contrast.py`). A page lists them by name in its own order.
+public enum CheinLetterColor {
+    public static let green = Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
+    public static let blue = Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255)
+    public static let wine = Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255)
+    public static let brown = Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255)
+    public static let violet = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
+    public static let pink = Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255)
+    public static let grey = Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+}
+
+/// The red of the Christmas drawings (圣诞寻树). Theme artwork only, never a state or a control.
+public enum CheinChristmas {
+    public static let red = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
 }
 
 /// Colours of the drawn city map. They belong to the picture, not to the app's own colours.
 public enum CheinRoamMap {
-    public static let street = rgb(0x171008)
-    public static let block = rgb(0x1F160D)
-    public static let blockEdge = rgb(0x1A2028)
-    public static let river = rgb(0x071018)
-    public static let riverLine = rgb(0x0C2030)
-    public static let glow = rgb(0xFFC44D).opacity(0.13)
-    public static let fog = rgb(0x161B22)
-    public static let fogDot = rgb(0x3A3E46)
-    public static let fogDotFaint = rgb(0x33363D)
-    public static let fogEdge = rgb(0x2B2F36)
-    public static let litName = rgb(0xFFE296).opacity(0.85)
-    public static let fogName = rgb(0xF2EBDF).opacity(0.22)
-    public static let routeBase = rgb(0xF2EBDF).opacity(0.35)
-    public static let route = rgb(0xFFD60A)
-    public static let pinHalo = rgb(0xF2EBDF).opacity(0.12)
+    public static let street = rgb(0x171717)
+    public static let block = rgb(0x1F1F1F)
+    public static let blockEdge = rgb(0x262628)
+    public static let river = rgb(0x0E0E10)
+    public static let riverLine = rgb(0x2A2A2C)
+    public static let glow = rgb(0xFFFFFF).opacity(0.05)
+    public static let fog = rgb(0x18181A)
+    public static let fogDot = rgb(0x3E3E42)
+    public static let fogDotFaint = rgb(0x353538)
+    public static let fogEdge = rgb(0x2E2E31)
+    public static let litName = rgb(0xFFFFFF).opacity(0.85)
+    public static let fogName = rgb(0xFFFFFF).opacity(0.22)
+    public static let routeBase = rgb(0xFFFFFF).opacity(0.35)
+    public static let route = rgb(0xFFFFFF)
+    public static let pinHalo = rgb(0xFFFFFF).opacity(0.12)
 
     public static func pin(_ id: String) -> Color {
         switch id {
-        case "p1": rgb(0xFF9F0A)
-        case "p2": rgb(0x30D158)
-        default: rgb(0x64A8FF)
+        case "p1": rgb(0xFFFFFF)
+        case "p2": rgb(0xD1D1D6)
+        default: rgb(0xAEAEB2)
         }
     }
 

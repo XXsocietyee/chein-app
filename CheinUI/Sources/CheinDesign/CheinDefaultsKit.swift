@@ -99,8 +99,9 @@ public struct CheinCapsuleField: View {
 
 // MARK: - CheinToggleStyle
 
-/// The system switch, tinted with our token (`switchOn`: grey on dark, black on light) instead of system green / blue. Behaviour
-/// (drag, haptic, VoiceOver "switch button") is the system's: the style only wraps `Toggle(configuration)`.
+/// The system switch in the approved HTML's two states (owner review on #900): on = white track and black knob, off =
+/// dark track and light knob; the merchant side the other way round. On iOS it is `CheinSwitch` (a `UISwitch`), so drag,
+/// haptic and VoiceOver "switch button" stay the system's; macOS keeps the tinted SwiftUI switch.
 public struct CheinToggleStyle: ToggleStyle {
     public init() {}
 
@@ -115,9 +116,22 @@ private struct CheinToggleBody: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        #if os(iOS)
+        // The system control (UISwitch) in the HTML's two states; VoiceOver reads the real Toggle. LabeledContent
+        // lays the label out like the system switch does and hides it under `.labelsHidden()`.
+        LabeledContent {
+            CheinSwitch(isOn: configuration.$isOn)
+        } label: {
+            configuration.label
+        }
+        .accessibilityRepresentation {
+            Toggle(configuration).toggleStyle(.switch)
+        }
+        #else
         Toggle(configuration)
             .toggleStyle(.switch)
             .tint(CheinPalette.resolved(palette, scheme: scheme).switchOn)
+        #endif
     }
 }
 
@@ -199,6 +213,7 @@ private struct CheinButtonBody: View {
             .background(fill, in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
             // U10: disabled keeps the enabled colours and draws the whole button at `CheinButton.disabledOpacity`.
+            .compositingGroup()
             .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: isPressed, pressed: 0.82))
             .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
             .animation(CheinMotion.press, value: isPressed)

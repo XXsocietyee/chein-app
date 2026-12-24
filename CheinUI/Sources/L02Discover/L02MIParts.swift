@@ -11,7 +11,6 @@ private enum CheinColor {
     static let ground = m.ground
     static let primaryFill = m.primaryFill
     static let primaryText = m.primaryText
-    static let sealInk = m.seal
     static let secondaryFill = m.systemFillStrong
     static let success = m.success
     static let surface = m.surface
@@ -354,10 +353,10 @@ struct L02MIChoiceChip: View {
 /// and scaled to fill (`xMidYMid slice`).
 struct L02MIStreet: View {
     private let shops: [(Color, String)] = [
-        (CheinColor.sealInk, "咖"),
-        (CheinColor.warning, "书"),
-        (CheinColor.accent, "茶"),
-        (CheinColor.success, "花")
+        (CheinPaper.seal, "咖"),
+        (CheinColor.textSecondary, "书"),
+        (CheinColor.textTertiary, "茶"),
+        (CheinColor.primaryFill, "花")
     ]
 
     var body: some View {
@@ -391,9 +390,9 @@ struct L02MIStreet: View {
             .init(color: CheinColor.accent.opacity(0.02), location: 1)
         ])
         let red = Gradient(stops: [
-            .init(color: CheinColor.sealInk.opacity(0.18), location: 0),
-            .init(color: CheinColor.sealInk.opacity(0.04), location: 0.6),
-            .init(color: CheinColor.sealInk.opacity(0.01), location: 1)
+            .init(color: CheinColor.textPrimary.opacity(0.06), location: 0),
+            .init(color: CheinColor.textPrimary.opacity(0.01), location: 0.6),
+            .init(color: CheinColor.textPrimary.opacity(0.003), location: 1)
         ])
         ctx.fill(Path(rect), with: .radialGradient(blue, center: center, startRadius: 0, endRadius: box.height * 0.8))
         ctx.fill(Path(rect), with: .radialGradient(red, center: center, startRadius: 0, endRadius: box.height * 0.8))
@@ -439,7 +438,7 @@ struct L02MIStreet: View {
         var layer = ctx
         layer.translateBy(x: point.x, y: point.y)
         layer.rotate(by: .degrees(-8))
-        layer.fill(Path(roundedRect: CGRect(x: -13, y: -13, width: 26, height: 26), cornerRadius: 4), with: .color(CheinColor.sealInk))
+        layer.fill(Path(roundedRect: CGRect(x: -13, y: -13, width: 26, height: 26), cornerRadius: 4), with: .color(CheinPaper.seal))
         let mark = layer.resolve(Text("印").font(.system(size: 14, weight: .heavy)).foregroundColor(CheinColor.textPrimary))
         layer.draw(mark, at: .zero)
     }
