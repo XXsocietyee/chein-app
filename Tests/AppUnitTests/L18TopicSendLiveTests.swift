@@ -878,8 +878,18 @@ private enum TopicSendAnswer { case acknowledged, rejected, notSent, unknown }
     #expect(seed.template?.name == "夜行")
     let wire = L18PublishLive.l18ActivityEditDraft(seed.draft, edit: L18ActivityEdit(source: source, seed: seed.draft))
     #expect(wire.inputs == ActivityEditingDraft(source: source).inputs)
-    #expect(wire.tickets == ActivityEditingTicket.list(source))
-    #expect(wire.collaborators == [7, 9])
+    #expect(!wire.changed)
+}
+
+@MainActor @Test func aTitleOnlyChangeLeavesTicketsAndPartnersOut() throws {
+    let source = try storedEvent()
+    let seed = L18PublishLive.l18ActivitySeed(source).draft
+    var form = seed
+    form.name = "外滩夜行二"
+    let wire = L18PublishLive.l18ActivityEditDraft(form, edit: L18ActivityEdit(source: source, seed: seed))
+    #expect(wire.changed)
+    #expect(wire.tickets == nil)
+    #expect(wire.collaborators == nil)
 }
 
 @MainActor @Test func aChangedEventSendsOnlyWhatChanged() throws {

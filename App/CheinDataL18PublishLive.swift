@@ -266,6 +266,7 @@ extension L18PublishLive {
         guard let editing = session.activityEditingService() else { return .failed }
         do {
             let source: ActivityEditingSnapshot = try await editing.service.load(id: id, session: editing.session)
+            guard ActivityEditingTicket.isComplete(source) else { return .failed }
             let seed: L18ActivitySeed = Self.l18ActivitySeed(source)
             l18ActivityEdits[id] = L18ActivityEdit(source: source, seed: seed.draft)
             return .loaded(seed)
@@ -278,6 +279,15 @@ extension L18PublishLive {
         guard let session = l18Session, session.isSignedIn else { return .signedOut }
         guard let edit = l18ActivityEdits[id], let editing = session.activityEditingService() else { return .failed(message: nil) }
         var wire: ActivityEditingDraft = Self.l18ActivityEditDraft(draft, edit: edit)
+        guard wire.changed else {
+            // Nothing to send: saved when the event still is what the form shows.
+            do {
+                let latest: ActivityEditingSnapshot = try await editing.service.load(id: id, session: editing.session)
+                return latest.revision != nil && latest.revision == edit.source.revision ? .published : .changed
+            } catch {
+                return .failed(message: nil)
+            }
+        }
         var requestID: String = "activity-edit-" + UUID().uuidString.lowercased()
         // The same form after a lost answer is the same request; a changed form is a new one.
         let again: Bool = edit.lost.map { $0.draft.inputs == wire.inputs && $0.draft.tickets == wire.tickets
@@ -346,7 +356,8 @@ extension L18PublishLive {
     }
 
     /// What 保存 sends. A field the form did not change keeps the server's own spelling (a picture list, coordinates,
-    /// seconds); tickets and partners always go out as whole lists, as the mini-program sends them.
+    /// seconds). Tickets go out as a whole list only when one of them or the event's time changed (each then runs for the
+    /// whole event), partners only when they changed; a list left out stays as the server has it.
     static func l18ActivityEditDraft(_ form: L18ActivityDraft, edit: L18ActivityEdit) -> ActivityEditingDraft {
         func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
         let source: ActivityEditingSnapshot = edit.source
@@ -372,14 +383,16 @@ extension L18PublishLive {
         if form.templateID != seed.templateID { wire.set(.templateId, form.templateID.map(String.init) ?? "") }
         let kept: [Int: ActivityEditingTicket] = Dictionary(
             ActivityEditingTicket.list(source).compactMap { ticket in ticket.id.map { ($0, ticket) } }, uniquingKeysWith: { first, _ in first })
-        wire.tickets = form.tickets.map { row in
-            ActivityEditingTicket(id: row.serverID, name: row.name, price: row.price, stock: row.stock,
-                                  note: row.serverID.flatMap { kept[$0]?.note } ?? "")
+        if form.tickets != seed.tickets || form.start != seed.start || form.end != seed.end {
+            wire.tickets = form.tickets.map { row in
+                ActivityEditingTicket(id: row.serverID, name: row.name, price: row.price, stock: row.stock,
+                                      note: row.serverID.flatMap { kept[$0]?.note } ?? "")
+            }
         }
         // The owner's own row is not in the form; it goes back where the server had it.
         let rows: [ProjectEditJSON]? = source.raw["collaboratorsList"]?.array
         let owner: Bool = (rows ?? []).contains { $0.object?["memberId"]?.integer == source.ownerID }
-        if rows != nil || !form.collaboratorIDs.isEmpty {
+        if form.collaboratorIDs != seed.collaboratorIDs {
             wire.collaborators = (owner ? [source.ownerID] : []) + form.collaboratorIDs.filter { $0 != source.ownerID }
         }
         return wire

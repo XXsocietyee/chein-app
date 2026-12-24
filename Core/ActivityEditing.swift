@@ -177,6 +177,13 @@ public struct ActivityEditingTicket: Codable, Equatable {
                          stock: number(ticket["totalInventory"]), note: ticket["description"]?.text ?? "")
         }
     }
+    /// Whether every ticket and partner row was read. A row left out of a list that is sent back is deleted by the server,
+    /// so an event with an unreadable one is not opened for editing.
+    public static func isComplete(_ snapshot: ActivityEditingSnapshot) -> Bool {
+        guard let rows = snapshot.raw["omsTicketList"]?.array, list(snapshot).count == rows.count else { return false }
+        guard let value = snapshot.raw["collaboratorsList"], value != .null else { return true }
+        return value.array?.allSatisfy { ($0.object?["memberId"]?.integer ?? 0) > 0 } == true
+    }
     fileprivate func wire(start: String, end: String) throws -> ProjectEditJSON {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard id.map({ $0 > 0 }) != false, !name.isEmpty, let price = ProjectEditValidation.decimal(price), price >= 0,

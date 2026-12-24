@@ -377,4 +377,14 @@ import FoundationNetworking
         }
         XCTAssertEqual(h.transport.writes.count, 1)
     }
+    func testAnEventWithAnUnreadTicketOrPartnerIsNotComplete() throws {
+        let h = try ActivityEditHarness(); let row: ProjectEditJSON = .object(["id": .number(81), "name": .string("早鸟票")])
+        h.transport.info["omsTicketList"] = .array([row]); XCTAssertTrue(ActivityEditingTicket.isComplete(try h.draft().source))
+        h.transport.info["collaboratorsList"] = .array([.object(["memberId": .string("x")])])
+        XCTAssertFalse(ActivityEditingTicket.isComplete(try h.draft().source))
+        h.transport.info["collaboratorsList"] = nil
+        h.transport.info["omsTicketList"] = .array([row, .object(["name": .string("无编号")])])
+        XCTAssertFalse(ActivityEditingTicket.isComplete(try h.draft().source))
+        h.transport.info["omsTicketList"] = nil; XCTAssertFalse(ActivityEditingTicket.isComplete(try h.draft().source))
+    }
 }
