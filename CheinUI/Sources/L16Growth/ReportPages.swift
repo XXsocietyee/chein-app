@@ -1081,12 +1081,14 @@ struct ReportPage: View {
     /// `.r5-gt` 选择原因, then one `.r5-list` of reasons (68 pt rows, 18 pt inset hairlines), helper under it.
     private var reasons: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // `.r5-gt`: 13 pt, `margin: 30px 36px 8px` (batch 25 picture: the label sits over the rows' text edge).
             Text(CheinCopy(zh: "选择原因", en: "Choose a reason").text(lang))
-                .font(.chein(.subhead, weight: .semibold))
+                .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinRadius.s)
+                .padding(.horizontal, CheinSpace.side + L16Metric.rowInset + CheinRadius.xs / 4)
+                .padding(.top, CheinRadius.s + CheinRadius.xs)
+                .padding(.bottom, CheinRadius.xs)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHint(Text(lead.text(lang)))
             L16Arrive(index: 0) {
