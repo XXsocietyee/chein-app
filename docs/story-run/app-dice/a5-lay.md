@@ -1,3 +1,7 @@
+> **接着做（12-23 21:12）**：你的第一版 15edc64 已经审过，并进了 `dice/app-dice-integ`（e43f655）。先 `git fetch`，在 `dice/a5-lay` 上合进 `origin/dice/app-dice-integ`；有冲突的，以 integ 那边为准。
+> 组长在同一次里又改了这些，别改回去：气泡高度、气泡圆角（在 `Pet/`，不归你）；开场两行的汉字指明 `PingFangSC-Semibold`，每行高 1.24 倍；上箭头先叠好再一起变淡；行高用 `ascender - descender + leading`，不用 `lineHeight`，画图的 Mac 上没有它。
+> 剩下要做的：下面第 1 条的全表、375 和 440 宽、第 4 条的考题。开局那一屏先做完、先推。
+
 > **总规则没变**：先读 `00-共同规则.md`。云端不许用任何办法装 Swift；规则用 node 按同一份考题验，标「Swift 未跑」。
 > 做完就停，不许建任何定时任务。8 分钟内先推第一版，以后每 8～10 分钟推一次。只开草稿 PR 到 `dice/app-dice-integ`。
 
