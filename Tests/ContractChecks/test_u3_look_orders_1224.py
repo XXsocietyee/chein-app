@@ -51,5 +51,19 @@ class FailedPagesSayWhatFailedTests(unittest.TestCase):
         self.assertGreaterEqual(found, 8)
 
 
+class CouponCodeRetryUsesStateViewTests(unittest.TestCase):
+    """Point 2: coupon-detail's failed code is the module's state view, not its own block with an orange triangle."""
+
+    def test_retry_prompt_is_the_state_view(self):
+        prompt = body(read('CouponViews.swift'), 'private var retryPrompt: some View {', '\n    }\n')
+        self.assertIn('L13Unavailable(', prompt)
+        self.assertIn('L13StateCopy.couponCodeError', prompt)
+        self.assertIn('L13StateCopy.errorDetail', prompt)
+        self.assertIn('"wifi.slash"', prompt)
+        self.assertIn('compact: true', prompt)
+        for fault in ('exclamationmark.triangle', 'CheinColor.warning', 'VStack(', 'Button(', '.opacity('):
+            self.assertNotIn(fault, prompt, fault)
+
+
 if __name__ == '__main__':
     unittest.main()

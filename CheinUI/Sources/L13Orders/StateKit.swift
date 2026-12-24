@@ -54,7 +54,8 @@ enum L13StateCopy {
 /// `.r2-cuv` (`R2.empty`, the ContentUnavailableView-style block every R2 state uses): a centred column 72 pt
 /// below the content top with 32 pt sides; the 44 pt symbol in ink3 (no circle) or a 56 pt unstamped seal, 8 pt
 /// extra under it; 8 pt gaps; the 22 pt bold title; the 15 pt secondary line up to 280 pt wide; and at most one
-/// tinted 44 pt capsule 14 pt below.
+/// tinted 44 pt capsule 14 pt below. `compact` keeps the same column inside a card's code well: 16 pt all round in
+/// place of the page's 72 / 32 / 40.
 struct L13Unavailable: View {
     let title: CheinCopy
     var detail: CheinCopy?
@@ -64,6 +65,7 @@ struct L13Unavailable: View {
     var actionTitle: CheinCopy?
     /// While a retry runs the capsule dims and ignores taps.
     var busy = false
+    var compact = false
     var action: (() -> Void)?
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
@@ -102,9 +104,9 @@ struct L13Unavailable: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 72)
-        .padding(.horizontal, 32)
-        .padding(.bottom, 40)
+        .padding(.top, compact ? CheinSpace.side : 72)
+        .padding(.horizontal, compact ? CheinSpace.side : 32)
+        .padding(.bottom, compact ? CheinSpace.side : 40)
         .accessibilityElement(children: .contain)
     }
 

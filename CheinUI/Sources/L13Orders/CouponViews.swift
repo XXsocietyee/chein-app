@@ -719,25 +719,20 @@ struct L13CouponDetailView: View {
         return code.phase == .ready ? "\(code.seconds ?? left)" : "—"
     }
 
-    /// `.tb2-qrph.err`: the orange warn glyph, 核销码没加载出来 (15 semibold ink) and the tinted 重试.
+    /// `.tb2-qrph.err` (`zzz-r2-1219f.js:548`, 核销码加载失败 · 重试) drawn by the module's state view: 检查网络后重试,
+    /// wifi.slash and the one tinted 重试. A code the server switched off keeps the server's sentence, without the
+    /// network line, under the page's `qr` mark (`disabled`, :538).
     private var retryPrompt: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.chein(.title2))
-                .foregroundStyle(CheinColor.warning)
-                .accessibilityHidden(true)
-            Text((code.phase == .serviceDisabled && session.data != nil ? L13LiveCopy.couponServiceOff : L13StateCopy.couponCodeError).text(lang))
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinPaper.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(action: retry) {
-                Text((retrying ? L13StateCopy.busy : L13StateCopy.tryAgain).text(lang))
-            }
-            .buttonStyle(CheinPaperTintedButtonStyle())
-            .opacity(retrying ? 0.4 : 1)
-        }
-        .padding(CheinSpace.side)
+        let refused = code.phase == .serviceDisabled && session.data != nil
+        return L13Unavailable(
+            title: refused ? L13LiveCopy.couponServiceOff : L13StateCopy.couponCodeError,
+            detail: refused ? nil : L13StateCopy.errorDetail,
+            symbol: refused ? "qrcode" : "wifi.slash",
+            actionTitle: L13StateCopy.tryAgain,
+            busy: retrying,
+            compact: true,
+            action: retry
+        )
     }
 
     /// `.tb2-cd`: `N 秒后自动刷新` (13 pt ink2) over the 120 × 4 accent bar, then the tinted 刷新 capsule.
