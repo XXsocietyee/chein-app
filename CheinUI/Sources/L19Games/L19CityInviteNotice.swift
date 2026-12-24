@@ -9,8 +9,10 @@ public struct L19CityInviteNotice: View {
     let visit: CheinCityShell.Visit
     @ObservedObject private var play = L19CityPlay.shared
     @State private var askLeave: L19CityInvite?
-    /// "你在木木的队里了" for a moment after ✓.
+    /// "你在木木的队里了" for a moment, once the server confirmed the join.
     @State private var joinedWith: String?
+    /// ✓ was tapped: the inviter's name and `play.joined` at the tap. Shown only when `joined` moves; dropped otherwise.
+    @State private var pendingJoin: L19CityJoinWait?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(visit: CheinCityShell.Visit) {
@@ -26,8 +28,7 @@ public struct L19CityInviteNotice: View {
                     if play.team != nil {
                         askLeave = invite
                     } else {
-                        joinedWith = invite.fromNickname
-                        play.accept(invite)
+                        accept(invite)
                     }
                 } decline: {
                     play.decline(invite)
@@ -37,7 +38,7 @@ public struct L19CityInviteNotice: View {
                 .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 .id(invite.inviteID)
                 .task(id: invite.inviteID) {
-                    AccessibilityNotification.Announcement(L19CityChannelCopy.invitedBy(invite.fromNickname).text(lang)).post()
+                    AccessibilityNotification.Announcement(L19CityLobbyCopy.invitedBy(invite.fromNickname).text(lang)).post()
                     try? await Task.sleep(nanoseconds: UInt64(L19CityPlayRules.noticeSeconds * 1_000_000_000))
                     guard !Task.isCancelled, askLeave == nil else { return }
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { play.noticeShown() }
@@ -61,13 +62,19 @@ public struct L19CityInviteNotice: View {
             askLeave = invite
             play.leaveFirstShown()
         }
-        .onChange(of: play.notice) { _, notice in if notice != nil { joinedWith = nil } }
+        .onChange(of: play.notice) { _, notice in
+            if notice != nil {
+                joinedWith = nil
+                pendingJoin = nil
+            }
+        }
+        .onChange(of: play.joined) { settleJoin() }
+        .onChange(of: play.busy) { settleJoin() }
         .confirmationDialog(L19CityChannelCopy.leaveForInvite.text(lang),
                             isPresented: Binding(get: { askLeave != nil }, set: { if !$0 { askLeave = nil } }),
                             titleVisibility: .visible, presenting: askLeave) { invite in
             Button(L19CityChannelCopy.leaveAndJoin.text(lang), role: .destructive) {
-                joinedWith = invite.fromNickname
-                play.accept(invite, leavingCurrent: true)
+                accept(invite, leavingCurrent: true)
             }
             // The 8 seconds may be over while the question was open: the pill goes now and lives on as the number.
             Button(L19CityChannelCopy.cancel.text(lang), role: .cancel) { play.noticeShown() }
@@ -76,9 +83,52 @@ public struct L19CityInviteNotice: View {
         }
         .cheinHoldsCityGame(while: askLeave != nil)
     }
+
+    /// ✓ sends; the pill waits for the server's answer.
+    private func accept(_ invite: L19CityInvite, leavingCurrent: Bool = false) {
+        guard play.available, !play.busy else { return }
+        joinedWith = nil
+        pendingJoin = L19CityJoinWait(name: invite.fromNickname, mark: play.joined)
+        play.accept(invite, leavingCurrent: leavingCurrent)
+        // Nothing was sent: no name waits for a later answer.
+        if !play.busy { pendingJoin = nil }
+    }
+
+    /// The accept is answered: in a new team (`joined` moved) the pill shows; any other answer drops the name.
+    private func settleJoin() {
+        guard let pending = pendingJoin else { return }
+        switch pending.settle(joined: play.joined, busy: play.busy) {
+        case .wait:
+            break
+        case .show(let name):
+            pendingJoin = nil
+            joinedWith = name
+        case .drop:
+            pendingJoin = nil
+        }
+    }
 }
 
-/// `.inv`: face, "木木邀请你一起玩", time left, ✕ and ✓. Used by the pill and as the first rows of the channel.
+/// The joined pill waits for the server: `L19CityPlay.joined` moves only when an answer put the player in a new team.
+/// Pure, tested in L19GamesTests/CityPlayTests.
+struct L19CityJoinWait: Equatable, Sendable {
+    let name: String
+    /// `joined` at the tap.
+    let mark: Int
+
+    enum Outcome: Equatable, Sendable {
+        case wait
+        case show(String)
+        case drop
+    }
+
+    func settle(joined: Int, busy: Bool) -> Outcome {
+        if joined != mark { return .show(name) }
+        return busy ? .wait : .drop
+    }
+}
+
+/// `.inv`: face, "木木邀请你加入队伍", time left, ✕ and ✓. Used by the pill and as the first rows of the channel.
 struct L19CityInviteRow: View {
     let invite: L19CityInvite
     let lang: CheinLang
@@ -90,7 +140,7 @@ struct L19CityInviteRow: View {
         HStack(spacing: 11) {
             L19CityFace(name: invite.fromNickname, avatar: invite.fromAvatar, key: invite.inviteID, size: 44)
             VStack(alignment: .leading, spacing: 1) {
-                Text(L19CityChannelCopy.invitedBy(invite.fromNickname).text(lang))
+                Text(L19CityLobbyCopy.invitedBy(invite.fromNickname).text(lang))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.white)
                     .fixedSize(horizontal: false, vertical: true)
@@ -114,7 +164,7 @@ struct L19CityInviteRow: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(L19CityChannelCopy.decline.text(lang)))
+            .accessibilityLabel(Text(L19CityLobbyCopy.decline.text(lang)))
             Button(action: accept) {
                 Image(systemName: "checkmark")
                     .font(.subheadline.weight(.bold))
@@ -125,7 +175,7 @@ struct L19CityInviteRow: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(L19CityChannelCopy.accept.text(lang)))
+            .accessibilityLabel(Text(L19CityLobbyCopy.accept.text(lang)))
         }
         .padding(.leading, 11)
         .padding(.trailing, 8)

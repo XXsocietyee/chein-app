@@ -111,7 +111,8 @@ struct L19CityLobby: View {
             L19CityGroup(key: "team", title: L19CityLobbyCopy.teams) {
                 ForEach(0..<3, id: \.self) { _ in L19CityQuietRow() }
             }
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(L19CityLobbyCopy.loading.text(lang)))
         case .signedOut:
             state(L19CityLobbyCopy.signedOut, action: L19CityLobbyCopy.signIn) {
                 if let visit = model.visit { visit.signIn() } else { frameOpen?("login") }
