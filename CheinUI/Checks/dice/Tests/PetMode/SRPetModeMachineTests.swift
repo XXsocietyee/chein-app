@@ -57,16 +57,21 @@ final class SRPetModeMachineTests: XCTestCase {
         XCTAssertEqual(m.phase, .story)
     }
 
+    /// 一串里头一回打开就在跟前的，走不到「在路上」那一步，所以几串合起来看。
     func testRandomEventsReachEveryPhaseAndSendOneDeed() {
-        var r = DGRandom(seed: 5), m = SRPetModeMachine(leg: leg, readingAnchor: "k"), seen: Set<SRPetModePhase> = [], deeds = 0
-        for _ in 0..<20_000 {
-            let all: [SRPetModeEvent] = [.open, .close, .stow, .unstow, .distance(Int.random(in: 0..<300, using: &r)), .pick, .tapPet, .throwBall, .feed, .arrive, .gameSolved, .leave]
-            let was = m.phase, out = m.send(all[Int.random(in: 0..<all.count, using: &r)])
-            seen.insert(m.phase); deeds += out.filter { $0 == .sendDeed }.count
-            XCTAssertGreaterThanOrEqual(m.cookies, 0); XCTAssertEqual(m.readingAnchor, "k")
-            if was == .stowed, m.phase != .stowed { XCTAssertTrue(out.contains(.untuck)) }
+        var seen: Set<SRPetModePhase> = []
+        for seed in 1...5 {
+            var r = DGRandom(seed: .init(seed)), m = SRPetModeMachine(leg: leg, readingAnchor: "k"), deeds = 0
+            for _ in 0..<4_000 {
+                let all: [SRPetModeEvent] = [.open, .close, .stow, .unstow, .distance(Int.random(in: 0..<300, using: &r)), .pick, .tapPet, .throwBall, .feed, .arrive, .gameSolved, .leave]
+                let was = m.phase, out = m.send(all[Int.random(in: 0..<all.count, using: &r)])
+                seen.insert(m.phase); deeds += out.filter { $0 == .sendDeed }.count
+                XCTAssertGreaterThanOrEqual(m.cookies, 0); XCTAssertEqual(m.readingAnchor, "k")
+                if was == .stowed, m.phase != .stowed { XCTAssertTrue(out.contains(.untuck)) }
+            }
+            XCTAssertEqual(deeds, 1)
         }
-        XCTAssertEqual(deeds, 1); XCTAssertEqual(seen, Set(SRPetModePhase.allCases))
+        XCTAssertEqual(seen, Set(SRPetModePhase.allCases))
     }
 
     func testNoGameUnlessTheAuthorSetOne() {
