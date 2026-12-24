@@ -2826,6 +2826,11 @@ extension KeychainTokenStore: AppTokenStorage {}
         } else if PasswordSignInContract.acceptsMember(request, configuration: api, token: captured.token) {
             guard deployment.regional.market == .china, deployment.regional.canUseDomesticChinaPhone,
                   captured.isSignedInContentViewer else { throw APIError.notConfigured }
+        } else if Self.acceptsPhoneLink(request, configuration: api, token: captured.token) {
+            // #768 (chengyin docs/api/account-link.md): phone linking, the phone sign-in's own condition and the viewer's own
+            // token. The `accountLink` server flag still decides whether the form is offered (`AppSession.phoneLinkOffered`).
+            guard deployment.regional.market == .china, deployment.regional.canUseDomesticChinaPhone,
+                  captured.isSignedInContentViewer else { throw APIError.notConfigured }
         } else if let rewardPledgeOperation {
             guard captured.isSignedInContentViewer, rewardPledgePermit(rewardPledgeOperation) else { throw APIError.notConfigured }
             let permit = rewardPledgePermit
@@ -4019,6 +4024,32 @@ extension CompositionHTTPTransport {
 private extension Character { var isASCIIDigit: Bool { isASCII && isNumber } }
 
 extension CompositionHTTPTransport {
+    /// `POST api/account/phone/link` (`phone`, `code`) and `.../confirm` (`linkTicket`), byte for byte as
+    /// `AccountPhoneLinkService.request` builds them with this token. Anything else is not a phone link.
+    fileprivate static func acceptsPhoneLink(_ request: URLRequest, configuration: APIConfiguration, token: String?) -> Bool {
+        guard request.httpMethod == "POST", request.httpBodyStream == nil, let token,
+              let url = request.url, url.query == nil, url.fragment == nil,
+              let body = request.httpBody, body.count <= 1024 else { return false }
+        let path: String, names: [String]
+        if url == configuration.baseURL.appendingPathComponent(AccountPhoneLinkContract.linkPath) {
+            path = AccountPhoneLinkContract.linkPath; names = ["phone", "code"]
+        } else if url == configuration.baseURL.appendingPathComponent(AccountPhoneLinkContract.confirmPath) {
+            path = AccountPhoneLinkContract.confirmPath; names = ["linkTicket"]
+        } else { return false }
+        let pairs = String(decoding: body, as: UTF8.self).split(separator: "&", omittingEmptySubsequences: false)
+        guard pairs.count == names.count else { return false }
+        var fields: [(String, String)] = []
+        for (pair, name) in zip(pairs, names) {
+            let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2, String(parts[0]) == name, let value = String(parts[1]).removingPercentEncoding else { return false }
+            fields.append((name, value))
+        }
+        guard let canonical = try? AccountPhoneLinkService.request(baseURL: configuration.baseURL, path: path, fields: fields, token: token) else { return false }
+        return canonical.url == url && canonical.httpBody == body
+            && canonical.value(forHTTPHeaderField: "Content-Type") == request.value(forHTTPHeaderField: "Content-Type")
+            && canonical.value(forHTTPHeaderField: "Accept") == request.value(forHTTPHeaderField: "Accept")
+            && canonical.value(forHTTPHeaderField: "Authorization") == request.value(forHTTPHeaderField: "Authorization")
+    }
     fileprivate static func acceptsAppleLogin(_ request: URLRequest, configuration: APIConfiguration, endpoint: AuthEndpoint = .apple, field: String = "identityToken") -> Bool {
         guard request.httpMethod == "POST", request.httpBodyStream == nil,
               request.value(forHTTPHeaderField: "Accept") == "application/json",
