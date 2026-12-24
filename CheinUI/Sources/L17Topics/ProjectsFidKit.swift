@@ -237,10 +237,10 @@ struct L17ProjCommit: View {
                 }
             } else {
                 Button(action: warn) {
-                    L17ProjPill(title: title, kind: .secondary, wide: true)
-                        .opacity(0.5)
+                    L17ProjPill(title: title, kind: .primary, wide: true)
                 }
                 .buttonStyle(L17PressStyle())
+                .l17SwitchedOff(true)
                 .cheinHaptic(.warning, trigger: warnTick)
                 L17Text(L17Copy("还需填写：\(missing.zh)", "Still needed: \(missing.en)"), style: .footnote, color: CheinColor.textSecondary)
             }

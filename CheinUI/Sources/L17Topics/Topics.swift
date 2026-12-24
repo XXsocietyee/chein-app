@@ -2375,7 +2375,7 @@ struct L17SessionSheet: View {
                     L17Text(item.price == 0 ? L17Copy("免费", "Free") : L17Copy("¥\(item.price)", "¥\(item.price)"), style: .subhead, weight: .semibold)
                 }
                 if item.soldOut {
-                    L17Text(L17Copy("已售罄", "Sold out"), style: .caption, color: CheinColor.destructive)
+                    L17Text(L17Copy("已售罄", "Sold out"), style: .caption, color: CheinColor.textTertiary)
                 } else if let remaining = item.remaining {
                     L17Text(L17Copy("余 \(remaining) 张", "\(remaining) left"), style: .caption, color: CheinColor.textTertiary)
                 }
@@ -2423,9 +2423,15 @@ struct L17SessionSheet: View {
                     L17SheetHeader(title: L17Copy("选择场次", "Choose a session"), onClose: { session.dismissSheet() })
                     if live {
                         // The live topic contract has no sessions or ticket types; the dates and seats below are samples.
-                        L17Text(L17Copy("暂无可选场次，请以主办方公布的安排为准", "No sessions to choose yet. Follow the organizer's schedule"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, CheinSpace.sectionTop)
+                        // The module's state view, as the live sheet above: symbol, bold title, one line.
+                        L17EmptyState(
+                            symbol: "calendar",
+                            title: L17Copy("暂无可选场次", "No sessions to choose yet"),
+                            detail: L17Copy("请以主办方公布的安排为准", "Follow the organizer's schedule"),
+                            compact: true
+                        )
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, CheinSpace.sectionTop)
                     } else {
                         label(L17Copy("日期", "Date"))
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -2467,7 +2473,7 @@ struct L17SessionSheet: View {
                                         Spacer(minLength: L17Metric.tight)
                                         VStack(alignment: .trailing, spacing: 2) {
                                             L17Text(L17Copy("¥\(item.3)", "¥\(item.3)"), style: .subhead, weight: .semibold)
-                                            L17Text(off ? L17Copy("已售罄", "Sold out") : L17Copy("余 \(item.4) 张", "\(item.4) left"), style: .caption, color: off ? CheinColor.destructive : CheinColor.textTertiary)
+                                            L17Text(off ? L17Copy("已售罄", "Sold out") : L17Copy("余 \(item.4) 张", "\(item.4) left"), style: .caption, color: CheinColor.textTertiary)
                                         }
                                     }
                                     .padding(CheinRadius.s + 2)
@@ -3177,11 +3183,11 @@ struct L17PrepSheet: View {
             HStack {
                 L17Text(L17Copy("可玩时段", "Hours you can play"), style: .body)
                 Spacer()
-                // 12-19 v4: a night-only topic outside its window says so in red.
+                // 12-19 v4: a night-only topic outside its window says so; a state, not an error, so grey (red is for errors).
                 L17Text(
                     store.closed ? L17Copy("夜间 20:00–06:00 · 当前未开放", "Night 20:00–06:00 · not open now") : L17Copy("白天 06:00–20:00", "Daytime 06:00–20:00"),
                     style: .footnote,
-                    color: store.closed ? CheinColor.destructive : CheinColor.textSecondary
+                    color: CheinColor.textSecondary
                 )
             }
             .padding(.vertical, CheinRadius.s)
@@ -3411,15 +3417,13 @@ struct L17TopicTickets: View {
             .padding(.horizontal, CheinPaperMetric.side)
             .accessibilityElement(children: .combine)
         case "error":
-            stateBox {
-                L17Text(L17Copy("门票加载失败", "Couldn’t load tickets"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
-                smallPill(retrying ? nil : L17Copy("重试", "Try again"), busy: retrying) { retry() }
+            // The module's state view (R2.error): symbol, bold title, 检查网络后重试, 重试.
+            L17ErrorState(title: L17Copy("门票加载失败", "Couldn’t load tickets")) {
+                if !retrying { retry() }
             }
         case "empty":
-            stateBox {
-                L17Icon(name: "ticket", style: .title1, color: CheinPaper.ink2)
-                L17Text(L17Copy("这座城市还没有主题", "This city has no topics yet"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
-                smallPill(L17Copy("换个城市", "Change city"), busy: false) { session.go(CheinLink.to("city-picker")) }
+            L17EmptyState(symbol: "ticket", title: L17Copy("这座城市还没有主题", "This city has no topics yet"), actionTitle: L17Copy("换个城市", "Change city")) {
+                session.go(CheinLink.to("city-picker"))
             }
         default:
             lead
@@ -3455,23 +3459,6 @@ struct L17TopicTickets: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, minHeight: L17Metric.row * 8 + L17Metric.block)
-    }
-
-    private func smallPill(_ title: CheinCopy?, busy: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: { if !busy { action() } }) {
-            ZStack {
-                if busy {
-                    ProgressView().tint(CheinPaper.ink)
-                } else if let title {
-                    L17Text(title, style: .subhead, weight: .semibold, color: CheinPaper.ink)
-                }
-            }
-            .padding(.horizontal, CheinSpace.titleToContent - 2)
-            .frame(minWidth: CheinSpace.rowHeight + CheinSpace.titleToContent, minHeight: CheinHit.minimum)
-            .background(CheinPaper.fill, in: Capsule())
-        }
-        .buttonStyle(L17PressStyle())
-        .accessibilityLabel(Text((title ?? L17Copy("重试中", "Retrying")).text(lang)))
     }
 
     private func retry() {

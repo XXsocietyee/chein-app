@@ -608,7 +608,7 @@ struct HomePage: View {
 
     private func openCard(_ card: L01LiveHomeCard) {
         taps += 1
-        session.open(card.isActivity ? "activity-detail" : "topic-detail", params: isSample ? [:] : ["id": card.id], fromCard: true)
+        session.open(card.isActivity ? "activity-detail" : "topic-detail", params: isSample ? [:] : ["id": card.id])
     }
 
     /// System pull to refresh. The review host has nothing to read. A read that fails keeps the page and says so once.

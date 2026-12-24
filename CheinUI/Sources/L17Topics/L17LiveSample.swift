@@ -19,12 +19,14 @@ enum L17LiveSampleScenario: String {
     case route = "live-route"
     /// template-detail: one of my own templates (member-template 12), read as my own, with 管理.
     case mine = "live-mine"
+    /// template-detail: the live view of `live`, without its scripted cover: the "cover missing" look keeps a state.
+    case noCover = "live-no-cover"
 
     /// The host states, by page, that have a live view of their own.
     static let pages: [String: [String]] = [
         "topic-detail": ["live", "live-self-play", "live-no-sessions", "live-route", "live-error"],
         "topic-tickets": ["live", "live-empty", "live-error"],
-        "template-detail": ["live", "live-mine"],
+        "template-detail": ["live", "live-mine", "live-no-cover"],
         "topic-template-detail": ["live"],
         "template-shelf": ["live", "live-empty"],
         "my-templates": ["live", "live-empty"],
@@ -73,7 +75,7 @@ final class L17LiveSample: L17TopicsData {
 
     private func answer<T: Sendable>(_ filled: T) -> CheinLoad<T> {
         switch scenario {
-        case .filled, .selfPlay, .noSessions, .route, .mine: return .loaded(filled)
+        case .filled, .selfPlay, .noSessions, .route, .mine, .noCover: return .loaded(filled)
         case .empty: return .empty
         case .failed: return .failed(message: "")
         }
@@ -213,11 +215,31 @@ extension L17Live {
     }
 }
 
+extension L17Pic {
+    /// Scripted answers only (DEBUG): the bundled cover the sample pages already use, by the scripted title, so review
+    /// can judge the live pictures. Nil outside a `@live` state and in `@live-no-cover`; Release has no such map.
+    private static let liveSampleCovers: [String: String] = [
+        // games (template-detail, template-shelf, info-guide) and my own templates (my-templates)
+        "细节观察": cover("game-detail-observation"), "拍照时刻": cover("game-photo-moment"), "暗号接头": cover("game-secret-code"),
+        "门牌上的年份": routeCity, "秘密问答": cover("game-secret-question"), "街头拼图": cover("game-street-puzzle"),
+        "分支剧情": cover("game-branch-story"),
+        // themes (topic-template-detail, template-shelf)
+        "老建筑年份线索": cover("topic-old-movie"), "街头寻味猎人": cover("topic-flavor-tour"),
+        "末日广播：最后一座电台": cover("topic-anomaly-coordinate")
+    ]
+
+    static func liveSampleCover(_ title: String) -> String? {
+        guard let scenario = L17Live.sampleScenario, scenario != .noCover else { return nil }
+        return liveSampleCovers[title]
+    }
+}
+
 #Preview("topic-detail · live") { L17TopicsScreen(pageID: "topic-detail", state: "live") }
 #Preview("topic-detail · live-self-play") { L17TopicsScreen(pageID: "topic-detail", state: "live-self-play") }
 #Preview("topic-detail · live-no-sessions") { L17TopicsScreen(pageID: "topic-detail", state: "live-no-sessions") }
 #Preview("topic-detail · live-route") { L17TopicsScreen(pageID: "topic-detail", state: "live-route") }
 #Preview("topic-tickets · live") { L17TopicsScreen(pageID: "topic-tickets", state: "live") }
 #Preview("template-detail · live") { L17TopicsScreen(pageID: "template-detail", state: "live") }
+#Preview("template-detail · live-no-cover") { L17TopicsScreen(pageID: "template-detail", state: "live-no-cover") }
 #Preview("info-guide · live") { L17TopicsScreen(pageID: "info-guide", state: "live") }
 #endif

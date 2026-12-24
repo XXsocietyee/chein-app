@@ -317,7 +317,8 @@ enum L13Copy {
 
     static let walletLogin = CheinCopy(zh: "登录后查看票夹", en: "Log in to view your Tickets wallet")
     static let walletLoginDetail = CheinCopy(zh: "登录城瘾，票会自动放进票夹", en: "Log in to Chein and tickets go into your wallet automatically")
-    static let walletError = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    /// ticket-detail before the wallet has loaded (review 12-24).
+    static let walletError = CheinCopy(zh: "门票加载失败", en: "Couldn’t load the ticket")
     static let walletErrorDetail = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
     static let focusMissing = CheinCopy(zh: "未定位到原报名凭证", en: "Couldn't find the original sign-up receipt")
     static let focusMissingDetail = CheinCopy(zh: "这张票可能已退款，或已转给同伴", en: "This ticket may have been refunded or transferred to a companion")

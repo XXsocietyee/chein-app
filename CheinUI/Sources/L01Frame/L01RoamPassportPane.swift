@@ -169,7 +169,7 @@ struct RoamPassportPane: View {
                 ForEach(L01Fixtures.passportTiles) { tile in
                     Button {
                         taps += 1
-                        session.open(Self.tilePage(tile.page, guest: guest), fromCard: !guest)
+                        session.open(Self.tilePage(tile.page, guest: guest))
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             CheinPicture(Self.picture(tile.id))

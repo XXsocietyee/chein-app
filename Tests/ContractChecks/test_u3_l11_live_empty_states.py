@@ -51,8 +51,10 @@ class L11DisabledButtonTests(unittest.TestCase):
     def test_disabled_is_kit_38_percent_and_disabled(self):
         chrome = (ROOT / 'CheinUI/Sources/L11Checkout/Chrome.swift').read_text(encoding='utf-8')
         dock = chrome.split('struct L11DockButton: View {', 1)[1].split('\n}\n', 1)[0]
+        # Moved for look-events 1224 #2 (ui-3 on #1104): `.disabled` stays and only the kit style fades the button
+        # (CheinButton.disabledOpacity, once); the button's own second fade is gone.
         self.assertIn('.disabled(!enabled)', dock)
-        self.assertIn('.opacity(enabled ? 1 : CheinButton.disabledOpacity)', dock)
+        self.assertNotIn('.opacity(', dock)
         app = (ROOT / 'App/CheinDataL11CheckoutLive.swift').read_text(encoding='utf-8')
         self.assertIn('.opacity(step == .signedUp ? CheinButton.disabledOpacity : 1)', app)
         self.assertNotIn('? 0.4 : 1)', app)

@@ -41,7 +41,8 @@ enum L13Pictures {
     static let ayouAvatar = "member/memoji-2.webp"
 }
 
-/// A live order's cover over the plain surface, or the prototype picture for a sample order.
+/// A live order's cover, or the prototype picture for a sample order. Missing, loading or failed: the dark card
+/// colour with the symbol in ink2, as the other modules draw it.
 struct L13CoverPicture: View {
     let path: String
     let url: String?
@@ -56,7 +57,7 @@ struct L13CoverPicture: View {
 
     var body: some View {
         if !Self.showsSample(url: url, live: CheinData.resolve(L13OrdersData.self) != nil) {
-            CheinRemotePicture(url: remote, symbol: "ticket", fill: CheinColor.raised, ink: CheinColor.textSecondary)
+            CheinRemotePicture(url: remote, symbol: "ticket", fill: CheinPaper.card, ink: CheinPaper.ink2)
         } else {
             CheinPicture(path)
         }
@@ -88,7 +89,7 @@ struct L13Thumb: View {
     var body: some View {
         L13CoverPicture(path: path, url: url)
             .frame(width: width, height: height)
-            .background(CheinColor.surface)
+            .background(CheinPaper.card)
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .accessibilityHidden(true)
     }

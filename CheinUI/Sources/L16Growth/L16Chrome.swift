@@ -1248,6 +1248,28 @@ struct L16SwipeLocked: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
+/// The one system-swipe gate of a page: a sheet or layer of the page itself, a cover or a dialog holds the swipe.
+enum L16SwipeGate {
+    static func holds(locked: Bool, coverDepth: Int, dialog: Bool) -> Bool {
+        locked || coverDepth > 0 || dialog
+    }
+}
+
+/// The lane's first page, with the same system-swipe gate as a pushed page: when another lane pushed this lane, the
+/// swipe on the first page pops the whole lane, so a cover or dialog over it must hold it (lane-back-1224).
+private struct L16RootPage<Page: View>: View {
+    @ObservedObject var covers: L16Covers
+    @ObservedObject var bus: L16Bus
+    @ViewBuilder let page: () -> Page
+    @State private var locked = false
+
+    var body: some View {
+        page()
+            .onPreferenceChange(L16SwipeLocked.self) { locked = $0 }
+            .cheinSystemSwipeBack(L16SwipeGate.holds(locked: locked, coverDepth: covers.depth, dialog: bus.dialog != nil) ? false : nil)
+    }
+}
+
 /// A pushed destination, with the one system-swipe gate for its page.
 private struct L16PushedPage<Page: View>: View {
     let push: L16Push
@@ -1262,7 +1284,7 @@ private struct L16PushedPage<Page: View>: View {
             page(dest)
                 .environment(\.l16Pushed, true)
                 .onPreferenceChange(L16SwipeLocked.self) { locked = $0 }
-                .cheinSystemSwipeBack(locked || covers.depth > 0 || bus.dialog != nil ? false : nil)
+                .cheinSystemSwipeBack(L16SwipeGate.holds(locked: locked, coverDepth: covers.depth, dialog: bus.dialog != nil) ? false : nil)
         }
     }
 }
@@ -1294,7 +1316,9 @@ public struct L16Screen: View {
     public var body: some View {
         // Each destination is a real navigation push: the system back and edge swipe pop exactly one.
         CheinLaneStack(path: pushes) {
-            if let root = stack.first { page(root) }
+            if let root = stack.first {
+                L16RootPage(covers: covers, bus: bus) { page(root) }
+            }
         } destination: { push in
             L16PushedPage(push: push, stack: stack, covers: covers, bus: bus) { page($0) }
         } chrome: { content in

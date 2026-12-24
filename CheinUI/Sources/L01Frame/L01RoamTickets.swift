@@ -211,7 +211,7 @@ struct RoamTicketRow: View {
         .onChange(of: state) { _, _ in applyFocus() }
         .cheinHaptic(.light, trigger: taps)
         // A tap on the other game's ticket asks first (as 关于); today's call keeps the zoom from the card.
-        .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: lang) { session.open($0, fromCard: true) })
+        .modifier(CheinPausedGameSwitch(opening: $openingGame, lang: lang) { session.open($0) })
     }
 
     private func applyFocus() {
@@ -235,7 +235,7 @@ struct RoamTicketRow: View {
             // CheinPausedGameSwitch opens it at once when nothing would end, else after 打开.
             openingGame = ticket.page
         } else {
-            session.open(ticket.page, fromCard: false)
+            session.open(ticket.page)
         }
     }
 }

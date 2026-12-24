@@ -457,15 +457,20 @@ enum L12Live {
     }
 }
 
-/// A cover: a remote picture from live data, else the bundled prototype picture.
+/// A cover: a remote picture from live data, else the bundled prototype picture. Missing, loading or failed is the
+/// dark card with the symbol in ink2 (as 我的模板), never a light block: inside a stamp a see-through stand-in shows
+/// the white stamp paper. Live products have no cover (`L12Data.cover` gives "").
 struct L12Cover: View {
     let path: String
 
     var body: some View {
         if path.hasPrefix("https://") || path.hasPrefix("http://"), let url = URL(string: path) {
-            CheinRemotePicture(url: url, symbol: "ticket", fill: CheinPaper.raised, ink: CheinPaper.ink2)
+            CheinRemotePicture(url: url, symbol: "ticket", fill: CheinPaper.card, ink: CheinPaper.ink2)
+        } else if path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            CheinPicturePlaceholder(.noAddress, symbol: "ticket", fill: CheinPaper.card, ink: CheinPaper.ink2)
         } else {
             CheinPicture(path)
+                .background(CheinPaper.card)
         }
     }
 }

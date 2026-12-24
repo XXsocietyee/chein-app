@@ -364,7 +364,7 @@ struct OfficialInboxView: View {
                         Text(summary.text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     if duty.role == .organizer {
-                        Text(CheinCopy(zh: "要换主办，先邀请对方接受，再由你转交", en: "To change organizer, invite them to accept, then hand over").text(lang))
+                        Text(CheinCopy(zh: "转交主办需先邀请对方接受", en: "To hand over, invite the new host first").text(lang))
                             .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3)
                     }
                     if failed {
@@ -420,10 +420,12 @@ struct OfficialInboxView: View {
                 .foregroundStyle(ink)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(fill, in: Capsule())
-                .opacity(enabled ? 1 : 0.6)
         }
         .buttonStyle(CheinPressStyle(.pill))
         .disabled(!enabled)
+        // Switched off: the finished pill fades once, as one picture, to the kit's disabled opacity (CheinPressStyle adds none).
+        .compositingGroup()
+        .opacity(enabled ? 1 : CheinButton.disabledOpacity)
     }
 
     private enum Action { case accept, decline, withdraw }
@@ -1100,14 +1102,17 @@ private struct L11OpsNote: View {
     @Binding var text: String
     var limit = 200
 
+    static let minHeight: CGFloat = 64
+
     var body: some View {
         TextField(placeholder, text: $text, axis: .vertical)
             .font(.chein(.subhead))
             .foregroundStyle(CheinPaper.ink)
-            .lineLimit(1...6)
+            // `.r2ta-ta.sm` is a two-row textarea: 15 px at 1.5 line height plus 10 px above and below, 64 pt.
+            .lineLimit(2...6)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: L11OpsNote.minHeight, alignment: .topLeading)
             .background(CheinPaper.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .onChange(of: text) { _, value in
                 if value.count > limit { text = String(value.prefix(limit)) }

@@ -21,6 +21,8 @@ enum NearbySheet: Identifiable {
 struct RoamNearbyPage: View {
     var state: String
     var isRoot: Bool
+    /// lane-back-1224: this lane was pushed by another lane (the frame), so the first page can be swiped back too.
+    @Environment(\.cheinPushedPage) private var pushed
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -219,7 +221,7 @@ struct RoamNearbyPage: View {
         .background(CheinColor.surface.ignoresSafeArea())
         .l03HideBar()
         .l03HideSystemBack()
-        .cheinSystemSwipeBack(isRoot ? nil : true)
+        .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))
         .overlay {
             // Team, fail and picker sheets open at medium; the apply form is tall.
             L03SheetStack(items: sheet.map { [$0] } ?? [], tall: { $0.id.hasPrefix("apply") }, onPop: { sheet = nil }) { item in

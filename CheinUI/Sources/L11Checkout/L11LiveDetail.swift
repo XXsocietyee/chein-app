@@ -18,19 +18,27 @@ struct L11LiveCover: View {
         return url
     }
 
+    /// A cover that is missing, still loads or failed is the dark card with the symbol in ink2 (as 我的模板 draws
+    /// it), never a light block on the black page.
     var body: some View {
-        if let remote = Self.remote(url) {
-            AsyncImage(url: remote) { phase in
-                if let image = phase.image {
-                    Color.clear.overlay { image.resizable().aspectRatio(contentMode: .fill) }
-                        .clipped()
-                } else {
-                    Color.clear
-                }
-            }
+        #if DEBUG
+        if let bundled = L11LiveSample.bundledCover(url) {
+            // CheinHost pictures only: the scripted answers name a bundled picture (`L11LiveSample`).
+            CheinPicture(bundled)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        } else {
+            network
+        }
+        #else
+        network
+        #endif
+    }
+
+    private var network: some View {
+        CheinRemotePicture(url: Self.remote(url), fill: CheinPaper.card, ink: CheinPaper.ink2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-        }
     }
 }
 
@@ -257,7 +265,8 @@ struct L11LiveDetailPage: View {
         case "error":
             L11Status(
                 systemImage: "wifi.slash",
-                title: t("活动没能打开", "Couldn’t open this event"),
+                // HTML zzz-r2-1219f.js :84 (activity) and :184 (official): the official page says what failed.
+                title: isOfficial ? t("活动详情加载失败", "Couldn’t load this event") : t("活动没能打开", "Couldn’t open this event"),
                 detail: t("检查网络后重试", "Check your connection and try again"),
                 actionTitle: t("重试", "Try again"),
                 busy: reloading,
@@ -582,7 +591,9 @@ struct L11LiveOfficialBody: View {
                     }
                     .font(.chein(.subhead, weight: .medium))
                     .foregroundStyle(CheinPaper.ink)
-                    .padding(.top, 10)
+                    // `.r2-hero-meta{margin-top:14px}`: 10 sat 8 pt closer to the line above than the approved page (and
+                    // the sample page, whose row centres in its 44 pt tap height).
+                    .padding(.top, 18)
                 }
             }
             if let recovery { recovery }
@@ -624,7 +635,7 @@ struct L11LiveOfficialBody: View {
 
     private var stats: [CheinPaperStat] {
         var items: [CheinPaperStat] = []
-        if let joined = event.participants { items.append(CheinPaperStat(t("参与", "Joined"), value: "\(joined)")) }
+        if let joined = event.participants { items.append(CheinPaperStat(t("参与", "Joined"), value: L11Count.grouped(joined))) }
         if !event.missions.isEmpty { items.append(CheinPaperStat(t("任务", "Tasks"), value: "\(event.missions.count)")) }
         return items
     }
