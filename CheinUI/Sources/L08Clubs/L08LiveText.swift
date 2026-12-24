@@ -2,50 +2,56 @@ import CheinDesign
 import CheinRoute
 import Foundation
 
-/// How the club pages show what the server sends as text: dates as a player reads them (12月13日 周六 19:30 /
-/// Sat, Dec 13 · 19:30), parts joined without a dot left over from a missing one, and no stand-in for a missing name.
-/// Nil (or an empty copy) when there is nothing readable: the page leaves it out. Pure functions, tested in
+/// How the club pages show what the server sends as text, in the approved HTML's own forms: dates as the HTML writes
+/// them on each page, parts joined without a dot left over from a missing one, and no dash for a missing name. Nil (or
+/// an empty copy) when there is nothing readable: the page leaves it out. Pure functions, tested in
 /// L08LiveTextTests.swift.
 enum L08LiveText {
     /// The zone the server's wall-clock text is written in.
     static let serverZone: TimeZone = CheinZone.beijing
 
-    /// A server date or date-and-time ("2026-12-13", "2026-12-13 19:30[:00]", ISO 8601). A date alone is shown without
-    /// a time and on the day the server wrote; a time is shown in `shown` (the phone's zone unless the event has one).
-    static func when(_ raw: String?, shown: TimeZone? = nil) -> CheinCopy? {
-        guard let text = raw?.trimmingCharacters(in: .whitespaces), !text.isEmpty, let date = L08MeetDate.parse(text) else {
-            return nil
-        }
-        if isDateOnly(text) {
-            return L08MeetDate.copy(date, zh: "M月d日 EEE", en: "EEE, MMM d", zone: serverZone)
-        }
-        return L08MeetDate.copy(date, zh: "M月d日 EEE HH:mm", en: "EEE, MMM d · HH:mm", zone: shown ?? CheinZone.player)
+    /// club-members `加入 2026-03-02`, club-enroll `2026-08-09`: the server's day as `yyyy-MM-dd`, with ` HH:mm` when
+    /// `withTime` and a time is sent. Nil when it cannot be read.
+    static func isoDay(_ raw: String?, withTime: Bool = false) -> CheinCopy? {
+        guard let text = clean(raw), let date = L08MeetDate.parse(text) else { return nil }
+        let format: String = withTime && !isDateOnly(text) ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd"
+        let shown: String = fixed(date, format)
+        return CheinCopy(zh: shown, en: shown)
     }
 
-    /// An event's start: the UTC moment when the server sends one, else its China-time text; shown in the event's
-    /// zone (else the phone's).
+    /// club-enroll `截止 08-09 18:00`: month, day and time when the server sent one.
+    static func deadline(_ raw: String?) -> CheinCopy? {
+        guard let text = clean(raw), let date = L08MeetDate.parse(text) else { return nil }
+        let shown: String = fixed(date, isDateOnly(text) ? "MM-dd" : "MM-dd HH:mm")
+        return CheinCopy(zh: shown, en: shown)
+    }
+
+    /// club-detail 活动 tag `12月12日 19:30` / `Dec 12, 19:30`: the UTC moment when the server sends one, else its
+    /// China-time text, shown in the event's zone (else the phone's). A date alone gets no time.
     static func eventStart(_ start: String, startAt: String?, timeZone: String?, phone: TimeZone = CheinZone.player)
         -> CheinCopy? {
         let zone: TimeZone = L08MeetDate.shownZone(named: timeZone, phone: phone)
         if let moment = ClubDatesSessions.moment(utc: startAt, china: nil) {
-            return L08MeetDate.copy(moment, zh: "M月d日 EEE HH:mm", en: "EEE, MMM d, HH:mm", zone: zone)
+            return L08MeetDate.copy(moment, zh: "M月d日 HH:mm", en: "MMM d, HH:mm", zone: zone)
         }
-        // No inner dot in English either: the tag is "<start> · <status>".
-        guard let text = when(start, shown: zone) else { return nil }
-        return CheinCopy(zh: text.zh, en: text.en.replacingOccurrences(of: " · ", with: ", "))
+        guard let text = clean(start), let date = L08MeetDate.parse(text) else { return nil }
+        if isDateOnly(text) { return L08MeetDate.copy(date, zh: "M月d日", en: "MMM d", zone: serverZone) }
+        return L08MeetDate.copy(date, zh: "M月d日 HH:mm", en: "MMM d, HH:mm", zone: zone)
     }
 
-    /// A day with its year (加入 2026年3月2日 / Joined Mar 2, 2026), read on the day the server wrote.
-    static func day(_ raw: String?) -> CheinCopy? {
-        guard let text = raw?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
-        let head: String = String(text.prefix(10))
-        guard isDateOnly(head), let date = L08MeetDate.parse(head) else { return nil }
-        return L08MeetDate.copy(date, zh: "yyyy年M月d日", en: "MMM d, yyyy", zone: serverZone)
+    /// club-join-requests `10 分钟前` / `昨天` for the first week (`CheinPostTime`), then `12月8日 09:12` / `Dec 8, 09:12`.
+    static func requestTime(_ raw: String?, now: Date = Date(), phone: TimeZone = CheinZone.player) -> CheinCopy? {
+        guard let text = clean(raw), let date = CheinPostTime.date(text) ?? L08MeetDate.parse(text) else { return nil }
+        if now.timeIntervalSince(date) < 7 * 24 * 3600 {
+            let label: CheinCopy = CheinPostTime.label(text, now: now, timeZone: phone)
+            return label.zh.isEmpty ? nil : label
+        }
+        return L08MeetDate.copy(date, zh: "M月d日 HH:mm", en: "MMM d, HH:mm", zone: phone)
     }
 
     /// A month and day without a year ("12-31", "08-09 18:00"): 12月31日 / Dec 31, with the time when there is one.
     static func monthDay(_ raw: String?) -> CheinCopy? {
-        guard let text = raw?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
+        guard let text = clean(raw) else { return nil }
         let utc: TimeZone = TimeZone(identifier: "UTC") ?? .current
         for (format, zh, en) in [("MM-dd HH:mm", "M月d日 HH:mm", "MMM d · HH:mm"), ("MM-dd", "M月d日", "MMM d")] {
             let formatter = DateFormatter()
@@ -70,10 +76,13 @@ enum L08LiveText {
         return CheinCopy(zh: shown.map(\.zh).joined(separator: " · "), en: shown.map(\.en).joined(separator: " · "))
     }
 
-    /// A person's name, or the app's own name for a player who has none (城瘾玩家). Never a dash.
-    static func person(_ raw: String?) -> String {
+    /// The app's own name for a player who has none, as L06 shows it.
+    static let unnamed = CheinCopy(zh: "城瘾玩家", en: "Chein player")
+
+    /// A person's name, or `unnamed` when the server sends none (or a dash). Never a dash.
+    static func person(_ raw: String?) -> CheinCopy {
         let text: String = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return text.isEmpty || isFiller(text) ? "城瘾玩家" : text
+        return text.isEmpty || isFiller(text) ? unnamed : CheinCopy(zh: text, en: text)
     }
 
     /// A dash or dot a provider sends for a missing value.
@@ -81,7 +90,22 @@ enum L08LiveText {
         ["—", "-", "–", "--", "·", "."].contains(text.trimmingCharacters(in: .whitespaces))
     }
 
+    private static func clean(_ raw: String?) -> String? {
+        guard let text = raw?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
+        return text
+    }
+
     private static func isDateOnly(_ text: String) -> Bool {
         text.count == 10 && text.split(separator: "-").count == 3
+    }
+
+    /// The server's wall-clock text again, in a fixed form (China time, Gregorian, POSIX digits).
+    private static func fixed(_ date: Date, _ format: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = serverZone
+        formatter.dateFormat = format
+        return formatter.string(from: date)
     }
 }

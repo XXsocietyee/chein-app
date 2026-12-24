@@ -62,14 +62,15 @@ enum L08LiveMap {
         let joined: CheinCopy
         if member.role == "owner" {
             joined = CheinCopy(zh: "创建俱乐部", en: "Create club")
-        } else if let day = L08LiveText.day(member.joinTime) {
+        } else if let day = L08LiveText.isoDay(member.joinTime) {
+            // `加入 2026-03-02` as the approved HTML writes it (00-shared.js).
             joined = CheinCopy(zh: "加入 \(day.zh)", en: "Joined \(day.en)")
         } else {
             joined = CheinCopy(zh: "成员", en: "Member")
         }
         // 本月新加入 reads the server's own month ("yyyy-MM"), never the shown text.
         let month: String? = member.joinTime.map { (time: String) -> String in String(time.prefix(7)) }
-        return L08Person(id: member.id, name: copy(member.name), role: member.role, level: member.level, joined: joined,
+        return L08Person(id: member.id, name: L08LiveText.person(member.name), role: member.role, level: member.level, joined: joined,
                          avatar: member.avatarURL, joinedMonth: month)
     }
 

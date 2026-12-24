@@ -882,8 +882,8 @@ struct ClubDetailPage: View {
                 joinHidden = false
             }
         }
-        // The page's own side margin, as every other row of the page.
-        .padding(.horizontal, CheinSpace.side)
+        // Reference: the bar sits 32 pt in from each edge (narrower than the hub card above it).
+        .padding(.horizontal, 32)
         .padding(.top, 28)
         .padding(.bottom, 14)
         .listRowInsets(EdgeInsets())

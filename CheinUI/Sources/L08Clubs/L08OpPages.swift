@@ -96,7 +96,7 @@ struct ClubRolesPage: View {
                           joined: CheinCopy(zh: "成员", en: "Member"), avatar: "")
             }
             assigned = board.assignments.map { (row: L08LiveRoleAssignment) -> L08OpAssigned in
-                L08OpAssigned(name: L08LiveMap.copy(L08LiveText.person(row.memberName)), role: liveRoleTitle(row), liveID: row.id)
+                L08OpAssigned(name: L08LiveText.person(row.memberName), role: liveRoleTitle(row), liveID: row.id)
             }
             if !preName.isEmpty, let match = liveRoster.first(where: { (person: L08Person) -> Bool in person.name.zh == preName }) {
                 memberID = match.id

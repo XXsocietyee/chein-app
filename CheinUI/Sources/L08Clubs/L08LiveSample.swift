@@ -92,6 +92,13 @@ enum L08LiveSample {
     private static var installed = false
 }
 
+/// The bundled pictures the scripted calendar may send in place of a web address (`ClubDatesSessions.webURL`).
+/// Not main-actor bound: the calendar rows are read anywhere.
+enum L08LiveSamplePictures {
+    static let eventCover = "treasure-hunter.jpg"
+    static let bundled: Set<String> = [eventCover]
+}
+
 /// The scripted calendar of 外滩夜行俱乐部: one session this month (`L08LiveSample.eventActivityID`), the other
 /// months empty. Any other club: 俱乐部不存在.
 @MainActor
@@ -108,6 +115,7 @@ private final class L08LiveCalendar: ClubDatesSessionsData {
                 "endDate": "\(month)-28 21:30:00",
                 "state": "PUBLISHED",
                 "placeName": "外白渡桥北堍",
+                "coverUrl": L08LiveSamplePictures.eventCover,
                 "timezone": "Asia/Shanghai"
             ])
         }
@@ -144,7 +152,8 @@ private final class L08LiveDirectorEntry: L08DirectorEntryData, CheinDirectorAcc
 extension L08LiveSample {
 
     /// The fixture file's shape (handoff/fixtures/fixture-clubs-1224.json) with names, places and texts as a real club
-    /// would have them. No remote pictures: the pages draw their own stand-ins.
+    /// would have them. Pictures are bundled names (most rows have one; one of each kind has none, so the stand-in is
+    /// seen too); events carry their zone.
     static let world: String = #"""
 {
  "clubs": [
@@ -156,8 +165,8 @@ extension L08LiveSample {
    "leader": "阿柚",
    "intro": "每周五晚从外滩走到老码头，解谜、拍照、在江边吃一碗面。",
    "welcome": "欢迎加入，先看置顶公告。",
-   "logoURL": "",
-   "coverURL": "",
+   "logoURL": "fe-night.jpg",
+   "coverURL": "city-camera.jpg",
    "members": 8,
    "joinPolicy": 0
   },
@@ -220,55 +229,63 @@ extension L08LiveSample {
     "id": "100",
     "name": "阿柚",
     "role": "owner",
-    "level": 12
+    "level": 12,
+    "avatarURL": "avatar.jpg"
    },
    {
     "id": "101",
     "name": "阿杰",
     "role": "admin",
     "level": 9,
-    "joinTime": "2026-03-02 10:15"
+    "joinTime": "2026-03-02 10:15",
+    "avatarURL": "city-camera.jpg"
    },
    {
     "id": "102",
     "name": "Mia",
     "role": "member",
     "level": 5,
-    "joinTime": "2026-05-18 19:40"
+    "joinTime": "2026-05-18 19:40",
+    "avatarURL": "flavor-tour.jpg"
    },
    {
     "id": "103",
     "name": "老周",
     "role": "member",
     "level": 4,
-    "joinTime": "2026-06-01 08:05"
+    "joinTime": "2026-06-01 08:05",
+    "avatarURL": "treasure-hunter.jpg"
    },
    {
     "id": "104",
     "name": "苏苏",
     "role": "member",
     "level": 3,
-    "joinTime": "2026-07-11 21:30"
+    "joinTime": "2026-07-11 21:30",
+    "avatarURL": "fe-night.jpg"
    },
    {
     "id": "105",
     "name": "Leo 陈",
     "role": "member",
     "level": 0,
-    "joinTime": "2026-09-23 12:00"
+    "joinTime": "2026-09-23 12:00",
+    "avatarURL": "avatar.jpg"
    },
    {
     "id": "106",
     "name": "小满",
     "role": "member",
     "level": 2,
-    "joinTime": "2026-11-02 16:45"
+    "joinTime": "2026-11-02 16:45",
+    "avatarURL": "city-camera.jpg"
    },
    {
     "id": "107",
     "name": "江一舟",
     "role": "member",
-    "level": 1
+    "level": 1,
+    "avatarURL": ""
    }
   ],
   "9002": [
@@ -368,7 +385,7 @@ extension L08LiveSample {
     "authorID": 100,
     "when": "2026-12-20 09:00",
     "text": "【公告】本周六外滩定向赛 14:00 集合，记得带充电宝。",
-    "imageURL": "",
+    "imageURL": "city-camera.jpg",
     "likes": 12,
     "liked": false,
     "pinned": true,
@@ -465,37 +482,40 @@ extension L08LiveSample {
     "id": "e-9001-1",
     "name": "外滩夜色定向赛",
     "address": "外滩观景平台",
-    "coverURL": "",
+    "coverURL": "treasure-hunter.jpg",
     "start": "2026-12-26 14:00",
     "status": "recruiting",
     "orienteering": true,
     "signups": 18,
     "stations": 8,
-    "kilometres": 5.2
+    "kilometres": 5.2,
+    "timeZone": "Asia/Shanghai"
    },
    {
     "id": "e-9001-2",
     "name": "外滩街区漫游",
     "address": "外滩",
-    "coverURL": "",
+    "coverURL": "city-camera.jpg",
     "start": "2026-12-22 10:00",
     "status": "live",
     "orienteering": false,
     "signups": 24,
     "stations": null,
-    "kilometres": null
+    "kilometres": null,
+    "timeZone": "Asia/Shanghai"
    },
    {
     "id": "e-9001-3",
     "name": "圣诞城市寻宝",
     "address": "人民广场",
-    "coverURL": "",
+    "coverURL": "fe-night.jpg",
     "start": "2026-12-14 13:30",
     "status": "ended",
     "orienteering": true,
     "signups": 30,
     "stations": 10,
-    "kilometres": 6.8
+    "kilometres": 6.8,
+    "timeZone": "Asia/Shanghai"
    },
    {
     "id": "e-9001-4",
@@ -507,7 +527,8 @@ extension L08LiveSample {
     "orienteering": false,
     "signups": null,
     "stations": null,
-    "kilometres": null
+    "kilometres": null,
+    "timeZone": "Asia/Shanghai"
    }
   ],
   "9002": [],
@@ -522,7 +543,8 @@ extension L08LiveSample {
     "orienteering": false,
     "signups": 9,
     "stations": 4,
-    "kilometres": 10.0
+    "kilometres": 10.0,
+    "timeZone": "Asia/Shanghai"
    }
   ],
   "9004": [
@@ -536,7 +558,8 @@ extension L08LiveSample {
     "orienteering": true,
     "signups": 40,
     "stations": 6,
-    "kilometres": 3.5
+    "kilometres": 3.5,
+    "timeZone": "Asia/Shanghai"
    },
    {
     "id": "e-9004-2",
@@ -548,7 +571,8 @@ extension L08LiveSample {
     "orienteering": false,
     "signups": 22,
     "stations": null,
-    "kilometres": null
+    "kilometres": null,
+    "timeZone": "Asia/Shanghai"
    }
   ]
  },
@@ -565,7 +589,8 @@ extension L08LiveSample {
     "points": {
      "zh": "860 分",
      "en": "860 pts"
-    }
+    },
+    "avatarURL": "avatar.jpg"
    },
    {
     "memberID": 101,
@@ -578,7 +603,8 @@ extension L08LiveSample {
     "points": {
      "zh": "720 分",
      "en": "720 pts"
-    }
+    },
+    "avatarURL": "city-camera.jpg"
    },
    {
     "memberID": 103,
@@ -591,7 +617,8 @@ extension L08LiveSample {
     "points": {
      "zh": "655 分",
      "en": "655 pts"
-    }
+    },
+    "avatarURL": "flavor-tour.jpg"
    },
    {
     "fold": true,
@@ -608,7 +635,8 @@ extension L08LiveSample {
     "points": {
      "zh": "210 分",
      "en": "210 pts"
-    }
+    },
+    "avatarURL": "treasure-hunter.jpg"
    },
    {
     "memberID": 102,
@@ -621,7 +649,8 @@ extension L08LiveSample {
     "points": {
      "zh": "190 分",
      "en": "190 pts"
-    }
+    },
+    "avatarURL": "fe-night.jpg"
    },
    {
     "memberID": 106,
@@ -634,7 +663,8 @@ extension L08LiveSample {
     "points": {
      "zh": "95 分",
      "en": "95 pts"
-    }
+    },
+    "avatarURL": ""
    }
   ],
   "9004": [
@@ -671,14 +701,14 @@ extension L08LiveSample {
    {
     "id": "110",
     "name": "王可",
-    "avatarURL": "",
+    "avatarURL": "avatar.jpg",
     "when": "2026-12-21 20:05",
     "note": "朋友推荐来的，想参加周六的定向赛。"
    },
    {
     "id": "111",
     "name": "Ethan",
-    "avatarURL": "",
+    "avatarURL": "city-camera.jpg",
     "when": "2026-12-22 08:40",
     "note": ""
    },
@@ -858,14 +888,14 @@ extension L08LiveSample {
     "name": "外滩夜色定向赛 · A 组",
     "date": "12月26日 14:00",
     "signups": 12,
-    "imageURL": ""
+    "imageURL": "treasure-hunter.jpg"
    },
    {
     "id": "t-9001-2",
     "name": "外滩夜色定向赛 · B 组",
     "date": "12月26日 15:30",
     "signups": 6,
-    "imageURL": ""
+    "imageURL": "city-camera.jpg"
    },
    {
     "id": "t-9001-3",
@@ -919,13 +949,13 @@ extension L08LiveSample {
       {
        "id": "102",
        "nickname": "Mia",
-       "avatarURL": "",
+       "avatarURL": "avatar.jpg",
        "redeemed": true
       },
       {
        "id": "103",
        "nickname": "老周",
-       "avatarURL": "",
+       "avatarURL": "city-camera.jpg",
        "redeemed": false
       },
       {
@@ -945,7 +975,7 @@ extension L08LiveSample {
       {
        "id": "106",
        "nickname": "小满",
-       "avatarURL": "",
+       "avatarURL": "avatar.jpg",
        "redeemed": false
       }
      ]
@@ -991,7 +1021,7 @@ extension L08LiveSample {
       {
        "id": "202",
        "nickname": "Nora",
-       "avatarURL": "",
+       "avatarURL": "avatar.jpg",
        "redeemed": false
       },
       {

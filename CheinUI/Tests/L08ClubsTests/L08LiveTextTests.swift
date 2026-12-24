@@ -10,25 +10,34 @@ import CheinRoute
 private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
 private let newYork = TimeZone(identifier: "America/New_York")!
 
-@MainActor @Test func liveDatesReadAsAPlayerReadsThem() throws {
-    let time = try #require(L08LiveText.when("2026-12-13 19:30:00", shown: shanghai))
-    #expect(time.zh == "12月13日 周日 19:30")
-    #expect(time.en == "Sun, Dec 13 · 19:30")
-    // A date alone: no invented time, on the day the server wrote, whatever the phone's zone.
-    let day = try #require(L08LiveText.when("2026-12-13", shown: newYork))
-    #expect(day.zh == "12月13日 周日")
-    #expect(day.en == "Sun, Dec 13")
-    #expect(L08LiveText.when("") == nil)
-    #expect(L08LiveText.when("soon") == nil)
-    #expect(L08LiveText.when(nil) == nil)
-    // Join days keep their year.
-    #expect(L08LiveText.day("2026-03-02 08:15:00")?.zh == "2026年3月2日")
-    #expect(L08LiveText.day("2026-03-02")?.en == "Mar 2, 2026")
-    #expect(L08LiveText.day("x") == nil)
-    // A month and day without a year (role expiry, 截止).
+@MainActor @Test func liveDatesReadAsTheApprovedPagesWriteThem() throws {
+    // club-members `加入 2026-03-02`, club-enroll `2026-08-09` (with the time when sent) and `截止 08-09 18:00`.
+    #expect(L08LiveText.isoDay("2026-03-02 08:15:00")?.zh == "2026-03-02")
+    #expect(L08LiveText.isoDay("2026-08-09", withTime: true)?.en == "2026-08-09")
+    #expect(L08LiveText.isoDay("2026-08-09 19:30:00", withTime: true)?.zh == "2026-08-09 19:30")
+    #expect(L08LiveText.isoDay("soon") == nil)
+    #expect(L08LiveText.isoDay(nil) == nil)
+    #expect(L08LiveText.deadline("2026-08-09 18:00")?.zh == "08-09 18:00")
+    #expect(L08LiveText.deadline("2026-08-09")?.zh == "08-09")
+    #expect(L08LiveText.deadline("") == nil)
+    // club-detail tag `12月12日 19:30` / `Dec 12, 19:30`: no weekday; a date alone gets no time.
+    let start = try #require(L08LiveText.eventStart("2026-12-12 19:30", startAt: nil, timeZone: "Asia/Shanghai"))
+    #expect(start.zh == "12月12日 19:30")
+    #expect(start.en == "Dec 12, 19:30")
+    let utc = try #require(L08LiveText.eventStart("", startAt: "2026-12-12T11:30:00Z", timeZone: "Asia/Shanghai"))
+    #expect(utc.zh == "12月12日 19:30")
+    #expect(L08LiveText.eventStart("2026-12-12", startAt: nil, timeZone: nil, phone: newYork)?.zh == "12月12日")
+    #expect(L08LiveText.eventStart("", startAt: nil, timeZone: nil) == nil)
+    // club-join-requests: relative in the first week, then `12月8日 09:12`.
+    let now = try #require(L08MeetDate.parse("2026-12-24 10:00:00"))
+    #expect(L08LiveText.requestTime("2026-12-24 09:50:00", now: now, phone: shanghai)?.zh.isEmpty == false)
+    let old = try #require(L08LiveText.requestTime("2026-12-08 09:12:00", now: now, phone: shanghai))
+    #expect(old.zh == "12月8日 09:12")
+    #expect(old.en == "Dec 8, 09:12")
+    #expect(L08LiveText.requestTime("x", now: now) == nil)
+    // A month and day without a year (role expiry).
     #expect(L08LiveText.monthDay("12-31")?.zh == "12月31日")
     #expect(L08LiveText.monthDay("12-31")?.en == "Dec 31")
-    #expect(L08LiveText.monthDay("08-09 18:00")?.zh == "8月9日 18:00")
     #expect(L08LiveText.monthDay("13-40") == nil)
 }
 
@@ -39,10 +48,11 @@ private let newYork = TimeZone(identifier: "America/New_York")!
     #expect(L08LiveText.joined([CheinCopy(zh: "", en: ""), kind]).zh == "自由探索")
     #expect(L08LiveText.joined([nil, kind, nil]).en == "Free exploration")
     #expect(L08LiveText.joined([]).zh.isEmpty)
-    #expect(L08LiveText.person("—") == "城瘾玩家")
-    #expect(L08LiveText.person("  ") == "城瘾玩家")
-    #expect(L08LiveText.person(nil) == "城瘾玩家")
-    #expect(L08LiveText.person("小满") == "小满")
+    #expect(L08LiveText.person("—").zh == "城瘾玩家")
+    #expect(L08LiveText.person("—").en == "Chein player")
+    #expect(L08LiveText.person("  ").en == "Chein player")
+    #expect(L08LiveText.person(nil).zh == "城瘾玩家")
+    #expect(L08LiveText.person("小满").en == "小满")
     #expect(L08LiveMap.copy("—").zh.isEmpty)
     #expect(L08LiveMap.copy("外滩").zh == "外滩")
     // club-event's host line without a host: just the club.
@@ -52,19 +62,24 @@ private let newYork = TimeZone(identifier: "America/New_York")!
 }
 
 @MainActor @Test func liveClubRowsShowReadableDates() {
-    // club-members / 概览: 加入 2026年3月2日, and 本月新加入 reads the server's own month.
+    // club-members / 概览: 加入 2026-03-02 as the HTML writes it, and 本月新加入 reads the server's own month.
     let member = L08LiveMap.person(L08LiveMember(id: "7", name: "小满", avatarURL: "", role: "member", level: 3,
                                                  joinTime: "2026-03-02 08:15:00"))
-    #expect(member.joined.zh == "加入 2026年3月2日")
+    #expect(member.joined.zh == "加入 2026-03-02")
+    #expect(member.joined.en == "Joined 2026-03-02")
+    let noName = L08LiveMap.person(L08LiveMember(id: "9", name: "—", avatarURL: "", role: "member", level: 1, joinTime: nil))
+    #expect(noName.name.en == "Chein player")
     #expect(member.joinedMonth == "2026-03")
     let unknown = L08LiveMap.person(L08LiveMember(id: "8", name: "Kiki", avatarURL: "", role: "member", level: 1,
                                                   joinTime: "later"))
     #expect(unknown.joined.zh == "成员")
     // club-detail 活动 card: the start as a player reads it, then the status; no start → the status alone.
-    let event = L08LiveMap.event(L08LiveEvent(id: "61", name: "—", address: "", coverURL: "", start: "2026-12-13", status: "live",
-                                              orienteering: false, signups: nil, stations: nil, kilometres: nil))
-    #expect(event.tag.zh == "12月13日 周日 · 进行中")
-    #expect(event.whenLabel.zh == "12月13日 周日")
+    let event = L08LiveMap.event(L08LiveEvent(id: "61", name: "—", address: "", coverURL: "", start: "2026-12-12 19:30",
+                                              status: "live", orienteering: false, signups: nil, stations: nil, kilometres: nil,
+                                              timeZone: "Asia/Shanghai"))
+    #expect(event.tag.zh == "12月12日 19:30 · 进行中")
+    #expect(event.tag.en == "Dec 12, 19:30 · In progress")
+    #expect(event.whenLabel.zh == "12月12日 19:30")
     #expect(event.name.zh == "自由探索")
     let open = L08LiveMap.event(L08LiveEvent(id: "62", name: "豫园寻宝", address: "", coverURL: "", start: "", status: "x",
                                              orienteering: true, signups: nil, stations: nil, kilometres: nil))

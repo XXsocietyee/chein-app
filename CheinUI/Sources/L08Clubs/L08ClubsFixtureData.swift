@@ -158,7 +158,8 @@ final class L08FXWorld {
                 L08LiveEvent(id: $0.str("id"), name: $0.str("name"), address: $0.str("address"),
                              coverURL: $0.str("coverURL"), start: $0.str("start"), status: $0.str("status", "recruiting"),
                              orienteering: $0.bool("orienteering"), signups: $0.optInt("signups"),
-                             stations: $0.optInt("stations"), kilometres: $0["kilometres"]?.doubleValue)
+                             stations: $0.optInt("stations"), kilometres: $0["kilometres"]?.doubleValue,
+                             timeZone: $0.optStr("timeZone"), startAt: $0.optStr("startAt"))
             }
         }
         for (id, rows) in Self.byClub(doc, "board") {

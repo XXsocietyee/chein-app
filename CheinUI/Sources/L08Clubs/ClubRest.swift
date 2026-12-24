@@ -894,7 +894,7 @@ struct ClubBadgesPage: View {
             switch await data.badgeMembers(clubID: board.clubID, badgeID: badgeID) {
             case .loaded(let rows):
                 liveMembers = rows.map { (row: L08LiveBadgeMember) -> L08Person in
-                    L08Person(id: row.id, name: L08LiveMap.copy(row.name), role: row.owner ? "owner" : "member", level: 0,
+                    L08Person(id: row.id, name: L08LiveText.person(row.name), role: row.owner ? "owner" : "member", level: 0,
                               joined: CheinCopy(zh: "成员", en: "Member"), avatar: row.avatarURL)
                 }
                 membersPhase = "normal"
@@ -1387,6 +1387,8 @@ struct ClubEnrollPage: View {
     @State private var requests: [String: UUID] = [:]
     @State private var failed: Set<String> = []
     @State private var failOnce = true
+    /// Live: the club's own cover, for a team the server sends without a picture (read once, when one needs it).
+    @State private var clubCover: String?
     @State private var refreshing: Bool
     @State private var stale: Bool
     @State private var search = false
@@ -1571,7 +1573,7 @@ struct ClubEnrollPage: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
                     : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.s))
                 layout {
-                    L08Thumb(path: team.picture, width: 91, height: 91, radius: CheinRadius.s)
+                    L08Thumb(path: teamPicture(team), width: 91, height: 91, radius: CheinRadius.s)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                         L08Text(copy: team.name, style: .body, weight: .bold)
                         L08Text(copy: teamLine(team), style: .footnote, color: CheinPaper.ink3)
@@ -1777,6 +1779,10 @@ struct ClubEnrollPage: View {
                 L08RsTeam(id: row.id, name: L08LiveMap.copy(row.name), date: row.date, signups: row.signups ?? -1,
                           symbol: "flag", summary: CheinCopy(zh: "", en: ""), money: [], tickets: [], picture: row.imageURL)
             }
+            if clubCover == nil, value.teams.contains(where: { (row: L08EnrollTeamRow) -> Bool in row.imageURL.isEmpty }),
+               case .loaded(let club) = await data.clubDetail(clubID: value.clubID) {
+                clubCover = club.coverURL
+            }
             if !value.permitted {
                 phase = "no-permission"
             } else if liveTeams.isEmpty {
@@ -1823,9 +1829,16 @@ struct ClubEnrollPage: View {
         }
     }
 
-    /// 8月9日 周六 · 已报名 6 人: the date as a player reads it, and only the parts that are there.
+    /// A team without its own picture: the club's cover, else the default cover (never an empty hole in the card).
+    private func teamPicture(_ team: L08RsTeam) -> String {
+        guard team.picture.isEmpty, data != nil else { return team.picture }
+        if let cover = clubCover, !cover.isEmpty { return cover }
+        return "clubs-a/club_cover_default.jpg"
+    }
+
+    /// `2026-08-09 · 已报名 6 人` (ops.js): the day as the HTML writes it, and only the parts that are there.
     private func teamLine(_ team: L08RsTeam) -> CheinCopy {
-        let date: CheinCopy? = L08LiveText.when(team.date)
+        let date: CheinCopy? = L08LiveText.isoDay(team.date, withTime: true)
             ?? (team.date.isEmpty || L08LiveText.isFiller(team.date) ? nil : CheinCopy(zh: team.date, en: team.date))
         let count: CheinCopy? = team.signups >= 0
             ? CheinCopy(zh: "已报名 \(signupText(team)) 人", en: "\(signupText(team)) signed up") : nil
@@ -1840,7 +1853,7 @@ struct ClubEnrollPage: View {
             zh += " · 可退款 \(refundable) 人"
             en += " · \(refundable) refundable"
         }
-        if let deadline = roster.deadline.flatMap({ (raw: String) -> CheinCopy? in L08LiveText.when(raw) }) {
+        if let deadline = roster.deadline.flatMap({ (raw: String) -> CheinCopy? in L08LiveText.deadline(raw) }) {
             zh += " · 截止 \(deadline.zh)"
             en += " · Deadline \(deadline.en)"
         }
@@ -1858,7 +1871,7 @@ struct ClubEnrollPage: View {
             }
             let regs: [L08RsReg] = ticket.registrants.map { person in
                 avatars[person.id] = person.avatarURL
-                return L08RsReg(id: person.id, name: L08LiveMap.copy(L08LiveText.person(person.nickname)), redeemed: person.redeemed)
+                return L08RsReg(id: person.id, name: L08LiveText.person(person.nickname), redeemed: person.redeemed)
             }
             // No ticket name from the server: no stand-in dash (the count still says what it is).
             return L08RsTicket(id: ticket.id, name: L08LiveMap.copy(ticket.name), count: count, regs: regs)
@@ -1920,8 +1933,8 @@ struct ClubJoinRequestsPage: View {
                 return
             }
             rows = board.requests.map { (request: L08LiveJoinRequest) -> L08JoinRequest in
-                L08JoinRequest(id: request.id, name: L08LiveMap.copy(L08LiveText.person(request.name)),
-                               when: L08LiveText.when(request.when) ?? L08LiveMap.copy(""),
+                L08JoinRequest(id: request.id, name: L08LiveText.person(request.name),
+                               when: L08LiveText.requestTime(request.when) ?? L08LiveMap.copy(""),
                                note: L08LiveMap.copy(request.note), mutual: L08LiveMap.copy(""), avatar: request.avatarURL)
             }
             phase = "normal"

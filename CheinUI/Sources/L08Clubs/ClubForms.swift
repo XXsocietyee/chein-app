@@ -124,7 +124,8 @@ struct L08Field: View {
     var embedded = false
 
     var body: some View {
-        TextField(title, text: $text, axis: .vertical)
+        // The placeholder in the same grey as `L08Area`'s (the system's own is much darker on this fill).
+        TextField(text: $text, prompt: Text(title).foregroundStyle(CheinPaper.ink3), axis: .vertical) { Text(title) }
             .lineLimit(1...4)
             .font(.chein(.body))
             .foregroundStyle(CheinPaper.ink)
