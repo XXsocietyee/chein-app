@@ -415,6 +415,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                     .frame(width: wide, alignment: .topLeading)
                     .frame(maxHeight: layout.height * 0.3, alignment: .topLeading)
                     .allowsHitTesting(false)
+            } else if shell.phase == .sending {
+                QZWaitDots(ink: topInk, isStill: reduced).frame(width: wide, height: QZShellType.message.size * QZShellType.message.leading, alignment: isCovered ? .trailing : .leading)
             }
             if shell.cooling(model.now) > 0 {
                 TimelineView(.animation) { _ in

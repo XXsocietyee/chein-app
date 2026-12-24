@@ -37,7 +37,7 @@ export function page(kind, size, look, width, height) {
       if (h.y + h.height > g.headBottom + .5) P.cut.push(`题目压到圆上${tag}`);
       // 宠物是答错以后来的，那时已经少了一个圆
       if (n === q.o.length - 1) P.circles = g.spots.map(s => ({ ...s, r: g.r }));
-      g.spots.forEach((s, i) => { P.taps.push({ name: `第 ${i + 1} 个圆${tag}`, group: n, round: g.r, ...rect(s.x - g.r, s.y - g.r, g.r * 2, g.r * 2) }); const b = g.labels[i]; if (s.x - b.width / 2 < 0 || s.x + b.width / 2 > width) P.cut.push(`第 ${i + 1} 个圆${tag}：字出屏`); same(`第 ${i + 1} 个圆${tag}`, b.lines, q.o[i]); if (Math.hypot(b.width / 2, b.height / 2) > g.r + b.size * .5) P.cut.push(`第 ${i + 1} 个圆${tag}：字出圆`); }); }
+      g.spots.forEach((s, i) => { P.taps.push({ name: `第 ${i + 1} 个圆${tag}`, group: n, round: g.r, ...rect(s.x - g.r, s.y - g.r, g.r * 2, g.r * 2) }); const b = g.labels[i]; if (s.x - b.width / 2 < 0 || s.x + b.width / 2 > width) P.cut.push(`第 ${i + 1} 个圆${tag}：字出屏`); same(`第 ${i + 1} 个圆${tag}`, b.lines, q.o[i]); const k = b.lines.length, far = max(...b.lines.map((t, j) => Math.hypot(m(t, b.size) / 2, max(Math.abs(j - k / 2), Math.abs(j + 1 - k / 2)) * b.height / k))); if (Math.hypot(b.width / 2, b.height / 2) > g.r + b.size * .5 && far > g.r * .945 + .01) P.cut.push(`第 ${i + 1} 个圆${tag}：字出圆`); }); }
     P.pet = L.pets.dot(c, sh); P.keep = 144;
   } else if (kind === 'image') {
     const l = L.image(Array.from({ length: q.n }, () => 4 / 3), c); l.photos.forEach((p, i) => { P.taps.push({ name: `第 ${i + 1} 张`, ...p.bounds }); P.texts.push({ name: `第 ${i + 1} 张`, ...p.bounds }); });

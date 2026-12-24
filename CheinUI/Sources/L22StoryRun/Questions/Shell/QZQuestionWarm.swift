@@ -3,25 +3,23 @@ import SRQuestions
 import SRSkins
 import SwiftUI
 
-public extension QZQuestionScreen where PetSlot == EmptyView, FeelSlot == EmptyView {
+/// 每种题用到的着色器，和它们各自的参数样子。参数的值不影响编译，只看类型和个数，要和画的地方一样。
+@MainActor public enum QZQuestionWarm {
     /// 玩家还在读故事的时候，先把下一道题的着色器编好，点了不用等。编过的系统自己记着，再叫一次不花时间。
     /// iOS 17 没有这个办法：第一次画的时候才编，正好盖在字变成题的那一秒里。
-    static func warm(_ kind: QZKind, look: Look) async {
+    public static func ready(_ kind: QZKind, look: Look) async {
         #if canImport(UIKit)
         guard #available(iOS 18.0, *) else { return }
-        for (shader, use) in QZQuestionWarm.shaders(kind, look) {
+        for (shader, use) in shaders(kind, look) {
             guard !Task.isCancelled else { return }
             try? await shader.compile(as: use)
         }
         #endif
     }
-}
 
-#if canImport(UIKit)
-/// 每种题用到的着色器，和它们各自的参数样子。参数的值不影响编译，只看类型和个数，要和画的地方一样。
-@available(iOS 18.0, *)
-@MainActor private enum QZQuestionWarm {
-    static func shaders(_ kind: QZKind, _ look: Look) -> [(Shader, Shader.UsageType)] {
+    #if canImport(UIKit)
+    @available(iOS 18.0, *)
+    private static func shaders(_ kind: QZKind, _ look: Look) -> [(Shader, Shader.UsageType)] {
         let name = look.rawValue
         switch kind {
         case .match: return [(make("qz_match_" + name, [table, picture] + tints(6)), .colorEffect)]
@@ -43,5 +41,5 @@ public extension QZQuestionScreen where PetSlot == EmptyView, FeelSlot == EmptyV
     }
     private static let table = Shader.Argument.floatArray([0]), bytes = Shader.Argument.data(Data([0])), picture = Shader.Argument.image(QZOrderFace.noise)
     private static func tints(_ n: Int) -> [Shader.Argument] { Array(repeating: .color(.white), count: n) }
+    #endif
 }
-#endif
