@@ -74,15 +74,11 @@ class L11WhenWhereTests(unittest.TestCase):
     def test_place_sheet_and_topic_row(self):
         src = LIVE.read_text(encoding='utf-8')
         self.assertIn('.cheinActions(placeText, isPresented: $placeOpen, actions: placeActions)', src)
-        # The map rows of every address sheet (#1030), searching the place text; then 复制地址.
-        self.assertIn('let maps = mapApps.map { app in', src)
-        self.assertIn('await !app.open(name: place, address: place)', src)
-        self.assertIn('mapApps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()', src)
+        self.assertIn('t("在地图中打开", "Open in Maps")', src)
         self.assertIn('t("复制地址", "Copy address")', src)
-        self.assertNotIn('L11PlaceLink', src)
         self.assertNotIn('用 Apple 地图导航', src)
         self.assertIn('chevron: openPlace != nil', src)
-        self.assertIn('L11LiveActivityBody(activity: value, openPlace: openPlace, topic: topicOpener)', src)
+        self.assertIn('L11LiveActivityBody(activity: value, openPlace: { placeOpen = true }, topic: topicOpener)', src)
         self.assertIn('CheinPaperRow(t("主题路线", "Topic route")', src)
 
 
