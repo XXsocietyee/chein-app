@@ -34,14 +34,15 @@ function take(src, name, args, swaps = [], scope = env) {
 /* 2 句号：点一下、停两秒。play 原样跑，弹簧不管 */
 { const src = L22(LOGIC + 'SRQuestions/Choice/Dot/ChoiceDotRing.swift'), Self = {demoEvery: 5.2, demoAfter: 3.4, spring() {}, demo: o => { const u = o.idle % 5.2; return u > 3.4 ? (u - 3.4) / 1.8 : null; }};
   assert.ok(src.includes('demoEvery = 5.2, demoAfter = 3.4')); assert.ok(src.includes('tapped = isDice && !cancelled && abs(h.wound - h.begin) < 0.06 ? h.index : nil'));
-  const play = take(src, 'play', 'dt', [['if let h = hold {', 'if hold != nil {'], ['h.goal', 'hold.goal'], ['&turn, &turnV', 'turn, turnV'], ['demo.map { sin(min(1, $0 * 1.1) * .pi) * 0.42 }', '(demo)'], ['(tapped ?? alive.first).map { need($0) < 0 ? -1.0 : 1.0 }', '(tapped)']], Object.assign(Object.create(env), {Self, QZStill: {demos: 2, puzzled: 2, damping: k => 1.9 * Math.sqrt(k)}, exp: Math.exp}));
+  const play = take(src, 'play', 'dt', [['if let h = hold {', 'if hold != nil {'], ['h.goal', 'hold.goal'], ['&turn, &turnV', 'turn, turnV'], ['demo.map { sin(min(1, $0 * 1.1) * .pi) * 0.42 }', '(demo)'], ['(tapped ?? alive.first).map { need($0) < 0 ? -1.0 : 1.0 }', '(tapped)']], Object.assign(Object.create(env), {Self, QZStill: {demos: 2, puzzled: 2, damping: k => 1.9 * Math.sqrt(k)}, exp: Math.exp, Double: Number}));
   const go = (tapped, touched) => ({hold: null, idle: 0, demo: null, reduced: false, alive: [0, 1, 2], isTouched: touched, tapped, shows: 0, turn: 0, turnV: 0, pace: 1, constructor: Self}), run = (s, sec) => { let on = 0, at = 0; for (let k = 0; k < sec * 60; k++) { const was = s.demo; play.call(s, 1 / 60); if (s.demo != null && was == null) { on++; at = s.idle; } } return [on, at]; };
   let s = go(1, true); let [n, at] = run(s, 10); assert.equal(n, 1); assert.ok(Math.abs(at - 2) < .05, String(at)); s.tapped = 1; s.idle = 0; assert.equal(run(s, 10)[0], 1); s.tapped = 1; s.idle = 0; assert.equal(run(s, 20)[0], 0, '最多两次');
   s = go(null, false); assert.equal(run(s, 20)[0], 2, '没碰过照旧两次'); s = go(null, true); assert.equal(run(s, 20)[0], 0, '碰过、没点着：不演'); console.log('2 句号：同一条规则，没碰过的两次不变'); }
 
 /* 4 灯牌左右 */
-{ const src = L22(LOGIC + 'SRQuestions/Spell/SpellLayout.swift'), reach = +src.match(/static let reach = ([\d.]+)/)[1], row = src.match(/wide = \(min\(168, isLamp \? \((.*?)\) \/ Double\(co\) : \((.*?)\) \/ Double\(co\)\)\)/); assert.ok(row, '灯牌那一行');
-  for (const [W] of WIDE) for (let n = 1; n <= 10; n++) { const co = n <= 5 ? n : Math.ceil(n / 2), lamp = Math.floor(Math.min(168, new Function('W', 'S', 'return ' + row[1].replace('Self.reach', 'S'))(W, reach) / co)), bw = co * lamp + 36, bx = Math.round((W - bw) / 2), first = bx + 18, last = first + co * lamp;
+{ const src = L22(LOGIC + 'SRQuestions/Spell/SpellLayout.swift'), reach = +src.match(/static let reach = ([\d.]+)/)[1];
+  assert.ok(src.includes('aside: Double = isLamp ? Self.reach * 2 : framed ? 86 : 64') && src.includes('min(168, (W - aside) / Double(co))'), '灯牌那一行');
+  for (const [W] of WIDE) for (let n = 1; n <= 10; n++) { const co = n <= 5 ? n : Math.ceil(n / 2), lamp = Math.floor(Math.min(168, (W - reach * 2) / co)), bw = co * lamp + 36, bx = Math.round((W - bw) / 2), first = bx + 18, last = first + co * lamp;
     assert.ok(first >= 43.5 && W - last >= 43.5 && bx > 24 && lamp >= 40, `${W} ${n} 字：左 ${first} 右 ${W - last} 格 ${lamp}`); }
   assert.ok(src.includes('isLamp = context.isDice && context.look == .cyber')); console.log(`4 灯牌：宽 320 到 430、1 到 10 个字，第一个字离左边不少于 ${reach}，一格不小于 40`); }
 
