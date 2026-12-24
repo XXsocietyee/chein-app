@@ -276,6 +276,36 @@ Selection: every @live* picture (including impact-month@empty-live), with the no
 | play-session@live-pending | live | FAIL | No left half. Black page with only the status bar. |
 | play-session@live-readonly | live | FAIL | No left half. Black page with only the status bar. |
 | play-session@live-stop | live | FAIL | No left half. Black page with only the status bar. |
+| post-compose | live ref | FAIL | Attachment bar has only picture and more; HTML has picture, sticker, GIF, music and more, plus the 添加到帖文 label (in source). Counter reads 0/5000, HTML and source 0/8000. Keyboard open (fine). |
+| post-compose@live | live | FAIL | No left half. design: › 社群或话题 picker after the name and the header more button are missing; only the picture attachment remains; same 0/5000. script: default avatar. |
+| post-detail | live ref | pass | Title with 8.2万 次浏览, author row, text, two pictures, tag, four counts, topic row, 最相关 and comments, reply bar match. |
+| post-detail@live | live | FAIL | No left half. design: repost count is gone (only like, comment, share), and comments have no like / reply row. script: no pictures, no view count, no topic post count and grey u avatars; send pictures, views, avatars. |
+| post-detail@live-empty | live | FAIL | No left half. 还没有回复 / 来做第一个回复的人 matches source; repost action missing as in @live. |
+| post-detail@live-error | live | pass | No left half. 动态加载失败 (in source) / 网络异常，请稍后重试 with 重试. |
+| post-feed | live ref | pass | Title, search, compose row, posts with pictures and four counts match. |
+| post-feed@live | live | retake | No left half. Layout matches normal. script: every author has the default avatar; send avatars. |
+| roam | live ref | pass | Avatar, 开始漫游 / 漫游护照 tabs, ticket carousel, system map (allowed), 附近活动 / 本城推荐 cards match. Cards lack the 城市定向 chip (data). |
+| roam@live-tab | live | retake | No left half. script: activity cards are grey boxes with an icon, the first ticket has no subtitle, default avatar; send covers and subtitles. 本城推荐 tab is absent: check whether the script sends no recommendations. |
+| template | live ref | pass | Header, 主题 / 玩法, stamp shelf, filter chips, 全部主题 list with prices match. |
+| template@live | live | retake | No left half. Layout matches normal. script: all covers are grey boxes and there are no prices; send covers and prices. |
+| blocked-users | no live | pass | Count, two rows with 移出, hint match. |
+| channel-create | no live | pass | Icon, colour dots, 群名称 field with 2–20 个字, three rows with toggles, 邀请成员 search and list match. |
+| channel-info | no live | pass | Icon, name, four action tiles, member grid with 邀请, 查看全部成员, 频道 group match. |
+| chat-photos | no live | doubtful | No left half. Grid under 12月19日 周六 · 14 张; three tiles are empty dark grey squares, and the count 48 sits alone under 照片. |
+| city-fog | no live | pass | Percent, street bars, 今天的信 with three riddles, 图鉴 / 出发 / 足迹 match; app back button does not overlap the title like the HTML. |
+| coupon-detail | no live | FAIL | Debug control 模拟：店员扫码核销 under the shop row; not on the HTML page (only in the i18n table). Rest matches; refresh bar white (allowed). |
+| coupon-wallet | no live | pass | Tabs, five coupon rows and statuses match; status dots grey, 已失效 dot red (error state, allowed). |
+| coupon-wallet@empty | no live | pass | Same empty view 还没有优惠券 / 通关和探店会得到商家券. |
+| friend-profile | no live | pass | Avatar, level, stats, 关注 / 私信 / more, tabs and post card match. |
+| im-requests | no live | no reference | No left half. Plausible request card with 忽略 / 接受 and 谁可以私信我. |
+| invite-resume | no live | no reference | No left half. Plausible paste view 粘贴邀请链接 with disabled 粘贴 and 没有邀请. |
+| login | no live | pass | Title, country row, phone field, hint, 获取验证码, Apple, consent match. |
+| login@password | no live | pass | Phone and password fields, 验证码登录, 登录 match. |
+| login@password-error | no live | pass | Red password field and 手机号或密码错误 match. |
+| login@password-locked | no live | pass | 尝试次数过多，请 10 分钟后重试 matches. |
+| login@password-offered | no live | pass | 密码登录 link next to the hint matches. |
+| monopoly | no live | FAIL | Test-like shop labels on the map: Xiáo shuō and Arcade next to Chinese names. Title moved to its own row under the back button (HTML: title beside it); player pins 林 / 周 missing (data). |
+| onb-account | no live | pass | Page behind, sheet with 12 枚印章 card, legal line, Apple / 微信 / 手机号 / 以后再说 match. |
 
 ## Shared faults
 
