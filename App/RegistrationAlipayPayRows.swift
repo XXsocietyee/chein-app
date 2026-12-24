@@ -89,8 +89,9 @@ extension EnvironmentValues {
             }
         }
         .onChange(of: scenePhase) { _, phase in appPhaseChanged(phase) }
-        .sensoryFeedback(.success, trigger: stage, condition: Self.becamePaid)
-        .sensoryFeedback(.warning, trigger: stage, condition: Self.becameCancelled)
+        // Native audit 1224 #20: through HapticsService, so 设置 › 触感反馈 off is obeyed.
+        .cyHaptic(.success, trigger: stage, where: Self.becamePaid)
+        .cyHaptic(.warning, trigger: stage, where: Self.becameCancelled)
         .cySheet(isPresented: $showsWallet) { walletSheet.cySheet(detents: [.large]) }
     }
 
