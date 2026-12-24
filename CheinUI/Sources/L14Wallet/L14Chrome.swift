@@ -785,6 +785,7 @@ struct L14KV: View {
     /// Draws the hairline above this row (every row after the first in a group).
     var rule = false
     var action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 0) {
@@ -799,7 +800,12 @@ struct L14KV: View {
     }
 
     private var label: some View {
-        HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
+        // Largest text: the value goes under the label at full width (as `L14InvoiceRow`).
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.s))
+        return layout {
             Text(key)
                 .font(.chein(.body, weight: strong ? .bold : .regular))
                 .foregroundStyle(strong ? CheinColor.textPrimary : CheinColor.textSecondary)
@@ -810,7 +816,7 @@ struct L14KV: View {
                     .font(.chein(.body, weight: strong ? .bold : .regular))
                     .foregroundStyle(strong ? CheinColor.textPrimary : valueColor)
                     .monospacedDigit()
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(stacked ? .leading : .trailing)
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(rolls ? .numericText() : .identity)
                 if showsCopy {
@@ -820,8 +826,9 @@ struct L14KV: View {
                         .foregroundStyle(CheinColor.textSecondary)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
         }
+        .padding(.vertical, stacked ? CheinRadius.xs : 0)
         .frame(maxWidth: .infinity, minHeight: rolls ? 46 : CheinSpace.rowHeight, alignment: .leading)
         .padding(.horizontal, CheinSpace.side)
         .contentShape(Rectangle())

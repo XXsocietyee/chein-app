@@ -215,5 +215,18 @@ class Row10LibraryOneColumn(unittest.TestCase):
         self.assertNotIn(".lineLimit(1)", card)
 
 
+class Row16KeyValueStacks(unittest.TestCase):
+    """16: wallet label / value rows stack at accessibility sizes (开票金额, 积分详情, 提现详情)."""
+
+    def test_kv_row_switches_layout(self):
+        kv = between(read(L14 + "L14Chrome.swift"), "struct L14KV: View {", "struct L14EndNote: View {")
+        self.assertIn("let stacked = typeSize.isAccessibilitySize", kv)
+        self.assertIn("? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))", kv)
+        self.assertIn(": AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CheinRadius.s))", kv)
+        self.assertIn(".multilineTextAlignment(stacked ? .leading : .trailing)", kv)
+        self.assertIn(".frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)", kv)
+        self.assertNotIn("lineLimit", kv)
+
+
 if __name__ == "__main__":
     unittest.main()
