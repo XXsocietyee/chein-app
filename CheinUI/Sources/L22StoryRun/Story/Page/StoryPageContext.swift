@@ -11,8 +11,10 @@ public struct StoryStopExtra {
     public var lines: [String]
     /// 做完的题留在故事里的那件（题目组的 `QZKeepsake`）。没有就写答案。
     public var keepsake: AnyView?
-    public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = [], keepsake: AnyView? = nil) {
-        self.distance = distance; self.map = map; self.detail = detail; self.lines = lines; self.keepsake = keepsake
+    /// 这一次进来，题的收尾已经说过的那句。故事里不再说第二遍；下次进来题不演了，那句照常在正文里。
+    public var heard: String?
+    public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = [], keepsake: AnyView? = nil, heard: String? = nil) {
+        self.distance = distance; self.map = map; self.detail = detail; self.lines = lines; self.keepsake = keepsake; self.heard = heard
     }
 }
 
