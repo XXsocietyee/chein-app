@@ -277,6 +277,8 @@ public enum L09DirIntent: Sendable, Equatable {
 /// Why the console could not be read.
 public enum L09DirFailure: String, Sendable, Equatable {
     case error, offline, signedOut, noPermission, missingParam
+    /// The event is not prepared and this person may not prepare it (`GAME_SESSION_NOT_PREPARED`, code 601).
+    case notPrepared
 }
 
 /// The state of the last write.
@@ -298,14 +300,11 @@ public struct L09DirLiveState: Sendable, Equatable {
     public let desk: L09DirDesk?
     public let failure: L09DirFailure?
     public let write: L09DirWrite
-    /// The server's own sentence for an ordinary refused read (shown as the error's detail); nil otherwise.
-    public let detail: String?
 
-    public init(desk: L09DirDesk?, failure: L09DirFailure?, write: L09DirWrite, detail: String? = nil) {
+    public init(desk: L09DirDesk?, failure: L09DirFailure?, write: L09DirWrite) {
         self.desk = desk
         self.failure = failure
         self.write = write
-        self.detail = detail
     }
 
     public static let loading = L09DirLiveState(desk: nil, failure: nil, write: .idle)
@@ -325,4 +324,9 @@ public struct L09DirLiveState: Sendable, Equatable {
     func l09DirectorRecapExport(activityID: Int) async -> String?
     /// The hero's cover and dates (the event read); nil when it fails. The console never waits for it.
     func l09DirectorHero(activityID: Int) async -> L09DirHero?
+}
+
+public extension L09DirectorData {
+    /// Default: no event read; the hero keeps the raised ground and no date line.
+    func l09DirectorHero(activityID: Int) async -> L09DirHero? { nil }
 }

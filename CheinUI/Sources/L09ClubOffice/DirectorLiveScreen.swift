@@ -27,6 +27,8 @@ struct DirectorLiveScreen: View {
     @State private var sentTick = 0
     /// The intent behind the open confirm (结束活动, 暂停本站 / 兜底完成).
     @State private var pendingIntent: L09DirIntent?
+    /// The intent whose answer is still open (sending or lost), so 查看结果 / 重新发送 can finish it (定向广播's text).
+    @State private var openIntent: L09DirIntent?
     // 章节控制
     @State private var chapterID: Int?
     // 角色分配
@@ -128,12 +130,13 @@ struct DirectorLiveScreen: View {
         let before = desk
         sentTick += 1
         live = L09DirLiveState(desk: live.desk, failure: nil, write: .sending)
+        openIntent = intent
         Task { @MainActor in
             let ticket = sequencer.next()
             let next: L09DirLiveState = await data.l09DirectorSend(activityID: activityID, intent)
             guard sequencer.accept(ticket) else { return }
             withAnimation(CheinMotion.push) { live = next }
-            if case .broadcast = intent, next.write == .applied { broadcastText = "" }
+            finish(intent, next.write)
             if let line = L09DirLivePlan.report(next.write, intent: intent, desk: before) {
                 office.report(line.0, line.1)
             }
@@ -150,6 +153,7 @@ struct DirectorLiveScreen: View {
             let next: L09DirLiveState = await data.l09DirectorSettle(activityID: activityID)
             guard sequencer.accept(ticket) else { return }
             withAnimation(CheinMotion.push) { live = next }
+            if let intent = openIntent { finish(intent, next.write) }
             switch next.write {
             case .applied: office.report(CheinCopy(zh: "已生效", en: "Applied"), .success)
             case .rejected: office.report(CheinCopy(zh: "操作未生效", en: "Not applied"), .warning)
@@ -160,6 +164,13 @@ struct DirectorLiveScreen: View {
             default: break
             }
         }
+    }
+
+    /// An answer for `intent`: a sent 定向广播 clears its text only once APPLIED; a settled answer closes the intent.
+    private func finish(_ intent: L09DirIntent, _ write: L09DirWrite) {
+        if case .broadcast = intent, write == .applied { broadcastText = "" }
+        if case .unknown = write { return }
+        if write != .sending { openIntent = nil }
     }
 
     private func confirmThen(_ ask: L09DirAsk, _ intent: L09DirIntent) {
@@ -225,13 +236,16 @@ struct DirectorLiveScreen: View {
                          action: { Task { @MainActor in await reload() } })
         case .error:
             OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "导演台读取失败", en: "Couldn't load the director desk"),
-                         detail: live.detail.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "活动导演台暂时无法打开", en: "The director desk can't open right now"),
+                         detail: CheinCopy(zh: "活动导演台暂时无法打开", en: "The director desk can't open right now"),
                          actionTitle: CheinCopy(zh: "重新加载", en: "Reload"),
                          action: { Task { @MainActor in await reload() } })
         case .signedOut:
             L09SignedOutStatus(detail: CheinCopy(zh: "登录后使用活动导演台", en: "Sign in to use the director desk")) { signingIn = true }
         case .noPermission:
             OfficeStatus(symbol: "lock", title: CheinCopy(zh: "当前身份不能使用导演台", en: "Your role can't use the director desk"),
+                         actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
+        case .notPrepared:
+            OfficeStatus(symbol: "clock", title: CheinCopy(zh: "本场游戏尚未准备", en: "This session's game isn't prepared yet"),
                          actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
         case .missingParam:
             OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"),

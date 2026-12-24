@@ -176,42 +176,42 @@ import SwiftUI
         let readFailed = model.pending == nil && ["failed", "rejected", "disabled"].contains(model.phase)
         if readFailed {
             let failure = Self.readFailure(model.issue, reason: model.refusalReason, offline: path?.offline ?? false)
-            if [.noPermission, .signedOut].contains(failure.0) {
-                return L09DirLiveState(desk: nil, failure: failure.0, write: .idle, detail: failure.1)
+            if [.noPermission, .signedOut, .notPrepared].contains(failure) {
+                return L09DirLiveState(desk: nil, failure: failure, write: .idle)
             }
             let desk = model.projection.map { (projection: PlayDirectorProjection) -> L09DirDesk in
                 L09DirectorMap.desk(projection, admitted: admitted(model), recapReady: false)
             }
-            return L09DirLiveState(desk: desk, failure: failure.0, write: shown, detail: failure.1)
+            return L09DirLiveState(desk: desk, failure: failure, write: shown)
         }
         guard let projection = model.projection else {
             if model.phase == "loading" || model.phase == "idle" { return .loading }
             let failure = Self.readFailure(model.issue, reason: model.refusalReason, offline: path?.offline ?? false)
-            return L09DirLiveState(desk: nil, failure: failure.0, write: .idle, detail: failure.1)
+            return L09DirLiveState(desk: nil, failure: failure, write: .idle)
         }
         let desk = L09DirectorMap.desk(projection, admitted: admitted(model), recapReady: model.phase == "ready")
         return L09DirLiveState(desk: desk, failure: nil, write: shown)
     }
 
-    /// A failed read in the page's words, by the server's `reasonCode` (`PlayDirectorRefusal`, kept by the coordinator
-    /// as `refusalReason`), with the server's sentence as the detail of an ordinary refusal.
-    static func readFailure(_ issue: PlayExperienceError?, reason: String?, offline: Bool) -> (L09DirFailure, String?) {
+    /// A failed read in the page's words, by the server's `reasonCode` only (`PlayDirectorRefusal`, kept by the
+    /// coordinator as `refusalReason`). No server sentence reaches the page.
+    static func readFailure(_ issue: PlayExperienceError?, reason: String?, offline: Bool) -> L09DirFailure {
         switch issue {
-        case .unauthorized?: return (.signedOut, nil)
-        case .rejected(let code, _)? where code == 401: return (.signedOut, nil)
-        case .rejected(let code, let message)?:
-            if reason == forbiddenScope || code == 403 { return (.noPermission, nil) }
-            // 601 GAME_SESSION_NOT_PREPARED: the event isn't prepared and this person may not prepare it (a leader gets
-            // the NOT_PREPARED view with PREPARE instead): the same state as no permission, not a loading error.
-            if reason == notPrepared || code == 601 { return (.noPermission, nil) }
-            let text = message?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return (.error, (text?.isEmpty ?? true) ? nil : text)
-        default: return (offline ? .offline : .error, nil)
+        case .unauthorized?: return .signedOut
+        case .rejected(let code, _)? where code == 401: return .signedOut
+        case .rejected(let code, _)? where code == 403: return .noPermission
+        case .rejected(_, _)?:
+            if reason == forbiddenScope { return .noPermission }
+            // GAME_SESSION_NOT_PREPARED (601): not prepared, and this person may not prepare it (a leader gets the
+            // NOT_PREPARED view with PREPARE instead). Its own state, not a loading error.
+            if reason == notPrepared { return .notPrepared }
+            return .error
+        default: return offline ? .offline : .error
         }
     }
 
     static func failure(_ issue: PlayExperienceError?, reason: String? = nil, offline: Bool) -> L09DirFailure {
-        readFailure(issue, reason: reason, offline: offline).0
+        readFailure(issue, reason: reason, offline: offline)
     }
 
     /// `ApiGameSessionController.gameError`: `AjaxResult.error(msg, {reasonCode})` (HTTP 200, code 500); 601 for an
