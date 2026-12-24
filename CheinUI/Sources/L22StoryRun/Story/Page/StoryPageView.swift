@@ -195,7 +195,8 @@ public struct StoryPageView: View {
         let rows = StoryPageFlow.rows(chapter.blocks), sign = signature(layout), chapterID = chapter.id
         let scope = page.scope, opened = openKey, space = Self.space, done = StoryPageFlow.doneStops(chapter.blocks), intro = self.intro(rows, layout)
         return ScrollViewReader { proxy in
-            ScrollView {
+            // 分两段写：连成一串，机器忙的时候编译器推不完
+            let shown = ScrollView {
                 content(rows, layout: layout, lift: raised ? intro.lift : 0, proxy: proxy)
                     .background(alignment: .top) { landing }
                     #if os(iOS)
@@ -221,42 +222,43 @@ public struct StoryPageView: View {
             .background {
                 StoryPageTicker(model: model, fresh: "\(auto)|\(hold?.id ?? 0)", ask: { settle(proxy, layout) }, save: save)
             }
-            .onAppear { connect(proxy, layout) }
-            .onChange(of: "\(opened)|\(sign)|\(rows.map(\.id))") { connect(proxy, layout) }
-            .onChange(of: opened, initial: true) { old, now in
-                if old != now { save() } // 先把老位置存给原来那个人、那一局
-                model.open(chapter, hold: hold?.id, scope: scope, layout: sign, saved: page.store.load)
-                known = Set(rows.map(\.id)); knownDone = done
-                // 回到上次读的地方，就不从头出场了。
-                if model.keeper.place.blockID != nil { release(opened, animated: false) }
-            }
-            .task(id: "\(opened)|\(covered)|\(raised)") {
-                guard raised, !covered, (try? await Task.sleep(for: .seconds(intro.hold))) != nil else { return }
-                release(opened)
-            }
-            .onChange(of: model.begun) { _, begun in if begun { release(opened) } }
-            .simultaneousGesture(TapGesture().onEnded { release(opened) })
-            .onChange(of: done) { old, now in
-                knownDone = now
-                if let id = doing, now.contains(id), !old.contains(id) { comeBack(to: id, proxy, layout) }
-            }
-            .onChange(of: rows.map(\.id)) { _, ids in known = Set(ids) }
-            // 做没做完变了，行还是那几行：记号在哪要照新的答
-            .onChange(of: doneKey) { connect(proxy, layout) }
-            .onChange(of: layout.seen) { connect(proxy, layout) }
-            .onChange(of: hold?.id) { _, id in model.setPending(id) }
-            .onChange(of: arrived) { _, id in if let id, id == asked { tell(id, proxy, layout) } }
-            .onChange(of: reopened) { _, id in
-                guard let id else { return }
-                reopened = nil
-                tell(id, proxy, layout)
-            }
-            .onChange(of: pacer.telling) { was, now in
-                // 话说完了，或者点了一下不等：先停住、再对准一次，60 毫秒后开题
-                guard now == nil, let was, was == doing, away == was else { return }
-                steady(was, proxy, layout)
-            }
-            .task(id: "\(opened)|\(sign)") { await restore(proxy, rows: rows, layout: layout, sign: sign) }
+            shown
+                .onAppear { connect(proxy, layout) }
+                .onChange(of: "\(opened)|\(sign)|\(rows.map(\.id))") { connect(proxy, layout) }
+                .onChange(of: opened, initial: true) { old, now in
+                    if old != now { save() } // 先把老位置存给原来那个人、那一局
+                    model.open(chapter, hold: hold?.id, scope: scope, layout: sign, saved: page.store.load)
+                    known = Set(rows.map(\.id)); knownDone = done
+                    // 回到上次读的地方，就不从头出场了。
+                    if model.keeper.place.blockID != nil { release(opened, animated: false) }
+                }
+                .task(id: "\(opened)|\(covered)|\(raised)") {
+                    guard raised, !covered, (try? await Task.sleep(for: .seconds(intro.hold))) != nil else { return }
+                    release(opened)
+                }
+                .onChange(of: model.begun) { _, begun in if begun { release(opened) } }
+                .simultaneousGesture(TapGesture().onEnded { release(opened) })
+                .onChange(of: done) { old, now in
+                    knownDone = now
+                    if let id = doing, now.contains(id), !old.contains(id) { comeBack(to: id, proxy, layout) }
+                }
+                .onChange(of: rows.map(\.id)) { _, ids in known = Set(ids) }
+                // 做没做完变了，行还是那几行：记号在哪要照新的答
+                .onChange(of: doneKey) { connect(proxy, layout) }
+                .onChange(of: layout.seen) { connect(proxy, layout) }
+                .onChange(of: hold?.id) { _, id in model.setPending(id) }
+                .onChange(of: arrived) { _, id in if let id, id == asked { tell(id, proxy, layout) } }
+                .onChange(of: reopened) { _, id in
+                    guard let id else { return }
+                    reopened = nil
+                    tell(id, proxy, layout)
+                }
+                .onChange(of: pacer.telling) { was, now in
+                    // 话说完了，或者点了一下不等：先停住、再对准一次，60 毫秒后开题
+                    guard now == nil, let was, was == doing, away == was else { return }
+                    steady(was, proxy, layout)
+                }
+                .task(id: "\(opened)|\(sign)") { await restore(proxy, rows: rows, layout: layout, sign: sign) }
         }
     }
 
