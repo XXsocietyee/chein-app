@@ -55,7 +55,7 @@ private func slice(_ text: String, from start: String, to end: String) throws ->
 }
 
 // 4. play-lead: the squad map stood one card gap (16 pt) under the bar; PlayScreen's leading spacer added it.
-@Test func leadMapStartsRightUnderTheBar() throws {
+@MainActor @Test func leadMapStartsRightUnderTheBar() throws {
     for state in ["leader", "not-started", "member", "broadcast", "verify"] {
         #expect(PlayLeadPage.underBar(state), "\(state) keeps a gap above its first block")
     }
