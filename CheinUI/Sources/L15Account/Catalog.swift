@@ -135,6 +135,18 @@ struct AccountPageBody: View {
         case "user-profile":
             if L15ALive.data != nil, route.socialSessionID == "user-profile-self" {
                 UserProfileScreen(state: "self", params: ["self": "1"])
+            } else if L15ALive.data != nil, let member = L15AMember.data {
+                // Live: a digits id is that player (`member-profile/<id>` opens this), the viewer's own id or no person
+                // is the own profile, anything else (a sample id, a name) names nobody the server knows.
+                switch L15AMember.subject(params: route.params, viewerID: member.viewerID) {
+                case .own:
+                    UserProfileScreen(state: "self", params: ["self": "1"])
+                case .member(let id):
+                    UserProfileScreen(state: "loading", params: ["id": String(id)])
+                        .id("user-profile-\(id)")
+                case .invalid:
+                    UserProfileScreen(state: "missing-param", params: [:])
+                }
             } else if sessionPage != nil || L15ALive.data != nil {
                 UserProfileScreen(state: "missing-param", params: [:])
             } else {

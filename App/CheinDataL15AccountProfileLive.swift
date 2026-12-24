@@ -548,5 +548,163 @@ import SwiftUI
 @MainActor enum L15AccountProfileLiveRegistration {
     static func register(_ session: AppSession) {
         CheinData.register((any L15AccountProfileData).self, L15AccountProfileLive(session: session))
+        CheinData.register((any L15AccountMemberData).self, L15AccountMemberLive(session: session))
+    }
+}
+
+/// Live data for another player's 个人主页 (`member-profile/<id>` → `user-profile`). Every read and write is the
+/// one the old `SocialPublicProfileView` made: `api/user/public-info` through `socialAccountReader`, the author's
+/// posts through `ProfileAuthorPostsRefreshController`, 发消息 through `socialActionCoordinator` `.startChat`
+/// (the old screen's `ProfileIMStartWire` is installed by no host, so the coordinator path is the one that ran),
+/// the share link from `PublicContentShareLink.playerProfile`. Follow stays in `L15AccountProfileLive.setFollow`,
+/// report and block in `CheinSafetyLive`: the same coordinator and the same UGC safety context as before.
+@MainActor final class L15AccountMemberLive: L15AccountMemberData {
+    private weak var session: AppSession?
+    /// One retained feed per player on screen, so 帖文 continue from the server cursor.
+    private var feeds: [Int: ProfileAuthorPostsRefreshController] = [:]
+    private var feedsAccountID: Int?
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    var isSignedIn: Bool {
+        guard let session else { return false }
+        return session.isSignedIn
+    }
+
+    var viewerID: Int? {
+        guard let id = session?.account?.id, id > 0 else { return nil }
+        return id
+    }
+
+    func memberProfile(id: Int) async -> L15AMemberLoad {
+        guard let session else { return .failed }
+        guard id > 0 else { return .notFound }
+        let reader: SocialAccountSessionReader = session.socialAccountReader
+        guard reader.isConfigured else { return .failed }
+        do {
+            let profile: SocialPublicProfile = try await reader.publicProfile(memberID: id)
+            guard profile.id == id else { return .failed }
+            return .loaded(Self.value(profile))
+        } catch {
+            return Self.load(error)
+        }
+    }
+
+    func memberPosts(id: Int, more: Bool) async -> CheinLoad<L15AMemberPosts> {
+        guard let session, let viewer = viewerID else { return .failed(message: "signed-out") }
+        if feedsAccountID != viewer {
+            for feed in feeds.values { feed.retire() }
+            feeds = [:]
+            feedsAccountID = viewer
+        }
+        let accountReader: SocialAccountSessionReader = session.socialAccountReader
+        let squareReader = session.squareReader
+        let controller: ProfileAuthorPostsRefreshController
+        if more, let retained = feeds[id] {
+            controller = retained
+            await controller.loadMore(memberID: id, accountReader: accountReader, squareReader: squareReader)
+        } else {
+            feeds[id]?.retire()
+            controller = ProfileAuthorPostsRefreshController()
+            feeds[id] = controller
+            await controller.refresh(memberID: id, accountReader: accountReader, squareReader: squareReader)
+        }
+        if controller.error != nil { return .failed(message: "load") }
+        let context = ProfileAuthorPostsContext(memberID: id, accountReader: accountReader, squareReader: squareReader)
+        let posts: [SquarePost] = controller.visibleRows(for: context)
+        let rows: [L15APost] = posts.map { post in
+            let date: String = String(post.createTime.prefix(16))
+            let place: String? = Self.trimmed(post.clubName) ?? Self.trimmed(post.address)
+            let parts: [String] = [place, date.isEmpty ? nil : date].compactMap { $0 }
+            return L15APost(id: String(post.id), whereWhen: parts.joined(separator: " · "),
+                            text: post.contents ?? "", pictureURL: post.images.first)
+        }
+        if rows.isEmpty { return .empty }
+        return .loaded(L15AMemberPosts(rows: rows, hasMore: controller.pagination.hasMore))
+    }
+
+    func messageOffered(id: Int) -> Bool {
+        guard let session, let viewer = viewerID, viewer != id, id > 0 else { return false }
+        return session.socialActionCoordinator.identity.accountID != nil
+    }
+
+    func startChat(id: Int) async -> L15AChatStart {
+        guard let session, viewerID != nil, id > 0 else { return .signedOut }
+        let coordinator: SocialActionCoordinator = session.socialActionCoordinator
+        let identity: SocialAccountIdentity = coordinator.identity
+        guard identity.accountID != nil else { return .signedOut }
+        let target: SocialActionTarget = .member(id)
+        do {
+            let review: SocialActionReview = try await coordinator.prepare(.startChat, target: target, ownerID: UUID(),
+                                                                           expectedIdentity: identity)
+            guard !Task.isCancelled, coordinator.identity == identity else {
+                coordinator.cancel(review)
+                return coordinator.identity == identity ? .failed : .signedOut
+            }
+            await coordinator.confirm(review)
+            guard coordinator.identity == identity else { return .signedOut }
+            if case .acknowledged(let receipt) = coordinator.state(target: target),
+               let conversation = receipt.conversationID, conversation > 0 {
+                return .opened(conversationID: conversation)
+            }
+            return .failed
+        } catch {
+            return coordinator.identity == identity ? .failed : .signedOut
+        }
+    }
+
+    func shareURL(id: Int) -> URL? {
+        PublicContentShareLink.playerProfile(memberID: id)
+    }
+
+    /// `api/user/public-info` → the page's values; nothing invented for what the server left out.
+    static func value(_ profile: SocialPublicProfile) -> L15AMemberProfile {
+        let badge: L15AMemberBadge?
+        switch profile.role {
+        case "club": badge = .club
+        case "official": badge = .official
+        default: badge = nil
+        }
+        return L15AMemberProfile(
+            id: profile.id,
+            name: trimmed(profile.nickname),
+            avatarURL: trimmed(profile.avatar),
+            intro: trimmed(profile.introduction),
+            badge: badge,
+            city: trimmed(profile.city),
+            following: profile.following,
+            followers: profile.followers,
+            likes: profile.likes,
+            published: profile.published,
+            interests: profile.interests.map { $0.name },
+            workPictureURLs: profile.workImages,
+            isFollowed: profile.isFollowed
+        )
+    }
+
+    /// A refused read: sign-in asked, no such player, or a failure to retry.
+    static func load(_ error: Error) -> L15AMemberLoad {
+        if let api = error as? APIError {
+            switch api {
+            case .unauthorized: return .signedOut
+            case .malformedResponse, .httpStatus(404), .businessCode(404): return .notFound
+            default: return .failed
+            }
+        }
+        if let failure = error as? SocialAccountFailure {
+            switch failure {
+            case .memberUnavailable: return .notFound
+            case .rejected(let code, _): return code == 401 ? .signedOut : (code == 404 ? .notFound : .failed)
+            }
+        }
+        return .failed
+    }
+
+    private static func trimmed(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
     }
 }

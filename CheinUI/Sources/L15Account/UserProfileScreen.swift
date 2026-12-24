@@ -2,6 +2,11 @@ import CheinRoute
 import CheinAssets
 import CheinDesign
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 struct UserProfileScreen: View {
     @EnvironmentObject private var hub: AccountHub
@@ -17,6 +22,17 @@ struct UserProfileScreen: View {
     @State private var livePosts: [L15APost]?
     @State private var livePostsFailed = false
     @State private var reloadTick = 0
+    /// Live: another player (`params["id"]`, a server member id). Nil until the server answered.
+    @State private var liveMember: L15AMemberProfile?
+    /// 已关注 as the server last confirmed it.
+    @State private var memberFollowed = false
+    @State private var memberPosts: [L15APost]?
+    @State private var memberPostsHasMore = false
+    @State private var memberPostsFailed = false
+    @State private var memberPostsSignedOut = false
+    @State private var memberPostsLoadingMore = false
+    @State private var chatBusy = false
+    @State private var showsWorks = false
 
     init(state: String, params: [String: String]) {
         self.state = state
@@ -54,12 +70,20 @@ struct UserProfileScreen: View {
                             if canSelectMember { hub.go("follow-list") }
                             else { hub.back() }
                         }
+                    } else if phase == "not-found" {
+                        // Live: the server knows no player with this id.
+                        AccountLargeTitle(title: C("个人主页", "Profile"))
+                        AccountStatus(
+                            systemImage: "person",
+                            title: C("找不到这个玩家", "Player not found"),
+                            actionTitle: C("返回", "Back")
+                        ) { hub.back() }
                     } else if phase == "signed-out" {
                         AccountLargeTitle(title: C("个人主页", "Profile"))
                         AccountStatus(
                             systemImage: "person",
                             title: C("登录后查看", "Sign in to view"),
-                            detail: C("登录后查看你的个人主页", "Sign in to view your profile"),
+                            detail: isLiveMember ? nil : C("登录后查看你的个人主页", "Sign in to view your profile"),
                             actionTitle: C("登录", "Sign in")
                         ) { hub.go("login") }
                     } else if phase == "loading" {
@@ -71,7 +95,7 @@ struct UserProfileScreen: View {
                             detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
                             actionTitle: C("重试", "Retry")
                         ) {
-                            if isLive { reloadTick += 1 } else { phase = "normal" }
+                            if isLive || isLiveMember { reloadTick += 1 } else { phase = "normal" }
                         }
                     } else if phase == "blocked" {
                         header(dimmed: true)
@@ -84,7 +108,7 @@ struct UserProfileScreen: View {
                     } else if phase == "normal" || phase == "self" || phase == "empty" {
                         VStack(spacing: AccountMetrics.thumbGap) {
                             header(dimmed: false)
-                            stats
+                            if isLiveMember { memberStats } else { stats }
                             actions
                             AccountTabs(titles: [C("帖文", "Posts"), C("成就", "Achievements"), C("关于", "About")], selection: $tab)
                             pane
@@ -92,16 +116,38 @@ struct UserProfileScreen: View {
                     }
                 }
                 // proto nav: share + more are hidden only for the missing-param and self states (a ?self=1 preview keeps them).
-                AccountNav(showsBack: true, trailing: phase == "missing-param" || phase == "self" || phase == "signed-out" ? nil : AnyView(navButtons))
+                // Live, another player: only once the server sent the profile (normal, blocked).
+                AccountNav(showsBack: true, trailing: showsNavButtons ? AnyView(navButtons) : nil)
             }
         }
         .task(id: reloadTick) { await liveLoad() }
+        .refreshable { await liveLoad() }
+        .cheinCover(isPresented: $showsWorks) {
+            MemberWorksPager(urls: liveMember?.workPictureURLs ?? [])
+        }
     }
+
+    private var showsNavButtons: Bool {
+        if isLiveMember { return liveMember != nil && (phase == "normal" || phase == "blocked") }
+        return !(phase == "missing-param" || phase == "self" || phase == "signed-out" || phase == "not-found")
+    }
+
+    /// Live: the server member id of the other player this page shows (digits only); nil for the own profile and samples.
+    private var liveMemberID: Int? {
+        guard !isSelf, L15AMember.data != nil, let raw = params["id"] else { return nil }
+        return L15AMember.canonicalID(raw)
+    }
+
+    private var isLiveMember: Bool { liveMemberID != nil }
 
     /// Live data applies only to the viewer's own profile; another member's page keeps the sample.
     private var isLive: Bool { isSelf && L15ALive.data != nil }
 
     @MainActor private func liveLoad() async {
+        if let id = liveMemberID, let member = L15AMember.data {
+            await memberLoad(id: id, data: member)
+            return
+        }
         guard isSelf, let data = L15ALive.data else { return }
         guard data.isSignedIn else {
             phase = "signed-out"
@@ -137,29 +183,95 @@ struct UserProfileScreen: View {
         }
     }
 
-    private var navButtons: some View {
+    /// Another player: the profile, then (not blocked) the first page of 帖文. A fact the server did not send stays out.
+    @MainActor private func memberLoad(id: Int, data: any L15AccountMemberData) async {
+        if liveMember == nil { phase = "loading" }
+        let result = await data.memberProfile(id: id)
+        guard !Task.isCancelled else { return }
+        if case .loaded(let profile) = result {
+            liveMember = profile
+            memberFollowed = profile.isFollowed == true
+        }
+        let blocked = CheinBlocked.shared.contains(id)
+        phase = L15AMember.phase(result, blocked: blocked)
+        guard case .loaded = result, !blocked else { return }
+        await loadMemberPosts(id: id, data: data, more: false)
+    }
+
+    @MainActor private func loadMemberPosts(id: Int, data: any L15AccountMemberData, more: Bool) async {
+        let result: CheinLoad<L15AMemberPosts> = await data.memberPosts(id: id, more: more)
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let page):
+            memberPosts = page.rows
+            memberPostsHasMore = page.hasMore
+            memberPostsFailed = false
+            memberPostsSignedOut = false
+        case .empty:
+            memberPosts = []
+            memberPostsHasMore = false
+            memberPostsFailed = false
+            memberPostsSignedOut = false
+        case .failed(let message):
+            if more {
+                // The rows already read stay; a pull to refresh reads again.
+                memberPostsHasMore = false
+            } else {
+                memberPosts = nil
+                memberPostsSignedOut = message == "signed-out"
+                memberPostsFailed = !memberPostsSignedOut
+            }
+        case .loading:
+            break
+        }
+    }
+
+    private func loadMoreMemberPosts() {
+        guard let id = liveMemberID, let data = L15AMember.data, memberPostsHasMore, !memberPostsLoadingMore else { return }
+        memberPostsLoadingMore = true
+        Task { @MainActor in
+            await loadMemberPosts(id: id, data: data, more: true)
+            memberPostsLoadingMore = false
+        }
+    }
+
+    @ViewBuilder private var navButtons: some View {
         HStack(spacing: AccountMetrics.hair) {
-            AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }
+            if isLiveMember {
+                // The player's public link through the system share sheet (old 分享主页: 「<昵称> 的城市主页」).
+                if let id = liveMemberID, let url = L15AMember.data?.shareURL(id: id) {
+                    MemberShareButton(url: url, title: shareTitle, label: hub.text(C("分享", "Share")))
+                }
+            } else {
+                AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }
+            }
             AccountIconButton(systemImage: "ellipsis", label: C("更多", "More")) { more() }
         }
+    }
+
+    private var shareTitle: String {
+        let name = hub.text(memberName)
+        return hub.lang == .zh ? "\(name) 的城市主页" : "\(name)'s city page"
     }
 
     private func header(dimmed: Bool) -> some View {
         VStack(spacing: AccountMetrics.stackGap) {
             // proto .member-ptop img: 96 pt round photo on #F5D9A8 with a 2 pt --purple ring; grayscale when blocked.
-            AccountAvatar(path: isSelf ? (liveSelf?.avatarURL ?? hub.profile.avatar) : person.avatar, size: CheinProfile.avatarSize, gray: dimmed)
+            AccountAvatar(path: avatarPath, size: CheinProfile.avatarSize, gray: dimmed)
                 .background(AccountTint.photoGround, in: Circle())
                 .overlay(Circle().stroke(AccountTint.ring, lineWidth: AccountMetrics.ring).padding(-AccountMetrics.ring / 2))
-            Text(hub.text(isSelf ? selfName : person.name))
+            Text(hub.text(headName))
                 .font(.chein(.title3, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-                .modifier(AccountHeroTitle(title: isSelf ? selfName : person.name))
+                .modifier(AccountHeroTitle(title: headName))
             if !dimmed {
-                Text(hub.text(isSelf ? selfLevel : person.sub))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
-                    .fixedSize(horizontal: false, vertical: true)
+                if let sub = subCopy {
+                    Text(hub.text(sub))
+                        .font(.chein(.footnote))
+                        .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let city = cityCopy {
                     Label(hub.text(city), systemImage: "mappin.circle.fill")
                         .font(.chein(.caption))
@@ -172,6 +284,37 @@ struct UserProfileScreen: View {
         .padding(.bottom, CheinSpace.side)
     }
 
+    private var avatarPath: String {
+        if isSelf { return liveSelf?.avatarURL ?? hub.profile.avatar }
+        if isLiveMember { return liveMember?.avatarURL ?? "" }
+        return person.avatar
+    }
+
+    private var headName: CheinCopy {
+        if isSelf { return selfName }
+        if isLiveMember { return memberName }
+        return person.name
+    }
+
+    /// A player without a nickname is 探索者, as on the old page.
+    private var memberName: CheinCopy {
+        guard let name = liveMember?.name else { return C("探索者", "Explorer") }
+        return C(name, name)
+    }
+
+    /// Under the name: the own level, another player's role mark (CLUB / 官方; a player has none), or the sample line.
+    private var subCopy: CheinCopy? {
+        if isSelf { return selfLevel }
+        if isLiveMember {
+            switch liveMember?.badge {
+            case .club?: return C("CLUB", "CLUB")
+            case .official?: return C("官方", "Official")
+            case nil: return nil
+            }
+        }
+        return person.sub
+    }
+
     private var selfLevel: CheinCopy {
         guard let liveSelf else { return C("Lv.1 城市探索者", "Lv.1 City Explorer") }
         guard let level = liveSelf.level else { return C("城市探索者", "City Explorer") }
@@ -179,6 +322,10 @@ struct UserProfileScreen: View {
     }
 
     private var cityCopy: CheinCopy? {
+        if isLiveMember {
+            guard let city = liveMember?.city else { return nil }
+            return C(city, city)
+        }
         guard isSelf, let liveSelf else { return C("上海", "Shanghai") }
         guard let city = liveSelf.city, !city.isEmpty else { return nil }
         return C(city, city)
@@ -230,6 +377,52 @@ struct UserProfileScreen: View {
         .padding(.horizontal, CheinPaper.side)
     }
 
+    /// Another player: 关注 / 粉丝 / 获赞 as the server sent them (a missing count is left out, never 0). Not buttons:
+    /// the server lists follows for the signed-in account only.
+    private var memberStats: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: AccountMetrics.tight))
+            : AnyLayout(HStackLayout(spacing: 0))
+        let items: [MemberStatItem] = memberStatItems
+        return layout {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                statLayout {
+                    Text(item.value)
+                        .font(CheinProfile.statFont(size: statSize))
+                        .monospacedDigit()
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .contentTransition(.numericText())
+                    Text(hub.text(item.label))
+                        .font(.chein(.caption))
+                        .foregroundStyle(CheinColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+            // Three equal columns as drawn, also when a count is missing.
+            if !typeSize.isAccessibilitySize, !items.isEmpty, items.count < 3 {
+                ForEach(0..<(3 - items.count), id: \.self) { _ in
+                    Color.clear.frame(maxWidth: .infinity, minHeight: 1).accessibilityHidden(true)
+                }
+            }
+        }
+        .padding(.horizontal, CheinPaper.side)
+    }
+
+    private var memberStatItems: [MemberStatItem] {
+        guard let liveMember else { return [] }
+        return L15AMember.stats(liveMember).map { (row: L15AMember.Stat) -> MemberStatItem in
+            switch row.kind {
+            case .following: return MemberStatItem(value: count(row.value), label: C("关注", "Following"))
+            case .followers: return MemberStatItem(value: count(row.value), label: C("粉丝", "Followers"))
+            case .likes: return MemberStatItem(value: count(row.value), label: C("获赞", "Likes received"))
+            }
+        }
+    }
+
     private var whoName: String {
         let name = isSelf ? (liveSelf?.name ?? hub.profile.name) : person.name.zh
         return name.isEmpty ? "城瘾玩家" : name
@@ -276,6 +469,18 @@ struct UserProfileScreen: View {
         return layout {
             if isSelf {
                 CheinButton(hub.text(C("编辑资料", "Edit profile"))) { hub.go("profile-edit") }
+            } else if isLiveMember {
+                labeledButton(
+                    memberFollowed ? C("已关注", "Following") : C("关注", "Follow"),
+                    systemImage: memberFollowed ? "checkmark" : nil,
+                    primary: !memberFollowed,
+                    busy: following
+                ) { memberFollow() }
+                if showsMemberMessage {
+                    labeledButton(C("发消息", "Send message"), systemImage: "bubble.left.fill", primary: false, busy: chatBusy) {
+                        memberMessage()
+                    }
+                }
             } else {
                 labeledButton(
                     followed ? C("已关注", "Following") : C("关注", "Follow"),
@@ -304,6 +509,61 @@ struct UserProfileScreen: View {
         .padding(.bottom, CheinSpace.side - AccountMetrics.stackGap)
     }
 
+    /// A guest sees 发消息 and is asked to sign in; a signed-in viewer sees it where the server can open a chat.
+    private var showsMemberMessage: Bool {
+        guard let id = liveMemberID, let data = L15AMember.data else { return false }
+        return !data.isSignedIn || data.messageOffered(id: id)
+    }
+
+    /// 关注 / 已关注: the label changes only after the server confirmed it; the counts are read again after it.
+    private func memberFollow() {
+        guard !following, let id = liveMemberID else { return }
+        guard let data = L15ALive.data, data.isSignedIn else { return hub.go("login") }
+        following = true
+        hub.pulse(.light)
+        let next = !memberFollowed
+        Task { @MainActor in
+            let result = await data.setFollow(memberID: String(id), follow: next)
+            following = false
+            switch result {
+            case .done:
+                withAnimation(CheinMotion.pop) { memberFollowed = next }
+                hub.say(next ? C("已关注", "Following") : C("已取消关注", "Unfollowed"))
+                await rereadMember(id: id, followed: next)
+            case .signedOut:
+                hub.go("login")
+            default:
+                hub.say(L15ALive.copy(result), haptic: .warning)
+            }
+        }
+    }
+
+    /// The counts after a confirmed follow change, read from the server as the old page did.
+    @MainActor private func rereadMember(id: Int, followed: Bool) async {
+        guard let member = L15AMember.data, case .loaded(let profile) = await member.memberProfile(id: id) else { return }
+        liveMember = profile
+        memberFollowed = profile.isFollowed ?? followed
+    }
+
+    /// 发消息: the server opens (or finds) the conversation, then the chat opens on it.
+    private func memberMessage() {
+        guard !chatBusy, let id = liveMemberID, let data = L15AMember.data else { return }
+        guard data.isSignedIn else { return hub.go("login") }
+        chatBusy = true
+        Task { @MainActor in
+            let result = await data.startChat(id: id)
+            chatBusy = false
+            switch result {
+            case .opened(let conversation):
+                hub.go("im-chat", params: ["conversation": String(conversation)])
+            case .signedOut:
+                hub.go("login")
+            case .failed:
+                hub.say(C("没能打开会话，请重试", "Couldn't open the chat. Try again."), haptic: .warning)
+            }
+        }
+    }
+
     @ViewBuilder private var pane: some View {
         paneBody
             .id(tab)
@@ -311,7 +571,9 @@ struct UserProfileScreen: View {
     }
 
     @ViewBuilder private var paneBody: some View {
-        if tab == 0 {
+        if isLiveMember {
+            memberPane
+        } else if tab == 0 {
             if isLive, livePostsFailed {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
@@ -374,6 +636,95 @@ struct UserProfileScreen: View {
         }
     }
 
+    /// Another player, live: 帖文 from the server, 成就 and 关于 with what the server sent.
+    @ViewBuilder private var memberPane: some View {
+        if tab == 0 {
+            if memberPostsSignedOut {
+                AccountStatus(systemImage: "bubble.left", title: C("登录后查看", "Sign in to view"), actionTitle: C("登录", "Sign in")) {
+                    hub.go("login")
+                }
+            } else if memberPostsFailed {
+                AccountStatus(
+                    systemImage: "exclamationmark.triangle",
+                    title: C("帖文加载失败", "Couldn't load posts"),
+                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    actionTitle: C("重试", "Retry")
+                ) { reloadTick += 1 }
+            } else if let memberPosts {
+                if memberPosts.isEmpty {
+                    AccountStatus(systemImage: "bubble.left", title: C("还没有帖文", "No posts yet"))
+                } else {
+                    LazyVStack(spacing: AccountMetrics.tight) {
+                        ForEach(Array(memberPosts.enumerated()), id: \.element.id) { index, post in
+                            PostCard(post: (id: post.id, whereWhen: C(post.whereWhen, post.whereWhen), text: C(post.text, post.text), picture: post.pictureURL ?? ""))
+                                .accountRise(index)
+                                .onAppear { if index == memberPosts.count - 1 { loadMoreMemberPosts() } }
+                        }
+                        if memberPostsLoadingMore {
+                            AccountSpinner(color: CheinColor.textSecondary, size: CheinRadius.m)
+                                .frame(minHeight: CheinHit.minimum)
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinSpace.side)
+                }
+            } else {
+                AccountSkeleton()
+            }
+        } else if tab == 1 {
+            // The server sends another player's 发布内容 count, no badges or ranks: one row that opens 帖文.
+            if let published = liveMember?.published {
+                AccountGroup(rise: 0) {
+                    AccountRow(title: C("发布内容", "Published"), value: C(count(published), count(published)), systemImage: "square.and.pencil") {
+                        withAnimation(CheinMotion.pop) { tab = 0 }
+                    }
+                }
+                .padding(.top, CheinSpace.side)
+            } else {
+                AccountStatus(systemImage: "medal", title: C("暂无公开成就", "No public achievements"))
+            }
+        } else {
+            memberAbout
+        }
+    }
+
+    /// 关于: 个人介绍, 路线偏好, 城市 and 探索作品, each only when the server sent it.
+    @ViewBuilder private var memberAbout: some View {
+        let profile = liveMember
+        let intro = profile?.intro
+        let interests = profile?.interests ?? []
+        let works = profile?.workPictureURLs ?? []
+        if intro == nil, interests.isEmpty, profile?.city == nil, works.isEmpty {
+            AccountStatus(systemImage: "person.text.rectangle", title: C("还没有个人介绍", "No introduction yet"))
+        } else {
+            AccountGroup {
+                if let intro {
+                    AccountRow(title: C("个人介绍", "Bio"), subtitle: C(intro, intro), showsChevron: false) {
+                        hub.choose(nil, [
+                            AccountAction(title: C("复制简介", "Copy description")) {
+                                L15APasteboard.copy(intro)
+                                hub.say(C("已复制简介", "Bio copied"), haptic: .selection)
+                            }
+                        ])
+                    }
+                }
+                if !interests.isEmpty {
+                    let joined = interests.joined(separator: " · ")
+                    AccountRow(title: C("路线偏好", "Route preferences"), value: C(joined, joined)) { hub.go("topic-list") }
+                }
+                if let city = profile?.city {
+                    MemberInfoRow(title: C("城市", "City"), value: C(city, city))
+                }
+                if !works.isEmpty {
+                    AccountRow(title: C("探索作品", "Showcase"), value: C("\(works.count) 张", "\(works.count) photos")) {
+                        showsWorks = true
+                    }
+                }
+            }
+            .padding(.top, CheinSpace.side)
+        }
+    }
+
     private var selfIntro: String { liveSelf?.intro ?? hub.profile.intro }
 
     private var prefValue: CheinCopy {
@@ -398,7 +749,7 @@ struct UserProfileScreen: View {
     }
 
     /// Server member id, when the page was opened from live content.
-    private var memberID: Int? { params["memberID"].flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil } }
+    private var memberID: Int? { params["memberID"].flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil } ?? liveMemberID }
 
     /// Live sessions report and block through the server; a sample profile (no member id) says it can't.
     private func liveSafety(_ work: @escaping @MainActor (any CheinSafetyData, Int) async -> CheinSafetyResult,
@@ -421,7 +772,8 @@ struct UserProfileScreen: View {
     /// approved prototype does. A live profile passes its server member id, which the page submits against; a live
     /// profile without one cannot be reported and says so instead of opening a page that can't submit.
     private func report() {
-        guard CheinSafety.data != nil else { return hub.go("report", params: ["target": "用户"]) }
+        guard let safety = CheinSafety.data else { return hub.go("report", params: ["target": "用户"]) }
+        guard safety.isSignedIn else { return hub.go("login") }
         guard let memberID else {
             return hub.say(C("暂不可用", "Not available yet"), haptic: .warning)
         }
@@ -429,6 +781,9 @@ struct UserProfileScreen: View {
     }
 
     private func more() {
+        if isLiveMember {
+            return memberMore()
+        }
         hub.choose(nil, [
             AccountAction(title: C("举报", "Report")) { report() },
             AccountAction(title: C("拉黑", "Block"), destructive: true) {
@@ -448,7 +803,34 @@ struct UserProfileScreen: View {
         ])
     }
 
+    /// Live, another player: 举报 and 拉黑 (Apple 1.2), or 举报 alone once blocked (解除拉黑 is on the page).
+    private func memberMore() {
+        var items = [AccountAction(title: C("举报", "Report")) { report() }]
+        if phase != "blocked" {
+            items.append(AccountAction(title: C("拉黑", "Block"), destructive: true) {
+                guard CheinSafety.data?.isSignedIn == true else { return hub.go("login") }
+                hub.ask(
+                    blockTitle,
+                    message: C("拉黑后对方不能关注你、给你发消息，也看不到你的帖文", "Once blocked, they can't follow you, message you, or see your posts"),
+                    confirm: C("拉黑", "Block"),
+                    destructive: true
+                ) {
+                    let label = liveMember?.name ?? ""
+                    liveSafety({ safety, id in await safety.block(memberID: id, name: label) }) {
+                        withAnimation(CheinMotion.pop) { phase = "blocked" }
+                        hub.say(C("已拉黑", "Blocked"), haptic: .warning)
+                    }
+                }
+            })
+        }
+        hub.choose(nil, items)
+    }
+
     private var blockTitle: CheinCopy {
+        if isLiveMember {
+            let name = memberName
+            return C("拉黑\(name.zh)？", "Block \(name.en)?")
+        }
         if person.name.zh == "阿柚" { return C("拉黑阿柚？", "Block A-You?") }
         return C("拉黑\(person.name.zh)？", "Block \(person.name.en)?")
     }
@@ -458,6 +840,10 @@ struct UserProfileScreen: View {
             liveSafety({ safety, id in await safety.unblock(memberID: id) }) {
                 withAnimation(CheinMotion.pop) { phase = "normal" }
                 hub.say(C("已解除拉黑", "Unblocked"))
+                // The posts were not read while the player was blocked.
+                if let id = liveMemberID, let data = L15AMember.data, memberPosts == nil {
+                    Task { @MainActor in await loadMemberPosts(id: id, data: data, more: false) }
+                }
             }
         }
     }
@@ -498,7 +884,7 @@ private struct PostCard: View {
     @Environment(\.accountZoom) private var zoom
     let post: (id: String, whereWhen: CheinCopy, text: CheinCopy, picture: String)
 
-    /// The own profile on live data (the only profile this page shows live).
+    /// Live data (the own profile or another player's): the menu keeps only what works.
     private var isLive: Bool { L15ALive.data != nil }
 
     var body: some View {
@@ -575,5 +961,96 @@ private struct PostCard: View {
                 ], startPoint: .top, endPoint: .bottom)
             }
             .clipShape(CheinRadius.continuous(CheinRadius.m))
+    }
+}
+
+private struct MemberStatItem {
+    let value: String
+    let label: CheinCopy
+}
+
+/// The nav share button for another player's page: the system share sheet with the page's public link, drawn as the
+/// glass icon button next to ⋯.
+private struct MemberShareButton: View {
+    let url: URL
+    let title: String
+    let label: String
+
+    var body: some View {
+        ShareLink(item: url, subject: Text(title), message: Text(title)) {
+            Image(systemName: "square.and.arrow.up")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
+                .contentShape(Circle())
+        }
+        .buttonStyle(AccountPressStyle())
+        .accessibilityLabel(Text(label))
+    }
+}
+
+/// A 关于 row that only states a value (`P.r5.kv` 城市): the look of `AccountRow`, no button and no chevron.
+private struct MemberInfoRow: View {
+    @EnvironmentObject private var hub: AccountHub
+    let title: CheinCopy
+    let value: CheinCopy
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text(hub.text(title))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(hub.text(value))
+                .font(.chein(.body))
+                .foregroundStyle(CheinPaper.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, AccountMetrics.tight)
+        .frame(minHeight: 56)
+        .padding(.horizontal, 18)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// 探索作品 full screen: swipe between the player's pictures; the cover's × closes it.
+private struct MemberWorksPager: View {
+    @EnvironmentObject private var hub: AccountHub
+    let urls: [String]
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(Array(urls.enumerated()), id: \.offset) { index, url in
+                    L15ARemotePicture(path: url)
+                        .aspectRatio(contentMode: .fit)
+                        .containerRelativeFrame([.horizontal, .vertical])
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(hub.text(C("探索作品", "Showcase"))))
+                        .accessibilityValue(Text(hub.text(C("第 \(index + 1) 张，共 \(urls.count) 张", "\(index + 1) of \(urls.count)"))))
+                        .accessibilityAddTraits(.isImage)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .background(CheinColor.ground.ignoresSafeArea())
+    }
+}
+
+/// Copies a text to the system pasteboard.
+enum L15APasteboard {
+    @MainActor static func copy(_ text: String) {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #endif
     }
 }
