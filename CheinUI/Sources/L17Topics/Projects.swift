@@ -1298,7 +1298,7 @@ struct L17ProjectDetail: View {
                     .padding(.top, 20)
                     .l17ProjRise(1)
                 // A row with only 更多 (a live route) repeats the bar's menu: no row and no gap then.
-                if quickCount >= 2 {
+                if L17ProjTools.drawsRow(tools) {
                     quickActions
                         .padding(.top, 26)
                         .l17ProjRise(2)
@@ -1309,9 +1309,11 @@ struct L17ProjectDetail: View {
                     progress.l17ProjRise(5)
                     auditPreview.l17ProjRise(6)
                 }
-                playerRow
-                    .padding(.top, 28)
-                    .l17ProjRise(7)
+                if !liveMode || livePlayerPage != nil {
+                    playerRow
+                        .padding(.top, 28)
+                        .l17ProjRise(7)
+                }
                 rules
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.top, L17Metric.stack)
@@ -1346,10 +1348,15 @@ struct L17ProjectDetail: View {
                 Color.clear
                     .aspectRatio(5 / 4, contentMode: .fit)
                     .overlay {
-                        if let path = L17Pic.usable(project.cover) {
+                        if let picture = project.cover, picture.hasPrefix("https://"), let url = URL(string: picture) {
+                            // A live row's server cover; the dark tile while it loads or when it fails.
+                            CheinRemotePicture(url: url) { (_: CheinPictureState) in
+                                coverTile
+                            }
+                        } else if let path = L17Pic.usable(project.cover) {
                             CheinPicture(path)
                         } else {
-                            L17Mark(symbol: project.symbol)
+                            coverTile
                         }
                     }
             }
@@ -1372,6 +1379,16 @@ struct L17ProjectDetail: View {
                 .padding(.top, 4)
         }
         .padding(.horizontal, L17Metric.inset)
+    }
+
+    /// No cover: a quiet dark tile in the stamp, square like a picture, the symbol in a readable grey. (`L17Mark`'s
+    /// translucent fill reads as a bright grey box over the stamp's light paper.)
+    private var coverTile: some View {
+        ZStack {
+            CheinColor.raised
+            L17Icon(name: project.symbol, style: .largeTitle, color: CheinColor.textSecondary)
+        }
+        .accessibilityHidden(true)
     }
 
     private var statusLine: some View {
@@ -1465,11 +1482,14 @@ struct L17ProjectDetail: View {
         .transition(.opacity)
     }
 
-    /// The items `quickActions` draws: the sample sheets (none for a live row), the QR where samples are allowed, 更多.
-    private var quickCount: Int {
-        let sheets: Int = liveMode ? 0 : 3
-        let qr: Int = !liveMode && CheinData.samplesAllowed ? 1 : 0
-        return sheets + qr + 1
+    /// The round tools this project gets, in the approved order with 更多 last: a live row only those with a real
+    /// target (`L17ProjTools.live`), the review host its sample sheets.
+    private var tools: [L17ProjTool] {
+        if liveMode, let ref = liveRef {
+            return L17ProjTools.live(kind: ref.kind, serverID: ref.id, link: liveShare?.link, invite: project.invite, more: !editActions.isEmpty)
+        }
+        if liveMode { return [.more] }
+        return L17ProjTools.sample(samplesAllowed: CheinData.samplesAllowed)
     }
 
     /// `.r2a-acts`: five 56 pt round actions over 13 pt labels, equal columns.
@@ -1477,21 +1497,39 @@ struct L17ProjectDetail: View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: L17Metric.stack))
             : AnyLayout(HStackLayout(alignment: .top, spacing: L17Metric.tight))
+        let shown: [L17ProjTool] = tools
         return layout {
-            // 俱乐部 / 商家 / 客户 / 二维码 are sample sheets (a live app would show 暂未开放): a live row has none.
-            if !liveMode {
-                qa("person.2.fill", L17Copy("俱乐部", "Clubs")) { session.show(.clubs) }
-                qa("storefront.fill", L17Copy("商家", "Merchants")) { session.show(.merchants) }
-                qa("person.fill", L17Copy("客户", "Customers")) { session.show(.customers) }
+            ForEach(shown, id: \.self) { (tool: L17ProjTool) in
+                if tool == .more {
+                    L17ProjQuickMenu(title: L17Copy("更多", "More"), actions: editActions)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    qa(tool.symbol, tool.title) { run(tool) }
+                }
             }
-            // The QR sheet shows a placeholder and saves nothing (已保存到相册 is a toast only): previews only.
-            if !liveMode && CheinData.samplesAllowed {
-                qa("qrcode", L17Copy("二维码", "QR code")) { session.show(.qr) }
-            }
-            L17ProjQuickMenu(title: L17Copy("更多", "More"), actions: editActions)
-                .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, L17Metric.inset)
+    }
+
+    /// A live tool opens its real page or sheet; the review host opens the sample sheets.
+    private func run(_ tool: L17ProjTool) {
+        if liveMode {
+            guard let ref = liveRef,
+                  let target: L17ProjToolTarget = L17ProjTools.liveTarget(tool, kind: ref.kind, serverID: ref.id, link: liveShare?.link,
+                                                                          invite: project.invite) else { return }
+            switch target {
+            case .sheet(let sheet): session.show(sheet)
+            case .page(let page, let params): session.go(page, params: params)
+            }
+            return
+        }
+        switch tool {
+        case .clubs: session.show(.clubs)
+        case .merchants: session.show(.merchants)
+        case .customers: session.show(.customers)
+        case .qr: session.show(.qr)
+        case .more: break
+        }
     }
 
     private func qa(_ symbol: String, _ title: CheinCopy, action: @escaping () -> Void) -> some View {
@@ -1603,11 +1641,19 @@ struct L17ProjectDetail: View {
         }
     }
 
-    /// The player-view row: cover thumb, title, 查看玩家视角, chevron.
+    /// The player-view row: cover thumb, title, 查看玩家视角, chevron. Live: the row's own player page, drawn only while
+    /// players can open it (`livePlayerPage`).
     private var playerRow: some View {
         L17ProjGroup {
             L17ProjRow(title: project.title, subtitle: L17Copy("查看玩家视角", "See the player view"), action: {
-                session.go("topic-detail", params: ["id": playerTopicID, "host": "1"])
+                if liveMode {
+                    guard let target = livePlayerPage else { return }
+                    var params: [String: String] = target.params
+                    if target.page == "topic-detail" { params["host"] = "1" }
+                    session.go(target.page, params: params)
+                } else {
+                    session.go("topic-detail", params: ["id": playerTopicID, "host": "1"])
+                }
             }) {
                 L17ProjThumb(symbol: project.symbol, picture: project.cover)
             }
@@ -1819,6 +1865,7 @@ struct L17ProjectDetail: View {
             switch action.id {
             case "detail-edit": return liveEdit(action)
             case "detail-price": return nil
+            case "detail-player": return livePlayer(action)
             case "detail-share": return canShare ? action : nil
             case "detail-off":
                 guard L17Live.projectWrites else { return nil }
@@ -1855,11 +1902,14 @@ struct L17ProjectDetail: View {
 
     private var editActions: [L17ProjAction] {
         guard liveMode else { return sampleEditActions }
+        guard let ref = liveRef else { return [] }
+        let kept: [String] = L17ProjTools.liveMoreIDs(kind: ref.kind, serverID: ref.id, status: status)
         return sampleEditActions.compactMap { (action: L17ProjAction) -> L17ProjAction? in
+            guard kept.contains(action.id) else { return nil }
             switch action.id {
             case "qa-edit": return liveEdit(action)
-            case "qa-price": return nil
-            default: return action
+            case "qa-player": return livePlayer(action)
+            default: return nil
             }
         }
     }
@@ -1872,6 +1922,19 @@ struct L17ProjectDetail: View {
         } else {
             session.go("project-edit", params: ["id": project.id])
         }
+    }
+
+    /// 查看玩家视角 of a live row: its own player page (`L17ProjTools.playerPage`), never the sample theme.
+    private func livePlayer(_ action: L17ProjAction) -> L17ProjAction? {
+        guard let target = livePlayerPage else { return nil }
+        var opened: L17ProjAction = action
+        opened.run = { session.go(target.page, params: target.params) }
+        return opened
+    }
+
+    private var livePlayerPage: (page: String, params: [String: String])? {
+        guard let ref = liveRef else { return nil }
+        return L17ProjTools.playerPage(kind: ref.kind, serverID: ref.id, status: status)
     }
 
     /// The route's own edit (`openEdit`); an event has no edit page (nil).
@@ -1915,7 +1978,8 @@ struct L17ProjectDetail: View {
     /// page. A draft, a theme under review and an unlisted one have no 分享.
     private var liveShare: CheinSendToChatRequest? {
         guard liveMode, showsContent, ["进行中", "报名中", "已上架"].contains(status), let ref = liveRef, ref.kind == "topic" else { return nil }
-        return L17SendToChat.request(serverID: ref.id, title: project.title.text(lang), line: project.when.text(lang), picture: nil)
+        // The theme's own cover goes with the card, as topic-detail sends its cover (an https address live).
+        return L17SendToChat.request(serverID: ref.id, title: project.title.text(lang), line: project.when.text(lang), picture: project.liveCover)
     }
 
     private var canShare: Bool { !L17Live.isLive || liveShare != nil }
@@ -1940,6 +2004,98 @@ struct L17ProjectDetail: View {
         default:
             break
         }
+    }
+}
+
+/// project-detail's round tools (`.r2a-acts`), in the approved order.
+enum L17ProjTool: String, CaseIterable, Hashable {
+    case clubs, merchants, customers, qr, more
+
+    var symbol: String {
+        switch self {
+        case .clubs: return "person.2.fill"
+        case .merchants: return "storefront.fill"
+        case .customers: return "person.fill"
+        case .qr: return "qrcode"
+        case .more: return "ellipsis"
+        }
+    }
+
+    var title: CheinCopy {
+        switch self {
+        case .clubs: return CheinCopy(zh: "俱乐部", en: "Clubs")
+        case .merchants: return CheinCopy(zh: "商家", en: "Merchants")
+        case .customers: return CheinCopy(zh: "客户", en: "Customers")
+        case .qr: return CheinCopy(zh: "二维码", en: "QR code")
+        case .more: return CheinCopy(zh: "更多", en: "More")
+        }
+    }
+}
+
+/// Where a live tool goes.
+enum L17ProjToolTarget: Equatable {
+    case sheet(L17Presented)
+    case page(String, [String: String])
+}
+
+enum L17ProjTools {
+    /// A live row's real targets. 商家: `topic-merchant-info` with the route's `topicId`, only for an invite row (a
+    /// chapter invite to this account): it is the invited merchant's page, and its own host sees 这条邀请只对受邀商家开放
+    /// there. 二维码: the theme's own share link (the one 分享 sends) as a QR code. 俱乐部: the row carries no partner
+    /// club and `topic-pricing-partner` has no live read, so none. 客户: there is no live read of a theme's customers.
+    static func liveTarget(_ tool: L17ProjTool, kind: String, serverID: Int, link: String?, invite: Bool) -> L17ProjToolTarget? {
+        switch tool {
+        case .merchants:
+            guard invite, kind == "topic", serverID > 0 else { return nil }
+            return .page("topic-merchant-info", ["topicId": String(serverID)])
+        case .qr:
+            guard let link, !link.isEmpty else { return nil }
+            return .sheet(.qrLink(link))
+        case .clubs, .customers, .more:
+            return nil
+        }
+    }
+
+    /// The tools of a live row: those with a real target, then 更多 while its menu has an item.
+    static func live(kind: String, serverID: Int, link: String?, invite: Bool, more: Bool = true) -> [L17ProjTool] {
+        let real: [L17ProjTool] = L17ProjTool.allCases.filter { (tool: L17ProjTool) -> Bool in
+            liveTarget(tool, kind: kind, serverID: serverID, link: link, invite: invite) != nil
+        }
+        return more ? real + [.more] : real
+    }
+
+    /// The row is drawn only with a tool besides 更多 (更多 alone repeats the bar's menu).
+    static func drawsRow(_ tools: [L17ProjTool]) -> Bool {
+        tools.contains { (tool: L17ProjTool) -> Bool in tool != .more }
+    }
+
+    /// The statuses in which players can open a live theme or event (as 分享).
+    static let playerStatuses: Set<String> = ["进行中", "报名中", "已上架"]
+
+    /// 查看玩家视角 of a live row: a theme opens `topic-detail`, an event `activity-detail`, each with its server id in
+    /// `id` (the param both pages read). Nil while players can't open it (draft, in review, unlisted) or without an id.
+    static func playerPage(kind: String, serverID: Int, status: String) -> (page: String, params: [String: String])? {
+        guard serverID > 0, playerStatuses.contains(status) else { return nil }
+        switch kind {
+        case "topic": return ("topic-detail", ["id": String(serverID)])
+        case "activity": return ("activity-detail", ["id": String(serverID)])
+        default: return nil
+        }
+    }
+
+    /// The items 更多 keeps for a live row: 编辑 for a theme (its own edit page), 查看玩家视角 where players can open
+    /// it. 定价 has no live read or write; 票种 (`topic-tickets`) reads the public theme list, not this theme's
+    /// ticket types, so neither is offered.
+    static func liveMoreIDs(kind: String, serverID: Int, status: String) -> [String] {
+        var ids: [String] = []
+        if kind == "topic" { ids.append("qa-edit") }
+        if playerPage(kind: kind, serverID: serverID, status: status) != nil { ids.append("qa-player") }
+        return ids
+    }
+
+    /// The review host: the sample sheets, the sample QR where samples are allowed, 更多.
+    static func sample(samplesAllowed: Bool) -> [L17ProjTool] {
+        samplesAllowed ? [.clubs, .merchants, .customers, .qr, .more] : [.clubs, .merchants, .customers, .more]
     }
 }
 

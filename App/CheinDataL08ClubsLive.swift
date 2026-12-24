@@ -130,10 +130,22 @@ final class L08ClubsLive: L08ClubsData {
 
     // MARK: club-create
 
+    /// The answer known before any read: where hosting is closed for the market (`L15SettingsLive.clubHostingOpen`,
+    /// the check of 设置, 俱乐部 and the channel rail) creating is closed for everyone, a guest and a member included;
+    /// then a guest is signed out. Nil: read the account's snapshot.
+    static func createAnswerBeforeRead(hostingOpen: Bool, signedIn: Bool) -> L08CreateEligibility? {
+        guard hostingOpen else { return .closed }
+        guard signedIn else { return .signedOut }
+        return nil
+    }
+
     func createEligibility() async -> CheinLoad<L08CreateEligibility> {
         guard let session else { return .failed(message: "club.ops.readFailed") }
         let access = session.clubOperationsAccess
-        guard session.account != nil, access.identity != nil else { return .loaded(.signedOut) }
+        let signedIn: Bool = session.account != nil && access.identity != nil
+        if let answer = Self.createAnswerBeforeRead(hostingOpen: L15SettingsLive.clubHostingOpen(session), signedIn: signedIn) {
+            return .loaded(answer)
+        }
         guard access.isConfigured else { return .loaded(.closed) }
         do {
             let snapshot = try await access.snapshot(target: .create)
@@ -662,6 +674,21 @@ final class L08ClubsLive: L08ClubsData {
             return .notSent(message: nil)
         default:
             return .unknown(message: nil)
+        }
+    }
+}
+
+/// club-mine's club-creation check (`createEligibility()`) for the lanes that cannot import L08 (the club office and
+/// the topic editor): true only when it answered `.closed`, false when it answered anything else, nil when it failed
+/// or no clubs provider is registered (a failed check is not closed).
+@MainActor
+enum L08ClubCreationCheck {
+    static func closed() async -> Bool? {
+        guard let clubs = CheinData.resolve(L08ClubsData.self) else { return nil }
+        switch await clubs.createEligibility() {
+        case .loaded(.closed): return true
+        case .loaded: return false
+        case .empty, .failed, .loading: return nil
         }
     }
 }

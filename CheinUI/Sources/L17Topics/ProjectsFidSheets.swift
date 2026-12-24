@@ -1,4 +1,8 @@
 import SwiftUI
+#if canImport(CoreImage)
+import CoreImage
+import CoreImage.CIFilterBuiltins
+#endif
 import CheinDesign
 import CheinRoute
 
@@ -33,6 +37,8 @@ struct L17OwnedSheets: View {
             L17BroadcastBody(session: $session)
         case .qr:
             L17QRBody(session: $session)
+        case .qrLink(let link):
+            L17QRBody(session: $session, link: link)
         default:
             L17SheetRouter(item: item, session: $session)
         }
@@ -543,18 +549,97 @@ struct L17BroadcastBody: View {
 
 // MARK: - qr
 
+/// The theme's share link as a QR code, drawn with Core Image: dark modules on white with a four-module quiet zone,
+/// scaled without smoothing. L17Topics cannot reach the other lanes' QR helpers (L11, L13, L18), so this is its own copy
+/// of the same steps.
+enum L17ThemeQR {
+    static func image(for text: String) -> CGImage? {
+        #if canImport(CoreImage)
+        guard !text.isEmpty else { return nil }
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let code: CIImage = filter.outputImage else { return nil }
+        let padded: CIImage = code.composited(over: CIImage(color: CIColor.white))
+            .cropped(to: code.extent.insetBy(dx: -4, dy: -4))
+        let scaled: CIImage = padded.samplingNearest().transformed(by: CGAffineTransform(scaleX: 12, y: 12))
+        return CIContext().createCGImage(scaled, from: scaled.extent)
+        #else
+        return nil
+        #endif
+    }
+}
+
+/// 主题二维码. With `link` (a live theme): its real share link as a QR code, and 保存图片 writes the picture to Photos
+/// after the system's permission question; 已保存到相册 only once Photos answered, a refusal says so. Either answer
+/// closes the sheet first; the page shows the toast and plays the haptic. Without `link`: the review host's sample.
 struct L17QRBody: View {
     @Binding var session: L17Session
+    var link: String? = nil
     @Environment(\.cheinLang) private var lang
+    @State private var saving = false
 
     private func saveImage() {
         session.presented = nil
-        // Previews only: the QR entry is hidden in Release and live sessions (nothing is written to Photos).
+        // Previews only: the sample QR entry is hidden in Release and live sessions (nothing is written to Photos).
         guard CheinData.samplesAllowed else { return }
         session.report(L17Copy("已保存到相册", "Saved to Photos"))
     }
 
+    private func save(_ image: CGImage) {
+        guard !saving else { return }
+        saving = true
+        Task { @MainActor in
+            let added: Bool = await CheinPhotoSave.save(image: image)
+            saving = false
+            // The toast and the haptic belong to the page, which stays: close the sheet first, then report either
+            // answer with its haptic (`L17Host` plays it).
+            session.presented = nil
+            session.report(added ? CheinPhotoSave.saved : CheinPhotoSave.denied, haptic: added ? .success : .error)
+        }
+    }
+
     var body: some View {
+        if let link {
+            live(link)
+        } else {
+            sample
+        }
+    }
+
+    private func live(_ link: String) -> some View {
+        let code: CGImage? = L17ThemeQR.image(for: link)
+        return VStack(spacing: L17Metric.inset) {
+            L17SheetHeader(title: L17Copy("主题二维码", "Theme QR code")) { session.presented = nil }
+            Group {
+                if let code {
+                    Image(decorative: code, scale: 1)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    Image(systemName: "qrcode")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(CheinColor.primaryText)
+                }
+            }
+            .frame(width: 150, height: 150)
+            .frame(width: 200, height: 200)
+            .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.card))
+            .accessibilityElement()
+            .accessibilityLabel(Text(L17Copy("主题二维码", "Theme QR code").text(lang)))
+            .accessibilityAddTraits(.isImage)
+            L17Text(L17Copy("玩家扫码直接进入主题购票页", "Players scan the code to go straight to the theme ticket page"), style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+            if let code {
+                CheinButton(saving ? L17Copy("正在保存", "Saving").text(lang) : L17Copy("保存图片", "Save image").text(lang),
+                            enabled: !saving, haptic: .light) { save(code) }
+            }
+        }
+        .padding(L17Metric.inset)
+    }
+
+    private var sample: some View {
         VStack(spacing: L17Metric.inset) {
             L17SheetHeader(title: L17Copy("主题二维码", "Theme QR code"), isComplete: true, missing: L17Copy("完成", "Done"), actionLabel: L17Copy("保存图片", "Save image"), onConfirm: saveImage) { session.presented = nil }
             Image(systemName: "qrcode")
