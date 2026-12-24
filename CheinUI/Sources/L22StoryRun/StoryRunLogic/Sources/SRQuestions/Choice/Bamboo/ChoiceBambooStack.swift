@@ -212,7 +212,7 @@ public struct QZChoiceBambooStack: Equatable, Sendable {
     private mutating func lean(at y: Double) {
         let i = slats.firstIndex { y < $0.top + $0.height } ?? slats.count - 1
         startHint(after: 0, both: false, side: (i > 0, i < slats.count - 1))
-        tapped = !isDice || slats[i].isBroken ? nil : (i, time)
+        tapped = !isDice || slats[i].isBroken ? nil : (index: i, at: time)
     }
 
     private mutating func stepHint(_ dt: Double) {

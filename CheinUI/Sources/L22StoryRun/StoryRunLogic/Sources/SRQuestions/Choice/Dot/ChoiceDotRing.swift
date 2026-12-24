@@ -174,7 +174,7 @@ public struct QZChoiceDotRing: Equatable, Sendable {
         idle += dt
         // 示范：先整整齐齐停着，过一会儿整圈往下带一带再回来；碰过就不来，只点了一个没拨的，两秒后再来一次。一共两次。
         let was = demo
-        if let _ = tapped, !reduced, was != nil || shows < QZStill.demos {
+        if tapped != nil, !reduced, was != nil || shows < QZStill.demos {
             let u = (idle - QZStill.puzzled) / (Self.demoEvery - Self.demoAfter)
             demo = u > 0 && u < 1 ? u : nil
             if u >= 1 { tapped = nil }
