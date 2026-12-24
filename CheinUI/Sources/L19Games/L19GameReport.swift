@@ -318,6 +318,16 @@ enum L19ReportCopy {
     static func ticketNo(_ number: String) -> CheinCopy {
         CheinCopy(zh: "编号 \(number)", en: "Number \(number)")
     }
+
+    /// What VoiceOver says when a send ends: the result is spoken, not only drawn.
+    static func spoken(_ outcome: L19GameReportOutcome) -> CheinCopy {
+        switch outcome {
+        case .sent(let number):
+            return CheinCopy(zh: "已发送，编号 \(number)", en: "Sent. Number \(number)")
+        case .failed:
+            return failed
+        }
+    }
 }
 
 /// The report sheet. `pageID` names the game when the player came from that game (recover-web); otherwise the sheet
@@ -441,7 +451,14 @@ struct L19GameReportSheet: View {
         }
     }
 
+    /// L19FitPage: centred while it fits, a scroll view at the largest text sizes, so 完成 is never cut.
     private func sentView(_ number: String) -> some View {
+        L19FitPage {
+            sentCard(number)
+        }
+    }
+
+    private func sentCard(_ number: String) -> some View {
         VStack(spacing: CheinSpace.cardGap) {
             Spacer(minLength: 0)
             Image(systemName: "checkmark.circle.fill")
@@ -523,13 +540,21 @@ struct L19GameReportSheet: View {
         guard let sender = L19GameReport.sender else {
             flow.finish(.failed)
             failTick += 1
+            speak(.failed)
             return
         }
         Task { @MainActor in
             let outcome = await sender.l19SendReport(ticket)
             flow.finish(outcome)
             if case .sent = outcome { sentTick += 1 } else { failTick += 1 }
+            speak(outcome)
         }
+    }
+
+    private func speak(_ outcome: L19GameReportOutcome) {
+        #if os(iOS)
+        AccessibilityNotification.Announcement(L19ReportCopy.spoken(outcome).text(lang)).post()
+        #endif
     }
 }
 
