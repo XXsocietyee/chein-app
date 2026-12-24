@@ -558,7 +558,7 @@ struct ImpactMonthPage: View {
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                         halo: true
                     ) { session.open("login") }
-                } else if state == "empty" {
+                } else if state == "empty" || state == "empty-live" {
                     emptyBody
                 } else {
                     filledBody
@@ -586,6 +586,13 @@ struct ImpactMonthPage: View {
 
     // MARK: empty (`P.r5.empty` seal 足 + one action, then the 老城记忆地图 row)
 
+    /// 老城记忆地图 only where samples are allowed: no server stores building years yet, so a live or Release
+    /// player gets no way into 老城记忆 from here (coordinator decision 12-23). The list goes with it, no gap.
+    /// `empty-live` (CheinHost picture state, host-states.txt) draws the empty month the way a live player sees it.
+    static func showsMemoryRow(samplesAllowed: Bool, state: String) -> Bool {
+        samplesAllowed && state != "empty-live"
+    }
+
     private var emptyBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: CheinSpace.side) {
@@ -599,9 +606,11 @@ struct ImpactMonthPage: View {
             .frame(maxWidth: .infinity)
             .padding(.top, CheinSpace.sectionTop * 2)
             .padding(.bottom, CheinSpace.sectionTop)
-            G1BList {
-                G1BRow(title: CheinCopy(zh: "老城记忆地图", en: "Old City Memory map"), action: { session.open(CheinLink.to("impact-memory")) }) {
-                    G1BIconTile(symbol: "map.fill", tint: G1BTone.goldTile)
+            if Self.showsMemoryRow(samplesAllowed: CheinData.samplesAllowed, state: state) {
+                G1BList {
+                    G1BRow(title: CheinCopy(zh: "老城记忆地图", en: "Old City Memory map"), action: { session.open(CheinLink.to("impact-memory")) }) {
+                        G1BIconTile(symbol: "map.fill", tint: G1BTone.goldTile)
+                    }
                 }
             }
         }

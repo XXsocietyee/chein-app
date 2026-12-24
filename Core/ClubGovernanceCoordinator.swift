@@ -483,6 +483,7 @@ public enum ClubGovernanceSettlement: Equatable {
         // 查看结果 sending a stored create again passes its own reserved lock; nothing else does.
         let resend = isResending(pending.command, accountID: accountID, realm: pending.journalRealm)
         guard !isLocked(pending.command, identity: pending.identity) || resend else { throw ClubGovernanceFailure.outcomeLocked }
+        if pending.command.operation == .createSeries { guard AgeSessionGate.shared.enter(.studioPublishing) else { throw ClubGovernanceFailure.notConfigured } }
         busy = true; state = .preflighting; let revision = generation
         defer { busy = false }
         do {
