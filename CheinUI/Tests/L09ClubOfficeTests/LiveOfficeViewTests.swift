@@ -164,4 +164,14 @@ import Testing
         #expect(L09BoardText.updated("1 min ago", lang: .en) == "1 min ago")
         #expect(L09BoardText.updated("—", lang: .zh) == nil)
     }
+
+    // MARK: club-director
+
+    @Test func directorTeamStateIsOurOwnWord() {
+        let team: L09DirTeamLive = L09DirTeamLive(id: "61", teamID: 61, name: nil, state: .blocked, memberCount: 4, done: nil,
+                                                  total: nil, issue: "第 3 站待提交")
+        #expect(L09DirLivePlan.teamState(team).en == "Blocked")
+        #expect(L09DirLivePlan.memberName(nil).zh == "城瘾玩家")
+        #expect(L09DirLivePlan.memberName("林夏").en == "林夏")
+    }
 }

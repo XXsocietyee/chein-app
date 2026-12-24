@@ -164,7 +164,8 @@ public enum L09DirLivePlan {
     static func prepWarn(_ desk: L09DirDesk) -> CheinCopy? {
         let open = desk.stations.filter { !stationReady($0) }.count
         if open > 0 { return CheinCopy(zh: "还有 \(open) 个站点未准备", en: open == 1 ? "1 stop isn't ready yet" : "\(open) stops aren't ready yet") }
-        if let line = desk.blockers.first { return CheinCopy(zh: line, en: line) }
+        // A readiness line from the server: our own words, never its sentence.
+        if !desk.blockers.isEmpty { return CheinCopy(zh: "开始条件未满足", en: "Not ready to start yet") }
         return nil
     }
 
@@ -182,7 +183,8 @@ public enum L09DirLivePlan {
             if let done = team.done, let total = team.total {
                 value = CheinCopy(zh: "\(done) / \(total) 站", en: "\(done) / \(total) stops")
             } else {
-                value = CheinCopy(zh: "—", en: "—")
+                // Unknown progress: no value, never a dash.
+                value = CheinCopy(zh: "", en: "")
             }
             let tone: L09DirTone
             switch team.state {
@@ -194,8 +196,8 @@ public enum L09DirLivePlan {
         }
     }
 
+    /// Our own word for the team's state (the server's issue sentence is not shown).
     static func teamState(_ team: L09DirTeamLive) -> CheinCopy {
-        if let issue = team.issue { return CheinCopy(zh: issue, en: issue) }
         switch team.state {
         case .preparing: return CheinCopy(zh: "准备中", en: "Preparing")
         case .running: return CheinCopy(zh: "进行中", en: "In progress")
@@ -220,6 +222,12 @@ public enum L09DirLivePlan {
     }
 
     // MARK: D6 角色分配
+
+    /// A member without a name is 城瘾玩家 / Chein player.
+    static func memberName(_ name: String?) -> CheinCopy {
+        let shown: (zh: String, en: String) = L09OfficeName.person(name)
+        return CheinCopy(zh: shown.zh, en: shown.en)
+    }
 
     static func memberSubtitle(_ member: L09DirMemberLive) -> CheinCopy {
         let team = member.teamName ?? ""
