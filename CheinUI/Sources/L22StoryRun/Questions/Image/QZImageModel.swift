@@ -139,7 +139,11 @@ final class QZImageModel {
     private func change(_ work: (inout QZImageDesk) -> [QZEvent]) -> [QZEvent] {
         guard desk != nil else { return [] }
         let events = work(&desk!)
-        if events.contains(.feel(.right)), let loop = desk?.loop, let question { QZImageLoops.keep(loop, for: question.id) }
+        if events.contains(.feel(.right)), let loop = desk?.loop, let question {
+            QZImageLoops.keep(loop, for: question.id)
+            // 没开掷骰的照旧
+            if let context = wanted?.context, context.isDice, items.indices.contains(loop.index) { QZImageStillArt.prepare(loop, items[loop.index], question: question.id, context: context) }
+        }
         redraw()
         return events
     }

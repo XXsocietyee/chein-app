@@ -194,7 +194,7 @@ public struct QZImageKeepsake: View {
 
     public var body: some View {
         if items.indices.contains(index) {
-            let item = items[index], still = art?.still ?? QZImageStill(traced, context: context)
+            let item = items[index], art = self.art ?? QZImageStillArt.early(questionID, item.id, context), still = art?.still ?? QZImageStill(traced, context: context)
             ZStack(alignment: .topLeading) {
                 if let art {
                     QZImageCanvas(sheet: art.sheet, atlas: art.atlas.image, scene: still.scene(tone: art.atlas.tones.first ?? QZImageTone(), map: art.atlas.map, skin: context.skin, pixel: 1 / max(1, Double(displayScale))),
@@ -205,6 +205,7 @@ public struct QZImageKeepsake: View {
             }
             .frame(width: still.width, height: still.height, alignment: .topLeading)
             .task(id: Key(context)) { await draw(item) }
+            .onDisappear { QZImageStillArt.drop(questionID) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("圈出来的那一张，第 \(index + 1) 张" + (item.text.isEmpty ? "" : "，" + item.text))
             .accessibilityAddTraits(.isImage)
@@ -226,10 +227,33 @@ public struct QZImageKeepsake: View {
         var picture = QZImageShelf.now(item)
         if case .waiting = picture { picture = await QZImageShelf.load(item) }
         guard !Task.isCancelled else { return }
-        let still = QZImageStill(traced, context: context), ratio = still.loop.halfWidth / still.loop.halfHeight
-        guard let atlas = await QZImageAtlas.load([picture], ratios: [ratio], blank: QZImageScene.blank(context.skin), side: 1100), let sheet = QZImageSheet.picture(still.field), !Task.isCancelled else { return }
-        art = QZImageStillArt(still: still, atlas: atlas, sheet: sheet)
+        guard let made = await QZImageStillArt.make(traced, picture, context), !Task.isCancelled else { return }
+        art = made
     }
 }
 
-private struct QZImageStillArt { let still: QZImageStill, atlas: QZImageAtlas, sheet: CGImage }
+/// 成品要的三样，画好就不变。
+struct QZImageStillArt {
+    let still: QZImageStill, atlas: QZImageAtlas, sheet: CGImage
+
+    @MainActor static func make(_ loop: QZImageLoop, _ picture: QZImagePicture, _ context: QZContext) async -> QZImageStillArt? {
+        let still = QZImageStill(loop, context: context), ratio = still.loop.halfWidth / still.loop.halfHeight
+        guard let atlas = await QZImageAtlas.load([picture], ratios: [ratio], blank: QZImageScene.blank(context.skin), side: 1100), let sheet = QZImageSheet.picture(still.field) else { return nil }
+        return QZImageStillArt(still: still, atlas: atlas, sheet: sheet)
+    }
+
+    /// 圈对的那一刻先把成品画好：收尾要演两秒多，演完换成成品时照片接着在，不空一下。只留一份，看完就放。
+    @MainActor private static var ready: (question: String, option: String, context: QZContext, art: QZImageStillArt)?
+    @MainActor static func prepare(_ loop: QZImageLoop, _ item: QZItem, question: String, context: QZContext) {
+        Task {
+            guard let art = await make(loop, QZImageShelf.now(item), context) else { return }
+            ready = (question, item.id, context, art)
+        }
+    }
+    @MainActor static func early(_ question: String, _ option: String, _ context: QZContext) -> QZImageStillArt? {
+        guard let r = ready, r.question == question, r.option == option else { return nil }
+        let a = r.context, b = context
+        return a.look == b.look && a.palette == b.palette && a.width == b.width && a.top == b.top && a.bottom == b.bottom ? r.art : nil
+    }
+    @MainActor static func drop(_ question: String) { if ready?.question == question { ready = nil } }
+}

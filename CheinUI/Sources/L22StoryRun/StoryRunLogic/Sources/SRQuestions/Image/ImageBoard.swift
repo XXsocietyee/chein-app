@@ -1,6 +1,12 @@
 import Foundation
 import SRCore
 
+/// 照片题进来以前等照片。
+public enum QZImageWait {
+    /// 最多等多久。故事页收走站卡以后 1.5 秒题没开就把卡放回来（`StoryPageView.tell`），要比它短。
+    public static let limit = 1.2
+}
+
 /// 选图：手指贴着图看，镜片在手指上方打开；绕一张图画一圈，圈合上就是回答。照 kinds/image/kind.js。
 /// 圈合上以后等回执：圈稳稳留着，慢慢呼吸，对错都看不出来。
 public struct QZImageBoard: Equatable, Sendable {

@@ -77,6 +77,21 @@ final class ImageTests: XCTestCase {
         } }
         var off = board(); let p = off.layout.photos[2]; off.down(x: p.x, y: p.y); off.up(); var shown = false; for _ in 0..<540 { off.step(1 / 60); shown = shown || off.isDemonstrating }; XCTAssertFalse(shown, "没开掷骰照旧")
     }
+    /// 赢的那一刻照片不断：成品和题里收尾停住的那一刻摆在同一处、同样大，四种宽都一样，换过去看不出来。等照片也不会等到站卡又弹回来。
+    func testTheKeepsakeStandsWhereTheWinningPhotoStopped() {
+        XCTAssertLessThan(QZImageWait.limit, 1.5); XCTAssertGreaterThan(QZImageWait.limit, 0.5)
+        for width in [320.0, 375, 390, 430] { for look in Look.allCases {
+            let c = QZContext(look: look, width: width), ar = [1.33, 0.75, 1, 1.5], items = ar.indices.map { QZItem(id: "o\($0)", text: "") }
+            var d = QZImageDesk(items: items, ratios: ar, context: c, height: 844, phase: .playing); _ = d.choose(1)
+            _ = d.sync(phase: .sending, refusals: 0); XCTAssertNil(d.loop); let events = d.sync(phase: .right(QZVerdict(.right)), refusals: 0)
+            XCTAssertTrue(events.contains(.feel(.right))); let first = d.loop; XCTAssertNotNil(first, "这一刻就能先画成品")
+            for _ in 0..<240 { _ = d.tick(1 / 60) }
+            XCTAssertTrue(d.isSettled); XCTAssertEqual(d.loop, first, "演完还是同一份，先画的用得上")
+            guard let loop = first else { continue }
+            let p = loop.photo, m = d.board.camera, still = QZImageStill.place(loop, context: c), x = p.x * m.zoom + m.x, y = p.y * m.zoom + m.y
+            XCTAssertTrue(x > still.x && x < still.x + still.width && y > still.y && y < still.y + still.height, "\(look) \(width)")
+        } }
+    }
     func testDemoTakesTurnsAndNeverAnswers() {
         var b = board(); XCTAssertTrue(b.isDemonstrating); XCTAssertEqual(submits(run(&b, 5)), []); XCTAssertFalse(b.isDemonstrating); XCTAssertTrue(b.stroke.isEmpty); run(&b, 4.4); XCTAssertTrue(b.isDemonstrating, "五秒没动再来一次")
         b.down(x: 5, y: 5); XCTAssertFalse(b.isDemonstrating); b.up(); var r = board(reduced: true); run(&r, 0.3); XCTAssertEqual(r.stroke.count, 66)

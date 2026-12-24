@@ -112,7 +112,7 @@ public struct StoryRunView: View {
     private var scope: String { "\(page.account ?? "")|\(run?.sessionId ?? page.run ?? "")" }
     private var pet: Pet { .current(run: run, picked: picked) }
     private var skin: Skin { .of(look, palette) }
-    private var chapters: [StoryChapter] { StoryWeave.chapters(page.chapters.map(echoed), run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none) }
+    private var chapters: [StoryChapter] { StoryWeave.chapters(StoryWeave.walked(page.chapters, run: run, kept: Set(kept.keys)).map(echoed), run: run, sideAnswer: page.sideSaid.map { .said([$0]) } ?? .none) }
     private var snapshot: StoryRunSnapshot { StoryRunSnapshot(store.snapshot ?? .off, picked: picked, finished: page.isFinished) }
     private var ending: StoryEnding { StoryWeave.ending(page.ending ?? StoryEnding(id: "", name: "", blocks: [], perfect: nil), run: run) }
     private var rolls: [DieResult] { [run?.start, run?.mid, run?.end].compactMap { $0 } }
@@ -127,7 +127,8 @@ public struct StoryRunView: View {
     /// 进场盖在最上面，底下那一屏早早备着。
     private var stacked: some View {
         ZStack {
-            if isEntering { Color.black.ignoresSafeArea() }
+            // 从一屏到下一屏之间，露出来的永远是这一套的底色，不是系统的白
+            (isEntering ? Color.black : Color(skin.ground)).ignoresSafeArea()
             screens.environment(\.srHushed, isEntering).environment(\.srEntrance, lens).accessibilityHidden(isEntering)
             if isEntering, let launch {
                 StoryEntranceView(input: launch.input, plan: StoryEntrancePlan(look, palette, reduced: reduced || voiceOver), lens: lens, skin: skin, canReveal: host.stage != .flight && isSettled,
@@ -311,7 +312,7 @@ public struct StoryRunView: View {
         if at >= 0 {
             // 头顶那张纸带给这一章的下一站
             let next = nextStop(all), isCarrying = all[at].stops.contains { $0.id == next }
-            StoryPageView(chapter: all[at], snapshot: snapshot, onEvent: handle)
+            StoryPageView(chapter: StoryWeave.oneEntry(all[at], next: next, run: run), snapshot: snapshot, onEvent: handle)
                 .storyPage(StoryPageContext(
                     next: at + 1 < all.count ? .chapter(number: all[at + 1].number, name: all[at + 1].name) : .ending, theme: page.title,
                     firstStop: all[at].stops.first?.id ?? 1, stopsDone: all.reduce(0) { $0 + $1.stops.filter(\.isDone).count },
@@ -446,7 +447,6 @@ public struct StoryRunView: View {
                 stop.state = arriving.look == .waiting ? .checking : .open
                 out.blocks[i].kind = .stop(stop)
             }
-            if kept[stop.id] != nil { if case .done = stop.state {} else { stop.state = .done(.none); out.blocks[i].kind = .stop(stop) } }
             guard stop.state == .done(.none), let one = keep(stop.id), one.question.body.kind != .story else { continue }
             stop.state = .done(StoryHostEcho.answer(one.question, one.answer, word: run?.words.first { $0.stop == stop.id }?.text ?? one.word))
             out.blocks[i].kind = .stop(stop)
@@ -637,7 +637,8 @@ public struct StoryRunView: View {
         }
     }
 
-    private func openStop(_ id: Int, fromPet: Bool = false) {
+    /// `isGathered`：照片等过了，不再等。
+    private func openStop(_ id: Int, fromPet: Bool = false, isGathered: Bool = false) {
         guard !isWorking else { return }
         switch StoryHost.step(id, in: chapters, fromPet: fromPet) {
         case .none: return
@@ -648,6 +649,16 @@ public struct StoryRunView: View {
         }
         if opened?.stop != id {
             guard !given.contains(id), let ask = source.question(id), QZQuestionScreen.canStart(ask.question, look: look) else { source.openOther(id); return }
+            // 照片题：图先到手再进，进来就看得见。故事页等一秒半，这里等得比它短；没到的照旧占着位子等
+            if run != nil, !isGathered, case .image(let items) = ask.question.body, !QZImageShelf.has(items) {
+                isWorking = true
+                Task {
+                    await QZImageShelf.gather(items, limit: QZImageWait.limit)
+                    isWorking = false
+                    if posts.isHere, fromPet || !isWithPet, host.cover == nil { openStop(id, fromPet: fromPet, isGathered: true) }
+                }
+                return
+            }
             turns += 1
             let turn = turns
             opened = Opened(stop: id, ask: ask, glyphs: readingGlyphs(), turn: turn)
