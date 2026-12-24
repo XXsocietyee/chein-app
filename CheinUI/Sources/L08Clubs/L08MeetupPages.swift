@@ -62,7 +62,19 @@ struct ClubEventPage: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ClubArrivalClose(lang: lang, action: close) }
+            .toolbar {
+                ClubArrivalClose(lang: lang, action: close)
+                // r4 phone 1 (zzz-club-event.js): 分享 top right, with the same text as 邀请好友 (sample only: a live
+                // event has no share link yet, so it gets no button).
+                if let event, let text = shareText(event) {
+                    ToolbarItem(placement: .primaryAction) {
+                        ShareLink(item: text) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel(Text(CheinCopy(zh: "分享", en: "Share").text(lang)))
+                    }
+                }
+            }
             .task(id: clubID) {
                 await load()
                 arrivalOpen = await arrival.isOpen()
