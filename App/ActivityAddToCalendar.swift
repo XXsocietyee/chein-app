@@ -1,3 +1,4 @@
+import CheinRoute
 import EventKit
 import EventKitUI
 import SwiftUI
@@ -14,10 +15,9 @@ struct ActivityCalendarDraft: Equatable {
     static func make(summary: ActivitySummary, now: Date = Date()) -> ActivityCalendarDraft? {
         guard E1ActivityState.of(start: summary.startDate, end: summary.endDate, now: now) == .upcoming else { return nil }
         guard let title = ActivityPresentation.nonempty(summary.name) else { return nil }
-        let utc = TimeZone(secondsFromGMT: 0)!
         func parse(_ raw: String?) -> Date? {
             guard let raw, !raw.isEmpty else { return nil }
-            return HomeFeedDate.parse(raw, sourceTimeZone: nil) ?? HomeFeedDate.parse(raw, sourceTimeZone: utc)
+            return HomeFeedDate.parse(raw, sourceTimeZone: CheinZone.beijing)
         }
         guard let start = parse(summary.startDate) else { return nil }
         let end: Date
