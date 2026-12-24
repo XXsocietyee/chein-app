@@ -111,8 +111,7 @@ enum L10LiveCopy {
     static func writeFailure(_ result: L10TeamWriteResult) -> CheinCopy {
         switch result {
         case .rejected(let message, let code):
-            // The reason in our own words; the server's sentence is never shown as sent.
-            return L10Refusal.line(code: code, message: message) ?? L10Refusal.general
+            return L10Refusal.words(code: code, message: message, else: L10Refusal.general)
         case .notSent:
             return CheinCopy(zh: "暂时不能操作，请稍后再试", en: "Not available right now. Try again later")
         case .unknown:
@@ -126,8 +125,8 @@ enum L10LiveCopy {
 }
 
 /// Why the server refused a team write, in our own short words (the HTML's where it has them). From the machine code,
-/// else from a server sentence the app knows; nil when neither says why (then the general line). A lost connection and
-/// an answer that never came are not refusals: they keep their own lines.
+/// else from a server sentence the app knows; another reason is shown as the server wrote it (`words`). A lost connection
+/// and an answer that never came are not refusals: they keep their own lines.
 enum L10Refusal {
     static let general = CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later")
     /// Sent, but the answer never came.
@@ -187,16 +186,34 @@ enum L10Refusal {
         ("已开始", started), ("已开场", started),
         ("买票", ticket), ("持票", ticket), ("本场票", ticket),
         ("邀请已失效", inviteExpired), ("邀请已过期", inviteExpired), ("邀请码已失效", inviteExpired),
-        ("队伍审核中", underReview), ("审核中", pending),
+        ("队伍审核中", underReview), ("申请审核中", pending),
         ("已拒绝", declined),
         ("不公开", notPublic),
         ("停止招募", closed),
-        ("不存在", gone),
+        ("队伍不存在", gone),
     ]
 
     static func line(code: String?, message: String?) -> CheinCopy? {
         if let code, let copy = codes[code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()] { return copy }
         guard let message, !message.isEmpty else { return nil }
         return sentences.first { (entry: (String, CheinCopy)) -> Bool in message.contains(entry.0) }?.1
+    }
+
+    /// The reason in our own words; a reason the app doesn't know as the server wrote it, in the language it is written
+    /// in (the other language says `general`). Never a code, a raw error or a long text.
+    static func words(code: String?, message: String?, else general: CheinCopy) -> CheinCopy {
+        if let known = line(code: code, message: message) { return known }
+        let text: String = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let low: String = text.lowercased()
+        guard !text.isEmpty, text.count <= 80, !low.contains("exception"), !low.contains("error") else { return general }
+        if hasChinese(text) { return CheinCopy(zh: text, en: general.en) }
+        guard let first = text.first, first.isUppercase, text.contains(" "), !text.contains("(") else { return general }
+        return CheinCopy(zh: general.zh, en: text)
+    }
+
+    private static func hasChinese(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }
     }
 }

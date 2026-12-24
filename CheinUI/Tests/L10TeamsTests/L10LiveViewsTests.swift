@@ -66,8 +66,14 @@ import Testing
         #expect(L10FaceMark.live(count: 1, names: [], pictures: [url.absoluteString]) == [.picture(url.absoluteString, name: "")])
     }
 
-    @Test func aRefusalWithoutAKnownReasonSaysTheGeneralLine() {
-        #expect(L10LiveCopy.writeFailure(.rejected(message: "服务器繁忙")) == L10Refusal.general)
+    @Test func aReasonTheAppDoesNotKnowIsKeptOnTheChinesePage() {
+        #expect(L10LiveCopy.writeFailure(.rejected(message: "服务器繁忙")) == CheinCopy(zh: "服务器繁忙", en: L10Refusal.general.en))
+        #expect(L10LiveCopy.writeFailure(.rejected(message: "邀请码不存在")) == CheinCopy(zh: "邀请码不存在", en: L10Refusal.general.en))
+        #expect(L10LiveCopy.writeFailure(.rejected(message: "活动审核中")) == CheinCopy(zh: "活动审核中", en: L10Refusal.general.en))
+        #expect(L10LiveCopy.writeFailure(.rejected(message: "java.lang.NullPointerException: 队员")) == L10Refusal.general)
+    }
+
+    @Test func aRefusalWithoutAReasonSaysTheGeneralLine() {
         #expect(L10LiveCopy.writeFailure(.rejected(message: nil, code: "SOMETHING_NEW")) == L10Refusal.general)
         #expect(L10LiveCopy.writeFailure(.rejected(message: nil)) == L10Refusal.general)
     }
@@ -228,6 +234,11 @@ import Testing
         #expect(line(nil, "邀请已失效") == L10Refusal.inviteExpired)
         #expect(line(nil, "队伍审核中") == L10Refusal.underReview)
         #expect(line(nil, "请先完成实名认证") == L10Refusal.verify)
+        #expect(line(nil, "队伍不存在") == L10Refusal.gone)
+        #expect(line(nil, "申请审核中") == L10Refusal.pending)
+        // Something else that is missing or under review is not the team.
+        #expect(line(nil, "邀请码不存在") == nil)
+        #expect(line(nil, "活动审核中") == nil)
         // A code wins over the sentence; an unknown sentence is no reason.
         #expect(line("TEAM_FULL", "邀请已失效") == L10Refusal.full)
         #expect(line(nil, "系统繁忙") == nil)

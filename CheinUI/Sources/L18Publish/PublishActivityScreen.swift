@@ -80,8 +80,8 @@ struct PublishActivityScreen: View {
     @State private var denyReason: String?
     /// Server / local reason under 活动尚未发布.
     @State private var failNote: CheinCopy?
-    /// The send's answer was lost: no 重试 that could create the event twice; 我的项目 shows whether it arrived.
-    @State private var unconfirmed = false
+    /// What the last send came to, for the banner on step 3.
+    @State private var answer: L18ActivityAnswer
     /// Live cover: the photo picker, the picked item, the upload in flight and the uploaded picture's bytes
     /// (shown in place of the asset picture while `cover` is the uploaded URL).
     @State private var coverPicking = false
@@ -121,8 +121,9 @@ struct PublishActivityScreen: View {
         case collab(String, Int)
     }
 
-    init(state: String) {
+    init(state: String, answer: L18ActivityAnswer = .refused) {
         self.state = state
+        _answer = State(initialValue: answer)
         // One rule at the page itself, whichever link or button led here; the form is never drawn first.
         let closed = state == "normal" && !CheinSessionPage.activityPublishShown && CheinData.resolve(L18PublishData.self) != nil
         _live = State(initialValue: closed ? "region" : state)
@@ -339,10 +340,8 @@ struct PublishActivityScreen: View {
     /// muted (40 %) until the step is complete, still tappable so it can point at what is missing. While publishing
     /// the label gives way to a spinner and the note sits above it.
     private func stepDock(_ index: Int) -> some View {
-        // The answer was lost: the bar opens 我的项目 instead of 发布, which could create the event twice.
-        let check: Bool = index == 2 && unconfirmed && live == "failed"
-        let ready = check || stepErrors(index).isEmpty
-        let title = check ? CheinCopy(zh: "去我的项目", en: "Go to My projects") : index < 2 ? CheinCopy(zh: "下一步", en: "Next") : CheinCopy(zh: "发布", en: "Publish")
+        let ready = stepErrors(index).isEmpty
+        let title: CheinCopy = index < 2 ? CheinCopy(zh: "下一步", en: "Next") : (live == "failed" ? answer : L18ActivityAnswer.refused).publish
         return VStack(spacing: CheinRadius.xs) {
             if busy && index == 2 {
                 L18Label(copy: CheinCopy(zh: "正在发布，请稍候", en: "Publishing, please wait"), style: .caption, color: CheinColor.textSecondary, align: .center)
@@ -351,7 +350,7 @@ struct PublishActivityScreen: View {
             }
             ZStack {
                 CheinButton(busy ? "" : title.text(lang), haptic: ready ? .medium : .warning) {
-                    if check { checkProjects() } else if index < 2 { go(index + 1) } else { submit() }
+                    if index < 2 { go(index + 1) } else { submit() }
                 }
                 .opacity(ready || busy ? 1 : 0.4)
                 // Kept enabled while publishing for the full-brightness spinner: no tap (and no haptic) reaches it,
@@ -832,19 +831,28 @@ struct PublishActivityScreen: View {
     }
 
     private var failedBanner: some View {
-        HStack(alignment: .top, spacing: CheinRadius.s - 2) {
-            // A lost answer is not an error: grey, not red.
-            Image(systemName: unconfirmed && live == "failed" ? "clock" : "exclamationmark.triangle")
+        // A lost answer and an earlier event are no errors: grey, not red.
+        let quiet: Bool = live == "failed" && answer != .refused
+        return HStack(alignment: .top, spacing: CheinRadius.s - 2) {
+            Image(systemName: quiet ? "clock" : "exclamationmark.triangle")
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(unconfirmed && live == "failed" ? CheinColor.textSecondary : CheinColor.destructive)
+                .foregroundStyle(quiet ? CheinColor.textSecondary : CheinColor.destructive)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                if unconfirmed && live == "failed" {
-                    L18Label(copy: CheinCopy(zh: "发布结果暂未确认", en: "Result not confirmed yet"), style: .subhead, weight: .semibold)
-                    L18Label(copy: CheinCopy(zh: "请稍后在我的项目查看，不要重复提交", en: "Check My projects shortly instead of submitting again."), style: .footnote, color: CheinColor.textSecondary)
+                if quiet {
+                    L18Label(copy: answer.title, style: .subhead, weight: .semibold)
+                    L18Label(copy: answer.note, style: .footnote, color: CheinColor.textSecondary)
+                    Group {
+                        if answer == .earlier {
+                            L18PASmallButton(title: CheinCopy(zh: "去我的项目", en: "Go to My projects"), action: { pushPage("my-projects", state: "activities") })
+                        } else {
+                            L18PASmallButton(title: L18Copy.retry, action: submit)
+                        }
+                    }
+                    .padding(.top, CheinRadius.xs / 2)
                 } else {
-                L18Label(copy: live == "net-fail" ? CheinCopy(zh: "保存失败，请重试", en: "Save failed. Please try again") : CheinCopy(zh: "活动尚未发布", en: "Event not published yet"), style: .subhead, weight: .semibold)
-                L18Label(copy: live == "net-fail" ? CheinCopy(zh: "还没确认是否保存成功，再提交一次即可，不会重复保存", en: "Save isn't confirmed yet. Submit again — it won't be saved twice.") : (failNote ?? CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again.")), style: .footnote, color: CheinColor.destructive)
+                L18Label(copy: live == "net-fail" ? CheinCopy(zh: "保存失败，请重试", en: "Save failed. Please try again") : L18ActivityAnswer.refused.title, style: .subhead, weight: .semibold)
+                L18Label(copy: live == "net-fail" ? CheinCopy(zh: "还没确认是否保存成功，再提交一次即可，不会重复保存", en: "Save isn't confirmed yet. Submit again — it won't be saved twice.") : (failNote ?? L18ActivityAnswer.refused.note), style: .footnote, color: CheinColor.destructive)
                 L18PASmallButton(title: L18Copy.retry, tone: .danger, haptic: .warning, action: submit)
                     .padding(.top, CheinRadius.xs / 2)
                 }
@@ -853,7 +861,7 @@ struct PublishActivityScreen: View {
         }
         .padding(.horizontal, CheinRadius.m - 2)
         .padding(.vertical, CheinRadius.s)
-        .background(CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
+        .background(quiet ? CheinColor.raised : CheinColor.destructive.opacity(0.14), in: CheinRadius.continuous(CheinRadius.m))
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.xs / 2)
         .padding(.bottom, CheinRadius.s - 2)
@@ -1705,13 +1713,6 @@ struct PublishActivityScreen: View {
         l18Leave(popAction, dismiss)
     }
 
-    /// After a lost answer: 我的项目 shows whether the event arrived; back here the form can be sent again.
-    private func checkProjects() {
-        pushPage("my-projects", state: "activities")
-        unconfirmed = false
-        live = "step3"
-    }
-
     private func submit() {
         guard !busy else { return }
         focus = nil
@@ -1919,14 +1920,18 @@ struct PublishActivityScreen: View {
             live = "no-permission"
         case .failed(let message):
             // Why it was refused, when the answer says so; else 发布失败，请重试.
-            failNote = L18Reason.words(message, else: CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again."))
-            unconfirmed = false
+            failNote = L18Reason.words(message, else: L18ActivityAnswer.refused.note)
+            answer = .refused
             warnTick += 1
             live = "failed"
         case .unknown:
-            // Not "not published": the answer was lost. No 重试 (it could create a second event).
             failNote = nil
-            unconfirmed = true
+            answer = .lost
+            warnTick += 1
+            live = "failed"
+        case .earlierCreated:
+            failNote = nil
+            answer = .earlier
             warnTick += 1
             live = "failed"
         }
@@ -2796,6 +2801,38 @@ private struct L18PACoverPicture: View {
         #else
         CheinPicture(path)
         #endif
+    }
+}
+
+/// What a send of 发布活动 came to when the form stays open, and its words on step 3.
+enum L18ActivityAnswer: Equatable {
+    /// Not stored: 活动尚未发布 with the reason.
+    case refused
+    /// No clear answer. 重试 sends the same request, which the server stores once.
+    case lost
+    /// An earlier send had stored its event; this form was not stored.
+    case earlier
+
+    var title: CheinCopy {
+        switch self {
+        case .refused: return CheinCopy(zh: "活动尚未发布", en: "Event not published yet")
+        case .lost: return CheinCopy(zh: "发布结果暂未确认", en: "Result not confirmed yet")
+        case .earlier: return CheinCopy(zh: "上次提交的活动已创建", en: "Your earlier event was created")
+        }
+    }
+
+    var note: CheinCopy {
+        switch self {
+        case .refused: return CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again.")
+        // The approved `net-fail` line.
+        case .lost: return CheinCopy(zh: "还没确认是否保存成功，再提交一次即可，不会重复保存", en: "Save isn't confirmed yet. Submit again — it won't be saved twice.")
+        case .earlier: return CheinCopy(zh: "本次内容未提交", en: "This version wasn't submitted.")
+        }
+    }
+
+    /// The bar of step 3.
+    var publish: CheinCopy {
+        self == .earlier ? CheinCopy(zh: "发布为新活动", en: "Publish as a new event") : CheinCopy(zh: "发布", en: "Publish")
     }
 }
 

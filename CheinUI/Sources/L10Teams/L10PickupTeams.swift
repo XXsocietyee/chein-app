@@ -599,8 +599,7 @@ private struct L10PickupCodeSheet: View {
                 case .full: error = CheinCopy(zh: "队伍已满", en: "Team is full").text(lang)
                 case .ended: error = CheinCopy(zh: "本场已结束", en: "This session has ended").text(lang)
                 case .rejected(let message, let code):
-                    // The reason in our own words, never the server's sentence.
-                    error = (L10Refusal.line(code: code, message: message) ?? CheinCopy(zh: "加入失败", en: "Couldn't join")).text(lang)
+                    error = L10Refusal.words(code: code, message: message, else: CheinCopy(zh: "加入失败", en: "Couldn't join")).text(lang)
                 case .signedOut: markSignedOut()
                 case .unknown:
                     // Sent, answer lost: /api/team/my says whether I am in before 重试 is offered.

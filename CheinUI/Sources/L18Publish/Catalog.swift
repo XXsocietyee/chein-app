@@ -117,6 +117,8 @@ public struct L18PublishScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     private let params: [String: String]
+    /// publish-activity's banner in a picture; the page itself sets it from a send.
+    private var answer: L18ActivityAnswer = .refused
 
     public init(pageID: String, state: String, params: [String: String] = [:]) {
         var state: String = state
@@ -132,6 +134,11 @@ public struct L18PublishScreen: View {
                 params = picture == "live-adopt" ? ["from": "12"] : picture == "live-adopt-unknown" ? ["from": "13"] : ["id": "12", "scope": "my"]
             }
             if pageID == "project-edit" { params = ["topicId": "12"] }
+            if pageID == "publish-activity", picture != "live" {
+                // live-lost: the send's answer never came; live-earlier: an earlier send had stored its event.
+                state = "failed"
+                answer = picture == "live-earlier" ? .earlier : .lost
+            }
         }
         #endif
         self.params = params
@@ -190,7 +197,7 @@ public struct L18PublishScreen: View {
                 TemplateEditorScreen(state: state)
             }
         case "publish-activity":
-            PublishActivityScreen(state: state)
+            PublishActivityScreen(state: state, answer: answer)
         case "publish-topic":
             if let topicID = L18TopicSend.topicID(params), CheinData.resolve(L18PublishData.self) != nil {
                 // An existing route (`topicId`): its edit detail, sent through the same editor.

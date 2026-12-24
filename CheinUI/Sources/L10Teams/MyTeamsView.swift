@@ -326,7 +326,7 @@ struct MyTeamsView: View {
                 joinCodeShown = false
                 router.to(CheinLink.to("login"))
             case .failed:
-                joinCodeError = CheinCopy(zh: "网络异常，请稍后重试", en: "No connection. Try again later").text(lang)
+                joinCodeError = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.").text(lang)
                 session.feel(.error)
             }
         }
@@ -400,10 +400,9 @@ struct MyTeamsView: View {
                 session.feel(.warning)
                 session.say(CheinCopy(zh: "队伍已结束", en: "Team has ended"), lang)
             case .rejected(let message, let code):
-                // The reason in our own words, never the server's sentence.
                 session.feel(.error)
-                session.say(L10Refusal.line(code: code, message: message)
-                    ?? CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later"), lang)
+                session.say(L10Refusal.words(code: code, message: message, else:
+                    CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later")), lang)
             case .notSent:
                 session.feel(.error)
                 session.say(CheinCopy(zh: "暂时不能加入，请稍后再试", en: "Can't join right now. Try again later"), lang)
