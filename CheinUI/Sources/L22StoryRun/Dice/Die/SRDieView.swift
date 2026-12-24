@@ -122,18 +122,19 @@ struct SRDieStill: View {
     var body: some View {
         Canvas { c, _ in
             _ = stage.revision
-            if let r = stage.rival?.motion, r.size > 0.001 { draw(c, r.position, r.rotation, r.radius, r.body) }
+            if let r = stage.rival?.motion, r.size > 0.001 { draw(c, r.position, r.rotation, r.radius, 0, r.body) }
             let p = stage.player.motion
-            if p.visible { draw(c, p.position, p.rotation, SRDieMotion.radius, p.body) }
+            if p.visible { draw(c, p.middle, p.rotation, SRDieMotion.radius * p.size, p.near, p.body) }
         }
         .allowsHitTesting(false)
     }
 
-    private func draw(_ c: GraphicsContext, _ at: DGVec3, _ q: SRQuat, _ R: Double, _ b: SRDieBody) {
+    private func draw(_ c: GraphicsContext, _ at: DGVec3, _ q: SRQuat, _ R: Double, _ near: Double, _ b: SRDieBody) {
         typealias M = SRDieMath
         let cam = stage.camera, skin = stage.skin, eye = SRDieGeometry.eye(from: at, camera: cam)
+        let see = SRDieLens.matrix(cam, at: at, near: near)
         func screen(_ v: DGVec3) -> CGPoint {
-            let w = M.add(at, q.rotate(v), R), s = cam.project(DGGround(distance: -w.z, x: w.x), height: w.y)
+            let s = SRDieLens.project(see, M.add(at, q.rotate(v), R), camera: cam)
             return CGPoint(x: s.x, y: s.y)
         }
         let foot = cam.project(DGGround(distance: -at.z, x: at.x)), wide = R * foot.scale * 2
@@ -147,7 +148,7 @@ struct SRDieStill: View {
             path.addLines(f.corners.map { screen(SRDieGeometry.vertices[$0]) })
             path.closeSubpath()
             let shade = 0.28 * (1 - M.clamp(0.5 + 0.5 * n.y + 0.2 * n.z, 0, 1)) + (lit && !mine ? 0.18 : 0)
-            let base = warm || lit && mine ? "#14110f" : skin.body
+            let base = warm ? "#14110f" : lit && mine ? skin.litBody : skin.body
             c.fill(path, with: .color(Self.color(SRDieSkin.mix(base, "#000000", shade))))
             c.stroke(path, with: .color(Self.color(lit && mine ? b.tone : warm ? skin.luck[max(0, min(4, b.luck - 1))] : skin.edge, 0.8)), lineWidth: 1.5)
             // 只写看得正的几面，斜着的写上去也认不出。

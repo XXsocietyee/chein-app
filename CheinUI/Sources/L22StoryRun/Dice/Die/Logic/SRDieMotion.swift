@@ -51,6 +51,9 @@ struct SRDieMotion: Sendable {
     private var turning: (from: SRQuat, to: SRQuat, t: Double, time: Double)?
     private var stand: SRQuat
     private var clock = 0.0, quiet = 0.0
+    /// 手里那颗的镜头。away：停稳以后没再碰过它，收干净了也还算停在场上。
+    private var lens = SRDieLens(), stays = false
+    private var away: Bool { flying || mode == .resting || mode == .idle && stays }
 
     static let radius = SRDieGeometry.radius
     static let floor = SRDieGeometry.inner * SRDieGeometry.radius
@@ -69,6 +72,14 @@ struct SRDieMotion: Sendable {
 
     var home: DGVec3 { DGVec3(0, Self.floor, -camera.distance(atScreenY: camera.line(0.93))) }
     var visible: Bool { mode != .hidden }
+
+    // 只管画的几样；滚、碰、停在哪都还用 position 和 radius。
+    /// 用几成手里那套镜头。
+    var near: Double { lens.near }
+    /// 画多大，1 是它在场上本来的大小。
+    var size: Double { lens.size(camera, z: position.z) }
+    /// 画在哪：画小了还贴着地，拎起来就回到手指那儿。
+    var middle: DGVec3 { DGVec3(position.x, position.y - SRDieLens.sink(size: size, y: position.y), position.z) }
     var flying: Bool { mode == .looping || mode == .rolling }
     /// 落地还在弹的时候也抓得到、转得动，不让人等它停稳。
     var canGrab: Bool { mode == .idle || mode == .resting || mode == .dropping }
@@ -78,7 +89,7 @@ struct SRDieMotion: Sendable {
 
     var tempo: SRDieTempo {
         guard visible else { return .still }
-        if flying || mode == .held || mode == .dropping || mode == .returning || turning != nil || body.moving { return .lively }
+        if flying || mode == .held || mode == .dropping || mode == .returning || turning != nil || body.moving || lens.isMoving(away: away) { return .lively }
         // 停下来没人碰，二十秒以后里面的光也歇了，省电；等玩家动手的时候不歇。
         if reduced { return .still }
         return mode == .idle && inviting || quiet < 20 ? .shimmer : .still
@@ -99,6 +110,8 @@ struct SRDieMotion: Sendable {
         guard mode == .hidden else { return }
         position = home
         rotation = stand
+        stays = false
+        lens.snap(away: false)
         if reduced { mode = .idle; beats.append(.landed(strength: 0)); return }
         mode = .dropping
         lift = falling ? 9 : 1.3
@@ -116,6 +129,7 @@ struct SRDieMotion: Sendable {
         if mode == .resting { body.darken() }
         if turning != nil { turning = nil; beats.append(.turned) }
         mode = .held
+        stays = false
         carry = SRDieCarry(position: position, rotation: rotation)
         target = position
         charge = 0; travel = 0; nextShake = Self.firstShake
@@ -198,6 +212,7 @@ struct SRDieMotion: Sendable {
         rotation = end.rotation
         loop = nil; plan = nil; joined = nil; carry = nil; turning = nil
         mode = .resting
+        lens.snap(away: true)
         heat = nil
         quiet = 0
         body.turn(to: face)
@@ -213,6 +228,8 @@ struct SRDieMotion: Sendable {
         loop = nil; plan = nil; joined = nil; carry = nil
         body.darken()
         body.turn(to: 20)
+        stays = false
+        if reduced { lens.snap(away: false) }
         if reduced { position = home; rotation = stand; mode = .idle; beats.append(.home); return }
         from = (position, rotation)
         let far = SRDieMath.length(SRDieMath.sub(position, home))
@@ -229,6 +246,8 @@ struct SRDieMotion: Sendable {
         guard canGrab else { beats.append(.turned); return }
         let az = atan2(-position.x, -position.z), to = n == 5 ? SRDieGeometry.restCap(azimuth: az) : SRDieGeometry.rest(face: n == 0 ? 20 : n, azimuth: az)
         if mode == .resting { body.darken(); mode = .idle }
+        stays = false
+        if reduced { lens.snap(away: false) }
         body.turn(to: n == 0 ? 20 : n)
         stand = to
         if turning != nil { beats.append(.turned) }
@@ -241,7 +260,7 @@ struct SRDieMotion: Sendable {
         body.darken()
         heat = nil
         if reduced { body.finish() }
-        if mode == .resting { mode = .idle; stand = rotation }
+        if mode == .resting { mode = .idle; stand = rotation; stays = true }
     }
 
     // MARK: 每一帧
@@ -259,6 +278,7 @@ struct SRDieMotion: Sendable {
         case .hidden: break
         }
         switch mode { case .looping, .rolling, .resting, .hidden: break; default: body.attend() }
+        if reduced { lens.snap(away: away) } else { lens.step(dt, away: away) }
         body.tick(dt)
         body.sway(dt, position: position, rotation: rotation, still: reduced)
     }

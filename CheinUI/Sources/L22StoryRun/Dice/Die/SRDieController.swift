@@ -24,7 +24,7 @@ import UIKit
 
     // MARK: DGDieHandle
 
-    var onScreen: (x: Double, y: Double, radius: Double) { Self.onScreen(motion.position, SRDieMotion.radius, motion.camera) }
+    var onScreen: (x: Double, y: Double, radius: Double) { Self.onScreen(motion.middle, SRDieMotion.radius * motion.size, motion.camera) }
 
     func grab() {
         // 正往下落就又被接住：它本来还算拎着，接着拎就是。
@@ -204,7 +204,10 @@ import UIKit
         stage?.wake()
     }
 
-    func canGrab(atX x: Double, y: Double) -> Bool { canBeThrown && SRDieHand.touches(x: x, y: y, die: onScreen) }
+    /// 骰子画小了，能按的地方不跟着小：原来那一圈照旧，再加上现在画着的这一圈。
+    func canGrab(atX x: Double, y: Double) -> Bool {
+        canBeThrown && (SRDieHand.touches(x: x, y: y, die: onScreen) || SRDieHand.touches(x: x, y: y, die: Self.onScreen(motion.position, SRDieMotion.radius, motion.camera)))
+    }
 
     static func onScreen(_ p: DGVec3, _ radius: Double, _ camera: DGCamera) -> (x: Double, y: Double, radius: Double) {
         let s = camera.project(DGGround(distance: -p.z, x: p.x), height: p.y), d = max(0.5, -p.z - camera.push), h = p.y - DGCamera.eye, x = p.x - camera.pan
