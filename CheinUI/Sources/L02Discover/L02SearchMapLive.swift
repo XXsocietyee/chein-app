@@ -146,6 +146,13 @@ enum L02SMLogic {
 
     /// 搜索这片区域 shows once the player moved the map a quarter of the view away from what was searched, or zoomed
     /// out to more than twice the area.
+    /// Only a move by the player counts (`byUser`, `MapCameraPosition.positionedByUser`); `searched` is the region the
+    /// camera really showed once it settled after the app's own move, never the region the app asked for (a phone
+    /// shows a square request about twice as tall).
+    static func showsAreaButton(byUser: Bool, searched: MKCoordinateRegion?, now: MKCoordinateRegion) -> Bool {
+        byUser && movedAway(from: searched, to: now)
+    }
+
     static func movedAway(from searched: MKCoordinateRegion?, to now: MKCoordinateRegion) -> Bool {
         guard let searched else { return false }
         let dLat = abs(now.center.latitude - searched.center.latitude)
@@ -324,6 +331,8 @@ struct L02SearchMapLive: View {
     @State private var position: MapCameraPosition = .automatic
     @State private var camera: MKCoordinateRegion?
     @State private var searched: MKCoordinateRegion?
+    /// The app moved the camera after a search: the next settled region becomes `searched`.
+    @State private var settling = false
     @State private var showArea = false
     @State private var searchingArea = false
     @State private var showsMe = false
@@ -387,7 +396,17 @@ struct L02SearchMapLive: View {
             .environment(\.colorScheme, .dark)
             .onMapCameraChange(frequency: .onEnd) { context in
                 camera = context.region
-                if phase == .ready || phase == .empty, script == nil, !showArea, L02SMLogic.movedAway(from: searched, to: context.region) {
+                guard position.positionedByUser else {
+                    // The app's own move (a search, 定位, a selected pin): the first settled region after a search is
+                    // what was searched; nothing here shows 搜索这片区域.
+                    if settling {
+                        searched = context.region
+                        settling = false
+                    }
+                    return
+                }
+                if phase == .ready || phase == .empty, script == nil, !showArea,
+                   L02SMLogic.showsAreaButton(byUser: true, searched: searched, now: context.region) {
                     showArea = true
                 }
             }
@@ -956,8 +975,9 @@ struct L02SearchMapLive: View {
         listID = places.first?.id
         dropToken += 1
         if moveCamera, let region = L02SMLogic.region(places, centre: centre) {
+            settling = true
+            searched = nil
             withAnimation(motion) { position = .region(region) }
-            searched = region
         } else if let camera {
             searched = camera
         }
@@ -1053,9 +1073,10 @@ struct L02SearchMapLive: View {
                 nearMe = true
                 area = nil
                 let point = CLLocationCoordinate2D(latitude: fix.latitude, longitude: fix.longitude)
+                settling = true
+                searched = nil
                 withAnimation(motion) { position = .region(L02SMLogic.region(around: point, span: nil)) }
                 await load(moveCamera: false)
-                searched = L02SMLogic.region(around: point, span: nil)
             case .denied:
                 showsMe = false
                 denied = true

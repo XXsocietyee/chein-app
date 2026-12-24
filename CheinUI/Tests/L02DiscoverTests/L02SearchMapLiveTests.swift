@@ -124,6 +124,25 @@ import Testing
         #expect(!L02SMLogic.movedAway(from: nil, to: moved))
     }
 
+    @Test func aTallPhoneMapShowsNoButtonUntilThePlayerMoves() {
+        let centre = CLLocationCoordinate2D(latitude: 31.2304, longitude: 121.4737)
+        // Asked for 16 × 16 km; the phone shows 16 km wide and about 35 km high.
+        let asked = MKCoordinateRegion(center: centre, latitudinalMeters: 16_000, longitudinalMeters: 16_000)
+        let shown = MKCoordinateRegion(center: centre, latitudinalMeters: 35_000, longitudinalMeters: 16_000)
+        // The settled region is what was searched: not moved, no button, whoever moved the camera.
+        #expect(!L02SMLogic.showsAreaButton(byUser: false, searched: shown, now: shown))
+        #expect(!L02SMLogic.showsAreaButton(byUser: true, searched: shown, now: shown))
+        // Before it settles there is nothing to compare with.
+        #expect(!L02SMLogic.showsAreaButton(byUser: true, searched: nil, now: shown))
+        // The app's own move (a selected pin near the edge) never shows it.
+        let pinMove = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 31.33, longitude: 121.4737), span: shown.span)
+        #expect(!L02SMLogic.showsAreaButton(byUser: false, searched: shown, now: pinMove))
+        // The player's own pan does.
+        #expect(L02SMLogic.showsAreaButton(byUser: true, searched: shown, now: pinMove))
+        // The asked square alone would have misfired against the tall view.
+        #expect(L02SMLogic.movedAway(from: asked, to: shown))
+    }
+
     // MARK: pin spacing (44 pt)
 
     @Test func closePinsAreFannedApartByAtLeastATarget() {
