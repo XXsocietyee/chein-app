@@ -77,6 +77,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     let petSlot: (QZPetVisit, Bool) -> PetSlot, feelSlot: (QZShellFeel) -> FeelSlot
     @Environment(\.accessibilityReduceMotion) private var systemReduced
     @Environment(\.qzStoryScope) private var storyScope
+    @Environment(\.storyNetBacks) private var netBacks
 
     /// 系统字号放大了多少，乘 100。
     @ScaledMetric(relativeTo: .body) private var hundred: Double = 100
@@ -196,6 +197,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             if shell.stage != .landing, shell.stage != .closed { reopen() }
         }
         .onChange(of: returning) { _, on in if on { goBack() } }
+        // 收起来的那道不替他交：等他再点开
+        .onChange(of: netBacks) { if shown, !returning { model.netBack() } }
         .onChange(of: hearts) { _, value in model.hearts = value }
         .onChange(of: context) { _, value in model.context = value }
         .onChange(of: layout) { _, value in model.layout = value }
