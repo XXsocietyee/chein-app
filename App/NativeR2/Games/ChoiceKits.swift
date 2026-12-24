@@ -70,19 +70,21 @@ import UIKit
                     .accessibilityLabel(Text(verbatim: option.label))
                     .accessibilityAddTraits(pick.wrappedValue == option.id ? .isSelected : [])
                     .accessibilityIdentifier("playkit.branch.option." + option.id)
+                    // On the tapped row, not on the Section: a dialog on a multi-row Section is asked for once per row.
+                    .confirmationDialog(Text(verbatim: option.label),
+                                        isPresented: Binding(get: { confirming?.id == option.id },
+                                                             set: { if !$0, confirming?.id == option.id { confirming = nil } }),
+                                        titleVisibility: .visible) {
+                        Button("playkit.branch.confirmPick") {
+                            confirming = nil
+                            context.submit("CHOOSE", ["optionId": .string(option.id)])
+                        }
+                        .accessibilityIdentifier("playkit.branch.confirm")
+                        Button("playkit.cancel", role: .cancel) { confirming = nil }
+                    }
                 }
             } header: {
                 Text("nativeR2.gamesB.branch.choose")
-            }
-            .confirmationDialog(Text(verbatim: confirming?.label ?? ""),
-                                isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-                                titleVisibility: .visible, presenting: confirming) { option in
-                Button("playkit.branch.confirmPick") {
-                    confirming = nil
-                    context.submit("CHOOSE", ["optionId": .string(option.id)])
-                }
-                .accessibilityIdentifier("playkit.branch.confirm")
-                Button("playkit.cancel", role: .cancel) { confirming = nil }
             }
         }
         if ended {
