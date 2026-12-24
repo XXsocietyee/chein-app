@@ -28,3 +28,26 @@ import Testing
     #expect(!PostFeedPage.keepsShown(.failed(message: ""), after: failed))
     #expect(!PostFeedPage.keepsShown(.loading, after: failed))
 }
+
+/// Check 7: a pull to refresh on 首页 keeps a section or count that did not come back, and shows what did.
+@Test func homeRefreshKeepsWhatDidNotComeBack() {
+    let old = L01LiveHomeCard(id: "1", isActivity: false, title: "老城")
+    let new = L01LiveHomeCard(id: "2", isActivity: true, title: "夜行")
+    var shown = L01HomeContent.empty
+    shown.reco = [old]
+    shown.nearby = [old]
+    shown.unread = 3
+    shown.tickets = 1
+    var next = L01HomeContent.empty
+    next.reco = [new]
+    next.unread = nil
+    next.tickets = 2
+    let result = L01HomeContent.refreshed(shown, with: next, reco: .loaded([new]), nearby: .failed(message: ""), passFailed: true)
+    #expect(result.reco == [new])
+    #expect(result.nearby == [old])
+    #expect(result.unread == 3)
+    #expect(result.tickets == 2)
+    #expect(result.pass == shown.pass)
+    let emptied = L01HomeContent.refreshed(shown, with: L01HomeContent.empty, reco: .empty, nearby: .empty, passFailed: false)
+    #expect(emptied.reco.isEmpty && emptied.nearby.isEmpty)
+}
