@@ -58,7 +58,7 @@ struct L17TopicPreview: View {
                 L17TplPage(title: L17Copy("主题模板", "Topic template")) { _ in
                     L17TplStateBlock(
                         symbol: "wifi.slash",
-                        title: L17Copy("主题模板没能加载", "Couldn’t load this template"),
+                        title: L17Copy("主题模板加载失败", "Couldn’t load this template"),
                         detail: L17Copy("检查网络后重试", "Check your connection and try again"),
                         actionTitle: L17Copy("重试", "Try again")
                     ) {

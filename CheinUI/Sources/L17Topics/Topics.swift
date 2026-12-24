@@ -2029,7 +2029,7 @@ struct L17TopicDetail: View {
                 ? copy.en.replacingOccurrences(of: "About ", with: "").replacingOccurrences(of: " in a straight line", with: "")
                 : copy.zh.replacingOccurrences(of: "直线约 ", with: "")
         }
-        return Button(action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
+        return L17TdStopLink(opens: !liveMode, style: CheinPaperRowPress(), action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
             HStack(spacing: 14) {
                 ZStack {
                     if done {
@@ -2077,7 +2077,6 @@ struct L17TopicDetail: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(CheinPaperRowPress())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(L17Copy("站点 \(number) \(node.name.zh)", "Stop \(number), \(node.name.en)").text(lang)))
         .accessibilityValue(Text(done ? L17Copy("已点亮", "Lit").text(lang) : ""))
@@ -2144,7 +2143,7 @@ struct L17TopicDetail: View {
     }
 
     private func nodeRow(_ node: L17Node, number: Int) -> some View {
-        Button(action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
+        L17TdStopLink(opens: !liveMode, style: L17PressStyle(), action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
             HStack(spacing: CheinRadius.s) {
                 Text("\(number)")
                     .font(.chein(.footnote, weight: .heavy))
@@ -2170,9 +2169,26 @@ struct L17TopicDetail: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .contentShape(Rectangle())
         }
-        .buttonStyle(L17PressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(L17Copy("站点 \(number) \(node.name.zh)", "Stop \(number), \(node.name.en)").text(lang)))
+    }
+}
+
+/// A route stop: pushes poi-detail in previews. poi-detail works live only with the city node's `poiId`, and a live
+/// topic stop carries a topic node id (lane `live-…-ch…-n…`), so it would say 找不到这个节点: there the row is plain.
+private struct L17TdStopLink<Label: View, Style: ButtonStyle>: View {
+    let opens: Bool
+    let style: Style
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        if opens {
+            Button(action: action, label: label)
+                .buttonStyle(style)
+        } else {
+            label()
+        }
     }
 }
 
