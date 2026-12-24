@@ -41,3 +41,15 @@ private func slice(_ text: String, from start: String, to end: String) throws ->
     let proof = try slice(text, from: "private var captureScreen", to: "private func scoring(")
     #expect(proof.contains(".modifier(L20ScanDim())"))
 }
+
+// 2. poi-challenge: 提交 while off was grey text on a grey capsule (opacity on the label and the fill apart).
+@Test func playBusyButtonsDimAsOneLayerWhenOff() throws {
+    for (file, start, end) in [("FidAKit.swift", "struct FidABusyButton", "private struct FidAPressStyle"),
+                               ("FidEViews.swift", "struct FidEBusyButton", "struct FidEPackRays")] {
+        let body = try slice(try l20Source(file), from: start, to: end)
+        let dim = try #require(body.range(of: ".opacity(CheinButton.capsuleOpacity(isEnabled: enabled"), "\(start) has no kit dim")
+        let group = try #require(body.range(of: ".compositingGroup()"), "\(start) dims without .compositingGroup()")
+        #expect(group.upperBound <= dim.lowerBound)
+        #expect(!body.contains(".opacity(enabled ?"), "\(start) still dims with its own value")
+    }
+}
