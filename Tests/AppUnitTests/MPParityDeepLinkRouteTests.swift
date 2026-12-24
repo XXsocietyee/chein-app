@@ -44,6 +44,27 @@ import XCTest
         XCTAssertNil(request("subpackageMember/market/passes/index"))
     }
 
+    /// std-poi-detail-1223: a place link (share link or MP page) opens the native poi-detail with the node id, a challenge
+    /// link the native poi-challenge; a photo prefill keeps the reviewed page.
+    func testPlaceAndChallengeLinksOpenTheNativePages() throws {
+        func request(_ path: String, _ query: [String: String] = [:]) -> CheinOpenRequest? {
+            MiniProgramPageLink(path: path, query: query).flatMap { NativeSessionLinkPage.request($0) }
+        }
+        let place = try XCTUnwrap(NativeContentTarget(kind: .poi, id: 42))
+        XCTAssertEqual(NativeSessionLinkPage.request(place)?.page, "poi-detail")
+        XCTAssertEqual(NativeSessionLinkPage.request(place)?.params, ["id": "42"])
+        XCTAssertEqual(request("subpackageRoam/poi-detail/index", ["poiId": "42"])?.params, ["id": "42"])
+        XCTAssertEqual(request("subpackageRoam/poi-detail/index", ["poiId": "42"])?.page, "poi-detail")
+        XCTAssertEqual(request("pages/play/poi-challenge/index", ["poiId": "42"])?.page, "poi-challenge")
+        XCTAssertEqual(request("pages/play/poi-challenge/index", ["poiId": "42"])?.params, ["poiId": "42"])
+        XCTAssertNil(request("pages/play/poi-challenge/index", ["poiId": "42", "photo": "https://img.example/a.jpg"]))
+        XCTAssertNil(request("pages/play/poi-challenge/index"))
+        let session = try XCTUnwrap(NativeContentTarget(kind: .roamSession, id: 42))
+        XCTAssertNil(NativeSessionLinkPage.request(session))
+        XCTAssertNil(NativeSessionLinkPage.canonicalID("07"))
+        XCTAssertEqual(NativeSessionLinkPage.canonicalID("7"), 7)
+    }
+
     func testGiftAndJourneyLandingAreReachable() {
         let gift = MiniProgramPageLink(path: "/subpackageMember/market/gift/index", query: ["token": "gift-token"])!
         XCTAssertEqual(MPParityRoute(link: gift), .gift(token: "gift-token"))

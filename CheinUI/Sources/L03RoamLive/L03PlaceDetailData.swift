@@ -26,11 +26,18 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
     /// GCJ-02 in mainland China, as the roam data uses (`PlaceCardPlace`).
     public let latitude: Double?
     public let longitude: Double?
+    /// The merchant behind the node (`merchantId` > 0); nil for an official place (std-poi-detail-1223).
+    public let merchantID: Int?
+    /// The node is published (`status` 1): only then are check-in and the challenge offered.
+    public let published: Bool
+    /// How a visit is checked (`validationMethod`, `photoRequired`, the quiz, `radiusM`).
+    public let checkIn: L03CheckInRule
 
     public init(
         id: Int, name: String, merchantName: String?, address: String?, description: String?, tags: [String],
         challengeTitle: String?, completed: Bool, pendingRedeem: Bool, favourited: Bool, rating: String?,
-        latitude: Double?, longitude: Double?
+        latitude: Double?, longitude: Double?, merchantID: Int? = nil, published: Bool = true,
+        checkIn: L03CheckInRule = .plain
     ) {
         self.id = id
         self.name = name
@@ -45,6 +52,9 @@ public struct L03LivePlaceDetail: Equatable, Sendable {
         self.rating = Self.clean(rating)
         self.latitude = latitude
         self.longitude = longitude
+        self.merchantID = merchantID.flatMap { $0 > 0 ? $0 : nil }
+        self.published = published
+        self.checkIn = checkIn
     }
 
     public var located: Bool { latitude != nil && longitude != nil }

@@ -502,8 +502,17 @@ struct L04Router: View {
                 // Every way in asks the gate; a link that still lands here while it is closed says so at once.
                 if CheinCityStampGate.isOpen { CityStampPage(state: state, params: params) } else { CityStampClosedPage() }
             case "citynode-code":
-                CityCodePage(state: state, params: params, hosted: sessionPage != nil)
-                    .id(sessionPage != nil)
+                // std-poi-detail-1223: hosted with the app's code source and a node id, the server's code; otherwise the
+                // missing-param box (hosted) or the sample card (previews). `@live` (DEBUG): the live page, scripted.
+                if L04CityCodeLiveSample.shows(state) {
+                    CityCodeLivePage(data: L04CityCodeLiveSample.data, poiID: L04CityCodeLiveSample.poiID)
+                } else if sessionPage != nil, let code = L04CityCodeWire.data, let poi = L04CityCodeWire.poiID(params["poiId"]) {
+                    CityCodeLivePage(data: code, poiID: poi)
+                        .id(poi)
+                } else {
+                    CityCodePage(state: state, params: params, hosted: sessionPage != nil)
+                        .id(sessionPage != nil)
+                }
             case "tools-monthly-recap": MonthlyPage(state: state)
             case "tools-goals": GoalsPage(state: state)
             case "tools-anniversary": AnniversaryPage(state: state)

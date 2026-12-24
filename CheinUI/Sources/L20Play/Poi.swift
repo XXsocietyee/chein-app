@@ -15,7 +15,7 @@ struct PoiChallengePage: View {
     @State private var finished = 0
 
     /// Live data when the app registered it; nil keeps the prototype sample (previews, CheinHost, tests).
-    private var data: L20PlayData? { CheinData.resolve(L20PlayData.self) }
+    private var data: L20PlayData? { l20PoiData() }
 
     @ViewBuilder var body: some View {
         PlayScreen(navTitle: "") {

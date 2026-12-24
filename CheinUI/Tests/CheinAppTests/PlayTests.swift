@@ -62,6 +62,15 @@ import Testing
     #expect(L04RootParams.filter("roam-passport", ["ts": "1"]).isEmpty)
 }
 
+/// std-poi-detail-1223: the place page's challenge card opens poi-challenge with the node; play-merchant keeps its id.
+/// No other key reaches the play lane.
+@Test func placeChallengeKeepsItsNode() {
+    #expect(L20RootParams.filter("poi-challenge", ["poiId": "42", "id": "1", "name": "河畔咖啡"]) == ["poiId": "42"])
+    #expect(L20RootParams.filter("play-merchant", ["id": "7", "poiId": "42"]) == ["id": "7"])
+    #expect(L20RootParams.filter("play-circle", ["poiId": "42", "id": "1"]).isEmpty)
+    #expect(L20RootParams.filter("poi-challenge", [:]).isEmpty)
+}
+
 /// A place card opened from another area gets every key of `PlaceCardPlace.Key`, and nothing else.
 @Test func placeCardKeepsExactlyItsPlaceKeys() {
     let keys = ["name", "sub", "lat", "lng", "addr", "phone", "open", "photo", "meet", "tz", "poi", "fav", "roam"]
