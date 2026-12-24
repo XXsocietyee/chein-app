@@ -7,7 +7,7 @@ public enum AccountPhoneLinkWork: Equatable { case sendingCode, linking, joining
 
 /// The line under the field (storyboard section 2).
 public enum AccountPhoneLinkIssue: Equatable {
-    case invalidPhone, wrongCode, tooManyTries, dailyLimit, codeTooSoon, network, busy, refused, storage
+    case invalidPhone, wrongCode, tooManyTries, dailyLimit, codeTooSoon, codeNotSent, network, busy, refused, storage
 }
 
 /// The one alert over the form.
@@ -197,7 +197,7 @@ public final class AccountPhoneLinkFlow {
         case .invalidPhone, .smsRegionUnavailable: return .invalidPhone
         default: break
         }
-        if case .businessCode? = error as? APIError { return .refused }
+        if case .businessCode? = error as? APIError { return .codeNotSent }
         return .network
     }
 
