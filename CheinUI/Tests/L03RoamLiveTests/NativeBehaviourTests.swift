@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import L03RoamLive
 
@@ -7,4 +8,18 @@ import Testing
     #expect(name.zh == "给队长的话")
     #expect(!name.en.isEmpty)
     #expect(name.zh != L03NearbyLive.applyHint.zh)
+}
+
+/// Source guard, check 6: every roam sheet with a text field lets a scroll put the keyboard away.
+@Test func roamFieldSheetsDismissTheKeyboardOnScroll() throws {
+    let here = URL(fileURLWithPath: #filePath)
+    let sources = here.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/L03RoamLive")
+    for file in ["RoamNearbyView.swift", "POIDetailLiveParts.swift", "L03PlaceSafety.swift"] {
+        let text = try String(contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+        let fields = text.components(separatedBy: "TextField(").count - 1
+        let dismissals = text.components(separatedBy: ".scrollDismissesKeyboard(").count - 1
+        #expect(fields > 0, "\(file) has no text field")
+        #expect(dismissals >= fields, "\(file): \(fields) fields, \(dismissals) scroll dismissals")
+    }
 }
