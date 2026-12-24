@@ -670,6 +670,8 @@ enum AccountTint {
     static let photoGround = Color(red: 229 / 255, green: 229 / 255, blue: 234 / 255)
 }
 
+/// A bar button: every caller puts it in a `ToolbarItem` (through `AccountNav`), where the system draws the glass
+/// button around it. A plain symbol, as `L04Header` does it; a disc of its own would be a second ring (pictures 27).
 struct AccountIconButton: View {
     @EnvironmentObject private var hub: AccountHub
     let systemImage: String
@@ -683,15 +685,8 @@ struct AccountIconButton: View {
             action()
         } label: {
             Image(systemName: systemImage)
-                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                // proto .glass-btn: 44 pt glass circle with a 0.5 pt edge (bare only for the back chevron).
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
-                .contentShape(Circle())
         }
-        .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(hub.text(label)))
         .cheinHaptic(.light, trigger: taps)
     }
@@ -704,6 +699,8 @@ struct AccountNav: View {
     var showsBack: Bool = true
     var title: CheinCopy? = nil
     var trailing: AnyView? = nil
+    /// `trailing` is a status, not a button (support request 处理中): no system glass behind it.
+    var trailingIsStatus: Bool = false
     /// Clear bar over a hero: the inline title appears once the hero name scrolls past.
     var hero: Bool = false
 
@@ -740,9 +737,26 @@ struct AccountNav: View {
                 }
                 if let trailing {
                     ToolbarItem(placement: .l15Trail) { trailing }
+                        .l15BareStatus(trailingIsStatus)
                 }
             }
             .modifier(AccountBackVisibility(hidden: !showsBack))
+    }
+}
+
+extension ToolbarContent {
+    /// A status in the bar is no button: iOS 26 draws no glass behind it (as `l13OwnGlass` in L13Orders).
+    @ToolbarContentBuilder
+    func l15BareStatus(_ bare: Bool) -> some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            if bare {
+                self.sharedBackgroundVisibility(.hidden)
+            } else {
+                self
+            }
+        } else {
+            self
+        }
     }
 }
 

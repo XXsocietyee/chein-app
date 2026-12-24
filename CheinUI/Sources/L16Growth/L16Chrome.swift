@@ -201,15 +201,6 @@ struct L16Press: ButtonStyle {
     }
 }
 
-/// `.glass-btn:active{transform:scale(.9)}` on the spring curve.
-struct L16GlassPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.9 : 1)
-            .animation(CheinMotion.press, value: configuration.isPressed)
-    }
-}
-
 struct L16Page<Content: View>: View {
     @Environment(\.cheinLang) private var lang
     @EnvironmentObject private var bus: L16Bus
@@ -277,6 +268,8 @@ struct L16Page<Content: View>: View {
     }
 }
 
+/// A bar button: every caller is an `L16Page` trail, a `ToolbarItem`, where the system draws the glass button. A plain
+/// symbol, as `L04Header` does it; a disc of its own would be a second ring (pictures 27).
 struct L16IconButton: View {
     @Environment(\.cheinLang) private var lang
     let systemName: String
@@ -290,13 +283,7 @@ struct L16IconButton: View {
             action()
         } label: {
             Image(systemName: systemName)
-                .font(.chein(.body, weight: .semibold))
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.secondaryFill, lineWidth: 0.5))
-                .contentShape(Circle())
         }
-        .buttonStyle(L16GlassPress())
         .foregroundStyle(CheinColor.textPrimary)
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(.selection, trigger: taps)

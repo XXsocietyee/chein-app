@@ -295,7 +295,7 @@ private struct SupportRequestDetailScreen: View {
 
     var body: some View {
         AccountScreen(ground: .settings) {
-            AccountNav(trailing: detail.map { AnyView(SupportRequestChip(status: $0.summary.status).environmentObject(hub)) })
+            AccountNav(trailing: detail.map { AnyView(SupportRequestChip(status: $0.summary.status).environmentObject(hub)) }, trailingIsStatus: true)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.bottom, CheinSpace.sectionTop)

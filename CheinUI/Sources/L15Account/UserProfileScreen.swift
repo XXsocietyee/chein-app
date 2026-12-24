@@ -1048,15 +1048,10 @@ private struct MemberShareButton: View {
 
     var body: some View {
         ShareLink(item: url, subject: Text(title), message: Text(title)) {
+            // In the bar (`navButtons`): a plain symbol, the system draws the glass (pictures 27).
             Image(systemName: "square.and.arrow.up")
-                .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
-                .contentShape(Circle())
         }
-        .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text(label))
     }
 }
