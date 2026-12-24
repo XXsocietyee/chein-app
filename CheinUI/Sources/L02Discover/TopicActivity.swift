@@ -133,7 +133,7 @@ struct L02TopicList: View {
         withAnimation(CheinMotion.push) { liveChips = names }
     }
 
-    /// Live pull-to-refresh: the 正在更新推荐主题… pill while the first page is read again.
+    /// Live pull-to-refresh: the 更新中… pill while the first page is read again.
     private func refreshLive() async {
         guard L02Live.data != nil else { return }
         if current == "normal" || current == "offline" {
@@ -261,12 +261,12 @@ struct L02TopicList: View {
     private var listBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             if current == "refreshing" {
-                L02TARefreshPill(text: CheinCopy(zh: "正在更新推荐主题…", en: "Updating recommended themes…").text(lang))
+                L02TARefreshPill(text: L02TACopy.updating.text(lang))
             }
             cards
                 // The prototype redraws the list on every chip tap, so the cards fly in again.
                 .id(chip)
-            Text((liveMore ? L02Copy.loadingMore : L02Copy.noMoreDot).text(lang))
+            Text((liveMore ? L02Copy.loadingMore : L02TACopy.noMore).text(lang))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textTertiary)
                 .onAppear {
@@ -451,7 +451,7 @@ struct L02ActivityList: View {
         }
     }
 
-    /// Live pull-to-refresh: the 正在更新活动列表… pill while the list is read again.
+    /// Live pull-to-refresh: the 更新中… pill while the list is read again.
     private func refreshLive() async {
         guard L02Live.data != nil else { return }
         if current == "normal" {
@@ -640,7 +640,7 @@ struct L02ActivityList: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if current == "refreshing" {
-                    L02TARefreshPill(text: CheinCopy(zh: "正在更新活动列表…", en: "Updating event list…").text(lang))
+                    L02TARefreshPill(text: L02TACopy.updating.text(lang))
                 }
                 eventList
                     // The prototype redraws on every tab tap and keystroke, so the cards rise again.
@@ -881,6 +881,14 @@ fileprivate enum L02TALayout {
     static let endTop: CGFloat = CheinSpace.side + CheinRadius.xs / 2
     /// `.state-box .ico` 56 pt disc.
     static let iconDisc: CGFloat = CheinSpace.cta + CheinRadius.xs / 2
+}
+
+/// This page's own words (zzz-a1-1219f.js `topic-list` / `activity-list`); L02Copy.noMoreDot stays for the other pages.
+fileprivate enum L02TACopy {
+    /// `.a1-upd`: 更新中… (both lists).
+    static let updating = CheinCopy(zh: "更新中…", en: "Updating…")
+    /// `.a1-endrow`: 没有更多了.
+    static let noMore = CheinCopy(zh: "没有更多了", en: "No more")
 }
 
 fileprivate enum L02TASymbol {

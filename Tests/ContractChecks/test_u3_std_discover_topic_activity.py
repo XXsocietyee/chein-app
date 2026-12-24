@@ -64,5 +64,19 @@ class ActivityListSignInTests(unittest.TestCase):
         self.assertIn('var l02SignedIn: Bool { get }', read('CheinUI/Sources/L02Discover/L02DiscoverData.swift'))
 
 
+class TopicActivityCopyTests(unittest.TestCase):
+    def test_refresh_pill_says_updating_on_both_lists(self):
+        src = read()
+        self.assertIn('static let updating = CheinCopy(zh: "更新中…", en: "Updating…")', src)
+        self.assertEqual(src.count('L02TARefreshPill(text: L02TACopy.updating.text(lang))'), 2)
+        self.assertNotIn('正在更新推荐主题', src)
+        self.assertNotIn('正在更新活动列表', src)
+
+    def test_end_row_says_no_more_without_dots(self):
+        src = read()
+        self.assertIn('static let noMore = CheinCopy(zh: "没有更多了", en: "No more")', src)
+        self.assertIn('Text((liveMore ? L02Copy.loadingMore : L02TACopy.noMore).text(lang))', topic_list())
+        self.assertNotIn('noMoreDot).text', src)
+
 if __name__ == '__main__':
     unittest.main()
