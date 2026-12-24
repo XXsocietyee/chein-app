@@ -49,8 +49,7 @@ final class PlayDirectorCommandBodyTests: XCTestCase {
     func testPublicListIsTheReviewedSet() {
         XCTAssertTrue(PlayDirectorGate.admitsClubView)
         XCTAssertEqual(PlayDirectorGate.admittedActions,
-                       [.prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .reject, .takeover])
-        XCTAssertFalse(PlayDirectorGate.admittedActions.contains(.resume))
+                       [.prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .resume, .reject, .takeover])
     }
 
     /// The body check accepts exactly the actions in the public list, each with the builder's own body.
@@ -175,8 +174,18 @@ final class PlayDirectorCommandBodyTests: XCTestCase {
         }
         body["action"] = 1
         XCTAssertFalse(PlayDirectorCommandBody.accepts(try data(body)))
-        // CLUB_STATION_RESUME with the builder's own exact body stays closed.
-        XCTAssertFalse(PlayDirectorCommandBody.accepts(try Self.body(Self.sample(.resume))))
+    }
+
+    /// CLUB_STATION_RESUME names one stop and carries nothing else: no stop, stop 0 or a reason is refused.
+    func testResumeBody() throws {
+        let valid = try object(try Self.body(Self.sample(.resume)))
+        XCTAssertTrue(PlayDirectorCommandBody.accepts(try data(valid)))
+        for node in [NSNull(), 0, -7, "7"] as [Any] {
+            var other = valid; other["nodeId"] = node
+            XCTAssertFalse(PlayDirectorCommandBody.accepts(try data(other)), "\(node)")
+        }
+        var reason = valid; reason["payload"] = ["reason": "恢复"]
+        XCTAssertFalse(PlayDirectorCommandBody.accepts(try data(reason)))
     }
 
     /// Each admitted action with one key too many, one key missing and one wrong type, in the payload and the envelope.

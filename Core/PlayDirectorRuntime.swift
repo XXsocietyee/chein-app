@@ -73,9 +73,10 @@ public enum PlayDirectorAction: String, CaseIterable, Identifiable {
 public enum PlayDirectorGate {
     /// `GET api/game/session/view` with exactly `activityId` (positive) and `perspective=CLUB`.
     public static let admitsClubView: Bool = true
-    /// `POST api/game/session/command` with `PlayDirectorCommandBody`. CLUB_STATION_RESUME has no button in the approved page.
+    /// `POST api/game/session/command` with `PlayDirectorCommandBody`. CLUB_STATION_RESUME opens a paused stop again: the page
+    /// shows it in the place of 暂停本站 while the stop is paused.
     public static let admittedActions: Set<PlayDirectorAction> = [
-        .prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .reject,
+        .prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .resume, .reject,
         // Only while the server limits a takeover to the event's leader and that event's roles.
         .takeover
     ]
