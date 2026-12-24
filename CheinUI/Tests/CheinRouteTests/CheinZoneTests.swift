@@ -42,6 +42,23 @@ private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
     #expect(CheinZone.beijing.identifier == "Asia/Shanghai")
 }
 
+/// QA-437: an event without a zone. China market: Beijing time wherever the phone is. US market: the phone's zone.
+@Test func eventWithoutAZoneFollowsTheMarket() {
+    #expect(CheinZone.eventFallback(phone: newYork, market: "CN").identifier == "Asia/Shanghai")
+    #expect(CheinZone.eventFallback(phone: newYork, market: "US").identifier == "America/New_York")
+    #expect(CheinZone.eventFallback(phone: newYork, market: nil).identifier == "America/New_York")
+    #expect(CheinZone.place(nil, phone: newYork, market: "CN").identifier == "Asia/Shanghai")
+    #expect(CheinZone.place("Not/AZone", phone: newYork, market: "CN").identifier == "Asia/Shanghai")
+    #expect(CheinZone.place("America/New_York", phone: shanghai, market: "CN").identifier == "America/New_York")
+}
+
+/// The server's text is China time in both markets: a US phone shows it converted, never the raw text.
+@Test func eventTextIsReadAsChinaTimeInBothMarkets() {
+    let sent = "2026-12-21 08:30:00"
+    #expect(CheinZone.wallText(sent, in: CheinZone.eventFallback(phone: newYork, market: "US")) == "2026-12-20 19:30:00")
+    #expect(CheinZone.wallText(sent, in: CheinZone.eventFallback(phone: newYork, market: "CN")) == sent)
+}
+
 @Test func playerZoneIsThePhonesZone() {
     #expect(CheinZone.player.identifier == TimeZone.current.identifier)
 }

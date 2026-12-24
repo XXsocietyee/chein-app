@@ -1,5 +1,6 @@
 import Foundation
 import CheinDesign
+import CheinRoute
 
 /// 同伴席位: a seat a friend gave and this player claimed (MP signup `subpackageMember/signup/index.js` 293–300,
 /// approved card `ticketing-b/00-shared.js` w5). It has no order of its own: no entry code, no order, no refund,
@@ -14,16 +15,17 @@ public enum L13CompanionSeat {
 
     /// The card for one claimed seat; nil without an invitation id, or once `usableUntil` has passed (an expired
     /// ticket leaves the wallet, MP 票夹 F13 `isWalletUsable`). An unreadable `usableUntil` keeps the seat, without
-    /// 剩 N 天.
+    /// 剩 N 天. `zone`: the zone the expiry is shown in, as on the other tickets (tests pass one).
     public static func ticket(invitationID: String, ownerID: String, ownerType: Int, title: String, coverURL: String,
-                              usableUntil: String, now: Date = Date()) -> L13Ticket? {
+                              usableUntil: String, now: Date = Date(),
+                              zone: TimeZone = CheinZone.eventFallback()) -> L13Ticket? {
         let invitation = invitationID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !invitation.isEmpty else { return nil }
         let until = sourceDate(usableUntil)
         if let until, until < now { return nil }
         let sub = until.map { subline(daysLeft: daysLeft(until: $0, now: now)) } ?? line
         // The expiry line as the other live tickets write it, only from a date that reads.
-        let shown = until == nil ? nil : short(usableUntil.trimmingCharacters(in: .whitespacesAndNewlines))
+        let shown = until == nil ? nil : short(CheinZone.wallText(usableUntil.trimmingCharacters(in: .whitespacesAndNewlines), in: zone))
         let expiry: CheinCopy? = shown.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmedTitle.isEmpty ? "—" : trimmedTitle
