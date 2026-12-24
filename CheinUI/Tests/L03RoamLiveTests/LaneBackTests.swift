@@ -22,3 +22,23 @@ import Testing
     #expect(L03Back.hidesSystemBack(isRoot: false, pushed: true, enabled: false))
     #expect(L03Back.hidesSystemBack(isRoot: true, pushed: true, enabled: false))
 }
+
+// ui-1 on #1102: full-screen pages hide the bar, so UIKit does not begin the swipe on its own.
+@Test func fullScreenPagesSwipeBackWheneverAPopIsThere() {
+    // roam-map / roam-nearby / the live walk as the first page the frame pushed.
+    #expect(L03Back.swipe(isRoot: true, pushed: true) == true)
+    // Pushed inside the lane.
+    #expect(L03Back.swipe(isRoot: false, pushed: true) == true)
+    // At the bottom of the stack: UIKit's rule.
+    #expect(L03Back.swipe(isRoot: true, pushed: false) == nil)
+}
+
+@Test func theWalkHoldsTheSwipeWhereItsBackAsks() {
+    #expect(L03Back.sessionAsks("normal"))
+    #expect(L03Back.sessionAsks("no-permission"))
+    #expect(!L03Back.sessionAsks("signed-out"))
+    #expect(!L03Back.sessionAsks("recap"))
+    #expect(L03Back.swipe(isRoot: true, pushed: true, asks: true) == false)
+    #expect(L03Back.swipe(isRoot: false, pushed: true, asks: true) == false)
+    #expect(L03Back.swipe(isRoot: true, pushed: true, asks: L03Back.sessionAsks("recap")) == true)
+}

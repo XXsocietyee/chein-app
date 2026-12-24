@@ -1053,6 +1053,19 @@ enum L03Back {
     static func drawsOwnBack(isRoot: Bool, pushed: Bool, enabled: Bool, canExit: Bool) -> Bool {
         enabled && isRoot && !pushed && canExit
     }
+
+    /// The edge swipe of a page that hides the bar (full-screen maps, the walk): on whenever a system back would pop
+    /// the page (pushed by this lane, or the lane's first page pushed by another lane), held where the page's own back
+    /// asks first (`asks`), UIKit's rule (nil) at the bottom of a stack.
+    static func swipe(isRoot: Bool, pushed: Bool, asks: Bool = false) -> Bool? {
+        if asks { return false }
+        return !isRoot || pushed ? true : nil
+    }
+
+    /// roam-session: the back asks (离开) on the live walk; signed out and on the recap it pops at once.
+    static func sessionAsks(_ shown: String) -> Bool {
+        shown != "signed-out" && shown != "recap"
+    }
 }
 
 extension View {

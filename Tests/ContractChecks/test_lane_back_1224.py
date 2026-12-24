@@ -56,6 +56,15 @@ class LaneBackTests(unittest.TestCase):
         missing = chrome.split('private func missing(_ root: Bool, isRoute: Bool) -> some View {', 1)[1].split('\n    }\n', 1)[0]
         self.assertIn('L03Back.drawsOwnBack(isRoot: root, pushed: pushedPage', missing)
 
+    def test_l03_full_screen_pages_swipe_back_when_pushed(self):
+        for rel in ('RoamMapView.swift', 'RoamNearbyView.swift', 'RoamWalkLiveView.swift'):
+            src = read('L03RoamLive/' + rel)
+            self.assertIn('.cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))', src, rel)
+            self.assertIn('@Environment(\\.cheinPushedPage) private var pushed', src, rel)
+            self.assertNotIn('.cheinSystemSwipeBack(isRoot ? nil : true)', src, rel)
+        session = read('L03RoamLive/RoamSessionView.swift')
+        self.assertIn('.cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed, asks: L03Back.sessionAsks(shown)))', session)
+
     def test_l05_layers_hold_the_swipe(self):
         self.assertIn('.cheinSystemSwipeBack(openStamp != nil ? false : nil)', read('L05Journey/AlbumStamps.swift'))
         self.assertIn('.cheinSystemSwipeBack(state == "chosen" && huntOpen ? false : nil)', read('L05Journey/JourneyXmas.swift'))
