@@ -435,6 +435,7 @@ public struct ProjectEditContinuation {
         guard !isReadOnly, value.baseline.scope.allowsEditing, !hasUnconfirmedChapterRemoval, !isBusy, !isLocked, confirmation == value, currentSession() == value.session else { return }
         guard let session = value.session, let identity else { messageKey = "projectEdit.signIn"; confirmation = nil; return }
         guard canSubmit else { messageKey = "projectEdit.unconfigured"; confirmation = nil; return }
+        if value.intent != .saveCloudDraft { guard AgeSessionGate.shared.enter(.studioPublishing) else { confirmation = nil; return } }
         generation += 1; let stamp = generation
         state = .reviewing; confirmation = nil; rejectionMessage = nil
         do {

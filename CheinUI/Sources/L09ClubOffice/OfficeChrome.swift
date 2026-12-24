@@ -1142,7 +1142,10 @@ struct OfficeShareSheet: View {
     let onOutcome: (CheinCopy, CheinHaptic) -> Void
     @Environment(\.cheinLang) private var lang
 
-    private var items: [(CheinCopy, CheinCopy)] {
+    private var items: [(CheinCopy, CheinCopy)] { Self.board }
+
+    /// The approved board's rows (label, toast), as previews show them.
+    static var board: [(CheinCopy, CheinCopy)] {
         [
             (CheinCopy(zh: "微信好友", en: "WeChat friends"), CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend")),
             (CheinCopy(zh: "朋友圈", en: "Moments"), CheinCopy(zh: "已分享到朋友圈", en: "Shared to Moments")),
@@ -1150,6 +1153,14 @@ struct OfficeShareSheet: View {
             (CheinCopy(zh: "生成海报", en: "Create poster"), CheinCopy(zh: "海报已生成，长按可保存", en: "Poster ready. Long-press to save")),
             (CheinCopy(zh: "保存图片", en: "Save image"), CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
         ]
+    }
+
+    /// Release and live sessions keep the system share and the real copy only: the other rows send, make or save
+    /// nothing. Previews keep the approved board.
+    private var shownItems: [(CheinCopy, CheinCopy)] { Self.shown(items, samplesAllowed: CheinData.samplesAllowed) }
+
+    static func shown(_ items: [(CheinCopy, CheinCopy)], samplesAllowed: Bool) -> [(CheinCopy, CheinCopy)] {
+        samplesAllowed ? items : items.filter { $0.0.zh == "复制链接" }
     }
 
     var body: some View {
@@ -1164,7 +1175,7 @@ struct OfficeShareSheet: View {
                     .background(CheinColor.primaryFill, in: Capsule())
             }
             .buttonStyle(OfficePressStyle())
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+            ForEach(Array(shownItems.enumerated()), id: \.offset) { _, item in
                 CheinButton(item.0.text(lang), kind: .secondary) {
                     if item.0.zh == "复制链接" {
                         OfficePasteboard.copy(text)

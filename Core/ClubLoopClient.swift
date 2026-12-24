@@ -364,6 +364,7 @@ public enum ClubLoopEnvelope {
     }
 
     public func createPickupTeam(activityID: Int, maxMembers: Int?, title: String?) async throws -> PickupTeamCreated {
+        guard AgeSessionGate.shared.enter(.clubJoin) else { throw ClubLoopFailure.productionRefused }
         var body: [String: Any] = ["activityId": activityID]
         if let maxMembers {
             guard PickupTeamRule.memberRange.contains(maxMembers) else { throw ClubLoopFailure.invalidInput("maxMembers") }
@@ -377,6 +378,7 @@ public enum ClubLoopEnvelope {
     }
 
     public func joinPickupTeam(teamID: Int) async throws -> PickupTeamJoined {
+        guard AgeSessionGate.shared.enter(.clubJoin) else { throw ClubLoopFailure.productionRefused }
         let requestID = pendingJoinIDs[teamID] ?? PickupRequestID.make()
         pendingJoinIDs[teamID] = requestID
         do {

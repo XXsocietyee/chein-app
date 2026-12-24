@@ -1101,35 +1101,60 @@ struct L10ShareSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             L10SheetTitle(title: L10Word.share)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.side) {
-                    ForEach(L10Share.targets) { target in
-                        Button {
-                            session.feel(target.haptic)
-                            session.say(target.outcome, lang)
-                            dismiss()
-                            l10Close()
-                        } label: {
-                            VStack(spacing: CheinRadius.xs) {
-                                Image(systemName: target.system)
-                                    .font(.chein(.title3, weight: .semibold))
-                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                                L10Text(copy: target.title, style: .caption, color: CheinPaper.ink2, alignment: .center)
-                                    .frame(width: CheinSpace.rowHeight)
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
+                L10LiveShareTargets()
+                    .padding(.horizontal, CheinSpace.side)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.side) {
+                        ForEach(L10Share.targets) { target in
+                            Button {
+                                session.feel(target.haptic)
+                                session.say(target.outcome, lang)
+                                dismiss()
+                                l10Close()
+                            } label: {
+                                VStack(spacing: CheinRadius.xs) {
+                                    Image(systemName: target.system)
+                                        .font(.chein(.title3, weight: .semibold))
+                                        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                    L10Text(copy: target.title, style: .caption, color: CheinPaper.ink2, alignment: .center)
+                                        .frame(width: CheinSpace.rowHeight)
+                                }
+                                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
                             }
-                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .buttonStyle(L10Press())
+                            .accessibilityLabel(Text(target.title.text(lang)))
                         }
-                        .buttonStyle(L10Press())
-                        .accessibilityLabel(Text(target.title.text(lang)))
                     }
+                    .padding(.horizontal, CheinSpace.side)
                 }
-                .padding(.horizontal, CheinSpace.side)
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinPaper.ground)
+    }
+}
+
+/// The share every L10 sheet uses in Release and live sessions: the system share sheet with the app's own name and
+/// link, and copy link only while there is a link; the copied message comes after the pasteboard was written.
+struct L10LiveShareTargets: View {
+    @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.l10Close) private var l10Close
+    @EnvironmentObject private var session: L10Session
+
+    var body: some View {
+        let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+        CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+            session.feel(.success)
+            session.say(CheinShareTargets.copied, lang)
+            dismiss()
+            l10Close()
+        }
     }
 }
 
@@ -1162,10 +1187,13 @@ struct L10InviteSheet: View {
                             .monospaced()
                             .foregroundStyle(CheinPaper.ink)
                         Spacer(minLength: CheinRadius.xs)
-                        L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
-                            L10Pasteboard.copy(code)
-                            onCopy()
-                            session.say(L10Word.codeCopied, lang)
+                        // An empty code (Release and live sessions have no code here yet) would copy nothing.
+                        if !code.isEmpty {
+                            L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
+                                L10Pasteboard.copy(code)
+                                onCopy()
+                                session.say(L10Word.codeCopied, lang)
+                            }
                         }
                     }
                 }
@@ -1175,12 +1203,18 @@ struct L10InviteSheet: View {
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .padding(.horizontal, CheinSpace.side)
 
-            HStack(alignment: .top, spacing: CheinSpace.side) {
-                inviteAction("bubble.left", L10Word.wechat, L10Word.openingWechat, .light)
-                inviteAction("link", L10Word.copyLink, L10Word.linkCopied, .success)
-                inviteAction("camera", L10Word.poster, L10Word.posterReady, .medium)
+            if CheinData.samplesAllowed {
+                HStack(alignment: .top, spacing: CheinSpace.side) {
+                    inviteAction("bubble.left", L10Word.wechat, L10Word.openingWechat, .light)
+                    inviteAction("link", L10Word.copyLink, L10Word.linkCopied, .success)
+                    inviteAction("camera", L10Word.poster, L10Word.posterReady, .medium)
+                }
+                .padding(.horizontal, CheinSpace.side)
+            } else {
+                // Release and live sessions: WeChat is not opened and the code is not a link, so the real share instead.
+                L10LiveShareTargets()
+                    .padding(.horizontal, CheinSpace.side)
             }
-            .padding(.horizontal, CheinSpace.side)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -1649,21 +1683,27 @@ struct L10PosterShareSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CheinRadius.xs) {
             L10SheetTitle(title: CheinCopy(zh: "分享到", en: "Share to"))
-            ForEach(rows.indices, id: \.self) { index in
-                Button {
-                    if rows[index].0.zh == L10Word.copyLink.zh, CheinData.samplesAllowed {
-                        L10Pasteboard.copy(L10Word.teamCode)
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: nothing below opens an app or copies a link, so the real share instead.
+                L10LiveShareTargets()
+                    .padding(.horizontal, CheinSpace.side)
+            } else {
+                ForEach(rows.indices, id: \.self) { index in
+                    Button {
+                        if rows[index].0.zh == L10Word.copyLink.zh {
+                            L10Pasteboard.copy(L10Word.teamCode)
+                        }
+                        session.feel(rows[index].2)
+                        session.say(rows[index].1, lang)
+                        l10Close()
+                    } label: {
+                        L10Text(copy: rows[index].0, style: .body)
+                            .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
+                            .padding(.horizontal, CheinSpace.side)
+                            .contentShape(Rectangle())
                     }
-                    session.feel(rows[index].2)
-                    session.say(rows[index].1, lang)
-                    l10Close()
-                } label: {
-                    L10Text(copy: rows[index].0, style: .body)
-                        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight, alignment: .leading)
-                        .padding(.horizontal, CheinSpace.side)
-                        .contentShape(Rectangle())
+                    .buttonStyle(L10Press())
                 }
-                .buttonStyle(L10Press())
             }
             Spacer(minLength: 0)
         }

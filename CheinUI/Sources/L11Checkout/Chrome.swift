@@ -1,6 +1,7 @@
 import Observation
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 struct L11Scroll<Content: View>: View {
@@ -764,6 +765,8 @@ struct L11Prompt: View {
             }
             rows.append(L11PromptItem(title: t("复制地址", "Copy address"), role: .plain) {
                 store.dialog = nil
+                // The address on the page, written before the message says it was copied.
+                CheinShareTargets.copy(store.activity.address.text(lang))
                 store.toast(t("地址已复制", "Address copied"))
             })
             rows.append(L11PromptItem(title: t("取消", "Cancel"), role: .ghost) { close() })
@@ -784,7 +787,8 @@ struct L11Prompt: View {
                     store.go(CheinLink.to("report"), params: ["type": "activity"])
                 },
                 L11PromptItem(title: t("取消", "Cancel"), role: .ghost) { close() }
-            ]
+            ].filter { CheinData.samplesAllowed || $0.title != t("复制活动链接", "Copy event link") }
+            // ↑ The sample event has no link, so 复制活动链接 (it copied nothing) stays in previews only.
         default:
             return []
         }
