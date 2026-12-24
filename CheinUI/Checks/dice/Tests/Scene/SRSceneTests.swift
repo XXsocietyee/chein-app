@@ -57,12 +57,12 @@ final class SRSceneTests: XCTestCase {
         }
     }
 
-    func testEveryLookAndPaletteHasPicturesOrSaysNo() throws {
+    func testEveryLookAndPaletteHasPictures() throws {
         for look in DGLook.allCases { for palette in DGPalette.allCases {
-            let scene = SRScenePictures.scene(look, palette), has = look == .survival || look == .cyber || look == .stardust && palette == .standard
-            XCTAssertEqual(scene != nil, has, "\(look)-\(palette)")
+            let scene = SRScenePictures.scene(look, palette)
+            XCTAssertNotNil(scene, "\(look)-\(palette)")
             // 末世的白是浅底深字，故事底先不换
-            XCTAssertEqual(SRScenePictures.story(look, palette) != nil, has && !(look == .survival && palette == .white), "\(look)-\(palette)")
+            XCTAssertEqual(SRScenePictures.story(look, palette) != nil, !(look == .survival && palette == .white), "\(look)-\(palette)")
             guard let scene else { continue }
             XCTAssertEqual(scene.files(.ground).count, 3)
             for file in scene.files(.ground) + scene.files(.story) { XCTAssertNotNil(URL(string: file)); XCTAssertTrue(file.hasPrefix(SRScenePictures.base + "\(look.rawValue)-\(palette.rawValue)-")) }
@@ -72,14 +72,14 @@ final class SRSceneTests: XCTestCase {
 
     /// 没有图的、发布者自己配颜色的走旧画法；宠物模式那条路看这一局穿的是什么。
     func testWhichGroundUsesPictures() {
-        XCTAssertNil(SRScenePictures.scene(for: .make(look: .paper, palette: .red), worn: nil))
-        XCTAssertNil(SRScenePictures.scene(for: .make(look: .stardust, palette: .white), worn: nil))
+        XCTAssertEqual(SRScenePictures.scene(for: .make(look: .paper, palette: .red), worn: nil)?.palette, .red)
+        XCTAssertEqual(SRScenePictures.scene(for: .make(look: .stardust, palette: .white), worn: nil)?.palette, .white)
         XCTAssertNil(SRScenePictures.scene(for: .make(look: .survival, base: "#223344", ink: "#ffffff"), worn: (.survival, .red)))
         XCTAssertEqual(SRScenePictures.scene(for: .make(look: .cyber, palette: .red), worn: nil)?.palette, .red)
         XCTAssertEqual(SRScenePictures.scene(for: .road(.cyber), worn: (.cyber, .blue))?.palette, .blue)
         XCTAssertEqual(SRScenePictures.scene(for: .road(.cyber), worn: (.paper, .blue))?.palette, .standard)
-        XCTAssertNil(SRScenePictures.scene(for: .road(.paper), worn: (.paper, .blue)))
-        XCTAssertNil(SRScenePictures.scene(for: .road(.stardust), worn: (.stardust, .red)))
+        XCTAssertEqual(SRScenePictures.scene(for: .road(.paper), worn: (.paper, .blue))?.palette, .blue)
+        XCTAssertEqual(SRScenePictures.scene(for: .road(.stardust), worn: (.stardust, .red))?.palette, .red)
     }
 
     func testSwapsOnlyWhenStill() {

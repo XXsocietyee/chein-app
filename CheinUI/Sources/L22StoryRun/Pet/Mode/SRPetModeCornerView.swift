@@ -38,6 +38,7 @@ import UIKit
     func take(_ next: SRPetModeHand) {
         hasEntered = true; line = nil; isAway = false
         hand = next
+        rule = rule.rested(now: Self.now())
         player.set(.walkr); rule.busy(until: Self.now() + SRPetModeHand.step)
         arriving?.cancel()
         arriving = Task { [weak self] in

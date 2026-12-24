@@ -42,7 +42,7 @@ test('边上不露底：四边、层和层之间', () => { for (const c of V.cas
   const b = place(SETS[c.look].layers, c.w, c.h, {push, pan, horizon: line(c.h) - rise}), m = [c.look, c.w, pan, push, rise].join(' ');
   for (const q of b) assert.ok(q[0] <= 0 && q[0] + q[2] >= c.w, m); assert.ok(b[0][1] - b[0][3] + 1 <= 0, m + ' 上'); assert.ok(b[2][1] + b[2][3] >= c.h, m + ' 下');
   for (const i of [0, 1]) assert.ok(b[i][1] + b[i][3] > b[i + 1][1] + 20, m + ' 缝'); n++; } });
-test('五种配色：找得到，或者明确没有', () => { const all = ['default', 'red', 'yellow', 'blue', 'white']; assert.deepEqual(Object.keys(SETS).sort(), ['cyber', 'stardust', 'survival']); for (const l of ['survival', 'cyber']) assert.deepEqual(Object.keys(SETS[l].paints).sort(), [...all].sort()); assert.deepEqual(Object.keys(SETS.stardust.paints), ['default']);
+test('四套外观五种配色都有图', () => { const all = ['default', 'red', 'yellow', 'blue', 'white']; assert.deepEqual(Object.keys(SETS).sort(), [...LOOKS].sort()); for (const l of LOOKS) assert.deepEqual(Object.keys(SETS[l].paints).sort(), [...all].sort());
   assert.deepEqual(LOOKS.flatMap(l => Object.entries(SETS[l].paints).filter(([, p]) => !p.story).map(([p]) => l + '-' + p)), ['survival-white']); });
 test('包里的小图都在，每张几 KB', () => { for (const l of LOOKS) for (const p of Object.keys(SETS[l].paints)) assert.ok(fs.statSync(`${SRC}CheinAssets/assets/story-run/scene/${l}-${p}.jpg`).size < 6000); for (const l of LOOKS.filter(l => SETS[l].wet)) assert.ok(fs.statSync(`${SRC}CheinAssets/assets/story-run/scene/${l}-wet.webp`).size < 6000); });
 test('没开掷骰不取图、不换图', () => {

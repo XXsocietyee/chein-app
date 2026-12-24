@@ -509,6 +509,7 @@ public struct StoryRunView: View {
     private func returned() {
         veil = .none; isReturning = false; isDragging = false; bar = nil
         host.back(run)
+        buddy?.stage.corner.rest()   // 做题那段时间不算它没人理，回来别是睡着的
     }
 
     private func done(_ one: Opened, _ result: QZFinished) {
@@ -517,6 +518,7 @@ public struct StoryRunView: View {
         desks[one.stop] = nil; passed = nil; hinting = nil
         veil = .none; isReturning = false; isDragging = false; bar = nil; opened = nil
         host.closed(run)
+        buddy?.stage.corner.rest()
         Task { await reload(); host.changed(run) }
         // 做成一站，它在角落里也替你高兴
         Task { try? await Task.sleep(for: .seconds(0.35)); buddy?.stage.corner.cheer() }
