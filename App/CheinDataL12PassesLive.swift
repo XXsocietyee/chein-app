@@ -153,10 +153,31 @@ final class L12PassesLive: L12PassesData {
         // Owner 2026-12-22: sold through Apple in the US only. Both ways in (the Me row, 购买通行证 on a route) show
         // only while the Apple pass is on sale (`ApplePassSnapshot.onSale`).
         if let apple = await ApplePassRuntime.shared(for: session).membership() { return .loaded(apple) }
-        // ui-3 standard (12-23, E): the sale closed or its read failed after the way in was shown. iOS 1.0 sells no
-        // pass any other way (App Store 3.1.1), so the page never falls to the platform read with its priced plans or
-        // its 通行证暂未开放: it shows the failed state, and 重试 reads the Apple part again.
-        return .failed(message: "")
+        // Review 12-24: owned purchases stay readable in 1.0 (`ReviewedAreaSwitch.ownedPurchaseReads`). A pass bought
+        // in the mini-program shows as the active page with its dates. Nothing else comes from the platform read: iOS
+        // 1.0 sells no pass that way (App Store 3.1.1), so no plans, no price and no 通行证暂未开放.
+        guard let reader = session.makePlatformPassReader() else { return .failed(message: "") }
+        do {
+            let overview = try await reader.overview(token: session.passReadToken(), viewerIsMerchant: false)
+            return Self.ownedOnly(overview)
+        } catch is CancellationError {
+            return .loading
+        } catch {
+            return .failed(message: "")
+        }
+    }
+
+    /// The platform read outside the Apple sale: an owned, active pass is the active page with its dates (no plans,
+    /// `purchasesEnabled: false`); a merchant gets the merchant page; anything else is the failed state with 重试.
+    static func ownedOnly(_ overview: PlatformPassOverview) -> CheinLoad<L12LiveMembership> {
+        if overview.merchantBlocked { return .loaded(blocked("merchant")) }
+        let holding = overview.holding
+        guard holding.active else { return .failed(message: "") }
+        let day = MPParityChinaClock.dotDay(holding.coverageEnd ?? holding.validTo)
+        return .loaded(L12LiveMembership(
+            pageState: "active", active: true, validTo: day.isEmpty ? nil : day,
+            daysTotal: holding.daysTotal, daysRemaining: holding.daysRemaining,
+            libraryCount: overview.libraryCount, plans: [], purchasesEnabled: false))
     }
 
     var passShop: L12PassShop? { session.map { ApplePassRuntime.shared(for: $0).shop } }
