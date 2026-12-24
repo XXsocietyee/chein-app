@@ -424,14 +424,18 @@ private struct CheinSessionDestination: View {
     }
 }
 
+/// 查看我的订单 from a closed checkout: a kit sheet (`CheinSheetRoot`), title 我的订单 in its bar and the system Close
+/// leading. The order list below sets the same title in the same bar, so the sheet shows one bar and one title, and
+/// no loose back chevron over the list.
 private struct CheinOrdersSheet: View {
     let destination: @MainActor (String) -> AnyView
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CheinBackButton { dismiss() }
+        CheinSheetRoot {
             destination(CheinSessionPage.orders)
+                .cheinSheetBar(CheinCopy(zh: "我的订单", en: "My orders").text(lang)) { dismiss() }
         }
     }
 }
