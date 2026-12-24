@@ -265,5 +265,11 @@ class DiscoverMargins(unittest.TestCase):
         self.assertIn("static let paperSide: CGFloat = 20", text)
 
 
+    def test_search_category_heading(self):
+        part = body(read("L02Discover/Search.swift"), 'Text(CheinCopy(zh: "类别", en: "Category").l02(lang))', 500)
+        self.assertNotIn(".padding(.horizontal, 36)", part)
+        self.assertIn(".padding(.horizontal, CheinPaperMetric.side)", part)
+
+
 if __name__ == "__main__":
     unittest.main()
