@@ -40,7 +40,8 @@ public struct ActivityEditingSnapshot: Codable, Equatable {
         for field in ActivityEditingField.allCases {
             let value = body[field.rawValue]
             if field == .templateId {
-                guard value == nil || value == .null || value?.integer.map({ $0 > 0 }) == true else { throw PublishModesError.invalidContract }
+                // 0: an event without a play (the mini-program stores it so).
+                guard value == nil || value == .null || value?.integer.map({ $0 >= 0 }) == true else { throw PublishModesError.invalidContract }
             } else {
                 guard value == nil || value == .null || value?.text != nil else { throw PublishModesError.invalidContract }
             }
@@ -56,7 +57,7 @@ public struct ActivityEditingSnapshot: Codable, Equatable {
         return ProjectEditPendingMaterials.exactData(fields)
     }
     public func text(_ field: ActivityEditingField) -> String {
-        if field == .templateId { return raw[field.rawValue]?.integer.map(String.init) ?? "" }
+        if field == .templateId { return raw[field.rawValue]?.integer.flatMap { $0 > 0 ? String($0) : nil } ?? "" }
         return raw[field.rawValue]?.text ?? ""
     }
 }
@@ -84,7 +85,10 @@ public struct ActivityEditingDraft: Codable, Equatable, Identifiable {
             let changed = Array(text(field).utf8) != Array(source.text(field).utf8)
             if source.timeLocationLocked && field.timeOrPlace && changed { throw PublishModesError.forbidden }
             if !changed { result[field.rawValue] = source.raw[field.rawValue]; continue }
-            if field == .templateId {
+            if field == .templateId, text(field).isEmpty {
+                // The server keeps the stored play when the key is missing; 0 removes it.
+                result[field.rawValue] = .number(0)
+            } else if field == .templateId {
                 guard let id = Int(text(field)), id > 0 else { throw PublishModesError.invalidDraft }
                 result[field.rawValue] = .number(Decimal(id))
             } else { result[field.rawValue] = .string(text(field)) }
@@ -198,7 +202,7 @@ public enum ActivityEditingWire {
               let start = ProjectEditValidation.dateTime(startRaw), let end = ProjectEditValidation.dateTime(endRaw), end > start else { return nil }
         for field in ActivityEditingField.allCases {
             if field == .templateId {
-                guard fields[field.rawValue] == nil || fields[field.rawValue] == .null || fields[field.rawValue]?.integer.map({ $0 > 0 }) == true else { return nil }
+                guard fields[field.rawValue] == nil || fields[field.rawValue] == .null || fields[field.rawValue]?.integer.map({ $0 >= 0 }) == true else { return nil }
             } else {
                 guard fields[field.rawValue] == nil || fields[field.rawValue] == .null || fields[field.rawValue]?.text != nil else { return nil }
             }

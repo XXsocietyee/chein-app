@@ -146,6 +146,17 @@ import FoundationNetworking
             var draft = try h.draft(); draft.set(field, value); XCTAssertThrowsError(try draft.body(session: h.session))
         }
     }
+    func testAnEventWithoutAPlayOpensAndClearingThePlayRemovesIt() throws {
+        let h = try ActivityEditHarness()
+        var cleared = try h.draft(); cleared.set(.templateId, "")
+        XCTAssertEqual(try cleared.body(session: h.session)["templateId"], .number(0))
+        h.transport.info["templateId"] = .number(0)
+        let none = try h.draft(); XCTAssertEqual(none.text(.templateId), "")
+        XCTAssertEqual(try none.body(session: h.session)["templateId"], .number(0))
+        h.transport.info["templateId"] = .null
+        XCTAssertEqual(try h.draft().body(session: h.session)["templateId"], .null)
+        h.transport.info["templateId"] = .number(-1); XCTAssertThrowsError(try h.draft())
+    }
     func testFreshContentConflictKeepsDraftAndSendsNoUpdate() async throws {
         let h = try ActivityEditHarness(); let draft = try h.draft(); h.transport.info["description"] = .string("Changed elsewhere")
         do { _ = try await h.service.prepare(draft, session: h.session); XCTFail() } catch { XCTAssertEqual(error as? PublishModesError, .conflict) }
