@@ -2247,6 +2247,8 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
     @Binding var resultOrderDestination: RegistrationResultOrderPresentation?
     @Binding var recoveredOrderDestination: RegistrationRecoveredOrderPresentation?
     @Binding var showingAddParticipant: Bool
+    /// #4: the participant form's unsaved-input flag, read by the kit guard around the sheet.
+    @State private var participantFormDirty = false
     @Binding var showingWaitlistCancellation: Bool
     @Binding var showingConfirmation: Bool
     @Binding var showingNonRefundable: Bool
@@ -2308,13 +2310,17 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { orderDestination = nil; resultOrderDestination = nil; recoveredOrderDestination = nil; flow.retireResultOrderNavigation() }
             }
-            .cyLayeredSheet(isPresented: $showingAddParticipant) { Group {
+            // Native audit 1224 #4: 新增参与人 opens tall (a form) and asks through the kit guard before typed text is lost.
+            .cyLayeredSheet(isPresented: $showingAddParticipant, detents: [.large],
+                            onDismiss: { participantFormDirty = false }) { Group {
                 if let participantReader, let participantCoordinator {
                     NavigationStack {
                         ParticipantFormView(reader: participantReader, coordinator: participantCoordinator,
                             onSaved: { if participantCoordinator.savedParticipant == nil { Task { await flow.loadParticipants() } } },
-                            onCreated: { row, identity in Task { await flow.selectCreatedParticipant(row, identity: identity) } })
+                            onCreated: { row, identity in Task { await flow.selectCreatedParticipant(row, identity: identity) } },
+                            isDirty: $participantFormDirty)
                     }
+                    .cheinDirtyGuard($participantFormDirty)
                     .themeDomain(.player)
                 }
             } }

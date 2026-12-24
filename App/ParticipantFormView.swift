@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// View-local PII disappears with the form; the injected coordinator retains only the
 /// operation lock/readback needed to prevent a dismissed request from being sent twice.
@@ -212,6 +213,8 @@ struct ParticipantFormView: View {
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    /// Set by the kit guard (`cheinDirtyGuard`) when the presenter wraps this form in one: × asks first while dirty.
+    @Environment(\.cheinRequestDismiss) private var requestDismiss
     @StateObject private var model: ParticipantFormModel
     @FocusState private var focusedField: ProfileParticipantValidationField?
     let onSaved: () -> Void
@@ -222,6 +225,10 @@ struct ParticipantFormView: View {
     let boundPhoneLoader: (() async -> String?)?
     @State private var boundPhone: ProfileParticipantPhone?
     @State private var ownPhone = false
+    /// Native audit 1224 #4: the presenter's guard flag. True only while the draft differs from what was loaded
+    /// (the blank form, or the bound phone) and nothing has been saved, so an untouched form closes without asking.
+    let isDirty: Binding<Bool>?
+    @State private var baseline: ParticipantFormDraft?
 
     /// addressinfo.js validateForm: empty name, empty phone, and a non-empty invalid phone are different sentences.
     private func addressInfoFieldErrorKey(_ field: ProfileParticipantValidationField) -> String {
@@ -242,9 +249,23 @@ struct ParticipantFormView: View {
     init(id: Int? = nil, reader: any ProfileReading, coordinator: ParticipantMutationCoordinator,
          onSaved: @escaping () -> Void = {},
          onCreated: @escaping (ProfileParticipant, ProfileReadIdentity) -> Void = { _, _ in },
-         boundPhoneLoader: (() async -> String?)? = nil) {
+         boundPhoneLoader: (() async -> String?)? = nil,
+         isDirty: Binding<Bool>? = nil) {
         _model = StateObject(wrappedValue: ParticipantFormModel(id: id, reader: reader, coordinator: coordinator))
         self.onSaved = onSaved; self.onCreated = onCreated; self.boundPhoneLoader = boundPhoneLoader
+        self.isDirty = isDirty
+    }
+
+    /// Typed input that a swipe down or × would lose (#4). Pure, so the rule is pinned by a contract check.
+    static func hasUnsavedInput(draft: ParticipantFormDraft, baseline: ParticipantFormDraft?, saved: Bool) -> Bool {
+        guard let baseline, !saved else { return false }
+        return draft != baseline
+    }
+
+    private func reportDirty() {
+        guard let isDirty else { return }
+        let value = Self.hasUnsavedInput(draft: model.draft, baseline: baseline, saved: savedTick > 0)
+        if isDirty.wrappedValue != value { isDirty.wrappedValue = value }
     }
 
     /// MP addressinfo.js:59-72 `loadBoundPhone` + :107 `ownPhone`: a valid bound phone fills the form and
@@ -467,7 +488,10 @@ struct ParticipantFormView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button { model.disappear(); dismiss() } label: {
+                Button {
+                    // #4: inside the kit guard × asks 放弃修改 / 继续编辑 while dirty; elsewhere it closes as before.
+                    if let requestDismiss { requestDismiss() } else { model.disappear(); dismiss() }
+                } label: {
                     Image(systemName: "xmark").accessibilityLabel(Text("action.cancel"))
                 }
                 .disabled(model.busy).accessibilityIdentifier("participant.form.cancel")
@@ -483,7 +507,13 @@ struct ParticipantFormView: View {
         } message: {
             Text("participant.form.confirmSaveHint") + Text(verbatim: "\n\(model.confirmationSummary)")
         }
-        .task(id: model.reader.identity) { await model.load(); await loadBoundPhone() }
+        .task(id: model.reader.identity) {
+            baseline = nil; reportDirty()
+            await model.load(); await loadBoundPhone()
+            baseline = model.loaded ? model.draft : nil; reportDirty()
+        }
+        .onChange(of: model.draft) { _, _ in reportDirty() }
+        .onChange(of: savedTick) { _, _ in reportDirty() }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { model.resumeOriginalCreateRetry() }
             else { model.suspendOriginalCreateRetry() }
