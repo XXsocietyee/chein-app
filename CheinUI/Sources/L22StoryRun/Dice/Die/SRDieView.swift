@@ -109,7 +109,8 @@ struct SRDieLayer: View {
                 guard let h = hand else { if player.motion.flying { player.skip() } else { onMiss() }; return }
                 hand = nil
                 onHold(false)
-                let v = h.velocity(at: g.time.timeIntervalSinceReferenceDate)
+                let t = g.time.timeIntervalSinceReferenceDate, v = h.velocity(at: t)
+                if h.putsBack(x: Double(g.location.x), y: Double(g.location.y), at: t) { player.putDown(); return }
                 player.toss(velocityX: v.x, velocityY: v.y)
                 onToss?()
             }

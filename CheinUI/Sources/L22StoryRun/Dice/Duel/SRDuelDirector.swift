@@ -73,6 +73,8 @@ import SwiftUI
     private var rollStart = 0.0, shuffleAt = 0.0, swing = 0.0, stepsLeft = false, tauntAt = Double.infinity, taunt = 0
     /// 骰子和宠物的光交给输赢那一层了。
     private var isHandedOver = false
+    /// 松手那一刻的光，和上一次晃着掷是什么时候。
+    private var carriedHeat: Double?, shookAt: Double?
     /// 宠物该站的地方。人还没走到就又往前挪一点时，从这儿接着算。
     var post: DGGround
     /// 手指按在离把手中心多远的地方。
@@ -245,19 +247,53 @@ import SwiftUI
         guard isHeld != on, !isOver, !isRetreating else { return }
         isHeld = on
         onHold(on)
-        if on { send(.grab) } else if phase == .waiting { die.inviting = true; homeward(4) }
+        if on { send(.grab) } else if phase == .waiting {
+            die.inviting = true; homeward(4)
+            // 先当成放回去了：眼睛挪开、光暗下来。要是其实扔出去了，tossed 马上把光还回来。
+            unwatch()
+            carriedHeat = heatGoal
+            heatGoal = 0.1
+        }
     }
 
     /// 松手扔出去了；骰子已经在滚。
     func tossed() {
         // 从「再掷」那一屏直接拎起来扔的：幸运还没烧完，等烧完再去问。
         if phase == .spent { throwWaits = true; return }
+        if let carriedHeat { heatGoal = carriedHeat }
+        carriedHeat = nil
         send(.release(vx: 0, vy: 0))
     }
 
-    /// 旁白的「掷」、摇一摇：替玩家扔一下。
+    /// 现在晃手机算不算：轮到你、手里没拎着、骰子也站稳了。
+    var canHearShake: Bool {
+        phase == .waiting && !isHeld && !isBusy && !isOver && !isRetreating && (die as? any SRDuelShakenDie)?.canBeThrown != false
+    }
+    /// 没到掷的力气：灯跟着晃一下。
+    func slosh(x: Double, y: Double) { (die as? any SRDuelShakenDie)?.slosh(x: x, y: y) }
+
+    /// 晃手机：照手甩的方向扔出去，走的和手扔是同一条路，点数还是服务器定。
+    func throwToward(vx: Double, vy: Double) {
+        guard canHearShake, shookAt.map({ clock.now - $0 > SRDuelShakeRule.rest }) ?? true else { return }
+        shookAt = clock.now
+        heard()   // 它还在问你：算你听完了
+        buzz(web: .arrive)   // 网页是 12 毫秒，和这一下一样长
+        send(.release(vx: vx, vy: vy))
+    }
+
+    /// 外面报的摇一摇（系统自己认的，比传感器晚）：同一次晃动传感器已经掷过，就不再掷。
+    func shakenOutside() {
+        guard canHearShake, shookAt.map({ clock.now - $0 > 1.5 }) ?? true else { return }
+        shookAt = clock.now
+        throwByButton()
+    }
+
+    /// 这一场还会不会再掷：不会了就把传感器关掉。
+    var mayStillThrow: Bool { !isOver && !isOut && !isRetreating && phase != .clue && phase != .dealing && phase != .done }
+
+    /// 旁白的「掷」：替玩家扔一下。
     func throwByButton() {
-        guard phase == .waiting, !isHeld, !isBusy else { return }
+        guard canHearShake else { return }
         isAsking = false
         buzz(.tap)
         send(.release(vx: 0.15, vy: -1.3))
@@ -566,6 +602,7 @@ import SwiftUI
         guard askLuck == nil else { return }   // 「认了」没送到：按钮本来就还在
         isHandedOver = false   // 骰子里还留着的那点光不收
         push = 0
+        starFrames = [:]
         askLuck = luck
         speak(input.lines.ask, nil)
         heatGoal = 0.55
@@ -591,7 +628,7 @@ import SwiftUI
 
     private func burn(_ luck: Int) {
         askRun += 1
-        let count = max(1, min(5, luck)), from = (0..<count).map { starFrames[$0] ?? CGRect(x: camera.width / 2 - 14, y: camera.height - 120, width: 28, height: 28) }
+        let count = max(1, min(5, luck)), from = (0..<count).map { starFrames[$0] ?? SRDuelAskType.star($0, of: count, width: camera.width, bottom: camera.height - footPadding) }
         askLuck = nil
         buzz(.luckBurn)
         verdict?.leave()
@@ -606,9 +643,10 @@ import SwiftUI
         if !isHeld { turnDie(luck, 0.24) }   // 先看清手里有什么，再烧掉
         // 手里几颗就飞几颗，最后一颗到了，金色烧掉。
         var left = count
+        let stars = from.map { addLoose(.star, $0) }   // 按钮一收，星星全留在原来的位置，再一颗颗起飞
         for i in 0..<count {
             later(Double(i) * 0.034) { me in
-                let goal = me.die.onScreen, id = me.addLoose(.star, from[i]), start = (Double(from[i].midX), Double(from[i].midY))
+                let goal = me.die.onScreen, id = stars[i], start = (Double(from[i].midX), Double(from[i].midY))
                 me.lob(from: start, to: (goal.x, goal.y), seconds: me.isHeld ? 0.2 : 0.34, end: 0.5) { me, p in
                     me.moveLoose(id, x: start.0 + p.x, y: start.1 + p.y, scale: p.scale, degrees: p.degrees)
                 } done: { me in

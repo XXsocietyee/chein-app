@@ -17,6 +17,8 @@ import UIKit
     static let waiting = "等你掷", rollingWord = "正在滚"
     private var landings: [CheckedContinuation<Void, Never>] = [], turns: [CheckedContinuation<Void, Never>] = []
     private var run = 0, due: Int?, last: (x: Double, y: Double)?
+    /// 松了手正直着往下落：从多高落、落了几秒。这会儿还接得住、也扔得出去。
+    private var falling: (from: Double, seconds: Double)?
 
     init(skin: SRDieSkin, camera: DGCamera, luck: Int = 0) { motion = SRDieMotion(skin: skin, camera: camera, luck: luck) }
 
@@ -25,8 +27,12 @@ import UIKit
     var onScreen: (x: Double, y: Double, radius: Double) { Self.onScreen(motion.position, SRDieMotion.radius, motion.camera) }
 
     func grab() {
-        guard motion.canGrab else { return }
-        motion.grab()
+        // 正往下落就又被接住：它本来还算拎着，接着拎就是。
+        if motion.mode != .held || falling == nil {
+            guard motion.canGrab else { return }
+            motion.grab()
+        }
+        falling = nil
         last = nil
         feel?.feel(.dieGrab, strength: 1)
         changed()
@@ -44,6 +50,7 @@ import UIKit
         guard motion.mode == .held || motion.canGrab else { return }
         run += 1
         due = nil
+        falling = nil
         motion.toss(velocityX: velocityX, velocityY: velocityY, seed: .random(in: .min ... .max))
         changed()
     }
@@ -85,11 +92,42 @@ import UIKit
         run += 1
         due = nil
         guard motion.mode != .hidden else { return }
+        goHome()
+        guard motion.mode == .returning else { return }
+        await withCheckedContinuation { landings.append($0) }
+    }
+
+    private func goHome() {
+        falling = nil
         motion.comeBack()
         if stage?.live != true { motion.reduced = true; motion.comeBack(); motion.reduced = stage?.reduced ?? false }
         changed()
-        guard motion.mode == .returning else { return }
-        await withCheckedContinuation { landings.append($0) }
+    }
+
+    /// 拎着停稳了松手：直着落下来，再转回原来朝人的那一面。没有结果要等。
+    func putDown() {
+        guard motion.mode == .held else { return }
+        run += 1
+        due = nil
+        guard stage?.live == true, !motion.reduced else { goHome(); return }
+        falling = (max(0, motion.position.y - motion.home.y), 0)
+        changed()
+    }
+
+    /// 往下落的一帧：手里那根皮筋的另一头照自由落体往下走，落到地了再转身。
+    private func fall(_ dt: Double) {
+        guard var f = falling else { return }
+        guard motion.mode == .held else { falling = nil; return }
+        f.seconds += dt
+        falling = f
+        let home = motion.home, height = max(0, f.from - 31 * f.seconds * f.seconds)
+        if height == 0, motion.position.y - home.y < 0.06 || f.seconds > 1 {
+            motion.body.kick(min(1, max(0.2, (124 * f.from).squareRoot() / 24)))
+            goHome()
+            return
+        }
+        let p = motion.camera.project(DGGround(distance: -home.z, x: home.x), height: home.y + height)
+        motion.hold(x: p.x, y: p.y, dx: 0, dy: 0)
     }
 
     func skip() {
@@ -152,7 +190,16 @@ import UIKit
         set { motion.inviting = newValue; changed() }
     }
 
-    func canGrab(atX x: Double, y: Double) -> Bool { motion.canGrab && SRDieHand.touches(x: x, y: y, die: onScreen) }
+    /// 现在扔得出去吗：正飞回手里、正滚着的不行。
+    var canBeThrown: Bool { motion.canGrab || falling != nil }
+    /// 手机晃了一下还不到掷的力气：灯跟着荡。
+    func slosh(x: Double, y: Double) {
+        guard stage?.live == true else { return }
+        motion.slosh(x: x, y: y)
+        stage?.wake()
+    }
+
+    func canGrab(atX x: Double, y: Double) -> Bool { canBeThrown && SRDieHand.touches(x: x, y: y, die: onScreen) }
 
     static func onScreen(_ p: DGVec3, _ radius: Double, _ camera: DGCamera) -> (x: Double, y: Double, radius: Double) {
         let s = camera.project(DGGround(distance: -p.z, x: p.x), height: p.y), d = max(0.5, -p.z - camera.push), h = p.y - DGCamera.eye, x = p.x - camera.pan
@@ -160,6 +207,7 @@ import UIKit
     }
 
     fileprivate func step(_ dt: Double, demo: Bool) {
+        fall(dt)
         motion.step(dt, demo: demo)
         flush()
     }
