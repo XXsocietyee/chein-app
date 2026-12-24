@@ -445,6 +445,30 @@ Selection: every @live* picture, with the normal picture of each @live page as l
 | market-pass | no live | pass | Stamp with 通 seal, 城市包 · 上海, 河畔咖啡, 通票 rows, 690 积分 and 支付 ¥69.00 match. Sub line and 有效期 read 购买后 30 天内有效 where the HTML shows 城市探索 (data). 使用人 fades into the bottom bar as in the HTML. |
 | market-pass@unavailable | no live | FAIL | No left half. 当前设备暂不支持开通 is a card with a lock above 通票; the source puts it as a small line under the disabled 暂不可购买 button. The 通票 list fades under the button. |
 | market | no live | FAIL | The 城瘾30天通行证 row (证 seal, 首发价 ¥19.90) under the 可购买 / 我的订单 / 礼品 tabs is missing. Balance 320 积分 / 未开通, 通票 list and 更多 (游戏主题库, 兑换码) match. (Source marks the market pages 已退役.) |
+| meetup-album | no live | doubtful | Title 老楼散步, line, 加照片, the four people and the photo grid match in structure, but the hero and the first grid tile are a dark blurred picture with a ⌄ mark in the middle (looks like a placeholder or a video still), not a photo. |
+| meetup-checkin | no live | doubtful | Header: ✕ and more in the HTML, back chevron only in the app. Texts differ: 到了就按住 / 没信号？输入领队的码 (HTML) against 按住盖章 / 输入签到码 (app), title 外滩夜行 against 外滩夜行 · 周五夜游. None of these texts and no page for meetup-checkin is in proto or handoff at f90cb11e (reference old); check which is meant. |
+| merchant-intro | no live | FAIL | Header: the share button on the right is missing. Hero, 成为商家, four benefit tiles, 入驻流程 and the two buttons match; tile icons black instead of coloured (allowed). |
+| my-likes | no live | pass | 帖文 / 主题 / 据点, 推荐说明, two post cards with pictures and counts match. |
+| my-likes@empty | no live | pass | 暂无收藏的帖文 with 去俱乐部看看 matches. |
+| notifications | no live | pass | More button, 打开推送 card, 全部 / 互动 / 活动 / 系统, 4 条未读 and the rows with icons, times and thumbnails match; icons grey instead of coloured (allowed). |
+| notifications@empty | no live | pass | Tabs, 还没有通知 and 去逛逛 match. |
+| notify-settings | no live | pass | 允许推送通知, 勿扰时段 关闭, 活动与订单 and 漫游 groups with toggles match; toggles black / white instead of green (allowed). |
+| pass-reveal | no live | doubtful | The HTML is caught early in its animation (pieces flying, 跳过 at the top right); the app shows the end frame with a gold key, 钥 通行证, 赢取你的钥匙 (in source), the line and 开始. 跳过 is missing in the app, and the key is gold (asset; check against the colour rule). |
+| play-arrive | no live | pass | Map with the 200 m ring and 老码头 · 第 3 站, distance pill, progress bar, 还差 236 米, 往老码头走, info card and the three buttons match; the 章节 row sits under the buttons as in the HTML. |
+| play-circle | no live | doubtful | The HTML is caught mid-redirect (旧版商圈探索已合并到「自由探索」，正在跳转… / 打开自由探索, source play-merchant.js pushes play-session free after 1.2 s). The app lands on the 主题 picker (一猫三主 card, 选择, theme stack) with a 组件库 button and floating people / theme buttons, not on free exploration. Check where it should land. |
+| play-hub | no live | pass | Medal button, 进行中 · 城市定向 with 继续, 城市定向 and 自由探索 cards with 继续 / 开始 and 上次 lines match; seals grey (allowed). |
+| play-kit | no live | pass | 玩法 · 全部 with filter, 选项问答 card with question, three options, 要个提示 · 当前最高 90 解谜分, 确认, 上一种 / 下一种 and 问答 · 选项问答 · 1/25 match. |
+| play-kit@accusation-ax5 | no live | no reference | No left half (largest text size). 指认结案 card: title and suspect cards wrap cleanly; nothing cut or overlapping in view. |
+| play-kit@bingo-ax5 | no live | no reference | No left half. 九宫格 card: title wraps to three lines, the grid cells wrap names (永嘉 / 路) but nothing is cut. |
+| play-kit@board-ax5 | no live | no reference | No left half. 同行者榜: team names wrap (第一 / 队), scores stay aligned; 知道了 is at the screen edge (scrolls). |
+| play-kit@branch-ax5 | no live | no reference | No left half. 分支剧情 title, text and choices wrap cleanly. |
+| play-kit@classify-ax5 | no live | no reference | No left half. 分类 card: evidence lines and name chips wrap cleanly. |
+| play-kit@coin-ax5 | no live | no reference | No left half. 抛硬币 card: title, coin and the two choices wrap cleanly. |
+| play-kit@compass-ax5 | no live | no reference | No left half. 罗盘指向: title, dial, hint and 开始 fit; the 开始 text fills the button height. |
+| play-kit@compass-denied | no live | no reference | No left half. Plausible manual dial: 朝向 130° · 离外滩还差 86°, 指南针用不了 hint, 向左转 / 向右转, 挑战 · 罗盘指向 · 22/25. |
+| play-kit@coop-ax5 | no live | FAIL | No left half. Cut text: 阿青's status ends in 等待中… ; names and roles break mid-word (林 / 野员, 我 · 侦 / 察员) so name and role run together. |
+| play-kit@countdown-ax5 | no live | FAIL | No left half. The 找到一个 (0/3) text is taller than its button and runs past the pill edges (cut); 上一种 / 下一种 glyphs fill the buttons. |
+| play-kit@d20-ax5 | no live | no reference | No left half. D20 检定: DC chips, die and 掷骰 fit. |
 
 ## Shared faults
 
