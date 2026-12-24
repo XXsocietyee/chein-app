@@ -344,13 +344,19 @@ struct L06ChatViewer: View {
     @State private var closing = false
     @Environment(\.cheinLang) private var lang
 
-    init(paths: [String], start: Int, onClose: @escaping () -> Void, onSave: (() -> Void)?, onForward: (() -> Void)?, onMore: (() -> Void)?) {
+    /// In a `.fullScreenCover` the system moves the viewer in and out: no fade of its own.
+    private let cover: Bool
+
+    init(paths: [String], start: Int, cover: Bool = false, onClose: @escaping () -> Void, onSave: (() -> Void)?,
+         onForward: (() -> Void)?, onMore: (() -> Void)?) {
         self.paths = paths
+        self.cover = cover
         self.onClose = onClose
         self.onSave = onSave
         self.onForward = onForward
         self.onMore = onMore
         _index = State(initialValue: start)
+        _shown = State(initialValue: cover)
     }
 
     var body: some View {
@@ -434,6 +440,17 @@ struct L06ChatViewer: View {
     private func close(then follow: (() -> Void)?) {
         guard !closing else { return }
         closing = true
+        if cover {
+            onClose()
+            if let follow {
+                // The cover goes first; what follows is presented after it.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    follow()
+                }
+            }
+            return
+        }
         withAnimation(CheinMotion.glass) { shown = false }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(260))

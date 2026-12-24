@@ -107,7 +107,9 @@ struct L06ChatView: View {
         .cheinHidesDockWhileVisible()
         .overlay { recorderOverlay }
         .overlay { liftOverlay }
-        .overlay { viewerOverlay }
+        .overlay { if !live.isOn { viewerOverlay } }
+        // A real chat's pictures: a full-screen cover over the bar and the back swipe, with the kit's close.
+        .fullScreenCover(isPresented: liveViewerShown) { liveViewer }
         // 查找聊天记录, 路线, 表情 and the other chat panels: one system sheet at a time, above the keyboard.
         .sheet(item: $sheet) { item in chatSheet(item) }
         .coordinateSpace(name: L06ChatSpace.name)
@@ -1404,6 +1406,26 @@ struct L06ChatView: View {
                 onMore: live.isOn ? nil : { viewerMore() }
             )
         }
+    }
+
+    var liveViewerShown: Binding<Bool> {
+        Binding(get: { live.isOn && viewerStart != nil }, set: { if !$0 { viewerStart = nil } })
+    }
+
+    /// The same viewer, presented by the system: pictures page sideways, the close button and a tap close it.
+    @ViewBuilder
+    var liveViewer: some View {
+        let images = model.messages.filter { $0.kind == .image }
+        L06ChatViewer(
+            paths: images.map { L06ChatPhoto.path(for: $0) },
+            start: min(viewerStart ?? 0, max(0, images.count - 1)),
+            cover: true,
+            onClose: { viewerStart = nil },
+            // A real picture is only looked at: saving and forwarding are not connected.
+            onSave: nil,
+            onForward: nil,
+            onMore: nil
+        )
     }
 
     func viewerMore() {

@@ -62,5 +62,23 @@ class LiveMessageSystemMenuTests(unittest.TestCase):
         self.assertIn('L06ChatPollEmbed(poll: poll, interactive: false, vote: { _ in })', poll)
 
 
+class LiveChatPictureCoverTests(unittest.TestCase):
+    """10: a real chat's pictures open in a full-screen cover, not a viewer drawn inside the page."""
+
+    def test_live_pictures_open_in_a_full_screen_cover(self):
+        chat = read(L06 + 'ChatView.swift')
+        self.assertIn('.fullScreenCover(isPresented: liveViewerShown) { liveViewer }', chat)
+        self.assertIn('.overlay { if !live.isOn { viewerOverlay } }', chat)
+        cover = body(chat, 'var liveViewer: some View {', 'func viewerMore()')
+        self.assertIn('cover: true', cover)
+
+    def test_the_cover_keeps_the_kit_close_and_the_paging(self):
+        viewer = body(read(L06 + 'ChatParts.swift'), 'struct L06ChatViewer: View {', 'struct L06ChatTextBounds')
+        self.assertIn('CheinGlassClose { close(then: nil) }', viewer)
+        self.assertIn('.scrollTargetBehavior(.paging)', viewer)
+        self.assertIn('_shown = State(initialValue: cover)', viewer)
+        self.assertIn('if cover {\n            onClose()', viewer)
+
+
 if __name__ == '__main__':
     unittest.main()
