@@ -303,6 +303,12 @@ public struct PlayExperienceService {
                  capability: PlayExperienceCapability, token: String) async throws -> PlayWireValue {
         try await send(makeRequest(path, query: query, form: form, json: json, postWithoutBody: postWithoutBody, token: token), capability: capability)
     }
+    /// The director console's three calls (`directorProjection` / `directorCommand` / `directorReceipt`): a refused
+    /// reply throws `PlayDirectorRefusal` with the envelope's `data.reasonCode` instead of `.rejected(code, msg)`.
+    func directorRequest(_ path: String, query: [String: String] = [:], json: [String: PlayWireValue]? = nil,
+                         capability: PlayExperienceCapability, token: String) async throws -> PlayWireValue {
+        try await send(makeRequest(path, query: query, json: json, token: token), capability: capability, keepsRefusalReason: true)
+    }
     private func makeRequest(_ path: String, query: [String: String] = [:], form: [String: String]? = nil,
                              json: [String: PlayWireValue]? = nil, postWithoutBody: Bool = false,
                              token: String, boundary: String = UUID().uuidString) throws -> URLRequest {
@@ -331,7 +337,7 @@ public struct PlayExperienceService {
         } else { request.httpMethod = postWithoutBody ? "POST" : "GET" }
         return request
     }
-    @MainActor private func send(_ request: URLRequest, capability: PlayExperienceCapability, attempt: PlayPreparedDispatch? = nil, beforeTransport: () throws -> Void = {}) async throws -> PlayWireValue {
+    @MainActor private func send(_ request: URLRequest, capability: PlayExperienceCapability, attempt: PlayPreparedDispatch? = nil, keepsRefusalReason: Bool = false, beforeTransport: () throws -> Void = {}) async throws -> PlayWireValue {
         try checkReadLifetime()
         guard enabled.contains(capability) else { throw PlayExperienceError.disabled }
         guard let url = request.url, var route = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw APIError.invalidRequest }
@@ -398,7 +404,10 @@ public struct PlayExperienceService {
             throw PlayPhotoModelConsentRefusal(code: code, message: envelope?["msg"].text,
                                                notExecuted: envelope?["data"]["intentNotExecuted"].bool == true)
         }
-        guard code == 200 else { throw PlayExperienceError.rejected(code, envelope?["msg"].text) }
+        guard code == 200 else {
+            if keepsRefusalReason { throw PlayDirectorRefusal(code: code, message: envelope?["msg"].text, reasonCode: envelope?["data"]["reasonCode"].text) }
+            throw PlayExperienceError.rejected(code, envelope?["msg"].text)
+        }
         return envelope?["data"] ?? .null
     }
 
