@@ -32,6 +32,7 @@ struct RegistrationSheetView: View {
     /// Design fixtures only (offline bundled MP cover); production never sets it.
     @Environment(\.e1ActivityHeroFixtureCover) private var fixtureCover
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @Environment(\.offlineWriteSession) private var offlineWriteSession
     @Environment(\.registrationHidesFixtureNotice) private var hidesFixtureNotice
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -438,87 +439,55 @@ struct RegistrationSheetView: View {
             }
         }
     }
-    /// 活动信息 title + OLED Dark activity summary card (cover, title, date/time, meeting point, venue).
+    /// The approved `checkout` event row (zzz-r2-1219f.js `checkout`, `CheckoutView.eventRow`): 48 pt cover, name,
+    /// `date · place`. The place is the ticket's 集合点 when it gives one, else the venue, else 位置待确认 (never a dash).
+    /// The row opens Maps only when there is a venue (MP baoming.wxml:100 `onAddressTap`).
     private var activitySection: some View {
         let checkout = RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket)
         let summary = flow.activity.summary
         let name = summary.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let start = summary.startDate.flatMap { $0.isEmpty ? nil : $0 }
         let dateText = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
+        let mapURL = checkout.venue.flatMap { venueMapURL($0) }
+        let title = name.isEmpty ? appLocalized("registrationParity.activityNamePending", locale: locale) : name
+        let row = L11LiveEventRow(name: title, line: eventLine(date: dateText, checkout: checkout), action: mapAction(mapURL)) {
+            eventCover(summary: summary, name: name)
+        }
+        .accessibilityHint(mapURL == nil ? Text(verbatim: "") : Text(verbatim: appLocalized("registration.sheet.opensInMaps", locale: locale)))
         return Section {
-            VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-                // MP sec-title 活动信息 (the section title sits outside the card, like 参与人信息 / 费用明细).
-                Text("registration.sheet.activityHeader")
-                    .cyText(.sectionTitle)
-                    .foregroundStyle(CYDS.Tone.text)
-                    .accessibilityIdentifier("registration.sheet.headerTitle")
-
-                HStack(alignment: .top, spacing: CYDS.Space.x3) {
-                    Color.clear.frame(width: 72, height: 72)
-                        .overlay {
-                            if QuestifyCardArtwork.safeURL(summary.imageURL) == nil, let fixtureCover {
-                                fixtureCover.resizable().scaledToFill().accessibilityHidden(true)
-                            } else {
-                                E1CoverArt(seed: name, symbol: "ticket", imageURL: summary.imageURL, debugLabel: false,
-                                           fallbackImage: MPAsset.BannerCover.coverRoute, fallbackFills: false) // MP baoming.wxml:85
-                            }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
-                    VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                        if name.isEmpty {
-                            Text("registrationParity.activityNamePending")
-                                .cyText(.cardTitle)
-                                .foregroundStyle(CYDS.Tone.text)
-                        } else {
-                            Text(verbatim: name)
-                                .cyText(.cardTitle)
-                                .foregroundStyle(CYDS.Tone.text)
-                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                        }
-                        if let dateText {
-                            Label { Text(verbatim: dateText) } icon: { Image(systemName: "calendar") }
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
-                        }
-                        // Source: the session's 集合点 row appears only when the selected ticket supplies it.
-                        if let meetingPoint = checkout.meetingPoint {
-                            Label { Text("registrationParity.meetingPointValue \(meetingPoint)") } icon: { Image(systemName: "flag") }
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .accessibilityIdentifier("registration.activity.meetingPoint")
-                        }
-                        // MP baoming.wxml:100 `onAddressTap`: the venue line opens the map when the activity has a place.
-                        if let venue = checkout.venue, let mapURL = venueMapURL(venue) {
-                            Link(destination: mapURL) {
-                                Label { Text(verbatim: venue) } icon: { Image(systemName: "mappin.and.ellipse") }
-                                    .cyText(.meta)
-                                    .foregroundStyle(CYDS.Tone.link)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint(Text(verbatim: appLocalized("registration.sheet.opensInMaps", locale: locale)))
-                            .accessibilityIdentifier("registration.activity.venue")
-                        } else {
-                            Label {
-                                if let venue = checkout.venue { Text(verbatim: venue) } else { Text("activityParity.header.meetingPointUnconfirmed") }
-                            } icon: { Image(systemName: "mappin.and.ellipse") }
-                                .cyText(.meta)
-                                .foregroundStyle(CYDS.Tone.text2)
-                                .accessibilityIdentifier("registration.activity.venue")
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(CYDS.Space.x4)
-                .background(CYDS.Tone.card, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-                        .stroke(CYDS.Tone.hairline, lineWidth: CYDS.Size.hairline)
-                )
+            // Source: the session's 集合点 shows only when the selected ticket supplies it.
+            if checkout.meetingPoint != nil {
+                row.accessibilityIdentifier("registration.activity.meetingPoint").registrationBareRow()
+            } else {
+                row.accessibilityIdentifier("registration.activity.venue").registrationBareRow()
             }
-            .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x1, trailing: 0))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .registrationBareRow()
+        }
+    }
+
+    /// `date · place`: 集合点 of the ticket when set (`registrationParity.meetingPointValue`), else the venue, else 位置待确认.
+    private func eventLine(date: String?, checkout: RegistrationCheckoutFacts) -> String {
+        let place: String
+        if let meetingPoint = checkout.meetingPoint {
+            place = meetingPoint
+        } else if let venue = checkout.venue {
+            place = venue
+        } else {
+            place = appLocalized("activityParity.header.meetingPointUnconfirmed", locale: locale)
+        }
+        return [date, place].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func mapAction(_ url: URL?) -> (() -> Void)? {
+        guard let url else { return nil }
+        return { openURL(url) }
+    }
+
+    @ViewBuilder private func eventCover(summary: ActivitySummary, name: String) -> some View {
+        if QuestifyCardArtwork.safeURL(summary.imageURL) == nil, let fixtureCover {
+            fixtureCover.resizable().scaledToFill()
+        } else {
+            E1CoverArt(seed: name, symbol: "ticket", imageURL: summary.imageURL, debugLabel: false,
+                       fallbackImage: MPAsset.BannerCover.coverRoute, fallbackFills: false) // MP baoming.wxml:85
         }
     }
 
@@ -943,112 +912,140 @@ struct RegistrationSheetView: View {
             }
         }
     }
+    /// The approved `participants` group (`CheckoutView.participants`): title 参与人 with `n/1`, the chosen person as one
+    /// row that opens the choice (`participant-pick`), or 选择参与人; with no saved person the name and phone fields sit in
+    /// the same card. One person per sign-up, so the counter is 0/1 or 1/1.
     private var participantSection: some View {
         Section {
             if participantReader?.isConfigured == false {
                 Text("auth.notConfigured")
             } else if flow.participantsState == .loading {
-                CYLoadingStateView(rows: 1, label: "registration.form.loadingParticipants")
+                registrationBusyRow(appLocalized("registration.form.loadingParticipants", locale: locale))
             } else if flow.participantsState == .unavailable {
-                // MP baoming.wxml:38-40 cy-inline-error 参与人信息加载失败 + 重试: one state, retry inside.
-                CYEmptyState(systemImage: "exclamationmark.triangle", "profile.participants.loadFailed",
-                             actionTitle: "action.retry", actionIdentifier: "registration.form.reloadParticipants",
-                             kind: .failure) { Task { await flow.loadParticipants() } }
-            } else if flow.participantProjectionIsCurrent, !flow.participants.isEmpty {
-                // MP baoming.wxml:31-46: one 参与人信息 row opens the participant popup (native `.sheet`).
-                Button {
-                    focusedField = nil
-                    showingParticipantSheet = true
-                } label: {
-                    RegistrationChoiceRow(title: "registration.form.savedParticipant", value: participantRowValue,
-                                          detail: selectedParticipantRow.map { Self.maskedPhone($0.mobilePhone) })
+                // MP baoming.wxml:38-40 参与人信息加载失败 + 重试: one state, retry inside.
+                L11LiveLineRow(appLocalized("profile.participants.loadFailed", locale: locale), symbol: "exclamationmark.triangle",
+                               actionTitle: appLocalized("action.retry", locale: locale), separator: false) {
+                    Task { await flow.loadParticipants() }
                 }
-                .tint(.primary)
-                .disabled(!flow.canEdit)
-                .accessibilityIdentifier("registration.form.participantPicker")
+                .accessibilityIdentifier("registration.form.reloadParticipants")
+                .registrationKitRow()
+            } else if flow.participantProjectionIsCurrent, !flow.participants.isEmpty {
+                participantChoiceRow
+                    .disabled(!flow.canEdit)
+                    .accessibilityIdentifier("registration.form.participantPicker")
+                    .registrationKitRow()
                 if flow.participantsStale {
-                    // MP baoming.wxml:41-43 cy-inline-error 参与人信息暂未更新 + 重试: the shown rows stay usable.
-                    CYInlineError("mpr3.baoming.participants.stale", retryTitle: "action.retry") { Task { await flow.loadParticipants() } }
+                    // MP baoming.wxml:41-43 参与人信息暂未更新 + 重试: the shown rows stay usable.
+                    L11LiveLineRow(appLocalized("mpr3.baoming.participants.stale", locale: locale), symbol: "arrow.clockwise",
+                                   actionTitle: appLocalized("action.retry", locale: locale), separator: false) {
+                        Task { await flow.loadParticipants() }
+                    }
+                    .registrationKitRow()
                 }
             }
             if let participantReader, let participantCoordinator,
                participantReader.identity != nil, participantReader.identity == participantCoordinator.identity {
                 if case .outcomeUnknown = participantCoordinator.state {
-                    Button { focusedField = nil; showingAddParticipant = true } label: {
-                        Text("participant.recovery.inspect", tableName: "ProfileParticipantRecovery")
-                    }.disabled(!flow.canEdit).accessibilityIdentifier("registration.form.inspectParticipant")
+                    L11LiveAddRow(String(localized: LocalizedStringResource("participant.recovery.inspect", table: "ProfileParticipantRecovery", locale: locale))) {
+                        focusedField = nil
+                        showingAddParticipant = true
+                    }
+                    .disabled(!flow.canEdit)
+                    .accessibilityIdentifier("registration.form.inspectParticipant")
+                    .registrationKitRow()
                 } else if participantReader.isConfigured, participantCoordinator.canPrepare, flow.participants.isEmpty {
-                    CYPillButton("participant.form.add", style: .secondary) { focusedField = nil; showingAddParticipant = true }
-                        .disabled(!flow.canEdit).accessibilityIdentifier("registration.form.addParticipant")
+                    L11LiveAddRow(PlayCloseCopy.text("新增参与人", "Add participant", locale)) {
+                        focusedField = nil
+                        showingAddParticipant = true
+                    }
+                    .disabled(!flow.canEdit)
+                    .accessibilityIdentifier("registration.form.addParticipant")
+                    .registrationKitRow()
                 }
             }
             // MP baoming.wxml:48-56: a selected participant is shown as the row itself (name + phone), no inline fields.
             if selectedParticipantRow == nil {
-                inlineParticipantFields
-                    .listRowInsets(EdgeInsets(top: CYDS.Space.x2, leading: 0, bottom: CYDS.Space.x2, trailing: 0))
-                    .listRowBackground(Color.clear)
-                    .registrationBareRow()
+                inlineNameRow
+                inlinePhoneRow
             }
-        } header: { E1IconHeader(systemImage: "person.crop.circle", title: appLocalized("registration.sheet.participantHeader", locale: locale)) }
+        } header: {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: PlayCloseCopy.text("参与人", "Participants", locale))
+                Spacer(minLength: 12)
+                Text(verbatim: selectedParticipantRow == nil && flow.draft.validation != nil ? "0/1" : "1/1")
+                    .font(.chein(.subhead, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(CheinPaper.ink3)
+            }
+        }
         .disabled(!flow.canEdit)
     }
-    private var inlineParticipantFields: some View {
-        let phoneError = !flow.draft.phone.isEmpty && flow.draft.validation == .invalidPhone
-        let phoneFocused = focusedField == .phone
-        let phoneFill: Color = phoneError ? CYDS.Tone.danger.opacity(0.20) : (phoneFocused ? CYDS.Tone.raised : CYDS.Tone.card)
-        return VStack(alignment: .leading, spacing: CYDS.Space.x3) {
-            CYRevolutField(
-                label: appLocalized("registration.form.name", locale: locale),
-                text: Binding(get: { flow.draft.realName }, set: flow.setName),
-                placeholder: appLocalized("registration.form.name", locale: locale)
-            )
+
+    /// The chosen saved person (name, masked phone) or 选择参与人; either opens the choice sheet.
+    @ViewBuilder private var participantChoiceRow: some View {
+        if let row = selectedParticipantRow {
+            L11LivePersonRow(name: row.fullName, phone: Self.maskedPhone(row.mobilePhone), action: openParticipantSheet)
+        } else {
+            L11LiveAddRow(PlayCloseCopy.text("选择参与人", "Add participant", locale), action: openParticipantSheet)
+        }
+    }
+
+    private func openParticipantSheet() {
+        focusedField = nil
+        showingParticipantSheet = true
+    }
+
+    /// One short busy line inside a group (reading participants, quoting, reading the status).
+    private func registrationBusyRow(_ text: String) -> some View {
+        L11LiveLineRow(text, busy: true, separator: false).registrationKitRow()
+    }
+
+    /// 姓名 as a plain row of the 参与人 card (no inner box), as the fields of the approved sheets.
+    private var inlineNameRow: some View {
+        HStack(spacing: 12) {
+            Text("registration.form.name")
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .frame(minWidth: 64, alignment: .leading)
+            TextField(text: Binding(get: { flow.draft.realName }, set: flow.setName)) {
+                Text("registration.form.name")
+            }
+            .font(.chein(.body))
+            .foregroundStyle(CheinPaper.ink)
             .textContentType(.name)
             .textInputAutocapitalization(.words)
+            .focused($focusedField, equals: .name)
+            .submitLabel(.next)
+            .onSubmit { focusedField = .phone }
             .accessibilityIdentifier("registration.form.name")
+        }
+        .frame(minHeight: CheinHit.minimum)
+    }
 
-            // US launch r1: +86 / +1 picker; the draft keeps the server value (China bare digits, US E.164).
-            VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-                HStack(spacing: CYDS.Space.x2) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        if phoneFocused || !flow.draft.phone.isEmpty {
-                            Text("registration.form.phone")
-                                .cyText(.caption)
-                                .foregroundStyle(phoneError ? CYDS.Tone.danger : CYDS.Tone.text3)
-                        }
-                        PhoneCountryField("registration.form.phone", wire: Binding(get: { flow.draft.phone }, set: flow.setPhone),
-                                          identifier: "registration.form.phone", focus: $focusedField, equals: .phone)
-                            .cyText(.body)
-                            .foregroundStyle(CYDS.Tone.text)
-                    }
-                    if phoneFocused && !flow.draft.phone.isEmpty {
-                        Button {
-                            flow.setPhone("")
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .cyText(.body)
-                                .foregroundStyle(CYDS.Tone.text3)
-                                .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("action.close"))
-                    }
+    /// 手机号 row: +86 / +1 picker and the number (US launch r1); a wrong number says so under it in red.
+    private var inlinePhoneRow: some View {
+        let phoneError = !flow.draft.phone.isEmpty && flow.draft.validation == .invalidPhone
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Text("registration.form.phone")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
+                    .frame(minWidth: 64, alignment: .leading)
+                PhoneCountryField("registration.form.phone", wire: Binding(get: { flow.draft.phone }, set: flow.setPhone),
+                                  identifier: "registration.form.phone", focus: $focusedField, equals: .phone)
+                    .font(.chein(.body))
+                    .foregroundStyle(CheinPaper.ink)
+            }
+            .frame(minHeight: CheinHit.minimum)
+            if phoneError {
+                Label {
+                    Text("registration.form.phoneHint")
+                } icon: {
+                    Image(systemName: "exclamationmark.circle")
+                        .accessibilityHidden(true)
                 }
-                .padding(.horizontal, CYDS.Space.x4)
-                .padding(.vertical, CYDS.Space.x3)
-                .frame(minHeight: 58)
-                .background(phoneFill, in: RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous))
-
-                if phoneError {
-                    Label {
-                        Text("registration.form.phoneHint")
-                    } icon: {
-                        Image(systemName: "exclamationmark.circle")
-                            .accessibilityHidden(true)
-                    }
-                    .cyText(.caption)
-                    .foregroundStyle(CYDS.Tone.danger)
-                    .padding(.horizontal, CYDS.Space.x1)
-                }
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinPaper.danger)
             }
         }
     }
@@ -1066,13 +1063,6 @@ struct RegistrationSheetView: View {
             return text
         }
         return phone
-    }
-    /// Saved participant name while the draft still holds it; 手动填写 once the player typed their own.
-    private var participantRowValue: String {
-        if let row = selectedParticipantRow {
-            return row.fullName
-        }
-        return appLocalized("registration.form.manualEntry", locale: locale)
     }
     /// R7-PC-C2-1: MP baoming.wxml:155-161 (儿童年龄, sent as `childAge` with quote/create, js:1876),
     /// 206-212 + js:760-764 (商家暂停营业) and js:1871-1876 (通行证 row).
@@ -2322,41 +2312,6 @@ private struct RegistrationOrderAndLifecycleModifier: ViewModifier {
 }
 
 
-/// One list row for a choice made in a sheet: title leading, current value trailing, disclosure chevron.
-/// Callers wrap it in a `Button` tinted `.primary`, so the title reads as a Settings row, not a blue link.
-private struct RegistrationChoiceRow: View {
-    let title: LocalizedStringKey
-    let value: String
-    var detail: String? = nil
-
-    var body: some View {
-        LabeledContent {
-            HStack(spacing: 6) {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(verbatim: value)
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYDS.Tone.text2)
-                    if let detail, !detail.isEmpty {
-                        Text(verbatim: detail)
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .monospacedDigit()
-                    }
-                }
-                .multilineTextAlignment(.trailing)
-                Image(systemName: "chevron.right")
-                    .cyText(.caption, weight: .semibold)
-                    .foregroundStyle(CYDS.Tone.text3)
-                    .accessibilityHidden(true)
-            }
-        } label: {
-            Text(title)
-                .cyText(.body)
-                .foregroundStyle(CYDS.Tone.text)
-        }
-        .contentShape(Rectangle())
-    }
-}
 
 
 /// Selection ticks for the player's own choices, kept out of `RegistrationSheetView.body` so the body type-checks in time.
@@ -2410,10 +2365,32 @@ extension ContainerValues {
     }
 }
 
+@available(iOS 18.0, *)
+private struct RegistrationKitRowKey: ContainerValueKey {
+    static let defaultValue = false
+}
+
+@available(iOS 18.0, *)
+extension ContainerValues {
+    /// A row of the L11 live kit inside a group card: it brings its own 12 / 16 padding, the card draws the hairline.
+    fileprivate var registrationKitRow: Bool {
+        get { self[RegistrationKitRowKey.self] }
+        set { self[RegistrationKitRowKey.self] = newValue }
+    }
+}
+
 private extension View {
     @ViewBuilder func registrationBareRow() -> some View {
         if #available(iOS 18.0, *) {
             containerValue(\.registrationBareRow, true)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder func registrationKitRow() -> some View {
+        if #available(iOS 18.0, *) {
+            containerValue(\.registrationKitRow, true)
         } else {
             self
         }
@@ -2475,15 +2452,14 @@ private struct RegistrationPaperGroup: View {
                 Color.clear.frame(height: 12)
             }
             if bareOnly {
+                // Bare rows bring their own card and page margin (`CheinPaperList`, inline fields).
                 ForEach(section.content) { row in
-                    row
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, CheinPaperMetric.side)
+                    row.frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else if !section.content.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(section.content.enumerated()), id: \.element.id) { index, row in
-                        let bare = row.containerValues.registrationBareRow
+                        let bare = row.containerValues.registrationBareRow || row.containerValues.registrationKitRow
                         row
                             .font(.chein(.body))
                             .foregroundStyle(CheinPaper.ink)

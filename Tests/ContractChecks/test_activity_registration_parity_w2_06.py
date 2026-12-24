@@ -137,10 +137,13 @@ class RegistrationCheckoutParityTests(unittest.TestCase):
         self.assertIn('Label("registrationParity.alreadyRegistered"', self.view)
         self.assertIn('accessibilityIdentifier("registration.alreadyRegistered")', self.view)
         activity = self.view.split("private var activitySection: some View {")[1].split("private var participantSection")[0]
+        # ui-3 checkout look: the event row reads `date · place` (zzz-r2-1219f.js checkout); the ticket's 集合点 is the
+        # place when it gives one, else the venue, else 位置待确认 — the same three cases as the old separate lines.
         for token in ('return Section {', "if let meetingPoint = checkout.meetingPoint",
-                      'Text("registrationParity.meetingPointValue \\(meetingPoint)")',
+                      'place = meetingPoint',
+                      '} else if let venue = checkout.venue {\n            place = venue',
                       # mp-activity 11-30 (P0 no placeholder as data; a11y-dt: VoiceOver read "dash"): no venue reads 位置待确认, as the activity detail.
-                      'if let venue = checkout.venue { Text(verbatim: venue) } else { Text("activityParity.header.meetingPointUnconfirmed") }',
+                      'place = appLocalized("activityParity.header.meetingPointUnconfirmed", locale: locale)',
                       'accessibilityIdentifier("registration.activity.meetingPoint")',
                       'accessibilityIdentifier("registration.activity.venue")'):
             self.assertIn(token, activity)
