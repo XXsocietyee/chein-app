@@ -5,7 +5,7 @@ import Testing
 @testable import L17Topics
 
 /// 我的项目, a live event card in every status, with the writer on and off and 取消活动 closed (1.0): only what reaches
-/// the server is offered, and a card with nothing left has no ⋯ button and no long-press menu (`actions` empty).
+/// the server is offered (编辑 opens the event in 发布活动), and a card with nothing left has no ⋯ button and no long-press menu (`actions` empty).
 @MainActor @Suite struct ProjectCardActionsTests {
     private func names(_ state: String, stateText: String = "", writes: Bool, cancel: Bool = false) -> [String] {
         let live = L17LiveProject(id: 411, kind: "activity", title: "外滩夜行 · 周五场", state: state, stateText: stateText,
@@ -19,12 +19,12 @@ import Testing
     }
 
     @Test func everyEventStatusWithTheWriterOn() {
-        #expect(names("notStarted", writes: true) == ["off"])
-        #expect(names("x", stateText: "进行中", writes: true) == ["off"])
-        #expect(names("pending", writes: true) == ["audit"])
-        #expect(names("draft", writes: true) == ["delete"])
-        #expect(names("rejected", writes: true) == ["audit", "delete"])
-        #expect(names("offline", writes: true) == ["on", "audit", "delete"])
+        #expect(names("notStarted", writes: true) == ["edit", "off"])
+        #expect(names("x", stateText: "进行中", writes: true) == ["edit", "off"])
+        #expect(names("pending", writes: true) == ["edit", "audit"])
+        #expect(names("draft", writes: true) == ["edit", "delete"])
+        #expect(names("rejected", writes: true) == ["edit", "audit", "delete"])
+        #expect(names("offline", writes: true) == ["edit", "on", "audit", "delete"])
         #expect(names("x", stateText: "已取消", writes: true) == ["delete"])
         #expect(names("completed", writes: true).isEmpty)
     }
@@ -52,7 +52,29 @@ import Testing
     }
 
     @Test func cancelOnlyWhereTheWriterMaySendIt() {
-        #expect(names("notStarted", writes: true, cancel: true) == ["off", "cancel"])
+        #expect(names("notStarted", writes: true, cancel: true) == ["edit", "off", "cancel"])
         #expect(!names("notStarted", writes: true, cancel: false).contains("cancel"))
     }
+
+    /// 编辑 opens 发布活动 on the server's event; with a sign-up it says why not (mini-program 我的项目).
+    @Test func editOpensTheEventUnlessTicketsAreSold() throws {
+        let box = SessionBox()
+        let session: Binding<L17Session> = Binding(get: { box.page }, set: { box.page = $0 })
+        let edit = L17ProjAction(id: "edit-live-activity-411", title: L17Copy("编辑", "Edit"), symbol: "pencil") {}
+        func run(sold: Bool) throws {
+            let actions: [L17ProjAction] = L17ProjOps.live([edit], kind: "activity", serverID: 411, sold: sold, writes: true,
+                                                           cancel: false, session: session)
+            try #require(actions.count == 1)
+            actions[0].run()
+        }
+        try run(sold: true)
+        #expect(box.page.destination == nil && box.page.notice?.zh == "已有人买票，不能再改这场活动")
+        try run(sold: false)
+        #expect(box.page.destination == CheinLink.to("publish-activity"))
+        #expect(box.page.destinationParams["activityId"] == "411")
+    }
+}
+
+@MainActor private final class SessionBox {
+    var page = L17Session(pageState: "normal")
 }

@@ -27,6 +27,8 @@ final class L18PublishLive: L18PublishData {
     var l18ApplyCoordinators: [Int: MerchantContentCoordinator] = [:]
     /// 修改报名: the `.registration(id:)` coordinator per registration (same reason).
     var l18EditCoordinators: [Int: MerchantContentCoordinator] = [:]
+    /// 编辑活动: the event as it was read, by id, and a save whose answer never came.
+    var l18ActivityEdits: [Int: L18ActivityEdit] = [:]
 
     /// 创建玩法: one template per editor visit, written to `api/template/draft` / `api/template/publish`.
     lazy var l18TemplateSaver = L18TemplateSaver(
@@ -248,6 +250,139 @@ final class L18PublishLive: L18PublishData {
         case .unknown:
             return .unknown
         }
+    }
+}
+
+/// One event open in 发布活动: what the server sent, the form made from it, and the save still without an answer.
+struct L18ActivityEdit {
+    let source: ActivityEditingSnapshot
+    let seed: L18ActivityDraft
+    var lost: (draft: ActivityEditingDraft, requestID: String)?
+}
+
+extension L18PublishLive {
+    func l18LoadActivity(id: Int) async -> L18ActivityLoad {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard let editing = session.activityEditingService() else { return .failed }
+        do {
+            let source: ActivityEditingSnapshot = try await editing.service.load(id: id, session: editing.session)
+            let seed: L18ActivitySeed = Self.l18ActivitySeed(source)
+            l18ActivityEdits[id] = L18ActivityEdit(source: source, seed: seed.draft)
+            return .loaded(seed)
+        } catch {
+            return .failed
+        }
+    }
+
+    func l18SaveActivity(id: Int, draft: L18ActivityDraft) async -> L18PublishWriteResult {
+        guard let session = l18Session, session.isSignedIn else { return .signedOut }
+        guard let edit = l18ActivityEdits[id], let editing = session.activityEditingService() else { return .failed(message: nil) }
+        var wire: ActivityEditingDraft = Self.l18ActivityEditDraft(draft, edit: edit)
+        var requestID: String = "activity-edit-" + UUID().uuidString.lowercased()
+        // The same form after a lost answer is the same request; a changed form is a new one.
+        let again: Bool = edit.lost.map { $0.draft.inputs == wire.inputs && $0.draft.tickets == wire.tickets
+            && $0.draft.collaborators == wire.collaborators } ?? false
+        if again, let lost = edit.lost { wire = lost.draft; requestID = lost.requestID }
+        do {
+            let outcome: PublishingWriteOutcome = try await editing.service.save(wire, requestID: requestID, again: again, session: editing.session)
+            switch outcome {
+            case .acknowledged:
+                l18ActivityEdits[id] = nil
+                NotificationCenter.default.post(name: .cyActivityEditSaved, object: nil, userInfo: ["id": id])
+                return .published
+            case .rejected(let message):
+                l18ActivityEdits[id]?.lost = nil
+                return .failed(message: message)
+            case .unknown:
+                l18ActivityEdits[id]?.lost = (wire, requestID)
+                return .unknown
+            case .notSent:
+                return .failed(message: nil)
+            }
+        } catch let failure as PublishModesError {
+            switch failure {
+            case .conflict: return .changed
+            case .invalidDraft: return .failed(message: cheinLiveText("chein.live.publish.incomplete"))
+            case .rejected(let message): return .failed(message: message)
+            default: return .failed(message: nil)
+            }
+        } catch {
+            return .failed(message: nil)
+        }
+    }
+
+    /// The form of an event as `api/activity/info` sends it (mini-program `applyExistingActivity`).
+    static func l18ActivitySeed(_ source: ActivityEditingSnapshot) -> L18ActivitySeed {
+        func trimmed(_ value: String?) -> String { (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        func option(_ row: ProjectEditJSON, id: String, name: String) -> L18PublishOption? {
+            guard let row = row.object, let value = row[id]?.integer, value > 0 else { return nil }
+            return L18PublishOption(id: value, name: trimmed(row[name]?.text))
+        }
+        let categories: [L18PublishOption] = (source.raw["sysCategoryList"]?.array ?? [])
+            .compactMap { option($0, id: "id", name: "categoryName") }.filter { !$0.name.isEmpty }
+        let categoryIDs: [Int] = categories.isEmpty
+            ? source.text(.categoryIds).split(separator: ",").compactMap { Int($0) }.filter { $0 > 0 }
+            : categories.map(\.id)
+        let partners: [L18PublishOption] = (source.raw["collaboratorsList"]?.array ?? [])
+            .compactMap { option($0, id: "memberId", name: "memberNickname") }.filter { $0.id != source.ownerID }
+        let templateID: Int? = Int(source.text(.templateId))
+        let cover: String = source.text(.imgUrl)
+        let placeName: String = source.text(.addressName)
+        let place: L18PublishPlace? = placeName.isEmpty ? nil : L18PublishPlace(
+            name: placeName, address: source.text(.address),
+            latitude: Double(source.text(.latitude)), longitude: Double(source.text(.longitude)))
+        let draft = L18ActivityDraft(
+            name: source.text(.name), about: source.text(.description), placeName: placeName,
+            start: String((ProjectEditValidation.dateTime(source.text(.startDate)) ?? "").prefix(16)),
+            end: String((ProjectEditValidation.dateTime(source.text(.endDate)) ?? "").prefix(16)),
+            categoryIDs: categoryIDs, templateID: templateID, collaboratorIDs: partners.map(\.id),
+            tickets: ActivityEditingTicket.list(source).map {
+                L18ActivityTicket(name: $0.name, price: $0.price, stock: $0.stock, serverID: $0.id)
+            },
+            coverURL: cover.isEmpty ? nil : cover, place: place)
+        return L18ActivitySeed(draft: draft, categories: categories,
+                               template: templateID.map { L18PublishOption(id: $0, name: trimmed(source.raw["templateName"]?.text)) },
+                               collaborators: partners, locked: source.timeLocationLocked)
+    }
+
+    /// What 保存 sends. A field the form did not change keeps the server's own spelling (a picture list, coordinates,
+    /// seconds); tickets and partners always go out as whole lists, as the mini-program sends them.
+    static func l18ActivityEditDraft(_ form: L18ActivityDraft, edit: L18ActivityEdit) -> ActivityEditingDraft {
+        func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let source: ActivityEditingSnapshot = edit.source
+        let seed: L18ActivityDraft = edit.seed
+        var wire = ActivityEditingDraft(source: source)
+        if trimmed(form.name) != trimmed(seed.name) { wire.set(.name, trimmed(form.name)) }
+        if trimmed(form.about) != trimmed(seed.about) { wire.set(.description, trimmed(form.about)) }
+        if form.coverURL != seed.coverURL {
+            wire.set(.imgUrl, form.coverURL ?? "")
+            wire.set(.imgArr, form.coverURL ?? "")
+        }
+        if form.place != seed.place, let place = form.place {
+            wire.set(.addressName, place.name)
+            wire.set(.address, place.address)
+            wire.set(.latitude, place.latitude.map { String($0) } ?? "")
+            wire.set(.longitude, place.longitude.map { String($0) } ?? "")
+        }
+        if form.start != seed.start { wire.set(.startDate, ProjectEditValidation.dateTime(form.start) ?? form.start) }
+        if form.end != seed.end { wire.set(.endDate, ProjectEditValidation.dateTime(form.end) ?? form.end) }
+        if Set(form.categoryIDs) != Set(seed.categoryIDs) {
+            wire.set(.categoryIds, form.categoryIDs.map(String.init).joined(separator: ","))
+        }
+        if form.templateID != seed.templateID { wire.set(.templateId, form.templateID.map(String.init) ?? "") }
+        let kept: [Int: ActivityEditingTicket] = Dictionary(
+            ActivityEditingTicket.list(source).compactMap { ticket in ticket.id.map { ($0, ticket) } }, uniquingKeysWith: { first, _ in first })
+        wire.tickets = form.tickets.map { row in
+            ActivityEditingTicket(id: row.serverID, name: row.name, price: row.price, stock: row.stock,
+                                  note: row.serverID.flatMap { kept[$0]?.note } ?? "")
+        }
+        // The owner's own row is not in the form; it goes back where the server had it.
+        let rows: [ProjectEditJSON]? = source.raw["collaboratorsList"]?.array
+        let owner: Bool = (rows ?? []).contains { $0.object?["memberId"]?.integer == source.ownerID }
+        if rows != nil || !form.collaboratorIDs.isEmpty {
+            wire.collaborators = (owner ? [source.ownerID] : []) + form.collaboratorIDs.filter { $0 != source.ownerID }
+        }
+        return wire
     }
 }
 
