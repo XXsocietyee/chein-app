@@ -1771,7 +1771,7 @@ fileprivate struct L01OnbStampCamera: View {
     private var saveBanner: some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             VStack(alignment: .leading, spacing: 2) {
-                L01Text(CheinCopy(zh: "没有存进去", en: "Not saved"))
+                L01Text(CheinCopy(zh: "保存失败", en: "Couldn't save"))
                     .font(.chein(.footnote, weight: .bold))
                     .foregroundStyle(CheinColor.destructive)
                 L01Text(CheinCopy(zh: "照片还在，再试一次", en: "Your photo is still here. Try again."))

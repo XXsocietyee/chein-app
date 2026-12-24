@@ -79,7 +79,7 @@ public enum NearbyLeaderApplicantFact: Equatable, Sendable {
         switch self {
         case .count(let n) where n > 0: return " · \(n) 条入队申请"
         case .count: return ""
-        case .unread: return " · 申请数没读到"
+        case .unread: return " · 申请数加载失败"
         }
     }
 }

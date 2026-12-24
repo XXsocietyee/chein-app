@@ -65,7 +65,7 @@ struct LegalScreen: View {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("协议内容加载失败", "Couldn’t load the agreement text"),
-                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                     actionTitle: C("重试", "Retry")
                 ) {
                     Task { @MainActor in await loadLive() }
