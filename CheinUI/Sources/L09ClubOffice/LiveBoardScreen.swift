@@ -121,6 +121,11 @@ struct LiveBoardScreen: View {
         if spinner { refreshing = true }
         let ticket = sequencer.next()
         let result: CheinLoad<L09LiveBoard> = await live.l09LiveBoard(activityID: activityID)
+        // A read cancelled by leaving the page says nothing.
+        guard !Task.isCancelled else {
+            refreshing = false
+            return
+        }
         // A slower, older reply must never overwrite a newer board.
         guard sequencer.accept(ticket) else { return }
         refreshing = false
