@@ -1133,7 +1133,10 @@ struct ClubNotifyPage: View {
             content
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsForm && previewed { bottomBar }
+            // QA-150: inside a stack the bar takes no height before the preview.
+            VStack(spacing: 0) {
+                if showsForm && previewed { bottomBar }
+            }
         }
         .onAppear {
             L08OpLaunch.activity = false
@@ -1300,7 +1303,7 @@ struct ClubNotifyPage: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinRadius.s)
         .padding(.bottom, CheinRadius.xs)
-        .background(CheinPaper.ground.ignoresSafeArea(edges: .bottom))
+        .cheinBottomFade(overlapping: CheinRadius.s)
     }
 
     private var previewCard: some View {

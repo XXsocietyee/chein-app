@@ -541,10 +541,12 @@ struct ClubDetailPage: View {
         .listRowSeparator(.hidden)
         .background(CheinPaper.ground)
         .coordinateSpace(name: "club-detail")
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             ZStack {
                 if tab == 2 && !role.joined && !joinHidden {
+                    // The bar carries its own fade, so nothing stays behind when it slides away.
                     joinBar
+                        .cheinBottomFade()
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }

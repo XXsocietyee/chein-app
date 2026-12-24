@@ -393,7 +393,7 @@ struct ClubArrivalStampView: View {
             .padding(.top, 8)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom) { footer }
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .background(Color.black.ignoresSafeArea())
         .onChange(of: stamp) { _, new in
             guard new != nil else { landed = false; return }
@@ -488,6 +488,8 @@ struct ClubArrivalStampView: View {
         }
         .padding(.horizontal, 18)
         .padding(.bottom, 8)
+        // The arrival page is drawn on black, so the fade ends in black.
+        .cheinBottomFade(ground: Color.black)
     }
 
     private func link(_ title: CheinCopy, _ action: @escaping () -> Void) -> some View {
