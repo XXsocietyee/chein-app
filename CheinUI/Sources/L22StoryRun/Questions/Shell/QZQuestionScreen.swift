@@ -115,7 +115,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     private var textScale: Double { hundred / 100 }
     private var titleType: QZShellType { isTitleTight ? .tightTitle : .title }
     /// 剧情选择的标题比别的题面粗一档，和网页一样（600，别的 500）。
-    private var titleWeight: Font.Weight { shell.question.body.kind == .story ? .semibold : .regular }
+    private var titleWeight: Font.Weight { shell.question.body.kind == .story ? .semibold : .medium }
 
     /// 题面底下现在写着的那句话多高；「再交一次」也占这一处，各题本来就给它留着地方。
     private var wordsHeight: Double { isCovered || shell.phase == .unsent || shell.feedback(model.now).isEmpty ? 0 : messageHeight }
@@ -368,7 +368,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     }
 
     private var title: some View {
-        // 网页写的是 500，画出来是细的；App 的 .medium 比它粗，用 .regular 才一样（组长并排量的）
+        // 网页写 500，手机上就是 .medium。Mac 画图会自己加粗，别拿没关加粗的图来调（见 mac-draw/shader/drive.swift 的 fonts）
         QZShellText(text: titleType.rows(shell.question.title, width: layout.width - QZShellLayout.side * 2, scale: textScale).joined(separator: "\n"), type: titleType, scale: textScale, font: font(titleType.size, titleWeight))
             .minimumScaleFactor(0.6)
             .foregroundStyle(ink)
@@ -451,7 +451,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     /// 限时：和「提示」同一行，靠右。
     private func countdown(_ left: Int) -> some View {
-        QZShellText(text: "限时 \(left)s", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .regular))
+        QZShellText(text: "限时 \(left)s", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .medium))
             .monospacedDigit().foregroundStyle(topInk)
             .frame(width: layout.width - QZShellLayout.side, height: 44, alignment: .trailing)
             .opacity(titleShown ? 1 : 0)
@@ -466,7 +466,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
 
     private var hintButton: some View {
         Button { model.handle(.hint) } label: {
-            QZShellText(text: "提示", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .regular)).foregroundStyle(topInk).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
+            QZShellText(text: "提示", type: .hint, scale: textScale, font: font(QZShellType.hint.size, .medium)).foregroundStyle(topInk).padding(.horizontal, 10).frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.plain)
         .disabled(!shell.canHint)
@@ -558,6 +558,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .onPreferenceChange(QZReplyHeight.self) { height in
             replyHeight = height
             model.replyBottom = replies.isEmpty ? nil : top + min(room, height)
+            model.textScale = textScale
         }
     }
 

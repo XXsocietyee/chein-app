@@ -34,14 +34,23 @@ final class ShellPetBubbleTests: XCTestCase {
         }
     }
 
-    /// 回应长到站不下：话在屏幕上离右边 35、字还是 15 那么大。
+    /// 回应长到站不下：它站到「继续」右边，话在头顶、按钮上面，离右边 35，字还是 15 那么大；不碰按钮，也不碰回应。
     func testRightAnswerBubbles() {
         let cue = QZPetCue(right: ["好"], rightAfterMiss: ["好"], wrong: [])
         let roomy = QZShellPet.right(.order, cue, pet: .peng, first: true, replyBottom: nil, layout: .init(), turn: 0)
         XCTAssertEqual(roomy.bubble, QZPetBubble()); XCTAssertEqual(roomy.bubble.right + 26, 118)
-        let low = QZShellPet.right(.order, cue, pet: .peng, first: true, replyBottom: 731, layout: .init(), turn: 0), b = low.bubble
-        XCTAssertTrue(low.asideButton); XCTAssertEqual(b.tip, .topRight); XCTAssertNil(b.width)
-        XCTAssertEqual(low.spot.edge + b.right * low.spot.scale, 35, accuracy: 0.001); XCTAssertEqual(b.grow * low.spot.scale, 1, accuracy: 0.001)
-        XCTAssertEqual(low.spot.bottom + b.bottom * low.spot.scale, QZShellLayout().buttonBottom - 44 + 7, accuracy: 0.001)
+        let layout = QZShellLayout()
+        func low(_ reply: Double, _ line: String = "好", scale: Double = 1) -> QZPetVisit {
+            QZShellPet.right(.match, QZPetCue(right: [line], rightAfterMiss: [line], wrong: []), pet: .peng, first: true, replyBottom: reply, layout: layout, turn: 0, textScale: scale)
+        }
+        for (reply, bottom) in [(675.0, 120.0), (695, 112), (703, 104)] {
+            let v = low(reply), b = v.bubble, foot = v.spot.bottom + b.bottom * v.spot.scale
+            XCTAssertTrue(v.asideButton); XCTAssertEqual(b.tip, .bottomRight); XCTAssertEqual(foot, bottom, accuracy: 0.001, "\(reply)")
+            XCTAssertLessThanOrEqual(layout.height - foot, layout.buttonTop - 8, "不碰按钮"); XCTAssertGreaterThanOrEqual(layout.height - foot - 33, reply + 4 - 0.001, "不碰回应")
+            XCTAssertEqual(v.spot.edge + b.right * v.spot.scale, 35, accuracy: 0.001); XCTAssertEqual(b.grow * v.spot.scale, 1, accuracy: 0.001)
+        }
+        XCTAssertEqual(low(720).line, "", "没地方就不说"); XCTAssertTrue(low(720).asideButton)
+        let two = String(repeating: "长", count: 30)
+        XCTAssertEqual(low(675, two).line, two, "一行放不下折成两行"); XCTAssertEqual(low(690, two).line, ""); XCTAssertEqual(low(640, String(repeating: "长", count: 70)).line, "")
     }
 }

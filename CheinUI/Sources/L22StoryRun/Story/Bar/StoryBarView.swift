@@ -62,7 +62,7 @@ public struct StoryBarView: View {
                 .modifier(StoryBarAway(isAway: asked))
         }
         .padding(.top, StoryBackFace.top - 1)
-        .background(alignment: .top) { if let shade = StoryBarShade(skin) { shade } }
+        .background(alignment: .top) { if !bare, let shade = StoryBarShade(skin) { shade } }
         .animation(still ? nil : .easeOut(duration: 0.22), value: asked)
         .alert(copy.title.text(lang), isPresented: $asking) {
             Button(copy.leave.text(lang), role: .destructive) { go() }
