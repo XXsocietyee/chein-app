@@ -85,6 +85,18 @@ enum L03RoamLiveContract {
     #expect(place.located)
 }
 
+/// K4: a pin's name that would lie under the roam-map button column goes to the other side of its pin; the live walk
+/// map gets the free area as safe-area padding.
+@Test func mapNamesStayClearOfTheButtonColumn() {
+    let free = L03MapFreeArea.roamMap
+    #expect(free.nameUnderRail(CGPoint(x: 360, y: 300), half: 44, width: 402))
+    #expect(free.nameUnderRail(CGPoint(x: 200, y: 300), half: 44, width: 402) == false)
+    #expect(free.nameUnderRail(CGPoint(x: 360, y: 700), half: 44, width: 402) == false)
+    #expect(L03MapFreeArea.walk.nameUnderRail(CGPoint(x: 400, y: 300), half: 44, width: 402) == false)
+    #expect(L03WalkMapScene(track: [], fix: nil, places: []).free == .walk)
+    #expect(L03MapFreeArea.walk.insets.top == 164)
+}
+
 @Test func walkProjectionStaysOnTheMap() {
     let points: [L03WalkPoint] = [
         L03WalkPoint(latitude: 31.2304, longitude: 121.4737),

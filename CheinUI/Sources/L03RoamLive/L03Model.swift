@@ -180,8 +180,8 @@ enum L03Data {
         .init(id: "p2", name: CheinCopy(zh: "外滩源", en: "Rockbund"), kind: CheinCopy(zh: "地标", en: "Landmark"), sub: CheinCopy(zh: "官方据点 · 免费地点挑战", en: "Official stop · Free spot challenge"), tone: .success, x: 0.7725, y: 0.6663, along: 0.370),
         .init(id: "p3", name: CheinCopy(zh: "老门柱", en: "Old gatepost"), kind: CheinCopy(zh: "地点", en: "Place"), sub: CheinCopy(zh: "今日城市签 · 投一张换一张", en: "Today's city fortune · Draw one, swap one"), tone: .accent, x: 0.4500, y: 0.4825, along: 0.652),
         .init(id: "p4", name: CheinCopy(zh: "巷口豆浆", en: "Soy milk at the alley entrance"), kind: CheinCopy(zh: "小吃", en: "Snacks"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City bases · In-store interaction"), tone: .destructive, x: 0.2550, y: 0.3538, along: 0.872),
-        .init(id: "p5", name: CheinCopy(zh: "苏州河书店", en: "Suzhou Creek Bookstore"), kind: CheinCopy(zh: "书店", en: "Bookstores"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City bases · In-store interaction"), tone: .accent, x: 0.4625, y: 0.1462, along: 1),
-        .init(id: "p6", name: CheinCopy(zh: "弄堂照相馆", en: "Alley Photo Studio"), kind: CheinCopy(zh: "店铺", en: "Shop"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City bases · In-store interaction"), tone: .warning, x: 0.7825, y: 0.3300, along: 1)
+        .init(id: "p5", name: CheinCopy(zh: "苏州河书店", en: "Suzhou Creek Bookstore"), kind: CheinCopy(zh: "书店", en: "Bookstores"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City bases · In-store interaction"), tone: .accent, x: 0.4625, y: 0.2000, along: 1),
+        .init(id: "p6", name: CheinCopy(zh: "弄堂照相馆", en: "Alley Photo Studio"), kind: CheinCopy(zh: "店铺", en: "Shop"), sub: CheinCopy(zh: "城市据点 · 到店互动", en: "City bases · In-store interaction"), tone: .warning, x: 0.7100, y: 0.3300, along: 1)
     ]
 
     static let livePOIs = ["p1", "p2", "p3", "p4"]

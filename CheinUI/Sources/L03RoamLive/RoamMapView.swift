@@ -101,6 +101,8 @@ struct RoamMapPage: View {
                     dimDot: dimDot,
                     clusters: shown == "zoomed-out" && !isLive ? L03Data.clusters : [],
                     mist: shown != "no-permission",
+                    // K4: names clear of the side column (the chips and the card are kept clear by the pin places).
+                    free: largeText ? nil : L03MapFreeArea.roamMap,
                     onPin: { present(.pin($0.id)) },
                     onCluster: { _ in mode = "normal" }
                 )
