@@ -134,5 +134,59 @@ class SignupHapticsThroughKitTests(unittest.TestCase):
         self.assertIn('.cheinHaptic(.selection, trigger: pickTick)', pick)
 
 
+class PullToRefreshTests(unittest.TestCase):
+    """#21: activity-detail, official-detail and sign-up refresh on a pull and keep what is shown on failure."""
+
+    FAILED = 'CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again")'
+
+    def test_detail_pull_keeps_content_on_failure(self):
+        src = read(L11 / 'L11LiveDetail.swift')
+        body = src.split('struct L11LiveDetailPage: View {', 1)[1].split('    var body: some View {', 1)[1].split('    /// The loaded event as the share sheet', 1)[0]
+        self.assertIn('.refreshable { await pullRefresh() }', body)
+        self.assertIn('L11ToastBanner(text: refreshNote)', body)
+        rule = src.split('static func pulled<', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('if case .failed = result { return nil }', rule)
+        pull = src.split('private func pullRefresh() async {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('data.officialEvent(id: id)', pull)
+        self.assertIn('data.activity(id: id)', pull)
+        self.assertNotIn('= .loading', pull)
+        self.assertIn(self.FAILED, src)
+
+    def test_signup_pull_reads_activity_participants_and_price(self):
+        src = read(APP / 'RegistrationSheetView.swift')
+        self.assertIn('.refreshable { await pullRefresh() }', src)
+        # The refresh action sits on the page, before the sheets and pushes, so they do not inherit it.
+        self.assertLess(src.index('.refreshable { await pullRefresh() }'), src.index('.cheinSheet(isPresented: $showingTicketSheet'))
+        pull = src.split('    private func pullRefresh() async {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertTrue(pull.lstrip().startswith('guard pullAllowedNow else { return }'))
+        self.assertIn('await pullWaiter.wait(token: token) { activityPull = token }', pull)
+        self.assertIn('async let participants: Void = flow.loadParticipants()', pull)
+        self.assertIn('async let quote: Void = flow.requestQuote()', pull)
+        for forbidden in ('selectTicket', 'selectParticipant', 'setUsePoints', 'applyPromoCode', 'clearPromo',
+                          'confirm(', 'cancelWaitlist', 'loadWaitlist', 'activityInfoAttempt'):
+            self.assertNotIn(forbidden, pull, forbidden)
+        self.assertIsNone(re.search(r'activityInfoFailure\s*=[^=]', pull))
+        self.assertIn(self.FAILED, src)
+
+    def test_signup_pull_gate(self):
+        src = read(APP / 'RegistrationSheetView.swift')
+        rule = src.split('static func pullAllowed(', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('canEdit && !isQuoting && !isApplyingPromoCode && !isReadingStatus', rule)
+        flow = read(ROOT / 'Core/RegistrationUIFlow.swift')
+        self.assertIn('public var canEdit: Bool { hasCurrentSession && !hasRetainedIntent && !isSubmitting && !isMutatingWaitlist && !isRecordingConsent && durableCreation == .none }', flow)
+
+    def test_signup_pull_never_replaces_the_page(self):
+        src = read(APP / 'RegistrationSheetView.swift')
+        view = src.split('private struct RegistrationActivityInfoRefresh: View {', 1)[1].split('    static func failureSubtitle', 1)[0]
+        pull = view.split('private func pullRead() async {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertNotIn('onChange(', pull)
+        self.assertIn('defer { onPulled(token, usable) }', pull)
+        self.assertIn('.task(id: pull) { await pullRead() }', view)
+
+    def test_participant_row_stays_while_rereading(self):
+        src = read(APP / 'RegistrationSheetView.swift')
+        self.assertIn('flow.participantsState == .loading && !(flow.participantProjectionIsCurrent && !flow.participants.isEmpty)', src)
+
+
 if __name__ == '__main__':
     unittest.main()

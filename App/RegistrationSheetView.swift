@@ -120,6 +120,9 @@ struct RegistrationSheetView: View {
     @State private var activityInfoAttempt = 0
     /// Set only after this sheet's `api/activity/info` read fails. The subtitle is that read's `loadErrorMsg`.
     @State private var activityInfoFailure: RegistrationActivityInfoSubtitle?
+    /// Native audit 1224 #21: a pull's own activity-info read (it never sets `activityInfoFailure`) and its waiter.
+    @State private var activityPull = 0
+    @State private var pullWaiter = RegistrationPullWaiter()
     /// pq-social: the 优惠码 input (MP `promoCodeDraft`), upper-cased by the flow when it is used.
     @State private var promoDraft = ""
     var body: some View {
@@ -217,6 +220,9 @@ struct RegistrationSheetView: View {
         .scrollDismissesKeyboard(.interactively)
         .modifier(G6PromotionCatalogLoader(activityID: flow.activity.summary.id))
         .task(id: flow.identity) { await reloadCoupons() }
+        // #21: pulling down reads activity, participants and price again; sheets and pushes attach further out, so
+        // they do not inherit this refresh action.
+        .refreshable { await pullRefresh() }
         .listStyle(.insetGrouped)
         .contentMargins(.bottom, CYDS.Space.x4, for: .scrollContent)
         .scrollContentBackground(.hidden)
@@ -273,7 +279,8 @@ struct RegistrationSheetView: View {
         .background {
             // Design fixtures have no session. Production inherits AppSession from SessionRegistrationSheet.
             if fixtureCover == nil, !flow.creationPolicy.isOfflineFixture {
-                RegistrationActivityInfoRefresh(activityID: flow.activity.summary.id, attempt: activityInfoAttempt) { subtitle in
+                RegistrationActivityInfoRefresh(activityID: flow.activity.summary.id, attempt: activityInfoAttempt,
+                                                pull: activityPull, onPulled: { pullWaiter.finish($0, usable: $1) }) { subtitle in
                     activityInfoFailure = subtitle
                 }
             }
@@ -923,6 +930,41 @@ struct RegistrationSheetView: View {
         }
     }
 
+    /// #21: a pull reads nothing while a request is out (a retained sign-up, a payment, a waitlist or consent write,
+    /// a quote or promo code being read) and never on a page that is not this account's. Pure for its contract check.
+    static func pullAllowed(canEdit: Bool, isQuoting: Bool, isApplyingPromoCode: Bool, isReadingStatus: Bool) -> Bool {
+        canEdit && !isQuoting && !isApplyingPromoCode && !isReadingStatus
+    }
+    private var pullAllowedNow: Bool {
+        Self.pullAllowed(canEdit: flow.canEdit, isQuoting: flow.isQuoting,
+                         isApplyingPromoCode: flow.isApplyingPromoCode, isReadingStatus: flow.isReadingStatus)
+    }
+    /// #21: the activity-info read, then participants and the quote as the page opens them (`flow.loadParticipants`,
+    /// `flow.requestQuote`, the read 重新获取价格 sends). Ticket, participant, coupon, points, child age and promo code
+    /// are the flow's own state and stay by id; a held waitlist offer rides in the quote unchanged. A failed read keeps
+    /// what is shown and says 刷新失败，请重试 in the page's toast.
+    private func pullRefresh() async {
+        guard pullAllowedNow else { return }
+        var activityRead = true
+        if fixtureCover == nil, !flow.creationPolicy.isOfflineFixture, activityInfoFailure == nil {
+            let token = activityPull + 1
+            activityRead = await pullWaiter.wait(token: token) { activityPull = token }
+        }
+        guard activityRead else { toastMessage = Self.refreshFailed.text(copyLang); return }
+        guard pullAllowedNow, !flow.activity.tickets.isEmpty else { return }
+        async let participants: Void = flow.loadParticipants()
+        async let quote: Void = flow.requestQuote()
+        _ = await (participants, quote)
+        let quoteFailed: Bool
+        if case .unavailable = flow.coordinator.quoteState { quoteFailed = true } else { quoteFailed = false }
+        if flow.participantsStale || flow.participantsState == .unavailable || quoteFailed {
+            toastMessage = Self.refreshFailed.text(copyLang)
+        }
+    }
+    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+    /// The page's own language rule (`PlayCloseCopy`), for the kit sentence.
+    private var copyLang: CheinLang { locale.language.languageCode?.identifier == "zh" ? .zh : .en }
+
     /// 重新获取价格 rides on the reason line only while the footer notice offers it (MP baoming.js quote retry).
     private var quoteRetryOffered: Bool {
         flow.checkoutFooterNotice(paymentReadiness: effectivePaymentReadiness)?.offersQuoteRetry == true
@@ -938,7 +980,8 @@ struct RegistrationSheetView: View {
         Section {
             if participantReader?.isConfigured == false {
                 Text("auth.notConfigured")
-            } else if flow.participantsState == .loading {
+            } else if flow.participantsState == .loading && !(flow.participantProjectionIsCurrent && !flow.participants.isEmpty) {
+                // #21: a re-read (pull) keeps the shown person; only a first read shows the busy row.
                 registrationBusyRow(appLocalized("registration.form.loadingParticipants", locale: locale))
             } else if flow.participantsState == .unavailable {
                 // MP baoming.wxml:38-40 参与人信息加载失败 + 重试: one state, retry inside.
@@ -1784,32 +1827,73 @@ private enum RegistrationActivityInfoSubtitle: Equatable {
     case didNotReturn
 }
 
+/// #21: hands the pull's activity-info read back to the awaiting `.refreshable`. Every read ends in `finish`; only
+/// the answer for the pull being awaited (its token) resumes it.
+@MainActor final class RegistrationPullWaiter {
+    private var continuation: CheckedContinuation<Bool, Never>?
+    private var token = 0
+
+    func wait(token: Int, start: () -> Void) async -> Bool {
+        finish(self.token, usable: false)
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            self.continuation = continuation
+            self.token = token
+            start()
+        }
+    }
+
+    func finish(_ token: Int, usable: Bool) {
+        guard token == self.token, let continuation else { return }
+        self.continuation = nil
+        continuation.resume(returning: usable)
+    }
+}
+
 /// MP baoming `getActivityInfo` / `retryActivityInfo`. This read decides the error on its own.
 @MainActor
 private struct RegistrationActivityInfoRefresh: View {
     let activityID: Int
     let attempt: Int
+    /// #21: a pull's read. It answers only `onPulled` (usable or not) and never replaces the page.
+    var pull: Int = 0
+    var onPulled: (Int, Bool) -> Void = { _, _ in }
     /// Nil when this response is a usable activity or the club gate. A failure always carries a subtitle.
     let onChange: (RegistrationActivityInfoSubtitle?) -> Void
     @EnvironmentObject private var session: AppSession
+
+    private enum Outcome {
+        case cancelled
+        case answered(RegistrationActivityInfoSubtitle?)
+    }
 
     var body: some View {
         Color.clear
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
             .task(id: attempt) { await reload() }
+            .task(id: pull) { await pullRead() }
     }
 
     private func reload() async {
-        if Task.isCancelled { return }
+        if case .answered(let subtitle) = await read() { onChange(subtitle) }
+    }
+
+    private func pullRead() async {
+        let token = pull
+        var usable = false
+        defer { onPulled(token, usable) }
+        guard token > 0 else { return }
+        if case .answered(let subtitle) = await read() { usable = subtitle == nil }
+    }
+
+    private func read() async -> Outcome {
+        if Task.isCancelled { return .cancelled }
         // Missing id is the page's missing-param state, not this load-failure title.
         guard activityID > 0 else {
-            if !Task.isCancelled { onChange(nil) }
-            return
+            return Task.isCancelled ? .cancelled : .answered(nil)
         }
         guard let configuration = session.regionalConfiguration?.apiConfiguration else {
-            if !Task.isCancelled { onChange(.didNotReturn) }
-            return
+            return Task.isCancelled ? .cancelled : .answered(.didNotReturn)
         }
         let token: String?
         if session.account == nil {
@@ -1817,8 +1901,7 @@ private struct RegistrationActivityInfoRefresh: View {
         } else if let value = session.token {
             token = value
         } else {
-            if !Task.isCancelled { onChange(.didNotReturn) }
-            return
+            return Task.isCancelled ? .cancelled : .answered(.didNotReturn)
         }
         do {
             let request = try AuthRequestBuilder.makeFormRequest(
@@ -1826,12 +1909,12 @@ private struct RegistrationActivityInfoRefresh: View {
                 fields: ["id": String(activityID)],
                 token: token)
             let (data, _) = try await session.compositionTransport.send(request)
-            if Task.isCancelled { return }
-            onChange(Self.failureSubtitle(parsing: data))
+            if Task.isCancelled { return .cancelled }
+            return .answered(Self.failureSubtitle(parsing: data))
         } catch is CancellationError {
-            return
+            return .cancelled
         } catch {
-            if !Task.isCancelled { onChange(.didNotReturn) }
+            return Task.isCancelled ? .cancelled : .answered(.didNotReturn)
         }
     }
 
