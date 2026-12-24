@@ -81,3 +81,14 @@ import Testing
         #expect(pulls, "\(page) has no pull to refresh")
     }
 }
+
+/// Check 7: 俱乐部 and 模板 keep the shown page after a failed pull, and take a refusal or a first answer.
+@Test func failedPullKeepsTheShownPage() {
+    let failed = CheinLoad<Int>.failed(message: "")
+    #expect(L01PullKeep.keepsShown(.loaded(1), after: failed))
+    #expect(L01PullKeep.keepsShown(CheinLoad<Int>.empty, after: failed))
+    #expect(!L01PullKeep.keepsShown(.loaded(1), after: .failed(message: L01LiveFail.signedOut)))
+    #expect(!L01PullKeep.keepsShown(.loaded(1), after: .loaded(2)))
+    #expect(!L01PullKeep.keepsShown(nil, after: failed))
+    #expect(!L01PullKeep.keepsShown(CheinLoad<Int>.loading, after: failed))
+}

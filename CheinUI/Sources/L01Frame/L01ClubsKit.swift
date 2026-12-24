@@ -1,4 +1,5 @@
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// Prototype values for the 俱乐部 / 帖文 roots that CheinMotion and CheinSpace do not tokenise.
@@ -119,6 +120,18 @@ struct L01ClubsPullScroll<Content: View>: View {
                 .offset(y: travel * 0.6)
                 .allowsHitTesting(false)
                 .accessibilityLabel(Text((spinning ? L01ClubsPullCopy.refreshing : L01ClubsPullCopy.pull).text(lang)))
+        }
+    }
+}
+
+/// Native behaviour 7: a pull to refresh whose read fails keeps the page that is shown (the pull says 加载失败 once).
+/// A refusal (signed out) and a page that had nothing loaded take the new answer.
+enum L01PullKeep {
+    static func keepsShown<Value>(_ shown: CheinLoad<Value>?, after result: CheinLoad<Value>) -> Bool {
+        guard case .failed(let message) = result, message != L01LiveFail.signedOut else { return false }
+        switch shown {
+        case .loaded?, .empty?: return true
+        case .loading?, .failed?, nil: return false
         }
     }
 }

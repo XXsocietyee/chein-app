@@ -63,26 +63,29 @@ struct ClubsPage: View {
         }
     }
 
-    private func load() async {
+    /// `keepOnFailure`: a pull to refresh keeps the shown clubs when the new read fails (`L01PullKeep`).
+    @discardableResult
+    private func load(keepOnFailure: Bool = false) async -> Bool {
         guard let provider = L01Live.provider else {
             live = nil
-            return
+            return true
         }
         liveSignedIn = provider.l01IsSignedIn
         if live == nil { live = .loading }
         let result = await provider.l01Clubs()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
+        if keepOnFailure && L01PullKeep.keepsShown(live, after: result) { return false }
         live = result
+        switch result {
+        case .loaded, .empty: return true
+        case .loading, .failed: return false
+        }
     }
 
     /// Pull to refresh: reads again and answers whether the read came back (no provider: the sample page, true).
     private func refresh() async -> Bool {
         guard L01Live.provider != nil else { return true }
-        await load()
-        switch live {
-        case .loaded?, .empty?: return true
-        default: return false
-        }
+        return await load(keepOnFailure: true)
     }
 
     /// zzz-a1-roots-1219f.js: 推荐 / 我加入的 / 附近, or 同城 / 附近 for the merchant role.
