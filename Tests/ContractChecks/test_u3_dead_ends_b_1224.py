@@ -50,3 +50,16 @@ class LiveChatHeaderNameTests(unittest.TestCase):
         plain = hero.index('if live.isOn && liveMember(model.peer) == nil {')
         self.assertLess(plain, hero.index('Button { openProfile(model.peer) }'))
         self.assertNotIn('Button', hero[plain:hero.index('} else {', plain)])
+
+
+class OrderJoinClubTests(unittest.TestCase):
+    def test_join_club_opens_the_organisers_club_or_is_not_drawn(self):
+        detail = read(L13 + 'OrderDetailView.swift')
+        nxt = body(detail, 'private var nextBlock: some View', 'private var footer')
+        self.assertIn('if status == .completed, session.data == nil || liveClubID != nil {', nxt)
+        sample = nxt.index('session.go("club-apply"')
+        self.assertLess(nxt.rfind('if session.data == nil {', 0, sample), sample)
+        self.assertIn('} else if let club = liveClubID {', nxt)
+        self.assertIn('session.go("club-detail", params: ["id": club])', nxt)
+        self.assertIn('clubID: row.club.flatMap { $0.id > 0 ? String($0.id) : nil })',
+                      read('App/CheinDataL13OrdersLive.swift'))

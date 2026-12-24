@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 struct L13TimelineStep: Identifiable {
@@ -826,9 +827,16 @@ struct L13OrderDetailPage: View {
         }
     }
 
+    /// Live: 加入俱乐部 opens the organiser's club page, only when the order names that club by id.
+    private var liveClubID: String? {
+        guard let club = order.clubID, CheinRoute.canOpen("club-detail") else { return nil }
+        return club
+    }
+
+    /// Live without the organiser's club there is nothing to do here (the organiser is in the header), so no section.
     @ViewBuilder
     private var nextBlock: some View {
-        if status == .completed {
+        if status == .completed, session.data == nil || liveClubID != nil {
             section(L13Copy.nextTime) {
                 VStack(alignment: .leading, spacing: CheinSpace.side) {
                     L13Text(copy: order.org, style: .body, weight: .semibold)
@@ -840,7 +848,11 @@ struct L13OrderDetailPage: View {
                                 kind: session.following ? .secondary : .primary
                             ) { session.toggleFollow() }
                         }
-                        CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply", params: ["club": order.org.zh]) }
+                        if session.data == nil {
+                            CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-apply", params: ["club": order.org.zh]) }
+                        } else if let club = liveClubID {
+                            CheinButton(L13Copy.joinClub.text(lang), kind: .secondary) { session.go("club-detail", params: ["id": club]) }
+                        }
                     }
                 }
                 .padding(.vertical, CheinSpace.side)
