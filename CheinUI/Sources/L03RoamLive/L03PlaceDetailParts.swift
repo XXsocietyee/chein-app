@@ -193,6 +193,10 @@ public struct L03ProgressSnapshot: Equatable, Sendable {
     open func disarmReverify() {}
     /// After 查询当前状态 reread the node: settles or keeps the open attempt.
     open func noteReloaded(completed: Bool, needRedeem: Bool) {}
+    /// A photo can be taken and uploaded here (the photo upload is approved).
+    open var photoAvailable: Bool { false }
+    /// A QR code can be scanned here.
+    open var scannerAvailable: Bool { false }
     /// The app's photo capture and upload; `done` gets the uploaded photo's address. Nil: no photo check-in here.
     open func photoCapture(note: String?, done: @escaping (String) -> Void, cancel: @escaping () -> Void) -> AnyView? { nil }
     /// The app's QR scanner; `done` gets the scanned code. Nil: no code check-in here.
