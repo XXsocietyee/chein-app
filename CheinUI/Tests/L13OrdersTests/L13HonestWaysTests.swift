@@ -102,3 +102,23 @@ import Testing
     #expect(L13Copy.walletErrorDetail.zh == "网络异常，请稍后重试")
     #expect(L13Copy.couponNetwork.en == "Network error. Please try again later.")
 }
+
+/// order-detail writes days one way (ui-3, 12-24): 12月12日, as 可申请退款至 12月11日 19:30.
+@Test func orderDetailUsesOneDayForm() {
+    #expect(L13PageDate.text("12.12 19:30 – 21:30", lang: .zh) == "12月12日 19:30 – 21:30")
+    #expect(L13PageDate.text("12.12 19:30 – 12.12 21:30", lang: .zh) == "12月12日 19:30 – 21:30")
+    #expect(L13PageDate.text("12.09 09:00 – 01.09 23:59", lang: .zh) == "12月9日 09:00 – 1月9日 23:59")
+    #expect(L13PageDate.text("12.12 19:30 – 21:30", lang: .en) == "Dec 12, 19:30 – 21:30")
+    #expect(L13PageDate.text("12.12", lang: .en) == "Dec 12")
+    #expect(L13PageDate.text("—", lang: .zh) == "—")
+    #expect(L13PageDate.text("可玩至 1月3日", lang: .zh) == "可玩至 1月3日")
+}
+
+/// ticket-wallet@qr-error: 全屏 only while a code is on the card.
+@MainActor @Test func fullScreenOnlyWithACode() {
+    #expect(L13TicketWalletView.offersFullScreen(completed: false, qr: "ready"))
+    for qr in ["idle", "loading", "error"] {
+        #expect(!L13TicketWalletView.offersFullScreen(completed: false, qr: qr))
+    }
+    #expect(!L13TicketWalletView.offersFullScreen(completed: true, qr: "ready"))
+}

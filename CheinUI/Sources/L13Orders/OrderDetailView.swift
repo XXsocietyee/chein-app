@@ -289,7 +289,7 @@ struct L13OrderDetailPage: View {
                     }
                     // A pass that has left the wallet shows its 可玩至 in the header instead (`m.pass`).
                     if !walletExpired {
-                        kv(L13ParityCopy.time, order.when.text(lang))
+                        kv(L13ParityCopy.time, whenCopy.text(lang))
                     }
                     if let address = order.address {
                         kv(L13Copy.meeting, address.text(lang)) {
@@ -426,16 +426,19 @@ struct L13OrderDetailPage: View {
         return Text(order.mode.text(lang) + " · ") + Text(org).underline()
     }
 
+    /// The order's time in the page's one day form (`L13PageDate`).
+    private var whenCopy: CheinCopy { L13PageDate.copy(order.when) }
+
     /// The header's time line: the order time, or `可玩至 …` once the pass has left the wallet.
     private var headerWhen: String {
-        guard walletExpired else { return order.when.text(lang) }
+        guard walletExpired else { return whenCopy.text(lang) }
         let until: CheinCopy
         if session.data == nil {
             until = L13Copy.untilDec26
         } else if let value = order.facts?.validUntil?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
             until = CheinCopy(zh: value, en: value)
         } else {
-            return order.when.text(lang)
+            return whenCopy.text(lang)
         }
         return CheinCopy(zh: "\(L13Copy.playUntil.zh) \(until.zh)", en: "\(L13Copy.playUntil.en)\(until.en)").text(lang)
     }
@@ -961,7 +964,7 @@ struct L13OrderDetailPage: View {
             return steps
         }
         steps.append(L13TimelineStep(id: "paid", title: order.free ? L13Copy.stepSignedUp : L13Copy.paidOk, time: L13Fixtures.createdOf(order, plus: 1), phase: .done))
-        let start = order.when.zh.components(separatedBy: " – ").first ?? ""
+        let start = whenCopy.zh.components(separatedBy: " – ").first ?? ""
         let startsWithDigit = start.first?.isNumber == true
         if live == "in-progress" || live == "done" || walletExpired {
             let scanned = startsWithDigit ? CheinCopy(zh: start, en: start) : CheinCopy(zh: "12月12日 19:31", en: "Dec 12, 19:31")
@@ -979,7 +982,7 @@ struct L13OrderDetailPage: View {
             steps.append(L13TimelineStep(id: "check", title: L13Copy.supportChecking, time: nil, phase: .current, sub: L13Copy.stepMessageLater))
         case .completed:
             if live == "done" {
-                let end = order.when.zh.components(separatedBy: " – ")
+                let end = whenCopy.zh.components(separatedBy: " – ")
                 let day = (end.first ?? "").components(separatedBy: " ").first ?? ""
                 let stamp = startsWithDigit ? "\(day) \(end.count > 1 ? end[1] : "")" : "12月12日 21:02"
                 steps.append(L13TimelineStep(id: "all", title: L13Copy.stepAllChecked, time: CheinCopy(zh: stamp, en: stamp), phase: .done))
@@ -989,7 +992,7 @@ struct L13OrderDetailPage: View {
         case .inProgress:
             steps.append(L13TimelineStep(id: "play", title: L13Copy.stepPlaying, time: nil, phase: .current))
         default:
-            let day = order.when.zh.components(separatedBy: " ").first ?? ""
+            let day = whenCopy.zh.components(separatedBy: " ").first ?? ""
             steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: day.isEmpty ? nil : CheinCopy(zh: day, en: day), phase: .todo))
         }
         return steps

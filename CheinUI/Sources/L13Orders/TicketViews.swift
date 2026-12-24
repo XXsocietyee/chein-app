@@ -451,8 +451,10 @@ struct L13TicketWalletView: View {
                         if showsDeck {
                             deck(height: L13PresentMetrics.deckHeight)
                                 .padding(.top, 12)
+                            // ui-3 (pictures of 25): the HTML leaves about 37 pt between `1 / n` and the team row;
+                            // 10 pt left it about 18 pt under the counter.
                             teamSlot
-                                .padding(.top, 10)
+                                .padding(.top, 29)
                             if showStart {
                                 startButton
                                     .padding(.horizontal, CheinSpace.side)
@@ -513,6 +515,11 @@ struct L13TicketWalletView: View {
         } else {
             index = min(index, max(tickets.count - 1, 0))
         }
+    }
+
+    /// 全屏 on the card's back: only while its code is on screen.
+    static func offersFullScreen(completed: Bool, qr: String) -> Bool {
+        !completed && qr == "ready"
     }
 
     /// Turns the deck to the focused ticket (by ticket or order id); `focus-missing` when the wallet has none.
@@ -1313,7 +1320,8 @@ private struct L13TicketFace: View {
                 Button(CheinCopy(zh: "订单", en: "Order").text(lang), action: onOrder)
                     .buttonStyle(L13PaperLinkStyle())
                 Spacer(minLength: 8)
-                if !ticket.completed {
+                // 全屏 only with a code on the card (not while it loads or failed, ticket-wallet@qr-error).
+                if L13TicketWalletView.offersFullScreen(completed: ticket.completed, qr: qr) {
                     Button(action: onFull) {
                         Label(CheinCopy(zh: "全屏", en: "Full screen").text(lang), systemImage: "qrcode")
                     }
