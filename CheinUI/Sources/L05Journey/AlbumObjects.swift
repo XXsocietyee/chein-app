@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 // p3-object-cards: the object pile (drop / gathered), category filter sheet, object coin sheet, layered rename sheet.
@@ -379,14 +380,23 @@ struct ObjectDetailSheet: View {
                 divider
                 row(symbol: "line.3.horizontal.decrease", tone: CheinColor.warning, title: CheinCopy(zh: "分类", en: "Category"), value: object.category)
             }
-            L05AlbGroupTitle(copy: CheinCopy(zh: "物品信息", en: "Item info"))
-                .padding(.top, -CheinSpace.cardGap)
-            L05Group {
-                L05HitButton {
-                    leave()
-                    l05.open(CheinLink.to("poi-detail?id=p1"))
-                } label: {
-                    row(symbol: "mappin", tone: CheinColor.success, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+            // A live card brings only the place's name, no place id: its 地点 row is plain text (no sample place
+            // is ever opened), and the group is left out when the server sent no name.
+            if CheinData.samplesAllowed || !object.place.zh.isEmpty {
+                L05AlbGroupTitle(copy: CheinCopy(zh: "物品信息", en: "Item info"))
+                    .padding(.top, -CheinSpace.cardGap)
+                L05Group {
+                    if CheinData.samplesAllowed {
+                        L05HitButton {
+                            leave()
+                            l05.open(CheinLink.to("poi-detail?id=p1"))
+                        } label: {
+                            row(symbol: "mappin", tone: CheinColor.success, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                        }
+                    } else {
+                        row(symbol: "mappin", tone: CheinColor.success, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                            .accessibilityElement(children: .combine)
+                    }
                 }
             }
             if object.generating {
