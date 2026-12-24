@@ -326,6 +326,23 @@ struct L01ClubsSkeleton: View {
 /// `stateBox` as the 12-20 state references draw it: no card. `halo` is the proto.js `ui.*` box (64 pt raised
 /// tile inside two faint rings, bold 20 pt title, grey detail, white pill); without it the box is the page's
 /// own quiet variant (a plain grey glyph over the title, cream pill) that home / clubs / template / me use.
+/// Decision 10 (12-24): the one empty / error state of the five tabs (首页, 漫游, 俱乐部, 帖文, 我的): the kit's
+/// `A1.cuv` (`CheinPaperUnavailable`), as the HTML draws every state with `A1.cuv` / `A1.error`. One title, at most one
+/// line, one action.
+struct L01TabState: View {
+    let symbol: String
+    let title: CheinCopy
+    var detail: CheinCopy? = nil
+    var actionTitle: CheinCopy? = nil
+    var action: (() -> Void)? = nil
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinPaperUnavailable(symbol: symbol, title: title.text(lang), detail: detail?.text(lang),
+                              actionTitle: actionTitle?.text(lang), action: action)
+    }
+}
+
 struct L01ClubsStateBox: View {
     let symbol: String
     let title: CheinCopy

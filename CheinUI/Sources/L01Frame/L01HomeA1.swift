@@ -43,12 +43,11 @@ struct HomePage: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if phase == "error" {
                     // Prototype home@error (`A1.error`): the bar stays, the feed is replaced by one retry box.
-                    L01ClubsStateBox(
+                    L01TabState(
                         symbol: "wifi.slash",
                         title: CheinCopy(zh: "首页没有加载出来", en: "Home didn't load"),
                         detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry"),
-                        largeGlyph: true
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { retry() }
                 } else if phase == "loading" {
                     // Reference home@loading: the page skeleton (pass block, button bar, shelf of two cards).
@@ -267,16 +266,16 @@ struct HomePage: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous)
                     .fill(CheinPaper.card)
                     .overlay(
                         EllipticalGradient(colors: [CheinPaper.seal.opacity(0.2), CheinPaper.seal.opacity(0)],
                                            center: .topTrailing, startRadiusFraction: 0, endRadiusFraction: 0.75)
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(CheinPaper.line, lineWidth: 0.5))
+                    .clipShape(RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous).strokeBorder(CheinPaper.line, lineWidth: 0.5))
             }
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous))
         }
         .buttonStyle(L01PressStyle(scale: 0.97))
         .accessibilityElement(children: .ignore)
@@ -411,7 +410,7 @@ struct HomePage: View {
                             L01LivePicture(card.cover(sample: isSample), sample: card.localCover, title: card.title)
                                 .frame(width: 56, height: 56)
                                 .background(CheinPaper.well)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(card.title)
                                     .font(.chein(.body, weight: .semibold))
@@ -465,7 +464,7 @@ struct HomePage: View {
                     .padding(20)
                 }
                 .overlay(alignment: .topTrailing) { L01A1Seal(glyph: "颂", size: 50, rotation: 4).padding(16) }
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous))
             }
             .buttonStyle(L01PressStyle(scale: 0.97))
             .padding(.top, 13)
@@ -481,7 +480,7 @@ struct HomePage: View {
                         }
                         .padding(8)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
                     }
                     .buttonStyle(L01PressStyle(scale: 0.97))
                 }
@@ -548,7 +547,7 @@ struct HomePage: View {
                 L01LivePicture(card.cover(sample: isSample), sample: card.localCover, title: card.title)
                     .frame(maxWidth: .infinity, minHeight: 210, maxHeight: 210)
                     .background(CheinPaper.well)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L01A1.kind(card, lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -921,8 +920,8 @@ struct L01A1Group<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content() }
-            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
     }
 }
 
@@ -953,7 +952,7 @@ struct L01A1Row: View {
                     .cheinBarText()
                     .foregroundStyle(CheinPaper.onSeal)
                     .frame(width: 30, height: 30)
-                    .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(tint, in: RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.chein(.body, weight: titleWeight)).foregroundStyle(CheinPaper.ink)
@@ -1088,6 +1087,6 @@ struct L01HomePrivacySheet: View {
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinPaper.card)
-        .sensoryFeedback(.success, trigger: agreed)
+        .cheinHaptic(.success, trigger: agreed)
     }
 }

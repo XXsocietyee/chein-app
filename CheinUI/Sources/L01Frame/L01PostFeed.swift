@@ -207,8 +207,7 @@ struct PostFeedPage: View {
                 if signedOut {
                     L01ClubsSignedOut(
                         title: CheinCopy(zh: "登录后查看帖文", en: "Sign in to view posts"),
-                        detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts"),
-                        halo: true
+                        detail: CheinCopy(zh: "登录后查看和发布帖文", en: "Sign in to view and publish posts")
                     )
                 } else {
                     // threads.js: the feed opens straight on the compose row (no store card above it).
@@ -220,11 +219,10 @@ struct PostFeedPage: View {
                     } else if shown == "error" {
                         failed
                     } else if shown == "empty" && (session.publishedCards.isEmpty || live != nil) {
-                        L01ClubsStateBox(
+                        L01TabState(
                             symbol: "bubble.left",
                             title: CheinCopy(zh: "还没有帖文", en: "No posts yet"),
-                            actionTitle: CheinCopy(zh: "发帖", en: "Post"),
-                            halo: true
+                            actionTitle: CheinCopy(zh: "发帖", en: "Post")
                         ) { session.open("post-compose") }
                     } else {
                         feed
@@ -249,12 +247,11 @@ struct PostFeedPage: View {
     private var failed: some View {
         if live == nil {
             // Prototype error state (threads.js): 加载失败 + the feed detail; 重试 settles back to normal.
-            L01ClubsStateBox(
+            L01TabState(
                 symbol: "exclamationmark.triangle",
                 title: CheinCopy(zh: "动态加载失败", en: "Couldn't load posts"),
                 detail: CheinCopy(zh: "动态加载失败，请重试", en: "Posts didn't load. Try again."),
-                actionTitle: CheinCopy(zh: "重试", en: "Retry"),
-                halo: true
+                actionTitle: CheinCopy(zh: "重试", en: "Retry")
             ) {
                 session.setState("post-feed", "normal")
             }
@@ -267,12 +264,11 @@ struct PostFeedPage: View {
         let message: String
         if case .failed(let text)? = live { message = text } else { message = "" }
         let copy = L01Live.failedCopy(message)
-        return L01ClubsStateBox(
+        return L01TabState(
             symbol: "wifi.exclamationmark",
             title: CheinCopy(zh: "帖文加载失败", en: "Couldn't load posts"),
             detail: CheinCopy(zh: copy.zh, en: copy.en),
-            actionTitle: CheinCopy(zh: "重试", en: "Retry"),
-            halo: true
+            actionTitle: CheinCopy(zh: "重试", en: "Retry")
         ) { reloads += 1 }
     }
 

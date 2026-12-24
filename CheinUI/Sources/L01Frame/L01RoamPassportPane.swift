@@ -147,7 +147,7 @@ struct RoamPassportPane: View {
                         .font(.chein(.title3, weight: .bold).monospacedDigit())
                         .foregroundStyle(RoamTabTokens.ink)
                     L01Text(item.label)
-                        .font(.caption2)
+                        .font(.chein(.caption))
                         .foregroundStyle(RoamTabTokens.mute)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

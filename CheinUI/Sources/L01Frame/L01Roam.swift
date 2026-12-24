@@ -617,8 +617,8 @@ struct RoamPage: View {
             .padding(.bottom, 10)
         }
         .frame(width: L01RoamMetric.cardWidth, height: L01RoamMetric.cardHeight)
-        .clipShape(RoundedRectangle(cornerRadius: 14.5, style: .continuous))
-        .contentShape(CheinRadius.continuous(CheinRadius.m))
+        .clipShape(RoundedRectangle(cornerRadius: RoamTabTokens.cardRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: RoamTabTokens.cardRadius, style: .continuous))
     }
 
     // MARK: 漫游护照 (passport.js)
@@ -1164,7 +1164,7 @@ private struct L01RoamStateBox: View {
 
     /// Reference roam@signed-out: the proto.js halo box, no card.
     var body: some View {
-        L01ClubsStateBox(symbol: symbol, title: title, detail: detail, actionTitle: actionTitle, halo: true, action: action)
+        L01TabState(symbol: symbol, title: title, detail: detail, actionTitle: actionTitle, action: action)
             .accessibilityElement(children: .contain)
     }
 }

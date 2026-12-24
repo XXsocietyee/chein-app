@@ -191,7 +191,7 @@ struct L01MeLive: View {
         case .loading:
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
                 HStack(spacing: 14) {
-                    RoundedRectangle(cornerRadius: 12).fill(CheinPaper.raised).frame(width: 56, height: 56)
+                    RoundedRectangle(cornerRadius: CheinRadius.s).fill(CheinPaper.raised).frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 8) {
                         Capsule().fill(CheinPaper.raised).frame(width: 150, height: 15)
                         Capsule().fill(CheinPaper.raised).frame(width: 96, height: 12)

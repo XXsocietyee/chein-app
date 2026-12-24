@@ -118,7 +118,7 @@ struct ClubsPage: View {
                         symbol: "person.2.fill"
                     )
                 } else if shown == "denied" {
-                    L01ClubsStateBox(
+                    L01TabState(
                         symbol: "lock.fill",
                         title: CheinCopy(zh: "当前身份不能查看俱乐部", en: "Your current role can't view the club"),
                         actionTitle: CheinCopy(zh: "重试", en: "Retry")
@@ -128,7 +128,7 @@ struct ClubsPage: View {
                     if live != nil {
                         failed
                     } else {
-                        L01ClubsStateBox(
+                        L01TabState(
                             symbol: "wifi.slash",
                             title: CheinCopy(zh: "俱乐部没有加载出来", en: "Clubs didn't load"),
                             detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
@@ -249,7 +249,7 @@ struct ClubsPage: View {
             } else if shown == "error" {
                 failed
             } else if shown == "merchant-empty" {
-                L01ClubsStateBox(
+                L01TabState(
                     symbol: merchantTab == 1 ? "mappin.and.ellipse" : "person.2",
                     title: merchantTab == 1 ? CheinCopy(zh: "附近还没有俱乐部", en: "No clubs nearby yet") : CheinCopy(zh: "本城还没有俱乐部", en: "No clubs in this city yet")
                 )
@@ -318,7 +318,7 @@ struct ClubsPage: View {
         let message: String
         if case .failed(let text)? = live { message = text } else { message = "" }
         let copy = L01Live.failedCopy(message)
-        return L01ClubsStateBox(
+        return L01TabState(
             symbol: "wifi.exclamationmark",
             title: CheinCopy(zh: "俱乐部加载失败", en: "Couldn't load clubs"),
             detail: CheinCopy(zh: copy.zh, en: copy.en),
@@ -338,7 +338,7 @@ struct ClubsPage: View {
             CheinCopy(zh: "创建一个，邀请朋友一起玩", en: "Create one and invite friends to play")
         ]
         let current = tab
-        return L01ClubsStateBox(
+        return L01TabState(
             symbol: "person.2.fill",
             title: titles[current],
             // Reference clubs@empty (推荐): title and 创建俱乐部 only.
