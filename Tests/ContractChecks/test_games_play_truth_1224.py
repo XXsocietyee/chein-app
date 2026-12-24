@@ -50,6 +50,10 @@ class GamesPlayTruth1224(unittest.TestCase):
         page = read('App/PlayExperienceView.swift')
         self.assertIn('if place.hasCoordinates {\n                    PlatformExternalMapHost(destination: place, scope: mediaScope, makeModel: makeExternalMaps)', page)
 
+    def test_continue_without_photo_only_where_it_can_be_recorded(self):
+        page = read('App/PlayExperienceView.swift')
+        self.assertIn('if model.extras[node.id]?.photoCheckMode == "RECORD", advanced != nil {\n                Button("playkit.photo.continueWithout")', page)
+
     def test_appeal_section_says_only_what_is_true(self):
         tail = read('App/PlayCreatorTailViews.swift')
         section = struct_body(tail, '@MainActor struct PlayGuardAppealSection: View {')

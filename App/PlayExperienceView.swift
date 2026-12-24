@@ -2583,7 +2583,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             if let mode = PlayCompletionModePresentation(raw: node.completionMode) {
                 Text(LocalizedStringKey(mode.titleKey)).cyText(.bodyCompact).accessibilityIdentifier("playx.completion.mode")
             }
-            if model.extras[node.id]?.photoCheckMode == "RECORD" {
+            // Without the kit runtime nothing could be recorded: no 不拍照，继续 that sends nothing.
+            if model.extras[node.id]?.photoCheckMode == "RECORD", advanced != nil {
                 Button("playkit.photo.continueWithout") {
                     if case .success(let submission) = PlayPhotoRecordSubmission.validate(mode: "RECORD", imageURL: nil, textConfirmed: true, submitPhotoCheck: false) {
                         continuedWithoutPhoto = true
