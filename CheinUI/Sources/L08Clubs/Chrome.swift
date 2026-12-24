@@ -490,6 +490,15 @@ public struct L08Screen: View {
 
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
+        #if DEBUG
+        // `<page>@live`: the live view with scripted answers (L08LiveSample), on the club it opens.
+        if L08LiveSample.isLive(state) {
+            L08LiveSample.install(pageID: pageID)
+            self.clubID = params["id"] ?? params["clubId"] ?? L08LiveSample.clubID
+            self.state = "normal"
+            return
+        }
+        #endif
         self.clubID = params["id"] ?? params["clubId"]
         self.state = state
     }
