@@ -383,6 +383,8 @@ struct L02SearchMapLive: View {
     @State private var listID: String?
     @State private var route: L02SMSheet?
     @State private var placeCard: L02SMPlaceCard?
+    /// A place card asked for while a route sheet is up: it opens once that sheet has gone (one sheet at a time).
+    @State private var waitingCard: L02SMPlaceCard?
     @State private var position: MapCameraPosition = .automatic
     @State private var camera: MKCoordinateRegion?
     @State private var searched: MKCoordinateRegion?
@@ -410,7 +412,7 @@ struct L02SearchMapLive: View {
             mapLayer
             chrome
         }
-        .sheet(item: shownSheet) { routeSheet($0) }
+        .sheet(item: shownSheet, onDismiss: openWaitingCard) { routeSheet($0) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: showArea)
         .animation(reduceMotion ? nil : CheinMotion.glass, value: phase)
         .l02Screen()
@@ -747,6 +749,12 @@ struct L02SearchMapLive: View {
         )
     }
 
+    private func openWaitingCard() {
+        guard let card = waitingCard else { return }
+        waitingCard = nil
+        placeCard = card
+    }
+
     /// The place sheet closes when its pin leaves the map (another layer, a new read).
     private func keepPinSheet() {
         if case .pin(let id)? = route, id != selectedID { route = nil }
@@ -971,7 +979,14 @@ struct L02SearchMapLive: View {
             route = nil
             session.open(CheinLink.to("activity-detail"), item: id)
         case .placeCard(let params):
-            placeCard = L02SMPlaceCard(params: params)
+            let card = L02SMPlaceCard(params: params)
+            if route == nil {
+                placeCard = card
+            } else {
+                // The place card presents from this page too: close the list or place sheet first, then open it.
+                waitingCard = card
+                route = nil
+            }
         case .shop(let params):
             selectedID = nil
             route = nil

@@ -1549,7 +1549,7 @@ struct L02FilterSheet: View {
     // MARK: pushed choice pages
 
     /// `hs-date`, pushed inside the filter sheet: 开始日期 / 结束日期 over three wheels (年 this year and the next ·
-    /// 月 · 日). Back (system) returns to 筛选 and takes the wheels' date into the field.
+    /// 月 · 日). 确定 in the bar is the only thing that writes the field; back (system) leaves it as it was.
     private func datePage(_ key: String) -> some View {
         HStack(spacing: 0) {
             wheel(CheinCopy(zh: "年", en: "Year"), value: $year, range: yearRange) { CheinCopy(zh: "\($0)年", en: "\($0)") }
@@ -1564,7 +1564,16 @@ struct L02FilterSheet: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .onDisappear { commitDate(key) }
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(L02Copy.confirm.l02(lang)) {
+                    picks += 1
+                    commitDate(key)
+                    page = nil
+                }
+                .fontWeight(.semibold)
+            }
+        }
     }
 
     /// `hs-mcat`, pushed inside the map filter sheet: 全部品类 + six categories, the current one ticked; a pick goes
