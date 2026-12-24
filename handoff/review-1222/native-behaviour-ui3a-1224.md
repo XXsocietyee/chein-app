@@ -5,9 +5,9 @@ Read-only code audit. No app code, tests or project files changed.
 - **Commit:** `origin/ui/batch-1222-b27` @ `356f2834ea3a555a927ef6168d81fb2393792f72` ("Batch 27: six compile errors in L03, L10, L15 and L17 …"). All file:line are for that commit. The one exception is sign-up, which is read on `ui/u3-checkout-look-1223` and marked **(u3)**.
 - **Release facts:** `CheinData.samplesAllowed` is false and live providers are always registered (`App/QuestifyApp.swift:348`). Every row judges the live view only.
 - **Not listed:** the rows of `handoff/review-1222/dead-ends-ui3-1224.md` (branch `review/dead-ends-ui3-1224`), and `U3ChannelInfo*` (ui-1, `ui/kit-28-1224`).
-- **Counts:** **37 pages**, **21 faults** (14 S, 7 M), 16 "needs a real phone" items.
+- **Counts:** **37 pages**, **21 faults** (15 S, 6 M), 16 "needs a real phone" items.
   - Faults by check (main check of each row): Back 3 · Sheets 9 · AX5 3 · VoiceOver 4 · Haptics 1 · Keyboard 1 (fault 9, also counted under Sheets) · Pull to refresh 1.
-  - Pages with no fault: 13. Of these, 8 draw only an unavailable / not-found page in Release.
+  - Pages with no fault: 12. Of these, 7 draw only an unavailable / not-found page in Release.
 
 Paths are under `CheinUI/Sources/` unless they start with `App/`.
 
