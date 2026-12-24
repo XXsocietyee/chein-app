@@ -284,8 +284,12 @@ final class L14Session: ObservableObject {
     private var routeSeq: Int
     private var titleSeq = 10
 
-    init(pageID: String, state: String, lang: CheinLang, params: [String: String] = [:]) {
-        let live = CheinData.resolve(L14WalletData.self)
+    convenience init(pageID: String, state: String, lang: CheinLang, params: [String: String] = [:]) {
+        self.init(pageID: pageID, state: state, lang: lang, params: params, data: CheinData.resolve(L14WalletData.self))
+    }
+
+    /// `data`: the live provider, nil for the samples (tests pass one without registering it app-wide).
+    init(pageID: String, state: String, lang: CheinLang, params: [String: String], data live: L14WalletData?) {
         self.live = live
         self.lang = lang
         if live != nil { email = "" }
@@ -658,14 +662,51 @@ final class L14Session: ObservableObject {
         }
     }
 
-    func detailInvoice() -> L14Invoice {
+    /// The invoice this page opened. Live: only that very application as its own read returned it, nil while it is
+    /// not read yet; no other record stands in. Samples keep their fallback for the review pictures.
+    func detailInvoice() -> L14Invoice? {
         if let liveDetail, liveDetail.id == route.invoiceID { return liveDetail }
+        if live != nil { return nil }
         return invoices.first { $0.id == route.invoiceID } ?? invoices.first ?? L14Fixture.invoices[0]
+    }
+
+    /// 驳回原因: the server's reason; live without one the row is not shown. Samples keep the prototype's line.
+    func rejectReason(_ invoice: L14Invoice) -> CheinCopy? {
+        if live != nil { return invoice.reason }
+        return invoice.reason ?? L14Copy.fallbackReason
     }
 
     /// The title an invoice was issued to: the application's own record when live, else the saved title.
     func invoiceTitle(_ invoice: L14Invoice) -> L14Title? {
         invoice.title ?? titles.first { $0.id == invoice.titleID }
+    }
+
+    /// The order an invoice's order row opens: its own id; samples fall back to the sample order `o1`; live
+    /// without an id, nil (the row opens nothing and has no chevron).
+    func orderTarget(_ order: L14InvoiceOrder) -> String? {
+        if let id = order.orderID, !id.isEmpty { return id }
+        return live != nil ? nil : "o1"
+    }
+
+    /// 抬头 of an application. Live without a title on the record: nil, the row is gone; never an invented 个人抬头.
+    func titleName(_ title: L14Title?) -> String? {
+        if let title { return title.name(lang) }
+        return live != nil ? nil : t(L14Copy.personalTitle)
+    }
+
+    /// The invoice-list row title: the 抬头; live without one, the name of its first order (ui-3, 12-24), then its
+    /// 开票单位, then 发票申请, so that no row is a dash.
+    func listTitle(_ invoice: L14Invoice) -> String {
+        if let name = titleName(invoiceTitle(invoice)) { return name }
+        if let order = invoice.orders.first, !t(order.name).isEmpty { return t(order.name) }
+        if !t(invoice.issuer).isEmpty { return t(invoice.issuer) }
+        return t(L14Copy.invoiceRequest)
+    }
+
+    /// 单位 / 个人 of an application; nil (no 类型 row, no word) live when the record has no title.
+    func titleKindWord(_ title: L14Title?) -> String? {
+        if title == nil, live != nil { return nil }
+        return t(title?.kind == .company ? L14Copy.company : L14Copy.personal)
     }
 
     func detailKey(for invoice: L14Invoice) -> String {
@@ -928,10 +969,13 @@ final class L14Session: ObservableObject {
         return showOlderWithdrawals ? L14Fixture.withdrawals + L14Fixture.olderWithdrawals : L14Fixture.withdrawals
     }
 
-    func pickedWithdrawal() -> L14Withdrawal {
+    /// The withdrawal row that was tapped. Live: only that very row, nil once it is no longer in the read list; no
+    /// other row stands in. Samples keep their fallback for the review pictures.
+    func pickedWithdrawal() -> L14Withdrawal? {
         if let liveWithdrawals {
-            return liveWithdrawals.first { $0.id == pickedWithdrawID } ?? liveWithdrawals.first ?? L14Fixture.withdrawals[0]
+            return liveWithdrawals.first { $0.id == pickedWithdrawID }
         }
+        if live != nil { return nil }
         let all = L14Fixture.withdrawals + L14Fixture.olderWithdrawals
         return all.first { $0.id == pickedWithdrawID } ?? L14Fixture.withdrawals[0]
     }

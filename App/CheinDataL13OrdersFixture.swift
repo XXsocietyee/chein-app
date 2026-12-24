@@ -18,6 +18,7 @@ import L19Games
     /// QA-290: the fixture wallet reads no server, so a guest sees k1–k3 too. Only 票夹 uses this; orders, coupons and
     /// every write keep `access` (the real sign-in), and a fixture ticket's entry code is made locally (no request).
     var ticketAccess: L13Access { .allowed }
+    var invoicesOpen: Bool { base.invoicesOpen }
 
     func orders() async -> CheinLoad<[L13Order]> { await base.orders() }
     func order(id: String) async -> CheinLoad<L13Order> { await base.order(id: id) }
