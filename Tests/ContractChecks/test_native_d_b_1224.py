@@ -257,6 +257,12 @@ class RowsStackAtLargestText(unittest.TestCase):
     def test_deregister_code_row(self) -> None:
         self._assert_stacks(read(L15 / "DeregisterScreen.swift"), "struct DeregisterScreen: View", "extension DeregisterScreen")
 
+    def test_landing_duo_is_clamped_as_decoration(self) -> None:
+        text = read(L05 / "JourneyLandingLive.swift")
+        duo = text[text.index("L05InvLinkDots()"):][:600]
+        self.assertIn(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)", duo)
+        self.assertIn(".accessibilityElement(children: .ignore)", duo)
+
     def test_seals_are_clamped_only_where_decorative(self) -> None:
         address = read(L15 / "AddressScreens.swift")
         self.assertIn(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)\n                        .foregroundStyle(CheinPaper.onSeal)", address)
