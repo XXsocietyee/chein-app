@@ -108,9 +108,11 @@ class RegistrationCheckoutParityTests(unittest.TestCase):
 
     def test_fresh_form_section_order_matches_source(self):
         body = self.view.split("var body: some View {")[1].split("private var recoveredOrderSection")[0]
-        fresh = body.split("} else {\n                        // Source order")[1].split(".scrollDismissesKeyboard")[0]
-        ordered(self, fresh, ("participantSection", "activitySection",
-                              "quoteSection", "waitlistSection", "confirmationSection"))
+        # ui-3 checkout look: the approved `checkout` order (zzz-r2-1219f.js; CheckoutView.loaded) — event, 参与人,
+        # 候补 when sold out, 费用 — replaces the MP order; the consent section still closes the list.
+        fresh = body.split("} else {\n                    // Approved order")[1].split(".scrollDismissesKeyboard")[0]
+        ordered(self, fresh, ("activitySection", "participantSection", "waitlistSection",
+                              "quoteSection", "confirmationSection"))
         # MP baoming.wxml:142-209: one 费用明细 card led by the ticket row and 儿童年龄 (sweep 01:30: no stranded header).
         quote = self.view.split("private var quoteSection: some View {")[1]
         ordered(self, quote, ("Section {", "ticketSection", "childAgeRow", 'key: "registrationParity.orderAmount"'))

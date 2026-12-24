@@ -140,10 +140,10 @@ struct RegistrationSheetView: View {
                     Section("registration.form.outcomeUnknown") {
                         Text("registration.waitlist.retainedOrder")
                         if registrationID != nil {
-                            CYPillButton("registration.waitlist.readRetainedOrder", style: .secondary) { Task { await flow.readDurableStatus() } }
+                            RegistrationPaperAction("registration.waitlist.readRetainedOrder") { Task { await flow.readDurableStatus() } }
                                 .disabled(flow.isReadingStatus)
                         }
-                        if flow.isReadingStatus { CYLoadingStateView(rows: 1, label: "registration.form.readingStatus") }
+                        if flow.isReadingStatus { RegistrationPaperBusy("registration.form.readingStatus") }
                         if flow.durableStatusFailed {
                             Text("registration.form.statusUnavailable")
                                 .accessibilityIdentifier("registration.recovered.statusUnavailable")
@@ -169,23 +169,23 @@ struct RegistrationSheetView: View {
                     }
                     recoveredOrderSection
                 } else {
-                    // pp1 (MP baoming.wxml order): 参与人信息 → 活动信息 → 报名已截止 → 优惠 → 费用明细 (票种 row opens 选择票种)
-                    // → 包含内容 → 退款规则 → 主持预约 → 候补状态; 商家暂停营业 + consent + 合计/付款 live in the bottom bar.
+                    // Approved order (zzz-r2-1219f.js `checkout`, CheckoutView.loaded): event → 参与人 → (closed) →
+                    // 候补 / 主持预约 when sold out → 费用 → 优惠 → 包含 → 退款与购票规则; consent + 付款 live in the dock.
                     if flow.activity.tickets.isEmpty {
                         noTicketsBlock
                     } else {
-                        participantSection
                         activitySection
+                        participantSection
                         signupClosedBlock
+                        hostReservationSection
+                        waitlistSection
+                        quoteSection
                         if flow.selectedTicket != nil {
                             G6PromotionCatalogSection(activityID: flow.activity.summary.id,
                                                       rewardCouponName: flow.quoteState.quoteValue?.completeRewardCouponName)
                         }
-                        quoteSection
                         deliverySection
                         refundTiersSection
-                        hostReservationSection
-                        waitlistSection
                         RegistrationPaymentReadinessSection(price: readinessProbePrice,
                                                             onResult: { paymentReadiness = $0 })
                         confirmationSection
@@ -390,7 +390,7 @@ struct RegistrationSheetView: View {
         if let destination = flow.recoveredOrderDestination, let orderReader {
             let readIdentity = orderReader.identity
             Section {
-                CYPillButton("profile.orders.detail", style: .secondary) {
+                RegistrationPaperAction("profile.orders.detail") {
                     guard recoveredOrderDestination == nil, resultOrderDestination == nil, orderDestination == nil,
                           scenePhase == .active, flow.recoveredOrderDestination == destination,
                           orderReader.identity == readIdentity, orderReader.isConfigured else { return }
@@ -407,7 +407,7 @@ struct RegistrationSheetView: View {
         if let destination = flow.resultOrderDestination, let orderReader {
             let readIdentity = orderReader.identity
             Section {
-                CYPillButton("profile.orders.detail", style: .secondary) {
+                RegistrationPaperAction("profile.orders.detail") {
                     guard resultOrderDestination == nil, orderDestination == nil,
                           scenePhase == .active, flow.resultOrderDestination == destination,
                           orderReader.identity == readIdentity, orderReader.isConfigured else { return }
@@ -437,8 +437,10 @@ struct RegistrationSheetView: View {
     @ViewBuilder private var alreadyRegisteredSection: some View {
         if RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket).viewerAlreadyRegistered {
             Section {
-                Label("registrationParity.alreadyRegistered", systemImage: "checkmark.seal")
-                    .cyText(.cardTitle)
+                // Approved `already` status row: 你已报名这场活动, then the way to the sign-ups.
+                Label("registrationParity.alreadyRegistered", systemImage: "checkmark")
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink)
                     .accessibilityIdentifier("registration.alreadyRegistered")
                 // Source goMySignups: an entry only, never an automatic redirect.
                 if let mySignupsDestination {
@@ -651,8 +653,10 @@ struct RegistrationSheetView: View {
     @ViewBuilder private var noTicketsBlock: some View {
         activitySection
         Section {
-            ContentUnavailableView("registration.form.noTicketsAvailable", systemImage: "ticket")
+            // One title, no helper line (standard C): 暂无可用票.
+            L11LiveStatus(symbol: "ticket", title: appLocalized("registration.form.noTicketsAvailable", locale: locale))
                 .accessibilityIdentifier("registration.form.noTicketsAvailable")
+                .registrationBareRow()
         }
     }
     /// Fix 11-28 P1-3: the "Pay with" options follow the quote's `currency` / `paymentChannels` (USD → Apple Pay / Card,
@@ -1078,10 +1082,27 @@ struct RegistrationSheetView: View {
     /// 包含内容 = quote `delivery` rows (MP baoming.wxml:205-212, pages/activity/utils/quote-view.js:20-71).
     /// Split by MP position: 儿童年龄 sits right under the ticket row, 包含内容 after 费用明细,
     /// 商家暂停营业 in the bottom bar above the consent; 通行证 is a row inside 费用明细 (quoteSection).
-    private var deliverySection: some View {
-        ActivityRegistrationGapSections(
-            deliveryItems: flow.quoteState.quoteValue?.delivery?.rows(locale: locale) ?? []
-        )
+    /// Approved `included` group 包含: one label / value row per quote `delivery` item; no items, no group.
+    @ViewBuilder private var deliverySection: some View {
+        let items = flow.quoteState.quoteValue?.delivery?.rows(locale: locale) ?? []
+        if !items.isEmpty {
+            Section {
+                ForEach(items) { item in
+                    HStack(spacing: 12) {
+                        Text(verbatim: item.label)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinPaper.ink)
+                            .layoutPriority(1)
+                        Spacer(minLength: 12)
+                        Text(verbatim: item.value)
+                            .font(.chein(.body))
+                            .foregroundStyle(CheinPaper.ink2)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } header: { Text(verbatim: PlayCloseCopy.text("包含", "Included", locale)) }
+        }
     }
     /// MP baoming.wxml bottom bar `bm-closed` (aria-role alert): 商家暂停营业，暂不可报名.
     /// This line stays its own alert. It is not the quote-refusal title 暂不可报名.
@@ -1097,36 +1118,14 @@ struct RegistrationSheetView: View {
         }
     }
 
-    /// MP baoming.wxml cy-error: title 活动信息加载失败, sub `loadErrorMsg`, retry 重试.
+    /// Approved `errorState` (CheckoutView): 活动信息加载失败 and 重试, on the paper ground. No server sentence on screen.
     private func activityLoadFailure(_ subtitle: RegistrationActivityInfoSubtitle) -> some View {
-        ContentUnavailableView {
-            Label {
-                Text("mpfresh.registration.activityInfoFailed", tableName: "MpFresh")
-                    .accessibilityIdentifier("registration.activityInfo.error")
-            } icon: {
-                Image(systemName: "exclamationmark.triangle")
-            }
-        } description: {
-            activityInfoSubtitle(subtitle)
-                .accessibilityIdentifier("registration.activityInfo.subtitle")
-        } actions: { CYStateActions {
-            Button { activityInfoAttempt += 1 } label: { Text("action.retry") }
-                .buttonStyle(.cy(.secondary, fullWidth: false))
-                .accessibilityIdentifier("registration.activityInfo.retry")
-        } }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(CYDS.Tone.bg)
-    }
-
-    /// `getActivityInfo`: server `msg`, or 请稍后重试 when the response refused without one, or 加载失败，请重试 when it never returned.
-    @ViewBuilder private func activityInfoSubtitle(_ subtitle: RegistrationActivityInfoSubtitle) -> some View {
-        switch subtitle {
-        case .server(let message):
-            Text(verbatim: message)
-        case .retryLater:
-            Text("mpfresh.registration.activityInfoRetryLater", tableName: "MpFresh")
-        case .didNotReturn:
-            Text("mpfresh.registration.activityInfoDidNotReturn", tableName: "MpFresh")
+        L11LiveScroll {
+            L11LiveStatus(symbol: "wifi.slash",
+                          title: String(localized: LocalizedStringResource("mpfresh.registration.activityInfoFailed", table: "MpFresh", locale: locale)),
+                          actionTitle: appLocalized("action.retry", locale: locale),
+                          action: { activityInfoAttempt += 1 })
+                .accessibilityIdentifier("registration.activityInfo.error")
         }
     }
 
@@ -1194,12 +1193,13 @@ struct RegistrationSheetView: View {
         if flow.signupClosed, flow.selectedTicket?.isSoldOut != true,
            !RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket).viewerAlreadyRegistered {
             Section {
-                ContentUnavailableView {
-                    Label("registration.r3.signupClosedTitle", systemImage: "calendar.badge.exclamationmark")
-                } description: {
-                    Text("registration.form.signupClosed")
-                        .accessibilityIdentifier("registration.form.signupClosed")
-                }
+                // Approved `closed` state: 报名已截止 with one action back to the event's other sessions.
+                L11LiveStatus(symbol: "clock",
+                              title: appLocalized("registration.r3.signupClosedTitle", locale: locale),
+                              actionTitle: PlayCloseCopy.text("看看其他场次", "Other sessions", locale),
+                              action: { dismiss() })
+                    .accessibilityIdentifier("registration.form.signupClosed")
+                    .registrationBareRow()
             }
         }
     }
@@ -1309,6 +1309,7 @@ struct RegistrationSheetView: View {
                     Button("registration.hostReservation.cancel", role: .destructive) {
                         if flow.prepareWaitlistCancellation() { showingWaitlistCancellation = true }
                     }
+                    .foregroundStyle(CheinPaper.danger)
                     .disabled(!flow.canEdit || flow.isMutatingWaitlist)
                     .accessibilityIdentifier("registration.hostReservation.cancel")
                 }
@@ -1330,7 +1331,7 @@ struct RegistrationSheetView: View {
                 if !flow.waitlistAvailable {
                     Text("registration.waitlist.disabled").foregroundStyle(.secondary)
                 } else {
-                    if flow.isReadingWaitlist || flow.isMutatingWaitlist { CYLoadingStateView(rows: 1, label: "registration.waitlist.loading") }
+                    if flow.isReadingWaitlist || flow.isMutatingWaitlist { RegistrationPaperBusy("registration.waitlist.loading") }
                     if flow.waitlistOutcomeUnknown { Text("registration.waitlist.unknown").foregroundStyle(.secondary) }
                     if let status = flow.waitlistStatus {
                         Text(LocalizedStringKey("registration.waitlist.state." + status.state.rawValue))
@@ -1349,13 +1350,13 @@ struct RegistrationSheetView: View {
                                     }
                                 } else { Text("registration.waitlist.state.EXPIRED") }
                             }
-                            CYPillButton("registration.waitlist.reviewOffer", style: .secondary) { Task { await flow.reviewWaitlistOffer() } }
+                            RegistrationPaperAction("registration.waitlist.reviewOffer") { Task { await flow.reviewWaitlistOffer() } }
                                 .disabled(!flow.canEdit || flow.isReadingWaitlist)
                                 .accessibilityIdentifier("registration.waitlist.reviewOffer")
                         }
                         if status.registrationID != nil {
                             if let destination = flow.waitlistOrderDestination, let orderReader {
-                                CYPillButton("profile.orders.detail", style: .secondary) {
+                                RegistrationPaperAction("profile.orders.detail") {
                                     guard scenePhase == .active, orderDestination == nil, resultOrderDestination == nil, recoveredOrderDestination == nil,
                                           flow.waitlistOrderDestination == destination, orderReader.isConfigured,
                                           orderReader.identity?.accountID == destination.identity.accountID,
@@ -1371,22 +1372,25 @@ struct RegistrationSheetView: View {
                     }
                     if showsWaitlistReadFailure {
                         // MP baoming.wxml:270-272 cy-inline-error 候补状态读取失败 + 重试: one state, retry inside.
-                        CYEmptyState(systemImage: "exclamationmark.triangle", "registration.waitlist.loadFailed",
-                                     actionTitle: "action.retry", actionIdentifier: "registration.waitlist.retry",
-                                     kind: .failure) { Task { await flow.loadWaitlist() } }
-                            .disabled(!flow.canEdit)
+                        L11LiveLineRow(appLocalized("registration.waitlist.loadFailed", locale: locale), symbol: "exclamationmark.triangle",
+                                       actionTitle: appLocalized("action.retry", locale: locale), separator: false) {
+                            Task { await flow.loadWaitlist() }
+                        }
+                        .disabled(!flow.canEdit)
+                        .accessibilityIdentifier("registration.waitlist.retry")
+                        .registrationKitRow()
                     } else {
-                        CYPillButton("registration.waitlist.refresh", style: .secondary) { Task { await flow.loadWaitlist() } }
+                        RegistrationPaperAction("registration.waitlist.refresh") { Task { await flow.loadWaitlist() } }
                             .disabled(!flow.canEdit || flow.isReadingWaitlist)
                             .accessibilityIdentifier("registration.waitlist.refresh")
                     }
                     if flow.canJoinWaitlist {
                         // MP baoming.wxml:278: 重新加入候补 after leaving or an expired hold, 加入候补 otherwise.
                         if RegistrationWaitlistCardCopy.isRejoin(flow.waitlistStatus?.state) {
-                            CYPillButton("registration.waitlist.rejoin", style: .secondary) { Task { await flow.joinWaitlist() } }
+                            RegistrationPaperAction("registration.waitlist.rejoin") { Task { await flow.joinWaitlist() } }
                                 .accessibilityIdentifier("registration.waitlist.join")
                         } else {
-                            CYPillButton("registration.waitlist.join", style: .secondary) { Task { await flow.joinWaitlist() } }
+                            RegistrationPaperAction("registration.waitlist.join") { Task { await flow.joinWaitlist() } }
                                 .accessibilityIdentifier("registration.waitlist.join")
                         }
                     }
@@ -1396,11 +1400,13 @@ struct RegistrationSheetView: View {
                             Button("registration.waitlist.releaseOffer", role: .destructive) {
                                 if flow.prepareWaitlistCancellation() { showingWaitlistCancellation = true }
                             }
+                            .foregroundStyle(CheinPaper.danger)
                                 .accessibilityIdentifier("registration.waitlist.cancel")
                         } else {
                             Button("registration.waitlist.cancel", role: .destructive) {
                                 if flow.prepareWaitlistCancellation() { showingWaitlistCancellation = true }
                             }
+                            .foregroundStyle(CheinPaper.danger)
                                 .accessibilityIdentifier("registration.waitlist.cancel")
                         }
                     }
@@ -1586,25 +1592,24 @@ struct RegistrationSheetView: View {
     /// Source 退款规则 (hengyin bde2745d0 / a34ba30c4): every paid ticket lists the platform's three tiers, read-only.
     /// Self-guided (mode 2) tickets count from the ticket start, others from the meeting time.
     @ViewBuilder private var refundTiersSection: some View {
+        // Approved `L11PaperNote` 退款与购票规则 under the groups: the platform's three tiers, read-only. Self-guided
+        // (mode 2) tickets count from the ticket start, others from the meeting time.
         if let ticket = flow.selectedTicket, Self.positive(ticket.price) {
-            let clock = ticket.selfGuided == true ? "mpfresh.registration.refund.beforeStart" : "mpfresh.registration.refund.beforeMeet"
             Section {
-                LabeledContent {
-                    Text("mpfresh.registration.refund.full", tableName: "MpFresh").foregroundStyle(CYColor.textPrimary)
-                } label: { Text("mpfresh.registration.refund.over24 \(Text(LocalizedStringKey(clock), tableName: "MpFresh"))", tableName: "MpFresh") }
-                .accessibilityElement(children: .combine).accessibilityIdentifier("registration.refundTiers.over24")
-                LabeledContent {
-                    Text("mpfresh.registration.refund.half \(50)", tableName: "MpFresh").foregroundStyle(CYColor.textPrimary)
-                } label: { Text("mpfresh.registration.refund.within24 \(Text(LocalizedStringKey(clock), tableName: "MpFresh"))", tableName: "MpFresh") }
-                .accessibilityElement(children: .combine).accessibilityIdentifier("registration.refundTiers.within24")
-                LabeledContent {
-                    Text("mpfresh.registration.refund.none", tableName: "MpFresh").foregroundStyle(CYColor.textPrimary)
-                } label: { Text("mpfresh.registration.refund.afterStart", tableName: "MpFresh") }
-                .accessibilityElement(children: .combine).accessibilityIdentifier("registration.refundTiers.afterStart")
-            } header: {
-                E1IconHeader(systemImage: "arrow.uturn.backward.circle", title: String(localized: LocalizedStringResource("mpfresh.registration.refund.title", table: "MpFresh", locale: locale)))
+                L11LiveNote(title: PlayCloseCopy.text("退款与购票规则", "Refunds and ticket rules", locale),
+                            text: refundRulesText(selfGuided: ticket.selfGuided == true))
+                    .accessibilityIdentifier("registration.refundTiers")
+                    .registrationBareRow()
             }
         }
+    }
+    private func refundRulesText(selfGuided: Bool) -> String {
+        let zhClock = selfGuided ? "开始前" : "集合前"
+        let enClock = selfGuided ? "before the start" : "before meeting"
+        return PlayCloseCopy.text(
+            "\(zhClock) 24 小时以上：全额退\n\(zhClock) 24 小时内：退 50%\n开始后：不退",
+            "More than 24 h \(enClock): full refund\nWithin 24 h \(enClock): 50% refund\nAfter the start: no refund",
+            locale)
     }
     /// Approved `promoRow` (CheckoutView.promoRow, paid tickets only): 优惠码 · 输入 opens the system alert with the field
     /// and 使用 (MP baoming.wxml:287-323 `promoCodeDraft`, upper-cased by the flow); an applied code is one row with its
@@ -1704,10 +1709,10 @@ struct RegistrationSheetView: View {
                     }
                 }
                 if flow.creationPolicy.recordsServerConsent {
-                    CYPillButton("registration.waitlist.recordConsent", style: .secondary) { Task { await flow.recordSignupConsent() } }
+                    RegistrationPaperAction("registration.waitlist.recordConsent") { Task { await flow.recordSignupConsent() } }
                         .disabled(!flow.canEdit || !flow.consented)
                         .accessibilityIdentifier("registration.waitlist.recordConsent")
-                    if flow.isRecordingConsent { CYLoadingStateView(rows: 1, label: "registration.waitlist.recordingConsent") }
+                    if flow.isRecordingConsent { RegistrationPaperBusy("registration.waitlist.recordingConsent") }
                     if flow.block == .missingConsent { Text("registration.waitlist.consentUnknown").foregroundStyle(.secondary) }
                 }
             } else {
@@ -2089,7 +2094,7 @@ private struct RegistrationOperationSections: View {
                 }
             }
         case .submitting:
-            Section { CYLoadingStateView(rows: 1, label: "registration.form.creating") }
+            Section { RegistrationPaperBusy("registration.form.creating") }
         case .outcomeUnknown:
             Section("registration.form.outcomeUnknown") {
                 Text("registration.form.outcomeUnknownHint")
@@ -2141,7 +2146,7 @@ private struct RegistrationOperationSections: View {
                     if let number = result.registrationNo, !number.isEmpty {
                         LabeledContent("registration.form.registrationNumber", value: number)
                     }
-                    CYPillButton("registration.form.readStatus", style: .secondary) { Task { await flow.readKnownStatus() } }
+                    RegistrationPaperAction("registration.form.readStatus") { Task { await flow.readKnownStatus() } }
                         .disabled(!flow.canReadStatus).accessibilityIdentifier("registration.form.readStatus")
                 }
                 #endif
@@ -2173,7 +2178,7 @@ private struct RegistrationOperationSections: View {
         }
         switch flow.readbackState {
         case .idle: EmptyView()
-        case .loading: Section { CYLoadingStateView(rows: 1, label: "registration.form.readingStatus") }
+        case .loading: Section { RegistrationPaperBusy("registration.form.readingStatus") }
         case .unavailable(_, let issue):
             Section {
                 Text("registration.form.statusUnavailable")
@@ -2219,7 +2224,7 @@ private struct RegistrationUncertainOrdersCheck: View {
         let evidence = current ? cache.evidence : nil
         let reading = current && cache.reading
         let failed = current && cache.failed
-        CYPillButton("registration.w206.checkOrders", style: .secondary) {
+        RegistrationPaperAction("registration.w206.checkOrders") {
             guard let capturedScope = scope else { return }
             let token = cache.begin(capturedScope)
             Task {
@@ -2234,7 +2239,7 @@ private struct RegistrationUncertainOrdersCheck: View {
         }.disabled(currentScope == nil || reading || evidence != nil).accessibilityIdentifier("registration.checkOrders")
         .onChange(of: currentScope) { _, _ in cache.clear() }
         .onDisappear { cache.clear() }
-        if reading { CYLoadingStateView(rows: 1, label: "registration.form.readingStatus") }
+        if reading { RegistrationPaperBusy("registration.form.readingStatus") }
         if failed { Text("registration.w206.checkOrdersFailed").accessibilityIdentifier("registration.checkOrders.failed") }
         switch evidence {
         case .noMatchingOrder?:
@@ -2522,5 +2527,46 @@ private struct RegistrationPaperGroup: View {
                     .padding(.top, 8)
             }
         }
+    }
+}
+
+/// A whole-width action of a group in the approved look (`waitAction` of CheckoutView): 17 pt semibold ink, 52 pt,
+/// 38 % when it cannot act. Replaces the retired CY pill inside the sheet's groups.
+private struct RegistrationPaperAction: View {
+    @Environment(\.isEnabled) private var isEnabled
+    let title: LocalizedStringKey
+    let action: () -> Void
+    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(CheinPaperRowPress())
+        .opacity(isEnabled ? 1 : 0.38)
+    }
+}
+
+/// One busy line of a group: the small spinner and a short label (reading, sending).
+private struct RegistrationPaperBusy: View {
+    let label: LocalizedStringKey
+    init(_ label: LocalizedStringKey) { self.label = label }
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+                .controlSize(.small)
+                .tint(CheinPaper.ink2)
+            Text(label)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
