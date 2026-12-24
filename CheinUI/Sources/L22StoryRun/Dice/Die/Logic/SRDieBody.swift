@@ -216,7 +216,7 @@ struct SRDieBody: Sendable {
         lamp = rotation.inverse.rotate(swing.at)
     }
 
-    /// 它照在地上、照在宠物身上的那束光：什么颜色、多亮。
+    /// 它照在宠物身上的那束光：什么颜色、多亮。照在地上的颜色一样，亮要另算，见 groundShine。
     var floorLight: (color: SIMD3<Double>, shine: Double) {
         let au = SRDieMath.ease((warmth - 4.25) / 0.75)
         var floor = glow + (gold - glow) * (au * self[.gild] * (1 - burn) * 0.8)
@@ -224,26 +224,31 @@ struct SRDieBody: Sendable {
         return (floor, SRDieMath.clamp(self[.heat] * 0.35 + self[.lit] * 0.32 + self[.seam] * 0.2 + self[.fill] * 0.25, 0, 1.3))
     }
 
+    /// 照在地上有多亮。料是实的，肚子里的光漏不出来，只剩数字和棱照下来的。
+    var groundShine: Double { SRDieMath.clamp(self[.heat] * 0.12 + self[.lit] * 0.32 + self[.seam] * 0.2 + self[.fill] * 0.25, 0, 1.3) }
+
     /// 交给着色器的那一包。slot：把一个字换成贴图里第几格，负数是没有。
-    func uniform(position p: DGVec3, rotation q: SRQuat, scale s: Double, camera: DGCamera, slot: (String) -> Int) -> SRDieUniform {
+    /// near 是用几成手里那套镜头；height 是骰子离地多高（画小了往下挪过的不算），不给就按 position 算。
+    func uniform(position p: DGVec3, rotation q: SRQuat, scale s: Double, camera: DGCamera, near: Double = 0, height: Double? = nil, slot: (String) -> Int) -> SRDieUniform {
         typealias M = SRDieMath
         func f4(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> SIMD4<Float> { SIMD4(Float(a), Float(b), Float(c), Float(d)) }
         func f4(_ v: SIMD3<Double>, _ d: Double) -> SIMD4<Float> { f4(v.x, v.y, v.z, d) }
-        let eye = DGVec3(camera.pan, DGCamera.eye + camera.lift, -camera.push), k = max(0.01, s)
+        let eye = SRDieLens.eye(DGVec3(camera.pan, DGCamera.eye + camera.lift, -camera.push), at: p, near: near), k = max(0.01, s)
+        let see = SRDieLens.matrix(camera, at: p, near: near).map { SIMD4<Float>($0) }
         let look = M.scale(q.inverse.rotate(M.sub(eye, p)), 1 / k), n = SRDieGeometry.byNumber[face].normal
         // 颜色一颗比一颗暖，刻线一颗比一颗长，第五颗才变金。
         let i = min(5, Int(warmth)), u = warmth - Double(i), a = warms[min(4, max(0, i - 1))], b = warms[min(4, i)]
         let warm = a + (b - a) * (i > 0 ? u : 0), carve = Self.carve[i] + (Self.carve[min(5, i + 1)] - Self.carve[i]) * u, au = M.ease((warmth - 4.25) / 0.75)
-        let (floor, shine) = floorLight
+        let floor = floorLight.color
         let new = text ?? String(face), swapping = oldText != nil && morph < 1
         let slotB = text == nil && !swapping ? -1 : slot(new), slotA = swapping ? slot(oldText ?? new) : slotB
-        return SRDieUniform(place: f4(p.x, p.y, p.z, s), turn: f4(q.x, q.y, q.z, q.w), lens: f4(camera.focal, camera.width, camera.height, camera.horizon),
+        return SRDieUniform(place: f4(p.x, p.y, p.z, s), turn: f4(q.x, q.y, q.z, q.w), seeX: see[0], seeY: see[1], seeZ: see[2], seeW: see[3],
                             eye: f4(eye.x, eye.y, eye.z, clock), look: f4(look.x, look.y, look.z, Double(face)), front: f4(n.x, n.y, n.z, Double(skin.kind)),
                             base: f4(base, skin.dim), ink: f4(ink, self[.heat]), edge: f4(edge, self[.lit]), glow: f4(glow, self[.seam]), result: f4(result, self[.fill]),
                             warm: f4(warm, front), gold: f4(gold, self[.dim]), lamps: f4(self[.gold], self[.gild], self[.ash], self[.lucky]),
                             luck: f4(warmth, carve, au, burn), text: f4(M.clamp(warmth, 0, 1) * cool, M.ease(morph), Double(slotA), Double(slotB)),
-                            shade: f4(shade, skin.shadeStrength), floor: f4(floor, shine),
-                            ground: f4(max(0, p.y - SRDieGeometry.inner * k) / k, skin.floorLift, self[.twenty], sweep),
+                            shade: f4(shade, skin.shadeStrength), floor: f4(floor, groundShine),
+                            ground: f4(max(0, height ?? p.y - SRDieGeometry.inner * k) / k, skin.floorLift, self[.twenty], sweep),
                             core: f4(lamp.x, lamp.y, lamp.z, isOwn ? 1 : 0),
                             blaze: f4(self[.blaze], self[.blazeRest], Double(blazing), 0))
     }
@@ -289,7 +294,8 @@ struct SRDieBody: Sendable {
 
 /// 和着色器里的 U 一格对一格。全用四个一组，两边的对齐才不会错。
 struct SRDieUniform: Sendable {
-    var place: SIMD4<Float>, turn: SIMD4<Float>, lens: SIMD4<Float>, eye: SIMD4<Float>, look: SIMD4<Float>, front: SIMD4<Float>
+    var place: SIMD4<Float>, turn: SIMD4<Float>, seeX: SIMD4<Float>, seeY: SIMD4<Float>, seeZ: SIMD4<Float>, seeW: SIMD4<Float>
+    var eye: SIMD4<Float>, look: SIMD4<Float>, front: SIMD4<Float>
     var base: SIMD4<Float>, ink: SIMD4<Float>, edge: SIMD4<Float>, glow: SIMD4<Float>, result: SIMD4<Float>, warm: SIMD4<Float>, gold: SIMD4<Float>
     var lamps: SIMD4<Float>, luck: SIMD4<Float>, text: SIMD4<Float>, shade: SIMD4<Float>, floor: SIMD4<Float>, ground: SIMD4<Float>, core: SIMD4<Float>, blaze: SIMD4<Float>
 }

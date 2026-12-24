@@ -122,18 +122,19 @@ struct SRDieStill: View {
     var body: some View {
         Canvas { c, _ in
             _ = stage.revision
-            if let r = stage.rival?.motion, r.size > 0.001 { draw(c, r.position, r.rotation, r.radius, r.body) }
+            if let r = stage.rival?.motion, r.size > 0.001 { draw(c, r.position, r.rotation, r.radius, 0, r.body) }
             let p = stage.player.motion
-            if p.visible { draw(c, p.position, p.rotation, SRDieMotion.radius, p.body) }
+            if p.visible { draw(c, p.middle, p.rotation, SRDieMotion.radius * p.size, p.near, p.body) }
         }
         .allowsHitTesting(false)
     }
 
-    private func draw(_ c: GraphicsContext, _ at: DGVec3, _ q: SRQuat, _ R: Double, _ b: SRDieBody) {
+    private func draw(_ c: GraphicsContext, _ at: DGVec3, _ q: SRQuat, _ R: Double, _ near: Double, _ b: SRDieBody) {
         typealias M = SRDieMath
         let cam = stage.camera, skin = stage.skin, eye = SRDieGeometry.eye(from: at, camera: cam)
+        let see = SRDieLens.matrix(cam, at: at, near: near)
         func screen(_ v: DGVec3) -> CGPoint {
-            let w = M.add(at, q.rotate(v), R), s = cam.project(DGGround(distance: -w.z, x: w.x), height: w.y)
+            let s = SRDieLens.project(see, M.add(at, q.rotate(v), R), camera: cam)
             return CGPoint(x: s.x, y: s.y)
         }
         let foot = cam.project(DGGround(distance: -at.z, x: at.x)), wide = R * foot.scale * 2

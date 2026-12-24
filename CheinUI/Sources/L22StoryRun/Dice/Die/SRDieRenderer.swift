@@ -27,22 +27,22 @@ import UIKit
         guard let sampler = device.makeSamplerState(descriptor: s) else { return nil }
         do {
             let library = try await device.makeLibrary(source: SRDieShader.source, options: nil)
-            func pipeline(_ v: String, _ f: String) async throws -> MTLRenderPipelineState {
+            func pipeline(_ v: String, _ f: String, blends: Bool) async throws -> MTLRenderPipelineState {
                 let d = MTLRenderPipelineDescriptor()
                 d.vertexFunction = library.makeFunction(name: v)
                 d.fragmentFunction = library.makeFunction(name: f)
                 d.rasterSampleCount = samples
                 let c = d.colorAttachments[0]
                 c?.pixelFormat = format
-                // 颜色已经乘过透明度，边上才不会有黑边。
-                c?.isBlendingEnabled = true
+                // 骰子是实的，直接盖上去；影子的颜色已经乘过透明度，边上才不会有黑边。
+                c?.isBlendingEnabled = blends
                 c?.sourceRGBBlendFactor = .one
                 c?.sourceAlphaBlendFactor = .one
                 c?.destinationRGBBlendFactor = .oneMinusSourceAlpha
                 c?.destinationAlphaBlendFactor = .oneMinusSourceAlpha
                 return try await device.makeRenderPipelineState(descriptor: d)
             }
-            let die = try await pipeline(SRDieShader.vertex, SRDieShader.fragment), ground = try await pipeline(SRDieShader.groundVertex, SRDieShader.groundFragment)
+            let die = try await pipeline(SRDieShader.vertex, SRDieShader.fragment, blends: false), ground = try await pipeline(SRDieShader.groundVertex, SRDieShader.groundFragment, blends: true)
             return SRDieGPU(device: device, queue: queue, die: die, ground: ground, mesh: mesh, sampler: sampler)
         } catch {
             return nil
@@ -127,10 +127,12 @@ import UIKit
             uniforms.contents().storeBytes(of: u, toByteOffset: (turn * 2 + count) * Self.slotSize, as: SRDieUniform.self)
             count += 1
         }
-        // 宠物那颗在后面，先画。
-        if let r = stage.rival, r.motion.size > 0.001 { load(r.motion.body.uniform(position: r.motion.position, rotation: r.motion.rotation, scale: r.motion.radius, camera: stage.seen, slot: glyphs.slot)) }
-        let p = stage.player.motion
-        if p.visible { load(p.body.uniform(position: p.position, rotation: p.rotation, scale: SRDieMotion.radius, camera: stage.seen, slot: glyphs.slot)) }
+        // 两颗都是实的，各画一次：远的先画，近的盖在上面。
+        let p = stage.player.motion, rival = stage.rival.flatMap { $0.motion.size > 0.001 ? $0 : nil }, isBehind = p.visible && (rival.map { p.position.z < $0.motion.position.z } ?? false)
+        func loadPlayer() { load(p.body.uniform(position: p.middle, rotation: p.rotation, scale: SRDieMotion.radius * p.size, camera: stage.seen, near: p.near, height: p.position.y - SRDieMotion.floor, slot: glyphs.slot)) }
+        if isBehind { loadPlayer() }
+        if let r = rival { load(r.motion.body.uniform(position: r.motion.position, rotation: r.motion.rotation, scale: r.motion.radius, camera: stage.seen, slot: glyphs.slot)) }
+        if p.visible, !isBehind { loadPlayer() }
         e.setFrontFacing(.counterClockwise)
         e.setVertexBuffer(gpu.mesh, offset: 0, index: 0)
         e.setRenderPipelineState(gpu.ground)
@@ -140,7 +142,7 @@ import UIKit
             e.setFragmentBuffer(uniforms, offset: o, index: 1)
             e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
-        // 二十面体是凸的，背面不画就够了，用不着深度图。
+        // 二十面体是凸的，只画正面、不混，就看不见背面和后面的地；用不着深度图。
         e.setRenderPipelineState(gpu.die)
         e.setCullMode(.back)
         e.setFragmentTexture(glyphs.texture, index: 0)
