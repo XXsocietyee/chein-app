@@ -67,6 +67,8 @@ extension L10Teams {
 extension L10Teams {
     /// The topic console pages: they take a `topicId` from another lane.
     static let topicPages: Set<String> = ["club-topic-detail", "club-topic-story"]
+    /// The pages that read a team code (`code`) from a link: the invitation opens in its sheet over 我的队伍.
+    static let codePages: Set<String> = ["team-join", "my-teams"]
 }
 
 enum L10Entry: Equatable {
@@ -119,7 +121,8 @@ public struct L10TeamsRoot: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     private let pageID: String
     private let state: String
-    /// Only `topicId` of club-topic-detail / club-topic-story crosses lanes (`CheinLane.screen`); every other root param is dropped.
+    /// Only `topicId` of club-topic-detail / club-topic-story and `code` of team-join / my-teams cross lanes
+    /// (`L10RootParams`); every other root param is dropped.
     private let rootParams: [String: String]
     /// Pages pushed above the root. Each is a real `NavigationStack` page (`CheinLaneStack`): system push, system
     /// back and the interactive edge swipe, never a hand-driven offset.
@@ -129,7 +132,8 @@ public struct L10TeamsRoot: View {
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
         self.state = state
-        self.rootParams = L10Teams.topicPages.contains(pageID) ? params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "topicId" } : [:]
+        let key: String? = L10Teams.topicPages.contains(pageID) ? "topicId" : L10Teams.codePages.contains(pageID) ? "code" : nil
+        self.rootParams = params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == key }
     }
 
     public var body: some View {

@@ -13,8 +13,9 @@ public enum L03RoamLive {
                 "normal", "paused", "arrived", "recap", "offline", "no-permission", "signed-out",
                 "recover", "bg-denied", "approx", "nearby", "reward", "challenge", "event", "hidden",
                 "nav", "nav-arrive", "nav-reroute", "nav-weak", "nav-paused",
-                // `@live` (DEBUG): the live walk with a scripted walk under way (L03LiveSample.swift).
-                "live"
+                // `@live` (DEBUG): the live walk with a scripted walk under way (L03LiveSample.swift); `@live-route`: the
+                // same walk following an official route (沿这条线路漫游).
+                "live", "live-route"
             ]
         ),
         CheinPageSpec(id: "roam-map", title: "城市地图", states: ["normal", "loading", "no-permission", "offline", "empty", "zoomed-out", "team-invite", "team-invite-open", "map-display"]),
@@ -25,7 +26,7 @@ public enum L03RoamLive {
             states: [
                 "normal", "loading", "error", "unavailable", "missing-param", "catalog", "completed", "pending", "merchant-error", "review-fail", "live",
                 // Pictures for 28 (DEBUG, L03LiveCaptureSample.swift): report, photo and scanner on scripted engines.
-                "live-review", "live-report", "live-photo", "live-photo-failed", "live-photo-denied", "live-scan", "live-scan-denied"
+                "live-review", "live-report", "live-photo", "live-photo-failed", "live-photo-denied", "live-scan", "live-scan-denied", "live-shop"
             ]
         ),
         CheinPageSpec(id: "official-routes", title: "官方线路", states: ["normal", "loading", "error", "empty"]),
@@ -45,8 +46,8 @@ public enum L03RoamLive {
     public static func screen(id: String, state: String, params: [String: String]) -> some View {
         #if DEBUG
         // `<page>@live`: the live page with scripted answers (PAGE-STANDARD "Pictures for 27"); never in Release.
-        if state == "live" {
-            L03LiveSampleRoot(pageID: id, params: params)
+        if state == "live" || state == "live-route" {
+            L03LiveSampleRoot(pageID: id, params: params, route: state == "live-route")
         } else if L03LiveCaptureSample.handles(id, state) {
             L03LiveCaptureRoot(state: state)
         } else {

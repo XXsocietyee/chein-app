@@ -244,28 +244,29 @@ final class L03Chrome: ObservableObject {
 
     /// 导航 (std-poi-detail-1223, kit `CheinMapApp` of #1030): the map apps this phone has (all three of the HTML in
     /// previews and the review host); with one app only it opens at once. Every row opens the app; a refusal says so.
-    /// `apple` may open the exact point instead of the text search.
-    @MainActor func maps(for name: String, address: String = "", lang: CheinLang, apple: (() -> Void)? = nil) {
+    /// `point` (#1062): every row opens that place itself (GCJ-02 as the server stores it); without it the rows search
+    /// the address or name. `apple` may open Apple Maps its own way instead (poi-detail's walking directions).
+    @MainActor func maps(for name: String, address: String = "", point: CheinMapPoint? = nil, lang: CheinLang, apple: (() -> Void)? = nil) {
         let apps: [CheinMapApp] = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()
         if apps.count == 1, let only = apps.first {
-            openMap(only, name: name, address: address, lang: lang, apple: apple)
+            openMap(only, name: name, address: address, point: point, lang: lang, apple: apple)
             return
         }
         let title = CheinCopy(zh: "导航到\(name)", en: "Navigate to \(name)")
         showMenu(L03Menu(title: title, items: apps.map { app in
             L03MenuItem(title: app.title, destructive: false) { [weak self] in
-                self?.openMap(app, name: name, address: address, lang: lang, apple: apple)
+                self?.openMap(app, name: name, address: address, point: point, lang: lang, apple: apple)
             }
         }))
     }
 
-    @MainActor private func openMap(_ app: CheinMapApp, name: String, address: String, lang: CheinLang, apple: (() -> Void)?) {
+    @MainActor private func openMap(_ app: CheinMapApp, name: String, address: String, point: CheinMapPoint?, lang: CheinLang, apple: (() -> Void)?) {
         if app == .apple, let apple {
             apple()
             return
         }
         Task { @MainActor [weak self] in
-            guard await !app.open(name: name, address: address) else { return }
+            guard await !app.open(name: name, address: address, point: point) else { return }
             self?.say(app.failure, lang)
         }
     }
@@ -553,7 +554,7 @@ struct L03Page: View {
         case "roam-start": RoamStartPage(state: state, isRoot: isRoot, topicID: params["id"])
         case "roam-session":
             if L03WalkWire.native, let walk = L03WalkWire.data {
-                L03WalkLivePage(data: walk, isRoot: isRoot)
+                L03WalkLivePage(data: walk, isRoot: isRoot, routeID: params["route"])
             } else {
                 RoamSessionPage(state: state, isRoot: isRoot)
             }
@@ -561,7 +562,8 @@ struct L03Page: View {
         case "roam-nearby": RoamNearbyPage(state: state, isRoot: isRoot)
         case "poi-detail":
             if let data = L03PlaceDetailWire.data {
-                POIDetailLivePage(data: data, poiParam: L03PlaceDetailWire.param(params), isRoot: isRoot)
+                POIDetailLivePage(data: data, poiParam: L03PlaceDetailWire.param(params),
+                                  merchantParam: L03PlaceDetailWire.merchantParam(params), isRoot: isRoot)
             } else if CheinData.samplesAllowed {
                 POIDetailPage(state: state, isRoot: isRoot, poiID: params["id"] ?? "p1")
             } else {

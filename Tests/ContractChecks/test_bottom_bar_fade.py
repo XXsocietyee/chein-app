@@ -32,7 +32,6 @@ EXCEPTIONS = [
     ('L14Wallet/L14Chrome.swift', 'footer', 'L14Page shows the footer it is given; L14Footer carries the fade'),
     # Waiting for the page owner (the line is in the pull request of the U10 lane).
     ('L09ClubOffice/DirectorScreen.swift', None, 'owner: ui-2, ui/std-director-1224'),
-    ('L11Checkout/L11LiveDetail.swift', None, 'owner: ui-3, #1024'),
     # Closed in 1.0 (ui-2): nothing changes there.
     ('L18Publish/Studio2', None, 'closed in 1.0'),
     ('L09ClubOffice/StationCodesPage.swift', None, 'closed in 1.0'),

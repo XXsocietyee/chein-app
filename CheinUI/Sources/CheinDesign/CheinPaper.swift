@@ -775,7 +775,7 @@ public struct CheinPaperTintedButtonStyle: ButtonStyle {
         configuration.label
             .font(.chein(.subhead, weight: .semibold))
             .foregroundStyle(CheinPaper.accent)
-            .lineLimit(1)
+            .modifier(CheinDockLines())
             .padding(.horizontal, 20)
             .frame(minHeight: CheinHit.minimum)
             .background(CheinPaper.accent.opacity(0.16), in: Capsule())

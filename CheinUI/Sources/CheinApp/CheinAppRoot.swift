@@ -85,9 +85,7 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .clubOffice:
             // 队伍状态 reads the session the director opened; other office pages keep their own link handling.
             AnyView(L09ClubOffice.screen(id: id, state: state, params: id == "club-live-board" ? params.filter { $0.key == "activityId" } : id == "station-codes" ? params.filter { ["sessionId", "activityId"].contains($0.key) } : [:]))
-        case .teams:
-            // 项目 console links from the club office carry the topic id; the lane keeps only that one.
-            AnyView(L10TeamsRoot(pageID: id, state: state, params: ["club-topic-detail", "club-topic-story"].contains(id) ? params.filter { $0.key == "topicId" } : [:]))
+        case .teams: AnyView(L10TeamsRoot(pageID: id, state: state, params: L10RootParams.filter(id, params)))
         case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state, params: params))
         case .passes: AnyView(L12PassesRoot(pageID: id, state: state, params: params, lang: lang))
         case .orders:
@@ -149,7 +147,8 @@ enum L03RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: [String]
         switch id {
-        case "poi-detail": keys = ["id", "poiId"]
+        // `merchantId`: a shop id from rows that know only the shop (search, `api/merchant/list`); `id` / `poiId` win.
+        case "poi-detail": keys = ["id", "poiId", "merchantId"]
         case "place-card": keys = placeCardKeys
         case "roam-start", "official-route": keys = ["id"]
         default: return [:]
@@ -167,6 +166,22 @@ enum L20RootParams {
         switch id {
         case "play-merchant": keys = ["id"]
         case "poi-challenge": keys = ["poiId"]
+        default: return [:]
+        }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
+    }
+}
+
+/// Which push params reach an L10 page from the root router (links-next-1224): team-join's and my-teams' `code` (a
+/// team code: both pages look the invitation up and the player joins in its sheet; the app's link table hands a code
+/// over only in the form Core's join-code rule gives, the same check the page's live adapter makes), and the topic id
+/// of the two 项目 console pages the club office opens (#935). Every other L10 page gets no params.
+enum L10RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let keys: [String]
+        switch id {
+        case "team-join", "my-teams": keys = ["code"]
+        case "club-topic-detail", "club-topic-story": keys = ["topicId"]
         default: return [:]
         }
         return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }

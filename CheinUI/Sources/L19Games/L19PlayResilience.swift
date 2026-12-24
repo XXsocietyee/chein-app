@@ -229,22 +229,24 @@ struct L19PlayRecoveryView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             CheinColor.settingsGround.ignoresSafeArea()
-            L19Card {
-                Image(systemName: L19RecoveryCopy.icon(recovery))
-                    .font(.chein(.title2, weight: .semibold))
-                    .foregroundStyle(tone)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityHidden(true)
-                L19Text(text: L19RecoveryCopy.title(recovery).text(lang), style: .title3, weight: .bold, align: .center)
-                let detail = L19RecoveryCopy.detail(recovery).text(lang)
-                if !detail.isEmpty {
-                    L19Text(text: detail, style: .footnote, color: CheinColor.textSecondary, align: .center)
+            L19FitPage {
+                L19Card {
+                    Image(systemName: L19RecoveryCopy.icon(recovery))
+                        .font(.chein(.title2, weight: .semibold))
+                        .foregroundStyle(tone)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
+                    L19Text(text: L19RecoveryCopy.title(recovery).text(lang), style: .title3, weight: .bold, align: .center)
+                        .accessibilityAddTraits(.isHeader)
+                    let detail = L19RecoveryCopy.detail(recovery).text(lang)
+                    if !detail.isEmpty {
+                        L19Text(text: detail, style: .footnote, color: CheinColor.textSecondary, align: .center)
+                    }
+                    actions
                 }
-                actions
+                .padding(CheinSpace.side)
+                .accessibilityIdentifier("play.recover.\(recovery.rawValue)")
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityIdentifier("play.recover.\(recovery.rawValue)")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

@@ -213,13 +213,13 @@ private let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
     #expect(ClubDatesRules.sections([item], now: now).first?.title.zh == "12月")
 }
 
-/// The UTC moment wins over the text, and the text is never read in the event's own zone.
+/// The UTC moment wins over the text and is shown in the event's zone; the text is never read in the event's own zone.
 @Test func clubDatesUTCMomentWinsOverTheText() throws {
     let now = try #require(ClubDatesSessions.parse("2026-12-01 09:00:00", zone: shanghai))
     let item = try #require(ClubDatesSessions.item(row(35, "2026-12-20 19:30:00", zone: "America/New_York",
                                                        startAt: "2026-12-19T22:30:00Z"), now: now, phone: shanghai))
     #expect(item.event.start == ISO8601DateFormatter().date(from: "2026-12-19T22:30:00Z"))
-    #expect(ClubDatesRules.when(item).zh == "周日 06:30")
+    #expect(ClubDatesRules.when(item).zh == "周六 17:30")
     let text = try #require(ClubDatesSessions.item(row(36, "2026-12-20 19:30:00", zone: "America/New_York"), now: now, phone: shanghai))
     #expect(text.event.start == ClubDatesSessions.parse("2026-12-20 19:30:00", zone: shanghai))
 }

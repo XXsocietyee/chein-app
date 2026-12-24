@@ -10,3 +10,14 @@ activity-detail@menu
 activity-detail@report
 activity-detail@share
 official-detail@share
+checkout@live
+checkout@live-free
+checkout@live-soldout
+checkout@live-unknown
+participant-pick@live
+checkout-success@live
+checkout@live-closed
+checkout@live-quote-failed
+checkout-success@live-free
+checkout-success@live-pending
+checkout@live-refused
