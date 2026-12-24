@@ -577,8 +577,9 @@ struct L03ScannerPage: View {
             }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .ignoresSafeArea()
+        // The full cover's size from inside `ignoresSafeArea`; the insets from outside it, where they are still known.
         .onGeometryChange(for: CGSize.self) { $0.size } action: { box = $0 }
+        .ignoresSafeArea()
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
     }
 
