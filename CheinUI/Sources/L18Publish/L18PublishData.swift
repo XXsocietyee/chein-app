@@ -117,6 +117,26 @@ public protocol L18PublishData: AnyObject {
     /// `visit`. The provider keeps the template as the server sent it; a save of the visit then sends back only what
     /// the form changed, and every field the form doesn't show unchanged.
     func l18LoadTemplate(id: Int, visit: UUID) async -> L18TemplateLoadResult
+
+    /// 应用 a library template (`sourceID`, its library id; never an own template's member-template id): the server
+    /// copies it into a draft of this account (`TemplateAdoptionService.adopt`, one request id per adoption until its answer is known), and the
+    /// draft is read into the form for this `visit` as `l18LoadTemplate` does, so every later save updates that draft.
+    func l18AdoptTemplate(sourceID: Int, visit: UUID) async -> L18TemplateAdoptResult
+}
+
+/// Copying a template into a draft of the signed-in account and opening that draft.
+public enum L18TemplateAdoptResult: Sendable, Equatable {
+    /// The copy is a draft of this account (`id`), read into the form.
+    case loaded(L18TemplateDraft, id: Int)
+    /// Sent, the answer is not known yet: opening it again (or 重新加载) continues the same adoption, never a second copy.
+    case pending
+    /// Refused: this account may not use the template.
+    case refused
+    /// No library template by that id.
+    case invalid
+    case signedOut
+    /// Nothing is pending (no readable answer, or the template changed since it was listed); trying again is safe.
+    case failed
 }
 
 /// Reading one of the author's own templates into the 创建玩法 form.
@@ -337,6 +357,8 @@ extension L18PublishData {
     public func l18EndTemplateVisit(_ visit: UUID) {}
     /// Conformers without a template read open nothing.
     public func l18LoadTemplate(id: Int, visit: UUID) async -> L18TemplateLoadResult { .failed }
+    /// Conformers without the adoption route copy nothing.
+    public func l18AdoptTemplate(sourceID: Int, visit: UUID) async -> L18TemplateAdoptResult { .failed }
     public func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> { .empty }
     public func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
         .failed(message: nil)
