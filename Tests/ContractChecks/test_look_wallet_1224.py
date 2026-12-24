@@ -171,6 +171,30 @@ class LookWallet1224(unittest.TestCase):
         allowed = lambda raw: bool(raw) and all("0" <= c <= "9" for c in raw)
         self.assertEqual([allowed(x) for x in ["42", "", "r42", "4 2", "４２", "-1"]], [True, False, False, False, False, False])
 
+    def test_9_no_list_mixes_icon_and_well_rows(self):
+        # One `r2-lead.ic` per list: neighbouring rows of an L12PaperList do not mix the 30 pt `.icon` tile with the
+        # 36 pt `.well` (tile, text and rule stood elsewhere on 取消报名, review on #1106).
+        mixed = []
+        for path in sorted(PASSES.glob("*.swift")):
+            text = read(path)
+            for match in re.finditer(r"L12PaperList(?:\([^)]*\))?\s*\{", text):
+                depth, end = 0, match.end() - 1
+                for end in range(match.end() - 1, len(text)):
+                    if text[end] == "{":
+                        depth += 1
+                    elif text[end] == "}":
+                        depth -= 1
+                        if depth == 0:
+                            break
+                block = text[match.end():end]
+                if "lead: .icon(" in block and "lead: .well(" in block:
+                    mixed.append(f"{path.relative_to(ROOT).as_posix()}:{text.count(chr(10), 0, match.start()) + 1}")
+        self.assertEqual(mixed, [])
+        detail = read(PASSES / "ParticipationDetailScreen.swift")
+        self.assertIn('CheinPaperA1Row(lead: .well("trash"), title: L12Copy.cancelSignup.text(lang),', detail)
+        cancel = detail[detail.index('lead: .well("trash")'):]
+        self.assertIn("destructive: true", cancel[:cancel.index("action:")])
+
 
 if __name__ == "__main__":
     unittest.main()

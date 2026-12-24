@@ -384,7 +384,8 @@ struct ParticipationDetailScreen: View {
                 CheinPaperA1Row(lead: .well("bubble.left"), title: L12Copy.support.text(lang), sub: L12Support.hours?.text(lang), divider: !finished,
                                 action: { sheet = feed == nil ? .support : .contactNote })
                 if !finished && cancelAllowed {
-                    CheinPaperA1Row(lead: .icon("trash", tint: CheinPaper.danger), title: L12Copy.cancelSignup.text(lang),
+                    // The same `r2-lead.ic` as the rows above it (36 pt well, 68 pt rule inset); the word stays red.
+                    CheinPaperA1Row(lead: .well("trash"), title: L12Copy.cancelSignup.text(lang),
                                     sub: (feed != nil ? L12Copy.liveCancelVia : L12Copy.fullRefund).text(lang),
                                     destructive: true, chevron: false, divider: true,
                                     action: {
