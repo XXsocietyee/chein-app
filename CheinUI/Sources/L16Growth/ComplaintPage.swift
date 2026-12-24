@@ -490,7 +490,7 @@ struct ComplaintPage: View {
                         systemName: "arrow.clockwise",
                         done: { bus.say(CheinCopy(zh: "进展已刷新", en: "Progress refreshed"), lang: lang) },
                         work: { await refreshLiveHistory(data) },
-                        failed: { bus.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."), lang: lang) }
+                        failed: { bus.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), lang: lang) }
                     )
                 } else {
                     L16ComplBusyButton(title: CheinCopy(zh: "刷新", en: "Refresh").text(lang), look: .link, systemName: "arrow.clockwise") {

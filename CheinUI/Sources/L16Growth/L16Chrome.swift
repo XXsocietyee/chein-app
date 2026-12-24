@@ -6,7 +6,7 @@ enum L16Network {
     static let detail = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
     /// A pull to refresh that failed on the connection or the server: the shown content stays and this is said
     /// once (the line of the club, team, project and publishing pages).
-    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+    static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
 
     /// A refusal (signed out, no permission, not open) changes the page as the first read does; only a connection
     /// or server failure keeps what a pull to refresh had shown.

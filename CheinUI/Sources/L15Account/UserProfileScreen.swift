@@ -169,7 +169,7 @@ struct UserProfileScreen: View {
             // Pull to refresh: a failed read keeps the profile on screen and says so once (no answer is a failure
             // of the first read only).
             if case .failed = result, liveSelf != nil, phase == "self" {
-                hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again."), haptic: .warning)
+                hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning)
                 return
             }
             phase = "error"
@@ -186,7 +186,7 @@ struct UserProfileScreen: View {
             livePostsFailed = false
         case .failed:
             // Posts already shown stay; only a page without them shows the failure row.
-            if livePosts == nil { livePostsFailed = true } else { hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again."), haptic: .warning) }
+            if livePosts == nil { livePostsFailed = true } else { hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning) }
         case .loading:
             break
         }
@@ -199,7 +199,7 @@ struct UserProfileScreen: View {
         guard !Task.isCancelled else { return }
         // A failed refresh keeps the profile on screen; no such player or a sign-in still change the page.
         if result == .failed, liveMember != nil, phase == "normal" || phase == "blocked" {
-            hub.say(C("没能刷新，请重试", "Couldn't refresh. Try again."), haptic: .warning)
+            hub.say(C("没能刷新，请重试", "Couldn't refresh. Try again"), haptic: .warning)
             return
         }
         if case .loaded(let profile) = result {
@@ -239,7 +239,7 @@ struct UserProfileScreen: View {
                 memberPostsMoreFailed = true
             } else if memberPosts != nil, message != "signed-out" {
                 // Pull to refresh: the posts already shown stay, and the failure is said once.
-                hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again."), haptic: .warning)
+                hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning)
             } else {
                 memberPostsMoreFailed = false
                 memberPosts = nil

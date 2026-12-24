@@ -84,7 +84,7 @@ struct OfficialRoutesPage: View {
         case .failed:
             // Native behaviour 7: a failed pull keeps the routes on screen and says so once.
             if refreshing && liveRoutes != nil && (mode == "normal" || mode == "empty") {
-                chrome.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."), lang)
+                chrome.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), lang)
             } else {
                 mode = "error"
             }
