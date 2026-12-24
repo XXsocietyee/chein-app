@@ -267,7 +267,6 @@ struct L03WalkLivePage: View {
                 .padding(.top, 290)
                 .allowsHitTesting(false)
             VStack(spacing: L03Measure.tight) {
-                topRow
                 hud
                 banners
                 Spacer(minLength: 0)
@@ -276,6 +275,12 @@ struct L03WalkLivePage: View {
             .padding(.top, 48)
             .padding(.bottom, 26)
             .ignoresSafeArea(.container, edges: .bottom)
+            // Pictures 27 (roam-session@live): the top row stands at the safe area's top, as the sample page's
+            // `topBar` does, and the HUD 48 pt below it; inside the padded stack it began about 50 pt lower.
+            VStack(spacing: 0) {
+                topRow
+                Spacer(minLength: 0)
+            }
         }
         .background(CheinColor.surface.ignoresSafeArea())
     }

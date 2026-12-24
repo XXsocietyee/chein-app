@@ -225,6 +225,7 @@ struct JourneyLandingPage: View {
                 ScrollView { blockedBody }
             }
         }
+        .l05TitleGap()
         .overlay {
             // `data-asheet` 导航: a system action sheet (B), each map reports what it opened.
             if directions {

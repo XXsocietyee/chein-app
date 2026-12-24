@@ -5,8 +5,8 @@ import CheinAssets
 // Shared pieces of the 收集册 pages (p3-badge-wall / p3-stamp-album / p3-object-cards / p3-badge-3d / p3-stamp-camera).
 // Prototype: proto/pages/roam-journey/p3.js + the §ahbar / §mono / §perf / §medal3d / skeleton CSS in _base.js / proto.css.
 
-/// RJ.albumHead: 勋章 / 邮票 / 藏品 as the system segmented control (owner decision 12: "收集册三段改系统分段控件",
-/// 228 pt wide in the reference) with the page's tools trailing. A segment swaps the page the way the prototype does
+/// RJ.albumHead: 勋章 / 邮票 / 藏品 as a segmented control (228 pt wide in the reference; pictures 27: the 34 pt
+/// rounded segments of L15 / L16, `L05AlbSegments`) with the page's tools trailing. A segment swaps the page the way the prototype does
 /// (pop, then push 60 ms later).
 struct AlbumChips<Tools: View>: View {
     let active: String
@@ -34,19 +34,24 @@ struct AlbumChips<Tools: View>: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+        // Pictures 27: 26 pt from the large title (the bar ends about 10 pt above), as round 1 gave the L16 pages.
+        .padding(.top, CheinSpace.cardGap)
         .padding(.bottom, CheinRadius.s + CheinRadius.xs / 4)
         .cheinHaptic(.selection, trigger: picks)
     }
 
+    /// Pictures 27: `.§ahseg` is a 34 pt rounded rectangle with semibold titles, the look of the L15 / L16 segments
+    /// (`AccountTabs`, `L16PillTabs`: `CheinColor.strong` thumb on an 8 % track), not the 48 pt system capsule.
     private var segments: some View {
-        CheinSegmentedChoice(
-            CheinCopy(zh: "收集册", en: "Collectibles").text(lang),
-            selection: Binding(get: { active }, set: { pick($0) }),
+        L05AlbSegments(
+            title: CheinCopy(zh: "收集册", en: "Collection").text(lang),
+            active: active,
             options: [
                 ("medal", CheinCopy(zh: "勋章", en: "Badges").text(lang)),
                 ("stamp", CheinCopy(zh: "邮票", en: "Stamps").text(lang)),
                 ("object", CheinCopy(zh: "藏品", en: "Collectibles").text(lang))
-            ]
+            ],
+            pick: pick
         )
         .frame(maxWidth: segmentWidth)
     }
@@ -70,6 +75,61 @@ struct AlbumChips<Tools: View>: View {
             try? await Task.sleep(nanoseconds: 60_000_000)
             bridge.open(CheinLink.to(page))
         }
+    }
+}
+
+/// The album's three segments: a 34 pt track (2 pt inset, 10 pt corners), a 30 pt thumb in `CheinColor.strong`,
+/// subhead semibold titles. Each segment still takes 44 pt of touch height (5 pt above and below the track).
+struct L05AlbSegments: View {
+    let title: String
+    let active: String
+    let options: [(String, String)]
+    let pick: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Namespace private var thumb
+
+    private static let height: CGFloat = 34
+    private static let inset: CGFloat = CheinRadius.xs / 4
+    private static let reach: CGFloat = (CheinHit.minimum - height) / 2
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options.indices, id: \.self) { index in
+                let option = options[index]
+                let on = option.0 == active
+                Button {
+                    withAnimation(reduceMotion ? nil : CheinMotion.glass) { pick(option.0) }
+                } label: {
+                    Text(option.1)
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(on ? CheinColor.textPrimary : CheinColor.textSecondary)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, CheinRadius.xs / 2)
+                        .frame(maxWidth: .infinity, minHeight: Self.height - Self.inset * 2)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous)
+                                    .fill(CheinColor.strong)
+                                    .shadow(color: CheinColor.ground.opacity(0.25), radius: 3, y: 2)
+                                    .matchedGeometryEffect(id: "l05-album-thumb", in: thumb)
+                            }
+                        }
+                        // 44 pt of touch height around the 30 pt segment, without making the track taller.
+                        .padding(.vertical, Self.reach + Self.inset)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -(Self.reach + Self.inset))
+                }
+                .buttonStyle(L05AlbPress(scale: 0.97))
+                .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+            }
+        }
+        .padding(Self.inset)
+        .background(CheinColor.textPrimary.opacity(0.08), in: RoundedRectangle(cornerRadius: CheinRadius.xs + Self.inset, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(title))
     }
 }
 

@@ -32,6 +32,7 @@ struct JourneyLandingLivePage: View {
                 ScrollView { blockedBody }
             }
         }
+        .l05TitleGap()
         .onAppear(perform: open)
         .onChange(of: live) { was, now in
             gate.observe(now)

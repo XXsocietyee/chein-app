@@ -68,6 +68,7 @@ struct JourneySeatsPage: View {
                 ScrollView { blockedBody }
             }
         }
+        .l05TitleGap()
         .overlay {
             L05SheetStack(covers: $covers) { cover in
                 switch cover.kind {

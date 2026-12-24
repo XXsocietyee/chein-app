@@ -112,19 +112,17 @@ struct L05Text: View {
 }
 
 struct L05Back: View {
+    /// Kept for the callers; the back draws the same over a picture (the bar glass is its one disc).
     var overImage: Bool = false
     var action: () -> Void
     @Environment(\.l05) private var l05
     @Environment(\.cheinPushedPage) private var cheinPushedPage
 
     var body: some View {
+        // Pictures 27 (journey-report): the bar's own glass is the button's only disc, also over the map; a material
+        // circle behind it drew a second ring. Where the system back shows, nothing is drawn here.
         if !L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage) {
             CheinBackButton(action: action)
-                .background {
-                    if overImage {
-                        Circle().fill(.ultraThinMaterial)
-                    }
-                }
         }
     }
 }
@@ -185,6 +183,13 @@ struct L05Screen<Content: View>: View {
 }
 
 extension View {
+    /// Pictures 27: about 26 pt from the large title to the first block, as round 1 gave the L16 pages. The system bar
+    /// ends about 10 pt above the scroll content; the page's scroll views get the other 16 pt as a top content margin.
+    /// Put it right after `L05Screen { … }` and before the page's overlays, so sheets keep their own margins.
+    func l05TitleGap() -> some View {
+        contentMargins(.top, CheinSpace.cardGap, for: .scrollContent)
+    }
+
     func l05TitleMode(large: Bool) -> some View {
         #if os(iOS)
         navigationBarTitleDisplayMode(large ? .large : .inline)

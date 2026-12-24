@@ -533,6 +533,8 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.textTertiary)
                     .accessibilityHidden(true)
             }
+            // Pictures 27: a note on two lines touched the card's edges; the row keeps 12 pt above and below.
+            .padding(.vertical, CheinRadius.s)
             .frame(minHeight: L16Metric.rowHeight)
             .padding(.horizontal, L16Metric.rowInset)
             .contentShape(Rectangle())

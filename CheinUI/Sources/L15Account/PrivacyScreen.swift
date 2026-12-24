@@ -32,11 +32,11 @@ struct AccountDetailCell: View {
                         .background(tint, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                         .accessibilityHidden(true)
                 } else {
-                    // Same rounded tile as every other row of the page (it was a circle); the fill stays.
+                    // Same rounded tile and the same grey as every other row of the list (pictures 27: `leadWell`).
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))
                         .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
-                        .background(CheinColor.secondaryFill, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
+                        .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
@@ -270,7 +270,6 @@ struct PrivacyScreen: View {
                         title: C("附近的人与位置模糊", "Nearby & location blur"),
                         subtitle: C("默认关闭；开启后只显示约 200 米范围", "Off by default; when on, only a ~200 m area is shown"),
                         systemImage: "person.2.fill",
-                        tint: CheinPaper.discBlue,
                         action: { hub.go(CheinLink.to("privacy-nearby")) }
                     )
                     .padding(.vertical, AccountMetrics.stackGap)
@@ -279,14 +278,14 @@ struct PrivacyScreen: View {
             }
             AccountGroup(rise: 1) {
                 if showsHomeCitySwitch {
-                    AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue, save: homeCitySave)
+                    AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, save: homeCitySave)
                         .fontWeight(.medium)
                         .lineSpacing(3)
                         .padding(.vertical, AccountMetrics.hair)
                         .disabled(!homeCityReady)
                 }
                 if showsNearbySwitch {
-                    AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), tint: CheinPaper.discGreen, save: nearbySave)
+                    AccountToggleRow(title: C("附近的人位置分享", "Location sharing with people nearby"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Location sharing with people nearby off"), save: nearbySave)
                         .fontWeight(.medium)
                         .lineSpacing(3)
                         .padding(.vertical, AccountMetrics.hair)
@@ -468,7 +467,8 @@ struct PrivacyScreen: View {
                 }
             }
             .frame(minHeight: CheinSpace.rowHeight)
-            .padding(.horizontal, CheinSpace.side)
+            // The 18 pt inset of `AccountToggleRow` above it (pictures 27: the tile stood 2 pt further left).
+            .padding(.horizontal, 18)
             .contentShape(Rectangle())
         }
         .buttonStyle(LanePressStyle())

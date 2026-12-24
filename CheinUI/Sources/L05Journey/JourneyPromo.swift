@@ -27,6 +27,7 @@ struct JourneyPromoPage: View {
                     .refreshable { if state == "empty" { await refresh() } }
             }
         }
+        .l05TitleGap()
         .overlay {
             L05SheetStack(covers: $covers) { _ in
                 if let sharing {
