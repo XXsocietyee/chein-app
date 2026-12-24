@@ -30,6 +30,12 @@ struct RoamPage: View {
     @State private var reloads = 0
     @State private var recoverBusy = false
 
+    init(state: String) {
+        self.state = state
+        // Live: the first frame is the loading state, never the sample.
+        _live = State(initialValue: L01Live.firstFrame(state))
+    }
+
     /// The prototype state, or the one the live read answers. Location permission stays the prototype's
     /// (the old roam root asks for location itself; L03 owns the live map).
     private var shown: String {

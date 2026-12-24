@@ -445,39 +445,47 @@ struct L01ShellBody: View {
     }
 
     private var avatar: some View {
-        L01Hold(hold: L01Time.statusHold, action: { session.statusOpen = true }) {
-            Button {
-                session.consumeTap { session.tapAvatar() }
-            } label: {
-                ZStack(alignment: .bottomTrailing) {
-                    // `#tab-avatar img`: assets/avatar.jpg, 40 pt, 2 pt white-22 % ring.
-                    L01CurrentAvatar(size: 40)
-                        .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
-                        // The dock's right capsule matches the left (owner 12-12): same glass, same height.
-                        .frame(width: CheinSpace.cta + 10, height: CheinSpace.cta + 10)  // `.capsule` height 62
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
-                    if account != .signedOut {
-                        Circle()
-                            .fill(presenceColor)
-                            .frame(width: CheinRadius.s, height: CheinRadius.s)
-                            .overlay(Circle().stroke(CheinColor.ground, lineWidth: 1.5))
-                            // Sits on the avatar's lower-right edge, inside the glass circle.
-                            .offset(x: -CheinRadius.s, y: -CheinRadius.s)
-                    }
-                }
+        Group {
+            if L01Presence.offered {
+                L01Hold(hold: L01Time.statusHold, action: { session.statusOpen = true }) { avatarButton }
+            } else {
+                avatarButton
             }
-            .buttonStyle(L01PressStyle(scale: 0.9))
-            .accessibilityLabel(Text(CheinCopy(zh: "我的", en: "Profile").text(lang)))
-            .accessibilityIdentifier("dock.avatar")
         }
         .overlay(alignment: .topTrailing) {
-            if session.statusOpen {
+            if session.statusOpen && L01Presence.offered {
                 statusMenu
                     .offset(y: -CheinSpace.rowHeight * 4)
                     .transition(.scale)
             }
         }
+    }
+
+    private var avatarButton: some View {
+        Button {
+            session.consumeTap { session.tapAvatar() }
+        } label: {
+            ZStack(alignment: .bottomTrailing) {
+                // `#tab-avatar img`: assets/avatar.jpg, 40 pt, 2 pt white-22 % ring.
+                L01CurrentAvatar(size: 40)
+                    .overlay(Circle().stroke(CheinColor.textPrimary.opacity(0.22), lineWidth: 2))
+                    // The dock's right capsule matches the left (owner 12-12): same glass, same height.
+                    .frame(width: CheinSpace.cta + 10, height: CheinSpace.cta + 10)  // `.capsule` height 62
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().strokeBorder(CheinColor.textPrimary.opacity(0.12), lineWidth: 0.5))
+                if account != .signedOut && L01Presence.offered {
+                    Circle()
+                        .fill(presenceColor)
+                        .frame(width: CheinRadius.s, height: CheinRadius.s)
+                        .overlay(Circle().stroke(CheinColor.ground, lineWidth: 1.5))
+                        // Sits on the avatar's lower-right edge, inside the glass circle.
+                        .offset(x: -CheinRadius.s, y: -CheinRadius.s)
+                }
+            }
+        }
+        .buttonStyle(L01PressStyle(scale: 0.9))
+        .accessibilityLabel(Text(CheinCopy(zh: "我的", en: "Profile").text(lang)))
+        .accessibilityIdentifier("dock.avatar")
     }
 
     private var presenceColor: Color {
