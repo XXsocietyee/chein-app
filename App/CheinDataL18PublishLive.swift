@@ -1955,11 +1955,12 @@ final class L18TemplateAdopter {
         }
     }
 
-    /// The service's line for `SOURCE_VERSION_CONFLICT`: the source is gone or changed. Every other refusal is no right.
+    /// The service's line for `SOURCE_VERSION_CONFLICT`: the template exists, it only changed. The journal is already
+    /// cleared, so 重新加载 adopts the present version. Every other refusal is no right.
     static let changedSourceLine = "采用未通过：来源已更改或下架，请重新选择"
 
     static func refusal(_ line: String) -> L18TemplateAdoptResult {
-        line == changedSourceLine ? .invalid : .refused
+        line == changedSourceLine ? .failed : .refused
     }
 
     /// The adopted draft (`adoption-detail`) into the form, primed for the visit like an own draft.

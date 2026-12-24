@@ -118,8 +118,8 @@ public protocol L18PublishData: AnyObject {
     /// the form changed, and every field the form doesn't show unchanged.
     func l18LoadTemplate(id: Int, visit: UUID) async -> L18TemplateLoadResult
 
-    /// 应用 a library template, 复制为新模板 an own one (`sourceID`, the server id): the server copies it into a draft of
-    /// this account (`TemplateAdoptionService.adopt`, one request id per adoption until its answer is known), and the
+    /// 应用 a library template (`sourceID`, its library id; never an own template's member-template id): the server
+    /// copies it into a draft of this account (`TemplateAdoptionService.adopt`, one request id per adoption until its answer is known), and the
     /// draft is read into the form for this `visit` as `l18LoadTemplate` does, so every later save updates that draft.
     func l18AdoptTemplate(sourceID: Int, visit: UUID) async -> L18TemplateAdoptResult
 }
@@ -132,10 +132,10 @@ public enum L18TemplateAdoptResult: Sendable, Equatable {
     case pending
     /// Refused: this account may not use the template.
     case refused
-    /// The template is gone or changed since it was listed.
+    /// No library template by that id.
     case invalid
     case signedOut
-    /// Nothing was started (no readable answer); trying again is safe.
+    /// Nothing is pending (no readable answer, or the template changed since it was listed); trying again is safe.
     case failed
 }
 

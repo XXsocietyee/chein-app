@@ -17,12 +17,14 @@ enum L17LiveSampleScenario: String {
     case noSessions = "live-no-sessions"
     /// topic-detail: the 路线 tab of the live topic (no map card).
     case route = "live-route"
+    /// template-detail: one of my own templates (member-template 12), read as my own, with 管理.
+    case mine = "live-mine"
 
     /// The host states, by page, that have a live view of their own.
     static let pages: [String: [String]] = [
         "topic-detail": ["live", "live-self-play", "live-no-sessions", "live-route", "live-error"],
         "topic-tickets": ["live", "live-empty", "live-error"],
-        "template-detail": ["live"],
+        "template-detail": ["live", "live-mine"],
         "topic-template-detail": ["live"],
         "template-shelf": ["live", "live-empty"],
         "my-templates": ["live", "live-empty"],
@@ -33,7 +35,13 @@ enum L17LiveSampleScenario: String {
     static func states(for page: String) -> [String] { pages[page] ?? [] }
 
     /// The page state the live view opens in.
-    var pageState: String { self == .route ? "route" : "normal" }
+    var pageState: String {
+        switch self {
+        case .route: return "route"
+        case .mine: return "mine"
+        default: return "normal"
+        }
+    }
 
     /// The pushed id a live page reads (`params["id"]`), for the pages that need one.
     static func pushID(_ page: String, _ scenario: L17LiveSampleScenario) -> String? {
@@ -44,7 +52,7 @@ enum L17LiveSampleScenario: String {
             case .noSessions, .empty: return "904"
             default: return "901"
             }
-        case "template-detail": return "501"
+        case "template-detail": return scenario == .mine ? "live-template-12" : "501"
         case "topic-template-detail": return "301"
         case "info-detail": return "41"
         default: return nil
@@ -147,8 +155,13 @@ final class L17LiveSample: L17TopicsData {
         L17LiveGame(id: 503, title: "暗号接头", summary: "找到店员说出暗号，换一张下一站的线索卡。", minutes: 10, players: "2–6 人", difficulty: "中等", uses: 742, rating: "4.7")
     ]
 
-    func l17Game(id: Int) async -> CheinLoad<L17LiveGame> {
+    /// My own template 12 (`myinfo`); the library has no 12, so a library read of it finds nothing.
+    private static let ownGame = L17LiveGame(id: 12, title: "门牌上的年份", summary: "沿街读门牌，拼出建筑落成的年份。",
+                                             minutes: 25, players: "1–4 人", difficulty: "中等", uses: 36, rating: nil)
+
+    func l17Game(id: Int, own: Bool) async -> CheinLoad<L17LiveGame> {
         if scenario == .failed { return .failed(message: "") }
+        if own { return id == Self.ownGame.id ? .loaded(Self.ownGame) : .empty }
         guard let game = Self.games.first(where: { $0.id == id }) else { return .empty }
         return .loaded(game)
     }
