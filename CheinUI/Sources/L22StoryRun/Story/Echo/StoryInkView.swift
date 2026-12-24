@@ -82,7 +82,7 @@ final class StoryInkMemo {
     private struct Key: Equatable { var ask: StoryInkAsk, width: Double, height: Double }
     private var last: (key: Key, layout: StoryInkLayout)?
     private var clock: (layout: StoryInkLayout, said: StorySaid, cut: Bool, timeline: StoryInkTimeline)?
-    private var drawn: (layout: StoryInkLayout, look: Look, face: String?, cut: Bool, art: StoryInkArt)?
+    private var drawn: (layout: StoryInkLayout, look: Look, face: String?, cut: Bool, density: Int, film: Bool, art: StoryInkArt)?
 
     func layout(_ ask: StoryInkAsk, width: Double, height: Double) -> StoryInkLayout {
         let key = Key(ask: ask, width: width, height: height)
@@ -106,21 +106,21 @@ final class StoryInkMemo {
         return made
     }
 
-    /// 字形和噪点拼的图：句子、字号、主题变了才重画。
-    func art(_ layout: StoryInkLayout, look: Look, face: String?, cut: Bool) -> StoryInkArt {
-        if let drawn, drawn.layout == layout, drawn.look == look, drawn.face == face, drawn.cut == cut { return drawn.art }
-        let made = StoryInkArt.make(layout, look: look, face: face, cut: cut)
-        drawn = (layout, look, face, cut, made)
+    /// 字形和噪点拼的图：句子、字号、主题、屏幕倍数变了才重画。
+    func art(_ layout: StoryInkLayout, look: Look, face: String?, cut: Bool, density: Int, film: Bool) -> StoryInkArt {
+        if let drawn, drawn.layout == layout, drawn.look == look, drawn.face == face, drawn.cut == cut, drawn.density == density, drawn.film == film { return drawn.art }
+        let made = StoryInkArt.make(layout, look: look, face: face, cut: cut, density: density, film: film)
+        drawn = (layout, look, face, cut, density, film, made)
         return made
     }
 
     /// 写好的样子；`blank` 是一个字都还没写，只有印刷体。
     func still(_ plate: StoryInkPlate, layout: StoryInkLayout, timeline: StoryInkTimeline, skin: StorySkin, blank: Bool) -> CGImage? {
         let tints = StoryInkPress.Tints(skin), cut = plate.map.printY > 0
-        let key = StoryInkShelf.Key(layout: layout, end: timeline.end, dwell: clock?.said.dwell ?? [], look: skin.look, tints: tints, cut: cut, blank: blank)
+        let key = StoryInkShelf.Key(layout: layout, end: timeline.end, dwell: clock?.said.dwell ?? [], look: skin.look, tints: tints, cut: cut, blank: blank, density: plate.map.density)
         return StoryInkShelf.shared.image(key) {
             let field = StoryInkField(layout, map: plate.map, look: skin.look, timeline: timeline, elapsed: nil, blank: blank)
-            let made = StoryInkPress.image(plate, field: field, look: skin.look, tints: tints, scale: StoryInkMap.handScale)
+            let made = StoryInkPress.image(plate, field: field, look: skin.look, tints: tints)
             return StoryInkArt.image(made.bytes, width: made.width, height: made.height, channels: 4, alpha: .premultipliedLast)
         }
     }

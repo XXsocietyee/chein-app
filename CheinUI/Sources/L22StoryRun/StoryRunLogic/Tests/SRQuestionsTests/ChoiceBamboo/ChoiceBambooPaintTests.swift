@@ -98,6 +98,23 @@ final class ChoiceBambooPaintTests: XCTestCase {
         for (a, b) in zip(g.far, c.far) { XCTAssertEqual(Double(a), Double(b), accuracy: 1) }
     }
 
+    /// 字跟着屏幕的倍数，晕和材料的坐标不跟：三倍屏只是字更细，不变粗也不挪位。
+    func testOnlyTheLettersFollowTheScreen() {
+        let context = QZContext(look: .paper, width: 393, top: 150, bottom: 800), l = layout(texts(QZSamples.short(.choice)), context)
+        let two = QZChoiceBambooMap(layout: l, context: context), three = QZChoiceBambooMap(layout: l, context: context, density: 3)
+        XCTAssertEqual(QZChoiceBambooMap(layout: l, context: context, density: 2), two); XCTAssertEqual([two.inkWidth, two.inkHeight], [two.pageWidth, two.pageHeight])
+        XCTAssertEqual([three.inkWidth, three.inkHeight], [1179, Int(three.height) * 3]); XCTAssertEqual(three.lines, two.lines)
+        XCTAssertEqual([three.pageWidth, three.pageHeight, three.glowWidth, three.glowHeight], [two.pageWidth, two.pageHeight, two.glowWidth, two.glowHeight])
+        // 着色器从这两个数看出字是几倍
+        XCTAssertEqual(Double(three.glowY - three.inkY - 1) / Double(three.pageHeight), 1.5, accuracy: 1e-9)
+        let stack = QZChoiceBambooStack.finished(0, layout: l, look: .paper), frame = QZChoiceBambooFrame(stack: stack)
+        let a = frame.values(stack, layout: l, map: two, light: true), b = frame.values(stack, layout: l, map: three, light: true)
+        XCTAssertEqual(Array(a[0..<18]), Array(b[0..<18])); XCTAssertEqual(Array(a[22...]), Array(b[22...]))
+        func block(_ d: Int) -> [UInt8] { (0..<40 * d * 40 * d).map { i in let x = i % (40 * d) / d, y = i / (40 * d) / d; return (12..<28).contains(x) && (16..<24).contains(y) ? 255 : 0 } }
+        let g = QZChoiceBambooMap.glows(block(2), width: 80, height: 80), h = QZChoiceBambooMap.glows(block(3), width: 120, height: 120, density: 3)
+        XCTAssertEqual(g.near, h.near); XCTAssertEqual(g.far, h.far)
+    }
+
     func testPetAndMargins() throws {
         let c = try cases()
         XCTAssertEqual(QZChoiceBambooPet.cue, QZPetCue(right: c.pet.right, rightAfterMiss: c.pet.again, wrong: c.pet.wrong, waitRight: c.pet.waitRight, waitWrong: c.pet.waitWrong))

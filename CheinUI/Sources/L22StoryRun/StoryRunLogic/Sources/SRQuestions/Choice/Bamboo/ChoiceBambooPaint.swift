@@ -25,14 +25,19 @@ public struct QZChoiceBambooInk: Equatable, Sendable {
     }
 }
 
-/// 一张灰图里各块放哪（像素）。左上两块噪点（四边各多一圈，头尾才接得上），下面是两倍大的字，再下面是字的两圈晕，并排。
+/// 一张灰图里各块放哪（像素）。左上两块噪点（四边各多一圈，头尾才接得上），下面是一点 `density` 个像素的字，再下面是字的两圈晕，并排。
 public struct QZChoiceBambooMap: Equatable, Sendable {
     public struct Line: Equatable, Sendable {
         public var text: String, font: QZChoiceBambooFont
         /// 从这一块的左上角算，点。
         public var x: Double, baseline: Double
     }
+    /// 材料画在两倍的点上（原型的坐标）：纹路、刻痕、阴影按它算，不跟屏幕变。只有字那一块跟屏幕，见 `density`。
     public static let scale = 2.0, grain = 512
+    /// 字一点画几个像素，三倍屏就是 3。着色器自己从 `glowY - inkY` 看得出来。
+    public let density: Int
+    /// 画布有多大，两倍的点。
+    public let pageWidth: Int, pageHeight: Int
     /// 画布从屏幕的哪个高度起、多宽多高（点）。
     public let origin: Double, width: Double, height: Double
     public let inkWidth: Int, inkHeight: Int, glowWidth: Int, glowHeight: Int
@@ -40,13 +45,16 @@ public struct QZChoiceBambooMap: Equatable, Sendable {
     public let inkY: Int, glowY: Int
     public let lines: [Line]
 
-    /// `left`：左对齐时字从哪起。
-    public init(layout: QZChoiceBambooLayout, context: QZContext, left: Double = 44) {
+    /// `left`：左对齐时字从哪起。`density`：屏幕的倍数。
+    public init(layout: QZChoiceBambooLayout, context: QZContext, left: Double = 44, density: Int = 2) {
         let from = ((layout.slats.first?.top ?? context.top) - QZChoiceBambooLayout.cap - 26).rounded(.down)
         origin = from; width = context.width
         height = max(1, (context.bottom + 44 - from).rounded(.up))
-        inkWidth = Int((width * Self.scale).rounded(.up)); inkHeight = Int((height * Self.scale).rounded(.up))
-        glowWidth = inkWidth / 4; glowHeight = (inkHeight + 3) / 4
+        self.density = max(1, density)
+        pageWidth = Int((width * Self.scale).rounded(.up)); pageHeight = Int((height * Self.scale).rounded(.up))
+        inkWidth = Int((width * Double(self.density)).rounded(.up)); inkHeight = Int((height * Double(self.density)).rounded(.up))
+        let cell = self.density * 2
+        glowWidth = inkWidth / cell; glowHeight = (inkHeight + cell - 1) / cell
         inkY = Self.grain + 3; glowY = inkY + inkHeight + 1
         imageWidth = max((Self.grain + 2) * 2, inkWidth); imageHeight = glowY + glowHeight
         var all: [Line] = []
@@ -61,18 +69,18 @@ public struct QZChoiceBambooMap: Equatable, Sendable {
         lines = all
     }
 
-    /// 字的两圈晕：缩到四分之一，糊两次。
-    public static func glows(_ ink: [UInt8], width: Int, height: Int) -> (near: [UInt8], far: [UInt8]) {
-        let w = width / 4, h = (height + 3) / 4
+    /// 字的两圈晕：缩到一格 2 点，糊两次。哪种屏幕都是这么大，晕才一样宽。
+    public static func glows(_ ink: [UInt8], width: Int, height: Int, density: Int = 2) -> (near: [UInt8], far: [UInt8]) {
+        let k = max(1, density) * 2, w = width / k, h = (height + k - 1) / k, full = Float(k * k * 255)
         var a = [Float](repeating: 0, count: w * h)
         for y in 0..<h {
             for x in 0..<w {
                 var sum = 0
-                for v in 0..<4 {
-                    let row = min(height - 1, y * 4 + v) * width + x * 4
-                    sum += Int(ink[row]) + Int(ink[row + 1]) + Int(ink[row + 2]) + Int(ink[row + 3])
+                for v in 0..<k {
+                    let row = min(height - 1, y * k + v) * width + x * k
+                    for u in 0..<k { sum += Int(ink[row + u]) }
                 }
-                a[y * w + x] = Float(sum) / 4080
+                a[y * w + x] = Float(sum) / full
             }
         }
         let near = blur(a, w, h, 2), far = blur(near, w, h, 8)
@@ -194,7 +202,7 @@ public struct QZChoiceBambooFrame: Equatable, Sendable {
         // 等结果时别的层再往它身上压一点、松一点
         let held = stack.chosen ?? 0, dip = stack.chosen == nil ? 0 : pulse * stack.slats[held].height * 0.035
         let jaws = stack.jaws, size = layout.slats[0].lines.first?.font.size ?? 20, isIntro = stage == .intro
-        u[0] = Double(map.inkWidth); u[1] = Double(map.inkHeight)
+        u[0] = Double(map.pageWidth); u[1] = Double(map.pageHeight)
         u[2] = 12 * d; u[3] = y(stack.top + dip); u[4] = (map.width - 24) * d; u[5] = (stack.bottom - stack.top - dip * 2) * d
         u[6] = y(jaws.upper + dip); u[7] = y(jaws.lower - dip)
         u[8] = reduced ? 0 : time; u[9] = shown; u[10] = light ? 1 : 0; u[11] = min(1, max(0, (size - 12) / 24))

@@ -20,6 +20,7 @@ public struct StoryChapterGate: View {
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
@@ -134,7 +135,7 @@ public struct StoryChapterGate: View {
         guard skin.look == .stardust else { return }
         for (slot, number) in StoryPyramid.slots(chapterIndex: index) {
             guard let url = StoryPyramid.image(number, in: images) else { continue }
-            let picture = await CheinImagePipeline.shared.image(.remote(url), points: CGSize(width: 250, height: 270), scale: 2)
+            let picture = await CheinImagePipeline.shared.image(.remote(url), points: CGSize(width: 250, height: 270), scale: displayScale)
             if Task.isCancelled { return }
             if let picture { faces[slot] = picture }
         }
