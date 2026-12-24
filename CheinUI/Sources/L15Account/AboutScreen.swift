@@ -91,6 +91,7 @@ struct AboutScreen: View {
                         AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
                         AccountRow(title: C("隐私保护指引", "Privacy Protection Guidelines"), systemImage: "doc.text.fill", action: privacy)
                         AccountRow(title: C("联系我们", "Contact us"), systemImage: "headphones", action: contact)
+                            .cheinMenuSource()
                         // The app has no update check of its own, so a real session never claims "up to date".
                         if !isLive {
                             ZStack(alignment: .trailing) {

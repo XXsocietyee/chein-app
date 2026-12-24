@@ -341,6 +341,7 @@ struct FollowListScreen: View {
         }
         .buttonStyle(AccountPressStyle())
         .accessibilityLabel(Text("\(hub.text(title)) \(hub.text(person.name))"))
+        .cheinMenuSource()
     }
 
     /// proto followRow: M.busy(500), then the pill flips and the outcome toasts.

@@ -275,6 +275,7 @@ struct UserProfileScreen: View {
                 AccountIconButton(systemImage: "square.and.arrow.up", label: C("分享", "Share")) { hub.share() }
             }
             AccountIconButton(systemImage: "ellipsis", label: C("更多", "More")) { more() }
+                .cheinMenuSource()
         }
     }
 
@@ -656,6 +657,7 @@ struct UserProfileScreen: View {
                     subtitle: isSelf ? (selfIntro.isEmpty ? C("未填写", "Not set") : C(selfIntro, selfIntro)) : C("喜欢胶片和老街的人。", "For people who love film and old streets."),
                     action: aboutBio
                 )
+                .cheinMenuSource()
                 AccountRow(title: C("路线偏好", "Route preferences"), value: prefValue, action: { hub.go("topic-list") })
                 if !isLive {
                     AccountRow(title: C("加入俱乐部", "Join club"), value: C("苏州河摄影社", "Suzhou Creek Photo Club"), action: { hub.go("club-detail", params: ["id": "c2"]) })
@@ -748,6 +750,7 @@ struct UserProfileScreen: View {
                             }
                         ])
                     }
+                    .cheinMenuSource()
                 }
                 if !interests.isEmpty {
                     let joined = interests.joined(separator: " · ")

@@ -206,6 +206,28 @@ struct JourneyLandingPage: View {
     @State private var directions = false
     @State private var toast: CheinCopy?
 
+    /// `data-asheet` 导航: a system action sheet (B), mounted on the 集合 cell that opens it, so on iOS 26 it points at
+    /// the cell and not at the page's main button. Each map reports what it opened.
+    @ViewBuilder private var directionsMenu: some View {
+        if directions {
+            CheinActionsHost(
+                CheinCopy(zh: "导航", en: "Directions").text(lang),
+                actions: [
+                    CheinPopupAction(CheinCopy(zh: "苹果地图", en: "Apple Maps").text(lang)) {
+                        directions = false
+                        toast = CheinCopy(zh: "打开苹果地图", en: "Open Apple Maps")
+                    },
+                    CheinPopupAction(CheinCopy(zh: "高德地图", en: "Amap").text(lang)) {
+                        directions = false
+                        toast = CheinCopy(zh: "打开高德地图", en: "Open Amap")
+                    }
+                ],
+                cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
+                onClose: { directions = false }
+            )
+        }
+    }
+
     private var live: Bool {
         switch state {
         // `directions` (CheinHost picture state only, host-states.txt): the normal invite with the 导航 menu open.
@@ -223,27 +245,6 @@ struct JourneyLandingPage: View {
                     .safeAreaInset(edge: .bottom, spacing: 0) { claimBar }
             } else {
                 ScrollView { blockedBody }
-            }
-        }
-        .overlay {
-            // `data-asheet` 导航: a system action sheet (B), each map reports what it opened.
-            if directions {
-                CheinActionsHost(
-                    CheinCopy(zh: "导航", en: "Directions").text(lang),
-                    actions: [
-                        CheinPopupAction(CheinCopy(zh: "苹果地图", en: "Apple Maps").text(lang)) {
-                            directions = false
-                            toast = CheinCopy(zh: "打开苹果地图", en: "Open Apple Maps")
-                        },
-                        CheinPopupAction(CheinCopy(zh: "高德地图", en: "Amap").text(lang)) {
-                            directions = false
-                            toast = CheinCopy(zh: "打开高德地图", en: "Open Amap")
-                        }
-                    ],
-                    cancel: CheinCopy(zh: "取消", en: "Cancel").text(lang),
-                    placement: .bottomEdge,
-                    onClose: { directions = false }
-                )
             }
         }
         .onAppear {
@@ -301,6 +302,7 @@ struct JourneyLandingPage: View {
                 L05Cell(title: CheinCopy(zh: "集合", en: "Meet"), value: CheinCopy(zh: "外滩源 · 圆明园路口", en: "Rockbund · Yuanmingyuan Road corner"), strong: true, chevron: true) {
                     directions = true
                 }
+                .overlay { directionsMenu }
                 L05Cell(
                     title: CheinCopy(zh: "席位", en: "Seats"),
                     value: state == "claimed" ? CheinCopy(zh: "第 2 席 · 已领取", en: "Seat 2 · claimed") : CheinCopy(zh: "剩 2 席", en: "2 spots left"),

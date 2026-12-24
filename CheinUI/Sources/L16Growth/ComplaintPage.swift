@@ -540,6 +540,7 @@ struct ComplaintPage: View {
         .buttonStyle(L16ComplRowPress())
         .l16Settle()
         .accessibilityHint(Text(CheinCopy(zh: "打开处理选项", en: "Opens handling options").text(lang)))
+        .cheinMenuSource()
     }
 
     private func picker(_ title: CheinCopy, options: [CheinCopy], selected: Int, choose: @escaping (Int) -> Void) -> some View {
