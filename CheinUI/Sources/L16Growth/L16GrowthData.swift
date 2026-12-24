@@ -287,5 +287,24 @@ extension L16GrowthData {
 }
 
 @MainActor enum L16Live {
-    static var data: (any L16GrowthData)? { CheinData.resolve((any L16GrowthData).self) }
+    #if DEBUG
+    /// `<page>@live` in CheinHost only (`L16LiveSample.install`); nil in the app, which registers its own provider.
+    static var scripted: (any L16GrowthData)?
+    static var scriptedSafety: (any CheinSafetyData)?
+    #endif
+
+    static var data: (any L16GrowthData)? {
+        #if DEBUG
+        if let scripted, CheinData.samplesAllowed { return scripted }
+        #endif
+        return CheinData.resolve((any L16GrowthData).self)
+    }
+
+    /// The report write: the app's `CheinSafety.data`, or the scripted one of `report@live`.
+    static var safety: (any CheinSafetyData)? {
+        #if DEBUG
+        if let scriptedSafety, CheinData.samplesAllowed { return scriptedSafety }
+        #endif
+        return CheinSafety.data
+    }
 }

@@ -925,7 +925,7 @@ struct ReportPage: View {
 
     /// The live write, when this page reports a real member through the app's safety provider.
     private var liveTarget: (any CheinSafetyData, Int)? {
-        guard let memberID, memberID > 0, let safety = CheinSafety.data else { return nil }
+        guard let memberID, memberID > 0, let safety = L16Live.safety else { return nil }
         return (safety, memberID)
     }
 

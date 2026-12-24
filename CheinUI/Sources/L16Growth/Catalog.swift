@@ -17,7 +17,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "badges",
             title: "收集册",
-            states: ["normal", "empty", "loading", "error", "partial", "signed-out"]
+            states: ["normal", "empty", "loading", "error", "partial", "signed-out", "live"]
         ),
         CheinPageSpec(
             id: "badge-3d",
@@ -27,12 +27,12 @@ public enum L16Growth {
         CheinPageSpec(
             id: "growth",
             title: "成长中心",
-            states: ["normal", "celebrate", "loading", "empty", "error", "signed-out", "no-permission"]
+            states: ["normal", "celebrate", "loading", "empty", "error", "signed-out", "no-permission", "live"]
         ),
         CheinPageSpec(
             id: "leaderboard",
             title: "完整排行榜",
-            states: ["normal", "total", "loading", "empty", "error", "error-net", "error-incomplete", "no-permission"]
+            states: ["normal", "total", "loading", "empty", "error", "error-net", "error-incomplete", "no-permission", "live"]
         ),
         CheinPageSpec(
             id: "video-bounty",
@@ -47,12 +47,12 @@ public enum L16Growth {
         CheinPageSpec(
             id: "report",
             title: "举报",
-            states: ["normal", "form", "loading", "load-failed", "submitting", "success", "failed", "unknown", "unconfirmed"]
+            states: ["normal", "form", "loading", "load-failed", "submitting", "success", "failed", "unknown", "unconfirmed", "live"]
         ),
         CheinPageSpec(
             id: "report-list",
             title: "我的举报",
-            states: ["normal", "loading", "empty", "error", "signed-out"]
+            states: ["normal", "loading", "empty", "error", "signed-out", "live"]
         ),
         CheinPageSpec(
             id: "report-detail",
@@ -62,7 +62,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "complaint",
             title: "投诉建议",
-            states: ["normal", "success", "submitting", "failed", "loading", "empty", "error", "signed-out", "no-permission"]
+            states: ["normal", "success", "submitting", "failed", "loading", "empty", "error", "signed-out", "no-permission", "live"]
         ),
         CheinPageSpec(
             id: "appeal",
@@ -72,7 +72,7 @@ public enum L16Growth {
         CheinPageSpec(
             id: "invite",
             title: "邀请记录",
-            states: ["normal", "loading", "empty", "error", "pending-sync", "signed-out", "no-permission"]
+            states: ["normal", "loading", "empty", "error", "pending-sync", "signed-out", "no-permission", "live"]
         ),
     ]
 }

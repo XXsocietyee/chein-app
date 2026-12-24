@@ -1,4 +1,5 @@
 import Testing
+import CheinRoute
 @testable import L16Growth
 
 enum L16GrowthContract {
@@ -161,4 +162,17 @@ enum L16GrowthContract {
     let bare = L16LiveMap.badge(L16LiveBadge(code: "c", name: "城", nameEn: nil, iconURL: "", earnedAt: nil, about: nil,
                                              condition: nil, group: ""), index: 1)
     #expect(bare.iconURL == nil)
+}
+
+@Test @MainActor func liveStatesUseTheScriptedProviderInTheReviewHostOnly() {
+    // `<page>@live`: CheinHost and previews (samples allowed) read the scripted provider; the app never installs it.
+    guard CheinData.samplesAllowed else { return }
+    L16LiveSample.install()
+    #expect(L16Live.data != nil)
+    #expect(L16Live.safety != nil)
+    #expect(L16Live.data?.isSignedIn == true)
+    L16Live.scripted = nil
+    L16Live.scriptedSafety = nil
+    #expect(L16Growth.pages.filter { $0.states.contains("live") }.map(\.id)
+        == ["badges", "growth", "leaderboard", "report", "report-list", "complaint", "invite"])
 }
