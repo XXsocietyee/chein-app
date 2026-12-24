@@ -456,12 +456,17 @@ struct PostDetailView: View {
                     L06Label(reply.when, style: .footnote, color: threadMetadata)
                     Spacer(minLength: 0)
                 }
-                Text(L06PostRich.text(reply.text.text(lang)))
-                    .font(.chein(.body))
-                    .foregroundStyle(CheinPaper.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    // The long-press menu (复制 / 举报 / 删除) as a VoiceOver action (audit 18).
-                    .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { replyMenu(reply) }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(L06PostRich.text(reply.text.text(lang)))
+                        .font(.chein(.body))
+                        .foregroundStyle(CheinPaper.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        // The long-press menu (复制 / 举报 / 删除) as a VoiceOver action (audit 18).
+                        .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { replyMenu(reply) }
+                    ForEach(shownAnswers(reply)) { answer in
+                        answerLine(answer)
+                    }
+                }
                 if offersCommentLike(reply) || offersCommentReply(reply) {
                     HStack(spacing: 0) {
                         if offersCommentLike(reply) {
@@ -489,8 +494,8 @@ struct PostDetailView: View {
                             Button { target(reply) } label: {
                                 HStack(spacing: CheinRadius.xs / 2) {
                                     Image(systemName: "bubble.right")
-                                    if reply.replies > 0 {
-                                        Text(countText(reply.replies)).font(.chein(.footnote)).monospacedDigit()
+                                    if shownReplyCount(reply) > 0 {
+                                        Text(countText(shownReplyCount(reply))).font(.chein(.footnote)).monospacedDigit()
                                     }
                                 }
                                 .foregroundStyle(threadSecondary)
@@ -636,19 +641,92 @@ struct PostDetailView: View {
     }
 
     private func replyMenu(_ reply: ThreadReply) {
+        var items = contentMenu(text: reply.text, authorID: reply.authorID, target: Self.commentTarget(reply)) { deleteReply(reply) }
+        if offersCommentReply(reply) { items.insert(L06MenuItem("回复", "Reply") { target(reply) }, at: 0) }
+        stageMenu(reply.who, items: items)
+    }
+
+    /// Hold on an answer: the comment's menu for that answer (its own 复制, 举报 with its own id, or what the reader's
+    /// own comment shows). Staged through `L06Popups` (`CheinActionsHost` / `CheinAlertHost`), like every menu here.
+    private func answerMenu(_ answer: ThreadAnswer, in reply: ThreadReply) {
+        let items = contentMenu(text: answer.text, authorID: answer.authorID, target: Self.answerTarget(answer)) {
+            deleteAnswer(answer, from: reply)
+        }
+        stageMenu(answer.who, items: items)
+    }
+
+    /// 复制 the content's own words, then 删除 for the reader's own or 举报 for someone else's: one rule for a comment and an answer.
+    private func contentMenu(text: CheinCopy, authorID: String, target: CheinReportTarget?, delete: @escaping () -> Void) -> [L06MenuItem] {
         var items = [
             L06MenuItem("复制", "Copy") {
-                L06Paste.copy(reply.text.text(lang))
+                L06Paste.copy(text.text(lang))
                 session.toast("已复制", "Copied")
             }
         ]
-        if offersCommentReply(reply) { items.insert(L06MenuItem("回复", "Reply") { target(reply) }, at: 0) }
-        if reply.authorID == "me" {
-            items.append(L06MenuItem("删除", "Delete", destructive: true) { deleteReply(reply) })
+        if authorID == "me" {
+            items.append(L06MenuItem("删除", "Delete", destructive: true) { delete() })
         } else {
-            items.append(L06MenuItem("举报", "Report", destructive: true) { report(Self.commentTarget(reply)) })
+            items.append(L06MenuItem("举报", "Report", destructive: true) { report(target) })
         }
-        stageMenu(reply.who, items: items)
+        return items
+    }
+
+    /// One answer: same place, type and colour as the comment's text; its own hold, and its own VoiceOver element
+    /// ("名字，文字") with the same action. Its hold is the child gesture, so it opens only the answer's menu.
+    private func answerLine(_ answer: ThreadAnswer) -> some View {
+        Text(L06PostRich.text(answer.line.text(lang)))
+            .font(.chein(.body))
+            .foregroundStyle(CheinPaper.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .l06Hold { answerMenuForLine(answer) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(CheinCopy(zh: "\(answer.who.zh)，\(answer.text.zh)", en: "\(answer.who.en), \(answer.text.en)").text(lang)))
+            .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { answerMenuForLine(answer) }
+    }
+
+    private func answerMenuForLine(_ answer: ThreadAnswer) {
+        guard let reply = replies.first(where: { $0.answers.contains { $0.id == answer.id } }) else { return }
+        answerMenu(answer, in: reply)
+    }
+
+    /// The answers drawn under a comment: a blocked person's are left out.
+    private func shownAnswers(_ reply: ThreadReply) -> [ThreadAnswer] {
+        Self.shownAnswers(reply) { blocked.contains($0) }
+    }
+
+    private func shownReplyCount(_ reply: ThreadReply) -> Int {
+        Self.shownReplyCount(reply) { blocked.contains($0) }
+    }
+
+    static func shownAnswers(_ reply: ThreadReply, blocked: (Int?) -> Bool) -> [ThreadAnswer] {
+        reply.answers.filter { !blocked(memberID($0.authorID)) }
+    }
+
+    /// The count under a comment: the answers shown, plus any the sample counts without lines.
+    static func shownReplyCount(_ reply: ThreadReply, blocked: (Int?) -> Bool) -> Int {
+        reply.replies + shownAnswers(reply, blocked: blocked).count
+    }
+
+    static func answerTarget(_ answer: ThreadAnswer) -> CheinReportTarget? {
+        guard let id = answer.commentID, id > 0 else { return nil }
+        return .comment(id: id)
+    }
+
+    /// The sample page's own answer: 删除 takes the line away, with 撤销, as a comment's.
+    private func deleteAnswer(_ answer: ThreadAnswer, from reply: ThreadReply) {
+        guard let index = replies.firstIndex(where: { $0.id == reply.id }),
+              let position = replies[index].answers.firstIndex(where: { $0.id == answer.id }) else { return }
+        let removed = replies[index].answers[position]
+        let rowID = reply.id
+        withAnimation(CheinMotion.push) { _ = replies[index].answers.remove(at: position) }
+        session.offerUndo(CheinCopy(zh: "回复已删除", en: "Reply deleted")) {
+            guard let row = replies.firstIndex(where: { $0.id == rowID }) else { return }
+            withAnimation(CheinMotion.push) {
+                replies[row].answers.insert(removed, at: min(position, replies[row].answers.count))
+            }
+        }
     }
 
     // MARK: - Media (threads.js .th2-media: single photo 4:3 full width, several photos 202×270 strip; double tap = heart burst)
@@ -1240,9 +1318,9 @@ struct PostDetailView: View {
                           likes: post.likes ?? 0, comments: post.comments ?? 0, reposts: post.reposts ?? 0, shares: 0, mine: post.mine)
     }
 
-    /// An answer to a comment (`parentId`, `rootId`) is drawn the way the approved page draws one (threads.js `replyOf`):
-    /// a `↳ 名字：…` line under the text of the comment it belongs to, and that comment's reply count is the number of its
-    /// answers. An answer whose comment is not on the page is a row of its own.
+    /// An answer to a comment (`parentId`, `rootId`) is kept as its own data on the comment's row (`answers`, oldest first)
+    /// and drawn the way the approved page draws one (threads.js `replyOf`): a `↳ 名字：…` line under the comment's text.
+    /// `text` stays the comment's own words. An answer whose comment is not on the page is a row of its own.
     static func liveReplies(_ comments: [L06LiveComment]) -> [ThreadReply] {
         let shown: Set<Int> = Set(comments.filter { $0.parentID == nil }.map(\.id))
         var answers: [Int: [L06LiveComment]] = [:]
@@ -1257,18 +1335,15 @@ struct PostDetailView: View {
         var rows: [ThreadReply] = []
         for (offset, comment) in rowsOnly.enumerated() {
             let who: CheinCopy = liveName(comment.authorName)
-            let own: [L06LiveComment] = (answers[comment.id] ?? []).sorted { $0.id < $1.id }
-            var zh: String = comment.body
-            var en: String = comment.body
-            for answer in own {
-                let name: CheinCopy = liveName(answer.authorName)
-                zh += "\n↳ \(name.zh)：\(answer.body)"
-                en += "\n↳ \(name.en): \(answer.body)"
+            let own: [ThreadAnswer] = (answers[comment.id] ?? []).sorted { $0.id < $1.id }.map { answer in
+                ThreadAnswer(id: "live-c\(answer.id)", commentID: answer.id, authorID: "u\(answer.authorID)",
+                             who: liveName(answer.authorName), text: CheinCopy(zh: answer.body, en: answer.body),
+                             visible: answer.visible)
             }
             rows.append(ThreadReply(id: "live-c\(comment.id)", who: who, when: CheinPostTime.label(comment.when),
-                                    text: CheinCopy(zh: zh, en: en), likes: comment.likes ?? 0,
-                                    liked: comment.liked, authorID: "u\(comment.authorID)", replies: own.count,
-                                    age: (offset + 1) * 600, commentID: comment.id, visible: comment.visible))
+                                    text: CheinCopy(zh: comment.body, en: comment.body), likes: comment.likes ?? 0,
+                                    liked: comment.liked, authorID: "u\(comment.authorID)",
+                                    age: (offset + 1) * 600, commentID: comment.id, visible: comment.visible, answers: own))
         }
         return rows
     }
@@ -1565,8 +1640,7 @@ struct PostDetailView: View {
         if let id = replyTarget, let index = replies.firstIndex(where: { $0.id == id }) {
             let me = L06People.name("me")
             withAnimation(CheinMotion.push) {
-                replies[index].text = CheinCopy(zh: replies[index].text.zh + "\n↳ \(me.zh)：\(text)", en: replies[index].text.en + "\n↳ \(me.en): \(text)")
-                replies[index].replies += 1
+                replies[index].answers.append(ThreadAnswer(id: UUID().uuidString, authorID: "me", who: me, text: CheinCopy(zh: text, en: text)))
                 replyTarget = nil
             }
             draft = ""
@@ -1733,12 +1807,10 @@ struct PostDetailView: View {
         if id.hasPrefix("np") { return [] }
         if id == "p1" || id == "p2" {
             return seed(id).filter { !$0.deleted }.enumerated().map { offset, comment in
-                let extra = comment.subs.map { sub in
-                    CheinCopy(zh: "\n↳ \(sub.name.zh)：\(sub.text.zh)", en: "\n↳ \(sub.name.en): \(sub.text.en)")
-                }.reduce(CheinCopy(zh: "", en: "")) { partial, next in
-                    CheinCopy(zh: partial.zh + next.zh, en: partial.en + next.en)
+                let answers: [ThreadAnswer] = comment.subs.map { sub in
+                    ThreadAnswer(id: "\(comment.id)-\(sub.id)", authorID: "", who: sub.name, text: sub.text)
                 }
-                return ThreadReply(id: comment.id, who: comment.who == "me" ? L06People.name("me") : L06People.name(comment.who), when: CheinCopy(zh: comment.time.zh.split(separator: " ").last.map(String.init) ?? comment.time.zh, en: comment.time.en.split(separator: " ").last.map(String.init) ?? comment.time.en), text: CheinCopy(zh: comment.text.zh + extra.zh, en: comment.text.en + extra.en), likes: comment.likes, liked: comment.liked, authorID: comment.who, replies: comment.subs.count, age: (offset + 1) * 600, face: L06PostPhoto.replyFace(comment.who, index: offset))
+                return ThreadReply(id: comment.id, who: comment.who == "me" ? L06People.name("me") : L06People.name(comment.who), when: CheinCopy(zh: comment.time.zh.split(separator: " ").last.map(String.init) ?? comment.time.zh, en: comment.time.en.split(separator: " ").last.map(String.init) ?? comment.time.en), text: comment.text, likes: comment.likes, liked: comment.liked, authorID: comment.who, age: (offset + 1) * 600, face: L06PostPhoto.replyFace(comment.who, index: offset), answers: answers)
             }
         }
         return [
@@ -1817,6 +1889,24 @@ struct ThreadReply: Identifiable {
     /// A live comment: its server id, and whether the server shows it (published, `VISIBLE`). Nil on a sample reply.
     var commentID: Int? = nil
     var visible: Bool = true
+    /// Answers to this comment, oldest first, each its own content (report, copy, block). `text` stays the comment's own words.
+    var answers: [ThreadAnswer] = []
+}
+
+/// An answer to a comment (`parentId`), drawn as one `↳ 名字：文字` line under the comment's text (threads.js `replyOf`).
+struct ThreadAnswer: Identifiable, Equatable {
+    let id: String
+    /// The server id of a live answer; nil on a sample one.
+    var commentID: Int? = nil
+    var authorID: String
+    var who: CheinCopy
+    var text: CheinCopy
+    var visible: Bool = true
+
+    /// The line as the approved page writes it.
+    var line: CheinCopy {
+        CheinCopy(zh: "↳ \(who.zh)：\(text.zh)", en: "↳ \(who.en): \(text.en)")
+    }
 }
 
 struct L06Reply: Identifiable, Equatable {

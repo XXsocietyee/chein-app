@@ -1,4 +1,5 @@
 import Testing
+import CheinDesign
 import CheinRoute
 @testable import L06Messages
 
@@ -106,24 +107,55 @@ struct PostRepliesTests {
         #expect(await other.reply(postID: 5, commentID: 9, text: "hi") == .failed(message: nil))
     }
 
-    @Test func anAnswerIsALineUnderItsComment() {
-        let rows = PostDetailView.liveReplies([
-            L06LiveComment(id: 1, authorID: 31, authorName: "lemira_88", body: "越走越喜欢", when: "", likes: 12, liked: false),
-            L06LiveComment(id: 2, authorID: 32, authorName: "parkera16", body: "人有点多", when: "", likes: nil, liked: true),
-            L06LiveComment(id: 3, authorID: 21, authorName: "chein.official", body: "谢谢喜欢", when: "", likes: 3, liked: false,
-                           parentID: 1, rootID: 1),
-            L06LiveComment(id: 4, authorID: 33, authorName: " ", body: "同感", when: "", likes: 0, liked: false, parentID: 3, rootID: 1),
-            L06LiveComment(id: 5, authorID: 34, authorName: "matt.ong", body: "回复不在这一页的评论", when: "", likes: 0, liked: false,
-                           parentID: 99, rootID: 99)
-        ])
+    private static let thread: [L06LiveComment] = [
+        L06LiveComment(id: 1, authorID: 31, authorName: "lemira_88", body: "越走越喜欢", when: "", likes: 12, liked: false),
+        L06LiveComment(id: 2, authorID: 32, authorName: "parkera16", body: "人有点多", when: "", likes: nil, liked: true),
+        L06LiveComment(id: 4, authorID: 33, authorName: " ", body: "同感", when: "", likes: 0, liked: false, parentID: 3, rootID: 1),
+        L06LiveComment(id: 3, authorID: 21, authorName: "chein.official", body: "谢谢喜欢", when: "", likes: 3, liked: false,
+                       parentID: 1, rootID: 1),
+        L06LiveComment(id: 5, authorID: 34, authorName: "matt.ong", body: "回复不在这一页的评论", when: "", likes: 0, liked: false,
+                       parentID: 99, rootID: 99)
+    ]
+
+    @Test func anAnswerKeepsItsOwnIDAndAuthor() {
+        let rows = PostDetailView.liveReplies(Self.thread)
         #expect(rows.map(\.id) == ["live-c1", "live-c2", "live-c5"])
-        #expect(rows[0].text.zh == "越走越喜欢\n↳ chein.official：谢谢喜欢\n↳ 城瘾玩家：同感")
-        #expect(rows[0].text.en == "越走越喜欢\n↳ chein.official: 谢谢喜欢\n↳ Chein player: 同感")
-        #expect(rows[0].replies == 2)
-        #expect(rows[0].commentID == 1)
-        #expect(rows[1].replies == 0)
+        let answers = rows[0].answers
+        // Oldest first.
+        #expect(answers.map(\.commentID) == [3, 4])
+        #expect(answers.map(\.authorID) == ["u21", "u33"])
+        #expect(answers[0].who.zh == "chein.official")
+        #expect(answers[0].text.zh == "谢谢喜欢")
+        #expect(answers[1].who.zh == "城瘾玩家")
+        #expect(answers[0].line.zh == "↳ chein.official：谢谢喜欢")
+        #expect(answers[0].line.en == "↳ chein.official: 谢谢喜欢")
+        #expect(rows[1].answers.isEmpty)
         #expect(rows[1].liked)
         #expect(rows[2].text.zh == "回复不在这一页的评论")
+    }
+
+    @Test func theCommentsCopyTextHasOnlyItsOwnWords() {
+        let rows = PostDetailView.liveReplies(Self.thread)
+        #expect(rows[0].text.zh == "越走越喜欢")
+        #expect(rows[0].text.en == "越走越喜欢")
+        #expect(!rows.contains { $0.text.zh.contains("↳") || $0.text.en.contains("↳") })
+    }
+
+    @Test func reportOnAnAnswerTargetsTheAnswer() {
+        let rows = PostDetailView.liveReplies(Self.thread)
+        #expect(PostDetailView.answerTarget(rows[0].answers[0]) == .comment(id: 3))
+        #expect(PostDetailView.answerTarget(rows[0].answers[1]) == .comment(id: 4))
+        #expect(PostDetailView.answerTarget(ThreadAnswer(id: "s", authorID: "", who: CheinCopy(zh: "a", en: "a"),
+                                                         text: CheinCopy(zh: "b", en: "b"))) == nil)
+    }
+
+    @Test func aBlockedAuthorsAnswerIsGoneAndTheCountFollows() {
+        let row = PostDetailView.liveReplies(Self.thread)[0]
+        #expect(PostDetailView.shownReplyCount(row) { _ in false } == 2)
+        let shown = PostDetailView.shownAnswers(row) { $0 == 33 }
+        #expect(shown.map(\.commentID) == [3])
+        #expect(PostDetailView.shownReplyCount(row) { $0 == 33 } == 1)
+        #expect(PostDetailView.shownReplyCount(row) { $0 == 21 || $0 == 33 } == 0)
     }
 
     @Test func aCommentInReviewOffersNothing() {
@@ -144,7 +176,7 @@ struct PostRepliesTests {
         #expect(detail.comments.filter { $0.parentID != nil }.count == 1)
         let rows = PostDetailView.liveReplies(detail.comments)
         #expect(rows.count == 3)
-        #expect(rows.filter { $0.replies == 1 }.count == 1)
+        #expect(rows.filter { $0.answers.count == 1 }.count == 1)
         #expect(data.sendsCommentActions)
     }
 }

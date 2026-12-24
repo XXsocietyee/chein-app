@@ -128,10 +128,34 @@ class PostRepliesPageTests(unittest.TestCase):
 
     def test_answer_in_the_approved_form(self):
         rows = body(self.src, 'static func liveReplies(')
-        self.assertIn('zh += "\\n↳ \\(name.zh)：\\(answer.body)"', rows)
-        self.assertIn('replies: own.count', rows)
+        self.assertIn('answers: own))', rows)
+        self.assertIn('text: CheinCopy(zh: comment.body, en: comment.body)', rows)
+        self.assertNotIn('↳', rows.split('///')[-1])
+        self.assertIn('CheinCopy(zh: "↳ \\(who.zh)：\\(text.zh)", en: "↳ \\(who.en): \\(text.en)")', self.src)
         proto = code(ROOT / 'proto/pages/channel/threads.js')
         self.assertIn("'\\n↳ '", proto)
+
+    def test_every_answer_keeps_its_own_actions(self):
+        line = body(self.src, 'private func answerLine(')
+        self.assertIn('.l06Hold { answerMenuForLine(answer) }', line)
+        self.assertIn('.accessibilityElement(children: .ignore)', line)
+        self.assertIn('CheinCopy(zh: "\\(answer.who.zh)，\\(answer.text.zh)"', line)
+        self.assertIn('.font(.chein(.body))', line)
+        self.assertIn('.foregroundStyle(CheinPaper.ink)', line)
+        menu = body(self.src, 'private func answerMenu(')
+        self.assertIn('contentMenu(text: answer.text, authorID: answer.authorID, target: Self.answerTarget(answer))', menu)
+        self.assertIn('stageMenu(answer.who, items: items)', menu)
+        comment = body(self.src, 'private func replyMenu(')
+        self.assertIn('contentMenu(text: reply.text, authorID: reply.authorID, target: Self.commentTarget(reply))', comment)
+        shown = body(self.src, 'static func shownAnswers(')
+        self.assertIn('reply.answers.filter { !blocked(memberID($0.authorID)) }', shown)
+        row = body(self.src, 'private func replyRow(')
+        self.assertIn('ForEach(shownAnswers(reply)) { answer in', row)
+        self.assertIn('Text(countText(shownReplyCount(reply)))', row)
+        # The sample page uses the same field: one drawing.
+        send = body(self.src, 'private func sendReply(')
+        self.assertIn('replies[index].answers.append(ThreadAnswer(', send)
+        self.assertNotIn('↳', send)
 
     def test_repost_stays_hidden_on_a_live_post(self):
         repost = body(self.src, 'private var repostAct: some View {')
