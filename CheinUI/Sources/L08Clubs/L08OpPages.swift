@@ -432,6 +432,8 @@ struct ClubRolesPage: View {
     private func picker(_ kind: String) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
+                // The kit's close at the leading edge (the pickers had only the drag indicator).
+                CheinGlassClose { picking = nil }
                 if kind == "member" {
                     L08Text(copy: CheinCopy(zh: "选择成员", en: "Choose members"), style: .title3, weight: .bold)
                     HStack(spacing: CheinRadius.xs) {

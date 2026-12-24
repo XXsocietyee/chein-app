@@ -2714,8 +2714,20 @@ struct ClubDetailPage: View {
         .padding(.bottom, CheinSpace.titleToContent)
     }
 
+    /// Sheets that had only the drag indicator get the kit's close at the leading edge (UI-STANDARD §4.2).
+    private func closesWithKit(_ item: L08DetailSheet) -> Bool {
+        switch item {
+        case .settings, .poster, .publish, .projectTools, .sessionTools: return true
+        default: return false
+        }
+    }
+
     @ViewBuilder private func sheetBody(_ item: L08DetailSheet) -> some View {
         let menu = VStack(alignment: .leading, spacing: CheinSpace.side) {
+            if closesWithKit(item) {
+                CheinGlassClose { sheet = nil }
+                    .padding(.horizontal, CheinSpace.side)
+            }
             switch item {
                 case .settings: settingsSheet
                 case .welcomeNote: welcomeNoteSheet
