@@ -157,6 +157,7 @@ struct FollowListScreen: View {
             Image(systemName: "magnifyingglass")
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textTertiary)
+                .accessibilityHidden(true)
             TextField(hub.text(C("搜索", "Search")), text: $query)
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
