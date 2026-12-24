@@ -30,7 +30,9 @@ import SwiftUI
     /// reads need a configured API (else the old page's closed note).
     var l09SettlementOpen: Bool {
         guard let session else { return false }
+        // US leaders have no WeChat payout and see no CNY: settlement (and the payout page behind it) stays closed.
         return ReleaseMoneyWriteSwitch.payoutEnabled && PayoutReceiverBridge.readsOpen(session)
+            && RegionalLaunchConfiguration.storefrontMarket == .china
     }
 
     var l09WithdrawalOpen: Bool { ReleaseMoneyWriteSwitch.withdrawalEnabled }
@@ -40,7 +42,7 @@ import SwiftUI
         do {
             let rows: [ClubRecord] = try await session.clubOwned()
             if rows.isEmpty { return .empty }
-            return .loaded(rows.map { (row: ClubRecord) -> L09OwnedClub in L09OwnedClub(id: row.id, name: row.name) })
+            return .loaded(rows.map { (row: ClubRecord) -> L09OwnedClub in L09OwnedClub(id: row.id, name: row.name, memberCount: row.sourceMemberCount) })
         } catch {
             return .failed(message: error is URLError ? L09LoadMessage.offline : "")
         }
