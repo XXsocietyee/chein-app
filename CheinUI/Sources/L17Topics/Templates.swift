@@ -543,6 +543,7 @@ struct L17TemplateDetail: View {
     private var copyOffered: Bool {
         guard L17Live.isLive else { return true }
         return ownTemplateID != nil && session.pageState == "mine" && !ownRefused && !copying
+            && !L17LiveCache.gameSeeds.contains(gameID)
     }
 
     @ViewBuilder
