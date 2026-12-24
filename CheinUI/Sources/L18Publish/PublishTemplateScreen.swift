@@ -237,16 +237,29 @@ struct PublishTemplateScreen: View {
         let plain = preferred.replacingOccurrences(of: "\n", with: " ")
         if lang == .en && !typeSize.isAccessibilitySize {
             ViewThatFits(in: .horizontal) {
-                Text(verbatim: preferred).fixedSize()
+                introLines(preferred).fixedSize()
                 Text(verbatim: plain)
             }
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: plain))
         } else if lang == .zh {
             // The reference breaks the Chinese title after 一段路.
-            Text(verbatim: preferred)
+            introLines(preferred)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: plain.replacingOccurrences(of: " ", with: "")))
         } else {
             Text(verbatim: plain)
+        }
+    }
+
+    /// The title's two lines 37 pt apart, as in the reference; the serif's own line is 46 pt high at 32 pt, and
+    /// `lineSpacing` can't go below that.
+    private func introLines(_ text: String) -> some View {
+        let lines: [String] = text.components(separatedBy: "\n")
+        return VStack(alignment: .leading, spacing: -introSize * 0.28) {
+            ForEach(lines.indices, id: \.self) { (index: Int) in
+                Text(verbatim: lines[index])
+            }
         }
     }
 

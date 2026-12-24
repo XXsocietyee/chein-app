@@ -6583,7 +6583,8 @@ extension TopicEditorScreen {
                 // The server's rule for an approved route: dates, structure and prices are read only here.
                 if seed.limited { soldLocked = true }
                 liveCloudDraft = seed.isCloudDraft
-                livePlace = sender.place
+                // The loaded route is the server's own: 已存云端 until the author changes it.
+                livePlace = sender.place ?? .cloud
                 live = "normal"
                 if !Task.isCancelled { liveRouteKey = routeKey }
             case .failed, .empty, .loading:

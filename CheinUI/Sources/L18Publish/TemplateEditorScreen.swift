@@ -150,7 +150,7 @@ struct TemplateEditorScreen: View {
                 case "load-op":
                     gateBox(L18Cuv(
                         icon: "clock",
-                        title: CheinCopy(zh: "采用还没确认", en: "Not confirmed yet"),
+                        title: CheinCopy(zh: "采用结果未确认", en: "Not confirmed yet"),
                         detail: CheinCopy(zh: "稍后在「我的玩法」查看", en: "Check My games later"),
                         button: CheinCopy(zh: "我的玩法", en: "My games")
                     ) {
@@ -2638,7 +2638,7 @@ struct TemplateEditorScreen: View {
     }
 
     /// Live, 应用 / 复制为新模板: the server copies the template into a draft of this account, and that draft opens like one
-    /// of my own (every later save updates it). An answer not known yet is 采用还没确认: opening it again or 重新加载 goes on
+    /// of my own (every later save updates it). An answer not known yet is 采用结果未确认: opening it again or 重新加载 goes on
     /// with the same adoption, never a second copy. Back from a pushed page, nothing is adopted again.
     private func adoptTemplate(again: Bool) async {
         guard let adoptID, again || !ownLoaded, !adopting, let data = CheinData.resolve(L18PublishData.self) else { return }
