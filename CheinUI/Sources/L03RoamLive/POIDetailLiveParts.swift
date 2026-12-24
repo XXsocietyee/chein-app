@@ -369,11 +369,14 @@ struct L03LiveExtrasSection: View {
     private func reviewRow(_ review: L03LiveReview, divider: Bool) -> some View {
         let name = review.name ?? L03PartsCopy.player.text(lang)
         return HStack(alignment: .top, spacing: 14) {
-            Text(String(name.prefix(1)))
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinColor.primaryText)
+            Circle()
+                .fill(CheinColor.primaryFill)
                 .frame(width: 36, height: 36)
-                .background(CheinColor.primaryFill, in: Circle())
+                .overlay {
+                    Text(String(name.prefix(1)))
+                        .font(.chein(.subhead, weight: .semibold))
+                        .foregroundStyle(CheinColor.primaryText)
+                }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
@@ -458,6 +461,7 @@ struct L03LiveExtrasSection: View {
                             .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                             .contentShape(Rectangle())
                     }
+                    .buttonStyle(L03PressStyle())
                 }
                 if let credit = snap.credit {
                     Text(credit)

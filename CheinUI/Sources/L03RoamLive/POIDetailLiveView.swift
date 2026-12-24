@@ -172,7 +172,7 @@ struct POIDetailLivePage: View {
                 if let hero = loadedMerchant?.photos.first {
                     heroView(hero)
                 }
-                header(place, hero: loadedMerchant?.photos.first != nil)
+                header(place)
                     .padding(.top, loadedMerchant?.photos.first != nil ? -26 : CheinSpace.titleToContent)
                 actions(place)
                     .padding(.top, 22)
@@ -214,9 +214,7 @@ struct POIDetailLivePage: View {
     /// `.r4-hero`: 280 high cover, fading into the ground over its last 90 pt; tap opens the photo.
     private func heroView(_ url: URL) -> some View {
         Button { viewer = L03LivePhoto(url: url) } label: {
-            CheinAsyncImage(url: url) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
+            CheinRemotePicture(url: url) { _ in
                 CheinColor.raised
             }
             .frame(maxWidth: .infinity)
@@ -233,7 +231,7 @@ struct POIDetailLivePage: View {
     }
 
     /// `.r4-poihd`: name, the merchant's business dot, kind line, the place seal (on once stamped).
-    private func header(_ place: L03LivePlaceDetail, hero: Bool) -> some View {
+    private func header(_ place: L03LivePlaceDetail) -> some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(place.name)
@@ -667,11 +665,8 @@ struct L03LivePhotoView: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
-        CheinAsyncImage(url: url) { image in
-            image.resizable().scaledToFit()
-        } placeholder: {
-            ProgressView()
-                .tint(CheinColor.textSecondary)
+        CheinRemotePicture(url: url, mode: .fit, hugs: true) { _ in
+            CheinColor.raised
                 .frame(maxWidth: .infinity, minHeight: 240)
         }
         .clipShape(CheinRadius.continuous(CheinRadius.m))
@@ -725,9 +720,7 @@ struct L03LiveGallery: View {
 
     private func plate(_ index: Int, radius: CGFloat) -> some View {
         Button { open(photos[index]) } label: {
-            CheinAsyncImage(url: photos[index]) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
+            CheinRemotePicture(url: photos[index]) { _ in
                 CheinColor.raised
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
