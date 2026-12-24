@@ -77,8 +77,9 @@ extension L06ChatView {
     // MARK: - Channel header
 
     /// The server's name for the group. No second line and no settings page behind it.
+    /// At the largest text sizes it sits on its own line under the bar and wraps instead of being cut.
     var liveRoomTitle: some View {
-        HStack(spacing: CheinRadius.xs / 2) {
+        HStack(alignment: typeSize.isAccessibilitySize ? .firstTextBaseline : .center, spacing: CheinRadius.xs / 2) {
             Image(systemName: channelIcon(model.channelType))
                 .dynamicTypeSize(typeSize.isAccessibilitySize ? .xLarge : typeSize)
                 .font(.chein(.subhead, weight: .semibold))
@@ -87,8 +88,9 @@ extension L06ChatView {
             Text(model.channelName.text(lang))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.75)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
         }
         .frame(minHeight: CheinHit.minimum, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -252,8 +254,19 @@ extension L06ChatView {
                 L06ChatPollEmbed(poll: poll, busy: live.busy, interactive: live.votesHere, vote: { voteLive(poll, $0) },
                                  end: canClose ? { endLivePoll(poll.id) } : nil,
                                  expired: { live.refreshPoll(pollItemID: poll.id) },
-                                 actions: items, act: { runLift($0, bubble: bubble) },
-                                 hold: { openLift(bubble.id, rect: $0) }, menuOpen: lift?.id == bubble.id)
+                                 actions: items, act: { runAction($0, bubble: bubble) })
+                    // The hold is the system context menu, with the card as its preview.
+                    .contextMenu {
+                        ForEach(items) { item in
+                            Button(role: item.destructive ? .destructive : nil) { runAction(item.id, bubble: bubble) } label: {
+                                Label(item.title.text(lang), systemImage: item.icon)
+                            }
+                        }
+                    } preview: {
+                        // The preview is drawn apart from the page: it gets the player's language, and nothing in it answers.
+                        L06ChatPollEmbed(poll: poll, interactive: false, vote: { _ in }, actions: [])
+                            .environment(\.cheinLang, lang)
+                    }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

@@ -280,8 +280,9 @@ struct L06NewMessages: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
             .scrollDismissesKeyboard(.interactively)
+            .modifier(L06LiveRefresh(on: live) { await loadLive(pulled: true) })
         }
-        .l06EdgeBack()
+        // No drag of its own: the system (or the frame's) back swipe is the only one.
         .task {
             guard live else { return }
             await loadLive()
@@ -289,9 +290,11 @@ struct L06NewMessages: View {
     }
 
     /// The counterparts of the player's direct chats, one row per person (requests stay under 消息请求).
-    private func loadLive() async {
+    /// `pulled`: pull to refresh. What is shown stays while it reads; a failed pull over shown rows keeps them and
+    /// says 刷新失败，请重试 once (the app's one wording for a failed pull).
+    private func loadLive(pulled: Bool = false) async {
         guard let data = L06Live.data else { return }
-        liveFailed = false
+        if !pulled { liveFailed = false }
         switch await data.conversations() {
         case .loaded(let list):
             var seen: Set<Int> = []
@@ -304,10 +307,16 @@ struct L06NewMessages: View {
                                              letter: String(name.zh.prefix(1)), picture: nil, conversation: conversation.id))
             }
             liveContacts = rows
+            liveFailed = false
         case .empty, .loading:
             liveContacts = []
+            liveFailed = false
         case .failed:
-            liveFailed = true
+            if pulled, liveContacts != nil, !liveFailed {
+                session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), haptic: .warning)
+            } else {
+                liveFailed = true
+            }
         }
     }
 
