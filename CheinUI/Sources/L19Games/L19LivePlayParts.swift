@@ -33,7 +33,6 @@ enum L19LiveMetric {
 
 extension L19LiveCopy {
     static let errorTitle = CheinCopy(zh: "游戏没有加载出来", en: "The game didn't load")
-    static let arrivedHere = CheinCopy(zh: "我到了", en: "I'm here")
     static let progress = CheinCopy(zh: "已点亮", en: "Lit")
     static let solved = CheinCopy(zh: "解开", en: "Solved")
     static let assisted = CheinCopy(zh: "提示完成", en: "With a hint")
@@ -339,7 +338,7 @@ struct L19LiveArriveRow: View {
             : AnyLayout(HStackLayout(alignment: .top, spacing: CheinSpace.side))
         layout {
             CheinButton(L19Copy.stillOnTheWay.text(lang), kind: .secondary, haptic: .light, identifier: "play.live.notYet", action: notYet)
-            CheinButton(L19LiveCopy.arrivedHere.text(lang), enabled: !busy, haptic: .light, identifier: "play.live.arrive", action: arrive)
+            CheinButton(L19LiveCopy.arrive.text(lang), enabled: !busy, haptic: .light, identifier: "play.live.arrive", action: arrive)
         }
     }
 }
