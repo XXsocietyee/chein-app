@@ -92,6 +92,9 @@ struct L01ChanRail<Content: View>: View {
                 .padding(.bottom, bottom)
         }
         .frame(width: L01ChanMetric.rail)
+        // ui-3 (batch 25): the rail is plain; the club's blurred cover glowed dark red through it at the left edge.
+        // The cover stays behind the panel only.
+        .background(CheinColor.ground.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(CheinCopy(zh: "服务器", en: "Server").text(lang)))
     }
