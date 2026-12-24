@@ -16,6 +16,9 @@ struct RoamPassportPane: View {
     var loading = false
     /// `passport-no-stamps`: the prototype state without a season book.
     var noStamps = false
+    /// Signed out (`xcx-roam-root.js` `passport('signed-out')`): today's letter and the three tiles only; every tile
+    /// opens 登录. No percent, no totals, no season strip.
+    var guest = false
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @State private var book: L01LiveStampBook?
@@ -64,7 +67,7 @@ struct RoamPassportPane: View {
         VStack(alignment: .leading, spacing: 0) {
             if loading {
                 loadingHead
-            } else if let percent {
+            } else if !guest, let percent {
                 percentHead(percent.value, percent.line)
             }
             // 今天的信 has no live source: its three riddles are fixed sample lines (Shanghai streets), so a live pane leaves it out.
@@ -83,8 +86,8 @@ struct RoamPassportPane: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(CheinCopy(zh: "正在读取漫游护照", en: "Loading Roam Passport").text(lang)))
             } else {
-                if !totals.isEmpty { totalsRow(totals) }
-                if let book, !noStamps, !book.seals.isEmpty {
+                if !guest, !totals.isEmpty { totalsRow(totals) }
+                if !guest, let book, !noStamps, !book.seals.isEmpty {
                     RoamSeasonStrip(book: book) {
                         taps += 1
                         session.open("stamp-set")
@@ -101,6 +104,7 @@ struct RoamPassportPane: View {
     }
 
     private func loadBook() async {
+        guard !guest else { return }
         guard live else {
             #if DEBUG
             book = RoamSeasonSample.book
@@ -165,7 +169,7 @@ struct RoamPassportPane: View {
                 ForEach(L01Fixtures.passportTiles) { tile in
                     Button {
                         taps += 1
-                        session.open(tile.page, fromCard: true)
+                        session.open(Self.tilePage(tile.page, guest: guest), fromCard: !guest)
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             CheinPicture(Self.picture(tile.id))
@@ -186,6 +190,11 @@ struct RoamPassportPane: View {
         }
         .contentMargins(.horizontal, CheinSpace.side, for: .scrollContent)
         .padding(.top, 16)
+    }
+
+    /// Where a tile goes: its page, or 登录 while signed out (`tileOn` in xcx-roam-root.js).
+    static func tilePage(_ page: String, guest: Bool) -> String {
+        guest ? "login" : page
     }
 
     static func picture(_ id: String) -> String {

@@ -2,5 +2,14 @@ place-card@normal
 roam-map@map-display
 poi-detail@completed
 roam-session@live
+roam-session@live-route
 poi-detail@live
 place-card@live
+poi-detail@live-review
+poi-detail@live-report
+poi-detail@live-photo
+poi-detail@live-photo-failed
+poi-detail@live-photo-denied
+poi-detail@live-scan
+poi-detail@live-scan-denied
+poi-detail@live-shop

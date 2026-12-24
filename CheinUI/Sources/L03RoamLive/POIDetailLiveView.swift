@@ -14,6 +14,8 @@ struct POIDetailLivePage: View {
     let data: L03PlaceDetailData
     /// The page param (`id` / `poiId`); nil when the caller sent none.
     let poiParam: String?
+    /// The shop id (`merchantId`) when no node id came along: the shop's place, or the shop alone (part 5).
+    var merchantParam: Int? = nil
     var isRoot: Bool
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
@@ -34,6 +36,13 @@ struct POIDetailLivePage: View {
     @State private var writing = false
     @State private var rereading = false
     @State private var reverifyTick = 0
+    /// The node the shop id led to.
+    @State private var resolved: String?
+    /// A shop without a place: its own blocks only.
+    @State private var shopOnly: L03LiveMerchant?
+
+    /// The node to read: the page param, else the one the shop id led to.
+    private var nodeParam: String? { poiParam ?? resolved }
 
     private var parts: L03PlaceDetailParts? { L03PlaceDetailPartsWire.data }
 
@@ -54,8 +63,10 @@ struct POIDetailLivePage: View {
 
     var body: some View {
         Group {
-            if poiParam == nil {
+            if poiParam == nil && merchantParam == nil {
                 L03StateBox(symbol: "mappin", title: L03Text.missingNode.text(lang), actionTitle: L03Text.backMap.text(lang)) { back() }
+            } else if let shopOnly {
+                shopPage(shopOnly)
             } else {
                 switch read {
                 case nil:
@@ -113,8 +124,30 @@ struct POIDetailLivePage: View {
     // MARK: Reads
 
     private func load() async {
-        guard let poiParam else { return }
-        let result = await data.place(id: poiParam)
+        var target = nodeParam
+        if target == nil, let merchantParam {
+            let answer = await data.shop(merchantID: merchantParam)
+            guard !Task.isCancelled else { return }
+            switch answer {
+            case .place(let id):
+                target = String(id)
+                resolved = String(id)
+            case .shopOnly(let shop):
+                shopOnly = shop
+                return
+            case .notFound:
+                read = .notFound
+                return
+            case .signedOut:
+                read = .signedOut
+                return
+            case .failed:
+                read = .failed
+                return
+            }
+        }
+        guard let target else { return }
+        let result = await data.place(id: target)
         guard !Task.isCancelled else { return }
         if case .loaded(let place) = result {
             saved = place.favourited
@@ -125,10 +158,10 @@ struct POIDetailLivePage: View {
 
     /// 查询当前状态: reread the node and let the check-in settle or keep its open attempt.
     private func reread() {
-        guard let poiParam, !rereading else { return }
+        guard let nodeParam, !rereading else { return }
         rereading = true
         Task {
-            let result = await data.place(id: poiParam)
+            let result = await data.place(id: nodeParam)
             rereading = false
             guard case .loaded(let place) = result else {
                 chrome.say(L03PartsCopy.actionFailed, lang)
@@ -207,6 +240,33 @@ struct POIDetailLivePage: View {
                 if let extras {
                     L03LiveExtrasSection(extras: extras, place: place, writing: $writing)
                 }
+            }
+            .padding(.bottom, CheinSpace.sectionTop)
+        }
+    }
+
+    /// A shop without a place (opened by `merchantId`): the approved page with the shop's own blocks only: hero, name and
+    /// business dot, 店铺相册, 店铺 rows, 品牌故事. No check-in, favourite, code, progress, share or dock.
+    private func shopPage(_ shop: L03LiveMerchant) -> some View {
+        let carrier = L03LivePlaceDetail.shopCarrier(shop)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let hero = shop.photos.first {
+                    heroView(hero)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(shop.name ?? L03POILiveCopy.merchant.text(lang))
+                        .font(.chein(.title1, weight: .bold))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .l03Fit()
+                        .accessibilityAddTraits(.isHeader)
+                    if let word = businessLine(shop) {
+                        L03R4Dot(word: word, tone: shop.business == .open ? CheinColor.success : CheinColor.textTertiary)
+                    }
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .padding(.top, shop.photos.first != nil ? -26 : CheinSpace.titleToContent)
+                merchantLoaded(shop, place: carrier)
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
@@ -340,9 +400,10 @@ struct POIDetailLivePage: View {
 
     // MARK: Challenge
 
-    /// The challenge works natively when the node asks for a photo or a quiz (as `poi-challenge` reads it).
+    /// The challenge works natively when `poi-challenge` can finish the node: a photo or a quiz, and no typed answer
+    /// or code besides (`L03CheckInRule.challengeFinishes`); those finish from 我的进度.
     private func challengeReady(_ place: L03LivePlaceDetail) -> Bool {
-        place.published && parts?.challengeOpen == true && (place.checkIn.photoFirst || place.checkIn.method == .choice)
+        place.published && parts?.challengeOpen == true && place.checkIn.challengeFinishes
     }
 
     @ViewBuilder private func challengeBlock(_ place: L03LivePlaceDetail, snapshot: L03ProgressSnapshot) -> some View {
