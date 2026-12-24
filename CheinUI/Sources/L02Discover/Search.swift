@@ -1784,6 +1784,13 @@ enum L02ProtoEnglish {
         "咖啡": "Coffee",
         "亲子": "Family",
         "城市定向": "City Orienteering",
+        // QA-389: the server's category names, with the words the app uses for them elsewhere (one category, one name).
+        "城市漫步": "City stroll",
+        "摄影打卡": "Photography check-in",
+        "历史人文": "History and culture",
+        "户外徒步": "Outdoor hiking",
+        "解谜冒险": "Puzzle adventure",
+        "亲子同行": "Family outings",
         "路线": "Route",
         "1 小时前": "1h ago",
         "搜索类别": "Search categories"

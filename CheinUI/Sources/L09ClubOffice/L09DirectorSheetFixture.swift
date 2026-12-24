@@ -44,6 +44,12 @@ enum L09DirSheetFixture {
     ]
 
     static let counts = CheinCopy(zh: "已售 3 · 待核销 1 · 已核销 1", en: "Sold 3 · To redeem 1 · Redeemed 1")
+    /// `.cdirect-counts` as its three spans (plain · warn · ok).
+    static let countParts: [(CheinCopy, L09DirTone)] = [
+        (CheinCopy(zh: "已售 3", en: "Sold 3"), .plain),
+        (CheinCopy(zh: "待核销 1", en: "To redeem 1"), .warn),
+        (CheinCopy(zh: "已核销 1", en: "Redeemed 1"), .ok)
+    ]
     static let members: [L09DirMember] = [
         L09DirMember(id: "lin", name: CheinCopy(zh: "林夏", en: "Lin Xia"), when: "2026-08-31 14:00", phone: "138****5621",
                      status: CheinCopy(zh: "已核销", en: "Redeemed"), tone: .ok, time: "14:08", tag: "done"),
@@ -97,6 +103,7 @@ enum L09DirSheetFixture {
     static let modes: [CheinCopy] = []
     static let scopes: [CheinCopy] = []
     static let counts = CheinCopy(zh: "", en: "")
+    static let countParts: [(CheinCopy, L09DirTone)] = []
     static let members: [L09DirMember] = []
     static let teams: [L09DirSheetRow] = []
     static let collaboration: [L09DirSheetRow] = []

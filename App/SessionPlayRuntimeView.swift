@@ -84,7 +84,7 @@ import UIKit
                 } else { CYEmptyState(systemImage: "gamecontroller", "playx.disabled") }
                 }
             case .director(let activityID):
-                if let model = session.playDirector(activityID: activityID) { PlayDirectorView(model: model) }
+                if CheinDirector.canRead, let model = session.playDirector(activityID: activityID) { PlayDirectorView(model: model) }
                 else { CYEmptyState(systemImage: "gamecontroller", "playx.disabled") }
             case .prefab(let scope):
                 #if DEBUG

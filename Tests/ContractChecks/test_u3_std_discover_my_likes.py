@@ -56,7 +56,10 @@ class MyLikesLiveTests(unittest.TestCase):
     def test_all_loaded_only_when_true(self):
         body = my_likes()
         self.assertIn('if showsLoadedLine {', body)
-        self.assertIn("return tab == 0 ? !postsHaveMore : !topicsHaveMore", body)
+        # Batch 28: the line follows the paging of each list (L02SavedPaging), which ends only when the server's list does.
+        self.assertIn("return currentPaging?.ended ?? true", body)
+        self.assertIn('more: value.postsHaveMore', body)
+        self.assertIn('more: value.topicsHaveMore', body)
         self.assertIn('postsHaveMore: posts.hasMore, topicsHaveMore: topics.hasMore', read(ADAPTER))
         self.assertIn('public let postsHaveMore: Bool', read(DATA))
 
