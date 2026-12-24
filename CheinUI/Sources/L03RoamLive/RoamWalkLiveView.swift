@@ -542,6 +542,7 @@ struct L03WalkLivePage: View {
                         .padding(.horizontal, CheinSpace.side)
                         .frame(minHeight: 32)
                         .background(CheinColor.primaryFill, in: Capsule())
+                        .compositingGroup()
                         .opacity(blocked ? CheinButton.disabledOpacity : 1)
                         .frame(minHeight: CheinHit.minimum)
                         .contentShape(Rectangle())

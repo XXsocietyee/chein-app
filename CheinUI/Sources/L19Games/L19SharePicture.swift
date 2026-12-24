@@ -128,6 +128,7 @@ struct L19CapsuleBody: View {
             .foregroundStyle(kind == .primary ? CheinColor.primaryText : CheinColor.textPrimary)
             .background(kind == .primary ? CheinColor.primaryFill : CheinColor.raised)
             .clipShape(Capsule())
+            .compositingGroup()
             .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: isPressed))
             .scaleEffect(isPressed ? 0.98 : 1)
             .animation(CheinMotion.press, value: isPressed)

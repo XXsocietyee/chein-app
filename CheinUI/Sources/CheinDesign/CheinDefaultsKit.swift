@@ -199,6 +199,7 @@ private struct CheinButtonBody: View {
             .background(fill, in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
             // U10: disabled keeps the enabled colours and draws the whole button at `CheinButton.disabledOpacity`.
+            .compositingGroup()
             .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: isPressed, pressed: 0.82))
             .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
             .animation(CheinMotion.press, value: isPressed)

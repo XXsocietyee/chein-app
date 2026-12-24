@@ -1151,6 +1151,7 @@ public struct CheinCapsuleButton: View {
             .background(fill, in: Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
             // U10: disabled keeps the enabled colours and draws the whole capsule at `CheinButton.disabledOpacity`.
+            .compositingGroup()
             .opacity(CheinButton.capsuleOpacity(isEnabled: isEnabled, isPressed: false))
         }
         .buttonStyle(CheinCapsulePressStyle())
