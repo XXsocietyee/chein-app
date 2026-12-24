@@ -816,7 +816,7 @@ struct JourneyReportPage: View {
                         .accessibilityElement()
                         .accessibilityLabel(Text(CheinCopy(zh: "节点照片", en: "Stop photo").text(lang)))
                 case .failure:
-                    L05Text(copy: CheinCopy(zh: "照片暂未加载", en: "Photo hasn't loaded"), style: .footnote, color: CheinColor.textSecondary, align: .center)
+                    L05Text(copy: CheinCopy(zh: "照片加载失败", en: "Couldn't load the photo"), style: .footnote, color: CheinColor.textSecondary, align: .center)
                         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
                 case .empty:
                     ProgressView()
