@@ -1558,8 +1558,9 @@ struct L06ChatView: View {
             }
             .animation(CheinMotion.glass, value: model.voice)
             // The HTML draws line icons here (☺ is an outline). A filled variant set above the composer, as a tab or
-            // bar container does, turned face.smiling into a white filled face: the composer keeps plain symbols.
-            .symbolVariant(.none)
+            // bar container does, turned face.smiling into a white filled face. `.symbolVariant(.none)` has no effect
+            // (Apple: set the environment value to ignore a variant set further up), so the value is reset here.
+            .environment(\.symbolVariants, .none)
             if model.phase == "keyboard" { keyboard }
         }
         .padding(.horizontal, CheinRadius.s)
