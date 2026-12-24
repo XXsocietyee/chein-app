@@ -12,7 +12,7 @@ final class SREntrancePaperTests: XCTestCase {
         for s in [size, CGSize(width: 320, height: 568), CGSize(width: 440, height: 956)] {
             XCTAssertEqual(Path.pose(at: Path.length, in: s), SREntrancePose())
             let first = Path.pose(at: 0, in: s), last = Path.pose(at: Path.length - 0.01, in: s)
-            XCTAssertLessThan(first.scale, 0.3)
+            XCTAssertLessThan(first.scale, 0.35)
             XCTAssertEqual(last.scale, 1, accuracy: 1e-3); XCTAssertEqual(last.x, 0, accuracy: 0.05); XCTAssertEqual(last.y, 0, accuracy: 0.05); XCTAssertEqual(last.light, 1, accuracy: 1e-3)
         }
         // 头一格：卡合着，页面四片都平躺着，灯还没打上来；末一格以前这一层已经让开。

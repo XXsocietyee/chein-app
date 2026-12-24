@@ -136,7 +136,7 @@ enum SREntrancePaperShader {
         float2 mid = float2(v[6].w, v[7].w) * 0.5, q = (in.position.xy / v[14].y - mid - e[1].yz) / e[1].x + mid, rim = min(q, float2(v[6].w, v[7].w) - q), b = (q - e[2].xy) / e[2].zw;
         // 照阿蓬的轮廓擦，糊开一点，它喘气时耳朵才不会被切掉
         float body = e[3].w > 0.5 ? smoothstep(0.06, 0.5, pet.sample(soft, b * 0.5 + 0.5, level(3.5)).a) : 1.0 - smoothstep(0.62, 0.95, length(b));
-        float dice = max(1.0 - smoothstep(0.98, 1.15, distance(q, e[3].xy) / e[3].z), 1.0 - smoothstep(0.98, 1.15, distance(q, e[4].xy) / e[4].z));
+        float dice = max(1.0 - smoothstep(0.90, 1.02, distance(q, e[3].xy) / e[3].z), 1.0 - smoothstep(0.90, 1.02, distance(q, e[4].xy) / e[4].z));
         float inside = e[1].w < 0.01 ? 1.0 : smoothstep(0.0, min(24.0, e[1].w * 2.0) + 0.01, min(rim.x, rim.y));
         return float4(0.0, 0.0, 0.0, max(max(body, dice), e[4].w) * inside);
     }
