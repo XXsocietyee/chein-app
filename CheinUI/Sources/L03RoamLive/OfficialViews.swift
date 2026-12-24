@@ -320,11 +320,20 @@ struct OfficialRoutePage: View {
             // F10: the share sheet has no real target for a live route (needs a route share link); live hides it.
             if (shown == "normal" || shown == "no-nodes" || keepsHead) && L03Wire.data == nil {
                 ToolbarItem(placement: .l03Trail) {
-                    Button { present(.share) } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .foregroundStyle(CheinColor.textPrimary)
+                    if CheinData.samplesAllowed {
+                        Button { present(.share) } label: {
+                            Image(systemName: "square.and.arrow.up")
+                                .foregroundStyle(CheinColor.textPrimary)
+                        }
+                        .accessibilityLabel(L03Text.share.text(lang))
+                    } else {
+                        // `L03ShareSheet` would hold only 分享到… and 复制链接: the system share sheet at once.
+                        CheinShareNow(title: L03Text.brand.text(lang), text: L03Text.brand.text(lang), link: CheinShareLink.link()) {
+                            Image(systemName: "square.and.arrow.up")
+                                .foregroundStyle(CheinColor.textPrimary)
+                        }
+                        .accessibilityLabel(L03Text.share.text(lang))
                     }
-                    .accessibilityLabel(L03Text.share.text(lang))
                 }
             }
         }

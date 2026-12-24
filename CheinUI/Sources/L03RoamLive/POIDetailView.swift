@@ -113,12 +113,22 @@ struct POIDetailPage: View {
         .toolbar {
             if sheet == nil {
                 ToolbarItem(placement: .l03Trail) {
-                    Button { sheet = .share } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-                            .foregroundStyle(CheinColor.textPrimary)
+                    if CheinData.samplesAllowed {
+                        Button { sheet = .share } label: {
+                            Image(systemName: "square.and.arrow.up")
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .foregroundStyle(CheinColor.textPrimary)
+                        }
+                        .accessibilityLabel(L03Text.share.text(lang))
+                    } else {
+                        // `L03ShareSheet` would hold only 分享到… and 复制链接: the system share sheet at once.
+                        CheinShareNow(title: L03Text.brand.text(lang), text: L03Text.brand.text(lang), link: CheinShareLink.link()) {
+                            Image(systemName: "square.and.arrow.up")
+                                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                                .foregroundStyle(CheinColor.textPrimary)
+                        }
+                        .accessibilityLabel(L03Text.share.text(lang))
                     }
-                    .accessibilityLabel(L03Text.share.text(lang))
                 }
             }
         }
