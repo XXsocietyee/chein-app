@@ -127,7 +127,12 @@ struct RegistrationSheetView: View {
                 Section { Label("registration.form.fixtureNotice", systemImage: "testtube.2").cyText(.body) }
             }
             if !flow.hasCurrentSession {
-                Section { Label("registration.form.sessionChanged", systemImage: "person.crop.circle.badge.exclamationmark") }
+                // Signed out or another account: one page state, no writes (standard E).
+                Section {
+                    L11LiveStatus(symbol: "person.crop.circle.badge.exclamationmark",
+                                  title: appLocalized("registration.form.sessionChanged", locale: locale))
+                        .registrationBareRow()
+                }
             } else {
                 // Source checkout banner: shown, never blocking (the viewer may register someone else).
                 CYScreenOfflineWriteSection(
@@ -1609,7 +1614,6 @@ struct RegistrationSheetView: View {
             } else {
                 Label("registration.form.creationDisabled", systemImage: "lock")
                     .accessibilityIdentifier("registration.form.creationDisabled")
-                Text("registration.form.creationDisabledHint").cyText(.body).foregroundStyle(.secondary)
                 if let complianceSignupDestination {
                     NavigationLink { complianceSignupDestination() } label: { Text("compliance.title") }
                         .accessibilityIdentifier("compliance.signup.reviewSource")
@@ -1891,7 +1895,6 @@ private struct RegistrationOperationSections: View {
                 Text("registration.form.outcomeUnknownHint")
                     .accessibilityIdentifier("registration.form.outcomeUnknown")
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/create") { row }
-                Text("registration.form.retainedIntentHint").cyText(.meta).foregroundStyle(.secondary)
                 if let orderReader { RegistrationUncertainOrdersCheck(flow: flow, reader: orderReader) }
             }
         case .responseReceived(_, let result):
@@ -1970,10 +1973,10 @@ private struct RegistrationOperationSections: View {
         switch flow.readbackState {
         case .idle: EmptyView()
         case .loading: Section { RegistrationPaperBusy("registration.form.readingStatus") }
-        case .unavailable(_, let issue):
+        case .unavailable:
             Section {
+                // One line, no server sentence (standard C); the request reference stays (RM-02).
                 Text("registration.form.statusUnavailable")
-                RegistrationIssueText(issue: issue)
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/info") { row }
             }
         case .received(let snapshot):
