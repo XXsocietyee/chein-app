@@ -77,16 +77,34 @@ class PrivacySwitchesWaitForTheRead(unittest.TestCase):
     def test_switches_are_disabled_until_the_first_read(self) -> None:
         self.assertIn("fileprivate var switchesReady: Bool { L15SettingsSource.data == nil || livePrivacy != nil }",
                       self.text)
-        for title in ('C("首页城市自动定位"', 'C("附近的人位置分享", "Nearby people location sharing"), subtitle'):
+        self.assertIn("homeCityReady: Bool { switchesReady && livePrivacy?.homeCityReadFailed != true }", self.text)
+        self.assertIn("nearbyReady: Bool { switchesReady && livePrivacy?.nearbyReadFailed != true }", self.text)
+        for title, ready in (('C("首页城市自动定位"', "homeCityReady"),
+                             ('C("附近的人位置分享", "Nearby people location sharing"), subtitle', "nearbyReady")):
             start = self.text.index("AccountToggleRow(title: " + title)
             closing = self.text.index("\n                }", start)
-            self.assertIn(".disabled(!switchesReady)", self.text[start:closing], title)
+            self.assertIn(f".disabled(!{ready})", self.text[start:closing], title)
 
-    def test_a_setting_without_a_value_draws_no_switch(self) -> None:
+    def test_the_typed_save_properties_of_batch_27_stay(self) -> None:
+        self.assertIn("save: homeCitySave)", self.text)
+        self.assertIn("save: nearbySave)", self.text)
+
+    def test_nothing_to_read_draws_no_switch(self) -> None:
         self.assertIn("if showsHomeCitySwitch {", self.text)
         self.assertIn("if showsNearbySwitch {", self.text)
-        self.assertIn("livePrivacy.map { $0.homeCity != nil } ?? true", self.text)
-        self.assertIn("livePrivacy.map { $0.nearby != nil } ?? true", self.text)
+        self.assertIn("livePrivacy.map { $0.homeCity != nil || $0.homeCityReadFailed } ?? true", self.text)
+        self.assertIn("livePrivacy.map { $0.nearby != nil || $0.nearbyReadFailed } ?? true", self.text)
+
+    def test_a_failed_read_keeps_the_switch_and_offers_a_new_read(self) -> None:
+        load = func_body(self.text, "fileprivate func loadLive() async")
+        self.assertRegex(load, r'if settings\.homeCityReadFailed \|\| settings\.nearbyReadFailed \{\s*phase = "location-read-error"')
+        self.assertIn('case "location-read-error":\n            return C("定位设置加载失败，请重试"', self.text)
+        self.assertRegex(self.text, r'if phase == "location-read-error", L15SettingsSource\.data != nil \{\s*//[^\n]*\n\s*Task \{ @MainActor in await loadLive\(\) \}')
+        model = read(L15 / "L15SettingsData.swift")
+        self.assertIn("homeCityReadFailed: Bool = false, nearbyReadFailed: Bool = false", model)
+        live = read(ROOT / "App" / "CheinDataL15SettingsLive.swift")
+        self.assertIn("homeCityReadFailed = true", live)
+        self.assertIn("nearbyReadFailed: nearby == nil && hasRoamSession", live)
 
     def test_a_refused_home_city_save_says_so(self) -> None:
         body = func_body(self.text, "@MainActor fileprivate func saveHomeCity(")
@@ -152,9 +170,14 @@ class SharesHaveTheirOwnTarget(unittest.TestCase):
     def test_profile_post_shares_its_own_link(self) -> None:
         text = read(L15 / "UserProfileScreen.swift")
         card = type_body(text, "private struct PostCard")
-        self.assertIn("Button { sharePost() } label:", card)
         share = func_body(card, "private func sharePost()")
-        self.assertIn('CheinShareLink.link("pages/square/detail/index?id=\\(post.id)")', share)
+        self.assertIn("link: postLink", share)
+        self.assertIn('CheinShareLink.link("pages/square/detail/index?id=\\(post.id)")', card)
+
+    def test_a_post_with_nothing_to_share_has_no_share(self) -> None:
+        card = type_body(read(L15 / "UserProfileScreen.swift"), "private struct PostCard")
+        self.assertIn("private var sharesPost: Bool { !isLive || !postBody.isEmpty || postLink != nil }", card)
+        self.assertRegex(card, r"if sharesPost \{\s*Button \{ sharePost\(\) \}")
 
     def test_the_share_sheet_takes_the_item_target(self) -> None:
         support = read(L15 / "AccountSupport.swift")
