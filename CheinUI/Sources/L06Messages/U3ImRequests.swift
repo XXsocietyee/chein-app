@@ -69,13 +69,10 @@ struct U3ImRequestsInbox: View {
                             .padding(.top, CheinSpace.side + 2)
                             .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
                     case "error":
-                        ContentUnavailableView {
-                            Label(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang), systemImage: "exclamationmark.triangle")
-                        } actions: {
-                            Button(CheinCopy(zh: "重试", en: "Retry").text(lang), action: retry)
-                                .buttonStyle(CheinButtonStyle(.primary))
-                        }
-                        .padding(.top, CheinSpace.sectionTop * 2)
+                        L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "私信请求加载失败", en: "Couldn't load message requests"),
+                                    detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
+                                    actionTitle: CheinCopy(zh: "重试", en: "Retry"), action: retry)
+                            .padding(.top, CheinSpace.sectionTop * 2)
                     default:
                         if listMode {
                             U3ImRequestsList(cards: queue, disabled: offline, actions: cardActions)

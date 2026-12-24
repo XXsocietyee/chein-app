@@ -530,7 +530,7 @@ struct FriendProfileView: View {
                 L06PeopleEmpty(
                     icon: "exclamationmark.triangle",
                     title: CheinCopy(zh: "主页加载失败", en: "Couldn't load this profile"),
-                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
+                    detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                     actionTitle: CheinCopy(zh: "重试", en: "Retry")
                 ) {
                     withAnimation(CheinMotion.push) { phase = "normal" }
@@ -849,6 +849,7 @@ struct BlockedUsersView: View {
                         L06PeopleEmpty(icon: "person.crop.circle", title: CheinCopy(zh: "登录后查看黑名单", en: "Sign in to see who you blocked"))
                     } else if liveFailed != nil {
                         L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "黑名单加载失败", en: "Couldn't load blocked list"),
+                                       detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                                        actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                             Task { await loadLive() }
                         }

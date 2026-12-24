@@ -160,23 +160,21 @@ struct U3ImNewSheet: View {
         case "loading":
             U3ImNewSkeleton()
         case "error":
-            ContentUnavailableView {
-                Label(CheinCopy(zh: "联系人加载失败", en: "Couldn't load contacts").text(lang), systemImage: "exclamationmark.triangle")
-            } actions: {
-                Button(CheinCopy(zh: "重试", en: "Retry").text(lang)) {
+            // The module's one state box (im-list, blocked-users): symbol, bold title, one line, one button.
+            ScrollView {
+                L06StateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "联系人加载失败", en: "Couldn't load contacts"),
+                            detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
+                            actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                     if live { Task { await loadLive() } } else { retried = true }
                 }
-                    .buttonStyle(CheinButtonStyle(.primary))
             }
         case "empty":
-            ContentUnavailableView {
-                Label(CheinCopy(zh: "还没有朋友", en: "No friends yet").text(lang), systemImage: "person.2")
-            } actions: {
-                Button(CheinCopy(zh: "找俱乐部", en: "Find a club").text(lang)) {
+            ScrollView {
+                L06StateBox(icon: "person.2", title: CheinCopy(zh: "还没有朋友", en: "No friends yet"),
+                            actionTitle: CheinCopy(zh: "找俱乐部", en: "Find a club")) {
                     actions.close()
                     actions.findClub()
                 }
-                .buttonStyle(CheinButtonStyle(.primary))
             }
         default:
             list
@@ -211,9 +209,9 @@ struct U3ImNewSheet: View {
         let members = groups.map { U3ImNewGroup(id: $0.id, title: $0.title, people: $0.people.filter { $0.matches(trimmedQuery, lang: lang) }) }.filter { !$0.people.isEmpty }
         let others = strangersOn && !live ? U3ImNewSamples.strangers.filter { $0.matches(trimmedQuery, lang: lang) } : []
         if friends.isEmpty && members.isEmpty && others.isEmpty {
-            L06Label(CheinCopy(zh: "没有找到「\(trimmedQuery)」", en: "No match for “\(trimmedQuery)”"), style: .subhead, color: CheinColor.textSecondary, alignment: .center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, CheinSpace.sectionTop * 2)
+            // In-list no results: the module state box in its compact (title-only) form, not a grey line.
+            L06StateBox(icon: "magnifyingglass", title: CheinCopy(zh: "没有找到「\(trimmedQuery)」", en: "No match for “\(trimmedQuery)”"), compact: true)
+                .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
                 .listRowBackground(CheinColor.sheet)
                 .accessibilityAddTraits(.updatesFrequently)

@@ -154,7 +154,7 @@ struct PostDetailView: View {
         case "loading":
             loadingView
         case "error":
-            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "动态加载失败", en: "Couldn't load updates"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryFromError() })
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "动态加载失败", en: "Couldn't load updates"), detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryFromError() })
         case "gone":
             L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"))
         case "missing":
@@ -428,7 +428,7 @@ struct PostDetailView: View {
             L06PostStateBox(icon: nil, title: CheinCopy(zh: "还没有回复", en: "No replies yet"), detail: CheinCopy(zh: "来做第一个回复的人", en: "Be the first to reply"))
                 .transition(.opacity)
         } else if phase == "comments-error" && replies.isEmpty {
-            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "回复没能加载", en: "Couldn't load replies"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryReplies() })
+            L06PostStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "回复没能加载", en: "Couldn't load replies"), detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"), actionTitle: CheinCopy(zh: "重试", en: "Retry"), busy: retrying, action: { retryReplies() })
         } else {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(orderedReplies.enumerated()), id: \.element.id) { offset, reply in

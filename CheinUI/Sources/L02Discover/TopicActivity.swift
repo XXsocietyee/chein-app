@@ -232,7 +232,7 @@ struct L02TopicList: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载推荐主题", en: "Loading featured themes").text(lang)))
         } else if current == "error" {
-            L02TARetryBox(title: CheinCopy(zh: "加载失败", en: "Couldn't load")) {
+            L02TARetryBox(title: CheinCopy(zh: "主题加载失败", en: "Couldn't load themes")) {
                 if L02Live.data != nil {
                     Task { @MainActor in await loadLive(reset: true) }
                 } else {
@@ -611,7 +611,7 @@ struct L02ActivityList: View {
         } else if current == "error" || (tab == 3 && liveMineFailed && !mineSignedOut) {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 manageRow(both: false)
-            L02TARetryBox(title: CheinCopy(zh: "加载失败", en: "Couldn't load")) {
+            L02TARetryBox(title: CheinCopy(zh: "活动加载失败", en: "Couldn't load events")) {
                 if L02Live.data != nil {
                     Task { @MainActor in await loadLive() }
                 } else {

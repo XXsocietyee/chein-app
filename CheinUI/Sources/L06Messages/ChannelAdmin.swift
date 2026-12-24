@@ -1111,7 +1111,7 @@ struct ChannelInfoView: View {
                 L06ChannelStateBox(
                     icon: "exclamationmark.triangle",
                     title: CheinCopy(zh: "频道信息加载失败", en: "Couldn't load channel info"),
-                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
+                    detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                     actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                     busy: retrying
                 ) {

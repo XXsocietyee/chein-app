@@ -528,7 +528,7 @@ struct L06ChatLiveRoutes: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L06Search(prompt: CheinCopy(zh: "搜索路线", en: "Search routes"), text: $query)
             if failed {
-                L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
+                L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again"),
                                 actionTitle: CheinCopy(zh: "重试", en: "Retry")) { Task { await read(reset: true) } }
             } else if rows.isEmpty, loading {
                 ProgressView().tint(CheinColor.textSecondary)

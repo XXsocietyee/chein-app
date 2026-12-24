@@ -1515,8 +1515,8 @@ struct L02NotifySettings: View {
         } else if live == "error" {
             L02SNStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang),
-                detail: CheinCopy(zh: "请检查网络后重试", en: "Check your connection and try again.").text(lang),
+                title: CheinCopy(zh: "提醒设置加载失败", en: "Couldn't load reminder settings").text(lang),
+                detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again").text(lang),
                 actionTitle: L02Copy.retry.text(lang),
                 busy: busy,
                 action: retry

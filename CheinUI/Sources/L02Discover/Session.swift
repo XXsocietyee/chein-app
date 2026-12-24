@@ -175,7 +175,7 @@ enum L02Copy {
     static let favRemoved = CheinCopy(zh: "已从收藏移除", en: "Removed from saved")
     static let missingPage = CheinCopy(zh: "这个页面还没有内容", en: "This page has no content yet")
     static let offline = CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time")
-    static let net = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
+    static let net = CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again")
     static let noMore = CheinCopy(zh: "没有更多了", en: "No more")
     static let noMoreDot = CheinCopy(zh: "· 没有更多了 ·", en: "· No more ·")
     static let loadingMore = CheinCopy(zh: "正在加载更多", en: "Loading more")

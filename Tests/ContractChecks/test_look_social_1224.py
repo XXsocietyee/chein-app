@@ -76,5 +76,51 @@ class MissingCoverDarkCard(unittest.TestCase):
         self.assertEqual(text.count("CheinPicturePlaceholder(.noAddress, fill: CheinPaper.card, ink: CheinPaper.ink2)"), 2)
 
 
+class StatesOneLook(unittest.TestCase):
+    """Empty, error and signed out: the module's state view; an error names what failed, then 检查网络后重试, then 重试."""
+
+    CHECK = 'CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again")'
+
+    def test_no_old_error_line_in_state_views(self):
+        bad = []
+        for folder in ("L02Discover", "L06Messages", "L07Discord"):
+            for path in sorted((SRC / folder).glob("*.swift")):
+                if path.name in ("OfficialOps.swift", "L02SavedPaging.swift"):
+                    continue
+                for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                    if "网络异常，请稍后重试" in line and "destructive" not in line and "static let offline" not in line:
+                        bad.append(f"{path.name}:{n}")
+        self.assertEqual(bad, [])
+
+    def test_errors_name_what_failed(self):
+        pages = {
+            "L06Messages/U3ImListView.swift": ["消息加载失败", "通知加载失败"],
+            "L06Messages/IMListView.swift": ["消息加载失败"],
+            "L06Messages/U3ImNew.swift": ["联系人加载失败"],
+            "L06Messages/U3ImRequests.swift": ["私信请求加载失败"],
+            "L06Messages/People.swift": ["联系人加载失败"],
+            "L02Discover/TopicActivity.swift": ["主题加载失败", "活动加载失败"],
+            "L02Discover/G1CMerchantIntro.swift": ["商户入驻加载失败"],
+            "L02Discover/SavedNotify.swift": ["提醒设置加载失败"],
+        }
+        for rel, titles in pages.items():
+            text = read(rel)
+            self.assertNotRegex(text, r'title: CheinCopy\(zh: "加载失败"', rel)
+            for title in titles:
+                self.assertIn(f'CheinCopy(zh: "{title}"', text, rel)
+
+    def test_im_new_uses_the_state_box(self):
+        part = body(read("L06Messages/U3ImNew.swift"), "@ViewBuilder private var content: some View", 1800)
+        self.assertNotIn("ContentUnavailableView", part)
+        self.assertIn(self.CHECK, part)
+        results = body(read("L06Messages/U3ImNew.swift"), "@ViewBuilder private var results: some View", 1400)
+        self.assertRegex(results, r'L06StateBox\(icon: "magnifyingglass", title: CheinCopy\(zh: "没有找到「', "no grey line for no results")
+
+    def test_im_requests_error_uses_the_state_box(self):
+        part = body(read("L06Messages/U3ImRequests.swift"), 'case "error":', 500)
+        self.assertNotIn("ContentUnavailableView", part)
+        self.assertIn(self.CHECK, part)
+
+
 if __name__ == "__main__":
     unittest.main()
