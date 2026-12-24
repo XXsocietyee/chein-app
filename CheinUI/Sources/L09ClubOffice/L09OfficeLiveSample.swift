@@ -291,9 +291,9 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
 
     private static let bans: [L09GovBan] = [
         L09GovBan(id: 801, memberID: 5310, name: "Kevin Xu", platform: false, status: "active", bannedAt: "2026-12-18 21:05",
-                  until: "2027-01-17 21:05", platformPermanent: false, note: "活动中多次与其他队伍发生争执", unbanVersion: 3),
+                  until: "2027-01-17 21:05", platformPermanent: false, note: nil, unbanVersion: 3),
         L09GovBan(id: 802, memberID: 5311, name: "马骁", platform: false, status: "expired", bannedAt: "2026-10-09 18:40",
-                  until: "2026-11-08 18:40", platformPermanent: false, note: "临时退出未通知队友", unbanVersion: nil)
+                  until: "2026-11-08 18:40", platformPermanent: false, note: nil, unbanVersion: nil)
     ]
 
     private static let cases: [L09GovCase] = [
