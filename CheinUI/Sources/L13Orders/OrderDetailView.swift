@@ -371,7 +371,10 @@ struct L13OrderDetailPage: View {
             }
         }
         .coordinateSpace(name: "l13scroll")
-        .safeAreaInset(edge: .bottom) { footer }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // QA-150: inside a stack a state without a footer takes no height.
+            VStack(spacing: 0) { footer }
+        }
     }
 
     /// `.tb2-oh`: 84 pt cover, kicker (mode · host), 700 24 title, when; then `.tb2-ost` (dot + word, one line) and
