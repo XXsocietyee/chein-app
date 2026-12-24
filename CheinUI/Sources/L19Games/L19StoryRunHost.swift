@@ -538,7 +538,9 @@ private struct L19RunWire: RunTransport {
             guard let look = L19StoryRunHost.Memory.look(key) else { return nil }
             #if canImport(UIKit)
             let kind = L19QuestionLook.look(look.family)
-            StoryRunLaunch.warm(kind, L19QuestionLook.palette(look.palette ?? "", look: kind))
+            let palette = L19QuestionLook.palette(look.palette ?? "", look: kind)
+            StoryRunLaunch.warm(kind, palette)
+            StoryRunScene.early(look: kind.rawValue, palette: palette.rawValue)   // 没开掷骰的走不到这里，不取图
             #endif
             return true
         }

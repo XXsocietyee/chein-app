@@ -32,6 +32,15 @@ enum SRPetArtLoader {
             try? data.write(to: file, options: .atomic)
         }.value
     }
+    /// 只存到手机里，不解图：台上有东西在动时也能叫。返回手机里有没有。
+    static func keep(_ url: URL) async -> Bool {
+        await Task.detached(priority: .utility) {
+            guard let file = file(url) else { return false }
+            if FileManager.default.fileExists(atPath: file.path) { return true }
+            guard let data = await download(url), SRScenePictures.isWhole(data) else { return false }
+            return (try? data.write(to: file, options: .atomic)) != nil
+        }.value
+    }
     private static func download(_ url: URL) async -> Data? {
         guard let (data, response) = try? await URLSession.shared.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return data

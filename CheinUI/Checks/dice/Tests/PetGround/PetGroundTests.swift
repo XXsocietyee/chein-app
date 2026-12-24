@@ -68,7 +68,9 @@ final class PetGroundTests: XCTestCase {
         for c in cells {
             let t = SRGroundTone.make(look: c.look, palette: c.palette), name = "\(c.look)-\(c.palette)"
             XCTAssertEqual([t.sky, t.ground, t.ink, t.haze], [c.sky, c.ground, c.ink, c.sky], name)
-            XCTAssertEqual([t.pool, t.wet, t.rain, t.snow, t.sun, t.neon], [c.pool, c.wet, c.rain, c.snow, c.sun, c.neon], name)
+            // 换成场景图的，水洼在图上，至少有图上那么湿
+            XCTAssertEqual(t.palette, c.palette, name)
+            XCTAssertEqual([t.pool, t.wet, t.rain, t.snow, t.sun, t.neon], [c.pool, max(c.wet, SRScenePictures.scene(c.look, c.palette)?.wet ?? 0), c.rain, c.snow, c.sun, c.neon], name)
             XCTAssertEqual(t.isLight, c.light, name)
             XCTAssertEqual(t.sheet != nil, c.look == .paper, name)
         }

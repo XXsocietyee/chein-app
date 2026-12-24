@@ -7,8 +7,10 @@ import Foundation
 ///  4 lit push ｜ 5 ink pan ｜ 6 accent width ｜ 7 accent2 height ｜ 8 die.xz pet.xz ｜ 9 paperOrigin.xz scroll focal
 /// 10–13 四圈波 x z age strength ｜ 14 horizon pixelsPerPoint eye melt ｜ 15、16 车辙 x half sway phase ｜ 17 车辙 bend
 /// 18 纸的本色 _ ｜ 19 远处的底色、纸城暗下去多少
+/// 有场景图时走 srGroundSceneFragment，花纹一概不画，另带一组数：
+///  0 图在屏上的 x y 宽 高 ｜ 1 影子往哪倒 x 远、多长、多实 ｜ 2 多软 宠物多高 宠物在不在 骰子多大 ｜ 3 骰子照亮的那一层 rgb、有没有水洼
 enum SRGroundShader {
-    static let slots = 20
+    static let slots = 20, sceneSlots = 4
     static let source = """
     #include <metal_stdlib>
     using namespace metal;
@@ -95,7 +97,7 @@ enum SRGroundShader {
         constexpr sampler tile(address::repeat, filter::linear, mip_filter::linear, max_anisotropy(8));
         constexpr sampler strip(address::clamp_to_edge, filter::linear);
         float2 px = in.position.xy / v[14].y;
-        float k = v[0].x, t = v[0].y, pool = v[0].z, wet = v[1].x, rain = v[1].y, snow = v[1].z, sun = v[1].w, neon = v[2].x, light = v[2].y;
+        float k = v[0].x, t = v[0].y, pool = v[0].z, wet = v[1].x, snow = v[1].z, sun = v[1].w, neon = v[2].x, light = v[2].y;
         float3 lit = v[4].rgb, ink = v[5].rgb, ac = v[6].rgb, ac2 = v[7].rgb;
         float below = px.y - v[14].x, z = v[14].z * v[9].w / max(below, 0.5), sx = (px.x - v[6].w * 0.5) / v[9].w;
         float2 p = float2(sx * z + v[5].w, -(z + v[4].w) - v[9].z), c = p - v[9].xy;
@@ -174,16 +176,6 @@ enum SRGroundShader {
                 A = over(A, float3(0.03, 0.07, 0.16), sun * sh * 0.20);
                 A = over(A, float3(1.0, 0.95, 0.84), sun * ((1.0 - sh) * 0.09 + 0.05 * gr) + sun * 0.15 * smoothstep(-0.35, 0.5, sx) * smoothstep(14.0, 60.0, z));
             }
-            if (rain > 0.01) {
-                for (int i = 0; i < 2; i++) {
-                    float s = i == 0 ? 0.95 : 1.7;
-                    float2 q = p * s + float(i) * 5.0, ic = floor(q), f = fract(q) - 0.5;
-                    float r0 = H(ic + 3.0), beat = t * (0.75 + r0 * 0.5) + r0 * 7.0, ph = fract(beat);
-                    float2 j = (float2(H(ic + floor(beat)), H(ic + 8.0 + floor(beat))) - 0.5) * 0.5;
-                    float r = length(f - j), wd = 0.018 + fwidth(r) * 0.8, y = (r - ph * 0.34) / wd;
-                    A = over(A, ink, rain * exp(-y * y) * (1.0 - ph) * 0.36);
-                }
-            }
             A = over(A, lit, pl * pool);
             A = over(A, ink, clamp(rg, 0.0, 1.0) * 0.5);
         } else {
@@ -205,6 +197,51 @@ enum SRGroundShader {
         A = over(A, v[3].rgb, min(1.0, exp(-dot(e1, e1)) * 1.25) * v[0].w);
         float a = A.a * (below > 0.0 ? meltAt(below, v) : 0.0);
         return float4(A.rgb * a, a);
+    }
+
+    // 场景图上面叠的：踩实的影、顺着主光倒下去的影、骰子照亮的一摊、东西落进水洼的一圈。图本身是底下的图层。
+    // 给的颜色里，光是加上去的，不盖住图；影子只写在透明度里。
+    static float soft(float r) {
+        return r < 0.3 ? mix(1.0, 0.8, r / 0.3) : r < 0.6 ? mix(0.8, 0.32, (r - 0.3) / 0.3) : r < 0.82 ? mix(0.32, 0.08, (r - 0.6) / 0.22) : 0.08 * clamp((1.0 - r) / 0.18, 0.0, 1.0);
+    }
+    fragment float4 srGroundSceneFragment(GroundOut in [[stage_in]], constant float4 *v [[buffer(0)]], constant float4 *s [[buffer(1)]], texture2d<float> puddles [[texture(0)]]) {
+        constexpr sampler strip(address::clamp_to_edge, filter::linear);
+        float2 px = in.position.xy / v[14].y;
+        float below = px.y - v[14].x;
+        if (below <= 0.0) return float4(0.0);
+        float z = v[14].z * v[9].w / max(below, 0.5), sx = (px.x - v[6].w * 0.5) / v[9].w;
+        float2 p = float2(sx * z + v[5].w, -(z + v[4].w) - v[9].z);
+        float lit = 1.0;
+        if (s[2].z > 0.001) {
+            float tall = s[2].y, seen = s[2].z, k = v[9].w / max(-v[8].w - v[9].z - v[4].w, 0.5), t = tall * k;
+            float2 foot = float2(v[6].w * 0.5 + (v[8].z - v[5].w) * k, v[14].x + v[14].z * k - t * 0.008), q = (px - foot) / t;
+            // 顺着主光倒下去的一条：脚边最实，到头化掉，越远越散
+            float2 way = float2(s[1].x, -s[1].y), a = p - v[8].zw;
+            float u = dot(a, way) / (s[1].z * tall), w = abs(a.x * way.y - a.y * way.x) / tall, blur = 2.6 / s[2].x + 0.10 * clamp(u, 0.0, 1.0);
+            float fade = u < 0.55 ? mix(1.0, 0.45, clamp(u / 0.55, 0.0, 1.0)) : 0.45 * clamp((1.0 - u) / 0.45, 0.0, 1.0);
+            lit *= 1.0 - seen * s[1].w * fade * smoothstep(-0.04, 0.03, u) * (1.0 - smoothstep(0.27 - blur, 0.27 + blur, w));
+            // 脚底：一大片淡的，两只脚各一小块实的，贴着脚边一道最黑的
+            lit *= 1.0 - seen * 0.50 * soft(length(q / float2(0.56, 0.125)));
+            lit *= 1.0 - seen * 0.85 * soft(length((q - float2(0.16, 0.0)) / float2(0.20, 0.045)));
+            lit *= 1.0 - seen * 0.85 * soft(length((q + float2(0.16, 0.0)) / float2(0.20, 0.045)));
+            lit *= 1.0 - seen * 0.80 * soft(length(q / float2(0.36, 0.036)));
+        }
+        // 骰子贴地的影由骰子那一层画，这里补顺着主光歪出去的一片软的，和它照亮的那一摊
+        float r = s[2].w, rests = v[0].w;
+        lit *= 1.0 - rests * s[1].w * 0.9 * soft(length((p - v[8].xy - float2(s[1].x, -s[1].y) * r * 0.75) / (r * float2(1.45, 1.16))));
+        float2 e = (p - v[8].xy - float2(0.0, -1.0)) / float2(3.4, 4.6);
+        float3 add = s[3].rgb * exp(-dot(e, e)) * rests * lit;
+        if (s[3].w > 0.5) {
+            float ring = 0.0;
+            for (int i = 10; i < 14; i++) {
+                float a = v[i].z;
+                if (a < 0.0 || a > 1.0) continue;
+                float w = (length(p - v[i].xy) - a * 11.0) / (0.18 + a * 0.6);
+                ring += v[i].w * exp(-w * w) * (1.0 - a);
+            }
+            if (ring > 0.002) add += float3(0.16, 0.17, 0.18) * min(ring, 1.0) * 0.8 * puddles.sample(strip, (px - s[0].xy) / s[0].zw).a;
+        }
+        return float4(add, 1.0 - lit);
     }
 
     // 纸本远处那座折纸的城。每个角两组数：x 高 远近 哪一面亮 ｜ 沿纸走了多远 这一处纸多高 编号 第几排
