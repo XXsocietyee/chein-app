@@ -80,6 +80,8 @@ struct PublishActivityScreen: View {
     @State private var denyReason: String?
     /// Server / local reason under 活动尚未发布.
     @State private var failNote: CheinCopy?
+    /// The send's answer was lost: no 重试 that could create the event twice; 我的项目 shows whether it arrived.
+    @State private var unconfirmed = false
     /// Live cover: the photo picker, the picked item, the upload in flight and the uploaded picture's bytes
     /// (shown in place of the asset picture while `cover` is the uploaded URL).
     @State private var coverPicking = false
@@ -277,9 +279,10 @@ struct PublishActivityScreen: View {
             // Prototype r2: R.empty(lock, 需要主理人身份) with the one action 申请成为主理人.
             L18Cuv(
                 icon: "lock.fill",
-                title: CheinCopy(zh: "需要主理人身份", en: "Club directors only"),
-                detail: denyReason.map { CheinCopy(zh: $0, en: "Only directors can publish events") } ?? CheinCopy(zh: "主理人才能发布单场活动", en: "Only directors can publish events"),
-                button: CheinCopy(zh: "申请成为主理人", en: "Become a director")
+                title: CheinCopy(zh: "需要主理人身份", en: "Hosts only"),
+                // Our own words, never the server's reason.
+                detail: CheinCopy(zh: "主理人才能发布单场活动", en: "Only hosts can publish events"),
+                button: CheinCopy(zh: "申请成为主理人", en: "Become a host")
             ) {
                 pushPage("club-apply")
             }
@@ -336,8 +339,10 @@ struct PublishActivityScreen: View {
     /// muted (40 %) until the step is complete, still tappable so it can point at what is missing. While publishing
     /// the label gives way to a spinner and the note sits above it.
     private func stepDock(_ index: Int) -> some View {
-        let ready = stepErrors(index).isEmpty
-        let title = index < 2 ? CheinCopy(zh: "下一步", en: "Next") : CheinCopy(zh: "发布", en: "Publish")
+        // The answer was lost: the bar opens 我的项目 instead of 发布, which could create the event twice.
+        let check: Bool = index == 2 && unconfirmed && live == "failed"
+        let ready = check || stepErrors(index).isEmpty
+        let title = check ? CheinCopy(zh: "去我的项目", en: "Go to My projects") : index < 2 ? CheinCopy(zh: "下一步", en: "Next") : CheinCopy(zh: "发布", en: "Publish")
         return VStack(spacing: CheinRadius.xs) {
             if busy && index == 2 {
                 L18Label(copy: CheinCopy(zh: "正在发布，请稍候", en: "Publishing, please wait"), style: .caption, color: CheinColor.textSecondary, align: .center)
@@ -346,7 +351,7 @@ struct PublishActivityScreen: View {
             }
             ZStack {
                 CheinButton(busy ? "" : title.text(lang), haptic: ready ? .medium : .warning) {
-                    if index < 2 { go(index + 1) } else { submit() }
+                    if check { checkProjects() } else if index < 2 { go(index + 1) } else { submit() }
                 }
                 .opacity(ready || busy ? 1 : 0.4)
                 // Kept enabled while publishing for the full-brightness spinner: no tap (and no haptic) reaches it,
@@ -462,7 +467,7 @@ struct PublishActivityScreen: View {
             choice("tpl", CheinCopy(zh: "选择模板", en: "Choose a template"), required: false, icon: "chevron.right", a11y: CheinCopy(zh: "选择模板", en: "Choose a template")) {
                 if let game = gameList.first(where: { $0.id == template }) {
                     HStack(spacing: CheinRadius.s - 2) {
-                        CheinPicture(game.cover)
+                        L18PACover(path: game.cover)
                             .frame(width: CheinSpace.hit - CheinRadius.xs, height: CheinSpace.hit - CheinRadius.xs)
                             .clipShape(CheinRadius.continuous(CheinRadius.xs))
                         value(game.title)
@@ -565,7 +570,7 @@ struct PublishActivityScreen: View {
                 .padding(.bottom, CheinRadius.xs)
                 .accessibilityAddTraits(.isHeader)
             if registered {
-                L18Label(copy: CheinCopy(zh: "已登记。如需变更实名信息，请联系平台客服。", en: "Registered. To change your verified identity, contact platform Support."), style: .footnote, color: CheinColor.textSecondary)
+                L18Label(copy: CheinCopy(zh: "已登记。如需变更实名信息，请联系平台客服。", en: "Registered. To change your verified identity, contact platform support."), style: .footnote, color: CheinColor.textSecondary)
                     .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
                     .padding(.bottom, CheinRadius.s + 2)
             } else {
@@ -828,15 +833,21 @@ struct PublishActivityScreen: View {
 
     private var failedBanner: some View {
         HStack(alignment: .top, spacing: CheinRadius.s - 2) {
-            Image(systemName: "exclamationmark.triangle")
+            // A lost answer is not an error: grey, not red.
+            Image(systemName: unconfirmed && live == "failed" ? "clock" : "exclamationmark.triangle")
                 .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(CheinColor.destructive)
+                .foregroundStyle(unconfirmed && live == "failed" ? CheinColor.textSecondary : CheinColor.destructive)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+                if unconfirmed && live == "failed" {
+                    L18Label(copy: CheinCopy(zh: "发布结果暂未确认", en: "Result not confirmed yet"), style: .subhead, weight: .semibold)
+                    L18Label(copy: CheinCopy(zh: "请稍后在我的项目查看，不要重复提交", en: "Check My projects shortly instead of submitting again."), style: .footnote, color: CheinColor.textSecondary)
+                } else {
                 L18Label(copy: live == "net-fail" ? CheinCopy(zh: "保存失败，请重试", en: "Save failed. Please try again") : CheinCopy(zh: "活动尚未发布", en: "Event not published yet"), style: .subhead, weight: .semibold)
                 L18Label(copy: live == "net-fail" ? CheinCopy(zh: "还没确认是否保存成功，再提交一次即可，不会重复保存", en: "Save isn't confirmed yet. Submit again — it won't be saved twice.") : (failNote ?? CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again.")), style: .footnote, color: CheinColor.destructive)
                 L18PASmallButton(title: L18Copy.retry, tone: .danger, haptic: .warning, action: submit)
                     .padding(.top, CheinRadius.xs / 2)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1317,7 +1328,7 @@ struct PublishActivityScreen: View {
                         icon: "tray",
                         title: CheinCopy(zh: "还没有可用模板", en: "No templates available yet"),
                         detail: nil,
-                        button: CheinCopy(zh: "创建节点玩法", en: "Create node game"),
+                        button: CheinCopy(zh: "创建节点玩法", en: "Create stop game"),
                         busy: false
                     ) {
                         sheet = nil
@@ -1357,7 +1368,7 @@ struct PublishActivityScreen: View {
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .topLeading) {
-                    CheinPicture(item.cover)
+                    L18PACover(path: item.cover)
                         .aspectRatio(4 / 3, contentMode: .fit)
                         .frame(maxWidth: .infinity)
                     if item.review {
@@ -1370,7 +1381,7 @@ struct PublishActivityScreen: View {
                 }
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     L18Label(copy: item.title, style: .footnote, weight: .semibold)
-                    L18Label(copy: item.mins > 0 ? CheinCopy(zh: "\(item.peopleZH) · \(item.mins)分钟", en: "\(item.peopleEN) · \(item.mins) min") : CheinCopy(zh: item.peopleZH, en: item.peopleEN), style: .caption, color: CheinColor.textTertiary)
+                    L18Label(copy: L18PALive.caption(people: CheinCopy(zh: item.peopleZH, en: item.peopleEN), minutes: item.mins), style: .caption, color: CheinColor.textTertiary)
                 }
                 .padding(.horizontal, CheinRadius.s - 2)
                 .padding(.top, CheinRadius.xs)
@@ -1482,7 +1493,10 @@ struct PublishActivityScreen: View {
             L18PAAvatar(name: person.name, avatar: nil, size: CheinSpace.hit - CheinRadius.xs / 2, radius: CheinSpace.hit / 2, style: .subhead)
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 L18Label(copy: person.name, style: .subhead, weight: .medium)
-                L18Label(copy: CheinCopy(zh: "关注：\(person.follow.zh)", en: "Following: \(person.follow.en)"), style: .caption, color: CheinColor.textTertiary)
+                // No follow count from the server: no line (never `关注：—`).
+                if !person.follow.zh.isEmpty {
+                    L18Label(copy: CheinCopy(zh: "关注：\(person.follow.zh)", en: "Following: \(person.follow.en)"), style: .caption, color: CheinColor.textTertiary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if person.blocked {
@@ -1691,6 +1705,13 @@ struct PublishActivityScreen: View {
         l18Leave(popAction, dismiss)
     }
 
+    /// After a lost answer: 我的项目 shows whether the event arrived; back here the form can be sent again.
+    private func checkProjects() {
+        pushPage("my-projects", state: "activities")
+        unconfirmed = false
+        live = "step3"
+    }
+
     private func submit() {
         guard !busy else { return }
         focus = nil
@@ -1738,7 +1759,7 @@ struct PublishActivityScreen: View {
         }
         guard let raw, !raw.isEmpty else {
             warnTick += 1
-            report(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one."))
+            report(CheinCopy(zh: "这张照片读取失败，请换一张", en: "Couldn't read that photo. Try another one"))
             return
         }
         coverUploading = true
@@ -1761,15 +1782,10 @@ struct PublishActivityScreen: View {
             report(CheinCopy(zh: "当前账号暂不能上传活动封面", en: "This account can't upload event covers yet"))
         case .locked:
             warnTick += 1
-            report(CheinCopy(zh: "上一次封面上传结果未确认，请稍后再试", en: "The last cover upload isn't confirmed yet. Try again later."))
+            report(CheinCopy(zh: "上一次封面上传结果未确认，请稍后再试", en: "The last cover upload isn't confirmed yet. Try again later"))
         case .failed(let message):
             warnTick += 1
-            if let message, !message.isEmpty {
-                // The server's reason is Chinese only: an English reader gets our own line.
-                report(CheinCopy(zh: message, en: "Cover upload failed. Try again."))
-            } else {
-                report(CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again."))
-            }
+            report(L18Reason.words(message, else: CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again")))
         }
     }
 
@@ -1782,22 +1798,24 @@ struct PublishActivityScreen: View {
 
     private var gameList: [L18PAData.Game] {
         guard let liveGames else { return liveData != nil ? [] : L18PAData.games }
+        // The row's own cover, players, minutes and 审核中, as the server sends them.
         return liveGames.map { option in
             L18PAData.Game(id: String(option.id), title: CheinCopy(zh: option.name, en: option.name),
-                           peopleZH: option.detail, peopleEN: option.detail, mins: 0, review: false, cover: "")
+                           peopleZH: option.detail, peopleEN: option.detail, mins: option.minutes ?? 0, review: option.reviewing,
+                           cover: option.picture ?? "")
         }
     }
 
     private var peopleList: [L18PAData.Person] {
         guard let livePeople else { return liveData != nil ? [] : L18PAData.people }
         return livePeople.map { option in
-            L18PAData.Person(id: String(option.id), name: CheinCopy(zh: option.name, en: option.name),
+            L18PAData.Person(id: String(option.id), name: L18PALive.name(option.name),
                              follow: CheinCopy(zh: option.detail, en: option.detail))
         }
     }
 
     private func personName(_ id: String) -> CheinCopy {
-        peopleList.first { $0.id == id }?.name ?? CheinCopy(zh: id, en: id)
+        peopleList.first { $0.id == id }?.name ?? L18PALive.name("")
     }
 
     /// Live gate: publish_precheck decides normal / no-permission / signed-out / error, then the pickers load.
@@ -1900,12 +1918,15 @@ struct PublishActivityScreen: View {
             denyReason = reason
             live = "no-permission"
         case .failed(let message):
-            // The server's reason is Chinese only: an English reader gets our own line.
-            failNote = message.map { CheinCopy(zh: $0, en: "Couldn’t publish the event. Try again.") }
+            // Why it was refused, when the answer says so; else 发布失败，请重试.
+            failNote = L18Reason.words(message, else: CheinCopy(zh: "发布失败，请重试", en: "Couldn't publish. Please try again."))
+            unconfirmed = false
             warnTick += 1
             live = "failed"
         case .unknown:
-            failNote = CheinCopy(zh: "发布结果暂未确认，请稍后在我的项目查看", en: "We couldn't confirm the result yet. Check My projects shortly.")
+            // Not "not published": the answer was lost. No 重试 (it could create a second event).
+            failNote = nil
+            unconfirmed = true
             warnTick += 1
             live = "failed"
         }
@@ -2775,5 +2796,42 @@ private struct L18PACoverPicture: View {
         #else
         CheinPicture(path)
         #endif
+    }
+}
+
+/// publish-activity's live rows: our own words where the server sends none.
+enum L18PALive {
+    /// A person without a nickname is 城瘾玩家 / Chein player.
+    static func name(_ raw: String) -> CheinCopy {
+        let text: String = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? CheinCopy(zh: "城瘾玩家", en: "Chein player") : CheinCopy(zh: text, en: text)
+    }
+
+    /// `2-4 人 · 30分钟` as the approved card writes it; a missing part is left out (no leftover dot).
+    static func caption(people: CheinCopy, minutes: Int) -> CheinCopy {
+        func line(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " · ") }
+        let zh: String = line([people.zh, minutes > 0 ? "\(minutes)分钟" : ""])
+        let en: String = line([people.en, minutes > 0 ? "\(minutes) min" : ""])
+        return CheinCopy(zh: zh, en: en)
+    }
+}
+
+/// A template cover: the server's picture, the bundled one, or (none) a quiet dark tile with the template symbol,
+/// never an empty bright box.
+struct L18PACover: View {
+    var path: String
+
+    var body: some View {
+        if path.isEmpty {
+            ZStack {
+                CheinColor.raised
+                Image(systemName: "sparkles")
+                    .font(.chein(.title3))
+                    .foregroundStyle(CheinColor.textSecondary)
+            }
+            .accessibilityHidden(true)
+        } else {
+            L18LivePicture(path: path)
+        }
     }
 }
