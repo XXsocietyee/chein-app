@@ -478,6 +478,20 @@ public extension U3ChatLiveData {
 public enum U3ChatLive {
     public static var data: (any U3ChatLiveData)? { CheinData.resolve((any U3ChatLiveData).self) }
 
+    #if DEBUG
+    /// The scripted chat of a CheinHost picture state (`U3ChatLiveSample`): its photo messages read their bytes here,
+    /// since nothing is registered in the host. Only the picture view asks it.
+    nonisolated(unsafe) static var samplePictures: (any U3ChatLiveData)?
+    #endif
+
+    /// Where a photo message's bytes come from.
+    static var pictureSource: (any U3ChatLiveData)? {
+        #if DEBUG
+        if let samplePictures { return samplePictures }
+        #endif
+        return data
+    }
+
     static let prefix = "live-"
     static let picturePrefix = "live-picture:"
     /// A live card has no bundled cover.
@@ -603,7 +617,7 @@ struct U3ChatLivePhoto: View {
             }
             .accessibilityHidden(true)
             .task(id: path) {
-                let bytes = await U3ChatLive.data?.picture(messageID: ids.message, conversationID: ids.conversation)
+                let bytes = await U3ChatLive.pictureSource?.picture(messageID: ids.message, conversationID: ids.conversation)
                 #if canImport(UIKit)
                 if let bytes, let decoded = UIImage(data: bytes) {
                     image = decoded
