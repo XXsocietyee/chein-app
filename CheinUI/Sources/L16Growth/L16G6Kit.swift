@@ -218,13 +218,8 @@ struct L16StatGrid: View {
                 }
             }
         }
-        .background {
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { rowWidth = proxy.size.width }
-                    .onChange(of: proxy.size.width) { _, width in rowWidth = width }
-            }
-        }
+        // The row's own width, for `rowSize` (before the side padding below).
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
     }
