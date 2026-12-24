@@ -76,20 +76,9 @@ struct L14Footer<Content: View>: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, bottomPadding)
             .frame(maxWidth: .infinity)
-            .background {
-                // `.ticketing-b-foot`: content fades out under the bar (clear → page ground by 35%).
-                LinearGradient(
-                    stops: [
-                        Gradient.Stop(color: CheinColor.ground.opacity(0), location: 0),
-                        Gradient.Stop(color: CheinColor.ground, location: 0.35)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .padding(.top, -CheinSpace.side)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-            }
+            // `.ticketing-b-foot`, K3: the kit fade (clear over 36 pt, page ground below) instead of an own gradient
+            // that left the top 35% of the bar clear, so rows could be read beside the buttons.
+            .cheinBottomFade(overlapping: CheinRadius.s)
     }
 }
 

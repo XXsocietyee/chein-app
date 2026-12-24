@@ -744,7 +744,8 @@ struct L21RulesSheet: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, 10)
                 .padding(.bottom, 4)
-                .background(palette.sheet.ignoresSafeArea(edges: .bottom))
+                // The rules sheet is drawn on the palette's sheet ground.
+                .cheinBottomFade(overlapping: 10, ground: palette.sheet)
             }
             .background(palette.sheet.ignoresSafeArea())
             .l21LargeTitle(false)

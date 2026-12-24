@@ -105,10 +105,11 @@ struct L02MIIndustrySheet: View {
                 .padding(.bottom, CheinSpace.side + CheinRadius.xs / 4)
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             CheinButton(L02Copy.confirm.text(lang), action: onDone)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.side)
+                .cheinBottomFade(ground: CheinColor.surface)
         }
         .overlay(alignment: .top) {
             L02MISheetToast(text: note)
@@ -173,10 +174,11 @@ struct L02MIHoursSheet: View {
             }
             .animation(CheinMotion.glass, value: problem)
         }
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             CheinButton(L02Copy.done.text(lang), action: finish)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, CheinSpace.side)
+                .cheinBottomFade(ground: CheinColor.surface)
         }
         .cheinHaptic(.error, trigger: fail)
         .onAppear {

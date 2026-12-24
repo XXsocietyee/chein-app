@@ -713,7 +713,7 @@ struct L17ReportSheet: View {
             .padding(.horizontal, L17Metric.inset)
             .padding(.top, L17Metric.inset)
         }
-        .l17BottomBar {
+        .l17BottomBar(overlapping: L17Metric.inset) {
             Group {
                 if busy {
                     ProgressView()

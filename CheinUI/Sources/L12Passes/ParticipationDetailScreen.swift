@@ -314,7 +314,10 @@ struct ParticipationDetailScreen: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
-        .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { if showsDock { bar } }
+        .safeAreaInset(edge: .bottom, spacing: L12Metric.none) {
+            // QA-150: inside a stack the absent dock takes no height.
+            VStack(spacing: 0) { if showsDock { bar } }
+        }
     }
 
     /// proto `pd` 路线: the numbered stops (起点 / 终点), done count, then the gift line. Sample records only — the

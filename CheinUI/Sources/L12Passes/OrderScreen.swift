@@ -93,7 +93,10 @@ struct MarketPassOrderScreen: View {
                 .animation(CheinMotion.push, value: live)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: L12Metric.none) { dock }
+            .safeAreaInset(edge: .bottom, spacing: L12Metric.none) {
+                // QA-150: inside a stack an absent dock takes no height.
+                VStack(spacing: 0) { dock }
+            }
         }
         .cheinHaptic(.warning, trigger: warnTick)
         .cheinHaptic(.success, trigger: settled)

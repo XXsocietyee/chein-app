@@ -95,7 +95,7 @@ struct L17MyProjects: View {
         .refreshable { await refresh() }
         .task(id: tab) { await load(tab) }
         .overlay(alignment: .bottom) { undoLayer }
-        .l17BottomBar {
+        .l17BottomBar(overlapping: 10) {
             if showsDock { dock }
         }
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
@@ -1273,7 +1273,7 @@ struct L17ProjectDetail: View {
             }
         }
         .coordinateSpace(.named(L17ProjScrollKey.space))
-        .l17BottomBar {
+        .l17BottomBar(overlapping: 10) {
             if hasPrimary {
                 primary
                     .padding(.horizontal, L17Metric.inset)

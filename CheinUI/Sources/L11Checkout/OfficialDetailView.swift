@@ -96,7 +96,9 @@ struct OfficialDetailView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsContent { dock }
+            VStack(spacing: 0) {
+                if showsContent { dock }
+            }
         }
         .l11Nav(title: shell ? t("官方活动", "Official event") : "", showsTitle: shell, back: { store.pop() }) {
             if showsContent {

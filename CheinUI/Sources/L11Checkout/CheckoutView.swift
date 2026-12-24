@@ -75,7 +75,9 @@ struct CheckoutView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsBody && !typeSize.isAccessibilitySize { payBar }
+            VStack(spacing: 0) {
+                if showsBody && !typeSize.isAccessibilitySize { payBar }
+            }
         }
         .overlay {
             if let notice { noticeAlert(notice) }
