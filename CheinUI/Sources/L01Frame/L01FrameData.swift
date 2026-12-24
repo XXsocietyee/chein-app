@@ -277,6 +277,8 @@ public protocol L01FrameData: AnyObject {
     /// 首页 印章册: the account's newest stamps from the same album (the passport's 集邮册, `api/roam/stamp/list`), at
     /// most `limit`, with the album's total. `.empty` when the player has none.
     func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals>
+    /// 主页 › 帖文: the signed-in player's own published posts (the reader of 个人主页's posts).
+    func l01OwnPosts() async -> CheinLoad<[L01LivePost]>
 }
 
 public extension L01FrameData {
@@ -289,6 +291,7 @@ public extension L01FrameData {
     func l01LocatedCity() async -> String? { nil }
     func l01StampTotal() async -> CheinLoad<Int> { .failed(message: "") }
     func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals> { .failed(message: "") }
+    func l01OwnPosts() async -> CheinLoad<[L01LivePost]> { .failed(message: "") }
 }
 
 /// 首页 印章册: stamps the player really has (album rows, newest first) and the album total.

@@ -90,25 +90,42 @@ final class L01FrameLive: L01FrameData {
         let viewer: Int? = session.account?.id
         let posts: [L01LivePost] = page.items
             .filter { !$0.showsSelfOnlyRejection }
-            .map { post in
-                L01LivePost(
-                    id: String(post.id),
-                    author: L01FrameLive.nonempty(post.nickname) ?? "",
-                    topic: L01FrameLive.nonempty(post.clubName) ?? L01FrameLive.nonempty(post.address),
-                    createTime: post.createTime,
-                    body: post.contents ?? "",
-                    likes: post.likeCount,
-                    comments: post.commentCount,
-                    reposts: post.repostCount,
-                    verified: post.verified,
-                    photoURLs: post.images.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
-                    avatarURL: L01FrameLive.nonempty(post.avatar),
-                    authorID: post.memberID > 0 ? post.memberID : nil,
-                    mine: viewer.map { $0 > 0 && $0 == post.memberID } ?? false,
-                    liked: post.isLiked == 1
-                )
-            }
+            .map { L01FrameLive.livePost($0, viewer: viewer) }
         return posts.isEmpty ? .empty : .loaded(posts)
+    }
+
+    private static func livePost(_ post: SquarePost, viewer: Int?) -> L01LivePost {
+        L01LivePost(
+            id: String(post.id),
+            author: L01FrameLive.nonempty(post.nickname) ?? "",
+            topic: L01FrameLive.nonempty(post.clubName) ?? L01FrameLive.nonempty(post.address),
+            createTime: post.createTime,
+            body: post.contents ?? "",
+            likes: post.likeCount,
+            comments: post.commentCount,
+            reposts: post.repostCount,
+            verified: post.verified,
+            photoURLs: post.images.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+            avatarURL: L01FrameLive.nonempty(post.avatar),
+            authorID: post.memberID > 0 ? post.memberID : nil,
+            mine: viewer.map { $0 > 0 && $0 == post.memberID } ?? false,
+            liked: post.isLiked == 1
+        )
+    }
+
+    /// 主页 › 帖文 (decision 7, 12-24): the same reader as 个人主页's own posts (`L15AccountProfileLive.selfPosts`,
+    /// `ProfileAuthorPostsRefreshController`), drawn with the feed's card.
+    func l01OwnPosts() async -> CheinLoad<[L01LivePost]> {
+        guard let session, let owner = session.account?.id, owner > 0 else { return .failed(message: L01LiveFail.signedOut) }
+        let accountReader: SocialAccountSessionReader = session.socialAccountReader
+        let squareReader = session.squareReader
+        let controller = ProfileAuthorPostsRefreshController()
+        await controller.refresh(memberID: owner, accountReader: accountReader, squareReader: squareReader)
+        guard controller.error == nil, session.account?.id == owner else { return .failed(message: "") }
+        let context = ProfileAuthorPostsContext(memberID: owner, accountReader: accountReader, squareReader: squareReader)
+        let posts: [SquarePost] = controller.visibleRows(for: context)
+        let rows = posts.map { L01FrameLive.livePost($0, viewer: owner) }
+        return rows.isEmpty ? .empty : .loaded(rows)
     }
 
     // MARK: 模板

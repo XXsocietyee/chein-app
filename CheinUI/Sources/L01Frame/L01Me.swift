@@ -365,7 +365,7 @@ struct MeRoot: View {
                 CheinPaperA1Row(title: t("个人简介", "Bio"), sub: t("喜欢在城市里慢慢走的人。", "For people who like to wander the city slowly."),
                                 dense: true, action: { session.open("profile-edit") })
                 CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true,
-                                action: { session.open("city-picker") }) { Text(verbatim: L01Fixtures.city.text(lang)) }
+                                action: { session.open("profile-edit") }) { Text(verbatim: L01Fixtures.city.text(lang)) }
                 CheinPaperA1Row(title: t("加入城瘾", "Joined Chein"), dense: true, chevron: false, divider: true,
                                 action: nil) { Text(verbatim: t("2026 年 8 月", "Aug 2026")) }
             }

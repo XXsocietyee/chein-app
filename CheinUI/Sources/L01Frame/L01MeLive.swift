@@ -19,6 +19,9 @@ struct L01MeLive: View {
     @State private var live: CheinLoad<L01LiveProfile> = .loading
     /// Set only while the pass is for sale to this member (US App Store).
     @State private var pass: CheinPassEntry?
+    /// 帖文 tab: the player's own published posts (the reader of 个人主页's posts); nil until the tab is first shown.
+    @State private var ownPosts: CheinLoad<[L01LivePost]>?
+    @State private var ownPostsOwner: Int?
 
     /// #Preview only: a loaded profile so the canvas shows the reference state without a provider.
     var previewProfile: L01LiveProfile?
@@ -69,6 +72,12 @@ struct L01MeLive: View {
                 await load()
             }
         }
+        .task(id: "\(account.id) \(session.meTab == 2)") {
+            guard session.meTab == 2, previewProfile == nil else { return }
+            guard ownPosts == nil || ownPostsOwner != account.id else { return }
+            ownPostsOwner = account.id
+            await loadPosts()
+        }
         .task(id: account.id) {
             pass = nil
             guard previewProfile == nil, let entry = await CheinPassSale.data?.passEntry(), !Task.isCancelled else { return }
@@ -87,6 +96,17 @@ struct L01MeLive: View {
         let result = await provider.l01Profile()
         guard !Task.isCancelled else { return }
         live = result
+    }
+
+    private func loadPosts() async {
+        guard let provider = L01Live.provider else {
+            ownPosts = .failed(message: "")
+            return
+        }
+        ownPosts = .loading
+        let result = await provider.l01OwnPosts()
+        guard !Task.isCancelled else { return }
+        ownPosts = result
     }
 
     private func number(_ value: Int?) -> String {
@@ -199,7 +219,7 @@ struct L01MeLive: View {
                 symbol: "ticket",
                 title: t("还没有订单", "No orders yet"),
                 actionTitle: t("去逛逛", "Browse")
-            ) { session.open("topic-list") }
+            ) { session.select(tab: .home) }
         }
     }
 
@@ -260,13 +280,37 @@ struct L01MeLive: View {
 
     // MARK: 帖文
 
+    /// zzz-a1-roots-1219f.js `pPosts`: 已发布 with the player's own posts in the feed's renderer; empty is 还没有帖文.
+    /// 草稿 has no live source, so that section is left out.
+    @ViewBuilder
     private var posts: some View {
-        CheinPaperUnavailable(
-            symbol: "bubble.left.and.bubble.right",
-            title: t("我的帖文", "My posts"),
-            detail: t("草稿和已发布的帖文", "Drafts and published posts"),
-            actionTitle: t("查看", "View")
-        ) { session.open("my-posts") }
+        switch ownPosts {
+        case .loaded(let rows)?:
+            let cards = rows.map(PostFeedPage.card)
+            VStack(alignment: .leading, spacing: 0) {
+                CheinPaperHead(t("已发布", "Published"))
+                    .padding(.top, 24)
+                ForEach(Array(cards.enumerated()), id: \.element.id) { i, card in
+                    VStack(spacing: 0) {
+                        L01ThreadCard(card: card)
+                        if i < cards.count - 1 { L01MeDivider() }
+                    }
+                }
+            }
+        case .empty?:
+            CheinPaperUnavailable(symbol: "bubble.left.and.bubble.right", title: t("还没有帖文", "No posts yet"))
+                .padding(.top, 24)
+        case .failed?:
+            CheinPaperUnavailable(
+                symbol: "wifi.slash",
+                title: t("帖文加载失败", "Couldn't load posts"),
+                actionTitle: t("重试", "Retry")
+            ) { Task { await loadPosts() } }
+            .padding(.top, 24)
+        case .loading?, nil:
+            L01ClubsSkeleton(kind: .list)
+                .padding(.top, 24)
+        }
     }
 
     // MARK: 关于
@@ -276,7 +320,8 @@ struct L01MeLive: View {
         return CheinPaperList(radius: CheinPaperMetric.a1Radius) {
             CheinPaperA1Row(title: t("个人简介", "Bio"), sub: intro.isEmpty ? t("还没有填写简介", "No bio yet") : intro, dense: true,
                           action: { session.open("profile-edit") })
-            CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("city-picker") }) {
+            // Decision 7: the profile's city is edited in 编辑资料 (the home city is chosen on 首页).
+            CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("profile-edit") }) {
                 Text(verbatim: profile?.city ?? "—")
             }
             if let joined = L01MeFormat.joined(profile?.joinDate, lang: lang) {
