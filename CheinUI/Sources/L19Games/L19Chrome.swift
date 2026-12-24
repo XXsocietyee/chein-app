@@ -389,6 +389,8 @@ struct L19IconButton: View {
 struct L19OutcomeBanner: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    /// The last outcome read out: VoiceOver hears each one once.
+    @State private var spokenTick: Int?
 
     var body: some View {
         if let outcome = model.outcome {
@@ -397,6 +399,12 @@ struct L19OutcomeBanner: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 .padding(CheinSpace.side)
                 .task(id: model.outcomeTick) {
+                    if spokenTick != model.outcomeTick {
+                        spokenTick = model.outcomeTick
+                        #if os(iOS)
+                        AccessibilityNotification.Announcement(outcome.text(lang)).post()
+                        #endif
+                    }
                     try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
                     model.outcome = nil
                 }

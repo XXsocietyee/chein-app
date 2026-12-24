@@ -86,6 +86,8 @@ struct L19FinishRecordView: View {
                         L19BlockSkeleton(height: CheinSpace.rowHeight * 3)
                         L19BlockSkeleton(height: CheinSpace.rowHeight * 2)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(L19LiveCopy.loading.text(lang)))
                     .padding(CheinSpace.side)
                     .padding(.top, CheinSpace.rowHeight)
                     CheinBackButton { model.back() }
