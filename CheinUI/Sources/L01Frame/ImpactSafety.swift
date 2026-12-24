@@ -733,7 +733,7 @@ struct ImpactMonthPage: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(
             zh: "这个月你走了 \(month.km) 公里，光顾了 \(month.shops) 家独立小店",
-            en: "This month you walked \(month.km) km and supported \(month.shops) independent shops"
+            en: "This month you walked \(month.km) km and supported \(month.shops) independent \(month.shops == 1 ? "shop" : "shops")"
         ).text(lang)))
     }
 
@@ -903,7 +903,7 @@ struct ImpactMonthPage: View {
                     HStack(spacing: 0) {
                         G1BRow(
                             title: CheinCopy(zh: "外滩夜行俱乐部", en: "Bund Night Walk Club"),
-                            subtitle: CheinCopy(zh: "一起走了 \(month.club) 次", en: "\(month.club) walks together"),
+                            subtitle: CheinCopy(zh: "一起走了 \(month.club) 次", en: "\(month.club) \(month.club == 1 ? "walk" : "walks") together"),
                             chevron: false,
                             action: { session.open(CheinLink.to("club-detail"), params: ["id": "c1"]) }
                         ) {
@@ -1076,14 +1076,14 @@ struct ImpactCardSheet: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(
             zh: "足迹卡：\(month.km) 公里，\(month.shops) 家独立小店，\(month.years) 个建筑年份",
-            en: "Share card: \(month.km) km, \(month.shops) independent shops, \(month.years) building years"
+            en: "Share card: \(month.km) km, \(month.shops) independent \(month.shops == 1 ? "shop" : "shops"), \(month.years) building \(month.years == 1 ? "year" : "years")"
         ).text(lang)))
     }
 
     private var cardShops: Text {
         let count = Text(" \(month.shops) ").font(.chein(.title3, weight: .heavy)).fontDesign(.default).foregroundStyle(CheinColor.warning)
         if lang == .en {
-            return Text("and") + count + Text("independent shops along the way")
+            return Text("and") + count + Text(month.shops == 1 ? "independent shop along the way" : "independent shops along the way")
         }
         return Text("一路光顾了") + count + Text("家独立小店")
     }

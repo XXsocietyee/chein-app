@@ -413,7 +413,14 @@ enum L04Copy {
     static let increase = c("增加", "Increase")
     static func goalCount(_ n: Int) -> CheinCopy { c("\(n) 个", n == 1 ? "1 goal" : "\(n) goals") }
     static func goalLine(_ progress: Int, _ target: Int, _ unit: CheinCopy, _ lang: CheinLang) -> String {
-        "\(progress) / \(target) \(unit.text(lang))"
+        "\(progress) / \(target) \(lang == .en ? goalUnitEN(unit, target) : unit.text(lang))"
+    }
+    /// English goal unit for a target of one: "1 / 1 route", not "1 / 1 routes".
+    static func goalUnitEN(_ unit: CheinCopy, _ target: Int) -> String {
+        guard target == 1 else { return unit.en }
+        if unit.en == routeUnit.en { return "route" }
+        if unit.en == exploreDays.en { return "exploration day" }
+        return unit.en
     }
 
     static let pickDay = c("换一天", "Pick another day")

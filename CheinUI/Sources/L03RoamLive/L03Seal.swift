@@ -10,7 +10,7 @@ enum L03SealText {
     static let arriveTitle = CheinCopy(zh: "到站，盖印", en: "Arrive and stamp")
     static let label = CheinCopy(zh: "城瘾", en: "Chein")
     static let passport = CheinCopy(zh: "漫游护照", en: "Roam passport")
-    static let unit = CheinCopy(zh: "枚", en: " stamps")
+    static func unit(_ count: Int) -> CheinCopy { CheinCopy(zh: "枚", en: count == 1 ? " stamp" : " stamps") }
     static let holdA11y = CheinCopy(zh: "，按住盖印", en: ", hold to stamp")
 }
 
@@ -164,7 +164,7 @@ struct L03SealStage: ViewModifier {
                         CheinRadius.continuous(L03Measure.tight / 2)
                             .fill(CheinColor.textPrimary)
                             .frame(width: CheinSpace.side, height: CheinSpace.side)
-                        Text("\(L03SealText.passport.text(lang)) \(chrome.seals)\(L03SealText.unit.text(lang))")
+                        Text("\(L03SealText.passport.text(lang)) \(chrome.seals)\(L03SealText.unit(chrome.seals).text(lang))")
                             .font(.chein(.footnote, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)

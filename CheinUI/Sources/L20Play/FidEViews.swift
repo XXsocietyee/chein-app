@@ -278,7 +278,7 @@ struct FidEPassportChip: View {
             CheinRadius.continuous(4)
                 .fill(CheinColor.textPrimary)
                 .frame(width: 16, height: 16)
-            Text(L20Copy.both("漫游护照 \(count) 枚", "Roam Passport · \(count) seals").text(lang))
+            Text(L20Copy.both("漫游护照 \(count) 枚", "Roam passport · \(count) \(count == 1 ? "stamp" : "stamps")").text(lang))
                 .font(.chein(.footnote, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
         }

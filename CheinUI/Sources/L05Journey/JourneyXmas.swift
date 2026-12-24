@@ -621,7 +621,7 @@ struct JourneyXmasCityPage: View {
         if route.rests > 0 {
             list.append((CheinCopy(
                 zh: "\(route.rests) 处可以歇脚、上洗手间、暖和一下",
-                en: "\(route.rests) places where you can rest, use the restroom, and warm up"
+                en: "\(route.rests) \(route.rests == 1 ? "place" : "places") where you can rest, use the restroom, and warm up"
             ), false))
         }
         list.append((CheinCopy(zh: "建议：\(city.best.zh)", en: "Tip: \(city.best.en)"), false))

@@ -119,10 +119,10 @@ struct JourneyPromoPage: View {
         let attributed: CheinCopy = countText(deal.attributed)
         let paid: CheinCopy = countText(deal.paid)
         var zh: String = "来源 " + attributed.zh + " · 已付 " + paid.zh
-        var en: String = "Sources " + attributed.en + " · Paid " + paid.en
+        var en: String = attributed.en + (deal.attributed == 1 ? " referral" : " referrals") + " · " + paid.en + " paid"
         if let refunded = deal.refunded, refunded > 0 {
             zh += " · 退款 \(refunded)"
-            en += " · Refunded \(refunded)"
+            en += " · \(refunded) refunded"
         }
         return CheinCopy(zh: zh, en: en)
     }

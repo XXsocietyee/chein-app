@@ -837,7 +837,7 @@ struct GoalsPage: View {
         if goal.id == "g1" { return L04Copy.c("2 / 5 条路线", "2 / 5 routes") }
         if goal.id == "g2" { return L04Copy.c("3 / 3 个探索日", "3 / 3 exploration days") }
         let done = goal.progressKnown ? "\(goal.progress)" : "—"
-        return L04Copy.c("\(done) / \(goal.target) \(goal.unit.zh)", "\(done) / \(goal.target) \(goal.unit.en)")
+        return L04Copy.c("\(done) / \(goal.target) \(goal.unit.zh)", "\(done) / \(goal.target) \(L04Copy.goalUnitEN(goal.unit, goal.target))")
     }
 
     private func goalMeta(_ goal: L04Goal) -> CheinCopy {

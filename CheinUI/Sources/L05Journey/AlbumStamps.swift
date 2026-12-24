@@ -313,7 +313,7 @@ private struct L05AlbCollage: View {
                     .font(.chein(.largeTitle, weight: .light))
                     .foregroundStyle(CheinColor.textPrimary)
                     .monospacedDigit()
-                L05Text(copy: CheinCopy(zh: "枚", en: "stamps"), style: .footnote, color: CheinColor.textSecondary)
+                L05Text(copy: CheinCopy(zh: "枚", en: stamps.count == 1 ? "stamp" : "stamps"), style: .footnote, color: CheinColor.textSecondary)
             }
             .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
             .padding(.vertical, 6)
