@@ -1201,9 +1201,9 @@ struct ClubApplyPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "主理人资格未确认", en: "Club manager qualification unconfirmed"),
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                         detail: CheinCopy(zh: "暂时无法确认当前账号的主理人资格，请重试", en: "Couldn't confirm this account can lead a club. Try again."),
-                        primary: CheinCopy(zh: "重新检查", en: "Recheck"),
+                        primary: L08Strings.retry,
                         primaryBusy: checking,
                         onPrimary: recheck
                     )
@@ -1997,8 +1997,8 @@ struct ClubCreatePage: View {
                 blocked(
                     L08FmStateBox(
                         symbol: "exclamationmark.triangle",
-                        title: CheinCopy(zh: "创建资格未确认", en: "Creation eligibility not confirmed"),
-                        primary: CheinCopy(zh: "重新检查", en: "Recheck"),
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        primary: L08Strings.retry,
                         primaryBusy: checking,
                         onPrimary: recheck,
                         secondary: CheinCopy(zh: "返回上一页", en: "Back to previous page"),

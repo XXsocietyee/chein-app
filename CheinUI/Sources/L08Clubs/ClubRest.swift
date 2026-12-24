@@ -522,6 +522,8 @@ struct ClubMinePage: View {
     /// Live mode only (`L08ClubsData`): `api/club/home`.
     @State private var home: L08LiveClubHome?
     @State private var liveStarted = false
+    /// Live: creation is closed for this build (`createEligibility` says `.closed`): no 创建俱乐部 entry at all.
+    @State private var createClosed = false
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
 
@@ -547,6 +549,7 @@ struct ClubMinePage: View {
             return
         }
         phase = "loading"
+        if case .loaded(.closed) = await data.createEligibility() { createClosed = true } else { createClosed = false }
         switch await data.clubHome() {
         case .loaded(let value):
             home = value
@@ -580,8 +583,10 @@ struct ClubMinePage: View {
                     pushed = L08DtPush(page: "search", state: "normal", params: ["scope": "club"], token: pushes)
                 }
                 .background(.ultraThinMaterial, in: Circle())
-                L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
-                    .background(.ultraThinMaterial, in: Circle())
+                if !createClosed {
+                    L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
+                        .background(.ultraThinMaterial, in: Circle())
+                }
             }
             .padding(.trailing, CheinRadius.xs)
         } content: {
@@ -630,7 +635,7 @@ struct ClubMinePage: View {
             L08RsBox(
                 symbol: "person.2",
                 title: CheinCopy(zh: "还没有俱乐部", en: "No clubs yet"),
-                actions: [L08RsBoxAction(title: CheinCopy(zh: "创建俱乐部", en: "Create club"), run: { session.open("club-create") })]
+                actions: createClosed ? [] : [L08RsBoxAction(title: CheinCopy(zh: "创建俱乐部", en: "Create club"), run: { session.open("club-create") })]
             )
         } else if data != nil {
             group {

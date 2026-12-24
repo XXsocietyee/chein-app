@@ -52,7 +52,9 @@ final class L08ClubsLive: L08ClubsData {
             let value = snapshot.value
             let allowance = ClubHostApplyCount.parse(value["allowance"]).literal
             guard case .bool(let registered) = value["registered"] else { return .failed(message: "club.gov.unknownValue") }
-            guard registered else { return .empty }
+            // Not registered yet: the form opens and the application creates the profile (mini-program
+            // pages/club/apply/index.js; only a failed read shows 暂时无法确认当前账号的主理人资格).
+            guard registered else { return .loaded(L08HostStatus(role: .player, allowance: allowance)) }
             switch value["accountRole"].string {
             case "player"?:
                 return .loaded(L08HostStatus(role: .player, allowance: allowance))
