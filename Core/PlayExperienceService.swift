@@ -11,6 +11,9 @@ public enum PlayExperienceCapability: Hashable {
     /// restart, re-read the original receipt by its journaled action id. Reviewed production sets
     /// enable it; fixtures that script exact request order do not.
     case actionContextBinding
+    /// The live club director console: `directorCommand` for `PlayDirectorGate.admittedActions` only. Unlike
+    /// `.directorCommands` it sends no shared-run action (`submitSharedRunAction`) and no `PLAN_FALLBACK`.
+    case clubDirectorConsole
 }
 /// The GCJ-02 fix an answer carries for the server's start fence (MP pages/play/index.js:7747, `fix`).
 public struct PlayAnswerFix: Codable, Equatable, Sendable {
