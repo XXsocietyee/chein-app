@@ -257,7 +257,7 @@ struct RecordLivePage: View {
                     L04SealRow(lead: .none, title: L04Copy.noNewRewards.text(lang))
                 }
                 ForEach(Array(record.medals.enumerated()), id: \.offset) { index, medal in
-                    L04SealRow(lead: .seal("行", .gold), title: medal, sub: L04Copy.medalLine.text(lang), divider: index > 0) {
+                    L04SealRow(lead: .seal("行", .gold), title: medal, sub: L04Copy.achievement.text(lang), divider: index > 0) {
                         session.open(CheinLink.to("p3-badge-wall"))
                     }
                 }

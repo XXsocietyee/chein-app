@@ -24,8 +24,10 @@ struct HistoryPage: View {
 
     init(state: String) {
         self.state = state
-        _mode = State(initialValue: state)
-        _runs = State(initialValue: state == "partial" ? Array(L04Data.runs.prefix(2)) : L04Data.runs)
+        // Live: the first frame is the loading line, never the prototype's walks.
+        let live = CheinData.resolve(L04PassportData.self) != nil
+        _mode = State(initialValue: live && state == "normal" ? "loading" : state)
+        _runs = State(initialValue: live ? [] : (state == "partial" ? Array(L04Data.runs.prefix(2)) : L04Data.runs))
         // R4 roam-history: only the `more` state ends on 加载更多 (more runs are waiting past the last month).
         _canLoadMore = State(initialValue: state == "more")
     }
@@ -308,9 +310,10 @@ struct HistoryPage: View {
     private func runSummary(_ run: L04Run) -> String {
         var details = [
             "\(run.km) km",
-            "\(L04Copy.shops.text(lang)) \(run.shops)",
             "\(L04Copy.timeTaken.text(lang)) \(run.time)"
         ]
+        // Live rows carry 0 when the server sent no shop count: VoiceOver names only a count that is there.
+        if !isLive || run.shops > 0 { details.insert("\(L04Copy.shops.text(lang)) \(run.shops)", at: 1) }
         for medal in run.medals {
             details.append("\(L04Copy.achievement.text(lang)) \(medal.text(lang))")
         }
