@@ -1278,8 +1278,17 @@ struct OfficeMark: View {
     var diameter: CGFloat = CheinSpace.hit
     /// Picture path relative to `assets/`, exactly as the prototype fixture writes it. Empty = initial.
     var avatar: String = ""
+    /// A picture the server sent. It wins over `avatar`; a missing or failed one shows the mark without it.
+    var remote: String? = nil
 
     var body: some View {
+        L09CheckinRemoteImage(url: remote) { local }
+            .frame(width: diameter, height: diameter)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var local: some View {
         Group {
             if avatar.isEmpty {
                 Text(String((name.isEmpty ? "城" : name).prefix(1)))
@@ -1294,7 +1303,6 @@ struct OfficeMark: View {
                     .clipShape(Circle())
             }
         }
-        .accessibilityHidden(true)
     }
 }
 

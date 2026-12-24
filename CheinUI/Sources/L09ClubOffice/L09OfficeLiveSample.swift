@@ -94,11 +94,11 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
         await pause()
         guard registrationID == Self.registrationID else { return .failed(message: L09CheckinMessage.missing) }
         return .loaded(L09CheckinRecord(
-            registrationID: registrationID, displayName: "沈知微", avatarURL: nil, phoneText: "139****2716",
-            phoneCallable: true, statusCode: "VERIFIED", statusText: "已核销", statusTimeText: "12月20日 19:42",
-            sessionTimeText: "12月20日 周六 19:30", topicName: "外滩夜行 · 霓虹拾光", topicID: 5101, coverURL: nil,
-            orderNo: "CY202612180417", ticketText: "标准票 × 2", orderTimeText: "12月18日 21:06", paidAmountText: "¥256.00",
-            verifyTimeText: "12月20日 19:42", storeName: "外滩信号塔集合点", operatorName: "林野", railStep: 2,
+            registrationID: registrationID, displayName: "沈知微", avatarURL: "clubs-b/memoji-2.webp", phoneText: "139****2716",
+            phoneCallable: true, statusCode: "VERIFIED", statusText: "已核销", statusTimeText: "2026-12-20 19:42:10",
+            sessionTimeText: "2026-12-20 19:30", topicName: "外滩夜行 · 霓虹拾光", topicID: 5101, coverURL: "fe-night.jpg",
+            orderNo: "CY202612180417", ticketText: "标准票 × 2", orderTimeText: "2026-12-18 21:06:33", paidAmountText: "¥256.00",
+            verifyTimeText: "2026-12-20 19:42:10", storeName: "外滩信号塔集合点", operatorName: "林野", railStep: 2,
             refunded: false, memberID: Self.memberID
         ))
     }
@@ -306,8 +306,8 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
     static let world: String = #"""
 {
  "ownedClubs": [
-  {"id": 9201, "name": "外滩夜行俱乐部", "memberCount": 128},
-  {"id": 9202, "name": "苏州河摄影社", "memberCount": 46},
+  {"id": 9201, "name": "外滩夜行俱乐部", "memberCount": 128, "logo": "fe-night.jpg", "pendingJoinRequestCount": 3},
+  {"id": 9202, "name": "苏州河摄影社", "memberCount": 46, "logo": "clubs-b/mer1.jpg"},
   {"id": 9203, "name": "武康路梧桐漫步", "memberCount": 19}
  ],
  "settlementClubs": [{"id": 9201, "name": "外滩夜行俱乐部"}],
