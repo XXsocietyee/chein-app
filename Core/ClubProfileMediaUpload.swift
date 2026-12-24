@@ -150,7 +150,7 @@ public struct ClubProfileMediaReceipt: Equatable {
                 try runtime.journal.write(pending); try runtime.journal.clear(record)
                 throw ClubProfileMediaFailure.reviewPending(asset, reviewState)
             }
-            guard let raw = value.url.map(Self.secureReference),
+            guard let raw = value.url.map(RetainedImageOrigin.secured),
                   raw.utf8.count <= 8192, raw.utf8.allSatisfy({ $0 >= 33 && $0 != 127 }),
                   let url = URL(string: raw), RetainedImageOrigin.accepts(url, origins: approval.approvedOrigins) else { throw ClubProfileMediaFailure.unknown }
             // ACK URL is memory-only; an interrupted or unknown attempt remains locked on restart.
@@ -241,7 +241,7 @@ public struct ClubProfileMediaReceipt: Equatable {
         }
         guard ["APPROVED", "HOLD", "REJECTED", "UNAVAILABLE"].contains(value.reviewState) else { throw ClubProfileMediaFailure.unknown }
         guard value.reviewState == "APPROVED" else { throw ClubProfileMediaFailure.reviewPending(asset, value.reviewState) }
-        guard current(), let raw = value.url.map(Self.secureReference), raw.utf8.count <= 8192, raw.utf8.allSatisfy({ $0 >= 33 && $0 != 127 }),
+        guard current(), let raw = value.url.map(RetainedImageOrigin.secured), raw.utf8.count <= 8192, raw.utf8.allSatisfy({ $0 >= 33 && $0 != 127 }),
               let url = URL(string: raw), RetainedImageOrigin.accepts(url, origins: approval.approvedOrigins) else { throw ClubProfileMediaFailure.unknown }
         // If process termination followed saving the asset identity but preceded clearing
         // the upload slot, the original asset ID is sufficient to finish that local step.
@@ -250,9 +250,6 @@ public struct ClubProfileMediaReceipt: Equatable {
         }
         try runtime.journal.clear(record)
         return .init(id: record.operationID, field: field, scope: scope, reference: raw, live: current)
-    }
-    private static func secureReference(_ raw: String) -> String {
-        raw.replacingOccurrences(of: "^http://([a-z0-9-]+\\.oss-[a-z0-9-]+\\.aliyuncs\\.com)(/)", with: "https://$1$2", options: [.regularExpression, .caseInsensitive])
     }
     private struct Envelope: Decodable {
         let code: Int; let url: String?; let reviewState: String?; let assetId: Int64?

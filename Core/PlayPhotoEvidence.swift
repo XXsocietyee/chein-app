@@ -64,7 +64,7 @@ extension PlayExperienceService {
         guard (200..<300).contains(status) else { throw PlayExperienceError.unknownResult }
         guard let code = envelope?["code"].tolerantInteger else { throw PlayExperienceError.malformed }
         guard code == 200 else { throw PlayExperienceError.rejected(code, envelope?["msg"].text) }
-        guard let url = envelope?["url"].text, Self.validHTTPS(url) else { throw PlayExperienceError.malformed }
+        guard let url = (envelope?["url"].text).map(RetainedImageOrigin.secured), Self.validHTTPS(url) else { throw PlayExperienceError.malformed }
         return url
     }
 }

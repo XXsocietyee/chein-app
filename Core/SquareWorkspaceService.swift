@@ -109,7 +109,7 @@ import FoundationNetworking
     }
     public func upload(bytes: Data, mimeType: String, communityProof: Bool, token: String) async throws -> SquareWorkspaceMedia {
         let root = try await send(uploadRequest(bytes: bytes, mimeType: mimeType, communityProof: communityProof, token: token), mutation: true)
-        guard let url = root["url"] as? String, !url.isEmpty else { throw SquareWorkspaceFailure.unknown }
+        guard let url = (root["url"] as? String).map(RetainedImageOrigin.secured), !url.isEmpty else { throw SquareWorkspaceFailure.unknown }
         let media = SquareWorkspaceMedia(objectKey: url, byteSize: root["byteSize"] as? Int, mimeType: root["mimeType"] as? String, uploadReceipt: root["uploadReceipt"] as? String)
         if communityProof && !media.hasProof { throw SquareWorkspaceFailure.missingMediaProof }; return media
     }

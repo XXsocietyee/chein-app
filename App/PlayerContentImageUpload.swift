@@ -35,7 +35,7 @@ import QuestifyCore
         let (data, status) = try await transport.send(request)
         guard data.count <= 1024 * 1024, let envelope = try? JSONDecoder().decode(Envelope.self, from: data) else { throw Failure.unknown }
         if envelope.code != 200 { throw Failure.rejected(envelope.msg) }
-        guard (200..<300).contains(status), let raw = envelope.url, let url = URL(string: raw),
+        guard (200..<300).contains(status), let raw = envelope.url.map(RetainedImageOrigin.secured), let url = URL(string: raw),
               RetainedImageOrigin.accepts(url, origins: approvedOrigins) else { throw Failure.unknown }
         return url.absoluteString
     }
@@ -60,7 +60,7 @@ import QuestifyCore
         let (data, status) = try await transport.send(request)
         guard data.count <= 1024 * 1024, let envelope = try? JSONDecoder().decode(Envelope.self, from: data) else { throw Failure.unknown }
         if envelope.code != 200 { throw Failure.rejected(envelope.msg) }
-        guard (200..<300).contains(status), let raw = envelope.url, let url = URL(string: raw),
+        guard (200..<300).contains(status), let raw = envelope.url.map(RetainedImageOrigin.secured), let url = URL(string: raw),
               RetainedImageOrigin.accepts(url, origins: approvedOrigins) else { throw Failure.unknown }
         return url.absoluteString
     }

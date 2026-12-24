@@ -125,9 +125,9 @@ public struct ProjectStoryUploadedAudio: Equatable, Sendable {
         guard status == 200, bytes.count <= 64 * 1024 else { throw ProjectStoryAudioFailure.outcomeUnknown }
         let row = try ApprovedTopicReleaseWire.envelope(bytes)
         if row["code"]?.integer == 401 { throw APIError.unauthorized }
-        guard row["code"]?.integer == 200, let reference = row["url"]?.text,
+        guard row["code"]?.integer == 200, let reference = (row["url"]?.text).map(RetainedImageOrigin.secured),
               permitsReference(reference, session: session) else { throw ProjectStoryAudioFailure.invalidResponse }
-        // Preserve the exact returned reference bytes. Never derive a content digest from this URL.
+        // Preserve the returned reference (only http of an OSS bucket became https). Never derive a content digest from this URL.
         return .init(attemptID: attemptID, ownerKey: session.ownerKey, reference: reference, filename: audio.filename, format: audio.metadata.format)
     }
 }

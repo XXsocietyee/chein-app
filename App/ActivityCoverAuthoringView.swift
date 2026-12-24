@@ -45,7 +45,7 @@ import UIKit
     var current: Bool { active && (visible || coveredByPicker) && original?.draft != nil && original == readCurrent() }
     var canOpen: Bool { visible && active && !isOpen && readCurrent()?.editable == true }
     var canChoose: Bool {
-        guard current, !selecting, !busy, crop == nil, review == nil, receipt == nil, status != "unknown",
+        guard current, !selecting, !busy, crop == nil, review == nil, receipt == nil,
               let session = original?.session, let service else { return false }
         return service.permitsPicker(session)
     }
@@ -80,9 +80,8 @@ import UIKit
             guard let self, self.canOpen, self.generation == captured, let source, source.draft != nil, self.readCurrent() == source else { return }
             self.original = source; self.service = self.makeService(); self.isOpen = true; self.status = "ready"
             if let session = source.session, let service = self.service {
-                do { if try service.pending(target: source.target, session: session) != nil { self.status = "unknown" } }
-                catch { self.status = "unknown" }
-                if self.status != "unknown" && !service.isCurrent(session) { self.status = "unavailable" }
+                // A record an earlier upload left behind stops nothing: the next upload replaces it (QA-440).
+                if !service.isCurrent(session) { self.status = "unavailable" }
             } else { self.status = "unavailable" }
         }
     }
@@ -133,14 +132,12 @@ import UIKit
                     })
                     guard self.current, self.generation == captured else { return }
                     self.receipt = uploaded; self.review = nil; self.status = "uploaded"
-                } catch ActivityCoverFailure.rejected(_) {
-                    guard self.current, self.generation == captured else { return }
-                    // A retry is a new explicit review after a definite server rejection.
-                    self.review = try? service.prepare(value.image, target: value.target, session: value.session)
-                    self.status = self.review == nil ? "unknown" : "rejected"
                 } catch {
                     guard self.current, self.generation == captured else { return }
-                    self.review = nil; self.status = "unknown"
+                    // Refused or no clear answer: a photo nobody uses harms nothing, so the same image can go again as a
+                    // new explicit review (QA-440).
+                    self.review = try? service.prepare(value.image, target: value.target, session: value.session)
+                    self.status = self.review == nil ? "unknown" : "rejected"
                 }
                 guard self.generation == captured else { return }; self.busy = false; self.task = nil
             }
@@ -196,7 +193,7 @@ import UIKit
             label("boundary").font(.footnote).foregroundStyle(.secondary)
             if !owner.isOpen {
                 if let reference = owner.visiblePreviewReference {
-                    DiscoveryArtwork(source: reference)
+                    DiscoveryArtwork(source: RetainedImageOrigin.secured(reference))
                         .accessibilityIdentifier("activityCover.remotePreview")
                 }
                 Button(action: owner.openAction()) { label("open") }.disabled(!owner.canOpen)

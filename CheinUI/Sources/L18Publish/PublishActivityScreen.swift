@@ -1815,7 +1815,7 @@ struct PublishActivityScreen: View {
             report(CheinCopy(zh: "当前账号暂不能上传活动封面", en: "This account can't upload event covers yet"))
         case .locked:
             warnTick += 1
-            report(CheinCopy(zh: "上一次封面上传结果未确认，请稍后再试", en: "The last cover upload isn't confirmed yet. Try again later"))
+            report(CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again"))
         case .failed(let message):
             warnTick += 1
             report(L18Reason.words(message, else: CheinCopy(zh: "封面上传失败，请重试", en: "Cover upload failed. Try again")))
