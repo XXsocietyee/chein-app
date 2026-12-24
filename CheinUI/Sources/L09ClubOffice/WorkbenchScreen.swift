@@ -172,8 +172,9 @@ struct WorkbenchScreen: View {
             liveOwned = []
             // No owned club: the prototype's `no-permission` box (成为主理人 → club-apply).
             state = "no-permission"
-        case .failed:
-            state = "error"
+        case .failed(let message):
+            // A transport failure is the approved 网络未连接 box (重试进入 reads again).
+            state = message == L09LoadMessage.offline ? "offline" : "error"
         case .loaded(let clubs):
             liveOwned = clubs
             if clubs.count == 1, let only = clubs.first {
@@ -197,7 +198,7 @@ struct WorkbenchScreen: View {
                         title: L09Live.server(club.name),
                         subtitle: Self.ownerLine(club),
                         divided: index > 0,
-                        lead: OfficeMark(name: club.name, diameter: 44)
+                        lead: OfficeMark(name: club.name, diameter: 44, remote: club.logoURL)
                     ) {
                         open(club.id)
                     }
@@ -206,10 +207,20 @@ struct WorkbenchScreen: View {
         }
     }
 
-    /// HTML pick-club: 主理人 · n 名成员 (the owned-clubs read is the host's own clubs).
-    private static func ownerLine(_ club: L09OwnedClub) -> CheinCopy {
-        guard let count = club.memberCount else { return CheinCopy(zh: "主理人", en: "Host") }
-        return CheinCopy(zh: "主理人 · \(count) 名成员", en: "Host · \(count) members")
+    /// HTML pick-club: 主理人 · n 名成员 · n 条入会申请 (the owned-clubs read is the host's own clubs). A part the
+    /// read does not carry is left out; no waiting request is not written.
+    static func ownerLine(_ club: L09OwnedClub) -> CheinCopy {
+        var zh: [String] = ["主理人"]
+        var en: [String] = ["Host"]
+        if let count = club.memberCount {
+            zh.append("\(count) 名成员")
+            en.append(count == 1 ? "1 member" : "\(count) members")
+        }
+        if let waiting = club.pendingRequests, waiting > 0 {
+            zh.append("\(waiting) 条入会申请")
+            en.append(waiting == 1 ? "1 join request" : "\(waiting) join requests")
+        }
+        return CheinCopy(zh: zh.joined(separator: " · "), en: en.joined(separator: " · "))
     }
 
     /// No owned club: one forward action, 创建俱乐部, only where creating a club is open (`L09CreateEntry`).
