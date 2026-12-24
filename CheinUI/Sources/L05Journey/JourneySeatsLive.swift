@@ -584,7 +584,7 @@ struct L05LiveSeat: View {
                         .offset(y: CheinRadius.xs / 2)
                 }
             }
-            L05Text(copy: caption, style: .caption, color: CheinColor.textTertiary, align: .leading)
+            L05Text(copy: caption, style: .caption, color: CheinColor.textTertiary, align: .center)
                 .frame(maxWidth: .infinity)
         }
         .frame(width: L05InvSize.seatColumn)

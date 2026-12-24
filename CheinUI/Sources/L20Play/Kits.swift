@@ -1334,7 +1334,7 @@ struct PhotoKit: View {
     @ViewBuilder var body: some View {
         let shape = CheinRadius.continuous(CheinRadius.m)
         VStack(alignment: .leading, spacing: CheinSpace.cardGap / 2) {
-            KitHead(kicker: "拍照打卡", title: title, system: "camera")
+            KitHead(kicker: "拍照打卡", title: title, system: "camera.fill")
             Txt(note, style: .subhead, role: .secondary)
                 .padding(.bottom, CheinSpace.cardGap / 4)
             ZStack {

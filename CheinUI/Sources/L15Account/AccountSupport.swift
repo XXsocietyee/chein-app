@@ -1483,7 +1483,10 @@ struct AccountToggleRow: View {
             Button(action: flip) {
                 AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
                     if let systemImage {
-                        Image(systemName: systemImage)
+                        Group {
+                            // The HTML's drop pin (`ic('pin')`), not SF `mappin`.
+                            if systemImage == "mappin" { CheinPin(style: .body) } else { Image(systemName: systemImage) }
+                        }
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(Color.white)
                             .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
