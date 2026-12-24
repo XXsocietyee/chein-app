@@ -886,7 +886,7 @@ struct BlockedUsersView: View {
     }
 
     /// `pulled`: pull to refresh. What is shown stays while it reads; a failed pull over shown rows keeps them and
-    /// says 加载失败 once, as the page reports a failed 移出.
+    /// says 刷新失败，请重试 once (the app's one wording for a failed pull), as the page reports a failed 移出.
     private func loadLive(pulled: Bool = false) async {
         guard let safety = CheinSafety.data else { return }
         if !pulled { liveFailed = nil }
@@ -900,7 +900,7 @@ struct BlockedUsersView: View {
             liveFailed = nil
         case .failed(let message):
             if pulled, liveRows != nil, liveFailed == nil {
-                session.toast("加载失败", "Couldn't load", haptic: .warning)
+                session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), haptic: .warning)
             } else {
                 liveFailed = message == "signed-out" ? "signed-out" : "error"
             }

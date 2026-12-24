@@ -118,7 +118,7 @@ class LiveRoomNameWrapsTests(unittest.TestCase):
 
 
 class LivePullToRefreshTests(unittest.TestCase):
-    """21: im-new and blocked-users re-read on a pull; what is shown stays, a failed pull says 加载失败 once."""
+    """21: im-new and blocked-users re-read on a pull; what is shown stays, a failed pull says 刷新失败，请重试 once."""
 
     def test_the_kit_refresh_awaits_the_page_read_only_when_live(self):
         modifier = body(read(L06 + 'Components.swift'), 'struct L06LiveRefresh: ViewModifier {', 'private struct L06PanelHeight')
@@ -130,14 +130,14 @@ class LivePullToRefreshTests(unittest.TestCase):
         self.assertIn('.modifier(L06LiveRefresh(on: live) { await loadLive(pulled: true) })', people)
         load = body(people, 'private func loadLive(pulled: Bool = false) async {', 'private var peopleTopGroup')
         self.assertIn('if !pulled { liveFailed = false }', load)
-        self.assertIn('if pulled, liveContacts != nil, !liveFailed {\n                session.toast("加载失败", "Couldn\'t load", haptic: .warning)', load)
+        self.assertIn('if pulled, liveContacts != nil, !liveFailed {\n                session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again"), haptic: .warning)', load)
 
     def test_blocked_pulls_its_live_read(self):
         views = read(L06 + 'PeopleViews.swift')
         self.assertIn('.modifier(L06LiveRefresh(on: CheinSafety.data != nil) { await loadLive(pulled: true) })', views)
         load = body(views, 'private func loadLive(pulled: Bool = false) async {', 'private static func row(')
         self.assertIn('if !pulled { liveFailed = nil }', load)
-        self.assertIn('if pulled, liveRows != nil, liveFailed == nil {\n                session.toast("加载失败", "Couldn\'t load", haptic: .warning)', load)
+        self.assertIn('if pulled, liveRows != nil, liveFailed == nil {\n                session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again"), haptic: .warning)', load)
 
 
 class DirectComposerGlyphClampTests(unittest.TestCase):

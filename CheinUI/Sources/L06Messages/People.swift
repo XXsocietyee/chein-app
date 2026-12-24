@@ -291,7 +291,7 @@ struct L06NewMessages: View {
 
     /// The counterparts of the player's direct chats, one row per person (requests stay under 消息请求).
     /// `pulled`: pull to refresh. What is shown stays while it reads; a failed pull over shown rows keeps them and
-    /// says 加载失败 once.
+    /// says 刷新失败，请重试 once (the app's one wording for a failed pull).
     private func loadLive(pulled: Bool = false) async {
         guard let data = L06Live.data else { return }
         if !pulled { liveFailed = false }
@@ -313,7 +313,7 @@ struct L06NewMessages: View {
             liveFailed = false
         case .failed:
             if pulled, liveContacts != nil, !liveFailed {
-                session.toast("加载失败", "Couldn't load", haptic: .warning)
+                session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), haptic: .warning)
             } else {
                 liveFailed = true
             }
