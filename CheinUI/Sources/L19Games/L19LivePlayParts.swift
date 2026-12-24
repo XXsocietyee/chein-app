@@ -517,6 +517,7 @@ struct L19FinishNumbers: View {
             if let lit = record.litText {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(lit)
+                        // native-ok: litSize is a @ScaledMetric, so it grows with the text size; the kit's figure font has no italic
                         .font(.system(size: litSize, weight: .heavy).width(.condensed).italic().monospacedDigit())
                         .foregroundStyle(CheinColor.textPrimary)
                         .lineLimit(1)
