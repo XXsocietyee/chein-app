@@ -594,6 +594,8 @@ struct CustomerDetailScreen: View {
             mode = L09CustomerDetailLive.state(for: message)
         case .loaded(let detail):
             adopt(detail)
+            // 标签与备注 opened while this read was on its way: the form and its state stay.
+            if editing, mode == "editing" || mode == "save-failed" { return }
             if mode != "normal" { reloaded += 1 }
             withAnimation(CheinMotion.glass) { mode = "normal" }
         }

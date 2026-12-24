@@ -1528,12 +1528,15 @@ struct EventOpsScreen: View {
         return {
             // An open edit or a running write is never re-read by a pull: a new version under typed fields would let
             // 保存 overwrite another host's change without 内容已更新，请重新确认.
-            guard mode != "editing", !flow.busy, !flow.awaitsCheck else { return }
-            await loadLive()
+            guard !holdsPull else { return }
+            await loadLive(pulled: true)
         }
     }
 
-    @MainActor private func loadLive() async {
+    private var holdsPull: Bool { mode == "editing" || flow.busy || flow.awaitsCheck || cancelFlow.busy }
+
+    /// `pulled`: a read started by a pull. Its answer is dropped when an edit or a write began in the meantime.
+    @MainActor private func loadLive(pulled: Bool = false) async {
         guard let live, let office09 else { return }
         guard office09.l09SignedIn else {
             mode = "signed-out"
@@ -1541,7 +1544,7 @@ struct EventOpsScreen: View {
         }
         if !liveLoaded { mode = "loading" }
         let club: CheinLoad<Int> = await L09ClubResolve.clubID(params, live: office09)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !(pulled && holdsPull) else { return }
         let clubID: Int
         switch club {
         case .loading:
@@ -1562,7 +1565,7 @@ struct EventOpsScreen: View {
         self.clubID = clubID
         let activityID: Int? = L09Params.int(params, "activityId")
         let result: CheinLoad<L09EventOpsHub> = await live.l09EventOpsHub(clubID: clubID, activityID: activityID)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !(pulled && holdsPull) else { return }
         switch result {
         case .loading:
             return
