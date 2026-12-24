@@ -62,7 +62,12 @@ final class NavTests: XCTestCase {
         XCTAssertEqual(StoryRadarRule.tap(isOpen: false, spot: ready, hasSheet: true), .grow)
         XCTAssertEqual(StoryRadarRule.tap(isOpen: true, spot: ready, hasSheet: true), .sheet)
         XCTAssertEqual(StoryRadarRule.tap(isOpen: true, spot: ready), .map)
-        XCTAssertEqual(StoryRadarRule.tap(isOpen: true, spot: nil, hasSheet: true), .map, "没有坐标，走原来的")
+        let blind: [StoryRadarSpot?] = [nil, StoryRadarSpot(), StoryRadarSpot(stop: ready.stop), StoryRadarSpot(player: ready.player)]
+        for spot in blind {
+            for isOpen in [false, true] { XCTAssertEqual(StoryRadarRule.tap(isOpen: isOpen, spot: spot, hasSheet: true), .sheet, "没有坐标也出卡，故事还在") }
+        }
+        XCTAssertTrue(StoryRadarSpot(stop: ready.stop).hasStop, "只差玩家在哪儿，照样能导航过去")
+        XCTAssertFalse(StoryRadarSpot(player: ready.player).hasStop)
     }
 
     // MARK: 跟随

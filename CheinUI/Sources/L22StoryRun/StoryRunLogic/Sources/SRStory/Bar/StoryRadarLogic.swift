@@ -18,15 +18,17 @@ public struct StoryRadarSpot: Equatable, Sendable {
         self.player = player; self.stop = stop; self.route = route; self.heading = heading
     }
     /// 两个点都有才出雷达。
-    public var isReady: Bool { player?.isValid == true && stop?.isValid == true }
+    public var isReady: Bool { player?.isValid == true && hasStop }
+    /// 这一站在哪儿知道，才能导航过去。
+    public var hasStop: Bool { stop?.isValid == true }
 }
 
 public enum StoryRadarRule {
     public enum Tap: Equatable, Sendable { case grow, sheet, map }
-    /// 罗盘点一下长成雷达；已经是雷达就出导航卡（`hasSheet`：下一站在这一章）；没有坐标，就开地图。
+    /// 罗盘点一下长成雷达；已经是雷达就出导航卡（`hasSheet`：下一站在这一章）；两个坐标不全，直接出导航卡，卡里不画图。
     public static func tap(isOpen: Bool, spot: StoryRadarSpot?, hasSheet: Bool = false) -> Tap {
-        guard spot?.isReady == true else { return .map }
-        return !isOpen ? .grow : hasSheet ? .sheet : .map
+        if spot?.isReady == true, !isOpen { return .grow }
+        return hasSheet ? .sheet : .map
     }
     public static func spoken(_ label: StoryHudLabel?, english: Bool) -> String {
         let map = english ? "Map" : "地图"

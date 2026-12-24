@@ -77,7 +77,7 @@ struct SRPassportSurvival: SRPassportArt {
             if let road = ink.road { ink.route(road, upper: upper, isStamped: isStamped, in: x) }
             guard !upper else { return }
             if isStamped { ink.stamp(in: x) }
-            ink.pinch(in: x); spread.words(SRPassportSurvivalInk.ink, in: x); spread.code(Kit.rgb(27, 24, 19, 0.84), in: x); burn(false, in: x)
+            ink.pinch(in: x); spread.words(SRPassportSurvivalInk.ink, in: x); spread.code(Kit.rgb(27, 24, 19, 0.84), in: x); spread.credit(ink.road, Kit.rgb(27, 24, 19, 0.7), in: x); burn(false, in: x)
         }
     }
 

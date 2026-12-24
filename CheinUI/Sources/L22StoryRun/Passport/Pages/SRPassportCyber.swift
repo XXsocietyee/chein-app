@@ -49,7 +49,7 @@ struct SRPassportCyber: SRPassportArt {
         let face = etch(upper) { x in
             lines.mesh(in: x)
             guard !upper else { return }
-            lines.rose(in: x); lines.gem(in: x); spread.words(Lines.blue, in: x); spread.code(Kit.rgb(0, 0, 255, 0.97), in: x)
+            lines.rose(in: x); lines.gem(in: x); spread.words(Lines.blue, in: x); spread.code(Kit.rgb(0, 0, 255, 0.97), in: x); spread.credit(lines.road, Kit.rgb(0, 0, 255, 0.8), in: x)
         }
         var plate = SRPassportCyberGlass.Plate(lines: face, town: etch(upper) { x in lines.town(in: x); lines.marks(in: x) }, print: nil, halo: nil, isJourney: true)
         var sheet = SRPassportSheet(ink: glass.plate(plate, upper: upper), stamped: nil, glow: nil, shine: glass.shine(face))

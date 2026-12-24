@@ -189,9 +189,11 @@ struct StoryNavSheet: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // 字很大时这一行占满半张卡，留给滚动
                     next(words).gesture(drag, including: typeSize.isAccessibilitySize ? .subviews : .all)
-                    map(spot, width: mapWidth)
-                        .padding(.top, 4)
-                        .padding(.bottom, 12)
+                    if let spot {
+                        map(spot, width: mapWidth)
+                            .padding(.top, 4)
+                            .padding(.bottom, 12)
+                    }
                     if words.left != nil || words.rest != nil { foot(words).modifier(StoryNavClear(isClear: isTold)) }
                 }
                 .padding(.top, 2)
@@ -285,12 +287,15 @@ struct StoryNavSheet: View {
         .accessibilityIdentifier("story.nav.left")
     }
 
+    /// 站在哪儿不知道，就不出「导航去这里」。
+    private var hasStop: Bool { (spot() ?? last)?.hasStop == true }
+
     /// 两颗按钮在滚动外面，字再大也够得到。并排放不下就上下排。
     private var buttons: some View {
         let go = CheinCopy(zh: "导航去这里", en: "Navigate here").text(lang), ok = CheinCopy(zh: "好的", en: "OK").text(lang)
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { button(go, isMain: true, navigate); button(ok, isMain: false, close) }
-            VStack(spacing: 10) { button(go, isMain: true, navigate); button(ok, isMain: false, close) }
+            HStack(spacing: 10) { if hasStop { button(go, isMain: true, navigate) }; button(ok, isMain: false, close) }
+            VStack(spacing: 10) { if hasStop { button(go, isMain: true, navigate) }; button(ok, isMain: false, close) }
         }
         .padding(.horizontal, StoryNavLayout.side)
         .padding(.top, 18)
@@ -327,8 +332,8 @@ struct StoryNavSheet: View {
 
     // MARK: 图
 
-    private func map(_ spot: StoryRadarSpot?, width: Double) -> some View {
-        let height = StoryNavLayout.map, frame = spot.flatMap { StoryNavFrame($0, mode: mode, width: width, height: height) }
+    private func map(_ spot: StoryRadarSpot, width: Double) -> some View {
+        let height = StoryNavLayout.map, frame = StoryNavFrame(spot, mode: mode, width: width, height: height)
         let ink = StoryRadarPaint.of(isLight: skin.isLight)
         return Button {  // 验收放行 S11：宽到卡边、高 440
             guard isOpen else { return }
@@ -573,7 +578,7 @@ private struct StoryNavPaint {
 #if DEBUG
 private struct StoryNavSample: View {
     var look = Look.stardust, pal = Palette.standard, guide = StoryNavGuide(turn: StoryNavTurn(.left, metres: 80, street: "渡口街"), metres: 140, minutes: 2, name: "旧物柜台")
-    var heading: Double?
+    var heading: Double?, spot: StoryRadarSpot? = .sample()
     @State private var door = StoryNavDoor()
     private let circle = CGRect(x: 16, y: 106, width: 132, height: 132)
 
@@ -583,7 +588,7 @@ private struct StoryNavSample: View {
             Button { door.open(3, from: circle) } label: { Circle().fill(.gray).frame(width: 132, height: 132) }
                 .position(x: circle.midX, y: circle.midY).ignoresSafeArea()
             if door.isMounted {
-                StoryNavSheet(number: 3, origin: door.origin, isOpen: $door.isOpen, guide: { guide }, spot: { .sample(heading: heading) }, onMap: {}, onTap: {}) { door.gone(returning: true) }
+                StoryNavSheet(number: 3, origin: door.origin, isOpen: $door.isOpen, guide: { guide }, spot: { heading.map { .sample(heading: $0) } ?? spot }, onMap: {}, onTap: {}) { door.gone(returning: true) }
             }
         }
         .environment(\.storySkin, StorySkin(look, pal))
@@ -595,5 +600,6 @@ private struct StoryNavSample: View {
 #Preview("纸本 朝东") { StoryNavSample(look: .paper, heading: 90) }
 #Preview("城市 没有转弯") { StoryNavSample(look: .cyber, guide: StoryNavGuide(metres: 140, name: "旧物柜台")) }
 #Preview("末世白 什么都没有") { StoryNavSample(look: .survival, pal: .white, guide: StoryNavGuide(name: "旧物柜台")) }
+#Preview("没有坐标") { StoryNavSample(guide: StoryNavGuide(name: "旧物柜台"), spot: nil) }
 #Preview("最大字号") { StoryNavSample().environment(\.dynamicTypeSize, .accessibility5) }
 #endif
