@@ -502,3 +502,25 @@ private func settle(_ done: () -> Bool) async {
     search.cancel()
     #expect(search.phase == .idle)
 }
+
+// MARK: the opening
+
+/// The 开场白 and the story flow's first paragraph are one text: typed, changed or removed, it is sent once.
+@MainActor @Test func theOpeningIsSentOnceHoweverItIsEdited() {
+    var typed = Chapter.fresh(id: "c1", title: "第一章")
+    for text in ["老", "老城", "老城厢的门牌藏着年份。"] { typed.blocks[0].text = text }
+    #expect(typed.story == "老城厢的门牌藏着年份。")
+    #expect(L18TopicWire.story(typed, index: 0).blocks.map(\.content) == ["老城厢的门牌藏着年份。"])
+    typed.blocks.append(block("b2", "text", text: "第二段。"))
+    typed.blocks.remove(at: 0)
+    #expect(L18TopicWire.story(typed, index: 0).blocks.map(\.content) == ["第二段。"])
+
+    var changed = Chapter.fresh(id: "c2", title: "第二章")
+    changed.story = "旧的开场白。"
+    changed.story = "新的开场白。"
+    #expect(L18TopicWire.story(changed, index: 0).blocks.map(\.content) == ["新的开场白。"])
+
+    // A draft of an older build that kept only the first letters.
+    let stored = chapter([], blocks: [block("b1", "text", text: "老城厢的门牌藏着年份。")], story: "老")
+    #expect(L18TopicWire.story(stored, index: 0).blocks.map(\.content) == ["老城厢的门牌藏着年份。"])
+}
