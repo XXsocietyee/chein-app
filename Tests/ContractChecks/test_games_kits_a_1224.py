@@ -157,6 +157,7 @@ class GamesKitsA(unittest.TestCase):
         def value(key, lang):
             return strings[key]["localizations"][lang]["stringUnit"]["value"]
         self.assertEqual(value("playkit.error.network", "zh-Hans"), "网络异常，请稍后重试")
+        self.assertEqual(value("playkit.error.network", "en"), "Network error. Please try again later.")
         self.assertEqual(value("playkit.window.refresh", "zh-Hans"), "刷新")
         self.assertEqual(value("nativePlatform.reminder.cancel", "zh-Hans"), "取消提醒")
 
