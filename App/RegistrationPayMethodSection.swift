@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// Sweep 04:50 (mp-activity P1) / owner correction 11-28 04:45: a "Pay with" row under 费用明细.
 /// CN: WeChat Pay (default) / Alipay. US: Apple Pay (default when the device can pay) / Card (Stripe).
@@ -16,6 +17,9 @@ struct RegistrationPayMethodSection: View {
     /// Sweep 13:15 P1 / P32 "fits on one screen": the registration sheet draws this row in its bottom bar, right above
     /// the consent switch, so the method stays in view next to the method-labelled button (no `Section` there).
     var inCheckoutBar: Bool = false
+    /// WeChat is installed and new enough (`RegistrationAppPayBridge.canOpen`). When false the WeChat Pay option says
+    /// 未安装微信 and the pay step does not start it (it ends as not started, never as an unknown payment).
+    var weChatOpens: Bool = true
     /// fix-1128-alipay: the quote lists `APP_ALIPAY` and the app can open Alipay.
     var alipayOffered: Bool = RegistrationPayMethod.alipayReady
 
@@ -34,7 +38,10 @@ struct RegistrationPayMethodSection: View {
     }
 
     private func name(_ channel: RegistrationPayMethod) -> String {
-        CoreLoopCopy(locale: locale).t(channel.names.zh, channel.names.en)
+        let copy = CoreLoopCopy(locale: locale)
+        let base = copy.t(channel.names.zh, channel.names.en)
+        guard channel == .wechatPay, !weChatOpens else { return base }
+        return base + " · " + copy.t("未安装微信", "WeChat not installed")
     }
 
     var body: some View {
@@ -43,8 +50,13 @@ struct RegistrationPayMethodSection: View {
         }
     }
 
+    /// The dock line of the approved checkout: 支付方式 left in the secondary grey, the method menu right in ink.
     private var barRow: some View {
-        LabeledContent {
+        HStack(spacing: 8) {
+            Text("registration.payWith.label")
+                .font(.chein(.caption))
+                .foregroundStyle(CheinPaper.ink2)
+            Spacer(minLength: 8)
             Picker(selection: binding) {
                 ForEach(options, id: \.self) { channel in
                     Text(verbatim: name(channel)).tag(channel)
@@ -54,11 +66,11 @@ struct RegistrationPayMethodSection: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
+            .tint(CheinPaper.ink)
             .disabled(!enabled)
-        } label: {
-            Text("registration.payWith.label")
         }
-        .font(.footnote)
+        .frame(minHeight: CheinHit.minimum)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("registration.form.payChannel")
     }
 

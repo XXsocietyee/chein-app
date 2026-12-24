@@ -43,6 +43,8 @@ struct RegistrationSheetView: View {
     @Environment(\.marketingConsentService) private var marketingConsentService
     /// fix-1128-alipay (P0-4 / P32): Alipay app pay; offered only when the quote lists `APP_ALIPAY`.
     @Environment(\.registrationAlipayPay) private var alipayPay
+    /// The WeChat hand-off of the session: says whether WeChat is installed and can take the order.
+    @Environment(\.registrationAppPay) private var appPay
     @StateObject private var model: RegistrationSheetModel
     @FocusState private var focusedField: Field?
     @State private var showingConfirmation = false
@@ -197,16 +199,7 @@ struct RegistrationSheetView: View {
         .modifier(G6PromotionCatalogLoader(activityID: flow.activity.summary.id))
         .task(id: flow.identity) { await reloadCoupons() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsCheckoutBar {
-                VStack(spacing: 0) {
-                    Divider().overlay(CYDS.Tone.hairline)
-                    checkoutBar
-                        .padding(.horizontal, CYDS.Space.pageX)
-                        .padding(.top, CYDS.Space.x3)
-                        .padding(.bottom, CYDS.Space.x2)
-                }
-                .background(CYDS.Tone.bg.ignoresSafeArea(edges: .bottom))
-            }
+            if showsCheckoutBar { checkoutBar }
         }
         .listStyle(.insetGrouped)
         .contentMargins(.bottom, CYDS.Space.x4, for: .scrollContent)
@@ -794,6 +787,7 @@ struct RegistrationSheetView: View {
                                      paymentChannels: flow.quoteState.quoteValue?.paymentChannels,
                                      applePayAvailable: ApplePayStripeAuthorizer.canMakePayments,
                                      enabled: flow.canEdit, inCheckoutBar: true,
+                                     weChatOpens: appPay.map { $0.isAvailable() } ?? true,
                                      alipayOffered: alipayOffered)
     }
     /// Owner 2026-12-01 (v1 without IAP): a priced or unknown-price ticket while payment is closed builds no pay row, consent or submit.
@@ -802,128 +796,87 @@ struct RegistrationSheetView: View {
         guard let price = flow.selectedTicket?.price else { return true }
         return price > 0
     }
+    /// Approved `payBar` (CheckoutView): everything decided last sits above one main button in the solid dock — the
+    /// submit error with 重新提交, 商家暂停营业, the Pay with row, the sharing consent (never on by default), the reason
+    /// the button cannot act yet with 重新获取价格, then the button with the amount (`付款 ¥68`, method-labelled, P32).
     private var checkoutBar: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x3) {
+        L11LiveDock {
             // MP baoming.wxml submit cy-inline-error sits above the merchant-closed alert. Those stay two lines.
             submitFailureBanner
             merchantClosedLine
-            Group {
-                if paidTicketLocked {
-                    Label { Text("registration.noiap.chooseAvailableTicket") } icon: { Image(systemName: "ticket") }
-                        .cyText(.meta).foregroundStyle(CYDS.Tone.text2)
-                        .padding(.horizontal, CYDS.Space.x4)
-                        .padding(.vertical, CYDS.Space.x3)
-                        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget, alignment: .leading)
-                        .background(CYDS.Tone.card, in: Capsule())
-                        .accessibilityIdentifier("registration.form.paidTicketLocked")
-                } else {
-                    checkoutBarControls
-                }
+            if paidTicketLocked {
+                L11LiveDockLine(appLocalized("registration.noiap.chooseAvailableTicket", locale: locale), symbol: "ticket")
+                    .accessibilityIdentifier("registration.form.paidTicketLocked")
+            } else {
+                checkoutBarControls
             }
         }
     }
-    /// Total price text shown on the left of the sticky checkout bar (`合计 ¥...` or `免费`).
-    private var checkoutTotalDisplayText: String {
-        if let quote = flow.quoteState.quoteValue, let pay = quote.payAmount {
-            if pay == .zero { return appLocalized("registration.sheet.free", locale: locale) }
-            return RegistrationUIMoney.display(
-                pay,
-                locale: locale,
-                currencyCode: RegistrationUIMoney.quoteDisplayCode(quote.currency) ?? RegistrationUIMoney.yuanCurrencyCode
-            ) ?? ticketPriceText(flow.selectedTicket?.price)
-        }
-        return ticketPriceText(flow.selectedTicket?.price)
-    }
 
-    private var checkoutBarControls: some View {
+    @ViewBuilder private var checkoutBarControls: some View {
         let copy = CoreLoopCopy(locale: locale)
-        return Group {
-            VStack(spacing: CYDS.Space.x3) {
-                payMethodBarRow
-                // MP baoming.wxml:325-328 bmbottom_box / cy-consent-check: separate, never pre-checked sharing consent (PIPL Art. 23).
-                if flow.creationPolicy.permitsCreation {
-                    // v3 §4.1: the native green switch (never pre-checked); the label keeps the consent sentence.
-                    Toggle(isOn: Binding(get: { flow.consented }, set: flow.setConsent)) {
-                        Text(LocalizedStringKey("registration.r3.hostShareConsent"))
-                            .cyText(.caption)
-                            .foregroundStyle(flow.consented ? CYDS.Tone.text : CYDS.Tone.text2)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                        .frame(minHeight: CYDS.Size.touch)
-                        .disabled(!flow.canEdit)
-                        .accessibilityIdentifier("registration.form.consent")
-                }
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    // Sweep 04:50: the reason sits above the disabled button (footnote), never as the button label.
-                    // The submit-failure banner already shows this server sentence under its title.
-                    if let reason = footnoteReason(copy), reason != submitFailure?.subtitle {
-                        Label { Text(verbatim: reason) } icon: { Image(systemName: "info.circle") }
-                            .cyText(.meta)
-                            .foregroundStyle(CYDS.Tone.text2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("registration.form.blockReason")
-                    }
-                    if flow.checkoutFooterNotice(paymentReadiness: effectivePaymentReadiness)?.offersQuoteRetry == true {
-                        CYPillButton(verbatim: appLocalized("registration.sheet.refetchPrice", locale: locale), style: .secondary, compact: true) {
-                            Task { await flow.requestQuote() }
-                        }
-                        .disabled(!flow.canEdit || flow.isQuoting)
-                        .accessibilityIdentifier("registration.form.retryQuote")
-                    }
-                }
-                // MP `cy-session-picker` `.sp-foot` sticky bottom checkout bar: left total price, right full-pill primary CTA.
-                HStack(alignment: .center, spacing: CYDS.Space.x4) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: PlayCloseCopy.text("合计", "Total", locale))
-                            .cyText(.caption)
-                            .foregroundStyle(CYDS.Tone.text2)
-                        Text(verbatim: checkoutTotalDisplayText)
-                            .cyText(.numericTitle, weight: .bold)
-                            .monospacedDigit()
-                            .foregroundStyle(CYDS.Tone.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("registration.form.checkoutBarTotal")
-
-                    CurA11yActions {
-                        TimelineView(.periodic(from: .now, by: 1)) { _ in
-                            let blocked = flow.confirmationBlock != nil
-                            let titleKey: LocalizedStringKey = submitLabelText(copy, blocked: blocked).map { LocalizedStringKey($0) } ?? "registration.form.review"
-                            CYSubmitButton(titleKey, phase: submitPhase, kind: .primary, fullWidth: true) {
-                                focusedField = nil
-                                if blocked { blockedTaps += 1; return }
-                                if flow.prepareConfirmation() {
-                                    if paymentsOpen,
-                                       flow.confirmation?.quote.requiresNonRefundableConfirmation == true,
-                                       !nonRefundableConfirmed {
-                                        showingNonRefundable = true
-                                    } else {
-                                        showingConfirmation = true
-                                    }
-                                }
-                            }
-                            // MP baoming.wxml:329 `disabled="{{!canPay}}"`: blocked draws the system disabled state; the reason sits above.
-                            .disabled(blocked)
-                            .cyHaptic(.warning, trigger: blockedTaps)
-                            .onChange(of: blockedTaps) { _, _ in toastMessage = blockReason(copy) }
-                            .accessibilityHint(blockReason(copy) ?? "")
-                            // The spoken name is the visible title (e.g. "Pay ¥12.50 with WeChat Pay"), so VoiceOver and Voice Control match the screen.
-                            .pageTemplateControl(
-                                label: submitLabelText(copy, blocked: blocked).map { Text(verbatim: $0) } ?? Text("registration.form.review"),
-                                hint: blockReason(copy).map { Text(verbatim: $0) },
-                                traits: .isButton
-                            )
-                            .pageTemplateReadingOrder(1)
-                            .accessibilityIdentifier("registration.form.review")
-                        }
-                    }
-                }
+        payMethodBarRow
+        // MP baoming.wxml:325-328 cy-consent-check: separate, never pre-checked sharing consent (PIPL Art. 23).
+        if flow.creationPolicy.permitsCreation {
+            L11LiveConsentLine(appLocalized("registration.r3.hostShareConsent", locale: locale),
+                               isOn: flow.consented, alert: blockedTaps > 0 && flow.confirmationBlock == .missingConsent,
+                               enabled: flow.canEdit) {
+                flow.setConsent(!flow.consented)
+            }
+            .accessibilityIdentifier("registration.form.consent")
+        }
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            // Sweep 04:50: the reason sits above the disabled button, never as the button label.
+            // The submit-failure banner already shows its own line.
+            if let reason = footnoteReason(copy), reason != submitFailure?.subtitle {
+                L11LiveDockLine(reason,
+                                actionTitle: quoteRetryOffered ? appLocalized("registration.sheet.refetchPrice", locale: locale) : nil,
+                                action: quoteRetryAction())
+                    .disabled(!flow.canEdit || flow.isQuoting)
+                    .accessibilityIdentifier("registration.form.blockReason")
             }
         }
+        CurA11yActions {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let blocked = flow.confirmationBlock != nil
+                let title = submitLabelText(copy, blocked: blocked) ?? appLocalized("registration.form.review", locale: locale)
+                L11LiveDockButton(title, enabled: !blocked, busy: submitPhase == .working) {
+                    focusedField = nil
+                    if blocked { blockedTaps += 1; return }
+                    if flow.prepareConfirmation() {
+                        if paymentsOpen,
+                           flow.confirmation?.quote.requiresNonRefundableConfirmation == true,
+                           !nonRefundableConfirmed {
+                            showingNonRefundable = true
+                        } else {
+                            showingConfirmation = true
+                        }
+                    }
+                }
+                // MP baoming.wxml:329 `disabled="{{!canPay}}"`: blocked is the whole button at 38 %; the reason sits above.
+                .disabled(blocked)
+                .cyHaptic(.warning, trigger: blockedTaps)
+                .onChange(of: blockedTaps) { _, _ in toastMessage = blockReason(copy) }
+                .accessibilityHint(blockReason(copy) ?? "")
+                // The spoken name is the visible title (e.g. "Pay ¥12.50 with WeChat Pay"), so VoiceOver and Voice Control match the screen.
+                .pageTemplateControl(
+                    label: submitLabelText(copy, blocked: blocked).map { Text(verbatim: $0) } ?? Text("registration.form.review"),
+                    hint: blockReason(copy).map { Text(verbatim: $0) },
+                    traits: .isButton
+                )
+                .pageTemplateReadingOrder(1)
+                .accessibilityIdentifier("registration.form.review")
+            }
+        }
+    }
+
+    /// 重新获取价格 rides on the reason line only while the footer notice offers it (MP baoming.js quote retry).
+    private var quoteRetryOffered: Bool {
+        flow.checkoutFooterNotice(paymentReadiness: effectivePaymentReadiness)?.offersQuoteRetry == true
+    }
+    private func quoteRetryAction() -> (() -> Void)? {
+        guard quoteRetryOffered else { return nil }
+        return { Task { await flow.requestQuote() } }
     }
     /// The approved `participants` group (`CheckoutView.participants`): title 参与人 with `n/1`, the chosen person as one
     /// row that opens the choice (`participant-pick`), or 选择参与人; with no saved person the name and phone fields sit in
@@ -1109,10 +1062,7 @@ struct RegistrationSheetView: View {
     /// pp1: drawn inside the bottom bar (MP `.bmbottom`), between the submit error and the consent row.
     @ViewBuilder private var merchantClosedLine: some View {
         if flow.activity.merchantClosed {
-            Label("topicXcx.merchantClosed", systemImage: "exclamationmark.triangle.fill")
-                .cyText(.bodyCompact)
-                .foregroundStyle(CYColor.warningText)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            L11LiveDockLine(appLocalized("topicXcx.merchantClosed", locale: locale), symbol: "exclamationmark.triangle")
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("registration.merchantClosed")
         }
@@ -1152,28 +1102,23 @@ struct RegistrationSheetView: View {
         return nil
     }
 
-    private func submitFailureMessage(_ failure: RegistrationSubmitFailure) -> Text {
-        let title = Text(failure.quoteRefusal
-                         ? "mpfresh.registration.submitRefused"
-                         : "mpfresh.registration.submitIncomplete",
-                         tableName: "MpFresh")
-        guard let subtitle = failure.subtitle, !subtitle.isEmpty else { return title }
-        return title + Text(verbatim: "\n") + Text(verbatim: CoreLoopCopy(locale: locale).tr(subtitle))
+    /// The title only (暂不可报名 / 这次报名还没完成): no server sentence on screen (standard C).
+    private func submitFailureTitle(_ failure: RegistrationSubmitFailure) -> String {
+        let key: String.LocalizationValue = failure.quoteRefusal ? "mpfresh.registration.submitRefused" : "mpfresh.registration.submitIncomplete"
+        return String(localized: LocalizedStringResource(key, table: "MpFresh", locale: locale))
     }
 
-    /// MP baoming.wxml submit cy-inline-error. Title is 暂不可报名 only while `quoteRefusal` is set.
+    /// Approved `submit-failed` status line in the dock. Title is 暂不可报名 only while `quoteRefusal` is set;
+    /// otherwise 重新提交 runs the same path as before (`resubmitRegistration`).
     @ViewBuilder private var submitFailureBanner: some View {
         if let failure = submitFailure {
-            CYInlineError(
-                text: submitFailureMessage(failure),
-                retryTitle: nil,
-                retryText: failure.quoteRefusal ? nil : Text("mpfresh.registration.resubmit", tableName: "MpFresh"),
-                retryIdentifier: failure.quoteRefusal ? nil : "registrationForm.submitError.resubmit",
-                onRetry: failure.quoteRefusal ? nil : { resubmitRegistration() }
-            )
-            .accessibilityIdentifier("registration.form.submitError")
+            L11LiveDockLine(submitFailureTitle(failure), symbol: "exclamationmark.triangle",
+                            actionTitle: failure.quoteRefusal ? nil : String(localized: LocalizedStringResource("mpfresh.registration.resubmit", table: "MpFresh", locale: locale)),
+                            action: failure.quoteRefusal ? nil : resubmitAction)
+                .accessibilityIdentifier("registration.form.submitError")
         }
     }
+    private func resubmitAction() { resubmitRegistration() }
 
     /// MP `handlePayment` from the inline error's 重新提交. A quote that is not usable is read again instead of created.
     private func resubmitRegistration() {
