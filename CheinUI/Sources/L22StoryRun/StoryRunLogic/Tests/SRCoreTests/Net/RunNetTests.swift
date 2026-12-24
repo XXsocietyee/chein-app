@@ -166,6 +166,43 @@ private extension JSONValue {
         XCTAssertEqual(store.run?.phase, .start)
     }
 
+    /// 掷出去就离开、又回来：路上还是那一份，等它，不另发；没有在路上的就不等。
+    private actor Slow: RunService {
+        private var held: CheckedContinuation<Void, Never>?
+        private(set) var sent = 0
+        var isHeld: Bool { held != nil }
+        func state() async throws -> RunSnapshot { .on(Samples.run("还没掷开局")) }
+        func send(_ act: RunAct) async throws -> RunSnapshot {
+            sent += 1
+            await withCheckedContinuation { held = $0 }
+            return .on(Samples.run("走故事"))
+        }
+        func answer() { held?.resume(); held = nil }
+    }
+    func testWaitsForTheActAlreadyOnTheWay() async {
+        let slow = Slow(), store = RunStore(service: slow)
+        await store.settled(); await store.reload()
+        let act = RunAct.start(pet: .peng), first = Task { await store.send(act) }
+        while await !slow.isHeld { await Task.yield() }
+        XCTAssertEqual(store.busy, act)
+        var isBack = false
+        let second = Task { await store.settled(); isBack = true }
+        for _ in 0..<20 { await Task.yield() }
+        XCTAssertFalse(isBack, "没回来以前一直等")
+        await slow.answer(); await second.value; _ = await first.value
+        let sent = await slow.sent
+        XCTAssertEqual(sent, 1); XCTAssertNil(store.busy); XCTAssertNotNil(store.run?.start)
+        // 换了局：等着的放走，不挂住
+        store.reset(service: slow); await store.reload()
+        let third = Task { await store.send(act) }
+        while await !slow.isHeld { await Task.yield() }
+        let fourth = Task { await store.settled() }
+        for _ in 0..<20 { await Task.yield() }
+        store.reset(service: LocalRunServer()); await fourth.value
+        await slow.answer(); _ = await third.value
+        XCTAssertNil(store.snapshot)
+    }
+
     func testThemeWithoutDiceSendsNothing() async {
         let gate = Gate(), store = RunStore(service: gate)
         let a = Task { await store.reload() }; await until(1, gate); await gate.answer(0, .off); await a.value

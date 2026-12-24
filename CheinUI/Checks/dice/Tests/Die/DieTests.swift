@@ -209,16 +209,16 @@ final class DieLoopTests: XCTestCase {
         XCTAssertEqual(bad.count, 0, bad.prefix(12).joined(separator: "\n"))
     }
 
-    /// 一直没有点数：六秒里不停、不出画、不钻地。
+    /// 一直没有点数：四十秒里不停、不出画、不钻地。
     func testKeepsRolling() {
         for i in 0..<24 {
             let (w, h) = DiePlanTests.widths[i % 4], cam = DGCamera(width: w, height: h)
             var r = DGRandom(seed: UInt64(i) + 900)
             let loop = SRDieLoop(throwing: DiePlanTests.hand(cam, &r), camera: cam, seed: UInt64(i))
             var t = 0.5, still = 0.0, off = 0
-            while t < SRDieLoop.patience {
+            while t < 40 {
                 let a = loop.pose(at: t), b = loop.pose(at: t + 1 / 60.0)
-                still = a.rotation.angle(to: b.rotation) < 0.01 ? still + 1 : 0
+                still = a.rotation.angle(to: b.rotation) < 0.01 && M.length(M.sub(b.position, a.position)) < 0.02 ? still + 1 : 0   // 腾空时偶尔转得慢，不算停
                 XCTAssertLessThan(still, 12, "第 \(t) 秒停住了")
                 XCTAssertGreaterThan(a.position.y - SRDieGeometry.drop(a.rotation) * SRDieGeometry.radius, -0.25)
                 let s = cam.project(DGGround(distance: -a.position.z, x: a.position.x), height: a.position.y)
@@ -226,6 +226,41 @@ final class DieLoopTests: XCTestCase {
                 t += 1 / 60.0
             }
             XCTAssertEqual(off, 0, "第 \(i) 把出画 \(off) 帧")
+        }
+    }
+
+    /// 接了一段又一段：接缝看不出来，不越滚越快，也不重复。
+    func testLongRollHasNoSeamAndNoRepeat() {
+        for i in 0..<12 {
+            let (w, h) = DiePlanTests.widths[i % 4], cam = DGCamera(width: w, height: h)
+            var r = DGRandom(seed: UInt64(i) + 300)
+            let loop = SRDieLoop(throwing: DiePlanTests.hand(cam, &r), camera: cam, seed: UInt64(i))
+            func speed(_ from: Double) -> Double { stride(from: from, to: from + 6, by: 0.05).map { M.length(loop.motion(at: $0).spin) }.reduce(0, +) / 120 }
+            var t = 1.0
+            while t < 40 {
+                let a = loop.pose(at: t), b = loop.pose(at: t + SRDieRigid.frame)
+                XCTAssertLessThan(M.length(M.sub(b.position, a.position)), 0.5, "第 \(t) 秒跳了一下")
+                XCTAssertLessThan(a.rotation.angle(to: b.rotation), 0.5, "第 \(t) 秒转了一下")
+                t += SRDieRigid.frame
+            }
+            XCTAssertLessThan(speed(34), speed(4) * 1.6 + 2, "越滚越快")
+            for shift in stride(from: 1.0, to: 20, by: 0.5) {
+                let gap = stride(from: 12.0, to: 16, by: 0.1).map { M.length(M.sub(loop.pose(at: $0).position, loop.pose(at: $0 + shift).position)) }.max()!
+                XCTAssertGreaterThan(gap, 0.5, "隔 \(shift) 秒滚的是同一段")
+            }
+        }
+    }
+
+    /// 等多久接上去都停在要的那个数上。
+    func testLandsAfterAnyWait() {
+        for (i, wait) in [0.1, 3, 9, 30].enumerated() {
+            let cam = DGCamera(width: 390, height: 844)
+            var r = DGRandom(seed: UInt64(i) + 70)
+            let loop = SRDieLoop(throwing: DiePlanTests.hand(cam, &r), camera: cam, seed: UInt64(i)), face = 3 + i * 5, got = loop.land(on: face, after: wait, avoid: [], tense: 0.5, seed: 4)
+            XCTAssertLessThanOrEqual(got.at, wait + 0.35)
+            XCTAssertLessThan(M.length(M.sub(loop.pose(at: got.at).position, got.plan.shown(at: 0).position)), 1e-9)
+            let end = got.plan.pose(at: got.plan.duration)
+            XCTAssertEqual(SRDieGeometry.facing(end.rotation, eye: SRDieGeometry.eye(from: end.position, camera: cam))[0], face, "\(wait) 秒")
         }
     }
 }
