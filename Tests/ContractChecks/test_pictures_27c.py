@@ -88,5 +88,29 @@ class OneLocationPin(unittest.TestCase):
         self.assertIn('L01APin(style: .footnote)', onb)  # the onb-hero chip it copies
 
 
+class StateIcons(unittest.TestCase):
+    """Point 5: the signed-out person is filled everywhere; one state glyph size in L01TabState and L01SignedOut."""
+
+    def test_filled_person(self):
+        for path in ['L01Me.swift', 'Session.swift', 'L01ClubsKit.swift', 'ImpactSafety.swift']:
+            text = read('CheinUI/Sources/L01Frame/' + path)
+            self.assertNotIn('symbol: "person",', text, path)
+            self.assertNotIn('var symbol = "person"\n', text, path)
+        self.assertIn('var symbol = "person.fill"', read('CheinUI/Sources/L01Frame/L01ClubsKit.swift'))
+
+    def test_one_glyph_size(self):
+        kit = read('CheinUI/Sources/L01Frame/L01ClubsKit.swift')
+        self.assertIn('static let font = Font.chein(.title2, weight: .semibold)', kit)
+        tab = kit[kit.index('struct L01TabState: View {'):kit.index('enum L01StateGlyph {')]
+        self.assertIn('.font(L01StateGlyph.font)', tab)
+        self.assertNotIn('CheinPaperUnavailable(', tab)
+        halo = kit[kit.index('struct L01HaloTile: View {'):]
+        self.assertIn('.font(L01StateGlyph.font)', halo[:halo.index('.frame(width: Self.tile')])
+        box = kit[kit.index('struct L01ClubsStateBox: View {'):kit.index('struct L01HaloTile: View {')]
+        self.assertIn(': L01StateGlyph.font)', box)
+        me = read('CheinUI/Sources/L01Frame/L01Me.swift')
+        self.assertIn('L01TabState(\n                        symbol: "person.fill"', me)
+
+
 if __name__ == '__main__':
     unittest.main()
