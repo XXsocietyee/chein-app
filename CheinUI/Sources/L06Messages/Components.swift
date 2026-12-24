@@ -100,7 +100,8 @@ struct L06Page<Content: View>: View {
                 }
                 if ownGlass {
                     ToolbarItem(placement: .l06Trail) { trailing }.l06OwnGlass()
-                } else {
+                }
+                if !ownGlass {
                     ToolbarItem(placement: .l06Trail) { trailing }
                 }
             }
