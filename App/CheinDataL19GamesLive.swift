@@ -31,6 +31,8 @@ import QuestifyCore
     private var toolsReads: [String: Task<CheinLoad<L19StoryToolsRead>, Never>] = [:]
     private var toolsBagless: Set<String> = []
     private let toolsAuxiliary = PlayThemeAuxiliaryStore()
+    /// 掷骰接口要 `topicId`，活动局的页面不知道。重读时快照会先清空，读到过的记在这里。
+    private var runTopics: [L19PlayScope: Int] = [:]
     /// `L19GamesUsage` 只认得它自己写过的方法，七种题的三个从这里找到主机。
     fileprivate private(set) static weak var current: L19GamesLive?
 
@@ -1026,4 +1028,69 @@ extension L19GamesLive {
         let date = row.endedAt.map { LocaleDisplay.day($0, locale: .current, timeZone: CheinZone.fixed(CheinZone.player)) }
         return L19StoryToolsPast(id: row.sessionID, title: title ?? topic, date: date, summary: row.summary)
     }
+}
+
+// MARK: - 掷骰一局
+//
+// 请求和回应都不看，原样进出：怎么算、怎么读在 `SRCore`。
+
+extension L19GamesLive {
+    func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data? { await runCall(scope, request) }
+    func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data? { await runCall(scope, request) }
+
+    private func runCall(_ scope: L19PlayScope, _ request: L19RunRequest) async -> Data? {
+        guard let session, let key = toolsKey(scope), let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let base = session.regionalConfiguration?.apiConfiguration?.baseURL else { return nil }
+        var form = request.form
+        if form["topicId"]?.isEmpty != false {
+            if let id = session.playExperience(for: Self.core(scope))?.snapshot?.result.topicID { runTopics[scope] = id }
+            guard let id = runTopics[scope] else { return nil }
+            form["topicId"] = String(id)
+        }
+        let url = base.appendingPathComponent(String(request.path.drop { $0 == "/" }))
+        let call: URLRequest
+        switch request.method {
+        case .get:
+            guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+            parts.queryItems = form.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+            guard let full = parts.url else { return nil }
+            var get = URLRequest(url: full)
+            get.httpMethod = "GET"; get.timeoutInterval = 20; get.cachePolicy = .reloadIgnoringLocalCacheData
+            get.setValue(token, forHTTPHeaderField: "Authorization"); get.setValue("application/json", forHTTPHeaderField: "Accept")
+            call = get
+        case .post:
+            guard let post = try? AuthRequestBuilder.makeFormRequest(url: url, fields: form, token: token) else { return nil }
+            call = post
+        }
+        guard let (body, _) = try? await session.runtimeHTTPTransport.send(call), toolsKey(scope) == key else { return nil }
+        return body
+    }
+
+    /// 定位用游玩页同一条前台流（`PlaySessionLocationHold` 的条件：已经授权才拿）；页面走了就放掉。
+    func l19StopFinder(scope: L19PlayScope) -> L19StopFinder? {
+        guard let account = l19AccountKey else { return nil }
+        let heading = PlayHUDHeadingSource(), tracker = SessionBackgroundLocationTracker.shared, hold = "play:story:" + account
+        // 重读时快照会先清空，留着上一份，距离才不闪。
+        var last: PlaySnapshot?
+        return L19StopFinder(
+            start: { [weak self] in
+                heading.start()
+                guard SessionBackgroundLocationTracker.locationAlreadyAuthorized else { return }
+                _ = tracker.ledger.acquire(hold, foregroundOnly: true, isCurrent: { self?.l19AccountKey == account })
+            },
+            stop: { heading.stop(); tracker.ledger.release(hold) },
+            read: { [weak self] stationID in
+                last = self?.session?.playExperience(for: Self.core(scope))?.snapshot ?? last
+                guard let snapshot = last, let node = snapshot.visibleNodes.first(where: { $0.id == stationID }),
+                      let latitude = node.latitude, let longitude = node.longitude, latitude.isFinite, longitude.isFinite else { return nil }
+                let next = PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: 0, heading: heading.heading, fix: tracker.freshFix(maxAge: 10))
+                return L19StopSpot(meters: next.distanceMeters.map { Int($0.rounded()) }, bearing: next.arrowDegrees, latitude: latitude, longitude: longitude)
+            })
+    }
+}
+
+extension L19GamesUsage {
+    func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data? { await L19GamesLive.current?.l19RunState(scope: scope, request: request) }
+    func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data? { await L19GamesLive.current?.l19RunSend(scope: scope, request: request) }
+    func l19StopFinder(scope: L19PlayScope) -> L19StopFinder? { L19GamesLive.current?.l19StopFinder(scope: scope) }
 }
