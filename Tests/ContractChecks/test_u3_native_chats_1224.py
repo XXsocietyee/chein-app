@@ -38,5 +38,29 @@ class ChatPanelsAreSystemSheetsTests(unittest.TestCase):
         self.assertNotIn('sheet = nil', grid)
 
 
+class LiveMessageSystemMenuTests(unittest.TestCase):
+    """8: a real message's long press is the system context menu with the live actions; the message is the preview."""
+
+    def test_a_live_bubble_hands_its_actions_to_the_system_menu(self):
+        chat = read(L06 + 'ChatView.swift')
+        press = body(chat, 'func pressable<Content: View>(', 'func bubbleBody(')
+        self.assertIn('menu: live.isOn ? liveLiftItems(bubble) : nil', press)
+        self.assertIn('act: { runAction($0, bubble: bubble) }', press)
+        parts = read(L06 + 'ChatParts.swift')
+        system = body(parts, 'private func systemMenu(_ items: [L06ChatMenuItem]) -> some View {', 'private var liftPress: some View')
+        self.assertIn('.contextMenu {', system)
+        self.assertIn('} preview: {\n                content()', system)
+        self.assertIn('Button(role: item.destructive ? .destructive : nil) { act(item.id) }', system)
+        self.assertNotIn('onHold', system)
+        self.assertIn('if let menu {\n            systemMenu(menu)', parts)
+
+    def test_a_live_poll_card_has_no_drawn_lift(self):
+        live = read(L06 + 'ChatLive.swift')
+        poll = body(live, 'func dcPoll(', 'func voteLive(')
+        self.assertNotIn('openLift', poll)
+        self.assertIn('.contextMenu {', poll)
+        self.assertIn('L06ChatPollEmbed(poll: poll, interactive: false, vote: { _ in })', poll)
+
+
 if __name__ == '__main__':
     unittest.main()

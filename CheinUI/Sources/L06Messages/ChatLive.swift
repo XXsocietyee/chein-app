@@ -252,8 +252,17 @@ extension L06ChatView {
                 L06ChatPollEmbed(poll: poll, busy: live.busy, interactive: live.votesHere, vote: { voteLive(poll, $0) },
                                  end: canClose ? { endLivePoll(poll.id) } : nil,
                                  expired: { live.refreshPoll(pollItemID: poll.id) },
-                                 actions: items, act: { runLift($0, bubble: bubble) },
-                                 hold: { openLift(bubble.id, rect: $0) }, menuOpen: lift?.id == bubble.id)
+                                 actions: items, act: { runAction($0, bubble: bubble) })
+                    // The hold is the system context menu, with the card as its preview.
+                    .contextMenu {
+                        ForEach(items) { item in
+                            Button(role: item.destructive ? .destructive : nil) { runAction(item.id, bubble: bubble) } label: {
+                                Label(item.title.text(lang), systemImage: item.icon)
+                            }
+                        }
+                    } preview: {
+                        L06ChatPollEmbed(poll: poll, interactive: false, vote: { _ in })
+                    }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

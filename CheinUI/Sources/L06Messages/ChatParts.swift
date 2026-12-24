@@ -521,6 +521,10 @@ struct L06ChatPress<Content: View>: View {
     let alignment: Alignment
     let onTap: () -> Void
     let onHold: (CGRect) -> Void
+    /// A real message: these actions in the system `.contextMenu`, with the message itself as its preview. `nil`
+    /// keeps the drawn lift menu (`onHold`).
+    var menu: [L06ChatMenuItem]? = nil
+    var act: (String) -> Void = { _ in }
     @ViewBuilder var content: () -> Content
     #if canImport(UIKit)
     @State private var pressing = false
@@ -530,6 +534,53 @@ struct L06ChatPress<Content: View>: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
+        if let menu {
+            systemMenu(menu)
+        } else {
+            liftPress
+        }
+    }
+
+    /// The system long press: a tap still opens what the message names (a card, a picture); the hold lifts the message
+    /// and lists its actions. The name of a room message stays its own button.
+    private func systemMenu(_ items: [L06ChatMenuItem]) -> some View {
+        content()
+            .brightness(flash ? 0.1 : 0)
+            .animation(CheinMotion.pop, value: flash)
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: alignment)
+            .overlayPreferenceValue(L06ChatTextBounds.self) { anchors in
+                // A text has nothing to open: no tap layer, so its links and the room name stay as they are.
+                if !textOnly {
+                    GeometryReader { proxy in
+                        let heading = anchors[.heading].map { proxy[$0] }
+                        Color.clear
+                            .contentShape(L06ChatHitArea(heading: heading), eoFill: true)
+                            .onTapGesture(perform: onTap)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .contextMenu {
+                ForEach(items) { item in
+                    Button(role: item.destructive ? .destructive : nil) { act(item.id) } label: {
+                        Label(item.title.text(lang), systemImage: item.icon)
+                    }
+                }
+            } preview: {
+                content()
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(label.text(lang)))
+            .accessibilityAddTraits(textOnly ? [] : .isButton)
+            .accessibilityAction { if !textOnly { onTap() } }
+            .accessibilityActions {
+                ForEach(items) { item in
+                    Button(item.title.text(lang)) { act(item.id) }
+                }
+            }
+    }
+
+    private var liftPress: some View {
         content()
             .scaleEffect(pressing || flash ? 0.96 : 1)
             .brightness(flash ? 0.1 : 0)

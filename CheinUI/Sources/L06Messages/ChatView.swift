@@ -774,6 +774,9 @@ struct L06ChatView: View {
             alignment: kind == .direct && bubble.author == "me" ? .trailing : .leading,
             onTap: { tap(bubble) },
             onHold: { rect in openLift(bubble.id, rect: rect) },
+            // A real message: its actions in the system context menu, the message itself as the preview.
+            menu: live.isOn ? liveLiftItems(bubble) : nil,
+            act: { runAction($0, bubble: bubble) },
             content: content
         )
     }
@@ -1262,29 +1265,32 @@ struct L06ChatView: View {
     }
 
     func runLift(_ key: String, bubble: L06Bubble) {
-        closeLift {
-            switch key {
-            case "copy":
-                // A poll copies its question, not the line that announces it.
-                L06Paste.copy(livePoll(bubble)?.question.text(lang) ?? bubble.text.text(lang))
-                session.toast("已复制", "Copied")
-            case "reply":
-                startReply(bubble)
-            case "forward":
-                sheet = .forward
-            case "mark":
-                session.toast("已标记，可在频道顶部查看", "Marked. Find it at the top of the channel")
-            case "save":
-                session.toast("已保存到相册", "Saved to Photos")
-            case "recall":
-                recall(bubble.id)
-            case "delete":
-                confirmDelete(bubble.id)
-            case "report":
-                if live.isOn { reportLive(messageID: U3ChatLive.serverID(bubble.id)) } else { reportReasons() }
-            default:
-                break
-            }
+        closeLift { runAction(key, bubble: bubble) }
+    }
+
+    /// One action of a message's menu: from the drawn lift menu (samples) or from the system context menu (live).
+    func runAction(_ key: String, bubble: L06Bubble) {
+        switch key {
+        case "copy":
+            // A poll copies its question, not the line that announces it.
+            L06Paste.copy(livePoll(bubble)?.question.text(lang) ?? bubble.text.text(lang))
+            session.toast("已复制", "Copied")
+        case "reply":
+            startReply(bubble)
+        case "forward":
+            sheet = .forward
+        case "mark":
+            session.toast("已标记，可在频道顶部查看", "Marked. Find it at the top of the channel")
+        case "save":
+            session.toast("已保存到相册", "Saved to Photos")
+        case "recall":
+            recall(bubble.id)
+        case "delete":
+            confirmDelete(bubble.id)
+        case "report":
+            if live.isOn { reportLive(messageID: U3ChatLive.serverID(bubble.id)) } else { reportReasons() }
+        default:
+            break
         }
     }
 
