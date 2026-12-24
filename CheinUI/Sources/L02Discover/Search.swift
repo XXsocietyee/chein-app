@@ -58,7 +58,7 @@ struct L02Search: View {
     }
 
     /// Pull to refresh: the same entry read, awaited. Hot words and categories stay while it reads; a failed pull
-    /// keeps them and says 加载失败 once.
+    /// keeps them and says 刷新失败，请重试 once.
     private func pullRefresh() async {
         guard let data = L02Live.data else { return }
         let result = await data.l02SearchEntry()
@@ -1227,7 +1227,7 @@ struct L02SearchResults: View {
     }
 
     /// Pull to refresh: the same live search, awaited, without the loading state, so the results stay while it
-    /// reads. A failed pull keeps them and says 加载失败 once; a failed page (错误 / 不可用) reads again as a retry.
+    /// reads. A failed pull keeps them and says 刷新失败，请重试 once; a failed page (错误 / 不可用) reads again as a retry.
     private func pullSearch() async {
         guard let data = L02Live.data, live != "loading" else { return }
         let request = L02Live.query(keyword: session.liveCategoryID == nil ? session.keyword : "", categoryID: session.liveCategoryID, filter: session.filter)
@@ -1761,7 +1761,7 @@ struct L02FilterSheet: View {
 
 /// The one line a failed pull to refresh shows (search, search-results); a pull that works says nothing.
 enum L02SearchPull {
-    static let failed = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    static let failed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
 }
 
 /// A choice page pushed inside the filter sheet's own stack.

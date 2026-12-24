@@ -110,7 +110,7 @@ class NothingCutAtLargestText(unittest.TestCase):
 
 
 class PullToRefresh(unittest.TestCase):
-    """21: pulling down re-reads search and search-results, keeps what is shown, and says only 加载失败."""
+    """21: pulling down re-reads search and search-results, keeps what is shown, and says only 刷新失败，请重试."""
 
     def setUp(self):
         self.src = strip_comments(read(L02 / 'Search.swift'))
@@ -131,7 +131,7 @@ class PullToRefresh(unittest.TestCase):
         self.assertIn('session.say(L02SearchPull.failed, lang)', pull)
         self.assertNotIn('phase = "loading"', pull)
         self.assertNotIn('Task {', pull)
-        self.assertIn('static let failed = CheinCopy(zh: "加载失败", en: "Couldn\'t load")', self.src)
+        self.assertIn('static let failed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again")', self.src)
 
 
 class SavedShareIsTheFeedShare(unittest.TestCase):
