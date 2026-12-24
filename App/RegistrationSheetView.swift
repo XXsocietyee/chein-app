@@ -1322,30 +1322,42 @@ struct RegistrationSheetView: View {
             Text("registration.form.noTickets").foregroundStyle(.secondary)
         } else {
             if let ticket = flow.selectedTicket {
-                // Approved `fees` first row (CheckoutView.fees): ticket name, 截止 line, price, chevron when it opens the
-                // ticket choice. MP baoming.wxml:156-159 截止: `selectedTicket.endTime || activityInfo.endDate`, only when set.
-                L11LiveValueRow(ticket.name, detail: ticketDetail(ticket), value: ticketPriceText(ticket.price),
-                                separator: false, action: canChooseTicket ? openTicketSheet : nil)
-                    .disabled(!flow.canEdit)
-                    .accessibilityHint(canChooseTicket ? Text("registration.form.ticket") : Text(verbatim: ""))
-                    .accessibilityIdentifier("registration.form.ticketPicker")
-                    .registrationKitRow()
+                ticketRow(ticket)
                 if let description = ticket.description, !description.isEmpty {
                     Text(verbatim: description)
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
                 }
-                if ticket.isSoldOut {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(LocalizedStringKey(RegistrationUIWaitlistGuidance.soldOutKey(
-                            available: flow.waitlistAvailable, status: flow.waitlistStatus,
-                            outcomeUnknown: flow.waitlistOutcomeUnknown, now: context.date)))
-                            .font(.chein(.subhead))
-                            .foregroundStyle(CheinPaper.ink2).accessibilityIdentifier("registration.form.soldOutGuidance")
-                    }
-                }
+                if ticket.isSoldOut { soldOutGuidance }
                 // MP baoming.wxml:144-155: the 费用明细 ticket row has no inventory line, so an unknown count adds nothing.
             }
+        }
+    }
+    /// Approved `fees` first row (CheckoutView.fees): ticket name, 截止 line, price, chevron when it opens the
+    /// ticket choice. MP baoming.wxml:156-159 截止: `selectedTicket.endTime || activityInfo.endDate`, only when set.
+    private func ticketRow(_ ticket: ActivityTicket) -> some View {
+        let hint: Text = canChooseTicket ? Text("registration.form.ticket") : Text(verbatim: "")
+        return L11LiveValueRow(ticket.name, detail: ticketDetail(ticket), value: ticketPriceText(ticket.price),
+                               separator: false, action: ticketAction)
+            .disabled(!flow.canEdit)
+            .accessibilityHint(hint)
+            .accessibilityIdentifier("registration.form.ticketPicker")
+            .registrationKitRow()
+    }
+    /// Opens the ticket choice; nil when there is nothing to choose, so the row has no chevron. A typed helper: the
+    /// compiler gives up on `canChooseTicket ? openTicketSheet : nil` inside the row.
+    private var ticketAction: (() -> Void)? {
+        guard canChooseTicket else { return nil }
+        return { openTicketSheet() }
+    }
+    private var soldOutGuidance: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            Text(LocalizedStringKey(RegistrationUIWaitlistGuidance.soldOutKey(
+                available: flow.waitlistAvailable, status: flow.waitlistStatus,
+                outcomeUnknown: flow.waitlistOutcomeUnknown, now: context.date)))
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
+                .accessibilityIdentifier("registration.form.soldOutGuidance")
         }
     }
     /// 截止日期 value: the ticket's end time, else the activity's end date, in the app language's date format.
