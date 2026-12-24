@@ -108,8 +108,19 @@ Selection: every @live picture; all states of the 19 repaired pages; the normal 
 |---|---|---|---|
 | ar-import | no live | no reference | Plausible form. 类型 row is half hidden under the bottom fade, with the red hint 预览图、名称、类型必填 squeezed right above the button. Preview tile very tall and narrow. |
 | crew-diary | no live | pass | Header, club tabs, photo strip, stats, week strip and diary rows match. Day dots white instead of red (allowed). |
+| earnings | live ref | pass | Total, four actions, chart, 本月收入 list match. Links white instead of red, amounts white instead of green. |
+| earnings-analysis | live ref | pass | Underline tabs, month chart, sources with bars match; highlight white instead of red (allowed). |
+| earnings-analysis@live | live | pass | Same layout as HTML with live values; sources sorted by amount. |
+| earnings@live | live | FAIL | Action row lacks 提现 (3 of 4 circles: 明细, 分析, 更多). Rest matches. |
 | game-import | no live | pass | Fields, tiles, counters and two buttons match; 简介 counter 0/200 hidden under bottom fade. Help icon plain, HTML a round button. |
 | game-recap | no live | pass | Progress bar, title, route with seals, stats and map number match; route white instead of red (allowed). |
+| income-detail | live ref | pass | Two tab rows, list, 加载更多 match. |
+| income-detail@live | live | FAIL | Top tab row 收益 / 分佣 missing; filter row lacks 主办分润 (3 of 4). End text 没有更多了 while other lists say 已经到底了. |
+| info-detail | live ref | pass | Title, date, body, both sections with bullets, 更多玩法说明 list match. |
+| info-detail@live | live | FAIL | Sections 开始之前 and 遇到问题 with their bullet list are gone; text is flattened into two plain paragraphs. |
+| info-guide | live ref | FAIL | First 现成玩法 subtitle reads 沿着老建筑的门牌年份，拼出城市年轮的线索; the newer source override has 沿着门牌年份拼出城市年轮. |
+| info-guide@live | live | FAIL | 现成玩法 cover thumbnails replaced by grey system icons (细节观察, 拍照时刻, 暗号接头). Rest of structure matches. |
+| info-guide@live-empty | live | pass | Real-looking empty rows 还没有上架的现成玩法 / 去发布广场 and 暂无玩法说明 (both in source). |
 | invoice-apply | no live | FAIL | Row 街头寻味猎人 · 单人通行证; HTML and source say 单人票. Footnote under 暂不可申请 overlapped by 提交申请 (also in HTML). |
 | invoice-detail | no live | pass | Amount, status, progress, invoice and order cards match. 开票单位 row lost its chevron. |
 | invoice-list | no live | pass | Header button, filter tabs, list rows, statuses and 申请开票 match; statuses use shape marks instead of colour dots. |
@@ -119,14 +130,33 @@ Selection: every @live picture; all states of the 19 repaired pages; the normal 
 | journey-landing | no live | FAIL | Rules list: third row 分数合计 fades out behind the bottom button; HTML shows all three rows above it. Rest matches. |
 | journey-landing@directions | no live | no reference | 导航 popover with 苹果地图 / 高德地图 over the bottom button; readable, the button shows through as a white blur. |
 | journey-promo | no live | pass | Three earnings rows, 成交 and 我的邀请链接 groups match. |
+| journey-report | live ref | doubtful | System blue map replaces the dark drawn map. Extra rows 名次 / 提示扣减 (in source) run under the bottom buttons. Timeline labels are stop numbers, HTML times. |
+| journey-report@live | live | FAIL | Map shows stop dots but no route line; stop photo is a grey square with 4; header share button and bottom 结算 / 分享 buttons missing. |
 | journey-seats | no live | pass | Cover card, identity row, player seats with 房主 tag, mode cards and 去起点 match. |
 | journey-settle | no live | pass | Seal, status line, title, stats, 本局 list, 评价与分享 / 完成 match. Seal grey, status white (allowed). |
+| journey-xmas | live ref | pass | Theme background, title, hint, city grid with counts match; 已点亮 badge grey instead of yellow (doubtful for a theme). |
 | journey-xmas-city | no live | FAIL | Theme colours kept (fine). The hint 点地图上的路线，或下面的一条 beside 2 / 9 图鉴 is missing (in source). |
+| journey-xmas@live | live | pass | Same grid with live counts; nothing cut off besides normal scrolling. |
+| my-projects | live ref | FAIL | Rows carry ··· buttons where HTML has chevrons; first row shows a red 未通过 dot and red review note not in HTML. Fixture differs (5 rows vs 3). |
+| my-projects@live | live | FAIL | Cover thumbnails replaced by grey map icons; rows have ··· buttons instead of chevrons. |
+| my-templates | live ref | pass | Count tabs, list with thumbnails, statuses, ··· buttons and 发布玩法模板 match. |
+| my-templates@live | live | FAIL | Template cover thumbnails replaced by grey sparkle icons; rest matches HTML. |
+| my-templates@live-empty | live | pass | Real-looking empty view 还没有发布过模板 with 发布玩法模板 button; tabs keep counts. |
 | official-route | no live | doubtful | Layout matches, but data differs: route 老城慢行 with first stop named 第一站 (looks like a placeholder name). 老门柱 row has no chevron. |
 | official-routes | no live | FAIL | Route meta uses 4 km · 1 小时 30 分; HTML and source write 公里 (上海 · 1.8 公里 · ...). Only 2 city routes vs 3. Stamp carousel matches. |
 | official-routes@empty | no live | FAIL | HTML illustration (person with speech bubble) replaced by a small grey inbox icon circle; text matches. |
 | p3-badge-3d | no live | pass | Coin with 外, name, subtitle, hint, 分享 / 保存图片 match; coin silver instead of gold (allowed). |
+| p3-badge-wall | live ref | FAIL | Badge artwork (enamel pin, gear medal, engraved stamps) replaced by plain grey discs with one letter on navy tiles. Ring and header match. |
+| p3-badge-wall@live | live | FAIL | Same plain letter discs instead of badge artwork. Also differs from the seal tiles of badges in part 1 for the same thing. |
+| p3-object-cards | live ref | pass | Tabs, 全部 chip, add button, object pile on the shelf line match. |
+| p3-object-cards@live | live | pass | Same layout with four live objects resting on the shelf. |
+| p3-stamp-album | live ref | pass | Season card, empty text and 打开集邮相机 match; empty block sits higher than in HTML. |
+| p3-stamp-album@live | live | FAIL | Stamp images render as radial starburst streaks (broken artwork); first stamp cut at left edge, second and third touch. Season card missing. |
 | p3-stamp-camera | no live | pass | Framed preview, close button, ratio hint and shutter match. Hint over the photo is hard to read in both. |
+| place-card | live ref | FAIL | Page behind the sheet is empty black: stamp hero, back and more buttons missing. Map lacks the dotted walking route and place photo pin. |
+| place-card@live | live | FAIL | Same empty black area above the sheet. Only 开放 stat and two actions (data). Map is a plain system map with a pin. |
+| poi-detail | live ref | pass | Hero, name, seal, four actions, challenge card and two bottom buttons match. |
+| poi-detail@live | live | FAIL | No hero photo; 评价 action missing; 店铺相册 replaced by a 店铺 info list; bottom has only 导航, no 开始挑战. |
 | points-history | no live | pass | Total, tabs, month groups, rows with 余额 match; other fixture entries. Amounts white instead of green. |
 | publish-template | no live | pass | Floating circles, 节点玩法 title block, 开始创建 and 导入已有游戏 match. |
 | quest-cert | no live | FAIL | Top left is a back chevron; HTML has a close ✕ (this is a modal card). Card, stats, 仅自己可见 and 长按收藏 match. |
