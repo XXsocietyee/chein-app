@@ -100,12 +100,6 @@ final class PageWebTests: XCTestCase {
         func stop(_ id: Int, _ state: StoryStop.State) -> StoryBlock { StoryBlock(id: "s\(id)", kind: .stop(StoryStop(id: id, name: "旧物柜台", state: state))) }
         XCTAssertEqual(StoryPageFlow.doneStops([stop(1, .done(.none)), stop(2, .arrived), stop(3, .done(.text("伞")))]), [1, 3])
     }
-    func testFoldAfterEveryFourthLine() {
-        var blocks = (1...9).map { StoryBlock(id: "\($0)", kind: .text("第\($0)句")) }
-        blocks.insert(StoryBlock(id: "i", kind: .image(nil, alt: "收音机", aspect: 4 / 3)), at: 2)
-        XCTAssertEqual(StoryPageFold.rows(StoryPageFlow.rows(blocks)), ["4", "8"])
-        XCTAssertEqual(StoryPageFold.rows(StoryPageFlow.rows(Array(blocks.prefix(3)))), [])
-    }
     func testPaperCurl() {
         var curl = StoryPaperCurl(), y = 0.0, t = 0.0
         curl.step(offset: 0, at: 0); XCTAssertTrue(curl.isFlat)

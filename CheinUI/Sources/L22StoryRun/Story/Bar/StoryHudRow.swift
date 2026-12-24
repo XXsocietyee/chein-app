@@ -107,7 +107,7 @@ struct StoryHudRow: View {
         mark()
             .frame(width: StoryHudLayout.icon, height: StoryHudLayout.icon)
             .frame(width: StoryHudLayout.disc, height: StoryHudLayout.disc)
-            .background { StoryFaceGround(shape: face.shape, fill: face.fill, solid: skin.ground, isLight: skin.isLight) }
+            .background { StoryFaceGround(shape: face.shape, fill: face.fill, solid: skin.ground) }
     }
 
     private func badge(_ count: Int) -> some View {
@@ -244,7 +244,7 @@ private struct StoryHudCompass: View {
             Circle().fill(skin.ink).frame(width: 6, height: 6).padding(.top, 20)
         }
         .frame(width: StoryHudLayout.compass, height: StoryHudLayout.compass)
-        .background { StoryFaceGround(shape: AnyShape(Circle()), fill: Color(skin.base.glass), solid: skin.ground, isLight: skin.isLight) }
+        .background { StoryFaceGround(shape: AnyShape(Circle()), fill: Color(skin.base.glass), solid: skin.ground) }
         .overlay { Circle().strokeBorder(StoryPaint.light.opacity(0.08), lineWidth: 1) }
     }
 

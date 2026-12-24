@@ -539,7 +539,7 @@ public struct StoryPageView: View {
         let grow = reduced ? [:] : StoryPageFlow.growth(old: known, new: rows.map(\.id))
         // 刚换章时 `known` 还是上一章的，不算新长出来的；做完一站接出来的那几段直接在，只有掷完才升上来。
         let fresh = model.chapterID == chapter.id && StoryPageFlow.doneStops(chapter.blocks) == knownDone ? grow : [:]
-        let folds = skin.look == .paper ? StoryPageFold.rows(rows) : [], raised = self.raised
+        let raised = self.raised
         // 有上一章的名字就从那里走过来，封面的章名走过来时直接就在，都没有才自己浮出来。
         let entrance = carry == 0 && raised && page.arriving == nil
             ? StoryArrive(y: StoryPageOpening.titleRise, opacity: 0, blur: StoryPageOpening.titleBlur, motion: .storyTitle)
@@ -564,7 +564,6 @@ public struct StoryPageView: View {
                         .modifier(StoryRowProbe(id: row.id, length: length(row), space: Self.inside) { model.measured($0, chapterID: chapterID, layout: layout) })
                     // 第一句讲完，先交代这一章要走哪几站
                     if row.id == opening ?? rows.first?.id { route.modifier(StoryPageRest(raised: raised, index: 0)) }
-                    if folds.contains(row.id) { StoryFoldLine(margin: layout.margin).modifier(StoryPageRest(raised: raised, index: index)) }
                 }
             }
             .accessibilityElement(children: .contain)
