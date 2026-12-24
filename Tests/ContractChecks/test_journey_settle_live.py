@@ -118,6 +118,20 @@ class JourneySettleLiveTests(unittest.TestCase):
             self.assertNotIn('en: "th"', body, path)
             self.assertNotIn('en: "Settle"', body, path)
 
+    def test_review_1224_second(self):
+        page = code(PAGE)
+        # A cancelled pull says nothing.
+        self.assertIn('guard Self.refreshSpeaks(answer, cancelled: Task.isCancelled)', page)
+        self.assertIn('case cancelled', code(DATA))
+        # The cover counts as read only once the picture is in.
+        cover = page.split('private func loadCover() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(cover.index('cover = Image(uiImage: image)'), cover.rindex('coverFor = key'))
+        # A read again closes an open share sheet first.
+        self.assertIn('closeShare()', page.split('private func reload() {', 1)[1].split('\n    }', 1)[0])
+        self.assertEqual(page.count('closeShare()'), 3)  # reload, the sign-in sheet, and its definition
+        # The story card always has its line.
+        self.assertIn('L05Text(copy: Self.storyText(content)', page)
+
     def test_pull_to_refresh_only_on_the_board(self):
         page = code(PAGE)
         self.assertEqual(page.count('.refreshable'), 1)

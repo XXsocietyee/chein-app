@@ -128,9 +128,9 @@ import L05Journey
             case .empty, .ready, .refreshing: return .done
             }
             try? await Task.sleep(nanoseconds: 100_000_000)
-            if Task.isCancelled { return .failed }
+            if Task.isCancelled { return .cancelled }
         }
-        return .failed
+        return Task.isCancelled ? .cancelled : .failed
     }
 
     /// Only from the 提交 tap, never while one is on its way. The model sends nothing again once a rating was accepted,

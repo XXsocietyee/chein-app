@@ -176,6 +176,24 @@ struct JourneySettleLiveTests {
         #expect(!Page.shareStillWanted(askedOn: 1, asked: a, now: 1, run: a, step: .normal))
     }
 
+    @Test func aPullThePlayerLeftSaysNothing() {
+        #expect(JourneySettleLivePage.refreshSpeaks(.failed, cancelled: false))
+        #expect(!JourneySettleLivePage.refreshSpeaks(.failed, cancelled: true))
+        #expect(!JourneySettleLivePage.refreshSpeaks(.cancelled, cancelled: false))
+        #expect(!JourneySettleLivePage.refreshSpeaks(.cancelled, cancelled: true))
+        #expect(!JourneySettleLivePage.refreshSpeaks(.done, cancelled: false))
+        #expect(!JourneySettleLivePage.refreshSpeaks(.signedOut, cancelled: false))
+    }
+
+    @Test func theStoryCardIsNeverEmpty() {
+        #expect(L05SettleTicket.storyText(L05SettleContent(title: "外滩夜行", rank: 4)).zh == "我在外滩夜行拿了第 4 名")
+        // No place: the title stands on the card.
+        #expect(L05SettleTicket.storyText(L05SettleContent(title: "外滩夜行")).zh == "外滩夜行")
+        #expect(L05SettleTicket.storyText(L05SettleContent(title: "外滩夜行", rank: 0)).zh == "外滩夜行")
+        // No title and no place: 本局.
+        #expect(L05SettleTicket.storyText(L05SettleContent()) == CheinCopy(zh: "本局", en: "This run"))
+    }
+
     @Test func englishPlaceEndings() {
         let cases: [(Int, String)] = [(1, "st"), (2, "nd"), (3, "rd"), (4, "th"), (11, "th"), (12, "th"), (13, "th"),
                                       (21, "st"), (22, "nd"), (23, "rd"), (101, "st"), (111, "th"), (112, "th")]

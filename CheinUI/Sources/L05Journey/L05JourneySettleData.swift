@@ -288,6 +288,8 @@ public enum L05SettleRefresh: Sendable, Equatable {
     case failed
     /// The sign-in is gone: a refusal, not a failed refresh. The page reads the run again (登录后查看结算).
     case signedOut
+    /// The pull was left (the board went away and the read was cancelled): nothing is said.
+    case cancelled
 }
 
 /// What an account change does to an open settle page (the app reads `held` from its expired-page hold).

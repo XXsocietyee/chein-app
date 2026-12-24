@@ -134,7 +134,10 @@ struct JourneySettleLivePage: View {
         .onChange(of: provider.l05SettleReadAgain) { _, _ in reload() }
         // As the old screen: once the sign-in sheet closes, the run is read again (signed in or not).
         .onChange(of: signInShown) { was, now in
-            if was && !now { run?.l05Load() }
+            if was && !now {
+                closeShare()
+                run?.l05Load()
+            }
         }
         .onChange(of: rate) { was, now in
             if now == .thanks && was != .thanks && step == .rate { thanksShown = true; successes += 1 }
@@ -151,6 +154,14 @@ struct JourneySettleLivePage: View {
         openedEpoch = epoch
         clearDraft()
         step = start
+        #if DEBUG
+        // `journey-settle@live-rate-failed` (CheinHost only): the kept draft the note speaks of, as the HTML state shows.
+        if start == .rate {
+            stars = 4
+            dims = [4, 4, 4]
+            review = "钟楼亮灯那一站最好"
+        }
+        #endif
         thanksShown = false
         covers = []
         issued = nil
@@ -163,12 +174,19 @@ struct JourneySettleLivePage: View {
 
     /// 重新加载: the run again, or a new open when the first one could not be made.
     private func reload() {
+        // A read again turns the page to loading: an open share sheet would go blank, so it closes first.
+        closeShare()
         if let run {
             run.l05Load()
         } else if let ask {
             run = provider.l05OpenSettle(ask)
             run?.l05Load()
         }
+    }
+
+    private func closeShare() {
+        covers.removeAll { $0.kind == "share" }
+        issued = nil
     }
 
     private func clearDraft() {
@@ -406,14 +424,23 @@ struct JourneySettleLivePage: View {
     /// Pull to refresh: a failed read says so once; a sign-in that is gone reads the run again (登录后查看结算).
     private func refreshRank() async {
         guard let run else { return }
-        switch await run.l05RefreshRank() {
-        case .done: break
+        let answer = await run.l05RefreshRank()
+        // A pull the player left (the board went away, the task was cancelled) says nothing.
+        guard Self.refreshSpeaks(answer, cancelled: Task.isCancelled) else {
+            if answer == .signedOut && !Task.isCancelled { run.l05Load() }
+            return
+        }
+        switch answer {
+        case .done, .cancelled, .signedOut: break
         case .failed:
             toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
             warnings += 1
-        case .signedOut:
-            run.l05Load()
         }
+    }
+
+    /// Only a refresh that really failed, and was not left by the player, says 刷新失败.
+    static func refreshSpeaks(_ answer: L05SettleRefresh, cancelled: Bool) -> Bool {
+        answer == .failed && !cancelled
     }
 
     private func keepBoard(_ now: L05SettleRank) {
@@ -753,16 +780,17 @@ struct JourneySettleLivePage: View {
     private func loadCover() async {
         let key = Self.coverKey(live)
         guard key != coverFor else { return }
-        coverFor = key
         cover = nil
-        guard !key.isEmpty, let url = URL(string: key) else { return }
+        // Marked as read only once the picture is in: a read cut short (the page covered) is tried again later.
+        guard !key.isEmpty, let url = URL(string: key) else { coverFor = key; return }
         #if canImport(UIKit)
         var request = URLRequest(url: url)
         request.timeoutInterval = 5
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200, !Task.isCancelled,
-              let image = UIImage(data: data) else { return }
+              let image = UIImage(data: data), Self.coverKey(live) == key else { return }
         cover = Image(uiImage: image)
+        coverFor = key
         #endif
     }
 
@@ -898,8 +926,10 @@ struct L05SettleTicket: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var storyLine: CheinCopy? {
-        guard let rank = content.rank, rank > 0 else { return nil }
+    /// 我在…拿了第 N 名 with a place; the run's title without one (never an empty story card).
+    static func storyText(_ content: L05SettleContent) -> CheinCopy {
+        let title = JourneySettleLivePage.title(content)
+        guard let rank = content.rank, rank > 0 else { return title }
         return CheinCopy(zh: "我在\(title.zh)拿了第 \(rank) 名", en: "I got No. \(rank) in \(title.en)")
     }
 
@@ -913,11 +943,10 @@ struct L05SettleTicket: View {
             } else {
                 CheinColor.surface
             }
-            if let storyLine {
-                L05Text(copy: storyLine, style: .title3, weight: .heavy)
-                    .shadow(color: CheinColor.settingsGround, radius: CheinRadius.xs, y: 2)
-                    .padding(CheinSpace.side)
-            }
+            // Without a place the title stands there, so the saved or shared picture is never an empty card.
+            L05Text(copy: Self.storyText(content), style: .title3, weight: .heavy)
+                .shadow(color: CheinColor.settingsGround, radius: CheinRadius.xs, y: 2)
+                .padding(CheinSpace.side)
         }
         .frame(
             width: CheinSpace.rowHeight * 3 + CheinSpace.sectionTop + CheinRadius.xs / 2,
@@ -926,7 +955,7 @@ struct L05SettleTicket: View {
         .clipShape(CheinRadius.continuous(CheinRadius.m))
         .shadow(color: CheinColor.settingsGround.opacity(0.5), radius: CheinSpace.side + CheinRadius.xs / 2, y: CheinSpace.side + CheinRadius.xs / 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text((storyLine ?? title).text(lang)))
+        .accessibilityLabel(Text(Self.storyText(content).text(lang)))
     }
 }
 
