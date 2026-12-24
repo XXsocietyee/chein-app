@@ -96,6 +96,8 @@ final class StoryOrderTests: XCTestCase {
         let one: Case, span: Span
         /// 第一章的开场看完过。主机存在本机，退出再进还在。
         var hasOpened = false
+        /// 路线图、结局、走过的路线看完过没有。也存在本机。
+        var seen = StoryHost.Seen()
         /// 每个按钮按两下。
         var isTwice = false
         /// 走着走着切到后台再回来。
@@ -127,12 +129,12 @@ final class StoryOrderTests: XCTestCase {
 
         private mutating func land(_ snapshot: RunSnapshot?) {
             host.hasRoute = one.route
-            host.landed(snapshot, chapters: snapshot == nil ? [] : chapters(), finished: false, hasOpened: hasOpened)
+            host.landed(snapshot, chapters: snapshot == nil ? [] : chapters(), finished: false, hasOpened: hasOpened, seen: seen)
         }
 
         /// 从票夹点进来，到进场走完。
         mutating func enter() {
-            host = StoryHost()
+            seen = host.seen; host = StoryHost()
             rows.append(.init(ms, .wallet)); ms += 100
             rows.append(.init(ms, .entrance))
             var time = StoryEntranceTime(length: span.length, hold: span.hold), frame = 0, wasShown = false

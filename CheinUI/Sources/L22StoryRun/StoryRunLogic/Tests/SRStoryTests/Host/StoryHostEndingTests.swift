@@ -1,3 +1,4 @@
+import Foundation
 import SRCore
 import SRSamples
 import XCTest
@@ -78,7 +79,24 @@ final class StoryHostEndingTests: XCTestCase {
         }
     }
 
-    /// 结局、路线、护照三步退出再进，都从结局接着：看到哪一步没有记。有没有路线照这一次的算。
+    /// 看完过的几段记在本机：再进从没看的那一步接。没开掷骰的局照旧从结局起。
+    func testSeenPartsAreNotPlayedAgain() throws {
+        let suite = "seen.\(UUID().uuidString)", defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defer { defaults.removePersistentDomain(forName: suite) }
+        let store = StorySeenDefaults(defaults), one = try XCTUnwrap(StoryPlaceScope(account: "7", run: "1")), other = try XCTUnwrap(StoryPlaceScope(account: "7", run: "2"))
+        for (name, run) in ended {
+            for (steps, want) in [(0, StoryHost.Stage.ending), (1, .road), (2, .passport)] {
+                var host = enter(run, hasRoute: true, finished: true)
+                if steps > 0 { host.endingRead() }
+                if steps > 1 { host.roadSeen() }
+                store.save(host.seen, one)
+                XCTAssertNil(store.load(other), "换一局从头看")
+                var again = StoryHost(); again.hasRoute = true
+                again.landed(snapshot(run), chapters: chapters(run), finished: true, hasOpened: true, seen: store.load(one) ?? .init())
+                XCTAssertEqual(again.stage, run == nil ? .ending : want, "\(name)：第 \(steps) 步退出")
+            }
+        }
+    }
+    /// 什么都没记到（换了手机、清过数据）：结局、路线、护照三步退出再进，都从结局接着。有没有路线照这一次的算。
     func testLeavingAfterTheEndingComesBackToTheEnding() {
         let left: [StoryHost.Stage] = [.ending, .road, .passport]
         for (name, run) in ended {

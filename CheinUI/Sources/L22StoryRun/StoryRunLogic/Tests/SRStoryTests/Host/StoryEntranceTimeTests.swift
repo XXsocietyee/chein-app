@@ -38,7 +38,7 @@ final class StoryEntranceTimeTests: XCTestCase {
     }
 
     func testZeroAndNegativeStandStill() {
-        for gap in [0, -0.016, -1, -3600, -Double.greatestFiniteMagnitude, -.infinity] {
+        for gap in [0, -0.016, -1, -3600, -Double.greatestFiniteMagnitude, -Double.infinity] {
             for canReveal in [true, false] {
                 var fresh = clock(); fresh.pass(gap, canReveal: canReveal); XCTAssertEqual(fresh.ms, 0, "\(gap)")
                 var early = walked(3, canReveal: true); early.pass(gap, canReveal: canReveal); XCTAssertEqual(early.ms, 150, "\(gap)")

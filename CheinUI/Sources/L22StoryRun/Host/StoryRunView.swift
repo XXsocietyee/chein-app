@@ -106,6 +106,7 @@ public struct StoryRunView: View {
     public var body: some View {
         guided
         .task(id: isEnded) { await pack() }
+        .onChange(of: host.seen) { _, seen in if run != nil, seen != .init(), let placeScope { StorySeenDefaults().save(seen, placeScope) } }
         .onDisappear { feel.stop(); buddy?.stage.shutdown() }
     }
     /// 进场盖在最上面，底下那一屏早早备着。
@@ -237,7 +238,8 @@ public struct StoryRunView: View {
     /// 开场点过「开始阅读」才会有读到哪的记录，有它就是看完过。
     private func land() {
         host.hasRoute = page.route != nil
-        host.landed(store.snapshot, chapters: chapters, finished: page.isFinished, hasOpened: placeScope.flatMap { StoryPlaceDefaults().load($0) } != nil)
+        host.landed(store.snapshot, chapters: chapters, finished: page.isFinished, hasOpened: placeScope.flatMap { StoryPlaceDefaults().load($0) } != nil,
+                    seen: placeScope.flatMap { StorySeenDefaults().load($0) } ?? .init())
     }
 
     private func routeSeen() {

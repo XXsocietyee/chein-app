@@ -16,12 +16,21 @@ public struct StoryHost: Equatable, Sendable {
     /// 玩到一半按了返回：盖着的那层不自己再出来，等玩家点那一站、那颗骰子。
     private var isResting = false
 
+    /// 这一局看完过哪几段。存在本机，退出再进不重放。没开掷骰的局不看它。
+    public struct Seen: Codable, Equatable, Sendable {
+        public var route = false, ending = false, road = false
+        public init() {}
+    }
+    public private(set) var seen = Seen()
+
     public init() {}
 
     /// 飞到了，状态也读到了。没读到就接着飞。
     /// - hasOpened: 第一章的开场这一局看完过，不再放。
-    public mutating func landed(_ snapshot: RunSnapshot?, chapters: [StoryChapter], finished: Bool, hasOpened: Bool) {
+    /// - seen: 上一次退出以前看完过的几段。
+    public mutating func landed(_ snapshot: RunSnapshot?, chapters: [StoryChapter], finished: Bool, hasOpened: Bool, seen: Seen = Seen()) {
         guard stage == .flight, let snapshot, !chapters.isEmpty else { return }
+        if snapshot.run != nil { self.seen = seen }
         stage = entry(snapshot.run, chapters, finished, hasOpened)
         guard stage == .story else { return }
         chapter = place(snapshot.run, chapters); ask(snapshot.run); heal(snapshot.run)
@@ -41,7 +50,7 @@ public struct StoryHost: Equatable, Sendable {
     }
 
     /// 路线地图看完了，点了「进入第一章」。
-    public mutating func routeSeen() { if stage == .route { stage = .gate } }
+    public mutating func routeSeen() { if stage == .route { stage = .gate; seen.route = true } }
     public mutating func gateOpened() { if stage == .gate { stage = .story } }
 
     /// 一章到底。返回 false：现在哪也去不了，留在原地。
@@ -107,12 +116,12 @@ public struct StoryHost: Equatable, Sendable {
     /// 在别处重新开了一局：开局还没掷，故事页不能留着。
     public mutating func changed(_ run: RunState?) {
         guard stage == .story else { return }
-        if run?.phase == .start || run?.phase == .points { stage = .opening; cover = nil; isResting = false } else { heal(run) }
+        if run?.phase == .start || run?.phase == .points { stage = .opening; cover = nil; isResting = false; seen = Seen() } else { heal(run) }
     }
 
     /// 结局读完：先看走过的整条路，再翻护照。没有真地图就直接翻护照。
-    public mutating func endingRead() { if stage == .ending { stage = hasRoute ? .road : .passport } }
-    public mutating func roadSeen() { if stage == .road { stage = .passport } }
+    public mutating func endingRead() { if stage == .ending { stage = hasRoute ? .road : .passport; seen.ending = true } }
+    public mutating func roadSeen() { if stage == .road { stage = .passport; seen.road = true } }
     /// 纪念卡现在没有接，留着。
     public mutating func openCard() { if stage == .ending { stage = .card } }
     /// 再走一次、换了账号：从头读。
@@ -124,13 +133,13 @@ public struct StoryHost: Equatable, Sendable {
     private func entry(_ run: RunState?, _ chapters: [StoryChapter], _ finished: Bool, _ hasOpened: Bool) -> Stage {
         switch run?.phase {
         case .start, .points: return .opening
-        case .done: return .ending
+        case .done: return !seen.ending ? .ending : hasRoute && !seen.road ? .road : .passport
         case nil where finished: return .ending
         default: return hasOpened || run?.mid != nil || chapters.contains { $0.blocks.contains { $0.stop?.isDone == true } } ? .story : front
         }
     }
-    /// 第一章的开场从哪一步起。没看完就退出，再进也从这里。
-    private var front: Stage { hasRoute ? .route : .gate }
+    /// 第一章的开场从哪一步起。没看完就退出，再进也从这里；路线图看完过就直接开场。
+    private var front: Stage { hasRoute && !seen.route ? .route : .gate }
 
     /// 掷了还没决定要不要重掷。
     private mutating func ask(_ run: RunState?) {
