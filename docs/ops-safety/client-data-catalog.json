@@ -603,6 +603,15 @@
       "deletion": "退出/注销清理路径未逐项核验 / logout & deregistration cleanup not verified per store"
     },
     {
+      "file": "Core/NPCChatRecordsAnswer.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "One yes/no per account (npcChat.hasRecords): whether the account has AI chat records on the server, so Settings can show the way to them without asking each time. No chat text, no counts",
+      "retention": "Until the next answer, sign-out or a changed member",
+      "deletion": "At sign-out and when an account deletion is accepted or completed (DeletedAccountLocalData.clearCaches), and with the app"
+    },
+    {
       "file": "Core/PrivacyAnalyticsPreference.swift",
       "kinds": [
         "userDefaults"
