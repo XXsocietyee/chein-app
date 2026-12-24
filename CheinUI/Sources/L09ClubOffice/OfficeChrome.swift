@@ -104,7 +104,7 @@ struct OfficeHost<Content: View>: View {
             open: { id in
                 let route = OfficeRoutes.parse(id)
                 if route.id == "club-customer-detail", savedRemark?.id != (route.memberId ?? 41) { savedRemark = nil }
-                if OfficeRoutes.isModal(route.id) {
+                if OfficeRoutes.opensModally(id) {
                     cover = OfficePush(page: CheinLink.to(id))
                 } else {
                     pushed.append(OfficePush(page: CheinLink.to(id)))
@@ -233,6 +233,11 @@ struct OfficeLinkedPage: View {
 enum OfficeRoutes {
     /// Editing tasks open modally (Cancel / discard), not as pushes.
     static func isModal(_ id: String) -> Bool { id == "club-event-ops" }
+
+    /// 活动运营 is an editing task; one session of it (`activityId`) is a page about that session, pushed like any other.
+    static func opensModally(_ raw: String) -> Bool {
+        isModal(parse(raw).id) && L09Params.int(params(raw), "activityId") == nil
+    }
 
     static func parse(_ raw: String) -> (id: String, memberId: Int?) {
         let parts = raw.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)

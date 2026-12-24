@@ -110,17 +110,49 @@ public struct L02LiveSavedTopic: Sendable {
 
 /// 我的收藏: saved posts and saved themes. Strongholds have no saved-list reader in the app yet.
 public struct L02LiveSaved: Sendable {
+    /// Rows per page of each list (`saved()` reads page 1, `savedPage` the next ones).
+    public static let pageSize = 20
+
     public let posts: [L02LiveSavedPost]
     public let topics: [L02LiveSavedTopic]
     /// The read stopped at its page size: more saved posts / themes may exist, so the page never says 已加载全部.
     public let postsHaveMore: Bool
     public let topicsHaveMore: Bool
+    /// The account the rows belong to (the reader's scope); an answer for another one is never merged.
+    public let scope: String
+    /// The server's counts when it sent them (`data.total`), nil otherwise.
+    public let postsTotal: Int?
+    public let topicsTotal: Int?
 
-    public init(posts: [L02LiveSavedPost], topics: [L02LiveSavedTopic], postsHaveMore: Bool = false, topicsHaveMore: Bool = false) {
+    public init(posts: [L02LiveSavedPost], topics: [L02LiveSavedTopic], postsHaveMore: Bool = false, topicsHaveMore: Bool = false,
+                scope: String = "", postsTotal: Int? = nil, topicsTotal: Int? = nil) {
         self.posts = posts
         self.topics = topics
         self.postsHaveMore = postsHaveMore
         self.topicsHaveMore = topicsHaveMore
+        self.scope = scope
+        self.postsTotal = postsTotal
+        self.topicsTotal = topicsTotal
+    }
+}
+
+/// One further page of saved posts or themes (`savedPage`): only the list that was asked for has rows.
+public struct L02LiveSavedPage: Sendable {
+    public let posts: [L02LiveSavedPost]
+    public let topics: [L02LiveSavedTopic]
+    /// The server's count when it sent one.
+    public let total: Int?
+    /// The server's own "there is more" when it sent one (a cursor page); nil for numbered pages.
+    public let more: Bool?
+    /// The account the read was made for; another than the first page's drops everything.
+    public let scope: String
+
+    public init(posts: [L02LiveSavedPost] = [], topics: [L02LiveSavedTopic] = [], total: Int? = nil, more: Bool? = nil, scope: String = "") {
+        self.posts = posts
+        self.topics = topics
+        self.total = total
+        self.more = more
+        self.scope = scope
     }
 }
 
@@ -191,6 +223,8 @@ public enum L02LiveScan {
     func squareComment(postID: String, text: String) async -> L02LiveWrite
 
     func saved() async -> CheinLoad<L02LiveSaved>
+    /// Page `page` (2…) of `size` saved posts (`kind` "post") or themes ("topic"). `.failed` keeps what is shown.
+    func savedPage(kind: String, page: Int, size: Int) async -> CheinLoad<L02LiveSavedPage>
     /// `kind` is "post" or "topic".
     func unsave(kind: String, id: String) async -> L02LiveWrite
 
@@ -208,6 +242,10 @@ public enum L02LiveScan {
     func scan(_ payload: String) -> L02LiveScan
     /// The camera scanner; calls `onCode` with the raw payload.
     func scanner(onCode: @escaping (String) -> Void) -> AnyView
+}
+
+public extension L02DiscoverSocialData {
+    func savedPage(kind: String, page: Int, size: Int) async -> CheinLoad<L02LiveSavedPage> { .failed(message: "") }
 }
 
 enum L02SocialLive {
