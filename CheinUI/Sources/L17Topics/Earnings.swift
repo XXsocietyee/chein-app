@@ -111,7 +111,7 @@ struct L17Earnings: View {
         .padding(.bottom, L17Metric.block)
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {
-            case "earn-club": session.go("club-settlement", params: ["mine": "1"])
+            case "earn-club": if !L17Live.isLive { session.go("club-settlement", params: ["mine": "1"]) }
             case "earn-receiver": if !L17Live.isLive { session.show(.receiver) }
             case "earn-history": session.go("withdraw-history")
             case "earn-invite": session.go("invite")
@@ -157,10 +157,13 @@ struct L17Earnings: View {
                 action("list.bullet", L17Copy("明细", "Activity"), primary: false) { session.go("income-detail") }
                 action("chart.xyaxis.line", L17Copy("分析", "Insights"), primary: false) { session.go("earnings-analysis") }
                 action("ellipsis", L17Copy("更多", "More"), primary: false) {
-                    // 个人收款 only with the sample sheet: there is no read of the payee, and its 解除绑定 sends nothing.
-                    let receiver: [L17MenuItem] = L17Live.isLive ? [] : [L17MenuItem(id: "earn-receiver", title: L17Copy("个人收款", "Payout account"))]
-                    let items: [L17MenuItem] = [L17MenuItem(id: "earn-club", title: L17Copy("本人俱乐部结算", "My club payouts"))]
-                        + receiver
+                    // Payouts are off in 1.0 (#936): no 本人俱乐部结算 (club-settlement) and no 个人收款 in a live app; the
+                    // review host keeps both. 个人收款 was also a sample sheet whose 解除绑定 sent nothing.
+                    let payouts: [L17MenuItem] = L17Live.isLive ? [] : [
+                        L17MenuItem(id: "earn-club", title: L17Copy("本人俱乐部结算", "My club payouts")),
+                        L17MenuItem(id: "earn-receiver", title: L17Copy("个人收款", "Payout account"))
+                    ]
+                    let items: [L17MenuItem] = payouts
                         + [L17MenuItem(id: "earn-history", title: L17Copy("提现记录", "Withdrawals")),
                            L17MenuItem(id: "earn-invite", title: L17Copy("邀请记录", "Invites"))]
                     session.show(.menu(L17Menu(id: "earn-more", title: nil, items: items)))
