@@ -22,6 +22,16 @@ cp "$src/Host/StoryHostPetLeg.swift" "$work/Sources/L22StoryRun/"; cp -R "$src/S
 suites=""
 for d in "$here"/Tests/*/; do
   n="$(basename "$d")"; [ -n "$(find "$d" -name '*.swift' -print -quit)" ] || continue
+  if [ "$n" = Launch ]; then
+    # 票夹交给游玩页的那一份：只编这一个文件，叫 CheinRoute。它要 CoreGraphics，Linux 上跳过，别的目录照跑。
+    if [ "$(uname)" != Darwin ]; then echo "跳过 LaunchTests：CheinGameLaunch.swift 要 CoreGraphics，只能在 Mac 上验"; continue; fi
+    mkdir -p "$work/Sources/CheinRoute"; cp "$ui/Sources/CheinRoute/CheinGameLaunch.swift" "$work/Sources/CheinRoute/"
+    cp -R "$d" "$work/Tests/LaunchTests"
+    suites="$suites
+    .target(name: \"CheinRoute\", swiftSettings: [.swiftLanguageMode(.v5)]),
+    .testTarget(name: \"LaunchTests\", dependencies: [\"CheinRoute\"], swiftSettings: [.swiftLanguageMode(.v5)]),"
+    continue
+  fi
   cp -R "$d" "$work/Tests/${n}Tests"
   suites="$suites
     .testTarget(name: \"${n}Tests\", dependencies: [\"L22StoryRun\", \"SRSamples\"], swiftSettings: [.swiftLanguageMode(.v5)$define]),"
