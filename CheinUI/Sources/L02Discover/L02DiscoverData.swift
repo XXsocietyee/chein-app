@@ -154,6 +154,16 @@ public struct L02LiveSearchQuery: Sendable, Equatable {
     public var endDay: String?
     public var minPrice: Int?
     public var maxPrice: Int?
+    /// search-map 商家发现: 探索标签, 城市角色 and the 品类 name (the adapter looks up the server's id for it).
+    public var tag: String = ""
+    public var cityRole: String = ""
+    public var merchantCategory: String = ""
+    /// search-map: the city chosen on city-picker; empty when none was chosen.
+    public var city: String = ""
+    /// search-map: the centre the player moved the map to (搜索这片区域); nil searches the city or the roam area.
+    public var area: L02LiveArea? = nil
+    /// search-map: search around the player's own fix, read after a tap on 定位.
+    public var nearMe: Bool = false
 
     public init(keyword: String, categoryID: Int? = nil, startDay: String? = nil, endDay: String? = nil,
                 minPrice: Int? = nil, maxPrice: Int? = nil) {
@@ -208,9 +218,16 @@ public struct L02LiveMapPoint: Sendable, Equatable, Identifiable {
     public var latitude: Double
     public var longitude: Double
     public var topicID: String
+    /// A city node that is no shop (an ordinary place); events and shops are false.
+    public var place: Bool
+    /// The server's picture (https), nil when it sent none.
+    public var cover: String?
 
     public init(id: String, merchant: Bool, name: String, tags: [String] = [], address: String = "", start: String = "",
-                end: String = "", latitude: Double, longitude: Double, topicID: String = "") {
+                end: String = "", latitude: Double, longitude: Double, topicID: String = "", place: Bool = false,
+                cover: String? = nil) {
+        self.place = place
+        self.cover = cover
         self.id = id
         self.merchant = merchant
         self.name = name
@@ -229,12 +246,40 @@ public struct L02LiveMap: Sendable, Equatable {
     /// No search area has been chosen yet (the player picks it on the roam map or allows location).
     public var needsArea: Bool
     public var areaLabel: String
+    /// The centre that was searched (the city, the roam area, the player's fix or the moved map).
+    public var centre: L02LiveArea?
+    /// The server has another page of events for the same search.
+    public var hasMore: Bool
 
-    public init(points: [L02LiveMapPoint], needsArea: Bool = false, areaLabel: String = "") {
+    public init(points: [L02LiveMapPoint], needsArea: Bool = false, areaLabel: String = "", centre: L02LiveArea? = nil,
+                hasMore: Bool = false) {
         self.points = points
         self.needsArea = needsArea
         self.areaLabel = areaLabel
+        self.centre = centre
+        self.hasMore = hasMore
     }
+}
+
+/// A point on the map in the map's own datum: GCJ-02 inside mainland China (as the server and MapKit there use),
+/// WGS-84 elsewhere.
+public struct L02LiveArea: Sendable, Equatable {
+    public var latitude: Double
+    public var longitude: Double
+
+    public init(latitude: Double, longitude: Double) {
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+/// The answer to a tap on 定位 on search-map.
+public enum L02LiveLocate: Sendable, Equatable {
+    case located(L02LiveArea)
+    /// Location is off for the app (or for the phone): only Settings can change it.
+    case denied
+    /// No fix this time.
+    case failed
 }
 
 /// Reads for 首页, 推荐主题, 官方活动, 搜索, 搜索结果 and 地图找活动. All reads; no writes.
@@ -250,6 +295,18 @@ public struct L02LiveMap: Sendable, Equatable {
     func l02ClearSearchHistory()
     func l02Search(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveResults>
     func l02SearchMap(_ query: L02LiveSearchQuery) async -> CheinLoad<L02LiveMap>
+    /// search-map 加载更多: page `page` (2…) of the events of the same search, around `query.area`.
+    func l02SearchMapMore(_ query: L02LiveSearchQuery, page: Int) async -> CheinLoad<L02LiveMap>
+    /// Location is already allowed. Never prompts.
+    var l02LocationAllowed: Bool { get }
+    /// One foreground fix after a tap on 定位, through the app's permission flow. The fix is kept for the search only.
+    func l02Locate() async -> L02LiveLocate
+}
+
+public extension L02DiscoverData {
+    func l02SearchMapMore(_ query: L02LiveSearchQuery, page: Int) async -> CheinLoad<L02LiveMap> { .failed(message: "notConfigured") }
+    var l02LocationAllowed: Bool { false }
+    func l02Locate() async -> L02LiveLocate { .failed }
 }
 
 // MARK: - lane helpers
@@ -416,39 +473,6 @@ enum L02Live {
             cover: item.cover,
             item: item.id
         )
-    }
-
-    /// Projects real coordinates onto the stylised map (10 %…90 % of each axis).
-    static func mapPoints(_ map: L02LiveMap) -> [L02MapPoint] {
-        let points = map.points
-        guard !points.isEmpty else { return [] }
-        let lats = points.map(\.latitude)
-        let lngs = points.map(\.longitude)
-        let minLat = lats.min() ?? 0
-        let maxLat = lats.max() ?? 0
-        let minLng = lngs.min() ?? 0
-        let maxLng = lngs.max() ?? 0
-        let spanLat = max(maxLat - minLat, 0.000_001)
-        let spanLng = max(maxLng - minLng, 0.000_001)
-        return points.map { point in
-            let x: Double = points.count == 1 ? 0.5 : 0.1 + 0.8 * (point.longitude - minLng) / spanLng
-            let y: Double = points.count == 1 ? 0.5 : 0.9 - 0.8 * (point.latitude - minLat) / spanLat
-            return L02MapPoint(
-                id: (point.merchant ? "m-" : "a-") + point.id,
-                name: copy(point.name),
-                label: point.merchant ? CheinCopy(zh: "商家据点", en: "Merchant bases") : CheinCopy(zh: "活动节点", en: "Event stops"),
-                x: x,
-                y: y,
-                tags: point.tags.map { copy($0) },
-                address: copy(point.address.isEmpty ? "—" : point.address),
-                start: point.start,
-                end: point.end,
-                topicID: point.topicID,
-                merchant: point.merchant,
-                page: point.merchant ? "poi-detail" : "activity-detail",
-                item: point.id
-            )
-        }
     }
 
     /// The results page's filter, as a live query.
