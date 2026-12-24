@@ -42,6 +42,12 @@ class FailedPagesSayWhatFailedTests(unittest.TestCase):
         self.assertIn('static let walletError = CheinCopy(zh: "门票加载失败", en: "Couldn’t load the ticket")', read('Copy.swift'))
         self.assertIn('static let errorDetail = CheinCopy(zh: "检查网络后重试"', kit)
 
+    def test_refund_error_keeps_the_money_line(self):
+        gap = read('StateGapCopy.swift')
+        self.assertIn('static let refundErrorDetail = CheinCopy(zh: "款项未变动，请检查网络后重试", '
+                      'en: "No money has moved. Check your connection and try again")', gap)
+        self.assertEqual(read('RefundView.swift').count('detail: L13Copy.refundErrorDetail, symbol: "wifi.slash"'), 2)
+
     def test_wallet_menu_refresh_failure_keeps_the_page(self):
         refresh = body(read('Session.swift'), 'func refreshWalletFromMenu() {', 'static func walletRefreshSucceeded')
         self.assertIn('self.toast(L13Copy.refreshFailedRetry, haptic: .error)', refresh)
@@ -53,7 +59,9 @@ class FailedPagesSayWhatFailedTests(unittest.TestCase):
             for title, rest in ERROR_BLOCK.findall(source):
                 found += 1
                 where = f'{name}: {title}'
-                self.assertIn('detail: L13StateCopy.errorDetail', rest, where)
+                # refund@error keeps the money line (ui-3, 12-24): 款项未变动，请检查网络后重试.
+                line = 'L13Copy.refundErrorDetail' if title == 'L13Copy.refundErrorTitle' else 'L13StateCopy.errorDetail'
+                self.assertIn(f'detail: {line}', rest, where)
                 self.assertIn('symbol: "wifi.slash"', rest, where)
                 self.assertIn('actionTitle: L13StateCopy.tryAgain', rest, where)
         self.assertGreaterEqual(found, 8)
