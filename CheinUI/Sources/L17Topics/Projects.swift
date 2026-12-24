@@ -14,6 +14,8 @@ struct L17MyProjects: View {
     @State private var undoTick = 0
     /// Live read (`L17TopicsData.l17MyProjects`, `api/project/my` like the old list): phase per tab.
     @State private var livePhase: [Int: String] = [:]
+    /// A card write is on its way: the cards take no tap until its answer and the re-read are in.
+    @State private var writing = false
 
     /// The live provider, only for the list prototype states (other states stay previews).
     private var provider: L17TopicsData? {
@@ -69,6 +71,7 @@ struct L17MyProjects: View {
             }
             bodyForState
                 .u3MyProjectsTemplates(tab: tab, phase: phase, session: $session)
+                .disabled(writing)
                 .padding(.bottom, L17Metric.section)
         }
         .refreshable { await refresh() }
@@ -371,17 +374,15 @@ struct L17MyProjects: View {
             session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
             return true
         }
+        guard !writing else { return true }
+        writing = true
         Task {
-            let result = await provider.l17ProjectAction(action)
-            switch result {
-            case .done:
-                session.report(L17Copy("操作成功", "Done"))
-                await load(tab)
-            case .failed(let message):
-                session.report(L17Copy(message.isEmpty ? "操作失败，请重试" : message, message.isEmpty ? "Couldn't finish. Please try again" : message))
-            case .unavailable:
-                session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
-            }
+            let result: L17LiveWriteResult = await provider.l17ProjectAction(action)
+            // Never a local edit: the list is read again after every answer, and only a server "done" says it worked.
+            // A lost answer reads the list too, so the page shows what the server holds.
+            session.report(L17ProjWrite.message(result, done: L17ProjWrite.doneCopy(prefix)))
+            await load(tab)
+            writing = false
         }
         return true
     }
@@ -431,6 +432,37 @@ struct L17MyProjects: View {
                 session.market[String(id.dropFirst("market-off-".count))] = "off"
             }
             session.report(L17Copy("已从广场下架，可随时重新上架", "Removed from Plaza; you can relist anytime"))
+        }
+    }
+}
+
+// MARK: - live card writes
+
+/// What a page says after a live card write. Success only on the server's "done"; otherwise the server's sentence or
+/// a plain failure (the page re-reads its list either way).
+enum L17ProjWrite {
+    static func message(_ result: L17LiveWriteResult, done: CheinCopy) -> CheinCopy {
+        switch result {
+        case .done:
+            return done
+        case .failed(let message):
+            let text: String = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty ? L17Copy("操作失败，请重试", "Couldn't finish. Please try again") : L17Copy(text, text)
+        case .unavailable:
+            return L17Copy("操作失败，请重试", "Couldn't finish. Please try again")
+        }
+    }
+
+    /// The confirmed outcome of a dialog id prefix.
+    static func doneCopy(_ prefix: String) -> CheinCopy {
+        switch prefix {
+        case "live-on-": return L17Copy("已上架", "Published")
+        case "confirm-off-": return L17Copy("已下架，可随时重新上架", "Unlisted; you can relist anytime")
+        case "confirm-delete-", "confirm-delete-template-": return L17Copy("已删除", "Deleted")
+        case "confirm-cancel-": return L17Copy("活动已取消", "Event canceled")
+        case "market-off-": return L17Copy("已从广场下架", "Removed from Plaza")
+        case "live-market-on-": return L17Copy("已上架广场", "Listed on Plaza")
+        default: return L17Copy("操作成功", "Done")
         }
     }
 }
@@ -530,7 +562,7 @@ enum L17ProjOps {
                 return opened
             case "audit": return action
             case "off", "on", "delete": return writes ? action : nil
-            case "cancel": return writes && kind == "activity" ? action : nil
+            case "cancel": return L17Live.cancelActivity && kind == "activity" ? action : nil
             default: return nil
             }
         }
@@ -749,7 +781,8 @@ struct L17TemplateCard: View {
 
     private var shortStatus: String { project.shortStatus.zh.isEmpty ? project.status : project.shortStatus.zh }
 
-    /// A live template: no 编辑 (the editor opens without the template), and no write while the app has no writer.
+    /// A live template: no 编辑 (the editor opens without the template), and no write while the app has no writer
+    /// (or the account is signed out).
     private var liveRow: Bool { L17LiveCache.projectRefs[project.id] != nil }
     private var writes: Bool { !liveRow || L17Live.projectWrites }
 
@@ -808,7 +841,8 @@ struct L17TemplateCard: View {
     private var ops: some View {
         L17ProjFlow(spacing: L17Metric.tight) {
             if writes {
-            if market == "none" {
+            // 提交广场 / 撤回审核 are a review step the writer has no request for: sample only.
+            if market == "none" && !liveRow {
                 busyOp(L17Copy("提交广场", "Submit to Plaza")) {
                     setMarket("review", L17Copy("已提交广场审核", "Submitted for Plaza review"))
                 }
@@ -821,7 +855,7 @@ struct L17TemplateCard: View {
                     setMarket("on", L17Copy("已上架广场", "Listed on Plaza"))
                 }
             }
-            if market == "review" {
+            if market == "review" && !liveRow {
                 busyOp(L17Copy("撤回审核", "Withdraw from review")) {
                     setMarket("none", L17Copy("已撤回广场审核，可重新提交", "Plaza review withdrawn; you can resubmit"))
                 }
@@ -951,6 +985,8 @@ struct L17ProjectDetail: View {
     @State private var titleInBar = false
     @State private var projectID: String
     @State private var baseStatus: String?
+    /// A 下架 / 上架 is on its way: the menu takes no tap until the answer and the re-read are in.
+    @State private var writing = false
     /// Live read for a `live-<kind>-<id>` row (`api/project/my`, the old list's reader): loading / normal / no-permission / error.
     @State private var livePhase = "loading"
 
@@ -1096,6 +1132,7 @@ struct L17ProjectDetail: View {
         }
         ToolbarItem(placement: .l17Trail) {
             L17ProjMenu(actions: moreActions)
+                .disabled(writing)
         }
     }
 
@@ -1631,9 +1668,27 @@ struct L17ProjectDetail: View {
             switch action.id {
             case "detail-edit": return liveEdit(action)
             case "detail-price": return nil
-            case "detail-off": return L17Live.projectWrites ? action : nil
+            case "detail-off":
+                guard L17Live.projectWrites else { return nil }
+                guard status == "已下架" else { return action }
+                // An unlisted route offers 上架 in the same place (no confirm, as on the card).
+                return L17ProjAction(id: "detail-on", title: L17Copy("上架", "Publish"), symbol: "arrow.up.circle") { liveToggle(online: true) }
             default: return action
             }
+        }
+    }
+
+    /// 下架 / 上架 of a live route: one request at a time, then the project is read again (never set locally); only
+    /// the server's "done" reads as success.
+    private func liveToggle(online: Bool) {
+        guard !writing, let ref = liveRef, let provider = L17Live.provider else { return }
+        writing = true
+        Task {
+            let result: L17LiveWriteResult = await provider.l17ProjectAction(.setOnline(kind: ref.kind, id: ref.id, online: online))
+            session.report(L17ProjWrite.message(result, done: L17ProjWrite.doneCopy(online ? "live-on-" : "confirm-off-")))
+            L17LiveCache.projects[ref.kind] = nil
+            await load()
+            writing = false
         }
     }
 
@@ -1706,19 +1761,7 @@ struct L17ProjectDetail: View {
             // Withdrawing a review has no my-project writer in Core.
             session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
         case "detail-unlisted" where liveMode:
-            guard let ref = liveRef, let provider = L17Live.provider else { return }
-            Task {
-                switch await provider.l17ProjectAction(.setOnline(kind: ref.kind, id: ref.id, online: false)) {
-                case .done:
-                    baseStatus = "已下架"
-                    L17LiveCache.projects[ref.kind] = nil
-                    session.report(L17Copy("已下架，可随时重新上架", "Unlisted; you can relist anytime"))
-                case .failed(let message):
-                    session.report(L17Copy(message.isEmpty ? "操作失败，请重试" : message, message.isEmpty ? "Couldn't finish. Please try again" : message))
-                case .unavailable:
-                    session.report(L17Copy("这个操作暂不支持，请稍后再试", "This action isn't available yet. Try again later"))
-                }
-            }
+            liveToggle(online: false)
         case "detail-to-draft":
             withAnimation(reduceMotion ? nil : CheinMotion.push) { session.pageState = "draft" }
             session.report(L17Copy("已撤回，回到草稿", "Withdrawn, back to drafts"))

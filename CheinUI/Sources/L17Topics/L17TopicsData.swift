@@ -367,6 +367,8 @@ public struct L17LiveThemeDetail: Sendable {
     /// True once the app has a my-project writer; while false the pages offer no card write (each would end in
     /// "not available").
     var l17ProjectWrites: Bool { get }
+    /// True when 取消活动 (a refund) may be sent: China only, behind the refund switch.
+    var l17CancelActivity: Bool { get }
     /// Public topic catalog (主题 tickets list).
     func l17Topics() async -> CheinLoad<[L17LiveTopic]>
     func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic>
@@ -396,6 +398,7 @@ public struct L17LiveThemeDetail: Sendable {
 
 public extension L17TopicsData {
     var l17ProjectWrites: Bool { false }
+    var l17CancelActivity: Bool { false }
     func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage> { .empty }
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
@@ -464,6 +467,8 @@ enum L17LiveCache {
     static var isLive: Bool { provider != nil }
     /// Card writes (上架, 下架, 删除, 取消活动) reach the server; false without a provider or while the writer is gated.
     static var projectWrites: Bool { provider?.l17ProjectWrites ?? false }
+    /// 取消活动 may be offered (writer installed, China, refund switch on).
+    static var cancelActivity: Bool { provider?.l17CancelActivity ?? false }
 
     /// Numeric server id from a lane id (`live-12`, `live-topic-12`, `12`).
     nonisolated static func serverID(_ laneID: String?) -> Int? {

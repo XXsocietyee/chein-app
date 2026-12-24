@@ -225,8 +225,11 @@ extension L17TopicsLive {
         }
     }
 
-    /// The same gate `l17ProjectAction` answers `.unavailable` behind (no writer installed yet).
-    var l17ProjectWrites: Bool { session != nil && MyProjectMutationFactory.isLive }
+    /// The same gate `l17ProjectAction` answers `.unavailable` behind: the writer answers only while signed in.
+    var l17ProjectWrites: Bool { session?.isSignedIn == true && MyProjectMutationFactory.isLive }
+
+    /// 取消活动 (a refund): the writer's own rule (China, reviewed host, refund switch).
+    var l17CancelActivity: Bool { l17ProjectWrites && MyProjectMutatorInstall.cancelOpen(session) }
 
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult {
         guard session != nil else { return .unavailable }
@@ -344,6 +347,8 @@ extension L17TopicsLive {
 
 @MainActor enum L17TopicsLiveRegistration {
     static func register(_ session: AppSession) {
+        // 我的项目 上架 / 下架 / 删除 go through the app's writer (it answers only while signed in).
+        CloudB3SessionBridge.installMyProjectMutator(for: session)
         CheinData.register(L17TopicsData.self, L17TopicsLive(session: session))
     }
 }
