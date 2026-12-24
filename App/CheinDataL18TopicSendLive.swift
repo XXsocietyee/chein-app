@@ -102,6 +102,15 @@ extension L18PublishLive {
         }
     }
 
+    /// 去创建俱乐部 only where creating a club is open: club-mine's own check.
+    func l18ClubCreation() async -> L18ClubCreation {
+        switch await L08ClubCreationCheck.closed() {
+        case .some(true): return .closed
+        case .some(false): return .allowed
+        case .none: return .unknown
+        }
+    }
+
     // MARK: drafts
 
     func l18SavedTopicDraft() async -> L18TopicSavedDraft? {

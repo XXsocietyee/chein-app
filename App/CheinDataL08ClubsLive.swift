@@ -666,6 +666,21 @@ final class L08ClubsLive: L08ClubsData {
     }
 }
 
+/// club-mine's club-creation check (`createEligibility()`) for the lanes that cannot import L08 (the club office and
+/// the topic editor): true only when it answered `.closed`, false when it answered anything else, nil when it failed
+/// or no clubs provider is registered (a failed check is not closed).
+@MainActor
+enum L08ClubCreationCheck {
+    static func closed() async -> Bool? {
+        guard let clubs = CheinData.resolve(L08ClubsData.self) else { return nil }
+        switch await clubs.createEligibility() {
+        case .loaded(.closed): return true
+        case .loaded: return false
+        case .empty, .failed, .loading: return nil
+        }
+    }
+}
+
 @MainActor
 enum L08ClubsLiveRegistration {
     static func register(_ session: AppSession) {

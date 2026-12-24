@@ -174,6 +174,29 @@ public struct L09LiveFunds: Sendable, Equatable {
     func l09Funds() async -> CheinLoad<L09LiveFunds>
     /// The app's sign-in screen, shown as a sheet from the signed-out state.
     func l09SignInView() -> AnyView
+    /// May this account create a club here (club-mine's `createEligibility()`)? Creating is China only.
+    func l09ClubCreation() async -> L09ClubCreation
+}
+
+/// The answer of the club-creation check. `unknown`: the check failed or there is none; that is not `closed`.
+public enum L09ClubCreation: Sendable, Equatable {
+    case allowed
+    case closed
+    case unknown
+}
+
+public extension L09ClubOfficeData {
+    func l09ClubCreation() async -> L09ClubCreation { .unknown }
+}
+
+/// 创建俱乐部 on the club office pages: never where creating is closed. Live, it waits for the check's answer;
+/// a failed check keeps the entry. Without a provider (the review host) the sample entry stays.
+enum L09CreateEntry {
+    static func shows(_ answer: L09ClubCreation?, live: Bool) -> Bool {
+        guard live else { return true }
+        guard let answer else { return false }
+        return answer != .closed
+    }
 }
 
 /// `CheinLoad.failed(message:)` uses this message for a transport failure, so the page shows its offline state.
