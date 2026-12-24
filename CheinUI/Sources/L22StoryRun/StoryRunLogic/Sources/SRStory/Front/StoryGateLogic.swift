@@ -20,6 +20,9 @@ public struct StoryGateTimeline: Equatable, Sendable {
     public let caption: Double
 
     public static let enter = 1.0, leave = 0.8
+    /// 第一章的封面不放按钮：字出来以后停这么久，自己接着走。画没演完就等它演完。
+    public static let stay = 1.6
+    public var openAt: Double { max(end, caption + Self.stay) }
     /// CSS 的 ease：封面淡入淡出、字的深浅、雾散开都用它。
     public static let ease = StoryFrontCurve(0.25, 0.1, 0.25, 1)
     public static let captionLength = 0.9, captionDelays = [0, 0.12, 0.24, 0.4]

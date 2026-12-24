@@ -27,7 +27,14 @@ struct StreetLoop: UIViewRepresentable {
             let screen = layer as! AVPlayerLayer
             screen.videoGravity = .resizeAspectFill
             screen.player = player
-            player.play()
+            // 都从墙上的钟算放到哪：封面淡掉、故事页接上时，两层是同一刻
+            Task { [weak player] in
+                if let whole = try? await AVURLAsset(url: next).load(.duration).seconds, whole.isFinite, whole > 0 {
+                    let now = Date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: whole)
+                    await player?.seek(to: CMTime(seconds: now, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                }
+                player?.play()
+            }
         }
 
         func stop() {

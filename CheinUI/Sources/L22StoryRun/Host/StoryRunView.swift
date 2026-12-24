@@ -6,7 +6,7 @@ import SRSkins
 import SRStory
 import SwiftUI
 
-/// 掷骰一局的总入口：进游戏的飞行 → 开局 → 第一章的开场 → 故事（题、路上那一掷、支线、恢复球都盖在上面）→ 结尾 → 结局 → 纪念卡。
+/// 掷骰一局的总入口：进游戏的飞行 → 开局 → 路线地图 → 第一章的封面 → 故事（题、路上那一掷、支线、恢复球都盖在上面）→ 结尾 → 结局 → 纪念卡。
 /// 一个账号的一局用一个，换账号、换局加 `.id`。没开掷骰的主题同样能走，只是没有骰子那几步。
 /// 自己不联网、不算输赢：骰子问 `store`，走站和答题问 `source`。
 public struct StoryRunView: View {
@@ -45,8 +45,13 @@ public struct StoryRunView: View {
     /// 骰子备过了（没有显卡也算）。开局前先等它，落地就能掷。
     @State private var isWarm = false
     @State private var isReading = false
-    /// 第一章的开场点过「开始阅读」，正在淡出；故事已经在它底下。
+    /// 第一章的封面正在淡出；故事已经在它底下。
     @State private var isGateLeaving = false
+    /// 封面正盖上来，地图还在它底下；盖满了再撤。
+    @State private var isRouteUnder = false
+    /// 封面上那行章名在哪；它正往第一章的标题走时，`walk` 里是从哪到哪。
+    @State private var gateTitle = CGRect.zero
+    @State private var walk: (from: CGRect, to: CGRect?)?
     @State private var screen = CGSize(width: 402, height: 874)
     @State private var sideTries: [String: Int] = [:]
     /// 没有掷骰的局，打开着的那道题。
@@ -55,6 +60,7 @@ public struct StoryRunView: View {
     @StateObject private var feel: StoryHostFeel
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     private struct Opened {
         var stop: Int, ask: StoryRunQuestion
@@ -91,8 +97,14 @@ public struct StoryRunView: View {
             stage
             if host.stage == .gate || isGateLeaving, let first = chapters.first {
                 StoryChapterGate(chapter: first, stopCount: first.stops.count, images: page.chapterImages,
-                                 topicTitle: page.title, summary: page.summary, onEvent: handle, onOpen: gateOpened)
+                                 topicTitle: page.title, summary: page.summary, advances: true, isTitleAway: walk?.to != nil,
+                                 onEvent: handle, onTitle: { gateTitle = $0 }, onOpen: gateOpened)
             }
+            // 地图、封面上也能走开，和网页一样
+            if host.stage == .route || host.stage == .gate {
+                StoryHostBack(skin: skin, act: actions.leave).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            if let walk, let to = walk.to, let first = chapters.first { StoryTitleWalk(name: first.name, from: walk.from, to: to) }
             if let spot = rolling { duel(spot).id(spot) }
             // 掷骰那一场自己画输赢和加减
             if host.stage == .story, !isRolling { SRFeelOverlay(stage: feel.stage, ink: Color(skin.ink), hasStrip: isAsking).ignoresSafeArea() }
@@ -118,17 +130,27 @@ public struct StoryRunView: View {
 
     @ViewBuilder private var stage: some View {
         switch host.stage {
-        case .flight:
-            StoryHostFlight(isReady: isReady, failed: !isReading && (store.snapshot == nil || page.chapters.isEmpty), pets: pets, pet: pet, skin: skin, reduced: reduced,
-                            retry: { Task { await enter() } }, onLanded: land)
-                .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
-                .background { backdrop(BackdropPlace()) }
-        case .opening, .gate: backdrop(BackdropPlace(chapter: 0, credited: host.stage == .gate))
+        // 四步共用一层背景，天气从头到尾不断、不重画
+        case .flight, .opening, .route, .gate:
+            ZStack {
+                backdrop(BackdropPlace(chapter: 0, credited: host.stage == .flight || host.stage == .gate))
+                front
+            }
         case .story: story
         case .ending:
             StoryEndingView(ending: ending, said: page.said, roll: run?.end, title: page.title, take: page.card.heading, titleSpace: titles, onEvent: handle)
         case .card:
             StoryCardView(title: page.title, ending: ending, said: page.said, sideSaid: page.sideSaid, rolls: rolls, pet: pet, extras: card, onAgain: actions.again, onRecord: actions.record, titleSpace: titles, onEvent: handle)
+        }
+    }
+
+    @ViewBuilder private var front: some View {
+        if host.stage == .flight {
+            StoryHostFlight(isReady: isReady, failed: !isReading && (store.snapshot == nil || page.chapters.isEmpty), pets: pets, pet: pet, skin: skin, reduced: reduced,
+                            retry: { Task { await enter() } }, onLanded: land)
+                .overlay(alignment: .topLeading) { StoryHostBack(skin: skin, act: actions.leave) }
+        } else if host.stage == .route || isRouteUnder, let route = page.route {
+            route(routeSeen)
         }
     }
 
@@ -152,16 +174,31 @@ public struct StoryRunView: View {
 
     /// 开场点过「开始阅读」才会有读到哪的记录，有它就是看完过。
     private func land() {
+        host.hasRoute = page.route != nil
         host.landed(store.snapshot, chapters: chapters, finished: page.isFinished, hasOpened: placeScope.flatMap { StoryPlaceDefaults().load($0) } != nil)
+    }
+
+    private func routeSeen() {
+        guard host.stage == .route else { return }
+        isRouteUnder = true
+        host.routeSeen()
+        Task {
+            try? await Task.sleep(for: .seconds(StoryGateTimeline.enter))
+            isRouteUnder = false
+        }
     }
 
     private func gateOpened() {
         if let placeScope, let first = chapters.first { StoryPlaceDefaults().save(.top(first.id), placeScope) }
         isGateLeaving = true
+        if !reduced, !voiceOver, gateTitle.width > 0 { walk = (gateTitle, nil) }
         host.gateOpened(); host.changed(run)
         Task {
             try? await Task.sleep(for: .seconds(StoryGateTimeline.leave))
             isGateLeaving = false
+            // 标题排好才起步，多留一点，走到头再换手
+            try? await Task.sleep(for: .seconds(0.1))
+            walk = nil
         }
     }
 
@@ -178,7 +215,8 @@ public struct StoryRunView: View {
                     stop: extra, onMap: actions.map, dragging: isDragging, overlay: isRolling ? AnyView(Color.clear.contentShape(Rectangle())) : nil, cover: coverLayer, isCovered: isCovered, barSkin: barSkin,
                     isTextHidden: veil == .all || host.cover == .heal, isToldHidden: veil != .none, onBack: onBack, onNotice: actions.notice,
                     stopsTotal: all.reduce(0) { $0 + $1.stops.count }, nextStop: nextStop(all), meters: { source.metersLeft($0) }, bearing: { source.bearing($0) },
-                    bag: bagCount, onBag: { actions.bag?() }, petFace: petFace, onPet: visitPet, radar: { source.radar($0) }))
+                    bag: bagCount, onBag: { actions.bag?() }, petFace: petFace, onPet: visitPet, radar: { source.radar($0) },
+                    arriving: walk == nil ? nil : { spot in if walk?.to == nil, spot.width > 0 { walk?.to = spot } }))
                 .storyStampFlights(page.tools, paused: isCovered || isRolling)
                 .storyItemNotices(page.tools, paused: isCovered || isRolling)
                 // 掷骰时这一页往后倒，成了场地

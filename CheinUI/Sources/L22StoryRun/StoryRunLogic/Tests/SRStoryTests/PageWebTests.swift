@@ -53,11 +53,22 @@ final class PageWebTests: XCTestCase {
 
     // MARK: 一章打开
 
-    func testOpeningCentresTitleAndFirstLine() {
-        // 第二章：章名 226.2 起，第一句两行到 374.2；网页停在 348 上下。
-        let lift = StoryPageOpening.lift(top: 226.2, bottom: 374.2, height: 844)
-        XCTAssertEqual(226.2 + lift, 348, accuracy: 0.1)
-        XCTAssertEqual(StoryPageOpening.lift(top: 226, bottom: 900, height: 844), 0, "放不下就不挪")
+    /// 章名第一帧就在最后的位置：没有上一章可走时，一格都不挪。
+    func testTitleStandsWhereItEnds() {
+        XCTAssertEqual(StoryCarry.start(from: nil, to: page.titleTop, height: 844, reduced: false), 0)
+        XCTAssertGreaterThan(StoryPageOpening.dim, 0, "天气只压暗，不关")
+        // 距离那行字晚一点才来，标题也不许被顶下去
+        for (w, h, top) in [(320.0, 568.0, 20.0), (375, 667, 20), (375, 812, 50), (390, 844, 47), (393, 852, 59), (402, 874, 62), (440, 956, 62)] {
+            let tops = [false, true].map { StoryPageLayout(width: w, height: h, safeTop: top, safeBottom: 34, hud: StoryHudLayout(scale: 1).height(hasLabel: $0)).titleTop }
+            XCTAssertEqual(tops[0], tops[1], accuracy: 0.5, "\(w)")
+        }
+    }
+    /// 封面 27 号居中，标题 24 号靠左：起点和封面那行正中对正中，大小一样。
+    func testTitleWalksFromTheGate() {
+        let step = StoryTitleStep(from: (195, 755, 108), to: (30, 254, 96, 31.2))
+        XCTAssertEqual(step.scale, 1.125, accuracy: 1e-9)
+        XCTAssertEqual(step.x + 96 * step.scale / 2, 195, accuracy: 1e-9); XCTAssertEqual(step.y + 31.2 * step.scale / 2, 755, accuracy: 1e-9)
+        XCTAssertEqual(StoryTitleStep(from: (195, 755, 330), to: (30, 254, 60, 62)).scale, 1.4, "换行不一样时不撑破屏幕")
     }
     func testOpeningTimes() {
         XCTAssertEqual(StoryPageOpening.hold(isLight: false, writing: 5), 1.4, accuracy: 1e-9)

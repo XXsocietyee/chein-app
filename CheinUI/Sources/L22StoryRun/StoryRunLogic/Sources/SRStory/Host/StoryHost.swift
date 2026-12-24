@@ -1,16 +1,18 @@
 import SRCore
 
 /// 一局从出发到纪念卡走到哪一屏。只看服务器给的状态决定下一屏，不算点数和输赢。
-/// 进游戏的飞行 → 开局掷骰和分点 → 第一章的开场 → 故事（路上那一掷、支线、恢复球、题都盖在故事上）→ 结尾那一掷 → 结局 → 纪念卡。
+/// 进游戏的飞行 → 开局掷骰和分点 → 路线地图 → 第一章的封面 → 故事（路上那一掷、支线、恢复球、题都盖在故事上）→ 结尾那一掷 → 结局 → 纪念卡。
 /// 没开掷骰的主题少了掷骰，其余一样。故事页以前的先后只由 `entry` 定：开场没放完，故事页不出来。
 public struct StoryHost: Equatable, Sendable {
-    public enum Stage: Equatable, Sendable { case flight, opening, gate, story, ending, card }
+    public enum Stage: Equatable, Sendable { case flight, opening, route, gate, story, ending, card }
     /// 盖在故事页上的一层，一次只有一层。
     public enum Cover: Equatable, Sendable { case roll(RollSpot), stop(Int), side, heal }
 
     public private(set) var stage = Stage.flight
     public private(set) var chapter = 0
     public private(set) var cover: Cover?
+    /// 主机手上有没有真的路线地图。没有就没有那一步，不拿编的线顶替。
+    public var hasRoute = false
     /// 玩到一半按了返回：盖着的那层不自己再出来，等玩家点那一站、那颗骰子。
     private var isResting = false
 
@@ -28,7 +30,7 @@ public struct StoryHost: Equatable, Sendable {
     /// 开局那一场收干净了。没掷、没分完点就留在这一步，下次进来从断的地方接着。
     public mutating func opened(_ run: RunState?) {
         guard stage == .opening, run?.phase == .play || run?.phase == .ask else { return }
-        stage = .gate; chapter = 0
+        stage = front; chapter = 0
     }
 
     /// 玩到一半按返回：回到故事里刚才那一行。掷出去、结果已经定了的照算。
@@ -38,6 +40,8 @@ public struct StoryHost: Equatable, Sendable {
         closed(run)
     }
 
+    /// 路线地图看完了，点了「进入第一章」。
+    public mutating func routeSeen() { if stage == .route { stage = .gate } }
     public mutating func gateOpened() { if stage == .gate { stage = .story } }
 
     /// 一章到底。返回 false：现在哪也去不了，留在原地。
@@ -109,9 +113,11 @@ public struct StoryHost: Equatable, Sendable {
         case .start, .points: return .opening
         case .done: return .ending
         case nil where finished: return .ending
-        default: return hasOpened || run?.mid != nil || chapters.contains { $0.blocks.contains { $0.stop?.isDone == true } } ? .story : .gate
+        default: return hasOpened || run?.mid != nil || chapters.contains { $0.blocks.contains { $0.stop?.isDone == true } } ? .story : front
         }
     }
+    /// 第一章的开场从哪一步起。没看完就退出，再进也从这里。
+    private var front: Stage { hasRoute ? .route : .gate }
 
     /// 掷了还没决定要不要重掷。
     private mutating func ask(_ run: RunState?) {

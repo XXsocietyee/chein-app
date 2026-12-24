@@ -51,6 +51,20 @@ final class StoryHostTests: XCTestCase {
         host = StoryHost()
         host.landed(.off, chapters: StorySample.chapters(), finished: false, hasOpened: false); XCTAssertEqual(host.stage, .gate); pokes(.gate)
         host.gateOpened(); XCTAssertEqual(host.stage, .story)
+        // 有真的路线地图：掷完先看地图，再封面；一半退出，再进从地图起
+        func mapped(_ snapshot: RunSnapshot, _ all: [StoryChapter], _ hasOpened: Bool = false) -> StoryHost.Stage {
+            host = StoryHost(); host.hasRoute = true
+            host.landed(snapshot, chapters: all, finished: false, hasOpened: hasOpened)
+            return host.stage
+        }
+        for (snapshot, all) in [(RunSnapshot.on(local.run), chapters(local.run)), (.off, StorySample.chapters())] {
+            XCTAssertEqual(mapped(snapshot, all), .route); pokes(.route)
+            host.gateOpened(); XCTAssertEqual(host.stage, .route, "地图没看完，封面不能开")
+            host.routeSeen(); XCTAssertEqual(host.stage, .gate); pokes(.gate)
+            host.routeSeen(); XCTAssertEqual(host.stage, .gate)
+            host.gateOpened(); XCTAssertEqual(host.stage, .story)
+            XCTAssertEqual(mapped(snapshot, all, true), .story)
+        }
     }
 
     /// 在另一台手机上重新开了一局：回到前台先掷，不留在故事页。

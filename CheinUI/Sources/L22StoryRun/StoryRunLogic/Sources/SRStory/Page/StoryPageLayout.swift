@@ -110,6 +110,16 @@ public enum StoryCarry {
     }
 }
 
+/// 封面上那行章名走到标题位置的起点：正中对正中，大小照两行字的宽度比。
+public struct StoryTitleStep: Equatable, Sendable {
+    public let x: Double, y: Double, scale: Double
+    public init(from: (midX: Double, midY: Double, width: Double), to: (x: Double, y: Double, width: Double, height: Double)) {
+        // 长章名两边换行不一样，宽度比会离谱，夹住。
+        scale = to.width > 0 ? min(1.4, max(0.8, from.width / to.width)) : 1
+        x = from.midX - to.width * scale / 2; y = from.midY - to.height * scale / 2
+    }
+}
+
 /// 句尾那颗骰子的点击区，都是文字框里的坐标。`slot` 是句子里给它留的空位。
 public enum StoryTailPlace {
     public static func hit(slotX: Double, slotWidth: Double, lineMidY: Double) -> (x: Double, y: Double, w: Double, h: Double) {
