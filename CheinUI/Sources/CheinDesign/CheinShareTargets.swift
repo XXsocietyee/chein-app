@@ -39,9 +39,15 @@ public struct CheinShareTargets: View {
                     target("link", Self.copyLink)
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(Text(verbatim: link))
+                // Only the host: a whole referral link would be read aloud letter by letter.
+                .accessibilityValue(Text(verbatim: Self.spokenHost(link)))
             }
         }
+    }
+
+    /// What VoiceOver says for a copy-link button: the link's host name, or nothing when it has none.
+    public static func spokenHost(_ link: String) -> String {
+        URL(string: link)?.host ?? ""
     }
 
     public static func copy(_ link: String) {
