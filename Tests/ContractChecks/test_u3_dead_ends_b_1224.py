@@ -63,3 +63,13 @@ class OrderJoinClubTests(unittest.TestCase):
         self.assertIn('session.go("club-detail", params: ["id": club])', nxt)
         self.assertIn('clubID: row.club.flatMap { $0.id > 0 ? String($0.id) : nil })',
                       read('App/CheinDataL13OrdersLive.swift'))
+
+
+class CouponNotStartedFetchAgainTests(unittest.TestCase):
+    def test_fetch_again_reads_the_coupon_again(self):
+        coupon = read(L13 + 'CouponViews.swift')
+        case = body(coupon, 'case "not-started":', 'case "login-pending":')
+        self.assertIn('waits: codeSession == nil && session.data == nil', case)
+        live = case.index('} else if session.data != nil {')
+        self.assertIn('await reloadLive()', case[live:case.index('} else {', live)])
+        self.assertLess(live, case.index('session.toast(L13Copy.notYet'))
