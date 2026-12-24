@@ -133,5 +133,30 @@ class SweepErrorStates(unittest.TestCase):
         self.assertIn('actionTitle: t("重试", "Try again")', failed)
 
 
+class ScriptedLiveCovers(unittest.TestCase):
+    """ui-3 on #1104: the scripted live answers show a bundled cover the sample pages use; `live-nocover` keeps the
+    missing-cover look. DEBUG only: Release reads https covers."""
+
+    def test_samples_name_a_bundled_cover(self):
+        sample = read("L11LiveSample.swift")
+        self.assertTrue(sample.strip().startswith("#if DEBUG") and sample.strip().endswith("#endif"))
+        self.assertIn('"live-nocover"]', sample)
+        self.assertIn('state == "live-nocover" ? nil : L11LiveSample.coverScheme + "fe-night.jpg"', sample)
+        self.assertEqual(sample.count("coverURL: cover"), 2)
+        self.assertNotIn("Self.picture(", sample)
+        self.assertTrue((ROOT / "CheinUI/Sources/CheinAssets/assets/fe-night.jpg").exists())
+
+    def test_cover_reads_the_sample_only_in_debug(self):
+        cover = body(read("L11LiveDetail.swift"), "struct L11LiveCover: View {")
+        self.assertIn("#if DEBUG\n        if let bundled = L11LiveSample.bundledCover(url) {", cover)
+        self.assertIn("#else\n        network\n        #endif", cover)
+        self.assertIn('guard text.lowercased().hasPrefix("https://")', cover)
+
+    def test_host_states_list_the_cover_states(self):
+        states = read("host-states.txt").split()
+        for state in ("activity-detail@live-nocover", "official-detail@live-nocover"):
+            self.assertIn(state, states)
+
+
 if __name__ == "__main__":
     unittest.main()

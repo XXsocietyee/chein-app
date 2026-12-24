@@ -21,6 +21,21 @@ struct L11LiveCover: View {
     /// A cover that is missing, still loads or failed is the dark card with the symbol in ink2 (as 我的模板 draws
     /// it), never a light block on the black page.
     var body: some View {
+        #if DEBUG
+        if let bundled = L11LiveSample.bundledCover(url) {
+            // CheinHost pictures only: the scripted answers name a bundled picture (`L11LiveSample`).
+            CheinPicture(bundled)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        } else {
+            network
+        }
+        #else
+        network
+        #endif
+    }
+
+    private var network: some View {
         CheinRemotePicture(url: Self.remote(url), fill: CheinPaper.card, ink: CheinPaper.ink2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
