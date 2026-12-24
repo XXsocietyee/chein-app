@@ -435,8 +435,9 @@ struct L13TicketWalletView: View {
 
     private var showStart: Bool {
         guard showsDeck, let current, !current.locked, !current.noGame else { return false }
-        // QA-384: a finished ticket's 查看记录 opens its play, so live without a play there is no button.
-        return !current.completed || session.opensRecord(current)
+        // QA-384: 开始游戏 and a finished ticket's 查看记录 open its play (`TicketWalletPlayEntry.entry`), so live
+        // without a play entry there is no button.
+        return session.opensRecord(current)
     }
 
     var body: some View {
@@ -1874,10 +1875,13 @@ struct L13TicketDetailView: View {
                 )
                 .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : L13PresentMetrics.resultLineWidth)
                 .padding(.bottom, CheinSpace.sectionTop - CheinRadius.xs)
-                CheinButton(L13Copy.startGame.text(lang), haptic: .medium) {
-                    session.openPlay(ticket)
+                // Live only with a play entry; without one the page keeps 返回票夹 alone.
+                if session.opensRecord(ticket) {
+                    CheinButton(L13Copy.startGame.text(lang), haptic: .medium) {
+                        session.openPlay(ticket)
+                    }
+                    .padding(.bottom, CheinRadius.s - CheinRadius.xs)
                 }
-                .padding(.bottom, CheinRadius.s - CheinRadius.xs)
                 CheinButton(L13Copy.backTickets.text(lang), kind: .secondary, haptic: .selection) {
                     session.back()
                 }

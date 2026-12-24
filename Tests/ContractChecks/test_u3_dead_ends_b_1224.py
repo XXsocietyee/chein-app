@@ -83,3 +83,16 @@ class RefundClosedManualTests(unittest.TestCase):
         self.assertIn('if live { session.sheet = .customerService } else { session.toast(L13Copy.manualSent', closed)
         self.assertIn('message: dialog.message.text(lang).isEmpty ? nil : dialog.message.text(lang),',
                       read(L13 + 'Screen.swift'))
+
+
+class TicketWalletStartGameTests(unittest.TestCase):
+    def test_start_game_needs_a_play_entry(self):
+        tickets = read(L13 + 'TicketViews.swift')
+        show = body(tickets, 'private var showStart: Bool {', 'var body: some View')
+        self.assertIn('return session.opensRecord(current)', show)
+        self.assertNotIn('!current.completed ||', show)
+        used = body(tickets, 'private var used: some View {', 'L13Copy.backTickets')
+        self.assertLess(used.index('if session.opensRecord(ticket) {'), used.index('session.openPlay(ticket)'))
+        self.assertIn('data == nil || !ticket.play.isEmpty', read(L13 + 'Session.swift'))
+        self.assertIn('TicketWalletPlayEntry.entry(ticket: row, requestedID: row.id)?.scope.fields ?? [:]',
+                      read('App/CheinDataL13OrdersLive.swift'))
