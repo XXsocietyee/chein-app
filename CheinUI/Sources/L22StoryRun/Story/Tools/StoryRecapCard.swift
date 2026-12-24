@@ -8,80 +8,73 @@ struct StoryRecapCard: View {
     let data: StoryToolsRead
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
     @ScaledMetric(relativeTo: .largeTitle) private var big: CGFloat = 56
-    @ScaledMetric(relativeTo: .title) private var die: CGFloat = 64
-    @State private var filled = false
 
     var body: some View {
-        let trip = StoryRecapView(data)
-        VStack(alignment: .leading, spacing: 18) {
+        let trip = StoryRecapView(data), stamps = StoryStamp.all(data)
+        VStack(alignment: .leading, spacing: 0) {
             if let score = trip.score { self.score(score) }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: trip.facts.count == 4 ? 4 : max(1, min(3, trip.facts.count))), spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
                 ForEach(Array(trip.facts.enumerated()), id: \.offset) { _, fact in
                     let (value, name) = StoryToolsCopy.fact(fact)
-                    VStack(spacing: 3) {
-                        Text(verbatim: value).font(.title3.weight(.bold).monospacedDigit()).foregroundStyle(skin.ink).lineLimit(1).minimumScaleFactor(0.6)
-                        Text(name.text(lang)).font(.caption).foregroundStyle(skin.inkSoft).multilineTextAlignment(.center)
-                    }
-                    .padding(.horizontal, 4).padding(.vertical, 12).frame(maxWidth: .infinity)
-                    .background(skin.fill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .accessibilityElement(children: .combine)
+                    StoryToolsFact(value: value, name: name.text(lang), size: 18, side: 4)
                 }
             }
+            .padding(.bottom, 6)
             if !trip.dice.isEmpty {
-                StoryToolsHead(StoryToolsCopy.dice)
-                HStack(spacing: 18) {
+                HStack(spacing: 10) {
                     ForEach(Array(trip.dice.enumerated()), id: \.offset) { _, roll in
-                        StoryDie(roll: roll, size: min(die, 96), glowing: true)
+                        StoryDie(roll: roll, size: 40)
                             .accessibilityElement(children: .ignore).accessibilityLabel(Text(StoryEndingCopy.rolled(roll).text(lang)))
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity).padding(.top, 6)
             }
             if let ending = trip.ending {
                 StoryToolsHead(StoryToolsCopy.ending)
-                Text(verbatim: ending).font(.title2.weight(.bold)).foregroundStyle(skin.ink)
+                Text(verbatim: ending).font(StorySkin.ui(18 * unit, .bold)).foregroundStyle(skin.ink).frame(minHeight: 25 * unit)
             }
             if let verdict = trip.verdict {
                 StoryToolsHead(StoryToolsCopy.eyes)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: data.speaker ?? StoryToolsCopy.companion.text(lang)).font(.footnote.weight(.bold)).foregroundStyle(skin.accent)
-                    Text(StoryToolsCopy.verdict(verdict).text(lang)).font(skin.body()).foregroundStyle(skin.ink).lineSpacing(6)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: data.speaker ?? StoryToolsCopy.companion.text(lang)).font(StorySkin.ui(12.5 * unit, .bold)).foregroundStyle(skin.accent)
+                    Text(StoryToolsCopy.verdict(verdict).text(lang)).font(StorySkin.ui(15 * unit, .medium)).foregroundStyle(skin.ink).lineSpacing(7 * unit).padding(.vertical, 3)
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(skin.fill, in: UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 6, bottomTrailingRadius: 20, topTrailingRadius: 20, style: .continuous))
+                .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(StoryToolsFace.panel), in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 6, bottomTrailingRadius: 18, topTrailingRadius: 18))
                 .accessibilityElement(children: .combine)
             }
             if !trip.chips.isEmpty {
                 StoryToolsHead(StoryToolsCopy.medals)
                 StoryToolsFlow(spacing: 8) {
                     ForEach(Array(trip.chips.enumerated()), id: \.offset) { _, chip in
-                        Text(StoryToolsCopy.chip(chip).text(lang)).font(.footnote.weight(.semibold)).foregroundStyle(skin.ink)
-                            .padding(.horizontal, 14).padding(.vertical, 9).background(skin.fill, in: Capsule())
+                        Text(StoryToolsCopy.chip(chip, data.names).text(lang)).font(StorySkin.ui(13 * unit, .semibold)).foregroundStyle(skin.ink).frame(minHeight: 13 * unit)
+                            .padding(.horizontal, 12).padding(.vertical, 6).background(Color(StoryToolsFace.tabs), in: RoundedRectangle(cornerRadius: 14))
                     }
                 }
             }
-            StoryStampShelf(stamps: StoryStamp.all(data), all: data.stops.count)
+            StoryToolsHead(StoryToolsCopy.stamps(skin.look), tail: "\(stamps.count) / \(data.stops.count)")
+            StoryStampRow(stamps: stamps)
         }
-        .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.9).delay(0.15)) { filled = true } }
     }
 
+    /// 网页的分数条一打开就是满的那么长，不从头长出来。
     private func score(_ score: StoryRecapView.Score) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(verbatim: "\(score.total)").font(.system(size: min(big, 92), weight: .heavy).monospacedDigit()).foregroundStyle(skin.ink)  // 验收放行 S10：big 跟系统字号走，只设了上限
-                Text(StoryToolsCopy.outOf(score.full).text(lang)).font(.subheadline.weight(.semibold)).foregroundStyle(skin.inkSoft)
+                Text(verbatim: "\(score.total)").font(StorySkin.ui(min(big, 92), .heavy).monospacedDigit()).tracking(-0.02 * min(big, 92)).foregroundStyle(skin.ink).frame(height: min(big, 92))
+                Text(StoryToolsCopy.outOf(score.full).text(lang)).font(StorySkin.ui(15 * unit, .semibold)).foregroundStyle(Color(skin.base.mute))
             }
-            Capsule().fill(skin.ink.opacity(0.14)).frame(height: 6)
+            Capsule().fill(Color(StoryToolsFace.gray(0.22))).frame(height: 6)
                 .overlay(alignment: .leading) {
                     GeometryReader { box in
-                        // 颜色按整条铺，走到哪露到哪。
-                        LinearGradient(colors: StoryPaint.score, startPoint: .leading, endPoint: .trailing)
-                            .mask(alignment: .leading) { Capsule().frame(width: box.size.width * (filled ? score.part : 0)) }
+                        // 网页的渐变铺在走过的那一段里，不是整条。
+                        LinearGradient(colors: StoryPaint.score, startPoint: .leading, endPoint: .trailing).frame(width: box.size.width * score.part).clipShape(Capsule())
                     }
                 }
         }
+        .padding(.bottom, 14)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(score.total) " + StoryToolsCopy.outOf(score.full).text(lang)))
     }

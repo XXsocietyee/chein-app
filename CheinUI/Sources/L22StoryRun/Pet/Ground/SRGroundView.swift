@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// 第 1 层：地。故事那张底图留在它后面，它只往上加纹理、光和影。
+/// 有场景图的外观和配色（SRScenePictures 里有的）铺真材质的图，花纹不画，只叠影子、骰子的光和落水的一圈。
 /// 湿地上宠物的倒影是一个插槽：把宠物那一层（铺满全屏、按同一个镜头摆好的）原样传进来，这里负责翻过来、压淡、往下化掉。
 public struct SRGroundView<Reflection: View>: View {
     private let tone: SRGroundTone, camera: DGCamera, scroll: SRGroundScroll, light: SRGroundLight, reflection: Reflection
@@ -9,6 +10,9 @@ public struct SRGroundView<Reflection: View>: View {
     @Environment(\.scenePhase) private var phase
     #if canImport(UIKit)
     @State private var kit: SRGroundKit?
+    @Environment(\.storySkin) private var worn
+    @Environment(\.srEntrance) private var entrance
+    @Environment(\.srHushed) private var isEntering
     #endif
     @State private var isPlain = false
 
@@ -28,15 +32,43 @@ public struct SRGroundView<Reflection: View>: View {
 
     public var body: some View {
         ZStack(alignment: .topLeading) {
+            #if canImport(UIKit)
+            if let scene { SRScenePlate(scene: scene, part: .ground, camera: camera, still: reduced) }
+            #endif
             ground
             if tone.wet > 0.3 { mirrored }
-            if !light.air { SRGroundTopShade(tone: tone) }
+            if !light.air { SRGroundTopShade(tone: topped) }
         }
         .frame(width: camera.width, height: camera.height)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task { await prepare() }
+        #if canImport(UIKit)
+        // 台上有东西在动、进场还在走：都不解图、不换图
+        .onChange(of: Stir(camera: camera, offset: scroll.offset, light: light)) { _, _ in if scene != nil { SRSceneStore.shared.busy() } }
+        .onChange(of: isEntering, initial: true) { _, on in if scene != nil { SRSceneStore.shared.entrance(on) } }
+        #endif
     }
+
+    /// 顶栏的字要压多暗，看真正铺在底下的那片天。
+    private var topped: SRGroundTone {
+        #if canImport(UIKit)
+        guard let scene else { return tone }
+        var copy = tone
+        copy.sky = scene.paint.top.hex
+        return copy
+        #else
+        return tone
+        #endif
+    }
+
+    #if canImport(UIKit)
+    private struct Stir: Equatable { var camera: DGCamera, offset: Double, light: SRGroundLight }
+    private var scene: SRScenePictures.Scene? {
+        let dressed = DGLook(rawValue: worn.look.rawValue).flatMap { look in DGPalette(rawValue: worn.pal.rawValue).map { (look: look, palette: $0) } }
+        return SRScenePictures.scene(for: tone, worn: dressed)
+    }
+    #endif
 
     private func prepare() async {
         #if canImport(UIKit)
@@ -50,8 +82,11 @@ public struct SRGroundView<Reflection: View>: View {
     @ViewBuilder private var ground: some View {
         #if canImport(UIKit)
         if let kit {
-            SRGroundMetal(kit: kit, input: .init(tone: tone, seed: seed, camera: camera, scroll: scroll, light: light, reduced: reduced, active: phase != .background))
-        } else if isPlain { SRGroundPlain(tone: tone, seed: seed, camera: camera, scroll: scroll.offset, light: light) }
+            SRGroundMetal(kit: kit, input: .init(tone: tone, seed: seed, camera: camera, scroll: scroll, light: light, reduced: reduced, active: phase != .background,
+                                              scene: scene, petHeight: petHeight, petSeen: entrance?.pose.seen ?? 1))
+        } else if isPlain {
+            if let scene { SRScenePlain(scene: scene, camera: camera, light: light, petHeight: petHeight, petSeen: entrance?.pose.seen ?? 1) } else { SRGroundPlain(tone: tone, seed: seed, camera: camera, scroll: scroll.offset, light: light) }
+        }
         #else
         if isPlain { SRGroundPlain(tone: tone, seed: seed, camera: camera, scroll: scroll.offset, light: light) }
         #endif
@@ -111,6 +146,12 @@ struct SRGroundPlain: View {
     var body: some View {
         Canvas { context, size in
             guard let texture else { return }
+            if let road = tone.road {
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(SRGroundRGB(hex: road.sky).color))
+                context.fill(Path(CGRect(x: 0, y: camera.horizon, width: size.width, height: size.height - camera.horizon)),
+                             with: .linearGradient(Gradient(colors: [SRGroundRGB(hex: road.sky).color, SRGroundRGB(hex: road.far).color, SRGroundRGB(hex: road.near).color]), startPoint: CGPoint(x: 0, y: camera.horizon), endPoint: CGPoint(x: 0, y: size.height)))
+                return
+            }
             let ink = SRGroundRGB(hex: tone.ink).color, lit = SRGroundRGB(hex: tone.lit).color
             if tone.look == .paper { lines(texture, context) }
             if tone.look == .cyber { slabs(context); signs(texture, context) }
@@ -124,13 +165,6 @@ struct SRGroundPlain: View {
             for spot in texture.visible(camera: camera, scroll: scroll, light: 0.7) {
                 let r = spot.radius, rect = CGRect(x: spot.x - r, y: spot.y - r, width: r * 2, height: r * 2)
                 context.fill(Path(ellipseIn: rect), with: .color((tone.snow > 0 ? Color.white : ink).opacity(spot.alpha * 0.8)))
-            }
-            let word = tone.wordShade(camera: camera, dieLuminance: light.dieLuminance)
-            if word.alpha > 0, !light.air {
-                let top = size.height * 0.75, c = word.color.color
-                context.fill(Path(CGRect(x: 0, y: top, width: size.width, height: size.height - top)),
-                             with: .linearGradient(Gradient(stops: [.init(color: c.opacity(0), location: 0), .init(color: c.opacity(word.alpha), location: 0.32), .init(color: c.opacity(word.alpha), location: 1)]),
-                                                   startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: size.height)))
             }
         }
         .task(id: tone) { texture = SRGroundTexture.make(tone: tone, seed: seed) }

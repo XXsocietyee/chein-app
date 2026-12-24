@@ -191,6 +191,7 @@ final class QuestionShellCoverTests: XCTestCase {
     // MARK: 走到头没有回应
 
     func testStoryWithoutAReplyShowsTheLastParagraph() {
+        // 画面还在、又没有回应的，由画面接着写（testTheEndingIsSaidExactlyOnce）；这里看外壳自己写的那几种
         func end(_ verdict: QZVerdict) -> QZShell {
             var s = QZShell(question: QZSamples.short(.story), scope: "局1"); s.entered()
             _ = s.handle(.submit(.branch(index: 0, optionID: "o1")), now: 0, id: "a")
@@ -199,8 +200,8 @@ final class QuestionShellCoverTests: XCTestCase {
             return s
         }
         let last = QZStoryStep(id: "s9", text: "灯又亮了。", options: [], terminal: true)
-        XCTAssertEqual(end(QZVerdict(.next(last))).closing, "灯又亮了。")
-        XCTAssertEqual(end(QZVerdict(.next(last), reply: " \n")).closing, "灯又亮了。", "只有空白也算空")
+        XCTAssertEqual(end(QZVerdict(.next(last))).closing, "")
+        XCTAssertEqual(end(QZVerdict(.next(last), reply: " \n")).closing, "", "只有空白也算空")
         XCTAssertEqual(end(QZVerdict(.next(last), reply: "楼下没有人。")).closing, "楼下没有人。")
         if case let .story(step) = QZSamples.short(.story).body { XCTAssertEqual(end(QZVerdict(.ended)).closing, step.text) }
         // 别的题没有回应就是没有

@@ -26,8 +26,8 @@ public struct QZStoryStroke: Equatable, Sendable {
 
 /// 着色器只收一张图，所以噪点、晕、印刷体、手写体拼在一起。这里定怎么拼。
 public struct QZStoryMap: Equatable, Sendable {
-    /// 印刷体按三倍画，手写体按两倍画，晕一格 2 点。
-    public static let printScale = 3, handScale = 2, bloomY = 516
+    /// 印刷体、手写体都按三倍画（手机屏的真倍数），晕一格 2 点。
+    public static let printScale = 3, handScale = 3, bloomY = 516
     /// 手写体往上下各多画这么多点。
     public static let bleed = 12.0
     /// 图从页面的哪个高度起；晕和那份小数据几列几行；没写的选项从哪个高度起（上面的都是故事的字）。
@@ -48,7 +48,29 @@ public struct QZStoryMap: Equatable, Sendable {
     }
 }
 
+/// 网页的字为什么比 App 粗一点、亮一点：Chrome 把字画成灰边时按字的颜色提一遍（Skia 的 SkMaskGamma；Mac 版 skia/BUILD.gn 写着 SK_GAMMA_SRGB、对比 0），系统的画法不提。
+/// 原型在底图上用绿画没写的选项、白画手写体、红画正文（kind.js:72、:79）：绿和白提得多，红反而薄一点点，所以一眼看得出的是前两样。
+public enum QZStoryInk {
+    /// 没写的选项（#0f0）；手写体（#fff）；小标题和正文（#f00）。下标是原来的灰，值是网页的灰。
+    public static let option = table(219.0 / 255), hand = table(1), body = table(109.0 / 255)
+
+    /// `tone`：字的颜色有多亮，Skia 只留三位（绿是 219，白是 255，红是 109）。
+    static func table(_ tone: Double) -> [UInt8] {
+        let back = 1 - tone, ink = linear(tone), ground = linear(back)
+        return (0..<256).map { i -> UInt8 in
+            let a = Double(i) / 255, out = encoded(ink * a + ground * (1 - a))
+            return UInt8(min(255, max(0, (255 * (out - back) / (tone - back)).rounded())))
+        }
+    }
+    private static func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+    private static func encoded(_ v: Double) -> Double { v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055 }
+    public static func lift(_ bytes: [UInt8], _ table: [UInt8]) -> [UInt8] { bytes.map { table[Int($0)] } }
+}
+
 public enum QZStoryPlate {
+    /// 自己画字时要说明是简体中文，不然「，。？」落在格子正中间，网页在左下角。
+    public static let language = "zh-Hans"
+
     /// 把画好的字拼成一张灰图。
     /// - print: 印刷体，整块，三倍。hands: 每一句手写体，两倍，从那一句的上沿往上 `bleed` 起。
     public static func gray(_ map: QZStoryMap, print: [UInt8], hands: [(y: Double, height: Int, bytes: [UInt8])], look: Look) -> [UInt8] {
@@ -60,7 +82,10 @@ public enum QZStoryPlate {
             for x in 0..<n + 2 { let i = from + (x + n - 1) % n; gray[to + x] = UInt8(grain.cloud[i] * 255); gray[to + n + 2 + x] = UInt8(grain.speck[i] * 255) }
         }
         let pw = map.printWidth, hw = map.handWidth
-        for y in 0..<map.printHeight { gray.replaceSubrange((map.printY + y) * w..<(map.printY + y) * w + pw, with: print[y * pw..<(y + 1) * pw]) }
+        for y in 0..<map.printHeight {
+            let row = Array(print[y * pw..<(y + 1) * pw]), isOption = map.top + (Double(y) + 0.5) / Double(QZStoryMap.printScale) >= map.split
+            gray.replaceSubrange((map.printY + y) * w..<(map.printY + y) * w + pw, with: QZStoryInk.lift(row, isOption ? QZStoryInk.option : QZStoryInk.body))
+        }
         for h in hands {
             let y0 = Int(((h.y - QZStoryMap.bleed - map.top) * Double(QZStoryMap.handScale)).rounded())
             for y in 0..<h.height where y0 + y >= 0 && y0 + y < map.handHeight {
@@ -89,22 +114,26 @@ public enum QZStoryPlate {
     }
 
     /// 城市：四倍的字收成灯管（中间 1，边上 0，半径 6.4），再缩回两倍。照 kit/mat.js 的 tube。
-    public static func tube(_ bytes: [UInt8], width w: Int, height h: Int) -> [UInt8] {
-        let hw = w / 2, hh = h / 2, r = 6.4, reach = 7
-        guard hw > 8, hh > 8 else { return [UInt8](repeating: 0, count: hw * hh) }
-        var q = [Float](repeating: 0, count: hw * hh), o = [Float](repeating: 0, count: w * h)
+    /// `density`：缩回几倍。字的骨架一直按两倍找，管子按点算一样粗，只是边更细；2 就是原来那张。
+    public static func tube(_ bytes: [UInt8], width w: Int, height h: Int, density: Int = 2) -> [UInt8] {
+        // 找骨架的一张一点 2 格；画管子的一张比要的再大一倍，最后四格并一格
+        let hw = w / 2, hh = h / 2, k = Double(density) / 2, r = 6.4 * k, reach = Int(r.rounded(.up))
+        let bw = hw * density, bh = hh * density, ow = bw / 2, oh = bh / 2
+        guard hw > 8, hh > 8 else { return [UInt8](repeating: 0, count: ow * oh) }
+        var q = [Float](repeating: 0, count: hw * hh), o = [Float](repeating: 0, count: bw * bh)
         for y in 0..<hh { for x in 0..<hw { let i = y * 2 * w + x * 2; q[y * hw + x] = Float(Int(bytes[i]) + Int(bytes[i + 1]) + Int(bytes[i + w]) + Int(bytes[i + w + 1])) / 1020 } }
         let s = QZSpellTubes.skeleton(q, hw, hh)
         for y in 4..<hh - 4 { for x in 4..<hw - 4 where s[y * hw + x] {
             var sx = 0, sy = 0, n = 0
             for v in -4...4 { for u in -4...4 where s[(y + v) * hw + x + u] { sx += u; sy += v; n += 1 } }
-            let cx = (Double(x) + Double(sx) / Double(n)) * 2 + 1, cy = (Double(y) + Double(sy) / Double(n)) * 2 + 1
-            let v0 = max(0, Int(cy) - reach - 1), v1 = min(h - 1, Int(cy) + reach + 2), u0 = max(0, Int(cx) - reach - 1), u1 = min(w - 1, Int(cx) + reach + 2)
+            // 原来的圆心比格子中线偏半格（四倍的点），换了倍数也偏一样多，字不挪位
+            let cx = ((Double(x) + Double(sx) / Double(n)) * 2 + 1.5) * k - 0.5, cy = ((Double(y) + Double(sy) / Double(n)) * 2 + 1.5) * k - 0.5
+            let v0 = max(0, Int(cy) - reach - 1), v1 = min(bh - 1, Int(cy) + reach + 2), u0 = max(0, Int(cx) - reach - 1), u1 = min(bw - 1, Int(cx) + reach + 2)
             guard v0 <= v1, u0 <= u1 else { continue }
-            for v in v0...v1 { for u in u0...u1 { let d = Float(1 - hypot(Double(u) - cx, Double(v) - cy) / r); if d > o[v * w + u] { o[v * w + u] = d } } }
+            for v in v0...v1 { for u in u0...u1 { let d = Float(1 - hypot(Double(u) - cx, Double(v) - cy) / r); if d > o[v * bw + u] { o[v * bw + u] = d } } }
         } }
-        var out = [UInt8](repeating: 0, count: hw * hh)
-        for y in 0..<hh { for x in 0..<hw { let i = y * 2 * w + x * 2; out[y * hw + x] = UInt8(min(255, (o[i] + o[i + 1] + o[i + w] + o[i + w + 1]) / 4 * 255)) } }
+        var out = [UInt8](repeating: 0, count: ow * oh)
+        for y in 0..<oh { for x in 0..<ow { let i = y * 2 * bw + x * 2; out[y * ow + x] = UInt8(min(255, (o[i] + o[i + 1] + o[i + bw] + o[i + bw + 1]) / 4 * 255)) } }
         return out
     }
 
@@ -117,7 +146,7 @@ public enum QZStoryPlate {
         put(0, [Double(map.columns * 2), Double(map.rows * 2), Double(map.width), Double(map.height), map.top, map.split])
         put(6, [Double(QZStoryMap.printScale), Double(map.printY), Double(QZStoryMap.handScale), Double(map.handY), Double(QZStoryMap.bloomY)])
         put(11, [Double(map.columns), Double(map.rows), Double(s.runs.reduce(0) { $0 + $1.lines.count })])
-        put(14, [s.reduced ? 0 : s.now, s.scroll, s.paper + s.scroll, s.glow, isLight ? 1 : 0, offset, s.glowAt.x, s.glowAt.y])
+        put(14, [s.reduced ? s.stilled : s.now, s.scroll, s.paper + s.scroll, s.glow, isLight ? 1 : 0, offset, s.glowAt.x, s.glowAt.y])
         let hint = s.runs.first { $0.kind == .hint }, gilt = s.gilt.map { s.runs[$0] }
         put(22, [hint?.y ?? -9, hint.map { $0.y + $0.height } ?? -9, gilt.map { $0.y - 14 } ?? -99, gilt.map { $0.y + $0.height + 14 } ?? -99])
         for (i, r) in s.ripples.suffix(6).enumerated() { put(26 + i * 4, [r.x, r.y, r.at, r.power]) }
@@ -131,4 +160,6 @@ public struct QZStoryScene: Equatable, Sendable {
     public var scroll = 0.0, paper = 0.0, glow = 0.0, glowAt = QZPoint(195, 400), ripples: [QZStoryBoard.Ripple] = []
     /// 第几段是上一段写好的那句：裂缝里一直填着金。
     public var gilt: Int?
+    /// 不动的时候停在哪一刻：星尘的字在水里轻轻晃，做完要停在当时那一下。
+    public var stilled = 0.0
 }

@@ -13,8 +13,10 @@ public struct StoryPageLayout: Equatable, Sendable {
     /// 系统正文字号 ÷ 17。最大的辅助字号约 3.12。
     public var type: Double
 
-    /// 纸本的红印占着顶栏下面那一条。
+    /// 纸本的红印在罗盘右边，比距离那行字低一点。
     public var sealed: Bool
+    /// 顶栏第二排（罗盘和它下面的字）有多高。
+    public var hud: Double
     /// 底下的控件从屏幕底往上占多高；没有就是 0。
     public var dock: Double
     /// 「边走边听」：离底 26，高 48。宠物站着时，它的头顶大约在 150。
@@ -24,8 +26,8 @@ public struct StoryPageLayout: Equatable, Sendable {
     /// 字碰到控件以前收住：离开 3，再用 34 淡完（stage.css）。
     public static let clear = 3.0, melt = 34.0
 
-    public init(width: Double, height: Double, safeTop: Double, safeBottom: Double, type: Double = 1, sealed: Bool = false, dock: Double = 0) {
-        self.sealed = sealed; self.dock = dock
+    public init(width: Double, height: Double, safeTop: Double, safeBottom: Double, type: Double = 1, sealed: Bool = false, dock: Double = 0, hud: Double = StoryHudLayout(scale: 1).height(hasLabel: true)) {
+        self.sealed = sealed; self.dock = dock; self.hud = hud
         self.width = width; self.height = height; self.safeTop = safeTop; self.safeBottom = safeBottom
         self.type = type.isFinite && type > 0 ? type : 1
     }
@@ -34,14 +36,27 @@ public struct StoryPageLayout: Equatable, Sendable {
     public var margin: Double { type > 1.6 ? 20 : 30 }
     public var column: Double { max(0, width - margin * 2) }
     public var lead: Double { Self.miniProgramLead - Self.raised }
+    /// 章名从哪里开始：网页是宽的 58%（390 上 226.2）。横过来或很宽的屏上不超过高的三分之一多一点。
+    public var titleTop: Double { max(fadeTop + 8, min(width * 0.58, height * 0.34)) }
+
+    /// 做完一站回来，它的记号停在离屏幕顶这么远的地方。
+    public static let backTop = 276.0
+    /// 到站的话，最后一行的下沿停在屏幕的几成。
+    public var toldBottom: Double { height * StoryArrival.rest }
+    /// 还有一站没做完时，这一章就到那张卡为止：最后一样东西露在底下控件上面 44。`after` 是它自己后面已经空了多少。
+    public func endSpace(after: Double) -> Double { max(0, max(dock + 44, fadeBottom) - after) }
 
     /// 顶栏占到哪里；上下的字在这几条线之间淡掉。
-    public var barBottom: Double { safeTop + 52 }
-    public var fadeStart: Double { barBottom + (sealed ? 26 : 0) + Self.clear }
+    public var barBottom: Double { hudTop + max(hud, sealed ? StoryHudLayout.sealBottom : 0) }
+    /// 第二排的上沿：返回钮离安全区 6，再往下 47。
+    public var hudTop: Double { safeTop + 6 + StoryHudLayout.below }
+    public var fadeStart: Double { barBottom + Self.clear }
     public var fadeTop: Double { fadeStart + Self.melt }
     /// 底下从 `fadeEnd` 开始有字，到 `fadeBottom` 完全看清；没有控件时一直淡到屏幕底。
     public var fadeEnd: Double { dock > 0 ? dock + Self.clear : 0 }
     public var fadeBottom: Double { dock > 0 ? fadeEnd + Self.melt : 80 }
+    /// 看得见字的那一段：罗盘那一排下面到底下的控件上面。
+    public var seen: ClosedRange<Double> { fadeStart...max(fadeStart, height - fadeEnd) }
     /// 阅读线：顶上第一行完全看得清的地方。
     public var line: Double { fadeTop }
 
@@ -82,12 +97,29 @@ public struct StoryNextLook: Equatable, Sendable {
 
 /// 标题自己走过去：从上一页停住的位置，到下一页标题的位置。
 public enum StoryCarry {
+    /// 名字在 64 高的按钮里上下居中，走的是名字，不是按钮。
+    public static func nameTop(rowTop: Double, rowHeight: Double, nameHeight: Double) -> Double {
+        rowTop + max(0, rowHeight - nameHeight) / 2
+    }
     public static let duration = 0.76
     public static let curve = (0.5, 0.0, 0.15, 1.0)
+    /// 第一章：从封面走到标题，网页是 .62 秒。
+    public static let gateDuration = 0.62
+    public static let gateCurve = (0.6, 0.0, 0.2, 1.0)
     /// 名字当时不在屏幕里（例如旁白直接点进来），或减弱动态，就不走，直接到位。
     public static func start(from y: Double?, to lead: Double, height: Double, reduced: Bool) -> Double {
         guard let y, !reduced, y > 60, y < height - 44 else { return 0 }
         return y - lead
+    }
+}
+
+/// 封面上那行章名走到标题位置的起点：正中对正中，大小照两行字的宽度比。
+public struct StoryTitleStep: Equatable, Sendable {
+    public let x: Double, y: Double, scale: Double
+    public init(from: (midX: Double, midY: Double, width: Double), to: (x: Double, y: Double, width: Double, height: Double)) {
+        // 长章名两边换行不一样，宽度比会离谱，夹住。
+        scale = to.width > 0 ? min(1.4, max(0.8, from.width / to.width)) : 1
+        x = from.midX - to.width * scale / 2; y = from.midY - to.height * scale / 2
     }
 }
 

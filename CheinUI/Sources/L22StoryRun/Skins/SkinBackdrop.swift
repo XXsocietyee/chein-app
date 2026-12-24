@@ -13,39 +13,77 @@ struct BackdropPlace: Equatable {
     var tilt = CGSize.zero
     /// 街景的署名。阅读页不挂，免得压住底下的「边走边听」，出发页必须挂。
     var credited = true
+    /// 掷骰那一屏：只要这一套的底色，不垫街景。
+    var isBare = false
 }
 
+/// 掷骰这一局里、清单（SRScenePictures）里有故事底的外观和配色，铺压暗的场景图，和掷骰那一屏是同一个地方；别处照旧。
 /// 整屏背景：星尘的星空、纸本的五种纸、末世的五种天、城市的街。减弱动态时停住，减弱透明时只剩底色。
 struct SkinBackdrop: View {
     let skin: Skin
     let reducedMotion: Bool
     var place = BackdropPlace()
+    /// 上面盖着东西、不在前台：停在这一刻，回来从这一刻接着，不从头来。
+    var isPaused = false
     @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var plates: SkinPlates?
+    @State private var stoppedAt: Double?
+    @State private var away = 0.0
+    #if canImport(UIKit)
+    /// 只有掷骰这一局的总入口会给。普通主题的题面也用这个背景（StoryScreenBackdrop），那里没有它，一个像素都不变。
+    @Environment(\.srEntrance) private var game
+    @Environment(\.srHushed) private var isEntering
+    #endif
+    /// 最近画好的那一份。封面淡掉、故事页接上时直接用，云和纸纹不会先空一下。
+    @MainActor private static var last: (key: Plate, plates: SkinPlates)?
+    #if os(iOS)
+    @StateObject private var lean = StoryCardTilt()
+    private var tilt: CGSize { reducedMotion ? place.tilt : CGSize(width: lean.x, height: lean.y) }
+    #else
+    private var tilt: CGSize { place.tilt }
+    #endif
 
     var body: some View {
         GeometryReader { box in
+            let key = Plate(look: skin.look, palette: skin.palette, size: box.size), plates = self.plates ?? (Self.last?.key == key ? Self.last?.plates : nil)
             ZStack {
                 Color(skin.ground)
-                if !solid {
+                if !solid, hasScene { picture(box.size) } else if !solid {
                     switch skin.look {
-                    case .cyber: SkinStreet(palette: skin.palette, chapter: place.chapter, moves: !reducedMotion)
-                    case .paper: PaperSheet(image: plates?.images.first, scrolled: place.scrolled)
-                    case .stardust, .survival: sky
+                    case .cyber: SkinStreet(palette: skin.palette, chapter: place.chapter, moves: !reducedMotion, isPaused: isPaused || place.isBare)
+                        .opacity(place.isBare ? 0 : 1).animation(reducedMotion ? nil : .easeInOut(duration: 0.4), value: place.isBare)
+                    case .paper: PaperSheet(image: plates?.images.first, scrolled: place.scrolled, tilt: tilt, isLight: skin.isLight)
+                    case .stardust, .survival: sky(plates)
                     }
                 }
             }
-            .task(id: Plate(look: skin.look, palette: skin.palette, size: box.size)) {
-                guard !solid, skin.look != .cyber, box.size.width > 0 else { return }
+            .task(id: key) {
+                guard !solid, !hasScene, skin.look != .cyber, box.size.width > 0 else { return }
+                if let last = Self.last, last.key == key { self.plates = last.plates; return }
                 let skin = skin, w = box.size.width, h = box.size.height
-                plates = nil
-                plates = await Task.detached(priority: .userInitiated) { SkinPlates.draw(skin, width: w, height: h) }.value
+                self.plates = nil
+                let drawn = await Task.detached(priority: .userInitiated) { SkinPlates.draw(skin, width: w, height: h) }.value
+                Self.last = (key, drawn)
+                self.plates = drawn
             }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+        #if canImport(UIKit)
+        // 一进这一局就先把掷骰和故事的图存到手机里，不解
+        .onAppear { if let worn, let all = SRScenePictures.scene(worn.look, worn.palette) { SRSceneStore.shared.early(all) } }
+        #endif
+        #if os(iOS)
+        // 手机歪一点，星星、云、纸跟着挪一点；城市是一段片子，不挪
+        .onChange(of: reducedMotion || isPaused || hasScene || skin.look == .cyber, initial: true) { _, still in still ? lean.stop() : lean.start() }
+        .onDisappear { lean.stop() }
+        #endif
+        .onChange(of: isPaused, initial: true) { _, paused in
+            let now = Date.timeIntervalSinceReferenceDate
+            if paused { stoppedAt = now } else if let at = stoppedAt { away += now - at; stoppedAt = nil }
+        }
         .overlay(alignment: .bottomTrailing) {
-            if skin.look == .cyber, place.credited, !solid {
+            if skin.look == .cyber, place.credited, !place.isBare, !solid, !hasScene {
                 Text(verbatim: SkinScene.Street.credit)
                     .font(.system(size: 9))
                     .foregroundStyle(.white.opacity(0.5))
@@ -56,12 +94,37 @@ struct SkinBackdrop: View {
         }
     }
 
+    #if canImport(UIKit)
+    private var worn: (look: DGLook, palette: DGPalette)? {
+        guard game != nil, let look = DGLook(rawValue: skin.look.rawValue), let palette = DGPalette(rawValue: skin.palette.rawValue) else { return nil }
+        return (look, palette)
+    }
+    private var scene: SRScenePictures.Scene? { worn.flatMap { SRScenePictures.story($0.look, $0.palette) } }
+    private var hasScene: Bool { scene != nil }
+    /// 掷骰那一屏前面自己铺着地：这里只留底色，进场收尾时不透出别的图。
+    @ViewBuilder private func picture(_ size: CGSize) -> some View {
+        if let scene, size.width > 0 {
+            SRScenePlate(scene: scene, part: .story, camera: DGCamera(width: size.width, height: size.height), still: reducedMotion, isOn: !place.isBare)
+                .clipped()
+                .opacity(place.isBare ? 0 : 1).animation(reducedMotion ? nil : .easeInOut(duration: 0.4), value: place.isBare)
+                // 正文在滚、进场还在走，都不解图、不换图
+                .onChange(of: place.scrolled) { _, _ in SRSceneStore.shared.busy() }
+                .onChange(of: isEntering, initial: true) { _, on in SRSceneStore.shared.entrance(on) }
+        }
+    }
+    #else
+    private var hasScene: Bool { false }
+    private func picture(_ size: CGSize) -> some View { EmptyView() }
+    #endif
+
+    private var leaned: BackdropPlace { var p = place; p.tilt = tilt; return p }
+
     private struct Plate: Hashable { var look: Look, palette: Palette, size: CGSize }
 
-    private var sky: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reducedMotion)) { timeline in
+    private func sky(_ plates: SkinPlates?) -> some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reducedMotion || isPaused)) { timeline in
             // 取余：时间戳太大，直接乘会丢小数
-            let time = reducedMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 7200)
+            let place = leaned, time = reducedMotion ? 0 : ((stoppedAt ?? timeline.date.timeIntervalSinceReferenceDate) - away).truncatingRemainder(dividingBy: 7200)
             Canvas(opaque: true) { context, size in
                 let paint = SkyPaint(skin: skin, place: place, plates: plates?.images ?? [], w: size.width, h: size.height, time: time, still: reducedMotion)
                 if let weather = SkinScene.weather(skin) { paint.weather(&context, weather) } else { paint.stars(&context) }
@@ -73,33 +136,40 @@ struct SkinBackdrop: View {
 /// 纸跟着字走：一张正、一张翻过来接着铺，接缝看不出来。
 private struct PaperSheet: View {
     var image: CGImage?
-    var scrolled: Double
+    var scrolled: Double, tilt: CGSize, isLight: Bool
 
     var body: some View {
         Canvas { context, size in
-            guard let image else { return }
-            let h = size.height, sheet = context.resolve(Image(decorative: image, scale: 1))
-            let from = (scrolled / h).rounded(.down)
-            for k in [from, from + 1] {
-                let y = k * h - scrolled
-                context.drawLayer { layer in
-                    if k.truncatingRemainder(dividingBy: 2) != 0 { layer.translateBy(x: 0, y: y + h); layer.scaleBy(x: 1, y: -1) } else { layer.translateBy(x: 0, y: y) }
-                    layer.draw(sheet, in: CGRect(x: 0, y: 0, width: size.width, height: h))
+            let edge = SkinPlates.margin
+            if let image {
+                let w = size.width + edge * 2, h = size.height + edge * 2, sheet = context.resolve(Image(decorative: image, scale: 1))
+                let x = -edge - tilt.width * 4, from = (scrolled / h).rounded(.down)
+                for k in [from - 1, from, from + 1] {
+                    let y = k * h - scrolled - edge - tilt.height * 4
+                    guard y < size.height, y + h > 0 else { continue }
+                    context.drawLayer { layer in
+                        if k.truncatingRemainder(dividingBy: 2) != 0 { layer.translateBy(x: x, y: y + h); layer.scaleBy(x: 1, y: -1) } else { layer.translateBy(x: x, y: y) }
+                        layer.draw(sheet, in: CGRect(x: 0, y: 0, width: w, height: h))
+                    }
                 }
             }
+            // 斜着打过来的一道光，跟着手机倾斜走
+            let light = isLight ? Color.white.opacity(0.05) : Color(RGBA(0xFFF0C8)).opacity(0.03)
+            let shine = Gradient(stops: [.init(color: light.opacity(0), location: 0), .init(color: light, location: min(0.95, max(0.05, 0.5 + tilt.width * 0.25))), .init(color: .black.opacity(0.04), location: 1)])
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(shine, startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
         }
     }
 }
 
 /// 街：先是这一章的那张图，能动就换成循环片。上面压暗，正中读字的一栏更暗，两边留着街。
 private struct SkinStreet: View {
-    var palette: Palette, chapter: Int, moves: Bool
+    var palette: Palette, chapter: Int, moves: Bool, isPaused = false
 
     var body: some View {
         let veil = SkinScene.Street.veil(palette), night = Color(RGBA(0x04060C))
         ZStack {
             CheinRemotePicture(url: SkinScene.Street.still(palette, chapter: chapter), exactPixels: false) { _ in Color.clear }
-            if moves { StreetLoop(url: SkinScene.Street.loop(palette)) }
+            if moves { StreetLoop(url: SkinScene.Street.loop(palette), isPaused: isPaused) }
             night.opacity(veil.all)
             LinearGradient(stops: [.init(color: night.opacity(0), location: 0), .init(color: night.opacity(veil.column), location: 0.14),
                                    .init(color: night.opacity(veil.column), location: 0.86), .init(color: night.opacity(0), location: 1)], startPoint: .leading, endPoint: .trailing)

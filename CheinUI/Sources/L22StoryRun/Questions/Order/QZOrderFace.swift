@@ -13,16 +13,22 @@ enum QZOrderFace {
     static func text(_ look: Look, _ size: Double) -> CTFont {
         look == .paper ? CTFontCreateWithName("CYWenKai-Regular" as CFString, size, nil) : system(size)
     }
-    /// 大词：纸本、末世楷体，城市最细的黑体，星尘最黑的宋体。包里没有这个字时 CoreText 自己换一个有的。
+    /// 大词：纸本、末世用毛笔字（英文数字用 Palatino，和网页的字体单一样），城市最细的黑体，星尘最黑的宋体。包里没有这个字时 CoreText 自己换一个有的。
     private static func big(_ look: Look) -> CTFont {
         switch look {
-        case .paper, .survival: return CTFontCreateWithName("CYWenKai-Regular" as CFString, 100, nil)
+        case .paper, .survival: return brush
         case .cyber: return CTFontCreateWithName("PingFangSC-Ultralight" as CFString, 100, nil)
         case .stardust:
             _ = Font.cheinSerif(12, relativeTo: .body) // 头一次用时登记包里的宋体
             return CTFontCreateWithName("NotoSerifSC-Black" as CFString, 100, nil)
         }
     }
+    private static let brush: CTFont = {
+        SkinFont.prepare()
+        let rest = ["MaShanZheng-Regular", "CYWenKai-Regular"].map { CTFontDescriptorCreateWithNameAndSize($0 as CFString, 100) }
+        let all: [CFString: Any] = [kCTFontNameAttribute: "Palatino-Roman", kCTFontCascadeListAttribute: rest]
+        return CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes(all as CFDictionary), 100, nil)
+    }()
     private static func system(_ size: Double) -> CTFont {
         CTFontCreateUIFontForLanguage(.system, size, nil) ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
     }
@@ -40,7 +46,8 @@ enum QZOrderFace {
             var sum = 0.0
             for c in string {
                 if let w = widths[look]?[c] { sum += w; continue }
-                let w = Double(CTLineGetTypographicBounds(typeset(String(c), font), nil, nil, nil))
+                // 新系统的字体把标点挤成半格，网页里它占满一格
+                let w = QZMatchType.isWide(c) ? 100 : Double(CTLineGetTypographicBounds(typeset(String(c), font), nil, nil, nil))
                 widths[look, default: [:]][c] = w
                 sum += w
             }
@@ -48,13 +55,13 @@ enum QZOrderFace {
         }
     }
 
-    private struct LayoutKey: Equatable { var texts: [String], look: Look, width: Double, top: Double, bottom: Double }
+    private struct LayoutKey: Equatable { var texts: [String], look: Look, width: Double, top: Double, bottom: Double, hasWord: Bool }
     private static var lastLayout: (key: LayoutKey, value: QZOrderLayout)?
     /// 大词几个字，答对以前不知道，所以一律按两个字留宽：词到了，条和字都不挪。
-    static func layout(_ texts: [String], _ context: QZContext) -> QZOrderLayout {
-        let key = LayoutKey(texts: texts, look: context.look, width: context.width, top: context.top, bottom: context.bottom)
+    static func layout(_ texts: [String], _ context: QZContext, hasWord: Bool) -> QZOrderLayout {
+        let key = LayoutKey(texts: texts, look: context.look, width: context.width, top: context.top, bottom: context.bottom, hasWord: hasWord)
         if let last = lastLayout, last.key == key { return last.value }
-        let value = QZOrderLayout(texts: texts, word: nil, context: context, measure: measure(context.look))
+        let value = QZOrderLayout(texts: texts, word: nil, hasWord: hasWord, context: context, measure: measure(context.look))
         lastLayout = (key, value)
         return value
     }
@@ -87,6 +94,7 @@ enum QZOrderFace {
     /// 整张上的大词，坐标从整张左上角算。
     static func word(_ word: QZOrderWord, _ layout: QZOrderLayout, _ look: Look) -> Path {
         var all = Path()
+        guard layout.hasWord else { return all }
         let column = layout.column - (look == .cyber ? 8 : 0), x = layout.columnX
         if word.isSideways {
             let shape = outline(word.text, look), box = shape.boundingBoxOfPath

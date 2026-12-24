@@ -17,8 +17,10 @@ public struct QZSpellDesk: Equatable, Sendable {
     /// 减弱动态的示范：不动，摆一条已经摸过的痕迹。手一碰就收掉。
     private var guide: QZRubField?
     private let pool: [String]
+    /// 城市：示范时亮起来的那一小截灯管，离得近的在前。
+    private var tipTube: [Int] = []
 
-    public init?(question: QZQuestion, context: QZContext, letters: [Int: String] = [:]) {
+    public init?(question: QZQuestion, context: QZContext, letters: [Int: String] = [:], isTipped: Bool = false, tips: Bool = true) {
         guard case let .spell(slots, pool) = question.body, let layout = Self.layout(question, context) else { return nil }
         var confirmed: [Int: String]?
         if case let .slots(map)? = question.confirmed { confirmed = map }
@@ -28,25 +30,31 @@ public struct QZSpellDesk: Equatable, Sendable {
             return QZSlot(index: s.index, kind: .filled, char: c)
         }
         self.layout = layout; self.pool = pool; look = context.look; reduced = context.reduced; refusals = context.refusals
-        board = QZSpellBoard(slots: kept, pool: pool, confirmed: confirmed, layout: layout, look: context.look, reduced: context.reduced)
+        board = QZSpellBoard(slots: kept, pool: pool, confirmed: confirmed, layout: layout, look: context.look, reduced: context.reduced, isTipped: isTipped)
+        board.tips = tips
         given = slots.filter { $0.kind != .separator }.map { $0.isFillable ? nil : $0.char }
         if reduced, isUntouched { guide = Self.guide(layout, context.look) }
     }
     private let given: [String?]
 
     /// 照匾的示范走的那条路摸一遍，水和药都等它显完。
-    private static func guide(_ l: QZSpellLayout, _ look: Look) -> QZRubField {
+    private static func guide(_ l: QZSpellLayout, _ look: Look, row: Double? = nil) -> QZRubField {
         var f = QZRubField(width: l.canvas.width, height: l.canvas.height, look: look)
-        for _ in 0..<(look == .survival ? 4 : 1) { for (a, b) in zip(guidePath(l), guidePath(l).dropFirst()) { f.line(QZPoint(a.x - l.canvas.x, a.y - l.canvas.y), QZPoint(b.x - l.canvas.x, b.y - l.canvas.y)) } }
+        let path = guidePath(l, row)
+        for _ in 0..<(look == .survival ? 4 : 1) { for (a, b) in zip(path, path.dropFirst()) { f.line(QZPoint(a.x - l.canvas.x, a.y - l.canvas.y), QZPoint(b.x - l.canvas.x, b.y - l.canvas.y)) } }
         for _ in 0..<60 { f.step(0.064) }
         return f
     }
-    static func guidePath(_ l: QZSpellLayout) -> [QZPoint] {
-        let b = l.board, first = l.cells.first?.frame ?? b
-        return (0...24).map { let e = Double($0) / 24; return QZPoint(b.x + b.width * (0.24 + 0.56 * e), first.y + first.height / 2 + sin(e * 13) * 12) }
+    static func guidePath(_ l: QZSpellLayout, _ row: Double? = nil) -> [QZPoint] {
+        let b = l.board, first = l.cells.first?.frame ?? b, row = row ?? first.y + first.height / 2
+        return (0...24).map { let e = Double($0) / 24; return QZPoint(b.x + b.width * (0.24 + 0.56 * e), row + sin(e * 13) * 12) }
     }
     /// 示范那只手在哪；减弱动态时停在那条痕迹的头上。
-    public var hand: QZPoint? { board.hint ?? (guide == nil ? nil : Self.guidePath(layout).last) }
+    public var hand: QZPoint? { board.hint ?? board.tipHand ?? (guide == nil ? nil : Self.guidePath(layout, board.handRow).last) }
+    /// 那只手多实：淡入淡出 0.16 秒，照 kind.css 的 .sp-p。
+    public var handShown: Double { board.hint != nil ? board.hintShown : board.tipHand != nil ? board.tip?.open ?? 1 : 1 }
+    /// 减弱动态：要擦的那一格亮一下，在哪、多亮。
+    public var tipGlow: (frame: QZRect, shown: Double)? { reduced ? board.tip.map { (layout.cells[$0.cell].frame, $0.open) } : nil }
     /// 示范完了，字块挨个跳一下：接下来是把它们放进缺口。填满了就不跳。返回往上多少点。
     public func hop(_ tile: Int) -> Double {
         let u = (board.time - hopAt - Double(tile) * 0.06) / 0.34
@@ -76,20 +84,29 @@ public struct QZSpellDesk: Equatable, Sendable {
         return out
     }
     public var isUnsent: Bool { board.isUnsent }
+    /// 服务器说对了：残字和放上去的字合成一个。
+    public var isJoined: Bool { board.stage == .right || board.stage == .settled }
     /// 还没动过手，也没在等：重新排版不会丢东西。
     public var isUntouched: Bool { placed.isEmpty && !board.isWaiting && !board.isDragging && [.show, .play].contains(board.stage) }
-    public var isCalm: Bool { !board.isWaiting && !board.isDragging && board.stage != .right }
+    public var isCalm: Bool { !board.isEnded && !board.isWaiting && !board.isDragging && board.stage != .right }
 
     // MARK: 灯管
 
     /// 字换了：灯管跟着换。`fresh` 是 `QZSpellPlate.write` 给的那几格。
     public mutating func rewire(_ fresh: [Int: [Float]], plate: QZSpellPlate) {
+        if board.stage == .show { board.handRow = plate.handRow }
+        for i in fresh.keys where layout.cells[i].isGap { board.corners[i] = plate.corner(i) }
+        // 残字写好了才知道走哪一行
+        if guide != nil, board.handRow == nil, let row = plate.handRow { board.handRow = row; guide = Self.guide(layout, look, row: row) }
         guard look == .cyber else { return }
         if tubes == nil { tubes = QZSpellTubes(plate: plate) }
-        for (i, tube) in fresh { tubes?.set(i, tube: tube, plate: plate) }
-        if board.stage == .settled { tubes?.finish() }
+        for (i, tube) in fresh { tubes?.set(i, tube: tube, plate: plate, now: board.time) }
+        if board.stage == .settled || (board.stage == .right && reduced) { tubes?.finish() }
+        // 判对那一下整格换成完整的字：没亮的接着由近到远亮
+        if board.stage == .right { tubes?.strikeAll(x: (board.healFrom.x - layout.canvas.x) * 2, y: (board.healFrom.y - layout.canvas.y) * 2, now: board.time) }
         if guide != nil {
-            for p in Self.guidePath(layout) { tubes?.strike(x: (p.x - layout.canvas.x) * 2, y: (p.y - layout.canvas.y) * 2, now: board.time - 9) }
+            for p in Self.guidePath(layout, board.handRow) { tubes?.strike(x: (p.x - layout.canvas.x) * 2, y: (p.y - layout.canvas.y) * 2, now: board.time - 9) }
+            tubes?.hold()
         }
     }
     /// 手一碰：示范收掉。
@@ -161,6 +178,12 @@ public struct QZSpellDesk: Equatable, Sendable {
     public mutating func sync(phase: QZSession.Phase, refusals count: Int) -> [QZEvent] {
         if count != refusals { refusals = count; if board.isWaiting { letGo() } }
         guard board.isWaiting else {
+            // 打开就已经结束、没做对：直接停在错的样子
+            if case let .ended(v) = phase {
+                guard !told, !board.isEnded else { return drain() }
+                told = true; guide = nil; board.end(v); markWrong(); wrongAt = board.time - 9; tubes?.finish(); tubes?.dark(lastBad)
+                return [.settled]
+            }
             // 打开就已经做完、或者没等着就说对了：直接是做完的样子
             if case let .right(v) = phase, board.stage != .right, !told { return settleNow(v) }
             return drain()
@@ -169,7 +192,7 @@ public struct QZSpellDesk: Equatable, Sendable {
         case let .right(v): sawSending = false; board.receive(v)
         case .sending: sawSending = true; board.setUnsent(false)
         case .unsent: sawSending = true; board.setUnsent(true)
-        case let .wrong(v): sawSending = false; board.receive(v)
+        case let .wrong(v), let .ended(v): sawSending = false; board.receive(v)
         case .playing where sawSending: letGo()
         default: break
         }
@@ -193,18 +216,22 @@ public struct QZSpellDesk: Equatable, Sendable {
         let showing = board.stage == .show
         // 外壳没接这一份（没变成等回执）：半秒后松开，不让它一直等。要在推进之前查：推进时才交出去的那份，交的时刻还没记。
         if board.isWaiting, !sawSending, board.time - sentAt > 0.5 { board.release() }
+        if let tubes { board.lit = tubes.cells.indices.map(tubes.lit) }
         guard board.step(dt) else { ripples = []; return drain() }
         let now = board.time
-        if let p = board.hint { stroke(p, p) }
+        if board.stage == .show, let p = board.hint { stroke(p, p) }
         if showing, board.stage == .play, !board.isDragging, placed.count < layout.cells.filter(\.isGap).count { hopAt = now }
         tubes?.step(now)
+        if look == .cyber, !reduced, let tip = board.tip {
+            if tipTube.isEmpty { tipTube = tubes?.near(tip.cell, x: (tip.x - layout.canvas.x) * 2, y: (tip.y - layout.canvas.y) * 2, reach: tip.radius * 2) ?? [] }
+        } else { tipTube = [] }
         ripples.removeAll { now - $0.at > 3 }
         // 相纸等回执：药水从缺口一圈一圈漾开。
         if look == .stardust, board.isWaiting, !isUnsent, now - throbAt > 1.1 {
             throbAt = now
             for c in layout.cells where c.isGap { ripple(QZPoint(c.frame.x + c.frame.width / 2, c.frame.y + c.frame.height / 2), 0.5) }
         }
-        let busy = board.isDragging || board.stage != .play || board.rub.isMoving || !ripples.isEmpty || board.isWaiting || now - healedAt < 0.4 || now - hopAt < 1.2 || (tubes?.isMoving(now) ?? false)
+        let busy = board.isDragging || board.stage != .play || board.tip != nil || board.rub.isMoving || !ripples.isEmpty || board.isWaiting || now - healedAt < 0.4 || now - hopAt < 1.2 || (tubes?.isMoving(now) ?? false)
         still = busy ? 0 : still + dt
         return drain()
     }
@@ -233,30 +260,39 @@ public struct QZSpellDesk: Equatable, Sendable {
         if board.stage == .refused {
             if reduced { return 1 }
             let t = board.time - wrongAt
-            return 1 - exp(-t * 11) * cos(t * 26)
+            return QZStill.land(t)
         }
         return reduced ? 0 : max(0, 1 - (board.time - healedAt) / 0.2)
     }
 
     /// 给着色器的痕迹：显出来多少，再是多湿。收尾时长合扫过的地方跟着全显出来，水干得快一些。
     public func frame() -> [UInt8] {
-        if look == .cyber { return tubes?.frame(board.time) ?? [UInt8](repeating: 0, count: 1) }
+        if look == .cyber { return tubes?.frame(board.time, also: tipTube.prefix(Int((Double(tipTube.count) * (board.tip?.open ?? 0)).rounded()))) ?? [UInt8](repeating: 0, count: 1) }
         let f = board.rub, n = f.columns * f.rows
         var out = [UInt8](repeating: 0, count: n * 2)
         let heals = board.stage == .right && board.heal > 0
         let cx = (board.healFrom.x - layout.canvas.x) / QZRubField.grain, cy = (board.healFrom.y - layout.canvas.y) / QZRubField.grain
         let span = 1.6 * 0.95 * layout.canvas.width / QZRubField.grain, dry = heals && look == .paper ? Float(pow(0.955 / 0.9945, board.heal * 1.5 / 0.016)) : 1
+        let tip = reduced ? nil : board.tip
         for y in 0..<f.rows { for x in 0..<f.columns {
             let i = y * f.columns + x
-            var r = max(f.shown[i], guide?.shown[i] ?? 0)
+            var r = max(f.shown[i], guide?.shown[i] ?? 0), wet = f.wet[i]
+            if let tip, tip.open > 0 {
+                let g = QZRubField.grain, e = tip.radius * tip.open, d = hypot((Double(x) + 0.5) * g + layout.canvas.x - tip.x, (Double(y) + 0.5) * g + layout.canvas.y - tip.y)
+                if d < e * 1.25 { r = max(r, Float(1 - QZSpellBoard.smooth(e * 0.62, e, d))); wet = max(wet, Float((1 - QZSpellBoard.smooth(e * 0.8, e * 1.25, d)) * 0.5)) }
+            }
             if heals {
                 let after = board.heal - hypot(Double(x) - cx, Double(y) - cy) / span
                 if after > 0 { r = 1 - (1 - r) * Float(pow(0.86, after * 1.5 / 0.0166)) }
             }
-            out[i] = UInt8(min(1, max(0, r)) * 255); out[n + i] = UInt8(min(1, max(0, f.wet[i] * dry)) * 255)
+            out[i] = UInt8(min(1, max(0, r)) * 255); out[n + i] = UInt8(min(1, max(0, wet * dry)) * 255)
         } }
         return out
     }
+
+    private mutating func markWrong() { lastBad = Set(layout.cells.indices.filter { board.wrongCells.contains(layout.cells[$0].index) }) }
+    /// 演完了，不再动：做完，或者没做对就结束。
+    public var isSettled: Bool { board.stage == .settled || (board.isEnded && told) }
 
     private mutating func drain() -> [QZEvent] {
         var out: [QZEvent] = []
@@ -267,15 +303,14 @@ public struct QZSpellDesk: Equatable, Sendable {
             case .take: out.append(.feel(.tick))
             case let .submit(map): sawSending = false; sentAt = board.time; throbAt = board.time - 0.8; out.append(.submit(.slots(map)))
             case .refused:
-                wrongAt = board.time
-                lastBad = Set(layout.cells.indices.filter { board.wrongCells.contains(layout.cells[$0].index) })
+                wrongAt = board.time; markWrong()
                 tubes?.fail(lastBad, now: board.time)
                 out.append(.feel(.wrong))
             case .right:
-                ripples = []; ripple(board.healFrom, 1)
                 let c = layout.canvas
                 if reduced { tubes?.finish() } else { tubes?.strikeAll(x: (board.healFrom.x - c.x) * 2, y: (board.healFrom.y - c.y) * 2, now: board.time) }
                 out.append(.feel(.right))
+            case .over: told = true; ripples = []; out.append(.settled)
             case .settled: told = true; tubes?.finish(); ripples = []; out.append(.settled)
             }
         }
@@ -298,6 +333,7 @@ public extension QZSpellDesk {
     var voices: [QZSpellVoice] {
         let gaps = layout.cells.indices.filter { layout.cells[$0].isGap }, over = board.stage == .right || board.stage == .settled
         let names = Dictionary(uniqueKeysWithValues: gaps.enumerated().map { ($0.element, "第 \($0.element + 1) 个字") })
+        let closed = over || board.isEnded
         func state(_ i: Int) -> String {
             guard let t = board.text(i) else { return "缺，还空着" }
             if over { return "\(t)，对了" }
@@ -306,17 +342,17 @@ public extension QZSpellDesk {
         }
         let filled = gaps.filter { board.filled[$0] != nil }.count
         let whole = over ? "做完了" : board.isWaiting ? (isUnsent ? "没送到" : "等结果") : board.stage == .refused ? "没接上" : "缺 \(gaps.count) 个字，填了 \(filled) 个"
-        var out = [QZSpellVoice(id: "匾", part: .board, label: "匾", value: whole, frame: layout.board, isButton: !over, isSelected: false, targets: [])]
+        var out = [QZSpellVoice(id: "匾", part: .board, label: "匾", value: whole, frame: layout.board, isButton: !closed, isSelected: false, targets: [])]
         for i in layout.cells.indices {
             let gap = layout.cells[i].isGap
             out.append(QZSpellVoice(id: "格\(i)", part: .cell(i), label: names[i] ?? (letters[i] ?? ""), value: gap ? state(i) : "", frame: layout.cells[i].frame,
-                                    isButton: gap && board.filled[i] != nil && !over, isSelected: false, targets: []))
+                                    isButton: gap && board.filled[i] != nil && !closed, isSelected: false, targets: []))
         }
         guard !over else { return out }
         for (k, char) in pool.enumerated() {
             let at = board.filled.first { $0.value == k }?.key
-            out.append(QZSpellVoice(id: "字\(k)", part: .tile(k), label: char, value: at.map { "放在\(names[$0] ?? "")" } ?? "候选字", frame: layout.tiles[k], isButton: true, isSelected: at != nil,
-                                    targets: board.isWaiting ? [] : gaps.map { .init(id: $0, name: names[$0] ?? "") }))
+            out.append(QZSpellVoice(id: "字\(k)", part: .tile(k), label: char, value: at.map { "放在\(names[$0] ?? "")" } ?? "候选字", frame: layout.tiles[k], isButton: !closed, isSelected: at != nil,
+                                    targets: board.isWaiting || closed ? [] : gaps.map { .init(id: $0, name: names[$0] ?? "") }))
         }
         return out
     }

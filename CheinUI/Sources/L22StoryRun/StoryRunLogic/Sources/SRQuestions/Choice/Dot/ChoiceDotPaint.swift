@@ -21,18 +21,28 @@ public enum QZChoiceDotPace {
 /// 一屏只有两种颜色：底和字。单数、双数两张来回换。
 public struct QZChoiceDotPage: Equatable, Sendable {
     public var ground: RGBA, ink: RGBA
-    /// 第 0 张是能玩的那一屏，第 1 张是胀破以后的。圆用的是下一张的颜色。
-    /// 末世那张醒目的底，原型写死橙色；这里用主题的点缀色，五种配色都跟着走。
-    public static func of(_ skin: Skin, _ k: Int) -> QZChoiceDotPage {
-        if k % 2 == 1 {
-            return skin.look == .survival ? QZChoiceDotPage(ground: skin.ink, ink: skin.ground) : QZChoiceDotPage(ground: skin.ground, ink: skin.ink)
-        }
-        guard skin.look == .survival else { return QZChoiceDotPage(ground: skin.ink, ink: skin.ground) }
-        let dark = skin.isLight ? skin.ink : skin.ground
-        return QZChoiceDotPage(ground: skin.accent, ink: dark)
+    /// 末世这一版自己的颜色，不跟配色走，只分深浅底（kit/play.js:16）：醒目的橙、铁板、铁板上的字、橙上的字。
+    private static func steel(_ isLight: Bool) -> (hot: RGBA, plate: RGBA, onPlate: RGBA, onHot: RGBA) {
+        if isLight { return (hot: RGBA(0xD9480F), plate: RGBA(0x23282A), onPlate: RGBA(0xEEF0EA), onHot: RGBA(0x141819)) }
+        return (hot: RGBA(0xFF6B1A), plate: RGBA(0xDDE0D6), onPlate: RGBA(0x141819), onHot: RGBA(0x141819))
     }
-    /// 留在故事里的那个句号。
-    public static func stop(_ skin: Skin) -> RGBA { skin.look == .survival ? skin.accent : skin.ink }
+    /// 第 0 张是能玩的那一屏，第 1 张是胀破以后的。圆用的是下一张的颜色（7-dot.js:38 的 gr）。
+    /// 星尘的墨是 `deep`，不是正文的 `ink`（kit/core.js:34 的 k）。
+    public static func of(_ skin: Skin, _ k: Int) -> QZChoiceDotPage {
+        let isOdd = k % 2 == 1
+        if skin.look == .survival {
+            let c = steel(skin.isLight)
+            return isOdd ? QZChoiceDotPage(ground: c.plate, ink: c.onPlate) : QZChoiceDotPage(ground: c.hot, ink: c.onHot)
+        }
+        return isOdd ? QZChoiceDotPage(ground: skin.ground, ink: skin.deep) : QZChoiceDotPage(ground: skin.deep, ink: skin.ground)
+    }
+    /// 留在故事里的那个句号（7-dot.js:82 的 C）。
+    public static func stop(_ skin: Skin) -> RGBA { skin.look == .survival ? steel(skin.isLight).hot : skin.deep }
+
+    /// 多选亮着的圆：星尘是一盏灯的黄，末世是灯泡的白（q-dot/engine/many.js 的 lamp）。
+    public static func lamp(_ look: Look) -> QZChoiceDotPage {
+        QZChoiceDotPage(ground: look == .survival ? RGBA(0xffe14a) : RGBA(0xf2b63c), ink: RGBA(0x1c1a18))
+    }
 
     /// 亮度和对比度，按 WCAG。
     public static func contrast(_ a: RGBA, _ b: RGBA) -> Double {
@@ -143,6 +153,7 @@ public struct QZChoiceDotVoice: Identifiable, Equatable, Sendable {
     /// 题目、每个圆（坏掉的也在）。对、错、没送到由外壳念，这里只写状态。
     public static func all(_ desk: QZChoiceDotDesk, options: [QZItem], phase: QZSession.Phase) -> [QZChoiceDotVoice] {
         guard !desk.isOver else { return [] }
+        if let many = desk.ring.many { return together(desk, many, options: options, phase: phase) }
         let l = desk.layout, ring = desk.ring.ring, head = desk.ring.head, miss = desk.misses.map(\.index)
         var out = [QZChoiceDotVoice(id: "题目", option: nil, label: l.title, value: "", rect: QZRect(x: 24, y: l.top, width: l.width - 48, height: max(44, head.title.height)), canChoose: false, isSelected: false, priority: 100)]
         for (i, item) in options.enumerated() {
@@ -152,11 +163,25 @@ public struct QZChoiceDotVoice: Identifiable, Equatable, Sendable {
                 out.append(QZChoiceDotVoice(id: "选过" + item.id, option: i, label: item.text, value: "选过了，不对。" + desk.misses[k].reply,
                                             rect: QZRect(x: 24 + Double(k) * w, y: ring.headBottom - 44, width: w, height: 44), canChoose: false, isSelected: false, priority: 50 - Double(k)))
             } else if let a = ring.angles[i] {
-                let mine = desk.pending == i, x = l.width / 2 + cos(a) * ring.reach, y = ring.centerY + sin(a) * ring.reach
+                let mine = desk.pending == i, x = l.across(a, ring), y = ring.centerY + sin(a) * ring.reach
                 let value = !mine ? "" : desk.isUnsent ? "选了，没送到" : "选了，等结果"
                 out.append(QZChoiceDotVoice(id: item.id, option: i, label: item.text, value: value, rect: QZRect(x: x - ring.r, y: y - ring.r, width: ring.r * 2, height: ring.r * 2),
                                             canChoose: desk.pending == nil && phase.canTouch, isSelected: mine, priority: 90 - Double(i)))
             }
+        }
+        return out
+    }
+
+    /// 多选：题目、每个圆选没选。
+    private static func together(_ desk: QZChoiceDotDesk, _ many: QZChoiceDotMany, options: [QZItem], phase: QZSession.Phase) -> [QZChoiceDotVoice] {
+        let l = desk.layout, ring = desk.ring.ring, isWaiting = desk.pending != nil
+        var out = [QZChoiceDotVoice(id: "题目", option: nil, label: l.title, value: "", rect: QZRect(x: 24, y: l.top, width: l.width - 48, height: max(44, desk.ring.head.title.height)), canChoose: false, isSelected: false, priority: 100)]
+        for (i, item) in options.enumerated() {
+            guard let a = ring.angles[i], many.isOn.indices.contains(i) else { continue }
+            let on = many.isOn[i], x = l.across(a, ring), y = ring.centerY + sin(a) * ring.reach
+            out.append(QZChoiceDotVoice(id: item.id, option: i, label: item.text, value: QZChoiceMultiVoice.state(isOn: on, isWaiting: isWaiting, isUnsent: desk.isUnsent),
+                                        rect: QZRect(x: x - ring.r, y: y - ring.r, width: ring.r * 2, height: ring.r * 2),
+                                        canChoose: !isWaiting && phase.canTouch, isSelected: on, priority: 90 - Double(i)))
         }
         return out
     }

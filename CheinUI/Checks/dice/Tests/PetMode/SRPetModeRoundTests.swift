@@ -63,7 +63,7 @@ final class SRPetModeRoundTests: XCTestCase {
     /// 旁白：不拖、不看、不卡时间，每一种都赢得了。
     func testEveryGameCanBeWonWithoutDragging() throws {
         let screens: [(Double, Double)] = [(375, 667), (393, 852), (402, 874), (440, 956)]
-        for game in SRPetModeGame.allCases where !game.isKit {
+        for game in SRPetModeGame.allCases where !game.isKit && game != .ask {
             for level in 0..<3 {
                 for (w, h) in screens {
                     var won = false, seed: UInt64 = 1
@@ -82,12 +82,12 @@ final class SRPetModeRoundTests: XCTestCase {
         }
     }
     func testDoingNothingNeverWins() throws {
-        for game in SRPetModeGame.allCases where !game.isKit { XCTAssertNotEqual(try play(game, count: 10, seconds: 60).win, true, "\(game)") }
+        for game in SRPetModeGame.allCases where !game.isKit && game != .ask { XCTAssertNotEqual(try play(game, count: 10, seconds: 60).win, true, "\(game)") }
         XCTAssertEqual(try play(.light) { r, _ in r.hold(true) }.win, false)
     }
     /// 台上的东西都有数，不会画到天外去；一局下来也不会越攒越多。
     func testStageStaysSane() throws {
-        for game in SRPetModeGame.allCases where !game.isKit {
+        for game in SRPetModeGame.allCases where !game.isKit && game != .ask {
             _ = try play(game, count: 20, seconds: 20) { r, t in
                 if Int(t * 60) % 30 == 0 { r.assist() }
                 XCTAssertLessThanOrEqual(r.items.count, 24)
@@ -100,28 +100,29 @@ final class SRPetModeRoundTests: XCTestCase {
         for g in ["unpack", "ask", "乱写"] { XCTAssertNil(SRPetModeRounds.make(SRPetModeStop(number: 1, leg: SRPetModeLeg(hasGame: true, game: g)), camera: c, level: 0, seed: 1)) }
     }
 
+    /// 手和飞的规则在宠物本体里，这几条是从这边搬过去接着过的。
     func testHand() {
-        var h = SRPetModeHand()
+        var h = SRPetTouch(shape: .of(.peng))
         h.down(0, 0, now: 0); XCTAssertEqual(h.up(u: 0.1, v: 0.9, scale: 30, now: 0.1), [.tap(.head, times: 1, right: true)])
         h.down(0, 0, now: 0.5); XCTAssertEqual(h.up(u: -0.1, v: 0.5, scale: 30, now: 0.6), [.tap(.belly, times: 2, right: false)])
         h.down(0, 0, now: 9)
-        var acts: [SRPetModeHand.Act] = []
+        var acts: [SRPetTouch.Act] = []
         for i in 1..<80 { acts += h.move(Double(i % 2) * 20, 0, inside: true, now: 9 + Double(i) / 60) }
         XCTAssertTrue(acts.contains(.rubBegan) && acts.contains(.rubPurr)); XCTAssertEqual(h.hold(now: 20), []); XCTAssertEqual(h.up(u: 0, v: 0.5, scale: 30, now: 20), [.rubEnded])
         h.down(0, 0, now: 30); XCTAssertEqual(h.hold(now: 30.2), []); XCTAssertEqual(h.hold(now: 30.4), [.lifted]); _ = h.move(0, -90, inside: true, now: 30.5)
         guard case .dropped(_, let away, let up)? = h.up(u: 0, v: 0.5, scale: 30, now: 30.5).first else { return XCTFail("没扔出去") }
         XCTAssertGreaterThan(away, 0); XCTAssertGreaterThan(up, 0)
-        XCTAssertEqual([1, 2, 3, 4].map { SRPetModeHand.topic(.belly, times: $0) }, [.poke, .again, .again, .lots])
+        XCTAssertEqual([1, 2, 3, 4].map { SRPetTouch.topic(.belly, times: $0) }, [.poke, .again, .again, .lots])
     }
     func testBallAndFlightComeDown() {
         for floats in [true, false] {
             var b = SRPetModeBall(side: 0.5, up: 1.2, floats: floats), hits = 0
             for _ in 0..<900 { if b.step(1 / 60.0) > 0 { hits += 1 } }
             XCTAssertGreaterThan(hits, 0); XCTAssertEqual(b.height, SRPetModeBall.radius, accuracy: 0.01); XCTAssertLessThanOrEqual(b.spot.distance, 90)
-            var f = SRPetModeFlight(from: DGGround(distance: 13, x: 0), height: 5, side: 3, away: 10, up: 9, floats: floats), landed = false
+            var f = SRPetFlight(from: DGGround(distance: 13, x: 0), height: 5, side: 3, away: 10, up: 9, floats: floats), landed = false
             for _ in 0..<600 where !landed { landed = f.step(1 / 60.0) }
             XCTAssertTrue(landed); XCTAssertEqual(f.height, 0)
         }
-        XCTAssertEqual(SRPetModeFlight.landing(peak: 8, fromHome: 1), .drop); XCTAssertEqual(SRPetModeFlight.landing(peak: 8, fromHome: 9), .fly); XCTAssertEqual(SRPetModeFlight.landing(peak: 2, fromHome: 1), .land)
+        XCTAssertEqual(SRPetFlight.landing(peak: 8, fromHome: 1), .drop); XCTAssertEqual(SRPetFlight.landing(peak: 8, fromHome: 9), .fly); XCTAssertEqual(SRPetFlight.landing(peak: 2, fromHome: 1), .land)
     }
 }

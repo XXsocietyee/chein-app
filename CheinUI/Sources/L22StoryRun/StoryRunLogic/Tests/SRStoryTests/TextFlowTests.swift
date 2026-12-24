@@ -25,9 +25,21 @@ final class TextFlowTests: XCTestCase {
         }
     }
 
+    /// 不留一个字单独成行，也不把词拆开。
+    func testNoLonelyLastCharacter() {
+        func tail(_ s: String, _ heads: [Int]) -> String? { StoryTextFlow.lastBreak(lines: heads, in: Array(s)).map { String(Array(s)[$0...]) } }
+        XCTAssertEqual(tail("你只要做一件事：天亮以前，把架子上的东西送走。", [0, 21]), "东西送走。")
+        XCTAssertNil(tail("你只要做一件事：天亮以前，把架子上的东西送走。", [0, 18]), "本来就够长，不动")
+        XCTAssertNil(tail("今晚是失物招领处的最后一夜。", [0]), "一行的不动")
+        XCTAssertNil(tail("走。", [0, 1]), "太短，没处挪")
+        let die = "架子顶上轻轻响了一声\u{FFFC}"
+        XCTAssertEqual(tail(die, [0, 9])?.count, 4, "骰子跟着三个字一起下来")
+    }
+
     func testWallOfPunctuationStillBreaks() {
         let c = Array(String(repeating: "！", count: 30))
         XCTAssertFalse(StoryTextFlow.mayBreak(before: 3, in: c)); XCTAssertTrue(StoryTextFlow.mayBreak(before: 12, in: c))
+        XCTAssertEqual(StoryTextFlow.squeezes(Array("一声：「听得见。」")), [2, 7]); XCTAssertEqual(StoryTextFlow.squeezes(Array("好。它走，「《灯》」")), [4, 5, 8]); XCTAssertEqual(StoryTextFlow.squeezes([]), [])
         XCTAssertTrue(StoryTextFlow.mayBreak(before: 0, in: c)); XCTAssertTrue(StoryTextFlow.mayBreak(before: 0, in: []))
     }
 

@@ -128,9 +128,11 @@ final class BarVitalsTests: XCTestCase {
     }
 
     func testSpeech() {
-        XCTAssertEqual(StoryVitalsSpeech.whole(v(3, 8, 2), english: false), "生命 3，体力 8，幸运 2")
-        XCTAssertEqual(StoryVitalsSpeech.whole(v(3, 8, 2), english: true), "Life 3, stamina 8, luck 2")
-        XCTAssertEqual(StoryVitalsSpeech.changes(StoryVitalChange.between(v(3, 8, 2), v(2, 8, 3)), english: false), "生命减 1，剩 2；幸运加 1，共 3")
+        XCTAssertEqual(StoryVitalsSpeech.whole(v(3, 8, 2), english: false), "HP 3，体力 8，幸运 2")
+        XCTAssertEqual(StoryVitalsSpeech.whole(v(3, 8, 2), english: true), "HP 3, stamina 8, luck 2")
+        XCTAssertEqual(StoryVitalsSpeech.changes(StoryVitalChange.between(v(3, 8, 2), v(2, 8, 3)), english: false), "HP 减 1，剩 2；幸运加 1，共 3")
+        XCTAssertEqual(StoryVitalsSpeech.whole(v(3, 8, 2), english: false, hp: "体温"), "体温 3，体力 8，幸运 2")
+        XCTAssertEqual(StoryVitalsSpeech.changes(StoryVitalChange.between(v(3, 8, 2), v(2, 8, 2)), english: false, hp: "体温"), "体温减 1，剩 2")
     }
 
     func testOnlyFiveIsGold() {
@@ -146,40 +148,21 @@ final class BarVitalsTests: XCTestCase {
         XCTAssertFalse(StoryVitalsTint.lastHeart(v(2, 8, 2))); XCTAssertFalse(StoryVitalsTint.lastHeart(v(0, 8, 2)))
         XCTAssertTrue(StoryVitalsTint.low(.sta, v(5, 2, 2))); XCTAssertFalse(StoryVitalsTint.low(.sta, v(5, 3, 2)))
         XCTAssertEqual(StoryVitalsTint.share(.sta, v(5, 5, 2)), 0.5)
-        XCTAssertEqual(StoryVitalsTint.heartbeat.reduce(0) { $0 + $1.seconds }, 1.05, accuracy: 0.001)
     }
 }
 
 final class BarLayoutTests: XCTestCase {
-    /// 1.0 是默认字号；3.1 相当于辅助功能最大一档，栏里封顶在 1.4。
-    func testNothingOverlapsAtAnyWidthOrTextSize() {
-        for width in 375...440 {
-            for scale in [0.8, 1, 1.2, 1.4, 2.0, 3.1] {
-                for vitals in [v(5, 10, 5), v(0, 0, 0), v(3, 8, 2)] {
-                    let plan = StoryBarLayout(scale: scale).plan(width: Double(width), vitals: vitals), numbers = plan.vitals!
-                    XCTAssertGreaterThanOrEqual(plan.menu.x, plan.back.end + StoryBarLayout.gap)
-                    XCTAssertLessThanOrEqual(plan.menu.end + StoryBarLayout.gap, numbers.x + 0.001, "\(width) \(scale)")
-                    XCTAssertEqual(numbers.end, Double(width) - StoryBarLayout.side, accuracy: 0.001, "贴右边")
-                    XCTAssertTrue(plan.showsTitle)
-                    for span in [plan.back, plan.menu] { XCTAssertGreaterThanOrEqual(span.width, 44) }
-                    XCTAssertGreaterThanOrEqual(plan.height, 44)
-                }
-            }
+    /// 网页：返回 16 到 58，标题从 64 起。返回点得到的那一格两边各多 1。
+    func testFirstRow() {
+        let plan = StoryBarLayout(scale: 1).plan(width: 390)
+        XCTAssertEqual(plan.back.x + 1, 16); XCTAssertEqual(plan.back.end - 1, 58)
+        XCTAssertEqual(plan.title.x, 64); XCTAssertEqual(plan.title.end, 374)
+        for width in [320.0, 375, 402, 440] {
+            let plan = StoryBarLayout(scale: 3.1).plan(width: width)
+            XCTAssertGreaterThanOrEqual(plan.title.x, plan.back.end); XCTAssertEqual(plan.title.end, width - 16)
+            XCTAssertGreaterThanOrEqual(plan.back.width, 44)
         }
-    }
-
-    func testNoDiceLeavesNoHole() {
-        let plan = StoryBarLayout(scale: 1).plan(width: 393, vitals: nil)
-        XCTAssertNil(plan.vitals)
-        XCTAssertEqual(plan.menu.end, 393 - StoryBarLayout.side)
-    }
-
-    /// 比最窄的手机还窄（分屏）时标题让开，菜单入口还在。
-    func testNarrowKeepsTheMenu() {
-        let plan = StoryBarLayout(scale: 1.4).plan(width: 320, vitals: v(5, 10, 5))
-        XCTAssertFalse(plan.showsTitle)
-        XCTAssertEqual(plan.menu.width, 44)
-        XCTAssertLessThanOrEqual(plan.menu.end, plan.vitals!.x)
+        XCTAssertEqual(StoryBarLayout(scale: 3.1).titleSize, 14.5 * 1.4, accuracy: 1e-9)
     }
 }
 

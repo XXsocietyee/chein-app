@@ -1,5 +1,6 @@
 import XCTest
 import SRCore
+import SRSkins
 @testable import SRStory
 
 final class StoryFrontTests: XCTestCase {
@@ -96,6 +97,10 @@ final class StoryFrontTests: XCTestCase {
         XCTAssertEqual(StoryGateTimeline(look: .paper, chapterIndex: 1, glyphs: 3).caption, 2.76, accuracy: 1e-9)
         XCTAssertEqual(StoryGateTimeline(look: .cyber, chapterIndex: 1, glyphs: 2).caption, 1.73, accuracy: 1e-9)
         XCTAssertEqual(StoryGateTimeline(look: .stardust, chapterIndex: 1, glyphs: 1).caption, 0.64, accuracy: 1e-9)
+        for look in Look.allCases {
+            let line = StoryGateTimeline(look: look, chapterIndex: 0, glyphs: 1)
+            XCTAssertGreaterThanOrEqual(line.openAt, line.end, "画没演完不走"); XCTAssertGreaterThanOrEqual(line.openAt - line.caption, 1.6)
+        }
     }
 
     // 375 到 440 宽、最大字号：画不出界
@@ -173,5 +178,22 @@ final class StoryFrontTests: XCTestCase {
         XCTAssertEqual(StoryFrontMark.scatter(40, seed: 3), StoryFrontMark.scatter(40, seed: 3))
         for mark in StoryFrontMark.scatter(40, seed: 3) { XCTAssertTrue((0..<1).contains(mark.fallen(321, speed: 1.1))) }
         XCTAssertEqual(StoryFrontWeather(.blue), .snow)
+    }
+
+    /// 章封面：二十种配色，底下的图哪怕最不利的一粒，章名、「第几章 · 几站」、简介都有 4.5；压的那层从头一行字上面起一直到底，往上化开不留边。
+    func testGateWordsStandOutOnAnyPicture() {
+        for look in Look.allCases { for palette in Palette.allCases {
+            let skin = Skin.of(look, palette), veil = StoryGateVeil(skin), tag = "\(look) \(palette)"
+            XCTAssertLessThan(veil.amount, 1, tag)
+            for word in StoryGateVeil.words(skin) { for dot in [RGBA(0x000000), RGBA(0x808080), RGBA(0xffffff), skin.ground] + skin.sky {
+                XCTAssertGreaterThanOrEqual(StoryGateVeil.contrast(of: word, on: dot, veil.color, veil.amount), 4.5, tag)
+            } }
+            XCTAssertEqual(veil.stops().first ?? 1, 0, accuracy: 1e-9); XCTAssertEqual(veil.stops().last ?? 0, veil.amount, accuracy: 1e-9)
+        } }
+        for (width, height) in [(320.0, 568.0), (375, 667), (390, 763), (430, 839)] {
+            let layout = StoryGateLayout(width: width, height: height, largeType: false), top = height - layout.captionHeight - StoryGateLayout.bottom, veil = StoryGateVeil(.of(.cyber, .standard))
+            for y in stride(from: top, through: height, by: 4) { XCTAssertEqual(veil.opacity(at: y, top: top), veil.amount, accuracy: 1e-9, "\(width) 字这一块压足") }
+            XCTAssertEqual(veil.opacity(at: top - StoryGateVeil.gap - StoryGateVeil.fade, top: top), 0, "\(width) 上面的画不动")
+        }
     }
 }

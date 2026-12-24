@@ -32,11 +32,11 @@ enum SRRunSetup {
 extension SRRunSetup {
     /// 宠物站在自己的地方时在屏幕上有多高（点）。结尾那一场它大一点，更压人。
     static func petPoints(_ kind: DGRollKind) -> Double { kind == .end ? 204 : 186 }
-    /// 换成场景里的单位，镜头前后推的时候它跟着变大变小。
+    /// 换成场景里的单位，镜头前后推的时候它跟着变大变小。屏矮就跟着小，气泡才压不到角。
     static func petTall(kind: DGRollKind, camera: DGCamera) -> Double {
         var level = camera
         level.push = 0
-        return petPoints(kind) / level.scale(at: SRDuelLayout.home(level).distance)
+        return petPoints(kind) * SRDuelLayout.clamp(camera.height / 844, 0.62, 1.05) / level.scale(at: SRDuelLayout.home(level).distance)
     }
 }
 
@@ -58,8 +58,6 @@ enum SRRunLedger {
         let settle: Double = switch kind { case .first: 0.78; case .mid: 0.09; case .end: 0.14 }
         return fromStory ? sit + flyIn + settle : settle
     }
-    /// 从能扔到把幸运那几面转给你看：骰子放下来还要弹一下，弹完才转得动。
-    static let luckShown = 0.3
     /// 从骰子落定到能往下走：算加成，再比出高下。
     static func untilVerdict(receipt: DGReceipt, bonuses: [DGBonus], need: Int, kind: DGRollKind, reduced: Bool) -> Double {
         let line = SRDuelTimeline.make(receipt: receipt, bonuses: bonuses, need: need, kind: kind, reduced: reduced)
@@ -67,7 +65,7 @@ enum SRRunLedger {
         // 最后那颗加成刚刚越过门槛，输赢那一层会走快一点，算法和它一样。
         let leaped = receipt.passed && tier != .lucky && tier != .crit && receipt.natural < need && receipt.total > receipt.natural
         let plan = SRWinPlan.make(tier: tier, kind: kind, total: receipt.total, need: need, elapsed: line.handoffAt, canReroll: receipt.canReroll && !receipt.rerolled, reduced: reduced, leaped: leaped)
-        return line.handoffAt + plan.duration
+        return line.handoffAt + max(plan.duration, SRWinWord.least)   // 大字退干净了才往下走
     }
     /// 从结果交出去到这一场全收干净。故事那页同时立起来，要 SRGroundFold.riseDuration。
     static func untilGone(_ kind: DGRollKind) -> Double { kind == .first ? farewell + fade : fade }

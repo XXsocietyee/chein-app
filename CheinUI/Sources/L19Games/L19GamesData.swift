@@ -1,5 +1,6 @@
 import Foundation
 import CheinRoute
+import SRStory
 import SwiftUI
 
 // Live data for the L19Games pages (12-17 data wave 2).
@@ -111,11 +112,16 @@ public struct L19PlayStation: Sendable, Equatable {
     /// ui-1 play-story: the branch was read this launch, still open and not chosen (the player closed the card). Only
     /// then the story shows the entry card; a branch not read yet or already ended draws none.
     public private(set) var forkOpen: Bool
+    /// 这一站的特殊玩法里有七种题之一时，那一段配置的名字（`qa`、`hangman`、`sort`、`match`、`classify`、`branch`）。
+    /// 只看站点配置，不开局。nil：没有，或主机还没给，照旧走站点页。
+    public let questionKit: String?
+    /// 这一站的配图（只收 https）。没到过的站、服务器说要藏的，都是 nil。
+    public let pictureURL: URL?
 
     public init(id: Int, name: String, address: String, story: String, passed: String, done: Bool, locked: Bool, lockReason: String?,
                 task: L19StationTask = .other, question: String = "", options: [L19PlayOption] = [], needsArrival: Bool = false, arrived: Bool = false, kit: Bool = false,
                 closed: Bool = false, closedReason: String = "", skippable: Bool = false,
-                fork: Bool = false, chapterID: Int? = nil, forkOpen: Bool = false) {
+                fork: Bool = false, chapterID: Int? = nil, forkOpen: Bool = false, questionKit: String? = nil, picture: String? = nil) {
         self.id = id
         self.name = name
         self.address = address
@@ -136,7 +142,12 @@ public struct L19PlayStation: Sendable, Equatable {
         self.fork = fork
         self.chapterID = chapterID
         self.forkOpen = forkOpen
+        self.questionKit = questionKit
+        self.pictureURL = Self.picture(picture, reached: done || arrived)
     }
+
+    /// 到过才给：站点的图可能露出地方在哪、长什么样。
+    static func picture(_ raw: String?, reached: Bool) -> URL? { reached ? L19PlayChapter.https(raw) : nil }
 
     /// The same station once its branch kit has ended (no fork card, no entry card; the station page and its base
     /// task follow).
@@ -234,6 +245,10 @@ public struct L19PlayRead: Sendable, Equatable {
     /// ui-1 play-chapter: the run's chapters in server order (open ones with their text, picture and recording; locked
     /// ones with their number and the title only when the server sends it). Empty draws no 章节 and no chapter page.
     public let chapters: [L19PlayChapter]
+    /// 这个主题的外观和配色（`stardust`、`paper`…；`default`、`red`…），玩家选中的宠物（`peng`、`douya`…）。没有就给 nil。
+    public let lookFamily: String?
+    public let lookPalette: String?
+    public let pet: String?
 
     public init(
         scope: L19PlayScope,
@@ -251,7 +266,10 @@ public struct L19PlayRead: Sendable, Equatable {
         contentVersion: String? = nil,
         narrations: [L19ChapterNarration] = [],
         decisions: [L19StoryDecision] = [],
-        chapters: [L19PlayChapter] = []
+        chapters: [L19PlayChapter] = [],
+        lookFamily: String? = nil,
+        lookPalette: String? = nil,
+        pet: String? = nil
     ) {
         self.scope = scope
         self.title = title
@@ -269,6 +287,9 @@ public struct L19PlayRead: Sendable, Equatable {
         self.narrations = narrations
         self.decisions = decisions
         self.chapters = chapters
+        self.lookFamily = lookFamily
+        self.lookPalette = lookPalette
+        self.pet = pet
     }
 
     /// The same read with other stations (used by the live side to close ended forks).
@@ -295,6 +316,88 @@ public struct L19PlayRead: Sendable, Equatable {
         guard let chapter = station.chapterID else { return nil }
         return narrations.first { $0.id == chapter }
     }
+}
+
+/// 一站的特殊玩法里那道题，服务器给什么就是什么（JSON 原样，不带答案）。
+public struct L19QuestionRead: Sendable, Equatable {
+    /// `qa`、`hangman`、`sort`、`match`、`classify`、`branch`。
+    public let kit: String
+    /// 那一段配置，连同服务器记着的 `attempts`、`passed`、`lastFeedback`…
+    public let config: Data
+    /// 站点的题干；配置里没有题面时用。
+    public let title: String
+    /// 逐项判题的接口（`POST check`，用 `nodeId` 认题）能不能用。连线、分类没有它就走原来的画面。
+    public let stepwise: Bool
+    /// 这道题逐项判到哪了：`judges[nodeId]` 那一份。没判过是 nil。
+    public let judge: Data?
+    /// 上一次的提交还没有结果。
+    public let unsettled: Bool
+    public let canHint: Bool
+    /// 这一局的编号，重玩会换。题在本机存的东西按它分开。
+    public let run: String
+    /// 限时的局取题那一刻还剩几秒，按服务器的钟算。不限时、服务器没给钟都是 nil。
+    public let secondsLeft: Int?
+
+    public init(kit: String, config: Data, title: String = "", stepwise: Bool = false, judge: Data? = nil, unsettled: Bool = false, canHint: Bool = false, run: String = "", secondsLeft: Int? = nil) {
+        self.run = run; self.secondsLeft = secondsLeft
+        self.kit = kit; self.config = config; self.title = title; self.stepwise = stepwise
+        self.judge = judge; self.unsettled = unsettled; self.canHint = canHint
+    }
+}
+
+/// 交一次。`requestID` 就是幂等键：同一个编号再来，只能结清或原样重放那一次，绝不新建一条。
+public struct L19QuestionSend: Sendable, Equatable {
+    public enum Way: Sendable, Equatable {
+        /// 现有接口，动作名和字段不变（`SUBMIT_QA`、`SUBMIT_SORT`…）。
+        case whole(action: String, payload: Data)
+        /// 逐项判的第几次。
+        case step(seq: Int, payload: Data)
+    }
+    public let requestID: String
+    public let kit: String
+    public let way: Way
+
+    public init(requestID: String, kit: String, way: Way) { self.requestID = requestID; self.kit = kit; self.way = way }
+}
+
+/// 服务器对一次提交的回话。对错在 JSON 里，主机不另外解释。
+public enum L19QuestionReply: Sendable, Equatable {
+    /// 整份收下了：交过以后的那一段配置。
+    case config(Data)
+    /// 逐项判：`judges[nodeId]` 那一份。
+    case judge(Data)
+    /// 冷却没过，还要等几秒。没收。
+    case wait(seconds: Double)
+    /// 没收，不是答错（还没轮到、同时改了、参数不对）。
+    case refused(String)
+    /// 次数用完、过时、这一局已经结束。
+    case over(String)
+    /// 不知道收没收到。
+    case unknown
+    /// 什么都没发出去，这道题现在交不了（没登录、没有写权限、这种题不能逐项判）。
+    case unavailable
+}
+
+/// 主机只引 `L19Games` 就能写这几个方法，不用再引 `SRStory`。
+public typealias L19StoryToolsRead = StoryToolsRead
+public typealias L19StoryToolsAct = StoryToolsAct
+public typealias L19StoryToolsStop = StoryToolsStop
+public typealias L19StoryToolsClue = StoryToolsClue
+public typealias L19StoryToolsPast = StoryToolsPast
+public typealias L19StoryToolsPerson = StoryToolsPerson
+public typealias L19StoryThemeBag = StoryThemeBag
+public typealias L19StoryThing = StoryThing
+
+/// 工具卡上按了一下以后，主机的回话。
+public enum L19StoryToolsReply: Sendable, Equatable {
+    /// 办好了。带着新的一份就直接换上，没带就重读。
+    case done(StoryToolsRead?)
+    /// 服务器没收，原话。
+    case refused(String)
+    /// 不知道收没收到，重读一次，不自动再发。
+    case unknown
+    /// 做不了，什么都没发出去。
+    case unavailable
 }
 
 @MainActor
@@ -331,6 +434,23 @@ public protocol L19GamesData: AnyObject {
     func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome
     /// Settles or replays the frozen command after an unknown result: same key, never a new choice.
     func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome
+    /// 这一站特殊玩法里的那道题，和站点页同一个运行时。`.empty`：不是七种题、有限时、或前面还有别的玩法没做，走站点页。
+    func l19Question(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19QuestionRead>
+    /// 交一次，见 `L19QuestionSend`。
+    func l19SubmitQuestion(scope: L19PlayScope, stationID: Int, send: L19QuestionSend) async -> L19QuestionReply
+    /// 要一句提示；没有就是 nil。
+    func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String?
+    /// 游玩菜单里那几张卡的数据，字段见 `Checks/story/HANDOVER-tools.md`。`.empty`：主机没有接，界面只用 `L19PlayRead` 里有的；
+    /// `.failed`：没读到，可以重试。
+    func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<StoryToolsRead>
+    /// 卡上按了什么。`.reload` 不会来这里，界面自己重读。
+    func l19StoryToolsAct(scope: L19PlayScope, act: StoryToolsAct) async -> L19StoryToolsReply
+    /// 读掷骰状态：请求原样发出去，交回原文，HTTP 不是 200 也交。没送到是 nil。活动局页面不知道 `topicId`，空着的由主机补。
+    func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data?
+    /// 发掷骰动作，同上。只发一次；没登记的路径会被拦下，也是 nil。
+    func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data?
+    /// 离某一站几米、在手机正前方哪边。不为它要权限。
+    func l19StopFinder(scope: L19PlayScope) -> L19StopFinder?
 }
 
 extension L19GamesData {
@@ -342,4 +462,12 @@ extension L19GamesData {
     public func l19StoryFork(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19StoryForkRead> { .empty }
     public func l19ChooseFork(scope: L19PlayScope, stationID: Int, optionID: String) async -> L19StoryForkOutcome { .unavailable }
     public func l19RetryFork(scope: L19PlayScope, stationID: Int) async -> L19StoryForkOutcome { .unavailable }
+    public func l19Question(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19QuestionRead> { .empty }
+    public func l19SubmitQuestion(scope: L19PlayScope, stationID: Int, send: L19QuestionSend) async -> L19QuestionReply { .unavailable }
+    public func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String? { nil }
+    public func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<StoryToolsRead> { .empty }
+    public func l19StoryToolsAct(scope: L19PlayScope, act: StoryToolsAct) async -> L19StoryToolsReply { .unavailable }
+    public func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data? { nil }
+    public func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data? { nil }
+    public func l19StopFinder(scope: L19PlayScope) -> L19StopFinder? { nil }
 }

@@ -200,6 +200,13 @@ final class StoryInkTests: XCTestCase {
         for look in Look.allCases { XCTAssertEqual(StoryInkLook(look, age: nil, pause: 0).body, 1); XCTAssertEqual(StoryInkLook(look, age: nil, pause: 0).wet, 0) }
         XCTAssertLessThan(StoryInkLook(.stardust, age: 0, pause: 0).body, 0.1)
     }
+    func testMarksFollowTheRun() {
+        XCTAssertEqual(StoryEchoMarks(first: 0, wrong: 0, questions: 7), .none)
+        XCTAssertEqual(StoryEchoMarks(first: 3, wrong: 2, questions: 6), StoryEchoMarks(ring: 0.5, nicks: 2))
+        XCTAssertEqual(StoryEchoMarks(first: 7, wrong: 30, questions: 7), StoryEchoMarks(ring: 1, nicks: 9))
+        XCTAssertEqual(StoryEchoMarks(first: 8, wrong: 0, questions: 7).ring, 1, "数对不上也不画过头")
+        XCTAssertEqual(StoryEchoMarks(first: 1, wrong: 0, questions: 0).ring, 0)
+    }
     func testSideDemoTwiceThenQuiet() {
         XCTAssertEqual(StorySideDemo.frame(at: nil), .rest)
         XCTAssertGreaterThan(StorySideDemo.frame(at: 0.6).arrow, 4); XCTAssertEqual(StorySideDemo.frame(at: 3), .rest)

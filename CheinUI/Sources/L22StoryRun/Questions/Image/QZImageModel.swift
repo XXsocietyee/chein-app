@@ -39,13 +39,19 @@ final class QZImageModel {
     @ObservationIgnored private var isAsking = false
     /// 拼图的第几次：先拼的后到，不盖掉新的。
     @ObservationIgnored private var round = 0
+    @ObservationIgnored private var blank: RGBA?
 
     // MARK: 开桌
 
     func prepare(_ question: QZQuestion, _ context: QZContext, height: Double) {
         guard case let .image(items) = question.body, !items.isEmpty, context.width > 0, height > 0 else { return }
         wanted = (Key(context, height: height), context)
-        if isReady { refit(); return }
+        if isReady {
+            refit()
+            // 换了主题：占位的灰也跟着换
+            if blank != QZImageScene.blank(context.skin) { Task { await compose() } }
+            return
+        }
         guard !isAsking else { return }
         isAsking = true
         self.question = question; self.items = items
@@ -88,7 +94,9 @@ final class QZImageModel {
     private func compose() async {
         round += 1
         let mine = round
-        guard let next = await QZImageAtlas.load(pictures, ratios: ratios), mine == round else { return }
+        let color = QZImageScene.blank((wanted?.context ?? QZContext(look: .stardust)).skin)
+        blank = color
+        guard let next = await QZImageAtlas.take(pictures, ratios: ratios, blank: color), mine == round else { return }
         atlas = next
         frame += 1
     }
@@ -131,7 +139,11 @@ final class QZImageModel {
     private func change(_ work: (inout QZImageDesk) -> [QZEvent]) -> [QZEvent] {
         guard desk != nil else { return [] }
         let events = work(&desk!)
-        if events.contains(.feel(.right)), let loop = desk?.loop, let question { QZImageLoops.keep(loop, for: question.id) }
+        if events.contains(.feel(.right)), let loop = desk?.loop, let question {
+            QZImageLoops.keep(loop, for: question.id)
+            // 没开掷骰的照旧
+            if let context = wanted?.context, context.isDice, items.indices.contains(loop.index) { QZImageStillArt.prepare(loop, items[loop.index], question: question.id, context: context) }
+        }
         redraw()
         return events
     }

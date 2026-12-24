@@ -67,6 +67,9 @@ public struct QZImageScene: Equatable, Sendable {
         values = v.map { Float($0) }
     }
 
+    /// 图还没下来时垫在下面的灰：底色往字色走一半不到。
+    public static func blank(_ skin: Skin) -> RGBA { skin.ground.mixed(skin.ink, 0.47) }
+
     /// 笔的颜色：主题强调色；和底色太近就换成金色。照 kind.js 的 pen。
     public static func pen(_ skin: Skin) -> RGBA {
         switch skin.look {
@@ -85,13 +88,21 @@ public struct QZImageLoop: Codable, Equatable, Sendable {
     public var optionID: String, index: Int, x: Double, y: Double, halfWidth: Double, halfHeight: Double, tilt: Double
     /// 一个点三个数：横、竖、粗细。
     public var dots: [Double]
+    /// 圈对时那句回应大概多高，图停在哪、多大都跟着它。以前存的没有这一项。
+    public var reply: Double?
 
-    public init(optionID: String, index: Int, photo: QZImageLayout.Photo, stroke: [QZLoop.Dot]) {
+    public init(optionID: String, index: Int, photo: QZImageLayout.Photo, stroke: [QZLoop.Dot], reply: Double? = nil) {
+        self.reply = reply
         self.optionID = optionID; self.index = index; x = photo.x; y = photo.y; halfWidth = photo.halfWidth; halfHeight = photo.halfHeight; tilt = photo.tilt
         dots = stroke.flatMap { [$0.x, $0.y, $0.r].map { ($0 * 100).rounded() / 100 } }
     }
     public var photo: QZImageLayout.Photo { .init(x: x, y: y, halfWidth: halfWidth, halfHeight: halfHeight, tilt: tilt) }
     public var stroke: [QZLoop.Dot] { stride(from: 0, to: dots.count - 2, by: 3).map { QZLoop.Dot(dots[$0], dots[$0 + 1], dots[$0 + 2]) } }
+    /// 屏幕上看是不是顺时针画的（竖着往下是正的，绕出来的面积也是正的）。
+    public var isClockwise: Bool {
+        let all = stroke
+        return all.indices.reduce(0.0) { sum, i in let a = all[i], b = all[(i + 1) % all.count]; return sum + a.x * b.y - b.x * a.y } > 0
+    }
     /// 存坏了的不用。
     public var isSound: Bool { halfWidth > 1 && halfHeight > 1 && dots.count >= 9 && (dots + [x, y, halfWidth, halfHeight, tilt]).allSatisfy(\.isFinite) && index >= 0 && index < 64 }
 }
@@ -105,27 +116,29 @@ public struct QZImageStill: Equatable, Sendable {
     public let inset: Double
     public private(set) var field: QZImageField
 
-    /// 推近以后多大：和做题时推到的一样。`bottom` 是题能画到哪。
-    static func frame(_ photo: QZImageLayout.Photo, _ stroke: [QZLoop.Dot], width: Double, bottom: Double) -> (box: QZRect, zoom: Double, top: Double) {
+    /// 推近以后多大、停在哪（kind.js 的 frame0）：有回应就贴着上沿，给回应让出地方；没有就在正中。`bottom` 是题能画到哪。
+    static func frame(_ photo: QZImageLayout.Photo, _ stroke: [QZLoop.Dot], width: Double, bottom: Double, reply: Double) -> (box: QZRect, zoom: Double, top: Double) {
         let b = photo.bounds
         var x0 = b.x - 6, y0 = b.y - 6, x1 = b.x + b.width + 6, y1 = b.y + b.height + 6
         for p in stroke { x0 = min(x0, p.x - 5); x1 = max(x1, p.x + 5); y0 = min(y0, p.y - 5); y1 = max(y1, p.y + 5) }
-        let w = x1 - x0, h = y1 - y0, low = bottom - 76, roof = max(100, low - 616)
-        let zoom = max(0.3, min((width - 36) / w, min(460, low - roof) / h, 2.6))
-        return (QZRect(x: x0, y: y0, width: w, height: h), zoom, max(roof, (roof + low - h * zoom) / 2))
+        let w = x1 - x0, h = y1 - y0, low = bottom - 78, roof = max(100, low - 616), room = low - roof - (reply > 0 ? reply + 28 : 0)
+        let zoom = max(0.3, min((width - 36) / w, min(460, room) / h, 2.6))
+        return (QZRect(x: x0, y: y0, width: w, height: h), zoom, reply > 0 ? roof : max(roof, (roof + low - h * zoom) / 2))
     }
-    /// 外壳把成品摆在题面和底边的正中；做题时先停到同一处，交接那一下才不跳。
-    static func drop(_ board: QZImageBoard, _ context: QZContext) -> Double {
-        guard board.won > 0, let i = board.picked else { return 0 }
-        let f = frame(board.layout.photos[i], board.stroke, width: context.width, bottom: board.layout.bottom), tall = f.box.height * f.zoom + margin * 2
-        let to = context.top + max(0, (context.bottom - context.top - tall) / 2) + margin
-        let u = min(1, max(0, (board.won - 0.95) / 1.25)), e = ((1 - pow(1 - u, 3)) + u * u * (3 - 2 * u)) / 2
-        return (to - f.top) * e
+    /// 回应大概多高：照网页按字数估，一行 330 宽、28.4 高，每段多 9。没有字是 0。
+    static func replyHeight(_ text: String) -> Double {
+        QZShellTime.replyLines(text).reduce(0) { $0 + (Double($1.count) * 16.6 / 330).rounded(.up) * 28.4 + 9 }
+    }
+    /// 成品在屏幕上的那一块，边上多留 `margin`。做题时停在这里，外壳就从这里接过去。
+    public static func place(_ loop: QZImageLoop, context: QZContext) -> QZRect {
+        let f = frame(loop.photo, loop.stroke, width: context.width, bottom: context.bottom, reply: loop.reply ?? 0)
+        let w = f.box.width * f.zoom, h = f.box.height * f.zoom
+        return QZRect(x: (context.width - w) / 2 - margin, y: f.top - margin, width: w + margin * 2, height: h + margin * 2)
     }
 
     public init(_ loop: QZImageLoop, context: QZContext) {
         self.loop = loop; width = context.width
-        let stroke = loop.stroke, f = QZImageStill.frame(loop.photo, stroke, width: context.width, bottom: context.bottom)
+        let stroke = loop.stroke, f = QZImageStill.frame(loop.photo, stroke, width: context.width, bottom: context.bottom, reply: loop.reply ?? 0)
         height = f.box.height * f.zoom + QZImageStill.margin * 2
         let left = (width - f.box.width * f.zoom) / 2
         camera = .init(x: left - f.box.x * f.zoom, y: QZImageStill.margin - f.box.y * f.zoom, zoom: f.zoom)
@@ -148,8 +161,10 @@ public struct QZImageStill: Equatable, Sendable {
 public enum QZImagePet {
     public static let cue = QZPetCue(right: ["你眼睛真尖。", "我也是看的这张！", "圈得真圆。"], rightAfterMiss: ["嗯，就是它。", "我就说再看看嘛。"],
                                      wrong: ["我也看花眼了。", "凑近点，再瞧瞧。", "我刚也盯着它看。"], waitRight: 0.64, waitWrong: 1.7)
-    public static func petSpot(_ layout: QZImageLayout) -> QZPetSpot {
+    /// 0.72 倍的宠物按图下面有 44 点空来摆；`screen` 是屏高，没有底部横条的小屏只有 20，少多少就再往下藏多少。
+    public static func petSpot(_ layout: QZImageLayout, screen: Double? = nil) -> QZPetSpot {
         let low = layout.photos.map { $0.y + $0.halfHeight }.max() ?? layout.bottom
-        return QZPetSpot(right: 8, bottom: 0, scale: 0.72, sink: 50 - min(50, max(0, (layout.bottom - low) / 0.72)))
+        let short = max(0, (44 - ((screen ?? layout.bottom + 44) - layout.bottom)) / 0.72)
+        return QZPetSpot(right: 8, bottom: 0, scale: 0.72, sink: 50 - min(50, max(0, (layout.bottom - low) / 0.72)) + short)
     }
 }

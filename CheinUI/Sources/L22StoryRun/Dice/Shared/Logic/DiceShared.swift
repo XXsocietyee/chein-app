@@ -120,19 +120,21 @@ public struct DGGround: Equatable, Codable, Sendable {
 public struct DGCamera: Equatable, Sendable {
     public static let eye = 9.6
     public var width: Double, height: Double, push = 0.0, pan = 0.0
+    /// 进场时镜头还在远处：比平时高多少，焦距放大几倍，地平线往上几点。停稳时都是默认值。
+    public var lift = 0.0, zoom = 1.0, rise = 0.0
     public init(width: Double, height: Double) { self.width = width; self.height = height }
 
-    public var focal: Double { 603 * max(0.72, height / 844) }
+    public var focal: Double { 603 * max(0.72, height / 844) * zoom }
     /// 屏幕上第几成高：0 是场地顶，1 是场地底。
     public func line(_ ratio: Double) -> Double { 200 + (height - 350) * ratio }
-    public var horizon: Double { line(0.1) }
+    public var horizon: Double { line(0.1) - rise }
     /// 屏幕上这一行落在地上，离镜头多远（没有推拉的时候）。
     public func distance(atScreenY y: Double) -> Double { Self.eye * focal / max(8, y - horizon) }
     /// 这么远的地方，一个单位有几个点。
     public func scale(at distance: Double) -> Double { focal / max(0.5, distance - push) }
     public func project(_ spot: DGGround, height y: Double = 0) -> (x: Double, y: Double, scale: Double) {
         let k = scale(at: spot.distance)
-        return (width / 2 + (spot.x - pan) * k, horizon + (Self.eye - y) * k, k)
+        return (width / 2 + (spot.x - pan) * k, horizon + (Self.eye + lift - y) * k, k)
     }
 }
 

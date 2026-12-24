@@ -5,8 +5,8 @@ struct SRWinCell: Equatable, Sendable { var ground: DGGround, x: Double, y: Doub
 
 /// 从你那颗的边到宠物那颗的边，一点一格，在屏幕上匀着排。两颗挨得近，路就往外绕，格子才数得清。
 enum SRWinPath {
-    /// 两格之间至少隔这么多点。
-    static let spacing = 6.6
+    /// 两格之间至少隔这么多点。格子少就隔得开，一眼数得清。
+    static func spacing(_ need: Int) -> Double { need < 13 ? 12.5 : need < 19 ? 10 : 8.4 }
 
     /// petX：宠物站在屏幕哪一边，路往背着它的那边绕；绕出画面就换一边。
     static func make(from: (x: Double, y: Double, radius: Double), to: (x: Double, y: Double, radius: Double), need: Int, camera: DGCamera, petX: Double) -> [SRWinCell] {
@@ -33,8 +33,8 @@ enum SRWinPath {
         }
         func fit(_ direction: Double) -> (line: [(cell: SRWinCell, length: Double)], outside: Double) {
             var bow = length * 0.11, points = line(bow * direction), tries = 0
-            while (points.last?.length ?? 0) < Double(need) * spacing, tries < 40 { bow += 0.45; tries += 1; points = line(bow * direction) }
-            let low = camera.width * 0.07, high = camera.width * 0.93
+            while (points.last?.length ?? 0) < Double(need) * spacing(need), tries < 26 { bow += 0.45; tries += 1; points = line(bow * direction) }
+            let low = camera.width * 0.06, high = camera.width * 0.94
             return (points, points.reduce(0) { max($0, low - $1.cell.x, $1.cell.x - high) })
         }
         var best = fit(away)

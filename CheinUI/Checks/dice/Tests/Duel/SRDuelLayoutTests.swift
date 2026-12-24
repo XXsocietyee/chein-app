@@ -45,6 +45,12 @@ final class SRDuelLayoutTests: XCTestCase {
             let home = SRDuelLayout.home(c), endY = c.height - 106 - paper.height / 2
             let path = SRDuelCluePath(camera: c, home: home, from: home, die: die(c, x: x), dieRadius: radius, paper: paper, endY: endY)
             var now = c; now.push = -path.back; now.pan = path.pan
+            for pet in DGPet.allCases {
+                let half = 11 * SRPetShape.of(pet).half, roomy = SRDuelCluePath(camera: c, home: home, from: home, die: die(c, x: x), dieRadius: radius, paper: paper, endY: endY, petHalf: half)
+                let foot = now.project(roomy.second)
+                XCTAssertGreaterThanOrEqual(foot.x - half * foot.scale, 7.9, "\(pet) \(c.width) x=\(x) 左边不出屏"); XCTAssertLessThanOrEqual(foot.x + half * foot.scale, c.width - 8, "\(pet) \(c.width) 右边不出屏")
+                XCTAssertEqual(roomy.pose(pet: roomy.second, push: 0, camera: now).x, path.pose(pet: path.second, push: 0, camera: now).x, accuracy: 1, "纸条的位置不跟着变")
+            }
             XCTAssertLessThanOrEqual(path.pan, 0)
             let laid = path.pose(pet: path.second, push: 0, camera: now), d = now.project(die(c, x: x))
             let dieLeft = d.x - radius * d.scale, paperRight = laid.x + laid.scale * paper.width / 2
@@ -56,26 +62,25 @@ final class SRDuelLayoutTests: XCTestCase {
         } } }
     }
 
+    /// 六种屏宽、6～20 点、每一种合规的分法：三列不重叠不出界，把手不压格子，拨回来是同一个数。
     func testBar() {
-        for c in cameras { for points in 6...20 {
-            let bar = SRDuelBar(points: points, available: c.width - 48)
-            XCTAssertLessThanOrEqual(bar.left * 2 + bar.unit * Double(points), bar.width + 1e-9); XCTAssertGreaterThanOrEqual(bar.left, 0)
+        let widths = cameras.map(\.width) + [320, 360, 390, 430]
+        for screen in widths { for points in 6...20 {
+            let bar = SRDuelBar(points: points, available: screen - 48)
+            XCTAssertEqual(bar.unit * Double(points) + SRDuelBar.gap * 2, bar.width, accuracy: 1e-9)
             for hp in 1...5 { for stamina in 1...10 where (0...5).contains(points - hp - stamina) {
-                let s = DGStats(hp: hp, stamina: stamina, luck: points - hp - stamina), h = bar.handles(s)
-                XCTAssertGreaterThanOrEqual(h.second - h.first, 26 - 1e-9); XCTAssertGreaterThanOrEqual(h.first, 0); XCTAssertLessThanOrEqual(h.second, bar.width)
-                XCTAssertEqual(bar.value(at: bar.left + Double(hp) * bar.unit), hp)
-                XCTAssertEqual(bar.nearest(to: h.first - 1, stats: s), 0); XCTAssertEqual(bar.nearest(to: h.second + 1, stats: s), 1)
-                XCTAssertEqual(SRDuelBar.counted(points, s), s)
-                for n in 0...points { let k = SRDuelBar.counted(n, s); XCTAssertEqual(k.hp + k.stamina + k.luck, n) }
+                let s = DGStats(hp: hp, stamina: stamina, luck: points - hp - stamina), h = bar.handles(s), columns = bar.columns(s)
+                XCTAssertGreaterThanOrEqual(h.second - h.first, 44, "两个把手各占 44，不叠"); XCTAssertGreaterThanOrEqual(h.first, 22); XCTAssertLessThanOrEqual(h.second, bar.width - 15.9)
+                XCTAssertEqual(bar.value(at: h.first, handle: 0), hp); XCTAssertEqual(bar.value(at: h.second, handle: 1), hp + stamina)
+                XCTAssertEqual(bar.nearest(to: h.first, stats: s), 0); XCTAssertEqual(bar.nearest(to: h.second, stats: s), 1)
+                XCTAssertGreaterThanOrEqual(columns[0].center - columns[0].width / 2, -0.1); XCTAssertLessThanOrEqual(columns[2].center + columns[2].width / 2, bar.width + 0.1)
+                for i in 1..<3 {
+                    let free = columns[i].center - columns[i].width / 2 - columns[i - 1].center - columns[i - 1].width / 2
+                    XCTAssertGreaterThanOrEqual(free, 13.9, "\(screen) \(points) \(s)")
+                }
+                // 格子不压在把手上。
+                for i in 0..<points { for x in [h.first, h.second] { XCTAssertGreaterThanOrEqual(abs(bar.center(i, s) - x) - bar.unit / 2, 15.9) } }
             } }
-            XCTAssertEqual(bar.landed(at: 0), 0); XCTAssertEqual(bar.landed(at: bar.pourTime), points)
-            XCTAssertLessThan(bar.pourTime, 0.96)
-            for i in 0..<points {
-                XCTAssertNil(bar.pose(i, at: bar.leaves(i) - 0.001, dx: 40, dy: -200))
-                let first = bar.pose(i, at: bar.leaves(i), dx: 40, dy: -200)!, last = bar.pose(i, at: .infinity, dx: 40, dy: -200)!
-                XCTAssertEqual(first.x, 40, accuracy: 1e-9); XCTAssertEqual(first.y, -200, accuracy: 1e-9)
-                XCTAssertEqual(last.x, 0); XCTAssertEqual(last.y, 0); XCTAssertEqual(last.scaleX, 1); XCTAssertEqual(last.scaleY, 1)
-            }
         } }
     }
 
@@ -85,8 +90,77 @@ final class SRDuelLayoutTests: XCTestCase {
         XCTAssertEqual(SRDuelLead.delay(line: 1, index: 2), 0.45 + 7 * 0.042, accuracy: 1e-9)
         for x in stride(from: 0.0, through: 1, by: 0.05) { XCTAssertLessThanOrEqual(SRDuelLead.curve(x), SRDuelLead.curve(min(1, x + 0.05)) + 1e-9) }
         let a = SRDuelLayout.arrive(1, from: (300, 400, 34), to: (190, 660)); XCTAssertEqual(a.x, 190); XCTAssertEqual(a.y, 660, accuracy: 1e-9); XCTAssertEqual(a.scale, 1, accuracy: 1e-9)
-        let b = SRDuelLayout.depart(1, from: (190, 660, 66), to: (300, 400, 34)); XCTAssertEqual(b.x, 300); XCTAssertEqual(b.y, 400, accuracy: 1e-9); XCTAssertEqual(b.scale, 34.0 / 140, accuracy: 1e-9)
-        XCTAssertEqual(SRDuelLayout.hintSlide(0), 0); XCTAssertEqual(SRDuelLayout.hintSlide(SRDuelLayout.hintLength), 0, accuracy: 1e-9)
+        let b = SRDuelLayout.depart(1, from: (190, 660, 66), to: (300, 400, 34), wide: 390); XCTAssertEqual(b.x, 300, accuracy: 1e-9); XCTAssertEqual(b.y, 400, accuracy: 1e-9); XCTAssertEqual(b.scale, 34.0 / 140, accuracy: 1e-9)
+    }
+
+    func testStrayDieIsBroughtBack() {
+        XCTAssertEqual(SRDuelLayout.astray(x: 200, width: 390), 0)
+        XCTAssertEqual(SRDuelLayout.astray(x: 340, width: 390), 80, accuracy: 1e-9)
+        XCTAssertEqual(SRDuelLayout.astray(x: 60, width: 390), -70, accuracy: 1e-9)
+    }
+
+    /// 飞回去：从骰子现在的位置和大小起，正好缩进故事里那个字后面；中间贴着边绕，不从宠物脸前面过，也不出屏。
+    func testFliesBackAroundThePet() {
+        let die = (x: 190.0, y: 660.0, radius: 90.0), home = (x: 300.0, y: 400.0, width: 34.0)
+        let a = SRDuelLayout.depart(0, from: die, to: home, wide: 390), b = SRDuelLayout.depart(1, from: die, to: home, wide: 390)
+        XCTAssertEqual(a.x, 190, accuracy: 1e-9); XCTAssertEqual(a.y, 660, accuracy: 1e-9); XCTAssertEqual(a.scale, 90 / 66, accuracy: 1e-9)
+        XCTAssertEqual(b.x, 300, accuracy: 1e-9); XCTAssertEqual(b.y, 400, accuracy: 1e-9); XCTAssertEqual(b.scale, 34 / 140, accuracy: 1e-9); XCTAssertEqual(b.degrees, -360, accuracy: 1e-9)
+        for x0 in [80.0, 195, 310] { for u in stride(from: 0.0, through: 1, by: 0.02) {
+            let p = SRDuelLayout.depart(u, from: (x0, 660, 90), to: home, wide: 390)
+            XCTAssertTrue((34...356).contains(p.x))
+            if u > 0.35, u < 0.6 { XCTAssertTrue(x0 < 140 ? p.x < 150 : p.x > 270, "\(x0) \(u) \(p.x)") }
+        } }
+    }
+
+    /// 结尾输了，它那颗被推到哪：网页 win.js 的 nudge 跑出来的，见 vectors/Duel.json。
+    func testPushedDieStopsWhereTheWebDoes() {
+        let web: [(w: Double, h: Double, right: Bool, die: DGGround, to: DGGround)] = [
+            (390, 844, true, DGGround(distance: 17.92766703628252, x: -2.5), DGGround(distance: 25.994198, x: 2.703666)),
+            (390, 844, true, DGGround(distance: 17.92766703628252, x: 2.5), DGGround(distance: 30.511455, x: 5.373719)),
+            (390, 844, false, DGGround(distance: 17.92766703628252, x: 0), DGGround(distance: 25.994198, x: -3.953666)),
+            (440, 956, true, DGGround(distance: 16.783569802025028, x: 2.5), DGGround(distance: 28.495989, x: 4.984733))]
+        for p in web {
+            let c = DGCamera(width: p.w, height: p.h), d = c.distance(atScreenY: c.line(0.40)) - 5
+            let rival = DGGround(distance: d, x: (p.right ? 1 : -1) * p.w * d / c.focal * 0.25)
+            guard let to = SRDuelLayout.pushed(rival: rival, rivalRadius: radius * 1.34, isRight: p.right, die: p.die, dieRadius: radius, camera: c) else { XCTFail("推不动"); continue }
+            XCTAssertEqual(to.distance, p.to.distance, accuracy: 1e-5); XCTAssertEqual(to.x, p.to.x, accuracy: 1e-5)
+        }
+        let c = DGCamera(width: 390, height: 844), here = DGGround(distance: 20, x: 0)
+        XCTAssertNil(SRDuelLayout.pushed(rival: here, rivalRadius: radius * 1.34, isRight: true, die: here, dieRadius: radius, camera: c), "已经挨着就不推")
+    }
+
+    func testSmallTimings() {
+        var at = 0.0
+        let beats = (0..<7).map { n -> [Double] in let b = SRDuelLayout.creepBeat(n); at += b.wait; return [(at * 10).rounded() / 10, Double(b.step)] }
+        XCTAssertEqual(beats, [[0.7, 1], [1.4, 2], [2.1, 3], [2.8, 4], [3.5, 5], [5, 5], [6.5, 5]])
+        XCTAssertEqual(SRDuelLayout.farewell(since: nil, now: 9), 0.26)
+        XCTAssertEqual(SRDuelLayout.farewell(since: 9, now: 9.1), 0.16, accuracy: 1e-9)
+        XCTAssertEqual(SRDuelLayout.farewell(since: 9, now: 12), 0)
+        XCTAssertEqual(SRDuelLayout.heldHeat(charge: 0), 0.14); XCTAssertEqual(SRDuelLayout.heldHeat(charge: 1.1), 0.84, accuracy: 1e-9)
+        XCTAssertEqual(SRDuelLayout.pace(5, distance: 3), 20)
+        XCTAssertEqual(SRDuelLead.back(0), 0); XCTAssertEqual(SRDuelLead.back(1), 1)
+        XCTAssertLessThan(SRDuelLead.back(0.2), SRDuelLead.curve(0.2))
+    }
+
+    /// 刚进来那半秒：东西先低一截、宠物小一半，收好以后一点不剩。
+    func testEntrySettles() {
+        XCTAssertEqual(SRDuelLayout.entry(0), 1); XCTAssertEqual(SRDuelLayout.entry(0.06), 1); XCTAssertEqual(SRDuelLayout.entry(0.84), 0.0299, accuracy: 0.0001); XCTAssertEqual(SRDuelLayout.entry(2), 0)
+        XCTAssertEqual(SRDuelLayout.entryDrop(1, height: 844), 49.4, accuracy: 1e-9)
+        let camera = DGCamera(width: 390, height: 844), tall = 186 / camera.scale(at: SRDuelLayout.home(camera).distance)
+        XCTAssertEqual(SRDuelLayout.entryScale(1, height: 844, tall: tall), 0.4737, accuracy: 0.001); XCTAssertEqual(SRDuelLayout.entryScale(0, height: 844, tall: tall), 1)
+        // 网页量到脚低 22 点那一帧，身高是 139.3。
+        XCTAssertEqual(SRDuelLayout.entryScale(22 / 49.4, height: 844, tall: tall) * 186 * 0.98, 139.3, accuracy: 1)
+    }
+
+    /// 箭头只在宠物脚底和骰子头顶中间升，两头各让 6；地方不够先缩小，再不够就不出。
+    func testArrowStaysBetween() {
+        let camera = DGCamera(width: 390, height: 844), die = (x: 195.0, y: 596.0, radius: 90.0)
+        for foot in [376.0, 400, 440, 470] { for u in [0.0, 0.5, 1] {
+            guard let a = SRDuelLayout.arrow(u, die: die, foot: foot, camera: camera) else { XCTAssertGreaterThan(foot, 465); continue }
+            let k = a.size / SRDuelLayout.arrow(0, die: die, foot: 300, camera: camera)!.size
+            XCTAssertLessThanOrEqual(a.y + 26 * k, die.y - die.radius - 6 + 1e-6); XCTAssertGreaterThanOrEqual(a.y - 23 * k, foot + 6 - 1e-6)
+        } }
+        XCTAssertNil(SRDuelLayout.arrow(0, die: die, foot: 480, camera: camera))
     }
 
     /// 按钮上的字 ≥ 4.5，五色乘四套全过。

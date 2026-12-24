@@ -102,7 +102,7 @@ final class DieMotionTests: XCTestCase {
         var m = idle()
         m.inviting = false
         m.toss(velocityX: 1, velocityY: -2, seed: 2)
-        _ = run(&m, SRDieLoop.patience)
+        _ = run(&m, 8)
         XCTAssertEqual(m.mode, .looping)
         m.comeBack()
         XCTAssertTrue(run(&m, 1).contains(.home))
@@ -110,8 +110,11 @@ final class DieMotionTests: XCTestCase {
         XCTAssertEqual(m.position, m.home)
         m.toss(velocityX: 0, velocityY: 0, seed: 3)     // 可以再扔
         XCTAssertEqual(m.mode, .looping)
-        // 外面忘了收，也不会永远滚下去。
-        XCTAssertTrue(run(&m, 14).contains(.home))
+        // 结果没来就一直滚，自己不回手里；外面叫了才回。
+        XCTAssertFalse(run(&m, 40).contains(.home))
+        XCTAssertEqual(m.mode, .looping)
+        m.comeBack()
+        XCTAssertTrue(run(&m, 1).contains(.home))
     }
 
     func testReducedMotionKeepsEveryStep() {
@@ -121,7 +124,6 @@ final class DieMotionTests: XCTestCase {
         XCTAssertEqual(m.mode, .idle)
         _ = run(&m, 1.5)
         XCTAssertEqual(m.position, m.home)
-        XCTAssertGreaterThan(m.body[.seam], 0.4)      // 静止的高亮代替示范
         m.place(face: 17, avoid: [])
         XCTAssertEqual(m.drainBeats().last, .settled(face: 17))
         XCTAssertEqual(m.body[.lit], 1)
@@ -129,22 +131,12 @@ final class DieMotionTests: XCTestCase {
         XCTAssertEqual(m.tempo, .still)
     }
 
-    /// 一进来示范一次，五秒没动再来一次；手一碰就停。
-    func testBeckons() {
-        var m = idle(), lifted: [Double] = [], t = 0.0, up = false
-        m.inviting = false; m.inviting = true
-        while t < 13 { m.step(frame); t += frame; let now = m.position.y > SRDieMotion.floor + 0.5; if now && !up { lifted.append(t) }; up = now }
-        XCTAssertEqual(lifted.count, 3, "\(lifted)")
-        XCTAssertLessThan(lifted[0], 0.5)
-        while m.position.y < SRDieMotion.floor + 0.5 { m.step(frame) }
-        m.grab()
-        XCTAssertEqual(m.position.y, SRDieMotion.floor)
-        var quiet = fresh(), high = 0.0
-        quiet.appear(falling: false)
-        t = 0
-        while t < 0.8 { quiet.step(frame, demo: false); t += frame }
-        while t < 7 { quiet.step(frame, demo: false); high = max(high, quiet.position.y); t += frame }
-        XCTAssertEqual(high, SRDieMotion.floor)   // 旁白开着：进场那次以后不再动
+    /// 等着的时候骰子站着不动，只有里面的光慢慢呼吸；网页就是这样，叫人动手的是那支箭头。
+    func testStandsStillWhileWaiting() {
+        var m = idle(), t = 0.0, low = 1.0, high = 0.0
+        while t < 13 { m.step(frame); t += frame; XCTAssertEqual(m.position, m.home); if t > 2 { low = min(low, m.body[.heat]); high = max(high, m.body[.heat]) } }
+        XCTAssertEqual(low, 0.05, accuracy: 0.02); XCTAssertEqual(high, 0.15, accuracy: 0.02); XCTAssertEqual(m.body[.seam], 0, accuracy: 1e-6)
+        XCTAssertEqual(m.tempo, .shimmer)
     }
 
     func testTurnNeverSinks() {
@@ -162,6 +154,132 @@ final class DieMotionTests: XCTestCase {
         }
     }
 
+    // MARK: 落地还在弹的时候
+
+    /// 掉下来的每一刻都抓得到，抓的那一下不跳。
+    func testGrabsWhileStillBouncing() {
+        for k in stride(from: 0, to: 200, by: 5) {
+            var m = fresh()
+            m.appear(falling: true)
+            for _ in 0..<k { m.step(frame) }
+            XCTAssertTrue(m.canGrab)
+            m.grab()
+            XCTAssertEqual(m.mode, .held, "第 \(k) 格")
+            let y = m.position.y
+            m.step(frame)
+            XCTAssertEqual(m.position.y, y, accuracy: 0.02)
+        }
+        var m = fresh()
+        m.appear(falling: true)
+        _ = run(&m, 0.2)
+        m.toss(velocityX: 0, velocityY: -1, seed: 4)   // 不拎，直接掷也行
+        XCTAssertEqual(m.mode, .looping)
+        m.comeBack()
+        XCTAssertFalse(m.canGrab, "飞回手里的路上不行")
+    }
+
+    /// 从故事里放下，弹着就转到第三面。高度是网页 die.js 每秒 120 步跑出来的，见 vectors/Die.json 第一段。
+    func testTurnsWhileStillBouncing() {
+        var m = fresh(390, 844, luck: 3), beats: [SRDieBeat] = []
+        m.inviting = false
+        m.appear(falling: false)
+        let web: [Int: Double] = [16: 2.388892, 32: 2.11731, 48: 1.89835, 64: 1.63101, 80: 1.629042]
+        for k in 1...130 {
+            if k == 11 { m.turn(toLuck: 3, duration: 0.46); XCTAssertTrue(m.isTurning, "不能丢") }
+            m.step(frame)
+            beats += m.drainBeats()
+            XCTAssertGreaterThan(m.position.y - SRDieGeometry.drop(m.rotation) * SRDieMotion.radius, -1e-6, "第 \(k) 格钻地")
+            if let y = web[k] { XCTAssertEqual(m.position.y, y, accuracy: 2e-4, "第 \(k) 格") }
+        }
+        XCTAssertEqual(beats.filter { $0 == .turned }.count, 1)
+        XCTAssertEqual(m.mode, .idle)
+        XCTAssertEqual(m.position, m.home)
+        XCTAssertLessThan(m.rotation.angle(to: SRDieGeometry.rest(face: 3, azimuth: 0)), 1e-6)
+        // 转到一半抓走：转身算完了，等着它的人不会被挂住。
+        var n = fresh(luck: 2)
+        n.appear(falling: false)
+        n.step(frame)
+        n.turn(toLuck: 2, duration: 0.46)
+        n.step(frame)
+        n.grab()
+        XCTAssertFalse(n.isTurning)
+        XCTAssertTrue(n.drainBeats().contains(.turned))
+        XCTAssertEqual(n.mode, .held)
+    }
+
+    /// 拎着晃：头一下 40 点，以后每 46 点报一次；摇得越凶 charge 越大，不晃就落。
+    func testShakesEvery46Points() {
+        var m = idle(), at: [Int] = []
+        m.grab()
+        _ = m.drainBeats()
+        for d in 1...300 {
+            m.hold(x: 190, y: 500, dx: 1, dy: 0)
+            if m.drainBeats().contains(where: { if case .shaken = $0 { true } else { false } }) { at.append(d) }
+        }
+        XCTAssertEqual(at, [41, 88, 135, 182, 229, 276])
+        XCTAssertEqual(m.charge, 300 / 620.0, accuracy: 1e-9)
+        _ = run(&m, 1)
+        XCTAssertEqual(m.charge, 300 / 620.0 * exp(-1.1), accuracy: 0.01)
+        m.hold(x: 190, y: 500, dx: .nan, dy: 0)
+        XCTAssertTrue(m.charge.isFinite)
+        m.comeBack()
+        _ = run(&m, 1)
+        m.grab()
+        XCTAssertEqual(m.charge, 0, "重新拎起来从零算")
+    }
+
+    /// 九十毫秒换一个字：下一颗到之前上一个字已经长好。
+    func testFastFaceIsDoneInTime() {
+        var b = SRDieBody(skin: .make(look: .stardust, palette: .standard))
+        b.setText("12", duration: 0.09)
+        for _ in 0..<10 { b.tick(frame) }
+        XCTAssertNotNil(b.oldText)
+        func mix(_ b: SRDieBody) -> Float { b.uniform(position: DGVec3(0, 1.6, -13), rotation: .identity, scale: 2.05, camera: DGCamera(width: 393, height: 852)) { Int($0) ?? 0 }.text.y }
+        XCTAssertLessThan(mix(b), 1)
+        b.tick(frame)
+        XCTAssertEqual(mix(b), 1)
+        var slow = SRDieBody(skin: .make(look: .stardust, palette: .standard))
+        slow.setText("12", duration: 0.24)
+        for _ in 0..<11 { slow.tick(frame) }
+        XCTAssertLessThan(mix(slow), 0.5)
+    }
+
+    /// 它那颗被推着挪：先慢后快再慢，正好到，脚不离地，路上还能蹦；减弱动态直接到。
+    func testRivalSlides() {
+        let cam = DGCamera(width: 390, height: 844), start = DGGround(distance: 34, x: 5), goal = DGGround(distance: 26, x: 3)
+        var r = SRDieRivalMotion(skin: .make(look: .paper, palette: .red), camera: cam, number: 22, spot: start)
+        let floor = r.position.y, facing = r.rotation
+        r.slide(to: goal, seconds: 0.5)
+        XCTAssertTrue(r.isSliding)
+        XCTAssertEqual(r.tempo, .lively)
+        var last = r.position.z, half = 0.0
+        for k in 1...60 {
+            r.step(frame)
+            XCTAssertGreaterThanOrEqual(r.position.z, last - 1e-9)
+            last = r.position.z
+            if k == 30 { half = r.spot.distance }
+        }
+        r.step(frame)
+        XCTAssertEqual(half, 30, accuracy: 0.05)
+        XCTAssertFalse(r.isSliding)
+        XCTAssertEqual(r.spot, goal)
+        XCTAssertEqual(r.position, DGVec3(3, floor, -26))
+        XCTAssertEqual(r.rotation, facing)
+        r.slide(to: start, seconds: 0.5)
+        r.hop(9)
+        for _ in 0..<12 { r.step(frame) }
+        XCTAssertGreaterThan(r.position.y, floor)
+        XCTAssertLessThan(r.position.z, -26)
+        r.slide(to: goal, seconds: 0)
+        XCTAssertEqual(r.spot, goal)
+        r.reduced = true
+        r.slide(to: start, seconds: 0.5)
+        XCTAssertFalse(r.isSliding)
+        XCTAssertEqual(r.spot, start)
+        r.slide(to: DGGround(distance: .nan, x: 0), seconds: 0.5)
+        XCTAssertEqual(r.spot, start)
+    }
+
     func testStopsTheClockWhenNothingMoves() {
         var m = idle()
         m.place(face: 5, avoid: [])
@@ -169,6 +287,40 @@ final class DieMotionTests: XCTestCase {
         XCTAssertEqual(m.tempo, .shimmer)
         _ = run(&m, 20)
         XCTAssertEqual(m.tempo, .still)
+    }
+
+    /// 另外三套停稳前数字先亮：剩半秒开始，剩 0.1 秒点满，停稳那一刻不再换；末世自己烧，宠物那颗一直亮着，都不管。
+    func testResultFaceLightsBeforeItStops() {
+        for look in [DGLook.paper, .stardust, .cyber] {
+            var b = SRDieBody(skin: .make(look: look, palette: .standard), isOwn: true)
+            b.early(left: 0.6, number: 7); XCTAssertEqual(b.face, 20); XCTAssertEqual(b[.lit], 0)
+            b.early(left: 0.3, number: 7); XCTAssertEqual(b.face, 7); XCTAssertEqual(b[.lit], 0.5, accuracy: 0.01)
+            b.early(left: 0.1, number: 7); XCTAssertEqual(b[.lit], 1, accuracy: 1e-9)
+            b.early(left: 0, number: 7); b.settle(quick: false)
+            for _ in 0..<30 { b.tick(frame); XCTAssertEqual(b[.lit], 1, accuracy: 1e-6) }
+        }
+        var fire = SRDieBody(skin: .make(look: .survival, palette: .standard), isOwn: true), his = SRDieBody(skin: .make(look: .paper, palette: .standard))
+        fire.early(left: 0.1, number: 7); his.early(left: 0.1, number: 7)
+        XCTAssertEqual(fire[.lit], 0); XCTAssertEqual(his.face, 20)
+    }
+
+    /// 末世滚动：出手 0.15 秒烧起来；停稳以前别的面已经暗好，只剩要停的那一面。别的三套不烧。
+    func testRollingDigitsBurnDownToOne() {
+        func pack(_ b: SRDieBody) -> SIMD4<Float> { b.uniform(position: DGVec3(0, 1.6, -13), rotation: .identity, scale: 2.05, camera: DGCamera(width: 390, height: 844)) { Int($0) ?? 0 }.blaze }
+        var b = SRDieBody(skin: .make(look: .survival, palette: .red), isOwn: true)
+        b.blaze(age: 0, left: nil, number: nil); XCTAssertEqual(pack(b).x, 0)
+        b.blaze(age: 0.2, left: 6, number: 13); XCTAssertEqual(pack(b), SIMD4(1, 1, 13, 0))
+        b.blaze(age: 1.5, left: 0.28, number: 13); XCTAssertEqual(pack(b).x, 1); XCTAssertEqual(pack(b).y, 0.5, accuracy: 0.01)
+        b.blaze(age: 1.8, left: 0.05, number: 13); XCTAssertEqual(pack(b).x, 1); XCTAssertEqual(pack(b).y, 0)
+        b.settle(quick: false)
+        for _ in 0..<75 { b.tick(frame) }
+        XCTAssertLessThan(pack(b).x, 0.01)
+        var c = SRDieBody(skin: .make(look: .paper, palette: .red), isOwn: true)
+        c.blaze(age: 1, left: 6, number: 13); XCTAssertEqual(pack(c).x, 0)
+        let p = SRDiePlan.make(face: 7, throwing: SRDieThrow(velocityX: 120, velocityY: -1500, start: DGVec3(0, 1.6, -11), rotation: .identity), camera: DGCamera(width: 390, height: 844), avoid: [], tense: 0.4, seed: 5)
+        var last = Double.infinity
+        for i in 0...40 { let a = p.left(at: p.duration * Double(i) / 40); XCTAssertLessThanOrEqual(a, last + 1e-9); last = a }
+        XCTAssertEqual(last, 0, accuracy: 1e-9); XCTAssertGreaterThan(p.left(at: 0), 6)
     }
 
     func testLuckLights() {

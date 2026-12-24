@@ -6,8 +6,8 @@ import SwiftUI
 #if DEBUG
 /// 假外壳：真的 `QZSession`，不联网，照设定回话。
 private struct QZChoiceDotDemo: View {
-    enum Way { case open, waiting, right, wrong, unsent, free }
-    var look: Look = .stardust, palette: Palette = .standard, way: Way = .right, long = false, reduced = false, width = 393.0, hint = ""
+    enum Way { case open, waiting, right, wrong, unsent, ended }
+    var look: Look = .stardust, palette: Palette = .standard, way: Way = .right, long = false, reduced = false, width = 393.0, hint = "", multi = false
     @State private var session: QZSession?
 
     var body: some View {
@@ -23,7 +23,9 @@ private struct QZChoiceDotDemo: View {
         .ignoresSafeArea()
         .onAppear {
             guard session == nil else { return }
-            var fresh = QZSession(question: long ? QZSamples.longest(.choice) : QZSamples.short(.choice))
+            var question = long ? QZSamples.longest(.choice) : QZSamples.short(.choice)
+            question.isMulti = multi
+            var fresh = QZSession(question: question)
             fresh.entered()
             session = fresh
         }
@@ -50,7 +52,7 @@ private struct QZChoiceDotDemo: View {
                 case .unsent: session?.offline(request.id)
                 case .wrong: session?.receive(QZVerdict(.wrong, reply: "他那天根本不在楼里。"), for: request.id, now: 0)
                 case .right: session?.receive(QZVerdict(.right), for: request.id, now: 0)
-                case .free: session?.receive(QZVerdict(.ended), for: request.id, now: 0)
+                case .ended: session?.receive(QZVerdict(.ended, reply: "他早走了。"), for: request.id, now: 0)
                 }
             }
         default: break
@@ -69,11 +71,17 @@ private struct QZChoiceDotDemo: View {
 #Preview("末世 等回执") { QZChoiceDotDemo(look: .survival, palette: .blue, way: .waiting) }
 #Preview("星尘 没送到") { QZChoiceDotDemo(look: .stardust, way: .unsent) }
 #Preview("末世 没送到") { QZChoiceDotDemo(look: .survival, way: .unsent) }
-#Preview("没有对错") { QZChoiceDotDemo(look: .stardust, palette: .red, way: .free) }
+#Preview("星尘 没做对就结束") { QZChoiceDotDemo(look: .stardust, palette: .red, way: .ended) }
+#Preview("末世 没做对就结束") { QZChoiceDotDemo(look: .survival, way: .ended) }
 #Preview("有提示") { QZChoiceDotDemo(look: .survival, palette: .white, hint: "看看灯下面。") }
 #Preview("最长 375") { QZChoiceDotDemo(look: .stardust, palette: .white, way: .wrong, long: true, width: 375) }
 #Preview("最长 440") { QZChoiceDotDemo(look: .survival, palette: .yellow, way: .wrong, long: true, width: 440) }
 #Preview("减弱动态") { QZChoiceDotDemo(look: .stardust, way: .wrong, reduced: true) }
+#Preview("多选 星尘 对") { QZChoiceDotDemo(look: .stardust, multi: true) }
+#Preview("多选 末世 错") { QZChoiceDotDemo(look: .survival, way: .wrong, multi: true) }
+#Preview("多选 星尘 没送到") { QZChoiceDotDemo(look: .stardust, way: .unsent, multi: true) }
+#Preview("多选 末世 等回执") { QZChoiceDotDemo(look: .survival, way: .waiting, multi: true) }
+#Preview("多选 最长 375") { QZChoiceDotDemo(look: .stardust, way: .wrong, long: true, width: 375, multi: true) }
 #Preview("留在故事里") {
     VStack(spacing: 24) {
         ForEach(Look.allCases, id: \.self) { look in

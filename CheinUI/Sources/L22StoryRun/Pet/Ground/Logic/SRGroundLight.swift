@@ -18,12 +18,29 @@ public struct SRGroundLight: Equatable, Sendable {
     public var dieLuminance: Double?
     /// 骰子还拎在手里时不垫脚下那一摊。
     public var dieRests = true
+    /// 输赢那一下暗场，纸本远处的城跟着暗下去多少。
+    public var townDim = 0.0
     /// 宠物模式里空中飘的尘和雪。掷骰时没有。
     public var air = false
+    /// 远处宠物那颗：在哪、半径几个单位、自己多亮（0…1）。没有就是 nil。只有铺了场景图的地用它。
+    public private(set) var rival: Lamp?
+    public struct Lamp: Equatable, Sendable {
+        public var spot: DGGround, size: Double, shine: Double
+        public init(spot: DGGround, size: Double, shine: Double) { self.spot = spot; self.size = size; self.shine = shine }
+    }
     public private(set) var ripples: [SRGroundRipple] = []
 
     public init(die: DGGround? = DGGround(distance: 14.1, x: 0), pet: DGGround = DGGround(distance: 39, x: -2.5), dieLuminance: Double? = nil, air: Bool = false) {
         self.die = die; self.pet = pet; self.dieLuminance = dieLuminance; self.air = air
+    }
+
+    /// 它肚子里的光一直在轻轻地呼吸。差得不多就不改，免得整块地跟着一直重画；真亮了、真灭了才换。
+    public mutating func shine(rival next: Lamp?) {
+        guard var next, next.size > 0.01 else { rival = nil; return }
+        next.shine = min(1, max(0, next.shine))
+        if let now = rival, next.shine > 0.02 || now.shine == 0, abs(now.shine - next.shine) < 0.12 { next.shine = now.shine }
+        if next.shine <= 0.02 { next.shine = 0 }
+        rival = next
     }
 
     /// 同时最多四圈，再多就顶掉最早的。
@@ -31,6 +48,9 @@ public struct SRGroundLight: Equatable, Sendable {
         ripples.append(ripple)
         if ripples.count > 4 { ripples.removeFirst(ripples.count - 4) }
     }
+
+    /// 落一下只出一圈：同一刻砸出来的几圈只留头一圈。场景图上用。
+    public var rings: [SRGroundRipple] { ripples.enumerated().filter { i, r in !ripples[..<i].contains { $0.born == r.born } }.map(\.element) }
 
     /// 末世那一页拍到地上，溅两圈。
     public mutating func pageLanded(now: Double) {

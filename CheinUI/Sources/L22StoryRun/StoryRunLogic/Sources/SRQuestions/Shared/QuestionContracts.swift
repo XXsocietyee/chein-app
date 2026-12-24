@@ -20,8 +20,23 @@ public struct QZItem: Identifiable, Equatable, Codable, Sendable {
 public struct QZSlot: Equatable, Codable, Sendable {
     public enum Kind: String, Codable, Sendable { case blank = "BLANK", filled = "FILLED", prefilled = "PREFILLED", separator = "SEPARATOR" }
     public var index: Int, kind: Kind, char: String
-    public init(index: Int, kind: Kind, char: String = "") { self.index = index; self.kind = kind; self.char = char }
+    /// 空格子露在缺口外面的那几笔。没有就画一个空缺口。
+    public var stub: QZStub?
+    public init(index: Int, kind: Kind, char: String = "", stub: QZStub? = nil) { self.index = index; self.kind = kind; self.char = char; self.stub = stub }
     public var isFillable: Bool { kind == .blank || kind == .filled }
+}
+
+/// 选字的残字：只有轮廓，没有字。单位是千分之一个字，y 朝下，0 是基线。
+public struct QZStub: Equatable, Codable, Sendable {
+    /// 整个字的框（左、上、右、下）；缺口往哪边偏；一圈一个数组 x y x y…，奇偶填充。
+    public let box: [Double], o: [Double], d: [[Double]]
+    /// 个数不对、有不是数的、框是反的：当没有。
+    public init?(box: [Double], o: [Double], d: [[Double]]) {
+        let fine: (Double) -> Bool = { $0.isFinite && abs($0) < 100_000 }
+        guard box.count == 4, o.count == 2, box.allSatisfy(fine), box[2] > box[0], box[3] > box[1], o.allSatisfy({ $0.isFinite && abs($0) < 0.5 }),
+              d.allSatisfy({ $0.count >= 6 && $0.count % 2 == 0 && $0.allSatisfy(fine) }) else { return nil }
+        self.box = box; self.o = o; self.d = d
+    }
 }
 
 /// 剧情选择的一段。选完以后下一段由服务器给。
@@ -56,6 +71,27 @@ public enum QZBody: Equatable, Sendable {
     }
 }
 
+/// 选择题带的证据表。行和选项同一个次序、同一个 id，交卷仍是选了第几个。字段照小程序 contract.js 的 `tableOf()`。
+public struct QZTable: Equatable, Codable, Sendable {
+    public struct Row: Equatable, Codable, Sendable {
+        public var id: String, cells: [String]
+        public init(id: String, cells: [String]) { self.id = id; self.cells = cells }
+    }
+    /// 一条规则：编号和正文。
+    public struct Rule: Equatable, Codable, Sendable {
+        public var k: String, t: String
+        public init(k: String, t: String) { self.k = k; self.t = t }
+    }
+    public var columns: [String], rows: [Row], rules: [Rule]
+    /// 划掉的行按它记着；哪个账号的哪一局由外壳另给。
+    public var memo: String
+    /// 以前选错的是哪一行、违反了第几条规则（从 1 数，0 是没说）。服务器给的，重进时照它标出来。
+    public var wrongID: String?, wrongRule: Int
+    public init(columns: [String], rows: [Row], rules: [Rule] = [], memo: String = "", wrongID: String? = nil, wrongRule: Int = 0) {
+        self.columns = columns; self.rows = rows; self.rules = rules; self.memo = memo; self.wrongID = wrongID; self.wrongRule = wrongRule
+    }
+}
+
 public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var id: String, title: String, body: QZBody, canHint: Bool
     /// 连线、分类逐项判：服务器已经认下的那部分。杀掉重进也靠它摆回原样。
@@ -64,6 +100,14 @@ public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var rounds: Int
     /// 排序答错过以后服务器给的。杀掉重进也靠它再露出来。
     public var peek: QZPeek?
+    /// 排序：作者填了大词。没填就不画大词，右边让给字。
+    public var hasWord = true
+    /// 多选：选好几个再一起交。只有选择题用。
+    public var isMulti = false
+    /// 限时：拿到题那一刻还剩几秒，能动手了才开始走。不限就是 nil。
+    public var limit: Double?
+    /// 选择题带证据表。没有就是普通的选择题。
+    public var table: QZTable?
     public init(id: String, title: String, body: QZBody, canHint: Bool = false, confirmed: QZPayload? = nil, rounds: Int = 0, peek: QZPeek? = nil) {
         self.id = id; self.title = title; self.body = body; self.canHint = canHint; self.confirmed = confirmed; self.rounds = rounds; self.peek = peek
     }
@@ -84,6 +128,8 @@ public struct QZPeek: Equatable, Sendable {
 public enum QZPayload: Equatable, Sendable {
     /// 选择、选图：qa pick `{mode:"pick",index,optionId}`
     case pick(index: Int, optionID: String)
+    /// 多选：qa pick `{mode:"pick",optionIds:[id]}`，按选项的顺序。
+    case picks([String])
     /// 选字：hangman `{slots:{"格号":"字"}}`
     case slots([Int: String])
     /// 排序：sort `{order:[id]}`
@@ -100,6 +146,7 @@ public enum QZPayload: Equatable, Sendable {
     public var json: [String: Any] {
         switch self {
         case let .pick(index, id): ["mode": "pick", "index": index, "optionId": id]
+        case let .picks(ids): ["mode": "pick", "optionIds": ids]
         case let .slots(map): ["slots": Dictionary(uniqueKeysWithValues: map.map { (String($0.key), $0.value) })]
         case let .order(ids): ["order": ids]
         case let .pairs(list): ["pairs": list.map { [$0.left, $0.right] }]
@@ -140,6 +187,8 @@ public struct QZVerdict: Equatable, Sendable {
     public var confirmed: QZPayload?, rounds: Int?
     /// 排序：答错以后露的字；答对以后的大词。都是服务器给了才有。
     public var peek: QZPeek?, word: String?
+    /// 证据表：选错的那一行违反了第几条规则，从 1 数。0 是服务器没说。
+    public var rule = 0
     public init(_ outcome: Outcome, reply: String = "", wrongIDs: [String]? = nil, cooldown: Double = 0, seq: Int? = nil, confirmed: QZPayload? = nil, rounds: Int? = nil,
                 peek: QZPeek? = nil, word: String? = nil) {
         self.outcome = outcome; self.reply = reply; self.wrongIDs = wrongIDs; self.cooldown = cooldown; self.seq = seq; self.confirmed = confirmed; self.rounds = rounds
@@ -158,6 +207,10 @@ public struct QZContext: Equatable, Sendable {
     public var refusals = 0
     /// 杀掉重进时找回来的那一份选的是第几项。只有选择题用：回执来了坏在那一项上。没有就是 nil。
     public var lastPick: Int?
+    /// 同上，多选找回来的那几项。
+    public var lastPicks: [String] = []
+    /// 这一局开了掷骰。没开的主题共用这几种题，样子和节奏都不许变，所以掷骰这边新改的先看它。
+    public var isDice = false
     public init(look: Look, palette: Palette = .standard, pet: Pet = .peng, reduced: Bool = false,
                 width: Double = 390, top: Double = 150, bottom: Double = 800) {
         self.look = look; self.palette = palette; self.pet = pet; self.reduced = reduced

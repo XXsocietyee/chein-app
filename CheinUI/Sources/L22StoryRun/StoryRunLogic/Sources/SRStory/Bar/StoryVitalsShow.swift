@@ -4,9 +4,10 @@ import SRSkins
 
 public extension StatKind {
     var most: Int { RunRules.caps[self] }
-    func name(english: Bool) -> String {
+    /// `hp`：作者给 HP 起的名字，不给就是 HP。
+    func name(english: Bool, hp: String = StoryHPName.plain) -> String {
         switch self {
-        case .hp: english ? "life" : "生命"
+        case .hp: hp
         case .sta: english ? "stamina" : "体力"
         case .luck: english ? "luck" : "幸运"
         }
@@ -41,7 +42,8 @@ public struct StoryVitalsFlash: Equatable, Sendable {
     public struct Shown: Equatable, Sendable { public var change: StoryVitalChange, serial: Int }
 
     /// 停留的时间。减弱动态时没有进出场，多留一会儿。
-    public static func hold(still: Bool) -> Double { still ? 2.4 : 1.6 }
+    /// 网页的 statF：1.05 秒，边走边淡掉。
+    public static func hold(still: Bool) -> Double { still ? 2.4 : 1.05 }
 
     private var shown: [StatKind: Shown] = [:]
     private var last = 0
@@ -66,50 +68,55 @@ public struct StoryVitalsFlash: Equatable, Sendable {
 }
 
 public enum StoryVitalsSpeech {
-    /// 「生命 3，体力 8，幸运 2」
-    public static func whole(_ vitals: RunStats, english: Bool) -> String {
-        let text = StatKind.allCases.map { "\($0.name(english: english)) \(vitals[$0])" }
+    /// 「HP 3，体力 8，幸运 2」
+    public static func whole(_ vitals: RunStats, english: Bool, hp: String = StoryHPName.plain) -> String {
+        let text = StatKind.allCases.map { "\($0.name(english: english, hp: hp)) \(vitals[$0])" }
         guard english else { return text.joined(separator: "，") }
         let line = text.joined(separator: ", ")
         return line.prefix(1).uppercased() + line.dropFirst()
     }
 
-    /// 「生命减 1，剩 2；幸运加 1，共 3」
-    public static func changes(_ changes: [StoryVitalChange], english: Bool) -> String {
+    /// 「HP 减 1，剩 2；幸运加 1，共 3」
+    public static func changes(_ changes: [StoryVitalChange], english: Bool, hp: String = StoryHPName.plain) -> String {
         changes.map { change in
-            let name = change.vital.name(english: english), n = abs(change.delta)
+            let name = change.vital.name(english: english, hp: hp), n = abs(change.delta)
             if english { return change.delta < 0 ? "\(name) down \(n), \(change.to) left" : "\(name) up \(n), now \(change.to)" }
-            return change.delta < 0 ? "\(name)减 \(n)，剩 \(change.to)" : "\(name)加 \(n)，共 \(change.to)"
+            return StoryHPName.line(change.delta < 0 ? "{hp}减 \(n)，剩 \(change.to)" : "{hp}加 \(n)，共 \(change.to)", name)
         }.joined(separator: english ? "; " : "；")
     }
 }
 
 /// 三个数的颜色和提醒。幸运一颗比一颗暖，满 5 颗才是金色；四套主题各有各的金。
-/// 幸运的五档在公用外观的 `glow.lucky`；其余照网页 run.css 的 .k-hp / .k-sta。
+/// 幸运的五档在公用外观的 `glow.lucky`；其余照网页的 .stats__c。
 public enum StoryVitalsTint {
-    public static let life = RGBA(0xFF453A), sta = RGBA(0xE8A800), up = RGBA(0x34C759), down = RGBA(0xFF453A)
+    public static let life = RGBA(0xFF453A), sta = RGBA(0xFFD60A), up = RGBA(0x34C759), down = RGBA(0xFF453A)
 
     public static func gold(_ skin: Skin) -> RGBA { skin.glow.lucky[RunRules.caps.luck - 1] }
     public static func isGold(_ luck: Int) -> Bool { luck >= RunRules.caps.luck }
 
-    /// 只剩一颗心：一直提醒，直到不是一颗。
+    /// 只剩 1：一直提醒，直到不是 1。怎么跳在 `SRFeelMeter`。
     public static func lastHeart(_ vitals: RunStats) -> Bool { vitals.hp == 1 }
 
-    /// 数字变红：剩下不到四分之一（网页的 .low），或只剩一颗心。幸运少是常事，不报警。
+    /// 数字变红：剩下不到四分之一（网页的 .low）。三样都一样。
     public static func low(_ vital: StatKind, _ vitals: RunStats) -> Bool {
-        switch vital {
-        case .hp: vitals.hp <= 1
-        case .sta: Double(vitals.sta) / Double(RunRules.caps.sta) <= 0.25
-        case .luck: false
-        }
+        share(vital, vitals) <= 0.25
     }
 
     public static func share(_ vital: StatKind, _ vitals: RunStats) -> Double {
         min(1, max(0, Double(vitals[vital]) / Double(vital.most)))
     }
+}
 
-    /// 心跳：一轮里每一拍的大小和用时，照网页 flb 的 1.05 秒。
-    public static let heartbeat: [(scale: Double, seconds: Double)] = [
-        (1.42, 0.126), (1.04, 0.126), (1.26, 0.063), (1, 0.105), (1, 0.63),
-    ]
+/// 变的那一个怎么动（网页 paintStats 的弹簧和 statF）。
+public enum StoryVitalMove {
+    /// 一下子胀大或缩小，再弹回来：刚度 260、阻尼 10。
+    public static let stiffness = 260.0, damping = 10.0, settle = 1.0
+    public static func kick(up: Bool) -> (x: Double, y: Double) { up ? (1.18, 1.18) : (0.86, 0.9) }
+
+    /// 「+1」「−1」往上飘：前两成现出来，剩下的淡掉。`rise` 是字高的几倍，往上为正。
+    public static func float(_ progress: Double) -> (rise: Double, opacity: Double) {
+        let p = min(1, max(0, progress)), ease = StoryFrontCurve(0, 0, 0.58, 1)
+        // 不透明度每两格各走一遍曲线；位置只有头尾两格，整段一遍。
+        return (1.5 * ease.at(p), p < 0.2 ? ease.at(p / 0.2) : 1 - ease.at((p - 0.2) / 0.8))
+    }
 }

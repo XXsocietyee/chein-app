@@ -5,7 +5,7 @@ import SwiftUI
 /// 获得一件东西：从右边滑进来，2.6 秒以后自己走。不挡点按，旁白念一次。
 public struct StoryItemNotice: View {
     public static let stay = StoryNoticeMotion.stay
-    private let item: StoryThing, loaded: Bool, onDone: () -> Void
+    private let item: StoryThing, loaded: Bool, names: StoryStatNames, onDone: () -> Void
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,10 +13,10 @@ public struct StoryItemNotice: View {
     @State private var isIn = false
 
     /// `loaded`：装进背包了；不是就放在待领取。
-    public init(item: StoryThing, loaded: Bool, onDone: @escaping () -> Void) { self.item = item; self.loaded = loaded; self.onDone = onDone }
+    public init(item: StoryThing, loaded: Bool, names: StoryStatNames = StoryStatNames(), onDone: @escaping () -> Void) { self.item = item; self.loaded = loaded; self.names = names; self.onDone = onDone }
 
     public var body: some View {
-        let title = StoryToolsCopy.gained(item).text(lang), note = (loaded ? StoryToolsCopy.loaded(item) : StoryToolsCopy.waits).text(lang)
+        let title = StoryToolsCopy.gained(item).text(lang), note = (loaded ? StoryToolsCopy.loaded(item, names) : StoryToolsCopy.waits).text(lang)
         HStack(spacing: 12) {
             StoryThingArt(thing: item, size: 44)
             VStack(alignment: .leading, spacing: 0) {
@@ -65,7 +65,7 @@ private struct StoryItemNotices: ViewModifier {
         content
             .overlay(alignment: .topTrailing) {
                 if !paused, let item = gains.showing {
-                    StoryItemNotice(item: item, loaded: !item.waiting) { gains.next() }.id(item.source).padding(.top, StoryNoticeMotion.top)
+                    StoryItemNotice(item: item, loaded: !item.waiting, names: read?.names ?? StoryStatNames()) { gains.next() }.id(item.source).padding(.top, StoryNoticeMotion.top)
                 }
             }
             .onChange(of: read, initial: true) { if let read { gains.take(read) } }

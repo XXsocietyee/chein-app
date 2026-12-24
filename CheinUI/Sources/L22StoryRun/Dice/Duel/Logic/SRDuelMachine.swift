@@ -2,6 +2,8 @@ import Foundation
 
 struct SRDuelInput: Equatable, Sendable {
     var pet: DGPet, kind: DGRollKind, need: Int, bonuses: [DGBonus], stats: DGStats, clue: String, lines: SRDuelLines, reduced: Bool
+    /// 上次分到一半留下的分法；和这一掷的点数对不上就不用。
+    var split: DGStats? = nil
 }
 
 enum SRDuelPhase: String, CaseIterable, Sendable { case enter, waiting, rolling, summing, judging, asking, spent, dealing, clue, done }
@@ -10,7 +12,7 @@ enum SRDuelEvent: Equatable, Sendable {
     /// 进场演完、幸运烧完，都报这个。
     case ready
     case grab, release(vx: Double, vy: Double)
-    case receipt(DGReceipt), rollTimedOut, networkFailed
+    case receipt(DGReceipt), networkFailed
     /// 重新取回来的状态里，这一掷的结果；没有就是 nil。
     case stateFetched(DGReceipt?)
     case landed, bonusesDone, verdictDone
@@ -111,15 +113,21 @@ struct SRDuelMachine: Sendable {
     private mutating func rolling(_ event: SRDuelEvent) -> [SRDuelEffect] {
         switch event {
         case .tap: return [.hurry]
-        case .receipt(let new): return take(new)
+        case .receipt(let new):
+            guard isWaitingForServer else { return [] }
+            if answersThisThrow(new) { return take(new) }
+            // 重掷没算上（两台手机撞上了、网断过），回来的还是上一张：再问一次，不能让骰子一直转。
+            if isRefetching { return [] }
+            isRefetching = true
+            return [.refetchState]
         case .stateFetched(let found):
             guard isWaitingForServer else { return [] }
             if let found, answersThisThrow(found) { return take(found) }
             return backToHand()
-        case .rollTimedOut, .networkFailed:
+        case .networkFailed:
             guard isWaitingForServer else { return [] }
-            // 先问服务器这一掷到底算没算，再决定要不要玩家重扔。连这一问也断了，就先还到手里。
-            if isRefetching { return event == .networkFailed ? backToHand() : [] }
+            // 请求真的断了才走到这里，等得久不算。先问服务器这一掷到底算没算，再决定要不要玩家重扔。连这一问也断了，就先还到手里。
+            if isRefetching { return backToHand() }
             isRefetching = true
             return [.refetchState]
         case .landed:
@@ -164,9 +172,10 @@ struct SRDuelMachine: Sendable {
             isWaitingForServer = true; isRefetching = false
             return [.submitDeal(stats)]
         case .dealAccepted(let stats):
-            var final = receipt; final.after = stats
-            self.receipt = final; phase = .done
-            return [.finish(final)]
+            var dealt = receipt; dealt.after = stats
+            isWaitingForServer = false; isRefetching = false
+            self.receipt = dealt; phase = .done
+            return [.finish(dealt)]
         case .networkFailed, .stateFetched:
             guard isWaitingForServer else { return [] }
             if isRefetching || event != .networkFailed { isWaitingForServer = false; isRefetching = false; return [] }
@@ -178,11 +187,10 @@ struct SRDuelMachine: Sendable {
 
     // MARK: 小步
 
-    /// 重掷时，服务器可能先回了上一次的结果，那张不算。
-    private func answersThisThrow(_ candidate: DGReceipt) -> Bool { !isReroll || candidate.rerolled }
+    /// 重掷时，服务器可能先回了上一次的结果，那张不算。已经定了的算：在另一台手机上认了，再掷也掷不成。
+    private func answersThisThrow(_ candidate: DGReceipt) -> Bool { !isReroll || candidate.rerolled || candidate.settled && !candidate.canReroll }
 
     private mutating func take(_ new: DGReceipt) -> [SRDuelEffect] {
-        guard isWaitingForServer, answersThisThrow(new) else { return [] }
         isWaitingForServer = false; isRefetching = false; receipt = new
         return [.settle(new)]
     }
@@ -216,6 +224,7 @@ struct SRDuelMachine: Sendable {
 
     private mutating func openDeal(_ receipt: DGReceipt) -> [SRDuelEffect] {
         phase = .dealing
-        return [.openDeal(points: points(receipt), SRDeal.initial(points: points(receipt)))]
+        let points = points(receipt), kept = input.split.flatMap { SRDeal.isValid($0, points: points) ? $0 : nil }
+        return [.openDeal(points: points, kept ?? SRDeal.initial(points: points))]
     }
 }

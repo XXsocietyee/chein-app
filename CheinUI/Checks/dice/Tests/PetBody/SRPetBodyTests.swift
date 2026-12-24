@@ -26,7 +26,8 @@ final class SRPetBodyTests: XCTestCase {
     }
 
     func testSourceIsOnePlace() {
-        XCTAssertEqual(SRPetSource.url(.douya, .cheer, .stage).absoluteString, SRPetSource.base + "douya/cheer@stage.webp")
+        XCTAssertEqual(SRPetSource.url(.douya, .cheer, .stage).absoluteString, SRPetSource.base + "pets5-1/douya/cheer@stage.webp")
+        XCTAssertEqual(SRPetSource.url(.peng, .cheer, .stage).absoluteString, SRPetSource.base + "pets5-2/peng/cheer@stage.webp", "重新出过的那几张在另一个文件夹")
         var all: Set<URL> = []
         for p in DGPet.allCases { for c in DGPetClip.allCases { all.insert(SRPetSource.url(p, c, .stage)); all.insert(SRPetSource.url(p, c, .small)) }; all.insert(SRPetSource.still(p, .stage)); all.insert(SRPetSource.still(p, .small)) }
         XCTAssertEqual(all.count, 140, "和上传的 140 张对得上")
@@ -72,6 +73,19 @@ final class SRPetBodyTests: XCTestCase {
         XCTAssertLessThanOrEqual(changes, 12, "0.17 秒里最多换一次")
     }
 
+    /// 放宽的格子：同一只宠物，身上每一点落在屏幕上的位置不变。
+    func testWideCellKeepsThePetInPlace() {
+        XCTAssertEqual(SRPetCell.of(width: 360, height: 381), .narrow); XCTAssertEqual(SRPetCell.of(width: 420, height: 420), .wide)
+        let w = SRPetCell.wide, high = 508.0, across = 480.0
+        XCTAssertEqual(across * w.across, 560, accuracy: 1e-9); XCTAssertEqual(high * w.up, 560, accuracy: 1e-9)
+        XCTAssertEqual(high * w.up * w.foot - (560 - 508) / 2, high * SRPetPlace.foot, accuracy: 1e-9, "脚在同一条线上")
+        XCTAssertEqual(w.inner.x * 560, 40, accuracy: 1e-9); XCTAssertEqual(w.inner.y * 560, 26, accuracy: 1e-9)
+        for (a, b) in zip(SRPetMesh.points(SRPetBody(), cell: .wide), SRPetMesh.rest) { XCTAssertEqual(a.x, b.x, accuracy: 1e-5); XCTAssertEqual(a.y, b.y, accuracy: 1e-5) }
+        XCTAssertTrue(SRPetSource.url(.peng, .talk, .stage).absoluteString.hasSuffix("pets5-2/peng/talk@stage.webp"))
+        XCTAssertTrue(SRPetSource.url(.peng, .idle, .stage).absoluteString.hasSuffix("pets5-1/peng/idle@stage.webp"))
+        XCTAssertTrue(SRPetSource.url(.mian, .talk, .small).absoluteString.hasSuffix("pets5-1/mian/talk@small.webp"))
+    }
+
     func testCacheStaysSmall() {
         var c = SRPetCache(pet: .peng), r = DGRandom(seed: 2), live: Set<DGPetClip> = []
         for _ in 0..<300 {
@@ -107,5 +121,14 @@ final class SRPetBodyTests: XCTestCase {
         v.open(); v.solved(firstTry: true, now: 0); XCTAssertEqual(v.pose(now: 0.01, reduced: true).clip, .cheer); XCTAssertEqual(v.pose(now: 0.3, reduced: true).hop, 0)
         // 台词里没有写死的名字。
         for l in SRPetVisit.Words().ok + SRPetVisit.Words().again + SRPetVisit.Words().bad + [SRPetVisit.Words.last, SRPetVisit.Words.hint] { XCTAssertFalse(DGPet.allCases.contains { l.contains($0.name) }) }
+    }
+    /// 较量里换位置和网页一样快：退 3 个单位，快慢 5 和 9。
+    func testSlidesAsFastAsTheWeb() {
+        for quick in [3.0, 5, 7, 9] {
+            var legs = SRPetWalk(at: DGGround(distance: 20, x: 0)), took = 0.0
+            legs.slide(to: DGGround(distance: 23, x: 0), quick: quick)
+            while legs.slide != nil, took < 5 { XCTAssertFalse(legs.isWalking); legs.stepSlide(1 / 120); took += 1 / 120.0 }
+            XCTAssertEqual(took, log(4) / quick, accuracy: 0.035, "快慢 \(quick)"); XCTAssertEqual(legs.spot.distance, 23, accuracy: 0.03)
+        }
     }
 }

@@ -87,9 +87,15 @@ struct StoryEchoParagraph: View {
     var body: some View { StoryTextView(text: text, revealed: revealed).padding(.bottom, below ?? StoryTextMetrics(look: skin.look, pal: skin.pal).gap) }
 }
 
-/// 行首外面那颗小记号，四种材料各一个。照原型 dot.js 的 `face(4.5)`。
+private struct StoryEchoMarksKey: EnvironmentKey { static let defaultValue = StoryEchoMarks.none }
+extension EnvironmentValues {
+    var storyEchoMarks: StoryEchoMarks { get { self[StoryEchoMarksKey.self] } set { self[StoryEchoMarksKey.self] = newValue } }
+}
+
+/// 行首外面那颗小记号，四种材料各一个，加上这一路留下的圈和口。照原型 dot.js 的 `face(4.5)`。
 private struct StoryEchoDot: View {
     @Environment(\.storySkin) private var skin
+    @Environment(\.storyEchoMarks) private var marks
     var body: some View {
         Canvas { context, size in
             let r = 4.5, c = CGPoint(x: size.width / 2, y: size.height / 2)
@@ -122,6 +128,17 @@ private struct StoryEchoDot: View {
                 glow.addFilter(.shadow(color: skin.ink, radius: 2.5))
                 glow.stroke(disc(r * 0.82), with: .color(skin.ink), lineWidth: 1.6)
                 glow.fill(disc(r * 0.34), with: .color(skin.ink))
+            }
+            context.blendMode = .destinationOut
+            for i in 0..<marks.nicks {
+                let a = Double(i) * 2.4 - 0.7, at = CGPoint(x: c.x + cos(a) * r * 1.02, y: c.y + sin(a) * r * 1.02)
+                context.fill(Path(ellipseIn: CGRect(x: at.x - r * 0.3, y: at.y - r * 0.3, width: r * 0.6, height: r * 0.6)), with: .color(.black))
+            }
+            context.blendMode = .normal
+            if marks.ring > 0 {
+                var arc = Path()
+                arc.addArc(center: c, radius: r * 1.4, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * marks.ring), clockwise: false)
+                context.stroke(arc, with: .color(skin.ink), style: StrokeStyle(lineWidth: 1.2, lineCap: skin.look == .paper ? .butt : .round, dash: skin.look == .stardust ? [0.1, r * 0.16] : []))
             }
         }
         .frame(width: StoryEchoMetrics.markSize, height: StoryEchoMetrics.markSize)
@@ -209,7 +226,7 @@ public struct StorySideRow: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.storyPress)
         .accessibilityLabel(StoryEchoCopy.side(side.name).text(lang))
         .padding(.top, StorySideLook.above)
         .padding(.bottom, StorySideLook.below)

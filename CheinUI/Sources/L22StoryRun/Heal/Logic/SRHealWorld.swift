@@ -20,6 +20,8 @@ enum SRHealInput: Equatable, Sendable {
     case finger(dx: Double, dy: Double)
     /// 点一下：把球往反方向推。
     case poke(x: Double, y: Double)
+    /// 旁白、方向键：直接往那边推一把。网页一下是 680，往上是它的 1.3 倍。
+    case shove(x: Double, y: Double)
 }
 
 enum SRHealEvent: Equatable, Sendable { case wall(Double), hit(target: Int, strength: Double), filled(Int), kick, done }
@@ -43,6 +45,8 @@ struct SRHealWorld: Sendable {
     private(set) var ball: SRHealBall
     private(set) var targets: [SRHealTarget]
     private(set) var time = 0.0
+    /// 最近撞上的那一下：碰在哪、往哪边压扁（弧度）。圈从这里荡开。
+    private(set) var contact = (x: 0.0, y: 0.0, angle: 0.0)
     var filled: Int { targets.filter(\.isFull).count }
     var finished: Bool { !targets.contains { !$0.isFull } }
 
@@ -91,6 +95,7 @@ struct SRHealWorld: Sendable {
         case .poke(let x, let y):
             let dx = safe(x, 5000) - ball.x, dy = safe(y, 5000) - ball.y, d = max(1, hypot(dx, dy))
             push(dx / d * 560, dy / d * 560 - 120); lastInput = time
+        case .shove(let x, let y): push(safe(x, 2) * 680, safe(y, 2) * 680); lastInput = time
         }
         if finger == nil { fingerX = 0; fingerY = 0 }
         left += span
@@ -154,11 +159,14 @@ struct SRHealWorld: Sendable {
     private mutating func bounce(_ events: inout [SRHealEvent]) {
         let R = Self.ballRadius, x0 = 16 + R, x1 = config.width - 16 - R, y0 = Self.top + R, y1 = bottom - R
         var force = 0.0
+        let side = ball.x < x0 ? 1.0 : ball.x > x1 ? -1.0 : 0, up = ball.y < y0 ? 1.0 : ball.y > y1 ? -1.0 : 0
+        let wall = atan2(up, side)
         if ball.x < x0 { ball.x = x0; force = -ball.velocityX; ball.velocityX = abs(ball.velocityX) * 0.76 }
         else if ball.x > x1 { ball.x = x1; force = ball.velocityX; ball.velocityX = -abs(ball.velocityX) * 0.76 }
         if ball.y < y0 { ball.y = y0; force = max(force, -ball.velocityY); ball.velocityY = abs(ball.velocityY) * 0.76 }
         else if ball.y > y1 { ball.y = y1; force = max(force, ball.velocityY); ball.velocityY = abs(ball.velocityY) < 46 ? 0 : -abs(ball.velocityY) * 0.6 }
         guard force > 90 else { return }
+        contact = (ball.x, ball.y, wall)
         if time - wallAt > 0.06 { events.append(.wall(min(1, force / Self.fastest))) }
         wallAt = time
     }
@@ -172,6 +180,7 @@ struct SRHealWorld: Sendable {
             ball.x = targets[i].x + ux * reach; ball.y = targets[i].y + uy * reach
             guard into > 0 else { continue }
             ball.velocityX += 1.86 * into * ux; ball.velocityY += 1.86 * into * uy
+            contact = (ball.x - ux * Self.ballRadius, ball.y - uy * Self.ballRadius, atan2(uy, ux))
             guard into >= 150, time - targets[i].touchedAt >= 0.19 else { continue }
             targets[i].touchedAt = time; scoredAt = time
             let helped = time - lastInput > Self.assistAfter && time - kickedAt < 0.9
@@ -202,6 +211,42 @@ struct SRHealWorld: Sendable {
         ball.velocityX = (aim - ball.x) / flight - 0.5 * pullX * flight
         ball.velocityY = (target.y + 26 - ball.y) / flight - 0.5 * pullY * flight
         push(0, 0)
+        contact = (ball.x, ball.y, atan2(ball.velocityY, ball.velocityX))
         events.append(.kick)
+    }
+}
+
+/// 时间和样子里不靠画布就能算的那几样，照 ball.js。
+enum SRHealBeat {
+    /// 一句话留多久：字越多留得越久。
+    static func talk(_ words: String) -> Double { 1.9 + Double(words.count) * 0.12 }
+    /// 落进那一格：2 倍，缩到 0.85，再回来，一共 0.34 秒。
+    static let pop = 0.34
+    static func pop(_ age: Double) -> Double {
+        guard age >= 0, age < pop else { return 1 }
+        let t = SRFeelEase.out(age / pop)
+        return t < 0.6 ? 2 - 1.15 * t / 0.6 : 0.85 + 0.15 * (t - 0.6) / 0.4
+    }
+    /// 撞上一格时整页抖一下，0.22 秒：0、1、-0.7、0.35、0，横 5 竖 3。
+    static let jolt = 0.22
+    static func jolt(_ age: Double) -> Double {
+        guard age >= 0, age < jolt else { return 0 }
+        let keys = [0, 1, -0.7, 0.35, 0], at = age / jolt * 4, i = min(3, Int(at)), t = at - Double(i)
+        // 没写快慢的那种默认是匀的。
+        return keys[i] + (keys[i + 1] - keys[i]) * t
+    }
+    /// 墙要多重才震、才荡开一圈。
+    static let wallFelt = 420 / SRHealWorld.fastest, ringSeen = 260 / SRHealWorld.fastest
+    /// 一下都没碰过、手机也没动过，到 4.6 秒说最省事的玩法。
+    static let hintAt = 4.6
+}
+
+/// 末世黄、红、蓝的天顶偏亮，返回和上面那排心背后压一层暗，字才看得清。数照 ball.js 的 HIGH。
+enum SRHealShade {
+    /// 从屏幕顶上起一共多高；到 solid 为止一样浓，再往下淡没。
+    static let height = 230.0, solid = 165.0
+    static func high(look: DGLook, palette: DGPalette) -> Double {
+        guard look == .survival else { return 0 }
+        return switch palette { case .yellow: 0.22; case .red: 0.34; case .blue: 0.46; case .standard, .white: 0 }
     }
 }

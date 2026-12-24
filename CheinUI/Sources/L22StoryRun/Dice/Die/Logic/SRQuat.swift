@@ -74,6 +74,12 @@ struct SRQuat: Equatable, Sendable {
         return 2 * atan2(s, abs(d.w))
     }
 
+    /// 直着连过去再收回单位长，两头慢中间快：原地转身用它，和网页一样。
+    func blend(to o: SRQuat, _ t: Double) -> SRQuat {
+        let k = dot(o) < 0 ? -1.0 : 1.0
+        return SRQuat(x: x + (o.x * k - x) * t, y: y + (o.y * k - y) * t, z: z + (o.z * k - z) * t, w: w + (o.w * k - w) * t).normalized
+    }
+
     /// 球面插值，走近的那一边。
     func slerp(to o: SRQuat, _ t: Double) -> SRQuat {
         var b = o, c = dot(o)

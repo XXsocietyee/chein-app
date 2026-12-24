@@ -66,6 +66,16 @@ const code = { stardust: 0, paper: 1, cyber: 3 }, pickIn = (name, m) => { const 
 for (const m in code) ok(`着色器里 ${m} 传开的快慢`, pickIn('float spread', m) === T.MAT[m].lat && pickIn('jitter', m) === T.MAT[m].jit);
 ok('宠物台词', cases.pet.right.concat(cases.pet.again, cases.pet.wrong).every(l => material.includes(`"${l}"`)));
 
+// ---------- A5-13 ----------
+{ const sheet = fs.readFileSync(path.join(ui, 'QZOrderSheet.swift'), 'utf8'), view = fs.readFileSync(path.join(ui, 'QZOrderView.swift'), 'utf8'), model = fs.readFileSync(path.join(ui, 'QZOrderModel.swift'), 'utf8');
+  ok('网页没有字距：一个字就占一个字号', !/letter-?spacing/i.test(kind + read('kinds/order/kind.css')) && /pieces\(line\)/.test(sheet));
+  const mixed = kind.match(/v = mix\(v, (\.\d+), a\[o \+ 3\] \/ 255\)/), v = +mixed?.[1], hexes = new Uint8ClampedArray([v * 255, v * 255, v * .985 * 255]);
+  ok('星尘长合以后的字色，kind.js 的 whole() 算出来就是它', v === .9 && Buffer.from(hexes).toString('hex') === 'e6e6e2' && /let v = 0\.9\b/.test(material) && /c\.b = v \* 0\.985/.test(material), Buffer.from(hexes).toString('hex'));
+  ok('捋过最底下才交，只有这一处', kind.includes("if (nf > g.end && g.ph === 'play') { g.over = 1;") && (board.match(/\.submit\(order\)/g) || []).length === 1 && /guard stage == \.play, next > bottom else \{ return \}\n[^\n]*cues\.append\(\.submit\(order\)\)/.test(board));
+  ok('松手不接着捋', /func up\(\) \{ hold = nil; idle = 0 \}/.test(board));
+  ok('进场、示范的时间', kind.includes("if (t > .75) { g.ph = 'show'") && kind.includes('u = cl(t / .95)') && board.includes('if t > 0.75') && board.includes('clamp(t / 0.95)'));
+  ok('题里不念外壳念过的', !/say\(QZOrderVoice\.(unsent|sending|wrong|right)/.test(model) && /follow\(QZOrderVoice\.wrong/.test(model)); ok('抬第二条的示范，减弱动态时没有', /guard !reduced, stage == \.show/.test(board) && !/sin\(u \* \.pi\)/.test(view)); }
+
 // ---------- 不判对错 ----------
 const uiFiles = fs.readdirSync(ui).map(f => [f, fs.readFileSync(path.join(ui, f), 'utf8')]), strip = s => s.replace(/\/\/.*$/gm, '');
 for (const [f, s] of [...uiFiles, ['OrderMaterial.swift', material], ['OrderTrace.swift', src('OrderTrace.swift')]]) if (!/Previews/.test(f)) ok(`${f} 没有本地判对错`, !/isCorrect|answerOrder|index \+ 1 ==|== .*index \+ 1|QZVerdict\(/.test(strip(s)));

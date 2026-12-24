@@ -54,7 +54,7 @@ struct SRDieMarkButton: View {
             die.background { GeometryReader { g in Color.clear.onChange(of: g.frame(in: .global), initial: true) { _, now in frame = now } } }
                 .padding(9).contentShape(Rectangle())   // 手指点得到的有 52
         }
-        .buttonStyle(.plain).padding(-9)
+        .buttonStyle(.storyPress).padding(-9)
         .disabled(!isEnabled).opacity(isEnabled ? 1 : 0.55)
         .accessibilityLabel(ask).accessibilityHint("掷骰")
     }

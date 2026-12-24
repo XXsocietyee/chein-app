@@ -20,8 +20,25 @@ import QuestifyCore
     private var endedForks: [L19PlayScope: Set<Int>] = [:]
     private var openForks: [L19PlayScope: Set<Int>] = [:]
 
+    /// 七种题：这次启动里问过服务器的站（账号｜局｜站）；逐项判用不了的站；逐项判过的站；交过、已有结果的编号；要到一半的提示的编号。都只在内存里。
+    private var questionAsked: Set<String> = []
+    private var stepwiseOff: Set<String> = []
+    private var stepped: Set<String> = []
+    private var questionSettled: [String: Data] = [:]
+    private var hintRequests: [String: String] = [:]
+
+    /// 工具卡：正在读的那几份（菜单和卡同时要，只读一次）；服务器说过没开背包的局；背包写入的协调器。都只在内存里。
+    private var toolsReads: [String: Task<CheinLoad<L19StoryToolsRead>, Never>] = [:]
+    private var toolsBagless: Set<String> = []
+    private let toolsAuxiliary = PlayThemeAuxiliaryStore()
+    /// 掷骰接口要 `topicId`，活动局的页面不知道。重读时快照会先清空，读到过的记在这里。
+    private var runTopics: [L19PlayScope: Int] = [:]
+    /// `L19GamesUsage` 只认得它自己写过的方法，七种题的三个从这里找到主机。
+    fileprivate private(set) static weak var current: L19GamesLive?
+
     init(session: AppSession) {
         self.session = session
+        Self.current = self
     }
 
     var l19SignedIn: Bool { session?.isSignedIn ?? false }
@@ -229,6 +246,116 @@ import QuestifyCore
         state.playKit["branch"].object != nil ? state.playKit["branch"] : state.branch
     }
 
+    // MARK: 七种题
+    //
+    // 和站点整页同一个 `PlayAdvancedCoordinator`：同一局、同一份提交记录。对错只在服务器回的 JSON 里。
+
+    func l19Question(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19QuestionRead> {
+        guard let advanced = forkRuntime(scope, stationID: stationID), let runtime = session?.playExperience(for: Self.core(scope)),
+              let node = runtime.snapshot?.visibleNodes.first(where: { $0.id == stationID }) else { return .empty }
+        // 服务器记着已经结束的，只读那一局，不另开。
+        if advanced.state == nil, [.completed, .failed, .timedOut].contains(node.advancedGameState) {
+            await advanced.restoreRecorded(sessionID: node.recordedAdvancedSessionID)
+        }
+        let settled = await advanced.openQuestion()
+        guard let state = advanced.state else {
+            return advanced.phase == "disabled" || advanced.issue == .unsupported || advanced.issue == .disabled ? .empty : .failed(message: "")
+        }
+        accept(state, scope: scope)
+        guard let (kit, segment) = PlayQuestionKit.current(state), let config = Self.data(segment) else { return .empty }
+        if let settled { questionSettled[settled] = config }
+        let station = questionStation(scope, stationID)
+        var check: PlayQuestionCheckState?
+        if PlayQuestionKit.isStepwise(kit, segment), !PlayQuestionKit.complete(kit, state), !stepwiseOff.contains(station) {
+            check = await advanced.questionCheckState()
+        }
+        let canHint: Bool
+        if PlayQuestionHint.open(runtime.extras[stationID]) != nil { canHint = true }
+        else { canHint = await runtime.helpClient(nodeID: stationID)?.questionHintRow() != nil }
+        return .loaded(L19QuestionRead(
+            kit: kit,
+            config: config,
+            title: Self.trimmed(node.question) ?? "",
+            stepwise: check?.available ?? false,
+            judge: check?.judge.flatMap(Self.data),
+            unsettled: advanced.pending != nil || ["unknown", "retryable"].contains(advanced.phase),
+            canHint: canHint,
+            run: String(state.sessionID),
+            secondsLeft: state.remainingSeconds(nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1000))
+        ))
+    }
+
+    func l19SubmitQuestion(scope: L19PlayScope, stationID: Int, send: L19QuestionSend) async -> L19QuestionReply {
+        guard let advanced = forkRuntime(scope, stationID: stationID), let runtime = session?.playExperience(for: Self.core(scope)),
+              Self.writesGranted(runtime) else { return .unavailable }
+        let station = questionStation(scope, stationID)
+        switch send.way {
+        case .step(let seq, let payload):
+            switch await advanced.checkQuestion(seq: seq, payload: payload) {
+            case .judge(let judge):
+                stepped.insert(station)
+                return Self.data(judge).map(L19QuestionReply.judge) ?? .unknown
+            case .wait(let seconds): return .wait(seconds: seconds)
+            case .refused(let message): return .refused(message)
+            case .over(let message): return .over(message)
+            case .unknown: return .unknown
+            case .unavailable:
+                stepwiseOff.insert(station)
+                return .unavailable
+            }
+        case .whole(let action, let payload):
+            if let done = questionSettled[send.requestID] { return .config(done) }
+            guard let fields = (try? JSONDecoder().decode(PlayWireValue.self, from: payload))?.object else { return .unavailable }
+            // 每一站这次启动第一回交：编号可能是上次留下来的，先查回执。
+            let first = !questionAsked.contains(station)
+            let outcome = await advanced.submitQuestion(kind: send.kit, action: action, payload: fields, key: send.requestID, mayBeSent: first,
+                                                          stepped: stepped.contains(station))
+            switch outcome {
+            case .settled(let state):
+                questionAsked.insert(station)
+                stepped.remove(station)
+                accept(state, scope: scope)
+                guard let config = Self.data(PlayQuestionKit.segment(send.kit, state)) else { return .unknown }
+                questionSettled[send.requestID] = config
+                return .config(config)
+            case .refused(let message):
+                questionAsked.insert(station)
+                return .refused(message)
+            case .over(let message): return .over(message)
+            case .unknown: return .unknown
+            case .unavailable: return .unavailable
+            }
+        }
+    }
+
+    /// 只给不扣东西的：站点直接带下来的那句，或者提示阶梯里免费的、看过的文字。
+    func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String? {
+        guard let runtime = session?.playExperience(for: Self.core(scope)) else { return nil }
+        if let text = PlayQuestionHint.open(runtime.extras[stationID]) { return text }
+        guard let client = runtime.helpClient(nodeID: stationID), let row = await client.questionHintRow() else { return nil }
+        let key = questionStation(scope, stationID) + "|\(row.level)"
+        let requestID = hintRequests[key] ?? UUID().uuidString
+        hintRequests[key] = requestID
+        guard let text = await client.questionHint(row, requestID: requestID) else { return nil }
+        hintRequests[key] = nil
+        return text
+    }
+
+    private func questionStation(_ scope: L19PlayScope, _ stationID: Int) -> String {
+        "\(l19AccountKey ?? "-")|\(Self.core(scope).fields.sorted { $0.key < $1.key }.map { $0.key + "=" + $0.value }.joined())|\(stationID)"
+    }
+
+    /// 特殊玩法做完了，把结果交给这一局，后面的基础题才过得去；和站点页一样。没做完时什么都不做。
+    private func accept(_ state: PlayAdvancedState, scope: L19PlayScope) {
+        guard state.readyForBase, let runtime = session?.playExperience(for: Self.core(scope)) else { return }
+        try? runtime.acceptAdvanced(state, context: runtime.interactionContext)
+    }
+
+    private static func data(_ value: PlayWireValue) -> Data? {
+        guard value.object != nil else { return nil }
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        return try? encoder.encode(value)
+    }
 
     /// One review + journaled submit. An unsettled outcome is re-read from its original receipt, never re-sent.
     private func submit(scope: L19PlayScope, stationID: Int, evidence: PlayCompletionEvidence) async -> L19CommandOutcome {
@@ -334,7 +461,9 @@ import QuestifyCore
                 closed: Self.closedReason(node) != nil,
                 closedReason: Self.closedReason(node) ?? "",
                 fork: result.mode == 1 && Self.hasBranchKit(node),
-                chapterID: node.chapterID
+                chapterID: node.chapterID,
+                questionKit: result.mode == 1 ? PlayQuestionKit.name(config: node.advancedConfig) : nil,
+                picture: Self.picture(node)
             )
         }
         let mode: L19PlayMode
@@ -372,7 +501,10 @@ import QuestifyCore
             decisions: (snapshot.route?.decisionLog?.entries ?? []).map {
                 L19StoryDecision(fromStationID: $0.fromNodeID, toStationID: $0.toNodeID, time: $0.recordedAt?.displayText)
             },
-            chapters: chapters(snapshot)
+            chapters: chapters(snapshot),
+            // 服务器的名字是大写，画面的是小写。宠物：客户端现在没有「选中的那只」可读，给 nil。
+            lookFamily: result.themeFacts.look?.style.lowercased(),
+            lookPalette: result.themeFacts.look?.palette?.lowercased()
         )
     }
 
@@ -397,9 +529,22 @@ import QuestifyCore
                 text: chapter.description,
                 pictureURL: chapter.images.first,
                 narration: L19ChapterNarration(id: chapter.id, title: title ?? "", rawURL: chapter.audioURL),
-                open: ChapterArrivalLock.opens(arrivedAtStop: reached, chapterLocked: chapter.chapterLocked)
+                open: ChapterArrivalLock.opens(arrivedAtStop: reached, chapterLocked: chapter.chapterLocked),
+                blocks: chapter.blocks.map(Self.block)
             )
         }
+    }
+
+    /// 正文里的一块，来自同一份章节数据，不另发请求。
+    static func block(_ block: PlayChapterBlock) -> L19ChapterBlock {
+        let own: [(url: String?, line: String?)] = block.type == "image" ? [(url: block.url, line: nil)] : block.pictures.map { (url: $0.url, line: $0.line) }
+        return L19ChapterBlock(type: block.type, key: block.key, content: block.content, cap: block.cap, stationID: block.nodeID,
+                               pictures: own.map { (url: $0.url.map(PlayStationImageResolver.secured), line: $0.line) }, alt: block.altText)
+    }
+
+    /// 这一站的配图，来自同一份站点数据，不另发请求。服务器说藏（`imgHidden`）就不给；到没到过由 `L19PlayStation` 再把一道。
+    static func picture(_ node: PlayNode) -> String? {
+        node.imgHidden == true ? nil : PlayStationImageResolver.first(node.imageURL).map(PlayStationImageResolver.secured)
     }
 
     /// ui-1 play-story: the station's `advancedConfigJson` has an enabled `branch` section (MP advanced-game branch).
@@ -581,6 +726,20 @@ import QuestifyCore
     }
 }
 
+/// `L19GamesUsage`（`App/CheinUsageLive.swift`）把每个方法逐个转给主机，没写的会落到协议的默认值「没有」。
+/// 七种题的三个在这里转；那边补上以后把这一段删掉。
+extension L19GamesUsage {
+    func l19Question(scope: L19PlayScope, stationID: Int) async -> CheinLoad<L19QuestionRead> {
+        await L19GamesLive.current?.l19Question(scope: scope, stationID: stationID) ?? .empty
+    }
+    func l19SubmitQuestion(scope: L19PlayScope, stationID: Int, send: L19QuestionSend) async -> L19QuestionReply {
+        await L19GamesLive.current?.l19SubmitQuestion(scope: scope, stationID: stationID, send: send) ?? .unavailable
+    }
+    func l19QuestionHint(scope: L19PlayScope, stationID: Int) async -> String? {
+        await L19GamesLive.current?.l19QuestionHint(scope: scope, stationID: stationID)
+    }
+}
+
 @MainActor enum L19GamesLiveRegistration {
     static func register(_ session: AppSession) {
         #if DEBUG
@@ -602,4 +761,353 @@ extension PlayAnswerFix {
         guard let fix = try? await RoamDeviceFixGCJ.currentGCJ02Fix(provider: RuntimeNativeLocationProvider(enabled: true)) else { return nil }
         return PlayAnswerFix(longitude: fix.coordinate.longitude, latitude: fix.coordinate.latitude, accuracyMeters: fix.accuracyMeters)
     }
+}
+
+// MARK: - 游玩菜单里的工具卡
+//
+// 字段从哪来见 `CheinUI/Checks/story/HANDOVER-tools.md`。只用现成的读法：这一局的 `PlaySnapshot`、
+// `PlayThemeAuxiliaryReader`（theme/state、history、card）、`JourneyNarrativeCoordinator`（journey/backpack、ending）。
+// 没读到的留空，不在手机上算。掷骰局 App 里还没有通道（没有 `RunTransport` 的实现），`run` 一直是 nil。
+
+extension L19GamesLive {
+    /// 主题背包那一份里用得上的。
+    private struct ThemeTools: Sendable {
+        var bag: L19StoryThemeBag?
+        var clues: [L19StoryToolsClue] = []
+        var sessionID: Int?
+        var medals: [String] = []
+    }
+
+    func l19StoryTools(scope: L19PlayScope) async -> CheinLoad<L19StoryToolsRead> {
+        guard scope.id > 0, let key = toolsKey(scope) else { return .empty }
+        // 做完一站以后不接着用做完以前开始的那次。
+        let done = session?.playExperience(for: Self.core(scope))?.snapshot?.displayedDoneCount
+        let ticket = key + "|" + (done.map(String.init) ?? "-")
+        if let running = toolsReads[ticket] { return await running.value }
+        let task = Task { await self.readStoryTools(scope: scope, key: key) }
+        toolsReads[ticket] = task
+        let result = await task.value
+        if toolsReads[ticket] == task { toolsReads[ticket] = nil }
+        return result
+    }
+
+    /// 只有主题自己的东西能动。掷骰局的没有通道；恢复球和开关不归这里。
+    func l19StoryToolsAct(scope: L19PlayScope, act: L19StoryToolsAct) async -> L19StoryToolsReply {
+        let operation: PlayThemeBackpackOperation, source: L19StoryThing.Source
+        switch act {
+        case .use(let one): operation = .use; source = one
+        case .drop(let one): operation = .discard; source = one
+        case .take(let one): operation = .receive; source = one
+        case .recover, .reload, .set: return .unavailable
+        }
+        guard case .theme(let contentID) = source, let key = toolsKey(scope),
+              let topicID = session?.playExperience(for: Self.core(scope))?.snapshot?.result.topicID,
+              let actions = themeActions(scope, topicID: topicID) else { return .unavailable }
+        let reply = await Self.send(operation, contentID: contentID, through: actions)
+        // 写以前开始的那次读是旧的，不能接着用。
+        toolsReads = [:]
+        return toolsKey(scope) == key ? reply : .unknown
+    }
+
+    // MARK: 读
+
+    /// 账号、登录的那一次、哪一局。变了，等回来的东西就不认。
+    private func toolsKey(_ scope: L19PlayScope) -> String? {
+        guard let session, let account = l19AccountKey else { return nil }
+        switch scope {
+        case .activity(let id): return "\(account)|\(session.sessionRevision)|activity|\(id)"
+        case .topic(let id): return "\(account)|\(session.sessionRevision)|topic|\(id)"
+        }
+    }
+
+    private func readStoryTools(scope: L19PlayScope, key: String) async -> CheinLoad<L19StoryToolsRead> {
+        guard let session else { return .empty }
+        let runtime = session.playExperience(for: Self.core(scope))
+        guard let snapshot = await toolsSnapshot(scope, runtime: runtime), toolsKey(scope) == key else { return .failed(message: "") }
+        // 这两样和 `snapshot` 是同一次读到的，趁还没等别的先拿下来。
+        let extras = runtime?.extras ?? [:]
+        let cast = runtime.flatMap { CastRuntimeFacts(raw: $0.castPayload).config }
+        let play = Self.read(snapshot, scope: scope, runtime: runtime)
+        let topicID = snapshot.result.topicID ?? 0
+        let over = snapshot.availability == .completed
+
+        async let themeRead = themeTools(scope, topicID: topicID, key: key, over: over)
+        async let pastRead = pastRuns(scope, topicID: topicID)
+        async let claimedRead = claimedStations(scope, topicID: topicID)
+        async let endingRead = endingTitle(scope, topicID: topicID, over: over)
+        let (theme, past, claimed, ending) = await (themeRead, pastRead, claimedRead, endingRead)
+        guard toolsKey(scope) == key else { return .failed(message: "") }
+
+        var covers: [String: URL] = [:]
+        for chapter in play.chapters { if let url = chapter.pictureURL { covers[String(chapter.id)] = url } }
+        return .loaded(L19StoryToolsRead(
+            scope: key,
+            topic: play.title,
+            stops: Self.toolsStops(play, snapshot: snapshot, extras: extras, claimed: claimed),
+            chapterID: play.stations.first { !$0.done }?.chapterID.map(String.init),
+            bag: theme.bag,
+            clues: theme.clues,
+            ending: ending,
+            medals: theme.medals,
+            past: past.filter { $0.sessionID != theme.sessionID }.map { Self.toolsPast($0, topic: play.title) },
+            covers: covers,
+            people: (cast?.cast ?? []).map { L19StoryToolsPerson(id: $0.id, name: $0.name, role: $0.identity) }
+        ))
+    }
+
+    /// 页面手上那一份就是最新的，不重读：`load()` 会先把画面清空。还没有才去读。
+    private func toolsSnapshot(_ scope: L19PlayScope, runtime: PlayExperienceCoordinator?) async -> PlaySnapshot? {
+        if let runtime {
+            // 页面正在读，等它，不抢。
+            for _ in 0..<50 where runtime.snapshot == nil && runtime.phase == .loading {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            if runtime.snapshot == nil, runtime.phase != .loading { await runtime.load() }
+            return runtime.snapshot
+        }
+        return try? await session?.playReader(for: Self.core(scope)).playSession()
+    }
+
+    /// `theme/state`：背包、线索；走完了再读这一局的 `theme/card` 拿勋章。没开背包的主题问过一次就不再问。
+    private func themeTools(_ scope: L19PlayScope, topicID: Int, key: String, over: Bool) async -> ThemeTools {
+        let bagless = key + "|\(topicID)"
+        guard topicID > 0, !toolsBagless.contains(bagless),
+              let reader = session?.playThemeAuxiliary(scope: Self.core(scope), topicID: topicID) else { return ThemeTools() }
+        let raw: PlayWireValue, facts: PlayThemeBackpackActionFacts?
+        if let actions = themeActions(scope, topicID: topicID) {
+            actions.activate()
+            await actions.refresh()
+            guard actions.isCurrent, let current = actions.facts else { return ThemeTools() }
+            raw = current.raw; facts = current
+        } else {
+            guard let state = try? await reader.state() else { return ThemeTools() }
+            raw = state; facts = nil
+        }
+        guard let backpack = try? PlayThemeBackpack(raw) else { return ThemeTools() }
+        guard raw["inventoryEnabled"].bool == true || backpack.isTeam else {
+            if raw["inventoryEnabled"].bool == false { toolsBagless.insert(bagless) }
+            return ThemeTools()
+        }
+        var tools = ThemeTools(bag: Self.toolsBag(backpack, facts: facts), clues: backpack.clues.map(Self.toolsClue), sessionID: backpack.sessionID)
+        if over, backpack.hasResult, let run = backpack.sessionID {
+            // 队伍的结果跟着这一份来，和 `PlayThemeRecordsCoordinator.openCard` 一样。
+            let card: PlayWireValue?
+            if backpack.isTeam { card = raw["resultCard"].object == nil ? nil : raw["resultCard"] }
+            else { card = try? await reader.card(sessionID: run) }
+            if let card { tools.medals = PlayThemeResultCard(card, sessionID: run, view: raw).medals.filter { $0.quantity > 0 }.map(\.name) }
+        }
+        return tools
+    }
+
+    private func pastRuns(_ scope: L19PlayScope, topicID: Int) async -> [PlayThemeHistoryRow] {
+        guard topicID > 0, let reader = session?.playThemeAuxiliary(scope: Self.core(scope), topicID: topicID),
+              let rows = try? await reader.history(topicID: topicID, beforeSessionID: nil) else { return [] }
+        // 没有结果的还在玩，不算以前的。
+        return rows.compactMap { PlayThemeHistoryRow($0) }.filter(\.hasCard)
+    }
+
+    /// 奖励已经领走的站，服务器的站点编号。
+    private func claimedStations(_ scope: L19PlayScope, topicID: Int) async -> Set<Int> {
+        guard case .backpack(let items)? = await narrative(scope, topicID: topicID, query: .backpack) else { return [] }
+        return Set(items.filter { $0.status == "claimed" }.map(\.id))
+    }
+
+    /// `play/ending` 只有正文，没有名字；名字在 `journey/ending`。没走完不问。
+    private func endingTitle(_ scope: L19PlayScope, topicID: Int, over: Bool) async -> String? {
+        guard over, case .ending(let ending)? = await narrative(scope, topicID: topicID, query: .ending) else { return nil }
+        return Self.trimmed(ending.title)
+    }
+
+    private func narrative(_ scope: L19PlayScope, topicID: Int, query: JourneyNarrativeQuery) async -> JourneyNarrativeDocument? {
+        guard topicID > 0, let model = session?.journeyNarrative(scope: Self.core(scope), topicID: topicID, query: query), model.available else { return nil }
+        await model.load()
+        return model.document
+    }
+
+    // MARK: 写
+
+    /// 背包写入的协调器。现在的 App 没有装：`AppSession` 只给了读，也没有 `PlayThemeBackpackTransport` 的实现，
+    /// 所以是 nil，`.use/.drop/.take` 回「做不了」。那边装上以后这里不用改。
+    private func themeActions(_ scope: L19PlayScope, topicID: Int) -> PlayThemeBackpackActions? {
+        guard let session else { return nil }
+        return toolsAuxiliary.models(revision: session.sessionRevision, scope: Self.core(scope), topicID: topicID,
+                                     provider: session.playThemeAuxiliaryProvider).backpack?.actions
+    }
+
+    /// 玩家按一次，最多发一次。上一次还没有结果时：按的是同一件，用它自己的编号问清楚；别的一律不发。
+    private static func send(_ operation: PlayThemeBackpackOperation, contentID: String, through actions: PlayThemeBackpackActions) async -> L19StoryToolsReply {
+        actions.activate()
+        await actions.refresh()
+        if let pending = actions.pendingCommand {
+            guard pending.operation == operation, pending.contentId == contentID, actions.canRecover else { return .unknown }
+            await actions.recover()
+            return actions.isCurrent && actions.pendingCommand == nil ? .done(nil) : .unknown
+        }
+        if case .failed(let message) = actions.phase { return toolsRefusal(message) }
+        guard actions.canStart, (try? actions.begin(operation, contentID: contentID)) != nil else { return .unavailable }
+        await actions.confirm()
+        if actions.lastConfirmedOperation == operation { return .done(nil) }
+        if actions.pendingCommand != nil { return .unknown }
+        switch actions.phase {
+        case .failed(let message): return toolsRefusal(message)
+        case .unavailable, .storageUnavailable: return .unavailable
+        default: return .unknown
+        }
+    }
+
+    private static func toolsRefusal(_ message: String?) -> L19StoryToolsReply {
+        trimmed(message).map(L19StoryToolsReply.refused) ?? .unavailable
+    }
+
+    // MARK: 换算
+
+    /// 顺序和编号同 `L19PlayRead.stations`：从 1 数。
+    private static func toolsStops(_ play: L19PlayRead, snapshot: PlaySnapshot, extras: [Int: PlayNodeExtras], claimed: Set<Int>) -> [L19StoryToolsStop] {
+        var photos: [Int: URL] = [:]
+        for photo in PlayRunKeepsakes.photos(in: snapshot) {
+            if let url = URL(string: photo.url), url.scheme?.lowercased() == "https", url.host?.isEmpty == false { photos[photo.id] = url }
+        }
+        var scores: [Int: Int] = [:]
+        for node in snapshot.visibleNodes where snapshot.isDone(node) {
+            // 每站 0…100，同 `PlayPuzzleSummary`。
+            if let score = node.puzzleScore { scores[node.id] = min(max(score, 0), 100) }
+        }
+        return play.stations.enumerated().map { (pair: (offset: Int, element: L19PlayStation)) -> L19StoryToolsStop in
+            let station = pair.element
+            // 服务器只给算解谜分的站记「用过哪几条」；别的站没有这份记录，不能说「没用过」。
+            let extra = extras[station.id]
+            let hints: [String]? = extra?.puzzleScoring == true ? extra?.usedHints : nil
+            return L19StoryToolsStop(
+                id: pair.offset + 1,
+                name: station.name,
+                chapterID: station.chapterID.map(String.init) ?? "",
+                done: station.done,
+                pass: station.done ? trimmed(station.passed) : nil,
+                photo: photos[station.id],
+                hints: hints,
+                score: scores[station.id],
+                claimed: claimed.contains(station.id)
+            )
+        }
+    }
+
+    /// 没有写入通道（`facts` 是 nil）时，「使用」「丢掉」不出现。
+    private static func toolsBag(_ bag: PlayThemeBackpack, facts: PlayThemeBackpackActionFacts?) -> L19StoryThemeBag {
+        func allows(_ operation: PlayThemeBackpackOperation, _ id: String) -> Bool {
+            facts?.allows(operation, contentID: id, completedReceiveAccepted: false) ?? false
+        }
+        return L19StoryThemeBag(
+            values: bag.values.map { L19StoryThemeBag.Value(id: $0.key, name: toolsName($0.name), value: $0.value, max: $0.max) },
+            items: bag.items.map { item in
+                L19StoryThing(source: .theme(item.id), name: toolsName(item.name), effect: toolsEffect(item.effect), count: item.quantity ?? 1,
+                              slots: item.slotCost ?? 1, canUse: allows(.use, item.id), canDrop: allows(.discard, item.id))
+            },
+            pending: bag.pending.map { row in
+                L19StoryThing(source: .theme(row.id), name: row.name ?? appLocalized("playx.backpack.pendingReward", locale: .current),
+                              count: row.quantity ?? 1, slots: row.slots ?? 1, waiting: true)
+            },
+            used: bag.used,
+            capacity: bag.capacity
+        )
+    }
+
+    private static func toolsEffect(_ effect: PlayThemeBackpack.Item.Effect) -> L19StoryThing.Effect {
+        switch effect {
+        case .stat(let name, let delta): return .text(toolsName(name) + (delta > 0 ? " +\(delta)" : " \(delta)"))
+        case .text(let text): return .text(text)
+        case .carried: return .none
+        }
+    }
+
+    /// 服务器没给名字的，用背包页同一套字。
+    private static func toolsName(_ name: PlayThemeBackpack.ValueName) -> String {
+        switch name {
+        case .server(let text): return text
+        case .hp: return appLocalized("playx.themeRecords.hp", locale: .current)
+        case .luck: return appLocalized("playx.themeRecords.luck", locale: .current)
+        case .actions: return appLocalized("playx.themeRecords.actions", locale: .current)
+        case .genericNumber: return appLocalized("playx.backpack.genericNumber", locale: .current)
+        case .genericSupply: return appLocalized("playx.backpack.genericSupply", locale: .current)
+        }
+    }
+
+    private static func toolsClue(_ clue: PlayThemeBackpack.Clue) -> L19StoryToolsClue {
+        let blocks = clue.blocks.compactMap(\.text).joined(separator: "\n")
+        return L19StoryToolsClue(id: clue.id, name: clue.name, text: clue.content ?? trimmed(blocks), from: clue.blocks.compactMap(\.source).first)
+    }
+
+    private static func toolsPast(_ row: PlayThemeHistoryRow, topic: String) -> L19StoryToolsPast {
+        var title = row.sceneName
+        if title == nil, case .titled(let text) = row.outcome { title = text }
+        // 日期按手机的时区，同「我的游玩记录」。
+        let date = row.endedAt.map { LocaleDisplay.day($0, locale: .current, timeZone: CheinZone.fixed(CheinZone.player)) }
+        return L19StoryToolsPast(id: row.sessionID, title: title ?? topic, date: date, summary: row.summary)
+    }
+}
+
+// MARK: - 掷骰一局
+//
+// 请求和回应都不看，原样进出：怎么算、怎么读在 `SRCore`。
+
+extension L19GamesLive {
+    func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data? { await runCall(scope, request) }
+    func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data? { await runCall(scope, request) }
+
+    private func runCall(_ scope: L19PlayScope, _ request: L19RunRequest) async -> Data? {
+        guard let session, let key = toolsKey(scope), let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let base = session.regionalConfiguration?.apiConfiguration?.baseURL else { return nil }
+        var form = request.form
+        if form["topicId"]?.isEmpty != false {
+            if let id = session.playExperience(for: Self.core(scope))?.snapshot?.result.topicID { runTopics[scope] = id }
+            guard let id = runTopics[scope] else { return nil }
+            form["topicId"] = String(id)
+        }
+        let url = base.appendingPathComponent(String(request.path.drop { $0 == "/" }))
+        let call: URLRequest
+        switch request.method {
+        case .get:
+            guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+            parts.queryItems = form.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+            guard let full = parts.url else { return nil }
+            var get = URLRequest(url: full)
+            get.httpMethod = "GET"; get.timeoutInterval = 20; get.cachePolicy = .reloadIgnoringLocalCacheData
+            get.setValue(token, forHTTPHeaderField: "Authorization"); get.setValue("application/json", forHTTPHeaderField: "Accept")
+            call = get
+        case .post:
+            guard let post = try? AuthRequestBuilder.makeFormRequest(url: url, fields: form, token: token) else { return nil }
+            call = post
+        }
+        guard let (body, _) = try? await session.runtimeHTTPTransport.send(call), toolsKey(scope) == key else { return nil }
+        return body
+    }
+
+    /// 定位用游玩页同一条前台流（`PlaySessionLocationHold` 的条件：已经授权才拿）；页面走了就放掉。
+    func l19StopFinder(scope: L19PlayScope) -> L19StopFinder? {
+        guard let account = l19AccountKey else { return nil }
+        let heading = PlayHUDHeadingSource(), tracker = SessionBackgroundLocationTracker.shared, hold = "play:story:" + account
+        // 重读时快照会先清空，留着上一份，距离才不闪。
+        var last: PlaySnapshot?
+        return L19StopFinder(
+            start: { [weak self] in
+                heading.start()
+                guard SessionBackgroundLocationTracker.locationAlreadyAuthorized else { return }
+                _ = tracker.ledger.acquire(hold, foregroundOnly: true, isCurrent: { self?.l19AccountKey == account })
+            },
+            stop: { heading.stop(); tracker.ledger.release(hold) },
+            read: { [weak self] stationID in
+                last = self?.session?.playExperience(for: Self.core(scope))?.snapshot ?? last
+                guard let snapshot = last, let node = snapshot.visibleNodes.first(where: { $0.id == stationID }),
+                      let latitude = node.latitude, let longitude = node.longitude, latitude.isFinite, longitude.isFinite else { return nil }
+                let fix = tracker.freshFix(maxAge: 10), here = PlayHUDReading.gcj02(fix)
+                let next = PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: 0, heading: heading.heading, fix: fix)
+                return L19StopSpot(meters: next.distanceMeters.map { Int($0.rounded()) }, bearing: next.arrowDegrees, latitude: latitude, longitude: longitude,
+                                   player: here.map { .init(latitude: $0.latitude, longitude: $0.longitude) }, heading: heading.heading)
+            })
+    }
+}
+
+extension L19GamesUsage {
+    func l19RunState(scope: L19PlayScope, request: L19RunRequest) async -> Data? { await L19GamesLive.current?.l19RunState(scope: scope, request: request) }
+    func l19RunSend(scope: L19PlayScope, request: L19RunRequest) async -> Data? { await L19GamesLive.current?.l19RunSend(scope: scope, request: request) }
+    func l19StopFinder(scope: L19PlayScope) -> L19StopFinder? { L19GamesLive.current?.l19StopFinder(scope: scope) }
 }

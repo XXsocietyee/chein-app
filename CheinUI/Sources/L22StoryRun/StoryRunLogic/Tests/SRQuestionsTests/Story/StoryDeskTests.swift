@@ -67,7 +67,7 @@ final class StoryDeskTests: XCTestCase {
     }
     func testFieldIsWhatThePrototypeDraws() throws {
         let c = try cases(), runs = page(), map = QZStoryMap(runs, width: 390)
-        XCTAssertEqual([map.top, map.split], [c.map.top, c.map.split]); XCTAssertEqual([map.columns, map.rows, map.printY, map.handY, map.width, map.height], [c.map.columns, c.map.rows, c.map.printY, c.map.handY, c.map.width, c.map.height])
+        XCTAssertEqual([map.top, map.split], [c.map.top, c.map.split]); XCTAssertEqual([map.columns, map.rows, map.printY, map.handY, map.width, map.height], [c.map.columns, c.map.rows, c.map.printY, c.map.handY, c.map.width, c.map.handY + c.map.rows * 2 * QZStoryMap.handScale]) // 原型的手写体是两倍，App 按屏幕真倍数画三倍
         for f in c.fields {
             let made = QZStoryField(runs, tones: runs.map { QZStoryTone(written: $0.written, gone: $0.gone) }, map: map, look: Look(rawValue: f.look)!, now: c.now, flicker: true, spread: c.spread)
             XCTAssertEqual(made.bytes.count, f.bytes, f.look)

@@ -6,8 +6,8 @@ import SwiftUI
 #if DEBUG
 /// 假外壳：真的 `QZSession`，不联网，照设定回话。
 private struct QZChoiceBambooDemo: View {
-    enum Way { case open, waiting, right, wrong, unsent }
-    var look: Look, way: Way = .open, long = false, reduced = false, width = 393.0, palette: Palette = .standard
+    enum Way { case open, waiting, right, wrong, unsent, ended }
+    var look: Look, way: Way = .open, long = false, reduced = false, width = 393.0, palette: Palette = .standard, multi = false
     @State private var session: QZSession?
     @State private var refusals = 0
 
@@ -17,14 +17,20 @@ private struct QZChoiceBambooDemo: View {
         return ZStack(alignment: .topLeading) {
             Color(context.skin.ground)
             if let session {
-                QZChoiceBambooView(question: session.question, phase: session.phase, context: context) { handle($0) }
+                if multi {
+                    QZChoiceBambooMultiView(question: session.question, phase: session.phase, context: context) { handle($0) }
+                } else {
+                    QZChoiceBambooView(question: session.question, phase: session.phase, context: context) { handle($0) }
+                }
                 Text(session.question.title).foregroundStyle(Color(context.skin.ink)).padding(.horizontal, 28).padding(.top, 122)
             }
         }
         .frame(width: width, height: 844)
         .ignoresSafeArea()
         .onAppear {
-            var made = QZSession(question: long ? QZSamples.longest(.choice) : QZSamples.short(.choice))
+            var question = long ? QZSamples.longest(.choice) : QZSamples.short(.choice)
+            question.isMulti = multi
+            var made = QZSession(question: question)
             made.entered()
             session = made
         }
@@ -38,7 +44,7 @@ private struct QZChoiceBambooDemo: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(way == .waiting ? 600 : 1.5))
                 if way == .unsent { session?.offline(request.id); return }
-                session?.receive(way == .wrong ? QZVerdict(.wrong, reply: "他那晚根本没上过楼。") : QZVerdict(.right), for: request.id, now: Date().timeIntervalSince1970)
+                session?.receive(way == .ended ? QZVerdict(.ended, reply: "他早走了。") : way == .wrong ? QZVerdict(.wrong, reply: "他那晚根本没上过楼。") : QZVerdict(.right), for: request.id, now: Date().timeIntervalSince1970)
             }
         default: break
         }
@@ -64,10 +70,17 @@ private struct QZChoiceBambooDemo: View {
 #Preview("末世 错") { QZChoiceBambooDemo(look: .survival, way: .wrong) }
 #Preview("纸本 没送到") { QZChoiceBambooDemo(look: .paper, way: .unsent) }
 #Preview("城市 没送到") { QZChoiceBambooDemo(look: .cyber, way: .unsent) }
+#Preview("纸本 没做对就结束") { QZChoiceBambooDemo(look: .paper, way: .ended) }
+#Preview("城市 没做对就结束") { QZChoiceBambooDemo(look: .cyber, way: .ended) }
 #Preview("最长 375") { QZChoiceBambooDemo(look: .paper, way: .wrong, long: true, width: 375) }
 #Preview("最长 440") { QZChoiceBambooDemo(look: .cyber, way: .wrong, long: true, width: 440) }
 #Preview("减弱动态 纸本") { QZChoiceBambooDemo(look: .paper, way: .right, reduced: true) }
 #Preview("减弱动态 城市") { QZChoiceBambooDemo(look: .cyber, way: .wrong, reduced: true) }
+#Preview("多选 纸本 对") { QZChoiceBambooDemo(look: .paper, way: .right, multi: true) }
+#Preview("多选 城市 错") { QZChoiceBambooDemo(look: .cyber, way: .wrong, multi: true) }
+#Preview("多选 纸本 没送到") { QZChoiceBambooDemo(look: .paper, way: .unsent, multi: true) }
+#Preview("多选 城市 等回执") { QZChoiceBambooDemo(look: .cyber, way: .waiting, multi: true) }
+#Preview("多选 最长 375") { QZChoiceBambooDemo(look: .paper, way: .wrong, long: true, width: 375, multi: true) }
 #Preview("留在故事里") {
     ScrollView {
         VStack(spacing: 24) {

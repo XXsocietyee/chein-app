@@ -45,6 +45,12 @@ extension RunRequest {
         }
     }
 
+    /// 没有掷骰的局：用 `nodeId` 认题，不传站号。
+    public static func state(node: String, _ scope: RunScope) -> RunRequest { make(.get, "state", ["nodeId": node], scope) }
+    public static func check(node: String, seq: Int, payload: JSONValue, _ scope: RunScope) -> RunRequest {
+        make(.post, "check", ["nodeId": node, "seq": "\(seq)", "payload": payload.text], scope)
+    }
+
     private static func make(_ method: Method, _ name: String, _ extra: [String: String], _ scope: RunScope) -> RunRequest {
         var form = extra
         form["topicId"] = scope.topicId; form["activityId"] = scope.activityId; form["sessionId"] = scope.sessionId
@@ -90,5 +96,15 @@ public actor RemoteRunService: RunService {
         let snapshot = try RunReply.read(body)
         if let id = snapshot.run?.sessionId { scope.sessionId = id }
         return snapshot
+    }
+}
+
+extension RemoteRunService: NodeCheckService {
+    public func judged(node: String) async -> NodeReply { await ask(.state(node: node, scope), node) }
+    public func check(node: String, seq: Int, payload: JSONValue) async -> NodeReply { await ask(.check(node: node, seq: seq, payload: payload, scope), node) }
+
+    private func ask(_ request: RunRequest, _ node: String) async -> NodeReply {
+        guard let body = try? await transport.call(request) else { return .offline }
+        return .read(body, node: node)
     }
 }

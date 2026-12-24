@@ -149,7 +149,7 @@ public enum SRPetModeRounds {
         case .dice: return SRPetModeDice(base: base)
         case .watch: return SRPetModeWatch(base: base)
         case .d20: return SRPetModeD20(base: base, prop: prop, need: stop.need)
-        case .unpack, .trim, .overlay, .dial, .join: return nil
+        case .ask, .unpack, .trim, .overlay, .dial, .join: return nil
         }
     }
 }

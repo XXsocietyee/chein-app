@@ -16,18 +16,24 @@ import UIKit
 
     static let waiting = "等你掷", rollingWord = "正在滚"
     private var landings: [CheckedContinuation<Void, Never>] = [], turns: [CheckedContinuation<Void, Never>] = []
-    private var run = 0, due: Int?, last: (x: Double, y: Double)?, travel = 0.0, nextShake = 40.0
+    private var run = 0, due: Int?, last: (x: Double, y: Double)?
+    /// 松了手正直着往下落：从多高落、落了几秒。这会儿还接得住、也扔得出去。
+    private var falling: (from: Double, seconds: Double)?
 
     init(skin: SRDieSkin, camera: DGCamera, luck: Int = 0) { motion = SRDieMotion(skin: skin, camera: camera, luck: luck) }
 
     // MARK: DGDieHandle
 
-    var onScreen: (x: Double, y: Double, radius: Double) { Self.onScreen(motion.position, SRDieMotion.radius, motion.camera) }
+    var onScreen: (x: Double, y: Double, radius: Double) { Self.onScreen(motion.middle, SRDieMotion.radius * motion.size, motion.camera) }
 
     func grab() {
-        guard motion.canGrab else { return }
-        motion.grab()
-        last = nil; travel = 0; nextShake = 40
+        // 正往下落就又被接住：它本来还算拎着，接着拎就是。
+        if motion.mode != .held || falling == nil {
+            guard motion.canGrab else { return }
+            motion.grab()
+        }
+        falling = nil
+        last = nil
         feel?.feel(.dieGrab, strength: 1)
         changed()
     }
@@ -36,26 +42,32 @@ import UIKit
         guard motion.mode == .held else { return }
         let dx = x - (last?.x ?? x), dy = y - (last?.y ?? y)
         last = (x, y)
-        travel += hypot(dx, dy)
-        if travel > nextShake { nextShake = travel + 46; feel?.feel(.dieShake, strength: min(1, hypot(dx, dy) / 30)) }
         motion.hold(x: x, y: y, dx: dx, dy: dy)
-        stage?.wake()
+        changed()
     }
 
     func toss(velocityX: Double, velocityY: Double) {
         guard motion.mode == .held || motion.canGrab else { return }
         run += 1
         due = nil
+        falling = nil
         motion.toss(velocityX: velocityX, velocityY: velocityY, seed: .random(in: .min ... .max))
         changed()
     }
 
+    /// 离宠物那颗远一点停：中间那条光路才数得清。
+    private var rivalRoom: [(x: Double, y: Double, radius: Double)] {
+        guard let at = stage?.rival?.onScreen else { return [] }
+        return [(at.x, at.y, at.radius + 52)]
+    }
+
     func settle(on face: Int, tense: Double) async {
-        if !motion.flying { toss(velocityX: 0, velocityY: 0) }
+        // 接着上次来的：刚放下就要停在那个数上，不再扔一遍。
+        if !motion.flying, motion.mode != .dropping { toss(velocityX: 0, velocityY: 0) }
         run += 1
         due = nil
-        let mine = run, avoid = stage?.rival.map { [$0.onScreen] } ?? []
-        // 画面没在跑、减弱动态、正在进场扔不出去：点数是定了的，直接摆好。
+        let mine = run, avoid = rivalRoom
+        // 画面没在跑、减弱动态、刚进场就有结果：点数是定了的，直接摆好。
         guard let stage, stage.live, !motion.reduced, motion.flying else {
             motion.place(face: face, avoid: avoid)
             changed()
@@ -80,11 +92,42 @@ import UIKit
         run += 1
         due = nil
         guard motion.mode != .hidden else { return }
+        goHome()
+        guard motion.mode == .returning else { return }
+        await withCheckedContinuation { landings.append($0) }
+    }
+
+    private func goHome() {
+        falling = nil
         motion.comeBack()
         if stage?.live != true { motion.reduced = true; motion.comeBack(); motion.reduced = stage?.reduced ?? false }
         changed()
-        guard motion.mode == .returning else { return }
-        await withCheckedContinuation { landings.append($0) }
+    }
+
+    /// 拎着停稳了松手：直着落下来，再转回原来朝人的那一面。没有结果要等。
+    func putDown() {
+        guard motion.mode == .held else { return }
+        run += 1
+        due = nil
+        guard stage?.live == true, !motion.reduced else { goHome(); return }
+        falling = (max(0, motion.position.y - motion.home.y), 0)
+        changed()
+    }
+
+    /// 往下落的一帧：手里那根皮筋的另一头照自由落体往下走，落到地了再转身。
+    private func fall(_ dt: Double) {
+        guard var f = falling else { return }
+        guard motion.mode == .held else { falling = nil; return }
+        f.seconds += dt
+        falling = f
+        let home = motion.home, height = max(0, f.from - 31 * f.seconds * f.seconds)
+        if height == 0, motion.position.y - home.y < 0.06 || f.seconds > 1 {
+            motion.body.kick(min(1, max(0.2, (124 * f.from).squareRoot() / 24)))
+            goHome()
+            return
+        }
+        let p = motion.camera.project(DGGround(distance: -home.z, x: home.x), height: home.y + height)
+        motion.hold(x: p.x, y: p.y, dx: 0, dy: 0)
     }
 
     func skip() {
@@ -102,15 +145,16 @@ import UIKit
     }
 
     func setLuck(_ count: Int, duration: Double, burn: Bool) {
-        let burning = burn && count < motion.body.luck
         motion.body.setLuck(count, duration: motion.reduced ? 0 : duration, burn: burn)
-        if burning { feel?.feel(.luckBurn, strength: 1) }
         changed()
     }
 
-    func setFace(_ text: String?) {
+    func setFace(_ text: String?) { setFace(text, duration: 0.24) }
+
+    /// 换字用几秒：平常 0.24；加成一颗接一颗飞进来时要快，不然上一个字还没长好就又换。
+    func setFace(_ text: String?, duration: Double) {
         if let text { stage?.prepare(text) }
-        motion.body.setText(text, duration: motion.reduced ? 0 : 0.24)
+        motion.body.setText(text, duration: motion.reduced ? 0 : duration)
         if motion.mode == .resting { spoken = text ?? String(motion.face) }
         changed()
     }
@@ -137,6 +181,8 @@ import UIKit
     /// falling：从上面掉下来；不然是从故事里飞进来，轻轻一放。
     func appear(falling: Bool) { motion.appear(falling: falling); changed() }
     func hide() { motion.hide(); changed() }
+    /// 拎着摇得多用力，0…1.1。
+    var charge: Double { motion.charge }
 
     /// 现在是不是轮到玩家动手：是就自己晃一下示范，五秒没动再晃。
     var inviting: Bool {
@@ -144,15 +190,35 @@ import UIKit
         set { motion.inviting = newValue; changed() }
     }
 
-    func canGrab(atX x: Double, y: Double) -> Bool { motion.canGrab && SRDieHand.touches(x: x, y: y, die: onScreen) }
+    /// 现在扔得出去吗：正飞回手里、正滚着的不行。
+    var canBeThrown: Bool { motion.canGrab || falling != nil }
+    /// 示范怎么摇：它自己左右晃 x 个场景单位，0 就是回原位。手一碰、在转身、在滚都不动。
+    func nod(_ x: Double) {
+        guard stage?.live == true, motion.nod(x) else { return }
+        stage?.wake()
+    }
+    /// 手机晃了一下还不到掷的力气：灯跟着荡。
+    func slosh(x: Double, y: Double) {
+        guard stage?.live == true else { return }
+        motion.slosh(x: x, y: y)
+        stage?.wake()
+    }
+
+    /// 骰子画小了，能按的地方不跟着小：原来那一圈照旧，再加上现在画着的这一圈。
+    /// 还在弹的时候从原处往上甩也认：脚下到现在这一整段都抓得到。
+    func canGrab(atX x: Double, y: Double) -> Bool {
+        let full = Self.onScreen(motion.position, SRDieMotion.radius, motion.camera), foot = Self.onScreen(motion.foot, SRDieMotion.radius, motion.camera)
+        return canBeThrown && (SRDieHand.touches(x: x, y: y, die: onScreen, foot: foot) || SRDieHand.touches(x: x, y: y, die: full, foot: foot))
+    }
 
     static func onScreen(_ p: DGVec3, _ radius: Double, _ camera: DGCamera) -> (x: Double, y: Double, radius: Double) {
         let s = camera.project(DGGround(distance: -p.z, x: p.x), height: p.y), d = max(0.5, -p.z - camera.push), h = p.y - DGCamera.eye, x = p.x - camera.pan
         return (s.x, s.y, radius * camera.focal / (d * d + h * h + x * x).squareRoot())
     }
 
-    fileprivate func step(_ dt: Double, demo: Bool) {
-        motion.step(dt, demo: demo)
+    fileprivate func step(_ dt: Double) {
+        fall(dt)
+        motion.step(dt)
         flush()
     }
 
@@ -168,6 +234,7 @@ import UIKit
             case .settled(let n): feel?.feel(.dieSettle, strength: 1); spoken = String(n); release(&landings)
             case .home: spoken = Self.waiting; release(&landings)
             case .turned: release(&turns)
+            case .shaken(let v): feel?.feel(.dieShake, strength: v)
             case .slow: break
             }
             onBeat?(b)
@@ -183,7 +250,7 @@ import UIKit
     /// 离开这一场：正滚着的直接收到结果，等着的人全放走。
     fileprivate func stop() {
         run += 1
-        if motion.mode == .rolling { motion.finish() } else if motion.flying, let due { motion.place(face: due, avoid: stage?.rival.map { [$0.onScreen] } ?? []) }
+        if motion.mode == .rolling { motion.finish() } else if motion.flying, let due { motion.place(face: due, avoid: rivalRoom) }
         flush()
         release(&landings)
         release(&turns)
@@ -215,12 +282,17 @@ import UIKit
 
     var number: Int { motion.number }
     var spot: DGGround { motion.spot }
+    var size: Double { motion.radius }
+    var shine: Double { min(1, motion.body.floorLight.shine) }
     var onScreen: (x: Double, y: Double, radius: Double) { SRDieController.onScreen(motion.position, motion.radius, motion.camera) }
 
     func hop(_ height: Double = 9) { motion.hop(height); stage?.wake() }
     func light(_ outcome: DGDieLight) { motion.light(outcome); stage?.wake() }
     func dim() { motion.dim(); stage?.wake() }
+    func shrink(_ size: Double) { motion.shrink(size); stage?.wake() }
     func setHeat(_ value: Double) { motion.heat = min(1, max(0, value)); stage?.wake() }
+    /// 被宠物推着在地上挪到 spot，用几秒；画面没在跑就直接到位。
+    func slide(to spot: DGGround, seconds: Double) { motion.slide(to: spot, seconds: stage?.live == true ? seconds : 0); stage?.wake() }
 
     func roll(to number: Int) async {
         run += 1
@@ -256,15 +328,23 @@ import UIKit
     let player: SRDieController
     private(set) var rival: SRDieRivalController?
     let skin: SRDieSkin
+    /// 脚下铺着哪张场景图；湿的那几张，两颗都在水里照出来。
+    let scene: SRScenePictures.Scene?
+    /// 输赢那一下场上暗了多少，水里的跟着暗。骰子那时候本来就在画，收干净才叫它再画一帧。
+    var dusk = 0.0 { didSet { if dusk == 0, oldValue != 0 { wake() } } }
     /// 和宠物、地面用同一个镜头。前后推拉时每一帧改它。
     var camera: DGCamera { didSet { if camera != oldValue { apply() } } }
+    /// 进场的镜头还没到：只改看过去的样子，骰子在场上的位置不动。
+    var entrance = SREntrancePose() { didSet { if entrance.eye != nil || oldValue.eye != nil { wake() } } }
+    var seen: DGCamera { entrance.camera(camera) }
     var reduced = false { didSet { if reduced != oldValue { apply() } } }
-    /// 旁白开着就不放示范。
-    var demo = true
     /// 没有 Metal 或者出了错：换静态画法，流程照走。
     @Published private(set) var still = false
     /// 静态画法跟着它重画。
     @Published private(set) var revision = 0
+
+    /// 每画一帧叫一次：宠物身上的光跟着。
+    var onDraw: (() -> Void)?
 
     fileprivate weak var clock: SRDieRenderer?
     /// 画面真的在跑。没在跑的时候什么都直接到结果，不会有人干等。
@@ -272,6 +352,7 @@ import UIKit
 
     init(look: DGLook, palette: DGPalette, camera: DGCamera, luck: Int = 0, rival number: Int? = nil) {
         skin = .make(look: look, palette: palette)
+        scene = SRScenePictures.scene(look, palette)
         self.camera = camera
         player = SRDieController(skin: skin, camera: camera, luck: luck)
         player.stage = self
@@ -312,8 +393,9 @@ import UIKit
     }
 
     fileprivate func step(_ dt: Double) -> SRDieTempo {
-        player.step(dt, demo: demo)
+        player.step(dt)
         rival?.step(dt)
+        onDraw?()
         let a = player.motion.tempo, b = rival?.motion.tempo ?? .still
         return a.rawValue > b.rawValue ? a : b
     }

@@ -127,7 +127,7 @@ public struct QZMatchPiece: Identifiable, Equatable, Sendable {
 
     /// 从下到上。
     public static func all(_ desk: QZMatchDesk, map: QZMatchMap, skin: Skin, screen: Double) -> [QZMatchPiece] {
-        let b = desk.board, l = b.layout, H = l.row * 2, marks = b.rows.indices.map { b.mark($0) }, done = b.isSettled
+        let b = desk.board, l = b.layout, H = l.row * 2, marks = b.rows.indices.map { b.mark($0) }, done = b.isSettled && !b.isEnded
         let left = l.left * 2, seam = l.seam * 2, right = (l.left + l.sheet) * 2, shift = b.shift * 2, rows = Double(b.rows.count)
         func put(_ v: inout [Float], _ at: Int, _ list: [Double]) { for (i, x) in list.enumerated() { v[at + i] = Float(x) } }
         func row(_ m: QZMatchBoard.Mark, slide: Double, contact: Double) -> [Double] {
@@ -160,7 +160,7 @@ public struct QZMatchPiece: Identifiable, Equatable, Sendable {
             if alpha < 0.01 { continue }
             let k = b.rows.firstIndex { $0.strip == i }
             var m = QZMatchBoard.Mark(), contact = l.row / 2, gap = s.x
-            if let k { m = marks[k]; contact = b.rows[k].contactY; gap += desk.strain(k) }
+            if let k { m = marks[k]; contact = b.rows[k].contactY }
             let reach: Double = m.near > 0 ? 132 : 60, lift = hint == i ? max(s.lift, 0.6) : s.lift, place = Double(s.slot)
             let ox = shift + gap * 2, oy = (s.y - place * l.row) * 2, fx = seam + ox - reach, fy = s.y * 2 - 60, open = max(0, gap) * 2, own = Double(i)
             var v = base
@@ -170,7 +170,9 @@ public struct QZMatchPiece: Identifiable, Equatable, Sendable {
             let frame = QZRect(x: fx / 2, y: fy / 2, width: (right - seam + reach + 60) / 2, height: l.row + 68)
             out.append(QZMatchPiece(id: i, frame: frame, values: v, lift: s.lift))
         }
-        return out.enumerated().sorted { ($0.element.lift, $0.offset) < ($1.element.lift, $1.offset) }.map(\.element)
+        // 一样高的从上往下画：下一行盖住上一行投下来的影子，合成整张以后行间才干净
+        func row(_ piece: QZMatchPiece) -> Int { b.strips.indices.contains(piece.id) ? b.strips[piece.id].slot : -1 }
+        return out.sorted { ($0.lift, row($0)) < ($1.lift, row($1)) }
     }
 
     /// 成品四周留多少。

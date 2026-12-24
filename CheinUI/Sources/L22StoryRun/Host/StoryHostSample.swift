@@ -1,4 +1,5 @@
 #if DEBUG && canImport(UIKit)
+import CheinDesign
 import SRCore
 import SRQuestions
 import SRSamples
@@ -18,20 +19,30 @@ import SwiftUI
         var config = LocalRun.Config()
         // 两站有得玩：收音机的旋钮，信箱的邮票
         config.petStops = [1: .object(["thing": .string("radio"), "part": .string("knob"), "play": .string("turn")]), 2: .object(["thing": .string("mailbox"), "part": .string("stamp"), "play": .string("toss"), "count": .number(3)])]
-        if case let .order(items, _) = QZSamples.short(.order).body { config.answers[3] = (.order, .array(items.map { .string($0.id) })) }
+        if case let .order(items, word) = QZSamples.short(.order).body { config.answers[3] = (.order, .array(items.map { .string($0.id) })); config.words[3] = word }
         server = LocalRunServer(config, dice: dice)
         self.pet = pet
         page = StoryRunPage(title: StorySample.title, subtitle: StorySample.subtitle, kicker: "城市剧情", facts: [StoryFact(.minutes, 90), StoryFact(.stops, 8)],
-                            firstStop: StoryFirstStop(name: "没有签的那一件"), chapters: StorySample.chapters(pet), ending: StorySample.plainEnding(pet),
+                            firstStop: StoryFirstStop(name: "没有签的那一件"), greeting: CheinCopy(zh: "我叫{pet}。路我熟，就是偶尔会走丢。", en: "I'm {pet}. I know the way. Mostly."), chapters: StorySample.chapters(pet), ending: StorySample.plainEnding(pet),
                             said: StorySample.said, account: "样例", run: UUID().uuidString)
     }
 
     func refresh() async {
-        guard let road = (try? await server.state())?.run?.road else { return }
+        guard let run = (try? await server.state())?.run else { return }
+        let road = run.road
         for id in 1...8 where road.over || id < road.now { if !isDone(id) { set(id, .done(answer(id))) } }
         if !road.over, state(road.now) == .locked(StorySample.lockedReason) { set(road.now, .open) }
         page.isFinished = road.over
+        var stops: [StoryToolsStop] = []
+        for chapter in page.chapters {
+            for case .stop(let s) in chapter.blocks.map(\.kind) { stops.append(StoryToolsStop(id: s.id, name: s.name, chapterID: chapter.id, done: isDone(s.id))) }
+        }
+        page.tools = StoryToolsRead(scope: "样例", topic: StorySample.title, stops: stops, run: run, pet: pet)
     }
+    func metersLeft(_ stop: Int) -> Int? { 140 }
+    func bearing(_ stop: Int) -> Double? { 35 }
+    func radar(_ stop: Int) -> StoryRadarSpot? { .sample() }
+    func guide(_ stop: Int) -> StoryNavGuide? { StoryNavGuide(turn: StoryNavTurn(.right, metres: 82, street: "渡口街"), metres: 140, minutes: 2) }
     func arrive(_ stop: Int) async {
         set(stop, .checking)
         try? await Task.sleep(for: .seconds(0.6))
@@ -66,6 +77,7 @@ import SwiftUI
 public struct StoryRunDemo: View {
     @State private var source: StoryHostSample
     @State private var store: RunStore
+    @State private var isBagOpen = false
     private let look: Look, palette: Palette, pet: Pet
 
     public init(look: Look = .stardust, palette: Palette = .standard, pet: Pet = .peng, dice: [Int] = [14, 19, 20]) {
@@ -75,7 +87,11 @@ public struct StoryRunDemo: View {
         self.look = look; self.palette = palette; self.pet = pet
     }
     public var body: some View {
-        StoryRunView(source: source, store: store, look: look, palette: palette, picked: pet.rawValue, outbox: QZMemoryOutbox(), actions: StoryRunActions(leave: {}))
+        StoryRunView(source: source, store: store, look: look, palette: palette, picked: pet.rawValue, outbox: QZMemoryOutbox(), actions: StoryRunActions(leave: {}, bag: { isBagOpen = true }))
+            .petBubbles(look)
+            .sheet(isPresented: $isBagOpen) {
+                StoryToolsSheet(kind: .bag, data: source.page.tools, onClose: { isBagOpen = false }).environment(\.storySkin, StorySkin(look, palette))
+            }
     }
 }
 

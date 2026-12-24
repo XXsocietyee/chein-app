@@ -64,9 +64,48 @@ final class ImageTests: XCTestCase {
     }
     func testRefusedAndOffline() { var b = board(); circle(&b, 0); b.setUnsent(true); run(&b, 3); XCTAssertTrue(b.isUnsent); XCTAssertTrue(b.isClosed); b.release(); run(&b, 1); XCTAssertEqual(b.stage, .play); XCTAssertTrue(b.stroke.isEmpty); XCTAssertEqual(b.spoiled[0], 0); XCTAssertEqual(submits(circle(&b, 0)), [0]) }
     func testReopening() { let b = board(confirmed: 2); XCTAssertEqual(b.stage, .settled); XCTAssertEqual(b.picked, 2); XCTAssertFalse(b.stroke.isEmpty) }
+    /// 点了一张没圈：两秒没动把那一张圈给他看，不交；一共最多两次，手一碰就收。
+    func testATapThenTwoStillSecondsCirclesThatPhoto() {
+        for width in [320.0, 375, 390, 430] { for look in Look.allCases {
+            let ar = [1.33, 0.75, 1, 1.5]; var b = QZImageBoard(items: ar.indices.map { QZItem(id: "o\($0)", text: "") }, layout: QZImageLayout(ratios: ar, context: QZContext(look: look, width: width)), look: look, reduced: false); b.isDice = true
+            let p = b.layout.photos[2]
+            b.down(x: p.x, y: p.y); b.up(); run(&b, 1.9); XCTAssertFalse(b.isDemonstrating, "\(look) \(width)")
+            run(&b, 1.1); XCTAssertTrue(b.isDemonstrating); let m = b.stroke.reduce(QZPoint(0, 0)) { QZPoint($0.x + $1.x / Double(b.stroke.count), $0.y + $1.y / Double(b.stroke.count)) }
+            XCTAssertEqual(b.layout.hit(m), 2, "圈的是点的那一张")
+            b.down(x: p.x, y: p.y); XCTAssertFalse(b.isDemonstrating, "手一碰就收"); b.up(); var third = false; for _ in 0..<540 { b.step(1 / 60); third = third || b.isDemonstrating }
+            XCTAssertFalse(third, "最多两次"); XCTAssertEqual(submits(b.takeCues()), [])
+        } }
+        var off = board(); let p = off.layout.photos[2]; off.down(x: p.x, y: p.y); off.up(); var shown = false; for _ in 0..<540 { off.step(1 / 60); shown = shown || off.isDemonstrating }; XCTAssertFalse(shown, "没开掷骰照旧")
+    }
+    /// 赢的那一刻照片不断：成品和题里收尾停住的那一刻摆在同一处、同样大，四种宽都一样，换过去看不出来。等照片也不会等到站卡又弹回来。
+    func testTheKeepsakeStandsWhereTheWinningPhotoStopped() {
+        XCTAssertLessThan(QZImageWait.limit, 1.5); XCTAssertGreaterThan(QZImageWait.limit, 0.5)
+        for width in [320.0, 375, 390, 430] { for look in Look.allCases {
+            let c = QZContext(look: look, width: width), ar = [1.33, 0.75, 1, 1.5], items = ar.indices.map { QZItem(id: "o\($0)", text: "") }
+            var d = QZImageDesk(items: items, ratios: ar, context: c, height: 844, phase: .playing); _ = d.choose(1)
+            _ = d.sync(phase: .sending, refusals: 0); XCTAssertNil(d.loop); let events = d.sync(phase: .right(QZVerdict(.right)), refusals: 0)
+            XCTAssertTrue(events.contains(.feel(.right))); let first = d.loop; XCTAssertNotNil(first, "这一刻就能先画成品")
+            for _ in 0..<240 { _ = d.tick(1 / 60) }
+            XCTAssertTrue(d.isSettled); XCTAssertEqual(d.loop, first, "演完还是同一份，先画的用得上")
+            guard let loop = first else { continue }
+            let p = loop.photo, m = d.board.camera, still = QZImageStill.place(loop, context: c), x = p.x * m.zoom + m.x, y = p.y * m.zoom + m.y
+            XCTAssertTrue(x > still.x && x < still.x + still.width && y > still.y && y < still.y + still.height, "\(look) \(width)")
+        } }
+    }
     func testDemoTakesTurnsAndNeverAnswers() {
         var b = board(); XCTAssertTrue(b.isDemonstrating); XCTAssertEqual(submits(run(&b, 5)), []); XCTAssertFalse(b.isDemonstrating); XCTAssertTrue(b.stroke.isEmpty); run(&b, 4.4); XCTAssertTrue(b.isDemonstrating, "五秒没动再来一次")
-        b.down(x: 5, y: 5); XCTAssertFalse(b.isDemonstrating); b.up(); var r = board(reduced: true); run(&r, 0.3); XCTAssertEqual(r.stroke.count, 66); run(&r, 3); XCTAssertTrue(r.stroke.isEmpty); run(&r, 9); XCTAssertFalse(r.isDemonstrating)
+        b.down(x: 5, y: 5); XCTAssertFalse(b.isDemonstrating); b.up(); var r = board(reduced: true); run(&r, 0.3); XCTAssertEqual(r.stroke.count, 66)
+        // 减弱动态：一直摆到手碰上；放开五秒没动，再摆下一张
+        let first = r.stroke; run(&r, 20); XCTAssertEqual(r.stroke, first); XCTAssertTrue(r.isDemonstrating)
+        r.down(x: 5, y: 5); XCTAssertFalse(r.isDemonstrating); r.up(); run(&r, 3); XCTAssertTrue(r.stroke.isEmpty); run(&r, 4); XCTAssertEqual(r.stroke.count, 66); XCTAssertNotEqual(r.stroke, first)
+    }
+    func testEndedBreaksThenStops() {
+        for look in Look.allCases { for reduced in [false, true] {
+            var b = board(look, reduced: reduced); let name = "\(look) \(reduced)"; circle(&b, 1); b.receive(QZVerdict(.ended)); let c = b.takeCues() + run(&b, 4)
+            XCTAssertEqual(c.filter { $0 == .refused }.count, 1, name); XCTAssertEqual(c.filter { $0 == .settled }.count, 1, name); XCTAssertFalse(c.contains(.right), name)
+            XCTAssertEqual(b.stage, .settled, name); XCTAssertEqual(b.won, 0, name); XCTAssertEqual(b.others, 1, name); XCTAssertGreaterThan(b.spoiled[1], 0, name); XCTAssertTrue(b.stroke.isEmpty, name)
+            XCTAssertEqual(submits(circle(&b, 2)), [], name + " 结束了不能再圈")
+        } }
     }
     func testOneOrNoPhotosDoesNotCrash() { for n in 0...1 { var b = board(ratios: Array(repeating: 1, count: n)); run(&b, 8); b.choose(0); XCTAssertEqual(b.isWaiting, n == 1) } }
 }

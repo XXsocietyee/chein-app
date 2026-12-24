@@ -29,6 +29,24 @@ public struct QZMatchView: View {
     }
 
     public var body: some View {
+        GeometryReader { geo in
+            table
+                .onAppear { model.screen = Double(geo.size.height); sync() }
+                .onChange(of: geo.size.height) { _, height in model.screen = Double(height); sync() }
+        }
+        .task(id: QZMatchModel.Key(context)) { await model.prepare(question, context) }
+        .onChange(of: phase) { sync() }
+        .onChange(of: question.confirmed) { sync() }
+        .onChange(of: context.refusals) { sync() }
+        .onChange(of: model.isReady) { sync() }
+        .onChange(of: pressing) { _, on in
+            // 手势被系统收走时没有 onEnded：当作没推
+            if !on, model.isTouching { send(model.up(cancelled: true)) }
+        }
+        .onDisappear { if model.isTouching { send(model.up(cancelled: true)) } }
+    }
+
+    private var table: some View {
         ZStack(alignment: .topLeading) {
             if let layout = model.layout, model.isReady {
                 TimelineView(.animation(minimumInterval: model.isQuiet ? 0.1 : 1.0 / 60, paused: model.isSettled)) { timeline in
@@ -42,33 +60,24 @@ public struct QZMatchView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task(id: QZMatchModel.Key(context)) { await model.prepare(question, context) }
-        .onChange(of: phase) { sync() }
-        .onChange(of: question.confirmed) { sync() }
-        .onChange(of: context.refusals) { sync() }
-        .onChange(of: model.isReady) { sync() }
-        .onChange(of: pressing) { _, on in
-            // 手势被系统收走时没有 onEnded：当作没推
-            if !on, model.isTouching { send(model.up(cancelled: true)) }
-        }
-        .onDisappear { if model.isTouching { send(model.up(cancelled: true)) } }
     }
 
-    private func sync() { send(model.sync(phase: phase, confirmed: question.confirmed, refusals: context.refusals)) }
+    private func sync() { send(model.sync(phase: phase, confirmed: question.confirmed, context: context)) }
     private func send(_ events: [QZEvent]) { for event in events { onEvent(event) } }
 
     // MARK: 手
 
     private func hand(_ layout: QZMatchLayout) -> some View {
         Color.clear
-            .frame(width: context.width, height: layout.row * Double(model.rowCount))
+            // 整张会往下让，手的这一层不动，多留出让开的那一截；点落在哪由 `QZMatchDesk` 换算
+            .frame(width: context.width, height: layout.row * Double(model.rowCount) + QZMatchYield.target(layout, message: QZShellLayout.messageHeight, screen: model.screen).y)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .local)
                     .updating($pressing) { _, state, _ in state = true }
                     .onChanged { value in
                         if model.isTouching {
-                            send(model.move(value.location))
+                            send(model.move(value.steady))
                         } else {
                             send(model.down(value.startLocation, phase: phase))
                         }
@@ -84,9 +93,12 @@ public struct QZMatchView: View {
 
     /// 每一行、每一条各是一个元素：点一下条拿起，再点一行放过去；也可以直接选推到哪一行。
     private func voices(_ layout: QZMatchLayout) -> some View {
-        ForEach(model.voices) { voice in
+        let place = model.place, middle = context.width / 2
+        return ForEach(model.voices) { voice in
+            let x = voice.strip == nil ? layout.left : layout.seam
+            let wide = voice.strip == nil ? layout.seam - layout.left : layout.left + layout.sheet - layout.seam
             Color.clear
-                .frame(width: voice.strip == nil ? layout.seam - layout.left : layout.left + layout.sheet - layout.seam, height: layout.row)
+                .frame(width: wide * place.scale, height: layout.row * place.scale)
                 .contentShape(Rectangle())
                 .accessibilityElement()
                 .accessibilityLabel(voice.label)
@@ -103,7 +115,7 @@ public struct QZMatchView: View {
                     }
                 }
                 .accessibilitySortPriority(voice.priority)
-                .offset(x: voice.strip == nil ? layout.left : layout.seam, y: layout.top + Double(voice.place) * layout.row)
+                .offset(x: middle + (x - middle) * place.scale, y: layout.top + place.y + Double(voice.place) * layout.row * place.scale)
         }
     }
 }
@@ -112,7 +124,11 @@ public struct QZMatchView: View {
 private struct QZMatchLive: View {
     let model: QZMatchModel, skin: Skin
     var body: some View {
-        if let desk = model.desk, let art = model.art { QZMatchTable(desk: desk, art: art, skin: skin) }
+        if let desk = model.desk, let art = model.art {
+            QZMatchTable(desk: desk, art: art, skin: skin)
+                .scaleEffect(CGFloat(desk.given.scale), anchor: .top)
+                .offset(y: CGFloat(desk.given.y))
+        }
     }
 }
 
@@ -140,6 +156,12 @@ final class QZMatchModel {
     private(set) var isReady = false
     private(set) var isQuiet = false
     private(set) var isSettled = false
+    /// 整张要让到哪：旁白的框跟着它。
+    private(set) var place = QZMatchYield()
+    /// 屏幕多高。画面量到以前先当成网页那么高。
+    @ObservationIgnored var screen = 844.0
+    /// 题面底下那句话多高。
+    @ObservationIgnored private var message = 0.0
     @ObservationIgnored private(set) var isTouching = false
     @ObservationIgnored private var question: QZQuestion?
     @ObservationIgnored private var made: Key?
@@ -168,7 +190,9 @@ final class QZMatchModel {
         guard let art = await QZMatchArt.load(fresh, context.look, screen: context.width), !Task.isCancelled else { return }
         if isTouching || !(desk?.isCalm ?? true) { waiting = (question, context); return }
         self.question = question; made = key; layout = fresh; self.art = art; last = nil
-        desk = QZMatchDesk(question: question, layout: fresh, context: context)
+        var table = QZMatchDesk(question: question, layout: fresh, context: context)
+        table.make(room: message, layout: fresh, screen: screen)
+        desk = table
         refresh()
         isReady = true
     }
@@ -191,8 +215,20 @@ final class QZMatchModel {
     func choose(row k: Int, phase: QZSession.Phase) -> [QZEvent] { change { $0.choose(row: k, phase: phase) } }
     func send(strip i: Int, to k: Int, phase: QZSession.Phase) -> [QZEvent] { change { $0.send(strip: i, to: k, phase: phase) } }
 
-    func sync(phase: QZSession.Phase, confirmed: QZPayload?, refusals: Int) -> [QZEvent] {
-        var events = change { $0.sync(phase: phase, confirmed: confirmed, refusals: refusals) }
+    func sync(phase: QZSession.Phase, confirmed: QZPayload?, context: QZContext) -> [QZEvent] {
+        let delay: Double
+        switch phase {
+        // 外壳过这么久才写出来
+        case let .wrong(v): message = QZMatchYield.height(v.reply, width: context.width, measure: QZMatchFont.measure(context.look)); delay = QZShellTime.wrongReplyDelay(.match, context.look)
+        // 「再交一次」占的也是那一处
+        case .unsent: message = QZShellLayout.messageHeight; delay = 0
+        default: message = 0; delay = 0
+        }
+        var events = change { desk in
+            let events = desk.sync(phase: phase, confirmed: confirmed, refusals: context.refusals)
+            if let layout = self.layout { desk.make(room: message, layout: layout, screen: screen, after: delay) }
+            return events
+        }
         // 打开就已经全合上了：没有收尾可演，直接说演完了
         if case .right = phase, isSettled, !toldSettled { toldSettled = true; events.append(.settled) }
         return events
@@ -226,6 +262,7 @@ final class QZMatchModel {
     private func refresh() {
         guard let desk, let question, case let .match(left, right) = question.body else { return }
         if isQuiet != desk.isQuiet { isQuiet = desk.isQuiet }
+        if place != desk.goal { place = desk.goal }
         if isSettled != desk.board.isSettled { isSettled = desk.board.isSettled }
         let next = QZMatchModel.voices(desk, left, right)
         if voices != next { voices = next }

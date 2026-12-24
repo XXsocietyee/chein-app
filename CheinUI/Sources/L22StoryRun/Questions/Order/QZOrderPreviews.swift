@@ -6,7 +6,7 @@ import SwiftUI
 #if DEBUG
 /// 假外壳：真的 `QZSession`，不联网，照设定回话。
 private struct QZOrderDemo: View {
-    enum Way { case open, playing, waiting, right, wrong, unsent, solved, peek, late, reopened }
+    enum Way { case open, playing, waiting, right, wrong, ended, unsent, solved, peek, late, reopened }
     var look: Look, way: Way = .open, long = false, reduced = false, width = 393.0, palette: Palette = .standard, hasWord = true
     @State private var session: QZSession?
 
@@ -15,8 +15,8 @@ private struct QZOrderDemo: View {
 
     private var question: QZQuestion {
         var q = long ? QZSamples.longest(.order) : QZSamples.short(.order)
-        if !hasWord, case let .order(items, _) = q.body { q.body = .order(items, word: nil) }
-        if way == .peek || way == .late || way == .reopened, case let .order(items, _) = q.body { q.body = .order(items, word: nil) }
+        if !hasWord, case let .order(items, _) = q.body { q.body = .order(items, word: nil); q.hasWord = false }
+        if way == .peek || way == .late || way == .reopened, case let .order(items, _) = q.body { q.body = .order(items, word: nil); q.hasWord = false }
         if way == .reopened { q.peek = Self.peek }
         if way == .solved { q.confirmed = QZSamples.answer(q.body) }
         return q
@@ -48,6 +48,7 @@ private struct QZOrderDemo: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(way == .waiting ? 600 : 1.5))
                 if way == .unsent { session?.offline(request.id); return }
+                if way == .ended, case let .order(ids) = payload { session?.receive(QZVerdict(.ended, wrongIDs: [ids[1]]), for: request.id, now: Date().timeIntervalSince1970); return }
                 if way == .peek || way == .reopened {
                     session?.receive(QZVerdict(.wrong, wrongIDs: ["s2", "s3", "s4"], peek: Self.peek), for: request.id, now: Date().timeIntervalSince1970)
                     return
@@ -84,6 +85,8 @@ private struct QZOrderDemo: View {
 #Preview("城市 等回执") { QZOrderDemo(look: .cyber, way: .waiting) }
 #Preview("星尘 没送到") { QZOrderDemo(look: .stardust, way: .unsent) }
 #Preview("末世 没送到") { QZOrderDemo(look: .survival, way: .unsent) }
+#Preview("没做对就结束") { QZOrderDemo(look: .paper, way: .ended) }
+#Preview("减弱动态 打开") { QZOrderDemo(look: .stardust, reduced: true) }
 #Preview("最长 375") { QZOrderDemo(look: .paper, long: true, width: 375) }
 #Preview("最长 440") { QZOrderDemo(look: .cyber, long: true, width: 440) }
 #Preview("减弱动态") { QZOrderDemo(look: .survival, way: .right, reduced: true) }

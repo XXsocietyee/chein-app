@@ -14,6 +14,9 @@ public struct QZMatchDesk: Equatable, Sendable {
     public private(set) var isUnsent = false
     /// 什么都没在动：可以少画几帧。
     public private(set) var isQuiet = false
+    /// 整张现在往下让了多少、缩了多少，和要让到哪。
+    public private(set) var given = QZMatchYield(), goal = QZMatchYield()
+    private var nextGoal: QZMatchYield?, nextAt = 0.0
     private var sawSending = false, sentAt = 0.0, refusals: Int, wasDragging = false, bitAt: [Int: Double] = [:], heldAt: [Int: Double] = [:], still = 0.0, throbAt = 0.0
 
     public init(question: QZQuestion, layout: QZMatchLayout, context: QZContext) {
@@ -31,11 +34,11 @@ public struct QZMatchDesk: Equatable, Sendable {
 
     public mutating func down(x: Double, y: Double, phase: QZSession.Phase) -> [QZEvent] {
         guard Self.canTouch(phase) else { return [] }
-        board.down(x: x - board.shift, y: y)
-        if board.isDragging { ripple(x - board.shift, y, 0.45) }
+        let p = local(x, y); board.down(x: p.x, y: p.y)
+        if board.isDragging { ripple(p.x, p.y, 0.45) }
         return touched(phase) + drain()
     }
-    public mutating func move(x: Double, y: Double) -> [QZEvent] { board.move(x: x - board.shift, y: y); return drain() }
+    public mutating func move(x: Double, y: Double) -> [QZEvent] { let p = local(x, y); board.move(x: p.x, y: p.y); return drain() }
     public mutating func up(cancelled: Bool = false) -> [QZEvent] { board.up(cancelled: cancelled); return drain() }
 
     /// 旁白：拿起、放下。
@@ -55,18 +58,35 @@ public struct QZMatchDesk: Equatable, Sendable {
     }
     private func touched(_ phase: QZSession.Phase) -> [QZEvent] { if case .wrong = phase { [.touched] } else { [] } }
 
+    /// 屏幕上的点 → 牌面上的点。`y` 从没让开时第一行的上沿算。照 kind.js 的 pt。
+    private func local(_ x: Double, _ y: Double) -> (x: Double, y: Double) {
+        let middle = (board.layout.sheet + 34) / 2
+        return ((x - middle) / given.scale + middle - board.shift, (y - given.y) / given.scale)
+    }
+
     // MARK: 外壳
+
+    /// 题面底下多了一句 `message` 点高的话（0 是没了），`delay` 秒以后才出来。`layout` 是现在摆着的那份。
+    public mutating func make(room message: Double, layout: QZMatchLayout, screen: Double, after delay: Double = 0) {
+        let to = QZMatchYield.target(layout, message: message, screen: screen)
+        if delay > 0 { nextGoal = to; nextAt = board.time + delay } else { nextGoal = nil; goal = to }
+        still = 0; isQuiet = false
+    }
 
     public mutating func sync(phase: QZSession.Phase, confirmed: QZPayload?, refusals count: Int) -> [QZEvent] {
         if count != refusals {
             refusals = count
             if pending != nil { letGo() }
         }
-        guard let pair = pending else { return drain() }
+        guard let pair = pending else {
+            // 没有正在等的就结束了：没有哪一对可弹，停住就行
+            if case .ended = phase { board.end() }
+            return drain()
+        }
         var known = false
         if case let .pairs(list)? = confirmed { known = list.contains(pair) }
         switch phase {
-        case let .right(v): answer(v)
+        case let .right(v), let .ended(v): answer(v)
         case _ where known: answer(QZVerdict(.step))
         case .sending: sawSending = true; unsent(false)
         case .unsent: sawSending = true; unsent(true)
@@ -84,7 +104,10 @@ public struct QZMatchDesk: Equatable, Sendable {
     // MARK: 每一帧
 
     public mutating func tick(_ dt: Double) -> [QZEvent] {
-        let before = board.strips, sheet = board.sheetX
+        let before = board.strips, sheet = board.sheetX, held = given
+        if let to = nextGoal, board.time >= nextAt { goal = to; nextGoal = nil }
+        // 全合上了就回到原位：外壳从那里接过成品
+        given.step(dt, to: board.finaleRow == nil ? goal : QZMatchYield(), reduced: board.reduced)
         guard board.step(dt) else { ripples = []; isQuiet = true; return drain() }
         // 外壳没接这一份（没变成等回执）：半秒后松开，不让它一直贴着。
         if pending != nil, !sawSending, board.time - sentAt > 0.5 { letGo() }
@@ -92,7 +115,7 @@ public struct QZMatchDesk: Equatable, Sendable {
         throb()
         ripples.removeAll { board.time - $0.at > 3 }
         var busy = board.isDragging || board.finaleRow != nil || !ripples.isEmpty || board.time < 1.5
-        if abs(sheet - board.sheetX) > 0.01 { busy = true }
+        if abs(sheet - board.sheetX) > 0.01 || held != given || nextGoal != nil { busy = true }
         for (a, b) in zip(before, board.strips) {
             if abs(a.x - b.x) + abs(a.y - b.y) > 0.02 || abs(a.turn - b.turn) > 0.0001 || a.lift != b.lift || a.alpha != b.alpha { busy = true }
         }
@@ -120,12 +143,6 @@ public struct QZMatchDesk: Equatable, Sendable {
     /// 没有哪一对正贴着、正弹开，也没在收尾：这时候重新排版不会丢东西。
     public var isCalm: Bool { pending == nil && board.finaleRow == nil && board.rows.allSatisfy { $0.bond == .open || $0.bond == .right } }
 
-    /// 等得比揭晓那一下还久：绷着劲轻轻抖，看不出对错。没送到就不抖了。
-    public func strain(_ k: Int) -> Double {
-        guard board.rows[k].bond == .waiting, !board.reduced, !isUnsent, let t = bitAt[k], board.time - t > 0.5 else { return 0 }
-        let beat: Double = switch board.look { case .paper: 31; case .survival: 74; case .stardust: 14; case .cyber: 90 }
-        return min(1, (board.time - t - 0.5) * 2) * 0.35 * (sin(board.time * beat) + 1)
-    }
     /// 减弱动态的示范：不动，只让该拿的那条最亮、浮起一点，别的暗下去。
     public var hintStrip: Int? {
         guard board.reduced, board.finaleRow == nil, !board.isDragging, board.selected == nil, pending == nil else { return nil }
@@ -168,7 +185,9 @@ public enum QZMatchPet {
     public static func petSpot(_ l: QZMatchLayout, height: Double) -> QZPetSpot {
         let rows = max(l.leftCells.count, l.rightCells.count); guard rows > 0 else { return QZPetSpot() }
         let last = max(l.rightCells.last?.lines.count ?? 0, l.leftCells.count == rows ? l.leftCells.last?.lines.count ?? 0 : 0)
-        let bottom = l.top + (Double(rows) - 0.5) * l.row + Double(last) * l.lineHeight / 2
+        // 它来的时候那句回应已经在了，整张按两行让开算
+        let give = QZMatchYield.target(l, message: QZShellLayout.messageHeight, screen: height)
+        let bottom = l.top + give.y + ((Double(rows) - 0.5) * l.row + Double(last) * l.lineHeight / 2) * give.scale
         return QZPetSpot(right: 4, bottom: 0, scale: height - bottom < 46 ? 0.54 : 0.9)
     }
 }

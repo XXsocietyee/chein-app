@@ -23,6 +23,8 @@ public struct StoryRunSnapshot: Equatable, Sendable {
     public var start: DieResult?, mid: DieResult?, end: DieResult?
     /// 此刻能掷哪一颗。只听服务器的 canRoll，不自己数站数。
     public var rollable: RollSpot?
+    /// 句尾那颗小骰子点得动：路上可以掷；开局或者重掷问到一半收起来了，点了接着。
+    public var canOpenDie: Bool { rollable == .mid || phase == .start || phase == .points || phase == .ask }
     /// nil：服务器没给（没有掷骰的主题）。
     public var road: RunState.Road?
     public var finished: Bool
@@ -86,7 +88,7 @@ public struct StorySide: Identifiable, Equatable, Sendable {
 public struct StoryBlock: Identifiable, Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case text(String)
-        case image(URL?, alt: String, aspect: Double)
+        case image(URL?, alt: String, aspect: Double) // aspect 写 0：按原图长宽放全，不裁
         case stop(StoryStop)
         case side(StorySide)
         case roll(DieResult)          // 掷过的骰子，跟在句尾

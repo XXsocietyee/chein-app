@@ -39,7 +39,7 @@ final class SpellDeskTests: XCTestCase {
         for t in all.tube {
             var a = [Float](repeating: 0, count: all.side * all.side)
             for b in t.bars { for y in b[1]..<b[1] + b[3] { for x in b[0]..<b[0] + b[2] { a[y * all.side + x] = 1 } } }
-            let o = QZSpellTubes.tube(a, side: all.side)
+            let o = QZSpellTubes.tube(a, width: all.side, height: all.side)
             XCTAssertEqual(o.reduce(0.0) { $0 + Double($1) }, t.sum, accuracy: 0.5, t.char); XCTAssertEqual(o.filter { $0 > 0.12 }.count, t.on, t.char)
             for p in t.at { XCTAssertEqual(Double(o[Int(p[1]) * all.side + Int(p[0])]), p[2], accuracy: 0.001, t.char) }
         }
@@ -129,6 +129,15 @@ final class SpellDeskTests: XCTestCase {
         d.rewire(plate.write(d.letters, SpellBars()), plate: plate); _ = d.rubAll(phase: .playing); XCTAssertEqual(asked(&d).count, 1)
         _ = d.sync(phase: .sending, refusals: 0); _ = d.sync(phase: .wrong(QZVerdict(.wrong, wrongIDs: ["1"])), refusals: 0); run(&d, 1.5)
         let on = try XCTUnwrap(d.tubes).cells.map { !$0.isEmpty && $0.allSatisfy(\.isOn) }; XCTAssertEqual(on, [true, false, true])
+    }
+    /// 灯管碰到一点整段都亮：字全亮了就交，不用再擦满面积。
+    func testOneTouchLightsTheWholeTubeAndAsks() throws {
+        var d = try desk(.cyber), plate = QZSpellPlate(layout: d.layout, look: .cyber); run(&d, 2.5)
+        _ = d.choose(tile: 0, phase: .playing); d.rewire(plate.write(d.letters, SpellBars()), plate: plate)
+        XCTAssertEqual(d.tubes?.lit(2), 0); XCTAssertEqual(asked(&d).count, 0, "一下没碰，不交")
+        let c = d.layout.cells[2].frame, x = c.x + c.width / 2, y = c.y + c.height / 2
+        _ = d.down(x: x - 6, y: y, phase: .playing); for k in 0...12 { _ = d.move(x: x - 6 + Double(k), y: y); run(&d, 1.0 / 60) }; _ = d.up(x: x + 6, y: y)
+        XCTAssertEqual(d.tubes?.lit(2), 1); XCTAssertEqual(asked(&d).count, 1)
     }
     func testFrameHasTheSizeTheShaderReads() throws {
         for look in Look.allCases { for q in [QZSamples.short(.spell), QZSamples.longest(.spell)] {

@@ -17,14 +17,14 @@ public struct QZOrderView: View {
     /// 答错时宠物站哪。`sag` 是缝裂开以后最下面那条掉了多少，不知道就按全裂开算。
     public static func petSpot(question: QZQuestion, context: QZContext, screen: Double, sag: Double? = nil) -> QZOrderPetSpot {
         guard case let .order(items, _) = question.body else { return QZOrderPetSpot(right: context.width - 118, bottom: 0, isTight: false) }
-        let layout = QZOrderFace.layout(items.map(\.text), context)
+        let layout = QZOrderFace.layout(items.map(\.text), context, hasWord: question.hasWord)
         return QZOrderPet.spot(layout: layout, sag: sag ?? 7 * Double(items.count - 1), screen: screen, reduced: context.reduced)
     }
 
     /// 长合以后那一整张的上沿：外壳从这里接过成品，不跳。
     static func keepsakeTop(question: QZQuestion, context: QZContext) -> Double? {
         guard case let .order(items, _) = question.body else { return nil }
-        return QZOrderFace.layout(items.map(\.text), context).top - QZOrderLayout.pad
+        return QZOrderFace.layout(items.map(\.text), context, hasWord: question.hasWord).top - QZOrderLayout.pad
     }
 
     public var body: some View {
@@ -41,11 +41,11 @@ public struct QZOrderView: View {
         guard model == nil, case let .order(items, word) = question.body, !items.isEmpty else { return }
         var done: [String]?
         if phase.isOver, case let .order(ids)? = question.confirmed, Set(ids) == Set(items.map(\.id)), ids.count == items.count { done = ids }
-        let made = QZOrderModel(items: items, word: word, peek: question.peek, confirmed: done, phase: phase, context: context)
+        let made = QZOrderModel(items: items, word: word, peek: question.peek, confirmed: done, hasWord: question.hasWord, phase: phase, context: context)
         made.send = onEvent
         model = made
         // 重进时已经做完了，没有收尾可演
-        if done != nil { onEvent(.settled) }
+        if done != nil { onEvent(.settled) } else if case .ended = phase { made.update(phase) }
     }
 }
 
@@ -64,7 +64,7 @@ private struct QZOrderBench: View {
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .local)
                 .updating($isTouching) { _, state, _ in state = true }
-                .onChanged { model.touch($0.startLocation, $0.location) }
+                .onChanged { model.touch($0.startLocation, $0.steady) }
                 .onEnded { _ in model.release() }
         )
         // 被系统打断时没有 onEnded，靠它松手
@@ -89,7 +89,7 @@ private struct QZOrderScene: View {
             if model.board.stage != .settled {
                 ForEach(model.board.strips, id: \.id) { strip in
                     QZOrderStripView(model: model, strip: strip, isUnsent: isUnsent)
-                        .zIndex(model.held == strip.index ? 20 : strip.lift >= 0.05 ? 10 : 0)
+                        .zIndex(model.held == strip.index ? 20 : strip.lift >= 0.05 ? 10 : Double(strip.slot) * 0.01)
                 }
             }
             if isWhole { whole.zIndex(30) }
@@ -188,17 +188,13 @@ private struct QZOrderScene: View {
         let board = model.board, t = time - model.stageAt, waits = model.isWaiting && !isUnsent, works = model.isWorking
         let seen: Double = switch board.stage {
         case .enter: min(1, max(0, (t - 0.35) / 0.3))
-        case .show, .play, .fallen: 1
+        case .show, .play, .fallen, .over: 1
         case .right: context.reduced ? 0 : min(1, max(0, 1 - t / 0.3))
         case .fuse, .settled: 0
         }
-        var x = board.toolX, y = model.toolY
-        if look == .survival, !context.reduced { y -= 7 * (1 - min(1, model.hit)) * (works ? 1 : 0.4) }
-        // 等回执：停在缝前面，手没闲着
-        if waits, !context.reduced {
-            x += look == .cyber ? 0 : sin(time * 5) * 5
-            if look == .survival { y -= abs(sin(time * 6)) * 5 }
-        }
+        let x = board.toolX
+        var y = model.toolY
+        if look == .survival, !context.reduced { y -= 7 * (1 - min(1, model.hit)) * (works && board.stage != .show ? 1 : 0.4) }
         if isUnsent { y -= 10 }
         let art = QZOrderToolArt(look: look, palette: context.palette, column: layout.column)
         let bright: Double = context.reduced ? 1 : isUnsent ? 0.25 : works ? 0.85 + 0.15 * sin(time * 61) : 0.72 + 0.28 * sin(time * 2.4)
@@ -210,7 +206,7 @@ private struct QZOrderScene: View {
             }
         }
         .frame(width: art.width, height: QZOrderToolArt.height)
-        .rotationEffect(.degrees(isUnsent ? -7 : 0), anchor: UnitPoint(x: 0.5, y: QZOrderToolArt.contact / QZOrderToolArt.height))
+        .rotationEffect(.radians(isUnsent ? -0.122 : look == .paper && !context.reduced ? max(-0.12, min(0.12, board.toolLag * 0.01)) : 0), anchor: UnitPoint(x: 0.5, y: QZOrderToolArt.contact / QZOrderToolArt.height))
         .opacity(seen * (isUnsent ? 0.6 : 1))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
@@ -231,11 +227,13 @@ private struct QZOrderStripView: View {
     var body: some View {
         let context = model.context, look = context.look, layout = model.layout, board = model.board, skin = context.skin, ink = QZOrderInk(skin)
         let pad = QZOrderLayout.pad, wide = layout.width + pad * 2, tall = layout.row + pad * 2, shift = board.shift(strip)
+        let last = max(board.wordAt, model.trace.rows[strip.index].filter { $0 < QZOrderTrace.never }.max() ?? 0)
+        let flick = board.time - last < 0.3 && !context.reduced ? 0.6 + 0.4 * sin(board.time * 50) : 1
         let rows = model.trace.rows[strip.index].count, touched = model.trace.rows[strip.index].contains { $0 < QZOrderTrace.never }
         let shows = board.wordAt >= 0, shape = QZOrderShape(look: look, width: layout.width, height: layout.row)
         ZStack {
             if look != .cyber {
-                shape.fill(Color.black).blur(radius: 4.5)
+                shape.fill(Color.black).blur(radius: 9)
                     .opacity((look == .paper ? 0.13 : look == .survival ? 0.34 : 0.36) + strip.lift * 0.2)
                     .offset(x: strip.lift * 3, y: 2 + strip.lift * 8)
             }
@@ -250,7 +248,7 @@ private struct QZOrderStripView: View {
             if look == .cyber, shows, touched, !strip.dead {
                 QZOrderHalo(word: model.word, layout: layout, height: layout.row, shift: shift, color: ink.tube).equatable()
                     .blendMode(.plusLighter)
-                    .opacity(0.75 * min(1, max(0, (board.front - strip.y) / layout.row)) * min(1, max(0, (board.time - board.wordAt) / 0.35)))
+                    .opacity(0.75 * flick * min(1, max(0, (board.front - strip.y) / layout.row)) * min(1, max(0, (board.time - board.wordAt) / 0.35)))
             }
             QZOrderWords(rows: [layout.lines[strip.index]], look: look, layout: layout, color: ink.text).equatable()
             if look == .cyber, strip.lift > 0.01 { shape.stroke(Color(skin.ink).opacity(0.7 * strip.lift), lineWidth: 1.4) }
@@ -260,7 +258,7 @@ private struct QZOrderStripView: View {
         .opacity(strip.alpha)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.items[strip.index].text)
-        .accessibilityValue(QZOrderVoice.place(slot: strip.slot, count: model.count, isBroken: board.stage == .fallen && board.cracks[strip.slot] != nil))
+        .accessibilityValue(QZOrderVoice.place(slot: strip.slot, count: model.count, isBroken: board.cracks[strip.slot] != nil))
         .accessibilityAddTraits(model.held == strip.index ? .isSelected : [])
         .accessibilityActions {
             if strip.slot > 0 { Button("上移") { model.place(strip.index, at: strip.slot - 1) } }
@@ -280,16 +278,11 @@ private struct QZOrderStripView: View {
         return 0.012 * min(1, max(0, (board.time - since) / 0.08))
     }
 
-    /// 拎起来往上抬；末世还会震。示范时第二条自己抬一下：条也能动。
+    /// 拎起来往上抬；示范时第二条自己抬一下：条也能动。
     private func rise(_ look: Look, _ board: QZOrderBoard, _ reduced: Bool) -> Double {
         var y = -strip.lift * (look == .survival ? 2 : 5)
         guard !reduced else { return y }
-        if look == .survival { y += sin(board.time * 90 + Double(strip.index)) * model.jolt * 1.1 }
         if look == .stardust { y += sin(board.time * 1.5 + Double(strip.slot) * 1.1) * strip.lift * 1.6 }
-        if board.stage == .show, strip.slot == 1 {
-            let u = min(1, max(0, (board.time - model.stageAt - 0.3) / 0.6))
-            y -= sin(u * .pi) * 9
-        }
-        return y
+        return y - board.hop(strip)
     }
 }

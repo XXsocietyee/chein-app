@@ -69,13 +69,16 @@ struct QZOrderWords: View, Equatable {
     var rows: [[String]], look: Look, layout: QZOrderLayout, color: RGBA
 
     var body: some View {
-        let nudge = QZOrderEdge.y(60, look) * 0.6, font = Font(QZOrderFace.text(look, layout.fontSize))
+        let nudge = QZOrderEdge.y(60, look) * 0.6, font = Font(QZOrderFace.text(look, layout.fontSize)), ruler = QZOrderFace.measure(look)
+        let placed: [[[QZOrderLayout.Piece]]] = rows.map { lines in lines.map { line in QZOrderLayout.pieces(line) { ruler($0, layout.fontSize) } } }
         Canvas { c, _ in
-            for (n, lines) in rows.enumerated() {
+            for (n, lines) in placed.enumerated() {
                 let start = QZOrderLayout.pad + Double(n) * layout.row + (layout.row - Double(lines.count) * layout.lineHeight) / 2 + nudge
                 for (k, line) in lines.enumerated() {
-                    c.draw(Text(line).font(font).foregroundStyle(Color(color)),
-                           at: CGPoint(x: QZOrderLayout.pad + layout.textX, y: start + (Double(k) + 0.5) * layout.lineHeight), anchor: .leading)
+                    for piece in line {
+                        c.draw(Text(piece.text).font(font).foregroundStyle(Color(color)),
+                               at: CGPoint(x: QZOrderLayout.pad + layout.textX + piece.x, y: start + (Double(k) + 0.5) * layout.lineHeight), anchor: .leading)
+                    }
                 }
             }
         }
@@ -123,14 +126,19 @@ struct QZOrderHalo: View, Equatable {
     var word: Path, layout: QZOrderLayout, height: Double, shift: Double, color: RGBA
 
     var body: some View {
-        let p = QZOrderLayout.pad, shape = word.offsetBy(dx: p, dy: p - shift)
+        let p = QZOrderLayout.pad, far = 48.0
+        // 每条只拿自己那截字去化开，往外散，不在条边上切
+        let glow = word.offsetBy(dx: p, dy: p - shift).fill(Color(color))
+            .frame(width: layout.width + p * 2, height: height + p * 2)
+            .clipped()
+            .padding(far)
+            .blur(radius: 14.6)
         ZStack {
-            shape.fill(Color(color)).blur(radius: 6).opacity(0.7)
-            shape.fill(Color(color)).blur(radius: 16)
+            glow
+            glow.opacity(0.5).blendMode(.plusLighter)
         }
-        .frame(width: layout.width + p * 2, height: height + p * 2)
-        .clipped()
         .drawingGroup()
+        .padding(-far)
     }
 }
 
@@ -145,10 +153,11 @@ struct QZOrderWhole: View {
         ZStack {
             QZOrderPaper(look: look, palette: palette, width: layout.width, height: layout.height, index: 0, isWhole: true).equatable()
             if look == .cyber {
-                QZOrderHalo(word: word, layout: layout, height: layout.height, shift: 0, color: ink.tube).equatable().blendMode(.plusLighter).opacity(0.85)
+                QZOrderHalo(word: word, layout: layout, height: layout.height, shift: 0, color: ink.tube).equatable()
+                    .clipShape(QZOrderShape(look: look, width: layout.width, height: layout.height)).blendMode(.plusLighter).opacity(0.85)
             }
             QZOrderReveal(look: look, skin: skin, layout: layout, word: word, height: layout.height, shift: 0, index: 0, isWhole: true)
-            QZOrderWords(rows: lines, look: look, layout: layout, color: look == .stardust ? RGBA(0xe6e6e2) : ink.text).equatable()
+            QZOrderWords(rows: lines, look: look, layout: layout, color: look == .stardust ? QZOrderInk.developed : ink.text).equatable()
             if look == .survival { QZOrderGold(layout: layout, progress: gold, color: skin.gold) }
         }
         .frame(width: layout.width + QZOrderLayout.pad * 2, height: layout.height + QZOrderLayout.pad * 2)
@@ -192,7 +201,7 @@ public struct QZOrderKeepsake: View {
         }
         let letters = QZOrderWord(given)
         texts = items.map(\.text)
-        layout = QZOrderFace.layout(texts, context)
+        layout = QZOrderFace.layout(texts, context, hasWord: question.hasWord)
         word = QZOrderFace.word(letters, layout, context.look)
         spoken = QZOrderVoice.right(given)
     }

@@ -135,7 +135,7 @@ final class OrderPeekTests: XCTestCase {
             b.receive(QZVerdict(.wrong, wrongIDs: missed, peek: peek))
             XCTAssertGreaterThanOrEqual(b.wordAt, 0); XCTAssertEqual(b.word, "开门")
             run(&b, 0.4)
-            XCTAssertTrue(b.cracks.isEmpty, "\(look) 字还没浮出来就过去了"); XCTAssertLessThan(b.front, b.layout.top + b.layout.row)
+            XCTAssertTrue(b.cracks.isEmpty, "\(look) 字还没浮出来就裂了")
             run(&b, 3)
             XCTAssertEqual(b.stage, .fallen); XCTAssertEqual(b.cracks.keys.sorted(), [1, 2, 3])
             // 再来一次：字已经在了，不用等
@@ -194,5 +194,26 @@ final class OrderPeekTests: XCTestCase {
         let pieces = b.strips.map { b.shift($0) }
         b.receive(QZVerdict(.right)); XCTAssertEqual(b.word, "开门", "露过的就是它，不用等")
         XCTAssertEqual(b.strips.map { b.shift($0) }, pieces); run(&b, 7); XCTAssertEqual(b.stage, .settled)
+    }
+
+    /// 作者没填大词：不留那一栏，字更宽；排对了也不等词，接着长合。
+    func testWithoutAWordTheTextTakesTheRoom() throws {
+        let texts = ["姑娘坐下来，按了录音", "船笛响了，她跑下船去", "座位空了，带子还在转", "有人捡起它，送到这儿"], items = texts.enumerated().map { QZItem(id: "s\($0.offset)", text: $0.element) }
+        for look in Look.allCases {
+            let c = QZContext(look: look, width: 390, top: 190, bottom: 804), wide = QZOrderLayout(texts: texts, word: nil, hasWord: false, context: c, measure: measure), narrow = QZOrderLayout(texts: texts, word: nil, context: c, measure: measure)
+            XCTAssertFalse(wide.hasWord); XCTAssertTrue(narrow.hasWord); XCTAssertLessThan(wide.column, narrow.column); XCTAssertGreaterThanOrEqual(wide.fontSize, narrow.fontSize, "\(look)")
+            XCTAssertEqual(wide.lines.map { $0.joined() }, texts)
+            for (word, waits) in [(false, false), (true, true)] {
+                var b = QZOrderBoard(items: items, layout: word ? narrow : wide, look: look, reduced: true)
+                run(&b, 0.3); ask(&b)
+                b.receive(QZVerdict(.right))
+                XCTAssertEqual(b.wordAt < 0, waits, "\(look) 没填就不等词")
+                XCTAssertNil(b.word)
+            }
+        }
+    }
+    func testTheServerSaysWhetherThereIsAWord() throws {
+        func kit(_ extra: String) throws -> QZKit? { QZKit("sort", config: try JSONDecoder().decode(JSONValue.self, from: Data((#"{"prompt":"先后","items":[{"id":"a","label":"甲"},{"id":"b","label":"乙"}]"# + extra + "}").utf8)), id: "1") }
+        XCTAssertEqual(try kit(#","hasWord":true"#)?.question.hasWord, true); XCTAssertEqual(try kit("")?.question.hasWord, false, "没有这个字段就是没填")
     }
 }

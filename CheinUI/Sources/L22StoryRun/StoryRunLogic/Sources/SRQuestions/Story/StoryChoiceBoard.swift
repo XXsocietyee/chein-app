@@ -157,11 +157,10 @@ public struct QZStoryBoard: Equatable, Sendable {
         for k in runs.indices { if case let .option(j) = runs[k].kind { let g = j == current ? 0 : smooth(p) * 0.62; runs[k].gone += (g - runs[k].gone) * min(1, dt * 9) } }
         demonstrate(busy)
     }
-    /// 没动手的时候，几句轮流往前探一小截；动过手的，五秒没再动又来。
+    /// 没动手的时候，几句轮流往前探一小截，一共两次；动过手就不来。
     private mutating func demonstrate(_ busy: Bool) {
-        let wait = upAt < 0 ? 1.4 : 5.0
-        guard !busy, !reduced, current == nil, idle > wait else { return }
-        let q = (idle - wait) / 2.6, turn = Int(q) % max(1, scene.options.count), e = q - q.rounded(.down)
+        guard !busy, !reduced, upAt < 0, current == nil, idle > 1.4 else { return }
+        let q = min(Double(QZStill.demos) - 0.001, (idle - 1.4) / 2.6), turn = Int(q) % max(1, scene.options.count), e = q - q.rounded(.down)
         for k in runs.indices { guard case let .option(i) = runs[k].kind else { continue }
             let g = i == turn && e < 0.62 ? sin(.pi * smooth(e / 0.62)) * min(46, runs[k].length - runs[k].head - 8) : 0, s = runs[k].head + max(0, g)
             stamp(k, runs[k].written, s); runs[k].written = s

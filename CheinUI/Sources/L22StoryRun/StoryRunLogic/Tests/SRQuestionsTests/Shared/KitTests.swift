@@ -17,10 +17,13 @@ final class KitTests: XCTestCase {
         XCTAssertEqual(p.question.body.kind, .image)
     }
 
-    func testWhatIsNotOneOfTheSevenGoesToTheOldScreen() {
+    func testWhatIsNotOneOfTheSevenGoesToTheOldScreen() throws {
         let two = #""options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"}]"#
-        for more in [#""multi":true"#, #""table":{"rows":[1]}"#, #""audioUrl":"https://x.test/a.mp3""#, #""imageUrl":"https://x.test/a.jpg""#] { XCTAssertNil(kit("qa", "{\"mode\":\"PICK\",\(two),\(more)}"), more) }
+        for more in [#""audioUrl":"https://x.test/a.mp3""#, #""imageUrl":"https://x.test/a.jpg""#] { XCTAssertNil(kit("qa", "{\"mode\":\"PICK\",\(two),\(more)}"), more) }
         XCTAssertNotNil(kit("qa", "{\"mode\":\"PICK\",\(two),\"multi\":false,\"table\":null,\"audioUrl\":\"\"}"))
+        // 表和选项对不上，当普通选择题；对得上才带着表
+        XCTAssertNil(try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\(two),\"table\":{\"rows\":[1]}}")).question.table)
+        XCTAssertNotNil(kit("qa", "{\"mode\":\"PICK\",\(two),\"table\":{\"columns\":[\"人\",\"哪天\"],\"rows\":[{\"id\":\"a\",\"cells\":[\"甲\",\"周一\"]},{\"id\":\"b\",\"cells\":[]}]}}")?.question.table)
         XCTAssertNil(kit("qa", #"{"mode":"PICK","options":[{"id":"a","label":"甲","img":"https://x.test/a.jpg"},{"id":"b","label":"乙"}]}"#), "只有一半有图")
         XCTAssertNil(kit("qa", #"{"mode":"PICK","options":[{"id":"a","label":"甲"},{"id":"a","label":"乙"}]}"#), "编号重了")
         XCTAssertNil(kit("qa", #"{"mode":"PICK","options":[{"id":"1","label":"1"},{"id":"2","label":"2"},{"id":"3","label":"3"},{"id":"4","label":"4"},{"id":"5","label":"5"},{"id":"6","label":"6"},{"id":"7","label":"7"}]}"#), "竹简画不下七句")
@@ -28,6 +31,29 @@ final class KitTests: XCTestCase {
         XCTAssertNil(kit("hangman", #"{"inputMode":"keyboard","pool":["甲"],"slots":[{"i":0,"kind":"BLANK"}]}"#))
         XCTAssertNil(kit("sort", #"{"items":[{"id":"a","label":"甲"}]}"#)); XCTAssertNil(kit("sort", #"{"items":[{"id":"a","img":"https://x.test/a.jpg"},{"id":"b","label":"乙"}]}"#))
         XCTAssertNil(kit("match", #"{"left":[{"id":"a"},{"id":"b"}],"right":[{"id":"1"}]}"#)); XCTAssertNil(kit("photo", "{}")); XCTAssertNil(kit("qa", "null"))
+    }
+
+    /// 多选：交 optionIds，按选项的顺序；不判对错的照旧当单选；选项是图的还走现有画面。
+    func testMulti() throws {
+        let two = #""options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"},{"id":"c","label":"丙"}]"#
+        let k = try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\"multi\":true,\(two)}"))
+        XCTAssertTrue(k.question.isMulti); XCTAssertEqual(k.question.body.kind, .choice)
+        XCTAssertEqual(k.whole(.picks(["c", "a"])), .init(action: "SUBMIT_QA", payload: ["optionIds": str(["a", "c"])]))
+        XCTAssertNil(k.whole(.picks([]))); XCTAssertNil(k.whole(.picks(["a", "a"]))); XCTAssertNil(k.whole(.picks(["x"]))); XCTAssertNil(k.whole(.pick(index: 0, optionID: "a")), "多选不收单个")
+        let single = try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\"multi\":true,\"judge\":false,\(two)}"))
+        XCTAssertFalse(single.question.isMulti); XCTAssertNil(single.whole(.picks(["a"])), "单选不收几个")
+        XCTAssertNil(kit("qa", #"{"mode":"PICK","multi":true,"options":[{"id":"a","img":"https://x.test/a.jpg"},{"id":"b","img":"https://x.test/b.jpg"}]}"#))
+        let done = try XCTUnwrap(kit("qa", "{\"mode\":\"PICK\",\"multi\":true,\"attempts\":1,\"passed\":true,\"lastOptionIds\":[\"c\",\"a\"],\(two)}"))
+        XCTAssertEqual(done.passed?.outcome, .right); XCTAssertEqual(done.answer, .picks(["a", "c"]))
+    }
+
+    /// 又多选又有表格：当多选，不当表格（小程序 contract.js 的 tableOf）；不判对错的也不当表格。
+    func testMultiWithTableIsMulti() throws {
+        let both = #""mode":"PICK","multi":true,"options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"}],"table":{"columns":["人","哪天"],"rows":[{"id":"a","cells":["甲","周一"]},{"id":"b","cells":["乙","周二"]}]}"#
+        let k = try XCTUnwrap(kit("qa", "{\(both)}"))
+        XCTAssertNil(k.question.table); XCTAssertTrue(k.question.isMulti); XCTAssertEqual(k.question.body.kind, .choice)
+        let single = try XCTUnwrap(kit("qa", "{\(both),\"judge\":false}"))
+        XCTAssertNil(single.question.table); XCTAssertFalse(single.question.isMulti)
     }
 
     func testSpellFromBothKits() throws {
@@ -70,6 +96,18 @@ final class KitTests: XCTestCase {
         XCTAssertEqual(out.passed?.outcome, .ended); XCTAssertEqual(out.answer, .pick(index: 0, optionID: "a"), "摆玩家自己选的，不摆答案")
         let mid = try XCTUnwrap(kit("qa", "{\(q),\"attempts\":1,\"lastFeedback\":\"再看看\"}")); XCTAssertNil(mid.passed); XCTAssertTrue(mid.missedBefore)
         XCTAssertEqual(QZKit.verdict(json(#"{"attempts":1,"lastFeedback":"再看看","mistakeCooldownSec":90}"#)), QZVerdict(.wrong, reply: "再看看", cooldown: 30)); XCTAssertNil(QZKit.verdict(json(#"{"attempts":0}"#)))
+    }
+
+    /// 结局：标题自己一行，下面是正文；没写标题就只有正文。
+    func testEndingKeepsItsTitle() {
+        let end = #"{"currentStep":{"id":"z","title":"结局 · 灯灭了","body":"门关上了。","terminal":true}}"#
+        XCTAssertEqual(QZKit.next(json(end)), QZVerdict(.ended, reply: "结局 · 灯灭了\n门关上了。")); XCTAssertEqual(kit("branch", end)?.passed?.reply, "结局 · 灯灭了\n门关上了。")
+    }
+
+    func testLimitComesWithTheKit() {
+        let q = #""mode":"PICK","options":[{"id":"a","label":"甲"},{"id":"b","label":"乙"}]"#
+        XCTAssertEqual(kit("qa", "{\(q),\"limitSeconds\":45}")?.question.limit, 45)
+        XCTAssertNil(kit("qa", "{\(q),\"limitSeconds\":0}")?.question.limit); XCTAssertNil(kit("qa", "{\(q)}")?.question.limit)
     }
 
     /// 前面几类把句子分完了，后面那一轮是空的，也走得到底。

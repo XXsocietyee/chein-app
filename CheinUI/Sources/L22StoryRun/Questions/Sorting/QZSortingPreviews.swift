@@ -6,8 +6,8 @@ import SwiftUI
 #if DEBUG
 /// 假外壳：真的 `QZSession`，不联网，照设定回话。
 private struct QZSortingDemo: View {
-    enum Way { case open, waiting, right, wrong, unsent, solved }
-    var look: Look, way: Way = .open, long = false, bins = 2, reduced = false, width = 393.0, palette: Palette = .standard
+    enum Way { case open, waiting, right, wrong, ended, unsent, solved }
+    var look: Look, way: Way = .open, long = false, bins = 2, reduced = false, width = 393.0, small = false, palette: Palette = .standard
     @State private var session: QZSession?
 
     private var question: QZQuestion {
@@ -20,7 +20,7 @@ private struct QZSortingDemo: View {
     }
 
     var body: some View {
-        let context = QZContext(look: look, palette: palette, reduced: reduced, width: width, top: long ? 220 : 150, bottom: 800)
+        let context = QZContext(look: look, palette: palette, reduced: reduced, width: width, top: small ? 191 : long ? 220 : 150, bottom: small ? 653 : 800)
         ZStack(alignment: .topLeading) {
             Color(context.skin.ground)
             if let session {
@@ -28,7 +28,8 @@ private struct QZSortingDemo: View {
                 Text(session.question.title).foregroundStyle(Color(context.skin.ink)).padding(.horizontal, 28).padding(.top, 122)
             }
         }
-        .frame(width: width, height: 844)
+        .frame(width: width, height: small ? 667 : 844)
+        .clipped()
         .ignoresSafeArea()
         .onAppear {
             var s = QZSession(question: question, passed: way == .solved ? QZVerdict(.right) : nil)
@@ -46,7 +47,7 @@ private struct QZSortingDemo: View {
                 try? await Task.sleep(for: .seconds(way == .waiting ? 600 : 1.5))
                 if way == .unsent { session?.offline(request.id); return }
                 guard case let .round(_, rows, _) = payload, case let .sorting(all, _)? = session?.question.body, let done = session?.question.rounds else { return }
-                let verdict = way == .wrong ? QZVerdict(.wrong, wrongIDs: [rows[rows.count / 2]]) : QZVerdict(done >= all.count - 2 ? .right : .step)
+                let verdict = way == .ended ? QZVerdict(.ended, wrongIDs: [rows[rows.count / 2]]) : way == .wrong ? QZVerdict(.wrong, wrongIDs: [rows[rows.count / 2]]) : QZVerdict(done >= all.count - 2 ? .right : .step)
                 session?.receive(verdict, for: request.id, now: Date().timeIntervalSince1970)
             }
         default: break
@@ -71,9 +72,12 @@ private struct QZSortingDemo: View {
 #Preview("城市 等回执") { QZSortingDemo(look: .cyber, way: .waiting) }
 #Preview("星尘 没送到") { QZSortingDemo(look: .stardust, way: .unsent) }
 #Preview("末世 没送到") { QZSortingDemo(look: .survival, way: .unsent) }
+#Preview("没做对就结束") { QZSortingDemo(look: .paper, way: .ended) }
 #Preview("三类") { QZSortingDemo(look: .paper, way: .right, bins: 3) }
 #Preview("四类") { QZSortingDemo(look: .cyber, way: .right, bins: 4) }
 #Preview("最长 375") { QZSortingDemo(look: .paper, way: .right, long: true, width: 375) }
+#Preview("最长 SE 走纸") { QZSortingDemo(look: .paper, way: .right, long: true, width: 375, small: true) }
+#Preview("最长 SE 走纸 错") { QZSortingDemo(look: .cyber, way: .wrong, long: true, width: 375, small: true) }
 #Preview("最长 440") { QZSortingDemo(look: .stardust, way: .right, long: true, width: 440) }
 #Preview("减弱动态") { QZSortingDemo(look: .survival, way: .right, reduced: true) }
 #Preview("重进已做完") { QZSortingDemo(look: .stardust, way: .solved) }

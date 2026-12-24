@@ -8,20 +8,27 @@ import SwiftUI
 /// 字体、量字。
 @MainActor
 enum QZChoiceBambooFace {
-    /// 大字一律楷体；小字和回应：纸本楷体，另外三套系统字。包里没有这个字时 CoreText 自己换一个有的。
+    /// 照 kind.js:69 的 fnt：大字是毛笔楷书「马善政」，取不到退回文楷；小字和回应跟主题走，纸本文楷，另外三套系统字，小字 600 粗。
     nonisolated static func font(_ look: Look, _ font: QZChoiceBambooFont) -> CTFont {
-        if font.big || look == .paper { return CTFontCreateWithName("CYWenKai-Regular" as CFString, CGFloat(font.size), nil) }
-        return CTFontCreateUIFontForLanguage(.emphasizedSystem, CGFloat(font.size), nil) ?? CTFontCreateWithName("Helvetica-Bold" as CFString, CGFloat(font.size), nil)
+        font.big ? QZStoryFace.hand(font.size) : QZStoryFace.printed(look, font.size, .semibold)
     }
     static func reply(_ look: Look, _ size: Double) -> Font {
-        look == .paper ? Font(font(look, QZChoiceBambooFont(size: size, big: false))) : .system(size: size, weight: .medium)
+        look == .paper ? Font(QZStoryFace.printed(.paper, size)) : .system(size: size, weight: .medium)
     }
 
-    /// 原型大字用的毛笔体包里没有，楷体笔画细一些，描一圈补上；末世的小字原型本来就描 0.7。
+    /// 字要描粗多少，单位是字号的百分之几。毛笔体不描；退回文楷时笔画细，补一圈。
+    /// 纸本的小字：网页那份楷体标了 400 到 700 都归它，写 600 也不加粗。末世的小字原型描 0.7（kind.js:86）。
+    private nonisolated static func thicken(_ face: CTFont, _ look: Look, _ font: QZChoiceBambooFont) -> Double {
+        if font.big { return CTFontCopyPostScriptName(face) as String == "MaShanZheng-Regular" ? 0 : 2.4 }
+        switch look {
+        case .survival: return 70 / font.size
+        case .paper, .stardust, .cyber: return 0
+        }
+    }
     nonisolated static func line(_ text: String, _ look: Look, _ font: QZChoiceBambooFont) -> CTLine {
-        let extra: Double = font.big ? 2.4 : look == .survival ? 70 / font.size : 0
+        let face = QZChoiceBambooFace.font(look, font), extra = thicken(face, look, font)
         var attributes: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): QZChoiceBambooFace.font(look, font),
+            NSAttributedString.Key(kCTFontAttributeName as String): face,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
         ]
         if extra > 0 {
@@ -48,12 +55,22 @@ enum QZChoiceBambooFace {
         return sum * font.size / 100
     }
 
-    private struct LayoutKey: Equatable { var texts: [String], look: Look, width: Double, top: Double, bottom: Double }
+    private struct LayoutKey: Equatable { var texts: [String], look: Look, width: Double, top: Double, bottom: Double, hintLines: Int, isMulti: Bool }
+    /// 提示写出来以后占几行。成品要和做题时摆在同一处，所以按题记着。
+    private static var hinted: [[String]: Int] = [:]
+    /// 这道题要给提示让出几行。原型打开时就知道提示写了什么；App 要玩家点了才有，先按一行，真写了两行再让。
+    static func hintLines(_ question: QZQuestion, _ texts: [String]) -> Int { max(hinted[texts] ?? 0, question.canHint ? 1 : 0) }
+    /// 提示写出来了，记下它有几行。
+    static func note(hint: String, _ texts: [String], _ context: QZContext) {
+        guard !hint.isEmpty else { return }
+        let look = context.look, lines = QZChoiceBambooLayout.hintLines(hint, width: context.width, measure: { text, font in measure(text, look, font) })
+        if lines > hinted[texts] ?? 0 { hinted[texts] = lines }
+    }
     private static var lastLayout: (key: LayoutKey, value: QZChoiceBambooLayout)?
-    static func layout(_ texts: [String], _ context: QZContext) -> QZChoiceBambooLayout {
-        let key = LayoutKey(texts: texts, look: context.look, width: context.width, top: context.top, bottom: context.bottom), look = context.look
+    static func layout(_ texts: [String], _ context: QZContext, hintLines: Int, isMulti: Bool = false) -> QZChoiceBambooLayout {
+        let key = LayoutKey(texts: texts, look: context.look, width: context.width, top: context.top, bottom: context.bottom, hintLines: hintLines, isMulti: isMulti), look = context.look
         if let last = lastLayout, last.key == key { return last.value }
-        let value = QZChoiceBambooLayout(texts: texts, context: context, measure: { text, font in measure(text, look, font) })
+        let value = QZChoiceBambooLayout(texts: texts, context: context, hintLines: hintLines, isMulti: isMulti, measure: { text, font in measure(text, look, font) })
         lastLayout = (key, value)
         return value
     }
@@ -63,6 +80,14 @@ enum QZChoiceBambooFace {
 struct QZChoiceBambooArt {
     let map: QZChoiceBambooMap, look: Look, image: CGImage
 
+    /// 这台手机一点有几个像素，字照它画。
+    static let density: Int = {
+        #if canImport(UIKit)
+        max(2, Int(UITraitCollection.current.displayScale.rounded()))
+        #else
+        2
+        #endif
+    }()
     @MainActor private static var recent: [QZChoiceBambooArt] = []
     @MainActor static func cached(_ map: QZChoiceBambooMap, _ look: Look) -> QZChoiceBambooArt? {
         recent.first { $0.look == look && $0.map == map }
@@ -96,7 +121,7 @@ struct QZChoiceBambooArt {
                 }
             }
             for y in 0..<map.inkHeight { for x in 0..<map.inkWidth { put(x, map.inkY + y, ink[y * map.inkWidth + x]) } }
-            let glow = QZChoiceBambooMap.glows(ink, width: map.inkWidth, height: map.inkHeight)
+            let glow = QZChoiceBambooMap.glows(ink, width: map.inkWidth, height: map.inkHeight, density: map.density)
             for y in 0..<map.glowHeight {
                 for x in 0..<map.glowWidth {
                     put(x, map.glowY + y, glow.near[y * map.glowWidth + x])
@@ -113,7 +138,7 @@ struct QZChoiceBambooArt {
     }
 
     private nonisolated static func letters(_ map: QZChoiceBambooMap, _ look: Look) -> [UInt8]? {
-        let w = map.inkWidth, h = map.inkHeight, scale = QZChoiceBambooMap.scale
+        let w = map.inkWidth, h = map.inkHeight, scale = Double(map.density)
         var bytes = [UInt8](repeating: 0, count: w * h)
         let drawn: Bool = bytes.withUnsafeMutableBytes { raw in
             guard let context = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,

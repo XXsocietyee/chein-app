@@ -103,11 +103,10 @@ final class SRDuelTests: XCTestCase {
         // 断网：先取状态。服务器已经掷了，就演那个结果。
         var m = rolling()
         XCTAssertEqual(m.send(.networkFailed), [.refetchState])
-        XCTAssertEqual(m.send(.rollTimedOut), [], "已经在取了，不再取一次")
         XCTAssertEqual(m.send(.stateFetched(card(12))), [.settle(card(12))])
-        // 服务器没掷：还到手里，能再扔。
+        // 断网又没掷：还到手里，能再扔。
         m = rolling()
-        XCTAssertEqual(m.send(.rollTimedOut), [.refetchState])
+        XCTAssertEqual(m.send(.networkFailed), [.refetchState])
         XCTAssertEqual(m.send(.stateFetched(nil)), [.returnToHand, .prompt])
         XCTAssertEqual(m.phase, .waiting)
         XCTAssertEqual(requests(m.send(.release(vx: 0, vy: 0))), 1)
@@ -119,6 +118,28 @@ final class SRDuelTests: XCTestCase {
         XCTAssertEqual(m.send(.release(vx: 1, vy: 2)), [.toss(vx: 1, vy: 2), .settle(card(7))])
     }
 
+    /// 等多久都是同一把：没回来以前点、甩、收尾都不多问，也不回手里；回来就停在服务器的数上。
+    func testSlowRollKeepsRolling() {
+        for kind in DGRollKind.allCases { for n in 1...20 {
+            var m = rolling(kind)
+            for early in [SRDuelEvent.landed, .grab, .release(vx: 0, vy: -1), .ready, .tap] { XCTAssertEqual(requests(m.send(early)), 0) }
+            XCTAssertEqual(m.phase, .rolling); XCTAssertTrue(m.isWaitingForServer)
+            XCTAssertEqual(m.send(.receipt(card(n, kind: kind))), [.settle(card(n, kind: kind))])
+        } }
+    }
+
+    /// 重掷断了：先问，算过了就停在那个数上；没算过才回手里，再掷还是重掷那一次。
+    func testRerollOfflineAsksFirst() {
+        func thrown() -> SRDuelMachine {
+            var m = rolling(); for e in [SRDuelEvent.receipt(card(5, luck: 2)), .landed, .bonusesDone, .verdictDone, .reroll, .ready, .release(vx: 0, vy: 0)] { _ = m.send(e) }
+            return m
+        }
+        let second = card(18, rerolled: true)
+        var a = thrown(); XCTAssertEqual(a.send(.networkFailed), [.refetchState]); XCTAssertEqual(a.send(.stateFetched(second)), [.settle(second)])
+        var b = thrown(); _ = b.send(.networkFailed); XCTAssertEqual(b.send(.networkFailed), [.returnToHand, .prompt])
+        XCTAssertEqual(b.send(.release(vx: 0, vy: 0)).last, .requestReroll)
+    }
+
     func testRerollIgnoresTheOldResult() {
         var m = rolling(); _ = m.send(.receipt(card(5, luck: 2))); _ = m.send(.landed); _ = m.send(.bonusesDone)
         XCTAssertEqual(m.send(.verdictDone), [.ask(luck: 2)])
@@ -126,14 +147,35 @@ final class SRDuelTests: XCTestCase {
         XCTAssertEqual(m.send(.reroll), [])
         XCTAssertEqual(m.send(.ready), [.prompt])
         XCTAssertEqual(m.send(.release(vx: 0, vy: 0)).last, .requestReroll)
-        XCTAssertEqual(m.send(.receipt(card(5, luck: 2))), [], "上一次的结果不算这一次")
-        _ = m.send(.networkFailed)
+        XCTAssertEqual(m.send(.receipt(card(5, luck: 2))), [.refetchState], "上一次的结果不算这一次；再问一次，不能一直转")
+        XCTAssertEqual(m.send(.receipt(card(5, luck: 2))), [])
         XCTAssertEqual(m.send(.stateFetched(card(5, luck: 2))), [.returnToHand, .prompt])
         _ = m.send(.release(vx: 0, vy: 0))
         let second = card(6, rerolled: true)
         XCTAssertEqual(m.send(.receipt(second)), [.settle(second)])
         _ = m.send(.landed); _ = m.send(.bonusesDone)
         XCTAssertEqual(m.send(.verdictDone), [.finish(second)], "只能重掷一次")
+    }
+
+    /// 重掷撞上冲突：另一台手机已经认了，照定下来的那张演完，不能一直滚。没定的旧结果，骰子回到手里。
+    func testRerollEndsWhenTheResultIsAlreadyFinal() {
+        func thrown() -> SRDuelMachine {
+            var m = rolling(); for e in [SRDuelEvent.receipt(card(5, luck: 2)), .landed, .bonusesDone, .verdictDone, .reroll, .ready, .release(vx: 0, vy: 0)] { _ = m.send(e) }
+            return m
+        }
+        var final = card(5, luck: 2); final.canReroll = false; final.settled = true
+        var a = thrown(); XCTAssertEqual(a.send(.receipt(final)), [.settle(final)])
+        var b = thrown(); XCTAssertEqual(b.send(.networkFailed), [.refetchState]); XCTAssertEqual(b.send(.stateFetched(card(5, luck: 2))), [.returnToHand, .prompt])
+    }
+
+    /// 正要重掷，另一台手机已经认了：照那一张收场，不再让人扔。
+    func testRerollAfterAcceptedElsewhere() {
+        var m = rolling(); _ = m.send(.receipt(card(5, luck: 2))); _ = m.send(.landed); _ = m.send(.bonusesDone); _ = m.send(.verdictDone)
+        _ = m.send(.reroll); _ = m.send(.ready); _ = m.send(.release(vx: 0, vy: 0))
+        var kept = card(5, luck: 2); kept.canReroll = false; kept.settled = true
+        XCTAssertEqual(m.send(.receipt(kept)), [.settle(kept)])
+        _ = m.send(.landed); _ = m.send(.bonusesDone)
+        XCTAssertEqual(m.send(.verdictDone), [.finish(kept)])
     }
 
     func testNoLuckNoReroll() {
@@ -147,6 +189,17 @@ final class SRDuelTests: XCTestCase {
         let opened = card(14, need: 11, kind: .first)
         m = SRDuelMachine(input: input(.first, need: 11)); _ = m.send(.stateFetched(opened))
         XCTAssertEqual(m.send(.ready), [.openDeal(points: 14, DGStats(hp: 4, stamina: 6, luck: 4))])
+    }
+
+    /// 掷完没点「出发」就退出，再进回到分点：不重掷，调过的分法留着；和点数对不上的不用。
+    func testResumeKeepsTheSplit() {
+        for (split, shown) in [(DGStats(hp: 5, stamina: 8, luck: 1), DGStats(hp: 5, stamina: 8, luck: 1)), (DGStats(hp: 5, stamina: 8, luck: 2), DGStats(hp: 4, stamina: 6, luck: 4))] {
+            var how = input(.first); how.split = split
+            var m = SRDuelMachine(input: how)
+            XCTAssertEqual(m.send(.stateFetched(card(14, need: 11, kind: .first))), [])
+            XCTAssertEqual(m.send(.ready), [.openDeal(points: 14, shown)])
+            XCTAssertEqual(m.phase, .dealing)
+        }
     }
 
     func testAcceptOffline() {
@@ -167,6 +220,18 @@ final class SRDuelTests: XCTestCase {
         XCTAssertEqual(m.send(.networkFailed), [.refetchState])
         XCTAssertEqual(m.send(.stateFetched(nil)), [])
         XCTAssertEqual(m.send(.dealt(good)), [.submitDeal(good)], "没存上，能再点")
+    }
+
+    /// 服务器收下了：不再是「等着」，按钮、把手跟着收掉。
+    func testAcceptedDealStopsWaiting() {
+        var m = SRDuelMachine(input: input(.first, need: 11)); _ = m.send(.stateFetched(card(14, need: 11, kind: .first))); _ = m.send(.ready)
+        let good = DGStats(hp: 5, stamina: 8, luck: 1)
+        _ = m.send(.dealt(good))
+        XCTAssertTrue(m.isWaitingForServer)
+        guard case .finish(let last)? = m.send(.dealAccepted(good)).first else { return XCTFail("没收场") }
+        XCTAssertEqual(last.after, good)
+        XCTAssertFalse(m.isWaitingForServer)
+        XCTAssertEqual(m.phase, .done)
     }
 
     func testLeaveAnywhere() {
@@ -199,6 +264,16 @@ final class SRDuelTests: XCTestCase {
         XCTAssertEqual(t.handoffAt, 1.03, accuracy: 0.001)
     }
 
+    /// 网页 dice.js 的 land() 跑出来的，见 vectors/Duel.json：几颗加成、第几毫秒交给输赢。
+    func testHandoffMatchesTheWeb() {
+        let web: [(DGRollKind, Int, Int, Double)] = [(.first, 20, 0, 180), (.mid, 20, 0, 264), (.end, 20, 0, 424), (.end, 20, 5, 344), (.mid, 11, 5, 1680), (.mid, 14, 5, 1500), (.end, 14, 5, 1012)]
+        for (kind, n, count, ms) in web {
+            let bonuses = Array((hearts(4) + [DGBonus(id: 9, kind: .side, value: 2, spoken: "")]).prefix(count)), need = kind == .first ? 11 : kind == .mid ? 16 : 22
+            let t = SRDuelTimeline.make(receipt: card(n, plus: bonuses.reduce(0) { $0 + $1.value }, need: need, kind: kind), bonuses: bonuses, need: need, kind: kind, reduced: false)
+            XCTAssertEqual(t.handoffAt * 1000, ms, accuracy: 0.1, "\(kind) \(n) \(count)")
+        }
+    }
+
     func testBonusesFlyInOrder() {
         let mixed = [DGBonus(id: 1, kind: .side, value: 2, spoken: ""), DGBonus(id: 2, kind: .hp, value: 1, spoken: ""), DGBonus(id: 3, kind: .deed, value: 1, spoken: ""), DGBonus(id: 4, kind: .hp, value: 1, spoken: "")]
         XCTAssertEqual(SRDuelTimeline.make(receipt: card(3, plus: 5), bonuses: mixed, need: 16, kind: .end, reduced: false).order.map(\.id), [2, 4, 3, 1])
@@ -217,14 +292,43 @@ final class SRDuelTests: XCTestCase {
     func testLinesCarryTheRightPet() {
         for pet in DGPet.allCases { for kind in DGRollKind.allCases {
             let l = SRDuelLines.make(kind: kind, pet: pet, need: 13, lead: kind == .first ? "跟{pet}摇骰子\n决定你的点数" : nil, say: kind == .mid ? "{pet}好像发现了什么" : nil)
-            let all = l.lead + [l.say, l.edge, l.wait, l.ask, l.again, l.give, l.keep, l.none, l.fooled(3), l.share(2)]
+            let all = l.lead + [l.say, l.lost, l.deal, l.edge, l.wait, l.ask, l.again, l.give, l.keep, l.none, l.fooled(3), l.share(2)]
             XCTAssertFalse(all.contains { $0.contains("{pet}") })
             for other in DGPet.allCases where other != pet { XCTAssertFalse(all.contains { $0.contains(other.name) }) }
             if kind == .mid { XCTAssertTrue(l.say.hasPrefix(pet.name)) }
         } }
-        XCTAssertEqual(SRDuelLines.make(kind: .first, pet: .peng, need: 13, say: "掷到 11，我给你看样东西。").say, "掷到 13，我给你看样东西。")
+        XCTAssertEqual(SRDuelLines.make(kind: .first, pet: .peng, need: 13, say: "掷到 11 点，带你去看灯。").say, "掷到 13 点，带你去看灯。", "发布者自己写过的照旧，门槛以服务器为准")
         XCTAssertEqual(SRDuelLines.make(kind: .first, pet: .peng, need: 11).lead, ["跟我摇骰子", "决定你的点数"])
         XCTAssertEqual(SRDuelLines.spoken(card(9, plus: 7)), "掷出 9，加成 7，共 16，过了")
-        XCTAssertEqual(SRDuelLines.spoken(DGStats(hp: 3, stamina: 7, luck: 2)), "生命 3，体力 7，幸运 2")
+        XCTAssertEqual(SRDuelLines.spoken(DGStats(hp: 3, stamina: 7, luck: 2)), "HP 3，体力 7，幸运 2")
+    }
+
+    /// 五只宠物的每一句，和小程序 core/pet-words.js 逐字一样；node/Words.mjs 拿那边的原文再对一遍。
+    func testEveryPetHasItsOwnWords() {
+        let want: [(SRDuelWords, [String])] = [   // 顺序：阿蓬、豆芽、咕嘟、麻薯、绵绵
+            (.startPrize, ["掷到 12 就算你赢，赢了有大奖励！", "掷到 12 就算你赢，大奖励我三只眼睛都盯着！", "掷到 12 就算你赢，大奖励我给你照着！", "掷到 12 就算你赢，赢了有大奖励，我不偷吃！", "掷到 12 就算你赢，大奖励我捂得热乎乎的！"]),
+            (.startPlain, Array(repeating: "掷到 12 就算你赢！", count: 5)),
+            (.midAgain, ["再赢我一次，多给你一段路！", "再赢我一次，我指一段新路给你！", "再赢我一次，我亮着灯多带你走一段！", "再赢我一次，多分你一段路！", "再赢我一次，多陪你走一段路！"]),
+            (.midFirst, ["这次赢了我，多给你一段路！", "这次赢了我，我指一段新路给你！", "这次赢了我，我亮着灯多带你走一段！", "这次赢了我，多分你一段路！", "这次赢了我，多陪你走一段路！"]),
+            (.startLost, ["没关系，点数照样给你。", "没关系，点数照样给你，我数过了。", "没关系，点数照样给你，拿好。", "没关系，点数照样给你，我没偷吃。", "没关系，点数照样给你，抱一个！"]),
+            (.midLost, ["这段路先归我了。", "这段路先归我了，我替你看着。", "这段路先归我了，我去照一照。", "这段路先归我了，我揣好了。", "这段路先归我了，我去滚一圈。"]),
+            (.deal, ["挑你的开局点数吧！", "挑你的开局点数吧，我帮你看着！", "挑你的开局点数吧，我给你打灯！", "挑你的开局点数吧，随你分！", "挑你的开局点数吧，慢慢挑！"])]
+        XCTAssertEqual(want.map { $0.0 }, SRDuelWords.allCases)
+        for (key, lines) in want { XCTAssertEqual(DGPet.allCases.map { key.line($0, need: 12) }, lines, key.rawValue) }
+    }
+
+    /// 作者没写时服务器给的那句，一字不差才换成它自己的话；没说赢了有东西就不许诺。
+    func testWhichLineOpens() {
+        func say(_ kind: DGRollKind, _ given: String?, prize: Bool = false, won: Bool = false) -> String { SRDuelLines.make(kind: kind, pet: .gudu, need: 12, say: given, prize: prize, won: won).say }
+        for kind in DGRollKind.allCases { XCTAssertEqual(say(kind, "我自己写的，{pet}在等你"), "我自己写的，咕嘟在等你") }
+        for given in [nil, "", " \n", "掷到 12，我给你看样东西。"] {
+            XCTAssertEqual(say(.first, given), "掷到 12 就算你赢！")
+            XCTAssertEqual(say(.first, given, prize: true), "掷到 12 就算你赢，大奖励我给你照着！")
+        }
+        XCTAssertEqual(say(.mid, "那边好像有东西，要不要看看？"), "那边好像有东西，要不要看看？")
+        XCTAssertEqual(say(.mid, "那边好像有东西，要不要看看？", prize: true), "这次赢了我，我亮着灯多带你走一段！")
+        XCTAssertEqual(say(.mid, nil, prize: true, won: true), "再赢我一次，我亮着灯多带你走一段！")
+        XCTAssertEqual(say(.end, "最后一次，我陪你掷。"), "这回，我可不让你。")
+        XCTAssertEqual(SRDuelLines.make(kind: .end, pet: .peng, need: 22).lost, "", "结尾输了它不说这一句")
     }
 }

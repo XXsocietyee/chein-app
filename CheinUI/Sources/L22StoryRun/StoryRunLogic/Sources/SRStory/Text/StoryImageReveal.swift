@@ -15,7 +15,7 @@ public enum StoryRevealEdge: String, CaseIterable, Sendable {
     }
 }
 
-/// 一张图在滚动里的样子。只由滚动位置算，不追、不缓动。
+/// 一张图在滚动里的样子。图的位置直接跟着页面；揭开的边慢一点点追上来，见 `StoryImageReveal.follow`。
 /// 长度单位随意，只要三个数是同一种；`top` 是图的上沿离滚动区上沿的距离。
 public struct StoryImageSight: Equatable, Sendable {
     public var top: Double, height: Double, viewport: Double
@@ -36,6 +36,10 @@ public struct StoryImageSight: Equatable, Sendable {
     }
 
     public var onScreen: Bool { top < viewport && top + height > 0 }
+
+    /// 页面停在这里不动了，`held` 是已经翻到的：翻开了一半的要自己翻完。
+    /// 滚到底时图可能永远到不了 48% 那条线，退出再进也可能正好停在半路，都靠这一下。
+    public func finishes(held: Double) -> Bool { onScreen && held > 0 && held < 1 }
 }
 
 /// 四种揭开的几何。纵向都从下往上量，0 是下沿，1 是上沿；横向从左往右。
@@ -43,15 +47,26 @@ public enum StoryImageReveal {
     /// 图比框高这么多倍，上下各多出 16%，走动时露不出边。
     public static let pictureScale = 1.32
     static let driftShare = 0.11
+    /// 框一律 4:3，不管原图多长多宽，多出来的裁掉；四角 18。
+    public static let frame = 4.0 / 3.0, corner = 18.0
     /// 图的下沿渐隐从 72% 处开始（从上往下量）。
     public static let bottomFade = 0.72
     public static let slats = 9
+    /// 页面停多久算停住了：翻到一半的图这时自己翻完。追满要 0.36 秒，合起来不到 0.6 秒，和小程序同一组数。
+    public static let rest = 0.2
     static let meltPoints = 61
 
     static func unit(_ v: Double) -> Double { v.isNaN ? 0 : min(1, max(0, v)) }
 
     /// 版式用的长宽比：没给或给错时按原型的 4:3。
     public static func aspect(_ raw: Double) -> Double { raw.isFinite && raw > 0.1 && raw < 10 ? raw : 4.0 / 3.0 }
+
+    /// 揭开的边追手：网页每帧走剩下的五分之一，差 0.008 就算到。`t` 秒后走了多少。
+    public static func follow(_ t: Double) -> Double {
+        guard t > 0 else { return 0 }
+        let gone = 1 - pow(0.8, t * 60)
+        return gone > 0.992 ? 1 : gone
+    }
 
     /// 渐显：`solid` 以下全实，`clear` 以上全空，中间渐变。可以小于 0 或大于 1。
     public static func soft(_ p: Double) -> (solid: Double, clear: Double) {
@@ -120,7 +135,7 @@ public struct StoryImageMemory: Equatable, Sendable {
     }
 }
 
-/// 图还盖着时，提示「往下滑」的那个箭头：出现时示范一次，五秒没动再来一次。
+/// 图还盖着时的箭头。网页没有，界面已经不画；只剩旧测试还用着。
 public enum StoryRevealHint {
     public static let dip = 0.45, dips = 2, rest = 5.0
     /// 揭开到这里就完全看不见了。

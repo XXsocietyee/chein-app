@@ -28,6 +28,7 @@ final class DieMarkTests: XCTestCase {
     func testSameHueTurnsWhite() {
         XCTAssertEqual(SRDieMark.make(skin: .make(look: .stardust, palette: .red), state: .failed(3)).body, "#f3f1ed")
         XCTAssertEqual(SRDieMark.make(skin: .make(look: .stardust, palette: .blue), state: .passed(14)).body, "#f3f1ed")
-        XCTAssertEqual(SRDieMark.make(skin: .make(look: .stardust, palette: .white), state: .passed(14)).body, "#1b1c21")
+        let dark = SRDieSkin.make(look: .stardust, palette: .white)
+        XCTAssertEqual(SRDieMark.make(skin: dark, state: .passed(14)).body, dark.body)
     }
 }

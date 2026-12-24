@@ -127,6 +127,14 @@ final class QuestionShellMotionTests: XCTestCase {
         }
     }
 
+    /// 成品画出来多宽就按多宽缩：排序 366 正好不缩，连线 380 缩一点，都还在正中。
+    func testReadingScalesByTheArtItself() {
+        let layout = QZShellLayout(), item = QZRect(x: 0, y: 200, width: 390, height: 300)
+        let order = layout.reading(item: item, replyHeight: 40, art: 366), match = layout.reading(item: item, replyHeight: 40, art: 380)
+        near(order.scale, 1, "排序"); near(order.x, 0, "排序"); near(match.scale, 366.0 / 380, "连线"); near(match.x, (390 - 390 * 366.0 / 380) / 2, "连线")
+        near(layout.reading(item: item, replyHeight: 40).scale, 366.0 / 390, "不给就按整张")
+    }
+
     func testReadingFitsEveryPhone() {
         let phones: [(Double, Double, Double, Double)] = [(375, 667, 20, 0), (375, 812, 44, 34), (393, 852, 59, 34), (402, 874, 62, 34), (440, 956, 62, 34)]
         for (w, h, top, bottom) in phones {
@@ -161,9 +169,21 @@ final class QuestionShellMotionTests: XCTestCase {
 
     // MARK: 宠物
 
+    static func cue(_ kind: QZKind) -> QZPetCue {
+        switch kind {
+        case .choice: QZChoiceBambooPet.cue
+        case .image: QZImagePet.cue
+        case .spell: QZSpellPet.cue
+        case .order: QZOrderPet.cue
+        case .match: QZMatchPet.cue
+        case .sorting: QZSortingPet.cue
+        case .story: QZStoryPet.cue
+        }
+    }
+
     func testPetLinesAndWaitsMatchPrototype() throws {
         for (name, want) in cases.cues {
-            let kind = try XCTUnwrap(QZKind(rawValue: name)), cue = QZShellPet.cue(kind)
+            let kind = try XCTUnwrap(QZKind(rawValue: name)), cue = QuestionShellMotionTests.cue(kind)
             XCTAssertEqual(cue.right, want.ok, name); XCTAssertEqual(cue.rightAfterMiss, want.ok2, name); XCTAssertEqual(cue.wrong, want.bad, name)
             near(cue.waitWrong, want.waitBad, name)
             near(QZShellPet.right(kind, cue, pet: .peng, first: true, replyBottom: nil, layout: .init(), turn: 0).sayAt, want.waitOK, name)
@@ -173,17 +193,19 @@ final class QuestionShellMotionTests: XCTestCase {
 
     func testPetStandsAsideWhenTheReplyIsLong() {
         for want in cases.pet {
-            let v = QZShellPet.right(.order, QZShellPet.cue(.order), pet: .gudu, first: true, replyBottom: want.reply, layout: .init(), turn: 0)
+            let v = QZShellPet.right(.order, QZOrderPet.cue, pet: .gudu, first: true, replyBottom: want.reply, layout: .init(), turn: 0)
             near(v.spot.scale, want.scale, "\(String(describing: want.reply))"); XCTAssertEqual(v.asideButton, want.aside)
         }
     }
 
     func testWrongVisit() throws {
-        let cue = QZShellPet.cue(.match), spot = QZPetSpot()
+        let cue = QZMatchPet.cue, spot = QZPetSpot()
         XCTAssertNil(QZShellPet.wrong(cue, spot: spot, pet: .peng, hearts: 0, misses: 1, canHint: true, turn: 0), "一颗都不剩：恢复球那一场里见")
         XCTAssertEqual(QZShellPet.wrong(cue, spot: spot, pet: .peng, hearts: 1, misses: 1, canHint: true, turn: 0)?.line, QZShellPet.lastHeartLine)
         let again = try XCTUnwrap(QZShellPet.wrong(cue, spot: spot, pet: .peng, hearts: 1, misses: 2, canHint: true, turn: 0))
         XCTAssertTrue(again.offersHint); XCTAssertEqual(again.leaveAt, 7)
+        XCTAssertGreaterThanOrEqual(QZShellPet.reading("嗯"), 2.6)
+        XCTAssertEqual(QZShellPet.reading(String(repeating: "字", count: 20)), 3.5, accuracy: 1e-9, "长的多停一会儿")
         XCTAssertEqual(QZShellPet.wrong(cue, spot: spot, pet: .peng, hearts: nil, misses: 2, canHint: false, turn: 4)?.line, cue.wrong[1])
         let named = QZPetCue(right: [], rightAfterMiss: [], wrong: ["{pet}在这儿"])
         for pet in Pet.allCases {

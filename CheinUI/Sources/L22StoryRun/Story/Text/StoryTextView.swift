@@ -103,12 +103,12 @@ public struct StoryTextView: View {
 
     /// 看什么时候露出来、多宽、在屏幕哪里。
     private var watched: some View {
-        let style = self.style, cache = self.cache
+        let style = self.style, cache = self.cache, look = still ? Look.paper : skin.look
         return words
-            .simultaneousGesture(TapGesture().onEnded { finish() }, including: writing ? .all : .subviews)
+            .simultaneousGesture(TapGesture().onEnded { finish() }, including: writing && skin.look == .paper ? .all : .subviews)
             .onGeometryChange(for: Bool.self) { proxy in
                 guard let bounds = proxy.bounds(of: .scrollView) else { return true }
-                return StoryTextFlow.appears(top: Double(-bounds.minY), height: Double(proxy.size.height), viewport: Double(bounds.height))
+                return StoryTextFlow.appears(look: look, top: Double(-bounds.minY), height: Double(proxy.size.height), viewport: Double(bounds.height))
             } action: { seen in
                 inSight = seen
                 begin()
@@ -128,7 +128,7 @@ public struct StoryTextView: View {
         let cache = self.cache
         watched
         .onChange(of: pace) { begin() }
-        .onChange(of: StoryRevealLedger.shared.rush) { if writing { finish() } }
+        .onChange(of: StoryRevealLedger.shared.rush) { if writing, skin.look == .paper { finish() } }
         .onChange(of: style) { if writing { finish() } }
         .task(id: writing) { await waitForEnd() }
         .onAppear { locator?.add(text, owner: cache) { [weak cache] in cache?.place } }
@@ -174,7 +174,7 @@ public struct StoryTextView: View {
         let paper = skin.look == .paper
         let timeline = StoryTextTimeline(look: skin.look, plan: plan, speed: pace.speed(look: skin.look, count: plan.chars.count),
                                          wait: paper ? ledger.texts.wait(now: now.timeIntervalSinceReferenceDate) : 0)
-        if paper { ledger.texts.write(until: now.timeIntervalSinceReferenceDate + timeline.total - StoryTextTimeline.dryTime) }
+        if paper { ledger.texts.write(until: now.timeIntervalSinceReferenceDate + timeline.penUp, drying: StoryTextTimeline.penRest) }
         phase = .writing(since: now, timeline)
     }
 
@@ -217,6 +217,7 @@ private struct StoryTextPen {
                     one.drawLayer { lines(row...row, &$0) }
                 }
             case .paper:
+                let fresh = StoryWetInk(ink: skin.base.ink)
                 for row in rows {
                     let reach = timeline.written(line: row, at: t) * plan.lines[row].width
                     guard reach > 0 else { continue }
@@ -225,26 +226,17 @@ private struct StoryTextPen {
                         one.clip(to: Path(CGRect(x: -4, y: -StoryTypeLayout.bleed, width: 4 + reach, height: 1e5)))
                         one.clip(to: area)
                         if wet > 0 {
-                            one.addFilter(.shadow(color: skin.ink.opacity(0.32 * wet), radius: 1.25))
-                            one.addFilter(.colorMatrix(wetInk(wet)))
+                            one.addFilter(.shadow(color: skin.ink.opacity(fresh.bleed * wet), radius: StoryWetInk.bleedRadius * wet))
+                            one.addFilter(.shadow(color: skin.ink.opacity(StoryWetInk.edge * wet), radius: StoryWetInk.edgeRadius * wet))
+                            one.addFilter(.colorMatrix(wetInk(fresh, wet)))
                         }
                         one.drawLayer { lines(row...row, &$0) }
                     }
                 }
-            case .survival:
-                let mist = timeline.mist(at: t)
-                if mist > 0.05 { ctx.addFilter(.blur(radius: mist)) }
-                ctx.drawLayer { inner in
-                    for (seen, area) in groups(rows, value: { timeline.shown(char: $0, at: t) }) where seen > 0 {
-                        var one = inner
-                        one.opacity = seen
-                        one.clip(to: area)
-                        one.drawLayer { lines(rows, &$0) }
-                    }
-                }
-            case .cyber:
+            case .survival, .cyber:
                 for (seen, area) in groups(rows, value: { timeline.shown(char: $0, at: t) }) where seen > 0 {
                     var one = ctx
+                    one.opacity = seen
                     one.clip(to: area)
                     one.drawLayer { lines(rows, &$0) }
                 }
@@ -257,7 +249,7 @@ private struct StoryTextPen {
         let step = CGFloat(plan.lineHeight)
         var path = Path()
         for row in rows.lowerBound..<(rows.upperBound + (last ? 1 : 0)) { path.addRect(CGRect(x: -6, y: step * CGFloat(row + 1) - 1, width: width + 12, height: 1)) }
-        context.fill(path, with: .color(skin.accent.opacity(0.3)))
+        context.fill(path, with: .color(Color(StoryTextShade.rule)))
     }
 
     /// 正在朗读：每一行字下面一道细线。
@@ -268,20 +260,11 @@ private struct StoryTextPen {
         context.fill(path, with: .color(skin.accent.opacity(0.55)))
     }
 
-    /// 字后面的影子：用底色，压得住背景。纸本是墨，没有影子。
+    /// 字后面的影子，压得住背景。纸本是墨，没有影子。
     private func layer(_ context: inout GraphicsContext, _ body: @escaping (inout GraphicsContext) -> Void) {
         var ctx = context
-        switch skin.look {
-        case .stardust:
-            ctx.addFilter(.shadow(color: skin.ground.opacity(0.55), radius: 5, y: 1))
-        case .survival:
-            ctx.addFilter(.shadow(color: skin.ground.opacity(0.75), radius: 5))
-            if !skin.isLight { ctx.addFilter(.shadow(color: skin.ground.opacity(0.85), radius: 1, y: 1)) }
-        case .cyber:
-            ctx.addFilter(.shadow(color: skin.ground.opacity(0.45), radius: 9))
-            ctx.addFilter(.shadow(color: skin.ground.opacity(0.65), radius: 1.5, y: 1))
-        case .paper:
-            break
+        for shade in StoryTextShade.layers(look: skin.look, pal: skin.pal).reversed() {
+            ctx.addFilter(.shadow(color: Color(shade.color), radius: shade.radius, y: shade.y))
         }
         ctx.drawLayer { body(&$0) }
     }
@@ -311,14 +294,10 @@ private struct StoryTextPen {
     }
 
     /// 刚落笔的墨：深色墨更深，浅色墨偏暖一点。
-    private func wetInk(_ wet: Double) -> ColorMatrix {
+    private func wetInk(_ fresh: StoryWetInk, _ wet: Double) -> ColorMatrix {
+        let k = fresh.scale(wet)
         var m = ColorMatrix()
-        if skin.isLight {
-            let k = Float(1 - 0.45 * wet)
-            m.r1 = k; m.g2 = k; m.b3 = k
-        } else {
-            m.b3 = Float(1 - 0.14 * wet)
-        }
+        m.r1 = Float(k.r); m.g2 = Float(k.g); m.b3 = Float(k.b)
         return m
     }
 }

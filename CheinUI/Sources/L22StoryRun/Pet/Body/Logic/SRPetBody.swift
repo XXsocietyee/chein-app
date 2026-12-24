@@ -17,8 +17,8 @@ struct SRPetShape: Equatable, Sendable {
         case .mian: SRPetShape(tall: 0.82, half: 0.41, fur: "#f4efe6")
         }
     }
-    /// v 是离脚多高。网页写的是 0.74 以上算头，那是按阿蓬的个子；别的按自己的个子折算。
-    func part(at v: Double) -> Part { v > 0.755 * tall ? .head : v < 0.2 * tall ? .foot : .belly }
+    /// v 是离脚多高。网页的 0.74、0.2 本来就是按它自己从脚到头顶算的，不是按一格图。
+    func part(at v: Double) -> Part { v > 0.74 * tall ? .head : v < 0.2 * tall ? .foot : .belly }
 }
 
 /// 软身子：压扁、拉高、弯、跳、晃，和被手指带歪的那一块毛，都是弹簧。里面按固定小步走，和帧率无关。
@@ -35,13 +35,19 @@ struct SRPetBody: Equatable, Sendable {
     private var goal = (u: 0.0, v: 0.0), isPressed = false, isStill = true
     /// 有人拿着它，离地多高归别人说了算。
     private(set) var isHeld = false
+    /// 扔出去还没落地：没人捏着了，身子自己荡回来。
+    private(set) var isFlying = false
+    /// 星尘里轻，跳起来落得慢。
+    var isLight = false
+    /// 头往手指那边偏多少，按身高的比例。
+    private(set) var gaze = 0.0
 
     var scaleY: Double { 1 + min(0.35, max(-0.4, stretch)) }
     var scaleX: Double { 1 - min(0.35, max(-0.4, stretch)) * 0.7 }
     /// 头顶往旁边歪多少，按身高的比例。
     var tilt: Double { min(0.6, max(-0.6, shear)) }
     var isResting: Bool {
-        !isHeld && !isPressed && height == 0 && heightSpeed == 0 && abs(stretch) + abs(shear) + abs(fur.u) + abs(fur.v) + abs(swing) < 0.002
+        !isHeld && !isPressed && gaze == 0 && height == 0 && heightSpeed == 0 && abs(stretch) + abs(shear) + abs(fur.u) + abs(fur.v) + abs(swing) < 0.002
             && abs(stretchSpeed) + abs(shearSpeed) + abs(furSpeed.u) + abs(furSpeed.v) + abs(swingSpeed) < 0.02
     }
 
@@ -53,7 +59,7 @@ struct SRPetBody: Equatable, Sendable {
     mutating func squash(_ amount: Double) { if amount.isFinite { stretchSpeed = min(14, max(-14, stretchSpeed + amount)) } }
     mutating func lean(_ amount: Double) { if amount.isFinite { shearSpeed += min(6, max(-6, amount)) * 2.4 } }
     /// 减弱动态，或者换了一屏：立刻站好。
-    mutating func settle() { self = SRPetBody() }
+    mutating func settle() { let light = isLight; self = SRPetBody(); isLight = light }
 
     // MARK: 手
 
@@ -69,8 +75,10 @@ struct SRPetBody: Equatable, Sendable {
         touch.u += (u - touch.u) * 0.35; touch.v += (v - touch.v) * 0.35
         goal = (min(0.16, max(-0.16, du * 3.2)), min(0.12, max(-0.12, dv * 3.2)))
     }
+    /// 看着手指：u 是手指离它中间多远，nil 是不看了。
+    mutating func look(toward u: Double?) { gaze = u.map { $0.isFinite ? min(0.07, max(-0.07, $0 * 0.16)) : 0 } ?? 0 }
     /// 松手：弹回来。
-    mutating func release() { isPressed = false; goal = (0, 0) }
+    mutating func release() { isPressed = false; goal = (0, 0); gaze = 0 }
     /// 戳一下：头往下一缩，肚子往旁边一推，脚痒得跳起来。right 是戳在右半边。
     mutating func poke(_ part: SRPetShape.Part, u: Double, v: Double, right: Bool, times: Int) {
         release()
@@ -83,16 +91,18 @@ struct SRPetBody: Equatable, Sendable {
             squash(-1.6); hop(times > 2 ? 3 : 0)
         }
     }
-    /// 被拎起来。
-    mutating func lift() { release(); isHeld = true; heightSpeed = 0; squash(4) }
-    /// 拎着、飞着：现在离地多高，这一下横着挪得多快（每秒几个单位）。
+    /// 被拎起来。gently：减弱动态，不拉长。
+    mutating func lift(gently: Bool = false) { release(); isHeld = true; isFlying = false; heightSpeed = 0; if !gently { squash(4) } }
+    /// 拎着：现在离地多高，这一下横着挪得多快（每秒几个单位）。
     mutating func carry(height value: Double, sideSpeed: Double, dt: Double) {
         guard isHeld, value.isFinite, sideSpeed.isFinite, dt > 0 else { return }
         height = max(0, value)
         swingSpeed -= min(60, max(-60, sideSpeed)) * 2.2 * min(dt, 0.1)
     }
+    /// 扔出去以后：离地多高照抛物线来。
+    mutating func fly(height value: Double) { guard isHeld, value.isFinite else { return }; isFlying = true; height = max(0, value) }
     /// 落地：墩一下。
-    mutating func land() { isHeld = false; height = 0; heightSpeed = 0; squash(-7) }
+    mutating func land() { isHeld = false; isFlying = false; height = 0; heightSpeed = 0; squash(-7) }
 
     mutating func step(_ dt: Double) {
         guard dt.isFinite, dt > 0 else { return }
@@ -100,15 +110,15 @@ struct SRPetBody: Equatable, Sendable {
         let h = 1 / 240.0
         while left >= h - 1e-12 {
             left -= h
-            shearSpeed += (-shear * 150 - shearSpeed * 8) * h; shear += shearSpeed * h
+            shearSpeed += ((gaze - shear) * 150 - shearSpeed * 8) * h; shear += shearSpeed * h
             stretchSpeed += (-stretch * 210 - stretchSpeed * 11) * h; stretch += stretchSpeed * h
             if isPressed { goal.u *= exp(-h * 8); goal.v = isStill ? -0.07 : goal.v * exp(-h * 8) }
             furSpeed.u += ((goal.u - fur.u) * 260 - furSpeed.u * 13) * h; fur.u += furSpeed.u * h
             furSpeed.v += ((goal.v - fur.v) * 260 - furSpeed.v * 13) * h; fur.v += furSpeed.v * h
-            swingSpeed += (isHeld ? -swing * 60 - swingSpeed * 3.4 : -swing * 120 - swingSpeed * 9) * h
+            swingSpeed += (isHeld && !isFlying ? -swing * 60 - swingSpeed * 3.4 : -swing * 120 - swingSpeed * 9) * h
             swing = min(0.7, max(-0.7, swing + swingSpeed * h))
             guard !isHeld, height > 0 || heightSpeed > 0 else { continue }
-            heightSpeed -= 34 * h
+            heightSpeed -= SRPetFlight.gravity(floats: isLight) * h
             height += heightSpeed * h
             if height <= 0 { stretchSpeed += heightSpeed * 0.22; height = 0; heightSpeed = 0 }
         }
@@ -127,7 +137,7 @@ struct SRPetBody: Equatable, Sendable {
     }
 
     static func == (a: Self, b: Self) -> Bool {
-        a.height == b.height && a.stretch == b.stretch && a.shear == b.shear && a.touch == b.touch && a.fur == b.fur && a.swing == b.swing && a.isHeld == b.isHeld && a.isPressed == b.isPressed
+        a.height == b.height && a.stretch == b.stretch && a.shear == b.shear && a.touch == b.touch && a.fur == b.fur && a.swing == b.swing && a.isHeld == b.isHeld && a.isFlying == b.isFlying && a.isLight == b.isLight && a.gaze == b.gaze && a.isPressed == b.isPressed
             && a.heightSpeed == b.heightSpeed && a.stretchSpeed == b.stretchSpeed && a.shearSpeed == b.shearSpeed && a.furSpeed == b.furSpeed && a.swingSpeed == b.swingSpeed
     }
 }
@@ -135,8 +145,8 @@ struct SRPetBody: Equatable, Sendable {
 /// 一格图铺成 14×14 的网，网上每一点跟着身子挪。从左下往右上数，和 SpriteKit 的顺序一样；数是一格图里的比例。
 enum SRPetMesh {
     static let count = 14
-    static func points(_ body: SRPetBody, flipped: Bool = false) -> [SIMD2<Float>] {
-        let high = SRPetPlace.cellHeight, wide = high * SRPetPlace.cellAspect, foot = high * SRPetPlace.foot, turn = flipped ? -1.0 : 1.0
+    static func points(_ body: SRPetBody, flipped: Bool = false, cell: SRPetCell = .narrow) -> [SIMD2<Float>] {
+        let high = SRPetPlace.cellHeight * cell.up, wide = SRPetPlace.cellHeight * SRPetPlace.cellAspect * cell.across, foot = high * cell.foot, turn = flipped ? -1.0 : 1.0
         var out: [SIMD2<Float>] = []
         out.reserveCapacity((count + 1) * (count + 1))
         for j in 0...count {
@@ -182,26 +192,44 @@ struct SRPetPuffs: Equatable, Sendable {
 }
 
 /// 从一处走到另一处。先提速，快到了慢下来，到了停。
-struct SRPetWalk: Equatable, Sendable {
+struct SRPetWalk: Sendable {
     private(set) var spot: DGGround
     private(set) var clip = DGPetClip.idle
     /// 侧着走和回头走的图只有朝左的，往右就翻过来。
     private(set) var isFlipped = false
     private(set) var speed = 0.0
     private(set) var target: DGGround?
-    private var limit = 0.0, heldFor = 1.0, left = 0.0
+    private var limit = 0.0, heldFor = 1.0, left = 0.0, isHoming = false
 
     init(at spot: DGGround) { self.spot = spot }
     var isWalking: Bool { target != nil }
     /// 脚迈多快只看走多快，和地面用同一个步子，每秒 8 个单位以内脚不打滑；再快就是跑，腿最多放到 2.4 倍。
     var rate: Double { min(2.4, max(0.5, SRGroundScroll.rate(forSpeed: speed))) }
 
+    /// 走回家和网页一步步对上：每秒 max(20, 离家 × 2.6)，越近越慢，没有起步。
+    mutating func goHome(to spot: DGGround) { go(to: spot, speed: 40); isHoming = target != nil }
+
     mutating func go(to spot: DGGround, speed: Double) {
         guard spot.x.isFinite, spot.distance.isFinite, speed > 0 else { return }
+        slide = nil
         if target == nil { heldFor = 1 }
-        target = spot; limit = min(40, speed)
+        target = spot; limit = min(40, speed); isHoming = false
     }
     mutating func jump(to spot: DGGround) { self = SRPetWalk(at: spot) }
+
+    /// 较量里换位置：越远越快地滑过去，不迈步，动作照旧。网页一帧挪 dt × quick × (1 + 还差多远)。
+    private(set) var slide: (to: DGGround, quick: Double)?
+    mutating func slide(to spot: DGGround, quick: Double) {
+        guard spot.x.isFinite, spot.distance.isFinite, quick > 0 else { return }
+        self = SRPetWalk(at: self.spot); slide = (spot, quick)
+    }
+    mutating func stepSlide(_ dt: Double) {
+        guard let s = slide, dt.isFinite, dt > 0 else { return }
+        let away = s.to.distance - spot.distance, side = s.to.x - spot.x, d = hypot(away, side)
+        if d <= 0.02 { slide = nil; return }
+        let move = min(d, min(dt, 0.05) * s.quick * (1 + d))
+        spot.distance += away / d * move; spot.x += side / d * move
+    }
 
     mutating func step(_ dt: Double) {
         guard dt.isFinite, dt > 0, target != nil else { return }
@@ -210,7 +238,7 @@ struct SRPetWalk: Equatable, Sendable {
         while left >= h - 1e-12, let goal = target {
             left -= h; heldFor += h
             let away = goal.distance - spot.distance, side = goal.x - spot.x, d = hypot(away, side)
-            speed += (min(limit, d * 3.4 + 1) - speed) * (1 - exp(-h * 7))
+            if isHoming { speed = max(20, d * 2.6) } else { speed += (min(limit, d * 3.4 + 1) - speed) * (1 - exp(-h * 7)) }
             if d < 0.25 { spot = goal; target = nil; speed = 0; clip = .idle; isFlipped = false; left = 0; return }
             let move = min(d, speed * h)
             spot.distance += away / d * move; spot.x += side / d * move
@@ -245,7 +273,7 @@ struct SRPetCache: Equatable, Sendable {
     init(pet: DGPet, cellWidth: Int = 360, cellHeight: Int = 381) { self.pet = pet; cellBytes = cellWidth * cellHeight * 4 }
 
     var bytes: Int { held.reduce(0) { $0 + size($1) } }
-    func size(_ clip: DGPetClip) -> Int { let s = SRPetSheet.info(clip); return s.rows * SRPetSheet.columns * cellBytes }
+    func size(_ clip: DGPetClip) -> Int { let s = SRPetSheet.info(clip), all = s.rows * SRPetSheet.columns * cellBytes; return SRPetSource.isWide(pet, clip) ? all * 9 / 7 : all }
 
     mutating func want(_ clip: DGPetClip) -> (load: DGPetClip?, evict: [DGPetClip]) {
         if let i = held.firstIndex(of: clip) { held.append(held.remove(at: i)); return (nil, []) }

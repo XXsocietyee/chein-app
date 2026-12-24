@@ -15,6 +15,8 @@ struct QZB {
     float2 atlas; float inkY, glowY; float2 glow;
     // 这一点落在哪一层：在哪、压扁坏了站住亮多少、第几层、层里从上到下几成、离缝多远、错开多少、拉伸几倍、废层的第几片
     float4 SL, ST; float ID, V, ed, SX, rr, lay; float2 q;
+    // 多选：这一层往右抽出来多远，抽出来几成。单选都是 0
+    float PL, PU;
 };
 
 static float qzbS(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
@@ -29,7 +31,7 @@ static QZB qzbLoad(QZ_U float2 o) {
     g.T = u[8]; g.I = u[9]; g.lt = u[10]; g.sz = u[11]; g.W = u[12]; g.K = u[13]; g.A = u[14]; g.P = float3(u[15], u[16], u[17]);
     g.atlas = float2(u[18], u[19]); g.inkY = u[20]; g.glowY = u[21]; g.glow = float2(u[22], u[23]);
     g.SL = float4(0.0, 0.0, 0.0, 0.0); g.ST = float4(0.0, 0.0, 0.0, 0.0);
-    g.ID = -1.0; g.V = 0.0; g.ed = 0.0; g.SX = 0.0; g.rr = 1.0; g.lay = 0.0; g.q = o;
+    g.ID = -1.0; g.V = 0.0; g.ed = 0.0; g.SX = 0.0; g.rr = 1.0; g.lay = 0.0; g.q = o; g.PL = 0.0; g.PU = 0.0;
     for (int i = 0; i < 8; i++) {
         int a = 24 + i * 4, b = 56 + i * 4;
         if (o.y >= u[a] && o.y < u[a + 1]) {
@@ -51,10 +53,21 @@ static QZB qzbLoad(QZ_U float2 o) {
     return g;
 }
 
+// 多选的那几格和相纸的水纹是同一处，所以只有纸和灯箱读（小程序 q-choice/engine/shaders.js 的 pl、PL、PU）
+static QZB qzbPull(QZ_U QZB g) {
+    if (g.ID < 0.0) { return g; }
+    g.PL = u[88 + int(g.ID)]; g.PU = clamp(g.PL / 60.0, 0.0, 1.0); g.q.x -= g.PL;
+    return g;
+}
+
 // 图里：左上是连着的噪点，右边是一粒一粒的，下面是字，再下面是字的两圈晕。
 static float qzbF(texture2d<half> t, QZB g, float2 q) { return QZ_TEX(t, (fract(q / 512.0) * 512.0 + 1.0) / g.atlas); }
 static float qzbW(texture2d<half> t, QZB g, float2 q) { return QZ_TEX(t, (floor(fract(floor(q) / 512.0) * 512.0 + 0.25) + 0.5 + float2(515.0, 1.0)) / g.atlas); }
-static float qzbInk(texture2d<half> t, QZB g, float2 o) { return QZ_TEX(t, (clamp(o, float2(0.5, 0.5), g.S - 0.5) + float2(0.0, g.inkY)) / g.atlas); }
+// 字按屏幕的倍数画，别的按两倍的点算：k 是差几倍
+static float qzbInk(texture2d<half> t, QZB g, float2 o) {
+    float k = (g.glowY - g.inkY - 1.0) / g.S.y;
+    return QZ_TEX(t, (clamp(o * k, float2(0.5, 0.5), g.S * k - 0.5) + float2(0.0, g.inkY)) / g.atlas);
+}
 static float qzbTx(texture2d<half> t, QZB g, float2 o) {
     if (g.ST.x > 1.5 || g.ID < 0.0) { return 0.0; }
     if (g.rr < 1.35) { return qzbInk(t, g, o); }
@@ -74,10 +87,10 @@ static float qzbMid(QZB g, float2 o) { return abs(o.x - g.S.x * 0.5) / (g.S.x * 
 
 // ---- 纸：折起来的一叠，站住吃足墨，坏了化开
 static float4 qzbPaper(QZ_U float2 o, texture2d<half> t, float3 cb, float3 ck, float3 ca, float3 cp, float3 cz) {
-    QZB g = qzbLoad(QZ_P o); float2 q = g.q; float W = g.W, T = g.T;
+    QZB g = qzbPull(QZ_P qzbLoad(QZ_P o)); float2 q = g.q; float W = g.W, T = g.T;
     float c1 = min(1.0, g.ST.x), n = qzbF(t, g, q * 0.9), n2 = qzbF(t, g, float2(o.x * 3.7, mix(q.y, o.y, c1) * 3.7));
     float fr = (qzbF(t, g, float2(o.x * 0.9, o.y * 0.9)) - 0.5) * 18.0 * (1.0 - 0.55 * c1) + (n2 - 0.5) * 7.0;
-    float s = min(min(o.x - g.R.x - g.SX, g.R.x + g.R.z + g.SX - o.x), min(o.y - g.R.y, g.R.y + g.R.w - o.y)) + fr;
+    float s = min(min(o.x - g.R.x - g.SX - g.PL, g.R.x + g.R.z + g.SX + g.PL - o.x), min(o.y - g.R.y, g.R.y + g.R.w - o.y)) + fr;
     float sh = qzbBox(o - float2(0.0, 9.0), g.R) + (qzbF(t, g, o * 0.9) - 0.5) * 18.0;
     float4 bk = float4(0.0, 0.0, 0.0, qzbS(-24.0, 14.0, sh) * 0.3);
     float3 hi = mix(cp, float3(1.0, 1.0, 1.0), g.lt > 0.5 ? 0.8 : 0.2);
@@ -90,6 +103,9 @@ static float4 qzbPaper(QZ_U float2 o, texture2d<half> t, float3 cb, float3 ck, f
     c = mix(c, ck, c1 * qzbS(0.80, 1.0, g.V) * 0.42);
     float open = 1.0 - c1;
     c = mix(c, ck, open * (1.0 - qzbS(0.0, 1.6, o.y - g.SL.x)) * 0.16 * step(g.R.y + 30.0, o.y));
+    // 抽出来的那根：上沿亮起来，下沿和两道边压暗
+    c = mix(c, hi, g.PU * (1.0 - qzbS(0.0, 7.0, o.y - g.SL.x)) * 0.9);
+    c = mix(c, ck, g.PU * ((1.0 - qzbS(0.0, 11.0, g.SL.y - o.y)) * 0.34 + (1.0 - qzbS(0.0, 2.0, o.y - g.SL.x)) * 0.3));
     float pr = exp(-qzbJaw(g, o) / 20.0) * open * g.K;
     c *= 1.0 - 0.20 * pr * (1.0 - he);
     // 字：平时欠一点墨，站住以后吃足；坏了化开往下流
@@ -100,7 +116,7 @@ static float4 qzbPaper(QZ_U float2 o, texture2d<half> t, float3 cb, float3 ck, f
     float k = qzbS(0.3, 0.7, x + (n2 - 0.5) * 0.3 * g.sz * open);
     k = mix(k, x * 1.5, c1 * 0.6);
     float zz = g.ST.z * (1.0 - qzbS(W * 170.0 - 10.0, W * 170.0 + 10.0, qzbJaw(g, o) + (n - 0.5) * 26.0));
-    float ink = k * mix(mix(0.94, 0.72, g.sz), 1.08, max(zz, g.ST.w * 0.35)) * (0.88 + 0.2 * qzbF(t, g, q * 1.7));
+    float ink = k * mix(mix(0.94, 0.72, g.sz), 1.08, max(max(zz, g.PU), g.ST.w * 0.35)) * (0.88 + 0.2 * qzbF(t, g, q * 1.7));
     ink = mix(ink, b.x * (0.62 - 0.62 * qzbS(0.45, 1.0, F)), qzbS(0.0, 0.75, F * 1.5 - n * 0.7));
     ink *= 1.0 - qzbS(0.75, 1.0, F);
     ink *= 1.0 - 0.35 * c1;
@@ -186,9 +202,9 @@ static float4 qzbStone(QZ_U float2 o, texture2d<half> t, float3 cb, float3 ck, f
 
 // ---- 灯箱：压掉一条，剩下的更亮；站住通电，坏了灭
 static float4 qzbNeon(QZ_U float2 o, texture2d<half> t, float3 cb, float3 ck, float3 ca, float3 cp, float3 cz) {
-    QZB g = qzbLoad(QZ_P o); float2 q = g.q; float W = g.W, T = g.T, K = g.K;
+    QZB g = qzbPull(QZ_P qzbLoad(QZ_P o)); float2 q = g.q; float W = g.W, T = g.T, K = g.K;
     float c1 = min(1.0, g.ST.x), open = 1.0 - c1;
-    float b = min(min(o.x - g.R.x - g.SX * 0.5, g.R.x + g.R.z + g.SX * 0.5 - o.x), min(o.y - g.R.y, g.R.y + g.R.w - o.y)), x = qzbTx(t, g, q), F = g.ST.y;
+    float b = min(min(o.x - g.R.x - g.SX * 0.5 - g.PL, g.R.x + g.R.z + g.SX * 0.5 + g.PL - o.x), min(o.y - g.R.y, g.R.y + g.R.w - o.y)), x = qzbTx(t, g, q), F = g.ST.y;
     float2 gl = qzbBl(t, g, q);
     float3 c = cp * (0.86 + 0.3 * qzbF(t, g, float2(o.x * 0.25, o.y * 5.0)));
     c *= 1.0 - c1 * (0.25 + 0.35 * qzbH(g.ID + g.lay * 4.0));
@@ -199,7 +215,7 @@ static float4 qzbNeon(QZ_U float2 o, texture2d<half> t, float3 cb, float3 ck, fl
     // 电就这么多：压掉一条，剩下的更亮
     float fl = F <= 0.0 ? 1.0 : F >= 0.98 ? 0.0 : (sin(F * 150.0) + sin(F * 97.0 + 1.0) > -0.3 + F * 2.4 ? 1.6 - F : 0.04);
     float cut = c1 <= 0.0 ? 1.0 : (c1 > 0.7 ? 0.0 : (sin(c1 * 60.0) > -0.2 ? 0.8 : 0.15));
-    float lv = (0.46 + 0.03 * sin(T * 2.0 + g.ID * 1.7) + 0.50 * K * open + 0.18 * g.ST.z) * fl * cut;
+    float lv = (0.46 + 0.03 * sin(T * 2.0 + g.ID * 1.7) + 0.50 * K * open + 0.50 * g.PU * open + 0.18 * g.ST.z) * fl * cut;
     c += ca * (gl.x * 0.42 + gl.y * 0.50) * lv * open;
     float d = qzbTx(t, g, q - float2(1.6, 1.6)) - qzbTx(t, g, q + float2(1.6, 1.6));
     float3 gs = mix(c * 1.25 + 0.03, float3(0.40, 0.43, 0.48), 0.42 * x) + (max(0.0, -d) * 0.5 - max(0.0, d) * 0.12) * open;

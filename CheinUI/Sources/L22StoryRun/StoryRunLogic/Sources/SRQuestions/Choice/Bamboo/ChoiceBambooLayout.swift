@@ -32,12 +32,31 @@ public struct QZChoiceBambooLayout: Equatable, Sendable {
         (50, true, false), (46, true, false), (42, true, false), (38, true, false), (34, true, false), (31, true, false), (28, true, false), (25, true, false),
         (20, false, false), (18.5, false, false), (17, false, false), (16, false, false), (15, false, false), (14, false, false), (14, false, true), (13, false, true)]
 
-    public init(texts: [String], context: QZContext, measure: Measure) {
-        let column = context.width - 92, room = context.bottom - context.top - Self.cap * 2
+    /// 整叠从题面底下多远开始（kind.js:82）：没有提示 28；有提示就让出那几行，22 + 22 × 行数。
+    public static func gap(hintLines: Int) -> Double { hintLines > 0 ? 22 + 22 * Double(hintLines) : 28 }
+    /// 到屏底上 36 点止（kind.js:82）。`context.bottom` 在屏底上 44，再往下 8 点。
+    static let below = 8.0
+    /// 提示要占几行：14.5 号字，左右各留 28。
+    public static func hintLines(_ text: String, width: Double, measure: Measure) -> Int {
+        let font = QZChoiceBambooFont(size: 14.5, big: false)
+        return QZText.wrap(text, width - 56) { measure($0, font) }.count
+    }
+
+    /// 多选（multi.js 开头、q-choice/index.js 的 top 和 bottom）：从题面底下 44 起，窄屏 57；到交的按钮上面 12 止。
+    /// `context.bottom` 就是按钮的下沿，按钮高 52。
+    /// 提示、回应有三四行时不重排，由 `QZChoiceBambooMultiYield` 临时让。
+    public static func multiStart(_ context: QZContext) -> Double { context.top + (context.width < 390 ? 57 : 44) }
+    public static func multiEnd(_ context: QZContext) -> Double { context.bottom - QZShellLayout.buttonHeight - 12 }
+
+    /// `isMulti`：不在竹片上写回应，不用给它留地方；最下面让给交的按钮。
+    public init(texts: [String], context: QZContext, hintLines: Int = 0, isMulti: Bool = false, measure: Measure) {
+        let start = isMulti ? Self.multiStart(context) : context.top + Self.gap(hintLines: hintLines)
+        let end = isMulti ? Self.multiEnd(context) : context.bottom + Self.below
+        let column = context.width - 92, room = max(1, end - start - Self.cap * 2)
         var chosen: [(lines: [QZChoiceBambooLine], w: Double, h: Double, need: Double)] = [], isTight = false
         for (step, s) in Self.sizes.enumerated() {
             // 回应由服务器给，提前不知道多长：先留两行的地方。
-            let pad = s.tight ? 16.0 : 40.0, reply = s.tight ? 46.0 : 65.0, floor = s.tight ? 44.0 : 52.0
+            let pad = s.tight ? 16.0 : 40.0, reply = isMulti ? 0 : s.tight ? 46.0 : 65.0, floor = s.tight ? 44.0 : 52.0
             var fits = true, total = 0.0; chosen = []; isTight = s.tight
             for text in texts {
                 let (head, tail) = Self.split(text), font = QZChoiceBambooFont(size: s.size, big: s.big)
@@ -59,9 +78,14 @@ public struct QZChoiceBambooLayout: Equatable, Sendable {
             }
             if (fits && total <= room) || step == Self.sizes.count - 1 { break }
         }
+        if isMulti, chosen.reduce(0, { $0 + $1.need }) > room {
+            // 矮屏加长字：下面还有按钮，把每根的上下空收紧，字不缩
+            let pad = max(3, (room - chosen.reduce(0) { $0 + $1.h }) / Double(max(1, chosen.count)))
+            for i in chosen.indices { chosen[i].need = chosen[i].h + pad }
+        }
         let sum = chosen.reduce(0) { $0 + $1.need }, squeeze = min(1, room / max(1, sum))
         let extra = max(0, min(room - sum, sum * 0.42)), height = sum * squeeze + extra
-        var y = context.top + Self.cap + (room - height) * 0.55
+        var y = start + Self.cap + (room - height) * 0.55
         tight = isTight
         centered = chosen.allSatisfy { $0.lines.count < 3 && $0.w < 220 && ($0.lines.first?.font.big ?? false) }
         slats = chosen.map { c in

@@ -8,11 +8,12 @@ import SRSkins
 import SwiftUI
 
 /// 匾上和字块上用的字，用 CoreText 取墨形。
-/// 原型用的是毛笔楷书「马善政」，App 里还没登记这个字体；登记了就自动用上，没有就用已经在 App 里的粗宋。
+/// 和网页一样是毛笔楷书「马善政」，残字也是照它切的；取不到才用粗宋。
 struct QZSpellFace: QZSpellInk {
     static let names = ["MaShanZheng-Regular", "NotoSerifSC-Black", "NotoSerifSC-Bold"]
 
     static func font(_ size: Double) -> CTFont {
+        SkinFont.prepare()
         // 粗宋是用到时才登记的，先取一次。
         _ = Font.cheinSeal(size: 12)
         for name in names {
@@ -70,12 +71,24 @@ struct QZSpellArt {
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
+    /// 字变成题的那一会儿先画好的，用一次就放掉。
+    @MainActor private static var early: (layout: QZSpellLayout, look: Look, letters: [String?], isJoined: Bool, art: QZSpellArt)?
+    @MainActor static func ready(_ desk: QZSpellDesk) async {
+        guard let art = await make(desk)?.1, !Task.isCancelled else { return }
+        early = (desk.layout, desk.look, desk.letters, desk.isJoined, art)
+    }
+    @MainActor static func load(_ desk: QZSpellDesk) async -> QZSpellArt? {
+        defer { early = nil }
+        if let e = early, e.layout == desk.layout, e.look == desk.look, e.letters == desk.letters, e.isJoined == desk.isJoined { return e.art }
+        return await make(desk)?.1
+    }
+
     /// 第一次要算噪点、写每个字，放到后台。同时把灯管接好。
     static func make(_ start: QZSpellDesk) async -> (QZSpellDesk, QZSpellArt)? {
         await Task.detached(priority: .userInitiated) { () -> (QZSpellDesk, QZSpellArt)? in
             var desk = start
             var plate = QZSpellPlate(layout: start.layout, look: start.look)
-            let fresh = plate.write(desk.letters, QZSpellFace())
+            let fresh = plate.write(desk.letters, QZSpellFace(), joined: desk.isJoined)
             desk.rewire(fresh, plate: plate)
             guard let image = picture(plate) else { return nil }
             return (desk, QZSpellArt(plate: plate, image: image))
@@ -124,7 +137,6 @@ struct QZSpellTile: View {
             .background(Color(tint.tile))
             .overlay(RoundedRectangle(cornerRadius: tint.corner).strokeBorder(Color(tint.edge), lineWidth: tint.edgeWidth))
             .clipShape(QZSpellTileShape(torn: look == .paper, corner: tint.corner))
-            .shadow(color: .black.opacity(look == .paper ? 0.22 : 0), radius: 1.5, y: 1)
     }
 }
 

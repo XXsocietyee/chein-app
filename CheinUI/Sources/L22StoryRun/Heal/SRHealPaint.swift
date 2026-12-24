@@ -14,12 +14,19 @@ struct SRHealPaint {
         path(shape.line.enumerated().map { i, q in let j = jitter(i); return CGPoint(x: q.x * s + j.0, y: q.y * s + j.1) }, closed: true)
     }
 
-    /// 整颗，飞回那一排时用；没满的那些只有边。
+    /// 整颗，飞回那一排时用；没满的那些只有边，用字的颜色，强光下也看得见。
     func icon(_ c: GraphicsContext, _ stat: DGStat, scale s: Double, full: Bool, alpha: Double = 1) {
         let shape = outline(SRFeelShape.make(stat), s), color = Self.tint(stat)
-        var c = c; c.opacity *= full ? alpha : alpha * 0.4
+        var c = c; c.opacity *= full ? alpha : alpha * 0.75
+        if !full { under(c, shape, 1.5 * s) }
         if full { c.fill(shape, with: .color(color)) }
-        c.stroke(shape, with: .color(color), style: StrokeStyle(lineWidth: 1.5 * s, lineJoin: .round))
+        c.stroke(shape, with: .color(full ? color : ink), style: StrokeStyle(lineWidth: 1.5 * s, lineJoin: .round))
+    }
+
+    /// 末世的天有亮有暗，字的颜色在亮的那几张上不到两倍：边底下垫一道深的，哪张都看得清。
+    private func under(_ c: GraphicsContext, _ shape: Path, _ line: Double) {
+        guard look == .survival else { return }
+        c.stroke(shape, with: .color(Color(white: 0.05).opacity(0.75)), style: StrokeStyle(lineWidth: line + 3, lineJoin: .round))
     }
 
     /// filled 0…1；shaken 刚挨了一下是 1，慢慢退到 0；t 是它自己的秒数。原点在图形中间。
@@ -28,7 +35,7 @@ struct SRHealPaint {
         switch look {
         case .stardust:   // 一粒粒落进去
             for i in stride(from: 0, to: shape.line.count, by: 2) {
-                var g = c; g.opacity *= 0.55 + 0.3 * sin(t * 2 + Double(i))
+                var g = c; g.opacity *= 0.75 + 0.2 * sin(t * 2 + Double(i))
                 g.fill(dot(shape.line[i].x * s, shape.line[i].y * s, 1.15), with: .color(ink))
             }
             let low = shape.grains.sorted { $0.y > $1.y }
@@ -51,6 +58,7 @@ struct SRHealPaint {
             var g = c; g.opacity *= 0.9
             g.stroke(outline(shape, s) { i in ((seed(i) - 0.5) * 1.3, (seed(i + 50) - 0.5) * 1.3) }, with: .color(ink), style: StrokeStyle(lineWidth: 2.4, lineJoin: .round))
         case .survival:   // 一道道划满
+            under(c, whole, 2.4)
             var g = c; g.clip(to: whole)
             for i in 0..<Int((30 * u).rounded(.up)) {
                 let y = 23 - Double(i) * 0.78 - shape.middle, w = (seed(i * 3) - 0.5) * 1.6
@@ -69,7 +77,7 @@ struct SRHealPaint {
             let n = shape.line.count - 1, m = Int((Double(n) * u / 2).rounded())
             let lit = path((-m...m).map { i in let q = shape.line[((i % n) + n) % n]; return CGPoint(x: q.x * s, y: q.y * s) })
             var g = c; g.opacity *= k > 0.35 && Int(t * 22) % 3 == 0 ? 0.25 : 1
-            var glow = g; glow.addFilter(.shadow(color: color, radius: 12))
+            var glow = g; glow.addFilter(.shadow(color: color, radius: 6))   // 网页画布两倍大，光晕减半；CSS 的模糊又是这里的两倍
             glow.stroke(lit, with: .color(color), style: round)
             g.stroke(lit, with: .color(.white), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             if u > 0.98 { var f = c; f.opacity *= 0.16; f.fill(whole, with: .color(color)) }
@@ -95,7 +103,7 @@ struct SRHealPaint {
                 g.stroke(path(line), with: .color(ink), style: StrokeStyle(lineWidth: max(1.1, r * 0.11), lineCap: .round))
             }
         case .cyber:
-            var g = c; g.addFilter(.shadow(color: ink, radius: r * 0.55))
+            var g = c; g.addFilter(.shadow(color: ink, radius: r * 0.18))   // 那颗球是按三倍画的
             g.stroke(dot(0, 0, r * 0.82), with: .color(ink), lineWidth: max(2, r * 0.2)); g.fill(dot(0, 0, r * 0.34), with: .color(ink))
         }
     }
@@ -104,17 +112,30 @@ struct SRHealPaint {
     func trail(_ c: GraphicsContext, _ q: [(x: Double, y: Double, id: Int)]) {
         guard q.count > 1 else { return }
         let n = Double(q.count)
+        if look == .cyber {   // 一整条一起发光，不一段段各算一次
+            var g = c
+            g.addFilter(.shadow(color: ink, radius: 4))
+            g.drawLayer { l in
+                for i in 1..<q.count {
+                    let u = Double(i) / n
+                    var one = l
+                    one.opacity *= u * 0.6
+                    one.stroke(path([CGPoint(x: q[i - 1].x, y: q[i - 1].y), CGPoint(x: q[i].x, y: q[i].y)]), with: .color(ink), style: StrokeStyle(lineWidth: 1 + 5 * u, lineCap: .round))
+                }
+            }
+            return
+        }
         for i in q.indices {
             let p = q[i], u = Double(i) / n
             var g = c
             switch look {
             case .stardust: g.opacity *= u * 0.55; g.fill(dot(p.x + (seed(i + p.id) - 0.5) * 12, p.y + (seed(i + 9 + p.id) - 0.5) * 12, 1 + u), with: .color(ink))
             case .paper: if (p.id + 40) % 3 == 0 { g.opacity *= u * 0.28; g.fill(dot(p.x, p.y, 2 + 5 * u), with: .color(ink)) }
-            case .survival, .cyber:
+            case .survival:
                 guard i > 0 else { continue }
-                let rough = look == .survival
-                g.opacity *= u * (rough ? 0.5 : 0.6)
-                g.stroke(path([CGPoint(x: q[i - 1].x, y: q[i - 1].y + (rough ? (seed(p.id) - 0.5) * 5 : 0)), CGPoint(x: p.x, y: p.y)]), with: .color(ink), style: StrokeStyle(lineWidth: rough ? 0.6 + 2 * u : 1 + 5 * u, lineCap: .round))
+                g.opacity *= u * 0.5
+                g.stroke(path([CGPoint(x: q[i - 1].x, y: q[i - 1].y + (seed(p.id) - 0.5) * 5), CGPoint(x: p.x, y: p.y)]), with: .color(ink), style: StrokeStyle(lineWidth: 0.6 + 2 * u, lineCap: .round))
+            case .cyber: break
             }
         }
     }

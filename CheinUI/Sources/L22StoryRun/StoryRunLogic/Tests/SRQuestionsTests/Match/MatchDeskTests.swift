@@ -106,7 +106,7 @@ final class MatchDeskTests: XCTestCase {
     func testWaitingNeverTellsWhichPairItIs() {
         for look in Look.allCases {
             var a = table(look), b = table(look); a.push(2, to: 0); b.push(0, to: 0); a.run(2); b.run(2)
-            XCTAssertEqual(a.desk.strain(0), b.desk.strain(0), accuracy: 1e-9); XCTAssertEqual(a.desk.board.mark(0).near, b.desk.board.mark(0).near)
+            XCTAssertEqual(a.desk.board.mark(0).near, b.desk.board.mark(0).near)
         }
     }
 
@@ -139,18 +139,93 @@ final class MatchDeskTests: XCTestCase {
         XCTAssertEqual(Set(strips.map { Array($0.values[40..<48]) }).count, 1)
     }
     func testPetShrinksWhenTheLastLineIsNearTheBottom() {
-        var l = layout(QZSamples.short(.match), QZContext(look: .paper)); XCTAssertEqual(QZMatchPet.petSpot(l, height: 844).scale, 0.9)
-        l.top += 844 - (l.top + 4 * l.row); XCTAssertEqual(QZMatchPet.petSpot(l, height: 800).scale, 0.54)
+        XCTAssertEqual(QZMatchPet.petSpot(layout(QZSamples.short(.match), QZContext(look: .paper)), height: 844).scale, 0.9)
+        XCTAssertEqual(QZMatchPet.petSpot(layout(QZSamples.longest(.match), QZContext(look: .paper, width: 375, top: 160.2, bottom: 647)), height: 667).scale, 0.54)
+    }
+
+    // MARK: 没做对就结束
+
+    func testEndedPlaysWrongThenStops() {
+        for look in Look.allCases { for reduced in [false, true] {
+            let name = "\(look) \(reduced)"; var t = table(look, reduced: reduced); t.push(2, to: 0); t.reply(QZVerdict(.ended, reply: "就到这里"))
+            guard case .ended = t.session.phase else { return XCTFail(name) }
+            t.run(1); XCTAssertEqual(t.count(.feel(.wrong)), 1, name); XCTAssertEqual(t.count(.settled), 0, name + " 还没弹开")
+            t.run(4); XCTAssertEqual(t.count(.settled), 1, name); XCTAssertEqual(t.count(.feel(.right)), 0, name); XCTAssertEqual(t.count(.feel(.snap)), 0, name)
+            XCTAssertTrue(t.desk.board.isSettled && t.desk.board.isEnded, name); XCTAssertEqual(t.desk.board.rows.map(\.bond), [.open, .open, .open], name)
+            XCTAssertGreaterThan(t.desk.board.strips[2].x, 10, name)
+            // 停住以后条都还在，不像做对了那样把多出来的淡掉
+            let pieces = QZMatchPiece.all(t.desk, map: QZMatchMap(t.layout, look), skin: .of(look, .standard), screen: 390)
+            XCTAssertEqual(pieces.count, 5, name); XCTAssertTrue(pieces.allSatisfy { $0.values[11] == 1 }, name)
+            XCTAssertTrue(t.desk.down(x: 300, y: 60, phase: t.session.phase).isEmpty, name); t.run(8); XCTAssertEqual(t.count(.settled), 1, name); XCTAssertEqual(t.requests.count, 1, name)
+        } }
+    }
+    func testEndedDropsTheHandAndTheQueue() {
+        var t = table(); t.push(2, to: 0); t.push(3, to: 1)
+        t.take(t.desk.down(x: t.layout.seam + 100, y: t.desk.board.strips[1].y + 20, phase: t.session.phase)); XCTAssertTrue(t.desk.board.isDragging)
+        t.reply(QZVerdict(.ended)); XCTAssertFalse(t.desk.board.isDragging); XCTAssertEqual(t.events.last, .dragging(false))
+        t.take(t.desk.move(x: 100, y: 60)); t.take(t.desk.up()); t.run(5)
+        XCTAssertEqual(t.requests.count, 1, "排着队的不再问"); XCTAssertEqual(t.count(.settled), 1)
+    }
+    func testEndedKeepsThePairsAlreadyJoined() {
+        var t = table(confirmed: [QZPair(left: "l1", right: "r3")]); t.push(3, to: 1); t.reply(QZVerdict(.ended)); t.run(5)
+        XCTAssertEqual(t.desk.board.rows.map(\.bond), [.right, .open, .open]); XCTAssertEqual(t.count(.settled), 1); XCTAssertEqual(t.desk.board.strips[2].x, 0, accuracy: 0.2)
+    }
+
+    // MARK: 整张往下让
+
+    func testTheSheetMovesOutOfTheWayOfAReplyAndComesBack() {
+        for reduced in [false, true] {
+            let q = QZSamples.longest(.match), c = QZContext(look: .paper, reduced: reduced, width: 375, top: 160.2, bottom: 647), l = layout(q, c); var d = QZMatchDesk(question: q, layout: l, context: c)
+            func run(_ s: Double) { for _ in 0..<Int(s * 60) { _ = d.tick(1 / 60) } }
+            run(2); XCTAssertEqual(d.given, QZMatchYield())
+            d.make(room: 44, layout: l, screen: 667, after: 0.7); run(0.6); XCTAssertEqual(d.given, QZMatchYield(), "话还没出来"); run(1.5)
+            XCTAssertEqual(d.given, d.goal); XCTAssertGreaterThan(d.given.y, 20)
+            let y = d.given, lines = Double(max(l.leftCells[0].lines.count, l.rightCells[0].lines.count))
+            XCTAssertGreaterThan(l.top + y.y + (l.row - lines * l.lineHeight) / 2 * y.scale, 160.2 + 10 + 44, "两行回应不压第一行")
+            XCTAssertLessThanOrEqual(l.top + y.y + 8 * l.row * y.scale, 649.001)
+            // 让开以后手点到的还是眼睛看到的那条
+            _ = d.down(x: 187.5 + (l.seam + 100 - 187.5) * y.scale, y: y.y + 5.5 * l.row * y.scale, phase: .playing); _ = d.up(); XCTAssertEqual(d.board.selected, 5)
+            d.make(room: 0, layout: l, screen: 667); run(1.5); XCTAssertEqual(d.given, QZMatchYield())
+        }
+    }
+    func testReplyHeightIsOneOrTwoLines() {
+        XCTAssertEqual(QZMatchYield.height("", width: 390, measure: measure), 0); XCTAssertEqual(QZMatchYield.height("这两半不是一张。", width: 390, measure: measure), 22)
+        XCTAssertEqual(QZMatchYield.height(String(repeating: "很长", count: 60), width: 375, measure: measure), 44)
+    }
+    func testYieldMatchesThePrototype() throws {
+        for v in try cases().yields {
+            let n = Int(v[1]), texts = Array(repeating: "字", count: n), l = QZMatchLayout(left: texts, right: texts, context: QZContext(look: .paper, top: v[0], bottom: 812), measure: measure), name = "\(v)"
+            XCTAssertEqual(l.row, v[2], name); XCTAssertEqual(l.top, v[3], name)
+            let to = QZMatchYield.target(l, message: v[4], screen: 844); XCTAssertEqual(to.y, v[5], accuracy: 0.001, name); XCTAssertEqual(to.scale, v[6], accuracy: 0.002, name)
+            var now = QZMatchYield(); for _ in 0..<3 { now.step(1.0 / 60, to: to, reduced: false) }
+            XCTAssertEqual(now.y, v[7], accuracy: 0.001, name); XCTAssertEqual(now.scale, v[8], accuracy: 0.001, name)
+        }
     }
 
     // MARK: 和原型同一份考题
+
+    /// 四套主题、四种宽，断行都和网页一样；390 宽时字号也一样。最长题在 375 上字已经最小，不比。
+    func testLinesBreakLikeThePrototype() throws {
+        for b in try cases().breaks { for w in [375.0, 390, 393, 402, 440] where w > 375 || b.name != "最长题" {
+            let look = try XCTUnwrap(Look(rawValue: b.look)), l = QZMatchLayout(left: b.left, right: b.right, context: QZContext(look: look, width: w, top: b.asked, bottom: 812), measure: measure), name = "\(b.look) \(b.name) \(w)"
+            XCTAssertEqual((l.leftCells + l.rightCells).map(\.lines), b.lines, name); XCTAssertEqual(l.row, b.row, name); XCTAssertEqual(l.top, b.top, name)
+            if w >= 390 { XCTAssertEqual(l.fontSize, b.size, accuracy: 0.001, name) }
+        } }
+    }
+    /// 系统字自己带负字距：方块字仍旧一个占一个字号，英文按字体自己的宽。
+    func testWideCharactersTakeOneEm() {
+        let tight: QZMatchLayout.Measure = { t, s in Double(t.count) * s * 0.5 }, ruler = QZMatchType.measure(natural: tight)
+        XCTAssertEqual(ruler("信写好了，寄不出去", 16), 144); XCTAssertEqual(ruler("第AB3行", 10), 35)
+        XCTAssertEqual(QZMatchType.runs("第AB3行", 10, natural: tight), [.init(text: "第", x: 0, isWide: true), .init(text: "AB3", x: 10, isWide: false), .init(text: "行", x: 25, isWide: true)])
+    }
 
     private struct Cases: Decodable {
         struct Edge: Decodable { let look: String, row: Double, seam: [Int], across: [Int], sum: [Int] }
         struct Mark: Decodable { let look: String, kind: String, at: [[Double]] }
         struct Ink: Decodable { let look: String, ground: String, ink: String, body: String, text: String }
         struct PetCase: Decodable { let ok: [String], ok2: [String], bad: [String], wait: [Double] }
-        let at: [Int], grain: [[Int]], sums: [Int], edges: [Edge], marks: [Mark], ink: [Ink], pet: PetCase
+        struct Break: Decodable { let look: String, name: String, asked: Double, left: [String], right: [String], row: Double, top: Double, size: Double, lines: [[String]] }
+        let at: [Int], grain: [[Int]], sums: [Int], edges: [Edge], marks: [Mark], ink: [Ink], pet: PetCase, breaks: [Break], yields: [[Double]]
     }
     private func cases() throws -> Cases { try JSONDecoder().decode(Cases.self, from: Data(MatchCases.json.utf8)) }
 

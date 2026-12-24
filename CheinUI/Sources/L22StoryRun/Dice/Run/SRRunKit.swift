@@ -8,15 +8,17 @@ import SwiftUI
     private(set) var isFinished = false
     private var landing: (() -> Void)?
 
-    /// screen 是整屏多大；origin 已经换成从整屏左上角量起。
-    init(_ scene: SRRunScene, screen: CGSize, origin: (x: Double, y: Double, width: Double)?, reduced: Bool) {
+    /// corner 是这一屏的左上角在窗口哪里。screen 是整屏多大；origin 已经换成从整屏左上角量起。
+    init(_ scene: SRRunScene, screen: CGSize, corner: CGPoint, origin: (x: Double, y: Double, width: Double)?, reduced: Bool) {
         let camera = SRRunScene.camera(screen), look = scene.look, palette = scene.palette
-        let input = SRRunSetup.input(pet: scene.pet, kind: scene.kind, need: scene.need, bonuses: scene.bonuses, stats: scene.stats, clue: scene.clue, lines: scene.lines, reduced: false)
+        var input = SRRunSetup.input(pet: scene.pet, kind: scene.kind, need: scene.need, bonuses: scene.bonuses, stats: scene.stats, clue: scene.clue, lines: scene.lines, reduced: false)
+        input.split = scene.split
         let feel = SRFeelHaptics(isEnabled: scene.hapticsEnabled)
         let dice = SRDieStage(look: look, palette: palette, camera: camera, luck: SRRunSetup.luck(kind: scene.kind, stats: scene.stats), rival: scene.need)
         // 宠物自己不报震动：等你扔的时候它隔两三秒蹦一下，网页那一下是不震的；该震的由导演和输赢报。
         let pet = SRPetController(pet: scene.pet, camera: camera, spot: SRDuelLayout.home(camera))
-        pet.wet = SRGroundTone.make(look: look, palette: palette).wet
+        pet.player.cuts = true
+        pet.wet = SRGroundTone.make(look: look, palette: palette).wet; pet.scene = SRScenePictures.scene(look, palette); pet.shade = SRPetPlace.shade(look)
         pet.tall = SRRunSetup.petTall(kind: scene.kind, camera: camera)
         pet.player.warm([.talk, .poke, .sniff, .walkf, .walk, .walkr, .cheer, .sad, .walkb, .walkq])
         let win = SRWinStage(look: look, palette: palette, camera: camera)
@@ -26,38 +28,38 @@ import SwiftUI
                                   verdict: verdict, feel: feel, origin: origin, known: scene.known)
         self.feel = feel; self.dice = dice; self.pet = pet; self.win = win; self.verdict = verdict
 
+        verdict.bottom = { [weak director] in director?.bottomInset ?? 0 }
         director.drive(dice, pet: pet)
+        // 光冲过去、刚好够到的那一下，地上跟着荡一圈。
+        win.onRipple = { [weak director] in director?.ripple($0, $1) }
         let both = director.onCamera
         director.onCamera = { [weak win] in both($0); win?.camera = $0 }
 
         // 只留这三个回调，不留整个 View，免得谁也放不掉谁。
         let onLanded = scene.onLanded, onFinish = scene.onFinish, onGone = scene.onGone
-        let isFlying = scene.kind == .mid && origin != nil
+        let isMid = scene.kind == .mid, isFlying = isMid && origin != nil, onPet = scene.onPet, onBack = scene.onBack
+        let handOver = { [weak pet] in
+            guard let pet, !pet.reduced else { return }
+            let b = pet.place.cell
+            if onPet(CGRect(x: corner.x + b.x, y: corner.y + b.y, width: b.width, height: b.height)) { pet.isHandedOver = true }
+        }
         director.onFinish = { [weak self] receipt in
             guard let self, !isFinished else { return }
             isFinished = true
+            if isMid { handOver() }   // 结尾掷完去结局，那一页没有它
             landing = { onLanded(receipt) }
             onFinish(receipt)
             // 路上那颗还要飞 0.42 秒才到字后面，到了故事里那颗才换样子。
             if isFlying, !director.clock.reduced { director.clock.after(SRRunLedger.flyBack, exact: true) { [weak self] in self?.land() } } else { land() }
         }
+        director.onBack = { handOver(); onBack() }
+        director.onSplit = scene.onSplit
         director.onGone = { [weak self] in
             self?.land()
             onGone()
         }
         feel.prepare()
         if scene.kind == .end, scene.known == nil, !reduced { sitDown() }
-        if scene.kind != .first, scene.known == nil {
-            let luck = input.stats.luck
-            if luck > 0 { director.clock.after(SRRunLedger.untilReady(scene.kind, fromStory: origin != nil) + SRRunLedger.luckShown, exact: true) { [weak self] in self?.showLuck(luck, tries: 10) } }
-        }
-    }
-
-    /// 幸运是哪几面，先转过来给你看。导演在「能扔」那一刻就转过一次，可骰子还在弹，那一次没转成，这里等它停稳再转。
-    private func showLuck(_ luck: Int, tries: Int) {
-        guard tries > 0, director.phase == .waiting, !director.isHeld else { return }
-        guard dice.player.motion.canGrab else { return director.clock.after(0.05, exact: true) { [weak self] in self?.showLuck(luck, tries: tries - 1) } }
-        Task { [dice] in await dice.player.turn(toLuck: luck, duration: 0.46) }
     }
 
     /// 结尾它从高处落下来坐好；着地那一下的震动、扬灰、压扁由导演在同一刻做。

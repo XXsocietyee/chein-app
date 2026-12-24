@@ -9,11 +9,23 @@ public struct QZStoryRecord: Codable, Equatable, Sendable {
     public var scale = 1.0, top: Double?
     /// 最后一段的字：回执里没有回应时，跟在写过的几句后面。
     public var title = "", text = "", isDone = false
-    public init() {}
+    /// 是哪一局、哪条路线的。同一道题在不同的局里各记各的；空串就是不分。
+    public private(set) var scope = ""
+    public init(scope: String = "") { self.scope = scope }
+    /// 以前存下的没有 `scope`，也要读得出来。
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        step = try c.decode(String.self, forKey: .step); said = try c.decode([QZStorySaid].self, forKey: .said); pending = try c.decodeIfPresent(QZStorySaid.self, forKey: .pending)
+        scale = try c.decode(Double.self, forKey: .scale); top = try c.decodeIfPresent(Double.self, forKey: .top)
+        title = try c.decode(String.self, forKey: .title); text = try c.decode(String.self, forKey: .text); isDone = try c.decode(Bool.self, forKey: .isDone)
+        scope = try c.decodeIfPresent(String.self, forKey: .scope) ?? ""
+    }
+    /// 本机按这个名字存。没有范围时就是题的编号，和以前一样。
+    public static func key(_ id: String, scope: String = "") -> String { scope.isEmpty ? id : scope + "\u{1F}" + id }
 
     /// 现在这一段前面写过什么。对不上（换了手机、从头再来）就当没写过。
     public func entering(_ step: QZStoryStep) -> QZStoryRecord {
-        var r = QZStoryRecord(); r.step = step.id
+        var r = QZStoryRecord(scope: scope); r.step = step.id
         guard !isDone else { return r }
         if self.step == step.id { r.said = said } else if var last = pending { last.after = step.text; r.said = said + [last] } // 交过的那句送到了，杀掉以前没来得及记
         return r
@@ -36,12 +48,12 @@ public struct QZStoryDesk: Equatable, Sendable {
     private var pending: Int?, sawSending = false, sentAt = 0.0, refusals: Int, wasDragging = false
     private var ending: QZStoryStep?, tail: Tail?, extra = 0.0, wave = 0.0, waveFrom = 0.0, veil = 0.0, seed = 7
 
-    public init?(question: QZQuestion, record old: QZStoryRecord?, context: QZContext, measure: @escaping QZStoryLayout.Measure) {
+    public init?(question: QZQuestion, record old: QZStoryRecord?, scope: String = "", context: QZContext, measure: @escaping QZStoryLayout.Measure) {
         guard case let .story(step) = question.body else { return nil }
-        var fresh = QZStoryRecord(); fresh.step = step.id
+        var fresh = QZStoryRecord(scope: scope); fresh.step = step.id
         let r = old?.entering(step) ?? fresh
         record = r; look = context.look; reduced = context.reduced; refusals = context.refusals
-        layout = QZStoryLayout(context: context, measure: measure)
+        layout = QZStoryLayout(context: context, question: question, measure: measure)
         board = QZStoryBoard(step: step, earlier: r.said, layout: layout, look: context.look, reduced: context.reduced)
         record.scale = board.sizes.scale
     }
@@ -247,13 +259,13 @@ public struct QZStoryDesk: Equatable, Sendable {
     // MARK: 动静 → 事件
 
     private mutating func drain() -> [QZEvent] {
-        var out: [QZEvent] = []
+        var out: [QZEvent] = [], ticked = false
         for cue in board.takeCues() {
             switch cue {
             case .press, .settled: break
             case let .character(i):
-                // 原型：石头一字一顿、灯管一字一跳；纸和水没有
-                if look == .survival || look == .cyber { out.append(.feel(.tick)); if let r = board.option(i) { puff(r.tip) } }
+                // 原型 sound()（kind.js:158）：石头一字一顿（4）、灯管一字一跳（3），一帧里写出几个字也只震一下；纸和水没有
+                if look == .survival || look == .cyber, !ticked { ticked = true; out.append(.feel(.tick)); if let r = board.option(i) { puff(r.tip) } }
             case let .submit(i):
                 pending = i; sawSending = false; sentAt = board.time
                 if let r = board.option(i) { record.pending = QZStorySaid(text: r.text, after: "", fontSize: r.size, lines: r.lines.map(\.text), dwell: r.dwell.map { Int((min(1, max(0, $0)) * 9).rounded()) }) }
@@ -287,7 +299,7 @@ public struct QZStoryKeep: Equatable, Sendable {
     public init(final: QZStoryDesk) {
         let old = final.scene
         self.init(final.final, look: final.look, paper: old.paper)
-        scene.glow = old.glow; scene.glowAt = old.glowAt
+        scene.glow = old.glow; scene.glowAt = old.glowAt; scene.stilled = old.reduced ? old.stilled : old.now
     }
     public init(_ runs: [QZStoryRun], look: Look, paper: Double = 0) {
         var s = QZStoryScene(runs: runs, tones: runs.map { QZStoryTone(written: $0.written, gone: 0) }, look: look, reduced: true, now: 0)
@@ -301,7 +313,7 @@ public struct QZStoryKeep: Equatable, Sendable {
         guard case let .story(step) = question.body else { return nil }
         var text = ""
         if case let .branch(i, _) = answer, step.options.indices.contains(i) { text = step.options[i].text }
-        let layout = QZStoryLayout(context: context, measure: measure), r = record ?? QZStoryRecord()
+        let layout = QZStoryLayout(context: context, question: question, measure: measure), r = record ?? QZStoryRecord()
         var said: [QZStorySaid] = [], mine = false
         if let last = r.said.last, r.isDone, text.isEmpty || last.text == text { said = r.said; mine = true }
         else if let last = r.pending, last.text == text { said = r.said + [last] }

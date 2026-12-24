@@ -72,7 +72,38 @@ const cover = (() => {
   return { enterAt: Math.round(enterAt * 100) / 100, burstAt: Math.round(burstAt * 100) / 100, backAt: Math.round(backAt * 100) / 100, pages: seen, bars, hint, titleTop: top };
 })();
 
-const text = JSON.stringify({ questionBottom: Y0, avoid: AVOID, lines: LINES, enter, gait, reading, pet, cues, time, cover }), swift = `// 由 CheinUI/Checks/questions/node/Shell/check.mjs --write 生成，不手改。和同目录的 cases.json 是同一份。\nenum ShellCases {\n    static let json = #"""\n${text}\n"""#\n}\n`;
+// ---------- 三种字和题面底边：core.css 的 font、core.js 的 y0 ----------
+const font = re => { const m = css.match(re); if (!m) throw Error('原型里找不到 ' + re); return { size: +m[1], leading: +m[2] }; };
+const type = { title: font(/\.jn-q\{[^}]*font:500 ([\d.]+)px\/([\d.]+)/), message: font(/\.jn-m\{[^}]*font:400 ([\d.]+)px\/([\d.]+)/), reply: font(/\.jn-r p\{[^}]*font:400 ([\d.]+)px\/([\d.]+)/), hint: font(/\.jn-h\{[^}]*font:500 ([\d.]+)px\/([\d.]+)/), top: num(/\.jn-q\{[^}]*top:(\d+)px/, css) };
+type.replyGap = r4(type.reply.size * num(/\.jn-r p\{margin:0 0 (\.\d+)em/, css));
+const y0 = Function('U', 'q', `return ${grab(/me\.y0 = (Math\.ceil\([^;]*\));/, core)};`);
+type.bottoms = [1, 2, 3, 4, 5].map(rows => ({ rows, y0: y0({ rect: q => q }, { y: type.top, h: Math.floor(rows * type.title.size * type.title.leading * 64) / 64 }) }));  // 浏览器的长度按 1/64 点往下取
+
+// ---------- 剧情选择的宠物坐哪：真的跑 pet.js 的 floor() ----------
+const floors = (() => {
+  const body = grab(/(const G = \[748[\s\S]*?return best;)/, read('kinds/story/pet.js')), run = Function('L', 'TALL', 'WIDE', body);
+  const row = (x, y, w, h = 20) => [x, y, w, h], page = (n, w, from = 130, step = 28) => Array.from({ length: n }, (_, i) => row(28, from + i * step, w));
+  return [[], page(6, 330), page(22, 330), page(22, 200), [...page(14, 330), ...page(8, 120, 522)], [row(28, 700, 334)], [...page(10, 330), row(28, 640, 334)]].map(lines => { const b = run(lines.map(([x, y, w, h]) => [x, x + w, y, y + h]), 112, 114); return { lines, y: b ? r4(b.y) : null, by: b ? r4(b.by) : null }; });
+})();
+
+// ---------- 题往下让、宠物缩小、抬头、转身、题面缩小（任务书 a5-18 第一部分）。让位和宠物真的跑原型那几段 ----------
+const web = (() => {
+  const place = grab(/function place\(\) \{([\s\S]*?)\n/, read('kinds/match/kind.js')).replace(/\}\s*$/, ''), run = Function('G', 'JN', 'can', place);
+  const yields = []; for (const [y0, top, row, n] of [[187, 233, 126, 3], [220, 300, 60, 6], [252, 298, 66, 8], [187, 260, 90, 4]]) for (const message of [0, 22, 44, 65, 87]) { const G = { x: { y0, rm: true, msg: { textContent: message ? 'x' : '', offsetHeight: message }, after() {} }, SN: n, H: row, top, dy: 0, oy: 0, sc: 1 }; run(G, {}, { style: {} }); yields.push({ y0, top, row, n, message, y: r4(G.oy), scale: r4(G.sc) }); }
+  // 排序、分类：话有几行，题面底边到题要空多少
+  const o = read('kinds/order/kind.js'), s = read('kinds/sorting/kind.js'), num1 = grab(/G\.top = Math\.round\((y0 \+ Math\.max\(52, mh \+ 22\))/, o), base = grab(/var y0 = (x\.y0 \+ 10), room/, o), sort = grab(/left, (x\.y0 \+ 18 \+ room\(d, x\.C\.face\)), 806/, s), line = +grab(/L\.length; \}\)\)\) \* ([\d.]+); \}/, s);
+  const spare = [3, 4].map(rows => { const mh = rows * line, x = { y0: 200, C: {} }; return { rows, message: mh, order: Function('x', 'mh', `var y0 = ${base}; return ${num1};`)(x, mh) - 200, sorting: Function('x', 'd', 'room', `return ${sort};`)(x, null, () => mh) - 200 }; });
+  // 连线的 pet.js：真的跑 spot() 和 onok()
+  const waits = []; let small = null, kind = null, g = null; const sets = [], P = { p: { el: { classList: { toggle: (c, v) => { small = v; } } }, a: { set: (...a) => sets.push(a) } } }, x = { ph: 'read' };
+  vm.runInNewContext(read('kinds/match/pet.js'), { BUDDY: { set: (id, v) => { kind = v; } }, QUIZ: { DO: {} }, PET: P, DICE: { still: () => false }, JN: { X: () => x, test: { match: { G: () => g } } }, setTimeout: (f, ms) => { waits.push(ms); f(); } });
+  const spots = [[1, 590], [3, 590], [3, 625], [3, 640], [2, 660]].map(([lines, top]) => { g = { S: [{ slot: 2, i: 2 }], N: 3, SN: 3, F: { l: [[], [], ['x'], [], [], Array(lines).fill('x')], lh: 22 }, H: 70, sc: 1, top, oy: 0 }; const v = kind.spot(), lowest = top + 2.5 * 70 + lines * 11; return { lowest, right: v.right, bottom: v.bottom, scale: small ? +grab(/\.pt\.mt-s\{scale:(\.\d+)\}/, read('kinds/match/pet.css')) : +grab(/by-bad \.scr>\.pt\{--by:(\.\d+)/, read('run/src/run.css')) }; });
+  kind.onok(P.p, x, true); kind.onok(P.p, x, false);
+  const good = n => +grab(new RegExp(`p\\.a\\.set\\('${n}', (\\d+)\\)`), buddy) / 1000, look = read('kinds/order/pet.js');
+  return { yields, spare, spots, turn: { first: waits[0] / 1000, again: waits[1] / 1000, act: sets[0][0], seconds: sets[0][1] / 1000 }, walk: good('walk'), cheer: good('cheer'), talk: good('talk'), lookEvery: +grab(/set\('idle', 1500\); \} \}, (\d+)\)/, look) / 1000, lookOnly: /!g\.over \|\| tight\(g\)\) return/.test(look),
+    tight: { size: +grab(/\.so-q\{font-size:([\d.]+)px/, read('kinds/sorting/pet.css')), leading: +grab(/\.so-q\{[^}]*line-height:([\d.]+)/, read('kinds/sorting/pet.css')), space: +grab(/tight = L\.gap < (\d+)/, s) }, origin: grab(/transform-origin:(\d+)% 100%/, read('run/site/pet.css')) / 100, shift: +grab(/\.pt__cv\{[^}]*left:-(\d+)px/, read('run/site/pet.css')) };
+})();
+
+const text = JSON.stringify({ questionBottom: Y0, avoid: AVOID, lines: LINES, enter, gait, reading, pet, cues, time, cover, type, floors, web }), swift = `// 由 CheinUI/Checks/questions/node/Shell/check.mjs --write 生成，不手改。和同目录的 cases.json 是同一份。\nenum ShellCases {\n    static let json = #"""\n${text}\n"""#\n}\n`;
 if (write) { fs.writeFileSync(file, text + '\n'); fs.writeFileSync(xctest, swift); console.log('已写入 cases.json 和 ShellCases.swift'); }
 let bad = 0; const ok = (n, v) => { console.log((v ? 'ok   ' : 'FAIL ') + n); if (!v) bad++; };
 for (const k in enter) ok(`进场 ${k}：${enter[k].length} 个时刻，阶段 ${enter[k].map(f => f.stage).join('')}`, enter[k].at(-1).stage === 2 && enter[k].some(f => f.n > 0));
@@ -84,9 +115,37 @@ const app = path.join(here, '../../../../Sources/L22StoryRun'), src = d => fs.ex
 const logic = src(path.join(app, 'StoryRunLogic/Sources/SRQuestions/Shell')), ui = src(path.join(app, 'Questions/Shell'));
 ok('纯逻辑只引 Foundation、SRCore、SRSkins', logic.every(([, s]) => [...s.matchAll(/^import (\w+)/gm)].every(m => ['Foundation', 'SRCore', 'SRSkins'].includes(m[1]))));
 ok('界面不联网、不直接震动', ui.every(([, s]) => !/URLSession|UIImpactFeedback|UINotificationFeedback|sensoryFeedback/.test(s)));
+ok(`字：题面 ${type.title.size}/${type.title.leading}，一行到五行题从 ${type.bottoms.map(b => b.y0).join('、')} 起`, type.bottoms[0].y0 === 155 && type.bottoms[1].y0 === 187);
+ok(`剧情选择的宠物 ${floors.length} 组：${floors.map(f => f.y == null ? '不来' : `${f.y}×${f.by}`).join('，')}`, floors.some(f => f.y == null) && floors.some(f => f.y === 748) && floors.some(f => f.y != null && f.y !== 748));
+// 各题自己的台词就是 pet.js 那几句；外壳不再另抄一份
+{ const dir = path.join(app, 'StoryRunLogic/Sources/SRQuestions'), where = { choice: ['Choice/Bamboo/ChoiceBambooPaint.swift', 'Choice/Dot/ChoiceDotPaint.swift'], image: ['Image/ImageScene.swift'], spell: ['Spell/SpellDesk.swift'], order: ['Order/OrderMaterial.swift'], match: ['Match/MatchDesk.swift'], sorting: ['Sorting/SortingMaterial.swift'] }, list = a => '[' + a.map(x => JSON.stringify(x)).join(', ') + ']';
+  for (const k in where) for (const f of where[k]) { const s = fs.readFileSync(path.join(dir, f), 'utf8'), q = cues[k]; ok(`${f} 的台词和等待 = kinds/${k}/pet.js`, s.includes('right: ' + list(q.ok)) && s.includes('rightAfterMiss: ' + list(q.ok2)) && s.includes('wrong: ' + list(q.bad)) && s.includes(`waitRight: ${q.waitOK}, waitWrong: ${q.waitBad}`)); }
+  ok('外壳没有另抄台词', [...logic, ...ui].every(([, s]) => !Object.values(cues).some(q => [...q.ok, ...q.ok2, ...q.bad].some(t => s.includes(t))))); }
 const has = (f, ...words) => { const s = [...logic, ...ui].find(q => q[0] === f)[1]; return words.every(w => s.includes(w)); }, ring = fs.readFileSync(path.join(app, 'StoryRunLogic/Sources/SRQuestions/Choice/Dot/ChoiceDotRing.swift'), 'utf8');
 ok('ShellCover.swift 用的就是这几个数', has('ShellCover.swift', `enterAt = ${cover.enterAt}, burstAt = ${cover.burstAt}`, 'l > 0.62', 'l < 0.4') && ring.includes(`? 0.1 : ${cover.backAt}) { stage = .seal`));
-ok('句号那版外壳不画题面和回应，上沿不加题面高度', has('QZQuestionScreen.swift', 'if !isCovered { title }', '!text.isEmpty, !isCovered', 'isCovered ? 0 : titleHeight'));
+ok('句号那版外壳不画题面和回应，上沿不加题面高度', has('QZQuestionScreen.swift', 'if !isCovered { title }', '!text.isEmpty, !isCovered', 'isCovered ? layout.questionTop : layout.questionBottom'));
 for (const w of [375, 393, 402, 440]) { const safe = 47, hint = [62, safe + 3, 44], line = safe + 75 - 18, title = safe + 65, retry = 28 + 16 * 2 + 16 * 5.4; ok(`${w} 宽：提示、再交一次、冷却线、题面不叠`, cover.hint.join() === hint.join() && cover.titleTop === title && hint[1] + 44 <= line && line + 2 <= title && hint[0] + 48 <= w - retry); }
+// ---------- a5-18 第一部分：同一套算法在 node 里再走一遍，和原型跑出来的比 ----------
+const logicFile = f => logic.find(q => q[0] === f)[1];
+{ const target = (b, asked, message, screen) => { if (!(message > 0) || (b.two && message <= 44.5)) return { y: 0, scale: 1 }; const y = Math.max(0, asked + 10 + message + b.gap - b.top); if (y <= .5) return { y: 0, scale: 1 }; const tall = b.bottom - b.top, room = screen - 18 - b.top - y; return { y, scale: tall > room ? Math.max(.7, room / Math.max(1, tall)) : 1 }; };
+  const off = web.yields.filter(c => { const t = target({ top: c.top, bottom: c.top + c.n * c.row, gap: 20 }, c.y0, c.message, 844); return Math.abs(t.y - c.y) > .01 || Math.abs(t.scale - c.scale) > .001; });
+  ok(`题往下让 = 连线的 place()：${web.yields.length} 组，最多让 ${Math.max(...web.yields.map(c => c.y))}，最小缩到 ${Math.min(...web.yields.map(c => c.scale))}`, !off.length && web.yields.some(c => c.y > 0) && web.yields.some(c => c.scale < 1));
+  ok(`排序、分类空出来的和网页一样：${web.spare.map(c => `${c.rows} 行 ${c.order}、${c.sorting}`).join('；')}`, web.spare.every(c => c.order === 10 + c.message + 22 && c.sorting === 10 + c.message + 8) && has('ShellYield.swift', 'gap: 22, hasRoomForTwo: false', 'gap: 8)', 'gap: 20, hasRoomForTwo: false', 'screen - 18 - box.top - y', 'max(0.7,'));
+  const clear = (lowest, screen) => { const s = { bottom: 0, scale: .9, sink: 46 }; if (screen - lowest < 46) s.scale = .54; const over = lowest - (screen - s.bottom - (96 - s.sink) * s.scale); if (over > 0) s.sink += over / s.scale; return s; }, top = (s, h) => h - s.bottom - (96 - s.sink) * s.scale;
+  ok(`宠物缩小：${web.spots.map(s => `底下 ${844 - s.lowest} → ${s.scale}`).join('，')}；头顶都不过最后一行字`, web.spots.every(s => clear(s.lowest, 844).scale === s.scale && top(clear(s.lowest, 844), 844) >= s.lowest - 1e-9 && s.right === 4 && s.bottom === 0) && has('ShellPet.swift', 'tightRoom = 46.0, tightScale = 0.54'));
+  ok(`宠物站的那一点和网页一样（绕 ${web.origin * 100}% 缩，图往左 ${web.shift}）`, [.44, .54, .72, .9, 1].every(k => Math.abs((150 * (1 - web.origin) + (web.shift - 150 * (1 - web.origin)) * k) - (18 + 8 * k)) < 1e-9) && has('ShellPet.swift', 'right + 18 + 8 * scale') && has('QZQuestionScreen.swift', 'x: dx - spot.edge')); }
+ok(`抬头：排序才有，每 ${web.lookEvery} 秒看一眼`, web.lookOnly && has('ShellPet.swift', `lookUpDelay = ${web.lookEvery}`) && has('QZQuestionModel.swift', 'if event == .touched { petLooksUp() }', 'canLookUp: question.body.kind == .order && !place.isTight'));
+ok(`转身：欢呼 ${web.cheer} 秒，开始后 ${web.turn.first} 秒（试过才对的 ${web.turn.again}）换 ${web.turn.act}，看 ${web.turn.seconds} 秒`, web.turn.act === 'walkq' && Math.abs(web.turn.first - web.cheer - .1) < 1e-9 && Math.abs(web.turn.again - web.talk - .1) < 1e-9 && web.turn.seconds === 1.3 && has('ShellPet.swift', `first ? ${web.cheer} : ${web.talk}`, 'sayAt + long + 0.1, act: .walkq', 'sayAt + long + 1.4, act: .idle', `at: ${web.walk}, act: .idle`));
+ok(`分类太满（不到 ${web.tight.space} 点）题面 ${web.tight.size}/${web.tight.leading}`, has('ShellType.swift', `tightTitle = QZShellType(size: ${web.tight.size}, leading: ${web.tight.leading})`, `< ${web.tight.space} - 1e-6`) && has('QZQuestionScreen.swift', 'type: titleType'));
+ok('答错的话写全，不垫底色，手按着时不动', (() => { const v = ui.find(q => q[0] === 'QZQuestionScreen.swift')[1], fb = v.slice(v.indexOf('private var feedback'), v.indexOf('private var hintButton')), words = fb.slice(fb.indexOf('QZShellText(text: text')); return !fb.includes('lineLimit') && !/\.background\((?!GeometryReader)/.test(words) && v.includes('isHeld: (isPressing || shell.isDragging)') && logicFile('ShellYield.swift').includes('isHeld || now == goal ? nil'); })());
+// ---------- 接线：只看源码写没写，不证明能编译 ----------
+const view = f => fs.readFileSync(path.join(app, 'Questions', f), 'utf8');
+for (const f of ['Spell/QZSpellView.swift', 'Image/QZImageView.swift', 'Story/QZStoryView.swift']) ok(`${f} 能动了才报准备好`, /onChange\(of: model\.isReady\) \{[^}]*if model\.isReady \{ ready\?\(\) \}/.test(view(f)));
+ok('选图还在下载也算准备好', view('Image/QZImageView.swift').includes('isDownloading { ready?() }'));
+ok('没报准备好就算坏，找回来的那一份先不等', has('QZQuestionBody.swift', 'case .choice, .image, .spell, .story: return false') && has('QZQuestionModel.swift', '!shell.isRestored || QZShell.putsBack'));
+ok('剧情选择的字走环境值，外壳不写', has('QZQuestionScreen.swift', '.environment(\\.qzStoryHint, shell.storyHint(model.now))', 'shell.feedback(model.now)'));
+ok('外壳的字号都从 ShellType.swift 来', has('ShellType.swift', ...['title', 'message', 'reply', 'hint'].map(k => `${k} = QZShellType(size: ${type[k].size}, leading: ${type[k].leading})`)) && !/font\((20|14\.5|16\.5|14),/.test(view('Shell/QZQuestionScreen.swift')));
+// 小屏上宠物压不压最底下那个圆：照验收二量的宠物外框算
+{ const spot = (screen, bottom) => -6 + Math.min(0, screen - bottom - 44); ok('667 高的屏宠物低 24，别的屏不变', spot(667, 647) === -30 && [812, 844, 852, 956].every(h => spot(h, h - 44) === -6) && has('ShellPet.swift', 's.bottom += min(0, screen - bottom - 44)')); }
 ok('没有写死宠物名', [...logic, ...ui].every(([, s]) => !s.replace(/\/\/.*$/gm, '').includes('阿蓬')));
 console.log(bad ? `${bad} 项没过` : '全部通过'); process.exit(bad ? 1 : 0);

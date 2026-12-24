@@ -41,10 +41,12 @@ enum SRPetLoader {
 
 /// 放动作：现在哪张图、第几格、换动作时两张各多浓。走路和站着的宠物都用它。
 @MainActor final class SRPetPlayer {
-    struct Layer { var image: CGImage, unit: CGRect, alpha: Double }
+    struct Layer { var image: CGImage, unit: CGRect, alpha: Double, cell = SRPetCell.narrow }
 
     let pet: DGPet, size: SRPetSource.Size
     var reduced = false
+    /// 换动作直接切，不叠。较量和恢复球这样；宠物模式叠 0.14 秒。
+    var cuts = false
     /// 图到了，外面该重画一次。
     var onImage: () -> Void = {}
     private(set) var clip = DGPetClip.idle
@@ -89,7 +91,7 @@ enum SRPetLoader {
         if let was = old { old?.elapsed = was.elapsed + dt }
         guard images[clip] != nil else { return }   // 新图没到，旧的接着动，到了才开始叠
         fading += dt
-        if old != nil, fading >= SRPetClock.fade || reduced { old = nil; prune() }
+        if old != nil, fading >= SRPetClock.fade || reduced || cuts { old = nil; prune() }
     }
     /// 从下往上画的几层。空的就是什么图都还没有。
     var layers: [Layer] {
@@ -97,14 +99,14 @@ enum SRPetLoader {
             if let old, let image = images[old.clip] { return [layer(image, old.clip, old.elapsed, old.fixed, 1)] }
             return still.map { [Layer(image: $0, unit: CGRect(x: 0, y: 0, width: 1, height: 1), alpha: 1)] } ?? []
         }
-        guard let old, let image = images[old.clip], !reduced else { return [layer(now, clip, elapsed, fixed, 1)] }
+        guard let old, let image = images[old.clip], !reduced, !cuts else { return [layer(now, clip, elapsed, fixed, 1)] }
         let mix = clock.blend(elapsed: fading)
         return [layer(image, old.clip, old.elapsed, old.fixed, mix.old), layer(now, clip, elapsed, fixed, mix.new)]
     }
 
     private func layer(_ image: CGImage, _ clip: DGPetClip, _ elapsed: Double, _ fixed: Int?, _ alpha: Double) -> Layer {
         let r = SRPetSheet.info(clip).rect(frame: fixed ?? clock.frame(clip, elapsed: elapsed, reduced: reduced), imageWidth: image.width, imageHeight: image.height), w = Double(image.width), h = Double(image.height)
-        return Layer(image: image, unit: CGRect(x: Double(r.x) / w, y: Double(r.y) / h, width: Double(r.width) / w, height: Double(r.height) / h), alpha: alpha)
+        return Layer(image: image, unit: CGRect(x: Double(r.x) / w, y: Double(r.y) / h, width: Double(r.width) / w, height: Double(r.height) / h), alpha: alpha, cell: .of(width: Double(r.width), height: Double(r.height)))
     }
     private func load(_ clip: DGPetClip) {
         let next = cache.want(clip)

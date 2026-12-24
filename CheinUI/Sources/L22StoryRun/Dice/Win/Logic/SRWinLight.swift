@@ -9,21 +9,24 @@ struct SRWinLight: Equatable, Sendable {
     var since = 0.0, reach = 0.0, lit = 0.0, spread = SRWinLight.fullSpread
     /// 骰子周围的光晕；rim 小于 1 时光晕让出骰子自己；veil 是放开那一下的一层白。
     var core = 0.0, rim = 1.0, veil = 0.0
-    /// 掷出 20 的二十片光：多亮、推出去几秒、转多少。
-    var fan = 0.0, fanTime = 0.0, fanSpin = 0.0
+    /// 赢了贴着地漫开的那一圈：走多远、多亮；掷出 20 走两圈，second 是后一圈。afterglow：走过的地方留一点，慢慢退。
+    var ring = Ring(), second = Ring(), afterglow = 0.0
+    struct Ring: Equatable, Sendable { var reach = 0.0, bright = 0.0 }
     /// 幸运时缝里的金：多亮、走到多远；满五颗再来一道（没有就是 -99）。isFull 为真才铺满。
     var gold = 0.0, goldReach = 0.0, goldWave = -99.0, isFull = false
-    /// 格子：从你这边亮到第几格、从对面亮回来几格、第几格往后是差的、差的有多红、多亮、透明度、差得少就画大一点。
-    var head = 0.0, back = 0.0, missingFrom = 99.0, ember = 0.0, bright = 1.0, steps = 0.0, few = 0.0
-    /// 尘和雪；两处扬起来的一小撮过了几秒，负数是还没有。
-    var dust = 0.0, rivalPuff = -1.0, petPuff = -1.0
+    /// 格子：从你这边亮到第几格、从对面亮回来几格、第几格往后是差的、差的有多红、多亮、透明度。
+    var head = 0.0, back = 0.0, missingFrom = 99.0, ember = 0.0, bright = 1.0, steps = 0.0
     /// 你那颗肚子里、宠物那颗肚子里的光；宠物那颗被压灭了没有。
     var dieHeat = 0.0, rivalHeat = 0.0, isRivalOut = false
     /// 宠物身上：你的光照到多少、它自己那颗映着多少、被推开几个单位。
     var petLight = 0.0, petWarm = 0.0, petSlide = 0.0
     /// 镜头要凑到几倍；凑向哪：0 是两颗中间，1 是你那颗。
     var zoom = 1.0, focus = 0.0
-    /// 用不用金色。只有落在幸运面，从光倒着流回来那一刻起。
+    /// 掷出 20：光从骰子边上往外散，画在骰子后面，不盖数字；漫开的两圈和那一串格子都是金的。
+    var isTwenty = false
+    /// 刚好够到：宠物那颗不灭，跟着一起亮。
+    var isRivalLit = false
+    /// 整片光都换成金色。只有落在幸运面，从光倒着流回来那一刻起。
     var isGold = false
 
     /// 宠物身上暗多少：被照着的地方不暗。
@@ -49,11 +52,9 @@ struct SRWinLight: Equatable, Sendable {
                 l.dieHeat = mix(a.dieHeat, l.dieHeat); l.rivalHeat = mix(a.rivalHeat, l.rivalHeat); l.petWarm = mix(a.petWarm, l.petWarm)
             }
         }
-        l.spread = spread(plan); l.isFull = full
+        l.spread = spread(plan); l.isFull = full; l.isTwenty = tier == .crit
         if !tier.passed {
             l.missingFrom = Double(plan.reached)
-            let gap = plan.cells - plan.reached, big = [0, 1.1, 0.8, 0.55, 0.45, 0.4]
-            l.few = gap >= 1 && gap < big.count ? big[gap] : 0.2
             if !plan.reduced { l.dim = min(l.dim, softly(t, plan)) }
         }
         return l
@@ -63,20 +64,21 @@ struct SRWinLight: Equatable, Sendable {
 
     /// 减弱动态：光已经铺开，或者停在差的那几格。
     private static func settled(_ plan: SRWinPlan, full: Bool) -> SRWinLight {
-        let passed = plan.tier.passed, lucky = plan.tier == .lucky
+        let passed = plan.tier.passed, lucky = plan.tier == .lucky, edge = plan.tier == .edge
         var l = SRWinLight()
-        l.dim = 0.45; l.mineFloor = passed ? 0.8 : 0.2; l.petFloor = passed ? 0 : 0.9; l.petWarm = l.petFloor
+        l.dim = passed ? 0 : 0.45; l.mineFloor = passed ? 0.5 : 0.16; l.petFloor = edge ? 0.6 : passed ? 0 : 0.7; l.petWarm = passed ? 0 : 0.9
         l.steps = 1; l.head = Double(plan.reached); l.ember = passed ? 0 : 1
-        l.dieHeat = passed ? 1 : 0.2; l.rivalHeat = passed ? 0 : 0.5; l.isRivalOut = passed
-        if passed { l.since = 9; l.reach = 60; l.lit = lucky ? 0.3 : 0.7; l.petLight = 0.7; l.core = 0.5 }
+        l.dieHeat = passed ? 1 : 0.2; l.rivalHeat = passed ? 0 : 0.5; l.isRivalOut = passed && !edge; l.isRivalLit = edge
+        if passed { l.since = 9; l.reach = 60; l.lit = 0.22; l.petLight = 0.7; l.core = 0.3 }
+        if passed { l.afterglow = plan.tier == .crit ? 0.2 : 0.22 }
         if lucky { l.isGold = true; l.gold = full ? 1.3 : 1; l.goldReach = 90; l.back = Double(plan.cells) }
         return l
     }
 
-    /// 收：只剩两颗骰子和中间那条路。赢的在光走到头那一刻把对面压灭。
+    /// 收：只剩两颗骰子和中间那条路。赢的在光走到头那一刻把对面压灭；刚好够到的不灭，两颗一起亮。
     private static func gathering(_ t: Double, _ plan: SRWinPlan) -> SRWinLight {
-        let passed = plan.tier.passed, crit = plan.tier == .crit
-        let u = smooth(0, max(0.2, plan.touch * 0.8), t), dead = passed ? smooth(plan.touch, plan.touch + 0.07, t) : 0
+        let passed = plan.tier.passed, crit = plan.tier == .crit, edge = plan.tier == .edge
+        let u = smooth(0, max(0.2, plan.touch * 0.8), t), dead = passed ? smooth(plan.touch, plan.touch + 0.07, t) * (edge ? 0.25 : 1) : 0
         // 伸手去够的那半格只画在格子上，不算进亮度。
         let lit = plan.lit(at: t), share = min(lit, Double(plan.reached)) / Double(plan.cells)
         var l = SRWinLight()
@@ -84,8 +86,7 @@ struct SRWinLight: Equatable, Sendable {
         l.dim = (0.5 + 0.12 * u + (crit ? 0.1 : 0) + 0.1 * dead) * u
         l.mineFloor = (0.26 + 0.3 * share) * (1 - 0.72 * dead); l.petFloor = 0.5 * u * (1 - dead); l.petWarm = 0.55 * u * (1 - dead)
         l.core = (0.3 + 0.3 * share) * (1 - 0.62 * dead); l.dieHeat = (0.35 + 0.3 * share) * (1 - 0.55 * dead)
-        l.rivalHeat = (0.6 + 0.1 * sin(t / 0.06)) * (1 - dead) * 0.5; l.isRivalOut = dead >= 1
-        if dead > 0 { l.rivalPuff = t - plan.touch }
+        l.rivalHeat = (edge ? 0.7 + 0.3 * dead : (0.6 + 0.1 * sin(t / 0.06)) * (1 - dead)) * 0.5; l.isRivalOut = dead >= 1
         // 够不着时手在抖。
         if !passed, plan.last > 0, t > plan.touch, (t - plan.touch) / max(plan.reach, 1e-6) < 0.85 { l.head += 0.05 * sin((t - plan.touch) / 0.018) }
         l.zoom = Self.zoom(t, plan, full: false)
@@ -104,47 +105,49 @@ struct SRWinLight: Equatable, Sendable {
         l.dieHeat = 0.12 * (1 - gone) + 0.8 * pull
         l.petFloor = 0.72 * left; l.petWarm = 0.85 * left; l.isRivalOut = f >= 1; l.rivalHeat = f < 1 ? (0.6 * left + 0.02) * 0.5 : 0
         l.isGold = t >= flip
-        if t > home { l.rivalPuff = t - home }
         l.zoom = Self.zoom(t, plan, full: full); l.focus = smooth(flip, flip + 0.16, t)
         return l
     }
 
     /// 放：定一下，然后光从你那颗里放开，照到它、照到地、照到整个画面。
     private static func freed(_ t: Double, _ plan: SRWinPlan, kind: DGRollKind, full: Bool, distance: Double, look: DGLook, pale: Double) -> SRWinLight {
-        let tier = plan.tier, lucky = tier == .lucky, loud = loudness(plan, kind: kind, full: full), e = t - plan.release - plan.stop
+        let tier = plan.tier, lucky = tier == .lucky, edge = tier == .edge, loud = loudness(plan, kind: kind, full: full), e = t - plan.release - plan.stop
         var l = SRWinLight()
-        l.isRivalOut = true; l.isGold = lucky; l.focus = lucky ? 1 : 0; l.zoom = Self.zoom(t, plan, full: full)
-        l.head = lucky ? 0 : Double(plan.cells); l.back = lucky ? Double(plan.cells) : 0; l.bright = lucky ? 1.3 : 0.2
-        l.rivalPuff = t - (lucky ? plan.touch + plan.lose + plan.pull : plan.touch)
+        l.isRivalOut = !edge; l.isRivalLit = edge; l.isGold = lucky; l.focus = lucky ? 1 : 0; l.zoom = Self.zoom(t, plan, full: full)
+        l.head = lucky ? 0 : Double(plan.cells); l.back = lucky ? Double(plan.cells) : 0; l.bright = lucky ? 1.3 : edge ? 0.8 : 0.2
         guard e >= 0 else {
-            l.dim = 0.78; l.rim = 0.25; l.core = 1.35 * loud; l.mineFloor = 1; l.dieHeat = 1; l.steps = 0.6
+            l.dim = 0.78; l.rim = 0.86; l.petFloor = edge ? 0.375 : 0; l.petWarm = edge ? 0.4125 : 0; l.core = 1.35 * loud; l.mineFloor = 1; l.dieHeat = 1; l.steps = 0.6
             return l
         }
         let spread = Self.spread(plan), arrive = spread * pow(max(0, distance) / far, 0.4545)
-        let life = exp(-max(0, e - 0.35) * 0.85), keep = 0.4 + 0.6 * life
+        // 亮一秒里就退下去，只留骰子脚边和光走过的那一段。
+        let life = exp(-max(0, e - 0.16) * 2.6), keep = 0.2 + 0.8 * life
         l.since = e; l.reach = min(far * 1.7, far * pow(e / spread, 2.2) * (tier == .big ? 1.35 : 1))
-        l.lit = min(1.1, max(0.7, loud)) * keep; l.dim = 0.72 * (1 - 0.55 * smooth(0.3, 1.6, e))
+        l.lit = min(1.1, max(0.7, loud)) * keep; l.dim = 0.72 * (1 - smooth(0.1, 0.8, e))
         l.petLight = smooth(arrive - 0.03, arrive + 0.05, e) * keep * loud
-        l.core = ((look == .stardust ? 0.5 - 0.24 * smooth(0.25, 0.9, e) : 0.5) + 1.15 * exp(-e * 6)) * loud
-        l.rim = smooth(0.05, 0.34, e)
+        l.core = 0.62 * ((look == .stardust ? 0.5 - 0.24 * smooth(0.25, 0.9, e) : 0.5) + 1.15 * exp(-e * 6)) * loud
+        l.rim = 0.86 + 0.14 * smooth(0.05, 0.34, e)
         let puff = (e - 0.13) / 0.1
         l.veil = 0.8 * loud * exp(-puff * puff)
-        l.mineFloor = 0.55 + 0.45 * life; l.dieHeat = min(1, 0.8 + 0.2 * life + 0.05 * sin(t / 0.26)); l.steps = max(0, 0.6 - e * 4)
+        l.mineFloor = 0.26 + 0.5 * life; l.petFloor = edge ? 0.55 : 0; l.dieHeat = min(1, 0.8 + 0.2 * life + 0.05 * sin(t / 0.26)); l.steps = lucky ? 0.85 : 1; l.bright = 1
         if lucky {   // 地还是暗的，金在缝里走。满五颗再来一道，铺得更远
             let q = smooth(0.5, 1.7, e)
             l.lit *= full ? 0.3 : 0.16; l.dim = 0.74 + 0.12 * pale - 0.2 * q * (1 - 0.8 * pale)
             l.gold = (full ? 1.5 : 1.12) * (1 - 0.22 * q); l.goldReach = (full ? 118 : 74) * (1 - exp(-e * 2.3)) + 2
             if full, e > 0.5 { l.goldWave = 100 * (1 - exp(-(e - 0.5) * 2.1)) }
         }
-        if tier == .crit { l.fanTime = e; l.fan = smooth(0, 0.06, e) * (1 - 0.72 * smooth(1.1, 2.7, e)); l.fanSpin = e * 0.16 + 0.3 }
-        if look == .stardust || look == .survival { l.dust = loud * (lucky && look == .survival ? 0.45 * exp(-e * 0.9) : 1) }
+        l.ring = ring(e, loud * (tier == .crit ? 0.9 : 1.05))
+        if tier == .crit { l.second = ring(e - ringGap, loud * 0.75) }
+        l.afterglow = (tier == .crit ? 0.16 : 0.22) * min(1, loud) * smooth(0.1, 0.5, e) * (0.25 + 0.75 * exp(-max(0, e - 0.6) * 1.1))
+        // 走到它脚边，它跟着亮一下。
+        let near = (e - arrive) / 0.15
+        l.petLight = max(l.petLight, min(1.1, l.ring.bright) * exp(-near * near))
         let push = min(1, max(0, (e - arrive) / 0.26))
         l.petSlide = 1.7 * loud * (1 - pow(1 - push, 3)) * (1 - 0.35 * smooth(0.9, 1.5, e))
-        if e >= arrive { l.petPuff = e - arrive }
         return l
     }
 
-    /// 退：光走到哪儿停在哪儿，退回来，差的那几格留在地上。还能重掷就留一点，一明一暗。
+    /// 退：光断在走到的地方，不退；前面差几点就空着几格。还能重掷就留一点，一明一暗。
     private static func ebbing(_ t: Double, _ plan: SRWinPlan, kind: DGRollKind) -> SRWinLight {
         let again = plan.keepsGlow, u = min(1, max(0, (t - plan.release) / max(plan.ebb, 1e-6))), b = 1 - SRWinPlan.smooth(u)
         let hold = again ? 0.42 : 0.14, breath = again ? 0.5 + 0.5 * sin((t - plan.release) / 0.42 - .pi / 2) : 0
@@ -155,8 +158,8 @@ struct SRWinLight: Equatable, Sendable {
             warm = smooth(gift.warms, gift.warms + 0.5, t)
             l.steps = max(0, 1 - 1.3 * SRWinPlan.smooth((min(t, gift.warms) - gift.walks) * 2.1))
         }
-        l.head = plan.lit(at: t); l.ember = smooth(0.1, 0.8, u)
-        l.mineFloor = 0.12 + 0.42 * b + 0.16 * breath * (1 - b) + 0.5 * warm; l.core = 0.12 + 0.3 * b + 0.1 * breath + 0.3 * warm
+        l.head = plan.lit(at: t); l.ember = smooth(0, 0.35, u); l.bright = 0.55 + 0.45 * b
+        l.mineFloor = 0.10 + 0.30 * b + 0.16 * breath * (1 - b) + 0.5 * warm; l.core = 0.12 + 0.3 * b + 0.1 * breath + 0.3 * warm
         l.dieHeat = min(1, hold + (0.55 - hold) * b + 0.1 * breath + 0.5 * warm); l.rivalHeat = (0.7 + 0.3 * u) * 0.5
         l.petFloor = 0.5 + 0.45 * smooth(0.2, 1, u) + 0.25 * warm; l.petWarm = 0.55 + 0.4 * smooth(0.2, 1, u)
         l.dim = 0.62 - 0.34 * smooth(0.3, 1, u) - 0.1 * warm
@@ -164,6 +167,13 @@ struct SRWinLight: Equatable, Sendable {
     }
 
     // MARK: 零件
+
+    /// 一圈光多久走到画面边、走多远；掷出 20 的第二圈晚多久。
+    static let ringTime = 0.9, ringFar = 62.0, ringGap = 0.42
+    static func ring(_ e: Double, _ loud: Double) -> Ring {
+        guard e > 0 else { return Ring() }
+        return Ring(reach: ringFar * pow(e / ringTime, 1.6), bright: min(1.3, loud) * smooth(0, 0.07, e) * (1 - smooth(ringTime * 0.72, ringTime * 1.2, e)))
+    }
 
     /// 输的时候慢慢暗，不砸你一下：一秒最多暗 1.1。从变得太快的那一点起，按这个快慢画一条直线拦着。
     private static func softly(_ t: Double, _ plan: SRWinPlan) -> Double {
@@ -196,22 +206,17 @@ struct SRWinLight: Equatable, Sendable {
     static func zoom(_ t: Double, _ plan: SRWinPlan, full: Bool) -> Double {
         guard !plan.reduced, t < plan.release + plan.stop else { return 1 }
         switch plan.tier {
-        case .edge: return 1.17
-        case .win: return 1.08
-        case .big: return 1
-        case .crit: return t > plan.touch ? 1.24 * 1.03 : 1.24
-        case .lucky: return full && t >= plan.touch + plan.lose ? 1.2 * 1.05 : 1.2
-        case .near: return 1.13
-        case .far: return 1.02
+        case .crit: return plan.tier.zoom * (t > plan.touch ? 1.03 : 1)
+        case .lucky: return plan.tier.zoom * (full && t >= plan.touch + plan.lose ? 1.05 : 1)
+        default: return plan.tier.zoom
         }
     }
 
     /// 收场：暗的亮的一起收掉。k 从 1 走到 0。
     func faded(_ k: Double) -> SRWinLight {
         var l = self
-        l.dim *= k; l.mineFloor *= k; l.petFloor *= k; l.lit *= k; l.core *= k; l.veil *= k; l.fan *= k; l.gold *= k; l.steps *= k; l.dust *= k
+        l.dim *= k; l.mineFloor *= k; l.petFloor *= k; l.lit *= k; l.core *= k; l.veil *= k; l.gold *= k; l.steps *= k; l.ring.bright *= k; l.second.bright *= k; l.afterglow *= k
         l.petLight *= k; l.petWarm *= k; l.zoom = 1
-        if k < 1 { l.rivalPuff = -1; l.petPuff = -1 }
         return l
     }
 
@@ -234,15 +239,23 @@ struct SRWinInk: Equatable, Sendable {
         }
     }
 
-    /// 网页的地面亮色：脚下扬起来的那一小撮也用它。
+    /// 赢了漫开的那一圈，照小程序 run-win/engine/skin.js 的 r。掷出 20、落在幸运面是金的，用 gold.base。
+    static func ring(_ look: DGLook) -> SRGroundRGB {
+        switch look { case .stardust: SRGroundRGB(hex: "#a9f5cb"); case .paper: SRGroundRGB(hex: "#ffd27a"); case .survival: SRGroundRGB(hex: "#ff9a4a"); case .cyber: SRGroundRGB(hex: "#27e08a") }
+    }
+
+    /// 网页的地面亮色。
     static func ground(_ tone: SRGroundTone) -> SRGroundRGB {
         let low = SRGroundRGB(hex: tone.ground)
         return tone.isLight ? low.mixed(.white, 0.5) : low.mixed(SRGroundRGB(hex: tone.ink), 0.34)
     }
+    /// 铺了场景图的，看图上那块地真的有多亮。
+    static func light(_ floor: SRGroundRGB) -> Double { (0.3 * floor.r + 0.59 * floor.g + 0.11 * floor.b) / 255 }
+    static func pale(floor: SRGroundRGB) -> Double { SRWinPlan.smooth((light(floor) - 0.3) / 0.45) }
     /// 地本来有多白：越白，加上去的光越要收着，不然一片惨白。
     static func pale(_ tone: SRGroundTone) -> Double {
         let up = ground(tone)
-        return SRWinPlan.smooth(((0.3 * up.r + 0.59 * up.g + 0.11 * up.b) / 255 - 0.3) / 0.45)
+        return pale(floor: up)
     }
 }
 

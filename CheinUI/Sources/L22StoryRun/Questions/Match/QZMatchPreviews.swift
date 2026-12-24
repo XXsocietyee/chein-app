@@ -6,7 +6,7 @@ import SwiftUI
 #if DEBUG
 /// 预览用的假主机：不看对错，照设定回话。
 private struct QZMatchDemo: View {
-    enum Way { case right, wrong, waiting, offline }
+    enum Way { case right, wrong, ended, waiting, offline }
     var look: Look = .paper, palette: Palette = .standard, way: Way = .right, long = false, reduced = false, done = 0
     @State private var session: QZSession?
 
@@ -41,7 +41,8 @@ private struct QZMatchDemo: View {
                 switch way {
                 case .waiting: break
                 case .offline: session?.offline(request.id)
-                case .wrong: session?.receive(QZVerdict(.wrong), for: request.id, now: 0)
+                case .wrong: session?.receive(QZVerdict(.wrong, reply: "这两半不是一张，再看看它们各自少了什么，想好了再推一次试试。"), for: request.id, now: 0)
+                case .ended: session?.receive(QZVerdict(.ended), for: request.id, now: 0)
                 case .right:
                     guard let now = session, case let .match(left, _) = now.question.body else { return }
                     var count = 1
@@ -62,6 +63,8 @@ private struct QZMatchDemo: View {
 #Preview("等回执") { QZMatchDemo(look: .stardust, way: .waiting) }
 #Preview("对，差最后一对") { QZMatchDemo(look: .survival, done: 2) }
 #Preview("错") { QZMatchDemo(look: .paper, way: .wrong) }
+#Preview("没做对就结束") { QZMatchDemo(look: .paper, way: .ended) }
+#Preview("最长题答错，整张往下让") { QZMatchDemo(look: .paper, way: .wrong, long: true) }
 #Preview("没送到") { QZMatchDemo(look: .paper, way: .offline) }
 #Preview("最长题") { QZMatchDemo(look: .paper, long: true) }
 #Preview("减弱动态") { QZMatchDemo(look: .cyber, reduced: true) }

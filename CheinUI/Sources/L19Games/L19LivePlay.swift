@@ -16,7 +16,7 @@ struct L19LivePlay: View {
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                     // QA-097: while the run asks before leaving, the bar's Close (L19RunClose) is the only way out, so
                     // the page's own back steps aside (`cheinSystemBack` hides it, as on a pushed page).
-                    L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, back: { model.back() })
+                    L19TopBar(title: read.title, trailing: L19LiveCopy.refresh.text(lang), trailingAction: refresh, menu: { model.sheet = .tools }, back: { model.back() })
                         .environment(\.cheinSystemBack, read.asksBeforeLeaving ? true : systemBack)
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
                         L19Text(text: "\(L19LiveCopy.lit.text(lang)) \(read.doneCount)/\(read.stations.count)", style: .title2, weight: .bold)
@@ -51,7 +51,14 @@ struct L19LivePlay: View {
             .background(CheinColor.settingsGround)
             .refreshable { await model.loadLivePlay() }
             .sheet(item: $model.liveStop, onDismiss: stopClosed) { ref in
-                if let station = model.liveStation(ref.id), station.fork, !station.done {
+                if model.liveRoute(ref.id) == .arrive || model.liveNext?.id == ref.id {
+                    // 还没到站的题：先走到站，到了直接进题。
+                    L19LiveStopSheet(stationID: ref.id)
+                        .environmentObject(model)
+                        .environment(\.cheinSystemBack, false)
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                } else if let station = model.liveStation(ref.id), station.fork, !station.done {
                     // The fork sheet owns its height (as tall as its content) and grabber (`cheinPresentation`).
                     L19StoryForkSheet(stationID: ref.id)
                         .environmentObject(model)
@@ -68,6 +75,12 @@ struct L19LivePlay: View {
                         .presentationDragIndicator(.visible)
                 }
             }
+            // 七种题铺满全屏，不再出弹框；起不来的走上面原来那条。
+            .cheinCover(item: $model.liveQuestion, showsClose: false, onDismiss: questionClosed) { open in
+                L19QuestionPage(open: open)
+                    .environmentObject(model)
+                    .id(open.id)
+            }
             // ui-1 play-chapter: the chapter page (cover, leading Close) and opening an unlocked chapter on a free page.
             .modifier(L19ChapterCover())
             // QA-097: a started, unfinished run hides the host's back and asks 离开这一局？ from the bar's Close.
@@ -81,8 +94,14 @@ struct L19LivePlay: View {
 
     /// A chapter unlocked while the station sheet was up opens now (if nothing else is open), then the page reads again.
     private func stopClosed() {
+        // 刚到站、接着要进题：不刷新页面，不然题会被收走。
+        if model.stopSheetClosed() { return }
         model.openWaitingChapter()
         refresh()
+    }
+
+    private func questionClosed() {
+        Task { await model.questionClosed() }
     }
 
     private func checkAgain() {
@@ -121,6 +140,8 @@ struct L19LivePlay: View {
         } label: {
             HStack(alignment: .top, spacing: CheinSpace.side) {
                 Image(systemName: station.done ? "checkmark.circle.fill" : (station.locked ? "lock.fill" : "mappin.circle"))
+                    .opacity(model.liveOpening == station.id ? 0 : 1)
+                    .overlay { if model.liveOpening == station.id { ProgressView() } }
                     .font(.chein(.title3, weight: .semibold))
                     .foregroundStyle(station.done ? CheinColor.success : CheinColor.textPrimary)
                     .frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -228,6 +249,9 @@ struct L19LiveStopSheet: View {
             CheinButton(L19RecoveryCopy.saveAndExit.text(lang), kind: .secondary, enabled: !busy, haptic: .light, identifier: "play.live.closedExit") {
                 Task { await model.saveAndExit() }
             }
+        } else if model.liveNext?.id == station.id {
+            // 到站了，弹层正在收，收完就进题：别闪一下原来的选项。
+            EmptyView()
         } else if !canSubmit {
             L19Banner(text: L19LiveCopy.readOnly.text(lang), tone: CheinColor.textSecondary, icon: "eye")
         } else if station.task == .arrive || (station.needsArrival && !station.arrived) {

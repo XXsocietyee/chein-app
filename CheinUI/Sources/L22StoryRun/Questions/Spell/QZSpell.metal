@@ -43,7 +43,7 @@ static float2 qzSpellGlow(device const float *u, device const uchar *d, float2 p
 
 // ---- 共用 ----
 struct QZSp { float2 S, C, atlas, cell; float4 B, R, In; float T, W, I, lt, P, n; };
-struct QZSm { float r, s, a; };
+struct QZSm { float r, s, a, h; };
 
 static QZSp qzSpLoad(QZ_A float zero) {
     QZSp k;
@@ -59,10 +59,11 @@ static float qzSpBox(float2 q, float4 r) { float2 a = q - r.xy, b = r.xy + r.zw 
 static float qzSpHeal(QZSp k, float2 q) { return clamp(k.W * 1.6 - distance(q, k.C) / (k.S.x * 0.95), 0.0, 1.0); }
 static float4 qzSpOver(float4 a, float4 b) { return b + a * (1.0 - b.a); }
 
-// 字：缺口里的那一块答错以后会错开一点，笔画就接不上。s 是离缺口边多远，里面是负的；a 是缺口补上没有
+// 字：缺口里的那一块答错以后会错开一点，笔画就接不上。s 是离缺口边多远，里面是负的；a 是缺口补上没有；h 是缺口外面有没有残字
 static QZSm qzSpM(QZ_A QZSp k, float2 q) {
-    QZSm m; m.r = 0.0; m.s = 32.0; m.a = 0.0;
+    QZSm m; m.r = 0.0; m.s = 32.0; m.a = 0.0; m.h = 0.0;
     float2 at = q;
+    float from = u[24];
     for (int i = 0; i < 12; i++) {
         if (float(i) >= k.n) { break; }
         int j = 64 + i * 8;
@@ -71,12 +72,12 @@ static QZSm qzSpM(QZ_A QZSp k, float2 q) {
         float2 e = (v - 0.5) / k.cell - 0.5 - float2(u[j + 2], u[j + 3]);
         float far = sqrt(e.x * e.x / 0.152 + e.y * e.y / 0.14) + (qzSpF(QZ_G k, (q - 0.5) * 1.1 + float2(u[j + 4] * 97.0, 0.0)) - 0.5) * 0.62;
         m.s = clamp((far - 1.0) * 0.384 * min(k.cell.x, k.cell.y), -32.0, 32.0);
-        m.a = u[j + 5];
-        if (m.s < 0.0) { at = q - float2(u[j + 6], u[j + 7]); }
+        m.a = u[j + 5]; m.h = u[160 + i];
+        if (m.s < 0.0) { at = q - float2(u[j + 6], u[j + 7]); } else if (m.h > 0.5) { from = u[31]; }
         break;
     }
     float2 c = at - k.In.xy;
-    if (c.x >= 0.0 && c.y >= 0.0 && c.x < k.In.z && c.y < k.In.w) { m.r = QZ_TEX((c + float2(0.0, u[24])) / k.atlas); }
+    if (c.x >= 0.0 && c.y >= 0.0 && c.x < k.In.z && c.y < k.In.w) { m.r = QZ_TEX((c + float2(0.0, from)) / k.atlas); }
     return m;
 }
 // 一条粗 wide 的线，d 是离线心多远
@@ -229,8 +230,8 @@ static float4 qzSpNeon(QZ_A float2 p, float3 ca, float3 cp, float3 cz) {
     c = mix(c, cz, qzSpRing(m, 4.0, 0.0) * k.P * 0.8);
     float3 f2 = mix(float3(0.30, 0.30, 0.30), mix(cz, float3(1.0, 1.0, 1.0), fp * 0.7), fl);
     c = mix(c, f2, smoothstep(0.05, 0.4, fp) * (0.55 + 0.45 * fl));
-    // 缺口：原型靠旁边断掉的笔画看出来，这里没有那些笔画，用一圈虚虚的边
-    c = mix(c, cz, (1.0 - smoothstep(0.8, 2.6, abs(m.s))) * (1.0 - step(0.5, m.a)) * u[30]);
+    // 有残字的缺口靠断掉的笔画看出来，和原型一样；字体里没有这个字、一笔都不露的，才用一圈虚虚的边
+    c = mix(c, cz, (1.0 - smoothstep(0.8, 2.6, abs(m.s))) * (1.0 - step(0.5, m.a)) * (1.0 - m.h) * u[30]);
     return qzSpOver(o, float4(c, 1.0) * smoothstep(-1.0, 1.0, b) * k.I);
 }
 

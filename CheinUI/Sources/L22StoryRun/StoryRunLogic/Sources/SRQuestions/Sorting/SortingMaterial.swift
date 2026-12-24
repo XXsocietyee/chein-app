@@ -20,9 +20,19 @@ public struct QZSortingInk: Equatable, Sendable {
             warm = RGBA(light ? 0xc8912c : 0xf0b950)
         case .cyber:
             sheet = RGBA(0x171a26).mixed(light ? RGBA(0x343847) : bg, 0.35)
-            text = RGBA(0xffffff); warm = skin.neon; cool = RGBA(0x35b6ff)
+            text = RGBA(0xffffff); warm = Self.tube(skin.palette); cool = RGBA(0x35b6ff)
         case .stardust:
             sheet = RGBA(0xf4f2ec); text = RGBA(0x111111)
+        }
+    }
+    /// 分类左边那根灯管，网页给它单独配了一套，比别的题偏玫红。
+    static func tube(_ palette: Palette) -> RGBA {
+        switch palette {
+        case .standard: RGBA(0xff3f6c)
+        case .white: RGBA(0xff4f5e)
+        case .blue: RGBA(0xff4f8b)
+        case .red: RGBA(0xff7a2f)
+        case .yellow: RGBA(0xff4d6d)
         }
     }
 }
@@ -67,9 +77,9 @@ public enum QZSortingVoice {
     public static func others(_ bins: [QZItem], _ round: Int) -> String { bins.dropFirst(round + 1).map(\.text).joined(separator: "、") }
     public static func task(_ bins: [QZItem], _ round: Int) -> String {
         guard bins.indices.contains(round) else { return "" }
-        return "左边 \(bins[round].text)，右边 \(others(bins, round))"
+        return round + 1 < bins.count ? "左边 \(bins[round].text)，右边 \(others(bins, round))" : "左边 \(bins[round].text)"
     }
-    public static func progress(_ round: Int, _ count: Int) -> String { count > 2 ? "第 \(round + 1) 次，共 \(count - 1) 次" : "" }
-    public static func wrong(_ text: String?) -> String { text.map { "没分开，拽住的是：\($0)" } ?? "没分开，再看看" }
-    public static func right(isLast: Bool) -> String { isLast ? "分对了，全分开了" : "分对了，接着分下一类" }
+    public static func progress(_ round: Int, _ count: Int) -> String { count > 2 ? "第 \(round + 1) 次，共 \(max(count - 1, round + 1)) 次" : "" }
+    /// 外壳念完「不对。」以后补一句拽住的是哪句。服务器没说就不念。
+    public static func wrong(_ text: String?) -> String { text.map { "拽住的是：\($0)" } ?? "" }
 }

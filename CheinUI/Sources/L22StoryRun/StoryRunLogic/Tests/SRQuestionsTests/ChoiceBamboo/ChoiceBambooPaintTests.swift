@@ -7,12 +7,14 @@ import XCTest
 final class ChoiceBambooPaintTests: XCTestCase {
     private struct Cases: Decodable {
         struct Slat: Decodable { var top: Double, extent: Double, lines: [String], sizes: [Double] }
-        struct Page: Decodable { var name: String, texts: [String], top: Double, bottom: Double, slats: [Slat], centered: Bool, origin: Double }
+        struct Page: Decodable { var name: String, texts: [String], top: Double, bottom: Double, hints: Int, slats: [Slat], centered: Bool, origin: Double }
         struct Ink: Decodable { var look: Look, bg: String, ink: String, palette: Palette, sheet: [Double], glow: [Double], wire: [Double] }
         struct Glow: Decodable { var width: Int, height: Int, near: [Int], far: [Int] }
         struct Lines: Decodable { var right: [String], again: [String], wrong: [String], waitRight: Double, waitWrong: Double, spot: Spot }
         struct Spot: Decodable { var right: Double, bottom: Double }
         struct Margin: Decodable { var look: Look, margin: Double }
+        struct Again: Decodable { var name: String, from: String, to: String, clears: Bool }
+        var brush: [String: Double], again: [Again]
         var layouts: [Page], inks: [Ink], glow: Glow, pet: Lines, margins: [Margin]
     }
     private func cases() throws -> Cases { try JSONDecoder().decode(Cases.self, from: Data(ChoiceBambooCases.json.utf8)) }
@@ -28,8 +30,19 @@ final class ChoiceBambooPaintTests: XCTestCase {
     // MARK: 和原型一样
 
     func testLayoutMatchesThePrototype() throws {
-        for page in try cases().layouts {
-            let context = QZContext(look: .paper, width: 390, top: page.top, bottom: page.bottom), l = layout(page.texts, context)
+        // 大字按马善政楷书的字宽（node 从包里那份 ttf 量的），小字估
+        let all = try cases(), brush = all.brush
+        let ruler: QZChoiceBambooLayout.Measure = { text, font in
+            var sum = 0.0
+            for c in text {
+                let plain: Double = c.isASCII ? 0.55 : 1.0
+                sum += (font.big ? (brush[String(c)] ?? plain) : plain) * font.size
+            }
+            return sum
+        }
+        XCTAssertGreaterThan(all.layouts.count, 10); XCTAssertLessThan(brush["1"] ?? 9, 0.3, "毛笔体的数字很窄")
+        for page in all.layouts {
+            let context = QZContext(look: .paper, width: 390, top: page.top, bottom: page.bottom), l = QZChoiceBambooLayout(texts: page.texts, context: context, hintLines: page.hints, measure: ruler)
             XCTAssertEqual(l.centered, page.centered, page.name)
             XCTAssertEqual(l.slats.count, page.slats.count)
             for (a, b) in zip(l.slats, page.slats) {
@@ -39,6 +52,30 @@ final class ChoiceBambooPaintTests: XCTestCase {
             }
             XCTAssertEqual(QZChoiceBambooMap(layout: l, context: context).origin, page.origin, page.name)
         }
+    }
+
+    /// 坏掉的几句要不要复原：和小程序 machine.js 跑出来的一样。
+    func testBrokenOnesComeBackOnlyWhenItStartsOver() throws {
+        let wrong = QZVerdict(.wrong, reply: "不是"), end = QZVerdict(.ended, reply: "不是"), q = QZSamples.short(.choice)
+        let phases: [String: [QZSession.Phase]] = ["play": [.playing], "read": [.ended(end)], "enter": [.entering, .playing]]
+        for c in try cases().again {
+            let to = try XCTUnwrap(phases[c.to], c.name)
+            if c.name == "换了一道题" {
+                var other = q; other.id = "另一道"
+                XCTAssertEqual(QZChoiceAgain.isAnother(q, other), c.clears, c.name)
+                var hinted = q; hinted.canHint.toggle(); XCTAssertFalse(QZChoiceAgain.isAnother(q, hinted), "提示用掉了不算换题")
+                continue
+            }
+            let from: QZSession.Phase = c.from == "read" ? .ended(end) : .wrong(wrong)
+            for phase in to { XCTAssertEqual(QZChoiceAgain.clears(from: from, to: phase), c.clears, c.name) }
+        }
+        XCTAssertFalse(QZChoiceAgain.clears(from: nil, to: .entering)); XCTAssertFalse(QZChoiceAgain.clears(from: .ended(end), to: .right(end)))
+    }
+    func testEndedKeepsTheReplyOnScreen() {
+        var r = rig(); r.run(4); r.stack.choose(1); r.run(2); r.stack.receive(QZVerdict(.ended, reply: "他早走了。")); r.run(5)
+        XCTAssertEqual(r.stack.stage, .over); XCTAssertEqual(r.frame.spread, 0, "没做对，不灌金"); XCTAssertEqual(r.frame.burst, 0); XCTAssertGreaterThan(r.frame.replyOpacity(1, r.stack), 0.95)
+        XCTAssertEqual(QZChoiceBambooVoice.state(1, r.stack, isUnsent: false), "不对，不能再选。他早走了。")
+        XCTAssertLessThanOrEqual(r.values[14], 1)
     }
 
     func testColoursMatchThePrototype() throws {
@@ -61,6 +98,23 @@ final class ChoiceBambooPaintTests: XCTestCase {
         for (a, b) in zip(g.far, c.far) { XCTAssertEqual(Double(a), Double(b), accuracy: 1) }
     }
 
+    /// 字跟着屏幕的倍数，晕和材料的坐标不跟：三倍屏只是字更细，不变粗也不挪位。
+    func testOnlyTheLettersFollowTheScreen() {
+        let context = QZContext(look: .paper, width: 393, top: 150, bottom: 800), l = layout(texts(QZSamples.short(.choice)), context)
+        let two = QZChoiceBambooMap(layout: l, context: context), three = QZChoiceBambooMap(layout: l, context: context, density: 3)
+        XCTAssertEqual(QZChoiceBambooMap(layout: l, context: context, density: 2), two); XCTAssertEqual([two.inkWidth, two.inkHeight], [two.pageWidth, two.pageHeight])
+        XCTAssertEqual([three.inkWidth, three.inkHeight], [1179, Int(three.height) * 3]); XCTAssertEqual(three.lines, two.lines)
+        XCTAssertEqual([three.pageWidth, three.pageHeight, three.glowWidth, three.glowHeight], [two.pageWidth, two.pageHeight, two.glowWidth, two.glowHeight])
+        // 着色器从这两个数看出字是几倍
+        XCTAssertEqual(Double(three.glowY - three.inkY - 1) / Double(three.pageHeight), 1.5, accuracy: 1e-9)
+        let stack = QZChoiceBambooStack.finished(0, layout: l, look: .paper), frame = QZChoiceBambooFrame(stack: stack)
+        let a = frame.values(stack, layout: l, map: two, light: true), b = frame.values(stack, layout: l, map: three, light: true)
+        XCTAssertEqual(Array(a[0..<18]), Array(b[0..<18])); XCTAssertEqual(Array(a[22...]), Array(b[22...]))
+        func block(_ d: Int) -> [UInt8] { (0..<40 * d * 40 * d).map { i in let x = i % (40 * d) / d, y = i / (40 * d) / d; return (12..<28).contains(x) && (16..<24).contains(y) ? 255 : 0 } }
+        let g = QZChoiceBambooMap.glows(block(2), width: 80, height: 80), h = QZChoiceBambooMap.glows(block(3), width: 120, height: 120, density: 3)
+        XCTAssertEqual(g.near, h.near); XCTAssertEqual(g.far, h.far)
+    }
+
     func testPetAndMargins() throws {
         let c = try cases()
         XCTAssertEqual(QZChoiceBambooPet.cue, QZPetCue(right: c.pet.right, rightAfterMiss: c.pet.again, wrong: c.pet.wrong, waitRight: c.pet.waitRight, waitWrong: c.pet.waitWrong))
@@ -74,8 +128,8 @@ final class ChoiceBambooPaintTests: XCTestCase {
         for (q, top) in [(QZSamples.short(.choice), 150.0), (QZSamples.longest(.choice), 220.0)] {
             for width in [375.0, 393, 402, 440] {
                 let context = QZContext(look: .paper, width: width, top: top, bottom: 800), l = layout(texts(q), context), map = QZChoiceBambooMap(layout: l, context: context)
-                XCTAssertGreaterThanOrEqual(l.slats[0].top - QZChoiceBambooLayout.cap, top - 0.01)
-                XCTAssertLessThanOrEqual(l.slats[l.slats.count - 1].top + l.slats[l.slats.count - 1].extent + QZChoiceBambooLayout.cap, 800.01)
+                XCTAssertGreaterThanOrEqual(l.slats[0].top - QZChoiceBambooLayout.cap, top + 28 - 0.01)
+                XCTAssertLessThanOrEqual(l.slats[l.slats.count - 1].top + l.slats[l.slats.count - 1].extent + QZChoiceBambooLayout.cap, 808.01)
                 for s in l.slats { XCTAssertGreaterThanOrEqual(s.extent, 44); XCTAssertLessThanOrEqual(s.height, s.extent + 0.01) }
                 for line in map.lines {
                     XCTAssertGreaterThanOrEqual(line.x, 40); XCTAssertLessThanOrEqual(line.x + measure(line.text, line.font), width - 26)

@@ -117,4 +117,54 @@ final class SRHealTests: XCTestCase {
             XCTAssertTrue(w.finished, "\(stats) \(seed)"); XCTAssertEqual(w.hitsLeft, 0); XCTAssertEqual(w.help(), [])
         } }
     }
+
+    /// 和网页同一局：浏览器里跑 ball.js 自己的 step，一秒 240 步（vectors/Heal.json）。
+    func testMatchesTheWeb() {
+        struct Row { var step: Int, x: Double, y: Double, vx: Double, vy: Double, hits: [Int] }
+        func run(_ name: String, _ stat: DGStat, tilt: (Double, Double)? = nil, push: [Int: (Double, Double)] = [:], _ rows: [Row]) {
+            var w = SRHealWorld(config: .standard([stat], width: 390, height: 844), seed: 1), i = 0
+            for row in rows {
+                while i < row.step {
+                    i += 1
+                    let input: SRHealInput = if let p = push[i] { .shove(x: p.0, y: p.1) } else if let tilt { .tilt(x: tilt.0, y: tilt.1, shake: DGVec3(0, 0, 0)) } else { .none }
+                    _ = w.step(1 / 240, input: input)
+                }
+                XCTAssertEqual(w.ball.x, row.x, accuracy: 0.05, "\(name) \(i)"); XCTAssertEqual(w.ball.y, row.y, accuracy: 0.05, "\(name) \(i)")
+                XCTAssertEqual(w.ball.velocityX, row.vx, accuracy: 0.2, "\(name) \(i)"); XCTAssertEqual(w.ball.velocityY, row.vy, accuracy: 0.2, "\(name) \(i)")
+                XCTAssertEqual(w.targets.map(\.hits), row.hits, "\(name) \(i)")
+            }
+        }
+        run("推两把", .hp, push: [150: (-1, 0), 260: (0, -1.3)], [
+            Row(step: 120, x: 258.8218, y: 266.0693, vx: 55.387, vy: 297.8249, hits: [0, 0]), Row(step: 240, x: 35.3428, y: 485.2025, vx: -588.8445, vy: 572.7519, hits: [0, 0]),
+            Row(step: 384, x: 172.0248, y: 525.6497, vx: -265.1853, vy: 337.5382, hits: [0, 1])])
+        run("往右歪", .hp, tilt: (0.3, 0.7), [
+            Row(step: 120, x: 291.9487, y: 263.7872, vx: 185.0849, vy: 288.8901, hits: [0, 0]), Row(step: 240, x: 339.4087, y: 476.0518, vx: 161.1864, vy: 548.6782, hits: [0, 1])])
+        run("体力推三把", .stamina, push: [140: (1, 0), 230: (-1, 0), 300: (0, -1.3)], [
+            Row(step: 240, x: 249.5974, y: 261.056, vx: -1017.1822, vy: 445.7432, hits: [0, 1, 0]), Row(step: 288, x: 170.2421, y: 410.4206, vx: 265.8656, vy: 1062.5998, hits: [1, 1, 0]),
+            Row(step: 432, x: 322.2931, y: 658.3098, vx: 241.5294, vy: 510.9243, hits: [1, 1, 0])])
+    }
+
+    /// 撞在哪、往哪边压扁：直着掉到地上是上下压，碰右墙是左右压。
+    func testContact() {
+        var w = SRHealWorld(config: .standard([.hp], width: 390, height: 844), seed: 1), angle: Double?
+        for i in 0..<400 where angle == nil { for e in w.step(1 / 240, input: i == 0 ? .shove(x: 2, y: 0) : .none) { if case .wall = e { angle = w.contact.angle } } }
+        XCTAssertEqual(abs(angle ?? 0), .pi, accuracy: 1e-9); XCTAssertEqual(w.contact.x, 390 - 16 - 15, accuracy: 1e-9)
+    }
+
+    func testBeats() {
+        XCTAssertEqual(SRHealBeat.talk("活过来了！"), 2.5, accuracy: 1e-9)
+        XCTAssertEqual(SRHealBeat.pop(0), 2); XCTAssertEqual(SRHealBeat.pop(0.34), 1); XCTAssertLessThan(SRHealBeat.pop(0.17), 1); XCTAssertEqual(SRHealBeat.pop(-1), 1)
+        XCTAssertEqual(SRHealBeat.jolt(0), 0); XCTAssertEqual(SRHealBeat.jolt(0.055), 1, accuracy: 1e-9); XCTAssertEqual(SRHealBeat.jolt(0.11), -0.7, accuracy: 1e-9); XCTAssertEqual(SRHealBeat.jolt(0.3), 0)
+        let c = SRHealConfig.standard([.hp, .stamina], width: 390, height: 844)
+        XCTAssertEqual(c.hits, 3); XCTAssertEqual(c.stats.filter { $0 == .hp }.count, 2, "活过来回到 2 颗心"); XCTAssertEqual(c.stats.filter { $0 == .stamina }.count, 3, "回到 3 格体力")
+    }
+
+    /// 只有末世的黄、红、蓝压暗天顶，数照网页 ball.js 的 HIGH。
+    func testShadeOnlyOnBrightSurvivalSkies() {
+        for look in DGLook.allCases { for palette in DGPalette.allCases {
+            let high: [DGPalette: Double] = [.yellow: 0.22, .red: 0.34, .blue: 0.46], want = look != .survival ? 0 : high[palette] ?? 0
+            XCTAssertEqual(SRHealShade.high(look: look, palette: palette), want, "\(look) \(palette)")
+        } }
+        XCTAssertEqual(SRHealShade.height, 230); XCTAssertEqual(SRHealShade.solid, 165)
+    }
 }

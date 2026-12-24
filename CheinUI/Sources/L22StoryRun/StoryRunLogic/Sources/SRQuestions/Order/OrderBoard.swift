@@ -2,11 +2,11 @@ import Foundation
 import SRCore
 
 /// 排序：拖着换位置，排好拿工具从上一路捋到下。照 kinds/order/kind.js。
-/// 捋过第一条的一半就交；捋得比回执快，工具在第一条缝前慢下来等，不越过去，也看不出对错。
-/// 回来以后接着捋：接不上的缝裂开，全接上就捋到底、词显出来、整张长合。
+/// 捋到底才交，一次捋只交一次；半路松手，工具停在原处，不交，接着捋就行。工具在最底下等回执，看不出对错。
+/// 回来以后：接不上的缝同一刻一起裂开；全接上就词显出来、整张长合。
 public struct QZOrderBoard: Equatable, Sendable {
-    /// enter 落下来，show 工具自己捋一下示范，play 可以动，fallen 有缝裂了、工具掉下去等着，fuse 长合。
-    public enum Stage: Equatable, Sendable { case enter, show, play, fallen, right, fuse, settled }
+    /// enter 落下来，show 工具自己捋一下示范，play 可以动，fallen 有缝裂了、工具掉下去等着，over 没做对就结束，停在裂开的样子，fuse 长合。
+    public enum Stage: Equatable, Sendable { case enter, show, play, fallen, over, right, fuse, settled }
     public enum Cue: Equatable, Sendable { case grab, moved, wipe, submit([String]), cracked(Int), refused, right, settled }
 
     public struct Strip: Equatable, Sendable {
@@ -20,6 +20,8 @@ public struct QZOrderBoard: Equatable, Sendable {
     }
     public private(set) var strips: [Strip], stage: Stage, cues: [Cue] = [], time = 0.0
     /// 工具在哪；捋到哪了（从屏幕算）；捋过的痕迹还剩多少；长合到几成。
+    /// 工具还差多少才到手的横位置，排笔跟着歪。
+    public var toolLag: Double { toolGoal - toolX }
     public private(set) var toolX: Double, toolY: Double, front: Double, trace = 1.0, fused = 0.0
     /// 裂开的缝：第几条上面 → 什么时候裂的。
     public private(set) var cracks: [Int: Double] = [:]
@@ -32,7 +34,7 @@ public struct QZOrderBoard: Equatable, Sendable {
     private let given: String?
     private enum Hold: Equatable, Sendable { case tool(Double), strip(Int, Double, Double) }
     private var hold: Hold?, finger = (x: 0.0, y: 0.0), toolV = 0.0, toolGoal: Double, since = 0.0, auto = false, clearing = 0.0
-    private var asked = false, verdict: QZVerdict?, unsent = false, idle = 0.0
+    private var asked = false, verdict: QZVerdict?, judgedAt = 0.0, unsent = false, idle = 0.0, demos = 1, isTouched = false, isClosed = false
     let layout: QZOrderLayout, look: Look, reduced: Bool
     static let pad = 10.0
 
@@ -60,35 +62,47 @@ public struct QZOrderBoard: Equatable, Sendable {
     public mutating func takeCues() -> [Cue] { defer { cues = [] }; return cues }
     public var order: [String] { strips.sorted { $0.slot < $1.slot }.map(\.id) }
     public var isDragging: Bool { hold != nil }
+    /// 旁白双击以后，工具自己往下捋。
+    public var isWiping: Bool { auto }
     public var isWaiting: Bool { asked && verdict == nil }
-    /// 交了以后到捋完之前，谁也不能再挪。
-    private var isLocked: Bool { asked && stage == .play }
+    /// 交了以后到知道结果之前，谁也不能再挪。裂缝一出来就能去挪条，不用等它裂完。
+    public var isLocked: Bool { asked && stage == .play && verdict?.outcome != .wrong }
+    /// 交了，还没演到底：在等，或者缝正在裂。
+    public var isAsked: Bool { asked && stage == .play }
+    /// 该演的都演完了，不会再动。
+    public var isDone: Bool { stage == .settled || isClosed }
+    /// 示范时第二条自己抬一下：条也能动。减弱动态时一条都不抬。
+    public func hop(_ strip: Strip) -> Double {
+        guard !reduced, stage == .show, strip.slot == 1 else { return 0 }
+        return sin(clamp((time - since - 0.3) / 0.6) * .pi) * 9
+    }
     private var rest: Double { layout.top + 30 }
-    private var end: Double { layout.top + layout.height + 8 + (strips.map(\.dropY).max() ?? 0) }
-    private func seam(_ k: Int) -> Double { layout.top + Double(k) * layout.row + (strips.first { $0.slot == k }?.dropY ?? 0) }
+    private var bottom: Double { layout.top + layout.height + 8 + (strips.map(\.dropY).max() ?? 0) }
 
     // MARK: 手
 
     public mutating func down(x: Double, y: Double) {
         guard stage == .play || stage == .fallen, hold == nil else { return }
-        idle = 0; finger = (x, y)
+        idle = 0; isTouched = true; finger = (x, y)
         if abs(x - toolX) < layout.column / 2 + 10, y > toolY - 70, y < toolY + 24 {
             // 掉下去的工具，一碰就回到上面。
             if stage == .fallen { wipeOff(); return }
+            guard !asked else { return }
             hold = .tool(toolY - y); auto = false; return
         }
         guard !isLocked, let i = strips.firstIndex(where: { y >= $0.y && y < $0.y + layout.row }) else { return }
         wipeOff(); hold = .strip(i, strips[i].y - y, x); cues.append(.grab)
     }
     public mutating func move(x: Double, y: Double) { if hold != nil { finger = (x, y) } }
-    public mutating func up() { if case .tool = hold, asked { auto = true }; hold = nil; idle = 0 }
+    /// 半路松手只是停下：痕迹和工具都留在原处（kind.js 的 up()）。
+    public mutating func up() { hold = nil; idle = 0 }
 
     /// 旁白：把一条挪到第几位；从头捋到尾。
     public mutating func place(_ i: Int, at slot: Int) {
         guard !isLocked, stage == .play || stage == .fallen, strips.indices.contains(i), strips.indices.contains(slot) else { return }
-        idle = 0; wipeOff(); shift(i, to: slot)
+        idle = 0; isTouched = true; wipeOff(); shift(i, to: slot)
     }
-    public mutating func wipeAll() { guard stage == .play || stage == .fallen else { return }; if !asked || stage == .fallen { wipeOff() }; idle = 0; auto = true }
+    public mutating func wipeAll() { guard stage == .fallen || (stage == .play && !asked) else { return }; wipeOff(); idle = 0; auto = true }
 
     private mutating func shift(_ i: Int, to k: Int) {
         let a = strips[i].slot; guard a != k else { return }
@@ -108,10 +122,10 @@ public struct QZOrderBoard: Equatable, Sendable {
 
     public mutating func receive(_ v: QZVerdict) {
         guard isWaiting else { return }
-        verdict = v; unsent = false; if hold == nil { auto = true }
+        verdict = v; unsent = false; judgedAt = time
         if v.outcome == .right {
-            if let known = Self.filled(v.word) ?? given ?? peek?.text { show(known) } else { wordDue = time + Self.wordPatience }
-        } else if v.outcome == .wrong, let new = v.peek, new.fits(strips.map(\.id)) { peek = new; show(new.text) }
+            if let known = Self.filled(v.word) ?? given ?? peek?.text { show(known) } else if !layout.hasWord { show(nil) } else { wordDue = time + Self.wordPatience }
+        } else if isMiss, let new = v.peek, new.fits(strips.map(\.id)) { peek = new; show(new.text) }
     }
     /// 词比「对」来得晚。已经照没有词的演了，就不再换。
     public mutating func supply(_ late: String?) {
@@ -122,26 +136,33 @@ public struct QZOrderBoard: Equatable, Sendable {
         wordDue = nil; word = text
         if wordAt < 0 { wordAt = time; bloomed = reduced ? time : time + Self.bloom }
     }
+    /// 没在等回执，外壳就说结束了（过时、次数用完）：没有缝可裂，直接停住。
+    public mutating func end() {
+        guard [.enter, .show, .play, .fallen].contains(stage), !asked || stage == .fallen else { return }
+        for i in strips.indices { strips[i].alpha = 1 }
+        stage = .over; since = time; hold = nil; auto = false
+    }
     public mutating func setUnsent(_ on: Bool) { unsent = on }
     public mutating func release() { guard isWaiting else { return }; wipeOff(); unsent = false; hold = nil }
 
+    private var isMiss: Bool { verdict?.outcome == .wrong || verdict?.outcome == .ended }
     /// 哪几条缝接不上：服务器给的是缝下面那条。没说就是空的，不猜。
-    private var broken: Set<Int> { Set((verdict?.outcome == .wrong ? verdict?.wrongIDs ?? [] : []).compactMap { id in strips.first { $0.id == id }?.slot }.filter { $0 > 0 }) }
+    private var broken: Set<Int> { Set((isMiss ? verdict?.wrongIDs ?? [] : []).compactMap { id in strips.first { $0.id == id }?.slot }.filter { $0 > 0 }) }
 
     // MARK: 每一帧
 
-    private struct Feel { var k, c, turn, gap, speed, wait, fuse: Double }
+    private struct Feel { var k, turn, gap, speed, wait, fuse: Double }
     private var feel: Feel {
         switch look {
-        case .paper: Feel(k: 150, c: 17, turn: 0.00075, gap: 7, speed: 620, wait: 1.35, fuse: 1.7)
-        case .survival: Feel(k: 520, c: 46, turn: 0, gap: 5, speed: 900, wait: 0.3, fuse: 1.45)
-        case .cyber: Feel(k: 760, c: 40, turn: 0.0002, gap: 3, speed: 1100, wait: 0.55, fuse: 1.2)
-        case .stardust: Feel(k: 58, c: 9.5, turn: 0.0003, gap: 6, speed: 640, wait: 1.3, fuse: 1.9)
+        case .paper: Feel(k: 150, turn: 0.00075, gap: 7, speed: 620, wait: 1.35, fuse: 1.7)
+        case .survival: Feel(k: 520, turn: 0, gap: 5, speed: 900, wait: 0.3, fuse: 1.45)
+        case .cyber: Feel(k: 760, turn: 0.0002, gap: 3, speed: 1100, wait: 0.55, fuse: 1.2)
+        case .stardust: Feel(k: 150, turn: 0.0003, gap: 6, speed: 640, wait: 1.3, fuse: 1.9)
         }
     }
 
     @discardableResult public mutating func step(_ dt: Double) -> Bool {
-        guard stage != .settled else { return false }
+        guard !isDone else { return false }
         time += dt; let t = time - since
         if let due = wordDue, time >= due { show(nil) }
         switch stage {
@@ -152,6 +173,10 @@ public struct QZOrderBoard: Equatable, Sendable {
             let u = clamp(t / 0.95); toolY = rest + sin(u * .pi) * 26
             if u >= 1 { stage = .play; since = time; toolY = rest; clearing = 1 }
         case .play, .fallen: moveTool(dt)
+        case .over:
+            moveTool(dt)
+            // 缝开完了再报
+            if t > (reduced ? 0.05 : max(0.9, feel.wait)) { isClosed = true; cues.append(.settled) }
         case .right: if t > (reduced ? 0.05 : feel.wait), wordDue == nil, time >= bloomed { stage = .fuse; since = time }
         case .fuse: fused = reduced ? 1 : clamp(t / feel.fuse); if fused >= 1 { stage = .settled; cues.append(.settled) }
         case .settled: break
@@ -161,25 +186,25 @@ public struct QZOrderBoard: Equatable, Sendable {
             if clearing <= 0 { clearing = 0; front = layout.top - Self.pad }
         }
         trace = clearing > 0 ? clamp(clearing) : 1
-        sweep(dt, t); moveStrips(dt)
+        sweep(dt, t); judge(); moveStrips(dt)
         return true
     }
 
     private mutating func moveTool(_ dt: Double) {
         if case var .tool(d) = hold {
             d *= exp(-dt * 6); hold = .tool(d)
-            toolY = max(front > layout.top ? max(rest, front) : rest, min(end, finger.y + d))
+            toolY = max(front > layout.top ? max(rest, front) : rest, min(bottom, finger.y + d))
             toolGoal = layout.left + layout.columnX + max(-14, min(14, finger.x - layout.left - layout.columnX)) * 0.7
-        } else if stage == .fallen {
-            let out = end + 74; toolY += (out - toolY) * (reduced ? 1 : 1 - exp(-dt * 7))
+        } else if stage == .fallen || stage == .over {
+            let out = bottom + 74; toolY += (out - toolY) * (reduced ? 1 : 1 - exp(-dt * 7))
             // 一直没碰：六秒后自己收拾好，工具回到上面。
-            if time - since > 6 { wipeOff() }
-        } else if auto { toolY = min(end, toolY + dt * 330) }
-        else if front > layout.top, toolY > end - layout.row * 0.35 { toolY = end }
+            if stage == .fallen, time - since > 6 { wipeOff() }
+        } else if auto { toolY = min(bottom, toolY + dt * 330) }
+        else if front > layout.top, toolY > bottom - layout.row * 0.35 { toolY = bottom }
         else if !(front > layout.top + 2 && clearing == 0) {
-            if reduced { toolY = rest; toolV = 0 } else { toolV += ((rest - toolY) * (look == .stardust ? 70 : 150) - toolV * (look == .survival ? 26 : 17)) * dt; toolY += toolV * dt }
+            if reduced { toolY = rest; toolV = 0 } else { toolV += ((rest - toolY) * 150 - toolV * QZStill.damping(150)) * dt; toolY += toolV * dt }
             toolGoal = layout.left + layout.columnX
-            idle += dt; if idle > 5, !reduced, hold == nil, clearing == 0 { idle = 0; stage = .show; since = time }
+            idle += dt; if idle > 5, !reduced, !isTouched, demos < QZStill.demos, hold == nil, clearing == 0 { idle = 0; demos += 1; stage = .show; since = time }
         }
         toolX += (toolGoal - toolX) * (1 - exp(-dt * 14))
     }
@@ -187,18 +212,22 @@ public struct QZOrderBoard: Equatable, Sendable {
     /// 捋：痕迹跟着工具走，最快不超过这种材料的速度。
     private mutating func sweep(_ dt: Double, _ t: Double) {
         let showing = stage == .show && t < 0.5, playing = stage == .play && (auto || front > layout.top || { if case .tool = hold { true } else { false } }())
-        guard showing || playing, clearing == 0, front < toolY - 0.5 else { return }
+        guard showing || playing, !asked, clearing == 0, front < toolY - 0.5 else { return }
         var next = min(toolY, front + feel.speed * dt)
-        guard stage == .play else { front = next; return }
-        if !asked, next > layout.top + layout.row * 0.45 { asked = true; verdict = nil; cues.append(.submit(order)) }
-        // 还没回来，或者错位的字还没浮出来：越靠近第一条缝越慢，停在缝前面。
-        if isWaiting || (verdict?.outcome == .wrong && time < bloomed) { let wall = seam(1) - 5; next = min(next, front + max(0, wall - front) * (1 - exp(-dt * 9))) }
-        else if toolY >= end - 1, next > end - 1 { next = end + 2 }
-        for k in broken.sorted() where cracks[k] == nil && front < seam(k) && next >= seam(k) { cracks[k] = time; cues.append(.cracked(k)) }
+        if stage == .play, toolY >= bottom - 1, next > bottom - 1 { next = bottom + 2 }
         front = next
-        guard next > end, let v = verdict else { return }
-        auto = false; hold = nil; since = time
-        if v.outcome == .wrong { stage = .fallen; cues.append(.refused) } else { stage = .right; cues.append(.right) }
+        // 前沿过了最底下才算捋完：这时交，只交这一次（kind.js 的 judge() 也在这里）。
+        guard stage == .play, next > bottom else { return }
+        auto = false; hold = nil; asked = true; verdict = nil; cues.append(.submit(order))
+    }
+
+    /// 回执到了：对就停一下再长合；错就等错位的字浮出来，所有接不上的缝同一刻一起裂。
+    private mutating func judge() {
+        guard asked, stage == .play, let v = verdict else { return }
+        guard isMiss else { stage = .right; since = time; cues.append(.right); return }
+        guard time >= max(judgedAt, bloomed) else { return }
+        for k in broken.sorted() { cracks[k] = time; cues.append(.cracked(k)) }
+        stage = v.outcome == .ended ? .over : .fallen; since = time; cues.append(.refused)
     }
 
     private mutating func moveStrips(_ dt: Double) {
@@ -211,9 +240,10 @@ public struct QZOrderBoard: Equatable, Sendable {
             var s = strips[i], mine = false, goal = layout.top + Double(s.slot) * layout.row, slide = 0.0
             if case let .strip(j, d, x0) = hold, j == i { mine = true; goal = max(layout.top - 14, min(layout.top + layout.height - layout.row + 14, finger.y + d)); slide = max(-22, min(22, (finger.x - x0) * 0.35)) }
             if reduced { s.y = goal; s.vy = 0 } else {
-                let n = max(2, Int((dt / 0.008).rounded(.up))), h = dt / Double(n), k = f.k * (mine ? 2.4 : 1), c = f.c * (mine ? 1.6 : 1)
+                let n = max(2, Int((dt / 0.008).rounded(.up))), h = dt / Double(n), k = f.k * (mine ? 2.4 : 1), c = QZStill.damping(k)
                 for _ in 0..<n { s.vy += ((goal - s.y) * k - s.vy * c) * h; s.y += s.vy * h }
             }
+            if reduced { s.lift = mine ? 1 : 0; s.x = slide; s.turn = 0; strips[i] = s; continue }
             s.lift += ((mine ? 1 : 0) - s.lift) * (1 - exp(-dt * 13)); s.x += (slide - s.x) * (1 - exp(-dt * 12))
             s.turn += (max(-0.045, min(0.045, s.vy * f.turn * (mine ? 1 : 0.5))) + (mine && look == .paper ? 0.008 : 0) - s.turn) * (1 - exp(-dt * 10))
             strips[i] = s
@@ -226,7 +256,7 @@ public struct QZOrderBoard: Equatable, Sendable {
             if since != nil { drop += f.gap * a * (look == .survival ? 1 : a * (2 - a)); dead = true }
             let q = stage == .fuse ? 0 : drop
             strips[i].dropY += (q - strips[i].dropY) * (reduced ? 1 : look == .survival ? 0.6 : 1 - exp(-dt * 9))
-            strips[i].dropX += ((look == .survival && dead ? (k % 2 == 1 ? 2 : -6) * max(a, since == nil ? 1 : a) : 0) - strips[i].dropX) * 0.5
+            strips[i].dropX += ((look == .survival && dead ? (k % 2 == 1 ? 2 : -6) * a : 0) - strips[i].dropX) * (reduced ? 1 : 0.5)
             strips[i].tornTop = open(since, 0.7); strips[i].tornBottom = open(cracks[k + 1], 0.7); strips[i].dead = dead
         }
     }

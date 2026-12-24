@@ -26,10 +26,19 @@ public struct StoryCardView: View {
         self.extras = extras; self.onAgain = onAgain; self.onRecord = onRecord; self.titleSpace = titleSpace; self.onEvent = onEvent
     }
 
+    /// 主机没给宠物的图，就用公用的那张静止图；没下来之前卡上写它的名字。
+    @State private var stills = PetStills.shared
+    private var dressed: StoryCardExtras {
+        var all = extras
+        if all.petPicture == nil { all.petPicture = stills.images[PetSheet.still(pet, .stage)].map { Image(decorative: $0, scale: 1) } }
+        return all
+    }
+
     public var body: some View {
         StoryCardPage(title: title, endingName: StoryCardWords.endingName(ending.name), hero: StoryCardWords.hero(said: said, ending: ending),
                       side: sideSaid.flatMap { StoryCardWords.clean($0.text).isEmpty ? nil : $0 }, rolls: Array(rolls.prefix(3)),
-                      pet: pet, extras: extras, onAgain: onAgain, onRecord: onRecord, titleSpace: titleSpace, onEvent: onEvent)
+                      pet: pet, extras: dressed, onAgain: onAgain, onRecord: onRecord, titleSpace: titleSpace, onEvent: onEvent)
+            .task(id: pet) { if extras.petPicture == nil { await stills.load(PetSheet.still(pet, .stage)) } }
             // 一屏放下又不滚动，页面上的字最大到辅助功能第一档；卡上的字由旁白念。
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)  // 验收放行 S10：一屏放下又不滚动，卡上的字由旁白念
     }
@@ -149,8 +158,8 @@ private struct StoryCardPage: View {
 
     @ViewBuilder private func rows(_ more: [More], _ height: Double) -> some View {
         ForEach(more) { item in
-            Button(action: item.action) { Text(verbatim: item.title) }  // 验收放行 S16：结束以后没有下一步，分享是这一屏唯一的亮按钮
-                .buttonStyle(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line)))
+            Button(action: item.action) { Text(verbatim: item.title).modifier(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line))) }  // 验收放行 S16：结束以后没有下一步，分享是这一屏唯一的亮按钮  // 验收放行 S11：StoryCardCapsule 里宽铺满、高不小于 CheinHit
+                .buttonStyle(.storyPress)
                 .frame(height: height)
         }
     }
@@ -160,42 +169,33 @@ private struct StoryCardPage: View {
         let style = StoryCardCapsule(fill: skin.ink, text: skin.ground)
         switch picture {
         case .ready(let image):
-            ShareLink(item: image, preview: SharePreview(title, image: image)) { Text(StoryCardCopy.share.text(lang)) }.buttonStyle(style)  // 验收放行 S11：StoryCardCapsule 里宽铺满、高不小于 CheinHit
+            ShareLink(item: image, preview: SharePreview(title, image: image)) { Text(StoryCardCopy.share.text(lang)).modifier(style) }.buttonStyle(.storyPress)  // 验收放行 S11：StoryCardCapsule 里宽铺满、高不小于 CheinHit
         case .making:
-            Button {} label: { Text(StoryCardCopy.share.text(lang)) }.buttonStyle(style).disabled(true)  // 验收放行 S11：同上
+            Button {} label: { Text(StoryCardCopy.share.text(lang)).modifier(style) }.buttonStyle(.storyPress).disabled(true)  // 验收放行 S11：同上
         case .failed:
-            Button { tries += 1 } label: { Text(StoryCardCopy.retry.text(lang)) }
-                .buttonStyle(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line)))
+            Button { tries += 1 } label: { Text(StoryCardCopy.retry.text(lang)).modifier(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line))) }  // 验收放行 S11：同上
+                .buttonStyle(.storyPress)
         }
     }
 }
 
-private struct StoryCardCapsule: ButtonStyle {
+/// 只管平时的样子，按下去的样子归 `CheinPressStyle`。
+private struct StoryCardCapsule: ViewModifier {
     let fill: Color, text: Color
     var line: Color?
+    @Environment(\.isEnabled) private var isEnabled
 
-    func makeBody(configuration: Configuration) -> some View { Face(fill: fill, text: text, line: line, configuration: configuration) }
-
-    private struct Face: View {
-        let fill: Color, text: Color, line: Color?
-        let configuration: ButtonStyleConfiguration
-        @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-        var body: some View {
-            configuration.label
-                .font(.system(.subheadline, weight: .heavy))
-                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, maxHeight: .infinity)
-                .foregroundStyle(text)
-                .background(fill, in: Capsule())
-                .overlay { if let line { Capsule().strokeBorder(line, lineWidth: 0.5) } }
-                .contentShape(Capsule())
-                .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
-                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-                .animation(reduceMotion ? nil : CheinMotion.press, value: configuration.isPressed)
-        }
+    func body(content: Content) -> some View {
+        content
+            .font(.system(.subheadline, weight: .heavy))
+            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.6)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, maxHeight: .infinity)
+            .foregroundStyle(text)
+            .background(fill, in: Capsule())
+            .overlay { if let line { Capsule().strokeBorder(line, lineWidth: 0.5) } }
+            .contentShape(Capsule())
+            .opacity(isEnabled ? 1 : 0.45)
     }
 }
 
@@ -206,20 +206,22 @@ enum StoryCardPicture {
 
     @MainActor
     static func make(_ card: StoryCardFront, title: String, skin: StorySkin, lang: CheinLang) -> State {
-        #if os(iOS)
         // ImageRenderer 不继承环境：皮肤、语言、字号都在这里给定。
+        let scale = pixelWidth / StoryCardLayout.cardWidth
         let renderer = ImageRenderer(content: card
             .background(skin.ground)
             .dynamicTypeSize(.large)  // 验收放行 S10：分享图是一张固定尺寸的图片
             .environment(\.storySkin, skin)
             .environment(\.cheinLang, lang)
+            .environment(\.displayScale, CGFloat(scale))
             .environment(\.colorScheme, skin.isLight ? .light : .dark))
-        renderer.scale = pixelWidth / StoryCardLayout.cardWidth
+        renderer.scale = scale
         renderer.isOpaque = true
+        #if os(iOS)
         guard let png = renderer.uiImage?.pngData(), let clean = UIImage(data: png) else { return .failed }
         return .ready(Image(uiImage: clean))
         #else
-        return .failed
+        return renderer.cgImage.map { .ready(Image(decorative: $0, scale: 1)) } ?? .failed
         #endif
     }
 }

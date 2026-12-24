@@ -86,15 +86,17 @@ public enum SRPetModePaper: String, CaseIterable, Codable, Sendable {
 /// 网页还有一种 ask（跟东西聊天），业主定了不接 AI、没有输入框，所以这里不认它。
 public enum SRPetModeGame: String, CaseIterable, Codable, Sendable {
     case d20, dice, light, watch, turn, code, strike, `catch`, hide, pose, fit, toss, hop
+    /// 跟立着的那件东西聊，话在 SRPetModeStop.talk 里，不走 SRPetModeRounds。
+    case ask
     case unpack, trim, overlay, dial, join
 
     public var isKit: Bool { [.unpack, .trim, .overlay, .dial, .join].contains(self) }
-    /// 旁白里念的一句：要做什么。前十三句从 legs.js 的 VERB 抄。
+    /// 旁白里念的一句：要做什么。前十四句从 legs.js 的 VERB 抄。
     public var verb: String {
         switch self {
         case .turn: "一起摇"; case .code: "我敲你跟"; case .strike: "卡着点敲"; case .catch: "帮我接纸"; case .hide: "猜我躲哪儿"
         case .pose: "给我拍照"; case .fit: "看我站哪儿"; case .toss: "往里投"; case .hop: "跟着我跳"; case .d20: "一起掷骰子"
-        case .dice: "比比谁大"; case .light: "玩木头人"; case .watch: "一起数秒"
+        case .dice: "比比谁大"; case .light: "玩木头人"; case .watch: "一起数秒"; case .ask: "一起问问它"
         case .unpack: "拆开"; case .trim: "删字"; case .overlay: "新旧对照"; case .dial: "数一数"; case .join: "拼合"
         }
     }
@@ -109,6 +111,8 @@ public struct SRPetModeStop: Equatable, Codable, Sendable {
     public var count: Int?, item: String?, cover: SRPetModeThing?, need: Int?
     /// 五个动手模块的内容。
     public var kit: SRPetModeKitContent?
+    /// 「问」的句子。
+    var talk: SRPetPlayPerson?
     /// 服务器说这一站宠物安静：不冒出来。
     public var isQuiet: Bool
     public init(number: Int, leg: SRPetModeLeg, carry: SRPetModePaper = .letter, count: Int? = nil, item: String? = nil, cover: SRPetModeThing? = nil,

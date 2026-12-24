@@ -24,7 +24,12 @@ enum QZChoiceDotFont {
             let plain = QZChoiceDotPlatformFont.systemFont(ofSize: CGFloat(size), weight: .bold)
             guard let serif = plain.fontDescriptor.withDesign(.serif) else { return plain as CTFont }
             return CTFontCreateWithFontDescriptor(serif as CTFontDescriptor, CGFloat(size), nil)
-        case .stardust, .cyber:
+        case .stardust:
+            // 原型的字体表是 Helvetica Neue、苹方（kit/play.js:14），600 粗：英文、数字、引号落到它的粗体，汉字是苹方中粗
+            let next = CTFontDescriptorCreateWithNameAndSize("PingFangSC-Semibold" as CFString, CGFloat(size))
+            let names: [CFString: Any] = [kCTFontNameAttribute: "HelveticaNeue-Bold", kCTFontCascadeListAttribute: [next]]
+            return CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes(names as CFDictionary), CGFloat(size), nil)
+        case .cyber:
             return QZChoiceDotPlatformFont.systemFont(ofSize: CGFloat(size), weight: .semibold) as CTFont
         }
     }
@@ -143,7 +148,7 @@ struct QZChoiceDotInk {
     /// 收尾：句号，和写在它前面的答案。
     func seal(_ c: GraphicsContext, _ s: QZChoiceDotLayout.Seal, _ skin: Skin, _ k: Double) {
         disc(c, s.stop, QZChoiceDotPage.stop(skin))
-        rise(c, s.text, k, skin.ink)
+        rise(c, s.text, k, skin.deep)
     }
 }
 
@@ -161,11 +166,10 @@ struct QZChoiceDotPainter {
 
     func draw(_ canvas: GraphicsContext) {
         var c = canvas
-        if desk.shake > 0.3 { c.translateBy(x: CGFloat(Double.random(in: -0.5...0.5) * desk.shake * 1.6), y: CGFloat(Double.random(in: -0.5...0.5) * desk.shake)) }
         let t = ring.stageTime
         switch ring.stage {
         case .enter: opening(c, ring.time)
-        case .play, .swell, .bad: spread(c); worn(c, page(0))
+        case .play, .swell, .bad, .over: spread(c); worn(c, page(0))
         case .hit: spread(c); burst(c, t); worn(c, page(t > 0.3 ? 1 : 0))
         case .seal: closing(c, t)
         case .settled: closing(c, 9)
@@ -188,6 +192,8 @@ struct QZChoiceDotPainter {
 
     /// 最底下露出半个的那个句号：拨到这里。
     private func stop(_ c: GraphicsContext, _ k: Double) {
+        // 多选不拨，底下是交的按钮
+        guard ring.many == nil else { return }
         let p = page(1), y = height + 8, held = ring.isDragging
         if isReduced, ring.stage == .play, !held {
             // 减弱动态的示范：不动，底下一圈一圈由粗到细、由亮到暗
@@ -216,18 +222,37 @@ struct QZChoiceDotPainter {
         stop(c, 1)
         for i in ring.circles.indices where !ring.circles[i].isDead && i != picked { circle(c, i, next) }
         if let picked { circle(c, picked, next) }
+        // 多选：几颗已经并成一颗
+        if let label = ring.many?.merged, let o = ring.burstFrom {
+            ink.disc(c, o, next.ground)
+            let scale = o.r / ring.ring.r
+            ink.label(c, label, x: o.x, y: o.y, scaleX: scale, scaleY: scale, next.ink)
+        }
     }
 
     private func circle(_ c: GraphicsContext, _ i: Int, _ p: QZChoiceDotPage) {
+        var c = c
         let q = ring.circles[i], o = desk.spot(i), scale = ring.labelScale(i)
+        // 等久了：选中的那一颗只变明暗，不挪、不缩放
+        if ring.breath > 0, ring.many?.isOn[i] ?? (ring.picked == i) { c.opacity *= 1 - 0.28 * ring.breath }
         ink.disc(c, o, off: skin.look == .survival && q.swell > 0 ? 6 + q.swell * 16 : 0, p.ground)
-        var color = p.ink
-        if desk.isUnsent, desk.pending == i {
+        var color = p.ink, alpha = 1.0
+        if let many = ring.many {
+            let lit = many.lit[i], lamp = QZChoiceDotPage.lamp(skin.look)
+            alpha = many.ink
+            if lit > 0.6 { color = lamp.ink }
+            if lit * o.r > 5 {
+                // 亮着：里面一盏灯，外面一圈细边
+                ink.disc(c, Disc(x: o.x, y: o.y, r: o.r * min(1, lit)), lamp.ground)
+                let r = o.r + 1.5 * lit
+                c.stroke(Path(ellipseIn: CGRect(x: o.x - r, y: o.y - r, width: r * 2, height: r * 2)), with: .color(Color(page(0).ink).opacity(lit)), lineWidth: 3.4)
+            }
+        } else if desk.isUnsent, desk.pending == i {
             // 没送到：还胀着，里面是空的
             ink.disc(c, Disc(x: o.x, y: o.y, r: max(0, o.r - 4)), off: skin.look == .survival ? 6 + q.swell * 16 : 0, page(0).ground)
             color = page(0).ink
         }
-        if scale > 0.16, let b = desk.labels[i] { ink.label(c, b, x: o.x, y: o.y, scaleX: scale, scaleY: scale * (q.isDead ? 1 - q.swell * 0.4 : 1), color) }
+        if scale > 0.16, let b = desk.labels[i] { ink.label(c, b, x: o.x, y: o.y, scaleX: scale, scaleY: scale * (q.isDead ? 1 - q.swell * 0.4 : 1), alpha: alpha, color) }
     }
 
     // MARK: 胀破、海报、收尾
@@ -253,12 +278,12 @@ struct QZChoiceDotPainter {
     }
 
     private func burst(_ c: GraphicsContext, _ t: Double) {
-        guard let i = ring.picked, let o = ring.burstFrom else { return }
+        guard let o = ring.burstFrom, let label = ring.many?.merged ?? ring.picked.flatMap({ desk.labels[$0] }) else { return }
         let p = part(t, 0, 0.62), far = QZChoiceDotPace.cover(o.x, o.y, width: width, height: height)
         flood(c, Disc(x: o.x, y: o.y, r: QZChoiceDotPace.mix(o.r, far, pow(p, 2.6))), p) { inner in
             poster(inner, t)
             let fade = 1 - part(t, 0.02, 0.3), scale = o.r / ring.ring.r * (1 + p * 0.8)
-            if fade > 0, let b = desk.labels[i] { ink.label(inner, b, x: o.x, y: o.y, scaleX: scale, scaleY: scale, alpha: fade, page(1).ink) }
+            if fade > 0 { ink.label(inner, label, x: o.x, y: o.y, scaleX: scale, scaleY: scale, alpha: fade, page(1).ink) }
         }
     }
 
@@ -276,7 +301,7 @@ struct QZChoiceDotPainter {
 
     private func opening(_ c: GraphicsContext, _ t: Double) {
         let now = page(0), next = page(1), p = enter.swell(t), o = Disc(x: enter.x, y: enter.y, r: enter.radius(t, width: width, height: height)), alive = ring.alive
-        for j in enter.glyphs.indices where j != enter.stop { glyph(c, j, QZGlyphMark(index: j, x: enter.glyphs[j].x + enter.glyphs[j].width / 2, y: enter.glyphs[j].y - enter.glyphs[j].size * 0.36, scaleX: 1, scaleY: 1, angle: 0, alpha: 1), skin.ink) }
+        for j in enter.glyphs.indices where j != enter.stop { glyph(c, j, QZGlyphMark(index: j, x: enter.glyphs[j].x + enter.glyphs[j].width / 2, y: enter.glyphs[j].y - enter.glyphs[j].size * 0.36, scaleX: 1, scaleY: 1, angle: 0, alpha: 0.86), skin.ink) } // 故事里的字就是八成六，点开不能先亮一下
         var outer = c
         if p <= 0 {
             // 还没胀开时是个空心的句号

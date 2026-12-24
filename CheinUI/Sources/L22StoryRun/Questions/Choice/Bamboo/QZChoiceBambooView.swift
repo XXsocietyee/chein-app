@@ -6,12 +6,22 @@ import SwiftUI
 /// 选择题的竹简：几句话叠成一张，推上面、推下面把别的压扁，压到只剩一句再松手就是选它，全部重量落在它身上等结果。
 /// 坐标从屏幕左上角算，和 `QZContext` 的 top、bottom 一致。
 public struct QZChoiceBambooView: View {
-    private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
+    private let question: QZQuestion, phase: QZSession.Phase, given: QZContext, onEvent: (QZEvent) -> Void
+    @Environment(\.feelIsDice) private var isDice
+    /// 外壳给的，加上这一局开没开掷骰。
+    private var context: QZContext { var c = given; c.isDice = c.isDice || isDice; return c }
     @State private var model: QZChoiceBambooModel?
     @Environment(\.qzQuestionReady) private var ready
+    /// 外壳写在题面底下的提示：竹简要给它让地方。
+    @Environment(\.qzChoiceDotStory) private var story
+    /// 换了这些就重新摆：哪道题、多大的屏、提示占几行。
+    private struct Job: Equatable { let id: String, body: QZBody, hint: String, look: Look, reduced: Bool, width: Double, top: Double, bottom: Double }
+    private var job: Job {
+        Job(id: question.id, body: question.body, hint: story.hint, look: context.look, reduced: context.reduced, width: context.width, top: context.top, bottom: context.bottom)
+    }
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
-        self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
+        self.question = question; self.phase = phase; given = context; self.onEvent = onEvent
     }
 
     public static let petCue: QZPetCue = QZChoiceBambooPet.cue
@@ -29,8 +39,10 @@ public struct QZChoiceBambooView: View {
             if let model { QZChoiceBambooBench(model: model, context: context) }
         }
         .onAppear(perform: open)
-        .task(id: QZChoiceBambooModel.Key(context)) {
-            open(); await model?.prepare(context)
+        .task(id: job) {
+            open()
+            if case let .choice(items) = question.body { QZChoiceBambooFace.note(hint: story.hint, items.map(\.text), context) }
+            await model?.prepare(context)
             if model?.map != nil { ready?() }
         }
         .onChange(of: phase) { _, value in model?.update(value) }
@@ -40,8 +52,9 @@ public struct QZChoiceBambooView: View {
 
     private func open() {
         // 六句是材料画得下的上限，也是编辑器允许的上限
-        guard model == nil, case let .choice(items) = question.body, (1...6).contains(items.count) else { return }
-        let made = QZChoiceBambooModel(items: items, phase: phase, context: context)
+        if let old = model, !QZChoiceAgain.isAnother(old.question, question) { return }
+        guard case let .choice(items) = question.body, (1...6).contains(items.count) else { return }
+        let made = QZChoiceBambooModel(question: question, items: items, phase: phase, context: context)
         made.send = onEvent
         model = made
     }
@@ -149,6 +162,7 @@ private struct QZChoiceBambooScene: View {
 
 /// 做完以后留在故事里的那一张，静态：别的都压扁了，选的那句撑着。
 public struct QZChoiceBambooKeepsake: View {
+    private struct Need: Equatable { let map: QZChoiceBambooMap, look: Look }
     struct Finished { let stack: QZChoiceBambooStack, frame: QZChoiceBambooFrame, layout: QZChoiceBambooLayout, map: QZChoiceBambooMap }
     private let context: QZContext, done: Finished?, spoken: String
     @State private var art: QZChoiceBambooArt?
@@ -168,9 +182,9 @@ public struct QZChoiceBambooKeepsake: View {
 
     static func finished(_ question: QZQuestion, _ answer: QZPayload, _ context: QZContext) -> Finished? {
         guard case let .choice(items) = question.body, (1...6).contains(items.count), let index = Self.index(answer, items) else { return nil }
-        let layout = QZChoiceBambooFace.layout(items.map(\.text), context)
+        let texts = items.map(\.text), layout = QZChoiceBambooFace.layout(texts, context, hintLines: QZChoiceBambooFace.hintLines(question, texts))
         let stack = QZChoiceBambooStack.finished(index, layout: layout, look: context.look)
-        return Finished(stack: stack, frame: QZChoiceBambooFrame(stack: stack), layout: layout, map: QZChoiceBambooMap(layout: layout, context: context))
+        return Finished(stack: stack, frame: QZChoiceBambooFrame(stack: stack), layout: layout, map: QZChoiceBambooMap(layout: layout, context: context, density: QZChoiceBambooArt.density))
     }
 
     public var body: some View {
@@ -185,7 +199,7 @@ public struct QZChoiceBambooKeepsake: View {
             }
             .frame(width: context.width, height: done.stack.bottom - done.stack.top + margin * 2, alignment: .topLeading)
             .clipped()
-            .task(id: QZChoiceBambooModel.Key(context)) { art = await QZChoiceBambooArt.load(done.map, context.look) }
+            .task(id: Need(map: done.map, look: context.look)) { art = await QZChoiceBambooArt.load(done.map, context.look) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spoken)
             .accessibilityAddTraits(.isImage)

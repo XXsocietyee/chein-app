@@ -80,6 +80,15 @@ static float qz_order_glow(SwiftUI::Layer layer, float2 p, float r) {
     return sum / 10.0;
 }
 
+/// 城市灯管贴身的光：网页化开约 3 点再乘 1.5。
+static float qz_order_tube(SwiftUI::Layer layer, float2 p) {
+    float sum = float(layer.sample(p).r) * 0.03;
+    for (int i = 0; i < 6; i++) { float a = float(i) * 1.0471976; sum += float(layer.sample(p + float2(cos(a), sin(a)) * 1.5).r) * 0.0425; }
+    for (int i = 0; i < 10; i++) { float a = float(i) * 0.6283185 + 0.3; sum += float(layer.sample(p + float2(cos(a), sin(a)) * 3.5).r) * 0.038; }
+    for (int i = 0; i < 12; i++) { float a = float(i) * 0.5235988; sum += float(layer.sample(p + float2(cos(a), sin(a)) * 5.8).r) * 0.0279; }
+    return saturate(sum * 1.5);
+}
+
 /// 显字。画面里只有大词（黑底白字）；词还不许出来时整块是黑的，只剩工具走过的痕迹。
 /// box：从整张哪一点起、一条多高、第几条、look。tear：上沿、下沿扯坏多少，灭没灭，是不是整张。
 /// clock：现在、词从什么时候起可以出来（负数是还不行）、减弱动态、相纸多白。
@@ -100,7 +109,7 @@ static float qz_order_glow(SwiftUI::Layer layer, float2 p, float r) {
     float mm = 0.0, b = 0.0;
     if (shows && aw > 0.0) {
         mm = float(layer.sample(p).r);
-        b = qz_order_glow(layer, p, look == 3 ? 5.0 : look == 0 ? 2.6 : look == 1 ? 2.0 : 1.4);
+        b = look == 3 ? qz_order_tube(layer, p) : qz_order_glow(layer, p, look == 0 ? 2.6 : look == 1 ? 2.0 : 1.4);
     }
     bool late = !whole && shows && clock.y > came;
     float sd = 0.0;
@@ -158,7 +167,7 @@ static float qz_order_glow(SwiftUI::Layer layer, float2 p, float r) {
     }
     if (look == 3) {
         // 词没出来之前，走过的地方只留一点余辉；断电的那几条不亮
-        float middle = saturate(1.0 - abs(bx - column.x * 0.5) / (column.x * 0.62)), rest = dead || whole ? 0.0 : (0.24 + 0.3 * exp(-a * 3.0)) * middle * middle;
+        float middle = saturate(1.0 - abs(bx - column.x * 0.5) / (column.x * 0.62)), rest = dead || whole || (shows && !late) ? 0.0 : (0.24 + 0.3 * exp(-a * 3.0)) * middle * middle;
         float k = rest;
         float3 c = float3(c1.rgb);
         if (shows && aw > 0.0) {

@@ -8,19 +8,23 @@ import SwiftUI
 public struct QZImageView: View {
     public static let petCue: QZPetCue = QZImagePet.cue
     /// 答错时宠物站哪：图底下空多少就露多少。
-    @MainActor public static func petSpot(_ question: QZQuestion, _ context: QZContext) -> QZPetSpot {
+    @MainActor public static func petSpot(_ question: QZQuestion, _ context: QZContext, height: Double) -> QZPetSpot {
         guard case let .image(items) = question.body else { return QZPetSpot() }
-        return QZImagePet.petSpot(QZImageLayout(ratios: items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }, context: context))
+        return QZImagePet.petSpot(QZImageLayout(ratios: items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }, context: context), screen: height)
     }
 
-    private let question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: (QZEvent) -> Void
+    private let question: QZQuestion, phase: QZSession.Phase, given: QZContext, onEvent: (QZEvent) -> Void
+    @Environment(\.feelIsDice) private var isDice
+    /// 外壳给的，加上这一局开没开掷骰。
+    private var context: QZContext { var c = given; c.isDice = c.isDice || isDice; return c }
     @State private var model = QZImageModel()
     @State private var hasEnded = false
     @GestureState private var isPressing = false
+    @Environment(\.qzQuestionReady) private var ready
     @Environment(\.displayScale) private var displayScale
 
     public init(question: QZQuestion, phase: QZSession.Phase, context: QZContext, onEvent: @escaping (QZEvent) -> Void) {
-        self.question = question; self.phase = phase; self.context = context; self.onEvent = onEvent
+        self.question = question; self.phase = phase; given = context; self.onEvent = onEvent
     }
 
     public var body: some View {
@@ -45,7 +49,12 @@ public struct QZImageView: View {
         .onAppear(perform: open)
         .onChange(of: phase) { sync() }
         .onChange(of: context.refusals) { sync() }
-        .onChange(of: model.isReady) { sync() }
+        .onChange(of: model.isReady) { sync(); if model.isReady { ready?() } }
+        .task {
+            // 图还在下也算准备好：等满 2.5 秒就先摆占位，点得动、能重试，不能当成坏了
+            try? await Task.sleep(for: .seconds(2.6))
+            if !Task.isCancelled, isDownloading { ready?() }
+        }
         .onChange(of: isPressing) { _, on in
             // 手势被系统收走时没有 onEnded：当作没画
             if !on, model.isTouching { send(model.up(cancelled: true)) }
@@ -57,6 +66,10 @@ public struct QZImageView: View {
         sync()
         // 打开就已经做完了，没有收尾可演
         if phase.isOver, !hasEnded { hasEnded = true; onEvent(.settled) }
+    }
+    private var isDownloading: Bool {
+        guard case let .image(items) = question.body else { return false }
+        return items.contains { if case .waiting = QZImageShelf.now($0) { true } else { false } }
     }
     private func sync() { send(model.sync(phase: phase, refusals: context.refusals)) }
     private func send(_ events: [QZEvent]) { for event in events { onEvent(event) } }
@@ -71,7 +84,7 @@ public struct QZImageView: View {
                     .updating($isPressing) { _, state, _ in state = true }
                     .onChanged { value in
                         if model.isTouching {
-                            send(model.move(value.location))
+                            send(model.move(value.steady))
                         } else {
                             send(model.down(value.startLocation))
                         }
@@ -176,9 +189,12 @@ public struct QZImageKeepsake: View {
         return QZImageLoop(optionID: items[index].id, index: index, photo: photo, stroke: QZLoop.around(photo, index, look: context.look))
     }
 
+    /// 成品在屏幕上的那一块。
+    var place: QZRect? { items.indices.contains(index) ? QZImageStill.place(traced, context: context) : nil }
+
     public var body: some View {
         if items.indices.contains(index) {
-            let item = items[index], still = art?.still ?? QZImageStill(traced, context: context)
+            let item = items[index], art = self.art ?? QZImageStillArt.early(questionID, item.id, context), still = art?.still ?? QZImageStill(traced, context: context)
             ZStack(alignment: .topLeading) {
                 if let art {
                     QZImageCanvas(sheet: art.sheet, atlas: art.atlas.image, scene: still.scene(tone: art.atlas.tones.first ?? QZImageTone(), map: art.atlas.map, skin: context.skin, pixel: 1 / max(1, Double(displayScale))),
@@ -189,6 +205,7 @@ public struct QZImageKeepsake: View {
             }
             .frame(width: still.width, height: still.height, alignment: .topLeading)
             .task(id: Key(context)) { await draw(item) }
+            .onDisappear { QZImageStillArt.drop(questionID) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("圈出来的那一张，第 \(index + 1) 张" + (item.text.isEmpty ? "" : "，" + item.text))
             .accessibilityAddTraits(.isImage)
@@ -210,10 +227,33 @@ public struct QZImageKeepsake: View {
         var picture = QZImageShelf.now(item)
         if case .waiting = picture { picture = await QZImageShelf.load(item) }
         guard !Task.isCancelled else { return }
-        let still = QZImageStill(traced, context: context), ratio = still.loop.halfWidth / still.loop.halfHeight
-        guard let atlas = await QZImageAtlas.load([picture], ratios: [ratio], side: 1100), let sheet = QZImageSheet.picture(still.field), !Task.isCancelled else { return }
-        art = QZImageStillArt(still: still, atlas: atlas, sheet: sheet)
+        guard let made = await QZImageStillArt.make(traced, picture, context), !Task.isCancelled else { return }
+        art = made
     }
 }
 
-private struct QZImageStillArt { let still: QZImageStill, atlas: QZImageAtlas, sheet: CGImage }
+/// 成品要的三样，画好就不变。
+struct QZImageStillArt {
+    let still: QZImageStill, atlas: QZImageAtlas, sheet: CGImage
+
+    @MainActor static func make(_ loop: QZImageLoop, _ picture: QZImagePicture, _ context: QZContext) async -> QZImageStillArt? {
+        let still = QZImageStill(loop, context: context), ratio = still.loop.halfWidth / still.loop.halfHeight
+        guard let atlas = await QZImageAtlas.load([picture], ratios: [ratio], blank: QZImageScene.blank(context.skin), side: 1100), let sheet = QZImageSheet.picture(still.field) else { return nil }
+        return QZImageStillArt(still: still, atlas: atlas, sheet: sheet)
+    }
+
+    /// 圈对的那一刻先把成品画好：收尾要演两秒多，演完换成成品时照片接着在，不空一下。只留一份，看完就放。
+    @MainActor private static var ready: (question: String, option: String, context: QZContext, art: QZImageStillArt)?
+    @MainActor static func prepare(_ loop: QZImageLoop, _ item: QZItem, question: String, context: QZContext) {
+        Task {
+            guard let art = await make(loop, QZImageShelf.now(item), context) else { return }
+            ready = (question, item.id, context, art)
+        }
+    }
+    @MainActor static func early(_ question: String, _ option: String, _ context: QZContext) -> QZImageStillArt? {
+        guard let r = ready, r.question == question, r.option == option else { return nil }
+        let a = r.context, b = context
+        return a.look == b.look && a.palette == b.palette && a.width == b.width && a.top == b.top && a.bottom == b.bottom ? r.art : nil
+    }
+    @MainActor static func drop(_ question: String) { if ready?.question == question { ready = nil } }
+}

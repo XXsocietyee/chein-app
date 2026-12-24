@@ -76,7 +76,7 @@ import UIKit
         if self.link != nil, link.preferredFrameRateRange != want { link.preferredFrameRateRange = want }
     }
 
-    private static let fast = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+    static let fast = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
     private static let slow = CAFrameRateRange(minimum: 24, maximum: 60, preferred: 30)
 
     /// CADisplayLink 会抓住目标不放，隔一层，免得谁也放不掉谁。

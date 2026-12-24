@@ -6,7 +6,10 @@ import SwiftUI
 /// 背包：三个数、收藏、物品／线索／任务三页；点开一件看详情。
 struct StoryBagCard: View {
     let data: StoryToolsRead, busy: StoryThing.Source?
-    let onPhoto: (StoryStamp) -> Void, onAct: (StoryToolsAct) -> Void
+    let onPhoto: (StoryStamp) -> Void
+    /// 点三个数，看「我的状态」。
+    var onStatus: () -> Void = {}
+    let onAct: (StoryToolsAct) -> Void
     @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,15 +29,21 @@ struct StoryBagCard: View {
     var body: some View {
         let bag = StoryBagView(data)
         VStack(alignment: .leading, spacing: 14) {
-            if !bag.stats.isEmpty { stats(bag.stats) }
+            if !bag.stats.isEmpty {
+                // 主题自己的数没有「我的状态」那一页，不能点。
+                if data.offers(.status) {
+                    Button(action: onStatus) { stats(bag.stats) }  // 验收放行 S16：附带看一眼，面板里没有必须做的一步
+                        .buttonStyle(.storyCard).accessibilityHint(Text(StoryToolsCopy.status.text(lang)))
+                } else { stats(bag.stats) }
+            }
             ForEach(bag.zero, id: \.self) { kind in
                 HStack(spacing: 12) {
                     StoryVitalGlyph(vital: kind).stroke(skin.ink, lineWidth: 2).frame(width: 24, height: 24).accessibilityHidden(true)
-                    Text(StoryToolsCopy.zero(kind).text(lang)).font(.body.weight(.semibold)).foregroundStyle(skin.ink).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(StoryToolsCopy.zero(kind, data.names).text(lang)).font(.body.weight(.semibold)).foregroundStyle(skin.ink).frame(maxWidth: .infinity, alignment: .leading)
                     StoryToolsButton(StoryToolsCopy.recover, isPrimary: true) { onAct(.recover) }
                 }
                 .padding(14)
-                .background(skin.fill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(Color(StoryToolsFace.panel), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             StoryStampShelf(stamps: StoryStamp.all(data), all: data.stops.count)
             VStack(alignment: .leading, spacing: 14) {
@@ -73,7 +82,7 @@ struct StoryBagCard: View {
     private func act(_ what: StoryToolsAct, _ thing: StoryThing) {
         if let why = StoryBagView.block(what, in: data) {
             refused = (thing.source, why)
-            AccessibilityNotification.Announcement(StoryToolsCopy.block(why).text(lang)).post()
+            AccessibilityNotification.Announcement(StoryToolsCopy.block(why, data.names).text(lang)).post()
         } else { refused = nil; onAct(what) }
     }
 
@@ -82,10 +91,10 @@ struct StoryBagCard: View {
     private func stats(_ stats: [StoryBagView.Stat]) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: min(3, stats.count)), spacing: 8) {
             ForEach(stats) { stat in
-                let name = stat.kind.map { StoryToolsCopy.stat($0).text(lang) } ?? stat.name ?? "", tint = stat.kind.map(tint) ?? skin.accent
+                let name = stat.kind.map { StoryToolsCopy.stat($0, data.names).text(lang) } ?? stat.name ?? ""
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        if let kind = stat.kind { StoryVitalGlyph(vital: kind).fill(tint).frame(width: 17, height: 17) }
+                        if let kind = stat.kind { figure(kind) }
                         Text(verbatim: stat.value).font(StorySkin.ui(19 * unit, .bold).monospacedDigit()).foregroundStyle(skin.ink).contentTransition(.numericText())
                     }
                     Text(verbatim: name).font(StorySkin.ui(12 * unit, .medium)).foregroundStyle(quiet).lineLimit(2)
@@ -100,11 +109,22 @@ struct StoryBagCard: View {
                     }
                 }
                 .background(Color(StoryToolsFace.panel), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .modifier(StoryStatJump(value: Int(stat.value)))
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: name)).accessibilityValue(Text(verbatim: stat.max.map { "\(stat.value) / \($0)" } ?? stat.value))
             }
         }
         .animation(reduceMotion ? nil : .snappy, value: stats)
+    }
+
+    /// 掷骰局的小图：和顶上那一颗、分点那一屏同一份实心材质。占的地方还是 17 见方，光和影子伸在外面。
+    @ViewBuilder private func figure(_ kind: StatKind) -> some View {
+        #if canImport(UIKit)
+        SRSolidFigure(stat: DGStat(kind), size: 17, look: DGLook(skin.look), isLight: skin.isLight).frame(width: 17, height: 17)
+        #else
+        StoryVitalGlyph(vital: kind).fill(tint(kind)).frame(width: 17, height: 17)
+        #endif
     }
 
     private func tint(_ kind: StatKind) -> Color { Color(StoryToolsFace.tint(kind)) }
@@ -116,12 +136,12 @@ struct StoryBagCard: View {
             ForEach(Tab.allCases, id: \.self) { one in
                 let isOn = one == tab
                 Button { pick(one) } label: {  // 验收放行 S16：面板里没有必须做的一步；用、放下由主按钮突出
-                    Text(one.name.text(lang)).font(StorySkin.ui(14.5 * unit, .semibold)).foregroundStyle(isOn ? skin.ground : quiet)
+                    Text(one.name.text(lang)).font(StorySkin.ui(14.5 * unit, .semibold)).foregroundStyle(isOn ? Color(StoryToolsFace(skin.base).tabInk) : quiet)
                         .frame(maxWidth: .infinity, minHeight: 48)
-                        .background { if isOn { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(skin.ink).padding(.vertical, 4).matchedGeometryEffect(id: "tab", in: space) } }
+                        .background { if isOn { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(StoryToolsFace(skin.base).tab)).padding(.vertical, 4).matchedGeometryEffect(id: "tab", in: space) } }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.storyPress)
                 .accessibilityAddTraits(isOn ? [.isSelected] : [])
             }
         }
@@ -163,7 +183,7 @@ struct StoryBagCard: View {
                             StoryThingArt(thing: thing, size: 44)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: thing.name).font(StorySkin.ui(14.5 * unit, .semibold)).foregroundStyle(skin.ink)
-                                if let effect = StoryToolsCopy.effect(thing.effect) { Text(effect.text(lang)).font(StorySkin.ui(12.5 * unit, .medium)).foregroundStyle(quiet) }
+                                if let effect = StoryToolsCopy.effect(thing.effect, data.names) { Text(effect.text(lang)).font(StorySkin.ui(12.5 * unit, .medium)).foregroundStyle(quiet) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             StoryToolsButton(StoryToolsCopy.take, isBusy: busy == thing.source) { act(.take(thing.source), thing) }
@@ -211,20 +231,20 @@ struct StoryBagCard: View {
                     }
                     .contentShape(shape)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.storyCard)
             }
         }
     }
 
     @ViewBuilder private func reason(_ thing: StoryThing) -> some View {
         if let refused, refused.at == thing.source {
-            Text(StoryToolsCopy.block(refused.why).text(lang)).font(.footnote.weight(.semibold)).foregroundStyle(skin.ink)
+            Text(StoryToolsCopy.block(refused.why, data.names).text(lang)).font(.footnote.weight(.semibold)).foregroundStyle(skin.ink)
                 .frame(maxWidth: .infinity, alignment: .trailing).transition(.opacity)
         }
     }
 
     private func detail(_ thing: StoryThing) -> some View {
-        let facts: [(CheinCopy, String)] = [StoryToolsCopy.effect(thing.effect).map { (StoryToolsCopy.effect, $0.text(lang)) }, (StoryToolsCopy.slots, "\(thing.slots)"),
+        let facts: [(CheinCopy, String)] = [StoryToolsCopy.effect(thing.effect, data.names).map { (StoryToolsCopy.effect, $0.text(lang)) }, (StoryToolsCopy.slots, "\(thing.slots)"),
                                             thing.from.map { (StoryToolsCopy.from, $0) }].compactMap { $0 }
         return VStack(spacing: 0) {
             StoryThingArt(thing: thing, size: 72).padding(.top, 6)
@@ -248,7 +268,7 @@ struct StoryBagCard: View {
                 Text(StoryToolsCopy.back.text(lang)).font(StorySkin.ui(14 * unit, .semibold)).underline().foregroundStyle(quiet)
                     .frame(minWidth: 56, minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.storyPress)
             .padding(.top, 8)
         }
         .frame(maxWidth: .infinity)
@@ -273,7 +293,7 @@ struct StoryBagCard: View {
                     LazyVStack(spacing: 10) {
                         ForEach(Array(bag.scraps.enumerated()).filter { $0.offset % 2 == column }, id: \.element.id) { _, scrap in
                             if scrap.photo != nil, let stamp = stamps.first(where: { $0.photo == scrap.photo }) {
-                                Button { onPhoto(stamp) } label: { scrapCard(scrap) }.buttonStyle(.plain)
+                                Button { onPhoto(stamp) } label: { scrapCard(scrap) }.buttonStyle(.storyCard)
                             } else { scrapCard(scrap) }
                         }
                     }
@@ -318,6 +338,36 @@ struct StoryBagCard: View {
         .padding(.vertical, 9).frame(minHeight: 60)
         .accessibilityElement(children: .combine)
     }
+}
+
+/// 数变了：格子弹一下，头上冒出「+2」，一秒散掉。用掉一件东西时看得到加在哪。
+private struct StoryStatJump: ViewModifier {
+    let value: Int?
+    @State private var change = 0
+    @State private var times = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        content
+            .keyframeAnimator(initialValue: 1.0, trigger: times) { view, scale in view.scaleEffect(scale) } keyframes: { _ in
+                MoveKeyframe(reduceMotion || change == 0 ? 1.0 : change > 0 ? 1.18 : 0.86)
+                SpringKeyframe(1.0, duration: 1.0, spring: Spring(mass: 1, stiffness: 260, damping: 10))
+            }
+            .overlay(alignment: .top) {
+                Text(verbatim: (change > 0 ? "+" : "") + "\(change)").font(StorySkin.ui(13 * unit, .heavy)).foregroundStyle(Color(change > 0 ? StoryToolsFace.done : StoryToolsFace.tint(.hp)))
+                    .keyframeAnimator(initialValue: Rise(), trigger: times) { view, at in view.opacity(at.alpha).offset(y: at.y) } keyframes: { _ in
+                        KeyframeTrack(\.alpha) { LinearKeyframe(1, duration: 0.2); LinearKeyframe(0, duration: 0.85) }
+                        KeyframeTrack(\.y) { MoveKeyframe(reduceMotion ? -17 : -9); CubicKeyframe(reduceMotion ? -17 : -29, duration: 1.05) }
+                    }
+                    .accessibilityHidden(true)
+            }
+            .onChange(of: value) { old, new in
+                guard let old, let new, old != new else { return }
+                change = new - old; times += 1
+            }
+    }
+    private struct Rise { var alpha = 0.0, y = -8.0 }
 }
 
 /// 一件东西的图。没有图、还没下来，写名字的第一个字。

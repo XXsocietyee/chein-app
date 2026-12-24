@@ -12,7 +12,6 @@ public struct StoryLightbox: View {
     @Binding private var isPresented: Bool
 
     @Environment(\.storyPhotoOrigin) private var origin
-    @Environment(\.storySkin) private var skin
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -20,8 +19,13 @@ public struct StoryLightbox: View {
     @State private var stage = StoryPhotoStage()
     /// 0 在原来的位置，1 停好。
     @State private var grow: CGFloat = 0
-    /// 背景、说明、关闭按钮的浓淡。
+    /// 背景的浓淡。
     @State private var shade: Double = 0
+    /// 说明和关闭按钮晚一点出来：说明的浓淡、说明从下面 8 走上来多少、按钮的浓淡。
+    @State private var words: Double = 0
+    @State private var rise: CGFloat = 0
+    @State private var cross: Double = 0
+    @ScaledMetric(relativeTo: .callout) private var captionSize: CGFloat = 16
     @State private var aspect: CGFloat?
     @State private var attempt = 0
     @State private var captionHeight: CGFloat = 0
@@ -57,8 +61,9 @@ public struct StoryLightbox: View {
         var ratio: CGFloat = 1.5
         if let aspect { ratio = aspect } else if let source, source.height > 1 { ratio = source.width / source.height }
         let limit = geo.size.height * 0.28
-        let top = insets.top + 56, bottom = insets.bottom + 24 + (alt.isEmpty ? 0 : min(captionHeight, limit) + 18)
-        let target = StoryPhotoGeometry.target(aspect: ratio, in: geo.size, top: top, bottom: bottom)
+        let rest = StoryPhotoGeometry.rest(aspect: ratio, caption: alt.isEmpty ? 0 : min(captionHeight, limit), in: geo.size,
+                                           safeTop: insets.top, safeBottom: insets.bottom)
+        let target = rest.picture
         let flight = reduceMotion ? nil : StoryPhotoGeometry.flight(from: source, to: target, in: geo.size)
         let fly = (flight ?? StoryPhotoGeometry.Flight(scale: 1, dx: 0, dy: 0)).at(grow)
         let dim = 1 - 0.6 * StoryPhotoGeometry.pullProgress(pull.height)
@@ -72,18 +77,18 @@ public struct StoryLightbox: View {
                 .position(x: target.midX, y: target.midY)
             if !alt.isEmpty {
                 caption(limit: limit)
-                    .padding(.bottom, insets.bottom + 24)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .opacity(zoom > 1.01 ? 0 : shade * dim)
+                    .padding(.top, rest.captionTop)
+                    .offset(y: reduceMotion ? 0 : 8 * (1 - rise))
+                    .opacity(zoom > 1.01 ? 0 : words * dim)
                     .allowsHitTesting(captionHeight > limit && zoom <= 1.01)
             }
             HStack {
                 Spacer()
                 closeButton
             }
-            .padding(.top, insets.top + 6)
+            .padding(.top, max(16, insets.top - 1))
             .padding(.trailing, 16)
-            .opacity(shade * dim)
+            .opacity(cross * dim)
         }
         .contentShape(Rectangle())
         .onTapGesture { close() }  // 验收放行 S16：看图是附带的，没有要做的事
@@ -124,7 +129,8 @@ public struct StoryLightbox: View {
         .id(attempt)
         .scaleEffect(0.5)
         .frame(width: size.width, height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: StoryPhotoGeometry.radius, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: StoryPhotoGeometry.radius, style: .circular))
+        .shadow(color: StoryPaint.dark.opacity(0.6), radius: 40, y: 30)
     }
 
     @ViewBuilder private var waiting: some View {
@@ -144,15 +150,16 @@ public struct StoryLightbox: View {
                 .frame(minWidth: StoryStopLayout.minimumHit, minHeight: StoryStopLayout.minimumHit)
                 .background(StoryPaint.light, in: Capsule())
         }
-        .buttonStyle(.cheinCard)
+        .buttonStyle(.storyPress)
     }
 
     /// 说明很长、字号很大时可以自己滚，不挤掉图。
     private func caption(limit: CGFloat) -> some View {
         ScrollView {
             Text(alt)
-                .font(skin.body(16))
-                .lineSpacing(6)
+                .font(.system(size: captionSize, weight: .medium))
+                .lineSpacing(captionSize * 0.5)
+                .padding(.vertical, captionSize * 0.25)
                 .foregroundStyle(StoryPaint.caption)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 330)
@@ -167,12 +174,12 @@ public struct StoryLightbox: View {
     private var closeButton: some View {
         Button { close() } label: {
             Image(systemName: "xmark")
-                .font(.system(size: 16, weight: .bold))  // 验收放行 S10：44 点圆里的叉号
+                .font(.system(size: 14, weight: .semibold))  // 验收放行 S10：44 点圆里的叉号
                 .foregroundStyle(StoryPaint.light)
                 .frame(width: StoryStopLayout.minimumHit, height: StoryStopLayout.minimumHit)
-                .background { StoryPhotoGlass(solid: reduceTransparency) }
+                .background { Circle().fill(reduceTransparency ? StoryPaint.lampButton : StoryPaint.light.opacity(0.16)) }
         }
-        .buttonStyle(.cheinCard)
+        .buttonStyle(.storyPress)
         .accessibilityLabel(Text(StoryPhotoCopy.close.text(lang)))
     }
 
@@ -180,13 +187,23 @@ public struct StoryLightbox: View {
 
     private var motion: Animation { reduceMotion ? .easeOut(duration: 0.2) : CheinMotion.sheet }
 
+    /// 网页不写曲线时的那一条。
+    private static func ease(_ seconds: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: seconds) }
+
     private func open() {
         guard let turn = stage.open() else { return }
         zoom = 1; pan = .zero; pull = .zero; pinchBase = nil; panBase = nil
         if reduceMotion { grow = 1 }
         // 先在原来的位置画一帧，再长出来。
         Task { @MainActor in
-            withAnimation(.easeOut(duration: reduceMotion ? 0.2 : 0.32)) { shade = 1 }
+            if reduceMotion {
+                withAnimation(.easeOut(duration: 0.2)) { shade = 1; words = 1; rise = 1; cross = 1 }
+            } else {
+                withAnimation(Self.ease(0.32)) { shade = 1 }
+                withAnimation(Self.ease(0.3).delay(0.15)) { cross = 1 }
+                withAnimation(Self.ease(0.35).delay(0.22)) { words = 1 }
+                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.45).delay(0.22)) { rise = 1 }
+            }
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .interpolatingSpring(stiffness: 230, damping: 20),
                           completionCriteria: .logicallyComplete) { grow = 1 } completion: { _ = stage.finish(turn) }
         }
@@ -195,11 +212,11 @@ public struct StoryLightbox: View {
     private func close() {
         guard let turn = stage.close() else { return }
         withAnimation(motion, completionCriteria: .logicallyComplete) {
-            shade = 0; zoom = 1; pan = .zero; pull = .zero
+            shade = 0; words = 0; cross = 0; zoom = 1; pan = .zero; pull = .zero
             if !reduceMotion { grow = 0 }
         } completion: {
             guard stage.finish(turn) else { return }
-            grow = 0
+            grow = 0; rise = 0
             if isPresented { isPresented = false }
         }
     }
@@ -263,19 +280,6 @@ private enum StoryPhotoCopy {
     static let loading = CheinCopy(zh: "图片正在加载", en: "Loading picture")
     static let retry = CheinCopy(zh: "再试一次", en: "Try again")
     static let close = CheinCopy(zh: "关闭", en: "Close")
-}
-
-private struct StoryPhotoGlass: View {
-    let solid: Bool
-    var body: some View {
-        if solid {
-            Circle().fill(StoryPaint.lampButton)
-        } else if #available(iOS 26.0, macOS 26.0, *) {
-            Color.clear.glassEffect(.regular, in: Circle())
-        } else {
-            Circle().fill(StoryPaint.light.opacity(0.16))
-        }
-    }
 }
 
 // MARK: 原来的位置

@@ -1,0 +1,30 @@
+// 护照停不停、清点几时落、标题数到几、走过几站：和 Checks/dice/Tests/Passport/SRPassportStopTests.swift 同一套规矩再跑一遍。
+// 用法：node passport-stop.mjs [网页的 proto/run/src/fin 目录]。给了目录就把真的 tally.js 跑起来，逐样、逐毫秒比；不给只跑规矩。
+// App 那边是 app-pass.mjs 里照抄的 JS，不是 Swift；抄的那几行按原文现查，原文改了会报错。
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import {app} from './load.mjs'; import * as P from './app-pass.mjs';
+let n = 0; const ok = (name, f) => { f(); n++; console.log('过  ' + name); }, near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6, `${m}：${a} 和 ${b}`);
+const CASES = {没走完: [8, 1, 2, 2], 走完: [8, 2, 4, 3], '0 条线索': [8, 0, 4, 3], '0 样东西': [4, 1, 0, 3], '只有 1 站各一条': [1, 1, 1, 1], 只有站: [3, 0, 0, 0], 什么都没有: [0, 0, 0, 0], 多得要挤: [12, 5, 6, 3]};
+
+ok('抄的 Swift 原文都还在', () => { const T = 'Passport/Logic/SRPassportTally.swift', G = 'Passport/Logic/SRPassportGate.swift', S = 'Passport/SRPassportShow.swift';
+  for (const [f, s] of [[T, 'shows = 1440.0, latest = 1210.0, most = 4'], [T, 'pace = min(110, 620 / Double(max(1, n)))'], [T, 'at = Double(n) * pace + 130'], [T, 'step = max(150, (Self.shows - at) / Double(max(1, groups)))'], [T, 'step: min(90, step / 2 / Double(count))'], [T, 'items = (0..<things).map { start + Double($0) * 80 }'], [T, 'dice = (0..<rolls).map { start + Double($0) * 80 }'], [T, 'let k = Self.latest / last'], [T, 'min(beat.count, 1 + Int((t - beat.at) / beat.step))'], [T, 'return n > 0 ? n : done.count'], [T, 'min(total, max(0, walked ?? total))'],
+    [G, 'static let at = SRPassportTimes.Pass.long'], [G, 'guard !isPassed, next >= Self.at else { return next }'], [G, 'guard isHeld else { return false }'], [G, 'calm = 0.6'], ['Passport/Logic/SRPassportLayout.swift', 'times.stops[i])'], ['Passport/Logic/SRPassportLayout.swift', 'times.items[i])'], [S, 'ahead.step(to: ms + dt * 1000)'], [S, 'ms = gate.step(to: SRPassportGate.at)'], ['Host/StoryPassport.swift', 'walked: SRPassportWords.walked(']]) app(f, s); });
+ok('走到照片落定就停，按了才走', () => { const g = P.gate(false); let ms = 0; for (let i = 0; i < 2000; i++) ms = g.step(ms + 16); assert.equal(ms, 5600); assert.ok(g.held); assert.ok(g.press(1)); assert.ok(!g.held); assert.equal(g.step(ms + 16), 5616); });
+ok('没停的时候按不算；点两下只算一次；第二下不当成「回到票夹」', () => { const g = P.gate(false); assert.ok(!g.press(0)); g.step(9999); assert.ok(g.press(10)); assert.ok(!g.press(10.1)); assert.ok(!g.mayLeave(10.1)); assert.ok(g.mayLeave(10.7)); });
+ok('停着切后台再回来还停在这儿', () => { const g = P.gate(false); let ms = g.step(9999); for (const dt of [16, 0, 34, 1e6]) { ms = g.step(ms + dt); assert.equal(ms, 5600); assert.ok(g.held); } });
+ok('走完过的护照重看不停', () => { const g = P.gate(true); let ms = 0; while (ms < 7000) ms = g.step(ms + 16); assert.ok(!g.held); assert.ok(g.mayLeave(0)); });
+ok('走过几站：没走完、走完、一站都没标、一站都没有', () => { assert.equal(P.stations(P.walked([1, 1, 1, 1, 1, 1, 1, 0]), 8), '第 7 站 / 共 8 站'); assert.equal(P.stations(P.walked(Array(8).fill(1)), 8), '第 8 站 / 共 8 站'); assert.equal(P.stations(P.walked([0, 0, 0]), 3), '第 3 站 / 共 3 站'); assert.equal(P.stations(P.walked([1]), 1), '第 1 站 / 共 1 站'); assert.equal(P.stations(0, 0), null); assert.equal(P.stations(undefined, 4), '第 4 站 / 共 4 站'); });
+ok('标题的字', () => { assert.equal(P.line('stop', 3, 'stardust', 8, 2.4), '走过 3 站\u20020.9 公里'); assert.deepEqual(['paper', 'survival', 'cyber'].map(k => P.line('stop', 3, k, 8)), ['3 枚邮票', '3 块站牌', '3 张车票']); assert.deepEqual(['clue', 'item', 'die'].map(k => P.line(k, 2)), ['2 条线索', '2 件道具', '2 颗骰子']); });
+ok('每一种都在 1210 毫秒以内落完，标题只往前数', () => { for (const [name, c] of Object.entries(CASES)) { const t = P.beatsOf(...c), all = [...t.stops, ...t.items, ...t.dice, t.clue ?? 0]; assert.ok(Math.max(...all) <= 1210 + 1e-9, name); assert.equal(P.counting(t, 1440), null); assert.equal(P.counting(t, -1), null); let last = [-1, 0]; for (let ms = 0; ms < 1440; ms++) { const q = P.counting(t, ms); if (!q) continue; const i = t.beats.findIndex(b => b[0] === q[0]); assert.ok(i > last[0] || i === last[0] && q[1] >= last[1], `${name} ${ms}`); last = [i, q[1]]; } } });
+
+const dir = process.argv[2]; if (!dir) console.log('没给网页目录，没和真的 tally.js 比'); else {
+  /* 真的 tally.js：画布、图都给假的，只留它算的位置和时刻 */
+  const src = fs.readFileSync(path.join(dir, 'tally.js'), 'utf8'), fin = {seg: (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), mix: (a, b, u) => a + (b - a) * u, E: {out3: u => 1 - (1 - u) ** 3}};
+  const el = () => ({style: {}, append() {}, prepend() {}}), TALLY = new Function('FIN', 'rng', 'h', 'KEEPS', 'BOOK2', 'PEEL', 'devicePixelRatio', src + '\nreturn TALLY;')(fin, () => () => .5, el, {stub: () => null, slip: () => ({width: 1, getContext: () => new Proxy({}, {get: () => () => {}, set: () => true})}), face: () => null, dieInk: () => null, cast: c => c, lines: t => [t]}, {kit: {lines: async () => null}}, {}, 2);
+  const KIND = {枚邮票: 'stop', 枚星图徽章: 'stop', 块站牌: 'stop', 张车票: 'stop', 条线索: 'clue', 件道具: 'item', 颗骰子: 'die'};
+  for (const [name, [s, c, i, d]] of Object.entries(CASES)) { if (!s) continue;   // 网页一站都没有就不清点
+    const T = {look: 'paper', seed: 1, name: '最后一件失物', date: '', stops: Array.from({length: s}, (_, k) => ({name: '站' + k, at: ''})), clues: Array.from({length: c}, () => ({t: '没有挂签'})), items: Array.from({length: i}, (_, k) => ({n: '东西' + k})), dice: Array.from({length: d}, (_, k) => ({v: k + 1}))};
+    const web = TALLY.fill(T, {w: 359, h: 220, flat: 1}), mine = P.beatsOf(s, c, i, d); await web.ready;
+    ok(`和 tally.js 一样 · ${name}（${s} 站 ${c} 线索 ${i} 东西 ${d} 骰子）`, () => { const at = web.list.map(q => q.at - 640), want = [...mine.stops, ...(mine.clue == null ? [] : [mine.clue]), ...mine.items, ...mine.dice]; assert.equal(at.length, want.length); at.forEach((v, k) => near(v, want[k], `第 ${k} 样`));
+      let seen = 0; for (let ms = 0; ms < 1440; ms++) { const q = P.counting(mine, ms), [, m, u] = web.title(ms + 640).split('\u2002')[0].match(/^(\d+) (.+)$/); assert.deepEqual(q, [KIND[u], +m], `${ms} 毫秒`); seen++; } assert.equal(seen, 1440); assert.equal(web.title(2080), T.name); console.log(`    ${at.map(v => Math.round(v)).join(' ')}`); }); }
+}
+console.log(`${n} 项都过`);

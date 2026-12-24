@@ -31,13 +31,13 @@ private final class SRRunTestServer {
     func accept() { if saved?.canReroll == true { written += 1; saved?.canReroll = false; saved?.settled = true } }
     func submit(_ stats: DGStats) { if dealt == nil { written += 1; dealt = stats; saved?.after = stats } }
 
-    /// 问一次以后会发生的事，按先后。
-    func answer(late: SRDuelEvent, change: (SRRunTestServer) -> Void, reply: (SRRunTestServer) -> SRDuelEvent) -> [SRDuelEvent] {
+    /// 问一次以后会发生的事，按先后。late：太久没回时先来的那件；掷骰没有，等到底。
+    func answer(late: SRDuelEvent?, change: (SRRunTestServer) -> Void, reply: (SRRunTestServer) -> SRDuelEvent) -> [SRDuelEvent] {
         let trouble = troubles.isEmpty ? nil : troubles.removeFirst()
         if trouble == .offline || trouble == .conflict { return [.networkFailed] }
         change(self)
         if trouble == .lostReply { return [.networkFailed] }
-        return trouble == .slow ? [late, reply(self)] : [reply(self)]
+        return trouble == .slow ? [late, reply(self)].compactMap { $0 } : [reply(self)]
     }
 }
 
@@ -63,8 +63,8 @@ private struct SRRunWalk {
             for effect in m.send(todo.removeFirst()) {
                 seen.append(effect)
                 switch effect {
-                case .requestRoll: asks += 1; todo += server.answer(late: .rollTimedOut) { $0.roll() } reply: { .receipt($0.saved!) }
-                case .requestReroll: asks += 1; todo += server.answer(late: .rollTimedOut) { $0.reroll() } reply: { .receipt($0.saved!) }
+                case .requestRoll: asks += 1; todo += server.answer(late: nil) { $0.roll() } reply: { .receipt($0.saved!) }
+                case .requestReroll: asks += 1; todo += server.answer(late: nil) { $0.reroll() } reply: { .receipt($0.saved!) }
                 case .acceptResult: asks += 1; todo += server.answer(late: .networkFailed) { $0.accept() } reply: { .receipt($0.saved!) }
                 case .submitDeal(let stats): asks += 1; todo += server.answer(late: .networkFailed) { $0.submit(stats) } reply: { .dealAccepted($0.saved!.after) }
                 case .refetchState: asks += 1; todo += server.answer(late: .networkFailed) { _ in } reply: { .stateFetched($0.saved) }
@@ -156,7 +156,7 @@ final class SRRunTests: XCTestCase {
     func testLedgerMatchesTheWeb() {
         let web: [(DGRollKind, Int, Int, Double, Double)] = [
             (.mid, 4, 0, 765, 1727), (.mid, 2, 3, 1039, 2494), (.mid, 11, 0, 1713, 2052), (.mid, 15, 0, 1311, 1590), (.mid, 20, 0, 298, 2413), (.end, 14, 0, 1053, 2797),
-            (.end, 5, 0, 747, 2693), (.end, 12, 0, 747, 2797), (.end, 20, 0, 353, 3125), (.first, 15, 0, 182, 2086), (.first, 3, 0, 188, 1861), (.first, 20, 0, 189, 2741)]
+            (.end, 5, 0, 747, 2693), (.end, 12, 0, 747, 2797), (.end, 20, 0, 353, 3125), (.first, 15, 0, 182, 2086), (.first, 3, 0, 188, 2161), (.first, 20, 0, 189, 2741)]
         for (kind, n, luck, before, play) in web {
             let server = SRRunTestServer(kind, luck: luck, faces: [n]), bonuses = kind == .first ? [] : gifts
             server.roll()
@@ -164,7 +164,7 @@ final class SRRunTests: XCTestCase {
             let all = SRRunLedger.untilVerdict(receipt: receipt, bonuses: bonuses, need: server.need, kind: kind, reduced: false), late = line.handoffAt * 1000 - before
             XCTAssertLessThanOrEqual(late, kind == .first && n == 20 ? 80 : 0, "\(kind) \(n) 慢了")
             XCTAssertGreaterThanOrEqual(late, -100, "\(kind) \(n) 快了")
-            XCTAssertEqual((all - line.handoffAt) * 1000, play, accuracy: 50, "\(kind) \(n)")
+            XCTAssertEqual((all - line.handoffAt) * 1000, max(play, SRWinWord.least * 1000), accuracy: 50, "\(kind) \(n)")
         }
         XCTAssertEqual(DGRollKind.allCases.map { SRRunLedger.untilReady($0, fromStory: true) }.map { ($0 * 100).rounded() }, [138, 69, 116])
         XCTAssertEqual(SRRunLedger.untilReady(.first, fromStory: false), 0.78)
@@ -199,6 +199,8 @@ final class SRRunTests: XCTestCase {
         let camera = DGCamera(width: 390, height: 844)
         XCTAssertEqual(SRRunSetup.petTall(kind: .mid, camera: camera), 12.049, accuracy: 0.001)
         XCTAssertEqual(SRRunSetup.petTall(kind: .end, camera: camera), 13.215, accuracy: 0.001)
+        // 屏高一点就大一点，矮就小：大小跟着屏高走
+        XCTAssertEqual(SRRunSetup.petTall(kind: .mid, camera: DGCamera(width: 402, height: 874)), 11.763, accuracy: 0.001)
         for (y, want) in [(704.0, 731.0), (1200, 780), (-300, 200)] {
             let p = SRRunSetup.endOrigin(x: 24, y: y, width: 342, height: 54, screenHeight: 844)
             XCTAssertEqual([p.x, p.y, p.width], [195, want, 46])
@@ -226,7 +228,7 @@ final class SRRunTests: XCTestCase {
             XCTAssertEqual(input.pet, pet)
             XCTAssertTrue(input.lines.say.hasPrefix(pet.name))
             let draft = SRRunSetup.input(pet: pet, kind: kind, need: 11, bonuses: [], stats: input.stats, clue: "", lines: nil, reduced: false).lines
-            let all = input.lines.lead + [input.lines.say, draft.say, draft.edge, draft.wait, draft.ask, draft.again, draft.give, draft.keep, draft.none]
+            let all = input.lines.lead + [input.lines.say, input.lines.lost, input.lines.deal, draft.say, draft.lost, draft.deal, draft.edge, draft.wait, draft.ask, draft.again, draft.give, draft.keep, draft.none]
             for other in DGPet.allCases where other != pet { XCTAssertFalse(all.contains { $0.contains(other.name) }, "\(pet) 说成了 \(other)") }
         } }
     }

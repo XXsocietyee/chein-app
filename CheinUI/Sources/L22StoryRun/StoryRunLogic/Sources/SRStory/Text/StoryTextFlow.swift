@@ -35,6 +35,15 @@ public enum StoryTextFlow {
     static let notLast = Set("“‘「『（《【〈〔［｛([{")
     static let pairs = Set("—…")
 
+    private static let shuts = Set("，。、；：」』）》】〉〕］｝"), opens = Set("「『（《【〈〔［｛")
+    /// 第几个字后面要收回半个字：全角标点挨着时，中间那半个空挤掉，和浏览器一样。
+    public static func squeezes(_ text: [Character]) -> [Int] {
+        text.indices.dropLast().filter { i in
+            let next = text[i + 1]
+            return shuts.contains(text[i]) ? shuts.contains(next) || opens.contains(next) : opens.contains(text[i]) && opens.contains(next)
+        }
+    }
+
     /// 能不能在第 `index` 个字前面换行：标点不在行首，左引号左括号不在行尾，破折号和省略号不拆开。
     /// 一整行都是标点时放行，不然排不下。
     public static func mayBreak(before index: Int, in text: [Character]) -> Bool {
@@ -44,6 +53,33 @@ public enum StoryTextFlow {
         }
         guard bad(index) else { return true }
         return index >= 8 && (index - 7...index).allSatisfy(bad)
+    }
+
+    /// 最后一行只剩一个字（不算标点和骰子）时，从第几个字起一定要换到下一行，凑够三个字；不用改就是 nil。
+    /// `lines` 是每行从第几个字开始。尽量在词的前面断，不把一个词拆成两半。
+    public static func lastBreak(lines: [Int], in text: [Character]) -> Int? {
+        guard lines.count > 1, let last = lines.last, last < text.count else { return nil }
+        func counts(_ i: Int) -> Bool { !notFirst.contains(text[i]) && !notLast.contains(text[i]) && !pairs.contains(text[i]) && !text[i].isWhitespace }
+        guard (last..<text.count).filter(counts).count < 2 else { return nil }
+        let first = lines[lines.count - 2], floor = first + (last - first) / 2, words = wordStarts(text)
+        var seen = (last..<text.count).filter(counts).count, plain: Int?
+        for i in stride(from: last - 1, to: floor, by: -1) {
+            if counts(i) { seen += 1 }
+            guard seen >= 3, mayBreak(before: i, in: text) else { continue }
+            if words.contains(i) { return i }
+            if plain == nil { plain = i }
+            if seen >= 6 { break }
+        }
+        return plain
+    }
+
+    private static func wordStarts(_ text: [Character]) -> Set<Int> {
+        let s = String(text) as CFString
+        guard let t = CFStringTokenizerCreate(nil, s, CFRange(location: 0, length: CFStringGetLength(s)), kCFStringTokenizerUnitWordBoundary, Locale(identifier: "zh-Hans") as CFLocale) else { return [] }
+        var at = 0, index: [Int: Int] = [:], out: Set<Int> = []
+        for (i, c) in text.enumerated() { index[at] = i; at += c.utf16.count }
+        while !CFStringTokenizerAdvanceToNextToken(t).isEmpty { if let i = index[CFStringTokenizerGetCurrentTokenRange(t).location] { out.insert(i) } }
+        return out
     }
 
     /// 带骰子的那一句：骰子接在字后面，句号让位给它；掷过以后也一样，字不会动。其他正文一字不改。
@@ -69,6 +105,13 @@ public enum StoryTextFlow {
     public static func appears(top: Double, height: Double, viewport: Double) -> Bool {
         let seen = min(top + height, viewport) - max(top, 0)
         return seen > 0 && seen >= 0.4 * min(height, viewport)
+    }
+
+    /// 同上，按画出来的位置算：星尘在下面时往下挪、缩小一点，所以晚一点才开始。
+    public static func appears(look: Look, top: Double, height: Double, viewport: Double) -> Bool {
+        guard look == .stardust else { return appears(top: top, height: height, viewport: viewport) }
+        let d = depth(top: top, height: height, viewport: viewport)
+        return appears(top: top + height * (1 - d.scale) / 2 + d.shift, height: height * d.scale, viewport: viewport)
     }
 }
 

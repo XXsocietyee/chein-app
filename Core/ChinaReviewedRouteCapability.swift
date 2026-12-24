@@ -730,6 +730,20 @@ public enum ChinaReviewedRouteCapability {
         "/api/city-game/merchant/operations/availability", "/api/city-game/merchant/operations/request/{}",
         "/api/game/session/view", "/api/game/session/command", "/api/game/session/receipt",
         "/api/play/check/roll", "/api/play/check/reroll", "/api/play/check/settle",
+        "/api/play/check/run/check", "/api/play/check/run/state", // step-by-step answer check and its progress read; a 404 falls back to the whole-answer submit
+        // 掷骰一局的 11 个写接口。POST 表单，要登录，不碰钱，只改本人这一局的骰子记录；同一步再发一遍不会算两次。
+        // 服务端每次都核对局号、登录的人、主题、场次（TopicRouteRuntimeServiceImpl.diceSession），写回时再认一次本人和版本号。
+        "/api/play/check/run/start", // 开局那一掷，记下选的宠物；这一局还没有就先建，要有有效的票
+        "/api/play/check/run/points", // 把开局的点数分给生命、体力、幸运，一局一次
+        "/api/play/check/run/roll", // 路上或结尾掷一次，每处一次
+        "/api/play/check/run/reroll", // 烧掉全部幸运再掷，每处一次
+        "/api/play/check/run/accept", // 认下这一掷，不重掷
+        "/api/play/check/run/heal", // 归零以后补生命或体力，认 seq
+        "/api/play/check/run/deed", // 记下跟宠物做成的一件事，每站一次
+        "/api/play/check/run/side", // 交支线那道题，认 seq
+        "/api/play/check/run/hint", // 看一条提示，主线那道题要花 1 点幸运，认 seq
+        "/api/play/check/run/item", // 站上那件东西装进背包、用掉（加心、体力或幸运）、丢掉，每件只用一次
+        "/api/play/check/run/ask", // 宠物模式里问一句，每站只给一次东西
         "/api/play/theme/history", "/api/play/theme/card",
         "/api/play/city-orientation/answer", "/api/play/city-orientation/receipt",
         "/api/free-explore/bundle/catalog", "/api/free-explore/bundle/shelf",

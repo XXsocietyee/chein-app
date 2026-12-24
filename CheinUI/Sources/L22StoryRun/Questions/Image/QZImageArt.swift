@@ -35,6 +35,17 @@ enum QZImagePicture {
         guard let image = await CheinImagePipeline.shared.image(.remote(url), points: .zero, scale: 0), image.width > 0, image.height > 0 else { return .failed }
         return keep(image, url)
     }
+    /// 几张图是不是都在手上了，当场就能画。
+    static func has(_ items: [QZItem]) -> Bool { items.allSatisfy { if case .waiting = now($0) { false } else { true } } }
+    /// 把没到的都去取，到齐了或者等够 `limit` 秒就回来。取不完的接着在后面取。
+    static func gather(_ items: [QZItem], limit: Double) async {
+        let missing = items.filter { if case .waiting = now($0) { true } else { false } }
+        guard !missing.isEmpty else { return }
+        let tally = Tally(missing.count), start = Date()
+        for item in missing { Task { _ = await load(item); tally.left -= 1 } }
+        while tally.left > 0, Date().timeIntervalSince(start) < limit { try? await Task.sleep(for: .seconds(0.03)) }
+    }
+    @MainActor private final class Tally { var left: Int; init(_ n: Int) { left = n } }
     private static func keep(_ image: CGImage, _ url: URL) -> QZImagePicture {
         ratios[url] = QZImageLayout.ratio(Double(image.width), Double(image.height))
         return .ready(image)
@@ -45,11 +56,30 @@ enum QZImagePicture {
 struct QZImageAtlas {
     let map: QZImageAtlasMap, image: CGImage, tones: [QZImageTone]
 
-    static func load(_ pictures: [QZImagePicture], ratios: [Double], side: Int = 2048) async -> QZImageAtlas? {
-        await Task.detached(priority: .userInitiated) { make(pictures, ratios: ratios, side: side) }.value
+    /// `blank` 是没图的那几格垫的颜色。
+    /// 字变成题的那一会儿先拼好的，用一次就放掉。图有一张没到就不先拼。
+    @MainActor private static var early: (images: [CGImage], blank: RGBA, atlas: QZImageAtlas)?
+    @MainActor private static func images(_ pictures: [QZImagePicture]) -> [CGImage]? {
+        let got: [CGImage] = pictures.compactMap { if case .ready(let image) = $0 { image } else { nil } }
+        return got.isEmpty || got.count < pictures.count ? nil : got
+    }
+    @MainActor static func ready(_ items: [QZItem], blank: RGBA) async {
+        guard let all = images(items.map { QZImageShelf.now($0) }) else { return }
+        let ratios = items.map { QZImageShelf.ratio($0) ?? 4.0 / 3 }
+        guard let atlas = await load(all.map { .ready($0) }, ratios: ratios, blank: blank), !Task.isCancelled else { return }
+        early = (all, blank, atlas)
+    }
+    @MainActor static func take(_ pictures: [QZImagePicture], ratios: [Double], blank: RGBA) async -> QZImageAtlas? {
+        defer { early = nil }
+        if let e = early, e.blank == blank, let now = images(pictures), now.count == e.images.count, zip(now, e.images).allSatisfy({ $0 === $1 }) { return e.atlas }
+        return await load(pictures, ratios: ratios, blank: blank)
     }
 
-    nonisolated static func make(_ pictures: [QZImagePicture], ratios: [Double], side: Int) -> QZImageAtlas? {
+    static func load(_ pictures: [QZImagePicture], ratios: [Double], blank: RGBA, side: Int = 2048) async -> QZImageAtlas? {
+        await Task.detached(priority: .userInitiated) { make(pictures, ratios: ratios, blank: blank, side: side) }.value
+    }
+
+    nonisolated static func make(_ pictures: [QZImagePicture], ratios: [Double], blank: RGBA, side: Int) -> QZImageAtlas? {
         let map = QZImageAtlasMap(ratios: ratios, side: side)
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: map.width, height: map.height, bitsPerComponent: 8, bytesPerRow: map.width * 4, space: space,
@@ -58,7 +88,7 @@ struct QZImageAtlas {
         for (i, r) in map.photos.enumerated() {
             // CoreGraphics 的原点在左下
             let box = CGRect(x: r.x, y: Double(map.height) - r.y - r.height, width: r.width, height: r.height)
-            if pictures.indices.contains(i) { paint(pictures[i], box, context) }
+            if pictures.indices.contains(i) { paint(pictures[i], box, blank, context) }
         }
         guard let data = context.data else { return nil }
         let bytes = data.bindMemory(to: UInt8.self, capacity: map.width * map.height * 4)
@@ -78,7 +108,7 @@ struct QZImageAtlas {
         return QZImageAtlas(map: map, image: image, tones: pictures.map { $0.image.map(tone) ?? QZImageTone() })
     }
 
-    private nonisolated static func paint(_ picture: QZImagePicture, _ box: CGRect, _ context: CGContext) {
+    private nonisolated static func paint(_ picture: QZImagePicture, _ box: CGRect, _ blank: RGBA, _ context: CGContext) {
         let bleed = CGFloat(QZImageAtlasMap.bleed)
         switch picture {
         case let .ready(image):
@@ -91,7 +121,8 @@ struct QZImageAtlas {
                 context.restoreGState()
             }
         case .waiting, .failed, .plain:
-            context.setFillColor(CGColor(srgbRed: 0.47, green: 0.47, blue: 0.47, alpha: 1))
+            let parts: [CGFloat] = [CGFloat(blank.r), CGFloat(blank.g), CGFloat(blank.b), 1]
+            if let space = context.colorSpace, let color = CGColor(colorSpace: space, components: parts) { context.setFillColor(color) }
             context.fill(box.insetBy(dx: -bleed, dy: -bleed))
             if case let .plain(text) = picture { write(text, box, context) }
         }
@@ -182,6 +213,8 @@ struct QZImageCanvas: View {
         while order.count > limit { saved[order.removeFirst()] = nil }
         UserDefaults.standard.set(saved, forKey: key); UserDefaults.standard.set(order, forKey: key + ".order")
     }
+    /// 这道题刚画的那一圈是不是顺时针；没画过按顺时针。
+    static func isClockwise(_ question: String) -> Bool { recent[question]?.isClockwise ?? true }
     /// 选的不是那一张就不用。
     static func find(_ question: String, option: String) -> QZImageLoop? {
         if let loop = recent[question] { return loop.optionID == option ? loop : nil }

@@ -58,10 +58,27 @@ final class ChoiceDotDeskTests: XCTestCase {
         XCTAssertTrue(h.sent.isEmpty); XCTAssertNil(h.desk.pending); XCTAssertEqual(h.count(.dragging(false)), 2); XCTAssertEqual(h.session.phase, .playing)
     }
     func testRightPlaysOutAndSettlesOnce() {
-        for look in looks { for reduced in [false, true] { for outcome in [QZVerdict.Outcome.right, .ended] {
-            var h = Host(look, reduced: reduced); h.run(2.2); h.take(h.desk.choose(2, phase: h.session.phase)); h.run(1); h.answer(QZVerdict(outcome)); h.run(6)
+        for look in looks { for reduced in [false, true] {
+            var h = Host(look, reduced: reduced); h.run(2.2); h.take(h.desk.choose(2, phase: h.session.phase)); h.run(1); h.answer(QZVerdict(.right)); h.run(6)
             XCTAssertEqual(h.count(.settled), 1); XCTAssertEqual(h.count(.feel(.right)), 1); XCTAssertEqual(h.count(.feel(.wrong)), 0); XCTAssertNotNil(h.desk.poster); XCTAssertNotNil(h.desk.seal); XCTAssertTrue(h.desk.misses.isEmpty)
+        } }
+    }
+    /// 次数用完、没做对：照答错瘪下去，停住，报一次收尾；不胀破。
+    func testEndedDeflatesThenStops() {
+        for look in looks { for reduced in [false, true] { for reply in ["他早走了。", ""] {
+            var h = Host(look, reduced: reduced); h.run(2.2); h.take(h.desk.choose(2, phase: h.session.phase)); h.run(1); h.answer(QZVerdict(.ended, reply: reply)); h.run(6)
+            XCTAssertEqual(h.count(.settled), 1); XCTAssertEqual(h.count(.feel(.wrong)), 1); XCTAssertEqual(h.count(.feel(.right)), 0); XCTAssertEqual(h.desk.ring.stage, .over); XCTAssertTrue(h.desk.isStopped); XCTAssertFalse(h.desk.isOver, "不是海报、不是成品")
+            XCTAssertEqual(h.desk.misses, [.init(index: 2, reply: reply.isEmpty ? QZChoiceDotDesk.plainReply : reply)]); XCTAssertEqual(h.desk.ring.headTilt, 0); XCTAssertTrue(h.desk.choose(0, phase: h.session.phase).isEmpty)
         } } }
+    }
+    /// 答错以后接着做，坏掉的留着；结束以后「重新来过」，全部复原、从开场再来。
+    func testStartingOverBringsEveryCircleBack() {
+        for look in looks {
+            var h = Host(look); h.run(2.2); h.spin(0); h.answer(QZVerdict(.wrong, reply: "不是。")); h.run(3); h.take(h.desk.sync(phase: .playing, refusals: 0)); XCTAssertEqual(h.desk.ring.alive, [1, 2])
+            h.spin(1); h.answer(QZVerdict(.ended, reply: "不是。")); h.run(5); XCTAssertEqual(h.desk.misses.count, 2)
+            let events = h.desk.sync(phase: .entering, refusals: 0); XCTAssertTrue(events.isEmpty); XCTAssertEqual(h.desk.ring.alive, [0, 1, 2]); XCTAssertTrue(h.desk.misses.isEmpty); XCTAssertEqual(h.desk.ring.stage, .enter); XCTAssertNil(h.desk.ring.head.note)
+            for _ in 0..<150 { _ = h.desk.tick(1.0 / 60) }; _ = h.desk.sync(phase: .playing, refusals: 0); XCTAssertEqual(h.desk.ring.stage, .play); XCTAssertFalse(h.desk.choose(0, phase: .playing).isEmpty)
+        }
     }
     func testWrongStaysBrokenAndCanGoAgain() {
         for look in looks { for reduced in [false, true] {
@@ -116,7 +133,7 @@ final class ChoiceDotDeskTests: XCTestCase {
         h.session.offline(h.sent[0].id); h.sync(); XCTAssertEqual(voices(h)[2].value, "选了，没送到"); _ = h.session.resend(); h.sync(); h.answer(QZVerdict(.wrong, reply: "不是。")); h.run(3)
         XCTAssertEqual(voices(h).filter(\.canChoose).count, 5); XCTAssertEqual(voices(h)[2].value, "选过了，不对。不是。"); XCTAssertFalse(voices(h)[2].canChoose)
     }
-    func testQuietOnlyWhenNothingMoves() { var h = Host(); h.run(1); XCTAssertFalse(h.desk.isQuiet); h.run(6); XCTAssertTrue(h.desk.isQuiet); h.spin(0, share: 0.3); XCTAssertFalse(h.desk.isQuiet) }
+    func testQuietOnlyWhenNothingMoves() { var h = Host(); h.run(1); XCTAssertFalse(h.desk.isQuiet); h.run(3); XCTAssertTrue(h.desk.isQuiet, "示范开始以前停着"); h.run(2.5); XCTAssertFalse(h.desk.isQuiet, "正在示范"); h.spin(0, share: 0.3); XCTAssertFalse(h.desk.isQuiet) }
     func testReopenedIsAlreadyDone() {
         let q = QZSamples.short(.choice), c = QZContext(look: .stardust, top: 122); let desk = QZChoiceDotDesk(options: Self.options(q), confirmed: 1, layout: Self.layout(q, c), context: c); XCTAssertTrue(desk.isOver); XCTAssertNotNil(desk.seal)
     }
@@ -136,10 +153,94 @@ final class ChoiceDotPaintTests: XCTestCase {
         var text: String, shift: Double
         init(from decoder: Decoder) throws { var c = try decoder.unkeyedContainer(); text = try c.decode(String.self); shift = try c.decode(Double.self) }
     }
+    private struct Lines: Decodable { var lines: [String], widths: [Double], size: Double }
+    private struct Circles: Decodable { var count: Int, centerY: Double, r: Double, headBottom: Double, angles: [Double], labels: [Lines], title: Lines, small: Lines, note: Lines, noteY: Double, dot: [Double] }
+    private struct End: Decodable { var title: Lines, answer: Lines, stopY: Double, seal: Lines }
+    private struct Sheet: Decodable { var name: String, title: String, options: [String], reply: String, rings: [Circles], ends: [End] }
+    private struct Pages: Decodable { var look: Look, palette: Palette, first: [[Double]], second: [[Double]] }
     private struct Cases: Decodable {
+        var layouts: [Sheet], demo: [[Double]], pages: [Pages]
         var pace: [[Double]], rise: [[Double]], bars: [Bars], center: [Center], story: Story, enter: [Moment], chips: [[Int]], chipCount: [Int], scratches: [[Double]], scratchCount: Int, pet: PetLines
     }
     private func cases() throws -> Cases { try JSONDecoder().decode(Cases.self, from: Data(ChoiceDotCases.json.utf8)) }
+
+    private func same(_ b: QZChoiceDotLayout.Block, _ w: Lines, _ what: String) {
+        XCTAssertEqual(b.lines, w.lines, what); XCTAssertEqual(b.size, w.size, accuracy: 0.01, what)
+        for (x, y) in zip(b.widths, w.widths) { XCTAssertEqual(x, y, accuracy: 0.01, what) }
+    }
+    private func sheet(_ c: Sheet, _ context: QZContext) -> QZChoiceDotLayout {
+        QZChoiceDotLayout(title: c.title, options: c.options, context: context, measure: { text, size in text.reduce(0.0) { $0 + ($1.isASCII ? 0.55 : 1.0) * size } })
+    }
+    /// 标题、圆里的字、回应、海报、收尾，断行和字号都和原型一样。四个圆从左下起顺着题里的次序转。
+    func testEveryBlockOfTypeMatchesThePrototype() throws {
+        for c in try cases().layouts {
+            let l = sheet(c, QZContext(look: .stardust, width: 390, top: 122, bottom: 804))
+            for w in c.rings {
+                let ring = l.ring(Array(0..<w.count)), what = "\(c.name) \(w.count) 个圆"
+                XCTAssertEqual(ring.centerY, w.centerY, accuracy: 0.01, what); XCTAssertEqual(ring.r, w.r, accuracy: 0.01, what); XCTAssertEqual(ring.headBottom, w.headBottom, accuracy: 0.01, what)
+                for i in 0..<w.count { XCTAssertEqual(ring.angles[i] ?? 0, w.angles[i], accuracy: 0.001, what); 
+                    // 原型小过 11 号的，这边照弦长另排，不和它比
+                    if w.labels[i].size >= QZChoiceDotLayout.leastLabel, let b = ring.labels[i] { same(b, w.labels[i], what + " 第 \(i + 1) 个") }
+                }
+                same(l.head(ring).title, w.title, what + " 题目")
+                let said = l.head(ring, note: c.reply, stop: true); same(said.title, w.small, what + " 小题目")
+                // 原型的句号顶出屏幕时，这边字小一点
+                guard w.dot[0] + w.dot[2] <= 386, let note = said.note, let dot = said.dot else { continue }
+                same(note, w.note, what + " 回应"); XCTAssertEqual(note.y, w.noteY, accuracy: 0.01, what)
+                XCTAssertEqual(dot.x, w.dot[0], accuracy: 0.01, what); XCTAssertEqual(dot.y, w.dot[1], accuracy: 0.01, what); XCTAssertEqual(dot.r, w.dot[2], accuracy: 0.01, what)
+            }
+            for (i, w) in c.ends.enumerated() { let p = l.poster(i), what = "\(c.name) 收尾 \(i + 1)"; same(p.title, w.title, what); same(p.answer, w.answer, what); XCTAssertEqual(p.stop.y, w.stopY, accuracy: 0.01, what); same(l.seal(i).text, w.seal, what) }
+        }
+    }
+    /// 四种宽度、最长题：标题、回应、海报每一行都在版心里；圆里的字不小于 11，一个字不少；照弦长排的，每一行的四个角都在圆里。
+    func testNoLineLeavesTheColumn() throws {
+        for c in try cases().layouts { for (w, top, bottom) in [(375.0, 95.0, 647.0), (375, 125, 768), (390, 122, 804), (393, 134, 808), (402, 137, 830), (440, 137, 912)] {
+            let l = sheet(c, QZContext(look: .stardust, width: w, top: top, bottom: bottom)), what = "\(c.name) \(w)x\(bottom)"
+            func inside(_ b: QZChoiceDotLayout.Block) {
+                for i in b.lines.indices {
+                    // 收在右括号上的，括号空着的半格可以挂到版心外面
+                    let isClosed = "」』）".contains(b.lines[i].last ?? " "), room: Double = w - 24 + (isClosed ? b.size * 0.5 : 0)
+                    XCTAssertLessThanOrEqual(24 - b.hang(i) + b.widths[i], room + 0.01, what + " " + b.lines[i])
+                }
+            }
+            for n in 1...c.options.count {
+                let ring = l.ring(Array(0..<n)), head = l.head(ring), said = l.head(ring, note: c.reply, stop: true)
+                inside(head.title); if let note = said.note { inside(note) }; if let dot = said.dot { XCTAssertLessThanOrEqual(dot.x + dot.r, w, what) }
+                for (i, b) in ring.labels {
+                    XCTAssertGreaterThanOrEqual(b.size, QZChoiceDotLayout.leastLabel, what)
+                    XCTAssertEqual(b.lines.joined().filter { !$0.isWhitespace }, c.options[i].filter { !$0.isWhitespace }, what)
+                    let half = Double(b.lines.count) / 2, isBoxed = hypot(b.width, b.height) / 2 <= ring.r * 1.03
+                    var far = 0.0
+                    for (j, wide) in b.widths.enumerated() {
+                        let y: Double = max(abs(Double(j) - half), abs(Double(j) + 1 - half)) * b.lineHeight
+                        far = max(far, hypot(wide / 2, y))
+                    }
+                    let isRound = far <= ring.r * QZChoiceDotLayout.edge + 0.01
+                    XCTAssertTrue(isBoxed || isRound, what + " 字出圆")
+                }
+            }
+            for i in c.options.indices { inside(l.poster(i).answer) }
+        } }
+    }
+    /// 刚打开：四个圆整整齐齐停 3.4 秒，再示范，之后每 5.2 秒一轮。
+    func testStandsStillBeforeTheFirstDemo() throws {
+        for v in try cases().demo { XCTAssertEqual(QZChoiceDotRing.demo(idle: v[0]) ?? 0, v[1], accuracy: 0.001, "\(v[0])") }
+        let c = try XCTUnwrap(try cases().layouts.first), l = sheet(c, QZContext(look: .stardust, top: 122, bottom: 804))
+        var ring = QZChoiceDotRing(options: 4, layout: l, look: .stardust, reduced: false)
+        for _ in 0..<324 { ring.step(1.0 / 60); XCTAssertEqual(ring.turn, 0, "\(ring.time)"); XCTAssertNil(ring.demo) }
+        let at = (0..<4).map { ring.place($0) }
+        XCTAssertEqual(at[0].x, at[1].x, accuracy: 0.01); XCTAssertEqual(at[2].x, at[3].x, accuracy: 0.01); XCTAssertEqual(at[1].y, at[2].y, accuracy: 0.01); XCTAssertEqual(at[0].y, at[3].y, accuracy: 0.01)
+        XCTAssertLessThan(at[0].x, at[3].x); XCTAssertLessThan(at[1].y, at[0].y, "第一个在左下，第二个在左上")
+        var most = 0.0; for _ in 0..<110 { ring.step(1.0 / 60); most = max(most, abs(ring.turn)) }; XCTAssertGreaterThan(most, 0.2)
+    }
+    func testColoursMatchThePrototype() throws {
+        let all = try cases().pages; XCTAssertEqual(all.count, 10)
+        func same(_ a: RGBA, _ b: [Double], _ what: String) { for (x, y) in zip([a.r, a.g, a.b], b) { XCTAssertEqual(x * 255, y, accuracy: 1.01, what) } }
+        for c in all {
+            let skin = Skin.of(c.look, c.palette), a = QZChoiceDotPage.of(skin, 0), b = QZChoiceDotPage.of(skin, 1), what = "\(c.look) \(c.palette)"
+            same(a.ground, c.first[0], what); same(a.ink, c.first[1], what); same(b.ground, c.second[0], what); same(b.ink, c.second[1], what); XCTAssertEqual(QZChoiceDotPage.stop(skin), a.ground, what)
+        }
+    }
 
     func testPace() throws {
         let c = try cases()

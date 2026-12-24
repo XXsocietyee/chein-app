@@ -1,3 +1,4 @@
+import CoreText
 import SRCore
 import SRStory
 import SwiftUI
@@ -20,8 +21,16 @@ struct StoryTypeStyle: Hashable {
     var slots = 0, slotWidth: CGFloat = 0
 
     var font: StoryFont {
-        if let fontName, let font = StoryFont(name: fontName, size: size) { return font }
+        if let fontName, let font = StoryFont(name: fontName, size: size) { return Self.squeezed(font) }
         return .systemFont(ofSize: size, weight: bold ? .semibold : .regular)
+    }
+
+    /// 挨着的标点挤紧（字体自带的 `chws`）：网页里楷体的「，《」「。）」就是这样，浏览器默认开着，系统排版要自己开。
+    private static func squeezed(_ font: StoryFont) -> StoryFont {
+        let feature: [String: Any] = [kCTFontOpenTypeFeatureTag as String: "chws", kCTFontOpenTypeFeatureValue as String: 1]
+        let descriptor = font.fontDescriptor.addingAttributes([.featureSettings: [feature]])
+        let made: StoryFont? = StoryFont(descriptor: descriptor, size: font.pointSize)
+        return made ?? font
     }
 }
 
@@ -46,6 +55,12 @@ final class StoryTypeset {
         let written = NSMutableAttributedString(string: style.text, attributes: [
             .font: font, .kern: style.tracking, .foregroundColor: StoryInk(style.ink),
         ])
+        // 楷体自己带挤标点，系统的字没有，要自己收
+        if style.fontName == nil {
+            var starts: [Int] = [], at = 0
+            for c in style.text { starts.append(at); at += c.utf16.count }
+            for i in StoryTextFlow.squeezes(Array(style.text)) { written.addAttribute(.kern, value: style.tracking - style.size / 2, range: NSRange(location: starts[i], length: 1)) }
+        }
         for _ in 0..<style.slots {
             let gap = NSTextAttachment()
             gap.image = StoryPicture()
@@ -59,6 +74,19 @@ final class StoryTypeset {
         var starts: [Int] = [], at = 0
         for c in chars { starts.append(at); at += c.utf16.count }
         starts.append(at)
+
+        // 最后一行只剩一个字：定好从哪儿换行，再排一遍。
+        var heads: [Int] = []
+        manager.enumerateTextLayoutFragments(from: manager.documentRange.location, options: [.ensuresLayout]) { fragment in
+            let base = storage.offset(from: storage.documentRange.location, to: fragment.rangeInElement.location)
+            for line in fragment.textLineFragments where line.characterRange.length > 0 { heads.append(breaker.index(utf16: base + line.characterRange.location)) }
+            return true
+        }
+        if let last = StoryTextFlow.lastBreak(lines: heads, in: chars) {
+            breaker.last = last
+            manager.invalidateLayout(for: manager.documentRange)
+            manager.ensureLayout(for: manager.documentRange)
+        }
 
         var rows: [(NSTextLineFragment, CGFloat)] = [], lines: [StoryTextLine] = []
         manager.enumerateTextLayoutFragments(from: manager.documentRange.location, options: [.ensuresLayout]) { fragment in
@@ -95,6 +123,8 @@ final class StoryTypeset {
 private final class StoryLineBreaker: NSObject, NSTextLayoutManagerDelegate {
     private let chars: [Character]
     private var indexes: [Int] = []
+    /// 过了这个字就不许再换行。
+    var last = Int.max
 
     init(_ chars: [Character]) {
         self.chars = chars
@@ -107,7 +137,8 @@ private final class StoryLineBreaker: NSObject, NSTextLayoutManagerDelegate {
 
     func textLayoutManager(_ textLayoutManager: NSTextLayoutManager, shouldBreakLineBefore location: any NSTextLocation, hyphenating: Bool) -> Bool {
         let at = textLayoutManager.offset(from: textLayoutManager.documentRange.location, to: location)
-        return StoryTextFlow.mayBreak(before: index(utf16: at), in: chars)
+        let i = index(utf16: at)
+        return i <= last && StoryTextFlow.mayBreak(before: i, in: chars)
     }
 }
 

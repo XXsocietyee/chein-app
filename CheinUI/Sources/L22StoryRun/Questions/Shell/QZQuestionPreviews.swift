@@ -5,7 +5,7 @@ import SwiftUI
 #if DEBUG
 /// 预览用的假主机：不联网，照设定回话。
 private struct QZShellDemo: View {
-    enum Way { case right, wrong, waiting, offline, restored, restoredWrong, passed, silent }
+    enum Way { case right, wrong, wrongLong, waiting, offline, restored, restoredWrong, passed, silent }
     var kind: QZKind = .order, look: Look = .stardust, palette: Palette = .standard, way: Way = .right, long = false, letters = true, reduced = false
 
     private var question: QZQuestion { long ? QZSamples.longest(kind) : QZSamples.short(kind) }
@@ -35,8 +35,11 @@ private struct QZShellDemo: View {
         try? await Task.sleep(for: .seconds(way == .waiting ? 600 : 0.8))
         switch way {
         case .wrong, .restoredWrong: return .verdict(QZVerdict(.wrong, reply: "再看看哪一句在前", cooldown: 3))
+        case .wrongLong: return .verdict(QZVerdict(.wrong, reply: "有一句还拽着没松开。再想想它是谁说的，是亲眼看见的，还是后来听别人讲的；先把拿得准的放下，剩下的再一句一句看过去，不用着急。"))
         case .offline: return .offline
-        case .silent: return .verdict(QZVerdict(.ended))
+        case .silent:
+            guard kind == .story else { return .verdict(QZVerdict(.ended)) }
+            return .verdict(QZVerdict(.next(QZStoryStep(id: "s9", title: "灯亮着", text: "椅子空着，灯下多了一双湿脚印。", options: [], terminal: true))))
         default: return .verdict(QZVerdict(kind == .story ? .ended : .right, reply: reply))
         }
     }
@@ -75,7 +78,17 @@ private struct QZShellDemo: View {
 #Preview("竹简 重交才判错") { QZShellDemo(kind: .choice, look: .paper, way: .restoredWrong) }
 #Preview("竹简 城市 对") { QZShellDemo(kind: .choice, look: .cyber) }
 #Preview("剧情选择 没有回应") { QZShellDemo(kind: .story, look: .paper, way: .silent) }
+#Preview("剧情选择 杀掉重进") { QZShellDemo(kind: .story, look: .paper, way: .restored) }
+#Preview("剧情选择 减弱动态") { QZShellDemo(kind: .story, look: .cyber, way: .silent, reduced: true) }
+#Preview("没做对就结束") { QZShellDemo(kind: .image, look: .paper, way: .silent) }
+#Preview("最长题 小屏", traits: .fixedLayout(width: 375, height: 667)) { QZShellDemo(kind: .order, look: .stardust, long: true) }
 #Preview("答错和冷却") { QZShellDemo(kind: .choice, look: .cyber, way: .wrong) }
+// 四行的话：题往下让，宠物不压最后一行；减弱动态直接到位
+#Preview("答错四行 排序") { QZShellDemo(kind: .order, look: .paper, way: .wrongLong) }
+#Preview("答错四行 连线 最长题") { QZShellDemo(kind: .match, look: .cyber, way: .wrongLong, long: true) }
+#Preview("答错四行 分类 末世") { QZShellDemo(kind: .sorting, look: .survival, way: .wrongLong) }
+#Preview("答错四行 选图 减弱动态") { QZShellDemo(kind: .image, look: .stardust, way: .wrongLong, reduced: true) }
+#Preview("分类太满 题面缩小") { QZShellDemo(kind: .sorting, look: .paper, long: true) }
 #Preview("没送到") { QZShellDemo(kind: .spell, look: .survival, way: .offline) }
 #Preview("杀掉重进") { QZShellDemo(kind: .order, look: .paper, way: .restored) }
 #Preview("答对看回应") { QZShellDemo(kind: .order, look: .stardust, way: .passed) }

@@ -82,7 +82,7 @@ public enum StoryCue {
                 case .checking, .done: break
                 }
             case .rollEntry:
-                if next == nil, snapshot.rollable == .mid { next = (target: .roll(blockID: block.id), index: index) }
+                if next == nil, snapshot.canOpenDie { next = (target: .roll(blockID: block.id), index: index) }
             case .text, .image, .side, .roll: break
             }
         }

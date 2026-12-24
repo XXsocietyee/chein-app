@@ -32,6 +32,12 @@ public struct RunStats: Codable, Equatable, Sendable {
 /// 掷哪一颗。
 public enum RollSpot: String, Codable, Sendable { case start, mid, end }
 
+/// 做成的一件事对着的东西：`thing` 立着的物件，没有就是 `word` 那几个字，`part` 零件。那一站没配就只有站号。
+public struct RunMade: Codable, Equatable, Sendable {
+    public var stop: Int, thing: String?, word: String?, part: String?
+    public init(stop: Int, thing: String? = nil, word: String? = nil, part: String? = nil) { self.stop = stop; self.thing = thing; self.word = word; self.part = part }
+}
+
 public struct RunBonus: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable { case hp, deed, clue, side }
     public var k: Kind
@@ -86,12 +92,20 @@ public struct RunLog: Codable, Equatable, Sendable {
 
 /// 逐项判题判到哪了（连线、分类、排序、选字）。重进、换手机照 `done` 摆回来。
 public struct RunJudge: Codable, Equatable, Sendable {
-    public enum Result: String, Codable, Sendable { case step, solved, wrong }
+    public enum Result: String, Codable, Sendable {
+        case step, solved, wrong
+        /// 重新来过以后还没判过：`seq` 留着，`bad` 是空的。
+        case cleared = ""
+    }
     public var stop: Int, kind: QuestionKind, seq: Int, result: Result
     /// 错的是哪几项：连线、分类、排序是 id，选字是第几个字（从 0 数）。
     public var bad: [JSONValue]
     /// 连线 `{pairs}`，分类 `{placement}`，排序 `{order}`，选字 `{text}`。
     public var done: JSONValue
+    /// 排序填了大词、这一次又排错了才有：`{text, at}`，`at` 只写每一截头一条该在第几（从 0 数），后面的顺着往下数。
+    public var peek: JSONValue?
+    /// 判错时作者写的那一句，没写就没有。
+    public var text: String?
     public init(stop: Int, kind: QuestionKind, seq: Int, result: Result, bad: [JSONValue], done: JSONValue) { self.stop = stop; self.kind = kind; self.seq = seq; self.result = result; self.bad = bad; self.done = done }
 
     public var badIds: [String] { bad.compactMap { if case .string(let v) = $0 { v } else { nil } } }
@@ -112,8 +126,8 @@ public struct RunLeg: Codable, Equatable, Sendable {
     public var part: String?, play: String?, count: Int?, item: String?, cover: String?, dc: Int?
     public var ask: Ask?
     public var paper: String?
-    /// 这一站的小游戏赢了有没有奖励。掷骰子的那两种没有。
-    public var rewards: Bool { play != nil && play != "dice" && play != "d20" }
+    /// 这一站的小游戏赢了有没有奖励：有得玩就有，每站一次。
+    public var rewards: Bool { play != nil }
 }
 
 /// 没配过宠物模式的主题没有 `leg` 这个字段，配过但这一站没有是 null，意思不一样，要分开。
@@ -165,8 +179,18 @@ public struct RunState: Codable, Equatable, Sendable {
     public struct Need: Codable, Equatable, Sendable { public var start: Int, mid: Int, end: Int }
     /// 骰子长在第几站之后、哪一段的末尾。`afterKey` 是正文段落的 key，有就用它，空着才数第几段。
     /// 段落 key 只在一章里不重复，要和 afterChapter 一起认；没写章，就只在这一站到下一站之间找。
-    public struct Place: Codable, Equatable, Sendable { public var afterStop: Int, afterLine: Int, afterChapter: String, afterKey: String, quiet: [Int], noBall: [Int] }
-    public struct Say: Codable, Equatable, Sendable { public var lead: String, start: String, mid: String, end: String }
+    public struct Place: Codable, Equatable, Sendable { public var afterStop: Int, afterLine: Int, afterChapter: String, afterKey: String, quiet: [Int], noBall: [Int]
+        /// `afterKey` 那一块里的第几段，从 1 数，空行不算。没写就是最后一段。
+        public var afterPara: Int?
+    }
+    /// 作者没写结尾那句就没有 `end`，读成空的，画面上用宠物自己的话。
+    public struct Say: Codable, Equatable, Sendable { public var lead: String, start: String, mid: String, end: String
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            lead = try c.decode(String.self, forKey: .lead); start = try c.decode(String.self, forKey: .start)
+            mid = try c.decode(String.self, forKey: .mid); end = try c.decodeIfPresent(String.self, forKey: .end) ?? ""
+        }
+    }
     /// 选过的话。after 是选完以后已经给他看过的那几段；支线的 stop 是 0。
     public struct Echo: Codable, Equatable, Sendable { public var stop: Int, text: String, after: [String] }
     /// 该去第几站；over = 走到终点站了，这时 now 是 0。站号是这一站在全部站里的固定序号，不要自己数。
@@ -214,6 +238,8 @@ public struct RunState: Codable, Equatable, Sendable {
     public var mid: DieResult?
     public var end: DieResult?
     public var deeds: [Int]
+    /// 每件做成的事是哪一站的什么东西，和 `deeds` 一样长。老服务器没有这一项。
+    public var made: [RunMade]?
     public var gifts: [RunGift]
     public var items: [RunItem]
     public var leg: RunLegSlot

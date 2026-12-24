@@ -6,26 +6,30 @@ import SwiftUI
 /// 字变成题的那一秒。位置全部由 `QZEnter` 算，这里只画。
 struct QZShellEnterView: View {
     let enter: QZEnter, start: Date, context: QZContext, font: (Double, Font.Weight) -> Font
+    /// 倒着放：字从题里收回原处。
+    var isReturning = false
 
     var body: some View {
         TimelineView(.animation) { line in
             Canvas { canvas, size in
-                draw(canvas, size, at: QZGait.time(max(0, line.date.timeIntervalSince(start)), context.look))
+                draw(canvas, size, after: max(0, line.date.timeIntervalSince(start)))
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func draw(_ canvas: GraphicsContext, _ size: CGSize, at t: Double) {
-        let frame = enter.frame(at: t), look = context.look
-        guard frame.stage != .done else { return }
+    private func draw(_ canvas: GraphicsContext, _ size: CGSize, after seconds: Double) {
+        let look = context.look, t = QZGait.time(isReturning ? QZReturn.moment(seconds, enter.kind) : seconds, look)
+        // 倒放时最后一帧一直留着，等故事里的字回来再一起收，中间不空
+        let frame = isReturning ? QZReturn.frame(enter, at: min(seconds, QZReturn.seconds)) { QZGait.time($0, look) } : enter.frame(at: t)
+        guard isReturning || frame.stage != .done else { return }
         var ctx = canvas
         ctx.opacity = QZGait.alpha(t, look)
         let shake = QZGait.shake(t, look)
         if shake > 0 { ctx.translateBy(x: Double.random(in: -0.5...0.5) * shake, y: Double.random(in: -0.5...0.5) * shake) }
-        // 原型 shadowBlur 14 是两倍图上的，等于 7 点
-        if QZGait.glows(look) { ctx.addFilter(.shadow(color: Color(context.skin.accent), radius: 7)) }
+        // 原型 shadowBlur 14 是两倍图上的，散开 3.5 点
+        if QZGait.glows(look) { ctx.addFilter(.shadow(color: Color(context.skin.accent), radius: 3.5)) }
         ctx.drawLayer { layer in
             paint(layer, frame, size)
         }
@@ -72,13 +76,13 @@ struct QZShellEnterView: View {
 
     private func write(_ ctx: GraphicsContext, _ marks: [QZGlyphMark]) {
         var ready: [String: GraphicsContext.ResolvedText] = [:]
-        let box = CGSize(width: 400, height: 400)
+        let box = CGSize(width: 400, height: 400), ink = context.look == .paper ? 1 : 0.86
         for mark in marks {
             let g = enter.glyphs[mark.index], key = "\(g.char)\(g.size)"
             let text = ready[key] ?? ctx.resolve(Text(g.char).font(font(g.size, .regular)).foregroundColor(Color(context.skin.ink)))
             ready[key] = text
             var c = ctx
-            c.opacity *= mark.alpha
+            c.opacity *= mark.alpha * ink // 故事正文多深就多深，不然开头会跳一下
             c.translateBy(x: mark.x, y: mark.y)
             if mark.angle != 0 { c.rotate(by: .radians(mark.angle)) }
             c.scaleBy(x: mark.scaleX, y: mark.scaleY)

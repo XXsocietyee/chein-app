@@ -11,7 +11,7 @@ struct SRDieYard: Sendable {
         focal = f
         width = camera.width
         self.near = near ?? eye * f / max(20, camera.line(0.885) - hz)
-        self.far = far ?? (eye - 1.4) * f / max(20, camera.line(0.57) - hz)
+        self.far = far ?? (eye - 1.4) * f / max(20, camera.line(0.655) - hz)
         let k = (camera.width / 2 - 12) / f, l = (1 + k * k).squareRoot()
         walls = [Wall(x: 1 / l, z: -k / l, offset: 0), Wall(x: -1 / l, z: -k / l, offset: 0),
                  Wall(x: 0, z: 1, offset: -self.far - 1.8), Wall(x: 0, z: -1, offset: self.near)]

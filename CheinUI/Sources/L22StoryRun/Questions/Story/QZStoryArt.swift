@@ -41,6 +41,7 @@ enum QZStoryFace {
         let attributes: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1),
+            NSAttributedString.Key(kCTLanguageAttributeName as String): QZStoryPlate.language,
         ]
         return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
     }
@@ -77,7 +78,8 @@ private final class QZStoryHands: @unchecked Sendable {
     private let lock = NSLock()
     private var made: [(key: Key, bytes: [UInt8])] = []
 
-    static func height(_ run: QZStoryRun) -> Int { Int(((run.height + QZStoryMap.bleed * 2) * Double(QZStoryMap.handScale)).rounded(.up)) }
+    static func height(_ run: QZStoryRun) -> Int { points(run) * QZStoryMap.handScale }
+    private static func points(_ run: QZStoryRun) -> Int { Int((run.height + QZStoryMap.bleed * 2).rounded(.up)) }
 
     func bytes(_ run: QZStoryRun, _ look: Look, width: Int) -> [UInt8]? {
         let key = Key(text: run.text, size: run.size, lines: run.lines.map(\.text), neon: look == .cyber, width: width)
@@ -94,9 +96,9 @@ private final class QZStoryHands: @unchecked Sendable {
     }
 
     private static func draw(_ run: QZStoryRun, neon: Bool, width: Int) -> [UInt8]? {
-        // 灯管先按四倍画，收成管子再缩回两倍
-        let more = neon ? 2 : 1, w = width * more, h = height(run) * more, scale = Double(QZStoryMap.handScale * more), tall = Double(h) / scale
-        let flat = QZStoryArt.draw(width: w, height: h, scale: scale) { context in
+        // 灯管先按四倍画，收成管子再落到三倍，粗细不变
+        let own = QZStoryMap.handScale, times = neon ? 4 : own, w = width / own * times, h = points(run) * times, scale = Double(times), tall = Double(points(run))
+        let pale = QZStoryArt.draw(width: w, height: h, scale: scale) { context in
             for s in QZStoryStroke.all(run) {
                 let line = QZStoryFace.line(s.char, QZStoryFace.hand(s.size)), wide = Double(CTLineGetTypographicBounds(line, nil, nil, nil))
                 context.saveGState()
@@ -107,8 +109,9 @@ private final class QZStoryHands: @unchecked Sendable {
                 context.restoreGState()
             }
         }
-        guard let flat else { return nil }
-        return neon ? QZStoryPlate.tube(flat, width: w, height: h) : flat
+        guard let drawn = pale else { return nil }
+        let flat = QZStoryInk.lift(drawn, QZStoryInk.hand)
+        return neon ? QZStoryPlate.tube(flat, width: w, height: h, density: own) : flat
     }
 }
 
@@ -127,7 +130,19 @@ struct QZStoryArt {
     }
     let page: Page, map: QZStoryMap, image: CGImage
 
-    static func make(_ runs: [QZStoryRun], look: Look, width: Double) -> QZStoryArt? {
+    /// 字变成题的那一会儿先画好的，用一次就放掉。
+    @MainActor private static var early: QZStoryArt?
+    @MainActor static func ready(_ runs: [QZStoryRun], look: Look, width: Double) async {
+        let made = await Task.detached(priority: .userInitiated) { make(runs, look: look, width: width) }.value
+        if !Task.isCancelled { early = made }
+    }
+    @MainActor static func load(_ runs: [QZStoryRun], look: Look, width: Double) async -> QZStoryArt? {
+        defer { early = nil }
+        if let early, early.page == Page(runs, look: look, width: width) { return early }
+        return await Task.detached(priority: .userInitiated) { make(runs, look: look, width: width) }.value
+    }
+
+    nonisolated static func make(_ runs: [QZStoryRun], look: Look, width: Double) -> QZStoryArt? {
         let map = QZStoryMap(runs, width: width), scale = Double(QZStoryMap.printScale), tall = Double(map.rows * 2)
         let print = draw(width: map.printWidth, height: map.printHeight, scale: scale) { context in
             for run in runs where run.kind != .previous {
@@ -136,7 +151,9 @@ struct QZStoryArt {
                     for cell in line.cells {
                         let glyph = QZStoryFace.line(cell.char, font), wide = Double(CTLineGetTypographicBounds(glyph, nil, nil, nil))
                         let middle = line.y + run.lineHeight / 2 + 1 - map.top
-                        context.textPosition = CGPoint(x: run.x + cell.x + (cell.width - wide) / 2, y: tall - middle - run.size * drop)
+                        // 标点贴着格子的左边，左引号贴右边；居中的话逗号会飘在两个字中间
+                        let from = QZText.inset(cell.char, natural: wide, cell: cell.width)
+                        context.textPosition = CGPoint(x: run.x + cell.x + from, y: tall - middle - run.size * drop)
                         CTLineDraw(glyph, context)
                     }
                 }
@@ -209,7 +226,7 @@ struct QZStoryPaper: View {
             .colorEffect(Shader(function: brush, arguments: [
                 .floatArray(QZStoryPlate.uniforms(scene, map: art.map, isLight: skin.isLight, offset: from)), .data(Data(field.bytes)),
                 .image(Image(decorative: art.image, scale: 1)),
-                .color(Color(skin.ground)), .color(Color(skin.ink)), .color(Color(skin.deep)), .color(Color(gild)), .color(Color(skin.neon)), .color(Color(skin.textHint)),
+                .color(Color(skin.ground)), .color(Color(skin.ink)), .color(Color(skin.deep)), .color(Color(gild)), .color(Color(skin.neon)), .color(Color(gild.mixed(skin.ink, 0.25))),
             ]))
             .offset(y: from)
             .accessibilityHidden(true)

@@ -11,8 +11,10 @@ public struct StoryStopExtra {
     public var lines: [String]
     /// 做完的题留在故事里的那件（题目组的 `QZKeepsake`）。没有就写答案。
     public var keepsake: AnyView?
-    public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = [], keepsake: AnyView? = nil) {
-        self.distance = distance; self.map = map; self.detail = detail; self.lines = lines; self.keepsake = keepsake
+    /// 这一次进来，题的收尾已经说过的那句。故事里不再说第二遍；下次进来题不演了，那句照常在正文里。
+    public var heard: String?
+    public init(distance: String? = nil, map: AnyView? = nil, detail: StoryStopDetail = StoryStopDetail(), lines: [String] = [], keepsake: AnyView? = nil, heard: String? = nil) {
+        self.distance = distance; self.map = map; self.detail = detail; self.lines = lines; self.keepsake = keepsake; self.heard = heard
     }
 }
 
@@ -58,24 +60,51 @@ public struct StoryPageContext {
     public var cover: AnyView?
     /// 那一层现在看得见。收起来的题还留着玩家摆的东西，但不挡正文。
     public var isCovered: Bool
+    /// 它正在收掉：顶栏、宠物这时就回来，不等它收完。手指还归它。
+    public var isUncovering: Bool
+    /// 它没有自己的底色，看得见的就是故事的背景：星星、雨照样动。
+    public var isCoverClear: Bool
     /// 盖着的那一层换了整屏的底色：顶栏用这一套。nil 用主题自己的。
     public var barSkin: StorySkin?
     /// 题正从正文里长出来，正文先藏起来。
     public var isTextHidden: Bool
+    /// 只藏这一站自己的那几句：它们正在题里飞着，和飞着的字同一帧换手。
+    public var isToldHidden: Bool
     /// 有一层可以收起来时，返回先收它，不问要不要离开。
     public var onBack: (() -> Void)?
     /// 句尾那颗没掷的骰子整个进到屏幕当中，每章每颗只报一次。宠物这时开口。
     public var onSeen: (String) -> Void
     /// 还有站没到就想进下一章：主机用现有的提示条说这一句。
     public var onNotice: (CheinCopy) -> Void
+    /// 全程一共几站；不知道就不画进度。
+    public var stopsTotal: Int?
+    /// 该去的那一站，可能在后面的章里。没给就用这一章里第一个没做完的。
+    public var nextStop: Int?
+    /// 离某一站几米；在手机正前方的哪边（度，顺时针）。不知道是 nil。
+    public var meters: (Int) -> Int?, bearing: (Int) -> Double?
+    /// 小雷达要的坐标、路线、朝向。没有是 nil，点罗盘直接开地图。
+    public var radar: (Int) -> StoryRadarSpot?
+    /// 导航卡要的下一个转弯、米数、分钟、站名。没有是 nil，卡上写得出多少写多少。
+    public var guide: (Int) -> StoryNavGuide?
+    /// 背包里几件。没有背包、打不开是 nil，不画那个按钮。
+    public var bag: Int?, onBag: () -> Void
+    /// 这一局陪着的那只，头像用；没有就不画。点它去宠物那一面。
+    public var petFace: Pet?, onPet: () -> Void
+    /// 封面上的章名正走过来：标题先让出来，把自己的位置报给它。走到以后换回 nil。
+    public var arriving: ((CGRect) -> Void)?
 
     public init(next: Next = .ending, theme: String = "", firstStop: Int = 1, minutes: Int? = nil, stopsDone: Int? = nil, stops: [StoryStop] = [], onListen: (() -> Void)? = nil, pet: AnyView? = nil, petBubble: Double = 0, scope: StoryPlaceScope? = nil, store: any StoryPlaceStore = StoryPlaceDefaults(),
                 reach: StoryPageReach? = nil, busy: Bool = false, stop: @escaping (StoryStop) -> StoryStopExtra = { _ in StoryStopExtra() }, onMap: @escaping (Int) -> Void = { _ in },
                 dragging: Bool = false, paused: Bool = false, overlay: AnyView? = nil,
-                cover: AnyView? = nil, isCovered: Bool = false, barSkin: StorySkin? = nil, isTextHidden: Bool = false, onBack: (() -> Void)? = nil,
-                onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in }) {
+                cover: AnyView? = nil, isCovered: Bool = false, isUncovering: Bool = false, isCoverClear: Bool = false, barSkin: StorySkin? = nil, isTextHidden: Bool = false, isToldHidden: Bool = false, onBack: (() -> Void)? = nil,
+                onSeen: @escaping (String) -> Void = { _ in }, onNotice: @escaping (CheinCopy) -> Void = { _ in },
+                stopsTotal: Int? = nil, nextStop: Int? = nil, meters: @escaping (Int) -> Int? = { _ in nil }, bearing: @escaping (Int) -> Double? = { _ in nil },
+                bag: Int? = nil, onBag: @escaping () -> Void = {}, petFace: Pet? = nil, onPet: @escaping () -> Void = {},
+                radar: @escaping (Int) -> StoryRadarSpot? = { _ in nil }, guide: @escaping (Int) -> StoryNavGuide? = { _ in nil }, arriving: ((CGRect) -> Void)? = nil) {
+        self.radar = radar; self.guide = guide; self.arriving = arriving
+        self.stopsTotal = stopsTotal; self.nextStop = nextStop; self.meters = meters; self.bearing = bearing; self.bag = bag; self.onBag = onBag; self.petFace = petFace; self.onPet = onPet
         self.next = next; self.theme = theme; self.firstStop = firstStop; self.minutes = minutes; self.stopsDone = stopsDone; self.stops = stops; self.onListen = onListen; self.pet = pet; self.petBubble = petBubble; self.scope = scope; self.store = store; self.reach = reach; self.busy = busy; self.stop = stop; self.onMap = onMap
-        self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.cover = cover; self.isCovered = isCovered; self.barSkin = barSkin; self.isTextHidden = isTextHidden; self.onBack = onBack; self.onSeen = onSeen; self.onNotice = onNotice
+        self.dragging = dragging; self.paused = paused; self.overlay = overlay; self.cover = cover; self.isCovered = isCovered; self.isUncovering = isUncovering; self.isCoverClear = isCoverClear; self.barSkin = barSkin; self.isTextHidden = isTextHidden; self.isToldHidden = isToldHidden; self.onBack = onBack; self.onSeen = onSeen; self.onNotice = onNotice
     }
 }
 
@@ -97,6 +126,7 @@ enum StoryPageCopy {
         let tail = theme.isEmpty ? "" : " · \(theme)"
         return CheinCopy(zh: "第\(StoryPageNumber.zh(number))章\(tail)", en: "Chapter \(number)\(tail)")
     }
+    static let noMore = CheinCopy(zh: "路线已经走完", en: "The route is finished")
     static func enter(_ name: String) -> CheinCopy { CheinCopy(zh: "进入下一章：\(name)", en: "Next chapter: \(name)") }
     static let enterEnding = CheinCopy(zh: "进入结局", en: "Go to the ending")
     static let ending = CheinCopy(zh: "结局", en: "The ending")

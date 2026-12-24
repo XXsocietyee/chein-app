@@ -17,6 +17,19 @@ final class PageFlowTests: XCTestCase {
         XCTAssertEqual(rows.flatMap { [$0.id] + $0.tails.map(\.id) }, blocks.map(\.id))
         XCTAssertEqual(StoryPageFlow.rowID(of: "d", in: rows), "b")
     }
+    /// 题的收尾说过的那句，故事里不出第二遍；没说过的、别的站的、没开掷骰的（`heard` 是空的）一行都不变。
+    func testALineTheQuestionSaidIsNotToldAgain() {
+        let blocks = [stop(1, .done(.text("收音机"))), text("story", "柜台上有一只旧收音机。"), text("passed", "它还响着。 \n没人关。"), StoryBlock(id: "d", kind: .rollEntry(label: "陪我掷一次")),
+                      stop(2, .done(.none)), text("p2", "它还响着。\n没人关。"), stop(3, .open), text("p3", "灯灭了。")]
+        let said = "它还响着。\n没人关。", all = StoryPageFlow.rows(blocks)
+        XCTAssertEqual(StoryPageFlow.rows(blocks, heard: [:]), all)
+        let rows = StoryPageFlow.rows(blocks, heard: [1: said])
+        XCTAssertEqual(rows.map(\.id), ["s1", "story", "s2", "p2/0", "p2", "s3", "p3"])
+        XCTAssertEqual(StoryPageFlow.rowID(of: "d", in: rows), "story", "骰子还在，跟到前一句后面")
+        XCTAssertEqual(StoryPageFlow.rows(blocks, heard: [1: "", 2: "别的话"]), all)
+        XCTAssertEqual(StoryPageFlow.rows(blocks, heard: [3: "灯灭了。"]), all, "还没做完的站不管")
+        XCTAssertEqual(StoryPageFlow.rows([stop(1, .done(.none)), text("a", "它还响着。"), text("b", "它还响着。")], heard: [1: "它还响着。"]).map(\.id), ["s1", "b"])
+    }
     func testDieWithoutSentenceKeepsItsOwnRow() {
         let rows = StoryPageFlow.rows([StoryBlock(id: "d", kind: .rollEntry(label: "掷"))])
         XCTAssertEqual(rows.map(\.id), ["d"]); XCTAssertEqual(rows[0].tails.count, 1)
@@ -117,6 +130,16 @@ final class PagePlaceTests: XCTestCase {
         XCTAssertEqual(k.place, was)
         XCTAssertEqual(k.settled(frames: big, rows: 2, line: line, maxOffset: 9999)! + line, big[1].top + 150)
     }
+    /// 没点「出发」就退出：分法按账号和这一局留着，和读到哪分开存。
+    func testSplitIsKept() throws {
+        let name = "split.\(UUID().uuidString)", d = try XCTUnwrap(UserDefaults(suiteName: name)); defer { d.removePersistentDomain(forName: name) }
+        let a = try XCTUnwrap(StoryPlaceScope(account: "甲", run: "1")), b = try XCTUnwrap(StoryPlaceScope(account: "甲", run: "2")), split = RunStats(hp: 5, sta: 8, luck: 1)
+        XCTAssertNil(StorySplitDefaults(d).load(a))
+        StorySplitDefaults(d).save(split, a)
+        XCTAssertEqual(StorySplitDefaults(d).load(a), split); XCTAssertNil(StorySplitDefaults(d).load(b)); XCTAssertNil(StoryPlaceDefaults(d).load(a), "不能当成开场看过了")
+        StorySplitDefaults(d).remove(a); XCTAssertNil(StorySplitDefaults(d).load(a))
+    }
+
     func testAccountsAndRunsStaySeparateAndSurviveRestart() throws {
         let suite = "story-page-\(UUID().uuidString)", d = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { d.removePersistentDomain(forName: suite) }

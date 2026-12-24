@@ -113,3 +113,22 @@ public struct StoryPlaceDefaults: StoryPlaceStore {
     }
     public func remove(_ scope: StoryPlaceScope) { defaults.removeObject(forKey: scope.key) }
 }
+
+/// 开局分到一半的分法：没点「出发」就退出，再进来还是这样。
+public struct StorySplitDefaults {
+    private let defaults: UserDefaults
+    public init(_ defaults: UserDefaults = .standard) { self.defaults = defaults }
+    private func key(_ scope: StoryPlaceScope) -> String { "story.split." + scope.key }
+    public func load(_ scope: StoryPlaceScope) -> RunStats? { defaults.data(forKey: key(scope)).flatMap { try? JSONDecoder().decode(RunStats.self, from: $0) } }
+    public func save(_ split: RunStats, _ scope: StoryPlaceScope) { if let data = try? JSONEncoder().encode(split) { defaults.set(data, forKey: key(scope)) } }
+    public func remove(_ scope: StoryPlaceScope) { defaults.removeObject(forKey: key(scope)) }
+}
+
+/// 路线图、结局、走过的路线看完过没有：退出再进，看过的不重放。
+public struct StorySeenDefaults {
+    private let defaults: UserDefaults
+    public init(_ defaults: UserDefaults = .standard) { self.defaults = defaults }
+    private func key(_ scope: StoryPlaceScope) -> String { "story.seen." + scope.key }
+    public func load(_ scope: StoryPlaceScope) -> StoryHost.Seen? { defaults.data(forKey: key(scope)).flatMap { try? JSONDecoder().decode(StoryHost.Seen.self, from: $0) } }
+    public func save(_ seen: StoryHost.Seen, _ scope: StoryPlaceScope) { if let data = try? JSONEncoder().encode(seen) { defaults.set(data, forKey: key(scope)) } }
+}

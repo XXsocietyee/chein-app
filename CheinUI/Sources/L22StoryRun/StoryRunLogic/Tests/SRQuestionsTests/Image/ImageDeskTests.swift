@@ -143,6 +143,22 @@ final class ImageDeskTests: XCTestCase {
             t.circle(2); XCTAssertEqual(t.count(.touched), 1); XCTAssertEqual(t.sent.map(\.payload), [.pick(index: 0, optionID: "o1"), .pick(index: 2, optionID: "o3")], "\(look)")
         }
     }
+    func testEndedIsPlayedAsWrong() {
+        for look in Look.allCases {
+            var t = Table(look); t.circle(1); t.answer(QZVerdict(.ended, reply: "就到这里")); XCTAssertEqual(t.count(.feel(.wrong)), 1); t.run(0.3); XCTAssertGreaterThan(t.scene[3], 0); XCTAssertEqual(t.count(.settled), 0)
+            XCTAssertTrue(t.desk.choose(0).isEmpty); t.run(3)
+            XCTAssertEqual(t.count(.settled), 1, "\(look)"); XCTAssertEqual(t.count(.feel(.right)), 0); XCTAssertTrue(t.desk.isSettled); XCTAssertNil(t.desk.loop); XCTAssertEqual(t.scene[2], 0)
+            XCTAssertEqual(t.desk.voices[1].value, "圈过，不是这张"); XCTAssertEqual(t.sent.count, 1)
+        }
+    }
+    func testBlankFollowsTheSkin() {
+        for look in Look.allCases { for palette in Palette.allCases {
+            let s = Skin.of(look, palette), b = QZImageScene.blank(s)
+            for (v, a, z) in [(b.r, s.ground.r, s.ink.r), (b.g, s.ground.g, s.ink.g), (b.b, s.ground.b, s.ink.b)] { XCTAssertEqual(v, a + (z - a) * 0.47, accuracy: 1e-9) }
+            XCTAssertNotEqual(b, s.ground); XCTAssertNotEqual(b, s.ink)
+        } }
+    }
+    func testReducedDemoIsQuietAndStays() { var t = Table(.paper, reduced: true); t.run(10); XCTAssertEqual(t.desk.board.stroke.count, 66); XCTAssertTrue(t.desk.isQuiet); XCTAssertTrue(t.sent.isEmpty); t.circle(1); XCTAssertEqual(t.sent.count, 1) }
     func testOfflineKeepsTheLoopAndResendsTheSame() {
         var t = Table(); t.circle(1); let first = t.sent[0], loop = t.desk.board.stroke
         t.session.offline(first.id); t.events += t.desk.sync(phase: t.session.phase, refusals: 0); t.run(4)
@@ -177,13 +193,15 @@ final class ImageDeskTests: XCTestCase {
     }
     /// 做题时停下的样子和外壳接着摆的成品，图落在同一处。
     func testKeepsakeTakesOverWithoutAJump() throws {
-        for look in Look.allCases { for w in [375.0, 393, 440] { for i in 0..<3 {
-            var t = Table(look, width: w); t.circle(i); t.answer(QZVerdict(.right)); t.run(3); let loop = try XCTUnwrap(t.desk.loop), still = QZImageStill(loop, context: t.context), v = t.scene, top = t.context.top + max(0, (t.context.bottom - t.context.top - still.height) / 2)
+        for look in Look.allCases { for w in [375.0, 393, 440] { for i in 0..<3 { for reply in ["", "带子走到头，又自己倒了回去。\n里面有人说了一句。"] {
+            var t = Table(look, width: w); t.circle(i); t.answer(QZVerdict(.right, reply: reply)); t.run(3); let loop = try XCTUnwrap(t.desk.loop), still = QZImageStill(loop, context: t.context), v = t.scene, place = QZImageStill.place(loop, context: t.context), top = place.y
             let s = still.scene(tone: QZImageTone(), map: QZImageAtlasMap(ratios: [1], side: 1100), skin: t.context.skin, pixel: 1.0 / 3).values, tag = "\(look) \(w) 第 \(i) 张"
             XCTAssertEqual(v[12], s[12], accuracy: 0.01, tag); XCTAssertEqual(v[10], s[10], accuracy: 0.5, tag); XCTAssertEqual(v[11], s[11] + Float(top), accuracy: 0.5, tag)
             XCTAssertEqual(s[2], 3); XCTAssertEqual(s[4], 0); XCTAssertEqual(Int(s[32]), i + 1); XCTAssertEqual(Int(s[19]), i); XCTAssertLessThanOrEqual(still.height, 484.01, tag); XCTAssertGreaterThanOrEqual(still.inset, 0)
             XCTAssertTrue(loop.isSound); XCTAssertEqual(try JSONDecoder().decode(QZImageLoop.self, from: JSONEncoder().encode(loop)), loop)
-        } } }
+            XCTAssertEqual(place.height, still.height, accuracy: 0.001)
+            if !reply.isEmpty { XCTAssertEqual(place.y, max(100, t.context.bottom - 694) - 12, accuracy: 0.001, tag + " 有回应就贴着上沿") }
+        } } } }
     }
     func testWaitingBreathesAndUnsentHolds() {
         var t = Table(.stardust); t.circle(0); var seen: [Double] = []; for _ in 0..<150 { t.run(1.0 / 60 + 0.001); seen.append(t.desk.ink) }; XCTAssertLessThan(seen.min() ?? 1, 0.7); XCTAssertGreaterThan(seen.max() ?? 0, 0.95)
@@ -194,5 +212,7 @@ final class ImageDeskTests: XCTestCase {
     func testPetStaysUnderThePhotos() {
         for n in 2...6 { for look in Look.allCases { let l = QZImageLayout(ratios: Array(repeating: 1.33, count: n), context: QZContext(look: look)), s = QZImagePet.petSpot(l); XCTAssertEqual(s.scale, 0.72); XCTAssertTrue((0...50).contains(s.sink)); XCTAssertEqual(s.right, 8) } }
         var full = QZImageLayout(ratios: [1, 1], context: QZContext(look: .paper)); full.photos[1].y = full.bottom - full.photos[1].halfHeight; XCTAssertEqual(QZImagePet.petSpot(full).sink, 50, accuracy: 0.001)
+        // 有底部横条的屏不变；没有的只剩 20 点，往下多藏 24 ÷ 0.72
+        let foot = full.bottom; XCTAssertEqual(QZImagePet.petSpot(full, screen: foot + 44).sink, 50, accuracy: 0.001); XCTAssertEqual(QZImagePet.petSpot(full, screen: foot + 20).sink, 50 + 24 / 0.72, accuracy: 0.001)
     }
 }

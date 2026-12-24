@@ -26,10 +26,14 @@ final class PetStills {
     private(set) var images: [URL: CGImage] = [:]
 
     func load(_ url: URL) async {
-        guard images[url] == nil,
-              let (data, response) = try? await URLSession.shared.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200,
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return }
+        guard images[url] == nil, let image = await Self.fetch(url) else { return }
         images[url] = image
+    }
+
+    /// 在后台取、在后台就解好，画面拿到的是能直接画的，不在滑的时候才解。做法和 `PetSheetStore` 一样。
+    private nonisolated static func fetch(_ url: URL) async -> CGImage? {
+        guard let (data, response) = try? await URLSession.shared.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200,
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
     }
 }

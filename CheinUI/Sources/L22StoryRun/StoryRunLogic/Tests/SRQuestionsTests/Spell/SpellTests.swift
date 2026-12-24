@@ -30,6 +30,34 @@ final class SpellTests: XCTestCase {
             XCTAssertTrue(apart(l.sheet, l.tiles[0]), tag + " 衬纸压到字块")
         } } } } }
     }
+    /// 开了掷骰的灯牌：第一个字左边、最后一个字右边都留得出起笔的地方，碰不到系统从左边划回去的 20 点；四种宽、左右两个念法都一样，字也还够大。
+    func testTheLampKeepsClearOfTheSystemBackSwipe() {
+        for q in [QZSamples.short(.spell), QZSamples.longest(.spell)] { for w in [320.0, 375, 390, 430] { for bottom in [580.0, 680, 800] { for rtl in [false, true] {
+            let (s, p) = parts(q); var c = QZContext(look: .cyber, width: w, bottom: bottom); c.isDice = true
+            let l = QZSpellLayout(slots: s, pool: p, rightToLeft: rtl, context: c), tag = "\(w) \(bottom)", first = l.cells.map(\.frame.x).min()!, last = l.cells.map { $0.frame.x + $0.frame.width }.max()!
+            XCTAssertGreaterThanOrEqual(first, 44 - 0.5, tag); XCTAssertLessThanOrEqual(last, w - 44 + 0.5, tag); XCTAssertGreaterThan(l.board.x, 24, tag + " 牌子的边也在返回那一条外面")
+            for f in l.cells.map(\.frame) { XCTAssertGreaterThanOrEqual(f.width, 40, tag) }
+        } } } }
+    }
+    /// 没开掷骰的主题、不是灯牌的三套，排版一个点都不变。
+    func testOnlyTheLampOfADiceRunMoves() {
+        for q in [QZSamples.short(.spell), QZSamples.longest(.spell)] { for look in Look.allCases { for w in [320.0, 375, 390, 430] {
+            let (s, p) = parts(q); var c = QZContext(look: look, width: w); let plain = QZSpellLayout(slots: s, pool: p, context: c); c.isDice = true; let dice = QZSpellLayout(slots: s, pool: p, context: c)
+            if look != .cyber { XCTAssertEqual(plain, dice, "\(look) \(w)") }
+            let n = max(1, s.filter { $0.kind != .separator }.count), co = n <= 5 ? n : (n + 1) / 2, pad = look == .paper || look == .stardust ? 58.0 : 36
+            XCTAssertLessThanOrEqual(plain.cells[0].frame.width, min(168, ((w - 28 - pad) / Double(co)).rounded(.down))); if look == .cyber { XCTAssertGreaterThanOrEqual(plain.cells[0].frame.width, dice.cells[0].frame.width) }
+        } } }
+    }
+    /// 灯牌的示范和另外三套走同一条规则：字填满以后停着不描，几套同一刻示范（或者同样不示范），手一碰都收。
+    func testTheLampDemonstratesByTheSameRuleAsTheOthers() {
+        func starts(_ look: Look) -> [Double] {
+            var b = board(look); run(&b, 3); for k in b.pool.indices where b.layout.cells.indices.contains(where: { b.layout.cells[$0].isGap && b.text($0) == nil }) { b.put(k) }
+            var out: [Double] = [], was = b.hint != nil; let from = b.time
+            for _ in 0..<720 { b.step(1 / 60); if b.hint != nil, !was { out.append(((b.time - from) * 10).rounded() / 10) }; was = b.hint != nil }
+            return out
+        }
+        let lamp = starts(.cyber); for look in [Look.paper, .survival, .stardust] { XCTAssertEqual(starts(look), lamp, "\(look)") }
+    }
     func testSeparatorsTakeNoPlaceAndRightToLeft() {
         let s = [QZSlot(index: 0, kind: .prefilled, char: "甲"), QZSlot(index: 1, kind: .separator, char: "·"), QZSlot(index: 2, kind: .blank)]
         let a = QZSpellLayout(slots: s, pool: ["乙"], context: QZContext(look: .paper)), b = QZSpellLayout(slots: s, pool: ["乙"], rightToLeft: true, context: QZContext(look: .paper))
@@ -47,6 +75,12 @@ final class SpellTests: XCTestCase {
         var b = board(.survival); run(&b, 2.2); b.put(0); let f = gap(b); b.down(x: f.x + 1, y: f.y + 4)
         for _ in 0..<5 { for i in 0..<12 { b.move(x: i % 2 == 0 ? f.x + f.width : f.x, y: f.y + f.height * Double(i) / 12) } }
         XCTAssertEqual(submits(run(&b, 2)), []); b.up(x: f.x, y: f.y); XCTAssertEqual(submits(run(&b, 1)).count, 1)
+    }
+    /// 抓在边角上，字块不往手指上跳，只抬 26 点。
+    func testTheTileStaysWhereItWasGrabbed() {
+        var b = board(); run(&b, 2.2); let t = b.layout.tiles[2]
+        b.down(x: t.x + 3, y: t.y + 5); b.move(x: t.x + 13, y: t.y - 15)
+        XCTAssertEqual(b.drag?.tile, 2); XCTAssertEqual(b.drag?.x ?? 0, t.x + t.width / 2 + 10, accuracy: 0.001); XCTAssertEqual(b.drag?.y ?? 0, t.y + t.height / 2 - 20 - 26, accuracy: 0.001)
     }
     func testDragDropSwapAndTakeBack() {
         var b = board(); run(&b, 2.2); let t = b.layout.tiles[2], g = gap(b)
@@ -89,5 +123,7 @@ final class SpellTests: XCTestCase {
     func testWaterSpreadsAndDries() {
         var f = QZRubField(width: 100, height: 100, look: .paper); f.line(QZPoint(20, 50), QZPoint(80, 50)); let c = QZRect(x: 20, y: 40, width: 60, height: 20), before = f.cover(c); for _ in 0..<40 { f.step(1 / 60) }
         XCTAssertGreaterThan(f.cover(c), before); for _ in 0..<900 { f.step(1 / 60) }; XCTAssertFalse(f.isMoving); f.clear(c); XCTAssertEqual(f.cover(c), 0)
+        var edge = QZRubField(width: 100, height: 100, look: .paper); edge.line(QZPoint(0, 0), QZPoint(100, 100)); for _ in 0..<1000 { edge.step(1 / 60) }
+        XCTAssertFalse(edge.isMoving, "擦到边上也要干"); XCTAssertLessThan(edge.wet.max() ?? 1, 0.03)
     }
 }

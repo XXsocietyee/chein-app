@@ -3,6 +3,35 @@ import SRCore
 @testable import SRStory
 
 final class TextImageRevealTests: XCTestCase {
+    /// 滚到底：图停在屏上哪儿都一样，停住以后一定翻满；退出再进、从半开的地方接也一样。没露头的、已经翻满的不动。
+    func testAPictureNeverStaysHalfOpenOnceThePageRests() {
+        for (width, viewport) in [(320.0, 568.0), (375, 667), (390, 844), (430, 932)] {
+            let height = width / StoryImageReveal.frame
+            for top in stride(from: -height, through: viewport, by: 7) {
+                let sight = StoryImageSight(top: top, height: height, viewport: viewport)
+                var page = StoryImageMemory()
+                let held = page.hold("柜台", sight.progress)
+                if sight.finishes(held: held) { page.hold("柜台", 1) }
+                let now = page.progress("柜台")
+                XCTAssertTrue(now == 0 || now == 1, "\(width) \(top) 停在 \(now)")
+                // 图整张都在屏里（滚到底就是这样）：一定是满的
+                if top >= 0, top + height <= viewport, top < viewport * 0.84 { XCTAssertEqual(now, 1, "\(width) \(top)") }
+                // 再进：记着的还在，或者从头来，停下来都是满的
+                var again = StoryImageMemory()
+                if sight.finishes(held: again.hold("柜台", sight.progress)) { again.hold("柜台", 1) }
+                XCTAssertEqual(again.progress("柜台"), now, "\(width) \(top)")
+            }
+            XCTAssertFalse(StoryImageSight(top: viewport * 0.9, height: height, viewport: viewport).finishes(held: 0), "还没翻的不提前翻")
+            XCTAssertFalse(StoryImageSight(top: viewport + 1, height: height, viewport: viewport).finishes(held: 0.4), "看不见的不动")
+        }
+    }
+    /// 故事页的底是场景图，不是配图：一张配图在正文里只有一行，不会同时又铺在底下。
+    func testAPictureIsPlacedOnce() {
+        let url = URL(string: "https://example.com/a.jpg")!
+        let rows = StoryPageFlow.rows([StoryBlock(id: "a", kind: .text("柜台的灯还亮着。")), StoryBlock(id: "p", kind: .image(url, alt: "柜台", aspect: 4.0 / 3)), StoryBlock(id: "b", kind: .text("架子上只剩一只旧收音机。"))])
+        XCTAssertEqual(rows.filter { if case .image(url, _, _) = $0.kind { true } else { false } }.map(\.id), ["p"])
+    }
+
     func testEdgeFollowsLook() {
         XCTAssertEqual(Look.allCases.map { StoryRevealEdge(look: $0) }, [.soft, .flat, .melt, .slat])
     }

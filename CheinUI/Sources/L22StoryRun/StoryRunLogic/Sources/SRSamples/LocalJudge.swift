@@ -6,6 +6,13 @@ enum LocalJudge {
         .match: .object(["pairs": .array([])]), .sorting: .object(["placement": .object([:])]), .order: .object(["order": .array([])]), .spell: .object(["text": .string("")]),
     ]
 
+    /// 排错以后看一眼：几条连着接得上的算一截，只说每一截头一条该在第几。
+    static func peek(word: String, answer: JSONValue, order: JSONValue, bad: [JSONValue]) -> JSONValue? {
+        guard !word.isEmpty, let first = order["order"].strings.first else { return nil }
+        let right = answer.strings
+        return .object(["text": .string(word), "at": .object(Dictionary(uniqueKeysWithValues: ([first] + bad.map(\.text)).map { ($0, .number(Double(right.firstIndex(of: $0) ?? 0))) }))])
+    }
+
     /// 返回 nil：交上来的东西不成样子，暂时不能交。
     static func judge(_ kind: QuestionKind, answer: JSONValue, done: JSONValue, payload: JSONValue, round: Int) -> (bad: [JSONValue], done: JSONValue, solved: Bool)? {
         switch kind {

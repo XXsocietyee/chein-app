@@ -36,7 +36,7 @@ const got = {}; vm.runInNewContext(read('kinds/image/pet.js'), { BUDDY: { set: (
 
 const text = JSON.stringify({ ratios: [1.5, .75, 1, 1.78], top: 150, bottom: 800, grain, ring, seen, drips, shards, broken, tone, pens, pet }), swift = `// 由 CheinUI/Checks/questions/node/Image/check.mjs --write 生成，不手改。和同目录的 cases.json 是同一份。\nenum ImageCases {\n    static let json = #"""\n${text}\n"""#\n}\n`;
 if (write) { fs.writeFileSync(file, text + '\n'); fs.writeFileSync(xctest, swift); console.log('已写入 cases.json 和 ImageCases.swift'); }
-let bad = 0; const ok = (n, v) => { console.log((v ? 'ok   ' : 'FAIL ') + n); if (!v) bad++; };
+let bad = 0; const near2 = (a, b) => Math.abs(a - b) < 1e-6, ok = (n, v) => { console.log((v ? 'ok   ' : 'FAIL ') + n); if (!v) bad++; };
 ok(`一圈 ${ring.map(r => r.n).join('/')} 格，看过 ${seen.map(s => s.out.map(o => o.at.length).join(',')).join(' ')} 格`, ring.every(r => r.at.length > 20) && seen.every(s => s.out[0].at.length > 20));
 ok(`淌下来 ${drips.length} 道，断成 ${shards.length} 截，明暗 ${tone.length} 种，笔色 ${pens.length} 种`, drips.length > 2 && shards.length > 8 && tone.every(t => t.out.every(Number.isFinite)));
 ok('cases.json = 原型源码现跑的结果', fs.readFileSync(file, 'utf8') === text + '\n'); ok('ImageCases.swift = cases.json', fs.readFileSync(xctest, 'utf8') === swift);
@@ -48,6 +48,15 @@ const names = metal.match(/#define u[A-Z]\w* .*/g).flatMap(l => { const [, n, r]
 const want = { uT: 'time', uInkA: 'ink', uWin: 'won', uBad: 'broken', uOth: 'others', uIn: 'shown', uL: 'lens', uC: 'camera', uJ: 'join', uP: 'tip', uPick: 'picked', uTube: 'tube', uLt: 'isLight', uFieldAt: 'origin', uFieldSize: 'field', uHalf: '/ 2', uAtlas: 'map', uNoiseY: 'noiseY', uPixel: 'pixel', uCount: 'photos.count' }, loose = { 13: 'lens.atX', 18: 'touch' };
 ok(`着色器的 ${order.length} 个数和 Swift 排的次序一样`, names.length === order.length && names.every(([i, n], j) => i === j && order[i].includes(loose[i] || want[n])) && /QZ_FIRST 36/.test(metal) && /QZ_EACH 13/.test(metal) && /first = 36, each = 13/.test(scene));
 ok('四个入口都在，名字和主题对得上', looks.every(l => metal.includes(`QZ_ENTRY(qz_image_${l},`)) && one('QZImageArt.swift').includes('"qz_image_" + skin.look.rawValue'));
+// ---------- 四处修正 ----------
+{ const board = one('ImageBoard.swift'), art = one('QZImageArt.swift'), L = await import('../AcceptLayout/layouts.mjs');
+  ok('没做对就结束按答错演，坏完停住', /if v\.outcome == \.wrong \|\| isEnded \{ stage = \.wrong/.test(board) && /rest\(\); if isEnded \{ stage = \.settled; cues\.append\(\.settled\) \}/.test(board));
+  ok('占位灰从主题取', !/0\.47/.test(art) && /color = QZImageScene\.blank/.test(one('QZImageModel.swift')) && /blank: QZImageScene\.blank/.test(one('QZImageView.swift')) && /ground\.mixed\(skin\.ink, 0\.47\)/.test(scene));
+  ok('减弱动态的示范摆到手碰上', !/t > 1\.6 \{ stopDemo/.test(board) && !/!fading, !reduced/.test(board));
+  // 宠物看得见的顶：网页那张垂头的图，看得见的部分从 62.8 开始（150 高的格子，绕 88% 缩放）；和版面验收用同一组数
+  const pet = (l, screen) => 50 - Math.min(50, Math.max(0, (l.bottom - Math.max(...l.photos.map(p => p.y + p.halfHeight))) / .72)) + Math.max(0, (44 - (screen - l.bottom)) / .72), far = [];
+  for (const look of L.LOOKS) for (const n of [2, 3, 4, 5, 6]) for (const [w, h, foot] of [[375, 667, 20], [375, 812, 44], [393, 852, 44], [402, 874, 44], [440, 956, 44]]) { const l = L.image(Array(n).fill(4 / 3), { look, width: w, top: h === 667 ? 127 : 154, bottom: h - foot }), low = Math.max(...l.photos.map(p => p.y + p.halfHeight)), base = 50 - Math.min(50, Math.max(0, (l.bottom - low) / .72)); far.push([h, pet(l, h) - base, (h - low) / .72 + pet(l, h)]); }
+  ok(`宠物：小屏多藏 ${far[0][1].toFixed(1)}（24 点 ÷ 0.72），别的屏不变；头顶到图底的空，小屏 ${Math.min(...far.filter(f => f[0] === 667).map(f => f[2])).toFixed(1)}，别的 ${Math.min(...far.filter(f => f[0] !== 667).map(f => f[2])).toFixed(1)}，不比别的屏小`, far.every(f => near2(f[1], f[0] === 667 ? 24 / .72 : 0)) && Math.min(...far.filter(f => f[0] === 667).map(f => f[2])) >= Math.min(...far.filter(f => f[0] !== 667).map(f => f[2])) - 1e-6 && /\(44 - \(\(screen \?\? layout\.bottom \+ 44\) - layout\.bottom\)\) \/ 0\.72/.test(scene)); }
 // ---------- 源码里的守则 ----------
 const plain = s => s.replace(/\/\/.*$/gm, '');
 ok('纯逻辑只引 Foundation、SRCore、SRSkins', logic.every(([, s]) => [...s.matchAll(/^import (\w+)/gm)].every(m => ['Foundation', 'SRCore', 'SRSkins'].includes(m[1]))));
