@@ -417,14 +417,17 @@ struct StampCameraPage: View {
     var body: some View {
         ZStack(alignment: .top) {
             background
-            VStack(spacing: 0) {
-                finder
-                    .frame(height: cardHeight)
-                    .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                    .padding(.top, CheinSpace.cta)
-                controls
-                Spacer(minLength: 0)
+            // Scrolls only when it outgrows the screen (largest text), so 存入集邮册 stays reachable.
+            ScrollView {
+                VStack(spacing: 0) {
+                    finder
+                        .frame(height: cardHeight)
+                        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                        .padding(.top, CheinSpace.cta)
+                    controls
+                }
             }
+            .scrollBounceBehavior(.basedOnSize)
             .animation(reduce ? nil : CheinMotion.glass, value: state)
         }
         .l05PopAsk($ask)
