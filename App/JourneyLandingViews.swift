@@ -1117,6 +1117,8 @@ struct JourneyPromoLink: Identifiable, Equatable {
     let title: String?
     let active: Bool
     let expiresText: String?
+    /// The landing link of this invitation (`k=r&t=`), when the server sent a token that parses back to one.
+    var shareURL: JourneyPromoShareURL? = nil
 }
 
 struct JourneyPromoContent: Equatable {

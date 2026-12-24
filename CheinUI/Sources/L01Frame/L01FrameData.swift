@@ -522,6 +522,12 @@ enum L01Live {
         return CheinData.resolve(L01FrameData.self)
     }
 
+    /// The first frame of a live root page (clubs, roam, template, impact-month) is its loading state, never the
+    /// sample: `.task` sets the read only after the first frame. Nil (the sample page) without a provider.
+    @MainActor static func firstFrame<Value: Sendable>(_ state: String) -> CheinLoad<Value>? {
+        provider != nil && state == "normal" ? .loading : nil
+    }
+
     #if DEBUG
     /// The `<tab>@live` picture states only (`L01LiveSampleRoot`): the scripted provider while such a state is shown.
     @MainActor static var scripted: L01FrameData?
