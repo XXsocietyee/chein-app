@@ -249,6 +249,8 @@ struct VideoBountyPage: View {
                 EmptyView()
             }
         }
+        // The link and group fields: a scroll closes the keyboard.
+        .scrollDismissesKeyboard(.interactively)
         .padding(.top, -6)
         .l16Sheet(isPresented: $rules) {
             L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules"), fits: true, onConfirm: { rules = false }) {
@@ -457,6 +459,7 @@ struct VideoBountyPage: View {
             #if os(iOS)
             .textInputAutocapitalization(.never)
             .keyboardType(field == .url ? .URL : .default)
+            .textContentType(field == .url ? .URL : nil)
             #endif
             .autocorrectionDisabled()
             .focused($focus, equals: field)
