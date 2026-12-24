@@ -1495,14 +1495,40 @@ struct L18TemplateEdit: Equatable {
     static func patch(base: [String: TemplateAuthoringJSON], before: [String: TemplateAuthoringJSON],
                       after: [String: TemplateAuthoringJSON]) -> [String: TemplateAuthoringJSON] {
         var body: [String: TemplateAuthoringJSON] = base
+        var cleared: [String] = []
         let keys: Set<String> = Set(before.keys).union(after.keys)
-        for key in keys where before[key] != after[key] {
+        for key in keys.sorted() where before[key] != after[key] {
+            var value: TemplateAuthoringJSON?
             if embeddedFields.contains(key) {
-                body[key] = embedded(base: base[key], before: before[key], after: after[key])
+                value = embedded(base: base[key], before: before[key], after: after[key])
             } else {
-                body[key] = merge(base: base[key], before: before[key], after: after[key])
+                value = merge(base: base[key], before: before[key], after: after[key])
             }
+            // The server updates only the fields it receives (CmsMemberTemplateMapper `<if test="x != null">`): a part
+            // the author removed is sent empty, as the mini-program does (temp/index.js:3120-3170).
+            if value == nil, let old = base[key] {
+                if key == "storyImg" {
+                    // Emptied through `clearFields` (template-author-fields.js:3, :16); the only name sent there.
+                    cleared.append(key)
+                } else if key == "couponId" {
+                    value = .number(0)
+                } else if old.string != nil {
+                    value = .string("")
+                } else {
+                    // Other numbers keep the server's value.
+                    value = old
+                }
+            }
+            body[key] = value
         }
+        // The story was removed: its picture goes with it, through `clearFields` as well.
+        let hadStory: Bool = before["storyJson"] != nil || before["storyText"] != nil
+        let hasStory: Bool = after["storyJson"] != nil || after["storyText"] != nil
+        if hadStory, !hasStory, base["storyImg"]?.string?.isEmpty == false, !cleared.contains("storyImg") {
+            cleared.append("storyImg")
+            body["storyImg"] = nil
+        }
+        if !cleared.isEmpty { body["clearFields"] = .array(cleared.map { (name: String) -> TemplateAuthoringJSON in .string(name) }) }
         // The write's own required fields, only where the server's template has none.
         for key in ["title", "description", "isSync"] where body[key] == nil { body[key] = after[key] }
         return body
@@ -1519,26 +1545,89 @@ struct L18TemplateEdit: Equatable {
             for key in keys {
                 result[key] = merge(base: result[key], before: old[key], after: new[key])
             }
+            // An answer stored as an item's key names the kept item's own key, not the form's A / B / C.
+            if let answer = new["answerKey"]?.string, !answer.isEmpty, let written = new["options"]?.array,
+               let merged = result["options"]?.array,
+               let index = written.firstIndex(where: { (row: TemplateAuthoringJSON) -> Bool in row.object?["key"]?.string == answer }),
+               merged.indices.contains(index), let own = merged[index].object?["key"] {
+                result["answerKey"] = own
+            }
             return .object(result)
         }
         if let old = before?.array, let new = after?.array {
             let kept: [TemplateAuthoringJSON] = base?.array ?? []
+            let pairs: [Int?] = pairing(new, old)
             var rows: [TemplateAuthoringJSON] = []
+            var taken: Set<String> = Set(kept.compactMap { (row: TemplateAuthoringJSON) -> String? in identity(row).map { token($0.value) } })
             for (index, row) in new.enumerated() {
-                let position: Int? = match(row, in: old) ?? (old.indices.contains(index) ? index : nil)
-                let previous: TemplateAuthoringJSON? = position.map { old[$0] }
-                let original: TemplateAuthoringJSON? = position.flatMap { kept.indices.contains($0) ? kept[$0] : nil }
-                rows.append(merge(base: original, before: previous, after: row) ?? row)
+                if let position = pairs[index] {
+                    let original: TemplateAuthoringJSON? = kept.indices.contains(position) ? kept[position] : nil
+                    var merged: TemplateAuthoringJSON = merge(base: original, before: old[position], after: row) ?? row
+                    // The item keeps the server's own id / key (the form numbers its rows by position).
+                    if let own = original.flatMap(identity), var object = merged.object {
+                        object[own.field] = own.value
+                        merged = .object(object)
+                    }
+                    rows.append(merged)
+                } else {
+                    // A new row takes nothing from an old one, and an id / key that isn't in use.
+                    var fresh: TemplateAuthoringJSON = row
+                    if let mine = identity(row), var object = row.object {
+                        let stem: String = token(mine.value)
+                        var candidate: String = stem
+                        var counter: Int = 1
+                        while taken.contains(candidate) {
+                            counter += 1
+                            candidate = stem + "_" + String(counter)
+                        }
+                        object[mine.field] = .string(candidate)
+                        fresh = .object(object)
+                        taken.insert(candidate)
+                    }
+                    rows.append(fresh)
+                }
             }
             return .array(rows)
         }
         return after
     }
 
-    /// The position of the item with the same `id` (or `key`) in `rows`.
-    static func match(_ row: TemplateAuthoringJSON, in rows: [TemplateAuthoringJSON]) -> Int? {
-        guard let object = row.object, let key = object["id"] ?? object["key"] else { return nil }
-        return rows.firstIndex { (other: TemplateAuthoringJSON) -> Bool in (other.object?["id"] ?? other.object?["key"]) == key }
+    /// For each row of `new`, the row of `old` it continues: the same visible text (label / name) not used yet,
+    /// then the same position among the rows still unmatched. Nil: a new row.
+    static func pairing(_ new: [TemplateAuthoringJSON], _ old: [TemplateAuthoringJSON]) -> [Int?] {
+        func text(_ row: TemplateAuthoringJSON) -> String? {
+            let value: String? = row.object?["label"]?.string ?? row.object?["name"]?.string
+            guard let value, !value.isEmpty else { return nil }
+            return value
+        }
+        var pairs: [Int?] = Array(repeating: nil, count: new.count)
+        var used: Set<Int> = []
+        for (index, row) in new.enumerated() {
+            guard let label = text(row) else { continue }
+            if let match = old.indices.first(where: { (other: Int) -> Bool in !used.contains(other) && text(old[other]) == label }) {
+                pairs[index] = match
+                used.insert(match)
+            }
+        }
+        for index in new.indices where pairs[index] == nil && old.indices.contains(index) && !used.contains(index) {
+            pairs[index] = index
+            used.insert(index)
+        }
+        return pairs
+    }
+
+    /// A row's own `id` (or `key`), text or number.
+    static func identity(_ row: TemplateAuthoringJSON) -> (field: String, value: TemplateAuthoringJSON)? {
+        for field in ["id", "key"] {
+            if let value = row.object?[field], value != .null { return (field, value) }
+        }
+        return nil
+    }
+
+    static func token(_ value: TemplateAuthoringJSON) -> String {
+        if let text = value.string { return text }
+        if let number = value.number { return String(number) }
+        return ""
     }
 
     /// `merge` inside a JSON string field. A value that doesn't read as JSON is taken from `after` whole.
@@ -1562,6 +1651,13 @@ struct L18TemplateEdit: Equatable {
 /// game. A game part the form can't show (two games, a game the form has none for, an old question in the root fields)
 /// is locked: the form shows none of it and sends none of it changed.
 enum L18TemplateRead {
+    /// Still a draft (`draftStatus` 0, as `TemplateAuthoringShelf`'s personal status reads it): 保存草稿 is safe. A
+    /// published template or one in review is not saved as a draft (`/api/template/draft` would take it offline).
+    static func isDraft(_ f: [String: TemplateAuthoringJSON]) -> Bool {
+        if let value = f["draftStatus"]?.integer { return value == 0 }
+        return f["draftStatus"]?.string == "0"
+    }
+
     static func form(_ f: [String: TemplateAuthoringJSON]) -> L18TemplateDraft {
         func text(_ key: String) -> String { f[key]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
         var form = L18TemplateDraft(modules: [])
@@ -1771,7 +1867,7 @@ extension L18PublishLive {
         let form: L18TemplateDraft = L18TemplateRead.form(fields)
         let loaded: TemplateAuthoringDraft = L18TemplateWire.map(form, mode: .draft).draft
         guard l18TemplateSaver.prime(visit, templateID: id, edit: L18TemplateEdit(base: fields, loaded: loaded)) else { return .signedOut }
-        return .loaded(form)
+        return .loaded(form, isDraft: L18TemplateRead.isDraft(fields))
     }
 }
 

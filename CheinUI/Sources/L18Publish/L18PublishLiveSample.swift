@@ -108,7 +108,7 @@ final class L18PublishLiveSample: L18PublishData {
         form.medalName = "守钟人"
         form.hints = true
         form.hint1 = "留意门楣上的浮雕"
-        return .loaded(form)
+        return .loaded(form, isDraft: false)
     }
 }
 #endif

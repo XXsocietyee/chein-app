@@ -121,7 +121,9 @@ public protocol L18PublishData: AnyObject {
 
 /// Reading one of the author's own templates into the 创建玩法 form.
 public enum L18TemplateLoadResult: Sendable, Equatable {
-    case loaded(L18TemplateDraft)
+    /// `isDraft`: the template is still a draft (`draftStatus` 0); only then is 保存草稿 offered, since a draft save
+    /// takes a published template or one in review offline.
+    case loaded(L18TemplateDraft, isDraft: Bool)
     case signedOut
     /// Not one of this account's templates (or no longer there).
     case notOwn

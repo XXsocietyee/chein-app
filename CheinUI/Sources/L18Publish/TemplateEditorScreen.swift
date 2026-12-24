@@ -81,6 +81,9 @@ struct TemplateEditorScreen: View {
     @State private var restored = false
     /// The own template was read into the form; appearing again (back from a pushed page) doesn't read it again.
     @State private var ownLoaded = false
+    /// The own template is still a draft (`draftStatus` 0): 保存草稿 is offered. A published one or one in review is not
+    /// saved as a draft (`/api/template/draft` sets draft, publish and check status to 0 and takes it offline).
+    @State private var ownIsDraft = false
     /// One editor visit = one template on the server (`l18SaveTemplate`'s coordinator).
     @State private var visit = UUID()
     /// Opened from a story (`from=story`): 完成 checks only the title and the game, saves, and hands the template back.
@@ -1133,10 +1136,10 @@ struct TemplateEditorScreen: View {
         case .cats: catSheet
         case .add: addSheet
         case .more:
-            // Editing an own template: no 保存草稿 (a draft write on a published template is not confirmed safe).
+            // Editing an own template: 保存草稿 only while it is still a draft.
             let moreItems: [L18MenuItem?] = [
                 L18MenuItem(id: "preview", title: CheinCopy(zh: "查看预览", en: "View preview")),
-                editID == nil ? L18MenuItem(id: "draft", title: CheinCopy(zh: "保存草稿", en: "Save draft")) : nil,
+                editID == nil || ownIsDraft ? L18MenuItem(id: "draft", title: CheinCopy(zh: "保存草稿", en: "Save draft")) : nil,
                 L18MenuItem(id: "share", title: CheinCopy(zh: "分享给合作者", en: "Share with collaborators")),
                 L18MenuItem(id: "discard", title: CheinCopy(zh: "放弃编辑", en: "Discard edits"), destructive: true)
             ]
@@ -2153,7 +2156,8 @@ struct TemplateEditorScreen: View {
     }
 
     private func saveDraft() {
-        guard !locked else { return }
+        // A published own template (or one in review) is never saved as a draft: it would go offline.
+        guard !locked, editID == nil || ownIsDraft else { return }
         let found = validate(draft: true)
         errors = found
         if found["title"] != nil {
@@ -2589,8 +2593,9 @@ struct TemplateEditorScreen: View {
         let result: L18TemplateLoadResult = await data.l18LoadTemplate(id: editID, visit: visit)
         reloading = false
         switch result {
-        case .loaded(let form):
+        case .loaded(let form, let isDraft):
             ownLoaded = true
+            ownIsDraft = isDraft
             draft = EditorDraft(wire: form)
             dirty = false
             errors = [:]

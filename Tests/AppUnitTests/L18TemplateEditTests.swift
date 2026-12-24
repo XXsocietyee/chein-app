@@ -116,4 +116,81 @@ final class L18TemplateEditTests: XCTestCase {
         let after: [String: TemplateAuthoringJSON] = ["title": .string("x")]
         XCTAssertNil(L18TemplateEdit.patch(base: base, before: before, after: after)["medalName"])
     }
+
+    // MARK: removed parts, moved options, answer keys, draft status
+
+    private func fullTemplate() -> [String: TemplateAuthoringJSON] {
+        let advanced = #"{"present":"inline","qa":{"answerText":"1937","enabled":true,"mode":"TYPE","reveal":false,"title":"钟楼停摆的那一年是？"},"schemaVersion":1}"#
+        let story = #"[{"imgs":[],"tag":"","text":"钟声停在 1937 年。"}]"#
+        return [
+            "title": .string("钟楼的第十三声"), "description": .string("听钟声数年份"), "isSync": .number(1),
+            "validationMethod": .number(5), "advancedConfigJson": .string(advanced),
+            "hint1": .string("留意门楣上的浮雕"), "hint2": .string("数一数台阶"),
+            "medalName": .string("守钟人"), "medalImg": .string("https://cdn.example.test/medal.png"), "medalStyle": .string("glow"),
+            "requiredMaterials": .string("手机"), "storyJson": .string(story), "storyText": .string("钟声停在 1937 年。"),
+            "storyImg": .string("https://cdn.example.test/story.jpg"), "players": .string("2-4")
+        ]
+    }
+
+    func testARemovedPartIsSentEmpty() throws {
+        let base = fullTemplate()
+        let hints = try save(base: base) { $0.hints = false; $0.hint1 = ""; $0.hint2 = "" }
+        XCTAssertEqual(hints["hint1"], .string(""))
+        XCTAssertEqual(hints["hint2"], .string(""))
+        XCTAssertEqual(hints["medalName"], base["medalName"])
+
+        let medal = try save(base: base) { $0.rewardMedal = false; $0.modules.removeAll { $0 == "reward" } }
+        XCTAssertEqual(medal["medalName"], .string(""))
+        XCTAssertEqual(medal["medalImg"], .string(""))
+        XCTAssertEqual(medal["hint1"], base["hint1"])
+
+        let materials = try save(base: base) { $0.materials = "" }
+        XCTAssertEqual(materials["requiredMaterials"], .string(""))
+        XCTAssertEqual(materials["players"], .string("2-4"))
+
+        let story = try save(base: base) { $0.modules.removeAll { $0 == "story" }; $0.beats = [] }
+        XCTAssertEqual(story["storyJson"], .string(""))
+        XCTAssertNil(story["storyImg"])
+        XCTAssertEqual(story["clearFields"], .array([.string("storyImg")]))
+
+        let game = try save(base: base) { $0.modules.removeAll { $0 == "finish" }; $0.game = "" }
+        XCTAssertEqual(game["advancedConfigJson"], .string(""))
+        XCTAssertNil(game["clearFields"])
+    }
+
+    func testOptionsKeepTheirOwnFeedbackAndIDsWhenDeletedMovedOrRenamed() throws {
+        let advanced = #"{"qa":{"enabled":true,"mode":"PICK","options":[{"correct":true,"fb":"对了","id":"s1","label":"十三点"},{"correct":false,"fb":"差一点","id":"s2","label":"十二点"},{"correct":false,"fb":"太早了","id":"s3","label":"九点"},{"correct":false,"fb":"太晚了","id":"s4","label":"午夜"}],"title":"钟楼几点敲响？"},"schemaVersion":1}"#
+        let base: [String: TemplateAuthoringJSON] = ["title": .string("钟楼之谜"), "description": .string("数钟声"), "isSync": .number(1),
+                                                    "validationMethod": .number(5), "advancedConfigJson": .string(advanced)]
+        let body = try save(base: base) { form in
+            form.options.remove(at: 1)                       // 十二点 goes
+            let last = form.options.removeLast()             // 午夜 to the front
+            form.options.insert(last, at: 0)
+            form.options[2] = L18TemplateOption(text: "九点整", correct: false)   // renamed
+        }
+        let rows = try XCTUnwrap(object(body["advancedConfigJson"])["qa"]?.object?["options"]?.array)
+        XCTAssertEqual(rows.map { $0.object?["label"] }, [.string("午夜"), .string("十三点"), .string("九点整")])
+        XCTAssertEqual(rows.map { $0.object?["id"] }, [.string("s4"), .string("s1"), .string("s3")])
+        XCTAssertEqual(rows.map { $0.object?["fb"] }, [.string("太晚了"), .string("对了"), .string("太早了")])
+    }
+
+    func testAnAnswerStoredAsAKeyNamesTheKeptItem() throws {
+        let advanced = #"{"blindTaste":{"answerKey":"x1","enabled":true,"options":[{"key":"x1","label":"龙井"},{"key":"x2","label":"碧螺春"},{"key":"x3","label":"普洱"}],"title":"这是哪种茶？"},"schemaVersion":1}"#
+        let base: [String: TemplateAuthoringJSON] = ["title": .string("盲品"), "description": .string("尝一口"), "isSync": .number(1),
+                                                    "validationMethod": .number(5), "advancedConfigJson": .string(advanced)]
+        XCTAssertEqual(L18TemplateRead.form(base).game, "blindTaste")
+        let body = try save(base: base) { form in
+            form.options = form.options.enumerated().map { L18TemplateOption(text: $0.element.text, correct: $0.offset == 2) }
+        }
+        let section = try XCTUnwrap(object(body["advancedConfigJson"])["blindTaste"]?.object)
+        XCTAssertEqual(section["answerKey"], .string("x3"))
+        XCTAssertEqual(section["options"]?.array?.map { $0.object?["key"] }, [.string("x1"), .string("x2"), .string("x3")])
+    }
+
+    func testOnlyADraftIsSavedAsADraft() {
+        XCTAssertTrue(L18TemplateRead.isDraft(["draftStatus": .number(0)]))
+        XCTAssertTrue(L18TemplateRead.isDraft(["draftStatus": .string("0")]))
+        XCTAssertFalse(L18TemplateRead.isDraft(["draftStatus": .number(1)]))
+        XCTAssertFalse(L18TemplateRead.isDraft([:]))
+    }
 }
