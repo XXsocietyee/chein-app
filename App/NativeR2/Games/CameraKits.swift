@@ -45,6 +45,7 @@ import VisionKit
     @State private var uploadReview = false
     @State private var mounted = false
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var capturedBytes: Data? {
         guard capturedIdentity == identity, let output = model.output, case .photo(let bytes, _) = output else { return nil }
@@ -117,43 +118,7 @@ import VisionKit
                 } else if !denied {
                     // Prototype photoCheck (owner 12-06): under the viewfinder, one bar — 从相册选 on the left, the round
                     // shutter in the middle, 跳过拍照 on the right (only where the station allows continuing without one).
-                    HStack(alignment: .center, spacing: CYDS.Space.x2) {
-                        Group {
-                            if model.supportsLibraryPhotos {
-                                Button { pickFromLibrary() } label: { Text("playkitCamera.choosePhoto") }
-                                    .buttonStyle(.cy(.text, fullWidth: false))
-                                    .disabled(!enabled || model.busy)
-                                    .accessibilityIdentifier("playkit.photo.library")
-                            } else {
-                                Color.clear.frame(height: 1)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        Button { cameraPurpose = true } label: {
-                            ZStack {
-                                Circle().fill(CYDS.Tone.text.opacity(0.18)).frame(width: 74, height: 74)
-                                Circle().fill(CYDS.Tone.text).frame(width: 60, height: 60)
-                            }
-                            .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!enabled || model.busy || !model.supports(.photo))
-                        .opacity(!enabled || model.busy || !model.supports(.photo) ? 0.4 : 1)
-                        .accessibilityLabel(Text(LocalizedStringKey(hasPrior ? "playkit.photo.again" : "playkit.photo.capture")))
-                        .accessibilityIdentifier("playkit.photo.capture")
-                        Group {
-                            if continueWithout != nil {
-                                Button { confirmWithout = true } label: { Text("playkit.photo.skipShot") }
-                                    .buttonStyle(.cy(.text, fullWidth: false))
-                                    .disabled(!enabled || model.busy)
-                                    .accessibilityIdentifier("playkit.photo.continueWithout")
-                            } else {
-                                Color.clear.frame(height: 1)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
-                    .padding(.vertical, CYDS.Space.x2)
+                    captureBar
                     if !model.supports(.photo) { Label("playkit.camera.gated", systemImage: "camera") }
                 }
                 if model.busy || consentWorking { ProgressView("playkit.photo.working") }
@@ -224,7 +189,7 @@ import VisionKit
                 let expected = identity
                 Task { await model.uploadPhoto(); if !mounted || identity != expected { model.cancel() } }
             })
-            .sensoryFeedback(.success, trigger: uploadedURL != nil, condition: CYHapticTransition.isOn)
+            .cyHaptic(.success, trigger: uploadedURL != nil, where: CYHapticTransition.isOn)
             // MP 提交这张 is one step (upload, then submit the address); the use button stays for 重新提交.
             .onChange(of: uploadedURL) { _, url in
                 if let url, mounted, capturedIdentity == identity, enabled { onURL(url) }
@@ -251,6 +216,57 @@ import VisionKit
                 }
         }
     }
+    /// Prototype photoCheck (owner 12-06): under the viewfinder, one bar — 从相册选 on the left, the round shutter in the
+    /// middle, 跳过拍照 on the right. At accessibility text sizes the two text buttons would be squeezed into thin columns
+    /// beside the 74 pt shutter, so the bar stacks: shutter first, then the two buttons, each on its own line.
+    private var captureBar: some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .center, spacing: CYDS.Space.x2))
+                             : AnyLayout(HStackLayout(alignment: .center, spacing: CYDS.Space.x2))
+        return layout {
+            if stacked { shutterButton }
+            Group {
+                if model.supportsLibraryPhotos {
+                    Button { pickFromLibrary() } label: { Text("playkitCamera.choosePhoto") }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .disabled(!enabled || model.busy)
+                        .accessibilityIdentifier("playkit.photo.library")
+                } else if !stacked {
+                    Color.clear.frame(height: 1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: stacked ? .center : .leading)
+            if !stacked { shutterButton }
+            Group {
+                if continueWithout != nil {
+                    Button { confirmWithout = true } label: { Text("playkit.photo.skipShot") }
+                        .buttonStyle(.cy(.text, fullWidth: false))
+                        .disabled(!enabled || model.busy)
+                        .accessibilityIdentifier("playkit.photo.continueWithout")
+                } else if !stacked {
+                    Color.clear.frame(height: 1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: stacked ? .center : .trailing)
+        }
+        .padding(.vertical, CYDS.Space.x2)
+    }
+
+    private var shutterButton: some View {
+        Button { cameraPurpose = true } label: {
+            ZStack {
+                Circle().fill(CYDS.Tone.text.opacity(0.18)).frame(width: 74, height: 74)
+                Circle().fill(CYDS.Tone.text).frame(width: 60, height: 60)
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled || model.busy || !model.supports(.photo))
+        .opacity(!enabled || model.busy || !model.supports(.photo) ? 0.4 : 1)
+        .accessibilityLabel(Text(LocalizedStringKey(hasPrior ? "playkit.photo.again" : "playkit.photo.capture")))
+        .accessibilityIdentifier("playkit.photo.capture")
+    }
+
     private func takePhoto() {
         let expected = identity
         capturedIdentity = expected
@@ -343,7 +359,7 @@ import VisionKit
                     }
                 }
             }
-            .sensoryFeedback(.success, trigger: code, condition: CYHapticTransition.isSet)
+            .cyHaptic(.success, trigger: code, where: CYHapticTransition.isSet)
             // MP `onScan`: the scanned code goes straight to SUBMIT_SCAN; the button below stays for a second try.
             .onChange(of: code) { _, next in if let next, mounted, enabled { onCode(next) } }
             .cyFullScreenGlassCover(isPresented: $scanning) {
@@ -664,7 +680,7 @@ import VisionKit
         }
         .privacySensitive()
         .accessibilityIdentifier("playCard.reveal")
-        .sensoryFeedback(.success, trigger: appeared, condition: CYHapticTransition.isOn)
+        .cyHaptic(.success, trigger: appeared, where: CYHapticTransition.isOn)
         .onAppear { withAnimation(CYMotion.enter) { appeared = true } }
         .onDisappear { scope = UUID() }
     }
