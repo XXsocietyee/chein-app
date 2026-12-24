@@ -156,5 +156,26 @@ class RedOnlyForErrors(unittest.TestCase):
         self.assertEqual(len(re.findall(r'L17Copy\("已售罄", "Sold out"\)[^\n]*color: CheinColor\.textTertiary', topics)), 2)
 
 
+class EdgeSwipeHeldUnderAnOverlay(unittest.TestCase):
+    """ui-3 2: with an overlay open (stage sheet, presented layer, dialog) the system edge swipe does not pop the page.
+    L17Host gates it once per page; no other probe in L17 overwrites that rule."""
+
+    def test_host_gates_the_system_swipe(self):
+        host = between(read(L17 + "Chrome.swift"), "struct L17Host<Content: View>: View {", "private func edgeSwipe(")
+        overlay = between(host, "private var hasOverlay: Bool {", "}")
+        for part in ("!session.stage.stack.isEmpty", "session.presented != nil", "!layers.isEmpty", "session.dialog != nil"):
+            self.assertIn(part, overlay)
+        self.assertEqual(host.count(".cheinSystemSwipeBack("), 1)
+        self.assertIn(".cheinSystemSwipeBack(hasOverlay ? false : nil)", host)
+
+    def test_no_second_probe_in_l17(self):
+        for name in sorted(os.listdir(os.path.join(ROOT, L17))):
+            if not name.endswith(".swift"):
+                continue
+            count = read(L17 + name).count(".cheinSystemSwipeBack(")
+            with self.subTest(file=name):
+                self.assertEqual(count, 1 if name == "Chrome.swift" else 0)
+
+
 if __name__ == "__main__":
     unittest.main()

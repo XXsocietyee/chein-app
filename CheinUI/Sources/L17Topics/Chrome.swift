@@ -450,6 +450,10 @@ struct L17Host<Content: View>: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: session.noticeTick)
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: hasOverlay) }
+        // The system edge swipe (a lane push, or a system push from a tab) must not pop the page under an overlay.
+        // The preference above only holds the shell's outer swipe; the navigation controller's pop is gated here, once
+        // per page: the kit keeps one rule per page, so a second probe on the page (L17Chrome's) would overwrite it.
+        .cheinSystemSwipeBack(hasOverlay ? false : nil)
         .environment(\.l17Session, $session)
         .onChange(of: session.presented?.id) { _, _ in syncLayers() }
         .cheinHaptic(.light, trigger: dismissTick)
