@@ -6,10 +6,24 @@ import SwiftUI
 import UIKit
 @testable import L22StoryRun
 
-/// 掷骰、恢复、反馈的场景表：文件名、等几秒再存、界面。文件名是「编号-主题」，编号和 `shots.md` 一样。
+/// 掷骰、恢复、反馈的场景表：文件名、最长等几秒、界面、停好了没有。文件名是「编号-主题」，编号和 `shots.md` 一样。
 /// 画布 402 × 874，安全区上 62 下 34 由画图程序给。
 @MainActor enum A3GScenes {
-    struct Scene { let name: String, seconds: Double, view: () -> AnyView }
+    @MainActor struct Scene {
+        let name: String
+        /// 最长等多久。`isReady` 一直不来，到时间也存，但那一张没停在该停的地方。
+        let seconds: Double
+        let view: () -> AnyView
+        /// 停稳了，可以存图。没给就是摆上去以后过了 `seconds`。
+        let isReady: () -> Bool
+
+        init(name: String, seconds: Double, view: @escaping () -> AnyView, isReady: (() -> Bool)? = nil) {
+            let put = A3GPut()
+            self.name = name; self.seconds = seconds
+            self.view = { put.at = ProcessInfo.processInfo.systemUptime; return view() }
+            self.isReady = isReady ?? { put.at.map { ProcessInfo.processInfo.systemUptime - $0 >= seconds } ?? false }
+        }
+    }
 
     /// 先画的几格排在前面，每格先星尘。
     static let first = ["dice-ready", "dice-start-big", "dice-points", "dice-mid-ready", "dice-mid-edge", "dice-mid-ask", "dice-end-ready", "heal-hp", "feel-lose"]
@@ -18,9 +32,20 @@ import UIKit
         let mine = StoryRunShot.all.filter { seconds($0.id) != nil }
         let shots = first.compactMap { id in mine.first { $0.id == id } } + mine.filter { !first.contains($0.id) }
         return shots.flatMap { shot in
-            looks.map { look in Scene(name: "\(shot.id)-\(look.rawValue)", seconds: seconds(shot.id)!) { view(shot, look, palette, pet) } }
+            looks.map { look in
+                let put = A3GPut()
+                return Scene(name: "\(shot.id)-\(look.rawValue)", seconds: seconds(shot.id)! * patience, view: {
+                    // 同一格再画一遍，从头走。
+                    let halt = StoryRunHalt()
+                    put.halt = halt
+                    return AnyView(view(shot, look, palette, pet).environment(\.storyRunHalt, halt))
+                }, isReady: { put.halt?.isReady ?? false })
+            }
         }
     }
+
+    /// 演出按自己的钟走，机器慢墙上的钟就要多等几倍。
+    private static let patience = 4.0
 
     private static func seconds(_ id: String) -> Double? {
         if let cell = StoryRunDuelCell.all.first(where: { $0.id == id }) { return cell.seconds }
@@ -62,10 +87,14 @@ import UIKit
     }
 }
 
+/// 一格摆上去以后的两样：什么时候摆的，和它的「好了」。
+@MainActor private final class A3GPut { var at: Double?, halt: StoryRunHalt? }
+
 /// 骰子替身：用 `SRDieStill`（`SRDieGeometry` 的面、`SRQuat` 的姿势、`SRDieSkin` 的颜色，CoreGraphics 画），再替显卡那一头走表。
 /// 点数一到就直接摆好，中间减速翻的那一段看不到；等点数时照样在滚。
 private struct A3GDie: View {
     let stage: SRDieStage
+    @Environment(\.storyRunHalt) private var halt
 
     var body: some View {
         SRDieStill(stage: stage)
@@ -73,6 +102,7 @@ private struct A3GDie: View {
                 var last = ProcessInfo.processInfo.systemUptime
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(16))
+                    if halt?.isStopped == true { return }
                     let now = ProcessInfo.processInfo.systemUptime
                     _ = stage.advance(min(0.05, max(0.001, now - last)))
                     last = now
