@@ -185,6 +185,7 @@ public enum RegistrationDurableCreation: Equatable { case none, pending(registra
             && now().timeIntervalSince(lastQuote.receivedAt) < 120
     }
     public func create(_ intent: RegistrationCreateIntent, token: String) async throws -> RegistrationCreateResult {
+        guard AgeSessionGate.shared.enter(.eventRegistration) else { throw APIError.notConfigured }
         let scope = try scope(intent.selection), path = "api/registration/create"
         let session = try check(scope, path: path, token: token)
         guard hasFreshQuote(intent), intent.selection.waitlistOffer == intent.waitlistOffer else { throw APIError.invalidRequest }
@@ -270,7 +271,10 @@ public enum RegistrationDurableCreation: Equatable { case none, pending(registra
         if operation == "cancel" { return [.none, .cancelled, .expired].contains(status.state) }
         return [.waiting, .offered, .claimed, .converted].contains(status.state) && (receiptID == 0 || receiptID == status.id)
     }
-    public func join(_ scope: RegistrationWaitlistScope) async throws -> RegistrationWaitlistStatus { try await mutate("join", scope: scope) }
+    public func join(_ scope: RegistrationWaitlistScope) async throws -> RegistrationWaitlistStatus {
+        guard AgeSessionGate.shared.enter(.eventRegistration) else { throw APIError.notConfigured }
+        return try await mutate("join", scope: scope)
+    }
     public func cancel(_ scope: RegistrationWaitlistScope) async throws -> RegistrationWaitlistStatus { try await mutate("cancel", scope: scope) }
     private func mutate(_ operation: String, scope: RegistrationWaitlistScope) async throws -> RegistrationWaitlistStatus {
         guard !mutatingWaitlistScopes.contains(scope) else { throw RegistrationPendingFailure.busy }

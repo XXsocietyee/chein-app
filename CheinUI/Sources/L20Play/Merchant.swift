@@ -1,6 +1,9 @@
 import CheinAssets
 import CheinDesign
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct PlayMerchantPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -354,7 +357,13 @@ struct PlayMerchantPage: View {
     }
 
     @ViewBuilder private var tools: some View {
-        Tap(action: { session.report("上海市徐汇区永嘉路 291 弄 · 已复制") }, haptic: .light) {
+        Tap(action: {
+            // The address on the message, written before the message says it was copied.
+            #if canImport(UIKit)
+            UIPasteboard.general.string = "上海市徐汇区永嘉路 291 弄"
+            #endif
+            session.report("上海市徐汇区永嘉路 291 弄 · 已复制")
+        }, haptic: .light) {
             Image(systemName: "mappin")
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)

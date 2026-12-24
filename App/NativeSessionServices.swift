@@ -34,7 +34,8 @@ import SwiftUI
             .onChange(of: session.account?.id, initial: true) { _, id in
                 if id != nil { session.recordUsage(.appOpened) }
             }
-            .usageConsentLaunchGate(signedIn: session.account != nil, market: session.operationalMarket, onDecline: {})
+            .usageConsentLaunchGate(signedIn: session.account != nil, market: session.operationalMarket, onDecline: {},
+                                    onSettled: { CheinAgeRangeLive.start() })
             .sessionExpiryNotice(session: session, onContinueAsGuest: {})
     }
 

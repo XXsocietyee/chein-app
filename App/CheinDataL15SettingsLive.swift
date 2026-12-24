@@ -27,6 +27,10 @@ import UIKit
 
     var isSignedIn: Bool { session.isSignedIn }
 
+    func settingsChats() -> L15SettingsChatSource { L15SettingsChatsLive(session: session) }
+    func settingsChatsAnswer() async -> L15SettingsChatAnswer { await L15SettingsChatsLive(session: session).answer() }
+    var settingsChatsLast: Bool? { L15SettingsChatsLive.last(session) }
+
     /// 我的申诉 / 我的举报 read only through supplied leases (L16GrowthLive.appeals / reports); without one they cannot load.
     /// 发票: only where the invoice pages open (`L13OrdersLive.invoicesOpen`); never for a US player (a Chinese tax
     /// document; Apple sends the receipt). 成为商家 (`merchant-intro`) leads to the mini-program: not for a US player.

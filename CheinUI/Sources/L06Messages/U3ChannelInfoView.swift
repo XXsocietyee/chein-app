@@ -107,7 +107,7 @@ struct U3ChannelInfoView: View {
             ContentUnavailableView {
                 Label(CheinCopy(zh: "群资料加载失败", en: "Couldn't load group info").text(lang), systemImage: "exclamationmark.triangle")
             } description: {
-                Text(CheinCopy(zh: "网络开小差了，稍后再试", en: "Network hiccup. Try again later.").text(lang))
+                Text(CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.").text(lang))
             } actions: {
                 Button(CheinCopy(zh: "重试", en: "Retry").text(lang)) { retry() }
                     .buttonStyle(.cheinPrimary)

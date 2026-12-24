@@ -638,6 +638,7 @@ struct L01HomeFeed: View {
     /// `hs-addr`: the place, then the three map apps and 复制地址 — each reports its outcome.
     private func addressMenu(name: CheinCopy, place: CheinCopy) -> L01Menu {
         let owner = session
+        let shownPlace = place.text(lang)
         let open: (CheinCopy) -> L01MenuItem = { [weak owner] title in
             L01MenuItem(title: title) {
                 owner?.toast(CheinCopy(zh: "正在打开" + title.zh, en: "Opening " + title.en))
@@ -651,6 +652,8 @@ struct L01HomeFeed: View {
                 open(CheinCopy(zh: "高德地图", en: "Amap")),
                 open(CheinCopy(zh: "腾讯地图", en: "Tencent Maps")),
                 L01MenuItem(title: CheinCopy(zh: "复制地址", en: "Copy address")) { [weak owner] in
+                    // The place on the menu, written before the message says it was copied.
+                    CheinShareTargets.copy(shownPlace)
                     owner?.toast(CheinCopy(zh: "地址已复制", en: "Address copied"))
                 }
             ]

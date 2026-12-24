@@ -91,8 +91,8 @@ import XCTest
         // City board is on for a China player only when QuestifyCityGameRegion is set (Debug gaps-a-test).
         // Release leaves the region empty, so the same row stays off by design there.
         let cityBoardOn = ReviewedProductionGateLeases.cityGameRegion != nil
-        XCTAssertEqual(on, 54 + (cityBoardOn ? 1 : 0))
-        XCTAssertEqual(designed, 26 - (cityBoardOn ? 1 : 0))
+        XCTAssertEqual(on, 53 + (cityBoardOn ? 1 : 0))
+        XCTAssertEqual(designed, 27 - (cityBoardOn ? 1 : 0))
         XCTAssertEqual(fixed, 11)
     }
 
@@ -386,7 +386,7 @@ import XCTest
                 return AppSession.releaseIssuesSocialMemberActions(reviewed)
             },
             Row(service: "Business runtime", kind: on) { $0.sessionDependencies($1).businessConfiguration != nil },
-            Row(service: "Shop NPC text", kind: on) { root, context in
+            Row(service: "Shop NPC text", kind: off) { root, context in
                 let runtime = root.sessionDependencies(context)
                 return runtime.shopNPCGrants.textAllowed && runtime.configuration?.shopNPCWrites == true
             },

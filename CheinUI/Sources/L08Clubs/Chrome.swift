@@ -597,16 +597,30 @@ struct L08PageBody: View {
         case "club-notify": ClubNotifyPage(state: state, clubID: clubID)
         case "club-transfer": ClubTransferPage(state: state)
         case "club-ai-plan":
-            if let admin = CheinData.resolve(L08ClubAdminData.self) {
+            if let admin = CheinData.resolve(L08ClubAdminData.self), admin.offersAIPlan {
                 ClubAIPlanPage(state: state, live: L08AIPlanLive(data: admin, clubID: clubID))
             } else {
-                ClubAIPlanPage(state: state)
+                L08UnavailablePage()
             }
         case "club-event": ClubEventPage(state: state, clubID: clubID, params: params)
         case "club-calendar": ClubCalendarPage(state: state, clubID: clubID)
         case "meetup-checkin": MeetupCheckinPage(state: state, clubID: clubID)
         case "meetup-album": MeetupAlbumPage(state: state, clubID: clubID, params: params)
         default: L08ExternalPage(pageID: pageID, params: params)
+        }
+    }
+}
+
+/// A page this version does not have, opened by a link.
+struct L08UnavailablePage: View {
+    var body: some View {
+        L08Scaffold(title: CheinCopy(zh: "俱乐部", en: "Club"), forceBack: true) {
+            L08StateBox(
+                symbol: "info.circle",
+                title: CheinCopy(zh: "此页面暂不可用", en: "This page isn't available"),
+                secondary: CheinCopy(zh: "返回", en: "Back"),
+                secondaryBack: true
+            )
         }
     }
 }

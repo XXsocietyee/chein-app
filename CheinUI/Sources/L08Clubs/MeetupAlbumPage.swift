@@ -108,7 +108,7 @@ struct MeetupAlbumPage: View {
             MeetupAlbumSkeleton()
         case .failed:
             ContentUnavailableView {
-                Label(CheinCopy(zh: "相册没加载出来", en: "Unable to load the album").text(lang), systemImage: "photo.on.rectangle")
+                Label(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang), systemImage: "photo.on.rectangle")
             } description: {
                 if let line = meetupLine { Text(line) }
             } actions: {
