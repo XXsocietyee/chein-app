@@ -2958,7 +2958,6 @@ struct PlayExperienceIssueView: View {
                 } label: {
                     CYStatusChip(
                         verbatim: CoreLoopCopy(locale: locale).t("随机掉落", "Bonus Drop"),
-                        tone: .success,
                         systemImage: "sparkles"
                     )
                 }
@@ -2970,7 +2969,6 @@ struct PlayExperienceIssueView: View {
                 } label: {
                     CYStatusChip(
                         verbatim: CoreLoopCopy(locale: locale).t("今日盲盒任务", "Mystery Task"),
-                        tone: .info,
                         systemImage: "shippingbox.fill"
                     )
                 }
