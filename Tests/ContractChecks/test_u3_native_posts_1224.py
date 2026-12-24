@@ -64,5 +64,26 @@ class PostDetailEdgeBackTests(unittest.TestCase):
         self.assertNotIn('.l06EdgeBack()', read(L06 + 'PostViews.swift'))
 
 
+class PostViewerCoverTests(unittest.TestCase):
+    """10: the picture viewer is a full-screen cover with the kit close, not a layer drawn inside the page."""
+
+    def test_post_detail_presents_the_viewer_as_a_cover(self):
+        post = read(L06 + 'PostViews.swift')
+        self.assertIn('.fullScreenCover(isPresented: $showViewer, onDismiss: runAfterViewer) {', post)
+        overlay = body(post, '.overlay {\n            L06DragSheet(isPresented: replyPresented)', 'L06MotionChrome(')
+        self.assertNotIn('L06PostViewer', overlay)
+        self.assertEqual(post.count('L06PostViewer('), 1)
+        # 举报 and 转发 run after the cover is gone, never as a presentation on top of it.
+        more = body(post, 'private func viewerMore()', 'private func closeViewer()')
+        self.assertIn('afterViewer = { report(postTarget) }', more)
+        self.assertNotIn('stageMenu', more)
+
+    def test_the_viewer_keeps_the_kit_close_paging_and_drag(self):
+        kit = body(read(L06 + 'PostKit.swift'), 'struct L06PostViewer: View {', 'private func pill(')
+        self.assertIn('CheinGlassClose { dismiss() }', kit)
+        self.assertIn('DragGesture(minimumDistance: CheinRadius.xs)', kit)
+        self.assertIn('L06Popups(menu: $menu, dialog: .constant(nil))', kit)
+
+
 if __name__ == '__main__':
     unittest.main()

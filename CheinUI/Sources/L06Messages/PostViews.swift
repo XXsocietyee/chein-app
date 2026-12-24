@@ -28,7 +28,10 @@ struct PostDetailView: View {
     @State private var draft = ""
     @State private var replies: [ThreadReply] = []
     @State private var legacy: [L06Comment] = []
+    /// The picture viewer, a full-screen cover over the page and its bar (audit 10).
     @State private var showViewer = false
+    /// What a viewer control does once the cover has gone (转发, 举报): never a second presentation on the cover.
+    @State private var afterViewer: (() -> Void)?
     @State private var viewerIndex = 0
     @State private var replyID: String?
     @State private var replyDraft = ""
@@ -85,6 +88,11 @@ struct PostDetailView: View {
         .sheet(item: $editor, onDismiss: rereadAfterEdit) { request in
             L06MessagesScreen(pageID: "post-compose", params: request.params)
         }
+        .fullScreenCover(isPresented: $showViewer, onDismiss: runAfterViewer) {
+            L06PostViewer(count: viewerCount, index: $viewerIndex, close: { closeViewer() }, forward: canShare ? { afterViewer = { stageShare() } } : nil, more: { viewerMore() }, paths: viewerPaths)
+                .environmentObject(session)
+                .presentationBackground(.clear)
+        }
         // Signing in or out: likes, own posts and the reply field belong to the person.
         .onChange(of: me != nil) {
             guard let liveID else { return }
@@ -102,10 +110,6 @@ struct PostDetailView: View {
         .overlay {
             L06DragSheet(isPresented: replyPresented) { replySheet }
             L06DragSheet(isPresented: $showShare) { L06ShareSurface { showShare = false } }
-            if showViewer {
-                L06PostViewer(count: viewerCount, index: $viewerIndex, close: { showViewer = false }, forward: canShare ? { stageShare() } : nil, more: { viewerMore() }, paths: viewerPaths)
-                    .transition(.opacity)
-            }
             L06MotionChrome(menu: $motionMenu, dialog: $motionDialog)
         }
     }
@@ -665,7 +669,10 @@ struct PostDetailView: View {
             }
             .onTapGesture {
                 viewerIndex = index
-                withAnimation(CheinMotion.push) { showViewer = true }
+                // The viewer fades in by itself, as before; the cover only takes the screen.
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) { showViewer = true }
                 session.bump(.light)
             }
             .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
@@ -1491,15 +1498,29 @@ struct PostDetailView: View {
         ].compactMap { $0 })
     }
 
-    private func viewerMore() {
-        stageMenu(nil, items: [
+    /// The viewer's ⋯ items. The viewer shows them itself, on the cover.
+    private func viewerMore() -> [L06MenuItem] {
+        [
             CheinData.samplesAllowed ? L06MenuItem("保存图片", "Save image", action: { session.toast("已保存到相册", "Saved to Photos") }) : nil,
             CheinData.samplesAllowed ? L06MenuItem("识别图中二维码", "Scan QR code in image", action: { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) }) : nil,
             L06MenuItem("举报", "Report") {
-                showViewer = false
-                report(postTarget)
+                afterViewer = { report(postTarget) }
+                closeViewer()
             }
-        ].compactMap { $0 })
+        ].compactMap { $0 }
+    }
+
+    /// The viewer has faded out: the cover goes without a second animation.
+    private func closeViewer() {
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { showViewer = false }
+    }
+
+    private func runAfterViewer() {
+        let next = afterViewer
+        afterViewer = nil
+        next?()
     }
 
     private func openProfile(_ item: DetailPost) {
