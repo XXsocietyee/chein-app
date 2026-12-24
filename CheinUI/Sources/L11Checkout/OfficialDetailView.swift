@@ -186,7 +186,7 @@ struct OfficialDetailView: View {
                 titleWeight: .semibold,
                 action: { store.toast(t("打开地图导航到\(checkIn.place.zh)", "Opening Maps to \(checkIn.place.en)")) }
             ) {
-                CheinPaperLeadIcon("mappin")
+                L11PinLeadIcon()
             } trailing: {
                 Text(t("导航", "Directions"))
                     .font(.chein(.subhead, weight: .medium))
@@ -387,7 +387,7 @@ struct OfficialDetailView: View {
                     Label {
                         Text(t("上海 · 外滩", "Shanghai · the Bund"))
                     } icon: {
-                        Image(systemName: "mappin").foregroundStyle(CheinPaper.ink2)
+                        CheinPin(style: .subhead).foregroundStyle(CheinPaper.ink2)
                     }
                     .frame(minHeight: CheinHit.minimum)
                     .contentShape(Rectangle())

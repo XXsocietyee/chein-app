@@ -240,7 +240,7 @@ struct ActivityDetailView: View {
                         store.pulse(.selection)
                     }
                 ) {
-                    CheinPaperLeadIcon("mappin")
+                    L11PinLeadIcon()
                 }
                 .accessibilityLabel(pair("集合点 \(activity.address.zh)", "Meeting point \(activity.address.en)"))
                 .cheinMenuSource()
