@@ -27,6 +27,8 @@ struct CheckinScreen: View {
     @State private var queried = 0
     /// Live (`L09CheckinData` registered): the record read for this registration, and a reload counter.
     @State private var record: L09CheckinRecord?
+    /// The club the live record was read for (查看客户 opens the customer in that club).
+    @State private var liveClubID: Int?
     @State private var liveRun = 0
     @State private var signingIn = false
     @Environment(\.office) private var office
@@ -65,12 +67,16 @@ struct CheckinScreen: View {
 
     private var shown: Shown {
         if let record {
+            let name: (zh: String, en: String) = L09OfficeName.person(record.displayName)
+            let orderNo: String = L09OfficeTime.present(record.orderNo) ?? ""
             return Shown(
-                name: record.displayName, nameEn: record.displayName, avatar: "", avatarURL: record.avatarURL,
-                session: record.sessionTimeText, phone: record.phoneText, callable: record.phoneCallable,
-                topic: L09Live.server(record.topicName), coverURL: record.coverURL,
-                orderLine: CheinCopy(zh: "单号 \(record.orderNo)", en: "Order \(record.orderNo)"), orderNo: record.orderNo,
-                ticket: L09Live.server(record.ticketText), orderTime: record.orderTimeText, paid: record.paidAmountText,
+                name: name.zh, nameEn: name.en, avatar: "", avatarURL: record.avatarURL,
+                session: L09CheckinText.session(record), phone: L09OfficeTime.present(record.phoneText) ?? "",
+                callable: record.phoneCallable,
+                topic: L09Live.server(L09OfficeTime.present(record.topicName) ?? ""), coverURL: record.coverURL,
+                orderLine: orderNo.isEmpty ? CheinCopy(zh: "", en: "") : CheinCopy(zh: "单号 \(orderNo)", en: "Order \(orderNo)"),
+                orderNo: orderNo,
+                ticket: L09Live.server(record.ticketText), orderTime: L09CheckinText.orderTime(record), paid: record.paidAmountText,
                 store: L09Live.server(record.storeName), operatorName: L09Live.server(record.operatorName),
                 memberID: record.memberID, topicID: record.topicID
             )
@@ -126,13 +132,13 @@ struct CheckinScreen: View {
     /// The live record's stage: the server's status text, time and rail step. Refund stays off (read only).
     private func liveStage(_ record: L09CheckinRecord) -> Stage {
         let verified: Bool = record.statusCode == "VERIFIED" || record.railStep >= 2
-        let time: String = record.statusTimeText == "—" ? "" : record.statusTimeText
+        let verifyText: String = L09CheckinText.verifyTime(record)
         return Stage(
-            text: L09Live.server(record.statusText),
-            time: time,
+            text: L09CheckinText.status(record),
+            time: L09CheckinText.statusTime(record),
             step: record.railStep,
-            verify: L09Live.server(record.verifyTimeText),
-            verifyOK: verified && !record.refunded && record.verifyTimeText != "—",
+            verify: L09Live.server(verifyText),
+            verifyOK: verified && !record.refunded && verifyText != "—",
             canRefund: false,
             tone: L09CheckinLiveMap.tone(record.statusCode)
         )
@@ -335,6 +341,7 @@ struct CheckinScreen: View {
         switch club {
         case .loaded(let id):
             clubID = id
+            liveClubID = id
         case .failed(let message):
             if L09RefreshKeep.keepsPage(message, shown: record != nil) {
                 office.report(L09RefreshKeep.failed, .error)
@@ -411,8 +418,8 @@ struct CheckinScreen: View {
             L09SettlementCard {
                 if current.step < 0 {
                     L09Dot(tone: CheinColor.textTertiary, word: CheinCopy(
-                        zh: "已退款 · \(current.time)",
-                        en: "Refunded · \(current.time)"
+                        zh: current.time.isEmpty ? "已退款" : "已退款 · \(current.time)",
+                        en: current.time.isEmpty ? "Refunded" : "Refunded · \(current.time)"
                     ))
                     .padding(CheinSpace.side)
                 } else {
@@ -436,11 +443,11 @@ struct CheckinScreen: View {
     /// `B.row({ html: name, sub: phone, lead: avatar 48, right: call })` → 客户详情.
     private func memberCard(_ person: Shown, masked: Bool) -> some View {
         // A live number shown masked can't be dialled from here: no call button for it.
-        let callable = !masked && person.callable && (record == nil || !person.phone.contains("*"))
+        let callable = !masked && person.callable && !person.phone.isEmpty && (record == nil || !person.phone.contains("*"))
         return L09SettlementCard {
             Button {
                 if let memberID = person.memberID {
-                    office.open(CheinLink.to("club-customer-detail") + "?memberId=\(memberID)")
+                    office.open(customerLink(memberID))
                 }
             } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
@@ -452,13 +459,15 @@ struct CheckinScreen: View {
                     .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                         OfficeText(copy: shownName, style: .subhead, weight: .semibold)
-                        OfficeText(
-                            copy: masked
-                                ? CheinCopy(zh: "号码已隐藏", en: "Number hidden")
-                                : L09Live.server(person.phone),
-                            style: .footnote,
-                            color: CheinColor.textTertiary
-                        )
+                        if masked || !person.phone.isEmpty {
+                            OfficeText(
+                                copy: masked
+                                    ? CheinCopy(zh: "号码已隐藏", en: "Number hidden")
+                                    : L09Live.server(person.phone),
+                                style: .footnote,
+                                color: CheinColor.textTertiary
+                            )
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if callable {
@@ -512,9 +521,10 @@ struct CheckinScreen: View {
                         if record == nil {
                             CheinPicture("fe-night.jpg")
                         } else {
-                            Image(systemName: "photo")
-                                .font(.chein(.body))
-                                .foregroundStyle(CheinColor.textTertiary)
+                            // The page's own mark: the theme's first character on the quiet fill.
+                            Text(String((person.topic.text(lang).isEmpty ? "城" : person.topic.text(lang)).prefix(1)))
+                                .font(.chein(.body, weight: .semibold))
+                                .foregroundStyle(CheinColor.textPrimary)
                         }
                     }
                     .frame(width: 64, height: 48)
@@ -523,7 +533,7 @@ struct CheckinScreen: View {
                     .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                         OfficeText(copy: person.topic, style: .subhead, weight: .semibold)
-                        Text(L09Live.server(person.session).text(lang) + " · " + person.orderLine.text(lang))
+                        Text(orderSub(person))
                             .font(.chein(.footnote))
                             .foregroundStyle(CheinColor.textTertiary)
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
@@ -540,10 +550,15 @@ struct CheckinScreen: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L09SettlementRowPress())
-            .accessibilityLabel(Text(person.topic.text(lang) + ", " + L09Live.server(person.session).text(lang) + ", " + person.orderLine.text(lang)))
+            .accessibilityLabel(Text([person.topic.text(lang), orderSub(person)].filter { (part: String) -> Bool in !part.isEmpty }.joined(separator: ", ")))
             .accessibilityHint(Text(CheinCopy(zh: "查看活动", en: "View event").text(lang)))
             .accessibilityAddTraits(.isLink)
         }
+    }
+
+    /// `2026-08-31 14:00 · 单号 CY083101`, without a part the record does not carry.
+    private func orderSub(_ person: Shown) -> String {
+        [person.session, person.orderLine.text(lang)].filter { (part: String) -> Bool in !part.isEmpty }.joined(separator: " · ")
     }
 
     private var refundFoot: some View {
@@ -621,7 +636,7 @@ struct CheckinScreen: View {
         var actions: [(CheinCopy, () -> Void)] = []
         if let memberID = person.memberID {
             actions.append((CheinCopy(zh: "查看客户", en: "View customer"), {
-                office.open(CheinLink.to("club-customer-detail") + "?memberId=\(memberID)")
+                office.open(customerLink(memberID))
             }))
         }
         if !person.orderNo.isEmpty {
@@ -631,6 +646,11 @@ struct CheckinScreen: View {
             }))
         }
         return actions
+    }
+
+    /// 客户详情 of this record's member, in the club the record was read for.
+    private func customerLink(_ memberID: Int) -> String {
+        L09CheckinText.customerLink(memberID: memberID, clubID: liveClubID)
     }
 
     /// A server-callable number opens the phone app (the old screen's `ClubPhoneCall`).
@@ -646,5 +666,50 @@ struct CheckinScreen: View {
 #Preview("club-checkin") {
     OfficeStateGallery(states: ["normal", "pending", "contacted", "refunded", "reviewed", "refunding", "refund-failed", "refund-unknown", "loading", "no-permission", "expired", "error", "signed-out"]) {
         CheckinScreen(state: $0)
+    }
+}
+
+/// The live 核销详情 texts, in the approved HTML's forms (`2026-08-31 14:00`, `08-28 20:16`, `14:08`) and our own
+/// status words. Times are the server's China time, shown in the phone's zone (the record names no event zone).
+enum L09CheckinText {
+    static func session(_ record: L09CheckinRecord, zone: TimeZone = .current) -> String {
+        L09OfficeTime.fullText(record.sessionTimeText, zone: zone) ?? ""
+    }
+
+    static func orderTime(_ record: L09CheckinRecord, zone: TimeZone = .current) -> String {
+        L09OfficeTime.shortText(record.orderTimeText, zone: zone) ?? "—"
+    }
+
+    /// 核销时间: `08-31 14:08`, the server's 未核销 kept, `—` when there is none.
+    static func verifyTime(_ record: L09CheckinRecord, zone: TimeZone = .current) -> String {
+        L09OfficeTime.shortText(record.verifyTimeText, zone: zone) ?? "—"
+    }
+
+    /// The status time beside the dot: `14:08` on the session's day, else `08-30 18:20`; empty when unknown.
+    static func statusTime(_ record: L09CheckinRecord, zone: TimeZone = .current) -> String {
+        guard let shown = L09OfficeTime.present(record.statusTimeText) else { return "" }
+        guard let moment = L09OfficeTime.parse(shown) else { return shown }
+        return L09OfficeTime.clockOrShort(moment, sameDayAs: L09OfficeTime.parse(record.sessionTimeText), in: zone)
+    }
+
+    /// Our own word for the status code; the server's text only for a code we do not know.
+    static func status(_ record: L09CheckinRecord) -> CheinCopy {
+        switch record.statusCode {
+        case "VERIFIED": return CheinCopy(zh: "已核销", en: "Redeemed")
+        case "PENDING": return CheinCopy(zh: "待核销", en: "Awaiting redemption")
+        case "CONTACTED": return CheinCopy(zh: "已接洽", en: "Contacted")
+        case "REVIEWED": return CheinCopy(zh: "已评价", en: "Rated")
+        case "REFUNDED": return CheinCopy(zh: "已退款", en: "Refunded")
+        case "CANCELLED": return CheinCopy(zh: "已取消", en: "Cancelled")
+        default:
+            let text: String = L09OfficeTime.present(record.statusText) ?? ""
+            return CheinCopy(zh: text, en: text)
+        }
+    }
+
+    static func customerLink(memberID: Int, clubID: Int?) -> String {
+        var link: String = CheinLink.to("club-customer-detail") + "?memberId=\(memberID)"
+        if let clubID { link += "&clubId=\(clubID)" }
+        return link
     }
 }
