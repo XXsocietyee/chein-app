@@ -188,9 +188,9 @@ struct GameRecapPage: View {
         HStack {
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
             Spacer()
-            Text(t("本局回顾", "Game recap")).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
+            Text(t("本局回顾", "Run recap")).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinColor.textPrimary)
             Spacer()
-            L05RecapShare(title: t("外滩夜行计划", "Bund Night Walk"), subtitle: t("本局回顾", "Game recap"))
+            L05RecapShare(title: t("外滩夜行计划", "Bund Night Walk"), subtitle: t("本局回顾", "Run recap"))
         }
         .padding(.horizontal, 12)
     }
@@ -428,7 +428,7 @@ struct GameRecapPage: View {
                 CheinCapsuleButton(t("完成", "Done")) { finish() }
                 HStack(spacing: 10) {
                     CheinCapsuleButton(t("再看一遍", "Watch again"), kind: .secondary, haptic: .light) { page.wrappedValue = 0 }
-                    L05RecapShareButton(title: t("外滩夜行计划", "Bund Night Walk"), subtitle: t("本局回顾 · 弄堂考古家", "Game recap · Lane archaeologist"))
+                    L05RecapShareButton(title: t("外滩夜行计划", "Bund Night Walk"), subtitle: t("本局回顾 · 弄堂考古家", "Run recap · Lane archaeologist"))
                 }
             }
         }
@@ -658,7 +658,7 @@ struct CrewDiaryPage: View {
             L05Status(
                 symbol: "person",
                 title: CheinCopy(zh: "登录后查看城市日记", en: "Sign in to see the city diary"),
-                detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Log in to Chein to sync your Tickets wallet, clubs, and city stamps"),
+                detail: CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your ticket wallet, clubs, and city stamps"),
                 actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                 boxed: true
             ) { l05.open("login") }
@@ -668,7 +668,7 @@ struct CrewDiaryPage: View {
     }
 
     private var subtitle: some View {
-        Text(t("12月14日 – 12月20日 · 第 51 周", "Dec 14 – Dec 20 · week 51"))
+        Text(t("12月14日 – 12月20日 · 第 51 周", "Dec 14 – Dec 20 · Week 51"))
             .font(.chein(.subhead))
             .foregroundStyle(CheinColor.textSecondary)
     }

@@ -36,10 +36,12 @@ struct L17MyProjects: View {
         tab == 1 ? "activity" : tab == 2 ? "template" : "topic"
     }
 
-    private func load(_ tab: Int) async {
-        guard let provider, provider.l17SignedIn else { return }
+    /// False when the read failed.
+    @discardableResult
+    private func load(_ tab: Int) async -> Bool {
+        guard let provider, provider.l17SignedIn else { return true }
         let kind = Self.kind(tab)
-        if tab == 2, U3MyProjectsTemplatesGate.enabled { return }
+        if tab == 2, U3MyProjectsTemplatesGate.enabled { return true }
         if L17LiveCache.projects[kind] == nil { livePhase[tab] = "loading" }
         switch await provider.l17MyProjects(kind: kind) {
         case .loaded(let rows):
@@ -51,9 +53,11 @@ struct L17MyProjects: View {
             livePhase[tab] = "normal"
         case .failed:
             livePhase[tab] = L17LiveCache.projects[kind] == nil ? "error" : "normal"
+            return false
         case .loading:
             break
         }
+        return true
     }
 
     /// The list read again after a write: the rows, or nil when the read failed (the tab then shows 加载失败 with 重试).
@@ -83,7 +87,7 @@ struct L17MyProjects: View {
             if phase != "signed-out" && phase != "no-permission" {
                 // proto `ui.seg(['主题', '活动', '模板'])` on the card fill with the underline thumb (12-20 pair), the
                 // same strip as 收益明细 / 分析.
-                L17EarnSegment(titles: [L17Copy("主题", "Topics"), L17Copy("活动", "Events"), L17Copy("模板", "Templates")], selection: $tab, filled: true)
+                L17EarnSegment(titles: [L17Copy("主题", "Themes"), L17Copy("活动", "Events"), L17Copy("模板", "Templates")], selection: $tab, filled: true)
                     .padding(.horizontal, L17Metric.inset)
                     .padding(.top, CheinRadius.xs / 2)
             }
@@ -263,7 +267,7 @@ struct L17MyProjects: View {
         case 2:
             return L17ProjStateBox(symbol: "sparkle", title: L17Copy("还没有模板", "No templates yet"), actionTitle: L17Copy("做一个玩法", "Make a game")) { session.go("publish-template") }
         default:
-            return L17ProjStateBox(symbol: "flag", title: L17Copy("还没有主题", "No topics yet"), actionTitle: L17Copy("发布主题", "Publish a topic")) { session.go("publish-topic") }
+            return L17ProjStateBox(symbol: "flag", title: L17Copy("还没有主题", "No themes yet"), actionTitle: L17Copy("发布主题", "Publish a theme")) { session.go("publish-topic") }
         }
     }
 
@@ -290,7 +294,7 @@ struct L17MyProjects: View {
 
     /// projects.js topicTplCard as an `.r2-row`: thumb, title, 主题模板, chevron.
     private func topicTemplateRow(_ item: L17Project, line: Bool) -> some View {
-        L17ProjRow(title: item.title, subtitle: L17Copy("主题模板", "Topic template"), line: line, action: {
+        L17ProjRow(title: item.title, subtitle: L17Copy("主题模板", "Theme template"), line: line, action: {
             // projects.js topicTplCard: push topic-template-detail { id: t.id }; an id the
             // shelf does not know (tt1, tt-pj…) opens the default theme, like findTopicAny.
             L17TplHandoff.themeID = item.id
@@ -361,7 +365,8 @@ struct L17MyProjects: View {
     private func refresh() async {
         if tab == 2, U3MyProjectsTemplatesGate.enabled { NotificationCenter.default.post(name: U3MyProjectsTemplatesRefresh.name, object: nil); return }
         if provider != nil {
-            await load(tab)
+            // The rows stay after a failed read; the page says so.
+            if !(await load(tab)), !Task.isCancelled, livePhase[tab] == "normal" { session.report(L17Refresh.failed) }
             return
         }
         try? await Task.sleep(for: .milliseconds(900))
@@ -463,6 +468,26 @@ struct L17MyProjects: View {
 
 // MARK: - live card writes
 
+/// The reason of a refused write: the server's (or the app's own) sentence when a reader can use it, else our general
+/// line. A Chinese sentence is for the Chinese page only; a code or a raw error never shows.
+enum L17Reason {
+    static func words(_ message: String?, else general: CheinCopy) -> CheinCopy {
+        let text: String = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let low: String = text.lowercased()
+        guard !text.isEmpty, text.count <= 80, !low.contains("exception"), !low.contains("error") else { return general }
+        if hasChinese(text) { return CheinCopy(zh: text, en: general.en) }
+        guard let first = text.first, first.isUppercase, text.contains(" "), !text.contains("(") else { return general }
+        return CheinCopy(zh: general.zh, en: text)
+    }
+
+    /// True when the text holds a CJK ideograph.
+    static func hasChinese(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }
+    }
+}
+
 /// What a page says after a live card write, decided after the list was read again: only a server "done" or a re-read
 /// that shows the change says done; a re-read with the old state says the write failed (with the server's own
 /// sentence when it refused); a re-read that fails too says the result is not confirmed.
@@ -485,11 +510,10 @@ enum L17ProjWrite {
         case .failed:
             return L17Copy("结果待确认", "Result not confirmed")
         case .unchanged:
-            if case .failed(let message) = result {
-                let text: String = message.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty { return L17Copy(text, text) }
-            }
-            return L17Copy("操作失败，请重试", "Couldn't finish. Please try again")
+            // Why it was refused, when the answer says so; else our general line.
+            var reason: String?
+            if case .failed(let message) = result { reason = message }
+            return L17Reason.words(reason, else: L17Copy("操作失败，请重试", "Couldn't finish. Please try again"))
         }
     }
 
@@ -682,18 +706,31 @@ enum L17ProjOps {
     static func cancelDialog(_ project: L17Project) -> L17Dialog {
         let sold = project.sold > 0 ? project.sold : project.signups
         let activity = project.kind == "activity"
+        // No count from the server: the message names no number (never 0).
+        let known: Bool = project.signupsKnown || project.sold > 0
         return L17Dialog(
             title: activity
                 ? L17Copy("取消这场活动并退款？", "Cancel this event and refund?")
                 : L17Copy("取消「\(project.title.zh)」并退款？", "Cancel “\(project.title.en)” and refund?"),
             message: activity
-                ? L17Copy("将给 \(sold) 位已付款玩家全额退款，不可撤销。活动同时下架。", "\(sold) paid players will be fully refunded. This can't be undone. The event is also unpublished.")
-                : L17Copy("将给 \(sold) 位已付款玩家全额退款，不可撤销。主题同时停售，名下场次一并取消。", "\(sold) paid players will be fully refunded. This can't be undone. The theme is also taken off sale and its sessions are canceled."),
+                ? (known
+                    ? L17Copy("将给 \(sold) 位已付款玩家全额退款，不可撤销。活动同时下架。", "\(sold) paid players will be fully refunded. This can't be undone. The event is also unpublished.")
+                    : L17Copy("将给已付款玩家全额退款，不可撤销。活动同时下架。", "Paid players will be fully refunded. This can't be undone. The event is also unpublished."))
+                : (known
+                    ? L17Copy("将给 \(sold) 位已付款玩家全额退款，不可撤销。主题同时停售，名下场次一并取消。", "\(sold) paid players will be fully refunded. This can't be undone. The theme is also taken off sale and its sessions are canceled.")
+                    : L17Copy("将给已付款玩家全额退款，不可撤销。主题同时停售，名下场次一并取消。", "Paid players will be fully refunded. This can't be undone. The theme is also taken off sale and its sessions are canceled.")),
             confirmTitle: L17Copy("取消并退款", "Cancel and refund"),
             cancelTitle: L17Copy("取消", "Cancel"),
             destructive: true,
             confirmID: "confirm-cancel-\(project.id)"
         )
+    }
+
+    /// project-detail's status from the row's: the approved page knows the on-sale and unlisted ones (anything else reads
+    /// 进行中 there); a live row keeps its own (已结束, 未开始, 状态未知), never 售票中 for a route that is not on sale.
+    static func detailStatus(base: String, live: Bool) -> String {
+        if ["进行中", "报名中", "已上架", "已下架"].contains(base) { return base }
+        return live ? base : "进行中"
     }
 
     /// Prototype `PSTATE`: a topic card opens project-detail in the state that matches its status.
@@ -923,8 +960,11 @@ struct L17TemplateCard: View {
                         .contentTransition(.opacity)
                         .animation(CheinMotion.push, value: market)
                 }
-                L17Text(L17Copy("\(project.uses) 次引用 · \(project.minutes) 分钟", "\(project.uses) uses · \(project.minutes) min"), style: .footnote, color: CheinColor.textTertiary)
-                    .monospacedDigit()
+                // `api/project/my` sends no uses or minutes: a live row leaves the line out (never 0).
+                if !liveRow {
+                    L17Text(L17Copy("\(project.uses) 次引用 · \(project.minutes) 分钟", "\(project.uses) uses · \(project.minutes) min"), style: .footnote, color: CheinColor.textTertiary)
+                        .monospacedDigit()
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             L17ProjChevron()
@@ -1188,8 +1228,7 @@ struct L17ProjectDetail: View {
         case "draft": return "草稿"
         case "empty": return "进行中"
         default:
-            let base = baseStatus ?? project.status
-            return ["进行中", "报名中", "已上架", "已下架"].contains(base) ? base : "进行中"
+            return L17ProjOps.detailStatus(base: baseStatus ?? project.status, live: liveMode)
         }
     }
 
@@ -1367,7 +1406,7 @@ struct L17ProjectDetail: View {
             }
             .padding(.horizontal, 6)
             .padding(.bottom, 22)
-            L17Text(liveMode ? L17Copy("主办", "Host") : L17Copy("主办 · 城市定向", "Host · City orienteering"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+            L17Text(liveMode ? L17Copy("主办", "Organizer") : L17Copy("主办 · 城市定向", "Organizer · City Orienteering"), style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
                 .padding(.bottom, 6)
             Text(project.title.text(lang))
                 .font(.cheinSerif(32, relativeTo: .largeTitle))
@@ -1431,8 +1470,8 @@ struct L17ProjectDetail: View {
         switch status {
         case "审核中": return CheinColor.warning
         case "未通过": return CheinColor.destructive
-        case "草稿", "已下架": return CheinColor.textTertiary
-        default: return CheinColor.success
+        case "进行中", "报名中", "已上架": return CheinColor.success
+        default: return CheinColor.textTertiary
         }
     }
 
@@ -1544,11 +1583,13 @@ struct L17ProjectDetail: View {
     /// A live row shows only the counts it carries (no income or partner figures).
     private var metrics: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // A section without any figure is left out.
+            if project.signupsKnown || project.viewsKnown {
             L17ProjSection(title: L17Copy("概览", "Overview"), trailing: L17Copy("结算", "Payouts")) { session.go("earnings") }
             metricRow([
                 // Live: the count only (the customer sheet is a sample).
-                L17ProjStat(value: soldCount.description, label: L17Copy("报名", "Sign-ups"), run: liveMode ? nil : ({ session.show(.customers) } as () -> Void)),
-                L17ProjStat(value: status == "草稿" ? "0" : "\(project.views)", label: L17Copy("浏览", "Views")) {
+                project.signupsKnown ? L17ProjStat(value: soldCount.description, label: L17Copy("报名", "Sign-ups"), run: liveMode ? nil : ({ session.show(.customers) } as () -> Void)) : nil,
+                !project.viewsKnown ? nil : L17ProjStat(value: status == "草稿" ? "0" : "\(project.views)", label: L17Copy("浏览", "Views")) {
                     // The live count (`api/project/my`) names no period: no 近 30 天 for it.
                     session.report(liveMode
                         ? L17Copy("浏览 \(project.views) 次", "Viewed \(project.views) times")
@@ -1556,13 +1597,16 @@ struct L17ProjectDetail: View {
                 },
                 liveMode ? nil : L17ProjStat(value: "¥\(L17Data.money(Double(soldCount * project.price)))", label: L17Copy("收入", "Income")) { session.go("income-detail") }
             ])
+            }
+            if project.signupsKnown || !liveMode {
             // Live: no 定价 (no pricing read or write) and 已售份数 is a figure only (订单 lists the player's own orders).
             L17ProjSection(title: L17Copy("售卖", "Sales"), trailing: liveMode ? nil : L17Copy("定价", "Pricing"), top: 28) { session.go("topic-pricing", params: ["id": project.id]) }
             metricRow([
-                L17ProjStat(value: "\(soldCount)", label: L17Copy("已售份数", "Sold"), run: liveMode ? nil : ({ session.go("order-list", params: ["topic": project.id]) } as () -> Void)),
+                project.signupsKnown ? L17ProjStat(value: "\(soldCount)", label: L17Copy("已售份数", "Sold"), run: liveMode ? nil : ({ session.go("order-list", params: ["topic": project.id]) } as () -> Void)) : nil,
                 liveMode ? nil : L17ProjStat(value: "\(live ? 4 : 0)", label: L17Copy("已招节点", "Stops taken")) { session.show(.merchants) },
                 liveMode ? nil : L17ProjStat(value: "\(live ? 1 : 0)", label: L17Copy("合作俱乐部", "Partner clubs")) { session.show(.clubs) }
             ])
+            }
         }
     }
 
@@ -1868,7 +1912,7 @@ struct L17ProjectDetail: View {
             case "detail-player": return livePlayer(action)
             case "detail-share": return canShare ? action : nil
             case "detail-off":
-                guard L17Live.projectWrites else { return nil }
+                guard L17Live.projectWrites, ["进行中", "报名中", "已上架", "已下架"].contains(status) else { return nil }
                 guard status == "已下架" else { return action }
                 // An unlisted route offers 上架 in the same place (no confirm, as on the card).
                 return L17ProjAction(id: "detail-on", title: L17Copy("上架", "Publish"), symbol: "arrow.up.circle") { liveToggle(online: true) }

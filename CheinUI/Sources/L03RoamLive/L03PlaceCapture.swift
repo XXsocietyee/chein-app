@@ -311,10 +311,9 @@ struct L03PhotoCapturePage: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            CheinButton((denied ? L03CaptureCopy.openSettings : L03CaptureCopy.retry).text(lang), kind: .secondary, haptic: .light) {
+            CheinButton((denied ? L03CaptureCopy.openSettings : L03CaptureCopy.retry).text(lang), kind: .secondary, fitted: true, haptic: .light) {
                 if denied { engine.openSettings() } else { shoot() }
             }
-            .fixedSize()
         }
         .padding(CheinSpace.titleToContent)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -664,8 +663,7 @@ struct L03ScannerPage: View {
     private func card(symbol: String, _ title: CheinCopy, _ line: CheinCopy, action: CheinCopy? = nil, run: (() -> Void)? = nil) -> some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
-                Image(systemName: symbol)
-                    .font(.chein(.title3))
+                L03Glyph(symbol, .title3)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: 56, height: 56)
                     .background(CheinColor.secondaryFill, in: Circle())
@@ -682,8 +680,7 @@ struct L03ScannerPage: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if let action, let run {
-                    CheinButton(action.text(lang), action: run)
-                        .fixedSize()
+                    CheinButton(action.text(lang), fitted: true, action: run)
                         .padding(.top, CheinRadius.xs)
                 }
             }

@@ -116,7 +116,7 @@ struct U3InviteResumePage: View {
                 ProgressView()
                     .controlSize(.large)
                     .tint(CheinColor.textPrimary)
-                    .accessibilityLabel(L01Text.string(CheinCopy(zh: "正在读取", en: "Reading"), lang))
+                    .accessibilityLabel(L01Text.string(CheinCopy(zh: "正在读取", en: "Loading"), lang))
             case .error:
                 Text(model.pasted)
                     .font(.chein(.subhead))
@@ -375,7 +375,7 @@ enum U3InviteResumeCopy {
         switch detail {
         case .team(let name, let joined): CheinCopy(zh: "\(name) · \(joined) 人已加入", en: "\(name) · \(joined) joined")
         case .event(let signedUp): CheinCopy(zh: "活动 · \(signedUp) 人已报名", en: "Event · \(signedUp) signed up")
-        case .theme(let stops): CheinCopy(zh: "主题 · \(stops) 个点位", en: "Theme · \(stops) stops")
+        case .theme(let stops): CheinCopy(zh: "主题 · \(stops) 个点位", en: "Theme · \(stops) \(stops == 1 ? "stop" : "stops")")
         }
     }
 

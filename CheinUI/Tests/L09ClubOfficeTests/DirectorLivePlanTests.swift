@@ -50,7 +50,8 @@ private let recap = L09DirRecapLive(paid: 24, arrived: 18, submitted: 16, comple
     #expect(lines.map { $0.title.zh } == ["第 1 站 外白渡桥", "第 2 站 礼查饭店"])
     let ready = desk(.preparing, stations: [L09DirStationLive(id: 701, name: "外白渡桥", state: .ready, pendingCount: nil, note: nil)],
                      blockers: ["队伍角色未确认"])
-    #expect(L09DirLivePlan.prepWarn(ready) == CheinCopy(zh: "队伍角色未确认", en: "队伍角色未确认"))
+    // The readiness line says what is missing; the English page keeps our own words.
+    #expect(L09DirLivePlan.prepWarn(ready) == CheinCopy(zh: "队伍角色未确认", en: "Not ready to start yet"))
 }
 
 @Test func runningShowsOnlyTheToolsWithAServerBehindThem() {

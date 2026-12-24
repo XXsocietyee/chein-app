@@ -13,7 +13,7 @@ enum L02SNCopy {
     static let notifications = CheinCopy(zh: "通知", en: "Notifications")
     static let settings = CheinCopy(zh: "通知设置", en: "Notification settings")
     static let more = CheinCopy(zh: "更多", en: "More")
-    static let login = CheinCopy(zh: "登录", en: "Log in")
+    static let login = CheinCopy(zh: "登录", en: "Sign in")
     static let refreshed = CheinCopy(zh: "已刷新", en: "Up to date")
     static let markAll = CheinCopy(zh: "全部标为已读", en: "Mark all as read")
     static let markedAll = CheinCopy(zh: "已全部标为已读", en: "All marked as read")
@@ -92,6 +92,9 @@ struct L02SNGlassButton: View {
     var haptic: CheinHaptic = .selection
     /// `.glass-btn` is 44 pt; the saved-card actions (`.home-search-fav .ac .glass-btn`) are 40 pt.
     var size: CGFloat = CheinHit.minimum
+    /// 分享 with a single choice (live): the system share sheet opens at once with this name, text and link, the same as
+    /// the share sheet held; `action` is not called.
+    var share: L02SavedShare? = nil
     let action: () -> Void
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
@@ -99,24 +102,35 @@ struct L02SNGlassButton: View {
     private var hitPad: CGFloat { max(0, (CheinHit.minimum - size) / 2) }
 
     var body: some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            Image(systemName: system)
-                .font(.chein(size < CheinHit.minimum ? .subhead : .body, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: size, height: size)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
-                // A disc smaller than 44 pt keeps its drawn size in the layout but a 44 pt hit area.
-                .padding(hitPad)
-                .contentShape(Rectangle())
-                .padding(-hitPad)
+        Group {
+            if let share {
+                CheinShareNow(title: share.name, text: share.text, link: share.link) { face }
+                    .simultaneousGesture(TapGesture().onEnded { taps += 1 })
+            } else {
+                Button {
+                    taps += 1
+                    action()
+                } label: {
+                    face
+                }
+            }
         }
         .buttonStyle(L02PressStyle(scale: 0.9))
         .accessibilityLabel(Text(label.text(lang)))
         .cheinHaptic(haptic, trigger: taps)
+    }
+
+    private var face: some View {
+        Image(systemName: system)
+            .font(.chein(size < CheinHit.minimum ? .subhead : .body, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(.ultraThinMaterial, in: Circle())
+            .overlay(Circle().stroke(CheinColor.secondaryFill, lineWidth: 0.5))
+            // A disc smaller than 44 pt keeps its drawn size in the layout but a 44 pt hit area.
+            .padding(hitPad)
+            .contentShape(Rectangle())
+            .padding(-hitPad)
     }
 }
 
@@ -126,6 +140,11 @@ struct L02SNBar<Trailing: View>: ViewModifier {
     let title: String
     var large = true
     let onBack: () -> Void
+    /// The trailing buttons bring their own glass disc (`L02SNGlassButton`, `L02TAGlassButton`): iOS 26 must not put
+    /// them in one more capsule (`l02OwnGlass`, as home-feed). A plain button (activity-list ⋯) keeps the bar's glass.
+    var ownGlass = false
+    /// False while the page has no trailing action right now (official events, live): no item, so no empty disc.
+    var showsTrailing = true
     @ViewBuilder var trailing: () -> Trailing
     @Environment(\.l02Pushed) private var pushed
     @Environment(\.cheinPushedPage) private var hostPushed
@@ -139,7 +158,13 @@ struct L02SNBar<Trailing: View>: ViewModifier {
                 if !pushed && !hostPushed {
                     ToolbarItem(placement: .l02Lead) { CheinBackButton(action: onBack) }
                 }
-                if Trailing.self != EmptyView.self {
+                if showsTrailing && Trailing.self != EmptyView.self && ownGlass {
+                    ToolbarItem(placement: .l02Trail) {
+                        HStack(spacing: CheinSpace.cardGap / 2) { trailing() }
+                    }
+                    .l02OwnGlass()
+                }
+                if showsTrailing && Trailing.self != EmptyView.self && !ownGlass {
                     ToolbarItem(placement: .l02Trail) {
                         HStack(spacing: CheinSpace.cardGap / 2) { trailing() }
                     }
@@ -149,8 +174,8 @@ struct L02SNBar<Trailing: View>: ViewModifier {
 }
 
 extension View {
-    func l02SNBar<Trailing: View>(_ title: String, large: Bool = true, onBack: @escaping () -> Void, @ViewBuilder trailing: @escaping () -> Trailing) -> some View {
-        modifier(L02SNBar(title: title, large: large, onBack: onBack, trailing: trailing))
+    func l02SNBar<Trailing: View>(_ title: String, large: Bool = true, ownGlass: Bool = false, showsTrailing: Bool = true, onBack: @escaping () -> Void, @ViewBuilder trailing: @escaping () -> Trailing) -> some View {
+        modifier(L02SNBar(title: title, large: large, onBack: onBack, ownGlass: ownGlass, showsTrailing: showsTrailing, trailing: trailing))
     }
 
     func l02SNBar(_ title: String, large: Bool = true, onBack: @escaping () -> Void) -> some View {

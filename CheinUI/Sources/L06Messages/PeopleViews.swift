@@ -12,10 +12,13 @@ fileprivate enum L06PeopleProfileMetrics {
     static let space = "l06-people-profile"
     /// `.channel-pf-hero` height.
     static let hero: CGFloat = CheinSpace.sectionTop * 14
-    /// `.channel-pf-fade{top:230px;height:240px}`: the fade to the page ground starts at 230 pt and runs 240 pt,
-    /// past the bottom of the 420 pt picture.
+    /// `.channel-pf-fade{top:230px;height:240px}`: the fade to the page ground starts at 230 pt. In the approved page
+    /// the scaled, blurred picture melts into it; here the picture is cut at 420 pt, so the fade reaches the page
+    /// ground (`fadeSolid` of its height) before the picture ends and no edge shows under the tabs.
     static let fade: CGFloat = CheinSpace.sectionTop * 7 + CheinRadius.card - 2
     static let fadeHeight: CGFloat = CheinSpace.sectionTop * 8
+    /// Where in the fade the ground is solid: 0.85 of `hero - fade` (192 pt), about 29 pt above the picture's end.
+    static let fadeSolid: CGFloat = 0.85
     /// `bindHeroTitle`: the nav title fades in after 200 pt of scroll.
     static let heroPast: CGFloat = CheinSpace.rowHeight * 3 + CheinRadius.s + 2
     /// `.channel-pf .ring` (84 pt, r3-pf-1219f).
@@ -157,9 +160,14 @@ struct FriendProfileView: View {
                 .overlay(CheinColor.settingsGround.opacity(0.45))
                 .scaleEffect(1.1)
                 .clipped()
-            LinearGradient(colors: [CheinColor.ground.opacity(0), CheinColor.ground], startPoint: .top, endPoint: .bottom)
+            // Ends in the page's own ground (`CheinColor.ground`, the ZStack behind) before the picture ends.
+            LinearGradient(stops: [
+                .init(color: CheinColor.ground.opacity(0), location: 0),
+                .init(color: CheinColor.ground, location: L06PeopleProfileMetrics.fadeSolid),
+                .init(color: CheinColor.ground, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
                 .frame(maxWidth: .infinity)
-                .frame(height: L06PeopleProfileMetrics.fadeHeight)
+                .frame(height: L06PeopleProfileMetrics.hero - L06PeopleProfileMetrics.fade)
                 .padding(.top, L06PeopleProfileMetrics.fade + pull)
         }
         .frame(maxWidth: .infinity)
@@ -355,6 +363,7 @@ struct FriendProfileView: View {
             }
             .buttonStyle(L06ChannelViewsPressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+            .cheinMenuSource()
         }
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.titleToContent)
@@ -376,7 +385,7 @@ struct FriendProfileView: View {
 
     private var followHint: CheinCopy {
         if blocked { return CheinCopy(zh: "已拉黑，无法关注", en: "Blocked; can't follow") }
-        if signedOut { return CheinCopy(zh: "登录后才能关注", en: "Log in to follow") }
+        if signedOut { return CheinCopy(zh: "登录后才能关注", en: "Sign in to follow") }
         return CheinCopy(zh: "", en: "")
     }
 
@@ -487,7 +496,7 @@ struct FriendProfileView: View {
             L06PeopleGroup {
                 L06PeopleCell(
                     title: CheinCopy(zh: "城市点亮 8%", en: "City lit up 8%"),
-                    subtitle: CheinCopy(zh: "\(L06People.city(person).zh) · 已点亮 21 个街区", en: "\(L06People.city(person).en) · Lit up 21 districts"),
+                    subtitle: CheinCopy(zh: "\(L06People.city(person).zh) · 已点亮 21 个街区", en: "\(L06People.city(person).en) · Lit up 21 blocks"),
                     icon: "medal"
                 ) {
                     session.toast("仅本人可查看详细点亮地图", "Only you can view the detailed lit-up map", haptic: .selection)
@@ -530,7 +539,7 @@ struct FriendProfileView: View {
                 L06PeopleEmpty(
                     icon: "exclamationmark.triangle",
                     title: CheinCopy(zh: "主页加载失败", en: "Couldn't load this profile"),
-                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
+                    detail: L06StateCopy.network,
                     actionTitle: CheinCopy(zh: "重试", en: "Retry")
                 ) {
                     withAnimation(CheinMotion.push) { phase = "normal" }
@@ -849,6 +858,7 @@ struct BlockedUsersView: View {
                         L06PeopleEmpty(icon: "person.crop.circle", title: CheinCopy(zh: "登录后查看黑名单", en: "Sign in to see who you blocked"))
                     } else if liveFailed != nil {
                         L06PeopleEmpty(icon: "exclamationmark.triangle", title: CheinCopy(zh: "黑名单加载失败", en: "Couldn't load blocked list"),
+                                       detail: L06StateCopy.network,
                                        actionTitle: CheinCopy(zh: "重试", en: "Retry")) {
                             Task { await loadLive() }
                         }
@@ -1028,10 +1038,11 @@ struct SocialPrivacyView: View {
                         L06PeopleCell(title: CheinCopy(zh: "谁能评论我的帖文", en: "Who can comment on my posts"), value: commentOptions[comments]) {
                             commentSheet()
                         }
+                        .cheinMenuSource()
                         L06PeopleToggleCell(title: CheinCopy(zh: "在帖文里显示我的城市", en: "Show my city in posts"), separator: true, isOn: $showCity) { _ in
                             session.bump(.selection)
                         }
-                        L06PeopleToggleCell(title: CheinCopy(zh: "允许别人改编我的玩法", en: "Allow others to remix my gameplay"), subtitle: CheinCopy(zh: "注明出处", en: "With credit"), separator: true, isOn: $remix) { _ in
+                        L06PeopleToggleCell(title: CheinCopy(zh: "允许别人改编我的玩法", en: "Allow others to remix my games"), subtitle: CheinCopy(zh: "注明出处", en: "With credit"), separator: true, isOn: $remix) { _ in
                             session.bump(.selection)
                         }
                     }

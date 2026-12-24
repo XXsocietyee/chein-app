@@ -115,7 +115,9 @@ struct L13PillStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(ink)
             .background(fill, in: Capsule())
-            .opacity(dimmed ? 0.35 : (configuration.isPressed ? 0.72 : 1))
+            // A switched-off pill is one fade of the finished button (`CheinButton.disabledOpacity`).
+            .compositingGroup()
+            .opacity(dimmed ? CheinButton.disabledOpacity : (configuration.isPressed ? 0.72 : 1))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
     }

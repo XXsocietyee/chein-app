@@ -31,9 +31,16 @@ class EventReportOpensTests(unittest.TestCase):
         self.share = code(L11 / 'L11LiveShare.swift')
 
     def test_the_more_button_carries_one_system_menu(self):
-        anchor = body(self.share, 'struct L11LiveMenuAnchor: ViewModifier {')
-        self.assertEqual(anchor.count('.cheinActions('), 1)
-        self.assertNotIn('.report', anchor)
+        # Moved for ui/u3-menus-pins-1224 (QA-390, second half): the ⋯ carries no system menu of its own any more; the
+        # menu is the kit host on the page, opened at the ⋯ by its mark, and it opens nothing but the menu.
+        self.assertNotIn('struct L11LiveMenuAnchor', self.share)
+        button = body(self.share, 'struct L11LiveToolButton: View {')
+        self.assertNotIn('.cheinActions(', button)
+        self.assertIn('{ tool = .menu }\n                .cheinMenuSource()', button)
+        tools = body(self.share, 'struct L11LiveTools: ViewModifier {')
+        host = body(tools, '@ViewBuilder private var menuHost: some View {')
+        self.assertIn('CheinActionsHost(actions: menu, onClose: closeMenu)', host)
+        self.assertNotIn('.report', host)
 
     def test_the_reasons_open_in_the_host_that_waits(self):
         tools = body(self.share, 'struct L11LiveTools: ViewModifier {')
@@ -49,7 +56,9 @@ class EventReportOpensTests(unittest.TestCase):
         ask = body(self.share, 'private func askReport() {')
         self.assertIn('L11LiveReport.step(CheinSafety.data)', ask)
         self.assertIn('signIn()', ask)
-        self.assertIn('tool = .report', ask)
+        # 28 on a phone: the reasons were still dropped, so the row waits for the menu like 分享活动.
+        self.assertIn('openAfterMenu(.report)', ask)
+        self.assertNotIn('tool = .report', ask)
         detail = code(L11 / 'L11LiveDetail.swift')
         self.assertIn('L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener, signIn: { go(L11Dest("login")) })', detail)
 
@@ -62,6 +71,14 @@ class EventReportOpensTests(unittest.TestCase):
         self.assertNotIn('else { return }', send)
         rule = body(self.share, 'static func send(')
         self.assertIn('safety.report(.activity(id: number), reason: reason.zh', rule)
+
+    def test_view_my_ticket_names_the_event(self):
+        detail = code(L11 / 'L11LiveDetail.swift')
+        self.assertIn('go(L11Dest("ticket-wallet", params: L11LiveIDs.walletParams(event: id)))', detail)
+        wallet = code(ROOT / 'CheinUI/Sources/L13Orders/TicketViews.swift')
+        self.assertIn('$0.eventID == event', body(wallet, 'static func focusIndex('))
+        live = code(ROOT / 'App/CheinDataL13OrdersLive.swift')
+        self.assertIn('eventID: activity ? row.ownerID.map { String($0) } : nil', live)
 
     def test_the_kit_host_waits_for_a_closing_menu(self):
         kit = code(KIT)

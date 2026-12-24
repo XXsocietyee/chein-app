@@ -297,7 +297,11 @@ struct TopicMerchantApplyScreen: View {
                 icon: "link",
                 title: CheinCopy(zh: "链接已失效", en: "This link no longer works"),
                 button: CheinCopy(zh: "回到承接邀请", en: "Back to invitation")
-            ) { open("topic-merchant-info") }
+            ) {
+                // Back to this topic's invitation: the link's topic goes with it (no id: the page says so itself).
+                let topicID: Int = L18MerchantGate.l18ID(params, "topicId", "topic", "id")
+                open("topic-merchant-info", params: topicID > 0 ? ["topicId": String(topicID)] : [:])
+            }
         case "not-merchant":
             L18Cuv(
                 icon: "storefront.fill",
@@ -321,7 +325,7 @@ struct TopicMerchantApplyScreen: View {
                 .opacity(checkShown ? 1 : 0)
                 .accessibilityHidden(true)
                 L18TpmLabel(copy: edit ? CheinCopy(zh: "修改已保存", en: "Changes saved") : CheinCopy(zh: "报名已提交", en: "Sign-up submitted"), style: .title2, weight: .bold, align: .center)
-                L18TpmLabel(copy: edit ? CheinCopy(zh: "已重新提交审核", en: "Resubmitted for review") : CheinCopy(zh: "主理人确认后生效，预计 1–3 天", en: "Takes effect after the club manager confirms, usually 1–3 days"), style: .subhead, color: CheinColor.textSecondary, align: .center)
+                L18TpmLabel(copy: edit ? CheinCopy(zh: "已重新提交审核", en: "Resubmitted for review") : CheinCopy(zh: "主理人确认后生效，预计 1–3 天", en: "Takes effect after the host confirms, usually 1–3 days"), style: .subhead, color: CheinColor.textSecondary, align: .center)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                     L18TpmLabel(copy: topicTitleCopy, style: .body, weight: .semibold)
                     L18TpmWrap(spacing: CheinRadius.s - 2) {
@@ -398,7 +402,7 @@ struct TopicMerchantApplyScreen: View {
                         top: false
                     ) {
                         if liveEditID != nil {
-                            report(CheinCopy(zh: "修改报名时不能更改日期，如需调整请联系主办方", en: "Dates can't be changed when editing. Contact the organizer to adjust them."))
+                            report(CheinCopy(zh: "修改报名时不能更改日期，如需调整请联系主办方", en: "Dates can't be changed when editing. Contact the organizer to adjust them"))
                             return
                         }
                         calA = startDay
@@ -437,7 +441,8 @@ struct TopicMerchantApplyScreen: View {
                 if busy {
                     L18TpmBusyPill(label: submitTitle)
                 } else {
-                    CheinCapsuleButton(submitTitle.text(lang), haptic: firstProblem == nil ? .success : .warning) {
+                    // Success plays only once the server has answered (`doneTick`); the tap itself is a plain press.
+                    CheinCapsuleButton(submitTitle.text(lang), haptic: firstProblem == nil ? .medium : .warning) {
                         if let reason = firstProblem {
                             withAnimation(CheinMotion.glass) { touched = true }
                             report(reason)
@@ -468,7 +473,7 @@ struct TopicMerchantApplyScreen: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 L18TpmLabel(copy: nodeCopy, style: .body, weight: .semibold)
-                L18TpmLabel(copy: CheinCopy(zh: "\(topicTitleCopy.zh) · \(chapterTitleCopy.zh)", en: "\(topicTitleCopy.en) · \(chapterTitleCopy.en)"), style: .subhead, color: CheinColor.textSecondary)
+                L18TpmLabel(copy: L18MerchantLine.join(topicTitleCopy, chapterTitleCopy), style: .subhead, color: CheinColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1116,8 +1121,7 @@ struct TopicMerchantApplyScreen: View {
         }
         photoUploading = false
         if failed > 0 {
-            let text: String = message ?? "上传失败"
-            report(CheinCopy(zh: text, en: message ?? "Upload failed"))
+            report(L18Reason.words(message, else: CheinCopy(zh: "上传失败", en: "Upload failed")))
         } else {
             pickTick += 1
         }
@@ -1147,20 +1151,19 @@ struct TopicMerchantApplyScreen: View {
         let result: L18MerchantApplyResult = await data.l18SubmitMerchantApply(draft)
         guard live == "submitting" else { return }
         switch result {
-        case .submitted(let message):
+        case .submitted:
+            // The success screen says it; no server sentence on top.
             withAnimation(CheinMotion.pop) { live = "success" }
             doneTick += 1
-            if let message, !message.isEmpty { report(CheinCopy(zh: message, en: message)) }
         case .signedOut:
             signInResume = "normal"
             live = "signed-out"
         case .invalid(let message), .failed(let message):
             withAnimation(CheinMotion.pop) { live = "normal" }
-            let text: String = message ?? "报名没有提交成功，请稍后重试"
-            report(CheinCopy(zh: text, en: message ?? "The sign-up didn't go through. Try again later."))
+            report(L18Reason.words(message, else: CheinCopy(zh: "报名没有提交成功，请稍后重试", en: "The sign-up didn't go through. Try again later")))
         case .unknown:
             withAnimation(CheinMotion.pop) { live = "normal" }
-            report(CheinCopy(zh: "报名结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The sign-up result isn't confirmed yet. Check hosting progress later instead of resubmitting."))
+            report(CheinCopy(zh: "报名结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The sign-up result isn't confirmed yet. Check hosting progress later instead of resubmitting"))
         }
     }
 
@@ -1184,20 +1187,18 @@ struct TopicMerchantApplyScreen: View {
         let result: L18MerchantApplyResult = await data.l18SubmitMerchantEdit(registrationID: registrationID, draft: draft)
         guard live == "submitting" else { return }
         switch result {
-        case .submitted(let message):
+        case .submitted:
             withAnimation(CheinMotion.pop) { live = "review" }
             doneTick += 1
-            if let message, !message.isEmpty { report(CheinCopy(zh: message, en: message)) }
         case .signedOut:
             signInResume = "normal"
             live = "signed-out"
         case .invalid(let message), .failed(let message):
             withAnimation(CheinMotion.pop) { live = "normal" }
-            let text: String = message ?? "修改没有保存成功，请稍后重试"
-            report(CheinCopy(zh: text, en: message ?? "The changes weren't saved. Try again later."))
+            report(L18Reason.words(message, else: CheinCopy(zh: "修改没有保存成功，请稍后重试", en: "The changes weren't saved. Try again later")))
         case .unknown:
             withAnimation(CheinMotion.pop) { live = "normal" }
-            report(CheinCopy(zh: "修改结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The result isn't confirmed yet. Check hosting progress later instead of resubmitting."))
+            report(CheinCopy(zh: "修改结果未确认，请稍后在承接进度里查看，不要重复提交", en: "The result isn't confirmed yet. Check hosting progress later instead of resubmitting"))
         }
     }
 
@@ -1229,4 +1230,16 @@ struct TopicMerchantApplyScreen: View {
 
 #Preview("topic-merchant-apply") {
     TopicMerchantApplyScreen(state: "normal")
+}
+
+/// `topic · chapter` with a missing side left out (never a leftover dot).
+enum L18MerchantLine {
+    static func join(_ a: CheinCopy, _ b: CheinCopy) -> CheinCopy {
+        func line(_ parts: [String]) -> String {
+            parts.map { (part: String) -> String in part.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { (part: String) -> Bool in !part.isEmpty }
+                .joined(separator: " · ")
+        }
+        return CheinCopy(zh: line([a.zh, b.zh]), en: line([a.en, b.en]))
+    }
 }

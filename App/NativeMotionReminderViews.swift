@@ -318,7 +318,6 @@ extension NativeStepsHostView {
             if segment["openFrom"].text != nil || segment["openTo"].text != nil {
                 Text("playkitLegacy.window.range \(clock(segment["openFrom"].text)) \(clock(segment["openTo"].text))")
                     .font(.body.weight(.medium)).monospacedDigit()
-                    .foregroundStyle(.tint)
                     .accessibilityIdentifier("nativePlatform.reminder.range")
             }
             if let window = stage?.window, !window.openNow {
@@ -330,8 +329,9 @@ extension NativeStepsHostView {
                 }
                 .onChange(of: window.countdownSeconds == 0, initial: true) { _, reached in if reached { reachedOpening() } }
                 .accessibilityIdentifier("nativePlatform.reminder.countdown")
-            } else if stage?.window == nil {
-                // MP always shows the clock and 后开播 · 到点提醒我, even before a window has been read.
+            } else if stage != nil, stage?.window == nil {
+                // MP always shows the clock and 后开播 · 到点提醒我, even before a window has been read
+                // (not when there is no reminder service: that part is hidden, games lead 12-24).
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .lastTextBaseline, spacing: CYSpacing.sm) { countdown(nil); afterLabel }
                     VStack(alignment: .leading, spacing: CYSpacing.xs) { countdown(nil); afterLabel }
@@ -341,8 +341,12 @@ extension NativeStepsHostView {
             // Legacy subscribed is deliberately neither read nor written here.
             if let stage {
                 if let window = stage.window, window.openNow {
-                    Label("nativePlatform.reminder.open", systemImage: "clock")
-                        .foregroundStyle(CYColor.successText)
+                    // Page standard: ink text; only the clock icon is green.
+                    Label {
+                        Text("nativePlatform.reminder.open")
+                    } icon: {
+                        Image(systemName: "clock").foregroundStyle(CYColor.successText)
+                    }
                 }
                 if let scheduled = stage.scheduled {
                     Label("playkit.window.subscribed", systemImage: "bell.badge")
@@ -354,8 +358,9 @@ extension NativeStepsHostView {
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("nativePlatform.reminder.cancel", role: .destructive) { stage.cancel() }
-                        .buttonStyle(.cy(.destructive))
+                    // Cancelling a reminder is not an error: grey secondary, not red.
+                    Button("nativePlatform.reminder.cancel") { stage.cancel() }
+                        .buttonStyle(.cy(.secondary))
                         .accessibilityIdentifier("nativePlatform.reminder.cancel")
                 } else {
                     Button { reviewed = stage.window } label: {
@@ -366,7 +371,7 @@ extension NativeStepsHostView {
                         .accessibilityIdentifier("nativePlatform.reminder.enable")
                 }
                 if let issue = readIssue ?? stage.issue {
-                    Text(LocalizedStringKey("nativePlatform.issue." + issue.rawValue))
+                    Text(LocalizedStringKey(Self.issueKey(issue)))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("nativePlatform.reminder.issue")
@@ -376,22 +381,14 @@ extension NativeStepsHostView {
                     LabeledContent("nativePlatform.reminder.next") { Text(verbatim: formatted(window.nextOpenAt, zone: window.timeZone)).monospacedDigit() }
                         .font(.footnote)
                 }
-                Text("nativePlatform.reminder.boundary")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 Button { Task { await refresh() } } label: {
-                    Label("nativePlatform.reminder.refresh", systemImage: "arrow.clockwise")
+                    Label("playkit.window.refresh", systemImage: "arrow.clockwise")
                 }
                     .buttonStyle(.plain)
                     .disabled(!active)
                     .accessibilityIdentifier("nativePlatform.reminder.refresh")
-            } else {
-                Label("nativePlatform.disabled", systemImage: "lock.shield")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("nativePlatform.reminder.disabled")
             }
+            // No reminder service: the reminder part is hidden (no 此功能暂不可用 dead end); the window title and hours stay.
         }
         .transaction { if reduceMotion { $0.disablesAnimations = true } }
         .task(id: "\(advanced.activityID):\(advanced.topicID):\(advanced.nodeID)") {
@@ -436,6 +433,16 @@ extension NativeStepsHostView {
                 }
                 .cySheet()
             }
+        }
+    }
+    /// Page standard: service and data failures read 加载失败 / 网络异常，请稍后重试; lines the player can act on stay.
+    /// The shared `nativePlatform.issue.*` copy is left as it is for the step counter.
+    nonisolated static func issueKey(_ issue: NativePlatformIssue) -> String {
+        switch issue {
+        case .network: return "playkit.error.network"
+        case .invalidContract, .disabled, .purposeMissing, .unsupported, .reset, .expired, .staleSession, .unknownResult:
+            return "mp.common.loadFailed"
+        default: return "nativePlatform.issue." + issue.rawValue
         }
     }
     private func serverText(_ key: String) -> String? {

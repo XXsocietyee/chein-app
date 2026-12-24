@@ -20,6 +20,8 @@ struct ClubCustomer: Identifiable {
     /// A row read from the server (wave 2): no sample avatar, and the server decides whether 拨打 is offered.
     var live: Bool = false
     var liveCallable: Bool = false
+    /// The server's picture of a live customer (the mark shows the initial without one).
+    var avatarURL: String? = nil
 
     var showsCall: Bool { live ? liveCallable : phone.zh.contains("*") }
 
@@ -492,10 +494,12 @@ struct CustomersScreen: View {
     private func customerRow(_ customer: ClubCustomer) -> some View {
         Button {
             searchFocused = false
-            office.open(CheinLink.to("club-customer-detail") + "?memberId=\(customer.id)")
+            office.open(customer.live
+                ? L09CustomersLive.detailLink(memberID: customer.id, clubID: liveClubID)
+                : CheinLink.to("club-customer-detail") + "?memberId=\(customer.id)")
         } label: {
             HStack(alignment: .center, spacing: CheinRadius.s) {
-                OfficeMark(name: customer.name.zh, diameter: CheinHit.minimum, avatar: customer.avatar)
+                OfficeMark(name: customer.name.zh, diameter: CheinHit.minimum, avatar: customer.avatar, remote: customer.avatarURL)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                     Text(customer.name.text(lang))
                         .font(.chein(.subhead, weight: .semibold))

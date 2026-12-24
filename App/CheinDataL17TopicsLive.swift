@@ -471,24 +471,13 @@ enum L17TopicsLiveFormat {
         return L17LiveRun(id: row.sessionID, result: result, endedAt: ended, hasTime: hasTime, scene: row.sceneName, summary: row.summary)
     }
 
-    static func dateLabel(_ raw: String?) -> (zh: String, en: String) {
-        let date: Date?
+    /// 今天 / 昨天 / `12月3日` in the phone's zone (the server's text is China time); nothing for an unreadable value.
+    static func dateLabel(_ raw: String?, now: Date = Date(), zone: TimeZone = .current) -> (zh: String, en: String) {
         switch BeijingServerTime(raw) {
-        case .instant(let value): date = value
-        case .calendarDay(let text): date = day(text)
-        case .unknown: date = nil
+        case .instant(let value): return L17LiveDay.label(value, timed: true, now: now, zone: zone)
+        case .calendarDay(let text): return L17LiveDay.label(day(text), timed: false, now: now, zone: zone)
+        case .unknown: return ("", "")
         }
-        guard let date else { return (raw ?? "", raw ?? "") }
-        let calendar = beijing
-        if calendar.isDate(date, inSameDayAs: Date()) { return ("今天", "Today") }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: Date()), calendar.isDate(date, inSameDayAs: yesterday) {
-            return ("昨天", "Yesterday")
-        }
-        let month = calendar.component(.month, from: date)
-        let day = calendar.component(.day, from: date)
-        let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        let en = (1...12).contains(month) ? "\(names[month - 1]) \(day)" : ""
-        return ("\(month)月\(day)日", en)
     }
 
     static func eventTitle(_ event: Int?) -> String {
@@ -584,31 +573,26 @@ enum L17TopicsLiveFormat {
         (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// "yyyy-MM-dd HH:mm" (or the day) of a server time; empty when absent.
-    static func shortTime(_ raw: String?) -> String {
-        let text = trimmed(raw)
-        return text.count > 16 ? String(text.prefix(16)) : text
-    }
-
-    static func project(_ row: CreatorContentProject) -> L17LiveProject {
-        let start = shortTime(row.startTime)
-        let end = shortTime(row.endTime)
-        let when: String
-        if !start.isEmpty && !end.isEmpty { when = "\(start) – \(end)" }
-        else { when = start.isEmpty ? end : start }
+    static func project(_ row: CreatorContentProject, zone: TimeZone = .current) -> L17LiveProject {
+        // The approved forms (`12月13日 – 1月31日`, `12月12日 19:30`), China days for a route, an event in the phone's zone.
+        let when: (zh: String, en: String) = L17LiveWhen.label(start: row.startTime, end: row.endTime, kind: row.bizType, zone: zone)
         let invite = row.projectTypeText == CreatorContentProject.pendingChapterInviteTypeText
         return L17LiveProject(id: row.sourceID,
                               kind: row.bizType,
                               title: row.title,
                               state: row.state,
                               stateText: trimmed(row.stateText),
-                              when: when,
+                              when: when.zh,
                               address: row.addressName,
                               signups: max(row.signupCount, 0),
                               views: max(row.viewCount, 0),
                               invite: invite,
                               // As the topic reads take theirs: the first https picture; blank or relative: none.
-                              cover: L17LiveCover.address(row.cover))
+                              cover: L17LiveCover.address(row.cover),
+                              whenEN: when.en,
+                              // A count the server did not send is left out, never shown as 0.
+                              signupsKnown: row.signupCountFact != .unknown,
+                              viewsKnown: row.viewCountFact != .unknown)
     }
 
     /// Yuan rounded up; 0 when absent or not finite.

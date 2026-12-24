@@ -135,6 +135,17 @@ struct ClubDetailPage: View {
         sheet = nil
     }
 
+    /// QA-390: a menu row that closes its sheet acts only after the sheet is gone. The system drops, without a word, a
+    /// dialog or sheet that is presented while another one is still closing (举报, 退出俱乐部, 拉黑作者, 分享).
+    private func afterClosing(_ items: [L08DtMenuItem]) -> [L08DtMenuItem] {
+        items.map { (item: L08DtMenuItem) -> L08DtMenuItem in
+            guard item.closes else { return item }
+            return L08DtMenuItem(title: item.title, symbol: item.symbol, destructive: item.destructive, haptic: item.haptic) {
+                afterSheet = item.run
+            }
+        }
+    }
+
     private func popSheet() {
         if !sheetPile.isEmpty { sheetPile.removeLast() }
     }
@@ -2717,7 +2728,7 @@ struct ClubDetailPage: View {
     private var joinBar: some View {
         let pending = role.kind == "pending"
         let title: CheinCopy = {
-            if pending { return CheinCopy(zh: "等待主理人审核", en: "Awaiting club manager review") }
+            if pending { return CheinCopy(zh: "等待主理人审核", en: "Awaiting host review") }
             if joinPhase == 2 { return CheinCopy(zh: "已加入", en: "Joined") }
             if club.joinPolicy == 1 {
                 return roleState == "rejected"
@@ -2814,8 +2825,8 @@ struct ClubDetailPage: View {
                 case .eventMenu(let id): eventMenuSheet(id)
                 case .createTheme: createThemeSheet
                 case .repost(let id): repostSheet(id)
-                case .holdPost(let id): L08DtMenuList(title: nil, items: postHoldItems(id), close: { sheet = nil }, cancels: false)
-                case .holdEvent(let id): L08DtMenuList(title: nil, items: eventHoldItems(id), close: { sheet = nil }, cancels: false)
+                case .holdPost(let id): L08DtMenuList(title: nil, items: afterClosing(postHoldItems(id)), close: { sheet = nil }, cancels: false)
+                case .holdEvent(let id): L08DtMenuList(title: nil, items: afterClosing(eventHoldItems(id)), close: { sheet = nil }, cancels: false)
                 case .photoMore: photoMoreMenu
                 case .directorPick:
                     L08DirectorPick(
@@ -3077,7 +3088,7 @@ struct ClubDetailPage: View {
             L08Text(
                 copy: CheinCopy(
                     zh: "给主理人说一句吧，比如你是谁、想跟哪种局（必填，60 字内）。",
-                    en: "Say a few words to the club manager, such as who you are and what kind of games you want to join (required, within 60 characters)."
+                    en: "Say a few words to the host, such as who you are and what kind of games you want to join (required, within 60 characters)."
                 ),
                 style: .subhead,
                 color: CheinPaper.ink2
@@ -3255,12 +3266,12 @@ struct ClubDetailPage: View {
         if role.joined {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
         }
-        return L08DtMenuList(title: club.name, items: items, close: { sheet = nil })
+        return L08DtMenuList(title: club.name, items: afterClosing(items), close: { sheet = nil })
     }
 
     /// zz-fix: a club post's ⋯ holds its moderation actions (编辑 / 置顶 / 历史 / 删除 / 举报).
     private func postMenuSheet(_ id: String) -> some View {
-        L08DtMenuList(title: CheinCopy(zh: "帖文", en: "Posts"), items: postModerationItems(id), close: { sheet = nil })
+        L08DtMenuList(title: CheinCopy(zh: "帖文", en: "Posts"), items: afterClosing(postModerationItems(id)), close: { sheet = nil })
     }
 
     private func postModerationItems(_ id: String) -> [L08DtMenuItem] {
@@ -3348,7 +3359,7 @@ struct ClubDetailPage: View {
                 guard let safety = CheinSafety.data else { return }
                 Task { @MainActor in
                     let result = await safety.block(memberID: memberID, name: name.zh)
-                    if result == .done { return session.say(CheinCopy(zh: "已拉黑，不再显示 TA 的动态", en: "Blocked. Their posts are hidden.")) }
+                    if result == .done { return session.say(CheinCopy(zh: "已拉黑，不再显示 TA 的动态", en: "Blocked. Their posts are hidden")) }
                     let text = CheinSafety.failureText(result)
                     session.say(CheinCopy(zh: text.zh, en: text.en))
                 }
@@ -3829,7 +3840,7 @@ struct ClubDetailPage: View {
         let event = eventRows.first { $0.id == id }
         return L08DtMenuList(
             title: event?.name ?? CheinCopy(zh: "活动", en: "Events"),
-            items: [
+            items: afterClosing([
                 L08DtMenuItem(title: CheinCopy(zh: "举报活动", en: "Report event")) {
                     if live == nil {
                         go("report", params: ["kind": "activity", "id": id])
@@ -3838,7 +3849,7 @@ struct ClubDetailPage: View {
                         askReport(title: CheinCopy(zh: "举报活动", en: "Report event"), target: Int(id).map { CheinReportTarget.topic(id: $0) })
                     }
                 }
-            ],
+            ]),
             close: { sheet = nil }
         )
     }
@@ -3947,7 +3958,7 @@ struct ClubDetailPage: View {
     private func repostSheet(_ id: String) -> some View {
         L08DtMenuList(
             title: nil,
-            items: [
+            items: afterClosing([
                 L08DtMenuItem(title: CheinCopy(zh: "转发", en: "Repost"), symbol: "arrow.2.squarepath") {
                     if !id.isEmpty { reposted.insert(id) }
                     session.say(CheinCopy(zh: "已转发", en: "Reposted"))
@@ -3955,7 +3966,7 @@ struct ClubDetailPage: View {
                 L08DtMenuItem(title: CheinCopy(zh: "引用", en: "Quote"), symbol: "quote.bubble") {
                     go("post-compose", params: ["quote": id])
                 }
-            ],
+            ]),
             close: { sheet = nil }
         )
     }
@@ -4013,12 +4024,12 @@ struct ClubDetailPage: View {
             session.open(CheinLink.to("login"))
         case .rejected(let message):
             session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
-                ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later."))
+                ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later"))
         case .notSent(let message):
             session.say(message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
-                ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again."))
+                ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again"))
         case .unknown:
-            session.say(CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check."))
+            session.say(CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check"))
         }
     }
 

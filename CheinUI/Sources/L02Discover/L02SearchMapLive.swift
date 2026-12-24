@@ -342,7 +342,7 @@ private struct L02SMPlaceCard: Identifiable {
 
 private enum L02SMCopy {
     static let event = CheinCopy(zh: "活动节点", en: "Event stops")
-    static let shop = CheinCopy(zh: "商家据点", en: "Merchant bases")
+    static let shop = CheinCopy(zh: "商家据点", en: "Merchant spots")
     static let place = CheinCopy(zh: "城市据点", en: "City spots")
     static let offline = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
 
@@ -362,6 +362,8 @@ struct L02SearchMapLive: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
+    @Environment(\.l02Pushed) private var pushed
+    @Environment(\.cheinPushedPage) private var hostPushed
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
 
     @State private var phase: L02SMPhase = .loading
@@ -412,6 +414,12 @@ struct L02SearchMapLive: View {
             mapLayer
             chrome
         }
+        // Back, field and filter are one row in the system bar (the approved `.mtop` row); the map runs behind it.
+        .l02TitleMode(large: false)
+        .toolbar { barItems }
+        #if os(iOS)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        #endif
         .sheet(item: shownSheet, onDismiss: openWaitingCard) { routeSheet($0) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: showArea)
         .animation(reduceMotion ? nil : CheinMotion.glass, value: phase)
@@ -483,7 +491,6 @@ struct L02SearchMapLive: View {
 
     private var chrome: some View {
         VStack(spacing: CheinRadius.s) {
-            topBar
             if offlineKept {
                 offlineBanner
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -495,48 +502,62 @@ struct L02SearchMapLive: View {
             Spacer(minLength: 0)
             bottomControls
         }
+        .padding(.top, CheinRadius.xs - 2)
         .overlay(alignment: .topTrailing) {
+            // Moved up with the row: the same 50 pt under the bar as under the old in-page row.
             layers
                 .padding(.trailing, CheinRadius.s)
-                .padding(.top, CheinHit.minimum + CheinSpace.fieldHeight + (offlineKept ? CheinSpace.rowHeight + CheinRadius.s : 0))
+                .padding(.top, CheinSpace.fieldHeight - CheinRadius.xs + (offlineKept ? CheinSpace.rowHeight + CheinRadius.s : 0))
         }
     }
 
-    private var topBar: some View {
-        HStack(spacing: CheinRadius.xs) {
-            L02Back { session.pop() }
-                .background(.ultraThinMaterial, in: Circle())
-                .accessibilityLabel(Text(L02Copy.back.l02(lang)))
-            HStack(spacing: CheinRadius.xs - 2) {
-                Image(systemName: "magnifyingglass")
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .accessibilityHidden(true)
-                TextField(
-                    "",
-                    text: $query,
-                    prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.textSecondary)
-                )
-                    .font(.chein(.subhead))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .tint(CheinColor.accent)
-                    .submitLabel(.search)
-                    .onSubmit(runSearch)
-                    .accessibilityLabel(Text(L02MCCopy.mapSearchLabel.l02(lang)))
+    /// The lane back only on a lane root (a pushed page has the system back beside the field), the field in the
+    /// middle, the filter trailing. Field and buttons bring their own glass: no second capsule (`l02OwnGlass`).
+    @ToolbarContentBuilder
+    private var barItems: some ToolbarContent {
+        if !pushed && !hostPushed {
+            ToolbarItem(placement: .l02Lead) {
+                L02Back { session.pop() }
+                    .background(.ultraThinMaterial, in: Circle())
+                    .accessibilityLabel(Text(L02Copy.back.l02(lang)))
             }
-            .padding(.horizontal, CheinRadius.s + 2)
-            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum + 2)
-            // zzz-a1-1219f.js `.mtop .searchf{background:rgba(118,104,88,.32)}` over the blur.
-            .background(CheinPaper.searchFillDeep, in: Capsule())
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().stroke(CheinColor.separator, lineWidth: 0.5))
+            .l02OwnGlass()
+        }
+        ToolbarItem(placement: .principal) { searchField }
+            .l02OwnGlass()
+        ToolbarItem(placement: .l02Trail) {
             L02IconButton(system: "line.3.horizontal.decrease", label: L02MCCopy.filterMap, haptic: .light) {
                 route = .filter
             }
             .background(.ultraThinMaterial, in: Circle())
         }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.top, CheinRadius.xs - 2)
+        .l02OwnGlass()
+    }
+
+    private var searchField: some View {
+        HStack(spacing: CheinRadius.xs - 2) {
+            Image(systemName: "magnifyingglass")
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textSecondary)
+                .accessibilityHidden(true)
+            TextField(
+                "",
+                text: $query,
+                prompt: Text(L02MCCopy.mapSearch.l02(lang)).foregroundStyle(CheinColor.textSecondary)
+            )
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinColor.textPrimary)
+                .tint(CheinColor.accent)
+                .submitLabel(.search)
+                .onSubmit(runSearch)
+                .accessibilityLabel(Text(L02MCCopy.mapSearchLabel.l02(lang)))
+        }
+        .padding(.horizontal, CheinRadius.s + 2)
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+        // zzz-a1-1219f.js `.mtop .searchf{background:rgba(118,104,88,.32)}` over the blur.
+        .background(CheinPaper.searchFillDeep, in: Capsule())
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().stroke(CheinColor.separator, lineWidth: 0.5))
     }
 
     /// `P.ui.offline()` with 重试连接: a re-read failed without connection; the last results stay.
@@ -667,8 +688,7 @@ struct L02SearchMapLive: View {
     /// search.js `locerr`: 定位权限未开启 and 去设置, which opens this app's page in Settings.
     private var permissionCard: some View {
         HStack(spacing: CheinRadius.s - 2) {
-            Image(systemName: "mappin")
-                .font(.chein(.body))
+            CheinPin(style: .body)
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
             Text(L02MCCopy.permOff.l02(lang))
@@ -1273,8 +1293,7 @@ private struct L02SMCard: View {
 
     private func meta(_ icon: String, _ text: String) -> some View {
         HStack(spacing: CheinRadius.xs - 2) {
-            Image(systemName: icon)
-                .font(.chein(.footnote))
+            L02Glyph(icon, .footnote)
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
             Text(text)

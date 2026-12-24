@@ -902,7 +902,8 @@ struct RegistrationSheetView: View {
                 // ui-3: the same few words as the Pay with row.
                 L11LiveDockLine(PlayCloseCopy.text("未安装微信", "WeChat not installed", locale), symbol: "exclamationmark.triangle")
                     .accessibilityIdentifier("registration.form.weChatMissing")
-            } else if let reason = footnoteReason(copy), reason != submitFailure?.subtitle {
+            } else if !showsSignupClosedBlock, !(quoteRetryOffered && feeCardOffersRetry), let reason = footnoteReason(copy), reason != submitFailure?.subtitle {
+                // Said once: the closed block and the fee card's 报价加载失败 + 重试 stand on the page already.
                 L11LiveDockLine(reason,
                                 actionTitle: quoteRetryOffered ? appLocalized("registration.sheet.refetchPrice", locale: locale) : nil,
                                 action: quoteRetryAction())
@@ -1236,9 +1237,7 @@ struct RegistrationSheetView: View {
         if case .outcomeUnknown = flow.creationState {
             return RegistrationSubmitFailure(quoteRefusal: false, subtitle: nil)
         }
-        if case .refused = flow.quotePhase {
-            return RegistrationSubmitFailure(quoteRefusal: false, subtitle: nil)
-        }
+        // A price that did not load is no unfinished sign-up: the fee card says 报价加载失败 with 重试.
         return nil
     }
 
@@ -1287,9 +1286,13 @@ struct RegistrationSheetView: View {
         Task { await flow.requestQuote() }
     }
     /// MP baoming.wxml 报名已截止 (cy-empty): page-level, not when sold out (候补 owns that) or already registered.
+    /// While it shows, the dock does not say 报名已截止 a second time.
+    private var showsSignupClosedBlock: Bool {
+        flow.signupClosed && !flow.activity.tickets.isEmpty && flow.selectedTicket?.isSoldOut != true
+            && !RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket).viewerAlreadyRegistered
+    }
     @ViewBuilder private var signupClosedBlock: some View {
-        if flow.signupClosed, flow.selectedTicket?.isSoldOut != true,
-           !RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket).viewerAlreadyRegistered {
+        if showsSignupClosedBlock {
             Section {
                 // Approved `closed` state: 报名已截止 with one action back to the event's other sessions.
                 L11LiveStatus(symbol: "clock",
@@ -1517,10 +1520,14 @@ struct RegistrationSheetView: View {
     private func waitlistStateRow(_ status: RegistrationWaitlistStatus) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             L11LiveStateRow(symbol: Self.waitlistSymbol(status.state),
-                            title: Text(LocalizedStringKey(waitlistTitleKey(status, now: context.date))),
+                            title: waitlistTitle(status, now: context.date),
                             line: waitlistLine(status, now: context.date))
         }
         .registrationKitRow()
+    }
+    private func waitlistTitle(_ status: RegistrationWaitlistStatus, now: Date) -> Text {
+        if status.state == .none { return Text(verbatim: PlayCloseCopy.text("未加入候补", "Not on the waitlist", locale)) }
+        return Text(LocalizedStringKey(waitlistTitleKey(status, now: now)))
     }
     private func waitlistTitleKey(_ status: RegistrationWaitlistStatus, now: Date) -> String {
         if status.state == .offered, let deadline = status.expiresAt, deadline <= now { return "registration.waitlist.state.EXPIRED" }
@@ -1673,9 +1680,16 @@ struct RegistrationSheetView: View {
             }
         } header: { Text(verbatim: PlayCloseCopy.text("费用", "Price", locale)) }
     }
+    /// The fee card shows 报价加载失败 with 重试 (`quoteSection`, a failed load, not a refusal).
+    private var feeCardOffersRetry: Bool {
+        guard flow.quoteEnabled, !flow.isQuoting, case .unavailable = flow.quoteState else { return false }
+        return !quoteRefused
+    }
     private var quoteRefused: Bool {
-        if case .refused = flow.quotePhase { return true }
-        return false
+        // `quotePhase` calls every failure refused; only one with the server's sentence is an answer. With consent
+        // still open the dock asks for that first, a retry could not succeed.
+        if case .unavailable(let issue) = flow.quoteState, issue.serverMessage != nil { return true }
+        return flow.checkoutFooterNotice(paymentReadiness: effectivePaymentReadiness) == .consentBeforePrice
     }
     /// One line with 重试 that reads the quote again (same request as before, `flow.requestQuote()`).
     private func quoteRetryRow(_ text: String) -> some View {

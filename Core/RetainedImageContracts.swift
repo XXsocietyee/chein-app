@@ -85,6 +85,13 @@ public enum RetainedImageOrigin {
         for part in (extra ?? "").split(separator: ",") { add(URL(string: part.trimmingCharacters(in: .whitespacesAndNewlines))) }
         return result
     }
+    /// `uploadOSS` may answer with a plain http address of its own Aliyun OSS bucket. The same object is served over https
+    /// and its signature does not cover the scheme, so only the scheme changes (chengyinhub-xcx upload-client.js); every
+    /// other address stays as sent. The approved origins still decide whether the address is taken (`accepts`).
+    public static func secured(_ raw: String) -> String {
+        raw.replacingOccurrences(of: "^http://([a-z0-9-]+\\.oss-[a-z0-9-]+\\.aliyuncs\\.com)(/)", with: "https://$1$2",
+                                 options: [.regularExpression, .caseInsensitive])
+    }
     public static func accepts(_ url: URL, origins: Set<String>) -> Bool {
         guard url.scheme == "https", let host = url.host, !host.isEmpty, url.user == nil, url.password == nil,
               url.fragment == nil, !url.path.isEmpty, url.path != "/" else { return false }
@@ -142,7 +149,7 @@ import FoundationNetworking
             guard currentScope() == review.scope, token() == auth, !Task.isCancelled, data.count <= 1024 * 1024 else { throw RetainedImageFailure.unknown }
             let envelope = try JSONDecoder().decode(Envelope.self, from: data)
             if (200..<500).contains(status), envelope.code != 200 { throw RetainedImageFailure.rejected(envelope.code, envelope.msg) }
-            guard (200..<300).contains(status), envelope.code == 200, let raw = envelope.url,
+            guard (200..<300).contains(status), envelope.code == 200, let raw = envelope.url.map(RetainedImageOrigin.secured),
                   let url = URL(string: raw), RetainedImageOrigin.accepts(url, origins: approvedOrigins) else { throw RetainedImageFailure.unknown }
             return RetainedUploadedImage(review: review, url: url)
         } catch let error as RetainedImageFailure { throw error }
