@@ -92,5 +92,20 @@ class SignupConfirmsAreSystemAlertsTests(unittest.TestCase):
         self.assertIn('nonRefundableConfirmed = true', d)
 
 
+class PhoneClearLabelTests(unittest.TestCase):
+    """#19: the ⊗ in the phone field clears the number and reads 清除 / Clear."""
+
+    def test_clear_button_label(self):
+        src = read(APP / 'PhoneCountryField.swift')
+        button = src.split('if isFocused && !text.isEmpty {', 1)[1].split('.padding(.horizontal, CYDS.Space.x4)', 1)[0]
+        self.assertIn('text = ""', button)
+        self.assertIn('.accessibilityLabel(Text("liquid.field.clear"))', button)
+        self.assertNotIn('"action.close"', button)
+        strings = read(ROOT / 'Resources/Localizable.xcstrings')
+        entry = strings.split('"liquid.field.clear"', 1)[1][:600]
+        self.assertIn('"清除"', entry)
+        self.assertIn('"Clear"', entry)
+
+
 if __name__ == '__main__':
     unittest.main()

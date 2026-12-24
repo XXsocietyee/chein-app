@@ -219,7 +219,8 @@ struct PhoneCountryField<Field: Hashable>: View {
                         .frame(minWidth: CYDS.Size.touch, minHeight: CYDS.Size.touch)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("action.close"))
+                // Native audit 1224 #19: it clears the number, so VoiceOver says 清除 / Clear, not 关闭.
+                .accessibilityLabel(Text("liquid.field.clear"))
             }
         }
         .padding(.horizontal, CYDS.Space.x4)
