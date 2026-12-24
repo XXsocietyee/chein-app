@@ -603,6 +603,7 @@ struct L01HomeFeed: View {
                     taps += 1
                     session.menu = addressMenu(name: item.name, place: item.place)
                 }
+                .cheinMenuSource()
                 .accessibilityLabel(Text(CheinCopy(zh: "在地图中打开 \(item.place.zh)", en: "Open in Maps: \(item.place.en)").text(lang)))
             }
             .padding(.horizontal, CheinRadius.s)

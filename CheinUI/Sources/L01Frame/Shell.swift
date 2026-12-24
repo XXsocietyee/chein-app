@@ -516,6 +516,7 @@ struct L01ShellBody: View {
             }
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "发布模板", en: "Publish").text(lang)))
+            .cheinMenuSource()
             .padding([.horizontal, .top], CheinSpace.side)
             .padding(.bottom, L01DockInset.plusBottom(safeBottom: safeBottom))
         }
@@ -598,9 +599,9 @@ struct L01ShellBody: View {
         L01SheetScroll(fits: sheet == .share) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack {
-                    if sheetKind(sheet) == .tall { Spacer() }
+                    // Close on the leading side for every sheet height, as the kit's sheets have it (batch 29).
                     CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { session.dismissSheet() }
-                    if sheetKind(sheet) != .tall { Spacer() }
+                    Spacer()
                 }
                 switch sheet {
                 case .qr: qrSheet
@@ -825,6 +826,7 @@ struct ServerInfoSheet: View {
                 HStack(spacing: CheinSpace.cardGap) {
                     quick(CheinCopy(zh: "邀请", en: "Invite")) { session.presentSheet(.invite) }
                     quick(CheinCopy(zh: "通知", en: "Notifications")) { notifyMenu() }
+                        .cheinMenuSource()
                     quick(CheinCopy(zh: "设置", en: "Settings")) { session.open("channel-info", params: ["id": server.id]) }
                 }
                 group([
@@ -1238,16 +1240,22 @@ struct L01Popups: ViewModifier {
                     }]
                 } ?? []
             )
-            .cheinActions(
-                menu?.title?.text(lang),
-                message: menu?.message?.text(lang),
-                isPresented: Binding(get: { active && menu != nil }, set: { if !$0, session.menu?.id == menu?.id { session.menu = nil } }),
-                actions: (menu?.items ?? []).map { item in
-                    CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) {
-                        session.menu = nil
-                        item.action()
-                    }
+            .overlay {
+                // The kit's hosted menu (B), so a menu opened from a `cheinMenuSource()` control opens at that control.
+                if active, let menu {
+                    CheinActionsHost(
+                        menu.title?.text(lang),
+                        message: menu.message?.text(lang),
+                        actions: menu.items.map { item in
+                            CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) {
+                                session.menu = nil
+                                item.action()
+                            }
+                        },
+                        onClose: { if session.menu?.id == menu.id { session.menu = nil } }
+                    )
+                    .id(menu.id)
                 }
-            )
+            }
     }
 }

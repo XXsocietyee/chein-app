@@ -103,17 +103,30 @@ public struct CheinCapsuleField: View {
 /// dark track and light knob; the merchant side the other way round. On iOS it is `CheinSwitch` (a `UISwitch`), so drag,
 /// haptic and VoiceOver "switch button" stay the system's; macOS keeps the tinted SwiftUI switch.
 public struct CheinToggleStyle: ToggleStyle {
-    public init() {}
+    /// Whether a tap on the label or on the empty part of the row toggles the switch too (QA-433). A consent
+    /// (`switchOnly`) toggles on the switch alone.
+    private let rowToggles: Bool
+
+    public init() {
+        self.rowToggles = true
+    }
+
+    /// `rowToggles: false`: only the switch itself toggles (a consent: the usage data row, a safety notice).
+    public init(rowToggles: Bool) {
+        self.rowToggles = rowToggles
+    }
 
     public func makeBody(configuration: Configuration) -> some View {
-        CheinToggleBody(configuration: configuration)
+        CheinToggleBody(configuration: configuration, rowToggles: rowToggles)
     }
 }
 
 private struct CheinToggleBody: View {
     let configuration: ToggleStyleConfiguration
+    let rowToggles: Bool
     @Environment(\.cheinPalette) private var palette
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         #if os(iOS)
@@ -122,7 +135,7 @@ private struct CheinToggleBody: View {
         LabeledContent {
             CheinSwitch(isOn: configuration.$isOn)
         } label: {
-            configuration.label
+            rowLabel
         }
         .accessibilityRepresentation {
             Toggle(configuration).toggleStyle(.switch)
@@ -133,11 +146,29 @@ private struct CheinToggleBody: View {
             .tint(CheinPalette.resolved(palette, scheme: scheme).switchOn)
         #endif
     }
+
+    /// The label over the whole empty part of the row: a tap there toggles (a link or button inside the label keeps its
+    /// own tap, a disabled toggle does nothing). The switch itself is not under this tap, so it never toggles twice.
+    @ViewBuilder private var rowLabel: some View {
+        if rowToggles {
+            configuration.label
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard isEnabled else { return }
+                    configuration.isOn.toggle()
+                }
+        } else {
+            configuration.label
+        }
+    }
 }
 
 extension ToggleStyle where Self == CheinToggleStyle {
-    /// `.toggleStyle(.chein)` — system switch in our token colour.
+    /// `.toggleStyle(.chein)` — system switch in our token colour; a tap on the row toggles it too.
     public static var chein: CheinToggleStyle { CheinToggleStyle() }
+    /// `.toggleStyle(.cheinSwitchOnly)` — the same switch, toggled on the switch alone (a consent).
+    public static var cheinSwitchOnly: CheinToggleStyle { CheinToggleStyle(rowToggles: false) }
 }
 
 // MARK: - CheinButtonStyle

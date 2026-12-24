@@ -112,7 +112,9 @@ struct POIDetailPage: View {
         .l03Back(isRoot: isRoot, enabled: sheet == nil)
         .toolbar {
             // Pictures 27 (poi-detail@error): nothing to share while no place is loaded.
-            if sheet == nil && !["loading", "error", "unavailable", "missing-param"].contains(shown) {
+            // A share must carry the place: this catalog page has no link of its own, so only the preview shares (its
+            // prototype sheet); Release draws no 分享.
+            if sheet == nil && CheinData.samplesAllowed && !["loading", "error", "unavailable", "missing-param"].contains(shown) {
                 ToolbarItem(placement: .l03Trail) {
                     Button { sheet = .share } label: {
                         Image(systemName: "square.and.arrow.up")
@@ -166,6 +168,7 @@ struct POIDetailPage: View {
                         pill(L03Text.navigate.text(lang), symbol: "mappin", on: false)
                     }
                     .buttonStyle(L03L03MapPressStyle())
+                    .cheinMenuSource()
                     tagRow([L03Text.historic, L03Text.free, L03Text.photogenic])
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -277,6 +280,7 @@ struct POIDetailPage: View {
             actionTile(L03Text.navigate.text(lang), symbol: "mappin") {
                 maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true)
             }
+            .cheinMenuSource()
             if CheinCityStampGate.isOpen {
                 actionTile(L03Text.drop.text(lang), symbol: "camera.fill") {
                     camTaps += 1
@@ -292,8 +296,7 @@ struct POIDetailPage: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 // `.r4-act i`: a 14 pt filled accent glyph.
-                Image(systemName: symbol)
-                    .font(.chein(.subhead, weight: .semibold))
+                L03Glyph(symbol, .subhead, weight: .semibold)
                     .foregroundStyle(CheinColor.accent)
                 Text(title)
                     .font(.chein(.footnote, weight: .medium))
@@ -391,6 +394,7 @@ struct POIDetailPage: View {
                 L03R4Row(title: L03Text.address.text(lang), value: L03POICopy.address.text(lang), divider: true)
             }
             .buttonStyle(L03R4RowStyle())
+            .cheinMenuSource()
         }
     }
 
@@ -506,6 +510,7 @@ struct POIDetailPage: View {
         CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
             maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true)
         }
+        .cheinMenuSource()
         .containerRelativeFrame(.horizontal) { width, _ in
             unit == nil ? width - 2 * CheinSpace.side : (width - 2 * CheinSpace.side - CheinRadius.s) / 2.4
         }

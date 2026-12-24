@@ -71,7 +71,7 @@ struct ProfileEditScreen: View {
                 }
                 .padding(.top, showsSave ? 0 : CheinHit.minimum)
                 .ignoresSafeArea(edges: showsSave ? .top : [])
-                AccountNav(trailing: AnyView(AccountIconButton(systemImage: "ellipsis", label: C("更多", "More"), action: more)), hero: true)
+                AccountNav(trailing: AnyView(AccountIconButton(systemImage: "ellipsis", label: C("更多", "More"), action: more).cheinMenuSource()), hero: true)
                     .padding(.horizontal, AccountMetrics.thumbGap)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -263,11 +263,14 @@ struct ProfileEditScreen: View {
                     AccountPhoneJoiningRow()
                 } else {
                     ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, spokenTrailing: spokenPhone, action: phoneEditable ? phoneSheet : nil)
+                        .cheinMenuSource()
                 }
             }
             profileGroup(2) {
                 ProfileLine(title: C("探索作品", "Showcase"), pictures: Array(shown.pics.prefix(3)), trailing: picsTrailing, trailingEmpty: shown.pics.isEmpty && shown.stagedWorkCount == 0, action: picsSheet)
+                    .cheinMenuSource()
                 ProfileLine(title: C("联系二维码", "Contact QR code"), pictures: shown.wechat && L15ALive.data == nil ? [AccountSample.wechatPicture] : [], trailing: wechatTrailing, trailingEmpty: !shown.wechat && !shown.stagedQR, action: wechatSheet)
+                    .cheinMenuSource()
                 ProfileLine(title: C("路线偏好", "Route preferences"), chips: prefChips, trailing: shown.prefs.isEmpty ? C("未填写", "Not set") : nil, trailingEmpty: shown.prefs.isEmpty, action: prefsSheet)
             }
             // proto: the save status sits in a .pad block under the last group, above the sticky 保存.
@@ -365,6 +368,7 @@ struct ProfileEditScreen: View {
                 }
                 .buttonStyle(AccountPressStyle())
                 .accessibilityLabel(Text(hub.text(C("修改头像", "Change avatar"))))
+                .cheinMenuSource()
                 Text(hub.text(displayName))
                     .font(.chein(.title3, weight: .bold))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -410,6 +414,7 @@ struct ProfileEditScreen: View {
                             .background(CheinColor.primaryFill.opacity(AccountMetrics.ruleAlpha), in: CheinRadius.continuous(CheinRadius.s))
                     }
                     .buttonStyle(AccountPressStyle())
+                    .cheinMenuSource()
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.top, 14)
                 }

@@ -1,5 +1,6 @@
 import CheinAssets
 import CheinDesign
+import CheinRoute
 import SwiftUI
 
 /// 漫游 intro pieces from `proto/pages/roam-journey/xcx-roam-root.js` (`banners`, `passport`, `overlayIntro`, the
@@ -535,7 +536,7 @@ struct L01RoamIntroEntrySheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        CheinSheetRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     switch entry.state {

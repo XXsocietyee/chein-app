@@ -40,7 +40,8 @@ struct OfficialRoutesPage: View {
                     }
                 }
             } else if shown == "empty" {
-                L03StateBox(symbol: "tray", title: L03Text.noRoutes.text(lang))
+                // roam.js 395 `xcxArt`: the empty drawing and one line.
+                CheinEmptyArt(L03Text.noRoutes.text(lang))
             } else {
                 list
             }
@@ -302,9 +303,8 @@ struct OfficialRoutePage: View {
                     }
                 }
             } else if shown == "notfound" {
-                L03StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L03Text.gone.text(lang), actionTitle: L03OfficialFixture.otherRoutes.text(lang)) {
-                    chrome.pop()
-                }
+                // roam.js 418 `xcxArt`: the empty drawing and one line, no action (the system back leaves).
+                CheinEmptyArt(L03Text.gone.text(lang))
             } else {
                 detail
             }
@@ -319,7 +319,9 @@ struct OfficialRoutePage: View {
             // R4: the share button sits top-right (nav `right: share`).
             // F10: the share sheet has no real target for a live route (needs a route share link); live hides it.
             // Pictures 27: no share while the route is still loading or failed (the kept head is only its name).
-            if isDetail && L03Wire.data == nil {
+            // A share must carry the route: without a route link only the preview shares (its prototype sheet), and
+            // Release draws no 分享.
+            if isDetail && L03Wire.data == nil && CheinData.samplesAllowed {
                 ToolbarItem(placement: .l03Trail) {
                     Button { present(.share) } label: {
                         Image(systemName: "square.and.arrow.up")
@@ -466,6 +468,7 @@ struct OfficialRoutePage: View {
                 } label: { row }
                 .buttonStyle(L03R4RowStyle())
                 .accessibilityLabel(stopLabel(stop))
+                .cheinMenuSource()
             } else {
                 row.accessibilityElement(children: .combine)
                     .accessibilityLabel(stopLabel(stop))

@@ -828,7 +828,7 @@ struct FEHero: View {
                 ))
             }, haptic: .light) {
                 HStack(spacing: CheinSpace.cardGap) {
-                    Image(systemName: "mappin").foregroundStyle(CheinColor.textSecondary)
+                    CheinPin(style: .footnote).foregroundStyle(CheinColor.textSecondary)
                     Txt("\(node.distance) · 步行可达", en: "\(node.distance) · walkable", style: .footnote, role: .secondary)
                     Spacer(minLength: CheinSpace.side)
                     Txt("导航去这里", en: "Directions to here", weight: .semibold)
@@ -1563,6 +1563,7 @@ struct FreeExplorePage: View {
                     CheinRow(L20Copy.s("嘉澜庭花店 · 待使用").text(lang), subtitle: L20Copy.s("12月14日 14:00").text(lang)) {
                         session.sheet = .reserveActions
                     }
+                    .cheinMenuSource()
                     L20PlayHairline()
                     CheinRow(L20Copy.s("步高里书店 · 已使用").text(lang), subtitle: L20Copy.s("12月8日 16:00").text(lang)) {
                         session.sheet = .exploreReview

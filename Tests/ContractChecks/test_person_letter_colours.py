@@ -21,22 +21,15 @@ IM_REQUESTS = SOURCES / "L06Messages/U3ImRequests.swift"
 IM_REQUESTS_DATA = SOURCES / "L06Messages/U3ImRequestsData.swift"
 POST_KIT = SOURCES / "L06Messages/PostKit.swift"
 POST_VIEWS = SOURCES / "L06Messages/PostViews.swift"
-COLOR = re.compile(r"Color\(red: (\d+) / 255, green: (\d+) / 255, blue: (\d+) / 255\)")
-
-
-def palette(path, start):
-    source = path.read_text(encoding="utf-8")
-    body = source[source.index(start):]
-    body = body[body.index("= [") + 3:]
-    return COLOR.findall(body[:body.index("]")])
 
 
 class PersonLetterColourTests(unittest.TestCase):
     def test_the_two_palettes_are_equal(self):
-        people = palette(PEOPLE, "static let groupColors")
-        channel = palette(CHANNEL, "static let letters")
-        self.assertEqual(len(people), 7)
-        self.assertEqual(people, channel)
+        # Batch 29: both take the kit's one list, so they cannot drift apart.
+        self.assertIn("static let groupColors: [Color] = CheinLetterColor.all\n", PEOPLE.read_text(encoding="utf-8"))
+        self.assertIn("static let letters: [Color] = CheinLetterColor.all\n", CHANNEL.read_text(encoding="utf-8"))
+        kit = (SOURCES / "CheinDesign/CheinTokens.swift").read_text(encoding="utf-8")
+        self.assertIn("public static let all: [Color] = [green, blue, wine, brown, violet, pink, grey]", kit)
 
     def test_the_rule_is_the_member_id_modulo_the_palette(self):
         self.assertIn("Int(memberID.magnitude % UInt(groupColors.count))", PEOPLE.read_text(encoding="utf-8"))
@@ -46,7 +39,6 @@ class PersonLetterColourTests(unittest.TestCase):
         self.assertIn("L06Lists.personColor(memberID: member)", CHAT_PARTS.read_text(encoding="utf-8"))
         self.assertIn("L06Lists.personColor(memberID: conversation.peerID ?? 0)", IMLIST.read_text(encoding="utf-8"))
         self.assertIn("L01ChanLook.person(memberID: $0)", LIVE_PAGE.read_text(encoding="utf-8"))
-
 
     def test_im_new_live_rows(self):
         # Review 12-24 #2: live 新消息 rows were all grey; the peer's member id colours the circle.

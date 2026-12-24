@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 /// The one team invitation the player received, as the prototype draws it (`proto/pages/clubs-b/zz-invite-1219d.js`
@@ -85,7 +86,7 @@ struct L03InviteCardLayer: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .sheet(isPresented: $isPresented) {
-                NavigationStack {
+                CheinSheetRoot {
                     card
                         .toolbar {
                             ToolbarItem(placement: .principal) {

@@ -50,6 +50,22 @@ def kit_colors():
     return {name: (int(r), int(g), int(b)) for name, r, g, b in named}
 
 
+def kit_all():
+    """`CheinLetterColor.all`: the kit's one ordered list, as numbers."""
+    source = KIT.read_text(encoding="utf-8")
+    body = source[source.index("public enum CheinLetterColor {"):]
+    body = body[body.index("public static let all: [Color] = [") + len("public static let all: [Color] = ["):]
+    kit = kit_colors()
+    return [kit[name.strip()] for name in body[:body.index("]")].split(",")]
+
+
+ONE_LIST = {
+    "L06Lists.groupColors": (PEOPLE, "static let groupColors: [Color] = CheinLetterColor.all\n"),
+    "L01ChanLook.letters": (CHANNEL, "static let letters: [Color] = CheinLetterColor.all\n"),
+    "L16G6.letters": (SOURCES / "L16Growth/L16G6Kit.swift", "static let letters: [Color] = CheinLetterColor.all\n"),
+}
+
+
 def named_colors(path, start):
     """A page's list of kit letter colours, as numbers in the page's order."""
     source = path.read_text(encoding="utf-8")
@@ -68,10 +84,9 @@ def function_body(path, signature):
 class LetterCircleContrastTests(unittest.TestCase):
     def test_white_letter_reads_on_every_fixed_letter_colour(self):
         lists = {
-            "L06Lists.groupColors": colors(PEOPLE, "static let groupColors"),
-            "L01ChanLook.letters": colors(CHANNEL, "static let letters"),
             "DiscordPalette.all": colors(DISCORD, "static let green", "static let all"),
             "CheinLetterColor": list(kit_colors().values()),
+            "CheinLetterColor.all": kit_all(),
         }
         for name, values in lists.items():
             self.assertEqual(len(values), 7, name)
@@ -80,11 +95,23 @@ class LetterCircleContrastTests(unittest.TestCase):
                     self.assertGreaterEqual(contrast(WHITE, rgb), MINIMUM)
 
     def test_the_kit_holds_the_same_seven_colours(self):
-        self.assertEqual(set(kit_colors().values()), set(colors(PEOPLE, "static let groupColors")))
+        self.assertEqual(set(kit_colors().values()), set(kit_all()))
+        # The order of #903 (green, blue, wine, brown, violet, pink, grey): pages pick circles by index.
+        self.assertEqual(kit_all(), [(47, 94, 58), (58, 76, 122), (122, 58, 58), (141, 90, 43), (94, 92, 230),
+                                     (194, 24, 91), (85, 85, 85)])
+
+    def test_pages_take_the_kit_list_and_repeat_no_value(self):
+        # Batch 29: messages, the channel page and the leaderboard take the kit's one list; none repeats the numbers.
+        for name, (path, line) in ONE_LIST.items():
+            source = path.read_text(encoding="utf-8")
+            with self.subTest(list=name):
+                self.assertIn(line, source)
+                for rgb in kit_all():
+                    self.assertNotIn("Color(red: %d / 255, green: %d / 255, blue: %d / 255)" % rgb, source)
 
     def test_other_letter_pools_take_the_fixed_colours(self):
         # L11Avatar (hosts on the live event page) and the topic editor's role faces: six of the same colours.
-        fixed = set(colors(PEOPLE, "static let groupColors"))
+        fixed = set(kit_all())
         lists = {
             "L11Avatar.tone": named_colors(SOURCES / "L11Checkout/Chrome.swift", "        let tones = ["),
             "L18 face": named_colors(SOURCES / "L18Publish/TopicEditorScreen.swift", "static let face: [Color]"),
@@ -95,11 +122,15 @@ class LetterCircleContrastTests(unittest.TestCase):
 
     def test_leaderboard_circles_take_all_fixed_colours(self):
         # The leaderboard's podium and list circles are people: the seven fixed colours, in #903's order.
-        board = named_colors(SOURCES / "L16Growth/L16G6Kit.swift", "static let letters: [Color]")
-        self.assertEqual(board, colors(PEOPLE, "static let groupColors"))
+        path, line = ONE_LIST["L16G6.letters"]
+        self.assertIn(line, path.read_text(encoding="utf-8"))
+        self.assertEqual(len(kit_all()), 7)
 
     def test_l01_letters_match_the_live_chat_letter_colours(self):
-        self.assertEqual(colors(CHANNEL, "static let letters"), colors(PEOPLE, "static let groupColors"))
+        for name in ("L01ChanLook.letters", "L06Lists.groupColors"):
+            path, line = ONE_LIST[name]
+            with self.subTest(list=name):
+                self.assertIn(line, path.read_text(encoding="utf-8"))
 
     def test_channel_tints_are_not_status_colours(self):
         for signature in ("static func tint(_ server: String)", "static func personTint(_ who: CheinCopy)"):

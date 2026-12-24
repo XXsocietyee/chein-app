@@ -65,7 +65,7 @@ struct L01RoamSheetFrame<Content: View>: View {
     @State private var height: CGFloat = 320
 
     var body: some View {
-        NavigationStack {
+        CheinSheetRoot {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     L01Text(title)

@@ -225,7 +225,7 @@ struct PlayMerchantPage: View {
                 .padding(.horizontal, CheinSpace.side)
             PlayCard {
                 detailLayout(alignment: .center, spacing: CheinSpace.cardGap) {
-                    Image(systemName: "mappin").foregroundStyle(CheinColor.textPrimary)
+                    CheinPin(style: .body).foregroundStyle(CheinColor.textPrimary)
                     VStack(alignment: .leading, spacing: CheinSpace.cardGap / 4) {
                         Txt("上海市徐汇区永嘉路 291 弄")
                         Txt("今日 10:00–21:00", role: .secondary)
@@ -359,8 +359,7 @@ struct PlayMerchantPage: View {
             #endif
             session.report("上海市徐汇区永嘉路 291 弄 · 已复制")
         }, haptic: .light) {
-            Image(systemName: "mappin")
-                .font(.chein(.body, weight: .semibold))
+            CheinPin(style: .body)
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(minWidth: CheinSpace.rowHeight + CheinSpace.side, minHeight: CheinSpace.cta)
                 .background(CheinColor.secondaryFill, in: Capsule())

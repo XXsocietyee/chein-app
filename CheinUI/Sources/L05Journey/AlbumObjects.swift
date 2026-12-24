@@ -453,8 +453,15 @@ struct ObjectDetailSheet: View {
     /// §ocrow: 52 pt, 14 pt inset, 26 pt tinted dot, value trailing in secondary ink.
     private func row(symbol: String, tone: Color, title: CheinCopy, value: CheinCopy) -> some View {
         HStack(spacing: CheinRadius.s) {
-            Image(systemName: symbol)
-                .font(.chein(.caption, weight: .bold))
+            Group {
+                // p3.js 164: the place row has the HTML's drop pin (`I('pin')`), the kit's `CheinPin`.
+                if symbol == "mappin" {
+                    CheinPin(style: .caption)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.chein(.caption, weight: .bold))
+                }
+            }
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.titleToContent + 2, height: CheinSpace.titleToContent + 2)
                 .background(tone, in: Circle())

@@ -89,6 +89,7 @@ struct TemplateRoot: View {
                     L01IconButton(system: "tray", label: CheinCopy(zh: "我的模板", en: "My templates")) { session.open("my-templates") }
                         .background(.ultraThinMaterial, in: Circle())
                     L01IconButton(system: "plus", label: CheinCopy(zh: "发布", en: "Publish")) { publish() }
+                        .cheinMenuSource()
                         .background(.ultraThinMaterial, in: Circle())
                 }
                 CheinPaperSegmented(

@@ -664,8 +664,7 @@ struct L03ScannerPage: View {
     private func card(symbol: String, _ title: CheinCopy, _ line: CheinCopy, action: CheinCopy? = nil, run: (() -> Void)? = nil) -> some View {
         ScrollView {
             VStack(spacing: CheinSpace.side) {
-                Image(systemName: symbol)
-                    .font(.chein(.title3))
+                L03Glyph(symbol, .title3)
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(width: 56, height: 56)
                     .background(CheinColor.secondaryFill, in: Circle())

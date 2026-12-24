@@ -119,6 +119,7 @@ struct ClubsPage: View {
                     // club-links-1224: where hosting is closed the menu has no row, so the ＋ goes with it.
                     if !merchantPane && !createMenu.items.isEmpty {
                         L01IconButton(system: "plus", label: CheinCopy(zh: "新建", en: "New")) { session.menu = createMenu }
+                            .cheinMenuSource()
                             .background(.ultraThinMaterial, in: Circle())
                     }
                 }

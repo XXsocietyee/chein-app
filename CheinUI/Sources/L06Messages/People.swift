@@ -167,15 +167,7 @@ enum L06Lists {
     static func topic(_ id: String) -> L06Named? { topics.first { $0.id == id } }
 
     // User-selectable avatar colours in channel-admin.js (COLORS).
-    static let groupColors: [Color] = [
-        Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255),
-        Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
-        Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
-        Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
-        Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255),
-        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
-        Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
-    ]
+    static let groupColors: [Color] = CheinLetterColor.all
 
     /// One person, one colour (ui-3, batch 25): a member's letter circle by the member id, the same in 消息, the channel
     /// page (`L01ChanLook.person`, the same palette, kept equal by test_person_letter_colours.py) and the chat.
