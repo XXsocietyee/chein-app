@@ -3313,10 +3313,11 @@ struct ClubEditPage: View {
     }
 
     private func localize() {
-        guard lang == .en, !localized else { return }
+        // Sample texts only: a live club's own values are never replaced (they would be saved in English). The city
+        // keeps its Chinese value; `L08ClubCities.label` shows it in the player's language.
+        guard lang == .en, live == nil, !localized else { return }
         localized = true
         if name == L08Data.bund.name.zh { name = L08Data.bund.name.en }
-        if city == L08Data.bund.city.zh { city = L08Data.bund.city.en }
         if keywords == "城市探索、解谜" { keywords = "City exploration, puzzles" }
         if keywords == "城市探索" { keywords = "City exploration" }
         if intro == L08ClubCopy.profileIntroShort.zh { intro = L08ClubCopy.profileIntroShort.en }
