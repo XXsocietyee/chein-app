@@ -273,10 +273,10 @@ fileprivate struct L06ChannelFace: View {
 
     var body: some View {
         if let path = L06People.picture(id) {
-            // channel-admin.js `mav`/`mbg`: a person with an avatar shows the photo on the raised fill.
+            // A person with an avatar shows the photo; until it is drawn the dark card colour sits behind it.
             CheinPicture(path)
                 .frame(width: size, height: size)
-                .background(CheinColor.secondaryFill)
+                .background(CheinPaper.card)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
         } else {
@@ -587,11 +587,11 @@ struct ChannelCreateView: View {
                         if session.canGoBack {
                             ToolbarItem(placement: .l06Lead) { L06Back { session.back() } }
                         }
-                        ToolbarItem(placement: .l06Trail) { navCreate }
+                        ToolbarItem(placement: .l06Trail) { navCreate }.l06OwnGlass()
                     }
             } else {
                 // channel-admin.js signed-out keeps the 创建 bar button; it leads to 登录.
-                L06Page(title: title, trailing: { if phase == "signed-out" { navCreate } }) { content }
+                L06Page(title: title, ownGlass: true, trailing: { if phase == "signed-out" { navCreate } }) { content }
             }
         }
         .onAppear {
@@ -1111,7 +1111,7 @@ struct ChannelInfoView: View {
                 L06ChannelStateBox(
                     icon: "exclamationmark.triangle",
                     title: CheinCopy(zh: "频道信息加载失败", en: "Couldn't load channel info"),
-                    detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
+                    detail: L06StateCopy.network,
                     actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                     busy: retrying
                 ) {

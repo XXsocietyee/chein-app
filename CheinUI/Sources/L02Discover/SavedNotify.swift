@@ -343,14 +343,14 @@ struct L02MyLikes: View {
             HStack(spacing: CheinSpace.titleToContent - CheinRadius.xs / 4) {
                 if isLive {
                     // Live: liking from here has no write in the app, so the count shows without a button.
-                    lineLabel("heart", "\(post.likes)", CheinPaper.ink2)
+                    lineLabel("heart", L02Format.social(post.likes, lang: lang), CheinPaper.ink2)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(CheinCopy(zh: "\(post.likes) 个赞", en: "\(post.likes) likes").text(lang)))
                 } else {
                     Button {
                         toggleLike(post)
                     } label: {
-                        lineLabel(on ? "heart.fill" : "heart", "\(post.likes + (on ? 1 : 0))", on ? CheinPaper.hot : CheinPaper.ink2)
+                        lineLabel(on ? "heart.fill" : "heart", L02Format.social(post.likes + (on ? 1 : 0), lang: lang), on ? CheinPaper.hot : CheinPaper.ink2)
                             .scaleEffect(on ? 1.06 : 1)
                     }
                     .buttonStyle(L02PressStyle(scale: 0.9))
@@ -358,7 +358,7 @@ struct L02MyLikes: View {
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
                 Button { openPost(post) } label: {
-                    lineLabel("bubble.right", "\(post.comments)", CheinPaper.ink2)
+                    lineLabel("bubble.right", L02Format.social(post.comments, lang: lang), CheinPaper.ink2)
                 }
                 .buttonStyle(L02PressStyle(scale: 0.9))
                 .accessibilityLabel(Text(CheinCopy(zh: "评论", en: "Comments").text(lang)))
@@ -899,7 +899,7 @@ struct L02Notifications: View {
             overlays
         }
         .l02PaperScreen()
-        .l02SNBar(L02SNCopy.notifications.text(lang), onBack: { session.pop() }) {
+        .l02SNBar(L02SNCopy.notifications.text(lang), ownGlass: true, onBack: { session.pop() }) {
             // A1: 全部标为已读 and 通知设置 live only in the toolbar ⋯.
             L02SNGlassButton(system: "ellipsis", label: L02SNCopy.more) { menu = true }
         }
@@ -1571,8 +1571,8 @@ struct L02NotifySettings: View {
         } else if live == "error" {
             L02SNStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang),
-                detail: CheinCopy(zh: "请检查网络后重试", en: "Check your connection and try again.").text(lang),
+                title: CheinCopy(zh: "提醒设置加载失败", en: "Couldn't load reminder settings").text(lang),
+                detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again").text(lang),
                 actionTitle: L02Copy.retry.text(lang),
                 busy: busy,
                 action: retry

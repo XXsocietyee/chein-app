@@ -100,6 +100,7 @@ struct L02TopicList: View {
         L02TAPage(
             title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
             onBack: { session.pop() },
+            ownGlass: true,
             trailing: {
                 HStack(spacing: CheinSpace.cardGap / 2) {
                     L02TAGlassButton(system: "magnifyingglass", label: L02Copy.search) { session.open(CheinLink.to("search")) }
@@ -166,7 +167,7 @@ struct L02TopicList: View {
                     .font(.chein(.subhead))
                     .foregroundStyle(CheinPaper.ink2)
                     .l02Wrap()
-                    .padding(.horizontal, L02TALayout.paperSide)
+                    .padding(.horizontal, L02TALayout.headSide)
                     .padding(.bottom, 18)
             }
             if current == "offline" {
@@ -193,7 +194,7 @@ struct L02TopicList: View {
                         .id(index)
                     }
                 }
-                .padding(.horizontal, L02TALayout.paperSide)
+                .padding(.horizontal, L02TALayout.headSide)
                 .padding(.vertical, 2)
             }
             // The selected chip stays in view (a chip past the edge scrolls in when picked or when the row reloads).
@@ -232,7 +233,7 @@ struct L02TopicList: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(CheinCopy(zh: "正在加载推荐主题", en: "Loading featured themes").text(lang)))
         } else if current == "error" {
-            L02TARetryBox(title: CheinCopy(zh: "加载失败", en: "Couldn't load")) {
+            L02TARetryBox(title: CheinCopy(zh: "推荐主题加载失败", en: "Couldn't load featured themes")) {
                 if L02Live.data != nil {
                     Task { @MainActor in await loadLive(reset: true) }
                 } else {
@@ -361,11 +362,13 @@ struct L02TopicList: View {
         return topic.price == 0 ? L02Copy.free.text(lang) : "¥\(topic.price)"
     }
 
-    /// `A1.dot(t.tag, 'red')`: the tag with its dot, drawn like the activity-list status dot (`CheinPaperDot`);
-    /// the approved colour rule turns the HTML's red into the paper accent (white).
+    /// The row's tag (自由探索 / 城市剧情): the approved picture shows the word with no dot in front, so it starts on
+    /// the title's line; the same font and ink as `CheinPaperDot`'s word.
     @ViewBuilder private func topicTag(_ title: String) -> some View {
         if !title.trimmingCharacters(in: .whitespaces).isEmpty {
-            CheinPaperDot(title, tint: CheinPaper.hot, font: .chein(.subhead))
+            Text(title)
+                .font(.chein(.subhead))
+                .foregroundStyle(CheinPaper.ink2)
                 .lineLimit(1)
         }
     }
@@ -611,7 +614,7 @@ struct L02ActivityList: View {
         } else if current == "error" || (tab == 3 && liveMineFailed && !mineSignedOut) {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 manageRow(both: false)
-            L02TARetryBox(title: CheinCopy(zh: "加载失败", en: "Couldn't load")) {
+            L02TARetryBox(title: CheinCopy(zh: "活动加载失败", en: "Couldn't load events")) {
                 if L02Live.data != nil {
                     Task { @MainActor in await loadLive() }
                 } else {
@@ -865,6 +868,9 @@ fileprivate enum L02TATone {
 fileprivate enum L02TALayout {
     /// Direction A page margin (`.a1-trow` / `.subtitle` / `.chips`: 20 pt).
     static let paperSide: CGFloat = 20
+    /// topic-list's 城市 · N 个主题 line and chips start on the large title's line: the approved final layer sets 16
+    /// (`zzzzz-forms-1219g/00-kit.js` `--fk-m`); the rows keep their 20.
+    static let headSide: CGFloat = CheinSpace.side
     /// activity-list: search field, segments and cards start on the large title's line (system bar, 16 pt), as the
     /// HTML puts `.a1-searchf`, the segments and `.a1-ev` on the title's margin (zzz-a1-1219f.js:73, :83).
     static let activitySide: CGFloat = CheinSpace.side
@@ -915,6 +921,8 @@ fileprivate enum L02TAStagger {
 fileprivate struct L02TAPage<Trailing: View, Content: View>: View {
     let title: String
     let onBack: () -> Void
+    /// topic-list's search / map bring their own disc; activity-list's ⋯ keeps the bar's glass.
+    var ownGlass = false
     @ViewBuilder var trailing: () -> Trailing
     @ViewBuilder var content: () -> Content
 
@@ -924,7 +932,7 @@ fileprivate struct L02TAPage<Trailing: View, Content: View>: View {
                 .padding(.bottom, CheinSpace.sectionTop)
         }
         .scrollDismissesKeyboard(.interactively)
-        .l02SNBar(title, onBack: onBack, trailing: trailing)
+        .l02SNBar(title, ownGlass: ownGlass, onBack: onBack, trailing: trailing)
     }
 }
 

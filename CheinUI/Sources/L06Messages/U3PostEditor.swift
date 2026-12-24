@@ -60,7 +60,6 @@ struct U3PostEditorLayout: Equatable, Sendable {
     var pictures: Bool
     var icons: Bool
     var moreIcon: Bool
-    var editNote: Bool
     var options: Bool
     var audience: Bool
     var failed: Bool
@@ -74,7 +73,6 @@ struct U3PostEditorLayout: Equatable, Sendable {
             pictures: !editing,
             icons: !editing,
             moreIcon: !editing && extras,
-            editNote: editing,
             // An edit sends the text only, so who can see it is not offered there.
             options: !editing,
             audience: !editing,
@@ -287,7 +285,7 @@ struct U3PostEditorFace: View {
         } else {
             // No picture: the kit's picture view with the person stand-in (the host has no address for it).
             CheinRemotePicture(url: nil) { state in
-                CheinPicturePlaceholder(state, symbol: "person.fill", fill: CheinColor.secondaryFill, ink: CheinColor.textSecondary)
+                CheinPicturePlaceholder(state, symbol: "person.fill", fill: CheinPaper.card, ink: CheinPaper.ink2)
             }
         }
     }
@@ -577,12 +575,15 @@ struct U3PostFoot: View {
             .padding(.horizontal, 18)
             .frame(minWidth: 64, minHeight: 36)
             .background(CheinColor.primaryFill, in: Capsule(style: .continuous))
-            .opacity(canPublish || busy ? 1 : 0.35)
             .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
         .buttonStyle(L06PressStyle())
         .disabled(!canPublish)
+        // Switched off: the finished pill fades once as one picture, at the kit's `CheinButton.disabledOpacity` (46 %,
+        // 4.6:1 on black), so the word stays dark on the faded white instead of the fill showing through it.
+        .compositingGroup()
+        .opacity(canPublish || busy ? 1 : CheinButton.disabledOpacity)
         .allowsHitTesting(!busy)
         .cheinHaptic(.success, trigger: taps)
         .accessibilityLabel(Text(layout.action.text(lang)))

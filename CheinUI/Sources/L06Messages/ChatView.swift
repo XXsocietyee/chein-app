@@ -1349,7 +1349,7 @@ struct L06ChatView: View {
         L06ChatStateBox(
             icon: "exclamationmark.triangle",
             title: room ? CheinCopy(zh: "频道消息加载失败", en: "Couldn't load channel messages") : CheinCopy(zh: "消息加载失败", en: "Couldn’t load messages"),
-            detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
+            detail: L06StateCopy.network,
             actionTitle: CheinCopy(zh: "重试", en: "Retry"),
             busy: busy,
             action: retry
@@ -2012,7 +2012,7 @@ struct L06ChatView: View {
             L06Label(CheinCopy(zh: "联系客服并提供任务编号", en: "Contact support and give the task number"), style: .footnote, color: CheinColor.textSecondary)
             if model.phase == "review-error" {
                 L06Banner(text: CheinCopy(zh: "审核记录加载失败", en: "Couldn't load the review record"))
-                L06Label(CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), style: .footnote, color: CheinColor.destructive)
+                L06Label(L06StateCopy.network, style: .footnote, color: CheinColor.destructive)
                 CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { model.phase = "review" }
             }
         }
@@ -2058,7 +2058,7 @@ struct L06ChatView: View {
                     ProgressView().tint(CheinColor.textSecondary)
                     L06Label(CheinCopy(zh: "正在加载路线", en: "Loading routes"), style: .footnote, color: CheinColor.textSecondary)
                 } else if model.phase == "routes-error" {
-                    L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."))
+                    L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: L06StateCopy.network)
                     CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang)) { model.phase = "normal"; sheet = nil }
                 } else {
                 L06Search(prompt: CheinCopy(zh: "搜索路线", en: "Search routes"), text: $sheetQuery)
