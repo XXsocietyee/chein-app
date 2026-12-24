@@ -60,6 +60,16 @@ class DeadEndsFrame28(unittest.TestCase):
         controls = between(page, 'private var cameraControls: some View {', 'private func pad(')
         self.assertIn('if live == nil {\n                    pad(mode == "cam-full"', controls)
 
+    def test_stamp_camera_entries_follow_the_city_stamp_gate(self):
+        album = read('CheinUI/Sources/L05Journey/AlbumStamps.swift')
+        self.assertIn('import CheinRoute', album)
+        self.assertIn('actionTitle: CheinCityStampGate.isOpen ? CheinCopy(zh: "打开集邮相机", en: "Open stamp camera") : nil', album)
+        self.assertIn('if showsCollage && CheinCityStampGate.isOpen { fab }', album)
+        sheets = read('CheinUI/Sources/L01Frame/L01RoamMapSheets.swift')
+        checkin = between(sheets, 'private var checkin: some View {', '// MARK: runner')
+        gate = checkin.index('if CheinCityStampGate.isOpen {')
+        self.assertGreater(checkin.index('push("p3-stamp-camera")'), gate)
+
 
 if __name__ == '__main__':
     unittest.main()
