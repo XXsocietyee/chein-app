@@ -1,0 +1,118 @@
+#if DEBUG
+import CheinRoute
+import Foundation
+
+/// CheinHost picture states of the pages whose live view differs from the sample page (ui-3, batch 27): the page as a
+/// signed-in player sees it, drawn from scripted answers through `L06Live.data`, the way `U3ChatLiveSample` does it for
+/// `im-chat@live`. Debug only; the sample states beside the HTML stay as they are.
+///
+/// - `im-list@live` / `@live-empty` / `@live-error`: the one live 消息 list (no outbox, no invitations, no notices).
+/// - `im-new@live` / `@live-empty` / `@live-error`: 最近私信, the people of the player's direct chats.
+/// - `post-detail@live` / `@live-empty` (no comments yet) / `@live-error`: a Square post as the server sends it.
+/// - `post-compose@live`: the editor without the controls the live publish call does not send.
+@MainActor
+final class L06LiveSample: L06MessagesData {
+    enum Answer { case filled, empty, failed }
+
+    /// The scripted source for a route, or nil when the state is not one of the `@live` picture states above.
+    static func make(pageID: String, state: String) -> L06LiveSample? {
+        guard CheinData.samplesAllowed else { return nil }
+        let answer: Answer
+        switch state {
+        case "live": answer = .filled
+        case "live-empty": answer = .empty
+        case "live-error": answer = .failed
+        default: return nil
+        }
+        switch pageID {
+        case "im-list", "im-new", "post-detail": return L06LiveSample(answer: answer)
+        case "post-compose": return answer == .filled ? L06LiveSample(answer: answer) : nil
+        default: return nil
+        }
+    }
+
+    /// What the page opens with: post-detail reads a numeric post id.
+    static func params(pageID: String) -> [String: String] {
+        pageID == "post-detail" ? ["post": String(postID)] : [:]
+    }
+
+    private let answer: Answer
+    private init(answer: Answer) { self.answer = answer }
+
+    let isSignedIn = true
+    var accountID: Int? { 1 }
+    var viewerName: String? { "探索者" }
+
+    // MARK: im-list, im-new
+
+    func conversations() async -> CheinLoad<[L06LiveConversation]> {
+        switch answer {
+        case .failed: return .failed(message: "")
+        case .empty: return .empty
+        case .filled: return .loaded(Self.conversationList)
+        }
+    }
+
+    private static func ago(_ minutes: Double) -> Date { Date(timeIntervalSinceNow: -minutes * 60) }
+
+    private static let conversationList: [L06LiveConversation] = [
+        L06LiveConversation(id: 801, kind: .direct, title: "阿柚", peerID: 13, lastAt: ago(26), unread: 2, muted: false),
+        L06LiveConversation(id: 802, kind: .group, title: "外滩夜行俱乐部", peerID: nil, lastAt: ago(48), unread: 5, muted: false),
+        L06LiveConversation(id: 803, kind: .system, title: "", peerID: nil, lastAt: ago(190), unread: 1, muted: false),
+        L06LiveConversation(id: 804, kind: .direct, title: "林野", peerID: 12, lastAt: ago(1_380), unread: 0, muted: true),
+        L06LiveConversation(id: 805, kind: .merchant, title: "老码头咖啡", peerID: nil, lastAt: ago(2_900), unread: 0, muted: false),
+        L06LiveConversation(id: 806, kind: .direct, title: "小北", peerID: 14, lastAt: ago(5_600), unread: 0, muted: false),
+        L06LiveConversation(id: 807, kind: .direct, title: "许言", peerID: 15, lastAt: ago(95), unread: 1, muted: false, isRequest: true)
+    ]
+
+    // MARK: post-detail
+
+    static let postID = 5101
+
+    func postDetail(id: Int, community: Bool) async -> L06LivePostRead {
+        switch answer {
+        case .failed: return .failed(.network)
+        case .empty: return .loaded(L06LivePostDetail(post: Self.post(comments: 0), comments: [], commentsFailed: false))
+        case .filled: return .loaded(L06LivePostDetail(post: Self.post(comments: 50), comments: Self.comments, commentsFailed: false))
+        }
+    }
+
+    private static func post(comments: Int) -> L06LivePost {
+        L06LivePost(id: postID, authorID: 21, authorName: "chein.official", verified: true, topic: "城市夜行",
+                    body: "外滩夜行本周更新：第 3 站换到老码头，夜里江面的灯最好看。你还记得第一次走这条线是哪天吗？",
+                    when: stamp(minutesAgo: 1_380), likes: 2_935, comments: comments, reposts: 136, liked: false, mine: false,
+                    canComment: true)
+    }
+
+    private static let comments: [L06LiveComment] = [
+        L06LiveComment(id: 9001, authorID: 31, authorName: "lemira_88", body: "每年都想来一次，这条线越走越喜欢 ❤️",
+                       when: stamp(minutesAgo: 120), likes: 12, liked: false),
+        L06LiveComment(id: 9002, authorID: 32, authorName: "parkera16", body: "老码头那段的灯确实绝了，周六晚上人有点多，建议早点去。",
+                       when: stamp(minutesAgo: 180), likes: 4, liked: false),
+        L06LiveComment(id: 9003, authorID: 33, authorName: "苏州河摄影社", body: "第 3 站拍江面记得带三脚架，快门 2 秒左右刚好。",
+                       when: stamp(minutesAgo: 420), likes: 27, liked: true)
+    ]
+
+    /// A server-style time (Beijing, `yyyy-MM-dd HH:mm:ss`), as `CheinPostTime` reads it.
+    private static func stamp(minutesAgo: Double) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter.string(from: ago(minutesAgo))
+    }
+
+    // MARK: post-compose
+
+    func editablePost(id: Int) async -> CheinLoad<String> { .failed(message: "") }
+
+    func preparePost(body: String, visibility: L06PostComposeVisibility, editingPostID: Int?,
+                     images: [L06PostComposeImage]) async -> L06PostComposePrepared {
+        .ready(guideline: nil)
+    }
+
+    func confirmPost(acceptGuideline: Bool) async -> L06PostComposeResult { .published }
+
+    func cancelPost() {}
+}
+#endif

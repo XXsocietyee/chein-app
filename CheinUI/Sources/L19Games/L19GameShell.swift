@@ -99,6 +99,8 @@ struct L19GameShell: View {
     /// City Orienteering only: pauses the game while the channel page is open.
     @ObservedObject private var city = CheinCityShell.shared
     @ObservedObject private var gameBack = L19GameBackState.shared
+    /// Whether the channel button may take the 队伍 button's place.
+    @ObservedObject private var cityPlay = L19CityPlay.shared
 
     private var reviewPhase: L19NavPhase? {
         L19NavPhase.of(pageID: model.pageID, state: model.state)
@@ -121,8 +123,19 @@ struct L19GameShell: View {
     }
 
     /// The 队伍 button over 城市定向 (B1 / B2), except under the audit overlay. Monopoly and City Fog keep their own HUD.
+    /// Only when there is a team to show; the channel button is not affected.
     private var showsTeamPanel: Bool {
         orientGame && !(model.pageID == "play-session" && L19AuditOverlay.applies(model.state))
+    }
+
+    /// A play scope with the live team provider, or the review app's sample team. Never on orient-world (the start page):
+    /// the button would cover its first card.
+    private var hasTeam: Bool {
+        if model.pageID == "orient-world" { return false }
+        if !CheinData.samplesAllowed {
+            return L19PlayScope.from(params: model.routeParams) != nil && CheinData.resolve(L19TeamPanelData.self) != nil
+        }
+        return L19TeamPanelInfo.current(state: model.state).team != nil
     }
 
     /// The back button lies over the game and there is no bar. Not under the audit overlay (review states of a real play), and
@@ -234,16 +247,16 @@ struct L19GameShell: View {
                 L19AuditOverlay()
             }
             if let islandLive {
-                L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav, onOpen: openNav)
+                L19NavIsland(live: islandLive, onPause: pauseNav, onHint: hintNav)
                     .frame(maxWidth: .infinity)
                     .padding(.top, rowInset)
             }
             if showsTeamPanel {
                 // ui-1 team-panel: one round 队伍 button bottom leading and one sheet (L19TeamPanel.swift). Replaces the
                 // 开始导航 pill, the glass 广播 pill and the 更多 pill that repeated the game's own tools.
-                if hostsChannel {
+                if hostsChannel, hasTeam || cityPlay.available {
                     L19CityCorner(pageID: model.pageID)
-                } else {
+                } else if hasTeam {
                     L19TeamPanelOverlay()
                 }
             }
@@ -284,14 +297,13 @@ struct L19GameShell: View {
         }
     }
 
+    /// The game's own hint. In English the island offers 提示 only when the game sent an English hint.
     private func hintNav() {
-        let hint = islandLive?.hint ?? "沿路线继续"
-        model.report(CheinCopy(zh: hint, en: hint))
-    }
-
-    private func openNav() {
-        if reviewPhase != nil { return }
-        model.report(CheinCopy(zh: "导航", en: "Directions"))
+        let zh = islandLive?.hint ?? ""
+        let en = islandLive?.hintEn ?? ""
+        let text = CheinCopy(zh: zh.isEmpty ? "沿路线继续" : zh, en: en)
+        guard !text.text(lang).isEmpty else { return }
+        model.report(text)
     }
 
     /// Without the bundled game file, show the play platform's card art for that mode
@@ -309,15 +321,23 @@ struct L19GameShell: View {
                 endPoint: .bottom
             )
             .ignoresSafeArea()
-            L19Empty(
-                title: L19GameFile.title(for: model.pageID).text(lang),
-                detail: (gaveUp ? L19Copy.gameFailed : L19Copy.gameMissing).text(lang),
-                actionTitle: (gaveUp ? L19Copy.retry : L19Copy.back).text(lang),
-                action: { if gaveUp { gaveUp = false } else { model.leaveGame() } }
-            )
-            .frame(maxHeight: CheinSpace.rowHeight * 5)
-            .padding(.bottom, CheinSpace.sectionTop)
+            // No height cap: at AX5 the card scrolls instead of being cut.
+            ViewThatFits(in: .vertical) {
+                missingCard
+                ScrollView { missingCard }
+            }
         }
+    }
+
+    private var missingCard: some View {
+        L19Empty(
+            title: L19GameFile.title(for: model.pageID).text(lang),
+            detail: (gaveUp ? L19Copy.gameFailed : L19Copy.gameMissing).text(lang),
+            actionTitle: (gaveUp ? L19Copy.retry : L19Copy.back).text(lang),
+            // The game never ran: 返回 leaves quietly.
+            action: { if gaveUp { gaveUp = false } else { model.back(quietly: true) } }
+        )
+        .padding(.bottom, CheinSpace.sectionTop)
     }
 }
 

@@ -134,14 +134,16 @@ import L02Discover
             let postRows: [L02LiveSavedPost] = posts.rows.map { row in
                 L02LiveSavedPost(id: String(row.id), author: Self.name(row.nickname), when: row.createTime,
                                  text: row.contents ?? "", likes: row.likeCount ?? 0, comments: row.commentCount ?? 0,
-                                 imageURL: row.images.first)
+                                 imageURL: row.images.first, authorAvatar: Self.picture(row.avatar),
+                                 legacy: row.generation == .legacySquare)
             }
             let topicRows: [L02LiveSavedTopic] = topics.rows.map { row in
                 let detail: String = row.favoriteCategoryText ?? row.addressName ?? ""
                 return L02LiveSavedTopic(id: String(row.id), name: row.name, detail: detail, imageURL: row.imageURL)
             }
             if postRows.isEmpty && topicRows.isEmpty { return .empty }
-            return .loaded(L02LiveSaved(posts: postRows, topics: topicRows))
+            // One page of 20 each: the page says 已加载全部 only when the server says nothing more is there.
+            return .loaded(L02LiveSaved(posts: postRows, topics: topicRows, postsHaveMore: posts.hasMore, topicsHaveMore: topics.hasMore))
         } catch {
             return .failed(message: "")
         }
@@ -191,7 +193,8 @@ import L02Discover
         let reader: MessagingSessionReader = session.messagingReader
         guard reader.isConfigured else { return .failed(message: "") }
         do {
-            let rows: [MessagingConversation] = try await reader.messagingConversations()
+            // A conversation of a kind the app does not know has no chat that can open it: it is not listed.
+            let rows: [MessagingConversation] = try await reader.messagingConversations().filter { $0.kind != .unknown }
             var byID: [Int: MessagingConversation] = [:]
             for row in rows { byID[row.id] = row }
             noticeRows = byID
@@ -230,14 +233,24 @@ import L02Discover
         case .merchant: preview = ("商家消息", "Merchant message")
         case .system, .unknown: preview = ("系统通知", "System notice")
         }
+        // A conversation without a name is titled by its kind, as im-list does (U3ImListView.liveConv).
+        let fallback: (zh: String, en: String)
+        switch row.kind {
+        case .system: fallback = ("城瘾小助手", "Chein Helper")
+        case .merchant: fallback = ("商家", "Merchant")
+        case .group: fallback = ("队伍", "Team")
+        case .direct, .unknown: fallback = ("城瘾玩家", "Chein player")
+        }
+        let nickname = row.counterparty?.nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let text = row.lastMessageText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let moment = L02NoticeTime.parse(row.lastMessageAt)
         return L02LiveNotice(id: "im-\(row.id)", kind: kind, unread: (row.unread ?? 0) > 0, symbol: symbol,
-                             title: name(row.counterparty?.nickname), body: text.isEmpty ? preview.zh : text,
+                             title: nickname.isEmpty ? fallback.zh : nickname, body: text.isEmpty ? preview.zh : text,
                              when: moment.map { L02NoticeTime.text($0, english: false) } ?? "",
                              page: "im-chat", param: String(row.id),
                              whenEN: moment.map { L02NoticeTime.text($0, english: true) },
-                             bodyEN: text.isEmpty ? preview.en : text)
+                             bodyEN: text.isEmpty ? preview.en : text,
+                             titleEN: nickname.isEmpty ? fallback.en : nickname)
     }
 
     // MARK: notifications · row writes (MessagingHomeView.rowSwipeActions: IMConversationRowActions + IMSafetyCoordinator)
@@ -352,10 +365,11 @@ import L02Discover
                 return .open(page: page, params: ["id": String(target.id)])
             }
             return landing(intent)
-        case .teamInvitation, .publicMerchant, .badge:
+        // A genuine 城瘾 code without a native page opens the app landing (NativeEntryLandingView): doors, shop
+        // invitations and mini-program pages open their screen, a code that no longer parses says why
+        // (NativeRouteErrorView). Only a payload the router does not recognise is "not a 城瘾 code".
+        case .teamInvitation, .publicMerchant, .badge, .door, .merchantInvitation, .miniProgramPage, .routeError:
             return landing(intent)
-        default:
-            return .invalid
         }
     }
 
@@ -376,10 +390,17 @@ import L02Discover
         case .club: return "club-detail"
         case .topic: return "topic-detail"
         case .template: return "template-detail"
-        case .post: return "square"
-        case .poi: return "poi-detail"
+        case .post: return "post-detail"
+        // The native `poi-detail` drops its params when hosted (找不到这个节点); the landing renders the city node by id.
+        case .poi: return nil
         case .roamSession: return nil
         }
+    }
+
+    /// A server picture address, or nil when it is blank.
+    private static func picture(_ raw: String?) -> String? {
+        let value = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
     }
 
     private static func name(_ raw: String?) -> String {
@@ -388,7 +409,8 @@ import L02Discover
     }
 }
 
-/// The app landing for a scanned team invite, merchant home, badge or roam session. Closing it releases the entry.
+/// The app landing for a scanned 城瘾 code without a native page (team invite, shop, door, badge, city node, roam
+/// session, mini-program page, or a code that no longer opens). Closing it releases the entry.
 @MainActor private struct L02DiscoverSocialLanding: View {
     let entry: NativeEntryPresentation
     @ObservedObject var session: AppSession

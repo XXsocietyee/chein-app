@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import Vision
 import CheinDesign
 import CheinAssets
 import CheinRoute
@@ -23,6 +25,9 @@ struct L02ScanEntry: View {
     @State private var liveScanner = false
     @State private var liveScanned: String?
     @State private var liveLanding: L02SCLanding?
+    /// Live 相册: the picked picture is read for a QR code on the device and goes through the same routing as the camera.
+    @State private var photoPick = false
+    @State private var photoItem: PhotosPickerItem?
 
     init(state: String) {
         self.state = state
@@ -64,6 +69,28 @@ struct L02ScanEntry: View {
         .cheinSheet(item: $liveLanding, kind: .tall) { landing in
             landing.view
         }
+        .photosPicker(isPresented: $photoPick, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            photoItem = nil
+            Task { await readPhoto(item) }
+        }
+    }
+
+    /// Live: the QR code in the picked picture, routed like a camera scan; a picture without one says so.
+    @MainActor private func readPhoto(_ item: PhotosPickerItem) async {
+        let data = try? await item.loadTransferable(type: Data.self)
+        let code: String?
+        if let data {
+            code = await Task.detached { L02SCPhotoCode.read(data) }.value
+        } else {
+            code = nil
+        }
+        guard let code else {
+            session.say(CheinCopy(zh: "这张照片里没有找到二维码", en: "No QR code found in this photo"), lang)
+            return
+        }
+        resolveLive(code)
     }
 
     /// Live: route a scanned or typed code through the app. Supported codes open their page; others say so.
@@ -216,18 +243,27 @@ struct L02ScanEntry: View {
                     toolTick += 1
                     mode = "normal"
                     liveScanner = true
-                } else {
+                } else if CheinData.samplesAllowed {
+                    // Samples only: the simulated shop code (its 开始这一站 opens the sample play).
                     mode = "found"
                 }
             }
-            tool(
-                system: "photo",
-                title: CheinCopy(zh: "相册", en: "Photo library"),
-                label: CheinCopy(zh: "从相册识别", en: "Scan from Photos")
-            ) {
-                toolTick += 1
-                // F10: no photo-library recognizer yet; live says so instead of pretending to open Photos.
-                session.say(CheinData.samplesAllowed ? CheinCopy(zh: "打开相册", en: "Open Photos") : CheinCopy(zh: "暂时不能从相册识别", en: "Scanning from Photos isn't available right now"), lang)
+            // Live: the picked picture is read for its code on the device; samples keep the prototype toast.
+            // Release without a live provider has neither, so the tool is not there.
+            if L02SocialLive.data != nil || CheinData.samplesAllowed {
+                tool(
+                    system: "photo",
+                    title: CheinCopy(zh: "相册", en: "Photo library"),
+                    label: CheinCopy(zh: "从相册识别", en: "Scan from Photos")
+                ) {
+                    toolTick += 1
+                    if L02SocialLive.data != nil {
+                        mode = "normal"
+                        photoPick = true
+                    } else {
+                        session.say(CheinCopy(zh: "打开相册", en: "Open Photos"), lang)
+                    }
+                }
             }
             tool(
                 system: "pencil",
@@ -288,6 +324,8 @@ struct L02ScanEntry: View {
             CheinButton(CheinCopy(zh: "重新扫描", en: "Rescan").l02(lang), kind: .secondary, haptic: .light) {
                 mode = "normal"
             }
+            // Samples only: `found` is set only where CheinData.samplesAllowed (init, 扫码 and 输入编号 without a live
+            // provider); live codes route through resolveLive and never show this card.
             CheinButton(CheinCopy(zh: "开始这一站", en: "Start this stop").l02(lang)) {
                 session.open(CheinLink.to("play-session"), state: "leg")
             }
@@ -376,7 +414,8 @@ struct L02ScanEntry: View {
             close { resolveLive(typed) }
             return
         }
-        close { mode = "found" }
+        // Samples only: the simulated shop code. Release without a live provider just closes the sheet.
+        close { if CheinData.samplesAllowed { mode = "found" } }
     }
 
     /// The sample link names the configured share host; without one it stays a plain invite line.
@@ -704,5 +743,20 @@ fileprivate struct L02SCDialog: View {
 
     var body: some View {
         CheinAlertHost(title, actions: [CheinPopupAction(ok, action: onOK)], cancel: cancel, onClose: onCancel)
+    }
+}
+
+/// Reads the first QR code in a picture (Vision, on the device). Off the main actor: the caller detaches it.
+enum L02SCPhotoCode {
+    static func read(_ data: Data) -> String? {
+        let request = VNDetectBarcodesRequest()
+        request.symbologies = [.qr]
+        do {
+            try VNImageRequestHandler(data: data, options: [:]).perform([request])
+        } catch {
+            return nil
+        }
+        guard let value = request.results?.first?.payloadStringValue, !value.isEmpty else { return nil }
+        return value
     }
 }

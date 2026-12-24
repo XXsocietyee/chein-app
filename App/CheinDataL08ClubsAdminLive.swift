@@ -397,6 +397,12 @@ extension L08ClubsLive {
         }
     }
 
+    /// The app's badge approval gate for this club (the same gate `clubBadges` reads).
+    func badgesOpen(clubID: String) -> Bool {
+        guard let session, let club = Self.positive(clubID) else { return false }
+        return session.clubBadgeHost(clubID: club) != nil
+    }
+
     func clubBadges(clubID: String) async -> CheinLoad<L08LiveBadgeBoard> {
         guard let session else { return .failed(message: L08LiveFail.unavailable) }
         guard session.account != nil else { return .failed(message: L08LiveFail.signedOut) }

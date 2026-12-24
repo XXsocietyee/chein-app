@@ -40,6 +40,8 @@ struct L19NavLive: Equatable {
     var hint: String
     var phase: String
     var progress: Double
+    /// The hint in English, only when the game sends one (`hintEn`). The owner's games send Chinese only.
+    var hintEn: String = ""
 
     static func decode(_ body: Any) -> L19NavLive? {
         let raw: [String: Any]
@@ -74,7 +76,8 @@ struct L19NavLive: Equatable {
             sub: text("sub"),
             hint: text("hint"),
             phase: text("phase"),
-            progress: progress
+            progress: progress,
+            hintEn: text("hintEn")
         )
     }
 }
@@ -568,9 +571,11 @@ struct L19NavIsland: View {
     let live: L19NavLive
     var onPause: () -> Void
     var onHint: () -> Void
-    var onOpen: () -> Void
 
     @State private var expanded = false
+
+    /// 提示 shows the game's own hint; in English only when the game sent one in English.
+    private var hasHint: Bool { lang == .zh || !live.hintEn.isEmpty }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -579,16 +584,15 @@ struct L19NavIsland: View {
             } label: {
                 HStack(spacing: 8) {
                     Text(live.glyph)
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.chein(.body, weight: .bold))
                     Text(live.distLabel)
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.chein(.subhead, weight: .bold))
                     Text(live.street)
                         .font(.chein(.footnote, weight: .semibold))
-                        .lineLimit(1)
                 }
                 .foregroundStyle(CheinColor.textPrimary)
                 .padding(.horizontal, 14)
-                .frame(minHeight: 36)
+                .frame(minHeight: CheinHit.minimum)
                 .background(Color.black, in: Capsule())
             }
             .buttonStyle(L19Press())
@@ -601,11 +605,11 @@ struct L19NavIsland: View {
                     Text(live.sub)
                         .font(.chein(.caption))
                         .foregroundStyle(CheinColor.textSecondary)
-                        .lineLimit(2)
                     HStack(spacing: 8) {
                         islandButton(live.phase == "paused" ? CheinCopy(zh: "继续", en: "Continue") : CheinCopy(zh: "暂停", en: "Pause"), primary: false, action: onPause)
-                        islandButton(CheinCopy(zh: "提示", en: "Hint"), primary: false, action: onHint)
-                        islandButton(CheinCopy(zh: "打开", en: "Open"), primary: true, action: onOpen)
+                        if hasHint {
+                            islandButton(CheinCopy(zh: "提示", en: "Hint"), primary: false, action: onHint)
+                        }
                     }
                 }
                 .padding(12)
@@ -622,7 +626,8 @@ struct L19NavIsland: View {
             Text(title.text(lang))
                 .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(primary ? CheinColor.primaryText : CheinColor.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: 32)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                 .background(primary ? CheinColor.primaryFill : Color.white.opacity(0.12), in: Capsule())
         }
         .buttonStyle(L19Press())
