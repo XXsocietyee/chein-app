@@ -66,6 +66,8 @@ struct CropScreen: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     // Full-screen editor like the system photo crop: no bar; 取消 / 选取 at the bottom leave it.
                     .accountBarHidden()
+                    // The bar is hidden, so the kit gives the edge swipe back; not while the crop is being sent.
+                    .cheinSystemSwipeBack(phase != "submitting")
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)

@@ -85,7 +85,7 @@ private struct L16GrowShimmer: ViewModifier {
                 guard !reduceMotion else { return }
                 withAnimation(L16GrowMotion.shimmer) { sweep = true }
             }
-            .accessibilityLabel(Text("Loading"))
+            .l16LoadingLabel()
     }
 }
 
@@ -126,7 +126,7 @@ struct L16GrowListBones: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -176,7 +176,7 @@ struct L16GrowBusyButton: View {
         .cheinHaptic(kind == .primary ? .medium : .selection, trigger: taps)
         .cheinHaptic(.success, trigger: done)
         .accessibilityLabel(Text(title))
-        .accessibilityValue(Text(busy ? "Loading" : ""))
+        .l16LoadingValue(busy)
     }
 }
 

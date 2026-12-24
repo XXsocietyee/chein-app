@@ -60,6 +60,7 @@ struct MarketScreen: View {
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
+            .refreshable { await pull() }
         }
         .animation(reduceMotion ? nil : CheinMotion.glass, value: tab)
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
@@ -151,15 +152,19 @@ struct MarketScreen: View {
         return false
     }
 
-    private func loadLive(quiet: Bool) async {
-        guard let data = L12Live.data else { return }
+    /// False only when the read failed.
+    @discardableResult
+    private func loadLive(quiet: Bool) async -> Bool {
+        guard let data = L12Live.data else { return true }
         guard data.isSignedIn else {
             feed = nil
             live = "signed-out"
-            return
+            return true
         }
         if !quiet { live = "loading" }
         let result = await data.market()
+        // Left the page during the read: no state change and no message.
+        guard !Task.isCancelled else { return true }
         switch result {
         case .loaded(let value):
             feed = value
@@ -170,9 +175,19 @@ struct MarketScreen: View {
             live = "empty"
         case .failed:
             if !(quiet && feed != nil) { live = "error" }
+            return false
         case .loading:
             break
         }
+        return true
+    }
+
+    /// Pull to refresh (native rule): awaits the real read; what is shown stays while it reads and after a failed
+    /// read, which says 刷新失败，请重试 once in the page's toast. No success message.
+    private func pull() async {
+        guard L12Live.data != nil else { return }
+        let read = await loadLive(quiet: true)
+        if !read, live != "error" { session.report(L12Copy.refreshFailed, lang: lang, haptic: .error) }
     }
 
     private func openCode() {

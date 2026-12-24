@@ -171,25 +171,32 @@ struct L14Row<Value: View>: View {
     }
 
     private var row: some View {
-        HStack(alignment: .center, spacing: 14) {
+        // Largest text: the value (amount, status) goes under the title at full width (as `L14Stats`).
+        let stacked = typeSize.isAccessibilitySize
+        let text = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+        return HStack(alignment: .center, spacing: 14) {
             if let lead { L14Tile(lead: lead) }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.chein(.body, weight: .medium))
-                    .foregroundStyle(titleColor)
-                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let sub, !sub.isEmpty {
-                    Text(sub)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinColor.textSecondary)
+            text {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.chein(.body, weight: .medium))
+                        .foregroundStyle(titleColor)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let sub, !sub.isEmpty {
+                        Text(sub)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                value
+                    .layoutPriority(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            value
-                .layoutPriority(1)
             if chevron, action != nil {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
@@ -230,8 +237,11 @@ struct L14ValueColumn: View {
     /// A caption instead of a dot (积分 `余额 1240`).
     var caption: String?
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
+        // Under the title at accessibility sizes (`L14Row`), so leading there.
+        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
             if let amount {
                 Text(amount)
                     .font(.chein(.body, weight: .semibold))

@@ -95,14 +95,15 @@ struct ObjectCardsPage: View {
 
     /// Live: the latest cards in `liveFilter`. Signed out → `signed-out`; 403 → `no-permission`;
     /// nothing → `empty` (all) or `filtered-empty` (one category).
-    private func load() async {
+    /// `refreshing`: pull to refresh, which keeps the shown pile (and 聚成一团) while reading and after a failed read.
+    private func load(refreshing: Bool = false) async {
         guard let data = L05JourneyLive.data else { return }
         guard data.l05IsSignedIn else {
             state = "signed-out"
             return
         }
         let filter = liveFilter
-        state = "loading"
+        if !refreshing { state = "loading" }
         let result = await data.l05Objects(category: filter)
         guard filter == liveFilter else { return }
         switch result {
@@ -112,7 +113,7 @@ struct ObjectCardsPage: View {
             liveObjects = cards
             if cards.isEmpty {
                 state = filter == "all" ? "empty" : "filtered-empty"
-            } else {
+            } else if !(refreshing && state == "gathered") {
                 state = filter == "all" ? "normal" : "filtered"
             }
         case .empty:
@@ -120,9 +121,14 @@ struct ObjectCardsPage: View {
             liveObjects = []
             state = filter == "all" ? "empty" : "filtered-empty"
         case .failed(let message):
-            state = L05JourneyLive.failedState(message)
+            let failed: String = L05JourneyLive.failedState(message)
+            if refreshing, liveObjects != nil, failed == "error" {
+                toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again.")
+                return
+            }
+            state = failed
         case .loading:
-            state = "loading"
+            if !refreshing { state = "loading" }
         }
     }
 
@@ -202,9 +208,11 @@ struct ObjectCardsPage: View {
                         boxed: true
                     )
                 }
-                .frame(height: L05AlbPile.height)
+                // At least the pile's height; taller when the empty text grows.
+                .frame(minHeight: L05AlbPile.height)
                 .padding(.horizontal, CheinSpace.side)
             }
+            .refreshable { await load(refreshing: true) }
         default:
             ScrollView {
                 VStack(spacing: CheinRadius.xs) {
@@ -218,6 +226,8 @@ struct ObjectCardsPage: View {
                 }
                 .padding(.horizontal, CheinSpace.side)
             }
+            // Cards come from the server: pull to read them again (the pile stays while reading).
+            .refreshable { await load(refreshing: true) }
         }
     }
 }
@@ -349,6 +359,7 @@ struct ObjectDetailSheet: View {
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var angle = 0.0
 
     private var coin: CGFloat { CheinSpace.rowHeight * 3 - 6 }
@@ -448,9 +459,16 @@ struct ObjectDetailSheet: View {
                 .frame(width: CheinSpace.titleToContent + 2, height: CheinSpace.titleToContent + 2)
                 .background(tone, in: Circle())
                 .accessibilityHidden(true)
-            L05Text(copy: title, style: .body)
-            Spacer(minLength: CheinRadius.xs)
-            L05Text(copy: value, style: .body, color: CheinColor.textSecondary, align: .trailing)
+            // At the accessibility sizes the value goes under its title.
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.s))) {
+                L05Text(copy: title, style: .body)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
+                L05Text(copy: value, style: .body, color: CheinColor.textSecondary,
+                        align: typeSize.isAccessibilitySize ? .leading : .trailing)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, CheinRadius.s + 2)
         .padding(.vertical, CheinRadius.xs / 2)
@@ -495,6 +513,9 @@ struct RenameSheet: View {
                     .accessibilityLabel(Text(fieldLabel.text(lang)))
                     .animation(CheinMotion.glass, value: message.isEmpty)
                     .disabled(saving)
+                    // The return key saves, the same as 保存.
+                    .submitLabel(.done)
+                    .onSubmit { save() }
                     .onChange(of: name) { _, value in
                         if value.count > 64 {
                             name = String(value.prefix(64))
@@ -523,8 +544,12 @@ struct RenameSheet: View {
             .padding(.bottom, CheinRadius.s)
             L05AlbPillButton(title: CheinCopy(zh: "保存", en: "Save"), busy: saving) { save() }
                 .padding(.horizontal, CheinSpace.side)
-            Spacer(minLength: 0)
         }
+        // The kit body: the sheet is as tall as the field and 保存, and a scroll closes the keyboard.
+        .cheinSheetBody()
+        .scrollDismissesKeyboard(.interactively)
+        // No pull down while the new name is being sent.
+        .interactiveDismissDisabled(saving)
         .onAppear {
             if name.isEmpty { name = object.title.text(lang) }
         }
@@ -618,7 +643,7 @@ private struct ObjectSheetStack: View {
             }
             .overlay {
                 if let id = renameID, let object = L05Objects.find(id) {
-                    CheinSheetHost(kind: .tall, onClose: { sheet = .card(id) }) {
+                    CheinSheetHost(kind: .medium, onClose: { sheet = .card(id) }) {
                         L05SheetNav(title: nil, onDismiss: { sheet = .card(id) }) {
                             RenameSheet(object: object, fault: fault) { outcome in
                                 sheet = nil

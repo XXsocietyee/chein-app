@@ -222,8 +222,34 @@ struct L12Segment: View {
     @Namespace private var thumb
     @State private var taps = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                // Largest text (as the kit's `CheinPaperSegmented`): whole labels, never "…"; a sideways scroller
+                // when they do not fit side by side.
+                ViewThatFits(in: .horizontal) {
+                    track(whole: true)
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) { track(whole: true) }
+                            .onAppear { proxy.scrollTo(selection, anchor: .center) }
+                            .onChange(of: selection) { _, index in
+                                withAnimation(reduceMotion ? nil : CheinMotion.glass) { proxy.scrollTo(index, anchor: .center) }
+                            }
+                    }
+                }
+            } else {
+                track(whole: false)
+            }
+        }
+        .frame(minHeight: CheinHit.minimum)
+        .padding(.horizontal, L12Paper.side)
+        .cheinHaptic(.selection, trigger: taps)
+    }
+
+    /// `whole`: no label is shortened or scaled (largest text only).
+    private func track(whole: Bool) -> some View {
         HStack(spacing: 0) {
             ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
                 let on = selection == index
@@ -240,8 +266,9 @@ struct L12Segment: View {
                         .font(.chein(.subhead, weight: .semibold))
                         .foregroundStyle(on ? CheinPaper.onPrimary : CheinPaper.ink)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .padding(.horizontal, 6)
+                        .minimumScaleFactor(whole ? 1 : 0.75)
+                        .fixedSize(horizontal: whole, vertical: false)
+                        .padding(.horizontal, whole ? 12 : 6)
                         .frame(maxWidth: .infinity, minHeight: 40)
                         .background {
                             if on {
@@ -254,13 +281,11 @@ struct L12Segment: View {
                 }
                 .buttonStyle(L12TabDimStyle())
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .id(index)
             }
         }
         .padding(3)
         .background(CheinPaper.card, in: Capsule())
-        .frame(minHeight: CheinHit.minimum)
-        .padding(.horizontal, L12Paper.side)
-        .cheinHaptic(.selection, trigger: taps)
     }
 }
 

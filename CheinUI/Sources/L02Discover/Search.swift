@@ -57,6 +57,38 @@ struct L02Search: View {
         }
     }
 
+    /// Pull to refresh: the same entry read, awaited. Hot words and categories stay while it reads; a failed pull
+    /// keeps them and says 刷新失败，请重试 once.
+    private func pullRefresh() async {
+        guard let data = L02Live.data else { return }
+        let result = await data.l02SearchEntry()
+        guard !Task.isCancelled else { return }
+        switch result {
+        case .loaded(let value):
+            if value.categoriesFailed, let kept = liveEntry, !kept.categories.isEmpty {
+                // The categories failed this time: keep the ones on screen, take the new hot words.
+                withAnimation(CheinMotion.push) {
+                    liveEntry = L02LiveSearchEntry(hot: value.hot, categories: kept.categories)
+                }
+                session.say(L02SearchPull.failed, lang)
+            } else {
+                withAnimation(CheinMotion.push) {
+                    liveEntry = value
+                    liveCatState = value.categoriesFailed ? "error" : (value.categories.isEmpty ? "no-category" : "normal")
+                }
+            }
+        case .empty:
+            withAnimation(CheinMotion.push) {
+                liveEntry = L02LiveSearchEntry(hot: [], categories: [])
+                liveCatState = "no-category"
+            }
+        case .failed:
+            session.say(L02SearchPull.failed, lang)
+        case .loading:
+            break
+        }
+    }
+
     // proto zzz-a1-1219f.js `search` (Direction A, ref handoff/parity-ref-1220/search.png): large title, the
     // `.a1-searchf` field with 筛选 inside, 最近 / 热门 chip rows, the 类别 grouped list and 在地图上找.
     var body: some View {
@@ -85,6 +117,7 @@ struct L02Search: View {
                 .padding(.bottom, 32)
             }
             .scrollDismissesKeyboard(.interactively)
+            .refreshable { await pullRefresh() }
             if showFilter { filterSheet }
         }
         .background(CheinPaper.ground.ignoresSafeArea())
@@ -487,6 +520,7 @@ struct L02SearchResults: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     @FocusState private var focused: Bool
     @State private var tab = "all"
@@ -569,6 +603,7 @@ struct L02SearchResults: View {
                 .padding(.bottom, CheinSpace.sectionTop)
             }
             .scrollDismissesKeyboard(.interactively)
+            .refreshable { await pullSearch() }
             .safeAreaInset(edge: .top, spacing: 0) {
                 L02SRNavBar { invalidateSearch(); session.pop() }
                     // Align the bare back button with the v36 nav and keep its full 44 pt hit area.
@@ -932,9 +967,48 @@ struct L02SearchResults: View {
     /// `.pcard` 170 pt: the cover with the shared scrim + progressive blur, the 👥 俱乐部 chip top-right
     /// (`.pcard .tl`), and a caption — name (17 bold), detail (13), then 免费加入 chip · white 查看.
     private func clubCard(_ item: L02Result) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            L02LivePicture(url: item.cover, fallback: L02Pic.result(type: item.type, id: item.id))
-            L02SRCardFade()
+        // The caption sets the height: at most 2.75 rows (the approved card), taller only at accessibility sizes so
+        // nothing is cut. The picture and the fade are the clipped layer behind it; the chip stays top-right.
+        VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
+            Text(item.title.l02(lang))
+                .font(.chein(.body, weight: .bold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .l02Wrap()
+            Text(item.detail.l02(lang))
+                .font(.chein(.footnote))
+                .foregroundStyle(CheinColor.textSecondary)
+                .l02Wrap()
+            HStack(spacing: CheinSpace.side) {
+                if let tag = item.tags.first {
+                    Text(tag.l02(lang))
+                        .font(.chein(.caption, weight: .medium))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .padding(.horizontal, CheinRadius.s - 3)
+                        .padding(.vertical, CheinRadius.xs / 2 - 1)
+                        .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
+                }
+                Spacer(minLength: CheinSpace.side)
+                L02SRViewPill(title: L02Copy.view.l02(lang))
+            }
+            .padding(.top, CheinRadius.xs - 2)
+        }
+        .padding(.horizontal, CheinSpace.side - 2)
+        .padding(.bottom, CheinRadius.s)
+        // Clear of the 俱乐部 chip when the caption grows past the card.
+        .padding(.top, typeSize.isAccessibilitySize ? CheinHit.minimum + CheinRadius.s : 0)
+        .frame(
+            maxWidth: .infinity,
+            minHeight: CheinSpace.rowHeight * 2.75,
+            maxHeight: typeSize.isAccessibilitySize ? nil : CheinSpace.rowHeight * 2.75,
+            alignment: .bottomLeading
+        )
+        .background {
+            ZStack {
+                L02LivePicture(url: item.cover, fallback: L02Pic.result(type: item.type, id: item.id))
+                L02SRCardFade()
+            }
+        }
+        .overlay(alignment: .topTrailing) {
             HStack(spacing: CheinSpace.cardGap / 4) {
                 Image(systemName: "person.2.fill")
                     .font(.chein(.caption))
@@ -946,34 +1020,7 @@ struct L02SearchResults: View {
             .padding(.vertical, CheinRadius.xs / 2 - 1)
             .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
             .padding(CheinRadius.s)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
-                Text(item.title.l02(lang))
-                    .font(.chein(.body, weight: .bold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .l02Wrap()
-                Text(item.detail.l02(lang))
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .l02Wrap()
-                HStack(spacing: CheinSpace.side) {
-                    if let tag = item.tags.first {
-                        Text(tag.l02(lang))
-                            .font(.chein(.caption, weight: .medium))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .padding(.horizontal, CheinRadius.s - 3)
-                            .padding(.vertical, CheinRadius.xs / 2 - 1)
-                            .background(CheinColor.textPrimary.opacity(0.12), in: Capsule())
-                    }
-                    Spacer(minLength: CheinSpace.side)
-                    L02SRViewPill(title: L02Copy.view.l02(lang))
-                }
-                .padding(.top, CheinRadius.xs - 2)
-            }
-            .padding(.horizontal, CheinSpace.side - 2)
-            .padding(.bottom, CheinRadius.s)
         }
-        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 2.75, maxHeight: CheinSpace.rowHeight * 2.75)
         .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.a1Radius, style: .continuous))
     }
 
@@ -1024,12 +1071,12 @@ struct L02SearchResults: View {
                 Text(item.title.l02(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.tail)
                 Text(item.detail.l02(lang))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinPaper.ink2)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.tail)
                 tagRow(item.tags)
                     .padding(.top, CheinSpace.cardGap / 4)
@@ -1143,25 +1190,7 @@ struct L02SearchResults: View {
                 if submitted { CheinUsage.data?.searchSubmitted(results: L02Live.count(result), categoryID: request.categoryID) }
                 guard token == searchToken else { return }
                 retrying = false
-                withAnimation(CheinMotion.push) {
-                    switch result {
-                    case .loaded(let value):
-                        liveRows = value.results.map { L02Live.result($0) }
-                        phase = value.results.isEmpty ? "empty" : (value.clubDenied ? "club-denied" : "normal")
-                    case .empty:
-                        liveRows = []
-                        phase = "empty"
-                    case .failed(let message):
-                        liveRows = nil
-                        // A search service this build/account has not configured is unavailable, not a failed search.
-                        phase = message == "notConfigured" ? "unavailable" : "error"
-                    case .loading:
-                        phase = "loading"
-                    }
-                    // One request returns every lane; there is no next page.
-                    loadedMore = true
-                    draw += 1
-                }
+                show(result)
             }
             return
         }
@@ -1173,6 +1202,43 @@ struct L02SearchResults: View {
                 draw += 1
             }
         }
+    }
+
+    private func show(_ result: CheinLoad<L02LiveResults>) {
+        withAnimation(CheinMotion.push) {
+            switch result {
+            case .loaded(let value):
+                liveRows = value.results.map { L02Live.result($0) }
+                phase = value.results.isEmpty ? "empty" : (value.clubDenied ? "club-denied" : "normal")
+            case .empty:
+                liveRows = []
+                phase = "empty"
+            case .failed(let message):
+                liveRows = nil
+                // A search service this build/account has not configured is unavailable, not a failed search.
+                phase = message == "notConfigured" ? "unavailable" : "error"
+            case .loading:
+                phase = "loading"
+            }
+            // One request returns every lane; there is no next page.
+            loadedMore = true
+            draw += 1
+        }
+    }
+
+    /// Pull to refresh: the same live search, awaited, without the loading state, so the results stay while it
+    /// reads. A failed pull keeps them and says 刷新失败，请重试 once; a failed page (错误 / 不可用) reads again as a retry.
+    private func pullSearch() async {
+        guard let data = L02Live.data, live != "loading" else { return }
+        let request = L02Live.query(keyword: session.liveCategoryID == nil ? session.keyword : "", categoryID: session.liveCategoryID, filter: session.filter)
+        let token = searchToken
+        let result = await data.l02Search(request)
+        guard token == searchToken, !Task.isCancelled else { return }
+        if case .failed = result, liveRows != nil {
+            session.say(L02SearchPull.failed, lang)
+            return
+        }
+        show(result)
     }
 
     private func submit() {
@@ -1282,17 +1348,18 @@ enum L02SearchSample {
 
 struct L02FilterSheet: View {
     let map: Bool
+    /// false: the caller presents it (one sheet at a time over the map) and applies `cheinPresentation(.tall)`.
+    var hosted = true
     let onClose: () -> Void
     let onSearch: () -> Void
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
     @State private var draft = L02Filter()
-    @State private var picking: String?
+    /// 选择日期 / 全部品类: pushed inside the sheet's own stack (system back), never a second sheet.
+    @State private var page: L02FilterPage?
     @State private var year = 2026
     @State private var month = 12
     @State private var day = 12
-    @State private var showCategories = false
-    @State private var categoryClose = 0
     @State private var minText = "0"
     @State private var maxText = "500"
     @State private var picks = 0
@@ -1318,38 +1385,11 @@ struct L02FilterSheet: View {
     private let categoryEnglish = ["咖啡": "Coffee", "餐饮": "Dining", "书店": "Bookstores", "文创": "Creative goods", "酒吧": "Bars", "展览": "Exhibitions"]
 
     var body: some View {
-        L02Cover(title: L02Copy.filter.l02(lang), onClose: onClose) {
-            VStack(alignment: .leading, spacing: 0) {
-                if map { merchantBlock }
-                heading(CheinCopy(zh: "日期", en: "Date"))
-                group {
-                    dateRow("1", L02Copy.today.l02(lang), last: false)
-                    dateRow("2", L02Copy.tomorrow.l02(lang), last: false)
-                    dateRow("3", L02Copy.pickDate.l02(lang), last: true)
-                }
-                if draft.date == "3" {
-                    dateRange
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-                heading(L02Copy.price)
-                priceBlock
-                // Live: the search request carries no sort (L02Live.query), so 最近 would only flip the server order.
-                if !isLive {
-                    heading(CheinCopy(zh: "排序", en: "Sort"))
-                    group {
-                        option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
-                            draft.recent.toggle()
-                        }
-                    }
-                }
-                actions
-            }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
-            .animation(CheinMotion.push, value: draft.date)
-            .overlay {
-                if picking != nil { datePicker }
-                if showCategories { categoryPicker }
+        Group {
+            if hosted {
+                CheinSheetHost(kind: .tall, isDirty: changed, onClose: onClose) { stack }
+            } else {
+                stack.cheinDirtyGuard(changed)
             }
         }
         .cheinHaptic(.selection, trigger: picks)
@@ -1360,6 +1400,61 @@ struct L02FilterSheet: View {
         }
     }
 
+    private var stack: some View {
+        CheinSheetRoot {
+            CheinTallSheet(title: L02Copy.filter.l02(lang)) { form }
+                #if os(iOS)
+                // native-ok: the root keeps the approved sheet header; the pushed choice pages show the system bar and back.
+                .toolbar(.hidden, for: .navigationBar)
+                #endif
+                .navigationDestination(item: $page) { shown in
+                    switch shown {
+                    case .date(let key): datePage(key)
+                    case .category: categoryPage
+                    }
+                }
+        }
+    }
+
+    /// A swipe down asks 放弃修改 / 继续编辑 only while the draft differs from the filter in use.
+    private var changed: Binding<Bool> {
+        Binding(
+            get: { draft != session.filter },
+            set: { if !$0 { draft = session.filter } }
+        )
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if map { merchantBlock }
+            heading(CheinCopy(zh: "日期", en: "Date"))
+            group {
+                dateRow("1", L02Copy.today.l02(lang), last: false)
+                dateRow("2", L02Copy.tomorrow.l02(lang), last: false)
+                dateRow("3", L02Copy.pickDate.l02(lang), last: true)
+            }
+            if draft.date == "3" {
+                dateRange
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            heading(L02Copy.price)
+            priceBlock
+            // Live: the search request carries no sort (L02Live.query), so 最近 would only flip the server order.
+            if !isLive {
+                heading(CheinCopy(zh: "排序", en: "Sort"))
+                group {
+                    option(L02Copy.recent.l02(lang), on: draft.recent, last: true) {
+                        draft.recent.toggle()
+                    }
+                }
+            }
+            actions
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+        .animation(CheinMotion.push, value: draft.date)
+    }
+
     // MARK: sections
 
     private var merchantBlock: some View {
@@ -1367,7 +1462,7 @@ struct L02FilterSheet: View {
             heading(CheinCopy(zh: "商家发现", en: "Discover merchants"))
             group {
                 option(draft.category.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(draft.category), on: false, chevron: true, last: false) {
-                    showCategories = true
+                    page = .category
                 }
                 inputRow(CheinCopy(zh: "探索标签", en: "Exploration tags"), text: $draft.tag, last: false)
                 inputRow(CheinCopy(zh: "城市角色", en: "City characters"), text: $draft.role, last: true)
@@ -1437,49 +1532,57 @@ struct L02FilterSheet: View {
         .padding(.top, CheinSpace.titleToContent)
     }
 
-    // MARK: layered sheets
+    // MARK: pushed choice pages
 
-    /// `hs-date` (a plain sheet, not a cover): 取消 · 开始日期 / 结束日期 · 确定 over three wheels
-    /// (年 this year and the next · 月 · 日); 确定 writes the field, both return to the filter underneath.
-    private var datePicker: some View {
-        L02SRSheet(
-            title: picking == "start" ? CheinCopy(zh: "开始日期", en: "Start date").l02(lang) : CheinCopy(zh: "结束日期", en: "End date").l02(lang),
-            cancel: L02Copy.cancel.l02(lang),
-            confirm: L02Copy.confirm.l02(lang),
-            onCancel: { picking = nil },
-            onConfirm: { commitDate() },
-            content: {
-                HStack(spacing: 0) {
-                    wheel(CheinCopy(zh: "年", en: "Year"), value: $year, range: yearRange) { CheinCopy(zh: "\($0)年", en: "\($0)") }
-                    wheel(CheinCopy(zh: "月", en: "Month"), value: $month, range: 1...12) { CheinCopy(zh: "\($0)月", en: Self.monthsEN[$0 - 1]) }
-                    wheel(CheinCopy(zh: "日", en: "Day"), value: $day, range: 1...31) { CheinCopy(zh: "\($0)日", en: "\($0)") }
+    /// `hs-date`, pushed inside the filter sheet: 开始日期 / 结束日期 over three wheels (年 this year and the next ·
+    /// 月 · 日). 确定 in the bar is the only thing that writes the field; back (system) leaves it as it was.
+    private func datePage(_ key: String) -> some View {
+        HStack(spacing: 0) {
+            wheel(CheinCopy(zh: "年", en: "Year"), value: $year, range: yearRange) { CheinCopy(zh: "\($0)年", en: "\($0)") }
+            wheel(CheinCopy(zh: "月", en: "Month"), value: $month, range: 1...12) { CheinCopy(zh: "\($0)月", en: Self.monthsEN[$0 - 1]) }
+            wheel(CheinCopy(zh: "日", en: "Day"), value: $day, range: 1...31) { CheinCopy(zh: "\($0)日", en: "\($0)") }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.titleToContent)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(CheinColor.sheet.ignoresSafeArea())
+        .navigationTitle(key == "start" ? CheinCopy(zh: "开始日期", en: "Start date").l02(lang) : CheinCopy(zh: "结束日期", en: "End date").l02(lang))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(L02Copy.confirm.l02(lang)) {
+                    picks += 1
+                    commitDate(key)
+                    page = nil
                 }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.titleToContent)
+                .fontWeight(.semibold)
             }
-        )
+        }
     }
 
-    /// `hs-mcat` (plain sheet, `<h4>选择品类</h4>`): 全部品类 + six categories, the current one ticked;
-    /// a pick closes it and returns to the map filter.
-    private var categoryPicker: some View {
-        L02SRSheet(
-            title: CheinCopy(zh: "选择品类", en: "Choose a category").l02(lang),
-            closeToken: categoryClose,
-            onCancel: { showCategories = false },
-            content: {
-                group {
-                    ForEach(Array(([""] + categories).enumerated()), id: \.offset) { index, name in
-                        cell(name.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(name), on: draft.category == name, last: index == categories.count) {
-                            draft.category = name
-                            categoryClose += 1
-                        }
+    /// `hs-mcat`, pushed inside the map filter sheet: 全部品类 + six categories, the current one ticked; a pick goes
+    /// back to 筛选 with it.
+    private var categoryPage: some View {
+        ScrollView {
+            group {
+                ForEach(Array(([""] + categories).enumerated()), id: \.offset) { index, name in
+                    cell(name.isEmpty ? CheinCopy(zh: "全部品类", en: "All categories").l02(lang) : categoryName(name), on: draft.category == name, last: index == categories.count) {
+                        draft.category = name
+                        page = nil
                     }
                 }
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
             }
-        )
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.vertical, CheinSpace.side)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(CheinColor.sheet.ignoresSafeArea())
+        .navigationTitle(CheinCopy(zh: "选择品类", en: "Choose a category").l02(lang))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     /// `.cell` in a `.group`: 17 pt medium title, blue ✓ on the current row.
@@ -1591,7 +1694,7 @@ struct L02FilterSheet: View {
         Button {
             picks += 1
             apply(value.isEmpty ? seedDate(key) : value)
-            picking = key
+            page = .date(key)
         } label: {
             Text(value.isEmpty ? placeholder.l02(lang) : value)
                 .font(.chein(.subhead, weight: .medium))
@@ -1650,10 +1753,9 @@ struct L02FilterSheet: View {
         lang == .en ? (categoryEnglish[name] ?? name) : name
     }
 
-    private func commitDate() {
+    private func commitDate(_ key: String) {
         let value = String(format: "%04d-%02d-%02d", year, month, day)
-        if picking == "start" { draft.start = value } else { draft.end = value }
-        picking = nil
+        if key == "start" { draft.start = value } else { draft.end = value }
     }
 
     private func apply(_ value: String) {
@@ -1664,6 +1766,17 @@ struct L02FilterSheet: View {
             day = parts[2]
         }
     }
+}
+
+/// The one line a failed pull to refresh shows (search, search-results); a pull that works says nothing.
+enum L02SearchPull {
+    static let failed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+}
+
+/// A choice page pushed inside the filter sheet's own stack.
+enum L02FilterPage: Hashable {
+    case date(String)
+    case category
 }
 
 struct L02SearchFlow: Layout {
