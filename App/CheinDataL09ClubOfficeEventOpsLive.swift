@@ -227,9 +227,10 @@ extension L09ClubOfficeLive: L09EventOpsData {
                                   body: body(series.topicID, lead: series.leadMemberID ?? 1)))
         }
         if let activityID {
-            // A US-market user doesn't get 取消本场: refunds for US events aren't decided. The Core gate can't see
-            // this (one build serves both markets and its deployment is always China), so the user's own market decides.
-            if model.canManage, RegionalLaunchConfiguration.storefrontMarket != .unitedStates {
+            // Only a China-market user gets 取消本场: refunds outside China aren't decided. The Core gate can't see
+            // this (one build serves both markets and its deployment is always China), so the user's own market decides;
+            // an unknown market stays closed.
+            if model.canManage, RegionalLaunchConfiguration.storefrontMarket == .china {
                 canCancel = canSend(.cancel(activityID: activityID, reason: Self.l09ProbeReason))
             }
             // A cancel sent before (this page, an earlier visit, before a restart) holds its lock until it is seen done.

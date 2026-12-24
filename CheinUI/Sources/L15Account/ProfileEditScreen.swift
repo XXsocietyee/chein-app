@@ -468,7 +468,8 @@ struct ProfileEditScreen: View {
     }
 
     private func more() {
-        if L15ALive.data != nil {
+        // Release and live sessions: no 复制我的城瘾号 with the sample id (nothing real would be copied).
+        if L15ALive.data != nil || !CheinData.samplesAllowed {
             hub.choose(nil, [
                 AccountAction(title: C("预览我的公开主页", "Preview my public profile")) { hub.go("user-profile", params: ["self": "1"]) },
                 AccountAction(title: C("参与人信息", "Attendee info")) { hub.go("address-list") }

@@ -280,7 +280,7 @@ struct IMListView: View {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 L06Label(CheinCopy(zh: "协作邀请", en: "Collaboration invites"), style: .subhead, weight: .bold)
                 if phase == "invite-error" {
-                    L06Banner(text: CheinCopy(zh: "邀请暂时没读到", en: "Couldn't read the invite just now"))
+                    L06Banner(text: CheinCopy(zh: "邀请加载失败", en: "Couldn't load invitations"))
                 }
                 if phase == "alert-unsupported" {
                     L06Banner(text: CheinCopy(zh: "当前微信版本不支持邀约提醒", en: "This WeChat version doesn't support invitation alerts"))

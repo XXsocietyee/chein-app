@@ -192,7 +192,10 @@ struct CustomersScreen: View {
                 )
             case "offline":
                 VStack(alignment: .leading, spacing: 0) {
-                    OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
+                    // Only the prototype has a cached copy to keep showing.
+                    if !isLive {
+                        OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
+                    }
                     OfficeStatus(
                         symbol: "wifi.slash",
                         title: CheinCopy(zh: "客户名单加载失败", en: "Couldn't load customer list"),

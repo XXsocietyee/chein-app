@@ -92,7 +92,7 @@ struct UserProfileScreen: View {
                         AccountStatus(
                             systemImage: "exclamationmark.triangle",
                             title: C("资料加载失败", "Couldn't load info"),
-                            detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                            detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                             actionTitle: C("重试", "Retry")
                         ) {
                             if isLive || isLiveMember { reloadTick += 1 } else { phase = "normal" }
@@ -578,7 +578,7 @@ struct UserProfileScreen: View {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("帖文加载失败", "Couldn't load posts"),
-                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                     actionTitle: C("重试", "Retry")
                 ) { reloadTick += 1 }
             } else if isLive, let livePosts {
@@ -647,7 +647,7 @@ struct UserProfileScreen: View {
                 AccountStatus(
                     systemImage: "exclamationmark.triangle",
                     title: C("帖文加载失败", "Couldn't load posts"),
-                    detail: C("网络开小差了，请稍后重试", "Connection hiccup. Try again in a moment."),
+                    detail: C("网络异常，请稍后重试", "Network error. Please try again later."),
                     actionTitle: C("重试", "Retry")
                 ) { reloadTick += 1 }
             } else if let memberPosts {
@@ -743,7 +743,11 @@ struct UserProfileScreen: View {
             hub.go("profile-edit")
         } else {
             hub.choose(nil, [
-                AccountAction(title: C("复制简介", "Copy description")) { hub.say(C("已复制简介", "Bio copied")) }
+                AccountAction(title: C("复制简介", "Copy description")) {
+                    // The bio shown on the row, written before the message says it was copied.
+                    CheinShareTargets.copy(hub.text(C("喜欢胶片和老街的人。", "For people who love film and old streets.")))
+                    hub.say(C("已复制简介", "Bio copied"))
+                }
             ])
         }
     }
@@ -898,8 +902,8 @@ private struct PostCard: View {
         .modifier(AccountCardZoom(id: zoom == nil ? nil : "post-\(post.id)", namespace: zoom))
         .contextMenu {
             Button { hub.share() } label: { Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up") }
-            // 收藏, 复制链接 and 不感兴趣 only said they were done; a live page leaves them out.
-            if !isLive {
+            // 收藏 and 复制链接 save and copy nothing here (a post has no public link yet): previews only, never live.
+            if !isLive, CheinData.samplesAllowed {
                 Button {
                     hub.say(C("已收藏，可在 我的 → 收藏 查看", "Saved. Find it under Me → Saved"))
                 } label: { Label(hub.text(C("收藏", "Save")), systemImage: "star") }

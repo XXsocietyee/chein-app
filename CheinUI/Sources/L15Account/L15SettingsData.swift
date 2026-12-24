@@ -337,6 +337,14 @@ public struct L15SettingsPassport: Sendable, Equatable {
     /// False when the app has no reader for this 帮助与反馈 route ("appeal" / "report-list"); the row is hidden.
     func settingsHelpAvailable(_ route: String) -> Bool
 
+    // AI 对话记录
+    /// A new source for one visit to the sheet.
+    func settingsChats() -> L15SettingsChatSource
+    /// Whether this account has records. The app decides if the server is asked or the last answer is enough.
+    func settingsChatsAnswer() async -> L15SettingsChatAnswer
+    /// The last answer this phone has for this account; nil without one.
+    var settingsChatsLast: Bool? { get }
+
     /// 成为商家 for players; 切换到商家端 for a merchant account (QA-160).
     func settingsMerchantEntry() -> L15SettingsMerchantEntry
 

@@ -582,6 +582,8 @@ struct L02MCAddressSheet: View {
     private func cell(_ icon: String, _ title: CheinCopy, _ outcome: CheinCopy) -> some View {
         Button {
             taps += 1
+            // 复制地址: the address shown above, written before the message says it was copied.
+            if icon == "doc.on.doc" { CheinShareTargets.copy(address) }
             onOutcome(outcome)
         } label: {
             HStack(spacing: CheinSpace.side) {

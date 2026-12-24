@@ -281,6 +281,22 @@ final class ApplePassContractTests: XCTestCase {
         XCTAssertTrue(check())
     }
 
+    // MARK: A closed session (`AgeSessionGate`)
+
+    func testAClosedSessionStartsNoPurchaseButDeliversAPaidOne() async {
+        defer { AgeSessionGate.shared.set(closed: false) }
+        let world = World()
+        await world.desk.refresh()
+        XCTAssertFalse(world.desk.snapshot.plans.isEmpty)
+        AgeSessionGate.shared.set(closed: true)
+        await world.desk.buy(planCode: "MONTH")
+        XCTAssertTrue(world.store.purchases.isEmpty)
+        world.store.open = [transaction(5, mine)]
+        await world.desk.refresh()
+        XCTAssertEqual(world.sent, ["signed-5"])
+        AgeSessionGate.shared.set(closed: false)
+    }
+
     // MARK: Closed: no price, no buy button, page as before
 
     func testChinaAndAnUnknownStorefrontReadNothing() async {

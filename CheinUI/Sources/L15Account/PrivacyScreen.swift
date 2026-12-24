@@ -544,7 +544,8 @@ struct PrivacyScreen: View {
                             }
                         }
                     }
-                    if item.tone == .success && !item.live {
+                    // The sample row has no link to copy: previews only.
+                    if item.tone == .success && !item.live && CheinData.samplesAllowed {
                         small(C("复制已审链接", "Copy approved link")) {
                             hub.say(C("已复制已审链接", "Copied approved link"))
                         }

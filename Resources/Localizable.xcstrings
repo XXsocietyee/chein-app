@@ -445689,7 +445689,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "读取失败"
+            "value" : "加载失败"
           }
         }
       }

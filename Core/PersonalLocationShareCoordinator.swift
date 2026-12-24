@@ -217,6 +217,7 @@ public struct PersonalLocationShareConfirmationTicket: Equatable, Identifiable, 
     }
     /// Consumes synchronously in the button action, before SwiftUI dismisses its dialog or any Task can suspend.
     @discardableResult public func confirmStart(ticket: PersonalLocationShareConfirmationTicket) -> Task<Void, Never> {
+        guard AgeSessionGate.shared.enter(.publicLocationVisibility) else { return Task {} }
         guard !authorizationBlocked else { return Task {} }
         guard pendingConfirmationStart == nil, pending.isEmpty, publishingRequestKey == nil,
               confirmationIsCurrent(ticket) else {

@@ -140,6 +140,7 @@ jobs:
         id: sim
         env:
           INPUT_APPEARANCE: ${{ github.event.inputs.appearance }}
+          INPUT_LANG: ${{ github.event.inputs.lang }}
         run: |
           udid=$(python3 - <<'EOF'
           import json, subprocess
@@ -154,6 +155,15 @@ jobs:
           )
           xcrun simctl boot "$udid" || true
           xcrun simctl bootstatus "$udid" -b
+          # The system language follows the language of the pictures (map labels, date pickers and system sheets use it).
+          # It counts only after a restart of the simulator.
+          if [ "$INPUT_LANG" = en ]; then lang=en-US loc=en_US; else lang=zh-Hans-CN loc=zh_CN; fi
+          xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array "$lang"
+          xcrun simctl spawn "$udid" defaults write -g AppleLocale -string "$loc"
+          xcrun simctl shutdown "$udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          echo "system language: $(xcrun simctl spawn "$udid" defaults read -g AppleLanguages | tr -d '\n ')"
           case "$INPUT_APPEARANCE" in light) look=light ;; *) look=dark ;; esac
           xcrun simctl ui "$udid" appearance "$look"
           echo "system appearance: $(xcrun simctl ui "$udid" appearance)"
@@ -234,13 +244,15 @@ jobs:
             git fetch --no-tags --depth=1 origin "$b" 2>/dev/null && srcs="$srcs $(git rev-parse FETCH_HEAD)" || echo "::warning::no reference branch $b"
           done
           mkdir -p refs pairs
+          : > refs/sources.tsv   # picture id, commit and path of its approved HTML picture (for pairs/manifest.tsv)
           for f in native/*.png; do
             id=$(basename "$f" .png)
             [[ "$id" == *@* ]] && kind=states || kind=all
             for src in $srcs; do
               for dir in gameplay $kind; do
                 git cat-file -e "$src:handoff/parity-ref-1220/$dir/$id.jpg" 2>/dev/null || continue
-                git show "$src:handoff/parity-ref-1220/$dir/$id.jpg" > "refs/$id.jpg"; break 2
+                git show "$src:handoff/parity-ref-1220/$dir/$id.jpg" > "refs/$id.jpg"
+                printf '%s\t%s\thandoff/parity-ref-1220/%s/%s.jpg\n' "$id" "$src" "$dir" "$id" >> refs/sources.tsv; break 2
               done
             done
             [ -f "refs/$id.jpg" ] || echo "no reference for $id"
@@ -258,7 +270,14 @@ jobs:
               d = ImageDraw.Draw(out)
               d.text((8, 6), f'REFERENCE {pid}', fill='white'); d.text((418, 6), f'NATIVE {pid}', fill='white')
               out.save(f'pairs/{pid}.jpg', quality=80)
-          print('pairs', len(os.listdir('pairs')))
+          # One line per picture: page, state, picture (HTML left, app right), commit and path of the HTML picture.
+          src = dict((l.split('\t')[0], l.rstrip('\n').split('\t')[1:]) for l in open('refs/sources.tsv'))
+          with open('pairs/manifest.tsv', 'w') as m:
+              m.write('page\tstate\tpicture\thtml_commit\thtml_path\n')
+              for f in sorted(os.listdir('native')):
+                  pid = f[:-4]; page, _, state = pid.partition('@')
+                  m.write('\t'.join([page, state or 'normal', pid + '.jpg'] + src.get(pid, ['-', '-'])) + '\n')
+          print('pairs', len(os.listdir('pairs')) - 1)
           EOF
       - name: Publish pairs to a git branch (cloud lanes cannot download artifacts)
         if: env.ALL_STATES == ''
@@ -270,7 +289,7 @@ jobs:
           [ "${{ steps.sim.outputs.appearance }}" = "light" ] && dest="$dest-light"
           # English runs publish next to the default pairs instead of over them.
           [ "${{ github.event.inputs.lang }}" = "en" ] && dest="$dest-en"
-          rm -rf /tmp/pp && mkdir -p /tmp/pp && cp pairs/*.jpg /tmp/pp/
+          rm -rf /tmp/pp && mkdir -p /tmp/pp && cp pairs/*.jpg pairs/manifest.tsv /tmp/pp/
           cd /tmp/pp
           git init -q && git checkout -q -b pairs
           git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"

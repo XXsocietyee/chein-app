@@ -90,7 +90,7 @@ struct U3PostEditorLayout: Equatable, Sendable {
     /// One failed line: 发布失败：<the lane's reason>, or 发布失败：网络开小差了 when it gave none.
     static func failedText(reason: String?) -> CheinCopy {
         let reason = L06PostComposeRules.trimmed(reason)
-        guard !reason.isEmpty else { return CheinCopy(zh: "发布失败：网络开小差了", en: "Couldn't post: the network dropped") }
+        guard !reason.isEmpty else { return CheinCopy(zh: "发布失败，请检查网络", en: "Couldn't post. Check your connection.") }
         return CheinCopy(zh: "发布失败：\(reason)", en: "Couldn't post: \(reason)")
     }
 
