@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import CheinDesign
 @testable import L03RoamLive
 
 /// Batch 28, roam open rows. Source checks read the lane's own files next to this test.
@@ -33,4 +34,27 @@ private func l03Source(_ name: String) throws -> String {
     let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
     #expect(items.first(where: { $0.name == "ll" })?.value == "31.2,121.5")
     #expect(items.first(where: { $0.name == "q" })?.value == "外滩")
+}
+
+private func nearbyTeam(activity: String?) -> L03LiveTeam {
+    L03LiveTeam(id: "41", name: "夜行小队", sub: CheinCopy(zh: "", en: ""), blurb: "", faces: [], latitude: nil, longitude: nil,
+                status: .needsTicket, activityID: activity)
+}
+
+/// Row 2: 去买这场的票 / 去买票 open `activity-detail` only with the team's own activity id.
+@Test func ticketButtonsNeedTheTeamsActivity() {
+    #expect(nearbyTeam(activity: "88").activityID == "88")
+    #expect(nearbyTeam(activity: "0").activityID == nil)
+    #expect(nearbyTeam(activity: " ").activityID == nil)
+    #expect(nearbyTeam(activity: nil).activityID == nil)
+    #expect(L03NearbyTicket.activity(isLive: true, live: nearbyTeam(activity: "88")) == "88")
+    #expect(L03NearbyTicket.activity(isLive: true, live: nearbyTeam(activity: nil)) == nil)
+    #expect(L03NearbyTicket.activity(isLive: true, live: nil) == nil)
+    #expect(L03NearbyTicket.activity(isLive: false, live: nil) == L03NearbyTicket.sampleActivity)
+}
+
+/// Row 2: the page never pushes `activity-detail` without params any more.
+@Test func nearbyNeverOpensActivityDetailWithoutAnID() throws {
+    let text = try l03Source("RoamNearbyView.swift")
+    #expect(!text.contains("chrome.go(CheinLink.to(\"activity-detail\"))"))
 }
