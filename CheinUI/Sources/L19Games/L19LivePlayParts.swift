@@ -27,6 +27,9 @@ enum L19LiveMetric {
     static let mapSpan: Double = 500
     /// `finish(ended)`: the last chapter's picture, 220 pt high.
     static let finishPictureHeight: CGFloat = 220
+    /// `finish(ended)`: the 1.4fr column of the lit count; 用时 and 解谜分 share the rest, 6 pt apart.
+    static let finishLitWidth: CGFloat = 150
+    static let finishGap: CGFloat = 6
     /// `.gameplay-nx .b`: 3 pt between the lines of a station card.
     static let lineGap: CGFloat = 3
     /// `.gameplay-pill`: 12 pt corners, 30 pt high on a card (`到了，开始`), 28 pt in the top bar; 12 pt inside.
@@ -496,40 +499,56 @@ struct L19FinishResultCard: View {
 }
 
 /// `finish(ended)`'s numbers: the large count of lit stations, then 用时 and 解谜分 beside it (stacked at accessibility
-/// sizes).
+/// sizes). The count has a width of its own: its label fills the row, so a layout priority on it left the other two no
+/// room at all.
 struct L19FinishNumbers: View {
     let record: L19FinishRecord
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// `font: italic 800 96px/0.9 var(--cond)`.
+    @ScaledMetric(relativeTo: .largeTitle) private var litSize: CGFloat = 96
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinSpace.side))
-            : AnyLayout(HStackLayout(alignment: .bottom, spacing: CheinSpace.side))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: L19LiveMetric.finishGap))
         layout {
-            if let stations = record.stationsText {
-                VStack(alignment: .leading, spacing: CheinSpace.side / 2) {
-                    Text(stations)
-                        .font(.chein(.largeTitle, weight: .heavy))
-                        .italic()
-                        .monospacedDigit()
+            if let lit = record.litText {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(lit)
+                        .font(.system(size: litSize, weight: .heavy).width(.condensed).italic().monospacedDigit())
                         .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                     L19Text(text: L19Copy.litStops.text(lang), style: .footnote, color: CheinColor.textSecondary)
                 }
-                .accessibilityElement(children: .combine)
-                .layoutPriority(1)
+                .frame(width: stacked ? nil : L19LiveMetric.finishLitWidth, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(L19Copy.litStops.text(lang)))
+                .accessibilityValue(Text(record.stationsText ?? lit))
             }
             if let elapsed = record.elapsedText {
-                L19Stat(value: elapsed, label: L19Copy.timeTaken.text(lang))
-                    .accessibilityElement(children: .combine)
+                stat(elapsed, label: L19Copy.timeTaken.text(lang))
             }
             if let score = record.score {
-                L19Stat(value: "\(score)", label: L19Copy.puzzleScore.text(lang))
-                    .accessibilityElement(children: .combine)
+                stat("\(score)", label: L19Copy.puzzleScore.text(lang))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// `.gameplay-stat`: 24 px bold condensed over a 12 px label.
+    private func stat(_ value: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: L19LiveMetric.lineGap) {
+            Text(value)
+                .font(.chein(.title2, weight: .bold).width(.condensed).monospacedDigit())
+                .foregroundStyle(CheinColor.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            L19Text(text: label, style: .caption, color: CheinColor.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

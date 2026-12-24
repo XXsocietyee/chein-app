@@ -45,6 +45,11 @@ import SwiftUI
             .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
             // batch 28: journey-seats closes its hand-over form and reads again for the new account.
             .onChange(of: session.account?.id) { _, _ in L05JourneySeatsLive.accountChanged(session) }
+            // batch 28: an open journey-settle keeps its rating draft through an expired sign-in (and reads again when
+            // the same person is back); a real sign-out or another account clears it.
+            .onChange(of: session.account?.id) { old, new in
+                L05JourneySettleLive.accountChanged(from: old, to: new, held: session.expiredPages.isHeld)
+            }
             .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
             .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
             .cySheet(item: Binding<NativeEntryPresentation?>(
@@ -116,6 +121,12 @@ import SwiftUI
             session.dismissNativeEntry()
             landing = nil
             open = request
+        } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneySettleLive.request(for: link) {
+            // batch 28: a settle link (`subpackageJourney/pages/settle/index`, not `pub=1`) opens the native
+            // journey-settle with the run's ids only; `pub=1` keeps opening the public activity or topic page.
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
         } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneySeatsLive.request(for: link) {
             // batch 28: `subpackageJourney/pages/seats/index?registrationId=` opens the native lobby with the
             // registration as digits; the old screen stays only where the native page cannot serve the link.
@@ -173,11 +184,10 @@ enum NativeSessionLinkPage {
             guard link.query["photo"] == nil, let id = canonicalID(link.query["poiId"]) else { return nil }
             return CheinOpenRequest(page: "poi-challenge", params: ["poiId": String(id)])
         case ClubShareLink.page:
-            // QA-310: opens the same page and id as chein://club/<id>.
-            guard link.query.keys.allSatisfy({ !clubDetailReviewedOnlyKeys.contains($0) }),
-                  let raw = link.query["id"], let id = Int(raw), String(id) == raw,
-                  let target = NativeContentTarget(kind: .club, id: id) else { return nil }
-            return request(target)
+            // QA-310: opens the same page and id as chein://club/<id>. club-links-1224: an owner link (`owner=1`,
+            // `tab=manage`) opens the same club page, whose role decides what it shows; without an id, 我的俱乐部.
+            guard link.query.keys.allSatisfy({ !clubDetailReviewedOnlyKeys.contains($0) }) else { return nil }
+            return NotificationTapPage.clubDetail(link.query)
         default:
             // links-native-1224: every other reviewed page asks the one table (`NotificationTapPage.page`), which
             // notification taps, the scan page and island links use too. Nil keeps the reviewed sheet.
@@ -224,8 +234,9 @@ enum NativeSessionLinkPage {
     }
 
     /// Link keys of `pages/club/detail/index` that the native club page (L08 `club-detail`) has no entry for. It reads
-    /// only `id`: `tab` and `postId` are dropped (the page opens on its own default tab), and a `scan` / `owner` /
-    /// `scope` link (owner 扫码核销, owned-club picker) keeps the reviewed page, which owns those flows.
-    static let clubDetailUnsupportedKeys: Set<String> = ["tab", "postId", "topicId"]
-    static let clubDetailReviewedOnlyKeys: Set<String> = ["scan", "owner", "scope"]
+    /// only `id`: `tab` and `postId` are dropped (the page opens on its own default tab), and a `scan` / `scope` link
+    /// (owner 扫码核销) keeps the reviewed page, which owns that flow. club-links-1224: `owner` is no longer kept there
+    /// (`NotificationTapPage.clubDetail`).
+    static let clubDetailUnsupportedKeys: Set<String> = ["tab", "postId", "topicId", "owner"]
+    static let clubDetailReviewedOnlyKeys: Set<String> = ["scan", "scope"]
 }

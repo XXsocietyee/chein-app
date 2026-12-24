@@ -509,6 +509,73 @@ import XCTest
         }
     }
 
+    /// club-links-1224: the club office pages of the owner. Each path with its ids opens the native page with exactly
+    /// these params; a missing id opens the fallback; letters (or any broken id) are refused. Made-up ids.
+    func testClubOfficeLinksOpenTheNativePages() {
+        // path, (with all ids), (without the second id), (without a club)
+        let rows: [(String, String, (String, [String: String]), (String, [String: String]))] = [
+            ("pages/club/edit/index", "", ("club-edit", ["clubId": "41"]), ("club-edit", ["clubId": "41"])),
+            ("pages/club/badges/index", "", ("club-badges", ["clubId": "41"]), ("club-badges", ["clubId": "41"])),
+            ("pages/club/customers/index", "", ("club-customers", ["clubId": "41"]), ("club-customers", ["clubId": "41"])),
+            ("pages/club/customer-detail/index", "memberId",
+             ("club-customer-detail", ["clubId": "41", "memberId": "52"]), ("club-customers", ["clubId": "41"])),
+            ("pages/club/checkin-detail/index", "registrationId",
+             ("club-checkin", ["clubId": "41", "registrationId": "52"]), ("club-detail", ["id": "41"])),
+            ("pages/club/event-ops/index", "activityId",
+             ("club-event-ops", ["clubId": "41", "activityId": "52"]), ("club-event-ops", ["clubId": "41"])),
+        ]
+        for (path, second, full, clubOnly) in rows {
+            let more = second.isEmpty ? "" : "&\(second)=52"
+            // `clubId`, and the older `id` the old screens read too (`clubQueryID`).
+            for key in ["clubId", "id"] {
+                XCTAssertTrue(tap("\(path)?\(key)=41\(more)") == full, "\(path) \(key)")
+                if !second.isEmpty {
+                    XCTAssertTrue(tap("\(path)?\(key)=41") == clubOnly, "\(path) \(key) without \(second)")
+                    for bad in Self.badIDs {
+                        XCTAssertTrue(tap("\(path)?\(key)=41&\(second)=\(bad)") == clubOnly, "\(path) \(second)=\(bad)")
+                    }
+                }
+            }
+            XCTAssertTrue(tap(path) == ("club-mine", [:]), path)
+            if !second.isEmpty { XCTAssertTrue(tap("\(path)?\(second)=52") == ("club-mine", [:]), path) }
+            for bad in Self.badIDs {
+                XCTAssertTrue(tap("\(path)?clubId=\(bad)\(more)") == ("club-mine", [:]), "\(path) clubId=\(bad)")
+            }
+            // A link (Core's own rule first) opens the same page as the tap.
+            XCTAssertTrue(link("\(path)?clubId=41\(more)").map { $0 == full } ?? false, "link " + path)
+        }
+        // Links Core accepts without the second id, or by the older `id`.
+        XCTAssertTrue(link("pages/club/event-ops/index?clubId=41&topicId=3&recurrence=1").map { $0 == ("club-event-ops", ["clubId": "41"]) } ?? false)
+        XCTAssertTrue(link("pages/club/event-ops/index?id=41&activityId=52").map { $0 == ("club-event-ops", ["clubId": "41", "activityId": "52"]) } ?? false)
+        XCTAssertTrue(link("pages/club/badges/index?id=41").map { $0 == ("club-badges", ["clubId": "41"]) } ?? false)
+        XCTAssertTrue(link("pages/club/edit/index").map { $0 == ("club-mine", [:]) } ?? false)
+        // `topicId` of event-ops is not read: never a param.
+        XCTAssertTrue(tap("pages/club/event-ops/index?clubId=41&topicId=3") == ("club-event-ops", ["clubId": "41"]))
+        // 入群码 is not moved yet (ui-2 first repairs the hosted page): the reviewed sheet, a tap 首页.
+        XCTAssertNil(link("pages/club/group-code/index?activityId=52"))
+        XCTAssertTrue(tap("pages/club/group-code/index?activityId=52") == ("home", [:]))
+    }
+
+    /// club-links-1224: the club page by its id, for owner links too; without an id an owner link opens 我的俱乐部.
+    func testClubDetailOwnerLinks() {
+        for path in ["pages/club/detail/index?id=41&tab=manage", "pages/club/detail/index?id=41&owner=1"] {
+            XCTAssertTrue(link(path).map { $0 == ("club-detail", ["id": "41"]) } ?? false, path)
+            XCTAssertTrue(tap(path) == ("club-detail", ["id": "41"]), path)
+        }
+        for path in ["pages/club/detail/index?owner=1", "pages/club/detail/index?tab=manage", "pages/club/detail/index?owner=1&tab=manage"] {
+            XCTAssertTrue(link(path).map { $0 == ("club-mine", [:]) } ?? false, path)
+            XCTAssertTrue(tap(path) == ("club-mine", [:]), path)
+        }
+        // 扫码核销 keeps the reviewed page; a bare detail link has nothing to open.
+        XCTAssertNil(link("pages/club/detail/index?id=41&scan=1"))
+        XCTAssertNil(link("pages/club/detail/index"))
+        XCTAssertTrue(tap("pages/club/detail/index") == ("home", [:]))
+        for bad in Self.badIDs {
+            XCTAssertNil(NotificationTapPage.clubDetail(["id": bad, "owner": "1"]), bad)
+            XCTAssertTrue(tap("pages/club/detail/index?id=\(bad)&owner=1") == ("home", [:]), bad)
+        }
+    }
+
     /// The server's pass order numbers start with letters (`PPO…`): Core's rule decides, not the digits rule.
     func testPassOrderLinkTakesTheServersOrderNumber() {
         let path = "subpackageMember/market/pass-order/index"

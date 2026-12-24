@@ -8,7 +8,7 @@ import Foundation
 // (商家 / 邀请商家, 成员 with phones, 团码, 核销 numbers, 主题 card, 接下来, 场次系列, the 更多 switches, 结束主题)
 // has no entry in the live page.
 
-enum L09DirLivePlan {
+public enum L09DirLivePlan {
     /// What the foot's primary does.
     enum Foot: Equatable {
         case prepare
@@ -426,7 +426,7 @@ enum L09DirLivePlan {
 
     /// A failed refresh keeps the last confirmed console, except when the right or the session is gone: then the
     /// page shows that state (no permission, signed out).
-    static func keepLastDesk(shown: L09DirDesk?, next: L09DirLiveState) -> L09DirLiveState {
+    public static func keepLastDesk(shown: L09DirDesk?, next: L09DirLiveState) -> L09DirLiveState {
         guard next.desk == nil, let failure = next.failure, ![.signedOut, .noPermission, .notPrepared].contains(failure),
               let shown else { return next }
         return L09DirLiveState(desk: shown, failure: nil, write: next.write)

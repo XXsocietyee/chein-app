@@ -288,6 +288,8 @@ import L05Journey
         CheinData.register(JourneyReportData.self, L05JourneyReportLive(session: session))
         // batch 28: journey-landing on live data (App/CheinDataL05JourneyInviteLive.swift).
         L05JourneyInviteLiveRegistration.register(session)
+        // batch 28: journey-settle on live data (App/CheinDataL05JourneySettleLive.swift).
+        L05JourneySettleLiveRegistration.register(session)
         // batch 28: journey-seats on live data (App/CheinDataL05JourneySeatsLive.swift).
         L05JourneySeatsLiveRegistration.register(session)
     }
