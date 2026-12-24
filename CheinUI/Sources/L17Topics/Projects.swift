@@ -1486,7 +1486,7 @@ struct L17ProjectDetail: View {
     /// target (`L17ProjTools.live`), the review host its sample sheets.
     private var tools: [L17ProjTool] {
         if liveMode, let ref = liveRef {
-            return L17ProjTools.live(kind: ref.kind, serverID: ref.id, link: liveShare?.link, more: !editActions.isEmpty)
+            return L17ProjTools.live(kind: ref.kind, serverID: ref.id, link: liveShare?.link, invite: project.invite, more: !editActions.isEmpty)
         }
         if liveMode { return [.more] }
         return L17ProjTools.sample(samplesAllowed: CheinData.samplesAllowed)
@@ -1515,7 +1515,8 @@ struct L17ProjectDetail: View {
     private func run(_ tool: L17ProjTool) {
         if liveMode {
             guard let ref = liveRef,
-                  let target: L17ProjToolTarget = L17ProjTools.liveTarget(tool, kind: ref.kind, serverID: ref.id, link: liveShare?.link) else { return }
+                  let target: L17ProjToolTarget = L17ProjTools.liveTarget(tool, kind: ref.kind, serverID: ref.id, link: liveShare?.link,
+                                                                          invite: project.invite) else { return }
             switch target {
             case .sheet(let sheet): session.show(sheet)
             case .page(let page, let params): session.go(page, params: params)
@@ -1640,8 +1641,8 @@ struct L17ProjectDetail: View {
         }
     }
 
-    /// The player-view row: cover thumb, title, 查看玩家视角, chevron.
-    /// 查看玩家视角. Live: the row's own player page, only while players can open it (`playerRowShown`).
+    /// The player-view row: cover thumb, title, 查看玩家视角, chevron. Live: the row's own player page, drawn only while
+    /// players can open it (`livePlayerPage`).
     private var playerRow: some View {
         L17ProjGroup {
             L17ProjRow(title: project.title, subtitle: L17Copy("查看玩家视角", "See the player view"), action: {
@@ -1923,7 +1924,6 @@ struct L17ProjectDetail: View {
         }
     }
 
-    /// The route's own edit (`openEdit`); an event has no edit page (nil).
     /// 查看玩家视角 of a live row: its own player page (`L17ProjTools.playerPage`), never the sample theme.
     private func livePlayer(_ action: L17ProjAction) -> L17ProjAction? {
         guard let target = livePlayerPage else { return nil }
@@ -1937,6 +1937,7 @@ struct L17ProjectDetail: View {
         return L17ProjTools.playerPage(kind: ref.kind, serverID: ref.id, status: status)
     }
 
+    /// The route's own edit (`openEdit`); an event has no edit page (nil).
     private func liveEdit(_ action: L17ProjAction) -> L17ProjAction? {
         guard let ref = liveRef, ref.kind == "topic" else { return nil }
         var opened: L17ProjAction = action
@@ -2038,13 +2039,14 @@ enum L17ProjToolTarget: Equatable {
 }
 
 enum L17ProjTools {
-    /// A live row's real targets. 商家: `topic-merchant-info` with the route's `topicId` (a topic row only). 二维码: the
-    /// theme's own share link (the one 分享 sends) as a QR code. 俱乐部: the row carries no partner club and
-    /// `topic-pricing-partner` has no live read, so none. 客户: there is no live read of a theme's customers, so none.
-    static func liveTarget(_ tool: L17ProjTool, kind: String, serverID: Int, link: String?) -> L17ProjToolTarget? {
+    /// A live row's real targets. 商家: `topic-merchant-info` with the route's `topicId`, only for an invite row (a
+    /// chapter invite to this account): it is the invited merchant's page, and its own host sees 这条邀请只对受邀商家开放
+    /// there. 二维码: the theme's own share link (the one 分享 sends) as a QR code. 俱乐部: the row carries no partner
+    /// club and `topic-pricing-partner` has no live read, so none. 客户: there is no live read of a theme's customers.
+    static func liveTarget(_ tool: L17ProjTool, kind: String, serverID: Int, link: String?, invite: Bool) -> L17ProjToolTarget? {
         switch tool {
         case .merchants:
-            guard kind == "topic", serverID > 0 else { return nil }
+            guard invite, kind == "topic", serverID > 0 else { return nil }
             return .page("topic-merchant-info", ["topicId": String(serverID)])
         case .qr:
             guard let link, !link.isEmpty else { return nil }
@@ -2055,9 +2057,9 @@ enum L17ProjTools {
     }
 
     /// The tools of a live row: those with a real target, then 更多 while its menu has an item.
-    static func live(kind: String, serverID: Int, link: String?, more: Bool = true) -> [L17ProjTool] {
+    static func live(kind: String, serverID: Int, link: String?, invite: Bool, more: Bool = true) -> [L17ProjTool] {
         let real: [L17ProjTool] = L17ProjTool.allCases.filter { (tool: L17ProjTool) -> Bool in
-            liveTarget(tool, kind: kind, serverID: serverID, link: link) != nil
+            liveTarget(tool, kind: kind, serverID: serverID, link: link, invite: invite) != nil
         }
         return more ? real + [.more] : real
     }

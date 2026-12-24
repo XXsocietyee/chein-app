@@ -842,10 +842,6 @@ public enum L18PublishWriteResult: Sendable, Equatable {
     case unknown
 }
 
-/// Live entry gate for the merchant topic pages. Returns the page state a live viewer sees before any content
-/// read — signed-out, not a merchant, or missing-param when the page was opened without its ids — or `"load"`
-/// when the page should read its live content. Returns nil when there is no live provider or the page was opened
-/// in a prototype state (previews / CheinHost keep the sample topic).
 /// The answer of the club-creation check. `unknown`: the check failed or there is none; that is not `closed`.
 public enum L18ClubCreation: Sendable, Equatable {
     case allowed
@@ -869,6 +865,10 @@ enum L18ClubEntry {
     }
 }
 
+/// Live entry gate for the merchant topic pages. Returns the page state a live viewer sees before any content
+/// read — signed-out, not a merchant, or missing-param when the page was opened without its ids — or `"load"`
+/// when the page should read its live content. Returns nil when there is no live provider or the page was opened
+/// in a prototype state (previews / CheinHost keep the sample topic).
 enum L18MerchantGate {
     @MainActor
     static func liveState(page: String, initial: String, params: [String: String] = [:]) async -> String? {
