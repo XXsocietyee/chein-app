@@ -155,4 +155,13 @@ import Testing
                                                    platformPermanent: false, reason: "活动中多次无故缺席")
         #expect(L09GovernanceLiveMap.appealLine(ban).zh == "俱乐部治理 · 11月20日 至 12月20日")
     }
+
+    // MARK: club-live-board
+
+    @Test func boardUpdateLineStaysOutOfTheEnglishPageWhenChinese() {
+        #expect(L09BoardText.updated("1 分钟前", lang: .zh) == "1 分钟前")
+        #expect(L09BoardText.updated("1 分钟前", lang: .en) == nil)
+        #expect(L09BoardText.updated("1 min ago", lang: .en) == "1 min ago")
+        #expect(L09BoardText.updated("—", lang: .zh) == nil)
+    }
 }
