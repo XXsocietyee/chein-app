@@ -207,10 +207,10 @@ struct PublishActivityScreen: View {
     }
 
     /// `data-push` — opens the real page over this one.
-    private func pushPage(_ page: String, params: [String: String] = [:]) {
+    private func pushPage(_ page: String, state: String = "normal", params: [String: String] = [:]) {
         focus = nil
         opened = CheinLink.to(page)
-        pushed = L18Route(page, params: params)
+        pushed = L18Route(page, state: state, params: params)
     }
 
     // MARK: chrome
@@ -876,7 +876,7 @@ struct PublishActivityScreen: View {
                     lightTick += 1
                     // Live: the submit result carries no activity id, so open the activity list instead of a demo id.
                     if liveData != nil {
-                        pushPage("my-projects", params: ["tab": "activity"])
+                        pushPage("my-projects", state: "activities")
                     } else {
                         pushPage("activity-detail", params: ["id": "a1"])
                     }
@@ -904,7 +904,7 @@ struct PublishActivityScreen: View {
                 .padding(.top, CheinSpace.side + 2)
                 VStack(spacing: CheinRadius.s - 2) {
                     CheinButton(L18Copy.projects.text(lang)) {
-                        pushPage("my-projects", params: ["tab": "activity"])
+                        pushPage("my-projects", state: "activities")
                     }
                     CheinButton(CheinCopy(zh: "再发一场", en: "Host another").text(lang), kind: .secondary, haptic: .light) {
                         apply("normal")
