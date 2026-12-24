@@ -219,6 +219,12 @@ struct Studio2TestBar: View {
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinHit.minimum)
         .background(CheinColor.surface, in: Capsule())
+        // A navigation bar item does not grow past the bar: capped like the system's own bar items, and the large
+        // content viewer shows it at the accessibility sizes.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        #if os(iOS)
+        .accessibilityShowsLargeContentViewer()
+        #endif
     }
 
     private var ended: Bool { engine?.phase == .finished }
@@ -406,7 +412,8 @@ struct Studio2TestStory: View {
         if let fork = engine.fork {
             VStack(spacing: CheinSpace.cardGap / 2) {
                 ForEach(Array(fork.enumerated()), id: \.offset) { index, choice in
-                    PButton(choice.label.isEmpty ? "选项 \(index + 1)" : choice.label, kind: index == 0 ? .primary : .secondary, haptic: .selection) {
+                    PButton(choice.label.isEmpty ? "选项 \(index + 1)" : choice.label, en: choice.label.isEmpty ? "Option \(index + 1)" : choice.label,
+                            kind: index == 0 ? .primary : .secondary, haptic: .selection) {
                         engine.choose(index)
                     }
                 }
@@ -462,7 +469,7 @@ struct Studio2TestBlock: View {
                 paragraphView(paragraph)
             }
         case .dialogue(let speaker, let line):
-            (Text(speaker).fontWeight(.semibold).foregroundStyle(CheinColor.textPrimary) + Text("：\(line)"))
+            (Text(speaker).fontWeight(.semibold).foregroundStyle(CheinColor.textPrimary) + Text(lang == .en ? ": \(line)" : "：\(line)"))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
