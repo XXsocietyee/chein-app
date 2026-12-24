@@ -37,7 +37,7 @@ private struct StoryRunHeal: View {
             ZStack {
                 Color.clear
                 if let game, let pet {
-                    SRHealView(game: game, look: context.dgLook, ink: Color(context.skin.ink), misses: context.run.tally.wrong) { SRPetView(controller: pet) }
+                    SRHealView(game: game, look: context.dgLook, ink: Color(context.skin.ink), misses: context.run.tally.wrong, palette: context.dgPalette) { SRPetView(controller: pet) }
                 }
             }
             .onAppear { make(g.size) }

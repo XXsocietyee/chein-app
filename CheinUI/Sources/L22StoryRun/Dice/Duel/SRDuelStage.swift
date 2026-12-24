@@ -15,6 +15,8 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 整场亮起来了没有：故事那一页先倒下去一截，它才出来。
     @State private var isIn = false
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var shaker = SRDuelShake()
 
     init(director: SRDuelDirector, isHolding: Binding<Bool>, shake: Int = 0, picture: @escaping (String) -> Image? = { _ in nil },
          @ViewBuilder ground: @escaping (SRDuelScene) -> Ground, @ViewBuilder win: @escaping (SRDuelScene) -> Win,
@@ -47,8 +49,12 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
             .onChange(of: size) { _, now in begin(now, edge.bottom) }
         }
         .onChange(of: reduceMotion) { _, on in director.setReduced(on) }
-        .onChange(of: shake) { _, _ in director.throwByButton() }
-        .onDisappear { director.leave() }
+        .onChange(of: shake) { _, _ in director.shakenOutside() }
+        // 切后台、按返回、不会再掷了，传感器都立刻停。
+        .onChange(of: scenePhase == .active && director.mayStillThrow, initial: true) { _, on in
+            if on { shaker.start(for: director) } else { shaker.stop() }
+        }
+        .onDisappear { shaker.stop(); director.leave() }
     }
 
     private func begin(_ size: CGSize, _ bottom: CGFloat) {
@@ -103,6 +109,7 @@ private struct SRDuelFront: View {
                     .allowsHitTesting(false)
             }
             SRDuelGrainLayer(grains: director.grains, isLight: director.ink.isLight).allowsHitTesting(false).accessibilityHidden(true)
+            if director.deal == nil, !director.pieces.isEmpty { SRDuelRow(flights: director.flights, director: director, size: size, picture: picture) }
             foot
             let pointing = director.phase == .waiting && !director.isHeld && !director.isAsking
             SRDuelArrow(die: director.die, isPaper: director.look == .paper, camera: director.camera)
@@ -121,8 +128,6 @@ private struct SRDuelFront: View {
         VStack(spacing: SRDuelType.gap) {
             if let deal = director.deal {
                 SRDuelDealView(director: director, deal: deal).padding(.bottom, 22)
-            } else {
-                SRDuelRow(flights: director.flights, director: director, picture: picture)
             }
             SRDuelActions(director: director).frame(minHeight: 54)
         }
@@ -149,7 +154,7 @@ private struct SRDuelFront: View {
     }
     private var value: String {
         switch director.phase {
-        case .waiting: director.input.lines.say + director.bonuses.map { "，" + $0.spoken }.joined()
+        case .waiting: director.input.lines.say + director.pieces.map { "，" + $0.spoken }.joined()
         case .rolling: "正在滚"
         default: director.shownReceipt.map { SRDuelLines.spoken($0) } ?? ""
         }
@@ -162,23 +167,22 @@ private struct SRDuelActions: View {
 
     var body: some View {
         if let luck = director.askLuck {
-            ZStack {
-                SRDuelStarButton(director: director, luck: luck)
-                HStack {
-                    Spacer(minLength: 0)
-                    Button { director.acceptTapped() } label: {
-                        SRDuelLabel(text: "认了", size: 16, weight: .medium, isBusy: director.isBusy, color: director.ink.ink)
-                            .padding(.horizontal, 16)
-                            .frame(minWidth: 60, minHeight: 44)
-                            .background(Capsule().fill(Color(duel: director.ink.panel)))
-                    }
-                    .buttonStyle(SRDuelPress())
-                    .frame(maxWidth: 116, alignment: .trailing)
-                    .disabled(director.isBusy)
+            let part = SRDuelAskType.widths(director.camera.width)
+            HStack(spacing: CGFloat(SRDuelAskType.gap)) {
+                Button { director.acceptTapped() } label: {
+                    SRDuelLabel(text: "认了", size: 16, weight: .medium, isBusy: director.isBusy, color: director.ink.ink)
+                        .padding(.horizontal, CGFloat(SRDuelAskType.inset))
+                        .frame(width: CGFloat(part.quit), height: CGFloat(SRDuelAskType.height))
+                        .background(SRDuelAskType.plate.fill(Color(duel: director.ink.panel)))
                 }
+                .buttonStyle(SRDuelPress())
+                .disabled(director.isBusy)
+                SRDuelStarButton(director: director, luck: luck, width: CGFloat(part.again))
             }
-            .frame(minHeight: 88)
-            .padding(.top, SRDuelType.askLift - SRDuelType.gap)
+            // 比平常那一格高出来的往上伸，上面的东西不跟着挪。
+            .padding(.top, CGFloat(54 - SRDuelAskType.height))
+            // 高是定死的：字再大就从按钮里顶出去了。
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         } else if director.paper?.isMine == true {
             wide("收进背包") { director.keepClue() }
         } else if let deal = director.deal {
@@ -240,10 +244,29 @@ private struct SRDuelWaiting: View {
     }
 }
 
-/// 只剩手里这几颗星：花光，再掷一次。
+/// 「认了」和「再掷」那一排的尺寸，照网页 .is-ask 最后生效的那几条。
+enum SRDuelAskType {
+    static let height = 76.0, gap = 10.0, side = 24.0, inset = 6.0, word = 17.0, wordGap = 8.0, costGap = 7.0, starGap = 1.0, arrow = 8.0
+    static var plate: RoundedRectangle { RoundedRectangle(cornerRadius: 26) }
+    /// 左边占 1 份，右边占 2.2 份；网页是先扣掉「认了」两边的空再分，所以它实际宽一点。
+    static func widths(_ screen: Double) -> (quit: Double, again: Double) {
+        let one = max(0, screen - side * 2 - gap - inset * 2) / 3.2
+        return (one + inset * 2, one * 2.2)
+    }
+    /// 四颗、五颗时小一号，375 宽才放得下。
+    static func edge(_ luck: Int) -> Double { luck > 3 ? 17 : 20 }
+    /// 第 i 颗实的星在屏幕哪里。平常用量到的，还没量到才用它。bottom 是按钮的下沿。
+    static func star(_ i: Int, of luck: Int, width: Double, bottom: Double) -> CGRect {
+        let part = widths(width), e = edge(luck), n = Double(luck), row = 2 * (n * e + (n - 1) * starGap) + 2 * costGap + arrow
+        let x = side + part.quit + gap + (part.again - row) / 2 + Double(i) * (e + starGap)
+        return CGRect(x: x, y: bottom - height + (height - word - wordGap - e) / 2 + word + wordGap, width: e, height: e)
+    }
+}
+
+/// 再掷，写清要花什么：左边几颗实的，花完剩右边同样多的空位。
 private struct SRDuelStarButton: View {
     @ObservedObject var director: SRDuelDirector
-    let luck: Int
+    let luck: Int, width: CGFloat
     /// 从它出来那一刻开始数，头一下总是从原来大小鼓起来。
     @State private var born = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -251,32 +274,37 @@ private struct SRDuelStarButton: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion || director.isBusy)) { time in
             Button { director.rerollTapped() } label: {
-                VStack(spacing: 4) {
-                    stars
-                    SRDuelLabel(text: "再掷", size: 15, weight: .semibold, isBusy: false, color: director.ink.ink)
+                VStack(spacing: CGFloat(SRDuelAskType.wordGap)) {
+                    SRDuelLabel(text: "再掷", size: CGFloat(SRDuelAskType.word), weight: .semibold, isBusy: false, color: director.ink.ink)
+                    cost
                 }
-                .frame(width: 88, height: 88)
-                .background(Circle().fill(Color(duel: director.ink.panel)))
+                .frame(width: width, height: CGFloat(SRDuelAskType.height))
+                .background(SRDuelAskType.plate.fill(Color(duel: director.ink.panel)))
                 // 不会动的时候用一圈亮边说「就是它」。
-                .overlay { if reduceMotion { Circle().strokeBorder(Color(duel: SRDuelInk.luck), lineWidth: 3) } }
+                .overlay { if reduceMotion { SRDuelAskType.plate.strokeBorder(Color(duel: SRDuelInk.luck), lineWidth: 3) } }
             }
             .buttonStyle(SRDuelPress())
-            .accessibilityLabel("花光 \(luck) 颗幸运，再掷一次")
+            .accessibilityLabel("再掷一次，花光 \(luck) 颗幸运，剩 0 颗")
             .scaleEffect(reduceMotion ? 1 : Self.beat(max(0, time.date.timeIntervalSince(born))))
         }
         .opacity(director.isBusy ? 0.35 : 1)
         .disabled(director.isBusy)
     }
 
-    private var stars: some View {
-        let edge: CGFloat = luck <= 1 ? 32 : luck == 2 ? 27 : 19, rows: [Range<Int>] = luck == 4 ? [0..<2, 2..<4] : luck > 4 ? [0..<3, 3..<5] : [0..<max(1, luck)]
-        return VStack(spacing: 1) {
-            ForEach(rows, id: \.lowerBound) { row in
-                HStack(spacing: 1) {
-                    ForEach(row, id: \.self) { i in
-                        SRDuelStar().fill(Color(duel: SRDuelInk.luck)).frame(width: edge, height: edge)
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SRDuelSpace.name)) } action: { director.starFrames[i] = $0 }
-                    }
+    private var cost: some View {
+        let edge = CGFloat(SRDuelAskType.edge(luck)), ink = Color(duel: director.ink.ink)
+        return HStack(spacing: CGFloat(SRDuelAskType.costGap)) {
+            HStack(spacing: CGFloat(SRDuelAskType.starGap)) {
+                ForEach(0..<max(1, luck), id: \.self) { i in
+                    SRDuelStar().fill(Color(duel: SRDuelInk.luck)).frame(width: edge, height: edge)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SRDuelSpace.name)) } action: { director.starFrames[i] = $0 }
+                }
+            }
+            SRDuelToward().stroke(ink, style: StrokeStyle(lineWidth: 2.6 * 2 / 3, lineCap: .round, lineJoin: .round)).opacity(0.7)
+                .frame(width: CGFloat(SRDuelAskType.arrow), height: 14)
+            HStack(spacing: CGFloat(SRDuelAskType.starGap)) {
+                ForEach(0..<max(1, luck), id: \.self) { _ in
+                    SRDuelStar().stroke(ink, style: StrokeStyle(lineWidth: 1.7 * edge / 24, lineJoin: .round)).opacity(0.62).frame(width: edge, height: edge)
                 }
             }
         }
@@ -287,6 +315,16 @@ private struct SRDuelStarButton: View {
         let u = (seconds / 1.1).truncatingRemainder(dividingBy: 1), keys: [(Double, Double)] = [(0, 1), (0.12, 1.07), (0.24, 1), (0.36, 1.04), (0.48, 1), (1, 1)]
         let i = max(1, keys.firstIndex { $0.0 >= u } ?? 5), a = keys[i - 1], b = keys[i]
         return CGFloat(a.1 + (b.1 - a.1) * SRDuelLayout.ease((u - a.0) / (b.0 - a.0)))
+    }
+}
+
+/// 「花完变成」那个尖角，网页画在 12 × 20 的格子里。
+private struct SRDuelToward: Shape {
+    func path(in rect: CGRect) -> Path {
+        let k = min(rect.width / 12, rect.height / 20)
+        var p = Path()
+        p.addLines([(2, 3), (9, 10), (2, 17)].map { CGPoint(x: rect.midX + ($0.0 - 6) * k, y: rect.midY + ($0.1 - 10) * k) })
+        return p
     }
 }
 

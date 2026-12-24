@@ -160,6 +160,16 @@ struct SRDieMotion: Sendable {
         return true
     }
 
+    /// 灯被晃了一下：骰子不动，只有肚子里那盏灯荡开。x、y 是灯一下子多出来的速度。
+    /// 灯只看骰子挪没挪：先假装挪一小步，再像摆位置那样远远地走一趟回来，摆位置不算甩，骰子哪儿也没去。
+    mutating func slosh(x: Double, y: Double) {
+        guard visible, !reduced, x.isFinite, y.isFinite else { return }
+        let blink = 1e-6, frame = 0.004, dx = SRDieMath.clamp(x, -8, 8) * frame / 0.09, dy = SRDieMath.clamp(y, -8, 8) * frame / 0.075
+        for p in [DGVec3(position.x - dx, position.y - dy, position.z), DGVec3(position.x, position.y + 1000, position.z), position] {
+            body.sway(blink, position: p, rotation: rotation)
+        }
+    }
+
     /// 直接到落定：朝向和数字都对。
     mutating func finish() {
         guard let p = plan ?? joined?.plan else { hurry = true; return }

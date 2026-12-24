@@ -122,22 +122,6 @@ enum SRDuelLayout {
         return 1 + (small / max(1, tall) - 1) * entry
     }
 
-    /// 加成那一排每格多宽：放不下时宽的让得多，谁也不窄过 28。
-    static func rowWidths(_ natural: [Double], gap: Double, available: Double) -> [Double] {
-        let least = 28.0, room = available - gap * Double(max(0, natural.count - 1))
-        guard natural.reduce(0, +) > room else { return natural }
-        var out = natural, open = Set(natural.indices)
-        while !open.isEmpty {
-            let fixed = natural.indices.filter { !open.contains($0) }.reduce(0) { $0 + out[$1] }
-            let base = open.reduce(0) { $0 + natural[$1] }, k = max(0, room - fixed) / max(1, base)
-            let tight = open.filter { natural[$0] * k < least }
-            if tight.isEmpty { for i in open { out[i] = natural[i] * k }; break }
-            for i in tight { out[i] = least }
-            open.subtract(tight)
-        }
-        return out
-    }
-
     /// 停下来的骰子离中间三分之一还差多远；在里面就是零。
     static func astray(x: Double, width: Double) -> Double { x - clamp(x, width / 3, width * 2 / 3) }
 
@@ -191,13 +175,8 @@ enum SRDuelType {
     static let lead = 1.24, clue = 1.6, slip = 1.45
     /// 系统排出来的一行比网页的高（矮），上下各补多少。
     static func slack(size: Double, ratio: Double, natural: Double) -> Double { (size * ratio - natural) / 2 }
-    /// 上下两块隔多远；问要不要重掷那一格高 88，网页把它往上提了 24，和上一块叠着，加成那一排才不会被顶起来。
-    static let gap = 10.0, askLift = -24.0
-    /// 加成那一排：多到八件以上就挤紧一点、图也小一点。
-    static func rowGap(_ count: Int) -> Double { count > 8 ? 2 : 7 }
-    static func rowPiece(_ kind: DGBonus.Kind, count: Int, hasSlip: Bool) -> Double {
-        switch kind { case .hp: 28; case .clue where hasSlip: 46; default: count > 8 ? 36 : 42 }
-    }
+    /// 上下两块隔多远。
+    static let gap = 10.0
 }
 
 /// 开局那两行大字，一个字一个字弹起来。
@@ -222,5 +201,106 @@ enum SRDuelLead {
         var low = 0.0, high = 1.0
         for _ in 0..<30 { let m = (low + high) / 2; if axis(m, x1, x2) < x { low = m } else { high = m } }
         return axis((low + high) / 2, y1, y2)
+    }
+}
+
+/// 摆出来的一样东西。几颗心合成一样，点数是几颗的和；服务器给的 DGBonus 不改。
+struct SRDuelPiece: Equatable, Sendable {
+    var kind: DGBonus.Kind, value: Int, count: Int, spoken: String, art: String?
+
+    /// 心、做成的事、线索、支线；同一种照原来的先后。
+    static func merge(_ bonuses: [DGBonus]) -> [SRDuelPiece] {
+        var out: [SRDuelPiece] = []
+        for b in bonuses {
+            if b.kind == .hp, let i = out.firstIndex(where: { $0.kind == .hp }) { out[i].value += b.value; out[i].count += 1 }
+            else { out.append(SRDuelPiece(kind: b.kind, value: b.value, count: 1, spoken: b.spoken, art: b.art)) }
+        }
+        for i in out.indices where out[i].kind == .hp { out[i].spoken = "\(out[i].count) 颗心，加 \(out[i].value)" }
+        return out.enumerated().sorted { ($0.element.kind.rank, $0.offset) < ($1.element.kind.rank, $1.offset) }.map(\.element)
+    }
+}
+
+/// 加成那一排摆哪、怎么飞、「+N」跟在骰子哪边。数照网页 dice.js 的 seat、lob、dock、put、pop、merge。
+enum SRDuelRowRule {
+    typealias Die = (x: Double, y: Double, radius: Double)
+    /// 图底下那块小方底多大，隔多远，「+N」一行多高。
+    static let box = 46.0, gap = 5.0, line = 17.0
+    static var height: Double { box + gap + line }
+
+    /// 一格多宽：放不下就一起收窄，不出屏。
+    static func slot(count: Int, width: Double) -> Double { min(width < 350 ? 52 : 58, width / Double(max(1, count))) }
+    /// 九样以上格子比小方底还窄了，才跟着缩。网页到这时会叠着、两头出屏。
+    static func shrink(slot: Double) -> Double { min(1, slot / box) }
+
+    /// 那一排的上沿：骰子放好以后的下沿再往下 22。按它放稳的地方算，刚落下来还在弹的时候不跟着弹。
+    static func seat(width: Double, height: Double) -> Double {
+        let camera = DGCamera(width: width, height: height), d = camera.distance(atScreenY: camera.line(0.93)), h = SRDieGeometry.inner * SRDieGeometry.radius
+        let drop = h - DGCamera.eye, radius = SRDieGeometry.radius * camera.focal / (d * d + drop * drop).squareRoot()
+        return seat(centre: camera.project(DGGround(distance: d, x: 0), height: h).y, radius: radius, height: height)
+    }
+    static func seat(centre: Double, radius: Double, height: Double) -> Double { min(height - 92, centre + max(58, radius) + 22) }
+
+    /// 「+N」挂在骰子右上角。
+    static func dock(_ die: Die, width: Double) -> SRDuelPoint { (SRDuelLayout.clamp(die.x + die.radius * 1.02, 40, width - 40), die.y - die.radius * 0.92) }
+    /// 飞到哪：比「+N」再偏右一点。
+    static func target(_ die: Die, width: Double) -> SRDuelPoint { let p = dock(die, width: width); return (min(width - 30, p.x + 14), p.y) }
+    /// 「+N」钻进骰子，走到第几成时在哪。
+    static func plus(_ die: Die, width: Double, inward k: Double) -> SRDuelPoint { let p = dock(die, width: width); return (p.x + (die.x - p.x) * k, p.y + (die.y - p.y) * k) }
+    /// 到了一颗，「+N」弹一下。
+    static func pop(_ u: Double) -> Double { 1 + 0.28 * sin(u * .pi) }
+    static func merge(_ u: Double) -> (inward: Double, scale: Double, opacity: Double) {
+        let k = u * u * (2.2 - 1.2 * u)
+        return (k, 1 - 0.55 * k, 1 - max(0, u - 0.8) * 5)
+    }
+
+    /// 飞过去的一路：先往旁边走再往上，绕开骰子，不从数字前面过。四套主题四种走法。
+    static func flight(_ look: DGLook, _ u: Double, dx: Double, dy: Double) -> (x: Double, y: Double, scale: Double, opacity: Double) {
+        (SRDuelPath.offset(look, t: 1 - pow(1 - u, 2.4), dx: dx, dy: dy).x, SRDuelPath.offset(look, t: pow(u, 1.7), dx: dx, dy: dy).y,
+         SRDuelLayout.flightScale(u, end: 0.45), 1 - max(0, u - 0.72) * 3)
+    }
+}
+
+/// 从落定到交给输赢，那一排每一拍等多久。秒，没替减弱动态缩过，缩由钟来管。落在幸运面上的不走这里。
+struct SRDuelRowPlan: Equatable, Sendable {
+    /// bare：没有加成。twenty：掷出 20，那一排退掉不飞。
+    enum Course: Equatable, Sendable { case bare, twenty, fly }
+    var course: Course, count: Int
+    /// 不靠加成就过了；靠加成越过门槛。
+    var isSure: Bool, crosses: Bool
+    /// 落定以后先停多久；一样和一样隔多久；一样飞多久；到齐以后等多久再往下；最后交出去之前等多久。
+    var hold: Double, step: Double, flight: Double, gather: Double, ending: Double
+    /// 会越过门槛：停的一口气，里面转头那一下。
+    static let breath = 0.4, glance = 0.24
+    static let pop = 0.17, merge = 0.23, face = 0.26, shown = 0.3
+
+    init(receipt: DGReceipt, count: Int, need: Int, kind: DGRollKind) {
+        // 先都算成局部的：东西没齐之前，&& 右边不许碰 self。
+        let gap = receipt.total - need, tense = SRDuelTimeline.tense(receipt: receipt, need: need), isFirst = kind == .first
+        let sure = receipt.natural >= need, near = !sure && abs(gap) < 3, way: Course = count == 0 ? .bare : receipt.critical ? .twenty : .fly
+        let over = way == .fly && !sure && gap >= 0
+        course = way; self.count = count; isSure = sure; crosses = over
+        step = count > 3 ? 0.14 : 0.16
+        flight = (sure ? 0.22 : near || gap >= 0 ? 0.25 : 0.23) + 0.06
+        gather = sure ? 0.2 : over ? 0.06 : 0.26
+        ending = !sure && gap < 0 && near && !isFirst ? 0.16 : isFirst ? 0 : 0.09
+        hold = switch way {
+        case .bare: 0.18 + 0.12 * (isFirst ? 0 : tense)
+        case .twenty: 0.26
+        case .fly: 0.18 + 0.12 * (sure ? 0.2 : tense)
+        }
+    }
+
+    /// 每一样出发、到的时刻，「+N」开始钻、骰子换成总数、交给输赢的时刻。
+    func times(reduced: Bool) -> (go: [Double], land: [Double], merge: Double?, total: Double?, handoff: Double) {
+        func wait(_ s: Double) -> Double { reduced ? min(s, 0.12) : s }
+        func move(_ s: Double) -> Double { reduced ? 0 : s }
+        switch course {
+        case .twenty: return ([], [], nil, nil, wait(hold))
+        case .bare: return ([], [], nil, nil, wait(hold) + wait(ending))
+        case .fly:
+            let go = (0..<count).map { wait(hold) + wait(Double($0) * step) }, land = go.map { $0 + move(flight) }
+            let start = land[count - 1] + wait(gather) + (crosses ? wait(Self.breath) : 0), total = start + move(Self.merge)
+            return (go, land, start, total, total + wait(Self.shown) + wait(ending))
+        }
     }
 }

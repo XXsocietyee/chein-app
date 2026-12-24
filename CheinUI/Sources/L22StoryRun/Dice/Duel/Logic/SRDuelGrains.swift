@@ -158,7 +158,7 @@ struct SRDuelGrains: Sendable {
                     grains[k].x += grains[k].vx * dt; grains[k].y += grains[k].vy * dt
                     continue
                 }
-                let from = grains[k].from ?? (grains[k].x, grains[k].y), to = home(grains[k])
+                let from = grains[k].from ?? (x: grains[k].x, y: grains[k].y), to = home(grains[k])
                 grains[k].from = from
                 let m = min(1, (time - grains[k].leaves) / grains[k].fall), e = m * (2 - m) * 0.55 + m * m * 0.45
                 grains[k].x = from.x + (to.x - from.x) * e; grains[k].y = from.y + (to.y - from.y) * m * m
@@ -187,7 +187,7 @@ struct SRDuelGrains: Sendable {
 
     /// 这一粒该待在哪儿：把手过来就往两边让。
     func home(_ g: Grain) -> (x: Double, y: Double) {
-        let c = bar.center(g.point, stats), list = shapes[g.stat] ?? [], q = list.isEmpty ? (x: 0, y: 0) : list[g.index % list.count]
+        let c = bar.center(g.point, stats), list = shapes[g.stat] ?? [], q = list.isEmpty ? (x: 0.0, y: 0.0) : list[g.index % list.count]
         var x = c.x + q.x * bar.figure
         for j in 0..<2 { let d = x - handleX(j); if abs(d) < 17 { x += (d < 0 ? -1 : 1) * (17 - abs(d)) * 0.8 } }
         return (origin.x + x, origin.y + c.y + q.y * bar.figure)

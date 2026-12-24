@@ -6,6 +6,9 @@ struct SRDieHand: Sendable {
     static let reach = 96.0
     private var samples: [(x: Double, y: Double, t: Double)] = []
     private var travel = 0.0, nextShake = 40.0
+    private var start: (x: Double, y: Double, t: Double)?
+    /// 松手那一下慢过这么多点/毫秒算没甩；离按下的地方不到这么多点、按得比这么久还长，才是「放回去」。
+    static let still = 0.12, near = 70.0, long = 0.32
     /// 摇得多用力，0…1.1；松了会慢慢落。
     private(set) var charge = 0.0
 
@@ -20,7 +23,7 @@ struct SRDieHand: Sendable {
                       SRDieMath.clamp(DGCamera.eye - (y - camera.horizon) / k, SRDieGeometry.inner * SRDieGeometry.radius, 9), -d)
     }
 
-    mutating func begin(x: Double, y: Double, at t: Double) { self = SRDieHand(); samples = [(x, y, t)] }
+    mutating func begin(x: Double, y: Double, at t: Double) { self = SRDieHand(); samples = [(x, y, t)]; start = (x, y, t) }
 
     /// 返回这一下走了多远，和要不要震一下（每走四十来点一次）。
     mutating func move(x: Double, y: Double, at t: Double) -> (dx: Double, dy: Double, shake: Bool) {
@@ -43,6 +46,14 @@ struct SRDieHand: Sendable {
         let ms = max(16, (b.t - a.t) * 1000)
         return ((b.x - a.x) / ms, (b.y - a.y) / ms)
     }
+
+    /// 拎着停稳了才松手：放回去，不算掷。只是点一下、甩出去、拎远了松开，都还是掷。
+    func putsBack(x: Double, y: Double, at t: Double) -> Bool {
+        guard let start else { return false }
+        let v = velocity(at: t)
+        return Self.putsBack(speed: hypot(v.x, v.y), distance: hypot(x - start.x, y - start.y), held: t - start.t)
+    }
+    static func putsBack(speed: Double, distance: Double, held: Double) -> Bool { speed < still && distance < near && held > long }
 }
 
 /// 拎着的时候：像用一根有劲的皮筋吊着，手先走、骰子后到，停手还会晃两下。

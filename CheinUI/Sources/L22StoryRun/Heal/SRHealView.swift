@@ -209,6 +209,8 @@ struct SRHealView<Pet: View>: View {
     var look: DGLook, ink: Color
     /// 这一路答错过几次、一次就对的占几成：咬掉的缺口和外面那一圈。
     var misses = 0, clean = 0.0
+    /// 末世有几种配色天顶偏亮，要压暗一点；不给就不压。
+    var palette = DGPalette.standard
     @ViewBuilder var pet: Pet
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var phase
@@ -230,10 +232,23 @@ struct SRHealView<Pet: View>: View {
                 .accessibilityAction(named: "往下") { game.push(x: 0, y: 1) }
         }
         .offset(x: game.shift.width + game.joltShift.width, y: game.shift.height + game.joltShift.height)
+        // 垫在最底下，不跟着手歪。
+        .background(alignment: .top) { shade }
         .onAppear { game.start() }
         .onDisappear { game.stop() }
         .onChange(of: phase) { _, now in now == .active ? game.start() : game.pause() }
         .onChange(of: reduced, initial: true) { _, on in game.reduced = on }
+    }
+
+    @ViewBuilder private var shade: some View {
+        let dark = SRHealShade.high(look: look, palette: palette)
+        if dark > 0 {
+            let night = Color(.sRGB, red: 8 / 255, green: 14 / 255, blue: 24 / 255)
+            LinearGradient(stops: [.init(color: night.opacity(dark), location: 0), .init(color: night.opacity(dark), location: SRHealShade.solid / SRHealShade.height), .init(color: night.opacity(0), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(maxWidth: .infinity).frame(height: CGFloat(SRHealShade.height))
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
     }
 
     /// 顶上那一排第几个在哪、多大。多了就小一点，不出屏。

@@ -16,6 +16,13 @@ import SwiftUI
 }
 extension SRDieController: SRDuelDie {}
 
+/// 晃手机要用到的骰子那两样。假骰子没有也行。
+@MainActor protocol SRDuelShakenDie: AnyObject {
+    var canBeThrown: Bool { get }
+    func slosh(x: Double, y: Double)
+}
+extension SRDieController: SRDuelShakenDie {}
+
 /// 能说好几秒走到的宠物。不会的就按差不多的速度走。
 @MainActor protocol SRDuelPetWalker: DGPetHandle { func walk(to spot: DGGround, seconds: Double); func slide(to spot: DGGround, quick: Double) }
 extension SRPetController: SRDuelPetWalker {}
@@ -55,6 +62,8 @@ struct SRDuelScene: Equatable { var camera: DGCamera, light: SRGroundLight, entr
 @MainActor final class SRDuelFlightModel: ObservableObject {
     struct Pose: Equatable { var x = 0.0, y = 0.0, degrees = 0.0, scale = 1.0, opacity = 1.0, isUsed = false }
     struct Loose: Identifiable, Equatable { enum Kind { case star, spark }; var id: Int, kind: Kind, x: Double, y: Double, scale: Double, degrees: Double, size: Double }
+    /// 骰子肩上攒着的那个「+N」。
+    struct Plus: Equatable { var value: Int, x: Double, y: Double, scale: Double, opacity: Double }
     struct Trail: Equatable { var x: Double, y: Double, born: Double }
     struct Dust: Equatable { var x: Double, y: Double, unit: Double, born: Double, seed: UInt64, count: Int }
     struct Chip: Equatable { var x: Double, y: Double, scale: Double, degrees: Double, state: SRDieMark.State }
@@ -63,6 +72,7 @@ struct SRDuelScene: Equatable { var camera: DGCamera, light: SRGroundLight, entr
 
     @Published var pieces: [Pose]
     @Published var loose: [Loose] = []
+    @Published var plus: Plus?
     @Published var chip: Chip?
     @Published var card: Card?
     @Published fileprivate(set) var trails: [Trail] = []
@@ -80,7 +90,7 @@ struct SRDuelScene: Equatable { var camera: DGCamera, light: SRGroundLight, entr
         if let first = trails.first, time - first.born > Self.trailLife { trails.removeAll { time - $0.born > Self.trailLife } }
         if let first = dust.first, time - first.born > Self.dustLife { dust.removeAll { time - $0.born > Self.dustLife } }
     }
-    func clear() { loose = []; chip = nil; card = nil; trails = []; dust = [] }
+    func clear() { loose = []; plus = nil; chip = nil; card = nil; trails = []; dust = [] }
     static let trailLife = 0.3, dustLife = 0.7
 }
 #endif

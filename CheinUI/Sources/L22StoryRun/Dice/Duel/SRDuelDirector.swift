@@ -75,13 +75,17 @@ import SwiftUI
     private var rollStart = 0.0, shuffleAt = 0.0, swing = 0.0, stepsLeft = false, tauntAt = Double.infinity, taunt = 0
     /// 骰子和宠物的光交给输赢那一层了。
     private var isHandedOver = false
+    /// 松手那一刻的光，和上一次晃着掷是什么时候。
+    private var carriedHeat: Double?, shookAt: Double?
     /// 宠物该站的地方。人还没走到就又往前挪一点时，从这儿接着算。
     var post: DGGround
     /// 手指按在离把手中心多远的地方。
     var grip = 0.0
     /// 什么时候按的「出发」。
     var setOffAt: Double?
-    private var landedAt = 0.0, leaped = false, bounces = 0, askRun = 0, loose = 0, nudge = DGNudge()
+    /// 靠加成越过门槛的那一把。
+    private(set) var leaped = false
+    private var landedAt = 0.0, bounces = 0, askRun = 0, loose = 0, nudge = DGNudge()
 
     /// origin：故事里那颗骰子（中心、多宽），整屏坐标。known：上次走到一半，服务器上已经有的结果。
     init(input: SRDuelInput, look: DGLook, palette: DGPalette, camera: DGCamera, server: SRDuelServer, die: SRDuelDie, rival: SRDuelRival?,
@@ -247,19 +251,53 @@ import SwiftUI
         guard isHeld != on, !isOver, !isRetreating else { return }
         isHeld = on
         onHold(on)
-        if on { send(.grab) } else if phase == .waiting { die.inviting = true; homeward(4) }
+        if on { send(.grab) } else if phase == .waiting {
+            die.inviting = true; homeward(4)
+            // 先当成放回去了：眼睛挪开、光暗下来。要是其实扔出去了，tossed 马上把光还回来。
+            unwatch()
+            carriedHeat = heatGoal
+            heatGoal = 0.1
+        }
     }
 
     /// 松手扔出去了；骰子已经在滚。
     func tossed() {
         // 从「再掷」那一屏直接拎起来扔的：幸运还没烧完，等烧完再去问。
         if phase == .spent { throwWaits = true; return }
+        if let carriedHeat { heatGoal = carriedHeat }
+        carriedHeat = nil
         send(.release(vx: 0, vy: 0))
     }
 
-    /// 旁白的「掷」、摇一摇：替玩家扔一下。
+    /// 现在晃手机算不算：轮到你、手里没拎着、骰子也站稳了。
+    var canHearShake: Bool {
+        phase == .waiting && !isHeld && !isBusy && !isOver && !isRetreating && (die as? any SRDuelShakenDie)?.canBeThrown != false
+    }
+    /// 没到掷的力气：灯跟着晃一下。
+    func slosh(x: Double, y: Double) { (die as? any SRDuelShakenDie)?.slosh(x: x, y: y) }
+
+    /// 晃手机：照手甩的方向扔出去，走的和手扔是同一条路，点数还是服务器定。
+    func throwToward(vx: Double, vy: Double) {
+        guard canHearShake, shookAt.map({ clock.now - $0 > SRDuelShakeRule.rest }) ?? true else { return }
+        shookAt = clock.now
+        heard()   // 它还在问你：算你听完了
+        buzz(web: .arrive)   // 网页是 12 毫秒，和这一下一样长
+        send(.release(vx: vx, vy: vy))
+    }
+
+    /// 外面报的摇一摇（系统自己认的，比传感器晚）：同一次晃动传感器已经掷过，就不再掷。
+    func shakenOutside() {
+        guard canHearShake, shookAt.map({ clock.now - $0 > 1.5 }) ?? true else { return }
+        shookAt = clock.now
+        throwByButton()
+    }
+
+    /// 这一场还会不会再掷：不会了就把传感器关掉。
+    var mayStillThrow: Bool { !isOver && !isOut && !isRetreating && phase != .clue && phase != .dealing && phase != .done }
+
+    /// 旁白的「掷」：替玩家扔一下。
     func throwByButton() {
-        guard phase == .waiting, !isHeld, !isBusy else { return }
+        guard canHearShake else { return }
         isAsking = false
         buzz(.tap)
         send(.release(vx: 0.15, vy: -1.3))
@@ -368,7 +406,7 @@ import SwiftUI
         petPlay(.talk, 1.3)
         if input.kind != .first {
             isAsking = true; asked += 1
-            later(1.3 + Double(input.lines.say.count) * 0.12) { [asked] me in if me.asked == asked { me.heard() } }
+            later(1.3 + Double(input.lines.say.count) * 0.12) { [turn = asked] me in if me.asked == turn { me.heard() } }
         }
         // 幸运是哪几面，先转过来给你看。
         if input.kind != .first, !hasPrompted, input.stats.luck > 0 { turnDie(input.stats.luck, 0.46) }
@@ -464,84 +502,135 @@ import SwiftUI
         speak(nil)
         heatGoal = 1
         UIAccessibility.post(notification: .announcement, argument: SRDuelLines.spoken(receipt))
-        let plan = SRDuelTimeline.make(receipt: receipt, bonuses: bonuses, need: input.need, kind: input.kind, reduced: clock.reduced)
-        leaped = plan.leapIndex != nil
-        if receipt.lucky {   // 小得可怜，加成一颗没动，看着就是输：它先得意
-            row = .hushed
-            heatGoal = 0; foeGoal = 1; stretch = 0
-            unwatch()
-            homeward(7)
-            speak(input.lines.fooled(receipt.natural), 0.74)
-        } else if receipt.natural < input.need, plus > 0 {
+        flights.plus = nil
+        landed = 0; gathered = 0
+        let plan = SRDuelRowPlan(receipt: receipt, count: pieces.count, need: input.need, kind: input.kind)
+        leaped = plan.crosses && !receipt.lucky
+        if receipt.lucky { return gloat(receipt) }
+        if !plan.isSure, plus > 0 {
             stretch = -0.05
             petPlay(.sniff)
         } else { watch() }
+        switch plan.course {
+        case .bare: later(plan.hold) { $0.handOver(plan) }
+        case .twenty:   // 什么都不用加，那一排自己退下去
+            row = .gone
+            later(plan.hold) { $0.send(.bonusesDone) }
+        case .fly:
+            later(plan.hold) { me in
+                for i in me.pieces.indices { me.later(Double(i) * plan.step) { $0.fly(i, receipt, plan) } }
+            }
+        }
+    }
 
-        let sure = receipt.natural >= input.need
-        for (k, beat) in plan.beats.enumerated() {
+    /// 小得可怜，加成一颗没动，看着就是输：它先得意，再全场停一口气。
+    private func gloat(_ receipt: DGReceipt) {
+        row = .hushed
+        heatGoal = 0; foeGoal = 1; stretch = 0
+        unwatch()
+        homeward(7)
+        speak(input.lines.fooled(receipt.natural), 0.74)
+        let plan = SRDuelTimeline.make(receipt: receipt, bonuses: bonuses, need: input.need, kind: input.kind, reduced: clock.reduced)
+        for beat in plan.beats {
             clock.after(beat.at, exact: true) { [weak self] in
-                guard let self, !isOver else { return }
+                guard let self, !isOver, !isRetreating else { return }
                 switch beat.beat {
-                case .send(let i):
-                    let lands = plan.beats[k...].first { if case .arrive(i, _) = $0.beat { true } else { false } }
-                    fly(i, seconds: (lands?.at ?? beat.at) - beat.at, end: 0.35)
-                case .arrive(let i, let total): taken(i, total: total, leap: i == plan.leapIndex, sure: sure)
-                case .breath: hush()
-                case .leap(let i):
-                    heatGoal = 1
-                    fly(i, seconds: 0.32, end: 0.5)
                 case .gloat:
                     petPlay(.talk, 0.62)
                     pet.squash(3)
                     rival?.hop(8)
                 case .stare: petHold(.idle, 8)
-                case .clear: row = .gone
+                default: break
                 }
             }
         }
         clock.after(plan.handoffAt, exact: true) { [weak self] in
-            if receipt.lucky { self?.row = .gone }
+            self?.row = .gone
             self?.send(.bonusesDone)
         }
     }
 
-    private func fly(_ i: Int, seconds: Double, end: Double) {
-        guard let frame = pieceFrames[i], flights.pieces.indices.contains(i) else { return }
-        let goal = die.onScreen
-        lob(from: (frame.midX, frame.midY), to: (goal.x, goal.y), seconds: seconds, end: end) { me, p in
-            // 到了就不再改它，免得把「用掉了」盖回去。
-            guard !me.flights.pieces[i].isUsed else { return }
-            me.flights.pieces[i].x = p.x; me.flights.pieces[i].y = p.y
-            me.flights.pieces[i].degrees = p.degrees; me.flights.pieces[i].scale = p.scale
-        }
+    /// 摆出来的几样，几颗心算一样。
+    private(set) lazy var pieces = SRDuelPiece.merge(bonuses)
+    /// 到了几样、攒了几点。
+    private var landed = 0, gathered = 0
+
+    /// 一样东西飞到骰子肩上，后面拖一点尾巴。
+    private func fly(_ i: Int, _ receipt: DGReceipt, _ plan: SRDuelRowPlan) {
+        guard let frame = pieceFrames[i], flights.pieces.indices.contains(i) else { return taken(i, receipt, plan) }
+        let to = SRDuelRowRule.target(die.onScreen, width: camera.width), x = Double(frame.midX), y = Double(frame.midY)
+        var tails = 0
+        clock.tween(plan.flight, { [weak self] u in
+            guard let self, !isRetreating else { return }
+            let p = SRDuelRowRule.flight(look, u, dx: to.x - x, dy: to.y - y)
+            flights.pieces[i] = .init(x: p.x, y: p.y, scale: p.scale, opacity: p.opacity)
+            if !clock.reduced, u * 7 > Double(tails), u < 0.9 { tails += 1; flights.trail(x: x + p.x, y: y + p.y, at: clock.now) }
+        }, done: { [weak self] in
+            guard let self, !isOver, !isRetreating else { return }
+            taken(i, receipt, plan)
+        })
     }
 
-    private func taken(_ i: Int, total: Int, leap: Bool, sure: Bool) {
-        flights.pieces[i].isUsed = true
-        die.setFace(String(total), duration: 0.09)
-        heat = leap ? 1.3 : 1.1
-        buzz(leap ? .bonusLeap : .bonusIn)
-        if leap {
-            if let spot = dieSpot { dust(at: spot, 5) }
-            rival?.hop(9)
-            foeGoal = 0.3
-            go(to: DGGround(distance: home.distance + 3, x: home.x - 0.8), speed: 9)
-            pet.squash(-7)
-            push = 0
-            petHold(.idle, 10)
-        } else if !sure {
+    /// 到了一样：「+N」往上加，弹一下。到齐了才往骰子里并。
+    private func taken(_ i: Int, _ receipt: DGReceipt, _ plan: SRDuelRowPlan) {
+        if flights.pieces.indices.contains(i) { flights.pieces[i].isUsed = true }
+        landed += 1
+        gathered += pieces[i].value
+        let isLast = landed == pieces.count
+        // 最后那个数以服务器的总数为准。
+        let value = isLast ? receipt.total - receipt.natural : gathered
+        clock.tween(SRDuelRowPlan.pop) { [weak self] u in self?.showPlus(value, scale: SRDuelRowRule.pop(u)) }
+        buzz(.bonusIn)
+        heat = 0.8
+        if !plan.isSure {
             flinch(0.4)
             go(to: DGGround(distance: post.distance + 0.3, x: post.x - 0.06), speed: 7)
         }
+        guard isLast else { return }
+        later(plan.gather) { me in if plan.crosses { me.hush(receipt, plan) } else { me.merge(receipt, plan) } }
     }
 
-    /// 会越过门槛的那一颗：先停一口气。
-    private func hush() {
+    private func showPlus(_ value: Int, inward: Double = 0, scale: Double, opacity: Double = 1) {
+        guard !isOver, !isRetreating else { return }
+        // 两下弹叠在一起时，先开始的那个不许把数改回去。
+        let p = SRDuelRowRule.plus(die.onScreen, width: camera.width, inward: inward)
+        flights.plus = .init(value: max(value, flights.plus?.value ?? value), x: p.x, y: p.y, scale: scale, opacity: opacity)
+    }
+
+    /// 「+N」缩着钻进骰子，骰子的数换成总数。
+    private func merge(_ receipt: DGReceipt, _ plan: SRDuelRowPlan) {
+        clock.tween(SRDuelRowPlan.merge, { [weak self] u in
+            let m = SRDuelRowRule.merge(u)
+            self?.showPlus(receipt.total - receipt.natural, inward: m.inward, scale: m.scale, opacity: m.opacity)
+        }, done: { [weak self] in
+            guard let self, !isOver, !isRetreating else { return }
+            flights.plus = nil
+            die.setFace(String(receipt.total), duration: SRDuelRowPlan.face)
+            heat = 1.3
+            buzz(plan.crosses ? .bonusLeap : .bonusIn)
+            if plan.crosses {
+                if let spot = dieSpot { dust(at: spot, 5) }
+                rival?.hop(9)
+                foeGoal = 0.3
+                go(to: DGGround(distance: home.distance + 3, x: home.x - 0.8), speed: 9)
+                pet.squash(-7)
+                push = 0
+                petHold(.idle, 10)
+            }
+            later(SRDuelRowPlan.shown) { $0.handOver(plan) }
+        })
+    }
+
+    private func handOver(_ plan: SRDuelRowPlan) { later(plan.ending) { $0.send(.bonusesDone) } }
+
+    /// 这一下并进去就过了：它先慌，停一口气。
+    private func hush(_ receipt: DGReceipt, _ plan: SRDuelRowPlan) {
         heatGoal = 0.4; foeGoal = 1
         speak(input.lines.wait, 0.62)
         petHold(.walkb, 1)
         stretch = -0.12
-        later(0.24) { $0.petHold(.walkq, 1); $0.stretch = 0 }
+        later(SRDuelRowPlan.glance) { $0.petHold(.walkq, 1); $0.stretch = 0 }
+        later(SRDuelRowPlan.breath) { me in me.heatGoal = 1; me.merge(receipt, plan) }
     }
 
     private func judge(_ receipt: DGReceipt) {
@@ -568,6 +657,7 @@ import SwiftUI
         guard askLuck == nil else { return }   // 「认了」没送到：按钮本来就还在
         isHandedOver = false   // 骰子里还留着的那点光不收
         push = 0
+        starFrames = [:]
         askLuck = luck
         speak(input.lines.ask, nil)
         heatGoal = 0.55
@@ -593,7 +683,7 @@ import SwiftUI
 
     private func burn(_ luck: Int) {
         askRun += 1
-        let count = max(1, min(5, luck)), from = (0..<count).map { starFrames[$0] ?? CGRect(x: camera.width / 2 - 14, y: camera.height - 120, width: 28, height: 28) }
+        let count = max(1, min(5, luck)), from = (0..<count).map { starFrames[$0] ?? SRDuelAskType.star($0, of: count, width: camera.width, bottom: camera.height - footPadding) }
         askLuck = nil
         buzz(.luckBurn)
         verdict?.leave()
@@ -608,9 +698,10 @@ import SwiftUI
         if !isHeld { turnDie(luck, 0.24) }   // 先看清手里有什么，再烧掉
         // 手里几颗就飞几颗，最后一颗到了，金色烧掉。
         var left = count
+        let stars = from.map { addLoose(.star, $0) }   // 按钮一收，星星全留在原来的位置，再一颗颗起飞
         for i in 0..<count {
             later(Double(i) * 0.034) { me in
-                let goal = me.die.onScreen, id = me.addLoose(.star, from[i]), start = (Double(from[i].midX), Double(from[i].midY))
+                let goal = me.die.onScreen, id = stars[i], start = (Double(from[i].midX), Double(from[i].midY))
                 me.lob(from: start, to: (goal.x, goal.y), seconds: me.isHeld ? 0.2 : 0.34, end: 0.5) { me, p in
                     me.moveLoose(id, x: start.0 + p.x, y: start.1 + p.y, scale: p.scale, degrees: p.degrees)
                 } done: { me in
@@ -636,11 +727,14 @@ import SwiftUI
         later(0.7) { me in if me.phase == .waiting, !me.isHeld { me.turnDie(0, 0.32) } }
     }
 
-    /// 用掉的加成从骰子里弹回原来的位置。
+    /// 飞走的那几样原路回来。
     private func returnPieces() {
         row = .shown
-        for i in flights.pieces.indices where flights.pieces[i].isUsed {
+        flights.plus = nil
+        for i in flights.pieces.indices {
             let from = flights.pieces[i]
+            // 没飞过的（接着上次来的、不许动的）直接摆回去。
+            guard !clock.reduced, from.x != 0 || from.y != 0 else { flights.pieces[i] = .init(); continue }
             flights.pieces[i].isUsed = false
             flights.pieces[i].opacity = 0
             later(Double(i) * 0.026) { me in

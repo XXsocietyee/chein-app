@@ -42,7 +42,13 @@ final class SRGroundAssets: @unchecked Sendable {
         self.tone = tone; self.texture = texture; self.paper = paper; self.signs = signs; self.strands = strands
         let corners = tone.isPaved ? SRGroundTown.corners : []
         townCount = corners.count
-        let built = corners.flatMap { [SIMD4(Float($0.x), Float($0.y), Float($0.distance), $0.isLit ? 1 : 0), SIMD4(Float($0.u), Float($0.top), Float($0.id), Float($0.row))] }
+        var built: [SIMD4<Float>] = []
+        built.reserveCapacity(corners.count * 2)
+        for c in corners {
+            let isLit: Float = c.isLit ? 1 : 0
+            built.append(SIMD4(Float(c.x), Float(c.y), Float(c.distance), isLit))
+            built.append(SIMD4(Float(c.u), Float(c.top), Float(c.id), Float(c.row)))
+        }
         town = built.isEmpty ? nil : kit.device.makeBuffer(bytes: built, length: built.count * MemoryLayout<SIMD4<Float>>.stride, options: .storageModeShared)
         // 空中飘的排在最后，掷骰时整段不画。
         let still = texture.marks.filter { $0.kind != .air }, air = texture.marks.filter { $0.kind == .air }
