@@ -35,7 +35,6 @@ struct ClubEventPage: View {
     @State private var board: L08MeetLive.Board?
     /// The event the route asks for (QA-423): the tapped session or the topic row, never another one.
     @State private var found: ClubEventShown?
-    @State private var loading = false
     @State private var guestsShown = false
     @State private var payAsked = false
     @State private var undoAsked = false
@@ -150,8 +149,6 @@ struct ClubEventPage: View {
 
     private func load(quiet: Bool = false) async {
         guard case .live(let data) = source else { return }
-        loading = true
-        defer { loading = false }
         let loop: L08ClubLoopData? = CheinData.resolve(L08ClubLoopData.self)
         if let loop { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
         let result: L08MeetLive.Outcome = await L08MeetLive.load(data, clubID: clubID)
@@ -166,7 +163,7 @@ struct ClubEventPage: View {
         case .ready(let value):
             board = value
             rsvp = nil
-            await find(in: value)
+            await find(in: value, quiet: quiet)
             await readOwnAnswer(loop)
         case .signedOut: shown = "signed-out"
         // club-event: an event of a club the player may not see is not there for them.
@@ -176,7 +173,7 @@ struct ClubEventPage: View {
     }
 
     /// The asked event: a session from the calendar's month reads, a topic among the club-events rows.
-    private func find(in board: L08MeetLive.Board) async {
+    private func find(in board: L08MeetLive.Board, quiet: Bool) async {
         let ask = ClubEventLookup.Ask(params: params, strict: strictIDs)
         guard !ask.broken, let activityID = ask.activityID else {
             found = ClubEventLookup.find(ask, sessionRows: nil, events: board.upcoming + board.past, now: Date())
@@ -191,17 +188,25 @@ struct ClubEventPage: View {
         // With the route's month: that one read. Without one: the months the calendar reads.
         let months = ask.month.map { [$0] } ?? ClubDatesSessions.readMonths(around: Date())
         let reads = await Self.read(months, clubID: board.club.id, from: calendar)
+        // Left before the answers came: nothing failed.
+        guard !Task.isCancelled else { return }
         switch ClubEventLookup.session(activityID, reads: reads, now: Date()) {
-        case .found(let value):
+        case .found(var value):
+            value.event = ClubDatesSessions.withCover(value.event, themes: board.upcoming + board.past)
             found = value
             shown = ""
         case .notFound:
             found = nil
             shown = "gone"
         case .failed(let message):
+            let state = ClubDatesSessions.state(for: message)
+            // Pull to refresh: a month that could not be read keeps the event.
+            if quiet, found != nil, state == "error" {
+                session.say(L08Refresh.failed)
+                return
+            }
             found = nil
             if ask.month != nil {
-                let state = ClubDatesSessions.state(for: message)
                 shown = ["signed-out", "gone"].contains(state) ? state : "error"
             } else {
                 // Some month was not read: 加载失败 with 重试, never 活动不存在.
@@ -242,7 +247,8 @@ struct ClubEventPage: View {
         switch source {
         case .unavailable:
             CheinUnavailable()
-        case .live where loading && board == nil:
+        case .live where found == nil && shown.isEmpty:
+            // Until the club and the event are read.
             ProgressView().tint(Color.white)
         case .live:
             switch shown {
@@ -586,8 +592,19 @@ struct ClubCalendarPage: View {
     @State private var returningMonth: String?
 
     private var sessionItems: [ClubDatesItem]? {
-        monthOrder.isEmpty ? nil : ClubDatesSessions.shown(sessionMonths, order: monthOrder,
-                                                            shownMonths: ClubDatesSessions.months(around: now))
+        monthOrder.isEmpty ? nil : items(sessionMonths, order: monthOrder)
+    }
+
+    /// The sessions of the shown months and the club's themes none of them belongs to.
+    private func items(_ months: [String: [ClubDatesItem]], order: [String]) -> [ClubDatesItem] {
+        ClubDatesSessions.withThemes(
+            ClubDatesSessions.shown(months, order: order, shownMonths: ClubDatesSessions.months(around: now)),
+            themes: themes)
+    }
+
+    /// The club-events rows (live).
+    private var themes: [ClubDatesItem] {
+        ((board?.upcoming ?? []) + (board?.past ?? [])).map { ClubDatesItem(event: $0, timeZone: $0.zone) }
     }
 
     private var source: L08MeetSource { L08MeetSource.current(hosted: sessionPage != nil) }
@@ -687,13 +704,13 @@ struct ClubCalendarPage: View {
     /// `pulled` (pull to refresh): a failed read keeps the calendar and says so.
     private func load(pulled: Bool = false) async {
         guard case .live(let data) = source else { return }
-        if board == nil { shown = "loading" }
+        if board == nil || shown == "error" { shown = "loading" }
         if let loop = CheinData.resolve(L08ClubLoopData.self) { rsvpOn = await loop.isOn(.rsvp) } else { rsvpOn = false }
         switch await L08MeetLive.load(data, clubID: clubID) {
         case .ready(let value):
             board = value
             if let calendar = CheinData.resolve(ClubDatesSessionsData.self) {
-                await loadSessions(calendar, clubID: value.club.id)
+                await loadSessions(calendar, clubID: value.club.id, pulled: pulled)
                 return
             }
             shown = (value.upcoming.isEmpty && value.past.isEmpty) ? "empty" : "normal"
@@ -707,8 +724,9 @@ struct ClubCalendarPage: View {
     }
 
     /// The calendar months, all at the same time and kept in month order. Coming back from an event reads only that
-    /// event's month. A failed refresh keeps the list on screen; with nothing on screen yet, no half list either.
-    private func loadSessions(_ calendar: ClubDatesSessionsData, clubID: String) async {
+    /// event's month. A failed read keeps the list on screen; before the first one it shows the club's themes and says
+    /// so, or the error page when there are none. A refusal is the page's state.
+    private func loadSessions(_ calendar: ClubDatesSessionsData, clubID: String, pulled: Bool) async {
         let now = Date()
         let first = monthOrder.isEmpty
         var months = ClubDatesSessions.readMonths(around: now)
@@ -725,20 +743,29 @@ struct ClubCalendarPage: View {
             for await (index, read) in group { out[index] = read }
             return out
         }
-        var next = sessionMonths
-        for (index, month) in months.enumerated() {
-            switch reads[index] ?? .failed(nil) {
-            case .rows(let rows): next[month] = rows.compactMap { ClubDatesSessions.item($0, now: now) }
-            case .empty: next[month] = []
-            case .failed(let message):
-                if first { shown = ClubDatesSessions.state(for: message) }
+        // Left before the answers came: nothing failed, the next visit reads again.
+        guard !Task.isCancelled else { return }
+        if let failed = ClubDatesSessions.failedState(months.indices.map { reads[$0] ?? .failed(nil) }) {
+            guard failed == "error", !first || !themes.isEmpty else {
+                shown = failed
                 return
             }
+            shown = items(sessionMonths, order: monthOrder).isEmpty ? "empty" : "normal"
+            if first || pulled { session.say(L08Refresh.failed) }
+            return
         }
+        var next = sessionMonths
+        for (index, month) in months.enumerated() {
+            if case .rows(let rows)? = reads[index] {
+                next[month] = rows.compactMap { ClubDatesSessions.item($0, now: now) }
+            } else {
+                next[month] = []
+            }
+        }
+        let order = first ? months : monthOrder
         sessionMonths = next
-        if first { monthOrder = months }
-        let all = ClubDatesSessions.shown(next, order: monthOrder, shownMonths: ClubDatesSessions.months(around: now))
-        shown = all.isEmpty ? "empty" : "normal"
+        monthOrder = order
+        shown = items(next, order: order).isEmpty ? "empty" : "normal"
     }
 
     @ViewBuilder private var page: some View {
