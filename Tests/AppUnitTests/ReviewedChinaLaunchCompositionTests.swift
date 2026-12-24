@@ -237,7 +237,9 @@ import XCTest
             .reads, .classicCompletion, .hints, .advanced, .playerCommands, .runPersistence, .journeyOpening, .actionContextBinding,
             .mediaUpload, .preference, .tags,
             // B: mp-club r3 J-18 (4a96d2701) adds `.leader` for the club-lead tools (asserted above).
-            .leader
+            .leader,
+            // build-1224: the live director console, `PlayDirectorGate.admittedActions` only (not `.directorCommands`).
+            .clubDirectorConsole
         ])
         // B: mp-roam r3 P1-18 (95a2f76d7) leases MP `_reportPresence` (POST api/roam/presence); it still runs only
         // after the separate presence consent.
@@ -1181,8 +1183,14 @@ import XCTest
         // g-partials: the TEAM backpack reads the player's own game-session projection only.
         _ = try await client.get("api/game/session/view", query: ["activityId": "5", "perspective": "PLAYER"])
         XCTAssertEqual(recorder.paths.last, "api/game/session/view")
+        // build-1224: the club director console's CLUB read is admitted (`PlayDirectorGate.admitsClubView`); MERCHANT stays closed.
+        var club = URLRequest(url: URL(string: player.baseURL.appendingPathComponent("api/game/session/view").absoluteString
+            + "?activityId=5&perspective=CLUB")!)
+        club.httpMethod = "GET"; club.setValue(player.session.token, forHTTPHeaderField: "Authorization")
+        _ = try await transport.send(club)
+        XCTAssertEqual(recorder.paths.last, "api/game/session/view")
         let viewCount = recorder.paths.count
-        for perspective in ["CLUB", "MERCHANT"] {
+        for perspective in ["MERCHANT"] {
             var other = URLRequest(url: URL(string: player.baseURL.appendingPathComponent("api/game/session/view").absoluteString
                 + "?activityId=5&perspective=" + perspective)!)
             other.httpMethod = "GET"; other.setValue(player.session.token, forHTTPHeaderField: "Authorization")
@@ -1348,6 +1356,234 @@ import XCTest
             #"{"action":"PLAYER_CHOICE","activityId":41,"expectedRevision":3,"nodeId":null,"payload":{"contentId":"tea"},"requestId":"pg-theme-abc12345"}"#,
             token: player.session.token)) }
         XCTAssertEqual(recorder.paths.count, sent)
+    }
+
+    // MARK: build-1224 request gate: live director console
+
+    private struct DirectorGateHarness {
+        let recorder: PlayerWriteRecorder
+        let transport: CompositionHTTPTransport
+        let player: RuntimeDependencyContext
+        let service: PlayExperienceService
+    }
+
+    private func directorHarness() throws -> DirectorGateHarness {
+        let recorder = PlayerWriteRecorder()
+        let composition = RegionalLaunchConfiguration.shippedComposition(build: .init(
+            market: "CN", baseURL: ReviewedMarketLaunch.chinaProductionBaseURL, bundleIdentifier: bundle, realm: realm),
+            makeTransport: { recorder })
+        let player = try playerContext(composition)
+        let transport = composition.transport()
+        transport.current = {
+            .init(epoch: player.session.epoch, accountID: player.session.accountID, role: player.role, token: player.session.token)
+        }
+        XCTAssertTrue(try XCTUnwrap(composition.playerWriteGrant(player)).play.paths.isSuperset(of: ["api/game/session/view", "api/game/session/command"]))
+        let service = PlayExperienceService(configuration: try APIConfiguration(baseURL: player.baseURL), transport: transport,
+                                            enabled: ReviewedProductionGateLeases.playCapabilities)
+        return DirectorGateHarness(recorder: recorder, transport: transport, player: player, service: service)
+    }
+
+    /// A valid command for every `PlayDirectorAction`, built by the app's own request builder.
+    private func directorSample(_ action: PlayDirectorAction) throws -> PlayDirectorCommand {
+        let payload: [String: PlayWireValue]
+        var node: Int?
+        switch action {
+        case .prepare, .start, .finish: payload = [:]
+        case .resume: payload = [:]; node = 7
+        case .assign: payload = ["teamId": .int(3), "assignments": .array([.object(["memberId": .int(11), "roleCode": .string("guide")])])]
+        case .takeover: payload = ["teamId": .int(3), "sourceMemberId": .int(11), "targetMemberId": .int(12), "reason": .string("现场换人")]
+        case .broadcast: payload = ["targetType": .string("TEAM"), "targetId": .int(4), "content": .string("全体到钟楼集合")]
+        case .unlock: payload = ["chapterId": .int(2), "reason": .string("提前开放")]
+        case .visibility: payload = ["visible": .bool(false)]
+        case .pause:
+            node = 7
+            payload = ["reasonCode": .string("ONSITE"), "reason": .string("临时排队"), "resumeEta": .string("2026-12-24 18:30:00")]
+        case .reject: payload = ["submissionId": .int(9), "reasonCode": .string("ONSITE_REJECT"), "reason": .string("照片不符")]
+        }
+        return try PlayDirectorCommand(activityID: 41, nodeID: node, expectedRevision: 3, requestID: "dir-gate-\(action.rawValue.lowercased())",
+                                       action: action, payload: payload)
+    }
+
+    private func directorBody(_ command: PlayDirectorCommand) throws -> String {
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+        return String(decoding: try encoder.encode(command.json), as: UTF8.self)
+    }
+
+    private func clubView(_ h: DirectorGateHarness, query: String?, body: Data? = nil, method: String = "GET",
+                          token: String? = nil, host: URL? = nil) throws -> URLRequest {
+        let base = host ?? h.player.baseURL
+        let url = base.appendingPathComponent("api/game/session/view").absoluteString + (query.map { "?" + $0 } ?? "")
+        var request = URLRequest(url: try XCTUnwrap(URL(string: url)))
+        request.httpMethod = method
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let auth = token ?? h.player.session.token
+        if !auth.isEmpty { request.setValue(auth, forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    /// The request reaches the server through the shipped China composition.
+    private func assertSent(_ h: DirectorGateHarness, _ request: URLRequest, _ path: String, _ label: String) async {
+        let before = h.recorder.paths.count
+        do { _ = try await h.transport.send(request) } catch { XCTFail("\(label): \(error)") }
+        XCTAssertEqual(h.recorder.paths.count, before + 1, label)
+        XCTAssertEqual(h.recorder.paths.last, path, label)
+    }
+
+    /// The request is refused before it reaches the server.
+    private func assertNotSent(_ h: DirectorGateHarness, _ request: URLRequest, _ label: String) async {
+        let before = h.recorder.paths.count
+        do { _ = try await h.transport.send(request); XCTFail("\(label): expected the gate to stay closed") } catch {}
+        XCTAssertEqual(h.recorder.paths.count, before, label)
+    }
+
+    func testDirectorGateAdmitsTheClubViewExactly() async throws {
+        let h = try directorHarness()
+        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/game/session/view"))
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/game/session/view"), .liveInProduction)
+        await assertSent(h, try clubView(h, query: "activityId=41&perspective=CLUB"), "api/game/session/view", "CLUB")
+        await assertSent(h, try clubView(h, query: "perspective=CLUB&activityId=41"), "api/game/session/view", "CLUB, other order")
+        // The app's own client: `PlayExperienceService.directorProjection` under the Release play capabilities.
+        let before = h.recorder.paths.count
+        _ = try? await h.service.directorProjection(activityID: 41, token: h.player.session.token)
+        XCTAssertEqual(h.recorder.paths.count, before + 1)
+        XCTAssertEqual(h.recorder.paths.last, "api/game/session/view")
+        // The player's own projection stays as it was.
+        await assertSent(h, try clubView(h, query: "activityId=41&perspective=PLAYER"), "api/game/session/view", "PLAYER")
+    }
+
+    func testDirectorGateKeepsOtherViewsClosed() async throws {
+        let h = try directorHarness()
+        let closed: [(String, String)] = [
+            ("activityId=41&perspective=MERCHANT", "MERCHANT"), ("activityId=41&perspective=OBSERVER", "OBSERVER"),
+            ("activityId=41&perspective=", "empty perspective"), ("activityId=41&perspective", "valueless perspective"),
+            ("activityId=41", "no perspective"), ("activityId=41&perspective=club", "lower-case"), ("activityId=41&perspective=Club", "mixed case"),
+            ("activityId=41&perspective=CLUB&perspective=CLUB", "repeated perspective"),
+            ("activityId=41&perspective=CLUB&perspective=PLAYER", "CLUB and PLAYER"),
+            ("activityId=41&perspective=CL%55B", "encoded perspective"),
+            ("perspective=CLUB", "missing activityId"), ("activityId=0&perspective=CLUB", "zero activityId"),
+            ("activityId=-4&perspective=CLUB", "negative activityId"), ("activityId=041&perspective=CLUB", "leading zero"),
+            ("activityId=4a&perspective=CLUB", "not a number"), ("activityId=&perspective=CLUB", "empty activityId"),
+            ("activityId=41&activityId=42&perspective=CLUB", "repeated activityId"),
+            ("activityId=41&perspective=CLUB&clubId=3", "extra query item"), ("activityId=41&perspective=CLUB&", "empty extra item")
+        ]
+        for (query, label) in closed {
+            await assertNotSent(h, try clubView(h, query: query), label)
+        }
+        await assertNotSent(h, try clubView(h, query: "activityId=41&perspective=CLUB", body: Data("{}".utf8)), "body on the GET")
+        await assertNotSent(h, try clubView(h, query: "activityId=41&perspective=CLUB", method: "POST"), "POST to the view")
+        await assertNotSent(h, try clubView(h, query: "activityId=41&perspective=CLUB", token: ""), "no token")
+        await assertNotSent(h, try clubView(h, query: "activityId=41&perspective=CLUB", token: "other-player-token"), "another token")
+        await assertNotSent(h, try clubView(h, query: "activityId=41&perspective=CLUB", host: URL(string: "https://other.example.test/")),
+                            "another host")
+    }
+
+    private func assertDirectorCommandAdmitted(_ action: PlayDirectorAction) async throws {
+        let h = try directorHarness()
+        XCTAssertTrue(PlayDirectorGate.admittedActions.contains(action))
+        XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/game/session/command"))
+        let command = try directorSample(action)
+        let url = h.player.baseURL.appendingPathComponent("api/game/session/command")
+        await assertSent(h, jsonRequest(url, try directorBody(command), token: h.player.session.token), "api/game/session/command", action.rawValue)
+        // The app's own client under the Release play capabilities sends the same request.
+        let before = h.recorder.paths.count
+        _ = try? await h.service.directorCommand(command, token: h.player.session.token)
+        XCTAssertEqual(h.recorder.paths.count, before + 1, action.rawValue)
+        XCTAssertEqual(h.recorder.paths.last, "api/game/session/command", action.rawValue)
+        // Closed variants of this same action: one key too many, one missing, one wrong type, a query, no token, another host.
+        let valid = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(try directorBody(command).utf8)) as? [String: Any])
+        let payload = try XCTUnwrap(valid["payload"] as? [String: Any])
+        func text(_ object: [String: Any]) throws -> String {
+            String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self)
+        }
+        var extra = valid; var extraPayload = payload; extraPayload["amount"] = 1; extra["payload"] = extraPayload
+        await assertNotSent(h, jsonRequest(url, try text(extra), token: h.player.session.token), "\(action) payload key too many")
+        var envelopeExtra = valid; envelopeExtra["clubId"] = 3
+        await assertNotSent(h, jsonRequest(url, try text(envelopeExtra), token: h.player.session.token), "\(action) envelope key too many")
+        var missing = valid
+        if let key = payload.keys.sorted().first {
+            var trimmed = payload; trimmed.removeValue(forKey: key); missing["payload"] = trimmed
+        } else {
+            missing.removeValue(forKey: "expectedRevision")
+        }
+        await assertNotSent(h, jsonRequest(url, try text(missing), token: h.player.session.token), "\(action) key missing")
+        var wrong = valid
+        if let key = payload.keys.sorted().first {
+            var retyped = payload; retyped[key] = payload[key] is String ? 7 as Any : "7" as Any; wrong["payload"] = retyped
+        } else {
+            wrong["activityId"] = "41"
+        }
+        await assertNotSent(h, jsonRequest(url, try text(wrong), token: h.player.session.token), "\(action) wrong type")
+        var query = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+        query.queryItems = [URLQueryItem(name: "activityId", value: "41")]
+        await assertNotSent(h, jsonRequest(try XCTUnwrap(query.url), try directorBody(command), token: h.player.session.token), "\(action) query on the POST")
+        var plain = jsonRequest(url, try directorBody(command), token: h.player.session.token)
+        plain.setValue("text/plain", forHTTPHeaderField: "Content-Type")
+        await assertNotSent(h, plain, "\(action) not JSON")
+        var anonymous = jsonRequest(url, try directorBody(command), token: h.player.session.token)
+        anonymous.setValue(nil, forHTTPHeaderField: "Authorization")
+        await assertNotSent(h, anonymous, "\(action) no token")
+        let other = try XCTUnwrap(URL(string: "https://other.example.test/api/game/session/command"))
+        await assertNotSent(h, jsonRequest(other, try directorBody(command), token: h.player.session.token), "\(action) another host")
+    }
+
+    func testDirectorGateAdmitsPrepare() async throws { try await assertDirectorCommandAdmitted(.prepare) }
+    func testDirectorGateAdmitsStart() async throws { try await assertDirectorCommandAdmitted(.start) }
+    func testDirectorGateAdmitsFinish() async throws { try await assertDirectorCommandAdmitted(.finish) }
+    func testDirectorGateAdmitsUnlockChapter() async throws { try await assertDirectorCommandAdmitted(.unlock) }
+    func testDirectorGateAdmitsAssignRoles() async throws { try await assertDirectorCommandAdmitted(.assign) }
+    func testDirectorGateAdmitsBroadcast() async throws { try await assertDirectorCommandAdmitted(.broadcast) }
+    func testDirectorGateAdmitsSetLeaderboardVisibility() async throws { try await assertDirectorCommandAdmitted(.visibility) }
+    func testDirectorGateAdmitsClubStationPause() async throws { try await assertDirectorCommandAdmitted(.pause) }
+    func testDirectorGateAdmitsClubRejectSubmission() async throws { try await assertDirectorCommandAdmitted(.reject) }
+    func testDirectorGateAdmitsClubStationResume() async throws { try await assertDirectorCommandAdmitted(.resume) }
+    /// Only while the server limits a takeover to the event's leader and that event's roles.
+    func testDirectorGateAdmitsTakeoverRole() async throws { try await assertDirectorCommandAdmitted(.takeover) }
+
+    /// The gate admits exactly the actions in `PlayDirectorGate.admittedActions`, each with the builder's own body.
+    func testDirectorGateAcceptsExactlyThePublicList() async throws {
+        let h = try directorHarness()
+        let url = h.player.baseURL.appendingPathComponent("api/game/session/command")
+        for action in PlayDirectorAction.allCases {
+            let request = jsonRequest(url, try directorBody(directorSample(action)), token: h.player.session.token)
+            if PlayDirectorGate.admittedActions.contains(action) {
+                await assertSent(h, request, "api/game/session/command", action.rawValue)
+            } else {
+                await assertNotSent(h, request, action.rawValue)
+            }
+        }
+    }
+
+    func testDirectorGateKeepsLeftOutAndUnknownActionsClosed() async throws {
+        let h = try directorHarness()
+        let url = h.player.baseURL.appendingPathComponent("api/game/session/command")
+        // An action that is not in the public list is refused by the gate and by the app's own client.
+        for action in PlayDirectorAction.allCases where !PlayDirectorGate.admittedActions.contains(action) {
+            await assertNotSent(h, jsonRequest(url, try directorBody(directorSample(action)), token: h.player.session.token), action.rawValue)
+            let before = h.recorder.paths.count
+            do { _ = try await h.service.directorCommand(try directorSample(action), token: h.player.session.token); XCTFail(action.rawValue) }
+            catch { XCTAssertEqual(error as? PlayExperienceError, .disabled, action.rawValue) }
+            XCTAssertEqual(h.recorder.paths.count, before, action.rawValue)
+        }
+        let start = try directorBody(directorSample(.start))
+        for name in ["start", "Start", "", "UNKNOWN_ACTION", "PLAYER_CHOICE", "REFUND", "SETTLE", "PAY", "WITHDRAW", "PAYOUT"] {
+            let body = start.replacingOccurrences(of: #""action":"START""#, with: #""action":"\#(name)""#)
+            await assertNotSent(h, jsonRequest(url, body, token: h.player.session.token), "action \(name)")
+        }
+        // `.directorCommands` stays out of the Release play grant: no shared-run action or PLAN_FALLBACK on this service.
+        XCTAssertFalse(ReviewedProductionGateLeases.playCapabilities.contains(.directorCommands))
+        XCTAssertTrue(ReviewedProductionGateLeases.playCapabilities.contains(.clubDirectorConsole))
+        let before = h.recorder.paths.count
+        do { _ = try await h.service.submitPlanFallback(activityID: 41, expectedRevision: 3, reason: "默认结局", token: h.player.session.token); XCTFail("PLAN_FALLBACK") }
+        catch { XCTAssertEqual(error as? PlayExperienceError, .disabled) }
+        do {
+            _ = try await h.service.submitSharedRunAction(activityID: 41, expectedRevision: 3, action: "RUN_CANCEL", payload: [:], token: h.player.session.token)
+            XCTFail("RUN_CANCEL")
+        } catch { XCTAssertEqual(error as? PlayExperienceError, .disabled) }
+        XCTAssertEqual(h.recorder.paths.count, before)
+        // The TEAM item command stays open; a director body never rides on it.
+        await assertSent(h, jsonRequest(url, #"{"action":"ITEM_USE","activityId":41,"expectedRevision":3,"nodeId":null,"payload":{"contentId":"tea"},"requestId":"pg-theme-abc12345"}"#,
+                                        token: h.player.session.token), "api/game/session/command", "ITEM_USE")
     }
 
     private func assertClosed(_ body: () async throws -> some Any) async {
