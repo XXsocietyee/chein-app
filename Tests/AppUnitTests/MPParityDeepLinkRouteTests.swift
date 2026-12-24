@@ -65,6 +65,29 @@ import XCTest
         XCTAssertEqual(NativeSessionLinkPage.canonicalID("7"), 7)
     }
 
+    /// journey-ways-in-1224: a report link opens the native 本局战报 with exactly the ids the page reads, as digits;
+    /// letters in any id refuse the link (the old route refuses it too), free text never comes along.
+    func testReportLinkOpensTheNativeReport() throws {
+        let full = try XCTUnwrap(L05JourneyReportLive.request(
+            query: ["activityId": "3", "topicId": "4", "runId": "9", "registrationId": "77", "topicName": "城"], open: true))
+        XCTAssertEqual(full.page, "journey-report")
+        XCTAssertEqual(full.params, ["activityId": "3", "topicId": "4", "runId": "9", "registrationId": "77"])
+        XCTAssertEqual(L05JourneyReportLive.request(query: ["topicId": "4"], open: true)?.params, ["topicId": "4"])
+        // Without an activity or topic the page draws its own 链接已失效.
+        XCTAssertEqual(L05JourneyReportLive.request(query: [:], open: true)?.params, [:])
+        for bad in ["4a", "a4", "07", "-7", "0", "4 OR 1"] {
+            XCTAssertNil(L05JourneyReportLive.request(query: ["topicId": bad], open: true), bad)
+            XCTAssertNil(L05JourneyReportLive.request(query: ["topicId": "4", "registrationId": bad], open: true), bad)
+            XCTAssertNil(L05JourneyReportLive.request(query: ["activityId": "3", "runId": bad], open: true), bad)
+        }
+        // No provider: the old way stays.
+        XCTAssertNil(L05JourneyReportLive.request(query: ["topicId": "4"], open: false))
+        // Only the report page; settle (also its public `pub=1` card) keeps its own way.
+        let settle = try XCTUnwrap(MiniProgramPageLink(path: "subpackageJourney/pages/settle/index", query: ["pub": "1", "topicId": "9"]))
+        XCTAssertNil(L05JourneyReportLive.request(for: settle))
+        XCTAssertEqual(L05JourneyReportLive.linkPage, "subpackageJourney/pages/report/index")
+    }
+
     func testGiftAndJourneyLandingAreReachable() {
         let gift = MiniProgramPageLink(path: "/subpackageMember/market/gift/index", query: ["token": "gift-token"])!
         XCTAssertEqual(MPParityRoute(link: gift), .gift(token: "gift-token"))
@@ -506,6 +529,73 @@ import XCTest
                 // Core rejects a broken id key on a link; a tap opens the list, never a detail that says 找不到.
                 XCTAssertTrue(tap("\(path)?\(key)=\(bad)") == list, "\(path) \(key)=\(bad)")
             }
+        }
+    }
+
+    /// club-links-1224: the club office pages of the owner. Each path with its ids opens the native page with exactly
+    /// these params; a missing id opens the fallback; letters (or any broken id) are refused. Made-up ids.
+    func testClubOfficeLinksOpenTheNativePages() {
+        // path, (with all ids), (without the second id), (without a club)
+        let rows: [(String, String, (String, [String: String]), (String, [String: String]))] = [
+            ("pages/club/edit/index", "", ("club-edit", ["clubId": "41"]), ("club-edit", ["clubId": "41"])),
+            ("pages/club/badges/index", "", ("club-badges", ["clubId": "41"]), ("club-badges", ["clubId": "41"])),
+            ("pages/club/customers/index", "", ("club-customers", ["clubId": "41"]), ("club-customers", ["clubId": "41"])),
+            ("pages/club/customer-detail/index", "memberId",
+             ("club-customer-detail", ["clubId": "41", "memberId": "52"]), ("club-customers", ["clubId": "41"])),
+            ("pages/club/checkin-detail/index", "registrationId",
+             ("club-checkin", ["clubId": "41", "registrationId": "52"]), ("club-detail", ["id": "41"])),
+            ("pages/club/event-ops/index", "activityId",
+             ("club-event-ops", ["clubId": "41", "activityId": "52"]), ("club-event-ops", ["clubId": "41"])),
+        ]
+        for (path, second, full, clubOnly) in rows {
+            let more = second.isEmpty ? "" : "&\(second)=52"
+            // `clubId`, and the older `id` the old screens read too (`clubQueryID`).
+            for key in ["clubId", "id"] {
+                XCTAssertTrue(tap("\(path)?\(key)=41\(more)") == full, "\(path) \(key)")
+                if !second.isEmpty {
+                    XCTAssertTrue(tap("\(path)?\(key)=41") == clubOnly, "\(path) \(key) without \(second)")
+                    for bad in Self.badIDs {
+                        XCTAssertTrue(tap("\(path)?\(key)=41&\(second)=\(bad)") == clubOnly, "\(path) \(second)=\(bad)")
+                    }
+                }
+            }
+            XCTAssertTrue(tap(path) == ("club-mine", [:]), path)
+            if !second.isEmpty { XCTAssertTrue(tap("\(path)?\(second)=52") == ("club-mine", [:]), path) }
+            for bad in Self.badIDs {
+                XCTAssertTrue(tap("\(path)?clubId=\(bad)\(more)") == ("club-mine", [:]), "\(path) clubId=\(bad)")
+            }
+            // A link (Core's own rule first) opens the same page as the tap.
+            XCTAssertTrue(link("\(path)?clubId=41\(more)").map { $0 == full } ?? false, "link " + path)
+        }
+        // Links Core accepts without the second id, or by the older `id`.
+        XCTAssertTrue(link("pages/club/event-ops/index?clubId=41&topicId=3&recurrence=1").map { $0 == ("club-event-ops", ["clubId": "41"]) } ?? false)
+        XCTAssertTrue(link("pages/club/event-ops/index?id=41&activityId=52").map { $0 == ("club-event-ops", ["clubId": "41", "activityId": "52"]) } ?? false)
+        XCTAssertTrue(link("pages/club/badges/index?id=41").map { $0 == ("club-badges", ["clubId": "41"]) } ?? false)
+        XCTAssertTrue(link("pages/club/edit/index").map { $0 == ("club-mine", [:]) } ?? false)
+        // `topicId` of event-ops is not read: never a param.
+        XCTAssertTrue(tap("pages/club/event-ops/index?clubId=41&topicId=3") == ("club-event-ops", ["clubId": "41"]))
+        // 入群码 is not moved yet (ui-2 first repairs the hosted page): the reviewed sheet, a tap 首页.
+        XCTAssertNil(link("pages/club/group-code/index?activityId=52"))
+        XCTAssertTrue(tap("pages/club/group-code/index?activityId=52") == ("home", [:]))
+    }
+
+    /// club-links-1224: the club page by its id, for owner links too; without an id an owner link opens 我的俱乐部.
+    func testClubDetailOwnerLinks() {
+        for path in ["pages/club/detail/index?id=41&tab=manage", "pages/club/detail/index?id=41&owner=1"] {
+            XCTAssertTrue(link(path).map { $0 == ("club-detail", ["id": "41"]) } ?? false, path)
+            XCTAssertTrue(tap(path) == ("club-detail", ["id": "41"]), path)
+        }
+        for path in ["pages/club/detail/index?owner=1", "pages/club/detail/index?tab=manage", "pages/club/detail/index?owner=1&tab=manage"] {
+            XCTAssertTrue(link(path).map { $0 == ("club-mine", [:]) } ?? false, path)
+            XCTAssertTrue(tap(path) == ("club-mine", [:]), path)
+        }
+        // 扫码核销 keeps the reviewed page; a bare detail link has nothing to open.
+        XCTAssertNil(link("pages/club/detail/index?id=41&scan=1"))
+        XCTAssertNil(link("pages/club/detail/index"))
+        XCTAssertTrue(tap("pages/club/detail/index") == ("home", [:]))
+        for bad in Self.badIDs {
+            XCTAssertNil(NotificationTapPage.clubDetail(["id": bad, "owner": "1"]), bad)
+            XCTAssertTrue(tap("pages/club/detail/index?id=\(bad)&owner=1") == ("home", [:]), bad)
         }
     }
 

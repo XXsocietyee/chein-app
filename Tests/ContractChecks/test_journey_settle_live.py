@@ -1,0 +1,151 @@
+"""batch 28: journey-settle on live data. The native page is a thin view of the older settle model: no new call,
+no offer for passes, the share link only from the tap into the share sheet, the link's run ids as digits only.
+Readable without a compiler."""
+import pathlib
+import re
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+ADAPTER = 'App/CheinDataL05JourneySettleLive.swift'
+INTAKE = 'App/NativeSessionLinkIntake.swift'
+DATA = 'CheinUI/Sources/L05Journey/L05JourneySettleData.swift'
+PAGE = 'CheinUI/Sources/L05Journey/JourneySettleLive.swift'
+FLOW = 'CheinUI/Sources/L05Journey/Flow.swift'
+SAMPLE = 'CheinUI/Sources/L05Journey/L05JourneyLiveSample.swift'
+LOG = re.compile(r'\b(print|debugPrint|NSLog|os_log|dump)\s*\(|\bLogger\b|\.(log|debug|info|notice|error|fault|trace)\s*\(')
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+def code(path):
+    """Source without comments, so a note may name what the code must not do."""
+    text = re.sub(r'/\*.*?\*/', '', read(path), flags=re.S)
+    return '\n'.join(line.split('//', 1)[0] for line in text.splitlines())
+
+
+class JourneySettleLiveTests(unittest.TestCase):
+    def test_the_adapter_wraps_the_old_model_and_adds_no_call(self):
+        adapter = code(ADAPTER)
+        self.assertIn('PlayerJourneySettleModel(scope: Self.scope(ask), source: source, token:', adapter)
+        for call in ('source.report(', 'source.rate(', 'source.choices(', 'source.topicInfo(', 'URLRequest', 'URLSession',
+                     'transport', 'PlayerJourneyShare.'):
+            self.assertNotIn(call, adapter, call)
+        # No pass reader: the model never reads a 完局优惠卡 (iOS 1.0 sells no passes).
+        self.assertNotIn('passReader', adapter)
+        self.assertNotIn('finishOffer', adapter)
+        self.assertNotIn('finishOffer', code(PAGE))
+
+    def test_a_rating_is_sent_only_from_the_tap_and_once(self):
+        adapter = code(ADAPTER)
+        submit = adapter.split('func l05Submit(_ review: L05SettleReview) {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('model.rate != .busy', submit)
+        self.assertIn('review.missing == nil', submit)
+        self.assertEqual(adapter.count('model.submitRating('), 1)
+        page = code(PAGE)
+        self.assertEqual(page.count('run?.l05Submit('), 1)
+        tap = page.split('private func submit() {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('if rate == .thanks', tap)
+        self.assertIn('if rate == .busy { return }', tap)
+
+    def test_the_share_link_goes_only_into_the_share_sheet(self):
+        page = code(PAGE)
+        self.assertEqual(page.count('l05IssueShareLink()'), 1)
+        uses = [m.start() for m in re.finditer(r'\bissued\b', page)]
+        self.assertTrue(uses)
+        # Set from the tap, handed to the sheet, emptied when the sheet goes. Never into a link, a page or a toast.
+        self.assertIn('issued = link', page)
+        self.assertIn('L05SettleShareTargets(name: name, link: issued, image: rendered(content))', page)
+        self.assertIn('.onDisappear { issued = nil }', page)
+        for bad in ('l05.open(issued', 'l05.swap(issued', 'toast = issued', 'Text(issued', 'CheinCopy(zh: issued'):
+            self.assertNotIn(bad, page, bad)
+        for path in (ADAPTER, DATA, PAGE):
+            # `case .error(let message)` is the old model's rate state, not a log call.
+            self.assertIsNone(LOG.search(code(path).replace('case .error(', 'case .fail(')), path)
+            self.assertNotRegex(code(path), r'"(token|ref|t|k)"', path)
+
+    def test_the_link_opens_the_page_with_digit_ids_only(self):
+        adapter = code(ADAPTER)
+        request = adapter.split('static func request(for link: MiniProgramPageLink) -> CheinOpenRequest? {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('link.query["pub"] != "1"', request)
+        self.assertIn('MPParityRoute(miniProgramPath: link.page, query: link.query)', request)
+        self.assertIn('params = JourneySettleAsk.params(params)', request)
+        self.assertEqual(re.findall(r'CheinOpenRequest\([^)]*\)', request), ['CheinOpenRequest(page: "journey-settle", params: params)'])
+        data = code(DATA)
+        self.assertIn('paramKeys = ["activityId", "topicId", "runId", "teamId"]', data)
+        self.assertIn('JourneyReportAsk.isID($0.value)', data)
+        flow = code(FLOW)
+        self.assertIn('case "journey-settle": JourneySettleAsk.params(link)', flow)
+        self.assertIn('JourneySettleLivePage(provider: settle, ask: JourneySettleAsk.from(params)', flow)
+        self.assertIn('L05JourneySettleLive.accountChanged(from: old, to: new, held: session.expiredPages.isHeld)', code(INTAKE))
+
+    def test_the_ways_in_are_switched(self):
+        flow = code(FLOW)
+        self.assertIn('if id == "journey-settle" && CheinData.resolve(L05JourneySettleData.self) != nil { return .local }', flow)
+        intake = code(INTAKE)
+        branch = intake.split('let request = L05JourneySettleLive.request(for: link)', 1)[1].split('} else if', 1)[0]
+        self.assertIn('open = request', branch)
+        report = code('CheinUI/Sources/L05Journey/JourneyReport.swift')
+        self.assertIn('l05.open(CheinLink.to(settle))', report)
+        self.assertIn('report.finished, !report.inProgress', report)
+        root = code('CheinUI/Sources/CheinApp/CheinAppRoot.swift')
+        self.assertIn('case .journey where id == "journey-settle": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))', root)
+
+    def test_review_1224(self):
+        page = code(PAGE)
+        # A failed refresh keeps the rows and says so once; a gone sign-in reads the run again.
+        self.assertIn('rank.phase == .loading || rank.phase == .failed', page)
+        self.assertIn('刷新失败，请重试', page)
+        refresh = code(ADAPTER).split('func l05RefreshRank() async -> L05SettleRefresh {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('guard signedIn() else { return .signedOut }', refresh)
+        # The draft is cleared only by a new epoch, never by a read again.
+        again = page.split('.onChange(of: provider.l05SettleReadAgain)', 1)[1].split('\n', 1)[0]
+        self.assertIn('reload()', again)
+        self.assertNotIn('clearDraft', again)
+        # 提交 is off while the run cannot be rated, here and on the sample page.
+        self.assertIn('.disabled(Self.submitBlocked(rate))', page)
+        self.assertIn('.disabled(state == "rate-blocked")', code('CheinUI/Sources/L05Journey/JourneySettle.swift'))
+        # 分享 is busy while the link is issued, and the sheet opens only for the run and step it was asked on.
+        self.assertIn('busy: issuing) { share() }', page)
+        self.assertIn('guard Self.shareStillWanted(', page)
+        # No endless loading when the run cannot be opened.
+        self.assertIn('return openedEpoch == nil ? .loading : .failed', page)
+        # English: results, never a checkout; place endings.
+        for path in (PAGE, 'CheinUI/Sources/L05Journey/JourneySettle.swift', 'CheinUI/Sources/L05Journey/JourneyReport.swift'):
+            body = code(path)
+            self.assertNotIn('en: "Checkout"', body, path)
+            self.assertNotIn('en: "th"', body, path)
+            self.assertNotIn('en: "Settle"', body, path)
+
+    def test_review_1224_second(self):
+        page = code(PAGE)
+        # A cancelled pull says nothing.
+        self.assertIn('guard Self.refreshSpeaks(answer, cancelled: Task.isCancelled)', page)
+        self.assertIn('case cancelled', code(DATA))
+        # The cover counts as read only once the picture is in.
+        cover = page.split('private func loadCover() async {', 1)[1].split('\n    }', 1)[0]
+        self.assertLess(cover.index('cover = Image(uiImage: image)'), cover.rindex('coverFor = key'))
+        # A read again closes an open share sheet first.
+        self.assertIn('closeShare()', page.split('private func reload() {', 1)[1].split('\n    }', 1)[0])
+        self.assertEqual(page.count('closeShare()'), 3)  # reload, the sign-in sheet, and its definition
+        # The story card always has its line.
+        self.assertIn('L05Text(copy: Self.storyText(content)', page)
+
+    def test_pull_to_refresh_only_on_the_board(self):
+        page = code(PAGE)
+        self.assertEqual(page.count('.refreshable'), 1)
+        self.assertIn('L05SettleRankRefresh(on: step == .rank)', page)
+
+    def test_the_pictures_are_debug_only(self):
+        sample = read(SAMPLE).strip()
+        self.assertTrue(sample.startswith('#if DEBUG'))
+        self.assertTrue(sample.endswith('#endif'))
+        self.assertIn('L05SettleLiveSampleData(state: state)', sample)
+        states = set(read('CheinUI/Sources/L05Journey/host-states.txt').split())
+        for state in ('live', 'live-rank', 'live-share', 'live-rate-failed', 'live-signed-out'):
+            self.assertIn('journey-settle@' + state, states)
+
+
+if __name__ == '__main__':
+    unittest.main()

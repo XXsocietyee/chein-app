@@ -18,7 +18,7 @@ struct DirectorLiveScreen: View {
 
     @State private var live: L09DirLiveState = .loading
     /// The event's cover and dates, read beside the console (never waited for).
-    @State private var hero: L09DirHero?
+    @State private var hero: L09DirHeroInfo?
     @State private var sequencer = L09BoardSequencer()
     @State private var sheet: L09DirPill?
     @State private var ask: L09DirAsk?

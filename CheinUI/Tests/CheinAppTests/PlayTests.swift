@@ -48,6 +48,16 @@ import Testing
     #expect(L19RootParams.filter("theme-picker", pushed).isEmpty)
 }
 
+/// journey-ways-in-1224: the live play page reads only its scope. `registrationId` has no reader there (the old play
+/// used it only for the wallet's entry code, which the live play page does not draw), and `inviteCode` never reaches
+/// play-session (`NotificationTapPage.playSessionReadsInvite` stays off until the games lead adds the reader).
+@Test func playSessionGetsNoRegistrationAndNoInviteCode() {
+    let pushed = ["activityId": "9", "topicId": "4", "registrationId": "77", "inviteCode": "ab-12"]
+    #expect(L19RootParams.filter("play-session", pushed) == ["activityId": "9", "topicId": "4"])
+    #expect(L19RootParams.filter("play-session", ["registrationId": "77"]).isEmpty)
+    #expect(L19RootParams.filter("play-session", ["inviteCode": "ab-12"]).isEmpty)
+}
+
 /// std-roam-1223: a place opened from search, the passport or a topic keeps its node id; a walk's 查看本次记录 keeps
 /// the record id. Nothing else crosses into the roam and passport lanes.
 @Test func roamPagesKeepTheirOwnSelection() {
