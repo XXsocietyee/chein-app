@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import L18Publish
 
@@ -51,6 +52,22 @@ enum L18PublishContract {
     }
     #expect(!L18Publish.isEditor("game-import"))
     #expect(!L18Publish.isEditor("ar-import"))
+}
+
+/// Steps 2 and 3 of 发布活动 are pushed over step 1: a pop-up on the root opens behind them (QA-394).
+@Test func publishActivityPopupsHangOnTheStepOnTop() throws {
+    let file = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/L18Publish/PublishActivityScreen.swift")
+    let text = try String(contentsOf: file, encoding: .utf8)
+    for call in ["askCard(ask)", "{ toastLayer }", ".l18Stage(item: sheetOnTop(index)", ".photosPicker(isPresented: pickingOnTop(index)"] {
+        #expect(text.components(separatedBy: call).count == 2, "\(call) belongs in popups(_:page:) only")
+    }
+    #expect(!text.contains(".l18Stage(item: $sheet"))
+    #expect(!text.contains(".photosPicker(isPresented: $coverPicking"))
+    for step in ["popups(0) {", "popups(1) { wizardPage(1) }", "popups(2) { wizardPage(2) }"] {
+        #expect(text.contains(step))
+    }
 }
 
 @Test func templateEditorRoutesOwnTemplatesAndCopies() {

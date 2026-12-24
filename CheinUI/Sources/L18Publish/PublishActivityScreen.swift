@@ -48,7 +48,8 @@ struct PublishActivityScreen: View {
     @State private var ask: L18Ask<Ask>?
     @State private var pendingDelete: UUID?
     @State private var flow = false
-    @State private var submitToken = 0
+    /// The opening check answered 可以发布: it is not made again when step 1 comes back into view.
+    @State private var gateOpen = false
     @State private var signInResume: String?
     @State private var retrying = false
     @State private var catPick: [String] = []
@@ -155,43 +156,22 @@ struct PublishActivityScreen: View {
     private var editing: Bool { ["normal", "step2", "step3", "identity", "failed"].contains(live) }
 
     var body: some View {
-        ZStack {
-            CheinColor.ground.ignoresSafeArea()
-            VStack(spacing: 0) {
-                content
-                    .id(wizardStates.contains(live) ? "wizard" : live)
-                    .transition(.opacity)
-            }
-            .animation(CheinMotion.sheet, value: live)
-            if let ask {
-                askCard(ask)
-                    .transition(.opacity)
-                    .zIndex(5)
+        popups(0) {
+            ZStack {
+                CheinColor.ground.ignoresSafeArea()
+                VStack(spacing: 0) {
+                    content
+                        .id(wizardStates.contains(live) ? "wizard" : live)
+                        .transition(.opacity)
+                }
+                .animation(CheinMotion.sheet, value: live)
             }
         }
-        .overlay(alignment: .bottom) { toastLayer }
-        .l18Stage(item: $sheet, kind: { $0 == .cover ? .menu : .sheet }) { sheetBody($0) }
         .l18SwipeGuard(sheet == nil && ask == nil)
-        .animation(CheinMotion.pop, value: ask)
-        .animation(CheinMotion.pop, value: toastSeq)
-        .animation(CheinMotion.pop, value: undoSeq)
         .onChange(of: state) { _, new in apply(new); presentAudit(new) }
         .onAppear { presentAudit(live) }
         .task { await loadLive() }
         .cheinResumesAfterSignIn($signInResume) { live = $0 }
-        .task(id: submitToken) { await finishSubmit() }
-        .task(id: toastSeq) {
-            guard toast != nil else { return }
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
-            guard !Task.isCancelled else { return }
-            withAnimation(CheinMotion.glass) { toast = nil }
-        }
-        .task(id: undoSeq) {
-            guard undo != nil else { return }
-            try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            withAnimation(CheinMotion.glass) { undo = nil }
-        }
         .cheinHaptic(.selection, trigger: selectTick)
         .cheinHaptic(.light, trigger: lightTick)
         .cheinHaptic(.warning, trigger: warnTick)
@@ -203,12 +183,59 @@ struct PublishActivityScreen: View {
         .l18TitleMode(large: wizardStates.contains(live))
         .l18EditorCancel(dirty: editing && dirty, shell: live == "checking" || live == "region" || L18EditorShell.states.contains(live)) { back() }
         .l18Push($pushed)
-        .photosPicker(isPresented: $coverPicking, selection: $coverItem, matching: .images)
-        .onChange(of: coverItem) { _, item in
-            guard let item else { return }
-            coverItem = nil
-            Task { @MainActor in await uploadLiveCover(item) }
-        }
+    }
+
+    /// The pop-ups of one page: dialog, message, sheet or menu, and the photo library, with the timers of the messages.
+    /// Steps 2 and 3 are pushed over step 1, so each step carries its own (step 1's also serve the state screens). Only
+    /// the step on top shows them; a covered one reads nil and writes nothing back.
+    private func popups<Page: View>(_ index: Int, @ViewBuilder page: () -> Page) -> some View {
+        page()
+            .overlay {
+                if step == index, let ask {
+                    askCard(ask)
+                        .transition(.opacity)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if step == index { toastLayer }
+            }
+            .l18Stage(item: sheetOnTop(index), kind: { $0 == .cover ? .menu : .sheet }) { sheetBody($0) }
+            .photosPicker(isPresented: pickingOnTop(index), selection: $coverItem, matching: .images)
+            .onChange(of: coverItem) { _, item in
+                guard step == index, let item else { return }
+                coverItem = nil
+                Task { @MainActor in await uploadLiveCover(item) }
+            }
+            .animation(CheinMotion.pop, value: ask)
+            .animation(CheinMotion.pop, value: toastSeq)
+            .animation(CheinMotion.pop, value: undoSeq)
+            // Also on a step change: a message that is still up closes on the page that is on top now.
+            .task(id: [toastSeq, step]) {
+                guard step == index, toast != nil else { return }
+                try? await Task.sleep(nanoseconds: 1_600_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation(CheinMotion.glass) { toast = nil }
+            }
+            .task(id: [undoSeq, step]) {
+                guard step == index, undo != nil else { return }
+                try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
+                guard !Task.isCancelled else { return }
+                withAnimation(CheinMotion.glass) { undo = nil }
+            }
+    }
+
+    private func sheetOnTop(_ index: Int) -> Binding<Sheet?> {
+        Binding(
+            get: { step == index ? sheet : nil },
+            set: { (new: Sheet?) in if step == index { sheet = new } }
+        )
+    }
+
+    private func pickingOnTop(_ index: Int) -> Binding<Bool> {
+        Binding(
+            get: { step == index && coverPicking },
+            set: { (shown: Bool) in if step == index { coverPicking = shown } }
+        )
     }
 
     /// `data-push` — opens the real page over this one.
@@ -294,8 +321,10 @@ struct PublishActivityScreen: View {
     private var wizard: some View {
         wizardPage(0)
             .navigationDestination(isPresented: stepShown(1)) {
-                wizardPage(1)
-                    .navigationDestination(isPresented: stepShown(2)) { wizardPage(2) }
+                popups(1) { wizardPage(1) }
+                    .navigationDestination(isPresented: stepShown(2)) {
+                        popups(2) { wizardPage(2) }
+                    }
             }
     }
 
@@ -309,7 +338,9 @@ struct PublishActivityScreen: View {
     }
 
     private func wizardPage(_ index: Int) -> some View {
-        ScrollViewReader { proxy in
+        // Steps 2 and 3 are pages of their own: no swipe back while sending or under a pop-up (step 1: `l18SwipeGuard`).
+        let held: Bool = busy || (index > 0 && (sheet != nil || ask != nil))
+        return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Group {
@@ -331,7 +362,7 @@ struct PublishActivityScreen: View {
         .navigationTitle(Self.stepTitles[index].text(lang))
         .l18TitleMode(large: true)
         .navigationBarBackButtonHidden(busy)
-        .cheinSystemSwipeBack(busy ? false : nil)
+        .cheinSystemSwipeBack(held ? false : nil)
     }
 
     /// Prototype r2 `.topic-template-pa-bar`: one 52 pt cream capsule docked at the bottom over a fade into the ground;
@@ -1722,7 +1753,8 @@ struct PublishActivityScreen: View {
         flow = true
         errors = [:]
         live = "submitting"
-        submitToken += 1
+        // Sent from here, not from a `.task` of step 1: step 3 covers that page.
+        Task { @MainActor in await finishSubmit() }
     }
 
     private func finishSubmit() async {
@@ -1822,6 +1854,8 @@ struct PublishActivityScreen: View {
     private func loadLive() async {
         guard let data = liveData, state == "normal" else { return }
         guard live != "region" else { return }
+        // Step 1 comes back into view when the result closes steps 2 and 3: the result, or the filled form, stays.
+        guard !gateOpen || live == "no-permission" else { return }
         // Prototype `checking`: the identity / permission precheck; then `loading` while the pickers load.
         live = "checking"
         let access = await data.l18ActivityAccess()
@@ -1834,6 +1868,7 @@ struct PublishActivityScreen: View {
     private func applyAccess(_ access: L18PublishAccess) {
         switch access {
         case .allowed:
+            gateOpen = true
             live = "normal"
         case .signedOut:
             live = "signed-out"
