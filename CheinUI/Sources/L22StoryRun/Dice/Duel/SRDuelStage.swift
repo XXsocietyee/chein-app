@@ -103,6 +103,7 @@ private struct SRDuelFront: View {
                     .allowsHitTesting(false)
             }
             SRDuelGrainLayer(grains: director.grains, isLight: director.ink.isLight).allowsHitTesting(false).accessibilityHidden(true)
+            if director.deal == nil, !director.pieces.isEmpty { SRDuelRow(flights: director.flights, director: director, size: size, picture: picture) }
             foot
             let pointing = director.phase == .waiting && !director.isHeld && !director.isAsking
             SRDuelArrow(die: director.die, isPaper: director.look == .paper, camera: director.camera)
@@ -121,8 +122,6 @@ private struct SRDuelFront: View {
         VStack(spacing: SRDuelType.gap) {
             if let deal = director.deal {
                 SRDuelDealView(director: director, deal: deal).padding(.bottom, 22)
-            } else {
-                SRDuelRow(flights: director.flights, director: director, picture: picture)
             }
             SRDuelActions(director: director).frame(minHeight: 54)
         }
@@ -149,7 +148,7 @@ private struct SRDuelFront: View {
     }
     private var value: String {
         switch director.phase {
-        case .waiting: director.input.lines.say + director.bonuses.map { "，" + $0.spoken }.joined()
+        case .waiting: director.input.lines.say + director.pieces.map { "，" + $0.spoken }.joined()
         case .rolling: "正在滚"
         default: director.shownReceipt.map { SRDuelLines.spoken($0) } ?? ""
         }
