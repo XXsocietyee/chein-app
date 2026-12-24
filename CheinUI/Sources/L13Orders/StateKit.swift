@@ -63,7 +63,7 @@ struct L13Unavailable: View {
     /// `R2.empty({ seal })`: the off seal glyph in place of the symbol.
     var seal: String?
     var actionTitle: CheinCopy?
-    /// While a retry runs the capsule dims and ignores taps.
+    /// While a retry runs the capsule is switched off (the kit's one 46 % fade) and ignores taps.
     var busy = false
     var compact = false
     var action: (() -> Void)?
@@ -97,8 +97,8 @@ struct L13Unavailable: View {
                     Text((busy ? L13StateCopy.busy : actionTitle).text(lang))
                 }
                 .buttonStyle(CheinPaperTintedButtonStyle())
-                .opacity(busy ? 0.4 : 1)
-                .allowsHitTesting(!busy)
+                // The kit style fades a switched-off capsule once, at `CheinButton.disabledOpacity`.
+                .disabled(busy)
                 .cheinHaptic(.light, trigger: taps)
                 .padding(.top, 14)
             }

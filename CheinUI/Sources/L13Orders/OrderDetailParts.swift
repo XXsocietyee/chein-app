@@ -348,7 +348,8 @@ struct L13ODDangerButton: View {
         }
         .buttonStyle(L13PressButtonStyle())
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
+        .compositingGroup()
+        .opacity(enabled ? 1 : CheinButton.disabledOpacity)
         .padding(.top, 4)
         .padding(.bottom, CheinRadius.s)
     }

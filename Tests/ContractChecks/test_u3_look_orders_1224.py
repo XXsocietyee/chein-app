@@ -87,5 +87,39 @@ class MissingCoverIsTheDarkCardTests(unittest.TestCase):
                 self.assertIn('fill: CheinPaper.card, ink: CheinPaper.ink2', call, name)
 
 
+# A literal fade on a button-ish line: `.opacity(x ? 0.4 : 1)` / `.opacity(dimmed ? 0.35 : …)`.
+LITERAL_FADE = re.compile(r'\.opacity\(!?(?:busy|retrying|dimmed|enabled|refreshing|submitting|saving)\s*\?\s*(?:0\.\d+|1\s*:\s*0\.\d+)')
+
+
+class SwitchedOffButtonFadesOnceTests(unittest.TestCase):
+    """Point 4: a switched-off button is one fade of the finished button at CheinButton.disabledOpacity."""
+
+    def test_state_view_capsule_is_faded_by_the_kit_style_only(self):
+        view = body(read('StateKit.swift'), 'struct L13Unavailable: View {', 'private var mark: some View')
+        capsule = body(view, '.buttonStyle(CheinPaperTintedButtonStyle())', '.padding(.top, 14)')
+        self.assertIn('.disabled(busy)', capsule)
+        self.assertNotIn('.opacity(', capsule)
+
+    def test_pill_and_danger_button_fade_once(self):
+        pill = body(read('Components.swift'), 'struct L13PillStyle: ButtonStyle {', 'private var fill: Color')
+        self.assertIn('.compositingGroup()\n            .opacity(dimmed ? CheinButton.disabledOpacity', pill)
+        danger = body(read('OrderDetailParts.swift'), 'struct L13ODDangerButton: View {', '\n}\n')
+        self.assertIn('.compositingGroup()\n        .opacity(enabled ? 1 : CheinButton.disabledOpacity)', danger)
+
+    def test_no_literal_fade_or_second_fade_over_a_kit_style(self):
+        kit = ('CheinDockButtonStyle', 'CheinPaperTintedButtonStyle', 'CheinButton(', 'CheinCapsuleButton(')
+        for name, source in sources().items():
+            lines = source.splitlines()
+            for number, line in enumerate(lines, 1):
+                # The dimmed QR picture (L13QRCode) is a picture, not a button.
+                picture = number < len(lines) and 'L13Copy.qrCode' in lines[number]
+                if not picture:
+                    self.assertIsNone(LITERAL_FADE.search(line), f'{name}:{number}: {line.strip()}')
+                if '.opacity(' in line and 'disabledOpacity' in line:
+                    near = '\n'.join(lines[max(0, number - 8):number])
+                    for style in kit:
+                        self.assertNotIn(style, near, f'{name}:{number}: second fade over {style}')
+
+
 if __name__ == '__main__':
     unittest.main()
