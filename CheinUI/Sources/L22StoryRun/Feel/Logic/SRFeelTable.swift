@@ -16,7 +16,7 @@ enum SRFeelBuzz: String, CaseIterable, Sendable {
     // dice.js
     case button, sitDown, arrive, arriveEnd, grab, shake, settle, settleTwenty, bonusIn, bonusLeap, luckBurn
     // open.js、run.js、echo.js、stage.js
-    case clueKeep, clueGive, clueBack, share, barStep, barDrip, sideOpen, sideDone, echoTurn, stageLand
+    case clueKeep, clueGive, clueBack, share, barStep, barDrip, dieBreak, sideOpen, sideDone, echoTurn, stageLand
     // win.js
     case winPlain, winEdge, winTwenty, winLucky, secondTwenty, secondLucky, lose, reducedWin, reducedLose
     case step, stepLast, pull, flip, pulled, snuff, startle, petPoke, giveWarm
@@ -42,6 +42,7 @@ enum SRFeelBuzz: String, CaseIterable, Sendable {
         case .share: [8]
         case .barStep: [5]
         case .barDrip: [4]
+        case .dieBreak: [24]
         case .sideOpen: [10]
         case .sideDone: [20, 40, 60]
         case .echoTurn: [12]
@@ -81,6 +82,7 @@ enum SRFeelBuzz: String, CaseIterable, Sendable {
         case .shake, .bonusIn, .share, .barStep, .barDrip, .step, .stepLast, .pull, .pulled, .secondTwenty, .healFull, .healLand, .gain: 0.75
         case .button, .grab, .bonusLeap, .winPlain, .winEdge, .winTwenty, .winLucky, .secondLucky, .reducedWin, .sideDone, .sideOpen, .healHit, .flip: 0.6
         case .settle, .settleTwenty, .arrive, .arriveEnd, .clueKeep, .echoTurn, .luckBurn, .healKick, .healTap, .healWall, .snuff, .giveWarm: 0.45
+        case .dieBreak: 0.8
         case .sitDown, .clueGive, .clueBack, .stageLand, .lose, .reducedLose, .startle, .petPoke, .heartHit: 0.25
         case .heartBreak: 0.12
         }
@@ -90,7 +92,7 @@ enum SRFeelBuzz: String, CaseIterable, Sendable {
         switch self {
         case .shake, .step, .stepLast, .pull, .barStep, .barDrip, .healWall, .snuff, .button, .healTap: 0
         case .arrive, .grab, .bonusIn, .clueKeep, .share, .sideOpen, .echoTurn, .stageLand, .flip, .pulled, .startle, .petPoke, .giveWarm, .healKick, .healHit, .healLand, .gain: 1
-        case .sitDown, .arriveEnd, .bonusLeap, .luckBurn, .clueGive, .clueBack, .lose, .reducedLose, .healFull, .secondTwenty, .secondLucky, .heartBreak: 2
+        case .dieBreak, .sitDown, .arriveEnd, .bonusLeap, .luckBurn, .clueGive, .clueBack, .lose, .reducedLose, .healFull, .secondTwenty, .secondLucky, .heartBreak: 2
         case .settle, .winPlain, .winEdge, .reducedWin, .sideDone, .heartHit: 3
         case .settleTwenty, .winTwenty, .winLucky: 4
         }
@@ -102,7 +104,7 @@ enum SRFeelBuzz: String, CaseIterable, Sendable {
         case .sitDown, .clueGive, .clueBack, .stageLand: .petHop
         case .grab: .dieGrab
         case .shake, .barStep, .barDrip, .step, .stepLast, .pull: .dieShake
-        case .settle, .settleTwenty, .arriveEnd: .dieSettle
+        case .settle, .settleTwenty, .arriveEnd, .dieBreak: .dieSettle
         case .bonusIn, .share: .bonusIn
         case .bonusLeap: .bonusLeap
         case .luckBurn: .luckBurn

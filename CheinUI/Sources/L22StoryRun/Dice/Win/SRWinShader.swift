@@ -6,9 +6,9 @@ import Foundation
 /// 常量一律四个一组：
 ///  0 dim mineFloor petFloor since ｜ 1 reach lit fan gain ｜ 2 gold goldReach goldWave isFull ｜ 3 look clock width height
 ///  4 你那颗脚下 x z、中心多高、屏幕半径 ｜ 5 宠物那颗脚下 x z、中心多高、半径（单位）｜ 6 宠物 x z、多高、有没有
-///  7 亮处的颜色、spread ｜ 8 本色、_ ｜ 9 宠物那颗的光、core ｜ 10 你那颗在屏幕上 x y、veil、rim
-/// 11 fanTime fanSpin push pan ｜ 12 horizon 一点几个像素 focal bleed ｜ 13 head back missingFrom ember ｜ 14 steps bright 一共几格 一格多大
-/// 15 few dust 眼高 melt ｜ 16 对面那一撮、宠物脚下那一撮过了几秒、_ _ ｜ 17 扬起来的颜色 ｜ 18 雪粒的颜色
+///  7 亮处的颜色、spread ｜ 8 本色、是不是掷出 20 ｜ 9 宠物那颗的光、core ｜ 10 你那颗在屏幕上 x y、veil、rim
+/// 11 fanTime fanSpin push pan ｜ 12 horizon 一点几个像素 focal bleed ｜ 13 head back missingFrom ember ｜ 14 steps bright 门槛几格（后面的是冲过去的） 一格多大
+/// 15 底是不是浅的 dust 眼高 melt ｜ 16 对面那一撮、宠物脚下那一撮过了几秒、_ _ ｜ 17 扬起来的颜色 ｜ 18 雪粒的颜色
 /// 19 宠物一格图多宽、多高，身高，离地 ｜ 20 横竖压扁多少、歪多少、翻没翻（±1）｜ 21 脚在屏幕上 x y、一个单位几个点、身上整体暗了多少
 /// 22 往你那颗去的方向 x y、照到多少、自己那颗映着多少 ｜ 23 宠物那颗此刻在屏幕上 x y 半径、脚在一格图的几成高
 /// 贴图 0 是宠物此刻的那一格图。
@@ -102,12 +102,15 @@ enum SRWinShader {
         if (look == 2) gr = 0.8 + 0.45 * N(p * 1.7);
         if (look == 3) { float2 e = abs(fract(br) - 0.5); gr = (0.7 + 0.5 * H(ce)) * (1.0 - 0.75 * S(0.455, 0.49, max(e.x * 0.985, e.y))) * (0.75 + 0.5 * N(float2(p.x * 3.0, p.y * 0.35))); }
         float a0 = v[0].y * exp(-d * d / 26.0), db = distance(p, v[5].xy), b0 = v[0].z * exp(-db * db / 30.0);
-        float L = on * near * (1.0 - sh) * mix(fall, 1.0, look == 0 ? 0.06 : look == 2 ? 0.2 : 0.35) + a0 * 0.9;
+        // 亮只留在骰子脚边和光走过的那一段，往外很快暗下去；放开那一下扫过去的亮四分之一秒就退干净
+        float2 sg = v[5].xy - v[4].xy; float sk = clamp(dot(q, sg) / max(dot(sg, sg), 0.01), 0.0, 1.0), ds = length((q - sg * sk) * float2(1.0, 0.8));
+        float lane = exp(-ds * ds / 9.0) * 0.55 + exp(-d * d / 30.0) * 0.45, sweep = exp(-max(t, 0.0) * 9.0);
+        float L = on * near * (1.0 - sh) * mix(lane, fall, 0.35 * sweep) + a0 * 0.9;
         float dk = dim * (1.0 - clamp(on * (1.0 - sh) + a0 + b0, 0.0, 1.0));
         if (look == 1 && f.y < 0.0) dk += 0.34 * -f.y * lit;
         dk += sh * on * 0.42;
         float3 c = cA * L * gain * gr + cF * max(f.y, 0.0) * lit * (look == 3 ? 0.5 : 0.85) * far * (0.25 + 0.75 * near) + cB * b0 * gain * 0.8;
-        if (look == 2) { float2 k = floor(p * 7.0); c += float3(1.0, 0.96, 0.85) * on * step(0.992, H(k)) * (0.4 + 0.6 * sin(t * 9.0 + H(k + 3.0) * 40.0)) * step(d, 34.0) * 0.7; }
+        if (look == 2) { float2 k = floor(p * 7.0); c += float3(1.0, 0.96, 0.85) * on * S(0.5, 0.15, length(fract(p * 7.0) - 0.5)) * step(0.992, H(k)) * (0.4 + 0.6 * sin(t * 9.0 + H(k + 3.0) * 40.0)) * step(d, 34.0) * 0.7; }
         // 幸运：平常亮的是面，这回亮的是缝。砖缝、纸的折痕、冰下的裂、尘连成的线，从你那颗往外一段一段通上金
         float cv = 0.0;
         if (au > 0.001) {
@@ -125,6 +128,7 @@ enum SRWinShader {
                   + gold * v[2].w * step(0.66, k.y) * (0.1 + 0.16 * exp(-k.x * 1.6) + 0.5 * G(r2 / 9.0)) * S(2.0, 14.0, r1)) * on1 * au * nz * away;
             dk *= 1.0 - 0.8 * clamp(line * on1 * au, 0.0, 1.0); cv = clamp((line * 1.2 + ha * 0.55) * on1 * au * nz, 0.0, 1.0);
         }
+        c /= 1.0 + 0.62 * max(c, float3(0.0));
         float al = 1.0 - S(200.0, 280.0, cd), m = clamp(below / v[15].w, 0.0, 1.0); m = m * m * (3.0 - 2.0 * m);
         return float4(c, max(clamp(dk, 0.0, 0.92), cv)) * al * m;
     }
@@ -138,7 +142,7 @@ enum SRWinShader {
         else { f = frontAt(q, d, float2(0.0), d, v); }
         float on = f.x * lit, fall = 1.0 / (1.0 + d * d * 0.0011), a = v[0].x * (1.0 - clamp(on, 0.0, 1.0));
         if (look == 1 && f.y < 0.0) a += 0.3 * -f.y * lit;
-        float3 c = cA * on * v[1].w * fall * (look == 0 ? 0.16 : look == 3 ? 0.3 : 0.55);
+        float3 c = cA * on * v[1].w * fall * (look == 0 ? 0.16 : look == 3 ? 0.3 : 0.55) * exp(-max(t, 0.0) * 9.0);
         if (look == 0) {
             float g = (d - v[1].x * 0.62) / max(2.5, v[1].x * 0.16);
             c += mix(cA, cF, 0.4) * G(g) * (grain(q, 4.6, 0.62) + grain(q + 91.0, 2.9, 0.7) * 0.7) * lit * 1.5 * exp(-t * 0.9);
@@ -164,7 +168,10 @@ enum SRWinShader {
             if (look == 1) { b = step(d, 0.0) * (0.62 + 0.3 * h); dk = max(dk, step(0.0, d) * exp(-max(d, 0.0) / 5.0) * 0.3 * glo); }
             else if (look == 3) { b = exp(-d * d / 3.0) * 1.25 + exp(-abs(d) / 9.0) * 0.3; }
             else if (look == 0) { b = exp(-d * d / 14.0) * (grain(w + m * 37.0, 2.8, 0.12) * 1.9 + 0.16) + step(d, 0.0) * grain(w + m * 17.0, 4.4, 0.45) * 0.75; }
-            else { b = S(5.0, -6.0, d) * (0.55 + 0.35 * N(w * 0.09 + m)); }
+            else {
+                float2 r = float2(cos(g), sin(g)); float sd = dot(w, float2(-r.y, r.x)) + dot(w, r) * (h - 0.5) * 0.7, ins = S(0.7, -0.7, d);
+                b = ins * mix(0.10, 0.34, S(-0.6, 0.6, sd)) + ins * exp(-abs(sd) / 0.8) * 0.35 + exp(-d * d / 1.6) * 0.85 + exp(-max(d, 0.0) / 5.0) * 0.10;
+            }
             c += mix(cA, cF, 0.15 + 0.4 * h3) * b * (0.55 + 0.45 * h);
         }
         return float4(c * glo * (look == 1 || look == 2 ? 0.62 : 1.0), clamp(dk, 0.0, 1.0));
@@ -175,7 +182,8 @@ enum SRWinShader {
         float2 px = spotOf(in.position, v); float d = distance(px, v[10].xy), x = d / max(v[4].w, 1.0);
         float3 cA = v[7].rgb, c = cA * v[9].w * (0.62 * exp(-x * x * 0.9) + 0.3 * exp(-x * 0.85)) * mix(1.0, 0.16 + 0.84 * S(0.55, 1.05, x), v[10].w)
             + mix(cA, v[8].rgb, 0.25) * v[10].z * exp(-d / v[3].z * 2.3);
-        return float4(c, 0.0);
+        c += v[8].w * v[9].w * (mix(v[8].rgb, float3(1.0), 0.6) * 1.5 * exp(-max(x - 1.05, 0.0) * 3.2) + v[8].rgb * 0.42 * exp(-max(x - 1.0, 0.0) * 0.9));
+        return float4(c / (1.0 + 0.55 * c), 0.0);
     }
 
     static float4 toClip(float2 at, constant float4 *v) {
@@ -205,24 +213,31 @@ enum SRWinShader {
     }
     fragment float4 srWinPetLight(PetOut in [[stage_in]], constant float4 *v [[buffer(0)]], texture2d<float> pet [[texture(0)]]) { return petLight(spotOf(in.position, v), v, pet); }
 
-    // 一格一格，平躺在地上。cells：x、多远、第几格
+    // 一格一格，平躺在地上；冲过去的那几格立在空中，朝着人。cells：x、多远、第几格、多高
     struct StepOut { float4 position [[position]]; float2 u; float n [[flat]]; };
     vertex StepOut srWinStep(uint id [[vertex_id]], uint which [[instance_id]], constant float4 *v [[buffer(0)]], constant float4 *cells [[buffer(1)]]) {
         float4 c = cells[which]; float depth = max(c.y - v[11].z, 0.5), n = c.z;
-        float size = v[14].w * (1.0 + v[15].x * v[13].w * step(v[13].z, n + 0.5)), s = size * depth / v[12].z;
+        float size = v[14].w * (1.0 + 0.22 * v[13].w * step(v[13].z, n + 0.5)), s = size * depth / v[12].z;
         float2 k = float2((id & 1) == 0 ? -1.0 : 1.0, id < 2 ? -1.0 : 1.0);
-        StepOut o; o.position = toClip(seen(c.x + k.x * s, 0.09, depth + k.y * s * 1.9, v), v); o.u = k; o.n = n; return o;
+        StepOut o; o.position = toClip(c.w > 0.0 ? seen(c.x, c.w, depth, v) + float2(k.x, -k.y) * size : seen(c.x + k.x * s, 0.09, depth + k.y * s * 1.55, v), v); o.u = k; o.n = n; return o;
     }
     fragment float4 srWinStepLight(StepOut in [[stage_in]], constant float4 *v [[buffer(0)]]) {
-        float2 u = in.u; float n = in.n, head = v[13].x, bk = v[13].y, cnt = v[14].z, op = v[14].x, d = length(u); int look = int(v[3].x + 0.5);
-        float l = max(clamp(head - n, 0.0, 1.0), clamp(n + 1.0 - (cnt - bk), 0.0, 1.0)), m = step(v[13].z, n + 0.5) * v[13].w, s, h = exp(-d * d * 3.2), sheet = max(abs(u.x) * 0.9 + abs(u.y) * 0.5, abs(u.y));
-        if (look == 1) { s = step(sheet, 0.52); h *= mix(0.4, 1.0, m); } else if (look == 3) { s = S(0.62, 0.5, max(abs(u.x) * 0.62, abs(u.y) * 1.9)); }
-        else if (look == 2) { s = S(0.62, 0.42, d); } else { s = S(mix(0.42, 0.72, m), mix(0.22, 0.5, m), d); }
-        float ahead = max(head - n - 1.0, 0.0), behind = max(n - (cnt - bk), 0.0), hot = max(exp(-ahead * ahead * 0.12) * step(n, head), bk > 0.0 ? exp(-behind * behind * 0.08) : 0.0);
-        float un = (look == 1 ? s * step(0.3, sheet) : s * S(0.16, 0.4, d)) * 0.55 * (1.0 - l), a = un * mix(1.0, 1.5, m);
-        float3 cX = float3(1.0, 0.29, 0.196), o = mix(float3(1.0), cX, m) * a + cX * h * m * (0.34 + 0.12 * sin(v[3].y * 3.0 + n)) * (1.0 - l);
-        o += (v[7].rgb * s * (0.75 + 0.5 * hot) + v[8].rgb * h * (0.4 + 0.6 * hot)) * l * v[14].y;
-        return float4(o * op, clamp(a + s * l * 0.9, 0.0, 1.0) * op);
+        // 亮的是实心，没走到的是空心：关掉颜色，看实和空就知道走了几格、差几格。底是浅的，外面压一圈深边
+        float2 u = in.u, w = abs(u); float n = in.n, head = v[13].x, bk = v[13].y, need = v[14].z, op = v[14].x, bright = v[14].y, pale = v[15].x, d = length(u); int look = int(v[3].x + 0.5);
+        float isRoad = step(n, need - 0.5), past = 1.0 - isRoad;
+        float l = max(clamp(head - n, 0.0, 1.0), clamp(n + 1.0 - (need - bk), 0.0, 1.0) * step(0.001, bk) * isRoad), m = step(v[13].z, n + 0.5) * isRoad * v[13].w;
+        float q = look == 1 ? max(w.x * 0.9 + w.y * 0.5, w.y) / 0.60 : look == 3 ? max(w.x * 0.80, w.y) / 0.56 : d / 0.60, aa = max(fwidth(q), 0.02);
+        float on = S(1.0 + aa, 1.0 - aa, q * mix(1.0, 1.12, past)), ring = S(1.0 + aa, 1.0 - aa, q) * S(0.60 - aa, 0.60 + aa, q), h = exp(-d * d * 3.0);
+        float ahead = max(head - n - 1.0, 0.0), behind = max(n - (need - bk), 0.0), hot = max(exp(-ahead * ahead * 0.12) * step(n, head), bk > 0.0 ? exp(-behind * behind * 0.08) : 0.0);
+        float3 cA = v[7].rgb, cF = v[8].rgb, cU = pale > 0.5 ? float3(0.114, 0.141, 0.188) : float3(1.0);
+        float a = ring * (1.0 - l) * mix(0.46, 0.95 + 0.05 * sin(v[3].y * 3.0 + n), m) * (1.0 - past);
+        float3 o = mix(cU, float3(1.0, 0.29, 0.196), 0.30 * m) * a;
+        a = max(a, S(1.3 + aa, 1.3 - aa, q) * (1.0 - l) * (1.0 - past) * (1.0 - pale) * 0.62);
+        float3 hc = mix(mix(mix(cA, cF, 0.18), float3(1.0), 0.45 * hot), cF * 0.30, pale); float eg = S(1.35 + aa, 1.35 - aa, q) * l * (1.0 - pale), dark = eg * (0.55 + 0.4 * pale);
+        o = mix(o, cF * 0.16, dark * (1.0 - on)); a = max(a, dark);
+        o = mix(o, hc * mix(mix(0.62, 1.0, clamp(bright, 0.0, 1.0)), 1.0, pale), on * l); a = max(a, on * l);
+        o += cF * h * l * bright * (0.30 + 0.45 * hot) * (1.0 - on) * (1.0 - 0.8 * pale);
+        return float4(o * op, clamp(a, 0.0, 1.0) * op);
     }
 
     // 尘和雪。每粒两组数：往哪飞 xyz ｜ 四个随机数
@@ -238,6 +253,7 @@ enum SRWinShader {
             o = S(0.0, 0.04, t) * (0.42 + 0.58 * exp(-t * 1.4)) * (0.45 + 0.55 * sin(q.w * 9.0 + t * 5.0)); s = 0.16 + 0.42 * q.z * q.z;
         }
         float depth = -p.z - v[11].z; if (depth < 4.0) o *= 0.25;
+        if (v[8].w > 0.5 && distance(seen(p.x, p.y, max(depth, 0.5), v), v[10].xy) < v[4].w * 1.05) o = 0.0;   // 掷出 20 的碎光不飘到数字前面
         DustOut out; out.position = depth > 0.5 ? toClip(seen(p.x, p.y, depth, v), v) : float4(2.0, 2.0, 0.0, 1.0);
         out.size = clamp(s * v[12].z / max(0.5, depth), 0.75, 13.0) * v[12].y; out.glow = o; out.hue = q.x; return out;
     }

@@ -18,6 +18,8 @@ public struct SRGroundLight: Equatable, Sendable {
     public var dieLuminance: Double?
     /// 骰子还拎在手里时不垫脚下那一摊。
     public var dieRests = true
+    /// 输赢那一下暗场，纸本远处的城跟着暗下去多少。
+    public var townDim = 0.0
     /// 宠物模式里空中飘的尘和雪。掷骰时没有。
     public var air = false
     public private(set) var ripples: [SRGroundRipple] = []

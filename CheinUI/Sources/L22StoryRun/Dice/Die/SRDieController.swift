@@ -48,12 +48,18 @@ import UIKit
         changed()
     }
 
+    /// 离宠物那颗远一点停：中间那条光路才数得清。
+    private var rivalRoom: [(x: Double, y: Double, radius: Double)] {
+        guard let at = stage?.rival?.onScreen else { return [] }
+        return [(at.x, at.y, at.radius + 52)]
+    }
+
     func settle(on face: Int, tense: Double) async {
         // 接着上次来的：刚放下就要停在那个数上，不再扔一遍。
         if !motion.flying, motion.mode != .dropping { toss(velocityX: 0, velocityY: 0) }
         run += 1
         due = nil
-        let mine = run, avoid = stage?.rival.map { [$0.onScreen] } ?? []
+        let mine = run, avoid = rivalRoom
         // 画面没在跑、减弱动态、刚进场就有结果：点数是定了的，直接摆好。
         guard let stage, stage.live, !motion.reduced, motion.flying else {
             motion.place(face: face, avoid: avoid)
@@ -186,7 +192,7 @@ import UIKit
     /// 离开这一场：正滚着的直接收到结果，等着的人全放走。
     fileprivate func stop() {
         run += 1
-        if motion.mode == .rolling { motion.finish() } else if motion.flying, let due { motion.place(face: due, avoid: stage?.rival.map { [$0.onScreen] } ?? []) }
+        if motion.mode == .rolling { motion.finish() } else if motion.flying, let due { motion.place(face: due, avoid: rivalRoom) }
         flush()
         release(&landings)
         release(&turns)
@@ -223,6 +229,7 @@ import UIKit
     func hop(_ height: Double = 9) { motion.hop(height); stage?.wake() }
     func light(_ outcome: DGDieLight) { motion.light(outcome); stage?.wake() }
     func dim() { motion.dim(); stage?.wake() }
+    func shrink(_ size: Double) { motion.shrink(size); stage?.wake() }
     func setHeat(_ value: Double) { motion.heat = min(1, max(0, value)); stage?.wake() }
     /// 被宠物推着在地上挪到 spot，用几秒；画面没在跑就直接到位。
     func slide(to spot: DGGround, seconds: Double) { motion.slide(to: spot, seconds: stage?.live == true ? seconds : 0); stage?.wake() }

@@ -29,14 +29,14 @@ final class SRWinLightTests: XCTestCase {
 
     private func numbers(_ l: SRWinLight) -> [Double] {
         [l.dim, l.mineFloor, l.petFloor, l.since, l.reach, l.lit, l.spread, l.core, l.rim, l.veil, l.fan, l.fanTime, l.fanSpin, l.gold, l.goldReach, l.goldWave,
-         l.head, l.back, l.missingFrom, l.ember, l.bright, l.steps, l.few, l.dust, l.rivalPuff, l.petPuff, l.dieHeat, l.rivalHeat, l.petLight, l.petWarm, l.petDim, l.petSlide, l.zoom, l.focus]
+         l.head, l.back, l.missingFrom, l.ember, l.bright, l.steps, l.dust, l.rivalPuff, l.petPuff, l.dieHeat, l.rivalHeat, l.petLight, l.petWarm, l.petDim, l.petSlide, l.zoom, l.focus]
     }
 
     /// 没有 NaN；除了放开和冲出去那两下，一帧之内不突跳。
     func testNoNaNAndNoJumps() {
         let limits: [(String, KeyPath<SRWinLight, Double>, Double)] = [
             ("dim", \.dim, 0.09), ("mineFloor", \.mineFloor, 0.12), ("petFloor", \.petFloor, 0.12), ("core", \.core, 0.2), ("lit", \.lit, 0.1), ("petLight", \.petLight, 0.3),
-            ("petWarm", \.petWarm, 0.12), ("steps", \.steps, 0.14), ("dieHeat", \.dieHeat, 0.12), ("rivalHeat", \.rivalHeat, 0.13), ("gold", \.gold, 0.1), ("ember", \.ember, 0.06),
+            ("petWarm", \.petWarm, 0.12), ("steps", \.steps, 0.14), ("dieHeat", \.dieHeat, 0.12), ("rivalHeat", \.rivalHeat, 0.13), ("gold", \.gold, 0.1), ("ember", \.ember, 0.12),
             ("fan", \.fan, 0.4), ("dust", \.dust, 0.05), ("petSlide", \.petSlide, 0.25), ("zoom", \.zoom, 0.3)]
         each { s in
             var before: SRWinLight?, bad: String?
@@ -52,16 +52,16 @@ final class SRWinLightTests: XCTestCase {
         }
     }
 
-    func testWinFillsTheSceneAndLossFallsBack() {
+    func testWinFillsTheSceneAndLossStopsShort() {
         each { s in
             let end = SRWinLight.at(s.plan.duration, plan: s.plan, kind: s.kind, full: s.full, distance: 14, look: s.look)
             if s.tier.passed {
                 XCTAssertGreaterThanOrEqual(end.reach, SRWinLight.far, "赢的铺满 \(s.name)")
-                XCTAssertEqual(max(end.head, end.back), Double(s.need), accuracy: 1e-6, s.name)
-                XCTAssertTrue(end.isRivalOut, s.name); XCTAssertEqual(end.ember, 0, s.name)
+                XCTAssertEqual(max(end.head, end.back), Double(s.need + s.plan.past), accuracy: 1e-6, "冲过去几格 \(s.name)")
+                XCTAssertEqual(end.isRivalOut, s.tier != .edge, s.name); XCTAssertEqual(end.isRivalLit, s.tier == .edge, s.name); XCTAssertEqual(end.ember, 0, s.name)
             } else {
                 XCTAssertEqual(end.reach, 0, s.name); XCTAssertEqual(end.lit, 0, s.name)
-                XCTAssertLessThanOrEqual(end.head, Double(s.plan.reached) * 0.42 + 1e-6, "输的退回 \(s.name)")
+                XCTAssertEqual(end.head, Double(s.plan.reached), accuracy: 1e-6, "输的断在那儿 \(s.name)")
                 XCTAssertEqual(end.missingFrom, Double(s.plan.reached), s.name); XCTAssertGreaterThan(end.ember, 0.99, s.name)
                 XCTAssertFalse(end.isRivalOut, s.name)
             }
@@ -87,13 +87,13 @@ final class SRWinLightTests: XCTestCase {
             return .at(t, plan: plan, kind: kind, full: full, distance: 14, look: look, pale: pale)
         }
         let edge = at(1.594, .stardust, .first, 11, .edge, 11)
-        XCTAssertEqual(edge.dim, 0.7191, accuracy: 0.002); XCTAssertEqual(edge.since, 0.3354, accuracy: 0.001); XCTAssertEqual(edge.reach, 38.8119, accuracy: 0.4)
-        XCTAssertEqual(edge.lit, 0.8064, accuracy: 0.002); XCTAssertEqual(edge.core, 0.518, accuracy: 0.004); XCTAssertEqual(edge.petLight, 0.8064, accuracy: 0.002)
+        XCTAssertEqual(edge.dim, 0.631, accuracy: 0.002); XCTAssertEqual(edge.since, 0.3354, accuracy: 0.001); XCTAssertEqual(edge.reach, 38.8119, accuracy: 0.4)
+        XCTAssertEqual(edge.lit, 0.5702, accuracy: 0.002); XCTAssertEqual(edge.core, 0.3212, accuracy: 0.004); XCTAssertEqual(edge.petLight, 0.5702, accuracy: 0.002); XCTAssertEqual(edge.petFloor, 0.55)
         XCTAssertEqual(at(0.596, .stardust, .first, 11, .edge, 11).head, 9.9425, accuracy: 0.01)
 
         let near = at(1.675, .survival, .end, 22, .near, 20, again: true)
-        XCTAssertEqual(near.dim, 0.2885, accuracy: 0.002); XCTAssertEqual(near.head, 8.5452, accuracy: 0.02); XCTAssertEqual(near.missingFrom, 20)
-        XCTAssertEqual(near.ember, 1, accuracy: 0.001); XCTAssertEqual(near.petFloor, 0.9413, accuracy: 0.002); XCTAssertEqual(near.few, 0.8)
+        XCTAssertEqual(near.dim, 0.2885, accuracy: 0.002); XCTAssertEqual(near.head, 20); XCTAssertEqual(near.missingFrom, 20)
+        XCTAssertEqual(near.ember, 1, accuracy: 0.001); XCTAssertEqual(near.petFloor, 0.9413, accuracy: 0.002); XCTAssertEqual(near.bright, 0.5556, accuracy: 0.05)
         XCTAssertEqual(at(0.447, .survival, .end, 22, .near, 20, again: true).dim, 0.399, accuracy: 0.006)
 
         let far = at(1.404, .paper, .first, 11, .far, 1)
@@ -105,8 +105,9 @@ final class SRWinLightTests: XCTestCase {
         XCTAssertEqual(gold.dust, 0.2408, accuracy: 0.002)
 
         let crit = at(1.726, .stardust, .first, 11, .crit, 20)
+        XCTAssertEqual(crit.head, 22); XCTAssertTrue(crit.isTwenty)
         XCTAssertEqual(crit.fan, 1, accuracy: 0.001); XCTAssertEqual(crit.fanTime, 1.0005, accuracy: 0.001); XCTAssertEqual(crit.fanSpin, 0.4601, accuracy: 0.001)
-        XCTAssertEqual(crit.lit, 0.6975, accuracy: 0.002)
+        XCTAssertEqual(crit.lit, 0.2714, accuracy: 0.002)
     }
 
     func testGiftFollowsThePetCue() {
@@ -123,7 +124,7 @@ final class SRWinLightTests: XCTestCase {
             let plan = SRWinPlan.make(tier: tier, kind: .mid, total: total, need: 16, elapsed: 0.4, canReroll: false, reduced: true)
             let a = SRWinLight.at(0, plan: plan, kind: .mid, full: true, distance: 14), b = SRWinLight.at(1.2, plan: plan, kind: .mid, full: true, distance: 14)
             XCTAssertEqual(a, b, "减弱动态不动"); XCTAssertEqual(a.zoom, 1); XCTAssertEqual(a.steps, 1)
-            XCTAssertEqual(a.dim, 0.45); XCTAssertEqual(a.lit > 0, tier.passed); XCTAssertEqual(a.ember, tier.passed ? 0 : 1)
+            XCTAssertEqual(a.dim, tier.passed ? 0 : 0.45); XCTAssertEqual(a.lit > 0, tier.passed); XCTAssertEqual(a.ember, tier.passed ? 0 : 1)
             XCTAssertEqual(a.isGold, tier == .lucky)
         }
     }

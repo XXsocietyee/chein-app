@@ -106,16 +106,43 @@ enum SRDuelLayout {
     static let arrowIn = 1.0 / 3, arrowOut = 0.2
     /// 整场进来：先空一拍，再亮起来。
     static let enterWait = 0.2, enterFade = 0.34
+    /// 网页进来以后先空这么久才开始数后面的每一拍。
+    static let enterLag = 0.06
+
+    /// 刚进来时镜头还没收好：1 是刚进来，0 是收好了。
+    static func entry(_ t: Double) -> Double {
+        let left = exp(-4.5 * max(0, t - enterLag))
+        return left < 0.004 ? 0 : left
+    }
+    /// 没收好的时候，站在地上的东西都低这么多点。
+    static func entryDrop(_ entry: Double, height: Double) -> Double { (height - 350) * 0.1 * entry }
+    /// 没收好的时候，宠物有它平常的几成大。tall 是平常的身高，场景单位。
+    static func entryScale(_ entry: Double, height: Double, tall: Double) -> Double {
+        let small = 232 * clamp(height / 844, 0.62, 1.05) * DGCamera.eye / (0.79 * max(1, height - 350))
+        return 1 + (small / max(1, tall) - 1) * entry
+    }
+
+    /// 加成那一排每格多宽：放不下时宽的让得多，谁也不窄过 28。
+    static func rowWidths(_ natural: [Double], gap: Double, available: Double) -> [Double] {
+        let least = 28.0, room = available - gap * Double(max(0, natural.count - 1))
+        guard natural.reduce(0, +) > room else { return natural }
+        var out = natural, open = Set(natural.indices)
+        while !open.isEmpty {
+            let fixed = natural.indices.filter { !open.contains($0) }.reduce(0) { $0 + out[$1] }
+            let base = open.reduce(0) { $0 + natural[$1] }, k = max(0, room - fixed) / max(1, base)
+            let tight = open.filter { natural[$0] * k < least }
+            if tight.isEmpty { for i in open { out[i] = natural[i] * k }; break }
+            for i in tight { out[i] = least }
+            open.subtract(tight)
+        }
+        return out
+    }
 
     /// 停下来的骰子离中间三分之一还差多远；在里面就是零。
     static func astray(x: Double, width: Double) -> Double { x - clamp(x, width / 3, width * 2 / 3) }
 
-    /// 示范时把手自己往旁边挪一下又回来；头尾都是零。
+    /// 示范一下走多久。
     static let hintLength = 1.15
-    static func hintSlide(_ t: Double) -> Double {
-        let u = clamp(t / hintLength, 0, 1)
-        return sin(u * 2 * .pi) * 16 * (1 - u * 0.35)
-    }
 }
 
 /// 宠物把纸条推过来：纸躺在它脚前，跟着它走，最后一把推到你手里立起来。
@@ -166,44 +193,10 @@ enum SRDuelType {
     static func slack(size: Double, ratio: Double, natural: Double) -> Double { (size * ratio - natural) / 2 }
     /// 上下两块隔多远；问要不要重掷那一格高 88，网页把它往上提了 24，和上一块叠着，加成那一排才不会被顶起来。
     static let gap = 10.0, askLift = -24.0
-}
-
-/// 点数落成横杠：格子多宽、把手在哪、光一颗颗什么时候落下来。
-struct SRDuelBar: Equatable, Sendable {
-    var points: Int, width: Double
-    var unit: Double { min(width / Double(max(1, points)), 38) }
-    var left: Double { (width - Double(points) * unit) / 2 }
-    static let flight = 0.33
-
-    init(points: Int, available: Double) { self.points = points; width = max(120, min(342, available)) }
-
-    /// 两个把手至少隔 26 点，不叠在一起。
-    func handles(_ stats: DGStats) -> (first: Double, second: Double) {
-        let a = left + Double(stats.hp) * unit, b = left + Double(stats.hp + stats.stamina) * unit
-        guard b - a < 26 else { return (a, b) }
-        let m = SRDuelLayout.clamp((a + b) / 2, 13, width - 13)
-        return (m - 13, m + 13)
-    }
-    /// 手指在横杠上 x 处：把手左边一共几点。
-    func value(at x: Double) -> Int { Int(((x - left) / unit).rounded()) }
-    func nearest(to x: Double, stats: DGStats) -> Int { let h = handles(stats); return abs(x - h.first) <= abs(x - h.second) ? 0 : 1 }
-
-    func leaves(_ i: Int) -> Double { 0.06 + 0.56 * pow(Double(i) / Double(max(1, points)), 0.72) }
-    var pourTime: Double { leaves(points - 1) + Self.flight }
-    func landed(at t: Double) -> Int { (0..<points).filter { leaves($0) + Self.flight <= t + 1e-9 }.count }
-    /// dx、dy 是这一格离骰子多远。nil 是还没出来。
-    func pose(_ i: Int, at t: Double, dx: Double, dy: Double) -> (x: Double, y: Double, scaleX: Double, scaleY: Double)? {
-        let start = leaves(i)
-        guard t >= start else { return nil }
-        let u = SRDuelLayout.clamp((t - start) / Self.flight, 0, 1)
-        if u >= 1 { return (0, 0, 1, 1) }
-        let r = 1 - SRDuelLayout.ease(u)
-        return (dx * r + sin(u * .pi) * (dx > 0 ? 22 : -22), dy * (1 - u * u), 1 + r * (12 / max(6, unit - 2) - 1), 1 - r * 0.57)
-    }
-    static func stat(_ i: Int, _ stats: DGStats) -> DGStat { i < stats.hp ? .hp : i < stats.hp + stats.stamina ? .stamina : .luck }
-    /// 落下来 count 颗时，三个数各是几。
-    static func counted(_ count: Int, _ stats: DGStats) -> DGStats {
-        DGStats(hp: min(count, stats.hp), stamina: min(max(0, count - stats.hp), stats.stamina), luck: min(max(0, count - stats.hp - stats.stamina), stats.luck))
+    /// 加成那一排：多到八件以上就挤紧一点、图也小一点。
+    static func rowGap(_ count: Int) -> Double { count > 8 ? 2 : 7 }
+    static func rowPiece(_ kind: DGBonus.Kind, count: Int, hasSlip: Bool) -> Double {
+        switch kind { case .hp: 28; case .clue where hasSlip: 46; default: count > 8 ? 36 : 42 }
     }
 }
 

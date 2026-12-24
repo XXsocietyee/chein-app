@@ -41,6 +41,18 @@ enum SRGroundPaper {
         }
     }
 
+    static func draw(_ strands: [SRGroundStrand], _ sheet: SRGroundSheet, isLight: Bool, in x: CGContext) {
+        let side = SRGroundStrand.side, dark = isLight ? sheet.dark : SRGroundRGB(168, 146, 108), pale = isLight ? sheet.pale : SRGroundRGB(120, 102, 74)
+        x.setLineCap(.round)
+        for s in strands {
+            x.setStrokeColor((s.isPale ? pale : dark).cg(s.alpha)); x.setLineWidth(s.width)
+            for (dx, dy) in [(0.0, 0.0), (side, 0), (-side, 0), (0, side), (0, -side)] {
+                func at(_ angle: Double, _ reach: Double) -> CGPoint { CGPoint(x: s.x + dx + cos(angle) * s.length * reach, y: s.y + dy + sin(angle) * s.length * reach) }
+                x.move(to: at(0, 0)); x.addCurve(to: at(s.angle, 1), control1: at(s.angle + s.bend, 0.35), control2: at(s.angle - s.bend, 0.7)); x.strokePath()
+            }
+        }
+    }
+
     /// 纸有厚有薄：三层粗格子放大糊开，浅一点、深一点。
     private static func clouds(_ sheet: SRGroundSheet, _ texture: SRGroundTexture, in x: CGContext) {
         let w = SRGroundTexture.sheetWidth, h = SRGroundTexture.sheetHeight

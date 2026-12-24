@@ -29,7 +29,7 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
             let size = CGSize(width: g.size.width + edge.leading + edge.trailing, height: g.size.height + edge.top + edge.bottom)
             ZStack(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
-                    SRDuelBack(scene: director.scene, ground: ground, win: win, pet: pet, die: die)
+                    SRDuelBack(scene: director.scene, kind: director.input.kind, ground: ground, win: win, pet: pet, die: die)
                         .accessibilityHidden(true)
                     SRDuelFront(director: director, size: size, picture: picture)
                 }
@@ -66,14 +66,21 @@ enum SRDuelSpace { static let name = "srduel" }
 /// 前四层。镜头每一帧都可能动，只有这几层跟着重算。
 private struct SRDuelBack<Ground: View, Win: View, Pet: View, Die: View>: View {
     @ObservedObject var scene: SRDuelSceneModel
+    let kind: DGRollKind
     let ground: (SRDuelScene) -> Ground, win: (SRDuelScene) -> Win, pet: (SRDuelScene) -> Pet, die: (SRDuelScene) -> Die
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        let camera = scene.value.camera, entry = scene.value.entry
+        let feet = camera.project(SRDuelLayout.home(camera)), drop = CGFloat(SRDuelLayout.entryDrop(entry, height: camera.height))
+        let grown = CGFloat(SRDuelLayout.entryScale(entry, height: camera.height, tall: SRRunSetup.petTall(kind: kind, camera: camera)))
+        return ZStack(alignment: .topLeading) {
             ground(scene.value)
             win(scene.value)
+            // 刚进来那半秒镜头还在收：宠物由小长大，和骰子一起升到位。地铺满全屏，不跟着挪，免得上边漏一条。
             pet(scene.value)
-            die(scene.value)
+                .scaleEffect(grown, anchor: UnitPoint(x: feet.x / max(1, camera.width), y: feet.y / max(1, camera.height)))
+                .offset(y: drop)
+            die(scene.value).offset(y: drop)
         }
     }
 }
@@ -95,8 +102,9 @@ private struct SRDuelFront: View {
                     .frame(width: size.width, height: size.height, alignment: .bottom)
                     .allowsHitTesting(false)
             }
+            SRDuelGrainLayer(grains: director.grains, isLight: director.ink.isLight).allowsHitTesting(false).accessibilityHidden(true)
             foot
-            let pointing = director.phase == .waiting && !director.isHeld
+            let pointing = director.phase == .waiting && !director.isHeld && !director.isAsking
             SRDuelArrow(die: director.die, isPaper: director.look == .paper, camera: director.camera)
                 .opacity(pointing ? 1 : 0)
                 .animation(.linear(duration: reduceMotion ? 0 : pointing ? SRDuelLayout.arrowIn : SRDuelLayout.arrowOut), value: pointing)
@@ -112,7 +120,7 @@ private struct SRDuelFront: View {
     private var foot: some View {
         VStack(spacing: SRDuelType.gap) {
             if let deal = director.deal {
-                SRDuelDealView(director: director, deal: deal).padding(.bottom, 18)
+                SRDuelDealView(director: director, deal: deal).padding(.bottom, 22)
             } else {
                 SRDuelRow(flights: director.flights, director: director, picture: picture)
             }
@@ -176,7 +184,8 @@ private struct SRDuelActions: View {
         } else if let deal = director.deal {
             // 按下去马上没了；没交成再还回来。
             if director.phase == .dealing, !director.isBusy {
-                wide("出发") { if deal.isReady { director.setOff() } else { director.tap() } }
+                // 东西都停住了它才浮上来。
+                if deal.canGo { wide("出发") { director.setOff() }.modifier(SRDuelRise()) } else { Color.clear.frame(height: 54).allowsHitTesting(false) }
             } else {
                 SRDuelWaiting(isBusy: director.isBusy, color: director.ink.ink)
             }
@@ -196,10 +205,21 @@ private struct SRDuelActions: View {
         .scaleEffect(pulse)
     }
 
-    /// 「收进背包」自己鼓一下；分点时要动的是把手，按钮不抢。
+    /// 「收进背包」自己鼓一下。
     private var pulse: CGFloat {
         guard director.deal == nil, let t = director.hint else { return 1 }
         return CGFloat(1 + 0.03 * max(0, sin(t / SRDuelLayout.hintLength * 2 * .pi)))
+    }
+}
+
+/// 从下面浮上来一点，0.3 秒。
+private struct SRDuelRise: ViewModifier {
+    @State private var isUp = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content.opacity(isUp || reduceMotion ? 1 : 0).offset(y: isUp || reduceMotion ? 0 : 14)
+            .animation(reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.3, 1, duration: 0.3), value: isUp)
+            .onAppear { isUp = true }
     }
 }
 
@@ -224,6 +244,8 @@ private struct SRDuelWaiting: View {
 private struct SRDuelStarButton: View {
     @ObservedObject var director: SRDuelDirector
     let luck: Int
+    /// 从它出来那一刻开始数，头一下总是从原来大小鼓起来。
+    @State private var born = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -240,7 +262,7 @@ private struct SRDuelStarButton: View {
             }
             .buttonStyle(SRDuelPress())
             .accessibilityLabel("花光 \(luck) 颗幸运，再掷一次")
-            .scaleEffect(reduceMotion ? 1 : Self.beat(time.date.timeIntervalSinceReferenceDate))
+            .scaleEffect(reduceMotion ? 1 : Self.beat(max(0, time.date.timeIntervalSince(born))))
         }
         .opacity(director.isBusy ? 0.35 : 1)
         .disabled(director.isBusy)

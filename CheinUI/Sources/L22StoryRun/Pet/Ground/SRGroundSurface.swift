@@ -5,7 +5,7 @@ import UIKit
 
 /// 编译好的着色器，整个 App 只编一次。编不出来就是 nil，界面退到二维画法。
 final class SRGroundKit: @unchecked Sendable {
-    let device: MTLDevice, queue: MTLCommandQueue, ground: MTLRenderPipelineState, marks: MTLRenderPipelineState
+    let device: MTLDevice, queue: MTLCommandQueue, ground: MTLRenderPipelineState, town: MTLRenderPipelineState, marks: MTLRenderPipelineState
     static let format = MTLPixelFormat.bgra8Unorm
     static let shared: SRGroundKit? = SRGroundKit()
 
@@ -23,21 +23,27 @@ final class SRGroundKit: @unchecked Sendable {
             color.destinationRGBBlendFactor = .oneMinusSourceAlpha; color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             return try? device.makeRenderPipelineState(descriptor: d)
         }
-        guard let ground = pipeline("srGroundVertex", "srGroundFragment"), let marks = pipeline("srGroundMarkVertex", "srGroundMarkFragment") else { return nil }
-        self.device = device; self.queue = queue; self.ground = ground; self.marks = marks
+        guard let ground = pipeline("srGroundVertex", "srGroundFragment"), let town = pipeline("srGroundTownVertex", "srGroundTownFragment"), let marks = pipeline("srGroundMarkVertex", "srGroundMarkFragment") else { return nil }
+        self.device = device; self.queue = queue; self.ground = ground; self.town = town; self.marks = marks
     }
 }
 
 /// 一块地用到的显存：纸、灯牌的条、一粒一粒的。在后台做好，一次交给画面。
 final class SRGroundAssets: @unchecked Sendable {
     let tone: SRGroundTone, texture: SRGroundTexture
-    let paper: MTLTexture, signs: MTLTexture
+    let paper: MTLTexture, signs: MTLTexture, strands: MTLTexture
     let marks: MTLBuffer?, dustCount: Int, airCount: Int
+    /// 纸本远处的折纸城；别的样子没有。
+    let town: MTLBuffer?, townCount: Int
 
     init?(kit: SRGroundKit, tone: SRGroundTone, seed: UInt64) {
         let texture = SRGroundTexture.make(tone: tone, seed: seed)
-        guard let paper = Self.paper(kit, tone, texture), let signs = Self.signs(kit, texture) else { return nil }
-        self.tone = tone; self.texture = texture; self.paper = paper; self.signs = signs
+        guard let paper = Self.paper(kit, tone, texture), let signs = Self.signs(kit, texture), let strands = Self.strands(kit, tone) else { return nil }
+        self.tone = tone; self.texture = texture; self.paper = paper; self.signs = signs; self.strands = strands
+        let corners = tone.isPaved ? SRGroundTown.corners : []
+        townCount = corners.count
+        let built = corners.flatMap { [SIMD4(Float($0.x), Float($0.y), Float($0.distance), $0.isLit ? 1 : 0), SIMD4(Float($0.u), Float($0.top), Float($0.id), Float($0.row))] }
+        town = built.isEmpty ? nil : kit.device.makeBuffer(bytes: built, length: built.count * MemoryLayout<SIMD4<Float>>.stride, options: .storageModeShared)
         // 空中飘的排在最后，掷骰时整段不画。
         let still = texture.marks.filter { $0.kind != .air }, air = texture.marks.filter { $0.kind == .air }
         dustCount = still.count; airCount = air.count
@@ -64,11 +70,25 @@ final class SRGroundAssets: @unchecked Sendable {
 
     /// 地面用的就是故事那张纸，按倒下去以后的大小铺开。
     private static func paper(_ kit: SRGroundKit, _ tone: SRGroundTone, _ texture: SRGroundTexture) -> MTLTexture? {
-        guard let sheet = tone.sheet else {
-            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
-            return kit.device.makeTexture(descriptor: d)
+        guard let sheet = tone.sheet else { return blank(kit) }
+        return painted(kit, width: 1024, height: 2048) { context in
+            context.scaleBy(x: 1024 / SRGroundTexture.sheetWidth, y: 2048 / SRGroundTexture.sheetHeight)
+            SRGroundPaper.draw(sheet, texture, in: context)
         }
-        let w = 1024, h = 2048
+    }
+
+    /// 纤维单独一张透明的图，四边接得上。
+    private static func strands(_ kit: SRGroundKit, _ tone: SRGroundTone) -> MTLTexture? {
+        guard tone.isPaved, let sheet = tone.sheet else { return blank(kit) }
+        let side = Int(SRGroundStrand.side)
+        return painted(kit, width: side, height: side) { SRGroundPaper.draw(SRGroundStrand.all(isLight: tone.isLight), sheet, isLight: tone.isLight, in: $0) }
+    }
+
+    private static func blank(_ kit: SRGroundKit) -> MTLTexture? {
+        kit.device.makeTexture(descriptor: .texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false))
+    }
+
+    private static func painted(_ kit: SRGroundKit, width w: Int, height h: Int, _ draw: (CGContext) -> Void) -> MTLTexture? {
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: h, mipmapped: true)
         d.usage = .shaderRead
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -76,8 +96,8 @@ final class SRGroundAssets: @unchecked Sendable {
               let out = kit.device.makeTexture(descriptor: d) else { return nil }
         // 翻成左上角是原点，和网页的画布一样。
         context.translateBy(x: 0, y: CGFloat(h))
-        context.scaleBy(x: CGFloat(Double(w) / SRGroundTexture.sheetWidth), y: CGFloat(-Double(h) / SRGroundTexture.sheetHeight))
-        SRGroundPaper.draw(sheet, texture, in: context)
+        context.scaleBy(x: 1, y: -1)
+        draw(context)
         guard let bytes = context.data else { return nil }
         out.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: context.bytesPerRow)
         if let buffer = kit.queue.makeCommandBuffer(), let blit = buffer.makeBlitCommandEncoder() {
@@ -103,6 +123,7 @@ final class SRGroundSurface: MTKView {
     /// 颜色只在换主题时算一次，不在每帧里拆字符串。
     private struct Paint {
         var lit = SIMD4<Float>.zero, ink = SIMD4<Float>.zero, accent = SIMD4<Float>.zero, accent2 = SIMD4<Float>.zero, shadow = SIMD4<Float>.zero
+        var paper = SIMD4<Float>.zero, sky = SIMD4<Float>.zero
         var patch = SIMD4<Float>.zero, patchAlpha = 0.0, word = 0.0
     }
 
@@ -156,7 +177,8 @@ final class SRGroundSurface: MTKView {
         paint.lit = color(SRGroundRGB(hex: tone.lit)); paint.accent = color(SRGroundRGB(hex: tone.accent)); paint.accent2 = color(SRGroundRGB(hex: tone.accent2))
         // 雾天的水光是白的，不是黑字的颜色
         paint.ink = color(tone.look == .survival && tone.isLight ? .white : SRGroundRGB(hex: tone.ink))
-        paint.shadow = color(SRGroundRGB(hex: tone.shadow))
+        paint.shadow = color(SRGroundRGB(hex: tone.shadow)); paint.sky = color(SRGroundRGB(hex: tone.sky))
+        if let sheet = tone.sheet { paint.paper = color(sheet.base) }
         if let road = tone.road {   // 这一层自己就是整块底：近处、远处、天
             paint.lit = color(SRGroundRGB(hex: road.near)); paint.ink = color(SRGroundRGB(hex: road.far)); paint.patch = color(SRGroundRGB(hex: road.sky)); paint.patchAlpha = 0; paint.word = 0
             return
@@ -201,7 +223,15 @@ final class SRGroundSurface: MTKView {
         encoder.setFragmentBytes(slots, length: slots.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
         encoder.setFragmentTexture(assets.paper, index: 0)
         encoder.setFragmentTexture(assets.signs, index: 1)
+        encoder.setFragmentTexture(assets.strands, index: 2)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+
+        if let town = assets.town {
+            encoder.setRenderPipelineState(kit.town)
+            encoder.setVertexBytes(slots, length: slots.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
+            encoder.setVertexBuffer(town, offset: 0, index: 1)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: assets.townCount)
+        }
 
         encoder.setRenderPipelineState(kit.marks)
         encoder.setVertexBytes(slots, length: slots.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
@@ -229,8 +259,8 @@ final class SRGroundSurface: MTKView {
         switch tone.look { case .stardust: kind = 0; case .paper: kind = 1; case .survival: kind = 2; case .cyber: kind = 3 }
         slots[0] = f(tone.road.map { Double(4 + $0.kind.rawValue) } ?? kind, input.reduced ? 0 : now.truncatingRemainder(dividingBy: 900), tone.pool, follow.patch)
         slots[1] = f(tone.wet, tone.rain, tone.snow, tone.sun)
-        slots[2] = f(tone.neon, tone.isLight ? 1 : 0, tone.sheet?.tooth ?? 0, tone.sheet == nil ? 0 : 1)
-        slots[3] = with(paint.patch, max(1, assets.texture.crease))
+        slots[2] = f(tone.neon, tone.isLight ? 1 : 0, tone.sheet?.tooth ?? 0, 0)
+        slots[3] = paint.patch
         slots[4] = with(paint.lit, camera.push); slots[5] = with(paint.ink, camera.pan)
         slots[6] = with(paint.accent, camera.width); slots[7] = with(paint.accent2, camera.height)
         slots[8] = f(follow.x, -(follow.distance + scroll), light.pet.x, -(light.pet.distance + scroll))
@@ -240,10 +270,11 @@ final class SRGroundSurface: MTKView {
             let r = light.ripples[i]
             slots[10 + i] = f(r.spot.x, -(r.spot.distance + scroll), r.age(now: now), r.strength)
         }
-        slots[14] = f(camera.horizon, Double(drawableSize.height / bounds.height), DGCamera.eye, SRGroundTexture.melt)
+        slots[14] = f(camera.horizon, Double(drawableSize.height / bounds.height), DGCamera.eye, tone.isPaved ? SRGroundTexture.paperMelt : SRGroundTexture.melt)
         let ruts = assets.texture.ruts
         for i in 0..<2 { slots[15 + i] = i < ruts.count ? f(ruts[i].x, ruts[i].half, ruts[i].sway, ruts[i].phase) : f(0, 1, 0, 0) }
-        slots[17] = f(ruts.first?.bend ?? 0, Double(ruts.count), tone.sheet?.ruled == true ? 0 : 0.6, paint.word)
+        slots[17] = f(ruts.first?.bend ?? 0, 0, 0, paint.word)
+        slots[18] = paint.paper; slots[19] = with(paint.sky, input.light.townDim)
     }
 
     private func fillPrints(_ input: Input, _ now: Double) -> Int {

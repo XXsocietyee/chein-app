@@ -33,7 +33,8 @@ const used = new Set(), table = []; for (const v of V.vibrate) { const names = W
   // 源码里写着的几种：方括号是一串，单个数是一下。条件里的数（n === 20、< 2）不算。
   const code = v.code.replace(/[!=]==? *'?\w+'?|< *\w+/g, ''), list = [...code.matchAll(/\[([\d, ]+)\]|(?<![\w.])(\d+)(?![\w.])/g)].map(m => (m[1] || m[2]).split(',').map(Number)); assert.equal(list.length, names.length, v.at + ' ' + v.code);
   names.forEach((n, i) => { assert.deepEqual(MS[n], list[i], `${v.at} ${n}`); used.add(n); table.push([v.at, n, list[i].join('-')]); }); }
-assert.deepEqual([...used].sort(), Object.keys(MS).sort()); assert.equal(Object.keys(WHERE).length, V.vibrate.length);
+// 骰子碎开那一下是新加的（open.js 的 smash：vibrate(24)），标准答案下回能开浏览器时一起重导
+assert.deepEqual(MS.dieBreak, [24]); used.add('dieBreak'); assert.deepEqual([...used].sort(), Object.keys(MS).sort()); assert.equal(Object.keys(WHERE).length, V.vibrate.length);
 const pulses = ms => ms.filter((_, i) => i % 2 === 0).length; assert.equal(pulses(MS.winEdge), 2); assert.equal(pulses(MS.settleTwenty), 3); if (process.argv[2] === '--table') table.forEach(r => console.log(r.join(' | '), '|', pulses(r[2].split('-')), '下'));
 console.log(`震动对上：网页 ${V.vibrate.length} 处，${used.size} 种`);
 

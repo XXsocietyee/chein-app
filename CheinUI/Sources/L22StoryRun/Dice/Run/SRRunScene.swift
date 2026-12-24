@@ -61,14 +61,14 @@ struct SRRunScene: View {
 
     private func stage(_ kit: SRRunKit) -> some View {
         SRDuelStage(director: kit.director, isHolding: $isHolding, shake: shake, picture: picture) { scene in
-            SRGroundView(look: look, palette: palette, camera: scene.camera, scroll: SRGroundScroll(), light: scene.light).winLens(kit.win)
+            SRWinGround(stage: kit.win, look: look, palette: palette, scene: scene)
         } win: { scene in
             SRWinLayer(stage: kit.win).id(scene.camera.height).winLens(kit.win)   // 它自己不看镜头变没变，转屏时重铺
         } pet: { _ in
             SRPetView(controller: kit.pet, top: 112).modifier(SRRunPetTurn(win: kit.win, pet: kit.pet)).winPetLight(kit.win).winLens(kit.win)
         } die: { scene in
             ZStack {
-                SRDieLayer(stage: kit.dice, enabled: kit.director.canTouchDie, onHold: { kit.director.held($0) }, onToss: { kit.director.tossed() })
+                SRDieLayer(stage: kit.dice, enabled: kit.director.canTouchDie, onHold: { kit.director.held($0) }, onToss: { kit.director.tossed() }, onMiss: { kit.director.tap() })
                 SRWinFront(stage: kit.win).id(scene.camera.height)
             }
             .winLens(kit.win)
