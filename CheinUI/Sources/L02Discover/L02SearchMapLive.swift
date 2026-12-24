@@ -38,6 +38,8 @@ struct L02SMPlace: Identifiable, Equatable {
     let cover: String?
     /// Host states only: the bundled picture that stands in where no live data is registered.
     var sample: String = ""
+    /// The shop id (`merchantId`) of a shop, "" when unknown: a shop the place card cannot show opens by it.
+    var shopID: String = ""
 
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 }
@@ -48,6 +50,8 @@ enum L02SMDestination: Equatable {
     case event(String)
     /// The live `place-card` (L03RoamLive) with its page params; it takes the city node id as `poi`.
     case placeCard([String: String])
+    /// `poi-detail` with only `merchantId` (`L02ShopWay`): a shop that knows its shop id but has no place to show.
+    case shop([String: String])
 }
 
 /// Pure parts of the live search map: conversion, filters, region, selection, pin spacing and paging.
@@ -78,7 +82,8 @@ enum L02SMLogic {
                 latitude: point.latitude,
                 longitude: point.longitude,
                 topicID: point.topicID,
-                cover: point.cover
+                cover: point.cover,
+                shopID: point.merchantID.trimmingCharacters(in: .whitespacesAndNewlines)
             )
         }
     }
@@ -226,6 +231,7 @@ enum L02SMLogic {
 
     /// Where a card leads: events open `activity-detail`; shops and places open the live `place-card` with the city
     /// node id as `poi` (the map reads every shop and place from `api/city/nodes`, `L02LiveMapPoint.id` = `poiId`).
+    /// A shop the place card cannot show but that knows its shop id opens `poi-detail` with only `merchantId`.
     /// Nothing the page can show: the card is no button.
     static func destination(_ place: L02SMPlace, placeCard: Bool = L02SMLogic.placeCardTakesParams) -> L02SMDestination? {
         let serverID = place.serverID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -234,8 +240,13 @@ enum L02SMLogic {
         case .event:
             return .event(serverID)
         case .shop, .place:
-            guard placeCard, placeCardCan(name: place.name, latitude: place.latitude, longitude: place.longitude),
-                  let poi = Int(serverID), poi > 0 else { return nil }
+            guard placeCardCan(name: place.name, latitude: place.latitude, longitude: place.longitude),
+                  let poi = Int(serverID), poi > 0 else {
+                // No place to show: a shop that knows its shop id opens by it; anything else gets no link.
+                if place.kind == .shop, let shop = L02ShopWay.params(place.shopID) { return .shop(shop) }
+                return nil
+            }
+            guard placeCard else { return nil }
             var params = [
                 PlaceCardKey.name: place.name.trimmingCharacters(in: .whitespacesAndNewlines),
                 PlaceCardKey.latitude: String(place.latitude), PlaceCardKey.longitude: String(place.longitude),
@@ -976,6 +987,10 @@ struct L02SearchMapLive: View {
                 waitingCard = card
                 route = nil
             }
+        case .shop(let params):
+            selectedID = nil
+            route = nil
+            session.open(CheinLink.to("poi-detail"), params: params)
         }
     }
 

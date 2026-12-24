@@ -95,7 +95,8 @@ enum L09CheckinLiveMap {
     static func tone(_ code: String) -> Color {
         switch code {
         case "VERIFIED": return CheinColor.success
-        case "REFUNDED", "CANCELLED": return CheinColor.destructive
+        // A closed order, not an error: red stays for errors.
+        case "REFUNDED", "CANCELLED": return CheinColor.textTertiary
         default: return CheinColor.warning
         }
     }

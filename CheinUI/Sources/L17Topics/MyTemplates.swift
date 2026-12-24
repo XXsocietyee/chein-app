@@ -231,6 +231,10 @@ struct L17MyTemplates: View {
                 .padding(.horizontal, L17Metric.inset)
                 .padding(.bottom, L17Metric.block)
         }
+        // On the list only, so the dock and the undo bar do not inherit the pull.
+        .refreshable {
+            if provider?.l17SignedIn == true, !(await loadMine()), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+        }
         .l17BottomBar(overlapping: CheinRadius.xs + CheinRadius.xs / 4) { dock }
         .overlay(alignment: .bottom) { undoLayer }
         .task { await loadMine() }
@@ -427,7 +431,7 @@ struct L17MyTemplates: View {
                         Text(row.title.text(lang))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
-                            .lineLimit(1)
+                            .l17OneLine()
                             .truncationMode(.tail)
                         // `.mt-st` dot + word, `·`, then the note on one line (kobra Item subtitle).
                         HStack(spacing: CheinRadius.xs * 0.75) {
@@ -629,8 +633,10 @@ struct L17MyTemplates: View {
     }
 
     /// The signed-in user's own templates; favourites and imported games have no live read yet (fixtures).
-    private func loadMine() async {
-        guard let provider, provider.l17SignedIn else { return }
+    /// True when the server answered; a failed read keeps the shown rows (pull to refresh says 刷新失败，请重试).
+    @discardableResult
+    private func loadMine() async -> Bool {
+        guard let provider, provider.l17SignedIn else { return false }
         if liveMine == nil { livePhase = "loading" }
         switch await provider.l17MyProjects(kind: "template") {
         case .loaded(let rows):
@@ -645,13 +651,16 @@ struct L17MyTemplates: View {
                 )
             }
             livePhase = "normal"
+            return true
         case .empty:
             liveMine = []
             livePhase = "normal"
+            return true
         case .failed:
             livePhase = liveMine == nil ? "error" : "normal"
+            return false
         case .loading:
-            break
+            return false
         }
     }
 

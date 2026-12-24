@@ -31,6 +31,9 @@ struct L02MyLikes: View {
     /// Live saved post id → the author's picture / whether it is a legacy creativesquare post.
     @State private var liveFaces: [String: String] = [:]
     @State private var liveLegacy: Set<String> = []
+    /// Live saved post id → the author's member id, so a blocked person's saved posts do not show.
+    @State private var liveAuthors: [String: Int] = [:]
+    @ObservedObject private var blocked = CheinBlocked.shared
     /// Live paging of each list (`L02SavedPaging`): which page comes next, one read at a time, 加载失败 · 重试.
     @State private var postPaging: L02SavedPaging?
     @State private var topicPaging: L02SavedPaging?
@@ -93,6 +96,9 @@ struct L02MyLikes: View {
             if empty { readWhenNothingShows() }
         }
         .onChange(of: tab) { _, _ in
+            // Another tab: the count of reads in a row starts over (加载更多 goes; the cards ask again on appear).
+            postPaging?.tapMore()
+            topicPaging?.tapMore()
             if currentIDs.isEmpty { readWhenNothingShows() }
         }
     }
@@ -210,7 +216,7 @@ struct L02MyLikes: View {
         }
         if currentIDs.isEmpty, let paging = currentPaging, !paging.showsEmpty {
             // The last row on screen went, but the server has more: read on, never 暂无收藏 before the list ended.
-            if paging.failed { moreFailedRow } else { loadingRow }
+            if paging.failed { moreFailedRow } else if paging.waitsForTap { loadMoreRow } else { loadingRow }
         } else if currentIDs.isEmpty {
             L02SNStateBox(symbol: "tray", title: emptyTitle.text(lang))
         } else {
@@ -236,6 +242,8 @@ struct L02MyLikes: View {
             }
             if let paging = currentPaging, paging.failed {
                 moreFailedRow
+            } else if let paging = currentPaging, paging.waitsForTap {
+                loadMoreRow
             } else if let paging = currentPaging, paging.reading != nil {
                 loadingRow
             }
@@ -276,6 +284,21 @@ struct L02MyLikes: View {
             }
             .buttonStyle(L02PressStyle())
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, CheinRadius.xs)
+    }
+
+    /// Five reads in a row showed no row (`L02SavedPaging.Follow.offerMore`): 加载更多 in the look of the failed-page row;
+    /// a tap starts the next round.
+    private var loadMoreRow: some View {
+        Button { tapMore() } label: {
+            Text(L02MCCopy.loadMore.text(lang))
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink)
+                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(L02PressStyle())
         .frame(maxWidth: .infinity)
         .padding(.top, CheinRadius.xs)
     }
@@ -507,12 +530,21 @@ struct L02MyLikes: View {
     static func favKey(_ kind: String, _ id: String) -> String { "\(kind):\(id)" }
 
     private var visiblePosts: [L02PostCard] {
-        (livePosts ?? L02Favs.posts).filter { !session.hiddenFavs.contains(Self.favKey("post", $0.id)) }
+        (livePosts ?? L02Favs.posts).filter { showsPost($0.id) }
     }
     private var visibleFavs: [L02Fav] {
         // Live: saved strongholds have no reader in the app yet (and the tab is not offered), so never samples.
         let nodes: [L02Fav] = isLive ? [] : L02Favs.nodes
         return (tab == 1 ? (liveTopics ?? L02Favs.topics) : nodes).filter { !session.hiddenFavs.contains(Self.favKey($0.kind, $0.id)) }
+    }
+    /// Every filter of the saved posts: not just removed from 收藏 (`hiddenFavs`), not by a blocked person.
+    private func showsPost(_ id: String) -> Bool {
+        !session.hiddenFavs.contains(Self.favKey("post", id)) && !blocked.contains(liveAuthors[id])
+    }
+    /// How many of a next page's new rows show (the same filters as `visiblePosts` / `visibleFavs`).
+    private func visibleCount(_ fresh: [String], kind: String) -> Int {
+        if kind == "post" { return fresh.filter { showsPost($0) }.count }
+        return fresh.filter { !session.hiddenFavs.contains(Self.favKey("topic", $0)) }.count
     }
     /// 已加载全部… only when it is true: in live, only once the list has ended (`L02SavedPaging`).
     private var showsLoadedLine: Bool {
@@ -626,10 +658,15 @@ struct L02MyLikes: View {
             switch result {
             case .loaded(let value):
                 let rows: [String] = kind == "post" ? value.posts.map(\.id) : value.topics.map(\.id)
-                switch current.receive(ticket: read.ticket, scope: value.scope, rows: rows, total: value.total, more: value.more) {
+                let answer: L02SavedPaging.Answer = current.receive(ticket: read.ticket, scope: value.scope, rows: rows,
+                                                                    total: value.total, more: value.more)
+                switch answer {
                 case .added(let fresh):
-                    store(current, kind)
                     append(value, only: Set(fresh), kind: kind)
+                    // No visible row but more on the server: no card appears to ask again, so read on by itself.
+                    let next: L02SavedPaging.Follow = current.note(answer, visible: visibleCount(fresh, kind: kind))
+                    store(current, kind)
+                    if next == .readOn { loadMore(kind) }
                 case .stale:
                     break
                 case .accountChanged:
@@ -638,7 +675,11 @@ struct L02MyLikes: View {
                 }
             case .empty:
                 // No rows on that page: the list ends there.
-                if case .added = current.receive(ticket: read.ticket, scope: current.scope, rows: []) { store(current, kind) }
+                let answer: L02SavedPaging.Answer = current.receive(ticket: read.ticket, scope: current.scope, rows: [])
+                if case .added = answer {
+                    _ = current.note(answer, visible: 0)
+                    store(current, kind)
+                }
             case .failed, .loading:
                 current.fail(ticket: read.ticket)
                 store(current, kind)
@@ -653,6 +694,15 @@ struct L02MyLikes: View {
         var paging = currentPaging
         guard paging?.showsEmpty == false else { return }
         paging?.resumeWhenNothingShows()
+        store(paging, kind)
+        loadMore(kind)
+    }
+
+    /// 加载更多 after five reads in a row showed nothing: the next round.
+    private func tapMore() {
+        let kind = tab == 0 ? "post" : "topic"
+        var paging = currentPaging
+        paging?.tapMore()
         store(paging, kind)
         loadMore(kind)
     }
@@ -679,6 +729,7 @@ struct L02MyLikes: View {
             }
             for item in posts {
                 if let face = item.authorAvatar { liveFaces[item.id] = face }
+                if let author = item.authorID { liveAuthors[item.id] = author }
                 if item.legacy { liveLegacy.insert(item.id) }
             }
         } else {
@@ -696,6 +747,7 @@ struct L02MyLikes: View {
         liveTopics = nil
         liveFaces = [:]
         liveLegacy = []
+        liveAuthors = [:]
         postPaging = nil
         topicPaging = nil
         session.hiddenFavs.removeAll()
@@ -724,12 +776,16 @@ struct L02MyLikes: View {
             liveFaces = Dictionary(value.posts.compactMap { item in item.authorAvatar.map { (item.id, $0) } },
                                    uniquingKeysWith: { first, _ in first })
             liveLegacy = Set(value.posts.filter(\.legacy).map(\.id))
+            liveAuthors = Dictionary(value.posts.compactMap { item in item.authorID.map { (item.id, $0) } },
+                                     uniquingKeysWith: { first, _ in first })
             // A first page starts both lists over (pull to refresh, 重试, another account).
             postPaging = L02SavedPaging(size: L02LiveSaved.pageSize, scope: value.scope, first: value.posts.map(\.id),
                                         total: value.postsTotal, more: value.postsHaveMore)
             topicPaging = L02SavedPaging(size: L02LiveSaved.pageSize, scope: value.scope, first: value.topics.map(\.id),
                                          total: value.topicsTotal, more: value.topicsHaveMore)
             withAnimation(CheinMotion.push) { phase = "normal" }
+            // A first page with no visible row (all by blocked people) while the server has more: read on.
+            if currentIDs.isEmpty { readWhenNothingShows() }
         case .empty:
             livePosts = []
             liveTopics = []
