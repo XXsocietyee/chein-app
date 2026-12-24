@@ -18,7 +18,13 @@ final class SRDuelPointsTests: XCTestCase {
         while !g.isLive { _ = g.step(frame) }
         return g
     }
-    private func places(_ g: SRDuelGrains) -> [Double] { g.heads.indices.map { g.figure($0).x } + g.cells.indices.flatMap { [g.block($0).left, g.block($0).width] } + [g.handleX(0), g.handleX(1), g.sway, g.lift] }
+    /// 每样东西横着站在哪、条多宽、飘多高。
+    private func places(_ g: SRDuelGrains) -> [Double] {
+        var out: [Double] = [g.handleX(0), g.handleX(1), g.sway, g.lift]
+        for j in g.heads.indices { out.append(g.figure(j).x) }
+        for i in g.cells.indices { let b = g.block(i); out.append(b.left); out.append(b.width) }
+        return out
+    }
 
     /// 先后：三颗一个接一个，数跟着上去，条从左往右长；1 秒左右能拖，连示范 1.6 秒内完，停稳后散点为 0。
     func testTimeline() {
@@ -77,7 +83,7 @@ final class SRDuelPointsTests: XCTestCase {
         var low = 1.0
         for _ in 0..<40 { _ = g.step(frame); low = min(low, g.block(0).tall); XCTAssertEqual(g.block(8).tall, 1) }
         XCTAssertLessThan(low, 0.9); XCTAssertEqual(g.block(0).tall, 1)
-        g.letGo(); run(&g, 0.2); XCTAssertEqual(g.handleX(0), k)
+        g.letGo(); run(&g, 0.2); XCTAssertEqual(g.handleX(0), k, accuracy: 1e-9)
         // 没到头的，最多偏开大半格。
         g.hold(0, at: k - 200); XCTAssertEqual(g.handleX(0), k - g.bar.unit * 0.62, accuracy: 1e-9)
     }
