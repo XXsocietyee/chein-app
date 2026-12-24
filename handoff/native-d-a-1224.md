@@ -23,7 +23,7 @@
 | poi-detail | ok | ok | ok | ok | ok | ok | - | pass | 6 was FAIL: the answer and review sheets had no scroll-to-dismiss (`POIDetailLiveParts.swift:289,637`); 2: both through `l03SheetBody` (kit `cheinSheetBody`); 3: only picture frames have fixed heights (`POIDetailLiveView.swift:282,786`); 7: one place record | 6 fixed here (5dd591a62) |
 | official-routes | ok | - | ok | ok | ok | - | ok | pass | 3 was FAIL: stamp title and line `lineLimit(1)` (`OfficialViews.swift:183,188`), now one line only below the accessibility sizes; 7 was FAIL: a failed refresh dropped the list (`OfficialViews.swift:83`) | fixed here (959ee738f) |
 | official-route | ok | - | ok | ok | ok | - | - | pass | 3: no line limits; the map has a fixed 180 pt frame (`OfficialViews.swift:414`). (The table before named `:182,187` here; those lines belong to official-routes.) 7: one route record | - |
-| place-card | ok | FAIL | ok | ok | ok | - | - | fail | 2: own `.sheet` with a fixed 0.82 detent outside the kit hosts (`PlaceCardSheet.swift:87`); the missing-place sheet opens at `.medium` around one line (`PlaceCardSheet.swift:610`) | open: layout stays until the picture decides (ui-1, 12-24); picture place-card@live |
+| place-card | ok | ok | ok | ok | ok | - | - | picture | 2: the card is a system sheet with two system detents (0.82, large), grabber, Close leading and a scroll view (`PlaceCardSheet.swift:87`), ok (ui-1, 12-24). 2 was FAIL in the missing-place state: a `.medium` sheet around one line with no Close (`PlaceCardSheet.swift:610`) | fixed here (733633ace): the card's Close (`.cancellationAction`, `xmark`, `PlaceCardText.close`), `L03StateBox` with `PlaceCardText.missing` only, height through `cheinSheetBody` in `cheinPresentation(.medium)`; new review state place-card@missing (faa46cad3); picture place-card@missing, place-card@live at AX5 |
 | roam-passport | ok | - | ? | ok | ok | - | ok | picture | 7 was FAIL: no pull to refresh on the live passport (`PassportPage.swift:96`) | 7 fixed here (fcbf412b7); picture roam-passport@live at AX5 |
 | roam-history | ok | - | ? | ok | ok | - | ok | picture | 7 was FAIL: no pull to refresh on the live 漫游记录 (`HistoryPage.swift:117`) | 7 fixed here (fcbf412b7); picture roam-history@live at AX5 |
 | roam-record | ok | ok | ok | ok | ok | - | - | pass | live page `L04RecordLive.swift`; share sheet slider is a system `Slider`; haptics through the kit since #1058 (merged) | - |
@@ -38,4 +38,4 @@
 | stamp-earn | - | - | - | - | - | - | - | closed in 1.0 | live shows `CheinUnavailable` (`L04StampEarn.swift:65`) | - |
 | set-reward | - | - | - | - | - | - | - | closed in 1.0 | live shows `CheinUnavailable` (`L04SeasonPages.swift:784`) | - |
 
-pages: 35, D pass: 16, fail: 1, after another PR: 0 (picture: 12, closed in 1.0: 6)
+pages: 35, D pass: 16, fail: 0, after another PR: 0 (picture: 13, closed in 1.0: 6)
