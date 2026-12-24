@@ -23,10 +23,11 @@ struct AppealPage: View {
     private var restricted: Bool { liveRestricted ?? (phase == "restricted") }
     private var items: [L16AppealItem] { liveItems ?? (L16Live.data != nil ? [] : L16Library.appeals) }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
         guard data.isSignedIn else { phase = "signed-out"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.appeals()
         guard !Task.isCancelled else { return }
         switch result {
@@ -38,6 +39,10 @@ struct AppealPage: View {
             liveItems = []
             phase = "empty"
         case .failed(let message):
+            if refreshing, message != "signed-out", message != "not-open" {
+                bus.say(L16Network.loadFailed, lang: lang)
+                return
+            }
             phase = message == "signed-out" || message == "not-open" ? message : "error"
         case .loading:
             break
@@ -79,6 +84,8 @@ struct AppealPage: View {
                 }
             }
         }
+        // The list comes from the server: pull to read it again (what is shown stays while reading).
+        .refreshable { await loadLive(refreshing: true) }
         .animation(CheinMotion.push, value: phase)
         .task(id: liveTick) { await loadLive() }
         .cheinHaptic(.selection, trigger: repTaps)
