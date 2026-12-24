@@ -589,24 +589,23 @@ struct StoryRunDuelPet: View {
 
 /// 左上角的返回和题目，摆法和 `SRRunScene` 里那条一样（那边是私有的，改了要跟着改）。
 private struct StoryRunDuelBar: View {
+    let palette: Palette
     @ObservedObject var director: SRDuelDirector
 
     var body: some View {
-        HStack(spacing: StoryBarLayout.gap) {
+        HStack(spacing: StoryBarLayout.titleGap) {
             Button { director.retreat(to: nil) } label: {
-                Image(systemName: "chevron.backward").font(.system(size: 17, weight: .semibold))
-                    .frame(width: StoryBarLayout.hit, height: StoryBarLayout.hit)
-                    .modifier(StoryBarGlass(shape: Circle(), touch: true))
-                    .contentShape(Circle())
+                StoryBackMark(face: StoryBackFace(look: Look(rawValue: director.look.rawValue)!, palette: palette), ink: Color(duel: director.ink.ink)).padding(1).contentShape(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("返回")
             Text("最后一件失物").font(.custom("PingFangSC-Semibold", fixedSize: 14.5)).lineLimit(1).duelTitleShadow(director.ink).accessibilityAddTraits(.isHeader)
         }
         .foregroundStyle(Color(duel: director.ink.ink))
-        .duelTopShade(director.ink, side: StoryBarLayout.side)
-        .padding(.horizontal, StoryBarLayout.side)
-        .padding(.top, StoryBarLayout.above)
+        .duelTopShade(director.ink, side: StoryBackFace.left - 1)
+        // 看得见的返回钮是 42，点得到的是 44，两边各多 1
+        .padding(.horizontal, StoryBackFace.left - 1)
+        .padding(.top, StoryBackFace.top - 1)
         .opacity(director.isOut ? 0 : 1)
         .allowsHitTesting(!director.isOut)
     }
@@ -623,7 +622,7 @@ private struct StoryRunDuelBench: View {
             if run.cell.showsPage { page.groundFold(run.fold, look: DGLook(run.context.look), camera: SRRunScene.camera(screen)).offset(y: -top) }
             if !run.isGone, let kit = run.kit, let director = run.director {
                 (layers ?? StoryRunDuelView.real)(run, kit, director, $isHolding)
-                StoryRunDuelBar(director: director)
+                StoryRunDuelBar(palette: run.context.palette, director: director)
             }
         }
         .background { StoryRunProbe(halt: run.halt) }

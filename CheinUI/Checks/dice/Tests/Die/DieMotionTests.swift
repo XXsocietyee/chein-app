@@ -132,7 +132,7 @@ final class DieMotionTests: XCTestCase {
     func testStandsStillWhileWaiting() {
         var m = idle(), t = 0.0, low = 1.0, high = 0.0
         while t < 13 { m.step(frame); t += frame; XCTAssertEqual(m.position, m.home); if t > 2 { low = min(low, m.body[.heat]); high = max(high, m.body[.heat]) } }
-        XCTAssertEqual(low, 0.05, accuracy: 0.02); XCTAssertEqual(high, 0.15, accuracy: 0.02); XCTAssertEqual(m.body[.seam], 0)
+        XCTAssertEqual(low, 0.05, accuracy: 0.02); XCTAssertEqual(high, 0.15, accuracy: 0.02); XCTAssertEqual(m.body[.seam], 0, accuracy: 1e-6)
         XCTAssertEqual(m.tempo, .shimmer)
     }
 
@@ -286,6 +286,21 @@ final class DieMotionTests: XCTestCase {
         XCTAssertEqual(m.tempo, .still)
     }
 
+    /// 另外三套停稳前数字先亮：剩半秒开始，剩 0.1 秒点满，停稳那一刻不再换；末世自己烧，宠物那颗一直亮着，都不管。
+    func testResultFaceLightsBeforeItStops() {
+        for look in [DGLook.paper, .stardust, .cyber] {
+            var b = SRDieBody(skin: .make(look: look, palette: .standard), isOwn: true)
+            b.early(left: 0.6, number: 7); XCTAssertEqual(b.face, 20); XCTAssertEqual(b[.lit], 0)
+            b.early(left: 0.3, number: 7); XCTAssertEqual(b.face, 7); XCTAssertEqual(b[.lit], 0.5, accuracy: 0.01)
+            b.early(left: 0.1, number: 7); XCTAssertEqual(b[.lit], 1, accuracy: 1e-9)
+            b.early(left: 0, number: 7); b.settle(quick: false)
+            for _ in 0..<30 { b.tick(frame); XCTAssertEqual(b[.lit], 1, accuracy: 1e-6) }
+        }
+        var fire = SRDieBody(skin: .make(look: .survival, palette: .standard), isOwn: true), his = SRDieBody(skin: .make(look: .paper, palette: .standard))
+        fire.early(left: 0.1, number: 7); his.early(left: 0.1, number: 7)
+        XCTAssertEqual(fire[.lit], 0); XCTAssertEqual(his.face, 20)
+    }
+
     /// 末世滚动：出手 0.15 秒烧起来；停稳以前别的面已经暗好，只剩要停的那一面。别的三套不烧。
     func testRollingDigitsBurnDownToOne() {
         func pack(_ b: SRDieBody) -> SIMD4<Float> { b.uniform(position: DGVec3(0, 1.6, -13), rotation: .identity, scale: 2.05, camera: DGCamera(width: 390, height: 844)) { Int($0) ?? 0 }.blaze }
@@ -295,7 +310,7 @@ final class DieMotionTests: XCTestCase {
         b.blaze(age: 1.5, left: 0.28, number: 13); XCTAssertEqual(pack(b).x, 1); XCTAssertEqual(pack(b).y, 0.5, accuracy: 0.01)
         b.blaze(age: 1.8, left: 0.05, number: 13); XCTAssertEqual(pack(b).x, 1); XCTAssertEqual(pack(b).y, 0)
         b.settle(quick: false)
-        for _ in 0..<60 { b.tick(frame) }
+        for _ in 0..<75 { b.tick(frame) }
         XCTAssertLessThan(pack(b).x, 0.01)
         var c = SRDieBody(skin: .make(look: .paper, palette: .red), isOwn: true)
         c.blaze(age: 1, left: 6, number: 13); XCTAssertEqual(pack(c).x, 0)

@@ -279,6 +279,7 @@ struct SRDieMotion: Sendable {
             }
             // 差一点就停稳：20 那一面先压黑，数字已经亮着。
             if p.face == 20 && flight > p.duration - 0.13 { body.turn(to: 20); body.want(.twenty, 1, 30) }
+            body.early(left: p.duration - flight, number: p.face)
             if flight >= p.duration { land(p.face, p.pose(at: p.duration)) }
         } else if let l = loop {
             let s = l.pose(at: flight)

@@ -26,7 +26,8 @@ final class SRPetBodyTests: XCTestCase {
     }
 
     func testSourceIsOnePlace() {
-        XCTAssertEqual(SRPetSource.url(.douya, .cheer, .stage).absoluteString, SRPetSource.base + "douya/cheer@stage.webp")
+        XCTAssertEqual(SRPetSource.url(.douya, .cheer, .stage).absoluteString, SRPetSource.base + "pets5-1/douya/cheer@stage.webp")
+        XCTAssertEqual(SRPetSource.url(.peng, .cheer, .stage).absoluteString, SRPetSource.base + "pets5-2/peng/cheer@stage.webp", "重新出过的那几张在另一个文件夹")
         var all: Set<URL> = []
         for p in DGPet.allCases { for c in DGPetClip.allCases { all.insert(SRPetSource.url(p, c, .stage)); all.insert(SRPetSource.url(p, c, .small)) }; all.insert(SRPetSource.still(p, .stage)); all.insert(SRPetSource.still(p, .small)) }
         XCTAssertEqual(all.count, 140, "和上传的 140 张对得上")

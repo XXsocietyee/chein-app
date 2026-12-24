@@ -23,11 +23,11 @@ struct SRPetDye: Equatable, Sendable {
         return look != .cyber && (max(c.x, c.y, c.z) + min(c.x, c.y, c.z)) / 2 > 0.5 ? 0.06 : 0.26
     }
 
-    /// 排成着色器要的样子，位置和 SRWinShader 那张表一致：3 4 5 6 7 8 12 19 20 21 23。
+    /// 排成着色器要的样子，一共 24 格，位置和 SRWinShader 那张表一致：3 4 5 6 7 8 12 19 20 21 23。
     static func slots(_ a: Lamp, _ b: Lamp, dark: Double, pose: SRWinPetPose, spot: DGGround, camera: DGCamera, pixelsPerPoint: Double) -> [SIMD4<Float>] {
         func f(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> SIMD4<Float> { SIMD4(Float(a), Float(b), Float(c), Float(d)) }
         let foot = camera.project(spot)
-        var v = [SIMD4<Float>](repeating: .zero, count: SRWinShader.slots)
+        var v = [SIMD4<Float>](repeating: .zero, count: 24)
         v[3] = f(0, 0, camera.width, camera.height)
         v[4] = f(a.place.x, a.place.y, a.place.z, a.power); v[5] = f(b.place.x, b.place.y, b.place.z, b.power)
         // 宠物那张图一直朝着人，站在边上时跟着转一点

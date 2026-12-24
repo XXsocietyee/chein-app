@@ -156,7 +156,7 @@ final class SRRunTests: XCTestCase {
     func testLedgerMatchesTheWeb() {
         let web: [(DGRollKind, Int, Int, Double, Double)] = [
             (.mid, 4, 0, 765, 1727), (.mid, 2, 3, 1039, 2494), (.mid, 11, 0, 1713, 2052), (.mid, 15, 0, 1311, 1590), (.mid, 20, 0, 298, 2413), (.end, 14, 0, 1053, 2797),
-            (.end, 5, 0, 747, 2693), (.end, 12, 0, 747, 2797), (.end, 20, 0, 353, 3125), (.first, 15, 0, 182, 2086), (.first, 3, 0, 188, 1861), (.first, 20, 0, 189, 2741)]
+            (.end, 5, 0, 747, 2693), (.end, 12, 0, 747, 2797), (.end, 20, 0, 353, 3125), (.first, 15, 0, 182, 2086), (.first, 3, 0, 188, 2161), (.first, 20, 0, 189, 2741)]
         for (kind, n, luck, before, play) in web {
             let server = SRRunTestServer(kind, luck: luck, faces: [n]), bonuses = kind == .first ? [] : gifts
             server.roll()

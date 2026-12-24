@@ -1,5 +1,6 @@
 #if canImport(UIKit)
 import CheinDesign
+import SRCore
 import SRStory
 import SwiftUI
 
@@ -117,12 +118,9 @@ private struct SRRunBar: View {
     let isHolding: Bool, act: () -> Void
 
     var body: some View {
-        HStack(spacing: StoryBarLayout.gap) {
+        HStack(spacing: StoryBarLayout.titleGap) {
             Button(action: act) {
-                Image(systemName: "chevron.backward").font(.system(size: 17, weight: .semibold))
-                    .frame(width: StoryBarLayout.hit, height: StoryBarLayout.hit)
-                    .modifier(StoryBarGlass(shape: Circle(), touch: true))
-                    .contentShape(Circle())
+                StoryBackMark(face: StoryBackFace(look: Look(rawValue: look.rawValue)!, palette: Palette(rawValue: palette.rawValue)!), ink: Color(duel: director.ink.ink)).padding(1).contentShape(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("返回")
@@ -130,9 +128,10 @@ private struct SRRunBar: View {
             if !title.isEmpty { Text(title).font(.custom("PingFangSC-Semibold", fixedSize: 14.5)).lineLimit(1).duelTitleShadow(director.ink).accessibilityAddTraits(.isHeader) }
         }
         .foregroundStyle(Color(duel: director.ink.ink))
-        .duelTopShade(director.ink, side: StoryBarLayout.side)
-        .padding(.horizontal, StoryBarLayout.side)
-        .padding(.top, StoryBarLayout.above)
+        .duelTopShade(director.ink, side: StoryBackFace.left - 1)
+        // 看得见的返回钮是 42，点得到的是 44，两边各多 1
+        .padding(.horizontal, StoryBackFace.left - 1)
+        .padding(.top, StoryBackFace.top - 1)
         .opacity(director.isOut ? 0 : 1)
         .allowsHitTesting(!director.isOut)
         .navigationBarBackButtonHidden(true)

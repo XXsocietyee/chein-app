@@ -80,6 +80,14 @@ struct SRDieBody: Sendable {
     }
     private var blazing = 0
 
+    /// 末世以外的三套滚着不烧：离停稳还剩半秒，要停的那一面开始压暗、数字先亮，剩 0.1 秒已经点满；停稳那一刻不再换。left 是还剩几秒。
+    mutating func early(left: Double, number: Int) {
+        guard isOwn, skin.kind != 2, left < 0.5 else { return }
+        let u = left <= 0 ? 1 : SRDieMath.ease((0.5 - left) / 0.4)
+        turn(to: number)
+        value[Lamp.lit.rawValue] = u; goal[Lamp.lit.rawValue] = u
+    }
+
     /// 停稳以后亮起来：先棱缝，再数字，再整面。
     mutating func settle(quick: Bool) {
         steps = []
@@ -168,7 +176,8 @@ struct SRDieBody: Sendable {
     var moving: Bool {
         if swing.isMoving || sweep > 0 && sweep < 1 { return true }
         if !steps.isEmpty || kicked > 0.01 || luckTime > 0 || morph < 1 || frontSpeed > 0 { return true }
-        for i in value.indices where abs(value[i] - goal[i]) > 0.004 { return true }
+        // 等着的时候里面的光慢慢呼吸，差的那一点不算在动，不然一直按最快的画。
+        for i in value.indices where abs(value[i] - goal[i]) > (i == Lamp.heat.rawValue ? 0.03 : 0.004) { return true }
         return false
     }
 
