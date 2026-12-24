@@ -44,11 +44,24 @@ class EventReportOpensTests(unittest.TestCase):
         self.assertIn('actions: reasons', host)
         self.assertIn('onClose: closeReasons', host)
 
-    def test_the_row_opens_the_step_and_a_reason_sends_the_report(self):
-        self.assertRegex(self.share, r't\("举报活动", "Report event"\), role: \.destructive\) \{ tool = \.report \}')
+    def test_the_row_asks_a_guest_to_sign_in_and_opens_the_reasons_for_a_member(self):
+        self.assertRegex(self.share, r't\("举报活动", "Report event"\), role: \.destructive\) \{ askReport\(\) \}')
+        ask = body(self.share, 'private func askReport() {')
+        self.assertIn('L11LiveReport.step(CheinSafety.data)', ask)
+        self.assertIn('signIn()', ask)
+        self.assertIn('tool = .report', ask)
+        detail = code(L11 / 'L11LiveDetail.swift')
+        self.assertIn('L11LiveTools(request: shareRequest, tool: $tool, topic: topicOpener, signIn: { go(L11Dest("login")) })', detail)
+
+    def test_a_reason_sends_the_report_and_a_failure_is_said(self):
         reasons = body(self.share, 'private var reasons: [CheinPopupAction] {')
-        self.assertIn('report(reason.zh)', reasons)
-        self.assertIn('safety.report(.activity(id: id)', self.share)
+        self.assertIn('report(reason)', reasons)
+        send = body(self.share, 'private func report(_ reason: CheinCopy) {')
+        self.assertIn('await L11LiveReport.send(reason, id: id, safety: CheinSafety.data)', send)
+        self.assertIn('CheinSafety.failureText(result)', send)
+        self.assertNotIn('else { return }', send)
+        rule = body(self.share, 'static func send(')
+        self.assertIn('safety.report(.activity(id: number), reason: reason.zh', rule)
 
     def test_the_kit_host_waits_for_a_closing_menu(self):
         kit = code(KIT)
