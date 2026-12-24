@@ -191,5 +191,23 @@ class VoiceOverNamesAndDecoration(unittest.TestCase):
                                 .accessibilityHidden(true)""", text)
 
 
+class RowsStackAtLargestText(unittest.TestCase):
+    """Check 3: a title and its value stack at the accessibility sizes instead of squeezing side by side."""
+
+    STACK = "typeSize.isAccessibilitySize"
+
+    def _assert_stacks(self, text: str, start: str, end: str) -> None:
+        part = text[text.index(start):text.index(end, text.index(start))]
+        self.assertIn("@Environment(\\.dynamicTypeSize) private var typeSize", part)
+        self.assertIn(self.STACK, part)
+        self.assertIn("AnyLayout(VStackLayout(", part)
+
+    def test_journey_report_row(self) -> None:
+        self._assert_stacks(read(L05 / "JourneyReportScrubber.swift"), "struct JourneyReportRow: View", "struct JourneyReportNodeRow")
+
+    def test_l05_cell(self) -> None:
+        self._assert_stacks(read(L05 / "Chrome.swift"), "struct L05Cell: View", "if let action {")
+
+
 if __name__ == "__main__":
     unittest.main()
