@@ -496,9 +496,9 @@ struct L08DragSheet<Content: View>: View {
     var full: Bool = false
     var cover: Bool = false
     var dismissTitle: CheinCopy? = nil
-    /// An untitled sheet that brings no close of its own: the kit close at the leading edge, and a body that
-    /// scrolls when large text makes it taller than the sheet (and sizes a medium sheet to its content).
-    var closes: Bool = false
+    /// An untitled sheet whose body scrolls when large text makes it taller than the sheet (and sizes a medium sheet
+    /// to its content). No ✕: the approved sheets start with their own title (`<h4>`), so they close by the grabber.
+    var scrolls: Bool = false
     var onDismiss: () -> Void
     @ViewBuilder var content: () -> Content
 
@@ -514,12 +514,8 @@ struct L08DragSheet<Content: View>: View {
     @ViewBuilder private var sheet: some View {
         if let dismissTitle {
             L08TitledSheet(title: dismissTitle, onClose: onDismiss, content: content)
-        } else if closes {
+        } else if scrolls {
             content()
-                .overlay(alignment: .topLeading) {
-                    CheinGlassClose(action: onDismiss)
-                        .padding(.horizontal, CheinSpace.side)
-                }
                 .cheinSheetBody()
         } else {
             content()
@@ -2110,7 +2106,7 @@ struct ClubCreatePage: View {
         .cheinHaptic(.success, trigger: successTicks)
         .cheinHaptic(.error, trigger: failTicks)
         .overlay {
-            L08DragSheet(presented: sheet != nil, closes: true, onDismiss: { sheet = nil }) {
+            L08DragSheet(presented: sheet != nil, scrolls: true, onDismiss: { sheet = nil }) {
                 imageSheet(heldSheet)
             }
         }
@@ -2978,7 +2974,7 @@ struct ClubEditPage: View {
             L08DragSheet(
                 presented: sheet != nil,
                 dismissTitle: heldSheet.id == "dissolve" ? CheinCopy(zh: "解散前待处理", en: "To do before disbanding") : nil,
-                closes: true,
+                scrolls: true,
                 onDismiss: { sheet = nil }
             ) {
                 editSheet(heldSheet)
