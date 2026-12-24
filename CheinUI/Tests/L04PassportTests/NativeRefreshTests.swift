@@ -24,7 +24,7 @@ import Testing
         #expect(body.contains("L04Copy.refreshFailed"), "\(page) does not say a failed pull")
     }
     #expect(L04Copy.refreshFailed.zh == "刷新失败，请重试")
-    #expect(L04Copy.refreshFailed.en == "Couldn't refresh. Try again.")
+    #expect(L04Copy.refreshFailed.en == "Couldn't refresh. Try again")
 }
 
 /// Source guard, check 7: on 探索目标 and 那年今日 the pull sits on the page's own scroll view, before the layers that

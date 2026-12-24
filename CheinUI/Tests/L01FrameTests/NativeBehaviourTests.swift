@@ -97,6 +97,6 @@ import Testing
 /// What a failed pull says on the frame's pages: the line of the club, team, project and publishing pages.
 @Test func failedPullSaysTryAgain() {
     #expect(L01PullKeep.refreshFailed.zh == "刷新失败，请重试")
-    #expect(L01PullKeep.refreshFailed.en == "Couldn't refresh. Try again.")
+    #expect(L01PullKeep.refreshFailed.en == "Couldn't refresh. Try again")
     #expect(L01HomeRefreshCopy.failed == L01PullKeep.refreshFailed)
 }

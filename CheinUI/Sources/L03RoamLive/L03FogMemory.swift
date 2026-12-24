@@ -3,7 +3,7 @@ import CheinRoute
 import CheinDesign
 
 // ui-1 lane fog-memory (design/ui1-1222 · ui1-play phone B2 「以前走亮的地方」).
-// The walk map's layers button and its 地图图层 sheet: two switches, 迷雾 (display only, recording goes on) and
+// The walk map's layers button and its 地图图层 sheet: one card of two switches, 迷雾 (display only, recording goes on) and
 // 已点亮的区域 (earlier walks' tiles, drawn one step darker than today's walk by the app's map surface).
 // Both switches are stored on this phone only (UserDefaults), never synced or sent.
 // This is the personal footprint on the roam map. The city fog game is something else and is not touched here.
@@ -42,10 +42,10 @@ struct L03FogLayersButton: View {
     }
 }
 
-/// 地图图层: the same sheet as the city map's layers sheet (`RoamMapView.layersSheet`, proto roam.js `layers:`):
-/// title in the bar, plain switch rows without a second line, then the footer 关掉迷雾就能看到整座城.
-/// Only the layers the live walk map really reads are listed (迷雾 and 已点亮的区域); the walk map has no switch for
-/// 据点, 街区名 or 路线, so those rows are not shown here. The sheet is as tall as its content.
+/// 地图图层: the city map's layers sheet (proto roam.js `layers:`): title in the bar, one card (`.group`) of plain switch
+/// rows, then the footer 关掉迷雾就能看到整座城 under the card. The HTML lists 迷雾, 据点, 街区名, 路线; the live walk
+/// map (`App/CheinDataL03RoamLiveLive.swift`) reads only 迷雾 and 已点亮的区域, so 据点, 街区名 and 路线 are left out
+/// (a switch without effect is not offered) and 已点亮的区域 stays the last row. The sheet is as tall as its content.
 struct L03MapDisplaySheet: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.dismiss) private var dismiss
@@ -55,17 +55,22 @@ struct L03MapDisplaySheet: View {
 
     var body: some View {
         L03SheetNav {
-            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                row(L03Text.fog, on: $fog)
-                    .accessibilityIdentifier("roam.mapDisplay.fog")
-                row(L03FogText.earlier, on: $earlier)
-                    .accessibilityIdentifier("roam.mapDisplay.earlier")
+            VStack(alignment: .leading, spacing: CheinRadius.s) {
+                L03CardGroup {
+                    row(L03Text.fog, on: $fog)
+                        .accessibilityIdentifier("roam.mapDisplay.fog")
+                    L03CardDivider()
+                    row(L03FogText.earlier, on: $earlier)
+                        .accessibilityIdentifier("roam.mapDisplay.earlier")
+                }
+                // `.group-foot`: under the card, on the rows' text edge.
                 Text(L03Text.fogFoot.text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()
+                    .padding(.horizontal, CheinSpace.side + CheinSpace.bannerInset)
             }
-            .padding(CheinSpace.side)
+            .padding(.vertical, CheinSpace.side)
             .frame(maxWidth: .infinity, alignment: .leading)
             .l03SheetBody(L03Text.layers.text(lang)) { dismiss() }
         }
@@ -75,16 +80,16 @@ struct L03MapDisplaySheet: View {
         .cheinHaptic(.selection, trigger: flips)
     }
 
-    /// One plain row, as `RoamMapView.layer`: the title only; the kit Toggle keeps the switch trait for VoiceOver.
+    /// One plain row of the card (`.§toggle-row`): the title only; the kit Toggle keeps the switch trait for VoiceOver.
     private func row(_ title: CheinCopy, on: Binding<Bool>) -> some View {
         Toggle(isOn: on) {
             Text(title.text(lang))
-                .font(.chein(.body))
+                .font(.chein(.body, weight: .medium))
                 .foregroundStyle(CheinColor.textPrimary)
                 .l03Fit()
         }
         .toggleStyle(CheinToggleStyle())
-        .frame(minHeight: CheinSpace.rowHeight)
+        .modifier(L03CardRow())
     }
 }
 

@@ -233,7 +233,6 @@ struct VideoBountyPage: View {
             case "loading", "error", "empty", "missing-param", "submitting", "normal", "invalid", "submit-error", "appeal":
                 if phase != "missing-param" && !(live && link == nil) {
                     form.l16GrowRise(0)
-                        .padding(.top, -4)
                 }
                 L16BountyTabs(titles: [
                     CheinCopy(zh: "我的投稿", en: "My submissions"),
@@ -259,7 +258,6 @@ struct VideoBountyPage: View {
         .refreshable { if phase != "submitting" { await loadLive(refreshing: true) } }
         // The link and group fields: a scroll closes the keyboard.
         .scrollDismissesKeyboard(.interactively)
-        .padding(.top, -6)
         .l16Sheet(isPresented: $rules) {
             L16Sheet(title: CheinCopy(zh: "视频悬赏规则", en: "Video bounty rules"), fits: true, onConfirm: { rules = false }) {
                 Text(CheinCopy(zh: "拍摄主题路线的短视频并公开发布，提交视频页链接。审核通过后，按统计窗口内的有效播放量计算应计奖励。同一原视频在多个平台发布时，请填写同一个分组。", en: "Shoot a short video of the theme route and post it publicly, then submit the video page link. After approval, rewards are calculated from valid views in the stats window. If the same original video is posted on several platforms, enter the same group.").text(lang))
@@ -607,13 +605,8 @@ struct VideoBountyPage: View {
     /// 申诉 note sheet (app VideoBountyAppealSheet: required, at most 140 characters).
     private var appealSheet: some View {
         let trimmed = appealNote.trimmingCharacters(in: .whitespacesAndNewlines)
-        return L16Sheet(
-            title: CheinCopy(zh: "申诉", en: "Appeal"),
-            fits: true,
-            ready: !trimmed.isEmpty && !appealBusy,
-            missing: CheinCopy(zh: "请写下申诉理由", en: "Write the reason for your appeal").text(lang),
-            onConfirm: { sendAppeal() }
-        ) {
+        // The approved sheet (`vbAppeal`) has one action, the 提交 button under the field: no ✓ in the head.
+        return L16Sheet(title: CheinCopy(zh: "申诉", en: "Appeal"), fits: true) {
             Text(CheinCopy(zh: "平台会重新审核这条投稿，结果以站内消息通知", en: "The platform will re-review this submission and notify you of the result by in-app message").text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)

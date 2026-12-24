@@ -385,7 +385,7 @@ struct RoamNearbyPage: View {
                     }
                 }
             }
-            .scrollClipDisabled()
+            // Pictures 27: the chips are clipped at the switch, so at larger text they scroll and never run under it.
             modeSwitch
         }
         .padding(.horizontal, CheinSpace.side)
@@ -466,8 +466,10 @@ struct RoamNearbyPage: View {
                 .foregroundStyle(on ? CheinColor.primaryText : CheinColor.textPrimary.opacity(0.6))
                 .frame(width: 34, height: 31)
                 .background(on ? CheinColor.primaryFill : Color.clear, in: Capsule())
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
+                // `.xcxn-mode`: two 34 pt thumbs, so the four chips fit beside it (pictures 27: 商家 lay under the
+                // switch). The target stays 44 x 44: the height through the frame, the width through the shape.
+                .frame(minHeight: CheinHit.minimum)
+                .contentShape(Rectangle().inset(by: -(CheinHit.minimum - 34) / 2))
         }
         .buttonStyle(L03L03MapPressStyle())
         .accessibilityLabel(label.text(lang))
