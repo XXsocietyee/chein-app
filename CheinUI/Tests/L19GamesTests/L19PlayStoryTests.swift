@@ -86,8 +86,8 @@ import Testing
     @Test func singleOptionIsPreselected() {
         let one = L19StoryForkRead(stationID: 1, title: "", body: "", options: [L19StoryForkOption(id: "a", text: "A")])
         let two = L19StoryForkRead(stationID: 1, title: "", body: "", options: [L19StoryForkOption(id: "a", text: "A"), L19StoryForkOption(id: "b", text: "B")])
-        #expect(L19StoryForkSheet.preselected(one) == "a")
-        #expect(L19StoryForkSheet.preselected(two) == nil)
+        #expect(L19StoryForkCard.preselected(one) == "a")
+        #expect(L19StoryForkCard.preselected(two) == nil)
     }
 
     // Review 1222, point 1: an ended branch is no longer a fork (station page, base task open, no entry card); a branch
@@ -129,12 +129,72 @@ import Testing
         let options = [L19StoryForkOption(id: "a", text: "A"), L19StoryForkOption(id: "b", text: "B")]
         let known = L19StoryForkRead(stationID: 1, title: "", body: "", options: options, unsettled: true, sentOptionID: "b")
         #expect(L19StoryForkPresentation.of(known) == .card(locked: true))
-        #expect(L19StoryForkSheet.preselected(known) == "b")
+        #expect(L19StoryForkCard.preselected(known) == "b")
         let unknown = L19StoryForkRead(stationID: 1, title: "", body: "", options: options, unsettled: true)
-        #expect(L19StoryForkSheet.preselected(unknown) == nil)
+        #expect(L19StoryForkCard.preselected(unknown) == nil)
         let gone = L19StoryForkRead(stationID: 1, title: "", body: "", options: options, unsettled: true, sentOptionID: "c")
-        #expect(L19StoryForkSheet.preselected(gone) == nil)
+        #expect(L19StoryForkCard.preselected(gone) == nil)
         let single = L19StoryForkRead(stationID: 1, title: "", body: "", options: Array(options.prefix(1)), unsettled: true)
-        #expect(L19StoryForkSheet.preselected(single) == nil)
+        #expect(L19StoryForkCard.preselected(single) == nil)
+    }
+
+    // games-1224: a fork that is not done goes to the centred card; every other station (a done fork, a plain
+    // station, a stop with no read) to its sheet. Never both at once.
+    @Test func openForkGoesToTheCardEveryOtherStationToTheSheet() {
+        func station(fork: Bool, done: Bool) -> L19PlayStation {
+            L19PlayStation(id: 1, name: "", address: "", story: "", passed: "", done: done, locked: false, lockReason: nil, fork: fork)
+        }
+        #expect(L19LiveStopFlow.route(for: station(fork: true, done: false)) == .card)
+        #expect(L19LiveStopFlow.route(for: station(fork: true, done: true)) == .sheet)
+        #expect(L19LiveStopFlow.route(for: station(fork: false, done: false)) == .sheet)
+        #expect(L19LiveStopFlow.route(for: nil) == .sheet)
+        let stop = L19LiveStopRef(id: 1)
+        var card = L19LiveStopFlow()
+        card.opened(stop, station: station(fork: true, done: false))
+        #expect(card.card(stop) == stop)
+        #expect(card.sheet(stop) == nil)
+        var sheet = L19LiveStopFlow()
+        sheet.opened(stop, station: station(fork: false, done: false))
+        #expect(sheet.card(stop) == nil)
+        #expect(sheet.sheet(stop) == stop)
+        #expect(!sheet.showsStationPage(stop))
+        // Closing the card without a choice is the real end, once; nothing follows.
+        card.cardLeaves(.closed)
+        #expect(card.card(stop) == nil && card.sheet(stop) == nil)
+        #expect(card.dismissed(stop) == 1)
+        #expect(card.shown == nil)
+        #expect(card.dismissed(nil) == nil)
+    }
+
+    // games-1224: the station's own page (branch ended, 这一站的其他内容) opens as a sheet only after the card's
+    // cover has gone, for the same stop; the stop ends once, when that sheet closes.
+    @Test func stationPageFollowsAfterTheCardClosed() {
+        let stop = L19LiveStopRef(id: 4)
+        let fork = L19PlayStation(id: 4, name: "", address: "", story: "", passed: "", done: false, locked: false, lockReason: nil, fork: true)
+        var flow = L19LiveStopFlow()
+        flow.opened(stop, station: fork)
+        #expect(flow.card(stop) == stop)
+        flow.cardLeaves(.stationPage)
+        // While the card's cover goes away nothing else is presented.
+        #expect(flow.card(stop) == nil)
+        #expect(flow.sheet(stop) == nil)
+        // The cover has gone: not the end; the station page follows.
+        #expect(flow.dismissed(stop) == nil)
+        #expect(flow.card(stop) == nil)
+        #expect(flow.sheet(stop) == stop)
+        #expect(flow.showsStationPage(stop))
+        // A read that changes meanwhile does not swap the open presentation.
+        flow.opened(stop, station: fork)
+        #expect(flow.sheet(stop) == stop)
+        // The station page closes (liveStop nil): the real end, once.
+        #expect(flow.sheet(nil) == nil)
+        #expect(flow.dismissed(nil) == 4)
+        #expect(flow.dismissed(nil) == nil)
+        // Closed while the card was leaving for the page: the page does not open for a closed stop.
+        var closed = L19LiveStopFlow()
+        closed.opened(stop, station: fork)
+        closed.cardLeaves(.stationPage)
+        #expect(closed.dismissed(nil) == 4)
+        #expect(closed.sheet(stop) == nil)
     }
 }

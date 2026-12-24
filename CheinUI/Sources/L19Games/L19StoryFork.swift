@@ -102,11 +102,148 @@ public struct L19StoryDecision: Sendable, Equatable {
     }
 }
 
-/// The fork as a system sheet: Close leading, the step title in the middle, the server's text, the options and 确认选择.
-struct L19StoryForkSheet: View {
+/// How the fork card goes away. It fades out first (`L19StoryForkCard.leave`); then its presenter takes the cover away.
+enum L19StoryForkExit: Equatable {
+    /// Close, the escape gesture or a tap on the dark area: nothing is sent, the entry card stays in the story.
+    case closed
+    /// The branch has ended, or the player asked for 这一站的其他内容: the station's own page follows as a sheet,
+    /// once the card has gone.
+    case stationPage
+}
+
+/// proto play-story.js A1 (`.ps1-shd`, `.ps1-fk`, `.ps1-op`, `.ps1-go`, `.ps1-note`) in numbers.
+enum L19StoryForkLayout {
+    /// `.ps1-shd`: the story behind, black at 60 %.
+    static let dim = 0.6
+    /// `.ps1-fk` left / right 18.
+    static let side: CGFloat = 18
+    /// `.ps1-fk` border-radius 28 (continuous).
+    static let corner = CheinRadius.l
+    /// `.ps1-fk` padding 12 / 14 / 16.
+    static let top: CGFloat = 12
+    static let inset: CGFloat = 14
+    static let bottom: CGFloat = 16
+    /// `.ps1-fk p` padding 14 above and under the server's text.
+    static let text: CGFloat = 14
+    /// `.ps1-op` gap 10.
+    static let optionGap: CGFloat = 10
+    /// `.ps1-op button` min-height 52, radius 18, `.on` ring 3, the others at half strength.
+    static let optionHeight = CheinSpace.cta
+    static let optionCorner: CGFloat = 18
+    static let ring: CGFloat = 3
+    static let dimmed = 0.5
+    /// `.ps1-go` margin-top 14.
+    static let button: CGFloat = 14
+    /// The card's fade-out before the cover goes (as the invitation card, `L01InviteTiming.close`).
+    static let leave = Duration.milliseconds(220)
+}
+
+/// Which presentation shows `L19Session.liveStop`, the one source of truth for an open station. The route is decided
+/// when the stop opens and kept until it closes, so a read that changes under an open card never swaps it for a
+/// sheet: a fork that is not done opens the centred card, every other station its sheet as before. The station's own
+/// page asked for from the card (branch ended, 这一站的其他内容) opens as a sheet only after the card's cover has gone,
+/// so two presentations are never on screen together and the station page is never lost.
+struct L19LiveStopFlow: Equatable {
+    enum Route: Equatable {
+        /// The fork card (a clear full-screen cover, `l19ForkCover`).
+        case card
+        /// The station sheet (L19LiveKitSheet or L19LiveStopSheet), as before.
+        case sheet
+        /// The station's own page (L19LiveKitSheet), after the card.
+        case stationPage
+    }
+
+    struct Shown: Equatable {
+        let id: Int
+        var route: Route
+        /// The card is on its way out; what follows it.
+        var leaving: L19StoryForkExit?
+    }
+
+    private(set) var shown: Shown?
+
+    /// A fork that is not done goes to the card; every other station (and a stop with no read) to the sheet.
+    static func route(for station: L19PlayStation?) -> Route {
+        if let station, station.fork, !station.done { return .card }
+        return .sheet
+    }
+
+    /// `liveStop` changed: a stop opens when nothing is shown. A change while something is shown takes that
+    /// presentation away first (`card` / `sheet` answer nil); the next stop opens in `dismissed`'s caller.
+    mutating func opened(_ stop: L19LiveStopRef?, station: L19PlayStation?) {
+        guard shown == nil, let stop else { return }
+        shown = Shown(id: stop.id, route: Self.route(for: station))
+    }
+
+    /// The item of the card's cover.
+    func card(_ stop: L19LiveStopRef?) -> L19LiveStopRef? {
+        guard let stop, let shown, shown.id == stop.id, shown.route == .card, shown.leaving == nil else { return nil }
+        return stop
+    }
+
+    /// The item of the station sheet (also the station page after the card).
+    func sheet(_ stop: L19LiveStopRef?) -> L19LiveStopRef? {
+        guard let stop, let shown, shown.id == stop.id, shown.route != .card else { return nil }
+        return stop
+    }
+
+    /// The sheet shows the station's own page (it follows the card).
+    func showsStationPage(_ stop: L19LiveStopRef) -> Bool {
+        shown?.id == stop.id && shown?.route == .stationPage
+    }
+
+    /// The card has faded out: its cover goes now; `dismissed` then opens what follows.
+    mutating func cardLeaves(_ exit: L19StoryForkExit) {
+        guard shown?.route == .card else { return }
+        shown?.leaving = exit
+    }
+
+    /// The card's cover or the sheet has gone. Returns the id of the stop that ended (its `onDismiss` work runs
+    /// once, now), or nil when the station's page follows the card for the same stop.
+    mutating func dismissed(_ stop: L19LiveStopRef?) -> Int? {
+        guard let current = shown else { return nil }
+        if current.route == .card, current.leaving == .stationPage, let stop, stop.id == current.id {
+            shown = Shown(id: current.id, route: .stationPage)
+            return nil
+        }
+        shown = nil
+        return current.id
+    }
+}
+
+extension View {
+    /// The fork card's presentation, the same way as the invitation card (`l01InviteCover` in L01Frame, which this
+    /// module may not import): a clear full-screen cover, so the card's own dim reaches over the status bar. The cover
+    /// comes and goes without the system slide (its item changes with animations disabled); the card fades and scales
+    /// itself in and out. macOS has no full-screen cover: a sheet there.
+    @ViewBuilder
+    func l19ForkCover<Item: Identifiable, Cover: View>(item: Binding<Item?>, onDismiss: @escaping () -> Void,
+                                                       @ViewBuilder cover: @escaping (Item) -> Cover) -> some View {
+        #if os(iOS)
+        fullScreenCover(item: item, onDismiss: onDismiss) { value in
+            cover(value).presentationBackground(.clear)
+        }
+        #else
+        sheet(item: item, onDismiss: onDismiss) { value in cover(value) }
+        #endif
+    }
+}
+
+/// Changes presentation state without the system's presentation animation.
+@MainActor func l19Instantly(_ change: () -> Void) {
+    var instant = Transaction()
+    instant.disablesAnimations = true
+    withTransaction(instant, change)
+}
+
+/// The fork as a centred card over the darkened story (proto play-story.js A1 `.ps1-shd` + `.ps1-fk`): Close leading,
+/// the step title in the middle, the server's text, the options and 确认选择. Shown through `l19ForkCover`.
+struct L19StoryForkCard: View {
     let stationID: Int
     /// CheinHost / previews only (`L19StoryHostPage`): a fixed read instead of the live one; nothing is sent.
     var sample: L19StoryForkRead? = nil
+    /// Called once, after the card has faded out: the presenter takes the cover away (and opens the station page).
+    let finish: (L19StoryForkExit) -> Void
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -115,43 +252,77 @@ struct L19StoryForkSheet: View {
     @State private var busy = false
     @State private var note: Note?
     @State private var moved = 0
-    @State private var stationPage: AnyView?
+    @State private var shown = false
+    @State private var leaving = false
 
     enum Note: Equatable {
         case unknown, conflict, refused(String), unavailable
     }
 
     var body: some View {
-        if let stationPage {
-            // The branch ended; the station's page (base task) takes over in this same sheet.
-            L19LiveKitSheet(page: stationPage)
-        } else {
-            card
+        ZStack {
+            // `.ps1-shd`: a tap on the dark area closes, only while nothing is being sent. VoiceOver closes through
+            // Close and the escape gesture (the card is modal).
+            Button { if !busy { leave(.closed) } } label: {
+                CheinColor.ground.opacity(shown ? L19StoryForkLayout.dim : 0)
+                    .ignoresSafeArea()
+            }
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
+            // Centred, inside the safe area. Large text or many options: the card keeps its header and its button and
+            // its middle scrolls.
+            ViewThatFits(in: .vertical) {
+                card(scrolls: false)
+                card(scrolls: true)
+            }
+            .padding(.horizontal, L19StoryForkLayout.side)
+            .padding(.vertical, L19StoryForkLayout.side)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.92)
+            .opacity(shown ? 1 : 0)
+        }
+        .task { await reload() }
+        .sensoryFeedback(.success, trigger: moved)
+        .onAppear {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : CheinMotion.pop) { shown = true }
         }
     }
 
-    /// proto play-story.js `.ps1` A1: the title is a normal centred title in the bar (`CheinSheetRoot`, inline), and
-    /// the sheet is as tall as its text, options and button (`cheinSheetBody` + `cheinPresentation(.medium)`): 16 pt
-    /// from the text to the options, 10 pt between options, 14 pt to the button, 16 pt under it. Twelve options or
-    /// large text outgrow the sheet: it then opens large and scrolls, the button last.
-    private var card: some View {
-        CheinSheetRoot {
-            VStack(alignment: .leading, spacing: 14) {
+    /// `.ps1-fk`: the sheet colour, corner 28, padding 12 / 14 / 16; 14 pt to the button.
+    private func card(scrolls: Bool) -> some View {
+        VStack(spacing: 0) {
+            header
+            if scrolls {
+                ScrollView { content }
+                    .scrollBounceBehavior(.basedOnSize)
+            } else {
                 content
-                if case .loaded = load { footer }
             }
-            .padding(.horizontal, CheinSpace.side)
-            .padding(.bottom, CheinSpace.side)
-            .cheinSheetBody()
-            .background(CheinColor.sheet.ignoresSafeArea())
-            .navigationTitle(title)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { close }
+            if case .loaded = load {
+                footer.padding(.top, L19StoryForkLayout.button)
             }
         }
-        .cheinPresentation(.medium)
-        .task { await reload() }
-        .sensoryFeedback(.success, trigger: moved)
+        .padding(.top, L19StoryForkLayout.top)
+        .padding(.horizontal, L19StoryForkLayout.inset)
+        .padding(.bottom, L19StoryForkLayout.bottom)
+        .background(CheinColor.sheet, in: CheinRadius.continuous(L19StoryForkLayout.corner))
+        .shadow(color: CheinColor.ground.opacity(L19StoryForkLayout.dim), radius: 30, y: 24)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { leave(.closed) }
+        .accessibilityIdentifier("play.story.fork.card")
+    }
+
+    /// `.ps1-fk .hd`: Close leading (44 pt round), the title centred and bold, an empty 44 pt column trailing.
+    private var header: some View {
+        HStack(spacing: 0) {
+            CheinGlassClose { leave(.closed) }
+                .accessibilityIdentifier("play.story.fork.close")
+            L19Text(text: title, style: .body, weight: .bold, align: .center)
+                .accessibilityAddTraits(.isHeader)
+            Color.clear
+                .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                .accessibilityHidden(true)
+        }
     }
 
     private var title: String {
@@ -165,7 +336,7 @@ struct L19StoryForkSheet: View {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 160)
         case .empty:
-            // The sheet's state box (proto `stateBox`, as play-story's error state): icon, one short title, one button.
+            // The card's state box (proto `stateBox`, as play-story's error state): icon, one short title, one button.
             L19Empty(title: L19StoryForkCopy.unavailable.text(lang), detail: "", actionTitle: L19StoryForkCopy.close.text(lang),
                      icon: "arrow.triangle.branch") { dismiss() }
                 .accessibilityIdentifier("play.story.fork.empty")
@@ -184,15 +355,18 @@ struct L19StoryForkSheet: View {
         return false
     }
 
+    /// `.ps1-fk p` (padding 14 / 4) and `.ps1-op` (gap 10).
     private func fork(_ read: L19StoryForkRead) -> some View {
-        VStack(alignment: .leading, spacing: CheinSpace.side) {
+        VStack(alignment: .leading, spacing: L19StoryForkLayout.text) {
             if !read.body.isEmpty {
                 L19Text(text: read.body)
+                    .padding(.horizontal, 4)
             }
-            VStack(spacing: 10) {
+            VStack(spacing: L19StoryForkLayout.optionGap) {
                 ForEach(read.options) { option in optionRow(option) }
             }
         }
+        .padding(.top, L19StoryForkLayout.text)
     }
 
     private var footer: some View {
@@ -224,8 +398,9 @@ struct L19StoryForkSheet: View {
         }
     }
 
+    /// 这一站的其他内容: the card goes, then the station's page opens as a sheet (`L19LiveStopFlow`).
     private func openStationPage() {
-        if let page = model.liveStationPage(stationID) { stationPage = page }
+        if model.liveStationPage(stationID) != nil { leave(.stationPage) }
     }
 
     /// A full-width text row: the label on as many lines as it needs, at least 52 pt, white ring when selected.
@@ -238,10 +413,11 @@ struct L19StoryForkSheet: View {
             L19Text(text: option.text, style: .body, weight: .semibold)
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.vertical, 14)
-                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .background(CheinColor.raised, in: CheinRadius.continuous(18))
-                .overlay(CheinRadius.continuous(18).strokeBorder(CheinColor.textPrimary, lineWidth: selected ? 3 : 0))
-                .opacity(pick != nil && !selected ? 0.5 : 1)
+                .frame(maxWidth: .infinity, minHeight: L19StoryForkLayout.optionHeight, alignment: .leading)
+                .background(CheinColor.raised, in: CheinRadius.continuous(L19StoryForkLayout.optionCorner))
+                .overlay(CheinRadius.continuous(L19StoryForkLayout.optionCorner)
+                    .strokeBorder(CheinColor.textPrimary, lineWidth: selected ? L19StoryForkLayout.ring : 0))
+                .opacity(pick != nil && !selected ? L19StoryForkLayout.dimmed : 1)
         }
         .buttonStyle(.plain)
         .disabled(busy || locked)
@@ -250,16 +426,19 @@ struct L19StoryForkSheet: View {
         .accessibilityIdentifier("play.story.fork.option")
     }
 
-    @ViewBuilder private var close: some View {
-        if #available(iOS 26.0, macOS 26.0, *) {
-            Button(role: .close) { dismiss() }
-        } else {
-            Button(L19StoryForkCopy.notNow.text(lang)) { dismiss() }
+    /// Closing without choosing leaves the fork open; the live page shows its entry card.
+    private func dismiss() { leave(.closed) }
+
+    /// The card fades (and, without Reduce Motion, shrinks) out, then its presenter takes the cover away. Once only.
+    private func leave(_ exit: L19StoryForkExit) {
+        guard !leaving else { return }
+        leaving = true
+        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : CheinMotion.glass) { shown = false }
+        Task { @MainActor in
+            try? await Task.sleep(for: L19StoryForkLayout.leave)
+            finish(exit)
         }
     }
-
-    /// Closing without choosing leaves the fork open; the live page shows its entry card.
-    private func dismiss() { model.liveStop = nil }
 
     private func reload() async {
         if let sample {
@@ -272,7 +451,8 @@ struct L19StoryForkSheet: View {
         if case .loaded(let read) = next {
             switch L19StoryForkPresentation.of(read) {
             case .stationPage:
-                if let page = model.liveStationPage(stationID) { stationPage = page } else { dismiss() }
+                // The branch ended: the card goes and the station's page (base task) follows as a sheet.
+                leave(model.liveStationPage(stationID) != nil ? .stationPage : .closed)
                 return
             case .card(locked: true):
                 // An earlier choice is unsettled: show why, keep the options locked, offer only the exact retry. The
@@ -320,8 +500,8 @@ struct L19StoryForkSheet: View {
         busy = false
         switch outcome {
         case .moved:
-            // Read again: a choice that ended the branch opens the station page (base task) in this sheet; a branch
-            // that goes on shows its next step. Never a closed sheet with nothing to do.
+            // Read again: a choice that ended the branch hands over to the station page (base task); a branch that
+            // goes on shows its next step. Never a closed card with nothing to do.
             moved += 1
             pick = nil
             Task { await reload() }
@@ -408,13 +588,14 @@ enum L19StoryForkCopy {
 
 // MARK: - CheinHost pages (play-story, play-chapter)
 
-/// `--page play-story --state fork|chapter` and `--page play-chapter`: the fork sheet and the chapter page (with its
+/// `--page play-story --state fork|chapter` and `--page play-chapter`: the fork card and the chapter page (with its
 /// narration bar) on the design's sample (theme 一猫三主). Samples exist only in a Debug build and only where
 /// `CheinData.samplesAllowed` (CheinHost, previews); everywhere else these ids show 链接已失效.
 struct L19StoryHostPage: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
-    @State private var forkShown = true
+    /// The sample fork card (play-story@fork); opened once the chapter page is on screen.
+    @State private var forkShown: L19LiveStopRef?
 
     static let ids: Set<String> = ["play-story", "play-chapter"]
 
@@ -441,22 +622,18 @@ struct L19StoryHostPage: View {
     #if DEBUG
     @ViewBuilder private var sample: some View {
         if model.pageID == "play-story", model.state.hasPrefix("fork") {
-            // proto `.ps1-bg` + `.ps1-shd`: the story's photo, shaded, behind the fork. The app shows the story page
-            // there; the sample uses the chapter sample's picture (CheinAssets), never a black ground.
-            ZStack {
-                CheinColor.ground
-                CheinPicture(L19StorySamples.chapterPicture)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .accessibilityHidden(true)
-                CheinColor.ground.opacity(0.6)
-            }
-            .ignoresSafeArea()
-            .sheet(isPresented: $forkShown) {
-                L19StoryForkSheet(stationID: L19StorySamples.fork.stationID,
-                                  sample: model.state == "fork-one" ? L19StorySamples.forkOne : L19StorySamples.fork)
+            // proto `.ps1-bg` + `.ps1-shd`: the story behind the fork. The card draws the 60 % shade itself, over the
+            // chapter page with the chapter sample (as the live run, where the card opens over the story).
+            L19ChapterPage(chapter: L19StorySamples.chapter, samplePicture: L19StorySamples.chapterPicture)
+                .environmentObject(model)
+                .onAppear { l19Instantly { forkShown = L19LiveStopRef(id: L19StorySamples.fork.stationID) } }
+                .l19ForkCover(item: $forkShown, onDismiss: {}) { ref in
+                    L19StoryForkCard(stationID: ref.id,
+                                     sample: model.state == "fork-one" ? L19StorySamples.forkOne : L19StorySamples.fork) { _ in
+                        l19Instantly { forkShown = nil }
+                    }
                     .environmentObject(model)
-            }
+                }
         } else {
             L19ChapterPage(chapter: model.state == "no-audio" || model.state == "chapter-no-audio"
                            ? L19StorySamples.chapterNoAudio : L19StorySamples.chapter,
