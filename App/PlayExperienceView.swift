@@ -3500,7 +3500,7 @@ private struct PlayCouponToastOverlay: ViewModifier {
 
 /// The station page speaks a result when it arrives (VoiceOver): the author's pass line (else 对了) after an accepted
 /// answer, and the reason a wrong one was not taken. Arrive and scan stops press their stamp instead.
-enum PlayStationAnnouncement {
+@MainActor enum PlayStationAnnouncement {
     static func right(node: PlayNode?, mode: Int?, locale: Locale) -> String? {
         guard let node else { return nil }
         let task = PlayNodeTask.resolve(mode: mode, node: node)

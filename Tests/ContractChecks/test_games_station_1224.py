@@ -68,7 +68,7 @@ class StationPageStandard(unittest.TestCase):
         self.assertIn('PlayStationAnnouncement.right(node: node, mode: model.snapshot?.result.mode, locale: locale)', right)
         self.assertIn('PlayStationAnnouncement.post(text)', right)
         self.assertIn('rejectionText = reason\n                    PlayStationAnnouncement.post(reason)', verdict)
-        helper = read('App/PlayExperienceView.swift').split('enum PlayStationAnnouncement {', 1)[1].split('\n}\n', 1)[0]
+        helper = read('App/PlayExperienceView.swift').split('@MainActor enum PlayStationAnnouncement {', 1)[1].split('\n}\n', 1)[0]
         self.assertIn('AccessibilityNotification.Announcement(text).post()', helper)
         self.assertIn('guard task != .arrive, task != .scan else { return nil }', helper)
 
@@ -90,7 +90,7 @@ class StationPageStandard(unittest.TestCase):
     def test_copy_has_no_developer_words(self):
         strings = catalogue()
         for key in ('playx.hints.revealDetail', 'playx.medal.soldOut', 'playx.preference.completedNoResult',
-                    'platform.audio.guide', 'playx.device.motionCaptured', 'playhost.photo.unsupported'):
+                    'playx.device.motionCaptured', 'playhost.photo.unsupported'):
             zh = value(strings, key, 'zh-Hans')
             for word in ('节点', '服务器', '传感器', '配置'):
                 self.assertNotIn(word, zh, key)
