@@ -96,5 +96,31 @@ class CityPin(unittest.TestCase):
                          r'symbol == "mappin" \{\s*L01APin\(style: \.caption\)')
 
 
+class PartOne(unittest.TestCase):
+    """The last part of the pictures: account, badge, seat and photo pages."""
+
+    def test_home_city_row_has_the_drop_pin(self):
+        privacy = (SOURCES / "L15Account/PrivacyScreen.swift").read_text(encoding="utf-8")
+        self.assertIn('systemImage: "mappin", isOn: homeCityBinding', privacy)
+        row = (SOURCES / "L15Account/AccountSupport.swift").read_text(encoding="utf-8")
+        row = row.split("struct AccountToggleRow: View {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn('if systemImage == "mappin" { CheinPin(style: .body) }', row)
+
+    def test_the_badge_ring_is_open_at_the_bottom(self):
+        kit = (SOURCES / "L16Growth/L16BadgeWallKit.swift").read_text(encoding="utf-8")
+        ring = kit.split("struct L16BadgeWallRing: View {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("var dial: Double { 0.75 }", ring)
+        self.assertEqual(ring.count(".rotationEffect(.degrees(135))"), 2)
+
+    def test_seat_caption_is_centred(self):
+        seat = source("JourneySeatsLive.swift").split("struct L05LiveSeat: View {", 1)[1].split("\n}\n", 1)[0]
+        self.assertRegex(seat, r"L05Text\(copy: caption,[^\n]*align: \.center\)")
+
+    def test_photo_kit_has_the_filled_camera(self):
+        for name in ("Kits.swift", "L20PoiLive.swift"):
+            text = (SOURCES / "L20Play" / name).read_text(encoding="utf-8")
+            self.assertRegex(text, r'KitHead\(kicker: "拍照打卡", [^\n]*system: "camera\.fill"\)', name)
+
+
 if __name__ == "__main__":
     unittest.main()
