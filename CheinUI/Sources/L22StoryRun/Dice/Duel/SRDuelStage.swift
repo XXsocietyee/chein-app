@@ -29,7 +29,7 @@ struct SRDuelStage<Ground: View, Win: View, Pet: View, Die: View>: View {
             let size = CGSize(width: g.size.width + edge.leading + edge.trailing, height: g.size.height + edge.top + edge.bottom)
             ZStack(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
-                    SRDuelBack(scene: director.scene, ground: ground, win: win, pet: pet, die: die)
+                    SRDuelBack(scene: director.scene, kind: director.input.kind, ground: ground, win: win, pet: pet, die: die)
                         .accessibilityHidden(true)
                     SRDuelFront(director: director, size: size, picture: picture)
                 }
@@ -66,14 +66,21 @@ enum SRDuelSpace { static let name = "srduel" }
 /// 前四层。镜头每一帧都可能动，只有这几层跟着重算。
 private struct SRDuelBack<Ground: View, Win: View, Pet: View, Die: View>: View {
     @ObservedObject var scene: SRDuelSceneModel
+    let kind: DGRollKind
     let ground: (SRDuelScene) -> Ground, win: (SRDuelScene) -> Win, pet: (SRDuelScene) -> Pet, die: (SRDuelScene) -> Die
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        let camera = scene.value.camera, entry = scene.value.entry
+        let feet = camera.project(SRDuelLayout.home(camera)), drop = CGFloat(SRDuelLayout.entryDrop(entry, height: camera.height))
+        let grown = CGFloat(SRDuelLayout.entryScale(entry, height: camera.height, tall: SRRunSetup.petTall(kind: kind, camera: camera)))
+        return ZStack(alignment: .topLeading) {
             ground(scene.value)
             win(scene.value)
+            // 刚进来那半秒镜头还在收：宠物由小长大，和骰子一起升到位。地铺满全屏，不跟着挪，免得上边漏一条。
             pet(scene.value)
-            die(scene.value)
+                .scaleEffect(grown, anchor: UnitPoint(x: feet.x / max(1, camera.width), y: feet.y / max(1, camera.height)))
+                .offset(y: drop)
+            die(scene.value).offset(y: drop)
         }
     }
 }
@@ -224,6 +231,8 @@ private struct SRDuelWaiting: View {
 private struct SRDuelStarButton: View {
     @ObservedObject var director: SRDuelDirector
     let luck: Int
+    /// 从它出来那一刻开始数，头一下总是从原来大小鼓起来。
+    @State private var born = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -240,7 +249,7 @@ private struct SRDuelStarButton: View {
             }
             .buttonStyle(SRDuelPress())
             .accessibilityLabel("花光 \(luck) 颗幸运，再掷一次")
-            .scaleEffect(reduceMotion ? 1 : Self.beat(time.date.timeIntervalSinceReferenceDate))
+            .scaleEffect(reduceMotion ? 1 : Self.beat(max(0, time.date.timeIntervalSince(born))))
         }
         .opacity(director.isBusy ? 0.35 : 1)
         .disabled(director.isBusy)
