@@ -1,0 +1,243 @@
+import Foundation
+import Observation
+import CheinRoute
+import L05Journey
+
+/// batch 28: live data for the native journey-landing (`L05JourneyInviteData`), the page an invitation, gift or seat
+/// link opens. A thin adapter around the older `PlayerJourneyLandingModel` (`App/PlayerJourneyReadBindings.swift`):
+/// the same reads (`referral` / `gift`, then `choices`; a seat code is checked locally first), the same claims
+/// (`seatClaim`, `giftClaimLive` with the kept request id), in the same order and behind the same guards
+/// (`MPCommerceGate`, `AuthRequestBuilder.isValidToken`, `JourneySeatTokenFormat`). No new call, no Core change.
+///
+/// The link's values (`k`, `t`, `aid`, `tid`) stay in memory here: `NativeSessionLinkIntake` hands them over
+/// (`handOver`), the page takes them once when it opens (`l05TakeLanding`). They never go into a page's path or
+/// params and nothing here logs them. The slot is bound to the account the link arrived in and is emptied on
+/// sign-out or account switch (`clearHandOver`).
+@MainActor @Observable final class L05JourneyInviteLive: L05JourneyInviteData {
+    @ObservationIgnored private weak var session: AppSession?
+    @ObservationIgnored private var landing = L05HandOver<JourneyLandingLink>()
+    /// One source per session, as `mpParityPlayerReads()` keeps one for the old screens: its request store remembers
+    /// a claim whose answer is still unknown, so the next open offers 查询领取结果 first.
+    @ObservationIgnored private var source: JourneyLoopSource?
+    /// Observed by the open page: a link handed over while it is on screen is taken there.
+    private(set) var l05HandOvers = 0
+
+    init(session: AppSession) {
+        self.session = session
+    }
+
+    /// The account the slot is bound to; a guest has its own fixed key.
+    static func owner(_ session: AppSession?) -> String {
+        guard let id = session?.account?.id else { return "guest" }
+        return "account." + String(id)
+    }
+
+    private func journeySource() -> JourneyLoopSource? {
+        if let source { return source }
+        let made = session?.composition.playerJourneySource()
+        source = made
+        return made
+    }
+
+    /// Keeps a landing link for the page. False when the native page cannot serve it (no session or no journey
+    /// source in this build): the caller keeps the old sheet.
+    func handOver(_ link: JourneyLandingLink) -> Bool {
+        guard let session, journeySource() != nil else { return false }
+        landing.put(link, owner: Self.owner(session))
+        l05HandOvers += 1
+        return true
+    }
+
+    /// Sign-out or another account: whatever a link left behind is dropped.
+    func clearHandOver() {
+        landing.clear()
+    }
+
+    func l05TakeLanding() -> (any L05InviteLanding)? {
+        guard let session, let link = landing.take(owner: Self.owner(session)), let source = journeySource() else { return nil }
+        // Exactly what `fillingPlayerJourneyReads` builds for the old screen.
+        let model = PlayerJourneyLandingModel(link: link, source: source, token: { [weak session] in session?.token })
+        return L05InviteLandingLive(model: model, link: link, signedIn: { [weak session] in
+            guard let token = session?.token else { return false }
+            return AuthRequestBuilder.isValidToken(token)
+        })
+    }
+
+    /// `NativeSessionLinkIntake`: the native page for a landing link, with its values handed over in memory; nil
+    /// keeps the old sheet (no provider, a link the landing rules refuse, or no journey source).
+    static func request(for link: MiniProgramPageLink) -> CheinOpenRequest? {
+        guard link.page == "subpackageJourney/pages/landing/index",
+              let invite = CheinData.resolve(L05JourneyInviteData.self) as? L05JourneyInviteLive,
+              let landing = JourneyLandingLink(query: link.query),
+              invite.handOver(landing) else { return nil }
+        return CheinOpenRequest(page: "journey-landing")
+    }
+
+    /// Sign-out or account switch (`NativeSessionLinkIntake`).
+    static func accountChanged() {
+        (CheinData.resolve(L05JourneyInviteData.self) as? L05JourneyInviteLive)?.clearHandOver()
+    }
+}
+
+@MainActor enum L05JourneyInviteLiveRegistration {
+    static func register(_ session: AppSession) {
+        CheinData.register(L05JourneyInviteData.self, L05JourneyInviteLive(session: session))
+    }
+}
+
+/// One opened landing: the older model, read as the native page's values. `l05Live` reads `model.phase` (an
+/// `@Observable` property), so the page redraws whenever the model changes.
+@MainActor final class L05InviteLandingLive: L05InviteLanding {
+    private let model: PlayerJourneyLandingModel
+    private let link: JourneyLandingLink
+    private let signedIn: () -> Bool
+
+    init(model: PlayerJourneyLandingModel, link: JourneyLandingLink, signedIn: @escaping () -> Bool) {
+        self.model = model
+        self.link = link
+        self.signedIn = signedIn
+    }
+
+    var l05Live: L05LandingLive {
+        L05InviteLandingMapping.live(model.phase, link: link, target: model.target, signedIn: signedIn())
+    }
+
+    var l05SignInShown: Bool { PlayerJourneySignInBridge.shared.presented }
+
+    func l05Load() { model.load() }
+
+    func l05SelectMode(_ key: String) { model.selectMode(key) }
+
+    /// Only a claim (or the re-read of an unclear one), only signed in, never while one is on its way.
+    func l05Claim() {
+        guard signedIn(), case .ready(let content) = model.phase, !content.busy, !content.claimDone,
+              let primary = content.primary, primary.isClaim, L05InviteLandingMapping.claimOpen(primary, kind: link.kind) else { return }
+        model.primary()
+    }
+
+    /// The old screen's sign-in sheet with its reason. Unlike a claim tapped while signed out, it queues no claim:
+    /// after sign-in the page reads the landing again and the player taps the claim.
+    func l05SignIn() {
+        PlayerJourneySignInBridge.shared.request(reason: G1TJ.string(link.kind == .seat ? "g1tj.landing.signInSeat" : "g1tj.landing.signInGift"))
+    }
+}
+
+/// The old model's phase → the native page's values. Pure, so it is read the same way every time.
+enum L05InviteLandingMapping {
+    static func kind(_ kind: JourneyLandingLink.Kind) -> L05LandingKind {
+        switch kind {
+        case .referral: .referral
+        case .gift: .gift
+        case .seat: .seat
+        }
+    }
+
+    /// The old model's `claimAllowed`: a claim button is shown only where the claim can be sent.
+    static func claimOpen(_ primary: JourneyLandingPrimary, kind: JourneyLandingLink.Kind) -> Bool {
+        switch primary {
+        case .claimSeat: MPCommerceGate.seatClaimsEnabled
+        case .checkClaimResult: kind == .seat ? MPCommerceGate.seatClaimsEnabled : MPCommerceGate.journeyGiftClaimsEnabled
+        case .claimGift: MPCommerceGate.journeyGiftClaimsEnabled
+        case .view, .buyOwn, .enterRun: true
+        }
+    }
+
+    static func live(_ phase: JourneyLandingPhase, link: JourneyLandingLink, target: PlayerJourneyProjection.LandingTarget?,
+                     signedIn: Bool) -> L05LandingLive {
+        switch phase {
+        case .loading: return .loading
+        case .missing: return .missing
+        case .failed: return .failed
+        case .invalid(let reason, let success):
+            // `success` is a gift the server reports CLAIMED.
+            if success { return .giftClaimed }
+            if reason == PlayerJourneyProjection.landingStateText(kind: link.kind, state: "TOKEN_EXPIRED")
+                || (link.kind == .gift && reason == PlayerJourneyProjection.landingStateText(kind: .gift, state: "GIFT_EXPIRED")) {
+                return .expired
+            }
+            return .closed(reason)
+        case .ready(let content):
+            return .ready(ready(content, link: link, target: target, signedIn: signedIn))
+        }
+    }
+
+    static func ready(_ content: JourneyLandingContent, link: JourneyLandingLink, target: PlayerJourneyProjection.LandingTarget?,
+                      signedIn: Bool) -> L05LandingContent {
+        var facts: [L05LandingFact] = []
+        for fact in content.facts {
+            switch fact.kind {
+            case .inviteValid:
+                if !fact.value.isEmpty { facts.append(.inviteValid(fact.value)) }
+            case .signupClosed:
+                facts.append(.signupClosed)
+            case .claimBy:
+                if !fact.value.isEmpty { facts.append(.claimBy(fact.value)) }
+            case .seat:
+                // The seat row is drawn from the seat number itself (below), not from the old screen's formatted text.
+                break
+            }
+        }
+        if let seat = content.seatNo, !seat.isEmpty { facts.append(.seat(seat)) }
+        let primary: L05LandingPrimary? = content.primary.flatMap { old in
+            guard claimOpen(old, kind: link.kind) else { return nil }
+            return Self.primary(old)
+        }
+        let avatar = content.inviter?.avatarURL.flatMap { $0.scheme?.lowercased() == "https" ? $0.absoluteString : nil }
+        return L05LandingContent(
+            kind: kind(link.kind),
+            inviterName: content.inviter?.name,
+            inviterAvatar: avatar,
+            title: content.title,
+            facts: facts,
+            modes: content.tiles.map(mode),
+            activeMode: content.activeMode,
+            primary: primary,
+            busy: content.busy,
+            claimed: content.claimDone,
+            seatNo: content.seatNo,
+            actionError: content.actionError,
+            unconfirmed: content.primary == .checkClaimResult,
+            target: target.map { L05LandingTarget(isActivity: $0.isActivity, id: $0.id) },
+            activityID: link.activityID,
+            topicID: link.topicID,
+            signedIn: signedIn
+        )
+    }
+
+    static func primary(_ primary: JourneyLandingPrimary) -> L05LandingPrimary {
+        switch primary {
+        case .view: .view
+        case .claimGift: .claimGift
+        case .claimSeat: .claimSeat
+        case .checkClaimResult: .checkResult
+        case .buyOwn: .buyOwn
+        case .enterRun: .enterRun
+        }
+    }
+
+    static func mode(_ tile: JourneyModeTile) -> L05LandingMode {
+        let name: L05LandingMode.Name
+        switch tile.name {
+        case .together: name = .together
+        case .compete: name = .compete
+        case .solo: name = .solo
+        }
+        let note: L05LandingMode.Note?
+        switch tile.sub {
+        case .teamScore: note = .teamScore
+        case .rankAfter: note = .rankAfter
+        case nil: note = nil
+        }
+        let rules: [L05LandingRule] = tile.rules.map { rule in
+            let kind: L05LandingRule.Kind
+            switch rule.kind {
+            case .hint: kind = .hint
+            case .progress: kind = .progress
+            case .score: kind = .score
+            case .team: kind = .team
+            }
+            return L05LandingRule(kind: kind, on: rule.on, count: rule.kind == .team ? rule.teamText : nil)
+        }
+        return L05LandingMode(key: tile.key, name: name, note: note, reason: tile.reason, available: tile.available, rules: rules)
+    }
+}
