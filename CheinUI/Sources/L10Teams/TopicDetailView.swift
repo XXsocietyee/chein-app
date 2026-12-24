@@ -80,7 +80,10 @@ struct TopicDetailView: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if live { ctaBar }
+            // QA-150: inside a stack an absent bar takes no height.
+            VStack(spacing: 0) {
+                if live { ctaBar }
+            }
         }
         .topicSwipeBack(enabled: pile.isEmpty && dialog == nil) { router.back() }
         .overlay(alignment: .topTrailing) {
@@ -167,17 +170,7 @@ struct TopicDetailView: View {
         }
         .padding(.top, CheinRadius.s)
         .frame(maxWidth: .infinity)
-        .background {
-            LinearGradient(
-                stops: [
-                    .init(color: CheinPaper.ground.opacity(0), location: 0),
-                    .init(color: CheinPaper.ground, location: 0.4)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        }
+        .cheinBottomFade(overlapping: CheinRadius.s)
     }
 
     private var hero: some View {

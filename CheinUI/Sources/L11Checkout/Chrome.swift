@@ -1097,8 +1097,9 @@ struct L11SealSteps: View {
 }
 
 /// `R2.cta`: the bottom dock — 20 pt sides, 14 pt above, on a fade into the page ground.
-/// `solid`: for a stacked dock (checkout's consent line over 付款) the fade stays inside the 14 pt top padding and
-/// everything below it sits on the opaque ground, so scrolled content never shows through the upper row.
+/// The fade is the kit's `cheinBottomFade(overlapping: 14)`: clear over the first 36 pt, opaque ground below, so
+/// scrolled content never shows beside or under a row of the dock. `solid` (checkout's consent line over 付款) is
+/// kept for its callers and no longer draws differently.
 struct L11Dock<Content: View>: View {
     var solid: Bool
     @ViewBuilder var content: () -> Content
@@ -1113,30 +1114,9 @@ struct L11Dock<Content: View>: View {
             .padding(.horizontal, CheinPaperMetric.side)
             .padding(.top, 14)
             .padding(.bottom, 8)
-            .background {
-                if solid {
-                    VStack(spacing: 0) {
-                        LinearGradient(
-                            colors: [CheinPaper.ground.opacity(0), CheinPaper.ground],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: 14)
-                        CheinPaper.ground
-                    }
-                    .ignoresSafeArea(edges: .bottom)
-                } else {
-                    LinearGradient(
-                        stops: [
-                            .init(color: CheinPaper.ground.opacity(0), location: 0),
-                            .init(color: CheinPaper.ground, location: 0.36)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .ignoresSafeArea(edges: .bottom)
-                }
-            }
+            // K3: one bar for the app, the kit fade (clear over 36 pt, solid below) for both kinds, so no row can be
+            // read beside or under the buttons. `solid` no longer draws differently.
+            .cheinBottomFade(overlapping: 14)
     }
 }
 

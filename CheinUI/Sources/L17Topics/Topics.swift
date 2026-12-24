@@ -651,7 +651,7 @@ struct L17TopicDetail: View {
                     if edge != navEdge { navEdge = edge }
                 }
                 .onPreferenceChange(L17TdFrameKey.self) { frameBox.frames = $0 }
-                .l17BottomBar { dock }
+                .l17BottomBar(overlapping: 10) { dock }
             }
         }
         .coordinateSpace(.named(L17TdSpace.name))
@@ -1241,8 +1241,8 @@ struct L17TopicDetail: View {
         .padding(.horizontal, CheinSpace.side)
     }
 
-    /// `R2.cta`: ♡ glass circle and the primary capsule, pinned to the bottom safe area by `l17BottomBar` (system
-    /// scroll edge on iOS 26, a fade into the page ground before it). A pushed page reserves no tab-bar space.
+    /// `R2.cta`: ♡ glass circle and the primary capsule, pinned to the bottom safe area by `l17BottomBar` over the
+    /// kit fade into the page ground. A pushed page reserves no tab-bar space.
     private var dock: some View {
         VStack(spacing: 8) {
             if startDidFail || passIncluded { L17StartLine(failed: startDidFail) }

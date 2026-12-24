@@ -429,10 +429,11 @@ private struct L21ShopPage: View {
                 .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 6) { bottom() }
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.bottom, 12)
+                .cheinBottomFade()
         }
     }
 

@@ -1243,7 +1243,7 @@ struct TemplateEditorScreen: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinRadius.xs)
                 .padding(.bottom, CheinRadius.xs)
-                .background(CheinColor.ground.ignoresSafeArea(edges: .bottom))
+                .cheinBottomFade(overlapping: CheinRadius.xs)
         }
         .l18Sheet()
     }

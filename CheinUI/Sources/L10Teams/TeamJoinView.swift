@@ -43,8 +43,11 @@ struct TeamJoinView: View {
             .padding(.bottom, CheinSpace.sectionTop)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if phase == "code-entry" || phase == "code-error" {
-                TeamJoinCTABar { nextButton }
+            // QA-150: inside a stack an absent bar takes no height.
+            VStack(spacing: 0) {
+                if phase == "code-entry" || phase == "code-error" {
+                    TeamJoinCTABar { nextButton }
+                }
             }
         }
         .onDisappear { cancelLookup() }
@@ -596,16 +599,6 @@ fileprivate struct TeamJoinCTABar<Content: View>: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs)
             .frame(maxWidth: .infinity)
-            .background {
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinPaper.ground.opacity(0), location: 0),
-                        .init(color: CheinPaper.ground, location: 0.4)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea(edges: .bottom)
-            }
+            .cheinBottomFade(overlapping: CheinRadius.s)
     }
 }

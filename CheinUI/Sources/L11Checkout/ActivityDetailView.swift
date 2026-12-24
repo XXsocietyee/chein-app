@@ -29,7 +29,9 @@ struct ActivityDetailView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !typeSize.isAccessibilitySize && !hidesTools { dock }
+            VStack(spacing: 0) {
+                if !typeSize.isAccessibilitySize && !hidesTools { dock }
+            }
         }
         // proto `ad.nav`: the shell states keep the plain 活动 large title; the loaded page is a clear bar.
         .l11Nav(title: hidesTools ? pair("活动", "Event") : "", showsTitle: hidesTools, back: { store.pop() }) { tools }

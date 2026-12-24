@@ -591,7 +591,7 @@ struct L06TeamInviteSheet: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, 8)
         .padding(.bottom, 8)
-        .background(CheinPaper.ground)
+        .cheinBottomFade(overlapping: 8)
     }
 
     @ViewBuilder private var actions: some View {

@@ -1081,10 +1081,11 @@ struct ClubBadgesPage: View {
                 .animation(CheinMotion.push, value: nameError)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 createButton
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinSpace.side)
+                    .cheinBottomFade(ground: CheinColor.surface)
             }
         }
     }
