@@ -443,14 +443,20 @@ struct L02SNRise: @preconcurrency ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var on = false
 
+    /// Only the first rows rise in. The list is lazy, so a later row appears while the player scrolls: it shows at once
+    /// (no opacity, no offset, no delay), never a gap.
+    static let entering = 9
+
+    private var shown: Bool { on || reduceMotion || index >= Self.entering }
+
     func body(content: Content) -> some View {
         content
-            .opacity(on || reduceMotion ? 1 : 0)
-            .offset(y: on || reduceMotion ? 0 : CheinSpace.cardGap + CheinRadius.xs / 4)
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : CheinSpace.cardGap + CheinRadius.xs / 4)
             .onAppear {
-                guard !on else { return }
+                guard !on, index < Self.entering else { return }
                 Task {
-                    try? await Task.sleep(nanoseconds: UInt64(min(index, 9)) * (L02Timing.beat / 10))
+                    try? await Task.sleep(nanoseconds: UInt64(index) * (L02Timing.beat / 10))
                     withAnimation(CheinMotion.pop) { on = true }
                 }
             }
