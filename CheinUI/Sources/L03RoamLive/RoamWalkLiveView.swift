@@ -127,6 +127,8 @@ enum L03WalkRouteRule {
 struct L03WalkLivePage: View {
     let data: L03RoamWalkData
     var isRoot: Bool
+    /// lane-back-1224: this lane was pushed by another lane (the frame), so the first page can be swiped back too.
+    @Environment(\.cheinPushedPage) private var pushed
     /// The official route picked on roam-start (`params.route`, from 沿这条线路漫游); nil for a free walk.
     var routeID: String? = nil
     @EnvironmentObject private var chrome: L03Chrome
@@ -179,7 +181,8 @@ struct L03WalkLivePage: View {
         }
         .l03HideBar()
         .l03HideSystemBack()
-        .cheinSystemSwipeBack(isRoot ? nil : true)
+        // Its own back leaves without a question (`leave()` = `chrome.pop()`), so the swipe may too.
+        .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))
         .sheet(isPresented: $placesShown) { placesSheet }
         .alert(L03Text.endTitle.text(lang), isPresented: $confirmingEnd) {
             Button(L03Text.end.text(lang), role: .destructive) {

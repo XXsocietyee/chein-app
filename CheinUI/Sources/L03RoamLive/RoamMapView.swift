@@ -18,6 +18,8 @@ enum MapSheet: Identifiable, Equatable {
 struct RoamMapPage: View {
     var state: String
     var isRoot: Bool
+    /// lane-back-1224: this lane was pushed by another lane (the frame), so the first page can be swiped back too.
+    @Environment(\.cheinPushedPage) private var pushed
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -144,7 +146,7 @@ struct RoamMapPage: View {
         .background(CheinColor.surface.ignoresSafeArea())
         .l03HideBar()
         .l03HideSystemBack()
-        .cheinSystemSwipeBack(isRoot ? nil : true)
+        .cheinSystemSwipeBack(L03Back.swipe(isRoot: isRoot, pushed: pushed))
         .overlay {
             L03SheetStack(items: stack, tall: { if case .list = $0 { return true }; return false }, onPop: popTop) { item in
                 sheetBody(item)
