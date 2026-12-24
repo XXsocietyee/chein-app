@@ -97,8 +97,9 @@ struct L14Lead: Equatable {
         L14Lead(symbol: "doc.text.fill", tint: company ? CheinPaper.gold : CheinColor.success)
     }
 
-    /// `ta-wechat` in WeChat green.
-    static let weChat = L14Lead(symbol: "bubble.left.and.bubble.right.fill", tint: CheinPaper.discGreen)
+    /// `ta-wechat`: the glyph in the text colour on its 16 % well. `discGreen` is the grey `strong` of the app's
+    /// palette, which left the glyph almost invisible on the dark card (withdraw-apply / withdraw-history, picture 20).
+    static let weChat = L14Lead(symbol: "bubble.left.and.bubble.right.fill", tint: CheinColor.textPrimary)
 }
 
 /// `.r2-lead.ic`: 40 pt well, 12 pt corners, tint at 16 % with a 13 pt symbol in the tint.

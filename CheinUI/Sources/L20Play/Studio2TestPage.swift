@@ -36,7 +36,6 @@ enum Studio2TestCopy {
     static let photo = CheinCopy(zh: "图片", en: "Picture")
     static let playAgain = CheinCopy(zh: "重新试玩", en: "Test again")
     static let backToEdit = CheinCopy(zh: "回到编辑", en: "Back to editing")
-    static let publish = CheinCopy(zh: "发布", en: "Publish")
     static let toFix = CheinCopy(zh: "待完善", en: "To fix")
     static let passed = CheinCopy(zh: "已通过", en: "Passed")
     static let fix = CheinCopy(zh: "编辑", en: "Edit")
@@ -110,11 +109,13 @@ struct Studio2TestPage: View {
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
-                .sheet(isPresented: $cluesShown) {
+                // The kit's medium sheet, as tall as the clues (`cheinSheetBody`), scrolling past the large height.
+                .cheinSheet(isPresented: $cluesShown) {
                     Studio2TestClueBook(clues: engine?.clues ?? [])
                 }
         }
         .task(id: session.params["draftID"] ?? session.state) { await read() }
+        .onAppear { Studio2TestReturn.clear() }
     }
 
     @ViewBuilder private var content: some View {
@@ -218,6 +219,12 @@ struct Studio2TestBar: View {
         .padding(.horizontal, CheinSpace.side)
         .frame(minHeight: CheinHit.minimum)
         .background(CheinColor.surface, in: Capsule())
+        // A navigation bar item does not grow past the bar: capped like the system's own bar items, and the large
+        // content viewer shows it at the accessibility sizes.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        #if os(iOS)
+        .accessibilityShowsLargeContentViewer()
+        #endif
     }
 
     private var ended: Bool { engine?.phase == .finished }
@@ -405,7 +412,8 @@ struct Studio2TestStory: View {
         if let fork = engine.fork {
             VStack(spacing: CheinSpace.cardGap / 2) {
                 ForEach(Array(fork.enumerated()), id: \.offset) { index, choice in
-                    PButton(choice.label.isEmpty ? "选项 \(index + 1)" : choice.label, kind: index == 0 ? .primary : .secondary, haptic: .selection) {
+                    PButton(choice.label.isEmpty ? "选项 \(index + 1)" : choice.label, en: choice.label.isEmpty ? "Option \(index + 1)" : choice.label,
+                            kind: index == 0 ? .primary : .secondary, haptic: .selection) {
                         engine.choose(index)
                     }
                 }
@@ -461,7 +469,7 @@ struct Studio2TestBlock: View {
                 paragraphView(paragraph)
             }
         case .dialogue(let speaker, let line):
-            (Text(speaker).fontWeight(.semibold).foregroundStyle(CheinColor.textPrimary) + Text("：\(line)"))
+            (Text(speaker).fontWeight(.semibold).foregroundStyle(CheinColor.textPrimary) + Text(lang == .en ? ": \(line)" : "：\(line)"))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -527,33 +535,28 @@ struct Studio2TestClueBook: View {
     let clues: [Studio2TestClue]
 
     @ViewBuilder var body: some View {
-        CheinNavigationRoot {
-            List {
+        CheinSheetRoot {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                 if clues.isEmpty {
                     Txt(copy: Studio2TestCopy.noClues, role: .secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     ForEach(Array(clues.enumerated()), id: \.offset) { _, clue in
                         VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                             Txt(clue.title, weight: .semibold)
                             Txt(clue.body, style: .footnote, role: .secondary)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(CheinSpace.side)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                         .accessibilityElement(children: .combine)
                     }
                 }
             }
-            .cheinListSkin()
-            .navigationTitle(Studio2TestCopy.clueBook.text(lang))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(Studio2TestCopy.close.text(lang)) { dismiss() }
-                }
-            }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.bottom, CheinSpace.side)
+            .cheinSheetBody()
+            .cheinSheetBar(Studio2TestCopy.clueBook.text(lang)) { dismiss() }
         }
-        .cheinOwnsNavigation()
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 }

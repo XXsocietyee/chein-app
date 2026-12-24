@@ -542,7 +542,7 @@ final class L11Store {
         if sheet == .result { sheet = nil }
     }
 
-    func confirmPayment() {
+    @MainActor func confirmPayment() {
         guard CheinAgeGate.enter(.paidOrders) else { return } // AgePolicy: no-op for adults
         guard sheet == .pay, !payBusy else { return }
         showSuccessPreview(free: false)

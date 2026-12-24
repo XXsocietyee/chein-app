@@ -316,6 +316,14 @@ extension L17TopicsLive {
         return AnyView(SessionTopicSelfPlayView(session: session, topic: detail))
     }
 
+    /// Signed in: the same check `l17SelfPlayPage` makes, without building the page (the flow it creates is retained per
+    /// account). Signed out: the app-wide sale switch, so 免费开玩 asks to sign in only where self-play is on sale.
+    func l17SelfPlayOpens(topicID: Int) -> Bool {
+        guard let session, let detail = details[topicID] else { return false }
+        guard session.publishingSession != nil else { return session.topicSelfPlayOnSale }
+        return session.topicSelfPlayFlow(topic: detail) != nil
+    }
+
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? {
         guard session?.publishingSession?.role == "merchant" else { return nil }
         return CheinCopy(zh: "商家不能报名俱乐部活动", en: "Merchant accounts can't sign up for club events")

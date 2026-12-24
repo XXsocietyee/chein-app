@@ -386,6 +386,9 @@ public struct L17LiveThemeDetail: Sendable {
     func l17SelfPlayPage(topicID: Int) -> AnyView?
     /// Why this account can't sign up when `l17SelfPlayPage` is nil (the server's rule, e.g. merchants); nil when unknown.
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy?
+    /// Self-play can open for this topic: signed in, `l17SelfPlayPage` would open now (server switch, approval and role
+    /// all say yes); signed out, self-play is on sale at all. When it says no, the topic offers no self-play button.
+    func l17SelfPlayOpens(topicID: Int) -> Bool
     /// US: what the main button of a route `l17Topic` read offers. Read while drawing, so a pass that becomes available
     /// or is bought changes the button.
     func l17StartOffer(topicID: Int) -> L17StartOffer
@@ -405,6 +408,7 @@ public extension L17TopicsData {
     func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage> { .empty }
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
+    func l17SelfPlayOpens(topicID: Int) -> Bool { false }
 }
 
 // MARK: - Lane-side cache
@@ -465,7 +469,13 @@ enum L17LiveCache {
 }
 
 @MainActor enum L17Live {
-    static var provider: L17TopicsData? { CheinData.resolve(L17TopicsData.self) }
+    static var provider: L17TopicsData? {
+        #if DEBUG
+        // A `@live` host state (L17LiveSample.swift): the live views with scripted answers.
+        if let sample = sampleOverride { return sample }
+        #endif
+        return CheinData.resolve(L17TopicsData.self)
+    }
     /// True while a live provider is registered (signed-in app). The lane then never bridges to an old screen.
     static var isLive: Bool { provider != nil }
     /// Card writes (上架, 下架, 删除, 取消活动) reach the server; false without a provider or while the writer is gated.
@@ -786,5 +796,44 @@ enum L17LiveCache {
         case "invitation": return L17Copy("邀请奖励", "Invite rewards")
         default: return L17Copy("其他", "Other")
         }
+    }
+}
+
+/// What the dock button of a live topic offers before the player holds a ticket (not sold out, not ended, no US route
+/// offer). Free self-play only where `l17SelfPlayOpens` says it opens (signed out it then asks to sign in first).
+/// Otherwise the session list, and with no session at all nothing to tap:
+/// the button stays, off, and says so. A free topic without self-play has no sign-up here, so it never says 免费报名.
+enum L17LiveOffer: Equatable {
+    case selfPlay
+    case sessions
+    case none
+
+    static func of(freeSelfPlay: Bool, selfPlayOpens: Bool, hasSessions: Bool) -> L17LiveOffer {
+        if freeSelfPlay && selfPlayOpens { return .selfPlay }
+        return hasSessions ? .sessions : .none
+    }
+
+    var title: CheinCopy {
+        switch self {
+        case .selfPlay: return L17Copy("免费开玩", "Play free")
+        case .sessions: return L17Copy("查看场次", "See sessions")
+        case .none: return L17Copy("暂无场次", "No sessions")
+        }
+    }
+}
+
+/// play-session reads a real play only with `activityId` or `topicId` (`L19GamesData` scope); without one a live
+/// play shows 链接已失效. Every L17 push of play-session takes its params from here.
+enum L17PlayLink {
+    /// Previews (no live provider): no params, the sample play. Live: the topic's server id, or nil when the lane id
+    /// is not a server topic; the caller then offers no play button.
+    @MainActor static func params(topicLaneID: String?) -> [String: String]? {
+        params(topicLaneID: topicLaneID, live: L17Live.isLive)
+    }
+
+    static func params(topicLaneID: String?, live: Bool) -> [String: String]? {
+        guard live else { return [:] }
+        guard let id = L17Live.serverID(topicLaneID) else { return nil }
+        return ["topicId": "\(id)"]
     }
 }

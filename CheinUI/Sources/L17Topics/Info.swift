@@ -125,7 +125,7 @@ struct L17InfoGuide: View {
             L17ProjNoticeRow(
                 symbol: "exclamationmark.triangle.fill",
                 tint: CheinColor.destructive,
-                title: L17Copy("现成玩法没能加载", "Couldn’t load games"),
+                title: L17Copy("现成玩法加载失败", "Couldn’t load games"),
                 subtitle: L17Copy("轻点重试", "Tap to retry")
             ) {
                 if provider != nil { Task { await loadGames() } } else { session.pageState = "normal" }
@@ -178,7 +178,7 @@ struct L17InfoGuide: View {
             L17ProjNoticeRow(
                 symbol: "exclamationmark.triangle.fill",
                 tint: CheinColor.destructive,
-                title: L17Copy("玩法文档没能加载", "Couldn’t load guides"),
+                title: L17Copy("玩法文档加载失败", "Couldn’t load guides"),
                 subtitle: L17Copy("轻点重试", "Tap to retry")
             ) {
                 if provider != nil { Task { await loadDocs() } } else { session.pageState = "normal" }
