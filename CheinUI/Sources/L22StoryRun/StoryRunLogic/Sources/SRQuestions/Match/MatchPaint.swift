@@ -170,7 +170,9 @@ public struct QZMatchPiece: Identifiable, Equatable, Sendable {
             let frame = QZRect(x: fx / 2, y: fy / 2, width: (right - seam + reach + 60) / 2, height: l.row + 68)
             out.append(QZMatchPiece(id: i, frame: frame, values: v, lift: s.lift))
         }
-        return out.enumerated().sorted { ($0.element.lift, $0.offset) < ($1.element.lift, $1.offset) }.map(\.element)
+        // 一样高的从上往下画：下一行盖住上一行投下来的影子，合成整张以后行间才干净
+        func row(_ piece: QZMatchPiece) -> Int { b.strips.indices.contains(piece.id) ? b.strips[piece.id].slot : -1 }
+        return out.sorted { ($0.lift, row($0)) < ($1.lift, row($1)) }
     }
 
     /// 成品四周留多少。

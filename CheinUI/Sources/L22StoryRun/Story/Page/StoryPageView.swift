@@ -62,7 +62,8 @@ public struct StoryPageView: View {
 
     private var hold: StoryHold? { StoryPageFlow.hold(chapter.blocks, in: snapshot, last: page.next == .ending) }
     private var dragging: Bool { page.dragging || edge.isLocked }
-    private var covered: Bool { page.paused || page.overlay != nil || page.isCovered || isPhotoOpen || nav.isOpen }
+    private var covered: Bool { page.isCovered || isSkyHidden }
+    private var isSkyHidden: Bool { page.paused || page.overlay != nil || page.isCovered && !page.isCoverClear || isPhotoOpen || nav.isOpen }
     private var auto: Bool { !voiceOver && !switchControl && !dragging && !covered && pacer.telling == nil && scene == .active }
     /// 此刻唯一一件该做的事。
     private var target: StoryCue.Target? {
@@ -92,7 +93,7 @@ public struct StoryPageView: View {
                                          hud: bar.height(hasLabel: label != nil, stacked: hud.isStacked))
             ZStack(alignment: .top) {
                 (skin.isLight ? skin.ground : StoryPaint.dark).ignoresSafeArea()
-                StoryPageBackdrop(model: model, chapter: chapter.number, still: reduced, paused: covered || scene != .active)
+                StoryPageBackdrop(model: model, chapter: chapter.number, still: reduced, paused: isSkyHidden || scene != .active)
                     .opacity(raised ? StoryPageOpening.dim(skin.look) : 1)
                     .animation(raised ? nil : .timingCurve(0.4, 0, 0.2, 1, duration: StoryPageOpening.backdropSeconds), value: raised)
                 StoryPageShadeView(isOn: page.overlay != nil)
@@ -137,10 +138,10 @@ public struct StoryPageView: View {
                     .ignoresSafeArea(edges: .bottom)
                     .modifier(StoryPageAround(raised: raised))
                     // 题开着时宠物和「边走边听」让开，也不接手指
-                    .opacity(page.isCovered ? 0 : 1)
+                    .opacity(isPetAway ? 0 : 1)
                     .allowsHitTesting(!page.isCovered)
                     .accessibilityHidden(page.isCovered)
-                    .animation(reduced ? nil : .easeOut(duration: 0.22), value: page.isCovered)
+                    .animation(reduced ? nil : .easeOut(duration: 0.22), value: isPetAway)
                 }
                 navSheet.onChange(of: geo.size) { nav.resized() }
                 if let overlay = page.overlay {
@@ -172,7 +173,8 @@ public struct StoryPageView: View {
     // MARK: 顶栏
 
     /// 题、宠物那一面、整屏盖着：标题、下面一排、红印一起收掉。
-    private var isBarAway: Bool { page.onBack != nil || page.isCovered || page.overlay != nil }
+    private var isBarAway: Bool { (page.onBack != nil || page.isCovered) && !page.isUncovering || page.overlay != nil }
+    private var isPetAway: Bool { page.isCovered && !page.isUncovering }
 
     private func hud(_ bar: StoryHudLayout, width: Double) -> StoryHud {
         let page = self.page, (next, isHere) = ahead
