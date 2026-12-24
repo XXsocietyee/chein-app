@@ -118,4 +118,33 @@ final class SRSceneTests: XCTestCase {
         XCTAssertFalse(SRScenePictures.isWhole(Data("<html>not found</html>".utf8)))
         XCTAssertFalse(SRScenePictures.isWhole(Data()))
     }
+
+    /// 整张图照哪一层的错法摆，都能从那一层倒推回来。
+    func testWholeFollowsALayer() throws {
+        for a in answers {
+            let layers = try set(a.look).layers, camera = DGCamera(width: a.width, height: a.height), place = SRScenePictures.place(layers, camera: camera)
+            for (box, layer) in zip(place.layers, layers) {
+                let b = SRScenePictures.whole(from: box, layer)
+                for (mine, theirs) in zip([b.x, b.y, b.width, b.height], [place.whole.x, place.whole.y, place.whole.width, place.whole.height]) { XCTAssertEqual(mine, theirs, accuracy: 0.01, "\(a.look)") }
+            }
+        }
+    }
+
+    func testOnlyTheWetGroundsAnswerTheFarDie() throws {
+        XCTAssertEqual(try set(.survival).gold, SRGroundRGB(205, 122, 44))
+        for look in [DGLook.cyber, .stardust, .paper] { XCTAssertNil(try set(look).gold) }
+        for look in DGLook.allCases { XCTAssertEqual(try set(look).isSmeared, look == .cyber) }
+    }
+
+    /// 平地上没有缝；一道暗的线，线上是缝，旁边不是。
+    func testSeams() {
+        let w = 40, h = 40
+        XCTAssertEqual(SRSceneRelief.seams([UInt8](repeating: 90, count: w * h), width: w, height: h), [UInt8](repeating: 0, count: w * h))
+        var light = [UInt8](repeating: 90, count: w * h)
+        for y in 0..<h { light[y * w + 20] = 20 }
+        let out = SRSceneRelief.seams(light, width: w, height: h)
+        XCTAssertEqual(out.count, w * h)
+        for y in 0..<h { XCTAssertGreaterThan(out[y * w + 20], 200); XCTAssertEqual(out[y * w + 18], 0); XCTAssertEqual(out[y * w + 5], 0) }
+        XCTAssertEqual(SRSceneRelief.seams([1, 2], width: 3, height: 3), [])
+    }
 }
