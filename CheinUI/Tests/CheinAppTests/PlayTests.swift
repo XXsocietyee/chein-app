@@ -73,6 +73,17 @@ import Testing
     #expect(L20RootParams.filter("poi-challenge", [:]).isEmpty)
 }
 
+/// free-explore keeps the play's scope (旅程手记) and the node (入场码), and nothing else.
+@Test func freeExploreKeepsItsScopeAndNode() {
+    let pushed = ["activityId": "11", "topicId": "22", "registrationId": "33", "poiId": "44",
+                  "id": "1", "inviteCode": "x", "name": "河畔咖啡"]
+    #expect(L20RootParams.filter("free-explore", pushed) == ["activityId": "11", "topicId": "22", "registrationId": "33", "poiId": "44"])
+    #expect(L20RootParams.filter("free-explore", ["topicId": "22"]) == ["topicId": "22"])
+    #expect(L20RootParams.filter("free-explore", ["id": "1"]).isEmpty)
+    // fe-play is not widened.
+    #expect(L20RootParams.filter("fe-play", pushed).isEmpty)
+}
+
 /// A place card opened from another area gets every key of `PlaceCardPlace.Key`, and nothing else.
 @Test func placeCardKeepsExactlyItsPlaceKeys() {
     let keys = ["name", "sub", "lat", "lng", "addr", "phone", "open", "photo", "meet", "tz", "poi", "fav", "roam"]
