@@ -120,7 +120,13 @@ struct L17Topic: Identifiable {
 enum L17Data {
     /// Samples are for previews, CheinHost and tests only. With a live session (or in Release) an empty or unread
     /// live list stays empty, so the page shows its empty state instead of prototype content.
-    static var showsSamples: Bool { CheinData.samplesAllowed }
+    static var showsSamples: Bool {
+        #if DEBUG
+        // A `@live` host state draws what Release draws: no sample fallbacks.
+        if L17Live.sampleScenario != nil { return false }
+        #endif
+        return CheinData.samplesAllowed
+    }
 
     /// The live chapters of the page on screen (topic or theme detail), else the samples.
     static var chapters: [L17Chapter] {

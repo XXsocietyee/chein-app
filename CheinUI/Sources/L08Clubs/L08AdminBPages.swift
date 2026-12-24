@@ -50,7 +50,8 @@ struct L08LiveClubEdit: View {
                         title: CheinCopy(zh: "编辑资料", en: "Edit profile"),
                         symbol: "person.crop.circle",
                         heading: CheinCopy(zh: "登录后编辑俱乐部资料", en: "Sign in to edit the club profile"),
-                        detail: nil
+                        detail: nil,
+                        signIn: true
                     )
                 } else if message == L08LiveFail.gone {
                     L08AdminStatePage(
@@ -81,10 +82,17 @@ struct L08AdminStatePage: View {
     let symbol: String
     let heading: CheinCopy
     let detail: CheinCopy?
+    /// Signed out: the box's action is 登录 (the form's own `gate-login`), not 返回.
+    var signIn: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            L08FmStateBox(symbol: symbol, title: heading, detail: detail, primary: L08Strings.back, onPrimary: { session.leaveForm() })
+            if signIn {
+                L08FmStateBox(symbol: symbol, title: heading, detail: detail, primary: L08ClubCopy.logIn,
+                              onPrimary: { session.leaveForm(to: CheinLink.to("login")) })
+            } else {
+                L08FmStateBox(symbol: symbol, title: heading, detail: detail, primary: L08Strings.back, onPrimary: { session.leaveForm() })
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinPaper.ground)

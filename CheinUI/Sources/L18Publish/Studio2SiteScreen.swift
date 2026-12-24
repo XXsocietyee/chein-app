@@ -118,7 +118,7 @@ struct Studio2SiteScreen: View {
         case .missing:
             unavailable(title: t("草稿不存在", "Draft not found"), symbol: "doc.questionmark", detail: nil, action: t("返回", "Back")) { leave() }
         case .unreadable:
-            unavailable(title: t("读取失败", "Couldn't load"), symbol: "exclamationmark.triangle",
+            unavailable(title: t("加载失败", "Couldn't load"), symbol: "exclamationmark.triangle",
                         detail: nil, action: t("重试", "Try again")) {
                 Task { await model.load() }
             }

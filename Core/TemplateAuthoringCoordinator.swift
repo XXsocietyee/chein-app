@@ -160,6 +160,7 @@ public struct TemplateAuthoringReview: Equatable, Identifiable {
         synchronizeSession()
         guard !locked, review == value, value.session == currentSession(), value.identity == identity, value.generation == generation, value.draft == draft else { return }
         guard canSubmit, requestService == nil || requestService?.canSubmit(path: value.request.path) == true else { cancelReview(); messageKey = "templateAuthor.unavailable"; return }
+        if value.request.path == "/api/template/publish" { guard AgeSessionGate.shared.enter(.studioPublishing) else { cancelReview(); return } }
         let session = value.session; generation += 1; let stamp = generation; review = nil; rejectionReason = nil
         do {
             if let existing = try store.pending(session: session, identity: identity) { pending = existing; state = .uncertain; messageKey = "templateAuthor.uncertain"; return }

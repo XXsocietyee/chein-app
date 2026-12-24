@@ -637,9 +637,12 @@ struct OfficialDetailView: View {
                 CheinPaperRow(t("重新提交", "Submit again"), separator: 70, titleWeight: .semibold, action: {
                     store.toast(t("已重新提交", "Submitted again"))
                 }) { CheinPaperLeadIcon("arrow.clockwise") }
-                CheinPaperRow(t("复制编号", "Copy reference number"), separator: 70, titleWeight: .semibold, action: {
-                    store.toast(t("编号已复制", "Reference number copied"))
-                }) { CheinPaperLeadIcon("doc.on.doc") }
+                // The sample request has no number to copy: previews only.
+                if CheinData.samplesAllowed {
+                    CheinPaperRow(t("复制编号", "Copy reference number"), separator: 70, titleWeight: .semibold, action: {
+                        store.toast(t("编号已复制", "Reference number copied"))
+                    }) { CheinPaperLeadIcon("doc.on.doc") }
+                }
                 CheinPaperRow(t("取消请求", "Cancel request"), separator: 70, titleWeight: .semibold, action: {
                     store.toast(t("请求已取消", "Request canceled"))
                 }) { CheinPaperLeadIcon("stop.circle", tint: CheinPaper.danger) }
@@ -754,7 +757,7 @@ struct OfficialDetailView: View {
     }
 
     private func signUp() {
-        guard CheinAgeGate.featureAllowed(.eventRegistration) else { return } // AgePolicy: no-op for adults
+        guard CheinAgeGate.enter(.eventRegistration) else { return } // AgePolicy: no-op for adults
         if state == "policy", policyOn == false {
             store.toast(t("请先勾选安全须知", "Check the safety notes first"), haptic: .warning)
             return

@@ -381,11 +381,20 @@ struct L02SharePanel: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
                     .accessibilityAddTraits(.isHeader)
-                row(L02Copy.wechat, L02Copy.sentWechat, "bubble.left")
-                row(L02Copy.moments, L02Copy.sentMoments, "sparkles")
-                row(L02Copy.copyLink, L02Copy.linkCopied, "link")
-                row(L02Copy.poster, L02Copy.posterMade, "photo")
-                row(L02Copy.saveImage, L02Copy.savedPhotos, "arrow.down")
+                if !CheinData.samplesAllowed {
+                    // Release and live sessions: the system share sheet and a real copy; the toast-only rows stay in previews.
+                    let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+                    CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+                        onPick(CheinShareTargets.copied)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    row(L02Copy.wechat, L02Copy.sentWechat, "bubble.left")
+                    row(L02Copy.moments, L02Copy.sentMoments, "sparkles")
+                    row(L02Copy.copyLink, L02Copy.linkCopied, "link")
+                    row(L02Copy.poster, L02Copy.posterMade, "photo")
+                    row(L02Copy.saveImage, L02Copy.savedPhotos, "arrow.down")
+                }
             }
             .padding(CheinSpace.side)
         }
@@ -394,8 +403,7 @@ struct L02SharePanel: View {
     private func row(_ title: CheinCopy, _ outcome: CheinCopy, _ icon: String) -> some View {
         Button {
             taps += 1
-            // F10: no real share target behind these rows; outside previews say so instead of a fake success.
-            onPick(CheinData.samplesAllowed ? outcome : CheinCopy(zh: "暂时不能分享", en: "Sharing isn't available right now"))
+            onPick(outcome)
         } label: {
             HStack(spacing: CheinSpace.side) {
                 Image(systemName: icon)
@@ -517,56 +525,69 @@ struct L02AddressPanel: View {
     let onClose: () -> Void
     let onOutcome: (CheinCopy) -> Void
     @Environment(\.cheinLang) private var lang
+    /// Asked once when the panel appears; the review pictures show all three rows of the HTML.
+    @State private var apps: [CheinMapApp] = [.apple]
 
     var body: some View {
         L02Cover(title: name, onClose: onClose) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                ZStack {
-                    VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                            mapLabel(CheinCopy(zh: "北京西路", en: "West Beijing Road"))
-                            Spacer(minLength: CheinSpace.side)
-                            mapLabel(CheinCopy(zh: "苏州河", en: "Suzhou Creek"))
-                        }
-                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                            mapLabel(CheinCopy(zh: "延安中路", en: "Yan'an Middle Road"))
-                            Spacer(minLength: CheinSpace.side)
-                            mapLabel(CheinCopy(zh: "黄浦江", en: "Huangpu River"))
-                        }
-                        HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
-                            mapLabel(CheinCopy(zh: "复兴公园", en: "Fuxing Park"))
-                            Spacer(minLength: CheinSpace.side)
-                            mapLabel(CheinCopy(zh: "人民路", en: "Renmin Road"))
-                        }
-                        mapLabel(CheinCopy(zh: "淮海中路", en: "Huaihai Middle Road"))
-                    }
-                    .padding(CheinSpace.side)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    Image(systemName: "mappin")
-                        .font(.chein(.title2))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+                // The drawn map is sample art with fixed street names: never under a real address.
+                if CheinData.samplesAllowed { drawnMap }
                 Text(address)
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l02Wrap()
-                CheinRow(CheinCopy(zh: "苹果地图", en: "Apple Maps").text(lang)) {
-                    onOutcome(CheinCopy(zh: "正在打开苹果地图", en: "Opening Apple Maps"))
+                ForEach(apps, id: \.self) { app in
+                    CheinRow(app.title.text(lang)) { open(app) }
                 }
-                CheinRow(CheinCopy(zh: "高德地图", en: "Amap").text(lang)) {
-                    onOutcome(CheinCopy(zh: "正在打开高德地图", en: "Opening Amap"))
-                }
-                CheinRow(CheinCopy(zh: "腾讯地图", en: "Tencent Maps").text(lang)) {
-                    onOutcome(CheinCopy(zh: "正在打开腾讯地图", en: "Opening Tencent Maps"))
-                }
-                CheinRow(CheinCopy(zh: "复制地址", en: "Copy address").text(lang)) {
-                    onOutcome(CheinCopy(zh: "地址已复制", en: "Address copied"))
+                if let text = CheinMapApp.usable(address) {
+                    CheinRow(CheinCopy(zh: "复制地址", en: "Copy address").text(lang)) {
+                        // The address shown above, written before the message says it was copied.
+                        CheinShareTargets.copy(text)
+                        onOutcome(CheinCopy(zh: "地址已复制", en: "Address copied"))
+                    }
                 }
             }
             .padding(CheinSpace.side)
+        }
+        .onAppear { apps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed() }
+    }
+
+    private var drawnMap: some View {
+        ZStack {
+            VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                    mapLabel(CheinCopy(zh: "北京西路", en: "West Beijing Road"))
+                    Spacer(minLength: CheinSpace.side)
+                    mapLabel(CheinCopy(zh: "苏州河", en: "Suzhou Creek"))
+                }
+                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                    mapLabel(CheinCopy(zh: "延安中路", en: "Yan'an Middle Road"))
+                    Spacer(minLength: CheinSpace.side)
+                    mapLabel(CheinCopy(zh: "黄浦江", en: "Huangpu River"))
+                }
+                HStack(alignment: .firstTextBaseline, spacing: CheinSpace.side) {
+                    mapLabel(CheinCopy(zh: "复兴公园", en: "Fuxing Park"))
+                    Spacer(minLength: CheinSpace.side)
+                    mapLabel(CheinCopy(zh: "人民路", en: "Renmin Road"))
+                }
+                mapLabel(CheinCopy(zh: "淮海中路", en: "Huaihai Middle Road"))
+            }
+            .padding(CheinSpace.side)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            Image(systemName: "mappin")
+                .font(.chein(.title2))
+                .foregroundStyle(CheinColor.textPrimary)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 3)
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+    }
+
+    private func open(_ app: CheinMapApp) {
+        Task { @MainActor in
+            guard await !app.open(name: name, address: address) else { return }
+            onOutcome(app.failure)
         }
     }
 

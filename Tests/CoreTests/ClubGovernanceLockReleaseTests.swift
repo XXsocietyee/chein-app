@@ -297,7 +297,8 @@ import XCTest
     }
 }
 
-/// 查看结果 after an unconfirmed create reads the retained original: found or clearly absent releases, anything else keeps.
+/// 查看结果 after an unconfirmed create reads the retained original: found, or absent once the first send is more than 60
+/// seconds old, releases. A read without a clear answer sends the stored request again; the lock stays until that has one.
 @MainActor final class ClubSeriesCheckResultReleaseTests: XCTestCase {
     private func fixture() throws -> ClubSeriesOriginalResultTests.Fixture {
         let f = try ClubSeriesOriginalResultTests.Fixture()
@@ -324,9 +325,12 @@ import XCTest
     }
 
     func testServerWithoutTheRequestReleasesForTheSameRequestId() async throws {
-        let f = try fixture(), original = try f.original()
+        let f = try fixture(), first = try f.original()
+        let command = try command(first)
+        // Sent more than 60 seconds ago: the first request can't still arrive.
+        let original = try ClubSeriesOriginalRequest(realm: first.realm, accountID: first.accountID, lockKey: first.lockKey,
+                                                     command: command, sentAt: Date(timeIntervalSinceNow: -120))
         try f.store.reserve(original); try f.respond(f.unknown())
-        let command = try command(original)
         let settlement = await f.coordinator.settleUnconfirmed(command)
         XCTAssertEqual(settlement, .absent)
         XCTAssertFalse(f.coordinator.isLocked(command, identity: try XCTUnwrap(f.access.identity)))
@@ -339,9 +343,12 @@ import XCTest
         let f = try fixture(), original = try f.original()
         try f.store.reserve(original)
         f.wire.response = (Data(), 500)
+        f.access.writeFailure = .unknown(message: nil)
         let command = try command(original)
         let settlement = await f.coordinator.settleUnconfirmed(command)
         XCTAssertEqual(settlement, .unknown)
+        // The read had no answer, so the stored request went out again, unchanged; that had no answer either.
+        XCTAssertEqual(f.access.sent.map(\.fields), [original.fields])
         XCTAssertTrue(try f.store.contains(lockKey: original.lockKey))
         XCTAssertTrue(f.coordinator.isLocked(command, identity: try XCTUnwrap(f.access.identity)))
     }

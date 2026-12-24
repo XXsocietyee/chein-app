@@ -303,8 +303,10 @@ struct PlayThemeMusicKey: Equatable {
     private var presentationLayer: some View {
         navigationLayer
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                AIGuideToolbarButton(surface: .play, journal: guideJournal, open: openGuide)
+            if PlayerLaunch.aiFeaturesEnabled {
+                ToolbarItem(placement: .topBarTrailing) {
+                    AIGuideToolbarButton(surface: .play, journal: guideJournal, open: openGuide)
+                }
             }
             if castModel?.config != nil {
                 ToolbarItem(placement: .topBarTrailing) {

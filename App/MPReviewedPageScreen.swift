@@ -56,6 +56,8 @@ import SwiftUI
             // QA-214: a guest is asked to sign in before any editor (publish, club create / edit / notify).
             if Self.showsGuestGate(page: page, signedIn: session.account != nil) {
                 CYSignInRequiredState(identifier: "mp.deepLink.signIn")
+            } else if PlayerLaunch.isClosedAIPage(page) {
+                unavailable
             } else {
                 if PlayerLaunch.isHidden(page: page) { playerHomeFallback } else { screen }
             }

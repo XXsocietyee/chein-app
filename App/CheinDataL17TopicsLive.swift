@@ -247,6 +247,7 @@ extension L17TopicsLive {
         case .setTemplateLibrary(let id, let published):
             mutation = .setTemplateLibrary(id: id, published: published)
         }
+        if mutation.publishes { guard AgeSessionGate.shared.enter(.studioPublishing) else { return .unavailable } }
         let request: MyProjectMutationRequest = MyProjectMutationBuilder.request(for: mutation, scope: "")
         let outcome: MyProjectMutationOutcome = await mutator.perform(request)
         switch outcome {
@@ -304,6 +305,14 @@ extension L17TopicsLive {
     func l17SelfPlayPage(topicID: Int) -> AnyView? {
         guard let session, let detail = details[topicID], session.topicSelfPlayFlow(topic: detail) != nil else { return nil }
         return AnyView(SessionTopicSelfPlayView(session: session, topic: detail))
+    }
+
+    /// Signed in: the same check `l17SelfPlayPage` makes, without building the page (the flow it creates is retained per
+    /// account). Signed out: the app-wide sale switch, so 免费开玩 asks to sign in only where self-play is on sale.
+    func l17SelfPlayOpens(topicID: Int) -> Bool {
+        guard let session, let detail = details[topicID] else { return false }
+        guard session.publishingSession != nil else { return session.topicSelfPlayOnSale }
+        return session.topicSelfPlayFlow(topic: detail) != nil
     }
 
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? {

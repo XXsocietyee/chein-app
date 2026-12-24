@@ -115,7 +115,7 @@ struct L01ImpactMonthLiveBody: View {
     private var routes: some View {
         VStack(alignment: .leading, spacing: 0) {
             G1BSection(title: CheinCopy(zh: "本月走过的路线", en: "Routes this month"))
-            G1BList(foot: month.partial ? CheinCopy(zh: "这里只列出最近的路线，完整记录在月度数据里。", en: "Only the latest routes are listed here. The full record is in the monthly numbers.") : nil) {
+            G1BList {
                 ForEach(month.items) { item in
                     G1BRow(
                         title: CheinCopy(zh: item.title.isEmpty ? "未命名路线" : item.title, en: item.title.isEmpty ? "Untitled route" : item.title),

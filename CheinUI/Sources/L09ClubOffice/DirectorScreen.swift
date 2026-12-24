@@ -10,7 +10,7 @@ import SwiftUI
 /// loading (`.cdirect-sk`), error, network, empty; merchants / merchant-invite open the 商家 / 邀请商家 sheets over the
 /// running console; f-empty … f-loading are the 邀请商家 kit form and merchant-confirm is that form with the centred
 /// confirm card up. Old links keep working through the prototype's aliases (live / normal → running, not-started →
-/// confirmed, offline → network); paused (恢复本局) and no-permission are reached in place. Pop-ups are the kit's: A
+/// confirmed, offline → network); paused → running and no-permission → error. Pop-ups are the kit's: A
 /// alerts for the confirms, C / D sheets, toasts through `office.report`. Sample data only — there is no live provider yet.
 struct DirectorScreen: View {
     static let states: [String] = [
@@ -18,42 +18,50 @@ struct DirectorScreen: View {
         "merchants", "merchant-invite", "merchant-confirm", "f-empty", "f-focused", "f-filled", "f-error", "f-loading"
     ]
 
-    /// Page states reached by an action (恢复本局) or kept for old links, not listed as prototype states.
-    private static let extraStates: Set<String> = ["paused", "no-permission"]
-
-    /// The prototype's `ALIAS` for old state names.
+    /// The prototype's `ALIAS` for old state names (paused → running, no-permission → error).
     static func canonical(_ state: String) -> String {
         switch state {
-        case "normal", "live", "unknown": "running"
+        case "normal", "live", "unknown", "paused": "running"
         case "not-started": "confirmed"
         case "offline": "network"
+        case "no-permission": "error"
         default: state
         }
     }
 
     @State private var state: String
     @State private var boardOn = true
-    @State private var prepared = false
-    @State private var chapter = 0
-    @State private var member = 0
-    @State private var role = 0
-    @State private var scope = 0
-    @State private var unlockReason = ""
-    @State private var broadcast = ""
-    @State private var pauseReason = ""
+    /// The prototype's `D`: 向导 picked, 现场事件 on 暂停本站, 定向广播 to 三队, the four switches.
+    @State private var role = 1
+    @State private var who = ""
+    @State private var mode = 0
+    @State private var scope = 1
+    @State private var broadcastTeams: Set<String> = ["san"]
+    @State private var broadcastRole = "guide"
+    @State private var memberFilter = "all"
+    @State private var openToMerchants = true
+    @State private var playerBroadcast = true
+    @State private var pinned = true
+    @State private var membersOnly = false
+    @State private var broadcast = CheinData.samplesAllowed ? "第 3 站商家临时排队，先去第 4 站，回头再补。" : ""
     @State private var sheet: L09DirPill?
-    @State private var full: L09DirPill?
     @State private var ask: L09DirAsk?
     @State private var asking = false
     @State private var blocked = 0
     @State private var cancelled = false
     @Environment(\.office) private var office
     @Environment(\.officeParams) private var params
+
+    /// 编辑主题内容 with the session's real theme id when the link names one (#935 opens the live theme page).
+    private var themeLink: String {
+        guard let topicID = L09Params.int(params, "topicId") else { return "club-topic-detail" }
+        return CheinLink.to("club-topic-detail") + "?topicId=\(topicID)"
+    }
     @Environment(\.cheinLang) private var lang
 
     init(state: String) {
         let start = DirectorScreen.canonical(state)
-        let known = DirectorScreen.states.contains(start) || DirectorScreen.extraStates.contains(start)
+        let known = DirectorScreen.states.contains(start)
         let page = known ? start : "running"
         // merchants / merchant-invite: the running console with that sheet open (`bind` in the prototype).
         switch page {
@@ -72,16 +80,6 @@ struct DirectorScreen: View {
 
     /// The 邀请商家 kit form is its own page (back + help), not the console.
     private var isForm: Bool { state.hasPrefix("f-") || state == "merchant-confirm" }
-
-    /// One native sheet for the half and full pills, so 现场事件 → 暂停本站 swaps the sheet instead of stacking two.
-    private var shown: Binding<L09DirPill?> {
-        Binding(get: { full ?? sheet }, set: { next in
-            if next == nil {
-                sheet = nil
-                full = nil
-            }
-        })
-    }
 
     private var activity: L09DirActivity { L09DirFixture.activity }
 
@@ -122,12 +120,11 @@ struct DirectorScreen: View {
             title: navTitle ?? CheinCopy(zh: "活动导演台", en: "Event director desk"),
             navTitle: navTitle,
             showsLargeTitle: navTitle != nil,
-            bleedsTop: isActivityPage && !activity.isEmpty
+            bleedsTop: isActivityPage && !activity.isEmpty,
+            scrolledTitle: isActivityPage && !activity.isEmpty ? activity.title : nil
         ) {
             Group {
                 switch state {
-                case "no-permission":
-                    noPermission
                 case "network":
                     offlineStatus
                 case "loading":
@@ -155,8 +152,8 @@ struct DirectorScreen: View {
                 L09DirFoot(title: footTitle, enabled: true, onRules: { open(.rules) }, action: footAction)
             }
         }
-        .clubSheet(item: shown, kind: { $0.full || $0.tall ? .tall : .medium }) { item in
-            if item.full { fullSheet(item) } else { halfSheet(item) }
+        .clubSheet(item: $sheet, kind: { $0.tall ? .tall : .medium }) { item in
+            halfSheet(item)
         }
         .officeAlert(isPresented: $asking) {
             ask.map { ask in
@@ -177,20 +174,6 @@ struct DirectorScreen: View {
     }
 
     // MARK: - States
-
-    private var noPermission: some View {
-        OfficeStatus(
-            symbol: "lock",
-            title: CheinCopy(zh: "当前身份不能主持这场活动", en: "This role can't host this activity"),
-            detail: CheinCopy(zh: "只有主理人和本场管理员能打开导演台", en: "Only the owner and this session's admins can open the director's console"),
-            actionTitle: CheinCopy(zh: "返回俱乐部", en: "Back to club"),
-            hugAction: true,
-            action: {
-                let club = params["clubId"] ?? params["id"] ?? "c1"
-                office.open(CheinLink.to("club-detail") + "?id=\(club)&state=normal")
-            }
-        )
-    }
 
     /// `network` (offline alias): the kit error box with 重新连接.
     private var offlineStatus: some View {
@@ -241,15 +224,6 @@ struct DirectorScreen: View {
                     case .more: open(.more)
                     }
                 }
-                if state == "paused" {
-                    OfficeBanner(
-                        copy: CheinCopy(zh: "本局已暂停。玩家不能继续提交。", en: "This session is paused. Players can't submit."),
-                        symbol: "info.circle",
-                        tint: CheinColor.textSecondary
-                    )
-                    .padding(.top, CheinSpace.titleToContent)
-                    .transition(.opacity)
-                }
                 if state != "confirmed" {
                     L09DirSection(
                         title: CheinCopy(zh: "核销", en: "Redemption"),
@@ -263,7 +237,8 @@ struct DirectorScreen: View {
                     ])
                 }
                 L09DirSection(title: CheinCopy(zh: "主题", en: "Theme"))
-                L09DirThemeCard(activity: activity) { office.open("club-topic-story") }
+                // club-topic-story has no live page: the card opens it only in the review host.
+                L09DirThemeCard(activity: activity) { if CheinData.samplesAllowed { office.open("club-topic-story") } }
                 if !activity.slots.isEmpty {
                     L09DirSection(title: CheinCopy(zh: "接下来", en: "Up next"))
                     L09DirNextCard(slots: activity.slots)
@@ -302,7 +277,7 @@ struct DirectorScreen: View {
 
     private func footAction() {
         switch state {
-        case "confirmed": present(.prepare)
+        case "confirmed": confirm(.prepare) // HTML 开始准备 goes straight to 准备总览
         case "selfrun": office.open("club-checkin")
         case "ended": withAnimation(CheinMotion.push) { state = "recap" }
         case "paused": present(.resume)
@@ -338,7 +313,8 @@ struct DirectorScreen: View {
             L09DirLines(lines: L09DirFixture.completion)
             L09DirKicker(copy: CheinCopy(zh: "榜单", en: "Leaderboard"))
             L09DirLines(lines: boardLines) { line in
-                if line.id == 0 { present(boardOn ? .hideBoard : .showBoard) }
+                // HTML `dirBoard`: the row switches the leaderboard directly.
+                if line.id == 0 { boardOn.toggle() }
             }
         }
         .transition(.opacity)
@@ -390,84 +366,126 @@ struct DirectorScreen: View {
     @ViewBuilder private func halfSheet(_ item: L09DirPill) -> some View {
         switch item {
         case .teams:
+            // D5 队伍进度: the teams, 队伍协作, 现场看板 → 队伍状态.
             OfficeSheet(title: L09DirPill.teams.title, onClose: { sheet = nil }) {
-                VStack(spacing: 0) {
-                    ForEach(L09DirFixture.teamDetail) { row in
-                        L09DirRow(title: row.title, subtitle: row.detail) {
-                            office.report(CheinCopy(zh: "\(row.title.zh) · \(row.detail.zh)", en: "\(row.title.en) · \(row.detail.en)"), .selection)
-                        }
-                    }
-                }
-                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                sheetCard(L09DirSheetFixture.teams)
                 L09DirGroupTitle(copy: CheinCopy(zh: "队伍协作", en: "Team collaboration"), inset: false)
+                sheetCard(L09DirSheetFixture.collaboration)
+                L09DirGroupTitle(copy: CheinCopy(zh: "现场看板", en: "Live board"), inset: false)
                 VStack(spacing: 0) {
-                    L09DirRow(
-                        title: CheinCopy(zh: "霓虹一队 → 全场：「第二站门口排队较长」", en: "Neon Team 1 → Everyone: \"Long line at stop 2's entrance\""),
-                        subtitle: CheinCopy(zh: "19:52", en: "19:52")
-                    )
+                    L09DirRow(title: CheinCopy(zh: "队伍状态", en: "Team status"), chevron: true) {
+                        sheet = nil
+                        office.open("club-live-board")
+                    }
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
+        case .unlock:
+            // D4 章节控制: three chapter rows; 确认解锁章节 with 解锁后不可撤回.
+            OfficeSheet(title: L09DirPill.unlock.title, onClose: { sheet = nil }) {
+                sheetCard(L09DirSheetFixture.chapters)
+                OfficeText(copy: CheinCopy(zh: "解锁后不可撤回", en: "Unlocking can't be undone"), style: .footnote, color: CheinColor.warning, alignment: .center)
+                    .frame(maxWidth: .infinity)
+                // The sample writes nothing: its confirm (and toast) stays in previews only.
+                if CheinData.samplesAllowed {
+                    CheinButton(CheinCopy(zh: "确认解锁章节", en: "Unlock chapter").text(lang), haptic: .success) {
+                        sheet = nil
+                        let name: CheinCopy = L09DirSheetFixture.unlockedChapter
+                        office.report(CheinCopy(zh: "已解锁「\(name.zh)」", en: "Unlocked \"\(name.en)\""), .success)
+                    }
+                }
+            }
         case .roles:
+            // D6 角色分配: 选择成员, 分配固定角色, 角色接管 and 确认分配.
             OfficeTallSheet(title: L09DirPill.roles.title) {
-                L09DirGroupTitle(copy: CheinCopy(zh: "选择成员", en: "Choose members"), inset: false)
-                ForEach(Array(L09DirFixture.members.enumerated()), id: \.offset) { index, name in
-                    L09DirChoice(title: name, selected: member == index) {
-                        member = index
-                        office.report(CheinCopy(zh: "已选择 \(name.zh)", en: "Selected \(name.en)"), .selection)
+                L09DirGroupTitle(copy: CheinCopy(zh: "选择成员", en: "Choose a member"), inset: false)
+                VStack(spacing: 0) {
+                    ForEach(L09DirSheetFixture.rolePeople) { person in
+                        L09DirRow(title: person.title, subtitle: person.subtitle, value: who == person.id ? CheinCopy(zh: "已选", en: "Selected") : person.value,
+                                  tone: who == person.id ? .ok : person.tone) {
+                            who = person.id
+                        }
+                        .accessibilityAddTraits(who == person.id ? .isSelected : [])
                     }
                 }
-                L09DirGroupTitle(copy: CheinCopy(zh: "分配角色", en: "Assign role"), inset: false)
-                OfficeWrap(spacing: OfficeFilterChip.spacing) {
-                    ForEach(Array(L09DirFixture.roles.enumerated()), id: \.offset) { index, item in
-                        OfficeFilterChip(item.text(lang), isOn: role == index) { role = index }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                L09DirGroupTitle(copy: CheinCopy(zh: "分配固定角色", en: "Assign a fixed role"), inset: false)
+                chipRow(L09DirSheetFixture.roleChips, selected: $role)
+                L09DirGroupTitle(copy: CheinCopy(zh: "角色接管", en: "Role takeover"), inset: false)
+                VStack(spacing: 0) {
+                    L09DirRow(title: L09DirSheetFixture.takeover, value: CheinCopy(zh: "接管", en: "Take over"), tone: .hi) {
+                        office.report(CheinCopy(zh: "来源角色待确认时不可接管", en: "Can't take over while the source role is unconfirmed"), .warning)
                     }
                 }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             } dock: {
-                CheinButton(CheinCopy(zh: "确认分配", en: "Confirm assignment").text(lang), haptic: .light) {
+                if CheinData.samplesAllowed {
+                CheinButton(CheinCopy(zh: "确认分配", en: "Confirm assignment").text(lang), haptic: .success) {
                     sheet = nil
-                    // Release carries no sample members: never index past an empty list.
-                    guard L09DirFixture.members.indices.contains(member), L09DirFixture.roles.indices.contains(role) else { return }
-                    let name = L09DirFixture.members[member]
-                    let job = L09DirFixture.roles[role]
-                    office.report(CheinCopy(zh: "已分配：\(name.zh) · \(job.zh)", en: "Assigned: \(name.en) · \(job.en)"), .success)
+                    let person: L09DirSheetRow? = L09DirSheetFixture.rolePeople.first { $0.id == who } ?? L09DirSheetFixture.rolePeople.first
+                    guard let person, L09DirSheetFixture.roleChips.indices.contains(role) else { return }
+                    let job: CheinCopy = L09DirSheetFixture.roleChips[role]
+                    office.report(CheinCopy(zh: "已分配：\(person.title.zh) · \(job.zh)", en: "Assigned: \(person.title.en) · \(job.en)"), .success)
+                }
                 }
             }
         case .incidents:
+            // D8 现场事件: the events, 处理方式 chips, 确认处理.
             OfficeSheet(title: L09DirPill.incidents.title, onClose: { sheet = nil }) {
-                ForEach(L09DirFixture.incidents) { row in
-                    L09DirChoice(title: row.title, detail: row.detail) {
-                        office.report(CheinCopy(zh: "已选择 \(row.title.zh)", en: "Selected \(row.title.en)"), .selection)
-                    }
-                }
+                sheetCard(L09DirSheetFixture.incidents)
                 L09DirGroupTitle(copy: CheinCopy(zh: "处理方式", en: "Resolution"), inset: false)
-                ForEach(Array(L09DirFixture.modes.enumerated()), id: \.offset) { index, mode in
-                    L09DirChoice(title: mode) {
-                        if index == L09DirFixture.modes.count - 1 {
-                            sheet = nil
-                            pauseReason = ""
-                            full = .pauseStation
-                        } else {
-                            office.report(CheinCopy(zh: "已选择 \(mode.zh)", en: "Selected \(mode.en)"), .selection)
-                        }
+                chipRow(L09DirSheetFixture.modes, selected: $mode)
+                if CheinData.samplesAllowed {
+                    CheinButton(CheinCopy(zh: "确认处理", en: "Confirm handling").text(lang), haptic: .success) {
+                        sheet = nil
+                        guard L09DirSheetFixture.modes.indices.contains(mode) else { return }
+                        let label: CheinCopy = L09DirSheetFixture.modes[mode]
+                        office.report(CheinCopy(zh: "已按「\(label.zh)」处理", en: "Handled: \(label.en)"), .success)
                     }
                 }
-                // The prototype keeps 确认处理 disabled: picking an incident and a mode only toasts.
-                CheinButton(CheinCopy(zh: "确认处理", en: "Confirm handling").text(lang), enabled: false) {}
+            }
+        case .broadcast:
+            // D7 定向广播: 范围 chips and their list, 内容, 发送前预览, 确认发送.
+            OfficeTallSheet(title: L09DirPill.broadcast.title) {
+                L09DirGroupTitle(copy: CheinCopy(zh: "范围", en: "Scope"), inset: false)
+                chipRow(L09DirSheetFixture.scopes, selected: $scope)
+                VStack(spacing: 0) {
+                    ForEach(scopeRows) { row in
+                        L09DirRow(title: row.title, subtitle: row.subtitle,
+                                  value: scopePicked(row.id) ? CheinCopy(zh: "已选", en: "Selected") : CheinCopy(zh: "选择", en: "Select"),
+                                  tone: scopePicked(row.id) ? .ok : .hi,
+                                  action: scope == 0 ? nil : ({ pickScopeRow(row.id) } as () -> Void))
+                    }
+                }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                L09DirGroupTitle(copy: CheinCopy(zh: "内容", en: "Message"), inset: false)
+                CheinTextField(CheinCopy(zh: "广播内容", en: "Broadcast message").text(lang), text: $broadcast, limit: 80, submitLabel: .done)
+                VStack(spacing: 0) {
+                    L09DirRow(title: CheinCopy(zh: "发送前预览", en: "Preview before sending"), value: previewCount)
+                }
+                .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+            } dock: {
+                // The sample broadcast reaches nobody, so 确认发送 (and its 已发送给 n 人) stays in previews only.
+                if CheinData.samplesAllowed {
+                    CheinButton(CheinCopy(zh: "确认发送", en: "Confirm and send").text(lang), haptic: .success) { sendBroadcast() }
+                }
             }
         case .members:
+            // C1 成员: counts, filter chips, the members (phone + copy, status), then 定向广播.
             OfficeTallSheet(title: L09DirPill.members.title) {
-                ForEach(Array(L09DirFixture.members.enumerated()), id: \.offset) { index, name in
-                    HStack(spacing: CheinRadius.s) {
-                        OfficeMark(name: name.zh, diameter: 44)
-                        OfficeText(copy: name, style: .body, weight: .bold)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                OfficeText(copy: L09DirSheetFixture.counts, style: .footnote, weight: .semibold, color: CheinColor.textSecondary)
+                OfficeWrap(spacing: OfficeFilterChip.spacing) {
+                    ForEach(L09DirSheetFixture.memberFilters, id: \.0) { filter in
+                        OfficeFilterChip(filter.1.text(lang), isOn: memberFilter == filter.0) { memberFilter = filter.0 }
                     }
-                    .frame(minHeight: CheinSpace.rowHeight)
-                    .overlay(alignment: .top) {
-                        if index > 0 { Rectangle().fill(CheinColor.textPrimary.opacity(0.10)).frame(height: 0.5).padding(.leading, 56) }
-                    }
-                    .accessibilityElement(children: .combine)
+                }
+                let shown: [L09DirMember] = L09DirSheetFixture.members.filter { memberFilter == "all" || $0.tag == memberFilter }
+                if shown.isEmpty {
+                    OfficeText(copy: CheinCopy(zh: "这个筛选下还没有成员", en: "No members for this filter"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, CheinSpace.side)
+                } else {
+                    ForEach(shown) { person in memberRow(person) }
                 }
                 OfficeCard {
                     OfficeLine(
@@ -475,9 +493,7 @@ struct DirectorScreen: View {
                         subtitle: CheinCopy(zh: "选队伍发一条现场通知", en: "Send a notice to chosen teams").text(lang),
                         showsChevron: true
                     ) {
-                        sheet = nil
-                        broadcast = ""
-                        full = .broadcast
+                        sheet = .broadcast
                     }
                 }
                 .padding(.horizontal, -CheinSpace.side)
@@ -508,6 +524,8 @@ struct DirectorScreen: View {
                         .accessibilityLabel(Text(CheinCopy(zh: "团码", en: "Group code").text(lang)))
                     OfficeText(copy: activity.title, style: .body, weight: .bold, alignment: .center)
                         .padding(.top, 14)
+                    OfficeText(copy: L09DirSheetFixture.codeLine, style: .footnote, color: CheinColor.textSecondary, alignment: .center)
+                        .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 28)
@@ -516,18 +534,46 @@ struct DirectorScreen: View {
                     .frame(maxWidth: .infinity)
             }
         case .more:
+            // C3 更多: the rows, 开放商家对接 / 现场 / 在俱乐部页的展示 switches, then 结束主题.
             OfficeTallSheet(title: L09DirPill.more.title) {
                 VStack(spacing: 0) {
-                    L09DirRow(title: CheinCopy(zh: "编辑主题内容", en: "Edit theme content")) { sheet = nil; office.open("club-topic-detail") }
-                    L09DirRow(title: CheinCopy(zh: "剧情与玩法", en: "Story and play")) { sheet = nil; office.open("club-topic-story") }
-                    L09DirRow(title: CheinCopy(zh: "核销台账", en: "Redemption ledger")) { sheet = nil; office.open("club-checkin") }
-                    L09DirRow(title: CheinCopy(zh: "场次管理", en: "Sessions"), value: CheinCopy(zh: "6 场", en: "6")) {
+                    L09DirRow(title: CheinCopy(zh: "编辑主题内容", en: "Edit theme content"), chevron: true) { sheet = nil; office.open(themeLink) }
+                    if CheinData.samplesAllowed {
+                        L09DirRow(title: CheinCopy(zh: "剧情与玩法", en: "Story and play"), value: L09DirSheetFixture.storyValue, chevron: true) { sheet = nil; office.open("club-topic-story") }
+                    }
+                    L09DirRow(title: CheinCopy(zh: "核销台账", en: "Redemption ledger"), chevron: true) { sheet = nil; office.open("club-checkin") }
+                    L09DirRow(title: CheinCopy(zh: "场次管理", en: "Sessions"), value: CheinCopy(zh: "6 场", en: "6"), chevron: true) {
                         sheet = nil
                         withAnimation(CheinMotion.push) { state = "series" }
                     }
-                    L09DirRow(title: L09DirPill.rules.title) { sheet = L09DirPill.rules }
+                    L09DirRow(title: L09DirPill.rules.title, chevron: true) { sheet = L09DirPill.rules }
                 }
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                L09DirGroupTitle(copy: CheinCopy(zh: "开放商家对接", en: "Merchant partnerships"), inset: false)
+                switchCard([(CheinCopy(zh: "开放商家承接", en: "Open to merchants"), $openToMerchants)])
+                L09DirGroupTitle(copy: CheinCopy(zh: "现场", en: "On site"), inset: false)
+                switchCard([(CheinCopy(zh: "允许队员广播", en: "Let team members broadcast"), $playerBroadcast)])
+                L09DirGroupTitle(copy: CheinCopy(zh: "在俱乐部页的展示", en: "On the club page"), inset: false)
+                switchCard([
+                    (CheinCopy(zh: "置顶在俱乐部主页", en: "Pin on the club page"), $pinned),
+                    (CheinCopy(zh: "只对成员可见", en: "Members only"), $membersOnly)
+                ])
+                if CheinData.samplesAllowed {
+                Button {
+                    sheet = nil
+                    present(.endTheme)
+                } label: {
+                    VStack(spacing: 2) {
+                        OfficeText(copy: CheinCopy(zh: "结束主题", en: "End theme"), style: .body, weight: .semibold, color: CheinColor.destructive, alignment: .center)
+                        OfficeText(copy: CheinCopy(zh: "未核销的票原价退回", en: "Unredeemed tickets are refunded in full"), style: .footnote, color: CheinColor.textTertiary, alignment: .center)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight)
+                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(OfficePressStyle())
+                .padding(.top, CheinSpace.side)
+                }
             } dock: {
                 EmptyView()
             }
@@ -562,85 +608,128 @@ struct DirectorScreen: View {
         }
     }
 
-    @ViewBuilder private func fullSheet(_ item: L09DirPill) -> some View {
-        switch item {
-        case .unlock:
-            OfficeTallSheet(title: CheinCopy(zh: "手动放行章节", en: "Manually release chapter")) {
-                ForEach(L09DirFixture.chapters) { row in
-                    L09DirChoice(title: row.title, detail: row.detail, selected: chapter == row.id) {
-                        withAnimation(CheinMotion.glass) { chapter = row.id }
-                    }
-                }
-                OfficeFieldLabel(title: CheinCopy(zh: "现场原因（选填）", en: "On-site reason (optional)"))
-                L09DirTextArea(placeholder: CheinCopy(zh: "写明放行原因", en: "State the reason for approval"), text: $unlockReason, limit: 200)
-                OfficeText(copy: CheinCopy(zh: "玩家进度与发放状态保持不变", en: "Player progress and reward status stay unchanged"), style: .footnote, color: CheinColor.textTertiary)
-            } dock: {
-                CheinButton(CheinCopy(zh: "放行", en: "Allow").text(lang), haptic: .light) {
-                    full = nil
-                    office.report(CheinCopy(zh: "已放行 · 全部队伍可进入下一章", en: "Released · All teams can move on to the next chapter"), .success)
-                }
+    private func sheetCard(_ rows: [L09DirSheetRow]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(rows) { row in
+                L09DirRow(title: row.title, subtitle: row.subtitle, value: row.value, tone: row.tone)
             }
-        case .broadcast:
-            OfficeTallSheet(title: L09DirPill.broadcast.title) {
-                OfficeText(copy: CheinCopy(zh: "发给 24 人", en: "Sending to 24 people"), style: .footnote, color: CheinColor.textSecondary)
-                // The kit's segmented track (seam rule), not an unskinned system `.segmented` picker.
-                CheinPaperSegmented(
-                    L09DirFixture.scopes.map { $0.text(lang) },
-                    selected: scope,
-                    select: { scope = $0 }
-                )
-                .accessibilityLabel(Text(CheinCopy(zh: "范围", en: "Scope").text(lang)))
-                OfficeFieldLabel(title: CheinCopy(zh: "内容", en: "Content"), required: true)
-                L09DirTextArea(
-                    placeholder: CheinCopy(zh: "写点什么，比如：第 3 站临时排队，先去第 4 站", en: "Write something, for example: station 3 has a queue, go to station 4 first"),
-                    text: $broadcast,
-                    limit: 50,
-                    counts: true
-                )
-            } dock: {
-                CheinButton(CheinCopy(zh: "发送", en: "Send").text(lang)) { sendBroadcast() }
-            }
-        case .pauseStation:
-            OfficeTallSheet(title: L09DirPill.pauseStation.title) {
-                OfficeText(
-                    copy: CheinCopy(
-                        zh: "这一站没有已批准的备用方案：玩家会看到本站暂停和预计恢复时间，不会被引导到其他节点。",
-                        en: "This station has no approved backup: players see the pause and the expected resume time, and are not sent to another station."
-                    ),
-                    style: .subhead,
-                    color: CheinColor.textSecondary,
-                    alignment: .center
-                )
-                .frame(maxWidth: .infinity)
-                OfficeFieldLabel(title: CheinCopy(zh: "暂停原因", en: "Pause reason"), required: true)
-                L09DirTextArea(
-                    placeholder: CheinCopy(zh: "暂停原因（至少 2 个字，会同步给商家与玩家）", en: "Pause reason (at least 2 characters; merchants and players will see it)"),
-                    text: $pauseReason,
-                    limit: 200
-                )
-            } dock: {
-                HStack(alignment: .top, spacing: CheinRadius.s) {
-                    CheinButton(CheinCopy(zh: "再想想", en: "Not now").text(lang), kind: .secondary) { full = nil }
-                    OfficeDangerButton(title: CheinCopy(zh: "确认暂停", en: "Pause station").text(lang)) { pauseStation() }
-                }
-            }
-        default:
-            EmptyView()
         }
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+    }
+
+    private func chipRow(_ items: [CheinCopy], selected: Binding<Int>) -> some View {
+        OfficeWrap(spacing: OfficeFilterChip.spacing) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                OfficeFilterChip(item.text(lang), isOn: selected.wrappedValue == index) { selected.wrappedValue = index }
+            }
+        }
+    }
+
+    private func switchCard(_ rows: [(CheinCopy, Binding<Bool>)]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                HStack(spacing: CheinSpace.side) {
+                    OfficeText(copy: row.0, style: .body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Toggle("", isOn: row.1)
+                        .labelsHidden()
+                        .toggleStyle(CheinToggleStyle())
+                        .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                        .accessibilityLabel(Text(row.0.text(lang)))
+                }
+                .padding(.horizontal, CheinSpace.side)
+                .frame(minHeight: CheinSpace.rowHeight)
+                .overlay(alignment: .top) { if index > 0 { L09DirHairline() } }
+            }
+        }
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+        .sensoryFeedback(.selection, trigger: rows.map { $0.1.wrappedValue })
+    }
+
+    /// 成员 row: initial, name, time, masked phone with 复制, status (and its time).
+    private func memberRow(_ person: L09DirMember) -> some View {
+        HStack(alignment: .center, spacing: CheinRadius.s) {
+            OfficeMark(name: person.name.zh, diameter: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                OfficeText(copy: person.name, style: .body, weight: .bold)
+                Text(person.when)
+                    .font(.chein(.footnote))
+                    .foregroundStyle(CheinColor.textTertiary)
+                HStack(spacing: 4) {
+                    Text(person.phone)
+                        .font(.chein(.footnote).monospacedDigit())
+                        .foregroundStyle(CheinColor.textSecondary)
+                    Button {
+                        OfficePasteboard.copy(person.phone)
+                        office.report(CheinCopy(zh: "已复制", en: "Copied"), .success)
+                    } label: {
+                        Image(systemName: "doc.on.doc")
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(OfficePressStyle())
+                    .accessibilityLabel(Text(CheinCopy(zh: "复制手机号", en: "Copy phone number").text(lang)))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 2) {
+                OfficeText(copy: person.status, style: .subhead, weight: .semibold, color: person.tone.color)
+                if let time = person.time {
+                    Text(time)
+                        .font(.chein(.caption).monospacedDigit())
+                        .foregroundStyle(CheinColor.textTertiary)
+                }
+            }
+        }
+        .frame(minHeight: CheinSpace.rowHeight)
+    }
+
+    private var scopeRows: [L09DirSheetRow] {
+        L09DirSheetFixture.scopeRows.indices.contains(scope) ? L09DirSheetFixture.scopeRows[scope] : []
+    }
+
+    private func scopePicked(_ id: String) -> Bool {
+        switch scope {
+        case 0: return true
+        case 1: return broadcastTeams.contains(id)
+        default: return broadcastRole == id
+        }
+    }
+
+    private func pickScopeRow(_ id: String) {
+        if scope == 1 {
+            if broadcastTeams.contains(id) { broadcastTeams.remove(id) } else { broadcastTeams.insert(id) }
+        } else {
+            broadcastRole = id
+        }
+    }
+
+    /// The receivers the chosen scope reaches (`bcPreview`), nil while none is chosen.
+    private var receivers: (people: Int, teams: Int)? {
+        let counts: [String: Int] = L09DirSheetFixture.scopeCounts
+        switch scope {
+        case 0: return (counts["all"] ?? 0, 2)
+        case 1:
+            guard !broadcastTeams.isEmpty else { return nil }
+            let people: Int = broadcastTeams.reduce(0) { (sum: Int, id: String) -> Int in sum + (counts[id] ?? 0) }
+            return (people, broadcastTeams.count)
+        default:
+            return (counts[broadcastRole] ?? 0, 1)
+        }
+    }
+
+    private var previewCount: CheinCopy {
+        guard let receivers else { return CheinCopy(zh: "未选择", en: "None") }
+        return CheinCopy(zh: "\(receivers.people) 人 · \(receivers.teams) 队", en: "\(receivers.people) people · \(receivers.teams) teams")
     }
 
     // MARK: - Actions
 
     private func open(_ pill: L09DirPill) {
         guard !offline else { return }
-        if pill.full {
-            if pill == .broadcast { broadcast = "" }
-            if pill == .pauseStation { pauseReason = "" }
-            if pill == .unlock { unlockReason = "" }
-            full = pill
-        } else {
-            sheet = pill
-        }
+        sheet = pill
     }
 
     private func present(_ item: L09DirAsk) {
@@ -648,23 +737,21 @@ struct DirectorScreen: View {
         asking = true
     }
 
+    /// HTML `dirStart`: a stop not ready opens 还有 1 个站点未准备 · 去看看 (→ 商家); otherwise the event starts.
     private func tryStart() {
-        guard prepared else {
+        if L09DirFixture.prepStops.contains(where: { $0.tone == .warn }) {
             blocked += 1
-            office.report(CheinCopy(zh: "还不能开始：外白渡桥的商家还没确认", en: "Can't start yet: the Waibaidu Bridge merchant hasn't confirmed"), .warning)
+            present(.notReady)
             return
         }
-        present(.start)
+        confirm(.start)
     }
 
     private func confirm(_ item: L09DirAsk) {
         switch item {
         case .prepare:
-            prepared = true
             withAnimation(CheinMotion.push) { state = "preparing" }
-            office.report(CheinCopy(zh: "已进入准备", en: "Preparing"), .success)
         case .start:
-            prepared = false
             withAnimation(CheinMotion.push) { state = "running" }
             office.report(CheinCopy(zh: "活动已开始", en: "Event started"), .success)
         case .pauseRun:
@@ -675,45 +762,31 @@ struct DirectorScreen: View {
             office.report(CheinCopy(zh: "本局已继续", en: "This session has resumed"), .success)
         case .end:
             withAnimation(CheinMotion.push) { state = "ended" }
-            office.report(CheinCopy(zh: "活动已结束", en: "Event ended"), .success)
         case .hideBoard, .showBoard:
             boardOn.toggle()
-            office.report(
-                boardOn
-                    ? CheinCopy(zh: "榜单已对玩家显示", en: "Leaderboard shown to players")
-                    : CheinCopy(zh: "榜单已对玩家隐藏", en: "Leaderboard hidden from players"),
-                .success
-            )
         case .offline:
             office.report(CheinCopy(zh: "已开始离线记录", en: "Offline notes started"), .success)
         case .cancelSession:
+            // HTML `dirCancelOk`: the row turns 已取消, no toast.
             cancelled = true
-            office.report(CheinCopy(zh: "本场已取消，已报名的订单将原价退回", en: "Session cancelled; sign-ups are refunded in full"), .success)
+        case .endTheme:
+            office.report(CheinCopy(zh: "主题已结束", en: "Theme ended"), .success)
+        case .notReady:
+            sheet = .merchants
         }
     }
 
+    /// HTML `dirBcSend`: no receivers or no text says so; otherwise 已发送给 n 人.
     private func sendBroadcast() {
         let text = broadcast.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.isEmpty {
-            office.report(CheinCopy(zh: "先写广播内容", en: "Write the broadcast first"), .warning)
+        guard let receivers, !text.isEmpty else {
+            office.report(CheinCopy(zh: "接收范围待确认时不能发送", en: "Choose who receives it first"), .warning)
             return
         }
-        if text.count > 50 {
-            office.report(CheinCopy(zh: "最多 50 字", en: "50 characters max"), .warning)
-            return
-        }
-        full = nil
-        office.report(CheinCopy(zh: "已发送给 24 人", en: "Sent to 24 people"), .success)
-    }
-
-    private func pauseStation() {
-        let text = pauseReason.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count >= 2 else {
-            office.report(CheinCopy(zh: "请填写暂停原因（至少 2 个字）", en: "Enter a pause reason (at least 2 characters)"), .warning)
-            return
-        }
-        full = nil
-        office.report(CheinCopy(zh: "外白渡桥已暂停", en: "Waibaidu Bridge is paused"), .warning)
+        sheet = nil
+        // Previews only: the button is hidden in Release and live sessions (the broadcast reaches nobody).
+        guard CheinData.samplesAllowed else { return }
+        office.report(CheinCopy(zh: "已发送给 \(receivers.people) 人", en: "Sent to \(receivers.people) people"), .success)
     }
 }
 

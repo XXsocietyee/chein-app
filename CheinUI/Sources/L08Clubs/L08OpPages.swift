@@ -193,9 +193,8 @@ struct ClubRolesPage: View {
         case "error":
             L08OpStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "角色管理暂时不可用", en: "Role management is unavailable right now"),
-                detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"),
-                primary: L08Strings.reload,
+                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                primary: L08Strings.retry,
                 busy: reloading,
                 action: reload
             )
@@ -433,6 +432,8 @@ struct ClubRolesPage: View {
     private func picker(_ kind: String) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
+                // The kit's close at the leading edge (the pickers had only the drag indicator).
+                CheinGlassClose { picking = nil }
                 if kind == "member" {
                     L08Text(copy: CheinCopy(zh: "选择成员", en: "Choose members"), style: .title3, weight: .bold)
                     HStack(spacing: CheinRadius.xs) {
@@ -615,9 +616,20 @@ struct ClubGroupCodePage: View {
                 L08Scaffold(title: CheinCopy(zh: "选择场次", en: "Choose a session"), forceBack: true) {
                     L08OpStateBox(
                         symbol: "calendar",
-                        title: CheinCopy(zh: "暂无可带队的场次", en: "No sessions available to lead"),
-                        detail: CheinCopy(zh: "在俱乐部管理里发布主题、开一场后再来", en: "Publish a theme in club management and host a session first, then come back")
+                        title: CheinCopy(zh: "暂无可带队的场次", en: "No sessions available to lead")
                     )
+                }
+            case "themes-error":
+                // Live: the club's themes could not be read (E: 加载失败 with 重试, not 缺少路线或场次信息).
+                L08Scaffold(title: CheinCopy(zh: "选择主题", en: "Choose a theme"), forceBack: true) {
+                    L08OpStateBox(
+                        symbol: "exclamationmark.triangle",
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                        primary: L08Strings.retry
+                    ) {
+                        withAnimation(CheinMotion.glass) { phase = "loading" }
+                        Task { @MainActor in await liveLoadThemes() }
+                    }
                 }
             case "invalid":
                 L08Scaffold(title: CheinCopy(zh: "团核销码", en: "Group redemption code"), forceBack: true) {
@@ -707,7 +719,7 @@ struct ClubGroupCodePage: View {
     }
 
     /// No theme from the opener: the club's themes that are not over (`L08ClubsData.clubEvents`). One theme goes
-    /// straight to its sessions; several show 选择主题; none (or no club read) keeps 缺少路线或场次信息.
+    /// straight to its sessions; several show 选择主题; none shows the empty state, a failed read 加载失败 with 重试.
     private func liveLoadThemes() async {
         guard let live, let club = live.clubID, let clubs = CheinData.resolve(L08ClubsData.self) else {
             withAnimation(CheinMotion.glass) { phase = "invalid" }
@@ -715,13 +727,19 @@ struct ClubGroupCodePage: View {
         }
         let load: CheinLoad<[L08LiveEvent]> = await clubs.clubEvents(clubID: club)
         var open: [L08LiveEvent] = []
+        if case .failed(let message) = load {
+            withAnimation(CheinMotion.glass) {
+                phase = message == L08LiveFail.forbidden ? "no-permission" : "themes-error"
+            }
+            return
+        }
         if case .loaded(let rows) = load {
             open = rows.filter { (event: L08LiveEvent) -> Bool in event.status != "ended" }
         }
         if open.count == 1, let only = open.first {
             livePickTheme(only)
         } else if open.isEmpty {
-            withAnimation(CheinMotion.glass) { phase = "invalid" }
+            withAnimation(CheinMotion.glass) { phase = "empty" }
         } else {
             liveThemes = open
             withAnimation(CheinMotion.glass) { phase = "themes" }
@@ -751,6 +769,8 @@ struct ClubGroupCodePage: View {
         fading = false
         switch result {
         case .issued(let ticket):
+            // The first code of this page (not each 30 s refresh): the success haptic.
+            if liveTicket == nil { saves += 1 }
             liveTicket = ticket
             code = ticket.code
             left = ticket.seconds
@@ -783,8 +803,8 @@ struct ClubGroupCodePage: View {
                     .l08OpRise(0)
                 if phase == "ready" {
                     HStack(spacing: CheinRadius.s) {
-                        // Live: no save-to-Photos path yet, so the pill is not offered (it would toast a save that never happened).
-                        if live == nil {
+                        // Live and Release: no save-to-Photos path yet, so the pill is not offered (it would toast a save that never happened).
+                        if live == nil && CheinData.samplesAllowed {
                         L08OpPill(title: CheinCopy(zh: "保存到相册", en: "Save to Photos"), symbol: "arrow.down.to.line", haptic: .light, outlined: true) {
                             pop = L08Dialog(
                                 title: CheinCopy(zh: "保存到相册？", en: "Save to Photos?"),
@@ -1180,9 +1200,8 @@ struct ClubNotifyPage: View {
         case "error":
             L08OpStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "通知工具暂时不可用", en: "Notification tool unavailable right now"),
-                detail: CheinCopy(zh: "服务暂时不可用", en: "Service temporarily unavailable"),
-                primary: L08Strings.reload,
+                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                primary: L08Strings.retry,
                 busy: reloading,
                 action: reload
             )
@@ -1505,7 +1524,7 @@ struct ClubNotifyPage: View {
         pop = L08Dialog(
             title: CheinCopy(zh: "放弃未发送的通知？", en: "Leave this unsent notice?"),
             message: CheinCopy(zh: "已填写的标题和正文不会保留。", en: "The title and body you wrote won't be kept."),
-            confirmTitle: CheinCopy(zh: "放弃", en: "Give up"),
+            confirmTitle: CheinCopy(zh: "放弃", en: "Leave"),
             cancelTitle: CheinCopy(zh: "继续编辑", en: "Continue editing"),
             destructive: true,
             onConfirm: { session.back() }

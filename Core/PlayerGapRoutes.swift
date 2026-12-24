@@ -404,13 +404,16 @@ public final class OfficialSignupCommandDefaultsStore: OfficialSignupCommandStor
 
     /// Persistence precedes dispatch. An open intention is never replaced by a new one.
     public func start() async -> OfficialSignupReceipt.State? {
-        guard phase != .busy, store.load(key: key) == nil else { return nil }
+        guard phase != .busy, store.load(key: key) == nil, AgeSessionGate.shared.enter(.eventRegistration) else { return nil }
         guard let command = OfficialSignupCommand(eventID: eventID, requestID: OfficialSignupCommand.newRequestID()),
               store.save(command, key: key) else { phase = .storageError; return nil }
         return await send(.submit, command)
     }
     public func query() async -> OfficialSignupReceipt.State? { await resume(.query) }
-    public func retry() async -> OfficialSignupReceipt.State? { await resume(.submit) }
+    public func retry() async -> OfficialSignupReceipt.State? {
+        guard AgeSessionGate.shared.enter(.eventRegistration) else { return nil }
+        return await resume(.submit)
+    }
     public func cancel() async -> OfficialSignupReceipt.State? { await resume(.cancel) }
 
     /// Terminal recovery only (`APPLIED` / `REJECTED` / `CANCELLED`). Drops the card so a new signup can start.

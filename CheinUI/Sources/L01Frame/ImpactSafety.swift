@@ -465,11 +465,14 @@ struct ImpactMonthPage: View {
         live = result
     }
 
-    private var dateLine: CheinCopy {
-        if case .loaded(let value)? = live {
+    /// The kicker: the prototype month in previews; live only the month the loaded recap gives
+    /// (nothing while loading, after a failure or signed out: never an invented month or city).
+    private var dateLine: CheinCopy? {
+        guard let live else { return CheinCopy(zh: "2026 年 12 月 · 上海", en: "December 2026 · Shanghai") }
+        if case .loaded(let value) = live, liveSignedIn {
             return CheinCopy(zh: "\(value.year) 年 \(value.month) 月", en: "\(L01ImpactMonthLiveBody.monthName(value.month)) \(value.year)")
         }
-        return CheinCopy(zh: "2026 年 12 月 · 上海", en: "December 2026 · Shanghai")
+        return nil
     }
 
     /// Live body: signed-out, loading, failed, empty (the prototype's empty body) or the recap.
@@ -479,7 +482,7 @@ struct ImpactMonthPage: View {
             L01ClubsStateBox(
                 symbol: "person",
                 title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
-                detail: CheinCopy(zh: "登录后查看你这个月走过的路线", en: "Sign in to see the routes you walked this month"),
+                detail: CheinCopy(zh: "登录后查看本月足迹", en: "Sign in to see this month"),
                 actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                 halo: true
             ) { session.open("login") }
@@ -535,7 +538,9 @@ struct ImpactMonthPage: View {
                     .padding(.bottom, CheinRadius.s)
                     .accessibilityAddTraits(.isHeader)
                 // `.r5-kick`: the month in accent
-                G1BKicker(text: dateLine)
+                if let dateLine {
+                    G1BKicker(text: dateLine)
+                }
                 if let live {
                     liveBody(live)
                 } else if state == "loading" {
@@ -558,7 +563,7 @@ struct ImpactMonthPage: View {
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
                         halo: true
                     ) { session.open("login") }
-                } else if state == "empty" {
+                } else if state == "empty" || state == "empty-live" {
                     emptyBody
                 } else {
                     filledBody
@@ -586,6 +591,13 @@ struct ImpactMonthPage: View {
 
     // MARK: empty (`P.r5.empty` seal 足 + one action, then the 老城记忆地图 row)
 
+    /// 老城记忆地图 only where samples are allowed: no server stores building years yet, so a live or Release
+    /// player gets no way into 老城记忆 from here (coordinator decision 12-23). The list goes with it, no gap.
+    /// `empty-live` (CheinHost picture state, host-states.txt) draws the empty month the way a live player sees it.
+    static func showsMemoryRow(samplesAllowed: Bool, state: String) -> Bool {
+        samplesAllowed && state != "empty-live"
+    }
+
     private var emptyBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: CheinSpace.side) {
@@ -599,9 +611,11 @@ struct ImpactMonthPage: View {
             .frame(maxWidth: .infinity)
             .padding(.top, CheinSpace.sectionTop * 2)
             .padding(.bottom, CheinSpace.sectionTop)
-            G1BList {
-                G1BRow(title: CheinCopy(zh: "老城记忆地图", en: "Old City Memory map"), action: { session.open(CheinLink.to("impact-memory")) }) {
-                    G1BIconTile(symbol: "map.fill", tint: G1BTone.goldTile)
+            if Self.showsMemoryRow(samplesAllowed: CheinData.samplesAllowed, state: state) {
+                G1BList {
+                    G1BRow(title: CheinCopy(zh: "老城记忆地图", en: "Old City Memory map"), action: { session.open(CheinLink.to("impact-memory")) }) {
+                        G1BIconTile(symbol: "map.fill", tint: G1BTone.goldTile)
+                    }
                 }
             }
         }

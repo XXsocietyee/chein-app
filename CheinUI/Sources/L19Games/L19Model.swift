@@ -1265,7 +1265,10 @@ final class L19Session: ObservableObject {
     func saveAndExit() async {
         liveStop = nil; liveNotice = nil; clockHeld = true
         guard let data = CheinData.resolve(L19GamesData.self), let scope = livePlay?.scope ?? L19PlayScope.from(params: routeParams) else {
-            report(L19RecoveryCopy.savedLocal, haptic: .success)
+            // Without a play scope nothing is known about progress: leave quietly, no "saved".
+            if livePlay?.scope ?? L19PlayScope.from(params: routeParams) != nil {
+                report(L19RecoveryCopy.savedLocal, haptic: .success)
+            }
             back(quietly: true)
             return
         }

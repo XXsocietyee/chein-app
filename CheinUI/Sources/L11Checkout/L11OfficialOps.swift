@@ -779,13 +779,13 @@ struct OfficialOrganizerView: View {
             case "blocked":
                 return ("xmark", CheinPaper.danger, CheinCopy(zh: "发布检查未通过", en: "Publish check failed"), CheinCopy(zh: "需先处理：缺少任务", en: "Fix first: tasks missing"))
             case "unknown":
-                return ("questionmark", CheinPaper.ink2, CheinCopy(zh: "发布检查结果没读到", en: "Couldn't read the publish check"), CheinCopy(zh: "下拉刷新后再试", en: "Pull to refresh and try again"))
+                return ("questionmark", CheinPaper.ink2, CheinCopy(zh: "发布检查结果加载失败", en: "Couldn't load the publish check"), CheinCopy(zh: "下拉刷新后再试", en: "Pull to refresh and try again"))
             default:
                 return ("checkmark", CheinPaper.jade, CheinCopy(zh: "发布检查已通过", en: "Publish check passed"), CheinCopy(zh: "发布后对报名可见", en: "Visible for sign-up once published"))
             }
         }()
         let enabled = !(current == "blocked" || current == "unknown" || published)
-        let hint: CheinCopy? = current == "unknown" ? CheinCopy(zh: "活动状态没读到，刷新后再操作", en: "Status unknown; refresh before acting")
+        let hint: CheinCopy? = current == "unknown" ? CheinCopy(zh: "活动状态加载失败，请刷新后再操作", en: "Couldn't load the status. Refresh before acting.")
             : (published ? CheinCopy(zh: "活动已发布，只有草稿需要发布", en: "Already published; only drafts need publishing") : nil)
         return L11OpsCard {
             HStack(spacing: CheinRadius.s) {
@@ -903,12 +903,15 @@ struct OfficialOrganizerView: View {
                 Text(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
                 Text(CheinCopy(zh: "结果待确认，填写的内容已保留", en: "Not confirmed yet. Your input is saved.").text(lang))
                     .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
-                Button(CheinCopy(zh: "复制编号", en: "Copy reference number").text(lang)) {
-                    store.toast(CheinCopy(zh: "编号已复制", en: "Reference number copied").text(lang))
+                // The sample request has no number to copy: previews only.
+                if CheinData.samplesAllowed {
+                    Button(CheinCopy(zh: "复制编号", en: "Copy reference number").text(lang)) {
+                        store.toast(CheinCopy(zh: "编号已复制", en: "Reference number copied").text(lang))
+                    }
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.coral)
+                    .frame(minHeight: CheinHit.minimum)
                 }
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinPaper.coral)
-                .frame(minHeight: CheinHit.minimum)
                 CheinButton(CheinCopy(zh: "查询发布结果", en: "Check publish result").text(lang), kind: .secondary, haptic: .light) {
                     store.toast(CheinCopy(zh: "已查询发布结果", en: "Publish result checked").text(lang))
                 }

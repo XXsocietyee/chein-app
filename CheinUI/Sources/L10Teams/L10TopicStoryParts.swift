@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 
 /// Prototype `.rise` stagger (proto.js `stagger`): cards in a pane rise 14 pt with a slight scale, 40 ms apart.
 struct L10TopicStoryRise: ViewModifier {
@@ -98,6 +99,14 @@ struct L10TopicStoryMenuItem: Identifiable {
             outcome: CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")
         )
     ]
+
+    /// The rows on screen. 收藏, 复制链接 and 不感兴趣 only show their toast (nothing is saved, copied or sent), so
+    /// Release and live sessions keep 分享 and 预览; previews keep the approved menu.
+    static var shown: [L10TopicStoryMenuItem] { shown(samplesAllowed: CheinData.samplesAllowed) }
+
+    static func shown(samplesAllowed: Bool) -> [L10TopicStoryMenuItem] {
+        samplesAllowed ? all : all.filter { $0.outcome == nil }
+    }
 }
 
 /// `B.inlineErr({ net: true })`: the orange network variant with the wifi-off glyph and a mini retry.

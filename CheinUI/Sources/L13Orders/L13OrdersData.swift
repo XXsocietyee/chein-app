@@ -114,6 +114,9 @@ public protocol L13OrdersData: AnyObject {
     var access: L13Access { get }
     /// Who may read 票夹 only (`l13LoadTickets`); defaults to `access`. Orders, coupons and writes always use `access`.
     var ticketAccess: L13Access { get }
+    /// True when this player can apply for invoices here (the app's invoice service is open for the account and
+    /// market). Missing means false: order-detail then offers no 申请开票 row, never a way into 发票功能暂未开放.
+    var invoicesOpen: Bool { get }
     /// `POST api/registration/list` (all pages), newest first.
     func orders() async -> CheinLoad<[L13Order]>
     /// `api/registration/info` for one order (deep links, refresh after a write).
@@ -142,6 +145,7 @@ public extension L13OrdersData {
     func setEventMessages(orderID: String, on: Bool) async -> L13WriteResult? { nil }
     /// Who may read 票夹 (ticket-wallet, ticket-detail). Every provider but the Debug fixture wallet uses `access`.
     var ticketAccess: L13Access { access }
+    var invoicesOpen: Bool { false }
 }
 
 /// Copy the live pages need beyond the prototype's own lines.
@@ -151,7 +155,6 @@ enum L13LiveCopy {
     static let wholeOrderOnly = CheinCopy(zh: "退款将按整单办理", en: "The refund covers the whole order")
     static let codeSignIn = CheinCopy(zh: "登录后才能出示入场码", en: "Sign in to show the entry code")
     static let chooseSeat = CheinCopy(zh: "多人订单请在订单详情中按席位出示入场码", en: "For a group order, show each seat's code from the order details")
-    static let couponCodeLater = CheinCopy(zh: "核销码暂未开放，请到店出示券名核销", en: "The redeem code isn't available yet. Show the coupon name at the shop")
     static let couponCodeLoading = CheinCopy(zh: "正在生成核销码…", en: "Creating the redeem code…")
     static let couponCodePaused = CheinCopy(zh: "回到此页后自动刷新核销码", en: "The code refreshes when you come back to this page")
     static let couponServiceOff = CheinCopy(zh: "优惠券出示码暂不可用，请联系管理员", en: "Coupon codes are unavailable right now. Contact the admin")

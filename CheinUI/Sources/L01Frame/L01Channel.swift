@@ -484,7 +484,12 @@ struct ChannelRoot: View {
     }
 
     /// zz-ix.js menuFor(.dc-ch).
+    /// The sample rooms have no link, so 复制链接 (it copied nothing) stays in previews only.
     private func roomMenu(_ room: L01Fixtures.Room) -> [L01ChanLiftItem] {
+        roomMenuRows(room).filter { CheinData.samplesAllowed || $0.title.zh != "复制链接" }
+    }
+
+    private func roomMenuRows(_ room: L01Fixtures.Room) -> [L01ChanLiftItem] {
         [
             L01ChanLiftItem(title: CheinCopy(zh: "标为已读", en: "Mark as read"), symbol: "checkmark") {
                 withAnimation(reduce ? nil : CheinMotion.pop) { _ = session.readRooms.insert(room.id) }
@@ -953,6 +958,10 @@ enum L01ChanLook {
         Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
         Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
     ]
+
+    /// One person, one colour: a member's letter circle by the member id, the rule and palette of
+    /// `L06Lists.personColor` (test_person_letter_colours.py keeps the two equal).
+    static func person(memberID: Int) -> Color { letters[Int(memberID.magnitude % UInt(letters.count))] }
 
     /// The page wash behind a server without a photo: white, as for a guest server, never a letter colour.
     static let ambient = CheinColor.accent

@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 /// `refund` for exactly the pushed order (QA-384). Samples always find one; with live data an order not read yet shows
@@ -225,7 +226,7 @@ struct L13RefundPage: View {
                 session.go("order-detail", zoom: true)
             }
             // Live: share, favourite and 不感兴趣 have no write behind them, so only the real preview stays.
-            if session.data != nil {
+            if session.data != nil || !CheinData.samplesAllowed {
                 session.openHold([preview])
                 return
             }

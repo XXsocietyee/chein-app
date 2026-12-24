@@ -29,7 +29,8 @@ class UniversalLinkAssociatedDomains(unittest.TestCase):
         info = plistlib.loads((ROOT / "Config/Info.plist").read_bytes())
         self.assertEqual([t["CFBundleURLSchemes"] for t in info["CFBundleURLTypes"]], [["$(QUESTIFY_WECHAT_APP_ID)"], ["chein"], ["$(QUESTIFY_ALIPAY_RETURN_URL_SCHEME)"]])
         # P1-21 (mp-roam): iosamap / baidumap let 导航 offer AMap and Baidu Maps when installed.
-        self.assertEqual(info["LSApplicationQueriesSchemes"], ["weixin", "weixinULAPI", "weixinURLParamsAPI", "alipay", "alipays", "iosamap", "baidumap"])
+        # qqmap: the address sheets (`hs-addr`, CheinMapApp) offer Tencent Maps when installed.
+        self.assertEqual(info["LSApplicationQueriesSchemes"], ["weixin", "weixinULAPI", "weixinURLParamsAPI", "alipay", "alipays", "iosamap", "baidumap", "qqmap"])
         self.assertNotIn("applinks:", self.read("Config/Info.plist"))
         self.assertNotIn("applinks:", self.read("Config/Base.xcconfig"))
 

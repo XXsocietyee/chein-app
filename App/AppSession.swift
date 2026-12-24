@@ -686,7 +686,7 @@ final class AppSession: ObservableObject {
     }()
 
     private let merchantNPCSessionOwner = MerchantNPCSessionOwner()
-    private var merchantNPCGrants: MerchantNPCGrants { merchantPublicFactory?.chatGrants ?? .init() }
+    private var merchantNPCGrants: MerchantNPCGrants { PlayerLaunch.aiFeaturesEnabled ? merchantPublicFactory?.chatGrants ?? .init() : .init() }
     private var merchantNPCJournal: any OperationPendingJournal { composition.storage.operationJournal() }
     /// Original-result read authority is independent of game dispatch and merchant ownership.
     func makeMerchantGamePlayerCoordinator(merchantID: Int) -> MerchantGamePlayerCoordinator? {
@@ -740,6 +740,7 @@ final class AppSession: ObservableObject {
         return MerchantNPCKnowledgeAuthorFlow(scope: scope, publisher: writer, currentScope: { [weak self] in self?.merchantNPCScope(row: row) }, recovery: recovery)
     }
     func merchantOperationsDestination(_ destination: MerchantOperationsDestination, access: MerchantOperationsAccess) -> AnyView {
+        if destination == .character || destination == .assets, !PlayerLaunch.aiFeaturesEnabled { return AnyView(RouteUnavailableState()) }
         // pages/merchant/decor/ai-npc keeps its page. The knowledge author flow rides along; publish stays waiting-source.
         if destination == .character { return merchantStoreCharacterDestination(access: access) }
         guard destination == .assets else { return AnyView(MerchantOperationsDocumentView(reader: merchantOperationsReader, destination: destination, imageHost: retainedMerchantImages, templateAssistFactory: { [weak self] coordinator in
@@ -1199,7 +1200,7 @@ final class AppSession: ObservableObject {
     }
     // Shop NPC remains node-addressed and dormant. No grant derives from a role/name/image.
     private let shopNPCSessionOwner = ShopNPCSessionOwner()
-    private var shopNPCGrants: ShopNPCGrants { runtimeDependencyFactory?.accepted != nil ? runtimeDependencies.shopNPCGrants : ShopNPCGrants() }
+    private var shopNPCGrants: ShopNPCGrants { PlayerLaunch.aiFeaturesEnabled && runtimeDependencyFactory?.accepted != nil ? runtimeDependencies.shopNPCGrants : ShopNPCGrants() }
     private var shopNPCProductionWritesEnabled: Bool { runtimeDependencyFactory?.accepted?.shopNPCWrites == true }
     func invalidateShopNPCConversations() { shopNPCSessionOwner.invalidate() }
     private func currentShopNPCSession(scope: PlaySessionScope, nodeID: Int,
@@ -1218,7 +1219,7 @@ final class AppSession: ObservableObject {
         return try? ShopNPCHostSession(scope: binding, token: token)
     }
     func shopNPCNodeHost(scope: PlaySessionScope, nodeID: Int, runtime: PlayExperienceCoordinator) -> ShopNPCNodeHost? {
-        guard let npc = runtime.snapshot?.visibleNodes.first(where: { $0.id == nodeID })?.npc,
+        guard PlayerLaunch.aiFeaturesEnabled, let npc = runtime.snapshot?.visibleNodes.first(where: { $0.id == nodeID })?.npc,
               let captured = currentShopNPCSession(scope: scope, nodeID: nodeID, runtime: runtime, npc: npc),
               let configuration = regionalConfiguration?.apiConfiguration else { return nil }
         let identity = "\(captured.scope.sessionID):\(captured.scope.accountID):\(captured.scope.roleID):\(captured.scope.accessRevision):\(nodeID):\(npc.name):\(npc.greeting ?? "")"
@@ -4148,7 +4149,7 @@ final class AppSession: ObservableObject {
     }
     /// Separate provider-grant feature; publishing read/write grants never enable AI.
     func makePublishingAuxiliaryService(feature: BusinessRuntimeFeature) -> PublishingAuxiliaryService? {
-        guard let factory = businessRuntimeFactory else { return nil }
+        guard PlayerLaunch.aiFeaturesEnabled, let factory = businessRuntimeFactory else { return nil }
         let captured = factory.captured
         return factory.publishingAuxiliary(feature: feature, journal: composition.storage.operationJournal(), credentials: { [weak self] in
             guard let self, self.currentRuntimeDependencyContext == captured,

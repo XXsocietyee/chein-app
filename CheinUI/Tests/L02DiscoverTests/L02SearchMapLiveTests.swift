@@ -1,0 +1,280 @@
+import CoreLocation
+import MapKit
+import Testing
+@testable import L02Discover
+
+/// search-map with live data: conversion, layers, region, selection, pin spacing, paging, destinations and the query.
+@MainActor struct L02SearchMapLiveTests {
+    private static func point(_ id: String, merchant: Bool = false, place: Bool = false, lat: Double = 31.2304, lng: Double = 121.4737,
+                              address: String = "", start: String = "", end: String = "", cover: String? = nil) -> L02LiveMapPoint {
+        L02LiveMapPoint(id: id, merchant: merchant, name: "地点 \(id)", tags: [" 夜游 ", ""], address: address, start: start, end: end,
+                        latitude: lat, longitude: lng, place: place, cover: cover)
+    }
+
+    private static func places(_ points: [L02LiveMapPoint]) -> [L02SMPlace] {
+        L02SMLogic.places(L02LiveMap(points: points))
+    }
+
+    // MARK: conversion
+
+    @Test func coordinatesReachTheMapUnchanged() {
+        let result = Self.places([Self.point("7", lat: 31.2397, lng: 121.4905)])
+        #expect(result.count == 1)
+        #expect(result[0].latitude == 31.2397)
+        #expect(result[0].longitude == 121.4905)
+        #expect(result[0].coordinate.latitude == 31.2397)
+        #expect(result[0].coordinate.longitude == 121.4905)
+    }
+
+    @Test func kindsGetTheirOwnIDs() {
+        let result = Self.places([Self.point("1"), Self.point("1", merchant: true), Self.point("1", place: true)])
+        #expect(result.map { $0.id } == ["a-1", "m-1", "p-1"])
+        #expect(result.map { $0.kind } == [.event, .shop, .place])
+        #expect(result.allSatisfy { $0.serverID == "1" })
+    }
+
+    @Test func unusableAndRepeatedPointsAreDropped() {
+        let result = Self.places([
+            Self.point("1"), Self.point("1"), Self.point("2", lat: 0, lng: 0), Self.point("3", lat: .nan), Self.point("4", lat: 91)
+        ])
+        #expect(result.map { $0.id } == ["a-1"])
+    }
+
+    @Test func emptyTagsAreDroppedAndTextIsTrimmed() {
+        let result = Self.places([Self.point("1", address: " 黄浦区 ")])
+        #expect(result[0].tags == ["夜游"])
+        #expect(result[0].address == "黄浦区")
+    }
+
+    // MARK: layers and selection
+
+    @Test func layersShowEventsOrShops() {
+        let all = Self.places([Self.point("1"), Self.point("2", merchant: true), Self.point("3", place: true)])
+        #expect(L02SMLogic.visible(all, layer: 0).count == 3)
+        #expect(L02SMLogic.visible(all, layer: 1).map { $0.id } == ["a-1"])
+        #expect(L02SMLogic.visible(all, layer: 2).map { $0.id } == ["m-2"])
+    }
+
+    @Test func selectionStaysOnlyWhileItsPlaceIsThere() {
+        let all = Self.places([Self.point("1"), Self.point("2")])
+        #expect(L02SMLogic.selection("a-2", in: all) == "a-2")
+        #expect(L02SMLogic.selection("a-9", in: all) == nil)
+        #expect(L02SMLogic.selection(nil, in: all) == nil)
+    }
+
+    @Test func cardsStepWithinTheEnds() {
+        let all = Self.places([Self.point("1"), Self.point("2"), Self.point("3")])
+        #expect(L02SMLogic.step("a-1", by: 1, in: all) == "a-2")
+        #expect(L02SMLogic.step("a-3", by: 1, in: all) == "a-3")
+        #expect(L02SMLogic.step("a-1", by: -1, in: all) == "a-1")
+        #expect(L02SMLogic.step(nil, by: 1, in: all) == "a-2")
+        #expect(L02SMLogic.step("a-1", by: 1, in: []) == nil)
+    }
+
+    @Test func moreResultsAppendWithoutRepeats() {
+        let first = Self.places([Self.point("1"), Self.point("2")])
+        let more = Self.places([Self.point("2"), Self.point("3")])
+        #expect(L02SMLogic.appending(more, to: first).map { $0.id } == ["a-1", "a-2", "a-3"])
+    }
+
+    // MARK: region
+
+    @Test func regionHoldsEveryResult() throws {
+        let all = Self.places([Self.point("1", lat: 31.20, lng: 121.40), Self.point("2", lat: 31.26, lng: 121.50)])
+        let region = try #require(L02SMLogic.region(all, centre: nil))
+        #expect(abs(region.center.latitude - 31.23) < 0.000_1)
+        #expect(abs(region.center.longitude - 121.45) < 0.000_1)
+        #expect(region.span.latitudeDelta >= 0.06)
+        #expect(region.span.longitudeDelta >= 0.10)
+    }
+
+    @Test func oneResultIsNotZoomedToAPoint() throws {
+        let region = try #require(L02SMLogic.region(Self.places([Self.point("1")]), centre: nil))
+        #expect(region.span.latitudeDelta >= L02SMLogic.minimumDelta)
+        #expect(region.span.longitudeDelta >= L02SMLogic.minimumDelta)
+    }
+
+    @Test func withoutResultsTheSearchedCentreOpens() throws {
+        let region = try #require(L02SMLogic.region([], centre: L02LiveArea(latitude: 39.9042, longitude: 116.4074)))
+        #expect(region.center.latitude == 39.9042)
+        #expect(region.center.longitude == 116.4074)
+        #expect(L02SMLogic.region([], centre: nil) == nil)
+        #expect(L02SMLogic.region([], centre: L02LiveArea(latitude: 0, longitude: 0)) == nil)
+    }
+
+    @Test func aroundAPointKeepsTheZoom() {
+        let point = CLLocationCoordinate2D(latitude: 31.2, longitude: 121.4)
+        let span = MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.04)
+        let kept = L02SMLogic.region(around: point, span: span)
+        #expect(kept.span.latitudeDelta == 0.05)
+        #expect(kept.center.latitude == 31.2)
+        let fresh = L02SMLogic.region(around: point, span: nil)
+        #expect(fresh.span.latitudeDelta > 0)
+    }
+
+    @Test func searchThisAreaNeedsARealMove() {
+        let searched = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 31.2, longitude: 121.4),
+                                          span: MKCoordinateSpan(latitudeDelta: 0.08, longitudeDelta: 0.08))
+        let nudged = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 31.21, longitude: 121.41), span: searched.span)
+        let moved = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 31.25, longitude: 121.4), span: searched.span)
+        let zoomedOut = MKCoordinateRegion(center: searched.center, span: MKCoordinateSpan(latitudeDelta: 0.2, longitudeDelta: 0.2))
+        #expect(!L02SMLogic.movedAway(from: searched, to: nudged))
+        #expect(L02SMLogic.movedAway(from: searched, to: moved))
+        #expect(L02SMLogic.movedAway(from: searched, to: zoomedOut))
+        #expect(!L02SMLogic.movedAway(from: nil, to: moved))
+    }
+
+    private static let centre = CLLocationCoordinate2D(latitude: 31.2304, longitude: 121.4737)
+    /// Asked for 16 × 16 km; the phone shows 16 km wide and about 35 km high.
+    private static let asked = MKCoordinateRegion(center: centre, latitudinalMeters: 16_000, longitudinalMeters: 16_000)
+    private static let shown = MKCoordinateRegion(center: centre, latitudinalMeters: 35_000, longitudinalMeters: 16_000)
+    private static let panned = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 31.33, longitude: 121.4737), span: shown.span)
+
+    @Test func aTallPhoneMapShowsNoButtonUntilThePlayerMoves() {
+        // The app's move settled on the tall region: that is what was searched, no button.
+        let settled = L02SMLogic.settle(byUser: false, settling: true, searched: Self.asked, now: Self.shown)
+        #expect(!settled.showsArea)
+        #expect(!settled.settling)
+        #expect(settled.searched?.span.latitudeDelta == Self.shown.span.latitudeDelta)
+        // Not moved: no button.
+        #expect(!L02SMLogic.settle(byUser: true, settling: false, searched: Self.shown, now: Self.shown).showsArea)
+        // The asked square alone would have misfired against the tall view.
+        #expect(L02SMLogic.movedAway(from: Self.asked, to: Self.shown))
+    }
+
+    @Test func anAppMoveNeverShowsTheButton() {
+        // A selected pin near the edge moves the centre; the search base stays.
+        let pin = L02SMLogic.settle(byUser: false, settling: false, searched: Self.shown, now: Self.panned)
+        #expect(!pin.showsArea)
+        #expect(pin.searched?.center.latitude == Self.shown.center.latitude)
+    }
+
+    @Test func noCameraChangeThenAPanStillCounts() {
+        // The search asked for the region already shown: no camera change, settling stays, searched is the shown one.
+        let pan = L02SMLogic.settle(byUser: true, settling: true, searched: Self.shown, now: Self.panned)
+        #expect(pan.showsArea)
+        #expect(!pan.settling)
+    }
+
+    @Test func aPanDuringTheAppsMoveIsComparedWithWhatWasShown() {
+        let pan = L02SMLogic.settle(byUser: true, settling: true, searched: Self.shown, now: Self.panned)
+        #expect(pan.showsArea)
+        #expect(!pan.settling)
+        #expect(pan.searched?.center.latitude == Self.shown.center.latitude)
+    }
+
+    @Test func anInterruptedFirstLoadMakesTheNextPanCount() {
+        // Nothing stored yet: the player's region becomes the base, no button yet.
+        let first = L02SMLogic.settle(byUser: true, settling: true, searched: nil, now: Self.shown)
+        #expect(!first.showsArea)
+        #expect(!first.settling)
+        #expect(first.searched != nil)
+        // The next pan counts.
+        let next = L02SMLogic.settle(byUser: true, settling: first.settling, searched: first.searched, now: Self.panned)
+        #expect(next.showsArea)
+    }
+
+    // MARK: pin spacing (44 pt)
+
+    @Test func closePinsAreFannedApartByAtLeastATarget() {
+        let all = Self.places([
+            Self.point("1", lat: 31.23040, lng: 121.47370),
+            Self.point("2", lat: 31.23041, lng: 121.47371),
+            Self.point("3", lat: 31.23042, lng: 121.47369)
+        ])
+        let span = MKCoordinateSpan(latitudeDelta: 0.1, longitudeDelta: 0.1)
+        let size = CGSize(width: 400, height: 800)
+        let offsets = L02SMLogic.offsets(all, span: span, size: size)
+        #expect(offsets.count == 3)
+        let perLat = size.height / span.latitudeDelta
+        let perLng = size.width / span.longitudeDelta
+        let shown = all.map { place -> CGPoint in
+            let offset = offsets[place.id] ?? .zero
+            return CGPoint(x: place.longitude * perLng + offset.width, y: -place.latitude * perLat + offset.height)
+        }
+        for i in 0..<shown.count {
+            for j in (i + 1)..<shown.count {
+                #expect(hypot(shown[i].x - shown[j].x, shown[i].y - shown[j].y) >= CheinHitMinimum.value - 0.5)
+            }
+        }
+    }
+
+    @Test func pinsFarApartStayWhereTheyAre() {
+        let all = Self.places([Self.point("1", lat: 31.20, lng: 121.40), Self.point("2", lat: 31.26, lng: 121.50)])
+        let offsets = L02SMLogic.offsets(all, span: MKCoordinateSpan(latitudeDelta: 0.1, longitudeDelta: 0.1), size: CGSize(width: 400, height: 800))
+        #expect(offsets.isEmpty)
+        #expect(L02SMLogic.offsets(all, span: nil, size: CGSize(width: 400, height: 800)).isEmpty)
+    }
+
+    // MARK: destinations and card values
+
+    @Test func eventsOpenTheirDetail() {
+        let event = Self.places([Self.point("42")])[0]
+        #expect(L02SMLogic.destination(event) == .event("42"))
+    }
+
+    @Test func shopsAndPlacesAreNoButtonWhileThePlaceCardGetsNoParams() {
+        #expect(!L02SMLogic.placeCardTakesParams)
+        let shop = Self.places([Self.point("77", merchant: true)])[0]
+        let place = Self.places([Self.point("78", place: true)])[0]
+        #expect(L02SMLogic.destination(shop) == nil)
+        #expect(L02SMLogic.destination(place) == nil)
+    }
+
+    @Test func shopsAndPlacesOpenThePlaceCardWithTheirNode() {
+        let shop = Self.places([Self.point("77", merchant: true, address: "南苏州路 1247 号", cover: "https://img.example.invalid/a.jpg")])[0]
+        guard case .placeCard(let params) = L02SMLogic.destination(shop, placeCard: true) else { Issue.record("no place card"); return }
+        #expect(params["name"] == "地点 77")
+        #expect(params["lat"] == "31.2304")
+        #expect(params["lng"] == "121.4737")
+        #expect(params["addr"] == "南苏州路 1247 号")
+        #expect(params["poi"] == "77")
+        #expect(params["photo"] == "https://img.example.invalid/a.jpg")
+        let place = Self.places([Self.point("78", place: true, cover: "http://img.example.invalid/b.jpg")])[0]
+        guard case .placeCard(let other) = L02SMLogic.destination(place, placeCard: true) else { Issue.record("no place card"); return }
+        #expect(other["addr"] == nil)
+        #expect(other["photo"] == nil)
+    }
+
+    @Test func timeShowsOnlyWhatWasSent() {
+        #expect(L02SMLogic.time(Self.places([Self.point("1", start: "12月27日 19:30", end: "22:00")])[0]) == "12月27日 19:30 - 22:00")
+        #expect(L02SMLogic.time(Self.places([Self.point("1", start: "12月27日")])[0]) == "12月27日")
+        #expect(L02SMLogic.time(Self.places([Self.point("1", start: "12月27日", end: "12月27日")])[0]) == "12月27日")
+        #expect(L02SMLogic.time(Self.places([Self.point("1")])[0]) == nil)
+    }
+
+    // MARK: query
+
+    @Test func theShopFilterAndTheCityAreSent() {
+        var filter = L02Filter()
+        filter.category = " 咖啡 "
+        filter.tag = "夜游"
+        filter.role = "店主"
+        let query = L02SMLogic.query(keyword: " 外滩 ", filter: filter, city: "杭州", area: nil, nearMe: false)
+        #expect(query.keyword == "外滩")
+        #expect(query.merchantCategory == "咖啡")
+        #expect(query.tag == "夜游")
+        #expect(query.cityRole == "店主")
+        #expect(query.city == "杭州")
+        #expect(query.area == nil)
+        #expect(!query.nearMe)
+    }
+
+    @Test func aMovedMapWinsOverTheFix() {
+        let area = L02LiveArea(latitude: 31.25, longitude: 121.45)
+        let moved = L02SMLogic.query(keyword: "", filter: L02Filter(), city: "", area: area, nearMe: true)
+        #expect(moved.area == area)
+        #expect(!moved.nearMe)
+        let mine = L02SMLogic.query(keyword: "", filter: L02Filter(), city: "", area: nil, nearMe: true)
+        #expect(mine.nearMe)
+    }
+
+    @Test func onlyAMissingConnectionIsOffline() {
+        #expect(L02SMLogic.offline("offline"))
+        #expect(!L02SMLogic.offline("unavailable"))
+    }
+}
+
+private enum CheinHitMinimum {
+    static let value: CGFloat = 44
+}

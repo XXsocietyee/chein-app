@@ -121,7 +121,7 @@ private func attempt(now: Double = 125, registered: Bool = true, distance: Doubl
     #expect(custom?.eventID == "34")
     #expect(custom?.clubID == "12")
     #expect(custom?.page.id == "club-event")
-    #expect(custom?.page.params == ["eventId": "34", "clubId": "12"])
+    #expect(custom?.page.params == ["activityId": "34", "clubId": "12"])
     let universal = L08EventLink(URL(string: "https://example.invalid/e/77")!)
     #expect(universal?.eventID == "77")
     #expect(universal?.clubID == nil)

@@ -146,6 +146,11 @@ private final class CheinHostMount {
     var chose = false
     /// The pop-up was asked to open at least once since this mount (a bottom-edge host waits for its first measure).
     var opened = false
+    /// The player chose an action of the pop-up on screen, so that pop-up is closing. A key change after this is a new
+    /// pop-up (a menu item that opens a menu); before it, it is the same pop-up with new words.
+    var acted = false
+    /// The latest request to open. An older one that still waits for a closing pop-up is dropped.
+    var request = 0
 }
 
 private struct CheinHostAnchor: View {
@@ -183,7 +188,36 @@ private struct CheinSystemPopupHost: View {
 
     private func open() {
         mount.opened = true
+        mount.acted = false
+        mount.chose = false
         presented = true
+    }
+
+    /// Opens now, or as soon as the system pop-up that is still closing has left the screen (QA-386).
+    private func openWhenClear() {
+        mount.opened = true
+        mount.request += 1
+        guard CheinSystemPopupGate.isBusy else { return open() }
+        openAfterClose(request: mount.request)
+    }
+
+    /// A menu item that opens another menu through the same host changes `key` in the moment its own menu closes.
+    /// `presented` would then go true → false → true in one update: SwiftUI sees no change and shows nothing (QA-386).
+    /// So the old pop-up closes first, and the new one opens after it.
+    private func keyChanged() {
+        guard mount.acted else { return open() }
+        mount.acted = false
+        presented = false
+        mount.request += 1
+        openAfterClose(request: mount.request)
+    }
+
+    private func openAfterClose(request: Int) {
+        Task { @MainActor in
+            await CheinSystemPopupGate.closed()
+            guard mount.mounted, mount.request == request else { return }
+            open()
+        }
     }
 
     var body: some View {
@@ -200,6 +234,7 @@ private struct CheinSystemPopupHost: View {
         let wrapped = actions.map { item in
             CheinPopupAction(item.title, role: item.role) {
                 mount.chose = true
+                mount.acted = true
                 item.action()
             }
         }
@@ -219,7 +254,7 @@ private struct CheinSystemPopupHost: View {
                         CheinBottomEdgeProbe { offset in
                             guard edgeOffset != offset else { return }
                             edgeOffset = offset
-                            if mount.mounted, !mount.opened { open() }
+                            if mount.mounted, !mount.opened { openWhenClear() }
                         }
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -232,20 +267,55 @@ private struct CheinSystemPopupHost: View {
             mount.mounted = true
             mount.chose = false
             mount.opened = false
+            mount.acted = false
             // A bottom-edge host opens on its first measure, so the dialog never starts at the mount point.
-            if !bottomEdge || edgeOffset != nil || !CheinBottomEdgeProbe.measures { open() }
+            if !bottomEdge || edgeOffset != nil || !CheinBottomEdgeProbe.measures { openWhenClear() }
         }
         .task {
             // Fallback: a probe that never got a window must not leave the pop-up unopened.
             guard bottomEdge else { return }
             try? await Task.sleep(nanoseconds: 300_000_000)
-            if mount.mounted, !mount.opened { open() }
+            if mount.mounted, !mount.opened { openWhenClear() }
         }
         .onDisappear {
             mount.mounted = false
             presented = false
         }
-        .onChange(of: key) { _, _ in open() }
+        .onChange(of: key) { _, _ in keyChanged() }
+    }
+}
+
+/// Whether a system alert or action sheet is still on screen, closing included. UIKit drops, without a word, a pop-up
+/// that is presented while another one is closing.
+@MainActor enum CheinSystemPopupGate {
+    /// The system's own closing animation; the shortest wait before the next pop-up.
+    static let shortest: UInt64 = 350_000_000
+    static let step: UInt64 = 50_000_000
+    /// After about two more seconds the next pop-up opens anyway, so a menu is never lost for good.
+    static let steps = 40
+
+    static var isBusy: Bool {
+        #if canImport(UIKit) && !os(watchOS)
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.flatMap(\.windows).contains { window in
+            var controller = window.rootViewController
+            while let next = controller?.presentedViewController {
+                if next is UIAlertController { return true }
+                controller = next
+            }
+            return false
+        }
+        #else
+        return false
+        #endif
+    }
+
+    static func closed() async {
+        try? await Task.sleep(nanoseconds: shortest)
+        for _ in 0..<steps {
+            guard isBusy else { return }
+            try? await Task.sleep(nanoseconds: step)
+        }
     }
 }
 

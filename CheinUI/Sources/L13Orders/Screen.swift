@@ -6,15 +6,25 @@ public struct L13OrdersRoot: View {
     private let pageID: String
     private let state: String
     private let params: [String: String]
-    @StateObject private var session = L13Session()
+    @StateObject private var session: L13Session
     @Environment(\.cheinLocalBack) private var localBack
     @Environment(\.cheinLang) private var lang
 
-    /// `params` are the prototype push params (`{ id }` for an order, ticket or coupon).
+    /// `params` are the prototype push params (`{ id }` for an order, ticket or coupon). DEBUG state `live`: the
+    /// live page with scripted answers (`L13LiveSample`), opened in `normal` as Release opens it.
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
+        #if DEBUG
+        if state == "live" {
+            self.state = "normal"
+            self.params = L13LiveSample.params(for: pageID, params)
+            _session = StateObject(wrappedValue: L13Session(data: L13LiveSample()))
+            return
+        }
+        #endif
         self.state = state
         self.params = params
+        _session = StateObject(wrappedValue: L13Session())
     }
 
     public var body: some View {
@@ -95,7 +105,7 @@ struct L13Page: View {
             L13TicketWalletView(state: state, focus: params["focusId"])
         case CheinLink.to("ticket-detail"):
             if state == "focus-missing" {
-                L13TicketNoCode(reason: L13Copy.focusMissing)
+                L13TicketFocusMissing()
             } else if session.data != nil && session.liveTickets == nil {
                 // Live deep link: read the wallet first, then show this ticket (or the focus-missing block).
                 L13TicketDetailLoading()
@@ -103,12 +113,16 @@ struct L13Page: View {
                       let ticket = session.tickets.first(where: { $0.id == ref }) {
                 // Without a live provider (review host, previews) a bare link shows the first fixture ticket.
                 if let reason = session.codeBlockReason(for: ref) {
-                    L13TicketNoCode(reason: reason)
+                    if reason == L13Copy.focusMissing {
+                        L13TicketFocusMissing()
+                    } else {
+                        L13TicketNoCode(reason: reason)
+                    }
                 } else {
                     L13TicketDetailView(state: state, ticket: ticket)
                 }
             } else {
-                L13TicketNoCode(reason: L13Copy.focusMissing)
+                L13TicketFocusMissing()
             }
         case CheinLink.to("coupon-wallet"):
             L13CouponWalletView(state: state)
@@ -121,6 +135,24 @@ struct L13Page: View {
                 L13StatusBlock(title: L13Copy.unavailableTitle, detail: L13Copy.unavailableDetail, symbol: "exclamationmark.triangle")
             }
         }
+    }
+}
+
+/// ticket-detail · focus-missing (ui-3, 12-24): the same words and block as ticket-wallet · focus-missing
+/// (zzz-r2-1219f.js:355): 没找到这张票 · 回到参与记录再试一次 · 重试. Live, 重试 reads the wallet again.
+struct L13TicketFocusMissing: View {
+    @EnvironmentObject private var session: L13Session
+
+    var body: some View {
+        L13BusyStatus(title: L13Copy.walletTicketNotFound, detail: L13Copy.walletTicketNotFoundDetail, symbol: "ticket", actionTitle: L13StateCopy.tryAgain) {
+            if session.data != nil {
+                // The page above shows its loading block and reads the wallet again.
+                session.liveTickets = nil
+            } else {
+                session.pulse(.selection)
+            }
+        }
+        .modifier(L13Chrome(title: L13Copy.entryCode, inline: true))
     }
 }
 
@@ -415,8 +447,7 @@ struct L13SheetHost: View {
     private var menuRows: [L13SheetRow] {
         switch kind {
         case .orderListMenu:
-            [
-                row(L13Copy.invoices) { session.go("invoice-list") },
+            (session.invoicesOpen ? [row(L13Copy.invoices) { session.go("invoice-list") }] : []) + [
                 row(L13Copy.coupons) { session.go("coupon-wallet") },
                 row(L13Copy.tickets) { session.go("ticket-wallet") },
                 row(L13Copy.contact) { session.sheet = .customerService }
@@ -434,9 +465,9 @@ struct L13SheetHost: View {
         case .ticketWalletMenu:
             [
                 row(L13Copy.orders) { session.go("order-list") },
-                row(L13Copy.coupons) { session.go("coupon-wallet") },
-                row(L13Copy.invoices) { session.go("invoice-list") },
-                row(L13Copy.refreshWallet) { session.toast(L13Copy.walletFresh, haptic: .success) }
+                row(L13Copy.coupons) { session.go("coupon-wallet") }
+            ] + (session.invoicesOpen ? [row(L13Copy.invoices) { session.go("invoice-list") }] : []) + [
+                row(L13Copy.refreshWallet) { session.refreshWalletFromMenu() }
             ]
         case .ticketDetailMenu:
             [
@@ -472,13 +503,24 @@ struct L13SheetHost: View {
         case .customerService:
             serviceRows
         case .share:
-            menu([
-                row(L13Copy.wechatFriend) { session.toast(L13Copy.sentWechat, haptic: .success) },
-                row(L13Copy.moments) { session.toast(L13Copy.sharedMoments, haptic: .success) },
-                row(L13Copy.copyLink) { session.copyOutcome(CheinLink.to("share"), L13Copy.linkCopied) },
-                row(L13Copy.poster) { session.toast(L13Copy.posterReady, haptic: .success) },
-                row(L13Copy.saveImage) { session.toast(L13Copy.savedPhotos, haptic: .success) }
-            ])
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy of a real link; the toast-only
+                // rows (and the page id they copied as a link) stay in previews.
+                let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+                CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+                    if session.sheet == .share { session.sheet = nil }
+                    session.toast(CheinShareTargets.copied, haptic: .light)
+                }
+                .padding(.horizontal, CheinSpace.side)
+            } else {
+                menu([
+                    row(L13Copy.wechatFriend) { session.toast(L13Copy.sentWechat, haptic: .success) },
+                    row(L13Copy.moments) { session.toast(L13Copy.sharedMoments, haptic: .success) },
+                    row(L13Copy.copyLink) { session.copyOutcome(CheinLink.to("share"), L13Copy.linkCopied) },
+                    row(L13Copy.poster) { session.toast(L13Copy.posterReady, haptic: .success) },
+                    row(L13Copy.saveImage) { session.toast(L13Copy.savedPhotos, haptic: .success) }
+                ])
+            }
         case .refundRules:
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 // Owner decision #40: the three refund tiers, as the server's refundInfo states them.
@@ -755,29 +797,35 @@ struct L13SheetHost: View {
     private var squadInvite: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L13Text(copy: L13Copy.inviteBlurb, style: .subhead, color: CheinColor.textSecondary)
-            ForEach([
-                (L13Copy.ayou, L13Copy.walksOften),
-                (L13Copy.laoZhou, L13Copy.clubMember),
-                (L13Copy.kiki, L13Copy.mutuals)
-            ], id: \.0.zh) { person in
-                Button {
-                    session.toast(L13Copy.sentTo(person.0.text(lang)), haptic: .success)
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                            L13Text(copy: person.0, style: .body, weight: .semibold)
-                            L13Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)
+            // The sample friends receive nothing, so the list (and its 已发送给) stays in previews only.
+            if CheinData.samplesAllowed {
+                ForEach([
+                    (L13Copy.ayou, L13Copy.walksOften),
+                    (L13Copy.laoZhou, L13Copy.clubMember),
+                    (L13Copy.kiki, L13Copy.mutuals)
+                ], id: \.0.zh) { person in
+                    Button {
+                        session.toast(L13Copy.sentTo(person.0.text(lang)), haptic: .success)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                                L13Text(copy: person.0, style: .body, weight: .semibold)
+                                L13Text(copy: person.1, style: .footnote, color: CheinColor.textSecondary)
+                            }
+                            Spacer(minLength: 0)
                         }
-                        Spacer(minLength: 0)
+                        .padding(.horizontal, CheinSpace.side)
+                        .frame(minHeight: CheinSpace.rowHeight)
+                        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                    .frame(minHeight: CheinSpace.rowHeight)
-                    .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
+                    .buttonStyle(L13PressButtonStyle())
                 }
-                .buttonStyle(L13PressButtonStyle())
             }
-            L13Pill(title: L13Copy.copyInvite.text(lang)) {
-                session.copyOutcome(CheinLink.to("ticket-wallet"), L13Copy.inviteCopied)
+            // The copied value is a page id, not an invite link, so the row stays in previews only.
+            if CheinData.samplesAllowed {
+                L13Pill(title: L13Copy.copyInvite.text(lang)) {
+                    session.copyOutcome(CheinLink.to("ticket-wallet"), L13Copy.inviteCopied)
+                }
             }
         }
     }

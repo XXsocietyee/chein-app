@@ -4,7 +4,7 @@ import SwiftUI
 
 // MARK: - lead-group (带队) — stop first
 //
-// Hold the circle 0.8 s and the whole group gets 原地等我; 继续走 ends it. With VoiceOver, Switch Control or Reduce
+// Hold the circle 0.8 s and the whole group gets 原地等我; 继续前进 ends it. With VoiceOver, Switch Control or Reduce
 // Motion the circle is a normal button that asks for confirmation instead. A haptic marks the end of the hold; no
 // sound. The phone numbers are always on this screen and do not need the stop: the emergency numbers of the event's region
 // (one table, never guessed) and the club's duty phone. Calling opens the phone app. The page never says that a
@@ -151,7 +151,7 @@ struct LeadGroupStopView: View {
             Button { confirming = true } label: { face }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(CheinCopy(zh: "停止全队", en: "Stop everyone").text(lang)))
-                .accessibilityHint(Text(CheinCopy(zh: "会先问一次", en: "Asks to confirm first").text(lang)))
+                .accessibilityHint(Text(CheinCopy(zh: "操作前会确认", en: "Asks for confirmation first").text(lang)))
         } else {
             face
                 .onLongPressGesture(minimumDuration: LeadGroupHold.duration, maximumDistance: 60, perform: {
@@ -209,7 +209,7 @@ struct LeadGroupStopView: View {
                         if !resumeFailed { progress = 0; completed = false }
                     }
                 } label: {
-                    Text(CheinCopy(zh: "继续走", en: "Walk on").text(lang))
+                    Text(CheinCopy(zh: "继续前进", en: "Continue").text(lang))
                 }
                 .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
                 .environment(\.colorScheme, .light)

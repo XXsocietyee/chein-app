@@ -77,6 +77,7 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     }
     public func cancelReview() { review = nil; if pending == nil && phase == .reviewing { phase = .editing }; onChange?() }
     public func confirm(_ value: TopicSelfPlayReview) async {
+        guard AgeSessionGate.shared.enter(.paidOrders) else { cancelReview(); return }
         guard review == value, canCreate, consented, current, value.session == openedSession, let client,
               realName.trimmingCharacters(in: .whitespacesAndNewlines) == value.intent.realName,
               phone.trimmingCharacters(in: .whitespacesAndNewlines) == value.intent.phone else { return }
@@ -164,6 +165,7 @@ public enum TopicSelfPlayPhase: Equatable { case editing, reviewing, creating, p
     }
     public func cancelPaymentReview() { paymentReview = nil; onChange?() }
     public func confirmExistingPayment(_ value: TopicSelfPlayPaymentReview, consented: Bool) async {
+        guard AgeSessionGate.shared.enter(.paidOrders) else { cancelPaymentReview(); return }
         guard paymentReview == value, value.session == openedSession, current, consented,
               registrationID == value.registrationID, pending?.paymentAttempted != true, let client else { return }
         guard let provider, provider.isConfigured else { messageKey = "contextSelfPlay.paymentUnavailable"; onChange?(); return }
