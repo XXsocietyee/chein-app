@@ -1384,7 +1384,9 @@ struct ClubDetailPage: View {
                 Spacer()
                 if role.perms.publish {
                     eventsHeadButton(CheinCopy(zh: "发布主题", en: "Publish theme")) { sheet = .publish }
-                    eventsHeadButton(CheinCopy(zh: "发布活动", en: "Publish event")) { publishActivity() }
+                    if CheinSessionPage.activityPublishShown {
+                        eventsHeadButton(CheinCopy(zh: "发布活动", en: "Publish event")) { publishActivity() }
+                    }
                 }
                 eventsHeadButton(CheinCopy(zh: "日历", en: "Calendar"), symbol: "calendar") {
                     go("club-calendar", params: clubParams)
@@ -1443,7 +1445,7 @@ struct ClubDetailPage: View {
         .buttonStyle(L08PressStyle())
     }
 
-    /// 发布活动 → `publish-activity` with this club (`clubParams(c)`: clubId + id).
+    /// 发布活动 → `publish-activity` with this club (`clubParams(c)`: clubId + id). Its rows ask `activityPublishShown`.
     private func publishActivity() {
         sheet = nil
         go("publish-activity", params: ["clubId": club.id, "id": club.id])
@@ -1782,7 +1784,10 @@ struct ClubDetailPage: View {
             if role.manage {
                 L08SectionTitle(copy: CheinCopy(zh: "治理与安全", en: "Moderation and safety"))
                 L08Group {
-                    CheinRow(CheinCopy(zh: "封禁申诉", en: "Ban appeal").text(lang)) { go("appeal", params: ["kind": "club"]) }
+                    CheinRow(CheinCopy(zh: "封禁申诉", en: "Ban appeal").text(lang)) {
+                        // Live: a club ban is appealed on the club's governance page; `appeal` is the player's own.
+                        if live == nil { go("appeal", params: ["kind": "club"]) } else { go("club-governance", state: "appeal", params: clubParams) }
+                    }
                     if !role.owner { reportClubRow }
                 }
             }
@@ -2273,7 +2278,9 @@ struct ClubDetailPage: View {
                 }
                 if perms.publish {
                     CheinRow(CheinCopy(zh: "发布主题", en: "Publish theme").text(lang)) { sheet = .publish }
-                    CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
+                    if CheinSessionPage.activityPublishShown {
+                        CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
+                    }
                 }
             }
             .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
@@ -3609,7 +3616,9 @@ struct ClubDetailPage: View {
             L08Group {
                 if p.publish {
                     CheinRow(CheinCopy(zh: "发布主题", en: "Publish theme").text(lang)) { sheet = .publish }
-                    CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
+                    if CheinSessionPage.activityPublishShown {
+                        CheinRow(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)) { publishActivity() }
+                    }
                 }
                 if role.owner {
                     CheinRow(CheinCopy(zh: "开一场", en: "Host one").text(lang)) {

@@ -110,7 +110,8 @@ struct L17MyProjects: View {
         if session.pageState == "empty" { return false }
         if tab == 2, U3MyProjectsTemplatesGate.enabled { return false }
         switch tab {
-        case 1: return !live("activity").isEmpty
+        // 发布活动 has no way in for a US account (`activityPublishShown`).
+        case 1: return CheinSessionPage.activityPublishShown && !live("activity").isEmpty
         case 2: return !live("template").isEmpty || !saved.isEmpty
         default: return !live("topic").isEmpty
         }
@@ -256,6 +257,9 @@ struct L17MyProjects: View {
     private func emptyBox(_ tab: Int) -> some View {
         switch tab {
         case 1:
+            guard CheinSessionPage.activityPublishShown else {
+                return L17ProjStateBox(symbol: "calendar", title: L17Copy("还没有活动", "No events yet"))
+            }
             return L17ProjStateBox(symbol: "calendar", title: L17Copy("还没有活动", "No events yet"), actionTitle: L17Copy("发布单场活动", "Publish an event")) { session.go("publish-activity") }
         case 2:
             return L17ProjStateBox(symbol: "sparkle", title: L17Copy("还没有模板", "No templates yet"), actionTitle: L17Copy("做一个玩法", "Make a game")) { session.go("publish-template") }
@@ -545,6 +549,15 @@ enum L17ProjWrite {
 // MARK: - card actions (prototype `opsFor`)
 
 enum L17ProjOps {
+    /// Where a tap on an event row goes. The publish form can't open an event the server holds, so a live one in review
+    /// or turned down shows its 审核记录.
+    enum EventTap: Equatable { case page(String), audit }
+
+    static func eventTap(status: String, live: Bool) -> EventTap {
+        guard status == "审核中" || status == "未通过" else { return .page("activity-detail") }
+        return live ? .audit : .page("publish-activity")
+    }
+
     static func actions(for project: L17Project, session: Binding<L17Session>) -> [L17ProjAction] {
         actions(for: project, session: session, writes: L17Live.projectWrites, cancel: L17Live.cancelActivity)
     }
@@ -833,8 +846,11 @@ struct L17ProjectCard: View {
             session.go("topic-merchant-info", params: L17LiveCache.merchantParams(topicLaneID: project.id))
         } else if project.kind == "activity" {
             // A live row carries its server id to the owning lane's page.
-            let params: [String: String] = L17LiveCache.projectRefs[project.id].map { ["id": String($0.id)] } ?? [:]
-            session.go(project.status == "审核中" || project.status == "未通过" ? "publish-activity" : "activity-detail", params: params)
+            let ref: (kind: String, id: Int)? = L17LiveCache.projectRefs[project.id]
+            switch L17ProjOps.eventTap(status: project.status, live: ref != nil) {
+            case .audit: session.show(.audit(project.id))
+            case .page(let page): session.go(page, params: ref.map { ["id": String($0.id)] } ?? [:])
+            }
         } else {
             L17ProjHandoff.projectID = project.id
             L17ProjHandoff.status = project.status
