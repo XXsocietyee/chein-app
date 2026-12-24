@@ -43,6 +43,13 @@ enum L01Presence: String, CaseIterable, Identifiable {
     }
 }
 
+/// The thing a 分享 sheet sends: its name, a short text and its own public link (nil without a share base).
+struct L01ShareTarget: Equatable {
+    let name: String
+    let text: String
+    let link: String?
+}
+
 enum L01Sheet: Identifiable, Equatable {
     case qr
     case share
@@ -227,6 +234,8 @@ final class L01Session: ObservableObject {
     @Published var seeBattery = true
     @Published var seeETA = true
     @Published var sharing = false
+    /// What the 分享 sheet shares; nil is the app itself (name and base link).
+    @Published var shareTarget: L01ShareTarget?
     @Published var shareEnds: Date?
     @Published var shareStops = 0
     @Published var nearbyWho = 0
@@ -533,7 +542,11 @@ final class L01Session: ObservableObject {
 
     func toast(_ copy: CheinCopy) { outcome = copy }
 
-    func presentShare() { presentSheet(.share) }
+    /// 分享: `target` is what the sheet shares (a post's own name and link); nil shares the app.
+    func presentShare(_ target: L01ShareTarget? = nil) {
+        shareTarget = target
+        presentSheet(.share)
+    }
 
     func askConfirm(_ ask: L01Ask) { self.ask = ask }
 

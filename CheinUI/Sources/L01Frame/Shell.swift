@@ -679,8 +679,11 @@ struct L01ShellBody: View {
             ]
             if !CheinData.samplesAllowed {
                 // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
-                let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
-                CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+                // A post shares its own name and link (`pages/square/detail/index?id=`); otherwise the app.
+                let name = session.shareTarget?.name ?? CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+                let text = session.shareTarget?.text ?? name
+                let link = session.shareTarget.map { $0.link } ?? CheinShareLink.link()
+                CheinShareTargets(title: name, text: text, link: link) {
                     session.sheet = nil
                     session.toast(CheinShareTargets.copied)
                 }
@@ -734,7 +737,7 @@ struct L01ShellBody: View {
                     session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "玩家码已复制", en: "Player code copied") : CheinCopy(zh: "暂时不能复制玩家码", en: "The player code can't be copied right now"))
                 }
                 L01Button(title: CheinCopy(zh: "发给好友", en: "Send to friends")) {
-                    session.presentSheet(.share)
+                    session.presentShare()
                 }
             }
         }
@@ -770,7 +773,7 @@ struct L01ShellBody: View {
                 L01Button(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary, haptic: .success) {
                     session.toast(CheinData.samplesAllowed ? CheinCopy(zh: "已保存到相册", en: "Saved to Photos") : CheinCopy(zh: "暂时不能保存图片", en: "The image can't be saved right now"))
                 }
-                L01Button(title: CheinCopy(zh: "分享", en: "Share")) { session.presentSheet(.share) }
+                L01Button(title: CheinCopy(zh: "分享", en: "Share")) { session.presentShare() }
             }
         }
     }
