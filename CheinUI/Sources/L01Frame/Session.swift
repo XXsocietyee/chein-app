@@ -274,8 +274,13 @@ final class L01Session: ObservableObject {
     /// NATIVE-RULES R2, named exception (coordinator's review of batch 25, 12-24): a pushed page never shows the tab
     /// bar, as in the approved HTML; the five tab pages do. The bar leaves with the push and returns with the pop.
     var hidesDock: Bool {
+        !stack.isEmpty || rootHidesDock
+    }
+
+    /// FRAME-STACK-29: the bar is part of the tab page's layer (the stack's root), so a push covers it and the pop
+    /// brings it back with the page; this is only what the tab page itself hides it for.
+    var rootHidesDock: Bool {
         if rootID.hasPrefix("onb-") { return true }
-        if !stack.isEmpty { return true }
         if (rootID == "post-feed" || rootID == "template") && plusVisible { return true }
         return false
     }
@@ -470,6 +475,26 @@ final class L01Session: ObservableObject {
         guard !stack.isEmpty else { return }
         stack.removeLast()
         cardOrigin = false
+    }
+
+    /// FRAME-STACK-29: the system popped `count` pages (back button, edge swipe, long press on back): what `back()` does,
+    /// that many times, in one change. A hosted frame's first page is the root of its system stack: the stack around
+    /// it pops that one (and its own back still goes through `leaveHosted`).
+    func systemPop(_ count: Int) {
+        let kept = L01FrameStack.firstPushed(stack: stack, hosted: hosted, hostsRoot: hostsRoot)
+        let drop = min(count, stack.count - kept)
+        guard drop > 0 else { return }
+        stack.removeLast(drop)
+        cardOrigin = false
+    }
+
+    /// The root of the frame's system stack and its pushed path (`L01FrameStack`).
+    var stackRoot: String { L01FrameStack.root(stack: stack, rootID: rootID, hosted: hosted, hostsRoot: hostsRoot) }
+    var stackPath: [L01FrameRoute] { L01FrameStack.path(stack: stack, hosted: hosted, hostsRoot: hostsRoot) }
+
+    /// The system wrote `next` into the stack's path.
+    func systemPath(_ next: [L01FrameRoute]) {
+        systemPop(L01FrameStack.popCount(stack: stack, hosted: hosted, hostsRoot: hostsRoot, next: next))
     }
 
     func consumeTap(_ action: () -> Void) {
