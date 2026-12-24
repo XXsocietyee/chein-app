@@ -121,5 +121,15 @@ class SwitchedOffButtonFadesOnceTests(unittest.TestCase):
                         self.assertNotIn(style, near, f'{name}:{number}: second fade over {style}')
 
 
+class RedOnlyForErrorsTests(unittest.TestCase):
+    """Point 5: CheinColor.destructive is not drawn on a state (the 不退 refund tier is a rule, not an error)."""
+
+    def test_refund_tiers_have_one_ink(self):
+        for name in ('RefundConfirmCard.swift', 'Screen.swift'):
+            source = read(name)
+            self.assertNotIn('tier == .none ? CheinColor.destructive', source, name)
+            self.assertIn('Text(tier.outcome.text(lang))', source, name)
+
+
 if __name__ == '__main__':
     unittest.main()

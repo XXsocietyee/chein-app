@@ -142,9 +142,10 @@ struct L13RefundConfirmCard: View {
                             .background(CheinColor.primaryFill, in: Capsule())
                     }
                     Spacer(minLength: CheinRadius.xs)
+                    // 不退 is a rule, not an error: the same ink as the other tiers (red is for errors only).
                     Text(tier.outcome.text(lang))
                         .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(tier == .none ? CheinColor.destructive : CheinColor.textPrimary)
+                        .foregroundStyle(CheinColor.textPrimary)
                         .multilineTextAlignment(.trailing)
                         .fixedSize(horizontal: false, vertical: true)
                 }
