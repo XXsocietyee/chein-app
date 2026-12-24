@@ -4,8 +4,8 @@ Guards that the removed colours do not come back:
 - `CheinColor.sealInk` (the red seal) is deleted and not named anywhere;
 - `collectionInk` and `collectionPaper` stay grey in CheinTokens.swift;
 - no warm raw colour (red channel highest, blue lowest, red - blue above 40) appears in the Swift sources outside
-  WARM_ALLOWED: the Christmas theme's drawings, error and destructive red, the owner's games, and the three letter
-  circle pools in POOL_ALLOWED.
+  WARM_ALLOWED: the Christmas theme's drawings, error and destructive red, the kit's letter-circle colours, the
+  owner's games, and the three letter circle pools in POOL_ALLOWED.
 
 Run this file directly to print every warm value it finds.
 """
@@ -27,23 +27,22 @@ WARM_ALLOWED = {
     # Christmas theme drawings.
     "CheinUI/Sources/L05Journey/XmasKit.swift": "Christmas drawings",
     "CheinUI/Sources/L19Games/L19Xmas.swift": "Christmas drawings",
-    # Error and destructive red (palette `destructive`, `fieldError`, swipe delete).
-    "CheinUI/Sources/CheinDesign/CheinTokens.swift": "destructive and error red",
+    # Error and destructive red (palette `destructive`, `fieldError`, swipe delete), `CheinLetterColor` and
+    # `CheinChristmas.red`.
+    "CheinUI/Sources/CheinDesign/CheinTokens.swift": "destructive and error red, letter circles, Christmas red",
     # The games lead owns the other raw colours of the games.
     "CheinUI/Sources/L19Games": "games (games lead)",
     "CheinUI/Sources/CheinDesign/CheinMist.swift": "Mist game",
 }
 
-# The letter circles of people and clubs keep their fixed colours, like icons (owner 12-22). Exactly these six
-# pools: (file, first line, last line) -> reason. test_letter_circle_contrast.py checks their contrast.
+# The letter circles of people and clubs keep their fixed colours, like icons (owner 12-22). Pages take them from the
+# kit (`CheinLetterColor`); exactly these three older pools still hold the numbers: (file, first line, last line) ->
+# reason. test_letter_circle_contrast.py checks their contrast.
 POOL_ALLOWED = {
     ("CheinUI/Sources/L06Messages/People.swift", "static let groupColors: [Color] = [", "]"): "letter circles",
     ("CheinUI/Sources/L01Frame/L01Channel.swift", "static let letters: [Color] = [", "]"): "letter circles",
     ("CheinUI/Sources/L07Discord/DiscordPalette.swift", "static let green = Color(", "static let grey = Color("):
         "letter circles",
-    ("CheinUI/Sources/L11Checkout/Chrome.swift", "        let tones = [", "]"): "letter circles (L11Avatar hosts)",
-    ("CheinUI/Sources/L18Publish/TopicEditorScreen.swift", "static let face: [Color] = [", "]"): "letter circles (roles)",
-    ("CheinUI/Sources/L16Growth/L16G6Kit.swift", "static let letters: [Color] = [", "]"): "letter circles (leaderboard)",
 }
 
 # Single lines allowed in otherwise neutral files: (file, text on the line) -> reason.
@@ -60,7 +59,8 @@ LINE_ALLOWED = {
 HEX = re.compile(r"0x([0-9A-Fa-f]{6})\b")
 COMPONENT = r"(0x[0-9A-Fa-f]{2}|[0-9.]+)\s*(?:/\s*255(?:\.0)?)?"
 RGB = re.compile(rf"red:\s*{COMPONENT},\s*green:\s*{COMPONENT},\s*blue:\s*{COMPONENT}")
-NAMED = re.compile(r"(?:Color\.|(?:foregroundStyle|foregroundColor|fill|tint|background|stroke|strokeBorder)\(\s*\.)"
+# `CheinLetterColor.brown` / `.pink` are the kit's letter circles, not system colours.
+NAMED = re.compile(r"(?:(?<!CheinLetter)Color\.|(?:foregroundStyle|foregroundColor|fill|tint|background|stroke|strokeBorder)\(\s*\.)"
                    r"(red|orange|yellow|brown|pink)\b")
 
 

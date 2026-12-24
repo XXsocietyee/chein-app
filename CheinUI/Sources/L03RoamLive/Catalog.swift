@@ -32,12 +32,13 @@ public enum L03RoamLive {
         CheinPageSpec(id: "place-card", title: "地点卡", states: ["normal", "loading", "no-location", "offline", "error", "no-amap", "minimal", "favourited", "signed-out", "no-visitors", "live"])
     ]
 
+    @MainActor
     public static func screen(id: String, state: String) -> some View {
         screen(id: id, state: state, params: [:])
     }
 
     /// Same as `screen(id:state:)` with the prototype's `data-params` (e.g. roam-start `id` = topic, poi-detail `id`).
-    @ViewBuilder
+    @MainActor @ViewBuilder
     public static func screen(id: String, state: String, params: [String: String]) -> some View {
         #if DEBUG
         // `<page>@live`: the live page with scripted answers (PAGE-STANDARD "Pictures for 27"); never in Release.
