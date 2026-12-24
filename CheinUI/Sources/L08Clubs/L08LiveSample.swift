@@ -34,6 +34,10 @@ enum L08LiveSample {
         CheinData.register(L08ClubsData.self, clubs)
         CheinData.register(L08ClubAdminData.self, L08ClubAdminFixtureData(sharing: clubs))
         CheinData.register(L08ClubLoopData.self, L08LiveLoop(on: switchesOn(state)))
+        if pageID == "club-event" {
+            // The calendar's month reads, so the event page finds its session by `activityId`.
+            CheinData.register(ClubDatesSessionsData.self, L08LiveCalendar())
+        }
         if state == "live-director-pick" {
             // 管理 → 活动导演台 on the first theme, with three real-looking sessions (the gate reads true here).
             let entry = L08LiveDirectorEntry()
@@ -41,7 +45,44 @@ enum L08LiveSample {
             CheinData.register(CheinDirectorAccess.self, entry)
             opensDirectorPick = true
         }
+        if state == "live-roster-partial" {
+            // 管理 → 现场名册与核销: the first theme's sessions read, every other theme's read fails.
+            let entry = L08LiveDirectorEntry(failsOtherThemes: true)
+            CheinData.register(L08DirectorEntryData.self, entry)
+            CheinData.register(CheinDirectorAccess.self, entry)
+            opensRosterPick = true
+        }
     }
+
+    /// The scripted session `club-event@live` opens (外滩夜行 this month, in the scripted calendar).
+    static let eventActivityID = "7101"
+    /// A session the scripted calendar does not have (`club-event@live-gone`).
+    static let goneActivityID = "7199"
+    /// The scripted theme and session `club-group-code@live` and `club-notify@live-event` open.
+    static let codeTopicID = "61"
+    static let codeActivityID = "4101"
+
+    /// The params a live state opens its page with, as a link would: real-looking ids, positive whole numbers.
+    static func params(pageID: String, state: String, given: [String: String]) -> [String: String] {
+        var out: [String: String] = given
+        func put(_ key: String, _ value: String) { if out[key] == nil { out[key] = value } }
+        switch (pageID, state) {
+        case ("club-event", "live-gone"):
+            put("clubId", clubID); put("activityId", goneActivityID)
+        case ("club-event", _):
+            put("clubId", clubID); put("activityId", eventActivityID)
+        case ("club-group-code", _):
+            put("clubId", clubID); put("topicId", codeTopicID); put("activityId", codeActivityID)
+        case ("club-notify", "live-event"):
+            put("clubId", clubID); put("activityId", codeActivityID)
+        default:
+            break
+        }
+        return out
+    }
+
+    /// `club-detail@live-roster-partial` opens 选择场次 for 现场名册与核销 once the themes are read.
+    static var opensRosterPick = false
 
     /// `club-detail@live-director-pick` opens 选择场次 once the game themes are read.
     static var opensDirectorPick = false
@@ -51,15 +92,47 @@ enum L08LiveSample {
     private static var installed = false
 }
 
+/// The scripted calendar of 外滩夜行俱乐部: one session this month (`L08LiveSample.eventActivityID`), the other
+/// months empty. Any other club: 俱乐部不存在.
+@MainActor
+private final class L08LiveCalendar: ClubDatesSessionsData {
+    func clubDatesSessions(clubID: String, month: String) async -> CheinLoad<Data> {
+        try? await Task.sleep(for: .milliseconds(300))
+        guard clubID == L08LiveSample.clubID else { return .failed(message: ClubDatesSessionsFail.gone) }
+        var sessions: [[String: Any]] = []
+        if month == ClubDatesSessions.monthKey(Date()) {
+            sessions.append([
+                "activityId": Int(L08LiveSample.eventActivityID) ?? 0,
+                "name": "外滩夜行 · 老码头场",
+                "startDate": "\(month)-28 19:30:00",
+                "endDate": "\(month)-28 21:30:00",
+                "state": "PUBLISHED",
+                "placeName": "外白渡桥北堍",
+                "timezone": "Asia/Shanghai"
+            ])
+        }
+        let body: [String: Any] = ["clubId": clubID, "month": month, "sessions": sessions]
+        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return .failed(message: "") }
+        return .loaded(data)
+    }
+}
+
 /// The scripted sessions of 外滩夜色定向赛 (`club-detail@live-director-pick`).
 @MainActor
 private final class L08LiveDirectorEntry: L08DirectorEntryData, CheinDirectorAccess {
     let canReadDirector = true
+    /// `live-roster-partial`: only the first theme answers.
+    private let failsOtherThemes: Bool
+
+    init(failsOtherThemes: Bool = false) {
+        self.failsOtherThemes = failsOtherThemes
+    }
 
     func l08GameTopicIDs(clubID: String) async -> Set<String>? { [L08LiveSample.directorTopicID] }
 
     func l08DirectorSessions(clubID: String, topicID: String) async -> CheinLoad<[L08DirectorSession]> {
         try? await Task.sleep(for: .milliseconds(400))
+        if failsOtherThemes && topicID != L08LiveSample.directorTopicID { return .failed(message: "") }
         return .loaded([
             L08DirectorSession(id: 4101, title: "外滩夜色定向赛 · 周五场", timeText: "12月26日 19:30", statusText: "进行中", onSite: nil),
             L08DirectorSession(id: 4102, title: "外滩夜色定向赛 · 周六场", timeText: "12月27日 14:00", statusText: "未开始", onSite: nil),
