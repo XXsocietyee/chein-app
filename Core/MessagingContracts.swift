@@ -84,7 +84,8 @@ public struct MessagingConversation: Decodable, Equatable, Identifiable, Sendabl
     /// Trimmed; empty is nil. The server never puts a removed message here: a picture reads `[图片]`, a recalled
     /// one `[消息已撤回]`. Shown only through `MessagingConversationLine`, never logged.
     public let lastMessageText: String?
-    /// Who wrote `lastMessageText`; `.notSent` on servers without `lastMsgSenderId`.
+    /// Who wrote `lastMessageText`, from `lastMsgSenderId` (server draft chengyin #790, not merged yet: null for a system
+    /// message or no message; a recalled message keeps its sender). Optional: `.notSent` on servers without the key.
     public let lastMessageSender: MessagingLastSender
     /// Kept verbatim: the source does not declare the server's timezone.
     public let lastMessageAt: String?
