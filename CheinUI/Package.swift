@@ -58,7 +58,7 @@ let package = Package(
         .testTarget(name: "L09ClubOfficeTests", dependencies: ["L09ClubOffice"], path: "Tests/L09ClubOfficeTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L10Teams", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L10Teams", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L10TeamsTests", dependencies: ["L10Teams"], path: "Tests/L10TeamsTests", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "L11Checkout", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L11Checkout", exclude: ["pages.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "L11Checkout", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L11Checkout", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L11CheckoutTests", dependencies: ["L11Checkout"], path: "Tests/L11CheckoutTests", swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "L12Passes", dependencies: ["CheinDesign", "CheinRoute", "CheinAssets"], path: "Sources/L12Passes", exclude: ["pages.txt", "host-states.txt"], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "L12PassesTests", dependencies: ["L12Passes"], path: "Tests/L12PassesTests", swiftSettings: [.swiftLanguageMode(.v5)]),

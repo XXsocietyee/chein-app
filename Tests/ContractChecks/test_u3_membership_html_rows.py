@@ -35,6 +35,14 @@ class MembershipHtmlRowsTests(unittest.TestCase):
         screen = (L12 / 'PassScreen.swift').read_text(encoding='utf-8')
         self.assertIn('if !product.validity.text(lang).isEmpty {\n                    L12KVRow(label: L12Copy.validity.text(lang)', screen)
 
+    def test_market_pass_tile_only_when_it_leads_somewhere(self):
+        market = (L12 / 'MarketScreen.swift').read_text(encoding='utf-8')
+        self.assertIn('if showsPassTile {', market)
+        tile = market.split('private var showsPassTile: Bool {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertIn('guard let data = L12Live.data else { return true }', tile)
+        self.assertIn('if memberActive { return true }', tile)
+        self.assertIn("return shop.phase != .closed && !shop.plans.isEmpty", tile)
+
 
 if __name__ == '__main__':
     unittest.main()
