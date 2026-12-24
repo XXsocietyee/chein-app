@@ -176,5 +176,18 @@ class Row07StatTilesStack(unittest.TestCase):
         self.assertNotIn("HStack(alignment: .top, spacing: 12) {", stats)
 
 
+class Row08RecordRowsWhole(unittest.TestCase):
+    """8: participation-list rows show the whole name and `type · date` at accessibility sizes."""
+
+    def test_row_limits_drop_at_accessibility_sizes(self):
+        page = read(L12 + "ParticipationListScreen.swift")
+        row = between(page, "private func row(_ record: L12Record, divider: Bool) -> some View {", "CheinStatusDot(")
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 2)", row)
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", row)
+        self.assertEqual(row.count(".fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)"), 2)
+        self.assertNotIn(".lineLimit(2)", row)
+        self.assertNotIn(".lineLimit(1)", row)
+
+
 if __name__ == "__main__":
     unittest.main()
