@@ -40,8 +40,10 @@ extension AppSession {
     var pending = false
     /// The link entry sheet that is up, if any. While set, the root host leaves the request to that entry.
     var entryHost: UUID?
-    /// True while the sign-in is up over a full-screen cover (presented from the cover, the cover's page stays).
-    var overCover = false
+    /// The sign-in shown over a cover. Weak: gone as soon as it is gone, however it closed (also with its cover).
+    @ObservationIgnored weak var coverSignIn: UIViewController?
+    /// True only while that sign-in is really on screen: asked of UIKit, never kept as a flag that can stay set.
+    var overCover: Bool { coverSignIn?.presentingViewController != nil }
     func request(reason: String? = nil) { self.reason = reason; pending = true }
 
     /// The root host takes the request unless an entry sheet is up or a sign-in is up already. Pure, for tests.
@@ -141,16 +143,13 @@ extension AppSession {
             .environment(\.colorScheme, scheme)
         )
         controller.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
-        controller.onClose = {
-            bridge.overCover = false
-            bridge.reason = nil
-        }
-        bridge.overCover = true
+        controller.onClose = { bridge.reason = nil }
         cover.present(controller, animated: true)
+        bridge.coverSignIn = controller
     }
 }
 
-/// The sign-in presented from a cover. Closing it in any way (signed in, 取消, swipe down) ends `overCover`.
+/// The sign-in presented from a cover. Closing it clears the reason; `overCover` follows the controller itself.
 final class PlayerJourneySignInCoverController: UIHostingController<AnyView> {
     var onClose: (@MainActor () -> Void)?
 
