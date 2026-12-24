@@ -577,12 +577,15 @@ struct U3PostFoot: View {
             .padding(.horizontal, 18)
             .frame(minWidth: 64, minHeight: 36)
             .background(CheinColor.primaryFill, in: Capsule(style: .continuous))
-            .opacity(canPublish || busy ? 1 : 0.35)
             .frame(minHeight: CheinHit.minimum)
             .contentShape(Rectangle())
         }
         .buttonStyle(L06PressStyle())
         .disabled(!canPublish)
+        // Switched off: the finished pill fades once as one picture (`.channel-pub.off{opacity:.35}`), so the word
+        // stays dark on the faded white instead of the fill showing through it.
+        .compositingGroup()
+        .opacity(canPublish || busy ? 1 : 0.35)
         .allowsHitTesting(!busy)
         .cheinHaptic(.success, trigger: taps)
         .accessibilityLabel(Text(layout.action.text(lang)))
