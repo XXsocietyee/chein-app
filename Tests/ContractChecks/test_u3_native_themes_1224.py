@@ -195,5 +195,19 @@ class TitlesWrapAtLargestText(unittest.TestCase):
         self.assertWraps(topics, "Text(L17Copy(\"第\\(index + 1)站\", \"Stop \\(index + 1)\").text(lang))\n")
 
 
+class HeroStatsStack(unittest.TestCase):
+    """23: the topic-detail hero stats (站点 / 公里 / 时长) stack at accessibility sizes, uncut."""
+
+    def test_stats_stack_and_wrap(self):
+        stats = between(read(L17 + "Topics.swift"), "private var bigStats: some View {", "// MARK: club meetup")
+        self.assertIn("let stacked = typeSize.isAccessibilitySize", stats)
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading", stats)
+        self.assertIn("let columns = stacked ? items.count : max(items.count, 3)", stats)
+        self.assertIn("layout {", stats)
+        self.assertNotIn("HStack(alignment: .top, spacing: 12) {", stats)
+        self.assertNotIn(".lineLimit(1)", stats)
+        self.assertIn(".lineLimit(stacked ? nil : 1)", stats)
+
+
 if __name__ == "__main__":
     unittest.main()

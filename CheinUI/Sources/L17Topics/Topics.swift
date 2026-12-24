@@ -1015,10 +1015,15 @@ struct L17TopicDetail: View {
             items.append((routeKm.formatted(.number.precision(.fractionLength(0...1))), L17Copy("公里", "km"), L17Copy("全程", "Distance")))
         }
         if topic.hours > 0 { items.append(("\(topic.hours)+", L17Copy("小时", "h"), L17Copy("时长", "Time"))) }
-        let columns = max(items.count, 3)
+        // Accessibility sizes stack the stats (as `L17TplStats`); no empty placeholder columns there.
+        let stacked = typeSize.isAccessibilitySize
+        let columns = stacked ? items.count : max(items.count, 3)
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         return Group {
             if !items.isEmpty {
-                HStack(alignment: .top, spacing: 12) {
+                layout {
                     ForEach(0..<columns, id: \.self) { index in
                         if index < items.count {
                             let item = items[index]
@@ -1034,8 +1039,8 @@ struct L17TopicDetail: View {
                                             .foregroundStyle(CheinPaper.ink2)
                                     }
                                 }
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                                .lineLimit(stacked ? nil : 1)
+                                .minimumScaleFactor(stacked ? 1 : 0.7)
                                 Text(item.2.text(lang))
                                     .font(.chein(.footnote))
                                     .foregroundStyle(CheinPaper.ink2)
