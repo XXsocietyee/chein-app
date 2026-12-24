@@ -23,3 +23,21 @@ import Testing
         #expect(dismissals >= fields, "\(file): \(fields) fields, \(dismissals) scroll dismissals")
     }
 }
+
+/// Source guard, check 2: the missing-place sheet of 地点卡 has the card's Close and takes its height from the kit.
+@Test func missingPlaceSheetHasCloseAndKitHeight() throws {
+    let here = URL(fileURLWithPath: #filePath)
+    let file = here.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/L03RoamLive/PlaceCardSheet.swift")
+    let text = try String(contentsOf: file, encoding: .utf8)
+    let start = try #require(text.range(of: "@ViewBuilder private var live: some View"))
+    let end = try #require(text.range(of: "struct PlaceCardHostPage"))
+    let live = text[start.upperBound..<end.lowerBound]
+    let missing = try #require(live.range(of: "} else {"))
+    let branch = live[missing.upperBound...]
+    #expect(branch.contains("placement: .cancellationAction"))
+    #expect(branch.contains("PlaceCardText.close"))
+    #expect(branch.contains("PlaceCardText.missing"))
+    #expect(branch.contains(".cheinSheetBody()") && branch.contains(".cheinPresentation(.medium)"))
+    #expect(!branch.contains(".presentationDetents("))
+}
