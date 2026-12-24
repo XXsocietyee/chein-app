@@ -227,7 +227,7 @@ struct L17TemplateDetail: View {
         .task(id: session.pageState) { await loadLive() }
         // A failed pull keeps the template and says so; the error page speaks for itself.
         .refreshable {
-            if !(await loadLive()), livePhase == "normal" { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+            if !(await loadLive()), !Task.isCancelled, livePhase == "normal" { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         }
         .onAppear {
             // Review state: the page with its report sheet up.
@@ -1092,6 +1092,10 @@ struct L17TopicTemplateDetail: View {
             default:
                 ZStack {
                     content
+                        // On the page only: the chapter card has its own scroll view and does not inherit the pull.
+                        .refreshable {
+                            if liveMode, !(await loadLive()), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+                        }
                         .accessibilityHidden(flipIndex != nil)
                     if let flipIndex {
                         L17TplFlipCard(
@@ -1109,9 +1113,6 @@ struct L17TopicTemplateDetail: View {
         }
         .onAppear { L17LiveCache.chaptersKey = liveMode ? themeKey : nil }
         .task { await loadLive() }
-        .refreshable {
-            if liveMode, !(await loadLive()) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
-        }
         .onChange(of: session.menuTick) { _, _ in
             switch session.menuPick {
             case "td-share":

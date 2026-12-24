@@ -335,9 +335,6 @@ struct L17TopicDetail: View {
             L17LiveCache.chaptersKey = liveMode ? topicID : nil
         }
         .task { await loadLive() }
-        .refreshable {
-            if liveMode, !(await loadLive()) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
-        }
         .task(id: routeReads) { await readRuns() }
         // The name only: the shell reloads the avatar at every return to the app.
         .onChange(of: me?.nickname) {
@@ -651,6 +648,10 @@ struct L17TopicDetail: View {
                     }
                 }
                 .coordinateSpace(.named(L17TdSpace.scroll))
+                // On the page's own scroll view: the chapter card, the overlays and the dock do not inherit the pull.
+                .refreshable {
+                    if liveMode, !(await loadLive()), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+                }
                 .onPreferenceChange(L17TdScrollKey.self) { y in
                     // The inline title arrives once the serif hero title has scrolled under the bar.
                     let next = -y > 340
@@ -3387,7 +3388,7 @@ struct L17TopicTickets: View {
             }
         }
         .refreshable {
-            if provider != nil, !(await load(refresh: true)) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+            if provider != nil, !(await load(refresh: true)), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         }
         .l17Chrome($session)
         .task { await load() }

@@ -89,6 +89,10 @@ struct L17TopicPreview: View {
             default:
                 ZStack {
                     page
+                        // On the page only: the chapter card has its own scroll view and does not inherit the pull.
+                        .refreshable {
+                            if liveMode, !(await loadLive()), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+                        }
                         .accessibilityHidden(flipIndex != nil)
                     if let flipIndex {
                         L17TplFlipCard(
@@ -103,10 +107,6 @@ struct L17TopicPreview: View {
                 }
                 .l17TplHidesNavBar(flipIndex != nil)
             }
-        }
-        // Inside `l17Chrome`, so its sheets do not inherit the pull.
-        .refreshable {
-            if liveMode, !(await loadLive()) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         }
         .l17Chrome($session)
         .environment(\.dynamicTypeSize, typeSize)

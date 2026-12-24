@@ -233,7 +233,7 @@ struct L17MyTemplates: View {
         }
         // On the list only, so the dock and the undo bar do not inherit the pull.
         .refreshable {
-            if provider?.l17SignedIn == true, !(await loadMine()) { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+            if provider?.l17SignedIn == true, !(await loadMine()), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         }
         .l17BottomBar(overlapping: CheinRadius.xs + CheinRadius.xs / 4) { dock }
         .overlay(alignment: .bottom) { undoLayer }

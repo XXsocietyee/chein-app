@@ -78,18 +78,53 @@ class PullToRefresh(unittest.TestCase):
         self.assertEqual(load.count("return false"), 1)
         self.assertIn("case .loading:\n            return true", load)
         pull = between(page, ".refreshable {", "\n        }")
-        self.assertIn('if !(await loadLive()), livePhase == "normal" { ' + REFRESH_FAILED + ' }', pull)
+        self.assertIn('if !(await loadLive()), !Task.isCancelled, livePhase == "normal" { ' + REFRESH_FAILED + ' }', pull)
         # #1072's read on every state change stays.
         self.assertIn(".task(id: session.pageState) { await loadLive() }", page)
 
     def test_sheets_do_not_inherit_the_pull(self):
         for name, rel, start, end in REFRESH_PAGES:
             page = self.page(rel, start, end)
+            if name == "topic-detail":
+                continue  # the pull is on the page's own scroll view, see test_chapter_cards_do_not_inherit_the_pull
             pull = page.index(".refreshable {")
             for chrome in (".l17Chrome($session)", ".sheet(item: $selfPlay", ".l17BottomBar("):
                 if chrome in page:
                     with self.subTest(page=name, modifier=chrome):
                         self.assertLess(pull, page.index(chrome))
+
+    def test_chapter_cards_do_not_inherit_the_pull(self):
+        # topic-detail: on the ScrollView inside `content`, before the dock, the overlays (chapter card) and the sheets.
+        detail = self.page("Topics.swift", "struct L17TopicDetail: View {", "struct L17BuySheet: View {")
+        body = between(detail, "    var body: some View {", "    // MARK: content")
+        self.assertNotIn(".refreshable", body)
+        content = between(detail, "    private var content: some View {", "    private var tabBinding: Binding<Int> {")
+        pull = content.index(".refreshable {")
+        self.assertLess(content.index("ScrollView {"), pull)
+        self.assertLess(pull, content.index(".l17BottomBar("))
+        self.assertLess(pull, content.index(".overlay { overlays }"))
+        # topic-template-detail and topic-preview: on the page inside the ZStack, never on the group around the card.
+        for rel, start, end, view in (
+            ("Templates.swift", "struct L17TopicTemplateDetail: View {", "struct L17ChapterDeck: View {", "content"),
+            ("TemplatesFidPreview.swift", "struct L17TopicPreview: View {", "private var page: some View {", "page"),
+        ):
+            with self.subTest(page=start):
+                page = between(read(L17 + rel), start, end)
+                self.assertEqual(page.count(".refreshable {"), 1)
+                self.assertIn("ZStack {\n                    " + view + "\n", page)
+                block = between(page, "ZStack {\n                    " + view + "\n", "L17TplFlipCard(")
+                self.assertIn(".refreshable {", block)
+
+    def test_a_cancelled_pull_says_nothing(self):
+        for name, rel, start, end in REFRESH_PAGES:
+            with self.subTest(page=name):
+                page = self.page(rel, start, end)
+                for m in re.finditer(re.escape(REFRESH_FAILED), page):
+                    line = page[page.rindex("\n", 0, m.start()):m.start()]
+                    self.assertIn("!Task.isCancelled", line)
+        shelf = read(L17 + "TemplatesFidShelf.swift")
+        self.assertIn("let cancelled = Task.isCancelled", shelf)
+        self.assertIn("} else if !cancelled {", shelf)
 
     def test_a_pull_keeps_the_shown_rows(self):
         guide = self.page("Info.swift", "struct L17InfoGuide: View {", "struct L17InfoDocGroup: View {")

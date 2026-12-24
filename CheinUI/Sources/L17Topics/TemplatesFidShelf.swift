@@ -146,10 +146,12 @@ struct L17TemplateShelf: View {
                 try? await Task.sleep(nanoseconds: 700_000_000)
                 answered = true
             }
+            // A cancelled read (the page left, or a new pull) says nothing.
+            let cancelled = Task.isCancelled
             await MainActor.run {
                 if answered {
                     refreshTick += 1
-                } else {
+                } else if !cancelled {
                     session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
                 }
             }
