@@ -3715,10 +3715,19 @@ private struct EditorDraft: Equatable, Codable {
     var hint3 = ""
     var tools: [String] = []
     var materials = ""
+    /// Optional in the stored draft: one an older build left on the phone has neither key and must still open.
+    var keptGameLock: Bool?
+    var keptGameTitle: String?
     /// An own template whose game part the form can't show (`L18TemplateDraft.gameLocked`).
-    var gameLocked = false
+    var gameLocked: Bool {
+        get { keptGameLock ?? false }
+        set { keptGameLock = newValue ? true : nil }
+    }
     /// An own photo game's own title (`L18TemplateDraft.gameTitle`).
-    var gameTitle = ""
+    var gameTitle: String {
+        get { keptGameTitle ?? "" }
+        set { keptGameTitle = newValue.isEmpty ? nil : newValue }
+    }
 
     /// The form as plain values for `l18SaveTemplate`.
     var wire: L18TemplateDraft {
