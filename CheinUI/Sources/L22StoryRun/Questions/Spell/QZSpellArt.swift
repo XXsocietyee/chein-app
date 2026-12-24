@@ -71,6 +71,18 @@ struct QZSpellArt {
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
+    /// 字变成题的那一会儿先画好的，用一次就放掉。
+    @MainActor private static var early: (layout: QZSpellLayout, look: Look, letters: [String?], isJoined: Bool, art: QZSpellArt)?
+    @MainActor static func ready(_ desk: QZSpellDesk) async {
+        guard let art = await make(desk)?.1, !Task.isCancelled else { return }
+        early = (desk.layout, desk.look, desk.letters, desk.isJoined, art)
+    }
+    @MainActor static func load(_ desk: QZSpellDesk) async -> QZSpellArt? {
+        defer { early = nil }
+        if let e = early, e.layout == desk.layout, e.look == desk.look, e.letters == desk.letters, e.isJoined == desk.isJoined { return e.art }
+        return await make(desk)?.1
+    }
+
     /// 第一次要算噪点、写每个字，放到后台。同时把灯管接好。
     static func make(_ start: QZSpellDesk) async -> (QZSpellDesk, QZSpellArt)? {
         await Task.detached(priority: .userInitiated) { () -> (QZSpellDesk, QZSpellArt)? in

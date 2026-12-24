@@ -101,6 +101,12 @@ public struct QZShell: Equatable, Sendable {
     public private(set) var refusals = 0
     /// 剧情选择走到头：最后一段的字已经由画面接在写过的几句下面了，外壳不再写一遍。
     public private(set) var isEndingWritten = false
+    /// 限时到哪一刻；没开始走、不限都是 nil。
+    public private(set) var deadline: Double?
+    /// 到点以后「继续」先不亮，到这一刻才亮。服务器到点后还收五秒，这中间回到故事再点开，还能接着答。
+    public private(set) var heldUntil: Double?
+    /// 到点以后等多久，和小程序一样。
+    public static let lateHold = 7.0
     private let scope: String
 
     /// - endingWritten: 打开时就做完了的剧情选择，成品里已经带着最后一段的字。
@@ -195,7 +201,12 @@ public struct QZShell: Equatable, Sendable {
     /// 没做对就结束了（次数用完）。剧情选择没有对错，不算。
     public var isLost: Bool { if case .ended = session.phase { session.question.body.kind != .story } else { false } }
 
-    public var canContinue: Bool { stage == .reading && session.canContinue }
+    public var canContinue: Bool { stage == .reading && session.canContinue && heldUntil == nil }
+    /// 还剩几秒，进一；不限时、已经收了是 nil。
+    public func secondsLeft(_ now: Double) -> Int? {
+        guard stage == .live, !session.phase.isOver, let deadline else { return nil }
+        return Int(max(0, deadline - now).rounded(.up))
+    }
 
     // MARK: 发生的事
 
@@ -212,6 +223,22 @@ public struct QZShell: Equatable, Sendable {
     public mutating func entered() {
         guard stage == .entering else { return }
         stage = .live; session.entered()
+    }
+
+    /// 能动手了才开始走。收起来又点开接着原来的走，不重算。
+    public mutating func startClock(_ now: Double) {
+        guard deadline == nil, stage == .live, !session.phase.isOver, let limit = session.question.limit else { return }
+        deadline = now + limit
+    }
+
+    /// 到了某一刻看一眼：到点就收题，收够时间就放开「继续」。
+    public mutating func tick(_ now: Double) -> [Effect] {
+        if let until = heldUntil, now >= until { heldUntil = nil }
+        guard stage == .live, let deadline, now >= deadline else { return [] }
+        let id = session.pending?.id
+        guard session.expire(QZVerdict(.ended, reply: "时间到")) else { return [] }
+        stage = .reading; message = nil; isRestored = false; lastPick = nil; answer = session.question.confirmed; heldUntil = deadline + QZShell.lateHold
+        return (id.map { [.erase(requestID: $0)] } ?? []) + [.announce("时间到")] + release()
     }
 
     public mutating func handle(_ event: QZEvent, now: Double, id: String) -> [Effect] {

@@ -241,8 +241,8 @@ public struct StoryRunView: View {
         }
     }
 
-    /// 下一道是哪种题，读故事的时候先备着。
-    private var ahead: QZKind? { nextStop(source.page.chapters).flatMap { source.question($0) }?.question.body.kind }
+    /// 下一道题，读故事的时候先备着。
+    private var ahead: QZQuestion? { nextStop(source.page.chapters).flatMap { source.question($0) }?.question }
     /// 该去的那一站。服务器说了到第几站，就不往回找。
     private func nextStop(_ all: [StoryChapter]) -> Int? {
         let from = run?.road.now ?? 0
