@@ -204,7 +204,7 @@ public struct StoryRunView: View {
         // 四步共用一层背景，天气从头到尾不断、不重画
         case .flight, .opening, .route, .gate:
             ZStack {
-                backdrop(BackdropPlace(chapter: 0, credited: host.stage == .flight || host.stage == .gate))
+                backdrop(BackdropPlace(chapter: 0, credited: host.stage == .flight || host.stage == .gate, isBare: host.stage == .opening || (host.stage == .flight && launch != nil)))
                 front
             }
         case .story: story
