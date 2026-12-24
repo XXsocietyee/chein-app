@@ -257,7 +257,7 @@ public struct StoryRunView: View {
     /// 行首那颗记号外面的圈和口。
     private func marks(_ all: [StoryChapter]) -> StoryEchoMarks {
         guard let tally = run?.tally else { return .none }
-        return StoryEchoMarks(first: tally.first, wrong: tally.wrong, questions: all.flatMap(\.stops).filter { source.question($0.id)?.question.kind != .story }.count)
+        return StoryEchoMarks(first: tally.first, wrong: tally.wrong, questions: all.flatMap(\.stops).filter { source.question($0.id)?.question.body.kind != .story }.count)
     }
     private var bagCount: Int? { actions.bag == nil ? nil : page.tools.flatMap { StoryHudBag.count($0) } }
     /// 右下角那只不出来的站，头像也不画。

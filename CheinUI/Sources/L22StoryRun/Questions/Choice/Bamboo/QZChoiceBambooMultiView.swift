@@ -172,7 +172,8 @@ final class QZChoiceBambooMultiModel {
     @ObservationIgnored var send: (QZEvent) -> Void = { _ in }
     @ObservationIgnored let question: QZQuestion
     @ObservationIgnored private(set) var isPressing = false
-    @ObservationIgnored private let items: [QZItem], scope: String
+    @ObservationIgnored private let items: [QZItem]
+    @ObservationIgnored private let scope: String
     @ObservationIgnored private var phase: QZSession.Phase
     @ObservationIgnored private var refusals: Int
     @ObservationIgnored private var made: QZChoiceBambooModel.Key?
