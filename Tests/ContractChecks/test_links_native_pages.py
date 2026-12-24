@@ -32,6 +32,8 @@ FILTERED = {
 }
 # links-next-1224: every page closed in 1.0 and its parent (review's rule). A new closed page must be listed here.
 CLOSED = {'city-stamp': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'video-bounty': 'home', 'play-circle': 'roam'}
+# Pages of the app itself that every lane may open (no lane catalogue), with the params they read.
+APP_PAGES = {'member-profile': {'id'}}
 L09_KEYS = {'clubId', 'activityId', 'sessionId', 'memberId', 'registrationId', 'topicId', 'eventId', 'settleClub'}
 
 
@@ -136,7 +138,12 @@ class LinksOpenNativePagesTests(unittest.TestCase):
 
     def test_every_table_page_exists_and_its_params_pass_the_root_filter(self):
         owner = owners()
+        self.assertIn('public static func canOpen(_ id: String) -> Bool { id == "member-profile" || (owns?(id) ?? false) }', read(ROUTE))
+        self.assertIn('guard id == "member-profile", let raw = params["id"], let member = Int(raw), member > 0, String(member) == raw else { return nil }', read(ROUTE))
         for page, params in table_pages():
+            if page in APP_PAGES:
+                self.assertTrue(params <= APP_PAGES[page], page)
+                continue
             self.assertIn(page, owner, page)
             lane = owner[page]
             if lane in ALL_PARAMS or not params:

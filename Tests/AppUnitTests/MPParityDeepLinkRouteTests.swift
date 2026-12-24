@@ -372,6 +372,8 @@ import XCTest
         "subpackageRoam/nearby/index": "roam-nearby", "subpackageRoam/official-routes/index": "official-routes",
         "subpackageTools/anniversary/index": "tools-anniversary", "subpackageTools/exploration-export/index": "tools-export",
         "subpackageTools/exploration-goals/index": "tools-goals", "subpackageTools/monthly-recap/index": "tools-monthly-recap",
+        // links-next-1224: the old sign-up records are 票夹.
+        "subpackageMember/signupInfo/signupInfo": "ticket-wallet", "subpackageMember/signupInfo2/signupInfo2": "ticket-wallet",
     ]
 
     func testEveryPlainPageOpensItsNativePage() {
@@ -480,6 +482,11 @@ import XCTest
             ("pages/club/enroll/index", "id", ("club-enroll", ["clubId": "41"]), ("club-enroll", [:])),
             ("pages/publish/activity/index", "id", ("my-projects", [:]), ("publish-activity", [:])),
             ("pages/play/poi-challenge/index", "poiId", ("poi-challenge", ["poiId": "41"]), ("home", [:])),
+            // links-next-1224: rows that opened an old screen (profile, order, participation) for a live player.
+            ("pages/userinfo/userinfo", "userId", ("member-profile", ["id": "41"]), ("home", [:])),
+            ("pages/userinfo/userinfo", "id", ("member-profile", ["id": "41"]), ("home", [:])),
+            ("subpackageMember/orderinfo/orderinfo", "id", ("order-detail", ["id": "41"]), ("order-list", [:])),
+            ("subpackageMember/mycanyuinfo/mycanyuinfo", "id", ("participation-detail", ["id": "41"]), ("participation-list", [:])),
         ]
         for (path, key, good, list) in rows {
             XCTAssertTrue(link("\(path)?\(key)=41").map { $0 == good } ?? false, "\(path) \(key)")
@@ -507,12 +514,21 @@ import XCTest
 
     func testReviewedOnlyKeysKeepTheSheetForALinkAndHomeForATap() {
         for path in ["subpackageMember/market/gift/index?token=abcdef", "pages/publish/activity/index?scope=MERCHANT",
+                     "pages/userinfo/userinfo?userId=41&scope=MERCHANT", "pages/userinfo/userinfo?userId=41&preview=1",
                      "pages/publish/template-intro/index?scope=MERCHANT", "pages/play/poi-challenge/index?poiId=41&photo=p1"] {
             XCTAssertNil(link(path), path)
             XCTAssertTrue(tap(path) == ("home", [:]), path)
         }
         // A token never becomes a param; `mode` alone opens the gift page empty.
         XCTAssertTrue(link("subpackageMember/market/gift/index?mode=send").map { $0 == ("market-gift", [:]) } ?? false)
+    }
+
+    /// links-next-1224: a profile link drops its tab (the native page opens on its first tab); a payment number has
+    /// no by-number read and opens 我的订单, never a param.
+    func testProfileAndOrderLinksKeepOnlyTheirId() {
+        XCTAssertTrue(link("pages/userinfo/userinfo?userId=41&tab=posts").map { $0 == ("member-profile", ["id": "41"]) } ?? false)
+        XCTAssertTrue(link("pages/userinfo/userinfo?id=41&topicId=7&chapterId=8").map { $0 == ("member-profile", ["id": "41"]) } ?? false)
+        XCTAssertTrue(tap("subpackageMember/orderinfo/orderinfo?outTradeNo=QA900001") == ("order-list", [:]))
     }
 
     func testFreeTextNeverBecomesAParam() {

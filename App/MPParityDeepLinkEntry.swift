@@ -417,6 +417,22 @@ enum NotificationTapPage {
         "subpackageTools/exploration-goals/index": Row(page: "tools-goals"),
         "subpackageTools/monthly-recap/index": Row(page: "tools-monthly-recap"),
 
+        // links-next-1224: reviewed pages that still opened an old screen for a live player although a native page
+        // reads the same id. Another player's 主页: the app's `member-profile` (the native user-profile of the approved
+        // HTML, merchant subjects still on their public home; QuestifyApp's session page). `scope` / `preview` are a
+        // merchant previewing its own home: the reviewed screen. `tab` is dropped (the page opens on its first tab).
+        "pages/userinfo/userinfo": Row(page: home, details: [Detail(key: "userId", page: "member-profile", param: "id"),
+                                                             Detail(key: "id", page: "member-profile", param: "id")],
+                                       reviewedOnly: ["scope", "preview"]),
+        // An order by id (L13 order-detail reads `id`); a payment number (`outTradeNo`) has no by-number read: 我的订单.
+        "subpackageMember/orderinfo/orderinfo": Row(page: "order-list", details: [Detail(key: "id", page: "order-detail", param: "id")]),
+        // A participation by id (L12 participation-detail reads `id` live, `api/registration/info?id=`).
+        "subpackageMember/mycanyuinfo/mycanyuinfo": Row(page: "participation-list",
+                                                        details: [Detail(key: "id", page: "participation-detail", param: "id")]),
+        // The old sign-up records are 票夹 (the same wallet host the old screen used; no key is accepted).
+        "subpackageMember/signupInfo/signupInfo": Row(page: "ticket-wallet"),
+        "subpackageMember/signupInfo2/signupInfo2": Row(page: "ticket-wallet"),
+
         // links-next-1224: pages closed in 1.0. Their link opens the parent (`closed`), as the review asked.
         // Owner decision 2026-12-19 #8: video bounty is hidden; it has no open page above it, so 首页.
         "subpackageA/pages/video-bounty/index": Row(page: "video-bounty", closed: Closed(gate: .never, parent: home)),
