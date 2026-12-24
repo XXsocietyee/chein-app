@@ -353,6 +353,7 @@ struct BadgeSheet: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             Image(systemName: "chevron.right")
                                 .font(.chein(.footnote, weight: .semibold))
+                                .accessibilityHidden(true)
                         }
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.primaryText)
