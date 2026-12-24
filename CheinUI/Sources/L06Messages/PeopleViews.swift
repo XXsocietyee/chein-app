@@ -831,6 +831,7 @@ fileprivate struct L06PeopleRise: ViewModifier {
 struct BlockedUsersView: View {
     @EnvironmentObject private var session: L06Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: String
     /// Live rows (nil = sample book: previews, CheinHost).
     @State private var liveRows: [L06PeopleBlocked]?
@@ -906,14 +907,18 @@ struct BlockedUsersView: View {
     private func row(_ person: L06PeopleBlocked, index: Int) -> some View {
         VStack(spacing: 0) {
             if index > 0 { L06PeopleHairline(inset: CheinSpace.side + CheinRadius.l + CheinRadius.xs + CheinRadius.s) }
-            HStack(spacing: CheinRadius.m) {
+            // At the largest text sizes the disc, the name and 移出 stack, so the name is never squeezed.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.s))
+                : AnyLayout(HStackLayout(spacing: CheinRadius.m))
+            layout {
                 // Reference: 44 pt letter disc, semibold name, outlined secondary 移出 capsule (`.btn.secondary.small`).
                 L06PeopleAvatar(id: person.id, size: CheinRadius.l + CheinRadius.m, letter: person.letter, tint: person.tint, style: .body)
                 VStack(alignment: .leading, spacing: 3) {
                     L06Label(person.name, weight: .semibold)
                     L06Label(person.detail, style: .subhead, color: CheinColor.textSecondary)
                 }
-                Spacer(minLength: CheinRadius.xs)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }
                 Button { remove(person, at: index) } label: {
                     L06Label(CheinCopy(zh: "移出", en: "Remove"), style: .footnote, weight: .semibold, alignment: .center)
                         .padding(.horizontal, CheinSpace.side + 2)

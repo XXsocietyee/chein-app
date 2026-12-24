@@ -93,5 +93,19 @@ class OneBackSwipeTests(unittest.TestCase):
         self.assertIn('func l06EdgeBack() -> some View', read(L06 + 'ChannelViews.swift'))
 
 
+class BlockedRowStacksTests(unittest.TestCase):
+    """14: at the largest text sizes a blocked row stacks disc, name and 移出 instead of squeezing the name."""
+
+    def test_the_blocked_row_stacks_at_accessibility_sizes(self):
+        views = read(L06 + 'PeopleViews.swift')
+        row = body(views, 'private func row(_ person: L06PeopleBlocked, index: Int) -> some View {', 'private func remove(')
+        self.assertIn('let layout = typeSize.isAccessibilitySize\n                ? AnyLayout(VStackLayout(', row)
+        self.assertIn(': AnyLayout(HStackLayout(spacing: CheinRadius.m))', row)
+        self.assertIn('if !typeSize.isAccessibilitySize { Spacer(minLength: CheinRadius.xs) }', row)
+        self.assertNotIn('HStack(spacing: CheinRadius.m) {', row)
+        blocked = body(views, 'struct BlockedUsersView: View {', 'var body: some View')
+        self.assertIn('@Environment(\\.dynamicTypeSize) private var typeSize', blocked)
+
+
 if __name__ == '__main__':
     unittest.main()
