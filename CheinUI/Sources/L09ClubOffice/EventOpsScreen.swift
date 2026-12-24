@@ -528,11 +528,11 @@ struct EventOpsScreen: View {
     /// The answer of the last series write, above the button. The typed values stay.
     @ViewBuilder private var flowNote: some View {
         switch flow.phase {
-        case .refused:
+        case .refused(let message):
             OfficeInlineError(
                 title: CheinCopy(zh: "提交没有完成", en: "Not submitted"),
-                // Our own words: the server's sentence is never shown.
-                detail: CheinCopy(zh: "请稍后重试", en: "Please try again later"),
+                // Why it was refused, when the answer says so.
+                detail: L09Reason.words(message, else: CheinCopy(zh: "请稍后重试", en: "Please try again later")),
                 inset: false
             )
             .transition(L09EventOpsMotion.appear)
@@ -553,7 +553,7 @@ struct EventOpsScreen: View {
             )
             .transition(L09EventOpsMotion.appear)
         case .unavailable:
-            OfficeInlineError(title: CheinCopy(zh: "暂未开放", en: "Not available yet"), inset: false)
+            OfficeInlineError(title: CheinCopy(zh: "暂不可用", en: "Not available"), inset: false)
                 .transition(L09EventOpsMotion.appear)
         case .conflict:
             OfficeInlineError(title: CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again"), inset: false)
@@ -2209,12 +2209,12 @@ struct EventOpsScreen: View {
     private func resultCopy(_ result: L09EventOpsWriteResult) -> CheinCopy {
         switch result {
         case .done: return CheinCopy(zh: "已完成", en: "Done")
-        case .refused:
-            return CheinCopy(zh: "提交没有完成", en: "Not submitted")
+        case .refused(let message):
+            return L09Reason.words(message, else: CheinCopy(zh: "提交没有完成", en: "Not submitted"))
         case .conflict: return CheinCopy(zh: "内容已更新，请重新确认", en: "Updated elsewhere. Check again")
         case .notConfirmed: return CheinCopy(zh: "未确认", en: "Not confirmed")
-        case .pending:
-            return CheinCopy(zh: "结果待确认", en: "Pending confirmation")
+        case .pending(let message):
+            return L09Reason.words(message, else: CheinCopy(zh: "结果待确认", en: "Pending confirmation"))
         case .network: return CheinCopy(zh: "网络连接失败", en: "Network connection failed")
         case .signedOut: return CheinCopy(zh: "登录已失效", en: "Signed out")
         case .unavailable: return CheinCopy(zh: "暂不可用", en: "Not available")

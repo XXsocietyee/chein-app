@@ -164,8 +164,8 @@ public enum L09DirLivePlan {
     static func prepWarn(_ desk: L09DirDesk) -> CheinCopy? {
         let open = desk.stations.filter { !stationReady($0) }.count
         if open > 0 { return CheinCopy(zh: "还有 \(open) 个站点未准备", en: open == 1 ? "1 stop isn't ready yet" : "\(open) stops aren't ready yet") }
-        // A readiness line from the server: our own words, never its sentence.
-        if !desk.blockers.isEmpty { return CheinCopy(zh: "开始条件未满足", en: "Not ready to start yet") }
+        // The readiness line says what is missing; it is Chinese, so the English page keeps our own.
+        if let line = desk.blockers.first { return L09Reason.words(line, else: CheinCopy(zh: "开始条件未满足", en: "Not ready to start yet")) }
         return nil
     }
 
@@ -196,8 +196,12 @@ public enum L09DirLivePlan {
         }
     }
 
-    /// Our own word for the team's state (the server's issue sentence is not shown).
+    /// What holds the team up, when the read says so (on the Chinese page), else our word for its state.
     static func teamState(_ team: L09DirTeamLive) -> CheinCopy {
+        L09Reason.words(team.issue, else: stateWord(team))
+    }
+
+    private static func stateWord(_ team: L09DirTeamLive) -> CheinCopy {
         switch team.state {
         case .preparing: return CheinCopy(zh: "准备中", en: "Preparing")
         case .running: return CheinCopy(zh: "进行中", en: "In progress")

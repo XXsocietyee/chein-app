@@ -167,9 +167,19 @@ import Testing
 
     // MARK: club-director
 
-    @Test func directorTeamStateIsOurOwnWord() {
+    @Test func aRefusalSaysWhyAndNeverShowsACode() {
+        let general: CheinCopy = CheinCopy(zh: "没有完成，请稍后重试", en: "That didn't go through. Try again later")
+        #expect(L09Reason.words("该成员已被移出俱乐部", else: general).zh == "该成员已被移出俱乐部")
+        #expect(L09Reason.words("该成员已被移出俱乐部", else: general).en == general.en)
+        for raw in ["", " ", "refused", "Internal Server Error", "HTTPError(code: 500)"] {
+            #expect(L09Reason.words(raw, else: general) == general)
+        }
+    }
+
+    @Test func directorTeamStateSaysWhatHoldsTheTeamUp() {
         let team: L09DirTeamLive = L09DirTeamLive(id: "61", teamID: 61, name: nil, state: .blocked, memberCount: 4, done: nil,
                                                   total: nil, issue: "第 3 站待提交")
+        #expect(L09DirLivePlan.teamState(team).zh == "第 3 站待提交")
         #expect(L09DirLivePlan.teamState(team).en == "Blocked")
         #expect(L09DirLivePlan.memberName(nil).zh == "城瘾玩家")
         #expect(L09DirLivePlan.memberName("林夏").en == "林夏")

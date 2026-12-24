@@ -847,9 +847,8 @@ struct GovernanceScreen: View {
         case .unavailable:
             office.report(CheinCopy(zh: "此功能暂不可用", en: "This feature is currently unavailable"), .warning)
         case .failed(let message):
-            // Our own words: the server's sentence is never shown.
-            _ = message
-            office.report(CheinCopy(zh: "没有完成，请稍后重试", en: "That didn't go through. Try again later"), .warning)
+            // Why it was refused, when the answer says so.
+            office.report(L09Reason.words(message, else: CheinCopy(zh: "没有完成，请稍后重试", en: "That didn't go through. Try again later")), .warning)
             // A refused ban, unban or appeal: the form opens again with what was typed.
             switch kind {
             case .ban: draft = text; form = .ban
@@ -966,7 +965,6 @@ struct GovernanceScreen: View {
         let en: String = item.decision?.en ?? item.reasonEn
         return L09GovernanceLiveMap.joined([item.at, CheinCopy(zh: zh, en: en)])
     }
-
 
     private var unbanTitle: CheinCopy {
         let name = bans.first { $0.id == unbanID }?.name ?? CheinCopy(zh: "", en: "")

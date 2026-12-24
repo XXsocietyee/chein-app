@@ -526,7 +526,7 @@ struct CustomerDetailScreen: View {
         if saveUnconfirmed {
             return CheinCopy(zh: "网络异常，标签与备注可能没保存成功，请重新打开确认", en: "Network error. Tags and the note may not have saved. Reopen to check.")
         }
-        return CheinCopy(zh: "标签与备注没保存成功，请重试", en: "Couldn't save tags and notes. Try again.")
+        return L09Reason.words(saveFailureText, else: CheinCopy(zh: "标签与备注没保存成功，请重试", en: "Couldn't save tags and notes. Try again."))
     }
 
     @MainActor @ViewBuilder private var signInSheet: some View {
