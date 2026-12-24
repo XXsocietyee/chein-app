@@ -181,7 +181,7 @@ struct SRDuelGuideView: View {
             HStack(spacing: 0) {
                 ForEach(Array(now.text.enumerated()), id: \.offset) { Text(String($0.element)).font(SRDuelFont.heavy(type, $0.element)) }
             }
-            .fixedSize().frame(height: CGFloat(SRDuelGuidePlace.line)).foregroundStyle(Color(duel: ink.ink))
+            .fixedSize().frame(height: CGFloat(SRDuelGuidePlace.line)).foregroundStyle(Color(duel: ink.ink)).id(now.text)   // 换一句就整排换掉，字数不一样
         }
         .frame(width: max(0, size.width - 48), height: CGFloat(SRDuelGuidePlace.half * 2))
         .duelLowShade(ink)

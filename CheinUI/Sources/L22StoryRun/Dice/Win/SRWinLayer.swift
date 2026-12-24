@@ -82,7 +82,7 @@ private struct SRWinWordLines: View {
                 lit(HStack(spacing: size * 0.02) {
                     ForEach(Array(one.word.text.enumerated()), id: \.offset) { Text(String($0.element)).font(SRDuelFont.heavy(size, $0.element)) }
                 }
-                .fixedSize().frame(height: (size * SRWinWord.line).rounded()))
+                .fixedSize().frame(height: (size * SRWinWord.line).rounded()).id(one.word.text))
                 .scaleEffect(CGFloat(p.word.scale)).offset(y: CGFloat(p.word.y)).opacity(p.word.opacity)
                 if !one.word.note.isEmpty {
                     lit(Text(one.word.note).font(.system(size: CGFloat(SRWinWord.note), weight: .bold)).monospacedDigit().fixedSize().frame(height: CGFloat(SRWinWord.note)))
