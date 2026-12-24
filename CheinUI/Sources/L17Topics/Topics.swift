@@ -3666,6 +3666,8 @@ struct L17TextSizeSheet: View {
     @ObservedObject private var reading = L17Reading.shared
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The reading size only ever enlarges the system text size (`max`), never shrinks it.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let steps = [L17Copy("标准", "Standard"), L17Copy("大", "Large"), L17Copy("特大", "Extra large")]
 
@@ -3694,7 +3696,7 @@ struct L17TextSizeSheet: View {
             Spacer(minLength: 0)
         }
         .padding(L17Metric.inset)
-        .environment(\.dynamicTypeSize, reading.size)
+        .environment(\.dynamicTypeSize, max(typeSize, reading.size))
     }
 }
 

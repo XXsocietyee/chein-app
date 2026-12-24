@@ -877,6 +877,8 @@ struct L17ReviewsSheet: View {
 struct L17TopicTemplateDetail: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
+    /// The reading size only ever enlarges the system text size (`max`), never shrinks it.
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var reading = L17Reading.shared
     @State private var tab: Int
@@ -1007,7 +1009,7 @@ struct L17TopicTemplateDetail: View {
             if session.dialogPick == "td-reported" { session.report(L17Copy("已提交举报", "Report submitted")) }
         }
         .l17Chrome($session)
-        .environment(\.dynamicTypeSize, reading.size)
+        .environment(\.dynamicTypeSize, max(typeSize, reading.size))
     }
 
     private var shareLine: String {

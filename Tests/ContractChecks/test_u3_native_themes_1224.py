@@ -90,5 +90,22 @@ class PullToRefresh(unittest.TestCase):
         self.assertIn('return (L17LiveCache.themeDetails[key] == nil ? "error" : "normal", false)', theme)
 
 
+class ReadingSizeNeverShrinksText(unittest.TestCase):
+    """18: the lane's reading size only enlarges the system text size; at AX5 the page stays at AX5."""
+
+    def test_no_page_sets_the_reading_size_alone(self):
+        for name in sorted(os.listdir(os.path.join(ROOT, L17))):
+            if not name.endswith(".swift"):
+                continue
+            with self.subTest(file=name):
+                self.assertNotRegex(read(L17 + name), r"environment\(\\\.dynamicTypeSize,\s*reading\.size\)")
+
+    def test_topic_template_and_text_size_sheet_take_the_larger(self):
+        tpl = between(read(L17 + "Templates.swift"), "struct L17TopicTemplateDetail: View {", "struct L17ChapterDeck: View {")
+        self.assertIn(".environment(\\.dynamicTypeSize, max(typeSize, reading.size))", tpl)
+        sheet = between(read(L17 + "Topics.swift"), "struct L17TextSizeSheet: View {", "struct L17CharacterCard: View {")
+        self.assertIn(".environment(\\.dynamicTypeSize, max(typeSize, reading.size))", sheet)
+
+
 if __name__ == "__main__":
     unittest.main()
