@@ -70,10 +70,10 @@ public struct UsageConsentEvidence: Decodable, Equatable, Identifiable {
     public let eventType: String
     public let requestId: String
     public let occurredAt: Int?
-    /// st-privacy (backend draft #440): `document.availability` on each list row. Nil from a server that does not send it;
-    /// only `SOURCE_AVAILABLE` lets 我同意过的 open the original text.
+    /// st-privacy (backend draft #440): `document.availability` on each list row. Nil from a server that does not send it:
+    /// the row then opens and `/request` says whether the text was kept. Any value but `SOURCE_AVAILABLE` closes the row.
     public let document: UsageConsentListDocument?
-    public var sourceAvailable: Bool { document?.availability == "SOURCE_AVAILABLE" }
+    public var sourceAvailable: Bool { document.map { $0.availability == "SOURCE_AVAILABLE" } ?? true }
     /// Preserve raw milliseconds. An unsupported display range is not clamped into a false date.
     public var displayDate: Date? {
         guard let occurredAt, occurredAt >= 0, occurredAt < 1_000_000_000_000_000 else { return nil }
