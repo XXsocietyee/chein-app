@@ -54,6 +54,22 @@ enum L11LiveMenu {
     }
 }
 
+/// 举报活动: a report needs an account, and the chosen reason is sent once, by the event's server id.
+@MainActor
+enum L11LiveReport {
+    /// What 举报活动 opens: the reasons, or nil when the viewer has to sign in first.
+    static func step(_ safety: (any CheinSafetyData)?) -> L11LiveTool? {
+        if let safety, !safety.isSignedIn { return nil }
+        return .report
+    }
+
+    /// Without a server id or a provider nothing can be sent: that is a failure the page says, never a silent stop.
+    static func send(_ reason: CheinCopy, id: String?, safety: (any CheinSafetyData)?) async -> CheinSafetyResult {
+        guard let number = id.flatMap({ Int($0) }), number > 0, let safety else { return .failed(message: nil) }
+        return await safety.report(.activity(id: number), reason: reason.zh, note: "")
+    }
+}
+
 /// What ⋯ opens, handed from `L11LiveTools` down to the button, so the system menu stands at ⋯ and not mid-page.
 struct L11LiveMenuContext {
     let tool: Binding<L11LiveTool?>
@@ -107,6 +123,8 @@ struct L11LiveTools: ViewModifier {
     var canReport = CheinSafety.data != nil
     /// Opens the event's theme (`topic-detail`); nil when the event has none.
     var topic: (() -> Void)?
+    /// Opens sign-in: a guest reports after signing in, as on a post (`L01PostFeed.startReport`).
+    var signIn: (() -> Void)?
     @Environment(\.cheinLang) private var lang
     @State private var toasts: [CheinToast] = []
 
@@ -172,13 +190,23 @@ struct L11LiveTools: ViewModifier {
                     topic?()
                 }
             case .report:
-                return CheinPopupAction(t("举报活动", "Report event"), role: .destructive) { tool = .report }
+                return CheinPopupAction(t("举报活动", "Report event"), role: .destructive) { askReport() }
             }
         }
     }
 
+    private func askReport() {
+        let step = L11LiveReport.step(CheinSafety.data)
+        if step == nil, let signIn {
+            tool = nil
+            signIn()
+        } else {
+            tool = .report
+        }
+    }
+
     /// The approved reasons of a theme report.
-    private static let reportReasons: [CheinCopy] = [
+    static let reportReasons: [CheinCopy] = [
         CheinCopy(zh: "内容不实或夸大", en: "Misleading or exaggerated"),
         CheinCopy(zh: "涉及违法违规", en: "Illegal"),
         CheinCopy(zh: "侵犯他人权益", en: "Harms someone else's rights")
@@ -188,15 +216,15 @@ struct L11LiveTools: ViewModifier {
         Self.reportReasons.map { reason in
             CheinPopupAction(reason.text(lang)) {
                 tool = nil
-                report(reason.zh)
+                report(reason)
             }
         }
     }
 
-    private func report(_ reason: String) {
-        guard let id = request.flatMap({ Int($0.id) }), let safety = CheinSafety.data else { return }
+    private func report(_ reason: CheinCopy) {
+        let id = request?.id
         Task { @MainActor in
-            let result = await safety.report(.activity(id: id), reason: reason, note: "")
+            let result = await L11LiveReport.send(reason, id: id, safety: CheinSafety.data)
             if result == .done { return say(t("举报已提交", "Report submitted"), .success) }
             let text = CheinSafety.failureText(result)
             say(t(text.zh, text.en), .error)
