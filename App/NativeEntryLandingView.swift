@@ -39,13 +39,16 @@ import SwiftUI
     @State private var destination: DoorDestination?
     @State private var failure: String?
     @State private var showsLogin = false
+    /// S-1: the sign-in was asked through `PlayerJourneySignInBridge` by a page of this entry: always the player sign-in.
+    @State private var bridgeLogin = false
     @StateObject private var dirtyTracker = DeepLinkDirtyTracker()
     @State private var showsDiscardModal = false
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var scheme
     private let discardPrompt = DeepLinkSceneDiscardPrompt()
     /// QA-312: sign-in from a linked page opens the player sign-in sheet over this entry; a signed-in player is not asked.
     private var entrySignIn: RootSignIn {
-        let session = session
+        let session = self.session
         return RootSignIn(presentsOverEntry: true) { resume in
             guard session.account == nil else { resume?(); return }
             showsLogin = true
@@ -118,8 +121,9 @@ import SwiftUI
                         .tint(.primary)
                     }
                 }
-                .cySheet(isPresented: $showsLogin) {
-                    if case .teamInvitation = entry.intent { LoginView(intent: .player) }
+                .cySheet(isPresented: $showsLogin, onDismiss: { bridgeLogin = false }) {
+                    if bridgeLogin { LoginView(intent: .player) }
+                    else if case .teamInvitation = entry.intent { LoginView(intent: .player) }
                     else if case .door = entry.intent { LoginView(intent: .player) }
                     // QA-312: a linked page's 登录 is the player sign-in.
                     else if case .miniProgramPage = entry.intent { LoginView(intent: .player) }
@@ -146,9 +150,31 @@ import SwiftUI
         .environment(\.memberPopupActions, session.memberPopupActions())
         .environment(\.popupCloseActions, session.popupCloseActions())
         .interactiveDismissDisabled(dirtyTracker.isDirty)
+        // S-1: while this entry is up it takes the pages' sign-in requests (the shell's root host cannot present over
+        // it). A sheet of the page closes first; the entry and its page stay and rebuild for the new account.
+        .onAppear { PlayerJourneySignInBridge.shared.entryHost = entry.id }
+        .onChange(of: PlayerJourneySignInBridge.shared.pending) { _, now in
+            let bridge = PlayerJourneySignInBridge.shared
+            guard now, bridge.entryHost == entry.id else { return }
+            bridge.pending = false
+            guard !showsLogin, !bridge.overCover else { return }
+            let session = self.session
+            let locale = self.locale
+            let scheme = self.scheme
+            PlayerJourneySignInPresenter.closeSheets(keeping: 1) { cover in
+                if let cover {
+                    // A cover inside this entry stays: the sign-in opens over it.
+                    PlayerJourneySignInPresenter.present(over: cover, bridge: bridge, session: session, locale: locale, scheme: scheme)
+                } else {
+                    bridgeLogin = true
+                    showsLogin = true
+                }
+            }
+        }
         .onDisappear {
             dirtyTracker.isDirty = false
             session.doorEntryCoordinator?.cancel()
+            if PlayerJourneySignInBridge.shared.entryHost == entry.id { PlayerJourneySignInBridge.shared.entryHost = nil }
         }
     }
     static func closesToHome(_ intent: NativeEntryIntent) -> Bool {
