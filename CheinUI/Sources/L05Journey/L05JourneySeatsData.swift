@@ -237,3 +237,14 @@ public enum L05SeatTransferForm {
         return !trimmed.isEmpty && trimmed.count <= 20
     }
 }
+
+// MARK: - Ways in
+
+extension JourneyReportLiveMapping {
+    /// 同行席位 in the live report: the lobby of the registration the report's link names, only while the live
+    /// lobby can open (`open`); nil leaves the row out.
+    static func seatsPage(_ params: [String: String], open: Bool) -> String? {
+        guard open, let id = L05SeatsAsk.registration(params) else { return nil }
+        return L05SeatsAsk.page(registrationID: id)
+    }
+}

@@ -344,6 +344,14 @@ struct L13OrderDetailPage: View {
                         }
                     }
                 }
+                // batch 28, live: 管理席位 opens the buyer's native lobby (journey-seats) for this registration.
+                if session.data != nil, let registration = order.seatsRegistration {
+                    section(L13Copy.seats) {
+                        kv(L13Copy.manageSeats, L13Copy.peopleTicket(order.qty).text(lang), first: true) {
+                            session.go("journey-seats", params: ["registrationId": registration])
+                        }
+                    }
+                }
                 consentBlock
                 invoiceBlock
                 // QA-132: the phone is the order's own masked value or hidden; never a fixed sample number.

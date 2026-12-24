@@ -69,6 +69,8 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
         case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state, params: L03RootParams.filter(id, params)))
         case .journey where id == "journey-report": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
+        // batch 28: the live lobby reads its registration (digits only, `L05SeatsAsk`).
+        case .journey where id == "journey-seats": AnyView(L05JourneyFlow(pageID: id, state: state, params: L05SeatsAsk.params(params)))
         case .passport:
             AnyView(L04PassportScreen(
                 pageID: id,

@@ -31,11 +31,24 @@ import L05Journey
         return made
     }
 
+    /// The lobby can open in this build (a journey source exists), as the old order detail's `journeySeats != nil`.
+    var opens: Bool { session != nil && journeySource() != nil }
+
     func l05Lobby(registrationID: String) -> (any L05SeatsLobby)? {
         guard l05SeatsPlainID(registrationID), let session, let source = journeySource() else { return nil }
         // Exactly what `fillingPlayerJourneyReads` builds for the old screen.
         let model = PlayerJourneySeatsModel(registrationID: registrationID, source: source, token: { [weak session] in session?.token })
         return L05SeatsLobbyLive(model: model)
+    }
+
+    /// `NativeSessionLinkIntake`: the native lobby for a seats link, with the registration as plain digits; nil keeps
+    /// the old screen (no provider, no journey source, or an id the link rules would not take).
+    static func request(for link: MiniProgramPageLink) -> CheinOpenRequest? {
+        guard link.page == "subpackageJourney/pages/seats/index",
+              let id = link.query["registrationId"], l05SeatsPlainID(id),
+              let seats = CheinData.resolve(L05JourneySeatsData.self) as? L05JourneySeatsLive,
+              seats.journeySource() != nil else { return nil }
+        return CheinOpenRequest(page: "journey-seats", params: ["registrationId": id])
     }
 
     /// `NativeSessionLinkIntake`, when the account id changes: the open page closes its hand-over form and reads again.

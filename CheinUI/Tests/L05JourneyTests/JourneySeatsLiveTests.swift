@@ -154,3 +154,42 @@ private func lobby(_ edit: (inout L05SeatsContent) -> Void = { _ in }) -> L05Sea
     #expect(JourneySeatsLivePage.kindLabel(.verified).zh == "已核销")
     #expect(JourneySeatsLivePage.kindLabel(.open).zh == "空位")
 }
+
+// MARK: Ways in
+
+@MainActor private final class ScriptedSeats: L05JourneySeatsData {
+    let l05SeatsAccount: String? = "account.7"
+    private(set) var opened: [String] = []
+
+    func l05Lobby(registrationID: String) -> (any L05SeatsLobby)? {
+        opened.append(registrationID)
+        return ScriptedLobby(.loading)
+    }
+}
+
+@MainActor @Test func seatsAreTheLivePageOnlyWithTheSeatsProvider() {
+    CheinData.reset()
+    #expect(L05Entry.resolve("journey-seats", hosted: true) == .missing("missing-param"))
+    CheinData.register(L05JourneySeatsData.self, ScriptedSeats())
+    #expect(L05Entry.resolve("journey-seats", hosted: true) == .local)
+    // Settle keeps its own behaviour.
+    #expect(L05Entry.resolve("journey-settle", hosted: true) == .missing("missing-param"))
+    CheinData.reset()
+}
+
+@MainActor @Test func theRootPassesOnlyThePagesOwnKeys() {
+    #expect(L05JourneyFlow.rootParams("journey-seats", ["registrationId": "31", "k": "s", "t": "x"]) == ["registrationId": "31"])
+    #expect(L05JourneyFlow.rootParams("journey-seats", ["registrationId": "31x"]).isEmpty)
+    #expect(L05JourneyFlow.rootParams("journey-landing", ["registrationId": "31"]).isEmpty)
+    #expect(L05JourneyFlow.rootParams("journey-report", ["activityId": "9", "registrationId": "31"]) == ["activityId": "9", "registrationId": "31"])
+}
+
+@MainActor @Test func theReportOpensSeatsOnlyForARealRegistration() {
+    #expect(JourneyReportLiveMapping.seatsPage(["activityId": "9", "registrationId": "31"], open: true) == "journey-seats?registrationId=31")
+    #expect(JourneyReportLiveMapping.seatsPage(["activityId": "9", "registrationId": "31"], open: false) == nil)
+    #expect(JourneyReportLiveMapping.seatsPage(["activityId": "9"], open: true) == nil)
+    #expect(JourneyReportLiveMapping.seatsPage(["registrationId": "0"], open: true) == nil)
+    // The registration never selects the run.
+    #expect(JourneyReportAsk.from(["activityId": "9", "registrationId": "31"]) == JourneyReportAsk(activityID: "9"))
+    #expect(JourneyReportAsk.from(["activityId": "9", "registrationId": "bad"]) == JourneyReportAsk(activityID: "9"))
+}

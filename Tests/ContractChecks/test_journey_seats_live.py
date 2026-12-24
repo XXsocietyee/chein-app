@@ -94,5 +94,26 @@ class JourneySeatsLiveTests(unittest.TestCase):
         self.assertTrue(sample.rstrip().endswith('#endif'))
 
 
+    def test_the_ways_in_open_the_native_lobby_with_digits_only(self):
+        intake = code('App/NativeSessionLinkIntake.swift')
+        branch = intake.split('let request = L05JourneySeatsLive.request(for: link)', 1)[1].split('} else if', 1)[0]
+        self.assertIn('open = request', branch)
+        adapter = code(ADAPTER)
+        request = adapter.split('static func request(for link: MiniProgramPageLink) -> CheinOpenRequest? {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('link.page == "subpackageJourney/pages/seats/index"', request)
+        self.assertIn('l05SeatsPlainID(id)', request)
+        self.assertIn('CheinOpenRequest(page: "journey-seats", params: ["registrationId": id])', request)
+        root = code('CheinUI/Sources/CheinApp/CheinAppRoot.swift')
+        self.assertIn('case .journey where id == "journey-seats": AnyView(L05JourneyFlow(pageID: id, state: state, params: L05SeatsAsk.params(params)))', root)
+        flow = code('CheinUI/Sources/L05Journey/Flow.swift')
+        self.assertIn('JourneySeatsLivePage(provider: seats, registrationID: L05SeatsAsk.registration(params))', flow)
+        # The order detail opens it only for a live order the old rule allows (`seatsOpen`), where the lobby can open.
+        orders = code('App/CheinDataL13OrdersLive.swift')
+        self.assertIn('if row.seatsOpen, let seats = CheinData.resolve(L05JourneySeatsData.self) as? L05JourneySeatsLive, seats.opens {', orders)
+        detail = code('CheinUI/Sources/L13Orders/OrderDetailView.swift')
+        self.assertIn('session.go("journey-seats", params: ["registrationId": registration])', detail)
+        self.assertNotIn('MPParityDeepLinkEntry', adapter)
+
+
 if __name__ == '__main__':
     unittest.main()

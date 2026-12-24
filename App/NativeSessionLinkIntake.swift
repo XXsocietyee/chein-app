@@ -111,6 +111,12 @@ import SwiftUI
             session.dismissNativeEntry()
             landing = nil
             open = request
+        } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneySeatsLive.request(for: link) {
+            // batch 28: `subpackageJourney/pages/seats/index?registrationId=` opens the native lobby with the
+            // registration as digits; the old screen stays only where the native page cannot serve the link.
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
         } else if case .miniProgramPage(let link) = entry.intent, link.page == "subpackageJourney/pages/xmas/index" {
             // QA-233: chein://mp/subpackageJourney/pages/xmas/index opens the same page as the home entry.
             session.dismissNativeEntry()
