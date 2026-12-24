@@ -124,3 +124,32 @@ enum L16GrowthContract {
     #expect(L16BountyCampaignLink(param: "campaignKey=a b&topicId=3") == nil)
     #expect(L16BountyCampaignLink(param: "campaignKey=sample") == nil)
 }
+
+@Test func liveInviteRowsUseTheApprovedTexts() {
+    // trust.js `invite`: invStatus / invReward / invTime, and a month with nobody paid shows its head count.
+    let pending = L16LiveMap.invitePerson(L16LiveInvitee(id: "7", name: nil, avatarURL: nil, joinedAt: nil, reward: .pendingFirstPurchase))
+    #expect(pending.status.zh == "已加入 · 首购待完成")
+    #expect(pending.reward.zh == "待解锁")
+    #expect(pending.when.zh == "邀请时间暂未记录")
+    let syncing = L16LiveMap.invitePerson(L16LiveInvitee(id: "8", name: "阿柚", avatarURL: nil, joinedAt: "2026-12-09 20:14:00", reward: .notSynced))
+    #expect(syncing.status.zh == "已加入 · 奖励发放中")
+    #expect(syncing.reward.zh == "发放中")
+    #expect(syncing.when.zh == "2026-12-09 20:14")
+    let paid = L16LiveMap.invitePerson(L16LiveInvitee(id: "9", name: "老周", avatarURL: nil, joinedAt: nil, reward: .earned(points: "120")))
+    #expect(paid.status.zh == "首购奖励已到账")
+    #expect(paid.reward.zh == "+120")
+    let months = L16LiveMap.inviteMonths([
+        L16LiveInvitee(id: "1", name: "a", avatarURL: nil, joinedAt: "2026-12-09 20:14:00", reward: .earned(points: "120")),
+        L16LiveInvitee(id: "2", name: "b", avatarURL: nil, joinedAt: "2026-11-20 18:31:00", reward: .pendingFirstPurchase),
+        L16LiveInvitee(id: "3", name: "c", avatarURL: nil, joinedAt: "2026-11-02 08:00:00", reward: .notSynced),
+    ])
+    #expect(months.map(\.reward.zh) == ["+120 积分", "2 人"])
+}
+
+@Test func liveInviteRowsOpenOnlyARealMember() {
+    // A live row opens `member-profile` with the server member id; anything else opens nothing (never a demo profile).
+    #expect(L16LiveMap.profileID("42") == "42")
+    for key in [nil, "", "0", "-3", "u2", "042", "4 2"] as [String?] {
+        #expect(L16LiveMap.profileID(key) == nil)
+    }
+}

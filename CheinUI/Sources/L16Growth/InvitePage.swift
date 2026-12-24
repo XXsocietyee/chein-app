@@ -281,7 +281,8 @@ struct InvitePage: View {
         let paid = liveInvitees == nil ? people.filter { !$0.muted }.count : liveEarned.count
         var stats = [
             L16Stat(value: "\(invited)", label: CheinCopy(zh: "已邀请", en: "Invited").text(lang)),
-            L16Stat(value: "\(paid)", label: CheinCopy(zh: "已到账", en: "Received").text(lang)),
+            // trust.js: 已到账 is — while the rewards sync.
+            L16Stat(value: syncing ? "—" : "\(paid)", label: CheinCopy(zh: "已到账", en: "Received").text(lang)),
         ]
         // The balance comes with the sample only; live pages reach it from the kicker (积分明细).
         if liveInvitees == nil, L16Live.data == nil {
@@ -353,7 +354,8 @@ struct InvitePage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(syncing ? CheinCopy(zh: "待同步", en: "Pending sync").text(lang) : month.reward.text(lang))
+                // trust.js: while rewards sync the month shows its head count.
+                Text(syncing ? L16LiveMap.InviteCopy.people(month.people.count).text(lang) : month.reward.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)
                     .contentTransition(.opacity)
@@ -369,43 +371,63 @@ struct InvitePage: View {
         }
     }
 
-    /// `.r5-item`: 44 pt avatar, name, `● 首购奖励已到账` dot line, accent `+120 积分` trailing (muted: secondary word).
-    private func personRow(_ person: L16InvitePerson) -> some View {
-        let mute = person.muted || syncing
-        let reward = person.reward.text(lang)
-        let shown = syncing
-            ? CheinCopy(zh: "待同步", en: "Pending sync").text(lang)
-            : (reward.hasPrefix("+") ? "\(reward) \(CheinCopy(zh: "积分", en: "pts").text(lang))" : reward)
-        return Button {
-            bus.push(CheinLink.to("user-profile"), param: "u2", lang: lang)
-        } label: {
-            HStack(spacing: CheinRadius.s) {
-                CheinPicture(person.avatar)
-                    .frame(width: L16Metric.tile, height: L16Metric.tile)
-                    .background(CheinColor.secondaryFill)
-                    .clipShape(Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
-                    Text(shownName(person))
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    L16DotStatus(word: person.status.text(lang), tone: person.muted ? CheinColor.warning : CheinColor.success)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(shown)
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(mute ? CheinColor.textSecondary : CheinColor.accent)
-                    .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(minHeight: L16Metric.rowHeight)
-            .padding(.horizontal, L16Metric.rowInset)
-            .contentShape(Rectangle())
+    /// Where a row's avatar leads: the invitee's own profile (live member id), the sample's demo profile, or nowhere.
+    private func profileLink(_ person: L16InvitePerson) -> (page: String, param: String)? {
+        if liveInvitees != nil || L16Live.data != nil {
+            return L16LiveMap.profileID(person.key).map { (page: "member-profile", param: $0) }
         }
-        .buttonStyle(L16ComplRowPress())
-        .accessibilityHint(Text(person.when.text(lang)))
-        .l16Settle()
+        let demo = ["阿柚": "u2", "老周": "u3", "一颗橙": "u4"][person.name.zh] ?? "u6"
+        return (page: "user-profile", param: demo)
+    }
+
+    /// `.r5-item`: 44 pt avatar, name, `● 首购奖励已到账` dot line, accent `+120 积分` trailing (muted: secondary word).
+    @ViewBuilder
+    private func personRow(_ person: L16InvitePerson) -> some View {
+        if let link = profileLink(person) {
+            Button {
+                bus.push(CheinLink.to(link.page), param: link.param, lang: lang)
+            } label: {
+                personLine(person)
+            }
+            .buttonStyle(L16ComplRowPress())
+            .accessibilityHint(Text(person.when.text(lang)))
+            .l16Settle()
+        } else {
+            personLine(person)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(Text(person.when.text(lang)))
+                .l16Settle()
+        }
+    }
+
+    private func personLine(_ person: L16InvitePerson) -> some View {
+        let mute = person.muted || syncing
+        let reward = syncing ? L16LiveMap.InviteCopy.issuingReward.text(lang) : person.reward.text(lang)
+        let shown = reward.hasPrefix("+") ? "\(reward) \(CheinCopy(zh: "积分", en: "pts").text(lang))" : reward
+        let status = syncing ? L16LiveMap.InviteCopy.issuing : person.status
+        return HStack(spacing: CheinRadius.s) {
+            CheinPicture(person.avatar)
+                .frame(width: L16Metric.tile, height: L16Metric.tile)
+                .background(CheinColor.secondaryFill)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
+                Text(shownName(person))
+                    .font(.chein(.body, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                L16DotStatus(word: status.text(lang), tone: mute ? CheinColor.warning : CheinColor.success)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(shown)
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(mute ? CheinColor.textSecondary : CheinColor.accent)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(minHeight: L16Metric.rowHeight)
+        .padding(.horizontal, L16Metric.rowInset)
+        .contentShape(Rectangle())
     }
 
     /// `member-lnk` 加载更多 → 正在加载… → (once, sometimes) 没加载出来 · 重试.

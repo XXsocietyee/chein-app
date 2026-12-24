@@ -154,7 +154,10 @@ struct GrowthCenterPage: View {
         switch result {
         case .loaded(let value):
             live = value
-            phase = value.badges.isEmpty && (value.experience ?? 0) == 0 && (value.completedTopics ?? 0) == 0 ? "empty" : "normal"
+            // A new player: nothing at all on the record (points and distance count too).
+            let blank = value.badges.isEmpty && (value.experience ?? 0) == 0 && (value.completedTopics ?? 0) == 0
+                && (value.points ?? 0) == 0 && (value.mileageKm ?? 0) == 0
+            phase = blank ? "empty" : "normal"
         case .empty:
             phase = "empty"
         case .failed(let message):
@@ -171,6 +174,30 @@ struct GrowthCenterPage: View {
         return L16Live.data == nil ? CheinCopy(zh: "阿柚", en: "Ayou").text(lang) : CheinCopy(zh: "我", en: "Me").text(lang)
     }
 
+    /// The line under the name: 新玩家 for an empty record (growth.js), the server level for a live player, nothing
+    /// while the level is unknown. 城市探索者 is the prototype sample only.
+    private var levelLine: CheinCopy? {
+        if empty { return CheinCopy(zh: "新玩家", en: "New player") }
+        guard L16Live.data != nil else { return CheinCopy(zh: "城市探索者", en: "City explorer") }
+        return live?.level.map { CheinCopy(zh: "Lv.\($0)", en: "Lv.\($0)") }
+    }
+
+    /// The live player's own picture from the server, or the first letter of the name while there is none.
+    @ViewBuilder
+    private var avatar: some View {
+        if L16Live.data == nil {
+            CheinPicture("avatar.jpg")
+        } else {
+            CheinRemotePicture(url: live?.avatarURL.flatMap { URL(string: $0) }) { _ in
+                Text(L16LiveMap.mark(personName))
+                    .font(.chein(.title3, weight: .bold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(CheinColor.surface)
+            }
+        }
+    }
+
     private var shownPoints: String { phase == "error" ? "—" : (empty ? "0" : livePoints) }
 
     private var summary: some View {
@@ -180,7 +207,7 @@ struct GrowthCenterPage: View {
                 bus.push(CheinLink.to("user-profile"), param: "self", lang: lang)
             } label: {
                 HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
-                    CheinPicture("avatar.jpg")
+                    avatar
                         .frame(width: GrowthMetric.avatar, height: GrowthMetric.avatar)
                         .background(CheinColor.surface)
                         .clipShape(Circle())
@@ -189,9 +216,11 @@ struct GrowthCenterPage: View {
                         Text(personName)
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
-                        Text((empty ? CheinCopy(zh: "新玩家", en: "New player") : CheinCopy(zh: "城市探索者", en: "City explorer")).text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinColor.textSecondary)
+                        if let levelLine {
+                            Text(levelLine.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinColor.textSecondary)
+                        }
                     }
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -476,7 +505,7 @@ struct LeaderboardPage: View {
     }
 
     private var meStuck: Bool {
-        showsBoard && pageBottom > 0 && meBottom > 0 && meBottom + CheinRadius.s > pageBottom
+        showsBoard && showsMe && pageBottom > 0 && meBottom > 0 && meBottom + CheinRadius.s > pageBottom
     }
 
     private var title: CheinCopy { CheinCopy(zh: "排行榜", en: "Leaderboard") }
@@ -486,6 +515,13 @@ struct LeaderboardPage: View {
         if L16Live.data != nil { return [] }
         return total ? L16Library.totalBoard : L16Library.weekBoard
     }
+    /// Live: the 我 row only with the server's own place and score; no invented 0th place.
+    private var showsMe: Bool {
+        if let liveBoard { return liveBoard.myRank != nil && liveBoard.myPoints != nil }
+        return L16Live.data == nil
+    }
+    /// Live board rows carry no member link the profile page can open safely: they are plain rows, not buttons.
+    private var rowsOpenProfiles: Bool { liveBoard == nil && L16Live.data == nil }
     private var me: (rank: Int, points: Int) {
         if let liveBoard { return (rank: liveBoard.myRank ?? 0, points: liveBoard.myPoints ?? 0) }
         if L16Live.data != nil { return (rank: 0, points: 0) }
@@ -655,72 +691,85 @@ struct LeaderboardPage: View {
                 .padding(.top, CheinSpace.side)
             }
             // In-flow place of the sticky row (`margin: 8px 16px`); hidden while the pinned copy shows.
-            meRow
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, CheinRadius.s)
-                .padding(.bottom, CheinRadius.xs)
-                .opacity(meStuck ? 0 : 1)
-                .accessibilityHidden(meStuck)
-                .background {
-                    GeometryReader { geo in
-                        Color.clear.preference(key: L16GrowMeBottomKey.self, value: geo.frame(in: .global).maxY - CheinRadius.xs)
+            if showsMe {
+                meRow
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, CheinRadius.s)
+                    .padding(.bottom, CheinRadius.xs)
+                    .opacity(meStuck ? 0 : 1)
+                    .accessibilityHidden(meStuck)
+                    .background {
+                        GeometryReader { geo in
+                            Color.clear.preference(key: L16GrowMeBottomKey.self, value: geo.frame(in: .global).maxY - CheinRadius.xs)
+                        }
                     }
-                }
-                .l16GrowSettle()
+                    .l16GrowSettle()
+            }
         }
     }
 
     /// `.g5-pod`: 64 pt avatars (84 pt in the middle) with a rank seal at the lower trailing edge, name, score.
     private func podiumColumn(_ row: L16BoardRow, rank: Int) -> some View {
         let side = rank == 1 ? CheinSpace.cta * 2 - CheinSpace.side - CheinRadius.xs / 2 : CheinSpace.fieldHeight + CheinRadius.xs * 3 / 4
-        return Button {
-            // Live board rows carry no member link the profile page can open safely; the sample keeps its demo profile.
-            if liveBoard == nil { bus.push(CheinLink.to("user-profile"), param: "u\(rank + 2)", lang: lang) }
-        } label: {
-            VStack(spacing: CheinRadius.xs * 3 / 4) {
-                Text(row.mark)
-                    .font(rank == 1 ? Font.chein(.largeTitle, weight: .bold) : Font.chein(.title2, weight: .bold))
-                    .foregroundStyle(L16Ink.avatarInk)
-                    .frame(width: side, height: side)
-                    .background(L16Ink.avatarWell, in: Circle())
-                    .overlay(alignment: .bottomTrailing) {
-                        L16SealTile(glyph: "\(rank)", kind: .medal(rank), size: CheinSpace.titleToContent)
-                            .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
-                    }
-                    .padding(.bottom, CheinRadius.xs / 2)
-                Text(row.name.text(lang))
-                    .font(.chein(.subhead, weight: .semibold))
-                    .foregroundStyle(CheinColor.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text("\(L16Format.grouped(score(row.points))) \(unit)")
-                    .font(.chein(.footnote).monospacedDigit())
-                    .foregroundStyle(CheinColor.textSecondary)
-                    .lineLimit(1)
-                    .contentTransition(.numericText())
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
+        let column = VStack(spacing: CheinRadius.xs * 3 / 4) {
+            Text(row.mark)
+                .font(rank == 1 ? Font.chein(.largeTitle, weight: .bold) : Font.chein(.title2, weight: .bold))
+                .foregroundStyle(L16Ink.avatarInk)
+                .frame(width: side, height: side)
+                .background(L16Ink.avatarWell, in: Circle())
+                .overlay(alignment: .bottomTrailing) {
+                    L16SealTile(glyph: "\(rank)", kind: .medal(rank), size: CheinSpace.titleToContent)
+                        .offset(x: CheinRadius.xs / 2, y: CheinRadius.xs / 2)
+                }
+                .padding(.bottom, CheinRadius.xs / 2)
+            Text(row.name.text(lang))
+                .font(.chein(.subhead, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text("\(L16Format.grouped(score(row.points))) \(unit)")
+                .font(.chein(.footnote).monospacedDigit())
+                .foregroundStyle(CheinColor.textSecondary)
+                .lineLimit(1)
+                .contentTransition(.numericText())
         }
-        .buttonStyle(L16Press())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(CheinCopy(
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        let label = Text(CheinCopy(
             zh: "第 \(rank) 名，\(row.name.zh)，\(L16Format.grouped(score(row.points))) \(unit)",
             en: "Rank \(rank), \(row.name.en), \(L16Format.grouped(score(row.points))) \(unit)"
-        ).text(lang)))
+        ).text(lang))
+        return Group {
+            if rowsOpenProfiles {
+                // The sample keeps its demo profile.
+                Button {
+                    bus.push(CheinLink.to("user-profile"), param: "u\(rank + 2)", lang: lang)
+                } label: { column }
+                .buttonStyle(L16Press())
+            } else {
+                column
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(label)
     }
 
+    @ViewBuilder
     private func rankRow(place: Int, row: L16BoardRow) -> some View {
-        Button {
-            if liveBoard == nil { bus.push(CheinLink.to("user-profile"), param: "u5", lang: lang) }
-        } label: {
-            rankLine(place: place, name: row.name.text(lang), mark: row.mark, points: score(row.points), mine: false)
-                .padding(.horizontal, L16Metric.rowInset)
-                .padding(.vertical, CheinRadius.s)
-                .frame(minHeight: L16Metric.rowHeight)
-                .contentShape(Rectangle())
+        let line = rankLine(place: place, name: row.name.text(lang), mark: row.mark, points: score(row.points), mine: false,
+                            chevron: rowsOpenProfiles)
+            .padding(.horizontal, L16Metric.rowInset)
+            .padding(.vertical, CheinRadius.s)
+            .frame(minHeight: L16Metric.rowHeight)
+            .contentShape(Rectangle())
+        if rowsOpenProfiles {
+            Button {
+                bus.push(CheinLink.to("user-profile"), param: "u5", lang: lang)
+            } label: { line }
+            .buttonStyle(L16BoardRowPress())
+        } else {
+            line
         }
-        .buttonStyle(L16BoardRowPress())
     }
 
     /// `.g5-me`: my row as its own card with the accent outline.
@@ -744,7 +793,7 @@ struct LeaderboardPage: View {
     }
 
     /// `.r5-item` rank row: 26 pt place, 44 pt mark avatar, name, score, chevron.
-    private func rankLine(place: Int, name: String, mark: String, points: Int, mine: Bool) -> some View {
+    private func rankLine(place: Int, name: String, mark: String, points: Int, mine: Bool, chevron: Bool = true) -> some View {
         HStack(spacing: CheinRadius.s + CheinRadius.xs / 4) {
             Text("\(place)")
                 .font(.chein(.body, weight: .bold).monospacedDigit())
@@ -768,10 +817,12 @@ struct LeaderboardPage: View {
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
                 .contentTransition(.numericText())
-            Image(systemName: "chevron.right")
-                .font(.chein(.footnote, weight: .semibold))
-                .foregroundStyle(CheinColor.textTertiary)
-                .accessibilityHidden(true)
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
         }
         .accessibilityElement(children: .combine)
     }
