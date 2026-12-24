@@ -144,6 +144,31 @@ final class L13Session: ObservableObject {
         hapticTick += 1
     }
 
+    /// Ways into 我的发票 / 申请开票: samples always; live only when the provider says invoices are open for this
+    /// player (else they lead to 发票功能暂未开放).
+    var invoicesOpen: Bool { data?.invoicesOpen ?? true }
+
+    /// 刷新票夹 in the wallet menus. Live: reads the wallet again and says 票夹已是最新 only after a read that came
+    /// back; a failed read says so. Samples keep the prototype's toast.
+    func refreshWalletFromMenu() {
+        guard let data else {
+            toast(L13Copy.walletFresh, haptic: .success)
+            return
+        }
+        Task { @MainActor in
+            let next = await self.l13LoadTickets(data)
+            if Self.walletRefreshSucceeded(next) {
+                self.toast(L13Copy.walletFresh, haptic: .success)
+            } else {
+                self.toast(L13StateCopy.walletError, haptic: .error)
+            }
+        }
+    }
+
+    static func walletRefreshSucceeded(_ state: String) -> Bool {
+        state == "normal" || state == "empty"
+    }
+
     func toast(_ copy: CheinCopy, haptic: CheinHaptic = .selection) {
         toastText = text(copy)
         pulse(haptic)

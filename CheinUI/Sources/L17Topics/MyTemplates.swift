@@ -256,7 +256,7 @@ struct L17MyTemplates: View {
         case "signed-out":
             L17SignedOut { session.go("login") }
         case "error":
-            L17ErrorState(title: L17Copy("我的模板没能加载", "Couldn’t load your templates")) { retry() }
+            L17ErrorState(title: L17Copy("我的模板加载失败", "Couldn’t load your templates")) { retry() }
         case "loading":
             VStack(alignment: .leading, spacing: L17Metric.block) {
                 if L17MyTplList.shown.count > 1 { segment }
