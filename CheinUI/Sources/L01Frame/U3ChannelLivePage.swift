@@ -569,7 +569,7 @@ struct U3ChannelLivePage: View {
     // MARK: small
 
     private static let invite = CheinCopy(zh: "邀请", en: "Invite")
-    static let chatNotOpened = CheinCopy(zh: "群聊没有打开，请重试", en: "Couldn’t open the group chat. Try again.")
+    static let chatNotOpened = CheinCopy(zh: "群聊暂时无法打开", en: "Can't open the group chat")
     private static let markRead = CheinCopy(zh: "标为已读", en: "Mark as read")
     private static let markAllRead = CheinCopy(zh: "全部标为已读", en: "Mark all as read")
 
