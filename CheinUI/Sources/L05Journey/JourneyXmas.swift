@@ -362,17 +362,21 @@ struct JourneyXmasCityPage: View {
                     selected: picked ? routeIndex : nil,
                     failed: state == "nomap",
                     topInset: top + CheinSpace.hit,
-                    bottomInset: min(max(paneHeight, CheinSpace.hit), screen * 0.62) + CheinRadius.xs * 2 + geo.safeAreaInsets.bottom,
+                    // The pane now runs to the screen's bottom edge and its measured height holds the home-indicator inset.
+                    bottomInset: min(max(paneHeight, CheinSpace.hit), screen * 0.62) + CheinRadius.xs * 2,
                     pick: pick
                 )
                 .ignoresSafeArea()
                 L05XmsRise {
-                    pane(maxHeight: screen * 0.62)
+                    pane(maxHeight: screen * 0.62, bottom: geo.safeAreaInsets.bottom)
                 }
                 .id(paneTick)
                 .padding(.horizontal, CheinRadius.xs)
                 .padding(.bottom, CheinRadius.xs)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                // Pictures 27: `.§xsheet` reaches the bottom edge of the screen; its content keeps clear of the
+                // home indicator through the pane's own bottom padding.
+                .ignoresSafeArea(edges: .bottom)
                 L05XmsNav(title: navCopy, past: false, showsTitle: false, top: top) { l05.back() }
                     .ignoresSafeArea(edges: .top)
                 if state == "chosen" && huntOpen {
@@ -387,7 +391,7 @@ struct JourneyXmasCityPage: View {
     }
 
     /// `.§xsheet`: floating navy glass, radius 32, padding 16, max 62 % tall, scrolls when taller.
-    private func pane(maxHeight: CGFloat) -> some View {
+    private func pane(maxHeight: CGFloat, bottom: CGFloat) -> some View {
         let shape = CheinRadius.continuous(L05XmsGap.pill)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -399,6 +403,7 @@ struct JourneyXmasCityPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CheinSpace.side)
+            .padding(.bottom, bottom)
             .background(
                 GeometryReader { proxy in
                     Color.clear.preference(key: L05XmsHeightKey.self, value: proxy.size.height)
@@ -456,6 +461,8 @@ struct JourneyXmasCityPage: View {
             .accessibilityLabel(Text(litCount.map { lit in
                 lang == .en ? "Collection, \(lit) of \(city.trees.count) lit" : "图鉴，已点亮 \(lit) / \(city.trees.count)"
             } ?? (lang == .en ? "Collection" : "图鉴")))
+            // Pictures 27: the approved overview's hint beside 图鉴.
+            L05Text(copy: CheinCopy(zh: "点地图上的路线，或下面的一条", en: "Tap a route on the map, or one below"), style: .caption, color: CheinColor.textSecondary)
             Spacer(minLength: 0)
         }
         .padding(.top, L05XmsGap.six)
