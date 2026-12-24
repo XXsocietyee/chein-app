@@ -571,7 +571,8 @@ enum L17ThemeQR {
 }
 
 /// 主题二维码. With `link` (a live theme): its real share link as a QR code, and 保存图片 writes the picture to Photos
-/// after the system's permission question; 已保存到相册 only once Photos answered. Without: the review host's sample.
+/// after the system's permission question; 已保存到相册 only once Photos answered, a refusal says so. Either answer
+/// closes the sheet first, so the page's toast is seen. Without `link`: the review host's sample.
 struct L17QRBody: View {
     @Binding var session: L17Session
     var link: String? = nil
@@ -593,14 +594,10 @@ struct L17QRBody: View {
         Task { @MainActor in
             let added: Bool = await CheinPhotoSave.save(image: image)
             saving = false
-            if added {
-                savedTick += 1
-                session.presented = nil
-                session.report(CheinPhotoSave.saved)
-            } else {
-                refusedTick += 1
-                session.report(CheinPhotoSave.denied)
-            }
+            if added { savedTick += 1 } else { refusedTick += 1 }
+            // The toast is drawn on the page, under an open sheet: close the sheet first, then report either answer.
+            session.presented = nil
+            session.report(added ? CheinPhotoSave.saved : CheinPhotoSave.denied)
         }
     }
 
