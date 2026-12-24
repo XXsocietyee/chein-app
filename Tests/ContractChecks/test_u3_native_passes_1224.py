@@ -164,5 +164,17 @@ class Row06TintedPillWraps(unittest.TestCase):
         self.assertIn("content.lineLimit(1)", lines)
 
 
+class Row07StatTilesStack(unittest.TestCase):
+    """7: the market stat tiles stack at accessibility sizes and show the whole value."""
+
+    def test_tiles_stack_and_values_are_whole(self):
+        stats = between(read(L12 + "L12Paper.swift"), "struct L12PaperStats: View {", "\n}\n")
+        self.assertIn("private var stacked: Bool { typeSize.isAccessibilitySize }", stats)
+        self.assertIn("stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))", stats)
+        self.assertIn(".lineLimit(stacked ? nil : 1)", stats)
+        self.assertIn(".minimumScaleFactor(stacked ? 1 : 0.7)", stats)
+        self.assertNotIn("HStack(alignment: .top, spacing: 12) {", stats)
+
+
 if __name__ == "__main__":
     unittest.main()

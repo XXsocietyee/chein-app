@@ -90,9 +90,14 @@ struct L12KVRow: View {
 /// `R.stats`: equal columns of a 28 pt figure over a 13 pt label, leading aligned, on the page margin.
 struct L12PaperStats: View {
     let items: [CheinPaperStat]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Largest text: the tiles stack, each value whole (no line limit, no scaling).
+    private var stacked: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
             ForEach(items) { item in
                 cell(item).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -108,8 +113,9 @@ struct L12PaperStats: View {
                     .font(.cheinNumber(28, relativeTo: .title))
                     .monospacedDigit()
                     .foregroundStyle(CheinPaper.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .lineLimit(stacked ? nil : 1)
+                    .minimumScaleFactor(stacked ? 1 : 0.7)
+                    .fixedSize(horizontal: false, vertical: stacked)
                 if let unit = item.unit, !unit.isEmpty {
                     Text(unit)
                         .font(.chein(.subhead, weight: .semibold))
