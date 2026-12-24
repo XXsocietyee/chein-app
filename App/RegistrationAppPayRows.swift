@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinDesign
 
 /// Owner check 11-28 05:35 (P0): after `pay/app` returns WeChat APP params, hand them to the session's
 /// WeChat SDK provider (the one self-play checkout and order lifecycle use), then read the registration once.
@@ -87,8 +88,8 @@ extension EnvironmentValues {
     }
 
     private var launchingRow: some View {
-        HStack(spacing: CYSpacing.sm) {
-            ProgressView()
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small).tint(CheinPaper.ink2)
             Text(verbatim: localized("registration.appPay.launching"))
         }
         .accessibilityElement(children: .combine)
@@ -112,15 +113,18 @@ extension EnvironmentValues {
         Button(localized("registration.appPay.payAgain")) {
             Task { await launch() }
         }
-        .buttonStyle(.cy(.primary, isLoading: working))
-        .frame(maxWidth: .infinity)
+        .font(.chein(.body, weight: .semibold))
+        .foregroundStyle(CheinPaper.ink)
+        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+        .buttonStyle(CheinPaperRowPress())
+        .opacity(working ? 0.38 : 1)
         .disabled(working)
         .accessibilityIdentifier("registration.pay.again")
     }
 
     @ViewBuilder private var checkingRows: some View {
-        HStack(spacing: CYSpacing.sm) {
-            ProgressView()
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small).tint(CheinPaper.ink2)
             Text(verbatim: localized("registration.appPay.checking"))
         }
         .accessibilityElement(children: .combine)
@@ -129,7 +133,10 @@ extension EnvironmentValues {
             Button(localized("registration.appPay.refresh")) {
                 Task { await refresh() }
             }
-            .buttonStyle(.cy(.secondary, fullWidth: false))
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinPaper.ink)
+            .frame(minHeight: CheinHit.minimum)
+            .buttonStyle(CheinPaperRowPress())
             .disabled(working)
             .accessibilityIdentifier("registration.pay.refresh")
         }
@@ -142,13 +149,17 @@ extension EnvironmentValues {
         } icon: {
             Image(systemName: "exclamationmark.triangle")
         }
-        .foregroundStyle(CYColor.warningText)
+        .font(.chein(.subhead))
+        .foregroundStyle(CheinPaper.ink2)
         .accessibilityIdentifier("registration.pay.unconfirmed")
         if context != nil {
             Button(localized("registration.appPay.refresh")) {
                 Task { await refresh() }
             }
-            .buttonStyle(.cy(.secondary, fullWidth: false))
+            .font(.chein(.body, weight: .semibold))
+            .foregroundStyle(CheinPaper.ink)
+            .frame(minHeight: CheinHit.minimum)
+            .buttonStyle(CheinPaperRowPress())
             .disabled(working)
             .accessibilityIdentifier("registration.pay.refresh")
         }
@@ -160,7 +171,8 @@ extension EnvironmentValues {
         } icon: {
             Image(systemName: "exclamationmark.triangle")
         }
-        .foregroundStyle(CYColor.warningText)
+        .font(.chein(.subhead))
+        .foregroundStyle(CheinPaper.ink2)
         .accessibilityIdentifier("registration.pay.weChatUnavailable")
     }
 
