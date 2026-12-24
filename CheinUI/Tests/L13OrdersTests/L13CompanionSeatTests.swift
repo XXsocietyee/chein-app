@@ -111,6 +111,25 @@ private func ids(_ read: L13WalletRead) -> [String]? {
     let card = try #require(seat("1"))
     #expect(card.subtitle.zh == "同伴席位 · 剩 3 天")
     #expect(card.subtitle.en == "Companion seat · 3 days left")
+    // ui-3 review: 2 days, 1 day (singular in English), the last day (the mini-program's 今天过期).
+    let two = try #require(seat("21", until: "2026-12-25 23:59:59"))
+    #expect(two.subtitle.zh == "同伴席位 · 剩 2 天")
+    #expect(two.subtitle.en == "Companion seat · 2 days left")
+    let one = try #require(seat("22", until: "2026-12-24 23:59:59"))
+    #expect(one.subtitle.zh == "同伴席位 · 剩 1 天")
+    #expect(one.subtitle.en == "Companion seat · 1 day left")
+    let last = try #require(seat("23", until: "2026-12-23 23:59:59"))
+    #expect(last.subtitle.zh == "同伴席位 · 今天过期")
+    #expect(last.subtitle.en == "Companion seat · Expires today")
+    // An end at midnight is the day before's last moment: still the last day, never 0 or a negative number.
+    let midnight = try #require(seat("24", until: "2026-12-24"))
+    #expect(midnight.subtitle.zh == "同伴席位 · 剩 1 天")
+    let atMidnight = try #require(seat("25", until: "2026-12-24 00:00:00"))
+    #expect(atMidnight.subtitle.zh == "同伴席位 · 今天过期")
+    for days in [-3, -1, 0] {
+        #expect(L13CompanionSeat.subline(daysLeft: days).zh == "同伴席位 · 今天过期")
+        #expect(!L13CompanionSeat.subline(daysLeft: days).en.contains("-"))
+    }
     let undated = try #require(seat("2", until: "soon"))
     #expect(undated.subtitle.zh == "同伴席位")
     #expect(undated.subtitle.en == "Companion seat")

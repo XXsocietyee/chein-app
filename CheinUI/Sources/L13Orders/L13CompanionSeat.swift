@@ -21,10 +21,7 @@ public enum L13CompanionSeat {
         guard !invitation.isEmpty else { return nil }
         let until = sourceDate(usableUntil)
         if let until, until < now { return nil }
-        var sub = line
-        if let days = until.map({ daysLeft(until: $0, now: now) }) {
-            sub = CheinCopy(zh: line.zh + " · 剩 \(days) 天", en: line.en + " · \(days) days left")
-        }
+        let sub = until.map { subline(daysLeft: daysLeft(until: $0, now: now)) } ?? line
         // The expiry line as the other live tickets write it, only from a date that reads.
         let shown = until == nil ? nil : short(usableUntil.trimmingCharacters(in: .whitespacesAndNewlines))
         let expiry: CheinCopy? = shown.map { CheinCopy(zh: "\($0) 前有效", en: "Valid until \($0)") }
@@ -62,11 +59,21 @@ public enum L13CompanionSeat {
         return true
     }
 
-    /// Whole Beijing calendar days from today to the last usable day (0 on that day).
+    /// 同伴席位 · 剩 N 天 / Companion seat · N day(s) left; on the last day the mini-program's 今天过期 / Expires today
+    /// (`MoneyParityRules.text`, `ticketWallet.subline.today`). Never a negative number.
+    static func subline(daysLeft days: Int) -> CheinCopy {
+        if days <= 0 { return CheinCopy(zh: line.zh + " · 今天过期", en: line.en + " · Expires today") }
+        let en = days == 1 ? "1 day left" : "\(days) days left"
+        return CheinCopy(zh: line.zh + " · 剩 \(days) 天", en: line.en + " · " + en)
+    }
+
+    /// Whole Beijing calendar days from today to the last usable day (0 on that day, never below). An end at
+    /// exactly midnight belongs to the day before (`MoneyParityRules.playableInstant`).
     static func daysLeft(until: Date, now: Date) -> Int {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: until)).day ?? 0
+        let lastDay = calendar.startOfDay(for: until) == until ? until.addingTimeInterval(-0.001) : until
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: lastDay)).day ?? 0
         return max(0, days)
     }
 

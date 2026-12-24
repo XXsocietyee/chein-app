@@ -55,7 +55,10 @@ class SeatCardTests(unittest.TestCase):
         self.assertIn('public static let idPrefix = "seat-"', seat)
         self.assertIn('CheinCopy(zh: "同伴席位", en: "Companion seat")', seat)
         self.assertIn('" · 剩 \\(days) 天"', seat)
-        self.assertIn('" · \\(days) days left"', seat)
+        self.assertIn('"\\(days) days left"', seat)
+        self.assertIn('days == 1 ? "1 day left"', seat)
+        self.assertIn('" · 今天过期", en: line.en + " · Expires today"', seat)
+        self.assertNotIn('剩 0 天', seat)
         # No giver's name: the server sends none, and the sample's 赠送 stays a sample.
         self.assertNotIn('赠送', seat)
         self.assertNotIn('"registrationId"', body(seat, 'public enum L13CompanionSeat', 'public enum L13PlayRegistration'))
