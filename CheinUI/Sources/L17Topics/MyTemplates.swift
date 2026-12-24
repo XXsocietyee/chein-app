@@ -454,6 +454,7 @@ struct L17MyTemplates: View {
             }
             .buttonStyle(L17PressStyle())
             .accessibilityElement(children: .combine)
+            .cheinMenuSource()
 
             Button { showMenu(row, in: list) } label: {
                 Image(systemName: "ellipsis")
@@ -466,6 +467,7 @@ struct L17MyTemplates: View {
             }
             .buttonStyle(L17PressStyle())
             .accessibilityLabel(Text(L17Copy("管理", "Manage").text(lang)))
+            .cheinMenuSource()
         }
         .padding(.vertical, CheinRadius.s)
         .padding(.leading, L17Metric.inset)

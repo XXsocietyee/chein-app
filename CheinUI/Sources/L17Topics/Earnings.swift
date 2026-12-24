@@ -202,6 +202,7 @@ struct L17Earnings: View {
                            L17MenuItem(id: "earn-invite", title: L17Copy("邀请记录", "Invites"))]
                     session.show(.menu(L17Menu(id: "earn-more", title: nil, items: items)))
                 }
+                .cheinMenuSource()
             }
             .padding(.top, CheinRadius.card + CheinRadius.xs * 3 / 4)
         }

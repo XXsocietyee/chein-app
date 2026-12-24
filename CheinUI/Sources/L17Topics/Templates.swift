@@ -610,6 +610,7 @@ struct L17TemplateDetail: View {
                 ]
                 session.present(.menu(L17Menu(id: "tpl-manage", title: game.title, items: rows.compactMap { $0 })))
             }
+            .cheinMenuSource()
         } else {
             // Live: no favourite write, template report target or per-template link in the contract, so the
             // local-only heart, 复制链接 and 举报 are hidden (分享玩法 uses the real share sheet).
@@ -634,6 +635,7 @@ struct L17TemplateDetail: View {
                     L17MenuItem(id: signedOut ? "tpl-login" : "tpl-report", title: L17Copy("举报", "Report"), destructive: !signedOut)
                 ])))
             }
+            .cheinMenuSource()
         }
     }
 
@@ -1160,6 +1162,7 @@ struct L17TopicTemplateDetail: View {
                     L17MenuItem(id: "td-report", title: L17Copy("举报", "Report"), destructive: true)
                 ])))
             }
+            .cheinMenuSource()
         }) { _ in
             L17TplStampHero(
                 symbol: theme.symbol,
