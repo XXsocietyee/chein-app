@@ -786,7 +786,8 @@ struct PlayThemeMusicKey: Equatable {
             }
             if let ambientModel { PlayAmbientView(model: ambientModel) }
             if model.snapshot != nil {
-                if let snapshot = model.snapshot, model.hasCurrentMediaSnapshot {
+                // games-1223 #3: journeyNarrative is nil for every query while journey reads are off; no header-only section.
+                if let snapshot = model.snapshot, model.hasCurrentMediaSnapshot, narrativeModel?(.casebook) != nil {
                     Section("journey.record.title") {
                         narrativeLink(.casebook); narrativeLink(.backpack)
                         ForEach(snapshot.result.chapters) { chapter in

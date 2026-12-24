@@ -34,6 +34,9 @@ class LiveStopPageHosts(unittest.TestCase):
             self.assertNotIn(capability, live)
         tests = read('Tests/AppUnitTests/PlayReadCompositionTests.swift')
         self.assertIn('func testJourneyCheckAndNarrativeFollowAcceptedJourneyCapabilities()', tests)
+        # The full play screen's 旅程记录 section is not left as a bare header when every narrative is nil.
+        view = read('App/PlayExperienceView.swift')
+        self.assertIn('model.hasCurrentMediaSnapshot, narrativeModel?(.casebook) != nil {\n                    Section("journey.record.title") {', view)
 
     def test_check_loader_lives_on_the_stop_list_host(self):
         gap = read('App/PlayRuntimeGapViews.swift')
