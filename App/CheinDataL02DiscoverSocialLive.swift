@@ -390,8 +390,9 @@ import L02Discover
         switch intent {
         case .content(let target):
             // links-native-1224: the one link table first; this lane's own map stays for what the table does not
-            // open. A city node keeps the landing, as this lane decided (`page(_:)` below).
-            if target.kind != .poi, let request = NativeSessionLinkPage.request(intent) {
+            // open. links-next-1224: a city node opens the native poi-detail too, as the scan page and its link do:
+            // it reads the same node (`api/city/nodes/{id}`) as the old place screen of the landing, on the approved page.
+            if let request = NativeSessionLinkPage.request(intent) {
                 return .open(page: request.page, params: request.params)
             }
             if let page = Self.page(target.kind) {
@@ -405,10 +406,17 @@ import L02Discover
                 return .open(page: request.page, params: request.params)
             }
             return landing(intent)
+        case .teamInvitation:
+            // links-next-1224: a team code opens 我的队伍 with its invitation sheet (signed in), as its link does; a
+            // guest keeps the landing, which asks to sign in first.
+            if let request = NativeSessionLinkPage.request(intent) {
+                return .open(page: request.page, params: request.params)
+            }
+            return landing(intent)
         // A genuine 城瘾 code without a native page opens the app landing (NativeEntryLandingView): doors, shop
         // invitations and mini-program pages open their screen, a code that no longer parses says why
         // (NativeRouteErrorView). Only a payload the router does not recognise is "not a 城瘾 code".
-        case .teamInvitation, .publicMerchant, .badge, .door, .merchantInvitation, .routeError:
+        case .publicMerchant, .badge, .door, .merchantInvitation, .routeError:
             return landing(intent)
         }
     }
@@ -431,7 +439,7 @@ import L02Discover
         case .topic: return "topic-detail"
         case .template: return "template-detail"
         case .post: return "post-detail"
-        // The native `poi-detail` drops its params when hosted (找不到这个节点); the landing renders the city node by id.
+        // A city node never reaches this map: the link table above opens poi-detail with its `id` (`L03RootParams`).
         case .poi: return nil
         case .roamSession: return nil
         }
