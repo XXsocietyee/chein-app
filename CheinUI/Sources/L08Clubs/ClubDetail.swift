@@ -166,6 +166,7 @@ struct ClubDetailPage: View {
                     .flatMap { (value: Int) -> String? in value > 0 ? String(value) : nil }
             }
             if id == "club-group-code" && params["name"] == nil { L08OpLaunch.codeName = nil }
+            if id == "club-badges" { L08OpLaunch.clubName = live == nil ? nil : club.name }
             if id == "club-group-code" {
                 // Live: the theme (and session, when the opener has one) the code is for (L08ClubAdminData).
                 L08AdminLaunch.topicID = params["topicId"]
@@ -2246,7 +2247,7 @@ struct ClubDetailPage: View {
                 }
                 quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare(shareLine, friend: friendRequest) }
                 if perms.finance {
-                    quick("yensign.circle", CheinCopy(zh: "结算", en: "Checkout")) { go("club-settlement", params: clubParams) }
+                    quick("yensign.circle", CheinCopy(zh: "结算", en: "Settlement")) { go("club-settlement", params: clubParams) }
                 }
                 quick("ellipsis", L08Strings.settings, access: CheinCopy(zh: "打开俱乐部设置", en: "Open club settings")) { sheet = .settings }
             }
@@ -2458,6 +2459,9 @@ struct ClubDetailPage: View {
         case .accepted:
             openProject(eventRows.first?.id ?? "a1")
         case .price:
+            // topic-pricing has no server behind it (#933): samples only (live owners never reach .price, see
+            // L08ManageLive.stage, and this guard keeps it so).
+            guard live == nil else { return }
             go("topic-pricing", params: ["id": eventRows.first?.id ?? "a1"])
         case .pending:
             openFold("sent")
@@ -3266,7 +3270,7 @@ struct ClubDetailPage: View {
                 saveEdit()
             }
             HStack(spacing: 10) {
-                CheinButton(CheinCopy(zh: "放弃", en: "Give up").text(lang), kind: .secondary) {
+                CheinButton(CheinCopy(zh: "放弃", en: "Leave").text(lang), kind: .secondary) {
                     session.ask(L08Dialog(
                         title: CheinCopy(zh: "放弃本轮修改", en: "Discard this round's changes"),
                         message: nil,

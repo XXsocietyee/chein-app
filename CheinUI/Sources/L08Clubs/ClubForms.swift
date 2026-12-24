@@ -1825,7 +1825,7 @@ struct ClubApplyPage: View {
             failTicks += 1
             submitUnknown = true
             withAnimation(CheinMotion.pop) {
-                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                submitError = message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Result not confirmed. Check again later.") }
                     ?? CheinCopy(zh: "提交结果还没确认，请稍后回到这里查看", en: "We couldn't confirm the result yet. Check back here in a moment")
             }
         }
@@ -2476,7 +2476,7 @@ struct ClubCreatePage: View {
             pop = L08Dialog(
                 title: CheinCopy(zh: "放弃创建俱乐部？", en: "Discard club creation?"),
                 message: CheinCopy(zh: "已填写的信息和上传的图片不会保留。", en: "What you entered and the photos you uploaded won't be kept."),
-                confirmTitle: CheinCopy(zh: "放弃", en: "Give up"),
+                confirmTitle: CheinCopy(zh: "放弃", en: "Leave"),
                 cancelTitle: CheinCopy(zh: "继续填写", en: "Continue filling out"),
                 destructive: true,
                 onConfirm: { session.leaveForm() }
@@ -2526,7 +2526,7 @@ struct ClubCreatePage: View {
                 submitting = false
                 if case .taken(let message) = result {
                     failTicks += 1
-                    withAnimation(CheinMotion.pop) { nameError = CheinCopy(zh: message, en: message) }
+                    withAnimation(CheinMotion.pop) { nameError = L08LiveMap.server(message, english: "That name is already taken.") }
                     return
                 }
                 withAnimation(CheinMotion.push) { step = 4 }
@@ -2641,7 +2641,7 @@ struct ClubCreatePage: View {
         case .nameTaken(let message):
             failTicks += 1
             withAnimation(CheinMotion.pop) {
-                nameError = message.map { CheinCopy(zh: $0, en: $0) } ?? taken
+                nameError = message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "That name is already taken.") } ?? taken
                 submitError = nameError
                 nameTaken = true
             }
@@ -2652,13 +2652,13 @@ struct ClubCreatePage: View {
         case .rejected(let message), .notSent(let message):
             failTicks += 1
             withAnimation(CheinMotion.pop) {
-                submitError = message.map { CheinCopy(zh: $0, en: $0) } ?? L08ClubCopy.hiccup
+                submitError = message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Couldn't create the club. Try again.") } ?? L08ClubCopy.hiccup
             }
         case .unknown(let message):
             failTicks += 1
             createUnknown = true
             withAnimation(CheinMotion.pop) {
-                submitError = message.map { CheinCopy(zh: $0, en: $0) }
+                submitError = message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Result not confirmed. Check again later.") }
                     ?? CheinCopy(zh: "创建结果还没确认，请稍后在我的俱乐部查看", en: "We couldn't confirm the result yet. Check My clubs in a moment")
             }
         }
@@ -3361,7 +3361,7 @@ struct ClubEditPage: View {
         case .rejected(let message):
             failTicks += 1
             withAnimation(CheinMotion.pop) { saveError = true }
-            if let message, !message.isEmpty { say(CheinCopy(zh: message, en: message)) }
+            if let message, !message.isEmpty { say(L08LiveMap.server(message, english: "Couldn't save. Try again.")) }
         case .notSent:
             failTicks += 1
             withAnimation(CheinMotion.pop) { saveError = true }
