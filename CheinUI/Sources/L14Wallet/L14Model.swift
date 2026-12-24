@@ -439,6 +439,17 @@ final class L14Session: ObservableObject {
         }
     }
 
+    /// Native rule: never a sheet on top of a sheet. Closes every open sheet, then presents `next` alone
+    /// once the system dismissal has run, so one `CheinSheetHost` shows (提现详情 › 对提现有疑问 › 联系客服).
+    func replaceSheets(with next: L14Sheet) {
+        dismissSheets()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            guard let self, self.sheet == nil, self.sheetBehind.isEmpty, self.dialog == nil else { return }
+            self.present(next)
+        }
+    }
+
     func closeSheet(animated: Bool = true) {
         let menu = sheet == .more
         let apply = {
