@@ -73,5 +73,24 @@ class MissingCoverIsDarkCard(unittest.TestCase):
         self.check(between(read(L17 + "Chrome.swift"), "struct L17Mark: View {", "\n}\n"))
 
 
+class TicketStatesUseTheModuleStateView(unittest.TestCase):
+    """4: topic-tickets empty and error (sample and live share ticketContent) use L17EmptyState / L17ErrorState."""
+
+    def content(self):
+        return between(read(L17 + "Topics.swift"), "@ViewBuilder private var ticketContent: some View {", "private var lead: some View {")
+
+    def test_error_is_the_state_view(self):
+        error = between(self.content(), 'case "error":', 'case "empty":')
+        self.assertIn('L17ErrorState(title: L17Copy("门票加载失败", "Couldn’t load tickets"))', error)
+        self.assertNotIn("stateBox", error)
+        self.assertNotIn("L17Text(", error)
+
+    def test_empty_is_the_state_view(self):
+        empty = between(self.content(), 'case "empty":', "default:")
+        self.assertIn('L17EmptyState(symbol: "ticket", title: L17Copy("这座城市还没有主题", "This city has no topics yet"), actionTitle: L17Copy("换个城市", "Change city"))', empty)
+        self.assertIn('session.go(CheinLink.to("city-picker"))', empty)
+        self.assertNotIn("stateBox", empty)
+
+
 if __name__ == "__main__":
     unittest.main()

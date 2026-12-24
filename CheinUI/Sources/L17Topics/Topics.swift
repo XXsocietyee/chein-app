@@ -3411,15 +3411,13 @@ struct L17TopicTickets: View {
             .padding(.horizontal, CheinPaperMetric.side)
             .accessibilityElement(children: .combine)
         case "error":
-            stateBox {
-                L17Text(L17Copy("门票加载失败", "Couldn’t load tickets"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
-                smallPill(retrying ? nil : L17Copy("重试", "Try again"), busy: retrying) { retry() }
+            // The module's state view (R2.error): symbol, bold title, 检查网络后重试, 重试.
+            L17ErrorState(title: L17Copy("门票加载失败", "Couldn’t load tickets")) {
+                if !retrying { retry() }
             }
         case "empty":
-            stateBox {
-                L17Icon(name: "ticket", style: .title1, color: CheinPaper.ink2)
-                L17Text(L17Copy("这座城市还没有主题", "This city has no topics yet"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
-                smallPill(L17Copy("换个城市", "Change city"), busy: false) { session.go(CheinLink.to("city-picker")) }
+            L17EmptyState(symbol: "ticket", title: L17Copy("这座城市还没有主题", "This city has no topics yet"), actionTitle: L17Copy("换个城市", "Change city")) {
+                session.go(CheinLink.to("city-picker"))
             }
         default:
             lead
@@ -3455,23 +3453,6 @@ struct L17TopicTickets: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, minHeight: L17Metric.row * 8 + L17Metric.block)
-    }
-
-    private func smallPill(_ title: CheinCopy?, busy: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: { if !busy { action() } }) {
-            ZStack {
-                if busy {
-                    ProgressView().tint(CheinPaper.ink)
-                } else if let title {
-                    L17Text(title, style: .subhead, weight: .semibold, color: CheinPaper.ink)
-                }
-            }
-            .padding(.horizontal, CheinSpace.titleToContent - 2)
-            .frame(minWidth: CheinSpace.rowHeight + CheinSpace.titleToContent, minHeight: CheinHit.minimum)
-            .background(CheinPaper.fill, in: Capsule())
-        }
-        .buttonStyle(L17PressStyle())
-        .accessibilityLabel(Text((title ?? L17Copy("重试中", "Retrying")).text(lang)))
     }
 
     private func retry() {
