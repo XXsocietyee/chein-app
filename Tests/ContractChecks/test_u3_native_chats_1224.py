@@ -140,5 +140,17 @@ class LivePullToRefreshTests(unittest.TestCase):
         self.assertIn('if pulled, liveRows != nil, liveFailed == nil {\n                session.toast("加载失败", "Couldn\'t load", haptic: .warning)', load)
 
 
+class DirectComposerGlyphClampTests(unittest.TestCase):
+    """Needs a real phone 6: the direct chat's ＋ / ☺ / send glyphs stop at xLarge at AX sizes, as the room chat's do."""
+
+    def test_the_composer_clamp_is_the_same_for_both_chats(self):
+        chat = read(L06 + 'ChatView.swift')
+        clamp = body(chat, 'private var composerIconSize: DynamicTypeSize {', 'var activeComposer: some View')
+        self.assertIn('typeSize.isAccessibilitySize ? .xLarge : typeSize', clamp)
+        self.assertNotIn('kind == .room', clamp)
+        composer = body(chat, 'var activeComposer: some View', 'func send()')
+        self.assertEqual(composer.count('.dynamicTypeSize(composerIconSize)'), 4)
+
+
 if __name__ == '__main__':
     unittest.main()

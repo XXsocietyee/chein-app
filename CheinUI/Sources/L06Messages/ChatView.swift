@@ -1573,8 +1573,10 @@ struct L06ChatView: View {
         return CheinCopy(zh: "发消息…", en: "Send a message…")
     }
 
+    /// ＋ / ☺ / send sit in fixed 44 pt circles: at the largest text sizes their glyphs stop at xLarge, in a direct
+    /// chat as in a room, so they never overflow the circle. The text field keeps the reader's size.
     private var composerIconSize: DynamicTypeSize {
-        kind == .room && typeSize.isAccessibilitySize ? .xLarge : typeSize
+        typeSize.isAccessibilitySize ? .xLarge : typeSize
     }
 
     var activeComposer: some View {
