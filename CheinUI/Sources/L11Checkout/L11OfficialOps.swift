@@ -364,7 +364,7 @@ struct OfficialInboxView: View {
                         Text(summary.text(lang)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                     if duty.role == .organizer {
-                        Text(CheinCopy(zh: "要换主办，先邀请对方接受，再由你转交", en: "To change organizer, invite them to accept, then hand over").text(lang))
+                        Text(CheinCopy(zh: "转交主办需先邀请对方接受", en: "To hand over, invite the new host first").text(lang))
                             .font(.chein(.footnote)).foregroundStyle(CheinPaper.ink3)
                     }
                     if failed {

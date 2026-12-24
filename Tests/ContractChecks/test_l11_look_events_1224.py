@@ -81,5 +81,16 @@ class LiveOfficialCountAndMeta(unittest.TestCase):
         self.assertNotIn(".padding(.top, 10)", meta)
 
 
+class InboxHandoverSentence(unittest.TestCase):
+    """official-inbox `.r2ta-cardfoot`: 转交主办需先邀请对方接受 / To hand over, invite the new host first."""
+
+    def test_sentence(self):
+        ops = read("L11OfficialOps.swift")
+        self.assertIn('CheinCopy(zh: "转交主办需先邀请对方接受", en: "To hand over, invite the new host first")', ops)
+        sources = ROOT / "CheinUI/Sources"
+        old = [p.relative_to(ROOT).as_posix() for p in sources.rglob("*.swift") if "要换主办" in p.read_text(encoding="utf-8")]
+        self.assertEqual(old, [])
+
+
 if __name__ == "__main__":
     unittest.main()
