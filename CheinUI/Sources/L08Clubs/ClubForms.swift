@@ -2729,6 +2729,8 @@ struct L08FmEditSnap: Equatable {
 }
 
 struct ClubEditPage: View {
+    /// 选择城市 is open.
+    @State private var cityPicking = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.cheinRootTab) private var rootTab
     @EnvironmentObject private var session: L08Session
@@ -3074,14 +3076,16 @@ struct ClubEditPage: View {
         .onChange(of: name) { _, _ in
             if nameError != nil { withAnimation(CheinMotion.pop) { nameError = nil } }
         }
-        // Free text like club-create step 4: the five-city picker left out every city outside China.
-        CheinTextField(
-            CheinCopy(zh: "城市", en: "City").text(lang),
-            text: $city,
-            limit: 20,
-            rule: CheinFieldRule(required: true, maxLength: 20),
-            error: cityError?.text(lang)
-        )
+        // `zzzzz-forms-1219g` club-edit: a picker row 城市 › with the sheet 选择城市 (club-create keeps its own field).
+        CheinPickerField(CheinCopy(zh: "城市", en: "City").text(lang), value: L08ClubCities.label(city, lang: lang),
+                         error: cityError?.text(lang)) { cityPicking = true }
+        .sheet(isPresented: $cityPicking) {
+            CheinSearchSheet(title: CheinCopy(zh: "选择城市", en: "Choose a city").text(lang),
+                             options: L08ClubCities.options(saved: city, lang: lang),
+                             selectedID: city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : city) { option in
+                city = option.id
+            }
+        }
         .onChange(of: city) { _, _ in
             if cityError != nil { withAnimation(CheinMotion.pop) { cityError = nil } }
         }
@@ -3979,3 +3983,35 @@ enum L08EditSheet: Identifiable {
 #Preview("club-edit f-filled") { L08Screen(pageID: "club-edit", state: "f-filled") }
 #Preview("club-edit f-error") { L08Screen(pageID: "club-edit", state: "f-error") }
 #Preview("club-edit f-loading") { L08Screen(pageID: "club-edit", state: "f-loading") }
+
+/// club-edit 城市: the approved form's city list (the same 12 cities as the theme editor, with their short codes).
+/// A saved city outside the list stays: it is the first option, selected, until the player picks another one.
+enum L08ClubCities {
+    static let list: [(CheinCopy, String)] = [
+        (CheinCopy(zh: "上海", en: "Shanghai"), "沪"), (CheinCopy(zh: "北京", en: "Beijing"), "京"),
+        (CheinCopy(zh: "杭州", en: "Hangzhou"), "浙"), (CheinCopy(zh: "苏州", en: "Suzhou"), "苏"),
+        (CheinCopy(zh: "成都", en: "Chengdu"), "川"), (CheinCopy(zh: "广州", en: "Guangzhou"), "粤"),
+        (CheinCopy(zh: "深圳", en: "Shenzhen"), "粤"), (CheinCopy(zh: "南京", en: "Nanjing"), "苏"),
+        (CheinCopy(zh: "武汉", en: "Wuhan"), "鄂"), (CheinCopy(zh: "西安", en: "Xi’an"), "陕"),
+        (CheinCopy(zh: "重庆", en: "Chongqing"), "渝"), (CheinCopy(zh: "厦门", en: "Xiamen"), "闽")
+    ]
+
+    /// The options of 选择城市: the list, with a saved city that is not in it first.
+    static func options(saved: String, lang: CheinLang) -> [CheinPickerOption] {
+        var out: [CheinPickerOption] = list.map { (item: (CheinCopy, String)) -> CheinPickerOption in
+            CheinPickerOption(id: item.0.zh, title: item.0.text(lang), code: item.1)
+        }
+        let own: String = saved.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !own.isEmpty, !list.contains(where: { (item: (CheinCopy, String)) -> Bool in item.0.zh == own }) {
+            out.insert(CheinPickerOption(id: own, title: own), at: 0)
+        }
+        return out
+    }
+
+    /// The row's value: the city's name in the player's language, a city outside the list as saved, nil when none.
+    static func label(_ saved: String, lang: CheinLang) -> String? {
+        let own: String = saved.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !own.isEmpty else { return nil }
+        return list.first { (item: (CheinCopy, String)) -> Bool in item.0.zh == own }?.0.text(lang) ?? own
+    }
+}

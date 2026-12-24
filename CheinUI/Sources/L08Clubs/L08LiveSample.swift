@@ -33,7 +33,7 @@ enum L08LiveSample {
         let clubs = L08ClubsFixtureData(doc)
         CheinData.register(L08ClubsData.self, clubs)
         CheinData.register(L08ClubAdminData.self, L08ClubAdminFixtureData(sharing: clubs))
-        CheinData.register(L08ClubLoopData.self, L08LiveLoop(on: switchesOn(state)))
+        CheinData.register(L08ClubLoopData.self, L08LiveLoop(on: switchesOn(state), open: state == "live-open"))
         if pageID == "club-event" {
             // The calendar's month reads, so the event page finds its session by `activityId`.
             CheinData.register(ClubDatesSessionsData.self, L08LiveCalendar())
@@ -886,21 +886,21 @@ extension L08LiveSample {
    {
     "id": "t-9001-1",
     "name": "外滩夜色定向赛 · A 组",
-    "date": "12月26日 14:00",
+    "date": "2026-12-26 14:00",
     "signups": 12,
     "imageURL": "treasure-hunter.jpg"
    },
    {
     "id": "t-9001-2",
     "name": "外滩夜色定向赛 · B 组",
-    "date": "12月26日 15:30",
+    "date": "2026-12-26 15:30",
     "signups": 6,
     "imageURL": "city-camera.jpg"
    },
    {
     "id": "t-9001-3",
     "name": "跨年自由探索",
-    "date": "12月31日",
+    "date": "2026-12-31",
     "signups": null,
     "imageURL": ""
    }
@@ -910,7 +910,7 @@ extension L08LiveSample {
    {
     "id": "t-9004-1",
     "name": "联名打卡定向",
-    "date": "12月26日 15:00",
+    "date": "2026-12-26 15:00",
     "signups": 40,
     "imageURL": ""
    }
@@ -920,7 +920,7 @@ extension L08LiveSample {
   "t-9001-1": {
    "paidCount": 12,
    "refundableCount": 2,
-   "deadline": "12月25日 23:59",
+   "deadline": "2026-12-25 23:59",
    "money": [
     {
      "id": "mo-1",
@@ -1000,7 +1000,7 @@ extension L08LiveSample {
   "t-9004-1": {
    "paidCount": 40,
    "refundableCount": 0,
-   "deadline": "12月25日 20:00",
+   "deadline": "2026-12-25 20:00",
    "money": [
     {
      "id": "mo-3",
@@ -1286,9 +1286,14 @@ extension L08LiveSample {
 @MainActor
 private final class L08LiveLoop: L08ClubLoopData {
     private let on: Bool
+    /// `club-event@live-open`: signed in, not answered yet, places free (我去 is offered) until the player answers.
+    private var open: Bool
     private let base = L08ClubLoopSample()
 
-    init(on: Bool) { self.on = on }
+    init(on: Bool, open: Bool = false) {
+        self.on = on
+        self.open = open
+    }
 
     func isOn(_ feature: L08ClubLoopFeature) async -> Bool {
         switch feature {
@@ -1298,11 +1303,20 @@ private final class L08LiveLoop: L08ClubLoopData {
     }
 
     func rsvp(activityID: Int) async -> CheinLoad<L08EventRsvp> {
-        on ? await base.rsvp(activityID: activityID) : .failed(message: L08ClubLoopFail.off)
+        guard on else { return .failed(message: L08ClubLoopFail.off) }
+        if open {
+            return .loaded(L08EventRsvp(activityID: activityID, mine: nil, going: 11, interested: 5, cant: 3,
+                                        faces: [L08RsvpFace(name: "阿柚", avatarURL: "avatar.jpg"),
+                                                L08RsvpFace(name: "阿杰", avatarURL: "city-camera.jpg")],
+                                        canSeeGuests: false, host: false, checkedIn: false, openForReplies: true,
+                                        cancelled: false, ended: false))
+        }
+        return await base.rsvp(activityID: activityID)
     }
 
     func reply(activityID: Int, choice: L08RsvpChoice) async -> L08LoopWrite<L08EventRsvp> {
-        await base.reply(activityID: activityID, choice: choice)
+        open = false
+        return await base.reply(activityID: activityID, choice: choice)
     }
 
     func calendar(clubID: Int?, past: Bool) async -> CheinLoad<[L08CalendarRow]> { await base.calendar(clubID: clubID, past: past) }

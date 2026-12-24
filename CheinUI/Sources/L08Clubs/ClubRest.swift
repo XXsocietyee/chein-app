@@ -815,15 +815,18 @@ struct ClubBadgesPage: View {
     @State private var pop: L08Dialog?
     /// Live: readable copy for a failed read (signed out / offline) instead of the provider's fail code.
     @State private var liveFail: CheinCopy?
-    /// Live: the club's name, when the opening page knew it (`L08OpLaunch.clubName`, read once).
-    @State private var liveClubName: CheinCopy? = L08OpLaunch.clubName
+    /// Live: the club's name: the opening club page's hand-over (`L08OpLaunch.clubName`), else read once with
+    /// `clubDetail` (opened directly). Nothing under the title until it is known.
+    @State private var liveClubName: CheinCopy?
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
 
-    init(state: String, clubID: String? = nil) {
+    /// `handOver`: false on the lane's root page (opened directly), which reads no name handed over in the lane.
+    init(state: String, clubID: String? = nil, handOver: Bool = true) {
         self.state = state
         self.clubID = clubID
         let live = CheinData.resolve(L08ClubsData.self) != nil
+        _liveClubName = State(initialValue: handOver ? L08OpLaunch.clubName : nil)
         _phase = State(initialValue: live ? "loading" : state)
         _badges = State(initialValue: live || state == "empty" ? [] : L08Badge.samples)
         _stale = State(initialValue: !live && state == "stale")
@@ -832,6 +835,13 @@ struct ClubBadgesPage: View {
 
     /// Live: create / grant only when the flow says the viewer owns the club and writes are open.
     private var owner: Bool { data == nil ? state != "member" : liveBoard?.canManage == true }
+
+    /// Opened without the club page's hand-over: the club's name, read once.
+    private func readClubName(_ data: L08ClubsData, clubID: String) async {
+        guard liveClubName == nil, case .loaded(let club) = await data.clubDetail(clubID: clubID) else { return }
+        let name: CheinCopy = L08LiveMap.copy(club.name)
+        if !name.zh.isEmpty { liveClubName = name }
+    }
 
     private func loadLive(quiet: Bool = false) async {
         guard let data else { return }
@@ -863,9 +873,11 @@ struct ClubBadgesPage: View {
             liveNotice = board.notice
             stale = board.notice != nil
             phase = "normal"
+            await readClubName(data, clubID: clubID)
         case .empty:
             badges = []
             phase = "normal"
+            await readClubName(data, clubID: clubID)
         case .failed(let message):
             // Fail codes (`L08LiveFail.*`) are never shown as text.
             let codes: [String] = [L08LiveFail.unavailable, L08LiveFail.signedOut, L08LiveFail.forbidden, L08LiveFail.gone, L08LiveFail.offline]

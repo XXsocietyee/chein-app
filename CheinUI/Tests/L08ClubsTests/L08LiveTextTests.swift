@@ -133,3 +133,21 @@ private let newYork = TimeZone(identifier: "America/New_York")!
     #expect(!timed.dateOnly)
     #expect(timed.timeLine.zh == "19:30")
 }
+
+@MainActor @Test func clubEditCityPickerKeepsASavedCity() {
+    // The approved list: 12 cities with their short codes.
+    let list = L08ClubCities.options(saved: "上海", lang: .zh)
+    #expect(list.count == 12)
+    #expect(list.first?.id == "上海")
+    #expect(list.first?.code == "沪")
+    #expect(L08ClubCities.label("上海", lang: .en) == "Shanghai")
+    // A saved city outside the list stays, first and as saved.
+    let own = L08ClubCities.options(saved: "Lisbon", lang: .en)
+    #expect(own.count == 13)
+    #expect(own.first?.id == "Lisbon")
+    #expect(own.first?.title == "Lisbon")
+    #expect(L08ClubCities.label("Lisbon", lang: .zh) == "Lisbon")
+    // None saved: nothing shown, no extra option.
+    #expect(L08ClubCities.label(" ", lang: .zh) == nil)
+    #expect(L08ClubCities.options(saved: "", lang: .zh).count == 12)
+}
