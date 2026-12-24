@@ -32,21 +32,22 @@ def body(source, head):
 
 
 class DockButtonFadesOnce(unittest.TestCase):
-    """`.r2-btn[disabled]{opacity:.4}`: the switched-off dock button is one 40 % fade of the finished button.
+    """The switched-off dock button is faded once, by the kit style (`CheinButton.disabledOpacity`, 4.6:1 on black).
 
-    `.disabled` makes the kit's CheinDockButtonStyle fade itself (CheinDisabledLook, 0.46); a second fade on top
-    left the word at 54/255 grey instead of 102.
+    `.disabled` makes CheinDockButtonStyle fade itself (CheinDisabledLook); the button's own second fade on top left
+    the word at 54/255 grey. ui-3 on #1104: keep `.disabled` so VoiceOver reads it as dimmed.
     """
 
-    def test_one_fade_of_40_percent(self):
+    def test_kit_fades_once(self):
         dock = body(read("Chrome.swift"), "struct L11DockButton: View {")
-        self.assertIn("static let offOpacity: Double = 0.4", dock)
-        self.assertIn(".compositingGroup()\n        .opacity(enabled ? 1 : L11DockButton.offOpacity)", dock)
-        self.assertNotIn(".disabled(", dock)
-        self.assertNotIn("CheinButton.disabledOpacity", dock)
-        self.assertEqual(dock.count(".opacity("), 1)
-        self.assertIn(".allowsHitTesting(enabled)", dock)
+        self.assertIn(".buttonStyle(CheinDockButtonStyle(.primary))", dock)
+        self.assertIn(".disabled(!enabled)", dock)
         self.assertIn("guard enabled, !busy else { return }", dock)
+        for gone in (".opacity(", ".compositingGroup()", "offOpacity", ".allowsHitTesting(", ".accessibilityRemoveTraits("):
+            self.assertNotIn(gone, dock)
+        kit = (ROOT / "CheinUI/Sources/CheinDesign/CheinPaper.swift").read_text(encoding="utf-8")
+        style = kit[kit.index("public struct CheinDockButtonStyle"):kit.index("private struct CheinDockLines")]
+        self.assertIn(".modifier(CheinDisabledLook())", style)
 
 
 class LiveHeroDarkStandIn(unittest.TestCase):
@@ -105,12 +106,12 @@ class OrganizerNoteTwoRows(unittest.TestCase):
 
 
 class SweepSwitchedOffButtons(unittest.TestCase):
-    """Sweep: the inbox 拒绝 / 接受职责 pills faded their label and fill one by one to 60 %."""
+    """Sweep: the inbox 拒绝 / 接受职责 pills faded their label and fill one by one to 60 %; now once, at the kit value."""
 
     def test_inbox_pill_fades_once(self):
         ops = read("L11OfficialOps.swift")
         pill = ops[ops.index("private func pill("):ops.index("private enum Action")]
-        self.assertIn(".compositingGroup()\n        .opacity(enabled ? 1 : L11DockButton.offOpacity)", pill)
+        self.assertIn(".compositingGroup()\n        .opacity(enabled ? 1 : CheinButton.disabledOpacity)", pill)
         self.assertEqual(pill.count(".opacity("), 1)
         self.assertNotIn("0.6)", pill)
 

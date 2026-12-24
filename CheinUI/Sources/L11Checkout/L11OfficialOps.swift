@@ -423,9 +423,9 @@ struct OfficialInboxView: View {
         }
         .buttonStyle(CheinPressStyle(.pill))
         .disabled(!enabled)
-        // `.r2-btn[disabled]{opacity:.4}`: the finished pill fades once, as one picture (CheinPressStyle adds none).
+        // Switched off: the finished pill fades once, as one picture, to the kit's disabled opacity (CheinPressStyle adds none).
         .compositingGroup()
-        .opacity(enabled ? 1 : L11DockButton.offOpacity)
+        .opacity(enabled ? 1 : CheinButton.disabledOpacity)
     }
 
     private enum Action { case accept, decline, withdraw }
