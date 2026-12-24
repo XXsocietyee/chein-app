@@ -644,6 +644,7 @@ struct L13CouponDetailView: View {
             }
             .buttonStyle(CheinPaperRowStyle())
             .accessibilityLabel(Text(L13Copy.openMap(shop.text(lang)).text(lang)))
+            .cheinMenuSource()
         }
     }
 

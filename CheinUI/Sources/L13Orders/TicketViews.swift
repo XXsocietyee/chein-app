@@ -1588,6 +1588,7 @@ struct L13TicketDetailView: View {
                 .buttonStyle(L13PressStyle())
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityLabel(Text(L13Copy.more.text(lang)))
+                .cheinMenuSource()
             }
         }
         .overlay { L13CoverHost(stack: $covers) }
@@ -2507,6 +2508,7 @@ struct L13CoverHost: View {
                 CheinButton(L13Copy.navigateStore.text(lang), kind: .secondary, haptic: .light) {
                     stack.append(L13Cover(body: .map(coupon.shop ?? coupon.merchant)))
                 }
+                .cheinMenuSource()
             }
             CheinButton(L13Copy.gotIt.text(lang), haptic: .light) { closeTop() }
         }
