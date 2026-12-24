@@ -747,8 +747,11 @@ struct L02SearchMapLive: View {
     private var addressLayer: some View {
         if let address {
             // The shared `hs-addr` rows (#1030): 苹果地图, 高德地图 / 腾讯地图 when installed, 复制地址. No small map: it is
-            // sample art and never sits under a real address (ui-3 12-24).
-            L02MCAddressSheet(name: address.name, address: address.address, showsMap: false, onClose: { self.address = nil }) { outcome in
+            // sample art and never sits under a real address (ui-3 12-24). The server's point, unchanged, so each app
+            // opens the place itself (#1062); an impossible point is nil and the app searches the address.
+            L02MCAddressSheet(name: address.name, address: address.address, showsMap: false,
+                              point: CheinMapPoint(latitude: address.latitude, longitude: address.longitude),
+                              onClose: { self.address = nil }) { outcome in
                 session.say(outcome, lang)
             }
         }

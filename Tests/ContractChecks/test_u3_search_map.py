@@ -114,11 +114,13 @@ class SearchMapLiveTests(unittest.TestCase):
         # #1030: the shared `hs-addr` sheet (CheinMapApp rows, 复制地址 through CheinShareTargets); no second copy here.
         live = strip_comments(read(LIVE))
         self.assertIn('L02MCAddressSheet(name: address.name, address: address.address', live)
+        # Review point 5 (#1062): the server's point goes along unchanged, so the apps open the place itself.
+        self.assertIn('point: CheinMapPoint(latitude: address.latitude, longitude: address.longitude)', live)
         for banned in ('struct L02SMAddressSheet', 'openInMaps', 'UIPasteboard', 'CheinCopy(zh: "苹果地图"', 'CheinCopy(zh: "复制地址"'):
             self.assertNotIn(banned, live, banned)
         kit = strip_comments(read(SOURCES / 'L02MCKit.swift'))
         sheet = kit.split('struct L02MCAddressSheet: View {', 1)[1]
-        for part in ('CheinMapApp.installed()', 'app.open(name: name, address: address)', 'CheinShareTargets.copy(text)',
+        for part in ('CheinMapApp.installed()', 'app.open(name: name, address: address, point: point)', 'var point: CheinMapPoint? = nil', 'CheinShareTargets.copy(text)',
                      'if showsMap, CheinData.samplesAllowed { miniMap }'):
             self.assertIn(part, sheet, part)
 
