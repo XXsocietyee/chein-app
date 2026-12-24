@@ -61,6 +61,11 @@ private func seat(_ invitation: String, owner: String = "31", type: Int = 1, tit
                             usableUntil: until, now: now)
 }
 
+/// What the wallet page does when the seats come (`joinSeats`): take them and store them.
+@MainActor private func join(_ session: L13Session) async {
+    if let rows = await session.l13JoinedSeats() { session.liveTickets = rows }
+}
+
 private func ids(_ read: L13WalletRead) -> [String]? {
     guard case .loaded(let rows) = read.load else { return nil }
     return rows.map(\.id)
@@ -219,14 +224,14 @@ private func ids(_ read: L13WalletRead) -> [String]? {
     let data = SeatWallet(own: L13WalletOwn(usable: [own("11")], upcoming: [own("12")]), seats: [a])
     let session = L13Session(data: data)
     #expect(await session.l13LoadTickets(data) == "normal")
-    await session.seatJoin?.value
+    await join(session)
     #expect(session.tickets.map(\.id) == ["11", "seat-11", "12"])
     #expect(Set(session.tickets.map(\.id)).count == 3)
     // A re-read with a new ticket in front: the seat that is shown stays shown while its read runs.
     data.own = L13WalletOwn(usable: [own("10"), own("11")], upcoming: [own("12")])
     #expect(await session.l13LoadTickets(data) == "normal")
     #expect(session.tickets.firstIndex(where: { $0.id == "seat-11" }) == 2)
-    await session.seatJoin?.value
+    await join(session)
     #expect(session.tickets.map(\.id) == ["10", "11", "seat-11", "12"])
 }
 
@@ -236,14 +241,14 @@ private func ids(_ read: L13WalletRead) -> [String]? {
     let data = SeatWallet(own: L13WalletOwn(usable: [own("11"), own("12")], upcoming: []))
     let session = L13Session(data: data)
     #expect(await session.l13LoadTickets(data) == "normal")
-    await session.seatJoin?.value
+    await join(session)
     let shown = session.tickets.map(\.id)
     #expect(shown == ["11", "12"])
     // The own read fails, the seats come back: the deck and its cards stay; the page says 刷新失败 (the caller).
     data.own = L13WalletOwn(usable: [], upcoming: [], failure: "x")
     data.seats = [try #require(seat("7"))]
     #expect(await session.l13LoadTickets(data) == "error")
-    await session.seatJoin?.value
+    await join(session)
     #expect(session.tickets.map(\.id) == shown)
     #expect(session.liveTicketsOwnFailed == false)
     #expect(session.toastText == nil)
@@ -257,7 +262,7 @@ private func ids(_ read: L13WalletRead) -> [String]? {
     #expect(await session.l13LoadTickets(data) == "normal")
     #expect(session.tickets.map(\.id) == ["11", "12"])
     await data.answerSeats([])
-    await session.seatJoin?.value
+    await join(session)
     #expect(session.tickets.map(\.id) == ["11", "12"])
 }
 
@@ -268,7 +273,7 @@ private func ids(_ read: L13WalletRead) -> [String]? {
     #expect(await session.l13LoadTickets(data) == "normal")
     #expect(session.tickets.map(\.id) == ["11", "12"])
     await data.answerSeats([try #require(seat("7"))])
-    await session.seatJoin?.value
+    await join(session)
     #expect(session.tickets.map(\.id) == ["11", "seat-7", "12"])
 }
 
@@ -281,6 +286,51 @@ private func ids(_ read: L13WalletRead) -> [String]? {
     // Never the empty wallet first: the seat-only guest's wallet opens on the seat.
     #expect(await load.value == "normal")
     #expect(session.tickets.map(\.id) == ["seat-7"])
+}
+
+// MARK: Review (93a0a397a): the deck moves once, by id, when the seats join
+
+private func place(_ id: String?, in rows: [String], index: Int) -> Int? {
+    let found: Int? = id.flatMap { id in rows.firstIndex(of: id) }
+    return L13TicketWalletView.keptIndex(id: id, found: found, count: rows.count, index: index)
+}
+
+@MainActor @Test func aNewTicketInFrontKeepsTheShownCard() {
+    // Shown [A, B] on A; the read brings [N, A, B]: the deck stands on A, once (never on B).
+    #expect(place("A", in: ["N", "A", "B"], index: 0) == 1)
+}
+
+@MainActor @Test func seatsJoiningUnderAFocusedSeatStayOnIt() {
+    // Opened for seat-7: shown [11, 12], the seats bring [11, seat-7, 12]; the join keeps 11, the focus turns to
+    // seat-7, and a later join keeps seat-7 (never 12).
+    #expect(place("11", in: ["11", "seat-7", "12"], index: 0) == 0)
+    #expect(place("seat-7", in: ["11", "seat-7", "12"], index: 1) == 1)
+}
+
+@MainActor @Test func aShownSeatThatIsGoneLeavesTheFirstCard() {
+    // The shown seat is not among the new seats: nil, so `keepTicket` turns to the first card, front side, no code.
+    #expect(place("seat-7", in: ["11", "12"], index: 2) == nil)
+    // Without a shown card the deck stays inside the list.
+    #expect(place(nil, in: ["11", "12"], index: 5) == 1)
+}
+
+@MainActor @Test func joinedSeatsAreTakenOnceAndNeverStale() async throws {
+    let data = SeatWallet(own: L13WalletOwn(usable: [own("11")], upcoming: []), seats: [try #require(seat("7"))])
+    let session = L13Session(data: data)
+    #expect(await session.l13LoadTickets(data) == "normal")
+    // The session stores nothing by itself: the page takes the seats and keeps its card in the same step.
+    #expect(session.tickets.map(\.id) == ["11"])
+    #expect(await session.l13JoinedSeats()?.map(\.id) == ["11", "seat-7"])
+    #expect(await session.l13JoinedSeats() == nil)
+    // A newer read replaces the older join: its seats never land.
+    data.holdSeats = true
+    #expect(await session.l13LoadTickets(data) == "normal")
+    let older = Task { await session.l13JoinedSeats() }
+    while data.gate == nil { await Task.yield() }
+    data.holdSeats = false
+    #expect(await session.l13LoadTickets(data) == "normal")
+    await data.answerSeats([])
+    #expect(await older.value == nil)
 }
 
 #if DEBUG

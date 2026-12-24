@@ -48,7 +48,18 @@ class SeatReadTests(unittest.TestCase):
         kept = body(load, 'if own.failure != nil, (liveTickets ?? []).contains(where: { !$0.seat }) {', 'if own.holdsTickets {')
         self.assertIn('return "error"', kept)
         self.assertNotIn('liveTickets =', kept)
-        self.assertIn('.onChange(of: session.liveTickets?.map(\\.id) ?? [])', code(L13 / 'TicketViews.swift'))
+        self.assertIn('seatJoinCount += 1', held)
+        self.assertNotIn('liveTickets', held[held.index('seatJoin = Task'):])
+
+    def test_seats_join_the_deck_in_one_place(self):
+        """Review 93a0a397a: the shown card's id, the new list and keepTicket in one step; no second move."""
+        views = code(L13 / 'TicketViews.swift')
+        self.assertNotIn('.onChange(of: session.liveTickets', views)
+        self.assertIn('.task(id: session.seatJoinCount) { await joinSeats() }', views)
+        join = body(views, 'private func joinSeats() async {', '\n    }\n')
+        self.assertLess(join.index('let shown: String? ='), join.index('session.liveTickets = rows'))
+        self.assertLess(join.index('session.liveTickets = rows'), join.index('keepTicket(shown)'))
+        self.assertEqual(views.count('session.liveTickets = rows'), 1)
 
     def test_merge_order(self):
         merge = body(code(L13 / 'L13OrdersData.swift'), 'public enum L13WalletMerge', '\n}\n')

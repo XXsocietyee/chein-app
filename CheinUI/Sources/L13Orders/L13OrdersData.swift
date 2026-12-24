@@ -265,7 +265,8 @@ extension L13Session {
     }
 
     /// 票夹: the own tickets and the claimed seats are read at the same time. Own tickets show as soon as they are
-    /// read and the seats join when they come (`seatJoin`); only a player without an own ticket waits for the
+    /// read and the seats join when they come (`seatJoin`, taken by the wallet page with `l13JoinedSeats`, which
+    /// keeps the shown card by id in the same step); only a player without an own ticket waits for the
     /// seats, so the empty wallet never shows too early. A failed own read over own tickets on screen keeps the
     /// deck as it is (#1088) and the caller says 刷新失败 once; seats alone over a failed read show only when no own
     /// ticket was shown.
@@ -293,10 +294,12 @@ extension L13Session {
             liveTickets = own.usable + shownSeats + own.upcoming
             seatJoin = Task { @MainActor [weak self] in
                 let seats = await seatRead.value
-                guard !Task.isCancelled, let self, self.seatGeneration == generation else { return }
+                guard !Task.isCancelled, let self, self.seatGeneration == generation else { return nil }
                 let read = L13WalletMerge.merge(usable: own.usable, upcoming: own.upcoming, ownFailure: nil, seats: seats)
-                if case .loaded(let rows) = read.load { self.liveTickets = rows }
+                if case .loaded(let rows) = read.load { return rows }
+                return nil
             }
+            seatJoinCount += 1
             return "normal"
         }
         let seats = await seatRead.value
@@ -315,6 +318,18 @@ extension L13Session {
         case .failed, .loading:
             return "error"
         }
+    }
+
+    /// The deck of the last read with its seats, once they have come; nil when a newer read replaced it, it was
+    /// taken already, or there is none. Nothing is stored here: the caller stores the list and keeps its card in
+    /// one step (`L13TicketWalletView.joinSeats`).
+    func l13JoinedSeats() async -> [L13Ticket]? {
+        guard let join = seatJoin else { return nil }
+        let generation = seatGeneration
+        let rows = await join.value
+        guard !Task.isCancelled, generation == seatGeneration, seatJoin != nil else { return nil }
+        seatJoin = nil
+        return rows
     }
 
     func l13LoadCoupons(_ data: L13OrdersData) async -> String {

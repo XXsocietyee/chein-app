@@ -497,11 +497,8 @@ struct L13TicketWalletView: View {
         .task(id: qr) { await resolveCode() }
         .task(id: launching) { await finishLaunch() }
         .task { await reloadLive() }
-        // Seats join after the own tickets are shown: the deck stays on the card it shows, by id.
-        .onChange(of: session.liveTickets?.map(\.id) ?? []) { old, new in
-            guard index >= 0, index < old.count, let at = new.firstIndex(of: old[index]), at != index else { return }
-            index = at
-        }
+        // Seats join after the own tickets are shown, here only (`joinSeats`).
+        .task(id: session.seatJoinCount) { await joinSeats() }
     }
 
     /// Live: read the wallet (`/api/registration/my`, MP 票夹 rule F13) and show its state. Live data reads it in
@@ -548,17 +545,21 @@ struct L13TicketWalletView: View {
     /// chosen: the first card, front side, no code.
     /// Tickets and companion seats alike: a seat's prefixed id never matches a ticket's.
     private func keepTicket(_ id: String?) {
-        guard let id else {
-            index = min(index, max(tickets.count - 1, 0))
-            return
-        }
-        if let at = tickets.firstIndex(where: { $0.id == id }) {
+        let found: Int? = id.flatMap { id in tickets.firstIndex(where: { $0.id == id }) }
+        if let at = Self.keptIndex(id: id, found: found, count: tickets.count, index: index) {
             index = at
         } else {
             index = 0
             flipped = false
             qr = "idle"
         }
+    }
+
+    /// The rule of `keepTicket`: without a shown id the same place inside the deck; with one, where that card now is
+    /// (`found`); nil when it is gone.
+    static func keptIndex(id: String?, found: Int?, count: Int, index: Int) -> Int? {
+        guard id != nil else { return min(max(index, 0), max(count - 1, 0)) }
+        return found
     }
 
     /// Live pull-to-refresh: the same read as coming back, without the skeleton; a failed pull keeps the deck and
@@ -589,11 +590,21 @@ struct L13TicketWalletView: View {
         !completed && qr == "ready"
     }
 
-    /// A focus that is not among the tickets shown yet may be a companion seat still joining (`seatJoin`): wait for
-    /// the seats before saying 没找到这张票. A ticket's focus never waits.
+    /// A focus that is not among the tickets shown yet may be a companion seat still joining (`seatJoin`): let the
+    /// seats join first, then settle. A ticket's focus never waits.
     private func seatsForFocus() async {
-        guard let focus, !tickets.contains(where: { $0.id == focus || $0.orderID == focus }), let join = session.seatJoin else { return }
-        await join.value
+        guard let focus, !tickets.contains(where: { $0.id == focus || $0.orderID == focus }), session.seatJoin != nil else { return }
+        await joinSeats()
+    }
+
+    /// The one place seats join the deck: once they have come, in one step on the main actor, the shown card's id,
+    /// the new list, then `keepTicket` (by id; a shown card that is gone leaves the first card, front side, no code).
+    private func joinSeats() async {
+        guard let rows = await session.l13JoinedSeats() else { return }
+        guard !Task.isCancelled else { return }
+        let shown: String? = showsDeck ? current?.id : nil
+        session.liveTickets = rows
+        keepTicket(shown)
     }
 
     /// Turns the deck to the focused ticket (by ticket or order id); `focus-missing` when the wallet has none.
