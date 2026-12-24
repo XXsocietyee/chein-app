@@ -138,14 +138,18 @@ private final class L10TeamsLiveScript: L10TeamsData {
     func team(id: Int) async -> CheinLoad<L10TeamDetailData> {
         await pause()
         return .loaded(L10TeamDetailData(
-            id: id, title: "探索者的队伍", joinedCount: 2, maxMembers: 4, inviteCode: "R4N8TB",
+            id: id, title: "探索者的队伍", joinedCount: 3, maxMembers: 4, inviteCode: "R4N8TB",
+            // As the adapter maps /api/team/info: the captain is me when I lead; pictures from the server, one member
+            // without a picture or a name.
             members: [
-                L10TeamMemberData(id: 501, name: "探索者", captain: true, isMe: true),
-                L10TeamMemberData(id: 502, name: "林夏", captain: false)
+                L10TeamMemberData(id: 501, name: "探索者", captain: true, isMe: true, avatar: Self.picture("avatar.jpg")),
+                L10TeamMemberData(id: 502, name: "林夏", captain: false, avatar: Self.picture("clubs-b/memoji-1.webp")),
+                L10TeamMemberData(id: 503, name: "", captain: false)
             ],
             leader: true, canLeave: true, phase: .recruiting, publicRecruitment: true,
-            validTickets: 2, pendingApplications: 2, canDisband: true, canChangeJoinMode: true, activityID: 1207,
-            session: L10TeamSessionData(activityID: 1207, name: "外滩夜行 · 霓虹拾光", start: Self.start, placeName: "外滩源")
+            validTickets: 3, pendingApplications: 2, canDisband: true, canChangeJoinMode: true, activityID: 1207,
+            session: L10TeamSessionData(activityID: 1207, name: "外滩夜行 · 霓虹拾光", start: Self.start, placeName: "外滩源"),
+            inviteExpires: Self.shanghai(days: 3, hour: 23, minute: 0)
         ))
     }
 
@@ -157,7 +161,7 @@ private final class L10TeamsLiveScript: L10TeamsData {
     func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>? {
         await pause()
         return .loaded([
-            L10TeamApplicantData(id: 611, name: "阿柚", avatar: nil, message: "我一个人，想找队伍一起走",
+            L10TeamApplicantData(id: 611, name: "阿柚", avatar: Self.picture("clubs-b/memoji-2.webp"), message: "我一个人，想找队伍一起走",
                                  appliedAt: Date(timeIntervalSinceNow: -12 * 60)),
             L10TeamApplicantData(id: 612, name: "周一一", avatar: nil, message: nil,
                                  appliedAt: Date(timeIntervalSinceNow: -2 * 3600))

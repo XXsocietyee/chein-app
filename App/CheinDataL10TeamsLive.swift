@@ -382,8 +382,20 @@ final class L10TeamsLive: L10TeamsData {
         guard let detail = coordinator.detail, detail.team.id == id else {
             return coordinator.readFailure == .network ? .failed(message: "") : .empty
         }
-        let members: [L10TeamMemberData] = detail.members.filter(\.identified).map {
-            L10TeamMemberData(id: $0.id, name: $0.name, captain: $0.isCaptain)
+        // The viewer is the captain when the read says the viewer leads; no other member id of the viewer is sent.
+        let viewerLeads: Bool = detail.leader == true
+        let members: [L10TeamMemberData] = detail.members.filter(\.identified).map { (member: TeamMember) -> L10TeamMemberData in
+            let avatar: URL? = member.memberAvatar.flatMap { (text: String) -> URL? in text.isEmpty ? nil : URL(string: text) }
+            return L10TeamMemberData(id: member.id, name: member.name, captain: member.isCaptain,
+                                     isMe: viewerLeads && member.isCaptain, avatar: avatar)
+        }
+        let inviteLine: TeamSeatPresentation.InviteLine? = TeamSeatPresentation.inviteLine(detail.invite)
+        var inviteExpires: Date? = nil
+        var inviteExpired = false
+        switch inviteLine {
+        case .some(.unavailable): inviteExpired = true
+        case .some(.expires(let raw)): inviteExpires = L10ServerTime.date(raw)
+        case .none: break
         }
         let joined: Int? = detail.team.joinedCount ?? (detail.members.isEmpty ? nil : detail.members.count)
         return .loaded(L10TeamDetailData(
@@ -402,7 +414,9 @@ final class L10TeamsLive: L10TeamsData {
             canDisband: TeamAction.disband(teamID: id).isAllowed(detail: detail),
             canChangeJoinMode: TeamAction.changeJoinMode(teamID: id, mode: detail.team.joinMode == .publicApplication ? .invitation : .publicApplication).isAllowed(detail: detail),
             activityID: detail.team.ownerType == 2 ? detail.team.ownerID.flatMap { (owner: Int) -> Int? in owner > 0 ? owner : nil } : nil,
-            session: Self.session(detail.session)
+            session: Self.session(detail.session),
+            inviteExpires: inviteExpires,
+            inviteExpired: inviteExpired
         ))
     }
 

@@ -524,7 +524,7 @@ public struct L10TeamApplicantData: Sendable, Equatable, Identifiable {
     public init(id: Int, name: String, avatar: URL?, message: String?, appliedAt: Date?) {
         self.id = id
         self.name = name
-        self.avatar = avatar
+        self.avatar = L10LiveURL.accepted(avatar)
         self.message = message
         self.appliedAt = appliedAt
     }

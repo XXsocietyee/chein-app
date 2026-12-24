@@ -339,7 +339,7 @@ struct TeamDetailLiveView: View {
             if let person = confirmReject {
                 // team.js:132 — 拒绝「name」的申请？
                 L10Dialog(
-                    title: CheinCopy(zh: "拒绝「\(person.name)」的申请？", en: "Decline \(person.name)’s request?"),
+                    title: CheinCopy(zh: "拒绝「\(L10LiveCopy.person(person.name).zh)」的申请？", en: "Decline \(L10LiveCopy.person(person.name).en)’s request?"),
                     message: CheinCopy(zh: "对方会在「我的队伍」里看到「未通过」", en: "They’ll see “Not approved” in My teams"),
                     confirm: CheinCopy(zh: "拒绝申请", en: "Decline request"),
                     cancel: CheinCopy(zh: "不拒绝", en: "Keep"),
@@ -408,9 +408,9 @@ struct TeamDetailLiveView: View {
             L10Foot(copy: CheinCopy(zh: "正在加载队伍详情", en: "Loading team details"), align: .center)
         case .empty:
             // The read requires membership: no team back is the `team-detail` no-permission state.
+            // team.js `no-permission`: the title alone, no explanation.
             L10Status(
                 title: CheinCopy(zh: "当前队伍无法查看", en: "This team can't be viewed right now"),
-                detail: CheinCopy(zh: "这个页面只对成员开放", en: "This page is members only"),
                 systemImage: "lock.fill",
                 primary: L10Word.backPrevious,
                 onPrimary: { router.back() }
@@ -557,8 +557,11 @@ struct TeamDetailLiveView: View {
         if team.leader, let pending = applicantCount ?? team.pendingApplications {
             rows.append(L10TeamStat(id: "pending", value: "\(pending)", label: CheinCopy(zh: "待审申请", en: "Pending requests")))
         }
-        rows.append(L10TeamStat(id: "open", value: "\(open)", label: CheinCopy(zh: "还可加入", en: "Seats left"),
-                                meter: capacity > 0 ? Double(joined) / Double(capacity) : nil))
+        // 还可加入 only with a capacity the server sent: an unknown number is never a 0.
+        if team.maxMembers != nil {
+            rows.append(L10TeamStat(id: "open", value: "\(open)", label: CheinCopy(zh: "还可加入", en: "Seats left"),
+                                    meter: capacity > 0 ? Double(joined) / Double(capacity) : nil))
+        }
         return rows
     }
 
@@ -574,13 +577,15 @@ struct TeamDetailLiveView: View {
     private func detail(_ team: L10TeamDetailData) -> some View {
         let capacity = team.maxMembers ?? max(team.members.count, team.joinedCount ?? 0)
         let joined = team.joinedCount ?? team.members.count
-        let open = max(0, capacity - joined)
+        // An unknown capacity has no open seats and no 还可加入: never a 0 the server did not say.
+        let open = team.maxMembers == nil ? 0 : max(0, capacity - joined)
         L10TeamTitleBlock(title: title.text(lang), status: statusCopy(team),
                           live: team.phase == .recruiting && open > 0, policy: policyCopy(team))
-        if let event = L10EventLine.parts(team.session, lang: lang) {
-            // team.js `.td-topic`: the session's name, time and place from `session`; it opens the event when the id is known.
+        if let event = L10EventLine.parts(team.session, joined: joined, capacity: team.maxMembers, lang: lang) {
+            // team.js `.td-topic`: the session's name, its time and the team's count; it opens the event when the id is
+            // known. The read has no cover: the page's default cover stands in.
             L10TeamTopicCard(
-                cover: nil,
+                cover: "clubs-a/club_cover_default.jpg",
                 title: event.title,
                 subtitle: event.subtitle,
                 action: team.session?.activityID.map { (id: Int) -> () -> Void in
@@ -590,15 +595,22 @@ struct TeamDetailLiveView: View {
             .padding(.top, 20)
         }
         L10TeamSeatsCard(
-            seats: team.members.map { member in
+            seats: team.members.map { (member: L10TeamMemberData) -> L10TeamSeat in
                 L10TeamSeat(
                     id: "m\(member.id)",
-                    name: member.name,
+                    name: L10LiveCopy.person(member.name).text(lang),
                     role: member.captain ? CheinCopy(zh: "队长", en: "Captain") : CheinCopy(zh: "队员", en: "Member"),
-                    captain: member.captain
+                    captain: member.captain,
+                    remote: member.avatar
                 )
             } + (0..<min(open, L10TeamLimits.maxMembers)).map { L10TeamSeat(id: "open\($0)", name: "") },
-            stats: Self.stats(team, joined: joined, capacity: capacity, open: open, applicantCount: applicantCount)
+            stats: Self.stats(team, joined: joined, capacity: capacity, open: open, applicantCount: applicantCount),
+            caption: L10TeamTimes.inviteCaption(expires: team.inviteExpires, expired: team.inviteExpired),
+            onSeat: { (seat: L10TeamSeat) in
+                // team.js: a seat opens the member's profile, by the member's id.
+                guard seat.id.hasPrefix("m"), let id = Int(seat.id.dropFirst()) else { return }
+                openProfile(id)
+            }
         )
         .padding(.top, 20)
         if team.canChangeJoinMode {
@@ -629,10 +641,14 @@ struct TeamDetailLiveView: View {
                                onAction: { Task { @MainActor in await reload() } })
                 .padding(16)
             }
-            ForEach(team.members) { member in
-                L10TeamPersonRow(name: member.name, under: {
-                    L10TeamTag(title: member.captain ? CheinCopy(zh: "队长", en: "Captain") : CheinCopy(zh: "队员", en: "Member"))
-                }, trailing: { EmptyView() })
+            ForEach(team.members) { (member: L10TeamMemberData) in
+                L10TeamPersonRow(name: L10LiveCopy.person(member.name).text(lang), remote: member.avatar, under: {
+                    // team.js: 队长 / 队员, then 我 on the viewer's own row.
+                    HStack(spacing: 4) {
+                        L10TeamTag(title: member.captain ? CheinCopy(zh: "队长", en: "Captain") : CheinCopy(zh: "队员", en: "Member"))
+                        if member.isMe { L10TeamTag(title: CheinCopy(zh: "我", en: "Me")) }
+                    }
+                }, trailing: { EmptyView() }, onOpen: { openProfile(member.id) })
                 if member.id != team.members.last?.id { L10TeamDivider() }
             }
         }
@@ -641,17 +657,23 @@ struct TeamDetailLiveView: View {
                 .padding(.horizontal, CheinSpace.side)
                 .padding(.top, CheinSpace.cardGap)
         }
-        if team.canLeave {
-            L10TeamLeaveBar(
-                leaveTitle: team.leader ? CheinCopy(zh: "退出并移交队长", en: "Leave and hand off captain") : CheinCopy(zh: "退出队伍", en: "Leave team"),
-                leaving: leaving || writing,
-                disbandTitle: team.canDisband ? CheinCopy(zh: "解散队伍", en: "Disband team") : nil,
-                onLeave: { confirmLeave = true },
-                onDisband: team.canDisband ? { confirmDisband = true } : nil,
-                onOrders: { router.to(CheinLink.to("order-list")) }
-            )
-            .accessibilityIdentifier("l10.team-detail.leave")
-        }
+        // team.js: the leave pair while the team may be left; the 退队不退款 note for every member.
+        L10TeamLeaveBar(
+            leaveTitle: team.leader ? CheinCopy(zh: "退出并移交队长", en: "Leave and hand off captain") : CheinCopy(zh: "退出队伍", en: "Leave team"),
+            leaving: leaving || writing,
+            disbandTitle: team.canDisband ? CheinCopy(zh: "解散队伍", en: "Disband team") : nil,
+            showsButtons: team.canLeave,
+            onLeave: { confirmLeave = true },
+            onDisband: team.canDisband ? { confirmDisband = true } : nil,
+            onOrders: { router.to(CheinLink.to("order-list")) }
+        )
+        .accessibilityIdentifier("l10.team-detail.leave")
+    }
+
+    /// A member's or applicant's profile (`user-profile` reads the member id as `id`).
+    fileprivate func openProfile(_ memberID: Int) {
+        guard memberID > 0 else { return }
+        router.to(CheinLink.to("user-profile"), params: ["id": String(memberID)])
     }
 
     private func reload() async {
@@ -746,14 +768,13 @@ extension TeamDetailLiveView {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
         return layout {
-            CheinRemotePicture(url: person.avatar, label: nil) { _ in
-                L10Avatar(name: person.name, diameter: 38)
-            }
-            .frame(width: 38, height: 38)
-            .clipShape(Circle())
-            .accessibilityHidden(true)
+            L10TeamFace(name: L10LiveCopy.person(person.name).text(lang), diameter: 38, remote: person.avatar)
             VStack(alignment: .leading, spacing: 4) {
-                L10Text(copy: CheinCopy(zh: person.name, en: person.name), style: .subhead, weight: .semibold)
+                L10Text(copy: L10LiveCopy.person(person.name), style: .subhead, weight: .semibold)
+                // team.js `12 分钟前申请`.
+                if let applied = L10TeamTimes.applied(person.appliedAt) {
+                    L10Text(copy: applied, style: .footnote, color: CheinPaper.ink3)
+                }
                 if unconfirmed.contains(person.id) {
                     L10Text(copy: CheinCopy(zh: "结果待确认", en: "Result pending"), style: .footnote, color: CheinColor.warning)
                 }
@@ -764,11 +785,11 @@ extension TeamDetailLiveView {
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 10) {
                 L10TeamPill(title: CheinCopy(zh: "拒绝", en: "Decline"), kind: .danger, enabled: !busy && !writing,
-                            accessibility: CheinCopy(zh: "拒绝 \(person.name)", en: "Decline \(person.name)")) {
+                            accessibility: CheinCopy(zh: "拒绝 \(L10LiveCopy.person(person.name).zh)", en: "Decline \(L10LiveCopy.person(person.name).en)")) {
                     confirmReject = person
                 }
                 L10TeamPill(title: CheinCopy(zh: "同意", en: "Approve"), enabled: openSeats > 0 && !busy && !writing, busy: busy,
-                            accessibility: CheinCopy(zh: "同意 \(person.name)", en: "Approve \(person.name)")) {
+                            accessibility: CheinCopy(zh: "同意 \(L10LiveCopy.person(person.name).zh)", en: "Approve \(L10LiveCopy.person(person.name).en)")) {
                     Task { @MainActor in await answer(person, approve: true) }
                 }
             }
@@ -814,7 +835,7 @@ extension TeamDetailLiveView {
         case .done:
             unconfirmed.remove(person.id)
             session.feel(.success)
-            session.say(approve ? CheinCopy(zh: "已同意 \(person.name) 入队", en: "Approved \(person.name)")
+            session.say(approve ? CheinCopy(zh: "已同意 \(L10LiveCopy.person(person.name).zh) 入队", en: "Approved \(L10LiveCopy.person(person.name).en)")
                                 : CheinCopy(zh: "已拒绝 · 这条申请已处理", en: "Declined · Request handled"), lang)
             await refreshQuietly()
             await loadApplicants()

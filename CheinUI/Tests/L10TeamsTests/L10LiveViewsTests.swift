@@ -71,3 +71,47 @@ import Testing
         #expect(copy == CheinCopy(zh: "操作失败，请稍后重试", en: "Something went wrong. Try again later."))
     }
 }
+
+@Suite struct L10LiveTeamDetailTests {
+    private let shanghai: TimeZone = TimeZone(identifier: "Asia/Shanghai")!
+    private let now: Date = Date(timeIntervalSince1970: 1_792_461_600)
+
+    @Test func theInviteCaptionCountsDownAsTheHTML() {
+        let in3Days: Date = now.addingTimeInterval(3 * 86_400 + 600)
+        #expect(L10TeamTimes.inviteCaption(expires: in3Days, expired: false, now: now)
+            == CheinCopy(zh: "邀请 3 天后失效", en: "Invite expires in 3 days"))
+        #expect(L10TeamTimes.inviteCaption(expires: now.addingTimeInterval(5 * 3600), expired: false, now: now)?.zh == "邀请 5 小时后失效")
+        #expect(L10TeamTimes.inviteCaption(expires: now.addingTimeInterval(-60), expired: false, now: now)?.zh == "邀请已失效")
+        #expect(L10TeamTimes.inviteCaption(expires: nil, expired: true, now: now)?.zh == "邀请已失效")
+        // No expiry in the read: no caption.
+        #expect(L10TeamTimes.inviteCaption(expires: nil, expired: false, now: now) == nil)
+    }
+
+    @Test func anApplicantsTimeIsShownNotDropped() {
+        #expect(L10TeamTimes.applied(now.addingTimeInterval(-12 * 60), now: now, zone: shanghai)
+            == CheinCopy(zh: "12 分钟前申请", en: "Applied 12 min ago"))
+        #expect(L10TeamTimes.applied(now.addingTimeInterval(-2 * 3600), now: now, zone: shanghai)?.zh == "2 小时前申请")
+        #expect(L10TeamTimes.applied(now.addingTimeInterval(-3 * 86_400), now: now, zone: shanghai)
+            == CheinCopy(zh: "10月17日申请", en: "Applied Oct 17"))
+        #expect(L10TeamTimes.applied(nil, now: now) == nil)
+    }
+
+    @MainActor @Test func anUnknownCapacityIsNeverZeroSeatsLeft() {
+        let unknown = L10TeamDetailData(id: 1, title: "队", joinedCount: 2, maxMembers: nil, inviteCode: nil, members: [],
+                                        leader: false, canLeave: true)
+        let stats: [L10TeamStat] = TeamDetailLiveView.stats(unknown, joined: 2, capacity: 2, open: 0)
+        let ids: [String] = stats.map { (stat: L10TeamStat) -> String in stat.id }
+        #expect(ids.contains("open") == false)
+        let known = L10TeamDetailData(id: 1, title: "队", joinedCount: 2, maxMembers: 4, inviteCode: nil, members: [],
+                                      leader: false, canLeave: true)
+        #expect(TeamDetailLiveView.stats(known, joined: 2, capacity: 4, open: 2).last?.value == "2")
+    }
+
+    @Test func membersKeepTheirPicturesAndAProfileGetsTheMembersID() {
+        let url: URL = URL(string: "https://img.example/m.jpg")!
+        #expect(L10TeamMemberData(id: 7, name: "林夏", captain: false, avatar: url).avatar == url)
+        #expect(L10TeamMemberData(id: 7, name: "林夏", captain: false, avatar: URL(string: "http://img.example/m.jpg")).avatar == nil)
+        #expect(L10TeamChat.forwarded(pageID: "user-profile", params: ["id": "7", "name": "林夏"]) == ["id": "7"])
+        #expect(L10TeamChat.forwarded(pageID: "user-profile", params: ["name": "林夏"]).isEmpty)
+    }
+}
