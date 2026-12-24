@@ -112,19 +112,17 @@ struct L05Text: View {
 }
 
 struct L05Back: View {
+    /// Kept for the callers; the back draws the same over a picture (the bar glass is its one disc).
     var overImage: Bool = false
     var action: () -> Void
     @Environment(\.l05) private var l05
     @Environment(\.cheinPushedPage) private var cheinPushedPage
 
     var body: some View {
+        // Pictures 27 (journey-report): the bar's own glass is the button's only disc, also over the map; a material
+        // circle behind it drew a second ring. Where the system back shows, nothing is drawn here.
         if !L05Bridge.hasSystemBack(pushed: l05.pushed, cheinPushedPage: cheinPushedPage) {
             CheinBackButton(action: action)
-                .background {
-                    if overImage {
-                        Circle().fill(.ultraThinMaterial)
-                    }
-                }
         }
     }
 }
