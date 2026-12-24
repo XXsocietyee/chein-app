@@ -449,6 +449,49 @@ final class L10TeamsLive: L10TeamsData {
         await leaderWrite(id: teamID, action: .changeJoinMode(teamID: teamID, mode: on ? .publicApplication : .invitation))
     }
 
+    /// 入队申请 through the existing session lane (`AccountPublishContractLane`, the same request as the map half-sheet).
+    /// Offered only where both routes are admitted (`/api/team/applications`, `/api/team/command`): the China reviewed
+    /// deployment; the US build has no host, so the lane is not installed there and the block stays out.
+    private static var applicantsAdmitted: Bool {
+        AccountPublishContractLane.isInstalled
+            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/applications")
+            && ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/team/command")
+    }
+
+    func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>? {
+        guard Self.applicantsAdmitted, teamID > 0 else { return nil }
+        switch await AccountPublishContractLane.teamApplicants(teamID: teamID) {
+        case .unavailable:
+            return nil
+        case .failed:
+            return .failed(message: "")
+        case .rows(let rows):
+            let items: [L10TeamApplicantData] = rows.map { (row: TeamApplicantItem) -> L10TeamApplicantData in
+                L10TeamApplicantData(id: row.id, name: row.nickname, avatar: row.avatarURL.flatMap { URL(string: $0) },
+                                     message: row.message, appliedAt: row.appliedAt)
+            }
+            return items.isEmpty ? .empty : .loaded(items)
+        }
+    }
+
+    func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult {
+        guard Self.applicantsAdmitted, teamID > 0, memberID > 0 else { return .notSent }
+        switch await AccountPublishContractLane.handleApplicant(memberID: String(memberID), teamID: String(teamID), approved: approve) {
+        case .unavailable:
+            return .notSent
+        case .failed:
+            // Sent or not, the answer was lost: the row stays with 结果待确认 and the list is read again.
+            return .unknown
+        case .sent(let receipt):
+            guard let receipt else { return .unknown }
+            switch receipt.state {
+            case "APPLIED": return .done
+            case "REJECTED": return .rejected(message: receipt.message.isEmpty ? nil : receipt.message)
+            default: return .unknown
+            }
+        }
+    }
+
     /// The leader's writes on the team the detail page read (same coordinator, so the server's preflight sees it).
     private func leaderWrite(id: Int, action: TeamAction) async -> L10TeamWriteResult {
         guard let held = detailCoordinator, held.teamID == id else { return .rejected(message: nil) }

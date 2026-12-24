@@ -1,4 +1,5 @@
 import SwiftUI
+import CheinAssets
 import CheinDesign
 import CheinRoute
 #if canImport(CoreImage)
@@ -292,6 +293,12 @@ struct TeamDetailLiveView: View {
     @State private var confirmDisband = false
     /// A leader write (公开招募, 解散) is on its way: the controls take no second tap.
     @State private var writing = false
+    /// 入队申请 (leader of a recruiting team only): nil until read, or when the block is not offered.
+    @State private var applicants: CheinLoad<[L10TeamApplicantData]>?
+    /// Applicants being answered, and those whose answer was lost (结果待确认).
+    @State private var handling: Set<Int> = []
+    @State private var unconfirmed: Set<Int> = []
+    @State private var confirmReject: L10TeamApplicantData?
 
     var body: some View {
         L10Scaffold(title: title, collapsesTitle: true, teamPage: true, teamFooter: playFooter, trailing: AnyView(toolbarCircles)) {
@@ -322,6 +329,21 @@ struct TeamDetailLiveView: View {
                     onCancel: { confirmLeave = false }
                 )
             }
+            if let person = confirmReject {
+                // team.js:132 — 拒绝「name」的申请？
+                L10Dialog(
+                    title: CheinCopy(zh: "拒绝「\(person.name)」的申请？", en: "Decline \(person.name)’s request?"),
+                    message: CheinCopy(zh: "对方会在「我的队伍」里看到「未通过」", en: "They’ll see “Not approved” in My teams"),
+                    confirm: CheinCopy(zh: "拒绝申请", en: "Decline request"),
+                    cancel: CheinCopy(zh: "不拒绝", en: "Keep"),
+                    danger: true,
+                    onConfirm: {
+                        confirmReject = nil
+                        Task { @MainActor in await answer(person, approve: false) }
+                    },
+                    onCancel: { confirmReject = nil }
+                )
+            }
             if confirmDisband {
                 L10Dialog(
                     title: CheinCopy(zh: "解散这支队伍？", en: "Disband this team?"),
@@ -346,6 +368,19 @@ struct TeamDetailLiveView: View {
             }
         }
         .task(id: teamID) { await reload() }
+        .task(id: applicantsKey) { await loadApplicants() }
+    }
+
+    /// The applicants are read for the leader of a recruiting team only; a member asks nothing.
+    private var applicantsKey: Int? {
+        guard let team = loadedTeam, team.leader, team.phase == .recruiting else { return nil }
+        return team.id
+    }
+
+    private var applicantCount: Int? {
+        if case .loaded(let rows)? = applicants { return rows.count }
+        if case .empty? = applicants { return 0 }
+        return nil
     }
 
     private var isLoaded: Bool {
@@ -500,14 +535,14 @@ struct TeamDetailLiveView: View {
 
     /// zz-invite-1219d.js: 持有效票 · 待审申请 · 还可加入. A fact the read does not carry is left out, never drawn as 0;
     /// without the ticket count the first column is 已加入.
-    static func stats(_ team: L10TeamDetailData, joined: Int, capacity: Int, open: Int) -> [L10TeamStat] {
+    static func stats(_ team: L10TeamDetailData, joined: Int, capacity: Int, open: Int, applicantCount: Int? = nil) -> [L10TeamStat] {
         var rows: [L10TeamStat] = []
         if let valid = team.validTickets {
             rows.append(L10TeamStat(id: "tickets", value: "\(valid)", label: CheinCopy(zh: "持有效票", en: "Valid tickets")))
         } else {
             rows.append(L10TeamStat(id: "joined", value: team.maxMembers == nil ? "\(joined)" : "\(joined)/\(capacity)", label: CheinCopy(zh: "已加入", en: "Joined")))
         }
-        if team.leader, let pending = team.pendingApplications {
+        if team.leader, let pending = applicantCount ?? team.pendingApplications {
             rows.append(L10TeamStat(id: "pending", value: "\(pending)", label: CheinCopy(zh: "待审申请", en: "Pending requests")))
         }
         rows.append(L10TeamStat(id: "open", value: "\(open)", label: CheinCopy(zh: "还可加入", en: "Seats left"),
@@ -539,7 +574,7 @@ struct TeamDetailLiveView: View {
                     captain: member.captain
                 )
             } + (0..<min(open, L10TeamLimits.maxMembers)).map { L10TeamSeat(id: "open\($0)", name: "") },
-            stats: Self.stats(team, joined: joined, capacity: capacity, open: open)
+            stats: Self.stats(team, joined: joined, capacity: capacity, open: open, applicantCount: applicantCount)
         )
         .padding(.top, 20)
         if team.canChangeJoinMode {
@@ -558,6 +593,9 @@ struct TeamDetailLiveView: View {
                 }
             }
             .padding(.top, 14)
+        }
+        if team.leader, team.phase == .recruiting, applicants != nil {
+            applicantsBlock(team, openSeats: open)
         }
         L10TeamSectionTitle(title: CheinCopy(zh: "队伍成员", en: "Team members"))
         L10TeamCard {
@@ -619,6 +657,111 @@ struct TeamDetailLiveView: View {
 }
 
 extension TeamDetailLiveView {
+    /// team.js:165–167: 入队申请 · n, rows with picture, name, message, 拒绝 / 同意; 暂无申请; a failed read says so with 重试.
+    @ViewBuilder
+    fileprivate func applicantsBlock(_ team: L10TeamDetailData, openSeats: Int) -> some View {
+        let count: Int = applicantCount ?? 0
+        L10TeamSectionTitle(title: CheinCopy(zh: count > 0 ? "入队申请 · \(count)" : "入队申请",
+                                             en: count > 0 ? "Join requests · \(count)" : "Join requests"))
+        switch applicants {
+        case .failed?:
+            L10InlineError(title: CheinCopy(zh: "加载失败", en: "Couldn’t load"), action: L10Word.retry,
+                           onAction: { Task { @MainActor in await loadApplicants() } })
+                .padding(.horizontal, CheinSpace.side)
+        case .loading?, nil:
+            L10TeamCard {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                    .padding(16)
+            }
+        case .empty?:
+            L10TeamCard {
+                L10Text(copy: CheinCopy(zh: "暂无申请", en: "No requests"), style: .subhead, color: CheinPaper.ink3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+            }
+        case .loaded(let rows)?:
+            L10TeamCard {
+                ForEach(rows) { person in
+                    applicantRow(person, openSeats: openSeats)
+                    if person.id != rows.last?.id { L10TeamDivider() }
+                }
+            }
+        }
+    }
+
+    fileprivate func applicantRow(_ person: L10TeamApplicantData, openSeats: Int) -> some View {
+        let busy: Bool = handling.contains(person.id)
+        return HStack(alignment: .center, spacing: 14) {
+            CheinRemotePicture(url: person.avatar, label: nil) { _ in
+                L10Avatar(name: person.name, diameter: 38)
+            }
+            .frame(width: 38, height: 38)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                L10Text(copy: CheinCopy(zh: person.name, en: person.name), style: .subhead, weight: .semibold)
+                if unconfirmed.contains(person.id) {
+                    L10Text(copy: CheinCopy(zh: "结果待确认", en: "Result pending"), style: .footnote, color: CheinColor.warning)
+                }
+                if let message = person.message, !message.isEmpty {
+                    L10Text(copy: CheinCopy(zh: "“\(message)”", en: "“\(message)”"), style: .footnote, color: CheinPaper.ink3)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) {
+                L10TeamPill(title: CheinCopy(zh: "拒绝", en: "Decline"), kind: .danger, enabled: !busy && !writing,
+                            accessibility: CheinCopy(zh: "拒绝 \(person.name)", en: "Decline \(person.name)")) {
+                    confirmReject = person
+                }
+                L10TeamPill(title: CheinCopy(zh: "同意", en: "Approve"), enabled: openSeats > 0 && !busy && !writing, busy: busy,
+                            accessibility: CheinCopy(zh: "同意 \(person.name)", en: "Approve \(person.name)")) {
+                    Task { @MainActor in await answer(person, approve: true) }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    fileprivate func loadApplicants() async {
+        guard let team = loadedTeam, team.leader, team.phase == .recruiting else {
+            applicants = nil
+            return
+        }
+        if applicants == nil { applicants = .loading }
+        let read: CheinLoad<[L10TeamApplicantData]>? = await live.teamApplicants(teamID: team.id)
+        applicants = read
+    }
+
+    /// 同意 / 拒绝: the row goes only on the server's answer, then the team and the list are read again; a lost answer
+    /// keeps the row with 结果待确认.
+    fileprivate func answer(_ person: L10TeamApplicantData, approve: Bool) async {
+        guard !handling.contains(person.id) else { return }
+        handling.insert(person.id)
+        message = nil
+        let result: L10TeamWriteResult = await live.handleApplicant(teamID: teamID, memberID: person.id, approve: approve)
+        handling.remove(person.id)
+        switch result {
+        case .done:
+            unconfirmed.remove(person.id)
+            session.feel(.success)
+            session.say(approve ? CheinCopy(zh: "已同意 \(person.name) 入队", en: "Approved \(person.name)")
+                                : CheinCopy(zh: "已拒绝 · 这条申请已处理", en: "Declined · Request handled"), lang)
+            await reload()
+            await loadApplicants()
+        case .unknown:
+            unconfirmed.insert(person.id)
+            session.feel(.warning)
+            await loadApplicants()
+        case .signedOut:
+            router.to(CheinLink.to("login"))
+        default:
+            message = L10LiveCopy.writeFailure(result).text(lang)
+            session.feel(.error)
+        }
+    }
+
     /// 公开招募 on / off: the switch follows the server, so the page reads again after an acknowledged change.
     fileprivate func setRecruiting(_ on: Bool) async {
         guard !writing else { return }

@@ -117,6 +117,18 @@ private final class L10TeamsLiveScript: L10TeamsData {
     func disbandTeam(id: Int) async -> L10TeamWriteResult { await pause(); return .done }
     func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult { await pause(); return .done }
 
+    func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>? {
+        await pause()
+        return .loaded([
+            L10TeamApplicantData(id: 611, name: "阿柚", avatar: nil, message: "我一个人，想找队伍一起走",
+                                 appliedAt: Date(timeIntervalSinceNow: -12 * 60)),
+            L10TeamApplicantData(id: 612, name: "周一一", avatar: nil, message: nil,
+                                 appliedAt: Date(timeIntervalSinceNow: -2 * 3600))
+        ])
+    }
+
+    func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult { await pause(); return .done }
+
     /// A short wait, so the pictures show the loaded page after the page's own loading state.
     private func pause() async { try? await Task.sleep(nanoseconds: 250_000_000) }
 }

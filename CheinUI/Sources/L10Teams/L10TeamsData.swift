@@ -377,10 +377,34 @@ public protocol L10TeamsData: AnyObject {
     func disbandTeam(id: Int) async -> L10TeamWriteResult
     /// The leader switches 公开招募 (`TeamAction.changeJoinMode`). `.done` only on the server's acknowledgement.
     func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult
+    /// `POST /api/team/applications {teamId}` for a team the viewer leads. Nil: the block is not offered here (no session
+    /// lane, or the routes are not admitted for this market), and nothing is requested.
+    func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>?
+    /// 同意 / 拒绝 one applicant (`api/team/command` action handle). `.done` only when the server says APPLIED.
+    func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult
 }
 
 public extension L10TeamsData {
     /// A source without leader writes: nothing is sent.
     func disbandTeam(id: Int) async -> L10TeamWriteResult { .notSent }
     func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult { .notSent }
+    func teamApplicants(teamID: Int) async -> CheinLoad<[L10TeamApplicantData]>? { nil }
+    func handleApplicant(teamID: Int, memberID: Int, approve: Bool) async -> L10TeamWriteResult { .notSent }
+}
+
+/// One open join request (`/api/team/applications` row: memberId, memberName, memberAvatar, applyMessage, appliedAt).
+public struct L10TeamApplicantData: Sendable, Equatable, Identifiable {
+    public let id: Int
+    public let name: String
+    public let avatar: URL?
+    public let message: String?
+    public let appliedAt: Date?
+
+    public init(id: Int, name: String, avatar: URL?, message: String?, appliedAt: Date?) {
+        self.id = id
+        self.name = name
+        self.avatar = avatar
+        self.message = message
+        self.appliedAt = appliedAt
+    }
 }
