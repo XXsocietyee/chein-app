@@ -279,6 +279,7 @@ struct ComplaintPage: View {
             Image(systemName: "exclamationmark.triangle")
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.destructive)
+                .accessibilityHidden(true)
             Text((liveFailure ?? CheinCopy(zh: "投诉没有提交：网络超时", en: "Complaint not submitted: network timeout")).text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
