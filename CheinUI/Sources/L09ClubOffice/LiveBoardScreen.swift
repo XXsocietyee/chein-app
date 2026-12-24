@@ -217,15 +217,17 @@ struct LiveBoardScreen: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
             }
-            if let title = board.title, live != nil {
-                // Live: the board names no theme id, so the title is not a link.
+            if let title = board.title, live != nil, board.topicID == nil {
+                // Live without the theme's id: the title is not a link.
                 Text(title)
                     .font(.chein(.subhead, weight: .medium))
                     .lineLimit(1)
                     .foregroundStyle(CheinColor.textSecondary)
             } else if let title = board.title {
-                // `.tsb-topic` → the topic page.
-                Button { office.open("club-topic-detail") } label: {
+                // `.tsb-topic` → the topic page, with the theme's real id when live.
+                Button {
+                    office.open(board.topicID.map { (id: Int) -> String in CheinLink.to("club-topic-detail") + "?topicId=\(id)" } ?? "club-topic-detail")
+                } label: {
                     HStack(spacing: 3) {
                         Text(title)
                             .font(.chein(.subhead, weight: .medium))

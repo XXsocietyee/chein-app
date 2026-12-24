@@ -77,7 +77,8 @@ enum L09LiveBoardMap {
             stopGlyphs: glyphs,
             teams: teams,
             checkedIn: readiness["checkedInMembers"].tolerantInteger ?? readiness["arrived"].tolerantInteger,
-            expected: readiness["expectedMembers"].tolerantInteger ?? readiness["expected"].tolerantInteger
+            expected: readiness["expectedMembers"].tolerantInteger ?? readiness["expected"].tolerantInteger,
+            topicID: (projection.club["topicId"].integer).flatMap { (id: Int) -> Int? in id > 0 ? id : nil }
         )
     }
 

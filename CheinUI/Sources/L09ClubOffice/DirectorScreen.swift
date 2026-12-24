@@ -49,6 +49,12 @@ struct DirectorScreen: View {
     @State private var cancelled = false
     @Environment(\.office) private var office
     @Environment(\.officeParams) private var params
+
+    /// 编辑主题内容 with the session's real theme id when the link names one (#935 opens the live theme page).
+    private var themeLink: String {
+        guard let topicID = L09Params.int(params, "topicId") else { return "club-topic-detail" }
+        return CheinLink.to("club-topic-detail") + "?topicId=\(topicID)"
+    }
     @Environment(\.cheinLang) private var lang
 
     init(state: String) {
@@ -263,7 +269,8 @@ struct DirectorScreen: View {
                     ])
                 }
                 L09DirSection(title: CheinCopy(zh: "主题", en: "Theme"))
-                L09DirThemeCard(activity: activity) { office.open("club-topic-story") }
+                // club-topic-story has no live page: the card opens it only in the review host.
+                L09DirThemeCard(activity: activity) { if CheinData.samplesAllowed { office.open("club-topic-story") } }
                 if !activity.slots.isEmpty {
                     L09DirSection(title: CheinCopy(zh: "接下来", en: "Up next"))
                     L09DirNextCard(slots: activity.slots)
@@ -518,8 +525,10 @@ struct DirectorScreen: View {
         case .more:
             OfficeTallSheet(title: L09DirPill.more.title) {
                 VStack(spacing: 0) {
-                    L09DirRow(title: CheinCopy(zh: "编辑主题内容", en: "Edit theme content")) { sheet = nil; office.open("club-topic-detail") }
-                    L09DirRow(title: CheinCopy(zh: "剧情与玩法", en: "Story and play")) { sheet = nil; office.open("club-topic-story") }
+                    L09DirRow(title: CheinCopy(zh: "编辑主题内容", en: "Edit theme content")) { sheet = nil; office.open(themeLink) }
+                    if CheinData.samplesAllowed {
+                        L09DirRow(title: CheinCopy(zh: "剧情与玩法", en: "Story and play")) { sheet = nil; office.open("club-topic-story") }
+                    }
                     L09DirRow(title: CheinCopy(zh: "核销台账", en: "Redemption ledger")) { sheet = nil; office.open("club-checkin") }
                     L09DirRow(title: CheinCopy(zh: "场次管理", en: "Sessions"), value: CheinCopy(zh: "6 场", en: "6")) {
                         sheet = nil

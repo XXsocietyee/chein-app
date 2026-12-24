@@ -63,10 +63,13 @@ public struct L09LiveBoard: Sendable, Equatable {
     public let expected: Int?
     /// 20:46 — when the session ended (server text; nil when unknown).
     public let endedAt: String?
+    /// The session's theme (server `topicId`), so the title opens that theme; nil when the read carries none.
+    public let topicID: Int?
 
     public init(title: String?, running: Bool, ended: Bool, stopGlyphs: [String], teams: [L09BoardTeam],
-                checkedIn: Int?, expected: Int?, endedAt: String? = nil) {
+                checkedIn: Int?, expected: Int?, endedAt: String? = nil, topicID: Int? = nil) {
         self.endedAt = endedAt
+        self.topicID = topicID
         self.title = title
         self.running = running
         self.ended = ended

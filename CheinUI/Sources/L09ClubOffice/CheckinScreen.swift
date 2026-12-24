@@ -486,10 +486,8 @@ struct CheckinScreen: View {
         L09SettlementCard {
             Button {
                 if let topicID = person.topicID {
-                    // Live: the theme page (club-topic-detail has no live page).
-                    office.open(record == nil
-                        ? CheinLink.to("club-topic-detail") + "?topicId=\(topicID)"
-                        : CheinLink.to("topic-detail") + "?id=\(topicID)&via=session")
+                    // The real theme id; club-topic-detail opens the live theme page (#935).
+                    office.open(CheinLink.to("club-topic-detail") + "?topicId=\(topicID)")
                 }
             } label: {
                 HStack(alignment: .center, spacing: CheinRadius.s) {
