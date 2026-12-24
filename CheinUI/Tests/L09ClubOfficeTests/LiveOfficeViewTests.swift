@@ -77,4 +77,27 @@ import Testing
         #expect(moment?.hasClock == false)
         #expect(L09OfficeTime.fullText("2026-08-31", zone: TimeZone(identifier: "America/New_York")!) == "2026-08-31")
     }
+
+    // MARK: club-customers / club-customer-detail
+
+    @Test func customerRowOpensTheDetailInItsClub() {
+        #expect(L09CustomersLive.detailLink(memberID: 5301, clubID: 9201).hasSuffix("?memberId=5301&clubId=9201"))
+    }
+
+    @Test func customerRowKeepsTheServersPicture() {
+        let row: L09LiveCustomer = L09LiveCustomer(id: 1, displayName: "林夏", hasRemark: false, pendingCount: 0, pendingTopic: nil,
+                                                   verifiedCount: 3, lastVisit: "08-31", subText: nil, avatarURL: "https://example.invalid/a.jpg")
+        #expect(L09CustomersLive.customer(row).avatarURL == "https://example.invalid/a.jpg")
+    }
+
+    @Test func paidHeroGroupsThousandsAsTheHTML() {
+        #expect(L09CustomersLive.hero("¥1280").value == "1,280")
+        #expect(L09CustomersLive.hero("¥1280").currency == "¥")
+        #expect(L09CustomersLive.hero("¥1234567.50").value == "1,234,567.50")
+        #expect(L09CustomersLive.hero("¥128").value == "128")
+    }
+
+    @Test func contactedRecordUsesThePagesWord() {
+        #expect(L09CustomersLive.status("CONTACTED").0.zh == "已接洽")
+    }
 }

@@ -130,7 +130,7 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
         return .loaded(L09LiveCustomerDetail(
             memberID: row.id, displayName: row.displayName, phoneText: "137****4408", callURL: nil, lastMonth: 12,
             lastDay: 13, remark: row.hasRemark ? row.subText : nil, paidAmountText: "¥128.00", arrivedCount: row.verifiedCount,
-            pendingCount: row.pendingCount, refundedCount: 0, records: [], tags: [], canEdit: true
+            pendingCount: row.pendingCount, refundedCount: 0, records: [], tags: [], canEdit: true, avatarURL: row.avatarURL
         ))
     }
 
@@ -141,7 +141,7 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
                 memberID: old.memberID, displayName: old.displayName, phoneText: old.phoneText, callURL: old.callURL,
                 lastMonth: old.lastMonth, lastDay: old.lastDay, remark: remark, paidAmountText: old.paidAmountText,
                 arrivedCount: old.arrivedCount, pendingCount: old.pendingCount, refundedCount: old.refundedCount,
-                records: old.records, tags: tags, canEdit: old.canEdit
+                records: old.records, tags: tags, canEdit: old.canEdit, avatarURL: old.avatarURL
             )
         }
         return .saved
@@ -256,31 +256,31 @@ final class L09OfficeLiveSample: L09ClubOfficeData, L09CheckinData, L09Customers
 
     private static let customers: [L09LiveCustomer] = [
         L09LiveCustomer(id: 5301, displayName: "沈知微", hasRemark: true, pendingCount: 0, pendingTopic: nil, verifiedCount: 6,
-                        lastVisit: "12-20", subText: "老朋友，喜欢夜场，常带同事来"),
+                        lastVisit: "12-20", subText: "老朋友，喜欢夜场，常带同事来", avatarURL: "clubs-b/memoji-2.webp"),
         L09LiveCustomer(id: 5304, displayName: "Ethan Liu", hasRemark: false, pendingCount: 2, pendingTopic: "外滩夜行 · 霓虹拾光",
-                        verifiedCount: 1, lastVisit: "12-13", subText: "186****3321"),
+                        verifiedCount: 1, lastVisit: "12-13", subText: "186****3321", avatarURL: "clubs-b/memoji-1.webp"),
         L09LiveCustomer(id: 5305, displayName: "周予安", hasRemark: false, pendingCount: 0, pendingTopic: nil, verifiedCount: 4,
-                        lastVisit: "12-13", subText: "138****5621"),
+                        lastVisit: "12-13", subText: "138****5621", avatarURL: "clubs-b/memoji-3.webp"),
         L09LiveCustomer(id: 5306, displayName: "Chloe Wang", hasRemark: true, pendingCount: 1, pendingTopic: "苏州河夜航",
-                        verifiedCount: 2, lastVisit: "12-06", subText: "需要英文讲解"),
+                        verifiedCount: 2, lastVisit: "12-06", subText: "需要英文讲解", avatarURL: "avatar.jpg"),
         L09LiveCustomer(id: 5307, displayName: "陆一鸣", hasRemark: false, pendingCount: 0, pendingTopic: nil, verifiedCount: 1,
                         lastVisit: "11-29", subText: "139****0218"),
         L09LiveCustomer(id: 5308, displayName: "许嘉禾", hasRemark: false, pendingCount: 0, pendingTopic: nil, verifiedCount: 3,
-                        lastVisit: "11-22", subText: "135****7710"),
+                        lastVisit: "11-22", subText: "135****7710", avatarURL: "clubs-b/d_profile.webp"),
         L09LiveCustomer(id: 5309, displayName: "Leo Zhang", hasRemark: true, pendingCount: 0, pendingTopic: nil, verifiedCount: 1,
-                        lastVisit: "11-15", subText: "带孩子参加，注意步行距离")
+                        lastVisit: "11-15", subText: "带孩子参加，注意步行距离", avatarURL: "clubs-b/memoji-1.webp")
     ]
 
     private static let detail = L09LiveCustomerDetail(
         memberID: memberID, displayName: "沈知微", phoneText: "139****2716", callURL: nil, lastMonth: 12, lastDay: 20,
-        remark: "老朋友，喜欢夜场，常带同事来", paidAmountText: "¥1,024.00", arrivedCount: 6, pendingCount: 0, refundedCount: 1,
+        remark: "老朋友，喜欢夜场，常带同事来", paidAmountText: "¥1024", arrivedCount: 6, pendingCount: 0, refundedCount: 1,
         records: [
             L09LiveCustomerRecord(id: "r1", topicID: 5101, title: "外滩夜行 · 霓虹拾光", month: 12, day: 20, status: "VERIFIED"),
             L09LiveCustomerRecord(id: "r2", topicID: 5102, title: "苏州河夜航", month: 12, day: 6, status: "VERIFIED"),
             L09LiveCustomerRecord(id: "r3", topicID: 5101, title: "外滩夜行 · 霓虹拾光", month: 11, day: 29, status: "REFUNDED"),
             L09LiveCustomerRecord(id: "r4", topicID: 5103, title: "武康路梧桐慢走", month: 11, day: 15, status: "VERIFIED")
         ],
-        tags: ["回头客", "夜场", "团建"], canEdit: true
+        tags: ["回头客", "夜场", "团建"], canEdit: true, avatarURL: "clubs-b/memoji-2.webp"
     )
 
     private static let govMembers: [L09GovMember] = [
