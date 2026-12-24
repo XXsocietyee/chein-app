@@ -367,6 +367,9 @@ struct U3PostWhoRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L06PressStyle())
+            // threads.js `.th2-ecol .who` is one 15 px line with the text right under it: the 44 pt target stays,
+            // but takes no more room than the line (it pushed 有什么新鲜事？ 11 pt down).
+            .padding(.vertical, -(CheinHit.minimum - 20) / 2)
             .accessibilityIdentifier("post-compose.destination")
         }
     }
