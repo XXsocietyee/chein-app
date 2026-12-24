@@ -239,14 +239,17 @@ struct CityStampPage: View {
                 Spacer()
                 shutter
                 Spacer()
-                // Reference: a plain camera glyph, no disc, on the finder's right.
-                L04Hit(haptic: .light) { session.say(L04Copy.flipped) } label: {
-                    Image(systemName: "camera.fill")
-                        .font(.chein(.footnote, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                // Reference: a plain camera glyph, no disc, on the finder's right. L04-1: only where samples are; the
+                // live finder is a still frame and the system camera the shutter opens has its own flip.
+                if live == nil {
+                    L04Hit(haptic: .light) { session.say(L04Copy.flipped) } label: {
+                        Image(systemName: "camera.fill")
+                            .font(.chein(.footnote, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    .accessibilityLabel(Text(L04Copy.c("翻转", "Flip").text(lang)))
                 }
-                .accessibilityLabel(Text(L04Copy.c("翻转", "Flip").text(lang)))
             }
             .padding(.horizontal, CheinRadius.s)
         }

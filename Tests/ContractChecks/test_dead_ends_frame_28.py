@@ -46,6 +46,11 @@ class DeadEndsFrame28(unittest.TestCase):
         self.assertIn('if session.statusOpen && L01Presence.offered {', avatar)
         self.assertIn('if account != .signedOut && L01Presence.offered {', avatar)
 
+    def test_l04_1_flip_only_where_samples_are(self):
+        page = read('CheinUI/Sources/L04Passport/CityStampPage.swift')
+        controls = between(page, 'private var cameraControls: some View {', 'private func pad(')
+        self.assertIn('if live == nil {\n                    L04Hit(haptic: .light) { session.say(L04Copy.flipped) }', controls)
+
 
 if __name__ == '__main__':
     unittest.main()
