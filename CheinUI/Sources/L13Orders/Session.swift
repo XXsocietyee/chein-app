@@ -84,6 +84,8 @@ final class L13Session: ObservableObject {
     @Published var orders: [L13Order]
     /// Live wallet tickets and coupons; nil until read (and always nil without a live provider).
     @Published var liveTickets: [L13Ticket]?
+    /// The last wallet read showed seats over a failed own read (already said once by `l13LoadTickets`).
+    var liveTicketsOwnFailed = false
     @Published var liveCoupons: [L13Coupon]?
 
     convenience init() {
@@ -157,6 +159,8 @@ final class L13Session: ObservableObject {
         }
         Task { @MainActor in
             let next = await self.l13LoadTickets(data)
+            // Seats over a failed own read: 刷新失败 was said; 票夹已是最新 would contradict it.
+            if self.liveTicketsOwnFailed { return }
             if Self.walletRefreshSucceeded(next) {
                 self.toast(L13Copy.walletFresh, haptic: .success)
             } else {

@@ -522,6 +522,7 @@ struct L13TicketWalletView: View {
             live = focus == nil ? "loading" : "focus-loading"
         }
         let next: String = await session.l13LoadTickets(data)
+        guard next != "cancelled" else { return }
         if shown && next == "error" {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return
@@ -556,6 +557,7 @@ struct L13TicketWalletView: View {
         guard let data = session.data else { return }
         let keep: String? = live == "normal" ? current?.id : nil
         let next: String = await session.l13LoadTickets(data)
+        guard next != "cancelled" else { return }
         guard next != "error" else {
             session.toast(L13Copy.refreshFailedRetry, haptic: .error)
             return

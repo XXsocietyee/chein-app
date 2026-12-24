@@ -121,18 +121,54 @@ final class L13OrdersLive: L13OrdersData {
     // MARK: Tickets
 
     func tickets() async -> CheinLoad<[L13Ticket]> {
-        guard let session else { return .failed(message: L13LiveText.unavailable) }
+        await wallet().load
+    }
+
+    /// 票夹: the own tickets (`ticketWalletReader`) and the claimed companion seats (`WalletSeatInvitationSource`,
+    /// the old wallet's two requests with the same token) read at the same time, merged by `L13WalletMerge`.
+    func wallet() async -> L13WalletRead {
+        guard let session else { return L13WalletRead(load: .failed(message: L13LiveText.unavailable), ownFailed: false) }
+        let reader = session.ticketWalletReader
+        let source = seatSource(session)
+        async let seatRows: [WalletSeatInvitation] = Self.readSeats(source)
+        let own: Result<[TicketWalletTicket], Error>
         do {
-            let snapshot = try await session.ticketWalletReader.ticketWallet()
-            // MP 票夹 F13: usable tickets, plus refunding ones (shown locked); upcoming ones last.
-            let held = snapshot.tickets.filter { $0.isWalletUsable || $0.isRefunding }
-            let ordered = held.filter { !$0.isUpcoming } + held.filter { $0.isUpcoming }
-            if ordered.isEmpty { return .empty }
-            let mapped: [L13Ticket] = ordered.map { L13LiveMap.ticket($0) }
-            return .loaded(mapped)
+            own = .success(try await reader.ticketWallet().tickets)
         } catch {
-            return .failed(message: L13LiveText.message(error))
+            own = .failure(error)
         }
+        guard !Task.isCancelled else { return L13WalletRead(load: .loading, ownFailed: false) }
+        let claimed = await seatRows
+        guard !Task.isCancelled else { return L13WalletRead(load: .loading, ownFailed: false) }
+        let seats: [L13Ticket] = claimed.map { L13LiveMap.seat($0) }
+        switch own {
+        case .success(let rows):
+            // MP 票夹 F13: usable tickets, plus refunding ones (shown locked); seats next; upcoming ones last.
+            let held = rows.filter { $0.isWalletUsable || $0.isRefunding }
+            let usable: [L13Ticket] = held.filter { !$0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            let upcoming: [L13Ticket] = held.filter { $0.isUpcoming }.map { L13LiveMap.ticket($0) }
+            return L13WalletMerge.merge(usable: usable, upcoming: upcoming, ownFailure: nil, seats: seats)
+        case .failure(let error):
+            return L13WalletMerge.merge(usable: [], upcoming: [], ownFailure: L13LiveText.message(error), seats: seats)
+        }
+    }
+
+    /// A failed or missing seat read is no seats (the source never throws).
+    private nonisolated static func readSeats(_ read: L13SeatRead?) async -> [WalletSeatInvitation] {
+        guard let read else { return [] }
+        return await read.load()
+    }
+
+    /// The old wallet's gate (`TicketWalletView.loadCompanions`): signed in, a valid token, a configured base.
+    /// Nil reads no seats.
+    private func seatSource(_ session: AppSession) -> L13SeatRead? {
+        guard session.ticketWalletReader.isAuthenticated,
+              let token = session.token, AuthRequestBuilder.isValidToken(token),
+              let base = session.currentRuntimeDependencyContext?.baseURL,
+              let configuration = try? APIConfiguration(baseURL: base) else { return nil }
+        return L13SeatRead(
+            source: WalletSeatInvitationSource(configuration: configuration, transport: session.runtimeHTTPTransport),
+            token: token)
     }
 
     func entryCode(ticketID: String) async -> L13EntryCode {
@@ -190,6 +226,16 @@ final class L13OrdersLive: L13OrdersData {
         let reader = session.accountCollectionReader
         guard reader.isAuthenticated, reader.isConfigured else { return nil }
         return L13CouponCodeLive(model: session.makeCouponCodeCoordinator(historyID: number))
+    }
+}
+
+/// One claimed-seat read: the source and the token it was built with.
+struct L13SeatRead {
+    let source: WalletSeatInvitationSource
+    let token: String
+
+    func load() async -> [WalletSeatInvitation] {
+        await source.load(token: token)
     }
 }
 
@@ -429,6 +475,22 @@ enum L13LiveMap {
             completed: row.clearedFlag == true,
             noGame: activity,
             play: playParams(row))
+    }
+
+    /// A claimed companion seat (MP 同伴席位 card): the seat's title, no order behind it.
+    static func seat(_ row: WalletSeatInvitation) -> L13Ticket {
+        L13Ticket(
+            id: "seat-" + row.invitationID,
+            title: text(row.title),
+            subtitle: CheinCopy(zh: "同伴席位", en: "Companion seat"),
+            tag: nil,
+            expiry: nil,
+            tone: row.ownerType == 2 ? .info : .warn,
+            team: nil,
+            orderID: "",
+            locked: false,
+            completed: false,
+            noGame: false)
     }
 
     /// The same vetted registration facts as `TicketWalletPlayEntry.entry`; anything else opens no real play.
