@@ -198,5 +198,19 @@ class RefundTicketLineWrapsTests(unittest.TestCase):
         self.assertNotIn('.lineLimit(1)', line)
 
 
+class CouponFactsStackAtLargestTextTests(unittest.TestCase):
+    """No. 15: coupon-detail 有效期 / 券号 stack and show the whole value at accessibility sizes."""
+
+    def test_facts_switch_layout_and_keep_the_whole_value(self):
+        coupons = read('CouponViews.swift')
+        ticket = body(coupons, 'private func couponTicket(_ coupon: L13Coupon) -> some View {', 'private var codeStub')
+        self.assertIn('? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))', ticket)
+        self.assertIn(': AnyLayout(HStackLayout(alignment: .top, spacing: 12))', ticket)
+        fact = body(coupons, 'private func couponFact(_ label: CheinCopy, _ value: String) -> some View {', '\n    }\n')
+        self.assertIn('.lineLimit(typeSize.isAccessibilitySize ? nil : 1)', fact)
+        self.assertIn('.minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)', fact)
+        self.assertNotIn('.lineLimit(1)', fact)
+
+
 if __name__ == '__main__':
     unittest.main()

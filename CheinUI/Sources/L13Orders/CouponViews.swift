@@ -542,8 +542,11 @@ struct L13CouponDetailView: View {
                     .foregroundStyle(CheinPaper.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 if until != nil || coupon.number != nil {
-                    // 有效期 · 券号 side by side, as the ticket's 票种 · 有效期.
-                    HStack(alignment: .top, spacing: 12) {
+                    // 有效期 · 券号 side by side, as the ticket's 票种 · 有效期; stacked at largest text.
+                    let facts = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                        : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                    facts {
                         if let until { couponFact(L13ParityCopy.validUntil, until) }
                         if let number = coupon.number { couponFact(L13ParityCopy.couponNumber, number) }
                     }
@@ -600,11 +603,13 @@ struct L13CouponDetailView: View {
             Text(label.text(lang))
                 .font(.chein(.caption))
                 .foregroundStyle(CheinPaper.ink3)
+            // Largest text: the whole value, no shrink (as `ticketFact`).
             Text(value)
                 .font(.callout.weight(.semibold))
                 .foregroundStyle(CheinPaper.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
