@@ -631,8 +631,10 @@ struct RegistrationSheetView: View {
         let options = RegistrationPayMethod.options(market: payMethodMarket,
                                                     applePayAvailable: ApplePayStripeAuthorizer.canMakePayments,
                                                     paymentChannels: flow.quoteState.quoteValue?.paymentChannels)
-        if let payMethod, options.contains(payMethod) { return payMethod }
-        return options.first
+        let picked: RegistrationPayMethod?
+        if let payMethod, options.contains(payMethod) { picked = payMethod } else { picked = options.first }
+        guard let picked else { return nil }
+        return Self.skippingMissingWeChat(picked, options: payOptions, weChatOpens: weChatOpens)
     }
 
     private var payMethodMarket: RegionalMarket? {
@@ -695,10 +697,32 @@ struct RegistrationSheetView: View {
     }
     /// The "Pay with" row's method, also read by the pay step (`registrationPayMethodChoice`).
     private var effectivePayMethod: RegistrationPayMethod {
-        RegistrationPayMethod.effective(selection: payMethod, market: payMethodMarket,
-                                        applePayAvailable: ApplePayStripeAuthorizer.canMakePayments,
-                                        alipayOffered: alipayOffered,
-                                        paymentChannels: flow.quoteState.quoteValue?.paymentChannels)
+        let base = RegistrationPayMethod.effective(selection: payMethod, market: payMethodMarket,
+                                                   applePayAvailable: ApplePayStripeAuthorizer.canMakePayments,
+                                                   alipayOffered: alipayOffered,
+                                                   paymentChannels: flow.quoteState.quoteValue?.paymentChannels)
+        return Self.skippingMissingWeChat(base, options: payOptions, weChatOpens: weChatOpens)
+    }
+    /// ui-3: the WeChat row stays visible and off while WeChat cannot open; another offered method takes its place.
+    static func skippingMissingWeChat(_ method: RegistrationPayMethod, options: [RegistrationPayMethod],
+                                      weChatOpens: Bool) -> RegistrationPayMethod {
+        guard method == .wechatPay, !weChatOpens, let other = options.first(where: { $0 != .wechatPay }) else { return method }
+        return other
+    }
+    /// WeChat is installed and new enough (the session's hand-off); fixtures without a hand-off count as open.
+    private var weChatOpens: Bool { appPay.map { $0.isAvailable() } ?? true }
+    /// The methods of the Pay with row for this order.
+    private var payOptions: [RegistrationPayMethod] {
+        RegistrationPayMethod.options(market: payMethodMarket, applePayAvailable: ApplePayStripeAuthorizer.canMakePayments,
+                                      alipayReady: alipayOffered, paymentChannels: flow.quoteState.quoteValue?.paymentChannels)
+    }
+    /// ui-3: WeChat is the only way to pay this order and cannot open, so the main button is off and the dock says why.
+    private var weChatOnlyAndMissing: Bool {
+        let price = RegistrationCheckoutPayUX.payWithRowPrice(ticketPrice: flow.selectedTicket?.price, quoteEnabled: flow.quoteEnabled,
+                                                              quoteReceived: flow.quoteState.quoteValue != nil,
+                                                              quotePayAmount: flow.quoteState.quoteValue?.payAmount)
+        guard paymentsOpen, !weChatOpens, (price ?? .zero) > .zero else { return false }
+        return !payOptions.isEmpty && payOptions.allSatisfy { $0 == .wechatPay }
     }
     private func payWithLabel(amount: Decimal, currency: String?) -> String {
         let text = RegistrationUIMoney.display(amount, locale: locale,
@@ -786,7 +810,11 @@ struct RegistrationSheetView: View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             // Sweep 04:50: the reason sits above the disabled button, never as the button label.
             // The submit-failure banner already shows its own line.
-            if let reason = footnoteReason(copy), reason != submitFailure?.subtitle {
+            if weChatOnlyAndMissing {
+                // ui-3: the same few words as the Pay with row.
+                L11LiveDockLine(PlayCloseCopy.text("未安装微信", "WeChat not installed", locale), symbol: "exclamationmark.triangle")
+                    .accessibilityIdentifier("registration.form.weChatMissing")
+            } else if let reason = footnoteReason(copy), reason != submitFailure?.subtitle {
                 L11LiveDockLine(reason,
                                 actionTitle: quoteRetryOffered ? appLocalized("registration.sheet.refetchPrice", locale: locale) : nil,
                                 action: quoteRetryAction())
@@ -797,10 +825,12 @@ struct RegistrationSheetView: View {
         CurA11yActions {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let blocked = flow.confirmationBlock != nil
+                let off = blocked || weChatOnlyAndMissing
                 let title = submitLabelText(copy, blocked: blocked) ?? appLocalized("registration.form.review", locale: locale)
-                L11LiveDockButton(title, enabled: !blocked, busy: submitPhase == .working) {
+                L11LiveDockButton(title, enabled: !off, busy: submitPhase == .working) {
                     focusedField = nil
                     if blocked { blockedTaps += 1; return }
+                    if off { return }
                     if flow.prepareConfirmation() {
                         if paymentsOpen,
                            flow.confirmation?.quote.requiresNonRefundableConfirmation == true,
@@ -813,6 +843,7 @@ struct RegistrationSheetView: View {
                 }
                 // MP baoming.wxml:329 `disabled="{{!canPay}}"`: blocked is the whole button at 38 %; the reason sits above.
                 .disabled(blocked)
+                .disabled(weChatOnlyAndMissing)
                 .cyHaptic(.warning, trigger: blockedTaps)
                 .onChange(of: blockedTaps) { _, _ in toastMessage = blockReason(copy) }
                 .accessibilityHint(blockReason(copy) ?? "")

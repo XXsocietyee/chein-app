@@ -46,6 +46,21 @@ class WeChatMissingTests(unittest.TestCase):
         self.assertIn("weChatOpens: appPay.map { $0.isAvailable() } ?? true", sheet)
         self.assertIn("@Environment(\\.registrationAppPay) private var appPay", sheet)
 
+    def test_only_wechat_and_missing_turns_the_button_off(self):
+        sheet = read("App/RegistrationSheetView.swift")
+        gate = sheet.split("private var weChatOnlyAndMissing: Bool {")[1].split("private func payWithLabel")[0]
+        self.assertIn("guard paymentsOpen, !weChatOpens, (price ?? .zero) > .zero else { return false }", gate)
+        self.assertIn("payOptions.allSatisfy { $0 == .wechatPay }", gate)
+        self.assertIn("let off = blocked || weChatOnlyAndMissing", sheet)
+        self.assertIn("L11LiveDockButton(title, enabled: !off, busy: submitPhase == .working)", sheet)
+        self.assertIn(".disabled(weChatOnlyAndMissing)", sheet)
+        self.assertIn('L11LiveDockLine(PlayCloseCopy.text("未安装微信", "WeChat not installed", locale)', sheet)
+        # The row stays visible and off: the option is listed, disabled, and cannot be chosen.
+        section = read("App/RegistrationPayMethodSection.swift")
+        self.assertEqual(section.count(".disabled(channel == .wechatPay && !weChatOpens)"), 2)
+        self.assertIn("if next == .wechatPay && !weChatOpens { return }", section)
+        self.assertIn("return Self.skippingMissingWeChat(base, options: payOptions, weChatOpens: weChatOpens)", sheet)
+
     def test_swift_tests_cover_both_paths(self):
         core = read("Tests/CoreTests/WeChatSDKPaymentAdapterTests.swift")
         self.assertIn("func testMissingWeChatIsNotStartedAndSendsNothing()", core)
@@ -53,6 +68,7 @@ class WeChatMissingTests(unittest.TestCase):
         app = read("Tests/AppUnitTests/WeChatNativePaymentDriverTests.swift")
         self.assertIn("func testRegistrationBridgeTreatsMissingWeChatAsNotStarted()", app)
         self.assertIn("func testRegistrationBridgeKeepsUnknownOnceWeChatTookTheOrder()", app)
+        self.assertIn("func testMissingWeChatGivesWayToAnotherOfferedMethod()", app)
 
 
 if __name__ == "__main__":

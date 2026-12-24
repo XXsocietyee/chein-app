@@ -40,6 +40,14 @@ import XCTest
         XCTAssertEqual(driver.sends, 1)
     }
 
+    /// ui-3: a WeChat that cannot open gives way to another offered method; alone, it stays WeChat (the button is off).
+    func testMissingWeChatGivesWayToAnotherOfferedMethod() {
+        XCTAssertEqual(RegistrationSheetView.skippingMissingWeChat(.wechatPay, options: [.wechatPay, .alipay], weChatOpens: false), .alipay)
+        XCTAssertEqual(RegistrationSheetView.skippingMissingWeChat(.wechatPay, options: [.wechatPay], weChatOpens: false), .wechatPay)
+        XCTAssertEqual(RegistrationSheetView.skippingMissingWeChat(.wechatPay, options: [.wechatPay, .alipay], weChatOpens: true), .wechatPay)
+        XCTAssertEqual(RegistrationSheetView.skippingMissingWeChat(.alipay, options: [.wechatPay, .alipay], weChatOpens: false), .alipay)
+    }
+
     private static let parameters = ["appId": "wxSynthetic", "partnerId": "12345", "prepayId": "synthetic-prepay",
                                      "nonceStr": "synthetic-nonce", "timeStamp": "123", "packageValue": "Sign=WXPay",
                                      "sign": "synthetic-signature"]

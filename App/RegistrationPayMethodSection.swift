@@ -29,12 +29,18 @@ struct RegistrationPayMethodSection: View {
     }
 
     private var current: RegistrationPayMethod {
-        if let selection, options.contains(selection) { return selection }
-        return options[0]
+        let picked: RegistrationPayMethod
+        if let selection, options.contains(selection) { picked = selection } else { picked = options[0] }
+        // ui-3: a WeChat that cannot open stays listed but off; another offered method is shown as chosen.
+        guard picked == .wechatPay, !weChatOpens, let other = options.first(where: { $0 != .wechatPay }) else { return picked }
+        return other
     }
 
     private var binding: Binding<RegistrationPayMethod> {
-        Binding(get: { current }, set: { selection = $0 })
+        Binding(get: { current }, set: { next in
+            if next == .wechatPay && !weChatOpens { return }
+            selection = next
+        })
     }
 
     private func name(_ channel: RegistrationPayMethod) -> String {
@@ -60,6 +66,7 @@ struct RegistrationPayMethodSection: View {
             Picker(selection: binding) {
                 ForEach(options, id: \.self) { channel in
                     Text(verbatim: name(channel)).tag(channel)
+                        .disabled(channel == .wechatPay && !weChatOpens)
                 }
             } label: {
                 Text("registration.payWith.label")
@@ -81,6 +88,7 @@ struct RegistrationPayMethodSection: View {
                 Picker(selection: binding) {
                     ForEach(options, id: \.self) { channel in
                         Text(verbatim: name(channel)).tag(channel)
+                        .disabled(channel == .wechatPay && !weChatOpens)
                     }
                 } label: {
                     Text("registration.payWith.label")
