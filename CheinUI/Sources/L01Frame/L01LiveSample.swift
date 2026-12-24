@@ -55,7 +55,9 @@ final class L01LiveSample: L01FrameData {
 
     func l01Posts() async -> CheinLoad<[L01LivePost]> { .loaded(posts(mine: false)) }
 
-    func l01OwnPosts() async -> CheinLoad<[L01LivePost]> { .loaded(Array(posts(mine: true).prefix(2))) }
+    func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts> {
+        .loaded(L01LiveOwnPosts(rows: Array(posts(mine: true).prefix(2)), hasMore: false))
+    }
 
     private func posts(mine: Bool) -> [L01LivePost] {
         [

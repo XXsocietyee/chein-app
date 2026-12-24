@@ -87,15 +87,16 @@ struct HomePage: View {
         .l01InviteBanner(isActive: isSample && state == "invite-banner")
         .cheinHaptic(.light, trigger: taps)
         .cheinHaptic(.success, trigger: retries)
+        // 首页 never waits for a location fix (indoors it can take long): it reads at once without a city and looks for
+        // the city beside it. A found city changes `cityKey`, and `onChange(of: cityKey)` reads the page again.
         .task {
             guard !isSample else { return }
-            if L01HomeCity.chosen(manualCity) == nil, locatedCity == nil, let data = L01Live.provider,
-               let found = await data.l01LocatedCity() {
-                // The city changes from none to the located one; `onChange(of: cityKey)` reads the page for it.
-                locatedCity = found
-                return
-            }
             await model.load(city: cityName, lang: lang)
+        }
+        .task {
+            guard !isSample, L01HomeCity.chosen(manualCity) == nil, locatedCity == nil, let data = L01Live.provider,
+                  let found = await data.l01LocatedCity(), !Task.isCancelled else { return }
+            locatedCity = found
         }
         .onChange(of: cityKey) { _, key in
             guard !isSample else { return }
@@ -629,8 +630,13 @@ final class L01HomeModel {
     var feedFailed: [Bool] = [false, false]
     private var nextPage = [1, 1]
     private var busy = [false, false]
+    /// The newest `load`: an older read that answers later (the first read without a city, then the located city's
+    /// read) never writes over a newer one.
+    private var generation = 0
 
     func load(city: String?, lang: CheinLang) async {
+        generation &+= 1
+        let mine = generation
         guard let data = L01Live.provider else {
             phase = "error"
             return
@@ -651,13 +657,14 @@ final class L01HomeModel {
         async let counts = data.l01HomeCounts()
         async let seals = data.l01StampSeals(limit: 12)
         let (recoLoad, nearLoad, monthLoad, countValue) = await (reco, near, month, counts)
-        if Task.isCancelled { return }
+        let sealsLoad = await seals
+        if Task.isCancelled || mine != generation { return }
         var next = L01HomeContent.empty
         if case .loaded(let rows) = recoLoad { next.reco = rows }
         if case .loaded(let rows) = nearLoad { next.nearby = rows }
         next.unread = countValue.unread
         next.tickets = countValue.tickets
-        next.pass = L01HomeContent.pass(month: monthLoad, seals: await seals, city: city, lang: lang)
+        next.pass = L01HomeContent.pass(month: monthLoad, seals: sealsLoad, city: city, lang: lang)
         content = next
         // A section that answered `.loading` (cancelled or not yet authorised) is not a failure.
         let failed: Bool = {

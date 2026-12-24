@@ -18,6 +18,8 @@ final class L01FrameLive: L01FrameData {
     }
 
     var l01IsSignedIn: Bool { session?.isSignedIn ?? false }
+    /// `AppSession.expireIfMatching` holds the pages before the account becomes nil.
+    var l01HoldsExpiredPages: Bool { session?.expiredPages.isHeld ?? false }
 
     // MARK: 俱乐部
 
@@ -115,17 +117,31 @@ final class L01FrameLive: L01FrameData {
 
     /// 主页 › 帖文 (decision 7, 12-24): the same reader as 个人主页's own posts (`L15AccountProfileLive.selfPosts`,
     /// `ProfileAuthorPostsRefreshController`), drawn with the feed's card.
-    func l01OwnPosts() async -> CheinLoad<[L01LivePost]> {
+    /// 主页 › 帖文 keeps one author-posts controller for the signed-in account, so 更多 adds the next page
+    /// (`ProfileAuthorPostsRefreshController.loadMore`, as the member profile does). Another account starts over.
+    private var ownPostsFeed: ProfileAuthorPostsRefreshController?
+    private var ownPostsFeedOwner: Int?
+
+    func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts> {
         guard let session, let owner = session.account?.id, owner > 0 else { return .failed(message: L01LiveFail.signedOut) }
         let accountReader: SocialAccountSessionReader = session.socialAccountReader
         let squareReader = session.squareReader
-        let controller = ProfileAuthorPostsRefreshController()
-        await controller.refresh(memberID: owner, accountReader: accountReader, squareReader: squareReader)
+        let controller: ProfileAuthorPostsRefreshController
+        if more, ownPostsFeedOwner == owner, let retained = ownPostsFeed {
+            controller = retained
+            await controller.loadMore(memberID: owner, accountReader: accountReader, squareReader: squareReader)
+        } else {
+            ownPostsFeed?.retire()
+            controller = ProfileAuthorPostsRefreshController()
+            ownPostsFeed = controller
+            ownPostsFeedOwner = owner
+            await controller.refresh(memberID: owner, accountReader: accountReader, squareReader: squareReader)
+        }
         guard controller.error == nil, session.account?.id == owner else { return .failed(message: "") }
         let context = ProfileAuthorPostsContext(memberID: owner, accountReader: accountReader, squareReader: squareReader)
         let posts: [SquarePost] = controller.visibleRows(for: context)
         let rows = posts.map { L01FrameLive.livePost($0, viewer: owner) }
-        return rows.isEmpty ? .empty : .loaded(rows)
+        return rows.isEmpty ? .empty : .loaded(L01LiveOwnPosts(rows: rows, hasMore: controller.pagination.hasMore))
     }
 
     // MARK: 模板

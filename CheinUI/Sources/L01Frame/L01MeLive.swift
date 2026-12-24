@@ -20,8 +20,11 @@ struct L01MeLive: View {
     /// Set only while the pass is for sale to this member (US App Store).
     @State private var pass: CheinPassEntry?
     /// 帖文 tab: the player's own published posts (the reader of 个人主页's posts); nil until the tab is first shown.
-    @State private var ownPosts: CheinLoad<[L01LivePost]>?
+    @State private var ownPosts: CheinLoad<L01LiveOwnPosts>?
     @State private var ownPostsOwner: Int?
+    @State private var readingMorePosts = false
+    /// The local posts' revision the list was read at: publishing or deleting a post reads it again.
+    @State private var ownPostsRevision = ""
 
     /// #Preview only: a loaded profile so the canvas shows the reference state without a provider.
     var previewProfile: L01LiveProfile?
@@ -72,10 +75,12 @@ struct L01MeLive: View {
                 await load()
             }
         }
-        .task(id: "\(account.id) \(session.meTab == 2)") {
+        .task(id: "\(account.id) \(session.meTab == 2) \(postsRevision)") {
             guard session.meTab == 2, previewProfile == nil else { return }
-            guard ownPosts == nil || ownPostsOwner != account.id else { return }
+            guard L01MePostsRead.needsRead(ownPosts, owner: ownPostsOwner, account: account.id, revision: postsRevision,
+                                          readAt: ownPostsRevision) else { return }
             ownPostsOwner = account.id
+            ownPostsRevision = postsRevision
             await loadPosts()
         }
         .task(id: account.id) {
@@ -86,6 +91,9 @@ struct L01MeLive: View {
     }
 
     private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
+
+    /// Changes when the player publishes or deletes a post in this run (`CheinPostSession`).
+    private var postsRevision: String { "\(session.posts.items.count)-\(session.posts.removed.count)" }
 
     private func load() async {
         guard let provider = L01Live.provider else {
@@ -98,14 +106,29 @@ struct L01MeLive: View {
         live = result
     }
 
+    /// The first page again. A read that was cancelled (tab left, page opened) leaves nothing behind, so the next
+    /// visit reads again instead of keeping the skeleton (`L01MePostsRead`).
     private func loadPosts() async {
         guard let provider = L01Live.provider else {
             ownPosts = .failed(message: "")
             return
         }
-        ownPosts = .loading
-        let result = await provider.l01OwnPosts()
-        guard !Task.isCancelled else { return }
+        if case .loaded? = ownPosts {} else { ownPosts = .loading }
+        let result = await provider.l01OwnPosts(more: false)
+        guard !Task.isCancelled else {
+            if case .loading? = ownPosts { ownPosts = nil }
+            return
+        }
+        ownPosts = result
+    }
+
+    /// The next page, when the last card appears. A failed or cancelled page keeps the rows already shown.
+    private func loadMorePosts() async {
+        guard !readingMorePosts, let provider = L01Live.provider, case .loaded(let value)? = ownPosts, value.hasMore else { return }
+        readingMorePosts = true
+        defer { readingMorePosts = false }
+        let result = await provider.l01OwnPosts(more: true)
+        guard !Task.isCancelled, case .loaded = result else { return }
         ownPosts = result
     }
 
@@ -285,8 +308,8 @@ struct L01MeLive: View {
     @ViewBuilder
     private var posts: some View {
         switch ownPosts {
-        case .loaded(let rows)?:
-            let cards = rows.map(PostFeedPage.card)
+        case .loaded(let value)?:
+            let cards = value.rows.map(PostFeedPage.card)
             VStack(alignment: .leading, spacing: 0) {
                 CheinPaperHead(t("已发布", "Published"))
                     .padding(.top, 24)
@@ -295,6 +318,13 @@ struct L01MeLive: View {
                         L01ThreadCard(card: card)
                         if i < cards.count - 1 { L01MeDivider() }
                     }
+                    // Older posts: the next page is read when the last card appears.
+                    .onAppear { if i == cards.count - 1 { Task { await loadMorePosts() } } }
+                }
+                if readingMorePosts {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .accessibilityLabel(Text(t("正在加载更多帖文", "Loading more posts")))
                 }
             }
         case .empty?:
@@ -395,3 +425,14 @@ enum L01MeFormat {
     .preferredColorScheme(.dark)
 }
 #endif
+
+/// 主页 › 帖文: when the tab reads the player's posts. Not read yet, still `.loading` (a cancelled read), another
+/// account, or a publish or delete since the last read: read again. A list that came back stays.
+enum L01MePostsRead {
+    static func needsRead(_ load: CheinLoad<L01LiveOwnPosts>?, owner: Int?, account: Int, revision: String, readAt: String) -> Bool {
+        guard let load else { return true }
+        if owner != account || revision != readAt { return true }
+        if case .loading = load { return true }
+        return false
+    }
+}

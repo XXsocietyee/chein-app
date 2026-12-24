@@ -48,6 +48,17 @@ public struct L01LiveClubs: Sendable, Equatable {
 }
 
 /// One 帖文 thread card.
+/// 主页 › 帖文: the own posts read so far and whether the author has older ones.
+public struct L01LiveOwnPosts: Sendable, Equatable {
+    public let rows: [L01LivePost]
+    public let hasMore: Bool
+
+    public init(rows: [L01LivePost], hasMore: Bool) {
+        self.rows = rows
+        self.hasMore = hasMore
+    }
+}
+
 public struct L01LivePost: Sendable, Equatable, Identifiable {
     public let id: String
     public let author: String
@@ -244,6 +255,9 @@ public struct L01LiveMonth: Sendable, Equatable {
 public protocol L01FrameData: AnyObject {
     /// False for a guest: the pages show the prototype's signed-out state and the deferred sign-in.
     var l01IsSignedIn: Bool { get }
+    /// True while the app holds the open pages after an expired sign-in (`ExpiredPageHold`): the frame keeps its
+    /// stack and sheet instead of signing out. False by default.
+    var l01HoldsExpiredPages: Bool { get }
     /// 俱乐部: club home (owned + joined, nearby, events) and the public directory.
     func l01Clubs() async -> CheinLoad<L01LiveClubs>
     /// 帖文: the latest square feed, first page. Guests read it too; `.failed(L01LiveFail.signedOut)` when the server
@@ -277,13 +291,15 @@ public protocol L01FrameData: AnyObject {
     /// 首页 印章册: the account's newest stamps from the same album (the passport's 集邮册, `api/roam/stamp/list`), at
     /// most `limit`, with the album's total. `.empty` when the player has none.
     func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals>
-    /// 主页 › 帖文: the signed-in player's own published posts (the reader of 个人主页's posts).
-    func l01OwnPosts() async -> CheinLoad<[L01LivePost]>
+    /// 主页 › 帖文: the signed-in player's own published posts (the reader of 个人主页's posts). `more: false` reads the
+    /// first page again; `more: true` adds the next page to the rows already read. `rows` are every row read so far.
+    func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts>
     /// False when the 帮助与反馈 page `route` ("report-list" / "appeal") cannot load; its entries are hidden.
     func l01HelpEntryOpen(_ route: String) -> Bool
 }
 
 public extension L01FrameData {
+    var l01HoldsExpiredPages: Bool { false }
     func l01Profile() async -> CheinLoad<L01LiveProfile> { .failed(message: "") }
     func l01Passport() async -> CheinLoad<L01LivePassport> { .failed(message: "") }
     func l01HomeSection(_ section: L01HomeSection) async -> CheinLoad<[L01LiveHomeCard]> { .failed(message: "") }
@@ -293,7 +309,7 @@ public extension L01FrameData {
     func l01LocatedCity() async -> String? { nil }
     func l01StampTotal() async -> CheinLoad<Int> { .failed(message: "") }
     func l01StampSeals(limit: Int) async -> CheinLoad<L01LiveStampSeals> { .failed(message: "") }
-    func l01OwnPosts() async -> CheinLoad<[L01LivePost]> { .failed(message: "") }
+    func l01OwnPosts(more: Bool) async -> CheinLoad<L01LiveOwnPosts> { .failed(message: "") }
     func l01HelpEntryOpen(_ route: String) -> Bool { false }
 }
 

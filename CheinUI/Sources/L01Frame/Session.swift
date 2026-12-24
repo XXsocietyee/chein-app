@@ -409,9 +409,10 @@ final class L01Session: ObservableObject {
         if let message { toast(message) }
     }
 
-    /// Decision 5 (12-24): the one sign-out path, for 退出登录 and for an account that ended anywhere else (token
-    /// expired, signed in on another device, account deleted): every sheet, menu and pushed page closes, the player's
-    /// cached personal data goes, and 我的 opens signed out. A hosted frame leaves this to the app's own frame.
+    /// Decision 5 (12-24): the one sign-out path, for 退出登录 and for an account that ended anywhere else (signed in
+    /// on another device, account deleted): every sheet, menu and pushed page closes, the player's cached personal
+    /// data goes, and 我的 opens signed out. An expired sign-in takes `signInExpired()` instead. A hosted frame leaves
+    /// this to the app's own frame.
     func signedOut() {
         closeSheets()
         menu = nil
@@ -429,11 +430,32 @@ final class L01Session: ObservableObject {
         open("me")
     }
 
-    /// The host's account changed. Only a signed-in account that became nil signs the frame out; signing in, and
-    /// the prototype's unbound account, change nothing here.
-    func accountChanged(from old: L01AccountSource, to new: L01AccountSource) {
-        guard !hosted, case .signedIn = old, case .signedOut = new else { return }
-        signedOut()
+    /// An expired sign-in while the app holds the open pages (`ExpiredPageHold`): the page and what was typed in it
+    /// stay while the person signs in again or goes on as a guest. The stack, the open sheet and `posts` stay; only
+    /// 我的 is signed out and the account's likes, follows and reposts go. No jump to 我的.
+    func signInExpired() {
+        liked = []
+        followed = []
+        reposted = []
+        states["me"] = "signed-out"
+    }
+
+    /// The host's account changed. A signed-in account that became nil signs the frame out, or, when the app holds
+    /// the open pages after an expiry (`pagesHeld`), only drops the account's own marks. A direct change to another
+    /// account (linking a phone number) drops the old account's likes, follows and reposts. Signing in and the
+    /// prototype's unbound account change nothing here.
+    func accountChanged(from old: L01AccountSource, to new: L01AccountSource, pagesHeld: Bool = false) {
+        guard !hosted else { return }
+        switch (old, new) {
+        case (.signedIn, .signedOut):
+            if pagesHeld { signInExpired() } else { signedOut() }
+        case (.signedIn(let before), .signedIn(let after)) where before.id != after.id:
+            liked = []
+            followed = []
+            reposted = []
+        default:
+            break
+        }
     }
 
     func back() {
