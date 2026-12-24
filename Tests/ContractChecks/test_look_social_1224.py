@@ -186,5 +186,14 @@ class PostDetailOneMore(unittest.TestCase):
                 self.assertEqual(branch.count(entry), 1, entry)
 
 
+class ChannelStateRoom(unittest.TestCase):
+    """Review 12-24 #5: the channel's empty and failed list keep the 消息 empty state's room above the rings."""
+
+    def test_clearance(self):
+        text = read("L01Frame/U3ChannelLivePage.swift")
+        self.assertIn("static let stateClearance: CGFloat = CheinRadius.l * 2 - CheinSpace.sectionTop", text)
+        self.assertEqual(text.count(".padding(.top, Self.stateClearance)"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
