@@ -546,6 +546,12 @@ enum L17ProjWrite {
 
 enum L17ProjOps {
     static func actions(for project: L17Project, session: Binding<L17Session>) -> [L17ProjAction] {
+        actions(for: project, session: session, writes: L17Live.projectWrites, cancel: L17Live.cancelActivity)
+    }
+
+    /// `writes`: the app's writer answers; `cancel`: 取消活动 may be sent (China, refund switch). A card with no action
+    /// left has no ⋯ button and no long-press menu.
+    static func actions(for project: L17Project, session: Binding<L17Session>, writes: Bool, cancel: Bool) -> [L17ProjAction] {
         let id = project.id
         let activity = project.kind == "activity"
         let edit = L17ProjAction(id: "edit-\(id)", title: L17Copy("编辑", "Edit"), symbol: "pencil") {
@@ -619,15 +625,15 @@ enum L17ProjOps {
         default: all = []
         }
         guard let ref = L17LiveCache.projectRefs[id] else { return all }
-        return live(all, kind: ref.kind, serverID: ref.id, session: session)
+        return live(all, kind: ref.kind, serverID: ref.id, writes: writes, cancel: cancel, session: session)
     }
 
     /// A live card offers only what reaches the server: 上架 / 下架 / 删除 / 取消活动 while the app has a writer; 撤回审核,
     /// 另存为模板 and 取消主题并退款 have no writer; 收到的申请 is the merchant's page (a host sees no permission there);
     /// 编辑 opens the route's own edit (`project-edit?topicId=`, #931), an event has no edit page.
-    static func live(_ all: [L17ProjAction], kind: String, serverID: Int, session: Binding<L17Session>) -> [L17ProjAction] {
-        let writes: Bool = L17Live.projectWrites
-        return all.compactMap { (action: L17ProjAction) -> L17ProjAction? in
+    static func live(_ all: [L17ProjAction], kind: String, serverID: Int, writes: Bool, cancel: Bool,
+                     session: Binding<L17Session>) -> [L17ProjAction] {
+        all.compactMap { (action: L17ProjAction) -> L17ProjAction? in
             let name: String = action.id.components(separatedBy: "-").first ?? ""
             switch name {
             case "edit":
@@ -637,9 +643,9 @@ enum L17ProjOps {
                 return opened
             case "audit": return action
             case "off", "on", "delete": return writes ? action : nil
-            // 取消活动 (a refund) is held until the coordinator decides (review 12-24); the writer and its China /
-            // refund-switch rule stay (`L17Live.cancelActivity`), so offering it again is this one line.
-            case "cancel": return nil
+            // 取消活动 (a refund): only where the writer may send it (China, reviewed host, refund switch; closed in 1.0
+            // by `ReleaseCommerce` until the owner confirms).
+            case "cancel": return cancel && kind == "activity" ? action : nil
             default: return nil
             }
         }

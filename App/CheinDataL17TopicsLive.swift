@@ -230,8 +230,9 @@ extension L17TopicsLive {
     /// The same gate `l17ProjectAction` answers `.unavailable` behind: the writer answers only while signed in.
     var l17ProjectWrites: Bool { session?.isSignedIn == true && MyProjectMutationFactory.isLive }
 
-    /// 取消活动 (a refund): the writer's own rule (China, reviewed host, refund switch).
-    var l17CancelActivity: Bool { l17ProjectWrites && MyProjectMutatorInstall.cancelOpen(session) }
+    /// 取消活动 (a refund) is held in 1.0 until `ReleaseCommerce` closes `.hostCancelRefund` (ui/std-hostcancel-1224);
+    /// after that the writer's own rule decides again: `l17ProjectWrites && MyProjectMutatorInstall.cancelOpen(session)`.
+    var l17CancelActivity: Bool { false }
 
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult {
         guard session != nil else { return .unavailable }
