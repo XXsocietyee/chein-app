@@ -352,6 +352,23 @@ public enum CheinTopic {
     public static let mapGround = Color(red: 18 / 255, green: 18 / 255, blue: 20 / 255)
 }
 
+/// Letter circles of people, clubs and roles (owner 12-22): like icons, they keep their own colours. Each one carries a
+/// white letter at 3:1 or more (`test_letter_circle_contrast.py`). A page lists them by name in its own order.
+public enum CheinLetterColor {
+    public static let green = Color(red: 47 / 255, green: 94 / 255, blue: 58 / 255)
+    public static let blue = Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255)
+    public static let wine = Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255)
+    public static let brown = Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255)
+    public static let violet = Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
+    public static let pink = Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255)
+    public static let grey = Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
+}
+
+/// The red of the Christmas drawings (圣诞寻树). Theme artwork only, never a state or a control.
+public enum CheinChristmas {
+    public static let red = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
+}
+
 /// Colours of the drawn city map. They belong to the picture, not to the app's own colours.
 public enum CheinRoamMap {
     public static let street = rgb(0x171717)

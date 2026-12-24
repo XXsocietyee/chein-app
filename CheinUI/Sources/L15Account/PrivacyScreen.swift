@@ -278,15 +278,11 @@ struct PrivacyScreen: View {
                 .padding(.bottom, CheinRadius.s + 2)
             }
             AccountGroup(rise: 1) {
-                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue, save: savesLive ? { on in await saveHomeCity(on) } : nil)
+                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue, save: homeCitySave)
                     .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
-                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: CheinPaper.discGreen, save: savesLive ? { on in
-                    // Sharing is turned on from a roam session, never here (the binding explains it).
-                    guard !on else { return false }
-                    return await saveNearbyOff()
-                } : nil)
+                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: CheinPaper.discGreen, save: nearbySave)
                     .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
@@ -883,6 +879,22 @@ extension PrivacyScreen {
 
     /// Live switches write through the server before the row says 已开启 / 已关闭 (`AccountToggleRow.save`).
     fileprivate var savesLive: Bool { L15SettingsSource.data != nil && livePrivacy != nil }
+
+    /// The write behind each live switch; nil keeps the prototype's switch. Typed here, because inside the row's call the
+    /// compiler can't infer these closures.
+    fileprivate var homeCitySave: (@MainActor (Bool) async -> Bool)? {
+        guard savesLive else { return nil }
+        return { (on: Bool) async -> Bool in await saveHomeCity(on) }
+    }
+
+    fileprivate var nearbySave: (@MainActor (Bool) async -> Bool)? {
+        guard savesLive else { return nil }
+        return { (on: Bool) async -> Bool in
+            // Sharing is turned on from a roam session, never here (the binding explains it).
+            guard !on else { return false }
+            return await saveNearbyOff()
+        }
+    }
 
     /// True when the server saved `on`; otherwise the switch shows what the server holds (or goes back) and the page errors.
     @MainActor fileprivate func saveHomeCity(_ on: Bool) async -> Bool {
