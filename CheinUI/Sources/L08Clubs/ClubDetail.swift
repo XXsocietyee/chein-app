@@ -135,6 +135,17 @@ struct ClubDetailPage: View {
         sheet = nil
     }
 
+    /// QA-390: a menu row that closes its sheet acts only after the sheet is gone. The system drops, without a word, a
+    /// dialog or sheet that is presented while another one is still closing (举报, 退出俱乐部, 拉黑作者, 分享).
+    private func afterClosing(_ items: [L08DtMenuItem]) -> [L08DtMenuItem] {
+        items.map { (item: L08DtMenuItem) -> L08DtMenuItem in
+            guard item.closes else { return item }
+            return L08DtMenuItem(title: item.title, symbol: item.symbol, destructive: item.destructive, haptic: item.haptic) {
+                afterSheet = item.run
+            }
+        }
+    }
+
     private func popSheet() {
         if !sheetPile.isEmpty { sheetPile.removeLast() }
     }
@@ -2814,8 +2825,8 @@ struct ClubDetailPage: View {
                 case .eventMenu(let id): eventMenuSheet(id)
                 case .createTheme: createThemeSheet
                 case .repost(let id): repostSheet(id)
-                case .holdPost(let id): L08DtMenuList(title: nil, items: postHoldItems(id), close: { sheet = nil }, cancels: false)
-                case .holdEvent(let id): L08DtMenuList(title: nil, items: eventHoldItems(id), close: { sheet = nil }, cancels: false)
+                case .holdPost(let id): L08DtMenuList(title: nil, items: afterClosing(postHoldItems(id)), close: { sheet = nil }, cancels: false)
+                case .holdEvent(let id): L08DtMenuList(title: nil, items: afterClosing(eventHoldItems(id)), close: { sheet = nil }, cancels: false)
                 case .photoMore: photoMoreMenu
                 case .directorPick:
                     L08DirectorPick(
@@ -3255,12 +3266,12 @@ struct ClubDetailPage: View {
         if role.joined {
             items.append(L08DtMenuItem(title: CheinCopy(zh: "退出俱乐部", en: "Leave club"), destructive: true) { askLeave() })
         }
-        return L08DtMenuList(title: club.name, items: items, close: { sheet = nil })
+        return L08DtMenuList(title: club.name, items: afterClosing(items), close: { sheet = nil })
     }
 
     /// zz-fix: a club post's ⋯ holds its moderation actions (编辑 / 置顶 / 历史 / 删除 / 举报).
     private func postMenuSheet(_ id: String) -> some View {
-        L08DtMenuList(title: CheinCopy(zh: "帖文", en: "Posts"), items: postModerationItems(id), close: { sheet = nil })
+        L08DtMenuList(title: CheinCopy(zh: "帖文", en: "Posts"), items: afterClosing(postModerationItems(id)), close: { sheet = nil })
     }
 
     private func postModerationItems(_ id: String) -> [L08DtMenuItem] {
@@ -3829,7 +3840,7 @@ struct ClubDetailPage: View {
         let event = eventRows.first { $0.id == id }
         return L08DtMenuList(
             title: event?.name ?? CheinCopy(zh: "活动", en: "Events"),
-            items: [
+            items: afterClosing([
                 L08DtMenuItem(title: CheinCopy(zh: "举报活动", en: "Report event")) {
                     if live == nil {
                         go("report", params: ["kind": "activity", "id": id])
@@ -3838,7 +3849,7 @@ struct ClubDetailPage: View {
                         askReport(title: CheinCopy(zh: "举报活动", en: "Report event"), target: Int(id).map { CheinReportTarget.topic(id: $0) })
                     }
                 }
-            ],
+            ]),
             close: { sheet = nil }
         )
     }
@@ -3947,7 +3958,7 @@ struct ClubDetailPage: View {
     private func repostSheet(_ id: String) -> some View {
         L08DtMenuList(
             title: nil,
-            items: [
+            items: afterClosing([
                 L08DtMenuItem(title: CheinCopy(zh: "转发", en: "Repost"), symbol: "arrow.2.squarepath") {
                     if !id.isEmpty { reposted.insert(id) }
                     session.say(CheinCopy(zh: "已转发", en: "Reposted"))
@@ -3955,7 +3966,7 @@ struct ClubDetailPage: View {
                 L08DtMenuItem(title: CheinCopy(zh: "引用", en: "Quote"), symbol: "quote.bubble") {
                     go("post-compose", params: ["quote": id])
                 }
-            ],
+            ]),
             close: { sheet = nil }
         )
     }
