@@ -59,6 +59,16 @@ class SavedPagingTests(unittest.TestCase):
         self.assertIn('private var shown: Bool { on || reduceMotion || index >= Self.entering }', rise)
         self.assertIn('guard !on, index < Self.entering else { return }', rise)
 
+    def test_no_empty_state_while_the_server_has_more(self):
+        # ui-3 (12-24): 暂无收藏 only once the paging ended; before that the page reads on and shows the loading row.
+        page = strip_comments(read(L02 / 'SavedNotify.swift'))
+        self.assertIn('if currentIDs.isEmpty, let paging = currentPaging, !paging.showsEmpty {', page)
+        self.assertIn('if paging.failed { moreFailedRow } else { loadingRow }', page)
+        self.assertIn('.onChange(of: currentIDs.isEmpty) { _, empty in', page)
+        self.assertIn('paging?.resumeWhenNothingShows()', page)
+        self.assertLess(page.index('!paging.showsEmpty {'), page.index('L02SNStateBox(symbol: "tray", title: emptyTitle.text(lang))'))
+        self.assertIn('var showsEmpty: Bool { ended }', strip_comments(read(L02 / 'L02SavedPaging.swift')))
+
     def test_live_more_picture_is_debug_only(self):
         sample = read(L02 / 'U3DiscoverLiveSample.swift').strip()
         self.assertTrue(sample.startswith('#if DEBUG'))
