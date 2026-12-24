@@ -10,9 +10,11 @@ club-join-requests@live
 club-roles@live
 club-group-code@live
 club-notify@live
+club-notify@live-event
 club-event@live
 club-calendar@live
 club-event@live-off
+club-event@live-gone
 club-calendar@live-off
 club-detail@live-director-pick
 club-detail@live-roster-partial
