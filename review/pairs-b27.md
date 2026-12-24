@@ -1,11 +1,11 @@
 # Batch 27 parity review (pictures of 12-22)
 
-Left half = approved HTML, right half = app in simulator (system appearance dark). Status: parts 1, 2 and 3 done; part 4 not published.
+Left half = approved HTML, right half = app in simulator (system appearance dark). Status: parts 1, 2 and 3 done; part 4 in progress.
 
 - Part 1: `parity-pairs/ui/batch-1222-b27` @ b359bb9feb2d1d02f59583b4135a56cb8a201c0c
 - Part 2: `parity-pairs/ui/batch-1222-b27-p2` @ 221f4d0fbe9ca9d9950c353a7bd3400668c62dfa
 - Part 3: `parity-pairs/ui/batch-1222-b27-p3` @ 9ee49d5a86bf4ab0b3978a4410a9e50bb8a8d2fa (pictures of ui/batch-1222-b27-p3 @ 389ad6f1)
-- Part 4: not published at the start nor at the final check of the part 3 run
+- Part 4: `parity-pairs/ui/batch-1222-b27-p4` @ efeae503c30335e157e4a2ac042bb26b14d97560 (pictures of ui/batch-1222-b27-p4 @ 389ad6f1)
 - HTML source checked for texts: `proto/studio-1221` @ f90cb11e8777fe25e85361f6548d1ebf576372ed
 
 ## Part 1
@@ -354,6 +354,43 @@ Selection: every @live* picture (including impact-month@empty-live), with the no
 | play-session@recover-version | doubtful page | doubtful | No left half; state not in the HTML source and its texts are not in proto or handoff. Dialog sits on a black page: the session behind is not drawn. |
 | play-session@recover-web | doubtful page | doubtful | No left half. 加载失败 with 重新载入 / 退出 / 报告游戏问题 on a black page; state not in the HTML source. |
 | play-session@station-closed | doubtful page | doubtful | No left half; state not in the HTML source and its texts are not in proto or handoff. Dialog sits on a black page: the session behind is not drawn. |
+
+## Part 4
+
+Selection: every @live* picture, with the normal picture of each @live page as layout reference (judged too, `live ref`); all states of the pages without an @live state (`no live`); all states of pages that looked doubtful (`doubtful page`). Sample: the other states of pages with @live, sorted by name, every fifth (`sample`). Skipped by rule: studio2-test. In this part every @live picture has no left half (white).
+
+| Page@state | Why chosen | Verdict | What is different |
+|---|---|---|---|
+| club-apply | live ref | pass | Hero picture, headline 把你带的人，变成你的俱乐部 and 成为主理人 match. Button white instead of cream (allowed). |
+| club-apply@live | live | pass | No left half. Same as the normal page. |
+| club-badges | live ref | pass | Title, club line, 创建勋章, 全部勋章 · 3 枚 and three rows with 颁发 match; badge tiles grey instead of red (allowed). |
+| club-badges@live | live | FAIL | No left half. design: the club name line under 俱乐部勋章 is missing. script: rows have no 已颁发 N 人 count; send award counts. |
+| club-calendar | live ref | pass | Club header with calendar button, 12月, big date numbers with pictures, titles, times and 我去 match. |
+| club-calendar@live | live | retake | No left half. Layout matches normal; 时间待定 group (not on the HTML normal) for events without a time. script: date numbers are plain grey (no event pictures), no 我去 state and default club avatar; send covers and RSVP. Times 02:00 / 06:00 look like UTC: check the time zone. |
+| club-calendar@live-off | live | retake | No left half. Same as club-calendar@live; nothing shows that subscribing is off. script: same missing covers. |
+| club-create | live ref | pass | Hero, 召集同好，带大家去走城市主题, 建一个俱乐部, 开始创建 match. |
+| club-create@live | live | pass | No left half. Same as the normal page. |
+| club-detail | live ref | FAIL | The three rows above the tabs (下一场聚会 · 外滩夜行, 俱乐部日历, 分享出去的邀请页; in source zzz-integrate-1218/entries.js) are missing. Header, stats, 进入频道, tabs, notice, compose row and post match. |
+| club-detail@live | live | FAIL | No left half. design: the club avatar is hidden behind the cover and the name sits on the cover edge (overlap). Owner view with 管理 tab, 入会申请 3 / 频道管理 / 转让, 出示二维码 / 分享 / 设置 and 现在要做 · 开一场. script: cover is the generic 一起玩 placeholder; send a cover and an avatar. |
+| club-edit | live ref | FAIL | 城市 is a text field with a 2/20 counter; HTML has a picker row with ›. The intro fades under 保存修改 and its 39/200 counter and the 定位 header are not visible (HTML shows both above the button). Rest matches; 头像 / 封面 pictures swapped (data). |
+| club-edit@live | live | FAIL | No left half. design: same 城市 text field with 2/20; intro fades under 保存修改 without a counter. Data shows fine. |
+| club-enroll | live ref | pass | Title, club line · 2 个团, search button, two rows with cover, date and 已报名 match. |
+| club-enroll@live | live | retake | No left half. Layout matches normal. script: rows have no cover (empty space left of the title) and 跨年自由探索 no count; send covers and counts. |
+| club-event | live ref | FAIL | App shows the replied state (我 in the avatars, 有你, 加到日历 / 邀请好友, 不去了) where the HTML normal has 还有 8 个位子, the 我去 button and the consent line 回复即同意《用户协议》《隐私政策》 (in source). 不去了 is not in proto or handoff. |
+| club-event@live | live | retake | No left half. Only 活动不存在 with an icon. script: the answer carries no event; send an event. (The view itself has no detail line or way back besides ✕; the source empty view for club events is the same title only.) |
+| club-event@live-off | live | retake | No left half. Same 活动不存在 page as club-event@live. script: send an event. |
+| club-group-code | live ref | pass | 选择场次 with the two session rows matches. |
+| club-group-code@live | live | doubtful | No left half. Shows a 选择主题 list (three themes) before the sessions; not in the HTML, only described in handoff GROK-N3-REPORT.md for opening without a theme. The session step itself is not in the picture. |
+| club-join-requests | live ref | pass | 3 条待处理 / 全部通过, three requests with time, message, friends line and 拒绝 / 通过 match; 全部通过 white instead of red (allowed). App wraps Kiki's message cleanly where the HTML breaks it. |
+| club-join-requests@live | live | pass | No left half. Same layout; letter circles (allowed); no friends line (data). |
+| club-members | live ref | pass | Search, 全部 26 / 管理员 / 本月新加入, rows with role tags, level and join date match. |
+| club-members@live | live | pass | No left half. Same layout with eight members and letter circles (allowed); owner row has no ••• (own row). |
+| club-mine | live ref | FAIL | Header: the back chevron of the HTML is missing (only search and + in one capsule). 我的 / 成为主理人, two own clubs with 主理人, 附近 上海 / 切换城市 and two nearby clubs match. |
+| club-mine@live | live | FAIL | No left half. design: same missing back button, and 切换城市 is gone from the 附近 header. script: every club has the app logo instead of an avatar; send avatars. |
+| club-notify | live ref | pass | 选择受众 chips, 标题 0/80, 内容 0/1000, 预览受众 and disabled 发送站内通知 match. |
+| club-notify@live | live | pass | No left half. Same as the normal page. |
+| club-roles | live ref | pass | 当前委派 with three members and 撤销, 分配固定角色 rows and 分配 match; 撤销 red (destructive, allowed). |
+| club-roles@live | live | pass | No left half. Same layout with five assignments; letter circles (allowed); 苏苏's role wraps to two lines without cutting. |
 
 ## Shared faults
 
