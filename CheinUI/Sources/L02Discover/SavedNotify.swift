@@ -727,7 +727,8 @@ struct L02Notifications: View {
             .contentTransition(.numericText())
             .animation(CheinMotion.push, value: count)
             .l02Wrap()
-            .padding(.horizontal, L02A1.side + CheinSpace.side)
+            // social.js:174 `margin:12px 16px 4px`: the count starts on the title's line, as the card and the segments do.
+            .padding(.horizontal, L02A1.side)
             .padding(.top, CheinSpace.side)
             .padding(.bottom, CheinRadius.xs / 2)
     }
