@@ -410,6 +410,8 @@ enum NotificationTapPage {
                                             reviewedOnly: ["scope"]),
         "pages/publish/template-intro/index": Row(page: "publish-template", reviewedOnly: ["scope"]),
         "pages/publish/topicadd/topicadd": Row(page: "publish-topic"),
+        // The mini-program's quick theme publish: the same native page (the link takes no key).
+        "pages/publish/simple/index": Row(page: "publish-topic"),
         // `keyword` is free text and never a param: the search page opens empty.
         "pages/search2/index": Row(page: "search"),
         "pages/searchmap/index": Row(page: "search-map"),
