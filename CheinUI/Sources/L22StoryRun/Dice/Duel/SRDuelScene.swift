@@ -65,6 +65,12 @@ struct SRDuelScene: Equatable { var camera: DGCamera, light: SRGroundLight, entr
     init(_ value: SRDuelScene) { self.value = value }
 }
 
+/// 底下那一句引导现在的样子。lean 是示范晃到哪，-1 到 1。
+@MainActor final class SRDuelGuideModel: ObservableObject {
+    struct Shown: Equatable { var text = SRDuelGuide.swipe, hasPhone = false, isOn = false, lean = 0.0 }
+    @Published var shown = Shown()
+}
+
 /// 正在飞的东西。加成、星、光点、那颗平面小骰子、尾巴、尘。
 @MainActor final class SRDuelFlightModel: ObservableObject {
     struct Pose: Equatable { var x = 0.0, y = 0.0, degrees = 0.0, scale = 1.0, opacity = 1.0, isUsed = false }

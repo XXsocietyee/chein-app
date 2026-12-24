@@ -241,6 +241,16 @@ enum SRDuelRowRule {
     }
     static func seat(centre: Double, radius: Double, height: Double) -> Double { min(height - 92, centre + max(58, radius) + 22) }
 
+    /// 等你掷的时候底下要留给引导那一句，这一排挪到它上面。bottom 是屏幕底下系统占的那一条。
+    static func perch(height h: Double, bottom: Double) -> Double { SRDuelGuidePlace.middle(height: h, bottom: bottom) - SRDuelGuidePlace.half - 8 - height }
+    /// 这一排挪上来以后，镜头退多远骰子才不压着它；掷出去再回来。
+    static func shy(camera: DGCamera, bottom: Double) -> Double {
+        let far = camera.distance(atScreenY: camera.line(0.93)), top = perch(height: camera.height, bottom: bottom) - 8
+        var back = 0.0
+        while back < 40, camera.horizon + 10.02 * camera.focal / (far + back) > top { back += 0.25 }
+        return back
+    }
+
     /// 「+N」挂在骰子右上角。
     static func dock(_ die: Die, width: Double) -> SRDuelPoint { (SRDuelLayout.clamp(die.x + die.radius * 1.02, 40, width - 40), die.y - die.radius * 0.92) }
     /// 飞到哪：比「+N」再偏右一点。
@@ -304,4 +314,11 @@ struct SRDuelRowPlan: Equatable, Sendable {
             return (go, land, start, total, total + wait(Self.shown) + wait(ending))
         }
     }
+}
+
+/// 引导那一句摆哪，照小程序 run-duel/index.wxss 的 .dz__guide：正中离屏幕底多高，矮屏另一个；一行有多高的一半。
+enum SRDuelGuidePlace {
+    static let size = 34.0, thinSize = 30.0, line = 42.0, half = 24.0
+    static func middle(height: Double, bottom: Double) -> Double { height - bottom - (height < 620 ? 68 : 86) }
+    static func size(width: Double) -> Double { width < 350 ? thinSize : size }
 }

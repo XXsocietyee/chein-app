@@ -4,7 +4,7 @@ import Foundation
 /// 任何时候都能从当时的位置、速度、转速接到一份计划上。
 struct SRDieLoop: Sendable {
     /// 等超过这么久，外面该叫 returnToHand 了。
-    static let patience = 6.0
+    static let patience = 8.0
     /// 最多准备这么长；没人来收，到头也得有个交代。
     static let longest = 12.0
 

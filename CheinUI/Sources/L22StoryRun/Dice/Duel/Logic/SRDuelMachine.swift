@@ -124,10 +124,15 @@ struct SRDuelMachine: Sendable {
             guard isWaitingForServer else { return [] }
             if let found, answersThisThrow(found) { return take(found) }
             return backToHand()
-        case .rollTimedOut, .networkFailed:
+        case .rollTimedOut:
+            guard isWaitingForServer else { return [] }
+            // 等够了：骰子马上还到手里，同时去问这一掷算没算。算了的话先收着，再扔直接演它，不多掷。
+            let ask: [SRDuelEffect] = isRefetching ? [] : [.refetchState]
+            return ask + backToHand()
+        case .networkFailed:
             guard isWaitingForServer else { return [] }
             // 先问服务器这一掷到底算没算，再决定要不要玩家重扔。连这一问也断了，就先还到手里。
-            if isRefetching { return event == .networkFailed ? backToHand() : [] }
+            if isRefetching { return backToHand() }
             isRefetching = true
             return [.refetchState]
         case .landed:

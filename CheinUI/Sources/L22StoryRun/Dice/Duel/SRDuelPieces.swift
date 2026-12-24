@@ -85,7 +85,7 @@ struct SRDuelRow: View {
     var body: some View {
         let pieces = director.pieces, slot = SRDuelRowRule.slot(count: pieces.count, width: Double(size.width))
         // 轮到玩家动手才亮出来，之前先收着。
-        let isTucked = director.phase == .enter
+        let isTucked = director.phase == .enter, isUp = isTucked || director.phase == .waiting
         HStack(spacing: 0) {
             ForEach(pieces.indices, id: \.self) { i in
                 piece(pieces[i], slot: slot)
@@ -102,7 +102,9 @@ struct SRDuelRow: View {
         .offset(y: isTucked ? -10 : director.row == .gone ? 14 : 0)
         .animation(reduceMotion ? nil : .duelEase(0.22), value: director.row)
         .animation(reduceMotion ? nil : .duelEase(0.22), value: isTucked)
-        .offset(y: CGFloat(SRDuelRowRule.seat(width: Double(size.width), height: Double(size.height))))
+        // 等你掷的时候在引导上面，掷出去就回到骰子下面。
+        .offset(y: CGFloat(isUp ? SRDuelRowRule.perch(height: Double(size.height), bottom: director.bottomInset) : SRDuelRowRule.seat(width: Double(size.width), height: Double(size.height))))
+        .animation(reduceMotion ? nil : .duelEase(0.22), value: isUp)
         .allowsHitTesting(false)
         .accessibilityHidden(true)   // 骰子那一格会念
     }
@@ -161,6 +163,99 @@ private struct SRDuelFlying: ViewModifier {
             .rotationEffect(.degrees(pose.degrees))
             .offset(x: pose.x, y: pose.y)
             .opacity(pose.isUsed ? 0 : pose.opacity)
+    }
+}
+
+// MARK: 引导
+
+/// 轮到你掷：一个小手机和「摇一摇手机」，或者「往上划，掷出去」。开局那两行大字退了以后就在它们那儿出。
+struct SRDuelGuideView: View {
+    @ObservedObject var guide: SRDuelGuideModel
+    let ink: SRDuelInk, size: CGSize, bottom: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let now = guide.shown, type = CGFloat(SRDuelGuidePlace.size(width: Double(size.width)))
+        HStack(spacing: 12) {
+            if now.hasPhone { SRDuelPhone(ink: ink, lean: now.lean, isStill: reduceMotion).padding(.leading, -8) }
+            HStack(spacing: 0) {
+                ForEach(Array(now.text.enumerated()), id: \.offset) { Text(String($0.element)).font(SRDuelFont.heavy(type, $0.element)) }
+            }
+            .fixedSize().frame(height: CGFloat(SRDuelGuidePlace.line)).foregroundStyle(Color(duel: ink.ink))
+        }
+        .frame(width: max(0, size.width - 48), height: CGFloat(SRDuelGuidePlace.half * 2))
+        .duelLowShade(ink)
+        .position(x: size.width / 2, y: CGFloat(SRDuelGuidePlace.middle(height: Double(size.height), bottom: bottom)))
+        .offset(y: now.isOn || reduceMotion ? 0 : 10)
+        .opacity(now.isOn ? 1 : 0)
+        // 出来 0.36 秒，手一按 0.16 秒就没。
+        .animation(reduceMotion ? nil : now.isOn ? .timingCurve(0.2, 0.8, 0.3, 1, duration: 0.36) : .duelEase(0.16), value: now.isOn)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(now.text)
+        .accessibilityHidden(!now.isOn)
+    }
+}
+
+/// 小手机，四套材料各一种：星尘是透亮的壳里几粒星，纸本是剪出来的一片、屏是挖空的，末世是带天线的旧机子，城市是一圈亮线。
+/// 两边各一道弧，晃的时候才亮。尺寸照小程序 index.wxss 的 .dz__ph，单位点。
+private struct SRDuelPhone: View {
+    let ink: SRDuelInk, lean: Double, isStill: Bool
+
+    var body: some View {
+        let word = Color(duel: ink.ink)
+        ZStack {
+            SRDuelArcs().stroke(word, style: StrokeStyle(lineWidth: 2.8, lineCap: .round)).frame(width: 48, height: 48)
+                .opacity(isStill || lean != 0 ? 0.8 : 0).animation(isStill ? nil : .duelEase(0.18), value: lean != 0)
+            shell(word).rotationEffect(.degrees(isStill ? 14 : lean * SRDuelGuide.tilt), anchor: UnitPoint(x: 0.5, y: 0.9))
+        }
+        .frame(width: 48, height: 48)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func shell(_ word: Color) -> some View {
+        let accent = Color(duel: ink.accent), hole = Color(duel: ink.panel)
+        switch ink.look {
+        case .stardust:
+            RoundedRectangle(cornerRadius: 7).fill(.white.opacity(0.1)).overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(word, lineWidth: 2) }
+                .overlay(alignment: .topLeading) {
+                    Circle().fill(word).frame(width: 4, height: 4).offset(x: 6, y: 12)
+                    Circle().fill(word).frame(width: 2, height: 2).offset(x: 14, y: 21)
+                    Capsule().fill(word).frame(width: 6, height: 2).offset(x: 9, y: 5)
+                }
+                .frame(width: 24, height: 40).shadow(color: .white.opacity(0.28), radius: 6)
+        case .paper:
+            RoundedRectangle(cornerRadius: 2).fill(word)
+                .overlay(alignment: .topLeading) {
+                    RoundedRectangle(cornerRadius: 1).fill(hole).frame(width: 16, height: 25).offset(x: 4, y: 6)
+                    Capsule().fill(hole).frame(width: 6, height: 2).offset(x: 9, y: 34)
+                }
+                .frame(width: 24, height: 40).shadow(color: .black.opacity(0.22), radius: 0, x: 2, y: 3)
+        case .survival:
+            RoundedRectangle(cornerRadius: 3).strokeBorder(word, lineWidth: 3)
+                .overlay(alignment: .topLeading) {
+                    Rectangle().fill(word).opacity(0.55).frame(width: 12, height: 9).offset(x: 6, y: 6)
+                    Rectangle().fill(word).frame(width: 3, height: 9).offset(x: 15, y: -8)
+                }
+                .frame(width: 24, height: 34)
+        case .cyber:
+            RoundedRectangle(cornerRadius: 2).strokeBorder(accent, lineWidth: 1.5)
+                .overlay(alignment: .topLeading) {
+                    VStack(spacing: 10) { Rectangle().fill(accent).frame(height: 1); Rectangle().fill(accent).frame(height: 1) }.frame(width: 15, height: 12).offset(x: 4.5, y: 8.5)
+                    Rectangle().fill(accent).frame(width: 9, height: 1).offset(x: 4.5, y: 29.5)
+                }
+                .frame(width: 24, height: 40).shadow(color: accent, radius: 4)
+        }
+    }
+}
+
+private struct SRDuelArcs: Shape {
+    func path(in rect: CGRect) -> Path {
+        let k = min(rect.width, rect.height) / 48
+        var p = Path()
+        p.move(to: CGPoint(x: 7, y: 16.9)); p.addCurve(to: CGPoint(x: 7, y: 31.1), control1: CGPoint(x: 4.6, y: 21.3), control2: CGPoint(x: 4.6, y: 26.7))
+        p.move(to: CGPoint(x: 41, y: 16.9)); p.addCurve(to: CGPoint(x: 41, y: 31.1), control1: CGPoint(x: 43.4, y: 21.3), control2: CGPoint(x: 43.4, y: 26.7))
+        return p.applying(CGAffineTransform(scaleX: k, y: k))
     }
 }
 

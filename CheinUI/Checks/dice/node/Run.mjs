@@ -18,7 +18,7 @@ class Machine {
       case 'waiting': if (e === 'grab') return [['hold']]; if (e === 'release') { this.phase = 'rolling'; if (this.banked) { const k = this.banked; this.banked = null; this.receipt = k; return [['toss'], ['settle', k]]; } this.receipt = null; this.waitingServer = true; this.refetching = false; return [['toss'], [this.isReroll ? 'requestReroll' : 'requestRoll']]; }
         if ((e === 'receipt' || e === 'stateFetched' && v) && this.answers(v) && !this.banked) this.banked = v; return [];
       case 'rolling': if (e === 'tap') return [['hurry']]; if (e === 'receipt') return this.take(v); if (e === 'stateFetched') { if (!this.waitingServer) return []; return v && this.answers(v) ? this.take(v) : this.back(); }
-        if (e === 'rollTimedOut' || e === 'networkFailed') { if (!this.waitingServer) return []; if (this.refetching) return e === 'networkFailed' ? this.back() : []; this.refetching = true; return [['refetchState']]; }
+        if (e === 'rollTimedOut' || e === 'networkFailed') { if (!this.waitingServer) return []; if (e === 'rollTimedOut') { const ask = this.refetching ? [] : [['refetchState']]; return [...ask, ...this.back()]; } if (this.refetching) return this.back(); this.refetching = true; return [['refetchState']]; }
         if (e === 'landed' && r && !this.waitingServer) { this.phase = 'summing'; return [['addBonuses', r]]; } return [];
       case 'summing': if (e === 'tap') return [['hurry']]; if (e !== 'bonusesDone' || !r) return []; this.phase = 'judging'; return [['judge', r]];
       case 'judging': if (e === 'tap') return [['hurry']]; return e === 'verdictDone' && r ? this.judged(r) : [];

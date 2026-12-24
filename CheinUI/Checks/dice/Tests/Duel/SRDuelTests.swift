@@ -103,11 +103,17 @@ final class SRDuelTests: XCTestCase {
         // 断网：先取状态。服务器已经掷了，就演那个结果。
         var m = rolling()
         XCTAssertEqual(m.send(.networkFailed), [.refetchState])
-        XCTAssertEqual(m.send(.rollTimedOut), [], "已经在取了，不再取一次")
         XCTAssertEqual(m.send(.stateFetched(card(12))), [.settle(card(12))])
-        // 服务器没掷：还到手里，能再扔。
+        // 等够了：马上还到手里，边等边问；没掷就再扔，掷了就演那一张，不多掷。
         m = rolling()
-        XCTAssertEqual(m.send(.rollTimedOut), [.refetchState])
+        XCTAssertEqual(m.send(.rollTimedOut), [.refetchState, .returnToHand, .prompt])
+        XCTAssertEqual(m.send(.stateFetched(card(12))), [])
+        XCTAssertEqual(m.send(.release(vx: 0, vy: 1)), [.toss(vx: 0, vy: 1), .settle(card(12))], "再扔还是同一把")
+        m = rolling(); _ = m.send(.rollTimedOut)
+        XCTAssertEqual(m.send(.stateFetched(nil)), [])
+        // 断网又没掷：还到手里，能再扔。
+        m = rolling()
+        XCTAssertEqual(m.send(.networkFailed), [.refetchState])
         XCTAssertEqual(m.send(.stateFetched(nil)), [.returnToHand, .prompt])
         XCTAssertEqual(m.phase, .waiting)
         XCTAssertEqual(requests(m.send(.release(vx: 0, vy: 0))), 1)

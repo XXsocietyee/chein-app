@@ -61,7 +61,13 @@ import SwiftUI
     /// 界面量好以后告诉导演，都是整屏坐标。
     var pieceFrames: [Int: CGRect] = [:], starFrames: [Int: CGRect] = [:]
     /// 这台手机有没有动作传感器；读不读得到。
-    var hasSensor = false, canShake = false
+    var hasSensor = false
+    var canShake = false { didSet { if canShake != oldValue { guide.canShake = canShake; showGuide() } } }
+    /// 底下那一句引导，单独放：示范晃的时候每帧都变，别的不跟着重算。
+    let guideShown = SRDuelGuideModel()
+    private var guide: SRDuelGuide
+    /// 真轮到你了：骰子回到手边、站稳了才算。
+    private var isMyTurn = false
     var barFrame = CGRect.zero, paperSize = CGSize.zero, bottomInset = 0.0
 
     private var machine: SRDuelMachine
@@ -103,6 +109,7 @@ import SwiftUI
         self.server = server; self.die = die; self.rival = rival; self.pet = pet; self.verdict = verdict; self.feel = feel
         self.origin = origin; self.known = known; post = SRDuelLayout.home(camera)
         machine = SRDuelMachine(input: input)
+        guide = SRDuelGuide(canShake: false, isOpen: input.kind != .first)
         scene = SRDuelSceneModel(SRDuelScene(camera: camera, light: SRGroundLight(die: nil, pet: pet.spot)))
         flights = SRDuelFlightModel(count: input.bonuses.count)
     }
@@ -133,6 +140,8 @@ import SwiftUI
         die.inviting = false
         petPlay(.idle)
         pet.walk(to: home, speed: 40)
+        if known == nil { giveWay(); var near = camera; near.push = push; show(near) }
+        if !isCovered { readLead() }
         if ink.look == .survival, !clock.reduced {
             later(SRGroundFold.fallDuration * SRGroundFold.landing) { me in
                 me.scene.value.light.pageLanded(now: CACurrentMediaTime()); me.buzz(web: .stageLand)
@@ -151,9 +160,23 @@ import SwiftUI
         }
     }
 
-    /// 上面还盖着进场：它张着手等，露出来才开口。
+    /// 开局那两行大字读完了退下去，换成怎么掷。
+    private func readLead() {
+        guard input.kind == .first, !input.lines.lead.isEmpty else { guide.isOpen = true; return }
+        clock.after(SRDuelGuide.reading(input.lines.lead, reduced: clock.reduced), exact: true) { [weak self] in
+            guard let self, !isOver else { return }
+            isLeadGone = true
+            clock.after(SRDuelGuide.yield, exact: true) { [weak self] in self?.guide.isOpen = true }
+        }
+    }
+
+    /// 上面还盖着进场：它张着手等，露出来才开口，两行大字也从这时候算起。
     var isCovered = false {
-        didSet { if !isCovered, isGreeting { isGreeting = false; send(.ready) } }
+        didSet {
+            guard !isCovered, oldValue else { return }
+            if isStarted, !isOver { readLead() }
+            if isGreeting { isGreeting = false; send(.ready) }
+        }
     }
     private var isGreeting = false
     private func greet() {
@@ -168,6 +191,7 @@ import SwiftUI
         var next = DGCamera(width: width, height: height)
         next.push = camera.push; next.pan = camera.pan
         show(next)
+        if phase == .enter && known == nil || phase == .waiting { giveWay() }
         guard isStarted, !isOver, phase == .waiting || phase == .asking else { return }
         go(to: home, speed: 9)
     }
@@ -191,6 +215,7 @@ import SwiftUI
         timer?.cancel()
         acts.forEach { $0.cancel() }
         everyFrame = nil; die.onBeat = nil; hint = nil
+        isMyTurn = false; guide.hide(); showGuide()
         verdict?.leave()
         wave = nil
         if isHeld { isHeld = false; onHold(false) }
@@ -388,17 +413,19 @@ import SwiftUI
             case .requestReroll: ask(limit: SRDieLoop.patience, late: .rollTimedOut) { .receipt(try await $0.reroll()) }
             case .acceptResult: ask(limit: 8, late: .networkFailed) { .receipt(try await $0.accept()) }
             case .submitDeal(let stats): ask(limit: 8, late: .networkFailed) { .dealAccepted(try await $0.submit(stats)) }
-            case .refetchState: ask(limit: 4, late: .networkFailed) { .stateFetched(try await $0.current()) }
+            case .refetchState:   // 正滚着就只等到够八秒为止，不从头再等
+                ask(limit: phase == .rolling ? max(0.1, min(4, SRDieLoop.patience - (clock.now - rollStart))) : 4, late: .networkFailed) { .stateFetched(try await $0.current()) }
 
             case .prompt: prompt()
             case .hold: lift()
             case .toss(let x, let y): thrown(x, y)
             case .settle(let receipt): settle(receipt)
             case .returnToHand:   // 没掷成：骰子回到手里，宠物凑近看一眼，再请你扔
+                guide.isRetry = true
                 petPlay(.sniff, 1.3)
                 act { me in
                     await me.die.returnToHand()
-                    if !me.isOver { UIAccessibility.post(notification: .announcement, argument: "没掷成，再掷一次"); me.perform(tail) }
+                    if !me.isOver { UIAccessibility.post(notification: .announcement, argument: SRDuelGuide.again); me.perform(tail) }
                 }
                 return
             case .hurry:
@@ -440,8 +467,9 @@ import SwiftUI
             var event = SRDuelEvent.networkFailed
             do { event = try await call(server) } catch {}
             guard !Task.isCancelled, let self, !self.isOver else { return }
-            let failed = event == .networkFailed
-            guard mine == self.request || !failed && (self.phase == .rolling || self.phase == .waiting) else { return }
+            // 上一问的「还没结果」晚到了，说的不是正在滚的这一把，不理它。
+            let isEmpty = event == .networkFailed || event == .stateFetched(nil)
+            guard mine == self.request || !isEmpty && (self.phase == .rolling || self.phase == .waiting) else { return }
             if mine == self.request { self.timer?.cancel() }
             self.send(event)
         }
@@ -455,9 +483,14 @@ import SwiftUI
 
     // MARK: 等你扔
 
+    /// 等你掷的时候，加成那一排挪到引导上面，镜头退一点给它让地方。
+    private func giveWay() { push = pieces.isEmpty ? 0 : -SRDuelRowRule.shy(camera: camera, bottom: bottomInset) }
+
     private func prompt() {
         clock.calm()
         pan = 0
+        giveWay()
+        isMyTurn = true
         die.inviting = true
         tauntAt = clock.now + 2
         heatGoal = max(heatGoal, 0.1)
@@ -481,6 +514,8 @@ import SwiftUI
 
     private func lift() {
         isAsking = false
+        isLeadGone = true   // 手一按上，两行大字和引导马上退
+        guide.touch(byShake: wave != nil)
         die.inviting = false
         speak(nil)
         petPlay(.idle)
@@ -494,6 +529,8 @@ import SwiftUI
         clock.calm()
         die.inviting = false
         isLeadGone = true
+        isMyTurn = false; guide.isOpen = true; guide.isRetry = false; guide.hide(); showGuide()
+        push = 0
         speak(nil)
         rollStart = clock.now; shuffleAt = 0; bounces = 0
         // 滚的时候里面的光停在松手那一刻：摇得越凶，飞出去越亮。
@@ -869,7 +906,8 @@ import SwiftUI
         flights.tick(now)
         stepGrains(dt)
         demonstrate(dt, now)
-        clock.lively = phase == .rolling || phase == .summing || phase == .judging || phase == .spent || isHeld || flights.isBusy || grains.value?.isBusy == true || hint != nil || scene.value.entry > 0 || camera.push != push || camera.pan != pan
+        stepGuide(dt, now)
+        clock.lively = phase == .rolling || phase == .summing || phase == .judging || phase == .spent || isHeld || flights.isBusy || grains.value?.isBusy == true || hint != nil || guide.lean != 0 || scene.value.entry > 0 || camera.push != push || camera.pan != pan
     }
 
     /// 刚进来那半秒多：镜头收好，宠物长到平常大。
@@ -956,6 +994,21 @@ import SwiftUI
         guard waiting, !clock.reduced else { return }
         if nudge.tick(now: now, busy: isBusy || hint != nil) { hint = 0 }
     }
+    /// 怎么掷那一句：轮到你就出，手一碰就退；能摇的时候小手机和骰子一起晃，四秒没动再晃一次。
+    private func stepGuide(_ dt: Double, _ now: Double) {
+        let mine = isMyTurn && phase == .waiting && !isOut && (isHeld || canThrow), was = guide.lean
+        if guide.step(dt, mine: mine, held: isHeld, reduced: clock.reduced), now >= petBusyUntil {
+            petHold(.idle, 8)   // 它看你一眼
+            petBusyUntil = now + SRDuelGuide.glance
+        }
+        if guide.lean != was { nodDie(guide.lean) }
+        showGuide()
+    }
+    private func showGuide() {
+        let next = SRDuelGuideModel.Shown(text: guide.text, hasPhone: guide.canShake, isOn: guide.isOn, lean: guide.lean)
+        if next != guideShown.shown { guideShown.shown = next }
+    }
+    private func nodDie(_ lean: Double) { (die as? any SRDuelShakenDie)?.nod(lean * SRDuelGuide.sway) }
     /// 纸条跟着宠物走的那几秒用。
     var everyFrame: (() -> Void)?
 
