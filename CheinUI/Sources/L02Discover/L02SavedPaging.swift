@@ -13,6 +13,9 @@ import Foundation
 ///   a full page with no new row (so a list that does not move cannot be read forever).
 /// - An answer for another account (`scope`) is never merged: the page drops everything and reads from the start.
 /// - A removal while a read is out makes that read's answer stale (it was asked before the list closed up).
+/// - An answer that adds no visible row (every new row is by a blocked person or was just removed from 收藏) while
+///   the server has more reads on by itself (`follow`): no card appears, so no `.onAppear` would ask again. At most
+///   `ownReads` such reads in a row; then 加载更多 waits for a tap (`waitsForTap`, `tapMore()`).
 struct L02SavedPaging: Equatable {
     /// What an answer did.
     enum Answer: Equatable {
@@ -24,6 +27,27 @@ struct L02SavedPaging: Equatable {
         case accountChanged
     }
 
+    /// What the page does after an answer (`follow`).
+    enum Follow: Equatable {
+        /// Nothing by itself: a row showed, the list ended, the answer was stale or for another account.
+        case wait
+        /// No visible row and the server has more: read the next page now.
+        case readOn
+        /// `ownReads` reads in a row showed nothing: the end of the list offers 加载更多.
+        case offerMore
+    }
+
+    /// Reads the page starts by itself in a row before 加载更多 waits for a tap.
+    static let ownReads = 5
+
+    /// The decision after an answer. `visible`: the new rows that show after every filter of the page; `ended`: the
+    /// list after the answer; `readsInARow`: reads already started by themselves since the last visible row.
+    static func follow(_ answer: Answer, visible: Int, ended: Bool, readsInARow: Int) -> Follow {
+        guard case .added = answer else { return .wait }
+        if visible > 0 || ended { return .wait }
+        return readsInARow < ownReads ? .readOn : .offerMore
+    }
+
     let size: Int
     let scope: String
     private(set) var ids: [String]
@@ -32,6 +56,10 @@ struct L02SavedPaging: Equatable {
     /// The page being read, nil when none is out.
     private(set) var reading: Int?
     private var total: Int?
+    /// Reads started by themselves since the last visible row (`follow`).
+    private(set) var readsInARow = 0
+    /// 加载更多 is shown and `begin()` waits for `tapMore()`.
+    private(set) var waitsForTap = false
     /// The read that is out. Never reused, so an answer to an older paging (before a refresh) is never taken.
     private var ticket = UUID()
 
@@ -64,10 +92,27 @@ struct L02SavedPaging: Equatable {
 
     /// The page to read now, or nil (a read is out, the list has ended, or the last read failed).
     mutating func begin() -> (page: Int, ticket: UUID)? {
-        guard reading == nil, !ended, !failed else { return nil }
+        guard reading == nil, !ended, !failed, !waitsForTap else { return nil }
         ticket = UUID()
         reading = nextPage
         return (nextPage, ticket)
+    }
+
+    /// What to do after `answer` (from `receive`), with `visible` new rows on screen; keeps the count of reads in a row.
+    mutating func note(_ answer: Answer, visible: Int) -> Follow {
+        let next = Self.follow(answer, visible: visible, ended: ended, readsInARow: readsInARow)
+        switch next {
+        case .readOn: readsInARow += 1
+        case .offerMore: waitsForTap = true
+        case .wait: if case .added = answer { readsInARow = 0 }
+        }
+        return next
+    }
+
+    /// A tap on 加载更多, or the tab shown again: the count starts over and the next `begin()` reads.
+    mutating func tapMore() {
+        readsInARow = 0
+        waitsForTap = false
     }
 
     /// The answer to the read `ticket`. `rows`: the ids the page sent, in order; `total`, `more` as in `init`.
