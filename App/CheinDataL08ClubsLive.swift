@@ -661,12 +661,3 @@ enum L08ClubsLiveRegistration {
     }
 }
 
-/// Live 活动导演台 for club-detail and `club-director` (owner decision #31).
-@MainActor final class CheinDirectorDeskLive: CheinDirectorDesk {
-    private weak var session: AppSession?
-    init(session: AppSession) { self.session = session }
-    func page(activityID: Int) -> AnyView {
-        guard let session else { return AnyView(CYEmptyState(systemImage: "gamecontroller", "playx.disabled")) }
-        return AnyView(SessionPlayRuntimeView(session: session, destination: .director(activityID)))
-    }
-}

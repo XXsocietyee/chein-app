@@ -618,7 +618,8 @@ struct L09LiveBoardTeamDetail: View {
                         .padding(.top, CheinRadius.s)
                         .accessibilityElement(children: .combine)
                     }
-                    if let names = board?.stopNames, !names.isEmpty {
+                    // No stop names in the read (every name empty): no timeline (owner, 12-24).
+                    if let names = board?.stopNames, names.contains(where: { !$0.isEmpty }) {
                         stopList(names)
                     }
                     Label {

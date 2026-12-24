@@ -286,8 +286,8 @@ public extension EnvironmentValues {
     }
 }
 
-/// Live 活动导演台 (`PlayDirectorView` / `SessionPlayRuntimeView(.director)`). Club detail and
-/// `club-director` resolve this when a signed-in session is registered; previews keep the sample console.
+/// Former bridge to the old 活动导演台 (`PlayDirectorView`). Nothing registers or resolves it any more: `club-director`
+/// is the office lane's approved page and reads `L09DirectorData` (L09ClubOffice).
 @MainActor
 public protocol CheinDirectorDesk: AnyObject {
     func page(activityID: Int) -> AnyView
