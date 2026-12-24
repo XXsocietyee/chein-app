@@ -13,6 +13,12 @@ import Observation
     /// For `state == "live"` on one of `pages`: registers the scripted providers and answers the state the page
     /// opens in (`normal`), else returns `state` unchanged.
     static func start(pageID: String, state: String) -> String {
+        // batch 28: journey-settle has one picture per outcome (`live`, `live-rank`, `live-share`, `live-rate-failed`,
+        // `live-signed-out`); the page keeps the state name so it opens on that step.
+        if pageID == "journey-settle", settleStates.contains(state) {
+            CheinData.register(L05JourneySettleData.self, L05SettleLiveSampleData(state: state))
+            return state
+        }
         guard state == "live", pages.contains(pageID) else { return state }
         CheinData.register(L05JourneyData.self, L05JourneyLiveSampleData())
         CheinData.register(JourneyReportData.self, JourneyReportLiveSampleData())
@@ -23,6 +29,10 @@ import Observation
 
     /// The link params a live report arrives with.
     static let reportParams: [String: String] = ["activityId": "9", "runId": "55"]
+
+    static let settleStates: Set<String> = ["live", "live-rank", "live-share", "live-rate-failed", "live-signed-out"]
+    /// The link params a live settle arrives with.
+    static let settleParams: [String: String] = ["activityId": "9", "runId": "55"]
 
     /// Scripted answers come after a short wait, as a server's would.
     static func late() async {
@@ -204,5 +214,94 @@ import Observation
     }
 
     func l05SignIn() {}
+}
+/// `journey-settle@live…`: one finished run, read after a short wait; the board, a rating and a share link answer
+/// the same way. Generic names and a public route only.
+@MainActor private final class L05SettleLiveSampleData: L05JourneySettleData {
+    let state: String
+    let l05SettleAccountEpoch = 0
+
+    init(state: String) { self.state = state }
+
+    func l05OpenSettle(_ ask: JourneySettleAsk) -> (any L05SettleRun)? { L05SettleLiveSampleRun(state: state) }
+}
+
+@MainActor @Observable private final class L05SettleLiveSampleRun: L05SettleRun {
+    private(set) var l05Live: L05SettleLive = .loading
+    private(set) var l05Rank = L05SettleRank(tabs: [.everyone, .team], scope: .everyone)
+    private(set) var l05Rate: L05SettleRate = .idle
+    let l05SignInShown = false
+    private let state: String
+
+    init(state: String) {
+        self.state = state
+        if state == "live-rate-failed" { l05Rate = .failed(.kept) }
+    }
+
+    private static let content = L05SettleContent(
+        title: "外滩夜行", result: .cleared, dateText: "12月23日", score: 860, nodesText: "6/6", rank: 4,
+        assistedCount: 1, flawless: false, start: nil, coverURL: nil, canShare: true
+    )
+
+    private static func board(_ kind: L05SettleRankKind) -> [L05SettleRankEntry] {
+        if kind == .team {
+            return [L05SettleRankEntry(id: "t1", place: 1, name: "小周", avatarURL: nil, score: "880", mine: false),
+                    L05SettleRankEntry(id: "t2", place: 2, name: "探索者", avatarURL: nil, score: "860", mine: true)]
+        }
+        let names = ["阿青", "小林", "米粒", "探索者", "橙子", "老陈"]
+        let scores = ["990", "940", "905", "860", "820", "760"]
+        return names.indices.map { index in
+            L05SettleRankEntry(id: "e\(index)", place: index + 1, name: names[index], avatarURL: nil, score: scores[index], mine: index == 3)
+        }
+    }
+
+    func l05Load() {
+        l05Live = .loading
+        Task { @MainActor in
+            await L05LiveSample.late()
+            l05Live = state == "live-signed-out" ? .signedOut : .ready(Self.content)
+            if state == "live-rank" { l05LoadRank() }
+        }
+    }
+
+    func l05SignIn() {}
+
+    func l05LoadRank() {
+        let scope = l05Rank.scope ?? .everyone
+        l05Rank.phase = .loading
+        Task { @MainActor in
+            await L05LiveSample.late()
+            l05Rank.phase = .ready(Self.board(scope))
+        }
+    }
+
+    func l05SelectRankScope(_ kind: L05SettleRankKind) {
+        l05Rank.scope = kind
+        l05LoadRank()
+    }
+
+    func l05SelectRankPeriod(_ period: L05SettleRankPeriod) {
+        l05Rank.period = period
+        l05LoadRank()
+    }
+
+    func l05RefreshRank() async {
+        l05LoadRank()
+        await L05LiveSample.late()
+    }
+
+    func l05Submit(_ review: L05SettleReview) {
+        guard l05Rate != .busy, l05Rate != .thanks else { return }
+        l05Rate = .busy
+        Task { @MainActor in
+            await L05LiveSample.late()
+            l05Rate = .thanks
+        }
+    }
+
+    func l05IssueShareLink() async -> String? {
+        await L05LiveSample.late()
+        return nil
+    }
 }
 #endif

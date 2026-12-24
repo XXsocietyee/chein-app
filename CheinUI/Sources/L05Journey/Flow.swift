@@ -21,6 +21,15 @@ struct L05Frame: Identifiable {
         }
         return (id, params)
     }
+
+    /// The root page's link params that reach it: the run ids of journey-report and journey-settle, nothing else.
+    static func rootParams(_ pageID: String, _ raw: [String: String]) -> [String: String] {
+        switch pageID {
+        case "journey-report": JourneyReportAsk.params(raw)
+        case "journey-settle": JourneySettleAsk.params(raw)
+        default: [:]
+        }
+    }
 }
 
 // Verified invite tokens, owned badge images and run scopes belong to the native
@@ -66,18 +75,20 @@ public struct L05JourneyFlow: View {
     @State private var badgeIndex: Int
     @State private var toast: CheinCopy?
 
-    /// `params`: the root page's link params. Only `journey-report` reads them (`JourneyReportAsk.paramKeys`).
+    /// `params`: the root page's link params. Only `journey-report` (`JourneyReportAsk.paramKeys`) and
+    /// `journey-settle` (`JourneySettleAsk.paramKeys`, digits only) read them.
     public init(pageID: String, state: String = "normal", cityID: String = "sh", badgeIndex: Int = 0, params: [String: String] = [:]) {
         var start = state
         var link = params
         #if DEBUG
         // `<page>@live` (CheinHost / previews): the real live view with scripted answers (`L05LiveSample`).
-        if state == "live" {
+        if state == "live" || (pageID == "journey-settle" && state.hasPrefix("live")) {
             start = MainActor.assumeIsolated { L05LiveSample.start(pageID: pageID, state: state) }
             if pageID == "journey-report" && start != state { link = L05LiveSample.reportParams }
+            if pageID == "journey-settle" { link = L05LiveSample.settleParams }
         }
         #endif
-        _stack = State(initialValue: [L05Frame(pageID: pageID, state: start, params: pageID == "journey-report" ? JourneyReportAsk.params(link) : [:])])
+        _stack = State(initialValue: [L05Frame(pageID: pageID, state: start, params: L05Frame.rootParams(pageID, link))])
         _cityID = State(initialValue: cityID)
         _badgeIndex = State(initialValue: badgeIndex)
     }
@@ -187,7 +198,12 @@ public struct L05JourneyFlow: View {
             }
         case "journey-seats": JourneySeatsPage(state: state)
         case "journey-promo": JourneyPromoPage(state: state)
-        case "journey-settle": JourneySettlePage(state: state)
+        case "journey-settle":
+            if let settle = CheinData.resolve(L05JourneySettleData.self) {
+                JourneySettleLivePage(provider: settle, ask: JourneySettleAsk.from(params), start: JourneySettleLivePage.Step.start(state.wrappedValue))
+            } else {
+                JourneySettlePage(state: state)
+            }
         case "journey-xmas": JourneyXmasPage(state: state)
         case "journey-xmas-city": JourneyXmasCityPage(state: state)
         case "p3-badge-wall": BadgeWallPage(state: state)

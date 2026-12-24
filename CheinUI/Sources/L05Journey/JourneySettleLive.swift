@@ -12,6 +12,8 @@ import UIKit
 struct JourneySettleLivePage: View {
     let provider: any L05JourneySettleData
     let ask: JourneySettleAsk?
+    /// The step the page opens on: `normal` in the app; the `@live` pictures open other steps.
+    var start: Step = .normal
     @Environment(\.l05) private var l05
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -51,7 +53,19 @@ struct JourneySettleLivePage: View {
     /// The rank board last shown, kept on screen while the next read runs.
     @State private var lastBoard: (key: String, entries: [L05SettleRankEntry])?
 
-    enum Step: String { case normal, rank, rate, share }
+    enum Step: String {
+        case normal, rank, rate, share
+
+        /// `live-rank` / `live-share` / `live-rate-failed` (DEBUG pictures); every other state opens the summary.
+        static func start(_ state: String) -> Step {
+            switch state {
+            case "live-rank": .rank
+            case "live-share": .share
+            case "live-rate-failed": .rate
+            default: .normal
+            }
+        }
+    }
 
     static let tagCopies: [CheinCopy] = [
         CheinCopy(zh: "故事好", en: "Good story"),
@@ -132,7 +146,7 @@ struct JourneySettleLivePage: View {
         guard openedEpoch != epoch else { return }
         openedEpoch = epoch
         clearDraft()
-        step = .normal
+        step = start
         thanksShown = false
         covers = []
         issued = nil

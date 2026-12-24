@@ -43,6 +43,8 @@ import SwiftUI
             }
             // batch 28: a sign-out or another account drops whatever an invitation link left for journey-landing.
             .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
+            // batch 28: an open journey-settle drops what it shows and reads the run again for the new account.
+            .onChange(of: session.account?.id) { _, _ in L05JourneySettleLive.accountChanged() }
             .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
             .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
             .cySheet(item: Binding<NativeEntryPresentation?>(
