@@ -42,5 +42,40 @@ class Row02WithdrawSupportIsOneSheet(unittest.TestCase):
         self.assertNotIn("sheetBehind.append", body)
 
 
+class Row27PassPagesPullToRefresh(unittest.TestCase):
+    """27: market, order, membership, library and participation detail refresh on a pull and keep what is shown."""
+
+    PAGES = {
+        "MarketScreen.swift": "loadLive(quiet: true)",
+        "OrderScreen.swift": "loadLive(quiet: true)",
+        "MembershipScreen.swift": "loadLive(quiet: true)",
+        "LibraryScreen.swift": "loadLive(quiet: true)",
+        "ParticipationDetailScreen.swift": "loadLive()",
+    }
+
+    def test_each_page_awaits_its_read_on_a_pull(self):
+        for name, call in self.PAGES.items():
+            text = read(L12 + name)
+            self.assertIn(".refreshable { await pull() }", text, name)
+            pull = between(text, "private func pull() async {", "\n    }\n")
+            self.assertIn("let read = await " + call, pull, name)
+            self.assertIn("if !read, live != \"error\" { session.report(L12Copy.loadFailed, lang: lang, haptic: .error) }", pull, name)
+
+    def test_a_failed_quiet_read_keeps_the_page(self):
+        for name in ("MarketScreen.swift", "MembershipScreen.swift", "LibraryScreen.swift"):
+            text = read(L12 + name)
+            failed = between(text, "case .failed:", "case .loading:")
+            self.assertIn("if !(quiet && feed != nil) { live = \"error\" }", failed, name)
+            self.assertIn("return false", failed, name)
+        library = read(L12 + "LibraryScreen.swift")
+        self.assertIn("if !quiet { live = \"loading\" }", library)
+
+    def test_refresh_is_on_the_scroll_view_not_in_a_lazy_stack(self):
+        for name in self.PAGES:
+            text = read(L12 + name)
+            i = text.index(".refreshable { await pull() }")
+            self.assertNotIn("Lazy", text[max(0, i - 200):i], name)
+
+
 if __name__ == "__main__":
     unittest.main()

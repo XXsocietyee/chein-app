@@ -45,17 +45,20 @@ struct MarketLibraryScreen: View {
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
             }
+            .refreshable { await pull() }
         }
         .animation(reduceMotion ? nil : CheinMotion.push, value: live)
         .task(id: tab) { await loadLive() }
     }
 
-    private func loadLive() async {
-        guard let data = L12Live.data else { return }
+    /// False only when the read failed. A quiet read (pull to refresh) keeps the themes already on screen.
+    @discardableResult
+    private func loadLive(quiet: Bool = false) async -> Bool {
+        guard let data = L12Live.data else { return true }
         let kind = tab == 1 ? "city" : tab == 2 ? "free" : "all"
-        live = "loading"
+        if !quiet { live = "loading" }
         let result = await data.library(kind: kind)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return true }
         switch result {
         case .loaded(let values):
             feed = values.map(L12Live.theme)
@@ -64,10 +67,20 @@ struct MarketLibraryScreen: View {
             feed = []
             live = "empty"
         case .failed:
-            live = "error"
+            if !(quiet && feed != nil) { live = "error" }
+            return false
         case .loading:
             break
         }
+        return true
+    }
+
+    /// Pull to refresh (native rule): awaits the real read; what is shown stays while it reads and after a failed
+    /// read, which says 加载失败 once in the page's toast. No success message.
+    private func pull() async {
+        guard L12Live.data != nil else { return }
+        let read = await loadLive(quiet: true)
+        if !read, live != "error" { session.report(L12Copy.loadFailed, lang: lang, haptic: .error) }
     }
 
     @ViewBuilder

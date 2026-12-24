@@ -66,8 +66,10 @@ struct MarketMembershipScreen: View {
         return CGFloat(min(max(left, 0), total)) / CGFloat(total)
     }
 
-    private func loadLive(quiet: Bool) async {
-        guard let data = L12Live.data else { return }
+    /// False only when the read failed. A quiet read keeps a pass already on screen (`feed`).
+    @discardableResult
+    private func loadLive(quiet: Bool) async -> Bool {
+        guard let data = L12Live.data else { return true }
         if !quiet { live = "loading" }
         let result = await data.membership()
         switch result {
@@ -81,10 +83,20 @@ struct MarketMembershipScreen: View {
         case .empty:
             live = "not-open"
         case .failed:
-            live = "error"
+            if !(quiet && feed != nil) { live = "error" }
+            return false
         case .loading:
             break
         }
+        return true
+    }
+
+    /// Pull to refresh (native rule): awaits the real read; what is shown stays while it reads and after a failed
+    /// read, which says 加载失败 once in the page's toast. No success message.
+    private func pull() async {
+        guard L12Live.data != nil else { return }
+        let read = await loadLive(quiet: true)
+        if !read, live != "error" { session.report(L12Copy.loadFailed, lang: lang, haptic: .error) }
     }
 
     var body: some View {
@@ -205,6 +217,7 @@ struct MarketMembershipScreen: View {
             }
             .padding(.bottom, CheinSpace.sectionTop)
         }
+        .refreshable { await pull() }
     }
 
     /// The same rows for a pass from Apple: no renewal, refunds through Apple's own sheet. The themes row has
