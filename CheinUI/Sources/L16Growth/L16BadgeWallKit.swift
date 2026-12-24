@@ -68,7 +68,7 @@ struct L16BadgeWallListSkeleton: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement()
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -92,7 +92,7 @@ struct L16BadgeGridBones: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.side + CheinRadius.xs / 2)
         .accessibilityElement()
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 

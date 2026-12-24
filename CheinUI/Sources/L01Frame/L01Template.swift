@@ -19,6 +19,7 @@ struct TemplateRoot: View {
     @EnvironmentObject private var session: L01Session
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Live templates (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
     @State private var live: CheinLoad<L01LiveTemplates>? = nil
     @State private var reloads = 0
@@ -62,15 +63,23 @@ struct TemplateRoot: View {
         return Array(L01Fixtures.topics.prefix(3))
     }
 
-    private func load() async {
+    /// `keepOnFailure`: a pull to refresh keeps the shown templates when the new read fails (`L01PullKeep`).
+    @discardableResult
+    /// true: it came back; false: it failed; nil: cancelled (page left), nothing is said.
+    private func load(keepOnFailure: Bool = false) async -> Bool? {
         guard let provider = L01Live.provider else {
             live = nil
-            return
+            return true
         }
         if live == nil { live = .loading }
         let result = await provider.l01Templates()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return nil }
+        if keepOnFailure && L01PullKeep.keepsShown(live, after: result) { return false }
         live = result
+        switch result {
+        case .loaded, .empty: return true
+        case .loading, .failed: return false
+        }
     }
 
     var body: some View {
@@ -103,10 +112,13 @@ struct TemplateRoot: View {
     /// System pull-to-refresh: a live page reads again; the prototype page settles after a short beat.
     private func pullRefresh() async {
         if live != nil {
-            await load()
-            // A failed read shows its own error state: 已刷新 is said only when the read came back.
-            if case .failed? = live { return }
-            if case .loading? = live { return }
+            // Native behaviour 7: a failed read keeps the shown templates and says so once; 已刷新 only when it came back.
+            guard let cameBack = await load(keepOnFailure: true) else { return }
+            if !cameBack {
+                if case .failed? = live { return }
+                session.toast(L01PullKeep.refreshFailed)
+                return
+            }
         } else {
             try? await Task.sleep(nanoseconds: 600_000_000)
         }
@@ -260,11 +272,11 @@ struct TemplateRoot: View {
                     L01Text(topic.title)
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinSealTone.ink)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     Text(tagMeta(topic))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinSealTone.ink2)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 }
                 .frame(width: L01TplMetric.stampWidth, alignment: .leading)
                 .contentShape(Rectangle())

@@ -115,11 +115,19 @@ struct HistoryPage: View {
         }
         .background(CheinPaper.ground.ignoresSafeArea())
         .task(id: liveTick) { await loadLive() }
+        // Native behaviour 7: the live walks read again on a pull; previews have nothing to read.
+        .refreshable { if isLive { await refresh() } }
     }
 
     private var isLive: Bool { l04Live(L04PassportData.self) != nil }
 
-    private func loadLive() async {
+    /// A pull to refresh reads again even after a finished read; a failed read keeps the rows and says so once.
+    private func refresh() async {
+        loadedTick = nil
+        await loadLive(refreshing: true)
+    }
+
+    private func loadLive(refreshing: Bool = false) async {
         guard let data = l04Live(L04PassportData.self) else { return }
         guard data.l04SignedIn else {
             mode = "signed-out"
@@ -155,7 +163,10 @@ struct HistoryPage: View {
             mode = "empty"
         case .failed:
             // A failed refresh keeps the rows already on screen; only a first read with nothing shown is an error.
-            if live?.isEmpty == false { break }
+            if live?.isEmpty == false || (refreshing && live != nil) {
+                if refreshing { session.say(L04Copy.refreshFailed) }
+                break
+            }
             mode = "error"
         case .loading:
             // The read was interrupted (cancelled transport) without this task being cancelled: read again, at most twice.

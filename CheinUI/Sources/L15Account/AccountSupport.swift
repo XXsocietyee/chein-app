@@ -1221,6 +1221,7 @@ struct AccountStateButton: View {
     let title: CheinCopy
     let action: () -> Void
     @State private var taps = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Button {
@@ -1230,7 +1231,9 @@ struct AccountStateButton: View {
             Text(hub.text(title))
                 .font(.chein(.subhead, weight: .semibold))
                 .foregroundStyle(CheinColor.primaryText)
-                .lineLimit(1)
+                // One line as drawn; at the accessibility sizes the whole title wraps instead of being cut.
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .multilineTextAlignment(.center)
                 .padding(.horizontal, CheinRadius.card + 2)
                 .frame(minWidth: AccountMetrics.stateButton, minHeight: CheinHit.minimum)
                 .background(CheinColor.primaryFill, in: Capsule())
