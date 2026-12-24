@@ -23,7 +23,7 @@ class LiveAddressSheetTests(unittest.TestCase):
         self.assertNotIn("open(app)", head)
         self.assertNotIn("copy(", head)
         self.assertIn("apps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()", sheet)
-        self.assertIn("guard await !app.open(name: name, address: address) else { return }", sheet)
+        self.assertIn("guard await !app.open(name: name, address: address, point: point) else { return }", sheet)
         self.assertNotIn("maps.apple.com", sheet)
 
     def test_live_pages_open_the_sheet_and_no_own_maps_link_is_left(self):
@@ -44,7 +44,7 @@ class LiveAddressSheetTests(unittest.TestCase):
         sheet = read("CheinUI/Sources/L11Checkout/LiveAddressSheet.swift")
         self.assertIn('.cheinSheetBar(CheinCopy(zh: "集合点", en: "Meeting point").text(lang), close: onClose)', sheet)
         self.assertNotIn(".cheinSheetBar(name,", sheet)
-        self.assertIn("guard await !app.open(name: name, address: address)", sheet)
+        self.assertIn("guard await !app.open(name: name, address: address, point: point)", sheet)
         detail = read("CheinUI/Sources/L11Checkout/L11LiveDetail.swift")
         self.assertIn('t("打开集合点", "Opens the meeting point")', detail)
         app = read("App/RegistrationSheetView.swift")
