@@ -13,8 +13,8 @@ struct SREntranceStardustRays {
 
     init(distance: Double, table wantsTable: Bool) {
         let edge = asin(min(1, 2.598076 * (1 - 1 / distance).squareRoot() / distance)), isFar = distance > 1.5
-        hole = isFar ? edge : .pi - edge
-        sky = isFar ? .pi - edge : edge
+        hole = isFar ? edge : Double.pi - edge
+        sky = isFar ? Double.pi - edge : edge
         let w = Self.width, h = Self.height, start = 1 / distance, dip = (1 - start).squareRoot(), step = Double.pi / Double(h - 1)
         if wantsTable { table = Array(repeating: .zero, count: w * h) }
         for i in 0..<w {
@@ -37,7 +37,7 @@ struct SREntranceStardustRays {
             }
             if end == 0 { end = isDead || isIn ? 12 : 9 }
             ends[i] = end
-            backs[i] = isIn ? .pi - angle : angle
+            backs[i] = isIn ? Double.pi - angle : angle
             if wantsTable { for j in 0..<h { table[j * w + i].y = Float(min(9, max(0, end - backs[i]))) } }
         }
     }
@@ -208,7 +208,7 @@ struct SREntranceStardustSky {
             for b in bits {
                 let p = now.bit(b.reach, b.turn, b.up), away = (p * p).sum().squareRoot(), q = before.bit(b.reach, b.turn, b.up)
                 // 被洞挡住的不画。
-                if .pi - atan2(hypot(p.x, p.y), p.z) < rays.hole * 1.25, away > min(3.2, now.shot.distance - 1.6) { continue }
+                if Double.pi - atan2(hypot(p.x, p.y), p.z) < rays.hole * 1.25, away > min(3.2, now.shot.distance - 1.6) { continue }
                 trails.add(now.put(p / away), before.put(q / (q * q).sum().squareRoot()), half: min(2.6, max(0.5, 3.2 / away)) * (0.5 + b.size),
                            light: near * (0.25 + 0.6 * b.size) * min(1, max(0.15, 5 / away)), color: b.warm < 0.45 ? tone * 0.8 + 0.35 : SIMD3(0.86, 0.92, 1))
             }

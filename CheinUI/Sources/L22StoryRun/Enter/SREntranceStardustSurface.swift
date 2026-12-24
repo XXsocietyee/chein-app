@@ -196,9 +196,9 @@ final class SREntranceStardustSurface: MTKView {
     /// 迎着阿蓬掉那一段的数，给出星。
     private func land() -> [SREntranceStardustDash] {
         let path = SREntranceStardustPath.self, size = input.size, drop = path.drop(at: ms, in: size), pose = path.pose(at: ms, in: size)
-        let wide = path.mix(drop.tall * 0.9, hypot(size.width, size.height) * 2.2 * drop.scale, path.smooth(4500, 5100, drop.tempo))
-        slots[0] = f(size.width, size.height, 0, 0)
-        slots[9] = f(size.width / 2 + pose.x, size.height / 2 + pose.y, size.width / 2 * pose.scale, size.height / 2 * pose.scale)
+        let w = Double(size.width), h = Double(size.height), wide = path.mix(drop.tall * 0.9, hypot(w, h) * 2.2 * drop.scale, path.smooth(4500, 5100, drop.tempo))
+        slots[0] = f(w, h, 0, 0)
+        slots[9] = f(w / 2 + pose.x, h / 2 + pose.y, w / 2 * pose.scale, h / 2 * pose.scale)
         slots[10] = f(drop.lamp.x, drop.lamp.y, wide, min(0.35, 3 * (1 - pose.scale)) + 1e-4)
         light(drop, at: drop.lamp, zoom: 1, alpha: 1 - drop.known)
         return kit.sky.rush(ms, in: size)
