@@ -2638,12 +2638,17 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             nodeBriefCard(node: node)
             PlatformChapterAudioHost(selection: PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: model.hasCurrentMediaSnapshot), scope: mediaScope, makeModel: makeAudio)
             if model.hasCurrentMediaSnapshot, model.snapshot?.isLocked(node) == false {
-                if PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: true) == nil,
+                // The stop's own sound plays here whenever the chapter host cannot (no chapter, or no playback driver).
+                if makeAudio == nil || PlatformChapterAudioSelection.resolve(snapshot: model.snapshot, nodeID: nodeID, extras: model.extras, currentRead: true) == nil,
                    let audio = model.extras[nodeID]?.audioURL?.trimmingCharacters(in: .whitespacesAndNewlines), !audio.isEmpty {
                     NodeNarrationAVPlayer(rawURL: audio)
                 }
                 if let audio = node.questionAudio, !audio.isEmpty { NodeNarrationAVPlayer(rawURL: audio) }
-                PlatformExternalMapHost(destination: .init(name: node.playerName ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude), scope: mediaScope, makeModel: makeExternalMaps)
+                // A stop without a place draws no map button: every choice would end in 此地点暂无可用坐标.
+                let place = PlatformMapDestination(name: node.playerName ?? "#\(node.id)", address: node.address, latitude: node.latitude, longitude: node.longitude)
+                if place.hasCoordinates {
+                    PlatformExternalMapHost(destination: place, scope: mediaScope, makeModel: makeExternalMaps)
+                }
             }
             if let snapshot = model.snapshot {
                 // QA-095: state text only. The stop's one submit button is 提交 in the answer section; the result

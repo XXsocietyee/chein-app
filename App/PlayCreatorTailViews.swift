@@ -190,9 +190,8 @@ extension View {
             Section { content(flow, entry) } header: { Text("guard.title", tableName: tailTable) }
         } else if host.flow?.storageFailed == true {
             Section { Text("guard.storageFailed", tableName: tailTable) } header: { Text("guard.title", tableName: tailTable) }
-        } else if service == nil, reference != nil {
-            Section { Text("guard.unavailable", tableName: tailTable).foregroundStyle(CYColor.textSecondary) } header: { Text("guard.title", tableName: tailTable) }
         }
+        // No write service: nothing can be sent, so no section says the appeal is off.
     }
 
     @ViewBuilder private func content(_ flow: PlayGuardAppealFlow, _ entry: PlayGuardAppealFlow.Entry) -> some View {
@@ -200,7 +199,7 @@ extension View {
             if entry.state == .found {
                 if entry.result?.canReverify == true {
                     Text("guard.accepted.reverify", tableName: tailTable).accessibilityIdentifier("play.guard.reverify")
-                } else {
+                } else if Self.awaitsDecision(entry.result?.appealState) {
                     CYStatusChip(verbatim: tailText("guard.appealed"), tone: .info, systemImage: "checkmark.seal")
                         .accessibilityIdentifier("play.guard.appealed")
                 }
@@ -220,7 +219,7 @@ extension View {
         } else if entry.eligibility != nil {
             Text("guard.readOnly", tableName: tailTable).foregroundStyle(CYColor.textSecondary)
         } else {
-            Text(LocalizedStringKey(entry.note == .originMismatch ? "guard.originMismatch" : "guard.reading"), tableName: tailTable)
+            Text(LocalizedStringKey(Self.readKey(entry.note)), tableName: tailTable)
             if entry.note == .readFailed {
                 CYPillButton("guard.refresh", style: .secondary, systemImage: "arrow.clockwise", tableName: tailTable) { Task { await flow.read() } }
                     .disabled(flow.busy).listRowBackground(Color.clear)
@@ -228,6 +227,21 @@ extension View {
         }
         if let message = entry.serverMessage, entry.state != .found, !message.isEmpty {
             Text(verbatim: message).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+        }
+    }
+
+    /// 申诉已提交，等待处理 only while no decision is in: never beside 申诉未成立 or 申诉已撤回.
+    nonisolated static func awaitsDecision(_ appealState: String?) -> Bool {
+        guard let appealState else { return true }
+        return appealState == "SUBMITTED" || appealState == "REVIEWING"
+    }
+
+    /// A failed read says 加载失败 (with 刷新), never 正在查看….
+    nonisolated static func readKey(_ note: PlayGuardAppealFlow.Note?) -> String {
+        switch note {
+        case .originMismatch?: return "guard.originMismatch"
+        case .readFailed?: return "guard.readFailed"
+        default: return "guard.reading"
         }
     }
 }

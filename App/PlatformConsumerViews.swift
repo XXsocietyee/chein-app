@@ -116,7 +116,8 @@ extension PlatformMapApp {
         if hasSound {
             VStack(alignment: .leading, spacing: 0) {
                 if let model { PlatformAudioConsumerView(model: model, source: source).id(ObjectIdentifier(model)) }
-                else { Label("platform.audio.gated", systemImage: "speaker.slash") }
+                // Without a playback driver nothing is drawn: never the dead 音频播放暂不可用 line.
+                else if makeModel != nil { Label("platform.audio.gated", systemImage: "speaker.slash") }
             }
             .onAppear { if model == nil { model = makeModel?() } }
             .onChange(of: scope) { _, _ in model?.dispose(); model = makeModel?() }
@@ -147,15 +148,23 @@ extension PlatformMapApp {
     @State private var player: AVPlayer?
     @State private var playing = false
 
+    /// Only an https address with a host can play; any other address draws no button (a tap would do nothing).
+    static func playable(_ raw: String) -> Bool {
+        guard let url = URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
+        return url.scheme?.lowercased() == "https" && url.host != nil
+    }
+
     var body: some View {
-        Button(action: toggle) {
-            Label(playing ? "platform.audio.pause" : "platform.audio.play",
-                  systemImage: playing ? "pause.fill" : "play.fill")
-        }
-        .accessibilityIdentifier("play.node.narration")
-        .onDisappear { stop() }
-        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { note in
-            if let item = note.object as? AVPlayerItem, item === player?.currentItem { playing = false }
+        if Self.playable(rawURL) {
+            Button(action: toggle) {
+                Label(playing ? "platform.audio.pause" : "platform.audio.play",
+                      systemImage: playing ? "pause.fill" : "play.fill")
+            }
+            .accessibilityIdentifier("play.node.narration")
+            .onDisappear { stop() }
+            .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { note in
+                if let item = note.object as? AVPlayerItem, item === player?.currentItem { playing = false }
+            }
         }
     }
 
@@ -191,7 +200,8 @@ extension PlatformMapApp {
     private var selectedURL: String? { guide ? selection?.guideURL : selection?.narrationURL }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let selection, selection.narrationURL != nil || selection.guideURL != nil {
+            // No playback driver: no source picker over two players that cannot play.
+            if makeModel != nil, let selection, selection.narrationURL != nil || selection.guideURL != nil {
                 Picker("platform.audio.source", selection: $guide) {
                     if selection.narrationURL != nil { Text("platform.audio.narration").tag(false) }
                     if selection.guideURL != nil { Text("platform.audio.guide").tag(true) }
