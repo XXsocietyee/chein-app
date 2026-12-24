@@ -3,7 +3,7 @@
 //   node check.mjs --proto <目录> --write                                    重新生成 cases.json 并写进 XCTest
 // 证明的是：考题 = 原型；XCTest 里的考题 = cases.json；照 Swift 抄的一份 JS 排版 = 原型，且四个宽度放得下；源码里没有本地判对错。
 // 不证明 Swift 能编译、能跑，那要另跑 XCTest。着色器另见 shader.mjs。
-import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url'; import { sorting } from '../AcceptLayout/layouts.mjs'; import { Board, Roll, HIGH, LOW, FASTEST, PULL } from './board.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
 const root = arg('--proto'), write = process.argv.includes('--write'); if (!root) { console.error('缺 --proto'); process.exit(2); }
 const read = f => fs.readFileSync(path.join(root, 'proto', f), 'utf8'), r3 = v => Math.round(v * 1e3) / 1e3 + 0;
@@ -65,12 +65,8 @@ ok('界面不发请求、不震动、不出声', uiFiles.every(([, s]) => !/URLS
 const never = new Set('，。、：；！？」』）》”’…→·%,.;:!?)'), lastSet = new Set('「『（《“‘(');
 const fold = (t, w, s) => { const out = []; let l = ''; for (const c of t.match(/[A-Za-z0-9.%+#&'\-:/]+|[\s\S]/g) || []) { if (c === '\n') { out.push(l); l = ''; continue; } if (l && !never.has(c[0]) && measure(l + c, s) > w) { const e = l.at(-1); if (lastSet.has(e) && l.length > 1) { out.push(l.slice(0, -1)); l = e + c; } else { out.push(l); l = c.trim() ? c : ''; } } else l += c; } if (l.trim()) out.push(l); return out; };
 const wrap = (t, w, s) => { let L = fold(t, w, s); const k = L.length; if (k === 2 && !t.includes('\n') && t.length > 5) { let best = Math.min(w, measure(t, s) * .64), cut = null; for (let i = 3; i < t.length - 2; i++) if ('，。；：！？、,;'.includes(t[i - 1]) && !never.has(t[i])) { const z = Math.max(measure(t.slice(0, i), s), measure(t.slice(i), s)); if (z <= best) { best = z; cut = [t.slice(0, i), t.slice(i)]; } } if (cut) return { L: cut, w: best }; } for (let m = w - 8; k > 1 && m > w * .5; m -= 8) { const q = fold(t, m, s); if (q.length > k) break; L = q; } return { L, w: Math.min(w + 20, Math.max(...L.map(x => measure(x.trim(), s)))) }; };
-function layout(heads, texts, width, top0, bottom) {
-  const top = top0 + 18, k = texts.length, fold = z => heads.map(h => wrap(h, width / 2 - 63, z).L), tall = (l, z) => Math.max(...l.map(x => x.length)) * z * 1.4 + 28; let s = k < 4 ? 20 : 18, set, total, hs = 15, hl = fold(15), hh = tall(hl, 15);
-  for (;;) { total = Infinity; for (const w of [width - 158, width - 149]) { const q = texts.map(t => wrap(t, w, s)), sum = q.reduce((a, x) => a + x.L.length * s * 1.4, 0); if (sum < total) { set = q; total = sum; } } if (hh + total + (s > 12 ? 21 : 12) * (k + 1) <= bottom - top) break; if (s <= 12 && hs > 12) { hs -= .5; hl = fold(hs); hh = tall(hl, hs); } else if (s <= 8) break; else s -= .5; }
-  const room = bottom - top - hh, gap = Math.max(6, Math.min(k < 4 ? 44 : 32, (room - total) / (k + .8))); let y = top + hh + gap * .35; const rows = set.map(q => { const h = q.L.length * s * 1.4, r = { ...q, y0: y, y1: y + h }; y += h + gap; return r; });
-  return { top, hh, hl, hs, rows, s, bottom: Math.min(y - gap + Math.max(12, Math.min(20, gap * .7)), Math.max(y - gap + 6, bottom)) };
-}
+// 画线那张的排版只留一份镜像，在 AcceptLayout/layouts.mjs（那边按源码指纹查过没过期）
+const layout = (heads, texts, width, top, bottom) => { const l = sorting(heads, texts, { width, top, bottom }); return { ...l, hh: l.headHeight, hl: l.headLines, hs: l.headFont, s: l.fontSize, rows: l.rows.map(r => ({ L: r.lines, w: r.width, y0: r.top, y1: r.bottom })), raw: l }; };
 function strips(bins, items, at, traces, look, width, top0, bottom) {
   const top = top0 + 18, left = 24, right = width - 24, room = Math.max(200, Math.min(560, bottom - top)), paper = look === 'paper'; let s = 17, tight = false, y, rows, cuts, labels;
   for (;;) { y = top + 17; rows = []; cuts = []; labels = []; const before = paper ? (tight ? 14 : 17) : tight ? 11 : 13, all = paper ? (tight ? 42 : 48) : tight ? 36 : 41, under = tight ? 22 : 27, between = tight ? 4 : 11; bins.forEach((b, k) => { const mine = items.filter((_, i) => at[i] === k); if (!mine.length) return; if (labels.length) { cuts.push([y + before, Math.max(0, k - 1)]); y += all; } const name = wrap(b, width - 88, 15).L; name.forEach((t, i) => labels.push([t, y + 11 + i * 21, 15])); y += under + (name.length - 1) * 21; mine.forEach((t, i) => { const c = wrap(t, width - 98, s).L, h = c.length * s * 1.4; c.forEach((x, j) => labels.push([x, y + (j + .5) * s * 1.4, s])); rows.push([y, y + h]); y += h + (i < mine.length - 1 ? between : 0); }); }); if (y + 18 - top < room || s <= 8) break; if (s <= 12 && !tight) tight = true; else s -= .5; }
@@ -91,14 +87,44 @@ for (const [name, q] of [['最短', short], ['最长', long]]) for (const w of [
     if (g.lines.some(L => L.some(([, y]) => g.labels.some(t => Math.abs(t[1] - y) < t[2] / 2)))) no.push('线压到字'); ok(`${name} ${w} 宽 ${look} 分条图不出界、不重叠`, !no.length, `字号 ${g.s} ${no.join(' ')}`); }
 }
 // ---------- A5-13 ----------
-// 四类八句，每句 38 字，小屏：SE（375 × 667）题面最长时，外壳给的上沿 226.6、下沿 647；13 mini 262.2、768
-for (const [name, w, top, bottom] of [['SE', 375, 226.6, 647], ['13 mini', 375, 262.2, 768]]) { const l = layout(long.heads, long.texts, w, top + 43.5, bottom), end = l.rows.at(-1).y1;
-  ok(`${name} 最长题最后一句不掉出去，纸也不超`, end <= bottom && l.bottom <= bottom && l.hs >= 12, `最后一句 ${r3(end)}，纸 ${r3(l.bottom)}，下沿 ${bottom}，类名 ${l.hs} 号，句子 ${l.s} 号`); }
+// 四类八句，每句 38 字，小屏：SE（375 × 667）和 13 mini 题面最长时，缩到底也不够 11 号、44 高，就按平时的大小排，纸往上走
+const phones = [['SE', 375, 191, 653], ['SE 题面没缩小时', 375, 226.6, 647], ['13 mini 题面没缩小时', 375, 262.2, 768]];
+for (const [name, w, top, bottom] of phones) { const l = layout(long.heads, long.texts, w, top + 43.5, bottom), L = l.raw;
+  ok(`${name} 最长题按平时的大小排，露着的那截不超出去`, L.over > 0 && L.view <= bottom && l.s === 18 && l.hs === 15 && l.rows.every((r, i) => r.L.join('') === long.texts[i] && r.y1 - r.y0 >= 44), `句子 ${l.s} 号，每句最矮 ${r3(Math.min(...l.rows.map(r => r.y1 - r.y0)))}，看得见 ${r3(L.view - L.top)}，藏着 ${r3(L.over)}`); }
+ok('13 mini 真机最长题一屏放得下，不走纸', layout(long.heads, long.texts, 375, 221 + 43.5, 774).raw.over === 0);
 ok('放得下时类名还是 15 号', layout(short.heads, short.texts, 393, short.top, 800).hs === 15);
 // 点一句换边：SortingBoard.row(at:) 照抄一份
 { const row = (rows, y) => { let b = null; rows.forEach(([t, e], i) => { const reach = Math.max(8, (44 - (e - t)) / 2), far = Math.max(t - y, y - e, 0), mid = Math.abs(y - (t + e) / 2); if (far > reach) return; if (b && (b.far < far || (b.far === far && b.mid <= mid))) return; b = { i, far, mid }; }); return b?.i ?? null; };
   const one = [[100, 125.2]]; ok('一行字的点按区是 44', row(one, 90.7) === 0 && row(one, 134.5) === 0 && row(one, 90.5) === null && row(one, 134.7) === null);
   const two = [[100, 125.2], [131, 156.2]]; ok('两句都够得着时取近的', row(two, 127) === 0 && row(two, 129.5) === 1); }
+// ---------- A5-19：一屏放不下时纸跟着线走（board.mjs 是 SortingBoard.swift 那几个函数照抄的一份） ----------
+{ const dt = 1 / 60, code = strip(src('SortingLayout.swift') + src('SortingBoard.swift'));
+  ok('走纸的几个数，镜像和 Swift 一样', [`high = ${HIGH}, low = ${LOW}`, `fastest = ${FASTEST}.0, pull = ${PULL}`, 'tall * 0.45', 'exp(-dt * rate)', 'rate: asked ? 16 : 8'].every(t => code.includes(t)));
+  const seen = (b, r, e = .5) => r.top - b.roll.y >= b.sheet.top - e && r.bottom - b.roll.y <= b.sheet.view + e;
+  // 一根手指按住线头往下划，左右绕着走；reach 是手最多到看得见的几成，speed 是手一秒走多少
+  const stroke = (b, reach, speed, seconds, log) => { const L = b.sheet, w = L.view - L.top; let x = b.tip[0], y = Math.min(L.view - 2, b.tip[1] - b.roll.y); b.down(x, y); for (let t = 0; t < seconds && !b.full; t += dt) { const next = b.rows.find(r => r.bottom + 5 > b.raw[1]), i = b.rows.indexOf(next), to = i % 2 ? L.right - 30 : L.left + 30; x += Math.max(-12, Math.min(12, to - x)); y = Math.min(L.top + w * (b.roll.y > L.over - 1 ? .98 : reach), y + speed * dt); b.move(x, y + (Math.floor(t / dt) % 2 ? .6 : 0)); b.step(dt); log(b); } b.up(); for (let k = 0; k < 90; k++) { b.step(dt); log(b); } };
+  for (const [name, w, top, bottom] of phones) for (const reduced of [false, true]) { const L = layout(long.heads, long.texts, w, top + 43.5, bottom).raw, tag = `${name}${reduced ? ' 减弱动态' : ''}`, why = [];
+    // 三种手法：手划到六成八就停住等纸走，纸到底了再划完；一口气划到屏幕底边；划得很快
+    const runs = [[.68, 150], [.98, 150], [.98, 1500]].map(([reach, speed]) => { const b = new Board(L, { reduced }); let far = 0, jump = 0, was = 0, n = 0; const log = b => { far = Math.max(far, L.top - (b.raw[1] - b.roll.y), b.raw[1] - b.roll.y - L.view, L.top - (b.tip[1] - b.roll.y), Math.min(b.tip[1], L.bottom) - b.roll.y - L.view); jump = Math.max(jump, Math.abs(b.roll.y - was)); was = b.roll.y; }; while (b.stage === 'draw' && n++ < 30) stroke(b, reach, speed, 12, log);
+      if (b.stage !== 'pull') why.push(`${reach} 划不到底`); if (far > 2) why.push(`${reach}/${speed} 线头出去了 ${r3(far)}`); if (!b.rows.every((r, i) => r.side === (i % 2 ? 1 : -1)) && speed < 1000) why.push('绕的边不对'); if (b.rows.some(r => !r.side)) why.push('漏了句子'); if (Math.abs(b.roll.y - L.over) > .5) why.push('划完没停在底'); if (!seen(b, b.rows.at(-1))) why.push('最后一句没露全'); if (!reduced && jump > 40) why.push(`纸跳了 ${r3(jump)}`); return { b, n, jump }; });
+    ok(`${tag} 划线：线头一直在屏上，划到底最后一句露全`, !why.length, `三种划法各 ${runs.map(r => r.n).join('、')} 笔，纸一帧最多走 ${r3(Math.max(...runs.map(r => r.jump)))} ${why.join(' ')}`);
+    { // 往回看：竖着拖是看纸，不交；看到第一句；停手不弹回；再往上推回到底
+      const b = runs[0].b, no = [], drag = (x0, y0, x1, y1) => { b.down(x0, y0); for (let i = 1; i <= 20; i++) { b.move(x0 + (x1 - x0) * i / 20, y0 + (y1 - y0) * i / 20); b.step(dt); } b.up(); }, mid = (L.top + L.view) / 2; let n = 0;
+      while (b.roll.y > 0 && n++ < 9) drag(80, L.top + 60, 90, L.view - 20); for (let k = 0; k < 60; k++) b.step(dt); if (b.roll.y !== 0 || !seen(b, b.rows[0])) no.push('看不到第一句'); if (b.asked || b.stage !== 'pull') no.push('拖着拖着交了'); const sides = b.rows.map(r => r.side).join(); drag(80, mid + 60, 84, mid - 60); if (b.roll.y < 60) no.push('推不回去');
+      // 点一下还是翻面
+      const i = b.row(mid + b.roll.y); b.down(100, mid); b.up(); if (i !== null && b.rows.map(r => r.side).join() === sides) no.push('点不到'); if (i !== null) { b.down(100, mid); b.up(); }
+      // 旁白：每一句聚焦了都露全
+      b.rows.forEach((r, i) => { b.reveal(i); for (let k = 0; k < 90; k++) b.step(dt); if (!seen(b, r)) no.push(`旁白第 ${i + 1} 句没露全`); });
+      ok(`${tag} 往回看、点一句、旁白：都够得着，不会误交`, !no.length, no.join(' ')); 
+      // 横着拉：撕开。裂口到哪纸到哪，错在哪句哪句就在屏上
+      const un = []; for (const bad of [6, null]) { b.looked = null; drag(L.left + 60, mid, L.left - 200, mid + 6); if (!b.asked) un.push('横着拉没交'); for (let k = 0; k < 60; k++) b.step(dt); if (b.frontY - b.roll.y < L.top - 40 || b.frontY - b.roll.y > L.view) un.push('没回到裂口'); b.receive(bad === null ? {} : { bad }); let lost = 0; for (let k = 0; k < 400 && (b.stage === 'pull' || b.stage === 'held'); k++) { b.step(dt); if (b.stage === 'pull' || b.stage === 'held') lost = Math.max(lost, b.frontY - b.roll.y - L.view); } if (lost > 2) un.push(`裂口跑出去 ${r3(lost)}`);
+        if (bad !== null) { for (let k = 0; k < 120; k++) b.step(dt); if (b.stage !== 'draw' || b.raw[1] - b.roll.y < L.top || b.raw[1] - b.roll.y > L.view) un.push('退回去的线头不在屏上'); let n = 0; while (b.stage === 'draw' && n++ < 30) stroke(b, .9, 300, 12, () => {}); if (b.stage !== 'pull') un.push('接着划不到底'); } else if (b.stage !== 'parted' && b.stage !== 'settled') un.push('没分开'); }
+      ok(`${tag} 撕开：裂口走到哪纸跟到哪，错了以后线头还在屏上`, !un.length, un.join(' ')); } }
+  // 放得下的：同样这套手势走一遍，偏移一直是 0
+  { let most = 0; for (const q of [short, long]) for (const w of [375, 393, 402, 440]) { const L = layout(q.heads, q.texts, w, q.top, 800).raw, b = new Board(L), log = b => { most = Math.max(most, Math.abs(b.roll.y)); }; stroke(b, 1, 400, 12, log); b.reveal(0); b.down(80, L.top + 60); b.move(82, L.top + 200); b.up(); b.step(dt); log(b); if (L.over) most = 1e9; } ok('放得下的题偏移一直是 0', most === 0); }
+  // 收尾的分条图：小屏上也是一屏放得下
+  { const g = strips(long.bins, long.texts, long.at, sets[1].traces, 'paper', 375, 191 + 43.5, 653); console.log('记着  SE 最长题收尾的分条图：字号', g.s, '，下沿', r3(g.bottom), '，看得见的下沿 653（A5-19 之前就这样）'); const two = strips(long.bins.slice(0, 2), long.texts, long.at.map(v => v % 2), sets[1].traces, 'paper', 375, 191 + 43.5, 653); ok('两类八句的长纸收成分条图也放得下', two.bottom <= 653, `字号 ${two.s}`); }
+}
 // 原型的示范：打开以后 2.4 秒才动，一边 2.5 秒
 ok('示范什么时候动、一边多久，和原型一样', kind.includes('now - G.dm - 2.4') && kind.includes('t < 2.5 ? 1 : t < 5 ? -1') && src('SortingBoard.swift').includes('time < 5 && round == 0 ? 2.4 : 5') && src('SortingBoard.swift').includes('side = t < 2.5 ? 1 : -1'));
 ok('题里不念外壳念过的', !/say\(QZSortingVoice/.test(model) && /follow\(QZSortingVoice\.wrong/.test(model));

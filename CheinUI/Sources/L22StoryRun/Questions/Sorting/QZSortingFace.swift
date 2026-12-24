@@ -114,7 +114,7 @@ enum QZSortingMemory {
         if let old = kept[question.id], old.placement == placement, old.picture.look == context.look, old.picture.width == context.width { return old.picture }
         let measure = QZSortingFace.measure(context.look)
         let (traces, last) = QZSortingStrips.replay(bins: bins, items: items, placement: placement, context: context.sortingDesk, measure: measure)
-        let made = bins.count == 2 ? last : QZSortingStrips.picture(bins: bins, items: items, placement: placement, traces: traces, context: context.sortingDesk, measure: measure)
+        let made = bins.count == 2 && last?.isLong != true ? last : QZSortingStrips.picture(bins: bins, items: items, placement: placement, traces: traces, context: context.sortingDesk, measure: measure)
         if let made { keep(made, placement, question) }
         return made
     }

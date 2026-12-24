@@ -159,6 +159,8 @@ final class QZSortingModel {
         say(board.rows[i].lines.joined() + "，" + QZSortingVoice.side(board.rows[i].side, bins: bins, round: board.round))
         drain()
     }
+    /// 旁白聚焦到第几句（-1 是最上面那块），纸就走到那儿。放得下时不动。
+    func reveal(_ i: Int) { board.reveal(i < 0 ? nil : i) }
     func toggle(_ i: Int) { if board.rows.indices.contains(i) { put(i, side: board.rows[i].side > 0 ? -1 : 1) } }
     func pullApart() {
         guard phase.canTouch, askedAt == nil, isPullable else { return }
@@ -213,7 +215,7 @@ final class QZSortingModel {
                 follow(QZSortingVoice.wrong(held))
             case .parted:
                 askedAt = nil
-                if traces.indices.contains(board.round) { traces[board.round] = QZSortingStrips.trace(board.path, top: board.layout.top, bottom: board.layout.bottom) }
+                if traces.indices.contains(board.round) { traces[board.round] = QZSortingStrips.trace(board.path, top: board.sheet.top, bottom: board.sheet.bottom) }
                 send(.feel(.right))
             case .nextRound:
                 // 服务器说全对了，后面就没有要划的了
@@ -230,7 +232,8 @@ final class QZSortingModel {
     private func close(_ shown: QZSortingPicture?) {
         guard ending == nil else { return }
         let placement = board.placement.merging(Self.confirmed(question)) { _, server in server }
-        if bins.count == 2 {
+        // 两类的，成品就是这张纸；纸比屏幕长的留不下，和三类以上一样收成一屏的分条图
+        if bins.count == 2, !board.roll.isOn {
             var p = shown ?? picture
             p.finish()
             QZSortingMemory.keep(p, placement, question)
