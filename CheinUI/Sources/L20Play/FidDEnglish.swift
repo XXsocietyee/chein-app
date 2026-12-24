@@ -2,7 +2,7 @@
 enum L20ENFidD {
     static let extra: [String: String] = [
         "城市定向 · 规则": "City Orienteering · Rules",
-        "自由探索 · 规则": "Free Explore · Rules",
+        "自由探索 · 规则": "Free explore · Rules",
         "城市大富翁 · 规则": "City Monopoly · Rules",
         "一只猫咖": "One Cat",
         "慎成里面": "Bakery",
