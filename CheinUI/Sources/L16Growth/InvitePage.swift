@@ -59,10 +59,11 @@ struct InvitePage: View {
             : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) paid")
     }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
         guard data.isSignedIn else { phase = "signed-out"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.invites(page: 1)
         guard !Task.isCancelled else { return }
         switch result {
@@ -77,6 +78,10 @@ struct InvitePage: View {
             liveInvitees = []
             phase = "empty"
         case .failed(let message):
+            if refreshing, message != "signed-out", message != "not-open" {
+                bus.say(L16Network.loadFailed, lang: lang)
+                return
+            }
             phase = message == "signed-out" ? "signed-out" : (message == "no-permission" ? "no-permission" : "error")
         case .loading:
             break
@@ -116,6 +121,8 @@ struct InvitePage: View {
     /// share button of its own.
     var body: some View {
         L16Page(title: Self.title) { states }
+            // Invitees come from the server: pull to read them again (what is shown stays while reading).
+            .refreshable { if !loadingMore { await loadLive(refreshing: true) } }
             .task(id: liveTick) { await loadLive() }
             .animation(CheinMotion.push, value: more)
             .animation(CheinMotion.push, value: phase)
