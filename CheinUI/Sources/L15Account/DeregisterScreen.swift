@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DeregisterScreen: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.cheinRootTab) private var rootTab
     @StateObject private var deck = LaneDeck()
     let state: String
     @State private var phase: String
@@ -332,8 +333,12 @@ struct DeregisterScreen: View {
             requirementStatus(
                 systemImage: "checkmark.circle",
                 title: C("账号已注销", "Account deleted"),
-                actionTitle: nil
-            ) {}
+                actionTitle: C("完成", "Done")
+            ) {
+                // The account is gone: leave to 我的, signed out, as 退出登录 does.
+                if let rootTab { rootTab("me", "signed-out", nil) }
+                else { hub.go(CheinLink.to("me"), state: "signed-out") }
+            }
         default:
             EmptyView()
         }
@@ -574,8 +579,7 @@ struct DeregisterScreen: View {
                         title: C("暂未发现阻止注销的事项", "Nothing is blocking deletion right now"),
                         subtitle: C("提交前会再次核验", "Checked again before you submit"),
                         systemImage: "checkmark",
-                        showsChevron: false,
-                        action: {}
+                        showsChevron: false
                     )
                 } else {
                     AccountRow(title: C("账户余额已结清", "Account balance settled"), systemImage: "checkmark", tint: CheinPaper.tileGreen, action: { hub.go(CheinLink.to("withdraw-history")) })

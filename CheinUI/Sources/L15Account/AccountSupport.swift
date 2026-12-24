@@ -26,6 +26,10 @@ enum AccountMetrics {
     static let personRow: CGFloat = 70
     /// `.r5-ini`: 42 pt seal initial on participant rows.
     static let initial: CGFloat = 42
+    /// `.group`: 20 pt corners (measured in the HTML: settings, about, marketing, privacy, deregister, address-list, profile-edit).
+    static let groupRadius: CGFloat = CheinRadius.card
+    /// `.sd1-gl` (登录的设备) and `.dc-gl` (我的资料副本): the glass lists, 18 pt corners.
+    static let glassListRadius: CGFloat = 18
     /// `.r5a .cell .ic`: 40 pt icon tile, 9 pt corners.
     static let tile: CGFloat = 40
     static let tileRadius: CGFloat = 9
@@ -878,6 +882,8 @@ struct AccountGroup<Content: View>: View {
     var rise: Int = 0
     /// `.group{padding:6px 0}`: the room above the first row and below the last.
     var inset: CGFloat = 6
+    /// `.group` as the HTML renders it: 20 pt corners on every page of this module (measured, 402 pt viewport).
+    var corner: CGFloat = AccountMetrics.groupRadius
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -885,9 +891,9 @@ struct AccountGroup<Content: View>: View {
             content()
         }
         .padding(.vertical, inset)
-        // `.r5a .group`: --card #231D17, 26 pt corners, 16 pt margins.
-        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        // `.r5a .group`: --card, 20 pt corners, 16 pt margins.
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         .padding(.horizontal, CheinPaper.side)
         .accountRise(rise)
     }
@@ -931,6 +937,7 @@ struct AccountFoot: View {
 
 struct AccountRow: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     var subtitle: CheinCopy?
     var value: CheinCopy?
@@ -939,11 +946,22 @@ struct AccountRow: View {
     var destructive: Bool = false
     /// `ui.cell({ tint })`: the 30 pt rounded icon well colour (iOS Settings style); nil is the neutral well.
     var tint: Color? = nil
-    let action: () -> Void
+    /// nil: an information row (no button trait, no press look, no chevron needed).
+    var action: (() -> Void)? = nil
 
     var body: some View {
-        Button(action: action) {
-            HStack(alignment: .center, spacing: 12) {
+        if let action {
+            Button(action: action) { content }
+                .buttonStyle(AccountPressStyle())
+        } else {
+            content
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var content: some View {
+            // QA-387: stacked at accessibility sizes, the title on the whole width.
+            AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))
@@ -954,11 +972,9 @@ struct AccountRow: View {
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(title))
+                    AccountRowTitle(text: hub.text(title))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(destructive ? CheinPaper.danger : CheinPaper.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
                     if let subtitle {
                         Text(hub.text(subtitle))
                             .font(.chein(.footnote))
@@ -973,7 +989,7 @@ struct AccountRow: View {
                         .font(.chein(.body))
                         .foregroundStyle(CheinPaper.ink2)
                         .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.trailing)
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                 }
                 if showsChevron {
                     Image(systemName: "chevron.right")
@@ -987,8 +1003,6 @@ struct AccountRow: View {
             .frame(minHeight: 56)
             .padding(.horizontal, 18)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(AccountPressStyle())
     }
 }
 
@@ -1436,11 +1450,16 @@ struct AccountToggleRow: View {
     var requestEnable: (() -> Void)? = nil
     /// `M.tcell({ tint })`: icon well colour; nil is the neutral well.
     var tint: Color? = nil
+    /// Live switches: the write, after the binding was set. `onText` / `offText` show only once it returns true, so the
+    /// row never says 已开启 / 已关闭 before the server saved it. On false the caller restores the value and shows its error.
+    var save: (@MainActor (Bool) async -> Bool)? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
+        // QA-387: at accessibility sizes the symbol, the title (whole width) and the switch stand under each other.
+        AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
             Button(action: flip) {
-                HStack(spacing: 12) {
+                AccountRowLayout.line(typeSize, spacing: 12).callAsFunction {
                     if let systemImage {
                         Image(systemName: systemImage)
                             .font(.chein(.body, weight: .semibold))
@@ -1449,11 +1468,9 @@ struct AccountToggleRow: View {
                             .background(tint ?? CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                        Text(hub.text(title))
+                        AccountRowTitle(text: hub.text(title))
                             .font(.chein(.body, weight: .semibold))
                             .foregroundStyle(CheinPaper.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.leading)
                         if let subtitle {
                             Text(hub.text(subtitle))
                                 .font(.chein(.footnote))
@@ -1512,7 +1529,15 @@ struct AccountToggleRow: View {
         let scaled = signed / CheinSpace.side
         let motion = scaled == 0 ? CheinMotion.pop : L15Feel.spring(response: 0.36, dampingFraction: 0.78, velocity: scaled)
         withAnimation(motion) { isOn = next }
-        hub.say(next ? onText : offText, haptic: .selection)
+        guard let save else {
+            hub.say(next ? onText : offText, haptic: .selection)
+            return
+        }
+        let receipt = next ? onText : offText
+        Task { @MainActor in
+            guard await save(next) else { return }
+            hub.say(receipt, haptic: .selection)
+        }
     }
 }
 
@@ -1721,5 +1746,117 @@ struct AccountAvatar: View {
             .grayscale(gray ? 1 : 0)
             .clipShape(Circle())
             .accessibilityHidden(true)
+    }
+}
+
+// MARK: - QA-387: rows at accessibility text sizes
+
+/// At accessibility sizes a row stacks its parts (symbol, title, value, chevron) with the whole width for the title;
+/// otherwise the usual line. One switch for every L15 row (`AccountRow`, `AccountToggleRow`, `AccountDetailCell`,
+/// `MinorLinkRow`, `ProfileLine`).
+enum AccountRowLayout {
+    static func line(_ typeSize: DynamicTypeSize, spacing: CGFloat, alignment: VerticalAlignment = .center) -> AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: AccountMetrics.tight))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+    }
+}
+
+/// A row title that never breaks inside a word (QA-387: Participa/nts at AX-XXXL). Text with Latin words wraps only
+/// between words; a single word wider than the line shrinks a little (to 70 %) instead. Text without spaces between
+/// words (Chinese) wraps as usual. Font and colour come from the caller; VoiceOver reads the whole title once.
+struct AccountRowTitle: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The width of a space in a 17 pt body face, growing with the text.
+    @ScaledMetric(relativeTo: .body) private var wordGap: CGFloat = 4.5
+    let text: String
+    var alignment: TextAlignment = .leading
+
+    /// How the title may break at accessibility sizes.
+    enum Breaking: Equatable {
+        /// Chinese (or no text): the system's line breaking.
+        case system
+        /// One Latin word: one line, shrinking a little when it is wider than the line.
+        case word
+        /// Latin words: lines break only between them.
+        case words([String])
+    }
+
+    nonisolated static func breaking(_ text: String) -> Breaking {
+        if text.unicodeScalars.contains(where: { $0.properties.isIdeographic }) { return .system }
+        let words = text.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        switch words.count {
+        case 0: return .system
+        case 1: return .word
+        default: return .words(words)
+        }
+    }
+
+    var body: some View {
+        let breaking = typeSize.isAccessibilitySize ? Self.breaking(text) : .system
+        if case .words(let words) = breaking {
+            AccountWordFlow(spacing: wordGap, lineSpacing: 2) {
+                ForEach(Array(words.enumerated()), id: \.offset) { _, word in
+                    Text(verbatim: word)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: text))
+        } else if breaking == .word {
+            // One Latin word (Marketing): shrink a little rather than break it.
+            Text(verbatim: text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        } else {
+            Text(verbatim: text)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(alignment)
+        }
+    }
+}
+
+/// Lays words out on lines, left to right, breaking only between them. A word wider than the line is offered the line's
+/// width (its `minimumScaleFactor` shrinks it). The height grows with the lines; nothing is fixed.
+struct AccountWordFlow: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? .greatestFiniteMagnitude, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let laid = arrange(width: bounds.width, subviews: subviews)
+        for index in subviews.indices {
+            let origin = laid.origins[index]
+            subviews[index].place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                                  proposal: ProposedViewSize(laid.sizes[index]))
+        }
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> (size: CGSize, origins: [CGPoint], sizes: [CGSize]) {
+        var origins: [CGPoint] = []
+        var sizes: [CGSize] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var widest: CGFloat = 0
+        for subview in subviews {
+            let ideal = subview.sizeThatFits(.unspecified)
+            let size = ideal.width > width ? subview.sizeThatFits(ProposedViewSize(width: width, height: ideal.height)) : ideal
+            if x > 0, x + size.width > width {
+                x = 0
+                y += lineHeight + lineSpacing
+                lineHeight = 0
+            }
+            origins.append(CGPoint(x: x, y: y))
+            sizes.append(size)
+            widest = max(widest, x + size.width)
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+        return (CGSize(width: min(widest, width), height: y + lineHeight), origins, sizes)
     }
 }
