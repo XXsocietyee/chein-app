@@ -230,7 +230,7 @@ private struct RecordSharePresenter: ViewModifier {
     }
 
     private var data: RecordShareData? {
-        if let live = CheinData.resolve(RecordShareData.self) { return live }
+        if let live = l04Live(RecordShareData.self) { return live }
         #if DEBUG
         return CheinData.samplesAllowed ? RecordShareSample.shared : nil
         #else
@@ -250,13 +250,15 @@ private struct RecordSharePresenter: ViewModifier {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 map
-                if typeSize.isAccessibilitySize {
-                    Text(RecordShareText.title.text(lang))
-                        .font(.chein(.title3, weight: .semibold))
-                        .padding(.horizontal, RecordShareMetric.side)
-                        .padding(.top, RecordShareMetric.blockTop)
-                        .accessibilityAddTraits(.isHeader)
-                }
+                // `.ws-h` (zzzzz-ui1-walk-share.js): the title stands below the map, not in the bar above it.
+                Text(RecordShareText.title.text(lang))
+                    .font(.chein(.title3, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, RecordShareMetric.side)
+                    .padding(.top, RecordShareMetric.blockTop)
+                    .accessibilityAddTraits(.isHeader)
                 trim
                 if imageOnly == nil { audiencePicker }
                 note
@@ -269,7 +271,6 @@ private struct RecordSharePresenter: ViewModifier {
         .background(RecordShareInk.sheet.ignoresSafeArea())
         .foregroundStyle(Color.white)
         .tint(Color.white)
-        .navigationTitle(RecordShareText.title.text(lang))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)

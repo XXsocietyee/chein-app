@@ -502,6 +502,9 @@ private struct PostCard: View {
     @Environment(\.accountZoom) private var zoom
     let post: (id: String, whereWhen: CheinCopy, text: CheinCopy, picture: String)
 
+    /// The own profile on live data (the only profile this page shows live).
+    private var isLive: Bool { L15ALive.data != nil }
+
     var body: some View {
         Button {
             hub.cardZoom = post.id
@@ -514,7 +517,7 @@ private struct PostCard: View {
         .contextMenu {
             Button { hub.share() } label: { Label(hub.text(C("分享", "Share")), systemImage: "square.and.arrow.up") }
             // 收藏 and 复制链接 save and copy nothing here (a post has no public link yet): previews only.
-            if CheinData.samplesAllowed {
+            if !isLive, CheinData.samplesAllowed {
                 Button {
                     hub.say(C("已收藏，可在 我的 → 收藏 查看", "Saved. Find it under Me → Saved"))
                 } label: { Label(hub.text(C("收藏", "Save")), systemImage: "star") }
@@ -526,9 +529,11 @@ private struct PostCard: View {
                 hub.cardZoom = post.id
                 hub.go("post-detail", params: ["id": post.id])
             } label: { Label(hub.text(C("预览", "Preview")), systemImage: "eye") }
-            Button {
-                hub.say(C("将减少类似内容", "We'll show less like this"), haptic: .selection)
-            } label: { Label(hub.text(C("不感兴趣", "Not interested")), systemImage: "xmark") }
+            if !isLive {
+                Button {
+                    hub.say(C("将减少类似内容", "We'll show less like this"), haptic: .selection)
+                } label: { Label(hub.text(C("不感兴趣", "Not interested")), systemImage: "xmark") }
+            }
         } preview: {
             card
                 .environmentObject(hub)
@@ -553,7 +558,7 @@ private struct PostCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(CheinSpace.side)
-        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
+        .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
     }
 
     /// shortcut: one masked blur approximates v36’s four layers. Compare the bottom 58% before tuning.

@@ -28,15 +28,22 @@ struct L19LivePlayGate: View {
                     model.go("login")
                 }, back: { model.back() })
             case "signup":
-                L19Mask(message: L19Copy.notSignedUp.text(lang), primary: L19Copy.goSignUp.text(lang), primaryAction: {
-                    model.go("activity-detail", params: model.liveSignUpParams)
-                }, back: { model.back() })
+                if model.liveSignUpParams.isEmpty {
+                    // No activity named by the read: nothing to sign up on, only the way back.
+                    L19Mask(message: L19Copy.notSignedUp.text(lang), secondary: L19Copy.back.text(lang), secondaryAction: { model.back() },
+                            back: { model.back() })
+                } else {
+                    L19Mask(message: L19Copy.notSignedUp.text(lang), primary: L19Copy.goSignUp.text(lang), primaryAction: {
+                        model.go("activity-detail", params: model.liveSignUpParams)
+                    }, back: { model.back() })
+                }
             case "missing-param":
                 L19Mask(message: L19Copy.linkExpired.text(lang), primary: L19Copy.back.text(lang), primaryAction: { model.back() }, back: { model.back() })
             case "error":
-                L19Mask(message: L19LiveCopy.failed.text(lang), primary: L19Copy.reload.text(lang), primaryAction: {
+                // play-session.js `error`: the bar, 游戏没有加载出来, one short line, 重新加载 and 返回.
+                L19LiveErrorPage(title: model.livePlay?.title ?? "", reload: {
                     Task { await model.loadLivePlay() }
-                }, secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
+                }, back: { model.back() })
             case "success", "ended":
                 L19FinishRecordView(ended: model.state == "ended", summary: summary(ended: model.state == "ended"))
                     // ui-1 play-chapter: the ending chapter the last stop opened shows once over the finished page.
@@ -61,7 +68,7 @@ struct L19LivePlayGate: View {
 
 enum L19LiveCopy {
     static let loading = CheinCopy(zh: "正在读取本场游戏", en: "Loading this game")
-    static let failed = CheinCopy(zh: "游戏没有加载出来，网络开小差了", en: "The game didn't load. The network dropped")
+    static let failed = CheinCopy(zh: "请检查网络后重试", en: "Check your connection and try again.")
     static let needAnswer = CheinCopy(zh: "请输入答案", en: "Enter your answer")
     static let needCode = CheinCopy(zh: "请输入现场编号", en: "Enter the on-site number")
     static let confirmedDone = CheinCopy(zh: "已确认，本站完成", en: "Confirmed. Stop complete")
@@ -78,7 +85,7 @@ enum L19LiveCopy {
     static let done = CheinCopy(zh: "已完成", en: "Done")
     static let locked = CheinCopy(zh: "未解锁", en: "Locked")
     static let open = CheinCopy(zh: "去这一站", en: "Go to this stop")
-    static let arrive = CheinCopy(zh: "我已到达", en: "I've arrived")
+    static let arrive = CheinCopy(zh: "我到了", en: "I'm here")
     static let arrived = CheinCopy(zh: "已到达，可以答题了", en: "You're here. You can answer now")
     static let scan = CheinCopy(zh: "扫现场的码", en: "Scan the code on site")
     static let typeCode = CheinCopy(zh: "现场编号", en: "On-site number")

@@ -92,9 +92,15 @@ struct TopicMerchantApplyScreen: View {
     private static let node = CheinCopy(zh: "上海音乐厅", en: "Shanghai Concert Hall")
 
     init(state: String, params: [String: String] = [:]) {
-        self.state = state
-        self.params = params
-        _live = State(initialValue: state == "normal" && CheinData.resolve(L18PublishData.self) != nil ? "loading" : state)
+        #if DEBUG
+        // `@live` (host-states.txt): the signed-in app's own view with scripted answers.
+        let start: (state: String, params: [String: String]) = L18LiveSample.install(pageID: "topic-merchant-apply", state: state, params: params) ?? (state, params)
+        #else
+        let start: (state: String, params: [String: String]) = (state, params)
+        #endif
+        self.state = start.state
+        self.params = start.params
+        _live = State(initialValue: start.state == "normal" && CheinData.resolve(L18PublishData.self) != nil ? "loading" : start.state)
         let edit = L18TpmApplyEdit.requested
         _editing = State(initialValue: edit)
         if edit { L18TpmApplyEdit.requested = false }

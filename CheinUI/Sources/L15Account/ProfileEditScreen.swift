@@ -262,7 +262,7 @@ struct ProfileEditScreen: View {
                 if hub.profile.phoneJoining, shown.phone.isEmpty {
                     AccountPhoneJoiningRow()
                 } else {
-                    ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, spokenTrailing: spokenPhone, action: phoneSheet)
+                    ProfileLine(title: C("手机号", "Phone number"), trailing: phoneValue, trailingEmpty: shown.phone.isEmpty, spokenTrailing: spokenPhone, action: phoneEditable ? phoneSheet : nil)
                 }
             }
             profileGroup(2) {
@@ -396,20 +396,23 @@ struct ProfileEditScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, CheinSpace.side)
                 }
-                // zz-opt: 更换背景 is a full-width 44 pt row with 12 pt corners.
-                Button(action: backgroundSheet) {
-                    Label(hub.text(C("更换背景", "Change background")), systemImage: "photo")
-                        .font(.chein(.subhead, weight: .semibold))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, CheinSpace.side)
-                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
-                        .background(CheinColor.primaryFill.opacity(AccountMetrics.ruleAlpha), in: CheinRadius.continuous(CheinRadius.s))
+                // zz-opt: 更换背景 is a full-width 44 pt row with 12 pt corners. Live, the cover is not part of the
+                // profile (it always ended in 暂不支持修改), so the button is left out.
+                if L15ALive.data == nil {
+                    Button(action: backgroundSheet) {
+                        Label(hub.text(C("更换背景", "Change background")), systemImage: "photo")
+                            .font(.chein(.subhead, weight: .semibold))
+                            .foregroundStyle(CheinColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, CheinSpace.side)
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                            .background(CheinColor.primaryFill.opacity(AccountMetrics.ruleAlpha), in: CheinRadius.continuous(CheinRadius.s))
+                    }
+                    .buttonStyle(AccountPressStyle())
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.top, 14)
                 }
-                .buttonStyle(AccountPressStyle())
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.top, 14)
             }
             .padding(.top, -140)
             .padding(.bottom, 2) // 18 pt before the first group including cardGap
@@ -469,13 +472,13 @@ struct ProfileEditScreen: View {
         if L15ALive.data != nil || !CheinData.samplesAllowed {
             hub.choose(nil, [
                 AccountAction(title: C("预览我的公开主页", "Preview my public profile")) { hub.go("user-profile", params: ["self": "1"]) },
-                AccountAction(title: C("参与人信息", "Attendee info")) { hub.go("address-list") }
+                AccountAction(title: C("参与人信息", "Participant info")) { hub.go("address-list") }
             ])
             return
         }
         hub.choose(nil, [
             AccountAction(title: C("预览我的公开主页", "Preview my public profile")) { hub.go("user-profile", params: ["self": "1"]) },
-            AccountAction(title: C("参与人信息", "Attendee info")) { hub.go("address-list") },
+            AccountAction(title: C("参与人信息", "Participant info")) { hub.go("address-list") },
             AccountAction(title: C("复制我的城瘾号", "Copy my Chein ID")) {
                 hub.say(C("已复制城瘾号 CY208816", "Copied Chein ID CY208816"))
             }
@@ -517,6 +520,9 @@ struct ProfileEditScreen: View {
             }
         ])
     }
+
+    /// Live without phone linking offered (no change call): the row only shows the number.
+    private var phoneEditable: Bool { L15ALive.data == nil || linkOffered }
 
     private func phoneSheet() {
         if L15ALive.data != nil {
@@ -1085,7 +1091,8 @@ private struct PrefsSheet: View {
 
     /// Live category names when the provider supplied them; otherwise the prototype list.
     private var prefOptions: [String] {
-        guard L15ALive.data != nil, !L15AProfileCache.options.isEmpty else { return AccountSample.prefOptions }
+        // Live: only the server's categories (a sample name has no id and would never be saved).
+        guard L15ALive.data != nil else { return AccountSample.prefOptions }
         var names = L15AProfileCache.options
         for name in hub.profile.prefs where !names.contains(name) { names.append(name) }
         return names
@@ -1095,7 +1102,10 @@ private struct PrefsSheet: View {
         ProfileEditor(title: C("路线偏好", "Route preferences"), onConfirm: {
             if let target { target.wrappedValue = selected } else { hub.profile.prefs = selected }
             hub.dismissOverlays()
-            hub.say(C("路线偏好已更新", "Route preferences updated"))
+            // Live, nothing is saved before 保存: the sheet says so instead of 已更新. The form edits its own copy.
+            if target == nil {
+                hub.say(L15ALive.data != nil ? C("点保存后生效", "Tap Save to apply") : C("路线偏好已更新", "Route preferences updated"))
+            }
         }) {
             FlowChips(titles: prefOptions, selected: Set(selected)) { title in
                 if selected.contains(title) {
@@ -1157,6 +1167,7 @@ private struct FlowChips: View {
 
 private struct ProfileLine: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     var detail: CheinCopy?
     var chips: [CheinCopy] = []
@@ -1165,17 +1176,26 @@ private struct ProfileLine: View {
     var trailingEmpty: Bool = false
     /// VoiceOver's version of `trailing` when the text is not speakable (a masked number).
     var spokenTrailing: String? = nil
-    let action: () -> Void
+    /// nil: the row only shows its value (no button trait, no chevron).
+    var action: (() -> Void)? = nil
 
     var body: some View {
-        Button(action: action) {
-            HStack(alignment: .center, spacing: CheinSpace.side) {
+        if let action {
+            Button(action: action) { content }
+                .buttonStyle(AccountPressStyle())
+        } else {
+            content
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var content: some View {
+            // QA-387: stacked at accessibility sizes.
+            AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(title))
+                    AccountRowTitle(text: hub.text(title))
                         .font(.chein(.body, weight: .medium))
                         .foregroundStyle(CheinColor.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
                     if let detail {
                         Text(hub.text(detail))
                             .font(.chein(.subhead))
@@ -1204,16 +1224,17 @@ private struct ProfileLine: View {
                         .multilineTextAlignment(.trailing)
                         .accessibilityLabel(Text(spokenTrailing ?? hub.text(trailing)))
                 }
-                Image(systemName: "chevron.right")
-                    .font(.chein(.footnote, weight: .semibold))
-                    .foregroundStyle(CheinColor.textTertiary)
+                if action != nil {
+                    Image(systemName: "chevron.right")
+                        .font(.chein(.footnote, weight: .semibold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.vertical, AccountMetrics.tight)
             .frame(minHeight: CheinSpace.rowHeight)
             .padding(.horizontal, 18)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(AccountPressStyle())
     }
 
     private var chipWrap: some View {
@@ -1356,7 +1377,8 @@ struct ProfileKitForm: View {
         CheinTextField(
             hub.text(C("昵称", "Nickname")),
             text: $nick,
-            helper: hub.text(C("30 天内可修改 3 次", "You can change it 3 times in 30 days")),
+            // No server rule stands behind the HTML's 30 天内可修改 3 次: live leaves it out.
+            helper: L15ALive.data == nil ? hub.text(C("30 天内可修改 3 次", "You can change it 3 times in 30 days")) : nil,
             limit: nickCap,
             rule: CheinFieldRule(minLength: 2, maxLength: nickCap),
             error: nickError.map(hub.text),

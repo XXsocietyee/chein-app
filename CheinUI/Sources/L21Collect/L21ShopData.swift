@@ -64,11 +64,11 @@ extension L21ShopItem {
     /// 去这家店 and 导航过去 need a shop and its address.
     var canGo: Bool { !(shopName ?? "").isEmpty && !(address ?? "").isEmpty }
 
-    /// The title of the outline while the object is hidden: its hint, else 藏在<district>, else 还藏着. Never empty.
+    /// The title of the outline while the object is hidden: its hint, else 藏在<district>, else 未发现. Never empty.
     func hiddenTitle(english: Bool) -> String {
         if let hint, !hint.isEmpty { return hint }
         if let districtName, !districtName.isEmpty { return english ? "Hidden in \(districtName)" : "藏在\(districtName)" }
-        return english ? "Still hidden" : "还藏着"
+        return english ? "Undiscovered" : "未发现"
     }
 }
 

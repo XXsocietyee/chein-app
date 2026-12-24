@@ -135,11 +135,11 @@ struct TopicDetailView: View {
             if spec.verify { verifyBlock }
             themeCard
             if spec.sessions { sessions } else {
-                L10Foot(copy: CheinCopy(zh: "暂无场次 · 审核通过后可以在「场次管理」里开场", en: "No sessions yet · After approval, open one in \"Session management\""))
+                L10Foot(copy: CheinCopy(zh: "暂无场次", en: "No sessions yet"))
             }
             director
             if phase == "confirmed" {
-                L10Foot(copy: CheinCopy(zh: "暂未开售 · 开始准备后玩家可以看到集合信息", en: "Not on sale yet · Players see meetup info once prep begins"))
+                L10Foot(copy: CheinCopy(zh: "暂未开售", en: "Not on sale yet"))
             }
             Color.clear.frame(height: CheinSpace.sectionTop)
         }
@@ -299,8 +299,9 @@ struct TopicDetailView: View {
             sectionLink(
                 CheinCopy(zh: "核销", en: "Redeem"),
                 trailing: CheinCopy(zh: "台账", en: "Ledger"),
-                label: CheinCopy(zh: "打开核销台账", en: "Open redemption ledger")
-            ) { router.to(CheinLink.to("club-checkin")) }
+                label: CheinCopy(zh: "打开核销台账", en: "Open redemption ledger"),
+                action: TopicConsoleGate.reviewOnly ? { router.to(CheinLink.to("club-checkin")) } : nil
+            )
             HStack(spacing: CheinRadius.s) {
                 stat("13", CheinCopy(zh: "待核销", en: "Awaiting redemption"))
                 stat("11", CheinCopy(zh: "我已核销", en: "I've redeemed"))
@@ -552,6 +553,9 @@ struct TopicDetailView: View {
             SpinButton(title: spec.primary.text(lang), spinning: true) {}
         } else if spec.disabled {
             CheinButton(spec.primary.text(lang), enabled: false) {}
+        } else if phase == "ended" && !TopicConsoleGate.reviewOnly {
+            // 查看结算报告 opens club-settlement: payouts are off in 1.0, so a live player has no button.
+            EmptyView()
         } else {
             CheinButton(spec.primary.text(lang)) { primaryTap() }
         }
@@ -598,10 +602,12 @@ struct TopicDetailView: View {
         session.say(copy, lang)
     }
 
-    private func sectionLink(_ title: CheinCopy, trailing: CheinCopy, label: CheinCopy, action: @escaping () -> Void) -> some View {
+    /// `action` nil: the title only (the link's page is not open for a live player).
+    private func sectionLink(_ title: CheinCopy, trailing: CheinCopy, label: CheinCopy, action: (() -> Void)?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
             L10Text(copy: title, style: .title3, weight: .bold)
             Spacer(minLength: CheinRadius.xs)
+            if let action {
             Button(action: action) {
                 HStack(spacing: CheinRadius.xs) {
                     L10Text(copy: trailing, style: .footnote, color: CheinPaper.ink2)
@@ -613,7 +619,9 @@ struct TopicDetailView: View {
             }
             .buttonStyle(L10Press())
             .accessibilityLabel(Text(label.text(lang)))
+            }
         }
+        .frame(minHeight: CheinHit.minimum)
         .padding(.horizontal, CheinSpace.side)
         .padding(.top, CheinSpace.sectionTop)
     }
@@ -695,7 +703,9 @@ struct TopicDetailView: View {
                     if phase == "selfrun" {
                         linkRow(CheinCopy(zh: "结束活动", en: "End event")) { present(.endSession) }
                     }
-                    linkRow(CheinCopy(zh: "核销记录", en: "Redemption history")) { router.to(CheinLink.to("club-checkin")); closeAll() }
+                    if TopicConsoleGate.reviewOnly {
+                        linkRow(CheinCopy(zh: "核销记录", en: "Redemption history")) { router.to(CheinLink.to("club-checkin")); closeAll() }
+                    }
                     linkRow(CheinCopy(zh: "场次管理", en: "Manage sessions")) { router.to(CheinLink.to("club-event-ops")); closeAll() }
                     linkRow(CheinCopy(zh: "退出与暂停规则", en: "Leave and pause rules")) { present(.rules) }
                 }
@@ -970,11 +980,13 @@ struct TopicDetailView: View {
             .frame(width: L10Layout.mark, height: L10Layout.mark)
             .overlay(CheinRadius.continuous(CheinRadius.card).strokeBorder(CheinPaper.ink2))
             L10Text(copy: CheinCopy(zh: "对准玩家票夹里的核销码", en: "Scan the redemption code in the player's ticket wallet"), style: .subhead, color: CheinPaper.ink2, alignment: .center)
-            CheinButton(CheinCopy(zh: "模拟扫到：林夏 · 标准单人票", en: "Simulated scan: Lin Xia · Standard single ticket").text(lang)) {
-                closeAll()
-                router.to(CheinLink.to("club-checkin"))
+            if TopicConsoleGate.reviewOnly {
+                CheinButton(CheinCopy(zh: "模拟扫到：林夏 · 标准单人票", en: "Simulated scan: Lin Xia · Standard single ticket").text(lang)) {
+                    closeAll()
+                    router.to(CheinLink.to("club-checkin"))
+                }
+                .padding(.horizontal, CheinSpace.side)
             }
-            .padding(.horizontal, CheinSpace.side)
             CheinButton(CheinCopy(zh: "手动输入核销码", en: "Enter redemption code manually").text(lang), kind: .secondary) {
                 closeAll()
                 session.say(CheinCopy(zh: "已打开输码核销", en: "Enter-code redemption opened"), lang)
@@ -2043,3 +2055,10 @@ enum TopicConsolePreview {
     ]
 }
 #endif
+
+/// The project console is drawn only in previews and the review host (a live club-topic-detail opens topic-detail).
+/// Its links into 核销台账 (club-checkin without a registration), 结算 (club-settlement; payouts are off in 1.0) and the
+/// simulated scan stay review-only, so no live player can reach them even if the page were drawn live.
+enum TopicConsoleGate {
+    static var reviewOnly: Bool { CheinData.samplesAllowed }
+}

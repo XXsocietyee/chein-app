@@ -361,6 +361,9 @@ private struct L03WalkRealMap: View {
                     }
                 }
                 .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
+                // K4: the walk's controls cover the top and the bottom; as safe-area padding the first camera, the
+                // user's location and a selected pin land in the free part, and Apple's labels keep clear of them.
+                .safeAreaPadding(scene.free.insets)
                 .mapControls { MapCompass() }
                 .onMapCameraChange(frequency: .continuous) { _ in cameraRevision &+= 1 }
                 .overlay {

@@ -64,6 +64,11 @@ extension L10Teams {
 
 /// The lane receives prototype parameters, never verified team or registration IDs.
 /// A hosted page must select a real record again, even for numeric-looking demo IDs.
+extension L10Teams {
+    /// The topic console pages: they take a `topicId` from another lane.
+    static let topicPages: Set<String> = ["club-topic-detail", "club-topic-story"]
+}
+
 enum L10Entry: Equatable {
     case preview, routed(String), missingTeam, missingTopic, missingStory
     /// Hosted with a registered `L10TeamsData`: the native page reads the account's own teams.
@@ -72,10 +77,15 @@ enum L10Entry: Equatable {
     case liveTeam(Int)
     /// Hosted live page pushed another lane's page: `CheinRoutedPage` asks the owning lane.
     case external
+    /// Hosted live 项目 console or 剧情与玩法 for a topic id another lane passed. Neither has a live page (the app has no
+    /// reader for the console's or the story's own data), so the live theme page opens instead (as L08 `projectRoute`
+    /// does, QA-372): never 链接已失效 for a theme that exists. The theme page reads the topic itself.
+    case liveTopic(Int)
 
-    static func resolve(_ id: String, hosted: Bool, live: Bool = false, teamID: Int? = nil,
+    static func resolve(_ id: String, hosted: Bool, live: Bool = false, teamID: Int? = nil, topicID: Int? = nil,
                         registered: (String) -> Bool) -> Self {
         guard hosted else { return .preview }
+        if live, L10Teams.topicPages.contains(id), let topicID, topicID > 0 { return .liveTopic(topicID) }
         // 找队友 has no old screen: the app always gets the native page (live, or its honest unavailable state).
         if id == "pickup-teams" { return .live("pickup-teams") }
         if live {
@@ -109,19 +119,22 @@ public struct L10TeamsRoot: View {
     @Environment(\.cheinSessionPage) private var sessionPage
     private let pageID: String
     private let state: String
+    /// Only `topicId` of club-topic-detail / club-topic-story crosses lanes (`CheinLane.screen`); every other root param is dropped.
+    private let rootParams: [String: String]
     /// Pages pushed above the root. Each is a real `NavigationStack` page (`CheinLaneStack`): system push, system
     /// back and the interactive edge swipe, never a hand-driven offset.
     @State private var path: [L10StackEntry] = []
     @StateObject private var session = L10Session()
 
-    public init(pageID: String, state: String = "normal") {
+    public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
         self.state = state
+        self.rootParams = L10Teams.topicPages.contains(pageID) ? params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "topicId" } : [:]
     }
 
     public var body: some View {
         CheinLaneStack(path: $path) {
-            L10PageHost(path: $path) { page(pageID, state: state, params: [:]) }
+            L10PageHost(path: $path) { page(pageID, state: state, params: rootParams) }
         } destination: { entry in
             L10PageHost(path: $path) { page(entry.pageID, state: entry.state, params: entry.params) }
         } chrome: { content in
@@ -146,6 +159,7 @@ public struct L10TeamsRoot: View {
         let liveData: L10TeamsData? = CheinData.resolve(L10TeamsData.self)
         switch L10Entry.resolve(id, hosted: sessionPage != nil, live: liveData != nil,
                                 teamID: params["teamId"].flatMap(Int.init),
+                                topicID: params["topicId"].flatMap(Int.init),
                                 registered: { CheinSessionPage.path(for: $0) != nil }) {
         case .live(let destination):
             if destination == "pickup-teams" {
@@ -157,7 +171,9 @@ public struct L10TeamsRoot: View {
                 // 加入码 is a sheet over 我的队伍 too (zz-invite-1219d.js), not a page of its own.
                 MyTeamsView(state: "loading", live: liveData, joinCode: true)
             } else if destination == "team-create", let liveData {
-                TeamCreateLiveView(live: liveData)
+                // 找队友 创建队伍 hands over the size and visibility the player chose.
+                TeamCreateLiveView(live: liveData, size: params["size"].flatMap { Int($0) },
+                                   inviteOnly: params["inviteOnly"].map { (value: String) -> Bool in value == "1" })
             } else {
                 MyTeamsView(state: state.hasPrefix("nearby") ? "nearby-loading" : "loading", live: liveData, inviteCode: params["code"])
             }
@@ -173,6 +189,8 @@ public struct L10TeamsRoot: View {
             L10ExternalPage(pageID: id, state: state, params: L10TeamChat.forwarded(pageID: id, params: params))
         case .routed(let destination):
             CheinRoutedPage(id: destination)
+        case .liveTopic(let topicID):
+            CheinRoutedPage(id: "topic-detail", params: ["id": String(topicID), "via": "session"])
         case .missingTeam:
             TeamDetailView(state: "missing-param")
         case .missingTopic, .missingStory:
@@ -185,6 +203,20 @@ public struct L10TeamsRoot: View {
 
     @ViewBuilder
     private func previewPage(_ id: String, state: String, params: [String: String]) -> some View {
+        #if DEBUG
+        if state == "live", L10TeamsLiveSample.pages.contains(id) {
+            // `<page>@live`: the released app's live view with scripted answers (CheinHost and previews only).
+            L10TeamsLiveSample.page(id)
+        } else {
+            previewSample(id, state: state, params: params)
+        }
+        #else
+        previewSample(id, state: state, params: params)
+        #endif
+    }
+
+    @ViewBuilder
+    private func previewSample(_ id: String, state: String, params: [String: String]) -> some View {
         switch id {
         case "team-create":
             TeamCreateView(state: state)
@@ -278,20 +310,23 @@ struct L10ExternalPage: View {
     let pageID: String
     var state: String = "normal"
     var params: [String: String] = [:]
+    @Environment(\.l10Router) private var router
 
     var body: some View {
         CheinRoutedPage(id: pageID, state: state, params: params) { laneFallback }
     }
 
+    /// No lane owns the link: one plain line and a way back, never the page id or how the app is built.
     @ViewBuilder private var laneFallback: some View {
-        L10Scaffold(title: CheinCopy(zh: pageID, en: pageID)) {
+        L10Scaffold(title: nil) {
             L10Status(
-                title: CheinCopy(zh: "已打开 \(pageID)", en: "Opened \(pageID)"),
-                detail: CheinCopy(zh: "这一页在别的车道里", en: "This page lives in another lane"),
-                systemImage: "arrow.right.circle.fill"
+                title: CheinCopy(zh: "页面无法打开", en: "Page can’t be opened"),
+                systemImage: "exclamationmark.triangle.fill",
+                primary: CheinCopy(zh: "返回", en: "Back"),
+                primaryKind: .secondary,
+                onPrimary: { router.back() }
             )
         }
-        .accessibilityLabel(Text(CheinLink.to(pageID)))
     }
 }
 

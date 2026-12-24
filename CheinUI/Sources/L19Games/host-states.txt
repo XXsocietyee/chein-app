@@ -11,3 +11,10 @@ play-session@menu
 play-story@fork
 play-story@chapter
 play-chapter@normal
+play-session@live
+play-session@live-pending
+play-session@live-readonly
+play-session@live-stop
+play-session@live-error
+play-session@live-finish
+play-session@live-ended

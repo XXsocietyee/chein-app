@@ -23,7 +23,7 @@ struct MonthlyPage: View {
         _mode = State(initialValue: state)
     }
 
-    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
     private var liveMonth: String? {
         let index = 12 - month
         guard index >= 0, index < liveMonths.count else { return nil }
@@ -51,11 +51,12 @@ struct MonthlyPage: View {
 
     private func loadLive() async {
         guard let data = liveData else { return }
+        // The live months come first, so even the signed-out month bar never shows the prototype's months.
+        if liveMonths.isEmpty { liveMonths = data.l04RecapMonths() }
         guard data.l04SignedIn else {
             mode = "signed-out"
             return
         }
-        if liveMonths.isEmpty { liveMonths = data.l04RecapMonths() }
         guard let key = liveMonth, let recapKind = L04LiveRecapKind(rawValue: kind) else { return }
         liveRecap = nil
         mode = "loading"
@@ -352,8 +353,21 @@ struct MonthlyPage: View {
         }
     }
 
-    private func recordRow(_ title: String, _ subtitle: String) -> some View {
-        L04Hit(haptic: .selection) { session.open(CheinLink.to("roam-record")) } label: {
+    /// Sample rows open the sample record. A live recap row is a route, place or city stamp, not a walk record, so it
+    /// names no `ts` for roam-record: it stays a plain row instead of opening 找不到这次漫游 (std-roam-1223).
+    @ViewBuilder private func recordRow(_ title: String, _ subtitle: String) -> some View {
+        if liveData == nil {
+            L04Hit(haptic: .selection) { session.open(CheinLink.to("roam-record")) } label: {
+                recordLabel(title, subtitle)
+            }
+        } else {
+            recordLabel(title, subtitle)
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func recordLabel(_ title: String, _ subtitle: String) -> some View {
+        Group {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.chein(.body, weight: .semibold))
@@ -486,13 +500,15 @@ struct GoalsPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// `.§step b` size, scaled with Dynamic Type.
     @ScaledMetric(relativeTo: .largeTitle) private var targetSize: CGFloat = 64
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(state: String) {
         self.state = state
-        _mode = State(initialValue: state)
+        // Live: the first frame is the loading state, never the prototype's goals.
+        _mode = State(initialValue: l04Live(L04PassportData.self) != nil && state == "normal" ? "loading" : state)
     }
 
-    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
 
     private var periods: [(CheinCopy, String, String)] {
         let sample = L04Data.goalPeriods
@@ -627,7 +643,8 @@ struct GoalsPage: View {
                     .padding(.top, 48)
                     .padding(.horizontal, CheinSpace.titleToContent)
                 }
-                if listed.isEmpty == false {
+                // The prototype's 读取更多 only ever says 没有更多了: the live list is complete, so it is not drawn there.
+                if listed.isEmpty == false && liveData == nil {
                     L04Hit(haptic: .selection) { session.say(L04Copy.noMore) } label: {
                         Text(L04Copy.loadMore.text(lang))
                             .font(.chein(.caption))
@@ -640,7 +657,8 @@ struct GoalsPage: View {
         }
         .l04Fill(CheinColor.ground)
         .overlay(alignment: .bottomTrailing) {
-            if mode != "creating" { fab }
+            // Signed out there is nothing to create a goal for (and no live periods): no 定一个新目标.
+            if mode != "creating" && mode != "signed-out" { fab }
         }
         .overlay { cancelLayer }
         .overlay { goalDateLayer }
@@ -683,7 +701,7 @@ struct GoalsPage: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l04Wrap()
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs) {
-                Text("\(goal.progress)")
+                Text(goal.progressKnown ? "\(goal.progress)" : "—")
                     .font(L04Font(.largeTitle, weight: .heavy, italic: true))
                 Text("/ \(goal.target)")
                     .font(.chein(.title3))
@@ -724,8 +742,8 @@ struct GoalsPage: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
             HStack(spacing: 0) {
-                metricTab(L04Copy.distinctRoutes, on: routesMetric) { withAnimation(CheinMotion.glass) { routesMetric = true } }
-                metricTab(L04Copy.daysExplored, on: routesMetric == false) { withAnimation(CheinMotion.glass) { routesMetric = false } }
+                metricTab(L04Copy.distinctRoutes, on: routesMetric) { withAnimation(reduceMotion ? nil : CheinMotion.glass) { routesMetric = true } }
+                metricTab(L04Copy.daysExplored, on: routesMetric == false) { withAnimation(reduceMotion ? nil : CheinMotion.glass) { routesMetric = false } }
             }
             .padding(CheinRadius.xs / 2)
             .background(CheinColor.surface, in: Capsule())
@@ -807,7 +825,8 @@ struct GoalsPage: View {
     private func goalTitle(_ goal: L04Goal) -> CheinCopy {
         if goal.id == "g1" { return L04Copy.c("2 / 5 条路线", "2 / 5 routes") }
         if goal.id == "g2" { return L04Copy.c("3 / 3 个探索日", "3 / 3 exploration days") }
-        return L04Copy.c("\(goal.progress) / \(goal.target) \(goal.unit.zh)", "\(goal.progress) / \(goal.target) \(goal.unit.en)")
+        let done = goal.progressKnown ? "\(goal.progress)" : "—"
+        return L04Copy.c("\(done) / \(goal.target) \(goal.unit.zh)", "\(done) / \(goal.target) \(goal.unit.en)")
     }
 
     private func goalMeta(_ goal: L04Goal) -> CheinCopy {
@@ -1000,7 +1019,8 @@ enum L04GoalsLive {
             status: status,
             tone: tone,
             start: value.start,
-            end: value.endExclusive
+            end: value.endExclusive,
+            progressKnown: value.progress != nil
         )
     }
 }
@@ -1021,10 +1041,21 @@ struct AnniversaryPage: View {
 
     init(state: String) {
         self.state = state
-        _mode = State(initialValue: state)
+        // Live: the first frame is the loading state and the day is today (server day, China time), never the
+        // prototype's 12.11 memories.
+        let live = l04Live(L04PassportData.self) != nil
+        _mode = State(initialValue: live && state == "normal" ? "loading" : state)
+        if live { _day = State(initialValue: Self.todayInChina()) }
     }
 
-    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private static func todayInChina(_ now: Date = Date()) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current
+        let parts = calendar.dateComponents([.year, .month, .day], from: now)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 2026, parts.month ?? 1, parts.day ?? 1)
+    }
+
+    private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
 
     private func loadLive() async {
         guard let data = liveData else { return }
@@ -1145,7 +1176,7 @@ struct AnniversaryPage: View {
                             item.yearsAgo,
                             item.title.map { CheinCopy(zh: $0, en: $0) } ?? L04Copy.c("这条路线", "This route"),
                             "",
-                            index % 2 == 0 ? "fe-night.jpg" : "shanghai-slice.jpg",
+                            "",
                             line: liveLine(item),
                             topicID: item.topicID,
                             rise: index
@@ -1218,7 +1249,8 @@ struct AnniversaryPage: View {
     ) -> some View {
         return VStack(alignment: .leading, spacing: CheinRadius.s) {
             ZStack(alignment: .bottomLeading) {
-                CheinPicture(cover)
+                // A live memory has no cover of its own: the wash alone, no prototype photo.
+                if !cover.isEmpty { CheinPicture(cover) }
                 LinearGradient(
                     colors: [CheinColor.surface.opacity(0.85), CheinColor.ground.opacity(0.95)],
                     startPoint: .topLeading,
@@ -1238,7 +1270,7 @@ struct AnniversaryPage: View {
                     .padding(.vertical, CheinRadius.s + CheinRadius.xs / 4)
             }
             .frame(maxWidth: .infinity, alignment: .bottomLeading)
-            .frame(height: CheinSpace.rowHeight + CheinSpace.cta)
+            .frame(minHeight: CheinSpace.rowHeight + CheinSpace.cta)
             // Body `padding:14px 16px 16px`: 17pt bold title, 4pt, the 80%-white line, 10pt, a `.§pill`.
             VStack(alignment: .leading, spacing: 0) {
                 Text(title.text(lang))
@@ -1250,16 +1282,19 @@ struct AnniversaryPage: View {
                     .foregroundStyle(CheinColor.textPrimary.opacity(0.8))
                     .l04Wrap()
                     .padding(.top, CheinRadius.xs * 3 / 4)
-                L04Hit(haptic: .selection) {
-                    if let topicID {
-                        session.open(CheinLink.to("topic-detail"), params: ["id": topicID])
-                    } else {
-                        session.open(CheinLink.to("official-route"), params: ["id": "r1"])
+                // Live: only a memory that names its route opens it; the sample route r1 is for previews only.
+                if topicID != nil || liveItems == nil {
+                    L04Hit(haptic: .selection) {
+                        if let topicID {
+                            session.open(CheinLink.to("topic-detail"), params: ["id": topicID])
+                        } else {
+                            session.open(CheinLink.to("official-route"), params: ["id": "r1"])
+                        }
+                    } label: {
+                        L04AnnPill(title: L04Copy.viewRoute.text(lang))
                     }
-                } label: {
-                    L04AnnPill(title: L04Copy.viewRoute.text(lang))
+                    .padding(.top, CheinRadius.xs * 3 / 4)
                 }
-                .padding(.top, CheinRadius.xs * 3 / 4)
             }
             .padding(.horizontal, CheinSpace.side)
             // The card stack's 12pt gap plus 2pt makes the 14pt top; the 44pt hit frame supplies 6 of the 16pt bottom.
@@ -1321,7 +1356,7 @@ struct ExportPage: View {
         if state == "no-records" { _read = State(initialValue: 0) }
     }
 
-    private var liveData: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var liveData: L04PassportData? { l04Live(L04PassportData.self) }
     private var total: Int {
         if mode == "no-records" { return 0 }
         if liveData != nil { return liveTotal ?? 0 }
@@ -1339,16 +1374,17 @@ struct ExportPage: View {
 
     private func setUpLive() {
         guard let data = liveData else { return }
-        if data.l04SignedIn == false {
-            mode = "signed-out"
-            return
-        }
+        // The live ranges come first, so a signed-out page never shows the prototype's dates.
         if liveRanges.isEmpty {
             liveRanges = data.l04ExportRanges()
             if let first = liveRanges.first, mode == "normal" {
                 startDate = first.start
                 endDate = first.endExclusive
             }
+        }
+        if data.l04SignedIn == false {
+            mode = "signed-out"
+            return
         }
     }
 
@@ -1359,6 +1395,12 @@ struct ExportPage: View {
             liveTotal = expected
             if mode != "reading" { mode = "prepared" }
         case .ready(let file):
+            // No file on the phone (the write failed): never fall into the prototype's 已保存到手机.
+            guard file.url != nil else {
+                liveFile = nil
+                mode = "error"
+                return
+            }
             liveFile = file
             liveTotal = file.rows
             read = file.rows
@@ -1496,6 +1538,8 @@ struct ExportPage: View {
                     initial: field == .start ? startDate : endDate
                 ) { value in
                     if field == .start { startDate = value } else { endDate = value }
+                    // A date picked by hand is no longer the preset: no chip is on, the file is titled by its dates.
+                    range = -1
                 }
             }
         }
@@ -1555,7 +1599,8 @@ struct ExportPage: View {
                 .foregroundStyle(CheinColor.primaryText)
                 .l04Wrap(.center)
                 .padding(CheinRadius.xs / 2)
-                .frame(width: CheinSpace.cta - CheinRadius.xs, height: CheinSpace.fieldHeight)
+                .frame(width: CheinSpace.cta - CheinRadius.xs)
+                .frame(minHeight: CheinSpace.fieldHeight)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(fileTitle(range).text(lang))
@@ -1665,7 +1710,7 @@ struct ExportPage: View {
         case 0: return L04Copy.c("探索记录 · 近 30 天", "Exploration log · Last 30 days")
         case 1: return L04Copy.c("探索记录 · 今年", "Exploration log · This year")
         case 2: return L04Copy.c("探索记录 · 近一年", "Exploration log · Last year")
-        default: return L04Copy.c("探索记录 · 近 30 天", "Exploration log · Last 30 days")
+        default: return L04Copy.c("探索记录 · \(startDate) – \(endDate)", "Exploration log · \(startDate) – \(endDate)")
         }
     }
 
@@ -1762,7 +1807,8 @@ struct L04DateSheet: View {
         .l04Fill(CheinColor.ground)
     }
 
-    private var row: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
+    /// One wheel row grows with Dynamic Type (title3), so a large year or month is never cut.
+    @ScaledMetric(relativeTo: .title3) private var row: CGFloat = CheinSpace.titleToContent + CheinRadius.s
     private var pad: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2 }
 
     private var formatted: String {

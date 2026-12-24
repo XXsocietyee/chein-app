@@ -1,27 +1,41 @@
 import SwiftUI
 
+/// games-1223 #2: the check's loader. Inside a List a view that draws no row never runs its `.task`, so the stop
+/// page (`PlayExperienceNodeView`) runs this from its stable list host and hands the result to the section.
+/// The id carries the binding: `playRuntimeGap` is nil until the topic is known, and without a route session the
+/// node and session alone would never change when it arrives.
+@MainActor enum PlayCheckRuntimeLoader {
+    struct ID: Hashable { let nodeID: Int; let routeSessionID: Int?; let binding: ObjectIdentifier? }
+    static func id(nodeID: Int, routeSessionID: Int?, binding: PlayRuntimeGapProduction?) -> ID {
+        .init(nodeID: nodeID, routeSessionID: routeSessionID, binding: binding.map(ObjectIdentifier.init))
+    }
+    /// Nil when there is no binding yet, the stop is done or the server offers no check. Nothing rolls locally.
+    static func load<Runtime>(nodeDone: Bool, encounter: (@MainActor () async -> JourneyCheckProblem?)?,
+                              make: @MainActor (JourneyCheckProblem) -> Runtime?) async -> Runtime? {
+        guard let encounter, !nodeDone, let problem = await encounter(), !Task.isCancelled else { return nil }
+        return make(problem)
+    }
+    static func load(binding: PlayRuntimeGapProduction?, nodeID: Int, routeSessionID: Int?, nodeDone: Bool) async -> PlayCheckRuntime? {
+        guard let binding else { return nil }
+        return await load(nodeDone: nodeDone, encounter: { await binding.encounterCheck(nodeID: nodeID) },
+                          make: { binding.checkRuntime(nodeID: nodeID, routeSessionID: routeSessionID, problem: $0) })
+    }
+}
+
 /// Mini-program `cy-playkit-journey-check` on the production play grant: hold to roll, the server's
 /// dice and verdict, then reroll (luck) or settle. Unknown keeps the original write and only re-reads it.
+/// Draws rows only; the runtime comes from `PlayCheckRuntimeLoader` on the page's stable host.
 @MainActor struct PlayCheckRuntimeSection: View {
-    let nodeID: Int
-    let routeSessionID: Int?
+    let runtime: PlayCheckRuntime?
     let nodeDone: Bool
-    @Environment(\.playRuntimeGap) private var binding
     @Environment(\.locale) private var locale
-    @State private var runtime: PlayCheckRuntime?
     @State private var shown = true
 
     var body: some View {
-        Group {
-            if let runtime, shown, !nodeDone { card(runtime) }
-            else if runtime != nil, !nodeDone {
-                Button { shown = true } label: { Text(verbatim: c("Check", "检定")) }
-                    .accessibilityIdentifier("play.check.reopen")
-            }
-        }
-        .task(id: [nodeID, routeSessionID ?? 0]) {
-            guard let binding, !nodeDone, let problem = await binding.encounterCheck(nodeID: nodeID) else { runtime = nil; return }
-            runtime = binding.checkRuntime(nodeID: nodeID, routeSessionID: routeSessionID, problem: problem)
+        if let runtime, shown, !nodeDone { card(runtime) }
+        else if runtime != nil, !nodeDone {
+            Button { shown = true } label: { Text(verbatim: c("Check", "检定")) }
+                .accessibilityIdentifier("play.check.reopen")
         }
     }
 

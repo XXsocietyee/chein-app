@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 /// poi-detail copy as the R4 rebuild words it.
@@ -274,9 +275,11 @@ struct POIDetailPage: View {
             actionTile(L03Text.navigate.text(lang), symbol: "mappin") {
                 maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true)
             }
-            actionTile(L03Text.drop.text(lang), symbol: "camera.fill") {
-                camTaps += 1
-                chrome.go(CheinLink.to("city-stamp"), state: "cam")
+            if CheinCityStampGate.isOpen {
+                actionTile(L03Text.drop.text(lang), symbol: "camera.fill") {
+                    camTaps += 1
+                    chrome.go(CheinLink.to("city-stamp"), state: "cam")
+                }
             }
             actionTile(L03POICopy.review.text(lang), symbol: "star.fill") { sheet = .review }
         }

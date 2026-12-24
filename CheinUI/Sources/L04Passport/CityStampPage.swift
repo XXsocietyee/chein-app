@@ -52,7 +52,7 @@ struct CityStampPage: View {
         _askPhotos = State(initialValue: state == "album-denied")
     }
 
-    private var live: L04PassportData? { CheinData.resolve(L04PassportData.self) }
+    private var live: L04PassportData? { l04Live(L04PassportData.self) }
     private var guest: Bool { live.map { $0.l04SignedIn == false } ?? false }
 
     /// `maxlength="30"` on the prototype textarea. English copy runs about three times longer per thought,

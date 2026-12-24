@@ -28,7 +28,8 @@ class LiveAddressSheetTests(unittest.TestCase):
 
     def test_live_pages_open_the_sheet_and_no_own_maps_link_is_left(self):
         detail = read("CheinUI/Sources/L11Checkout/L11LiveDetail.swift")
-        self.assertIn("L11LiveAddressSheet(name: place, address: place, onClose: { showsPlace = false })", detail)
+        self.assertIn("L11LiveAddressSheet(name: place, address: place, onClose: { placeOpen = false })", detail)
+        self.assertNotIn("L11PlaceLink", detail)
         sheet = read("App/RegistrationSheetView.swift")
         self.assertIn("L11LiveAddressSheet(name: placeSheet, address: placeSheet", sheet)
         self.assertIn("let place = checkout.venue.flatMap { CheinMapApp.usable($0) }", sheet)

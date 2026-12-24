@@ -430,7 +430,9 @@ private struct L01RoamMapSheet: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .padding(.vertical, CheinRadius.xs)
             Button { push("p3-stamp-camera") } label: { L01RoamDrawerRow(title: CheinCopy(zh: "城市贴纸", en: "City sticker")) }
-            Button { push("city-stamp") } label: { L01RoamDrawerRow(title: CheinCopy(zh: "今日城市签", en: "Today's city stamp")) }
+            if CheinCityStampGate.isOpen {
+                Button { push("city-stamp") } label: { L01RoamDrawerRow(title: CheinCopy(zh: "今日城市签", en: "Today's city stamp")) }
+            }
         }
         .buttonStyle(.cheinRow)
     }
