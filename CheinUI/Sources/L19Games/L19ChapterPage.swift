@@ -71,10 +71,12 @@ struct L19ChapterPage: View {
             .scrollPosition(id: $anchor, anchor: .top)
             .modifier(L19ChapterPictureEdge(underBar: hasPicture))
             .background(CheinColor.ground)
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let narration = chapter.narration {
+                    // The kit fade behind the bar, as on the station sheet (L19LiveStopSheet).
                     L19NarrationBar(narration: narration)
                         .padding(.bottom, 8)
+                        .cheinBottomFade(overlapping: 0)
                 }
             }
             .toolbar {
