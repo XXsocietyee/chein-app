@@ -510,9 +510,10 @@ struct TeamDetailLiveView: View {
         #endif
     }
 
-    /// 回到游戏 (team.js:133) while the team plays: play-session with the team's own activity id; none without one.
+    /// 回到游戏 (team.js:133) while the team plays: play-session with `session.activityId`, else the team's own activity
+    /// id (an older server sends no session); none without either.
     private var playFooter: AnyView? {
-        guard let team = loadedTeam, team.phase == .playing, let activityID = team.activityID else { return nil }
+        guard let team = loadedTeam, team.phase == .playing, let activityID = team.playActivityID else { return nil }
         return AnyView(
             CheinButton(CheinCopy(zh: "回到游戏", en: "Back to game").text(lang)) {
                 router.to(CheinLink.to("play-session"), params: ["activityId": String(activityID)])
@@ -576,6 +577,18 @@ struct TeamDetailLiveView: View {
         let open = max(0, capacity - joined)
         L10TeamTitleBlock(title: title.text(lang), status: statusCopy(team),
                           live: team.phase == .recruiting && open > 0, policy: policyCopy(team))
+        if let event = L10EventLine.parts(team.session, lang: lang) {
+            // team.js `.td-topic`: the session's name, time and place from `session`; it opens the event when the id is known.
+            L10TeamTopicCard(
+                cover: nil,
+                title: event.title,
+                subtitle: event.subtitle,
+                action: team.session?.activityID.map { (id: Int) -> () -> Void in
+                    { router.to(CheinLink.to("activity-detail"), params: ["id": String(id)]) }
+                }
+            )
+            .padding(.top, 20)
+        }
         L10TeamSeatsCard(
             seats: team.members.map { member in
                 L10TeamSeat(

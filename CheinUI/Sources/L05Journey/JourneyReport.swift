@@ -298,6 +298,14 @@ struct JourneyReportPage: View {
                 }
             }
             .coordinateSpace(name: JourneyReportScrollKey.space)
+            // A running report changes on the server: pull to read it again. The shown report stays while reading,
+            // and a failure says so once (`refreshNow`).
+            .refreshable {
+                guard isLive, report != nil, !refreshing else { return }
+                refreshing = true
+                await refreshNow()
+                refreshing = false
+            }
             .onPreferenceChange(JourneyReportScrollKey.self) { top in
                 let past = hero != nil && top < -(JourneyReportHero.mapHeight - CheinSpace.hit * 2)
                 if past != pastHero { pastHero = past }
@@ -568,14 +576,16 @@ struct JourneyReportPage: View {
     }
 
     /// Live rows: each only when the server sent its value. 名次 has no sheet here (the live board is not wired);
-    /// 同行席位 is left out (no seat count in the report, and `journey-seats` has no live page yet).
+    /// 同行席位 (batch 28) only when the link names the registration and the live lobby can open it; it has no value
+    /// (the report sends no seat count), as in the approved page.
     private func liveRows(_ report: JourneyReportLive) -> some View {
         let rank = inProgress ? nil : JourneyReportLiveMapping.rank(report.rank)
         let penalty = JourneyReportLiveMapping.penalty(report.penaltyText)
         let backpack = legacy ? nil : JourneyReportLiveMapping.backpack(report.backpackItems)
         let memory = !legacy
+        let seats = JourneyReportLiveMapping.seatsPage(params, open: CheinData.resolve(L05JourneySeatsData.self) != nil)
         return Group {
-            if rank != nil || penalty != nil || backpack != nil || memory {
+            if rank != nil || penalty != nil || backpack != nil || memory || seats != nil {
                 JourneyReportGroup {
                     if let rank {
                         JourneyReportRow(title: CheinCopy(zh: "名次", en: "Rank"), value: rank, strong: true, divider: false)
@@ -589,6 +599,11 @@ struct JourneyReportPage: View {
                     if memory {
                         JourneyReportRow(title: CheinCopy(zh: "本局回忆", en: "This round's memories"), divider: rank != nil || penalty != nil || backpack != nil) {
                             present("memory", full: true, title: CheinCopy(zh: "本局回忆", en: "This round's memories"))
+                        }
+                    }
+                    if let seats {
+                        JourneyReportRow(title: CheinCopy(zh: "同行席位", en: "Companion seats"), divider: rank != nil || penalty != nil || backpack != nil || memory) {
+                            l05.open(CheinLink.to(seats))
                         }
                     }
                 }

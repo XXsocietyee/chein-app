@@ -30,6 +30,7 @@ struct U3ChannelLivePage: View {
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinMe) private var me
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var lift: L01ChanLift?
     @State private var roomQuery = ""
@@ -238,6 +239,8 @@ struct U3ChannelLivePage: View {
         let query = roomQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let fold = "u3-\(club.id)"
         let closed = session.closedRooms.contains(fold) && query.isEmpty
+        // At accessibility sizes the three tiles stack, so no title is squeezed (audit 14).
+        let tiles = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
         let rows = all.filter { room in
             if !query.isEmpty { return [room.name.zh, room.name.en].contains { $0.localizedCaseInsensitiveContains(query) } }
             return !closed || unread(room.chat) > 0
@@ -247,11 +250,11 @@ struct U3ChannelLivePage: View {
                 L01ChanServerBanner(
                     name: copy(club), line: Rules.members(club.members), online: false, muted: isMuted(all.compactMap(\.chat)),
                     tint: tint(club.id), tap: { place.open("club-detail", ["id": club.id]) },
-                    menu: { present(L01ChanLift(frame: $0, preview: nil, title: nil, items: clubMenu(club))) }
+                    menu: nil, items: clubMenu(club)
                 ) {
                     CheinRemotePicture(url: club.cover ?? club.logo) { _ in Color.clear }
                 }
-                HStack(spacing: 6) {
+                tiles {
                     L01ChanTile(symbol: "person.badge.plus", title: Self.invite) { invited = club }
                     L01ChanTile(symbol: "calendar", title: CheinCopy(zh: "活动", en: "Events")) { place.open("club-calendar", ["clubId": club.id]) }
                     L01ChanTile(symbol: "person.2.fill", title: CheinCopy(zh: "俱乐部", en: "Club")) { place.open("club-detail", ["id": club.id]) }
@@ -301,20 +304,19 @@ struct U3ChannelLivePage: View {
             busy: room.chat == nil && entering == club.id
         )
         let menu = room.chat.map(roomMenu) ?? []
-        return L01ChanAnchor { frame in
-            L01ChanRoomButton(onTap: { if entering == nil { open(room, club: club) } }, onHold: {
-                guard !menu.isEmpty else { return }
-                present(L01ChanLift(frame: frame(), preview: AnyView(label.padding(.horizontal, CheinRadius.xs)), title: nil, items: menu))
-            }) { label }
-        }
-        .padding(.horizontal, CheinRadius.xs)
-        .allowsHitTesting(entering == nil)
-        .accessibilityElement(children: .combine)
-        .accessibilityActions {
-            ForEach(menu) { item in
-                Button(item.title.text(lang)) { item.run() }
+        // The hold is the system context menu with the room's live actions (audit 8).
+        return Button { if entering == nil { open(room, club: club) } } label: { label }
+            .buttonStyle(L01ChanRoomPress())
+            .contentShape(.contextMenuPreview, CheinRadius.continuous(CheinRadius.xs))
+            .contextMenu { L01ChanMenuItems(items: menu) }
+            .padding(.horizontal, CheinRadius.xs)
+            .allowsHitTesting(entering == nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityActions {
+                ForEach(menu) { item in
+                    Button(item.title.text(lang)) { item.run() }
+                }
             }
-        }
     }
 
     /// A club's room is a channel: the approved `channel-chat` with its conversation. A club whose group chat is not in
@@ -379,9 +381,7 @@ struct U3ChannelLivePage: View {
         let rows = all.filter { Rules.matches($0, chatQuery, blocked: blocked.ids) }
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                L01ChanMessagesHead(write: { place.open("im-new", [:]) }) {
-                    present(L01ChanLift(frame: $0, preview: nil, title: nil, items: messagesMenu(all)))
-                }
+                L01ChanMessagesHead(write: { place.open("im-new", [:]) }, items: messagesMenu(all))
                 if !store.signedIn {
                     L01ChanStateBox(symbol: "lock", title: CheinCopy(zh: "登录后查看消息", en: "Sign in to view messages"),
                                     actionTitle: CheinCopy(zh: "登录", en: "Sign in"), action: place.signIn)

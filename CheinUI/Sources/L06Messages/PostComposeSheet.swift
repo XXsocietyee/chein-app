@@ -43,6 +43,8 @@ struct PostComposeView: View {
     /// V17: pictures are uploading (the only stage 取消 may stop; the publish write itself is never interrupted).
     @State private var uploading = false
     @State private var sheet: U3PostEditorSheet?
+    /// 草稿箱 is pushed inside this sheet's own stack (system back), never a second sheet on the editor.
+    @State private var draftsShown = false
     @State private var audiencePicker = false
     @State private var placePicker = false
     @State private var morePicker = false
@@ -91,6 +93,9 @@ struct PostComposeView: View {
             content
                 .navigationTitle(title.text(lang))
                 .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(isPresented: $draftsShown) {
+                    L06PostDraftsPage(entries: draftEntries, pick: pickDraft, remove: removeDraft)
+                }
                 .toolbar {
                     if L06PostComposeRules.showsCancel(phase: phase) {
                     ToolbarItem(placement: .cancellationAction) {
@@ -370,8 +375,6 @@ struct PostComposeView: View {
     @ViewBuilder
     private func editorSheet(_ item: U3PostEditorSheet) -> some View {
         switch item {
-        case .drafts:
-            U3PostDraftsSheet(entries: draftEntries, pick: pickDraft, remove: removeDraft) { sheet = nil }
         case .topic:
             U3PostTopicSheet(pick: { topic in
                 extras.topic = topic
@@ -397,7 +400,7 @@ struct PostComposeView: View {
 
     private func openDrafts() {
         reloadDrafts()
-        sheet = .drafts
+        draftsShown = true
     }
 
     /// The account's drafts; on preview pages without an account file, the samples (until the sample page changes them).
@@ -427,10 +430,10 @@ struct PostComposeView: View {
         settlePictures()
         switch desk.pick(id, text: text, images: photos.map(\.upload), account: owner) {
         case .same:
-            sheet = nil
+            draftsShown = false
         case .open:
             guard let entry = L06PostComposeDraftStore.entry(id, account: owner) else {
-                sheet = nil
+                draftsShown = false
                 return
             }
             text = entry.text
@@ -450,7 +453,7 @@ struct PostComposeView: View {
         failed = false
         failReason = nil
         status = nil
-        sheet = nil
+        draftsShown = false
     }
 
     /// The trash button: only its own row goes.
@@ -469,7 +472,7 @@ struct PostComposeView: View {
         status = (reason == .full ? CheinCopy(zh: "草稿已满", en: "Drafts are full")
                                   : CheinCopy(zh: "草稿保存失败", en: "Couldn't save the draft")).text(lang)
         session.bump(.warning)
-        sheet = nil
+        draftsShown = false
     }
 
     // MARK: Pictures and chips
@@ -718,7 +721,7 @@ struct PostComposeView: View {
                 draftEntries = state == "drafts" ? U3PostEditorSamples.drafts : []
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(300))
-                    sheet = .drafts
+                    draftsShown = true
                 }
             }
         }
@@ -949,6 +952,69 @@ struct PostComposeView: View {
         } else {
             session.go("post-feed")
         }
+    }
+}
+
+/// 草稿箱 (audit 5), pushed inside the editor's own `NavigationStack`: the system back returns to the editor. The rows
+/// and the empty box are those of the approved drafts sheet (post.js `drafts`).
+struct L06PostDraftsPage: View {
+    let entries: [U3PostDraftEntry]
+    let pick: (String) -> Void
+    let remove: (String) -> Void
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        ScrollView {
+            Group {
+                if entries.isEmpty {
+                    L06StateBox(icon: "tray", title: CheinCopy(zh: "还没有草稿", en: "No drafts yet"))
+                        .frame(maxWidth: .infinity)
+                        .transition(.opacity)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(entries) { entry in
+                            row(entry)
+                                .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+                        }
+                    }
+                }
+            }
+            .padding(.bottom, CheinSpace.side)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(CheinColor.sheet.ignoresSafeArea())
+        .navigationTitle(CheinCopy(zh: "草稿箱", en: "Drafts").text(lang))
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("post-compose.drafts-sheet")
+    }
+
+    private func row(_ entry: U3PostDraftEntry) -> some View {
+        HStack(spacing: CheinRadius.s) {
+            Button { pick(entry.id) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.text)
+                        .font(.chein(.body, weight: .medium))
+                        .foregroundStyle(CheinColor.textPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    let detail = entry.detail(lang)
+                    if !detail.isEmpty {
+                        Text(detail)
+                            .font(.chein(.caption))
+                            .foregroundStyle(CheinColor.textTertiary)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(L06PressStyle())
+            .accessibilityIdentifier("post-compose.draft-row")
+            L06IconButton(systemName: "trash", label: CheinCopy(zh: "删除草稿", en: "Delete draft"), glass: true) { remove(entry.id) }
+                .accessibilityIdentifier("post-compose.draft-delete")
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.vertical, 10)
     }
 }
 

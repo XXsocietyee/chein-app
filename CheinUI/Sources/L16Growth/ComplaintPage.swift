@@ -18,6 +18,7 @@ private enum ComplaintSheet: String, Identifiable {
 
 struct ComplaintPage: View {
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var bus: L16Bus
     let state: String
     @State private var phase: String
@@ -217,6 +218,8 @@ struct ComplaintPage: View {
                 EmptyView()
             }
         }
+        // The text and contact fields: a scroll closes the keyboard.
+        .scrollDismissesKeyboard(.interactively)
         // No negative top inset: it pulled the first card up into the large title (parity 1224).
         .animation(CheinMotion.push, value: phase)
         .cheinHaptic(.selection, trigger: pickTaps)
@@ -277,6 +280,7 @@ struct ComplaintPage: View {
             Image(systemName: "exclamationmark.triangle")
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.destructive)
+                .accessibilityHidden(true)
             Text((liveFailure ?? CheinCopy(zh: "投诉没有提交：网络超时", en: "Complaint not submitted: network timeout")).text(lang))
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -379,6 +383,7 @@ struct ComplaintPage: View {
                     .textInputAutocapitalization(contactIsEmail ? .never : .sentences)
                     .textContentType(contactIsEmail ? UITextContentType.emailAddress : nil)
                     #endif
+                    .submitLabel(.done)
                     .accessibilityLabel(Text(contactSpoken.text(lang)))
                     .onChange(of: contact) { _, newValue in
                         if newValue.count > 50 { contact = String(newValue.prefix(50)) }
@@ -416,11 +421,13 @@ struct ComplaintPage: View {
                     .foregroundStyle(CheinColor.textPrimary)
                     .fixedSize()
                 Spacer(minLength: CheinSpace.side)
+                // One line as drawn (`.r5-is`); at the accessibility sizes the whole value wraps.
                 Text(value)
                     .font(.chein(.subhead))
                     .foregroundStyle(set ? CheinColor.textPrimary : CheinColor.textSecondary)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.middle)
+                    .multilineTextAlignment(.trailing)
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
@@ -517,8 +524,8 @@ struct ComplaintPage: View {
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [item.note.zh.isEmpty ? item.reason.text(lang) : item.note.text(lang)])
-                        .lineLimit(1)
+                    // One line as drawn; at the accessibility sizes it wraps. The detail shows the full text.
+                    L16DotStatus(word: item.status.text(lang), tone: item.tone.color, rest: [item.note.zh.isEmpty ? item.reason.text(lang) : item.note.text(lang)], lines: 1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")

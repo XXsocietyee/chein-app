@@ -422,7 +422,9 @@ struct JourneyReportRuler: View {
             DragGesture(minimumDistance: 4)
                 .updating($axis) { value, locked, _ in
                     if locked == nil {
-                        locked = abs(value.translation.width) >= abs(value.translation.height) ? .horizontal : .vertical
+                        // A drag that starts at the leading edge belongs to the system swipe back.
+                        locked = value.startLocation.x < CheinSpace.sectionTop ? .vertical
+                            : (abs(value.translation.width) >= abs(value.translation.height) ? .horizontal : .vertical)
                     }
                     guard locked == .horizontal else { return }
                     model.dragChanged(translation: value.translation.width, spacing: spacing)
@@ -577,6 +579,7 @@ struct JourneyReportRow: View {
     var divider: Bool = true
     var action: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
@@ -591,17 +594,25 @@ struct JourneyReportRow: View {
     }
 
     private func row(chevron: Bool) -> some View {
-        HStack(spacing: CheinRadius.s - 1) {
-            Text(title.text(lang))
-                .font(.chein(.body))
-                .foregroundStyle(JourneyReportPalette.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let value {
-                Text(value.text(lang))
-                    .font(.chein(.body, weight: strong ? .semibold : .regular))
-                    .monospacedDigit()
-                    .foregroundStyle(strong ? JourneyReportPalette.ink : JourneyReportPalette.ink2)
-                    .multilineTextAlignment(.trailing)
+        // At the accessibility sizes the value goes under the title instead of squeezing beside it.
+        let stacked = typeSize.isAccessibilitySize
+        let pair = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs / 2))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.s - 1))
+        return HStack(spacing: CheinRadius.s - 1) {
+            pair {
+                Text(title.text(lang))
+                    .font(.chein(.body))
+                    .foregroundStyle(JourneyReportPalette.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let value {
+                    Text(value.text(lang))
+                        .font(.chein(.body, weight: strong ? .semibold : .regular))
+                        .monospacedDigit()
+                        .foregroundStyle(strong ? JourneyReportPalette.ink : JourneyReportPalette.ink2)
+                        .multilineTextAlignment(stacked ? .leading : .trailing)
+                        .fixedSize(horizontal: false, vertical: stacked)
+                }
             }
             if chevron {
                 Image(systemName: "chevron.right")

@@ -478,6 +478,29 @@ struct ImpactMonthPage: View {
         live = result
     }
 
+    /// Pull to refresh (audit 21): the same live read. The month on screen stays while it reads, and after a failed
+    /// read it stays too, with the app's one line 刷新失败，请重试.
+    private func refresh() async {
+        guard let provider = L01Live.provider else { return }
+        liveSignedIn = provider.l01IsSignedIn
+        guard liveSignedIn else {
+            live = .empty
+            return
+        }
+        let result = await provider.l01Month()
+        guard !Task.isCancelled else { return }
+        if case .failed = result {
+            switch live {
+            case .some(.loaded), .some(.empty):
+                session.toast(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
+                return
+            default:
+                break
+            }
+        }
+        live = result
+    }
+
     /// The kicker: the prototype month in previews; live only the month the loaded recap gives
     /// (nothing while loading, after a failure or signed out: never an invented month or city).
     private var dateLine: CheinCopy? {
@@ -585,6 +608,7 @@ struct ImpactMonthPage: View {
                 }
             }
         }
+        .refreshable { await refresh() }
         .background(CheinColor.ground.ignoresSafeArea())
         // `.r5-cta` 分享足迹卡: fixture months only (the card draws prototype numbers).
         .g1bDockCTA(CheinCopy(zh: "分享足迹卡", en: "Share card"), enabled: shown == nil && (state == "normal" || state == "first-month")) {

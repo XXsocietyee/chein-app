@@ -48,28 +48,33 @@ struct L10TeamTitleBlock: View {
 }
 
 /// `.td-topic`: 56 pt rounded cover, 16 semibold title, 14 ink3 session line, chevron; one tappable card.
+/// Live: no cover (the read has none) and no line for a part the server did not send.
 struct L10TeamTopicCard: View {
-    let cover: String
+    let cover: String?
     let title: String
-    let subtitle: String
+    let subtitle: String?
     var action: (() -> Void)?
 
     var body: some View {
         Button { action?() } label: {
             HStack(spacing: 14) {
-                CheinPicture(cover)
-                    .frame(width: 56, height: 56)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityHidden(true)
+                if let cover {
+                    CheinPicture(cover)
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(subtitle)
-                        .font(.chein(.subhead))
-                        .foregroundStyle(CheinPaper.ink3)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.chein(.subhead))
+                            .foregroundStyle(CheinPaper.ink3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if action != nil {
@@ -128,7 +133,8 @@ struct L10TeamSeatsCard: View {
             Rectangle().fill(CheinPaper.line).frame(height: 0.5)
                 .padding(.top, 20)
                 .accessibilityHidden(true)
-            HStack(alignment: .top, spacing: 12) {
+            // Accessibility sizes: the three figures stack; the normal size keeps them side by side.
+            statsLayout {
                 ForEach(stats) { stat in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(stat.value)
@@ -174,6 +180,12 @@ struct L10TeamSeatsCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    private var statsLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
     }
 
     @ViewBuilder private func seatView(_ seat: L10TeamSeat) -> some View {

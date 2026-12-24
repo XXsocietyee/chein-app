@@ -235,30 +235,39 @@ struct L05Cell: View {
     var chevron: Bool = false
     var action: (() -> Void)? = nil
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // At the accessibility sizes the value goes under the title instead of squeezing beside it.
+        let stacked = typeSize.isAccessibilitySize
+        let pair = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CheinRadius.xs))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CheinRadius.s))
         let row = HStack(alignment: .center, spacing: CheinRadius.s) {
-            VStack(alignment: .leading, spacing: CheinRadius.xs) {
-                L05Text(copy: title, style: .body, weight: .medium)
-                if let subtitle {
-                    L05Text(copy: subtitle, style: .subhead, color: CheinColor.textTertiary)
+            pair {
+                VStack(alignment: .leading, spacing: CheinRadius.xs) {
+                    L05Text(copy: title, style: .body, weight: .medium)
+                    if let subtitle {
+                        L05Text(copy: subtitle, style: .subhead, color: CheinColor.textTertiary)
+                    }
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let value {
-                L05Text(
-                    copy: value,
-                    style: .subhead,
-                    weight: strong ? .semibold : .regular,
-                    color: strong ? CheinColor.textPrimary : CheinColor.textTertiary,
-                    align: .trailing
-                )
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let value {
+                    L05Text(
+                        copy: value,
+                        style: .subhead,
+                        weight: strong ? .semibold : .regular,
+                        color: strong ? CheinColor.textPrimary : CheinColor.textTertiary,
+                        align: stacked ? .leading : .trailing
+                    )
+                    .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
+                }
             }
             if chevron {
                 Image(systemName: "chevron.right")
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textTertiary)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, CheinSpace.side)
@@ -682,6 +691,8 @@ struct L05ShareSheet: View {
         .padding(.top, CheinSpace.side)
         .padding(.bottom, CheinSpace.sectionTop)
         .frame(maxWidth: .infinity, alignment: .top)
+        // The kit body: the medium sheet is as tall as the share row, not half the screen.
+        .cheinSheetBody()
     }
 }
 

@@ -124,4 +124,5 @@ class PostViewerForwardTests(unittest.TestCase):
         self.assertIn('if CheinData.samplesAllowed || forward != nil {', kit)
         views = re.findall(r'L06PostViewer\([^\n]*', read(L06 + 'PostViews.swift'))
         self.assertEqual(len(views), 1)
-        self.assertIn('forward: canShare ? { stageShare() } : nil,', views[0])
+        # Moved for audit 10 (viewer as a full-screen cover): 转发 shares once the cover has gone.
+        self.assertIn('forward: canShare ? { afterViewer = { stageShare() } } : nil,', views[0])
