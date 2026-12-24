@@ -398,7 +398,7 @@ struct ClubDetailPage: View {
                     L08DtStateBox(
                         symbol: "exclamationmark.triangle.fill",
                         title: CheinCopy(zh: "俱乐部没能打开", en: "Couldn't open the club"),
-                        detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                        detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
                         primary: L08Strings.back,
                         onPrimary: { session.back() }
                     )
@@ -930,7 +930,7 @@ struct ClubDetailPage: View {
             L08DtStateBox(
                 symbol: "exclamationmark.triangle.fill",
                 title: CheinCopy(zh: "帖文加载失败", en: "Couldn't load post"),
-                detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
                 primary: L08Strings.retry,
                 onPrimary: { retryPosts() }
             )
@@ -3606,7 +3606,7 @@ struct ClubDetailPage: View {
                         go("club-event-ops", params: clubParams)
                     }
                 }
-                if fullManager {
+                if fullManager, L08Clubs.offersAIPlan {
                     CheinRow(CheinCopy(zh: "AI 策划", en: "AI planned").text(lang)) {
                         sheet = nil
                         go("club-ai-plan", params: clubParams)

@@ -936,8 +936,9 @@ public enum ChinaReviewedRouteCapability {
 
     /// Blocks a China production request that this deployment must not send.
     /// Other hosts, including every test double, are unchanged.
-    /// The age range check comes first and counts for every host (`AgeSessionGate`).
+    /// Two checks come first and count for every host: the AI features that are off in 1.0 (`AIFeatureRoutes`), then the age range (`AgeSessionGate`).
     public static func refuseUnwiredChinaProduction(_ request: URLRequest) throws {
+        try AIFeatureRoutes.refuse(request) // every host
         try AgeSessionGate.shared.refuse(request)
         guard let url = request.url, targetsChinaProduction(url) else { return }
         // The order-list path is a player read. A write on that path is not admitted.

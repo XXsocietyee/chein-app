@@ -53,7 +53,7 @@ struct TopicDetailView: View {
                 } else if phase == "error" {
                     L10Status(
                         title: CheinCopy(zh: "活动无法打开", en: "Event can't be opened"),
-                        detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."),
+                        detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
                         systemImage: "exclamationmark.triangle.fill",
                         primary: CheinCopy(zh: "重新加载", en: "Reload"),
                         busy: reloading

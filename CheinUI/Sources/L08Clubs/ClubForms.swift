@@ -78,7 +78,7 @@ enum L08ClubCopy {
         zh: "每周五晚在外滩、北外滩和老码头之间走一条夜行路线：解谜、拍照、在江边吃一碗面。新人跟着走一次就熟了。",
         en: "Every Friday night, walk a night route between the Bund, the North Bund, and Old Dock: solve puzzles, take photos, and eat a bowl of noodles by the river. Newcomers get the hang of it after one walk."
     )
-    static let hiccup = CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment.")
+    static let hiccup = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
     static let logIn = CheinCopy(zh: "登录", en: "Log in")
 }
 

@@ -451,7 +451,8 @@ import FoundationNetworking
     }
 
     private func make(_ wire: Wire) throws -> G6CapabilitySource {
-        G6CapabilitySource(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test")!), transport: wire)
+        G6CapabilitySource(configuration: try APIConfiguration(baseURL: URL(string: "https://example.test")!), transport: wire,
+                           admission: { _ in }) // wire format only; AIFeatureRoutesTests checks the gate
     }
 
     private func query(_ request: URLRequest) -> [String: String] {

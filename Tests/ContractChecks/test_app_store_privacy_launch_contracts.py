@@ -27,11 +27,13 @@ class AppStorePrivacyLaunchContracts(unittest.TestCase):
         self.assertIn('background', keys['INFOPLIST_KEY_NSLocationWhenInUseUsageDescription'])
         mic_en = catalog['NSMicrophoneUsageDescription']['localizations']['en']['stringUnit']['value']
         mic_zh = catalog['NSMicrophoneUsageDescription']['localizations']['zh-Hans']['stringUnit']['value']
-        for snippet in ('NPC voice', 'story editor', 'play-task clip', 'sound peak',
+        for snippet in ('story editor', 'play-task clip', 'sound peak',
                         'amplitude is measured on device without uploading audio'):
             self.assertIn(snippet, mic_en)
-        for snippet in ('NPC', '角色录音', '玩法任务', '声音互动玩法', '本地测量振幅', '不上传录音'):
+        for snippet in ('角色录音', '玩法任务', '声音互动玩法', '本地测量振幅', '不上传录音'):
             self.assertIn(snippet, mic_zh)
+        # Version 1.0 has no store character voice, so the text does not name it.
+        self.assertNotIn('NPC', mic_en + mic_zh)
         camera_en = catalog['NSCameraUsageDescription']['localizations']['en']['stringUnit']['value']
         camera_zh = catalog['NSCameraUsageDescription']['localizations']['zh-Hans']['stringUnit']['value']
         self.assertIn('place you are claiming', camera_en)

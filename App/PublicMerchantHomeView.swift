@@ -115,7 +115,7 @@ import UIKit
         .onDisappear { generation += 1; loading = false }
         .cyToast(message: $toastMessage, tone: toastTone)
         .cySheet(isPresented: $showsNPCChatSheet) {
-            if let home, let npc = home.npc,
+            if PlayerLaunch.aiFeaturesEnabled, let home, let npc = home.npc,
                let raw = home.id, let row = PublicMerchantRowID(raw),
                let destination = context.npcDestination {
                 MemberMerchantNPCChatSheet(
@@ -270,7 +270,7 @@ import UIKit
             Section("merchant.publicHome.npc") {
                 media(npc.avatar, label: "merchant.publicHome.npc")
                 field(npc.name); field(npc.greeting)
-                if value.canOfferNPCChat(shopNpcChat: context.shopNpcChat), value.id != nil,
+                if PlayerLaunch.aiFeaturesEnabled, value.canOfferNPCChat(shopNpcChat: context.shopNpcChat), value.id != nil,
                    context.npcDestination != nil {
                     Button {
                         showsNPCChatSheet = true

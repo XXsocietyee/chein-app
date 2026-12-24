@@ -1,8 +1,8 @@
 import XCTest
 @testable import Questify
 
-/// fix/1128c-ai-npc-guide: every player AI feature the inventory lists as "Done" is ON in the shipped (Release)
-/// China composition. Each case builds `RegionalLaunchConfiguration.shippedComposition` (→ `reviewedComposition` →
+/// fix/1128c-ai-npc-guide: the shipped (Release) China composition has no AI feature on (`PlayerLaunch.aiFeaturesEnabled`),
+/// and the hints and a person's own chat records work. Each case builds `RegionalLaunchConfiguration.shippedComposition` (→ `reviewedComposition` →
 /// `reviewedDeployment`) and asserts the service / approval is non-nil and admits the exact path and fields.
 @MainActor final class Fix1128cAINPCReleaseCompositionTests: XCTestCase {
     private let bundle = "invalid.example.questify.ios"
@@ -32,16 +32,17 @@ import XCTest
                                         transport: composed, current: { player })
     }
 
-    /// Inventory rows 6, 7, 15: shop NPC text + voice and the hint ladder are admitted; reply audio playback stays off.
-    func testReleaseCompositionSwitchesOnShopNPCTextVoiceAndHints() throws {
+    /// Inventory rows 6, 7, 15: shop NPC text + voice are off; the hint ladder is on.
+    func testReleaseCompositionKeepsHintsAndGrantsNoShopNPC() throws {
         let built = composition(Fix1128cRecorder())
         let player = try playerContext(built)
         let dependencies = built.sessionDependencies(player)
         let configuration = try XCTUnwrap(dependencies.configuration)
         XCTAssertTrue(configuration.shopNPCWrites)
-        XCTAssertTrue(dependencies.shopNPCGrants.textAllowed)
-        XCTAssertTrue(dependencies.shopNPCGrants.voiceAllowed)
-        XCTAssertTrue(dependencies.shopNPCGrants.microphone)
+        XCTAssertEqual(dependencies.shopNPCGrants, ShopNPCGrants())
+        XCTAssertFalse(dependencies.shopNPCGrants.textAllowed)
+        XCTAssertFalse(dependencies.shopNPCGrants.voiceAllowed)
+        XCTAssertFalse(dependencies.shopNPCGrants.microphone)
         XCTAssertFalse(dependencies.shopNPCGrants.playback, "audioUrl belongs to the deferred merchant voice clone")
         XCTAssertTrue(configuration.play.contains(.hints))
         for path in ["api/ai/npc/shop-chat", "api/ai/npc/voice-chat", "api/play/puzzle/hint", "api/play/hint/unlock",
@@ -53,13 +54,13 @@ import XCTest
         // Roam free chat stays closed by the owner's 07-22 decision (backend chatOn() is hard false).
         XCTAssertFalse(configuration.endpoints.paths.contains("api/ai/npc/chat"))
         XCTAssertFalse(configuration.journeyAsks)
-        XCTAssertNotNil(ShopNPCVoiceCaptureFactory.make(for: dependencies.shopNPCGrants))
+        XCTAssertNil(ShopNPCVoiceCaptureFactory.make(for: dependencies.shopNPCGrants))
         XCTAssertNil(ShopNPCVoiceCaptureFactory.make(for: ShopNPCGrants()))
     }
 
-    /// The exact MP / backend wire shapes reach the network through the shipped composition firewall:
-    /// `shop-chat {requestId,nodeId,message}` JSON and `voice-chat file,nodeId,requestId` multipart.
-    func testShippedShopNPCAdapterSendsTextAndVoiceToTheWire() async throws {
+    /// Even with every grant on, a question stops at the shared route gate: nothing reaches the wire.
+    /// (The wire shapes are covered by `K60ShopNPCChatContractTests`.)
+    func testShippedShopNPCAdapterSendsNothingToTheWire() async throws {
         let recorder = Fix1128cRecorder()
         let built = composition(recorder)
         let player = try playerContext(built)
@@ -68,21 +69,18 @@ import XCTest
         let nodeID = try XCTUnwrap(ShopNPCNodeID(81))
         let scope = ShopNPCScope(sessionID: "ns:1:topic:12", accountID: "7", roleID: "player", accessRevision: 0, nodeID: nodeID)
         let host = try ShopNPCHostSession(scope: scope, token: token)
-        let grants = built.sessionDependencies(player).shopNPCGrants
+        var grants = ShopNPCGrants()
+        grants.server = true; grants.provider = true; grants.legal = true; grants.access = true
+        grants.voiceTransmission = true; grants.voiceFormatVerified = true; grants.microphone = true
+        let approved = grants
         let adapter = ShopNPCAuthenticatedHTTPTransport(configuration: try APIConfiguration(baseURL: player.baseURL),
             transport: runtime.transport, productionWritesEnabled: accepted.shopNPCWrites,
-            currentSession: { host }, currentGrants: { grants })
+            currentSession: { host }, currentGrants: { approved })
         let client = ShopNPCHTTPClient(transport: adapter)
         _ = try? await client.text("这家店几点关门？", requestID: UUID(), scope: scope)
-        XCTAssertEqual(recorder.paths.last, "api/ai/npc/shop-chat")
-        let sent = try XCTUnwrap(recorder.bodies.last)
-        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: sent) as? [String: Any])
-        XCTAssertEqual(Set(fields.keys), ["requestId", "nodeId", "message"])
-        XCTAssertEqual(fields["nodeId"] as? Int, 81)
         let clip = try ShopNPCVoiceClip(bytes: Data(repeating: 1, count: 2048), duration: 3)
         _ = try? await client.voice(clip, requestID: UUID(), scope: scope)
-        XCTAssertEqual(recorder.paths.last, "api/ai/npc/voice-chat")
-        XCTAssertTrue(recorder.contentTypes.last?.hasPrefix("multipart/form-data; boundary=ShopNPC-") == true)
+        XCTAssertEqual(recorder.paths, [])
     }
 
     /// Inventory row 11: 「AI 对话记录」 read lease and log deletion are issued in Release, through the exact routes.

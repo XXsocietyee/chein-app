@@ -156,7 +156,7 @@ struct G1CMerchantIntro: View {
         case "error":
             G1CUnavailable(
                 symbol: "wifi.slash",
-                title: CheinCopy(zh: "申请状态没有加载出来", en: "Application status didn't load").text(lang),
+                title: CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang),
                 detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again").text(lang),
                 actionTitle: L02Copy.retry.text(lang),
                 busy: retrying,

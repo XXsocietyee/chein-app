@@ -110,7 +110,7 @@ struct MeetupAlbumPage: View {
             MeetupAlbumSkeleton()
         case .failed:
             CheinPaperUnavailable(symbol: "photo.on.rectangle",
-                                  title: CheinCopy(zh: "相册没加载出来", en: "Unable to load the album").text(lang),
+                                  title: CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang),
                                   detail: meetupLine,
                                   actionTitle: CheinCopy(zh: "重试", en: "Try again").text(lang)) { phase = .loading; reloads += 1 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
