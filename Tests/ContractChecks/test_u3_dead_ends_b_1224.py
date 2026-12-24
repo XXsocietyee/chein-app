@@ -104,3 +104,14 @@ class OrderRegistrantRowTests(unittest.TestCase):
         self.assertIn('kv(L13Copy.name, registrant, first: true, action: session.data == nil ? { session.go("address-list") } : nil)',
                       detail)
         self.assertEqual(detail.count('session.go("address-list")'), 1)
+
+
+class ImpactMonthFirstFrameTests(unittest.TestCase):
+    def test_the_first_live_frame_is_loading_without_the_share_icon(self):
+        page = body(read('CheinUI/Sources/L01Frame/ImpactSafety.swift'), 'struct ImpactMonthPage: View', 'private func openCard()')
+        self.assertIn('return L01Live.provider == nil ? nil : .loading', page)
+        draw = page[page.index('var body: some View'):]
+        self.assertIn('if shown == nil {', draw)
+        self.assertIn('if let shown {\n                    liveBody(shown)', draw)
+        self.assertIn('enabled: shown == nil && (state == "normal" || state == "first-month")', draw)
+        self.assertIsNone(re.search(r'\blive == nil\b|if let live \{', draw))
