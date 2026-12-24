@@ -516,12 +516,12 @@ enum NotificationTapPage {
     /// - Only a registration (`registrationId`, or the older `regId`): L12 participation-detail reads it live
     ///   (`api/registration/info?id=`); no other page opens a registration by its id.
     /// - `inviteCode` is the 同行 invitation the old play page consumed itself (play/index.js:742). It is not the
-    ///   team code L10 team-join takes (`api/team/join`), and play-session reads no code: the play opens by its id,
-    ///   and the code is in the PR's open list for the games lead. A code alone, without a play, opens 首页.
+    ///   team code L10 team-join takes (`api/team/join`). links-next-1224: it is prepared (`topicPlay`), but
+    ///   play-session does not read it yet, so the play opens by its id. A code alone, without a play, opens 首页.
     /// - `topicName` is free text and never a param.
     static func play(_ query: [String: String]) -> CheinOpenRequest {
         if let id = digits(query["activityId"]) { return CheinOpenRequest(page: "play-session", params: ["activityId": id]) }
-        if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
+        if let id = digits(query["topicId"]) { return topicPlay(id, query) }
         if let id = digits(query["registrationId"]) ?? digits(query["regId"]) {
             return CheinOpenRequest(page: "participation-detail", params: ["id": id])
         }
@@ -532,8 +532,26 @@ enum NotificationTapPage {
     /// play-session. Without a topic it is play-circle, which is closed (its row): `gated` opens 漫游.
     /// The rule takes no id check (`ids: []`), so only a digits topic is passed on.
     static func circle(_ query: [String: String]) -> CheinOpenRequest {
-        if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
+        if let id = digits(query["topicId"]) { return topicPlay(id, query) }
         return CheinOpenRequest(page: "play-circle")
+    }
+
+    /// links-next-1224: play-session does not read `inviteCode` yet (the games lead adds the reader). Until it does,
+    /// the code stays off; it turns true in the same change that adds `inviteCode` to `L19RootParams`.
+    static let playSessionReadsInvite = false
+
+    /// The 同行 invitation of a play or circle link: only together with its topic, and only in the form Core's
+    /// `PlayCircleLegacyLink` takes (1 to 64 letters, digits, `-`, `_`). Nil without a topic or in any other form.
+    static func playInvite(_ query: [String: String]) -> String? {
+        guard digits(query["topicId"]) != nil, case .play(_, let code, _) = PlayCircleLegacyLink.resolve(query) else { return nil }
+        return code
+    }
+
+    /// The play of a topic; its invitation only once play-session reads it.
+    private static func topicPlay(_ id: String, _ query: [String: String]) -> CheinOpenRequest {
+        var params: [String: String] = ["topicId": id]
+        if playSessionReadsInvite, let code = playInvite(query) { params["inviteCode"] = code }
+        return CheinOpenRequest(page: "play-session", params: params)
     }
 
     /// links-next-1224: a team code (`chein://team/join?code=`, the mini-program share `pages/team/join/index?code=`,

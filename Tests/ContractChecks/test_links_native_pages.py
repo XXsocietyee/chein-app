@@ -212,6 +212,23 @@ class LinksOpenNativePagesTests(unittest.TestCase):
             for word in ['Logger', 'os_log', 'print(', 'NSLog', 'debugPrint']:
                 self.assertNotIn(word, source)
 
+    def test_play_invite_is_prepared_and_passed_only_with_the_plays_reader(self):
+        body = table()
+        self.assertIn('guard digits(query["topicId"]) != nil, case .play(_, let code, _) = PlayCircleLegacyLink.resolve(query) else { return nil }', body)
+        self.assertIn('if playSessionReadsInvite, let code = playInvite(query) { params["inviteCode"] = code }', body)
+        self.assertEqual(body.count('params["inviteCode"]'), 1)
+        # Only the topic branch of a play or circle link prepares it (never an activity or a registration).
+        self.assertEqual(body.count('return topicPlay(id, query)'), 2)
+        reads = re.search(r'static let playSessionReadsInvite = (true|false)', body).group(1) == 'true'
+        l19 = block(read(APP_ROOT), 'enum L19RootParams {', '\n}\n')
+        # The switch and the root filter change together, and only once play-session reads the code.
+        self.assertEqual(reads, '"inviteCode"' in l19)
+        games = '\n'.join(path.read_text(encoding='utf-8') for path in sorted((ROOT / 'CheinUI/Sources/L19Games').glob('*.swift')))
+        if not reads:
+            self.assertNotIn('"inviteCode"', l19)
+        else:
+            self.assertIn('"inviteCode"', games)
+
     def test_scan_callers_ask_the_table_first(self):
         app = read('App/QuestifyApp.swift')
         scan = block(app, 'private func openScannedPage() {', '\n    }\n')

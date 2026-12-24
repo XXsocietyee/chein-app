@@ -550,6 +550,29 @@ import XCTest
         }
     }
 
+    /// links-next-1224: the 同行 invitation is prepared only: with its topic and in the form of Core's
+    /// `PlayCircleLegacyLink`; play-session does not read it yet, so no link hands it over. Made-up codes.
+    func testPlayInviteIsPreparedButNotPassedUntilThePlayReadsIt() {
+        XCTAssertFalse(NotificationTapPage.playSessionReadsInvite)
+        XCTAssertEqual(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": "AB12-cd_9"]), "AB12-cd_9")
+        XCTAssertEqual(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": String(repeating: "a", count: 64)]),
+                       String(repeating: "a", count: 64))
+        // Never without its topic.
+        XCTAssertNil(NotificationTapPage.playInvite(["inviteCode": "AB12cd"]))
+        XCTAssertNil(NotificationTapPage.playInvite(["activityId": "8", "inviteCode": "AB12cd"]))
+        XCTAssertNil(NotificationTapPage.playInvite(["topicId": "07", "inviteCode": "AB12cd"]))
+        XCTAssertNil(NotificationTapPage.playInvite(["topicId": "7"]))
+        for bad in ["", "a b", "x/y", "a.b", String(repeating: "a", count: 65), "邀请"] {
+            XCTAssertNil(NotificationTapPage.playInvite(["topicId": "7", "inviteCode": bad]), bad)
+        }
+        // Not handed over today: the play opens by its topic (and by its activity, which never takes the code).
+        for path in ["pages/play/index?topicId=7&inviteCode=AB12cd", "pages/play/circle/index?topicId=7&inviteCode=AB12cd"] {
+            XCTAssertTrue(link(path).map { $0 == ("play-session", ["topicId": "7"]) } ?? false, path)
+            XCTAssertTrue(tap(path) == ("play-session", ["topicId": "7"]), path)
+        }
+        XCTAssertTrue(tap("pages/play/index?activityId=8&topicId=7&inviteCode=AB12cd") == ("play-session", ["activityId": "8"]))
+    }
+
     func testSpecialRulesStayAndContentLinksKeepTheirRef() {
         XCTAssertTrue(link("pages/play/poi-challenge/index?poiId=41").map { $0 == ("poi-challenge", ["poiId": "41"]) } ?? false)
         XCTAssertTrue(link("subpackageMember/report-mine/index").map { $0 == ("report-list", [:]) } ?? false)
