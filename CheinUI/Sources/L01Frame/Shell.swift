@@ -30,6 +30,8 @@ struct L01ShellBody: View {
     /// QA-181: held only while a chat is on screen (appear/disappear), never a sticky preference, so popping the
     /// chat brings the dock back.
     @StateObject private var dockHiders = CheinDockHiders()
+    /// The screen's bottom safe area (home indicator), read outside the dock's inset and without the keyboard.
+    @State private var safeBottom: CGFloat = 0
     @State private var postActions = false
 
     var body: some View {
@@ -66,6 +68,13 @@ struct L01ShellBody: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !hidesDock { dock }
             else if !chatOnScreen && session.plusVisible && session.stack.isEmpty && session.rootID == "template" { plusButton }
+        }
+        // Outside the inset: the safe area of the screen itself. The probe ignores the keyboard, so only the home
+        // indicator counts (L01DockInset).
+        .background {
+            Color.clear
+                .ignoresSafeArea(.keyboard)
+                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { safeBottom = $0 }
         }
         .disabled(postActions)
         .allowsHitTesting(!postActions)
@@ -287,7 +296,7 @@ struct L01ShellBody: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.bottom, CheinSpace.side)
+        .padding(.bottom, L01DockInset.barBottom(safeBottom: safeBottom))
     }
 
     private func resumeGame() {
@@ -542,7 +551,8 @@ struct L01ShellBody: View {
             }
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "发布模板", en: "Publish").text(lang)))
-            .padding(CheinSpace.side)
+            .padding([.horizontal, .top], CheinSpace.side)
+            .padding(.bottom, L01DockInset.plusBottom(safeBottom: safeBottom))
         }
     }
 

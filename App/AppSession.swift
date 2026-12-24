@@ -655,6 +655,9 @@ final class AppSession: ObservableObject {
     var rememberedPersistenceAccountID: Int?
     @Published private(set) var isWorking = false { didSet { synchronizeAccountMarketingEntry() } }
     @Published private(set) var errorKey: String?
+    /// QA-427: this launch's restore sent the saved sign-in and the server refused it (401). It drives the one
+    /// 登录已过期 notice at launch; the next committed sign-in clears it.
+    @Published private(set) var savedSignInRefusedAtLaunch = false
     let platformConsumers = PlatformConsumerSessionOwner(maps: PlatformConsumerSessionOwner.appleMaps)
     let retainedImagePickerHost = RetainedImagePickerHost()
     private var publicMerchantReviewEpoch = UUID()
@@ -7291,6 +7294,7 @@ final class AppSession: ObservableObject {
         committingAuthenticatedSession = true
         self.token = token; self.account = account
         committingAuthenticatedSession = false
+        savedSignInRefusedAtLaunch = false
         expiredPages.signedIn(accountID: account.id)
         if !expiredPages.isHeld { MessageComposerModel.forgetKeptDrafts() }
         storedRoles?.record(account); cachedSessionAccount?.record(account)
@@ -7340,6 +7344,7 @@ final class AppSession: ObservableObject {
                 sessionDefaults.set(true,forKey:restoreBlockedKey)
                 storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
+                savedSignInRefusedAtLaunch = true // QA-427: the saved sign-in was refused, not offline.
             }
             // Offline or server failure never deletes a saved credential. QA-174: offline keeps it + the cached account signed in.
             if SessionRestorationRetryPolicy.keepsSignedIn(error), let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }
