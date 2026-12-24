@@ -264,6 +264,7 @@ final class CheinSafetyLive: CheinSafetyData {
         case .member(let id): return .member(memberID: id)
         case .club(let id): return .community(targetType: .club, targetID: id)
         case .activity(let id): return .activity(activityID: id)
+        case .review(let id): return .comment(id: id)
         }
     }
 
