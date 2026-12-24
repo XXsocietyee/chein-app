@@ -158,7 +158,7 @@ private struct StoryCardPage: View {
 
     @ViewBuilder private func rows(_ more: [More], _ height: Double) -> some View {
         ForEach(more) { item in
-            Button(action: item.action) { Text(verbatim: item.title).modifier(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line))) }  // 验收放行 S16：结束以后没有下一步，分享是这一屏唯一的亮按钮
+            Button(action: item.action) { Text(verbatim: item.title).modifier(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line))) }  // 验收放行 S16：结束以后没有下一步，分享是这一屏唯一的亮按钮  // 验收放行 S11：StoryCardCapsule 里宽铺满、高不小于 CheinHit
                 .buttonStyle(.storyPress)
                 .frame(height: height)
         }
@@ -173,7 +173,7 @@ private struct StoryCardPage: View {
         case .making:
             Button {} label: { Text(StoryCardCopy.share.text(lang)).modifier(style) }.buttonStyle(.storyPress).disabled(true)  // 验收放行 S11：同上
         case .failed:
-            Button { tries += 1 } label: { Text(StoryCardCopy.retry.text(lang)).modifier(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line))) }
+            Button { tries += 1 } label: { Text(StoryCardCopy.retry.text(lang)).modifier(StoryCardCapsule(fill: Color(skin.base.glass), text: skin.ink, line: Color(skin.base.line))) }  // 验收放行 S11：同上
                 .buttonStyle(.storyPress)
         }
     }

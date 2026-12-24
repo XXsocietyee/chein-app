@@ -19,9 +19,12 @@ extension ButtonStyle where Self == CheinPressStyle {
 /// 自己什么都不画、盖在画面上的按钮：按着时蒙一层淡淡的影子，松开就没了。
 struct StoryClearPress<S: Shape>: ButtonStyle {
     let shape: S
+    @Environment(\.storySkin) private var skin
+    init(shape: S) { self.shape = shape }
+
     func makeBody(configuration: Configuration) -> some View {
         CheinPressStyle(.row, haptic: true).makeBody(configuration: configuration)
-            .overlay { shape.fill(Color.primary.opacity(configuration.isPressed ? 0.12 : 0)).allowsHitTesting(false) }
+            .overlay { shape.fill(skin.ink.opacity(configuration.isPressed ? 0.12 : 0)).allowsHitTesting(false) }
     }
 }
 
@@ -43,8 +46,8 @@ extension View {
 }
 
 /// 要等服务器的按钮现在该是什么样子，从外面给。
-struct StoryWaitSign: Equatable { var look: StoryWaitLook?, ink: Color }
-private struct StoryWaitSignKey: EnvironmentKey { static let defaultValue = StoryWaitSign(look: nil, ink: .primary) }
+struct StoryWaitSign: Equatable { var look: StoryWaitLook?, ink: Color? }
+private struct StoryWaitSignKey: EnvironmentKey { static let defaultValue = StoryWaitSign(look: nil, ink: nil) }
 extension EnvironmentValues {
     var storyWaitSign: StoryWaitSign {
         get { self[StoryWaitSignKey.self] }
@@ -60,17 +63,19 @@ struct StoryWaitPress: ButtonStyle {
 }
 private struct StoryWaitFace: ViewModifier {
     @Environment(\.storyWaitSign) private var sign
+    @Environment(\.storySkin) private var skin
+    @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var hasDots = false
 
     func body(content: Content) -> some View {
         content.opacity(sign.look == .waiting || sign.look == .again ? 0 : 1)
             .overlay {
-                if hasDots, sign.look == .sent || sign.look == .waiting { QZWaitDots(ink: sign.ink, isStill: reduced) }
+                if hasDots, sign.look == .sent || sign.look == .waiting { QZWaitDots(ink: sign.ink ?? skin.ink, isStill: reduced) }
             }
             .overlay(alignment: .leading) {
                 if sign.look == .again {
-                    Text("再试一次").font(.footnote.weight(.semibold)).foregroundStyle(sign.ink).lineLimit(1).fixedSize().padding(.leading, 10).allowsHitTesting(false)
+                    Text(StoryStopCopy.retry.text(lang)).font(.footnote.weight(.semibold)).foregroundStyle(sign.ink ?? skin.ink).lineLimit(1).fixedSize().padding(.leading, 10).allowsHitTesting(false)
                 }
             }
             .task(id: sign.look == nil || sign.look == .again) {
