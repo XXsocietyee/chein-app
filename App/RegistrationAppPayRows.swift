@@ -167,7 +167,8 @@ extension EnvironmentValues {
 
     private var unavailableRow: some View {
         Label {
-            Text(verbatim: localized("registration.appPay.weChatUnavailable"))
+            // Same few words as the Pay with row (ui-3).
+            Text(verbatim: CoreLoopCopy(locale: locale).t("未安装微信", "WeChat not installed"))
         } icon: {
             Image(systemName: "exclamationmark.triangle")
         }

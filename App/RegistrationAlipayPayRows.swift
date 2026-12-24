@@ -174,28 +174,19 @@ extension EnvironmentValues {
 
     @ViewBuilder private func unavailableRows(_ message: String?) -> some View {
         Label {
-            if let message {
-                Text(verbatim: message)
-            } else {
-                Text("alipay.pay.unavailable")
-            }
+            // ui-3: no server sentence on screen.
+            Text("alipay.pay.unavailable")
         } icon: {
             Image(systemName: "exclamationmark.triangle")
         }
         .foregroundStyle(CYColor.warningText)
         .accessibilityIdentifier("registration.pay.alipay.unavailable")
-        Text("alipay.pay.useWeChat")
-            .cyText(.meta)
-            .foregroundStyle(CYColor.textSecondary)
     }
 
     @ViewBuilder private func expiredRows(_ message: String?) -> some View {
         Group {
-            if let message {
-                Text(verbatim: message)
-            } else {
-                Text("alipay.pay.expired")
-            }
+            // ui-3: no server sentence on screen.
+            Text("alipay.pay.expired")
         }
         .foregroundStyle(CYColor.warningText)
         .accessibilityIdentifier("registration.pay.alipay.expired")
@@ -208,11 +199,8 @@ extension EnvironmentValues {
 
     @ViewBuilder private func rejectedRows(_ message: String?) -> some View {
         Group {
-            if let message {
-                Text(verbatim: message)
-            } else {
-                Text("alipay.pay.rejected")
-            }
+            // ui-3: no server sentence on screen.
+            Text("alipay.pay.rejected")
         }
         .foregroundStyle(CYColor.warningText)
         .accessibilityIdentifier("registration.pay.alipay.rejected")

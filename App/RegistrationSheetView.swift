@@ -122,7 +122,9 @@ struct RegistrationSheetView: View {
         let _ = model.revision
         // pq-social: no default iOS Form (std-refs). Every section — this sheet's and the ones embedded from the
         // pay / promotion / readiness / offline-write views — draws as a Liquid Dark grouped card on the canvas.
-        RegistrationLiquidSections {
+        RegistrationLiquidSections(title: appLocalized("registration.form.title", locale: locale), dock: {
+            if showsCheckoutBar { checkoutBar }
+        }) {
             if flow.creationPolicy.isOfflineFixture && !hidesFixtureNotice {
                 Section { Label("registration.form.fixtureNotice", systemImage: "testtube.2").cyText(.body) }
             }
@@ -154,7 +156,7 @@ struct RegistrationSheetView: View {
                         }
                         if flow.isReadingStatus { RegistrationPaperBusy("registration.form.readingStatus") }
                         if flow.durableStatusFailed {
-                            Text("registration.form.statusUnavailable")
+                            Text(verbatim: PlayCloseCopy.text("报名状态加载失败", "Couldn’t load the sign-up status", locale))
                                 .accessibilityIdentifier("registration.recovered.statusUnavailable")
                             if let row = RequestReferenceRow(pathFragment: "/api/registration/info") { row }
                         }
@@ -205,9 +207,6 @@ struct RegistrationSheetView: View {
         .scrollDismissesKeyboard(.interactively)
         .modifier(G6PromotionCatalogLoader(activityID: flow.activity.summary.id))
         .task(id: flow.identity) { await reloadCoupons() }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsCheckoutBar { checkoutBar }
-        }
         .listStyle(.insetGrouped)
         .contentMargins(.bottom, CYDS.Space.x4, for: .scrollContent)
         .scrollContentBackground(.hidden)
@@ -1435,10 +1434,10 @@ struct RegistrationSheetView: View {
                             .foregroundStyle(CheinPaper.ink2)
                             .accessibilityIdentifier("registration.fees.refundPolicy")
                     }
-                    if !quote.isUsableForCreate { Text("registration.form.incompleteQuote").font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2) }
+                    if !quote.isUsableForCreate { Text(verbatim: PlayCloseCopy.text("报价加载失败", "Couldn’t load the price", locale)).font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2) }
                 case .unavailable:
                     // Quote failed: one line and 重试 (no server sentence on screen); the request reference stays (RM-02).
-                    quoteRetryRow(PlayCloseCopy.text("价格没有确认", "Couldn’t confirm the price", locale))
+                    quoteRetryRow(PlayCloseCopy.text("报价加载失败", "Couldn’t load the price", locale))
                     if let row = RequestReferenceRow(pathFragment: "/api/registration/quote") { row }
                 case .idle, .loading:
                     quoteRetryRow(appLocalized("registration.form.quoteNeeded", locale: locale))
@@ -1887,7 +1886,7 @@ private struct RegistrationOperationSections: View {
     var payMethod: RegistrationPayMethod? = nil
     var body: some View {
         if flow.retainedForAnotherActivity {
-            Section { Text("registration.form.otherActivityIntent").foregroundStyle(.secondary) }
+            Section { Text(verbatim: PlayCloseCopy.text("另一场活动的报名还没完成", "Another sign-up isn’t finished yet", locale)).foregroundStyle(CheinPaper.ink2) }
         }
         switch flow.creationState {
         case .idle:
@@ -1903,7 +1902,8 @@ private struct RegistrationOperationSections: View {
             Section { RegistrationPaperBusy("registration.form.creating") }
         case .outcomeUnknown:
             Section("registration.form.outcomeUnknown") {
-                Text("registration.form.outcomeUnknownHint")
+                // One line, one way on (核对我的订单); never a second submit.
+                Text(verbatim: PlayCloseCopy.text("可能已报名，请先核对订单，勿重复提交", "You may be signed up. Check your orders; don’t submit again.", locale))
                     .accessibilityIdentifier("registration.form.outcomeUnknown")
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/create") { row }
                 if let orderReader { RegistrationUncertainOrdersCheck(flow: flow, reader: orderReader) }
@@ -1987,7 +1987,7 @@ private struct RegistrationOperationSections: View {
         case .unavailable:
             Section {
                 // One line, no server sentence (standard C); the request reference stays (RM-02).
-                Text("registration.form.statusUnavailable")
+                Text(verbatim: PlayCloseCopy.text("报名状态加载失败", "Couldn’t load the sign-up status", locale))
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/info") { row }
             }
         case .received(let snapshot):
@@ -2048,6 +2048,7 @@ private struct RegistrationOperationSections: View {
 /// not proof of this submission, so the retained request stays locked and nothing is retried.
 @MainActor
 private struct RegistrationUncertainOrdersCheck: View {
+    @Environment(\.locale) private var locale
     let flow: RegistrationUIFlow
     let reader: any ProfileReading
     @Environment(\.scenePhase) private var scenePhase
@@ -2077,16 +2078,12 @@ private struct RegistrationUncertainOrdersCheck: View {
         .onChange(of: currentScope) { _, _ in cache.clear() }
         .onDisappear { cache.clear() }
         if reading { RegistrationPaperBusy("registration.form.readingStatus") }
-        if failed { Text("registration.w206.checkOrdersFailed").accessibilityIdentifier("registration.checkOrders.failed") }
+        if failed { Text(verbatim: PlayCloseCopy.text("订单加载失败", "Couldn’t load orders", locale)).accessibilityIdentifier("registration.checkOrders.failed") }
         switch evidence {
         case .noMatchingOrder?:
             Text("registration.w206.noMatchingOrder").accessibilityIdentifier("registration.checkOrders.none")
         case .matchingOrders(let ids)?:
             Text("registration.w206.matchingOrders \(ids.count)").accessibilityIdentifier("registration.checkOrders.matches")
-            ForEach(ids, id: \.self) { id in
-                LabeledContent("registration.form.registrationID", value: String(id))
-            }
-            Text("registration.w206.matchNotProof").cyText(.meta).foregroundStyle(.secondary)
         case .notApplicable?, nil: EmptyView()
         }
     }
@@ -2281,28 +2278,32 @@ private extension View {
 /// between them), its footer under the card, on the paper ground with the 16 pt page margin. Bare rows (the event
 /// row, inline fields) draw their own surface. Every embedded section (pay, promotion, readiness, offline) takes the
 /// same look. iOS 17 has no section resolution, so it keeps a grouped Form on the same ground.
-private struct RegistrationLiquidSections<Content: View>: View {
+private struct RegistrationLiquidSections<Content: View, Dock: View>: View {
+    private let title: String
+    private let dock: Dock
     private let content: Content
 
-    init(@ViewBuilder content: () -> Content) {
+    init(title: String, @ViewBuilder dock: () -> Dock, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.dock = dock()
         self.content = content()
     }
 
     var body: some View {
         if #available(iOS 18.0, *) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(sections: content) { section in
-                        RegistrationPaperGroup(section: section)
-                    }
+            // ui-3: the same public page and group views CheinHost's `checkout@live` pictures use (LiveCheckoutKit).
+            L11LiveCheckoutPage(title: title) {
+                ForEach(sections: content) { section in
+                    RegistrationPaperGroup(section: section)
                 }
-                .padding(.bottom, CheinSpace.sectionTop)
+            } dock: {
+                dock
             }
-            .background(CheinPaper.ground.ignoresSafeArea())
         } else {
             Form { content }
                 .scrollContentBackground(.hidden)
                 .background(CheinPaper.ground.ignoresSafeArea())
+                .safeAreaInset(edge: .bottom, spacing: 0) { dock }
         }
     }
 }
@@ -2316,53 +2317,20 @@ private struct RegistrationPaperGroup: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if !section.header.isEmpty {
-                section.header
-                    .font(.chein(.title2, weight: .bold))
-                    .foregroundStyle(CheinPaper.ink)
-                    .textCase(nil)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CheinPaperMetric.side)
-                    .padding(.top, 30)
-                    .padding(.bottom, 12)
-                    .accessibilityAddTraits(.isHeader)
-            } else {
-                Color.clear.frame(height: 12)
-            }
+        L11LiveGroup(hasHeader: !section.header.isEmpty, bare: bareOnly) {
+            section.header
+        } rows: {
             if bareOnly {
-                // Bare rows bring their own card and page margin (`CheinPaperList`, inline fields).
-                ForEach(section.content) { row in
-                    row.frame(maxWidth: .infinity, alignment: .leading)
+                // Bare rows bring their own card and page margin (`CheinPaperList`, page states, notes).
+                ForEach(section.content) { row in row }
+            } else {
+                ForEach(Array(section.content.enumerated()), id: \.element.id) { index, row in
+                    let own = row.containerValues.registrationBareRow || row.containerValues.registrationKitRow
+                    L11LiveCardRow(first: index == 0, padded: !own) { row }
                 }
-            } else if !section.content.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(section.content.enumerated()), id: \.element.id) { index, row in
-                        let bare = row.containerValues.registrationBareRow || row.containerValues.registrationKitRow
-                        row
-                            .font(.chein(.body))
-                            .foregroundStyle(CheinPaper.ink)
-                            .tint(CheinPaper.ink)
-                            .frame(maxWidth: .infinity, minHeight: bare ? 0 : 52, alignment: .leading)
-                            .padding(.horizontal, bare ? 0 : 16)
-                            .padding(.vertical, bare ? 0 : 12)
-                            .overlay(alignment: .top) {
-                                if index > 0 { CheinPaperHairline() }
-                            }
-                    }
-                }
-                .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
-                .clipShape(RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
-                .padding(.horizontal, CheinPaperMetric.side)
             }
-            if !section.footer.isEmpty {
-                section.footer
-                    .font(.chein(.footnote))
-                    .foregroundStyle(CheinPaper.ink3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CheinPaperMetric.side + 4)
-                    .padding(.top, 8)
-            }
+        } footer: {
+            section.footer
         }
     }
 }

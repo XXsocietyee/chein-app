@@ -38,7 +38,7 @@ extension EnvironmentValues {
                         .accessibilityIdentifier("paymentReadiness.checking")
                 } else if let result {
                     LabeledContent {
-                        CYStatusChip(verbatim: result.message ?? payoutText(result.ready ? "paymentReadiness.ready" : "paymentReadiness.notReady", locale),
+                        CYStatusChip(verbatim: payoutText(result.ready ? "paymentReadiness.ready" : "paymentReadiness.notReady", locale),
                                      tone: result.ready ? .success : .warning)
                     } label: { Text("paymentReadiness.row", tableName: "PayoutReceiver") }
                         .accessibilityIdentifier(result.ready ? "paymentReadiness.ready" : "paymentReadiness.notReady")

@@ -392,7 +392,8 @@ extension EnvironmentValues {
         switch viewModel.model.outcome {
         case .idle:
             if let readiness = shownReadiness, !readiness.ready, !isUSDOrder {
-                Text(verbatim: readiness.message ?? s("registration.pay.r3.unavailable"))
+                // ui-3: no server sentence on screen; one fixed line.
+                Text(verbatim: s("registration.pay.r3.unavailable"))
                     .cyText(.body)
                     .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("registration.pay.notReady")
@@ -411,8 +412,8 @@ extension EnvironmentValues {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("registration.pay.submitting")
-        case .blocked(let reason, let message):
-            Text(verbatim: message ?? blockedCopy(reason))
+        case .blocked(let reason, _):
+            Text(verbatim: blockedCopy(reason))
                 .cyText(.body)
                 .foregroundStyle(CYColor.warningText)
                 .accessibilityIdentifier("registration.pay.blocked")
@@ -420,9 +421,9 @@ extension EnvironmentValues {
             // P1-2: with or without provider params, the stage comes from one `api/registration/info` read.
             RegistrationAppPayRows(context: appPay, registrationID: response.registrationID,
                                    parameters: response.payParams ?? [:], onSettled: onSettled)
-        case .expiredNeedsRebuild(let message):
+        case .expiredNeedsRebuild:
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Text(verbatim: message)
+                Text(verbatim: s("registration.pay.r3.quoteStale"))
                     .cyText(.body)
                     .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("registration.pay.expired")
@@ -433,9 +434,9 @@ extension EnvironmentValues {
                     .accessibilityIdentifier("registration.pay.rebuild")
                 }
             }
-        case .rejected(_, let message):
+        case .rejected:
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: message)
+                Text(verbatim: s("registration.pay.r3.unavailable"))
                     .cyText(.body)
                     .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("registration.pay.rejected")
@@ -445,9 +446,10 @@ extension EnvironmentValues {
             Text(verbatim: s("registration.pay.r3.sessionExpired"))
                 .cyText(.body)
                 .foregroundStyle(CYColor.warningText)
-        case .outcomeUnknown(let message):
+        case .outcomeUnknown:
+            // Unknown: one line that never invites a second payment; 刷新 / 查看订单 stay on the sheet.
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: message ?? s("registration.pay.r3.unknown"))
+                Text(verbatim: s("registration.pay.r3.unknown"))
                     .cyText(.body)
                     .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("registration.pay.unknown")
