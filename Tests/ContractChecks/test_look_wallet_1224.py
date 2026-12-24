@@ -58,6 +58,26 @@ class LookWallet1224(unittest.TestCase):
             self.assertNotIn("session.go", row.group(1))
             self.assertNotIn("{", row.group(1).split("L14InvoiceRow(", 1)[1], "no action closure on the issuer row")
 
+    def test_3_switched_off_main_buttons_fade_once(self):
+        # Every main button in L12Passes / L14Wallet that a page switches off by hand fades the finished button once:
+        # `.compositingGroup()` right before one `.opacity(... ? 1 : 0.4)`. Kit styles (CheinDockButtonStyle,
+        # CheinCapsuleButton) fade `.disabled` themselves through CheinDisabledLook.
+        wrong = []
+        for folder in (WALLET, PASSES):
+            for path in sorted(folder.glob("*.swift")):
+                lines = read(path).splitlines()
+                for number, line in enumerate(lines, 1):
+                    match = re.search(r"\.opacity\(\s*\(?\s*!?(ready|enabled|canSubmit|isEnabled|valid)\b[^\n]*\)", line)
+                    if not match:
+                        continue
+                    previous = lines[number - 2].strip() if number > 1 else ""
+                    composited = line[:match.start()].rstrip().endswith(".compositingGroup()") or previous == ".compositingGroup()"
+                    if not composited or not re.search(r"\b0\.4\)", line):
+                        wrong.append(f"{path.relative_to(ROOT).as_posix()}:{number}")
+        self.assertEqual(wrong, [], "a switched-off main button: .compositingGroup().opacity(x ? 1 : 0.4)")
+        gift = read(PASSES / "GiftScreen.swift")
+        self.assertIn(".compositingGroup()\n                    .opacity(ready ? 1 : 0.4)", gift)
+
 
 if __name__ == "__main__":
     unittest.main()
