@@ -25,7 +25,7 @@ NO_PARAMS = {'L01Frame', 'L02Discover', 'L07Discord', 'L14Wallet'}
 FILTERED = {
     'L03RoamLive': {'poi-detail': {'id', 'poiId'}, 'roam-start': {'id'}, 'official-route': {'id'}},
     'L04Passport': {'citynode-code': {'poiId'}, 'roam-record': {'ts'}},
-    'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}},
+    'L10Teams': {'club-topic-detail': {'topicId'}, 'club-topic-story': {'topicId'}, 'team-join': {'code'}, 'my-teams': {'code'}},
     'L13Orders': {'ticket-detail': {'id'}, 'order-detail': {'id'}, 'refund': {'id'}, 'ticket-wallet': {'focusId'}},
     'L19Games': {'play-session': {'activityId', 'topicId'}},
     'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}},
@@ -64,6 +64,16 @@ def lane_map():
 def native_when_live():
     body = block(read(ROUTE), 'public static let nativeWhenLive: Set<String> = [', ']')
     return set(re.findall(r'"([^"]+)"', body))
+
+
+def root_filter(root, name):
+    """Page id -> keys, from the `case "a", "b": keys = [...]` lines of an `L..RootParams` switch (literal lists only)."""
+    body = block(root, 'enum %s {' % name, '\n}\n')
+    found = {}
+    for ids, keys in re.findall(r'case ((?:"[^"]+",?\s*)+): keys = \[([^\]]*)\]', body):
+        for page in re.findall(r'"([^"]+)"', ids):
+            found[page] = set(re.findall(r'"([^"]+)"', keys))
+    return found
 
 
 def owners():
@@ -151,9 +161,14 @@ class LinksOpenNativePagesTests(unittest.TestCase):
                            ('L12Passes', 'L12PassesRoot(pageID: id, state: state, params: params, lang: lang)'),
                            ('L15Account', 'L15AccountScreen(pageID: id, state: state, params: params, lang: lang)'),
                            ('L02Discover', 'L02DiscoverScreen(pageID: id, state: state, lang: lang)'),
-                           ('L10Teams', 'L10TeamsRoot(pageID: id, state: state, params: ["club-topic-detail", "club-topic-story"].contains(id) ? params.filter { $0.key == "topicId" } : [:])'),
+                           ('L10Teams', 'L10TeamsRoot(pageID: id, state: state, params: L10RootParams.filter(id, params))'),
                            ('L14Wallet', 'L14Screen(pageID: id, state: state, lang: lang)')]:
             self.assertIn(call, root, lane)
+        # links-next-1224: the switch filters are read from the source, so a key let through that this model does not
+        # list fails here (and must then be checked to the page's reader).
+        for lane, enum in [('L03RoamLive', 'L03RootParams'), ('L04Passport', 'L04RootParams'),
+                           ('L10Teams', 'L10RootParams'), ('L20Play', 'L20RootParams')]:
+            self.assertEqual(root_filter(root, enum), FILTERED[lane], enum)
         office = read('CheinUI/Sources/L09ClubOffice/L09RouteParams.swift')
         for key in L09_KEYS:
             self.assertIn('"%s"' % key, office)
@@ -174,6 +189,27 @@ class LinksOpenNativePagesTests(unittest.TestCase):
             self.assertNotIn(verb, body)
         # The Core review is untouched by this table: it reads `MiniProgramPageLink`, never builds one.
         self.assertNotIn('MiniProgramPageLink(', body)
+
+    def test_team_codes_open_the_join_sheet_only_in_cores_form(self):
+        body = table()
+        team = block(body, 'static func teamJoin(code: String, gates: Gates) -> CheinOpenRequest? {', '\n    }\n')
+        # Core's join-code rule, the check the page's live adapter makes; no second rule here.
+        self.assertIn('guard let code = TeamInviteQRView.normalizeJoinCode(code) else { return CheinOpenRequest(page: "team-join") }', team)
+        self.assertIn('TeamInviteQRView.normalizeJoinCode(code)', read('App/CheinDataL10TeamsLive.swift'))
+        self.assertIn('guard gates.teams else { return nil }', team)
+        self.assertNotIn('func normalizeJoinCode', body)
+        intake = read(INTAKE)
+        self.assertIn('case .teamInvitation(let route): return NotificationTapPage.teamJoin(code: route.code, gates: .current)', intake)
+        entry = block(intake, 'private func takeEntry() {', '\n    }\n')
+        self.assertIn('if case .teamInvitation = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {', entry)
+        # The page reads the code only on the two code pages; nothing else crosses into L10.
+        catalog = read('CheinUI/Sources/L10Teams/Catalog.swift')
+        self.assertIn('static let codePages: Set<String> = ["team-join", "my-teams"]', catalog)
+        self.assertIn('let key: String? = L10Teams.topicPages.contains(pageID) ? "topicId" : L10Teams.codePages.contains(pageID) ? "code" : nil', catalog)
+        # A code never goes into a log.
+        for source in [body, intake, block(read(APP_ROOT), 'enum L10RootParams {', '\n}\n')]:
+            for word in ['Logger', 'os_log', 'print(', 'NSLog', 'debugPrint']:
+                self.assertNotIn(word, source)
 
     def test_scan_callers_ask_the_table_first(self):
         app = read('App/QuestifyApp.swift')

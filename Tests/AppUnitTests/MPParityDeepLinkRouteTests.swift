@@ -392,6 +392,33 @@ import XCTest
         XCTAssertTrue(link("pages/team/join/index?entry=code").map { $0 == ("team-join", [:]) } ?? false)
     }
 
+    /// links-next-1224: a team code opens the join sheet over 我的队伍 with the code, only in the form of Core's
+    /// join-code rule; any other form opens the page without it; a guest keeps the reviewed invitation sheet. The
+    /// link never joins: the page only looks the invitation up. Made-up codes.
+    func testTeamCodeOpensTheJoinSheetWithACodeOfCoresForm() throws {
+        let signedIn = NotificationTapPage.Gates.all(true)
+        let good: [(String, String)] = [("ab23cd", "AB23CD"), ("AB23CD", "AB23CD"), (" AB 23CD ", "AB23CD"),
+                                        (String(repeating: "a", count: 22), String(repeating: "a", count: 22)),
+                                        (String(repeating: "F", count: 32), String(repeating: "f", count: 32))]
+        for (raw, code) in good {
+            let request = try XCTUnwrap(NotificationTapPage.teamJoin(code: raw, gates: signedIn), raw)
+            XCTAssertEqual(request.page, "team-join", raw)
+            XCTAssertEqual(request.params, ["code": code], raw)
+        }
+        // Wrong form (a 1 or 0 in a six-letter code, too short, too long, a link): the join sheet, empty.
+        for bad in ["AB1CD0", "ABC", "abc def ghi", String(repeating: "9", count: 40), "x://y", "AB23CD7"] {
+            let request = try XCTUnwrap(NotificationTapPage.teamJoin(code: bad, gates: signedIn), bad)
+            XCTAssertEqual(request.page, "team-join", bad)
+            XCTAssertEqual(request.params, [:], bad)
+        }
+        // A guest: nil keeps the reviewed invitation sheet, which asks to sign in and keeps the code.
+        var guest = signedIn
+        guest.teams = false
+        XCTAssertNil(NotificationTapPage.teamJoin(code: "AB23CD", gates: guest))
+        // The manual 加入码 form of the mini-program link (no code in the link) opens the empty join sheet.
+        XCTAssertTrue(link("pages/team/join/index?entry=code").map { $0 == ("team-join", [:]) } ?? false)
+    }
+
     func testClosedPageOpensHome() {
         for path in ["subpackageA/pages/video-bounty/index", "subpackageA/pages/video-bounty/index?topicId=7&campaignKey=x"] {
             XCTAssertTrue(link(path).map { $0 == ("home", [:]) } ?? false, path)

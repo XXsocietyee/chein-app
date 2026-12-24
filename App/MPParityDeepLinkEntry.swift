@@ -1,5 +1,6 @@
 import CheinRoute
 import L02Discover
+import L10Teams
 import SwiftUI
 import UserNotifications
 
@@ -484,6 +485,31 @@ enum NotificationTapPage {
     static func circle(_ query: [String: String]) -> CheinOpenRequest {
         if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
         return CheinOpenRequest(page: "play-circle")
+    }
+
+    /// links-next-1224: a team code (`chein://team/join?code=`, the mini-program share `pages/team/join/index?code=`,
+    /// a scanned team QR code; Core's `TeamInvitationRoute` accepted it) opens 我的队伍 with that code's invitation:
+    /// L10 team-join reads `code`, looks the invitation up and shows it in its sheet, where the player joins or not.
+    /// The link never joins. Only the form of Core's join-code rule (`TeamInviteQRView.normalizeJoinCode`, the check
+    /// the page's live adapter makes) is handed over; a code of any other form opens the join sheet without it.
+    /// Without L10's live data (a guest) nil keeps the reviewed invitation sheet, which asks to sign in first.
+    static func teamJoin(code: String, gates: Gates) -> CheinOpenRequest? {
+        guard gates.teams else { return nil }
+        guard let code = TeamInviteQRView.normalizeJoinCode(code) else { return CheinOpenRequest(page: "team-join") }
+        return CheinOpenRequest(page: "team-join", params: ["code": code])
+    }
+
+    /// links-next-1224: the switches some ways in depend on, as they stand; tests pass their own.
+    struct Gates: Equatable {
+        /// L10's live data is registered (a signed-in session): team-join can look a code up.
+        var teams: Bool
+
+        static var current: Gates {
+            Gates(teams: CheinData.resolve(L10TeamsData.self) != nil)
+        }
+
+        /// Every switch open (or shut): for tests.
+        static func all(_ open: Bool) -> Gates { Gates(teams: open) }
     }
 
     private static func chat(_ id: String) -> CheinOpenRequest {

@@ -377,10 +377,17 @@ import L02Discover
                 return .open(page: request.page, params: request.params)
             }
             return landing(intent)
+        case .teamInvitation:
+            // links-next-1224: a team code opens 我的队伍 with its invitation sheet (signed in), as its link does; a
+            // guest keeps the landing, which asks to sign in first.
+            if let request = NativeSessionLinkPage.request(intent) {
+                return .open(page: request.page, params: request.params)
+            }
+            return landing(intent)
         // A genuine 城瘾 code without a native page opens the app landing (NativeEntryLandingView): doors, shop
         // invitations and mini-program pages open their screen, a code that no longer parses says why
         // (NativeRouteErrorView). Only a payload the router does not recognise is "not a 城瘾 code".
-        case .teamInvitation, .publicMerchant, .badge, .door, .merchantInvitation, .routeError:
+        case .publicMerchant, .badge, .door, .merchantInvitation, .routeError:
             return landing(intent)
         }
     }

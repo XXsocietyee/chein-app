@@ -73,7 +73,12 @@ import SwiftUI
 
     private func takeEntry() {
         guard let entry = session.nativeEntry else { return }
-        if case .content(let target) = entry.intent, let request = NativeSessionLinkPage.request(target) {
+        if case .teamInvitation = entry.intent, let request = NativeSessionLinkPage.request(entry.intent) {
+            // links-next-1224: a team code opens 我的队伍 with its invitation sheet, not the old team screen.
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
+        } else if case .content(let target) = entry.intent, let request = NativeSessionLinkPage.request(target) {
             session.dismissNativeEntry()
             landing = nil
             open = request
@@ -168,12 +173,13 @@ enum NativeSessionLinkPage {
     }
 
     /// links-native-1224: the scan page and every other caller of the entry sheet ask this first. A content code opens
-    /// its native page, a reviewed page its table page; nil keeps the caller's landing (team invitation, badge,
-    /// merchant home, a page with no native page).
+    /// its native page, a reviewed page its table page, a team code (signed in) 我的队伍 with its invitation; nil keeps
+    /// the caller's landing (badge, merchant home, a team code for a guest, a page with no native page).
     static func request(_ intent: NativeEntryIntent) -> CheinOpenRequest? {
         switch intent {
         case .content(let target): return request(target)
         case .miniProgramPage(let link): return request(link)
+        case .teamInvitation(let route): return NotificationTapPage.teamJoin(code: route.code, gates: .current)
         default: return nil
         }
     }
