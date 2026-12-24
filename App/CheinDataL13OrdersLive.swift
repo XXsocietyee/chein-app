@@ -32,6 +32,13 @@ final class L13OrdersLive: L13OrdersData {
         return .allowed
     }
 
+    /// 申请开票 on order-detail: only where the invoice pages would open (the same presentation `L14WalletLive`
+    /// reads; nil off the China market, without the reviewed approval or signed out).
+    var invoicesOpen: Bool {
+        guard let session, session.account != nil else { return false }
+        return session.makeInvoiceLaunchPresentation() != nil
+    }
+
     // MARK: Orders
 
     func orders() async -> CheinLoad<[L13Order]> {

@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 // Shared pieces for search-map and city-picker (prototype: home-search/00-shared.js map + sheets,
@@ -526,31 +527,41 @@ struct L02MCAddressSheet: View {
     @Environment(\.cheinLang) private var lang
     @State private var taps = 0
 
-    private var rows: [(String, CheinCopy, CheinCopy)] {
-        return [
-            ("map", CheinCopy(zh: "苹果地图", en: "Apple Maps"), CheinCopy(zh: "正在打开苹果地图", en: "Opening Apple Maps")),
-            ("point.topleft.down.to.point.bottomright.curvepath", CheinCopy(zh: "高德地图", en: "Amap"), CheinCopy(zh: "正在打开高德地图", en: "Opening Amap")),
-            ("safari", CheinCopy(zh: "腾讯地图", en: "Tencent Maps"), CheinCopy(zh: "正在打开腾讯地图", en: "Opening Tencent Maps")),
-            ("doc.on.doc", CheinCopy(zh: "复制地址", en: "Copy address"), CheinCopy(zh: "地址已复制", en: "Address copied"))
-        ]
+    /// Asked once when the sheet appears; the review pictures show all three rows of the HTML.
+    @State private var apps: [CheinMapApp] = [.apple]
+
+    private static func symbol(_ app: CheinMapApp) -> String {
+        switch app {
+        case .apple: return "map"
+        case .amap: return "point.topleft.down.to.point.bottomright.curvepath"
+        case .tencent: return "safari"
+        }
     }
 
     var body: some View {
         L02MCSheet(title: name, detent: .medium, onClose: onClose) {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
-                miniMap
+                // The drawn map is sample art with fixed street names: never under a real address.
+                if CheinData.samplesAllowed { miniMap }
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                     Image(systemName: "mappin")
                         .font(.chein(.caption))
                         .accessibilityHidden(true)
-                    Text(address.isEmpty ? L02MCCopy.noAddress.l02(lang) : address)
+                    Text(CheinMapApp.usable(address) ?? L02MCCopy.noAddress.l02(lang))
                         .l02Wrap()
                 }
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 VStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                        cell(row.0, row.1, row.2)
+                    ForEach(apps, id: \.self) { app in
+                        cell(Self.symbol(app), app.title) { open(app) }
+                    }
+                    if let text = CheinMapApp.usable(address) {
+                        cell("doc.on.doc", CheinCopy(zh: "复制地址", en: "Copy address")) {
+                            // The address shown above, written before the message says it was copied.
+                            CheinShareTargets.copy(text)
+                            onOutcome(CheinCopy(zh: "地址已复制", en: "Address copied"))
+                        }
                     }
                 }
                 .padding(.vertical, CheinRadius.xs - 2)
@@ -559,6 +570,14 @@ struct L02MCAddressSheet: View {
             .padding(.horizontal, CheinSpace.side + 2)
         }
         .cheinHaptic(.light, trigger: taps)
+        .onAppear { apps = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed() }
+    }
+
+    private func open(_ app: CheinMapApp) {
+        Task { @MainActor in
+            guard await !app.open(name: name, address: address) else { return }
+            onOutcome(app.failure)
+        }
     }
 
     private var miniMap: some View {
@@ -579,12 +598,10 @@ struct L02MCAddressSheet: View {
         .accessibilityLabel(Text(address))
     }
 
-    private func cell(_ icon: String, _ title: CheinCopy, _ outcome: CheinCopy) -> some View {
+    private func cell(_ icon: String, _ title: CheinCopy, action: @escaping () -> Void) -> some View {
         Button {
             taps += 1
-            // 复制地址: the address shown above, written before the message says it was copied.
-            if icon == "doc.on.doc" { CheinShareTargets.copy(address) }
-            onOutcome(outcome)
+            action()
         } label: {
             HStack(spacing: CheinSpace.side) {
                 Image(systemName: icon)
