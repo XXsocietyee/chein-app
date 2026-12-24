@@ -635,6 +635,13 @@ struct TeamDetailLiveView: View {
         load = await live.team(id: teamID)
     }
 
+    /// After a leader action: read the team again without emptying the page. The loaded page stays until the answer
+    /// comes, and stays when the re-read fails.
+    fileprivate func refreshQuietly() async {
+        let next: CheinLoad<L10TeamDetailData> = await live.team(id: teamID)
+        if case .loaded = next { load = next }
+    }
+
     private func leave() async {
         guard !leaving else { return }
         leaving = true
@@ -731,7 +738,22 @@ extension TeamDetailLiveView {
         }
         if applicants == nil { applicants = .loading }
         let read: CheinLoad<[L10TeamApplicantData]>? = await live.teamApplicants(teamID: team.id)
-        applicants = read
+        switch read {
+        case .loaded(let rows)?:
+            // A person no longer in the list was answered: 结果待确认 goes.
+            let ids: Set<Int> = Set(rows.map(\.id))
+            unconfirmed = unconfirmed.filter { ids.contains($0) }
+            applicants = read
+        case .empty?:
+            unconfirmed = []
+            applicants = read
+        case .failed?, .loading?:
+            // A quiet re-read that fails keeps the rows already shown; the first read shows 加载失败 + 重试.
+            if case .loaded? = applicants { return }
+            applicants = read
+        case nil:
+            applicants = nil
+        }
     }
 
     /// 同意 / 拒绝: the row goes only on the server's answer, then the team and the list are read again; a lost answer
@@ -748,11 +770,13 @@ extension TeamDetailLiveView {
             session.feel(.success)
             session.say(approve ? CheinCopy(zh: "已同意 \(person.name) 入队", en: "Approved \(person.name)")
                                 : CheinCopy(zh: "已拒绝 · 这条申请已处理", en: "Declined · Request handled"), lang)
-            await reload()
+            await refreshQuietly()
             await loadApplicants()
         case .unknown:
             unconfirmed.insert(person.id)
             session.feel(.warning)
+            // The server may have answered: the team (队伍成员) and the list are read again, quietly.
+            await refreshQuietly()
             await loadApplicants()
         case .signedOut:
             router.to(CheinLink.to("login"))
@@ -773,7 +797,7 @@ extension TeamDetailLiveView {
         case .done:
             session.feel(.selection)
             session.say(on ? CheinCopy(zh: "已开启公开招募", en: "Open recruiting on") : CheinCopy(zh: "已改为仅邀请", en: "Changed to invite-only"), lang)
-            await reload()
+            await refreshQuietly()
         case .signedOut:
             router.to(CheinLink.to("login"))
         default:
