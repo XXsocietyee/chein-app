@@ -6,7 +6,7 @@ Read-only audit. No app code, tests or project files changed.
 ## 1. Head and counts
 
 - Batch head used: `684858dda` (ui/batch-1222-b27), 2026-12-23.
-- Lanes done: L20, play-story, play-chapter, L15, L01 (in progress: the other lanes follow).
+- Lanes done: L20, play-story, play-chapter, L15, L01, L03, L04 (in progress: the other lanes follow).
 - Confirmed faults: 0. Not reachable: see section 3. Not settled: see section 4.
 
 ## 2. Confirmed faults
@@ -14,6 +14,7 @@ Read-only audit. No app code, tests or project files changed.
 | no. | page id | control | what happens in Release | file:line | way there | guest or signed in | smallest fix |
 |---|---|---|---|---|---|---|---|
 | L01-1 | app frame dock (home, roam, clubs, post-feed) | 状态 menu: 在线 / 闲置 / 请勿打扰 / 隐身 | Sets a local `session.presence` and toasts 状态：隐身 (or the chosen one). No server call; nothing else reads it (only Session.swift:187, Shell.swift:484-507). 隐身 and 请勿打扰 claim an effect that does not exist. Fake success. | CheinUI/Sources/L01Frame/Shell.swift:492-499 | App root draws the frame unhosted (CheinUI/Sources/CheinApp/CheinAppRoot.swift:346), so the dock is drawn on a root tab (Shell.swift:69, 145) > avatar (Shell.swift:297) > long-press opens the menu (Shell.swift:448, 475-477) > tap a status (:496-498). Second way: tap the avatar on 我的 again (Session.swift:524-532). | guest and signed in | Hide it in the live app: gate the hold action (Shell.swift:448) and `statusOpen.toggle()` (Session.swift:532) on `CheinData.samplesAllowed`; drop the presence dot outside previews. |
+| L04-1 | city-stamp (cam) | camera flip button 翻转 | Toasts 已翻转镜头 and nothing else. The finder is a still picture (CityStampPage.swift:167); the real camera is the system picker opened by the shutter (L04CityStampCamera.swift:47-54). Fake success. | CheinUI/Sources/L04Passport/CityStampPage.swift:243 (copy L04Copy.swift:306) | 我的 > 印章 stat (L01Frame/L01MeLive.swift:169) > roam-passport, native when live (CheinRoute.swift:176) > 漫游记录 (L04Passport/PassportPage.swift:231-233) > a walk (HistoryPage.swift:300) > a place row (L04RecordLive.swift:269-271) > poi-detail, live page (L03RoamLive/L03Chrome.swift:562-563) > 投一张, drawn when `CheinCityStampGate.isOpen` (POIDetailLiveView.swift:291, 306-309) > city-stamp state cam (native when live, CheinRoute.swift:178) > controls drawn for cam (CityStampPage.swift:161, 229-252) > tap flip | signed in, with stamp writing on (App/CheinDataL04PassportLive.swift:426-427) | Hide the flip button in the live app (draw it only when `live == nil`); the system picker has its own flip. |
 | L15-1 | settings (隐私与定位 sheet) | 关闭附近的人位置分享 | Sleeps 0.8 s, then toasts 已关闭附近的人位置分享. No server call. Fake success. | CheinUI/Sources/L15Account/SettingsScreen.swift:1172, 1243-1254, 1269-1278 | 我的 tab > gear 设置 (CheinUI/Sources/L01Frame/L01Me.swift:36) > `settings` is native when live (CheinUI/Sources/CheinRoute/CheinRoute.swift:166, 190) > L15 SettingsScreen (L15Account/Catalog.swift:194-195) > row 隐私与定位 (SettingsScreen.swift:72) > sheet (:348-350) > button (:1172) | guest and signed in | Call the existing `privacyDisableNearby()` of the live `L15SettingsData` (App/CheinDataL15SettingsLive.swift:325) and toast only on true, as PrivacyScreen.swift:905 does. |
 | L15-2 | settings (隐私与定位 sheet) | 撤回漫游定位同意 | Same 0.8 s sleep, then toasts 已撤回漫游定位同意. Nothing is withdrawn. Fake success. | SettingsScreen.swift:1198-1203, 1256-1267, 1269-1278 | same as L15-1 > button (:1198) | guest and signed in | Call the existing `privacyWithdrawRoam()` (App/CheinDataL15SettingsLive.swift:330), as PrivacyScreen.swift:412 does. |
 | L15-3 | privacy | 系统权限设置 | Only toasts 打开 iPhone 设置 › 城瘾. iPhone Settings never opens. Dead row. | CheinUI/Sources/L15Account/PrivacyScreen.swift:373-375 | 我的 tab > gear 设置 (CheinUI/Sources/L01Frame/L01Me.swift:36) > `settings` is native when live (CheinUI/Sources/CheinRoute/CheinRoute.swift:166, 190) > L15 SettingsScreen (L15Account/Catalog.swift:194-195) > 隐私与定位 (SettingsScreen.swift:72) > 城市定位与更多隐私设置 (:1159-1161) > privacy page (Catalog.swift:202-203), manage section drawn (PrivacyScreen.swift:139-140) > row (:373) | signed in | Open `UIApplication.openSettingsURLString`, as L02Discover/SavedNotify.swift:1232 does. |
@@ -53,6 +54,19 @@ Read-only audit. No app code, tests or project files changed.
 - safety-share / privacy-nearby 此功能暂不可用 (Catalog.swift:227-237): no Release opener.
 - Login fake send with `Task.sleep` (L01Login.swift:689-718): only when `channel == nil`; the app passes a channel (App/LoginView.swift:504).
 
+### L03 and L04
+- `L03ShareSheet` and `L04ShareSheet` toast targets: Release takes the `CheinShareTargets` branch (L03Map.swift:593-598, L04Chrome.swift:821-841).
+- RoamSessionPage (sample walk: share toasts, save image, L03Replay 保存图片): drawn only when `L03WalkWire.native` is false (L03Chrome.swift:555-559).
+- POIDetailView sample page: Release uses `POIDetailLivePage` (L03Chrome.swift:562-564).
+- `L03RoamPinSheet` 打开苹果地图 toasts: live pages pass no pins (L03Map.swift:537-539, RoamMapView.swift:64).
+- Official route sample menu and share: live returns earlier / hidden (OfficialViews.swift:315, 510-526).
+- Team invite pin 已婉拒 / 已静音: `!isLive` (RoamMapView.swift:63, 180).
+- Nearby sample place card, 地图样式, 撤回, 举报, 去买票: not set or hidden when live (RoamNearbyView.swift:239, 485-487, 897, 914-918).
+- RecordPage sample save/share toasts (RecordPage.swift:406-444): live uses `RecordLivePage` (L04Chrome.swift:494-499).
+- Export 已保存到手机 (ToolsPages.swift:1638-1643): live ready always has a file and takes the `ShareLink` branch (:1622-1636).
+- Season pages (上新时会提醒你, 已打开步行导航): no outside link; samples `showsSample`-gated (L04Season.swift:14).
+- City stamp sample save (CityStampPage.swift:917-930): live uses `l04CityStampSavePhoto` (:903-915).
+
 ## 4. Not settled
 
 - poi-challenge, 确认 on the quiz step: when the server answers too far with a known distance, no note is set (L20Play/Poi.swift:228-232) and the quiz branch (Poi.swift:77-78) does not draw the 还差 N 米 pill. The tap ends with no message. Is a silent refusal a rule-E fault? If yes: set `live.note = message` for every `.tooFar`.
@@ -62,3 +76,8 @@ Read-only audit. No app code, tests or project files changed.
 - settings 切换到商家端 (SettingsScreen.swift:285) opens the old `merchant-home` screen of another lane; not audited here.
 - L01 first frame: ClubsPage, RoamPage, TemplateRoot and ImpactMonthPage start with `live = nil` and set it in `.task` (L01Clubs.swift:53-57, L01Roam.swift:53, L01Template.swift:56, ImpactSafety.swift:471). Is the fixture frame drawn (and tappable) before `.task` sets loading? Only a device run can tell.
 - L01 live post with no valid id: falls back to `postHoldMenu`, whose 举报 has no target (Session.swift:827); `askBlock` says 这里暂时还不能屏蔽 when `authorID` is nil (L01PostFeed.swift:1032-1035). Can the server send a post without a valid id or member id?
+- city-stamp, live: before the first shot the finder and the composer thumbnail show the stock flavor-tour.jpg (CityStampPage.swift:167, 657). Is that a sample shown as the player's photo (type 3)?
+- city-stamp 全屏放大 (CityStampPage.swift:233-237): switches to cam-full with 正在打开相机 (:178-182) but opens nothing until the shutter. Dead or just a bigger finder?
+- city-stamp 收下，出发 toasts 城市签已收进集邮册 (CityStampPage.swift:752) after `l04CityStampExchange`. Does the server file the stamp into the album?
+- passport share (PassportPage.swift:58 > L04Chrome.swift:824) and roam start route rows from `L03Data.choices` until `liveChoices` loads (RoamStartView.swift:26): generic link instead of the passport; sample rows on a cold first frame?
+- 那年今日 读取更多 (ToolsPages.swift:1185) stays drawn with no cursor and only says 没有更多了 (:1094-1096). Hide it as the goals page does?
