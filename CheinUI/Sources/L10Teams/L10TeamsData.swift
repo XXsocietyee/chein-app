@@ -238,9 +238,24 @@ public struct L10TeamDetailData: Sendable, Equatable {
     public let leader: Bool
     /// The viewer may leave now (a member of a recruiting or full team).
     public let canLeave: Bool
+    /// The team's status as the server sent it; nil when unknown (then no status label is shown).
+    public let phase: L10TeamPhase?
+    /// True 公开招募, false 仅邀请, nil unknown.
+    public let publicRecruitment: Bool?
+    /// `seats.paidOccupied`: joined and holding a valid ticket (持有效票); nil unknown.
+    public let validTickets: Int?
+    /// `seats.pendingApplications`: applications awaiting review (待审申请); nil unknown.
+    public let pendingApplications: Int?
+    /// The viewer leads a recruiting or full team and may disband it.
+    public let canDisband: Bool
+    /// The viewer leads a recruiting team whose join mode is known: the 公开招募 switch may change it.
+    public let canChangeJoinMode: Bool
 
     public init(id: Int, title: String, joinedCount: Int?, maxMembers: Int?, inviteCode: String?,
-                members: [L10TeamMemberData], leader: Bool, canLeave: Bool) {
+                members: [L10TeamMemberData], leader: Bool, canLeave: Bool,
+                phase: L10TeamPhase? = nil, publicRecruitment: Bool? = nil,
+                validTickets: Int? = nil, pendingApplications: Int? = nil,
+                canDisband: Bool = false, canChangeJoinMode: Bool = false) {
         self.id = id
         self.title = title
         self.joinedCount = joinedCount
@@ -249,7 +264,18 @@ public struct L10TeamDetailData: Sendable, Equatable {
         self.members = members
         self.leader = leader
         self.canLeave = canLeave
+        self.phase = phase
+        self.publicRecruitment = publicRecruitment
+        self.validTickets = validTickets
+        self.pendingApplications = pendingApplications
+        self.canDisband = canDisband
+        self.canChangeJoinMode = canChangeJoinMode
     }
+}
+
+/// `/api/team/info` status (TeamStatus): recruiting 0, full 1, in progress 2, ended 3, disbanded 4.
+public enum L10TeamPhase: Sendable, Equatable {
+    case recruiting, full, playing, ended, disbanded
 }
 
 public enum L10TeamLimits {
@@ -334,4 +360,14 @@ public protocol L10TeamsData: AnyObject {
     /// The server id of the team's group conversation, read fresh, for a team the viewer is still in.
     /// Fails with `L10TeamsDataMessage.offline`, `.notMember`, `.signedOut` or another message; never another chat.
     func teamConversationID(teamID: Int) async -> CheinLoad<Int>
+    /// The leader disbands the team (`TeamAction.disband`). `.done` only on the server's acknowledgement.
+    func disbandTeam(id: Int) async -> L10TeamWriteResult
+    /// The leader switches 公开招募 (`TeamAction.changeJoinMode`). `.done` only on the server's acknowledgement.
+    func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult
+}
+
+public extension L10TeamsData {
+    /// A source without leader writes: nothing is sent.
+    func disbandTeam(id: Int) async -> L10TeamWriteResult { .notSent }
+    func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult { .notSent }
 }

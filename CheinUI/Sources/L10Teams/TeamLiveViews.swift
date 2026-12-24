@@ -1,6 +1,10 @@
 import SwiftUI
 import CheinDesign
 import CheinRoute
+#if canImport(CoreImage)
+import CoreImage
+import CoreImage.CIFilterBuiltins
+#endif
 
 /// Hosted live 发起组队: the viewer's own team-open registrations, sizes from the server (at most
 /// `L10TeamLimits.maxMembers`), then /api/team/create. Same form-kit layout as the `team-create` preview.
@@ -283,6 +287,11 @@ struct TeamDetailLiveView: View {
     @State private var confirmLeave = false
     @State private var leaving = false
     @State private var message: String?
+    /// 队伍二维码与加入码 (zz-invite-1219d.js: the code lives in the ⋯ menu's sheet, not in the page).
+    @State private var codeSheet: [L10LiveCodeItem] = []
+    @State private var confirmDisband = false
+    /// A leader write (公开招募, 解散) is on its way: the controls take no second tap.
+    @State private var writing = false
 
     var body: some View {
         L10Scaffold(title: title, collapsesTitle: true, teamPage: true, trailing: AnyView(toolbarCircles)) {
@@ -301,7 +310,7 @@ struct TeamDetailLiveView: View {
         .overlay {
             if confirmLeave {
                 L10Dialog(
-                    title: CheinCopy(zh: "退出这支队伍？", en: "Leave this team?"),
+                    title: loadedTeam?.leader == true ? CheinCopy(zh: "退出并移交队长？", en: "Leave and hand off captain?") : CheinCopy(zh: "退出这支队伍？", en: "Leave this team?"),
                     message: CheinCopy(zh: "退队不会同步退票，你的票仍然有效。", en: "Leaving doesn’t refund your ticket. It stays valid."),
                     confirm: CheinCopy(zh: "退出", en: "Leave"),
                     cancel: CheinCopy(zh: "不退出", en: "Stay"),
@@ -312,6 +321,28 @@ struct TeamDetailLiveView: View {
                     },
                     onCancel: { confirmLeave = false }
                 )
+            }
+            if confirmDisband {
+                L10Dialog(
+                    title: CheinCopy(zh: "解散这支队伍？", en: "Disband this team?"),
+                    message: CheinCopy(zh: "全部队员会被移出队伍，队伍群聊同时关闭", en: "All members will be removed from the team and the team group chat will close"),
+                    confirm: CheinCopy(zh: "解散队伍", en: "Disband team"),
+                    cancel: CheinCopy(zh: "不解散", en: "Keep team"),
+                    danger: true,
+                    onConfirm: {
+                        confirmDisband = false
+                        Task { @MainActor in await disband() }
+                    },
+                    onCancel: { confirmDisband = false }
+                )
+            }
+        }
+        .overlay {
+            L10SheetStack(items: codeSheet, kind: { (_: L10LiveCodeItem) -> L10SheetKind in .sheet },
+                          onDismiss: { (_: L10LiveCodeItem) in codeSheet = [] }) { item in
+                codeSheetBody(item.code)
+            } above: {
+                EmptyView()
             }
         }
         .task(id: teamID) { await reload() }
@@ -367,10 +398,70 @@ struct TeamDetailLiveView: View {
     /// full (the read has no started / ended status); nothing when the read has no code.
     @ViewBuilder private var toolbarCircles: some View {
         if let team = loadedTeam, let code = team.inviteCode {
-            L10TeamShareButton(title: team.title, code: code, recruiting: !Self.isFull(team))
+            HStack(spacing: 8) {
+                L10TeamShareButton(title: team.title, code: code, recruiting: !Self.isFull(team))
+                // ⋯ (zz-invite-1219d.js): 队伍二维码与加入码. 已发出的邀请 needs a sent-invites read the server does not have.
+                Menu {
+                    Button { codeSheet = [L10LiveCodeItem(code: code)] } label: {
+                        Label(CheinCopy(zh: "队伍二维码与加入码", en: "Team QR and join code").text(lang), systemImage: "qrcode")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.chein(.body, weight: .semibold))
+                        .foregroundStyle(CheinPaper.ink)
+                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                        .background(CheinPaper.glass, in: Circle())
+                }
+                .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
+            }
         } else {
             Color.clear.frame(width: CheinHit.minimum, height: CheinHit.minimum)
         }
+    }
+
+    private func codeSheetBody(_ code: String) -> some View {
+        VStack(spacing: CheinSpace.side) {
+            L10SheetTitle(title: CheinCopy(zh: "队伍二维码与加入码", en: "Team QR and join code"))
+            if let qr = Self.qr(code) {
+                qr.resizable()
+                    .interpolation(.none)
+                    .frame(width: 200, height: 200)
+                    .clipShape(CheinRadius.continuous(CheinRadius.card))
+                    .accessibilityLabel(Text(CheinCopy(zh: "加入码二维码", en: "Join code QR").text(lang)))
+            }
+            HStack {
+                Text(code)
+                    .font(.chein(.title2, weight: .bold))
+                    .monospaced()
+                    .foregroundStyle(CheinPaper.ink)
+                    .textSelection(.enabled)
+                Spacer(minLength: 0)
+                L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
+                    L10Pasteboard.copy(code)
+                    session.say(L10Word.codeCopied, lang)
+                }
+            }
+            .padding(16)
+            .background(CheinPaper.card, in: CheinRadius.continuous(CheinRadius.card))
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+    }
+
+    /// The join code as a QR with a four-module quiet zone; nil where CoreImage is missing.
+    static func qr(_ code: String) -> Image? {
+        #if canImport(CoreImage)
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(code.utf8)
+        guard let output = filter.outputImage else { return nil }
+        let padded = output.composited(over: CIImage(color: .white))
+            .cropped(to: output.extent.insetBy(dx: -4, dy: -4))
+            .transformed(by: CGAffineTransform(scaleX: 24, y: 24))
+        guard let image = CIContext().createCGImage(padded, from: padded.extent) else { return nil }
+        return Image(decorative: image, scale: 1)
+        #else
+        return nil
+        #endif
     }
 
     private var loadedTeam: L10TeamDetailData? {
@@ -384,11 +475,41 @@ struct TeamDetailLiveView: View {
         return joined >= max
     }
 
-    private func statusCopy(_ team: L10TeamDetailData) -> CheinCopy {
-        if Self.isFull(team) {
-            return CheinCopy(zh: "已满员", en: "Full")
+    /// The server's status only: 招募中 only when the team really takes people; unknown status, no label.
+    private func statusCopy(_ team: L10TeamDetailData) -> CheinCopy? {
+        switch team.phase {
+        case .recruiting?: return Self.isFull(team) ? CheinCopy(zh: "已满员", en: "Full") : CheinCopy(zh: "招募中", en: "Recruiting")
+        case .full?: return CheinCopy(zh: "已满员", en: "Full")
+        case .playing?: return CheinCopy(zh: "进行中", en: "In progress")
+        case .ended?: return CheinCopy(zh: "已结束", en: "Ended")
+        case .disbanded?: return CheinCopy(zh: "已解散", en: "Disbanded")
+        case nil: return nil
         }
-        return CheinCopy(zh: "招募中", en: "Recruiting")
+    }
+
+    /// zz-invite-1219d.js: 持有效票 · 待审申请 · 还可加入. A fact the read does not carry is left out, never drawn as 0;
+    /// without the ticket count the first column is 已加入.
+    static func stats(_ team: L10TeamDetailData, joined: Int, capacity: Int, open: Int) -> [L10TeamStat] {
+        var rows: [L10TeamStat] = []
+        if let valid = team.validTickets {
+            rows.append(L10TeamStat(id: "tickets", value: "\(valid)", label: CheinCopy(zh: "持有效票", en: "Valid tickets")))
+        } else {
+            rows.append(L10TeamStat(id: "joined", value: team.maxMembers == nil ? "\(joined)" : "\(joined)/\(capacity)", label: CheinCopy(zh: "已加入", en: "Joined")))
+        }
+        if team.leader, let pending = team.pendingApplications {
+            rows.append(L10TeamStat(id: "pending", value: "\(pending)", label: CheinCopy(zh: "待审申请", en: "Pending requests")))
+        }
+        rows.append(L10TeamStat(id: "open", value: "\(open)", label: CheinCopy(zh: "还可加入", en: "Seats left"),
+                                meter: capacity > 0 ? Double(joined) / Double(capacity) : nil))
+        return rows
+    }
+
+    private func policyCopy(_ team: L10TeamDetailData) -> CheinCopy? {
+        switch team.publicRecruitment {
+        case true?: return CheinCopy(zh: "公开招募", en: "Open recruiting")
+        case false?: return CheinCopy(zh: "仅邀请", en: "Invite only")
+        case nil: return nil
+        }
     }
 
     @ViewBuilder
@@ -396,7 +517,8 @@ struct TeamDetailLiveView: View {
         let capacity = team.maxMembers ?? max(team.members.count, team.joinedCount ?? 0)
         let joined = team.joinedCount ?? team.members.count
         let open = max(0, capacity - joined)
-        L10TeamTitleBlock(title: title.text(lang), status: statusCopy(team), live: open > 0)
+        L10TeamTitleBlock(title: title.text(lang), status: statusCopy(team),
+                          live: team.phase == .recruiting && open > 0, policy: policyCopy(team))
         L10TeamSeatsCard(
             seats: team.members.map { member in
                 L10TeamSeat(
@@ -406,30 +528,25 @@ struct TeamDetailLiveView: View {
                     captain: member.captain
                 )
             } + (0..<min(open, L10TeamLimits.maxMembers)).map { L10TeamSeat(id: "open\($0)", name: "") },
-            stats: [
-                L10TeamStat(id: "joined", value: team.maxMembers == nil ? "\(joined)" : "\(joined)/\(capacity)", label: CheinCopy(zh: "已加入", en: "Joined")),
-                L10TeamStat(id: "open", value: "\(open)", label: CheinCopy(zh: "还可加入", en: "Seats left"),
-                            meter: capacity > 0 ? Double(joined) / Double(capacity) : nil)
-            ]
+            stats: Self.stats(team, joined: joined, capacity: capacity, open: open)
         )
         .padding(.top, 20)
-        if let code = team.inviteCode {
-            L10TeamSectionTitle(title: L10Word.joinCodeLabel)
+        if team.canChangeJoinMode {
+            // team.js: the leader's 公开招募 switch. It shows the server's mode and moves only on its acknowledgement.
             L10TeamCard {
-                HStack {
-                    Text(code)
-                        .font(.chein(.title2, weight: .bold))
-                        .monospaced()
-                        .foregroundStyle(CheinPaper.ink)
-                        .textSelection(.enabled)
-                    Spacer(minLength: 0)
-                    L10CopyChip(title: L10Word.copy, done: L10Word.copied) {
-                        L10Pasteboard.copy(code)
-                        session.say(L10Word.codeCopied, lang)
-                    }
+                L10ToggleRow(
+                    title: CheinCopy(zh: "公开招募", en: "Open recruitment"),
+                    subtitle: team.publicRecruitment == true
+                        ? CheinCopy(zh: "附近持本场票的玩家可以申请加入", en: "Nearby players with a ticket for this session can request to join")
+                        : CheinCopy(zh: "只有拿到邀请码的人能加入", en: "Only people with the invite code can join"),
+                    isOn: Binding<Bool>(get: { team.publicRecruitment == true }, set: { (_: Bool) in }),
+                    locked: writing,
+                    teamStyle: true
+                ) { (on: Bool) in
+                    Task { @MainActor in await setRecruiting(on) }
                 }
-                .padding(16)
             }
+            .padding(.top, 14)
         }
         L10TeamSectionTitle(title: CheinCopy(zh: "队伍成员", en: "Team members"))
         L10TeamCard {
@@ -453,9 +570,11 @@ struct TeamDetailLiveView: View {
         }
         if team.canLeave {
             L10TeamLeaveBar(
-                leaveTitle: CheinCopy(zh: "退出队伍", en: "Leave team"),
-                leaving: leaving,
+                leaveTitle: team.leader ? CheinCopy(zh: "退出并移交队长", en: "Leave and hand off captain") : CheinCopy(zh: "退出队伍", en: "Leave team"),
+                leaving: leaving || writing,
+                disbandTitle: team.canDisband ? CheinCopy(zh: "解散队伍", en: "Disband team") : nil,
                 onLeave: { confirmLeave = true },
+                onDisband: team.canDisband ? { confirmDisband = true } : nil,
                 onOrders: { router.to(CheinLink.to("order-list")) }
             )
             .accessibilityIdentifier("l10.team-detail.leave")
@@ -486,4 +605,52 @@ struct TeamDetailLiveView: View {
         message = L10LiveCopy.writeFailure(result).text(lang)
         session.feel(result == .unknown ? .warning : .error)
     }
+}
+
+extension TeamDetailLiveView {
+    /// 公开招募 on / off: the switch follows the server, so the page reads again after an acknowledged change.
+    fileprivate func setRecruiting(_ on: Bool) async {
+        guard !writing else { return }
+        writing = true
+        message = nil
+        let result: L10TeamWriteResult = await live.setPublicRecruitment(teamID: teamID, on: on)
+        writing = false
+        switch result {
+        case .done:
+            session.feel(.selection)
+            session.say(on ? CheinCopy(zh: "已开启公开招募", en: "Open recruiting on") : CheinCopy(zh: "已改为仅邀请", en: "Changed to invite-only"), lang)
+            await reload()
+        case .signedOut:
+            router.to(CheinLink.to("login"))
+        default:
+            message = L10LiveCopy.writeFailure(result).text(lang)
+            session.feel(result == .unknown ? .warning : .error)
+        }
+    }
+
+    /// 解散队伍: only the server's acknowledgement says it happened.
+    fileprivate func disband() async {
+        guard !writing else { return }
+        writing = true
+        message = nil
+        let result: L10TeamWriteResult = await live.disbandTeam(id: teamID)
+        writing = false
+        switch result {
+        case .done:
+            session.feel(.success)
+            session.say(CheinCopy(zh: "队伍已解散", en: "Team disbanded"), lang)
+            router.back()
+        case .signedOut:
+            router.to(CheinLink.to("login"))
+        default:
+            message = L10LiveCopy.writeFailure(result).text(lang)
+            session.feel(result == .unknown ? .warning : .error)
+        }
+    }
+}
+
+/// The one sheet of the live team page: 队伍二维码与加入码.
+struct L10LiveCodeItem: Identifiable, Equatable {
+    var id: String { code }
+    let code: String
 }

@@ -383,8 +383,25 @@ final class L10TeamsLive: L10TeamsData {
             inviteCode: detail.joined == true ? detail.team.inviteCode.flatMap { $0.isEmpty ? nil : $0 } : nil,
             members: members,
             leader: detail.leader == true,
-            canLeave: TeamAction.leave(teamID: id).isAllowed(detail: detail)
+            canLeave: TeamAction.leave(teamID: id).isAllowed(detail: detail),
+            phase: Self.phase(detail.team.status),
+            publicRecruitment: detail.team.joinMode == .publicApplication ? true : detail.team.joinMode == .invitation ? false : nil,
+            validTickets: detail.seats?.paidOccupied,
+            pendingApplications: detail.seats?.pendingApplications,
+            canDisband: TeamAction.disband(teamID: id).isAllowed(detail: detail),
+            canChangeJoinMode: TeamAction.changeJoinMode(teamID: id, mode: detail.team.joinMode == .publicApplication ? .invitation : .publicApplication).isAllowed(detail: detail)
         ))
+    }
+
+    static func phase(_ status: TeamStatus) -> L10TeamPhase? {
+        switch status {
+        case .recruiting: return .recruiting
+        case .full: return .full
+        case .inProgress: return .playing
+        case .ended: return .ended
+        case .disbanded: return .disbanded
+        case .unknown: return nil
+        }
     }
 
     func leaveTeam(id: Int) async -> L10TeamWriteResult {
@@ -413,6 +430,49 @@ final class L10TeamsLive: L10TeamsData {
             let message: String? = coordinator.rejectionMessage
             return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
         case .notSent, .simulated:
+            return .notSent
+        case .idle, .checking, .submitting, .blocked:
+            if coordinator.messageKey == "team.signIn" { return .signedOut }
+            return .rejected(message: nil)
+        }
+    }
+
+    func disbandTeam(id: Int) async -> L10TeamWriteResult {
+        await leaderWrite(id: id, action: .disband(teamID: id))
+    }
+
+    func setPublicRecruitment(teamID: Int, on: Bool) async -> L10TeamWriteResult {
+        await leaderWrite(id: teamID, action: .changeJoinMode(teamID: teamID, mode: on ? .publicApplication : .invitation))
+    }
+
+    /// The leader's writes on the team the detail page read (same coordinator, so the server's preflight sees it).
+    private func leaderWrite(id: Int, action: TeamAction) async -> L10TeamWriteResult {
+        guard let held = detailCoordinator, held.teamID == id else { return .rejected(message: nil) }
+        let coordinator: TeamCoordinator = held.coordinator
+        guard coordinator.authenticated else { return .signedOut }
+        coordinator.prepare(action)
+        guard let review = coordinator.review else {
+            if coordinator.messageKey == "team.signIn" { return .signedOut }
+            if coordinator.pending != nil { return .unknown }
+            return .rejected(message: nil)
+        }
+        guard coordinator.canSubmit else {
+            coordinator.cancelReview()
+            return .notSent
+        }
+        await coordinator.confirm(review)
+        switch coordinator.writeState {
+        case .acknowledged:
+            return .done
+        case .simulated:
+            // DEBUG fixture transports only; Release never shows it as done.
+            return L10LiveSimulated.countsAsDone ? .done : .unknown
+        case .unknown:
+            return .unknown
+        case .rejected:
+            let message: String? = coordinator.rejectionMessage
+            return .rejected(message: (message?.isEmpty ?? true) ? nil : message)
+        case .notSent:
             return .notSent
         case .idle, .checking, .submitting, .blocked:
             if coordinator.messageKey == "team.signIn" { return .signedOut }
