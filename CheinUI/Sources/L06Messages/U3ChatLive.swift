@@ -433,6 +433,8 @@ public protocol U3ChatLiveData: AnyObject {
     /// What this app run already read of a conversation for the signed-in account, without asking the server; nil when
     /// nothing is held. Memory only: nothing is written to the phone.
     func remembered(conversationID: Int) -> U3ChatLiveMemory?
+    /// Deleted from a list: not shown from memory again until the server answers with its messages.
+    func forget(conversationID: Int)
     /// The newest page. `fresh`: start over (first open, retry); otherwise a quiet re-read for new messages.
     func latest(conversationID: Int, fresh: Bool) async -> U3ChatLiveRead
     /// The page before the oldest one loaded.
@@ -492,6 +494,7 @@ public extension U3ChatLiveData {
     func pendingPoll(conversationID: Int) -> U3ChatLivePendingPoll? { nil }
     func resendPoll(conversationID: Int) async -> U3ChatLiveOutcome { .unavailable }
     func remembered(conversationID: Int) -> U3ChatLiveMemory? { nil }
+    func forget(conversationID: Int) {}
     func pollRefusal(conversationID: Int) -> String? { nil }
 }
 

@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinRoute
 import L02Discover
+import L06Messages
 
 /// Live data for the L02Discover part-b pages (square · my-likes · notifications · notify-settings · scan-entry),
 /// built from the same `AppSession` readers and Core services the retired screens used:
@@ -317,6 +318,7 @@ import L02Discover
         switch owner.visibleState {
         case .acknowledged:
             noticeRows[id] = nil
+            CheinData.resolve((any U3ChatLiveData).self)?.forget(conversationID: id)
             return .done
         case .outcomeUnknown, .verifying, .submitting:
             return .unknown

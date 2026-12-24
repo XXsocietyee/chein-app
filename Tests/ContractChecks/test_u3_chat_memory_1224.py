@@ -18,7 +18,16 @@ class ChatMemory(unittest.TestCase):
         self.assertIn('!refused.contains(id)', body('func remembered(', 'func older('))
 
     def test_a_deleted_chat_is_not_remembered(self):
-        self.assertIn('if outcome == .done { refused.insert(id) }', body('func hide(conversationID', 'private func run('))
+        hide = body('func hide(conversationID', 'private func run(')
+        self.assertIn('if outcome == .done { forget(conversationID: id) }', hide)
+        self.assertIn('refused.insert(id)', hide)
+
+    def test_a_chat_deleted_from_a_list_is_not_remembered(self):
+        call = 'CheinData.resolve((any U3ChatLiveData).self)?.forget(conversationID: id)'
+        self.assertIn(call, body('func remove(chatID', 'private func row('))
+        inbox = (LIVE.parent / 'CheinDataL02DiscoverSocialLive.swift').read_text(encoding='utf-8')
+        done = inbox[inbox.index('func noticeHide('):].split('case .acknowledged:', 1)[1].split('return .done', 1)[0]
+        self.assertIn(call, done)
 
     def test_another_account_empties_the_memory(self):
         sync = body('private func sync() {', 'private func still(')
