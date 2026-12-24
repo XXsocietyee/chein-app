@@ -48,9 +48,11 @@ public struct L17LiveEarnings: Sendable {
     public let monthEN: String
     /// The balance's currency code as the server sent it; nil when it sent none.
     public let currency: String?
+    /// False when the server sent no balance (`balance` is then 0 and the page shows a dash).
+    public let balanceSent: Bool
 
     public init(balance: Double, withdrawable: Double?, pending: Double?, month: [L17LiveIncomeRow], monthZH: String, monthEN: String,
-                currency: String? = nil) {
+                currency: String? = nil, balanceSent: Bool = true) {
         self.balance = balance
         self.withdrawable = withdrawable
         self.pending = pending
@@ -58,6 +60,7 @@ public struct L17LiveEarnings: Sendable {
         self.monthZH = monthZH
         self.monthEN = monthEN
         self.currency = currency
+        self.balanceSent = balanceSent
     }
 }
 

@@ -81,12 +81,14 @@ import L17Topics
                 .map { L17TopicsLiveFormat.row($0) }
         }
         let total = L17TopicsLiveFormat.double(balance.balance.value)
-        if total == 0 && !anyRows && (withdrawable ?? 0) == 0 && (pending ?? 0) == 0 {
+        // Empty only on a zero the server sent: a balance it did not send is shown as a dash, never as 还没有收益.
+        if balance.balanceSent && total == 0 && !anyRows && (withdrawable ?? 0) == 0 && (pending ?? 0) == 0 {
             return .empty
         }
         let label = L17TopicsLiveFormat.monthLabel(Date())
         return .loaded(L17LiveEarnings(balance: total, withdrawable: withdrawable, pending: pending, month: month,
-                                       monthZH: label.zh, monthEN: label.en, currency: balance.currency))
+                                       monthZH: label.zh, monthEN: label.en, currency: balance.currency,
+                                       balanceSent: balance.balanceSent))
     }
 
     func l17Income(filter: L17LiveIncomeFilter, page: Int) async -> CheinLoad<L17LiveIncomePage> {

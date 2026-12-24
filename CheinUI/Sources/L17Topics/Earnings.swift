@@ -136,8 +136,18 @@ struct L17Earnings: View {
         VStack(alignment: .leading, spacing: 0) {
             L17Text(L17Copy("账户收益（\(unit.zh)）", "Balance (\(unit.en))"), style: .subhead, weight: .medium, color: CheinColor.textSecondary)
                 .padding(.top, L17Metric.tight)
-            L17EarnCountUp(target: empty ? 0 : balance, animated: state == "normal")
-                .padding(.top, CheinRadius.xs * 3 / 4)
+            Group {
+                if liveValue?.balanceSent == false {
+                    // The server sent no balance: a dash, never 0.00.
+                    Text(verbatim: "—")
+                        .font(.chein(.largeTitle, weight: .bold))
+                        .foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityLabel(Text(L17Copy("余额暂无数据", "Balance not available").text(lang)))
+                } else {
+                    L17EarnCountUp(target: empty ? 0 : balance, animated: state == "normal")
+                }
+            }
+            .padding(.top, CheinRadius.xs * 3 / 4)
             HStack(alignment: .top, spacing: L17Metric.tight) {
                 // QA-163 (OWNER-DECISIONS-1219 #5/#23/#41): 提现 opens the withdrawal page (amounts + the counterpart's
                 // WeChat, no money moves), not the platform support alert. Live has no counterpart read, so no entry.
