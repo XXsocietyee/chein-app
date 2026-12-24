@@ -1536,6 +1536,8 @@ import XCTest
     func testDirectorGateAdmitsSetLeaderboardVisibility() async throws { try await assertDirectorCommandAdmitted(.visibility) }
     func testDirectorGateAdmitsClubStationPause() async throws { try await assertDirectorCommandAdmitted(.pause) }
     func testDirectorGateAdmitsClubRejectSubmission() async throws { try await assertDirectorCommandAdmitted(.reject) }
+    /// Only while the server limits a takeover to the event's leader and that event's roles.
+    func testDirectorGateAdmitsTakeoverRole() async throws { try await assertDirectorCommandAdmitted(.takeover) }
 
     /// The gate admits exactly the actions in `PlayDirectorGate.admittedActions`, each with the builder's own body.
     func testDirectorGateAcceptsExactlyThePublicList() async throws {
@@ -1554,8 +1556,8 @@ import XCTest
     func testDirectorGateKeepsLeftOutAndUnknownActionsClosed() async throws {
         let h = try directorHarness()
         let url = h.player.baseURL.appendingPathComponent("api/game/session/command")
-        // CLUB_STATION_RESUME has no button in the approved page; TAKEOVER_ROLE waits for the server check.
-        for action in [PlayDirectorAction.resume, .takeover] {
+        // CLUB_STATION_RESUME has no button in the approved page.
+        for action in [PlayDirectorAction.resume] {
             XCTAssertFalse(PlayDirectorGate.admittedActions.contains(action))
             await assertNotSent(h, jsonRequest(url, try directorBody(directorSample(action)), token: h.player.session.token), action.rawValue)
             let before = h.recorder.paths.count

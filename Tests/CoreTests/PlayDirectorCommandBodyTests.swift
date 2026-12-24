@@ -49,9 +49,8 @@ final class PlayDirectorCommandBodyTests: XCTestCase {
     func testPublicListIsTheReviewedSet() {
         XCTAssertTrue(PlayDirectorGate.admitsClubView)
         XCTAssertEqual(PlayDirectorGate.admittedActions,
-                       [.prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .reject])
+                       [.prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .reject, .takeover])
         XCTAssertFalse(PlayDirectorGate.admittedActions.contains(.resume))
-        XCTAssertFalse(PlayDirectorGate.admittedActions.contains(.takeover))
     }
 
     /// The body check accepts exactly the actions in the public list, each with the builder's own body.
@@ -82,6 +81,21 @@ final class PlayDirectorCommandBodyTests: XCTestCase {
         let hidden = try PlayDirectorCommand(activityID: 41, nodeID: nil, expectedRevision: 0, requestID: "dir-gate-hide-1",
                                              action: .visibility, payload: ["visible": .bool(false)])
         XCTAssertTrue(PlayDirectorCommandBody.accepts(try Self.body(hidden)))
+    }
+    func testTakeoverRoleBody() throws {
+        XCTAssertTrue(PlayDirectorCommandBody.accepts(try Self.body(Self.sample(.takeover))))
+        var body = try object(try Self.body(Self.sample(.takeover)))
+        for payload: [String: Any] in [
+            ["teamId": 3, "sourceMemberId": 11, "targetMemberId": 11, "reason": "现场换人"],
+            ["teamId": 0, "sourceMemberId": 11, "targetMemberId": 12, "reason": "现场换人"],
+            ["teamId": 3, "sourceMemberId": 11, "targetMemberId": 12, "reason": "  "],
+            ["teamId": 3, "sourceMemberId": 11, "targetMemberId": 12, "reason": String(repeating: "长", count: 201)],
+            ["teamId": 3, "sourceMemberId": 11, "targetMemberId": 12, "reason": "现场换人", "roleCode": "guide"],
+            ["teamId": 3, "sourceMemberId": 11, "targetMemberId": 12]
+        ] {
+            body["payload"] = payload
+            XCTAssertFalse(PlayDirectorCommandBody.accepts(try data(body)), "\(payload)")
+        }
     }
     func testRejectSubmissionBody() throws { XCTAssertTrue(PlayDirectorCommandBody.accepts(try Self.body(Self.sample(.reject)))) }
 
@@ -152,7 +166,7 @@ final class PlayDirectorCommandBodyTests: XCTestCase {
 
     func testLeftOutAndUnknownActionsAreRefused() throws {
         var body = try object(try Self.body(Self.sample(.start)))
-        let closed = ["CLUB_STATION_RESUME", "TAKEOVER_ROLE", "start", "Start", "", "PLAN_FALLBACK", "ITEM_USE", "ITEM_DISCARD", "ITEM_RECEIVE",
+        let closed = ["CLUB_STATION_RESUME", "takeover_role", "start", "Start", "", "PLAN_FALLBACK", "ITEM_USE", "ITEM_DISCARD", "ITEM_RECEIVE",
                       "ARRIVAL_ATTEST", "STATION_PAUSE", "STATION_ACCEPT", "VERIFY_SUBMISSION", "PLAYER_CHOICE", "REFUND", "SETTLE", "PAY"]
             + PlaySharedRunOps.actions
         for action in closed {
@@ -161,9 +175,8 @@ final class PlayDirectorCommandBodyTests: XCTestCase {
         }
         body["action"] = 1
         XCTAssertFalse(PlayDirectorCommandBody.accepts(try data(body)))
-        // CLUB_STATION_RESUME and TAKEOVER_ROLE with the builder's own exact body stay closed.
+        // CLUB_STATION_RESUME with the builder's own exact body stays closed.
         XCTAssertFalse(PlayDirectorCommandBody.accepts(try Self.body(Self.sample(.resume))))
-        XCTAssertFalse(PlayDirectorCommandBody.accepts(try Self.body(Self.sample(.takeover))))
     }
 
     /// Each admitted action with one key too many, one key missing and one wrong type, in the payload and the envelope.

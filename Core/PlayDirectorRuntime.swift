@@ -75,7 +75,9 @@ public enum PlayDirectorGate {
     public static let admitsClubView: Bool = true
     /// `POST api/game/session/command` with `PlayDirectorCommandBody`. CLUB_STATION_RESUME has no button in the approved page.
     public static let admittedActions: Set<PlayDirectorAction> = [
-        .prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .reject
+        .prepare, .start, .finish, .unlock, .assign, .broadcast, .visibility, .pause, .reject,
+        // Only while the server limits a takeover to the event's leader and that event's roles.
+        .takeover
     ]
     /// The capability `directorCommand` sends `action` under, or nil when this service may not send it.
     /// `.directorCommands` (fixtures and the test host) is unchanged; `.clubDirectorConsole` sends only `admittedActions`.
@@ -150,7 +152,10 @@ public enum PlayDirectorCommandBody {
             return keys == ["submissionId", "reasonCode", "reason"] && positive("submissionId")
                 && text("reasonCode", 64) && text("reason", 200) && ((payload["reason"] as? String)?.count ?? 0) >= 2
         case .takeover:
-            return false
+            guard keys == ["teamId", "sourceMemberId", "targetMemberId", "reason"], positive("teamId"),
+                  let source = exactInt(payload["sourceMemberId"]), source > 0,
+                  let target = exactInt(payload["targetMemberId"]), target > 0 else { return false }
+            return source != target && text("reason", 200)
         }
     }
 
