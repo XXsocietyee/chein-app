@@ -127,6 +127,12 @@ enum L17Presented: Identifiable, Equatable {
     }
 }
 
+/// One notice for the page's haptic trigger: its count and its haptic (nil plays nothing).
+struct L17NoticeBeat: Equatable {
+    let tick: Int
+    let haptic: CheinHaptic?
+}
+
 struct L17Session: Equatable {
     init(pageState: String, params: [String: String] = [:]) {
         self.pageState = pageState
@@ -142,6 +148,8 @@ struct L17Session: Equatable {
     var stage = L17StageModel()
     var notice: CheinCopy?
     var noticeTick: Int = 0
+    /// The haptic of the latest notice, played by the page (`L17Host`), which stays when a sheet closes.
+    var noticeHaptic: CheinHaptic?
     var presented: L17Presented?
     var dialog: L17Dialog?
     var menuPick: String?
@@ -169,6 +177,14 @@ struct L17Session: Equatable {
 
     mutating func report(_ copy: CheinCopy) {
         notice = copy
+        noticeHaptic = nil
+        noticeTick += 1
+    }
+
+    /// A notice with its haptic, both from the page: for an answer that arrives as its sheet closes.
+    mutating func report(_ copy: CheinCopy, haptic: CheinHaptic) {
+        notice = copy
+        noticeHaptic = haptic
         noticeTick += 1
     }
 
