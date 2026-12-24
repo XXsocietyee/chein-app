@@ -154,6 +154,12 @@ struct L01ShellBody: View {
     /// QA-349: a hosted frame has no edge swipe of its own: the stack around it owns the swipe (one swipe, one pop).
     private var edgeSwipeOff: Bool { session.hosted || session.stack.isEmpty || innerNavigation }
 
+    /// Leaves the pushed page, in the cases where the edge swipe would.
+    private func voiceOverBack() {
+        guard !edgeSwipeOff else { return }
+        session.back()
+    }
+
     private var underID: String {
         if session.stack.count >= 2 { return session.stack[session.stack.count - 2] }
         return session.rootID
@@ -186,6 +192,9 @@ struct L01ShellBody: View {
                     .environment(\.cheinPosts, session.posts)
                     .environment(\.cheinRootTab, session.hosted ? (outerRootTab ?? ownRootTab) : ownRootTab)
                     .background { if !session.stack.isEmpty { ground } }
+                    // VoiceOver's two-finger back: these pages are not system pushes, so the frame answers it.
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAction(.escape) { voiceOverBack() }
                     .offset(x: backX)
                     .transition(session.cardOrigin ? .scale : .move(edge: .trailing))
             }
@@ -393,7 +402,8 @@ struct L01ShellBody: View {
 
     private var collapsedTab: some View {
         Button {
-            session.select(tab: .home)
+            // Folded by scrolling: the tap opens the bar. Beside the open avatar menu it is 首页.
+            if session.dockCollapsed { session.dockCollapsed = false } else { session.select(tab: .home) }
         } label: {
             Image(systemName: icon(for: session.rootID))
                 .font(.chein(.title3))

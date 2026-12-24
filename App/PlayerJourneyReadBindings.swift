@@ -207,7 +207,8 @@ struct PlayerJourneySignInSheet: ViewModifier {
     private let source: JourneyLoopSource
     private let token: () -> String?
     private var activeMode: String?
-    private var target: PlayerJourneyProjection.LandingTarget?
+    /// Read by the native landing's adapter (`L05InviteLandingLive`) for 去看看; written only here.
+    private(set) var target: PlayerJourneyProjection.LandingTarget?
     /// G8-J (MP landing/index.js:150-155 `requireLogin(...).then(ok => run())`): the claim tapped while signed out runs
     /// once the sign-in sheet closes with a session; a cancelled sign-in drops it.
     @ObservationIgnored private var claimAfterSignIn: JourneyLandingPrimary?

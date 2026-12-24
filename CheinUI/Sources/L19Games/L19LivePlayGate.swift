@@ -17,12 +17,14 @@ struct L19LivePlayGate: View {
                         L19BlockSkeleton(height: CheinSpace.rowHeight * 4)
                         L19BlockSkeleton(height: CheinSpace.rowHeight * 2)
                     }
+                    // The grey blocks are one element that says what loads; the back keeps its own name.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(L19LiveCopy.loading.text(lang)))
                     .padding(CheinSpace.side)
                     .padding(.top, CheinSpace.rowHeight)
                     CheinBackButton { model.back() }
                         .padding(CheinSpace.side)
                 }
-                .accessibilityLabel(Text(L19LiveCopy.loading.text(lang)))
             case "signed-out":
                 L19Mask(message: L19Copy.signedOut.text(lang), primary: L19Copy.signIn.text(lang), primaryAction: {
                     model.go("login")

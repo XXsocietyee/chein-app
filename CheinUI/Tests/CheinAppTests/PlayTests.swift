@@ -103,6 +103,19 @@ import Testing
     #expect(L13RootParams.filter("ticket-detail", pushed) == ["id": "992240"])
 }
 
+/// links-next-1224: a team code reaches team-join and my-teams (both look the invitation up); the two 项目 console pages
+/// keep their topic id (#935); nothing else crosses into L10. Made-up values.
+@Test func teamPagesKeepOnlyTheirCode() {
+    let pushed = ["code": "AB23CD", "tab": "recruit", "teamId": "7", "topicId": "8", "ownerId": "9"]
+    #expect(L10RootParams.filter("team-join", pushed) == ["code": "AB23CD"])
+    #expect(L10RootParams.filter("my-teams", pushed) == ["code": "AB23CD"])
+    #expect(L10RootParams.filter("club-topic-detail", pushed) == ["topicId": "8"])
+    #expect(L10RootParams.filter("club-topic-story", pushed) == ["topicId": "8"])
+    #expect(L10RootParams.filter("team-detail", pushed).isEmpty)
+    #expect(L10RootParams.filter("team-create", pushed).isEmpty)
+    #expect(L10RootParams.filter("team-join", ["tab": "recruit"]).isEmpty)
+}
+
 @MainActor @Test func backAtAPushedRootLeavesThroughThePushingLane() {
     let model = L19Session(pageID: "play-session", state: "missing-param", params: ["topicId": "992001"])
     var left = 0

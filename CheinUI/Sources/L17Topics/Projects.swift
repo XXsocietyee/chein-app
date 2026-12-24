@@ -999,9 +999,17 @@ struct L17TemplateCard: View {
     /// projects.js tplCard: push template-detail { id: 'g1', mine: p.id } (normal state, game g1).
     private func open() {
         // A live template opens its own detail (`live-template-<id>` → `api/template/info`).
-        if L17LiveCache.projectRefs[project.id] != nil {
-            L17TplHandoff.gameID = project.id
-            session.go("template-detail", params: ["id": project.id], state: "mine")
+        if let ref = L17LiveCache.projectRefs[project.id] {
+            guard ref.kind == "template" else {
+                L17TplHandoff.gameID = project.id
+                session.go("template-detail", params: ["id": project.id], state: "mine")
+                return
+            }
+            // My own template: the state its status belongs to (已下架 offers 重新上架).
+            let laneID: String = L17Live.openOwnTemplate(id: ref.id, title: project.title)
+            let state: String? = project.status == "已下架" ? "offline" : project.status == "未通过" ? "rejected" : nil
+            L17TplHandoff.gameID = laneID
+            session.go("template-detail", params: ["id": laneID], state: L17Live.ownTemplateState(state))
             return
         }
         L17TplHandoff.gameID = "g1"

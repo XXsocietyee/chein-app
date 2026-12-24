@@ -389,6 +389,8 @@ struct L19IconButton: View {
 struct L19OutcomeBanner: View {
     @EnvironmentObject private var model: L19Session
     @Environment(\.cheinLang) private var lang
+    /// The last outcome read out: VoiceOver hears each one once.
+    @State private var spokenTick: Int?
 
     var body: some View {
         if let outcome = model.outcome {
@@ -397,6 +399,12 @@ struct L19OutcomeBanner: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
                 .padding(CheinSpace.side)
                 .task(id: model.outcomeTick) {
+                    if spokenTick != model.outcomeTick {
+                        spokenTick = model.outcomeTick
+                        #if os(iOS)
+                        AccessibilityNotification.Announcement(outcome.text(lang)).post()
+                        #endif
+                    }
                     try? await Task.sleep(nanoseconds: UInt64(CheinUndo.window * 1_000_000_000))
                     model.outcome = nil
                 }
@@ -440,20 +448,48 @@ struct L19Mask: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             CheinColor.settingsGround.ignoresSafeArea()
-            L19Card {
-                L19Text(text: message, style: .body, align: .center)
-                if let primary, let primaryAction {
-                    CheinButton(primary, action: primaryAction)
+            L19FitPage(clear: CheinHit.minimum + CheinSpace.side * 2) {
+                L19Card {
+                    L19Text(text: message, style: .body, align: .center)
+                        .accessibilityAddTraits(.isHeader)
+                    if let primary, let primaryAction {
+                        CheinButton(primary, action: primaryAction)
+                    }
+                    if let secondary, let secondaryAction {
+                        CheinButton(secondary, kind: .secondary, action: secondaryAction)
+                    }
                 }
-                if let secondary, let secondaryAction {
-                    CheinButton(secondary, kind: .secondary, action: secondaryAction)
-                }
+                .padding(CheinSpace.side)
             }
-            .padding(CheinSpace.side)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             CheinBackButton(action: back)
                 .padding(CheinSpace.side)
         }
+    }
+}
+
+/// L19Mask and L19PlayRecoveryView: the card centred in the full space exactly as before while it fits, the same card
+/// in a scroll view when it does not (the accessibility text sizes). Nothing is measured. `clear`: a clear strip above
+/// and below the card (L19Mask: as high as its back button, which stays fixed above both), so a tall card never comes
+/// near the button; being the same above and below, it leaves the centre where it was.
+struct L19FitPage<Content: View>: View {
+    var clear: CGFloat = 0
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            card
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ScrollView {
+                card
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private var card: some View {
+        content()
+            .padding(.vertical, clear)
     }
 }
 
