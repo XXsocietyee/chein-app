@@ -558,13 +558,14 @@ enum L17ProjOps {
         return live ? .audit : .page("publish-activity")
     }
 
+    @MainActor
     static func actions(for project: L17Project, session: Binding<L17Session>) -> [L17ProjAction] {
         actions(for: project, session: session, writes: L17Live.projectWrites, cancel: L17Live.cancelActivity)
     }
 
     /// `writes`: the app's writer answers; `cancel`: 取消活动 may be sent (China, refund switch). A card with no action
     /// left has no ⋯ button and no long-press menu.
-    static func actions(for project: L17Project, session: Binding<L17Session>, writes: Bool, cancel: Bool) -> [L17ProjAction] {
+    static func actions(for project: L17Project, session: Binding<L17Session>, writes: Bool, cancel mayCancel: Bool) -> [L17ProjAction] {
         let id = project.id
         let activity = project.kind == "activity"
         let edit = L17ProjAction(id: "edit-\(id)", title: L17Copy("编辑", "Edit"), symbol: "pencil") {
@@ -638,7 +639,7 @@ enum L17ProjOps {
         default: all = []
         }
         guard let ref = L17LiveCache.projectRefs[id] else { return all }
-        return live(all, kind: ref.kind, serverID: ref.id, writes: writes, cancel: cancel, session: session)
+        return live(all, kind: ref.kind, serverID: ref.id, writes: writes, cancel: mayCancel, session: session)
     }
 
     /// A live card offers only what reaches the server: 上架 / 下架 / 删除 / 取消活动 while the app has a writer; 撤回审核,
