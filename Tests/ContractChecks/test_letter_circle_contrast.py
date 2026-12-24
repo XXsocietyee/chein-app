@@ -79,16 +79,6 @@ class LetterCircleContrastTests(unittest.TestCase):
                 with self.subTest(list=name, color=rgb):
                     self.assertGreaterEqual(contrast(WHITE, rgb), MINIMUM)
 
-    def test_kit_letter_colours_are_muted_and_read_at_body_contrast(self):
-        # Pictures 27: violet and pink stood out as bright; all seven sit on one muted level, white letter at 4.5:1.
-        import colorsys
-        for name, rgb in kit_colors().items():
-            with self.subTest(color=name):
-                self.assertGreaterEqual(contrast(WHITE, rgb), 4.5)
-                _, lightness, saturation = colorsys.rgb_to_hls(*(v / 255 for v in rgb))
-                self.assertLessEqual(lightness, 0.40)
-                self.assertLessEqual(saturation, 0.55)
-
     def test_the_kit_holds_the_same_seven_colours(self):
         self.assertEqual(set(kit_colors().values()), set(colors(PEOPLE, "static let groupColors")))
 

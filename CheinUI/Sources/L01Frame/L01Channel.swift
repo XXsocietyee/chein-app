@@ -955,8 +955,8 @@ enum L01ChanLook {
         Color(red: 58 / 255, green: 76 / 255, blue: 122 / 255),
         Color(red: 122 / 255, green: 58 / 255, blue: 58 / 255),
         Color(red: 141 / 255, green: 90 / 255, blue: 43 / 255),
-        Color(red: 73 / 255, green: 57 / 255, blue: 121 / 255),
-        Color(red: 121 / 255, green: 57 / 255, blue: 84 / 255),
+        Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255),
+        Color(red: 194 / 255, green: 24 / 255, blue: 91 / 255),
         Color(red: 85 / 255, green: 85 / 255, blue: 85 / 255)
     ]
 
