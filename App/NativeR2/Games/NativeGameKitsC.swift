@@ -74,7 +74,7 @@ extension PlayKitScreen {
             nativeTrueFalseRow(id: "true", key: "playkit.trueFalse.true", systemImage: "checkmark.circle")
             nativeTrueFalseRow(id: "false", key: "playkit.trueFalse.false", systemImage: "xmark.circle")
         }
-        .sensoryFeedback(.selection, trigger: selected)
+        .cyHaptic(.selection, trigger: selected)
         if projection.complete, let explanation = raw["explanation"].text, !explanation.isEmpty {
             Section {
                 Text(verbatim: explanation).fixedSize(horizontal: false, vertical: true)
@@ -237,9 +237,9 @@ extension PlayKitScreen {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: pickedIndex)
-        .sensoryFeedback(.impact(weight: .light), trigger: order)
-        .sensoryFeedback(.success, trigger: solved, condition: CYHapticTransition.turnedOn)
+        .cyHaptic(.selection, trigger: pickedIndex)
+        .cyHaptic(.impactLight, trigger: order)
+        .cyHaptic(.success, trigger: solved, where: CYHapticTransition.turnedOn)
         .onAppear { if order.isEmpty { order = serverOrder } }
         .onChange(of: serverOrder) { _, incoming in order = incoming; pickedIndex = nil }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
@@ -308,6 +308,11 @@ extension PlayKitScreen {
 }
 
 // MARK: - Scratch card (Wallet-style reveal; the bottom bar reveals without scratching)
+
+/// Motion r2 R3: one selection tick per quarter scratched, only with the motion flag on.
+enum NativeScratchQuarter {
+    static func ticks(_ old: Int, _ next: Int) -> Bool { NativeR2Flags.motion2 && next > old }
+}
 
 @MainActor struct NativeGameScratchKit: View {
     let segment: PlayWireValue
@@ -398,9 +403,9 @@ extension PlayKitScreen {
                                 : Text(verbatim: coverLabel ?? appLocalized("playkit.scratch.coverPrompt", locale: .current)))
             .accessibilityIdentifier("playkit.scratchCard.surface")
         }
-        .sensoryFeedback(.success, trigger: isRevealed, condition: CYHapticTransition.turnedOn)
+        .cyHaptic(.success, trigger: isRevealed, where: CYHapticTransition.turnedOn)
         // Motion r2 R3: a selection tick per quarter scratched.
-        .sensoryFeedback(.selection, trigger: Int(tracker.progress * 4)) { old, next in NativeR2Flags.motion2 && next > old }
+        .cyHaptic(.selection, trigger: Int(tracker.progress * 4), where: NativeScratchQuarter.ticks)
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
     }
 
@@ -592,7 +597,7 @@ extension PlayKitScreen {
         .onAppear { if selection.revision == nil, let question { selection.restore(question, revision: revision) } }
         .onChange(of: question?.attempts) { _, _ in editedSinceVerdict = false }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
-        .sensoryFeedback(.selection, trigger: selection.marked)
+        .cyHaptic(.selection, trigger: selection.marked)
         .modifier(PlayKitConfirmSheet(isPresented: $confirmReload, title: "playkit.compare.reloadQuestion",
                                       confirmTitle: "playkit.compare.reload",
                                       cancelTitle: "playkit.cancel", destructive: true,
@@ -731,8 +736,8 @@ extension PlayKitScreen {
             if let pick, let index = projection.suspects.firstIndex(where: { $0.id == pick }) { current = index }
         }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
-        .sensoryFeedback(.error, trigger: projection.wrongAttempt, condition: CYHapticTransition.turnedOn)
-        .sensoryFeedback(.success, trigger: won, condition: CYHapticTransition.turnedOn)
+        .cyHaptic(.error, trigger: projection.wrongAttempt, where: CYHapticTransition.turnedOn)
+        .cyHaptic(.success, trigger: won, where: CYHapticTransition.turnedOn)
         // G11: 这是最终指认 is confirmed in a `CYSheet` with 确认指认 / 再想想 pinned at the bottom.
         .cySheet(isPresented: $confirmOpen) {
             if let target = suspect { confirmSheet(target) }

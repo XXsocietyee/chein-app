@@ -320,7 +320,7 @@ extension PlayKitScreen {
                 }
                 .buttonStyle(.cy())
                 .disabled(!context.enabled)
-                .sensoryFeedback(.impact(weight: .light), trigger: stage)
+                .cyHaptic(.impactLight, trigger: stage)
                 .accessibilityIdentifier("playkit.blindTaste.got")
             } else {
                 // MP `bt__dark`: while the button is held the eyes stay closed — 3 → 好, 别睁眼，慢慢尝 / 尝好了，松手睁眼.
@@ -336,7 +336,7 @@ extension PlayKitScreen {
                         .foregroundStyle(CYDS.Tone.onMedia)
                         .frame(maxWidth: .infinity, minHeight: 180)
                         .background(Color.black, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
-                        .sensoryFeedback(.impact(weight: .medium), trigger: left == 0)
+                        .cyHaptic(.impactMedium, trigger: left == 0)
                     }
                     .accessibilityHidden(true)
                 }
@@ -356,7 +356,7 @@ extension PlayKitScreen {
                             if Date().timeIntervalSince(start) >= 3 { stage = 2 } else { peeked = true }
                         }
                     })
-                    .sensoryFeedback(.impact(weight: .light), trigger: holdStart != nil)
+                    .cyHaptic(.impactLight, trigger: holdStart != nil)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("playkit.blind.holdClose.a11y"))
                     .accessibilityAddTraits(.isButton)
@@ -455,7 +455,7 @@ extension PlayKitScreen {
             .background(Color.black)
             .contentShape(Rectangle())
             .onTapGesture { onOpen(left == 0) }
-            .sensoryFeedback(.impact(weight: .medium), trigger: left == 0)
+            .cyHaptic(.impactMedium, trigger: left == 0)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onOpen(left == 0) }

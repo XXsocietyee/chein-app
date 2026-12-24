@@ -87,7 +87,7 @@ extension PlayKitScreen {
             default: nativeClassifySections
             }
         }
-        .sensoryFeedback(.error, trigger: wrongAttempts, condition: CYHapticTransition.increased)
+        .cyHaptic(.error, trigger: wrongAttempts, where: CYHapticTransition.increased)
     }
 
     var nativeReasoningPassed: Bool { (raw["attempts"].integer ?? 0) > 0 && raw["passed"].bool == true }
@@ -182,7 +182,7 @@ extension PlayKitScreen {
         } footer: {
             nativeReasoningFeedbackLine
         }
-        .sensoryFeedback(.selection, trigger: nativeIndex)
+        .cyHaptic(.selection, trigger: nativeIndex)
     }
 
     func nativeSortArrow(_ symbol: String, label: LocalizedStringKey, disabled: Bool, action: @escaping () -> Void) -> some View {
@@ -289,7 +289,7 @@ extension PlayKitScreen {
         } footer: {
             nativeReasoningFeedbackLine
         }
-        .sensoryFeedback(.selection, trigger: nativePlacement)
+        .cyHaptic(.selection, trigger: nativePlacement)
     }
 
     /// MP `ma__c0…c5` pair colours (`CYSortKitPalette.matchPairs`), one per pair in turn; `--sub` at half strength
@@ -332,7 +332,7 @@ extension PlayKitScreen {
                     .accessibilityIdentifier("playkit.classify.bin." + bin.id)
                 }
             }
-            .sensoryFeedback(.selection, trigger: nativePlacement)
+            .cyHaptic(.selection, trigger: nativePlacement)
         }
         ForEach(nativeBins) { bin in
             let placed = items.filter { placement[$0.id] == bin.id }
@@ -471,7 +471,7 @@ extension PlayKitScreen {
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("playkit.bingo.filledCount")
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: board.completedLines.count + (full ? 1 : 0)) { old, new in new > old }
+        .cyHaptic(.impactMedium, trigger: board.completedLines.count + (full ? 1 : 0), where: CYHapticTransition.increased)
     }
 
     /// MP cell: how it lights (default 走到即亮); a scan cell (how mentions 扫码) shows the QR glyph, others the play glyph.
@@ -653,7 +653,7 @@ extension PlayKitScreen {
                 }
             }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: claimed, condition: CYHapticTransition.turnedOn)
+        .cyHaptic(.impactMedium, trigger: claimed, where: CYHapticTransition.turnedOn)
     }
 
     var nativeSlowTaskSubmit: NativeGameSubmit? {
@@ -728,7 +728,7 @@ extension PlayKitScreen {
                 }
             }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: giveUps)
+        .cyHaptic(.impactMedium, trigger: giveUps)
         .onAppear { seed() }
         // MP observer: a new `elapsedSeconds` from the server re-seeds the clock.
         .onChange(of: segment["elapsedSeconds"].integer) { _, _ in seed() }

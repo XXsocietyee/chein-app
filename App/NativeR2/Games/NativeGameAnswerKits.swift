@@ -87,7 +87,7 @@ extension PlayKitScreen {
             }
             // G8: MP F04 — after a judged wrong single pick nothing stays picked (the wrong one stays red) and
             // 确认选择 waits for a new pick; the player may still pick the same one again on purpose.
-            .sensoryFeedback(.selection, trigger: selected)
+            .cyHaptic(.selection, trigger: selected)
             .onChange(of: raw["attempts"].integer ?? 0) { old, next in
                 if !multi, next > old, raw["passed"].bool != true { selected = [] }
             }
@@ -310,7 +310,7 @@ extension PlayKitScreen {
                 Text(verbatim: question)
             }
         }
-        .sensoryFeedback(.selection, trigger: selected)
+        .cyHaptic(.selection, trigger: selected)
         if let reveal = nativePredictReveal(mine: mine) {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
@@ -430,7 +430,7 @@ extension PlayKitScreen {
                     .disabled(!enabled)
                     .accessibilityIdentifier("nativeGames.estimate.stepper")
                 }
-                .sensoryFeedback(.selection, trigger: nativeIndex)
+                .cyHaptic(.selection, trigger: nativeIndex)
             } else {
                 Section { Text("playkit.configurationInvalid") }
             }
@@ -445,7 +445,7 @@ extension PlayKitScreen {
                     .foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("playkit.estimate.retry")
             }
-            .sensoryFeedback(.error, trigger: raw["attempts"].integer ?? 0, condition: CYHapticTransition.increased)
+            .cyHaptic(.error, trigger: raw["attempts"].integer ?? 0, where: CYHapticTransition.increased)
         }
         // Read only the current accepted node projection, with no cached tier.
         if model.isCurrent, !["stale", "disabled"].contains(model.phase), let resultKey = projection.estimateResultKey {
@@ -513,7 +513,7 @@ extension PlayKitScreen {
                 ForEach(projection.options) { option in nativePriceOption(option, result: result) }
             }
         }
-        .sensoryFeedback(.selection, trigger: selected)
+        .cyHaptic(.selection, trigger: selected)
     }
 
     /// MP `name || '图 ' + (i + 1)`: the item id is never shown as a name.
@@ -717,7 +717,7 @@ extension PlayKitScreen {
             if projection.title.isEmpty { Text("playkit.profile.formTitle") } else { Text(verbatim: projection.title) }
         }
         .accessibilityIdentifier("playkit.profile.summary")
-        .sensoryFeedback(.selection, trigger: profileStep)
+        .cyHaptic(.selection, trigger: profileStep)
         // MP `pf__progress`: 上一题 sits between the register card and the question (step / total is the shell HUD).
         if !done, step > 0 {
             Section {
@@ -948,7 +948,7 @@ extension PlayKitScreen {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: struck)
+        .cyHaptic(.selection, trigger: struck)
         .onAppear { struck = Self.memory[strikeKey] ?? [] }
         .onChange(of: strikeKey) { _, next in struck = Self.memory[next] ?? []; closedHotRule = nil }
         .onChange(of: lastRule) { _, _ in closedHotRule = nil }

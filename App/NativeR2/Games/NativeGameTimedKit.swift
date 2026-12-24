@@ -176,7 +176,7 @@ import SwiftUI
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("playkit.challenge.countIn")
             }
-            .sensoryFeedback(.impact(weight: .light), trigger: countIn)
+            .cyHaptic(.impactLight, trigger: countIn)
         }
         if kind == .typeIn, terminalSkin {
             terminalSection
@@ -292,8 +292,8 @@ import SwiftUI
             .accessibilityAction { stopwatchStop() }
             .accessibilityValue(stopwatchStageSpoken == nil ? clockAccessibilityValue : Text(verbatim: ""))
             .accessibilityLabel(stopwatchStageSpoken ?? Text(kind == .stopwatch && running && elapsed >= 1000 ? "playkit.stopwatch.hidden" : "playkit.challenge.clock"))
-            .sensoryFeedback(.impact(weight: .medium), trigger: timing.phase == .running, condition: CYHapticTransition.isOn)
-            .sensoryFeedback(trigger: timing.phase == .measured, measuredFeedback)
+            .cyHaptic(.impactMedium, trigger: timing.phase == .running, where: CYHapticTransition.isOn)
+            .onChange(of: timing.phase == .measured) { old, now in measuredHaptic(old, now)?.play() }
             if !validConfiguration {
                 CYEmptyState(systemImage: "exclamationmark.triangle", "playkit.configurationInvalid")
             }
@@ -335,8 +335,8 @@ import SwiftUI
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.impact(weight: .heavy), trigger: go, condition: CYHapticTransition.isOn)
-            .sensoryFeedback(.error, trigger: reaction.phase == .early, condition: CYHapticTransition.turnedOn)
+            .cyHaptic(.impactHeavy, trigger: go, where: CYHapticTransition.isOn)
+            .cyHaptic(.error, trigger: reaction.phase == .early, where: CYHapticTransition.turnedOn)
             .disabled(!enabled || reaction.phase == .measured)
             .accessibilityLabel(reactionAccessibilityLabel)
             .accessibilityIdentifier("playkit.reaction.target")
@@ -808,7 +808,8 @@ import SwiftUI
 
 private extension NativeGameTimedKit {
     /// Typed haptic: a measured stopwatch plays warning when it missed the window, success otherwise.
-    func measuredFeedback(_ old: Bool, _ now: Bool) -> SensoryFeedback? {
+    /// Played through `HapticsService` (`CYHaptics.play`), so the in-app haptics setting applies.
+    func measuredHaptic(_ old: Bool, _ now: Bool) -> CYHaptics? {
         guard now else { return nil }
         return stopwatchOutcome == false ? .warning : .success
     }

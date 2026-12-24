@@ -174,8 +174,8 @@ import UIKit
             .gesture(tearGesture, including: torn || printing ? .subviews : .all)
             .listRowBackground(CYChanceKitPalette.slipPaper)
             .accessibilityIdentifier("playkit.dailySign.ticket")
-            .sensoryFeedback(.success, trigger: stage >= 1, condition: CYHapticTransition.turnedOn)
-            .sensoryFeedback(.impact(weight: .medium), trigger: torn, condition: CYHapticTransition.turnedOn)
+            .cyHaptic(.success, trigger: stage >= 1, where: CYHapticTransition.turnedOn)
+            .cyHaptic(.impactMedium, trigger: torn, where: CYHapticTransition.turnedOn)
             .onChange(of: claimed, initial: true) { _, next in if next { renderShareImage() } }
         } footer: {
             // MP `ds__hint`: 出票中 → 按住小票，往下拉 (+ 撕不下来？点这里) → 刮开今日签文 → nothing once revealed.
