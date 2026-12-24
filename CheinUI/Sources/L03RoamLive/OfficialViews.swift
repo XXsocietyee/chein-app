@@ -363,7 +363,9 @@ struct OfficialRoutePage: View {
 
     private var alongButton: some View {
         L03R4Dock {
-            CheinButton(L03Text.along.text(lang)) {
+            // The live walk takes no route yet: in the app the button only promises the walk (开始漫游); the sample keeps
+            // the HTML's 沿这条线路漫游. Back to the HTML's words once the walk follows a route.
+            CheinButton((L03Wire.data != nil ? L03Text.start : L03Text.along).text(lang)) {
                 chrome.routeID = route.id
                 chrome.go(CheinLink.to("roam-start"), params: ["id": route.id])
             }

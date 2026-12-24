@@ -893,7 +893,8 @@ struct RoamNearbyPage: View {
                 applySheet(team)
             }
         case .fail:
-            L03NearbyFailSheet(onBuy: {
+            // The live nearby read names no activity: no 去买票 without an activity id.
+            L03NearbyFailSheet(canBuy: !isLive, onBuy: {
                 sheet = nil
                 chrome.go(CheinLink.to("activity-detail"))
             }, onClose: { sheet = nil })
@@ -911,6 +912,8 @@ struct RoamNearbyPage: View {
             busy: joining || withdrawing,
             // Live has no withdraw call on this page yet; the pending note and its foot line still show.
             canWithdraw: !isLive,
+            // L03LiveTeam has no activity id: 去买这场的票 would open activity-detail without one.
+            canBuyTicket: !isLive,
             onPrimary: { joinPrimary(team, mode: mode) },
             onWithdraw: { withdraw(team) },
             onReport: {
