@@ -179,7 +179,9 @@ public enum CheinSessionPage {
         "club-roles", "club-notify", "club-badges", "publish-topic", "topic-merchant-info", "topic-merchant-apply",
         "club-edit", "club-ai-plan", "club-group-code", "onb-stamp",
         // The route's own edit detail (`topicId`, the same path as publish-topic); without an id, 我的项目.
-        "project-edit"
+        "project-edit",
+        // A new template, or one of the author's own read into the form (`id` + `scope=my`).
+        "template-editor"
     ]
 
     /// The page id's own old screen, or nil when its native page reads live data (only for a page opened as

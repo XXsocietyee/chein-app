@@ -70,9 +70,12 @@ struct TemplateEditorScreen: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var photoTarget: EditorPhotoTarget?
     private var liveBuild: Bool { CheinData.resolve(L18PublishData.self) != nil }
-    /// Live, opened from a story: parts the server's template has no place for (优惠券, tools other than 语音讲解,
-    /// 备用答案, 题干音频) are not offered; the save's own check stays as a safety net.
+    /// Live, opened from a story: the template is kept for that stop only (no library line, a local copy of the form).
+    /// Parts the server's template has no place for (优惠券, tools, 语音讲解, 备用答案, 题干音频, hints off 定位到达, 说明 of
+    /// the default games) are not offered in any live entry (`liveBuild`); the save's own check stays as a safety net.
     private var storyLive: Bool { liveBuild && fromStory }
+    /// Live: one of the author's own templates, read into the form (`l18LoadTemplate`), then saved as an update.
+    private let editID: Int?
     /// Live: the signed-in account the local copy belongs to.
     private var account: String? { liveBuild ? CheinData.resolve(Studio2Account.self)?.id() : nil }
     @State private var restored = false
@@ -87,10 +90,12 @@ struct TemplateEditorScreen: View {
     @Environment(\.l18PopAction) private var popAction
     @Environment(\.l18TemplateCreated) private var templateCreated
 
-    init(state: String, from: String = "") {
+    init(state: String, from: String = "", editID: Int? = nil) {
         self.state = state
         self.fromStory = from == "story"
-        _live = State(initialValue: state)
+        let editing: Bool = editID != nil && state == "normal" && CheinData.resolve(L18PublishData.self) != nil
+        self.editID = editing ? editID : nil
+        _live = State(initialValue: editing ? "loading" : state)
         _draft = State(initialValue: EditorDraft.seeded(state))
     }
 
@@ -206,6 +211,7 @@ struct TemplateEditorScreen: View {
             await openFreshPicker()
         }
         .task { if liveBuild, serverCats.isEmpty { await loadCategories() } }
+        .task { await loadOwnTemplate() }
         .onAppear(perform: restoreLocalCopy)
         .onChange(of: draft) { _, now in
             // Live: every change is kept on this device until the server confirmed the save.
@@ -329,7 +335,7 @@ struct TemplateEditorScreen: View {
             if !draft.game.isEmpty {
                 sectionHead(CheinCopy(zh: "玩法设置", en: "Gameplay settings"))
                 VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                    EditorGameSettings(draft: $draft, error: errors["finish"], text: { text($0, limit: $1, clear: $2) }, number: { text($0, limit: $1, digits: true, clear: $2) }, int: { int($0) }, flag: { flag($0) }, choose: { overlay = .choice($0) }, dirty: { touch(); errors["finish"] = nil }, note: { report($0) }, storyLive: storyLive)
+                    EditorGameSettings(draft: $draft, error: errors["finish"], text: { text($0, limit: $1, clear: $2) }, number: { text($0, limit: $1, digits: true, clear: $2) }, int: { int($0) }, flag: { flag($0) }, choose: { overlay = .choice($0) }, dirty: { touch(); errors["finish"] = nil }, note: { report($0) }, storyLive: liveBuild)
                     if errors["finish"] != nil, !draft.game.isEmpty { L18ErrorLine(copy: zh(errors["finish"]!)) }
                     if draft.game == "qaText" || draft.game == "qaPick" { mediaRow }
                 }
@@ -430,7 +436,7 @@ struct TemplateEditorScreen: View {
                 }
                 .buttonStyle(L18PressStyle())
                 .accessibilityLabel(Text(CheinCopy(zh: draft.qImg.isEmpty ? "上传题干配图" : "删除题干配图", en: draft.qImg.isEmpty ? "Upload question image" : "Delete question image").text(lang)))
-                if !storyLive {
+                if !liveBuild {
                     Button {
                         draft.qAudio.toggle()
                         touch()
@@ -756,14 +762,14 @@ struct TemplateEditorScreen: View {
                         .l18Card()
                     }
                     // From a story with live data hints are kept only on a location node (定位到达).
-                    if draft.modules.contains("finish"), !draft.game.isEmpty, !storyLive || draft.join == "gps" {
+                    if draft.modules.contains("finish"), !draft.game.isEmpty, !liveBuild || draft.join == "gps" {
                         sectionHead(CheinCopy(zh: "提示", en: "Hint"))
                         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
                             L18ToggleRow(title: CheinCopy(zh: "提示", en: "Hint"), subtitle: CheinCopy(zh: "玩家卡住时可以看", en: "Players can look here when stuck"), isOn: flag(\.hint))
                             if draft.hint {
                                 EditorLine(text: text(\.hint1), placeholder: CheinCopy(zh: "一级提示，如：留意脚下的石板", en: "A first-level hint, e.g. watch the stone slabs underfoot"), label: CheinCopy(zh: "一级提示", en: "First hint"))
                                 EditorLine(text: text(\.hint2), placeholder: CheinCopy(zh: "二级提示（可选）", en: "Second-level hint (optional)"), label: CheinCopy(zh: "二级提示", en: "Second hint"))
-                                if !storyLive {
+                                if !liveBuild {
                                     EditorLine(text: text(\.hint3), placeholder: CheinCopy(zh: "备用答案，卡住时直接给出", en: "Backup answer, shown directly when stuck"), label: CheinCopy(zh: "备用答案", en: "Backup answer"))
                                 }
                             }
@@ -772,7 +778,7 @@ struct TemplateEditorScreen: View {
                     }
                     if draft.modules.contains("reward") { rewardSection.transition(.l18TplInsert) }
                     // From a story with live data no audio is sent (语音讲解 has no upload here): no tool section.
-                    if !storyLive {
+                    if !liveBuild {
                     sectionHead(CheinCopy(zh: "互动工具", en: "Interactive tools")).id("voice")
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(draft.tools, id: \.self) { key in
@@ -826,8 +832,8 @@ struct TemplateEditorScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             sectionHead(CheinCopy(zh: "完成奖励", en: "Completion reward"), remove: "reward").id("reward")
             VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-                if !storyLive { L18ToggleRow(title: CheinCopy(zh: "优惠券", en: "Coupon"), isOn: flag(\.rwCoupon, clear: "reward")) }
-                if draft.rwCoupon, !storyLive {
+                if !liveBuild { L18ToggleRow(title: CheinCopy(zh: "优惠券", en: "Coupon"), isOn: flag(\.rwCoupon, clear: "reward")) }
+                if draft.rwCoupon, !liveBuild {
                     Button { overlay = .choice("coupon") } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -895,7 +901,7 @@ struct TemplateEditorScreen: View {
 
     @ViewBuilder
     private var addModuleButton: some View {
-        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) && !(storyLive && $0.key == "voice") }
+        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) && !(liveBuild && $0.key == "voice") }
         if draft.modules.isEmpty {
             VStack(spacing: CheinSpace.cardGap) {
                 Image(systemName: "tray").font(.chein(.title2)).foregroundStyle(CheinColor.textSecondary).frame(width: CheinHit.minimum, height: CheinHit.minimum)
@@ -936,8 +942,9 @@ struct TemplateEditorScreen: View {
                 .frame(maxWidth: .infinity)
                 Button { openPreview(game: draft.game, start: "arrival") } label: {
                     HStack(spacing: CheinRadius.s) {
-                        // Prototype `.topic-template-pt-sum img`: 72 × 72, radius 12, the cover or game-detail-observation.
-                        EditorPicture(path: draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover)
+                        // Prototype `.topic-template-pt-sum img`: 72 × 72, radius 12, the cover; the sample picture only on the
+                        // review host (a live template without a cover shows the empty tile).
+                        EditorPicture(path: draft.cover.isEmpty && CheinData.showsSample("template-editor") ? EditorPictures.fallbackCover : draft.cover)
                             .frame(width: CheinSpace.rowHeight + 10, height: CheinSpace.rowHeight + 10)
                             .background(CheinColor.secondaryFill)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -1093,6 +1100,10 @@ struct TemplateEditorScreen: View {
     private func reload() {
         guard !reloading else { return }
         reloading = true
+        if editID != nil {
+            Task { @MainActor in await loadOwnTemplate() }
+            return
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 900_000_000)
             guard reloading, live == "error" else { return }
@@ -1294,7 +1305,7 @@ struct TemplateEditorScreen: View {
         pickerSheet(L18SheetHeader(title: CheinCopy(zh: "互动工具", en: "Interactive tools"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 L18Flow(spacing: CheinRadius.xs) {
-                    ForEach(storyLive ? EditorGames.tools.filter { $0.key == "voice" } : EditorGames.tools) { tool in
+                    ForEach(liveBuild ? EditorGames.tools.filter { $0.key == "voice" } : EditorGames.tools) { tool in
                         let on = draft.tools.contains(tool.key)
                         Button { toggleTool(tool) } label: {
                             HStack(spacing: 6) {
@@ -1405,7 +1416,7 @@ struct TemplateEditorScreen: View {
     }
 
     private var addSheet: some View {
-        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) && !(storyLive && $0.key == "voice") }
+        let left = EditorGames.modules.filter { !draft.modules.contains($0.key) && !(liveBuild && $0.key == "voice") }
         return pickerSheet(L18SheetHeader(title: CheinCopy(zh: "添加模块", en: "Add module"), complete: true, missing: L18Copy.gotIt, onClose: { overlay = nil }, onConfirm: { overlay = nil })) {
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 if left.isEmpty {
@@ -2081,7 +2092,7 @@ struct TemplateEditorScreen: View {
         case "join":
             draft.join = key
             // Hints are kept only on a location node; from a story with live data their section goes with it.
-            if storyLive, key != "gps" { draft.hint = false }
+            if liveBuild, key != "gps" { draft.hint = false }
         case "roll": draft.roll = key
         case "tries": draft.tries = Int(key) ?? 0
         case "reveal": draft.reveal = key
@@ -2552,6 +2563,33 @@ struct TemplateEditorScreen: View {
 
     private func gameTabIndex(_ key: String) -> Int {
         EditorGames.tabs.firstIndex { tab in tab.items.contains { $0.key == key } } ?? 0
+    }
+
+    /// Live, editing one of the author's own templates: the server's template into the form. A failed read is the
+    /// page's error state (重新加载 reads again); another account's template its no-access state.
+    private func loadOwnTemplate() async {
+        guard let editID, let data = CheinData.resolve(L18PublishData.self) else { return }
+        guard data.l18SignedIn else {
+            reloading = false
+            live = "signed-out"
+            return
+        }
+        live = "loading"
+        let result: L18TemplateLoadResult = await data.l18LoadTemplate(id: editID, visit: visit)
+        reloading = false
+        switch result {
+        case .loaded(let form):
+            draft = EditorDraft(wire: form)
+            dirty = false
+            errors = [:]
+            live = "normal"
+        case .signedOut:
+            live = "signed-out"
+        case .notOwn:
+            live = "load-access"
+        case .failed:
+            live = "error"
+        }
     }
 
     private func liveGate() {
@@ -3088,7 +3126,7 @@ private struct EditorPreview: View {
             // Prototype `.topic-template-pt-pvcover`: 16:10, radius 22, the cover or game-detail-observation.
             Color.clear
                 .aspectRatio(16 / 10, contentMode: .fit)
-                .overlay { EditorPicture(path: draft.cover.isEmpty ? EditorPictures.fallbackCover : draft.cover) }
+                .overlay { EditorPicture(path: draft.cover.isEmpty && CheinData.showsSample("template-editor") ? EditorPictures.fallbackCover : draft.cover) }
                 .background(CheinColor.secondaryFill)
                 .clipShape(CheinRadius.continuous(CheinRadius.card))
             L18Label(copy: CheinCopy(zh: "你已抵达", en: "You've arrived"), style: .caption, weight: .semibold, color: CheinColor.success)
@@ -3746,6 +3784,61 @@ private struct EditorDraft: Equatable, Codable {
         draft.present = "inline"
         draft.modules = ["finish", "reward"]
         return draft
+    }
+}
+
+extension EditorDraft {
+    /// One of the author's own templates as the form (`l18LoadTemplate`): the reverse of `wire`.
+    init(wire form: L18TemplateDraft) {
+        self.init()
+        title = form.title
+        cover = form.cover
+        desc = form.highlights
+        cats = form.categories + form.categoryIDs.map { "cat:\($0)" }
+        materials = form.materials
+        rules = form.rules.isEmpty ? [EditorRule()] : form.rules.map { EditorRule(text: $0) }
+        modules = form.modules
+        game = form.game
+        present = form.present
+        join = form.join
+        scanReply = form.scanReply
+        scanText = form.scanText
+        q = form.question
+        a = form.answer
+        opts = form.options.isEmpty ? [EditorOption(), EditorOption()] : form.options.map { EditorOption(text: $0.text, ok: $0.correct) }
+        qImg = form.questionImage
+        qAudio = form.questionAudio
+        shot = form.photoPrompt
+        dc = form.dc
+        bonus = form.bonus
+        roll = form.roll
+        tier = form.tier
+        okText = form.passText
+        badText = form.failText
+        heads = form.heads
+        tails = form.tails
+        faces = form.faces
+        cards = form.cards
+        guess = form.guess
+        fbPass = form.feedbackPass
+        fbFail = form.feedbackFail
+        fbPassText = form.feedbackPassText
+        fbFailText = form.feedbackFailText
+        beats = form.beats.isEmpty ? [EditorBeat()] : form.beats.map { EditorBeat(text: $0.text, tag: $0.tag, images: $0.images) }
+        rwCoupon = form.rewardCoupon
+        coupon = form.coupon
+        rwMedal = form.rewardMedal
+        medalImg = form.medalImage
+        medalName = form.medalName
+        medalStyle = form.medalStyle
+        voice = form.voice
+        tries = form.tries
+        reveal = form.revealAnswer ? "yes" : "no"
+        hint = form.hints
+        hint1 = form.hint1
+        hint2 = form.hint2
+        hint3 = form.hint3
+        tools = form.tools
     }
 }
 

@@ -138,10 +138,22 @@ public struct L18PublishScreen: View {
             if pageID == "template-editor", params["from"] == "story" {
                 // 创建玩法 from a story: the native editor saves (`l18SaveTemplate`) and hands the template back.
                 TemplateEditorScreen(state: state, from: "story")
+            } else if pageID == "template-editor", CheinData.resolve(L18PublishData.self) != nil,
+                      let editID = L18PublishScreen.ownTemplateID(params) {
+                // Editing one of the author's own templates: read into the native form (`l18LoadTemplate`); the save
+                // sends back what the form changed and every other field as the server had it.
+                TemplateEditorScreen(state: state, editID: editID)
+            } else if CheinData.resolve(L18PublishData.self) != nil, !L18PublishScreen.adoptsTemplate(params) {
+                // A new template (我的模板, 发布 › 模板): the approved intro, then the native editor (人数 and 时长 are no
+                // longer asked, owner 2026-10-10).
+                if pageID == "publish-template" {
+                    PublishTemplateScreen(state: state)
+                } else {
+                    TemplateEditorScreen(state: state)
+                }
             } else if let sessionPage, CheinData.resolve(L18PublishData.self) != nil,
                let path = CheinSessionPage.path(for: "publish-template") {
-                // Every other entry keeps the app's authoring flow, which publishes with the server's categories,
-                // 人数 and 时长 (the native form has no place for 人数 / 时长 yet).
+                // A copy of a library template (`from`) or an imported game (`game`) keeps the app's adoption flow.
                 sessionPage(path).id(path)
             } else if pageID == "publish-template" {
                 PublishTemplateScreen(state: state)
@@ -211,6 +223,20 @@ public struct L18PublishScreen: View {
 }
 
 extension L18PublishScreen {
+    /// `template-editor` for one of the author's own templates: `id` (digits, or a lane id such as `live-template-12`)
+    /// with `scope=my`. Nil for anything else.
+    static func ownTemplateID(_ params: [String: String]) -> Int? {
+        guard params["scope"] == "my", params["from"] == nil, let raw = params["id"]?.trimmingCharacters(in: .whitespaces) else { return nil }
+        if let value = Int(raw), value > 0 { return value }
+        guard raw.hasPrefix("live-"), let last = raw.split(separator: "-").last, let value = Int(last), value > 0 else { return nil }
+        return value
+    }
+
+    /// A template made from another one (`from` a library template, `copy`) or from an imported game (`game`).
+    static func adoptsTemplate(_ params: [String: String]) -> Bool {
+        params["from"] != nil || params["copy"] != nil || params["game"] != nil
+    }
+
     /// The route `project-edit` opens with live data: `topicId`, a numeric `id`, or a 我的项目 lane id
     /// (`live-topic-12`). Nil for anything else.
     static func editTopicID(_ params: [String: String]) -> Int? {

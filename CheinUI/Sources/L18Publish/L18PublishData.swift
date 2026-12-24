@@ -112,6 +112,21 @@ public protocol L18PublishData: AnyObject {
 
     /// The editor visit ended; what the provider kept for it is dropped.
     func l18EndTemplateVisit(_ visit: UUID)
+
+    /// One of the author's own templates as the form (`api/template/author-myinfo`, my scope), for editing in this
+    /// `visit`. The provider keeps the template as the server sent it; a save of the visit then sends back only what
+    /// the form changed, and every field the form doesn't show unchanged.
+    func l18LoadTemplate(id: Int, visit: UUID) async -> L18TemplateLoadResult
+}
+
+/// Reading one of the author's own templates into the 创建玩法 form.
+public enum L18TemplateLoadResult: Sendable, Equatable {
+    case loaded(L18TemplateDraft)
+    case signedOut
+    /// Not one of this account's templates (or no longer there).
+    case notOwn
+    /// No readable answer.
+    case failed
 }
 
 /// How the editor saves: from a story (`from=story`, MP `from=fabu`), or from the games section.
@@ -313,6 +328,8 @@ extension L18PublishData {
     }
     /// Leaving the editor: what the provider kept for the visit is dropped.
     public func l18EndTemplateVisit(_ visit: UUID) {}
+    /// Conformers without a template read open nothing.
+    public func l18LoadTemplate(id: Int, visit: UUID) async -> L18TemplateLoadResult { .failed }
     public func l18MerchantEditSeed(registrationID: Int) async -> CheinLoad<L18MerchantEditSeed> { .empty }
     public func l18SubmitMerchantEdit(registrationID: Int, draft: L18MerchantApplyDraft) async -> L18MerchantApplyResult {
         .failed(message: nil)
