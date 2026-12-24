@@ -148,9 +148,8 @@ struct InvitePage: View {
                 if L16Live.data != nil, state == "normal" { liveTick += 1 } else { phase = "normal" }
             }
         case "empty":
-            // trust.js `ui.artEmpty`: the two-layer empty illustration and one line, no action. Asset request:
-            // empty_state_bg / empty_state_figure are not in CheinAssets yet, so a symbol tile stands in.
-            L16ComplStateBox(symbol: "person.2.fill", title: CheinCopy(zh: "还没有人接受你的邀请", en: "Nobody has accepted your invite yet"))
+            // trust.js `ui.artEmpty`: the two-layer empty drawing and one line, no action.
+            CheinEmptyArt(CheinCopy(zh: "还没有人接受你的邀请", en: "Nobody has accepted your invite yet").text(lang))
         case "normal", "pending-sync":
             L16Arrive(index: 0) { summary }
             ForEach(Array(months.enumerated()), id: \.element.id) { offset, month in

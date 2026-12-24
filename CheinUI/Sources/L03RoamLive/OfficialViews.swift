@@ -40,7 +40,8 @@ struct OfficialRoutesPage: View {
                     }
                 }
             } else if shown == "empty" {
-                L03StateBox(symbol: "tray", title: L03Text.noRoutes.text(lang))
+                // roam.js 395 `xcxArt`: the empty drawing and one line.
+                CheinEmptyArt(L03Text.noRoutes.text(lang))
             } else {
                 list
             }
@@ -302,9 +303,8 @@ struct OfficialRoutePage: View {
                     }
                 }
             } else if shown == "notfound" {
-                L03StateBox(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: L03Text.gone.text(lang), actionTitle: L03OfficialFixture.otherRoutes.text(lang)) {
-                    chrome.pop()
-                }
+                // roam.js 418 `xcxArt`: the empty drawing and one line, no action (the system back leaves).
+                CheinEmptyArt(L03Text.gone.text(lang))
             } else {
                 detail
             }

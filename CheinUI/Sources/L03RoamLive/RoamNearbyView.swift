@@ -537,10 +537,9 @@ struct RoamNearbyPage: View {
     @ViewBuilder private var strip: some View {
         if stripTeams.isEmpty {
             VStack(spacing: 6) {
-                // Prototype `.xcxn-empty img`: assets/xcx/empty_state_figure.svg, rasterised into CheinAssets.
-                CheinPicture("empty/empty_state_figure.png", mode: .fit)
+                // Prototype `.xcxn-empty img`: assets/xcx/empty_state_figure.svg alone, drawn as vectors.
+                CheinVectorArt("empty/empty_state_figure.svg")
                     .frame(width: 132, height: 120)
-                    .accessibilityHidden(true)
                 Text(L03Text.noNodes.text(lang))
                     .font(.chein(.footnote, weight: .semibold))
                     .foregroundStyle(CheinColor.textSecondary)

@@ -95,5 +95,56 @@ class StampAndSheets(unittest.TestCase):
         self.assertNotIn("if sheetKind(sheet) == .tall { Spacer() }", shell)
 
 
+class EmptyDrawing(unittest.TestCase):
+    """ui-1 point 7: the HTML's empty drawing (`xcxArt`, `ui.artEmpty`) as vectors from CheinAssets."""
+
+    ASSETS = S / "CheinAssets/assets/empty"
+
+    def test_the_two_drawings_are_bundled_as_the_prototype_has_them(self):
+        for name in ("empty_state_bg.svg", "empty_state_figure.svg"):
+            path = self.ASSETS / name
+            with self.subTest(file=name):
+                self.assertTrue(path.exists())
+                self.assertLess(path.stat().st_size, 48_000)
+        self.assertFalse((self.ASSETS / "empty_state_figure.png").exists())
+
+    def test_the_reader_understands_every_command_the_drawings_use(self):
+        # CheinVectorFile.path reads M L H V C Z (absolute and relative); anything else would cut a shape short.
+        for name in ("empty_state_bg.svg", "empty_state_figure.svg"):
+            text = (self.ASSETS / name).read_text(encoding="utf-8")
+            self.assertRegex(text, r' viewBox="0 0 [0-9.]+ [0-9.]+"')
+            paths = re.findall(r"<path\b[^>]*>", text)
+            self.assertTrue(paths, name)
+            for tag in paths:
+                data = re.search(r' d="([^"]*)"', tag).group(1)
+                fill = re.search(r' fill="([^"]*)"', tag).group(1)
+                with self.subTest(file=name):
+                    self.assertLessEqual(set(re.findall(r"[A-DF-Za-df-z]", data)), set("MLHVCZmlhvcz"))
+                    self.assertRegex(fill, r"^(#[0-9A-Fa-f]{6}|white|black)$")
+                    # Numbers the scanner reads: optional sign, digits with at most one dot, optional exponent.
+                    for token in re.split(r"[MLHVCZmlhvcz ,]+", data):
+                        if token:
+                            self.assertRegex(token, r"^(-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?)+$")
+
+    def test_the_kit_views_and_their_places(self):
+        kit = read("CheinAssets/CheinVectorArt.swift")
+        for name in ("public struct CheinVectorArt: View", "public struct CheinEmptyFigure: View", "public struct CheinEmptyArt: View"):
+            self.assertIn(name, kit)
+        self.assertIn("private var scale: CGFloat { typeSize.isAccessibilitySize ? 0.6 : 1 }", kit)
+        self.assertIn('.target(name: "CheinAssets", dependencies: ["CheinDesign"]', (ROOT / "CheinUI/Package.swift").read_text(encoding="utf-8"))
+        places = {
+            "L04Passport/HistoryPage.swift": "CheinEmptyArt(L04Copy.noHistory.text(lang), actionTitle: L04Copy.firstRoam.text(lang))",
+            "L03RoamLive/OfficialViews.swift": "CheinEmptyArt(L03Text.noRoutes.text(lang))",
+            "L16Growth/InvitePage.swift": 'CheinEmptyArt(CheinCopy(zh: "还没有人接受你的邀请"',
+            "L04Passport/ToolsPages.swift": "CheinEmptyFigure()",
+            "L05Journey/AlbumParity.swift": "CheinEmptyFigure(width: figureWidth, height: figureHeight)",
+            "L03RoamLive/RoamNearbyView.swift": 'CheinVectorArt("empty/empty_state_figure.svg")',
+        }
+        for rel, line in places.items():
+            with self.subTest(file=rel):
+                self.assertIn(line, read(rel))
+        self.assertIn("CheinEmptyArt(L03Text.gone.text(lang))", read("L03RoamLive/OfficialViews.swift"))
+
+
 if __name__ == "__main__":
     unittest.main()

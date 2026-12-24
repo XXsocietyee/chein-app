@@ -634,15 +634,9 @@ struct GoalsPage: View {
                     goalCard(goal)
                 }
                 if listed.isEmpty && mode != "loading" && mode != "error" && mode != "signed-out" {
-                    // `xcxArt`: the figure (168 × 150) over one 15 pt semibold line, on the page — not in a card.
-                    // Kit/asset request: empty_state_figure.svg is not in CheinAssets yet, a symbol stands in.
+                    // `xcxArt` (tools.js 78): the kit's drawing (168 × 150) over one 15 pt semibold line, on the page.
                     VStack(spacing: 18) {
-                        Image(systemName: "figure.walk.motion")
-                            .font(.chein(.largeTitle))
-                            .imageScale(.large)
-                            .foregroundStyle(CheinColor.textSecondary)
-                            .frame(width: 168, height: 150)
-                            .accessibilityHidden(true)
+                        CheinEmptyFigure()
                         Text(L04Copy.noGoals.text(lang))
                             .font(.chein(.subhead, weight: .semibold))
                             .foregroundStyle(CheinColor.textPrimary)
