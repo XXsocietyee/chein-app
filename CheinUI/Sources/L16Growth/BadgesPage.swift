@@ -192,7 +192,7 @@ struct BadgesPage: View {
         case "error":
             L16BadgeWallStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "勋章没有加载出来", en: "Couldn’t load badges"),
+                title: CheinCopy(zh: "勋章加载失败", en: "Couldn't load badges"),
                 detail: L16Network.detail,
                 actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                 busy: retrying
@@ -200,7 +200,7 @@ struct BadgesPage: View {
         case "partial":
             L16BadgeWallStateBox(
                 symbol: "exclamationmark.triangle",
-                title: CheinCopy(zh: "部分勋章没有加载出来", en: "Some badges didn’t load"),
+                title: CheinCopy(zh: "部分勋章加载失败", en: "Couldn't load some badges"),
                 detail: L16Network.detail,
                 actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                 busy: retrying

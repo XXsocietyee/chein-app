@@ -55,7 +55,7 @@ enum L13Copy {
     static let noPermDetail = CheinCopy(zh: "切换到玩家身份后查看", en: "Switch to a player identity to view orders")
     static let myProjects = CheinCopy(zh: "去我的项目", en: "Go to my projects")
     static let loadFailed = CheinCopy(zh: "订单加载失败", en: "Couldn't load order")
-    static let loadFailedDetail = CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment.")
+    static let loadFailedDetail = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
     static let emptyTitle = CheinCopy(zh: "还没有城市路线订单", en: "No city route orders yet")
     static let emptyDetail = CheinCopy(zh: "报名活动或购买主题后，订单会出现在这里", en: "Orders appear here after you sign up for an event or buy a theme")
     static let discover = CheinCopy(zh: "去发现城市路线", en: "Discover city routes")
@@ -93,7 +93,7 @@ enum L13Copy {
     static let phoneNumber = CheinCopy(zh: CheinSupportLine.display, en: CheinSupportLine.display)
     static let emailSupport = CheinCopy(zh: "邮箱支持", en: "Email support")
     static let callUnavailable = CheinCopy(zh: "这台设备无法拨号，号码已复制", en: "This device can’t place calls. Number copied")
-    static let complaint = CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")
+    static let complaint = CheinCopy(zh: "投诉建议", en: "Feedback")
     static let complaintDetail = CheinCopy(zh: "提交后可在「我的投诉」查看进度", en: "Track progress in \"My complaints\" after submitting")
 
     static let copyOrder = CheinCopy(zh: "复制订单号", en: "Copy order number")

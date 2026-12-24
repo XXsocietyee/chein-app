@@ -15,7 +15,7 @@ import AVFoundation
     private var deadline: Task<Void, Never>?
     private var ended: (() -> Void)?
     func startAfterExplicitMicrophoneIntent(grants: ShopNPCGrants, onEnded: @escaping () -> Void) throws {
-        guard grants.voiceAllowed, grants.microphone, recorder == nil,
+        guard PlayerLaunch.aiFeaturesEnabled, grants.voiceAllowed, grants.microphone, recorder == nil,
               AVAudioApplication.shared.recordPermission == .granted else { throw ShopNPCFailure.disabled }
         ended = onEnded
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("shop-npc-\(UUID().uuidString).m4a")

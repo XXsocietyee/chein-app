@@ -326,7 +326,7 @@ struct GrowthCenterPage: View {
         } else if phase == "error" {
             L16InlineEmpty(
                 symbol: "wifi.slash",
-                title: CheinCopy(zh: "成长数据没有加载出来", en: "Couldn’t load your growth"),
+                title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                 actionTitle: CheinCopy(zh: "重试", en: "Retry"),
                 busy: true
             ) {
@@ -639,7 +639,7 @@ struct LeaderboardPage: View {
         switch key {
         case "error-net": return CheinCopy(zh: "网络异常", en: "No connection")
         case "error-incomplete": return CheinCopy(zh: "排行榜没有加载完", en: "Board didn’t finish loading")
-        default: return CheinCopy(zh: "排行榜没有加载出来", en: "Couldn’t load the board")
+        default: return CheinCopy(zh: "加载失败", en: "Couldn't load")
         }
     }
 

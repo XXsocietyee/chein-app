@@ -61,7 +61,7 @@ public enum L16Growth {
         ),
         CheinPageSpec(
             id: "complaint",
-            title: "投诉与建议",
+            title: "投诉建议",
             states: ["normal", "success", "submitting", "failed", "loading", "empty", "error", "signed-out", "no-permission"]
         ),
         CheinPageSpec(

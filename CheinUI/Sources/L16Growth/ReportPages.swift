@@ -1029,7 +1029,7 @@ struct ReportPage: View {
         case "loading":
             L16RepResult(kind: .wait, title: CheinCopy(zh: "正在读取举报原因", en: "Loading report reasons"))
         case "load-failed":
-            L16RepResult(kind: .bad, title: CheinCopy(zh: "暂时无法举报", en: "Can't report right now"), detail: CheinCopy(zh: "举报原因没有加载出来，请检查网络", en: "Report reasons didn't load. Check your network")) {
+            L16RepResult(kind: .bad, title: CheinCopy(zh: "暂时无法举报", en: "Can't report right now"), detail: CheinCopy(zh: "举报原因加载失败，请检查网络", en: "Couldn't load report reasons. Check your connection.")) {
                 L16RepPill(CheinCopy(zh: "重试", en: "Retry").text(lang), busyFor: 0.9) { go("normal") }
                 L16RepPill(CheinCopy(zh: "取消", en: "Cancel").text(lang), kind: .secondary, haptic: .selection) { bus.pop() }
             }
