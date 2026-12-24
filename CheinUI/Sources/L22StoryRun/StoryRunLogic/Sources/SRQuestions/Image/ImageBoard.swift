@@ -87,7 +87,7 @@ public struct QZImageBoard: Equatable, Sendable {
     }
 
     private mutating func open(_ p: QZPoint) {
-        let r = 62.0, roof = max(78, layout.top - 58 - 72); var y = p.y - r - 26, x = p.x
+        let r = 62.0, roof = 78.0; var y = p.y - r - 26, x = p.x
         if y < roof + r { y = roof + r; x += (p.x < layout.width / 2 ? 1 : -1) * smooth(r + 30, r - 30, p.y - y) * (r + 34) }
         lens.toX = min(layout.width - 10 - r * 0.7, max(10 + r * 0.7, x)); lens.toY = y
         if lens.radius < 3 { lens.x = p.x; lens.y = p.y - 10 }

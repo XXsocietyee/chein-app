@@ -165,14 +165,14 @@ export function sorting(heads, items, c) {
     return { lines, width: min(width + 20, max(0, ...lines.map(s => m(s.trim())))) };
   };
   const names = heads.map(h => h.replace(/\s*·\s*/g, '\n')), fold = z => names.map(h => one(h, W / 2 - 63, s => measure(s, z)).lines), tallOf = (l, z) => max(1, ...l.map(x => x.length)) * z * 1.4 + 28, n = max(1, items.length), all = c.bottom - top; let size = items.length < 4 ? 20 : 18, set, total, head = 15, headLines = fold(15), headHeight = tallOf(headLines, 15);
-  for (; ;) { total = Infinity; for (const w of [W - 158, W - 149]) { const next = items.map(t => one(t, w, s => measure(s, size))), s = sum(next.map(x => x.lines.length * size * 1.4)); if (s < total) { set = next; total = s; } } if (headHeight + total + (size > 12 ? 21 : 12) * (n + 1) <= all) break; if (size <= 12 && head > 12) { head -= .5; headLines = fold(head); headHeight = tallOf(headLines, head); } else if (size <= 8) break; else size -= .5; }
+  for (; ;) { total = Infinity; let fits = false; for (const w of [W - 158, W - 149]) { if (fits) break; const next = items.map(t => one(t, w, s => measure(s, size))), s = sum(next.map(x => x.lines.length * size * 1.4)); if (s < total) { set = next; total = s; } fits = headHeight + total + (size > 12 ? 21 : 12) * (n + 1) <= all; } if (fits) break; if (size <= 12 && head > 12) { head -= .5; headLines = fold(head); headHeight = tallOf(headLines, head); } else if (size <= 8) break; else size -= .5; }
   let space = max(6, min(items.length < 4 ? 44 : 32, (all - headHeight - total) / (n + .8)));
   // 放不下：按平时的大小排，纸往上走
   const lean = () => min(...set.map(x => x.lines.length)) * size * 1.4, long = size < 11 || ((size < 12 || head < 15) && lean() + space < 44);
   if (long) { size = items.length < 4 ? 20 : 18; head = 15; headLines = fold(15); headHeight = tallOf(headLines, 15); total = Infinity; for (const w of [W - 158, W - 149]) { const next = items.map(t => one(t, w, s => measure(s, size))), s = sum(next.map(x => x.lines.length)); if (s < total) { set = next; total = s; } } space = max(15, 44 - lean()); }
   let y = top + headHeight + space * .35;
   const rows = set.map(x => { const h = x.lines.length * size * 1.4, r = { lines: x.lines, width: x.width, top: y, bottom: y + h }; y += h + space; return r; });
-  return { left: 24, right: W - 24, middle: W / 2, top, start: top + headHeight, headHeight, headLines, headFont: head, fontSize: size, rows, space, long, ...(end => { const bottom = long ? end + 20 : min(end + max(12, min(20, space * .7)), max(end + 6, c.bottom)), view = long ? min(bottom, c.bottom) : bottom; return { bottom, view, over: max(0, bottom - view) }; })(y - space) };
+  return { left: 24, right: W - 24, middle: W / 2, top, start: top + headHeight, headHeight, headLines, headFont: head, fontSize: size, rows, space, long, ...(end => { const bottom = long ? end + 20 : min(end + max(20, space * .7), max(end + 6, c.bottom)), view = long ? min(bottom, c.bottom) : bottom; return { bottom, view, over: max(0, bottom - view) }; })(y - space) };
 }
 /// 纸走到底时屏幕上的样子（QZSortingLayout.seated）
 export const seated = l => l.over > 0 ? { ...l, bottom: l.view, rows: l.rows.map(r => ({ ...r, top: r.top - l.over, bottom: r.bottom - l.over })) } : l;

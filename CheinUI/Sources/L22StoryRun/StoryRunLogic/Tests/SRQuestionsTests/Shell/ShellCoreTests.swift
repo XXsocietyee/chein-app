@@ -39,7 +39,7 @@ final class QuestionShellCoreTests: XCTestCase {
             if kind != .story {
                 let wrong = s.receive(.verdict(.init(.wrong, reply: "再想想", cooldown: 2)), for: "a", now: 2)
                 XCTAssertTrue(wrong.contains(.erase(requestID: "a")), tag); XCTAssertTrue(wrong.contains(.missed(misses: 1)), tag)
-                XCTAssertEqual(s.messageText(2.1), "", tag + " 先让人看出错，再说话"); XCTAssertEqual(s.messageText(2.71), "再想想", tag)
+                XCTAssertEqual(s.messageText(2.1), "", tag + " 先让人看出错，再说话"); XCTAssertEqual(s.messageText(2.01 + QZShellTime.wrongReplyDelay(kind, s.look)), "再想想", tag)
                 XCTAssertFalse(s.canTouch(3), tag); XCTAssertEqual(s.coolingShare(3), 0.5, accuracy: 0.001, tag)
                 XCTAssertNil(sent(s.handle(.submit(answer), now: 3, id: "c")), tag + " 冷却没完")
                 XCTAssertTrue(s.canTouch(4), tag)
