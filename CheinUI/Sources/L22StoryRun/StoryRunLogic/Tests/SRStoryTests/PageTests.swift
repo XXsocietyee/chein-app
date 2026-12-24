@@ -117,6 +117,16 @@ final class PagePlaceTests: XCTestCase {
         XCTAssertEqual(k.place, was)
         XCTAssertEqual(k.settled(frames: big, rows: 2, line: line, maxOffset: 9999)! + line, big[1].top + 150)
     }
+    /// 没点「出发」就退出：分法按账号和这一局留着，和读到哪分开存。
+    func testSplitIsKept() throws {
+        let name = "split.\(UUID().uuidString)", d = try XCTUnwrap(UserDefaults(suiteName: name)); defer { d.removePersistentDomain(forName: name) }
+        let a = try XCTUnwrap(StoryPlaceScope(account: "甲", run: "1")), b = try XCTUnwrap(StoryPlaceScope(account: "甲", run: "2")), split = RunStats(hp: 5, sta: 8, luck: 1)
+        XCTAssertNil(StorySplitDefaults(d).load(a))
+        StorySplitDefaults(d).save(split, a)
+        XCTAssertEqual(StorySplitDefaults(d).load(a), split); XCTAssertNil(StorySplitDefaults(d).load(b)); XCTAssertNil(StoryPlaceDefaults(d).load(a), "不能当成开场看过了")
+        StorySplitDefaults(d).remove(a); XCTAssertNil(StorySplitDefaults(d).load(a))
+    }
+
     func testAccountsAndRunsStaySeparateAndSurviveRestart() throws {
         let suite = "story-page-\(UUID().uuidString)", d = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { d.removePersistentDomain(forName: suite) }

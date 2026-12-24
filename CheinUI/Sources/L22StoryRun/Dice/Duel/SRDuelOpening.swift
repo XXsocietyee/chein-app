@@ -270,6 +270,7 @@ extension SRDuelDirector {
         let next = SRDeal.move(handle: handle, to: value, stats: now.stats, points: now.bar.points)
         guard next != now.stats else { return }
         deal?.stats = next
+        onSplit(next)
         grains.value?.deal(next, isStill: clock.reduced)
         buzz(web: .barStep)
     }

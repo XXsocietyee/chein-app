@@ -35,6 +35,8 @@ import SwiftUI
     /// 结果交回故事，这一刻故事那一页可以立起来了；这一场还要再淡四成多秒，全收干净叫 onGone。
     var onFinish: (DGReceipt) -> Void = { _ in }
     var onGone: () -> Void = {}
+    /// 分法拨了一格。
+    var onSplit: (DGStats) -> Void = { _ in }
     /// 玩到一半按了返回：这一刻故事那一页可以立起来，骰子正往回飞；全收干净同样叫 onGone。没有结果要交。
     var onBack: () -> Void = {}
     private var isRetreating = false

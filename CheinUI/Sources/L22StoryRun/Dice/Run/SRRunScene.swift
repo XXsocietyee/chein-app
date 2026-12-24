@@ -16,6 +16,7 @@ struct SRRunScene: View {
     @Binding var isHolding: Bool
     let onLanded: (DGReceipt) -> Void, onFinish: (DGReceipt) -> Void, onGone: () -> Void, onBack: () -> Void
     let title: String, home: () -> CGRect?
+    let split: DGStats?, onSplit: (DGStats) -> Void
 
     @State private var kit: SRRunKit?
     @State private var isFinished = false
@@ -26,16 +27,18 @@ struct SRRunScene: View {
     /// - known：上次走到一半、服务器上已经有的这一掷。有就直接演结果，不再扔。
     /// - isHolding：拎着骰子，这时关掉左边缘返回。shake：摇一摇，外面每摇一次加一。picture：加成的小图。
     /// - title：左上角返回后面那几个字。home：按返回那一刻，故事里那颗小骰子在屏幕哪里；没有就只淡掉。
+    /// - split：上次分到一半留下的分法。onSplit：每拨一格叫一次。
     /// - onLanded：飞回去的那颗落到字后面了，故事里那颗这时换成结果。
     init(pet: DGPet, look: DGLook, palette: DGPalette, kind: DGRollKind, need: Int, bonuses: [DGBonus] = [], stats: DGStats, clue: String = "",
          lines: SRDuelLines? = nil, server: any SRDuelServer, origin: CGRect? = nil, known: DGReceipt? = nil, isHolding: Binding<Bool>, shake: Int = 0,
          hapticsEnabled: @escaping () -> Bool = { true }, picture: @escaping (String) -> Image? = { _ in nil },
-         onLanded: @escaping (DGReceipt) -> Void = { _ in }, title: String = "", home: @escaping () -> CGRect? = { nil }, onFinish: @escaping (DGReceipt) -> Void, onBack: @escaping () -> Void = {}, onGone: @escaping () -> Void) {
+         onLanded: @escaping (DGReceipt) -> Void = { _ in }, title: String = "", home: @escaping () -> CGRect? = { nil }, onFinish: @escaping (DGReceipt) -> Void, onBack: @escaping () -> Void = {},
+         split: DGStats? = nil, onSplit: @escaping (DGStats) -> Void = { _ in }, onGone: @escaping () -> Void) {
         self.pet = pet; self.look = look; self.palette = palette; self.kind = kind; self.need = need; self.bonuses = bonuses; self.stats = stats
         self.clue = clue; self.lines = lines; self.server = server; self.origin = origin; self.known = known
         self.shake = shake; self.hapticsEnabled = hapticsEnabled; self.picture = picture; _isHolding = isHolding
         self.onLanded = onLanded; self.onFinish = onFinish; self.onGone = onGone
-        self.title = title; self.home = home; self.onBack = onBack
+        self.title = title; self.home = home; self.onBack = onBack; self.split = split; self.onSplit = onSplit
     }
 
     var body: some View {

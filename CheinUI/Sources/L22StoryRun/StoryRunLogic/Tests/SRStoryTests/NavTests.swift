@@ -10,6 +10,7 @@ final class NavTests: XCTestCase {
         return StoryGeo(latitude: 40 + north / degree, longitude: -74 + east / degree / cos(40 * Double.pi / 180))
     }
     private func words(_ guide: StoryNavGuide) -> StoryNavWords { StoryNavWords(guide, english: false) }
+    private func frame(_ stop: StoryGeo, _ mode: StoryNavMode) throws -> StoryNavFrame { try frame(stop, [], mode) }
     private func frame(_ stop: StoryGeo, _ route: [StoryGeo] = [], heading: Double? = nil, _ mode: StoryNavMode) throws -> StoryNavFrame {
         try XCTUnwrap(StoryNavFrame(StoryRadarSpot(player: here, stop: stop, route: route, heading: heading), mode: mode, width: width, height: height))
     }
