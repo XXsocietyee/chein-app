@@ -66,6 +66,19 @@ private let publishingPlayer = #"{"code":200,"data":{"role":"player"}}"#
         XCTAssertEqual(body["tickets"]?.array?.first?.object?["price"], .number(0))
         XCTAssertEqual(body["tickets"]?.array?.first?.object?["totalStock"], .number(2))
     }
+    func testActivityWithoutATemplateLeavesTheKeyOutAndPassesTheWizard() throws {
+        var d = draft(); d.playTemplateID = nil
+        let body = try d.wire()
+        XCTAssertNil(body["templateId"]); XCTAssertEqual(body["name"], .string("Synthetic activity"))
+        for step in 0...2 { XCTAssertNil(ActivityPublishingWizard.blockingField(step, d)) }
+        XCTAssertTrue(ActivityPublishingWizard.acceptsReview(d))
+    }
+    func testActivityPlaceCarriesAddressAndCoordinates() throws {
+        var d = draft(); d.place = try PublishingPlace(id: "p", name: "Synthetic place", address: "Synthetic street 1", latitude: 31.2401, longitude: 121.4904)
+        let body = try d.wire()
+        XCTAssertEqual(body["addressName"], .string("Synthetic place")); XCTAssertEqual(body["address"], .string("Synthetic street 1"))
+        XCTAssertEqual(body["latitude"], .string("31.2401")); XCTAssertEqual(body["longitude"], .string("121.4904"))
+    }
     func testActivityMissingPriceIsNotFree() { var d = draft(); d.tickets[0].price = ""; XCTAssertThrowsError(try d.wire()); d.tickets[0].price = "0"; XCTAssertNoThrow(try d.wire()) }
     func testActivityDateAndTicketWindowValidation() throws {
         var d = draft(); d.end = d.start; XCTAssertThrowsError(try d.wire())

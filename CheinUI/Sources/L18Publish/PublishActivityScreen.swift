@@ -22,6 +22,8 @@ struct PublishActivityScreen: View {
     @State private var live: String
     @State private var name: String
     @State private var place: String
+    /// The live search row behind `place`: its address and coordinates go out with the event.
+    @State private var placePick: L18PublishPlace?
     @State private var start: L18PAClock.Stamp?
     @State private var end: L18PAClock.Stamp?
     @State private var cats: [String]
@@ -1108,7 +1110,7 @@ struct PublishActivityScreen: View {
                     switch placeResults {
                     case .loaded(let rows):
                         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                            placeRow(key: row.name, title: CheinCopy(zh: row.name, en: row.name), sub: CheinCopy(zh: row.address, en: row.address))
+                            placeRow(key: row.name, title: CheinCopy(zh: row.name, en: row.name), sub: CheinCopy(zh: row.address, en: row.address), pick: row)
                         }
                     case .loading:
                         ProgressView()
@@ -1135,11 +1137,13 @@ struct PublishActivityScreen: View {
             .padding(.vertical, CheinRadius.s)
     }
 
-    private func placeRow(key: String, title: CheinCopy, sub: CheinCopy) -> some View {
-        let on = place == key
+    private func placeRow(key: String, title: CheinCopy, sub: CheinCopy, pick: L18PublishPlace? = nil) -> some View {
+        // Two search rows can carry one name: the picked row itself has the tick.
+        let on = pick == nil ? place == key : placePick == pick
         return Button {
             selectTick += 1
             place = key
+            placePick = pick
             dirty = true
             errors["addr"] = nil
             sheet = nil
@@ -1400,6 +1404,7 @@ struct PublishActivityScreen: View {
             .animation(CheinMotion.glass, value: list.map(\.id))
         }
         .l18Sheet()
+        .task { await reloadTemplates() }
     }
 
     private func templateCard(_ item: L18PAData.Game) -> some View {
@@ -1914,6 +1919,16 @@ struct PublishActivityScreen: View {
         peopleFailed = Self.failed(peopleRead)
     }
 
+    /// Each time 选择模板 opens: a template made from this sheet, or approved meanwhile, is there without leaving the
+    /// form (QA-447). The rows already shown stay while it reads, and when the read fails.
+    private func reloadTemplates() async {
+        guard let data = liveData, !optionsRetrying else { return }
+        let read: CheinLoad<[L18PublishOption]> = await data.l18Options(.templates(keyword: ""))
+        guard !Task.isCancelled, !Self.failed(read) else { return }
+        liveGames = Self.rows(read)
+        gamesFailed = false
+    }
+
     /// 重试 in a sheet whose live list did not load: the three lists are read again.
     private func retryOptions() {
         guard let data = liveData, !optionsRetrying else { return }
@@ -1952,7 +1967,8 @@ struct PublishActivityScreen: View {
             templateID: Int(template),
             collaboratorIDs: collabs.compactMap { Int($0) },
             tickets: tickets.map { L18ActivityTicket(name: $0.name, price: $0.price, stock: $0.stock) },
-            coverURL: coverURL
+            coverURL: coverURL,
+            place: placePick
         )
     }
 
@@ -2181,6 +2197,7 @@ struct PublishActivityScreen: View {
         live = new
         name = seeded.name
         place = seeded.place
+        placePick = nil
         start = seeded.start
         end = seeded.end
         cats = seeded.cats

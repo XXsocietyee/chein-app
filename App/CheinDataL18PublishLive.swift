@@ -162,6 +162,43 @@ final class L18PublishLive: L18PublishData {
         }
     }
 
+    /// The form as the event request reads it. The place keeps the address and coordinates MapKit gave (QA-446); no
+    /// template stays no template (QA-445).
+    static func l18ActivityWire(_ draft: L18ActivityDraft, coverURL: String) -> ActivityPublishDraft {
+        var wire = ActivityPublishDraft()
+        wire.name = draft.name
+        wire.description = draft.about
+        wire.coverURL = coverURL
+        wire.addressName = draft.placeName
+        if let place = draft.place, let latitude = place.latitude, let longitude = place.longitude {
+            wire.place = try? PublishingPlace(id: "\(latitude):\(longitude)", name: place.name, address: place.address,
+                                              latitude: latitude, longitude: longitude)
+        }
+        wire.start = draft.start
+        wire.end = draft.end
+        wire.playTemplateID = draft.templateID.flatMap { AuthoringPlayTemplateID(rawValue: $0) }
+        wire.categoryIDs = draft.categoryIDs
+        wire.collaboratorMemberIDs = draft.collaboratorIDs
+        wire.tickets = draft.tickets.map { (row: L18ActivityTicket) -> ActivityPublishTicket in
+            var ticket = ActivityPublishTicket()
+            ticket.name = row.name
+            ticket.price = row.price
+            ticket.stock = row.stock
+            ticket.start = draft.start
+            ticket.end = draft.end
+            return ticket
+        }
+        return wire
+    }
+
+    /// The first field the event can't go out without, for a text that names it.
+    static func l18ActivityMissing(_ wire: ActivityPublishDraft) -> String? {
+        for step in 0...2 {
+            if let field = ActivityPublishingWizard.blockingField(step, wire) { return field }
+        }
+        return wire.place == nil ? "addressName" : nil
+    }
+
     func l18SubmitActivity(_ draft: L18ActivityDraft) async -> L18PublishWriteResult {
         guard let session, session.isSignedIn else { return .signedOut }
         guard let service = session.publishingService, let account = session.publishingSession else {
@@ -171,27 +208,12 @@ final class L18PublishLive: L18PublishData {
         guard let coverURL = draft.coverURL, !coverURL.isEmpty else {
             return .failed(message: cheinLiveText("chein.live.publish.coverMissing"))
         }
-        var wire = ActivityPublishDraft()
-        wire.name = draft.name
-        wire.description = draft.about
-        wire.coverURL = coverURL
-        wire.addressName = draft.placeName
-        wire.start = draft.start
-        wire.end = draft.end
-        wire.playTemplateID = draft.templateID.flatMap { AuthoringPlayTemplateID(rawValue: $0) }
-        wire.categoryIDs = draft.categoryIDs
-        wire.collaboratorMemberIDs = draft.collaboratorIDs
-        var tickets: [ActivityPublishTicket] = []
-        for row in draft.tickets {
-            var ticket = ActivityPublishTicket()
-            ticket.name = row.name
-            ticket.price = row.price
-            ticket.stock = row.stock
-            ticket.start = draft.start
-            ticket.end = draft.end
-            tickets.append(ticket)
+        let wire: ActivityPublishDraft = Self.l18ActivityWire(draft, coverURL: coverURL)
+        // An event never goes out without its map point: nearby lists, directions and the place check-in need it.
+        if let missing = Self.l18ActivityMissing(wire) {
+            let words = ActivityPublishingWizardValidationPresentation(locale: cheinLiveLocale)
+            return .failed(message: words.message(for: missing))
         }
-        wire.tickets = tickets
         let review: PublishingReview
         do {
             review = try await service.prepareActivity(wire, session: account)
