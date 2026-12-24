@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The signed-in app's own views of 我的项目, 项目主页 and the money pages, with scripted answers: the `@live` host
 /// states (`host-states.txt`) beside the approved pages' sample states. DEBUG only; the app never registers it.
-enum L17LiveSample {
+enum L17ProjectsLiveSample {
     /// Pages with an `@live` state.
     static let pages: Set<String> = ["my-projects", "project-detail", "earnings", "income-detail", "earnings-analysis"]
 
@@ -16,7 +16,7 @@ enum L17LiveSample {
     @MainActor
     static func install(pageID: String, state: String, params: [String: String]) -> (state: String, params: [String: String])? {
         guard state == "live", pages.contains(pageID) else { return nil }
-        CheinData.register(L17TopicsData.self, L17LiveSampleData.shared)
+        CheinData.register(L17TopicsData.self, L17ProjectsLiveSampleData.shared)
         var next = params
         if pageID == "project-detail", next["id"] == nil { next["id"] = detailID }
         return ("normal", next)
@@ -24,8 +24,8 @@ enum L17LiveSample {
 }
 
 @MainActor
-private final class L17LiveSampleData: L17TopicsData {
-    static let shared = L17LiveSampleData()
+private final class L17ProjectsLiveSampleData: L17TopicsData {
+    static let shared = L17ProjectsLiveSampleData()
 
     var l17SignedIn: Bool { true }
     var l17ProjectWrites: Bool { true }

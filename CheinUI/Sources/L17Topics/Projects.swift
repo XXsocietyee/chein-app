@@ -1239,9 +1239,12 @@ struct L17ProjectDetail: View {
                 banner
                     .padding(.top, 20)
                     .l17ProjRise(1)
-                quickActions
-                    .padding(.top, 26)
-                    .l17ProjRise(2)
+                // A row with only 更多 (a live route) repeats the bar's menu: no row and no gap then.
+                if quickCount >= 2 {
+                    quickActions
+                        .padding(.top, 26)
+                        .l17ProjRise(2)
+                }
                 metrics.l17ProjRise(3)
                 if !liveMode {
                     signups.l17ProjRise(4)
@@ -1397,6 +1400,13 @@ struct L17ProjectDetail: View {
             .frame(minHeight: L17ProjRowMetric.rowHeight)
         }
         .transition(.opacity)
+    }
+
+    /// The items `quickActions` draws: the sample sheets (none for a live row), the QR where samples are allowed, 更多.
+    private var quickCount: Int {
+        let sheets: Int = liveMode ? 0 : 3
+        let qr: Int = !liveMode && CheinData.samplesAllowed ? 1 : 0
+        return sheets + qr + 1
     }
 
     /// `.r2a-acts`: five 56 pt round actions over 13 pt labels, equal columns.

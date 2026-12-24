@@ -63,7 +63,7 @@ public struct L17TopicsScreen: View {
         var start: (state: String, params: [String: String]) = (state, params)
         #if DEBUG
         // `<page>@live` (host-states.txt): the signed-in app's own view with scripted answers.
-        if let live = L17LiveSample.install(pageID: pageID, state: state, params: params) { start = live }
+        if let live = L17ProjectsLiveSample.install(pageID: pageID, state: state, params: params) { start = live }
         #endif
         _session = State(initialValue: L17Session(pageState: start.state, params: start.params))
     }
