@@ -87,6 +87,22 @@ final class SREntrancePaperTests: XCTestCase {
         XCTAssertEqual(times.map(one), Array(times.reversed().map(one).reversed()))
     }
 
+    /// 哪扇窗亮，和网页 in-paper.js 的 card() 用 node 跑出来的一样，照剪的先后；别的一片都不动。
+    func testWindowsMatchTheWeb() throws {
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try XCTUnwrap(CGContext(data: nil, width: 60, height: 90, bitsPerComponent: 8, bytesPerRow: 240, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let dye = SREntrancePaperDye(cover: try XCTUnwrap(context.makeImage()))
+        func card(_ route: String) -> SREntrancePaperCard { SREntrancePaperCard(dye: dye, radius: Path.corner, route: route) }
+        for (route, web) in [("9900001", "0110111001110111011111111010111111"), ("42", "1000011001111110101111011000111110"), ("", "0101001111011110011111111110101101")] {
+            XCTAssertEqual(card(route).windows.map { $0 ? "1" : "0" }.joined(), web, route)
+        }
+        XCTAssertEqual(SREntrancePaperCard(dye: dye, radius: Path.corner).windows, card("9900001").windows)
+        // 换一条路线，每个角还在原来的地方：山、树、房子不变，只有窗的颜色变
+        let a = card("9900001").corners, b = card("42").corners
+        XCTAssertEqual(a.count, b.count)
+        for i in stride(from: 0, to: min(a.count, b.count), by: 3) where a[i] != b[i] { return XCTFail("第 \(i / 3) 个角挪了") }
+    }
+
     /// 封面是一整块颜色、或者全透明，也剪得出一张卡；合上的时候没有一片伸到卡外面。
     func testAnyCover() throws {
         for alpha in [0.0, 1.0] {

@@ -14,6 +14,8 @@ struct SREntrancePaper: SREntranceScene {
 
     /// 约定的 input 里没有，建好以后再给：地是暗的还是亮的。
     var palette = DGPalette.standard
+    /// 同上：这条路线的编号，定卡上哪扇窗亮。
+    var route = SREntrancePaperCard.sample
     private let input: SREntranceInput, ms: Double, layer: SREntranceLayer, share: SREntranceShare
     @State private var pictures: SREntrancePaperPictures?
     init(input: SREntranceInput, ms: Double, layer: SREntranceLayer, share: SREntranceShare) { self.input = input; self.ms = ms; self.layer = layer; self.share = share }
@@ -32,8 +34,8 @@ struct SREntrancePaper: SREntranceScene {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task {
-            let page = input.page, cover = input.cover, colours = palette
-            pictures = await share.get { SREntrancePaperKit.shared.flatMap { SREntrancePaperPictures(kit: $0, palette: colours, page: page, cover: cover) } }
+            let page = input.page, cover = input.cover, colours = palette, route = route
+            pictures = await share.get { SREntrancePaperKit.shared.flatMap { SREntrancePaperPictures(kit: $0, palette: colours, page: page, cover: cover, route: route) } }
         }
     }
 }
@@ -158,8 +160,8 @@ final class SREntrancePaperPictures: @unchecked Sendable {
     /// mesh 里各段从第几个角到第几个角。
     let body: Range<Int>, table: Range<Int>, room: Range<Int>, lamp: Range<Int>
 
-    init?(kit: SREntrancePaperKit, palette: DGPalette, page: CGImage, cover: CGImage) {
-        var corners = SREntrancePaperCard(dye: SREntrancePaperDye(cover: cover), radius: SREntrancePaperPath.corner).corners
+    init?(kit: SREntrancePaperKit, palette: DGPalette, page: CGImage, cover: CGImage, route: String) {
+        var corners = SREntrancePaperCard(dye: SREntrancePaperDye(cover: cover), radius: SREntrancePaperPath.corner, route: route).corners
         func add(_ more: [SIMD4<Float>]) -> Range<Int> { let from = corners.count / 3; corners += more; return from..<corners.count / 3 }
         body = 0..<corners.count / 3
         table = add(SREntrancePaperCard.table); room = add(SREntrancePaperCard.room); lamp = add(SREntrancePaperCard.lamp)
