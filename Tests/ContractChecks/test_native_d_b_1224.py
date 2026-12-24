@@ -95,6 +95,23 @@ class SheetsFollowTheirContent(unittest.TestCase):
         body = text[text.index("struct L05ShareSheet: View"):text.index("struct L05Cover: Identifiable")]
         self.assertIn(".cheinSheetBody()", body)
 
+    def test_object_rename_sheet_hugs_its_field(self) -> None:
+        text = read(L05 / "AlbumObjects.swift")
+        self.assertIn("CheinSheetHost(kind: .medium, onClose: { sheet = .card(id) }) {\n                        L05SheetNav(title: nil", text)
+        rename = text[text.index("struct RenameSheet: View"):]
+        self.assertIn(".cheinSheetBody()", rename)
+        self.assertIn(".interactiveDismissDisabled(saving)", rename)
+
+    def test_badge_detail_is_a_short_sheet(self) -> None:
+        badges = read(L16 / "BadgesPage.swift")
+        self.assertIn('L16Sheet(title: CheinCopy(zh: "", en: ""), fits: true) {', badges)
+        self.assertIn(".l16Sheet(item: $selected) { badge in", badges)
+        growth = read(L16 / "GrowthPages.swift")
+        self.assertNotIn("sheetIsFull", growth)
+
+    def test_bounty_appeal_holds_while_sending(self) -> None:
+        self.assertIn(".interactiveDismissDisabled(appealBusy)", read(L16 / "VideoBountyPage.swift"))
+
     def test_badge_3d_share_has_the_bar_close(self) -> None:
         text = read(L05 / "AlbumBadges.swift")
         self.assertIn('L05DragSheet(full: false, title: CheinCopy(zh: "分享", en: "Share"), onDismiss: { share = false })', text)

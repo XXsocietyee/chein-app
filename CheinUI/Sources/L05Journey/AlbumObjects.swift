@@ -535,8 +535,12 @@ struct RenameSheet: View {
             .padding(.bottom, CheinRadius.s)
             L05AlbPillButton(title: CheinCopy(zh: "保存", en: "Save"), busy: saving) { save() }
                 .padding(.horizontal, CheinSpace.side)
-            Spacer(minLength: 0)
         }
+        // The kit body: the sheet is as tall as the field and 保存, and a scroll closes the keyboard.
+        .cheinSheetBody()
+        .scrollDismissesKeyboard(.interactively)
+        // No pull down while the new name is being sent.
+        .interactiveDismissDisabled(saving)
         .onAppear {
             if name.isEmpty { name = object.title.text(lang) }
         }
@@ -630,7 +634,7 @@ private struct ObjectSheetStack: View {
             }
             .overlay {
                 if let id = renameID, let object = L05Objects.find(id) {
-                    CheinSheetHost(kind: .tall, onClose: { sheet = .card(id) }) {
+                    CheinSheetHost(kind: .medium, onClose: { sheet = .card(id) }) {
                         L05SheetNav(title: nil, onDismiss: { sheet = .card(id) }) {
                             RenameSheet(object: object, fault: fault) { outcome in
                                 sheet = nil
