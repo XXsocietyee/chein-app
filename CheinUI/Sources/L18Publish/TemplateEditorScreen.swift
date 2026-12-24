@@ -1023,8 +1023,8 @@ struct TemplateEditorScreen: View {
         return banner(
             "doc.text",
             CheinCopy(
-                zh: stamp.map { "草稿已保存 · 今天 \($0)" } ?? "草稿已保存",
-                en: stamp.map { "Draft saved · Today \($0)" } ?? "Draft saved"
+                zh: stamp.map { "草稿已保存 · \($0)" } ?? "草稿已保存",
+                en: stamp.map { "Draft saved · \($0)" } ?? "Draft saved"
             ),
             CheinCopy(zh: "可以随时回到模板库继续编辑。", en: "You can return to the template library to keep editing anytime."),
             CheinColor.accent
@@ -1426,11 +1426,12 @@ struct TemplateEditorScreen: View {
     /// Live: the server's categories (none offered when they did not load); the review host: the page's own list.
     private var catChoices: [EditorCat] { liveBuild ? serverCats : EditorGames.cats }
 
-    /// Live: `l18Options(.topicCategories)` (`/api/category/list`). Without it 完成 from a story still saves.
+    /// Live: `l18Options(.templateCategories)` (`/api/category/list`, the stop games' type 4). Without it 完成 from a
+    /// story still saves.
     private func loadCategories() async {
         guard let data = CheinData.resolve(L18PublishData.self) else { return }
         if serverCats.isEmpty { catsRead = "loading" }
-        let answer: CheinLoad<[L18PublishOption]> = await data.l18Options(.topicCategories)
+        let answer: CheinLoad<[L18PublishOption]> = await data.l18Options(.templateCategories)
         switch answer {
         case .loaded(let rows):
             let cats = rows.filter { $0.id > 0 }.map { EditorGames.serverCat(id: $0.id, name: $0.name) }
@@ -2381,10 +2382,10 @@ struct TemplateEditorScreen: View {
             savedMinute = Calendar.current.component(.minute, from: now)
             live = "draft"
             report(CheinCopy(zh: "模板草稿已保存", en: "Template draft saved"))
-        case .rejected(let message):
+        case .rejected:
             warnTick += 1
-            let line = message.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : CheinCopy(zh: $0, en: $0) }
-            outcome = .rejected(line)
+            // Our own words (the approved 网络暂时不可用，内容已保留，请重试), never the server's sentence.
+            outcome = .rejected(CheinCopy(zh: "内容已保留，请重试", en: "Your changes are kept. Try again"))
             live = "failed"
         case .notSent:
             warnTick += 1

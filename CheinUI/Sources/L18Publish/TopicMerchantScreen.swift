@@ -101,9 +101,9 @@ struct TopicMerchantInfoScreen: View {
     private var statusTitle: CheinCopy {
         if liveInfo != nil {
             switch live {
-            case "done": return CheinCopy(zh: "承接中", en: "Being taken")
+            case "done": return CheinCopy(zh: "承接中", en: "Hosting")
             case "closed": return CheinCopy(zh: "已结束", en: "Ended")
-            case "rejected": return CheinCopy(zh: "未通过", en: "Didn't pass")
+            case "rejected": return CheinCopy(zh: "未通过", en: "Not approved")
             default: return CheinCopy(zh: "待主办确认", en: "Awaiting host confirmation")
             }
         }
@@ -238,15 +238,18 @@ struct TopicMerchantInfoScreen: View {
                 .padding(.top, CheinRadius.s)
                 supplyBox
                     .padding(.top, CheinRadius.xs)
-                L18TpmSection(
-                    title: CheinCopy(zh: "核销", en: "Check-ins"),
-                    trailing: CheinCopy(zh: "台账", en: "Ledger"),
-                    onTrailing: { open("income-detail") }
-                )
-                .padding(.top, CheinRadius.s)
-                metrics
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinRadius.xs)
+                // Counts the server did not send are left out, never shown as 0.
+                if liveInfo?.countsKnown != false {
+                    L18TpmSection(
+                        title: CheinCopy(zh: "核销", en: "Check-ins"),
+                        trailing: CheinCopy(zh: "台账", en: "Ledger"),
+                        onTrailing: { open("income-detail") }
+                    )
+                    .padding(.top, CheinRadius.s)
+                    metrics
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.top, CheinRadius.xs)
+                }
                 L18TpmSection(title: CheinCopy(zh: "承接章节", en: "Your chapter"))
                     .padding(.top, CheinRadius.s)
                 assignedCard
@@ -955,8 +958,9 @@ struct TopicMerchantInfoScreen: View {
     private var progressRows: [(CheinCopy, StepTone, CheinCopy)] {
         if let liveInfo {
             // Live: only the topic's own dates are known; no invented step dates.
-            let start: CheinCopy = liveInfo.start.isEmpty ? CheinCopy(zh: "待定", en: "TBD") : CheinCopy(zh: liveInfo.start, en: liveInfo.start)
-            let end: CheinCopy = liveInfo.end.isEmpty ? CheinCopy(zh: "待定", en: "TBD") : CheinCopy(zh: liveInfo.end, en: liveInfo.end)
+            // `12月13日` as the approved steps write it; never the server's `2026-12-13`.
+            let start: CheinCopy = L18MerchantDates.single(liveInfo.start) ?? CheinCopy(zh: "待定", en: "TBD")
+            let end: CheinCopy = L18MerchantDates.single(liveInfo.end) ?? CheinCopy(zh: "待定", en: "TBD")
             let none = CheinCopy(zh: "", en: "")
             switch live {
             case "done":
@@ -1404,6 +1408,12 @@ enum L18MerchantDates {
             guard next == " " || next == "T" else { return nil }
         }
         return (month, day)
+    }
+
+    /// One day as the approved steps write it, `12月13日` / `Dec 13`; nil for a value that is not a day.
+    static func single(_ raw: String) -> CheinCopy? {
+        guard let value = day(raw) else { return nil }
+        return CheinCopy(zh: "\(value.month)月\(value.day)日", en: "\(months[value.month - 1]) \(value.day)")
     }
 
     static func range(start: String, end: String) -> CheinCopy? {
