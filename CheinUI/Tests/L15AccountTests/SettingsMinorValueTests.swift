@@ -10,3 +10,11 @@ import Testing
     #expect(L15SettingsMinorValue.value(sample: false) == nil)
     #expect(L15SettingsMinorValue.off.en != "Close")
 }
+
+// Release registers no minor-mode provider: 设置 hides the row instead of opening a page that is never available.
+@MainActor @Test func minorModeRowIsHiddenWithoutAProvider() {
+    guard L15MinorSource.data == nil else { return }
+    let offered = L15SettingsMinorValue.isOffered
+    let sample = L15SettingsMinorValue.isSample
+    #expect(offered == sample)
+}

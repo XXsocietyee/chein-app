@@ -1,1 +1,10 @@
 market-pass@unavailable
+market-membership@apple
+market-membership@apple-owned
+market-membership@apple-signed-out
+participation-list@live
+participation-list@live-empty
+participation-list@live-error
+participation-detail@live
+participation-detail@live-completed
+market-membership@owned

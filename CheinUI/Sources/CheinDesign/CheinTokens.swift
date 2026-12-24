@@ -428,6 +428,21 @@ public enum CheinHaptic: String, Sendable, CaseIterable {
     case error
 }
 
+/// U10 lane: 设置 › 触感反馈, a setting of this phone (UserDefaults), on by default. Every kit haptic
+/// (`cheinHaptic(_:trigger:)`) checks it once, when it would play.
+public enum CheinHapticSetting {
+    public static let defaultsKey = "chein.haptics.enabled"
+
+    /// True unless the player turned 触感反馈 off on this phone.
+    public static func isOn(_ defaults: UserDefaults = .standard) -> Bool {
+        (defaults.object(forKey: defaultsKey) as? Bool) ?? true
+    }
+
+    public static func set(_ on: Bool, _ defaults: UserDefaults = .standard) {
+        defaults.set(on, forKey: defaultsKey)
+    }
+}
+
 /// `.amb > i` with no picture: since the one-palette pass (proto `00-kit.js` §1, `.amb>i:not(.img){background:var(--bg)}`)
 /// this is the flat token ground — no section-specific glows. Full-screen flows (login, onboarding) add
 /// `CheinFlowGlow` instead.
@@ -468,7 +483,8 @@ extension View {
         case .warning: .warning
         case .error: .error
         }
-        sensoryFeedback(feedback, trigger: trigger)
+        // U10 lane: 触感反馈 off on this phone → the kit stays still.
+        sensoryFeedback(feedback, trigger: trigger) { _, _ in CheinHapticSetting.isOn() }
         #else
         self
         #endif

@@ -567,7 +567,15 @@ extension MPParityRoute {
             }
         case let member where member.hasPrefix("member-profile/"):
             if let id = Int(member.dropFirst("member-profile/".count)), id > 0 {
-                MPParityDestination(route: .screen(page: "pages/userinfo/userinfo", query: ["userId": String(id)]))
+                // PAGE-STANDARD (account): another player's 主页 is the native `user-profile` of the approved HTML, on
+                // live data (`L15AccountMemberLive`). A merchant subject still opens the public merchant home, as the
+                // old `pages/userinfo/userinfo` host did. The old screen (`SocialPublicProfileView`) stays in the code.
+                R9MerchantAwareProfileHost(session: session, memberID: id) {
+                    L15AccountScreen(pageID: "user-profile", params: ["id": String(id)], lang: lang)
+                        // The App host draws the back in this bar (`CheinSessionChrome`), or the stack's system back.
+                        .environment(\.cheinPushedPage, true)
+                }
+                .id(member)
             } else {
                 MPParityDestination(route: .nativeEntry(path))
             }
@@ -707,6 +715,12 @@ extension MPParityRoute {
     private func openScannedPage() {
         guard let intent = pending else { return }
         pending = nil
+        // links-native-1224: a scanned code asks the one link table first; a native page opens through the inbox
+        // notification taps use (the shell takes it, the same page is not stacked twice), not the entry sheet.
+        if let request = NativeSessionLinkPage.request(intent) {
+            QuestAppIntentInbox.shared.post(request)
+            return
+        }
         session.receiveNativeIntent(intent)
         entry = session.nativeEntry
     }
@@ -718,6 +732,9 @@ enum CheinNativeUI {
     static var enabled: Bool {
         ProcessInfo.processInfo.arguments.contains("--chein-ui") || UserDefaults.standard.bool(forKey: "chein.nativeUI")
     }
+
+    /// The language on screen now, for a window outside the app's root view.
+    static var currentLang: CheinLang { lang(UserDefaults.standard.string(forKey: AppLanguage.storageKey) ?? "") }
 
     static func lang(_ stored: String) -> CheinLang {
         if stored == AppLanguage.english.rawValue { return .en }

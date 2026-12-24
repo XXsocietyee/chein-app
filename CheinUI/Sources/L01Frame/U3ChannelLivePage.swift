@@ -34,6 +34,8 @@ struct U3ChannelLivePage: View {
     @State private var chatQuery = ""
     @State private var openRow: String?
     @State private var invited: U3ChannelLiveClub?
+    /// The club whose group chat is being asked for.
+    @State private var entering: String?
     @State private var switches = 0
     @State private var lifts = 0
     @State private var folds = 0
@@ -293,16 +295,18 @@ struct U3ChannelLivePage: View {
         let count = unread(room.chat)
         let label = L01ChanRoomLabel(
             name: room.name, symbol: "number", muted: room.chat?.muted == true, unread: count > 0, count: count,
-            countLabel: CheinCopy(zh: "\(count) 条未读", en: "\(count) unread")
+            countLabel: CheinCopy(zh: "\(count) 条未读", en: "\(count) unread"),
+            busy: room.chat == nil && entering == club.id
         )
         let menu = room.chat.map(roomMenu) ?? []
         return L01ChanAnchor { frame in
-            L01ChanRoomButton(onTap: { open(room, club: club) }, onHold: {
+            L01ChanRoomButton(onTap: { if entering == nil { open(room, club: club) } }, onHold: {
                 guard !menu.isEmpty else { return }
                 present(L01ChanLift(frame: frame(), preview: AnyView(label.padding(.horizontal, CheinRadius.xs)), title: nil, items: menu))
             }) { label }
         }
         .padding(.horizontal, CheinRadius.xs)
+        .allowsHitTesting(entering == nil)
         .accessibilityElement(children: .combine)
         .accessibilityActions {
             ForEach(menu) { item in
@@ -311,9 +315,30 @@ struct U3ChannelLivePage: View {
         }
     }
 
+    /// A club's room is a channel: the approved `channel-chat` with its conversation. A club whose group chat is not in
+    /// the list yet asks the server for it; without an answer nothing opens and the page says so.
     private func open(_ room: Room, club: U3ChannelLiveClub) {
-        guard let chat = room.chat else { return place.open("club-chat", ["id": club.id]) }
-        open(chat)
+        if let chat = room.chat {
+            openChannel(chat)
+            return
+        }
+        guard entering == nil else { return }
+        entering = club.id
+        Task { @MainActor in
+            let id = await store.clubChat(club.id)
+            entering = nil
+            guard let id else {
+                session.toast(Self.chatNotOpened)
+                return
+            }
+            place.open("channel-chat", U3ChannelLiveRules.clubChatRoute(id))
+            await store.load(force: true)
+        }
+    }
+
+    private func openChannel(_ chat: U3ChannelLiveChat) {
+        store.opened(chat.id)
+        place.open("channel-chat", chat.route)
     }
 
     private func roomMenu(_ chat: U3ChannelLiveChat) -> [L01ChanLiftItem] {
@@ -405,7 +430,8 @@ struct U3ChannelLivePage: View {
         let system = chat.kind == .system
         return L01ChanItem(
             id: String(chat.id), kind: .conv, title: title, body: Rules.kindLine(chat.kind), time: Rules.time(chat.at),
-            glyph: Rules.letter(title, lang), tint: system ? CheinColor.secondaryFill : tint(String(chat.id)),
+            glyph: Rules.letter(title, lang),
+            tint: system ? CheinColor.secondaryFill : chat.peerID.map { L01ChanLook.person(memberID: $0) } ?? tint(String(chat.id)),
             symbol: system ? "bell.fill" : nil, avatar: system ? nil : chat.avatar
         )
     }
@@ -439,9 +465,10 @@ struct U3ChannelLivePage: View {
         return [
             L01ChanLiftItem(title: Self.markAllRead) { readAll(list) },
             L01ChanLiftItem(title: CheinCopy(zh: "消息通知设置", en: "Message notification settings")) { place.open("notify-settings", [:]) },
-            L01ChanLiftItem(title: CheinCopy(zh: "黑名单", en: "Blocked")) { place.open("blocked-users", [:]) },
-            L01ChanLiftItem(title: CheinCopy(zh: "我的举报", en: "My reports")) { place.open("report-list", [:]) }
-        ]
+            L01ChanLiftItem(title: CheinCopy(zh: "黑名单", en: "Blocked")) { place.open("blocked-users", [:]) }
+        ] + (L01Live.helpEntryOpen("report-list")
+            ? [L01ChanLiftItem(title: CheinCopy(zh: "我的举报", en: "My reports")) { place.open("report-list", [:]) }]
+            : [])
     }
 
     private func swipeActs(_ chat: U3ChannelLiveChat) -> [L01ChanAct] {
@@ -546,6 +573,7 @@ struct U3ChannelLivePage: View {
     // MARK: small
 
     private static let invite = CheinCopy(zh: "邀请", en: "Invite")
+    static let chatNotOpened = CheinCopy(zh: "群聊暂时无法打开", en: "Can't open the group chat")
     private static let markRead = CheinCopy(zh: "标为已读", en: "Mark as read")
     private static let markAllRead = CheinCopy(zh: "全部标为已读", en: "Mark all as read")
 

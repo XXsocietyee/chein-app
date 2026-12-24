@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 /// 回放 — the walk replays on the recap (proto/pages/gameplay/zz-replay.js).
@@ -190,7 +191,10 @@ struct L03ReplayBlock: View {
             privacyRow
             shareCard
             HStack(spacing: CheinSpace.cardGap) {
-                CheinButton(L03ReplayText.saveImage.text(lang), kind: .secondary) { chrome.say(L03ReplayText.saved, lang) }
+                // Nothing is written to Photos here, so the save stays in previews only.
+                if CheinData.samplesAllowed {
+                    CheinButton(L03ReplayText.saveImage.text(lang), kind: .secondary) { chrome.say(L03ReplayText.saved, lang) }
+                }
                 CheinButton(L03ReplayText.share.text(lang)) { onShare() }
             }
             .padding(.horizontal, CheinSpace.side)

@@ -27,3 +27,4 @@ play-kit@compass-ax5
 play-kit@d20-ax5
 play-kit@dice-ax5
 play-kit@coin-ax5
+poi-challenge@live

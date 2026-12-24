@@ -46,48 +46,18 @@ struct L02SearchMap: View {
         return mapPoints
     }
 
-    // Live data (nil: prototype sample data).
-    @State private var livePoints: [L02MapPoint]?
-    @State private var liveToken = 0
-    /// The keyword the current live pins were read for.
-    @State private var liveWord: String?
-
-    private var mapPoints: [L02MapPoint] { livePoints ?? L02Map.points }
+    private var mapPoints: [L02MapPoint] { L02Map.points }
+    /// Live data registered: the real map (`L02SearchMapLive`); this drawn page is the sample only.
     private var isLive: Bool { L02Live.data != nil }
 
-    /// Live: pins around the area the player chose (roam map / located city), like the old 地图找活动.
-    private func loadLive(_ word: String) async {
-        guard let data = L02Live.data else { return }
-        liveToken += 1
-        let token = liveToken
-        mode = "loading"
-        let result = await data.l02SearchMap(L02Live.query(keyword: word, categoryID: nil, filter: session.filter))
-        guard token == liveToken, !Task.isCancelled else { return }
-        switch result {
-        case .loaded(let value):
-            if value.needsArea {
-                livePoints = []
-                mode = "no-permission"
-            } else {
-                livePoints = L02Live.mapPoints(value)
-                liveWord = word
-                mode = (livePoints ?? []).isEmpty ? "empty" : "normal"
-            }
-        case .empty:
-            livePoints = []
-            mode = "empty"
-        case .failed:
-            // search-map `offline`: a failed re-read keeps the last pins under the 重试连接 banner.
-            if let kept = livePoints, !kept.isEmpty, liveWord == word {
-                mode = "offline"
-            } else {
-                livePoints = []
-                mode = "error"
-            }
-        case .loading:
-            mode = "loading"
-        }
-        listID = livePoints?.first?.id
+    /// `search-map@live` / `@live-empty` (CheinHost pictures): the live page with scripted places; never in Release.
+    private static func script(_ state: String) -> L02SMScript? {
+        #if DEBUG
+        guard CheinData.samplesAllowed else { return nil }
+        return L02SMScript.state(state)
+        #else
+        return nil
+        #endif
     }
 
     private func visible(_ point: L02MapPoint) -> Bool {
@@ -97,6 +67,16 @@ struct L02SearchMap: View {
     }
 
     var body: some View {
+        if isLive {
+            L02SearchMapLive(script: nil)
+        } else if let script = Self.script(state) {
+            L02SearchMapLive(script: script)
+        } else {
+            samplePage
+        }
+    }
+
+    private var samplePage: some View {
         ZStack {
             mapLayer
             chrome
@@ -108,10 +88,9 @@ struct L02SearchMap: View {
         .l02Screen()
         .cheinHaptic(.selection, trigger: layerTaps)
         .onAppear {
-            if mode.isEmpty { mode = isLive ? "loading" : state }
+            if mode.isEmpty { mode = state }
             listID = mapPoints.first?.id
         }
-        .task { await loadLive("") }
         .onChange(of: state) { mode = state }
         .onChange(of: mode) { rerender() }
     }
@@ -199,8 +178,7 @@ struct L02SearchMap: View {
             .onEnded { value in
                 panStart = nil
                 let moved = hypot(value.translation.width, value.translation.height)
-                // A live search has no map centre or radius yet, so it could not search the visible area.
-                if moved > L02MCMetric.areaDrag, !showArea, !isLive {
+                if moved > L02MCMetric.areaDrag, !showArea {
                     showArea = true
                 }
             }
@@ -277,11 +255,7 @@ struct L02SearchMap: View {
                 .l02Wrap()
                 .frame(maxWidth: .infinity, alignment: .leading)
             L02MCBusyPill(title: L02MCCopy.retryConn.l02(lang), small: true) {
-                if isLive {
-                    Task { @MainActor in await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
-                } else {
-                    mode = "normal"
-                }
+                mode = "normal"
             }
         }
         .foregroundStyle(CheinColor.destructive)
@@ -522,11 +496,7 @@ struct L02SearchMap: View {
                 cancel: L02Copy.cancel.l02(lang),
                 onConfirm: {
                     askLocation = false
-                    if isLive {
-                        Task { @MainActor in await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
-                    } else {
-                        mode = "normal"
-                    }
+                    mode = "normal"
                 },
                 onCancel: { askLocation = false }
             )
@@ -575,11 +545,7 @@ struct L02SearchMap: View {
                 .foregroundStyle(CheinColor.textSecondary)
                 .l02Wrap()
             L02MCBusyPill(title: L02Copy.retry.l02(lang), primary: true, wide: true) {
-                if isLive {
-                    Task { @MainActor in await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
-                } else {
-                    mode = "normal"
-                }
+                mode = "normal"
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -678,14 +644,6 @@ struct L02SearchMap: View {
         if live == "error" {
             guard !retrying else { return }
             retrying = true
-            if isLive {
-                Task { @MainActor in
-                    await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines))
-                    retrying = false
-                    retryDone += 1
-                }
-                return
-            }
             Task {
                 try? await Task.sleep(nanoseconds: L02MCTiming.busy)
                 retrying = false
@@ -703,11 +661,7 @@ struct L02SearchMap: View {
         areaTaps += 1
         searchingArea = true
         Task {
-            if isLive {
-                await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines))
-            } else {
-                try? await Task.sleep(nanoseconds: L02MCTiming.search)
-            }
+            try? await Task.sleep(nanoseconds: L02MCTiming.search)
             searchingArea = false
             showArea = false
             dropStagger = L02MCTiming.redrop
@@ -723,10 +677,6 @@ struct L02SearchMap: View {
         let word = query.trimmingCharacters(in: .whitespacesAndNewlines)
         session.say(word.isEmpty ? L02MCCopy.showAll : CheinCopy(zh: "搜索「\(word)」", en: "Search “\(word)”"), lang)
         dropStagger = L02MCTiming.drop
-        if isLive {
-            Task { @MainActor in await loadLive(word) }
-            return
-        }
         mode = "loading"
         Task {
             try? await Task.sleep(nanoseconds: L02MCTiming.busy)
@@ -735,10 +685,6 @@ struct L02SearchMap: View {
     }
 
     private func reloadAfterFilter() {
-        if isLive {
-            Task { @MainActor in await loadLive(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
-            return
-        }
         Task {
             try? await Task.sleep(nanoseconds: L02MCTiming.short)
             dropStagger = L02MCTiming.drop

@@ -284,6 +284,7 @@ struct L04PosterShareButton: View {
 
 /// Skeleton while a book loads.
 struct L04SeasonSkeleton: View {
+    @Environment(\.cheinLang) var lang
     var cells = 4
 
     var body: some View {
@@ -298,7 +299,7 @@ struct L04SeasonSkeleton: View {
             .padding(.horizontal, CheinSpace.side)
         }
         .padding(.top, 20)
-        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(.zh)))
+        .accessibilityLabel(Text(CheinCopy(zh: "正在加载", en: "Loading").text(lang)))
     }
 }
 

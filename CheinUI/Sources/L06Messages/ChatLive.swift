@@ -63,8 +63,15 @@ extension L06ChatView {
         return member
     }
 
+    /// The server marks no mentions: a message mentions me when its text holds @ and my name (from the account, or
+    /// from my own messages here), or @所有人.
     var liveMentionMarks: [String] {
-        ["@所有人", "@Everyone"] + (U3ChatLiveNames.name("me").map { ["@" + $0] } ?? [])
+        Self.mentionMarks(name: live.data?.viewerName ?? U3ChatLiveNames.name("me"))
+    }
+
+    static func mentionMarks(name: String?) -> [String] {
+        let mine = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return ["@所有人", "@Everyone"] + (mine.isEmpty ? [] : ["@" + mine])
     }
 
     // MARK: - Channel header
@@ -121,7 +128,7 @@ extension L06ChatView {
             }
             items.append(L06MenuItem("查找聊天记录", "Search chat history") { sheet = .search })
             if live.allowed.mute { items.append(liveMuteItem) }
-            if live.allowed.report {
+            if Self.offersReportPeer(allowed: live.allowed.report, messages: model.messages) {
                 items.append(L06MenuItem("举报对方", "Report them") { reportLive(messageID: nil) })
             }
             if live.allowed.block {
@@ -160,6 +167,12 @@ extension L06ChatView {
 
     func liveLiftItems(_ bubble: L06Bubble) -> [L06ChatMenuItem] {
         return Self.liveMenu(bubble, poll: livePoll(bubble) != nil, canReport: live.allowed.report)
+    }
+
+    /// 举报对方 reports the latest message the other person sent (the adapter's `reportTarget`): without one on the
+    /// server there is nothing to report, and the item would only answer 暂时不能这样操作.
+    static func offersReportPeer(allowed: Bool, messages: [L06Bubble]) -> Bool {
+        allowed && messages.contains { $0.author != "me" && U3ChatLive.serverID($0.id) != nil }
     }
 
     /// 复制 for a text and for a poll (its question); 举报 for someone else's message on the server, a poll included:
@@ -498,7 +511,7 @@ struct L06ChatLiveRoutes: View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
             L06Search(prompt: CheinCopy(zh: "搜索路线", en: "Search routes"), text: $query)
             if failed {
-                L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线没有加载", en: "Routes didn't load"), detail: CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again"),
+                L06ChatStateBox(icon: "exclamationmark.triangle", title: CheinCopy(zh: "路线加载失败", en: "Couldn't load routes"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
                                 actionTitle: CheinCopy(zh: "重试", en: "Retry")) { Task { await read(reset: true) } }
             } else if rows.isEmpty, loading {
                 ProgressView().tint(CheinColor.textSecondary)

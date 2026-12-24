@@ -75,6 +75,8 @@ struct PostComposeView: View {
     /// 0 = the sample pages, which have no account; nil = nobody is signed in, so nothing is saved.
     private var account: Int? { liveRegistered ? liveData?.accountID : 0 }
     private var dirty: Bool { L06PostComposeRules.isDirty(text: text, photoCount: photos.count) }
+    /// The body of the post being edited as it was read; nil until it is (and for a new post).
+    @State private var editOriginal: String?
     private var canPublish: Bool { L06PostComposeRules.canSubmit(text: text, photoCount: photos.count, editing: editing) }
     private var busy: Bool { phase == "submitting" }
     /// The prototype's kit states seed the form with its sample copy, only in the preview presentation.
@@ -90,6 +92,7 @@ struct PostComposeView: View {
                 .navigationTitle(title.text(lang))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    if L06PostComposeRules.showsCancel(phase: phase) {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(CheinCopy(zh: "取消", en: "Cancel").text(lang), role: .cancel) { requestCancel() }
                             .tint(CheinPaper.ink)
@@ -116,11 +119,12 @@ struct PostComposeView: View {
                                 Button(CheinCopy(zh: "继续编辑", en: "Keep editing").text(lang), role: .cancel) {}
                             }
                     }
+                    }
                     // threads.js `.th2-cbar .r`: 草稿箱 (not while editing) and ⋯ (only where it has entries).
                     // 发布 / 保存 is the capsule of the foot, standing on the keyboard.
                     if showsEditor, layout.drafts {
                         ToolbarItem(placement: .l06Trail) {
-                            L06IconButton(systemName: "tray", label: CheinCopy(zh: "草稿箱", en: "Drafts")) { openDrafts() }
+                            L06IconButton(systemName: "doc.text", label: CheinCopy(zh: "草稿箱", en: "Drafts")) { openDrafts() }
                                 .disabled(busy)
                                 .accessibilityIdentifier("post-compose.drafts")
                         }
@@ -335,7 +339,7 @@ struct PostComposeView: View {
 
     /// 谁可以看 (post.js `cmpVis`): the current choice carries ✓.
     private var audienceActions: [CheinPopupAction] {
-        U3PostAudience.choices(extras: showsExtras).map { choice in
+        U3PostAudience.choices(extras: showsExtras, limited: liveData?.allowsLimitedAudience ?? true).map { choice in
             CheinPopupAction((choice == audience ? "✓ " : "") + choice.title.text(lang)) { audience = choice }
         }
     }
@@ -704,7 +708,7 @@ struct PostComposeView: View {
             // post.js draft: the sample draft also carries its place (老码头).
             if state == "draft" { extras.place = U3PostEditorSamples.place }
             if state == "f-loading" || state == "submitting" { phase = "submitting" }
-            // threads.js failed: the filled post with 发布失败：网络开小差了 under the bar.
+            // threads.js failed: the filled post with the failed line under the bar.
             if state == "failed" {
                 failed = true
                 failReason = nil
@@ -737,6 +741,7 @@ struct PostComposeView: View {
             switch await data.editablePost(id: id) {
             case .loaded(let body):
                 if text.isEmpty { text = body }
+                editOriginal = body
             case .loading:
                 break
             case .empty, .failed:
@@ -776,7 +781,7 @@ struct PostComposeView: View {
             return
         }
         guard !busy else { return }
-        switch L06PostComposeRules.cancelDecision(dirty: dirty) {
+        switch L06PostComposeRules.cancelDecision(dirty: dirty, editing: editing, changed: L06PostComposeRules.editChanged(text: text, original: editOriginal)) {
         case .close:
             closeComposer()
         case .confirmDiscard:
@@ -884,8 +889,8 @@ struct PostComposeView: View {
                 status = CheinCopy(zh: "帖文内容不符合发布要求", en: "This post doesn't meet the posting requirements").text(lang)
             case .failed(let message):
                 phase = "normal"
-                // threads.js failed line with 重试: 发布失败：<the lane's reason> (e.g. which picture failed to upload),
-                // or 网络开小差了 without one. The post stays in the editor.
+                // threads.js failed line with 重试, in the page's own words (U3PostEditorLayout.failedText). The post
+                // stays in the editor.
                 failed = true
                 failReason = message.isEmpty ? nil : message
                 status = nil
@@ -904,7 +909,13 @@ struct PostComposeView: View {
             submission = nil
             switch result {
             case .published, .underReview:
-                if !wasEditing { dropDraft() }
+                if !wasEditing {
+                    dropDraft()
+                    // The post is out: nothing is left to keep, so the done page neither asks to save it as a draft
+                    // nor blocks the swipe down.
+                    text = ""
+                    photos = []
+                }
                 if wasEditing {
                     closeComposer()
                     return
@@ -921,8 +932,8 @@ struct PostComposeView: View {
                 status = CheinCopy(zh: "内容有更新，请重新发布", en: "Something changed. Please post again.").text(lang)
             case .failed(let message):
                 phase = "normal"
-                // threads.js failed line with 重试: 发布失败：<the lane's reason> (e.g. which picture failed to upload),
-                // or 网络开小差了 without one. The post stays in the editor.
+                // threads.js failed line with 重试, in the page's own words (U3PostEditorLayout.failedText). The post
+                // stays in the editor.
                 failed = true
                 failReason = message.isEmpty ? nil : message
                 status = nil
@@ -931,7 +942,7 @@ struct PostComposeView: View {
     }
 
     private func goFeed() {
-        let message = CheinCopy(zh: "已发布到 帖文", en: "Published to Posts")
+        let message = L06PostComposeRules.feedArrival(phase: phase)
         closeComposer()
         if let rootTab {
             rootTab("post-feed", nil, message)

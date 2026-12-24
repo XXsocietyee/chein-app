@@ -19,6 +19,12 @@ struct L01MeLive: View {
     @State private var live: CheinLoad<L01LiveProfile> = .loading
     /// Set only while the pass is for sale to this member (US App Store).
     @State private var pass: CheinPassEntry?
+    /// 帖文 tab: the player's own published posts (the reader of 个人主页's posts); nil until the tab is first shown.
+    @State private var ownPosts: CheinLoad<L01LiveOwnPosts>?
+    @State private var ownPostsOwner: Int?
+    @State private var readingMorePosts = false
+    /// The local posts' revision the list was read at: publishing or deleting a post reads it again.
+    @State private var ownPostsRevision = ""
 
     /// #Preview only: a loaded profile so the canvas shows the reference state without a provider.
     var previewProfile: L01LiveProfile?
@@ -45,7 +51,7 @@ struct L01MeLive: View {
                 if case .failed = live {
                     CheinPaperUnavailable(
                         symbol: "wifi.slash",
-                        title: t("主页没有加载出来", "Profile didn’t load"),
+                        title: t("加载失败", "Couldn't load"),
                         detail: t("检查网络后重试", "Check your connection and retry"),
                         actionTitle: t("重试", "Retry")
                     ) { Task { await load() } }
@@ -69,6 +75,14 @@ struct L01MeLive: View {
                 await load()
             }
         }
+        .task(id: "\(account.id) \(session.meTab == 2) \(postsRevision)") {
+            guard session.meTab == 2, previewProfile == nil else { return }
+            guard L01MePostsRead.needsRead(ownPosts, owner: ownPostsOwner, account: account.id, revision: postsRevision,
+                                          readAt: ownPostsRevision) else { return }
+            ownPostsOwner = account.id
+            ownPostsRevision = postsRevision
+            await loadPosts()
+        }
         .task(id: account.id) {
             pass = nil
             guard previewProfile == nil, let entry = await CheinPassSale.data?.passEntry(), !Task.isCancelled else { return }
@@ -77,6 +91,9 @@ struct L01MeLive: View {
     }
 
     private func t(_ zh: String, _ en: String) -> String { CheinCopy(zh: zh, en: en).text(lang) }
+
+    /// Changes when the player publishes or deletes a post in this run (`CheinPostSession`).
+    private var postsRevision: String { "\(session.posts.items.count)-\(session.posts.removed.count)" }
 
     private func load() async {
         guard let provider = L01Live.provider else {
@@ -87,6 +104,32 @@ struct L01MeLive: View {
         let result = await provider.l01Profile()
         guard !Task.isCancelled else { return }
         live = result
+    }
+
+    /// The first page again. A read that was cancelled (tab left, page opened) leaves nothing behind, so the next
+    /// visit reads again instead of keeping the skeleton (`L01MePostsRead`).
+    private func loadPosts() async {
+        guard let provider = L01Live.provider else {
+            ownPosts = .failed(message: "")
+            return
+        }
+        if case .loaded? = ownPosts {} else { ownPosts = .loading }
+        let result = await provider.l01OwnPosts(more: false)
+        guard !Task.isCancelled else {
+            if case .loading? = ownPosts { ownPosts = nil }
+            return
+        }
+        ownPosts = result
+    }
+
+    /// The next page, when the last card appears. A failed or cancelled page keeps the rows already shown.
+    private func loadMorePosts() async {
+        guard !readingMorePosts, let provider = L01Live.provider, case .loaded(let value)? = ownPosts, value.hasMore else { return }
+        readingMorePosts = true
+        defer { readingMorePosts = false }
+        let result = await provider.l01OwnPosts(more: true)
+        guard !Task.isCancelled, case .loaded = result else { return }
+        ownPosts = result
     }
 
     private func number(_ value: Int?) -> String {
@@ -171,7 +214,7 @@ struct L01MeLive: View {
         case .loading:
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
                 HStack(spacing: 14) {
-                    RoundedRectangle(cornerRadius: 12).fill(CheinPaper.raised).frame(width: 56, height: 56)
+                    RoundedRectangle(cornerRadius: CheinRadius.s).fill(CheinPaper.raised).frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 8) {
                         Capsule().fill(CheinPaper.raised).frame(width: 150, height: 15)
                         Capsule().fill(CheinPaper.raised).frame(width: 96, height: 12)
@@ -188,12 +231,18 @@ struct L01MeLive: View {
                     orderRow(order, divider: index > 0)
                 }
             }
+        case .loaded(let value) where value.orders == nil:
+            // The order history was not read: no claim that there are none.
+            CheinPaperUnavailable(symbol: "ticket", title: t("订单暂时无法显示", "Orders can't be shown right now"))
+        case .failed:
+            CheinPaperUnavailable(symbol: "ticket", title: t("订单暂时无法显示", "Orders can't be shown right now"))
         default:
+            // 项目 has its own row below: an empty order history says orders only.
             CheinPaperUnavailable(
                 symbol: "ticket",
-                title: t("还没有订单和项目", "No orders or projects yet"),
+                title: t("还没有订单", "No orders yet"),
                 actionTitle: t("去逛逛", "Browse")
-            ) { session.open("topic-list") }
+            ) { session.select(tab: .home) }
         }
     }
 
@@ -254,13 +303,44 @@ struct L01MeLive: View {
 
     // MARK: 帖文
 
+    /// zzz-a1-roots-1219f.js `pPosts`: 已发布 with the player's own posts in the feed's renderer; empty is 还没有帖文.
+    /// 草稿 has no live source, so that section is left out.
+    @ViewBuilder
     private var posts: some View {
-        CheinPaperUnavailable(
-            symbol: "bubble.left.and.bubble.right",
-            title: t("我的帖文", "My posts"),
-            detail: t("草稿和已发布的帖文", "Drafts and published posts"),
-            actionTitle: t("查看", "View")
-        ) { session.open("my-posts") }
+        switch ownPosts {
+        case .loaded(let value)?:
+            let cards = value.rows.map(PostFeedPage.card)
+            VStack(alignment: .leading, spacing: 0) {
+                CheinPaperHead(t("已发布", "Published"))
+                    .padding(.top, 24)
+                ForEach(Array(cards.enumerated()), id: \.element.id) { i, card in
+                    VStack(spacing: 0) {
+                        L01ThreadCard(card: card)
+                        if i < cards.count - 1 { L01MeDivider() }
+                    }
+                    // Older posts: the next page is read when the last card appears.
+                    .onAppear { if i == cards.count - 1 { Task { await loadMorePosts() } } }
+                }
+                if readingMorePosts {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, minHeight: CheinHit.minimum)
+                        .accessibilityLabel(Text(t("正在加载更多帖文", "Loading more posts")))
+                }
+            }
+        case .empty?:
+            CheinPaperUnavailable(symbol: "bubble.left.and.bubble.right", title: t("还没有帖文", "No posts yet"))
+                .padding(.top, 24)
+        case .failed?:
+            CheinPaperUnavailable(
+                symbol: "wifi.slash",
+                title: t("帖文加载失败", "Couldn't load posts"),
+                actionTitle: t("重试", "Retry")
+            ) { Task { await loadPosts() } }
+            .padding(.top, 24)
+        case .loading?, nil:
+            L01ClubsSkeleton(kind: .list)
+                .padding(.top, 24)
+        }
     }
 
     // MARK: 关于
@@ -270,7 +350,8 @@ struct L01MeLive: View {
         return CheinPaperList(radius: CheinPaperMetric.a1Radius) {
             CheinPaperA1Row(title: t("个人简介", "Bio"), sub: intro.isEmpty ? t("还没有填写简介", "No bio yet") : intro, dense: true,
                           action: { session.open("profile-edit") })
-            CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("city-picker") }) {
+            // Decision 7: the profile's city is edited in 编辑资料 (the home city is chosen on 首页).
+            CheinPaperA1Row(title: t("常驻城市", "Home city"), dense: true, divider: true, action: { session.open("profile-edit") }) {
                 Text(verbatim: profile?.city ?? "—")
             }
             if let joined = L01MeFormat.joined(profile?.joinDate, lang: lang) {
@@ -344,3 +425,14 @@ enum L01MeFormat {
     .preferredColorScheme(.dark)
 }
 #endif
+
+/// 主页 › 帖文: when the tab reads the player's posts. Not read yet, still `.loading` (a cancelled read), another
+/// account, or a publish or delete since the last read: read again. A list that came back stays.
+enum L01MePostsRead {
+    static func needsRead(_ load: CheinLoad<L01LiveOwnPosts>?, owner: Int?, account: Int, revision: String, readAt: String) -> Bool {
+        guard let load else { return true }
+        if owner != account || revision != readAt { return true }
+        if case .loading = load { return true }
+        return false
+    }
+}

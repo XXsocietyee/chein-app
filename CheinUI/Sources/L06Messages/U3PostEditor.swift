@@ -45,8 +45,9 @@ enum U3PostAudience: Int, CaseIterable, Identifiable, Sendable {
     }
 
     /// The choices of the 谁可以看 sheet. `extras` = controls the live call does not send yet (previews only).
-    static func choices(extras: Bool) -> [U3PostAudience] {
-        allCases.filter { extras || $0.sent }
+    /// `limited` = 仅关注者 and 仅自己可见 can be sent now (`L06MessagesData.allowsLimitedAudience`); off, only 公开 is offered.
+    static func choices(extras: Bool, limited: Bool = true) -> [U3PostAudience] {
+        allCases.filter { (extras || $0.sent) && (extras || limited || $0 == .everyone) }
     }
 }
 
@@ -87,11 +88,13 @@ struct U3PostEditorLayout: Equatable, Sendable {
         "\(min(max(0, count), limit))/\(limit)"
     }
 
-    /// One failed line: 发布失败：<the lane's reason>, or 发布失败：网络开小差了 when it gave none.
+    /// One short failed line in the page's own words, never the lane's text (no code, no number, 失败 once):
+    /// the lane names a reason only when a picture did not upload (`uploadFailure`), so any reason reads 图片没有上传成功;
+    /// without one it is the network line (#943).
     static func failedText(reason: String?) -> CheinCopy {
-        let reason = L06PostComposeRules.trimmed(reason)
-        guard !reason.isEmpty else { return CheinCopy(zh: "发布失败：网络开小差了", en: "Couldn't post: the network dropped") }
-        return CheinCopy(zh: "发布失败：\(reason)", en: "Couldn't post: \(reason)")
+        L06PostComposeRules.trimmed(reason).isEmpty
+            ? CheinCopy(zh: "发布失败，请检查网络", en: "Couldn't post. Check your connection.")
+            : CheinCopy(zh: "图片没有上传成功", en: "The photos weren't uploaded")
     }
 
     /// The bar title (新建帖文 / 编辑帖文).
@@ -124,16 +127,34 @@ struct U3PostDraftEntry: Equatable, Identifiable, Sendable {
         self.init(id: entry.id, text: entry.text, pictures: entry.pictures, savedAt: entry.savedAt)
     }
 
+    /// post.js draft times: 刚刚, 22:14 today, 昨天 22:14, 12月8日 this year, 2025年12月8日 before.
+    static func savedTime(_ date: Date, now: Date = Date(), lang: CheinLang, calendar: Calendar = .current) -> String {
+        let en = lang == .en
+        if now.timeIntervalSince(date) < 60, now >= date { return en ? "Just now" : "刚刚" }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: en ? "en_US_POSIX" : "zh_CN")
+        if calendar.isDate(date, inSameDayAs: now) {
+            formatter.dateFormat = "HH:mm"
+            return formatter.string(from: date)
+        }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+            formatter.dateFormat = "HH:mm"
+            return (en ? "Yesterday " : "昨天 ") + formatter.string(from: date)
+        }
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        formatter.dateFormat = en ? (sameYear ? "MMM d" : "MMM d, yyyy") : (sameYear ? "M月d日" : "yyyy年M月d日")
+        return formatter.string(from: date)
+    }
+
     /// `昨天 22:14 · 1 张图片`
     func detail(_ lang: CheinLang, now: Date = Date()) -> String {
         var parts: [String] = []
         if let when {
             parts.append(when.text(lang))
         } else if let savedAt {
-            let formatter = RelativeDateTimeFormatter()
-            formatter.locale = Locale(identifier: lang == .en ? "en" : "zh-Hans")
-            formatter.unitsStyle = .short
-            parts.append(formatter.localizedString(for: savedAt, relativeTo: now))
+            parts.append(Self.savedTime(savedAt, now: now, lang: lang))
         }
         if pictures > 0 {
             parts.append(CheinCopy(zh: "\(pictures) 张图片", en: pictures == 1 ? "1 photo" : "\(pictures) photos").text(lang))
@@ -274,9 +295,9 @@ struct U3PostEditorFace: View {
 
 // MARK: - Lines
 
-/// threads.js `.banner.err`: 发布失败：网络开小差了 with 重试 on the right.
+/// threads.js `.banner.err`: one failed line with 重试 on the right.
 struct U3PostFailedLine: View {
-    /// The lane's reason (e.g. which picture failed); nil = the network line of the HTML.
+    /// The lane said why (a picture did not upload); only whether it said so is shown, never its words.
     var reason: String?
     let retry: () -> Void
     @Environment(\.cheinLang) private var lang
@@ -346,6 +367,9 @@ struct U3PostWhoRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(L06PressStyle())
+            // threads.js `.th2-ecol .who` is one 15 px line with the text right under it: the 44 pt target stays,
+            // but takes no more room than the line (it pushed 有什么新鲜事？ 11 pt down).
+            .padding(.vertical, -(CheinHit.minimum - 20) / 2)
             .accessibilityIdentifier("post-compose.destination")
         }
     }

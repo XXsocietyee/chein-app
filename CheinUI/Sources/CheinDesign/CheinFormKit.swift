@@ -1092,6 +1092,7 @@ public struct CheinCapsuleButton: View {
     public enum Kind: Sendable { case primary, secondary, destructive }
 
     @Environment(\.cheinPalette) private var palette
+    @Environment(\.cheinLang) private var lang
     @Environment(\.isEnabled) private var isEnabled
     private let title: String
     private let kind: Kind
@@ -1158,7 +1159,7 @@ public struct CheinCapsuleButton: View {
         .allowsHitTesting(!isLoading)
         .cheinHaptic(haptic, trigger: taps)
         .accessibilityLabel(Text(title))
-        .accessibilityValue(isLoading ? Text(CheinCopy(zh: "正在处理", en: "In progress").text(.zh)) : Text(""))
+        .accessibilityValue(isLoading ? Text(CheinCopy(zh: "正在处理", en: "In progress").text(lang)) : Text(""))
         .animation(CheinMotion.glass, value: isLoading)
         .animation(CheinMotion.glass, value: isEnabled)
         // QA-315: a primary capsule is the dock's main button (the one that stays pinned at accessibility sizes).
@@ -1175,12 +1176,23 @@ private struct CheinCapsulePressStyle: ButtonStyle {
 }
 
 /// One legal line under the dock buttons (`.fk-legal`), links as `[用户协议](chein://legal/terms)` markdown.
+/// The links are underlined, as `.fk-legal a` in the prototype kit; a line without links is unchanged.
 public struct CheinLegalLine: View {
     @Environment(\.cheinPalette) private var palette
     private let text: AttributedString
 
     public init(_ markdown: String) {
-        self.text = (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+        self.text = CheinLegalLine.underliningLinks((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
+    }
+
+    /// Every run that carries a link gets a solid underline (`.fk-legal a`, `.legal-pin .link`).
+    public static func underliningLinks(_ source: AttributedString) -> AttributedString {
+        var result = source
+        let linked = source.runs.filter { $0.link != nil }.map(\.range)
+        for range in linked {
+            result[range].underlineStyle = Text.LineStyle(pattern: .solid)
+        }
+        return result
     }
 
     public var body: some View {

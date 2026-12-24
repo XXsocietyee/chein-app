@@ -13,8 +13,6 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
     var orders: (() -> AnyView)? = nil
     /// The ticket wallet; after paying it opens on the new registration (r17-L05 ③, MP `signup?regId=`).
     var tickets: (() -> AnyView)? = nil
-    /// R7-PC-B1-12: marketing-consent reads / opt-in (MP pages/topic/index/index.js:2083-2139). Nil hides the row.
-    var consentService: (@MainActor () -> PlayerContentRound4Service?)? = nil
     var loadQuote: (@MainActor (String?) async throws -> TopicPurchaseQuote)? = nil
     var loadProducts: (@MainActor () async throws -> [TopicPurchaseCatalogProduct])? = nil
     var loadParticipant: (@MainActor () async -> TopicPurchaseParticipant?)? = nil
@@ -23,14 +21,12 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
     var phoneLink: TopicCheckoutLinkModel? = nil
     @State private var revealDestination: TopicRevealDestination?
     init(flow: TopicSelfPlayFlow, orders: (() -> AnyView)? = nil, tickets: (() -> AnyView)? = nil,
-         consentService: (@MainActor () -> PlayerContentRound4Service?)? = nil,
          loadQuote: (@MainActor (String?) async throws -> TopicPurchaseQuote)? = nil,
          loadProducts: (@MainActor () async throws -> [TopicPurchaseCatalogProduct])? = nil,
          loadParticipant: (@MainActor () async -> TopicPurchaseParticipant?)? = nil,
          onBindPhone: (@MainActor () -> Void)? = nil,
          phoneLink: TopicCheckoutLinkModel? = nil) {
         _model = StateObject(wrappedValue: TopicSelfPlayModel(flow)); self.orders = orders; self.tickets = tickets
-        self.consentService = consentService
         self.loadQuote = loadQuote
         self.loadProducts = loadProducts
         self.loadParticipant = loadParticipant
@@ -49,18 +45,13 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet; var i
                 } else {
             Form {
                 Group {
-                    if model.flow.phase == .complete, model.flow.registrationID != nil {
-                        // R7-PC-B1-12: MP cy-pass-reveal (index.wxml:511-513) after the order succeeds.
+                    // R7-PC-B1-12: MP cy-pass-reveal (index.wxml:511-513) after the order succeeds. With purchases off
+                    // the section would hold nothing, so it is not drawn at all.
+                    if model.flow.phase == .complete, model.flow.registrationID != nil, MPCommerceGate.purchasesEnabled {
                         Section {
-                            if MPCommerceGate.purchasesEnabled {
                             TopicPostPurchaseRevealView(model: TopicPurchaseRevealBuilder.model(topic: model.flow.topic),
                                 onWallet: { if tickets != nil { revealDestination = .wallet } })
                                 .listRowInsets(EdgeInsets())
-                            }
-                            // R7-PC-B1-12: after the reveal shows, offer the topic owner's merchant opt-in (owner = topic.memberId).
-                            if let consentService {
-                                MarketingConsentOfferRow(ownerMemberID: model.flow.topic.ownerMemberID, makeService: consentService)
-                            }
                         }
                     }
                     // Mini-program self-play-checkout order: 1 theme head, pass coverage, 2 single purchase,

@@ -127,21 +127,45 @@ extension AppSession: OrientScoreEntryProviding {
         }
     }
 
-    /// Host cancel (a refund) for 我的项目. Owned by the L17 lane: nothing installs it from the CheinUI root yet.
+    /// 我的项目 writes (上架 / 下架 / 删除, template library, host cancel). Installed by `L17TopicsLiveRegistration`. The
+    /// factory answers with the HTTP writer only while this session is signed in, with its own token at send time;
+    /// signed out (or another account's session gone) it answers the gated writer, so nothing is sent and the pages
+    /// offer no write.
     static func installMyProjectMutator(for session: AppSession) {
-        MyProjectMutationFactory.makeMutator = {
-            MyProjectHTTPMutator(
-                configuration: { await MainActor.run { session.regionalConfiguration?.apiConfiguration } },
-                transport: session.runtimeHTTPTransport,
-                tokenProvider: { await MainActor.run { session.token } },
-                allowsCancelActivity: { await MainActor.run {
-                    let host = session.regionalConfiguration?.apiConfiguration?.baseURL.host
-                    // Owner 2026-12-01 (v1 without IAP): host cancel is a refund, not a purchase.
-                    return ReviewedAreaSwitch.hostCancelRefund(apiHost: host)
-                        && !ReleaseMoneyWriteSwitch.blocks("/api/activity/cancel")
-                } }
-            )
+        MyProjectMutationFactory.makeMutator = { [weak session] in
+            let current: AppSession? = session
+            return MyProjectMutatorInstall.mutator(signedIn: current?.isSignedIn ?? false) { () -> MyProjectMutating in
+                guard let current else { return GatedMyProjectMutator() }
+                return MyProjectHTTPMutator(
+                    configuration: { await MainActor.run { current.regionalConfiguration?.apiConfiguration } },
+                    transport: current.runtimeHTTPTransport,
+                    tokenProvider: { await MainActor.run { current.isSignedIn ? current.token : nil } },
+                    allowsCancelActivity: { await MainActor.run { MyProjectMutatorInstall.cancelOpen(current) } }
+                )
+            }
         }
+    }
+}
+
+/// The pure rules behind `installMyProjectMutator` (unit-tested without a session).
+@MainActor enum MyProjectMutatorInstall {
+    /// The writer for the current account: `make()` while signed in, the gated writer otherwise.
+    static func mutator(signedIn: Bool, make: () -> MyProjectMutating) -> MyProjectMutating {
+        signedIn ? make() : GatedMyProjectMutator()
+    }
+
+    /// 取消活动 (a refund): China only, on the reviewed host, behind the refund money switch.
+    static func allowsCancelActivity(market: RegionalMarket?, apiHost: String?) -> Bool {
+        market == .china
+            && ReviewedAreaSwitch.hostCancelRefund(apiHost: apiHost)
+            && !ReleaseMoneyWriteSwitch.blocks("/api/activity/cancel")
+    }
+
+    static func cancelOpen(_ session: AppSession?) -> Bool {
+        guard let session, session.isSignedIn else { return false }
+        let market: RegionalMarket? = USLaunchPresentation.market(storefront: RegionalLaunchConfiguration.storefrontMarket,
+                                                                  deployment: session.regionalConfiguration?.market)
+        return allowsCancelActivity(market: market, apiHost: session.regionalConfiguration?.apiConfiguration?.baseURL.host)
     }
 }
 

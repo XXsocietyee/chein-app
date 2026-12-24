@@ -490,6 +490,15 @@ public struct L08Screen: View {
 
     public init(pageID: String, state: String = "normal", params: [String: String] = [:]) {
         self.pageID = pageID
+        #if DEBUG
+        // `<page>@live`: the live view with scripted answers (L08LiveSample), on the club it opens.
+        if L08LiveSample.isLive(state) {
+            L08LiveSample.install(pageID: pageID, state: state)
+            self.clubID = params["id"] ?? params["clubId"] ?? L08LiveSample.clubID
+            self.state = "normal"
+            return
+        }
+        #endif
         self.clubID = params["id"] ?? params["clubId"]
         self.state = state
     }
@@ -529,10 +538,12 @@ public struct L08Screen: View {
                 .overlay(alignment: .bottom) {
                     L08Banners()
                 }
-                .cheinShareSheet(isPresented: $session.sharePresented) {
-                    L08ShareSheet()
-                        .environmentObject(session)
-                }
+                .environmentObject(session)
+        }
+        // Once, outside the stack: `chrome` is applied to every pushed page when the lane is hosted, and copies of the
+        // sheet bound to the same flag would compete to present it.
+        .cheinShareSheet(isPresented: $session.sharePresented) {
+            L08ShareSheet()
                 .environmentObject(session)
         }
         .background { Color.clear.preference(key: CheinInnerNavigation.self, value: !session.path.isEmpty) }
@@ -597,16 +608,30 @@ struct L08PageBody: View {
         case "club-notify": ClubNotifyPage(state: state, clubID: clubID)
         case "club-transfer": ClubTransferPage(state: state)
         case "club-ai-plan":
-            if let admin = CheinData.resolve(L08ClubAdminData.self) {
+            if let admin = CheinData.resolve(L08ClubAdminData.self), admin.offersAIPlan {
                 ClubAIPlanPage(state: state, live: L08AIPlanLive(data: admin, clubID: clubID))
             } else {
-                ClubAIPlanPage(state: state)
+                L08UnavailablePage()
             }
         case "club-event": ClubEventPage(state: state, clubID: clubID, params: params)
         case "club-calendar": ClubCalendarPage(state: state, clubID: clubID)
         case "meetup-checkin": MeetupCheckinPage(state: state, clubID: clubID)
         case "meetup-album": MeetupAlbumPage(state: state, clubID: clubID, params: params)
         default: L08ExternalPage(pageID: pageID, params: params)
+        }
+    }
+}
+
+/// A page this version does not have, opened by a link.
+struct L08UnavailablePage: View {
+    var body: some View {
+        L08Scaffold(title: CheinCopy(zh: "俱乐部", en: "Club"), forceBack: true) {
+            L08StateBox(
+                symbol: "info.circle",
+                title: CheinCopy(zh: "此页面暂不可用", en: "This page isn't available"),
+                secondary: CheinCopy(zh: "返回", en: "Back"),
+                secondaryBack: true
+            )
         }
     }
 }

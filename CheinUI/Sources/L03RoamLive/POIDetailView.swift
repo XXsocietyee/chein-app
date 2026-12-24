@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 /// poi-detail copy as the R4 rebuild words it.
@@ -23,7 +24,7 @@ enum L03POICopy {
     static let allReviews = CheinCopy(zh: "全部评价", en: "All reviews")
     static let deleteMine = CheinCopy(zh: "删除我的评价", en: "Delete my review")
     static let reviewFail = CheinCopy(zh: "评价没有发出去 · 请重试", en: "Review not sent · try again")
-    static let merchantFail = CheinCopy(zh: "商家信息没读到 · 轻点重试", en: "Shop info didn't load · tap to retry")
+    static let merchantFail = CheinCopy(zh: "商家信息加载失败 · 轻点重试", en: "Couldn't load shop info · Tap to retry")
 
     /// `PLACE_G`: the seal carved for each place.
     static func glyph(_ poi: L03POI) -> String {
@@ -121,7 +122,8 @@ struct POIDetailPage: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        // Rows end at the bar: no gap beside or under the buttons; the bar's kit fade covers what scrolls under it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if interactive {
                 cta
                     .accessibilityHidden(sheet != nil)
@@ -159,7 +161,7 @@ struct POIDetailPage: View {
                         .font(.chein(.body))
                         .foregroundStyle(CheinColor.textSecondary)
                         .l03Fit()
-                    Button { maps(L03Text.navigate, tencent: false) } label: {
+                    Button { maps(L03Text.navigate, tencent: false, address: L03Text.catalogAddress) } label: {
                         pill(L03Text.navigate.text(lang), symbol: "mappin", on: false)
                     }
                     .buttonStyle(L03L03MapPressStyle())
@@ -274,9 +276,11 @@ struct POIDetailPage: View {
             actionTile(L03Text.navigate.text(lang), symbol: "mappin") {
                 maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true)
             }
-            actionTile(L03Text.drop.text(lang), symbol: "camera.fill") {
-                camTaps += 1
-                chrome.go(CheinLink.to("city-stamp"), state: "cam")
+            if CheinCityStampGate.isOpen {
+                actionTile(L03Text.drop.text(lang), symbol: "camera.fill") {
+                    camTaps += 1
+                    chrome.go(CheinLink.to("city-stamp"), state: "cam")
+                }
             }
             actionTile(L03POICopy.review.text(lang), symbol: "star.fill") { sheet = .review }
         }
@@ -733,15 +737,21 @@ struct POIDetailPage: View {
         lang == .en ? "Switch to # \(index + 1) photos" : "切换第\(index + 1)张照片"
     }
 
-    private func maps(_ title: CheinCopy, tencent: Bool) {
-        var items = [
-            L03MenuItem(title: L03Text.apple, destructive: false) { chrome.say(L03Text.openApple, lang) },
-            L03MenuItem(title: L03Text.amap, destructive: false) { chrome.say(L03Text.openAmap, lang) }
-        ]
-        if tencent {
-            items.append(L03MenuItem(title: L03Text.tencent, destructive: false) { chrome.say(L03Text.openTencent, lang) })
-        }
-        menu = L03Menu(title: title, items: items)
+    /// The HTML's map sheet with the kit's `CheinMapApp` rows (#1030): each row opens the app with the place; a refusal
+    /// says so. No row only shows a message.
+    private func maps(_ title: CheinCopy, tencent: Bool, address: CheinCopy = L03POICopy.address) {
+        let apps: [CheinMapApp] = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()
+        let shown = tencent ? apps : apps.filter { $0 != .tencent }
+        let name = poi.name.text(lang)
+        let place = address.text(lang)
+        menu = L03Menu(title: title, items: shown.map { app in
+            L03MenuItem(title: app.title, destructive: false) {
+                Task { @MainActor in
+                    guard await !app.open(name: name, address: place) else { return }
+                    chrome.say(app.failure, lang)
+                }
+            }
+        })
     }
 
     private func toggleSave() {

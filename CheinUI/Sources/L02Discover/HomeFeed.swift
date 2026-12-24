@@ -498,7 +498,7 @@ struct L02HomeFeed: View {
             if live == "error" {
                 G1CUnavailable(
                     symbol: "wifi.slash",
-                    title: CheinCopy(zh: "首页内容没有加载出来", en: "The home page didn't load").text(lang),
+                    title: CheinCopy(zh: "首页内容加载失败", en: "Couldn't load the home page").text(lang),
                     detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again").text(lang),
                     actionTitle: L02Copy.retry.text(lang),
                     busy: retrying
@@ -557,7 +557,7 @@ struct L02HomeFeed: View {
                 if liveFailed.contains(0) {
                     G1CUnavailable(
                         symbol: "wifi.slash",
-                        title: CheinCopy(zh: "推荐主题没有加载出来", en: "Featured themes didn't load").text(lang),
+                        title: CheinCopy(zh: "推荐主题加载失败", en: "Couldn't load featured themes").text(lang),
                         actionTitle: L02Copy.retry.text(lang),
                         busy: retrying
                     ) { retry() }
@@ -641,7 +641,7 @@ struct L02HomeFeed: View {
                 if liveFailed.contains(1) || liveFailed.contains(2) {
                     G1CUnavailable(
                         symbol: "wifi.slash",
-                        title: CheinCopy(zh: "附近活动没有加载出来", en: "Nearby events didn't load").text(lang),
+                        title: CheinCopy(zh: "附近活动加载失败", en: "Couldn't load nearby events").text(lang),
                         actionTitle: L02Copy.retry.text(lang),
                         busy: retrying
                     ) { retry() }
@@ -851,7 +851,7 @@ struct L02HomeFeed: View {
                 if isLive && cards.isEmpty && liveFailed.contains(3 + kind) {
                     G1CUnavailable(
                         symbol: "wifi.slash",
-                        title: CheinCopy(zh: "\(noun.zh)没有加载出来", en: kind == 0 ? "Themes didn't load" : "Events didn't load").text(lang),
+                        title: CheinCopy(zh: "\(noun.zh)加载失败", en: kind == 0 ? "Couldn't load themes" : "Couldn't load events").text(lang),
                         actionTitle: L02Copy.retry.text(lang),
                         busy: retrying
                     ) { retry() }
@@ -878,7 +878,7 @@ struct L02HomeFeed: View {
                 CheinSealRowModel(
                     id: "more.retry.\(kind)",
                     lead: .icon(retryingMore.contains(kind) ? "arrow.clockwise" : "wifi.slash", tint: CheinPaper.warnTint),
-                    title: CheinCopy(zh: "更多\(noun.zh)没有加载出来", en: kind == 0 ? "More themes didn't load" : "More events didn't load").text(lang),
+                    title: CheinCopy(zh: "更多\(noun.zh)加载失败", en: kind == 0 ? "Couldn't load more themes" : "Couldn't load more events").text(lang),
                     subtitle: AnyView(Text((retryingMore.contains(kind) ? CheinCopy(zh: "正在加载", en: "Loading") : CheinCopy(zh: "点按重试", en: "Tap to retry")).text(lang))),
                     dense: true
                 ) { retryMore(kind) }

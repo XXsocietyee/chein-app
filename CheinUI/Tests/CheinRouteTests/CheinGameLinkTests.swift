@@ -77,9 +77,18 @@ private func page(_ text: String) -> String? {
 
 @Test func theRequestCarriesThePageAndNoParams() throws {
     let url = try #require(URL(string: "chein://mp/games/mist"))
-    let request = try #require(CheinGameLink.request(for: url))
+    let request = try #require(CheinGameLink.request(for: url, previewBuild: true))
     #expect(request.page == "city-fog")
     #expect(request.params.isEmpty)
     let themed = try #require(URL(string: "chein://mp/games/mist?theme=3"))
-    #expect(CheinGameLink.request(for: themed) == nil)
+    #expect(CheinGameLink.request(for: themed, previewBuild: true) == nil)
+}
+
+@Test func anAppStoreBuildRefusesTheLink() throws {
+    for text in ["chein://mp/games/monopoly", "chein://mp/games/mist", "chein://mp/games/orienteering"] {
+        let url = try #require(URL(string: text))
+        #expect(CheinGameLink.request(for: url, previewBuild: false) == nil, "\(text)")
+        // The test bundle carries no QuestifyCityGamesPreview, like an App Store build.
+        #expect(CheinGameLink.request(for: url) == nil, "\(text)")
+    }
 }

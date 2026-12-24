@@ -3,7 +3,7 @@ import SwiftUI
 import CheinDesign
 
 enum L16Network {
-    static let detail = CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment.")
+    static let detail = CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later.")
 }
 
 enum L16Tone {
@@ -1086,8 +1086,8 @@ struct L16ShareSheet: View {
 
     var body: some View {
         L16Sheet(title: CheinCopy(zh: "分享", en: "Share"), fits: true) {
-            if L16Live.data != nil {
-                // Live: the system share sheet and a real copy, not the prototype targets' banner-only success.
+            if L16Live.data != nil || !CheinData.samplesAllowed {
+                // Live and Release: the system share sheet and a real copy, not the prototype targets' banner-only success.
                 let text = CheinCopy(zh: "城瘾 · 我的徽章", en: "Chein · My badges").text(lang)
                 CheinShareTargets(title: text, text: text, link: CheinShareLink.link()) {
                     bus.showShare = false
@@ -1278,7 +1278,17 @@ public struct L16Screen: View {
     @State private var stack: [L16Dest]
 
     public init(pageID: String, state: String = "normal", param: String? = nil, memberID: Int? = nil) {
-        _stack = State(initialValue: [L16Dest(pageID: pageID, state: state, param: param, memberID: memberID)])
+        var shown = state
+        var member = memberID
+        #if DEBUG
+        // `<page>@live` (CheinHost, previews): the page's live view with scripted answers (L16LiveSample.swift).
+        if state == "live", CheinData.samplesAllowed {
+            L16LiveSample.install()
+            shown = "normal"
+            if pageID == "report" { member = member ?? L16LiveSample.reportedMember }
+        }
+        #endif
+        _stack = State(initialValue: [L16Dest(pageID: pageID, state: shown, param: param, memberID: member)])
     }
 
     public var body: some View {
@@ -1410,7 +1420,7 @@ public struct L16Screen: View {
     @ViewBuilder
     private func reportPage(_ dest: L16Dest) -> some View {
         let history = CheinSessionPage.path(for: "report-list")
-        switch L16ReportRoute(dest, hosted: sessionPage != nil, live: L16Live.data != nil, safety: CheinSafety.data != nil) {
+        switch L16ReportRoute(dest, hosted: sessionPage != nil, live: L16Live.data != nil, safety: L16Live.safety != nil) {
         case .member(let memberID):
             ReportPage(state: "normal", target: "用户", memberID: memberID)
         case .missingTarget:

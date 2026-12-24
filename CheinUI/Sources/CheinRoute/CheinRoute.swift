@@ -139,6 +139,10 @@ public enum CheinSessionPage {
         #endif
     }
 
+    /// Every way into 发布活动 asks this. Activity tickets are priced in CNY and the server has no currency for them,
+    /// so a US account has no way into publish-activity in 1.0.
+    public static var activityPublishShown: Bool { CheinRoutePrice.market() != "US" }
+
     /// Every way into 导入游戏 asks this: the prototype in a sample build, or the live page where `gameImportLive` is on.
     public static var gameImportShown: Bool { CheinData.showsSample("game-import") || gameImportLive }
 
@@ -173,7 +177,11 @@ public enum CheinSessionPage {
         "tools-monthly-recap", "tools-goals", "tools-anniversary", "tools-export", "roam-start", "roam-map",
         "city-stamp", "my-projects", "publish-activity", "topic-pricing-partner", "notifications",
         "club-roles", "club-notify", "club-badges", "publish-topic", "topic-merchant-info", "topic-merchant-apply",
-        "club-edit", "club-ai-plan", "club-group-code", "onb-stamp"
+        "club-edit", "club-ai-plan", "club-group-code", "onb-stamp", "impact-memory",
+        // The route's own edit detail (`topicId`, the same path as publish-topic); without an id, 我的项目.
+        "project-edit",
+        // A new template, or one of the author's own read into the form (`id` + `scope=my`).
+        "template-editor"
     ]
 
     /// The page id's own old screen, or nil when its native page reads live data (only for a page opened as

@@ -49,7 +49,7 @@ struct L04PassportSetsPage: View {
             switch state {
             case "loading": L04SeasonSkeleton()
             case "error":
-                L04StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "印章册没有读到", en: "Couldn't load the stamp books"),
+                L04StateBox(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                             detail: L04Copy.networkAgain, actionTitle: CheinCopy(zh: "重试", en: "Try again"), style: .halo) { session.open("passport-sets") }
             case "empty":
                 VStack(spacing: 10) {
@@ -820,7 +820,7 @@ struct L04SetRewardPage: View {
         .padding(.bottom, 14)
         // The terms line used to sit in the transparent top of an in-bar gradient, over the last shop row. The kit
         // fade is a band above the bar, so the line and the button always stand on the solid ground.
-        .cheinBottomFade()
+        .cheinBottomFade(overlapping: 14)
     }
 
     private var art: some View {

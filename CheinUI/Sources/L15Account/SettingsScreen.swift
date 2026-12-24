@@ -31,8 +31,12 @@ struct SettingsScreen: View {
     @State private var passport: L15SettingsPassport? = L15SettingsSource.data == nil ? .prototype : nil
     /// st-update D2: 登录的设备 and 客服记录, hidden until the server offers them.
     @State private var entries = L15SettingsEntries()
+    /// AI 对话记录: what is known about the account's own records.
+    @State private var chatRow = L15SettingsChatRowState()
     /// 登录密码: nil hides the row.
     @State private var loginPassword: L15LoginPasswordStatus?
+    /// 触感反馈 on this phone (live; the review host keeps the HTML's sample switch).
+    @State private var hapticsOn = CheinHapticSetting.isOn()
 
     init(state: String) {
         self.state = state
@@ -61,7 +65,7 @@ struct SettingsScreen: View {
                             AccountRow(title: C("城瘾玩法", "How to play"), systemImage: "safari", action: howto)
                             AccountRow(title: C("我的收藏", "Saved"), systemImage: "heart.fill", action: { hub.go(CheinLink.to("my-likes")) })
                             AccountRow(title: C("邀请与收益", "Invites & rewards"), systemImage: "gift.fill", action: { hub.go(CheinLink.to("invite")) })
-                            AccountRow(title: C("参与人信息", "Participants"), systemImage: "person.2.fill", action: { hub.go(CheinLink.to("address-list")) })
+                            AccountRow(title: C("参与人信息", "Participant info"), systemImage: "person.2.fill", action: { hub.go(CheinLink.to("address-list")) })
                         }
                         AccountSectionTitle(title: C("隐私与消息", "Privacy & messages"), top: 28, bottom: 10)
                         AccountGroup(rise: 1) {
@@ -76,8 +80,9 @@ struct SettingsScreen: View {
                                 AccountRow(title: C("登录的设备", "Signed-in devices"), value: L15SettingsEntries.countText(entries.devices).map { C($0, $0) }, systemImage: "iphone", action: { hub.go(CheinLink.to(L15SettingsEntries.devicesPage)) })
                                     .accessibilityIdentifier("settings.signedInDevices")
                             }
-                            // v1 ships no AI features (AIGC filing): the sample history stays preview-only.
-                            if L15SettingsSource.data == nil {
+                            // A person's own records, also from the mini-program: only for an account that has some, whether
+                            // or not the app offers AI.
+                            if showsChats {
                                 AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", action: {
                                     hub.pulse(.light)
                                     deck.sheet { AIHistorySheet() }
@@ -91,11 +96,21 @@ struct SettingsScreen: View {
                         }
                         AccountSectionTitle(title: C("通知", "Notifications"), top: 28, bottom: 10)
                         AccountGroup(rise: 2) {
-                            AccountToggleRow(title: C("活动提醒", "Event reminders"), hint: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"))
-                            AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left.fill", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"))
-                            AccountToggleRow(title: C("订单与票券", "Orders & tickets"), systemImage: "bag.fill", isOn: $hub.notifyOrder, onText: C("已开启订单通知", "Order notifications on"), offText: C("已关闭订单通知", "Order notifications off"))
-                            AccountToggleRow(title: C("系统公告", "Announcements"), systemImage: "megaphone.fill", isOn: $hub.notifySystem, onText: C("已开启系统公告", "Announcements on"), offText: C("已关闭系统公告", "Announcements off"))
-                            AccountToggleRow(title: C("触感反馈", "Haptics"), hint: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"))
+                            if L15SettingsSource.data != nil {
+                                // Live: only switches with a real setting behind them. 活动提醒, 订单与票券 and 系统公告
+                                // have no server preference; 俱乐部与频道消息 would save to api/im/notify-pref, which the
+                                // server does not serve. 触感反馈 is a setting of this phone that every kit haptic obeys.
+                                // 通知设置 (system permission) stays the last row.
+                                AccountToggleRow(title: C("触感反馈", "Haptics"), hint: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hapticsOn, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"), save: { on in
+                                    CheinHapticSetting.set(on)
+                                    return CheinHapticSetting.isOn() == on
+                                })
+                                    .accessibilityIdentifier("settings.haptics")
+                                AccountRow(title: C("通知设置", "Notification settings"), systemImage: "bell.fill", action: { hub.go(CheinLink.to("notify-settings")) })
+                                    .accessibilityIdentifier("settings.notifySettings")
+                            } else {
+                                sampleNotificationRows
+                            }
                         }
                         AccountFoot(text: C("系统通知权限可在 iPhone 设置中修改", "System permission is managed in iPhone Settings"))
                         AccountSectionTitle(title: C("通用", "General"), top: 28, bottom: 10)
@@ -111,7 +126,11 @@ struct SettingsScreen: View {
                         }
                         AccountGroup(rise: 4) {
                             AccountRow(title: C("添加小组件", "Add a widget"), systemImage: "sparkles", action: { hub.go(CheinLink.to("widgets-gallery")) })
-                            AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", action: { hub.go(CheinLink.to("onb-hero")) })
+                            // The tour (onb-hero … onb-account) has no live district, no stamp sync and no permission step yet:
+                            // in Release it would show sample districts and promise a backup that does not exist (page standard 12-22, E).
+                            if L15SettingsSource.data == nil {
+                                AccountRow(title: C("重新体验新手引导", "Replay the first-run tour"), systemImage: "location.north.fill", action: { hub.go(CheinLink.to("onb-hero")) })
+                            }
                         }
                         .padding(.top, CheinSpace.cardGap)
                         AccountSectionTitle(title: C("帮助与反馈", "Help & feedback"), top: 28, bottom: 10)
@@ -125,11 +144,18 @@ struct SettingsScreen: View {
                                 AccountRow(title: C("我的申诉", "My appeals"), systemImage: "shield.fill", action: { hub.go(CheinLink.to("appeal")) })
                             }
                             // proto member/settings.js g3: 未成年模式 between 我的申诉 and 我的举报.
-                            AccountRow(title: C("未成年模式", "Minor mode"), value: L15SettingsMinorValue.value(sample: L15SettingsMinorValue.isSample), systemImage: "person.2.fill", action: { hub.go("minor-mode") })
+                            // Hidden while no minor-mode provider is registered: the page (and 监护授权, 确认年龄
+                            // behind it) would always end in the unavailable state.
+                            if L15SettingsMinorValue.isOffered {
+                                AccountRow(title: C("未成年模式", "Minor mode"), value: L15SettingsMinorValue.value(sample: L15SettingsMinorValue.isSample), systemImage: "person.2.fill", action: { hub.go("minor-mode") })
+                            }
                             if L15SettingsSource.data?.settingsHelpAvailable("report-list") ?? true {
                                 AccountRow(title: C("我的举报", "My reports"), systemImage: "exclamationmark.triangle.fill", action: { hub.go(CheinLink.to("report-list")) })
                             }
-                            AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text.fill", action: { hub.go(CheinLink.to("invoice-list")) })
+                            // Only where the invoice pages open; never for a US player (L15SettingsLive).
+                            if L15SettingsSource.data?.settingsHelpAvailable("invoice-list") ?? true {
+                                AccountRow(title: C("发票", "Invoices"), systemImage: "doc.text.fill", action: { hub.go(CheinLink.to("invoice-list")) })
+                            }
                         }
                         AccountGroup(rise: 6) {
                             AccountRow(title: C("用户服务协议", "Terms of Service"), systemImage: "doc.text.fill", action: { hub.go(CheinLink.to("legal"), params: ["type": "service"]) })
@@ -169,6 +195,16 @@ struct SettingsScreen: View {
             await loadLive()
         }
         .task(id: phase == "signed-out") {
+            await loadChatRow()
+        }
+        // After a confirmed delete the row goes when the sheet closes, not while it is open.
+        .onChange(of: deck.layers.isEmpty) { _, closed in
+            guard closed, let live = L15SettingsSource.data else { return }
+            withAnimation(CheinMotion.pop) { chatRow.sheetClosed(last: live.settingsChatsLast) }
+        }
+        // Read again when the page is back on top, so 登录的设备 follows devices signed out there.
+        .task(id: "\(phase == "signed-out")|\(hub.stack.last?.pageID ?? "")") {
+            guard hub.stack.last.map({ $0.pageID == "settings" }) ?? true else { return }
             let read = await L15SettingsEntriesSource.load()
             withAnimation(CheinMotion.pop) { entries = read }
         }
@@ -212,6 +248,15 @@ struct SettingsScreen: View {
         .animation(CheinMotion.push, value: phase)
     }
 
+    /// The HTML's five notification switches: preview and review host only (they save nowhere).
+    @ViewBuilder private var sampleNotificationRows: some View {
+        AccountToggleRow(title: C("活动提醒", "Event reminders"), hint: C("开场前 2 小时、集合点变更", "2h before start, meeting point changes"), systemImage: "bell.fill", isOn: $hub.notifyActivity, onText: C("已开启活动提醒", "Event reminders on"), offText: C("已关闭活动提醒", "Event reminders off"))
+        AccountToggleRow(title: C("俱乐部与频道消息", "Club & channel messages"), systemImage: "bubble.left.fill", isOn: $hub.notifyClub, onText: C("已开启频道消息通知", "Channel notifications on"), offText: C("已关闭频道消息通知", "Channel notifications off"))
+        AccountToggleRow(title: C("订单与票券", "Orders & tickets"), systemImage: "bag.fill", isOn: $hub.notifyOrder, onText: C("已开启订单通知", "Order notifications on"), offText: C("已关闭订单通知", "Order notifications off"))
+        AccountToggleRow(title: C("系统公告", "Announcements"), systemImage: "megaphone.fill", isOn: $hub.notifySystem, onText: C("已开启系统公告", "Announcements on"), offText: C("已关闭系统公告", "Announcements off"))
+        AccountToggleRow(title: C("触感反馈", "Haptics"), hint: C("盖印、打卡和到达时轻震一下", "A light tap when you stamp, check in or arrive"), systemImage: "bolt.fill", isOn: $hub.notifySound, onText: C("已开启触感反馈", "Haptics on"), offText: C("已关闭触感反馈", "Haptics off"))
+    }
+
     @ViewBuilder private var firstRow: some View {
         if phase == "signed-out" {
             AccountRow(title: C("登录后查看账号信息", "Sign in to see your account"), systemImage: "person.fill", action: openSignIn)
@@ -235,12 +280,14 @@ struct SettingsScreen: View {
             AccountRow(title: C("俱乐部工作台", "Club workspace"), systemImage: "flag.fill", action: openClub)
         } else if case .merchant(let inApp) = merchantEntry {
             // QA-160 (OWNER-DECISIONS-1219 #3, MP shezhi hides both apply rows for a merchant): the merchant side, light.
-            // Without the in-app merchant side the intro says the back-office is in the mini-program.
-            AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", action: {
-                guard CheinAgeGate.featureAllowed(.merchantSide) else { return } // AgePolicy: no-op for adults
-                hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro"))
-            })
-                .accessibilityIdentifier("settings.switchToMerchant")
+            // Without the in-app merchant side the intro says the back-office is in the mini-program (not for the US).
+            if inApp || merchantIntroOffered {
+                AccountRow(title: C("切换到商家端", "Switch to merchant side"), systemImage: "storefront.fill", action: {
+                    guard CheinAgeGate.enter(.merchantSide) else { return } // AgePolicy: no-op for adults
+                    hub.go(CheinLink.to(inApp ? "merchant-home" : "merchant-intro"))
+                })
+                    .accessibilityIdentifier("settings.switchToMerchant")
+            }
         } else {
             ZStack(alignment: .trailing) {
                 AccountRow(title: C("成为俱乐部主理人", "Become a club host"), systemImage: "flag.fill", action: openClubApply)
@@ -251,17 +298,32 @@ struct SettingsScreen: View {
                 }
             }
             // QA-160 (OWNER-DECISIONS-1219 #3): 成为商家 opens the intro that links to the mini-program (merchant-intro).
-            AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", action: { hub.go(CheinLink.to("merchant-intro")) })
-                .accessibilityIdentifier("settings.becomeMerchant")
+            // A US player has no mini-program: the row is hidden there.
+            if merchantIntroOffered {
+                AccountRow(title: C("成为商家", "Become a merchant"), systemImage: "storefront.fill", action: { hub.go(CheinLink.to("merchant-intro")) })
+                    .accessibilityIdentifier("settings.becomeMerchant")
+            }
         }
     }
 
-    /// Fixture stand-in for /api/club/my: a short spinner, then the apply page, or a toast when that read fails.
+    /// The merchant intro leads to the mini-program; the live adapter answers false for a US player.
+    private var merchantIntroOffered: Bool {
+        L15SettingsSource.data?.settingsHelpAvailable("merchant-intro") ?? true
+    }
+
+    /// Live: the app's club host route (apply, create or the owned club), spinner while it reads.
+    /// Without a provider: a fixture stand-in for /api/club/my, then the apply page, or a toast when that read fails.
     private func openClubApply() {
         guard !clubBusy else { return }
         clubBusy = true
         hub.pulse(.light)
         Task { @MainActor in
+            if let live = L15SettingsSource.data {
+                let route: L15SettingsClubRoute = await live.settingsClubRoute(isClubLeader: false)
+                clubBusy = false
+                goClub(route)
+                return
+            }
             try? await Task.sleep(for: .seconds(AccountMetrics.busy))
             clubBusy = false
             if phase == "club-load-error" {
@@ -377,6 +439,24 @@ struct SettingsScreen: View {
         L15SettingsEntries.shows(offer, signedIn: showsAccountEntry, pageRegistered: L15SettingsEntriesSource.registered(page))
     }
 
+    /// AI 对话记录 (`L15SettingsChatRowState`), never for a guest. Previews without live data show the sample row.
+    private var showsChats: Bool {
+        guard phase != "signed-out" else { return false }
+        guard let live = L15SettingsSource.data else { return CheinData.samplesAllowed }
+        return live.isSignedIn && chatRow.shows
+    }
+
+    private func loadChatRow() async {
+        guard let live = L15SettingsSource.data, live.isSignedIn else {
+            chatRow = L15SettingsChatRowState()
+            return
+        }
+        chatRow = L15SettingsChatRowState(answer: nil, last: live.settingsChatsLast)
+        let answer: L15SettingsChatAnswer = await live.settingsChatsAnswer()
+        guard !Task.isCancelled else { return }
+        withAnimation(CheinMotion.pop) { chatRow.answer = answer }
+    }
+
     private var showsAccountEntry: Bool {
         phase != "signed-out" && phase != "no-permission" && (L15SettingsSource.data?.isSignedIn ?? true)
     }
@@ -415,12 +495,16 @@ struct SettingsScreen: View {
         hub.pulse(.light)
         Task { @MainActor in
             let route: L15SettingsClubRoute = await live.settingsClubRoute(isClubLeader: phase == "club")
-            switch route {
-            case .manage(let clubID): hub.go(CheinLink.to("club-detail"), params: ["id": clubID])
-            case .create: hub.go(CheinLink.to("club-create"))
-            case .apply: hub.go(CheinLink.to("club-apply"))
-            case .failed(let message): hub.say(C(message, message), haptic: .warning)
-            }
+            goClub(route)
+        }
+    }
+
+    private func goClub(_ route: L15SettingsClubRoute) {
+        switch route {
+        case .manage(let clubID): hub.go(CheinLink.to("club-detail"), params: ["id": clubID])
+        case .create: hub.go(CheinLink.to("club-create"))
+        case .apply: hub.go(CheinLink.to("club-apply"))
+        case .failed(let message): hub.say(C(message, message), haptic: .warning)
         }
     }
 
@@ -468,6 +552,12 @@ enum L15SettingsHostSheet {
 /// (`L15MinorData.minorStatus`), so the live row shows no value rather than a guess. Only the sample shows the HTML's 关闭 / Off.
 @MainActor enum L15SettingsMinorValue {
     static let off = C("关闭", "Off")
+
+    /// The row leads somewhere: a live provider, or the sample where the build shows samples.
+    static var isOffered: Bool {
+        if case .unavailable = L15MinorSource.source("minor-mode") { return false }
+        return true
+    }
 
     /// True only without a live minor provider where the build shows samples.
     static var isSample: Bool {
@@ -555,7 +645,9 @@ private struct AIHistorySheet: View {
     @EnvironmentObject private var hub: AccountHub
     @EnvironmentObject private var deck: LaneDeck
     @Environment(\.laneDismiss) private var dismiss
+    @StateObject private var model = L15SettingsChatModel(source: L15SettingsSource.data?.settingsChats(), samplesAllowed: CheinData.samplesAllowed)
 
+    /// Prototype rows, only drawn in the model's `.sample` phase.
     private var rows: [(CheinCopy, CheinCopy, CheinCopy)] {
         [
             (C("外滩夜行 · 线索助手", "Bund Night Walk · Clue helper"), C("12月10日 21:40 · 6 条对话", "Dec 10 21:40 · 6 messages"), C("打开：外滩夜行 · 线索助手", "Open: Bund Night Walk · Clue helper")),
@@ -567,49 +659,103 @@ private struct AIHistorySheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                if hub.aiCleared {
-                    AccountStatus(systemImage: "sparkles", title: C("还没有 AI 对话记录", "No AI chats yet"))
-                } else {
-                    AccountGroup {
-                        ForEach(rows.indices, id: \.self) { index in
-                            AccountRow(title: rows[index].0, subtitle: rows[index].1, systemImage: "sparkles", action: {
-                                hub.say(rows[index].2, haptic: .light)
-                            })
+                switch model.phase {
+                case .loading:
+                    VStack(spacing: AccountMetrics.tight) {
+                        AccountSpinner()
+                        Text(hub.text(C("正在加载…", "Loading…")))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CheinSpace.side)
+                case .failed:
+                    AccountBanner(tone: .failure, text: SupportRequestsCopy.loadFailed, actionTitle: C("重试", "Retry")) {
+                        Task { await model.load() }
+                    }
+                case .empty:
+                    empty
+                case .sample:
+                    if hub.aiCleared {
+                        empty
+                    } else {
+                        AccountGroup {
+                            ForEach(rows.indices, id: \.self) { index in
+                                AccountRow(title: rows[index].0, subtitle: rows[index].1, systemImage: "sparkles", action: {
+                                    hub.say(rows[index].2, haptic: .light)
+                                })
+                            }
+                        }
+                        foot(days: 90)
+                        actions
+                    }
+                case .list(let records):
+                    // Lazy: an account can have thousands of records.
+                    LazyVStack(spacing: 0) {
+                        ForEach(records) { record in
+                            L15SettingsChatRow(record: record)
                         }
                     }
-                    AccountFoot(text: C("AI 生成内容仅供参考，记录保留 90 天", "AI-generated content is for reference only; records kept for 90 days"))
-                        .padding(.top, -CheinSpace.side)
-                    Button(action: exportChats) {
-                        Text(hub.text(C("导出对话记录", "Export chat history")))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.secondaryFill, in: Capsule())
-                    }
-                    .buttonStyle(LanePressStyle())
-                    .padding(.horizontal, CheinSpace.side)
-                    Button {
-                        deck.danger(.clearChats {
-                            withAnimation(CheinMotion.pop) { hub.aiCleared = true }
-                            return nil
-                        })
-                    } label: {
-                        Text(hub.text(C("清除对话记录", "Clear chat history")))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.destructive)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
-                    }
-                    .buttonStyle(LanePressStyle())
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, 6)
+                    .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .padding(.horizontal, CheinPaper.side)
+                    .privacySensitive()
+                    foot(days: model.retentionDays)
+                    actions
                 }
             }
             .padding(.bottom, CheinSpace.side)
         }
         .cheinSheetBar(hub.text(C("AI 对话记录", "AI chat history")), close: dismiss)
+        .task { await model.load() }
+    }
+
+    private var empty: some View {
+        AccountStatus(systemImage: "sparkles", title: C("还没有 AI 对话记录", "No AI chats yet"))
+    }
+
+    /// The number of days is the server's; without one the second half is left out.
+    private func foot(days: Int?) -> some View {
+        AccountFoot(text: days.map { C("AI 生成内容仅供参考，记录保留 \($0) 天", "AI-generated content is for reference only; records kept for \($0) days") }
+            ?? C("AI 生成内容仅供参考", "AI-generated content is for reference only"))
+            .padding(.top, -CheinSpace.side)
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button(action: exportChats) {
+            Text(hub.text(C("导出对话记录", "Export chat history")))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(LanePressStyle())
+        .padding(.horizontal, CheinSpace.side)
+        Button(action: clearChats) {
+            Text(hub.text(C("清除对话记录", "Clear chat history")))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.destructive)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
+        }
+        .buttonStyle(LanePressStyle())
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func clearChats() {
+        deck.danger(.clearChats {
+            guard model.phase == .sample else { return await model.clear() }
+            withAnimation(CheinMotion.pop) { hub.aiCleared = true }
+            return nil
+        })
     }
 
     private func exportChats() {
+        guard model.phase == .sample else {
+            if model.copy() { hub.say(C("内容已复制", "Copied")) }
+            else { hub.say(C("还没有 AI 对话记录", "No AI chats yet"), haptic: .warning) }
+            return
+        }
         let transcript = rows.map { hub.text($0.0) + "\n" + hub.text($0.1) }.joined(separator: "\n\n")
         #if canImport(UIKit)
         UIPasteboard.general.string = transcript

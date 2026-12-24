@@ -1,5 +1,6 @@
 import SwiftUI
 import CheinDesign
+import CheinRoute
 import CheinAssets
 
 // p3-object-cards: the object pile (drop / gathered), category filter sheet, object coin sheet, layered rename sheet.
@@ -78,7 +79,7 @@ struct ObjectCardsPage: View {
     private var renameFault: CheinCopy? {
         switch state {
         case "rename-fail":
-            return CheinCopy(zh: "改名没成功，请稍后重试", en: "Rename didn't go through. Try again later.")
+            return CheinCopy(zh: "改名失败，请稍后重试", en: "Couldn't rename. Please try again later.")
         case "rename-net":
             return CheinCopy(zh: "网络异常，请重试", en: "Network error. Please try again")
         default:
@@ -209,7 +210,7 @@ struct ObjectCardsPage: View {
                 VStack(spacing: CheinRadius.xs) {
                     if state == "cat-failed" {
                         L05NoteBanner(
-                            copy: CheinCopy(zh: "这一类没读到，再点一次试试", en: "This category didn't load. Tap once more."),
+                            copy: CheinCopy(zh: "这一类加载失败，请重试", en: "Couldn't load this category. Please try again."),
                             tone: CheinColor.warning
                         )
                     }
@@ -379,14 +380,23 @@ struct ObjectDetailSheet: View {
                 divider
                 row(symbol: "line.3.horizontal.decrease", tone: CheinPaper.leadWell, title: CheinCopy(zh: "分类", en: "Category"), value: object.category)
             }
-            L05AlbGroupTitle(copy: CheinCopy(zh: "物品信息", en: "Item info"))
-                .padding(.top, -CheinSpace.cardGap)
-            L05Group {
-                L05HitButton {
-                    leave()
-                    l05.open(CheinLink.to("poi-detail?id=p1"))
-                } label: {
-                    row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+            // A live card brings only the place's name, no place id: its 地点 row is plain text (no sample place
+            // is ever opened), and the group is left out when the server sent no name.
+            if CheinData.samplesAllowed || !object.place.zh.isEmpty {
+                L05AlbGroupTitle(copy: CheinCopy(zh: "物品信息", en: "Item info"))
+                    .padding(.top, -CheinSpace.cardGap)
+                L05Group {
+                    if CheinData.samplesAllowed {
+                        L05HitButton {
+                            leave()
+                            l05.open(CheinLink.to("poi-detail?id=p1"))
+                        } label: {
+                            row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                        }
+                    } else {
+                        row(symbol: "mappin", tone: CheinPaper.leadWell, title: CheinCopy(zh: "地点", en: "Place"), value: object.place)
+                            .accessibilityElement(children: .combine)
+                    }
                 }
             }
             if object.generating {
@@ -550,7 +560,7 @@ struct RenameSheet: View {
                     }
                     onDone(CheinCopy(zh: "已改名为「\(saved)」", en: "Renamed to “\(saved)”"))
                 case .dropped:
-                    note = CheinCopy(zh: "网络开小差了，没改成", en: "Network hiccup; the name didn't change").text(lang)
+                    note = CheinCopy(zh: "修改失败，请检查网络", en: "Couldn't rename. Check your connection.").text(lang)
                 case .failed(let message):
                     let sentence = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                     note = sentence.isEmpty ? CheinCopy(zh: "重命名失败，请稍后重试", en: "Couldn't rename. Try again later").text(lang) : sentence

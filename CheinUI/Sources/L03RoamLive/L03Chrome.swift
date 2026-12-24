@@ -242,13 +242,32 @@ final class L03Chrome: ObservableObject {
         undo = nil
     }
 
-    func maps(for name: String, lang: CheinLang) {
+    /// 导航 (std-poi-detail-1223, kit `CheinMapApp` of #1030): the map apps this phone has (all three of the HTML in
+    /// previews and the review host); with one app only it opens at once. Every row opens the app; a refusal says so.
+    /// `apple` may open the exact point instead of the text search.
+    @MainActor func maps(for name: String, address: String = "", lang: CheinLang, apple: (() -> Void)? = nil) {
+        let apps: [CheinMapApp] = CheinData.samplesAllowed ? CheinMapApp.allCases : CheinMapApp.installed()
+        if apps.count == 1, let only = apps.first {
+            openMap(only, name: name, address: address, lang: lang, apple: apple)
+            return
+        }
         let title = CheinCopy(zh: "导航到\(name)", en: "Navigate to \(name)")
-        showMenu(L03Menu(title: title, items: [
-            .init(title: L03Text.apple, destructive: false) { [weak self] in self?.say(L03Text.openApple, lang) },
-            .init(title: L03Text.amap, destructive: false) { [weak self] in self?.say(L03Text.openAmap, lang) },
-            .init(title: L03Text.tencent, destructive: false) { [weak self] in self?.say(L03Text.openTencent, lang) }
-        ]))
+        showMenu(L03Menu(title: title, items: apps.map { app in
+            L03MenuItem(title: app.title, destructive: false) { [weak self] in
+                self?.openMap(app, name: name, address: address, lang: lang, apple: apple)
+            }
+        }))
+    }
+
+    @MainActor private func openMap(_ app: CheinMapApp, name: String, address: String, lang: CheinLang, apple: (() -> Void)?) {
+        if app == .apple, let apple {
+            apple()
+            return
+        }
+        Task { @MainActor [weak self] in
+            guard await !app.open(name: name, address: address) else { return }
+            self?.say(app.failure, lang)
+        }
     }
 }
 
@@ -383,12 +402,13 @@ enum L03Entry: Equatable {
     /// `walk`: the app registered `L03RoamWalkData` and `L03WalkSwitch.useAppRecorder` is off: the walk itself
     /// (`roam-session`) is native too, on the app's `RoamLiveSessionController`. Otherwise it still opens the
     /// app's old walk recorder screen (the rollback path).
-    static func resolve(_ id: String, hosted: Bool, live: Bool = false, walk: Bool = false) -> Self {
+    /// `poi`: the app registered `L03PlaceDetailData`: poi-detail reads the node from its `id` param.
+    static func resolve(_ id: String, hosted: Bool, live: Bool = false, walk: Bool = false, poi: Bool = false) -> Self {
         guard hosted else { return .local }
         switch id {
         case "roam-map", "roam-start", "official-routes": return live ? .local : .session(id)
         case "roam-session": return walk ? .local : .session("roam-start")
-        case "poi-detail": return .missingPOI
+        case "poi-detail": return poi ? .local : .missingPOI
         case "official-route": return live ? .local : .missingRoute
         default: return .local
         }
@@ -438,7 +458,7 @@ struct L03Root: View {
 
     @ViewBuilder
     private func lane(_ id: String, state: String, params: [String: String] = [:], root: Bool) -> some View {
-        switch L03Entry.resolve(id, hosted: sessionPage != nil, live: L03Wire.data != nil, walk: L03WalkWire.native) {
+        switch L03Entry.resolve(id, hosted: sessionPage != nil, live: L03Wire.data != nil, walk: L03WalkWire.native, poi: L03PlaceDetailWire.data != nil) {
         case .local:
             CheinNavigationRoot {
                 L03Page(pageID: id, state: state, params: params, isRoot: root)
@@ -539,7 +559,14 @@ struct L03Page: View {
             }
         case "roam-map": RoamMapPage(state: state, isRoot: isRoot)
         case "roam-nearby": RoamNearbyPage(state: state, isRoot: isRoot)
-        case "poi-detail": POIDetailPage(state: state, isRoot: isRoot, poiID: params["id"] ?? "p1")
+        case "poi-detail":
+            if let data = L03PlaceDetailWire.data {
+                POIDetailLivePage(data: data, poiParam: L03PlaceDetailWire.param(params), isRoot: isRoot)
+            } else if CheinData.samplesAllowed {
+                POIDetailPage(state: state, isRoot: isRoot, poiID: params["id"] ?? "p1")
+            } else {
+                POIDetailMissingPage(isRoot: isRoot)
+            }
         case "official-routes": OfficialRoutesPage(state: state, isRoot: isRoot)
         case "official-route": OfficialRoutePage(state: state, isRoot: isRoot, routeParam: params["id"])
         case "place-card": PlaceCardHostPage(state: state, params: params)
@@ -1129,9 +1156,13 @@ struct L03SpotSheet: View {
                         leave()
                         chrome.go(CheinLink.to("poi-detail"), params: ["id": poi.id])
                     }
-                    CheinButton(L03Text.code.text(lang), kind: .secondary) {
-                        leave()
-                        chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])
+                    // std-poi-detail-1223: with the app's live code source (`L04CityCodeData`) and a real node id the
+                    // entry opens the server's code; otherwise it shows only in previews and the review host.
+                    if L03PlaceDetailPartsWire.codeEntry(poi.id) {
+                        CheinButton(L03Text.code.text(lang), kind: .secondary) {
+                            leave()
+                            chrome.go(CheinLink.to("citynode-code"), params: ["poiId": poi.id])
+                        }
                     }
                 }
             } else {
@@ -1145,9 +1176,11 @@ struct L03SpotSheet: View {
                         chrome.maps(for: poi.name.text(lang), lang: lang)
                     }
                 }
-                L03IconButton(title: L03Text.cast.text(lang), symbol: "camera", kind: .secondary) {
-                    leave()
-                    chrome.go(CheinLink.to("city-stamp"))
+                if CheinCityStampGate.isOpen {
+                    L03IconButton(title: L03Text.cast.text(lang), symbol: "camera", kind: .secondary) {
+                        leave()
+                        chrome.go(CheinLink.to("city-stamp"))
+                    }
                 }
             }
         }

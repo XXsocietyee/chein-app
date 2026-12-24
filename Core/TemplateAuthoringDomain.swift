@@ -164,7 +164,8 @@ public struct TemplateAuthoringDraft: Codable, Equatable {
         need(canSave, "title"); need(!blank(description), "description")
         // Dart String.length counts UTF-16 units, not user-perceived graphemes.
         need(description.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count <= 30, "descriptionLength")
-        need(!blank(players), "players"); need(duration.map { $0 > 0 } ?? false, "duration")
+        // Owner 2026-10-10: a template no longer asks for players or duration (the MP asks neither; the server
+        // requires only the title). Values an older template has stay on the draft and are sent back unchanged.
         need(!blank(activityCategoryids) || categoryId != nil, "category"); need(finishEnabled, "finish")
         // The mini editor keeps selected QA content in advancedConfigJson.qa, not
         // the legacy question fields. Only the matching QA mode owns this answer.

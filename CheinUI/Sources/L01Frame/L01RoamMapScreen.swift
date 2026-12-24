@@ -145,7 +145,7 @@ struct L01RoamMapScreen: View {
         case "map-slow":
             // `.xcx-tip[data-state=map]`: 地图没加载出来 · 重试.
             Button { go("map") } label: {
-                tip(nil, CheinCopy(zh: "地图没加载出来 · 重试", en: "The map didn't load · Retry"))
+                tip(nil, CheinCopy(zh: "地图加载失败 · 重试", en: "Couldn't load the map · Retry"))
             }
             .buttonStyle(L01PressStyle())
             .padding(.top, L01RoamWalkMetric.tipGap)

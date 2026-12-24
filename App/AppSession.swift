@@ -655,6 +655,9 @@ final class AppSession: ObservableObject {
     var rememberedPersistenceAccountID: Int?
     @Published private(set) var isWorking = false { didSet { synchronizeAccountMarketingEntry() } }
     @Published private(set) var errorKey: String?
+    /// QA-427: this launch's restore sent the saved sign-in and the server refused it (401). It drives the one
+    /// 登录已过期 notice at launch; the next committed sign-in clears it.
+    @Published private(set) var savedSignInRefusedAtLaunch = false
     let platformConsumers = PlatformConsumerSessionOwner(maps: PlatformConsumerSessionOwner.appleMaps)
     let retainedImagePickerHost = RetainedImagePickerHost()
     private var publicMerchantReviewEpoch = UUID()
@@ -686,7 +689,7 @@ final class AppSession: ObservableObject {
     }()
 
     private let merchantNPCSessionOwner = MerchantNPCSessionOwner()
-    private var merchantNPCGrants: MerchantNPCGrants { merchantPublicFactory?.chatGrants ?? .init() }
+    private var merchantNPCGrants: MerchantNPCGrants { PlayerLaunch.aiFeaturesEnabled ? merchantPublicFactory?.chatGrants ?? .init() : .init() }
     private var merchantNPCJournal: any OperationPendingJournal { composition.storage.operationJournal() }
     /// Original-result read authority is independent of game dispatch and merchant ownership.
     func makeMerchantGamePlayerCoordinator(merchantID: Int) -> MerchantGamePlayerCoordinator? {
@@ -740,6 +743,7 @@ final class AppSession: ObservableObject {
         return MerchantNPCKnowledgeAuthorFlow(scope: scope, publisher: writer, currentScope: { [weak self] in self?.merchantNPCScope(row: row) }, recovery: recovery)
     }
     func merchantOperationsDestination(_ destination: MerchantOperationsDestination, access: MerchantOperationsAccess) -> AnyView {
+        if destination == .character || destination == .assets, !PlayerLaunch.aiFeaturesEnabled { return AnyView(RouteUnavailableState()) }
         // pages/merchant/decor/ai-npc keeps its page. The knowledge author flow rides along; publish stays waiting-source.
         if destination == .character { return merchantStoreCharacterDestination(access: access) }
         guard destination == .assets else { return AnyView(MerchantOperationsDocumentView(reader: merchantOperationsReader, destination: destination, imageHost: retainedMerchantImages, templateAssistFactory: { [weak self] coordinator in
@@ -1199,7 +1203,7 @@ final class AppSession: ObservableObject {
     }
     // Shop NPC remains node-addressed and dormant. No grant derives from a role/name/image.
     private let shopNPCSessionOwner = ShopNPCSessionOwner()
-    private var shopNPCGrants: ShopNPCGrants { runtimeDependencyFactory?.accepted != nil ? runtimeDependencies.shopNPCGrants : ShopNPCGrants() }
+    private var shopNPCGrants: ShopNPCGrants { PlayerLaunch.aiFeaturesEnabled && runtimeDependencyFactory?.accepted != nil ? runtimeDependencies.shopNPCGrants : ShopNPCGrants() }
     private var shopNPCProductionWritesEnabled: Bool { runtimeDependencyFactory?.accepted?.shopNPCWrites == true }
     func invalidateShopNPCConversations() { shopNPCSessionOwner.invalidate() }
     private func currentShopNPCSession(scope: PlaySessionScope, nodeID: Int,
@@ -1218,7 +1222,7 @@ final class AppSession: ObservableObject {
         return try? ShopNPCHostSession(scope: binding, token: token)
     }
     func shopNPCNodeHost(scope: PlaySessionScope, nodeID: Int, runtime: PlayExperienceCoordinator) -> ShopNPCNodeHost? {
-        guard let npc = runtime.snapshot?.visibleNodes.first(where: { $0.id == nodeID })?.npc,
+        guard PlayerLaunch.aiFeaturesEnabled, let npc = runtime.snapshot?.visibleNodes.first(where: { $0.id == nodeID })?.npc,
               let captured = currentShopNPCSession(scope: scope, nodeID: nodeID, runtime: runtime, npc: npc),
               let configuration = regionalConfiguration?.apiConfiguration else { return nil }
         let identity = "\(captured.scope.sessionID):\(captured.scope.accountID):\(captured.scope.roleID):\(captured.scope.accessRevision):\(nodeID):\(npc.name):\(npc.greeting ?? "")"
@@ -1464,8 +1468,9 @@ final class AppSession: ObservableObject {
             try self.templateAuthoringSecureStorage.write(data, key: key)
         })
     func journeyNarrative(scope: PlaySessionScope, topicID: Int?, query: JourneyNarrativeQuery) -> JourneyNarrativeCoordinator? {
+        // games-1223 #3: with journey reads off every narrative read answers .disabled, so no entry is drawn.
         guard let topicID, let target = try? JourneyNarrativeScope(scope: scope, topicID: topicID),
-              let factory = runtimeDependencyFactory else { return nil }
+              let factory = runtimeDependencyFactory, factory.accepted?.journeyReads == true else { return nil }
         let key = playRuntimeKey(scope, suffix: "journey-narrative:\(topicID):\(query.key)")
         if let model = retainedJourneyNarratives[key] { model.synchronize(); return model }
         let model = JourneyNarrativeCoordinator(scope: target, query: query, service: factory.journeyNarrativeService(),
@@ -1495,7 +1500,11 @@ final class AppSession: ObservableObject {
         return runtimeDependencyFactory?.journeyService()
     }
     func journeyCheck(scope: PlaySessionScope, topicID: Int?, nodeID: Int) -> JourneyCheckCoordinator? {
-        guard scope.isValid, let topicID, topicID > 0, nodeID > 0, let service = dormantJourneyService() else { return nil }
+        // games-1223 #1: the check needs both journey reads and checks in the accepted configuration (the one the
+        // dependency factory builds the service from). Otherwise nil, so the stop falls back to PlayCheckRuntimeSection.
+        guard scope.isValid, let topicID, topicID > 0, nodeID > 0,
+              let accepted = runtimeDependencyFactory?.accepted, accepted.journeyReads, accepted.journeyChecks,
+              let service = dormantJourneyService() else { return nil }
         let key = playRuntimeKey(scope, suffix: "journey:\(topicID):\(nodeID)")
         if let model = retainedJourneyChecks[key] { model.synchronize(); return model }
         let model = JourneyCheckCoordinator(scope: scope, topicID: topicID, nodeID: nodeID, service: service,
@@ -4148,7 +4157,7 @@ final class AppSession: ObservableObject {
     }
     /// Separate provider-grant feature; publishing read/write grants never enable AI.
     func makePublishingAuxiliaryService(feature: BusinessRuntimeFeature) -> PublishingAuxiliaryService? {
-        guard let factory = businessRuntimeFactory else { return nil }
+        guard PlayerLaunch.aiFeaturesEnabled, let factory = businessRuntimeFactory else { return nil }
         let captured = factory.captured
         return factory.publishingAuxiliary(feature: feature, journal: composition.storage.operationJournal(), credentials: { [weak self] in
             guard let self, self.currentRuntimeDependencyContext == captured,
@@ -7290,6 +7299,7 @@ final class AppSession: ObservableObject {
         committingAuthenticatedSession = true
         self.token = token; self.account = account
         committingAuthenticatedSession = false
+        savedSignInRefusedAtLaunch = false
         expiredPages.signedIn(accountID: account.id)
         if !expiredPages.isHeld { MessageComposerModel.forgetKeptDrafts() }
         storedRoles?.record(account); cachedSessionAccount?.record(account)
@@ -7339,6 +7349,7 @@ final class AppSession: ObservableObject {
                 sessionDefaults.set(true,forKey:restoreBlockedKey)
                 storedRoles?.clear(); cachedSessionAccount?.clear(); noteWidgetOwner(nil)
                 try? vault.clear()
+                savedSignInRefusedAtLaunch = true // QA-427: the saved sign-in was refused, not offline.
             }
             // Offline or server failure never deletes a saved credential. QA-174: offline keeps it + the cached account signed in.
             if SessionRestorationRetryPolicy.keepsSignedIn(error), let saved = try? vault.read(), let cached = storedRoles?.read().flatMap({ cachedSessionAccount?.account(for: $0) }) { retryableRestoration = false; commitAuthenticatedSession(token: saved, account: cached); cachedSessionAccount?.markRestoredOffline(); participantCoordinator.synchronizeSession();synchronizeRegistration();clubActionCoordinator.synchronizeSession();clubManagementCoordinator.synchronizeSession();clubOperationsCoordinator.synchronizeSession();clubGovernanceCoordinator.cancelReview();profileEditCoordinator.synchronizeSession();merchantOnboardingCoordinator.synchronizeSession() } else { errorKey=Self.messageKey(for:error) }

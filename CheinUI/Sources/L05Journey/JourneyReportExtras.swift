@@ -317,7 +317,7 @@ extension JourneyReportExtras {
             zone: CheinZone.beijing // samples keep their pinned Shanghai zone, so their pictures do not change
         )
         let nearby = JourneyReportNearby(
-            activityID: 9_914_612, title: "外滩夜行", cover: L05ReportData.nodes.last?.picture,
+            activityID: 9_914_612, title: "外滩夜行", cover: "fe-night.jpg",
             distanceMeters: 600, origin: .lastStop
         )
         return JourneyReportExtras(choices: choices, nearby: nearby)

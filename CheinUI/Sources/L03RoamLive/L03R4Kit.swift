@@ -325,17 +325,7 @@ struct L03R4Dock<Content: View>: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 14)
             .padding(.bottom, L03Measure.tight)
-            .background {
-                LinearGradient(
-                    stops: [
-                        .init(color: CheinColor.ground.opacity(0), location: 0),
-                        .init(color: CheinColor.ground, location: 0.35)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-            }
+            // The kit fade: a band above the bar that may cover its own 14 pt top padding.
+            .cheinBottomFade(overlapping: 14)
     }
 }

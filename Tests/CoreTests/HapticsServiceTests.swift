@@ -83,6 +83,34 @@ import XCTest
         XCTAssertFalse(reader.isInAppHapticsEnabled())
     }
 
+    /// 设置 › 触感反馈 off silences check-ins, games and app pages too, not only the kit's own taps.
+    func testHapticSettingSwitchDecidesOnceItIsSet() throws {
+        let suiteName = "HapticsServiceTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let driver = RecordingHapticsDriver()
+        let reader = DefaultHapticsPreferenceReader(defaults: defaults, systemHapticsCheck: { true })
+        let service = HapticsService(driver: driver, preferences: reader, clock: { 10.0 })
+
+        // Never set: on.
+        XCTAssertTrue(reader.isInAppHapticsEnabled())
+
+        // Off: nothing plays.
+        defaults.set(false, forKey: "chein.haptics.enabled")
+        XCTAssertFalse(reader.isInAppHapticsEnabled())
+        XCTAssertFalse(service.play(.checkInSuccess))
+        XCTAssertTrue(driver.triggered.isEmpty)
+
+        // On again: plays, also when the older sound settings still say off.
+        var older = SettingsSoundPreferences.defaults
+        older.haptics = false
+        defaults.set(try JSONEncoder().encode(older), forKey: SettingsSoundPreferences.storageKey)
+        defaults.set(true, forKey: "chein.haptics.enabled")
+        XCTAssertTrue(reader.isInAppHapticsEnabled())
+        XCTAssertTrue(service.play(.checkInSuccess))
+        XCTAssertEqual(driver.triggered, [.notificationSuccess])
+    }
+
     func testMinimum120MsCooldownThrottlesContinuousBurstWithoutDroppingTerminalLand() {
         let driver = RecordingHapticsDriver()
         let prefs = StubHapticsPreferenceReader()

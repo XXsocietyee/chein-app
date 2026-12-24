@@ -1,3 +1,4 @@
+import CheinRoute
 import SwiftUI
 import UIKit
 
@@ -239,7 +240,9 @@ struct OfficialRoamActiveCardView: View {
 
 /// QA-259 (owner 12-19 #1): the CheinUI roam passport 官方活动 tile (`CheinSessionPage.roamOfficialEvent`). As MP
 /// `pages/roam/index.js` onPassportPlayTap('event'): a live `api/official/active-for-roam` read; one open event opens its
-/// official detail (live `api/official/*` read), otherwise the roam official-task list.
+/// official detail, otherwise the 官方活动 list. ui-3 standard (12-23): both are the native pages, `official-detail`
+/// with the event id (L11 live read) and `activity-list` (HTML home-search/zzz-a1-1219f.js :227-239), never the old
+/// mini-program screens. Pushed in the passport's lane stack, they join it and keep its back and swipe-back.
 @MainActor struct RoamPassportOfficialEventEntry: View {
     @EnvironmentObject private var session: AppSession
     private enum Phase: Equatable { case loading, event(Int), list }
@@ -251,9 +254,9 @@ struct OfficialRoamActiveCardView: View {
             case .loading:
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .event(let id):
-                MPReviewedPageScreen(page: "pages/activity/official-detail/index", query: ["id": String(id)])
+                CheinRoutedPage(id: "official-detail", params: ["id": String(id)])
             case .list:
-                RoamOfficialTasksDestination(roamReader: session.roamExperienceReader)
+                CheinRoutedPage(id: "activity-list")
             }
         }
         .task(id: session.sessionRevision) {

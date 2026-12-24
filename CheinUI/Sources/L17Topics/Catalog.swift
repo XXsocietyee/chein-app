@@ -14,21 +14,30 @@ public enum L17Topics {
         #endif
     }
 
+    /// `@live` host states (L17LiveSample.swift): the live views with scripted answers. Release has none.
+    private static func liveStates(_ page: String) -> [String] {
+        #if DEBUG
+        return L17LiveSampleScenario.states(for: page)
+        #else
+        return []
+        #endif
+    }
+
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "my-projects", title: "我的项目", states: ["normal", "templates", "activities", "activities-plain", "loading", "empty", "error", "refreshing", "capped", "signed-out", "no-permission", "tpl-loading", "tpl-error", "tpl-denied"]),
-        CheinPageSpec(id: "project-detail", title: "项目主页", states: ["normal", "review", "rejected", "draft", "loading", "error", "empty", "no-permission"]),
-        CheinPageSpec(id: "info-guide", title: "城瘾玩法", states: ["normal", "loading", "empty", "error", "tpl-error", "docs-error", "tpl-empty", "docs-empty"]),
-        CheinPageSpec(id: "info-detail", title: "玩法详情", states: ["normal", "loading", "missing-param", "unavailable", "error"]),
-        CheinPageSpec(id: "earnings", title: "账户收益", states: ["normal", "loading", "empty", "error", "signed-out", "no-permission"]),
-        CheinPageSpec(id: "income-detail", title: "收益明细", states: ["normal", "brand", "empty", "error", "capsule-empty", "loading", "signed-out", "no-permission", "profit-empty", "profit-denied", "profit-error", "profit-login"]),
-        CheinPageSpec(id: "earnings-analysis", title: "分析", states: ["normal", "loading", "empty", "error", "signed-out"]),
-        CheinPageSpec(id: "template-detail", title: "玩法", states: ["normal", "loading", "error", "missing-param", "signed-out", "mine", "off-shelf", "rejected", "report"]),
+        CheinPageSpec(id: "my-projects", title: "我的项目", states: ["normal", "templates", "activities", "activities-plain", "loading", "empty", "error", "refreshing", "capped", "signed-out", "no-permission", "tpl-loading", "tpl-error", "tpl-denied", "live"]),
+        CheinPageSpec(id: "project-detail", title: "项目主页", states: ["normal", "review", "rejected", "draft", "loading", "error", "empty", "no-permission", "live"]),
+        CheinPageSpec(id: "info-guide", title: "城瘾玩法", states: ["normal", "loading", "empty", "error", "tpl-error", "docs-error", "tpl-empty", "docs-empty"] + liveStates("info-guide")),
+        CheinPageSpec(id: "info-detail", title: "玩法详情", states: ["normal", "loading", "missing-param", "unavailable", "error"] + liveStates("info-detail")),
+        CheinPageSpec(id: "earnings", title: "账户收益", states: ["normal", "loading", "empty", "error", "signed-out", "no-permission", "live"]),
+        CheinPageSpec(id: "income-detail", title: "收益明细", states: ["normal", "brand", "empty", "error", "capsule-empty", "loading", "signed-out", "no-permission", "profit-empty", "profit-denied", "profit-error", "profit-login", "live"]),
+        CheinPageSpec(id: "earnings-analysis", title: "分析", states: ["normal", "loading", "empty", "error", "signed-out", "live"]),
+        CheinPageSpec(id: "template-detail", title: "玩法", states: ["normal", "loading", "error", "missing-param", "signed-out", "mine", "off-shelf", "rejected", "report"] + liveStates("template-detail")),
         CheinPageSpec(id: "topic-preview", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
-        CheinPageSpec(id: "topic-template-detail", title: "主题模板", states: ["normal", "loading", "error", "missing-param"]),
-        CheinPageSpec(id: "template-shelf", title: "模板货架", states: ["normal", "loading", "empty", "error"]),
-        CheinPageSpec(id: "topic-detail", title: "主题详情", states: ["normal", "route", "loading", "error", "missing-param", "signed-out", "sold-out", "ended", "applied", "offline", "prep-done", "prep-night", "prep-loading", "prep-error", "prep-refused", "club-session", "club-ended"] + linkStates + L17StartSample.states),
-        CheinPageSpec(id: "topic-tickets", title: "主题", states: ["normal", "open", "loading", "error", "empty"]),
-        CheinPageSpec(id: "my-templates", title: "我的模板", states: ["normal", "favorites", "imported", "empty", "loading", "error", "signed-out"])
+        CheinPageSpec(id: "topic-template-detail", title: "主题模板", states: ["normal", "loading", "error", "missing-param"] + liveStates("topic-template-detail")),
+        CheinPageSpec(id: "template-shelf", title: "模板货架", states: ["normal", "loading", "empty", "error"] + liveStates("template-shelf")),
+        CheinPageSpec(id: "topic-detail", title: "主题详情", states: ["normal", "route", "loading", "error", "missing-param", "signed-out", "sold-out", "ended", "applied", "offline", "prep-done", "prep-night", "prep-loading", "prep-error", "prep-refused", "club-session", "club-ended"] + linkStates + L17StartSample.states + liveStates("topic-detail")),
+        CheinPageSpec(id: "topic-tickets", title: "主题", states: ["normal", "open", "loading", "error", "empty"] + liveStates("topic-tickets")),
+        CheinPageSpec(id: "my-templates", title: "我的模板", states: ["normal", "favorites", "imported", "empty", "loading", "error", "signed-out"] + liveStates("my-templates"))
     ]
 }
 
@@ -60,7 +69,22 @@ public struct L17TopicsScreen: View {
     /// Entry with the prototype's push `params` (id, host, mine …), for routers that carry them.
     public init(pageID: String, state: String, params: [String: String]) {
         self.pageID = pageID
-        _session = State(initialValue: L17Session(pageState: state, params: params))
+        var start: (state: String, params: [String: String]) = (state, params)
+        #if DEBUG
+        // `@live` host states (L17LiveSample.swift): the live view with scripted answers, as `normal` with its id.
+        // Every screen sets it, so a sample state opened after a live one draws the samples again.
+        if let scenario = L17LiveSampleScenario(rawValue: state), L17LiveSampleScenario.states(for: pageID).contains(state) {
+            L17Live.sampleScenario = scenario
+            var pushed = params
+            if pushed["id"] == nil, let id = L17LiveSampleScenario.pushID(pageID, scenario) { pushed["id"] = id }
+            _session = State(initialValue: L17Session(pageState: scenario.pageState, params: pushed))
+            return
+        }
+        L17Live.sampleScenario = nil
+        // 我的项目, 项目主页 and the money pages (L17ProjectsLiveSample.swift): their own scripted provider.
+        if let live = L17ProjectsLiveSample.install(pageID: pageID, state: state, params: params) { start = live }
+        #endif
+        _session = State(initialValue: L17Session(pageState: start.state, params: start.params))
     }
 
     public var body: some View {

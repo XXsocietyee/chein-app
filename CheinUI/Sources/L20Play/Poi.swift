@@ -15,7 +15,7 @@ struct PoiChallengePage: View {
     @State private var finished = 0
 
     /// Live data when the app registered it; nil keeps the prototype sample (previews, CheinHost, tests).
-    private var data: L20PlayData? { CheinData.resolve(L20PlayData.self) }
+    private var data: L20PlayData? { l20PoiData() }
 
     @ViewBuilder var body: some View {
         PlayScreen(navTitle: "") {
@@ -477,11 +477,13 @@ struct PoiChallengePage: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, CheinRadius.xs)
             Color.clear.frame(height: 58)
-            PButton("写一张城市签") {
-                if let liveNode {
-                    session.open(CheinLink.to("city-stamp"), params: ["kind": "sign", "place": liveNode.name])
-                } else {
-                    session.open(CheinLink.to("city-stamp"))
+            if CheinCityStampGate.isOpen {
+                PButton("写一张城市签") {
+                    if let liveNode {
+                        session.open(CheinLink.to("city-stamp"), params: ["kind": "sign", "place": liveNode.name])
+                    } else {
+                        session.open(CheinLink.to("city-stamp"))
+                    }
                 }
             }
             PButton("查看徽章墙", kind: .secondary) {

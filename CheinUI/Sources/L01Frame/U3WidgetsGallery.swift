@@ -76,7 +76,8 @@ struct U3WidgetsGalleryPage: View {
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, 12)
             .padding(.bottom, 8)
-            .background(CheinColor.ground)
+            // The kit fade (`.cta`) instead of a flat cut.
+            .cheinBottomFade(overlapping: 12)
     }
 }
 

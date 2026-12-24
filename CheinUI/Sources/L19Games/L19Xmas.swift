@@ -438,6 +438,9 @@ struct L19XmasHunt: View {
                             }
                         }
                     }
+                } above: {
+                    // The save result over this sheet, as L19SheetHost shows it over its sheets.
+                    L19OutcomeBanner()
                 }
             }
         }

@@ -1771,7 +1771,7 @@ fileprivate struct L01OnbStampCamera: View {
     private var saveBanner: some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             VStack(alignment: .leading, spacing: 2) {
-                L01Text(CheinCopy(zh: "没有存进去", en: "Not saved"))
+                L01Text(CheinCopy(zh: "保存失败", en: "Couldn't save"))
                     .font(.chein(.footnote, weight: .bold))
                     .foregroundStyle(CheinColor.destructive)
                 L01Text(CheinCopy(zh: "照片还在，再试一次", en: "Your photo is still here. Try again."))
@@ -2514,10 +2514,10 @@ struct AccountSheet: View {
             .padding(.horizontal, 6)
             .padding(.bottom, CheinRadius.xs)
             // `.legal-pin` sits above the actions (prototype onboarding.js requireAccount), links open 用户协议 / 隐私政策.
-            Text((try? AttributedString(markdown: CheinCopy(
+            Text(CheinLegalLine.underliningLinks((try? AttributedString(markdown: CheinCopy(
                 zh: "继续即表示同意城瘾的 [用户协议](chein-legal://terms) 和 [隐私政策](chein-legal://privacy)",
                 en: "By continuing you agree to Chein's [Terms of Service](chein-legal://terms) and [Privacy Policy](chein-legal://privacy)"
-            ).text(lang))) ?? AttributedString(""))
+            ).text(lang))) ?? AttributedString("")))
                 .font(.chein(.caption))
                 .lineSpacing(3)
                 .foregroundStyle(CheinColor.textSecondary)

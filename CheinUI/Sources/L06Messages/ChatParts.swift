@@ -294,7 +294,11 @@ struct L06ChatFace: View {
     var live = false
 
     private var tint: Color {
-        if live { return L06Lists.groupColors[L06ChatPhoto.seed(id) % L06Lists.groupColors.count] }
+        if live {
+            // A member ("u42") has the colour of their id everywhere; others keep the seed of their key.
+            if id.hasPrefix("u"), let member = Int(id.dropFirst()), member > 0 { return L06Lists.personColor(memberID: member) }
+            return L06Lists.groupColors[L06ChatPhoto.seed(id) % L06Lists.groupColors.count]
+        }
         return switch id {
         case "host": L06Lists.groupColors[3]
         case "lin": L06Lists.groupColors[0]

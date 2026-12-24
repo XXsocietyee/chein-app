@@ -653,7 +653,9 @@ struct RoamSessionPage: View {
                             dimDot = false
                         }
                     }
-                    L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp"), state: "cam") }
+                    if CheinCityStampGate.isOpen {
+                        L03GlassButton(symbol: "camera", label: L03Text.shoot.text(lang)) { chrome.go(CheinLink.to("city-stamp"), state: "cam") }
+                    }
                     Button {
                         speedTaps += 1
                         live.speed = live.speed >= 4 ? 1 : live.speed * 2
@@ -780,12 +782,9 @@ struct RoamSessionPage: View {
         .background(CheinColor.ground.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !typeSize.isAccessibilitySize {
+                // The recap's `.cta` bar: the kit fade, over the bar's own 18 pt top padding.
                 recapActions
-                    .background {
-                        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: CheinColor.ground, location: 0.4)],
-                                       startPoint: .top, endPoint: .bottom)
-                            .ignoresSafeArea(edges: .bottom)
-                    }
+                    .cheinBottomFade(overlapping: 18)
             }
         }
         .coordinateSpace(name: "recapScroll")
@@ -972,29 +971,37 @@ struct RoamSessionPage: View {
             (L03Text.saveImage, "arrow.down", L03Text.savedAlbum)
         ]
         return VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                    ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
-                        Button {
-                            closeAllSheets()
-                            chrome.say(action.2, lang)
-                        } label: {
-                            VStack(spacing: L03Measure.tight) {
-                                Image(systemName: action.1)
-                                    .font(.chein(.body, weight: .semibold))
-                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                                Text(action.0.text(lang))
-                                    .font(.chein(.caption))
-                                    .foregroundStyle(CheinColor.textSecondary)
-                                    .multilineTextAlignment(.center)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(width: CheinSpace.rowHeight)
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy; the toast-only targets stay in previews.
+                CheinShareTargets(title: L03Text.brand.text(lang), text: L03Text.brand.text(lang), link: CheinShareLink.link()) {
+                    closeAllSheets()
+                    chrome.say(CheinShareTargets.copied, lang)
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                        ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
+                            Button {
+                                closeAllSheets()
+                                chrome.say(action.2, lang)
+                            } label: {
+                                VStack(spacing: L03Measure.tight) {
+                                    Image(systemName: action.1)
+                                        .font(.chein(.body, weight: .semibold))
+                                        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                    Text(action.0.text(lang))
+                                        .font(.chein(.caption))
+                                        .foregroundStyle(CheinColor.textSecondary)
+                                        .multilineTextAlignment(.center)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(width: CheinSpace.rowHeight)
+                                }
+                                .frame(minHeight: CheinHit.minimum)
                             }
-                            .frame(minHeight: CheinHit.minimum)
+                            .buttonStyle(L03PressStyle())
+                            .foregroundStyle(CheinColor.textPrimary)
                         }
-                        .buttonStyle(L03PressStyle())
-                        .foregroundStyle(CheinColor.textPrimary)
                     }
                 }
             }
@@ -1149,12 +1156,15 @@ struct RoamSessionPage: View {
             .clipShape(CheinRadius.continuous(CheinRadius.card))
             .overlay(CheinRadius.continuous(CheinRadius.card).stroke(CheinColor.textTertiary.opacity(0.5), lineWidth: 0.5))
             HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                L03IconButton(title: L03Text.saveAlbum.text(lang), symbol: "arrow.down", enabled: !savingCard) {
-                    savingCard = true
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(700))
-                        savingCard = false
-                        chrome.say(L03Text.savedAlbum, lang)
+                // Nothing is written to Photos here, so the save stays in previews only.
+                if CheinData.samplesAllowed {
+                    L03IconButton(title: L03Text.saveAlbum.text(lang), symbol: "arrow.down", enabled: !savingCard) {
+                        savingCard = true
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(700))
+                            savingCard = false
+                            chrome.say(L03Text.savedAlbum, lang)
+                        }
                     }
                 }
                 L03IconButton(title: L03Text.wechat.text(lang), symbol: "square.and.arrow.up", kind: .secondary) {
@@ -1615,7 +1625,7 @@ struct RoamSessionPage: View {
         chrome.showMenu(L03Menu(title: L03Text.more, items: [
             .init(title: L03Text.settings, destructive: false) { openSheet(.layers) },
             .init(title: L03Text.shareLive, destructive: false) {
-                guard CheinAgeGate.featureAllowed(.publicLocationVisibility) else { return } // AgePolicy: no-op for adults
+                guard CheinAgeGate.enter(.publicLocationVisibility) else { return } // AgePolicy: no-op for adults
                 openSheet(.safety)
             },
             .init(title: L03Text.endRoam, destructive: true) { askEnd(L03Text.endRecap) }

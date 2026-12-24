@@ -329,3 +329,70 @@ struct L13ODDangerButton: View {
         .padding(.bottom, CheinRadius.s)
     }
 }
+
+/// order-detail writes every day one way (ui-3, 12-24): `12.12 19:30 – 21:30` (the list's short form, live and samples)
+/// becomes `12月12日 19:30 – 21:30` / `Dec 12, 19:30 – 21:30`, like 可申请退款至 12月11日 19:30 below it. A second
+/// equal day in a range is left out. Text that is not in the short form stays as it is.
+enum L13PageDate {
+    private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    static func copy(_ when: CheinCopy) -> CheinCopy {
+        CheinCopy(zh: text(when.zh, lang: .zh), en: text(when.en, lang: .en))
+    }
+
+    static func text(_ value: String, lang: CheinLang) -> String {
+        var lastDay: String?
+        let parts: [String] = value.components(separatedBy: " – ").map { (part: String) -> String in
+            var words = part.components(separatedBy: " ")
+            guard let first = words.first, let day = day(first, lang: lang) else { return part }
+            if day == lastDay, words.count > 1 {
+                words.removeFirst()
+                return words.joined(separator: " ")
+            }
+            lastDay = day
+            words[0] = day
+            if lang == .en, words.count > 1 { words[0] += "," }
+            return words.joined(separator: " ")
+        }
+        return parts.joined(separator: " – ")
+    }
+
+    /// The start of a range in that language: `12月12日 19:30` / `Dec 12, 19:30`.
+    static func start(_ value: String) -> String {
+        value.components(separatedBy: " – ").first ?? ""
+    }
+
+    /// The day of a range's start, split by the form: zh `12月12日` (before the blank), en `Dec 12` (before the comma,
+    /// or the whole start when it has no time).
+    static func day(of value: String, lang: CheinLang) -> String {
+        let first = start(value)
+        if lang == .en {
+            return first.components(separatedBy: ",").first ?? first
+        }
+        return first.components(separatedBy: " ").first ?? first
+    }
+
+    /// The end of a range as a stamp: its own day when it has one, else the start's day with the end time
+    /// (`12月12日 21:30` / `Dec 12, 21:30`).
+    static func endStamp(_ value: String, lang: CheinLang) -> String {
+        let parts = value.components(separatedBy: " – ")
+        guard parts.count > 1 else { return start(value) }
+        let end = parts[1]
+        if end.contains(" ") { return end }
+        let startDay = day(of: value, lang: lang)
+        return lang == .en ? "\(startDay), \(end)" : "\(startDay) \(end)"
+    }
+
+    /// The step texts of order-detail's timeline, one per language.
+    static func stepStart(_ when: CheinCopy) -> CheinCopy { CheinCopy(zh: start(when.zh), en: start(when.en)) }
+    static func stepEnd(_ when: CheinCopy) -> CheinCopy { CheinCopy(zh: endStamp(when.zh, lang: .zh), en: endStamp(when.en, lang: .en)) }
+    static func stepDay(_ when: CheinCopy) -> CheinCopy { CheinCopy(zh: day(of: when.zh, lang: .zh), en: day(of: when.en, lang: .en)) }
+
+    /// `MM.dd` → `M月d日` / `Mon d`; nil for anything else.
+    private static func day(_ token: String, lang: CheinLang) -> String? {
+        let bits = token.split(separator: ".", omittingEmptySubsequences: false)
+        guard bits.count == 2, bits.allSatisfy({ $0.count >= 1 && $0.count <= 2 && $0.allSatisfy(\.isNumber) }),
+              let month = Int(bits[0]), let date = Int(bits[1]), (1...12).contains(month), (1...31).contains(date) else { return nil }
+        return lang == .en ? "\(months[month - 1]) \(date)" : "\(month)月\(date)日"
+    }
+}

@@ -9,6 +9,8 @@ struct L16Badge: Identifiable {
     let rarity: CheinCopy
     let about: CheinCopy
     let condition: CheinCopy
+    /// Live: the badge's own picture from the server (nil: the glyph seal).
+    var iconURL: String? = nil
     var locked: Bool { earned == nil }
 }
 
@@ -55,6 +57,10 @@ struct L16InvitePerson: Identifiable {
     let reward: CheinCopy
     let muted: Bool
     var key: String? = nil
+    /// Live: the invitee's picture from the server (nil: the letter circle of the name).
+    var avatarURL: String? = nil
+    /// Live: the server has not settled this reward yet (shown as 奖励发放中).
+    var syncing: Bool = false
 }
 
 struct L16InviteMonth: Identifiable {
@@ -70,6 +76,8 @@ struct L16BoardRow: Identifiable {
     let mark: String
     let tone: L16Tone
     let points: Int
+    /// Live: the member id the server sent (nil: the row opens nothing).
+    var memberID: String? = nil
 }
 
 enum L16Library {

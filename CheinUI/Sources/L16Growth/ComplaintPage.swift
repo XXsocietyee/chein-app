@@ -29,7 +29,9 @@ struct ComplaintPage: View {
     @State private var historyItem: ComplaintItem?
     @State private var didFinish = false
     @State private var pickTaps = 0
-    @State private var history: [ComplaintItem] = [
+    /// Live (or Release): only the rows the server sends (set in `init`); the prototype row is for previews and the review host.
+    @State private var history: [ComplaintItem] = []
+    private static let sampleHistory: [ComplaintItem] = [
         ComplaintItem(
             id: "h1",
             topic: CheinCopy(zh: "外滩夜行", en: "Bund Night Walk"),
@@ -76,8 +78,8 @@ struct ComplaintPage: View {
         guard !Task.isCancelled else { return }
         let historyResult = await data.complaintHistory()
         guard !Task.isCancelled else { return }
-        if case .loaded(let rows) = historyResult { history = rows.map(Self.historyItem) }
-        else if case .empty = historyResult { history = [] }
+        // A failed history read shows no rows, never an earlier or sample row.
+        if case .loaded(let rows) = historyResult { history = rows.map(Self.historyItem) } else { history = [] }
         switch topicsResult {
         case .loaded(let value):
             liveTopics = value
@@ -133,6 +135,18 @@ struct ComplaintPage: View {
     init(state: String) {
         self.state = state
         _phase = State(initialValue: state)
+        _history = State(initialValue: L16Live.data != nil || !CheinData.samplesAllowed ? [] : Self.sampleHistory)
+    }
+
+    /// US players (the legal documents' market check) give an e-mail address; Chinese players keep 手机号/微信.
+    private var contactIsEmail: Bool { L16Live.data?.contactIsEmail ?? false }
+    private var contactPlaceholder: CheinCopy {
+        contactIsEmail ? CheinCopy(zh: "邮箱（可选）", en: "Email (optional)") : CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)")
+    }
+    private var contactSpoken: CheinCopy {
+        contactIsEmail
+            ? CheinCopy(zh: "联系方式，邮箱（可选）", en: "Contact info, Email (optional)")
+            : CheinCopy(zh: "联系方式，手机号或微信（可选）", en: "Contact info, Phone or WeChat (optional)")
     }
 
     private var ready: Bool { topic >= 0 && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -142,7 +156,7 @@ struct ComplaintPage: View {
     }
 
     var body: some View {
-        L16Page(title: CheinCopy(zh: "投诉与建议", en: "Complaints & suggestions")) {
+        L16Page(title: CheinCopy(zh: "投诉建议", en: "Feedback")) {
             switch phase {
             case "signed-out":
                 L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后发起投诉与查看进展", en: "Sign in to file complaints and track progress"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
@@ -283,6 +297,8 @@ struct ComplaintPage: View {
             actions: [
                 CheinPopupAction(CheinCopy(zh: "复制处理说明", en: "Copy resolution note").text(lang)) {
                     historyItem = nil
+                    // The row's own note, written before the message says it was copied.
+                    CheinShareTargets.copy(row.note.text(lang))
                     bus.say(CheinCopy(zh: "已复制", en: "Copied"), lang: lang)
                 },
                 CheinPopupAction(CheinCopy(zh: "对处理结果不满意，继续投诉", en: "Not happy with the result? Keep complaining").text(lang)) {
@@ -307,7 +323,7 @@ struct ComplaintPage: View {
                         value: topic >= 0 ? topics[topic].text(lang) : CheinCopy(zh: "选择", en: "Choose").text(lang),
                         set: topic >= 0
                     ) { sheet = .topic }
-                    L16Hairline()
+                    // batch 25 picture: the two cells of the HTML group have no rule between them.
                     pickerRow(
                         CheinCopy(zh: "类型", en: "Type"),
                         value: type >= 0 ? types[type].text(lang) : CheinCopy(zh: "可选", en: "Optional").text(lang),
@@ -340,11 +356,16 @@ struct ComplaintPage: View {
             .disabled(phase == "submitting")
             VStack(alignment: .leading, spacing: CheinRadius.xs / 2) {
                 fieldLabel(CheinCopy(zh: "联系方式", en: "Contact info"), required: false)
-                TextField(CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)").text(lang), text: $contact, prompt: Text.cheinPrompt(CheinCopy(zh: "手机号/微信（可选）", en: "Phone/WeChat (optional)").text(lang)))
+                TextField(contactPlaceholder.text(lang), text: $contact, prompt: Text.cheinPrompt(contactPlaceholder.text(lang)))
                     .textFieldStyle(.plain)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
-                    .accessibilityLabel(Text(CheinCopy(zh: "联系方式，手机号或微信（可选）", en: "Contact info, Phone or WeChat (optional)").text(lang)))
+                    #if os(iOS)
+                    .keyboardType(contactIsEmail ? .emailAddress : .default)
+                    .textInputAutocapitalization(contactIsEmail ? .never : .sentences)
+                    .textContentType(contactIsEmail ? UITextContentType.emailAddress : nil)
+                    #endif
+                    .accessibilityLabel(Text(contactSpoken.text(lang)))
                     .onChange(of: contact) { _, newValue in
                         if newValue.count > 50 { contact = String(newValue.prefix(50)) }
                     }
@@ -428,7 +449,7 @@ struct ComplaintPage: View {
         // `.field label { font: 500 13px; color: var(--ink3); margin: 0 4px 8px }`
         .font(.chein(.footnote, weight: .medium))
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, CheinRadius.xs / 2)
+        // batch 25 picture: the label starts at the field's own text edge.
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

@@ -303,7 +303,8 @@ struct AboutScreen: View {
 
     private func contact() {
         hub.pulse(.light)
-        if isLive {
+        // Release always takes the live menu: the sample rows below call and copy nothing.
+        if isLive || !CheinData.samplesAllowed {
             // No support chat exists for the app yet (`im-chat` needs a conversation id), so the written way is 投诉建议.
             var items: [LaneItem] = [
                 LaneItem(title: C("投诉建议", "Feedback")) { hub.go(CheinLink.to("complaint")) }

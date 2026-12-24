@@ -133,6 +133,26 @@ enum L20Sheet: Identifiable, Equatable {
     }
 }
 
+private struct L20KitFrameKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True on a page shown in the kit's frame (`L20Play.kitFramed`): `PlayScreen` uses the system navigation bar.
+    var l20KitFrame: Bool {
+        get { self[L20KitFrameKey.self] }
+        set { self[L20KitFrameKey.self] = newValue }
+    }
+}
+
+/// A page that a framed L20 page pushed (`L20Session.framed`).
+struct L20Push: Identifiable, Hashable {
+    let pageID: String
+    let state: String
+    let params: [String: String]
+    let id = UUID()
+}
+
 final class L20Session: ObservableObject {
     @Published var pageID: String
     @Published var state: String
@@ -172,6 +192,13 @@ final class L20Session: ObservableObject {
     private var stack: [(String, String, [String: String])] = []
 
     var canGoBack: Bool { !stack.isEmpty }
+
+    /// The kit's frame (`L20Play.kitFramed`, opened from the app's router inside its stack): `open` pushes a real page
+    /// (`pushed`, system back and swipe pop it) instead of swapping in place, and `back` with nothing swapped leaves
+    /// through `leave` (the pop of the page that pushed this one). Set by `L20PlayHost`.
+    var framed = false
+    @Published var pushed: L20Push?
+    var leave: (() -> Void)?
 
     init(pageID: String, state: String, params: [String: String] = [:]) {
         // Direct fe-play links show the dealt board. The hub explicitly requests pack for a new run.
@@ -226,6 +253,17 @@ final class L20Session: ObservableObject {
     }
 
     func open(_ id: String, state next: String? = nil, params query: [String: String] = [:], outcome zh: String? = nil) {
+        if framed {
+            if L20Play.pages.contains(where: { $0.id == id }) || CheinRoute.canOpen(id) {
+                sheet = nil
+                dialog = nil
+                pushed = L20Push(pageID: id, state: next ?? L20Play.pages.first { $0.id == id }?.states.first ?? "normal", params: query)
+                if let zh, !zh.hasPrefix("已打开") { report(zh) }
+            } else {
+                report(zh ?? L20Open.outcome(for: id))
+            }
+            return
+        }
         link = CheinLink.to(id)
         if L20Play.pages.contains(where: { $0.id == id }) || CheinRoute.canOpen(id) {
             stack.append((pageID, state, params))
@@ -253,6 +291,8 @@ final class L20Session: ObservableObject {
             state = prev.1
             params = prev.2
             link = CheinLink.to(pageID)
+        } else if let leave {
+            leave()
         } else if !CheinRoute.exitRoute() {
             report("已返回")
         }
@@ -914,8 +954,18 @@ struct PlayNav: View {
     var glass: Bool = false
     /// Direction A play skin: the trailing tool is a glass circle with the `--glass-edge` hairline.
     var paper: Bool = false
+    /// The kit's frame: only the trailing tool, as a toolbar item of the system bar.
+    var trailOnly: Bool = false
 
     @ViewBuilder var body: some View {
+        if trailOnly {
+            if trailing != nil { trail }
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 0) {
             CheinBackButton { session.back() }
                 .background {
@@ -1004,11 +1054,50 @@ struct PlayScreen<Content: View, Bottom: View>: View {
         self.bottom = bottom()
     }
 
+    @Environment(\.l20KitFrame) private var kitFrame
+
     @ViewBuilder var body: some View {
-        if clear {
+        if kitFrame {
+            kitBody
+        } else if clear {
             clearBody
         } else {
             plainBody
+        }
+    }
+
+    /// The kit's frame (`L20Play.kitFramed`): the system navigation bar carries the title, the system back and the
+    /// trailing tool; the large title is the system's own (it grows with Dynamic Type and collapses on scroll).
+    @ViewBuilder private var kitBody: some View {
+        let title = largeTitle ?? navTitle ?? ""
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
+                    content
+                }
+                .padding(.bottom, scrollEnd)
+            }
+            if hasBottom {
+                bottom
+                    .padding(.horizontal, titleSide)
+                    .padding(.bottom, CheinSpace.side)
+                    .cheinBottomFade(overlaysContent: true)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background {
+            if paper { CheinPaper.ground.ignoresSafeArea() } else { CheinAmbientGround() }
+        }
+        .navigationTitle(title.isEmpty ? "" : L20Copy.s(title).text(lang))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(largeTitle != nil ? .large : .inline)
+        #endif
+        .toolbar {
+            if trailing != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    PlayNav(trailing: trailing, paper: paper, trailOnly: true)
+                }
+            }
         }
     }
 
@@ -1025,7 +1114,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                     .frame(height: 0)
                     content
                 }
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, scrollEnd)
             }
             .coordinateSpace(name: "play-scroll")
             .ignoresSafeArea(edges: .top)
@@ -1047,22 +1136,27 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                         .allowsHitTesting(false)
                     }
             }
-            bottom
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinSpace.side)
-                .background(
-                    LinearGradient(
-                        stops: [.init(color: CheinColor.ground.opacity(0), location: 0), .init(color: CheinColor.ground, location: 0.4)],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                    .ignoresSafeArea(edges: .bottom)
-                )
+            if hasBottom {
+                bottom
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.bottom, CheinSpace.side)
+                    .cheinBottomFade(overlaysContent: true)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CheinColor.ground.ignoresSafeArea())
     }
 
     private var titleSide: CGFloat { paper ? 20 : CheinSpace.side }
+
+    /// The one bottom bar of every play page: the kit's soft edge (`cheinBottomFade`) over the scroll view's last
+    /// points, solid page ground behind the buttons (a dimmed button never shows text through it).
+    private var hasBottom: Bool { Bottom.self != EmptyView.self }
+
+    /// The scroll content ends at least one fade band deep, so its last line can scroll clear of the bar.
+    private var scrollEnd: CGFloat {
+        hasBottom ? max(CheinSpace.sectionTop, CheinBottomFade.band(overlapping: 0)) : CheinSpace.sectionTop
+    }
 
     private func heading(_ title: String) -> some View {
         Text(L20Copy.s(title).text(lang))
@@ -1104,7 +1198,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                     }
                     content
                 }
-                .padding(.bottom, CheinSpace.sectionTop)
+                .padding(.bottom, scrollEnd)
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.frame(in: .scrollView).minY
                 } action: { y in
@@ -1129,10 +1223,12 @@ struct PlayScreen<Content: View, Bottom: View>: View {
                     .allowsHitTesting(false)
                 }
             }
-            bottom
-                .padding(.horizontal, titleSide)
-                .padding(.bottom, CheinSpace.side)
-                .background(paper ? CheinPaper.ground : CheinColor.ground)
+            if hasBottom {
+                bottom
+                    .padding(.horizontal, titleSide)
+                    .padding(.bottom, CheinSpace.side)
+                    .cheinBottomFade(overlaysContent: true)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {

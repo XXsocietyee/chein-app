@@ -638,32 +638,45 @@ enum L05Share {
 }
 
 struct L05ShareSheet: View {
+    /// What the system share carries in Release and live sessions; the prototype targets below stay in previews.
+    var name: CheinCopy = CheinCopy(zh: "城瘾", en: "Chein")
+    var link: String? = CheinShareLink.link()
     var onOutcome: (CheinCopy) -> Void
     @Environment(\.l05DismissSheet) private var dismissSheet
+    @Environment(\.cheinLang) private var lang
 
     var body: some View {
         VStack(alignment: .leading, spacing: CheinSpace.cardGap) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: CheinSpace.cardGap) {
-                    ForEach(L05Share.actions) { item in
-                        L05HitButton {
-                            dismissSheet()
-                            onOutcome(item.outcome)
-                        } label: {
-                            VStack(spacing: CheinRadius.xs) {
-                                Image(systemName: item.symbol)
-                                    .font(.chein(.title3, weight: .semibold))
-                                    .foregroundStyle(CheinColor.textPrimary)
-                                    .frame(width: CheinSpace.cta, height: CheinSpace.cta)
-                                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
-                                L05Text(copy: item.label, style: .caption, color: CheinColor.textSecondary, align: .center)
-                                    .frame(width: CheinSpace.rowHeight + CheinSpace.side)
-                            }
-                            .frame(minHeight: CheinSpace.hit)
-                        }
-                    }
+            if !CheinData.samplesAllowed {
+                // Release and live sessions: the system share sheet and a real copy, never a toast-only success.
+                CheinShareTargets(title: name.text(lang), text: name.text(lang), link: link) {
+                    dismissSheet()
+                    onOutcome(CheinShareTargets.copied)
                 }
                 .padding(.horizontal, CheinSpace.side)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: CheinSpace.cardGap) {
+                        ForEach(L05Share.actions) { item in
+                            L05HitButton {
+                                dismissSheet()
+                                onOutcome(item.outcome)
+                            } label: {
+                                VStack(spacing: CheinRadius.xs) {
+                                    Image(systemName: item.symbol)
+                                        .font(.chein(.title3, weight: .semibold))
+                                        .foregroundStyle(CheinColor.textPrimary)
+                                        .frame(width: CheinSpace.cta, height: CheinSpace.cta)
+                                        .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                                    L05Text(copy: item.label, style: .caption, color: CheinColor.textSecondary, align: .center)
+                                        .frame(width: CheinSpace.rowHeight + CheinSpace.side)
+                                }
+                                .frame(minHeight: CheinSpace.hit)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, CheinSpace.side)
+                }
             }
         }
         .padding(.top, CheinSpace.side)

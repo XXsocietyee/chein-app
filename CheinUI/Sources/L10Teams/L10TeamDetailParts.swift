@@ -8,7 +8,8 @@ import SwiftUI
 /// `.clubs-b-pt` + `.pad.row`: 34 pt heavy title, then ● status (13 medium, ink2) and an optional policy word (ink3).
 struct L10TeamTitleBlock: View {
     let title: String
-    let status: CheinCopy
+    /// Nil: the status is not known, no label.
+    let status: CheinCopy?
     var live = true
     var policy: CheinCopy?
     /// `.clubs-b-badge` tone override (running = lead accent); nil keeps green / grey from `live`.
@@ -23,14 +24,16 @@ struct L10TeamTitleBlock: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: 12) {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(dot ?? (live ? CheinPaper.green : CheinPaper.ink3))
-                        .frame(width: 7, height: 7)
-                        .accessibilityHidden(true)
-                    Text(status.text(lang))
-                        .font(.chein(.footnote, weight: .medium))
-                        .foregroundStyle(CheinPaper.ink2)
+                if let status {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(dot ?? (live ? CheinPaper.green : CheinPaper.ink3))
+                            .frame(width: 7, height: 7)
+                            .accessibilityHidden(true)
+                        Text(status.text(lang))
+                            .font(.chein(.footnote, weight: .medium))
+                            .foregroundStyle(CheinPaper.ink2)
+                    }
                 }
                 if let policy {
                     Text(policy.text(lang))

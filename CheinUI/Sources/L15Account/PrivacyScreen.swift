@@ -12,6 +12,7 @@ import AppKit
 /// The two-line cell used by privacy and participant forms in v36.
 struct AccountDetailCell: View {
     @EnvironmentObject private var hub: AccountHub
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: CheinCopy
     let subtitle: CheinCopy
     let systemImage: String
@@ -21,7 +22,8 @@ struct AccountDetailCell: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: CheinSpace.side) {
+            // QA-387: stacked at accessibility sizes.
+            AccountRowLayout.line(typeSize, spacing: CheinSpace.side).callAsFunction {
                 if let tint {
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))
@@ -38,7 +40,7 @@ struct AccountDetailCell: View {
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(hub.text(title))
+                    AccountRowTitle(text: hub.text(title))
                         .font(.chein(.body, weight: .semibold))
                     Text(hub.text(subtitle))
                         .font(.chein(.subhead))
@@ -73,6 +75,8 @@ struct PrivacyScreen: View {
     @State private var busyID: String?
     /// Live switches and media; nil keeps the prototype values.
     @State private var livePrivacy: L15SettingsPrivacy?
+    /// 你的数据: loaded here, by the page, because the group is empty until its answers arrive.
+    @StateObject private var yourData = PrivacyYourDataModel()
     @State private var liveMedia: [L15SettingsMedia]?
     @State private var liveCursor: String?
 
@@ -85,7 +89,8 @@ struct PrivacyScreen: View {
 
     private var showsManage: Bool {
         switch phase {
-        case "normal", "error", "media-empty", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied":
+        case "normal", "error", "media-empty", "home-city-error", "presence-error", "roam-error", "media-error", "media-denied",
+             "usage-on", "usage-failed", "copy-off", "consent-off", "data-server-off":
             return true
         default:
             return false
@@ -130,7 +135,7 @@ struct PrivacyScreen: View {
                         }
                         // st-privacy: a signed-out choice for 使用数据 is kept on the phone.
                         // The group's title counts on the 16 pt gaps of `manageBody`.
-                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) { PrivacyYourDataGroup(state: phase) }
+                        VStack(alignment: .leading, spacing: CheinSpace.cardGap) { PrivacyYourDataGroup(model: yourData, state: phase) }
                     } else if showsManage {
                         manageBody
                     }
@@ -140,6 +145,8 @@ struct PrivacyScreen: View {
         .task {
             await loadLive()
         }
+        // On the page, which is always on screen: the group's own `.task` never ran while it was empty.
+        .task(id: phase) { await yourData.load(state: phase) }
         .task(id: phase) {
             guard phase == "submitting" else { return }
             if let data = L15SettingsSource.data {
@@ -271,11 +278,15 @@ struct PrivacyScreen: View {
                 .padding(.bottom, CheinRadius.s + 2)
             }
             AccountGroup(rise: 1) {
-                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue)
+                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue, save: savesLive ? { on in await saveHomeCity(on) } : nil)
                     .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
-                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: CheinPaper.discGreen)
+                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: CheinPaper.discGreen, save: savesLive ? { on in
+                    // Sharing is turned on from a roam session, never here (the binding explains it).
+                    guard !on else { return false }
+                    return await saveNearbyOff()
+                } : nil)
                     .fontWeight(.medium)
                     .lineSpacing(3)
                     .padding(.vertical, AccountMetrics.hair)
@@ -292,7 +303,7 @@ struct PrivacyScreen: View {
             // proto privacy `.group-foot`.
             AccountFoot(text: C("仅在你使用地图、打卡或轨迹时申请", "Asked only when you use maps, check-ins or tracks"))
                 .padding(.top, -CheinSpace.cardGap)
-            PrivacyYourDataGroup(state: phase)
+            PrivacyYourDataGroup(model: yourData, state: phase)
             AccountSectionTitle(title: C("我的待审媒体", "My media pending review"))
                 .padding(.vertical, -CheinSpace.cardGap)
             if phase == "media-error" {
@@ -540,7 +551,8 @@ struct PrivacyScreen: View {
                             }
                         }
                     }
-                    if item.tone == .success && !item.live {
+                    // The sample row has no link to copy: previews only.
+                    if item.tone == .success && !item.live && CheinData.samplesAllowed {
                         small(C("复制已审链接", "Copy approved link")) {
                             hub.say(C("已复制已审链接", "Copied approved link"))
                         }
@@ -664,6 +676,15 @@ struct PrivacyScreen: View {
             confirm: C("同意定位", "Allow location"),
             cancel: C("暂不定位", "Not now (location)")
         ) {
+            if savesLive {
+                // Live: the switch turns on now, the receipt waits for the server.
+                hub.homeCity = true
+                Task { @MainActor in
+                    guard await saveHomeCity(true) else { return }
+                    hub.say(C("已开启首页城市自动定位", "Auto-location for home city turned on"), haptic: .selection)
+                }
+                return
+            }
             homeCityBinding.wrappedValue = true
             hub.say(C("已开启首页城市自动定位", "Auto-location for home city turned on"), haptic: .selection)
         }
@@ -747,8 +768,8 @@ extension PrivacyScreen {
         return Binding(
             get: { hub.homeCity },
             set: { next in
+                // The write runs from the row (`save`), so its receipt waits for the server.
                 hub.homeCity = next
-                writeHomeCity(next)
             }
         )
     }
@@ -768,8 +789,8 @@ extension PrivacyScreen {
                     }
                     return
                 }
+                // The write runs from the row (`save`), so its receipt waits for the server.
                 hub.nearby = false
-                disableNearby()
             }
         )
     }
@@ -860,32 +881,35 @@ extension PrivacyScreen {
         }
     }
 
-    fileprivate func writeHomeCity(_ on: Bool) {
-        guard let data = L15SettingsSource.data else { return }
-        Task { @MainActor in
-            let confirmed: Bool? = await data.privacySetHomeCity(on)
-            if let confirmed {
-                hub.homeCity = confirmed
-            } else {
-                withAnimation(CheinMotion.pop) {
-                    hub.homeCity = !on
-                    phase = "error"
-                }
-            }
+    /// Live switches write through the server before the row says 已开启 / 已关闭 (`AccountToggleRow.save`).
+    fileprivate var savesLive: Bool { L15SettingsSource.data != nil && livePrivacy != nil }
+
+    /// True when the server saved `on`; otherwise the switch shows what the server holds (or goes back) and the page errors.
+    @MainActor fileprivate func saveHomeCity(_ on: Bool) async -> Bool {
+        guard let data = L15SettingsSource.data else { return false }
+        let confirmed: Bool? = await data.privacySetHomeCity(on)
+        if let confirmed {
+            hub.homeCity = confirmed
+            return confirmed == on
         }
+        withAnimation(CheinMotion.pop) {
+            hub.homeCity = !on
+            phase = "error"
+        }
+        return false
     }
 
-    fileprivate func disableNearby() {
-        guard let data = L15SettingsSource.data else { return }
-        Task { @MainActor in
-            let done: Bool = await data.privacyDisableNearby()
-            if !done {
-                withAnimation(CheinMotion.pop) {
-                    hub.nearby = true
-                    phase = "error"
-                }
+    /// True when the server turned sharing off; otherwise the switch goes back on and the page errors.
+    @MainActor fileprivate func saveNearbyOff() async -> Bool {
+        guard let data = L15SettingsSource.data else { return false }
+        let done: Bool = await data.privacyDisableNearby()
+        if !done {
+            withAnimation(CheinMotion.pop) {
+                hub.nearby = true
+                phase = "error"
             }
         }
+        return done
     }
 }
 

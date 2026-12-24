@@ -177,6 +177,9 @@ struct UsageConsentGateView: View {
         Button { document = AuthEntryLegalSheet(type: .userAgreement) } label: {
             Text(verbatim: locale.pick("《用户服务协议》", "Terms of Service"))
                 .cyText(.caption)
+                // A 44 pt target around the caption-size link (page standard 12-22, D).
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(CYDS.Tone.link)
@@ -188,6 +191,9 @@ struct UsageConsentGateView: View {
         Button { document = AuthEntryLegalSheet(type: .privacyPolicy) } label: {
             Text(verbatim: locale.pick("《隐私保护指引》", "Privacy Policy"))
                 .cyText(.caption)
+                // A 44 pt target around the caption-size link (page standard 12-22, D).
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(CYDS.Tone.link)
@@ -232,6 +238,8 @@ private struct UsageConsentLaunchGate: ViewModifier {
     let market: RegionalMarket?
     var presentation: RootPresentationCoordinator? = nil
     let onDecline: () -> Void
+    /// The gate needs no answer, or it was answered and its sheet is gone.
+    let onSettled: @MainActor () -> Void
     @State private var presented = false
     private let policy = UsageConsentEnvironment.policy
 
@@ -239,9 +247,9 @@ private struct UsageConsentLaunchGate: ViewModifier {
         content
             // The "agreed while signed out" line lives on the privacy page (MP pages/privacy), not app-wide:
             // app-wide it covered the welcome screen's Browse-as-guest button (11-27).
-            .onAppear { presented = UsageConsentGateDecision.showAtLaunch(granted: policy.granted, signedIn: signedIn, refused: policy.refused); presentation?.consentActive = presented }
+            .onAppear { presented = UsageConsentGateDecision.showAtLaunch(granted: policy.granted, signedIn: signedIn, refused: policy.refused); presentation?.consentActive = presented; if !presented { onSettled() } }
             .onChange(of: presented) { _, value in presentation?.consentActive = value }
-            .cySheet(isPresented: $presented) { Group {
+            .cySheet(isPresented: $presented, onDismiss: { onSettled() }) { Group {
                 UsageConsentGateView(market: market, includesLocation: true, onAgree: {
                     try? policy.agree(agreementChecked: true); presented = false
                     UsageConsentRecording.send()
@@ -257,8 +265,9 @@ private struct UsageConsentLaunchGate: ViewModifier {
 }
 
 extension View {
-    func usageConsentLaunchGate(signedIn: Bool, market: RegionalMarket?, presentation: RootPresentationCoordinator? = nil, onDecline: @escaping () -> Void) -> some View {
-        modifier(UsageConsentLaunchGate(signedIn: signedIn, market: market, presentation: presentation, onDecline: onDecline))
+    func usageConsentLaunchGate(signedIn: Bool, market: RegionalMarket?, presentation: RootPresentationCoordinator? = nil, onDecline: @escaping () -> Void,
+                                onSettled: @escaping @MainActor () -> Void = {}) -> some View {
+        modifier(UsageConsentLaunchGate(signedIn: signedIn, market: market, presentation: presentation, onDecline: onDecline, onSettled: onSettled))
     }
 }
 

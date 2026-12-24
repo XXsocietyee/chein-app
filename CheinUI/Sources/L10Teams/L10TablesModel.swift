@@ -21,9 +21,11 @@ struct L10TablesTeam: Identifiable, Equatable {
     var applied = false
     /// The server lets me ask now. A full table never can.
     var canApply = true
+    /// Why I can't ask: I hold no ticket for the session (else I already have a relationship with the team).
+    var needsTicket = false
 
     init(id: Int, title: String, leader: String, taken: Int, size: Int, distance: String? = nil,
-         applied: Bool = false, canApply: Bool = true) {
+         applied: Bool = false, canApply: Bool = true, needsTicket: Bool = false) {
         self.id = id
         self.title = title
         self.leader = leader
@@ -32,9 +34,18 @@ struct L10TablesTeam: Identifiable, Equatable {
         self.distance = distance
         self.applied = applied
         self.canApply = canApply
+        self.needsTicket = needsTicket
     }
 
     var full: Bool { taken >= size }
+
+    /// The line over a greyed 加入: why it can't be asked (nil when it can, or the table is full).
+    var refusal: CheinCopy? {
+        guard !full, !canApply else { return nil }
+        return needsTicket
+            ? CheinCopy(zh: "持本场票才能加入", en: "A ticket for this session is needed to join")
+            : CheinCopy(zh: "无法申请这支队伍", en: "You can't apply to this team")
+    }
     var missing: Int { max(0, size - taken) }
     /// A full table cannot be opened or asked.
     var askable: Bool { !full && canApply }
@@ -311,6 +322,15 @@ enum L10TablesCode {
     /// Capitals and digits only; spaces and dashes are dropped; at most six.
     static func clean(_ raw: String) -> String {
         String(raw.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(6))
+    }
+
+    /// What the six-cell field keeps of typed or pasted text: when the text holds exactly one six-character run of
+    /// letters and digits (a code inside a message), that one; otherwise capitals and digits only, at most six.
+    static func typed(_ raw: String) -> String {
+        let runs: [Substring] = raw.split(whereSeparator: { (c: Character) -> Bool in !(c.isASCII && (c.isLetter || c.isNumber)) })
+        let sixes: [Substring] = runs.filter { $0.count == 6 }
+        if runs.count > 1, sixes.count == 1, let only = sixes.first { return only.uppercased() }
+        return clean(raw)
     }
 
     /// Exactly six letters or digits (spaces and dashes allowed between them).

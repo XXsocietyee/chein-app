@@ -21,10 +21,14 @@ struct L01ClubsPullKey: PreferenceKey {
 }
 
 /// Root scroll view for 俱乐部 and 帖文: reports scroll to the dock (like `L01Scroll`) and adds the prototype's
-/// pull-to-refresh. Pull down at the top: the seal ring inks in with the pull, arms at 64 pt with a light haptic,
-/// spins on release, toasts 已刷新 and lands with a success haptic.
+/// pull-to-refresh. Pull down at the top: the seal ring inks in with the pull, arms at 64 pt with a light haptic and
+/// spins on release until the read has come back (decision 4, 12-24). Only then: 已刷新 with a success haptic, or the
+/// page's `failure` text when the read did not come back.
 struct L01ClubsPullScroll<Content: View>: View {
-    var onRefresh: () -> Void = {}
+    /// Reads the page again; true when the read came back (loaded or empty).
+    var onRefresh: () async -> Bool = { true }
+    /// The page's own failure text, shown when `onRefresh` answers false.
+    var failure = CheinCopy(zh: "加载失败", en: "Couldn't load")
     @ViewBuilder var content: () -> Content
     @EnvironmentObject private var session: L01Session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -87,11 +91,19 @@ struct L01ClubsPullScroll<Content: View>: View {
 
     private func fire() {
         spinning = true
-        session.toast(CheinCopy(zh: "已刷新", en: "Up to date"))
-        onRefresh()
-        DispatchQueue.main.asyncAfter(deadline: .now() + L01ClubsTime.pullSpin) {
-            withAnimation(CheinMotion.pop) { spinning = false }
-            doneTicks += 1
+        let started = Date()
+        Task { @MainActor in
+            let cameBack = await onRefresh()
+            // The ring turns at least one prototype spin, then for as long as the read takes.
+            let left = L01ClubsTime.pullSpin - Date().timeIntervalSince(started)
+            if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) }
+            withAnimation(reduceMotion ? nil : CheinMotion.pop) { spinning = false }
+            if cameBack {
+                session.toast(CheinCopy(zh: "已刷新", en: "Up to date"))
+                doneTicks += 1
+            } else {
+                session.toast(failure)
+            }
         }
     }
 
@@ -308,6 +320,23 @@ struct L01ClubsSkeleton: View {
         .padding(.top, CheinSpace.side)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Loading"))
+    }
+}
+
+/// Decision 10 (12-24): the one empty / error state of the five tabs (首页, 漫游, 俱乐部, 帖文, 我的): the kit's
+/// `A1.cuv` (`CheinPaperUnavailable`), as the HTML draws every state with `A1.cuv` / `A1.error`. One title, at most one
+/// line, one action.
+struct L01TabState: View {
+    let symbol: String
+    let title: CheinCopy
+    var detail: CheinCopy? = nil
+    var actionTitle: CheinCopy? = nil
+    var action: (() -> Void)? = nil
+    @Environment(\.cheinLang) private var lang
+
+    var body: some View {
+        CheinPaperUnavailable(symbol: symbol, title: title.text(lang), detail: detail?.text(lang),
+                              actionTitle: actionTitle?.text(lang), action: action)
     }
 }
 

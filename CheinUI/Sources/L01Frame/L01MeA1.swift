@@ -145,8 +145,8 @@ struct L01MeA1Strip: View {
             }
             .padding(.vertical, 14)
             .padding(.horizontal, 16)
-            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
         }
         .buttonStyle(L01PressStyle(scale: 0.97))
         .accessibilityElement(children: .ignore)
@@ -218,7 +218,7 @@ struct L01MeA1Skeleton: View {
             CheinPaperList(radius: CheinPaperMetric.a1Radius) {
                 ForEach(0..<3, id: \.self) { i in
                     HStack(spacing: 14) {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(CheinPaper.raised).frame(width: 56, height: 56)
+                        RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous).fill(CheinPaper.raised).frame(width: 56, height: 56)
                         VStack(alignment: .leading, spacing: 8) {
                             Capsule().fill(CheinPaper.raised).frame(width: 170, height: 15)
                             Capsule().fill(CheinPaper.raised).frame(width: 110, height: 12)

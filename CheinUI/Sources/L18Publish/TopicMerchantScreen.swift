@@ -54,9 +54,15 @@ struct TopicMerchantInfoScreen: View {
     private static let chapterTitle = CheinCopy(zh: "第二章 · 消失的钟楼", en: "Chapter 2 · The vanished clock tower")
 
     init(state: String, params: [String: String] = [:]) {
-        self.state = state
-        self.params = params
-        _live = State(initialValue: state == "normal" && CheinData.resolve(L18PublishData.self) != nil ? "loading" : state)
+        #if DEBUG
+        // `@live` (host-states.txt): the signed-in app's own view with scripted answers.
+        let start: (state: String, params: [String: String]) = L18LiveSample.install(pageID: "topic-merchant-info", state: state, params: params) ?? (state, params)
+        #else
+        let start: (state: String, params: [String: String]) = (state, params)
+        #endif
+        self.state = start.state
+        self.params = start.params
+        _live = State(initialValue: start.state == "normal" && CheinData.resolve(L18PublishData.self) != nil ? "loading" : start.state)
     }
 
     private var topicTitleCopy: CheinCopy {
@@ -264,8 +270,16 @@ struct TopicMerchantInfoScreen: View {
         }
     }
 
-    /// r2 `R.cta`: 婉拒 (quiet) + 接受邀请 while the invitation waits; one primary otherwise.
+    /// r2 `R.cta`: 婉拒 (quiet) + 接受邀请 while the invitation waits; one primary otherwise. A live page has none (its
+    /// one action was 联系主办, which has no organizer to reach).
+    @ViewBuilder
     private var bottomActions: some View {
+        if liveInfo == nil {
+            prototypeActions
+        }
+    }
+
+    private var prototypeActions: some View {
         HStack(spacing: CheinRadius.s - 2) {
             if liveInfo == nil && live == "normal" {
                 CheinCapsuleButton(CheinCopy(zh: "婉拒", en: "Decline").text(lang), kind: .secondary, haptic: .light) { askDecline() }
@@ -383,7 +397,8 @@ struct TopicMerchantInfoScreen: View {
             L18TpmQuick(id: "more", icon: "ellipsis", title: L18Copy.more)
         ]
         // Live: no check-in code or scan-to-redeem read yet (needs contract); the sample QR and its toasts stay off.
-        return liveInfo == nil ? all : all.filter { $0.id != "qr" && $0.id != "scan" }
+        // No 联系主办 either: the read carries no organizer, and im-chat without a conversation is the sample chat.
+        return liveInfo == nil ? all : all.filter { $0.id != "qr" && $0.id != "scan" && $0.id != "host" }
     }
 
     private var quickActions: some View {
@@ -803,19 +818,23 @@ struct TopicMerchantInfoScreen: View {
                     L18MenuItem(id: "host", title: CheinCopy(zh: "联系主办", en: "Contact organizer")),
                     L18MenuItem(id: "player", title: CheinCopy(zh: "查看玩家主题页", en: "View player theme page")),
                     L18MenuItem(id: "report", title: CheinCopy(zh: "举报", en: "Report"), destructive: true)
-                ],
+                ]
+                // Live: no 联系主办 (no organizer in the read) and no 举报 here: the report page confirms members only
+                // (L16 ReportPages), and the topic is reported on its player page (查看玩家主题页 → topic-detail).
+                .filter { (item: L18MenuItem) -> Bool in liveInfo == nil || (item.id != "host" && item.id != "report") },
                 onPick: { pickNav($0.id) },
                 onCancel: { sheet = nil }
             )
         case .qaMenu:
             L18ActionList(
                 title: L18Copy.more,
+                // Live: no 退出承接 (it ends in a support chat that a live app cannot open).
                 items: [
                     L18MenuItem(id: "progress", title: CheinCopy(zh: "承接进度", en: "Taker progress")),
                     L18MenuItem(id: "ledger", title: CheinCopy(zh: "分润明细", en: "Payout details")),
                     L18MenuItem(id: "earn", title: CheinCopy(zh: "全部收益", en: "All earnings")),
                     L18MenuItem(id: "leave", title: CheinCopy(zh: "退出承接", en: "Leave hosting"), destructive: true)
-                ],
+                ].filter { (item: L18MenuItem) -> Bool in liveInfo == nil || item.id != "leave" },
                 onPick: { pickQuickMenu($0.id) },
                 onCancel: { sheet = nil }
             )
@@ -855,9 +874,12 @@ struct TopicMerchantInfoScreen: View {
                 L18TpmLabel(copy: CheinCopy(zh: "长期有效，可保存后张贴", en: "Valid long term. Save it to post"), style: .caption, color: CheinColor.textTertiary, align: .center)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, CheinRadius.xs)
-                CheinCapsuleButton(CheinCopy(zh: "保存到相册", en: "Save to Photos").text(lang), haptic: .success) {
-                    sheet = nil
-                    report(L18Copy.savedPhotos)
+                // The code is a placeholder symbol and nothing is written to Photos: previews only.
+                if CheinData.samplesAllowed {
+                    CheinCapsuleButton(CheinCopy(zh: "保存到相册", en: "Save to Photos").text(lang), haptic: .success) {
+                        sheet = nil
+                        report(L18Copy.savedPhotos)
+                    }
                 }
             }
         case .progress:

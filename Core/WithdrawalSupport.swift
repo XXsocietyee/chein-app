@@ -6,13 +6,18 @@ import Foundation
 public struct WithdrawalBalance: Decodable, Equatable {
     public let balance: WalletAmount
     public let currency: String?
+    /// False when the data object had no balance (missing, null or empty): `balance` is then 0 as above, and a page
+    /// that shows the figure itself shows a dash, not 0.00.
+    public let balanceSent: Bool
     enum CodingKeys: String, CodingKey { case balance, currency }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        var sent = false
         if !c.contains(.balance) { balance = WalletAmount(0) }
         else if try c.decodeNil(forKey: .balance) { balance = WalletAmount(0) }
         else if let text = try? c.decode(String.self, forKey: .balance), text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { balance = WalletAmount(0) }
-        else { balance = try c.decode(WalletAmount.self, forKey: .balance) }
+        else { balance = try c.decode(WalletAmount.self, forKey: .balance); sent = true }
+        balanceSent = sent
         guard balance.value >= 0 else { throw APIError.malformedResponse }
         currency = try c.decodeIfPresent(String.self, forKey: .currency)
     }

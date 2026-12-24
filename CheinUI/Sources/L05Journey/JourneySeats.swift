@@ -54,9 +54,13 @@ struct JourneySeatsPage: View {
                         .padding(.top, 4)
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    L05InvCTA {
-                        CheinButton(CheinCopy(zh: "去起点", en: "Go to start").text(lang)) {
-                            l05.open(CheinLink.to("play-session"))
+                    // The lobby here is the design's sample (a hosted journey-seats opens as missing-param,
+                    // `L05Entry`): it carries no activity or topic id, so 去起点 exists only where samples do.
+                    if CheinData.samplesAllowed {
+                        L05InvCTA {
+                            CheinButton(CheinCopy(zh: "去起点", en: "Go to start").text(lang)) {
+                                l05.open(CheinLink.to("play-session"))
+                            }
                         }
                     }
                 }
@@ -112,7 +116,7 @@ struct JourneySeatsPage: View {
             // State-gap lane (play): the lobby link is shared; seats, invites and transfers belong to an account.
             L05Status(symbol: "person", title: CheinCopy(zh: "登录后进入开局大厅", en: "Log in to enter the lobby"), detail: CheinCopy(zh: "席位、邀请和转赠都跟着账号走", en: "Seats, invites and transfers stay with your account"), actionTitle: CheinCopy(zh: "登录", en: "Log in"), boxed: true) { l05.open(CheinLink.to("login")) }
         case "error":
-            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "席位暂未加载", en: "Seats haven't loaded yet"), detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Connection hiccup. Try again in a moment."), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) { state = "normal" }
+            L05Status(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "席位暂未加载", en: "Seats haven't loaded yet"), detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), boxed: true, busy: true) { state = "normal" }
         default:
             EmptyView()
         }
@@ -318,12 +322,21 @@ private struct InviteSheet: View {
             .frame(maxWidth: .infinity)
             .frame(height: CheinSpace.rowHeight * 3 - CheinRadius.xs + CheinRadius.xs / 4)
             .clipShape(CheinRadius.continuous(CheinRadius.m))
-            CheinButton(CheinCopy(zh: "发给微信好友", en: "Send to WeChat friends").text(lang)) {
-                dismissSheet()
-                outcome(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"))
-            }
-            L05BusyButton(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary) {
-                outcome(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+            if CheinData.samplesAllowed {
+                CheinButton(CheinCopy(zh: "发给微信好友", en: "Send to WeChat friends").text(lang)) {
+                    dismissSheet()
+                    outcome(CheinCopy(zh: "已发送给微信好友", en: "Sent to WeChat friend"))
+                }
+                L05BusyButton(title: CheinCopy(zh: "保存图片", en: "Save image"), kind: .secondary) {
+                    outcome(CheinCopy(zh: "已保存到相册", en: "Saved to Photos"))
+                }
+            } else {
+                // Release and live sessions: nothing above is sent or saved, so the system share sheet and a real copy instead.
+                let name = CheinCopy(zh: "城瘾", en: "Chein").text(lang)
+                CheinShareTargets(title: name, text: name, link: CheinShareLink.link()) {
+                    dismissSheet()
+                    outcome(CheinShareTargets.copied)
+                }
             }
         }
         .padding(CheinSpace.side)

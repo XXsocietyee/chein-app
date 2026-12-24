@@ -67,7 +67,7 @@ struct EventOpsScreen: View {
         case custom = "CUSTOM_DATES"
         var copy: CheinCopy {
             switch self {
-            case .once: CheinCopy(zh: "单次", en: "Single use")
+            case .once: CheinCopy(zh: "单次", en: "Once")
             case .weekly: CheinCopy(zh: "每周", en: "Weekly")
             case .custom: CheinCopy(zh: "自定义日期", en: "Custom dates")
             }
@@ -284,6 +284,17 @@ struct EventOpsScreen: View {
 
     /// Live: the write the visible form would send may not leave this build, or the phone is off China time while
     /// the server still reads China time (暂未开放 before the form).
+    /// Live: the phone is off China time while the server still reads China time.
+    private var zoneWriteClosed: Bool {
+        live != nil && liveLoaded && !L09EventOpsZone.seriesWritesOpen(phone: phoneZone, zoneSwitch: zoneSwitch, now: Date())
+    }
+
+    private var closedCopy: CheinCopy {
+        zoneWriteClosed
+            ? CheinCopy(zh: "当前时区暂不能新建或修改排期", en: "Schedules can't be created or changed in your time zone yet")
+            : CheinCopy(zh: "暂未开放", en: "Not available yet")
+    }
+
     private var formWriteClosed: Bool {
         guard live != nil, liveLoaded else { return false }
         if !L09EventOpsZone.seriesWritesOpen(phone: phoneZone, zoneSwitch: zoneSwitch, now: Date()) { return true }
@@ -312,7 +323,7 @@ struct EventOpsScreen: View {
         OfficePage(
             title: CheinCopy(zh: "活动运营", en: "Event operations"),
             // 取消 only guards an open editor; every other state keeps the system back (club-event-ops state references).
-            onCancel: showsEditor ? ({ discard = true } as () -> Void) : nil
+            onCancel: showsEditor && !formWriteClosed ? ({ discard = true } as () -> Void) : nil
         ) {
             switch mode {
             case "loading":
@@ -325,7 +336,10 @@ struct EventOpsScreen: View {
                 OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "活动运营暂时不可用", en: "Event operations are unavailable right now"), detail: CheinCopy(zh: "活动权限暂时不可用，请稍后重试", en: "Event permissions are temporarily unavailable. Please try again later"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
             case "offline":
                 VStack(alignment: .leading, spacing: 0) {
-                    OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
+                    // Only the prototype has a cached copy to keep showing.
+                    if live == nil {
+                        OfficeBanner(copy: CheinCopy(zh: "网络未连接，显示的是上次缓存的内容", en: "No connection; showing content cached last time"))
+                    }
                     OfficeStatus(symbol: "wifi.slash", title: CheinCopy(zh: "网络连接失败", en: "Network connection failed"), detail: CheinCopy(zh: "网络没有连上", en: "Couldn’t connect to the network"), actionTitle: CheinCopy(zh: "重新加载", en: "Reload"), action: { reload() })
                 }
             case "signed-out":
@@ -341,7 +355,7 @@ struct EventOpsScreen: View {
             }
         }
         .environment(\.officeEventOps, true)
-        .interactiveDismissDisabled(showsEditor)
+        .interactiveDismissDisabled(showsEditor && !formWriteClosed)
         .task(id: liveRun) { await loadLive() }
         .officeSheet(isPresented: $signingIn, kind: .tall, onDismiss: { liveRun += 1 }) {
             if let office09 { office09.l09SignInView() }
@@ -362,7 +376,7 @@ struct EventOpsScreen: View {
             OfficeDialog(
                 title: CheinCopy(zh: "放弃未提交的排期？", en: "Discard unsubmitted schedule?"),
                 message: CheinCopy(zh: "已填写的排期不会保留。", en: "The schedule you've entered won't be kept."),
-                confirm: CheinCopy(zh: "放弃", en: "Give up"),
+                confirm: CheinCopy(zh: "放弃", en: "Discard"),
                 destructive: true,
                 cancelTitle: CheinCopy(zh: "继续编辑", en: "Continue editing"),
                 onConfirm: {
@@ -572,7 +586,7 @@ struct EventOpsScreen: View {
         return VStack(alignment: .leading, spacing: 0) {
             if withActivity {
                 VStack(alignment: .leading, spacing: 0) {
-                    sessionBlock
+                    if sessionHasRow { sessionBlock }
                     rosterBlock
                 }
                 .transition(L09EventOpsMotion.appear)
@@ -595,12 +609,15 @@ struct EventOpsScreen: View {
                         .transition(L09EventOpsMotion.appear)
                 }
                 if formWriteClosed && !noThemeToCreate {
-                    OfficeBanner(copy: CheinCopy(zh: "暂未开放", en: "Not available yet"), symbol: "lock", tint: CheinColor.textSecondary)
+                    OfficeBanner(copy: closedCopy, symbol: "lock", tint: CheinColor.textSecondary)
                         .transition(L09EventOpsMotion.appear)
                 }
             }
             .padding(.bottom, mode == "topics-error" || editingNow || formWriteClosed ? CheinSpace.side : 0)
-            if noThemeToCreate {
+            if formWriteClosed && !noThemeToCreate {
+                // Nothing can be sent: no form to fill in, only the line above.
+                EmptyView()
+            } else if noThemeToCreate {
                 // Series stay editable above; only the create form gives way to 发布主题.
                 OfficeStatus(
                     symbol: "calendar",
@@ -632,24 +649,27 @@ struct EventOpsScreen: View {
                         .transition(L09EventOpsMotion.appear)
                 }
             }
-            Divider()
-                .padding(.leading, CheinSpace.side)
-            Button {
-                startNewSchedule()
-            } label: {
-                HStack(spacing: CheinSpace.side) {
-                    OfficeText(copy: CheinCopy(zh: "添加日期", en: "Add date"), style: .body)
-                    Spacer(minLength: CheinSpace.side)
-                    Image(systemName: "plus")
-                        .font(.chein(.body, weight: .semibold))
-                        .foregroundStyle(CheinColor.textSecondary)
-                        .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+            // No new schedule while nothing can be sent (no button without effect).
+            if !formWriteClosed {
+                Divider()
+                    .padding(.leading, CheinSpace.side)
+                Button {
+                    startNewSchedule()
+                } label: {
+                    HStack(spacing: CheinSpace.side) {
+                        OfficeText(copy: CheinCopy(zh: "添加日期", en: "Add date"), style: .body)
+                        Spacer(minLength: CheinSpace.side)
+                        Image(systemName: "plus")
+                            .font(.chein(.body, weight: .semibold))
+                            .foregroundStyle(CheinColor.textSecondary)
+                            .frame(width: CheinHit.minimum, height: CheinHit.minimum)
+                    }
+                    .padding(.leading, CheinSpace.side)
+                    .frame(minHeight: CheinSpace.rowHeight)
+                    .contentShape(Rectangle())
                 }
-                .padding(.leading, CheinSpace.side)
-                .frame(minHeight: CheinSpace.rowHeight)
-                .contentShape(Rectangle())
+                .buttonStyle(ClubPressStyle())
             }
-            .buttonStyle(ClubPressStyle())
         }
     }
 
@@ -678,7 +698,7 @@ struct EventOpsScreen: View {
             } label: {
                 HStack(spacing: CheinRadius.s) {
                     OfficeText(
-                        copy: CheinCopy(zh: "日期清单（含已过去与已取消的场次）", en: "Date list (including past and canceled sessions)"),
+                        copy: CheinCopy(zh: "全部日期", en: "All dates"),
                         style: .footnote,
                         color: CheinColor.textTertiary
                     )
@@ -734,20 +754,25 @@ struct EventOpsScreen: View {
         .buttonStyle(ClubPressStyle())
     }
 
+    private var offersCancel: Bool {
+        live == nil || (writes.canCancel && !writes.cancelPending && cancelFlow.offersCancel)
+    }
+
+    /// 本场管理 holds only the cancel and its result; without either (a US leader) there is no section.
+    private var sessionHasRow: Bool {
+        offersCancel || ["cancelled", "cancel-readback", "cancel-failed"].contains(mode)
+    }
+
     private var sessionBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
             OfficeSection(CheinCopy(zh: "本场管理", en: "Session management"))
             OfficeCard {
-                OfficeLine(title: CheinCopy(zh: "主持小费", en: "Host tip").text(lang), value: CheinCopy(zh: "暂不可开通", en: "Can't be enabled yet").text(lang), showsChevron: true) {
-                    office.report(CheinCopy(zh: "主持小费暂不可开通", en: "Host tips can't be enabled yet"), .warning)
-                }
-                Divider()
-                    .padding(.leading, CheinSpace.side)
+                // No 主持小费 row: a feature that is closed has no entry (owner, 12-23).
                 if mode == "cancelled" {
                     OfficeLine(
                         title: CheinCopy(zh: "本场已取消", en: "This session canceled").text(lang),
                         subtitle: cancelledSubtitle.text(lang),
-                        value: CheinCopy(zh: "本场已取消", en: "Canceled").text(lang),
+                        value: CheinCopy(zh: "已取消", en: "Canceled").text(lang),
                         valueColor: CheinColor.destructive
                     )
                     .transition(L09EventOpsMotion.appear)
@@ -782,7 +807,7 @@ struct EventOpsScreen: View {
                         }
                     }
                     .padding(CheinSpace.side)
-                } else if live == nil || (writes.canCancel && !writes.cancelPending && cancelFlow.offersCancel) {
+                } else if offersCancel {
                     OfficeLine(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang), showsChevron: true, titleColor: CheinColor.destructive) {
                         openCancel()
                     }
@@ -826,15 +851,6 @@ struct EventOpsScreen: View {
             )
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, CheinRadius.s)
-            if mode == "cancelled" && tab != "waitlist" && !list.isEmpty {
-                OfficeText(
-                    copy: CheinCopy(zh: "本场已取消，不能再标记到场或更正", en: "This session is canceled, so check-ins can't be marked or corrected"),
-                    style: .caption,
-                    color: CheinColor.textTertiary
-                )
-                .padding(.horizontal, CheinSpace.side)
-                .padding(.bottom, CheinRadius.s)
-            }
             Group {
                 if mode == "roster-error" {
                     OfficeInlineError(
@@ -914,13 +930,14 @@ struct EventOpsScreen: View {
             VStack(alignment: .leading, spacing: CheinRadius.xs / 4) {
                 OfficeText(copy: person.name, style: .subhead, weight: .medium)
                 OfficeText(
-                    copy: tab == "waitlist" ? (person.wait ?? CheinCopy(zh: "", en: "")) : (person.phone.zh.isEmpty ? CheinCopy(zh: "未留号码", en: "No number left") : person.phone),
+                    copy: tab == "waitlist" ? (person.wait ?? CheinCopy(zh: "", en: "")) : (person.phone.zh.isEmpty ? CheinCopy(zh: "未留号码", en: "No number") : person.phone),
                     style: .caption,
                     color: CheinColor.textSecondary
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !person.phone.zh.isEmpty {
+            // Live numbers are masked and nothing dials them: no call action there.
+            if !person.phone.zh.isEmpty && live == nil {
                 OfficeCallButton(label: CheinCopy(zh: "拨打 \(person.name.zh) 的电话", en: "Call \(person.name.en)")) {
                     phone = person
                 }
@@ -1470,7 +1487,7 @@ struct EventOpsScreen: View {
         }
         let liveLeads: [CheinCopy] = [Self.ownerLead] + hub.leads.map { (person: L09EventLead) -> CheinCopy in
             person.name.map { (text: String) -> CheinCopy in CheinCopy(zh: text, en: text) }
-                ?? CheinCopy(zh: "成员 \(person.id)", en: "Member \(person.id)")
+                ?? CheinCopy(zh: "未命名成员", en: "Unnamed member")
         }
         let liveLeadIDs: [Int?] = [nil] + hub.leads.map { (person: L09EventLead) -> Int? in person.id }
         let chosenLead: Int? = leadIDs.indices.contains(lead) ? leadIDs[lead] : nil
@@ -1482,7 +1499,7 @@ struct EventOpsScreen: View {
                     return Person(
                         id: person.id,
                         name: person.name.map { (text: String) -> CheinCopy in CheinCopy(zh: text, en: text) }
-                            ?? CheinCopy(zh: "未留姓名", en: "No name left"),
+                            ?? CheinCopy(zh: "未留姓名", en: "No name"),
                         phone: CheinCopy(zh: phone, en: phone),
                         wait: person.waitState.map { (state: String) -> CheinCopy in Self.waitCopy(state) },
                         version: person.correctionVersion
@@ -1559,7 +1576,7 @@ struct EventOpsScreen: View {
 
     private func topicName(_ name: String?, topicID: Int) -> CheinCopy {
         if let name { return CheinCopy(zh: name, en: name) }
-        return CheinCopy(zh: "主题 \(topicID)", en: "Theme \(topicID)")
+        return CheinCopy(zh: "未命名主题", en: "Untitled theme")
     }
 
     private static func topicChoice(_ topic: L09EventTopic) -> TopicChoice {
@@ -1569,7 +1586,8 @@ struct EventOpsScreen: View {
         let source: CheinCopy = topic.ownClub ? CheinCopy(zh: "自有", en: "Own") : CheinCopy(zh: "合作", en: "Collaboration")
         var zhParts: [String] = []
         var enParts: [String] = []
-        if let price = topic.priceText {
+        // No CNY price for a US leader.
+        if let price = topic.priceText, CheinRoutePrice.market() != "US" {
             zhParts.append("票价 ¥\(price)")
             enParts.append("Ticket price ¥\(price)")
         } else if topic.free {
@@ -1679,6 +1697,7 @@ struct EventOpsScreen: View {
     }
 
     private func startNewSchedule() {
+        guard !formWriteClosed else { return }
         let pool = dates
         flow.reset()
         withAnimation(CheinMotion.push) {
@@ -2225,7 +2244,7 @@ struct EventOpsScreen: View {
         let missing = CheinCopy(zh: "取消原因 2–255 字必填", en: "Cancellation reason required, 2–255 characters")
         return OfficeTallSheet(title: CheinCopy(zh: "取消本场活动", en: "Cancel this session")) {
             VStack(alignment: .trailing, spacing: CheinRadius.xs) {
-                TextField(CheinCopy(zh: "取消原因（2–255 字，会随通知发给已报名的人）", en: "Cancellation reason (2–255 characters, sent with the notice to people who signed up)").text(lang), text: $cancelReason, axis: .vertical)
+                TextField(CheinCopy(zh: "请输入取消原因（至少 2 个字）", en: "Enter a reason (at least 2 characters)").text(lang), text: $cancelReason, axis: .vertical)
                     .lineLimit(3...8)
                     .font(.chein(.body))
                     .foregroundStyle(CheinColor.textPrimary)
@@ -2243,7 +2262,6 @@ struct EventOpsScreen: View {
             }
         } dock: {
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                CheinButton(CheinCopy(zh: "再想想", en: "Not now").text(lang), kind: .secondary) { cancelOpen = false }
                 OfficeDangerButton(title: CheinCopy(zh: "确认取消", en: "Confirm cancellation").text(lang)) {
                     guard cancelReady else {
                         cancelNote = true

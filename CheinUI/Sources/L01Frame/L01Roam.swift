@@ -22,8 +22,6 @@ struct RoamPage: View {
     @State private var tileFrames: [String: CGRect] = [:]
     @State private var zoomTile: L01Fixtures.PassTile?
     @State private var zoomOn = false
-    /// `passport-tile`: the 漫游记录 card held open (the prototype's `.xcx-open`), not on its way to the page.
-    @State private var zoomHeld = false
     /// Live tickets and 附近活动 (L01FrameData); nil while no provider is registered (previews, CheinHost, tests).
     @State private var live: CheinLoad<L01LiveRoam>? = nil
     /// Server passport totals; nil until read (or when the read fails), shown as dashes.
@@ -209,24 +207,6 @@ struct RoamPage: View {
                         // ui-1 A2 loading: placeholder figures, today's letter, redacted totals.
                         RoamPassportPane(live: live != nil, passport: livePassport, loading: true)
                             .transition(.opacity)
-                    } else if shown == "passport-tile" {
-                        VStack(alignment: .leading, spacing: 0) {
-                            L01RoamIntroFogHead(skeleton: false)
-                            VStack(alignment: .leading, spacing: 0) {
-                                L01RoamIntroLetter()
-                                passport
-                            }
-                            .overlay(alignment: .top) {
-                                // `.xcx-open`: the 漫游记录 card held open over the page, under the fog header.
-                                if zoomHeld {
-                                    L01RoamIntroOpenCard()
-                                        .padding(.horizontal, CheinSpace.side)
-                                        .padding(.top, CheinRadius.s)
-                                        .transition(.opacity)
-                                }
-                            }
-                        }
-                        .transition(.opacity)
                     } else {
                         // ui-1 A2: the mini-program passport with the season strip; the red seal book is gone from this tab.
                         RoamPassportPane(live: live != nil, passport: livePassport, noStamps: shown == "passport-no-stamps")
@@ -273,7 +253,6 @@ struct RoamPage: View {
             peekFolded = false
         }
         if next == "card-map" { cardID = 1 } else if next == "card-teams" { cardID = 2 }
-        zoomHeld = next == "passport-tile"
 
     }
 
@@ -346,8 +325,8 @@ struct RoamPage: View {
     private var passportError: some View {
         L01RoamStateBox(
             symbol: "exclamationmark.triangle",
-            title: CheinCopy(zh: "漫游护照读取失败", en: "Couldn’t load Roam Passport"),
-            detail: CheinCopy(zh: "网络开小差了，再试一次", en: "Network hiccup, try again"),
+            title: CheinCopy(zh: "漫游护照加载失败", en: "Couldn't load Roam Passport"),
+            detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
             actionTitle: CheinCopy(zh: "重试", en: "Retry")
         ) {
             taps += 1
@@ -382,8 +361,6 @@ struct RoamPage: View {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
                 } else if peekTab == 1 && live == nil {
                     cityCards
-                } else if peekTab == 1 {
-                    peekEmpty(CheinCopy(zh: "本城推荐暂未开放", en: "City picks aren't available yet"))
                 } else if shown == "empty" || activityCards.isEmpty {
                     peekEmpty(CheinCopy(zh: "附近暂无活动", en: "No events nearby"))
                 } else {
@@ -411,7 +388,7 @@ struct RoamPage: View {
     /// `P.ui.error` in the band: 出错了 and a full-width 重试 (the live read's message is read out to VoiceOver).
     private var peekError: some View {
         VStack(spacing: CheinSpace.side) {
-            L01Text(CheinCopy(zh: "出错了", en: "Something went wrong"))
+            L01Text(CheinCopy(zh: "加载失败", en: "Couldn't load"))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHint(Text(roamErrorDetail.text(lang)))
@@ -475,10 +452,11 @@ struct RoamPage: View {
     /// `.xcx-peek-h`: 附近活动 / 本城推荐 tabs and the fold chevron.
     private var sectionHead: some View {
         HStack(alignment: .center, spacing: CheinSpace.side) {
-            ForEach(0..<2, id: \.self) { index in
+            // 本城推荐 has no live source yet: a live page offers 附近活动 only, never a tab that always says 暂未开放.
+            ForEach(0..<(live == nil ? 2 : 1), id: \.self) { index in
                 Button {
                     taps += 1
-                    withAnimation(CheinMotion.glass) {
+                    withAnimation(reduceMotion ? nil : CheinMotion.glass) {
                         peekTab = index
                         peekFolded = false
                     }
@@ -509,7 +487,7 @@ struct RoamPage: View {
             }
             Button {
                 taps += 1
-                withAnimation(CheinMotion.sheet) { peekFolded.toggle() }
+                withAnimation(reduceMotion ? nil : CheinMotion.sheet) { peekFolded.toggle() }
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.chein(.body, weight: .semibold))
@@ -618,8 +596,8 @@ struct RoamPage: View {
             .padding(.bottom, 10)
         }
         .frame(width: L01RoamMetric.cardWidth, height: L01RoamMetric.cardHeight)
-        .clipShape(RoundedRectangle(cornerRadius: 14.5, style: .continuous))
-        .contentShape(CheinRadius.continuous(CheinRadius.m))
+        .clipShape(RoundedRectangle(cornerRadius: RoamTabTokens.cardRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: RoamTabTokens.cardRadius, style: .continuous))
     }
 
     // MARK: 漫游护照 (passport.js)
@@ -657,7 +635,7 @@ struct RoamPage: View {
 
     private var passport: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if (live == nil || livePassport != nil) && shown != "passport-tile" {
+            if live == nil || livePassport != nil {
                 L01RoamStreakCard(live: live == nil ? nil : livePassport)
                     .padding(.horizontal, CheinSpace.side)
                     .padding(.bottom, CheinRadius.s)
@@ -823,12 +801,6 @@ struct RoamPage: View {
 
     private func openTile(_ tile: L01Fixtures.PassTile) {
         taps += 1
-        if zoomHeld {
-            // `passport-tile`: the held card gives way and the tapped tile's page opens.
-            withAnimation(CheinMotion.push) { zoomHeld = false }
-            session.open(tile.page, fromCard: true)
-            return
-        }
         guard zoomTile == nil else { return }
         if reduceMotion {
             session.open(tile.page, fromCard: true)
@@ -1167,7 +1139,7 @@ private struct L01RoamStateBox: View {
 
     /// Reference roam@signed-out: the proto.js halo box, no card.
     var body: some View {
-        L01ClubsStateBox(symbol: symbol, title: title, detail: detail, actionTitle: actionTitle, halo: true, action: action)
+        L01TabState(symbol: symbol, title: title, detail: detail, actionTitle: actionTitle, action: action)
             .accessibilityElement(children: .contain)
     }
 }

@@ -67,22 +67,27 @@ public enum CheinLane: String, CaseIterable, Sendable {
         switch self {
         case .frame: AnyView(L01FrameShell(page: id, state: state, hosted: true))
         case .discover: AnyView(L02DiscoverScreen(pageID: id, state: state, lang: lang))
-        case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state))
+        case .roamLive: AnyView(L03RoamLive.screen(id: id, state: state, params: L03RootParams.filter(id, params)))
         case .journey where id == "journey-report": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
         case .passport:
             AnyView(L04PassportScreen(
                 pageID: id,
                 state: state,
-                params: id == "citynode-code" ? params.filter { $0.key == "poiId" } : [:]
+                params: L04RootParams.filter(id, params)
             ))
         case .journey: AnyView(L05JourneyFlow(pageID: id, state: state, cityID: params["city"] ?? "sh"))
         case .messages: AnyView(L06MessagesScreen(pageID: id, state: state, params: params))
         case .discord: AnyView(L07DiscordRoot(pageID: id, state: state))
         case .clubs: AnyView(L08Screen(pageID: id, state: state, params: params))
+        // Office pages read the ids of their link (club, session, member, check-in), digits only.
+        case .clubOffice where L09ClubOffice.readsRouteIDs:
+            AnyView(L09ClubOffice.screen(id: id, state: state, params: L09ClubOffice.routeParams(params)))
         case .clubOffice:
             // 队伍状态 reads the session the director opened; other office pages keep their own link handling.
             AnyView(L09ClubOffice.screen(id: id, state: state, params: id == "club-live-board" ? params.filter { $0.key == "activityId" } : id == "station-codes" ? params.filter { ["sessionId", "activityId"].contains($0.key) } : [:]))
-        case .teams: AnyView(L10TeamsRoot(pageID: id, state: state))
+        case .teams:
+            // 项目 console links from the club office carry the topic id; the lane keeps only that one.
+            AnyView(L10TeamsRoot(pageID: id, state: state, params: ["club-topic-detail", "club-topic-story"].contains(id) ? params.filter { $0.key == "topicId" } : [:]))
         case .checkout: AnyView(L11CheckoutRoot(pageID: id, state: state, params: params))
         case .passes: AnyView(L12PassesRoot(pageID: id, state: state, params: params, lang: lang))
         case .orders:
@@ -118,12 +123,67 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .play:
             AnyView(L20PlayHost(
                 pageID: id, state: state,
-                params: id == "play-merchant" ? params.filter { $0.key == "id" } : [:]
+                params: L20RootParams.filter(id, params)
             ))
         case .collect:
             // 收藏品: only the collectible id crosses lanes (sc-item / sc-find).
             AnyView(L21CollectScreen(pageID: id, state: state, params: params.filter { $0.key == "id" }))
         }
+    }
+}
+
+/// Which push params reach an L03 page from the root router (std-roam-1223): only poi-detail's node id (`id`, or the
+/// mini-program's `poiId`), which the live page reads from the server (`L03PlaceDetailData`); without it every place
+/// opened from search, the passport or a topic ended on 找不到这个节点.
+/// place-card: exactly the keys of `PlaceCardPlace.Key` (the hand-over other areas use, e.g. the search map and
+/// meeting points). roam-start (preselects one of the live picks) and official-route (validated by the route reader)
+/// keep their `id`.
+enum L03RootParams {
+    static let placeCardKeys: [String] = [
+        PlaceCardPlace.Key.name, PlaceCardPlace.Key.subtitle, PlaceCardPlace.Key.latitude, PlaceCardPlace.Key.longitude,
+        PlaceCardPlace.Key.address, PlaceCardPlace.Key.phone, PlaceCardPlace.Key.opening, PlaceCardPlace.Key.photo,
+        PlaceCardPlace.Key.meeting, PlaceCardPlace.Key.zone, PlaceCardPlace.Key.poi, PlaceCardPlace.Key.favourited,
+        PlaceCardPlace.Key.roam
+    ]
+
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let keys: [String]
+        switch id {
+        case "poi-detail": keys = ["id", "poiId"]
+        case "place-card": keys = placeCardKeys
+        case "roam-start", "official-route": keys = ["id"]
+        default: return [:]
+        }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
+    }
+}
+
+/// Which push params reach an L20 page from the root router: play-merchant's `id` (as before) and poi-challenge's
+/// `poiId` (std-poi-detail-1223: the place page's challenge card opens the native challenge of that node; without the
+/// id the page always said 没有找到这个地点). Every other L20 page gets no params.
+enum L20RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let keys: [String]
+        switch id {
+        case "play-merchant": keys = ["id"]
+        case "poi-challenge": keys = ["poiId"]
+        default: return [:]
+        }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
+    }
+}
+
+/// Which push params reach an L04 page from the root router: citynode-code's `poiId` (as before) and roam-record's
+/// `ts` (std-roam-1223: 查看本次记录 at the end of a walk names the record; the live page reads it, `L04RecordData`).
+enum L04RootParams {
+    static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        let keys: [String]
+        switch id {
+        case "citynode-code": keys = ["poiId"]
+        case "roam-record": keys = ["ts"]
+        default: return [:]
+        }
+        return params.filter { (entry: (key: String, value: String)) -> Bool in keys.contains(entry.key) }
     }
 }
 
@@ -140,8 +200,13 @@ enum L19RootParams {
 
 /// The order / ticket id a pushing lane hands to L13 (主页 我的订单 card → order-detail). Without it the detail falls back
 /// to the sample order and shows 订单暂不可查看 without a request.
+/// links-native-1224: 票夹 opens on the ticket a link names (`focusId`, read by `L13TicketWalletView`; the app's link
+/// table hands it over only as digits).
 enum L13RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
+        if id == "ticket-wallet" {
+            return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "focusId" }
+        }
         guard ["ticket-detail", "order-detail", "refund"].contains(id) else { return [:] }
         return params.filter { (entry: (key: String, value: String)) -> Bool in entry.key == "id" }
     }
@@ -152,6 +217,10 @@ enum L18RootParams {
         let keys: Set<String>
         switch id {
         case "publish-topic": keys = ["name", "color", "desc"]
+        // A live 编辑 / 继续编辑 names its route: `topicId`, or 我的项目's lane id (`live-topic-12`).
+        case "project-edit": keys = ["id", "topicId"]
+        // 我的模板 › 编辑 (`id` + `scope=my`); a copy (`from`, `copy`) or an imported game (`game`) keeps the app's flow.
+        case "template-editor": keys = ["id", "scope", "from", "copy", "game"]
         case "topic-merchant-info", "topic-merchant-apply", "topic-pricing-partner":
             keys = ["topicId", "topic", "id", "nodeId", "node", "toId", "toType", "registrationId"]
         default: keys = []
@@ -211,6 +280,7 @@ public enum CheinApp {
 
 public typealias CheinCurrentAccount = L01CurrentAccount
 public typealias CheinLoginForm = L01SignInForm
+public typealias CheinAgeDeclinedPage = L01AgeDeclinedPage
 public typealias CheinLoginPhoneRegion = L01PhoneRegion
 public typealias CheinLoginPassword = L01PasswordOption
 

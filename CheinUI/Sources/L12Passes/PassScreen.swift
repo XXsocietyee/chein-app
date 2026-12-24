@@ -252,7 +252,10 @@ struct MarketPassScreen: View {
             L12PaperList {
                 L12KVRow(label: L12Copy.kind.text(lang), value: product.kind.text(lang))
                 L12KVRow(label: L12Copy.city.text(lang), value: product.city.text(lang), divider: true)
-                L12KVRow(label: L12Copy.validity.text(lang), value: product.validity.text(lang), divider: true)
+                // No period from the server: no 有效期 row.
+                if !product.validity.text(lang).isEmpty {
+                    L12KVRow(label: L12Copy.validity.text(lang), value: product.validity.text(lang), divider: true)
+                }
                 if product.seatsArePeople, let seats = product.seats {
                     L12KVRow(label: L12Copy.headcount.text(lang), value: seats.text(lang), divider: true)
                 }

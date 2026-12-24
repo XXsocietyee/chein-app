@@ -222,7 +222,7 @@ import QuestifyCore
             environmentSession: target,
             routes: ["/api/roam/reveal", "/api/compliance/consents"]
         ) {
-            await owner.start(purposeAccepted: true, presenceAccepted: presence)
+            await owner.start(purposeAccepted: true, presenceAccepted: presence && !AgeSessionGate.shared.closed)
         }
         if !walking, owner.record != nil { session?.recordUsage(.roamStarted) }
         changed()
@@ -239,7 +239,7 @@ import QuestifyCore
 
     func resume(presence: Bool) async {
         guard let owner = controller else { return }
-        await owner.resume(purposeAccepted: purposeAccepted, presenceAccepted: presence)
+        await owner.resume(purposeAccepted: purposeAccepted, presenceAccepted: presence && !AgeSessionGate.shared.closed)
     }
 
     func recover() async {
@@ -361,6 +361,9 @@ private struct L03WalkRealMap: View {
                     }
                 }
                 .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
+                // K4: the walk's controls cover the top and the bottom; as safe-area padding the first camera, the
+                // user's location and a selected pin land in the free part, and Apple's labels keep clear of them.
+                .safeAreaPadding(scene.free.insets)
                 .mapControls { MapCompass() }
                 .onMapCameraChange(frequency: .continuous) { _ in cameraRevision &+= 1 }
                 .overlay {

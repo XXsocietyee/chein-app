@@ -47,7 +47,8 @@ class PrivacyUsageDataSignInSync(unittest.TestCase):
         live = read("App/CheinDataPrivacyYourDataLive.swift")
         self.assertIn(".onPhone(on: gate.deviceChoice ?? false)", live)
         row = read("CheinUI/Sources/L15Account/PrivacyYourData.swift")
-        self.assertIn("@State private var usageOn = false", row)
+        # The group's state lives in the page-owned model (the loader runs on the page, never on the empty group).
+        self.assertIn("@Published var usageOn = false", row)
         for text in (gate, live, row):
             self.assertNotIn("?? true", text)
 

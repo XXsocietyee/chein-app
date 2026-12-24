@@ -20,29 +20,37 @@ enum L05XmsGap {
     static let heroPast = CheinSpace.rowHeight * 3 + CheinRadius.s + CheinRadius.xs / 4 // 200
 }
 
-/// Route ribbon colours (#7CC8FF, #FF8FB1, #B9A2FF, #7FE3C4) composed from tokens.
+/// The 圣诞寻树 theme of journey-xmas-city (proto roam-journey/_base.js §xsheet §mapwrap §xr, _xmas-data.js `col`).
+/// A theme look keeps its colours; the neutral colour guard lists this file for the Christmas drawings.
+enum L05XmsTheme {
+    private static func rgb(_ hex: UInt32) -> Color {
+        Color(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+
+    /// Route colours A–D: #7CC8FF (the blue of route A), #FF8FB1, #B9A2FF, #7FE3C4.
+    static let routes: [Color] = [rgb(0x7CC8FF), rgb(0xFF8FB1), rgb(0xB9A2FF), rgb(0x7FE3C4)]
+    /// §xr em: the light-blue fit line.
+    static let hint = rgb(0x8FD3FF)
+    /// §xsheet: rgba(20,26,44,.86) navy glass (use at 0.86 over the material).
+    static let sheet = rgb(0x141A2C)
+    /// §mapwrap ground #141b2e.
+    static let map = rgb(0x141B2E)
+    /// The map's navy wash: rgba(20,40,110,.35), multiplied.
+    static let wash = rgb(0x14286E)
+}
+
+/// Route ribbon colours, from the theme.
 enum L05XmsInk {
     static func base(_ index: Int) -> Color {
-        switch index % 4 {
-        case 1: return xmasRed
-        case 3: return CheinColor.success
-        default: return CheinColor.accent
-        }
+        L05XmsTheme.routes[abs(index) % L05XmsTheme.routes.count]
     }
 
     static func blend(_ index: Int) -> Color {
-        if index % 4 == 2 {
-            return xmasRed.opacity(0.5)
-        }
-        return Color.clear
+        Color.clear
     }
 
     static func lift(_ index: Int) -> Double {
-        switch index % 4 {
-        case 0: return 0.45
-        case 1: return 0.3
-        default: return 0.4
-        }
+        0
     }
 }
 
@@ -81,17 +89,9 @@ struct L05XmsHintText: View {
     var body: some View {
         Text(copy.text(lang))
             .font(.chein(.caption))
-            .foregroundStyle(CheinColor.accent)
+            .foregroundStyle(L05XmsTheme.hint)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
-            .overlay {
-                Text(copy.text(lang))
-                    .font(.chein(.caption))
-                    .foregroundStyle(CheinColor.textPrimary.opacity(0.5))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityHidden(true)
-            }
     }
 }
 
@@ -417,6 +417,25 @@ enum L05XmsGeo {
         return CGPoint(x: x.rounded(), y: y.rounded())
     }
 
+    /// Scale and origin of the drawing: it fills the screen (aspect fill), and the drawn routes sit in the middle
+    /// of the free area between `top` and `bottom`. Routes taller than that area shrink the drawing so the start
+    /// pins never stand behind the card.
+    static func placement(size: CGSize, routeCount: Int, top: CGFloat, bottom: CGFloat) -> (scale: CGFloat, origin: CGPoint) {
+        let fill = max(size.width / width, size.height / height)
+        let points = (0..<max(routeCount, 0)).flatMap { route($0) }
+        guard let minY = points.map(\.y).min(), let maxY = points.map(\.y).max() else {
+            return (fill, CGPoint(x: (size.width - width * fill) / 2, y: (size.height - height * fill) / 2))
+        }
+        let freeTop = max(top, 0)
+        let freeBottom = max(size.height - max(bottom, 0), freeTop + 1)
+        let margin = start * 2 * fill
+        let span = max(maxY - minY, 1)
+        let room = max(freeBottom - freeTop - margin * 2, 1)
+        let scale = min(fill, room / span)
+        let middle = (freeTop + freeBottom) / 2
+        return (scale, CGPoint(x: (size.width - width * scale) / 2, y: middle - (minY + maxY) / 2 * scale))
+    }
+
     static func route(_ index: Int) -> [CGPoint] {
         guard index >= 0, index < paths.count else { return [] }
         return paths[index].map { vertex(column: $0.1, row: $0.0) }
@@ -474,24 +493,24 @@ struct L05XmsMapCanvas: View {
     var body: some View {
         Canvas { context, size in
             let whole = Path(CGRect(origin: .zero, size: size))
-            context.fill(whole, with: .color(CheinColor.surface))
+            context.fill(whole, with: .color(L05XmsTheme.map))
             context.fill(whole, with: .color(CheinColor.textPrimary.opacity(0.07)))
             let blocks = blockPath()
             let streetStyle = StrokeStyle(lineWidth: L05XmsGeo.street * scale, lineJoin: .round)
             context.fill(blocks, with: .color(CheinColor.ground))
-            context.stroke(blocks, with: .color(CheinColor.surface), style: streetStyle)
+            context.stroke(blocks, with: .color(L05XmsTheme.map), style: streetStyle)
             context.stroke(blocks, with: .color(CheinColor.textPrimary.opacity(0.07)), style: streetStyle)
             let river = riverPath()
             context.stroke(river, with: .color(CheinColor.ground), lineWidth: L05XmsGeo.river * scale)
-            context.stroke(river, with: .color(CheinColor.accent.opacity(0.2)), lineWidth: L05XmsGeo.river * scale)
+            context.stroke(river, with: .color(L05XmsTheme.hint.opacity(0.2)), lineWidth: L05XmsGeo.river * scale)
             context.stroke(
                 river,
-                with: .color(CheinColor.accent.opacity(0.35)),
+                with: .color(L05XmsTheme.hint.opacity(0.35)),
                 style: StrokeStyle(lineWidth: L05XmsGeo.street * 0.4 * scale, dash: [6 * scale, 8 * scale])
             )
             var fog = context
             fog.opacity = 0.92
-            fog.fill(blocks, with: .color(CheinColor.surface))
+            fog.fill(blocks, with: .color(L05XmsTheme.map))
             var dots = fog
             dots.clip(to: blocks)
             // About 3,400 fog dots in two kinds: each kind is collected into one path and filled once (two fills, not
@@ -567,6 +586,9 @@ struct L05XmsMap: View {
     let routeCount: Int
     let selected: Int?
     let failed: Bool
+    /// The bar above and the card below: the routes are placed in the free area between them.
+    var topInset: CGFloat = 0
+    var bottomInset: CGFloat = 0
     var pick: (Int) -> Void
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -574,16 +596,11 @@ struct L05XmsMap: View {
 
     var body: some View {
         GeometryReader { geo in
-            let scale = max(geo.size.width / L05XmsGeo.width, geo.size.height / L05XmsGeo.height)
-            let origin = CGPoint(
-                x: (geo.size.width - L05XmsGeo.width * scale) / 2,
-                y: (geo.size.height - L05XmsGeo.height * scale) / 2
-            )
+            let place = L05XmsGeo.placement(size: geo.size, routeCount: routeCount, top: topInset, bottom: bottomInset)
+            let scale = place.scale
+            let origin = place.origin
             ZStack(alignment: .topLeading) {
-                ZStack {
-                    CheinColor.ground
-                    CheinColor.accent.opacity(0.1)
-                }
+                L05XmsTheme.map
                 if failed {
                     L05Text(
                         copy: CheinCopy(zh: "地图加载失败，仍可直接选路线出发", en: "Couldn't load the map. You can still pick a route and start."),
@@ -601,11 +618,8 @@ struct L05XmsMap: View {
                     ForEach(0..<routeCount, id: \.self) { index in
                         startPin(index, scale: scale, origin: origin)
                     }
-                    ZStack {
-                        CheinColor.accent.opacity(0.2)
-                        CheinColor.ground.opacity(0.15)
-                    }
-                    .blendMode(.multiply)
+                    L05XmsTheme.wash.opacity(0.35)
+                        .blendMode(.multiply)
                     .allowsHitTesting(false)
                 }
             }

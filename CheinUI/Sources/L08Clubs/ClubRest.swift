@@ -53,7 +53,7 @@ struct ClubMembersPage: View {
     private func loadLive() async {
         guard let data else { return }
         guard data.isSignedIn else {
-            phase = "no-permission"
+            phase = "signed-out"
             return
         }
         guard let clubID, !clubID.isEmpty else {
@@ -75,7 +75,8 @@ struct ClubMembersPage: View {
             phase = "empty"
         case .failed(let message):
             switch message {
-            case L08LiveFail.forbidden, L08LiveFail.signedOut: phase = "no-permission"
+            case L08LiveFail.forbidden: phase = "no-permission"
+            case L08LiveFail.signedOut: phase = "signed-out"
             case L08LiveFail.offline: phase = "offline-error"
             default: phase = "error"
             }
@@ -129,7 +130,13 @@ struct ClubMembersPage: View {
     }
 
     /// `data-push="friend-profile" data-params={name}`.
+    /// Live: only a row with a real member id opens a page (member-profile); friend-profile by name finds nobody.
+    private func hasProfile(_ person: L08Person) -> Bool {
+        data == nil || Int(person.id).map { (value: Int) -> Bool in value > 0 } == true
+    }
+
     private func openProfile(_ person: L08Person) {
+        guard hasProfile(person) else { return }
         pushes += 1
         pushed = data == nil
             ? L08DtPush(page: "friend-profile", state: "normal", params: ["name": person.name.zh], token: pushes)
@@ -153,6 +160,14 @@ struct ClubMembersPage: View {
                         phase = "normal"
                     }
                 }
+            }
+        } else if phase == "signed-out" {
+            boxed {
+                L08RsBox(
+                    symbol: "person",
+                    title: CheinCopy(zh: "登录后查看成员", en: "Log in to view members"),
+                    actions: [L08RsBoxAction(title: L08RsCopy.logIn, run: { session.open("login") })]
+                )
             }
         } else if phase == "no-permission" {
             boxed {
@@ -218,10 +233,11 @@ struct ClubMembersPage: View {
                         .listRowBackground(CheinPaper.card)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 0, leading: CheinSpace.side, bottom: 0, trailing: CheinSpace.side))
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        // Live: a removal is real and has no undo, so the swipe asks first like the ⋯ menu.
+                        .swipeActions(edge: .trailing, allowsFullSwipe: data == nil) {
                             if manage && person.role != "owner" && canRemove {
                                 Button(role: .destructive) {
-                                    remove(person, undo: true)
+                                    if data == nil { remove(person, undo: true) } else { askRemove(person) }
                                 } label: {
                                     Label(CheinCopy(zh: "移除", en: "Remove").text(lang), systemImage: "person.fill.xmark")
                                 }
@@ -278,8 +294,10 @@ struct ClubMembersPage: View {
             } else if data?.viewerMemberID != person.id {
                 // `.glass-btn.plain` ⋯ → action sheet 查看主页 / 举报 (one trailing control per row, Telegram list).
                 Menu {
-                    Button { openProfile(person) } label: {
-                        Label(CheinCopy(zh: "查看主页", en: "View profile").text(lang), systemImage: "person.crop.circle")
+                    if hasProfile(person) {
+                        Button { openProfile(person) } label: {
+                            Label(CheinCopy(zh: "查看主页", en: "View profile").text(lang), systemImage: "person.crop.circle")
+                        }
                     }
                     Button(role: .destructive) { reporting = person } label: {
                         Label(CheinCopy(zh: "举报", en: "Report").text(lang), systemImage: "exclamationmark.bubble")
@@ -320,7 +338,10 @@ struct ClubMembersPage: View {
         }
         .buttonStyle(L08RsPress(scale: 0.98))
         .foregroundStyle(CheinPaper.ink)
-        .accessibilityLabel(Text(CheinCopy(zh: "查看 \(person.name.zh) 的主页", en: "View \(person.name.en)'s profile").text(lang)))
+        .disabled(!hasProfile(person))
+        .accessibilityLabel(Text(hasProfile(person)
+            ? CheinCopy(zh: "查看 \(person.name.zh) 的主页", en: "View \(person.name.en)'s profile").text(lang)
+            : person.name.text(lang)))
     }
 
     /// `.clubs-a-member .role`: 12 pt medium on a radius-8 tint (主理人 seal 16 %, 管理员 ink 7 %).
@@ -346,8 +367,10 @@ struct ClubMembersPage: View {
             }
             if person.role != "owner" {
                 Menu {
-                    Button { openProfile(person) } label: {
-                        Label(CheinCopy(zh: "查看主页", en: "View profile").text(lang), systemImage: "person.crop.circle")
+                    if hasProfile(person) {
+                        Button { openProfile(person) } label: {
+                            Label(CheinCopy(zh: "查看主页", en: "View profile").text(lang), systemImage: "person.crop.circle")
+                        }
                     }
                     Button(role: .destructive) { ban(person) } label: {
                         Label(banned.contains(person.id)
@@ -358,14 +381,7 @@ struct ClubMembersPage: View {
                     // Live: `api/club/remove-member` is owner-only (ClubManagementSnapshot.allows(.remove)).
                     if canRemove {
                         Button(role: .destructive) {
-                            session.ask(L08Dialog(
-                                title: CheinCopy(zh: "移除 \(person.name.zh)？", en: "Remove \(person.name.en)?"),
-                                message: CheinCopy(zh: "移除后对方需要重新加入，已报名不会自动退款。", en: "They’ll need to rejoin after removal; existing sign-ups are not refunded automatically."),
-                                confirmTitle: CheinCopy(zh: "移除", en: "Remove"),
-                                cancelTitle: L08Strings.cancel,
-                                destructive: true,
-                                onConfirm: { remove(person, undo: false) }
-                            ))
+                            askRemove(person)
                         } label: {
                             Label(CheinCopy(zh: "移出俱乐部", en: "Remove from club").text(lang), systemImage: "person.fill.xmark")
                         }
@@ -425,6 +441,17 @@ struct ClubMembersPage: View {
 
     /// Confirmed remove: the row slides out (`clubs-a-leaving`, 400 ms) and then leaves the list.
     /// Swipe remove: the row goes at once and the undo capsule holds it for 4 s.
+    private func askRemove(_ person: L08Person) {
+        session.ask(L08Dialog(
+            title: CheinCopy(zh: "移除 \(person.name.zh)？", en: "Remove \(person.name.en)?"),
+            message: CheinCopy(zh: "移除后对方需要重新加入，已报名不会自动退款。", en: "They’ll need to rejoin after removal; existing sign-ups are not refunded automatically."),
+            confirmTitle: CheinCopy(zh: "移除", en: "Remove"),
+            cancelTitle: L08Strings.cancel,
+            destructive: true,
+            onConfirm: { remove(person, undo: false) }
+        ))
+    }
+
     private func remove(_ person: L08Person, undo: Bool) {
         guard let index = people.firstIndex(where: { $0.id == person.id }) else { return }
         let snapshot = people[index]
@@ -473,10 +500,10 @@ enum L08MembersCopy {
         case .signedOut:
             return CheinCopy(zh: "请先登录", en: "Please log in first")
         case .rejected(let message):
-            return message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not accepted. Try again later.") }
                 ?? CheinCopy(zh: "操作未通过，请稍后重试", en: "Not accepted. Try again later.")
         case .notSent(let message):
-            return message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not sent. Check your connection and try again.") }
                 ?? CheinCopy(zh: "没有发送，请检查网络后重试", en: "Not sent. Check your connection and try again.")
         case .unknown:
             return CheinCopy(zh: "结果未确认，请稍后刷新查看", en: "Result not confirmed. Refresh later to check.")
@@ -495,6 +522,8 @@ struct ClubMinePage: View {
     /// Live mode only (`L08ClubsData`): `api/club/home`.
     @State private var home: L08LiveClubHome?
     @State private var liveStarted = false
+    /// Live: creation is closed for this build (`createEligibility` says `.closed`): no 创建俱乐部 entry at all.
+    @State private var createClosed = false
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
 
@@ -520,6 +549,7 @@ struct ClubMinePage: View {
             return
         }
         phase = "loading"
+        if case .loaded(.closed) = await data.createEligibility() { createClosed = true } else { createClosed = false }
         switch await data.clubHome() {
         case .loaded(let value):
             home = value
@@ -553,8 +583,10 @@ struct ClubMinePage: View {
                     pushed = L08DtPush(page: "search", state: "normal", params: ["scope": "club"], token: pushes)
                 }
                 .background(.ultraThinMaterial, in: Circle())
-                L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
-                    .background(.ultraThinMaterial, in: Circle())
+                if !createClosed {
+                    L08IconButton(symbol: "plus", label: CheinCopy(zh: "创建俱乐部", en: "Create club")) { session.open("club-create") }
+                        .background(.ultraThinMaterial, in: Circle())
+                }
             }
             .padding(.trailing, CheinRadius.xs)
         } content: {
@@ -575,14 +607,12 @@ struct ClubMinePage: View {
             L08RsBox(
                 symbol: "person",
                 title: CheinCopy(zh: "登录后查看我的俱乐部", en: "Log in to view my clubs"),
-                detail: L08Strings.signInDetail,
                 actions: [L08RsBoxAction(title: L08RsCopy.logIn, run: { session.open("login") })]
             )
         } else if phase == "no-permission" {
             L08RsBox(
                 symbol: "lock",
                 title: CheinCopy(zh: "当前身份不能查看俱乐部", en: "Your current role can't view the club"),
-                detail: L08RsCopy.membersOnly,
                 actions: [L08RsBoxAction(title: L08Strings.back, run: { session.back() })]
             )
         } else if phase == "error" {
@@ -605,7 +635,7 @@ struct ClubMinePage: View {
             L08RsBox(
                 symbol: "person.2",
                 title: CheinCopy(zh: "还没有俱乐部", en: "No clubs yet"),
-                actions: [L08RsBoxAction(title: CheinCopy(zh: "创建俱乐部", en: "Create club"), run: { session.open("club-create") })]
+                actions: createClosed ? [] : [L08RsBoxAction(title: CheinCopy(zh: "创建俱乐部", en: "Create club"), run: { session.open("club-create") })]
             )
         } else if data != nil {
             group {
@@ -619,8 +649,9 @@ struct ClubMinePage: View {
                 clubRow(L08Data.creek, state: "normal", index: 1)
             }
         }
+        // Live: `api/club/home` takes no city, so 切换城市 would change nothing (E): no link.
         header(CheinCopy(zh: "附近", en: "Nearby"), city: nearbyCity,
-               link: CheinCopy(zh: "切换城市", en: "Switch city"), symbol: "mappin", page: "city-picker")
+               link: data == nil ? CheinCopy(zh: "切换城市", en: "Switch city") : nil, symbol: "mappin", page: "city-picker")
         if phase == "nearby-empty" || (data != nil && nearbyRows.isEmpty) {
             L08RsBox(
                 symbol: "mappin.and.ellipse",
@@ -653,7 +684,7 @@ struct ClubMinePage: View {
 
     /// `.sec`: 20 pt title, the city in grey (hidden in English like `html[lang=en] .sec h3 span`), and a grey
     /// `button.link` on the right (我的 › 成为主理人, 附近 › 📍切换城市).
-    private func header(_ title: CheinCopy, city: CheinCopy?, link: CheinCopy, symbol: String?, page: String) -> some View {
+    private func header(_ title: CheinCopy, city: CheinCopy?, link: CheinCopy?, symbol: String?, page: String) -> some View {
         HStack(alignment: .center, spacing: CheinRadius.s) {
             HStack(alignment: .firstTextBaseline, spacing: CheinRadius.s) {
                 L08Text(copy: title, style: .title3, weight: .semibold)
@@ -662,21 +693,23 @@ struct ClubMinePage: View {
                 }
             }
             Spacer(minLength: CheinSpace.side)
-            Button { session.open(page) } label: {
-                HStack(spacing: CheinRadius.xs / 4) {
-                    if let symbol {
-                        Image(systemName: symbol)
-                            .font(.chein(.footnote, weight: .semibold))
+            if let link {
+                Button { session.open(page) } label: {
+                    HStack(spacing: CheinRadius.xs / 4) {
+                        if let symbol {
+                            Image(systemName: symbol)
+                                .font(.chein(.footnote, weight: .semibold))
+                        }
+                        Text(link.text(lang))
+                            .font(.chein(.subhead))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(link.text(lang))
-                        .font(.chein(.subhead))
-                        .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(CheinPaper.ink2)
+                    .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(CheinPaper.ink2)
-                .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum)
-                .contentShape(Rectangle())
+                .buttonStyle(L08RsPress(scale: 0.96))
             }
-            .buttonStyle(L08RsPress(scale: 0.96))
         }
         .frame(minHeight: CheinHit.minimum)
         .padding(.horizontal, CheinSpace.side)
@@ -690,7 +723,8 @@ struct ClubMinePage: View {
                 L08Thumb(path: club.logo.isEmpty ? "clubs-a/d_logo.png" : club.logo, width: 64, height: 64, radius: CheinRadius.m)
                 VStack(alignment: .leading, spacing: CheinRadius.xs / 2 - 1) {
                     L08Text(copy: club.name, style: .body, weight: .semibold)
-                    L08Text(copy: CheinCopy(zh: "\(club.members) 名成员 · \(club.policy.zh)", en: "\(club.members) \(club.members == 1 ? "member" : "members") · \(club.policy.en)"), style: .footnote, color: CheinPaper.ink3)
+                    // ops.js clubRow: 需审核 / 公开加入 (the detail header keeps 需审核加入).
+                    L08Text(copy: CheinCopy(zh: "\(club.members) 名成员 · \(club.joinPolicy == 1 ? "需审核" : club.policy.zh)", en: "\(club.members) \(club.members == 1 ? "member" : "members") · \(club.policy.en)"), style: .footnote, color: CheinPaper.ink3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if club.owner {
@@ -738,6 +772,8 @@ struct ClubBadgesPage: View {
     @State private var pop: L08Dialog?
     /// Live: readable copy for a failed read (signed out / offline) instead of the provider's fail code.
     @State private var liveFail: CheinCopy?
+    /// Live: the club's name, when the opening page knew it (`L08OpLaunch.clubName`, read once).
+    @State private var liveClubName: CheinCopy? = L08OpLaunch.clubName
 
     private var data: L08ClubsData? { CheinData.resolve(L08ClubsData.self) }
 
@@ -757,8 +793,8 @@ struct ClubBadgesPage: View {
     private func loadLive() async {
         guard let data else { return }
         guard data.isSignedIn else {
-            liveFail = CheinCopy(zh: "请先登录", en: "Please log in first")
-            phase = "error"
+            liveFail = nil
+            phase = "signed-out"
             return
         }
         guard let clubID, !clubID.isEmpty else {
@@ -786,7 +822,9 @@ struct ClubBadgesPage: View {
             let codes: [String] = [L08LiveFail.unavailable, L08LiveFail.signedOut, L08LiveFail.forbidden, L08LiveFail.gone, L08LiveFail.offline]
             liveNotice = codes.contains(message) ? nil : message
             if message == L08LiveFail.signedOut {
-                liveFail = CheinCopy(zh: "请先登录", en: "Please log in first")
+                liveFail = nil
+                phase = "signed-out"
+                return
             } else if message == L08LiveFail.offline {
                 liveFail = CheinCopy(zh: "检查网络后重试", en: "Check your network and retry")
             } else {
@@ -822,29 +860,35 @@ struct ClubBadgesPage: View {
     private func liveWriteNote(_ result: L08BadgeWriteResult) -> CheinCopy {
         switch result {
         case .done(let message):
-            return message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) } ?? CheinCopy(zh: "已完成", en: "Done")
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Done") } ?? CheinCopy(zh: "已完成", en: "Done")
         case .signedOut:
             return CheinCopy(zh: "请先登录", en: "Please log in first")
         case .needsReview(let message), .notSent(let message):
-            return message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Not completed. Refresh and try again.") }
                 ?? CheinCopy(zh: "没有完成，请刷新后重试", en: "Not completed. Refresh and try again.")
         case .unknown(let message):
-            return message.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+            return message.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Result not confirmed. It won't be resubmitted automatically.") }
                 ?? CheinCopy(zh: "结果未确认，不会自动重复提交", en: "Result not confirmed. It won't be resubmitted automatically.")
         }
     }
 
     var body: some View {
-        // Live: the board carries no club name, so the sample club's name is not shown under the title.
-        let subtitle: CheinCopy? = data == nil ? L08Data.bund.name : nil
+        // Live: the board carries no club name; the opening club page hands it over (L08OpLaunch.clubName).
+        let subtitle: CheinCopy? = data == nil ? L08Data.bund.name : liveClubName
         return L08RsPage(title: CheinCopy(zh: "俱乐部勋章", en: "Club badges"), subtitle: subtitle) {
             if phase == "loading" {
                 L08RsSkeleton()
+            } else if phase == "signed-out" {
+                L08RsBox(
+                    symbol: "person",
+                    title: CheinCopy(zh: "登录后查看勋章", en: "Log in to view badges"),
+                    actions: [L08RsBoxAction(title: L08RsCopy.logIn, run: { session.open("login") })]
+                )
             } else if phase == "error" {
                 L08RsRetryBox(
                     symbol: "exclamationmark.triangle",
-                    title: CheinCopy(zh: "勋章列表没加载成功", en: "Couldn't load badges"),
-                    detail: liveFail ?? liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) } ?? L08RsCopy.hiccup,
+                    title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
+                    detail: liveFail ?? liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Couldn't load. Try again.") } ?? L08RsCopy.hiccup,
                     showsBack: true
                 ) {
                     if data != nil {
@@ -878,7 +922,7 @@ struct ClubBadgesPage: View {
         if stale {
             L08RsErrorNote(
                 title: CheinCopy(zh: "列表没刷新成功", en: "List didn't refresh"),
-                detail: liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.copy(text) }
+                detail: liveNotice.map { (text: String) -> CheinCopy in L08LiveMap.server(text, english: "Showing badges from last load") }
                     ?? CheinCopy(zh: "显示的是上次读取的勋章", en: "Showing badges from last load"),
                 action: L08Strings.retry
             ) {

@@ -150,6 +150,16 @@ enum L01FrameContract {
     #expect(L01HomeCity.selected("") == L01HomeCity.fallback)
 }
 
+/// Decision 1 (12-24): the live home never invents a city. Nothing stored means nil (the bar says 选择城市).
+@Test func liveHomeCityIsOnlyAStoredOrLocatedCity() {
+    #expect(L01HomeCity.chosen("") == nil)
+    #expect(L01HomeCity.chosen("  ") == nil)
+    #expect(L01HomeCity.chosen("宁波") == "宁波市")
+    #expect(L01HomeCity.chosen("杭州市") == "杭州市")
+    #expect(L01HomeCity.choose.zh == "选择城市")
+    #expect(L01HomeCity.choose.en == "Choose a city")
+}
+
 /// QA-259: the 漫游护照 官方活动 play (id-less `official-detail`) opens the host's roam official-event entry.
 @Test func passportOfficialEventOpensTheHostedRoamEntry() {
     #expect(L01Fixtures.passportPlays.first { $0.id == "event" }?.page == "official-detail")
@@ -159,40 +169,40 @@ enum L01FrameContract {
     #expect(L01HostedPage.sessionPath(for: "official-routes", params: [:]) == nil)
 }
 
-// QA-221 / NATIVE-RULES R2: plain browsing pages keep the tab bar when pushed.
-@MainActor @Test func pushedBrowsingPageKeepsTheDockAndOthersHideIt() {
+// NATIVE-RULES R2, named exception (coordinator's review of batch 25, 12-24): a pushed page never shows the tab bar,
+// as in the approved HTML; the five tab pages do. The bar returns with the last pop.
+@MainActor @Test func pushedPageNeverShowsTheDock() {
     let session = L01Session()
     session.boot(page: "home", state: "normal")
     session.open("settings")
     #expect(session.stack == ["settings"])
-    #expect(!session.hidesDock)
+    #expect(session.hidesDock)
     for id in ["checkout", "im-chat", "play-session", "topic-detail", "login"] {
-        #expect(!L01Session.pagesKeepingDock.contains(id))
         session.open(id)
         #expect(session.hidesDock)
         session.back()
-        #expect(!session.hidesDock)
+        #expect(session.stack == ["settings"])
+        #expect(session.hidesDock)
     }
     session.back()
     #expect(session.stack.isEmpty && !session.hidesDock)
 }
 
-@MainActor @Test func hiddenPageStaysHiddenAboveAKeptPage() {
+@MainActor @Test func everyDepthOfThePushHidesTheDock() {
     let session = L01Session()
     session.boot(page: "home", state: "normal")
     session.open("order-list")
-    #expect(!session.hidesDock)
+    #expect(session.hidesDock)
     session.open("checkout")
     #expect(session.hidesDock)
     session.back()
-    #expect(!session.hidesDock)
+    #expect(session.hidesDock)
     session.back()
-    #expect(!session.hidesDock)
+    #expect(session.stack.isEmpty && !session.hidesDock)
 }
 
-/// 票夹 has its own bottom 开始游戏 button, so the bar never covers it; a listed browsing page keeps the bar.
-@MainActor @Test func ticketWalletHidesTheDockOverItsBottomButton() {
-    #expect(!L01Session.pagesKeepingDock.contains("ticket-wallet"))
+/// 票夹 and 我的订单 are pushed from 主页: neither shows the bar; 主页 shows it again after each pop.
+@MainActor @Test func ticketWalletAndOrderListHideTheDock() {
     let session = L01Session()
     session.boot(page: "me", state: "normal")
     session.open("ticket-wallet")
@@ -202,17 +212,19 @@ enum L01FrameContract {
     #expect(session.stack.isEmpty && !session.hidesDock)
     session.open("order-list")
     #expect(session.stack == ["order-list"])
-    #expect(!session.hidesDock)
+    #expect(session.hidesDock)
+    session.back()
+    #expect(session.stack.isEmpty && !session.hidesDock)
 }
 
-/// A flow further down the stack keeps the bar hidden on a listed page it opens (no tab tap out of the flow).
+/// A flow further down the stack keeps the bar hidden on every page it opens (no tab tap out of the flow).
 @MainActor @Test func keptPageStaysHiddenInsideAHidingFlow() {
     for flow in ["checkout", "login", "onb-account"] {
         let session = L01Session()
         session.boot(page: "home", state: "normal")
         session.open(flow)
         session.open(flow == "checkout" ? "order-list" : "legal")
-        #expect(session.hidesDock, "\(flow) → listed page shows the bar")
+        #expect(session.hidesDock, "\(flow) → pushed page shows the bar")
         session.back()
         #expect(session.hidesDock)
         session.back()

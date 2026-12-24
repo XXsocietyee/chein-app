@@ -65,7 +65,10 @@ struct L17Income: Identifiable {
     var title: CheinCopy
     var date: CheinCopy
     var income: Bool
+    /// Empty when the server sent no amount.
     var amount: String
+    /// Currency code from the server; nil for the samples and when it sent none (read as CNY).
+    var currency: String? = nil
 }
 
 struct L17Game: Identifiable {
@@ -120,7 +123,13 @@ struct L17Topic: Identifiable {
 enum L17Data {
     /// Samples are for previews, CheinHost and tests only. With a live session (or in Release) an empty or unread
     /// live list stays empty, so the page shows its empty state instead of prototype content.
-    static var showsSamples: Bool { CheinData.samplesAllowed }
+    static var showsSamples: Bool {
+        #if DEBUG
+        // A `@live` host state draws what Release draws: no sample fallbacks.
+        if L17Live.sampleScenario != nil { return false }
+        #endif
+        return CheinData.samplesAllowed
+    }
 
     /// The live chapters of the page on screen (topic or theme detail), else the samples.
     static var chapters: [L17Chapter] {

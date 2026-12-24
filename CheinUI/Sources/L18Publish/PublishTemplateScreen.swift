@@ -271,7 +271,7 @@ struct PublishTemplateScreen: View {
     private var cta: some View {
         VStack(spacing: CheinRadius.xs) {
             if live == "error" {
-                statusLine(CheinCopy(zh: "精选示例没加载出来", en: "Examples didn’t load"), tone: CheinColor.warning, busy: retrying, action: retryExamples)
+                statusLine(CheinCopy(zh: "精选示例加载失败", en: "Couldn't load examples"), tone: CheinColor.warning, busy: retrying, action: retryExamples)
                     .padding(.bottom, 6)
             } else if live == "failed" {
                 statusLine(CheinCopy(zh: "创建页没有打开", en: "Couldn’t open the editor"), tone: CheinColor.destructive, busy: morph, action: startCreating)
@@ -305,9 +305,8 @@ struct PublishTemplateScreen: View {
     }
 
     private var orbit: some View {
-        CoverOrbit(reduceMotion: reduceMotion) {
-            report(CheinCopy(zh: "上下拖动可以推着转", en: "Drag up or down to spin it"), route: nil)
-        }
+        // A tap on the orbit only nudges it; it says nothing.
+        CoverOrbit(reduceMotion: reduceMotion) {}
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(CheinCopy(zh: "精选玩法封面", en: "Featured gameplay covers").text(lang)))
         .accessibilityAddTraits(.allowsDirectInteraction)

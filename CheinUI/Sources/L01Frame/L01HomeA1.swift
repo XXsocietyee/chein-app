@@ -19,6 +19,8 @@ struct HomePage: View {
     @AppStorage(L01HomeCity.storageKey) private var previewCity = L01HomeCity.fallback
     @AppStorage("homeIndex.manualCity") private var manualCity = ""
     @State private var citySheet = false
+    /// The city of the device's location, read only when the permission was given already (never asked here).
+    @State private var locatedCity: String?
     @State private var taps = 0
     @State private var retries = 0
     @State private var feedTab = 0
@@ -26,7 +28,13 @@ struct HomePage: View {
     /// The `privacy` review state: the 隐私保护 consent as a system sheet (prototype `.a1-sheetcard`).
     @State private var privacySheet = false
 
-    private var cityKey: String { loginHost.isPreview ? previewCity : L01HomeCity.selected(manualCity) }
+    /// The city the player chose before; else the located city; else nil (the bar says 选择城市). The review host keeps
+    /// its sample city.
+    private var cityKey: String? {
+        if loginHost.isPreview { return previewCity }
+        return L01HomeCity.chosen(manualCity) ?? locatedCity.flatMap(L01HomeCity.chosen)
+    }
+    private var cityName: String? { cityKey.map { L01HomeCity.short($0, lang) } }
     private var isSample: Bool { L01Live.provider == nil && CheinData.showsSample("home") }
     private var phase: String { isSample ? state : model.phase }
 
@@ -35,12 +43,11 @@ struct HomePage: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if phase == "error" {
                     // Prototype home@error (`A1.error`): the bar stays, the feed is replaced by one retry box.
-                    L01ClubsStateBox(
+                    L01TabState(
                         symbol: "wifi.slash",
-                        title: CheinCopy(zh: "首页没有加载出来", en: "Home didn't load"),
+                        title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
                         detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again."),
-                        actionTitle: CheinCopy(zh: "重试", en: "Retry"),
-                        largeGlyph: true
+                        actionTitle: CheinCopy(zh: "重试", en: "Retry")
                     ) { retry() }
                 } else if phase == "loading" {
                     // Reference home@loading: the page skeleton (pass block, button bar, shelf of two cards).
@@ -66,7 +73,7 @@ struct HomePage: View {
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
         .background(CheinPaper.ground.ignoresSafeArea())
         .cheinSheet(isPresented: $citySheet, kind: .tall) {
-            L01HomeCitySheet(isPresented: $citySheet)
+            L01HomeCitySheet(isPresented: $citySheet, located: locatedCity)
                 .environmentObject(session)
                 .environment(\.cheinLang, lang)
         }
@@ -80,16 +87,26 @@ struct HomePage: View {
         .l01InviteBanner(isActive: isSample && state == "invite-banner")
         .cheinHaptic(.light, trigger: taps)
         .cheinHaptic(.success, trigger: retries)
-        .task { if !isSample { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) } }
+        // 首页 never waits for a location fix (indoors it can take long): it reads at once without a city and looks for
+        // the city beside it. A found city changes `cityKey`, and `onChange(of: cityKey)` reads the page again.
+        .task {
+            guard !isSample else { return }
+            await model.load(city: cityName, lang: lang)
+        }
+        .task {
+            guard !isSample, L01HomeCity.chosen(manualCity) == nil, locatedCity == nil, let data = L01Live.provider,
+                  let found = await data.l01LocatedCity(), !Task.isCancelled else { return }
+            locatedCity = found
+        }
         .onChange(of: cityKey) { _, key in
             guard !isSample else { return }
-            Task { await model.load(city: L01HomeCity.short(key, lang), lang: lang) }
+            Task { await model.load(city: key.map { L01HomeCity.short($0, lang) }, lang: lang) }
         }
         // QA-273: home's counters (印章, 票夹, 未读) belong to the account. When the session expires or another account
         // signs in, read them again instead of keeping the previous account's numbers.
         .onChange(of: source.account?.id) { _, _ in
             guard !isSample else { return }
-            Task { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) }
+            Task { await model.load(city: cityName, lang: lang) }
         }
     }
 
@@ -102,7 +119,8 @@ struct HomePage: View {
         HStack(spacing: 8) {
             Button {
                 taps += 1
-                citySheet = true
+                // No city yet (none chosen, none located): 选择城市 opens the full city list.
+                if cityKey == nil { session.open("city-picker") } else { citySheet = true }
             } label: {
                 ViewThatFits(in: .horizontal) {
                     cityLabel(pin: true)
@@ -110,9 +128,9 @@ struct HomePage: View {
                 }
             }
             .buttonStyle(CheinPaperGlassStyle(.capsule))
-            .accessibilityShowsLargeContentViewer { Label(L01HomeCity.short(cityKey, lang), systemImage: "mappin") }
+            .accessibilityShowsLargeContentViewer { Label(cityName ?? L01HomeCity.choose.text(lang), systemImage: "mappin") }
             .accessibilityIdentifier("home.city")
-            .accessibilityLabel(Text(CheinCopy(zh: "切换城市：\(L01HomeCity.short(cityKey, .zh))", en: "Switch city: \(L01HomeCity.short(cityKey, .en))").text(lang)))
+            .accessibilityLabel(Text(cityKey.map { CheinCopy(zh: "切换城市：\(L01HomeCity.short($0, .zh))", en: "Switch city: \(L01HomeCity.short($0, .en))") }?.text(lang) ?? L01HomeCity.choose.text(lang)))
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(CheinCopy(zh: "首页", en: "Home").text(lang))
                 .font(.chein(.body, weight: .semibold))
@@ -169,7 +187,7 @@ struct HomePage: View {
     private func cityLabel(pin: Bool) -> some View {
         HStack(spacing: 6) {
             if pin { Image(systemName: "mappin").font(.chein(.footnote, weight: .semibold)) }
-            Text(L01HomeCity.short(cityKey, lang))
+            Text(cityName ?? L01HomeCity.choose.text(lang))
                 .font(.chein(.body, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(pin ? 1 : 0.7)
@@ -193,8 +211,16 @@ struct HomePage: View {
         return Button {
             taps += 1
             // A season book card (冬季 · 老城, with a total) opens that book (proto zzz-a1-roots-1219f.js `push: 'stamp-set'`);
-            // the live card shows this month's roam stamps and keeps opening the roam passport.
-            session.open(out ? "login" : (pass.total != nil ? "stamp-set" : "roam-passport"))
+            // the live card shows the album's stamps and opens the roam passport; without stamps its one action is 漫游.
+            if out {
+                session.open("login")
+            } else if pass.total != nil {
+                session.open("stamp-set")
+            } else if pass.hasStamps {
+                session.open("roam-passport")
+            } else {
+                session.select(tab: .roam)
+            }
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 let kicker = typeSize.isAccessibilitySize
@@ -207,7 +233,7 @@ struct HomePage: View {
                 }
                 .foregroundStyle(CheinPaper.ink2)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(pass.count)")
+                    Text(pass.count.map { "\($0)" } ?? "—")
                         .font(.cheinDisplay(64, relativeTo: .largeTitle))
                         .monospacedDigit()
                         .foregroundStyle(CheinPaper.ink)
@@ -244,23 +270,30 @@ struct HomePage: View {
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous)
                     .fill(CheinPaper.card)
                     .overlay(
                         EllipticalGradient(colors: [CheinPaper.seal.opacity(0.2), CheinPaper.seal.opacity(0)],
                                            center: .topTrailing, startRadiusFraction: 0, endRadiusFraction: 0.75)
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(CheinPaper.line, lineWidth: 0.5))
+                    .clipShape(RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous).strokeBorder(CheinPaper.line, lineWidth: 0.5))
             }
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous))
         }
         .buttonStyle(L01PressStyle(scale: 0.97))
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("home.passport")
-        .accessibilityLabel(Text(pass.kicker + "，" + "\(pass.count)" + (pass.total.map { " / \($0)" } ?? "") + CheinCopy(zh: " 枚印章", en: " stamps").text(lang)))
-        .accessibilityHint(Text(CheinCopy(zh: "打开印章册", en: "Opens the stamp book").text(lang)))
+        .accessibilityLabel(Text(pass.kicker + "，" + (pass.count.map { "\($0)" } ?? "—") + (pass.total.map { " / \($0)" } ?? "") + CheinCopy(zh: " 枚印章", en: " stamps").text(lang)))
+        // The hint names the page the tap opens (stamp-set with a season total, else the roam passport, 登录 when signed out).
+        .accessibilityHint(Text((signedOut
+            ? CheinCopy(zh: "登录", en: "Signs in")
+            : content.pass.total != nil
+                ? CheinCopy(zh: "打开印章册", en: "Opens the stamp book")
+                : content.pass.hasStamps
+                    ? CheinCopy(zh: "打开漫游护照", en: "Opens the Roam Passport")
+                    : CheinCopy(zh: "打开漫游", en: "Opens Roam")).text(lang)))
     }
 
     // MARK: 开始探索 (`.a1-cta`) and 我的票夹 (`.a1-list .a1-row`)
@@ -317,10 +350,11 @@ struct HomePage: View {
 
     @ViewBuilder
     private var recoSection: some View {
-        L01A1Head(title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
+        // No heading over nothing: an empty live list leaves the whole section out.
+        if !content.reco.isEmpty || phase == "loading" {
+            L01A1Head(title: CheinCopy(zh: "推荐主题", en: "Featured themes").text(lang),
                       more: CheinCopy(zh: "全部", en: "All").text(lang), identifier: "home.menu.topic-list") { session.open("topic-list") }
                 .padding(.top, L01A1.section)
-        if !content.reco.isEmpty || phase == "loading" {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(content.reco.isEmpty ? L01HomeContent.placeholders : content.reco) { card in
@@ -380,7 +414,7 @@ struct HomePage: View {
                             L01LivePicture(card.cover(sample: isSample), sample: card.localCover, title: card.title)
                                 .frame(width: 56, height: 56)
                                 .background(CheinPaper.well)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .clipShape(RoundedRectangle(cornerRadius: CheinRadius.s, style: .continuous))
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(card.title)
                                     .font(.chein(.body, weight: .semibold))
@@ -434,7 +468,7 @@ struct HomePage: View {
                     .padding(20)
                 }
                 .overlay(alignment: .topTrailing) { L01A1Seal(glyph: "颂", size: 50, rotation: 4).padding(16) }
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: CheinRadius.fieldArea, style: .continuous))
             }
             .buttonStyle(L01PressStyle(scale: 0.97))
             .padding(.top, 13)
@@ -450,7 +484,7 @@ struct HomePage: View {
                         }
                         .padding(8)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinRadius.m, style: .continuous))
                     }
                     .buttonStyle(L01PressStyle(scale: 0.97))
                 }
@@ -517,7 +551,7 @@ struct HomePage: View {
                 L01LivePicture(card.cover(sample: isSample), sample: card.localCover, title: card.title)
                     .frame(maxWidth: .infinity, minHeight: 210, maxHeight: 210)
                     .background(CheinPaper.well)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L01A1.kind(card, lang))
                         .font(.chein(.footnote, weight: .semibold))
@@ -579,7 +613,7 @@ struct HomePage: View {
         if isSample {
             session.setState("home", "normal")
         } else {
-            Task { await model.load(city: L01HomeCity.short(cityKey, lang), lang: lang) }
+            Task { await model.load(city: cityName, lang: lang) }
         }
     }
 }
@@ -596,8 +630,13 @@ final class L01HomeModel {
     var feedFailed: [Bool] = [false, false]
     private var nextPage = [1, 1]
     private var busy = [false, false]
+    /// The newest `load`: an older read that answers later (the first read without a city, then the located city's
+    /// read) never writes over a newer one.
+    private var generation = 0
 
-    func load(city: String, lang: CheinLang) async {
+    func load(city: String?, lang: CheinLang) async {
+        generation &+= 1
+        let mine = generation
         guard let data = L01Live.provider else {
             phase = "error"
             return
@@ -616,15 +655,16 @@ final class L01HomeModel {
         async let near = data.l01HomeSection(.nearby)
         async let month = data.l01Month()
         async let counts = data.l01HomeCounts()
-        async let stamps = data.l01StampTotal()
+        async let seals = data.l01StampSeals(limit: 12)
         let (recoLoad, nearLoad, monthLoad, countValue) = await (reco, near, month, counts)
-        if Task.isCancelled { return }
+        let sealsLoad = await seals
+        if Task.isCancelled || mine != generation { return }
         var next = L01HomeContent.empty
         if case .loaded(let rows) = recoLoad { next.reco = rows }
         if case .loaded(let rows) = nearLoad { next.nearby = rows }
         next.unread = countValue.unread
         next.tickets = countValue.tickets
-        next.pass = L01HomeContent.pass(month: monthLoad, stamps: await stamps, city: city, nearby: next.nearby, lang: lang)
+        next.pass = L01HomeContent.pass(month: monthLoad, seals: sealsLoad, city: city, lang: lang)
         content = next
         // A section that answered `.loading` (cancelled or not yet authorised) is not a failure.
         let failed: Bool = {
@@ -671,11 +711,15 @@ struct L01HomeSeal: Equatable {
 
 struct L01HomePass: Equatable {
     var kicker: String
-    var count: Int
+    /// nil when no stamp count was read: the card shows "—", never a 0 it does not know.
+    var count: Int?
     var total: Int?
     var seals: [L01HomeSeal]
     var next: String?
     var distance: String?
+
+    /// True when the card has at least one stamped seal (it opens the passport; otherwise its one action is 漫游).
+    var hasStamps: Bool { seals.contains { $0.stamped } }
 }
 
 struct L01HomeContent: Equatable {
@@ -686,35 +730,40 @@ struct L01HomeContent: Equatable {
     var nearby: [L01LiveHomeCard]
 
     static let empty = L01HomeContent(
-        pass: L01HomePass(kicker: " ", count: 0, total: nil, seals: Array(repeating: L01HomeSeal(glyph: "印", stamped: false), count: 6)),
+        pass: L01HomePass(kicker: " ", count: nil, total: nil, seals: Array(repeating: L01HomeSeal(glyph: "印", stamped: false), count: 6)),
         unread: nil, tickets: nil, reco: [], nearby: []
     )
 
-    /// Live card from the monthly recap: this month's stamps as seals (first glyph of each record), padded to a full
-    /// row; 下一枚 is the nearest place on the 附近 list. QA-183: the count is the account's stamp total (the album the
-    /// passport opens), the same number 主页 shows; only when that read fails does it fall back to this month's count.
-    static func pass(month: CheinLoad<L01LiveMonth>, stamps: CheinLoad<Int>, city: String, nearby: [L01LiveHomeCard], lang: CheinLang) -> L01HomePass {
+    /// Live card (decision 2, 12-24): only stamps the player really has, from the passport's album (newest first, at
+    /// most 12), and the album total as the count. No 下一枚: there is no source for the next stamp, so the bottom line
+    /// is 去漫游收集印章. No stamps, or a read that failed, is the empty card: every seal an outline (count 0 when the
+    /// album said 0, "—" when it was not read). The kicker is this month and the city.
+    static func pass(month: CheinLoad<L01LiveMonth>, seals: CheinLoad<L01LiveStampSeals>, city: String?, lang: CheinLang) -> L01HomePass {
         var pass = empty.pass
-        let nearest = nearby.first { $0.distance != nil }
-        pass.next = nearest?.title
-        pass.distance = nearest?.distance
-        var total: Int?
-        if case .loaded(let value) = stamps {
-            total = value
-            pass.count = value
+        switch seals {
+        case .loaded(let value):
+            pass.count = value.total
+            var rows: [L01HomeSeal] = value.captions.prefix(12).map { caption in
+                let glyph = caption.trimmingCharacters(in: .whitespacesAndNewlines).first.map(String.init) ?? "印"
+                return L01HomeSeal(glyph: glyph, stamped: true)
+            }
+            let lines = max(1, Int((Double(rows.count) / 6).rounded(.up)))
+            while rows.count < lines * 6 { rows.append(L01HomeSeal(glyph: "印", stamped: false)) }
+            pass.seals = rows
+        case .empty:
+            pass.count = 0
+        case .failed, .loading:
+            break
         }
-        guard case .loaded(let value) = month else {
-            pass.kicker = city
-            return pass
+        if case .loaded(let value) = month {
+            if let city {
+                pass.kicker = CheinCopy(zh: "\(value.month)月 · \(city)", en: "\(value.month)/\(value.year) · \(city)").text(lang)
+            } else {
+                pass.kicker = CheinCopy(zh: "\(value.month)月", en: "\(value.month)/\(value.year)").text(lang)
+            }
+        } else {
+            pass.kicker = city ?? " "
         }
-        pass.kicker = CheinCopy(zh: "\(value.month)月 · \(city)", en: "\(value.month)/\(value.year) · \(city)").text(lang)
-        pass.count = total ?? value.stamps
-        var seals: [L01HomeSeal] = value.items.prefix(12).compactMap { item in
-            item.title.first.map { L01HomeSeal(glyph: String($0), stamped: true) }
-        }
-        let rows = max(1, Int((Double(seals.count) / 6).rounded(.up)))
-        while seals.count < rows * 6 { seals.append(L01HomeSeal(glyph: "印", stamped: false)) }
-        pass.seals = seals
         return pass
     }
 
@@ -881,8 +930,8 @@ struct L01A1Group<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content() }
-            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: CheinRadius.card, style: .continuous))
     }
 }
 
@@ -913,7 +962,7 @@ struct L01A1Row: View {
                     .cheinBarText()
                     .foregroundStyle(CheinPaper.onSeal)
                     .frame(width: 30, height: 30)
-                    .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(tint, in: RoundedRectangle(cornerRadius: CheinRadius.xs, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.chein(.body, weight: titleWeight)).foregroundStyle(CheinPaper.ink)
@@ -1048,6 +1097,6 @@ struct L01HomePrivacySheet: View {
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .presentationBackground(CheinPaper.card)
-        .sensoryFeedback(.success, trigger: agreed)
+        .cheinHaptic(.success, trigger: agreed)
     }
 }

@@ -18,10 +18,13 @@ public struct L17LiveIncomeRow: Sendable, Identifiable {
     public let dateZH: String
     public let dateEN: String
     public let income: Bool
-    /// Unsigned amount text, e.g. "23.40".
+    /// Unsigned amount text, e.g. "23.40"; empty when the server sent no amount (the row then shows none).
     public let amount: String
+    /// The row's currency code as the server sent it (`CNY`, `USD`); nil when it sent none.
+    public let currency: String?
 
-    public init(id: String, event: Int, title: String, dateZH: String, dateEN: String, income: Bool, amount: String) {
+    public init(id: String, event: Int, title: String, dateZH: String, dateEN: String, income: Bool, amount: String,
+                currency: String? = nil) {
         self.id = id
         self.event = event
         self.title = title
@@ -29,6 +32,7 @@ public struct L17LiveIncomeRow: Sendable, Identifiable {
         self.dateEN = dateEN
         self.income = income
         self.amount = amount
+        self.currency = currency
     }
 }
 
@@ -42,14 +46,21 @@ public struct L17LiveEarnings: Sendable {
     /// Month label for the 本月收入明细 link, e.g. "12月" / "Dec".
     public let monthZH: String
     public let monthEN: String
+    /// The balance's currency code as the server sent it; nil when it sent none.
+    public let currency: String?
+    /// False when the server sent no balance (`balance` is then 0 and the page shows a dash).
+    public let balanceSent: Bool
 
-    public init(balance: Double, withdrawable: Double?, pending: Double?, month: [L17LiveIncomeRow], monthZH: String, monthEN: String) {
+    public init(balance: Double, withdrawable: Double?, pending: Double?, month: [L17LiveIncomeRow], monthZH: String, monthEN: String,
+                currency: String? = nil, balanceSent: Bool = true) {
         self.balance = balance
         self.withdrawable = withdrawable
         self.pending = pending
         self.month = month
         self.monthZH = monthZH
         self.monthEN = monthEN
+        self.currency = currency
+        self.balanceSent = balanceSent
     }
 }
 
@@ -88,12 +99,15 @@ public struct L17LiveAnalysis: Sendable {
     public let income: [Double]
     public let withdraw: [Double]
     public let sources: [L17LiveSource]
+    /// The currency the figures are in (the ledger's, `CNY` first); nil when the rows name none.
+    public let currency: String?
 
-    public init(months: [String], income: [Double], withdraw: [Double], sources: [L17LiveSource]) {
+    public init(months: [String], income: [Double], withdraw: [Double], sources: [L17LiveSource], currency: String? = nil) {
         self.months = months
         self.income = income
         self.withdraw = withdraw
         self.sources = sources
+        self.currency = currency
     }
 }
 
@@ -353,6 +367,11 @@ public struct L17LiveThemeDetail: Sendable {
     /// 我的项目 rows of one tab ("topic", "activity", "template").
     func l17MyProjects(kind: String) async -> CheinLoad<[L17LiveProject]>
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult
+    /// True once the app has a my-project writer; while false the pages offer no card write (each would end in
+    /// "not available").
+    var l17ProjectWrites: Bool { get }
+    /// True when 取消活动 (a refund) may be sent: China only, behind the refund switch.
+    var l17CancelActivity: Bool { get }
     /// Public topic catalog (主题 tickets list).
     func l17Topics() async -> CheinLoad<[L17LiveTopic]>
     func l17Topic(id: Int) async -> CheinLoad<L17LiveTopic>
@@ -367,6 +386,9 @@ public struct L17LiveThemeDetail: Sendable {
     func l17SelfPlayPage(topicID: Int) -> AnyView?
     /// Why this account can't sign up when `l17SelfPlayPage` is nil (the server's rule, e.g. merchants); nil when unknown.
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy?
+    /// Self-play can open for this topic: signed in, `l17SelfPlayPage` would open now (server switch, approval and role
+    /// all say yes); signed out, self-play is on sale at all. When it says no, the topic offers no self-play button.
+    func l17SelfPlayOpens(topicID: Int) -> Bool
     /// US: what the main button of a route `l17Topic` read offers. Read while drawing, so a pass that becomes available
     /// or is bought changes the button.
     func l17StartOffer(topicID: Int) -> L17StartOffer
@@ -381,9 +403,12 @@ public struct L17LiveThemeDetail: Sendable {
 }
 
 public extension L17TopicsData {
+    var l17ProjectWrites: Bool { false }
+    var l17CancelActivity: Bool { false }
     func l17Runs(topicID: Int, before: Int?) async -> CheinLoad<L17LiveRunPage> { .empty }
     func l17SelfPlayPage(topicID: Int) -> AnyView? { nil }
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? { nil }
+    func l17SelfPlayOpens(topicID: Int) -> Bool { false }
 }
 
 // MARK: - Lane-side cache
@@ -444,9 +469,19 @@ enum L17LiveCache {
 }
 
 @MainActor enum L17Live {
-    static var provider: L17TopicsData? { CheinData.resolve(L17TopicsData.self) }
+    static var provider: L17TopicsData? {
+        #if DEBUG
+        // A `@live` host state (L17LiveSample.swift): the live views with scripted answers.
+        if let sample = sampleOverride { return sample }
+        #endif
+        return CheinData.resolve(L17TopicsData.self)
+    }
     /// True while a live provider is registered (signed-in app). The lane then never bridges to an old screen.
     static var isLive: Bool { provider != nil }
+    /// Card writes (上架, 下架, 删除, 取消活动) reach the server; false without a provider or while the writer is gated.
+    static var projectWrites: Bool { provider?.l17ProjectWrites ?? false }
+    /// 取消活动 may be offered (writer installed, China, refund switch on).
+    static var cancelActivity: Bool { provider?.l17CancelActivity ?? false }
 
     /// Numeric server id from a lane id (`live-12`, `live-topic-12`, `12`).
     nonisolated static func serverID(_ laneID: String?) -> Int? {
@@ -589,7 +624,8 @@ enum L17LiveCache {
     nonisolated static func copy(_ text: String) -> CheinCopy { L17Copy(text, text) }
 
     static func income(_ row: L17LiveIncomeRow) -> L17Income {
-        L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount)
+        L17Income(id: row.id, event: row.event, title: copy(row.title), date: L17Copy(row.dateZH, row.dateEN), income: row.income, amount: row.amount,
+                  currency: row.currency)
     }
 
     static func doc(_ live: L17LiveDoc) -> L17Doc {
@@ -760,5 +796,44 @@ enum L17LiveCache {
         case "invitation": return L17Copy("邀请奖励", "Invite rewards")
         default: return L17Copy("其他", "Other")
         }
+    }
+}
+
+/// What the dock button of a live topic offers before the player holds a ticket (not sold out, not ended, no US route
+/// offer). Free self-play only where `l17SelfPlayOpens` says it opens (signed out it then asks to sign in first).
+/// Otherwise the session list, and with no session at all nothing to tap:
+/// the button stays, off, and says so. A free topic without self-play has no sign-up here, so it never says 免费报名.
+enum L17LiveOffer: Equatable {
+    case selfPlay
+    case sessions
+    case none
+
+    static func of(freeSelfPlay: Bool, selfPlayOpens: Bool, hasSessions: Bool) -> L17LiveOffer {
+        if freeSelfPlay && selfPlayOpens { return .selfPlay }
+        return hasSessions ? .sessions : .none
+    }
+
+    var title: CheinCopy {
+        switch self {
+        case .selfPlay: return L17Copy("免费开玩", "Play free")
+        case .sessions: return L17Copy("查看场次", "See sessions")
+        case .none: return L17Copy("暂无场次", "No sessions")
+        }
+    }
+}
+
+/// play-session reads a real play only with `activityId` or `topicId` (`L19GamesData` scope); without one a live
+/// play shows 链接已失效. Every L17 push of play-session takes its params from here.
+enum L17PlayLink {
+    /// Previews (no live provider): no params, the sample play. Live: the topic's server id, or nil when the lane id
+    /// is not a server topic; the caller then offers no play button.
+    @MainActor static func params(topicLaneID: String?) -> [String: String]? {
+        params(topicLaneID: topicLaneID, live: L17Live.isLive)
+    }
+
+    static func params(topicLaneID: String?, live: Bool) -> [String: String]? {
+        guard live else { return [:] }
+        guard let id = L17Live.serverID(topicLaneID) else { return nil }
+        return ["topicId": "\(id)"]
     }
 }

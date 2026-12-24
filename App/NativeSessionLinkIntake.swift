@@ -1,4 +1,5 @@
 import CheinRoute
+import L04Passport
 import SwiftUI
 
 /// P07: chein:// and Universal Links in the native UI. Intake still records `pendingDeepLink` / `nativeEntry`; this
@@ -18,7 +19,7 @@ import SwiftUI
                 // QA-290: DEBUG `chein://page/<pageId>` (and fixture `chein://ticket/k1`) open a native page directly.
                 if let request = DebugPageEntry.request(url) { open = request; return }
                 #endif
-                // G8: chein://mp/games/<name> opens the game page alone; the page's own gate decides what it shows.
+                // G8: chein://mp/games/<name> opens the game page alone (TestFlight and Debug builds; App Store builds refuse it).
                 if let request = CheinGameLink.request(for: CheinDeepLink.canonicalURL(url)) {
                     if session.nativeEntry != nil { session.dismissNativeEntry() }
                     landing = nil; open = request; return
@@ -129,6 +130,8 @@ enum NativeSessionLinkPage {
     }
 
     /// 城瘾玩法, a guide article and 我的举报 have live CheinUI pages; the link opens those instead of the older screens.
+    /// The special rules below (guide, reports, place, challenge, code, club keys) come first; every other page asks
+    /// the one table.
     static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
         switch link.page {
         case "subpackageA/pages/infomation/infomation": return CheinOpenRequest(page: "info-guide")
@@ -136,12 +139,41 @@ enum NativeSessionLinkPage {
             guard let id = link.query["id"], !id.isEmpty else { return nil }
             return CheinOpenRequest(page: "info-detail", params: ["id": id])
         case "subpackageMember/report-mine/index": return CheinOpenRequest(page: "report-list")
+        case "subpackageRoam/poi-detail/index":
+            // std-poi-detail-1223: the native place page reads the node from `id` (the MP link names it `poiId`).
+            guard let id = canonicalID(link.query["poiId"] ?? link.query["id"]),
+                  let target = NativeContentTarget(kind: .poi, id: id) else { return nil }
+            return request(target)
+        case "pages/play/poi-challenge/index":
+            // The native challenge reads its node by `poiId`. A `photo=` prefill (nearby spot camera) keeps the
+            // reviewed page, which owns that step.
+            guard link.query["photo"] == nil, let id = canonicalID(link.query["poiId"]) else { return nil }
+            return CheinOpenRequest(page: "poi-challenge", params: ["poiId": String(id)])
+        case "subpackageRoam/citynode-code/index":
+            // Only where the app can issue the server's code (`L04CityCodeLive`); otherwise the reviewed page answers.
+            guard let id = canonicalID(link.query["poiId"]),
+                  CheinData.resolve(L04CityCodeData.self)?.isOpen == true else { return nil }
+            return CheinOpenRequest(page: "citynode-code", params: ["poiId": String(id)])
         case ClubShareLink.page:
             // QA-310: opens the same page and id as chein://club/<id>.
             guard link.query.keys.allSatisfy({ !clubDetailReviewedOnlyKeys.contains($0) }),
                   let raw = link.query["id"], let id = Int(raw), String(id) == raw,
                   let target = NativeContentTarget(kind: .club, id: id) else { return nil }
             return request(target)
+        default:
+            // links-native-1224: every other reviewed page asks the one table (`NotificationTapPage.page`), which
+            // notification taps, the scan page and island links use too. Nil keeps the reviewed sheet.
+            return NotificationTapPage.page(path: link.page, query: link.query, content: false)
+        }
+    }
+
+    /// links-native-1224: the scan page and every other caller of the entry sheet ask this first. A content code opens
+    /// its native page, a reviewed page its table page; nil keeps the caller's landing (team invitation, badge,
+    /// merchant home, a page with no native page).
+    static func request(_ intent: NativeEntryIntent) -> CheinOpenRequest? {
+        switch intent {
+        case .content(let target): return request(target)
+        case .miniProgramPage(let link): return request(link)
         default: return nil
         }
     }
@@ -157,9 +189,17 @@ enum NativeSessionLinkPage {
         // read a numeric `id` live — instead of the old entry landing sheet.
         case .post: page = "post-detail"
         case .template: page = "template-detail"
-        case .poi, .roamSession: return nil
+        // std-poi-detail-1223: a place link opens the native poi-detail (L03RootParams hands it the `id`).
+        case .poi: page = "poi-detail"
+        case .roamSession: return nil
         }
         return CheinOpenRequest(page: page, params: ["id": String(target.id)])
+    }
+
+    /// A positive decimal id written as the server writes it (`7`, not `07` or `7.0`).
+    static func canonicalID(_ raw: String?) -> Int? {
+        guard let raw, let id = Int(raw), id > 0, String(id) == raw else { return nil }
+        return id
     }
 
     /// Link keys of `pages/club/detail/index` that the native club page (L08 `club-detail`) has no entry for. It reads

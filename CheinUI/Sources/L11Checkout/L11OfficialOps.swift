@@ -779,13 +779,13 @@ struct OfficialOrganizerView: View {
             case "blocked":
                 return ("xmark", CheinPaper.danger, CheinCopy(zh: "发布检查未通过", en: "Publish check failed"), CheinCopy(zh: "需先处理：缺少任务", en: "Fix first: tasks missing"))
             case "unknown":
-                return ("questionmark", CheinPaper.ink2, CheinCopy(zh: "发布检查结果没读到", en: "Couldn't read the publish check"), CheinCopy(zh: "下拉刷新后再试", en: "Pull to refresh and try again"))
+                return ("questionmark", CheinPaper.ink2, CheinCopy(zh: "发布检查结果加载失败", en: "Couldn't load the publish check"), CheinCopy(zh: "下拉刷新后再试", en: "Pull to refresh and try again"))
             default:
                 return ("checkmark", CheinPaper.jade, CheinCopy(zh: "发布检查已通过", en: "Publish check passed"), CheinCopy(zh: "发布后对报名可见", en: "Visible for sign-up once published"))
             }
         }()
         let enabled = !(current == "blocked" || current == "unknown" || published)
-        let hint: CheinCopy? = current == "unknown" ? CheinCopy(zh: "活动状态没读到，刷新后再操作", en: "Status unknown; refresh before acting")
+        let hint: CheinCopy? = current == "unknown" ? CheinCopy(zh: "活动状态加载失败，请刷新后再操作", en: "Couldn't load the status. Refresh before acting.")
             : (published ? CheinCopy(zh: "活动已发布，只有草稿需要发布", en: "Already published; only drafts need publishing") : nil)
         return L11OpsCard {
             HStack(spacing: CheinRadius.s) {
@@ -817,9 +817,10 @@ struct OfficialOrganizerView: View {
         VStack(spacing: CheinRadius.s) {
             ForEach(Array(Self.pauseFields.enumerated()), id: \.offset) { _, field in
                 L11OpsCard {
-                    VStack(alignment: .leading, spacing: 8) {
+                    // HTML zzz-r2-1219f.js :807, :1091-1093, :1023: label, chips 8 apart, the filled note 10 below.
+                    VStack(alignment: .leading, spacing: 10) {
                         Text(field.label.text(lang)).font(.chein(.subhead, weight: .semibold)).foregroundStyle(CheinPaper.ink)
-                        L11OpsWrap {
+                        L11OpsWrap(rowSpacing: L11OpsWrap.chipRowSpacing) {
                             ForEach(Array(field.presets.enumerated()), id: \.offset) { _, preset in
                                 let on = picks[field.key] == preset.zh
                                 CheinPaperChip(preset.text(lang), isOn: on) {
@@ -828,10 +829,8 @@ struct OfficialOrganizerView: View {
                                 }
                             }
                         }
-                        CheinTextField(CheinCopy(zh: "补充说明", en: "Add a note").text(lang),
-                                       text: Binding(get: { extras[field.key] ?? "" }, set: { extras[field.key] = $0; formError = false }),
-                                       helper: CheinCopy(zh: "没有合适选项时必填", en: "Required when no option fits").text(lang),
-                                       limit: 200, multiline: true)
+                        L11OpsNote(placeholder: CheinCopy(zh: "补充说明", en: "Add a note").text(lang), label: field.label.text(lang),
+                                   text: Binding(get: { extras[field.key] ?? "" }, set: { extras[field.key] = $0; formError = false }))
                     }
                     .padding(CheinSpace.side)
                 }
@@ -903,12 +902,15 @@ struct OfficialOrganizerView: View {
                 Text(CheinCopy(zh: "发布活动", en: "Publish event").text(lang)).font(.chein(.body, weight: .semibold)).foregroundStyle(CheinPaper.ink)
                 Text(CheinCopy(zh: "结果待确认，填写的内容已保留", en: "Not confirmed yet. Your input is saved.").text(lang))
                     .font(.chein(.subhead)).foregroundStyle(CheinPaper.ink2).fixedSize(horizontal: false, vertical: true)
-                Button(CheinCopy(zh: "复制编号", en: "Copy reference number").text(lang)) {
-                    store.toast(CheinCopy(zh: "编号已复制", en: "Reference number copied").text(lang))
+                // The sample request has no number to copy: previews only.
+                if CheinData.samplesAllowed {
+                    Button(CheinCopy(zh: "复制编号", en: "Copy reference number").text(lang)) {
+                        store.toast(CheinCopy(zh: "编号已复制", en: "Reference number copied").text(lang))
+                    }
+                    .font(.chein(.subhead, weight: .semibold))
+                    .foregroundStyle(CheinPaper.coral)
+                    .frame(minHeight: CheinHit.minimum)
                 }
-                .font(.chein(.subhead, weight: .semibold))
-                .foregroundStyle(CheinPaper.coral)
-                .frame(minHeight: CheinHit.minimum)
                 CheinButton(CheinCopy(zh: "查询发布结果", en: "Check publish result").text(lang), kind: .secondary, haptic: .light) {
                     store.toast(CheinCopy(zh: "已查询发布结果", en: "Publish result checked").text(lang))
                 }
@@ -1011,6 +1013,12 @@ private struct L11OpsDanger: View {
 /// Wrapping chip row (`.xm-oo-chip`), leading aligned. Kit request: a shared flow layout in CheinDesign.
 private struct L11OpsWrap: Layout {
     var spacing: CGFloat = 8
+    /// Between lines; nil is `spacing`.
+    var rowSpacing: CGFloat?
+
+    /// A kit chip draws a 34 pt face in its 44 pt target (5 pt above and below): lines of chips stand 8 pt apart
+    /// face to face, as the HTML's `gap:8px`, when their targets overlap by 2 pt.
+    static let chipRowSpacing: CGFloat = 8 - 2 * 5
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
@@ -1021,7 +1029,7 @@ private struct L11OpsWrap: Layout {
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
             if x > 0 && x + size.width > width {
-                y += line + spacing
+                y += line + (rowSpacing ?? spacing)
                 x = 0
                 line = 0
             }
@@ -1039,7 +1047,7 @@ private struct L11OpsWrap: Layout {
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
             if x > bounds.minX && x + size.width > bounds.maxX {
-                y += line + spacing
+                y += line + (rowSpacing ?? spacing)
                 x = bounds.minX
                 line = 0
             }
@@ -1083,3 +1091,27 @@ private struct L11OpsWrap: Layout {
 #Preview("official-organizer submitting") { L11CheckoutRoot(pageID: "official-organizer", state: "submitting").l11CheckoutPreview(true) }
 #Preview("official-organizer success") { L11CheckoutRoot(pageID: "official-organizer", state: "success").l11CheckoutPreview(true) }
 #Preview("official-organizer recovery") { L11CheckoutRoot(pageID: "official-organizer", state: "recovery").l11CheckoutPreview(true) }
+
+/// `.r2ta-ta.sm` (HTML zzz-r2-1219f.js :1023): a filled rounded note inside the card, 6 % ink, radius 12, at least
+/// 44 pt high, 15 pt text; at most 200 characters (`maxlength="200"`).
+private struct L11OpsNote: View {
+    let placeholder: String
+    let label: String
+    @Binding var text: String
+    var limit = 200
+
+    var body: some View {
+        TextField(placeholder, text: $text, axis: .vertical)
+            .font(.chein(.subhead))
+            .foregroundStyle(CheinPaper.ink)
+            .lineLimit(1...6)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
+            .background(CheinPaper.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .onChange(of: text) { _, value in
+                if value.count > limit { text = String(value.prefix(limit)) }
+            }
+            .accessibilityLabel(Text(label))
+    }
+}

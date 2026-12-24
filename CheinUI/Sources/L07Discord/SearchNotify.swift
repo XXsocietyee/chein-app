@@ -1,6 +1,7 @@
 import SwiftUI
 import CheinAssets
 import CheinDesign
+import CheinRoute
 
 struct DiscordSearchPage: View {
     let state: String
@@ -294,13 +295,17 @@ struct DiscordSearchPage: View {
         }
     }
 
+    /// The sample file downloads nothing, so it stays in previews only (no row in Release and live sessions).
+    @ViewBuilder
     private var files: some View {
-        resource(
-            symbol: "doc",
-            title: CheinCopy(zh: "俱乐部守则.pdf", en: "Club rules.pdf"),
-            detail: CheinCopy(zh: "128 KB · #公告", en: "128 KB · #announcements")
-        ) {
-            session.show(CheinCopy(zh: "已下载", en: "Downloaded"))
+        if CheinData.samplesAllowed {
+            resource(
+                symbol: "doc",
+                title: CheinCopy(zh: "俱乐部守则.pdf", en: "Club rules.pdf"),
+                detail: CheinCopy(zh: "128 KB · #公告", en: "128 KB · #announcements")
+            ) {
+                session.show(CheinCopy(zh: "已下载", en: "Downloaded"))
+            }
         }
     }
 

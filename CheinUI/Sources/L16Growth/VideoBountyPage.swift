@@ -508,7 +508,7 @@ struct VideoBountyPage: View {
     private var loadError: some View {
         L16GrowStateBox(
             symbol: "exclamationmark.triangle",
-            title: CheinCopy(zh: "读取失败", en: "Couldn't load"),
+            title: CheinCopy(zh: "加载失败", en: "Couldn't load"),
             detail: L16Network.detail,
             actionTitle: CheinCopy(zh: "重试", en: "Retry"),
             busy: true,

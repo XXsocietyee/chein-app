@@ -213,7 +213,7 @@ struct MarketPassOrderScreen: View {
             }
             L12KVRow(label: L12Copy.renewKey.text(lang), value: L12Copy.renewOff.text(lang), divider: live != "pending")
             L12KVRow(label: L12Copy.orderNo.text(lang), value: feed?.orderNo ?? L12Data.shortOrderNumber, divider: true) {
-                session.clipboard = feed?.orderNo ?? L12Data.orderNumber
+                session.copy(feed?.orderNo ?? L12Data.orderNumber)
                 session.report(L12Copy.orderCopied, lang: lang, haptic: .success)
             }
             if live == "refund-rejected" {

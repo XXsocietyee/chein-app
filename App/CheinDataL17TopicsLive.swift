@@ -81,12 +81,14 @@ import L17Topics
                 .map { L17TopicsLiveFormat.row($0) }
         }
         let total = L17TopicsLiveFormat.double(balance.balance.value)
-        if total == 0 && !anyRows && (withdrawable ?? 0) == 0 && (pending ?? 0) == 0 {
+        // Empty only on a zero the server sent: a balance it did not send is shown as a dash, never as 还没有收益.
+        if balance.balanceSent && total == 0 && !anyRows && (withdrawable ?? 0) == 0 && (pending ?? 0) == 0 {
             return .empty
         }
         let label = L17TopicsLiveFormat.monthLabel(Date())
         return .loaded(L17LiveEarnings(balance: total, withdrawable: withdrawable, pending: pending, month: month,
-                                       monthZH: label.zh, monthEN: label.en))
+                                       monthZH: label.zh, monthEN: label.en, currency: balance.currency,
+                                       balanceSent: balance.balanceSent))
     }
 
     func l17Income(filter: L17LiveIncomeFilter, page: Int) async -> CheinLoad<L17LiveIncomePage> {
@@ -132,7 +134,8 @@ import L17Topics
         let withdrawSeries: [Double] = withdrawal.months.map { L17TopicsLiveFormat.double($0.amount) }
         let sources: [L17LiveSource] = income.sources.map { L17LiveSource(key: $0.id, amount: L17TopicsLiveFormat.double($0.amount)) }
         if slice.rows.isEmpty && !slice.isPartial { return .empty }
-        return .loaded(L17LiveAnalysis(months: months, income: incomeSeries, withdraw: withdrawSeries, sources: sources))
+        return .loaded(L17LiveAnalysis(months: months, income: incomeSeries, withdraw: withdrawSeries, sources: sources,
+                                       currency: currency))
     }
 
     // MARK: info-guide
@@ -224,6 +227,12 @@ extension L17TopicsLive {
         }
     }
 
+    /// The same gate `l17ProjectAction` answers `.unavailable` behind: the writer answers only while signed in.
+    var l17ProjectWrites: Bool { session?.isSignedIn == true && MyProjectMutationFactory.isLive }
+
+    /// 取消活动 (a refund): the writer's own rule (signed in, China, reviewed host, refund switch); the US has none.
+    var l17CancelActivity: Bool { l17ProjectWrites && MyProjectMutatorInstall.cancelOpen(session) }
+
     func l17ProjectAction(_ action: L17LiveProjectAction) async -> L17LiveWriteResult {
         guard session != nil else { return .unavailable }
         let mutator: MyProjectMutating = MyProjectMutationFactory.makeMutator()
@@ -247,6 +256,7 @@ extension L17TopicsLive {
         case .setTemplateLibrary(let id, let published):
             mutation = .setTemplateLibrary(id: id, published: published)
         }
+        if mutation.publishes { guard AgeSessionGate.shared.enter(.studioPublishing) else { return .unavailable } }
         let request: MyProjectMutationRequest = MyProjectMutationBuilder.request(for: mutation, scope: "")
         let outcome: MyProjectMutationOutcome = await mutator.perform(request)
         switch outcome {
@@ -306,6 +316,14 @@ extension L17TopicsLive {
         return AnyView(SessionTopicSelfPlayView(session: session, topic: detail))
     }
 
+    /// Signed in: the same check `l17SelfPlayPage` makes, without building the page (the flow it creates is retained per
+    /// account). Signed out: the app-wide sale switch, so 免费开玩 asks to sign in only where self-play is on sale.
+    func l17SelfPlayOpens(topicID: Int) -> Bool {
+        guard let session, let detail = details[topicID] else { return false }
+        guard session.publishingSession != nil else { return session.topicSelfPlayOnSale }
+        return session.topicSelfPlayFlow(topic: detail) != nil
+    }
+
     func l17SelfPlayRefusal(topicID: Int) -> CheinCopy? {
         guard session?.publishingSession?.role == "merchant" else { return nil }
         return CheinCopy(zh: "商家不能报名俱乐部活动", en: "Merchant accounts can't sign up for club events")
@@ -340,6 +358,8 @@ extension L17TopicsLive {
 
 @MainActor enum L17TopicsLiveRegistration {
     static func register(_ session: AppSession) {
+        // 我的项目 上架 / 下架 / 删除 go through the app's writer (it answers only while signed in).
+        CloudB3SessionBridge.installMyProjectMutator(for: session)
         CheinData.register(L17TopicsData.self, L17TopicsLive(session: session))
     }
 }
@@ -440,7 +460,9 @@ enum L17TopicsLiveFormat {
 
     static func row(_ row: WalletLedgerRow) -> L17LiveIncomeRow {
         let reason = (row.changeReason ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let amount: Decimal = row.changeBalance?.value ?? 0
+        // No amount from the server: the row shows none (never 0.00).
+        let sent: Decimal? = row.changeBalance?.value
+        let amount: Decimal = sent ?? 0
         let magnitude: Double = abs(double(amount))
         let income: Bool
         switch row.incomeDirection {
@@ -455,7 +477,8 @@ enum L17TopicsLiveFormat {
                                 dateZH: date.zh,
                                 dateEN: date.en,
                                 income: income,
-                                amount: String(format: "%.2f", magnitude))
+                                amount: sent == nil ? "" : String(format: "%.2f", magnitude),
+                                currency: row.currency)
     }
 
     static func game(_ row: DiscoveryPlayTemplate, rating: String? = nil) -> L17LiveGame {

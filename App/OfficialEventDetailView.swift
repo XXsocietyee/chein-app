@@ -63,6 +63,8 @@ enum OfficialDetailID {
     /// Guest 立即报名: sign in, then continue the same free signup (MP `ensureLoginFor('signup', doSignup)`).
     @State private var resumeSignupAfterLogin = false
     @State private var pendingSignupEvent: OfficialEvent?
+    /// The 主办控制台 entry's `publish-check` answer, asked by the stack below (the empty entry row cannot ask).
+    @State private var organizerGate = OfficialOrganizerEntryGate()
     @Environment(\.playerGapService) private var gapService
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -521,7 +523,8 @@ extension OfficialEventDetailView {
 
     /// Full-bleed progressive-blur hero + grouped dark cards matching exact MP `official-detail/index.wxml` order.
     private func detailScroll(event: OfficialEvent, presentation: OfficialEventDetailPresentation, page: OfficialEventDetailPageState) -> some View {
-        ScrollView {
+        let organizerKey = OfficialOrganizerEntryGate.key(eventID: event.id, access: actions?.organizer)
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: CYDS.Space.x4) {
                 officialFullBleedHero(event: event, presentation: presentation)
                 signupRecovery()
@@ -576,7 +579,8 @@ extension OfficialEventDetailView {
                 safetyNotice(event: event)
                 // MP order: 主办控制台 follows 安全须知 (official-detail/index.wxml od-organizer-entry).
                 // The entry row draws its own grouped card (page margins included).
-                OfficialOrganizerEntryRow(eventID: event.id, access: actions?.organizer, detailSection: true)
+                OfficialOrganizerEntryRow(eventID: event.id, access: actions?.organizer,
+                                          allowed: organizerGate.isOpen(for: organizerKey), detailSection: true)
                 participationSection(event: event, page: page)
                 if reader.isAuthenticated, let actions {
                     participationActionsBlock(event: event, actions: actions)
@@ -591,6 +595,13 @@ extension OfficialEventDetailView {
             // its rows are found); a contained SwiftUI stack is (`roam.home.peek`).
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("official.detail.content")
+            // On the stack, which is always drawn: a changed event or access cancels the old check and asks again.
+            .task(id: organizerKey) {
+                guard organizerGate.needsCheck(for: organizerKey), let access = actions?.organizer, access.enabled else { return }
+                let result = try? await access.publishCheck(eventID: organizerKey.eventID)
+                guard !Task.isCancelled, OfficialOrganizerEntryGate.key(eventID: organizerKey.eventID, access: actions?.organizer) == organizerKey else { return }
+                organizerGate.accept(result, for: organizerKey)
+            }
         }
         .background(CYDS.Tone.bg)
         .ignoresSafeArea(edges: .top)
