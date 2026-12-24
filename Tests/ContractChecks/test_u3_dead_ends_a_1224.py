@@ -69,5 +69,22 @@ class TopicTemplateStopRows(unittest.TestCase):
         self.assertIn("action: stop.gameID.isEmpty ? nil : {", row)
 
 
+class TopicPreviewLive(unittest.TestCase):
+    """L17-3: a live preview has no sample badge, and without a handed-over theme it shows the missing-link state."""
+
+    def setUp(self):
+        self.page = read(L17 + "TemplatesFidPreview.swift")
+
+    def test_badge_is_sample_only(self):
+        checks = between(self.page, "private var checks: [CheinCopy] {", "if stops.count <= 1 {")
+        badge = checks.index("年轮收藏家")
+        self.assertIn("if !liveMode { rows.append(", checks[max(0, badge - 120):badge])
+
+    def test_live_without_theme_id_is_missing_param(self):
+        self.assertIn("@State private var handedID = L17TplHandoff.themeID", self.page)
+        self.assertIn("L17Live.isLive && handedID != nil && L17Live.themeServerID(theme.id) != nil", self.page)
+        self.assertIn('if L17Live.isLive && !liveMode && session.pageState == "normal" { return "missing-param" }', self.page)
+
+
 if __name__ == "__main__":
     unittest.main()
