@@ -30,6 +30,9 @@ import QuestifyCore
     private var lastPlaceCount = 0
     private var uploadedSessions: Set<Int> = []
     private var publishedSessions: Set<Int> = []
+    /// 沿这条线路漫游: the official route of the walk started with it, keyed by that walk's client session key. Memory
+    /// only (the server walk takes no route): a walk recovered after the app was closed, or any other walk, shows none.
+    private var followed: (key: String, route: L03WalkRoute)?
     private static let purposeKey = "roamLivePurposeAcceptedV1"
 
     init(session: AppSession) {
@@ -116,8 +119,15 @@ import QuestifyCore
             canContinueUnstarted: owner.canContinueUnstartedRoam,
             busy: owner.busy,
             continuesInBackground: owner.continuesInBackground,
-            result: result(owner)
+            result: result(owner),
+            route: followedRoute(owner)
         )
+    }
+
+    /// The route kept with this walk; nil when the recorder's walk is not the one it was started with.
+    private func followedRoute(_ owner: RoamLiveSessionController) -> L03WalkRoute? {
+        guard let followed, let record = owner.record, record.clientSessionKey == followed.key else { return nil }
+        return followed.route
     }
 
     /// Registered shops (`/roam/registered-shops` nodes, old screen's 商户 strip) carry this id prefix so `visit`
@@ -210,6 +220,10 @@ import QuestifyCore
     // MARK: walk
 
     func start(presence: Bool) async {
+        await start(presence: presence, route: nil)
+    }
+
+    func start(presence: Bool, route: L03WalkRoute?) async {
         guard let owner = recorder() else { return }
         // The page's 同意并开始 card is the explicit purpose answer (old screen: inline consent card).
         UserDefaults.standard.set(true, forKey: Self.purposeKey)
@@ -224,7 +238,11 @@ import QuestifyCore
         ) {
             await owner.start(purposeAccepted: true, presenceAccepted: presence && !AgeSessionGate.shared.closed)
         }
-        if !walking, owner.record != nil { session?.recordUsage(.roamStarted) }
+        if !walking, let record = owner.record {
+            session?.recordUsage(.roamStarted)
+            // Kept with the walk this GO started (its client key); a free walk replaces an earlier route.
+            followed = route.map { (picked: L03WalkRoute) in (key: record.clientSessionKey, route: picked) }
+        }
         changed()
     }
 
@@ -346,6 +364,19 @@ private struct L03WalkRealMap: View {
             MapReader { proxy in
                 Map(position: $position, selection: $selection) {
                     UserAnnotation()
+                    // 沿这条线路漫游: the followed route under the walk's own track, from the route read's coordinates.
+                    if let route = scene.route {
+                        if route.drawsLine {
+                            MapPolyline(coordinates: route.line.map(Self.coordinate))
+                                .stroke(CheinColor.textSecondary, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [6, 6]))
+                        }
+                        ForEach(Array(route.stops.enumerated()), id: \.offset) { (item: (offset: Int, element: L03WalkRoute.Stop)) in
+                            Annotation(item.element.name, coordinate: Self.coordinate(item.element.point), anchor: .center) {
+                                L03WalkRouteStopPin(number: item.offset + 1, name: item.element.name)
+                            }
+                            .annotationTitles(.hidden)
+                        }
+                    }
                     if scene.track.count > 1 {
                         MapPolyline(coordinates: scene.track.map(Self.coordinate))
                             .stroke(CheinColor.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
@@ -383,6 +414,24 @@ private struct L03WalkRealMap: View {
 
     private static func coordinate(_ point: L03WalkPoint) -> CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+    }
+}
+
+/// A stop of the followed route: its number in a ring (not a place to check in at; it opens nothing).
+private struct L03WalkRouteStopPin: View {
+    let number: Int
+    let name: String
+
+    var body: some View {
+        Text(verbatim: String(number))
+            .font(.chein(.caption, weight: .bold).monospacedDigit())
+            .foregroundStyle(CheinColor.textPrimary)
+            .padding(4)
+            .frame(minWidth: 24, minHeight: 24)
+            .background(CheinColor.surface, in: Circle())
+            .overlay(Circle().stroke(CheinColor.textPrimary, lineWidth: 2))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: name))
     }
 }
 

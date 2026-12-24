@@ -73,8 +73,8 @@ struct RoamStartPage: View {
         if L03StartPrefetch.warm == nil { mode = "loading" }
         let result: CheinLoad<[L03LiveRoute]> = await L03StartPrefetch.routes()
         var rows: [L03StartChoice] = [L03StartLive.free]
-        // The live walk takes no route (`L03RoamWalkData.start(presence:)`), so a picked official route would never
-        // be followed: only 自由漫游 is offered until the walk can follow one.
+        // The walk follows a picked official route on this phone (`L03RoamWalkData.start(presence:route:)`): its line
+        // and stops on the walk map, its name as the walk's title.
         if L03StartLive.walkFollowsRoutes, case .loaded(let routes) = result {
             let picks = routes.filter { !$0.isTopic }
             // A route opened from 线路详情 (`params.id`) comes first after 自由漫游 and is pre-picked.
@@ -187,7 +187,8 @@ struct RoamStartPage: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             L03IconButton(title: L03Text.start.text(lang), symbol: "play.fill", enabled: !blocked, disabledReason: blocked ? L03Text.locationBlocks.text(lang) : nil) {
                 // O1-1224: start at once (was a scripted 0.7 s spinner); the walk screen's own map load is the only wait.
-                chrome.go(CheinLink.to("roam-session"))
+                // A picked official route goes along (`params.route`); the walk page reads it and starts with it.
+                chrome.go(CheinLink.to("roam-session"), params: L03StartLive.sessionParams(isLive: isLive, picked: choices.indices.contains(picked) ? choices[picked].id : nil))
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.top, CheinSpace.side)
@@ -327,8 +328,14 @@ enum StartSheet: Identifiable, Equatable {
 
 /// Live roam-start rows and lines.
 enum L03StartLive {
-    /// The live walk can follow an official route. False until `L03RoamWalkData.start` takes one.
-    static let walkFollowsRoutes = false
+    /// The live walk follows an official route (`L03RoamWalkData.start(presence:route:)`, drawn on this phone only).
+    static let walkFollowsRoutes = true
+
+    /// roam-session's params for GO: the picked official route, none for 自由漫游 or sample data.
+    static func sessionParams(isLive: Bool, picked: String?) -> [String: String] {
+        guard isLive, let picked, !picked.isEmpty, picked != free.id else { return [:] }
+        return ["route": picked]
+    }
     /// The open walk's banner with its saved distance; without a positive distance it claims none.
     static func unfinished(meters: Double?) -> CheinCopy {
         guard let meters, meters.isFinite, meters >= 50 else {

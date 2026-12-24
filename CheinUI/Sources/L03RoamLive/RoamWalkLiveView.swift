@@ -110,10 +110,25 @@ struct L03WalkProjection {
     }
 }
 
+/// Which route the walk page shows: the walk's own (kept with it on this phone); before a walk exists (GO not yet
+/// tapped, finding the first fix, or the fix refused) the route picked on roam-start. A walk to check or settle, or
+/// a recovered one without a stored route, shows none: never the picked route over another walk.
+enum L03WalkRouteRule {
+    static func shown(_ snap: L03WalkSnapshot, planned: L03WalkRoute?) -> L03WalkRoute? {
+        if let route = snap.route { return route }
+        switch snap.phase {
+        case .ready, .acquiring, .locationDenied: return planned
+        default: return nil
+        }
+    }
+}
+
 /// `roam-session` signed in: the live walk on the app's walk recorder, in the prototype's map / HUD / dock layout.
 struct L03WalkLivePage: View {
     let data: L03RoamWalkData
     var isRoot: Bool
+    /// The official route picked on roam-start (`params.route`, from 沿这条线路漫游); nil for a free walk.
+    var routeID: String? = nil
     @EnvironmentObject private var chrome: L03Chrome
     @Environment(\.cheinLang) private var lang
     @Environment(\.cheinRootTab) private var rootTab
@@ -126,8 +141,12 @@ struct L03WalkLivePage: View {
     @State private var stampTaps = 0
     @State private var presenceBusy = false
     @State private var confirmingEnd = false
+    /// The picked route as the official-route read returned it, used by GO; nil until read or when the read failed.
+    @State private var plannedRoute: L03WalkRoute?
 
     private var snap: L03WalkSnapshot { model.snap }
+    /// The walk's own route; before the walk exists, the picked one (`L03WalkRouteRule`).
+    private var shownRoute: L03WalkRoute? { L03WalkRouteRule.shown(snap, planned: plannedRoute) }
 
     var body: some View {
         Group {
@@ -181,6 +200,15 @@ struct L03WalkLivePage: View {
             data.setForeground(value == .active)
         }
         .task(id: snap.phase == .active) { await pulseWhileActive() }
+        .task(id: routeID) { await loadPlannedRoute() }
+    }
+
+    /// The picked route through the official-route read (the same read official-route shows); no read, no route.
+    private func loadPlannedRoute() async {
+        guard let routeID, !routeID.isEmpty, let live = L03Wire.data else { return }
+        let result: CheinLoad<L03LiveRouteDetail> = await live.officialRoute(id: routeID)
+        guard !Task.isCancelled else { return }
+        if case .loaded(let detail) = result { plannedRoute = L03WalkRoute(detail: detail) }
     }
 
     // MARK: walk map
@@ -189,7 +217,7 @@ struct L03WalkLivePage: View {
         let projection = L03WalkProjection(points: projectionPoints)
         return ZStack(alignment: .top) {
             if let surface = L03WalkWire.map {
-                surface.walkMap(L03WalkMapScene(track: snap.track, fix: snap.fix, places: snap.places)) { _ in placesShown = true }
+                surface.walkMap(L03WalkMapScene(track: snap.track, fix: snap.fix, places: snap.places, route: shownRoute)) { _ in placesShown = true }
                     .ignoresSafeArea()
             } else {
                 L03Map(showFog: false, showLabels: false, dot: snap.fix.map { projection.unit($0) }, mist: true)
@@ -219,6 +247,7 @@ struct L03WalkLivePage: View {
     private var projectionPoints: [L03WalkPoint] {
         var points: [L03WalkPoint] = snap.track
         if let fix = snap.fix { points.append(fix) }
+        if let route = shownRoute { points.append(contentsOf: route.stops.map { $0.point }) }
         for place in snap.places {
             if let point = place.point { points.append(point) }
         }
@@ -235,6 +264,25 @@ struct L03WalkLivePage: View {
         GeometryReader { geo in
             let fit = L03MapFit(viewport: .full, size: geo.size)
             Canvas { context, _ in
+                if let route = shownRoute {
+                    // The followed route under the walk: a grey dashed line through its stops, a ring at each stop.
+                    if route.drawsLine {
+                        var line = Path()
+                        for (index, point) in route.line.enumerated() {
+                            let unit = projection.unit(point)
+                            let at: CGPoint = fit.unit(unit.0, unit.1)
+                            if index == 0 { line.move(to: at) } else { line.addLine(to: at) }
+                        }
+                        context.stroke(line, with: .color(CheinColor.textSecondary), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [6, 6]))
+                    }
+                    for stop in route.stops {
+                        let unit = projection.unit(stop.point)
+                        let at: CGPoint = fit.unit(unit.0, unit.1)
+                        let ring = CGRect(x: at.x - 7, y: at.y - 7, width: 14, height: 14)
+                        context.fill(Path(ellipseIn: ring), with: .color(CheinColor.surface))
+                        context.stroke(Path(ellipseIn: ring), with: .color(CheinColor.textPrimary), lineWidth: 2)
+                    }
+                }
                 if snap.track.count > 1 {
                     var path = Path()
                     for (index, point) in snap.track.enumerated() {
@@ -261,6 +309,20 @@ struct L03WalkLivePage: View {
         HStack {
             if !isRoot || chrome.canExit {
                 CheinBackButton { leave() }
+            }
+            if let route = shownRoute {
+                // The walk's title names the route it follows.
+                Label(route.name, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(CheinColor.textPrimary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinRadius.s)
+                    .padding(.vertical, L03Measure.tight / 2)
+                    .frame(minHeight: CheinHit.minimum)
+                    .background(.ultraThinMaterial, in: CheinRadius.continuous(CheinRadius.m))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("roam.session.route")
             }
             Spacer(minLength: 0)
             if snap.phase == .active || snap.phase == .paused {
@@ -335,7 +397,7 @@ struct L03WalkLivePage: View {
         case .locationDenied:
             card(title: L03WalkText.locationTitle.text(lang), detail: L03WalkText.locationMsg.text(lang)) {
                 CheinButton(L03WalkText.tryAgain.text(lang), enabled: !snap.busy) {
-                    Task { await data.start(presence: presenceWanted) }
+                    Task { await data.start(presence: presenceWanted, route: plannedRoute) }
                 }
             }
         case .acquiring:
@@ -365,7 +427,7 @@ struct L03WalkLivePage: View {
                 presenceRow
             }
             CheinButton((data.purposeAccepted ? L03Text.start : L03WalkText.acceptGo).text(lang), enabled: !snap.busy, haptic: .light) {
-                Task { await data.start(presence: presenceWanted) }
+                Task { await data.start(presence: presenceWanted, route: plannedRoute) }
             }
         }
     }

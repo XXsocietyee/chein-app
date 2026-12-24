@@ -553,7 +553,7 @@ struct L03Page: View {
         case "roam-start": RoamStartPage(state: state, isRoot: isRoot, topicID: params["id"])
         case "roam-session":
             if L03WalkWire.native, let walk = L03WalkWire.data {
-                L03WalkLivePage(data: walk, isRoot: isRoot)
+                L03WalkLivePage(data: walk, isRoot: isRoot, routeID: params["route"])
             } else {
                 RoamSessionPage(state: state, isRoot: isRoot)
             }

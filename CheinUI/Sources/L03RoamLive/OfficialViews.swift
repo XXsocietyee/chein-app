@@ -233,6 +233,8 @@ struct OfficialRoutePage: View {
     /// Live stops by row index (for real map navigation); empty with sample data.
     @State private var liveStops: [Int: L03LiveStop] = [:]
     @State private var isLive = false
+    /// Live: the route has two located stops or more, so the walk can draw its line (`L03WalkRoute.drawsLine`).
+    @State private var liveLine = false
     @Environment(\.openURL) private var openURL
 
     /// F10: live starts on the skeleton so the fixture route never shows for a frame before the read.
@@ -357,6 +359,7 @@ struct OfficialRoutePage: View {
             var stops: [Int: L03LiveStop] = [:]
             for (index, stop) in detail.stops.enumerated() { stops[index] = stop }
             liveStops = stops
+            liveLine = L03WalkRoute(detail: detail).drawsLine
             isLive = true
             mode = detail.stops.isEmpty ? "no-nodes" : "normal"
         case .empty:
@@ -368,9 +371,9 @@ struct OfficialRoutePage: View {
 
     private var alongButton: some View {
         L03R4Dock {
-            // The live walk takes no route yet: in the app the button only promises the walk (开始漫游); the sample keeps
-            // the HTML's 沿这条线路漫游. Back to the HTML's words once the walk follows a route.
-            CheinButton((L03Wire.data != nil ? L03Text.start : L03Text.along).text(lang)) {
+            // The HTML's 沿这条线路漫游 whenever the walk can draw this route (its line from the stops' coordinates); a live
+            // route without two located stops has no line, so the button only promises the walk (开始漫游).
+            CheinButton(L03OfficialAlong.title(isLive: L03Wire.data != nil, drawsLine: liveLine).text(lang)) {
                 chrome.routeID = route.id
                 chrome.go(CheinLink.to("roam-start"), params: ["id": route.id])
             }
@@ -506,6 +509,13 @@ struct OfficialRoutePage: View {
             apple = { openURL(url) }
         }
         chrome.maps(for: name, address: stop.address.text(lang), lang: lang, apple: apple)
+    }
+}
+
+/// The words of official-route's dock button.
+enum L03OfficialAlong {
+    static func title(isLive: Bool, drawsLine: Bool) -> CheinCopy {
+        !isLive || drawsLine ? L03Text.along : L03Text.start
     }
 }
 
