@@ -70,7 +70,10 @@ import SwiftUI
                     if kind == .location, issue == .disabled || issue == .invalidAction { PlayLocationCaptureIssueView(issue: issue) }
                     else { PlayExperienceIssueView(issue: issue) }
                 }
-                Button("playx.cancel", role: .cancel) { model.cancel() }
+                // Games lead 12-24: 取消 only while a capture runs or a captured result waits.
+                if PlayDeviceTaskSection.hasSomethingToCancel(busy: model.busy, hasOutput: model.output != nil) {
+                    Button("playx.cancel", role: .cancel) { model.cancel() }
+                }
             } else {
                 // Merchant verification and task types this app cannot run: no 暂不可用 / 暂不支持 dead end.
                 Text("playx.stop.cannotComplete").accessibilityIdentifier("playx.stop.cannotComplete")
@@ -82,6 +85,12 @@ import SwiftUI
             }
         }.onDisappear { model.cancel() }
     }
+}
+
+extension PlayDeviceTaskSection {
+    /// 取消 clears a running capture or a captured result (`PlayDeviceCaptureCoordinator.cancel`); with neither there is
+    /// nothing to cancel.
+    nonisolated static func hasSomethingToCancel(busy: Bool, hasOutput: Bool) -> Bool { busy || hasOutput }
 }
 
 @MainActor struct PlayStopwatchView: View {

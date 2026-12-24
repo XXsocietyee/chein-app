@@ -22,7 +22,8 @@ import SwiftUI
         .cyRevolutConfirmModal(
             isPresented: $review,
             title: appLocalized("platform.audio.review", locale: locale),
-            message: source?.url.host,
+            // Games lead 12-24: no host name in the confirmation (no technical lines on a player page).
+            message: nil,
             primaryTitle: appLocalized("platform.audio.allow", locale: locale),
             secondaryTitle: appLocalized("platform.cancel", locale: locale),
             onPrimary: {

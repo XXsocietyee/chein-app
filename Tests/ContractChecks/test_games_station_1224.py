@@ -126,5 +126,70 @@ class StationPageStandard(unittest.TestCase):
         self.assertEqual(value(strings, 'playx.stop.cannotComplete', 'zh-Hans'), '本站暂时无法完成')
         self.assertEqual(value(strings, 'playx.stop.cannotComplete', 'en'), "This stop can't be completed right now")
 
+    def test_page_draws_as_the_plain_sheet(self):
+        body = node_view()
+        rows = body.split('private func nodeListRows', 1)[1].split('private func nodeRows', 1)[0]
+        for kept in ('.listStyle(.plain)', '.scrollContentBackground(.hidden)', '.background(CheinColor.ground)',
+                     '.listRowBackground(Color.clear)', '.listRowSeparator(.hidden)', '.listSectionSeparator(.hidden)',
+                     'leading: CheinSpace.side', 'trailing: CheinSpace.side', '.refreshable {'):
+            self.assertIn(kept, rows)
+        card = body.split('private func nodeBriefCard(node: PlayNode)', 1)[1].split('private func nodeBriefSection', 1)[0]
+        self.assertNotIn('cyDomainCard', card)
+        self.assertNotIn('leading: 0', card)
+
+    def test_status_card_only_for_new_state_and_without_the_name(self):
+        body = node_view()
+        brief = body.split('private func nodeBriefSection', 1)[1].split('private func legacyHintSection', 1)[0]
+        self.assertIn('if PlayStationStatusCardGate.shows(state) {', brief)
+        self.assertIn('CYTaskStatusCard(title: appLocalized("playx.player.stationTask", locale: locale), state: state, showsActions: false)', brief)
+        self.assertNotIn('title: node.playerName', brief)
+        gate = read('App/PlayExperienceView.swift').split('enum PlayStationStatusCardGate {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('case .submitting, .retryableFailure, .offlineAwaitingSync: return true', gate)
+        self.assertIn('case .locked, .available, .completed: return false', gate)
+
+    def test_hint_entry_sits_under_the_answer(self):
+        body = node_view()
+        answer = body.split('private func nodeAnswerSection', 1)[1].split('private func nodeHelpAndHintSections', 1)[0]
+        field = answer.index('.accessibilityIdentifier("playx.answer.field")')
+        entry = answer.index('if helpEnabled || skippedHere { helpEntry }')
+        self.assertLess(field, entry)
+        self.assertLess(entry, answer.index('CYResultButton(submitTitle'))
+        helps = body.split('private func nodeHelpAndHintSections', 1)[1].split('private func nodeSensorAndDeviceSections', 1)[0]
+        self.assertIn('!= .answer {\n            Section { helpEntry }', helps)
+        self.assertNotIn('Section("playHelp.title")', helps)
+        entry_view = body.split('private var helpEntry: some View {', 1)[1].split('private func legacyHintSection', 1)[0]
+        for kept in ('Button("playx.hints.ask")', 'showHelpPanel = true', 'HintReadyPulse(', 'accessibilityIdentifier("playHelp.open")',
+                     'CYSpacing.minTouchTarget', 'noteIdleReached()'):
+            self.assertIn(kept, entry_view)
+        strings = catalogue()
+        self.assertEqual(value(strings, 'playx.hints.ask', 'zh-Hans'), '要个提示')
+
+    def test_device_cancel_and_task_names(self):
+        device = read('App/PlayDeviceTaskViews.swift')
+        self.assertIn('if PlayDeviceTaskSection.hasSomethingToCancel(busy: model.busy, hasOutput: model.output != nil) {\n'
+                      '                    Button("playx.cancel", role: .cancel) { model.cancel() }', device)
+        self.assertIn('nonisolated static func hasSomethingToCancel(busy: Bool, hasOutput: Bool) -> Bool { busy || hasOutput }', device)
+        strings = catalogue()
+        self.assertEqual((value(strings, 'playx.device.motion', 'zh-Hans'), value(strings, 'playx.device.motion', 'en')), ('动作', 'Motion'))
+        self.assertEqual((value(strings, 'playx.device.scan', 'zh-Hans'), value(strings, 'playx.device.scan', 'en')), ('扫码', 'Scan'))
+
+    def test_recording_lines_and_sound_confirmation(self):
+        clip = read('App/PlayAudioClipView.swift')
+        self.assertIn('Text(LocalizedStringKey(Self.retryKey(failureReason: model.failureReason)))', clip)
+        self.assertIn('case "duration_below_minimum": return "playx.audioClip.retryShort"', clip)
+        self.assertIn('case "interrupted": return "playx.audioClip.retryInterrupted"', clip)
+        tone = clip.split('private var statusTone: CYStatusTone {', 1)[1].split('\n    }\n', 1)[0]
+        self.assertNotIn('.success', tone)
+        self.assertNotIn('.info', tone)
+        strings = catalogue()
+        self.assertEqual(value(strings, 'playx.audioClip.retryShort', 'zh-Hans'), '录音时间太短，请重录')
+        self.assertEqual(value(strings, 'playx.audioClip.retryShort', 'en'), 'Too short. Record again.')
+        self.assertEqual(value(strings, 'playx.audioClip.retryInterrupted', 'zh-Hans'), '录音中断，请重录')
+        self.assertEqual(value(strings, 'playx.audioClip.retryInterrupted', 'en'), 'Interrupted. Record again.')
+        audio = read('App/PlatformConsumerViews.swift').split('@MainActor struct PlatformAudioConsumerView: View {', 1)[1]
+        audio = audio.split('@MainActor struct PlatformExternalMapButton', 1)[0]
+        self.assertNotIn('url.host', audio)
+        self.assertIn('message: nil,', audio)
+
 if __name__ == '__main__':
     unittest.main()

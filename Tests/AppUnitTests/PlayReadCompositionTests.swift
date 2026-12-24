@@ -667,3 +667,28 @@ final class PlaySensorTaskGateTests: XCTestCase {
         XCTAssertNil(PlayAnswerOptionMark.symbol(for: "", on: false))
     }
 }
+
+/// games lead 12-24 (#1122): the station page's status card, 取消 and recording lines.
+@MainActor final class PlayStationPageDecisionTests: XCTestCase {
+    func testStatusCardOnlyForStatesTheHeaderDoesNotCarry() {
+        XCTAssertTrue(PlayStationStatusCardGate.shows(.submitting(requestId: nil)))
+        XCTAssertTrue(PlayStationStatusCardGate.shows(.retryableFailure(requestId: nil, detail: "x", onQueryOriginalReceipt: nil, onRetry: {})))
+        XCTAssertTrue(PlayStationStatusCardGate.shows(.offlineAwaitingSync(draftId: nil, savedAt: "x", onSyncNow: {}, onViewDraft: {})))
+        XCTAssertFalse(PlayStationStatusCardGate.shows(.available(methodLabel: "x", onStart: {})))
+        XCTAssertFalse(PlayStationStatusCardGate.shows(.locked(requirement: "x")))
+        XCTAssertFalse(PlayStationStatusCardGate.shows(.completed(receiptNo: nil, completedAt: "x")))
+    }
+
+    func testCancelOnlyWithSomethingToCancel() {
+        XCTAssertFalse(PlayDeviceTaskSection.hasSomethingToCancel(busy: false, hasOutput: false))
+        XCTAssertTrue(PlayDeviceTaskSection.hasSomethingToCancel(busy: true, hasOutput: false))
+        XCTAssertTrue(PlayDeviceTaskSection.hasSomethingToCancel(busy: false, hasOutput: true))
+    }
+
+    func testRecordingLinesFollowTheReason() {
+        XCTAssertEqual(PlayAudioClipStreamView.retryKey(failureReason: "duration_below_minimum"), "playx.audioClip.retryShort")
+        XCTAssertEqual(PlayAudioClipStreamView.retryKey(failureReason: "interrupted"), "playx.audioClip.retryInterrupted")
+        XCTAssertEqual(PlayAudioClipStreamView.retryKey(failureReason: "invalid_media_url"), "playx.audioClip.retryHint")
+        XCTAssertEqual(PlayAudioClipStreamView.retryKey(failureReason: nil), "playx.audioClip.retryHint")
+    }
+}

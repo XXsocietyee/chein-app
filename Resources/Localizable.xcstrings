@@ -1,6 +1,57 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "playx.audioClip.retryInterrupted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrupted. Record again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录音中断，请重录"
+          }
+        }
+      }
+    },
+    "playx.audioClip.retryShort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too short. Record again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录音时间太短，请重录"
+          }
+        }
+      }
+    },
+    "playx.hints.ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get a hint"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要个提示"
+          }
+        }
+      }
+    },
     "playx.station.number %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -284282,13 +284333,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Motion sensor"
+            "value": "Motion"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "运动传感器"
+            "value": "动作"
           }
         }
       }
@@ -284363,7 +284414,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Code scanner"
+            "value": "Scan"
           }
         },
         "zh-Hans": {

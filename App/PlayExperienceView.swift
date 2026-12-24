@@ -1,3 +1,4 @@
+import CheinDesign
 import SwiftUI
 import MapKit
 import CoreLocation
@@ -2095,6 +2096,25 @@ private struct RecordedAdvancedRestoreKey: Equatable {
     @ViewBuilder
     private func nodeListRows(context: PlayInteractionContext?) -> some View {
         List {
+            Group { nodeRows(context: context) }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listSectionSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: CheinSpace.side, bottom: CYSpacing.xs, trailing: CheinSpace.side))
+        }
+        // play-session.js stop sheet (games lead 12-24): the List keeps its behaviour and draws as the plain sheet:
+        // no grouped cards, no separators, rows on the page ground, 16 pt sides as L19LiveStopSheet.
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(CheinColor.ground)
+        .environment(\.defaultMinListRowHeight, 0)
+        // QA-095: the open stop has no 刷新 card, so pull to refresh reads again (same condition as the other lists).
+        .refreshable { if model.available && model.phase != .submitting { await model.load() } }
+    }
+
+    /// The stop's rows, drawn by `nodeListRows` as the HTML's plain sheet.
+    @ViewBuilder
+    private func nodeRows(context: PlayInteractionContext?) -> some View {
             // QA-095: the result card only when there is something to report; an open stop starts with its story.
             if showsOutcomeCard {
                 PlayTaskOutcomeSection(model: model, nodeID: nodeID, openNode: openNode)
@@ -2157,9 +2177,6 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 // Only after a finished read; during a reload the result card above says 正在核对当前进度.
                 Text("playx.node.unavailable")
             }
-        }
-        // QA-095: the open stop has no 刷新 card, so pull to refresh reads again (same condition as the other lists).
-        .refreshable { if model.available && model.phase != .submitting { await model.load() } }
     }
 
     /// The submit confirmation. Also on a page pushed over the stop (audio clip), so it opens where the button was tapped.
@@ -2394,6 +2411,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                         .onSubmit { submitFromKeyboard(context: context) }
                         .accessibilityIdentifier("playx.answer.field")
                 }
+                // kits.js `hintRow`: 要个提示 inside the task, directly under the answer; the ladder sheet stays.
+                if helpEnabled || skippedHere { helpEntry }
                 // r17 #9: the cost is written before answering, exactly as the server sends it (「答对 +100 · 答错 −15」).
                 let cost = model.answerCost(nodeID: nodeID)
                 if let line = cost?.line {
@@ -2439,25 +2458,9 @@ private struct RecordedAdvancedRestoreKey: Equatable {
 
     @ViewBuilder
     private func nodeHelpAndHintSections(node: PlayNode, context: PlayInteractionContext?) -> some View {
-        if helpEnabled || skippedHere {
-            Section("playHelp.title") {
-                if skippedHere {
-                    Label("playHelp.skipped", systemImage: "forward.end").foregroundStyle(CYColor.textSecondary)
-                        .accessibilityIdentifier("playHelp.skipped")
-                } else {
-                    // r17 #10: hintReadyAfter only pulses the entry; nothing opens the panel by itself.
-                    Button("playHelp.open") { help?.clearPulse(); showHelpPanel = true }
-                        .disabled(!model.hasCurrentMediaSnapshot)
-                        .modifier(HintReadyPulse(active: help?.pulse == true && !helpReduceMotion))
-                        .accessibilityValue(help?.pulse == true ? Text("playHelp.ready") : Text(verbatim: ""))
-                        .accessibilityIdentifier("playHelp.open")
-                        .task(id: help?.projection.ready) {
-                            guard let wait = help?.projection.ready?.secondsUntilIdleReady else { return }
-                            try? await Task.sleep(for: .seconds(wait))
-                            if !Task.isCancelled { help?.noteIdleReached() }
-                        }
-                }
-            }
+        // A stop without an answer keeps the entry in its own section; an answer stop has it under the answer.
+        if helpEnabled || skippedHere, PlayNodeTask.resolve(mode: model.snapshot?.result.mode, node: node) != .answer {
+            Section { helpEntry }
         }
         if !helpEnabled, !skippedHere, let extra = model.extras[nodeID], extra.hintLocked == true || extra.puzzleScoring == true {
             legacyHintSection(extra: extra, context: context)
@@ -2656,10 +2659,8 @@ private struct RecordedAdvancedRestoreKey: Equatable {
                 .foregroundStyle(palette.textSecondary)
             }
         }
+        // play-session.js: the brief sits on the sheet, not in a card (the list draws every row at 16 pt sides).
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cyDomainCard(radius: CYRadius.lg, padding: CYSpacing.lg)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
     }
 
     @ViewBuilder
@@ -2683,23 +2684,46 @@ private struct RecordedAdvancedRestoreKey: Equatable {
             if let snapshot = model.snapshot {
                 // QA-095: state text only. The stop's one submit button is 提交 in the answer section; the result
                 // card above carries refresh. Its callbacks are never shown here, so they do nothing.
-                CYTaskStatusCard(
-                    title: node.playerName ?? "#\(node.id)",
-                    state: PlayTaskStatusCardMapper.state(
-                        node: node,
-                        snapshot: snapshot,
-                        model: model,
-                        locale: locale,
-                        ctaTitle: appLocalized("playx.review", locale: locale),
-                        onOpen: {},
-                        onRefresh: {}
-                    ),
-                    showsActions: false
+                let state = PlayTaskStatusCardMapper.state(
+                    node: node,
+                    snapshot: snapshot,
+                    model: model,
+                    locale: locale,
+                    ctaTitle: appLocalized("playx.review", locale: locale),
+                    onOpen: {},
+                    onRefresh: {}
                 )
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0))
+                // Games lead 12-24: only a state the header does not carry, and never the stop's name again.
+                if PlayStationStatusCardGate.shows(state) {
+                    CYTaskStatusCard(title: appLocalized("playx.player.stationTask", locale: locale), state: state, showsActions: false)
+                }
                 PlayTaskStatusBadge(node: node, snapshot: snapshot)
             }
+        }
+    }
+
+    /// kits.js `hintRow`: 要个提示 as a quiet grey link (13 pt), or the skipped line once the stop was skipped.
+    @ViewBuilder
+    private var helpEntry: some View {
+        if skippedHere {
+            Label("playHelp.skipped", systemImage: "forward.end").foregroundStyle(CYColor.textSecondary)
+                .accessibilityIdentifier("playHelp.skipped")
+        } else {
+            // r17 #10: hintReadyAfter only pulses the entry; nothing opens the panel by itself.
+            Button("playx.hints.ask") { help?.clearPulse(); showHelpPanel = true }
+                .cyText(.meta)
+                .foregroundStyle(palette.textSecondary)
+                .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
+                .contentShape(Rectangle())
+                .disabled(!model.hasCurrentMediaSnapshot)
+                .modifier(HintReadyPulse(active: help?.pulse == true && !helpReduceMotion))
+                .accessibilityValue(help?.pulse == true ? Text("playHelp.ready") : Text(verbatim: ""))
+                .accessibilityIdentifier("playHelp.open")
+                .task(id: help?.projection.ready) {
+                    guard let wait = help?.projection.ready?.secondsUntilIdleReady else { return }
+                    try? await Task.sleep(for: .seconds(wait))
+                    if !Task.isCancelled { help?.noteIdleReached() }
+                }
         }
     }
 
@@ -3501,6 +3525,17 @@ private struct PlayCouponToastOverlay: ViewModifier {
                     withAnimation(reduceMotion ? nil : CYMotion.exit) { shown = false }
                 }
             }
+    }
+}
+
+/// Games lead 12-24: the station page shows the task status card only for a state its header does not carry:
+/// waiting for confirmation (submitting), failed (retryable) and paused (saved offline, waiting to sync).
+enum PlayStationStatusCardGate {
+    static func shows(_ state: CYTaskStatusState) -> Bool {
+        switch state {
+        case .submitting, .retryableFailure, .offlineAwaitingSync: return true
+        case .locked, .available, .completed: return false
+        }
     }
 }
 
