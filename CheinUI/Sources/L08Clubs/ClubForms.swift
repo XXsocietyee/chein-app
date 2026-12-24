@@ -3434,7 +3434,8 @@ struct ClubEditPage: View {
     private func liveHandle(_ row: L08DissolveBlocker) {
         guard let live else { return }
         sheet = nil
-        let page: String = row.settlement ? "club-settlement" : "club-workbench"
+        // Payouts are off in 1.0 (no club-settlement entry): a settlement blocker is handled from the workbench too.
+        let page: String = "club-workbench"
         let ticket = token
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))

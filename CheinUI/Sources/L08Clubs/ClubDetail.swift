@@ -854,7 +854,7 @@ struct ClubDetailPage: View {
                 hubRow(
                     symbol: "calendar",
                     title: CheinCopy(zh: "俱乐部日历", en: "Club calendar"),
-                    subtitle: CheinCopy(zh: "添加到 iOS 日历", en: "Add to iOS Calendar")
+                    subtitle: CheinCopy(zh: "订阅日历", en: "Subscribe")
                 ) {
                     go("club-calendar", params: clubParams)
                 }
@@ -864,8 +864,8 @@ struct ClubDetailPage: View {
                     hubDivider
                     hubRow(
                         symbol: "square.and.arrow.up",
-                        title: CheinCopy(zh: "活动邀请页", en: "Event invite"),
-                        subtitle: event.name
+                        title: CheinCopy(zh: "活动邀请", en: "Event invite"),
+                        subtitle: CheinCopy(zh: "邀请页", en: "Invite page")
                     ) {
                         inviteShown = true
                     }
@@ -2246,7 +2246,8 @@ struct ClubDetailPage: View {
                     quick("qrcode", CheinCopy(zh: "出示二维码", en: "Show QR code")) { go("club-group-code", params: clubParams) }
                 }
                 quick("square.and.arrow.up", CheinCopy(zh: "分享", en: "Share")) { session.showShare(shareLine, friend: friendRequest) }
-                if perms.finance {
+                // Payouts are off in 1.0: no 结算 (club-settlement) in the live app; the review host keeps it.
+                if perms.finance && live == nil {
                     quick("yensign.circle", CheinCopy(zh: "结算", en: "Settlement")) { go("club-settlement", params: clubParams) }
                 }
                 quick("ellipsis", L08Strings.settings, access: CheinCopy(zh: "打开俱乐部设置", en: "Open club settings")) { sheet = .settings }
@@ -2920,9 +2921,12 @@ struct ClubDetailPage: View {
                     }
                 }
                 }
-                L08SectionTitle(copy: CheinCopy(zh: "经营", en: "Business"))
-                L08Group {
-                    CheinRow(CheinCopy(zh: "俱乐部分润", en: "Club revenue share").text(lang), value: sampleValue("¥1,286.00")) { goAfterSheet("club-settlement", params: clubParams) }
+                // Payouts are off in 1.0: 经营 · 俱乐部分润 (club-settlement) only in the review host.
+                if live == nil {
+                    L08SectionTitle(copy: CheinCopy(zh: "经营", en: "Business"))
+                    L08Group {
+                        CheinRow(CheinCopy(zh: "俱乐部分润", en: "Club revenue share").text(lang), value: sampleValue("¥1,286.00")) { goAfterSheet("club-settlement", params: clubParams) }
+                    }
                 }
             }
             if full {
