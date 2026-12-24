@@ -272,7 +272,8 @@ struct L11Page: View {
 
     var body: some View {
         page
-            // System edge swipe-back (l11Nav hides the system back for the kit chevron, which turns it off).
+            // System edge swipe-back. A pushed page keeps the system back now (l11Nav, rule R1); the probe stays for
+            // a lane root that a host pushes without setting `cheinPushedPage`.
             .cheinSystemSwipeBack(store.path.isEmpty ? nil : true)
     }
 

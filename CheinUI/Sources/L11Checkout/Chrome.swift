@@ -153,31 +153,53 @@ extension View {
 }
 
 extension View {
+    /// The lane's bar. Rule R1 (ui-1): back is always the system's. A pushed page (`cheinPushedPage`) keeps the system
+    /// back and the edge swipe; only the first page of a stack (or the picture host) draws our own chevron. A page
+    /// with `showsBack: false` (checkout-success) has no back at all.
     func l11Nav<Trailing: View>(title: String, showsBack: Bool = true, showsTitle: Bool = true, overImage: Bool = false, back: @escaping () -> Void, @ViewBuilder trailing: () -> Trailing) -> some View {
-        self.toolbar {
-            if showsBack {
-                ToolbarItem(placement: .topBarLeading) {
-                    CheinBackButton(action: back)
-                        .background {
-                            if overImage {
-                                Circle().fill(.ultraThinMaterial)
-                                    .l11Glass()
+        modifier(L11Nav(title: title, showsBack: showsBack, showsTitle: showsTitle, overImage: overImage, back: back, trailing: trailing()))
+    }
+}
+
+struct L11Nav<Trailing: View>: ViewModifier {
+    @Environment(\.cheinPushedPage) private var pushed
+    let title: String
+    let showsBack: Bool
+    let showsTitle: Bool
+    let overImage: Bool
+    let back: () -> Void
+    let trailing: Trailing
+
+    /// Our chevron only where the system has no back to show.
+    private var drawsOwnBack: Bool { showsBack && !pushed }
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                if drawsOwnBack {
+                    ToolbarItem(placement: .topBarLeading) {
+                        CheinBackButton(action: back)
+                            .background {
+                                if overImage {
+                                    Circle().fill(.ultraThinMaterial)
+                                        .l11Glass()
+                                }
                             }
-                        }
+                    }
+                    .l11OwnGlass()
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    trailing
                 }
                 .l11OwnGlass()
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                trailing()
-            }
-            .l11OwnGlass()
-        }
-        // Prototype pushed pages: back chevron, then a 34 pt large title that glides to a centred
-        // 17 pt title on scroll (owner rule) — the system large title does exactly that.
-        .navigationTitle(showsTitle ? title : "")
-        .navigationBarTitleDisplayMode(showsTitle ? .large : .inline)
-        .navigationBarBackButtonHidden(true)
-        .toolbarBackground(.hidden, for: .navigationBar)
+            // Prototype pushed pages: back chevron, then a 34 pt large title that glides to a centred
+            // 17 pt title on scroll (owner rule) — the system large title does exactly that.
+            .navigationTitle(showsTitle ? title : "")
+            .navigationBarTitleDisplayMode(showsTitle ? .large : .inline)
+            // Hidden only where we draw our own back, or where the page has none (`showsBack: false`).
+            .navigationBarBackButtonHidden(!(showsBack && pushed))
+            .toolbarBackground(.hidden, for: .navigationBar)
     }
 }
 
