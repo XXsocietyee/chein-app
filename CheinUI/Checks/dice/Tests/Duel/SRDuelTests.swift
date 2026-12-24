@@ -104,13 +104,6 @@ final class SRDuelTests: XCTestCase {
         var m = rolling()
         XCTAssertEqual(m.send(.networkFailed), [.refetchState])
         XCTAssertEqual(m.send(.stateFetched(card(12))), [.settle(card(12))])
-        // 等够了：马上还到手里，边等边问；没掷就再扔，掷了就演那一张，不多掷。
-        m = rolling()
-        XCTAssertEqual(m.send(.rollTimedOut), [.refetchState, .returnToHand, .prompt])
-        XCTAssertEqual(m.send(.stateFetched(card(12))), [])
-        XCTAssertEqual(m.send(.release(vx: 0, vy: 1)), [.toss(vx: 0, vy: 1), .settle(card(12))], "再扔还是同一把")
-        m = rolling(); _ = m.send(.rollTimedOut)
-        XCTAssertEqual(m.send(.stateFetched(nil)), [])
         // 断网又没掷：还到手里，能再扔。
         m = rolling()
         XCTAssertEqual(m.send(.networkFailed), [.refetchState])
@@ -123,6 +116,28 @@ final class SRDuelTests: XCTestCase {
         // 收回手里以后结果才到：下一扔直接演它，不再问。
         XCTAssertEqual(m.send(.receipt(card(7))), [])
         XCTAssertEqual(m.send(.release(vx: 1, vy: 2)), [.toss(vx: 1, vy: 2), .settle(card(7))])
+    }
+
+    /// 等多久都是同一把：没回来以前点、甩、收尾都不多问，也不回手里；回来就停在服务器的数上。
+    func testSlowRollKeepsRolling() {
+        for kind in DGRollKind.allCases { for n in 1...20 {
+            var m = rolling(kind)
+            for early in [SRDuelEvent.landed, .grab, .release(vx: 0, vy: -1), .ready, .tap] { XCTAssertEqual(requests(m.send(early)), 0) }
+            XCTAssertEqual(m.phase, .rolling); XCTAssertTrue(m.isWaitingForServer)
+            XCTAssertEqual(m.send(.receipt(card(n, kind: kind))), [.settle(card(n, kind: kind))])
+        } }
+    }
+
+    /// 重掷断了：先问，算过了就停在那个数上；没算过才回手里，再掷还是重掷那一次。
+    func testRerollOfflineAsksFirst() {
+        func thrown() -> SRDuelMachine {
+            var m = rolling(); for e in [SRDuelEvent.receipt(card(5, luck: 2)), .landed, .bonusesDone, .verdictDone, .reroll, .ready, .release(vx: 0, vy: 0)] { _ = m.send(e) }
+            return m
+        }
+        let second = card(18, rerolled: true)
+        var a = thrown(); XCTAssertEqual(a.send(.networkFailed), [.refetchState]); XCTAssertEqual(a.send(.stateFetched(second)), [.settle(second)])
+        var b = thrown(); _ = b.send(.networkFailed); XCTAssertEqual(b.send(.networkFailed), [.returnToHand, .prompt])
+        XCTAssertEqual(b.send(.release(vx: 0, vy: 0)).last, .requestReroll)
     }
 
     func testRerollIgnoresTheOldResult() {

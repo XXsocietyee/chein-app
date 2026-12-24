@@ -569,10 +569,13 @@ struct L19StoryRunFork: ViewModifier {
     enum Shows: Equatable { case dice, plain, waiting, failed }
 
     @EnvironmentObject private var model: L19Session
+    @Environment(\.scenePhase) private var phase
     @StateObject private var entrance = L19Entrance()
     @State private var host: L19StoryRunHost?
     @State private var said: L19StoryRunHost.Answer?
     @State private var round = 0
+    /// 没问到时才听网：好了自己再问一次。
+    @State private var net = StoryNetMonitor()
 
     private struct Ask: Equatable {
         var account: String?, scope: L19PlayScope, isReady: Bool, round: Int
@@ -627,6 +630,19 @@ struct L19StoryRunFork: ViewModifier {
             // 上次没开，老页面已经放出来了：刚开的掷骰下次进来再用，不把读着的正文盖掉。
             said = known == false && answer == .dice ? .plain : answer
         }
+        .onChange(of: said == .unknown, initial: true) { _, isLost in if isLost { net.start() } else { net.stop() } }
+        .onChange(of: net.backs) { askAgain() }
+        // 老页面自己读出来了，说明网好了：不等玩家点「重新加载」
+        .onChange(of: model.liveRun) { _, isLive in if isLive { askAgain() } }
+        .onChange(of: phase) { _, now in if now == .active { net.look() } }
+        .onAppear { if said == .unknown { net.start() } }
+        .onDisappear { net.stop() }
+    }
+
+    /// 开过掷骰的已经在新画面里，那边自己会读；没开过的照旧，不问。
+    private func askAgain() {
+        guard said == .unknown, let ask, L19StoryRunHost.Memory.read(ask.key) == nil else { return }
+        round += 1
     }
 }
 

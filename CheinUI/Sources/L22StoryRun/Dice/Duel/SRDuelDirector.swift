@@ -409,12 +409,11 @@ import SwiftUI
         while let effect = rest.popFirst() {
             let tail = rest
             switch effect {
-            case .requestRoll: ask(limit: SRDieLoop.patience, late: .rollTimedOut) { .receipt(try await $0.roll()) }
-            case .requestReroll: ask(limit: SRDieLoop.patience, late: .rollTimedOut) { .receipt(try await $0.reroll()) }
-            case .acceptResult: ask(limit: 8, late: .networkFailed) { .receipt(try await $0.accept()) }
-            case .submitDeal(let stats): ask(limit: 8, late: .networkFailed) { .dealAccepted(try await $0.submit(stats)) }
-            case .refetchState:   // 正滚着就只等到够八秒为止，不从头再等
-                ask(limit: phase == .rolling ? max(0.1, min(4, SRDieLoop.patience - (clock.now - rollStart))) : 4, late: .networkFailed) { .stateFetched(try await $0.current()) }
+            case .requestRoll: ask(limit: nil) { .receipt(try await $0.roll()) }   // 只要还在路上就一直滚，不设时限
+            case .requestReroll: ask(limit: nil) { .receipt(try await $0.reroll()) }
+            case .acceptResult: ask(limit: 8) { .receipt(try await $0.accept()) }
+            case .submitDeal(let stats): ask(limit: 8) { .dealAccepted(try await $0.submit(stats)) }
+            case .refetchState: ask(limit: phase == .rolling ? nil : 4) { .stateFetched(try await $0.current()) }   // 骰子还滚着，这一问也等到底
 
             case .prompt: prompt()
             case .hold: lift()
@@ -458,7 +457,8 @@ import SwiftUI
     }
 
     /// 问一次服务器。回来得晚的不作废：骰子还在滚、或者已经还到手里，它仍然是这一掷的结果。
-    private func ask(limit: Double, late: SRDuelEvent, _ call: @escaping @MainActor (SRDuelServer) async throws -> SRDuelEvent) {
+    /// limit：几秒没回就当没成；nil 是一直等，请求自己断了、系统的超时到了才算没成。
+    private func ask(limit: Double?, _ call: @escaping @MainActor (SRDuelServer) async throws -> SRDuelEvent) {
         request += 1
         let mine = request, server = self.server
         let old = network
@@ -474,10 +474,11 @@ import SwiftUI
             self.send(event)
         }
         if let old { acts.append(old) }
+        guard let limit else { return }
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(limit))
             guard !Task.isCancelled, let self, mine == self.request else { return }
-            self.send(late)
+            self.send(.networkFailed)
         }
     }
 

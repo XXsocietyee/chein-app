@@ -48,6 +48,14 @@ public struct StoryRunView: View {
     @State private var arriving: (stop: Int, look: StoryWaitLook)?
     /// 正在要提示的那道题，同上。
     @State private var hinting: (stop: Int, look: StoryWaitLook)?
+    /// 只在这一局里听网断没断。
+    @State private var net = StoryNetMonitor()
+    /// 网好了几回，说给停在「没送到」的题听。
+    @State private var netBacks = 0
+    /// 正读着的时候网通了：这一次没读出来就再读一次。
+    @State private var isEnterOwed = false
+    /// 哪一站点「我已到达」时没连上。
+    @State private var cut: Int?
     /// 一共打开过几次题，认得出进度是给哪一次的。
     @State private var turns = 0
     /// 掷完了，倒下去的那一页正在立起来。
@@ -121,8 +129,10 @@ public struct StoryRunView: View {
         guided
         .task(id: isEnded) { await pack() }
         .onChange(of: host.seen) { _, seen in if run != nil, seen != .init(), let placeScope { StorySeenDefaults().save(seen, placeScope) } }
-        .onAppear { posts.isHere = true }
-        .onDisappear { posts.leave(); feel.stop(); buddy?.stage.shutdown() }
+        .onAppear { posts.isHere = true; if store.snapshot != .off { net.start() } }
+        .onChange(of: store.snapshot == .off, initial: true) { _, isPlain in if isPlain { net.stop() } else { net.start() } }
+        .onChange(of: net.backs) { netBack() }
+        .onDisappear { net.stop(); posts.leave(); feel.stop(); buddy?.stage.shutdown() }
     }
     /// 进场盖在最上面，底下那一屏早早备着。
     private var stacked: some View {
@@ -152,7 +162,11 @@ public struct StoryRunView: View {
             try? await Task.sleep(for: .seconds(host.stage == .opening ? 1.1 : 0.2))
             if !Task.isCancelled { isSettled = true }
         }
-        .onChange(of: phase) { _, now in if now == .active, host.stage != .flight { Task { await reload(); host.changed(run) } } }
+        .onChange(of: phase) { _, now in
+            guard now == .active else { return }
+            net.look()
+            if host.stage != .flight { Task { await reload(); host.changed(run) } }
+        }
         .onChange(of: run?.stat) { old, new in if !isRolling, host.cover != .heal { feel.changed(from: old, to: new) } }
         .onChange(of: page.tools?.names, initial: true) { _, names in feel.know(names ?? StoryStatNames(), caps: run?.caps) }
         .onChange(of: host.stage, initial: true) { _, _ in accompany() }
@@ -175,7 +189,9 @@ public struct StoryRunView: View {
 
     private var isEnded: Bool { [.ending, .road, .passport].contains(host.stage) }
     private var isEntering: Bool { launch != nil && !hasEntered }
-    private var isFailed: Bool { !isReading && (store.snapshot == nil || page.chapters.isEmpty) }
+    private var isFailed: Bool { !isReading && isBlank }
+    /// 这一局还没读出来。
+    private var isBlank: Bool { store.snapshot == nil || page.chapters.isEmpty }
 
     private var screens: some View {
         ZStack {
@@ -246,7 +262,23 @@ public struct StoryRunView: View {
         isReading = true
         if store.snapshot == nil { await reload() } else { await source.refresh() }
         isReading = false
+        guard isEnterOwed else { return }
+        isEnterOwed = false
+        if posts.isHere, isBlank { await enter() }
     }
+
+    /// 网从断到通了：整局没读出来就自己再读一次；题停在「没送到」由题自己交。别的不替玩家点，只把「没连上」收掉。
+    private func netBack() {
+        cut = nil
+        switch StoryNetWatch.duty(store.snapshot, isBlank: isBlank) {
+        case .none: break
+        case .enter: if isReading { isEnterOwed = true } else { Task { await enter() } }
+        case .answer: netBacks += 1
+        }
+    }
+    /// 刚才那一下是没连上，不是服务器不收。没开掷骰的主题照旧，不多说。
+    private var isCut: Bool { run != nil && (net.isOff || store.failure == .offline) }
+
     private var placeScope: StoryPlaceScope? { StoryPlaceScope(account: page.account, run: run?.sessionId ?? page.run) }
     /// 正文、这一局、骰子都备好了，飞行才落地。
     private var isReady: Bool { store.snapshot != nil && !page.chapters.isEmpty && (isWarm || run?.phase != .start && run?.phase != .points) }
@@ -458,6 +490,7 @@ public struct StoryRunView: View {
     private func extra(_ stop: StoryStop) -> StoryStopExtra {
         var extra = source.stopExtra(stop)
         if let arriving, arriving.stop == stop.id, arriving.look == .again { extra.detail.delivery = .failed(StoryStopCopy.slow.text(lang)) }
+        if cut == stop.id, arriving == nil { extra.detail.delivery = .failed(StoryNetCopy.cut.text(lang)) }
         guard extra.keepsake == nil, case .done = stop.state else { return extra }
         if let one = keep(stop.id), one.question.body.kind == .story { extra.keepsake = AnyView(QZKeepsake(question: one.question, answer: one.answer, context: QZContext(look: look, palette: palette, pet: pet, reduced: reduced)).environment(\.qzStoryScope, scope)) }
         return extra
@@ -476,6 +509,7 @@ public struct StoryRunView: View {
                          petVisit: { visit, speaks in StoryHostPetVisit(visit: visit, speaks: speaks, pet: pet, pets: pets, reduced: reduced) },
                          // 掉心、得星在外面那一层画，听服务器的数，不听题自己说的
                          feel: { _ in EmptyView() })
+            .environment(\.storyNetBacks, netBacks)
             .environment(\.storyWaitSign, StoryWaitSign(look: hinting.flatMap { $0.stop == one.stop ? $0.look : nil }, ink: Color(bar?.ink ?? skin.ink)))
             .id("\(one.stop)|\(one.ask.question.id)|\(one.turn)")
     }
@@ -487,6 +521,8 @@ public struct StoryRunView: View {
     /// 支线点了就给，不扣东西；主线先用一点幸运换，换到了再照现有接口去看。
     private func hint(_ stop: Int) async -> String? {
         let got = await posts.hints.run("\(stop)", place: { runKey }, keeps: { $0 != nil }, look: { look in hinting = look.map { (stop: stop, look: $0) } }) { await askHint(stop) }
+        // 8 秒没回的按钮上已经写着「再试一次」，这里只说断了的
+        if got != nil, isCut, (got ?? nil) == nil { actions.notice(StoryNetCopy.hint) }
         guard let line = got ?? nil else { return nil }
         // 先给提示，重读放后面
         if stop != 0, run != nil { Task { await store.reload() } }
@@ -663,11 +699,13 @@ public struct StoryRunView: View {
 
     /// 问到没到。等的时候再点不重复发；8 秒没回给「再试一次」，还在路上就接着等那一次。
     private func arrive(_ id: Int) {
+        cut = nil
         Task {
-            _ = await posts.arrivals.run("\(id)", place: { runKey }, keeps: { _ in false }, look: { look in
+            let got = await posts.arrivals.run("\(id)", place: { runKey }, keeps: { _ in false }, look: { look in
                 arriving = look.map { (stop: id, look: $0) }
                 isWorking = look == .sent || look == .waiting
             }) { await source.arrive(id); return true }
+            if got != nil, isCut, StoryHost.step(id, in: chapters) == .arrive { cut = id }
         }
     }
 

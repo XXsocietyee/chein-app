@@ -11,6 +11,7 @@ public final class RunStore {
     @ObservationIgnored private var service: any RunService
     /// 换账号、换局就加一；带着旧数字回来的回应都不要。
     @ObservationIgnored private var epoch = 0
+    @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
 
     /// 没有掷骰的局逐项判题走这里；这个服务不会，就整份交。
     public var nodes: (any NodeCheckService)? { service as? any NodeCheckService }
@@ -19,6 +20,7 @@ public final class RunStore {
 
     public func reset(service: any RunService) {
         epoch += 1; self.service = service; snapshot = nil; busy = nil; failure = nil
+        release()
     }
 
     /// 进来、回到前台、答完题、到站以后都读一次。断网以后也是先读：骰子有结果就演那个，没有就让玩家再扔。
@@ -37,7 +39,19 @@ public final class RunStore {
         busy = nil
         // 两边同时改了：只重新读，不自动重发
         if case .refused(code: "DR_CONFLICT", _) = failure { await reload() }
+        if mine == epoch, busy == nil { release() }
         return true
+    }
+
+    /// 等路上那一件回来；没有就马上回。结果看 `snapshot` 和 `failure`。同一件事再来时等它，不另发。
+    public func settled() async {
+        guard busy != nil else { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+    private func release() {
+        let all = waiting
+        waiting = []
+        all.forEach { $0.resume() }
     }
 
     private func take(_ call: (any RunService) async throws -> RunSnapshot) async {
