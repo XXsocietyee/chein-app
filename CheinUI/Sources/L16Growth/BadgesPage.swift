@@ -564,6 +564,8 @@ struct Badge3DPage: View {
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 6 - CheinRadius.s)
         .contentShape(Rectangle())
         .gesture(rotate, including: phase == "loading" ? GestureMask.subviews : GestureMask.all)
+        // The turn starts away from the screen edges, so the edge swipe back stays the system's.
+        .padding(.horizontal, CheinSpace.sectionTop)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(lang == .en ? "\(badge.name.en), 3D badge" : "\(badge.name.zh)，3D 徽章"))
         .accessibilityValue(Text(showingBack ? CheinCopy(zh: "背面", en: "Back").text(lang) : CheinCopy(zh: "正面", en: "Front").text(lang)))
