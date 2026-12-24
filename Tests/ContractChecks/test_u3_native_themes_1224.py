@@ -107,5 +107,26 @@ class ReadingSizeNeverShrinksText(unittest.TestCase):
         self.assertIn(".environment(\\.dynamicTypeSize, max(typeSize, reading.size))", sheet)
 
 
+def tickets_page():
+    return between(read(L17 + "Topics.swift"), "struct L17TopicTickets: View {", "struct L17TicketCard: Identifiable {")
+
+
+class TicketPlaceTagWraps(unittest.TestCase):
+    """19: at accessibility sizes the topic-tickets place tag sits under the name and wraps."""
+
+    def test_name_and_place_stack(self):
+        page = tickets_page()
+        head = between(page, "private var ticketHead: AnyLayout {", "\n    }")
+        self.assertIn("typeSize.isAccessibilitySize", head)
+        self.assertIn("AnyLayout(VStackLayout(alignment: .leading", head)
+        self.assertIn("AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))", head)
+        row = between(page, "ticketHead {", "`TTK` tickets without copy")
+        self.assertIn("Text(topic.place.text(lang))", row)
+        place = row[row.index("Text(topic.place.text(lang))"):]
+        self.assertNotIn(".fixedSize()", place)
+        self.assertIn(".fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)", place)
+        self.assertIn(".lineLimit(typeSize.isAccessibilitySize ? nil : 1)", place)
+
+
 if __name__ == "__main__":
     unittest.main()

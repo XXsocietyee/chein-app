@@ -3471,6 +3471,13 @@ struct L17TopicTickets: View {
         return L17Copy("\(topic.city.zh) · \(tag.zh)", "\(topic.city.en) · \(tag.en)")
     }
 
+    /// Name and place side by side; stacked at accessibility sizes.
+    private var ticketHead: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+    }
+
     /// `.r2a-tk`: the 22 pt card with the stamp across its top (16:7 folded, 16:9 open), the serif name with the
     /// place and a chevron, and for the open ticket the blurb, four stats and 选择这张.
     private func ticket(_ topic: L17TicketCard, index: Int) -> some View {
@@ -3482,17 +3489,20 @@ struct L17TopicTickets: View {
                         L17TdArt(symbol: topic.symbol, picture: topic.cover, showsSymbol: false)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(topic.title.text(lang))
-                            .font(.cheinSerif(22, relativeTo: .title2))
-                            .fontWeight(.heavy)
-                            .foregroundStyle(CheinPaper.ink)
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(topic.place.text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinPaper.ink2)
-                            .lineLimit(1)
-                            .fixedSize()
+                        // Largest text: the place goes under the name and wraps, so it never runs past the card edge.
+                        ticketHead {
+                            Text(topic.title.text(lang))
+                                .font(.cheinSerif(22, relativeTo: .title2))
+                                .fontWeight(.heavy)
+                                .foregroundStyle(CheinPaper.ink)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(topic.place.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinPaper.ink2)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+                        }
                         // `TTK` tickets without copy stay folded and draw no chevron.
                         if topic.opens {
                             Image(systemName: "chevron.right")
