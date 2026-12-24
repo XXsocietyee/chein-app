@@ -47,7 +47,9 @@ private final class PhoneLinkWire: HTTPTransport {
         let suite = "phone-link-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
-        let endpoint = "https://example.test/phone-link"
+        // One host per harness: the feature flags are cached for the whole process by host, member and epoch
+        // (`PlatformTelemetryFlagCache`, 739400f3f), and every new session starts at the same epoch.
+        let endpoint = "https://example.test/" + suite
         let deployment = try ReviewedAppDeployment(market: .china, baseURL: endpoint, approvedBaseURLs: [.china: [endpoint]],
             verifiedCapabilities: [.domesticChinaPhone], bundleIdentifier: "test.phone.link", realm: "synthetic")
         let vault = PhoneLinkVault(), wire = PhoneLinkWire()
