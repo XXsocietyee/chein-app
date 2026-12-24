@@ -21,6 +21,7 @@ struct CityStampPage: View {
     @EnvironmentObject private var session: L04Session
     @State private var mode: String
     @State private var note = ""
+    @FocusState private var noteFocused: Bool
     @State private var drag: CGSize = .zero
     @State private var armed = false
     @State private var dropTick = 0
@@ -414,7 +415,15 @@ struct CityStampPage: View {
                 .frame(minHeight: CheinSpace.titleToContent + CheinRadius.s, alignment: .top)
                 .foregroundStyle(ink)
                 .tint(ink)
+                // Native behaviour 6: the note is one line; return closes the keyboard instead of starting a new line.
+                .focused($noteFocused)
+                .submitLabel(.done)
                 .onChange(of: note) { old, next in
+                    if let line = L04NoteLine.oneLine(next) {
+                        note = line
+                        noteFocused = false
+                        return
+                    }
                     if seeded && old.isEmpty == false { edited = true }
                     guard next.count > limit else { return }
                     note = String(next.prefix(limit))
@@ -1077,4 +1086,13 @@ private enum L04CityCam {
     static let radius: CGFloat = 22
     static let shutter: CGFloat = 62
     static let close: CGFloat = 32
+}
+
+/// Native behaviour 6: the 城市签 note is one line. A return typed into it (the vertical field takes it as a new line)
+/// closes the keyboard; the answer is the note without it, or nil when there is none.
+enum L04NoteLine {
+    static func oneLine(_ text: String) -> String? {
+        guard text.contains(where: \.isNewline) else { return nil }
+        return String(text.filter { !$0.isNewline })
+    }
 }

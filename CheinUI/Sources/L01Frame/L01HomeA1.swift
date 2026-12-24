@@ -70,6 +70,8 @@ struct HomePage: View {
             .padding(.horizontal, L01A1.side)
             .padding(.top, L01A1.barGap)
         }
+        // Native behaviour 7: the live home reads every part again; the shown page stays while it reads.
+        .refreshable { await pullRefresh() }
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
         .background(CheinPaper.ground.ignoresSafeArea())
         .cheinSheet(isPresented: $citySheet, kind: .tall) {
@@ -534,6 +536,7 @@ struct HomePage: View {
                 .padding(.top, 12)
                 .onChange(of: feedTab) { _, tab in
                     guard !isSample else { return }
+                    model.shownTab = tab
                     Task { await model.loadFeed(tab, more: false) }
                 }
             let cards = isSample ? L01HomeContent.sampleFeed(feedTab) : model.feeds[feedTab]
@@ -608,6 +611,14 @@ struct HomePage: View {
         session.open(card.isActivity ? "activity-detail" : "topic-detail", params: isSample ? [:] : ["id": card.id], fromCard: true)
     }
 
+    /// System pull to refresh. The review host has nothing to read. A read that fails keeps the page and says so once.
+    private func pullRefresh() async {
+        guard !isSample else { return }
+        model.shownTab = feedTab
+        // nil (cancelled or overtaken) says nothing.
+        if await model.refresh(city: cityName, lang: lang) == false { session.toast(L01HomeRefreshCopy.failed) }
+    }
+
     private func retry() {
         retries += 1
         if isSample {
@@ -616,6 +627,10 @@ struct HomePage: View {
             Task { await model.load(city: cityName, lang: lang) }
         }
     }
+}
+
+enum L01HomeRefreshCopy {
+    static let failed = L01PullKeep.refreshFailed
 }
 
 // MARK: - live model
@@ -630,27 +645,46 @@ final class L01HomeModel {
     var feedFailed: [Bool] = [false, false]
     private var nextPage = [1, 1]
     private var busy = [false, false]
+    /// The feed tab on screen (`HomePage.feedTab`); a pull reads the tab shown when its feed part starts.
+    var shownTab = 0
+    /// A tab whose cards are from before the last pull: still shown, read again when it is next shown.
+    private var stale = [false, false]
     /// The newest `load`: an older read that answers later (the first read without a city, then the located city's
     /// read) never writes over a newer one.
     private var generation = 0
 
-    func load(city: String?, lang: CheinLang) async {
+    /// Pull to refresh (native behaviour 7): every part is read again while the page stays as it is. A read that fails
+    /// keeps what is shown and answers false, so the page says 加载失败 once. From the error box it is a plain retry.
+    /// nil: the read was cancelled or overtaken by a newer one (another city, page left); nothing is said then.
+    func refresh(city: String?, lang: CheinLang) async -> Bool? {
+        guard phase == "normal" else {
+            await load(city: city, lang: lang)
+            return true
+        }
+        return await load(city: city, lang: lang, keepShown: true)
+    }
+
+    /// `keepShown`: a pull to refresh; a section, count or the pass that did not come back keeps what was shown, and
+    /// the feed of the tab shown when the feed part starts is replaced only by a page that came back.
+    /// true: it came back; false: it failed; nil: cancelled or overtaken by a newer read.
+    @discardableResult
+    func load(city: String?, lang: CheinLang, keepShown: Bool = false) async -> Bool? {
         generation &+= 1
         let mine = generation
         guard let data = L01Live.provider else {
             phase = "error"
-            return
+            return false
         }
         if content == .empty { phase = "loading" }
         // QA-197: on a signed-in cold launch the first reads can run before the session is ready (the provider answers
         // `.loading`) or be cancelled by it. Wait for readiness instead of showing the error box until 重试.
         var waits = 0
         while !data.l01HomeReady, waits < 40 {
-            if Task.isCancelled { return }
+            if Task.isCancelled { return nil }
             waits += 1
             try? await Task.sleep(nanoseconds: 250_000_000)
         }
-        if Task.isCancelled { return }
+        if Task.isCancelled { return nil }
         async let reco = data.l01HomeSection(.recommended)
         async let near = data.l01HomeSection(.nearby)
         async let month = data.l01Month()
@@ -658,40 +692,87 @@ final class L01HomeModel {
         async let seals = data.l01StampSeals(limit: 12)
         let (recoLoad, nearLoad, monthLoad, countValue) = await (reco, near, month, counts)
         let sealsLoad = await seals
-        if Task.isCancelled || mine != generation { return }
+        if Task.isCancelled || mine != generation { return nil }
         var next = L01HomeContent.empty
         if case .loaded(let rows) = recoLoad { next.reco = rows }
         if case .loaded(let rows) = nearLoad { next.nearby = rows }
         next.unread = countValue.unread
         next.tickets = countValue.tickets
         next.pass = L01HomeContent.pass(month: monthLoad, seals: sealsLoad, city: city, lang: lang)
-        content = next
         // A section that answered `.loading` (cancelled or not yet authorised) is not a failure.
         let failed: Bool = {
             if case .failed = recoLoad, case .failed = nearLoad { return true }
             return false
         }()
+        if keepShown {
+            if failed { return false }
+            var sealsFailed = false
+            if case .failed = sealsLoad { sealsFailed = true }
+            content = L01HomeContent.refreshed(content, with: next, reco: recoLoad, nearby: nearLoad, passFailed: sealsFailed)
+            await refreshFeed(data: data, generation: mine)
+            return true
+        }
+        content = next
         phase = failed ? "error" : "normal"
         nextPage = [1, 1]
         feeds = [[], []]
         await loadFeed(0, more: false)
+        return !failed
+    }
+
+    /// The first page of the feed shown when this part starts; a page that did not come back keeps the cards on
+    /// screen. The other tab keeps its cards and is only marked stale: it reads again when it is next shown, or at
+    /// once when the player switched to it while this page read.
+    private func refreshFeed(data: any L01FrameData, generation mine: Int) async {
+        let tab = shownTab
+        guard feeds.indices.contains(tab), !busy[tab] else { return }
+        busy[tab] = true
+        let result = await data.l01HomeFeed(activities: tab == 1, page: 1)
+        busy[tab] = false
+        if Task.isCancelled || mine != generation { return }
+        switch result {
+        case .loaded(let page):
+            feeds[tab] = page.cards
+            nextPage[tab] = 2
+            feedMore[tab] = page.hasMore
+            feedFailed[tab] = false
+            stale[tab] = false
+        case .empty:
+            feeds[tab] = []
+            feedMore[tab] = false
+            feedFailed[tab] = false
+            stale[tab] = false
+        case .failed, .loading:
+            return
+        }
+        let other = 1 - tab
+        stale[other] = true
+        if shownTab == other { await loadFeed(other, more: false) }
     }
 
     func loadFeed(_ tab: Int, more: Bool) async {
         guard let data = L01Live.provider, !busy[tab] else { return }
-        if !more && !feeds[tab].isEmpty { return }
+        if !more && !feeds[tab].isEmpty && !stale[tab] { return }
         if more && !feedMore[tab] { return }
         busy[tab] = true
         defer { busy[tab] = false }
         let result = await data.l01HomeFeed(activities: tab == 1, page: more ? nextPage[tab] : 1)
         switch result {
         case .loaded(let page):
-            let known = Set(feeds[tab].map(\.id))
-            feeds[tab] += page.cards.filter { !known.contains($0.id) }
+            if more {
+                let known = Set(feeds[tab].map(\.id))
+                feeds[tab] += page.cards.filter { !known.contains($0.id) }
+            } else {
+                // A first page (also a stale tab read again) replaces the list in one step, so it never shows empty.
+                feeds[tab] = page.cards
+            }
+            stale[tab] = false
             nextPage[tab] = (more ? nextPage[tab] : 1) + 1
             feedMore[tab] = page.hasMore
             feedFailed[tab] = false
         case .empty:
+            if !more { feeds[tab] = [] }
+            stale[tab] = false
             feedMore[tab] = false
             feedFailed[tab] = false
         case .failed:
@@ -728,6 +809,27 @@ struct L01HomeContent: Equatable {
     var tickets: Int?
     var reco: [L01LiveHomeCard]
     var nearby: [L01LiveHomeCard]
+
+    /// Native behaviour 7: the content after a pull to refresh. A section that did not come back (failed or still
+    /// loading) keeps its shown rows; a count the server did not send keeps the shown one; a pass whose stamps failed
+    /// to read keeps the shown pass.
+    static func refreshed(_ shown: L01HomeContent, with next: L01HomeContent, reco: CheinLoad<[L01LiveHomeCard]>,
+                          nearby: CheinLoad<[L01LiveHomeCard]>, passFailed: Bool) -> L01HomeContent {
+        var result = next
+        if !Self.cameBack(reco) { result.reco = shown.reco }
+        if !Self.cameBack(nearby) { result.nearby = shown.nearby }
+        result.unread = next.unread ?? shown.unread
+        result.tickets = next.tickets ?? shown.tickets
+        if passFailed { result.pass = shown.pass }
+        return result
+    }
+
+    private static func cameBack(_ load: CheinLoad<[L01LiveHomeCard]>) -> Bool {
+        switch load {
+        case .loaded, .empty: return true
+        case .loading, .failed: return false
+        }
+    }
 
     static let empty = L01HomeContent(
         pass: L01HomePass(kicker: " ", count: nil, total: nil, seals: Array(repeating: L01HomeSeal(glyph: "印", stamped: false), count: 6)),
