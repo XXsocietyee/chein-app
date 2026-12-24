@@ -670,6 +670,8 @@ struct PostDetailView: View {
             .overlay(CheinRadius.continuous(CheinRadius.xs).strokeBorder(CheinPaper.line, lineWidth: 0.5))
             .overlay { L06PostHeartBurst(trigger: burstTicks[index, default: 0]) }
             .contentShape(Rectangle())
+            .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
+            .accessibilityAddTraits(.isButton)
             .onTapGesture(count: 2) {
                 guard likes else { return }
                 burstTicks[index, default: 0] += 1
@@ -683,8 +685,6 @@ struct PostDetailView: View {
                 withTransaction(instant) { showViewer = true }
                 session.bump(.light)
             }
-            .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
-            .accessibilityAddTraits(.isButton)
     }
 
     /// One line; at larger text sizes more lines when one is too narrow, so no icon covers a count.
