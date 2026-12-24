@@ -157,8 +157,11 @@ public struct L03LiveTeam: Identifiable, Equatable, Sendable {
     public let latitude: Double?
     public let longitude: Double?
     public let status: L03LiveTeamStatus
+    /// The activity the team plays (`activityId` of `/api/team/nearby`); nil when the server sends none or 0.
+    /// 去买这场的票 / 去买票 open `activity-detail` with it and are left out without it.
+    public let activityID: String?
 
-    public init(id: String, name: String, sub: CheinCopy, blurb: String, faces: [String], latitude: Double?, longitude: Double?, status: L03LiveTeamStatus) {
+    public init(id: String, name: String, sub: CheinCopy, blurb: String, faces: [String], latitude: Double?, longitude: Double?, status: L03LiveTeamStatus, activityID: String? = nil) {
         self.id = id
         self.name = name
         self.sub = sub
@@ -167,6 +170,10 @@ public struct L03LiveTeam: Identifiable, Equatable, Sendable {
         self.latitude = latitude
         self.longitude = longitude
         self.status = status
+        self.activityID = activityID.flatMap { (raw: String) -> String? in
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty || trimmed == "0" ? nil : trimmed
+        }
     }
 }
 
@@ -204,6 +211,14 @@ public enum L03JoinResult: Equatable, Sendable {
     case failed(message: String)
 }
 
+/// 撤回申请 on a pending team: the server's answer to the reviewed nearby withdraw (the call team pages use).
+public enum L03WithdrawResult: Equatable, Sendable {
+    /// The server confirmed the withdrawal.
+    case withdrawn
+    case signIn
+    case failed(message: String)
+}
+
 // MARK: - Lane protocol
 
 /// Live data for the L03 roam pages (roam-start, roam-map, roam-nearby, official-routes, official-route).
@@ -234,6 +249,10 @@ public protocol L03RoamLiveData: AnyObject {
     func nearbyGate() -> L03NearbyGate
     func nearbyTeams(radiusMeters: Int) async -> CheinLoad<L03LiveNearby>
     func applyToTeam(id: String) async -> L03JoinResult
+    /// True when `withdrawApplication` reaches the server; false hides 撤回申请 (the pending note stays).
+    var canWithdrawApplications: Bool { get }
+    /// 撤回申请 for a pending application to team `teamID`.
+    func withdrawApplication(teamID: String) async -> L03WithdrawResult
 }
 
 // MARK: - Page helpers
@@ -319,4 +338,6 @@ struct L03Picture: View {
 
 extension L03RoamLiveData {
     public func unfinishedWalkMeters() -> Double? { nil }
+    public var canWithdrawApplications: Bool { false }
+    public func withdrawApplication(teamID: String) async -> L03WithdrawResult { .failed(message: "") }
 }

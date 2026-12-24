@@ -277,6 +277,39 @@ import QuestifyCore
         }
     }
 
+    /// 撤回申请: the reviewed nearby withdraw (`NearbyTeamAction.withdraw`, the call `CheinDataL10TeamsLive`
+    /// `withdrawApplication` sends) on the coordinator of this page's last read. Done only on the server's acknowledgement.
+    var canWithdrawApplications: Bool { session?.nearbyTeamSession != nil }
+
+    func withdrawApplication(teamID id: String) async -> L03WithdrawResult {
+        guard let session, session.account != nil else { return .signIn }
+        guard let raw = Int(id), raw > 0,
+              let coordinator = nearbyCoordinator, nearbyOwner == session.teamViewIdentity else {
+            return .failed(message: "")
+        }
+        let teamID = NearbyTeamID(raw)
+        guard let team = coordinator.teams.first(where: { $0.id == teamID }), team.viewerStatus == .pending else {
+            return .failed(message: "")
+        }
+        coordinator.prepare(.withdraw(teamID))
+        guard let review = coordinator.review else {
+            return coordinator.messageKey == "nearby.signIn" ? .signIn : .failed(message: "")
+        }
+        guard coordinator.canSubmit else {
+            coordinator.cancelReview()
+            return .failed(message: "")
+        }
+        await coordinator.confirm(review)
+        switch coordinator.messageKey {
+        case "nearby.acknowledged":
+            return .withdrawn
+        case "nearby.signIn":
+            return .signIn
+        default:
+            return .failed(message: coordinator.serverMessage)
+        }
+    }
+
     private static func team(_ team: NearbyTeam) -> L03LiveTeam {
         let heading: String = NearbyTeamPresentation.heading(team)
         var zhParts: [String] = []
@@ -310,7 +343,9 @@ import QuestifyCore
             faces: Array(faces.prefix(3)),
             latitude: team.latitude,
             longitude: team.longitude,
-            status: status(team)
+            status: status(team),
+            // 去买这场的票: the team's activity, as the L10 nearby rows pass it (0 or absent = none).
+            activityID: team.activityID.flatMap { (id: Int) -> String? in id > 0 ? String(id) : nil }
         )
     }
 
@@ -343,9 +378,12 @@ import QuestifyCore
             }
         ))
         // poi-detail (std-roam-1223): the node from `api/city/nodes/{id}`, the read RoamItemDetailView uses.
-        CheinData.register(L03PlaceDetailData.self, L03PlaceDetailLive { [weak session] poiID in
+        CheinData.register(L03PlaceDetailData.self, L03PlaceDetailLive(read: { [weak session] poiID in
             await L03PlaceDetailRead.read(session: session, poiID: poiID)
-        })
+        }, shop: { [weak session] merchantID in
+            // poi-detail `merchantId` (std-poi-parts-1224): the shop's place, else the public shop.
+            await L03PlaceDetailRead.shop(session: session, merchantID: merchantID)
+        }))
         // poi-detail parts (std-poi-detail-1223): merchant, 我的进度, reviews, entries (CheinDataL03PlaceDetailPartsLive.swift).
         CheinData.register(L03PlaceDetailParts.self, L03PlaceDetailPartsLive(session: session))
         // citynode-code: the server's city-node code (CheinDataL04CityCodeLive.swift), read by poi-detail's 核销码 entry.
@@ -378,6 +416,29 @@ import QuestifyCore
             if error as? APIError == .unauthorized { return .signedOut }
             return .failed
         }
+    }
+
+    /// poi-detail opened by a shop id: `api/city/nodes/merchant/{id}` (player grant, `session.playerGapService`) names
+    /// the shop's node; without one the public shop (`api/merchant/public-detail`, the merchant read of the parts)
+    /// decides between the shop's own page and 找不到. A read that did not answer is `.failed` (重试), never "no place".
+    /// Where this build has no player grant the place read is not offered, so the shop's own page is shown.
+    static func shop(session: AppSession?, merchantID: Int) async -> L03ShopRead {
+        guard let session else { return .failed }
+        guard session.account != nil else { return .signedOut }
+        let node: L03ShopNode
+        if let gap = session.playerGapService {
+            switch await gap.merchantCityNodeRead(merchantID: merchantID) {
+            case .node(let found): node = .node(found.poiID)
+            case .none: node = .none
+            case .signedOut: node = .signedOut
+            case .failed: node = .failed
+            }
+        } else {
+            node = .none
+        }
+        guard node == .none else { return L03ShopRead.decide(node, merchant: nil) }
+        let merchant = await L03PlaceDetailPartsLive(session: session).merchant(id: merchantID)
+        return L03ShopRead.decide(.none, merchant: merchant)
     }
 
     static func place(_ node: RoamNodeDetail) -> L03LivePlaceDetail {

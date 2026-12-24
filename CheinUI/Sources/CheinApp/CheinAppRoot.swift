@@ -149,7 +149,8 @@ enum L03RootParams {
     static func filter(_ id: String, _ params: [String: String]) -> [String: String] {
         let keys: [String]
         switch id {
-        case "poi-detail": keys = ["id", "poiId"]
+        // `merchantId`: a shop id from rows that know only the shop (search, `api/merchant/list`); `id` / `poiId` win.
+        case "poi-detail": keys = ["id", "poiId", "merchantId"]
         case "place-card": keys = placeCardKeys
         case "roam-start", "official-route": keys = ["id"]
         default: return [:]

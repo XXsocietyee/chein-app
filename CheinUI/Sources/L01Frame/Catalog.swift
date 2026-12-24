@@ -6,7 +6,7 @@ public enum L01Frame {
     /// Prototype registration order. Titles and states are copied from `proto/pages`.
     public static let pages: [CheinPageSpec] = [
         CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out", "locate", "privacy", "invite-banner", "cover-missing", "live"]),
-        CheinPageSpec(id: "roam", title: "漫游", states: ["normal", "passport", "passport-loading", "passport-error", "loading", "empty", "error", "city", "fold", "locate", "denied", "no-permission", "loc-error", "recover", "signed-out", "continue", "teams-live", "card-map", "card-teams", "entry-activity", "entry-joined", "entry-team", "entry-place", "entry-sources", "tasks", "map", "paused", "hold", "pace", "pace-far", "pace-done", "pace-err", "pace-sources", "nearby", "event", "event-paused", "footprint", "prompt", "visit", "visit-ok", "multi", "shops", "shops-error", "live", "map-slow", "idle", "map-recover", "offline", "pin-count", "search", "cam", "more", "settings", "clear", "rules", "topic", "checkin", "runner", "place-card", "reward", "arrive", "arrive-err", "arrive-incomplete", "share", "live-tab"]),
+        CheinPageSpec(id: "roam", title: "漫游", states: ["normal", "passport", "passport-loading", "passport-error", "loading", "empty", "error", "city", "fold", "locate", "denied", "no-permission", "loc-error", "recover", "signed-out", "continue", "teams-live", "card-map", "card-teams", "entry-activity", "entry-joined", "entry-team", "entry-place", "entry-sources", "tasks", "map", "paused", "hold", "pace", "pace-far", "pace-done", "pace-err", "pace-sources", "nearby", "event", "event-paused", "footprint", "prompt", "visit", "visit-ok", "multi", "shops", "shops-error", "live", "map-slow", "idle", "map-recover", "offline", "pin-count", "search", "cam", "more", "settings", "clear", "rules", "topic", "checkin", "runner", "place-card", "reward", "arrive", "arrive-err", "arrive-incomplete", "share", "live-tab", "live-signed-out"]),
         CheinPageSpec(id: "clubs", title: "俱乐部", states: ["normal", "loading", "empty", "error", "signed-out", "denied", "refreshing", "merchant", "merchant-empty", "merchant-city", "live"]),
         CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "live"]),
         CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty", "error", "merchant", "merchant-locked", "merchant-error", "publish-error", "live"]),
@@ -192,7 +192,7 @@ struct L01Screen: View {
         if L01LiveSampleRoot.isLiveState(page: id, state: state) {
             // Pictures for 27: the tab's real live view with scripted answers (host state `<tab>@live`; roam, whose
             // `live` is the prototype's walk state, uses `roam@live-tab`).
-            L01LiveSampleRoot(page: id)
+            L01LiveSampleRoot(page: id, guest: state == "live-signed-out")
         } else {
             pageForID
         }
