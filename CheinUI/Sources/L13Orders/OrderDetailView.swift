@@ -289,7 +289,7 @@ struct L13OrderDetailPage: View {
                     }
                     // A pass that has left the wallet shows its 可玩至 in the header instead (`m.pass`).
                     if !walletExpired {
-                        kv(L13ParityCopy.time, order.when.text(lang))
+                        kv(L13ParityCopy.time, whenCopy.text(lang))
                     }
                     if let address = order.address {
                         kv(L13Copy.meeting, address.text(lang)) {
@@ -429,16 +429,19 @@ struct L13OrderDetailPage: View {
         return Text(order.mode.text(lang) + " · ") + Text(org).underline()
     }
 
+    /// The order's time in the page's one day form (`L13PageDate`).
+    private var whenCopy: CheinCopy { L13PageDate.copy(order.when) }
+
     /// The header's time line: the order time, or `可玩至 …` once the pass has left the wallet.
     private var headerWhen: String {
-        guard walletExpired else { return order.when.text(lang) }
+        guard walletExpired else { return whenCopy.text(lang) }
         let until: CheinCopy
         if session.data == nil {
             until = L13Copy.untilDec26
         } else if let value = order.facts?.validUntil?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
             until = CheinCopy(zh: value, en: value)
         } else {
-            return order.when.text(lang)
+            return whenCopy.text(lang)
         }
         return CheinCopy(zh: "\(L13Copy.playUntil.zh) \(until.zh)", en: "\(L13Copy.playUntil.en)\(until.en)").text(lang)
     }
@@ -641,11 +644,19 @@ struct L13OrderDetailPage: View {
         if live == "invoice-blocked" { return .blocked }
         if let server = order.invoice { return server }
         // With a live provider and no server status, a paid order keeps its 申请发票 · 去申请 row (applying for an
-        // order works) but claims no status (`statusKnown`). The fallbacks below are the sample path's (previews /
-        // CheinHost), which would otherwise show a sample invoice on a real order.
-        if session.data != nil { return status == .refunding ? nil : .can }
+        // order works) but claims no status (`statusKnown`), and only where invoices are open for this player
+        // (`invoicesOpen`; else the row would lead to 发票功能暂未开放). The fallbacks below are the sample path's
+        // (previews / CheinHost), which would otherwise show a sample invoice on a real order.
+        if let data = session.data { return Self.liveApplyMode(status: status, invoicesOpen: data.invoicesOpen) }
         if status == .refunding { return .paused }
         if status == .completed { return .issued }
+        return .can
+    }
+
+    /// Live, without a server invoice status: 去申请 for a paid order that is not refunding, only while invoices are
+    /// open for this player; nil means no invoice block.
+    static func liveApplyMode(status: L13OrderStatus, invoicesOpen: Bool) -> L13InvoiceStatus? {
+        guard invoicesOpen, status != .refunding else { return nil }
         return .can
     }
 
@@ -956,10 +967,10 @@ struct L13OrderDetailPage: View {
             return steps
         }
         steps.append(L13TimelineStep(id: "paid", title: order.free ? L13Copy.stepSignedUp : L13Copy.paidOk, time: L13Fixtures.createdOf(order, plus: 1), phase: .done))
-        let start = order.when.zh.components(separatedBy: " – ").first ?? ""
-        let startsWithDigit = start.first?.isNumber == true
+        // Each language from its own half of `whenCopy` (ui-3: no Chinese date in English).
+        let startsWithDigit = L13PageDate.start(whenCopy.zh).first?.isNumber == true
         if live == "in-progress" || live == "done" || walletExpired {
-            let scanned = startsWithDigit ? CheinCopy(zh: start, en: start) : CheinCopy(zh: "12月12日 19:31", en: "Dec 12, 19:31")
+            let scanned = startsWithDigit ? L13PageDate.stepStart(whenCopy) : CheinCopy(zh: "12月12日 19:31", en: "Dec 12, 19:31")
             steps.append(L13TimelineStep(id: "scan", title: L13Copy.stepFirstScan, time: scanned, phase: .done))
         }
         switch status {
@@ -974,18 +985,16 @@ struct L13OrderDetailPage: View {
             steps.append(L13TimelineStep(id: "check", title: L13Copy.supportChecking, time: nil, phase: .current, sub: L13Copy.stepMessageLater))
         case .completed:
             if live == "done" {
-                let end = order.when.zh.components(separatedBy: " – ")
-                let day = (end.first ?? "").components(separatedBy: " ").first ?? ""
-                let stamp = startsWithDigit ? "\(day) \(end.count > 1 ? end[1] : "")" : "12月12日 21:02"
-                steps.append(L13TimelineStep(id: "all", title: L13Copy.stepAllChecked, time: CheinCopy(zh: stamp, en: stamp), phase: .done))
+                let stamp = startsWithDigit ? L13PageDate.stepEnd(whenCopy) : CheinCopy(zh: "12月12日 21:02", en: "Dec 12, 21:02")
+                steps.append(L13TimelineStep(id: "all", title: L13Copy.stepAllChecked, time: stamp, phase: .done))
             } else {
                 steps.append(L13TimelineStep(id: "done", title: L13Copy.stepCompleted, time: CheinCopy(zh: "12月17日 23:40", en: "Dec 17, 23:40"), phase: .done))
             }
         case .inProgress:
             steps.append(L13TimelineStep(id: "play", title: L13Copy.stepPlaying, time: nil, phase: .current))
         default:
-            let day = order.when.zh.components(separatedBy: " ").first ?? ""
-            steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: day.isEmpty ? nil : CheinCopy(zh: day, en: day), phase: .todo))
+            let day = L13PageDate.stepDay(whenCopy)
+            steps.append(L13TimelineStep(id: "show", title: L13Copy.stepMeetUp, time: day.zh.isEmpty ? nil : day, phase: .todo))
         }
         return steps
     }

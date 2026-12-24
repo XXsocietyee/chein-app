@@ -9,6 +9,9 @@ import CheinRoute
 ///   it pushes play-session in its `free` state.
 struct PlayCirclePage: View {
     @EnvironmentObject private var session: L20Session
+    /// The page jumped on once. In the kit's frame it stays under the pushed play: back from it shows this page with
+    /// 打开自由探索 instead of jumping again.
+    @State private var redirected = false
 
     @ViewBuilder var body: some View {
         PlayScreen(largeTitle: "自由探索") {
@@ -56,7 +59,8 @@ struct PlayCirclePage: View {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             if Task.isCancelled { return }
             // `GP.top() === root`: only redirect while this page is still the top screen.
-            guard session.pageID == "play-circle", session.state == "normal", session.sheet == nil, session.dialog == nil else { return }
+            guard session.pageID == "play-circle", session.state == "normal", session.sheet == nil, session.dialog == nil, !redirected else { return }
+            redirected = true
             session.open(CheinLink.to("play-session"), state: "free", params: L20Fid5CircleLink.forward(session.params))
         }
     }

@@ -36,6 +36,8 @@ struct MeetupAlbumPage: View {
     }
 
     @State private var source: MeetupAlbumSource?
+    /// The source takes writes (see `MeetupAlbumSource.writesOpen`).
+    private var writable: Bool { source?.writesOpen ?? false }
     @State private var phase: Phase = .loading
     @State private var album: MeetupAlbum?
     @State private var meetupHint: MeetupAlbumMeetup?
@@ -107,30 +109,22 @@ struct MeetupAlbumPage: View {
         case .loading:
             MeetupAlbumSkeleton()
         case .failed:
-            ContentUnavailableView {
-                Label(CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang), systemImage: "photo.on.rectangle")
-            } description: {
-                if let line = meetupLine { Text(line) }
-            } actions: {
-                Button(CheinCopy(zh: "重试", en: "Try again").text(lang)) { phase = .loading; reloads += 1 }
-                    .buttonStyle(CheinButtonStyle(.primary))
-            }
+            CheinPaperUnavailable(symbol: "photo.on.rectangle",
+                                  title: CheinCopy(zh: "加载失败", en: "Couldn't load").text(lang),
+                                  detail: meetupLine,
+                                  actionTitle: CheinCopy(zh: "重试", en: "Try again").text(lang)) { phase = .loading; reloads += 1 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .notParticipant:
-            ContentUnavailableView {
-                Label(CheinCopy(zh: "只有参加的人能看", en: "Only people who came can see this").text(lang), systemImage: "lock")
-            } description: {
-                if let line = meetupLine { Text(line) }
-            } actions: {
-                Button(CheinCopy(zh: "返回", en: "Back").text(lang)) { session.back() }
-                    .buttonStyle(CheinButtonStyle(.primary))
-            }
+            CheinPaperUnavailable(symbol: "lock",
+                                  title: CheinCopy(zh: "只有参加的人能看", en: "Only people who came can see this").text(lang),
+                                  detail: meetupLine,
+                                  actionTitle: CheinCopy(zh: "返回", en: "Back").text(lang)) { session.back() }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .signedOut:
-            ContentUnavailableView {
-                Label(CheinCopy(zh: "登录后查看相册", en: "Log in to see the album").text(lang), systemImage: "person.crop.circle")
-            } actions: {
-                Button(CheinCopy(zh: "登录", en: "Log in").text(lang)) { session.open("login") }
-                    .buttonStyle(CheinButtonStyle(.primary))
-            }
+            CheinPaperUnavailable(symbol: "person.crop.circle",
+                                  title: CheinCopy(zh: "登录后查看相册", en: "Log in to see the album").text(lang),
+                                  actionTitle: CheinCopy(zh: "登录", en: "Log in").text(lang)) { session.open("login", params: ["back": "meetup-album"]) }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .notOpen:
             ScrollView { CheinUnavailable(actionTitle: CheinCopy(zh: "返回", en: "Back")) { session.back() } }
         case .ready:
@@ -160,7 +154,7 @@ struct MeetupAlbumPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 MeetupAlbumCover(album: album)
                 actions(album)
-                if !album.hidden.isEmpty { hiddenRows(album) }
+                if !album.hidden.isEmpty && writable { hiddenRows(album) }
                 if !album.photos.isEmpty {
                     people(album)
                     MeetupAlbumMosaic(photos: shown, album: album, zoom: zoom, open: { photo in open(photo, in: shown) },
@@ -184,14 +178,16 @@ struct MeetupAlbumPage: View {
     /// 加照片 for everybody; 分享相册 for the host only. There is no save-all: other people's photos can only be looked at.
     private func actions(_ album: MeetupAlbum) -> some View {
         HStack(spacing: CheinRadius.xs) {
-            Button {
-                if remaining > 0 { picking = true } else { limitShown = true }
-            } label: {
-                Label(CheinCopy(zh: "加照片", en: "Add photos").text(lang), systemImage: "plus")
-                    .font(.chein(.body, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+            if writable {
+                Button {
+                    if remaining > 0 { picking = true } else { limitShown = true }
+                } label: {
+                    Label(CheinCopy(zh: "加照片", en: "Add photos").text(lang), systemImage: "plus")
+                        .font(.chein(.body, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                }
+                .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             }
-            .buttonStyle(CheinButtonStyle(.primary, fullWidth: true))
             if album.canShare, !album.photos.isEmpty {
                 Button { pageSheet = .share } label: {
                     Image(systemName: "square.and.arrow.up")
@@ -218,7 +214,7 @@ struct MeetupAlbumPage: View {
                 }
             }
             .padding(.horizontal, CheinSpace.side)
-            .padding(.vertical, 12)
+            .padding(.vertical, CheinFormMetrics.fieldGap)
         }
         .scrollIndicators(.hidden)
         .sensoryFeedback(.selection, trigger: filter)
@@ -226,10 +222,10 @@ struct MeetupAlbumPage: View {
 
     /// The photographer's own hidden photos, one row each with its appeal status; a row opens the notice.
     private func hiddenRows(_ album: MeetupAlbum) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: CheinRadius.xs) {
             ForEach(album.hidden) { item in
                 Button { pageSheet = .hidden(item.id) } label: {
-                    HStack(spacing: 12) {
+                    HStack(spacing: CheinFormMetrics.fieldGap) {
                         MeetupAlbumImage(picture: item.photo.preview, points: 48)
                             .frame(width: 48, height: 48)
                             .clipShape(CheinRadius.continuous(CheinRadius.s))
@@ -257,7 +253,7 @@ struct MeetupAlbumPage: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .padding(.top, 14)
+        .padding(.top, CheinFormMetrics.fieldGap)
     }
 
     @ViewBuilder private func pageSheetView(_ sheet: MeetupAlbumPageSheet) -> some View {
@@ -320,7 +316,7 @@ struct MeetupAlbumPage: View {
 
     @ViewBuilder private func viewer(_ item: MeetupAlbumViewerItem) -> some View {
         if let album {
-            MeetupAlbumViewer(album: album, ids: item.ids, start: item.start, asks: item.asks, fades: !zoomAvailable) { removed, kind in
+            MeetupAlbumViewer(album: album, ids: item.ids, start: item.start, asks: item.asks, fades: !zoomAvailable, writable: writable) { removed, kind in
                 await remove(removed, kind: kind)
             }
             .environmentObject(session)
@@ -361,7 +357,7 @@ struct MeetupAlbumPage: View {
         // A reload that fails keeps the album on screen.
         if hadAlbum, case .failed = result {
             pendingOpen = nil
-            session.say(CheinCopy(zh: "没刷新成功，稍后再试", en: "Couldn't refresh. Try again later"))
+            session.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."))
             return
         }
         switch result {
@@ -514,7 +510,7 @@ struct MeetupAlbumCover: View {
                         .contentTransition(.numericText())
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.side + 2)
+                .padding(.horizontal, CheinSpace.side)
                 .accessibilityElement(children: .combine)
                 .scrollTransition(.animated) { content, phase in
                     content.opacity(phase == .topLeading ? 0 : 1)

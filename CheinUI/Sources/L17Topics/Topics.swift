@@ -202,6 +202,9 @@ struct L17TopicDetail: View {
     @State private var railIn = false
     @State private var selfPlay: L17SelfPlayPage?
     @State private var selfPlayRefusal: CheinCopy?
+    /// Bumped when a 免费开玩 tap finds the flow closed (signed in after the signed-out sale check), so the dock reads
+    /// `l17SelfPlayOpens` again and shows 查看场次 or 暂无场次.
+    @State private var selfPlayChecks = 0
     // US: start without a form, or the pass that opens the route (TopicStart.swift).
     @State private var startRunning = false
     @State private var startFailed = false
@@ -484,10 +487,11 @@ struct L17TopicDetail: View {
         ]
         if runSummary != nil { items.append(L17MenuItem(id: "tdt-history", title: L17Copy("游玩记录", "Run history"))) }
         items += [
-            L17MenuItem(id: "tdt-text", title: L17Copy("文字大小", "Text size")),
-            L17MenuItem(id: "tdt-map", title: L17Copy("查看路线地图", "View the route map")),
-            L17MenuItem(id: "tdt-report", title: L17Copy("举报", "Report"), destructive: true)
+            L17MenuItem(id: "tdt-text", title: L17Copy("文字大小", "Text size"))
         ]
+        // Live: roam-map shows the city map, not this route, so 查看路线地图 is left out.
+        if !liveMode { items.append(L17MenuItem(id: "tdt-map", title: L17Copy("查看路线地图", "View the route map"))) }
+        items.append(L17MenuItem(id: "tdt-report", title: L17Copy("举报", "Report"), destructive: true))
         session.present(.menu(L17Menu(id: "tdt-more", title: nil, items: items)))
     }
 
@@ -673,9 +677,9 @@ struct L17TopicDetail: View {
     private var overlays: some View {
         ZStack {
             if let flip {
-                L17TdChapterFlip(index: flip.index, source: flip.rect, onClose: { self.flip = nil }) {
-                    session.go(CheinLink.to("play-session"))
-                }
+                // Live: play-session reads a real play only with `topicId`, and only a ticket holder has one to play.
+                L17TdChapterFlip(index: flip.index, source: flip.rect, onClose: { self.flip = nil },
+                                 onStart: chapterPlay.map { params -> () -> Void in { session.go(CheinLink.to("play-session"), params: params) } })
                 .id(flip.id)
             }
             if let character {
@@ -725,7 +729,30 @@ struct L17TopicDetail: View {
     /// A live server topic is not for sale (v1 takes no payment). Previews keep the prototype price.
     private var sells: Bool { !liveMode || topic.price == 0 }
 
-    private var freeSelfPlay: Bool { liveMode && L17Live.offersFreeSelfPlay(topicID) }
+    private var liveOffer: L17LiveOffer {
+        _ = selfPlayChecks
+        let id = L17Live.serverID(topicID)
+        return L17LiveOffer.of(
+            freeSelfPlay: liveMode && L17Live.offersFreeSelfPlay(topicID),
+            selfPlayOpens: id.map { L17Live.provider?.l17SelfPlayOpens(topicID: $0) == true } ?? false,
+            hasSessions: liveHasSessions
+        )
+    }
+
+    private var freeSelfPlay: Bool { liveMode && liveOffer == .selfPlay }
+
+    /// 开始这一章: previews push the sample play; live only with a ticket, carrying the topic's id.
+    private var chapterPlay: [String: String]? {
+        if liveMode && !applied { return nil }
+        return L17PlayLink.params(topicLaneID: topicID)
+    }
+
+    private var liveHasSessions: Bool { !(L17LiveCache.tickets[topicID] ?? []).isEmpty }
+
+    /// A live topic with neither open self-play nor a session: the button is off (`L17LiveOffer.none`).
+    private var liveOfferOff: Bool {
+        liveMode && !applied && startOffer == .unchanged && !["sold-out", "ended", "offline"].contains(state) && liveOffer == .none
+    }
 
     private func openSelfPlay() {
         if signedOut {
@@ -737,7 +764,10 @@ struct L17TopicDetail: View {
                 selfPlayRefusal = refusal
                 return
             }
-            session.report(L17Copy("自助开玩暂未开放，请稍后再试", "Self-play isn't open yet. Try again later"))
+            // Closed after all (e.g. this account's role or approval, known only signed in): no 暂未开放 message, the
+            // dock is read again and offers what is there (查看场次, or 暂无场次 off), and sessions open if there are some.
+            selfPlayChecks += 1
+            if liveHasSessions { session.present(.sessionPick) }
             return
         }
         selfPlay = L17SelfPlayPage(id: id, page: page)
@@ -764,16 +794,15 @@ struct L17TopicDetail: View {
         case "ended": return L17Copy("看看其他主题", "See other topics")
         default:
             if startSample == .included { return L17Copy("查看场次", "See sessions") }
-            if freeSelfPlay { return L17Copy("免费开玩", "Play free") }
+            if liveMode { return liveOffer.title }
             if topic.price == 0 { return L17Copy("免费报名", "Sign up free") }
-            if liveMode { return L17Copy("查看场次", "See sessions") }
             return L17Copy("¥\(topic.price) · 购买", "¥\(topic.price) · Buy")
         }
     }
 
     /// Sold out and ended still dock an action (notify me / other topics); a loading prep and a live sold-out
     /// topic disable it.
-    private var ctaOff: Bool { prepMode == "prep-loading" || (liveMode && state == "sold-out" && startOffer == .unchanged) }
+    private var ctaOff: Bool { prepMode == "prep-loading" || (liveMode && state == "sold-out" && startOffer == .unchanged) || liveOfferOff }
 
     private var ctaReason: CheinCopy? {
         switch state {
@@ -803,7 +832,11 @@ struct L17TopicDetail: View {
             if signedOut { session.go(CheinLink.to("login")); return }
             if startSample == .included { session.present(.sessionPick); return }
             if freeSelfPlay { openSelfPlay(); return }
-            // Priced live topics only browse sessions. The session sheet does not check out while live.
+            // Live topics only browse sessions (the session sheet does not check out while live), and only when there is one.
+            if liveMode {
+                if liveOffer == .sessions { session.present(.sessionPick) }
+                return
+            }
             if sells { session.present(topic.price == 0 ? .sessionPick : .buy) }
             else { session.present(.sessionPick) }
         }
@@ -855,20 +888,19 @@ struct L17TopicDetail: View {
             if hasPublisher || topic.rating > 0 {
             HStack(spacing: 16) {
                 if hasPublisher {
+                if liveMode {
+                    // A live publisher is a club or 城瘾官方, read by name only: friend-profile needs a member id, so
+                    // it would only say 没有找到这位玩家. The name stays, without a way in.
+                    publisherLabel
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(L17Copy("发布者 \(topic.author.zh)", "Published by \(topic.author.en)").text(lang)))
+                } else {
                 Button(action: { session.go(CheinLink.to("friend-profile"), params: ["name": topic.author.zh]) }) {
-                    HStack(spacing: 8) {
-                        L17Mark(symbol: "person.fill", picture: L17Pic.avatar)
-                            .frame(width: 24, height: 24)
-                            .clipShape(Circle())
-                        Text(topic.author.text(lang))
-                            .font(.chein(.subhead, weight: .medium))
-                            .foregroundStyle(CheinPaper.ink)
-                    }
-                    .frame(minHeight: CheinHit.minimum)
-                    .contentShape(Rectangle())
+                    publisherLabel
                 }
                 .buttonStyle(L17PressStyle())
                 .accessibilityLabel(Text(L17Copy("发布者 \(topic.author.zh)", "Published by \(topic.author.en)").text(lang)))
+                }
                 }
                 if topic.rating > 0 {
                     HStack(spacing: 6) {
@@ -892,6 +924,21 @@ struct L17TopicDetail: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
+    }
+
+    /// `.r2a-by`: 24 pt avatar and the publisher's name. The read sends no publisher picture, so a live topic shows
+    /// the person glyph instead of the sample face.
+    private var publisherLabel: some View {
+        HStack(spacing: 8) {
+            L17Mark(symbol: "person.fill", picture: liveMode ? nil : L17Pic.avatar)
+                .frame(width: 24, height: 24)
+                .clipShape(Circle())
+            Text(topic.author.text(lang))
+                .font(.chein(.subhead, weight: .medium))
+                .foregroundStyle(CheinPaper.ink)
+        }
+        .frame(minHeight: CheinHit.minimum)
+        .contentShape(Rectangle())
     }
 
     /// The publisher name (avatar + name) shows only with a name; the rating only with a score.
@@ -1371,7 +1418,8 @@ struct L17TopicDetail: View {
     private var detail: some View {
         VStack(alignment: .leading, spacing: 0) {
             // A bought ticket has no sessions to pick (zzz-r2-1219f-a.js `sessions`); its prep row is in 我的旅程.
-            if !applied {
+            // A live topic without sessions has no 场次 section: its row would open an empty sheet.
+            if !applied && (!liveMode || liveHasSessions) {
                 CheinPaperSection(L17Copy("场次", "Sessions").text(lang)) {
                     if !liveMode {
                         Text(L17Copy("本期 \(blocked ? 0 : 40) 张", "\(blocked ? 0 : 40) this period").text(lang))
@@ -1920,6 +1968,9 @@ struct L17TopicDetail: View {
         // Live progress isn't in the topic contract; never light sample stops on a real topic.
         let done = applied && !liveMode ? 2 : 0
         return VStack(alignment: .leading, spacing: 0) {
+            // Live: roam-map reads no topic, so it would show the city map and not this route (ui-3, 12-23): the card
+            // and its 地图 pill are left out. The chapters below keep their own 22 pt top.
+            if !liveMode {
             Button(action: { session.go(CheinLink.to("roam-map"), params: ["topic": L17LiveCache.wireID(topic.id)]) }) {
                 L17TdRouteMap(lit: done)
                     .frame(maxWidth: .infinity)
@@ -1946,12 +1997,14 @@ struct L17TopicDetail: View {
             .padding(.horizontal, CheinPaperMetric.side)
             .padding(.top, 22)
             .accessibilityLabel(Text(L17Copy("打开路线地图", "Open the route map").text(lang)))
+            }
             ForEach(L17Data.chapters) { chapter in
                 Text(chapter.title.text(lang))
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinPaper.ink2)
                     .padding(.horizontal, CheinPaperMetric.side)
-                    .padding(.top, 22)
+                    // Live has no map card above the first chapter: 12 pt more there (ui-3, 12-24).
+                    .padding(.top, liveMode && chapter.id == L17Data.chapters.first?.id ? 34 : 22)
                     .padding(.bottom, 10)
                     .accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
@@ -1977,7 +2030,7 @@ struct L17TopicDetail: View {
                 ? copy.en.replacingOccurrences(of: "About ", with: "").replacingOccurrences(of: " in a straight line", with: "")
                 : copy.zh.replacingOccurrences(of: "直线约 ", with: "")
         }
-        return Button(action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
+        return L17TdStopLink(opens: !liveMode, style: CheinPaperRowPress(), action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
             HStack(spacing: 14) {
                 ZStack {
                     if done {
@@ -2025,7 +2078,6 @@ struct L17TopicDetail: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(CheinPaperRowPress())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(L17Copy("站点 \(number) \(node.name.zh)", "Stop \(number), \(node.name.en)").text(lang)))
         .accessibilityValue(Text(done ? L17Copy("已点亮", "Lit").text(lang) : ""))
@@ -2092,7 +2144,7 @@ struct L17TopicDetail: View {
     }
 
     private func nodeRow(_ node: L17Node, number: Int) -> some View {
-        Button(action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
+        L17TdStopLink(opens: !liveMode, style: L17PressStyle(), action: { session.go(CheinLink.to("poi-detail"), params: ["id": node.id, "name": node.name.zh]) }) {
             HStack(spacing: CheinRadius.s) {
                 Text("\(number)")
                     .font(.chein(.footnote, weight: .heavy))
@@ -2118,9 +2170,26 @@ struct L17TopicDetail: View {
             .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.m))
             .contentShape(Rectangle())
         }
-        .buttonStyle(L17PressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(L17Copy("站点 \(number) \(node.name.zh)", "Stop \(number), \(node.name.en)").text(lang)))
+    }
+}
+
+/// A route stop: pushes poi-detail in previews. poi-detail works live only with the city node's `poiId`, and a live
+/// topic stop carries a topic node id (lane `live-…-ch…-n…`), so it would say 找不到这个节点: there the row is plain.
+private struct L17TdStopLink<Label: View, Style: ButtonStyle>: View {
+    let opens: Bool
+    let style: Style
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        if opens {
+            Button(action: action, label: label)
+                .buttonStyle(style)
+        } else {
+            label()
+        }
     }
 }
 
@@ -2300,8 +2369,7 @@ struct L17SessionSheet: View {
                 if liveTickets.isEmpty {
                     L17EmptyState(
                         symbol: "calendar",
-                        title: L17Copy("场次暂未开放", "Sessions not available yet"),
-                        detail: L17Copy("开放后在这里显示", "Sessions appear here once open"),
+                        title: L17Copy("暂无场次", "No sessions"),
                         compact: true
                     )
                     .frame(maxWidth: .infinity)
@@ -2702,8 +2770,13 @@ struct L17CheckoutSheet: View {
             }
         }
         .navigationDestination(isPresented: $linking) { linkForm }
-        .confirmationDialog(CheinPhoneLinkText.supportHours.text(lang), isPresented: $asksSupport, titleVisibility: .visible) {
-            // No support number reaches this page, so nothing could be copied: the row stays in previews only.
+        .confirmationDialog(supportTitle.text(lang), isPresented: $asksSupport, titleVisibility: .visible) {
+            // The in-app way on, as the phone link of 我的 offers it (L15Account ProfilePhoneLink): 投诉建议 opens the
+            // complaint page. No support number reaches this page, so 复制号码 stays in previews only.
+            Button(CheinPhoneLinkText.feedback.text(lang)) {
+                session.dismissSheets()
+                session.go(CheinLink.to("complaint"))
+            }
             if CheinData.samplesAllowed {
                 Button(CheinPhoneLinkText.copyNumber.text(lang)) { session.report(CheinPhoneLinkText.copied) }
             }
@@ -2711,6 +2784,11 @@ struct L17CheckoutSheet: View {
         #if DEBUG
         .onAppear(perform: seedLink)
         #endif
+    }
+
+    /// Without a number to call the title names no hours (ProfilePhoneLink: 联系我们).
+    private var supportTitle: CheinCopy {
+        CheinData.samplesAllowed ? CheinPhoneLinkText.supportHours : L17Copy("联系我们", "Contact us")
     }
 
     @ViewBuilder private var linkForm: some View {
@@ -2742,7 +2820,9 @@ struct L17CheckoutSheet: View {
 
     private func keepPlaying() {
         session.dismissSheets()
-        session.go(CheinLink.to("play-session"))
+        // Without the topic's id a real play shows 链接已失效; then the sheet only closes and the topic page stays.
+        guard let params = L17PlayLink.params(topicLaneID: session.cart.topicID) else { return }
+        session.go(CheinLink.to("play-session"), params: params)
     }
 
     #if DEBUG
@@ -3138,7 +3218,9 @@ struct L17PrepSheet: View {
                 return
             }
             session.dismissSheets()
-            session.go(CheinLink.to("play-session"))
+            // Live: the topic's id comes along (a real play without one shows 链接已失效).
+            guard let params = L17PlayLink.params(topicLaneID: session.cart.topicID) else { return }
+            session.go(CheinLink.to("play-session"), params: params)
         }
     }
 }
