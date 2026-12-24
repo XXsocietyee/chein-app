@@ -140,7 +140,7 @@ struct L16StatePill: View {
         .cheinHaptic(primary ? .medium : .selection, trigger: taps)
         .cheinHaptic(.success, trigger: done)
         .accessibilityLabel(Text(title))
-        .accessibilityValue(Text(spinning ? "Loading" : ""))
+        .l16LoadingValue(spinning)
     }
 }
 
@@ -213,7 +213,7 @@ struct L16DetailBones: View {
             .padding(.top, CheinRadius.xs / 2)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -230,7 +230,7 @@ struct L16BlockBones: View {
         }
         .padding(.horizontal, CheinSpace.side)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 

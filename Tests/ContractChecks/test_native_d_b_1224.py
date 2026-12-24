@@ -163,6 +163,22 @@ class VoiceOverNamesAndDecoration(unittest.TestCase):
     def test_address_picked_row_is_selected(self) -> None:
         self.assertIn(".accessibilityAddTraits(picked == person.id ? .isSelected : [])", read(L15 / "AddressScreens.swift"))
 
+    def test_l16_loading_is_spoken_in_both_languages(self) -> None:
+        for path in sorted(L16.glob("*.swift")):
+            with self.subTest(path.name):
+                text = read(path)
+                self.assertNotIn('Text("Loading")', text)
+                self.assertNotIn('? "Loading" : ""', text)
+        chrome = read(L16 / "L16Chrome.swift")
+        self.assertIn('let text = CheinCopy(zh: "正在加载", en: "Loading").text(lang)', chrome)
+
+    def test_l16_decoration_hidden(self) -> None:
+        self.assertIn(""".foregroundStyle(CheinColor.textTertiary)
+                        .accessibilityHidden(true)""", read(L16 / "AppealPage.swift"))
+        self.assertIn(""".foregroundStyle(CheinColor.destructive)
+                .accessibilityHidden(true)
+            Text((liveFailure""", read(L16 / "ComplaintPage.swift"))
+
     def test_badge_wall_chevron_hidden(self) -> None:
         text = read(L05 / "AlbumBadges.swift")
         self.assertIn(""".font(.chein(.footnote, weight: .semibold))

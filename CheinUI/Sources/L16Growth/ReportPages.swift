@@ -242,7 +242,7 @@ fileprivate struct L16RepRing: View {
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(reduceMotion ? 0 : turn * 360))
         }
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -496,7 +496,7 @@ fileprivate struct L16RepSkeleton: View {
             withAnimation(CheinMotion.glass.delay(0.3)) { shown = true }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 

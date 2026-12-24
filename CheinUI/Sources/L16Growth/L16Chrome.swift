@@ -707,7 +707,7 @@ struct L16Skeleton: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -735,7 +735,7 @@ struct L16ListSkeleton: View {
             }
         }
         .padding(.horizontal, CheinSpace.side)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -884,7 +884,7 @@ struct L16Spin: View {
                 .rotationEffect(.degrees(reduceMotion ? 0 : turn * 360))
         }
         .frame(width: CheinHit.minimum, height: CheinHit.minimum)
-        .accessibilityLabel(Text("Loading"))
+        .l16LoadingLabel()
     }
 }
 
@@ -1442,5 +1442,33 @@ public struct L16Screen: View {
             default: ReportPage(state: dest.state, target: dest.param)
             }
         }
+    }
+}
+
+/// VoiceOver for a loading placeholder or a busy control, in the player's language (was "Loading" in English only).
+private struct L16LoadingSpeech: ViewModifier {
+    @Environment(\.cheinLang) private var lang
+    /// nil: the element's name is 正在加载; true / false: a value that says 正在加载 only while busy.
+    let busy: Bool?
+
+    func body(content: Content) -> some View {
+        let text = CheinCopy(zh: "正在加载", en: "Loading").text(lang)
+        if let busy {
+            content.accessibilityValue(Text(busy ? text : ""))
+        } else {
+            content.accessibilityLabel(Text(text))
+        }
+    }
+}
+
+extension View {
+    /// The element is a loading placeholder: VoiceOver says 正在加载 / Loading.
+    func l16LoadingLabel() -> some View {
+        modifier(L16LoadingSpeech(busy: nil))
+    }
+
+    /// The control says 正在加载 / Loading as its value while `busy`.
+    func l16LoadingValue(_ busy: Bool) -> some View {
+        modifier(L16LoadingSpeech(busy: busy))
     }
 }

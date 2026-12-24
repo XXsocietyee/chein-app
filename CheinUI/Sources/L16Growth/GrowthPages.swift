@@ -598,7 +598,7 @@ struct LeaderboardPage: View {
                 .padding(.horizontal, CheinSpace.side + 4)
                 .padding(.top, CheinSpace.side + CheinRadius.xs - 2)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Loading"))
+                .l16LoadingLabel()
                 L16GrowListBones()
             }
         case "empty":
