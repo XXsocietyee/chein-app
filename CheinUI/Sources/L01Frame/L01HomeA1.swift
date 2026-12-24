@@ -89,8 +89,11 @@ struct HomePage: View {
         .cheinHaptic(.success, trigger: retries)
         .task {
             guard !isSample else { return }
-            if L01HomeCity.chosen(manualCity) == nil, let data = L01Live.provider {
-                locatedCity = await data.l01LocatedCity()
+            if L01HomeCity.chosen(manualCity) == nil, locatedCity == nil, let data = L01Live.provider,
+               let found = await data.l01LocatedCity() {
+                // The city changes from none to the located one; `onChange(of: cityKey)` reads the page for it.
+                locatedCity = found
+                return
             }
             await model.load(city: cityName, lang: lang)
         }

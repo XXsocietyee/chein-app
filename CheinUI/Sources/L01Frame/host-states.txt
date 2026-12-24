@@ -4,3 +4,9 @@ login@password-error
 login@password-locked
 impact-memory@live
 impact-month@empty-live
+home@live
+roam@live-tab
+clubs@live
+post-feed@live
+template@live
+me@live
