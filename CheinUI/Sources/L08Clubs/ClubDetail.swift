@@ -3559,7 +3559,7 @@ struct ClubDetailPage: View {
                         go("club-event-ops", params: clubParams)
                     }
                 }
-                if fullManager {
+                if fullManager, L08Clubs.offersAIPlan {
                     CheinRow(CheinCopy(zh: "AI 策划", en: "AI planned").text(lang)) {
                         sheet = nil
                         go("club-ai-plan", params: clubParams)

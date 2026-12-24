@@ -31,6 +31,8 @@ struct SettingsScreen: View {
     @State private var passport: L15SettingsPassport? = L15SettingsSource.data == nil ? .prototype : nil
     /// st-update D2: 登录的设备 and 客服记录, hidden until the server offers them.
     @State private var entries = L15SettingsEntries()
+    /// AI 对话记录: what is known about the account's own records.
+    @State private var chatRow = L15SettingsChatRowState()
     /// 登录密码: nil hides the row.
     @State private var loginPassword: L15LoginPasswordStatus?
 
@@ -76,8 +78,9 @@ struct SettingsScreen: View {
                                 AccountRow(title: C("登录的设备", "Signed-in devices"), value: L15SettingsEntries.countText(entries.devices).map { C($0, $0) }, systemImage: "iphone", action: { hub.go(CheinLink.to(L15SettingsEntries.devicesPage)) })
                                     .accessibilityIdentifier("settings.signedInDevices")
                             }
-                            // v1 ships no AI features (AIGC filing): the sample history stays preview-only.
-                            if L15SettingsSource.data == nil {
+                            // A person's own records, also from the mini-program: only for an account that has some, whether
+                            // or not the app offers AI.
+                            if showsChats {
                                 AccountRow(title: C("AI 对话记录", "AI chat history"), systemImage: "sparkles", tint: CheinPaper.discPurple, action: {
                                     hub.pulse(.light)
                                     deck.sheet { AIHistorySheet() }
@@ -171,6 +174,14 @@ struct SettingsScreen: View {
         }
         .task {
             await loadLive()
+        }
+        .task(id: phase == "signed-out") {
+            await loadChatRow()
+        }
+        // After a confirmed delete the row goes when the sheet closes, not while it is open.
+        .onChange(of: deck.layers.isEmpty) { _, closed in
+            guard closed, let live = L15SettingsSource.data else { return }
+            withAnimation(CheinMotion.pop) { chatRow.sheetClosed(last: live.settingsChatsLast) }
         }
         .task(id: phase == "signed-out") {
             let read = await L15SettingsEntriesSource.load()
@@ -381,6 +392,24 @@ struct SettingsScreen: View {
         L15SettingsEntries.shows(offer, signedIn: showsAccountEntry, pageRegistered: L15SettingsEntriesSource.registered(page))
     }
 
+    /// AI 对话记录 (`L15SettingsChatRowState`), never for a guest. Previews without live data show the sample row.
+    private var showsChats: Bool {
+        guard phase != "signed-out" else { return false }
+        guard let live = L15SettingsSource.data else { return CheinData.samplesAllowed }
+        return live.isSignedIn && chatRow.shows
+    }
+
+    private func loadChatRow() async {
+        guard let live = L15SettingsSource.data, live.isSignedIn else {
+            chatRow = L15SettingsChatRowState()
+            return
+        }
+        chatRow = L15SettingsChatRowState(answer: nil, last: live.settingsChatsLast)
+        let answer: L15SettingsChatAnswer = await live.settingsChatsAnswer()
+        guard !Task.isCancelled else { return }
+        withAnimation(CheinMotion.pop) { chatRow.answer = answer }
+    }
+
     private var showsAccountEntry: Bool {
         phase != "signed-out" && phase != "no-permission" && (L15SettingsSource.data?.isSignedIn ?? true)
     }
@@ -559,7 +588,9 @@ private struct AIHistorySheet: View {
     @EnvironmentObject private var hub: AccountHub
     @EnvironmentObject private var deck: LaneDeck
     @Environment(\.laneDismiss) private var dismiss
+    @StateObject private var model = L15SettingsChatModel(source: L15SettingsSource.data?.settingsChats(), samplesAllowed: CheinData.samplesAllowed)
 
+    /// Prototype rows, only drawn in the model's `.sample` phase.
     private var rows: [(CheinCopy, CheinCopy, CheinCopy)] {
         [
             (C("外滩夜行 · 线索助手", "Bund Night Walk · Clue helper"), C("12月10日 21:40 · 6 条对话", "Dec 10 21:40 · 6 messages"), C("打开：外滩夜行 · 线索助手", "Open: Bund Night Walk · Clue helper")),
@@ -571,49 +602,103 @@ private struct AIHistorySheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
-                if hub.aiCleared {
-                    AccountStatus(systemImage: "sparkles", title: C("还没有 AI 对话记录", "No AI chats yet"))
-                } else {
-                    AccountGroup {
-                        ForEach(rows.indices, id: \.self) { index in
-                            AccountRow(title: rows[index].0, subtitle: rows[index].1, systemImage: "sparkles", action: {
-                                hub.say(rows[index].2, haptic: .light)
-                            })
+                switch model.phase {
+                case .loading:
+                    VStack(spacing: AccountMetrics.tight) {
+                        AccountSpinner()
+                        Text(hub.text(C("正在加载…", "Loading…")))
+                            .font(.chein(.footnote))
+                            .foregroundStyle(CheinColor.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, CheinSpace.side)
+                case .failed:
+                    AccountBanner(tone: .failure, text: SupportRequestsCopy.loadFailed, actionTitle: C("重试", "Retry")) {
+                        Task { await model.load() }
+                    }
+                case .empty:
+                    empty
+                case .sample:
+                    if hub.aiCleared {
+                        empty
+                    } else {
+                        AccountGroup {
+                            ForEach(rows.indices, id: \.self) { index in
+                                AccountRow(title: rows[index].0, subtitle: rows[index].1, systemImage: "sparkles", action: {
+                                    hub.say(rows[index].2, haptic: .light)
+                                })
+                            }
+                        }
+                        foot(days: 90)
+                        actions
+                    }
+                case .list(let records):
+                    // Lazy: an account can have thousands of records.
+                    LazyVStack(spacing: 0) {
+                        ForEach(records) { record in
+                            L15SettingsChatRow(record: record)
                         }
                     }
-                    AccountFoot(text: C("AI 生成内容仅供参考，记录保留 90 天", "AI-generated content is for reference only; records kept for 90 days"))
-                        .padding(.top, -CheinSpace.side)
-                    Button(action: exportChats) {
-                        Text(hub.text(C("导出对话记录", "Export chat history")))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.secondaryFill, in: Capsule())
-                    }
-                    .buttonStyle(LanePressStyle())
-                    .padding(.horizontal, CheinSpace.side)
-                    Button {
-                        deck.danger(.clearChats {
-                            withAnimation(CheinMotion.pop) { hub.aiCleared = true }
-                            return nil
-                        })
-                    } label: {
-                        Text(hub.text(C("清除对话记录", "Clear chat history")))
-                            .font(.chein(.body, weight: .semibold))
-                            .foregroundStyle(CheinColor.destructive)
-                            .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
-                            .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
-                    }
-                    .buttonStyle(LanePressStyle())
-                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, 6)
+                    .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .padding(.horizontal, CheinPaper.side)
+                    .privacySensitive()
+                    foot(days: model.retentionDays)
+                    actions
                 }
             }
             .padding(.bottom, CheinSpace.side)
         }
         .cheinSheetBar(hub.text(C("AI 对话记录", "AI chat history")), close: dismiss)
+        .task { await model.load() }
+    }
+
+    private var empty: some View {
+        AccountStatus(systemImage: "sparkles", title: C("还没有 AI 对话记录", "No AI chats yet"))
+    }
+
+    /// The number of days is the server's; without one the second half is left out.
+    private func foot(days: Int?) -> some View {
+        AccountFoot(text: days.map { C("AI 生成内容仅供参考，记录保留 \($0) 天", "AI-generated content is for reference only; records kept for \($0) days") }
+            ?? C("AI 生成内容仅供参考", "AI-generated content is for reference only"))
+            .padding(.top, -CheinSpace.side)
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button(action: exportChats) {
+            Text(hub.text(C("导出对话记录", "Export chat history")))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.secondaryFill, in: Capsule())
+        }
+        .buttonStyle(LanePressStyle())
+        .padding(.horizontal, CheinSpace.side)
+        Button(action: clearChats) {
+            Text(hub.text(C("清除对话记录", "Clear chat history")))
+                .font(.chein(.body, weight: .semibold))
+                .foregroundStyle(CheinColor.destructive)
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+                .background(CheinColor.destructive.opacity(AccountMetrics.dim), in: Capsule())
+        }
+        .buttonStyle(LanePressStyle())
+        .padding(.horizontal, CheinSpace.side)
+    }
+
+    private func clearChats() {
+        deck.danger(.clearChats {
+            guard model.phase == .sample else { return await model.clear() }
+            withAnimation(CheinMotion.pop) { hub.aiCleared = true }
+            return nil
+        })
     }
 
     private func exportChats() {
+        guard model.phase == .sample else {
+            if model.copy() { hub.say(C("内容已复制", "Copied")) }
+            else { hub.say(C("还没有 AI 对话记录", "No AI chats yet"), haptic: .warning) }
+            return
+        }
         let transcript = rows.map { hub.text($0.0) + "\n" + hub.text($0.1) }.joined(separator: "\n\n")
         #if canImport(UIKit)
         UIPasteboard.general.string = transcript

@@ -209,10 +209,12 @@ struct MerchantContentBoundary: View {
             MerchantContentRows(service: service, model: model, rows: s.rows, kind: .player)
         case .npc(let node):
             if s.value == .null { Text("merchant.content.npcUnconfigured") }
-            MerchantContentFields(value: s.value, names: ["name", "avatar", "greeting", "voiceStatus"])
+            MerchantContentFields(value: s.value, names: ["name", "avatar", "greeting"] + (PlayerLaunch.aiFeaturesEnabled ? ["voiceStatus"] : []))
             NavigationLink("merchant.content.saveNPC") { MerchantContentEditView(service: service, query: query, kind: .npc(node)) }
-            NavigationLink("merchant.content.voice") { MerchantContentDocumentView(service: service, query: .voice(nodeID: node)) }
-            NavigationLink("merchant.content.enrollVoice") { MerchantContentEditView(service: service, query: .npc(nodeID: node), kind: .voice(node)) }
+            if PlayerLaunch.aiFeaturesEnabled {
+                NavigationLink("merchant.content.voice") { MerchantContentDocumentView(service: service, query: .voice(nodeID: node)) }
+                NavigationLink("merchant.content.enrollVoice") { MerchantContentEditView(service: service, query: .npc(nodeID: node), kind: .voice(node)) }
+            }
         case .voice: MerchantContentFields(value: s.value, names: ["voiceStatus", "voiceSample"])
         case .game: MerchantContentStationView(service: service, snapshot: s).buttonStyle(.plain)
         case .poster: MerchantContentCodeView(snapshot: s)
