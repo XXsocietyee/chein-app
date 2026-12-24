@@ -898,6 +898,8 @@ struct UserProfileScreen: View {
                     Image(systemName: systemImage)
                         .font(.chein(.body, weight: .semibold))
                         .transition(.scale.combined(with: .opacity))
+                        // The text beside it names the button.
+                        .accessibilityHidden(true)
                 }
                 Text(hub.text(title))
                     .font(.chein(.body, weight: .semibold))

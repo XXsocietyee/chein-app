@@ -152,6 +152,17 @@ class VoiceOverNamesAndDecoration(unittest.TestCase):
         text = read(L05 / "JourneyXmas.swift")
         self.assertIn("[head, L05Format.routeLine(item, lang), item.fit.text(lang)]", text)
 
+    def test_profile_button_icon_hidden(self) -> None:
+        self.assertIn("// The text beside it names the button.\n                        .accessibilityHidden(true)", read(L15 / "UserProfileScreen.swift"))
+
+    def test_follow_search_magnifier_hidden(self) -> None:
+        self.assertIn(""".foregroundStyle(CheinColor.textTertiary)
+                .accessibilityHidden(true)
+            TextField(""", read(L15 / "FollowListScreen.swift"))
+
+    def test_address_picked_row_is_selected(self) -> None:
+        self.assertIn(".accessibilityAddTraits(picked == person.id ? .isSelected : [])", read(L15 / "AddressScreens.swift"))
+
     def test_badge_wall_chevron_hidden(self) -> None:
         text = read(L05 / "AlbumBadges.swift")
         self.assertIn(""".font(.chein(.footnote, weight: .semibold))
