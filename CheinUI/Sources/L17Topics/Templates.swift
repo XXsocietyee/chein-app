@@ -380,7 +380,7 @@ struct L17TemplateDetail: View {
                 session.go("my-projects", params: ["tab": "template"], state: "templates")
             }
         } else if signedOut {
-            L17TplStatusLine(tint: CheinPaper.ink3, word: L17Copy("未登录 · 登录后可以应用和收藏", "Signed out · sign in to use and save"), link: L17Copy("登录", "Sign in")) {
+            L17TplStatusLine(tint: CheinPaper.ink3, word: L17Copy("未登录", "Signed out"), link: L17Copy("登录", "Sign in")) {
                 session.go("login")
             }
         }
