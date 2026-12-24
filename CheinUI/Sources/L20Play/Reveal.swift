@@ -158,7 +158,7 @@ struct StationRevealPage: View {
         if case .unavailable = source {
             CheinUnavailable(actionTitle: L20Copy.both("返回", "Back")) { session.back() }
         } else if loadFailed {
-            StateBox(system: "exclamationmark.triangle", title: "显形设置没加载出来", action: "重试") {
+            StateBox(system: "exclamationmark.triangle", title: "加载失败", action: "重试") {
                 loadFailed = false
                 Task { await load() }
             }

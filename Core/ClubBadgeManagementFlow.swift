@@ -64,7 +64,7 @@ public struct ClubBadgeGrantReview: Equatable, Identifiable {
         // A dispatched UNKNOWN is deliberately not erased on page exit/logout/account switch.
     }
     private func current(_ ticket: UInt64) -> Bool { active && service.isCurrent && generation == ticket && !Task.isCancelled }
-    private func message(_ error: Error) -> String { (error as? ClubBadgeManagementFailure)?.message ?? "读取失败，请检查网络后重试。" }
+    private func message(_ error: Error) -> String { (error as? ClubBadgeManagementFailure)?.message ?? "加载失败，请检查网络后重试。" }
     private func clearManagement() { selectedBadge = nil; members = []; review = nil; pickerOpen = false; memberError = nil }
     private func readJournal() {
         do {

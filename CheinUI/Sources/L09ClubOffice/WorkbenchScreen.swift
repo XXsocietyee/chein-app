@@ -181,7 +181,7 @@ struct WorkbenchScreen: View {
         OfficeStatus(
             symbol: "exclamationmark.triangle",
             title: CheinCopy(zh: "没能进入俱乐部管理", en: "Couldn't open club management"),
-            detail: CheinCopy(zh: "网络开小差了，请稍后重试", en: "Network hiccup. Please try again later"),
+            detail: CheinCopy(zh: "网络异常，请稍后重试", en: "Network error. Please try again later."),
             actionTitle: CheinCopy(zh: "重试进入", en: "Retry"),
             busy: retrying,
             hugAction: true,

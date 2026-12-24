@@ -16,8 +16,8 @@ enum L13StateCopy {
     static let busy = CheinCopy(zh: "加载中…", en: "Loading…")
 
     // order-list / order-detail.
-    static let ordersError = CheinCopy(zh: "订单没有加载出来", en: "Couldn’t load orders")
-    static let orderError = CheinCopy(zh: "订单没有加载出来", en: "Couldn’t load this order")
+    static let ordersError = CheinCopy(zh: "加载失败", en: "Couldn't load")
+    static let orderError = CheinCopy(zh: "加载失败", en: "Couldn't load")
     static let ordersNoPerm = CheinCopy(zh: "当前身份不能查看订单", en: "This account can’t see orders")
     static let ordersEmpty = CheinCopy(zh: "还没有订单", en: "No orders yet")
     static let ordersEmptyDetail = CheinCopy(zh: "报名的路线和活动会出现在这里", en: "Routes and events you join show up here")
@@ -28,11 +28,11 @@ enum L13StateCopy {
     static let ticketsEmptyDetail = CheinCopy(zh: "报名后显示门票", en: "Tickets appear after sign-up")
 
     // coupon-wallet / coupon-detail.
-    static let couponsError = CheinCopy(zh: "优惠券没有加载出来", en: "Couldn’t load coupons")
+    static let couponsError = CheinCopy(zh: "加载失败", en: "Couldn't load")
     static let couponsNoPerm = CheinCopy(zh: "当前身份不能查看这些优惠券", en: "This account can’t see these coupons")
     static let couponsEmpty = CheinCopy(zh: "还没有优惠券", en: "No coupons yet")
     static let couponsEmptyDetail = CheinCopy(zh: "通关和探店会得到商家券", en: "Finish routes to earn shop coupons")
-    static let couponCodeError = CheinCopy(zh: "核销码没加载出来", en: "Code didn’t load")
+    static let couponCodeError = CheinCopy(zh: "核销码加载失败", en: "Couldn't load the code")
     static let couponLoginPending = CheinCopy(zh: "登录状态待确认", en: "Confirm your sign-in")
     static let couponRevoked = CheinCopy(zh: "优惠券已撤销", en: "Coupon withdrawn")
     static let couponRevokedDetail = CheinCopy(zh: "商家已撤回这张券", en: "The shop withdrew this coupon")

@@ -345,7 +345,8 @@ enum ClubDetailR8Route: Hashable, Identifiable {
         case .publish:
             if let session { SessionClubProjectLaunchView(session: session, club: club) }
         case .aiDesign:
-            if let session { SessionClubAIDesignView(session: session, clubID: clubID) }
+            if PlayerLaunch.aiFeaturesEnabled, let session { SessionClubAIDesignView(session: session, clubID: clubID) }
+            else { RouteUnavailableState() }
         case .members:
             if let management {
                 ClubManagementView(clubID: clubID, identity: identity, access: management.access, coordinator: management.coordinator,

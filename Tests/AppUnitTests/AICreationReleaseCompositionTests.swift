@@ -2,9 +2,9 @@ import XCTest
 import Foundation
 @testable import Questify
 
-/// fix/1128c-ai-showcase (brief planning-audit rule: prove it is ON in Release). Every test builds the shipped Release
-/// composition (`RegionalLaunchConfiguration.reviewedDeployment` + `makeComposition`) and checks that the AI creation
-/// services are switched on for the right roles and that the composition transport admits the exact request shapes.
+/// fix/1128c-ai-showcase (prove the switch in Release). Every test builds the shipped Release
+/// composition (`RegionalLaunchConfiguration.reviewedDeployment` + `makeComposition`) and checks that no AI creation service
+/// is on (`PlayerLaunch.aiFeaturesEnabled`), and that the reviewed table behind the switch keeps its roles and shapes.
 /// Offline: the wire only records.
 @MainActor final class AICreationReleaseCompositionTests: XCTestCase {
     static let base = "https://ai-showcase-1128c.example.test"
@@ -60,23 +60,37 @@ import Foundation
         return Set((configuration?.routes[feature] ?? []).map(\.path))
     }
 
-    func testReleaseCompositionSwitchesOnThemeDraftAndQuotaForPlayersAndClubs() throws {
+    private func reviewedPaths(role: String, _ feature: BusinessRuntimeFeature) throws -> Set<String> {
+        let routes = AICreationReleaseApprovals.routes(baseURL: try XCTUnwrap(URL(string: Self.base)), role: role, enabled: true)
+        return Set((routes[feature] ?? []).map(\.path))
+    }
+
+    /// Version 1.0 has no AI features: the shipped composition grants none of them to anyone.
+    func testReleaseCompositionGrantsNoAICreation() throws {
+        XCTAssertFalse(PlayerLaunch.aiFeaturesEnabled)
         let root = try release()
         for role in ["player", "club"] {
-            XCTAssertEqual(try routePaths(root, role: role, .publishingAITheme),
-                           ["api/ai/theme/draft/prepare", "api/ai/theme/draft/execute"], role)
-            XCTAssertEqual(try routePaths(root, role: role, .publishingAIQuota), ["api/ai/theme/draft/quota"], role)
+            for feature in [BusinessRuntimeFeature.publishingAIQuota, .publishingAITheme, .publishingAIClub, .publishingAITemplate, .publishingAISafety] {
+                XCTAssertTrue(try routePaths(root, role: role, feature).isEmpty, "\(role) \(feature)")
+            }
         }
     }
 
-    func testReleaseCompositionSwitchesOnClubDesignTemplateFillAndSafetyForClubs() throws {
-        let root = try release()
-        XCTAssertEqual(try routePaths(root, role: "club", .publishingAIClub), ["api/ai/club/design"])
-        XCTAssertEqual(try routePaths(root, role: "club", .publishingAITemplate), ["api/ai/template/fill"])
-        XCTAssertEqual(try routePaths(root, role: "club", .publishingAISafety), ["api/ai/safety/precheck"])
+    func testReviewedTableHasThemeDraftAndQuotaForPlayersAndClubs() throws {
+        for role in ["player", "club"] {
+            XCTAssertEqual(try reviewedPaths(role: role, .publishingAITheme),
+                           ["api/ai/theme/draft/prepare", "api/ai/theme/draft/execute"], role)
+            XCTAssertEqual(try reviewedPaths(role: role, .publishingAIQuota), ["api/ai/theme/draft/quota"], role)
+        }
+    }
+
+    func testReviewedTableHasClubDesignTemplateFillAndSafetyForClubs() throws {
+        XCTAssertEqual(try reviewedPaths(role: "club", .publishingAIClub), ["api/ai/club/design"])
+        XCTAssertEqual(try reviewedPaths(role: "club", .publishingAITemplate), ["api/ai/template/fill"])
+        XCTAssertEqual(try reviewedPaths(role: "club", .publishingAISafety), ["api/ai/safety/precheck"])
         // The backend `gateRole` blocks players on these three, so players get no grant (no dead call).
         for feature in [BusinessRuntimeFeature.publishingAIClub, .publishingAITemplate, .publishingAISafety] {
-            XCTAssertTrue(try routePaths(root, role: "player", feature).isEmpty, "\(feature)")
+            XCTAssertTrue(try reviewedPaths(role: "player", feature).isEmpty, "\(feature)")
         }
     }
 
@@ -88,16 +102,16 @@ import Foundation
     }
 
     func testEveryGrantedRouteIsAcceptedByItsFeatureCatalog() throws {
-        let root = try release()
-        for feature in AICreationReleaseApprovals.features(role: "club") {
-            let configuration = try XCTUnwrap(root.sessionDependencies(try context(root, role: "club")).businessConfiguration)
-            for route in configuration.routes[feature] ?? [] {
+        let routes = AICreationReleaseApprovals.routes(baseURL: try XCTUnwrap(URL(string: Self.base)), role: "club", enabled: true)
+        XCTAssertEqual(Set(routes.keys), Set(AICreationReleaseApprovals.features(role: "club", enabled: true)))
+        for feature in AICreationReleaseApprovals.features(role: "club", enabled: true) {
+            for route in routes[feature] ?? [] {
                 XCTAssertTrue(feature.accepts(route), "\(feature) \(route.path)")
             }
         }
     }
 
-    func testCompositionTransportAdmitsTheExactAIRequests() throws {
+    func testNoAIRequestIsAdmittedAndTheReviewedShapesStayExact() throws {
         let root = try release()
         let baseURL = try XCTUnwrap(URL(string: Self.base))
         let requests: [(String, String?)] = [
@@ -111,17 +125,19 @@ import Foundation
         let ctx = try context(root, role: "club")
         let grant = try XCTUnwrap(root.playerWriteGrant(ctx))
         for (path, body) in requests {
-            XCTAssertTrue(ReviewedProductionFormMutationRoute.acceptsPlayerWrite(try post(path, body: body), baseURL: baseURL,
+            let request = try post(path, body: body)
+            XCTAssertFalse(ReviewedProductionFormMutationRoute.acceptsPlayerWrite(request, baseURL: baseURL,
                 token: Self.token, context: ctx, grant: grant), path)
+            XCTAssertEqual(AICreationReleaseApprovals.decision(relative: path, method: "POST", request: request, enabled: true), true, path)
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + path), path)
         }
         var get = try post("api/ai/club/design", body: #"{"idea":"x"}"#)
         get.httpMethod = "GET"
-        XCTAssertFalse(ReviewedProductionFormMutationRoute.acceptsPlayerWrite(get, baseURL: baseURL, token: Self.token, context: ctx, grant: grant))
-        XCTAssertFalse(ReviewedProductionFormMutationRoute.acceptsPlayerWrite(try post("api/ai/club/design", body: nil),
-            baseURL: baseURL, token: Self.token, context: ctx, grant: grant), "a creator AI call is a JSON object")
-        XCTAssertFalse(ReviewedProductionFormMutationRoute.acceptsPlayerWrite(try post("api/ai/theme/draft/quota", body: #"{"x":1}"#),
-            baseURL: baseURL, token: Self.token, context: ctx, grant: grant), "the quota read has no body")
+        XCTAssertEqual(AICreationReleaseApprovals.decision(relative: "api/ai/club/design", method: "GET", request: get, enabled: true), false)
+        XCTAssertEqual(AICreationReleaseApprovals.decision(relative: "api/ai/club/design", method: "POST",
+            request: try post("api/ai/club/design", body: nil), enabled: true), false, "a creator AI call is a JSON object")
+        XCTAssertEqual(AICreationReleaseApprovals.decision(relative: "api/ai/theme/draft/quota", method: "POST",
+            request: try post("api/ai/theme/draft/quota", body: #"{"x":1}"#), enabled: true), false, "the quota read has no body")
     }
 
     func testSafetyRuntimeTransportAcceptsOnlyTheBackendDTO() throws {

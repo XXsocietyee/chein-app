@@ -27,6 +27,10 @@ import UIKit
 
     var isSignedIn: Bool { session.isSignedIn }
 
+    func settingsChats() -> L15SettingsChatSource { L15SettingsChatsLive(session: session) }
+    func settingsChatsAnswer() async -> L15SettingsChatAnswer { await L15SettingsChatsLive(session: session).answer() }
+    var settingsChatsLast: Bool? { L15SettingsChatsLive.last(session) }
+
     /// 我的申诉 / 我的举报 read only through supplied leases (L16GrowthLive.appeals / reports); without one they cannot load.
     func settingsHelpAvailable(_ route: String) -> Bool {
         switch route {

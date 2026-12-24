@@ -54,7 +54,7 @@ class K40AIContracts(unittest.TestCase):
         self.assertLess(body.index("if PlayerLaunch.aiCreationEnabled"), body.index('accessibilityIdentifier("publishModes.ai")'))
         self.assertLess(body.index('accessibilityIdentifier("publishModes.ai")'), body.index('accessibilityIdentifier("publishModes.pro.freeExplore")'))
         launch = read("Core/PlayerLaunch.swift")
-        self.assertIn("public static let aiCreationEnabled = false", launch)
+        self.assertIn("public static let aiCreationEnabled = aiFeaturesEnabled && false", launch)
 
     def test_play_init_order_and_merchant_ai_stay_gated(self):
         leases = read("App/ReviewedPlayerWriteLeases.swift")
