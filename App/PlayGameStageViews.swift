@@ -176,12 +176,14 @@ extension EnvironmentValues {
         appLocalized("playkit.issue.subtleLabel", locale: locale)
     }
     var body: some View {
-        if PlayStageAnalyticsGate.enabled {
+        // No client (no usage consent): nothing could be sent, so no menu. 已记录 only when the report was taken.
+        if PlayStageAnalyticsGate.enabled, analytics != nil {
             Menu {
                 ForEach(PlayStageIssueKind.allCases, id: \.self) { kind in
                     Button(LocalizedStringKey(kind.labelKey)) {
-                        PlayStageAnalytics.track(analytics, .stageIssueReport, nodeID: nodeID, kit: kit, issueKind: kind)
-                        recorded = "playkit.issue.recorded"
+                        if PlayStageAnalytics.track(analytics, .stageIssueReport, nodeID: nodeID, kit: kit, issueKind: kind) {
+                            recorded = "playkit.issue.recorded"
+                        }
                     }
                 }
             } label: {

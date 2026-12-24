@@ -7,6 +7,8 @@ import SwiftUI
     var unsupportedPhotoSubtype = false
     let interaction: PlayDeviceInteraction
     let onEvidence: (PlayCompletionEvidence, PlayInteractionContext?) -> Void
+    /// 刷新 under 本站暂时无法完成 (reads the play again); nil draws the text alone.
+    var onRefresh: (() -> Void)? = nil
     private var kind: PlayDeviceKind? {
         switch task { case .scan, .merchantScan: return .scan
         case .arrive: return .location
@@ -71,8 +73,15 @@ import SwiftUI
                     else { PlayExperienceIssueView(issue: issue) }
                 }
                 Button("playx.cancel", role: .cancel) { model.cancel() }
-            } else if task == .merchantVerify { Text("playx.merchant.consentGate") }
-            else { Text("playx.unsupported") }
+            } else {
+                // Merchant verification and task types this app cannot run: no 暂不可用 / 暂不支持 dead end.
+                Text("playx.stop.cannotComplete").accessibilityIdentifier("playx.stop.cannotComplete")
+                if let onRefresh {
+                    CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") { onRefresh() }
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("playx.stop.refresh")
+                }
+            }
         }.onDisappear { model.cancel() }
     }
 }

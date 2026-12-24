@@ -541,6 +541,27 @@ import UIKit
         transport.playReadConfiguration = { _ in nil }; wire.finish(unauthorized: true)
         do { _ = try await task.value; XCTFail() } catch is CancellationError {} catch { XCTFail("Unexpected error: \(error)") }
     }
+
+    /// games-1224: a stop's sound button only for an address that can play; never a tap that does nothing.
+    func testStopSoundButtonOnlyForAPlayableAddress() {
+        XCTAssertTrue(NodeNarrationAVPlayer.playable(" https://cdn.example/a.mp3 "))
+        XCTAssertFalse(NodeNarrationAVPlayer.playable("http://cdn.example/a.mp3"))
+        XCTAssertFalse(NodeNarrationAVPlayer.playable("/audio/a.mp3"))
+        XCTAssertFalse(NodeNarrationAVPlayer.playable(""))
+    }
+
+    /// games-1224: 等待处理 only before a decision; a failed read says 加载失败, never 正在查看….
+    func testGuardAppealTextsFollowTheServerState() {
+        XCTAssertTrue(PlayGuardAppealSection.awaitsDecision(nil))
+        XCTAssertTrue(PlayGuardAppealSection.awaitsDecision("SUBMITTED"))
+        XCTAssertTrue(PlayGuardAppealSection.awaitsDecision("REVIEWING"))
+        XCTAssertFalse(PlayGuardAppealSection.awaitsDecision("REJECTED"))
+        XCTAssertFalse(PlayGuardAppealSection.awaitsDecision("WITHDRAWN"))
+        XCTAssertFalse(PlayGuardAppealSection.awaitsDecision("ACCEPTED"))
+        XCTAssertEqual(PlayGuardAppealSection.readKey(.readFailed), "guard.readFailed")
+        XCTAssertEqual(PlayGuardAppealSection.readKey(.originMismatch), "guard.originMismatch")
+        XCTAssertEqual(PlayGuardAppealSection.readKey(nil), "guard.reading")
+    }
 }
 
 @MainActor private final class PlayReadVault: AppTokenStorage {
