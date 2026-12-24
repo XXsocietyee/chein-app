@@ -360,8 +360,19 @@ struct PostComposeView: View {
                     placePicker = true
                 }
             },
-            CheinPopupAction(CheinCopy(zh: "关联活动", en: "Link an activity").text(lang)) { sheet = .activity },
-            CheinPopupAction(CheinCopy(zh: "发到俱乐部", en: "Post to a club").text(lang)) { sheet = .club }
+            // The same wait: a sheet presented while the ⋯ menu is still closing is dropped (QA-390).
+            CheinPopupAction(CheinCopy(zh: "关联活动", en: "Link an activity").text(lang)) {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    sheet = .activity
+                }
+            },
+            CheinPopupAction(CheinCopy(zh: "发到俱乐部", en: "Post to a club").text(lang)) {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    sheet = .club
+                }
+            }
         ]
     }
 
