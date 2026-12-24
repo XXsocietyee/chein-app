@@ -105,5 +105,16 @@ class ShelfRefreshNeedsAnAnswer(unittest.TestCase):
             self.assertIn(f'if !(refresh && {phase} == "normal") {{ {phase} = "error" }}', self.page)
 
 
+class PassOrderAssistantOpensSupport(unittest.TestCase):
+    """L12-2: 联系城瘾小助手 and 审核 · 城瘾小助手 on a live order open complaint, never the missing chat."""
+
+    def test_live_order_opens_complaint(self):
+        page = read(L12 + "OrderScreen.swift")
+        self.assertEqual(page.count('CheinLink.to("im-chat")'), 1)
+        helper = between(page, "private func openAssistant() {", "/// `.r2-cta`")
+        self.assertIn('if feed != nil {\n            session.open(CheinLink.to("complaint"))', helper)
+        self.assertGreaterEqual(page.count("openAssistant()"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
