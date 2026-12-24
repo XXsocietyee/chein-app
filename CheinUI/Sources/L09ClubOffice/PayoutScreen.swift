@@ -313,7 +313,7 @@ struct PayoutScreen: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(CheinCopy(zh: "正在绑定", en: "Linking").text(lang)))
                     .transition(.opacity)
-            } else if mode != "bound" && mode != "unbind-failed" {
+            } else if mode != "bound" && mode != "unbind-failed", liveStatus == nil || live?.l09PayoutBindOpen == true {
                 CheinButton(
                     mode == "paused"
                         ? CheinCopy(zh: "重新绑定", en: "Link again").text(lang)
