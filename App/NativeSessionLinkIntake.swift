@@ -137,7 +137,7 @@ enum NativeSessionLinkPage {
     /// 城瘾玩法, a guide article and 我的举报 have live CheinUI pages; the link opens those instead of the older screens.
     /// The special rules below (guide, reports, place, challenge, club keys) come first; every other page asks the
     /// one table.
-    static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
+    @MainActor static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
         switch link.page {
         case "subpackageA/pages/infomation/infomation": return CheinOpenRequest(page: "info-guide")
         case "subpackageA/pages/infomationdetail/infomationdetail":
@@ -172,7 +172,7 @@ enum NativeSessionLinkPage {
     /// links-native-1224: the scan page and every other caller of the entry sheet ask this first. A content code opens
     /// its native page, a reviewed page its table page, a team code (signed in) 我的队伍 with its invitation; nil keeps
     /// the caller's landing (badge, merchant home, a team code for a guest, a page with no native page).
-    static func request(_ intent: NativeEntryIntent) -> CheinOpenRequest? {
+    @MainActor static func request(_ intent: NativeEntryIntent) -> CheinOpenRequest? {
         switch intent {
         case .content(let target): return request(target)
         case .miniProgramPage(let link): return request(link)
