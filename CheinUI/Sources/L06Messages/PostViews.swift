@@ -28,7 +28,10 @@ struct PostDetailView: View {
     @State private var draft = ""
     @State private var replies: [ThreadReply] = []
     @State private var legacy: [L06Comment] = []
+    /// The picture viewer, a full-screen cover over the page and its bar (audit 10).
     @State private var showViewer = false
+    /// What a viewer control does once the cover has gone (转发, 举报): never a second presentation on the cover.
+    @State private var afterViewer: (() -> Void)?
     @State private var viewerIndex = 0
     @State private var replyID: String?
     @State private var replyDraft = ""
@@ -48,6 +51,9 @@ struct PostDetailView: View {
     @ObservedObject private var blocked = CheinBlocked.shared
     /// Live data answered for a guest: the read needs sign-in, or the post loaded but replies need sign-in.
     @State private var liveGuest = false
+    /// 编辑 / 引用 / 展开编辑: the editor as a system sheet over this page, as the frame presents a new post. Its own lane,
+    /// so 取消 asks 保存草稿 / 不保存 and the swipe down keeps typed text; the page under it stays.
+    @State private var editor: L06EditorRequest?
     @FocusState private var writing: Bool
 
     private var showsThreads: Bool {
@@ -79,12 +85,22 @@ struct PostDetailView: View {
         }
         .animation(CheinMotion.push, value: phase)
         .onAppear(perform: load)
+        .sheet(item: $editor, onDismiss: rereadAfterEdit) { request in
+            // A system sheet starts a new presentation: the editor's lane owns its stack, never the page under the sheet.
+            L06MessagesScreen(pageID: "post-compose", params: request.params)
+                .cheinOwnsNavigation()
+        }
+        .fullScreenCover(isPresented: $showViewer, onDismiss: runAfterViewer) {
+            L06PostViewer(count: viewerCount, index: $viewerIndex, close: { closeViewer() }, forward: canShare ? { afterViewer = { stageShare() } } : nil, more: { viewerMore() }, paths: viewerPaths)
+                .environmentObject(session)
+                .presentationBackground(.clear)
+        }
         // Signing in or out: likes, own posts and the reply field belong to the person.
         .onChange(of: me != nil) {
             guard let liveID else { return }
             Task { @MainActor in await loadLive(liveID) }
         }
-        .l06EdgeBack()
+        // No hand-made edge drag here: the system back swipe (or the frame's) is the only one (audit 2).
         .cheinShareSheet(isPresented: $liveSharing) {
             if let share = liveShare {
                 CheinShareSheet(name: share.name, text: share.text, link: share.link, onCopied: {
@@ -96,10 +112,6 @@ struct PostDetailView: View {
         .overlay {
             L06DragSheet(isPresented: replyPresented) { replySheet }
             L06DragSheet(isPresented: $showShare) { L06ShareSurface { showShare = false } }
-            if showViewer {
-                L06PostViewer(count: viewerCount, index: $viewerIndex, close: { showViewer = false }, forward: canShare ? { stageShare() } : nil, more: { viewerMore() }, paths: viewerPaths)
-                    .transition(.opacity)
-            }
             L06MotionChrome(menu: $motionMenu, dialog: $motionDialog)
         }
     }
@@ -234,6 +246,10 @@ struct PostDetailView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            // A live post reads again on pull (audit 21); the sample post has nothing to read.
+            .refreshable {
+                if let liveID { await loadLive(liveID, keepShown: true) }
+            }
             LinearGradient(colors: [CheinPaper.ground.opacity(0), CheinPaper.ground.opacity(0.6), CheinPaper.ground.opacity(0.92)], startPoint: .top, endPoint: .bottom)
                 .frame(height: CheinSpace.rowHeight + CheinSpace.titleToContent * 2)
                 .frame(maxWidth: .infinity)
@@ -441,6 +457,8 @@ struct PostDetailView: View {
                     .font(.chein(.body))
                     .foregroundStyle(CheinPaper.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                    // The long-press menu (复制 / 举报 / 删除) as a VoiceOver action (audit 18).
+                    .accessibilityAction(named: Text(CheinCopy(zh: "更多操作", en: "More actions").text(lang))) { replyMenu(reply) }
                 if livePost == nil {
                     HStack(spacing: 0) {
                         Button { likeReply(reply.id) } label: {
@@ -659,7 +677,10 @@ struct PostDetailView: View {
             }
             .onTapGesture {
                 viewerIndex = index
-                withAnimation(CheinMotion.push) { showViewer = true }
+                // The viewer fades in by itself, as before; the cover only takes the screen.
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) { showViewer = true }
                 session.bump(.light)
             }
             .accessibilityLabel(Text(CheinCopy(zh: "查看大图", en: "View full-size image").text(lang)))
@@ -691,6 +712,9 @@ struct PostDetailView: View {
         }
         .buttonStyle(L06ChannelViewsPressStyle())
         .accessibilityLabel(Text(CheinCopy(zh: "赞", en: "Like").text(lang)))
+        // VoiceOver reads the count and whether the player liked the post (audit 17).
+        .accessibilityValue(Text(countText(likeCount)))
+        .accessibilityAddTraits(liked ? .isSelected : [])
     }
 
     private var replyAct: some View {
@@ -1135,15 +1159,26 @@ struct PostDetailView: View {
         revealReplies()
     }
 
+    /// After 编辑 the page reads the post again, so it shows the saved text. The shown post stays while it reads.
+    private func rereadAfterEdit() {
+        guard let liveID else { return }
+        Task { @MainActor in await loadLive(liveID, keepShown: true) }
+    }
+
     // MARK: - Live data
 
-    private func loadLive(_ id: Int) async {
+    /// `keepShown` (pull to refresh): the post on screen stays after a failed read, with one line 刷新失败，请重试.
+    private func loadLive(_ id: Int, keepShown: Bool = false) async {
         guard let data = L06Live.data else { return }
         let community = context["generation"] != "legacy"
         let result: L06LivePostRead = await data.postDetail(id: id, community: community)
         guard liveID == id else { return }
         switch result {
         case .failed(let failure):
+            if keepShown, livePost != nil, failure == .network {
+                session.toast("刷新失败，请重试", "Couldn't refresh. Try again", haptic: .warning)
+                return
+            }
             let next: String
             switch failure {
             case .missing: next = "missing"
@@ -1164,8 +1199,11 @@ struct PostDetailView: View {
             liked = detail.post.liked
             reposted = false
             following = false
-            appeared = false
+            // A pull keeps the replies in place; a first read reveals them.
+            if !keepShown { appeared = false }
             replies = rows
+            // The reply being answered is kept by its id; if a read dropped it, nothing is chosen.
+            if let replyTarget, !rows.contains(where: { $0.id == replyTarget }) { self.replyTarget = nil }
             let next: String
             if detail.commentsFailed && rows.isEmpty {
                 next = "comments-error"
@@ -1479,15 +1517,29 @@ struct PostDetailView: View {
         ].compactMap { $0 })
     }
 
-    private func viewerMore() {
-        stageMenu(nil, items: [
+    /// The viewer's ⋯ items. The viewer shows them itself, on the cover.
+    private func viewerMore() -> [L06MenuItem] {
+        [
             CheinData.samplesAllowed ? L06MenuItem("保存图片", "Save image", action: { session.toast("已保存到相册", "Saved to Photos") }) : nil,
             CheinData.samplesAllowed ? L06MenuItem("识别图中二维码", "Scan QR code in image", action: { session.toast("未识别到二维码", "No QR code detected", haptic: .warning) }) : nil,
             L06MenuItem("举报", "Report") {
-                showViewer = false
-                report(postTarget)
+                afterViewer = { report(postTarget) }
+                closeViewer()
             }
-        ].compactMap { $0 })
+        ].compactMap { $0 }
+    }
+
+    /// The viewer has faded out: the cover goes without a second animation.
+    private func closeViewer() {
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { showViewer = false }
+    }
+
+    private func runAfterViewer() {
+        let next = afterViewer
+        afterViewer = nil
+        next?()
     }
 
     private func openProfile(_ item: DetailPost) {
@@ -1505,6 +1557,11 @@ struct PostDetailView: View {
 
     private func open(_ id: String, context: [String: String]? = nil) {
         if id == "me", let rootTab { rootTab("me", nil, nil); return }
+        if CheinLink.to(id) == "post-compose" {
+            session.bump(.selection)
+            editor = L06EditorRequest(params: context ?? [:])
+            return
+        }
         session.go(CheinLink.to(id), context: context)
     }
 
@@ -1581,6 +1638,12 @@ struct PostDetailView: View {
         zh: "周六跟着「苏州河胶片计划」走了一整天，记录一下。\n\n第一站四行仓库：西墙的弹孔在下午三点的斜光里特别清楚，建议 400 度的胶卷，光圈 f/8，站在河对岸往回拍。\n\n第二站沿河往西走到 M50，老厂房和涂鸦很多，路线里标的那家咖啡馆二楼窗边能看到河。\n\n第三站长寿路桥，日落时分桥下的倒影绝了。\n\n终点天已经黑了，河边的灯一盏盏亮起来。最后打卡拿到了限定印章，下次想试试夜间版本！",
         en: "I spent all Saturday walking the Suzhou Creek Film Project route.\n\nAt 3 pm, slanting light picked out the bullet holes on Sihang Warehouse’s west wall. Try ISO 400 at f/8 from across the creek.\n\nWest to M50 for old factories and graffiti. The café on the map has a creek view from its second-floor window.\n\nThe reflections under Changshou Road Bridge were stunning at sunset.\n\nBy dark the riverside lights came on one by one. I checked in for my limited-edition stamp. I’d love to try the night walk next!"
     )
+}
+
+/// One opening of the post editor sheet (`PostDetailView.editor`).
+struct L06EditorRequest: Identifiable {
+    let id = UUID()
+    let params: [String: String]
 }
 
 /// A live post's share: the feed's rule (name from the text, else the author; text up to 80 characters; the post's own
