@@ -94,6 +94,35 @@ class LookWallet1224(unittest.TestCase):
                         wrong.append(f"{path.relative_to(ROOT).as_posix()}:{number}")
         self.assertEqual(wrong, [])
 
+    def test_5_an_error_says_what_failed(self):
+        # Every error state in L12Passes / L14Wallet is the module's state view (L12Unavailable / L12RetryStatus,
+        # L14StateBox.failed) with a title that names what failed, 检查网络后重试, 重试. A bare 加载失败 is the fault.
+        l14 = read(WALLET / "L14Copy.swift")
+        titles = re.findall(r"static let (\w+NotLoaded) = CheinCopy\(zh: \"([^\"]*)\"", l14)
+        self.assertGreaterEqual(len(titles), 8)
+        for name, zh in titles:
+            self.assertTrue(zh.endswith("加载失败") and zh != "加载失败", f"L14Copy.{name} says what failed: {zh}")
+        for path in sorted(WALLET.glob("*.swift")):
+            for name in re.findall(r"L14StateBox\.failed\(session, title: L14Copy\.(\w+)\)", read(path)):
+                self.assertIn(name, dict(titles), f"{path.name}: L14Copy.{name}")
+        gap = read(PASSES / "StateGapCopy.swift")
+        self.assertNotIn('CheinCopy(zh: "加载失败"', gap)
+        errors = 0
+        for path in sorted(PASSES.glob("*.swift")):
+            text = read(path)
+            self.assertNotIn("r2LoadFailed", text, path.name)
+            for block in re.findall(r"L12(?:Unavailable|RetryStatus)\((.*?)\)\s*\{", text, re.S):
+                if "wifi.slash" not in block:
+                    continue
+                self.assertIn("r2CheckNetwork", block, path.name)
+                self.assertIn("r2TryAgain", block, path.name)
+                title = re.search(r"title: L12Copy\.(\w+)", block).group(1)
+                zh = re.search(rf"static let {title} = CheinCopy\(zh: \"([^\"]*)\"", gap)
+                self.assertIsNotNone(zh, f"{path.name}: L12Copy.{title}")
+                self.assertNotEqual(zh.group(1), "加载失败", f"{path.name}: L12Copy.{title}")
+                errors += 1
+        self.assertGreaterEqual(errors, 7, "the L12 error states moved")
+
 
 if __name__ == "__main__":
     unittest.main()
