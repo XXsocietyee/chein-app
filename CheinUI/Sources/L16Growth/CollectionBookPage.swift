@@ -71,7 +71,7 @@ struct CollectionBookPage: View {
             case "empty":
                 L16BadgeWallStateBox(
                     symbol: "star",
-                    title: CheinCopy(zh: "收集册还是空的", en: "Your Collection is empty"),
+                    title: CheinCopy(zh: "收集册还是空的", en: "Your collection is empty"),
                     actionTitle: CheinCopy(zh: "开始漫游", en: "Start roaming")
                 ) { bus.push(CheinLink.to("play-hub"), lang: lang) }
             case "error":

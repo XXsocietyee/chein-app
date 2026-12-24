@@ -68,7 +68,7 @@ struct OrientScorePage: View {
         _settledOnce = State(initialValue: L16OrientStatus(phase: state) != .settling)
     }
 
-    private var title: CheinCopy { CheinCopy(zh: "本局计分", en: "This round's scoring") }
+    private var title: CheinCopy { CheinCopy(zh: "本局计分", en: "This run's score") }
     private var settled: Bool { phase == "settled" || settledOnce }
 
     var body: some View {
@@ -118,7 +118,7 @@ struct OrientScorePage: View {
 
     private var choosing: some View {
         L16Card {
-            Text(CheinCopy(zh: "选择要查看的本人对局", en: "Choose which of your games to view").text(lang))
+            Text(CheinCopy(zh: "选择要查看的本人对局", en: "Choose one of your runs to view").text(lang))
                 .font(.chein(.body, weight: .bold))
                 .foregroundStyle(CheinColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -144,9 +144,9 @@ struct OrientScorePage: View {
     }
 
     private var pickButton: some View {
-        L16CompactButton(title: CheinCopy(zh: "查看此局计分", en: "View this round's scoring").text(lang)) {
+        L16CompactButton(title: CheinCopy(zh: "查看此局计分", en: "View this run's score").text(lang)) {
             phase = "normal"
-            bus.say(CheinCopy(zh: "已切换对局", en: "Switched round"), lang: lang)
+            bus.say(CheinCopy(zh: "已切换对局", en: "Switched run"), lang: lang)
         }
     }
 
@@ -213,7 +213,7 @@ struct OrientScorePage: View {
                 .accessibilityLabel(Text(CheinCopy(zh: "总分 60", en: "Total 60").text(lang)))
             L16DotStatus(
                 word: settled
-                    ? (chainStep == 3 ? CheinCopy(zh: "最终", en: "Final") : CheinCopy(zh: "已结算 · 暂列第 2", en: "Settled · provisional 2nd")).text(lang)
+                    ? (chainStep == 3 ? CheinCopy(zh: "最终", en: "Final") : CheinCopy(zh: "已结算 · 暂列第 2", en: "Results in · provisional 2nd")).text(lang)
                     : CheinCopy(zh: "进行中", en: "In play").text(lang),
                 tone: settled ? CheinColor.success : CheinColor.accent
             )
@@ -234,8 +234,8 @@ struct OrientScorePage: View {
         let glyphs = ["算", "示", "议", "终"]
         let states: [L16ChainNode.Step] = (0..<4).map { i in (i < chainStep || chainStep == 3) ? .done : (i == chainStep ? .current : .todo) }
         let steps: [(CheinCopy, CheinCopy?, String?)] = [
-            (CheinCopy(zh: "结算", en: "Settle"), chainStep == 0 ? CheinCopy(zh: "还有 1 项任务在审核", en: "1 task still in review") : nil, settled ? "12-10 21:05" : nil),
-            (CheinCopy(zh: "公示", en: "Public notice"), chainStep == 1 ? CheinCopy(zh: "暂列第 2 名", en: "Provisional rank 2") : nil, CheinCopy(zh: "截止 12-13 21:05", en: "until 12-13 21:05").text(lang)),
+            (CheinCopy(zh: "结算", en: "Results"), chainStep == 0 ? CheinCopy(zh: "还有 1 项任务在审核", en: "1 task still in review") : nil, settled ? "12-10 21:05" : nil),
+            (CheinCopy(zh: "公示", en: "Public notice"), chainStep == 1 ? CheinCopy(zh: "暂列第 2 名", en: "Provisional rank 2") : nil, CheinCopy(zh: "截止 12-13 21:05", en: "Until 12-13 21:05").text(lang)),
             (CheinCopy(zh: "争议", en: "Dispute"), chainStep == 2 ? CheinCopy(zh: "复核中，名次暂列", en: "In review · rank provisional") : (chainStep == 3 ? CheinCopy(zh: "已采纳 · 补记 +10", en: "Accepted · +10 added") : nil), nil),
             (CheinCopy(zh: "最终名次", en: "Final rank"), chainStep == 3 ? CheinCopy(zh: "第 2 名", en: "Rank 2") : nil, nil),
         ]
@@ -305,13 +305,13 @@ struct OrientScorePage: View {
     /// `R.kv` 结算 rows once the run is settled.
     private var settlement: some View {
         VStack(alignment: .leading, spacing: CheinRadius.s) {
-            L16SecHeader(title: CheinCopy(zh: "结算", en: "Settlement").text(lang))
+            L16SecHeader(title: CheinCopy(zh: "结算", en: "Results").text(lang))
             L16ListCard {
                 kvRow(CheinCopy(zh: "积分", en: "Points").text(lang), "+60")
                 L16Hairline()
-                kvRow(CheinCopy(zh: "探索值", en: "Explore").text(lang), "+120")
+                kvRow(CheinCopy(zh: "探索值", en: "Exploration").text(lang), "+120")
                 L16Hairline()
-                kvRow(CheinCopy(zh: "结算时间", en: "Settled").text(lang), "2026-12-10 21:05")
+                kvRow(CheinCopy(zh: "结算时间", en: "Results at").text(lang), "2026-12-10 21:05")
             }
         }
     }
@@ -390,7 +390,7 @@ struct OrientScorePage: View {
                     }
                 }
                 .transition(.opacity)
-                Text((chainStep == 3 ? CheinCopy(zh: "最终名次", en: "Final rank") : CheinCopy(zh: "公示期内名次为暂列", en: "Ranks are provisional during notice")).text(lang))
+                Text((chainStep == 3 ? CheinCopy(zh: "最终名次", en: "Final rank") : CheinCopy(zh: "公示期内名次为暂列", en: "Ranks are provisional during the notice period")).text(lang))
                     .font(.chein(.footnote))
                     .foregroundStyle(CheinColor.textTertiary)
                     .padding(.horizontal, CheinSpace.side * 2 + CheinRadius.xs / 2)
@@ -481,13 +481,13 @@ struct OrientScorePage: View {
     @ViewBuilder
     private var disputeRow: some View {
         if chainStep == 3 {
-            reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang), sub: nil,
+            reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Score dispute").text(lang), sub: nil,
                       status: (CheinCopy(zh: "已采纳", en: "Accepted").text(lang), CheinColor.success)) { bus.push(CheinLink.to("appeal"), lang: lang) }
         } else if !settled {
-            reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang),
+            reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Score dispute").text(lang),
                       sub: CheinCopy(zh: "公示期内可提出", en: "During public notice").text(lang), status: nil, action: nil)
         } else if status == .disputed {
-            reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Result dispute").text(lang),
+            reviewRow(symbol: "flag", tint: CheinColor.raised, title: CheinCopy(zh: "成绩争议", en: "Score dispute").text(lang),
                       sub: dispute ?? CheinCopy(zh: "第 3 站照片任务未计分", en: "Stop 3 photo not scored").text(lang),
                       status: (CheinCopy(zh: "处理中", en: "In review").text(lang), CheinColor.warning)) { bus.push(CheinLink.to("appeal"), lang: lang) }
         } else {
@@ -536,19 +536,19 @@ struct OrientScorePage: View {
     private var dock: some View {
         L16DockPair(
             secondary: CheinCopy(zh: "同步任务", en: "Sync tasks").text(lang),
-            primary: CheinCopy(zh: "结算本局", en: "Settle this run").text(lang),
+            primary: CheinCopy(zh: "结算本局", en: "See results").text(lang),
             onSecondary: {
                 bus.ask(L16DialogSpec(
                     title: CheinCopy(zh: "同步已通过任务", en: "Sync completed tasks"),
-                    message: CheinCopy(zh: "将本局已通过任务同步入账，已结算的对局不再入账。", en: "Syncs this round's approved tasks to your balance; settled rounds aren't credited again."),
+                    message: CheinCopy(zh: "将本局已通过任务同步入账，已结算的对局不再入账。", en: "Syncs this run's approved tasks to your balance. Runs with results in aren't credited again."),
                     confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
                     onConfirm: { phase = "pending" }
                 ))
             },
             onPrimary: {
                 bus.ask(L16DialogSpec(
-                    title: CheinCopy(zh: "结算本局成绩", en: "Settle this round’s score"),
-                    message: CheinCopy(zh: "按本局已记录的成绩结算，积分与探索值以结算结果为准。", en: "Settled by the results recorded in this round. Points and exploration value follow the settlement."),
+                    title: CheinCopy(zh: "结算本局成绩", en: "See this run’s results"),
+                    message: CheinCopy(zh: "按本局已记录的成绩结算，积分与探索值以结算结果为准。", en: "Results use the scores recorded in this run. Points and exploration points follow the results."),
                     confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
                     onConfirm: settle
                 ))
@@ -575,12 +575,12 @@ struct OrientScorePage: View {
             L16Wrap(spacing: CheinRadius.xs) {
                 L16CharBusyButton(title: CheinCopy(zh: "查看结果", en: "View result").text(lang), style: .compact) {
                     phase = "normal"
-                    bus.say(CheinCopy(zh: "已确认：同步完成", en: "Confirmed: Sync complete"), lang: lang)
+                    bus.say(CheinCopy(zh: "已确认：同步完成", en: "Confirmed: sync complete"), lang: lang)
                 }
                 L16CompactButton(title: CheinCopy(zh: "请人工核对", en: "Please verify manually").text(lang)) {
                     bus.ask(L16DialogSpec(
                         title: CheinCopy(zh: "提交历史操作人工核对", en: "Submit past actions for manual review"),
-                        message: CheinCopy(zh: "将本局待处理的操作交给计分审核人员核对。登记不会重新提交该操作，也不会清除待处理项。", en: "Send this round's pending action to scoring review. Filing it doesn't submit the action again or clear the pending item."),
+                        message: CheinCopy(zh: "将本局待处理的操作交给计分审核人员核对。登记不会重新提交该操作，也不会清除待处理项。", en: "Send this run's pending action to scoring review. Filing it doesn't submit the action again or clear the pending item."),
                         confirm: CheinCopy(zh: "确认提交", en: "Confirm submission"),
                         onConfirm: {
                             done += 1
@@ -590,7 +590,7 @@ struct OrientScorePage: View {
                 }
                 L16CompactButton(title: CheinCopy(zh: "继续同步", en: "Continue syncing").text(lang)) {
                     bus.ask(L16DialogSpec(
-                        title: CheinCopy(zh: "接着同步刚才的任务", en: "Next, sync the task you just did"),
+                        title: CheinCopy(zh: "接着同步刚才的任务", en: "Continue syncing the last task"),
                         message: CheinCopy(zh: "已经算过的分不会重复计。确认结果前，先不能做新的操作。", en: "Points already counted won't be counted again. Until the result is confirmed, no new actions are available."),
                         confirm: CheinCopy(zh: "继续同步", en: "Continue syncing"),
                         onConfirm: {
@@ -613,7 +613,7 @@ struct OrientScorePage: View {
             burst += 1
             done += 1
             phase = "settled"
-            bus.say(CheinCopy(zh: "本局已结算 · 积分 +60", en: "This round settled · Points +60"), lang: lang)
+            bus.say(CheinCopy(zh: "本局已结算 · 积分 +60", en: "Results in · Points +60"), lang: lang)
         }
     }
 
@@ -630,7 +630,7 @@ struct OrientScorePage: View {
         if item.needsNode {
             let digits = node.trimmingCharacters(in: .whitespacesAndNewlines)
             if digits.isEmpty || !digits.allSatisfy(\.isNumber) {
-                return CheinCopy(zh: "请填写节点编号", en: "Enter a node number").text(lang)
+                return CheinCopy(zh: "请填写节点编号", en: "Enter a stop number").text(lang)
             }
         }
         if reason.trimmingCharacters(in: .whitespacesAndNewlines).count < 5 {
@@ -654,7 +654,7 @@ struct OrientScorePage: View {
             bus.ask(L16DialogSpec(
                 title: item.dispute
                     ? CheinCopy(zh: "提交成绩争议", en: "Submit score dispute")
-                    : CheinCopy(zh: "提交计分申诉", en: "Submit scoring appeal"),
+                    : CheinCopy(zh: "提交计分申诉", en: "Submit score appeal"),
                 message: CheinCopy(
                     zh: "提交后进入平台复核，提交成功不代表已采纳。\n\(saved)",
                     en: "This goes to platform review. Submitting does not mean it was accepted.\n\(saved)"
@@ -671,7 +671,7 @@ struct OrientScorePage: View {
                         }
                     }
                     done += 1
-                    bus.say(CheinCopy(zh: "已提交，等待复核", en: "Submitted, awaiting re-review"), lang: lang)
+                    bus.say(CheinCopy(zh: "已提交，等待复核", en: "Submitted, awaiting review"), lang: lang)
                 }
             ))
         }

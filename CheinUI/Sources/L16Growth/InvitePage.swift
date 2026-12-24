@@ -50,13 +50,13 @@ struct InvitePage: View {
         guard let liveInvitees = liveInvitees ?? (L16Live.data != nil ? [L16LiveInvitee]() : nil) else {
             return syncing
                 ? CheinCopy(zh: "已邀请 4 人", en: "4 invited")
-                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · 3 paid")
+                : CheinCopy(zh: "已邀请 4 人 · 已到账 3 人", en: "4 invited · 3 rewarded")
         }
         let invited = liveTotal ?? liveInvitees.count
         let paid = liveEarned.count
         return syncing
             ? CheinCopy(zh: "已邀请 \(invited) 人", en: "\(invited) invited")
-            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) paid")
+            : CheinCopy(zh: "已邀请 \(invited) 人 · 已到账 \(paid) 人", en: "\(invited) invited · \(paid) rewarded")
     }
 
     /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
@@ -132,7 +132,7 @@ struct InvitePage: View {
     private var states: some View {
         switch phase {
         case "signed-out":
-            L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看邀请记录", en: "Sign in to view invitation records"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
+            L16ComplStateBox(symbol: "person", title: CheinCopy(zh: "登录后查看邀请记录", en: "Sign in to view invite history"), actionTitle: CheinCopy(zh: "登录", en: "Sign in")) {
                 bus.push(CheinLink.to("login"), lang: lang)
             }
         case "no-permission":

@@ -489,7 +489,7 @@ struct L16DockPair: View {
     @Previewable @State var tab = 0
     ScrollView {
         VStack(alignment: .leading, spacing: CheinSpace.side) {
-            L16PillTabs(titles: [CheinCopy(zh: "全部", en: "All"), CheinCopy(zh: "处理中", en: "Open"), CheinCopy(zh: "已有结论", en: "Closed")], index: $tab)
+            L16PillTabs(titles: [CheinCopy(zh: "全部", en: "All"), CheinCopy(zh: "处理中", en: "In progress"), CheinCopy(zh: "已有结论", en: "Decided")], index: $tab)
             L16Kicker(text: "外滩夜行 · 12月10日")
             L16BigNumber(value: "60", unit: "分")
             L16DotStatus(word: "进行中", tone: CheinColor.accent).padding(.horizontal, CheinSpace.side)
