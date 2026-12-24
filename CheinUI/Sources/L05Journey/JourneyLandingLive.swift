@@ -32,6 +32,7 @@ struct JourneyLandingLivePage: View {
                 ScrollView { blockedBody }
             }
         }
+        .l05TitleGap()
         .onAppear(perform: open)
         .onChange(of: live) { was, now in
             gate.observe(now)
@@ -306,6 +307,9 @@ struct L05LiveInviteCard: View {
                 L05InvLinkDots()
                 you
             }
+            // Decoration like a seal (one element, read as the headline): the glyphs stay inside their fixed
+            // circles at the largest text; the name and the texts below grow.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(maxWidth: .infinity)
             .padding(.top, L05InvSize.dotGap)
             .padding(.bottom, CheinRadius.s)

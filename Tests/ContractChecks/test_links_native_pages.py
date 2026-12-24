@@ -251,7 +251,7 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         self.assertIn('if let request = NativeSessionLinkPage.request(intent) {', content)
         self.assertNotIn('.poi', content.split('if let request = NativeSessionLinkPage.request(intent) {')[0])
         self.assertIn('case .poi: page = "poi-detail"', read(INTAKE))
-        self.assertIn('case "poi-detail": keys = ["id", "poiId"]', read(APP_ROOT))
+        self.assertIn('case "poi-detail": keys = ["id", "poiId", "merchantId"]', read(APP_ROOT))
         page = block(social, 'case .miniProgramPage:', 'case .teamInvitation')
         self.assertLess(page.index('NativeSessionLinkPage.request(intent)'), page.index('return landing(intent)'))
 

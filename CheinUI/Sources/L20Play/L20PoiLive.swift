@@ -36,6 +36,7 @@ struct L20PoiLivePhoto: View {
     let onSubmit: () -> Void
     @State private var showingCamera: Bool = false
     @State private var cameraFailed: Bool = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @ViewBuilder var body: some View {
         let shape = CheinRadius.continuous(CheinRadius.m)
@@ -77,7 +78,10 @@ struct L20PoiLivePhoto: View {
             .frame(height: PlayMeasure.tile + CheinSpace.side + CheinRadius.xs / 2)
             .clipped()
             .animation(CheinMotion.glass, value: live.photoJPEG)
-            HStack(spacing: CheinSpace.cardGap / 2) {
+            // At the accessibility sizes the two buttons stack, so neither title is squeezed.
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: CheinSpace.cardGap / 2))
+                : AnyLayout(HStackLayout(spacing: CheinSpace.cardGap / 2))) {
                 FidABusyButton(title: live.photoJPEG == nil ? "拍照上传" : "重新拍摄", kind: .secondary, busy: live.uploading,
                                enabled: !live.submitting) { openCamera() }
                 FidABusyButton(title: "提交", busy: live.submitting,

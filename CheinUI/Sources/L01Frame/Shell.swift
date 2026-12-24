@@ -133,7 +133,7 @@ struct L01ShellBody: View {
     }
 
     private var framePath: Binding<[L01FrameRoute]> {
-        let session = session
+        let session = self.session
         return Binding(
             get: { session.stackPath },
             set: { next in session.systemPath(next) }
@@ -156,15 +156,23 @@ struct L01ShellBody: View {
             framePage(id)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if isTab {
-                if !rootHidesDock { dock }
-                else if !chatOnScreen && session.plusVisible && session.rootID == "template" { plusButton }
-            }
+            if isTab { rootBar }
         }
         .background { ground(id) }
         // The tab pages draw their own top; the stack's bar shows only over pushed pages. A hosted frame's root is a
         // page the stack around it pushed: its bar (and back) stay.
         .cheinHidesSystemBar(!session.hosted) // native-ok: tab pages draw their own top (approved HTML); pushed pages keep the system bar and back
+    }
+
+    /// The tab page's bar (or 模板's plus button). The stack's root has its own hosting controller, so the shell's
+    /// animations and its Reduce Motion transaction do not reach in here: the bar carries its own, and only the bar,
+    /// so the page under it gets no animation it did not have.
+    private var rootBar: some View {
+        VStack(spacing: 0) {
+            if !rootHidesDock { dock }
+            else if !chatOnScreen && session.plusVisible && session.rootID == "template" { plusButton }
+        }
+        .modifier(L01RootBarMotion(session: session))
     }
 
     /// One page of the stack, root or pushed: its ground (by its own id), the frame's environment, its own identity.
@@ -1035,6 +1043,27 @@ struct InviteSheet: View {
                 .buttonStyle(L01PressStyle())
             }
         }
+    }
+}
+
+/// The bar's own motion inside the stack's root: fold, avatar menu, status menu, the post button's swap, and Reduce
+/// Motion read here, where the bar is hosted.
+private struct L01RootBarMotion: ViewModifier {
+    @ObservedObject var session: L01Session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .animation(CheinMotion.pop, value: session.dockCollapsed)
+            .animation(CheinMotion.glass, value: session.menuExpanded)
+            .animation(CheinMotion.pop, value: session.statusOpen)
+            .animation(reduceMotion ? nil : CheinMotion.pop, value: session.rootID == "post-feed" && session.plusVisible)
+            .transaction { transaction in
+                if reduceMotion {
+                    transaction.animation = nil
+                    transaction.disablesAnimations = true
+                }
+            }
     }
 }
 

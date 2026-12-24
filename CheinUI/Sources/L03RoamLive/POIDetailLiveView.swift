@@ -688,7 +688,8 @@ struct POIDetailLivePage: View {
 
     /// 导航: the map apps this phone has (`L03Chrome.maps`); Apple Maps walks to the node's own point.
     private func directions(_ place: L03LivePlaceDetail) {
-        chrome.maps(for: place.name, address: place.address ?? "", lang: lang) { appleDirections(place) }
+        chrome.maps(for: place.name, address: place.address ?? "",
+                    point: CheinMapPoint(latitude: place.latitude, longitude: place.longitude), lang: lang) { appleDirections(place) }
     }
 
     /// Apple Maps, walking, to the node's point (the same hand-over as the place card's 路线).

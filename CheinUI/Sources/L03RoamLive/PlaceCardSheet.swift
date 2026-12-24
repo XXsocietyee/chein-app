@@ -585,6 +585,7 @@ struct PlaceCardRoutePage: View {
     let params: [String: String]
     var state: String = "normal"
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         #if DEBUG
@@ -602,13 +603,23 @@ struct PlaceCardRoutePage: View {
         if let place = PlaceCardPlace(params: params) {
             PlaceCardSheet(place: place)
         } else {
-            Text(PlaceCardText.missing.text(lang))
-                .font(.chein(.body, weight: .semibold))
-                .foregroundStyle(PlaceCardInk.label)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Native behaviour 2: the lane's missing state, the card's own Close, and a sheet as tall as its content.
+            L03StateBox(symbol: "mappin", title: PlaceCardText.missing.text(lang))
+                .padding(.vertical, CheinSpace.sectionTop)
+                .frame(maxWidth: .infinity)
+                .cheinSheetBody()
                 .background(PlaceCardInk.sheet.ignoresSafeArea())
-                .presentationDetents([.medium])
-                .presentationDragIndicator(.visible)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: {
+                            Label(PlaceCardText.close.text(lang), systemImage: "xmark")
+                                .labelStyle(.iconOnly)
+                                .fontWeight(.semibold)
+                        }
+                        .accessibilityLabel(PlaceCardText.close.text(lang))
+                    }
+                }
+                .cheinPresentation(.medium)
         }
     }
 }

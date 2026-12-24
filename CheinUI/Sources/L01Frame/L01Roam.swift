@@ -85,19 +85,42 @@ struct RoamPage: View {
         }
     }
 
-    private func load() async {
+    /// `keepOnFailure`: a pull to refresh keeps the shown tickets, band and passport totals when a read fails
+    /// (`L01PullKeep`).
+    @discardableResult
+    private func load(keepOnFailure: Bool = false) async -> Bool {
         guard let provider = L01Live.provider else {
             live = nil
-            return
+            return true
         }
         liveSignedIn = provider.l01IsSignedIn
         if live == nil { live = .loading }
         let result = await provider.l01Roam()
         var passportResult: CheinLoad<L01LivePassport> = .empty
         if liveSignedIn { passportResult = await provider.l01Passport() }
-        guard !Task.isCancelled else { return }
-        live = result
-        if case .loaded(let value) = passportResult { livePassport = value } else { livePassport = nil }
+        // Cancelled (page left): nothing to say.
+        guard !Task.isCancelled else { return true }
+        let keeps = keepOnFailure && L01PullKeep.keepsShown(live, after: result)
+        if !keeps { live = result }
+        if case .loaded(let value) = passportResult {
+            livePassport = value
+        } else if !(keepOnFailure && Self.failed(passportResult)) {
+            livePassport = nil
+        }
+        // A failed read with nothing shown is the tab's own error box, which says it already.
+        return !keeps
+    }
+
+    private static func failed<Value>(_ load: CheinLoad<Value>) -> Bool {
+        if case .failed = load { return true }
+        return false
+    }
+
+    /// Native behaviour 7: the live tab reads again on a pull; a failed read keeps it and says 加载失败 once.
+    private func pullRefresh() async {
+        guard live != nil else { return }
+        let cameBack = await load(keepOnFailure: true)
+        if !cameBack { session.toast(L01PullKeep.refreshFailed) }
     }
 
     /// Prototype error detail, or the live read's message.
@@ -212,6 +235,7 @@ struct RoamPage: View {
             .ignoresSafeArea()
         }
         .overlay { passportZoom }
+        .refreshable { await pullRefresh() }
         .sheet(item: entrySheet) { entry in
             L01RoamIntroEntrySheet(entry: entry, sourcesOpen: state == "entry-sources")
                 .environmentObject(session)
@@ -504,7 +528,7 @@ struct RoamPage: View {
                                     // Sample cards: the prototype's `{ state: 'entry-activity' }` sheet.
                                     session.setState("roam", "entry-activity")
                                 } else {
-                                    session.open("activity-detail", params: ["id": activity.id], fromCard: true)
+                                    session.open("activity-detail", params: ["id": activity.id])
                                 }
                             }
                         } label: {
@@ -684,7 +708,7 @@ struct RoamPage: View {
                                 // `{ state: 'tasks' }`: 官方活动任务 on sample data.
                                 session.setState("roam", "tasks")
                             } else {
-                                session.open(play.page, fromCard: true)
+                                session.open(play.page)
                             }
                         } label: {
                             ZStack {
@@ -791,7 +815,7 @@ struct RoamPage: View {
         taps += 1
         guard zoomTile == nil else { return }
         if reduceMotion {
-            session.open(tile.page, fromCard: true)
+            session.open(tile.page)
             return
         }
         zoomOn = false
@@ -800,7 +824,7 @@ struct RoamPage: View {
             withAnimation(CheinMotion.push) { zoomOn = true }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + L01Time.passportOpen) {
-            session.open(tile.page, fromCard: true)
+            session.open(tile.page)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) {
                 zoomOn = false
                 zoomTile = nil
@@ -1010,6 +1034,7 @@ private struct L01RoamTicket: View {
     /// `.xcx-ticket .live`: 附近 N 支队伍在组队 under the 打开地图 ticket.
     var live: CheinCopy? = nil
     @ScaledMetric(relativeTo: .title2) private var glyph: CGFloat = 26
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var tone: Color {
         switch index {
@@ -1049,15 +1074,16 @@ private struct L01RoamTicket: View {
                     .frame(width: 1.5)
             }
             VStack(alignment: .leading, spacing: 3) {
+                // Native behaviour 3: one line as approved; the ticket grows (`fixedSize`) at the accessibility sizes.
                 L01Text(title)
                     .font(.chein(.title3, weight: .heavy))
                     .foregroundStyle(CheinColor.ground)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 if let sub {
                     L01Text(sub)
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinColor.ground.opacity(0.72))
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 }
                 if let live {
                     L01Text(live)

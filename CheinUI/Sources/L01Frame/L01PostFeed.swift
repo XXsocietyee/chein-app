@@ -170,29 +170,43 @@ struct PostFeedPage: View {
         return card
     }
 
-    private func load() async {
+    /// `keepOnFailure`: a pull to refresh keeps the feed on screen when the new read fails (the pull says 帖文加载失败).
+    /// A refused read (signed out) always replaces it.
+    @discardableResult
+    private func load(keepOnFailure: Bool = false) async -> Bool {
         guard let provider = L01Live.provider else {
             live = nil
-            return
+            return true
         }
         switch live {
         case .loaded, .empty: reloading = true
         case nil, .loading, .failed: live = .loading
         }
         let result = await provider.l01Posts()
-        guard !Task.isCancelled else { return }
+        // Cancelled (page left): nothing to say.
+        guard !Task.isCancelled else { return true }
         reloading = false
+        if keepOnFailure, let live, Self.keepsShown(live, after: result) { return false }
         live = result
+        switch result {
+        case .loaded, .empty: return true
+        case .loading, .failed: return false
+        }
+    }
+
+    /// Native behaviour 7: a failed refresh keeps the feed that is shown; a refusal (signed out) does not.
+    static func keepsShown(_ shown: CheinLoad<[L01LivePost]>, after result: CheinLoad<[L01LivePost]>) -> Bool {
+        guard case .failed = result, !isRefused(result) else { return false }
+        switch shown {
+        case .loaded, .empty: return true
+        case .loading, .failed: return false
+        }
     }
 
     /// Pull to refresh: reads again and answers whether the read came back (no live feed: the sample page, true).
     private func refresh() async -> Bool {
         guard live != nil else { return true }
-        await load()
-        switch live {
-        case .loaded?, .empty?: return true
-        default: return false
-        }
+        return await load(keepOnFailure: true)
     }
 
     var body: some View {
@@ -479,7 +493,7 @@ struct L01ThreadCard: View {
             .padding(.top, CheinRadius.s)
             .padding(.bottom, CheinRadius.xs / 2)
             .contentShape(Rectangle())
-            .onTapGesture { session.consumeTap { session.open("post-detail", params: card.detailParams, fromCard: true) } }
+            .onTapGesture { session.consumeTap { session.open("post-detail", params: card.detailParams) } }
         }
         .accessibilityElement(children: .contain)
         .cheinHaptic(.light, trigger: lightTicks)
@@ -581,7 +595,7 @@ struct L01ThreadCard: View {
             .foregroundStyle(CheinColor.textPrimary)
             .multilineTextAlignment(.leading)
             .contentShape(Rectangle())
-            .onTapGesture { if opensProfile { openProfile() } else { session.consumeTap { session.open("post-detail", params: card.detailParams, fromCard: true) } } }
+            .onTapGesture { if opensProfile { openProfile() } else { session.consumeTap { session.open("post-detail", params: card.detailParams) } } }
             // The adjacent 44pt avatar announces this name and activates the same profile.
             .accessibilityHidden(true)
         if card.verified {
@@ -754,7 +768,7 @@ struct L01ThreadCard: View {
         ]
         return VStack(spacing: 0) {
             Button {
-                session.consumeTap { session.open(detail, fromCard: true) }
+                session.consumeTap { session.open(detail) }
             } label: {
                 HStack(alignment: .top, spacing: CheinRadius.s - 2) {
                     CheinPicture(thumb)
@@ -790,7 +804,7 @@ struct L01ThreadCard: View {
                             .accessibilityHidden(true)
                     }
                     Button {
-                        session.consumeTap { session.open(acts[i].1, fromCard: true) }
+                        session.consumeTap { session.open(acts[i].1) }
                     } label: {
                         Text(acts[i].0.text(lang))
                             .font(.chein(.footnote, weight: acts[i].2 ? .bold : .semibold))
@@ -869,7 +883,7 @@ struct L01ThreadCard: View {
             pop: 0,
             spin: false
         ) {
-            session.open("post-detail", params: card.detailParams, fromCard: true)
+            session.open("post-detail", params: card.detailParams)
         }
     }
 

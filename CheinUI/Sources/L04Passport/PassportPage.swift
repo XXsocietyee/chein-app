@@ -19,7 +19,8 @@ struct PassportPage: View {
         _mode = State(initialValue: live && state == "normal" ? "loading" : state)
     }
 
-    private func loadLive() async {
+    /// `refreshing`: a pull to refresh; a failed read keeps the shown passport and says 加载失败 once.
+    private func loadLive(refreshing: Bool = false) async {
         guard let data = l04Live(L04PassportData.self) else { return }
         guard data.l04SignedIn else {
             mode = "signed-out"
@@ -36,7 +37,11 @@ struct PassportPage: View {
             live = L04LiveSummary(trips: 0, shops: 0, days: 0, kilometers: 0)
             withAnimation(CheinMotion.push) { mode = "normal" }
         case .failed:
-            mode = "error"
+            if refreshing && live != nil && mode == "normal" {
+                session.say(L04Copy.refreshFailed)
+            } else {
+                mode = "error"
+            }
         case .loading:
             break
         }
@@ -60,7 +65,7 @@ struct PassportPage: View {
                 L04Header(title: L04Copy.passport, showsShare: !isLive && (mode == "normal" || mode == "mist"), titleSpacing: 0)
                 switch mode {
                 case "loading":
-                    loading.padding(.top, 6)
+                    loading.padding(.top, 16)
                 case "error":
                     // Reference roam-passport@error / @signed-out: the halo box, no card.
                     L04StateBox(
@@ -79,10 +84,11 @@ struct PassportPage: View {
                         style: .halo
                     ) { session.open(CheinLink.to("login")) }
                 case "mist":
-                    streak.padding(.top, 4)
+                    // Pictures 27: 26 pt from the large title to the first card, as on the L16 pages (the bar ends ~10 above).
+                    streak.padding(.top, 14)
                     mist.padding(.top, 24)
                 default:
-                    streak.padding(.top, 4)
+                    streak.padding(.top, 14)
                     if isLive == false { book.padding(.top, 24) }
                     stats.padding(.top, 26)
                     mine
@@ -94,6 +100,8 @@ struct PassportPage: View {
         }
         .background(CheinAmbientGround())
         .task(id: liveTick) { await loadLive() }
+        // Native behaviour 7: live totals read again on a pull; previews have nothing to read.
+        .refreshable { if isLive { await loadLive(refreshing: true) } }
     }
 
     // MARK: seal book

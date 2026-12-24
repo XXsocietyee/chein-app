@@ -63,8 +63,9 @@ extension EnvironmentValues {
         }
         .preference(key: RegistrationPayUnknownKey.self, value: stage == .unconfirmed)
         .task(id: registrationID) { await startOnce() }
-        .sensoryFeedback(.success, trigger: stage, condition: Self.becamePaid)
-        .sensoryFeedback(.warning, trigger: stage, condition: Self.becameCancelled)
+        // Native audit 1224 #20: through HapticsService, so 设置 › 触感反馈 off is obeyed.
+        .cyHaptic(.success, trigger: stage, where: Self.becamePaid)
+        .cyHaptic(.warning, trigger: stage, where: Self.becameCancelled)
         .onChange(of: stage) { old, new in
             if Self.becamePaid(old, new) {
                 onSettled?()

@@ -51,6 +51,8 @@ struct JourneyXmasPage: View {
                     )
                 }
                 .coordinateSpace(name: "xmas")
+                // City counts come from the server: pull to read them again (the grid stays while reading).
+                .refreshable { await load() }
                 .onPreferenceChange(L05XmsOffsetKey.self) { offset = $0 }
                 .ignoresSafeArea(edges: .top)
                 L05XmsNav(title: CheinCopy(zh: "圣诞寻树", en: "Christmas Tree Hunt"), past: past, top: top) { l05.back() }
@@ -76,8 +78,9 @@ struct JourneyXmasPage: View {
             // The server publishes no hunt topic: the season is over. An old link opens 首页, not a dead page.
             L05XmasSeason.leave(rootTab: rootTab, l05: l05)
         case .failed:
-            // A failed read is not "season over": 暂时无法查看圣诞路线 with 重试.
-            unavailable = true
+            // A failed read is not "season over": 暂时无法查看圣诞路线 with 重试. A failed pull to refresh keeps the
+            // grid on screen and says so once.
+            if liveCities == nil { unavailable = true } else { l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         case .loading:
             break
         }
@@ -204,9 +207,15 @@ struct JourneyXmasPage: View {
         .opacity(shown ? 1 : 0)
         .offset(y: shown ? 0 : CheinSpace.side)
         .animation(reduce ? nil : CheinMotion.pop.delay(Double(index) * 0.05), value: risen)
-        .accessibilityLabel(Text(lang == .en
-            ? "\(city.name.en), \(countCopy(city).en)"
-            : "\(city.name.zh)，\(countCopy(city).zh)"))
+        .accessibilityLabel(Text(cityLabel(city, index: index)))
+    }
+
+    /// The card's spoken name: city, trees and routes, and the 已点亮 count the card shows.
+    private func cityLabel(_ city: L05City, index: Int) -> String {
+        let base = lang == .en ? "\(city.name.en), \(countCopy(city).en)" : "\(city.name.zh)，\(countCopy(city).zh)"
+        let lit = litCount(city, index: index)
+        guard lit > 0 else { return base }
+        return lang == .en ? "\(base), lit up \(lit)" : "\(base)，已点亮 \(lit)"
     }
 
     /// Prototype: 2 on the first card; live: cards collected on this device for the city.
@@ -249,6 +258,9 @@ struct JourneyXmasCityPage: View {
     @State private var toastTick = 0
     @State private var paneTick = 0
     @State private var paneHeight: CGFloat = 0
+    /// The route letter and the stop number grow with their text (same sizes at the default text size).
+    @ScaledMetric(relativeTo: .footnote) private var letterSide: CGFloat = CheinRadius.l
+    @ScaledMetric(relativeTo: .caption) private var stopSide: CGFloat = CheinSpace.titleToContent
     /// Live: the trees lit in this city, from the same read as the city grid (nil until it answers).
     @State private var liveLit: Int?
 
@@ -350,17 +362,21 @@ struct JourneyXmasCityPage: View {
                     selected: picked ? routeIndex : nil,
                     failed: state == "nomap",
                     topInset: top + CheinSpace.hit,
-                    bottomInset: min(max(paneHeight, CheinSpace.hit), screen * 0.62) + CheinRadius.xs * 2 + geo.safeAreaInsets.bottom,
+                    // The pane now runs to the screen's bottom edge and its measured height holds the home-indicator inset.
+                    bottomInset: min(max(paneHeight, CheinSpace.hit), screen * 0.62) + CheinRadius.xs * 2,
                     pick: pick
                 )
                 .ignoresSafeArea()
                 L05XmsRise {
-                    pane(maxHeight: screen * 0.62)
+                    pane(maxHeight: screen * 0.62, bottom: geo.safeAreaInsets.bottom)
                 }
                 .id(paneTick)
                 .padding(.horizontal, CheinRadius.xs)
                 .padding(.bottom, CheinRadius.xs)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                // Pictures 27: `.§xsheet` reaches the bottom edge of the screen; its content keeps clear of the
+                // home indicator through the pane's own bottom padding.
+                .ignoresSafeArea(edges: .bottom)
                 L05XmsNav(title: navCopy, past: false, showsTitle: false, top: top) { l05.back() }
                     .ignoresSafeArea(edges: .top)
                 if state == "chosen" && huntOpen {
@@ -377,7 +393,7 @@ struct JourneyXmasCityPage: View {
     }
 
     /// `.§xsheet`: floating navy glass, radius 32, padding 16, max 62 % tall, scrolls when taller.
-    private func pane(maxHeight: CGFloat) -> some View {
+    private func pane(maxHeight: CGFloat, bottom: CGFloat) -> some View {
         let shape = CheinRadius.continuous(L05XmsGap.pill)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -389,6 +405,7 @@ struct JourneyXmasCityPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(CheinSpace.side)
+            .padding(.bottom, bottom)
             .background(
                 GeometryReader { proxy in
                     Color.clear.preference(key: L05XmsHeightKey.self, value: proxy.size.height)
@@ -446,6 +463,8 @@ struct JourneyXmasCityPage: View {
             .accessibilityLabel(Text(litCount.map { lit in
                 lang == .en ? "Collection, \(lit) of \(city.trees.count) lit" : "图鉴，已点亮 \(lit) / \(city.trees.count)"
             } ?? (lang == .en ? "Collection" : "图鉴")))
+            // Pictures 27: the approved overview's hint beside 图鉴.
+            L05Text(copy: CheinCopy(zh: "点地图上的路线，或下面的一条", en: "Tap a route on the map, or one below"), style: .caption, color: CheinColor.textSecondary)
             Spacer(minLength: 0)
         }
         .padding(.top, L05XmsGap.six)
@@ -525,16 +544,23 @@ struct JourneyXmasCityPage: View {
             .clipShape(CheinRadius.continuous(CheinRadius.m))
             .contentShape(CheinRadius.continuous(CheinRadius.m))
         }
-        .accessibilityLabel(Text(lang == .en
+        .accessibilityLabel(Text(routeLabel(item, index: index)))
+    }
+
+    /// The row's spoken name: letter and name, then the facts and the fit line it shows.
+    private func routeLabel(_ item: L05Route, index: Int) -> String {
+        let head = lang == .en
             ? "Route \(L05XmsLetter.of(index)): \(item.name.en)"
-            : "路线 \(L05XmsLetter.of(index))：\(item.name.zh)"))
+            : "路线 \(L05XmsLetter.of(index))：\(item.name.zh)"
+        let parts = [head, L05Format.routeLine(item, lang), item.fit.text(lang)].filter { !$0.isEmpty }
+        return parts.joined(separator: lang == .en ? ", " : "，")
     }
 
     private func letterDot(_ index: Int) -> some View {
         Text(L05XmsLetter.of(index))
             .font(.chein(.footnote, weight: .bold))
             .foregroundStyle(CheinColor.primaryText)
-            .frame(width: CheinRadius.l, height: CheinRadius.l)
+            .frame(width: letterSide, height: letterSide)
             .background(L05XmsSwatch(index: index).clipShape(Circle()))
     }
 
@@ -628,7 +654,7 @@ struct JourneyXmasCityPage: View {
             Text("\(index + 1)")
                 .font(.chein(.caption, weight: .bold))
                 .foregroundStyle(CheinColor.primaryText)
-                .frame(width: CheinSpace.titleToContent, height: CheinSpace.titleToContent)
+                .frame(width: stopSide, height: stopSide)
                 .background(L05XmsSwatch(index: routeIndex).clipShape(Circle()))
             VStack(alignment: .leading, spacing: 0) {
                 L05Text(copy: tree.name, style: .footnote, weight: .bold)
@@ -646,8 +672,8 @@ struct JourneyXmasCityPage: View {
                     .fill(CheinColor.textPrimary.opacity(0.15))
                     .frame(width: L05XmsGap.hair)
                     .frame(maxHeight: .infinity)
-                    .padding(.top, CheinSpace.titleToContent)
-                    .padding(.leading, (CheinSpace.titleToContent - L05XmsGap.hair) / 2)
+                    .padding(.top, stopSide)
+                    .padding(.leading, (stopSide - L05XmsGap.hair) / 2)
             }
         }
         .accessibilityElement(children: .combine)

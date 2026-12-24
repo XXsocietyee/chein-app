@@ -11,7 +11,8 @@ struct L16BadgeDetail: View {
     var onClose: () -> Void
 
     var body: some View {
-        L16Sheet(title: CheinCopy(zh: "", en: "")) {
+        // A short sheet: as tall as the badge and its text (kit `cheinSheetBody`), scrolling only when it outgrows it.
+        L16Sheet(title: CheinCopy(zh: "", en: ""), fits: true) {
             VStack(spacing: CheinRadius.xs) {
                 L16PopIn {
                     L16BadgeSeal(badge: badge, size: CheinSpace.fieldHeight * 2 - CheinRadius.xs / 2, rotation: -3)
@@ -133,10 +134,11 @@ struct BadgesPage: View {
     private var groups: [L16BadgeGroup] { liveGroups ?? (L16Live.data != nil ? [] : L16Library.badges) }
     private var all: [L16Badge] { groups.flatMap(\.items) }
 
-    private func loadLive() async {
+    /// `refreshing`: pull to refresh, which keeps the shown content while reading and after a failed read.
+    private func loadLive(refreshing: Bool = false) async {
         guard state == "normal", let data = L16Live.data else { return }
         guard data.isSignedIn else { phase = "signed-out"; return }
-        phase = "loading"
+        if !refreshing { phase = "loading" }
         let result = await data.badgeWall()
         guard !Task.isCancelled else { return }
         retrying = false
@@ -149,6 +151,10 @@ struct BadgesPage: View {
             liveGroups = []
             phase = "empty"
         case .failed(let message):
+            if refreshing, L16Network.keepsPage(message) {
+                bus.say(L16Network.refreshFailed, lang: lang)
+                return
+            }
             phase = message == "signed-out" ? "signed-out" : "error"
         case .loading:
             break
@@ -193,11 +199,13 @@ struct BadgesPage: View {
                 )
             }
         }
+        // The list comes from the server: pull to read it again (what is shown stays while reading).
+        .refreshable { await loadLive(refreshing: true) }
         .animation(reduceMotion ? nil : CheinMotion.pop, value: phase)
         .cheinHaptic(.selection, trigger: medalTaps)
         .cheinHaptic(.selection, trigger: cardTaps)
         .cheinHaptic(.success, trigger: reloaded)
-        .l16Sheet(item: $selected, full: true) { badge in
+        .l16Sheet(item: $selected) { badge in
             L16BadgeDetail(badge: badge) { selected = nil }
         }
         .task(id: liveTick) { await loadLive() }
@@ -564,6 +572,8 @@ struct Badge3DPage: View {
         .frame(maxWidth: .infinity, minHeight: CheinSpace.rowHeight * 6 - CheinRadius.s)
         .contentShape(Rectangle())
         .gesture(rotate, including: phase == "loading" ? GestureMask.subviews : GestureMask.all)
+        // The turn starts away from the screen edges, so the edge swipe back stays the system's.
+        .padding(.horizontal, CheinSpace.sectionTop)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(lang == .en ? "\(badge.name.en), 3D badge" : "\(badge.name.zh)，3D 徽章"))
         .accessibilityValue(Text(showingBack ? CheinCopy(zh: "背面", en: "Back").text(lang) : CheinCopy(zh: "正面", en: "Front").text(lang)))

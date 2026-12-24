@@ -82,7 +82,7 @@ private struct SupportRequestListScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     // `.lt2`: 30 pt bold title.
-                    AccountLargeTitle(title: C("客服记录", "Support requests"), style: .title1)
+                    AccountLargeTitle(title: C("客服记录", "Support requests"))
                     content
                 }
                 .padding(.bottom, CheinSpace.sectionTop)
@@ -295,7 +295,7 @@ private struct SupportRequestDetailScreen: View {
 
     var body: some View {
         AccountScreen(ground: .settings) {
-            AccountNav(trailing: detail.map { AnyView(SupportRequestChip(status: $0.summary.status).environmentObject(hub)) })
+            AccountNav(trailing: detail.map { AnyView(SupportRequestChip(status: $0.summary.status).environmentObject(hub)) }, trailingIsStatus: true)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.bottom, CheinSpace.sectionTop)

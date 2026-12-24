@@ -4,6 +4,18 @@ import CheinRoute
 import SwiftUI
 
 // MARK: - 主页, signed in
+
+/// Native behaviour 7: 主页's system pull to refresh sits on `MeRoot`'s scroll view; the live profile below it hands its
+/// read here.
+final class L01MeReload {
+    var action: (() async -> Bool)?
+
+    /// Only a profile that came back replaces the shown one.
+    static func replaces(_ result: CheinLoad<L01LiveProfile>) -> Bool {
+        if case .loaded = result { return true }
+        return false
+    }
+}
 //
 // Visual spec: handoff/parity-ref-1220/me.png, rendered from proto/integrated-1218 core/zzz-a1-roots-1219f.js `me`
 // (Direction A 朱印). Order, top to bottom: centred 96 pt avatar with the coral ring and the 探 seal, 28 pt name,
@@ -28,6 +40,8 @@ struct L01MeLive: View {
 
     /// #Preview only: a loaded profile so the canvas shows the reference state without a provider.
     var previewProfile: L01LiveProfile?
+    /// 主页's pull to refresh (`MeRoot`) reaches this page through it.
+    var reload: L01MeReload? = nil
 
     private var profile: L01LiveProfile? {
         if case .loaded(let value) = live { return value }
@@ -69,6 +83,7 @@ struct L01MeLive: View {
             .padding(.bottom, CheinSpace.rowHeight * 2)
         }
         .task(id: account.id) {
+            reload?.action = { await refresh() }
             if let previewProfile {
                 live = .loaded(previewProfile)
             } else {
@@ -104,6 +119,30 @@ struct L01MeLive: View {
         let result = await provider.l01Profile()
         guard !Task.isCancelled else { return }
         live = result
+    }
+
+    /// Pull to refresh (native behaviour 7): the profile again, and the posts while that tab shows. A read that fails
+    /// keeps what is shown and answers false (the page says 加载失败 once); from the error box it is a plain retry.
+    private func refresh() async -> Bool {
+        guard previewProfile == nil, let provider = L01Live.provider else { return true }
+        guard profile != nil else {
+            await load()
+            return true
+        }
+        let result = await provider.l01Profile()
+        guard !Task.isCancelled else { return true }
+        guard L01MeReload.replaces(result) else { return false }
+        live = result
+        if session.meTab == 2 {
+            let posts = await provider.l01OwnPosts(more: false)
+            guard !Task.isCancelled else { return true }
+            // A last post deleted elsewhere answers `.empty`: the list follows it.
+            switch posts {
+            case .loaded, .empty: ownPosts = posts
+            case .loading, .failed: break
+            }
+        }
+        return true
     }
 
     /// The first page again. A read that was cancelled (tab left, page opened) leaves nothing behind, so the next
@@ -252,7 +291,7 @@ struct L01MeLive: View {
             title: order.title.isEmpty ? "—" : order.title,
             sub: L01MeFormat.orderLine(order, lang: lang),
             divider: divider,
-            action: { session.open("order-detail", params: ["id": order.id], fromCard: true) }
+            action: { session.open("order-detail", params: ["id": order.id]) }
         ) {
             if let status = order.status {
                 CheinStatusDot(status.text(lang), tone: L01MeFormat.tone(order.tone))

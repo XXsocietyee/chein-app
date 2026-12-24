@@ -14,7 +14,9 @@ struct JourneyPromoPage: View {
     var body: some View {
         L05Screen(title: CheinCopy(zh: "邀请与收益", en: "Invites & earnings")) {
             if state == "normal", let summary {
+                // Earnings and links change on the server: pull to read them again.
                 ScrollView { liveBody(summary) }
+                    .refreshable { await refresh() }
             } else if state == "normal" && L05JourneyLive.data != nil {
                 // Live, before the summary arrives: never the sample earnings and invite links.
                 ScrollView { L05InvSkeleton(kind: .list) }
@@ -22,8 +24,10 @@ struct JourneyPromoPage: View {
                 ScrollView { live }
             } else {
                 ScrollView { blockedBody }
+                    .refreshable { if state == "empty" { await refresh() } }
             }
         }
+        .l05TitleGap()
         .overlay {
             L05SheetStack(covers: $covers) { _ in
                 if let sharing {
@@ -35,6 +39,28 @@ struct JourneyPromoPage: View {
         }
         .l05Toast($toast)
         .task { await load() }
+    }
+
+    /// Pull to refresh: the shown summary stays while reading; a failed read keeps it and says so once.
+    private func refresh() async {
+        guard let data = L05JourneyLive.data, data.l05IsSignedIn else { return }
+        switch await data.l05Promo() {
+        case .loaded(let value):
+            summary = value
+            state = value.hasRecords || !value.links.isEmpty ? "normal" : "empty"
+        case .empty:
+            state = "empty"
+        case .failed(let message):
+            // A refusal changes the page as the first read does; only a connection or server failure keeps it.
+            let failed: String = L05JourneyLive.failedState(message)
+            if failed == "error" {
+                toast = CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")
+            } else {
+                state = failed == "no-permission" ? "error" : failed
+            }
+        case .loading:
+            break
+        }
     }
 
     /// Live: `affiliate/summary`. Signed out or 401 → `signed-out`; links alone still read 暂无可核实记录 (MP `hasRecords`).

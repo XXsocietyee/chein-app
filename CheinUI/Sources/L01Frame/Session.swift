@@ -181,8 +181,6 @@ final class L01Session: ObservableObject {
     @Published var composeParams: [String: String] = [:]
     /// Sheets sitting under the top one. The top one scales these to 0.92.
     @Published var coveredSheets: [L01Sheet] = []
-    /// The page on screen was opened from a card, so it zooms and the page behind scales.
-    @Published var cardOrigin = false
     /// Set when a hold wins, so the button's tap does not also run.
     var suppressTap = false
     @Published var menu: L01Menu?
@@ -352,7 +350,7 @@ final class L01Session: ObservableObject {
         }
     }
 
-    func open(_ id: String, params: [String: String] = [:], fromCard: Bool = false) {
+    func open(_ id: String, params: [String: String] = [:]) {
         let linked = CheinLink.to(id)
         let dest = Self.tabPage[linked] ?? linked
         statusOpen = false
@@ -365,7 +363,6 @@ final class L01Session: ObservableObject {
             return
         }
         if (preview && dest == "notifications") || dest == "im-list" {
-            cardOrigin = false
             channelFromClub = false
             channelServer = "dm"
             rootID = "channel"
@@ -376,7 +373,6 @@ final class L01Session: ObservableObject {
             return
         }
         if L01Frame.rootIDs.contains(dest) {
-            cardOrigin = false
             channelFromClub = dest == "channel" && rootID == "clubs"
             if ["home", "roam", "clubs", "post-feed"].contains(dest) { menuExpanded = false }
             rootID = dest
@@ -394,7 +390,6 @@ final class L01Session: ObservableObject {
             composePresented = true
             return
         }
-        cardOrigin = fromCard
         self.params[dest] = params
         // The folded bar is the tab page's scroll state; it stays with that page under the push (root layer).
         stack.append(dest)
@@ -473,7 +468,6 @@ final class L01Session: ObservableObject {
         }
         guard !stack.isEmpty else { return }
         stack.removeLast()
-        cardOrigin = false
     }
 
     /// FRAME-STACK-29: the system popped `count` pages (back button, edge swipe, long press on back): what `back()` does,
@@ -484,7 +478,6 @@ final class L01Session: ObservableObject {
         let drop = min(count, stack.count - kept)
         guard drop > 0 else { return }
         stack.removeLast(drop)
-        cardOrigin = false
     }
 
     /// The root of the frame's system stack and its pushed path (`L01FrameStack`).
@@ -869,14 +862,14 @@ final class L01Session: ObservableObject {
         // F10: share / save / copy link / not interested have no backend here; outside previews only 预览 stays.
         guard CheinData.samplesAllowed else {
             return L01Menu(items: [
-                L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params, fromCard: true) }
+                L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params) }
             ])
         }
         return L01Menu(items: [
             L01MenuItem(symbol: "square.and.arrow.up", title: CheinCopy(zh: "分享", en: "Share")) { [weak self] in self?.presentShare() },
             L01MenuItem(symbol: "star", title: CheinCopy(zh: "收藏", en: "Save")) { [weak self] in self?.toast(CheinCopy(zh: "已收藏，可在 我的 → 收藏 查看", en: "Saved. Find it in Profile → Saved")) },
             L01MenuItem(symbol: "link", title: CheinCopy(zh: "复制链接", en: "Copy link")) { [weak self] in self?.toast(CheinCopy(zh: "已复制链接", en: "Link copied")) },
-            L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params, fromCard: true) },
+            L01MenuItem(symbol: "eye", title: CheinCopy(zh: "预览", en: "Preview")) { [weak self] in self?.open(page, params: params) },
             L01MenuItem(symbol: "xmark", title: CheinCopy(zh: "不感兴趣", en: "Not interested")) { [weak self] in self?.toast(CheinCopy(zh: "将减少类似内容", en: "You'll see less like this")) }
         ])
     }
@@ -884,7 +877,7 @@ final class L01Session: ObservableObject {
     /// zz-ix.js: 出示核销码 replays the ticket's own push (`play-hub` with the topic id).
     func ticketHoldMenu(params: [String: String] = [:]) -> L01Menu {
         L01Menu(items: [
-            L01MenuItem(symbol: "qrcode", title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub", params: params, fromCard: true) },
+            L01MenuItem(symbol: "qrcode", title: CheinCopy(zh: "出示核销码", en: "Show redemption code")) { [weak self] in self?.open("play-hub", params: params) },
             L01MenuItem(symbol: "gift", title: CheinCopy(zh: "转赠好友", en: "Gift to a friend")) { [weak self] in self?.toast(CheinCopy(zh: "选择要转赠的好友", en: "Choose a friend to gift")) },
             L01MenuItem(symbol: "calendar", title: CheinCopy(zh: "加入日历", en: "Add to calendar")) { [weak self] in self?.toast(CheinCopy(zh: "已加入日历 · 开始前 1 小时提醒", en: "Added to Calendar · reminder 1 hour before")) },
             L01MenuItem(symbol: "arrow.uturn.backward", title: CheinCopy(zh: "申请退款", en: "Request refund"), destructive: true) { [weak self] in

@@ -17,6 +17,7 @@ struct OfficialRoutesPage: View {
     /// Live: the server lists a 圣诞寻树 topic (`L03OfficialHunt`). Samples always draw the stamp, as the HTML does.
     @State private var liveHunt = false
     @State private var liveSeq = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// F10: live starts on the skeleton so the sample catalog never flashes before the first read.
     private var shown: String { mode ?? (L03Wire.data != nil && liveRoutes == nil ? "loading" : state) }
@@ -81,7 +82,12 @@ struct OfficialRoutesPage: View {
             liveRoutes = []
             mode = "empty"
         case .failed:
-            mode = "error"
+            // Native behaviour 7: a failed pull keeps the routes on screen and says so once.
+            if refreshing && liveRoutes != nil && (mode == "normal" || mode == "empty") {
+                chrome.say(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"), lang)
+            } else {
+                mode = "error"
+            }
         }
     }
 
@@ -179,12 +185,12 @@ struct OfficialRoutesPage: View {
             Text(title)
                 .font(.chein(.body, weight: .semibold))
                 .foregroundStyle(CheinColor.textPrimary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .padding(.top, 10)
             Text(line)
                 .font(.chein(.subhead))
                 .foregroundStyle(CheinColor.textSecondary)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
         .frame(width: 150, alignment: .leading)
         .contentShape(Rectangle())
@@ -312,7 +318,8 @@ struct OfficialRoutePage: View {
         .toolbar {
             // R4: the share button sits top-right (nav `right: share`).
             // F10: the share sheet has no real target for a live route (needs a route share link); live hides it.
-            if (shown == "normal" || shown == "no-nodes" || keepsHead) && L03Wire.data == nil {
+            // Pictures 27: no share while the route is still loading or failed (the kept head is only its name).
+            if isDetail && L03Wire.data == nil {
                 ToolbarItem(placement: .l03Trail) {
                     Button { present(.share) } label: {
                         Image(systemName: "square.and.arrow.up")
@@ -385,8 +392,10 @@ struct OfficialRoutePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
                     L03R4Kick(text: L03OfficialFixture.kicker.text(lang) + route.city.text(lang))
+                    // `.r4-moment`: the 32 pt serif at 900, as roam-record's title (`CheinPlayMoment`), pictures 27.
                     Text(route.name.text(lang))
-                        .font(.chein(.largeTitle, weight: .bold))
+                        .font(.cheinSerif(32, relativeTo: .largeTitle))
+                        .tracking(CheinPaperMetric.serifTracking)
                         .foregroundStyle(CheinColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)

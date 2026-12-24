@@ -52,13 +52,14 @@ struct StampAlbumPage: View {
     }
 
     /// Live: page 1 of the album. Signed out → `signed-out`; 403 → `no-permission`; nothing → `empty`.
-    private func loadFirst() async {
+    /// `refreshing`: pull to refresh, which keeps the shown stamps while reading and after a failed read.
+    private func loadFirst(refreshing: Bool = false) async {
         guard let data = L05JourneyLive.data else { return }
         guard data.l05IsSignedIn else {
             state = "signed-out"
             return
         }
-        state = "loading"
+        if !refreshing { state = "loading" }
         switch await data.l05Stamps(page: 1, pageSize: Self.pageSize) {
         case .loaded(let value):
             let stamps = value.stamps.enumerated().map { L05JourneyLive.stamp($0.element, index: $0.offset) }
@@ -72,9 +73,14 @@ struct StampAlbumPage: View {
             liveHasMore = false
             state = "empty"
         case .failed(let message):
-            state = L05JourneyLive.failedState(message)
+            let failed: String = L05JourneyLive.failedState(message)
+            if refreshing, liveStamps != nil, failed == "error" {
+                l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
+                return
+            }
+            state = failed
         case .loading:
-            state = "loading"
+            if !refreshing { state = "loading" }
         }
     }
 
@@ -159,6 +165,8 @@ struct StampAlbumPage: View {
                     more: liveHasMore ? { loadMore() } : nil
                 )
             }
+            // Stamps come from the server: pull to read the first page again (the collage stays while reading).
+            .refreshable { if state == "normal" { await loadFirst(refreshing: true) } }
         case "next-page":
             ScrollView {
                 L05Text(copy: CheinCopy(zh: "正在读取下一页", en: "Reading next page"), style: .caption, color: CheinColor.textTertiary, align: .center)
@@ -182,6 +190,7 @@ struct StampAlbumPage: View {
                     l05.open(CheinLink.to("p3-stamp-camera"))
                 }
             }
+            .refreshable { if state == "empty" || state == "normal" { await loadFirst(refreshing: true) } }
         }
     }
 
@@ -419,14 +428,17 @@ struct StampCameraPage: View {
     var body: some View {
         ZStack(alignment: .top) {
             background
-            VStack(spacing: 0) {
-                finder
-                    .frame(height: cardHeight)
-                    .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
-                    .padding(.top, CheinSpace.cta)
-                controls
-                Spacer(minLength: 0)
+            // Scrolls only when it outgrows the screen (largest text), so 存入集邮册 stays reachable.
+            ScrollView {
+                VStack(spacing: 0) {
+                    finder
+                        .frame(height: cardHeight)
+                        .padding(.horizontal, CheinSpace.side + CheinRadius.xs / 2)
+                        .padding(.top, CheinSpace.cta)
+                    controls
+                }
             }
+            .scrollBounceBehavior(.basedOnSize)
             .animation(reduce ? nil : CheinMotion.glass, value: state)
         }
         .l05PopAsk($ask)

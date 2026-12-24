@@ -103,7 +103,7 @@ struct U3PostEditorLayout: Equatable, Sendable {
     }
 }
 
-/// One draft as the 草稿箱 sheet lists it (post.js `drafts`).
+/// One draft as the 草稿箱 page lists it (post.js `drafts`).
 struct U3PostDraftEntry: Equatable, Identifiable, Sendable {
     let id: String
     let text: String
@@ -196,7 +196,7 @@ enum U3PostExtraKind: String, CaseIterable, Identifiable, Sendable {
 
 /// The editor's sheets (post.js `sheets`).
 enum U3PostEditorSheet: String, Identifiable {
-    case drafts, topic, activity, club
+    case topic, activity, club
     var id: String { rawValue }
 }
 
@@ -592,66 +592,6 @@ struct U3PostFoot: View {
 }
 
 // MARK: - Sheets
-
-/// post.js `drafts`: the account's drafts, newest first, or 还没有草稿. A deleted row slides out (`.channel-out`).
-struct U3PostDraftsSheet: View {
-    let entries: [U3PostDraftEntry]
-    let pick: (String) -> Void
-    let remove: (String) -> Void
-    let close: () -> Void
-    @Environment(\.cheinLang) private var lang
-
-    var body: some View {
-        CheinSheetRoot {
-            Group {
-                if entries.isEmpty {
-                    L06StateBox(icon: "tray", title: CheinCopy(zh: "还没有草稿", en: "No drafts yet"))
-                        .frame(maxWidth: .infinity)
-                        .transition(.opacity)
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(entries) { entry in
-                            row(entry)
-                                .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
-                        }
-                    }
-                }
-            }
-            .padding(.bottom, CheinSpace.side)
-            .cheinSheetBody()
-            .cheinSheetBar(CheinCopy(zh: "草稿箱", en: "Drafts").text(lang), close: close)
-        }
-        .accessibilityIdentifier("post-compose.drafts-sheet")
-    }
-
-    private func row(_ entry: U3PostDraftEntry) -> some View {
-        HStack(spacing: CheinRadius.s) {
-            Button { pick(entry.id) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.text)
-                        .font(.chein(.body, weight: .medium))
-                        .foregroundStyle(CheinColor.textPrimary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    let detail = entry.detail(lang)
-                    if !detail.isEmpty {
-                        Text(detail)
-                            .font(.chein(.caption))
-                            .foregroundStyle(CheinColor.textTertiary)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(L06PressStyle())
-            .accessibilityIdentifier("post-compose.draft-row")
-            L06IconButton(systemName: "trash", label: CheinCopy(zh: "删除草稿", en: "Delete draft"), glass: true) { remove(entry.id) }
-                .accessibilityIdentifier("post-compose.draft-delete")
-        }
-        .padding(.horizontal, CheinSpace.side)
-        .padding(.vertical, 10)
-    }
-}
 
 /// post.js `topic`: the topic chips and a custom topic of at most 12 characters.
 struct U3PostTopicSheet: View {

@@ -56,7 +56,8 @@ final class L17TdFrameBox {
 
 struct L17TdFlipRequest: Identifiable, Equatable {
     let id: Int
-    let index: Int
+    /// The chapter by id, not by place: after a refresh the same place can hold another chapter.
+    let chapterID: String
     let rect: CGRect
 }
 

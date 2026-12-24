@@ -344,13 +344,19 @@ struct L06ChatViewer: View {
     @State private var closing = false
     @Environment(\.cheinLang) private var lang
 
-    init(paths: [String], start: Int, onClose: @escaping () -> Void, onSave: (() -> Void)?, onForward: (() -> Void)?, onMore: (() -> Void)?) {
+    /// In a `.fullScreenCover` the system moves the viewer in and out: no fade of its own.
+    private let cover: Bool
+
+    init(paths: [String], start: Int, cover: Bool = false, onClose: @escaping () -> Void, onSave: (() -> Void)?,
+         onForward: (() -> Void)?, onMore: (() -> Void)?) {
         self.paths = paths
+        self.cover = cover
         self.onClose = onClose
         self.onSave = onSave
         self.onForward = onForward
         self.onMore = onMore
         _index = State(initialValue: start)
+        _shown = State(initialValue: cover)
     }
 
     var body: some View {
@@ -434,6 +440,17 @@ struct L06ChatViewer: View {
     private func close(then follow: (() -> Void)?) {
         guard !closing else { return }
         closing = true
+        if cover {
+            onClose()
+            if let follow {
+                // The cover goes first; what follows is presented after it.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    follow()
+                }
+            }
+            return
+        }
         withAnimation(CheinMotion.glass) { shown = false }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(260))
@@ -521,6 +538,10 @@ struct L06ChatPress<Content: View>: View {
     let alignment: Alignment
     let onTap: () -> Void
     let onHold: (CGRect) -> Void
+    /// A real message: these actions in the system `.contextMenu`, with the message itself as its preview. `nil`
+    /// keeps the drawn lift menu (`onHold`).
+    var menu: [L06ChatMenuItem]? = nil
+    var act: (String) -> Void = { _ in }
     @ViewBuilder var content: () -> Content
     #if canImport(UIKit)
     @State private var pressing = false
@@ -530,6 +551,47 @@ struct L06ChatPress<Content: View>: View {
     @Environment(\.cheinLang) private var lang
 
     var body: some View {
+        if let menu {
+            systemMenu(menu)
+        } else {
+            liftPress
+        }
+    }
+
+    /// The system long press: a tap still opens what the message names (a card, a picture); the hold lifts the message
+    /// and lists its actions. The name of a room message stays its own button.
+    private func systemMenu(_ items: [L06ChatMenuItem]) -> some View {
+        content()
+            .brightness(flash ? 0.1 : 0)
+            .animation(CheinMotion.pop, value: flash)
+            .frame(minWidth: CheinHit.minimum, minHeight: CheinHit.minimum, alignment: alignment)
+            .contentShape(Rectangle())
+            // A text has nothing to open: the tap is off and only the buttons inside (the room name) answer.
+            // A button inside always wins over this tap, so the name keeps opening the profile.
+            .gesture(TapGesture().onEnded { onTap() }, including: textOnly ? .subviews : .all)
+            .contextMenu {
+                ForEach(items) { item in
+                    Button(role: item.destructive ? .destructive : nil) { act(item.id) } label: {
+                        Label(item.title.text(lang), systemImage: item.icon)
+                    }
+                }
+            } preview: {
+                // Drawn apart from the page: it gets the player's language as the app's other previews do.
+                content()
+                    .environment(\.cheinLang, lang)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(label.text(lang)))
+            .accessibilityAddTraits(textOnly ? [] : .isButton)
+            .accessibilityAction { if !textOnly { onTap() } }
+            .accessibilityActions {
+                ForEach(items) { item in
+                    Button(item.title.text(lang)) { act(item.id) }
+                }
+            }
+    }
+
+    private var liftPress: some View {
         content()
             .scaleEffect(pressing || flash ? 0.96 : 1)
             .brightness(flash ? 0.1 : 0)
