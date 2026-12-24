@@ -120,14 +120,15 @@ class Row26TitleEditKeyboard(unittest.TestCase):
         self.assertIn(".scrollDismissesKeyboard(.interactively)", page)
 
     def test_name_return_moves_to_tax(self):
-        name = between(self.page, "session.t(company ? L14Copy.name : L14Copy.personName),", "if company {")
+        form = between(self.page, "struct L14TitleEdit", "private func setTax(") if "struct L14TitleEdit" in self.page else self.page
+        name = between(form, "session.t(company ? L14Copy.name : L14Copy.personName),", "CheinTextField(")
         self.assertIn("submitLabel: nameIsLast ? .done : .next,", name)
         self.assertIn("focus: $nameFocus,", name)
         self.assertIn("taxFocus = true", name)
         self.assertIn("private var nameIsLast: Bool { !company && session.isLive }", self.page)
 
     def test_tax_is_done_when_email_is_hidden(self):
-        tax = between(self.page, "session.t(L14Copy.taxID),", ".transition(")
+        tax = between(self.page, "session.t(L14Copy.taxID),\n", ".transition(")
         self.assertIn("submitLabel: session.isLive ? .done : .next,", tax)
         self.assertIn("focus: $taxFocus,", tax)
         self.assertIn("@FocusState private var taxFocus: Bool", self.page)
