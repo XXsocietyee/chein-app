@@ -100,7 +100,7 @@ class G6Report(unittest.TestCase):
         self.assertIn('report(nil, hub.lang)', games)
         self.assertIn('if CheinCityGames.previewBuild { cityGames }', about)
         resilience = code('CheinUI/Sources/L19Games/L19PlayResilience.swift')
-        web = block(resilience, 'case .web:\n            CheinButton', 'case .closed:')
+        web = block(resilience, 'case .web:\n            if scoped {', 'case .closed:')
         self.assertIn('L19GameReportButton(pageID: model.pageID)', web)
         root = code('CheinUI/Sources/CheinApp/CheinAppRoot.swift')
         self.assertIn('CheinGameReportEntry.sheet = { pageID, lang in L19GameReport.sheet(pageID: pageID, lang: lang) }', root)
