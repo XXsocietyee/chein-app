@@ -68,6 +68,8 @@ struct L06ChatView: View {
     @State var viewerStart: Int?
     @State var plusTurn = false
     @State var atBottom = true
+    /// The message scroll's visible height: a short conversation fills it from the top.
+    @State var viewportHeight: CGFloat = 0
     @State var retrying = false
     @FocusState var fieldFocused: Bool
 
@@ -299,7 +301,6 @@ struct L06ChatView: View {
     }
 
     var messageScroll: some View {
-        GeometryReader { viewport in
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: kind == .room ? 0 : CheinRadius.s) {
@@ -329,8 +330,9 @@ struct L06ChatView: View {
                 .padding(.top, kind == .room ? 0 : CheinRadius.xs)
                 // A short conversation starts under the title, as in chat.js; the bottom anchor below only decides
                 // where a long one opens. Without this it sat at the bottom with empty space above (im-chat@live).
-                .frame(minHeight: viewport.size.height, alignment: .top)
+                .frame(minHeight: viewportHeight, alignment: .top)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
             .defaultScrollAnchor(isSystem || model.phase == "empty" ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
             .overlay(alignment: .bottom) {
@@ -366,7 +368,6 @@ struct L06ChatView: View {
                 flash(id)
                 jump = nil
             }
-        }
         }
     }
 
