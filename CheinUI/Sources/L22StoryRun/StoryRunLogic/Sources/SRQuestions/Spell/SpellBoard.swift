@@ -113,6 +113,23 @@ public struct QZSpellBoard: Equatable, Sendable {
     public private(set) var hint: QZPoint?
     /// 城市：每一格缺口里的灯管亮了几成。没有灯管时看手擦过的面积。
     var lit: [Double]?
+    /// 选满了没擦，擦给他看的那一下：第几格、擦开的那一角在哪、多大、开到几成。只画上去，不算玩家擦的，痕迹一格不动。
+    public struct Tip: Equatable, Sendable {
+        public var cell: Int, x: Double, y: Double, radius: Double, open = 0.0, sweep = 0.0
+        /// 手从这一角的左边划到右边。
+        public var hand: QZPoint { QZPoint(x + radius * (sweep * 1.4 - 0.7), y + sin(sweep * 6) * radius * 0.16) }
+    }
+    /// 手停多久才示范、一次多长、手碰上来多久收回，照小程序 q-spell 的 TIP。次数单算：一局这道题只有一次，不占 `QZStill.demos`。
+    public static let tipAfter = 2.0, tipFor = 1.2, tipBack = 0.25
+    public private(set) var tip: Tip?
+    /// 这一局示范过了。重新排版要带过去。
+    public private(set) var isTipped = false
+    /// 没开掷骰的主题不示范，和原来一样。
+    var tips = true
+    /// 每一格擦开哪一角最看得出字（页面坐标），写字的时候算好；没有就擦格子正中。
+    var corners: [Int: QZPoint] = [:]
+    private struct TipOff: Equatable, Sendable { var from: Double, at: Double }
+    private var tipAt = 0.0, tipOff: TipOff?, isRubbed = false
     /// 那只手多实，0 到 1。
     public private(set) var hintShown = 0.0
     private var hintOff: Double?
@@ -134,8 +151,8 @@ public struct QZSpellBoard: Equatable, Sendable {
 
     /// - confirmed: 服务器已经判对的，重进时直接是做完的样子。
     /// - filled: 服务器记着的已填的字（`FILLED`），照字找到字块摆回去。
-    public init(slots: [QZSlot], pool: [String], confirmed: [Int: String]? = nil, layout: QZSpellLayout, look: Look, reduced: Bool) {
-        self.layout = layout; self.pool = pool; self.look = look; self.reduced = reduced
+    public init(slots: [QZSlot], pool: [String], confirmed: [Int: String]? = nil, layout: QZSpellLayout, look: Look, reduced: Bool, isTipped: Bool = false) {
+        self.layout = layout; self.pool = pool; self.look = look; self.reduced = reduced; self.isTipped = isTipped
         rub = QZRubField(width: layout.canvas.width, height: layout.canvas.height, look: look)
         stage = confirmed != nil ? .settled : reduced ? .play : .show
         healFrom = QZPoint(layout.board.x + layout.board.width / 2, layout.board.y + layout.board.height / 2)
@@ -186,7 +203,7 @@ public struct QZSpellBoard: Equatable, Sendable {
         case .rub?:
             let l = hypot(x - last.x, y - last.y); guard l >= 3 else { return }
             moved += l
-            if moved > 7 { rub.line(local(last.x, last.y), local(x, y)); dirty = true; if let c = layout.cell(x: x, y: y), layout.cells[c].isGap { target = c } }
+            if moved > 7 { isRubbed = true; rub.line(local(last.x, last.y), local(x, y)); dirty = true; if let c = layout.cell(x: x, y: y), layout.cells[c].isGap { target = c } }
             last = QZPoint(x, y)
         case let .tile(i, x0, y0)?:
             if drag == nil, hypot(x - x0, y - y0) > 6, !isUsed(i) { drag = Drag(tile: i, x: x, y: y); cues.append(.grab) }
@@ -215,26 +232,27 @@ public struct QZSpellBoard: Equatable, Sendable {
         guard canAct, pool.indices.contains(tile), let c = cell ?? target.flatMap({ filled[$0] == nil ? $0 : nil }) ?? gaps.first(where: { filled[$0] == nil }) ?? target ?? gaps.first, layout.cells[c].isGap else { return }
         wake()
         if let old = filled.first(where: { $0.value == tile })?.key { filled[old] = nil; wipe(old) }
-        filled[c] = tile; target = c; wipe(c); dirty = true; idle = 0; cues.append(.put(layout.cells[c].index))
+        closeTip(); isRubbed = false; filled[c] = tile; target = c; wipe(c); dirty = true; idle = 0; cues.append(.put(layout.cells[c].index))
     }
     /// 退回盘里。
     public mutating func take(_ cell: Int) {
         guard canAct, filled[cell] != nil else { return }
-        wake(); filled[cell] = nil; wipe(cell); dirty = true; idle = 0; cues.append(.take(layout.cells[cell].index))
+        wake(); closeTip(); filled[cell] = nil; wipe(cell); dirty = true; idle = 0; cues.append(.take(layout.cells[cell].index))
     }
     /// 旁白：把整块匾摸一遍。
     public mutating func rubAll() {
         guard !isEnded, stage == .play || stage == .show || stage == .refused else { return }
-        wake(); let b = local(layout.board); idle = 0; dirty = true
+        wake(); closeTip(); isRubbed = true; let b = local(layout.board); idle = 0; dirty = true
         for _ in 0..<(look == .survival ? 5 : 2) { for i in 0...Int(b.height / 8) { let y = b.y + Double(i) * 8; rub.line(QZPoint(b.x, y), QZPoint(b.x + b.width, y)) } }
     }
     /// 手一动：示范停，错的样子收掉。
-    private mutating func wake() { isTouched = true; hint = nil; hintOff = nil; demoAt = nil; idle = 0; if stage == .show || stage == .refused { stage = .play; wrongCells = []; dirty = true } }
+    private mutating func wake() { isTouched = true; foldTip(); hint = nil; hintOff = nil; demoAt = nil; idle = 0; if stage == .show || stage == .refused { stage = .play; wrongCells = []; dirty = true } }
 
     // MARK: 问服务器
 
     public mutating func receive(_ v: QZVerdict) {
         guard isWaiting else { return }
+        closeTip()
         let sent = asked; asked = nil; unsent = false; since = time
         if v.outcome == .wrong || v.outcome == .ended {
             refusedAnswer = sent; blame(v); isEnded = v.outcome == .ended
@@ -247,7 +265,7 @@ public struct QZSpellBoard: Equatable, Sendable {
     }
     /// 打开时就已经结束、没做对：不演，直接停在错的样子。
     public mutating func end(_ v: QZVerdict) {
-        hint = nil; demoAt = nil; hold = nil; drag = nil; asked = nil; unsent = false; since = time - 9
+        closeTip(); hint = nil; demoAt = nil; hold = nil; drag = nil; asked = nil; unsent = false; since = time - 9
         blame(v); isEnded = true; overTold = true; stage = .refused
     }
     public mutating func setUnsent(_ on: Bool) { unsent = on }
@@ -270,12 +288,14 @@ public struct QZSpellBoard: Equatable, Sendable {
         guard stage != .settled, !overTold else { return false }
         time += dt; let t = time - since
         rub.step(dt)
+        runTip()
         switch stage {
         case .show: demo(t)
         case .play:
             if hold == nil { idle += dt }
             if hint != nil { fadeHint() }
             ask()
+            showTip()
             // 五秒没动，再示范一次；碰过就不来。
             if !reduced, !isTouched, demos < QZStill.demos, hold == nil, asked == nil, idle > 5 { idle = 0; demos += 1; stage = .show; since = time - 0.75 }
         case .refused:
@@ -288,6 +308,36 @@ public struct QZSpellBoard: Equatable, Sendable {
         }
         return true
     }
+
+    // MARK: 选满了没擦
+
+    private mutating func showTip() {
+        guard tips, !isTipped, !isRubbed, stage == .play, hold == nil, asked == nil, !isEnded, idle >= Self.tipAfter - 1e-6, !gaps.isEmpty, gaps.allSatisfy({ filled[$0] != nil }), let c = gaps.first(where: { !isCovered($0) }) else { return }
+        let f = layout.cells[c].frame, p = corners[c] ?? QZPoint(f.x + f.width / 2, f.y + f.height / 2)
+        isTipped = true; tipAt = time; tipOff = nil
+        tip = Tip(cell: c, x: p.x, y: p.y, radius: 0.27 * min(f.width, f.height))
+    }
+    /// 擦够了没有，和交的那一条同一个数。
+    private mutating func isCovered(_ i: Int) -> Bool { if let lit { lit[i] > 0.55 } else { rubbedOut(i) > (look == .cyber ? 0.3 : 0.55) } }
+    private mutating func runTip() {
+        guard var now = tip else { return }
+        let u = time - tipAt
+        if u >= Self.tipFor || stage != .play { closeTip(); return }
+        if let off = tipOff {
+            let b = (time - off.at) / Self.tipBack
+            if b >= 1 { closeTip(); return }
+            now.open = off.from * (1 - Self.smooth(0, 1, b))
+        } else {
+            now.open = Self.smooth(0, 0.42, u) * (1 - Self.smooth(0.72, Self.tipFor, u)); now.sweep = Self.smooth(0, Self.tipFor * 0.8, u)
+        }
+        tip = now
+    }
+    /// 手碰上来：手的印子当场没有，擦开的那一角 0.25 秒合上。减弱动态当场收。
+    private mutating func foldTip() { if let tip, tipOff == nil { if reduced { closeTip() } else { tipOff = TipOff(from: tip.open, at: time) } } }
+    private mutating func closeTip() { tip = nil; tipOff = nil }
+    /// 示范的手还在不在。
+    var tipHand: QZPoint? { reduced || tipOff != nil ? nil : tip?.hand }
+    static func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double { let t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
     /// 手淡出去。
     private mutating func fadeHint() {
