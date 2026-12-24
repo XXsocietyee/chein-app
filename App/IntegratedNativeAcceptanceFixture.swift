@@ -178,8 +178,15 @@ import SwiftUI
         } else if path == "api/login/phone" {
             guard session.account == nil, token == nil else { try reject("login identity") }
             let owner: Int
-            if matchesForm(request, fields: ["phone": "10000000000", "code": "123456"]) { owner = 7 }
-            else if matchesForm(request, fields: ["phone": "10000000001", "code": "123456"]) { owner = 8 }
+            // st-devices (518c264f1): the app's sign-in adds `deviceName` / `systemVersion` in SignInDeviceFields' shape,
+            // the same optional fields CNAccountSessionService admits for this form; anything else still fails byte equality.
+            let devicePrefix = "multipart/form-data; boundary="
+            let device = request.value(forHTTPHeaderField: "Content-Type").flatMap { type -> [String: String]? in
+                guard type.hasPrefix(devicePrefix), let body = request.httpBody, let text = String(data: body, encoding: .utf8) else { return nil }
+                return SignInDeviceFields.optionalFields(inMultipart: text, boundary: String(type.dropFirst(devicePrefix.count)))
+            } ?? [:]
+            if matchesForm(request, fields: device.merging(["phone": "10000000000", "code": "123456"]) { _, own in own }) { owner = 7 }
+            else if matchesForm(request, fields: device.merging(["phone": "10000000001", "code": "123456"]) { _, own in own }) { owner = 8 }
             else { try reject("phone shape") }
             pendingAccount = owner; route = "phone"
             fields = ["phone": owner == 7 ? "10000000000" : "10000000001", "code": "123456"]
