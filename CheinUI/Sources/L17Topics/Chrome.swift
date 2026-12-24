@@ -383,6 +383,8 @@ struct L17Host<Content: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
+    /// On a pushed page the system back and its edge swipe pop; the lane's own strip would compete with it.
+    @Environment(\.cheinPushedPage) private var pushed
     @State private var layers: [L17Presented] = []
     @State private var swipe: CGFloat = 0
     @State private var dismissTick = 0
@@ -399,7 +401,7 @@ struct L17Host<Content: View>: View {
                 content()
                     .offset(x: swipe)
                     .overlay(alignment: .leading) {
-                        if !hasOverlay || !session.stage.stack.isEmpty {
+                        if !pushed && (!hasOverlay || !session.stage.stack.isEmpty) {
                             Color.clear
                                 .frame(width: hasOverlay ? CheinRadius.s : CheinSpace.titleToContent)
                                 .contentShape(Rectangle())
