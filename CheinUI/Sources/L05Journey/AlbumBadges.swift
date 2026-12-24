@@ -42,13 +42,14 @@ struct BadgeWallPage: View {
     }
 
     /// Live read: signed out → `signed-out`; identities without medals → `partial`; nothing → `empty`.
-    private func load() async {
+    /// `refreshing`: pull to refresh, which keeps the shown wall while reading and after a failed read.
+    private func load(refreshing: Bool = false) async {
         guard let data = L05JourneyLive.data else { return }
         guard data.l05IsSignedIn else {
             state = "signed-out"
             return
         }
-        state = "loading"
+        if !refreshing { state = "loading" }
         switch await data.l05Badges() {
         case .loaded(let wall):
             let badges = wall.badges.map { L05JourneyLive.badge($0) }
@@ -64,9 +65,13 @@ struct BadgeWallPage: View {
         case .failed(let message):
             // p3-badge-wall has no `no-permission` state: show the error box instead of the sample wall.
             let failed: String = L05JourneyLive.failedState(message)
+            if refreshing, live != nil, failed != "signed-out" {
+                l05.notice(CheinCopy(zh: "加载失败", en: "Couldn't load"))
+                return
+            }
             state = failed == "no-permission" ? "error" : failed
         case .loading:
-            state = "loading"
+            if !refreshing { state = "loading" }
         }
     }
 
@@ -114,10 +119,13 @@ struct BadgeWallPage: View {
                     l05.open(CheinLink.to("roam-start"))
                 }
             }
+            .refreshable { await load(refreshing: true) }
         default:
+            // Badges come from the server: pull to read them again (the wall stays while reading).
             ScrollView {
                 L05AlbBadgeWall(badges: live ?? (L05JourneyLive.data != nil ? [] : L05Badges.all)) { badge = BadgePick(id: $0) }
             }
+            .refreshable { await load(refreshing: true) }
         }
     }
 }
