@@ -33,7 +33,7 @@ enum L03LiveSampleStore {
         L03LiveSampleStore.install(L03RoamWalkData.self, L03LiveSampleWalk() as L03RoamWalkData)
         L03LiveSampleStore.install(L03PlaceDetailData.self, L03PlaceDetailLive { id in
             try? await Task.sleep(nanoseconds: 400_000_000)
-            return id == L03LiveSampleData.poiID ? .loaded(L03LiveSampleData.place) : .notFound
+            return id == L03LiveSampleData.place.id ? .loaded(L03LiveSampleData.place) : .notFound
         } as L03PlaceDetailData)
         L03LiveSampleStore.install(PlaceCardFavouriteData.self, PlaceCardFavouriteLive(available: { true }, toggle: { _ in
             try? await Task.sleep(nanoseconds: 300_000_000)
