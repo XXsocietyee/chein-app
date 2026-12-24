@@ -71,7 +71,7 @@ private struct SRDuelBench: View {
             let known = b.scene == .resumeAsk ? DGReceipt(natural: 6, total: 6 + plus, passed: false, lucky: false, critical: false, rerolled: false, after: stats, canReroll: true, settled: false) : nil
             stage = SRDieStage(look: b.look, palette: b.palette, camera: camera, luck: b.kind == .first ? 0 : b.luck, rival: need)
             pet = SRPetController(pet: b.pet, camera: camera, spot: SRDuelLayout.home(camera))
-            pet.wet = SRGroundTone.make(look: b.look, palette: b.palette).wet
+            pet.wet = SRGroundTone.make(look: b.look, palette: b.palette).wet; pet.scene = SRScenePictures.scene(b.look, b.palette)
             server = SRDuelFakeServer(kind: b.kind, need: need, bonus: plus, stats: stats, faces: b.faces, saved: known)
             server.trouble = b.trouble
             verdict.stage = stage

@@ -4,6 +4,7 @@ import Foundation
 /// 放在 Logic 里是因为它只是一段字：Linux 上能把它抽出来当 C++ 编译，检查类型、画出样张。
 enum SRDieShader {
     static let vertex = "srDieVertex", fragment = "srDieFragment", groundVertex = "srDieGroundVertex", groundFragment = "srDieGroundFragment"
+    static let twinVertex = "srDieTwinVertex", twinFragment = "srDieTwinFragment", smearFragment = "srDieSmearFragment"
 
     static let source = """
     #include <metal_stdlib>
@@ -65,7 +66,8 @@ enum SRDieShader {
     }
     static float star4(float2 a, float r) { float2 p = abs(a) / r; return smoothstep(0.0, 0.22, 1.0 - pow(p.x + 0.0001, 0.52) - pow(p.y + 0.0001, 0.52)); }
 
-    fragment float4 srDieFragment(Mid in [[stage_in]], constant U& u [[buffer(1)]], texture2d_array<float> map [[texture(0)]], sampler smp [[sampler(0)]]) {
+    /* cuts：刻痕的两道壁要不要细看。水里那颗不看，少取两次图 */
+    static float4 srDieBody(Mid in, constant U& u, texture2d_array<float> map, sampler smp, bool cuts) {
         const float t = u.eye.w, face = u.look.w, kind = u.front.w, dk = u.base.w, h = u.ink.w, lit = u.edge.w, sm = u.glow.w, fill = u.result.w, front = u.warm.w, dimN = u.gold.w;
         const float gold = u.lamps.x, gild = u.lamps.y, ash = u.lamps.z, lw = u.lamps.w, lk = u.luck.x, cv = u.luck.y, au = u.luck.z, burn = u.luck.w, cool = u.text.x, own = u.core.w, cr = u.ground.z, sw = u.ground.w;
         const float3 fn = u.front.xyz, base = u.base.xyz, ink = u.ink.xyz, edge = u.edge.xyz, glow = u.glow.xyz, res = u.result.xyz, lc = u.warm.xyz, gm = u.gold.xyz;
@@ -191,7 +193,7 @@ enum SRDieShader {
         if (f > 0.5) {
             float aa = max(aw, 0.004) * 0.75, inn = smoothstep(-aa, aa, s);
             /* 往上、往下各看一步：上头已经出了字，这里就是靠上的壁，背光；下头出了字，就是靠下的壁，受光 */
-            float up = carved(map, smp, u, f, q + rise * 0.015), down = carved(map, smp, u, f, q - rise * 0.015);
+            float up = cuts ? carved(map, smp, u, f, q + rise * 0.015) : s, down = cuts ? carved(map, smp, u, f, q - rise * 0.015) : s;
             float roof = inn * (1.0 - smoothstep(-0.05, 0.13, up)), sill = inn * (1.0 - smoothstep(-0.05, 0.13, down)), lip = (1.0 - inn) * smoothstep(-0.05, 0.05, up), pit = 1.0 - lit * me;
             float il = dot(ink, grey), em0 = clamp(0.44 + 1.1 * h, 0.0, 1.0);
             float3 ig = mix(mix(ink, G, il < 0.4 ? 1.0 : 0.35), float3(1.0), 0.12);
@@ -286,6 +288,39 @@ enum SRDieShader {
             }
         }
         return float4(clamp(C, 0.0, 1.0), 1.0);
+    }
+    fragment float4 srDieFragment(Mid in [[stage_in]], constant U& u [[buffer(1)]], texture2d_array<float> map [[texture(0)]], sampler smp [[sampler(0)]]) { return srDieBody(in, u, map, smp, true); }
+
+    /* 水里的那颗，照网页 scene.js 的 twin：同一颗、同一套灯，绕水面翻过来再画一遍，只留在水洼图上湿的地方。跳起来它自己就离远了。
+       P：box 场景图摆在哪 x y 宽 高（点）；wet 多实、一点几个像素、几秒、竖着拉长几倍 */
+    struct P { float4 box, wet; };
+    vertex Mid srDieTwinVertex(uint id [[vertex_id]], constant V* vs [[buffer(0)]], constant U& u [[buffer(1)]], constant P& w [[buffer(2)]]) {
+        Mid m;
+        float3 p = float3(vs[id].p), n = float3(vs[id].n);
+        m.o = p; m.n = n; m.q = float2(vs[id].q); m.number = vs[id].number; m.seam = vs[id].seam;
+        m.wn = spin(u.turn, n);
+        m.w = u.place.xyz + spin(u.turn, p) * u.place.w;
+        m.position = lensed(u, float3(m.w.x, -m.w.y * w.wet.w, m.w.z));
+        return m;
+    }
+    static float puddle(float4 at, float3 w, constant P& p, texture2d<float> wet) {
+        constexpr sampler strip(address::clamp_to_edge, filter::linear);
+        float2 c = (at.xy / p.wet.y - p.box.xy) / p.box.zw;
+        return wet.sample(strip, float2(c.x + sin(at.y / p.wet.y * 0.09 + p.wet.z * 1.4) * 0.0012, c.y), level(0.0)).a * p.wet.x * clamp(1.0 - w.y * 0.13, 0.35, 1.0);
+    }
+    fragment float4 srDieTwinFragment(Mid in [[stage_in]], constant U& u [[buffer(1)]], constant P& p [[buffer(2)]], texture2d_array<float> map [[texture(0)]], texture2d<float> wet [[texture(1)]], sampler smp [[sampler(0)]]) {
+        float a = puddle(in.position, in.w, p, wet);
+        if (a < 0.004) return float4(0.0);
+        return float4(srDieBody(in, u, map, smp, false).rgb * 0.85 * a, a);
+    }
+    /* 粗石砖上照不清：糊成一片颜色往下拉长，边上化开，亮着的那一面是一团光，砖面高低把它打成一截一截 */
+    fragment float4 srDieSmearFragment(Mid in [[stage_in]], constant U& u [[buffer(1)]], constant P& p [[buffer(2)]], texture2d<float> wet [[texture(1)]]) {
+        float3 r = normalize(in.w - u.place.xyz), e = normalize(u.eye.xyz - u.place.xyz), o = in.o - u.front.xyz * 0.795;
+        float a = puddle(in.position, in.w, p, wet), lit = clamp(u.edge.w, 0.0, 1.0), k = clamp(u.warm.w - 0.5, 0.0, 1.0);
+        float row = in.position.y / p.wet.y * 0.32, i = floor(row), f = fract(row); f = f * f * (3.0 - 2.0 * f);
+        a *= smoothstep(0.02, 0.75, dot(r, normalize(float3(e.x, -e.y, e.z)))) * (0.62 + 0.38 * mix(hash1(float3(i, 3.0, 7.0)), hash1(float3(i + 1.0, 3.0, 7.0)), f)) * (0.55 + 0.45 * lit);
+        float3 g = mix(u.glow.xyz, u.result.xyz, k), c = float3(0.10, 0.11, 0.13) * (0.6 + 0.6 * clamp(r.y * 0.7 - r.x * 0.25 + r.z * 0.25, 0.0, 1.0)) + g * (0.10 + lit * (0.16 + 0.75 * exp(-dot(o, o) * 2.6)));
+        return float4(min(c, float3(1.0)) * a, a);
     }
 
     /* 地上：一块影子，一点数字和棱照下来的光。离地越高越散 */

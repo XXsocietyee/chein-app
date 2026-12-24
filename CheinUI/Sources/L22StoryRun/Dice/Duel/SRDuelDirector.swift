@@ -985,6 +985,7 @@ import SwiftUI
         light.die = grains.value?.isBroken == true ? nil : dieSpot   // 碎了，脚下那一摊也跟着没
         light.dieRests = !isHeld
         light.pet = pet.spot
+        light.shine(rival: rival.map { SRGroundLight.Lamp(spot: $0.spot, size: $0.size, shine: $0.shine) })
         if light != scene.value.light { scene.value.light = light }
     }
 

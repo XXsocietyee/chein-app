@@ -1,4 +1,5 @@
 #if canImport(UIKit)
+import CheinAssets
 import SpriteKit
 import SwiftUI
 import UIKit
@@ -11,6 +12,8 @@ import UIKit
     var tall = 11.0 { didSet { if tall != oldValue { changed() } } }
     /// 地有多湿（SRGroundTone.wet）。湿地上照出它的倒影，跟着水波晃。
     var wet = 0.0 { didSet { if wet != oldValue { changed() } } }
+    /// 脚下铺的是哪张场景图：倒影只留在图上湿的地方。没有就整块照。
+    var scene: SRScenePictures.Scene? { didSet { if scene != oldValue { changed() } } }
     fileprivate private(set) var time = 0.0
     var reduced = false { didSet { guard reduced != oldValue else { return }; player.reduced = reduced; if reduced { body.settle() }; changed() } }
     weak var feel: DGFeelSink?
@@ -201,6 +204,8 @@ final class SRPetCanvas: UIView {
     private let shadow = CAGradientLayer(), ghost = CAShapeLayer(), sheets = [CALayer(), CALayer()]
     /// 倒影的细条，换动作叠化时两张各一组。干的地上不建。
     private let water = CALayer(); private var strips: [[CALayer]] = [[], []]
+    /// 湿的地方在哪，拿来裁倒影。
+    private var puddles: CALayer?, puddlesShown: String?
     private var link: CADisplayLink?, last = 0.0, isOnScreen = false
     /// 身子软的时候换这一张网来画；平时没有它，不费电。
     private var soft: SRPetSoftView?, tufts: [CAGradientLayer] = [], tuftColors: [String] = []
@@ -376,10 +381,26 @@ private extension SRPetCanvas {
             l.frame = CGRect(x: q.x - q.width / 2, y: q.y - q.width / 2, width: q.width, height: q.width)
         }
     }
+    /// 干的地上照不出来：照水洼图裁一下，图挪到哪它跟到哪。
+    func cut(_ c: SRPetController) {
+        guard let scene = c.scene, let name = scene.puddles else { if puddles != nil { puddles = nil; puddlesShown = nil; water.mask = nil }; return }
+        if puddlesShown != name {
+            puddlesShown = name
+            puddles = CheinAssets.uiImage(name)?.cgImage.map { image in
+                let l = CALayer(); l.contents = image; l.contentsGravity = .resize; Self.silence(l)
+                return l
+            }
+            water.mask = puddles
+        }
+        let b = SRScenePictures.place(scene.layers, camera: c.camera, still: c.reduced).whole
+        water.frame = bounds
+        puddles?.frame = CGRect(x: b.x, y: b.y, width: b.width, height: b.height)
+    }
     func reflect(_ c: SRPetController, _ p: SRPetPlace, _ layers: [SRPetPlayer.Layer], _ flip: Double) {
         let bands = SRPetReflection.strips(time: c.time, wet: c.wet, still: c.reduced)
         water.isHidden = bands.isEmpty
         guard !bands.isEmpty else { return }
+        cut(c)
         // 跳起来的时候，倒影往下离开脚印同样远。
         let foot = p.ground.y + (p.ground.y - (p.cell.y + p.cell.height * (1 - SRPetPlace.foot))), middle = p.cell.x + p.cell.width / 2, tall = p.cell.height * p.scaleY
         for k in strips.indices {

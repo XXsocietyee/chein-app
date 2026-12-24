@@ -9,8 +9,9 @@ import Foundation
 /// 18 纸的本色 _ ｜ 19 远处的底色、纸城暗下去多少
 /// 有场景图时走 srGroundSceneFragment，花纹一概不画，另带一组数：
 ///  0 图在屏上的 x y 宽 高 ｜ 1 影子往哪倒 x 远、多长、多实 ｜ 2 多软 宠物多高 宠物在不在 骰子多大 ｜ 3 骰子照亮的那一层 rgb、有没有水洼
+///  4 远处那颗脚下 x z、半径几个单位、多亮 ｜ 5 它往人这边反的那一片什么颜色、有没有
 enum SRGroundShader {
-    static let slots = 20, sceneSlots = 4
+    static let slots = 20, sceneSlots = 6
     static let source = """
     #include <metal_stdlib>
     using namespace metal;
@@ -231,6 +232,16 @@ enum SRGroundShader {
         lit *= 1.0 - rests * s[1].w * 0.9 * soft(length((p - v[8].xy - float2(s[1].x, -s[1].y) * r * 0.75) / (r * float2(1.45, 1.16))));
         float2 e = (p - v[8].xy - float2(0.0, -1.0)) / float2(3.4, 4.6);
         float3 add = s[3].rgb * exp(-dot(e, e)) * rests * lit;
+        // 远处那颗往人这边反的一大片：宽、长、淡，中心往外偏，一层软的底，一层照在石子尖上的碎亮点。照小程序 pic.js 的 far、gold
+        if (s[5].w > 0.5 && s[4].w > 0.002) {
+            float k = v[9].w / max(-s[4].y - v[9].z - v[4].w, 0.5), big = s[4].z * k;
+            float2 at = float2(v[6].w * 0.5 + (s[4].x - v[5].w) * k, v[14].x + v[14].z * k), g = px - at;
+            float u = length((g - float2(1.3, 3.3) * big) / (big * float2(3.7, 4.9)));
+            if (u < 1.0) {
+                float dots = smoothstep(0.62, 0.92, N(g / big * float2(14.0, 40.0))) * pow(1.0 - u, 1.5);
+                add += (s[5].rgb * 0.15 * exp(-7.0 * u * u) * (1.0 - smoothstep(0.8, 1.0, u)) + mix(s[5].rgb, float3(1.0), 0.45) * 0.34 * dots) * s[4].w * lit;
+            }
+        }
         if (s[3].w > 0.5) {
             float ring = 0.0;
             for (int i = 10; i < 14; i++) {

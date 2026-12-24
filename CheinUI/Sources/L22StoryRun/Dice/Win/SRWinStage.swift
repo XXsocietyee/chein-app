@@ -1,5 +1,5 @@
 #if canImport(UIKit)
-import Metal
+import MetalKit
 import QuartzCore
 import SwiftUI
 import UIKit
@@ -56,6 +56,8 @@ extension SRPetController: SRWinPetSpot {
     var petDim: Double { outside.petDim }
 
     let look: DGLook, tone: SRGroundTone
+    /// 底下铺着哪张场景图；没有就照旧画自己的纹理。
+    let scene: SRScenePictures.Scene?
     var camera: DGCamera
     var reduced = false
     weak var die: (any DGDieHandle)? { didSet { listen() } }
@@ -65,6 +67,9 @@ extension SRPetController: SRWinPetSpot {
     /// 外面有没有照 petFlip 把宠物翻过来；预览里没翻，画布也就不翻。
     var turnsPet = true
     private var picture: SRWinPetPicture?, isFrozen = false
+    /// 底下那块地的底细，光照着它亮。
+    private(set) var relief: MTLTexture?
+    private var isReliefWhole = false, reliefWork: Task<Void, Never>?
 
     /// 此刻画什么；nil 是没在演。
     private(set) var light: SRWinLight?
@@ -93,9 +98,9 @@ extension SRPetController: SRWinPetSpot {
     private struct Paint { var bright: SIMD4<Float>, base: SIMD4<Float>, goldBright: SIMD4<Float>, goldBase: SIMD4<Float>, rival: SIMD4<Float>, ring: SIMD4<Float> }
 
     init(look: DGLook, palette: DGPalette, camera: DGCamera) {
-        let tone = SRGroundTone.make(look: look, palette: palette), ink = SRWinInk.make(look), pale = SRWinInk.pale(tone)
+        let tone = SRGroundTone.make(look: look, palette: palette), ink = SRWinInk.make(look), scene = SRScenePictures.scene(for: tone, worn: nil), pale = scene.map { SRWinInk.pale(floor: $0.paint.floor) } ?? SRWinInk.pale(tone)
         func color(_ c: SRGroundRGB) -> SIMD4<Float> { SIMD4(Float(c.r / 255), Float(c.g / 255), Float(c.b / 255), 0) }
-        self.look = look; self.tone = tone; self.camera = camera; self.pale = pale; gain = 0.62 - 0.57 * pale
+        self.look = look; self.tone = tone; self.scene = scene; self.camera = camera; self.pale = pale; gain = 0.62 - 0.57 * pale
         self.ink = Paint(bright: color(ink.bright), base: color(ink.base), goldBright: color(SRWinInk.gold.bright), goldBase: color(SRWinInk.gold.base), rival: color(SRWinInk.rival), ring: color(SRWinInk.ring(look)))
     }
 
@@ -207,7 +212,7 @@ extension SRPetController: SRWinPetSpot {
         run = Run(plan: plan, kind: kind, full: tier == .lucky && (luck ?? receipt.after.luck) >= 5, distance: away,
                   cues: SRWinPetCue.make(plan: plan, kind: kind, distance: away, full: tier == .lucky && (luck ?? receipt.after.luck) >= 5), home: home, away: (dx / away, dz / away),
                   dieIsRight: his.ground.x > home.x, hasRival: rival != nil, stone: min(11.5, max(5, gap * 0.8)))
-        lens.reset()
+        lens.reset(); readRelief()
         light = SRWinLight.at(0, plan: plan, kind: kind, full: run?.full ?? false, distance: away, look: look, pale: pale)
         moveBack(0)
     }
@@ -266,6 +271,7 @@ extension SRPetController: SRWinPetSpot {
     private func clear() {
         light = nil; run = nil; fade = nil; stones = []; cells = []
         lens.reset(); stopClock()
+        (die as? SRDieController)?.stage?.dusk = 0
         if outside != Outside() { outside = Outside() }
         redraw()
         let all = leaving
@@ -387,6 +393,7 @@ extension SRPetController: SRWinPetSpot {
             if cue.clip == .sniff { next.petFlip = cue.towardDie == run.dieIsRight }
             if cue.clip == .poke { next.petFlip = !run.dieIsRight }
         }
+        (die as? SRDieController)?.stage?.dusk = now.dim
         next.isPetPainted = paintsPet(now); next.townDim = min(0.85, max(0, now.dim * 1.05))
         if next != outside { outside = next }
     }
@@ -410,13 +417,26 @@ extension SRPetController: SRWinPetSpot {
         for surface in surfaces { surface.show(light != nil) }
         if surfaces.isEmpty { revision &+= 1 }
     }
-    func add(_ surface: SRWinSurface) { surfaces.append(surface) }
+    func add(_ surface: SRWinSurface) { surfaces.append(surface); readRelief() }
+    /// 大图到了就照大图做一份底细，做过就不再做。
+    private func readRelief() {
+        guard let scene, !isReliefWhole, reliefWork == nil, let device = surfaces.first?.device, let map = SRSceneReliefMap(scene, device: device) else { return }
+        guard map.isWhole || relief == nil else { return }
+        if relief == nil { relief = SRSceneReliefMap.flat(device, light: SRWinInk.light(scene.paint.floor)) }
+        reliefWork = Task { [weak self] in
+            let made = await Task.detached(priority: .userInitiated) { SRSceneReliefPrint(texture: map.texture()) }.value
+            guard !Task.isCancelled, let self else { return }
+            self.reliefWork = nil
+            if let texture = made.texture { self.relief = texture; self.isReliefWhole = map.isWhole }
+            if self.link == nil { self.redraw() }
+        }
+    }
     func remove(_ surface: SRWinSurface) { surfaces.removeAll { $0 === surface } }
-    func appear() { onScreen += 1; redraw() }
+    func appear() { onScreen += 1; readRelief(); redraw() }
     /// 离开这一场：等着的人放走，钟停掉。
     func disappear() {
         onScreen = max(0, onScreen - 1)
-        if onScreen == 0 { finish(turn); clear(); picture = nil }
+        if onScreen == 0 { finish(turn); clear(); picture = nil; reliefWork?.cancel(); reliefWork = nil; relief = nil; isReliefWhole = false }
     }
 
     /// 把这一刻的数排成着色器要的样子。顺序见 SRWinShader。
@@ -434,8 +454,13 @@ extension SRPetController: SRWinPetSpot {
         slots[7] = with(l.isGold ? ink.goldBright : ink.bright, l.spread); slots[8] = with(l.isGold ? ink.goldBase : ink.base, l.isTwenty ? 1 : 0); slots[9] = with(ink.rival, l.core)
         slots[10] = f(mine.x, mine.y, l.veil, l.rim); slots[11] = f(0, 0, camera.push, camera.pan)
         slots[12] = f(camera.horizon, pixelsPerPoint, camera.focal, SRWinSurface.bleed); slots[13] = f(l.head, l.back, l.missingFrom, l.ember)
-        slots[14] = f(l.steps, l.bright, Double(run.plan.cells), run.stone); slots[15] = f(pale > 0.6 ? 1 : 0, 0, DGCamera.eye, SRGroundTexture.melt)
+        slots[14] = f(l.steps, l.bright, Double(run.plan.cells), run.stone); slots[15] = f(pale > 0.6 ? 1 : 0, scene.map { SRWinInk.light($0.paint.floor) } ?? 0, DGCamera.eye, SRGroundTexture.melt)
         slots[16] = f(l.ring.reach, l.ring.bright, l.second.reach, l.second.bright); slots[17] = l.isGold || l.isTwenty ? ink.goldBase : ink.ring
+        if let scene {   // 图摆在哪：中间那层、最近那层错开得不一样，中间那一截慢慢换过去
+            let layers = scene.layers, place = SRScenePictures.place(layers, camera: camera, still: reduced), last = layers.count - 1, near = SRScenePictures.whole(from: place.layers[last], layers[last])
+            slots[18] = f(place.whole.x, place.whole.y, place.whole.width, place.whole.height); slots[24] = f(near.x, near.y, near.width, near.height)
+            slots[11] = f(layers[last].top / SRScenePictures.height, (layers[last - 1].top + layers[last - 1].height) / SRScenePictures.height, camera.push, camera.pan)
+        }
         let handle = pet as? any SRWinPetSpot, pose = handle?.pose ?? Self.plain(pet, tall: tall)
         let isTurned = turnsPet && outside.petFlip && handle?.canTurn == true
         // 从宠物身子中间往你那颗看过去的方向，屏幕上量，y 朝上。

@@ -80,6 +80,10 @@ enum SRScenePictures {
         /// 包里的小图，没取到以前顶着；湿的地方在哪，没有湿地的是 nil。
         var small: String { "\(SRScenePictures.bag)\(look.rawValue)-\(palette.rawValue).png" }
         var puddles: String? { wet > 0 ? "\(SRScenePictures.bag)\(look.rawValue)-wet.webp" : nil }
+        /// 远处那颗骰子往人这边反的那一大片是什么颜色；没有这一片的是 nil。
+        var gold: SRGroundRGB? { look == .survival ? SRGroundRGB(205, 122, 44) : nil }
+        /// 粗石砖上的倒影拉糊，不当镜子。
+        var isSmeared: Bool { look == .cyber }
     }
 
     static func scene(_ look: DGLook, _ palette: DGPalette) -> Scene? {
@@ -127,6 +131,11 @@ enum SRScenePictures {
             return Box(x: f.middle + (b.x - f.middle) * k + d.x, y: f.horizon + (b.y - f.horizon) * k + low, width: b.width * k, height: b.height * k)
         }
         return Place(layers: zip(boxes(layers, f), layers).map { moved($0, $1) }, whole: layers.count > 1 ? moved(whole(f), layers[1]) : whole(f))
+    }
+    /// 从一层摆在哪，倒推出整张图照这一层的错法该摆在哪。
+    static func whole(from b: Box, _ layer: Layer) -> Box {
+        let tall = b.height * height / layer.height
+        return Box(x: b.x, y: b.y - tall * layer.top / height, width: b.width, height: tall)
     }
     /// 天不够高的时候倒过来接一段，看不出缝。
     static func cap(over b: Box) -> Box { Box(x: b.x, y: b.y - b.height + 1, width: b.width, height: b.height) }

@@ -18,7 +18,7 @@ import SwiftUI
         // 宠物自己不报震动：等你扔的时候它隔两三秒蹦一下，网页那一下是不震的；该震的由导演和输赢报。
         let pet = SRPetController(pet: scene.pet, camera: camera, spot: SRDuelLayout.home(camera))
         pet.player.cuts = true
-        pet.wet = SRGroundTone.make(look: look, palette: palette).wet; pet.shade = SRPetPlace.shade(look)
+        pet.wet = SRGroundTone.make(look: look, palette: palette).wet; pet.scene = SRScenePictures.scene(look, palette); pet.shade = SRPetPlace.shade(look)
         pet.tall = SRRunSetup.petTall(kind: scene.kind, camera: camera)
         pet.player.warm([.talk, .poke, .sniff, .walkf, .walk, .walkr, .cheer, .sad, .walkb, .walkq])
         let win = SRWinStage(look: look, palette: palette, camera: camera)

@@ -116,12 +116,12 @@ final class SRGroundAssets: @unchecked Sendable {
 
 /// 湿的地方在哪，和场景图对着用的一张小图。没有水洼的那一套给一张空的。
 enum SRGroundPuddles {
-    static func texture(_ kit: SRGroundKit, _ image: CGImage?) -> MTLTexture? {
+    static func texture(_ device: MTLDevice, _ image: CGImage?) -> MTLTexture? {
         let w = image?.width ?? 1, h = image?.height ?? 1, d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: h, mipmapped: false)
         d.usage = .shaderRead
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let out = kit.device.makeTexture(descriptor: d) else { return nil }
+              let out = device.makeTexture(descriptor: d) else { return nil }
         if let image { context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }
         guard let bytes = context.data else { return nil }
         out.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: context.bytesPerRow)
@@ -140,7 +140,7 @@ final class SRGroundSurface: MTKView {
     private let kit: SRGroundKit
     private var input: Input?, assets: SRGroundAssets?, puddles: MTLTexture?, loading: Task<Void, Never>?
     private var sceneSlots = [SIMD4<Float>](repeating: .zero, count: SRGroundShader.sceneSlots)
-    private var follow = SRGroundFollow(), last: CFTimeInterval = 0, isWalking = false
+    private var follow = SRGroundFollow(), rivalShine = 0.0, last: CFTimeInterval = 0, isWalking = false
     private var slots = [SIMD4<Float>](repeating: .zero, count: SRGroundShader.slots)
     private var prints = [SIMD4<Float>](repeating: .zero, count: SRGroundScroll.printLimit * 3)
     private var paint = Paint()
@@ -188,7 +188,7 @@ final class SRGroundSurface: MTKView {
     private func load(_ next: Input) {
         loading?.cancel(); loading = nil
         if let scene = next.scene {   // 有图：花纹那几张贴图一张都不做
-            assets = nil; puddles = SRGroundPuddles.texture(kit, scene.puddles.flatMap { CheinAssets.uiImage($0)?.cgImage })
+            assets = nil; puddles = SRGroundPuddles.texture(kit.device, scene.puddles.flatMap { CheinAssets.uiImage($0)?.cgImage })
             return
         }
         puddles = nil
@@ -244,7 +244,7 @@ final class SRGroundSurface: MTKView {
         last = now
         let wanted = input.light.dieRests && input.light.die != nil ? (input.scene == nil ? paint.patchAlpha : 1) : 0
         // 减弱动态：光直接到位，不慢慢追。
-        let settling = follow.step(input.reduced ? 100 : dt, die: input.light.die, patch: wanted)
+        let shines = shine(input, input.reduced ? 100 : dt), settling = follow.step(input.reduced ? 100 : dt, die: input.light.die, patch: wanted) || shines
         fill(input, assets, now)
         if let scene = input.scene { paintScene(input, scene, encoder) } else if let assets { paintGround(input, assets, now, encoder) }
         encoder.endEncoding()
@@ -253,12 +253,25 @@ final class SRGroundSurface: MTKView {
         if !isPaused, !isMoving(input, now: now, settling: settling) { isPaused = true; enableSetNeedsDisplay = true; last = 0 }
     }
 
+    /// 远处那颗的光也慢半拍跟上，不一格一格跳。返回 true 是还没到。
+    private func shine(_ input: Input, _ dt: Double) -> Bool {
+        let goal = input.scene?.gold == nil ? 0 : input.light.rival?.shine ?? 0
+        rivalShine += (goal - rivalShine) * (1 - exp(-dt * 9))
+        guard abs(goal - rivalShine) < 0.004 else { return true }
+        rivalShine = goal
+        return false
+    }
+
     private func paintScene(_ input: Input, _ scene: SRScenePictures.Scene, _ encoder: MTLRenderCommandEncoder) {
         let whole = SRScenePictures.place(scene.layers, camera: input.camera, still: input.reduced).whole, sun = scene.sun, floor = scene.paint.floor, glow = SRScenePictures.glow / 255
         sceneSlots[0] = SIMD4(Float(whole.x), Float(whole.y), Float(whole.width), Float(whole.height))
         sceneSlots[1] = SIMD4(Float(sun.x), Float(sun.far), Float(sun.long), Float(sun.dark))
         sceneSlots[2] = SIMD4(Float(sun.soft), Float(input.petHeight), Float(input.petSeen), Float(SRDieGeometry.radius))
         sceneSlots[3] = SIMD4(Float(floor.r * glow), Float(floor.g * glow), Float(floor.b * glow), scene.puddles == nil ? 0 : 1)
+        if let rival = input.light.rival, let gold = scene.gold {
+            sceneSlots[4] = SIMD4(Float(rival.spot.x), Float(-(rival.spot.distance + input.scroll.offset)), Float(rival.size), Float(rivalShine))
+            sceneSlots[5] = SIMD4(Float(gold.r / 255), Float(gold.g / 255), Float(gold.b / 255), 1)
+        } else { sceneSlots[4] = .zero; sceneSlots[5] = .zero }
         encoder.setRenderPipelineState(kit.scene)
         encoder.setFragmentBytes(slots, length: slots.count * MemoryLayout<SIMD4<Float>>.stride, index: 0)
         encoder.setFragmentBytes(sceneSlots, length: sceneSlots.count * MemoryLayout<SIMD4<Float>>.stride, index: 1)

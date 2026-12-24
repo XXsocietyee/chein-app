@@ -6,6 +6,8 @@ import UIKit
 /// 编译好的着色器，整个 App 只编一次。编不出来就是 nil，界面退到二维画法，流程照走。
 final class SRWinKit: @unchecked Sendable {
     let device: MTLDevice, queue: MTLCommandQueue
+    /// real：底下铺着场景图时用，不画自己的纹理。
+    let real: MTLRenderPipelineState
     let scene: MTLRenderPipelineState, air: MTLRenderPipelineState
     let steps: MTLRenderPipelineState, pet: MTLRenderPipelineState, dye: MTLRenderPipelineState
     static let format = MTLPixelFormat.bgra8Unorm
@@ -25,10 +27,10 @@ final class SRWinKit: @unchecked Sendable {
             color.destinationRGBBlendFactor = .oneMinusSourceAlpha; color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             return try? device.makeRenderPipelineState(descriptor: d)
         }
-        guard let scene = pipeline("srWinFull", "srWinScene"), let air = pipeline("srWinFull", "srWinAir"),
+        guard let scene = pipeline("srWinFull", "srWinScene"), let real = pipeline("srWinFull", "srWinReal"), let air = pipeline("srWinFull", "srWinAir"),
               let steps = pipeline("srWinStep", "srWinStepLight"), let pet = pipeline("srWinPet", "srWinPetLight"), let dye = pipeline("srWinPet", "srWinDye") else { return nil }
         self.device = device; self.queue = queue
-        self.scene = scene; self.air = air; self.steps = steps; self.pet = pet; self.dye = dye
+        self.scene = scene; self.real = real; self.air = air; self.steps = steps; self.pet = pet; self.dye = dye
     }
 }
 
@@ -94,7 +96,8 @@ final class SRWinSurface: MTKView {
     }
 
     private func back(_ encoder: MTLRenderCommandEncoder, _ stage: SRWinStage, _ light: SRWinLight) {
-        encoder.setRenderPipelineState(kit.scene)
+        if let relief = stage.relief { encoder.setFragmentTexture(relief, index: 1) }
+        encoder.setRenderPipelineState(stage.relief == nil ? kit.scene : kit.real)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         if light.steps > 0.004, !stage.stones.isEmpty {
             encoder.setRenderPipelineState(kit.steps)

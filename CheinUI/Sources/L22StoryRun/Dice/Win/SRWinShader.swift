@@ -7,13 +7,14 @@ import Foundation
 ///  0 dim mineFloor petFloor since ｜ 1 reach lit afterglow gain ｜ 2 gold goldReach goldWave isFull ｜ 3 look clock width height
 ///  4 你那颗脚下 x z、中心多高、屏幕半径 ｜ 5 宠物那颗脚下 x z、中心多高、半径（单位）｜ 6 宠物 x z、多高、有没有
 ///  7 亮处的颜色、spread ｜ 8 本色、是不是掷出 20 ｜ 9 宠物那颗的光、core ｜ 10 你那颗在屏幕上 x y、veil、rim
-/// 11 _ _ push pan ｜ 12 horizon 一点几个像素 focal bleed ｜ 13 head back missingFrom ember ｜ 14 steps bright 门槛几格 一格多大
-/// 15 底是不是浅的 _ 眼高 melt ｜ 16 漫开的那一圈走多远、多亮，第二圈走多远、多亮 ｜ 17 那一圈的颜色 ｜ 18 _
+/// 11 中间那层在整张图的几成高化到最近那层，从 到（只有场景图） push pan ｜ 12 horizon 一点几个像素 focal bleed ｜ 13 head back missingFrom ember ｜ 14 steps bright 门槛几格 一格多大
+/// 15 底是不是浅的 图上那块地多亮（只有场景图） 眼高 melt ｜ 16 漫开的那一圈走多远、多亮，第二圈走多远、多亮 ｜ 17 那一圈的颜色 ｜ 18 场景图照中间那层的错法摆在哪 x y 宽 高
 /// 19 宠物一格图多宽、多高，身高，离地 ｜ 20 横竖压扁多少、歪多少、翻没翻（±1）｜ 21 脚在屏幕上 x y、一个单位几个点、身上整体暗了多少
-/// 22 往你那颗去的方向 x y、照到多少、自己那颗映着多少 ｜ 23 宠物那颗此刻在屏幕上 x y 半径、脚在一格图的几成高
-/// 贴图 0 是宠物此刻的那一格图。
+/// 22 往你那颗去的方向 x y、照到多少、自己那颗映着多少 ｜ 23 宠物那颗此刻在屏幕上 x y 半径、脚在一格图的几成高 ｜ 24 场景图照最近那层的错法摆在哪
+/// 贴图 0 是宠物此刻的那一格图；1 是场景图的底细（SRSceneReliefMap）：多亮、多湿、多像缝。
+/// 有场景图时走 srWinReal：自己不画地，只给压暗（写在透明度里）和加亮，底下的图自己亮出来。
 enum SRWinShader {
-    static let slots = 24
+    static let slots = 25
     static let source = """
     #include <metal_stdlib>
     using namespace metal;
@@ -62,9 +63,9 @@ enum SRWinShader {
     static float shade(float2 p, constant float4 *v, texture2d<float> pet) {
         float2 A = v[4].xy, B = v[5].xy, P = v[6].xy, w = p - A; float hL = 3.0, rb = 1.4, o = 0.0;
         float s = abs(w.y) < 0.001 ? 0.0 : (P.y - A.y) / w.y;
-        float2 u = petAt(A.x + w.x * s - P.x, hL * (1.0 - s), v); float seen = pet.sample(petSampler, float2(u.x, 1.0 - u.y), level(1.0 + 4.0 * (1.0 - s))).a;
+        float2 u = petAt(A.x + w.x * s - P.x, hL * (1.0 - s), v);
         if (v[6].w > 0.5 && s > 0.0 && s < 1.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0)
-            o = seen * S(0.0, 0.1, u.x) * S(1.0, 0.9, u.x) * S(1.0, 0.96, s) * exp(-(1.0 - s) * max(length(w), 1.0) * 0.022);
+            o = pet.sample(petSampler, float2(u.x, 1.0 - u.y), level(1.0 + 4.0 * (1.0 - s))).a * S(0.0, 0.1, u.x) * S(1.0, 0.9, u.x) * S(1.0, 0.96, s) * exp(-(1.0 - s) * max(length(w), 1.0) * 0.022);
         float l = dot(w, w), z = clamp(dot(B - A, w) / max(l, 0.01), 0.0, 1.0);
         if (z > 0.0 && z < 0.995 && hL * (1.0 - z) < rb * 2.0) o = max(o, 1.0 - S(rb * 0.6, rb * 1.1, length(A + w * z - B)));
         return o;
@@ -128,6 +129,65 @@ enum SRWinShader {
     fragment float4 srWinScene(WinOut in [[stage_in]], constant float4 *v [[buffer(0)]], texture2d<float> pet [[texture(0)]]) {
         float2 px = spotOf(in.position, v);
         return above(ground(px, v, pet), sky(px, v));
+    }
+
+    // 底下铺着场景图。光的边从里到外软软地化掉；圈走到哪，暗就揭到哪，越远越淡，走过的地方留一片柔光。照网页 win.js 的 ring、scene.js 的 kR 那几行
+    static float softFront(float d, constant float4 *v) { float R = v[1].x; return R <= 0.0 ? 0.0 : 1.0 - S(R * 0.35, R * 1.05, d); }
+    static float wave(float d, float2 r) { float q = (d - r.x) / (2.2 + r.x * 0.26); return r.x <= 0.0 ? 0.0 : r.y * exp(-q * q * (q > 0.0 ? 2.6 : 0.9)); }
+    static float4 land(float2 px, constant float4 *v, texture2d<float> pet, texture2d<float> relief) {
+        constexpr sampler clear(address::clamp_to_edge, filter::linear);
+        float below = max(px.y - v[12].x, 0.5), t = v[0].w, lit = v[1].y, gain = v[1].w, dim = v[0].x, au = v[2].x;
+        int look = int(v[3].x + 0.5);
+        float z = v[15].z * v[12].z / below, x = (px.x - v[3].z * 0.5) / v[12].z * z;
+        float2 p = float2(x + v[11].w, -(z + v[11].z)), q = p - v[4].xy; float d = length(q), db = distance(p, v[5].xy);
+        float cd = length(float3(x, v[15].z, z)), near = 1.0 - S(26.0, 72.0, cd), on = softFront(d, v) * lit;
+        float fall = 1.0 / (1.0 + d * d * (look == 0 ? 0.011 : look == 2 ? 0.003 : 0.0016)), sh = shade(p, v, pet) * 0.8 * near;
+        float a0 = v[0].y * exp(-d * d / 26.0), b0 = v[0].z * exp(-db * db / 30.0);
+        float2 sg = v[5].xy - v[4].xy; float sk = clamp(dot(q, sg) / max(dot(sg, sg), 0.01), 0.0, 1.0), ds = length((q - sg * sk) * float2(1.0, 0.8));
+        float lane = exp(-ds * ds / 5.0) * 0.5 + exp(-d * d / 13.0) * 0.5, sweep = exp(-max(t, 0.0) * 13.0);
+        float L = on * near * (1.0 - sh) * mix(lane, fall, 0.35 * sweep) + a0 * 0.9;
+        float dk = dim * (1.0 - clamp(on * (1.0 - sh) + a0 + b0, 0.0, 1.0)) + sh * on * 0.42;
+        float m = max(v[16].x, v[16].z), far = (1.0 - S(38.0, 85.0, d)) / (1.0 + d * 0.02), quiet = 1.0 - 0.6 * sh, pl = clamp(1.0 - gain / 0.62, 0.0, 1.0);
+        float ring = (wave(d, v[16].xy) + wave(d, v[16].zw)) * far * quiet;
+        float stay = m <= 0.0 ? 0.0 : v[1].z * 3.2 * (1.0 - S(m * 0.45, m + 0.01, d)) / (1.0 + d * d * 0.0035) * quiet;
+        float wl = ring + stay * 0.8;
+        dk = dk * (1.0 - clamp(ring + stay * 0.45, 0.0, 1.0)) + min(wl, 1.2) * 0.34 * pl;
+        float k = 0.0, r1 = 0.0, seen = 0.0;
+        if (au > 0.001) { k = N(p * 0.42); r1 = v[2].y - d - k * 7.0; seen = S(0.0, 5.0, r1) * au * (1.0 - S(34.0, 95.0, cd)); }
+        // 底下那块地这一点多亮、多湿、多像缝；rel 是比平均亮多少，石子尖大于 1。光没到的地方不取图
+        float3 g = float3(v[15].y, 0.0, 0.0);
+        if (L * gain + b0 * gain + wl > 0.003 || seen > 0.001) {
+            float2 mid = (px - v[18].xy) / v[18].zw, close = (px - v[24].xy) / v[24].zw;
+            g = relief.sample(clear, mix(mid, close, S(v[11].x, v[11].y, mid.y)), level(0.0)).rgb;
+        }
+        float rel = clamp(g.x / max(v[15].y, 0.04), 0.0, 2.2), tip = 0.2 + 0.4 * rel + 0.4 * rel * rel, wet = g.y;
+        // 亮度从底下的图来：石子尖上更亮，水里映着；浅的地加不亮，改成染一层
+        float3 c = v[7].rgb * L * gain * tip * mix(1.0, 0.7, wet) + v[9].rgb * b0 * gain * 0.8 * tip
+            + v[17].rgb * wl * mix(g.x * 1.7 + v[15].y * tip * 1.7 + 0.03 + wet * 0.16, g.x * 0.36, pl) + v[7].rgb * wet * (a0 * 0.10 + on * near * 0.05);
+        // 幸运：金顺着图里暗的缝往外通，一块一块先后不齐；缝边上晕开一点
+        float cv = 0.0;
+        if (seen > 0.001) {
+            float r2 = v[2].z - d - k * 4.0;
+            float hd = G((r1 - 1.6) / 2.6) * S(-1.5, 0.5, r1) + 1.1 * G(r2 / 2.6), line = g.z, away = 1.0 / (1.0 + d * 0.022);
+            float3 gold = float3(1.0, 0.64, 0.12), white = float3(1.0, 0.93, 0.7);
+            c += (mix(gold, white, 0.35 * line) * line * 1.05 + gold * (0.05 + 0.12 * g.x) + mix(gold, white, 0.6) * (line * 1.2 + 0.12) * hd
+                  + gold * v[2].w * S(0.5, 0.8, k) * (0.10 + 0.5 * G(r2 / 9.0)) * S(2.0, 14.0, r1)) * seen * away;
+            cv = clamp(line * 0.9 * seen, 0.0, 1.0); dk *= 1.0 - 0.5 * cv;
+        }
+        c /= 1.0 + 0.62 * max(c, float3(0.0));
+        return float4(c, max(clamp(dk, 0.0, 0.92), cv * mix(0.55, 0.9, pl)));
+    }
+    static float4 dusk(float2 px, constant float4 *v) {
+        float d = length(float2(px.x - v[10].x, v[10].y - px.y)) / v[3].z * 60.0, on = softFront(d, v) * v[1].y;
+        float3 c = v[7].rgb * on * v[1].w / (1.0 + d * d * 0.0011) * (int(v[3].x + 0.5) == 0 ? 0.16 : 0.3) * exp(-max(v[0].w, 0.0) * 13.0);
+        return float4(c, clamp(v[0].x * (1.0 - clamp(on, 0.0, 1.0)), 0.0, 0.92));
+    }
+    fragment float4 srWinReal(WinOut in [[stage_in]], constant float4 *v [[buffer(0)]], texture2d<float> pet [[texture(0)]], texture2d<float> relief [[texture(1)]]) {
+        float2 px = spotOf(in.position, v); float below = px.y - v[12].x;
+        // 天和地只在地平线底下那一截里换过去，不叠着暗两遍
+        if (below <= 0.5) return dusk(px, v);
+        float4 low = land(px, v, pet, relief); float w = S(0.0, v[15].w, below);
+        return w > 0.999 ? low : mix(dusk(px, v), low, w);
     }
 
     // 空气：骰子周围的光晕、放开那一下
