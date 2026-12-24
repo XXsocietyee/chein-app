@@ -1,0 +1,41 @@
+"""Batch 28, frame dead ends (rule E): one source guard per row of DEAD-ENDS-28 agent B."""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+def between(text, start, end):
+    head = text.index(start)
+    return text[head:text.index(end, head + len(start))]
+
+
+class DeadEndsFrame28(unittest.TestCase):
+    def test_s1_one_sign_in_host_at_the_shell_root(self):
+        bindings = read('App/PlayerJourneyReadBindings.swift')
+        root = between(read('App/QuestifyApp.swift'), '@MainActor struct NativeSessionRoot: View {', '\nextension MPParityRoute {')
+        self.assertIn('.modifier(PlayerJourneySignInRootHost(bridge: .shared, session: session))', root)
+        # The inner environment of the old pages hosts no second sheet.
+        env = between(read('App/MPParityPassSession.swift'), 'struct MPParityPassEnvironment: ViewModifier {', '\n}\n')
+        self.assertNotIn('PlayerJourneySignInSheet', env)
+        hosts = [p for p in (ROOT / 'App').rglob('*.swift')
+                 if '.modifier(PlayerJourneySignInSheet(' in p.read_text(encoding='utf-8')]
+        self.assertEqual([p.name for p in hosts], ['PlayerJourneyReadBindings.swift'])
+        self.assertEqual(bindings.count('.modifier(PlayerJourneySignInSheet('), 1)
+        # A request waits for its host; the host closes the page's own sheet first, then opens.
+        self.assertIn('func request(reason: String? = nil) { self.reason = reason; pending = true }', bindings)
+        self.assertIn('PlayerJourneySignInPresenter.closeSheets { bridge.presented = true }', bindings)
+        # A link entry sheet above the shell takes the request while it is up, with the player sign-in.
+        entry = read('App/NativeEntryLandingView.swift')
+        self.assertIn('PlayerJourneySignInBridge.shared.entryHost = entry.id', entry)
+        self.assertIn('PlayerJourneySignInPresenter.closeSheets(keeping: 1) { bridgeLogin = true; showsLogin = true }', entry)
+        self.assertIn('if bridgeLogin { LoginView(intent: .player) }', entry)
+
+
+if __name__ == '__main__':
+    unittest.main()

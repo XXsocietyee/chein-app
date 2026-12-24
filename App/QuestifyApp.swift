@@ -368,6 +368,8 @@ func designFixtureScheme(_ id: String) -> ColorScheme? {
             // pushed page, sheet and cover the same AppSession ("No ObservableObject of type AppSession found").
             .environmentObject(session)
             .modifier(NativeSessionServices(session: session))
+            // S-1: the one player sign-in host for every native page (PlayerJourneySignInBridge.request()).
+            .modifier(PlayerJourneySignInRootHost(bridge: .shared, session: session))
             .modifier(PlayPhotoModelConsentEnvironment(session: session)) // QA-412 photo agreement gate for every play page
             .modifier(ApplePassSessionTasks(session: session)) // the pass sold through Apple (US)
             .modifier(CityRetentionRootModifier(session: session)) // r17-L16 festival overlay, daily lesson, author funnel, 遇到问题

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 extension MPParityBindings {
     /// Fills the journey closures on an existing bindings value. Purchase and gift claim stay nil.
@@ -30,10 +31,69 @@ extension AppSession {
 
 @MainActor @Observable final class PlayerJourneySignInBridge {
     static let shared = PlayerJourneySignInBridge()
+    /// True while the player sign-in sheet is up (set only by its host).
     var presented = false
     /// MP `app.requireLogin({ reason })`: the sentence shown above sign-in (登录后领取礼物 / 登录后领取席位).
     var reason: String?
-    func request(reason: String? = nil) { self.reason = reason; presented = true }
+    /// S-1: a request waiting for its host. The one host sits at the shell root (`PlayerJourneySignInRootHost`); a link
+    /// entry sheet above the shell takes the request itself while it is up (`entryHost`), with its own sign-in sheet.
+    var pending = false
+    /// The link entry sheet that is up, if any. While set, the root host leaves the request to that entry.
+    var entryHost: UUID?
+    func request(reason: String? = nil) { self.reason = reason; pending = true }
+
+    /// The root host takes the request unless an entry sheet is up. Pure, for tests.
+    static func rootTakes(pending: Bool, presented: Bool, entryHost: UUID?) -> Bool {
+        pending && !presented && entryHost == nil
+    }
+}
+
+/// S-1: the only host of the player sign-in sheet, mounted once on `NativeSessionRoot`. Native lane pages (participation
+/// list and detail, pass market, pass order, pass purchase, city pet, sign-up) ask through the bridge from anywhere in the
+/// shell. A sheet of the page that is still up closes first, then the sign-in opens. After a sign-in the open page stays
+/// and is built again for the account (`sessionRevision`); after 取消 nothing changes.
+@MainActor struct PlayerJourneySignInRootHost: ViewModifier {
+    @Bindable var bridge: PlayerJourneySignInBridge
+    let session: AppSession
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(PlayerJourneySignInSheet(bridge: bridge, session: session))
+            .onChange(of: bridge.pending) { _, _ in take() }
+    }
+
+    private func take() {
+        // An entry sheet that is up takes the request itself (NativeEntryLandingView).
+        guard bridge.pending, bridge.entryHost == nil else { return }
+        let opens = PlayerJourneySignInBridge.rootTakes(pending: bridge.pending, presented: bridge.presented,
+                                                        entryHost: bridge.entryHost)
+        bridge.pending = false
+        guard opens else { return } // the sign-in is up already
+        let bridge = bridge
+        PlayerJourneySignInPresenter.closeSheets { bridge.presented = true }
+    }
+}
+
+@MainActor enum PlayerJourneySignInPresenter {
+    /// Closes the sheets above `keeping` presentation levels (0: the shell, 1: a link entry sheet over it; one dismiss
+    /// closes the whole stack above that level), then opens.
+    static func closeSheets(keeping levels: Int = 0, then open: @escaping @MainActor () -> Void) {
+        // The app's own window, not a gate or overlay window above it.
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows).filter { $0.windowLevel == .normal }
+        let root = (windows.first(where: \.isKeyWindow) ?? windows.first)?.rootViewController
+        guard var base = root else { open(); return }
+        for _ in 0..<max(0, levels) {
+            guard let next = base.presentedViewController else { open(); return }
+            base = next
+        }
+        guard let shown = base.presentedViewController else { open(); return }
+        if shown.isBeingDismissed {
+            Task { @MainActor in try? await Task.sleep(nanoseconds: 400_000_000); open() }
+            return
+        }
+        base.dismiss(animated: true) { Task { @MainActor in open() } }
+    }
 }
 
 struct PlayerJourneySignInSheet: ViewModifier {

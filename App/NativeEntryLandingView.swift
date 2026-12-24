@@ -39,6 +39,8 @@ import SwiftUI
     @State private var destination: DoorDestination?
     @State private var failure: String?
     @State private var showsLogin = false
+    /// S-1: the sign-in was asked through `PlayerJourneySignInBridge` by a page of this entry: always the player sign-in.
+    @State private var bridgeLogin = false
     @StateObject private var dirtyTracker = DeepLinkDirtyTracker()
     @State private var showsDiscardModal = false
     @Environment(\.locale) private var locale
@@ -118,8 +120,9 @@ import SwiftUI
                         .tint(.primary)
                     }
                 }
-                .cySheet(isPresented: $showsLogin) {
-                    if case .teamInvitation = entry.intent { LoginView(intent: .player) }
+                .cySheet(isPresented: $showsLogin, onDismiss: { bridgeLogin = false }) {
+                    if bridgeLogin { LoginView(intent: .player) }
+                    else if case .teamInvitation = entry.intent { LoginView(intent: .player) }
                     else if case .door = entry.intent { LoginView(intent: .player) }
                     // QA-312: a linked page's 登录 is the player sign-in.
                     else if case .miniProgramPage = entry.intent { LoginView(intent: .player) }
@@ -146,9 +149,21 @@ import SwiftUI
         .environment(\.memberPopupActions, session.memberPopupActions())
         .environment(\.popupCloseActions, session.popupCloseActions())
         .interactiveDismissDisabled(dirtyTracker.isDirty)
+        // S-1: while this entry is up it takes the pages' sign-in requests (the shell's root host cannot present over
+        // it). A sheet of the page closes first; the entry and its page stay and rebuild for the new account.
+        .onAppear { PlayerJourneySignInBridge.shared.entryHost = entry.id }
+        .onChange(of: PlayerJourneySignInBridge.shared.pending) { _, now in
+            let bridge = PlayerJourneySignInBridge.shared
+            guard now, bridge.entryHost == entry.id else { return }
+            bridge.pending = false
+            bridge.reason = nil
+            guard !showsLogin else { return }
+            PlayerJourneySignInPresenter.closeSheets(keeping: 1) { bridgeLogin = true; showsLogin = true }
+        }
         .onDisappear {
             dirtyTracker.isDirty = false
             session.doorEntryCoordinator?.cancel()
+            if PlayerJourneySignInBridge.shared.entryHost == entry.id { PlayerJourneySignInBridge.shared.entryHost = nil }
         }
     }
     static func closesToHome(_ intent: NativeEntryIntent) -> Bool {
