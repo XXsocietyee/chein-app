@@ -11,6 +11,7 @@ struct L02TopicList: View {
     let state: String
     @EnvironmentObject private var session: L02Session
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var chip = 0
     @State private var citySheet = false
     // Live data (nil: prototype sample data).
@@ -308,11 +309,11 @@ struct L02TopicList: View {
                     Text(topic.title.text(lang))
                         .font(.chein(.body, weight: .semibold))
                         .foregroundStyle(CheinPaper.ink)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     Text(topic.sub.text(lang))
                         .font(.chein(.subhead))
                         .foregroundStyle(CheinPaper.ink2)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .padding(.top, 3)
                     HStack(spacing: 10) {
                         topicTag(topic.tag.text(lang).isEmpty ? topic.meta.text(lang) : topic.tag.text(lang))
