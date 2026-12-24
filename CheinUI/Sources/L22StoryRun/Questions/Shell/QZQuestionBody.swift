@@ -35,6 +35,8 @@ struct QZQuestionBody: View {
         case .choice:
             if context.look.choiceStyle == .dot {
                 QZChoiceDotView(question: question, phase: phase, context: context, onEvent: onEvent)
+            } else if question.isMulti {
+                QZChoiceBambooMultiView(question: question, phase: phase, context: context, onEvent: onEvent)
             } else {
                 QZChoiceBambooView(question: question, phase: phase, context: context, onEvent: onEvent)
             }
@@ -62,6 +64,8 @@ public struct QZKeepsake: View {
         case .match: QZMatchView.keepsakeTop(question: question, context: context)
         case .spell: QZSpellView.keepsakeTop(question: question, context: context)
         case .sorting: QZSortingView.keepsakeTop(question: question, context: context)
+        case .choice where context.look.choiceStyle == .bamboo && question.isMulti:
+            answer.flatMap { QZChoiceBambooMultiView.keepsakeTop(question: question, answer: $0, context: context) }
         case .choice where context.look.choiceStyle == .bamboo:
             answer.flatMap { QZChoiceBambooView.keepsakeTop(question: question, answer: $0, context: context) }
         case .choice: QZChoiceDotView.keepsakeTop(question: question, context: context)
@@ -88,6 +92,8 @@ public struct QZKeepsake: View {
         case .choice:
             if context.look.choiceStyle == .dot {
                 QZChoiceDotKeepsake(question: question, answer: answer, context: context)
+            } else if question.isMulti {
+                QZChoiceBambooMultiKeepsake(question: question, answer: answer, context: context)
             } else {
                 QZChoiceBambooKeepsake(question: question, answer: answer, context: context)
             }
@@ -156,6 +162,7 @@ enum QZQuestionPlace {
 enum QZQuestionPet {
     @MainActor static func cue(_ question: QZQuestion, _ context: QZContext) -> QZPetCue {
         switch question.body.kind {
+        case .choice where question.isMulti: QZChoiceMultiPet.cue(context.look.choiceStyle == .dot ? QZChoiceDotView.petCue : QZChoiceBambooView.petCue)
         case .choice: context.look.choiceStyle == .dot ? QZChoiceDotView.petCue : QZChoiceBambooView.petCue
         case .image: QZImageView.petCue
         case .spell: QZSpellView.petCue

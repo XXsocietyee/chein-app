@@ -30,6 +30,7 @@ public extension QZPayload {
         return switch self {
         case let .branch(_, id): .object(["optionId": .string(id)])
         case let .pick(index, id): .object(["mode": .string("pick"), "index": .number(Double(index)), "optionId": .string(id)])
+        case let .picks(ids): .object(["mode": .string("pick"), "optionIds": strings(ids)])
         case let .slots(map): .object(["slots": .object(Dictionary(uniqueKeysWithValues: map.map { (String($0.key), .string($0.value)) }))])
         case let .order(ids): .object(["order": strings(ids)])
         case let .pairs(list): .object(["pairs": .array(list.map { strings([$0.left, $0.right]) })])

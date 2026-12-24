@@ -81,6 +81,8 @@ public struct QZQuestion: Identifiable, Equatable, Sendable {
     public var peek: QZPeek?
     /// 排序：作者填了大词。没填就不画大词，右边让给字。
     public var hasWord = true
+    /// 多选：选好几个再一起交。只有选择题用。
+    public var isMulti = false
     /// 限时：拿到题那一刻还剩几秒，能动手了才开始走。不限就是 nil。
     public var limit: Double?
     public init(id: String, title: String, body: QZBody, canHint: Bool = false, confirmed: QZPayload? = nil, rounds: Int = 0, peek: QZPeek? = nil) {
@@ -103,6 +105,8 @@ public struct QZPeek: Equatable, Sendable {
 public enum QZPayload: Equatable, Sendable {
     /// 选择、选图：qa pick `{mode:"pick",index,optionId}`
     case pick(index: Int, optionID: String)
+    /// 多选：qa pick `{mode:"pick",optionIds:[id]}`，按选项的顺序。
+    case picks([String])
     /// 选字：hangman `{slots:{"格号":"字"}}`
     case slots([Int: String])
     /// 排序：sort `{order:[id]}`
@@ -119,6 +123,7 @@ public enum QZPayload: Equatable, Sendable {
     public var json: [String: Any] {
         switch self {
         case let .pick(index, id): ["mode": "pick", "index": index, "optionId": id]
+        case let .picks(ids): ["mode": "pick", "optionIds": ids]
         case let .slots(map): ["slots": Dictionary(uniqueKeysWithValues: map.map { (String($0.key), $0.value) })]
         case let .order(ids): ["order": ids]
         case let .pairs(list): ["pairs": list.map { [$0.left, $0.right] }]
@@ -177,6 +182,8 @@ public struct QZContext: Equatable, Sendable {
     public var refusals = 0
     /// 杀掉重进时找回来的那一份选的是第几项。只有选择题用：回执来了坏在那一项上。没有就是 nil。
     public var lastPick: Int?
+    /// 同上，多选找回来的那几项。
+    public var lastPicks: [String] = []
     public init(look: Look, palette: Palette = .standard, pet: Pet = .peng, reduced: Bool = false,
                 width: Double = 390, top: Double = 150, bottom: Double = 800) {
         self.look = look; self.palette = palette; self.pet = pet; self.reduced = reduced

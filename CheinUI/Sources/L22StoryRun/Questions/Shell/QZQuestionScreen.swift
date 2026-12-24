@@ -338,6 +338,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                     } else {
                         QZQuestionBody(question: shell.question, phase: shell.phase, context: context) { model.handle($0) }
                             .environment(\.qzChoiceDotStory, dotStory)
+                            .environment(\.qzMessageHeight, wordsHeight)
                             .environment(\.qzStoryHint, shell.storyHint(model.now))
                             .environment(\.qzQuestionReady, readied)
                             .frame(width: layout.width, height: layout.height, alignment: .topLeading)
@@ -358,6 +359,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
                     .offset(y: layout.questionTop)
                     .accessibilityHidden(true)
             }
+            if shell.phase == .unsent, shell.question.isMulti { again }
             if !isCovered { title }
             feedback
             if shell.question.canHint { hintButton }
@@ -365,6 +367,13 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
             petTip
         }
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
+    }
+
+    /// 多选没送到：交的按钮还在原处，换成「重试」，题面底下就不再放一个（q-shell/index.wxml 的 st.off && !go）。
+    private var again: some View {
+        QZChoiceGo(text: "重试", look: look, ground: page?.ink ?? context.skin.deep, ink: page?.ground ?? context.skin.ground, width: layout.width) { model.resend() }
+            .accessibilityLabel("没送到，再交一次")
+            .offset(x: QZShellLayout.side, y: layout.buttonTop)
     }
 
     private var title: some View {
@@ -404,7 +413,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         let lineY = isCovered ? layout.coverLineY - y : -6
         let text = shell.feedback(model.now), tone = shell.message?.tone ?? .plain
         return ZStack(alignment: .topLeading) {
-            if shell.phase == .unsent {
+            if shell.phase == .unsent, !shell.question.isMulti {
                 Button { model.resend() } label: {
                     Label("再交一次", systemImage: "arrow.clockwise")
                         .font(font(16, .semibold))

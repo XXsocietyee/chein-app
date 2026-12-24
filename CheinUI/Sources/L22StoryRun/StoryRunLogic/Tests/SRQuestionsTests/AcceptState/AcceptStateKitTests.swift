@@ -12,6 +12,7 @@ final class AcceptStateKitTests: XCTestCase {
         func map(_ v: JSONValue) -> [String: String] { if case let .object(o) = v { return o.compactMapValues(\.text) }; return [:] }
         switch string(p["t"]) {
         case "pick": return .pick(index: p["index"].whole ?? -1, optionID: string(p["id"]))
+        case "picks": return .picks(ids(p["ids"]))
         case "branch": return .branch(index: p["index"].whole ?? -1, optionID: string(p["id"]))
         case "slots": return .slots(Dictionary(uniqueKeysWithValues: map(p["map"]).map { (Int($0.key) ?? -1, $0.value) }))
         case "order": return .order(ids(p["ids"]))

@@ -55,7 +55,7 @@ enum QZChoiceBambooFace {
         return sum * font.size / 100
     }
 
-    private struct LayoutKey: Equatable { var texts: [String], look: Look, width: Double, top: Double, bottom: Double, hintLines: Int }
+    private struct LayoutKey: Equatable { var texts: [String], look: Look, width: Double, top: Double, bottom: Double, hintLines: Int, isMulti: Bool }
     /// 提示写出来以后占几行。成品要和做题时摆在同一处，所以按题记着。
     private static var hinted: [[String]: Int] = [:]
     /// 这道题要给提示让出几行。原型打开时就知道提示写了什么；App 要玩家点了才有，先按一行，真写了两行再让。
@@ -67,10 +67,10 @@ enum QZChoiceBambooFace {
         if lines > hinted[texts] ?? 0 { hinted[texts] = lines }
     }
     private static var lastLayout: (key: LayoutKey, value: QZChoiceBambooLayout)?
-    static func layout(_ texts: [String], _ context: QZContext, hintLines: Int) -> QZChoiceBambooLayout {
-        let key = LayoutKey(texts: texts, look: context.look, width: context.width, top: context.top, bottom: context.bottom, hintLines: hintLines), look = context.look
+    static func layout(_ texts: [String], _ context: QZContext, hintLines: Int, isMulti: Bool = false) -> QZChoiceBambooLayout {
+        let key = LayoutKey(texts: texts, look: context.look, width: context.width, top: context.top, bottom: context.bottom, hintLines: hintLines, isMulti: isMulti), look = context.look
         if let last = lastLayout, last.key == key { return last.value }
-        let value = QZChoiceBambooLayout(texts: texts, context: context, hintLines: hintLines, measure: { text, font in measure(text, look, font) })
+        let value = QZChoiceBambooLayout(texts: texts, context: context, hintLines: hintLines, isMulti: isMulti, measure: { text, font in measure(text, look, font) })
         lastLayout = (key, value)
         return value
     }

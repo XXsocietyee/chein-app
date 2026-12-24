@@ -12,6 +12,7 @@ enum StoryHostEcho {
         let puzzle: StoryEchoPuzzle
         switch (question.body, answer) {
         case (.choice(let items), .pick(_, let id)?): puzzle = .choice(right: item(items, id)?.text)
+        case (.choice, .picks?): puzzle = .choice(right: answer.flatMap(question.chosen))
         case (.image(let items), .pick(_, let id)?): puzzle = .image(item(items, id)?.image)
         case (.spell(let slots, _), .slots(let put)?): puzzle = .spell(answer: slots.map { put[$0.index] ?? $0.char }.joined())
         case (.order(let items, let own), .order(let ids)?): puzzle = .order(word: word ?? own ?? "", items: ids.compactMap { item(items, $0)?.text })

@@ -2,13 +2,16 @@
 // todo：小程序有、App 还没做的，报「未到」，不算过；做好了会提醒去掉。diff：有意不同。
 // from：这一条搬自 chengyin dice/questions-integ 的哪个考题。ct = tests/playrun/m5/contract.test.js，pt = tests/playrun/m5-0/payload.test.js，st = tests/playrun/m5-0/side.test.js。
 const two = [{ id: 'a', label: '甲' }, { id: 'b', label: '乙' }], pic = two.map(o => ({ ...o, img: 'https://x.test/a.jpg' })), rows = s => [...s].map(c => ({ id: c, label: c }));
-const P = (index, id) => ({ t: 'pick', index, id }), S = map => ({ t: 'slots', map }), O = (...ids) => ({ t: 'order', ids }), M = (...list) => ({ t: 'pairs', list }), C = map => ({ t: 'placement', map }), B = (index, id) => ({ t: 'branch', index, id });
+const P = (index, id) => ({ t: 'pick', index, id }), PS = (...ids) => ({ t: 'picks', ids }), S = map => ({ t: 'slots', map }), O = (...ids) => ({ t: 'order', ids }), M = (...list) => ({ t: 'pairs', list }), C = map => ({ t: 'placement', map }), B = (index, id) => ({ t: 'branch', index, id });
 const pick = (x, o = two) => ({ mode: 'PICK', title: '哪一样？', options: o, ...x }), blanks = n => Array.from({ length: n }, (_, i) => ({ i, kind: 'BLANK' }));
 export const kits = [
   { name: '单选', from: 'ct「单选与选图」', kit: 'qa', config: pick(), ask: [P(1, 'b'), P(0, 'b')] },
   { name: '选图', from: 'ct「单选与选图」', kit: 'qa', config: pick({}, pic), ask: [P(0, 'a')] },
   { name: '单选，不判对错', from: 'pt「单选，不判对错」', kit: 'qa', config: pick({ judge: false }), ask: [P(1, 'b')] },
-  { name: '多选', from: 'contract.js question() 的 multi', kit: 'qa', config: pick({ multi: true }), todo: '小程序 2026-12-23 起新画面接了多选，App 的 QZKit 还不接，走现有画面。要改 Shared/QuestionKit.swift' },
+  { name: '多选', from: 'contract.js question() 的 multi、whole()', kit: 'qa', config: pick({ multi: true }, rows('甲乙丙')), ask: [PS('丙', '甲'), PS('乙'), PS()] },
+  { name: '多选，不判对错就当单选', from: 'contract.js many()', kit: 'qa', config: pick({ multi: true, judge: false }), ask: [P(1, 'b')] },
+  { name: '支线多选', from: 'contract.js sideKit()', side: true, kit: 'qa', config: pick({ multi: true }, rows('甲乙丙')), ask: [PS('甲', '乙')] },
+  { name: '多选，选项是图', from: 'contract.js kindOf、q-image 的 multi', kit: 'qa', config: pick({ multi: true }, pic), todo: '小程序的选图也能多选，App 的选图还没搬，走现有画面' },
   { name: '有表格、和选项对不上', from: 'contract.js tableOf()', kit: 'qa', config: pick({ table: { rows: [1] } }), todo: '小程序把对不上的表当普通选项，对得上的有证据表那一种新画面；App 见到表就走现有画面。要改 Shared/QuestionKit.swift' },
   { name: '空表格', from: 'contract.js tableOf()', kit: 'qa', config: pick({ table: {} }) },
   { name: '只有一半有图不接', from: 'ct「新题不接的」', kit: 'qa', config: pick({}, [pic[0], two[1]]) },
@@ -41,6 +44,9 @@ export const kits = [
 ];
 // 服务器回来的那一段 → 对错和要说的话。小程序：contract.receipt + playkit-view
 export const receipts = [
+  { name: '多选错了，没写回应', kit: 'qa', config: pick({ multi: true, attempts: 1, lastOptionIds: ['a'] }) },
+  { name: '多选错了，写了回应', kit: 'qa', config: pick({ multi: true, attempts: 1, lastFeedback: '有一样不是。', lastOptionIds: ['a'] }) },
+  { name: '多选对了', kit: 'qa', config: pick({ multi: true, attempts: 1, passed: true, finished: true, lastFeedback: '就是它们。', lastOptionIds: ['a', 'b'] }) },
   { name: '对了', kit: 'qa', config: pick({ attempts: 1, passed: true, finished: true, lastFeedback: '就是它。' }) },
   { name: '错了，还能再来，有冷却', kit: 'qa', config: pick({ attempts: 1, lastFeedback: '再看看', mistakeCooldownSec: 5 }) },
   { name: '冷却最多 30 秒', kit: 'qa', config: pick({ attempts: 2, lastFeedback: '再看看', mistakeCooldownSec: 90 }) },
@@ -65,6 +71,7 @@ export const judges = [
 export const payloads = [
   { kind: 'choice', at: 'playkit-qa/index.js:724', event: 'submit', app: P(2, 'o3'), detail: { mode: 'pick', index: 2, optionId: 'o3' } },
   { kind: 'choice', at: 'playkit-qa/index.js:762', event: 'submit', note: '不判对错的那种', app: P(1, 'o2'), detail: { mode: 'pick', index: 1, optionId: 'o2' } },
+  { kind: 'multi', at: 'playkit-qa/index.js:732', event: 'submit', app: PS('o1', 'o3'), detail: { mode: 'pick', optionIds: ['o1', 'o3'] } },
   { kind: 'image', at: 'playkit-qa/index.js:724', event: 'submit', app: P(3, 'o4'), detail: { mode: 'pick', index: 3, optionId: 'o4' } },
   { kind: 'spell', at: 'playkit-hangman/index.js:388', event: 'submit', app: S({ 0: '渡', 1: '山' }), detail: { slots: { 0: '渡', 1: '山' } } },
   { kind: 'spell', at: 'playkit-qa/index.js:773', event: 'submit', note: '打字题：App 由 QZKit.whole 拼成 input', app: S({ 0: '渡', 1: '口' }), typed: true, detail: { mode: 'type', input: '渡口' } },
