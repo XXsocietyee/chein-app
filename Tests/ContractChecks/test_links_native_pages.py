@@ -30,6 +30,8 @@ FILTERED = {
     'L19Games': {'play-session': {'activityId', 'topicId'}},
     'L20Play': {'play-merchant': {'id'}, 'poi-challenge': {'poiId'}},
 }
+# links-next-1224: every page closed in 1.0 and its parent (review's rule). A new closed page must be listed here.
+CLOSED = {'city-stamp': 'roam', 'citynode-code': 'roam', 'market-pass': 'market', 'video-bounty': 'home', 'play-circle': 'roam'}
 L09_KEYS = {'clubId', 'activityId', 'sessionId', 'memberId', 'registrationId', 'topicId', 'eventId', 'settleClub'}
 
 
@@ -93,7 +95,6 @@ def handled_paths():
     rows = block(body, 'static let rows: [String: Row] = [', '\n    ]\n')
     paths = set(re.findall(r'^\s*"([^"]+)": Row\(', rows, re.M))
     paths |= {'subpackageMember/order/order', 'pages/coop/invite-detail/index'}  # CheinSessionPage.orders, IslandRoutes
-    paths |= set(re.findall(r'"([^"]+)"', block(body, 'static let closedInV1: Set<String> = [', ']')))
     paths |= set(re.findall(r'static let (?:playPage|circlePage) = "([^"]+)"', body))
     entry = read(ENTRY)
     paths |= set(re.findall(r'"([^"]+)": \.(?:home|roam|publish|club|mine)', block(entry, 'static let tabRoots: [String: RootTab] = [', ']')))
@@ -224,17 +225,49 @@ class LinksOpenNativePagesTests(unittest.TestCase):
         page = block(social, 'case .miniProgramPage:', 'case .teamInvitation')
         self.assertLess(page.index('NativeSessionLinkPage.request(intent)'), page.index('return landing(intent)'))
 
-    def test_closed_pages_open_home(self):
+    def test_closed_pages_open_their_parent(self):
         body = table()
-        self.assertIn('static let closedInV1: Set<String> = ["subpackageA/pages/video-bounty/index"]', body)
-        self.assertIn('if closedInV1.contains(path) { return CheinOpenRequest(page: home) }', body)
+        rows = block(body, 'static let rows: [String: Row] = [', '\n    ]\n')
+        # One column of the one table: every `closed:` names its gate and its parent.
+        self.assertEqual(body.count('closed: Closed('), rows.count('closed: Closed('))
+        found = re.findall(r'Row\(page: "([a-z0-9-]+)"[^\n]*?(?:\n[^\n]*?)??closed: Closed\(gate: \.([A-Za-z]+), parent: (home|roam|"[a-z0-9-]+")\)\)', rows)
+        self.assertEqual(len(found), rows.count('closed: Closed('), 'a closed page without a gate and a parent')
+        closed = {page: parent.strip('"') for page, _, parent in found}
+        self.assertEqual(closed, CLOSED, 'a closed page is not listed with its parent')
+        open_pages = {'home', 'roam'} | set(re.findall(r'"([a-z]+)"', block(body, 'static func tabPage(_ tab: RootTab) -> String {', '\n    }\n')))
+        open_pages |= {page for page, _ in table_pages()} - set(CLOSED)
+        for page, parent in CLOSED.items():
+            self.assertNotIn(parent, CLOSED, '%s opens a closed parent' % page)
+            self.assertIn(parent, open_pages, '%s: parent %s is no open page' % (page, parent))
+        # Every gate is decided, and decided by the switch the page itself asks.
+        gates = set(re.findall(r'^        case ([a-z][A-Za-z]+)$', block(body, 'enum Gate: Equatable, CaseIterable {', '\n    }\n'), re.M))
+        self.assertEqual(gates, {'never', 'cityStamp', 'cityCode', 'passShop'})
+        decide = block(body, 'func isOpen(_ gate: Gate) -> Bool {', '\n        }\n')
+        for gate in gates:
+            self.assertIn('case .%s: return' % gate, decide)
+        self.assertIn('case .never: return false', decide)
+        current = block(body, 'static var current: Gates {', '\n        }\n')
+        for switch in ['cityStamp: CheinCityStampGate.isOpen', 'cityCode: CheinData.resolve(L04CityCodeData.self)?.isOpen == true',
+                       'passShop: MPCommerceGate.passesSoldOnIOS']:
+            self.assertIn(switch, current)
+        self.assertIn('if CheinCityStampGate.isOpen { CityStampPage(state: state, params: params) } else { CityStampClosedPage() }',
+                      read('CheinUI/Sources/L04Passport/L04Chrome.swift'))
+        self.assertIn('static let passesSoldOnIOS = false', read('App/MPParityKit.swift'))
+        # Every way in asks it: links and scans, taps and islands.
+        self.assertIn('guard let closed = closedInV1[request.page], !gates.isOpen(closed.gate) else { return request }', body)
+        self.assertIn('return CheinOpenRequest(page: closed.parent)', body)
+        self.assertIn('.map { NotificationTapPage.gated($0, gates: .current) }', read(INTAKE))
+        self.assertNotIn('citynode-code', block(read(INTAKE), 'static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {', 'default:'))
+        self.assertIn('let request = NotificationTapPage.gated(request, gates: .current)\n        QuestAppIntentInbox.shared.post(request)', read(ENTRY))
+        # The old sheet keeps its own refusal for video bounty.
         self.assertIn('if case .videoBounty = self { return true }', read(ENTRY))
 
     def test_swift_tests_cover_the_table(self):
         tests = read('Tests/AppUnitTests/MPParityDeepLinkRouteTests.swift')
         self.assertIn('final class LinkPageTableTests: XCTestCase', tests)
         for name in ['testEveryPlainPageOpensItsNativePage', 'testRowsWithAnIdOpenTheDetailAndOnlyDigits',
-                     'testPlayLinksOpenThePlayNotTheOldPage', 'testClosedPageOpensHome',
+                     'testPlayLinksOpenThePlayNotTheOldPage', 'testClosedPagesOpenTheirParent',
+                     'testTeamCodeOpensTheJoinSheetWithACodeOfCoresForm',
                      'testReviewedOnlyKeysKeepTheSheetForALinkAndHomeForATap', 'testScanAsksTheTableFirst']:
             self.assertIn('func %s()' % name, tests)
         for bad in ['"07"', '"7.0"', '"abc"', 'String(repeating: "9", count: 40)']:

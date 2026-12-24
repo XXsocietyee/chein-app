@@ -135,8 +135,8 @@ enum NativeSessionLinkPage {
     }
 
     /// 城瘾玩法, a guide article and 我的举报 have live CheinUI pages; the link opens those instead of the older screens.
-    /// The special rules below (guide, reports, place, challenge, code, club keys) come first; every other page asks
-    /// the one table.
+    /// The special rules below (guide, reports, place, challenge, club keys) come first; every other page asks the
+    /// one table.
     static func request(_ link: MiniProgramPageLink) -> CheinOpenRequest? {
         switch link.page {
         case "subpackageA/pages/infomation/infomation": return CheinOpenRequest(page: "info-guide")
@@ -154,11 +154,6 @@ enum NativeSessionLinkPage {
             // reviewed page, which owns that step.
             guard link.query["photo"] == nil, let id = canonicalID(link.query["poiId"]) else { return nil }
             return CheinOpenRequest(page: "poi-challenge", params: ["poiId": String(id)])
-        case "subpackageRoam/citynode-code/index":
-            // Only where the app can issue the server's code (`L04CityCodeLive`); otherwise the reviewed page answers.
-            guard let id = canonicalID(link.query["poiId"]),
-                  CheinData.resolve(L04CityCodeData.self)?.isOpen == true else { return nil }
-            return CheinOpenRequest(page: "citynode-code", params: ["poiId": String(id)])
         case ClubShareLink.page:
             // QA-310: opens the same page and id as chein://club/<id>.
             guard link.query.keys.allSatisfy({ !clubDetailReviewedOnlyKeys.contains($0) }),
@@ -168,7 +163,9 @@ enum NativeSessionLinkPage {
         default:
             // links-native-1224: every other reviewed page asks the one table (`NotificationTapPage.page`), which
             // notification taps, the scan page and island links use too. Nil keeps the reviewed sheet.
+            // links-next-1224: a page closed in 1.0 opens its parent (the city-node code is a row now).
             return NotificationTapPage.page(path: link.page, query: link.query, content: false)
+                .map { NotificationTapPage.gated($0, gates: .current) }
         }
     }
 

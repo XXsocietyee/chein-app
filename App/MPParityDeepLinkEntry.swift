@@ -1,5 +1,6 @@
 import CheinRoute
 import L02Discover
+import L04Passport
 import L10Teams
 import SwiftUI
 import UserNotifications
@@ -216,7 +217,9 @@ extension AppSession {
     func open(pagePath: String) { deliver(NotificationTapPage.request(pagePath: pagePath)) }
 
     /// The one way in: #780's inbox holds the page until the shell takes it (also when the tap launched the app).
+    /// links-next-1224: a page closed in 1.0 opens its parent (`NotificationTapPage.gated`).
     private func deliver(_ request: CheinOpenRequest) {
+        let request = NotificationTapPage.gated(request, gates: .current)
         QuestAppIntentInbox.shared.post(request)
     }
 }
@@ -279,6 +282,27 @@ enum NotificationTapPage {
         /// Query keys whose presence keeps the reviewed screen for a link (a flow the new page does not take, a
         /// gift token, the other side's scope). A tap with one of them opens 首页.
         var reviewedOnly: Set<String> = []
+        /// links-next-1224 (review's rule): this row's page is closed in 1.0 while its gate is shut. Every way in (link,
+        /// share link, scan, tap) then opens the page's parent, never the page's own 暂未开放 or the old sheet.
+        var closed: Closed? = nil
+    }
+
+    /// Where a page closed in 1.0 sends a link instead, and the switch that keeps it closed.
+    struct Closed: Equatable {
+        let gate: Gate
+        /// The nearest open page above it (漫游, a tab, or a row page that is not closed); 首页 when none is open.
+        let parent: String
+    }
+
+    enum Gate: Equatable, CaseIterable {
+        /// Closed in every 1.0 build (an owner decision).
+        case never
+        /// `CheinCityStampGate.isOpen`: the city stamp may be written here.
+        case cityStamp
+        /// `L04CityCodeData.isOpen`: the app may issue the server's city-node code here.
+        case cityCode
+        /// `MPCommerceGate.passesSoldOnIOS` (QA-218: iOS 1.0 sells no passes).
+        case passShop
     }
 
     /// A detail page a row opens when its query key holds an id.
@@ -381,9 +405,10 @@ enum NotificationTapPage {
         "subpackageP3/pages/stamp-album/index/index": Row(page: "p3-stamp-album"),
         "subpackageP3/pages/stamp-camera/index/index": Row(page: "p3-stamp-camera"),
         "subpackagePass/reveal/index": Row(page: "pass-reveal"),
-        "subpackageRoam/citystamp/index": Row(page: "city-stamp"),
+        // links-next-1224: closed while its gate is shut (the page would say so at once): 漫游.
+        "subpackageRoam/citystamp/index": Row(page: "city-stamp", closed: Closed(gate: .cityStamp, parent: roam)),
         "subpackageRoam/history/index": Row(page: "roam-history"),
-        // L10 gets no params from the root: `ownerId` / `tab` are not passed; 我的队伍 opens on its own tab.
+        // `ownerId` / `tab` are not passed (L10RootParams lets only a team code through); 我的队伍 opens on its own tab.
         "subpackageRoam/my-teams/index": Row(page: "my-teams"),
         "subpackageRoam/nearby/index": Row(page: "roam-nearby"),
         "subpackageRoam/official-routes/index": Row(page: "official-routes"),
@@ -391,14 +416,39 @@ enum NotificationTapPage {
         "subpackageTools/exploration-export/index": Row(page: "tools-export"),
         "subpackageTools/exploration-goals/index": Row(page: "tools-goals"),
         "subpackageTools/monthly-recap/index": Row(page: "tools-monthly-recap"),
+
+        // links-next-1224: pages closed in 1.0. Their link opens the parent (`closed`), as the review asked.
+        // Owner decision 2026-12-19 #8: video bounty is hidden; it has no open page above it, so 首页.
+        "subpackageA/pages/video-bounty/index": Row(page: "video-bounty", closed: Closed(gate: .never, parent: home)),
+        // The city-node code (L04 citynode-code reads `poiId`, `L04RootParams`), only where the app may issue the
+        // server's code; closed, or without a node, 漫游. (Before, the link kept the reviewed page in both cases.)
+        "subpackageRoam/citynode-code/index": Row(page: "citynode-code", params: ["poiId": "poiId"], fallback: roam,
+                                                  closed: Closed(gate: .cityCode, parent: roam)),
+        // QA-218: iOS 1.0 sells no passes; the pass detail could only say 通行证暂未开放. Its parent is 通行证 (the
+        // orders, gifts and library stay open there).
+        "subpackageMember/market/pass/index": Row(page: "market-pass", details: [Detail(key: "id", page: "market-pass", param: "id")],
+                                                 closed: Closed(gate: .passShop, parent: "market")),
+        // Circle themes were merged into free exploration (`PlayCircleLegacyLink`): with a topic the play opens
+        // (`circle(_:)`, asked before this row); without one the circle page is only 探索链接不完整, so 漫游.
+        "pages/play/circle/index": Row(page: "play-circle", closed: Closed(gate: .never, parent: roam)),
     ]
 
-    /// links-native-1224: pages closed in 1.0 (owner decision 2026-12-19 #8: video bounty is hidden). A link or a tap
-    /// opens 首页, as the mini-program does for a page it does not know: never the old sheet, never a dead end.
-    static let closedInV1: Set<String> = ["subpackageA/pages/video-bounty/index"]
+    /// links-next-1224: the `closed` column of `rows`, by page id (read from the table, not a second table).
+    static let closedInV1: [String: Closed] = {
+        var pages: [String: Closed] = [:]
+        for row in rows.values { if let closed = row.closed { pages[row.page] = closed } }
+        return pages
+    }()
 
-    /// links-native-1224: the one lookup. Tab pages switch the tab, closed pages open 首页, a row opens its page,
-    /// play links open the play. `content` adds the activity / club / topic / post / template pages by `id` (taps;
+    /// links-next-1224: a page closed in 1.0 (gate shut) opens its parent, with no params; any other page as asked.
+    /// Links and scans ask it in `NativeSessionLinkPage.request(_:)`, taps in `MPNotificationTapRouter.deliver`.
+    static func gated(_ request: CheinOpenRequest, gates: Gates) -> CheinOpenRequest {
+        guard let closed = closedInV1[request.page], !gates.isOpen(closed.gate) else { return request }
+        return CheinOpenRequest(page: closed.parent)
+    }
+
+    /// links-native-1224: the one lookup. Tab pages switch the tab, play links open the play, a row opens its page
+    /// (a closed page then opens its parent in `gated(_:gates:)`). `content` adds the activity / club / topic / post / template pages by `id` (taps;
     /// a link to those comes as a content link, and its `ref` stays with the reviewed screen). Nil: no new page
     /// takes this path (a link keeps the reviewed sheet, a tap opens 首页).
     static func page(path: String, query: [String: String], content: Bool) -> CheinOpenRequest? {
@@ -410,10 +460,9 @@ enum NotificationTapPage {
            let request = NativeSessionLinkPage.request(target) {
             return request
         }
-        if closedInV1.contains(path) { return CheinOpenRequest(page: home) }
-        if let row = rows[path] { return request(row, query: query) }
         if path == playPage { return play(query) }
         if path == circlePage { return circle(query) }
+        if let row = rows[path] { return request(row, query: query) }
         return nil
     }
 
@@ -480,7 +529,7 @@ enum NotificationTapPage {
     }
 
     /// MP pages/play/circle/index forwards to the play of its `topicId` (`PlayCircleLegacyLink`): the same
-    /// play-session. Without a topic, L20 play-circle shows its own 探索链接不完整 state, as the mini-program does.
+    /// play-session. Without a topic it is play-circle, which is closed (its row): `gated` opens 漫游.
     /// The rule takes no id check (`ids: []`), so only a digits topic is passed on.
     static func circle(_ query: [String: String]) -> CheinOpenRequest {
         if let id = digits(query["topicId"]) { return CheinOpenRequest(page: "play-session", params: ["topicId": id]) }
@@ -501,15 +550,30 @@ enum NotificationTapPage {
 
     /// links-next-1224: the switches some ways in depend on, as they stand; tests pass their own.
     struct Gates: Equatable {
+        var cityStamp: Bool
+        var cityCode: Bool
+        var passShop: Bool
         /// L10's live data is registered (a signed-in session): team-join can look a code up.
         var teams: Bool
 
+        func isOpen(_ gate: Gate) -> Bool {
+            switch gate {
+            case .never: return false
+            case .cityStamp: return cityStamp
+            case .cityCode: return cityCode
+            case .passShop: return passShop
+            }
+        }
+
         static var current: Gates {
-            Gates(teams: CheinData.resolve(L10TeamsData.self) != nil)
+            Gates(cityStamp: CheinCityStampGate.isOpen,
+                  cityCode: CheinData.resolve(L04CityCodeData.self)?.isOpen == true,
+                  passShop: MPCommerceGate.passesSoldOnIOS,
+                  teams: CheinData.resolve(L10TeamsData.self) != nil)
         }
 
         /// Every switch open (or shut): for tests.
-        static func all(_ open: Bool) -> Gates { Gates(teams: open) }
+        static func all(_ open: Bool) -> Gates { Gates(cityStamp: open, cityCode: open, passShop: open, teams: open) }
     }
 
     private static func chat(_ id: String) -> CheinOpenRequest {
