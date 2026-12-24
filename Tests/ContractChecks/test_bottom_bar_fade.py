@@ -31,8 +31,6 @@ EXCEPTIONS = [
     # The bar is passed in: the kit's or the lane's footer view carries the fade.
     ('L14Wallet/L14Chrome.swift', 'footer', 'L14Page shows the footer it is given; L14Footer carries the fade'),
     # Waiting for the page owner (the line is in the pull request of the U10 lane).
-    ('CheinRoute/U3WidgetHowto.swift', None, 'owner: ui-3, #942 changes the same bar'),
-    ('L10Teams/TeamDetailView.swift', None, 'owner: ui-2, #935 changes the same bar'),
     ('L09ClubOffice/DirectorScreen.swift', None, 'owner: ui-2, ui/std-director-1224'),
     ('L11Checkout/L11LiveDetail.swift', None, 'owner: ui-3, #1024'),
     # Closed in 1.0 (ui-2): nothing changes there.
@@ -108,14 +106,14 @@ class Sources:
         self.types = {}
         for path, text in files.items():
             for match in re.finditer(r'\bstruct\s+(\w+)', text):
-                self.types.setdefault(match.group(1), []).append(block_after(text, match.end()))
+                self.types.setdefault(match.group(1), []).append((path, block_after(text, match.end())))
 
     def fades(self, path, body, depth=0):
         if FADE in body:
             return True
         if depth >= 4:
             return False
-        for name in set(CALLED.findall(body)):
+        for name in set(CALLED.findall(body)) - {'body', 'self', 'Self'}:
             if name in self.names[path] or name in self.types:
                 if self.name_fades(path, name, depth):
                     return True
@@ -125,9 +123,12 @@ class Sources:
         key = (path, name)
         if key not in self.memo:
             self.memo[key] = False  # a name that names itself does not fade
-            bodies = definitions(self.files[path], name) if name in self.names[path] else []
-            bodies += self.types.get(name, [])
-            self.memo[key] = any(self.fades(path, inner, depth + 1) for inner in bodies)
+            found = [(path, body) for body in definitions(self.files[path], name)] if name in self.names[path] else []
+            found += self.types.get(name, [])
+            # A definition that holds a bottom inset is a page (its `body`, the screen type), not a bar: its other
+            # bars prove nothing about this one. A type's names are read in its own file.
+            self.memo[key] = any(self.fades(where, inner, depth + 1) for where, inner in found
+                                 if not INSET.search(inner))
         return self.memo[key]
 
     def bars(self):
@@ -191,6 +192,8 @@ class BottomBarFadeTests(unittest.TestCase):
         self.assertEqual(check('// .safeAreaInset(edge: .bottom) { Flat() }\nlet u = "https://a"'), [])
         self.assertEqual(check('let m = 1\nx.safeAreaInset(edge: .bottom) { m }\nvar other: some View { a.cheinBottomFade() }'),
                          ['Lx/Page.swift:2'])
+        self.assertEqual(check('struct Screen: View {\n  var body: some View {\n    a.safeAreaInset(edge: .bottom) { b.cheinBottomFade() }\n'
+                               '    c.safeAreaInset(edge: .bottom) { Label(body) }\n  }\n}\n'), ['Lx/Page.swift:4'])
         self.assertTrue(excepted('L19Games/Any.swift', 'x'))
         self.assertTrue(excepted('L18Publish/Studio2EditorScreen.swift', 'x'))
         self.assertTrue(excepted('L02Discover/Square.swift', ' composer '))
