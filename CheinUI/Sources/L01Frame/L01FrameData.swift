@@ -499,7 +499,17 @@ enum L01Live {
     /// A guest is looking at live content: reading is open, every write opens sign-in.
     @MainActor static var isGuest: Bool { provider?.l01IsSignedIn == false }
 
-    @MainActor static var provider: L01FrameData? { CheinData.resolve(L01FrameData.self) }
+    @MainActor static var provider: L01FrameData? {
+        #if DEBUG
+        if let scripted { return scripted }
+        #endif
+        return CheinData.resolve(L01FrameData.self)
+    }
+
+    #if DEBUG
+    /// The `<tab>@live` picture states only (`L01LiveSampleRoot`): the scripted provider while such a state is shown.
+    @MainActor static var scripted: L01FrameData?
+    #endif
 
     /// Decision 13 (12-24): an entry to 我的举报 (`report-list`) or 我的申诉 (`appeal`) shows only while that page can
     /// load: the same check as 设置's rows (`L15SettingsData.settingsHelpAvailable`). Without a provider: previews only.

@@ -5,12 +5,12 @@ import SwiftUI
 public enum L01Frame {
     /// Prototype registration order. Titles and states are copied from `proto/pages`.
     public static let pages: [CheinPageSpec] = [
-        CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out", "locate", "privacy", "invite-banner", "cover-missing"]),
-        CheinPageSpec(id: "roam", title: "漫游", states: ["normal", "passport", "passport-loading", "passport-error", "passport-tile", "loading", "empty", "error", "city", "fold", "locate", "denied", "no-permission", "loc-error", "recover", "signed-out", "continue", "teams-live", "card-map", "card-teams", "entry-activity", "entry-joined", "entry-team", "entry-place", "entry-sources", "tasks", "map", "paused", "hold", "pace", "pace-far", "pace-done", "pace-err", "pace-sources", "nearby", "event", "event-paused", "footprint", "prompt", "visit", "visit-ok", "multi", "shops", "shops-error", "live", "map-slow", "idle", "map-recover", "offline", "pin-count", "search", "cam", "more", "settings", "clear", "rules", "topic", "checkin", "runner", "place-card", "reward", "arrive", "arrive-err", "arrive-incomplete", "share"]),
-        CheinPageSpec(id: "clubs", title: "俱乐部", states: ["normal", "loading", "empty", "error", "signed-out", "denied", "refreshing", "merchant", "merchant-empty", "merchant-city"]),
-        CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing"]),
-        CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty", "error", "merchant", "merchant-locked", "merchant-error", "publish-error"]),
-        CheinPageSpec(id: "me", title: "主页", states: ["normal", "empty", "loading", "error", "signed-out"]),
+        CheinPageSpec(id: "home", title: "首页", states: ["normal", "loading", "error", "signed-out", "locate", "privacy", "invite-banner", "cover-missing", "live"]),
+        CheinPageSpec(id: "roam", title: "漫游", states: ["normal", "passport", "passport-loading", "passport-error", "passport-tile", "loading", "empty", "error", "city", "fold", "locate", "denied", "no-permission", "loc-error", "recover", "signed-out", "continue", "teams-live", "card-map", "card-teams", "entry-activity", "entry-joined", "entry-team", "entry-place", "entry-sources", "tasks", "map", "paused", "hold", "pace", "pace-far", "pace-done", "pace-err", "pace-sources", "nearby", "event", "event-paused", "footprint", "prompt", "visit", "visit-ok", "multi", "shops", "shops-error", "live", "map-slow", "idle", "map-recover", "offline", "pin-count", "search", "cam", "more", "settings", "clear", "rules", "topic", "checkin", "runner", "place-card", "reward", "arrive", "arrive-err", "arrive-incomplete", "share", "live-tab"]),
+        CheinPageSpec(id: "clubs", title: "俱乐部", states: ["normal", "loading", "empty", "error", "signed-out", "denied", "refreshing", "merchant", "merchant-empty", "merchant-city", "live"]),
+        CheinPageSpec(id: "post-feed", title: "帖文", states: ["normal", "loading", "empty", "error", "signed-out", "refreshing", "live"]),
+        CheinPageSpec(id: "template", title: "模板", states: ["normal", "loading", "empty", "error", "merchant", "merchant-locked", "merchant-error", "publish-error", "live"]),
+        CheinPageSpec(id: "me", title: "主页", states: ["normal", "empty", "loading", "error", "signed-out", "live"]),
         CheinPageSpec(id: "channel", title: "频道", states: ["normal", "dm", "muted", "offline", "loading", "empty", "signed-out", "live", "live-dm"]),
         CheinPageSpec(id: "login", title: "登录", states: ["normal", "submitting", "error", "f-empty", "f-focused", "f-filled", "f-error", "f-loading", "code", "code-filled", "code-error", "code-loading", "consent"] + L01LoginFixture.passwordStates),
         CheinPageSpec(id: "onb-hero", title: "欢迎", states: ["normal"]),
@@ -188,6 +188,20 @@ struct L01Screen: View {
     }
 
     @ViewBuilder private var localPage: some View {
+        #if DEBUG
+        if L01LiveSampleRoot.isLiveState(page: id, state: state) {
+            // Pictures for 27: the tab's real live view with scripted answers (host state `<tab>@live`; roam, whose
+            // `live` is the prototype's walk state, uses `roam@live-tab`).
+            L01LiveSampleRoot(page: id)
+        } else {
+            pageForID
+        }
+        #else
+        pageForID
+        #endif
+    }
+
+    @ViewBuilder private var pageForID: some View {
         switch id {
         case "home": HomePage(state: state)
         case "roam": RoamPage(state: state)
