@@ -286,7 +286,8 @@ struct POIDetailLivePage: View {
     /// writes approved), 评价 (the player may write one).
     @ViewBuilder private func actions(_ place: L03LivePlaceDetail) -> some View {
         let canSave = favourite != nil
-        let canStamp = parts?.stampOpen == true
+        // 投一张 only where the stamp may be written (#946 `CheinCityStampGate`, the flag behind l04CityStampEnabled).
+        let canStamp = CheinCityStampGate.isOpen
         extrasReader { snapshot in
             let canReview = snapshot?.canWrite == true
             if canSave || place.located || canStamp || canReview {

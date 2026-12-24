@@ -20,7 +20,7 @@ import QuestifyCore
 ///   journal, one GCJ-02 fix), the photo through `makeChallengePOIPhotoUploader`, the code through `NativeQRScanner`;
 /// - reviews and sources: `RoamPlaceExtrasProduction` (the reads behind `RoamPlaceExtrasMount`), report and block
 ///   through `UGCReviewSafetyFooter` / `UGCBlockedFilterContainer`;
-/// - entries: 投一张 only with `stampCameraEnabled` (the flag behind `l04CityStampEnabled`), 出示据点核销码 only with
+/// - entries: 投一张 only through `CheinCityStampGate` (the flag behind `l04CityStampEnabled`), 出示据点核销码 only with
 ///   the city-voucher issue grant, the share link from `PublicContentShareLink.poi(id:)`.
 /// No new endpoint.
 @MainActor final class L03PlaceDetailPartsLive: L03PlaceDetailParts {
@@ -89,8 +89,6 @@ import QuestifyCore
 
     /// The native poi-challenge reads the place and sends the answer and photo (`L20PlayLive.l20PoiSubmit`).
     var challengeOpen: Bool { session?.account != nil && CheinData.resolve(L20PlayData.self) != nil }
-
-    var stampOpen: Bool { session?.stampCameraEnabled ?? false }
 
     var codeOpen: Bool { CheinData.resolve(L04CityCodeData.self)?.isOpen ?? false }
 

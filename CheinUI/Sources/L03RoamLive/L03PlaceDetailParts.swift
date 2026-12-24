@@ -300,8 +300,6 @@ public protocol L03PlaceDetailParts: AnyObject {
     func extras(poiID: Int) -> L03PlaceExtras?
     /// The native `poi-challenge` reads live data: the challenge card and 开始挑战 open it.
     var challengeOpen: Bool { get }
-    /// Stamp writes are approved (`l04CityStampEnabled`): 投一张 opens `city-stamp`; otherwise it is left out.
-    var stampOpen: Bool { get }
     /// The live city-node code can be issued: 出示据点核销码 opens `citynode-code`; otherwise it is left out.
     var codeOpen: Bool { get }
     /// The activity and coupon pages read live data: 招牌主推 may open them.
