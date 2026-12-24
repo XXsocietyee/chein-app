@@ -123,7 +123,7 @@ struct MeRoot: View {
     private func pullRefresh() async {
         guard let action = reload.action else { return }
         let cameBack = await action()
-        if !cameBack { session.toast(CheinCopy(zh: "加载失败", en: "Couldn't load")) }
+        if !cameBack { session.toast(L01PullKeep.refreshFailed) }
     }
 
     // MARK: header (L01MeA1Header) · stats · strip

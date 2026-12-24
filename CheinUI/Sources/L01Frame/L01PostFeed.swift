@@ -183,7 +183,8 @@ struct PostFeedPage: View {
         case nil, .loading, .failed: live = .loading
         }
         let result = await provider.l01Posts()
-        guard !Task.isCancelled else { return false }
+        // Cancelled (page left): nothing to say.
+        guard !Task.isCancelled else { return true }
         reloading = false
         if keepOnFailure, let live, Self.keepsShown(live, after: result) { return false }
         live = result

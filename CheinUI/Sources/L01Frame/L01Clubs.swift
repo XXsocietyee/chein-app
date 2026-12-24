@@ -73,7 +73,8 @@ struct ClubsPage: View {
         liveSignedIn = provider.l01IsSignedIn
         if live == nil { live = .loading }
         let result = await provider.l01Clubs()
-        guard !Task.isCancelled else { return false }
+        // Cancelled (page left): nothing to say.
+        guard !Task.isCancelled else { return true }
         if keepOnFailure && L01PullKeep.keepsShown(live, after: result) { return false }
         live = result
         switch result {
