@@ -522,6 +522,10 @@ struct L02MCActCard: View {
 struct L02MCAddressSheet: View {
     let name: String
     let address: String
+    /// The drawn mini map of the HTML (sample art, DEBUG pictures only). Off for a sheet that never shows it.
+    var showsMap = true
+    /// The place's point as the server sent it (#1062): each map app then opens the place itself; nil searches the text.
+    var point: CheinMapPoint? = nil
     let onClose: () -> Void
     let onOutcome: (CheinCopy) -> Void
     @Environment(\.cheinLang) private var lang
@@ -542,7 +546,7 @@ struct L02MCAddressSheet: View {
         L02MCSheet(title: name, detent: .medium, onClose: onClose) {
             VStack(alignment: .leading, spacing: CheinRadius.s) {
                 // The drawn map is sample art with fixed street names: never under a real address.
-                if CheinData.samplesAllowed { miniMap }
+                if showsMap, CheinData.samplesAllowed { miniMap }
                 HStack(alignment: .firstTextBaseline, spacing: CheinRadius.xs / 2) {
                     Image(systemName: "mappin")
                         .font(.chein(.caption))
@@ -575,7 +579,7 @@ struct L02MCAddressSheet: View {
 
     private func open(_ app: CheinMapApp) {
         Task { @MainActor in
-            guard await !app.open(name: name, address: address) else { return }
+            guard await !app.open(name: name, address: address, point: point) else { return }
             onOutcome(app.failure)
         }
     }
