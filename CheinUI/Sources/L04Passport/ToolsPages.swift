@@ -1568,7 +1568,8 @@ struct ExportPage: View {
                 .foregroundStyle(CheinColor.primaryText)
                 .l04Wrap(.center)
                 .padding(CheinRadius.xs / 2)
-                .frame(width: CheinSpace.cta - CheinRadius.xs, height: CheinSpace.fieldHeight)
+                .frame(width: CheinSpace.cta - CheinRadius.xs)
+                .frame(minHeight: CheinSpace.fieldHeight)
                 .background(CheinColor.primaryFill, in: CheinRadius.continuous(CheinRadius.xs))
             VStack(alignment: .leading, spacing: CheinRadius.xs) {
                 Text(fileTitle(range).text(lang))
@@ -1775,7 +1776,8 @@ struct L04DateSheet: View {
         .l04Fill(CheinColor.ground)
     }
 
-    private var row: CGFloat { CheinSpace.titleToContent + CheinRadius.s }
+    /// One wheel row grows with Dynamic Type (title3), so a large year or month is never cut.
+    @ScaledMetric(relativeTo: .title3) private var row: CGFloat = CheinSpace.titleToContent + CheinRadius.s
     private var pad: CGFloat { CheinSpace.rowHeight + CheinSpace.titleToContent + CheinRadius.xs / 2 }
 
     private var formatted: String {
