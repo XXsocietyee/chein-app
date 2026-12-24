@@ -293,6 +293,8 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
     public let chapterLocked: Bool?
     /// `img_arr` / `imgArr`, split by `PlayStationImageResolver`. Malformed input is an empty list.
     public let images: [String]
+    /// 作者排的正文，一块一块，和 `description` 在同一份回应里。没写或整个坏了是空的；只有开了掷骰的主题用它。
+    public let blocks: [PlayChapterBlock]
     /// VIDEO-r11-1: chapter film and its poster (MP pages/play/index.js:4911). Raw; the player gates the host.
     public let videoURL: String?
     public let videoPosterURL: String?
@@ -301,7 +303,7 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
     /// MP index.js:4984-4985: `totalMileage` (km) and `totalTime` (seconds) for the chapter opening card. Nil hides each.
     public let totalMileage: Double?
     public let totalTimeSeconds: Int?
-    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl, rewardText, totalMileage, totalTime }
+    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, blocks, videoUrl, videoPosterUrl, rewardText, totalMileage, totalTime }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = try c.playInt(.chapterId), id > 0 else { throw APIError.malformedResponse }
@@ -311,6 +313,7 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
         if let value = try? c.decodeIfPresent(Bool.self, forKey: .chapterLocked) { chapterLocked = value }
         else { chapterLocked = nil }
         images = PlayStationImageResolver.list((try? c.decodeIfPresent(PlayWireValue.self, forKey: .imgArr)) ?? nil)
+        blocks = ((try? c.decodeIfPresent([PlayChapterBlock].self, forKey: .blocks)) ?? nil) ?? []
         videoURL = (try? c.decodeIfPresent(String.self, forKey: .videoUrl)) ?? nil
         videoPosterURL = (try? c.decodeIfPresent(String.self, forKey: .videoPosterUrl)) ?? nil
         rewardText = ((try? c.decodeIfPresent(String.self, forKey: .rewardText)) ?? nil)
@@ -320,6 +323,43 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
         let mileage: Double? = mileageNumber ?? mileageText.flatMap { Double($0) }
         totalMileage = mileage.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
         totalTimeSeconds = ((try? c.playInt(.totalTime)) ?? nil).flatMap { $0 > 0 ? $0 : nil }
+    }
+}
+
+/// 章节正文里的一块（小程序 `pages/play/index.js` 的 `chapter.blocks`）。只读这几样，认不出的字段不管；单独一样坏了当没写。
+public struct PlayChapterBlock: Decodable, Equatable {
+    public struct Picture: Decodable, Equatable {
+        public let url: String?
+        public let line: String?
+        private enum CodingKeys: String, CodingKey { case url, line }
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            url = (try? c.decodeIfPresent(String.self, forKey: .url)) ?? nil
+            line = (try? c.decodeIfPresent(String.self, forKey: .line)) ?? nil
+        }
+    }
+    public let type: String
+    /// 段落的 key，骰子长在哪一段认它。
+    public let key: String?
+    public let content: String?
+    /// `cap` 块是开场白还是结语：`open`、`end`。
+    public let cap: String?
+    public let nodeID: Int?
+    /// `image` 的那一张，或 `gallery`、`dream` 的一组。
+    public let pictures: [Picture]
+    public let url: String?
+    public let altText: String?
+    private enum CodingKeys: String, CodingKey { case type, key, content, cap, nodeId, images, url, altText }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        type = ((try? c.decodeIfPresent(String.self, forKey: .type)) ?? nil) ?? ""
+        key = (try? c.decodeIfPresent(String.self, forKey: .key)) ?? nil
+        content = (try? c.decodeIfPresent(String.self, forKey: .content)) ?? nil
+        cap = (try? c.decodeIfPresent(String.self, forKey: .cap)) ?? nil
+        nodeID = (try? c.playInt(.nodeId)) ?? nil
+        pictures = ((try? c.decodeIfPresent([Picture].self, forKey: .images)) ?? nil) ?? []
+        url = (try? c.decodeIfPresent(String.self, forKey: .url)) ?? nil
+        altText = (try? c.decodeIfPresent(String.self, forKey: .altText)) ?? nil
     }
 }
 

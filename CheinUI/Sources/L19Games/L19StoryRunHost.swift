@@ -183,14 +183,20 @@ private struct L19RunWire: RunTransport {
             let last = body.last.flatMap { chapter in play.stations.contains { $0.chapterID == chapter.id } ? nil : chapter }
             if last != nil { body.removeLast() }
             ending = StoryEnding(id: run?.ending?.endingId ?? last.map { String($0.id) } ?? "", name: tools?.ending ?? last?.title ?? "",
-                                 blocks: last.map(Self.text) ?? [], perfect: nil)
+                                 blocks: last.map { woven($0, play.stations, numbers, run).blocks } ?? [], perfect: nil)
         }
-        var chapters = body.map { StoryChapter(id: String($0.id), number: $0.number, name: $0.title ?? "", blocks: Self.text($0)) }
+        var placed: Set<Int> = []
+        var chapters = body.map { one in
+            let made = woven(one, play.stations, numbers, run)
+            placed.formUnion(made.stations)
+            return StoryChapter(id: String(one.id), number: one.number, name: one.title ?? "", blocks: made.blocks)
+        }
         if chapters.isEmpty { chapters = [StoryChapter(id: "0", number: 1, name: play.title, blocks: [])] }
         var at = 0
         for station in play.stations {
             // 没写章的站跟着上一站。
             at = chapters.firstIndex { $0.id == station.chapterID.map { String($0) } } ?? at
+            guard !placed.contains(station.id) else { continue }
             chapters[at].blocks += blocks(station, number: numbers[station.id] ?? 0, chapter: chapters[at].id, run: run, shown: body.first { String($0.id) == chapters[at].id }?.pictureURL)
         }
         let echoes = run?.echo ?? []
@@ -223,11 +229,27 @@ private struct L19RunWire: RunTransport {
         return (look, L19QuestionLook.palette(play?.lookPalette ?? (play == nil ? known?.palette : nil) ?? mine?.palette ?? "", look: look))
     }
 
+    /// 一章的正文。开了掷骰、服务器又给了作者排的那份，就照它放，放进来了哪几站一起说；别的照旧。
+    private func woven(_ chapter: L19PlayChapter, _ stations: [L19PlayStation], _ numbers: [Int: Int], _ run: RunState?) -> (blocks: [StoryBlock], stations: Set<Int>) {
+        guard let run, !chapter.blocks.isEmpty else { return (Self.text(chapter), []) }
+        let id = String(chapter.id), answered = Set(run.answers.compactMap { Int($0.nodeId) })
+        let sources = chapter.blocks.map { one in
+            StoryBody.Source(type: one.type, key: one.key, content: one.content, cap: one.cap, node: one.stationID, pictures: one.pictures.map { .init(url: $0.url, line: $0.line) }, alt: one.alt)
+        }
+        let made = StoryBody.blocks(chapter: id, sources, done: answered.union(stations.filter(\.done).map(\.id)), shown: chapter.pictureURL) { node in
+            stations.first { $0.id == node }.map { blocks($0, number: numbers[node] ?? 0, chapter: id, run: run, shown: chapter.pictureURL) }
+        }
+        return (Self.head(chapter) + made.blocks, made.stations)
+    }
+
     /// `L19PlayRead` 没带服务器的段落 key，这里按第几段起名；骰子的位置就照「第几站之后第几段」找。
     private static func text(_ chapter: L19PlayChapter) -> [StoryBlock] {
         let id = String(chapter.id)
-        let picture = chapter.pictureURL.map { [StoryBlock(id: StoryWeave.blockID(chapter: id, key: "picture"), kind: .image($0, alt: chapter.title ?? "", aspect: 4.0 / 3))] } ?? []
-        return picture + chapter.paragraphs.enumerated().map { StoryBlock(id: StoryWeave.blockID(chapter: id, key: "p\($0.offset)"), kind: .text($0.element)) }
+        return head(chapter) + chapter.paragraphs.enumerated().map { StoryBlock(id: StoryWeave.blockID(chapter: id, key: "p\($0.offset)"), kind: .text($0.element)) }
+    }
+
+    private static func head(_ chapter: L19PlayChapter) -> [StoryBlock] {
+        chapter.pictureURL.map { [StoryBlock(id: StoryWeave.blockID(chapter: String(chapter.id), key: "picture"), kind: .image($0, alt: chapter.title ?? "", aspect: 4.0 / 3))] } ?? []
     }
 
     /// 做完的站放一张配图，和这一章顶上那张相同就不再放。没开掷骰的主题照旧不放。
