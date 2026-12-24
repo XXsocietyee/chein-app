@@ -45,6 +45,8 @@ enum L08LiveSample {
 
     /// `club-detail@live-director-pick` opens 选择场次 once the game themes are read.
     static var opensDirectorPick = false
+    /// The scripted game theme of 外滩夜行俱乐部 (外滩夜色定向赛).
+    static let directorTopicID = "e-9001-1"
 
     private static var installed = false
 }
@@ -54,7 +56,7 @@ enum L08LiveSample {
 private final class L08LiveDirectorEntry: L08DirectorEntryData, CheinDirectorAccess {
     let canReadDirector = true
 
-    func l08GameTopicIDs(clubID: String) async -> Set<String>? { ["e-9001-1"] }
+    func l08GameTopicIDs(clubID: String) async -> Set<String>? { [L08LiveSample.directorTopicID] }
 
     func l08DirectorSessions(clubID: String, topicID: String) async -> CheinLoad<[L08DirectorSession]> {
         try? await Task.sleep(for: .milliseconds(400))
@@ -70,7 +72,7 @@ extension L08LiveSample {
 
     /// The fixture file's shape (handoff/fixtures/fixture-clubs-1224.json) with names, places and texts as a real club
     /// would have them. No remote pictures: the pages draw their own stand-ins.
-    private static let world: String = #"""
+    static let world: String = #"""
 {
  "clubs": [
   {

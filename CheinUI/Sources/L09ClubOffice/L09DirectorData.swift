@@ -210,6 +210,10 @@ public struct L09DirDesk: Sendable, Equatable {
     public let broadcasts: [L09DirBroadcastLive]
     public let leaderboardVisible: Bool?
     public let recap: L09DirRecapLive?
+    /// The session's cover (https) and 12月26日 – 12月27日, from the app's activity read; nil when it has none.
+    public var coverURL: String?
+    public var datesText: String?
+    public var datesTextEn: String?
 
     public init(stage: L09DirStage, title: String?, topicID: Int?, controls: Set<L09DirControl>, readyStations: Int?,
                 requiredStations: Int?, blockers: [String], stations: [L09DirStationLive], teams: [L09DirTeamLive],
@@ -261,6 +265,8 @@ public enum L09DirIntent: Sendable, Equatable {
 /// Why the console could not be read.
 public enum L09DirFailure: String, Sendable, Equatable {
     case error, offline, signedOut, noPermission, missingParam
+    /// The event is not prepared and this person may not prepare it (the server's 本场游戏尚未准备).
+    case notPrepared
 }
 
 /// The state of the last write.
@@ -282,11 +288,14 @@ public struct L09DirLiveState: Sendable, Equatable {
     public let desk: L09DirDesk?
     public let failure: L09DirFailure?
     public let write: L09DirWrite
+    /// The server's own sentence for an ordinary refused read (shown as the error's detail); nil otherwise.
+    public let detail: String?
 
-    public init(desk: L09DirDesk?, failure: L09DirFailure?, write: L09DirWrite) {
+    public init(desk: L09DirDesk?, failure: L09DirFailure?, write: L09DirWrite, detail: String? = nil) {
         self.desk = desk
         self.failure = failure
         self.write = write
+        self.detail = detail
     }
 
     public static let loading = L09DirLiveState(desk: nil, failure: nil, write: .idle)

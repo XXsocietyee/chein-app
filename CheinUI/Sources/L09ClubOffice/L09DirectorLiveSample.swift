@@ -21,6 +21,8 @@ final class L09DirectorLiveSample: L09DirectorData {
     }
 
     private var stage: L09DirStage
+    /// `live-no-permission`: the server refuses this person (仅该场俱乐部主理人可操作).
+    private let refused: Bool
     private var stations: [L09DirStationLive]
     private var teams: [L09DirTeamLive]
     private var members: [L09DirMemberLive]
@@ -39,6 +41,7 @@ final class L09DirectorLiveSample: L09DirectorData {
         default: first = .running
         }
         stage = first
+        refused = state == "live-no-permission"
         stations = Self.stations(for: first)
         teams = Self.teams(for: first)
         members = Self.members
@@ -52,6 +55,7 @@ final class L09DirectorLiveSample: L09DirectorData {
 
     func l09Director(activityID: Int) async -> L09DirLiveState {
         try? await Task.sleep(for: .milliseconds(450))
+        if refused { return L09DirLiveState(desk: nil, failure: .noPermission, write: .idle) }
         return L09DirLiveState(desk: desk, failure: nil, write: .idle)
     }
 

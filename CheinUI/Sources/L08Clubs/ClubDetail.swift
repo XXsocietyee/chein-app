@@ -2233,7 +2233,8 @@ struct ClubDetailPage: View {
             }
             if !hideProjects {
             L08Text(copy: CheinCopy(zh: "项目", en: "Project"), style: .footnote, weight: .semibold, color: CheinPaper.ink2)
-                .task(id: live?.clubID) { await loadGameTopics() }
+                // Again after every read of the club (its events) and each time 管理 shows, until one succeeds.
+                .task(id: "\(live?.clubID ?? "")|\(eventRows.map(\.id).joined(separator: ","))") { await loadGameTopics() }
             VStack(spacing: 0) {
                 ForEach(eventRows) { event in
                     VStack(alignment: .leading, spacing: CheinSpace.side) {
@@ -2429,7 +2430,7 @@ struct ClubDetailPage: View {
     }
 
     private func readDirectorSessions(topic: String, opensSheet: Bool) async {
-        guard let data = CheinData.resolve(L08DirectorEntryData.self), !club.id.isEmpty, !topic.isEmpty else { return }
+        guard directorBusy == nil, let data = CheinData.resolve(L08DirectorEntryData.self), !club.id.isEmpty, !topic.isEmpty else { return }
         directorBusy = topic
         let load: CheinLoad<[L08DirectorSession]> = await data.l08DirectorSessions(clubID: club.id, topicID: topic)
         directorBusy = nil
@@ -2742,7 +2743,8 @@ struct ClubDetailPage: View {
                 case .directorPick:
                     L08DirectorPick(
                         sessions: live == nil ? nil : (directorSessions ?? .loading),
-                        onRetry: live == nil ? nil : { Task { @MainActor in await readDirectorSessions(topic: directorTopic, opensSheet: false) } }
+                        onRetry: live == nil ? nil : { Task { @MainActor in await readDirectorSessions(topic: directorTopic, opensSheet: false) } },
+                        busy: directorBusy != nil
                     ) { activityID, next in
                         sheet = nil
                         go("club-director", state: next, params: ["clubId": club.id, "topicId": directorTopic, "activityId": activityID])

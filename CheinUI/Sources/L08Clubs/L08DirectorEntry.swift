@@ -6,7 +6,7 @@ import Foundation
 // The project card of a game theme shows 活动导演台 for a manager holding 导演台, when the theme has the game module on
 // (`api/club/topics` `gameModuleEnabled`) and — in the live app — this build may read the director console
 // (`CheinDirector.canRead`). A tap reads the theme's sessions (the old screen's `topicOverview` `activityList`):
-// one session opens the page, several open 选择场次 with the real rows, none says 还没有场次, a failed read says
+// one session opens the page, several open 选择场次 with the real rows, none says 还没有可管理的活动场次, a failed read says
 // 场次加载失败 with 重试. The page opens with `clubId`, `topicId` and `activityId`; never a sample id in the live app.
 
 /// One session of a game theme, as the server lists it.

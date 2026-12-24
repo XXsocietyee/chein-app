@@ -48,3 +48,26 @@ private func session(_ id: Int) -> L08DirectorSession {
     let line = L08DirectorEntry.subtitle(L08DirectorSession(id: 1, title: "t", timeText: "12月26日 19:30", statusText: "进行中", onSite: nil))
     #expect(line?.zh == "12月26日 19:30 · 进行中")
 }
+
+#if DEBUG
+/// `club-detail@live-director-pick` must really open 选择场次: the scripted viewer owns the club (owner holds 导演台)
+/// and the scripted game theme is one of the club's live rows. Fails here rather than showing the plain page.
+@MainActor @Test func theDirectorPickPictureHasAnOwnerAndAGameTheme() async throws {
+    let json = try #require(L08LiveSample.world.data(using: .utf8))
+    let doc = try CheinFixtureWorld.document(json: json, role: L08LiveSample.role(for: "club-detail"))
+    let clubs = L08ClubsFixtureData(doc)
+    guard case .loaded(let club) = await clubs.clubDetail(clubID: L08LiveSample.clubID) else {
+        Issue.record("the scripted club does not load")
+        return
+    }
+    let role = L08Role(state: L08LiveMap.roleState(club))
+    #expect(role.owner)
+    #expect(role.perms.director)
+    guard case .loaded(let events) = await clubs.clubEvents(clubID: L08LiveSample.clubID) else {
+        Issue.record("the scripted club has no themes")
+        return
+    }
+    #expect(events.contains { $0.id == L08LiveSample.directorTopicID })
+    #expect(L08DirectorEntry.shows(director: role.perms.director, game: true, live: true, canRead: true))
+}
+#endif

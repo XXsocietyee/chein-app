@@ -427,7 +427,7 @@ enum L09DirLivePlan {
     /// A failed refresh keeps the last confirmed console, except when the right or the session is gone: then the
     /// page shows that state (no permission, signed out).
     static func keepLastDesk(shown: L09DirDesk?, next: L09DirLiveState) -> L09DirLiveState {
-        guard next.desk == nil, let failure = next.failure, failure != .signedOut, failure != .noPermission,
+        guard next.desk == nil, let failure = next.failure, ![.signedOut, .noPermission, .notPrepared].contains(failure),
               let shown else { return next }
         return L09DirLiveState(desk: shown, failure: nil, write: next.write)
     }

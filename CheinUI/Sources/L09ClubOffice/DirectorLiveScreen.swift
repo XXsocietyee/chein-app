@@ -127,6 +127,7 @@ struct DirectorLiveScreen: View {
             let next: L09DirLiveState = await data.l09DirectorSend(activityID: activityID, intent)
             guard sequencer.accept(ticket) else { return }
             withAnimation(CheinMotion.push) { live = next }
+            if case .broadcast = intent, next.write == .applied { broadcastText = "" }
             if let line = L09DirLivePlan.report(next.write, intent: intent, desk: before) {
                 office.report(line.0, line.1)
             }
@@ -187,7 +188,8 @@ struct DirectorLiveScreen: View {
             if !desk.teams.isEmpty { tags.append(CheinCopy(zh: "\(desk.teams.count) 队", en: "\(desk.teams.count) teams")) }
         }
         let empty = CheinCopy(zh: "", en: "")
-        return L09DirActivity(cover: "", title: titleCopy, dates: empty, redeem: empty, tags: tags, pending: "", verified: "",
+        let dates: CheinCopy = desk?.datesText.map { CheinCopy(zh: $0, en: desk?.datesTextEn ?? $0) } ?? empty
+        return L09DirActivity(cover: desk?.coverURL ?? "", title: titleCopy, dates: dates, redeem: empty, tags: tags, pending: "", verified: "",
                               total: "", themeLine: empty, themePills: [], slots: [], tools: [])
     }
 
@@ -217,13 +219,16 @@ struct DirectorLiveScreen: View {
                          action: { Task { @MainActor in await reload() } })
         case .error:
             OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "导演台读取失败", en: "Couldn't load the director desk"),
-                         detail: CheinCopy(zh: "活动导演台暂时无法打开", en: "The director desk can't open right now"),
+                         detail: live.detail.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "活动导演台暂时无法打开", en: "The director desk can't open right now"),
                          actionTitle: CheinCopy(zh: "重新加载", en: "Reload"),
                          action: { Task { @MainActor in await reload() } })
         case .signedOut:
             L09SignedOutStatus(detail: CheinCopy(zh: "登录后使用活动导演台", en: "Sign in to use the director desk")) { signingIn = true }
         case .noPermission:
             OfficeStatus(symbol: "lock", title: CheinCopy(zh: "当前身份不能使用导演台", en: "Your role can't use the director desk"),
+                         actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
+        case .notPrepared:
+            OfficeStatus(symbol: "clock", title: CheinCopy(zh: "本场游戏尚未准备", en: "This session's game isn't prepared yet"),
                          actionTitle: CheinCopy(zh: "返回", en: "Back"), primary: false, action: { office.back() })
         case .missingParam:
             OfficeStatus(symbol: "exclamationmark.triangle", title: CheinCopy(zh: "链接已失效", en: "Link has expired"),
@@ -293,11 +298,12 @@ struct DirectorLiveScreen: View {
                 default: break
                 }
             }
-            if desk.controls.contains(.start) {
-                CheinButton(CheinCopy(zh: "开始活动", en: "Start event").text(lang), enabled: !locked, haptic: .medium) { send(.start) }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.top, CheinSpace.titleToContent)
+            // The approved page always shows 开始活动; it is on only while the server lets it start (`allows(START)`).
+            CheinButton(CheinCopy(zh: "开始活动", en: "Start event").text(lang), enabled: desk.controls.contains(.start) && !locked, haptic: .medium) {
+                send(.start)
             }
+            .padding(.horizontal, CheinSpace.side)
+            .padding(.top, CheinSpace.titleToContent)
             if let warn = L09DirLivePlan.prepWarn(desk) {
                 OfficeText(copy: warn, style: .caption, color: CheinColor.warning, alignment: .center)
                     .frame(maxWidth: .infinity)
@@ -670,8 +676,8 @@ struct DirectorLiveScreen: View {
                         enabled: L09DirLivePlan.canSend(desk, audience: audience) && !text.isEmpty && !locked, haptic: .medium) {
                 guard let audience else { return }
                 sheet = nil
+                // The message stays until the answer is applied, so a refused one is not lost.
                 send(.broadcast(audience, content: text))
-                broadcastText = ""
             }
         }
     }

@@ -728,7 +728,7 @@ struct L09DirHero: View {
         VStack(alignment: .leading, spacing: 0) {
             cover
             HStack(alignment: .top) {
-                CheinPicture(activity.cover)
+                L09DirCover(path: activity.cover)
                     .frame(width: 58, height: 58)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay {
@@ -815,7 +815,7 @@ struct L09DirHero: View {
 
     /// The cover runs under the transparent navigation bar and fades into the ground (`.cdirect-hero`).
     private var cover: some View {
-        CheinPicture(activity.cover)
+        L09DirCover(path: activity.cover)
             .frame(height: 258)
             .frame(maxWidth: .infinity)
             .overlay {
@@ -946,7 +946,7 @@ struct L09DirThemeCard: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .top, spacing: CheinRadius.s) {
-                CheinPicture(activity.cover)
+                L09DirCover(path: activity.cover)
                     .frame(width: 92, height: 92)
                     .clipShape(CheinRadius.continuous(CheinRadius.s))
                 VStack(alignment: .leading, spacing: 0) {
@@ -1122,5 +1122,21 @@ struct L09DirFoot: View {
         .padding(.bottom, CheinRadius.xs)
         // The kit's fade behind a bottom bar (no flat ground): the scrolled sections fade out under the rules link.
         .cheinBottomFade(overlapping: 18)
+    }
+}
+
+/// The session's cover: the server's picture (an https address) or a bundled sample path; the raised ground while
+/// it loads or when the read has none.
+struct L09DirCover: View {
+    let path: String
+
+    var body: some View {
+        if path.hasPrefix("https://"), let url = URL(string: path) {
+            CheinRemotePicture(url: url) { _ in CheinColor.raised }
+        } else if path.isEmpty {
+            CheinColor.raised
+        } else {
+            CheinPicture(path)
+        }
     }
 }

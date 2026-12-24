@@ -111,6 +111,8 @@ struct L08StageLine: View {
 struct L08DirectorPick: View {
     var sessions: CheinLoad<[L08DirectorSession]>? = nil
     var onRetry: (() -> Void)? = nil
+    /// 重试 is reading: shows it and takes no second tap.
+    var busy = false
     let onPick: (_ activityID: String, _ state: String) -> Void
     @Environment(\.cheinLang) private var lang
 
@@ -146,13 +148,16 @@ struct L08DirectorPick: View {
                     }
                 }
             case .empty?:
-                L08Text(copy: CheinCopy(zh: "还没有场次", en: "No sessions yet"), style: .body, color: CheinPaper.ink2)
+                L08Text(copy: CheinCopy(zh: "还没有可管理的活动场次", en: "No sessions to manage yet"), style: .body, color: CheinPaper.ink2)
                     .frame(maxWidth: .infinity)
             case .failed?, .loading?:
                 L08Text(copy: CheinCopy(zh: "场次加载失败", en: "Couldn't load the sessions"), style: .body, color: CheinPaper.ink2)
                     .frame(maxWidth: .infinity)
                 if let onRetry {
-                    CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary, haptic: .light) { onRetry() }
+                    HStack(spacing: CheinRadius.xs) {
+                        CheinButton(CheinCopy(zh: "重试", en: "Retry").text(lang), kind: .secondary, enabled: !busy, haptic: .light) { onRetry() }
+                        if busy { ProgressView() }
+                    }
                 }
             }
         }

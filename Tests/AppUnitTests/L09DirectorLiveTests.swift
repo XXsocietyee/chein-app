@@ -294,7 +294,7 @@ import L09ClubOffice
 
     func testARevisionConflictReadsAgain() async {
         let script = Script()
-        script.command = { _, _ in (Data(#"{"code":409,"msg":"revision changed"}"#.utf8), 200) }
+        script.command = { _, _ in (L09DirectorLiveTests.stale, 200) }
         let (live, model) = live(script)
         _ = await live.l09Director(activityID: 41)
         let views = script.views
@@ -306,9 +306,11 @@ import L09ClubOffice
 
     // MARK: The server's refusals (HTTP 200, `code` 500, `data.reasonCode`)
 
-    private static let forbidden = Data(#"{"code":500,"msg":"当前账号不是本场负责人","data":{"reasonCode":"GAME_FORBIDDEN_SCOPE"}}"#.utf8)
-    private static let stale = Data(#"{"code":500,"msg":"场次状态已变化","data":{"reasonCode":"GAME_STATE_CONFLICT"}}"#.utf8)
-    private static let busy = Data(#"{"code":500,"msg":"服务繁忙","data":{"reasonCode":"GAME_BAD_REQUEST"}}"#.utf8)
+    // The server's replies (chengyin `GameSessionRuntimeServiceImpl` + `ApiGameSessionController.gameError`, fd13c067).
+    private static let forbidden = Data(#"{"code":500,"msg":"仅该场俱乐部主理人可操作","data":{"reasonCode":"GAME_FORBIDDEN_SCOPE"}}"#.utf8)
+    private static let stale = Data(#"{"code":500,"msg":"客户端版本已过期，请刷新后重试","data":{"reasonCode":"GAME_STATE_CONFLICT"}}"#.utf8)
+    private static let busy = Data(#"{"code":500,"msg":"缺少实际活动","data":{"reasonCode":"GAME_BAD_REQUEST"}}"#.utf8)
+    private static let notPrepared = Data(#"{"code":601,"msg":"本场游戏尚未准备","data":{"reasonCode":"GAME_SESSION_NOT_PREPARED"}}"#.utf8)
 
     func testANonLeadersViewIsNoPermission() async {
         let script = Script()
@@ -330,12 +332,38 @@ import L09ClubOffice
         XCTAssertEqual(L09DirLivePlan.keepLastDesk(shown: first.desk, next: second).failure, .noPermission)
     }
 
-    func testAnotherRefusedViewStaysLoadFailed() async {
+    func testAnotherRefusedViewStaysLoadFailedWithTheServersSentence() async {
         let script = Script()
         script.viewReply = Self.busy
         let (live, _) = live(script)
         let state = await live.l09Director(activityID: 41)
         XCTAssertEqual(state.failure, .error)
+        XCTAssertEqual(state.detail, "缺少实际活动")
+    }
+
+    func testAnUnpreparedEventForSomeoneWhoMayNotPrepareIsNotALoadError() async {
+        let script = Script()
+        script.viewReply = Self.notPrepared
+        let (live, _) = live(script)
+        let state = await live.l09Director(activityID: 41)
+        XCTAssertEqual(state.failure, .notPrepared)
+        XCTAssertNil(state.desk)
+    }
+
+    func testAFailedReReadIsAFailureWithTheLastDesk() async {
+        let script = Script()
+        let (live, _) = live(script)
+        let first = await live.l09Director(activityID: 41)
+        XCTAssertNotNil(first.desk)
+        script.failViews = 1
+        let second = await live.l09Director(activityID: 41)
+        XCTAssertEqual(second.failure, .error, "a failed pull to refresh says 加载失败")
+        XCTAssertNotNil(second.desk, "the last console stays")
+        // Signed out meanwhile: no console, no buttons.
+        let gone = L09DirectorLive(director: { _ in nil }, signedIn: { false })
+        let out = await gone.l09Director(activityID: 41)
+        XCTAssertEqual(out.failure, .signedOut)
+        XCTAssertNil(out.desk)
     }
 
     func testARefusedCommandForANonLeaderIsNoPermissionNotUpdated() async {
@@ -370,17 +398,33 @@ import L09ClubOffice
         XCTAssertNotNil(sent.desk)
     }
 
-    func testRefusalReasonsComeFromTheCodeNotTheSentence() {
-        XCTAssertEqual(L09DirectorLive.refusal(codes: ["GAME_FORBIDDEN_SCOPE"], httpCode: 500), .forbidden)
-        XCTAssertEqual(L09DirectorLive.refusal(codes: ["GAME_STATE_CONFLICT"], httpCode: 500), .conflict)
-        XCTAssertEqual(L09DirectorLive.refusal(codes: [], httpCode: 409), .conflict)
-        XCTAssertEqual(L09DirectorLive.refusal(codes: ["GAME_BAD_REQUEST"], httpCode: 500), .other)
-        XCTAssertEqual(L09DirectorLive.refusal(codes: [], httpCode: 500), .other)
+    func testRefusalsAreReadByTheServersExactSentences() {
+        XCTAssertEqual(L09DirectorLive.refusal(words: ["仅该场俱乐部主理人可操作"]), .forbidden)
+        XCTAssertEqual(L09DirectorLive.refusal(words: ["仅俱乐部主理人可执行该操作"]), .forbidden)
+        XCTAssertEqual(L09DirectorLive.refusal(words: ["客户端版本已过期，请刷新后重试"]), .conflict)
+        XCTAssertEqual(L09DirectorLive.refusal(words: ["缺少实际活动"]), .other)
+        XCTAssertEqual(L09DirectorLive.refusal(words: []), .other)
+    }
+
+    func testAFailedReceiptNamingAStaleRevisionIsAConflict() async {
+        let script = Script()
+        script.command = { script, body in
+            try script.envelope(.object(["activityId": .int(41), "requestId": body["requestId"], "action": body["action"],
+                                         "outcome": .string("FAILED"), "receiptId": .int(303), "revision": .int(script.revision),
+                                         "reasonCode": .string("GAME_STATE_CONFLICT"),
+                                         "result": .object(["reason": .string("客户端版本已过期，请刷新后重试")])]))
+        }
+        let (live, _) = live(script)
+        _ = await live.l09Director(activityID: 41)
+        let sent = await live.l09DirectorSend(activityID: 41, .finish)
+        XCTAssertEqual(sent.write, .conflict)
     }
 
     func testFailuresBecomeTheirStates() {
         XCTAssertEqual(L09DirectorLive.failure(.unauthorized, offline: false), .signedOut)
-        XCTAssertEqual(L09DirectorLive.failure(.rejected(403, nil), offline: false), .noPermission)
+        XCTAssertEqual(L09DirectorLive.failure(.rejected(500, "仅该场俱乐部主理人可操作"), offline: false), .noPermission)
+        XCTAssertEqual(L09DirectorLive.failure(.rejected(601, "本场游戏尚未准备"), offline: false), .notPrepared)
+        XCTAssertEqual(L09DirectorLive.failure(.rejected(500, "缺少实际活动"), offline: false), .error)
         XCTAssertEqual(L09DirectorLive.failure(.unknownResult, offline: true), .offline)
         XCTAssertEqual(L09DirectorLive.failure(.unknownResult, offline: false), .error)
     }
