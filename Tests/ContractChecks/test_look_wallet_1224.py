@@ -78,6 +78,22 @@ class LookWallet1224(unittest.TestCase):
         gift = read(PASSES / "GiftScreen.swift")
         self.assertIn(".compositingGroup()\n                    .opacity(ready ? 1 : 0.4)", gift)
 
+    def test_4_missing_cover_is_the_dark_card(self):
+        # A missing, loading or failed cover is CheinPaper.card with the symbol in CheinPaper.ink2, not a light fill.
+        light = re.compile(r"CheinColor\.(secondaryFill|tertiaryFill|raised)|CheinPaper\.raised|Color\.gray|\.systemGray")
+        cover = struct_body(read(PASSES / "L12PassesData.swift"), "L12Cover")
+        self.assertIsNone(light.search(cover), "a light fill behind the cover")
+        self.assertIn("CheinRemotePicture(url: url, symbol: \"ticket\", fill: CheinPaper.card, ink: CheinPaper.ink2)", cover)
+        self.assertIn("CheinPicturePlaceholder(.noAddress, symbol: \"ticket\", fill: CheinPaper.card, ink: CheinPaper.ink2)", cover)
+        # No other picture stand-in in these modules draws a light fill.
+        wrong = []
+        for folder in (WALLET, PASSES):
+            for path in sorted(folder.glob("*.swift")):
+                for number, line in enumerate(read(path).splitlines(), 1):
+                    if re.search(r"CheinRemotePicture\(|CheinPicturePlaceholder\(", line) and light.search(line):
+                        wrong.append(f"{path.relative_to(ROOT).as_posix()}:{number}")
+        self.assertEqual(wrong, [])
+
 
 if __name__ == "__main__":
     unittest.main()
