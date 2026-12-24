@@ -25,7 +25,8 @@ import UIKit
                       approvalActive: @escaping @MainActor () -> Bool = { true },
                       extraCapabilities: Set<PlayExperienceCapability> = [],
                       approvalIssuance: (@MainActor () -> UUID)? = nil,
-                      recovery: PlayRecoveryConstruction? = nil) throws -> AppCompositionRoot {
+                      recovery: PlayRecoveryConstruction? = nil,
+                      journeyReads: Bool = false, journeyChecks: Bool = false) throws -> AppCompositionRoot {
         let deployment = try deployment(rootRead: rootRead)
         let endpoints = try OperationEndpointApproval(baseURL: base, namespace: deployment.storageScope.service, accountID: accountID, paths: paths)
         let stableIssuance = readIssuance
@@ -42,6 +43,7 @@ import UIKit
                 // but the reviewed authority owns a stable issuance for its lifetime.
                 guard approvalActive() else { return .dormant }
                 return .init(configuration: .init(market: .china, endpoints: endpoints, play: capabilities,
+                    journeyReads: journeyReads, journeyChecks: journeyChecks,
                     playReadApprovalID: approvalIssuance?() ?? stableIssuance))
             })
     }
@@ -301,6 +303,22 @@ import UIKit
         _ = try await fresh.playSession(); XCTAssertNil(dormant.identity)
         let coordinator = try XCTUnwrap(session.playExperience(for: .activity(41))); await coordinator.load()
         XCTAssertNotNil(coordinator.snapshot); XCTAssertFalse(coordinator.canWrite)
+    }
+    /// games-1223 #1/#3: the live player configuration leaves journey reads and checks off, so the stop gets no
+    /// journey check (it falls back to PlayCheckRuntimeSection) and no 问答 row; with them on, both are built.
+    func testJourneyCheckAndNarrativeFollowAcceptedJourneyCapabilities() async throws {
+        let live = try root(PlayReadWire()).makeSession(); try await login(live)
+        XCTAssertNil(live.journeyCheck(scope: .activity(41), topicID: 71, nodeID: 701))
+        XCTAssertNil(live.journeyNarrative(scope: .activity(41), topicID: 71, query: .questions(nodeID: 701)))
+        let readsOnly = try root(PlayReadWire(), journeyReads: true).makeSession(); try await login(readsOnly)
+        XCTAssertNil(readsOnly.journeyCheck(scope: .activity(41), topicID: 71, nodeID: 701))
+        XCTAssertNotNil(readsOnly.journeyNarrative(scope: .activity(41), topicID: 71, query: .questions(nodeID: 701)))
+        let checksOnly = try root(PlayReadWire(), journeyChecks: true).makeSession(); try await login(checksOnly)
+        XCTAssertNil(checksOnly.journeyCheck(scope: .activity(41), topicID: 71, nodeID: 701))
+        XCTAssertNil(checksOnly.journeyNarrative(scope: .activity(41), topicID: 71, query: .questions(nodeID: 701)))
+        let journey = try root(PlayReadWire(), journeyReads: true, journeyChecks: true).makeSession(); try await login(journey)
+        XCTAssertNotNil(journey.journeyCheck(scope: .activity(41), topicID: 71, nodeID: 701))
+        XCTAssertNotNil(journey.journeyNarrative(scope: .activity(41), topicID: 71, query: .questions(nodeID: 701)))
     }
     func testMissingExplicitPlayIssuanceCannotDispatch() async throws {
         let wire = PlayReadWire(), transport = try direct(wire), deployment = try deployment()
