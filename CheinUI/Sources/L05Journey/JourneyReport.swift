@@ -295,6 +295,11 @@ struct JourneyReportPage: View {
             .background {
                 if !blocked { JourneyReportPalette.ground.ignoresSafeArea() }
             }
+            .overlay(alignment: .top) {
+                // The page runs up behind the clock and the bar (hero map). Scrolled down, the rows met the clock
+                // with nothing behind it (journey-report@play-modules): the reference's dark fade under the bar.
+                if hero != nil && !blocked { JourneyReportTopFade() }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // Live and finished without a share link: no empty bar.
                 if !blocked && (!isLive || inProgress || report?.shareURL != nil) { cta }
@@ -987,5 +992,28 @@ extension JourneyReportLiveState.Memory {
         case .empty: self = .empty
         case .failed, .loading: self = .failed
         }
+    }
+}
+
+/// The dark fade behind the clock and the bar buttons of 本局战报 (reference `.jr1-fd`: 62 % → 34 % → clear).
+/// Drawn over the scrolling page, so rows scrolled up under the bar fade out instead of meeting the clock.
+private struct JourneyReportTopFade: View {
+    var body: some View {
+        GeometryReader { geo in
+            let top = geo.safeAreaInsets.top
+            LinearGradient(
+                stops: [
+                    .init(color: JourneyReportPalette.ground.opacity(0.62), location: 0),
+                    .init(color: JourneyReportPalette.ground.opacity(0.34), location: 0.7),
+                    .init(color: JourneyReportPalette.ground.opacity(0), location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(width: geo.size.width, height: top + CheinSpace.side)
+            .offset(y: -top)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
