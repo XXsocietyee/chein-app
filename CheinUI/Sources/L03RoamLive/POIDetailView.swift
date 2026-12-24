@@ -165,6 +165,7 @@ struct POIDetailPage: View {
                         pill(L03Text.navigate.text(lang), symbol: "mappin", on: false)
                     }
                     .buttonStyle(L03L03MapPressStyle())
+                    .cheinMenuSource()
                     tagRow([L03Text.historic, L03Text.free, L03Text.photogenic])
                 }
                 .padding(.horizontal, CheinSpace.side)
@@ -276,6 +277,7 @@ struct POIDetailPage: View {
             actionTile(L03Text.navigate.text(lang), symbol: "mappin") {
                 maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true)
             }
+            .cheinMenuSource()
             if CheinCityStampGate.isOpen {
                 actionTile(L03Text.drop.text(lang), symbol: "camera.fill") {
                     camTaps += 1
@@ -390,6 +392,7 @@ struct POIDetailPage: View {
                 L03R4Row(title: L03Text.address.text(lang), value: L03POICopy.address.text(lang), divider: true)
             }
             .buttonStyle(L03R4RowStyle())
+            .cheinMenuSource()
         }
     }
 
@@ -505,6 +508,7 @@ struct POIDetailPage: View {
         CheinButton(L03Text.navigate.text(lang), kind: .secondary) {
             maps(CheinCopy(zh: "导航到\(poi.name.zh)", en: "Directions to \(poi.name.en)"), tencent: true)
         }
+        .cheinMenuSource()
         .containerRelativeFrame(.horizontal) { width, _ in
             unit == nil ? width - 2 * CheinSpace.side : (width - 2 * CheinSpace.side - CheinRadius.s) / 2.4
         }

@@ -463,6 +463,7 @@ struct OfficialRoutePage: View {
                 } label: { row }
                 .buttonStyle(L03R4RowStyle())
                 .accessibilityLabel(stopLabel(stop))
+                .cheinMenuSource()
             } else {
                 row.accessibilityElement(children: .combine)
                     .accessibilityLabel(stopLabel(stop))

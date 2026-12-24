@@ -633,6 +633,7 @@ struct RoamSessionPage: View {
             }
             Spacer()
             L03GlassButton(symbol: "ellipsis", label: L03Text.more.text(lang)) { openMore() }
+                .cheinMenuSource()
         }
         .padding(.horizontal, CheinSpace.side)
     }
