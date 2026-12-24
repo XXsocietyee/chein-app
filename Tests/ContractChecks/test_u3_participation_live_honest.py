@@ -51,6 +51,12 @@ class ParticipationLiveHonestTests(unittest.TestCase):
     def test_hero_hint_names_a_topic(self):
         self.assertIn('.accessibilityHint((feed?.isTopic == true ? L12Copy.openTopicSource : L12Copy.openSource).text(lang))', self.src)
 
+    def test_live_dates_use_the_html_form(self):
+        live = (ROOT / 'App/CheinDataL12PassesLive.swift').read_text(encoding='utf-8')
+        self.assertIn('return "\\(parts[1]).\\(parts[2])"', live)
+        self.assertIn('return "\\(from) – \\(to)"', live)
+        self.assertNotIn('return "\\(from) - \\(to)"', live)
+
 
 if __name__ == '__main__':
     unittest.main()

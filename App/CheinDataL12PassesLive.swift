@@ -413,13 +413,14 @@ final class L12PassesLive: L12PassesData {
             canCancel: canCancel)
     }
 
-    /// "2026-12-14 10:00:00" → "12.14"; a range reads "12.14 - 12.16"; unknown is empty.
+    /// "2026-12-14 10:00:00" → "12.14", the form of HTML ticketing-a/participation.js:11 (`01.03`); a range reads
+    /// "12.14 – 12.16", with the dash of the HTML ranges (zzz-r2-1219f.js:197 `12.01 – 12.31`); unknown is empty.
     private static func dateRange(_ start: String?, _ end: String?) -> String {
         let from = monthDay(start)
         let to = monthDay(end)
         if from.isEmpty { return to }
         if to.isEmpty || to == from { return from }
-        return "\(from) - \(to)"
+        return "\(from) – \(to)"
     }
 
     private static func monthDay(_ raw: String?) -> String {

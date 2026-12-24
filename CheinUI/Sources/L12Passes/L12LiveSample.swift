@@ -58,7 +58,7 @@ private final class L12LiveSampleData: L12PassesData {
                       date: "12.27", address: "外滩源 · 圆明园路 169 号", verified: false, voucher: true,
                       cover: picture("fe-night.jpg"), canCancel: true),
         L12LiveRecord(id: "9002", sourceID: "88", isTopic: true, name: "苏州河胶片计划", state: "inProgress", kind: "topic",
-                      date: "12.20 - 12.31", address: "苏州河 · 四行仓库", verified: nil, voucher: false,
+                      date: "12.20 – 12.31", address: "苏州河 · 四行仓库", verified: nil, voucher: false,
                       cover: picture("shanghai-slice.jpg"), canCancel: false),
         L12LiveRecord(id: "9003", sourceID: "93", isTopic: true, name: "街头寻味猎人", state: "completed", kind: "topic",
                       date: "12.08", address: "愚园路 · 江苏路口", verified: true, voucher: true,

@@ -266,7 +266,7 @@ public struct L12LiveRecord: Sendable, Hashable {
     public let state: String
     /// "explore" (自由探索), "topic" (主题) or "activity" (活动).
     public let kind: String
-    /// "MM.dd - MM.dd", or one day; empty when unknown.
+    /// "MM.dd – MM.dd", or one day; empty when unknown.
     public let date: String
     public let address: String
     /// true 已核销, false 待核销, nil when there is no ticket to verify.
