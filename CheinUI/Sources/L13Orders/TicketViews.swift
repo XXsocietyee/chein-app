@@ -385,6 +385,8 @@ struct L13TicketWalletView: View {
     @State private var deckFelt = false
     @State private var accessibleDrag: CGFloat = 0
     @State private var launching = false
+    /// 票飞起、底色铺满全屏。有进场的那几局不要：票留在原处，进场从这一屏接着演。
+    @State private var lifts = false
     @State private var lit = false
     @State private var launchHaptic = 0
     @State private var covers: [L13Cover] = []
@@ -486,6 +488,7 @@ struct L13TicketWalletView: View {
         }
         .task(id: qr) { await resolveCode() }
         .task(id: launching) { await finishLaunch() }
+        .task(id: current?.id) { if let current, !current.completed { _ = await CheinGameLaunch.shared.ask(current.play) } }
         .task { await reloadLive() }
     }
 
@@ -558,13 +561,13 @@ struct L13TicketWalletView: View {
         Circle()
             .fill(CheinPaper.ground)
             .frame(width: 32, height: 32)
-            .scaleEffect(launching ? 60 : 0.01)
-            .opacity(launching ? 1 : 0)
+            .scaleEffect(lifts ? 60 : 0.01)
+            .opacity(lifts ? 1 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, CheinSpace.rowHeight)
             .allowsHitTesting(false)
             // `.ticketing-b-burst`: grows only after the white fill has swept the button (.45 s delay).
-            .animation(launching ? CheinMotion.push.speed(0.65).delay(0.45) : CheinMotion.push, value: launching)
+            .animation(lifts ? CheinMotion.push.speed(0.65).delay(0.45) : CheinMotion.push, value: lifts)
     }
 
     @ViewBuilder
@@ -651,11 +654,11 @@ struct L13TicketWalletView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: typeSize.isAccessibilitySize ? nil : cardH)
-                .scaleEffect(launching ? 1.18 : 1)
-                .offset(y: launching ? -20 : 0)
-                .opacity(launching ? 0 : 1)
+                .scaleEffect(lifts ? 1.18 : 1)
+                .offset(y: lifts ? -20 : 0)
+                .opacity(lifts ? 0 : 1)
                 // `.ticketing-b-wl.go .ticketing-b-deck`: lifts away .3 s into the launch.
-                .animation(launching ? CheinMotion.push.delay(0.3) : CheinMotion.push, value: launching)
+                .animation(lifts ? CheinMotion.push.delay(0.3) : CheinMotion.push, value: lifts)
                 .focusable()
                 .onKeyPress(.rightArrow) {
                     go(to: index + 1)
@@ -712,6 +715,9 @@ struct L13TicketWalletView: View {
             coverURL: session.data == nil ? nil : session.order(id: ticket.orderID)?.coverURL
         )
         .frame(width: size.width, height: typeSize.isAccessibilitySize ? nil : size.height)
+        #if canImport(UIKit)
+        .background { CheinGameLaunchCard(isCurrent: isCurrent) }
+        #endif
         let face = interactiveCard(card, activate: activate)
         .scaleEffect(offset == 0 ? 1 : 0.92)
         .offset(x: CGFloat(offset) * (size.width + L13PresentMetrics.neighborGap) + (abs(offset) <= 1 ? displayDrag : 0))
@@ -1028,6 +1034,7 @@ struct L13TicketWalletView: View {
             return
         }
         guard !launching else { return }
+        lifts = CheinGameLaunch.shared.known(current.play) == false
         launching = true
     }
 
@@ -1094,10 +1101,21 @@ struct L13TicketWalletView: View {
 
     private func finishLaunch() async {
         guard launching else { return }
+        #if canImport(UIKit)
+        if !lifts, let current {
+            let launch = CheinGameLaunch.shared
+            if await launch.enters(current.play), launching, launch.hold(for: current.play) {
+                launch.quietly { session.openPlay(current); launching = false }
+                return
+            }
+            guard !Task.isCancelled, launching else { return }
+        }
+        #endif
+        lifts = true
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         guard !Task.isCancelled, launching else { return }
         if let current { session.openPlay(current) }
-        launching = false
+        launching = false; lifts = false
     }
 }
 
