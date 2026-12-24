@@ -72,5 +72,21 @@ class SealsUseTheKitSerif(unittest.TestCase):
         self.assertGreaterEqual(text.count('.font(.cheinSeal(size:'), 4)
 
 
+class OneLocationPin(unittest.TestCase):
+    """Point 4: the city button of home and onb-location draw the onb-hero drop pin (L01APin), not `mappin`."""
+
+    def test_pins(self):
+        home = read('CheinUI/Sources/L01Frame/L01HomeA1.swift')
+        city = home[home.index('private func cityLabel(pin: Bool)'):home.index('// MARK: passport card')]
+        self.assertIn('if pin { L01APin(style: .footnote) }', city)
+        self.assertNotIn('systemImage: "mappin"', home)
+        self.assertIn('icon: { L01APin(style: .body) }', home)
+        onb = read('CheinUI/Sources/L01Frame/Onboarding.swift')
+        self.assertIn('if symbol == "mappin" { L01APin(style: .caption) }', onb)
+        self.assertIn('if symbol == "mappin" { L01APin(style: .body) }', onb)
+        self.assertNotIn('Image(systemName: "mappin")', onb)
+        self.assertIn('L01APin(style: .footnote)', onb)  # the onb-hero chip it copies
+
+
 if __name__ == '__main__':
     unittest.main()

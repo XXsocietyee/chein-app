@@ -844,7 +844,8 @@ struct OnbLocationPage: View {
             text = CheinCopy(zh: "预览：边走边散的雾", en: "Preview: the fog lifts as you walk")
         }
         return HStack(spacing: 6) {
-            Image(systemName: symbol).font(.chein(.caption, weight: .semibold))
+            // The HTML's filled drop pin (the same drawing as the onb-hero chip), not the needle `mappin`.
+            if symbol == "mappin" { L01APin(style: .caption) } else { Image(systemName: symbol).font(.chein(.caption, weight: .semibold)) }
             L01Text(text).font(.chein(.caption, weight: .semibold))
         }
         .foregroundStyle(ok ? CheinColor.success : CheinColor.textPrimary)
@@ -939,8 +940,10 @@ struct OnbLocationPage: View {
 
     private func whyRow(_ symbol: String, _ title: CheinCopy, _ badge: CheinCopy?, _ detail: CheinCopy, tint: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.chein(.body, weight: .semibold))
+            Group {
+                // The HTML's filled drop pin (the same drawing as the onb-hero chip), not the needle `mappin`.
+                if symbol == "mappin" { L01APin(style: .body) } else { Image(systemName: symbol).font(.chein(.body, weight: .semibold)) }
+            }
                 .foregroundStyle(tint ? CheinColor.accent : CheinColor.textPrimary.opacity(0.72))
                 .frame(width: L01OnbM.whyIcon, height: L01OnbM.whyIcon)
                 .background(tint ? CheinColor.accent.opacity(0.18) : CheinColor.textPrimary.opacity(0.08), in: CheinRadius.continuous(CheinRadius.s))
