@@ -33,11 +33,19 @@ class FailedPagesSayWhatFailedTests(unittest.TestCase):
 
     def test_titles_are_the_approved_pages_own(self):
         kit = read('StateKit.swift')
-        # zzz-r2-1219f.js:354 ticket-wallet; order-list :104, order-detail :172, coupon-wallet :500 keep 加载失败.
+        # Review 12-24: titles that name the page stay. ticket-wallet zzz-r2-1219f.js:354; order-list and
+        # order-detail ticketing-b/orders.js:91; coupon-wallet and published-coupons zz-published-coupons.js:90.
         self.assertIn('static let walletError = CheinCopy(zh: "票夹没有打开", en: "Couldn’t open tickets")', kit)
-        for name in ('ordersError', 'orderError', 'couponsError'):
-            self.assertIn(f'static let {name} = CheinCopy(zh: "加载失败"', kit, name)
+        self.assertIn('static let ordersError = CheinCopy(zh: "订单加载失败", en: "Couldn’t load orders")', kit)
+        self.assertIn('static let orderError = CheinCopy(zh: "订单加载失败", en: "Couldn’t load this order")', kit)
+        self.assertIn('static let couponsError = CheinCopy(zh: "优惠券加载失败", en: "Couldn’t load coupons")', kit)
+        self.assertIn('static let walletError = CheinCopy(zh: "门票加载失败", en: "Couldn’t load the ticket")', read('Copy.swift'))
         self.assertIn('static let errorDetail = CheinCopy(zh: "检查网络后重试"', kit)
+
+    def test_wallet_menu_refresh_failure_keeps_the_page(self):
+        refresh = body(read('Session.swift'), 'func refreshWalletFromMenu() {', 'static func walletRefreshSucceeded')
+        self.assertIn('self.toast(L13Copy.refreshFailedRetry, haptic: .error)', refresh)
+        self.assertNotIn('walletError', refresh)
 
     def test_every_failed_page_uses_the_kit_line_symbol_and_button(self):
         found = 0

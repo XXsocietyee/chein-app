@@ -149,7 +149,7 @@ final class L13Session: ObservableObject {
     var invoicesOpen: Bool { data?.invoicesOpen ?? true }
 
     /// 刷新票夹 in the wallet menus. Live: reads the wallet again and says 票夹已是最新 only after a read that came
-    /// back; a failed read says so. Samples keep the prototype's toast.
+    /// back; a failed read keeps the page and says 刷新失败，请重试, as the pull does. Samples keep the prototype's toast.
     func refreshWalletFromMenu() {
         guard let data else {
             toast(L13Copy.walletFresh, haptic: .success)
@@ -160,7 +160,7 @@ final class L13Session: ObservableObject {
             if Self.walletRefreshSucceeded(next) {
                 self.toast(L13Copy.walletFresh, haptic: .success)
             } else {
-                self.toast(L13Copy.walletError, haptic: .error)
+                self.toast(L13Copy.refreshFailedRetry, haptic: .error)
             }
         }
     }
