@@ -628,8 +628,9 @@ struct JourneyReportPage: View {
                         name: JourneyReportLiveMapping.copy(node.name) ?? CheinCopy(zh: "第 \(index + 1) 站", en: "Stop \(index + 1)"),
                         kind: JourneyReportLiveMapping.kind(node.assist),
                         score: node.score,
-                        photo: photo,
+                        photo: JourneyReportLiveMapping.photo(node.photoURL),
                         divider: index > 0,
+                        // The full-size viewer loads https photos only.
                         action: photoAction(photo)
                     )
                 }

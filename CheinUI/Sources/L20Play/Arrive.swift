@@ -359,6 +359,8 @@ struct PlayScanPage: View {
                     .scrollBounceBehavior(.basedOnSize)
                 }
             }
+            // The dark layer belongs to the page, not to the scroll view (which clipped it under the bar).
+            .modifier(L20ScanDim())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CheinColor.ground.ignoresSafeArea())
@@ -573,20 +575,6 @@ struct PlayScanPage: View {
             .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
         }
         .padding(.horizontal, CheinSpace.titleToContent)
-        .backgroundPreferenceValue(L20PlayScanHoleKey.self) { anchor in
-            GeometryReader { geo in
-                if let anchor {
-                    let hole = geo[anchor]
-                    Path { path in
-                        path.addRect(CGRect(x: -2000, y: -2000, width: geo.size.width + 4000, height: geo.size.height + 4000))
-                        path.addRoundedRect(in: hole, cornerSize: CGSize(width: L20PlayScanFrame.radius, height: L20PlayScanFrame.radius), style: .continuous)
-                    }
-                    .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
-                    .allowsHitTesting(false)
-                }
-            }
-            .accessibilityHidden(true)
-        }
     }
 
     private func round(_ system: String, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -726,20 +714,7 @@ struct PlayProofPage: View {
                 .padding(.bottom, CheinSpace.sectionTop + CheinRadius.s)
             }
             .padding(.horizontal, CheinSpace.titleToContent)
-            .backgroundPreferenceValue(L20PlayScanHoleKey.self) { anchor in
-                GeometryReader { geo in
-                    if let anchor {
-                        let hole = geo[anchor]
-                        Path { path in
-                            path.addRect(CGRect(x: -2000, y: -2000, width: geo.size.width + 4000, height: geo.size.height + 4000))
-                            path.addRoundedRect(in: hole, cornerSize: CGSize(width: L20PlayScanFrame.radius, height: L20PlayScanFrame.radius), style: .continuous)
-                        }
-                        .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
-                        .allowsHitTesting(false)
-                    }
-                }
-                .accessibilityHidden(true)
-            }
+            .modifier(L20ScanDim())
             PlayNav(title: "拍照证明")
         }
     }
@@ -908,6 +883,29 @@ struct L20PlayScanHoleKey: PreferenceKey {
     static var defaultValue: Anchor<CGRect>? = nil
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
         value = value ?? nextValue()
+    }
+}
+
+/// The camera's dark layer with the scan frame cut out (`L20PlayScanHoleKey`). Put it on the page's full-screen
+/// stack, never inside a scroll view: a scroll view clips its content, and the layer then stopped under the bar.
+/// It covers the whole screen, status bar and navigation bar included, as the HTML's one even layer.
+struct L20ScanDim: ViewModifier {
+    func body(content: Content) -> some View {
+        content.backgroundPreferenceValue(L20PlayScanHoleKey.self) { anchor in
+            GeometryReader { geo in
+                if let anchor {
+                    let hole = geo[anchor]
+                    Path { path in
+                        path.addRect(CGRect(x: -2000, y: -2000, width: geo.size.width + 4000, height: geo.size.height + 4000))
+                        path.addRoundedRect(in: hole, cornerSize: CGSize(width: L20PlayScanFrame.radius, height: L20PlayScanFrame.radius), style: .continuous)
+                    }
+                    .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }
 
