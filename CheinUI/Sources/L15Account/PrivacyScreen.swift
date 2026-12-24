@@ -436,6 +436,7 @@ struct PrivacyScreen: View {
                 Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
                     .font(.chein(.body, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
+                    .accessibilityHidden(true)
                     .frame(width: AccountMetrics.tile, height: AccountMetrics.tile)
                     .background(CheinPaper.leadWell, in: RoundedRectangle(cornerRadius: AccountMetrics.tileRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
@@ -498,9 +499,11 @@ struct PrivacyScreen: View {
                 if let picture = item.picture {
                     PrivacyPhoto(id: picture)
                 } else {
+                    // The row text names the type (3D 模型 / 照片 / 音频).
                     Image(systemName: item.symbol)
                         .font(.chein(.title3))
                         .foregroundStyle(CheinColor.textSecondary)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(width: CheinSpace.cta + 2, height: CheinSpace.cta + 2)
