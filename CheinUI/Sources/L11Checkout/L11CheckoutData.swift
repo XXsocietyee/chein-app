@@ -170,6 +170,12 @@ public extension L11CheckoutData {
 }
 
 enum L11LiveIDs {
+    /// 查看报名: the wallet opens on this event's ticket (`L13TicketWalletView.focus`), else on its first card.
+    static func walletParams(event id: String?) -> [String: String] {
+        guard let id = id.flatMap({ valid($0) }) else { return [:] }
+        return ["focusId": "activity-" + id]
+    }
+
     /// Both tables use positive numeric ids. Anything else is an incomplete link and is never sent.
     static func valid(_ raw: String?) -> String? {
         guard let raw else { return nil }

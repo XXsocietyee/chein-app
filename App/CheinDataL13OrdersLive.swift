@@ -495,7 +495,8 @@ enum L13LiveMap {
             locked: row.isRefunding || row.isUpcoming,
             completed: row.clearedFlag == true,
             noGame: activity,
-            play: playParams(row))
+            play: playParams(row),
+            eventID: activity ? row.ownerID.map { String($0) } : nil)
     }
 
     /// A claimed companion seat (MP 同伴席位 card, `L13CompanionSeat`); nil once it has expired.
