@@ -227,6 +227,9 @@ public protocol L03RoamWalkData: AnyObject {
     func start(presence: Bool) async
     /// GO from 沿这条线路漫游: the same start; the route is kept with the new walk on this phone (`snapshot().route`).
     func start(presence: Bool, route: L03WalkRoute?) async
+    /// The route read answered after GO: keep `route` with the walk the last GO started, only while that walk is still
+    /// the current one and follows no route yet (`L03WalkRouteHandover.accepts`). False when it was not kept.
+    func follow(route: L03WalkRoute) -> Bool
     /// One location sample (the page calls it every 3 s while active).
     func pulse() async
     func pause()
@@ -244,6 +247,40 @@ public protocol L03RoamWalkData: AnyObject {
 extension L03RoamWalkData {
     /// A walk source that keeps no route starts a free walk.
     public func start(presence: Bool, route: L03WalkRoute?) async { await start(presence: presence) }
+    public func follow(route: L03WalkRoute) -> Bool { false }
+}
+
+/// A route whose read answers after GO (the player tapped 开始漫游 quickly). Pure, so the rules are tested without a view.
+public enum L03WalkRouteHandover {
+    public enum Step: Equatable, Sendable {
+        /// Nothing to do yet: the read has not answered, or the walk does not exist yet (GO, first fix).
+        case wait
+        /// The walk is under way without a route: hand the route over now.
+        case handOver
+        /// Stop waiting: nothing awaited, the walk already has a route, or the walk is over or not this one.
+        case drop
+    }
+
+    public static func step(awaiting: Bool, routeRead: Bool, walkHasRoute: Bool, phase: L03WalkPhase) -> Step {
+        guard awaiting, !walkHasRoute else { return .drop }
+        switch phase {
+        case .ready, .acquiring, .locationDenied: return .wait
+        case .active, .paused: return routeRead ? .handOver : .wait
+        default: return .drop
+        }
+    }
+
+    /// The walk source keeps a late route only for the walk the last GO started, while it is the current walk and has
+    /// no route yet.
+    public static func accepts(started: String?, current: String?, following: Bool) -> Bool {
+        guard let started, let current, !started.isEmpty else { return false }
+        return started == current && !following
+    }
+
+    /// The failed route read is said once, and only to a player whose walk is or will be the free walk of this GO.
+    public static func saysFailure(awaitingOrBeforeGo: Bool, walkHasRoute: Bool) -> Bool {
+        awaitingOrBeforeGo && !walkHasRoute
+    }
 }
 
 /// What the walk map draws behind the HUD. Coordinates are the walk's own (the server datum, GCJ-02), unchanged.

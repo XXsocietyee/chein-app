@@ -24,16 +24,25 @@ private func l03Source(_ name: String) throws -> String {
         #expect(!text.contains("L03Text.openTencent"), "\(file) still answers 腾讯地图 with a message")
     }
     #expect(try l03Source("L03Map.swift").contains("chrome.maps(for: poi.name.text(lang), lang: lang)"))
-    #expect(try l03Source("OfficialViews.swift").contains("chrome.maps(for: name, address: stop.address.text(lang), lang: lang, apple: apple)"))
+    #expect(try l03Source("OfficialViews.swift").contains("chrome.maps(for: name, address: stop.address.text(lang), point: L03RouteStopPoint.of(live), lang: lang)"))
+    // Every row gets the point (#1062), not only Apple Maps.
+    #expect(try l03Source("L03Chrome.swift").contains("guard await !app.open(name: name, address: address, point: point) else { return }"))
     #expect(try l03Source("RoamNearbyView.swift").contains("chrome.maps(for: L03NearbyPlace.sample.name.text(lang)"))
 }
 
-/// Row 6: a live route stop with a point opens Apple Maps at that point.
-@Test func routeStopOpensAppleMapsAtItsPoint() throws {
-    let url = try #require(L03RouteMaps.apple(lat: 31.2, lng: 121.5, name: "外滩"))
-    let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-    #expect(items.first(where: { $0.name == "ll" })?.value == "31.2,121.5")
-    #expect(items.first(where: { $0.name == "q" })?.value == "外滩")
+/// Row 6: a live route stop hands its own point to every map app; without one the apps search its address.
+@Test func routeStopHandsItsPointToEveryMapApp() throws {
+    let stop = L03LiveStop(id: "1", order: 0, name: "外滩源", address: "圆明园路", image: "", stay: 0, latitude: 31.2406, longitude: 121.4878)
+    let point = try #require(L03RouteStopPoint.of(stop))
+    #expect(point.latitude == 31.2406)
+    #expect(point.longitude == 121.4878)
+    for app in CheinMapApp.allCases {
+        let url = try #require(app.url(name: stop.name, address: stop.address, point: point))
+        #expect(url.absoluteString.contains("31.2406"))
+    }
+    let unlocated = L03LiveStop(id: "2", order: 1, name: "老门柱", address: "", image: "", stay: 0, latitude: nil, longitude: nil)
+    #expect(L03RouteStopPoint.of(unlocated) == nil)
+    #expect(L03RouteStopPoint.of(nil) == nil)
 }
 
 private func nearbyTeam(activity: String?) -> L03LiveTeam {
@@ -122,6 +131,38 @@ private func routeDetail(_ stops: [(Double?, Double?)]) -> L03LiveRouteDetail {
         .appendingPathComponent("App/CheinDataL03RoamWalkLive.swift")
     let text = try String(contentsOf: app, encoding: .utf8)
     #expect(text.contains("guard let followed, let record = owner.record, record.clientSessionKey == followed.key else { return nil }"))
-    #expect(text.contains("followed = route.map { (picked: L03WalkRoute) in (key: record.clientSessionKey, route: picked) }"))
+    #expect(text.contains("followed = kept.map { (picked: L03WalkRoute) in (key: record.clientSessionKey, route: picked) }"))
+    // A late route read during the start joins the walk that start creates; after it, only that walk (same key rule).
+    #expect(text.contains("let kept: L03WalkRoute? = route ?? lateRoute"))
+    #expect(text.contains("guard L03WalkRouteHandover.accepts(started: startedKey, current: current, following: following)"))
     #expect(!text.contains("UserDefaults.standard.set(route"))
+}
+
+/// Review 12-24: GO before the route read answered. The route joins the walk that GO started once the read is back;
+/// it waits while the walk does not exist yet, and never joins a walk that has one or is over.
+@Test func lateRouteJoinsTheWalkThatGoStarted() {
+    #expect(L03WalkRouteHandover.step(awaiting: true, routeRead: false, walkHasRoute: false, phase: .active) == .wait)
+    #expect(L03WalkRouteHandover.step(awaiting: true, routeRead: true, walkHasRoute: false, phase: .acquiring) == .wait)
+    #expect(L03WalkRouteHandover.step(awaiting: true, routeRead: true, walkHasRoute: false, phase: .active) == .handOver)
+    #expect(L03WalkRouteHandover.step(awaiting: true, routeRead: true, walkHasRoute: false, phase: .paused) == .handOver)
+    #expect(L03WalkRouteHandover.step(awaiting: true, routeRead: true, walkHasRoute: true, phase: .active) == .drop)
+    #expect(L03WalkRouteHandover.step(awaiting: true, routeRead: true, walkHasRoute: false, phase: .finished) == .drop)
+    #expect(L03WalkRouteHandover.step(awaiting: false, routeRead: true, walkHasRoute: false, phase: .active) == .drop)
+    // The walk source keeps it only for that walk while it is current and has no route.
+    #expect(L03WalkRouteHandover.accepts(started: "k1", current: "k1", following: false))
+    #expect(!L03WalkRouteHandover.accepts(started: "k1", current: "k2", following: false))
+    #expect(!L03WalkRouteHandover.accepts(started: "k1", current: "k1", following: true))
+    #expect(!L03WalkRouteHandover.accepts(started: nil, current: "k1", following: false))
+    #expect(!L03WalkRouteHandover.accepts(started: "k1", current: nil, following: false))
+}
+
+/// Review 12-24: a failed route read leaves a free walk and is said once, in one short line.
+@Test func failedRouteReadIsSaidOnce() throws {
+    #expect(L03WalkRouteHandover.saysFailure(awaitingOrBeforeGo: true, walkHasRoute: false))
+    #expect(!L03WalkRouteHandover.saysFailure(awaitingOrBeforeGo: false, walkHasRoute: false))
+    #expect(!L03WalkRouteHandover.saysFailure(awaitingOrBeforeGo: true, walkHasRoute: true))
+    #expect(L03WalkText.routeFailed.zh == "线路未能加载，本次为自由漫游")
+    let page = try l03Source("RoamWalkLiveView.swift")
+    // One place says it, in the failed-read branch only.
+    #expect(page.components(separatedBy: "chrome.say(L03WalkText.routeFailed, lang)").count == 2)
 }

@@ -55,6 +55,7 @@ enum L03WalkText {
     static let shops = CheinCopy(zh: "探店", en: "Shops")
     static let medal = CheinCopy(zh: "本次勋章", en: "Medal")
     static let background = CheinCopy(zh: "后台持续记录中", en: "Recording in the background")
+    static let routeFailed = CheinCopy(zh: "线路未能加载，本次为自由漫游", en: "Couldn't load the route. This is a free roam")
 
     /// V54: MP pages/roam/index.wxml `.zc-far` 「还差 N 米才能打卡」 under a too-far (greyed) 打卡.
     static func farHint(_ meters: Int, _ lang: CheinLang) -> String {
@@ -143,6 +144,8 @@ struct L03WalkLivePage: View {
     @State private var confirmingEnd = false
     /// The picked route as the official-route read returned it, used by GO; nil until read or when the read failed.
     @State private var plannedRoute: L03WalkRoute?
+    /// GO was tapped before the route read answered: the route is handed to that walk when it arrives.
+    @State private var routeAwaited = false
 
     private var snap: L03WalkSnapshot { model.snap }
     /// The walk's own route; before the walk exists, the picked one (`L03WalkRouteRule`).
@@ -201,14 +204,48 @@ struct L03WalkLivePage: View {
         }
         .task(id: snap.phase == .active) { await pulseWhileActive() }
         .task(id: routeID) { await loadPlannedRoute() }
+        .onChange(of: snap.phase) { _, _ in handOverRoute() }
     }
 
     /// The picked route through the official-route read (the same read official-route shows); no read, no route.
+    /// A failed read is said once; the walk is then a free walk.
     private func loadPlannedRoute() async {
         guard let routeID, !routeID.isEmpty, let live = L03Wire.data else { return }
         let result: CheinLoad<L03LiveRouteDetail> = await live.officialRoute(id: routeID)
         guard !Task.isCancelled else { return }
-        if case .loaded(let detail) = result { plannedRoute = L03WalkRoute(detail: detail) }
+        switch result {
+        case .loaded(let detail):
+            plannedRoute = L03WalkRoute(detail: detail)
+            handOverRoute()
+        case .loading:
+            break
+        case .empty, .failed:
+            let beforeGo: Bool = snap.phase == .ready || snap.phase == .acquiring || snap.phase == .locationDenied
+            if L03WalkRouteHandover.saysFailure(awaitingOrBeforeGo: routeAwaited || beforeGo, walkHasRoute: snap.route != nil) {
+                chrome.say(L03WalkText.routeFailed, lang)
+            }
+            routeAwaited = false
+        }
+    }
+
+    /// GO: with the route when it is read already; otherwise the route follows the walk once the read answers.
+    private func go() {
+        routeAwaited = plannedRoute == nil && !(routeID ?? "").isEmpty
+        let route: L03WalkRoute? = plannedRoute
+        Task { await data.start(presence: presenceWanted, route: route) }
+    }
+
+    /// A route read that answered after GO goes to the walk that GO started (`L03WalkRouteHandover`).
+    private func handOverRoute() {
+        switch L03WalkRouteHandover.step(awaiting: routeAwaited, routeRead: plannedRoute != nil, walkHasRoute: snap.route != nil, phase: snap.phase) {
+        case .wait:
+            break
+        case .handOver:
+            if let route = plannedRoute { _ = data.follow(route: route) }
+            routeAwaited = false
+        case .drop:
+            routeAwaited = false
+        }
     }
 
     // MARK: walk map
@@ -396,9 +433,7 @@ struct L03WalkLivePage: View {
             consentCard
         case .locationDenied:
             card(title: L03WalkText.locationTitle.text(lang), detail: L03WalkText.locationMsg.text(lang)) {
-                CheinButton(L03WalkText.tryAgain.text(lang), enabled: !snap.busy) {
-                    Task { await data.start(presence: presenceWanted, route: plannedRoute) }
-                }
+                CheinButton(L03WalkText.tryAgain.text(lang), enabled: !snap.busy) { go() }
             }
         case .acquiring:
             waitCard(L03WalkText.locating)
@@ -426,9 +461,7 @@ struct L03WalkLivePage: View {
             if snap.presenceAvailable {
                 presenceRow
             }
-            CheinButton((data.purposeAccepted ? L03Text.start : L03WalkText.acceptGo).text(lang), enabled: !snap.busy, haptic: .light) {
-                Task { await data.start(presence: presenceWanted, route: plannedRoute) }
-            }
+            CheinButton((data.purposeAccepted ? L03Text.start : L03WalkText.acceptGo).text(lang), enabled: !snap.busy, haptic: .light) { go() }
         }
     }
 

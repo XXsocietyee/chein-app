@@ -33,6 +33,11 @@ import QuestifyCore
     /// 沿这条线路漫游: the official route of the walk started with it, keyed by that walk's client session key. Memory
     /// only (the server walk takes no route): a walk recovered after the app was closed, or any other walk, shows none.
     private var followed: (key: String, route: L03WalkRoute)?
+    /// The client key of the walk the last GO started (a late route read may only join that walk).
+    private var startedKey: String?
+    /// A start is running (the recorder turns active before it returns): a route that arrives meanwhile waits here.
+    private var starting = false
+    private var lateRoute: L03WalkRoute?
     private static let purposeKey = "roamLivePurposeAcceptedV1"
 
     init(session: AppSession) {
@@ -225,6 +230,8 @@ import QuestifyCore
 
     func start(presence: Bool, route: L03WalkRoute?) async {
         guard let owner = recorder() else { return }
+        starting = true
+        lateRoute = nil
         // The page's 同意并开始 card is the explicit purpose answer (old screen: inline consent card).
         UserDefaults.standard.set(true, forKey: Self.purposeKey)
         if CLLocationManager().authorizationStatus == .notDetermined {
@@ -238,12 +245,30 @@ import QuestifyCore
         ) {
             await owner.start(purposeAccepted: true, presenceAccepted: presence && !AgeSessionGate.shared.closed)
         }
+        let kept: L03WalkRoute? = route ?? lateRoute
+        starting = false
+        lateRoute = nil
         if !walking, let record = owner.record {
             session?.recordUsage(.roamStarted)
             // Kept with the walk this GO started (its client key); a free walk replaces an earlier route.
-            followed = route.map { (picked: L03WalkRoute) in (key: record.clientSessionKey, route: picked) }
+            followed = kept.map { (picked: L03WalkRoute) in (key: record.clientSessionKey, route: picked) }
+            startedKey = record.clientSessionKey
         }
         changed()
+    }
+
+    func follow(route: L03WalkRoute) -> Bool {
+        // Still inside this GO's start: the route joins the walk the start creates.
+        if starting {
+            lateRoute = route
+            return true
+        }
+        let current: String? = controller?.record?.clientSessionKey
+        let following: Bool = followed.map { $0.key == current } ?? false
+        guard L03WalkRouteHandover.accepts(started: startedKey, current: current, following: following), let key = current else { return false }
+        followed = (key: key, route: route)
+        changed()
+        return true
     }
 
     func pulse() async {

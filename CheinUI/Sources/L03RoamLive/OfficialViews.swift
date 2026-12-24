@@ -235,7 +235,6 @@ struct OfficialRoutePage: View {
     @State private var isLive = false
     /// Live: the route has two located stops or more, so the walk can draw its line (`L03WalkRoute.drawsLine`).
     @State private var liveLine = false
-    @Environment(\.openURL) private var openURL
 
     /// F10: live starts on the skeleton so the fixture route never shows for a frame before the read.
     private var shown: String { mode ?? (L03Wire.data != nil && !isLive ? "loading" : state) }
@@ -501,14 +500,17 @@ struct OfficialRoutePage: View {
     }
 
     /// 导航 (row tap): the kit's map-app rows through `L03Chrome.maps`, as poi-detail does. A live stop with a point
-    /// opens Apple Maps at that point; the other apps search the stop's address (or its name).
+    /// opens that point in every app (#1062); otherwise the apps search the stop's address (or its name).
     private func maps(_ stop: L03Node, live: L03LiveStop? = nil) {
         let name: String = live?.name ?? stop.name.text(lang)
-        var apple: (() -> Void)?
-        if let live, let lat = live.latitude, let lng = live.longitude, let url = L03RouteMaps.apple(lat: lat, lng: lng, name: live.name) {
-            apple = { openURL(url) }
-        }
-        chrome.maps(for: name, address: stop.address.text(lang), lang: lang, apple: apple)
+        chrome.maps(for: name, address: stop.address.text(lang), point: L03RouteStopPoint.of(live), lang: lang)
+    }
+}
+
+/// The map point of a live route stop, unchanged from the route read (GCJ-02); nil without a usable one.
+enum L03RouteStopPoint {
+    static func of(_ stop: L03LiveStop?) -> CheinMapPoint? {
+        CheinMapPoint(latitude: stop?.latitude, longitude: stop?.longitude)
     }
 }
 
@@ -559,14 +561,5 @@ fileprivate struct L03OfficialPressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(CheinMotion.press, value: configuration.isPressed)
-    }
-}
-
-/// Apple Maps at a live route stop's point (GCJ-02 coordinates, as the route read returns them).
-enum L03RouteMaps {
-    static func apple(lat: Double, lng: Double, name: String) -> URL? {
-        var parts = URLComponents(string: "https://maps.apple.com/")
-        parts?.queryItems = [URLQueryItem(name: "ll", value: "\(lat),\(lng)"), URLQueryItem(name: "q", value: name)]
-        return parts?.url
     }
 }
