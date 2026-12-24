@@ -549,3 +549,110 @@ public struct L11LiveTicketSheet: View {
         }
     }
 }
+
+/// `checkout-success` header: the event name as kicker, the serif moment title (报名成功 / 支付成功), one line.
+public struct L11LiveSuccessHeader: View {
+    private let kicker: String
+    private let title: String
+    private let line: String?
+
+    public init(kicker: String, title: String, line: String?) {
+        self.kicker = kicker
+        self.title = title
+        self.line = line
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(kicker)
+                .font(.chein(.footnote, weight: .semibold))
+                .foregroundStyle(CheinPaper.ink2)
+                .padding(.bottom, 6)
+            Text(title)
+                .font(.cheinSerif(32, relativeTo: .largeTitle))
+                .tracking(CheinPaperMetric.serifTracking)
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let line, !line.isEmpty {
+                Text(line)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, CheinPaperMetric.side)
+        .padding(.top, 4)
+    }
+}
+
+/// `checkout-success` entry ticket without a code stub (the live result has no entry code here; the wallet shows it):
+/// kicker (`标准票 × 1`), event name, `date · place` and up to two fields.
+public struct L11LiveTicketCard: View {
+    public struct Field: Identifiable, Equatable, Sendable {
+        public let id: String
+        public let value: String
+        public init(_ label: String, _ value: String) {
+            self.id = label
+            self.value = value
+        }
+    }
+
+    private let kicker: String?
+    private let title: String
+    private let line: String?
+    private let fields: [Field]
+
+    public init(kicker: String?, title: String, line: String?, fields: [Field]) {
+        self.kicker = kicker
+        self.title = title
+        self.line = line
+        self.fields = fields
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let kicker, !kicker.isEmpty {
+                Text(kicker)
+                    .font(.chein(.caption, weight: .semibold))
+                    .foregroundStyle(CheinPaper.ink2)
+            }
+            Text(title)
+                .font(.chein(.title3, weight: .bold))
+                .foregroundStyle(CheinPaper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let line, !line.isEmpty {
+                Text(line)
+                    .font(.chein(.subhead))
+                    .foregroundStyle(CheinPaper.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !fields.isEmpty {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(fields) { field in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(field.id)
+                                .font(.chein(.caption))
+                                .foregroundStyle(CheinPaper.ink3)
+                            Text(field.value)
+                                .font(.chein(.subhead, weight: .semibold))
+                                .foregroundStyle(CheinPaper.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.top, 14)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CheinPaper.card, in: RoundedRectangle(cornerRadius: CheinPaperMetric.listRadius, style: .continuous))
+        .padding(.horizontal, CheinPaperMetric.side)
+        .padding(.top, 20)
+        .accessibilityElement(children: .contain)
+    }
+}

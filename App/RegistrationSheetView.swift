@@ -1864,6 +1864,7 @@ enum RegistrationReceiptDisplay: Equatable {
 @MainActor
 private struct RegistrationOperationSections: View {
     @Environment(\.analyticsEventClient) private var analytics
+    @Environment(\.locale) private var locale
     let flow: RegistrationUIFlow
     let revision:UInt64
     var orderReader: (any ProfileReading)? = nil
@@ -1898,33 +1899,33 @@ private struct RegistrationOperationSections: View {
             // (MP redirects to orderinfo?id=<registrationId>). Engineering facts stay in DEBUG builds only.
             let display = RegistrationReceiptDisplay(result: result, readback: flow.readbackState)
             let showsPaymentSection = (result.payableAmount ?? .zero) > .zero || result.hasPaymentParameters
+            // Approved `checkout-success`: kicker, serif moment title, one line, then the entry ticket (no code stub:
+            // the wallet holds the code), then the 订单 group with 查看门票 / 查看订单.
             Section {
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    Label {
-                        Text(LocalizedStringKey(display.confirmed ? "registration.result.success" : "registration.result.submitted"))
-                            .cyText(.sectionTitle)
-                            .foregroundStyle(CYColor.textPrimary)
-                    } icon: {
-                        Image(systemName: display.confirmed ? "checkmark.circle.fill" : "doc.text")
-                            .foregroundStyle(display.confirmed ? CYColor.successText : CYColor.textSecondary)
-                    }
-                    if display == .zeroDue || display == .awaitingPayment {
-                        Text(LocalizedStringKey(display == .zeroDue ? "registration.result.successHint" : "registration.result.payHint"))
-                            .cyText(.body)
-                            .foregroundStyle(CYColor.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 0) {
+                    L11LiveSuccessHeader(kicker: flow.activity.summary.name, title: resultTitle(display), line: resultLine(display))
+                    L11LiveTicketCard(kicker: flow.selectedTicket.map { "\($0.name) × 1" }, title: flow.activity.summary.name,
+                                      line: resultEventLine, fields: resultFields(display))
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("registration.result")
+                .registrationBareRow()
+            }
+            Section {
+                if let number = result.registrationNo, !number.isEmpty {
+                    LabeledContent(PlayCloseCopy.text("订单号", "Order number", locale)) {
+                        Text(verbatim: number).monospacedDigit().foregroundStyle(CheinPaper.ink2)
                     }
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("registration.result")
                 if showsPaymentSection { RegistrationAmountRow(key: "registration.form.total", amount: result.payableAmount) }
                 if display == .zeroDue { RegistrationFreeTicketLink(registrationID: result.registrationID) }
                 if let orderReader {
                     NavigationLink {
                         ProfileOrderDetailView(id: result.registrationID, reader: orderReader)
                     } label: {
-                        Text("registration.result.viewOrder").cyText(.button)
-                            .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                        Text("registration.result.viewOrder")
+                            .font(.chein(.body, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: CheinHit.minimum, alignment: .leading)
                     }
                     .accessibilityIdentifier("registration.result.viewOrder")
                 }
@@ -1940,7 +1941,7 @@ private struct RegistrationOperationSections: View {
                         .disabled(!flow.canReadStatus).accessibilityIdentifier("registration.form.readStatus")
                 }
                 #endif
-            }
+            } header: { Text(verbatim: PlayCloseCopy.text("订单", "Order", locale)) }
             .onAppear {
                 guard !result.hasPaymentParameters else { return }
                 var properties: [String: PlayWireValue] = ["registrationId": .integer(Int64(result.registrationID))]
@@ -1987,6 +1988,38 @@ private struct RegistrationOperationSections: View {
                 #endif
             }.accessibilityIdentifier("registration.form.statusSnapshot")
         }
+    }
+    /// 报名成功 (free, done) / 支付成功 (paid, read back) / 报名已提交 otherwise; the server status decides, never the tap.
+    private func resultTitle(_ display: RegistrationReceiptDisplay) -> String {
+        switch display {
+        case .paid: return PlayCloseCopy.text("支付成功", "Paid", locale)
+        case .zeroDue: return appLocalized("registration.result.success", locale: locale)
+        case .submitted, .awaitingPayment: return appLocalized("registration.result.submitted", locale: locale)
+        }
+    }
+    private func resultLine(_ display: RegistrationReceiptDisplay) -> String? {
+        switch display {
+        case .paid, .zeroDue: return PlayCloseCopy.text("票已放入票夹", "Your ticket is in the wallet", locale)
+        case .awaitingPayment: return appLocalized("registration.result.payHint", locale: locale)
+        case .submitted: return nil
+        }
+    }
+    /// `date · place` of the event, as the checkout's event row (no placeholder when unknown).
+    private var resultEventLine: String? {
+        let summary = flow.activity.summary
+        let start = summary.startDate.flatMap { $0.isEmpty ? nil : $0 }
+        let date = QuestifyCardText.date(start, locale: locale, displayTimeZone: .current) ?? start
+        let facts = RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket)
+        let parts = [date, facts.meetingPoint ?? facts.venue].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+    /// 参与人 from the confirmed draft; 入场 出示入场码 only once the ticket is in the wallet.
+    private func resultFields(_ display: RegistrationReceiptDisplay) -> [L11LiveTicketCard.Field] {
+        var fields: [L11LiveTicketCard.Field] = []
+        let name = flow.draft.trimmedName
+        if !name.isEmpty { fields.append(.init(PlayCloseCopy.text("参与人", "Guest", locale), name)) }
+        if display.confirmed { fields.append(.init(PlayCloseCopy.text("入场", "Entry", locale), PlayCloseCopy.text("出示入场码", "Show code", locale))) }
+        return fields
     }
     private func statusRow(_ key: String, _ code: Int?) -> some View {
         LabeledContent {
