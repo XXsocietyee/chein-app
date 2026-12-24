@@ -1147,7 +1147,7 @@ struct PlayScreen<Content: View, Bottom: View>: View {
         .background(CheinColor.ground.ignoresSafeArea())
     }
 
-    private var titleSide: CGFloat { paper ? 20 : CheinSpace.side }
+    private var titleSide: CGFloat { PlayMeasure.edge(paper: paper) }
 
     /// The one bottom bar of every play page: the kit's soft edge (`cheinBottomFade`) over the scroll view's last
     /// points, solid page ground behind the buttons (a dimmed button never shows text through it).
