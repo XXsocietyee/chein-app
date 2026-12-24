@@ -688,8 +688,7 @@ struct L02SearchMapLive: View {
     /// search.js `locerr`: 定位权限未开启 and 去设置, which opens this app's page in Settings.
     private var permissionCard: some View {
         HStack(spacing: CheinRadius.s - 2) {
-            Image(systemName: "mappin")
-                .font(.chein(.body))
+            CheinPin(style: .body)
                 .foregroundStyle(CheinColor.textPrimary)
                 .accessibilityHidden(true)
             Text(L02MCCopy.permOff.l02(lang))
@@ -1294,8 +1293,7 @@ private struct L02SMCard: View {
 
     private func meta(_ icon: String, _ text: String) -> some View {
         HStack(spacing: CheinRadius.xs - 2) {
-            Image(systemName: icon)
-                .font(.chein(.footnote))
+            L02Glyph(icon, .footnote)
                 .foregroundStyle(CheinColor.textSecondary)
                 .accessibilityHidden(true)
             Text(text)

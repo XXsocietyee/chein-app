@@ -146,8 +146,7 @@ struct G1DMapDiamond: View {
     let symbol: String
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.chein(.subhead, weight: .bold))
+        L02Glyph(symbol, .subhead, weight: .bold)
             .foregroundStyle(CheinPaper.onSeal)
             .frame(width: L02MCMetric.pin, height: L02MCMetric.pin)
             .background {
