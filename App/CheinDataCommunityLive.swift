@@ -26,6 +26,21 @@ final class CheinCommunityLive: CheinCommunityData {
         return await send(.communityComment(text: body, requestID: UUID().uuidString), postID: postID)
     }
 
+    /// The old screen's comment heart: `.communityCommentLike` on `.comment(postID:commentID:)`.
+    func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult {
+        guard commentID > 0 else { return .failed(message: nil) }
+        return await send(.communityCommentLike(enabled: liked, requestID: UUID().uuidString),
+                          target: .comment(postID: postID, commentID: commentID), postID: postID)
+    }
+
+    /// The old screen's reply: `.communityComment` on `.comment(postID:commentID:)`, which sends the comment as `parentId`.
+    func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult {
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard commentID > 0, !body.isEmpty else { return .failed(message: nil) }
+        return await send(.communityComment(text: body, requestID: UUID().uuidString),
+                          target: .comment(postID: postID, commentID: commentID), postID: postID)
+    }
+
     func delete(postID: Int) async -> CheinSafetyResult {
         guard postID > 0, let session else { return .failed(message: nil) }
         guard let viewer = session.account?.id, viewer > 0 else { return .signedOut }
@@ -48,9 +63,13 @@ final class CheinCommunityLive: CheinCommunityData {
     }
 
     private func send(_ command: SocialActionCommand, postID: Int) async -> CheinSafetyResult {
+        await send(command, target: .post(postID), postID: postID)
+    }
+
+    private func send(_ command: SocialActionCommand, target: SocialActionTarget, postID: Int) async -> CheinSafetyResult {
         guard postID > 0, let session else { return .failed(message: nil) }
         guard session.account != nil else { return .signedOut }
-        let outcome = await session.socialActionCoordinator.sendImmediately(command, target: .post(postID), ownerID: owner)
+        let outcome = await session.socialActionCoordinator.sendImmediately(command, target: target, ownerID: owner)
         return Self.result(outcome)
     }
 

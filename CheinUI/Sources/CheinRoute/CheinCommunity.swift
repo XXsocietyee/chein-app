@@ -4,6 +4,8 @@ import CheinDesign
 /// Community post writes for every lane, as the mini-program's 广场 sends them: like (`POST api/v1/community/posts/{id}/actions`
 /// LIKE, `DELETE …/actions/LIKE`), comment (`POST api/v1/community/posts/{id}/comments`) and own-post delete
 /// (`DELETE api/v1/community/posts/{id}`). The app registers it with `CheinData.register((any CheinCommunityData).self, …)`.
+/// A comment's like (`POST api/v1/community/comments/{id}/actions` LIKE, `DELETE …/actions/LIKE`) and a reply to a comment
+/// (`POST api/v1/community/posts/{id}/comments` with `parentId`) go the same way.
 /// Pages change their counts only after `.done`.
 @MainActor
 public protocol CheinCommunityData: AnyObject {
@@ -11,6 +13,14 @@ public protocol CheinCommunityData: AnyObject {
     func setLike(postID: Int, liked: Bool) async -> CheinSafetyResult
     func comment(postID: Int, text: String) async -> CheinSafetyResult
     func delete(postID: Int) async -> CheinSafetyResult
+    func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult
+    func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult
+}
+
+/// A lane that does not send comment likes or replies answers `.failed(message: nil)`; nothing is applied.
+public extension CheinCommunityData {
+    func setCommentLike(postID: Int, commentID: Int, liked: Bool) async -> CheinSafetyResult { .failed(message: nil) }
+    func reply(postID: Int, commentID: Int, text: String) async -> CheinSafetyResult { .failed(message: nil) }
 }
 
 public enum CheinCommunity {
