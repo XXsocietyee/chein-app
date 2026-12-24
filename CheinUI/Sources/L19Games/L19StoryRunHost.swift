@@ -75,6 +75,8 @@ private struct L19RunWire: RunTransport {
 
     @ObservationIgnored private weak var model: L19Session?
     private let account: String?
+    /// 这一次进来，题的收尾说过的那句，键是第几站。故事里不再说第二遍。只有开了掷骰的局用。
+    @ObservationIgnored private var heard: [Int: String] = [:]
     /// 特殊玩法那道题已经走完的站。
     @ObservationIgnored private var played: Set<Int> = []
     /// 刚被退回过一次的站。
@@ -251,7 +253,8 @@ private struct L19RunWire: RunTransport {
 
     func stopExtra(_ stop: StoryStop) -> StoryStopExtra {
         guard let station = station(stop.id) else { return StoryStopExtra() }
-        return StoryStopExtra(detail: StoryStopDetail(number: stop.id, address: L19StoryToolsPlan.clean(station.address)), lines: L19PlayChapter.paragraphs(station.story))
+        return StoryStopExtra(detail: StoryStopDetail(number: stop.id, address: L19StoryToolsPlan.clean(station.address)), lines: L19PlayChapter.paragraphs(station.story),
+                              heard: store.run == nil ? nil : heard[stop.id])
     }
 
     // MARK: 读
@@ -396,7 +399,9 @@ private struct L19RunWire: RunTransport {
         let answer = await open.desk.submit(request)
         var trouble = answer.trouble
         switch answer.result {
-        case .verdict: returned.remove(id)
+        case .verdict(let verdict):
+            returned.remove(id)
+            if verdict.outcome == .right { heard[stop] = verdict.reply }
         case .offline: break
         case .refused(let retryAt):
             guard trouble == nil, retryAt <= 0 else { break }

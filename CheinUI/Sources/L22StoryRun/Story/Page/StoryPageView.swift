@@ -238,8 +238,15 @@ public struct StoryPageView: View {
         "\(l.width)x\(l.height)/\(l.type)/\(skin.look.rawValue)/\(skin.bodyFont ?? "")/\(lang.rawValue)"
     }
 
+    /// 从上到下的每一行。题里刚说过的那句不再出一遍。
+    private var rows: [StoryPageRow] {
+        var heard: [Int: String] = [:]
+        for case .stop(let stop) in chapter.blocks.map(\.kind) { if case .done = stop.state, let line = page.stop(stop).heard { heard[stop.id] = line } }
+        return StoryPageFlow.rows(chapter.blocks, heard: heard)
+    }
+
     private func scroll(_ layout: StoryPageLayout) -> some View {
-        let rows = StoryPageFlow.rows(chapter.blocks), sign = signature(layout), chapterID = chapter.id
+        let rows = self.rows, sign = signature(layout), chapterID = chapter.id
         let scope = page.scope, opened = openKey, space = Self.space, done = StoryPageFlow.doneStops(chapter.blocks), intro = self.intro(rows, layout)
         return ScrollViewReader { proxy in
             // 分两段写：连成一串，机器忙的时候编译器推不完
@@ -386,7 +393,7 @@ public struct StoryPageView: View {
     }
 
     private func go(to blockID: String, _ proxy: ScrollViewProxy, _ layout: StoryPageLayout) {
-        guard let row = StoryPageFlow.rowID(of: blockID, in: StoryPageFlow.rows(chapter.blocks)), let f = model.frame(row) else { return }
+        guard let row = StoryPageFlow.rowID(of: blockID, in: rows), let f = model.frame(row) else { return }
         slide(to: f.top - layout.line, proxy, reduced ? nil : .easeInOut(duration: 0.5))
     }
 
@@ -433,7 +440,7 @@ public struct StoryPageView: View {
         reach.mark = { id in
             // 写过的那句整宽留着：没有小记号，成品就落在它自己那一行上
             let isWhole = Self.stop(id, in: chapter).map { page.stop($0).keepsake != nil } ?? false
-            guard let block = Self.marked(id, in: chapter) else { return nil }
+            guard let block = Self.marked(id, in: chapter, isWhole: isWhole) else { return nil }
             let size = StoryEchoMetrics.markSize, unit = layout.type
             @MainActor func target() -> Double? { model.frame(block).map { model.reachable($0.top - StoryPageLayout.backTop, height: layout.height) } }
             // 多半早就停好了，那就不等；没停好的，先停好再答，东西才飞得准。
@@ -455,13 +462,13 @@ public struct StoryPageView: View {
         return nil
     }
 
-    /// 做完了、行首有记号的那一块。写过的话留下的是字，不往记号里缩。
-    private static func marked(_ id: Int, in chapter: StoryChapter) -> String? {
+    /// 做完了、行首有记号的那一块。写过的话留下的是字，不往记号里缩；整宽留着的那件（`isWhole`）落在它自己那一行上，不管重读有没有先回来。
+    private static func marked(_ id: Int, in chapter: StoryChapter, isWhole: Bool) -> String? {
         chapter.blocks.first { block in
             switch block.kind {
             case .stop(let stop):
                 guard stop.id == id, case .done(let answer) = stop.state else { return false }
-                if case .said = answer { return false }
+                if case .said = answer, !isWhole { return false }
                 return true
             case .side(let side):
                 guard id == 0, side.done else { return false }

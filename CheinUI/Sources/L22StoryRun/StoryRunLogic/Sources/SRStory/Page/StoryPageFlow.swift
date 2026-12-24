@@ -22,9 +22,11 @@ public enum StoryHold: Equatable, Sendable {
 
 public enum StoryPageFlow {
     /// 按 `blocks` 的顺序排，一块不丢。骰子并到前一句正文的句尾；前面不是正文时自成一行。
-    public static func rows(_ blocks: [StoryBlock]) -> [StoryPageRow] {
+    /// `heard`：这一次进来，题的收尾刚说过的那句，键是第几站。故事里同一站后面一字不差的那一段就不再出，骰子仍在原来的地方。
+    public static func rows(_ blocks: [StoryBlock], heard: [Int: String] = [:]) -> [StoryPageRow] {
         var out: [StoryPageRow] = []
-        for block in blocks {
+        let told = heard.isEmpty ? [] : repeats(blocks, heard: heard)
+        for block in blocks where !told.contains(block.id) {
             let tail: StoryPageTail
             switch block.kind {
             case .roll(let roll): tail = StoryPageTail(id: block.id, kind: .rolled(roll))
@@ -42,6 +44,25 @@ public enum StoryPageFlow {
             }
             if let last = out.last, case .text = last.kind { out[out.count - 1].tails.append(tail) }
             else { out.append(StoryPageRow(id: block.id, kind: .text(""), tails: [tail])) }
+        }
+        return out
+    }
+
+    /// 题里刚说过、故事又要说一遍的那几块。只看那一站到下一站之间，一站最多一块。
+    static func repeats(_ blocks: [StoryBlock], heard: [Int: String]) -> Set<String> {
+        func plain(_ text: String) -> String {
+            text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: "\n")
+        }
+        var out: Set<String> = [], waiting: String?
+        for block in blocks {
+            switch block.kind {
+            case .stop(let stop):
+                waiting = nil
+                if case .done = stop.state, let line = heard[stop.id].map(plain), !line.isEmpty { waiting = line }
+            case .text(let text):
+                if let line = waiting, plain(text) == line { out.insert(block.id); waiting = nil }
+            default: break
+            }
         }
         return out
     }
