@@ -33,7 +33,8 @@ public struct QZRubField: Equatable, Sendable {
             case .survival: shown[i] += (1 - shown[i]) * z * 0.24
             // 灯管是一碰就通电，不分轻重。
             case .cyber: shown[i] = 1
-            case .paper: wet[i] = min(1, wet[i] + z * 0.3)
+            // 最外一圈不参与晾干，沾了水就永远湿着，旁边也干不了
+            case .paper: if k > 0, k < columns - 1, j > 0, j < rows - 1 { wet[i] = min(1, wet[i] + z * 0.3) }
             case .stardust: wet[i] = min(1, wet[i] + z * 0.2)
             }
         } }

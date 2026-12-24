@@ -51,6 +51,8 @@ public struct QZPetVisit: Equatable, Sendable {
     public var sayAt: Double, saySeconds: Double, leaveAt: Double?
     /// 站在「继续」右边时，气泡的下沿离屏幕底边多远。
     public var bubbleBottom: Double?
+    /// 那时候气泡最宽多少。
+    public var bubbleWidth = 327.0
     /// 点它就给提示。
     public var offersHint: Bool
     /// 「继续」要让开右边。
@@ -165,6 +167,7 @@ public enum QZShellPet {
         if !reduced { visit.move = move(kind, first: first, clockwise: clockwise) }
         if !room {
             visit.bubbleBottom = QZPetBubble.above(visit.line, base: base, replyBottom: replyBottom, layout: layout, scale: textScale)
+            visit.bubbleWidth = QZPetBubble.lowWidth(layout)
             if visit.bubbleBottom == nil { visit.line = "" }
         }
         return visit

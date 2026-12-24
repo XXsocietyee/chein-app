@@ -49,20 +49,20 @@ public struct QZPetBubble: Equatable, Sendable {
     }
 
     /// 答对。`low`：回应太长，它站到「继续」右边，话在它头顶、按钮上面，这是气泡下沿离屏幕底边多远。
-    static func right(low: Double?, spot: QZPetSpot) -> QZPetBubble {
+    static func right(low: Double?, spot: QZPetSpot, width: Double) -> QZPetBubble {
         var b = QZPetBubble()
         guard let low else { return b }
-        b.right = 22 / spot.scale - 26; b.bottom = (low - spot.bottom) / spot.scale; b.width = lowWidth; b.grow = 1 / spot.scale
+        b.right = 22 / spot.scale - 26; b.bottom = (low - spot.bottom) / spot.scale; b.width = width; b.grow = 1 / spot.scale
         b.padX = 13; b.padY = 6; b.round = 15; b.sharp = 4
         return b
     }
-    /// 390 宽的屏，右边留 35，左边留 28。
-    static let lowWidth = 327.0
+    /// 右边留 35，左边留 28；再宽的屏也不超过 327。
+    static func lowWidth(_ layout: QZShellLayout) -> Double { min(327, layout.width - 63) }
     /// 站在「继续」右边时气泡放多高：最好让开它举起来的手（离底 120），回应太近就往下让，最低也比按钮高 8（离底 104）。
     /// 一行放不下折成两行；还碰到回应就是 nil，不说。
     static func above(_ line: String, base: Double, replyBottom: Double?, layout: QZShellLayout, scale: Double) -> Double? {
         let k = min(1.3, max(1, scale)), size = 15 * k
-        let rows = QZText.wrap(line, lowWidth - 26, { $0.reduce(0.0) { $0 + ($1.isASCII ? 0.55 : 1.0) * size } }).count
+        let rows = QZText.wrap(line, lowWidth(layout) - 26, { $0.reduce(0.0) { $0 + ($1.isASCII ? 0.55 : 1.0) * size } }).count
         guard rows > 0, rows < 3 else { return nil }
         let height = Double(rows) * 21 * k + 12, most = layout.height - (replyBottom ?? 0) - 4 - height
         return most < base + 104 ? nil : min(base + 120, most)
@@ -73,7 +73,7 @@ public extension QZPetVisit {
     /// 它现在这句话的气泡。站的地方改了，跟着变。
     var bubble: QZPetBubble {
         switch entrance {
-        case .fromRight: .right(low: bubbleBottom, spot: spot)
+        case .fromRight: .right(low: bubbleBottom, spot: spot, width: bubbleWidth)
         case .fromBelow: .wrong(kind, isDot: isDot, spot: spot)
         }
     }
