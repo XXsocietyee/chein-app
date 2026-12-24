@@ -145,5 +145,12 @@ class ParticipantPickFollowsTests(unittest.TestCase):
         self.assertIn("func participantPickKeepsOnlyListedPeople()", tests)
 
 
+class SmallReviewTests(unittest.TestCase):
+    def test_choose_participant_in_english(self):
+        sheet = read(SHEET)
+        self.assertIn('PlayCloseCopy.text("选择参与人", "Choose participant", locale)', sheet)
+        self.assertNotIn('PlayCloseCopy.text("选择参与人", "Add participant", locale)', sheet)
+
+
 if __name__ == "__main__":
     unittest.main()

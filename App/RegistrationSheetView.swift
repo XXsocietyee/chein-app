@@ -969,7 +969,7 @@ struct RegistrationSheetView: View {
         if let row = selectedParticipantRow {
             L11LivePersonRow(name: row.fullName, phone: Self.maskedPhone(row.mobilePhone), action: openParticipantSheet)
         } else {
-            L11LiveAddRow(PlayCloseCopy.text("选择参与人", "Add participant", locale), action: openParticipantSheet)
+            L11LiveAddRow(PlayCloseCopy.text("选择参与人", "Choose participant", locale), action: openParticipantSheet)
         }
     }
 
