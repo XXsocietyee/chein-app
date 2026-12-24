@@ -2,7 +2,7 @@
 
 L20Play: inside a stack the native pages push (`pushing`), the drawn back steps aside on a push, an overlay holds the
 swipe. L16Growth: the lane's first page has the pushed pages' swipe gate. L03RoamLive: a first page that another lane
-pushed keeps the system back. L05Journey: the open stamp and the Christmas flip card hold the swipe.
+pushed keeps the system back. L05Journey: the open stamp and the Christmas city flip card hold the swipe.
 """
 import pathlib
 import unittest
