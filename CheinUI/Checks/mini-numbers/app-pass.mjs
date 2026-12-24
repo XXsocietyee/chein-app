@@ -61,11 +61,11 @@ export function shut(k, t, C) {
 }
 /* ---------- Logic/SRPassportLayout.swift，清点那两页（位置不含随机的歪度） ---------- */
 /* Logic/SRPassportTally.swift：几拍、每样几时落、标题数到几 */
-export const SHOWS = 1440, LATEST = 1210, MOST = 4;
+export const SHOWS = 1440, LATEST = 1210, MOST = 12;
 export function beatsOf(n, clues, items, dice) {
   const pace = min(110, 620 / max(1, n)), things = min(MOST, items), beats = n ? [['stop', 0, n, pace]] : [], row = (a, k, d) => Array.from({length: k}, (_, i) => a + i * d); let at = n * pace + 130;
   const groups = [clues, things, dice].filter(v => v > 0).length, step = max(150, (SHOWS - at) / max(1, groups)), beat = (kind, count) => { const s = at; beats.push([kind, s, count, min(90, step / 2 / count)]); at += step; return s; };
-  const o = {beats, stops: row(0, n, pace), clue: clues ? beat('clue', clues) : null, items: things ? row(beat('item', things), things, 80) : [], dice: dice ? row(beat('die', dice), dice, 80) : []}, last = max(0, ...o.stops, ...o.items, ...o.dice, o.clue ?? 0);
+  const o = {beats, stops: row(0, n, pace), clue: clues ? beat('clue', clues) : null, items: things ? row(beat('item', things), things, min(80, 240 / max(1, things - 1))) : [], dice: dice ? row(beat('die', dice), dice, 80) : []}, last = max(0, ...o.stops, ...o.items, ...o.dice, o.clue ?? 0);
   if (last > LATEST) { const k = LATEST / last; for (const q of ['stops', 'items', 'dice']) o[q] = o[q].map(v => v * k); if (o.clue != null) o.clue *= k; o.beats = beats.map(([a, b, c, d]) => [a, b * k, c, d * k]); }
   return o;
 }
@@ -78,9 +78,10 @@ export const stations = (walked, total) => (total > 0 ? `第 ${min(total, max(0,
 export const gate = isSealed => { let held = false, passed = isSealed, pressed = null; return {get held() { return held; }, get passed() { return passed; }, step(next) { if (passed || next < T.pass.ms) return next; held = true; return T.pass.ms; }, press(now) { if (!held) return false; held = false; passed = true; pressed = now; return true; }, mayLeave: now => pressed == null || now - pressed >= .6}; };
 export function tally(n, clues, items, dice, w, h) {
   const pad = Math.round(w * .055), W = w - pad * 2, H = h - pad * 2, when = beatsOf(n, clues, items, dice), all = [], put = (id, a, b, x, y, at) => all.push({id, w: a, h: b, x, y, at});
-  if (n) { const big = n > 2, r = big ? n - 1 : n, gap = 9, bw = big ? min(H / 1.2, W * (n > 6 ? .36 : .44)) : 0, left = W - (big ? bw + gap * 1.8 : 0); let best = [-1]; for (let c = 1; c <= r; c++) { const q = Math.ceil(r / c), a = min((left - gap * (c - 1)) / c, (H - gap * (q - 1)) / q / 1.2, W * .3); if (a > best[0]) best = [a, c, q]; }
+  if (n && !items) { const big = n > 2, r = big ? n - 1 : n, gap = 9, bw = big ? min(H / 1.2, W * (n > 6 ? .36 : .44)) : 0, left = W - (big ? bw + gap * 1.8 : 0); let best = [-1]; for (let c = 1; c <= r; c++) { const q = Math.ceil(r / c), a = min((left - gap * (c - 1)) / c, (H - gap * (q - 1)) / q / 1.2, W * .3); if (a > best[0]) best = [a, c, q]; }
     const [a, c, q] = best, bh = bw * 1.2, tall = q * a * 1.2 + (q - 1) * gap, bot = pad + H - max(0, (H - max(bh, tall)) / 2), gx = c > 1 ? min(gap * 1.6, (left - c * a) / (c - 1)) : 0, wide = c * a + (c - 1) * gx, x0 = pad + (big ? max(0, W - wide - bw - gap * 1.8) : W - wide) / 2; for (let i = 0; i < r; i++) { const u = q - 1 - Math.floor(i / c); put('stop-' + i, a, a * 1.2, x0 + (i % c) * (a + gx), bot - (u + 1) * a * 1.2 - u * gap, when.stops[i]); } if (big) put('stop-' + (n - 1), bw, bh, x0 + wide + gap * 1.8, bot - bh, when.stops[n - 1]); }
-  const m = min(MOST, items); if (m) { const k = [1, .78, .68, .6], tot = k.slice(0, m).reduce((a, b) => a + b, 0), gaps = -4 * (m - 1), one = min(dice ? H * .64 : H, (W - gaps) / tot); let x = pad + max(0, W - one * tot - gaps) / 2; for (let i = 0; i < m; i++) { const z = one * k[i]; put('item-' + i, z, z, x, h - pad - z * .95, when.items[i]); x += z - 4; } }
+  /* 上页有东西就只放东西，照 SRPassportPlaces.items：有图的是方的 */
+  const m = min(MOST, items); if (m) { const gap = w * .025, wide = w - w * .11, high = h - w * .11; let best = [0]; for (let c = 1; c <= m; c++) { const q = Math.ceil(m / c), z = min((wide - gap * (c - 1)) / c, (high - gap * (q - 1)) / q); if (z > best[0] + .001) best = [z, c, q]; } const [z, c, q] = best, long = min((wide - gap * (c - 1)) / c, z * 1.5); for (let i = 0; i < m; i++) { const row = Math.floor(i / c), here = min(c, m - row * c), all_ = here * long + (here - 1) * gap; put('item-' + i, z, z, (w - all_) / 2 + i % c * (long + gap) + (long - z) / 2, w * .055 + (high - q * z - (q - 1) * gap) / 2 + row * (z + gap), when.items[i]); } }
   return all;
 }
 /* ---------- Route/Logic/SRRouteClock.swift ---------- */

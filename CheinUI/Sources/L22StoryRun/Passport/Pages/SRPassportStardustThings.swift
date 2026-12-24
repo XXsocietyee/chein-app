@@ -49,16 +49,13 @@ enum SRPassportStardustThings {
         Kit.fill(c, Kit.ring(x, y, r * 0.26), Kit.rgb(20, 24, 56, 0.72))
     }
 
-    /// 道具蚀在深色板上，亮的地方是银；没有图就刻名字。
+    /// 道具蚀在深色板上，亮的地方是银。没有图的走 label。
     static func etch(_ c: CGContext, _ item: SRPassportContent.Item, _ r: CGRect, _ scale: Double) {
         Kit.keep(c) {
             c.clip(to: r)
             c.drawRadialGradient(Kit.gradient([(0, Kit.rgb(39, 51, 110)), (1, Kit.rgb(13, 18, 50))]), startCenter: CGPoint(x: r.minX + r.width * 0.4, y: r.minY + r.height * 0.35), startRadius: 0,
                                  endCenter: CGPoint(x: r.midX, y: r.midY), endRadius: r.width * 0.8, options: .drawsAfterEndLocation)
-            guard let picture = item.picture else {
-                Kit.block(c, item.name, Double(r.midX), Double(r.midY), Double(r.width) * 0.2, least: Double(r.width) * 0.12, .semibold, Kit.rgb(244, 248, 255), max: Double(r.width) * 0.84, lines: 4, align: 0.5)
-                return
-            }
+            guard let picture = item.picture else { return }
             let side = Double(min(r.width, r.height)) * 1.22 * 0.76, k = side / Double(max(picture.width, picture.height)), art = Kit.canvas(side, side, scale)
             let w = Double(picture.width) * k, h = Double(picture.height) * k
             Kit.picture(art, picture, CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
@@ -78,35 +75,39 @@ enum SRPassportStardustThings {
         }
     }
 
-    /// 清点下面那页的上半：一条刻字的银板和掷出的点数。下半留给道具。
-    static func found(_ c: CGContext, _ t: SRPassportContent, _ W: Double, _ H: Double, _ scale: Double, _ seed: Int) {
-        let p = W * 0.05, w = W - p * 2, h = H - p * 2, tall = h * (t.items.isEmpty ? 0.7 : 0.345), dice = Kit.rng(seed + 41)
-        // 没掷过骰子时道具会占满整页，只有四样以上才空得出上半
-        let hasStrip = !t.echo.isEmpty && (!t.dice.isEmpty || t.items.isEmpty || t.items.count > 3), wide = t.dice.isEmpty ? w : w * 0.60, z = W * 0.036
-        if hasStrip {
+    /// 没有图的东西：一枚银铭牌，左边一颗钉，名字刻全。
+    static func label(_ name: String, _ size: CGSize, _ W: Double, _ scale: Double, _ seed: Int) -> CGImage {
+        let w = Double(size.width), h = Double(size.height), c = Kit.canvas(w, h, scale), b = SRPassportPlaces.label(width: w, height: h), low = SRPassportBox(x: b.x, y: b.y + 0.7, width: b.width, height: b.height)
+        silver(c, w, h, W * 0.012, 0.5, scale, seed, [0xE3E8F3, 0xBCC4D7, 0xEEF1F8, 0xB1B9CF, 0xD5DBE9])
+        Kit.stroke(c, CGPath(roundedRect: CGRect(x: W * 0.007, y: W * 0.007, width: w - W * 0.014, height: h - W * 0.014), cornerWidth: W * 0.007, cornerHeight: W * 0.007, transform: nil), Kit.rgb(22, 29, 72, 0.4), 0.6)
+        Kit.lines(c, name, low, h * 0.28, .semibold, Kit.rgb(255, 255, 255, 0.8), align: 0.5)
+        Kit.lines(c, name, b, h * 0.28, .semibold, Kit.rgb(22, 29, 72), align: 0.5)
+        pin(c, w * 0.08, h / 2, min(W * 0.016, w * 0.05), scale)
+        return c.makeImage()!
+    }
+
+    /// 清点下面那页：最后一条线索刻在银条上，旁边是掷出的点数。结局那句话印在纸里，不在这一层。
+    static func found(_ c: CGContext, _ t: SRPassportContent, _ g: SRPassportNotes, _ W: Double, _ scale: Double, _ seed: Int) {
+        let dice = Kit.rng(seed + 41), z = W * 0.036
+        if let b = g.slip {
+            let set = SRPassportPlaces.rows(t.clue, width: b.width - z * 3.7, height: b.height - W * 0.05, most: W * (g.dice.isEmpty ? 0.05 : 0.040), lead: 1.45), lead = set.size * 1.45, tall = min(b.height, max(W * 0.12, Double(set.rows.count) * lead + W * 0.05))
             Kit.keep(c) {
-                c.translateBy(x: p + wide / 2, y: p + tall / 2); c.rotate(by: -0.7 * .pi / 180)
-                Kit.keep(c) { Kit.lift(c, 3, scale); c.setFillColor(Kit.rgb(188, 196, 215)); c.fill(CGRect(x: -wide / 2, y: -tall / 2, width: wide, height: tall)) }
+                c.translateBy(x: b.midX, y: b.midY); c.rotate(by: -0.7 * .pi / 180)
+                Kit.keep(c) { Kit.lift(c, 3, scale); c.setFillColor(Kit.rgb(188, 196, 215)); c.fill(CGRect(x: -b.width / 2, y: -tall / 2, width: b.width, height: tall)) }
                 Kit.keep(c) {
-                    c.translateBy(x: -wide / 2, y: -tall / 2)
-                    silver(c, wide, tall, 3, 0.5, scale, seed + 9, [0xE3E8F3, 0xBCC4D7, 0xEEF1F8, 0xB1B9CF, 0xD5DBE9])
-                    let room = wide - z * 3.7, f = Kit.fit(t.echo, W * 0.040, least: W * 0.028, .semibold, max: room, lines: max(2, Int(tall / (W * 0.034)))), lead = min(f.size * 1.45, (tall - 8) / Double(f.rows.count))
-                    for (i, row) in f.rows.enumerated() {
-                        let y = tall / 2 + (Double(i) - Double(f.rows.count - 1) / 2) * lead
-                        Kit.write(c, row, wide / 2, y + 0.7, f.size, .semibold, Kit.rgb(255, 255, 255, 0.8), align: 0.5)
-                        Kit.write(c, row, wide / 2, y, f.size, .semibold, Kit.rgb(22, 29, 72), align: 0.5)
+                    c.translateBy(x: -b.width / 2, y: -tall / 2)
+                    silver(c, b.width, tall, 3, 0.5, scale, seed + 9, [0xE3E8F3, 0xBCC4D7, 0xEEF1F8, 0xB1B9CF, 0xD5DBE9])
+                    for (i, row) in set.rows.enumerated() {
+                        let y = tall / 2 + (Double(i) - Double(set.rows.count - 1) / 2) * lead
+                        Kit.write(c, row, b.width / 2, y + 0.7, set.size, .semibold, Kit.rgb(255, 255, 255, 0.8), align: 0.5)
+                        Kit.write(c, row, b.width / 2, y, set.size, .semibold, Kit.rgb(22, 29, 72), align: 0.5)
                     }
                 }
-                for side in [-1.0, 1] { pin(c, side * (wide / 2 - z * 0.95), 0, z / 2, scale) }
+                for side in [-1.0, 1] { pin(c, side * (b.width / 2 - z * 0.95), 0, z / 2, scale) }
             }
         }
-        let n = Double(t.dice.count), room = hasStrip ? w * 0.355 : w, x0 = hasStrip ? p + w * 0.645 : p, g = min(tall, room / max(1, n))
-        for (i, v) in t.dice.enumerated() {
-            Kit.keep(c) {
-                c.translateBy(x: x0 + room * (Double(i) + 0.5) / n, y: p + tall / 2 + (hasStrip ? (i % 2 == 1 ? 1 : -1) * min(tall * 0.13, (tall - g) / 2) : 0))
-                c.rotate(by: (dice() - 0.5) * 14 * .pi / 180)
-                hexagon(c, g, v)
-            }
+        for (i, b) in g.dice.enumerated() {
+            Kit.keep(c) { c.translateBy(x: b.midX, y: b.midY); c.rotate(by: (dice() - 0.5) * 14 * .pi / 180); hexagon(c, b.width, t.dice[i]) }
         }
     }
 

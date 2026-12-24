@@ -70,6 +70,9 @@ public struct StoryRunView: View {
     @State private var isReading = false
     /// 护照里写什么，结局一出来就开始备。
     @State private var passport: SRPassportContent?
+    /// 护照上的图到了几张、内容写过几版。
+    @State private var passportPictures: [URL: CGImage] = [:]
+    @State private var passportLate = 0
     /// 护照合上了，票夹那一屏正盖回来。
     @State private var isGoingHome = false
     /// 第一章的封面正在淡出；故事已经在它底下。
@@ -129,7 +132,7 @@ public struct StoryRunView: View {
 
     public var body: some View {
         guided
-        .task(id: isEnded) { await pack() }
+        .task(id: isEnded ? (page.tools == nil ? 1 : 2) : 0) { await pack() }
         .onChange(of: host.seen) { _, seen in if run != nil, seen != .init(), let placeScope { StorySeenDefaults().save(seen, placeScope) } }
         .onAppear { posts.isHere = true; if store.snapshot != .off { net.start() } }
         .onChange(of: store.snapshot == .off, initial: true) { _, isPlain in if isPlain { net.stop() } else { net.start() } }
@@ -185,9 +188,24 @@ public struct StoryRunView: View {
         .ignoresSafeArea().transition(.opacity)
     }
     private func pack() async {
-        guard isEnded, passport == nil else { return }
+        guard isEnded else { return }
+        // 从票夹重开时背包那一份还在路上：它一到这里会重来一遍；等两秒还没有，就先写别的
+        if page.tools == nil { try? await Task.sleep(for: .seconds(2)) }
+        guard !Task.isCancelled else { return }
         let still = StoryPassport.draw(StoryHostPetFrame(pets: pets, sheet: PetSheet(pet, .cheer, .stage), reduced: true).frame(width: 110))
-        passport = await StoryPassport.content(page, run, ending: ending, spot: { source.radar($0)?.stop }, pet: still)
+        func write() {
+            passportLate += 1
+            passport = StoryPassport.content(page, run, ending: ending, spot: { source.radar($0)?.stop }, pet: still, cover: launch?.input.cover, pictures: passportPictures, late: passportLate)
+        }
+        write()
+        // 图来得密的时候攒一攒再换，不一张重画一遍
+        var last = Date.now, isBehind = false
+        await StoryPassport.pictures(page, run, but: Set(passportPictures.keys)) { url, image in
+            passportPictures[url] = image; isBehind = true
+            guard Date.now.timeIntervalSince(last) > 0.6 else { return }
+            write(); last = .now; isBehind = false
+        }
+        if isBehind, !Task.isCancelled { write() }
     }
 
     private var isEnded: Bool { [.ending, .road, .passport].contains(host.stage) }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 会动的小东西摆在哪：两张照片、一张贴纸在印的上一面；清点那两页是走过的站和收到的东西。照 book.js 的 SHOT、PETS 和 tally.js。
+/// 会动的小东西摆在哪：两张照片、一张贴纸在印的上一面；清点的上页是背包里的东西，一件没有就是走过的站。照 book.js 的 SHOT、PETS 和 tally.js。
 struct SRPassportThing: Equatable {
     enum Kind: Equatable { case photo(Int), sticker, stop(Int), item(Int) }
     var kind: Kind, spread: Int, isLow: Bool
@@ -41,10 +41,11 @@ enum SRPassportLayout {
         return all
     }
 
-    /// 清点：上页最后一站放大压住右边，其余排成一格格，跟它同一条底边；下页一条底边，第一件最大。
-    /// 掷出的点数印在下页上半，有骰子东西就只占下面六成多。每样几时落由 SRPassportTally 算。
-    static func tally(stops n: Int, clues: Int, items: Int, dice: Int, width w: Double, height: Double) -> [SRPassportThing] {
-        let pad = (w * 0.055).rounded(), W = w - pad * 2, H = height - pad * 2, times = SRPassportTally(stops: n, clues: clues, items: items, dice: dice), spread = SRPassportScript.last
+    /// 清点的上页。有东西就排成几格，named 是没有图、只写名字的那几件，签可以宽一点；一件都没有就放各站的图：最后一站放大压住右边，其余排成一格格，跟它同一条底边。
+    /// 图也一张没有（hasImages 是假的）就什么都不放，那一页印着走过的那条线。下页的纸条、点数、那句话印在页上，不在这里。每样几时落由 SRPassportTally 算。
+    static func tally(stops total: Int, hasImages: Bool, clues: Int, items: Int, named: Set<Int> = [], dice: Int, width w: Double, height: Double) -> [SRPassportThing] {
+        let n = items == 0 && hasImages ? total : 0
+        let pad = (w * 0.055).rounded(), W = w - pad * 2, H = height - pad * 2, times = SRPassportTally(stops: total, clues: clues, items: items, dice: dice), spread = SRPassportScript.last
         var random = DGRandom(seed: 41), all: [SRPassportThing] = []
         func roll() -> Double { Double.random(in: 0..<1, using: &random) }
         func put(_ kind: SRPassportThing.Kind, _ isLow: Bool, _ a: Double, _ b: Double, _ x: Double, _ y: Double, _ turn: Double, _ at: Double) {
@@ -68,16 +69,10 @@ enum SRPassportLayout {
             }
             if isBig { put(.stop(n - 1), false, bw, bh, x0 + wide + gap * 1.8, bottom - bh, 1.4, times.stops[n - 1]) }
         }
-        let count = min(SRPassportTally.most, items)
-        if count > 0 {
-            let size = [1, 0.78, 0.68, 0.6], total = size.prefix(count).reduce(0, +), gap = -4.0, gaps = gap * Double(count - 1)
-            let one = min(dice > 0 ? H * 0.64 : H, (W - gaps) / total)
-            var x = pad + max(0, W - one * total - gaps) / 2
-            for i in 0..<count {
-                let z = one * size[i]
-                put(.item(i), true, z, z, x, height - pad - z * 0.95, (i % 2 == 0 ? -1 : 1) * (1 + roll() * 2), times.items[i])
-                x += z + gap
-            }
+        let boxes = SRPassportPlaces.items(min(SRPassportTally.most, items), width: w, height: height)
+        for (i, b) in boxes.enumerated() {
+            let wide = named.contains(i) ? b.width : b.height
+            put(.item(i), false, wide, b.height, b.midX - wide / 2, b.y, (roll() - 0.5) * 3, times.items[i])
         }
         return all
     }

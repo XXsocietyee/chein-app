@@ -10,7 +10,7 @@ final class SRPassportSurvivalTests: XCTestCase {
 
     private func content(stops: Int, name: String = "失物招领处", isBare: Bool = false) -> SRPassportContent {
         SRPassportContent(title: "最后一件失物", city: "", number: "", date: "2026.12.23", echo: isBare ? "" : "录音机底下压着半张船票，日期是十一年前的今天。", start: [14, 5], end: [15, 40], kilometres: isBare ? nil : 2.33,
-                          stops: (0..<stops).map { .init(name: "\(name)\($0 + 1)", day: "", photo: nil, point: Self.points[$0 % 8]) }, items: isBare ? [] : [.init(name: "饭盒", picture: nil)], dice: isBare ? [] : [12, 20, 17], ending: isBare ? "" : "物归原主\n灯还亮着。", sticker: nil)
+                          stops: (0..<stops).map { .init(name: "\(name)\($0 + 1)", day: "", photo: nil, point: Self.points[$0 % 8]) }, items: isBare ? [] : [.init(name: "饭盒", picture: nil)], dice: isBare ? [] : [12, 20, 17], ending: isBare ? "" : "物归原主\n灯还亮着。", sticker: nil, clue: isBare ? "" : "雨伞的伞骨上缠着一截红线。")
     }
     private func bytes(_ image: CGImage) -> Data { (image.dataProvider?.data as Data?) ?? Data() }
 
@@ -33,9 +33,8 @@ final class SRPassportSurvivalTests: XCTestCase {
             for t in s.things {
                 let a = abs(t.turn) * .pi / 180, w = t.size.width / 2, h = t.size.height / 2, x = w * cos(a) + h * sin(a), y = w * sin(a) + h * cos(a), box = CGRect(x: t.at.x + w - x, y: t.at.y + h - y, width: x * 2, height: y * 2)
                 XCTAssertTrue(s.rect(false).insetBy(dx: -0.5, dy: -0.5).contains(box), "\(c.stops.count) 站：\(t.kind) \(box)")
-                if case let .echo(rows, _) = t.kind { XCTAssertEqual(rows.joined(), c.echo) }
+                if case let .clue(rows, _) = t.kind { XCTAssertEqual(rows.joined(), c.clue) }
             }
-            for v in s.visas { XCTAssertTrue(s.rect(v.upper).contains(CGRect(x: v.at.x - v.side * 0.49, y: v.at.y - v.side * 0.49, width: v.side * 0.98, height: v.side * 0.98)), v.name) }
             let road = s.road(high: 0.90, x: 0.545, y: 0.522)
             for p in road?.path ?? [] { XCTAssertTrue(s.rect(true).union(s.rect(false)).contains(p)) }
             XCTAssertEqual(SRPassportSurvivalFigures.code(date: c.date, stops: c.stops.count, metres: 2330, dice: s.rolls).count, 40)

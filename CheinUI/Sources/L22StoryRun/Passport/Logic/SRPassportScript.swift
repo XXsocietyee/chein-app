@@ -56,13 +56,8 @@ struct SRPassportScript {
     typealias T = SRPassportTimes
     let look: DGLook, camera: SRPassportCamera
 
-    /// 跨页的号：前面六张是负的，0 是照片和印，1、2 是翻过去的空页，3 是清点。
+    /// 跨页的号：开场连翻的六张是负的，0 是照片和印，1、2 是盖完章翻过去的两张，3 是清点。哪个号是哪一面由 SRPassportBook 定。
     static let first = -T.Pass.flips.count, last = T.Tally.flips.count
-    /// 一个跨页的上页或下页是第几面。中间那两页没给就用最后一页垫着。
-    static func face(_ spread: Int, low: Bool, count: Int) -> Int {
-        let start = spread >= last ? count - 2 : min((spread - first) * 2, count - 2)
-        return max(0, start + (low ? 1 : 0))
-    }
     /// 硬卡片，翻的时候不弯。
     var isStiff: Bool { look == .cyber }
     private var page: (width: Double, height: Double) { (camera.width, camera.height) }
@@ -298,7 +293,9 @@ struct SRPassportScript {
     /// 停住归手翻的时候：纸在哪由手说了算，光和背景照停稳的样子。
     func held(_ hand: SRPassportHand) -> SRPassportPose {
         var p = rest
-        p.lid += hand.book; p.leaves = hand.shown; p.low = hand.low; p.tally = .infinity
+        p.lid += hand.book; p.leaves = hand.shown; p.low = hand.low; p.top = hand.spreads[0]; p.tally = .infinity
+        // 停在盖章那一页：它就是上片那一面，照片照旧贴在上片上
+        if let done = p.leaves.first, done.isResting, done.back == 0 { p.top = 0; p.leaves.removeFirst() }
         return p
     }
 

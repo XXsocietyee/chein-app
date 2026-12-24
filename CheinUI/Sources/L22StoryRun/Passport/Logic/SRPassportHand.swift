@@ -1,7 +1,7 @@
 import Foundation
 
 /// 停住以后手来翻：每张纸现在几度、弯多少，手指碰到哪。照 book-hand.js。
-/// 网页停下来时只有两个跨页：照片和印、清点。第 i 张纸后面是第 i+1 个跨页；最后还有一张空的，翻到头时只掀起一点。
+/// 从第一站一直翻到清点。第 i 张纸后面是第 i+1 个跨页；最后还有一张，翻到头时只掀起一点。
 struct SRPassportHand {
     typealias E = SRPassportEase
     struct Sheet {
@@ -19,10 +19,12 @@ struct SRPassportHand {
         var reach: Double { sheetY + (y - sheetY) * gain }
     }
     static let top = SRPassportCamera.top, slop = 8.0, fast = 380.0
-    /// 每一页是哪个跨页。
-    static let spreads = [0, SRPassportScript.last]
 
+    /// 每一页是哪个跨页。
+    let spreads: [Int]
     let camera: SRPassportCamera, isStiff: Bool
+    /// 要合上了，从这一页连着后面的几张一把翻到最后；平时没有。
+    private var skip: Int?
     private(set) var sheets: [Sheet]
     /// 第一页还往前翻：没有纸可翻，整本上片掀起来一点再落回去。
     private(set) var book = 0.0
@@ -31,9 +33,11 @@ struct SRPassportHand {
     /// 这一格里落平了几张、多重（0～1），看过就清。
     private(set) var landings: [Double] = []
 
-    init(camera: SRPassportCamera, isStiff: Bool, page: Int = 1) {
-        self.camera = camera; self.isStiff = isStiff
-        sheets = Self.spreads.indices.map { i in Sheet(turn: i < page ? Self.top : 0, goal: i < page ? Self.top : 0) }
+    /// page 不给就停在最后一页。
+    init(camera: SRPassportCamera, isStiff: Bool, spreads: [Int] = [0, SRPassportScript.last], page start: Int? = nil) {
+        let page = start ?? spreads.count - 1
+        self.camera = camera; self.isStiff = isStiff; self.spreads = spreads
+        sheets = spreads.indices.map { i in Sheet(turn: i < page ? Self.top : 0, goal: i < page ? Self.top : 0) }
     }
 
     private var end: Int { sheets.count - 1 }
@@ -46,19 +50,19 @@ struct SRPassportHand {
 
     private func leaf(_ i: Int) -> SRPassportLeaf {
         let q = sheets[i], isDone = q.turn >= Self.top - 1e-3 && !q.isMoving
-        return SRPassportLeaf(front: Self.spreads[i], back: i < end ? Self.spreads[i + 1] : Self.spreads[i], turn: q.turn, bend: isStiff ? 0 : SRPassportLeaf.bend(q.bend, turn: q.turn), twist: q.twist, isResting: isDone)
+        return SRPassportLeaf(front: spreads[i], back: i < end ? spreads[skip == i ? end : i + 1] : spreads[i], turn: q.turn, bend: isStiff ? 0 : SRPassportLeaf.bend(q.bend, turn: q.turn), twist: q.twist, isResting: isDone)
     }
     private func isUp(_ q: Sheet) -> Bool { q.isMoving && q.turn > 0.02 }
     var shown: [SRPassportLeaf] {
         let up = sheets.indices.filter { isUp(sheets[$0]) }
         var all: [SRPassportLeaf] = []
-        if let done = sheets[..<end].indices.last(where: { sheets[$0].turn >= Self.top - 1e-3 && !sheets[$0].isMoving }) { all = [leaf(done)] }
+        if let done = sheets[..<(skip ?? end)].indices.last(where: { sheets[$0].turn >= Self.top - 1e-3 && !sheets[$0].isMoving }) { all = [leaf(done)] }
         all += up.filter { sheets[$0].turn >= 90 }.map(leaf)
         all += up.filter { sheets[$0].turn < 90 }.reversed().map(leaf)
         return all
     }
     /// 底下露着的是哪个跨页。
-    var low: Int { Self.spreads[sheets.firstIndex { $0.turn <= 0.02 && !isUp($0) } ?? end] }
+    var low: Int { spreads[sheets.firstIndex { $0.turn <= 0.02 && !isUp($0) } ?? end] }
 
     // MARK: 手指
 
@@ -162,6 +166,15 @@ struct SRPassportHand {
         guard let i = pick(way), i < end else { return }
         sheets[i] = Sheet(turn: way > 0 ? Self.top : 0, goal: way > 0 ? Self.top : 0)
     }
+    /// 要合上了：从停着的这一页一把翻到最后一页，和翻一张一样久。
+    mutating func finish(long: Double) {
+        let i = page
+        guard i < end, !isBusy else { return }
+        for k in i..<end { sheets[k] = Sheet(turn: k == i ? 0 : Self.top, goal: Self.top) }
+        sheets[i].run = (0, 0, 1, long); skip = i
+    }
+    /// 手指还按着。
+    var isTouched: Bool { finger != nil }
     /// 要合上了：手里的放下，半空的落完。
     mutating func release() { if finger != nil { up(y: 0, at: .infinity, isCancelled: true) } }
 
@@ -211,5 +224,6 @@ struct SRPassportHand {
     private mutating func land(_ q: inout Sheet, _ i: Int) {
         if i < end { landings.append(E.clamp(abs(q.speed) / 700)) }
         q = Sheet(turn: q.goal, goal: q.goal)
+        if skip == i { skip = nil }
     }
 }

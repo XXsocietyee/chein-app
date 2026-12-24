@@ -19,13 +19,9 @@ enum SRPassportPaperThings {
         let w = Double(size.width), h = Double(size.height), c = Kit.canvas(w, h, scale), stop = t.stops[index], dice = Kit.rng(seed + index * 31), e = w * 0.1
         let isFull = index == t.stops.count - 1 && w > 118, r = CGRect(x: e, y: e, width: w - e * 2, height: h - e * 2 - (isFull ? h * 0.13 : 0))
         c.setFillColor(Kit.rgb(243, 234, 212)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        if let photo = stop.photo { Kit.photo(c, photo, r) } else { Kit.nameCard(c, stop.name, r, index, paper: true) }
+        if let photo = stop.image { Kit.photo(c, photo, r) } else { Kit.nameCard(c, stop.name, r, index, paper: true) }
         c.setFillColor(Kit.rgb(196, 150, 84, 0.2)); c.fill(r)
-        let noise = Kit.Noise(dice, 128), bytes = c.data!.assumingMemoryBound(to: UInt8.self), row = c.bytesPerRow
-        Kit.shade(c) { x, y in
-            let at = y * row + x * 4, u = Double(x), v = Double(y), k = (noise(u * 0.8, v * 0.11) + noise(u * 0.13, v * 0.8) - 1) * 15 + (SRPassportStardustInk.hash(u, v) - 0.5) * 7
-            return SIMD4((Tone(Double(bytes[at]), Double(bytes[at + 1]), Double(bytes[at + 2])) + Tone(repeating: k)) / 255, 1)
-        }
+        grain(c, dice)
         if isFull {
             let y = h - e - h * 0.058, z = h * 0.062, ink = Kit.rgb(74, 42, 32), number = String(index + 1), room = w - e * 2 - Kit.width(number, z, .serif) - z * 0.6
             Kit.write(c, number, w - e, y, z, .serif, ink, align: 1)
@@ -36,6 +32,46 @@ enum SRPassportPaperThings {
         let across = 11, down = Int((11 * h / w).rounded()), hole = w / 11 * 0.29
         for i in 0...across { for y in [0, h] { Kit.fill(c, Kit.ring(Double(i) * w / Double(across), y, hole), Kit.rgb(0, 0, 0)) } }
         for i in 0...down { for x in [0, w] { Kit.fill(c, Kit.ring(x, Double(i) * h / Double(down), hole), Kit.rgb(0, 0, 0)) } }
+        return c.makeImage()!
+    }
+
+    /// 没有图的那一站：一枚把站名印满的大邮票，四边打孔。
+    static func postage(_ name: String, _ size: CGSize, _ W: Double, _ scale: Double, _ seed: Int, _ index: Int) -> CGImage {
+        let w = Double(size.width), h = Double(size.height), c = Kit.canvas(w, h, scale), e = W * 0.026, r = CGRect(x: e, y: e, width: w - e * 2, height: h - e * 2), dice = Kit.rng(seed)
+        c.setFillColor(Kit.rgb(243, 234, 212)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        Kit.nameCard(c, name, r, index, paper: true)
+        Kit.stroke(c, CGPath(rect: r, transform: nil), Kit.rgb(74, 42, 32, 0.45), 0.6)
+        grain(c, dice)
+        // 孔最后打，上面的颗粒才不会把孔填回去；四个角各是一个整孔
+        c.setBlendMode(.destinationOut)
+        let across = max(4, Int((w / (W * 0.03)).rounded())), down = max(4, Int((h / (W * 0.03)).rounded())), hole = W * 0.0088
+        for i in 0...across { for y in [0, h] { Kit.fill(c, Kit.ring(Double(i) * w / Double(across), y, hole), Kit.rgb(0, 0, 0)) } }
+        for i in 0...down { for x in [0, w] { Kit.fill(c, Kit.ring(x, Double(i) * h / Double(down), hole), Kit.rgb(0, 0, 0)) } }
+        return c.makeImage()!
+    }
+    /// 照纸的纹路抖一下深浅。
+    private static func grain(_ c: CGContext, _ dice: Kit.Dice) {
+        let noise = Kit.Noise(dice, 128), bytes = c.data!.assumingMemoryBound(to: UInt8.self), row = c.bytesPerRow
+        Kit.shade(c) { x, y in
+            let at = y * row + x * 4, u = Double(x), v = Double(y), k = (noise(u * 0.8, v * 0.11) + noise(u * 0.13, v * 0.8) - 1) * 15 + (SRPassportStardustInk.hash(u, v) - 0.5) * 7
+            return SIMD4((Tone(Double(bytes[at]), Double(bytes[at + 1]), Double(bytes[at + 2])) + Tone(repeating: k)) / 255, 1)
+        }
+    }
+
+    /// 没有图的东西：一枚牛皮纸吊牌，切掉两个角，孔里穿着线，名字用楷体写全。
+    static func label(_ name: String, _ size: CGSize, _ scale: Double, _ seed: Int) -> CGImage {
+        let w = Double(size.width), h = Double(size.height), c = Kit.canvas(w, h, scale), q = h * 0.2, x = w * 0.075, brown = Kit.rgb(96, 62, 34)
+        let edge = Kit.line([CGPoint(x: q, y: 0), CGPoint(x: w, y: 0), CGPoint(x: w, y: h), CGPoint(x: q, y: h), CGPoint(x: 0, y: h - q), CGPoint(x: 0, y: q)], closed: true)
+        c.setFillColor(Kit.rgb(226, 203, 160)); c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        grain(c, Kit.rng(Kit.seed(name) &+ seed))
+        Kit.stroke(c, edge, brown.copy(alpha: 0.6)!, max(1, h * 0.025))
+        Kit.lines(c, name, SRPassportPlaces.label(width: w, height: h), h * 0.28, .kai, Kit.rgb(52, 34, 20), align: 0.5)
+        Kit.keep(c) {
+            let outside = CGMutablePath()
+            outside.addRect(CGRect(x: -1, y: -1, width: w + 2, height: h + 2)); outside.addPath(edge)
+            c.setBlendMode(.destinationOut); Kit.fill(c, outside, Kit.rgb(0, 0, 0), evenOdd: true); Kit.fill(c, Kit.ring(x, h / 2, h * 0.055), Kit.rgb(0, 0, 0))
+        }
+        Kit.stroke(c, Kit.ring(x, h / 2, h * 0.075), brown, max(0.8, h * 0.03))
         return c.makeImage()!
     }
 
@@ -54,7 +90,7 @@ enum SRPassportPaperThings {
         return c
     }
 
-    /// 道具是薄纸上的铅笔拓印：轮廓磨得重，外面一圈留白。没有图就写名字。
+    /// 道具是薄纸上的铅笔拓印：轮廓磨得重，外面一圈留白。没有图的走 label。
     static func rubbing(_ item: SRPassportContent.Item, _ side: Double, _ scale: Double, _ seed: Int) -> CGImage {
         let dice = Kit.rng(Kit.seed(item.name) &+ seed), c = scrap(side, side * 0.9, side * 0.86, 1, scale, dice), n = c.width, shape = Kit.alpha(c), art = Kit.canvas(side, side, scale)
         if let picture = item.picture {
@@ -85,41 +121,34 @@ enum SRPassportPaperThings {
             let mark = Kit.smooth(-0.16, 0.16, tone - (grain + strokes) * 0.506 - 0.02)
             let inside = min(fx - 0.05, 0.95 - fx, (fy - 0.07) * 1.1, (0.93 - fy) * 1.1), edge = Kit.smooth(0, 0.1, inside + (strokes - 0.5) * 0.13 + (press - 0.5) * 0.05)
             let paper = Tone(234, 226, 204) * (0.93 + fibre * 0.1 - Kit.smooth(0.6, 1, big) * 0.05), pencil = min(0.88, max(0, mark * edge * (0.5 + tone * 0.5) + tone * edge * 0.12))
-            // 没有图就只留纸，名字写上去才看得清
-            let c = item.picture == nil ? paper : paper + (Tone(58, 57, 62) - paper) * pencil
-            return SIMD4(c / 255, shape[i])
+            return SIMD4((paper + (Tone(58, 57, 62) - paper) * pencil) / 255, shape[i])
         }
-        if item.picture == nil { Kit.block(c, item.name, side / 2, side / 2, side * 0.2, least: side * 0.12, .kai, Kit.rgb(58, 57, 62), max: side * 0.72, lines: 4, align: 0.5) }
         return c.makeImage()!
     }
 
-    /// 清点下面那页的上半：一张纸条和掷出的点数。下半留给道具。
-    static func found(_ c: CGContext, _ t: SRPassportContent, _ W: Double, _ H: Double, _ scale: Double, _ seed: Int, _ ink: SIMD3<Double>) {
-        let pad = W * 0.055, w = W - pad * 2, h = H - pad * 2, dice = Kit.rng(seed + 41), color = Kit.rgb(ink.x * 255, ink.y * 255, ink.z * 255)
-        // 没掷过骰子时道具会占满整页，只有四样以上才空得出上半
-        let hasSlip = !t.echo.isEmpty && (!t.dice.isEmpty || t.items.isEmpty || t.items.count > 3)
-        if hasSlip {
-            let wide = w * (t.dice.isEmpty ? 0.8 : 0.62), tall = h * 0.34, lead = 23.0 / 15.5
-            let f = Kit.fit(t.echo, min(15.5, h * 0.0674), least: W * 0.027, .kai, max: wide - 30, lines: max(2, Int((tall - W * 0.05) / (W * 0.027 * 1.2 * lead)))), high = Double(f.rows.count) * f.size * lead + W * 0.05
+    /// 清点下面那页：最后一条线索写在撕下来的纸条上，旁边是掷出的点数，底下是结局那句话。
+    static func found(_ c: CGContext, _ t: SRPassportContent, _ g: SRPassportNotes, _ W: Double, _ scale: Double, _ seed: Int, _ ink: SIMD3<Double>) {
+        let color = Kit.rgb(ink.x * 255, ink.y * 255, ink.z * 255), dice = Kit.rng(seed + 41), lead = 23.0 / 15.5
+        if let b = g.slip {
+            let set = SRPassportPlaces.rows(t.clue, width: b.width - W * 0.085, height: b.height - W * 0.055, most: W * (g.dice.isEmpty ? 0.052 : 0.043), lead: lead), wide = b.width, high = min(b.height, Double(set.rows.count) * set.size * lead + W * 0.055)
             let side = max(wide, high), paper = scrap(side, wide - 2, high - 2, 1, scale, Kit.rng(seed + 9)), shape = Kit.alpha(paper), n = paper.width, fine = Kit.Noise(Kit.rng(seed + 10), 128), coarse = Kit.Noise(Kit.rng(seed + 11), 64), k = 2.4 / scale
             Kit.shade(paper) { x, y in
                 let u = Double(x) * k, v = Double(y) * k, m = 0.94 + fine(u * 0.9, v * 0.12) * 0.05 + fine(u * 0.15, v * 0.8 + 9) * 0.05 - Kit.smooth(0.6, 1, coarse(u / 80, v / 80)) * 0.06
                 return SIMD4(Tone(240, 231, 207) * (m / 255), shape[y * n + x])
             }
             Kit.keep(c) {
-                c.translateBy(x: pad + wide / 2, y: pad + high / 2); c.rotate(by: -1.5 * .pi / 180)
+                c.translateBy(x: b.midX, y: b.midY); c.rotate(by: -1.5 * .pi / 180)
                 Kit.keep(c) { Kit.lift(c, 2.2, scale); Kit.picture(c, paper.makeImage()!, CGRect(x: -side / 2, y: -side / 2, width: side, height: side)) }
-                for (i, row) in f.rows.enumerated() { Kit.write(c, row, 15 - wide / 2, (Double(i) - Double(f.rows.count - 1) / 2) * f.size * lead, f.size, .kai, color) }
+                for (i, row) in set.rows.enumerated() { Kit.write(c, row, W * 0.0425 - wide / 2, (Double(i) - Double(set.rows.count - 1) / 2) * set.size * lead, set.size, .kai, color) }
             }
         }
-        // 骰子一颗错一颗往下排；多了就缩小，不压到道具
-        let n = Double(t.dice.count), room = t.items.isEmpty ? h : h * 0.36, z = min(54, w * 0.34 / (n > 1 ? 1.7 : 1), room / (1 + max(0, n - 1) * 0.44)), x0 = hasSlip ? pad + w * 0.66 : pad + w / 2 - z * (n > 1 ? 0.91 : 0.5)
-        for (i, v) in t.dice.enumerated() {
+        for (i, b) in g.dice.enumerated() {
             Kit.keep(c) {
-                c.translateBy(x: x0 + (i % 2 == 1 ? z * 0.82 : 0) + z / 2, y: pad - 2 + Double(i) * z * 0.44 + z / 2); c.rotate(by: (dice() - 0.5) * 26 * .pi / 180)
-                Kit.picture(c, die(v, z, scale, seed + i, ink), CGRect(x: -z / 2, y: -z / 2, width: z, height: z))
+                c.translateBy(x: b.midX, y: b.midY); c.rotate(by: (dice() - 0.5) * 26 * .pi / 180)
+                Kit.picture(c, die(t.dice[i], b.width, scale, seed + i, ink), CGRect(x: -b.width / 2, y: -b.width / 2, width: b.width, height: b.width))
             }
         }
+        if let b = g.said { Kit.lines(c, t.closing, b, W * 0.05, .medium, color, lead: 1.4) }
     }
 
     /// 掷出的点数：盖上去的一枚小印，墨有浓淡。
