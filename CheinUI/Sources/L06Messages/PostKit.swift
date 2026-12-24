@@ -281,7 +281,8 @@ struct L06PostViewer: View {
     let count: Int
     @Binding var index: Int
     let close: () -> Void
-    let forward: () -> Void
+    /// 转发; nil draws no pill (a live post with nothing to share).
+    let forward: (() -> Void)?
     let more: () -> Void
     /// The pictures being viewed, in order (falls back to the compose picks).
     var paths: [String] = []
@@ -322,21 +323,26 @@ struct L06PostViewer: View {
                     .opacity(fade)
                     pager(width: width, height: height)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    HStack(spacing: CheinRadius.s) {
-                        // The save pill only toasts; live sessions keep 转发 alone.
-                        if CheinData.samplesAllowed {
-                            pill("arrow.down.to.line", CheinCopy(zh: "保存图片", en: "Save image")) {
-                                session.toast("已保存到相册", "Saved to Photos")
+                    // No pill left (live, nothing to share): no row, no gap.
+                    if CheinData.samplesAllowed || forward != nil {
+                        HStack(spacing: CheinRadius.s) {
+                            // The save pill only toasts; live sessions keep 转发 alone.
+                            if CheinData.samplesAllowed {
+                                pill("arrow.down.to.line", CheinCopy(zh: "保存图片", en: "Save image")) {
+                                    session.toast("已保存到相册", "Saved to Photos")
+                                }
+                            }
+                            if let forward {
+                                pill("square.and.arrow.up", CheinCopy(zh: "转发", en: "Repost")) {
+                                    dismiss()
+                                    forward()
+                                }
                             }
                         }
-                        pill("square.and.arrow.up", CheinCopy(zh: "转发", en: "Repost")) {
-                            dismiss()
-                            forward()
-                        }
+                        .padding(.horizontal, CheinSpace.side)
+                        .padding(.bottom, CheinSpace.side)
+                        .opacity(fade)
                     }
-                    .padding(.horizontal, CheinSpace.side)
-                    .padding(.bottom, CheinSpace.side)
-                    .opacity(fade)
                 }
                 .opacity(shown ? 1 : 0)
             }

@@ -221,7 +221,7 @@ struct MarketPassOrderScreen: View {
             }
             if live == "refund-rejected" {
                 L12KVRow(label: L12Copy.review.text(lang), value: L12Copy.helper.text(lang), divider: true) {
-                    session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
+                    openAssistant()
                 }
             }
         }
@@ -236,6 +236,16 @@ struct MarketPassOrderScreen: View {
                 CheinPaperA1Row(title: L12Copy.cancelOrder.text(lang), destructive: true, chevron: false, action: { dialog = true })
             }
             .padding(.top, 24)
+        }
+    }
+
+    /// 城瘾小助手: a live order has no assistant chat, so it opens the live support page (as market-membership does);
+    /// the sample states keep the prototype chat.
+    private func openAssistant() {
+        if feed != nil {
+            session.open(CheinLink.to("complaint"))
+        } else {
+            session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
         }
     }
 
@@ -264,7 +274,7 @@ struct MarketPassOrderScreen: View {
         } else if live == "refunding" {
             L12PaperDock {
                 Button {
-                    session.open(CheinLink.to("im-chat"), params: ["name": "城瘾小助手"])
+                    openAssistant()
                 } label: {
                     Text(L12Copy.assistant.text(lang)).frame(maxWidth: .infinity, minHeight: 52)
                 }

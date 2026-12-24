@@ -36,44 +36,56 @@ struct L17TemplateShelf: View {
         return session.shelfTab == 0 ? themesPhase : gamesPhase
     }
 
-    private func loadThemes() async {
-        guard let provider else { return }
-        themesPhase = "loading"
+    /// A pull to refresh (`refresh`) keeps the list on screen while it reads and after a failed read.
+    /// True when the server answered.
+    @discardableResult
+    private func loadThemes(refresh: Bool = false) async -> Bool {
+        guard let provider else { return false }
+        if !refresh { themesPhase = "loading" }
         let result = await provider.l17ShelfThemes()
         switch result {
         case .loaded(let rows):
             let mapped: [L17Theme] = L17Live.themes(rows, samples: L17Data.sampleThemes)
             L17LiveCache.themes = mapped
             themesPhase = mapped.isEmpty ? "empty" : "normal"
+            return true
         case .empty:
             themesPhase = "empty"
+            return true
         case .failed:
-            themesPhase = "error"
+            if !(refresh && themesPhase == "normal") { themesPhase = "error" }
+            return false
         case .loading:
-            break
+            return false
         }
     }
 
-    private func loadGames() async {
-        guard let provider else { return }
-        gamesPhase = "loading"
+    @discardableResult
+    private func loadGames(refresh: Bool = false) async -> Bool {
+        guard let provider else { return false }
+        if !refresh { gamesPhase = "loading" }
         let result = await provider.l17ShelfGames()
         switch result {
         case .loaded(let rows):
             let mapped: [L17Game] = L17Live.shelf(rows, samples: L17Data.sampleShelfGames)
             L17LiveCache.shelfGames = mapped
             gamesPhase = mapped.isEmpty ? "empty" : "normal"
+            return true
         case .empty:
             gamesPhase = "empty"
+            return true
         case .failed:
-            gamesPhase = "error"
+            if !(refresh && gamesPhase == "normal") { gamesPhase = "error" }
+            return false
         case .loading:
-            break
+            return false
         }
     }
 
-    private func reloadTab() async {
-        if session.shelfTab == 0 { await loadThemes() } else { await loadGames() }
+    @discardableResult
+    private func reloadTab(refresh: Bool = false) async -> Bool {
+        if session.shelfTab == 0 { return await loadThemes(refresh: refresh) }
+        return await loadGames(refresh: refresh)
     }
 
     var body: some View {
@@ -126,14 +138,21 @@ struct L17TemplateShelf: View {
         }
         .animation(reduceMotion ? nil : CheinMotion.push, value: session.shelfTab)
         .refreshable {
+            // 已刷新 only after a read that worked; a failed one keeps the list and says so.
+            let answered: Bool
             if provider != nil {
-                await reloadTab()
+                answered = await reloadTab(refresh: true)
             } else {
                 try? await Task.sleep(nanoseconds: 700_000_000)
+                answered = true
             }
             await MainActor.run {
-                refreshTick += 1
-                session.report(L17Copy("已刷新", "Refreshed"))
+                if answered {
+                    refreshTick += 1
+                    session.report(L17Copy("已刷新", "Refreshed"))
+                } else {
+                    session.report(L17Copy("加载失败", "Couldn’t load"))
+                }
             }
         }
         .sheet(isPresented: $showingPublish, onDismiss: {

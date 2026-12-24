@@ -481,6 +481,11 @@ struct L03ScannerPage: View {
     @State private var unknownTicks = 0
     @State private var torchTicks = 0
     @State private var unknownTask: Task<Void, Never>?
+    /// Measured for the stage layout (`L03ScanLayout`): the cover, its safe area, the hint and the block under the frame.
+    @State private var box = CGSize.zero
+    @State private var insets = EdgeInsets()
+    @State private var hintHeight: CGFloat = 0
+    @State private var belowHeight: CGFloat = 0
 
     init(engine: L03ScanEngine, unknown: Bool = false, done: @escaping (String) -> Void, cancel: @escaping () -> Void) {
         self.engine = engine
@@ -488,8 +493,6 @@ struct L03ScannerPage: View {
         self.cancel = cancel
         _unknown = State(initialValue: unknown)
     }
-
-    private static let frameSide: CGFloat = 248
 
     var body: some View {
         ZStack {
@@ -533,64 +536,86 @@ struct L03ScannerPage: View {
 
     // MARK: Camera
 
-    /// The camera stage without a geometry reader: the frame sits in the middle of the cover, the hint in the half
-    /// above it, the unknown-code line and 手电筒 in the half below; the dim layer cuts the same middle square out.
+    /// The camera stage as one column: the hint, the frame, the unknown-code line and 手电筒. The frame stays in the middle
+    /// of the cover while there is room and shrinks when there is not (`L03ScanLayout`); at the largest text sizes the
+    /// column scrolls rather than cut a line. The dim layer cuts the frame's square out and scrolls with it.
     private var stage: some View {
-        let side = Self.frameSide
-        return ZStack {
-            Color.black.opacity(0.55)
-                .mask {
-                    ZStack {
-                        Rectangle()
-                        CheinRadius.continuous(24)
-                            .frame(width: side, height: side)
-                            .blendMode(.destinationOut)
-                    }
-                    .compositingGroup()
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+        let place = L03ScanLayout.place(
+            width: box.width, height: box.height, top: insets.top + CheinHit.minimum + CheinRadius.s,
+            bottom: insets.bottom, hint: hintHeight, below: belowHeight
+        )
+        return ScrollView {
             VStack(spacing: 0) {
-                VStack(spacing: CheinRadius.xs) {
-                    Spacer(minLength: CheinHit.minimum * 2)
-                    Text(L03CaptureCopy.scanAim.text(lang))
-                        .font(.chein(.title3, weight: .bold))
-                    Text(L03CaptureCopy.scanWhere.text(lang))
-                        .font(.chein(.footnote))
-                        .opacity(0.8)
-                }
-                .foregroundStyle(Color.white)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, CheinSpace.titleToContent)
-                .padding(.bottom, CheinSpace.titleToContent)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                hint
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hintHeight = $0 }
                 L03ScanCorners()
                     .stroke(Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .butt))
-                    .frame(width: side, height: side)
+                    .frame(width: place.side, height: place.side)
+                    .padding(.vertical, L03ScanLayout.gap)
                     .accessibilityElement()
                     .accessibilityLabel(Text(L03CaptureCopy.scanFrame.text(lang)))
-                VStack(spacing: CheinSpace.side) {
-                    if unknown {
-                        Text(L03CaptureCopy.unknownCode.text(lang))
-                            .font(.chein(.footnote, weight: .semibold))
-                            .foregroundStyle(Color.white)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, CheinSpace.side)
-                            .padding(.vertical, CheinRadius.xs + 2)
-                            .background(.ultraThinMaterial, in: Capsule())
-                            .transition(.opacity)
+                below
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { belowHeight = $0 }
+            }
+            .padding(.top, place.hintTop)
+            .padding(.bottom, insets.bottom)
+            .frame(maxWidth: .infinity, minHeight: box.height, alignment: .top)
+            .background {
+                Color.black.opacity(0.55)
+                    .mask {
+                        ZStack(alignment: .topLeading) {
+                            Rectangle()
+                            CheinRadius.continuous(24)
+                                .frame(width: place.side, height: place.side)
+                                .offset(x: (box.width - place.side) / 2, y: place.frameTop)
+                                .blendMode(.destinationOut)
+                        }
+                        .compositingGroup()
                     }
-                    if engine.torchAvailable { torchButton }
-                    Spacer(minLength: CheinSpace.side)
-                }
-                .padding(.top, CheinSpace.titleToContent)
-                .padding(.horizontal, CheinSpace.side)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        // The full cover's size from inside `ignoresSafeArea`; the insets from outside it, where they are still known.
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { box = $0 }
         .ignoresSafeArea()
+        .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
+    }
+
+    private var hint: some View {
+        VStack(spacing: CheinRadius.xs) {
+            Text(L03CaptureCopy.scanAim.text(lang))
+                .font(.chein(.title3, weight: .bold))
+            Text(L03CaptureCopy.scanWhere.text(lang))
+                .font(.chein(.footnote))
+                .opacity(0.8)
+        }
+        .foregroundStyle(Color.white)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, CheinSpace.titleToContent)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var below: some View {
+        VStack(spacing: CheinSpace.side) {
+            if unknown {
+                Text(L03CaptureCopy.unknownCode.text(lang))
+                    .font(.chein(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, CheinSpace.side)
+                    .padding(.vertical, CheinRadius.xs + 2)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .transition(.opacity)
+            }
+            if engine.torchAvailable { torchButton }
+        }
+        .padding(.horizontal, CheinSpace.side)
+        .padding(.bottom, CheinSpace.side)
+        .frame(maxWidth: .infinity)
     }
 
     private var torchButton: some View {
@@ -695,6 +720,34 @@ struct L03ScannerPage: View {
     private func close() {
         unknownTask?.cancel()
         cancel()
+    }
+}
+
+/// Where the scan frame goes: in the middle of the cover while the hint above it and the block below it fit, smaller
+/// down to `minimum` when they do not, and never with the hint under the × (`top`). Pure numbers, so a test pins them.
+enum L03ScanLayout {
+    static let preferred: CGFloat = 248
+    static let minimum: CGFloat = 120
+    static let gap: CGFloat = 24
+    static let margin: CGFloat = 24
+
+    struct Place: Equatable {
+        /// The frame's side.
+        let side: CGFloat
+        /// The frame's top edge in the cover.
+        let frameTop: CGFloat
+        /// The hint's top edge in the cover (always at or below `top`).
+        let hintTop: CGFloat
+    }
+
+    static func place(width: CGFloat, height: CGFloat, top: CGFloat, bottom: CGFloat, hint: CGFloat, below: CGFloat) -> Place {
+        let room = height - top - bottom - hint - below - gap * 2
+        let side = max(minimum, min(preferred, width - margin * 2, room))
+        let centred = (height - side) / 2
+        let highest = top + hint + gap
+        let lowest = height - bottom - below - gap - side
+        let frameTop = max(highest, min(centred, lowest))
+        return Place(side: side, frameTop: frameTop, hintTop: frameTop - gap - hint)
     }
 }
 
