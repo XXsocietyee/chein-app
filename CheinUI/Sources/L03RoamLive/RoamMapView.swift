@@ -540,7 +540,7 @@ struct RoamMapPage: View {
                     .font(.chein(.subhead, weight: .semibold))
                     .foregroundStyle(CheinColor.textPrimary)
                     .l03Fit()
-                Text(L03Wire.routeLine(route, lang: lang))
+                Text(L03Wire.routeLine(route, lang: lang, zhUnit: "km"))
                     .font(.chein(.caption))
                     .foregroundStyle(CheinColor.textSecondary)
                     .l03Fit()

@@ -204,7 +204,9 @@ struct L08GroupCodeImage: View {
                 }
             }
         } else {
-            L08OpQR(seed: ticket.code)
+            // No picture from the issuer: never a drawn pattern that looks like a code but cannot be scanned.
+            CheinPicturePlaceholder(.failed, title: CheinCopy(zh: "二维码加载失败", en: "QR code unavailable").text(lang),
+                                    symbol: "qrcode", fill: Color.clear, ink: CheinPaper.onPrimary)
         }
     }
 }

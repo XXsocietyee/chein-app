@@ -6,6 +6,7 @@ For the backend lead. Generated from source on the release route review 12-22; n
 - App side: every Swift string literal in `App/`, `Core/` and `CheinUI/Sources/` that is an API path, with interpolation counted as one segment. Literals that end in `/` are prefixes, not routes. The literal has no HTTP method, so a path counts as served when master maps it with any method.
 - `Tests/ContractChecks/check_release_routes.py` counts these literals: 547 in total, including 61 that only appear in route tables. The number may only go down.
 - Refresh 12-22 b: chengyin master **`d498bc17a0df919bd03edd68be787027958a1a3a`** (server #438) serves `GET /api/user/follow-list`, `GET /api/native/blacklist/list|current|receipt`, `POST /api/native/blacklist/unblock|settle` and `POST /api/support/tickets/list|detail`. Their rows are removed below: 541 literals now (the batch had reached 549 with #815 and #820), 480 with a caller, 59 only in route tables.
+- Refresh 12-24: chengyin master **`2004748003ee04c1ffdbee1fe40d43f83c8e815e`** (holds server #469, merge 7695a38b) serves `POST /api/privacy/analytics/state|set`; both moved to `ReleaseReviewedRouteAdmission` and their rows are removed below. The same export serves 48 more app literals (498 not on master now, `release-routes-baseline.json`); their rows are still below and wait for the next full regeneration of this file.
 
 ## How to read the columns
 - **Release**: yes when at least one calling file is compiled into a Release build, meaning it is outside `#if DEBUG` and not in the Release `EXCLUDED_SOURCE_FILE_NAMES`. It says the code can run in Release, not that a screen is wired to it.
@@ -603,12 +604,10 @@ The callers are often audit, allow-list or contract files rather than screens, a
 | `/api/play/reactive/line` | ★ | yes | refused by the production wire guard (no grant): entry hidden or "not available" | `Core/JourneyContentService.swift` |
 | `/api/play/route-action` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `App/PlayRouteMapView.swift` |
 
-## Privacy and settings (6)
+## Privacy and settings (4)
 
 | route | player | Release | user sees | callers |
 |---|---|---|---|---|
-| `/api/privacy/analytics/set` | ★ | yes | nothing: TEST host only until chengyin #469 is on master; the switch is hidden and no usage event is sent | `Core/PrivacyAnalyticsPreference.swift` |
-| `/api/privacy/analytics/state` | ★ | yes | nothing: TEST host only until chengyin #469 is on master; the switch is hidden and no usage event is sent | `Core/PrivacyAnalyticsPreference.swift` |
 | `/api/privacy/data-copy/download` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |
 | `/api/privacy/data-copy/request` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |
 | `/api/privacy/data-copy/status` | ★ | yes | refused before sending (marked missing): entry hidden or "not available" | `CheinUI/Sources/L15Account/MyDataCopyModel.swift` |

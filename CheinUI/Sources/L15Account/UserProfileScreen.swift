@@ -199,7 +199,7 @@ struct UserProfileScreen: View {
         guard !Task.isCancelled else { return }
         // A failed refresh keeps the profile on screen; no such player or a sign-in still change the page.
         if result == .failed, liveMember != nil, phase == "normal" || phase == "blocked" {
-            hub.say(C("没能刷新，请重试", "Couldn't refresh. Try again"), haptic: .warning)
+            hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning)
             return
         }
         if case .loaded(let profile) = result {

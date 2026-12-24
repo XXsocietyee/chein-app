@@ -33,6 +33,9 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
                                  forHTTPHeaderField: "X-Audit-Log-Reason")
                 request.httpBody = body ?? Self.blacklistCommand
             }
+            // 使用数据 set: the one field the client sends.
+            if parts[1] == "/api/privacy/analytics/set" { request.httpBody = body ?? Self.usageDataSet }
+            if parts[1] == "/api/privacy/analytics/state", body?.isEmpty == true { request.httpBody = nil }
         } else {
             request.httpBody = body
         }
@@ -42,12 +45,15 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
     /// `NativeBlacklistCommand.body()` for peer 9, block 30 (sorted keys, lower-case request id).
     static let blacklistCommand = Data(#"{"expected_block_id":30,"peer_id":9,"request_id":"0f8fad5b-d9cb-469f-a165-70867728950e"}"#.utf8)
 
+    /// `PlayerGapService.privacyAnalyticsSet(enabled: true)`: sorted keys, a JSON boolean.
+    static let usageDataSet = Data(#"{"enabled":true}"#.utf8)
+
     private var allEntries: [String] {
         ReleaseReviewedRouteAdmission.signedInRawRoutes + ReleaseReviewedRouteAdmission.communityReadRawRoutes
     }
 
     func testEveryReviewedRoutePassesTheProductionWireGuardInRelease() throws {
-        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 53)  // 47 + the six server #438 routes (12-22 b)
+        XCTAssertEqual(ReleaseReviewedRouteAdmission.signedInRawRoutes.count, 55)  // 47 + the six server #438 routes (12-22 b) + 使用数据 state and set (server #469, 12-24)
         for entry in allEntries {
             let sent = try request(entry)
             XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), entry)
@@ -170,9 +176,12 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
 
     /// The routes chengyin master does not serve stay TEST-only and refused in Release.
     func testTheTestOnlyRoutesStayClosedInRelease() throws {
-        // chengyin #469 (使用数据) is an open draft: both routes are TEST-only until master serves them.
-        XCTAssertEqual(TestHostOnlyRouteAdmission.signedInRawRoutes,
-                       ["POST /api/privacy/analytics/state", "POST /api/privacy/analytics/set"])
+        // chengyin #469 (使用数据) is on master since 12-22: nothing signed-in is TEST-only any more.
+        XCTAssertEqual(TestHostOnlyRouteAdmission.signedInRawRoutes, [])
+        XCTAssertTrue(TestHostOnlyRouteAdmission.signedInRoutes.isEmpty)
+        TestHostOnlyRouteAdmission.testHostActive = true
+        XCTAssertFalse(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: "api/privacy/analytics/set", method: "POST"))
+        TestHostOnlyRouteAdmission.testHostActive = false
         for entry in TestHostOnlyRouteAdmission.signedInRawRoutes {
             let path = String(entry.split(separator: " ", maxSplits: 1)[1])
             XCTAssertFalse(TestHostOnlyRouteAdmission.admitsSignedInRoute(relative: String(path.dropFirst()), method: "POST"), entry)
@@ -273,6 +282,52 @@ final class ReleaseReviewedRouteAdmissionTests: XCTestCase {
         let command = NativeBlacklistCommand(requestID: UUID(uuidString: "0F8FAD5B-D9CB-469F-A165-70867728950E")!, peerID: 9, expectedBlockID: 30)
         XCTAssertTrue(ReleaseReviewedRouteAdmission.isBlacklistCommand(try command.body()))
         XCTAssertEqual(try command.body(), Self.blacklistCommand)
+    }
+
+    /// 使用数据 (chengyin #469, master 7695a38b): admitted in Release with the method, token and body the client sends, and
+    /// only then. `state`: no body or `{}`. `set`: exactly `{"enabled": <JSON boolean>}`.
+    func testTheUsageDataRoutesAreAdmittedInReleaseWithTheirBodyOnly() throws {
+        for path in ["/api/privacy/analytics/state", "/api/privacy/analytics/set"] {
+            XCTAssertTrue(ReleaseReviewedRouteAdmission.signedInRawRoutes.contains("POST " + path), path)
+            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), .liveInProduction, path)
+            XCTAssertFalse(ChinaReviewedRouteCapability.isBackendMissing(path), path)
+        }
+        let state = "POST /api/privacy/analytics/state", set = "POST /api/privacy/analytics/set"
+        for (entry, body) in [(state, Data("{}".utf8)), (state, Data()), (set, Self.usageDataSet), (set, Data(#"{"enabled":false}"#.utf8))] {
+            let sent = try request(entry, body: body)
+            XCTAssertTrue(ReleaseReviewedRouteAdmission.admitsSignedInRoute(sent, baseURL: base), entry)
+            XCTAssertNoThrow(try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(sent), entry)
+        }
+        // No token, an empty token, or the wrong method.
+        for entry in [state, set] {
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request(entry, token: nil), baseURL: base), entry)
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request(entry, token: ""), baseURL: base), entry)
+            for method in ["GET", "PUT", "DELETE"] {
+                var wrong = try request(entry)
+                wrong.httpMethod = method
+                XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(wrong, baseURL: base), "\(method) \(entry)")
+            }
+        }
+        // Wrong bodies.
+        for body in [#"{"enabled":true,"memberId":7}"#, #"{"enabled":1}"#, #"{"enabled":"true"}"#, #"{"enabled":null}"#,
+                     "{}", "[true]", "true", "enabled=true"] {
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request(set, body: Data(body.utf8)), baseURL: base), body)
+        }
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(relative: "api/privacy/analytics/set", method: "POST"))
+        for body in [#"{"enabled":true}"#, #"{"memberId":7}"#, "[]", "null"] {
+            XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(try request(state, body: Data(body.utf8)), baseURL: base), body)
+        }
+        // A form body, a query or a stream is not what the client sends.
+        var form = try request(set)
+        form.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(form, baseURL: base))
+        var query = try request(set)
+        query.url = URL(string: base.appendingPathComponent("api/privacy/analytics/set").absoluteString + "?memberId=7")
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(query, baseURL: base))
+        var stream = try request(set)
+        stream.httpBody = nil
+        stream.httpBodyStream = InputStream(data: Self.usageDataSet)
+        XCTAssertFalse(ReleaseReviewedRouteAdmission.admitsSignedInRoute(stream, baseURL: base))
     }
 
     /// Wrong `.missing` rows corrected: chengyin master serves these.

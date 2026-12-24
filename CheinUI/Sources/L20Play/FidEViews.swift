@@ -60,7 +60,9 @@ struct FidEBusyButton: View {
                 .padding(.horizontal, small ? CheinSpace.side : CheinSpace.cardGap)
                 .frame(maxWidth: small ? nil : .infinity, minHeight: small ? CheinHit.minimum : CheinSpace.cta)
                 .background(kind == .primary ? CheinColor.primaryFill : CheinColor.secondaryFill, in: Capsule())
-                .opacity(enabled ? (busy ? 0.72 : 1) : 0.45)
+                // The kit's disabled look: capsule and title dimmed as one layer; busy keeps the press dim.
+                .compositingGroup()
+                .opacity(CheinButton.capsuleOpacity(isEnabled: enabled, isPressed: busy))
                 .animation(CheinMotion.press, value: busy)
             }
             .buttonStyle(LanePressStyle())

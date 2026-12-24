@@ -37,12 +37,15 @@ import XCTest
         }
     }
     private struct Fixture { let session: AppSession; let wire: Wire; let grants: Grants }
-    private func fixture(enabled: Bool = true) async throws -> Fixture {
+    /// `releaseReads`: the reviewed production gates and player writes of Release (`RegionalLaunchConfiguration`), under which
+    /// the composition admits `GET api/v1/community/me/bookmarks` (`ReleaseReviewedRouteAdmission`).
+    private func fixture(enabled: Bool = true, releaseReads: Bool = false) async throws -> Fixture {
         let wire = Wire(), reads = ProfileFavoritesGrants(), grants = Grants(), vault = ProfileFavoritesVault()
         grants.enabled = enabled
         let base = "https://favorites.example/native"
         let deployment = try ReviewedAppDeployment(market: .china, baseURL: base, approvedBaseURLs: [.china: [base]],
-            verifiedCapabilities: [.domesticChinaPhone], bundleIdentifier: "test.favorite-removal", realm: "synthetic")
+            verifiedCapabilities: [.domesticChinaPhone], bundleIdentifier: "test.favorite-removal", realm: "synthetic",
+            productionGatesEnabled: releaseReads, playerWritesEnabled: releaseReads)
         var root = AppCompositionRoot(deployment: .reviewed(deployment),
             storage: .init(defaults: UserDefaults(suiteName: "favorite-removal-" + UUID().uuidString)!, tokenStore: { _ in vault }),
             makeTransport: { wire }, profileFavoritesReadAccess: { reads.selectList($0) })
@@ -111,13 +114,16 @@ import XCTest
     }
 
     func testSettingsReturnCanRecoverAppliedRemovalMissingFromFreshCollection() async throws {
-        let h = try await fixture(), owner = ProfileSettingsFavoritesOwner()
+        let h = try await fixture(releaseReads: true), owner = ProfileSettingsFavoritesOwner()
         owner.appear(current: .current(h.session), foreground: true)
         XCTAssertTrue(owner.open(.current(h.session)))
         let first = try XCTUnwrap(owner.route), reader = first.access.reader
         let model = AccountCollectionPostsScreenModel()
         await model.refresh(reader: reader, pageSize: 10)
-        let saved = try XCTUnwrap(model.state.visibleRows(scope: reader.scope).first)
+        // QA-119 (6e3389c38): the saved list is the v1 bookmarks, so its row is a `communityV1` post; this controller removes
+        // the legacy-square target with the same id.
+        let listed = try XCTUnwrap(model.state.visibleRows(scope: reader.scope).first), saved = try post()
+        XCTAssertEqual(listed.id, saved.id)
         let controller = try XCTUnwrap(first.access.removal)
         let id = try XCTUnwrap(controller.begin(post: saved, collectionScope: reader.scope))
         await controller.prepare(id); h.wire.unreadableAfterWrite = true

@@ -518,7 +518,7 @@ struct ImpactMonthPage: View {
     private func liveBody(_ value: CheinLoad<L01LiveMonth>) -> some View {
         if !liveSignedIn {
             L01ClubsStateBox(
-                symbol: "person",
+                symbol: "person.fill",
                 title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
                 detail: CheinCopy(zh: "登录后查看本月足迹", en: "Sign in to see this month"),
                 actionTitle: CheinCopy(zh: "登录", en: "Sign in"),
@@ -595,7 +595,7 @@ struct ImpactMonthPage: View {
                     ) { session.setState("impact-month", "normal") }
                 } else if state == "signed-out" {
                     L01ClubsStateBox(
-                        symbol: "person",
+                        symbol: "person.fill",
                         title: CheinCopy(zh: "登录后查看", en: "Sign in to view"),
                         detail: CheinCopy(zh: "登录后查看本月足迹", en: "Sign in to see this month"),
                         actionTitle: CheinCopy(zh: "登录", en: "Sign in"),

@@ -262,7 +262,7 @@ struct L01RoamIntroCityPassport: View {
                 .padding(.top, 8)
             CheinPaperStats([
                 CheinPaperStat(CheinCopy(zh: "次漫游", en: "roams").text(lang), value: "4") { session.open("roam-history") },
-                CheinPaperStat(CheinCopy(zh: "公里", en: "km").text(lang), value: "12.6", unit: "km") { session.open("roam-history") },
+                CheinPaperStat(CheinCopy(zh: "公里", en: "km").text(lang), value: "12.6") { session.open("roam-history") }, // the label is the unit
                 CheinPaperStat(CheinCopy(zh: "家店", en: "shops").text(lang), value: "7") { session.open("roam-nearby") },
                 CheinPaperStat(CheinCopy(zh: "活跃日", en: "active days").text(lang), value: "5") { session.open("tools-monthly-recap") }
             ], size: 26)

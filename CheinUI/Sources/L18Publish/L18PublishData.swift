@@ -124,6 +124,9 @@ public protocol L18PublishData: AnyObject {
     /// copies it into a draft of this account (`TemplateAdoptionService.adopt`, one request id per adoption until its answer is known), and the
     /// draft is read into the form for this `visit` as `l18LoadTemplate` does, so every later save updates that draft.
     func l18AdoptTemplate(sourceID: Int, visit: UUID) async -> L18TemplateAdoptResult
+
+    /// Whether a game of the 创建玩法 form only plays full screen: 呈现方式 then says 整屏 and offers no choice.
+    func l18GameNeedsFullscreen(_ game: String) -> Bool
 }
 
 /// Copying a template into a draft of the signed-in account and opening that draft.
@@ -350,6 +353,7 @@ public enum L18TemplateSaveResult: Sendable, Equatable {
 
 extension L18PublishData {
     public func l18ClubCreation() async -> L18ClubCreation { .unknown }
+    public func l18GameNeedsFullscreen(_ game: String) -> Bool { false }
     public var l18StorefrontCountry: String? { nil }
     public func l18UploadAudio(_ audio: Data, fileName: String) async -> L18CoverUploadResult { .unavailable }
     /// 创建玩法 save (`template-editor`). Conformers without a template write keep the form and send nothing.

@@ -9,10 +9,7 @@ import SwiftUI
 // 探 seal (30 pt, −8°) on its lower trailing corner, 28 pt bold name 14 pt below, 15 pt `Lv.N 城市探索者 · 城市`;
 // `.a1-me-strip` eight 24 pt seals + 冬季 · 老城 / n / 12 + chevron on a 20 pt card; one cream 票夹 capsule.
 
-/// `.a1-seal`: the 朱砂方印 drawn heavy like the reference (CSS 900 serif at 56 %). The kit seals render the glyph in
-/// the bundled Noto Serif SC Bold (CheinPaperSeal, reads thin next to the 900 reference) or in Songti SC Black (CheinSeal, not
-/// on iOS by default, falls back to the sans face). This lane-private seal fattens the bundled Bold by one hairline
-/// stroke so the glyph weight matches. Kit request (U10): fold this into CheinSeal / CheinPaperSeal.
+/// `.a1-seal`: the 方印 drawn heavy like the reference (CSS 900 serif at 56 %), on home and me.
 struct L01A1Seal: View {
     let glyph: String
     var size: CGFloat = 38
@@ -21,37 +18,13 @@ struct L01A1Seal: View {
     /// Next to unlit neighbours: the lit / unlit roles of `CheinMarkTone`.
     var grid = false
 
+    /// The kit's `CheinSeal`: same tile, frame, dash, tilt and shadow, and the bundled black serif (the old Bold face
+    /// was registered only by the app target, so the glyph fell back to the sans face). The kit's glyph grows with the
+    /// text size and the tile does not: held at the default size, so the glyph stays inside the tile (decoration, hidden
+    /// from VoiceOver).
     var body: some View {
-        let corner = size * 0.12
-        let ink = grid ? CheinMarkTone.glyph(off ? .unlit : .lit) : (off ? CheinSealTone.ink3 : CheinSealTone.onSeal)
-        let weight = max(0.3, size / 90)
-        RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .fill(grid ? CheinMarkTone.tile(off ? .unlit : .lit) : (off ? Color.clear : CheinSealTone.seal))
-            .overlay {
-                if off {
-                    RoundedRectangle(cornerRadius: corner, style: .continuous)
-                        .strokeBorder(grid ? CheinMarkTone.unlitLine : CheinSealTone.ink3, lineWidth: 1.2)
-                }
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .strokeBorder(ink.opacity(off ? 0.35 : 0.55), style: StrokeStyle(lineWidth: 1, dash: off ? [3, 2] : []))
-                    .padding(size * 0.08)
-            }
-            .overlay {
-                Text(verbatim: glyph)
-                    .font(.custom("NotoSerifSC-Bold", fixedSize: size * 0.56))
-                    .foregroundStyle(ink)
-                    // Faux 900: the same glyph a hairline either side.
-                    .shadow(color: off ? .clear : ink, radius: 0, x: weight, y: 0)
-                    .shadow(color: off ? .clear : ink, radius: 0, x: -weight, y: 0)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-            }
-            .frame(width: size, height: size)
-            .shadow(color: off ? .clear : Color.black.opacity(0.08), radius: 0, y: 1)
-            .rotationEffect(.degrees(rotation))
-            .accessibilityHidden(true)
+        CheinSeal(glyph, size: size, rotation: rotation, off: off, grid: grid)
+            .dynamicTypeSize(...DynamicTypeSize.large) // native-ok: decorative seal glyph in a fixed tile
     }
 }
 

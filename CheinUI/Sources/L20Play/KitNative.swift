@@ -429,3 +429,23 @@ enum KitBearing {
         return d
     }
 }
+
+private struct L20UnderBarKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// The page's first block is full-bleed (a map or a picture): `PlayScreen` puts it right under its bar, without
+    /// the card gap that text content keeps below the bar (HTML: the map touches the bar).
+    var l20UnderBar: Bool {
+        get { self[L20UnderBarKey.self] }
+        set { self[L20UnderBarKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// See `EnvironmentValues.l20UnderBar`.
+    func l20UnderBar(_ on: Bool = true) -> some View {
+        environment(\.l20UnderBar, on)
+    }
+}
