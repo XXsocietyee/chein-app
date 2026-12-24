@@ -315,7 +315,7 @@ struct L02TopicList: View {
                         .lineLimit(1)
                         .padding(.top, 3)
                     HStack(spacing: 10) {
-                        topicMark(topic.tag.text(lang).isEmpty ? topic.meta.text(lang) : topic.tag.text(lang), size: .subhead)
+                        topicTag(topic.tag.text(lang).isEmpty ? topic.meta.text(lang) : topic.tag.text(lang))
                         topicMark(topic.place.text(lang), size: .footnote)
                     }
                     .padding(.top, 6)
@@ -358,6 +358,15 @@ struct L02TopicList: View {
     static func listPrice(_ topic: L02Topic, _ lang: CheinLang) -> String? {
         if topic.unknownPrice || !CheinRoutePrice.shows(topic.price) { return nil }
         return topic.price == 0 ? L02Copy.free.text(lang) : "¥\(topic.price)"
+    }
+
+    /// `A1.dot(t.tag, 'red')`: the tag with its dot, drawn like the activity-list status dot (`CheinPaperDot`);
+    /// the approved colour rule turns the HTML's red into the paper accent (white).
+    @ViewBuilder private func topicTag(_ title: String) -> some View {
+        if !title.trimmingCharacters(in: .whitespaces).isEmpty {
+            CheinPaperDot(title, tint: CheinPaper.hot, font: .chein(.subhead))
+                .lineLimit(1)
+        }
     }
 
     @ViewBuilder private func topicMark(_ title: String, size: CheinTextStyle) -> some View {

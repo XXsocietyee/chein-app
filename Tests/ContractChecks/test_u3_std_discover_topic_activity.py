@@ -85,5 +85,13 @@ class TopicListCategoryEmptyTests(unittest.TestCase):
         self.assertNotIn('detail:', body)
         self.assertNotIn('下还没有主题', topic_list())
 
+class TopicListTagDotTests(unittest.TestCase):
+    def test_row_tag_has_the_dot_like_the_activity_status(self):
+        src = topic_list()
+        self.assertIn('topicTag(topic.tag.text(lang).isEmpty ? topic.meta.text(lang) : topic.tag.text(lang))', src)
+        tag = between(src, 'private func topicTag(_ title: String) -> some View {', '\n    }\n')
+        self.assertIn('CheinPaperDot(title, tint: CheinPaper.hot, font: .chein(.subhead))', tag)
+        self.assertIn('CheinPaperDot(event.status.text(lang), tint:', activity_list())
+
 if __name__ == '__main__':
     unittest.main()
