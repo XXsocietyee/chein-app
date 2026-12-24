@@ -398,7 +398,12 @@ public struct PlayExperienceService {
             throw PlayPhotoModelConsentRefusal(code: code, message: envelope?["msg"].text,
                                                notExecuted: envelope?["data"]["intentNotExecuted"].bool == true)
         }
-        guard code == 200 else { throw PlayExperienceError.rejected(code, envelope?["msg"].text) }
+        guard code == 200 else {
+            // Game-session refusals name their reason in `data.reasonCode` (GAME_FORBIDDEN_SCOPE, GAME_STATE_CONFLICT …);
+            // kept beside the unchanged error for the page that must tell "not your event" from a failure.
+            if let reason = envelope?["data"]["reasonCode"].text { PlayRefusalReasons.record(request, reasonCode: reason) }
+            throw PlayExperienceError.rejected(code, envelope?["msg"].text)
+        }
         return envelope?["data"] ?? .null
     }
 
@@ -517,5 +522,40 @@ extension PlayExperienceService {
 enum PlayHelpRequestID {
     static func valid(_ value: String) -> Bool {
         !value.isEmpty && value.utf8.count <= 64 && value.utf8.allSatisfy { $0 >= 0x21 && $0 <= 0x7e }
+    }
+}
+
+/// The `data.reasonCode` of a refused game-session reply (`api/game/session/view`, `command`, `receipt`), keyed by the
+/// request it answered: the view by its `activityId`, a command and its receipt by their `requestId`. Additive: the
+/// error the service throws is unchanged (`PlayExperienceError.rejected(code, msg)`); the director console reads the
+/// reason after a refusal. Main-actor only, like `send`.
+@MainActor public enum PlayRefusalReasons {
+    private static var codes: [String: String] = [:]
+    private static var order: [String] = []
+
+    static func record(_ request: URLRequest, reasonCode: String) {
+        guard let key = key(request) else { return }
+        if codes[key] == nil { order.append(key) }
+        codes[key] = reasonCode
+        while order.count > 32 { codes.removeValue(forKey: order.removeFirst()) }
+    }
+
+    /// The reason of the last refused CLUB/PLAYER view read for `activityID`, nil when none was recorded.
+    public static func view(activityID: Int) -> String? { codes["view|\(activityID)"] }
+    /// The reason of the last refused command (or its receipt) with `requestID`.
+    public static func command(requestID: String) -> String? { codes["command|\(requestID)"] ?? codes["receipt|\(requestID)"] }
+    public static func clearView(activityID: Int) { codes.removeValue(forKey: "view|\(activityID)") }
+
+    private static func key(_ request: URLRequest) -> String? {
+        guard let url = request.url else { return nil }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func query(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        if url.path.hasSuffix("game/session/view"), let id = query("activityId") { return "view|\(id)" }
+        if url.path.hasSuffix("game/session/receipt"), let id = query("requestId") { return "receipt|\(id)" }
+        if url.path.hasSuffix("game/session/command"), let body = request.httpBody,
+           let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any], let id = object["requestId"] as? String {
+            return "command|\(id)"
+        }
+        return nil
     }
 }

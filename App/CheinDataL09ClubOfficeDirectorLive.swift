@@ -70,6 +70,7 @@ import SwiftUI
         guard readsClubView, let model = director(activityID) else {
             return L09DirLiveState(desk: nil, failure: .error, write: .idle)
         }
+        PlayRefusalReasons.clearView(activityID: activityID)
         await model.load()
         return state(model, activityID: activityID, write: nil)
     }
@@ -80,6 +81,7 @@ import SwiftUI
         }
         if model.pending == nil, model.phase != "ready", model.phase != "submitting" {
             // A read is running (the 15 s poll) or the last one failed: read once, then decide on that projection.
+            PlayRefusalReasons.clearView(activityID: activityID)
             await model.load()
         }
         guard model.phase == "ready", model.pending == nil, let projection = model.projection else {
@@ -93,7 +95,7 @@ import SwiftUI
         }
         resend[activityID] = false
         await model.submit(command)
-        return await settled(model, activityID: activityID)
+        return await settled(model, activityID: activityID, requestID: command.requestID)
     }
 
     func l09DirectorSettle(activityID: Int) async -> L09DirLiveState {
@@ -101,6 +103,8 @@ import SwiftUI
             return L09DirLiveState(desk: nil, failure: .signedOut, write: .idle)
         }
         guard model.phase == "unknown" else { return state(model, activityID: activityID, write: nil) }
+        // Before the receipt: a refusal clears `pending`, and its reason is keyed by this request id.
+        let requestID = model.pending?.requestID
         if resend[activityID] == true {
             await model.retryExact()
         } else {
@@ -111,7 +115,7 @@ import SwiftUI
             // which the server applies at most once for its request id.
             resend[activityID] = true
         }
-        return await settled(model, activityID: activityID)
+        return await settled(model, activityID: activityID, requestID: requestID)
     }
 
     func l09DirectorRecapExport(activityID: Int) async -> String? {
@@ -122,7 +126,7 @@ import SwiftUI
     // MARK: Writes
 
     /// After `submit` / `recover` / `retryExact`: the receipt decides what the page may say.
-    private func settled(_ model: PlayDirectorCoordinator, activityID: Int) async -> L09DirLiveState {
+    private func settled(_ model: PlayDirectorCoordinator, activityID: Int, requestID: String?) async -> L09DirLiveState {
         switch model.phase {
         case "ready":
             // `accept` sets `ready` only after an APPLIED receipt and the projection read that follows it.
@@ -131,10 +135,15 @@ import SwiftUI
         case "unknown":
             return state(model, activityID: activityID, write: .unknown(resend: resend[activityID] ?? false))
         case "rejected", "disabled":
-            let conflict = Self.isConflict(model)
+            let reason = Self.refusal(model, requestID: requestID)
             resend[activityID] = false
+            if reason == .forbidden {
+                // The right is gone: the page shows 当前身份不能使用导演台, not 活动已更新.
+                return L09DirLiveState(desk: nil, failure: .noPermission, write: .idle)
+            }
+            PlayRefusalReasons.clearView(activityID: activityID)
             await model.load()
-            return state(model, activityID: activityID, write: conflict ? .conflict : .rejected)
+            return state(model, activityID: activityID, write: reason == .conflict ? .conflict : .rejected)
         default:
             return state(model, activityID: activityID, write: nil)
         }
@@ -155,6 +164,10 @@ import SwiftUI
         if model.phase == "stale" {
             return L09DirLiveState(desk: nil, failure: isSignedIn() ? .error : .signedOut, write: .idle)
         }
+        // A refused read: GAME_FORBIDDEN_SCOPE is "not this event's leader" (HTTP 200, code 500), even mid-event.
+        if case .rejected(_, _)? = model.issue, PlayRefusalReasons.view(activityID: activityID) == Self.forbiddenScope {
+            return L09DirLiveState(desk: nil, failure: .noPermission, write: .idle)
+        }
         guard let projection = model.projection else {
             if model.phase == "loading" || model.phase == "idle" { return .loading }
             return L09DirLiveState(desk: nil, failure: Self.failure(model.issue, offline: path?.offline ?? false), write: .idle)
@@ -173,13 +186,29 @@ import SwiftUI
     }
 
 
-    /// A refusal for a stale `expectedRevision`: the MP's 409, or a FAILED receipt naming the revision.
-    static func isConflict(_ model: PlayDirectorCoordinator) -> Bool {
-        if case .rejected(let code, _)? = model.issue, code == 409 { return true }
-        guard let receipt = model.receipt, receipt.outcome == "FAILED" else { return false }
-        let reason = [receipt.result["reason"].text, receipt.result["code"].text, receipt.result["errorCode"].text]
-            .compactMap { $0?.uppercased() }.joined(separator: " ")
-        return reason.contains("REVISION") || reason.contains("CONFLICT") || reason.contains("STALE")
+    /// The server's reason for "not this event's leader" (`ApiGameSessionController`, `AjaxResult.error(msg, {reasonCode})`).
+    static let forbiddenScope = "GAME_FORBIDDEN_SCOPE"
+    /// The server's reasons for a changed session (a stale `expectedRevision`).
+    static let conflictReasons: Set<String> = ["GAME_STATE_CONFLICT", "GAME_REVISION_CONFLICT", "REVISION_CONFLICT", "GAME_AUTHORITY_CONFLICT"]
+
+    enum Refusal: Equatable { case forbidden, conflict, other }
+
+    /// Why a command (or its receipt) was refused: the reply's `data.reasonCode` first, then the MP's 409, then a
+    /// FAILED receipt naming the reason. Never the sentence in `msg`.
+    static func refusal(_ model: PlayDirectorCoordinator, requestID: String?) -> Refusal {
+        var codes: [String] = []
+        if let requestID, let code = PlayRefusalReasons.command(requestID: requestID) { codes.append(code) }
+        if let receipt = model.receipt, receipt.outcome == "FAILED" {
+            codes += [receipt.result["reasonCode"].text, receipt.result["reason"].text, receipt.result["code"].text,
+                      receipt.result["errorCode"].text].compactMap { $0 }
+        }
+        return refusal(codes: codes.map { $0.uppercased() }, httpCode: { if case .rejected(let code, _)? = model.issue { return code }; return nil }())
+    }
+
+    static func refusal(codes: [String], httpCode: Int?) -> Refusal {
+        if codes.contains(forbiddenScope) { return .forbidden }
+        if httpCode == 409 || codes.contains(where: { conflictReasons.contains($0) || $0.contains("REVISION") }) { return .conflict }
+        return .other
     }
 }
 

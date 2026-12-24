@@ -195,12 +195,15 @@ import L09ClubOffice
         var receipt: (Script, URLRequest) throws -> (Data, Int) = { _, _ in throw URLError(.timedOut) }
         var lastRequestID: String?
         var failViews = 0
+        /// A scripted view reply (the exact envelope); nil reads the projection.
+        var viewReply: Data?
 
         func send(_ request: URLRequest) async throws -> (Data, Int) {
             let path = request.url?.path ?? ""
             if path.hasSuffix("/game/session/view") {
                 views += 1
                 if failViews > 0 { failViews -= 1; throw URLError(.timedOut) }
+                if let viewReply { return (viewReply, 200) }
                 let body = try PlayExperienceSyntheticFixtures.wire(#"{"perspective":"CLUB","activityId":41,"sessionId":501,"revision":\#(revision),"status":"RUNNING","availableActions":["FINISH","BROADCAST"],"club":{"teams":[{"teamId":61,"name":"一队 · 梧桐","memberCount":2}],"stations":[]}}"#)
                 return try envelope(body)
             }
@@ -299,6 +302,80 @@ import L09ClubOffice
         XCTAssertEqual(conflict.write, .conflict)
         XCTAssertEqual(script.views, views + 1, "the console reads again after the conflict")
         XCTAssertEqual(model.phase, "ready")
+    }
+
+    // MARK: The server's refusals (HTTP 200, `code` 500, `data.reasonCode`)
+
+    private static let forbidden = Data(#"{"code":500,"msg":"当前账号不是本场负责人","data":{"reasonCode":"GAME_FORBIDDEN_SCOPE"}}"#.utf8)
+    private static let stale = Data(#"{"code":500,"msg":"场次状态已变化","data":{"reasonCode":"GAME_STATE_CONFLICT"}}"#.utf8)
+    private static let busy = Data(#"{"code":500,"msg":"服务繁忙","data":{"reasonCode":"GAME_BAD_REQUEST"}}"#.utf8)
+
+    func testANonLeadersViewIsNoPermission() async {
+        let script = Script()
+        script.viewReply = Self.forbidden
+        let (live, _) = live(script)
+        let state = await live.l09Director(activityID: 41)
+        XCTAssertEqual(state.failure, .noPermission)
+        XCTAssertNil(state.desk)
+    }
+
+    func testTheRightLostMidEventIsNoPermission() async {
+        let script = Script()
+        let (live, _) = live(script)
+        let first = await live.l09Director(activityID: 41)
+        XCTAssertNotNil(first.desk)
+        script.viewReply = Self.forbidden
+        let second = await live.l09Director(activityID: 41)
+        XCTAssertEqual(second.failure, .noPermission)
+        XCTAssertEqual(L09DirLivePlan.keepLastDesk(shown: first.desk, next: second).failure, .noPermission)
+    }
+
+    func testAnotherRefusedViewStaysLoadFailed() async {
+        let script = Script()
+        script.viewReply = Self.busy
+        let (live, _) = live(script)
+        let state = await live.l09Director(activityID: 41)
+        XCTAssertEqual(state.failure, .error)
+    }
+
+    func testARefusedCommandForANonLeaderIsNoPermissionNotUpdated() async {
+        let script = Script()
+        script.command = { _, _ in (L09DirectorLiveTests.forbidden, 200) }
+        let (live, _) = live(script)
+        _ = await live.l09Director(activityID: 41)
+        let sent = await live.l09DirectorSend(activityID: 41, .finish)
+        XCTAssertEqual(sent.failure, .noPermission)
+        XCTAssertNil(sent.desk)
+        XCTAssertNotEqual(sent.write, .conflict)
+    }
+
+    func testAStaleRevisionReasonIsAConflictThatReadsAgain() async {
+        let script = Script()
+        script.command = { _, _ in (L09DirectorLiveTests.stale, 200) }
+        let (live, _) = live(script)
+        _ = await live.l09Director(activityID: 41)
+        let views = script.views
+        let sent = await live.l09DirectorSend(activityID: 41, .finish)
+        XCTAssertEqual(sent.write, .conflict)
+        XCTAssertEqual(script.views, views + 1)
+    }
+
+    func testAnotherRefusedCommandIsNotApplied() async {
+        let script = Script()
+        script.command = { _, _ in (L09DirectorLiveTests.busy, 200) }
+        let (live, _) = live(script)
+        _ = await live.l09Director(activityID: 41)
+        let sent = await live.l09DirectorSend(activityID: 41, .finish)
+        XCTAssertEqual(sent.write, .rejected)
+        XCTAssertNotNil(sent.desk)
+    }
+
+    func testRefusalReasonsComeFromTheCodeNotTheSentence() {
+        XCTAssertEqual(L09DirectorLive.refusal(codes: ["GAME_FORBIDDEN_SCOPE"], httpCode: 500), .forbidden)
+        XCTAssertEqual(L09DirectorLive.refusal(codes: ["GAME_STATE_CONFLICT"], httpCode: 500), .conflict)
+        XCTAssertEqual(L09DirectorLive.refusal(codes: [], httpCode: 409), .conflict)
+        XCTAssertEqual(L09DirectorLive.refusal(codes: ["GAME_BAD_REQUEST"], httpCode: 500), .other)
+        XCTAssertEqual(L09DirectorLive.refusal(codes: [], httpCode: 500), .other)
     }
 
     func testFailuresBecomeTheirStates() {
