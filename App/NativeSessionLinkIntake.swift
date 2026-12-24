@@ -45,6 +45,11 @@ import SwiftUI
             .onChange(of: session.account?.id) { old, new in L05JourneyInviteLive.accountChanged(from: old, to: new) }
             // batch 28: journey-seats closes its hand-over form and reads again for the new account.
             .onChange(of: session.account?.id) { _, _ in L05JourneySeatsLive.accountChanged(session) }
+            // batch 28: an open journey-settle keeps its rating draft through an expired sign-in (and reads again when
+            // the same person is back); a real sign-out or another account clears it.
+            .onChange(of: session.account?.id) { old, new in
+                L05JourneySettleLive.accountChanged(from: old, to: new, held: session.expiredPages.isHeld)
+            }
             .modifier(DebugOpenURLLaunchArgument(session: session, then: takeEntry, openPage: { open = $0 }))
             .modifier(DebugOpenPageLaunchArgument(session: session, openPage: { open = $0 }))
             .cySheet(item: Binding<NativeEntryPresentation?>(
@@ -113,6 +118,12 @@ import SwiftUI
             // landing page link) opens the native journey-landing. Its values go to the page through the invite
             // adapter's one-time slot, never through the page's params; the old sheet stays only where the native page
             // cannot serve the link (see `L05JourneyInviteLive.request`).
+            session.dismissNativeEntry()
+            landing = nil
+            open = request
+        } else if case .miniProgramPage(let link) = entry.intent, let request = L05JourneySettleLive.request(for: link) {
+            // batch 28: a settle link (`subpackageJourney/pages/settle/index`, not `pub=1`) opens the native
+            // journey-settle with the run's ids only; `pub=1` keeps opening the public activity or topic page.
             session.dismissNativeEntry()
             landing = nil
             open = request
