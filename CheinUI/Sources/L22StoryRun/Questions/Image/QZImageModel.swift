@@ -96,7 +96,7 @@ final class QZImageModel {
         let mine = round
         let color = QZImageScene.blank((wanted?.context ?? QZContext(look: .stardust)).skin)
         blank = color
-        guard let next = await QZImageAtlas.load(pictures, ratios: ratios, blank: color), mine == round else { return }
+        guard let next = await QZImageAtlas.take(pictures, ratios: ratios, blank: color), mine == round else { return }
         atlas = next
         frame += 1
     }

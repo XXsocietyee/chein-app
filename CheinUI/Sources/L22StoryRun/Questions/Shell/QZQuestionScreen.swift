@@ -76,6 +76,7 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
     let font: (Double, Font.Weight) -> Font
     let petSlot: (QZPetVisit, Bool) -> PetSlot, feelSlot: (QZShellFeel) -> FeelSlot
     @Environment(\.accessibilityReduceMotion) private var systemReduced
+    @Environment(\.qzStoryScope) private var storyScope
 
     /// 系统字号放大了多少，乘 100。
     @ScaledMetric(relativeTo: .body) private var hundred: Double = 100
@@ -186,6 +187,8 @@ private struct QZQuestionStage<PetSlot: View, FeelSlot: View>: View {
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         .animation(reduced ? nil : .easeOut(duration: 0.25), value: isReading)
         .onAppear(perform: open)
+        // 题面量好高度以后才知道题摆在哪
+        .task(id: context) { if shell.stage == .entering, titleHeight > 0 { await QZQuestionWarm.draw(shell.question, context, scope: storyScope) } }
         .onChange(of: shell.stage) { _, stage in stageChanged(stage) }
         .onChange(of: shown) { _, on in
             guard on else { model.leave(); host.hideStory(.none); return }

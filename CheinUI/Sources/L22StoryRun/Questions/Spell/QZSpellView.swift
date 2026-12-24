@@ -210,7 +210,7 @@ final class QZSpellModel {
     func prepare(_ question: QZQuestion, _ context: QZContext) async {
         if isTouching || !(desk?.isCalm ?? true) { waiting = (question, context); return }
         waiting = nil
-        guard case let .spell(_, pool) = question.body, let fresh = make(question, context), let (_, art) = await QZSpellArt.make(fresh), !Task.isCancelled else { return }
+        guard case let .spell(_, pool) = question.body, let fresh = make(question, context), let art = await QZSpellArt.load(fresh), !Task.isCancelled else { return }
         if isTouching || !(desk?.isCalm ?? true) { waiting = (question, context); return }
         // 后台画的那一会儿里手可能又摆了字：照现在的摆法来
         guard var next = make(question, context) else { return }

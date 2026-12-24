@@ -33,6 +33,27 @@ import SwiftUI
         }
     }
 
+    /// 字正变成题的那一会儿，把这道题要的图画好：字一落下去题就在，不先空一段。
+    static func draw(_ question: QZQuestion, _ context: QZContext, scope: String) async {
+        let look = context.look
+        switch question.body {
+        case .match:
+            guard let layout = QZMatchModel.layout(question, context) else { return }
+            _ = await QZMatchArt.load(layout, look, screen: context.width)
+        case .spell:
+            guard let desk = QZSpellDesk(question: question, context: context) else { return }
+            await QZSpellArt.ready(desk)
+        case .image(let items): await QZImageAtlas.ready(items, blank: QZImageScene.blank(context.skin))
+        case .story:
+            guard let desk = QZStoryDesk(question: question, record: QZStoryMemory.record(question.id, scope: scope), scope: scope, context: context, measure: QZStoryFace.measure(look)) else { return }
+            await QZStoryArt.ready(desk.scene.runs, look: look, width: context.width)
+        case .choice(let items) where look.choiceStyle != .dot:
+            let texts = items.map(\.text), layout = QZChoiceBambooFace.layout(texts, context, hintLines: QZChoiceBambooFace.hintLines(question, texts))
+            _ = await QZChoiceBambooArt.load(QZChoiceBambooMap(layout: layout, context: context), look)
+        case .choice, .sorting, .order: break
+        }
+    }
+
     #if canImport(UIKit)
     @available(iOS 18.0, *)
     private static func shaders(_ kind: QZKind, _ look: Look) -> [(Shader, Shader.UsageType)] {
