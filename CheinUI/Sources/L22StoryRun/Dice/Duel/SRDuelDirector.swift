@@ -122,14 +122,14 @@ import SwiftUI
         }
         if let known { _ = machine.send(.stateFetched(known)); return resume(known) }
         if input.kind == .end, !clock.reduced {   // 结尾它先一屁股坐下来，把自己那颗震亮
-            later(0.33) { me in
+            later(0.33) { me in   // 和 Run/ 里它落下来那一段同时开始数，要晚一起晚
                 me.buzz(web: .sitDown); me.dust(at: me.pet.spot, 7); me.pet.squash(-9); me.rival?.hop(12); me.foeGoal = 1
                 me.later(0.42) { $0.foeGoal = 0.8 }
             }
         } else { foeGoal = 0.8 }
-        if let origin { later(input.kind == .end ? 0.42 : 0) { $0.arrive(from: origin) } } else {
+        if let origin { later(SRDuelLayout.enterLag + (input.kind == .end ? 0.42 : 0)) { $0.arrive(from: origin) } } else {
             die.appear(falling: true)
-            later(readyDelay) { $0.send(.ready) }
+            later(SRDuelLayout.enterLag + readyDelay) { $0.send(.ready) }
         }
     }
 
@@ -204,8 +204,10 @@ import SwiftUI
     private func arrive(from: (x: Double, y: Double, width: Double)) {
         let goal = die.onScreen
         clock.tween(0.6, { [weak self] u in
-            let p = SRDuelLayout.arrive(u, from: from, to: (goal.x, goal.y))
-            self?.flights.chip = .init(x: p.x, y: p.y, scale: p.scale, degrees: p.degrees, state: .waiting)
+            guard let self else { return }
+            // 镜头还没收好，骰子这时还低一点，落在它那儿才接得上。
+            let p = SRDuelLayout.arrive(u, from: from, to: (goal.x, goal.y + SRDuelLayout.entryDrop(scene.value.entry, height: camera.height)))
+            flights.chip = .init(x: p.x, y: p.y, scale: p.scale, degrees: p.degrees, state: .waiting)
         }, done: { [weak self] in
             guard let self else { return }
             flights.chip = nil
@@ -311,7 +313,10 @@ import SwiftUI
                 later(0.7) { $0.perform(tail) }
                 return
             case .shareLight(let points): takeBack(); share(points) { $0.perform(tail) }; return
-            case .openDeal(let points, let stats): takeBack(); openDeal(points: points, stats: stats)
+            case .openDeal(let points, let stats):
+                takeBack()
+                // 过了、又没有线索可拿：停一口气再分点。
+                if paper == nil, let receipt = shownReceipt, receipt.passed, receipt.extra == 0 { later(0.12) { $0.openDeal(points: points, stats: stats) } } else { openDeal(points: points, stats: stats) }
             case .finish(let receipt): finish(receipt)
             case .abandon: teardown()
             }
@@ -658,6 +663,7 @@ import SwiftUI
 
     private func frame(_ dt: Double) {
         let now = clock.now
+        settleIn(now)
         moveCamera(dt)
         if isHeld { heatGoal = SRDuelLayout.heldHeat(charge: die.charge) }
         glow(dt)
@@ -668,7 +674,13 @@ import SwiftUI
         lightGround()
         flights.tick(now)
         demonstrate(dt, now)
-        clock.lively = phase == .rolling || phase == .summing || phase == .judging || phase == .spent || isHeld || flights.isBusy || hint != nil || camera.push != push || camera.pan != pan
+        clock.lively = phase == .rolling || phase == .summing || phase == .judging || phase == .spent || isHeld || flights.isBusy || hint != nil || scene.value.entry > 0 || camera.push != push || camera.pan != pan
+    }
+
+    /// 刚进来那半秒多：镜头收好，宠物长到平常大。
+    private func settleIn(_ now: Double) {
+        let entry = clock.reduced ? 0 : SRDuelLayout.entry(now)
+        if scene.value.entry != entry { scene.value.entry = entry }
     }
 
     /// 骰子停得太靠边：镜头横着跟过去，让它落在中间三分之一里。

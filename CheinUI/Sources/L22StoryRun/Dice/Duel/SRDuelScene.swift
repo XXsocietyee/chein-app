@@ -42,7 +42,8 @@ struct SRDuelVerdictInput: Equatable, Sendable {
 }
 
 /// 地面、输赢、宠物、骰子四层要一起用的镜头和光。每一帧会变，单独放，第 5 层不跟着重算。
-struct SRDuelScene: Equatable { var camera: DGCamera, light: SRGroundLight }
+/// entry：刚进来时镜头还差多少收好，1…0。
+struct SRDuelScene: Equatable { var camera: DGCamera, light: SRGroundLight, entry = 0.0 }
 @MainActor final class SRDuelSceneModel: ObservableObject {
     @Published var value: SRDuelScene
     init(_ value: SRDuelScene) { self.value = value }

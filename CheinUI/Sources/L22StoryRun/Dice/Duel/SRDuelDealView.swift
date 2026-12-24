@@ -83,7 +83,8 @@ struct SRDuelDealView: View {
             let isFlying = pose.y != 0
             RoundedRectangle(cornerRadius: isFlying ? 9 : 3).fill(color)
                 .frame(width: wide, height: 28)
-                .shadow(color: isFlying ? color : .clear, radius: isFlying ? 7 : 0)
+                // 飞着的时候周围一圈光，先往外多铺三点再化开。
+                .background { if isFlying { RoundedRectangle(cornerRadius: 12).fill(color).padding(-3).blur(radius: 7) } }
                 .animation(reduceMotion ? nil : .duelEase(0.12), value: deal.stats)
                 .scaleEffect(x: pose.scaleX, y: pose.scaleY)
                 .offset(x: x + pose.x, y: 14 + pose.y)

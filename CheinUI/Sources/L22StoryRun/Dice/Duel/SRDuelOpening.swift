@@ -13,8 +13,15 @@ extension SRDuelDirector {
         setGlow(die: 0.4)
         speak(nil)
         paper = Paper(text: text)
-        // 等一拍，界面把纸量好。
-        clock.after(0.05, exact: true) { [weak self] in self?.pushPaper() }
+        whenMeasured({ $0.paperSize.height > 0 }) { $0.pushPaper() }
+    }
+
+    /// 界面一量好就往下走，一般只差一帧；最多等三帧，不会卡住。
+    private func whenMeasured(_ isReady: @escaping (SRDuelDirector) -> Bool, tries: Int = 3, _ run: @escaping (SRDuelDirector) -> Void) {
+        clock.after(1 / 60, exact: true) { [weak self] in
+            guard let self else { return }
+            if isReady(self) || tries <= 1 { run(self) } else { whenMeasured(isReady, tries: tries - 1, run) }
+        }
     }
 
     private func pushPaper() {
@@ -169,7 +176,7 @@ extension SRDuelDirector {
         setGlow(die: clock.reduced ? 0.1 : 1)
         deal = Deal(stats: stats, bar: bar, poured: clock.reduced ? nil : 0)
         UIAccessibility.post(notification: .announcement, argument: "一共 \(points) 点。\(SRDuelLines.spoken(stats))")
-        clock.after(0.05, exact: true) { [weak self] in self?.pour() }
+        whenMeasured({ $0.dealFrame.height > 0 }) { $0.pour() }
     }
 
     private func pour() {
