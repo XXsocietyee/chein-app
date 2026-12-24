@@ -164,7 +164,7 @@ struct L01ShellBody: View {
         .background { ground(id) }
         // The tab pages draw their own top; the stack's bar shows only over pushed pages. A hosted frame's root is a
         // page the stack around it pushed: its bar (and back) stay.
-        .cheinHidesSystemBar(!session.hosted)
+        .cheinHidesSystemBar(!session.hosted) // native-ok: tab pages draw their own top (approved HTML); pushed pages keep the system bar and back
     }
 
     /// One page of the stack, root or pushed: its ground (by its own id), the frame's environment, its own identity.
