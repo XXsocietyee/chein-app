@@ -397,11 +397,10 @@ extension PlayAdvancedView {
     }
 
     @ViewBuilder private var albumCapturePanel: some View {
-        if model.phase == "unknown", let pending = model.pending, pending.action == PlayKitPublishedWrites.albumAction {
+        if model.phase == "unknown", model.pending?.action == PlayKitPublishedWrites.albumAction {
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                // The saved request id is kept for the exact retry; it is not shown to the player.
                 Text("playkit.pendingBoundary")
-                Text(verbatim: pending.key).cyText(.meta).textSelection(.enabled)
-                    .accessibilityIdentifier("playkit.album.requestId")
                 Button("playkit.reconcile") {
                     Task {
                         await SessionOfflineSyncModel.shared.performWriteOptIn(

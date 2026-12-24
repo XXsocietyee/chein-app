@@ -263823,13 +263823,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn until the red arrow meets the line at the top"
+            "value": "Turn until the arrow meets the line at the top"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "把红箭头转到顶上的白线"
+            "value": "把箭头转到顶上的白线"
           }
         }
       }
@@ -272957,13 +272957,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timed challenge · ends automatically when time is up"
+            "value": "Timed challenge"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "限时挑战 · 到点由服务器判定"
+            "value": "限时挑战"
           }
         }
       }
