@@ -278,18 +278,24 @@ struct PrivacyScreen: View {
                 .padding(.bottom, CheinRadius.s + 2)
             }
             AccountGroup(rise: 1) {
-                AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue, save: savesLive ? { on in await saveHomeCity(on) } : nil)
-                    .fontWeight(.medium)
-                    .lineSpacing(3)
-                    .padding(.vertical, AccountMetrics.hair)
-                AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: CheinPaper.discGreen, save: savesLive ? { on in
-                    // Sharing is turned on from a roam session, never here (the binding explains it).
-                    guard !on else { return false }
-                    return await saveNearbyOff()
-                } : nil)
-                    .fontWeight(.medium)
-                    .lineSpacing(3)
-                    .padding(.vertical, AccountMetrics.hair)
+                if showsHomeCitySwitch {
+                    AccountToggleRow(title: C("首页城市自动定位", "Home city auto-location"), subtitle: C("用当前位置确定首页城市", "Set your home city from your location"), systemImage: "mappin.and.ellipse", isOn: homeCityBinding, onText: C("已开启首页城市自动定位", "Auto-location for home city turned on"), offText: C("已关闭首页城市自动定位", "Auto-location for home city turned off"), requestEnable: { askHomeCity() }, tint: CheinPaper.discBlue, save: savesLive ? { on in await saveHomeCity(on) } : nil)
+                        .fontWeight(.medium)
+                        .lineSpacing(3)
+                        .padding(.vertical, AccountMetrics.hair)
+                        .disabled(!switchesReady)
+                }
+                if showsNearbySwitch {
+                    AccountToggleRow(title: C("附近的人位置分享", "Nearby people location sharing"), subtitle: C("关闭后，附近的玩家看不到你", "When off, nearby players can't see you"), systemImage: "person.2.fill", isOn: nearbyBinding, onText: C("已开启位置分享", "Location sharing on"), offText: C("已关闭附近的人位置分享", "Nearby people location sharing turned off"), tint: CheinPaper.discGreen, save: savesLive ? { on in
+                        // Sharing is turned on from a roam session, never here (the binding explains it).
+                        guard !on else { return false }
+                        return await saveNearbyOff()
+                    } : nil)
+                        .fontWeight(.medium)
+                        .lineSpacing(3)
+                        .padding(.vertical, AccountMetrics.hair)
+                        .disabled(!switchesReady)
+                }
                 roamRow
                     .padding(.vertical, AccountMetrics.hair)
             }
@@ -884,12 +890,25 @@ extension PrivacyScreen {
     /// Live switches write through the server before the row says 已开启 / 已关闭 (`AccountToggleRow.save`).
     fileprivate var savesLive: Bool { L15SettingsSource.data != nil && livePrivacy != nil }
 
+    /// Live: the switches take no tap until the first `privacySettings()` read has ended (no receipt without a save).
+    fileprivate var switchesReady: Bool { L15SettingsSource.data == nil || livePrivacy != nil }
+
+    /// Live: a setting the server could not read (nil) draws no switch that claims to work; the group closes up.
+    fileprivate var showsHomeCitySwitch: Bool { livePrivacy.map { $0.homeCity != nil } ?? true }
+
+    /// Live: without a roam session there is no 附近的人 sharing to read or turn off, so no switch.
+    fileprivate var showsNearbySwitch: Bool { livePrivacy.map { $0.nearby != nil } ?? true }
+
     /// True when the server saved `on`; otherwise the switch shows what the server holds (or goes back) and the page errors.
     @MainActor fileprivate func saveHomeCity(_ on: Bool) async -> Bool {
         guard let data = L15SettingsSource.data else { return false }
         let confirmed: Bool? = await data.privacySetHomeCity(on)
         if let confirmed {
-            hub.homeCity = confirmed
+            // A refusal: the switch shows what the server holds and the page says the setting was not saved.
+            withAnimation(CheinMotion.pop) {
+                hub.homeCity = confirmed
+                if confirmed != on { phase = "home-city-error" }
+            }
             return confirmed == on
         }
         withAnimation(CheinMotion.pop) {

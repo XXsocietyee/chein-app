@@ -67,5 +67,31 @@ class PrivacyLocationSheetWrites(unittest.TestCase):
         self.assertRegex(body, r"if let live \{\s*confirmed = await write\(live\)\s*\} else \{\s*try\? await Task\.sleep")
 
 
+class PrivacySwitchesWaitForTheRead(unittest.TestCase):
+    """privacy › 首页城市自动定位 / 附近的人位置分享: no tap before the first read, a refusal goes back and says so,
+    a setting the server cannot read draws no switch."""
+
+    def setUp(self) -> None:
+        self.text = read(L15 / "PrivacyScreen.swift")
+
+    def test_switches_are_disabled_until_the_first_read(self) -> None:
+        self.assertIn("fileprivate var switchesReady: Bool { L15SettingsSource.data == nil || livePrivacy != nil }",
+                      self.text)
+        for title in ('C("首页城市自动定位"', 'C("附近的人位置分享", "Nearby people location sharing"), subtitle'):
+            start = self.text.index("AccountToggleRow(title: " + title)
+            closing = self.text.index("\n                }", start)
+            self.assertIn(".disabled(!switchesReady)", self.text[start:closing], title)
+
+    def test_a_setting_without_a_value_draws_no_switch(self) -> None:
+        self.assertIn("if showsHomeCitySwitch {", self.text)
+        self.assertIn("if showsNearbySwitch {", self.text)
+        self.assertIn("livePrivacy.map { $0.homeCity != nil } ?? true", self.text)
+        self.assertIn("livePrivacy.map { $0.nearby != nil } ?? true", self.text)
+
+    def test_a_refused_home_city_save_says_so(self) -> None:
+        body = func_body(self.text, "@MainActor fileprivate func saveHomeCity(")
+        self.assertIn('if confirmed != on { phase = "home-city-error" }', body)
+
+
 if __name__ == "__main__":
     unittest.main()
