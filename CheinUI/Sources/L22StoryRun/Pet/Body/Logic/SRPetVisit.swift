@@ -23,7 +23,7 @@ struct SRPetVisit: Equatable, Sendable {
         var cheerAt: Double?
         /// 这种题自己的动作。
         var right = SRPetFlourish.Kind.hops, wrong = SRPetFlourish.Kind.none
-        static let last = "只剩一颗心了，慢慢来。", hint = "我闻到一条线索"
+        static let last = "HP 只剩 1 了，慢慢来。", hint = "我闻到一条线索"
     }
     private enum Scene: Equatable, Sendable { case none, good(first: Bool, line: String), bad(line: String, hint: Bool, last: Bool), quiet }
 

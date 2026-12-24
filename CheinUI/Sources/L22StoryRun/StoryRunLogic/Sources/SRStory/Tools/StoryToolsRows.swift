@@ -86,7 +86,7 @@ public struct StoryStatusView: Equatable, Sendable {
     public var bars: [Bar], done: Int, all: Int, first: Int
     /// 最近四次变化，新的在前。服务器没给字的那条不出现。
     public var changes: [String]
-    /// 五个角各走到几成，顺序同 `Axis`：生命、体力、幸运、眼力、脚程。
+    /// 五个角各走到几成，顺序同 `Axis`：HP、体力、幸运、眼力、脚程。
     public var radar: [Double]
 
     public init?(_ read: StoryToolsRead) {

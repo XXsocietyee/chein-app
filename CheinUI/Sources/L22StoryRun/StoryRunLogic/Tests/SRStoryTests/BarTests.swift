@@ -128,9 +128,11 @@ final class BarVitalsTests: XCTestCase {
     }
 
     func testSpeech() {
-        XCTAssertEqual(StoryVitalsSpeech.whole(v(3, 8, 2), english: false), "生命 3，体力 8，幸运 2")
-        XCTAssertEqual(StoryVitalsSpeech.whole(v(3, 8, 2), english: true), "Life 3, stamina 8, luck 2")
-        XCTAssertEqual(StoryVitalsSpeech.changes(StoryVitalChange.between(v(3, 8, 2), v(2, 8, 3)), english: false), "生命减 1，剩 2；幸运加 1，共 3")
+        XCTAssertEqual(StoryVitalsSpeech.whole(v(3, 8, 2), english: false), "HP 3，体力 8，幸运 2")
+        XCTAssertEqual(StoryVitalsSpeech.whole(v(3, 8, 2), english: true), "HP 3, stamina 8, luck 2")
+        XCTAssertEqual(StoryVitalsSpeech.changes(StoryVitalChange.between(v(3, 8, 2), v(2, 8, 3)), english: false), "HP 减 1，剩 2；幸运加 1，共 3")
+        XCTAssertEqual(StoryVitalsSpeech.whole(v(3, 8, 2), english: false, hp: "体温"), "体温 3，体力 8，幸运 2")
+        XCTAssertEqual(StoryVitalsSpeech.changes(StoryVitalChange.between(v(3, 8, 2), v(2, 8, 2)), english: false, hp: "体温"), "体温减 1，剩 2")
     }
 
     func testOnlyFiveIsGold() {
@@ -146,7 +148,6 @@ final class BarVitalsTests: XCTestCase {
         XCTAssertFalse(StoryVitalsTint.lastHeart(v(2, 8, 2))); XCTAssertFalse(StoryVitalsTint.lastHeart(v(0, 8, 2)))
         XCTAssertTrue(StoryVitalsTint.low(.sta, v(5, 2, 2))); XCTAssertFalse(StoryVitalsTint.low(.sta, v(5, 3, 2)))
         XCTAssertEqual(StoryVitalsTint.share(.sta, v(5, 5, 2)), 0.5)
-        XCTAssertEqual(StoryVitalsTint.heartbeat.reduce(0) { $0 + $1.seconds }, 1.05, accuracy: 0.001)
     }
 }
 

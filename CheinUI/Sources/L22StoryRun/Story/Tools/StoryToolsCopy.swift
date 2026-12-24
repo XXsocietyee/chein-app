@@ -37,9 +37,9 @@ enum StoryToolsCopy {
         case .music: (CheinCopy(zh: "背景音乐", en: "Music"), CheinCopy(zh: "主题配乐", en: "Theme soundtrack"))
         }
     }
-    static func axis(_ axis: StoryStatusView.Axis) -> CheinCopy {
+    static func axis(_ axis: StoryStatusView.Axis, _ names: StoryStatNames) -> CheinCopy {
         switch axis {
-        case .hp: CheinCopy(zh: "生命", en: "Hearts"); case .sta: CheinCopy(zh: "体力", en: "Stamina"); case .luck: CheinCopy(zh: "幸运", en: "Luck")
+        case .hp: stat(.hp, names); case .sta: stat(.sta, names); case .luck: stat(.luck, names)
         case .eye: CheinCopy(zh: "眼力", en: "Eye"); case .pace: CheinCopy(zh: "脚程", en: "Pace")
         }
     }
@@ -89,30 +89,38 @@ enum StoryToolsCopy {
     static let going = CheinCopy(zh: "正在前往", en: "On the way")
     static let ahead = CheinCopy(zh: "还没到", en: "Not there yet")
     static let recover = CheinCopy(zh: "去恢复", en: "Recover")
-    static func stat(_ kind: StatKind) -> CheinCopy {
-        switch kind { case .hp: CheinCopy(zh: "生命值", en: "Hearts"); case .sta: CheinCopy(zh: "体力", en: "Stamina"); case .luck: CheinCopy(zh: "幸运值", en: "Luck") }
+    /// 掷骰这一局的三个数。HP 的名字只从 `StoryHPName` 来。
+    static func stat(_ kind: StatKind, _ names: StoryStatNames) -> CheinCopy {
+        switch kind {
+        case .hp: CheinCopy(zh: names.hp, en: names.hp)
+        case .sta: CheinCopy(zh: "体力", en: "Stamina")
+        case .luck: CheinCopy(zh: names.luck ?? "幸运", en: names.luck ?? "Luck")
+        }
     }
-    static func zero(_ kind: StatKind) -> CheinCopy { let name = stat(kind); return CheinCopy(zh: "\(name.zh)归零了", en: "Out of \(name.en.lowercased())") }
-    static func effect(_ effect: StoryThing.Effect) -> CheinCopy? {
+    static func zero(_ kind: StatKind, _ names: StoryStatNames) -> CheinCopy {
+        let name = stat(kind, names)
+        return CheinCopy(zh: StoryHPName.line("{hp}归零了", name.zh), en: "Out of \(kind == .hp ? name.en : name.en.lowercased())")
+    }
+    static func effect(_ effect: StoryThing.Effect, _ names: StoryStatNames) -> CheinCopy? {
         switch effect {
-        case .stat(let kind, let d): let name = stat(kind); return CheinCopy(zh: "\(name.zh) +\(d)", en: "\(name.en) +\(d)")
+        case .stat(let kind, let d): let name = stat(kind, names); return CheinCopy(zh: "\(name.zh) +\(d)", en: "\(name.en) +\(d)")
         case .keepsake: return CheinCopy(zh: "纪念品，不能使用", en: "A keepsake")
         case .text(let text): return CheinCopy(zh: text, en: text)
         case .none: return nil
         }
     }
-    static func block(_ block: StoryBagView.Block) -> CheinCopy {
+    static func block(_ block: StoryBagView.Block, _ names: StoryStatNames) -> CheinCopy {
         switch block {
         case .bagFull: CheinCopy(zh: "背包满了，先用掉或丢掉一件", en: "Backpack full. Use or drop something first")
-        case .statFull(let kind): CheinCopy(zh: "\(stat(kind).zh)已经是满的", en: "\(stat(kind).en) already full")
+        case .statFull(let kind): CheinCopy(zh: StoryHPName.line("{hp}已经是满的", stat(kind, names).zh), en: "\(stat(kind, names).en) already full")
         }
     }
     static func gained(_ thing: StoryThing) -> CheinCopy {
         let n = thing.count > 1 ? " ×\(thing.count)" : ""
         return CheinCopy(zh: "获得 \(thing.name)\(n)", en: "Got \(thing.name)\(n)")
     }
-    static func loaded(_ thing: StoryThing) -> CheinCopy {
-        guard let what = effect(thing.effect) else { return CheinCopy(zh: "已装进背包", en: "In your backpack") }
+    static func loaded(_ thing: StoryThing, _ names: StoryStatNames) -> CheinCopy {
+        guard let what = effect(thing.effect, names) else { return CheinCopy(zh: "已装进背包", en: "In your backpack") }
         return CheinCopy(zh: "\(what.zh) · 已装进背包", en: "\(what.en) · in your backpack")
     }
     static let waits = CheinCopy(zh: "背包满了，先放在待领取", en: "Backpack full. Kept for you")
@@ -140,12 +148,12 @@ enum StoryToolsCopy {
         case .slow: CheinCopy(zh: "不急，这条街不会跑，改天我们再走一遍。", en: "No rush. The street isn’t going anywhere. We’ll walk it again.")
         }
     }
-    static func chip(_ chip: StoryRecapView.Chip) -> CheinCopy {
+    static func chip(_ chip: StoryRecapView.Chip, _ names: StoryStatNames) -> CheinCopy {
         switch chip {
         case .allFirst: CheinCopy(zh: "全程一次答对", en: "All right first time")
         case .noHint: CheinCopy(zh: "没用一条提示", en: "No hints used")
         case .hints(let n): CheinCopy(zh: "用了 \(n) 条提示", en: "\(n) hints used")
-        case .fullHeart: CheinCopy(zh: "生命值全满", en: "Full hearts")
+        case .fullHeart: CheinCopy(zh: StoryHPName.line("{hp}全满", names.hp), en: "\(names.hp) full")
         case .photos(let n): CheinCopy(zh: "拍了 \(n) 张", en: "\(n) photos")
         case .medal(let name): CheinCopy(zh: name, en: name)
         }

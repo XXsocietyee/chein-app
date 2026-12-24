@@ -99,7 +99,7 @@ public struct StoryToolsRead: Equatable, Sendable {
     public var scope: String, topic: String, stops: [StoryToolsStop]
     /// 正在读的那一章。
     public var chapterID: String?
-    /// 掷骰的一局。nil：这个主题没有掷骰，生命体力看 `bag.values`。
+    /// 掷骰的一局。nil：这个主题没有掷骰，几个数看 `bag.values`。
     public var run: RunState?
     public var pet: Pet
     public var bag: StoryThemeBag?

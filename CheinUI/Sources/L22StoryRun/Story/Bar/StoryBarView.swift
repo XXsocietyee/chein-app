@@ -19,7 +19,7 @@ public struct StoryLeaveCopy: Sendable {
 }
 
 /// 故事页的顶栏：上面一行返回和标题，下面一排罗盘、进度、背包、宠物、「…」。菜单由「…」打开。
-/// 生命、体力、幸运不在这里：网页的故事页平时不画，变的那一刻由主机那层 `SRFeelOverlay` 画一排再收走。
+/// HP、体力、幸运不在这里：小程序的故事页平时也不画，变的那一刻由主机那层 `SRFeelOverlay` 在同一条顶上画一颗心加「HP 4/5」（`SRFeelMeter`）再收走。
 /// 页面用 `.safeAreaInset(edge: .top, spacing: 0) { StoryBarView(…) }` 放它：它在安全区里面，不进灵动岛。
 public struct StoryBarView: View {
     private let title: String, snapshot: StoryRunSnapshot, dragging: Bool, copy: StoryLeaveCopy, onBack: (() -> Void)?, asked: Bool, bare: Bool, hud: StoryHud

@@ -4,9 +4,10 @@ import SRSkins
 
 public extension StatKind {
     var most: Int { RunRules.caps[self] }
-    func name(english: Bool) -> String {
+    /// `hp`：作者给 HP 起的名字，不给就是 HP。
+    func name(english: Bool, hp: String = StoryHPName.plain) -> String {
         switch self {
-        case .hp: english ? "life" : "生命"
+        case .hp: hp
         case .sta: english ? "stamina" : "体力"
         case .luck: english ? "luck" : "幸运"
         }
@@ -67,20 +68,20 @@ public struct StoryVitalsFlash: Equatable, Sendable {
 }
 
 public enum StoryVitalsSpeech {
-    /// 「生命 3，体力 8，幸运 2」
-    public static func whole(_ vitals: RunStats, english: Bool) -> String {
-        let text = StatKind.allCases.map { "\($0.name(english: english)) \(vitals[$0])" }
+    /// 「HP 3，体力 8，幸运 2」
+    public static func whole(_ vitals: RunStats, english: Bool, hp: String = StoryHPName.plain) -> String {
+        let text = StatKind.allCases.map { "\($0.name(english: english, hp: hp)) \(vitals[$0])" }
         guard english else { return text.joined(separator: "，") }
         let line = text.joined(separator: ", ")
         return line.prefix(1).uppercased() + line.dropFirst()
     }
 
-    /// 「生命减 1，剩 2；幸运加 1，共 3」
-    public static func changes(_ changes: [StoryVitalChange], english: Bool) -> String {
+    /// 「HP 减 1，剩 2；幸运加 1，共 3」
+    public static func changes(_ changes: [StoryVitalChange], english: Bool, hp: String = StoryHPName.plain) -> String {
         changes.map { change in
-            let name = change.vital.name(english: english), n = abs(change.delta)
+            let name = change.vital.name(english: english, hp: hp), n = abs(change.delta)
             if english { return change.delta < 0 ? "\(name) down \(n), \(change.to) left" : "\(name) up \(n), now \(change.to)" }
-            return change.delta < 0 ? "\(name)减 \(n)，剩 \(change.to)" : "\(name)加 \(n)，共 \(change.to)"
+            return StoryHPName.line(change.delta < 0 ? "{hp}减 \(n)，剩 \(change.to)" : "{hp}加 \(n)，共 \(change.to)", name)
         }.joined(separator: english ? "; " : "；")
     }
 }
@@ -93,7 +94,7 @@ public enum StoryVitalsTint {
     public static func gold(_ skin: Skin) -> RGBA { skin.glow.lucky[RunRules.caps.luck - 1] }
     public static func isGold(_ luck: Int) -> Bool { luck >= RunRules.caps.luck }
 
-    /// 只剩一颗心：一直提醒，直到不是一颗。
+    /// 只剩 1：一直提醒，直到不是 1。怎么跳在 `SRFeelMeter`。
     public static func lastHeart(_ vitals: RunStats) -> Bool { vitals.hp == 1 }
 
     /// 数字变红：剩下不到四分之一（网页的 .low）。三样都一样。
@@ -104,11 +105,6 @@ public enum StoryVitalsTint {
     public static func share(_ vital: StatKind, _ vitals: RunStats) -> Double {
         min(1, max(0, Double(vitals[vital]) / Double(vital.most)))
     }
-
-    /// 心跳：一轮里每一拍的大小和用时，照网页 flb 的 1.05 秒。
-    public static let heartbeat: [(scale: Double, seconds: Double)] = [
-        (1.42, 0.126), (1.04, 0.126), (1.26, 0.063), (1, 0.105), (1, 0.63),
-    ]
 }
 
 /// 变的那一个怎么动（网页 paintStats 的弹簧和 statF）。
