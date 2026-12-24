@@ -165,12 +165,13 @@ import SwiftUI
         return .page(page, next: flow.nextBeforeId.map(String.init))
     }
 
-    func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginal? {
-        guard let (flow, lease) = coordinator(), let intent = flow.captureRead(lease) else { return nil }
+    func consentRecordOriginal(_ id: String) async -> ConsentRecordOriginalRead {
+        guard let (flow, lease) = coordinator(), let intent = flow.captureRead(lease) else { return .failed }
         await flow.read(id, intent: intent)
-        guard let detail = flow.detail, detail.document.availability == "SOURCE_AVAILABLE",
-              let title = detail.document.title, let content = detail.document.content else { return nil }
-        return ConsentRecordOriginal(title: title, content: content, version: detail.document.version)
+        guard let detail = flow.detail else { return .failed }
+        guard detail.document.availability == "SOURCE_AVAILABLE" else { return .notKept }
+        guard let title = detail.document.title, let content = detail.document.content else { return .failed }
+        return .text(ConsentRecordOriginal(title: title, content: content, version: detail.document.version))
     }
 
     static func item(_ row: UsageConsentEvidence) -> ConsentRecordItem {

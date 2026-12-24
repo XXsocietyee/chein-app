@@ -4,8 +4,9 @@ import SwiftUI
 
 // ui-1 st-privacy (WIP) — design/ui1-1222 ui1-settings phone A4: 同意记录 (page id `consent-record`).
 // GET /api/compliance/usage-records?beforeId= (pages of 50, newest first) and /usage-records/request?requestId= for the
-// original text. Grouped by month, loads more while scrolling. A row opens the original only when the server says
-// SOURCE_AVAILABLE; otherwise it says 原文未保存, is dimmed and does not react to a tap.
+// original text. Grouped by month, loads more while scrolling. A row opens the original unless the
+// server says the text was not kept (in the list or in its answer to the tap); it then says 原文未保存, is dimmed and
+// does not react to a tap.
 // States: normal, loading, loading-more, end, empty, error, signed-out.
 
 struct ConsentRecordScreen: View {
@@ -18,6 +19,8 @@ struct ConsentRecordScreen: View {
     @State private var items: [ConsentRecordItem] = []
     @State private var next: String?
     @State private var loadingMore = false
+    /// Records whose original the server said it does not have, learned from a tap.
+    @State private var notKept: Set<String> = []
     @State private var openingID: String?
 
     init(state: String) {
@@ -103,6 +106,8 @@ struct ConsentRecordScreen: View {
         }
     }
 
+    private func opens(_ item: ConsentRecordItem) -> Bool { item.sourceAvailable && !notKept.contains(item.id) }
+
     private func meta(_ item: ConsentRecordItem) -> CheinCopy {
         let version = item.version.allSatisfy(\.isNumber) ? C("第 \(item.version) 版", "Version \(item.version)") : C(item.version, item.version)
         var zh = version.zh, en = version.en
@@ -111,14 +116,14 @@ struct ConsentRecordScreen: View {
             zh += " · " + day.zh; en += " · " + day.en
         }
         if item.revoked { zh += " · 已撤回"; en += " · Withdrawn" }
-        if !item.sourceAvailable { zh += " · 原文未保存"; en += " · Original not kept" }
+        if !opens(item) { zh += " · 原文未保存"; en += " · Original not kept" }
         return C(zh, en)
     }
 
     @ViewBuilder private func row(_ item: ConsentRecordItem) -> some View {
         let label = HStack(spacing: 12) {
             ConsentRecordPage()
-                .opacity(item.sourceAvailable ? 1 : 0.35)
+                .opacity(opens(item) ? 1 : 0.35)
             VStack(alignment: .leading, spacing: 2) {
                 Text(hub.text(C(item.titleZh, item.titleEn)))
                     .font(.chein(.body, weight: .semibold))
@@ -130,7 +135,7 @@ struct ConsentRecordScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if item.sourceAvailable {
+            if opens(item) {
                 if openingID == item.id {
                     AccountSpinner()
                 } else {
@@ -145,7 +150,7 @@ struct ConsentRecordScreen: View {
         .frame(minHeight: CheinHit.minimum)
         .contentShape(Rectangle())
 
-        if item.sourceAvailable {
+        if opens(item) {
             Button { open(item) } label: { label }
                 .buttonStyle(AccountPressStyle())
                 .disabled(openingID != nil)
@@ -214,7 +219,7 @@ struct ConsentRecordScreen: View {
     }
 
     private func open(_ item: ConsentRecordItem) {
-        guard item.sourceAvailable, openingID == nil else { return }
+        guard opens(item), openingID == nil else { return }
         guard let source = PrivacyYourDataResolver.source else {
             hub.pulse(.light)
             deck.sheet { ConsentRecordOriginalSheet(original: ConsentRecordOriginal(title: item.titleZh, content: "（示例原文）", version: item.version)) }
@@ -222,14 +227,18 @@ struct ConsentRecordScreen: View {
         }
         openingID = item.id
         Task { @MainActor in
-            let original = await source.consentRecordOriginal(item.id)
+            let read = await source.consentRecordOriginal(item.id)
             openingID = nil
-            guard let original else {
+            switch read {
+            case .text(let original):
+                hub.pulse(.light)
+                deck.sheet { ConsentRecordOriginalSheet(original: original) }
+            case .notKept:
+                notKept.insert(item.id)
+                hub.say(C("原文未保存", "Original not kept"), haptic: .warning)
+            case .failed:
                 hub.say(C("原文加载失败，请重试", "Couldn't open the original. Try again"), haptic: .warning)
-                return
             }
-            hub.pulse(.light)
-            deck.sheet { ConsentRecordOriginalSheet(original: original) }
         }
     }
 }
