@@ -20,7 +20,7 @@ import SwiftUI
     private let director: (Int) -> PlayDirectorCoordinator?
     private let isSignedIn: () -> Bool
     /// The event's cover and dates from the event page's own read (`AppSession.activityDetail`, `api/activity/info`).
-    private let heroRead: ((Int) async -> L09DirHero?)?
+    private let heroRead: ((Int) async -> L09DirHeroInfo?)?
     /// Tests only: a fixed list in place of what the coordinator's service may send.
     private let admittedOverride: Set<PlayDirectorAction>?
     /// This build may read the CLUB view (`PlayDirectorGate.admitsClubView`).
@@ -35,7 +35,7 @@ import SwiftUI
             guard let session else { return false }
             return session.token != nil && session.clubIdentity.isSignedIn
         }
-        heroRead = { [weak session] (activityID: Int) -> L09DirHero? in
+        heroRead = { [weak session] (activityID: Int) -> L09DirHeroInfo? in
             guard let session, case .allowed(let detail)? = try? await session.activityDetail(id: activityID) else { return nil }
             return L09DirectorHero.hero(detail.summary)
         }
@@ -121,7 +121,7 @@ import SwiftUI
         return await settled(model, activityID: activityID)
     }
 
-    func l09DirectorHero(activityID: Int) async -> L09DirHero? {
+    func l09DirectorHero(activityID: Int) async -> L09DirHeroInfo? {
         guard activityID > 0, isSignedIn(), let heroRead else { return nil }
         return await heroRead(activityID)
     }
@@ -236,9 +236,9 @@ import SwiftUI
 
 /// The hero's cover and dates from the app's activity read (only values the read has).
 enum L09DirectorHero {
-    static func hero(_ summary: ActivitySummary) -> L09DirHero {
+    static func hero(_ summary: ActivitySummary) -> L09DirHeroInfo {
         let image = summary.imageURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return L09DirHero(coverURL: image.hasPrefix("https://") ? image : nil,
+        return L09DirHeroInfo(coverURL: image.hasPrefix("https://") ? image : nil,
                           dates: dates(start: summary.startDate, end: summary.endDate, english: false),
                           datesEn: dates(start: summary.startDate, end: summary.endDate, english: true))
     }

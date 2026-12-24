@@ -9,7 +9,10 @@ struct L17TopicPreview: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var systemSize
     @ObservedObject private var reading = L17Reading.shared
-    @State private var flip: Int?
+    /// The chapter whose card is open, by id: a refresh can put another chapter at the same place.
+    @State private var flip: String?
+    /// Where that chapter is now; nil when a refresh took it away (no card open).
+    private var flipIndex: Int? { flip.flatMap { id in L17Data.chapters.firstIndex(where: { $0.id == id }) } }
     /// 开始这一章 of a chapter card. A template has no play of its own: play-session needs `topicId` / `activityId`,
     /// else a real play shows 链接已失效, so live leaves the button out; previews push the sample play.
     private var chapterPlay: (() -> Void)? {
@@ -38,14 +41,17 @@ struct L17TopicPreview: View {
         return liveMode ? livePhase : session.pageState
     }
 
-    private func loadLive() async {
-        guard liveMode else { return }
+    /// True when the server answered; a failed read keeps what is on screen (`L17Live.readTheme`).
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard liveMode else { return false }
         let key = theme.id
         if L17LiveCache.themeDetails[key] == nil { livePhase = "loading" }
-        let next = await L17Live.loadTheme(key)
+        let next = await L17Live.readTheme(key)
         if let live = L17LiveCache.themeDetails[key] { theme = live }
         L17LiveCache.chaptersKey = key
-        livePhase = next
+        livePhase = next.phase
+        return next.answered
     }
 
     private var typeSize: DynamicTypeSize { max(systemSize, reading.size) }
@@ -83,11 +89,15 @@ struct L17TopicPreview: View {
             default:
                 ZStack {
                     page
-                        .accessibilityHidden(flip != nil)
-                    if let flip {
+                        // On the page only: the chapter card has its own scroll view and does not inherit the pull.
+                        .refreshable {
+                            if liveMode, !(await loadLive()), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+                        }
+                        .accessibilityHidden(flipIndex != nil)
+                    if let flipIndex {
                         L17TplFlipCard(
                             chapters: deck,
-                            index: flip,
+                            index: flipIndex,
                             onClose: { self.flip = nil },
                             onStart: chapterPlay
                         )
@@ -95,7 +105,7 @@ struct L17TopicPreview: View {
                         .transition(.identity)
                     }
                 }
-                .l17TplHidesNavBar(flip != nil)
+                .l17TplHidesNavBar(flipIndex != nil)
             }
         }
         .l17Chrome($session)
@@ -136,7 +146,7 @@ struct L17TopicPreview: View {
             if !chapters.isEmpty {
                 L17TplSection(L17Copy("章节", "Chapters"))
                 L17TplTimeline(items: chapters.map { L17TplTimeline.Item(title: $0.title, detail: $0.story) }) { index in
-                    flip = index
+                    flip = chapters.indices.contains(index) ? chapters[index].id : nil
                 }
             }
             Color.clear.frame(height: CheinSpace.titleToContent)

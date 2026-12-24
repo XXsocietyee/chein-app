@@ -71,6 +71,8 @@ public enum CheinLane: String, CaseIterable, Sendable {
         case .journey where id == "journey-report": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
         // batch 28: the live lobby reads its registration (digits only, `L05SeatsAsk`).
         case .journey where id == "journey-seats": AnyView(L05JourneyFlow(pageID: id, state: state, params: L05SeatsAsk.params(params)))
+        // journey-settle reads its run's ids (digits only, `L05Frame.rootParams`).
+        case .journey where id == "journey-settle": AnyView(L05JourneyFlow(pageID: id, state: state, params: params))
         case .passport:
             AnyView(L04PassportScreen(
                 pageID: id,

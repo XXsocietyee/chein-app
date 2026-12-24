@@ -73,7 +73,7 @@ struct StampAlbumPage: View {
         case .failed(let message):
             let failed: String = L05JourneyLive.failedState(message)
             if refreshing, liveStamps != nil, failed == "error" {
-                l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again."))
+                l05.notice(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again"))
                 return
             }
             state = failed

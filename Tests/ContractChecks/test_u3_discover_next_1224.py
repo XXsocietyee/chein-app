@@ -63,7 +63,8 @@ class SavedPagingTests(unittest.TestCase):
         # ui-3 (12-24): 暂无收藏 only once the paging ended; before that the page reads on and shows the loading row.
         page = strip_comments(read(L02 / 'SavedNotify.swift'))
         self.assertIn('if currentIDs.isEmpty, let paging = currentPaging, !paging.showsEmpty {', page)
-        self.assertIn('if paging.failed { moreFailedRow } else { loadingRow }', page)
+        # Moved (ui-3 12-24, discover rows): the button 加载更多 after five reads in a row sits between the two.
+        self.assertIn('if paging.failed { moreFailedRow } else if paging.waitsForTap { loadMoreRow } else { loadingRow }', page)
         self.assertIn('.onChange(of: currentIDs.isEmpty) { _, empty in', page)
         self.assertIn('paging?.resumeWhenNothingShows()', page)
         self.assertLess(page.index('!paging.showsEmpty {'), page.index('L02SNStateBox(symbol: "tray", title: emptyTitle.text(lang))'))

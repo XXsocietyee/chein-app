@@ -72,27 +72,32 @@ struct L17TemplateDetail: View {
         return answer
     }
 
-    private func loadLive() async {
+    /// False only when the read failed (`.failed`): a refused template (`.empty`) or a cancelled read is no failed refresh.
+    @discardableResult
+    private func loadLive() async -> Bool {
         guard liveMode, let provider = L17Live.provider else {
             // 已下架 / 未通过 is drawn from its 我的模板 row: that stays on screen while 重新上架 brings the read.
             if ownTemplateID != nil, L17LiveCache.games[gameID] != nil { livePhase = "normal" }
-            return
+            return true
         }
         if L17LiveCache.games[gameID] == nil { livePhase = "loading" }
         let own: Bool = ownTemplateID != nil
         guard let answer = await Self.read(gameID: gameID, ownRef: ownRef, shelfID: L17LiveCache.gameServerIDs[gameID],
-                                           provider: provider) else { return }
+                                           provider: provider) else { return true }
         switch answer {
         case .loaded:
             ownRefused = false
             livePhase = "normal"
+            return true
         case .empty, .failed:
             livePhase = Self.failedPhase(answer, own: own, cached: L17LiveCache.games[gameID] != nil,
                                          rowOnly: L17LiveCache.gameSeeds.contains(gameID))
             // My own template refused to its author (taken down, not approved, in review): the row's facts stay.
             if own, case .empty = answer { ownRefused = true }
+            if case .failed = answer { return false }
+            return true
         case .loading:
-            break
+            return true
         }
     }
 
@@ -220,6 +225,10 @@ struct L17TemplateDetail: View {
         .onChange(of: session.dialogTick) { _, _ in handleDialog() }
         // Again whenever the state changes: a page opened 已下架 reads itself once 重新上架 made it mine.
         .task(id: session.pageState) { await loadLive() }
+        // A failed pull keeps the template and says so; the error page speaks for itself.
+        .refreshable {
+            if !(await loadLive()), !Task.isCancelled, livePhase == "normal" { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+        }
         .onAppear {
             // Review state: the page with its report sheet up.
             guard session.pageState == "report" else { return }
@@ -992,10 +1001,15 @@ struct L17ReviewsSheet: View {
 struct L17TopicTemplateDetail: View {
     @Binding var session: L17Session
     @Environment(\.cheinLang) private var lang
+    /// The reading size only ever enlarges the system text size (`max`), never shrinks it.
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var reading = L17Reading.shared
     @State private var tab: Int
-    @State private var flip: Int?
+    /// The chapter whose card is open, by id: a refresh can put another chapter at the same place.
+    @State private var flip: String?
+    /// Where that chapter is now; nil when a refresh took it away (no card open).
+    private var flipIndex: Int? { flip.flatMap { id in L17Data.chapters.firstIndex(where: { $0.id == id }) } }
     /// 开始这一章 of a chapter card. A template has no play of its own: play-session needs `topicId` / `activityId`,
     /// else a real play shows 链接已失效, so live leaves the button out; previews push the sample play.
     private var chapterPlay: (() -> Void)? {
@@ -1037,13 +1051,16 @@ struct L17TopicTemplateDetail: View {
         return livePhase
     }
 
-    private func loadLive() async {
-        guard liveMode else { return }
+    /// True when the server answered; a failed read keeps what is on screen (`L17Live.readTheme`).
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard liveMode else { return false }
         if L17LiveCache.themeDetails[themeKey] == nil { livePhase = "loading" }
-        let next = await L17Live.loadTheme(themeKey)
+        let next = await L17Live.readTheme(themeKey)
         if let live = L17LiveCache.themeDetails[themeKey] { theme = live }
         L17LiveCache.chaptersKey = themeKey
-        livePhase = next
+        livePhase = next.phase
+        return next.answered
     }
 
     var body: some View {
@@ -1075,11 +1092,15 @@ struct L17TopicTemplateDetail: View {
             default:
                 ZStack {
                     content
-                        .accessibilityHidden(flip != nil)
-                    if let flip {
+                        // On the page only: the chapter card has its own scroll view and does not inherit the pull.
+                        .refreshable {
+                            if liveMode, !(await loadLive()), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+                        }
+                        .accessibilityHidden(flipIndex != nil)
+                    if let flipIndex {
                         L17TplFlipCard(
                             chapters: L17Data.chapters,
-                            index: flip,
+                            index: flipIndex,
                             onClose: { self.flip = nil },
                             onStart: chapterPlay
                         )
@@ -1087,7 +1108,7 @@ struct L17TopicTemplateDetail: View {
                         .transition(.identity)
                     }
                 }
-                .l17TplHidesNavBar(flip != nil)
+                .l17TplHidesNavBar(flipIndex != nil)
             }
         }
         .onAppear { L17LiveCache.chaptersKey = liveMode ? themeKey : nil }
@@ -1116,7 +1137,7 @@ struct L17TopicTemplateDetail: View {
             if session.dialogPick == "td-reported" { session.report(L17Copy("已提交举报", "Report submitted")) }
         }
         .l17Chrome($session)
-        .environment(\.dynamicTypeSize, reading.size)
+        .environment(\.dynamicTypeSize, max(typeSize, reading.size))
     }
 
     private var shareLine: String {
@@ -1195,7 +1216,7 @@ struct L17TopicTemplateDetail: View {
             if !chapters.isEmpty {
                 L17TplSection(L17Copy("剧情", "Story"))
                 L17TplTimeline(items: chapters.map { L17TplTimeline.Item(title: $0.title, detail: $0.story) }) { index in
-                    flip = index
+                    flip = chapters.indices.contains(index) ? chapters[index].id : nil
                 }
             }
             if !stops.isEmpty {

@@ -177,7 +177,7 @@ struct ConsentRecordScreen: View {
             items = []; next = nil; phase = "empty"
         case .failed:
             // A failed pull to refresh keeps the rows and says so once.
-            if force || items.isEmpty { phase = "error" } else { hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again."), haptic: .warning) }
+            if force || items.isEmpty { phase = "error" } else { hub.say(C("刷新失败，请重试", "Couldn't refresh. Try again"), haptic: .warning) }
         case .page(let page, let cursor):
             items = page; next = cursor
             phase = page.isEmpty ? "empty" : "normal"

@@ -305,7 +305,7 @@ class ServerListsRefresh(unittest.TestCase):
     """Check 7: a page whose list or numbers come from the server has pull to refresh, and a failed read keeps
     what is shown and says 加载失败 once."""
 
-    SAYS_FAILED = 'C("刷新失败，请重试", "Couldn\'t refresh. Try again.")'
+    SAYS_FAILED = 'C("刷新失败，请重试", "Couldn\'t refresh. Try again")'
 
     def test_l15_pages_refresh(self) -> None:
         for name in ("UserProfileScreen.swift", "FollowListScreen.swift", "AddressScreens.swift", "ConsentRecordScreen.swift",
@@ -330,7 +330,7 @@ class ServerListsRefresh(unittest.TestCase):
         promo = read(L05 / "JourneyPromo.swift")
         refresh = promo[promo.index("private func refresh() async"):promo.index("private func load() async")]
         self.assertNotIn('state = "loading"', refresh)
-        self.assertIn('CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again.")', refresh)
+        self.assertIn('CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again")', refresh)
         self.assertIn('if failed == "error" {', refresh)
 
     def test_l16_pages_refresh(self) -> None:
@@ -344,7 +344,7 @@ class ServerListsRefresh(unittest.TestCase):
                 self.assertGreaterEqual(text.count("bus.say(L16Network.refreshFailed, lang: lang)"), count)
                 self.assertGreaterEqual(text.count("L16Network.keepsPage(message)"), count)
         chrome = read(L16 / "L16Chrome.swift")
-        self.assertIn('static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again.")', chrome)
+        self.assertIn('static let refreshFailed = CheinCopy(zh: "刷新失败，请重试", en: "Couldn\'t refresh. Try again")', chrome)
         # A refusal changes the page as the first read does; only a connection or server failure keeps it.
         self.assertIn('!["signed-out", "no-permission", "not-open"].contains(message)', chrome)
 

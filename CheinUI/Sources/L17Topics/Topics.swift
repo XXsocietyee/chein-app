@@ -252,8 +252,10 @@ struct L17TopicDetail: View {
         return topic.id == topicID ? session.pageState : "missing-param"
     }
 
-    private func loadLive() async {
-        guard liveMode, let id = L17Live.serverID(topicID), let provider = L17Live.provider else { return }
+    /// True when the server answered; a failed read over a shown topic keeps it on screen.
+    @discardableResult
+    private func loadLive() async -> Bool {
+        guard liveMode, let id = L17Live.serverID(topicID), let provider = L17Live.provider else { return false }
         defer { routeReads += 1 }
         if L17LiveCache.topics[topicID] == nil || L17LiveCache.chapters[topicID] == nil { livePhase = "loading" }
         switch await provider.l17Topic(id: id) {
@@ -262,12 +264,15 @@ struct L17TopicDetail: View {
             L17LiveCache.chaptersKey = topicID
             livePhase = "normal"
             if !countedOpen { countedOpen = true; CheinUsage.data?.topicOpened(id: id) }
+            return true
         case .empty:
             livePhase = "missing-param"
+            return true
         case .failed:
             livePhase = L17LiveCache.topics[topicID] == nil ? "error" : "normal"
+            return false
         case .loading:
-            break
+            return false
         }
     }
     private var blocked: Bool { state == "sold-out" || state == "ended" }
@@ -643,6 +648,10 @@ struct L17TopicDetail: View {
                     }
                 }
                 .coordinateSpace(.named(L17TdSpace.scroll))
+                // On the page's own scroll view: the chapter card, the overlays and the dock do not inherit the pull.
+                .refreshable {
+                    if liveMode, !(await loadLive()), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
+                }
                 .onPreferenceChange(L17TdScrollKey.self) { y in
                     // The inline title arrives once the serif hero title has scrolled under the bar.
                     let next = -y > 340
@@ -676,9 +685,10 @@ struct L17TopicDetail: View {
 
     private var overlays: some View {
         ZStack {
-            if let flip {
+            // A chapter a refresh took away shows no card.
+            if let flip, let index = L17Data.chapters.firstIndex(where: { $0.id == flip.chapterID }) {
                 // Live: play-session reads a real play only with `topicId`, and only a ticket holder has one to play.
-                L17TdChapterFlip(index: flip.index, source: flip.rect, onClose: { self.flip = nil },
+                L17TdChapterFlip(index: index, source: flip.rect, onClose: { self.flip = nil },
                                  onStart: chapterPlay.map { params -> () -> Void in { session.go(CheinLink.to("play-session"), params: params) } })
                 .id(flip.id)
             }
@@ -1007,10 +1017,15 @@ struct L17TopicDetail: View {
             items.append((routeKm.formatted(.number.precision(.fractionLength(0...1))), L17Copy("公里", "km"), L17Copy("全程", "Distance")))
         }
         if topic.hours > 0 { items.append(("\(topic.hours)+", L17Copy("小时", "h"), L17Copy("时长", "Time"))) }
-        let columns = max(items.count, 3)
+        // Accessibility sizes stack the stats (as `L17TplStats`); no empty placeholder columns there.
+        let stacked = typeSize.isAccessibilitySize
+        let columns = stacked ? items.count : max(items.count, 3)
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         return Group {
             if !items.isEmpty {
-                HStack(alignment: .top, spacing: 12) {
+                layout {
                     ForEach(0..<columns, id: \.self) { index in
                         if index < items.count {
                             let item = items[index]
@@ -1026,8 +1041,8 @@ struct L17TopicDetail: View {
                                             .foregroundStyle(CheinPaper.ink2)
                                     }
                                 }
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
+                                .lineLimit(stacked ? nil : 1)
+                                .minimumScaleFactor(stacked ? 1 : 0.7)
                                 Text(item.2.text(lang))
                                     .font(.chein(.footnote))
                                     .foregroundStyle(CheinPaper.ink2)
@@ -1187,7 +1202,8 @@ struct L17TopicDetail: View {
                             Text(node.name.text(lang))
                                 .font(.chein(.caption))
                                 .foregroundStyle(CheinPaper.ink2)
-                                .lineLimit(1)
+                                .multilineTextAlignment(.center)
+                                .l17OneLine()
                                 .truncationMode(.tail)
                         }
                         .frame(maxWidth: .infinity)
@@ -1229,7 +1245,8 @@ struct L17TopicDetail: View {
                         Text(L17Copy("第\(index + 1)站", "Stop \(index + 1)").text(lang))
                             .font(.chein(.caption))
                             .foregroundStyle(CheinPaper.ink2)
-                            .lineLimit(1)
+                            .multilineTextAlignment(.center)
+                            .l17OneLine()
                     }
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
@@ -1886,7 +1903,7 @@ struct L17TopicDetail: View {
 
     private func openFlip(index: Int, key: Int) {
         guard flip == nil, L17Data.chapters.indices.contains(index) else { return }
-        flip = L17TdFlipRequest(id: key, index: index, rect: frameBox.frames[key] ?? .zero)
+        flip = L17TdFlipRequest(id: key, chapterID: L17Data.chapters[index].id, rect: frameBox.frames[key] ?? .zero)
     }
 
     private func storyCard(_ index: Int, _ chapter: L17Chapter) -> some View {
@@ -2312,6 +2329,7 @@ struct L17SessionSheet: View {
     @State private var ticket: String?
     @State private var qty = 1
     @Environment(\.cheinLang) private var lang
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var soldOut: Bool { session.pageState == "sold-out" }
@@ -2336,16 +2354,23 @@ struct L17SessionSheet: View {
     /// Read-only: v1 sells no session in the app.
     private var liveTickets: [L17LiveTicket] { L17LiveCache.tickets[session.cart.topic.id] ?? [] }
 
+    /// Session name and price side by side; the price goes under the name at accessibility sizes.
+    private var ticketRowLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: CheinRadius.s - 2))
+    }
+
     private func liveTicketRow(_ item: L17LiveTicket) -> some View {
-        HStack(spacing: CheinRadius.s - 2) {
+        ticketRowLayout {
             VStack(alignment: .leading, spacing: 2) {
                 L17Text(L17Copy(item.name, item.name), style: .subhead, weight: .semibold)
                 if !item.time.isEmpty {
                     L17Text(L17Copy(item.time, item.time), style: .caption, color: CheinColor.textTertiary)
                 }
             }
-            Spacer(minLength: L17Metric.tight)
-            VStack(alignment: .trailing, spacing: 2) {
+            if !typeSize.isAccessibilitySize { Spacer(minLength: L17Metric.tight) }
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                 if CheinRoutePrice.shows(item.price) {
                     L17Text(item.price == 0 ? L17Copy("免费", "Free") : L17Copy("¥\(item.price)", "¥\(item.price)"), style: .subhead, weight: .semibold)
                 }
@@ -3267,7 +3292,10 @@ struct L17LoginHintSheet: View {
 
 struct L17TopicTickets: View {
     @Binding var session: L17Session
-    @State private var open: Int?
+    /// The open ticket by id: after a refresh the same place can be another topic, and a ticket that is gone is not open.
+    @State private var open: String?
+    /// topic.js preset (`normal` the first ticket, `open` the second) by place, until a read or a tap names a ticket.
+    @State private var openAt: Int?
     @State private var retrying = false
     @State private var pulse = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -3280,7 +3308,7 @@ struct L17TopicTickets: View {
     init(session: Binding<L17Session>) {
         _session = session
         // topic.js: `normal` opens the first ticket, `open` the second.
-        _open = State(initialValue: session.wrappedValue.pageState == "open" ? 1 : 0)
+        _openAt = State(initialValue: session.wrappedValue.pageState == "open" ? 1 : 0)
     }
 
     /// The live provider, only for the normal prototype state (other states stay previews).
@@ -3293,22 +3321,33 @@ struct L17TopicTickets: View {
         return livePhase
     }
 
-    private func load() async {
-        guard let provider else { return }
-        if L17LiveCache.topicOrder.isEmpty { livePhase = "loading" }
+    /// A pull to refresh (`refresh`) keeps the tickets, or the empty state, on screen while it reads and after a failed
+    /// read. True when the server answered.
+    @discardableResult
+    private func load(refresh: Bool = false) async -> Bool {
+        guard let provider else { return false }
+        if !refresh && L17LiveCache.topicOrder.isEmpty { livePhase = "loading" }
         switch await provider.l17Topics() {
         case .loaded(let rows):
             var order: [String] = []
             for row in rows { order.append(L17Live.remember(row).id) }
             L17LiveCache.topicOrder = order
+            // The preset place becomes the id of the ticket there now; later reads keep that id.
+            if let at = openAt {
+                open = cards.indices.contains(at) ? cards[at].id : nil
+                openAt = nil
+            }
             livePhase = order.isEmpty ? "empty" : "normal"
+            return true
         case .empty:
             L17LiveCache.topicOrder = []
             livePhase = "empty"
+            return true
         case .failed:
-            livePhase = L17LiveCache.topicOrder.isEmpty ? "error" : "normal"
+            if !refresh { livePhase = L17LiveCache.topicOrder.isEmpty ? "error" : "normal" }
+            return false
         case .loading:
-            break
+            return false
         }
     }
 
@@ -3347,6 +3386,9 @@ struct L17TopicTickets: View {
             if !pushed {
                 ToolbarItem(placement: .l17Lead) { L17BackButton() }
             }
+        }
+        .refreshable {
+            if provider != nil, !(await load(refresh: true)), !Task.isCancelled { session.report(CheinCopy(zh: "刷新失败，请重试", en: "Couldn't refresh. Try again")) }
         }
         .l17Chrome($session)
         .task { await load() }
@@ -3454,28 +3496,42 @@ struct L17TopicTickets: View {
         return L17Copy("\(topic.city.zh) · \(tag.zh)", "\(topic.city.en) · \(tag.en)")
     }
 
+    /// Name and place side by side; stacked at accessibility sizes.
+    private var ticketHead: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+    }
+
     /// `.r2a-tk`: the 22 pt card with the stamp across its top (16:7 folded, 16:9 open), the serif name with the
     /// place and a chevron, and for the open ticket the blurb, four stats and 选择这张.
     private func ticket(_ topic: L17TicketCard, index: Int) -> some View {
-        let on = open == index && topic.opens
+        let on = topic.opens && (open.map { $0 == topic.id } ?? (openAt == index))
         return VStack(alignment: .leading, spacing: 0) {
-            Button(action: { if topic.opens { open = on ? nil : index } }) {
+            Button(action: {
+                guard topic.opens else { return }
+                openAt = nil
+                open = on ? nil : topic.id
+            }) {
                 VStack(alignment: .leading, spacing: 0) {
                     L17TkStamp(ratio: on ? 16 / 9 : 16 / 7) {
                         L17TdArt(symbol: topic.symbol, picture: topic.cover, showsSymbol: false)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(topic.title.text(lang))
-                            .font(.cheinSerif(22, relativeTo: .title2))
-                            .fontWeight(.heavy)
-                            .foregroundStyle(CheinPaper.ink)
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(topic.place.text(lang))
-                            .font(.chein(.footnote))
-                            .foregroundStyle(CheinPaper.ink2)
-                            .lineLimit(1)
-                            .fixedSize()
+                        // Largest text: the place goes under the name and wraps, so it never runs past the card edge.
+                        ticketHead {
+                            Text(topic.title.text(lang))
+                                .font(.cheinSerif(22, relativeTo: .title2))
+                                .fontWeight(.heavy)
+                                .foregroundStyle(CheinPaper.ink)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(topic.place.text(lang))
+                                .font(.chein(.footnote))
+                                .foregroundStyle(CheinPaper.ink2)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+                        }
                         // `TTK` tickets without copy stay folded and draw no chevron.
                         if topic.opens {
                             Image(systemName: "chevron.right")
@@ -3649,6 +3705,8 @@ struct L17TextSizeSheet: View {
     @ObservedObject private var reading = L17Reading.shared
     @Environment(\.cheinLang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The reading size only ever enlarges the system text size (`max`), never shrinks it.
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let steps = [L17Copy("标准", "Standard"), L17Copy("大", "Large"), L17Copy("特大", "Extra large")]
 
@@ -3677,7 +3735,7 @@ struct L17TextSizeSheet: View {
             Spacer(minLength: 0)
         }
         .padding(L17Metric.inset)
-        .environment(\.dynamicTypeSize, reading.size)
+        .environment(\.dynamicTypeSize, max(typeSize, reading.size))
     }
 }
 
@@ -3783,7 +3841,8 @@ private struct L17TdSegment: View {
                         Text(titles[index].text(lang))
                             .font(.chein(.subhead, weight: .semibold))
                             .foregroundStyle(on ? CheinPaper.ink : CheinPaper.ink2)
-                            .lineLimit(1)
+                            .multilineTextAlignment(.center)
+                            .l17OneLine()
                         Capsule()
                             .fill(on ? CheinPaper.ink : Color.clear)
                             .frame(width: 36, height: 3)
