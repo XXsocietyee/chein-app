@@ -53,3 +53,19 @@ private func slice(_ text: String, from start: String, to end: String) throws ->
         #expect(!body.contains(".opacity(enabled ?"), "\(start) still dims with its own value")
     }
 }
+
+// 4. play-lead: the squad map stood one card gap (16 pt) under the bar; PlayScreen's leading spacer added it.
+@Test func leadMapStartsRightUnderTheBar() throws {
+    for state in ["leader", "not-started", "member", "broadcast", "verify"] {
+        #expect(PlayLeadPage.underBar(state), "\(state) keeps a gap above its first block")
+    }
+    #expect(!PlayLeadPage.underBar("settle"))
+    #expect(!PlayLeadPage.underBar("settled"))
+    let chrome = try l20Source("Chrome.swift")
+    let plain = try slice(chrome, from: "@ViewBuilder private var plainBody", to: "extension PlayScreen where Bottom == EmptyView")
+    #expect(plain.contains("if largeTitle != nil || !underBar { Color.clear.frame(height: 0) }"))
+    let team = try slice(try l20Source("Team.swift"), from: "struct PlayLeadPage", to: "private var settle: some View")
+    #expect(team.contains(".l20UnderBar(Self.underBar(session.state))"))
+    // The old per-state compensation is gone (it would now pull 核销门票 under the bar).
+    #expect(!team.contains(".padding(.top, -CheinSpace.cardGap)"))
+}
