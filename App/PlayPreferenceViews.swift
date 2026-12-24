@@ -16,6 +16,11 @@ import SwiftUI
     /// Mini-program shows one calibration question at a time; a server tiebreak jumps to the new last step.
     @State private var stepIndex = 0
     @State private var pickFirst = false
+    /// A finished read with no steps, no earlier choice to reuse and no result: nothing to ask.
+    static func nothingToAsk(_ model: PlayPreferenceCoordinator) -> Bool {
+        model.phase == "ready" && model.steps.isEmpty && model.inheritedTags.isEmpty && model.submission == nil
+    }
+
     @ViewBuilder var body: some View {
         if !model.hasCurrentReadLifetime { Text("playMode.recoveryBlocked") }
         else { currentContent }
@@ -133,6 +138,8 @@ import SwiftUI
             if model.phase == "completed" { CYPillButton("playx.preference.done") { dismiss() }.listRowBackground(Color.clear) }
         }.cyGroupedSurface().privacySensitive().navigationTitle("playx.preference.title").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("playx.preference.view")
             .task { await model.load() }
+            // No steps from the server: there is no questionnaire to draw; back to the stop, where its row is gone too.
+            .onChange(of: Self.nothingToAsk(model)) { _, empty in if empty { dismiss() } }
             .onChange(of: model.steps.count) { old, new in
                 // A tiebreak step appended by the server is answered next; a reload starts over.
                 stepIndex = new > old && old > 0 ? new - 1 : min(stepIndex, max(0, new - 1))

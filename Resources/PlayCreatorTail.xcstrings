@@ -1132,13 +1132,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original run reference doesn't match."
+            "value": "The record has changed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原局引用不匹配"
+            "value": "记录已更新"
           }
         }
       }
@@ -1217,13 +1217,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The appeal record couldn't be saved on this device, so nothing can be submitted."
+            "value": "Couldn't save. Try again later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "申诉记录未保存，不能提交"
+            "value": "保存失败，请稍后重试"
           }
         }
       }

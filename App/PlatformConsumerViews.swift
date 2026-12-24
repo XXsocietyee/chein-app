@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import SwiftUI
 
 /// Mount only for source-backed, unlocked topic/chapter audio. Owner creates a fresh model per view identity.
@@ -147,6 +148,8 @@ extension PlatformMapApp {
     let rawURL: String
     @State private var player: AVPlayer?
     @State private var playing = false
+    /// The sound could not load or stopped with an error: the button is back to 播放音频 and 加载失败 shows.
+    @State private var failed = false
 
     /// Only an https address with a host can play; any other address draws no button (a tap would do nothing).
     static func playable(_ raw: String) -> Bool {
@@ -156,14 +159,31 @@ extension PlatformMapApp {
 
     var body: some View {
         if Self.playable(rawURL) {
-            Button(action: toggle) {
-                Label(playing ? "platform.audio.pause" : "platform.audio.play",
-                      systemImage: playing ? "pause.fill" : "play.fill")
+            VStack(alignment: .leading, spacing: 4) {
+                Button(action: toggle) {
+                    Label(playing ? "platform.audio.pause" : "platform.audio.play",
+                          systemImage: playing ? "pause.fill" : "play.fill")
+                }
+                .accessibilityIdentifier("play.node.narration")
+                if failed {
+                    Text("mp.common.loadFailed").cyText(.caption).foregroundStyle(CYColor.dangerText)
+                        .accessibilityIdentifier("play.node.narration.failed")
+                }
             }
-            .accessibilityIdentifier("play.node.narration")
             .onDisappear { stop() }
             .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { note in
                 if let item = note.object as? AVPlayerItem, item === player?.currentItem { playing = false }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) { note in
+                if let item = note.object as? AVPlayerItem, item === player?.currentItem { fail() }
+            }
+            // An item that never loads (404, unreadable file) only says so through its status.
+            .task(id: player.map(ObjectIdentifier.init)) {
+                guard let item = player?.currentItem else { return }
+                for await status in item.publisher(for: \.status).values where status == .failed {
+                    fail()
+                    return
+                }
             }
         }
     }
@@ -179,8 +199,17 @@ extension PlatformMapApp {
                   url.scheme?.lowercased() == "https", url.host != nil else { return }
             player = AVPlayer(url: url) // native-ok: media playback
         }
+        failed = false
         player?.play() // native-ok: media playback
         playing = player != nil
+    }
+
+    /// The next tap starts over with a new item.
+    private func fail() {
+        player?.pause()
+        player = nil
+        playing = false
+        failed = true
     }
 
     private func stop() {

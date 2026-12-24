@@ -220,7 +220,8 @@ extension View {
             Text("guard.readOnly", tableName: tailTable).foregroundStyle(CYColor.textSecondary)
         } else {
             Text(LocalizedStringKey(Self.readKey(entry.note)), tableName: tailTable)
-            if entry.note == .readFailed {
+            // A failed read and a changed record both read the server again.
+            if entry.note == .readFailed || entry.note == .originMismatch {
                 CYPillButton("guard.refresh", style: .secondary, systemImage: "arrow.clockwise", tableName: tailTable) { Task { await flow.read() } }
                     .disabled(flow.busy).listRowBackground(Color.clear)
             }

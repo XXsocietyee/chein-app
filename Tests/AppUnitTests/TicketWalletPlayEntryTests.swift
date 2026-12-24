@@ -200,8 +200,8 @@ import XCTest
         XCTAssertTrue(L19GamesLive.needsStationPage(estimate.nodes[0], task: .arrive, mode: 1))
     }
 
-    /// An answer lands only by the station being done: an earlier arrival is no receipt for it (no 已确认到达 after an
-    /// answer that did not pass). A code still lands by the arrival it proves.
+    /// An answer lands only by the station being done: an earlier arrival is no receipt for it, so a read that does not
+    /// show it done yet waits for confirmation instead of 已确认到达. A code still lands by the arrival it proves.
     func testAnAnswerLandsOnlyWhenTheStationIsDone() throws {
         let open = try PlaySnapshot(scope: .topic(71), result: JSONDecoder().decode(PlayNodesResult.self,
                                                                                     from: Data(PlayExperienceSyntheticFixtures.classic.utf8)))
