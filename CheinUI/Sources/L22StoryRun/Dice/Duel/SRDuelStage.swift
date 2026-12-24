@@ -173,7 +173,7 @@ private struct SRDuelActions: View {
                         .frame(width: CGFloat(part.quit), height: CGFloat(SRDuelAskType.height))
                         .background(SRDuelAskType.plate.fill(Color(duel: director.ink.panel)))
                 }
-                .buttonStyle(SRDuelPress())
+                .buttonStyle(.storyPressSilent)  // 点了自己会震
                 .disabled(director.isBusy)
                 SRDuelStarButton(director: director, luck: luck, width: CGFloat(part.again))
             }
@@ -203,7 +203,7 @@ private struct SRDuelActions: View {
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .background(Capsule().fill(Color(duel: director.ink.ink)))
         }
-        .buttonStyle(SRDuelPress())
+        .buttonStyle(.storyPressSilent)  // 点了自己会震
         .scaleEffect(pulse)
     }
 
@@ -281,7 +281,7 @@ private struct SRDuelStarButton: View {
                 // 不会动的时候用一圈亮边说「就是它」。
                 .overlay { if reduceMotion { SRDuelAskType.plate.strokeBorder(Color(duel: SRDuelInk.luck), lineWidth: 3) } }
             }
-            .buttonStyle(SRDuelPress())
+            .buttonStyle(.storyPress)
             .accessibilityLabel("再掷一次，花光 \(luck) 颗幸运，剩 0 颗")
             .scaleEffect(reduceMotion ? 1 : Self.beat(max(0, time.date.timeIntervalSince(born))))
         }
@@ -359,12 +359,6 @@ struct SRDuelLabel: View {
     private static func wave(_ seconds: Double, _ i: Int) -> Double {
         let phase: Double = seconds.truncatingRemainder(dividingBy: 1) * 2 * .pi - Double(i) * 0.95
         return 0.55 + 0.45 * sin(phase)
-    }
-}
-
-struct SRDuelPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.scaleEffect(configuration.isPressed ? 0.97 : 1).contentShape(Rectangle())
     }
 }
 

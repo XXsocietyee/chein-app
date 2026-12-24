@@ -82,7 +82,7 @@ public struct SRRouteView: View {
                 .frame(width: 239, height: 54)
                 .background(.white, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.storyPress)
         .opacity(isLit || still ? 1 : 0)
         .disabled(!(isLit || still))
         .animation(still ? nil : .easeInOut(duration: 0.25), value: isLit)

@@ -85,6 +85,8 @@ struct SRPetModeCornerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     /// 刚横着划过：同一下松手别又当成点它。
     @State private var isSwiping = false
+    /// 正按着它。
+    @State private var isDown = false
 
     init(stage: SRPetModeStage, walksIn: Bool = false, isCarrying: Bool = true) { self.stage = stage; corner = stage.corner; self.walksIn = walksIn; self.isCarrying = isCarrying }
 
@@ -111,9 +113,9 @@ struct SRPetModeCornerView: View {
         let w = SRPetModeCorner.width, h = SRPetModeCorner.height
         return ZStack(alignment: .topLeading) {
             // 还在走过来的路上：由 SRPetModeHandView 画，这里不画第二只。
-            if corner.hand == nil { SRPetModeFigure(stage: stage, reduced: reduced, isCarrying: isCarrying) }
+            if corner.hand == nil { SRPetModeFigure(stage: stage, reduced: reduced, isCarrying: isCarrying).petPressed(isDown, reduced: reduced, anchor: .bottom) }
             Button { if !isSwiping { stage.send(corner.isTucked ? .unstow : .open) } } label: { Color.clear.contentShape(Rectangle()) }
-                .buttonStyle(.plain)
+                .buttonStyle(SRPetHit(isDown: $isDown, haptic: corner.isTucked))  // 打开那一面自己会震，叫出来不会
                 .frame(width: w - 46, height: h - 38).offset(x: 26, y: 38)
                 .accessibilityLabel(corner.isTucked ? "叫出\(stage.pet.name)" : "和\(stage.pet.name)玩")
                 .accessibilityIdentifier("petmode.corner")
@@ -123,7 +125,7 @@ struct SRPetModeCornerView: View {
                         .frame(width: 26, height: 26).background(.white.opacity(0.92), in: Circle()).shadow(color: .black.opacity(0.2), radius: 4, y: 2)
                         .frame(width: 50, height: 50).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).offset(x: w - 52, y: 2)
+                .buttonStyle(.storyPressSilent).offset(x: w - 52, y: 2)  // 点了自己会震
                 .accessibilityLabel("收起\(stage.pet.name)")
                 .transition(.opacity)
             } }

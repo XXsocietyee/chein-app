@@ -47,6 +47,7 @@ enum StoryStopCopy {
     static let arrived = CheinCopy(zh: "已到达", en: "Arrived")
     static let checking = CheinCopy(zh: "正在核对", en: "Checking")
     static let waiting = CheinCopy(zh: "断网了，已经记下", en: "Offline. Saved for later")
+    static let slow = CheinCopy(zh: "还没有回话", en: "No reply yet")
     static let failed = CheinCopy(zh: "没交成", en: "Not sent")
     static let notYet = CheinCopy(zh: "还没到这一站", en: "Not there yet")
     static let keepWalking = CheinCopy(zh: "再走走", en: "Keep walking")

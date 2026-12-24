@@ -129,7 +129,7 @@ struct StoryHudRow: View {
         } label: {
             shown.frame(width: StoryBarLayout.hit, height: StoryBarLayout.hit).contentShape(Rectangle())
         }
-        .buttonStyle(StoryBarPress())
+        .buttonStyle(.storyPressSilent)  // 点了自己会震
         .accessibilityLabel(Text(name.text(lang)))
         #if os(iOS)
         .accessibilityShowsLargeContentViewer { Text(name.text(lang)) }
@@ -198,7 +198,7 @@ private struct StoryHudCompass: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(StoryBarPress())
+        .buttonStyle(.storyPressSilent)  // 点了自己会震
         .accessibilityLabel(Text(isRadar ? StoryRadarRule.spoken(nav.label, english: lang == .en) : nav.label?.spoken(english: lang == .en) ?? hint))
         .accessibilityHint(Text(nav.label == nil && !isRadar ? "" : hint))
         #if os(iOS)

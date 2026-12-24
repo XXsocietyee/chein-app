@@ -32,7 +32,7 @@ struct StoryListenPill: View {
                 .background(skin.ink, in: Capsule())
                 .shadow(color: .black.opacity(small ? 0.3 : 0.35), radius: small ? 9 : 15, y: small ? 6 : 10)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.storyPress)
             .accessibilityLabel(words)
             if !small { Spacer(minLength: 0) }
         }

@@ -153,7 +153,7 @@ struct StoryEntranceView: View {
         .overlay(alignment: .topLeading) {
             // 头一帧那张图上就有票夹自己的返回，在同一个地方
             Button(action: leave) { Color.clear.frame(width: 60, height: 60).contentShape(Rectangle()) }
-                .buttonStyle(.plain).padding(.top, StoryBackFace.top - 8).accessibilityLabel("返回").accessibilityIdentifier("nav.back")
+                .buttonStyle(StoryClearPress(shape: Circle())).padding(.top, StoryBackFace.top - 8).accessibilityLabel("返回").accessibilityIdentifier("nav.back")
         }
         .ignoresSafeArea()
         .onAppear { clock.canReveal = canReveal; clock.onDone = onDone; if phase == .active { clock.start() } }

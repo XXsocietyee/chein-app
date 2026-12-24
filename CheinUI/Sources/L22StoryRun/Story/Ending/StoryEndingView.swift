@@ -190,7 +190,7 @@ public struct StoryEndingView: View {
             .frame(maxWidth: .infinity, minHeight: StoryEndingLayout.keepHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.storyCardSilent)  // 点了自己会震
         .frame(minHeight: 44)
         .padding(.horizontal, 30)
         .visualEffect { content, proxy in

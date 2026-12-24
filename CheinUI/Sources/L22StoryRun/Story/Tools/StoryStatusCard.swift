@@ -131,7 +131,7 @@ struct StoryToolsSwitch: View {
             }
             .padding(.vertical, 14).frame(minHeight: 68).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.storyRow)
         .accessibilityElement(children: .combine).accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : .isToggle)
     }
 }

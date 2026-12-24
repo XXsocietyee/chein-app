@@ -226,7 +226,7 @@ public struct StorySideRow: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.storyPress)
         .accessibilityLabel(StoryEchoCopy.side(side.name).text(lang))
         .padding(.top, StorySideLook.above)
         .padding(.bottom, StorySideLook.below)

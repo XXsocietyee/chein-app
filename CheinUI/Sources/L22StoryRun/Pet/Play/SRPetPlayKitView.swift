@@ -264,7 +264,7 @@ private struct SRPetPlayDial: View {
             if picture != nil {
                 Button { if image != nil { feel(.tap); isLooking = true } } label: {
                     ZStack { Rectangle().fill(colors.pad.color); if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }.frame(width: SRPetModeKit.width, height: 236, alignment: .top).clipShape(RoundedRectangle(cornerRadius: 12)).contentShape(Rectangle())
-                }.buttonStyle(SRPetModePress()).accessibilityLabel("看大图")
+                }.buttonStyle(.storyCardSilent).accessibilityLabel("看大图")  // 点了自己会震
             }
             HStack(alignment: .bottom, spacing: 10) {
                 if let known, !known.isEmpty {

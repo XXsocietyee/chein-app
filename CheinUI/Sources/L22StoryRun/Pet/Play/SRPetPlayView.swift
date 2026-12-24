@@ -63,13 +63,13 @@ struct SRPetPlayView: View {
     private var quit: some View {
         Button { stage.leave() } label: {
             SRPetPlayCross().stroke(stage.colors.ink.color, style: StrokeStyle(lineWidth: 2.4, lineCap: .round)).frame(width: 14, height: 14).frame(width: 44, height: 44).background(stage.colors.panel.color, in: Circle())
-        }.buttonStyle(SRPetModePress()).accessibilityLabel("不玩了").accessibilityIdentifier("petplay.quit")
+        }.buttonStyle(.storyPressSilent).accessibilityLabel("不玩了").accessibilityIdentifier("petplay.quit")  // 点了自己会震
     }
     private var playing: some View {
         VStack(spacing: 12) {
             SRPetPlayMeter(meter: stage.meter, colors: stage.colors, reduced: reduced)
             switch stage.button {
-            case .tap(let title)?: SRPetModeAction(title: title, colors: stage.colors, isPrimary: true) { stage.press() }
+            case .tap(let title)?: SRPetModeAction(title: title, colors: stage.colors, isPrimary: true, isSilent: true) { stage.press() }
             case .hold(let title)?: SRPetPlayHold(title: title, colors: stage.colors) { on in if on { stage.feel?.feel(.tap, strength: 1) }; stage.hold(on) }
             case nil: EmptyView()
             }
@@ -192,11 +192,11 @@ private struct SRPetPlayResult: View {
                     Canvas { c, size in SRPetModePaint.cookie(c, center: CGPoint(x: size.width / 2, y: size.height / 2), radius: 19) }.frame(width: 40, height: 40).accessibilityElement().accessibilityLabel("一块饼干")
                     // 服务器给了什么就写什么；幸运满了没加上，就不写。
                     if outcome.isFirst, let words = stage.gift?.words { Text(words).font(.subheadline.weight(.bold)).foregroundStyle(colors.ink.color).padding(.horizontal, 14).frame(minHeight: 36).background(colors.panel.color, in: Capsule()).transition(.scale.combined(with: .opacity)) }
-                    if stage.needsRetry { Button("再试一次") { stage.onRetry() }.font(.subheadline.weight(.bold)).foregroundStyle(colors.ink.color).padding(.horizontal, 14).frame(minHeight: 44).background(colors.panel.color, in: Capsule()) }
+                    if stage.needsRetry { Button { stage.onRetry() } label: { Text("再试一次").font(.subheadline.weight(.bold)).foregroundStyle(colors.ink.color).padding(.horizontal, 14).frame(minHeight: 44).background(colors.panel.color, in: Capsule()) }.buttonStyle(.storyPress) }
                 }.animation(reduced ? nil : .spring(duration: 0.4), value: stage.gift)
             }
             HStack(spacing: 10) {
-                SRPetModeAction(title: stage.isTalk ? "再问问" : "再来", colors: colors, isPrimary: !outcome.win) { stage.again() }
+                SRPetModeAction(title: stage.isTalk ? "再问问" : "再来", colors: colors, isPrimary: !outcome.win, isSilent: true) { stage.again() }
                 SRPetModeAction(title: "回到故事", colors: colors, isPrimary: outcome.win) { stage.close(); stage.onStory() }
             }
         }
@@ -229,7 +229,7 @@ private struct SRPetPlayTalk: View {
     }
     @ViewBuilder private var choices: some View {
         if !ask.replies.isEmpty {
-            VStack(spacing: 8) { ForEach(ask.replies.indices, id: \.self) { i in SRPetModeAction(title: ask.replies[i].text, colors: colors, isPrimary: false) { stage.reply(i) } } }
+            VStack(spacing: 8) { ForEach(ask.replies.indices, id: \.self) { i in SRPetModeAction(title: ask.replies[i].text, colors: colors, isPrimary: false, isSilent: true) { stage.reply(i) } } }
         } else {
             VStack(spacing: 8) {
                 if !ask.things.isEmpty {
@@ -239,12 +239,12 @@ private struct SRPetPlayTalk: View {
                                 Button { stage.showThing(t.id) } label: {
                                     HStack(spacing: 6) { SRPetPlayPicture(thing: t, colors: colors).frame(width: 36, height: 36); Text(t.name).font(.subheadline.weight(.medium)) }
                                         .foregroundStyle(colors.ink.color).padding(.leading, 5).padding(.trailing, 14).frame(minHeight: 44).background(colors.panel.color, in: Capsule())
-                                }.buttonStyle(SRPetModePress()).accessibilityLabel("把\(t.name)给它看")
+                                }.buttonStyle(.storyPressSilent).accessibilityLabel("把\(t.name)给它看")  // 点了自己会震
                             }
                         }
                     }
                 }
-                ForEach(ask.questions) { f in SRPetModeAction(title: f.ask ?? "", colors: colors, isPrimary: false) { stage.question(f.id) } }
+                ForEach(ask.questions) { f in SRPetModeAction(title: f.ask ?? "", colors: colors, isPrimary: false, isSilent: true) { stage.question(f.id) } }
                 if ask.canFinish { SRPetModeAction(title: "聊完了", colors: colors, isPrimary: true) { stage.finishAsk() } }
             }
         }

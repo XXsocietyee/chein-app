@@ -4,8 +4,9 @@ import UIKit
 
 /// 底下和两边的按钮：主要的一个用字的颜色铺满，次要的浮在面板上。
 struct SRPetModeAction: View {
-    let title: String, colors: SRPetModeColors, isPrimary: Bool, action: () -> Void
-    init(title: String, colors: SRPetModeColors, isPrimary: Bool, action: @escaping () -> Void) { self.title = title; self.colors = colors; self.isPrimary = isPrimary; self.action = action }
+    let title: String, colors: SRPetModeColors, isPrimary: Bool, isSilent: Bool, action: () -> Void
+    /// - isSilent: 点了以后自己会震的，按下去就不再震。
+    init(title: String, colors: SRPetModeColors, isPrimary: Bool, isSilent: Bool = false, action: @escaping () -> Void) { self.title = title; self.colors = colors; self.isPrimary = isPrimary; self.isSilent = isSilent; self.action = action }
     var body: some View {
         Button(action: action) {
             Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 12)
@@ -13,10 +14,9 @@ struct SRPetModeAction: View {
                 .foregroundStyle((isPrimary ? colors.ground : colors.ink).color)
                 .background((isPrimary ? colors.ink : colors.panel).color, in: RoundedRectangle(cornerRadius: colors.look == .paper || colors.look == .cyber ? 8 : 26, style: .continuous))
                 .contentShape(Rectangle())
-        }.buttonStyle(SRPetModePress())
+        }.buttonStyle(isSilent ? .storyPressSilent : .storyPress)  // 点了自己会震的由叫的人说
     }
 }
-struct SRPetModePress: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.scaleEffect(configuration.isPressed ? 0.97 : 1) } }
 
 /// 宠物这一面：走着的这段路。小游戏开始以后整个画面交给 SRPetPlayView。地面和宠物本体从外面塞进来，按同一个镜头铺满全屏。
 struct SRPetModeView<Ground: View, Pet: View>: View {
@@ -90,7 +90,7 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
                 }
                 if let open = stage.onSettings, !scene.isPlaying {
                     Button(action: open) { SRPetModeGear().stroke(colors.ink.color, style: StrokeStyle(lineWidth: 1.9, lineCap: .round)).frame(width: 24, height: 24).frame(width: 44, height: 44).background(colors.panel.color, in: Circle()) }
-                        .buttonStyle(SRPetModePress()).accessibilityLabel("设置")
+                        .buttonStyle(.storyPress).accessibilityLabel("设置")
                 }
                 if scene.isPlaying { quit }
             }
@@ -104,7 +104,7 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
     private var quit: some View {
         Button { stage.send(.leave) } label: {
             SRPetModeCross().stroke(colors.ink.color, style: StrokeStyle(lineWidth: 2.4, lineCap: .round)).frame(width: 14, height: 14).frame(width: 44, height: 44).background(colors.panel.color, in: Circle())
-        }.buttonStyle(SRPetModePress()).accessibilityLabel("不玩了")
+        }.buttonStyle(.storyPress).accessibilityLabel("不玩了")
     }
 
     private var walking: some View {
@@ -151,7 +151,7 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
                 ForEach(SRPetModeAsk.open(stage.machine.leg), id: \.self) { q in
                     Button { scene.ask(q) } label: {
                         Text(SRPetModeLines.ask[q] ?? "").font(.subheadline.weight(.medium)).lineLimit(1).padding(.horizontal, 12).frame(minHeight: 44).foregroundStyle(colors.ink.color).background(colors.panel.color, in: shape).contentShape(shape)
-                    }.buttonStyle(SRPetModePress())
+                    }.buttonStyle(.storyPressSilent)  // 点了自己会震
                 }
             }
         }
@@ -167,7 +167,7 @@ struct SRPetModeView<Ground: View, Pet: View>: View {
                 Canvas { c, size in SRPetModePaint.cookie(c, center: CGPoint(x: size.width / 2, y: size.height / 2), radius: 19) }.frame(width: 40, height: 40).accessibilityElement().accessibilityLabel("一块饼干")
                 // 服务器给了什么就写什么；幸运满了没加上，就不写。
                 if won.isFirst, let words = stage.gift?.words { Text(words).font(.subheadline.weight(.bold)).foregroundStyle(colors.ink.color).padding(.horizontal, 14).frame(minHeight: 36).background(colors.panel.color, in: Capsule()).transition(.scale.combined(with: .opacity)) }
-                if stage.needsRetry { Button("再试一次") { stage.retry() }.font(.subheadline.weight(.bold)).foregroundStyle(colors.ink.color).padding(.horizontal, 14).frame(minHeight: 44).background(colors.panel.color, in: Capsule()) }
+                if stage.needsRetry { Button { stage.retry() } label: { Text("再试一次").font(.subheadline.weight(.bold)).foregroundStyle(colors.ink.color).padding(.horizontal, 14).frame(minHeight: 44).background(colors.panel.color, in: Capsule()) }.buttonStyle(.storyPress) }
             }.animation(reduced ? nil : .spring(duration: 0.4), value: stage.gift)
             HStack(spacing: 10) {
                 SRPetModeAction(title: "再来", colors: colors, isPrimary: false) { stage.send(.pick) }
@@ -184,7 +184,7 @@ private struct SRPetModeStoryButton: View {
         Button { stage.send(.close) } label: {
             Text("故事").font(.subheadline.weight(.semibold)).lineLimit(1).padding(.horizontal, 16).frame(minHeight: 44)
                 .foregroundStyle(stage.colors.ink.color).background(stage.colors.panel.color, in: RoundedRectangle(cornerRadius: stage.look == .cyber ? 8 : 22)).contentShape(Rectangle())
-        }.buttonStyle(SRPetModePress()).accessibilityLabel("回到故事").accessibilityIdentifier("petmode.story")
+        }.buttonStyle(.storyPress).accessibilityLabel("回到故事").accessibilityIdentifier("petmode.story")
     }
 }
 
@@ -315,7 +315,7 @@ private struct SRPetModePartButton: View {
             .frame(width: 64, height: 64).background(stage.colors.panel.color, in: Circle()).overlay(Circle().strokeBorder(stage.colors.accent.color, lineWidth: isReady ? 3 : 0))
             .offset(y: up ? -9 : 0).rotationEffect(.degrees(up ? -7 : 0))
         }
-        .buttonStyle(SRPetModePress())
+        .buttonStyle(isReady ? .storyPress : .storyPressSilent)  // 还没到时点了自己会震
         .accessibilityLabel(words)
         .accessibilityIdentifier("petmode.part")
         .task(id: isReady) {

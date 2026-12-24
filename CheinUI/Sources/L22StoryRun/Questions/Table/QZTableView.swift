@@ -104,7 +104,7 @@ public struct QZTableView: View {
                 .frame(minWidth: 44, minHeight: 44, maxHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(QZTablePress())
+        .buttonStyle(.storyPressSilent)  // 点了自己会震
         .frame(width: context.width - 12, alignment: .trailing)
         .offset(y: l.body + l.viewHeight + 1)
     }
@@ -120,7 +120,7 @@ public struct QZTableView: View {
                 .background(Color(context.skin.deep), in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(QZTablePress())
+        .buttonStyle(phase == .unsent ? .storyPress : .storyPressSilent)  // 交的那一下自己会震
         .accessibilityLabel(phase == .unsent ? "没送到，再交一次" : title)
         .accessibilitySortPriority(-1)
         .offset(x: QZShellLayout.side, y: context.bottom - QZShellLayout.buttonHeight)

@@ -418,13 +418,16 @@ struct SRPetView: View {
     var onTap: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var size = CGSize(width: 120, height: 46)
+    /// 正按着它。
+    @State private var isDown = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
+            let t = controller.touch
             SRPetSurface(controller: controller).accessibilityHidden(true)
+                .petPressed(isDown, reduced: reduced, anchor: UnitPoint(x: (t.x + t.width / 2) / max(1, controller.camera.width), y: (t.y + t.height) / max(1, controller.camera.height)))
             if let onTap {
-                let t = controller.touch
-                Button(controller.pet.name, action: onTap).buttonStyle(SRPetHit()).frame(width: t.width, height: t.height).offset(x: t.x, y: t.y)
+                Button(action: onTap) { Color.clear.contentShape(Rectangle()) }.buttonStyle(SRPetHit(isDown: $isDown)).accessibilityLabel(controller.pet.name).frame(width: t.width, height: t.height).offset(x: t.x, y: t.y)
             }
             if let bubble = controller.bubble {
                 let say = SRPetPlace.say(width: controller.camera.width, height: controller.camera.height)
@@ -444,7 +447,6 @@ struct SRPetView: View {
         .onChange(of: reduced, initial: true) { _, on in controller.reduced = on }
     }
 }
-private struct SRPetHit: ButtonStyle { func makeBody(configuration: Configuration) -> some View { Color.clear.contentShape(Rectangle()) } }
 
 /// 一行放得下就包紧，放不下就折行，框撑满 270（字占 234）。
 private struct SRPetBubbleFold: Layout {
