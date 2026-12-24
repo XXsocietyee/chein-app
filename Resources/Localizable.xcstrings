@@ -294862,6 +294862,22 @@
         }
       }
     },
+    "playx.stop.cannotComplete": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This stop can't be completed right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本站暂时无法完成"
+          }
+        }
+      }
+    },
     "playx.stopwatch": {
       "localizations": {
         "en": {

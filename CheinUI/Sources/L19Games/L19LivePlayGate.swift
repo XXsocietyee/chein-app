@@ -51,10 +51,28 @@ struct L19LivePlayGate: View {
                     // ui-1 play-chapter: the ending chapter the last stop opened shows once over the finished page.
                     .modifier(L19ChapterCover())
             default:
-                L19Mask(message: L19Copy.routeSettingUp.text(lang), secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
+                if Self.reloads(registered: model.liveRegistered, params: model.routeParams) {
+                    // `empty` / `unknown` from the server: read again, or go back; never a dead end.
+                    L19Mask(message: Self.message(model.livePlay, lang: lang), primary: L19Copy.reload.text(lang), primaryAction: {
+                        Task { await model.loadLivePlay() }
+                    }, secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
+                } else {
+                    L19Mask(message: L19Copy.routeSettingUp.text(lang), secondary: L19Copy.back.text(lang), secondaryAction: { model.back() }, back: { model.back() })
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The other states' mask offers 重新加载 only where a read can run: a live provider and a play scope.
+    nonisolated static func reloads(registered: Bool, params: [String: String]) -> Bool {
+        registered && L19PlayScope.from(params: params) != nil
+    }
+
+    /// The server's own line for a play that is not playable, else 路线配置中.
+    nonisolated static func message(_ read: L19PlayRead?, lang: CheinLang) -> String {
+        if let note = read?.unavailableNote?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty { return note }
+        return L19Copy.routeSettingUp.text(lang)
     }
 
     /// 「<title> · 已通关 · 点亮站点 3/5」 from the real read.
