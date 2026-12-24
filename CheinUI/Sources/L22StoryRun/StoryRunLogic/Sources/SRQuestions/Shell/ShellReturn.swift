@@ -17,12 +17,17 @@ public enum QZReturn {
         QZEnter.times(kind).done * (1 - QZEase.inOut(t / seconds))
     }
 
-    /// 画哪一帧。进来的头一帧有几种题是淡的或带着线，收到最后要和正文一模一样，所以末尾补实、线退掉。
+    /// 画哪一帧。进来的头一帧有几种题是淡的、带着线、头一个字已经抬起来，收到最后要和正文一模一样，所以末尾补实、归位、线退掉。
     public static func frame(_ enter: QZEnter, at t: Double, _ gait: (Double) -> Double = { $0 }) -> QZEnterFrame {
         var f = enter.frame(at: max(0, gait(moment(t, enter.kind))))
         f.stage = t >= seconds ? .done : .moving
         let whole = QZEase.part(t, 0.72 * seconds, 0.96 * seconds)
-        for i in f.glyphs.indices { f.glyphs[i].alpha = max(f.glyphs[i].alpha, whole * enter.glyphs[f.glyphs[i].index].alpha) }
+        for i in f.glyphs.indices {
+            let g = enter.glyphs[f.glyphs[i].index]
+            f.glyphs[i].alpha = max(f.glyphs[i].alpha, whole * g.alpha)
+            f.glyphs[i].x = QZEase.mix(f.glyphs[i].x, g.x + g.width / 2, whole)
+            f.glyphs[i].y = QZEase.mix(f.glyphs[i].y, g.y - g.size * 0.36, whole)
+        }
         for i in f.strokes.indices { f.strokes[i].alpha *= 1 - whole }
         for i in f.bars.indices { f.bars[i].alpha *= 1 - whole }
         f.hole?.alpha *= 1 - whole
