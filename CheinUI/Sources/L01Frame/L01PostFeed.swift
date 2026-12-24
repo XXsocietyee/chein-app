@@ -636,6 +636,7 @@ struct L01ThreadCard: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(L01PressStyle(scale: 0.9))
+        .cheinMenuSource()
         .accessibilityLabel(Text(CheinCopy(zh: "更多", en: "More").text(lang)))
         .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s)
         .padding(.trailing, typeSize.isAccessibilitySize ? 0 : -CheinRadius.s + CheinRadius.xs / 4)
@@ -911,6 +912,7 @@ struct L01ThreadCard: View {
                 session.menu = session.threadRepostMenu()
             }
         }
+        .cheinMenuSource()
     }
 
     private var shareAct: some View {

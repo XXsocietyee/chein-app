@@ -1541,6 +1541,7 @@ struct ImpactMemoryPage: View {
                 ) {
                     G1BIconTile(symbol: "person.fill", tint: G1BTone.stoneTile)
                 }
+                .cheinMenuSource()
             }
             G1BList {
                 G1BRow(title: CheinCopy(zh: "撤回我的全部贡献", en: "Withdraw all my finds"), destructive: true, chevron: false, action: {

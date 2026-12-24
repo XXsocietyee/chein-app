@@ -88,6 +88,7 @@ struct L01MeA1Header: View {
             }
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(avatarLabel))
+            .cheinMenuSource()
             nameBlock
                 .padding(.top, 14 - 1.5)
         }

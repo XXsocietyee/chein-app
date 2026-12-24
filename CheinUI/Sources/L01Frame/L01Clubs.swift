@@ -118,6 +118,7 @@ struct ClubsPage: View {
                         .background(.ultraThinMaterial, in: Circle())
                     if !merchantPane {
                         L01IconButton(system: "plus", label: CheinCopy(zh: "新建", en: "New")) { session.menu = createMenu }
+                            .cheinMenuSource()
                             .background(.ultraThinMaterial, in: Circle())
                     }
                 }
