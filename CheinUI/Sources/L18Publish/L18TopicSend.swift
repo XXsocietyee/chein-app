@@ -256,10 +256,9 @@ enum L18TopicSend {
     static func failureWords(step: L18TopicStep, network: Bool, message: String?) -> CheinCopy {
         if network { return CheinCopy(zh: "网络异常", en: "Network error") }
         let name = stepWords(step)
-        if let message, !message.isEmpty {
-            return CheinCopy(zh: "\(name.zh)未成功：\(message)", en: "\(name.en) didn't complete: \(message)")
-        }
-        return CheinCopy(zh: "\(name.zh)未成功，请重试", en: "\(name.en) didn't complete. Try again.")
+        let reason: CheinCopy = L18Reason.words(message, else: CheinCopy(zh: "", en: ""))
+        return CheinCopy(zh: reason.zh.isEmpty ? "\(name.zh)未成功，请重试" : "\(name.zh)未成功：\(reason.zh)",
+                         en: reason.en.isEmpty ? "\(name.en) didn't complete. Try again." : "\(name.en) didn't complete: \(reason.en)")
     }
 
     /// The not-confirmed banner: one title, one line, one action (查看结果). Never "failed", never "sent".
@@ -298,7 +297,7 @@ enum L18TopicSend {
         return (CheinCopy(zh: "未通过", en: "Not approved"), line, CheinCopy(zh: "修改", en: "Edit"))
     }
 
-    /// Our own words for a `publish-check` code; the server's text only for a code we don't know.
+    /// Our own words for a `publish-check` code; a code we don't know shows its reason in Chinese, else a general line.
     static func problemWords(_ problem: L18TopicProblem) -> CheinCopy {
         switch problem.code ?? "" {
         case L18TopicProblem.datesCode, "SALE_DATES_MISSING", "SALE_END_MISSING", "SALE_END_AFTER_ROUTE_END", "SALE_END_PASSED":
@@ -313,8 +312,7 @@ enum L18TopicSend {
             return CheinCopy(zh: "题目无法作答，请补全题目、选项和正确答案",
                              en: "Players can't answer this stop yet. Add a question, at least two choices and the correct answer.")
         default:
-            let text = problem.message.isEmpty ? "未成功，请重试" : problem.message
-            return CheinCopy(zh: text, en: problem.message.isEmpty ? "Didn't go through. Try again." : problem.message)
+            return L18Reason.words(problem.message, else: CheinCopy(zh: "这一项还需修改，请修改后重试", en: "This needs a change. Edit it and try again."))
         }
     }
 
@@ -356,6 +354,14 @@ enum L18TopicSend {
         }
         if owned.contains(where: { String($0.id) == current }) { return current }
         return owned.count == 1 ? String(owned[0].id) : ""
+    }
+
+    /// A status the page could not read (or a registration not confirmed): neither registered nor unregistered.
+    static func identityUnknown(_ status: L18PublisherIdentityStatus) -> Bool {
+        switch status {
+        case .failed, .unconfirmed: return true
+        case .notRequired, .registered, .unregistered, .unavailable: return false
+        }
     }
 
     static func identityWords(_ status: L18PublisherIdentityStatus) -> CheinCopy? {
@@ -524,5 +530,25 @@ enum L18TopicSend {
     func needsRegistration(_ draft: L18TopicDraft) -> Bool {
         guard data.l18TopicNeedsIdentity(draft) else { return false }
         return identity != .registered && identity != .notRequired
+    }
+}
+
+/// The reason of a refused write: the server's (or the app's own) sentence when a reader can use it, else our general
+/// line. A Chinese sentence is for the Chinese page only; a code or a raw error never shows.
+enum L18Reason {
+    static func words(_ message: String?, else general: CheinCopy) -> CheinCopy {
+        let text: String = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let low: String = text.lowercased()
+        guard !text.isEmpty, text.count <= 80, !low.contains("exception"), !low.contains("error") else { return general }
+        if hasChinese(text) { return CheinCopy(zh: text, en: general.en) }
+        guard let first = text.first, first.isUppercase, text.contains(" "), !text.contains("(") else { return general }
+        return CheinCopy(zh: general.zh, en: text)
+    }
+
+    /// True when the text holds a CJK ideograph.
+    static func hasChinese(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (scalar: Unicode.Scalar) -> Bool in
+            (0x3400...0x4DBF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }
     }
 }

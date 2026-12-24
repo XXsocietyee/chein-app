@@ -34,7 +34,7 @@ struct LegalScreen: View {
         // QA-117: 隐私保护指引 never wears the 用户服务协议 title (the bundled fallback is the service text, and a source
         // document without a privacy title is still the privacy page).
         if kind == .privacy, !doc.title.zh.contains("隐私") {
-            doc = LegalDocument(title: C("隐私保护指引", "Privacy Protection Guidelines"), intro: doc.intro, version: doc.version,
+            doc = LegalDocument(title: C("隐私保护指引", "Privacy Guidelines"), intro: doc.intro, version: doc.version,
                                 updated: doc.updated, sections: doc.sections, liveMeta: doc.liveMeta)
         }
         return doc

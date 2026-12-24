@@ -188,8 +188,9 @@ enum L18TopicWire {
         func gap(_ value: L18TopicGap) { if !gaps.contains(value) { gaps.append(value) } }
         let opening: String = chapter.story.trimmingCharacters(in: .whitespacesAndNewlines)
         let firstText: String? = chapter.blocks.first.flatMap { $0.type == "text" ? $0.text.trimmingCharacters(in: .whitespacesAndNewlines) : nil }
-        // Sample chapters repeat the 开场白 as their first paragraph: send it once.
-        if !opening.isEmpty, firstText != opening {
+        // The first paragraph repeats the 开场白: send it once. A draft kept by an older build may hold only its first
+        // letters as the 开场白.
+        if !opening.isEmpty, firstText?.hasPrefix(opening) != true {
             blocks.append(L18TopicStoryBlock(kind: .text, content: chapter.story))
         }
         var placed: Set<String> = []

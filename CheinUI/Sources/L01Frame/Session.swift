@@ -922,7 +922,7 @@ final class L01Session: ObservableObject {
     func publishMenu() -> L01Menu {
         var items: [L01MenuItem] = [
             L01MenuItem(title: CheinCopy(zh: "发布主题", en: "Publish theme")) { [weak self] in self?.open("publish-topic") },
-            L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game")) { [weak self] in self?.open("publish-template") }
+            L01MenuItem(title: CheinCopy(zh: "发布玩法模板", en: "Publish game template")) { [weak self] in self?.open("publish-template") }
         ]
         // QA-175 (owner #16 / #50): live opens the app's game import (api/external-game/*); samples keep the prototype.
         if CheinData.showsSample("game-import") || CheinSessionPage.gameImportLive {
@@ -1119,6 +1119,55 @@ extension EnvironmentValues {
 }
 
 #if os(iOS)
+/// Controls inside a card that its hold never starts on: the live 分享 is a `ShareLink`, which cannot ask
+/// `suppressTap`, so a hold there would open both the card's menu and the share sheet.
+@MainActor enum L01HoldExclusion {
+    final class Box {
+        weak var view: UIView?
+        init(_ view: UIView) { self.view = view }
+    }
+
+    private static var boxes: [Box] = []
+
+    static func add(_ view: UIView) {
+        boxes.removeAll { $0.view == nil || $0.view === view }
+        boxes.append(Box(view))
+    }
+
+    /// The touch began inside a registered control that is on screen in the touch's window.
+    static func covers(_ touch: UITouch) -> Bool {
+        boxes.contains { box in
+            guard let view = box.view, let window = view.window, window === touch.window else { return false }
+            return view.bounds.contains(touch.location(in: view))
+        }
+    }
+}
+
+/// The 0-touch view behind a control outside the hold; it registers itself with `L01HoldExclusion`.
+struct L01OutsideHoldProbe: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        view.backgroundColor = .clear
+        L01HoldExclusion.add(view)
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+extension View {
+    /// This control is outside its card's hold (`L01CardPress`): a press on it never opens the card's menu.
+    func l01OutsideHold() -> some View {
+        background {
+            L01OutsideHoldProbe()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 @available(iOS 18.0, *)
 struct L01CardPress: UIGestureRecognizerRepresentable {
     var hold: TimeInterval
@@ -1130,6 +1179,11 @@ struct L01CardPress: UIGestureRecognizerRepresentable {
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
             super.touchesBegan(touches, with: event)
+            // A press that starts on a control outside the hold (`l01OutsideHold`, the live 分享) never lifts the card.
+            if touches.contains(where: { L01HoldExclusion.covers($0) }) {
+                state = .failed
+                return
+            }
             if state == .possible { pressing(true) }
         }
 
@@ -1397,7 +1451,7 @@ struct L01Banner: View {
 }
 
 struct L01SignedOut: View {
-    var detail: CheinCopy = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your Tickets, clubs, and city stamps")
+    var detail: CheinCopy = CheinCopy(zh: "登录城瘾，同步你的票夹、俱乐部和城市印记", en: "Sign in to Chein to sync your ticket wallet, clubs, and city stamps")
     @EnvironmentObject private var session: L01Session
 
     /// Reference privacy-nearby@signed-out: the centred proto.js halo box with an auto-width 登录.

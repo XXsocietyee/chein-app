@@ -93,6 +93,7 @@ final class L06MessagesLive: L06MessagesData {
         var commentsFailed = false
         do {
             let page: SquareCommentPage = try await reader.squareComments(route: route, pageNumber: 1)
+            let deletion: SquareDeletionCoordinator = SquarePlayerDeletionHost.coordinator(session)
             for comment in page.items {
                 guard comment.lifecycle != "DELETED" else { continue }
                 guard comment.approvalState == "VISIBLE" || comment.memberID == viewer else { continue }
@@ -100,7 +101,12 @@ final class L06MessagesLive: L06MessagesData {
                 guard !body.isEmpty else { continue }
                 comments.append(L06LiveComment(id: comment.id, authorID: comment.memberID, authorName: comment.nickname ?? "",
                                                body: body, when: comment.createTime,
-                                               likes: comment.likeCount, liked: comment.isLiked == 1))
+                                               likes: comment.likeCount, liked: comment.isLiked == 1,
+                                               parentID: comment.parentID, rootID: comment.rootID,
+                                               visible: comment.lifecycle == "PUBLISHED" && comment.approvalState == "VISIBLE",
+                                               mine: Self.isOwn(comment, viewer: viewer),
+                                               deletable: Self.isOwn(comment, viewer: viewer)
+                                                   && Self.offersDelete(comment, post: post, deletion: deletion)))
             }
         } catch {
             commentsFailed = true
@@ -110,8 +116,22 @@ final class L06MessagesLive: L06MessagesData {
                                topic: topic, body: post.contents ?? "", when: post.createTime,
                                likes: post.likeCount, comments: post.commentCount, reposts: post.repostCount,
                                liked: post.isLiked == 1, mine: viewer != nil && post.memberID == viewer,
-                               canComment: post.viewerCanComment)
+                               canComment: post.viewerCanComment,
+                               commentsOpen: post.lifecycle == "PUBLISHED" && post.commentPolicy != "OFF")
         return .loaded(L06LivePostDetail(post: live, comments: comments, commentsFailed: commentsFailed))
+    }
+
+    private static func isOwn(_ comment: SquareComment, viewer: Int?) -> Bool {
+        guard let viewer, viewer > 0 else { return false }
+        return comment.memberID == viewer
+    }
+
+    /// The old screen's 删除 on one's own comment (`SquareDetailView` comment row): a versioned community comment whose
+    /// target the deletion writer allows, or an old-square comment (`POST api/comment/delete`).
+    private static func offersDelete(_ comment: SquareComment, post: SquarePost, deletion: SquareDeletionCoordinator) -> Bool {
+        if comment.generation == .legacySquare { return true }
+        guard let target = SquareDeletionTarget(post: post, comment: comment) else { return false }
+        return deletion.isAllowed(target)
     }
 
     private static func failure(_ error: Error) -> L06LivePostFailure {

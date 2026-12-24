@@ -438,6 +438,8 @@ public struct L18MerchantTopicInfo: Sendable, Equatable {
     public var registrationID: Int = 0
     /// `MerchantRegistrationEditEligibility`: 修改并重新提交 opens the registration edit.
     public var canResubmit: Bool = false
+    /// False when the server sent no order counts: the 核销 figures are left out (never 0).
+    public var countsKnown: Bool = true
 
     public init(topicID: Int, title: String, about: String, coverURL: String, start: String, end: String,
                 state: String, reason: String, chapterTitle: String, nodeName: String, nodeAddress: String,
@@ -456,6 +458,15 @@ public struct L18MerchantTopicInfo: Sendable, Equatable {
         self.nodeID = nodeID
         self.total = total
         self.verified = verified
+    }
+}
+
+/// topic-merchant-info for a co-op partner whose invite was accepted (合作已达成): hosting (`done`) until the day after
+/// the topic's last day (`closed`). Both days are China days at their start.
+public enum L18MerchantCoop {
+    public static func state(endDay: Date?, today: Date) -> String {
+        guard let endDay, today > endDay else { return "done" }
+        return "closed"
     }
 }
 
@@ -570,6 +581,8 @@ public struct L18PartnerInfo: Sendable, Equatable {
     /// Yuan per person (mode 2).
     public var fixedFee: Double
     public var foot: String
+    /// False when the server sent no share rate (mode 1) or fee (mode 2): the figure is left out (never 0).
+    public var termsKnown: Bool = true
 
     public init(partnerID: Int, club: Bool, name: String, about: String, rows: [L18PartnerRow],
                 mode: Int, shareRate: Double, fixedFee: Double, foot: String) {
@@ -757,6 +770,8 @@ public enum L18MerchantAccess: Sendable, Equatable {
 public enum L18PublishOptionKind: Sendable, Equatable {
     case activityCategories
     case topicCategories
+    /// 玩法类别 of a stop game (`/api/category/list`, type 4), as the old template editor reads them.
+    case templateCategories
     case templates(keyword: String)
     case collaborators(keyword: String)
 }
@@ -765,6 +780,12 @@ public struct L18PublishOption: Sendable, Equatable, Identifiable {
     public var id: Int
     public var name: String
     public var detail: String
+    /// A template row's cover (an `https` address); nil when it has none.
+    public var picture: String? = nil
+    /// A template row's minutes; nil when not sent.
+    public var minutes: Int? = nil
+    /// A template still in review (审核中): listed, not pickable.
+    public var reviewing: Bool = false
 
     public init(id: Int, name: String, detail: String = "") {
         self.id = id

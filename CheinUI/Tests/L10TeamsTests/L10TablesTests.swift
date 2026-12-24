@@ -82,7 +82,9 @@ private func row(_ id: Int, _ group: L10TeamGroupKind) -> L10TeamRowData {
 @Test func everyApplyAnswerHasItsState() {
     #expect(L10TablesAnswer.afterApply(.done) == .asking)
     #expect(L10TablesAnswer.afterApply(.signedOut) == .signedOut)
-    #expect(L10TablesAnswer.afterApply(.rejected(message: "要实名")) == .failed(CheinCopy(zh: "要实名", en: "要实名")))
+    // A known server sentence keeps its reason, in our own words (never the sentence itself).
+    #expect(L10TablesAnswer.afterApply(.rejected(message: "要实名")) == .failed(L10Refusal.verify))
+    #expect(L10TablesAnswer.afterApply(.rejected(message: nil, code: "TEAM_FULL")) == .failed(L10Refusal.full))
     #expect(L10TablesAnswer.afterApply(.notSent) == .failed(L10LiveCopy.writeFailure(.notSent)))
     // sent, outcome not known: /api/team/my decides, never a second tap (bae985a63, review #798)
     #expect(L10TablesAnswer.afterApply(.unknown) == .unconfirmed)

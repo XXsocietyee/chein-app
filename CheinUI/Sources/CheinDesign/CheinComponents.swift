@@ -61,6 +61,19 @@ public struct CheinButton: View {
     }
 }
 
+extension CheinButton {
+    /// A CheinButton that opens the system share sheet at once (`CheinShareNow`): for a 分享 whose own sheet would hold
+    /// only 分享到… and 复制链接. `shareTitle`, `text` and `link` are what is shared.
+    public static func share(_ title: String, kind: Kind = .primary, shareTitle: String, text: String, link: String?) -> some View {
+        CheinShareNow(title: shareTitle, text: text, link: link) {
+            Text(title)
+                .font(.chein(.body, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: CheinSpace.cta)
+        }
+        .buttonStyle(CheinButtonPressStyle(kind: kind))
+    }
+}
+
 private struct CheinOptionalIdentifier: ViewModifier {
     var identifier: String?
 
@@ -478,7 +491,7 @@ private struct CheinWithdrawalContact: ViewModifier {
         let id = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let valid = id.wholeMatch(of: #/[A-Za-z0-9_-]+/#) != nil &&
             id.lowercased().wholeMatch(of: #/x+|[-_]+|.*placeholder.*|todo|tbd|null|none|change_?me|replace_?.*|your_.*|chein_?support_?wechat/#) == nil
-        return content.alert(CheinCopy(zh: "平台客服微信号", en: "Platform Support WeChat ID").text(lang), isPresented: $isPresented) {
+        return content.alert(CheinCopy(zh: "平台客服微信号", en: "Chein support WeChat ID").text(lang), isPresented: $isPresented) {
             Button(CheinCopy(zh: "返回", en: "Back").text(lang), role: .cancel) {}
             Button(CheinCopy(zh: "复制", en: "Copy").text(lang)) {
                 guard valid else { return }
@@ -490,7 +503,7 @@ private struct CheinWithdrawalContact: ViewModifier {
                 #endif
             }.disabled(!valid)
         } message: {
-            Text(verbatim: valid ? id : CheinCopy(zh: "客服微信号暂不可用", en: "Support WeChat ID is temporarily unavailable.").text(lang))
+            Text(verbatim: valid ? id : CheinCopy(zh: "客服微信号暂不可用", en: "Support WeChat ID is unavailable right now").text(lang))
         }
     }
 }

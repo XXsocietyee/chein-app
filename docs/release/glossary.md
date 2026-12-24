@@ -17,18 +17,18 @@ EN sentences keep the Chinese brand as a proper noun: "Reviewed by 城瘾", "Not
 
 | Concept | zh-Hans | EN | Notes |
 |---|---|---|---|
-| Playable experience | 玩法 | game / play | A template or mode. Never "玩儿法". |
+| Playable experience | 玩法 | game | A template or mode. Never "玩儿法". 玩法说明 = "How to play". |
 | Route | 路线 | route | **Not 线路** (10 strings fixed). Official ones: 官方路线 / official routes. |
-| Topic (authored project) | 主题 | topic | Not 专题. |
-| Activity (event with a time) | 活动 | activity | Not "event" in player UI except official events (官方活动 / official events). |
+| Theme (authored project) | 主题 | theme | Not 专题. Never "topic" in player text (decided 12-24). |
+| Event (with a time) | 活动 | event | Never "activity" in player text (decided 12-24). |
 | Club | 俱乐部 | club | Not 社团 except the fixed value "校园社团 / campus club". |
 | Badge (identity or overall) | 徽章 | badge | Lit up / not lit: 已点亮 / 未点亮. |
-| Medal (earned for an achievement) | 勋章 | medal | A distinct object from 徽章 in the code (`.medal` vs `.identity`). Do not mix inside one screen. |
-| Stamp (photo collectible) | 邮票 | stamp | Not 印章 (印章 = seal; legacy fixtures only). |
+| Badge (earned for an achievement) | 勋章 | badge | Same English word as 徽章 (decided 12-24); the code keeps `.medal` vs `.identity`. |
+| Stamp (photo collectible) | 邮票 | stamp | 印章 (passport stamp) is also "stamp", never "seal" (decided 12-24). |
 | Stamp collecting | 集邮 | stamp book / collecting stamps | Album title: 集邮册 / Stamp book. |
 | Daily city note | 城市签 | city note | The daily verse. EN was inconsistent (city stamp / daily verse / city note): use **city note**. |
 | Roam | 漫游 | roam | The live walking mode with fog. |
-| Footprints | 足迹 | trail / footprints | Walk record. Use 轨迹 only for the drawn line. |
+| Footprint | 足迹 | footprint | Walk record; never "trail" or "walk". The walk itself = roam. Use 轨迹 only for the drawn line. |
 | Check in at a place | 打卡 | check in | At a point of interest. |
 | Event sign-in | 签到 | sign in (event) | Roster sign-in at an activity. |
 | Ticket wallet | 票夹 | ticket wallet | One ticket: 票 / ticket. Voucher: 券 / voucher. |
@@ -38,6 +38,25 @@ EN sentences keep the Chinese brand as a proper noun: "Reviewed by 城瘾", "Not
 | Review (of a route / merchant) | 评价 | review | Not 点评. |
 | Redeem | 核销 | redeem | |
 | Merchant / store | 商家 / 门店 | merchant / store | 商家 = account, 门店 = physical store. |
+| Spot | 据点 | spot | Never "stronghold", "base", "hub" (decided 12-24). |
+| Collectible | 藏品 | collectible | 收集册 = collection. |
+| Passport | 护照 | passport | |
+| Recap | 战报 | recap | Never "battle report". |
+| Results | 结算 | results | State labels: "Results in". A button that writes (结算本局) = "Finalize run". In a money sense it keeps a money word. |
+| Pass | 通行证 | pass | |
+| Channel | 频道 | channel | |
+| Growth | 成长 | growth | |
+| Reputation | 声望 | reputation | |
+| Sign in (account) | 登录 | sign in | Never "log in" / "login". |
+| Run (one play of a game) | 本局 / 对局 | run | Never "round" or "game". |
+| Block | 街区 | block | When walked, lit or counted. Map switch 街区名 = "Area names". 区 = district. Onboarding keeps "neighborhood". |
+| Stop sign | 站牌 | stop sign | 站牌码 = "stop sign code". |
+| Free explore | 自由探索 | Free explore | |
+| Do Not Disturb | 免打扰 | Do Not Disturb | |
+| Night safety | 夜行安全 | Night safety | |
+| Pending (money) | 待核算 | pending | |
+| Privacy documents | 隐私政策 / 隐私保护指引 | Privacy Policy / Privacy Guidelines | Page texts; the legal texts change only with a new document version. |
+| Host / organizer | 主理人 / 主办方 | host / organizer | |
 | Close account | 注销账号 | close account | Not "delete" (deletion happens after a cooling-off). |
 
 ## 3. Tone rules

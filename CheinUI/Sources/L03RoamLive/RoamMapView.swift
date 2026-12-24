@@ -313,8 +313,7 @@ struct RoamMapPage: View {
     private func pill(_ title: String, symbol: String? = nil, trailing: String? = nil, dark: Bool = false) -> some View {
         HStack(spacing: dark ? 6 : 3) {
             if let symbol {
-                Image(systemName: symbol)
-                    .font(.chein(.caption, weight: .semibold))
+                L03Glyph(symbol, .caption, weight: .semibold)
             }
             Text(title)
                 .font(.chein(.footnote, weight: .semibold))
@@ -804,8 +803,8 @@ struct RoamMapPage: View {
 enum L03RoamMapLive {
     static let noPast = CheinCopy(zh: "还没有漫游记录", en: "No roams yet")
     static let here = CheinCopy(zh: "当前位置", en: "Current area")
-    static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No places around here yet")
-    static let placesFail = CheinCopy(zh: "据点加载失败，请检查网络或定位", en: "Couldn't load places. Check your network or location")
+    static let noPlaces = CheinCopy(zh: "附近还没有据点", en: "No spots nearby yet")
+    static let placesFail = CheinCopy(zh: "据点加载失败，请检查网络或定位", en: "Couldn't load spots. Check your network or location")
     static let shop = CheinCopy(zh: "商户", en: "Shop")
     static let found = CheinCopy(zh: "已发现", en: "Found")
     static let redeem = CheinCopy(zh: "待兑换", en: "To redeem")

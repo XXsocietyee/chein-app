@@ -125,7 +125,7 @@ struct MyDataCopyScreen: View {
                           actionTitle: C("重试", "Retry")) { Task { await load() } }
         case .apply:
             fan(done: false)
-            title(C("我的资料副本", "My data copy"))
+            title(C("我的资料副本", "Copy of my data"))
             card(MyDataCopyCopy.contents.map { ($0, nil) })
             lineView
         case .ready(let status, _):

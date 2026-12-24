@@ -164,7 +164,7 @@ struct ObjectCardsPage: View {
                         .frame(minWidth: CheinSpace.hit, minHeight: CheinSpace.hit)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel(Text(CheinCopy(zh: "聚成一团", en: "Huddle up").text(lang)))
+                .accessibilityLabel(Text(CheinCopy(zh: "聚成一团", en: "Gather").text(lang)))
                 .accessibilityAddTraits(state == "gathered" ? .isSelected : [])
             }
         }
@@ -175,7 +175,7 @@ struct ObjectCardsPage: View {
         switch state {
         case "signed-out":
             ScrollView {
-                L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看自己的册子", en: "Log in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Log in"), boxed: true) {
+                L05Status(symbol: "person", title: CheinCopy(zh: "登录后查看自己的册子", en: "Sign in to view your album"), actionTitle: CheinCopy(zh: "去登录", en: "Sign in"), boxed: true) {
                     l05.open(CheinLink.to("login"))
                 }
             }
@@ -453,8 +453,15 @@ struct ObjectDetailSheet: View {
     /// §ocrow: 52 pt, 14 pt inset, 26 pt tinted dot, value trailing in secondary ink.
     private func row(symbol: String, tone: Color, title: CheinCopy, value: CheinCopy) -> some View {
         HStack(spacing: CheinRadius.s) {
-            Image(systemName: symbol)
-                .font(.chein(.caption, weight: .bold))
+            Group {
+                // p3.js 164: the place row has the HTML's drop pin (`I('pin')`), the kit's `CheinPin`.
+                if symbol == "mappin" {
+                    CheinPin(style: .caption)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.chein(.caption, weight: .bold))
+                }
+            }
                 .foregroundStyle(CheinColor.textPrimary)
                 .frame(width: CheinSpace.titleToContent + 2, height: CheinSpace.titleToContent + 2)
                 .background(tone, in: Circle())

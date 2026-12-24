@@ -84,6 +84,14 @@ final class L13Session: ObservableObject {
     @Published var orders: [L13Order]
     /// Live wallet tickets and coupons; nil until read (and always nil without a live provider).
     @Published var liveTickets: [L13Ticket]?
+    /// The last wallet read showed seats over a failed own read (already said once by `l13LoadTickets`).
+    var liveTicketsOwnFailed = false
+    /// The seats of the last wallet read, merged with its own tickets once they come (nil when stale). The wallet
+    /// page takes them (`l13JoinedSeats`) and stores them with its shown card in one step; a newer read replaces it.
+    var seatJoin: Task<[L13Ticket]?, Never>?
+    var seatGeneration = 0
+    /// Counts the seat joins started, so the wallet page wakes for each (`.task(id:)`).
+    @Published var seatJoinCount = 0
     @Published var liveCoupons: [L13Coupon]?
 
     convenience init() {
@@ -157,6 +165,8 @@ final class L13Session: ObservableObject {
         }
         Task { @MainActor in
             let next = await self.l13LoadTickets(data)
+            // Seats over a failed own read: 刷新失败 was said; 票夹已是最新 would contradict it.
+            if self.liveTicketsOwnFailed { return }
             if Self.walletRefreshSucceeded(next) {
                 self.toast(L13Copy.walletFresh, haptic: .success)
             } else {
@@ -307,6 +317,8 @@ final class L13Session: ObservableObject {
 
     func codeBlockReason(for id: String) -> CheinCopy? {
         guard let ticket = tickets.first(where: { $0.id == id }) else { return L13Copy.focusMissing }
+        // A companion seat has no entry code page: ticket-detail opens on 没找到这张票, never a code read.
+        if ticket.seat { return L13Copy.focusMissing }
         if ticket.locked { return ticket.tag ?? L13Copy.focusMissing }
         return ticket.completed ? L13Copy.clearedNoCode : nil
     }
@@ -336,12 +348,25 @@ final class L13Session: ObservableObject {
     /// (`activityId` / `topicId`) with its id and title.
     func openPlay(_ ticket: L13Ticket) {
         ticketID = ticket.id
-        go(CheinLink.to("play-session"), params: ticket.play.merging(["id": ticket.id, "title": ticket.title.zh]) { kept, _ in kept })
+        go(CheinLink.to("play-session"), params: Self.playParams(ticket))
+    }
+
+    /// `play-session` params for 开始游戏 / 查看记录. A companion seat opens its play by `activityId` / `topicId` only:
+    /// no registration and no wallet id (the play page asks the server for the seat).
+    static func playParams(_ ticket: L13Ticket) -> [String: String] {
+        if ticket.seat {
+            var params = ticket.play.filter { $0.key == "activityId" || $0.key == "topicId" }
+            if !params.isEmpty { params["title"] = ticket.title.zh }
+            return params
+        }
+        return ticket.play.merging(["id": ticket.id, "title": ticket.title.zh]) { kept, _ in kept }
     }
 
     /// QA-384: 开始游戏 and a finished ticket's 查看记录 open its play; live without a play entry there is none (no button).
     func opensRecord(_ ticket: L13Ticket) -> Bool {
-        data == nil || !ticket.play.isEmpty
+        // A seat opens only with a plain-digit owner (`L13CompanionSeat.play`), samples or not.
+        if ticket.seat { return !Self.playParams(ticket).isEmpty }
+        return data == nil || !ticket.play.isEmpty
     }
 
     /// QA-385: what the order's 查看记录 opens (`play-session` params), nil for no button. Live: only an order the app

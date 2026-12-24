@@ -381,7 +381,7 @@ struct DirectorScreen: View {
             OfficeCard {
                 L09DirRow(title: CheinCopy(zh: "本场名册", en: "Session roster"), value: L09DirFixture.seriesRoster)
                 if cancelled {
-                    L09DirRow(title: CheinCopy(zh: "取消本场", en: "Cancel this session"), value: CheinCopy(zh: "已取消", en: "Cancelled"))
+                    L09DirRow(title: CheinCopy(zh: "取消本场", en: "Cancel this session"), value: CheinCopy(zh: "已取消", en: "Canceled"))
                         .overlay(alignment: .top) { L09DirHairline() }
                 } else {
                     OfficeLine(title: CheinCopy(zh: "取消本场", en: "Cancel this session").text(lang), titleColor: CheinColor.destructive) {

@@ -50,7 +50,8 @@ public struct CheinAlertHost: View {
 
 /// Where a hosted action sheet (B) opens from. It is always the system `confirmationDialog`; only its anchor moves.
 public enum CheinActionsPlacement: Sendable, Equatable {
-    /// At the spot the host is mounted (the default, and the behaviour before `bottomEdge` existed).
+    /// At the control that was tapped to open it, when that control carries `cheinMenuSource()`; otherwise at the spot
+    /// the host is mounted (the default, and the behaviour before `bottomEdge` existed).
     case mountPoint
     /// At the bottom centre of the page (inside a sheet: of the sheet), above the bottom safe area — where the
     /// prototype's `.asheet` stands. The host still takes no space, no touches and no VoiceOver focus wherever it is
@@ -183,8 +184,14 @@ private struct CheinSystemPopupHost: View {
 
     @State private var presented = false
     @State private var mount = CheinHostMount()
-    /// Bottom-edge hosts: from the mount point to the bottom centre of the page, once measured.
-    @State private var edgeOffset: CGSize?
+    /// Where the dialog's own anchor stands, in the host's coordinates, once measured: the bottom centre of the page
+    /// (a bottom-edge host) or the frame of the tapped `cheinMenuSource()` control. nil: at the mount point.
+    @State private var anchorRect: CGRect?
+    /// The control tapped just before this host was mounted (`cheinMenuSource()`); nil for a host opened otherwise.
+    @State private var source: CheinMenuSourceBox?
+
+    /// The host waits for its first measure before it opens, so the dialog never starts at the mount point.
+    private var measured: Bool { bottomEdge || source != nil }
 
     private func open() {
         mount.opened = true
@@ -235,32 +242,39 @@ private struct CheinSystemPopupHost: View {
             CheinPopupAction(item.title, role: item.role) {
                 mount.chose = true
                 mount.acted = true
+                // A menu that this item opens (a reason list after 举报) opens at the same control.
+                if let source { CheinMenuSource.mark(source) }
                 item.action()
             }
         }
         return Group {
             if kind == .alert {
                 CheinHostAnchor().cheinAlert(title ?? "", message: message, isPresented: binding, actions: wrapped, cancel: cancelTitle, showsCancel: showsCancel)
-            } else if bottomEdge {
-                // The 0 × 0 host stays where it is mounted; the dialog's own 0 × 0 anchor is laid out (`position`, not a
-                // render offset) at the bottom centre of the page the probe measured, so the system opens it there.
+            } else {
+                // The 0 × 0 host stays where it is mounted; the dialog's own anchor is laid out (`position`, not a render
+                // offset) where the probe measured: the bottom centre of the page or the tapped control. Unmeasured, it
+                // stands at the host's own point, as an anchor attached to the host itself.
+                let rect = anchorRect ?? .zero
                 CheinHostAnchor()
                     .overlay(alignment: .topLeading) {
-                        CheinHostAnchor()
+                        Color.clear
+                            .frame(width: rect.width, height: rect.height)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                             .cheinActions(title, message: message, isPresented: binding, actions: wrapped, cancel: cancelTitle)
-                            .position(x: edgeOffset?.width ?? 0, y: edgeOffset?.height ?? 0)
+                            .position(x: rect.midX, y: rect.midY)
                     }
                     .background {
-                        CheinBottomEdgeProbe { offset in
-                            guard edgeOffset != offset else { return }
-                            edgeOffset = offset
-                            if mount.mounted, !mount.opened { openWhenClear() }
+                        if measured {
+                            CheinAnchorProbe(source: source) { rect in
+                                guard anchorRect != rect else { return }
+                                anchorRect = rect
+                                if mount.mounted, !mount.opened { openWhenClear() }
+                            }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                         }
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
                     }
-            } else {
-                CheinHostAnchor().cheinActions(title, message: message, isPresented: binding, actions: wrapped, cancel: cancelTitle)
             }
         }
         .onAppear {
@@ -268,13 +282,20 @@ private struct CheinSystemPopupHost: View {
             mount.chose = false
             mount.opened = false
             mount.acted = false
-            // A bottom-edge host opens on its first measure, so the dialog never starts at the mount point.
-            if !bottomEdge || edgeOffset != nil || !CheinBottomEdgeProbe.measures { openWhenClear() }
+            // A menu opened by a tap on a `cheinMenuSource()` control opens at that control.
+            let tapped = kind == .actionSheet && !bottomEdge ? CheinMenuSource.take() : nil
+            let kept = tapped === source ? anchorRect : nil
+            if tapped !== source {
+                source = tapped
+                anchorRect = nil
+            }
+            // A measured host opens on its first measure, so the dialog never starts at the mount point.
+            if !(bottomEdge || tapped != nil) || kept != nil || !CheinAnchorProbe.measures { openWhenClear() }
         }
         .task {
             // Fallback: a probe that never got a window must not leave the pop-up unopened.
-            guard bottomEdge else { return }
             try? await Task.sleep(nanoseconds: 300_000_000)
+            guard measured else { return }
             if mount.mounted, !mount.opened { openWhenClear() }
         }
         .onDisappear {
@@ -286,15 +307,16 @@ private struct CheinSystemPopupHost: View {
 }
 
 /// Whether a system alert or action sheet is still on screen, closing included. UIKit drops, without a word, a pop-up
-/// that is presented while another one is closing.
-@MainActor enum CheinSystemPopupGate {
+/// that is presented while another one is closing. A page whose menu hangs on a bar button waits for `closed()` before
+/// it opens a sheet from a menu row (QA-390).
+@MainActor public enum CheinSystemPopupGate {
     /// The system's own closing animation; the shortest wait before the next pop-up.
     static let shortest: UInt64 = 350_000_000
     static let step: UInt64 = 50_000_000
     /// After about two more seconds the next pop-up opens anyway, so a menu is never lost for good.
     static let steps = 40
 
-    static var isBusy: Bool {
+    public static var isBusy: Bool {
         #if canImport(UIKit) && !os(watchOS)
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         return scenes.flatMap(\.windows).contains { window in
@@ -310,7 +332,7 @@ private struct CheinSystemPopupHost: View {
         #endif
     }
 
-    static func closed() async {
+    public static func closed() async {
         try? await Task.sleep(nanoseconds: shortest)
         for _ in 0..<steps {
             guard isBusy else { return }
@@ -319,32 +341,110 @@ private struct CheinSystemPopupHost: View {
     }
 }
 
-#if canImport(UIKit) && !os(watchOS)
-/// Measures, from the 0 × 0 host it sits behind, the offset to the bottom centre of the nearest view controller's view
-/// (the page, or the sheet when hosted in one) minus that view's bottom safe area. Takes no space, touches or focus.
-private struct CheinBottomEdgeProbe: UIViewRepresentable {
-    static let measures = true
-    let onMeasure: (CGSize) -> Void
+// MARK: - Menu source
 
-    func makeUIView(context: Context) -> CheinBottomEdgeProbeView {
-        let view = CheinBottomEdgeProbeView()
+extension View {
+    /// The control that opens a hosted menu (B, `CheinActionsHost` at `.mountPoint`): a menu opened by a tap on it
+    /// opens at this control, not at the spot the host is mounted (on iOS 26 the bubble points at the control). Takes no
+    /// space, touches or VoiceOver focus. Without a tap (VoiceOver, a long press) the menu opens where its host is mounted.
+    public func cheinMenuSource() -> some View {
+        modifier(CheinMenuSourceMarker())
+    }
+}
+
+private struct CheinMenuSourceMarker: ViewModifier {
+    @State private var box = CheinMenuSourceBox()
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                CheinMenuSourceProbe(box: box)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .simultaneousGesture(TapGesture().onEnded { CheinMenuSource.mark(box) })
+    }
+}
+
+/// The view behind a `cheinMenuSource()` control, held weakly: a control that left the screen anchors nothing.
+final class CheinMenuSourceBox {
+    #if canImport(UIKit) && !os(watchOS)
+    weak var view: UIView?
+    #endif
+}
+
+/// The control tapped last. A host mounted within `freshness` after the tap takes it, once.
+@MainActor enum CheinMenuSource {
+    static let freshness: TimeInterval = 1
+    private static var last: CheinMenuSourceBox?
+    private static var at = Date.distantPast
+
+    static func mark(_ box: CheinMenuSourceBox) {
+        last = box
+        at = Date()
+    }
+
+    static func take() -> CheinMenuSourceBox? {
+        defer { last = nil }
+        guard let box = last, Date().timeIntervalSince(at) < freshness else { return nil }
+        #if canImport(UIKit) && !os(watchOS)
+        guard box.view?.window != nil else { return nil }
+        #endif
+        return box
+    }
+}
+
+#if canImport(UIKit) && !os(watchOS)
+/// The view behind a `cheinMenuSource()` control; the host's probe converts its frame into the host's coordinates.
+private struct CheinMenuSourceProbe: UIViewRepresentable {
+    let box: CheinMenuSourceBox
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
         view.isUserInteractionEnabled = false
         view.isAccessibilityElement = false
         view.accessibilityElementsHidden = true
         view.backgroundColor = .clear
+        box.view = view
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        box.view = uiView
+    }
+}
+
+/// Measures, from the 0 × 0 host it sits behind, where the dialog's anchor goes: the frame of the tapped source control
+/// when there is one (window coordinates, so a control in a sheet works too), otherwise the bottom centre of the nearest
+/// view controller's view (the page, or the sheet when hosted in one) minus that view's bottom safe area.
+/// Takes no space, touches or focus.
+private struct CheinAnchorProbe: UIViewRepresentable {
+    static let measures = true
+    let source: CheinMenuSourceBox?
+    let onMeasure: (CGRect) -> Void
+
+    func makeUIView(context: Context) -> CheinAnchorProbeView {
+        let view = CheinAnchorProbeView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        view.accessibilityElementsHidden = true
+        view.backgroundColor = .clear
+        view.source = source
         view.onMeasure = onMeasure
         return view
     }
 
-    func updateUIView(_ uiView: CheinBottomEdgeProbeView, context: Context) {
+    func updateUIView(_ uiView: CheinAnchorProbeView, context: Context) {
+        uiView.source = source
         uiView.onMeasure = onMeasure
         uiView.measure()
     }
 }
 
-final class CheinBottomEdgeProbeView: UIView {
-    var onMeasure: ((CGSize) -> Void)?
-    private var last: CGSize?
+final class CheinAnchorProbeView: UIView {
+    var source: CheinMenuSourceBox?
+    var onMeasure: ((CGRect) -> Void)?
+    private var last: CGRect?
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -364,13 +464,20 @@ final class CheinBottomEdgeProbeView: UIView {
     /// Deferred to the next main-queue turn: SwiftUI state must not change in the middle of a view update.
     func measure() {
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.window != nil, let page = self.pageView() else { return }
-            let edge = CGPoint(x: page.bounds.midX, y: page.bounds.maxY - page.safeAreaInsets.bottom)
-            let point = page.convert(edge, to: self)
-            let offset = CGSize(width: point.x.rounded(), height: point.y.rounded())
-            guard offset != self.last else { return }
-            self.last = offset
-            self.onMeasure?(offset)
+            guard let self, let window = self.window else { return }
+            let rect: CGRect
+            if let control = self.source?.view, control.window === window {
+                rect = control.convert(control.bounds, to: self).integral
+            } else if let page = self.pageView() {
+                let edge = CGPoint(x: page.bounds.midX, y: page.bounds.maxY - page.safeAreaInsets.bottom)
+                let point = page.convert(edge, to: self)
+                rect = CGRect(x: point.x.rounded(), y: point.y.rounded(), width: 0, height: 0)
+            } else {
+                return
+            }
+            guard rect != self.last else { return }
+            self.last = rect
+            self.onMeasure?(rect)
         }
     }
 
@@ -384,11 +491,18 @@ final class CheinBottomEdgeProbeView: UIView {
     }
 }
 #else
-/// No UIKit: a bottom-edge host opens at its mount point.
-private struct CheinBottomEdgeProbe: View {
+/// No UIKit: a measured host opens at its mount point.
+private struct CheinAnchorProbe: View {
     static let measures = false
-    let onMeasure: (CGSize) -> Void
+    let source: CheinMenuSourceBox?
+    let onMeasure: (CGRect) -> Void
 
     var body: some View { Color.clear.frame(width: 0, height: 0) }
+}
+
+private struct CheinMenuSourceProbe: View {
+    let box: CheinMenuSourceBox
+
+    var body: some View { Color.clear }
 }
 #endif

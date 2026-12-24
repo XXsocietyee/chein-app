@@ -122,7 +122,7 @@ struct GrowthCenterPage: View {
                 if phase == "celebrate" {
                     L16PopIn {
                         L16Banner(
-                            text: CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge “Night Walker” lit up!").text(lang),
+                            text: CheinCopy(zh: "新徽章「夜行者」已点亮！", en: "New badge “Night walker” lit up!").text(lang),
                             systemName: "sparkles",
                             tone: CheinColor.accent
                         )

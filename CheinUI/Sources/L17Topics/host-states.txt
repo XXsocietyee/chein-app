@@ -43,6 +43,7 @@ info-detail@missing-param
 my-projects@live
 project-detail@live
 project-detail@live-no-cover
+project-detail@live-ended
 earnings@live
 income-detail@live
 earnings-analysis@live

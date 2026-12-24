@@ -183,7 +183,7 @@ struct PlayLeadPage: View {
                             } else {
                                 FidCBusyPill(zh: "核销", compact: true, busy: false, haptic: .light) {
                                     withAnimation(CheinMotion.pop) { _ = session.verified.insert(mate.name) }
-                                    session.report(L20Copy.both("已核销 \(mate.name)", "\(L20Copy.s(mate.name).en) is redeemed"), haptic: .success)
+                                    session.report(L20Copy.both("已核销 \(mate.name)", "Verified \(L20Copy.s(mate.name).en)"), haptic: .success)
                                 }
                                 .transition(.scale(scale: 0.8).combined(with: .opacity))
                             }
@@ -443,7 +443,7 @@ struct BroadcastSheet: View {
                 session.report("已广播 · 4 人收到", haptic: .success)
             }
         }
-        .accessibilityAction(named: Text(L20Copy.both("发送广播", "Send the broadcast").text(lang))) {
+        .accessibilityAction(named: Text(L20Copy.both("发送广播", "Send broadcast").text(lang))) {
             let text = session.broadcastText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { session.report("先写下要广播的内容"); return }
             laneClose(session, laneNav)
@@ -462,10 +462,10 @@ struct ReleaseSheet: View {
                 FidCReleaseRow(index: index, name: name, open: open) { next in
                     if next {
                         session.released.insert(index)
-                        session.report(L20Copy.both("已放出 \(name)", "\(L20Copy.s(name).en) is released"))
+                        session.report(L20Copy.both("已放出 \(name)", "Released \(L20Copy.s(name).en)"))
                     } else {
                         session.released.remove(index)
-                        session.report(L20Copy.both("已收回 \(name)", "\(L20Copy.s(name).en) is held back"))
+                        session.report(L20Copy.both("已收回 \(name)", "Held back \(L20Copy.s(name).en)"))
                     }
                 }
             }

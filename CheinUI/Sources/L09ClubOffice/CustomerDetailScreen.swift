@@ -243,7 +243,7 @@ struct CustomerDetailScreen: View {
                 OfficeText(copy: person.name, style: .largeTitle, weight: .bold)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                OfficeMark(name: person.name.zh, diameter: 60, avatar: person.avatar)
+                OfficeMark(name: person.name.zh, diameter: 60, avatar: person.avatar, remote: person.avatarURL)
             }
             .padding(.horizontal, CheinSpace.side)
             .padding(.bottom, 2)
@@ -259,7 +259,8 @@ struct CustomerDetailScreen: View {
                     }
                     .padding(.horizontal, CheinSpace.side)
                 } else {
-                    L09Hero(value: liveDetail == nil ? "1,280" : paidText, label: CheinCopy(zh: "累计实付", en: "Total paid"), currency: liveDetail == nil ? "¥" : nil)
+                    let hero: (value: String, currency: String?) = liveDetail == nil ? ("1,280", "¥") : L09CustomersLive.hero(paidText)
+                    L09Hero(value: hero.value, label: CheinCopy(zh: "累计实付", en: "Total paid"), currency: hero.currency)
                 }
             }
             .padding(.top, CheinSpace.titleToContent + 4)
@@ -525,8 +526,7 @@ struct CustomerDetailScreen: View {
         if saveUnconfirmed {
             return CheinCopy(zh: "网络异常，标签与备注可能没保存成功，请重新打开确认", en: "Network error. Tags and the note may not have saved. Reopen to check.")
         }
-        if let text = saveFailureText, !text.isEmpty { return CheinCopy(zh: text, en: L09EventOpsText.hasChinese(text) ? "Not saved" : text) }
-        return CheinCopy(zh: "标签与备注没保存成功，请重试", en: "Couldn't save tags and notes. Try again.")
+        return L09Reason.words(saveFailureText, else: CheinCopy(zh: "标签与备注没保存成功，请重试", en: "Couldn't save tags and notes. Try again."))
     }
 
     @MainActor @ViewBuilder private var signInSheet: some View {
@@ -613,10 +613,10 @@ struct CustomerDetailScreen: View {
         }
         records = detail.records.map { (row: L09LiveCustomerRecord) -> Record in
             let badge: (CheinCopy, Color) = L09CustomersLive.status(row.status)
-            let title: CheinCopy = L09CustomersLive.server(row.title ?? "—")
+            let title: CheinCopy = L09CustomersLive.server(L09OfficeTime.present(row.title) ?? "")
             return Record(
                 id: row.id,
-                day: row.day.map { (day: Int) -> String in String(day) } ?? "—",
+                day: row.day.map { (day: Int) -> String in String(day) } ?? "",
                 month: L09CustomersLive.monthCopy(row.month),
                 title: title,
                 status: badge.0,

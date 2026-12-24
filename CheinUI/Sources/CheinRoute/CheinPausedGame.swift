@@ -52,7 +52,7 @@ public enum CheinGamePause {
     public static func title(of pageID: String) -> CheinCopy? {
         switch pageID {
         case "monopoly": return CheinCopy(zh: "城市大富翁", en: "City Monopoly")
-        case "city-fog": return CheinCopy(zh: "城市迷雾", en: "City Mist")
+        case "city-fog": return CheinCopy(zh: "城市迷雾", en: "City Fog")
         case "orienteering", "orient-world": return CheinCopy(zh: "城市定向", en: "City Orienteering")
         default: return nil
         }

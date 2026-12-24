@@ -491,6 +491,8 @@ struct PriceQuote {
         var blurb: CheinCopy?
         var rows: [Row]
         var foot: CheinCopy
+        /// False when the live terms carry no rate or fee (the figure is left out).
+        var termsKnown: Bool = true
     }
 
     static let lineup: [Partner] = [
@@ -508,7 +510,7 @@ struct PriceQuote {
                 Row(key: CheinCopy(zh: "所在城市", en: "City"), value: CheinCopy(zh: "上海", en: "Shanghai")),
                 Row(key: CheinCopy(zh: "俱乐部类型", en: "Club type"), value: CheinCopy(zh: "城市探索", en: "City exploration")),
                 Row(key: CheinCopy(zh: "成员数", en: "Members"), value: CheinCopy(zh: "26 人", en: "26 people")),
-                Row(key: CheinCopy(zh: "等级", en: "Level"), value: CheinCopy(zh: "Lv.3 活跃俱乐部", en: "Lv.3 Active Club"))
+                Row(key: CheinCopy(zh: "等级", en: "Level"), value: CheinCopy(zh: "Lv.3 活跃俱乐部", en: "Lv.3 active club"))
             ],
             foot: CheinCopy(zh: "开售后条款锁定，按实际票款分成结算", en: "Terms lock once on sale; settled by revenue share of actual ticket sales")
         ),
@@ -579,7 +581,6 @@ struct TopicPricingPartnerScreen: View {
     @State private var pushed: L18Route?
     /// The live partner (`L18PublishData.l18Partner`); nil keeps the prototype lineup.
     @State private var livePartner: PriceQuote.Partner?
-    @State private var liveMessage: String?
     private let params: [String: String]
 
     private static let space = "tp-partner-scroll"
@@ -616,8 +617,8 @@ struct TopicPricingPartnerScreen: View {
 
     private var navTitle: CheinCopy {
         partner.club
-            ? CheinCopy(zh: "合作俱乐部", en: "Partner clubs")
-            : CheinCopy(zh: "承接商家", en: "Taking merchant")
+            ? CheinCopy(zh: "合作俱乐部", en: "Partner club")
+            : CheinCopy(zh: "承接商家", en: "Partner merchant")
     }
 
     var body: some View {
@@ -656,7 +657,8 @@ struct TopicPricingPartnerScreen: View {
             ScrollView {
                 L18Cuv.error(
                     CheinCopy(zh: "合作条款没能加载", en: "Couldn’t load the terms"),
-                    detail: liveMessage.map { CheinCopy(zh: $0, en: $0) } ?? CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again")
+                    // Our own words, never the server's sentence.
+                    detail: CheinCopy(zh: "检查网络后重试", en: "Check your connection and try again")
                 ) {
                     if onClose == nil, state == "normal", CheinData.resolve(L18PublishData.self) != nil {
                         Task { @MainActor in await loadLivePartner() }
@@ -687,10 +689,10 @@ struct TopicPricingPartnerScreen: View {
                         .padding(.top, CheinRadius.s)
                     L18TpmGroup {
                         L18TpmKeyValue(key: CheinCopy(zh: "结算方式", en: "Settlement"), value: modeName, top: false)
-                        if partner.shareMode == 1 {
+                        if partner.shareMode == 1 && partner.termsKnown {
                             L18TpmKeyValue(key: CheinCopy(zh: "分成比例", en: "Share"), value: CheinCopy(zh: "\(Int(partner.shareRate))%", en: "\(Int(partner.shareRate))%"))
                         }
-                        if partner.shareMode == 2 {
+                        if partner.shareMode == 2 && partner.termsKnown {
                             let fixed = PriceQuote.yuan(partner.fixedFee)
                             L18TpmKeyValue(key: CheinCopy(zh: "固定合作费", en: "Fixed fee"), value: CheinCopy(zh: "\(fixed)/人", en: "\(fixed)/person"))
                         }
@@ -826,13 +828,11 @@ struct TopicPricingPartnerScreen: View {
         switch load {
         case .loaded(let info):
             livePartner = Self.liveModel(info)
-            liveMessage = nil
             withAnimation(CheinMotion.pop) { live = "normal" }
         case .empty:
             // MP 缺少合作方信息 · 返回上一页.
             live = "missing-param"
-        case .failed(let message):
-            liveMessage = message.isEmpty ? nil : message
+        case .failed:
             withAnimation(CheinMotion.glass) { live = "error" }
         case .loading:
             break
@@ -844,23 +844,23 @@ struct TopicPricingPartnerScreen: View {
         for row in info.rows {
             rows.append(PriceQuote.Row(key: CheinCopy(zh: row.label, en: row.label), value: CheinCopy(zh: row.value, en: row.value), link: row.mapLink))
         }
-        let terms: String
-        switch info.mode {
-        case 1: terms = "分成型 · \(Int(info.shareRate))%"
-        case 2: terms = "固定型 · \(PriceQuote.yuan(info.fixedFee))/人"
-        default: terms = "引流型"
-        }
+        let terms: CheinCopy = L18PartnerTerms.line(mode: info.mode, shareRate: info.shareRate, fixedFee: info.fixedFee, known: info.termsKnown)
+        // A partner without a name: our own word for it, never a blank row.
+        let name: CheinCopy = info.name.isEmpty
+            ? (info.club ? CheinCopy(zh: "合作俱乐部", en: "Partner club") : CheinCopy(zh: "承接商家", en: "Partner merchant"))
+            : CheinCopy(zh: info.name, en: info.name)
         return PriceQuote.Partner(
             id: info.partnerID,
-            name: CheinCopy(zh: info.name, en: info.name),
-            terms: CheinCopy(zh: terms, en: terms),
+            name: name,
+            terms: terms,
             club: info.club,
             shareMode: info.mode,
             shareRate: info.shareRate,
             fixedFee: info.fixedFee,
             blurb: info.about.isEmpty ? nil : CheinCopy(zh: info.about, en: info.about),
             rows: rows,
-            foot: CheinCopy(zh: info.foot, en: info.foot)
+            foot: CheinCopy(zh: info.foot, en: info.foot),
+            termsKnown: info.termsKnown
         )
     }
 
@@ -882,7 +882,7 @@ struct TopicPricingPartnerScreen: View {
         [
             Part(name: CheinCopy(zh: "平台服务费", en: "Platform fee"), value: fee, color: CheinColor.textTertiary),
             Part(name: partner.name, value: partnerCut, color: CheinColor.gold),
-            Part(name: CheinCopy(zh: "主办方", en: "Host"), value: hostCut, color: CheinColor.success)
+            Part(name: CheinCopy(zh: "主办方", en: "Organizer"), value: hostCut, color: CheinColor.success)
         ].filter { $0.value > 0 }
     }
 
@@ -961,4 +961,31 @@ struct TopicPricingPartnerScreen: View {
 
 #Preview("topic-pricing-partner") {
     TopicPricingPartnerScreen(state: "normal", partnerIndex: 1)
+}
+
+/// topic-pricing-partner terms: the mode in our words with its figure (`分成型 · 20%` / `Revenue share · 20%`); a
+/// figure the server did not send is left out, never 0.
+public enum L18PartnerTerms {
+    public static func known(mode: Int, share: String?, fee: String?) -> Bool {
+        func number(_ raw: String?) -> Bool { Double((raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) != nil }
+        switch mode {
+        case 1: return number(share)
+        case 2: return number(fee)
+        default: return true
+        }
+    }
+
+    static func line(mode: Int, shareRate: Double, fixedFee: Double, known: Bool) -> CheinCopy {
+        switch mode {
+        case 1:
+            guard known else { return CheinCopy(zh: "分成型", en: "Revenue share") }
+            return CheinCopy(zh: "分成型 · \(Int(shareRate))%", en: "Revenue share · \(Int(shareRate))%")
+        case 2:
+            guard known else { return CheinCopy(zh: "固定型", en: "Fixed") }
+            let fee: String = PriceQuote.yuan(fixedFee)
+            return CheinCopy(zh: "固定型 · \(fee)/人", en: "Fixed · \(fee)/person")
+        default:
+            return CheinCopy(zh: "引流型", en: "Promotional")
+        }
+    }
 }

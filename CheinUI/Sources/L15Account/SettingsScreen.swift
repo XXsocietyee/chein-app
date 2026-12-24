@@ -51,7 +51,7 @@ struct SettingsScreen: View {
                     VStack(spacing: 0) {
                         AccountLargeTitle(title: C("设置", "Settings"))
                         if phase == "offline" {
-                            AccountBanner(tone: .plain, text: C("网络未连接，显示的是上次缓存的内容", "No connection; showing content cached last time"), glyph: "wifi.slash")
+                            AccountBanner(tone: .plain, text: C("网络未连接，显示的是上次缓存的内容", "No connection. Showing what was saved last time"), glyph: "wifi.slash")
                                 .padding(.bottom, CheinRadius.s)
                         }
                         if phase != "signed-out" && phase != "no-permission" {
@@ -89,7 +89,7 @@ struct SettingsScreen: View {
                                 })
                             }
                             AccountRow(title: C("营销消息与优惠券", "Marketing & coupons"), systemImage: "ticket.fill", action: { hub.go(CheinLink.to("marketing")) })
-                            AccountRow(title: C("帖文处置与申诉", "Post moderation"), systemImage: "shield.fill", action: {
+                            AccountRow(title: C("帖文处置与申诉", "Post actions & appeals"), systemImage: "shield.fill", action: {
                                 hub.pulse(.light)
                                 deck.sheet { GovernanceSheet(mode: phase) }
                             })
@@ -613,7 +613,7 @@ private struct HowToSheet: View {
     private var steps: [(String, CheinCopy, CheinCopy)] {
         [
             ("point.topleft.down.to.point.bottomright.curvepath", C("选一条路线", "Pick a route"), C("主题或附近活动", "Themes or nearby events")),
-            ("ticket", C("报名拿票", "Get a ticket"), C("票夹里出示入场", "Show it from Tickets at entry")),
+            ("ticket", C("报名拿票", "Get a ticket"), C("票夹里出示入场", "Show it from your ticket wallet at entry")),
             ("location.north", C("到点打卡", "Check in"), C("按线索走、解谜得分", "Follow clues, solve puzzles, score")),
             ("medal", C("盖下城市印章", "Collect city stamps"), C("护照里收集每一枚", "Keep each one in your passport"))
         ]
@@ -651,7 +651,7 @@ private struct HowToSheet: View {
         .padding(.horizontal, CheinSpace.side)
         .padding(.bottom, CheinSpace.side)
         .cheinSheetBody()
-        .cheinSheetBar(hub.text(C("城瘾玩法", "How CHEIN works")), close: dismiss)
+        .cheinSheetBar(hub.text(C("城瘾玩法", "How Chein works")), close: dismiss)
     }
 }
 
@@ -827,7 +827,7 @@ private struct GovRecord: Identifiable {
         [
             GovRecord(
                 id: "g1",
-                type: C("降低推荐", "Less recommended"),
+                type: C("降低推荐", "Shown less"),
                 label: C("处置生效中", "Action in effect"),
                 meta: C("帖文处置 · 12月3日 21:40 · 至 12月10日 21:40", "Post action · Dec 3 21:40 · until Dec 10 21:40"),
                 note: C("尚未经过申诉复核，不是最终结论", "Not yet reviewed on appeal; not final"),
@@ -867,7 +867,7 @@ private struct GovRecord: Identifiable {
             ),
             GovRecord(
                 id: "g5",
-                type: C("内容加标注", "Content labelled"),
+                type: C("内容加标注", "Content labeled"),
                 label: C("处置已到期", "Action expired"),
                 meta: C("帖文处置 · 10月30日 18:20 · 至 11月6日 18:20", "Post action · Oct 30 18:20 · until Nov 6 18:20"),
                 note: nil,
@@ -982,7 +982,7 @@ private struct GovernanceSheet: View {
                 }
             }
         case "gov-empty":
-            Text(hub.text(C("暂无处置记录。", "No moderation records.")))
+            Text(hub.text(C("暂无处置记录。", "No moderation records")))
                 .font(.chein(.footnote))
                 .foregroundStyle(CheinColor.textSecondary)
                 .frame(maxWidth: .infinity)
@@ -1158,7 +1158,7 @@ private struct PrivacyLocationSheet: View {
                     dismiss()
                     hub.go(CheinLink.to("legal"), params: ["type": "privacy"])
                 } label: {
-                    Text(hub.text(C("查看《用户隐私保护指引》", "View the Privacy Guide")))
+                    Text(hub.text(C("查看《用户隐私保护指引》", "View “Privacy Guidelines”")))
                         .font(.chein(.subhead, weight: .medium))
                         .foregroundStyle(CheinColor.accent)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1176,7 +1176,7 @@ private struct PrivacyLocationSheet: View {
                     hub.go(CheinLink.to("privacy"))
                 }
                 VStack(alignment: .leading, spacing: AccountMetrics.hair) {
-                    Text(hub.text(C("附近的人位置分享", "Nearby people location sharing")))
+                    Text(hub.text(C("附近的人位置分享", "Location sharing with people nearby")))
                         .font(.chein(.footnote, weight: .semibold))
                         .foregroundStyle(CheinColor.textPrimary)
                     Text(hub.text(C("关闭后他人看不到你的位置", "When off, others can't see your location")))
@@ -1191,7 +1191,7 @@ private struct PrivacyLocationSheet: View {
                 if presenceError {
                     AccountBanner(
                         tone: .failure,
-                        text: C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby, please retry"),
+                        text: C("附近的人位置分享未能关闭，请重试", "Couldn't turn off location sharing with people nearby. Try again"),
                         actionTitle: C("重试", "Retry"),
                         busy: busy == "presence-retry"
                     ) {
@@ -1217,7 +1217,7 @@ private struct PrivacyLocationSheet: View {
                 if roamError {
                     AccountBanner(
                         tone: .failure,
-                        text: C("系统停止定位及撤回记录尚未确认，请重试", "Stopping location and recording the withdrawal aren't confirmed yet, please retry"),
+                        text: C("系统停止定位及撤回记录尚未确认，请重试", "Couldn't confirm that location has stopped and your withdrawal was recorded. Try again"),
                         actionTitle: C("重试", "Retry"),
                         busy: busy == "roam-retry"
                     ) {
@@ -1257,7 +1257,7 @@ private struct PrivacyLocationSheet: View {
         run(id, write: { data in await data.privacyDisableNearby() }) { done in
             presenceError = !done
             if done {
-                hub.say(C("已关闭附近的人位置分享", "Nearby people location sharing turned off"))
+                hub.say(C("已关闭附近的人位置分享", "Location sharing with people nearby off"))
             }
         }
     }

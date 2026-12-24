@@ -83,7 +83,7 @@ enum RoamTickets {
                 kind: kind, number: number,
                 title: continuing ? CheinCopy(zh: "继续漫游", en: "Continue roaming") : CheinCopy(zh: "开始漫游", en: "Start roaming"),
                 // 城市迷雾 is a TestFlight-only game; the App Store row is the mini-program's, with no second line.
-                sub: preview ? CheinCopy(zh: "城市迷雾", en: "City Mist") : nil,
+                sub: preview ? CheinCopy(zh: "城市迷雾", en: "City Fog") : nil,
                 page: "roam-start", identifier: "roam.startPin")
         case .orienteering:
             return RoamTicket(
@@ -401,7 +401,7 @@ struct RoamTabSwitch: View {
     @Binding var index: Int
     @Environment(\.cheinLang) private var lang
 
-    private let titles = [CheinCopy(zh: "开始漫游", en: "Start roaming"), CheinCopy(zh: "漫游护照", en: "Roam Passport")]
+    private let titles = [CheinCopy(zh: "开始漫游", en: "Start roaming"), CheinCopy(zh: "漫游护照", en: "Roam passport")]
 
     var body: some View {
         HStack(spacing: 0) {

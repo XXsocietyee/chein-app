@@ -516,6 +516,7 @@ struct L01ShellBody: View {
             }
             .buttonStyle(L01PressStyle())
             .accessibilityLabel(Text(CheinCopy(zh: "发布模板", en: "Publish").text(lang)))
+            .cheinMenuSource()
             .padding([.horizontal, .top], CheinSpace.side)
             .padding(.bottom, L01DockInset.plusBottom(safeBottom: safeBottom))
         }
@@ -598,9 +599,9 @@ struct L01ShellBody: View {
         L01SheetScroll(fits: sheet == .share) {
             VStack(alignment: .leading, spacing: CheinSpace.side) {
                 HStack {
-                    if sheetKind(sheet) == .tall { Spacer() }
+                    // Close on the leading side for every sheet height, as the kit's sheets have it (batch 29).
                     CheinRoundButton(systemName: "xmark", label: CheinCopy(zh: "关闭", en: "Close").text(lang)) { session.dismissSheet() }
-                    if sheetKind(sheet) != .tall { Spacer() }
+                    Spacer()
                 }
                 switch sheet {
                 case .qr: qrSheet
@@ -777,7 +778,7 @@ struct L01ShellBody: View {
                 .background(CheinColor.surface, in: CheinRadius.continuous(CheinRadius.card))
             }
             .buttonStyle(L01PressStyle())
-            .accessibilityLabel(Text(CheinCopy(zh: "查看主题 外滩夜行", en: "View theme Bund Night Walk").text(lang)))
+            .accessibilityLabel(Text(CheinCopy(zh: "查看主题 外滩夜行", en: "View theme: Bund Night Walk").text(lang)))
             L01Text(CheinCopy(zh: "想邀请你作为第 3 站的 NPC，一起把这条线跑起来。", en: "I'd like you to be the NPC for stop 3 so we can get this route running together."))
                 .font(.chein(.body))
                 .foregroundStyle(CheinColor.textPrimary)
@@ -787,7 +788,7 @@ struct L01ShellBody: View {
                     session.dismissSheet()
                 }
                 L01Button(title: CheinCopy(zh: "接受合作", en: "Accept collaboration")) {
-                    session.toast(CheinCopy(zh: "已接受合作，主办方会收到通知", en: "Collaboration accepted. The host will be notified"))
+                    session.toast(CheinCopy(zh: "已接受合作，主办方会收到通知", en: "Collaboration accepted. The organizer will be notified"))
                     session.dismissSheet()
                 }
             }
@@ -825,6 +826,7 @@ struct ServerInfoSheet: View {
                 HStack(spacing: CheinSpace.cardGap) {
                     quick(CheinCopy(zh: "邀请", en: "Invite")) { session.presentSheet(.invite) }
                     quick(CheinCopy(zh: "通知", en: "Notifications")) { notifyMenu() }
+                        .cheinMenuSource()
                     quick(CheinCopy(zh: "设置", en: "Settings")) { session.open("channel-info", params: ["id": server.id]) }
                 }
                 group([
@@ -842,7 +844,7 @@ struct ServerInfoSheet: View {
                 Button {
                     session.dismissSheet()
                     session.askConfirm(L01Ask(
-                        title: server.id == "c1" ? CheinCopy(zh: "离开「外滩夜行俱乐部」？", en: "Leave “ Bund Night Walk Club”?") : CheinCopy(zh: "离开「\(server.name.zh)」？", en: "Leave “\(server.name.en)”?"),
+                        title: server.id == "c1" ? CheinCopy(zh: "离开「外滩夜行俱乐部」？", en: "Leave “Bund Night Walk Club”?") : CheinCopy(zh: "离开「\(server.name.zh)」？", en: "Leave “\(server.name.en)”?"),
                         message: CheinCopy(zh: "离开后不会再收到这个服务器的消息，可以随时通过邀请重新加入。", en: "You’ll stop receiving messages from this server and can rejoin anytime with an invite."),
                         confirm: CheinCopy(zh: "离开", en: "Leave"),
                         destructive: true,
@@ -925,7 +927,7 @@ struct ServerInfoSheet: View {
         .buttonStyle(L01PressStyle())
         .accessibilityValue(Text(session.showAllChannels
             ? CheinCopy(zh: "已显示所有频道", en: "Showing all channels").text(lang)
-            : CheinCopy(zh: "已关闭显示所有频道", en: "Off Show all channels").text(lang))))
+            : CheinCopy(zh: "已关闭显示所有频道", en: "Show all channels turned off").text(lang))))
     }
 
     private func toggleChannels() {
@@ -933,7 +935,7 @@ struct ServerInfoSheet: View {
         if session.showAllChannels {
             session.toast(CheinCopy(zh: "已显示所有频道", en: "Showing all channels"))
         } else {
-            session.toast(CheinCopy(zh: "已关闭显示所有频道", en: "Off Show all channels"))
+            session.toast(CheinCopy(zh: "已关闭显示所有频道", en: "Show all channels turned off"))
         }
     }
 
@@ -1238,16 +1240,22 @@ struct L01Popups: ViewModifier {
                     }]
                 } ?? []
             )
-            .cheinActions(
-                menu?.title?.text(lang),
-                message: menu?.message?.text(lang),
-                isPresented: Binding(get: { active && menu != nil }, set: { if !$0, session.menu?.id == menu?.id { session.menu = nil } }),
-                actions: (menu?.items ?? []).map { item in
-                    CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) {
-                        session.menu = nil
-                        item.action()
-                    }
+            .overlay {
+                // The kit's hosted menu (B), so a menu opened from a `cheinMenuSource()` control opens at that control.
+                if active, let menu {
+                    CheinActionsHost(
+                        menu.title?.text(lang),
+                        message: menu.message?.text(lang),
+                        actions: menu.items.map { item in
+                            CheinPopupAction(item.title.text(lang), role: item.destructive ? .destructive : .standard) {
+                                session.menu = nil
+                                item.action()
+                            }
+                        },
+                        onClose: { if session.menu?.id == menu.id { session.menu = nil } }
+                    )
+                    .id(menu.id)
                 }
-            )
+            }
     }
 }

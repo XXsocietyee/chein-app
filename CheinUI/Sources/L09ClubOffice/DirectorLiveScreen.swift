@@ -500,9 +500,8 @@ struct DirectorLiveScreen: View {
                 VStack(spacing: 0) {
                     ForEach(desk.members) { member in
                         let picked = memberKey == member.id
-                        let name: String = member.name ?? ""
                         let role: String = member.roleName ?? ""
-                        L09DirRow(title: name.isEmpty ? CheinCopy(zh: "队员", en: "Member") : CheinCopy(zh: name, en: name),
+                        L09DirRow(title: L09DirLivePlan.memberName(member.name),
                                   subtitle: L09DirLivePlan.memberSubtitle(member),
                                   value: picked ? CheinCopy(zh: "已选", en: "Selected")
                                       : (role.isEmpty ? CheinCopy(zh: "待分配", en: "Unassigned") : CheinCopy(zh: role, en: role)),
@@ -544,7 +543,7 @@ struct DirectorLiveScreen: View {
                     L09DirGroupTitle(copy: CheinCopy(zh: "接管给", en: "Hand to"), inset: false)
                     OfficeWrap(spacing: OfficeFilterChip.spacing) {
                         ForEach(L09DirLivePlan.takeoverTargets(desk, source: source)) { target in
-                            OfficeFilterChip(target.name ?? CheinCopy(zh: "队员", en: "Member").text(lang), isOn: takeoverTarget == target.memberID) {
+                            OfficeFilterChip(L09DirLivePlan.memberName(target.name).text(lang), isOn: takeoverTarget == target.memberID) {
                                 takeoverTarget = target.memberID
                             }
                         }
