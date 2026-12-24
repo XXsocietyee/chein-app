@@ -149,5 +149,16 @@ class KeyValueRowsStack(unittest.TestCase):
         self.assertNotIn("lineLimit", row)
 
 
+class SegmentLabelsWrap(unittest.TestCase):
+    """21: segment tab labels are one line at the usual sizes and wrap at accessibility sizes."""
+
+    def test_segments_use_one_line_modifier(self):
+        for rel, start in (("TemplatesFidKit.swift", "struct L17TplSegment"), ("Topics.swift", "struct L17TdSegment")):
+            with self.subTest(segment=start):
+                body = between(read(L17 + rel), start, "Capsule()")
+                self.assertIn(".l17OneLine()", body)
+                self.assertNotIn(".lineLimit(1)", body)
+
+
 if __name__ == "__main__":
     unittest.main()
